@@ -504,7 +504,7 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 
 ## 2026-11-28 证券目录单点：补 BaoStock 第二来源，解除 /market/stocks 全链路失败
 
-**状态：代码完成，CI 待回填（`not_run`）；push2 阻断的其余独源能力未解决。**
+**状态：已完成并取得完整 CI 结论；push2 阻断的其余独源能力未解决。**
 
 - **触发**：Data 模块「数据获取不全」review 确认，`StockUniverse` 是全仓影响面最大的单点：`/api/v1/market/stocks`、选股筛选、自选的全市场增强都依赖它。部署态该能力恒返回 `no configured provider exposes a complete stock universe` / 503。
 - **根因（两个叠加，都是代码结构问题）**：① `Eastmoney.ListStockUniverse` 取数走 `stockListURL = sectorRankingURL = push2 clist`，而当前网络对 `push2/push2his` 整段无 HTTP 响应；进程内 6 小时缓存无法跨重启，且 MariaDB 没有 securities 表。② 更关键的是注册路径：`DataService.StockUniverse` 只遍历 `StockSearchProvider` 列表并动态断言 `StockUniverseProvider`，因此「只有全量目录、没有关键词检索」的 Provider 永远无法接入——即使实现了也没用。
@@ -519,4 +519,4 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
   - 真实数据验证：临时 live 探针（用完已删除）连真实 BaoStock 端点完成 `QueryTradeDates → QueryAllStocks → ListStockUniverse → validateStockUniverseSnapshot` 全链路，返回完整 A 股目录并通过完整性校验。
 - **本地验证**：`gofmt -l internal/marketdata/` 空；`go build ./...`、`go vet ./internal/marketdata/...`、`go test ./... -count=1`（全仓 `ok`，无 FAIL/panic）、`git diff --check` 全部通过。
 - **状态边界**：目录**仍不含北交所**，故固定 degraded 且声明下界，不能当作全市场完备目录使用；目录仍只做进程内缓存、未落 MariaDB（BaoStock 端点可用时重启后重抓即可，是否需要持久化取决于后续是否出现「两端点同时不可达」的场景）。Eastmoney `push2` 阻断下的 `sector_rankings`、`stock_boards`、`order_book`、`chip_distribution`、`capital_flow`，以及零源的 `index_catalog` / `market_capital_flow` / `security_trading_status` / `price_limit_event` 均不在本组范围，仍是已登记卡点。`writeDomainErr` 把免费档 40203/403/429 统一压成 502 的诊断盲点也仍未处理。
-- **提交与 CI**：本组提交后按精确 SHA 回填；在取得 GitHub Actions `required-checks` 结论前，验收状态为 `not_run`，本地结果不冒充 CI。
+- **提交与 CI（回填）**：提交 `01950e56dae916aebcf1832b658618d899404fc0`（`fix(marketdata): 证券目录补 BaoStock 第二来源，解除 /market/stocks 单点失败`）已推送 `repair_all`，核对 HEAD 与 `origin/repair_all` 一致、工作区干净，未切分支/合并/rebase/强推/重置。按精确 SHA 查询 14/14 check run 全部 `completed/success`，4 个 workflow run 全部 success，无 failure、无 pending：`required-checks` [46162008370](https://github.com/Kasign/stock_data_provider/actions/runs/46162008370)、`Go test suite` [46162008349](https://github.com/Kasign/stock_data_provider/actions/runs/46162008349)、`Integration CI` [46162008354](https://github.com/Kasign/stock_data_provider/actions/runs/46162008354)、`Live provider probe` [46162008361](https://github.com/Kasign/stock_data_provider/actions/runs/46162008361)，以及 `Full integration checks`、`Test root Go module`、`Test Market Data in root module`、各模块 MariaDB 与 Compose 专项。
