@@ -523,7 +523,7 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 
 ## 2026-11-29 免费档权限/限流失败不再统一压成 PROVIDER_BAD_RESPONSE
 
-**状态：代码完成，CI 待回填（`not_run`）。**
+**状态：已完成并取得完整 CI 结论；行业排行替代路径与四个零源能力仍未关闭。**
 
 - **触发**：用户说明「很多数据源已经配置了 key，但都是免费的」。Data review 第 4 点定位到：`httpapi/server.go:writeDomainErr` 除 PIT/校验/无 provider/超时/取消外，其余一律 502 `PROVIDER_BAD_RESPONSE` + 「upstream data provider returned an invalid response」。于是 Tushare 40203、TickFlow 403 `FREE_TIER_RESTRICTED` / `NO_UNIVERSE_PERMISSION`、429 限流在响应里完全相同，运维无法判断该换凭据、升套餐还是稍后重试。
 - **调用链取证**：service 层用 `fmt.Errorf("all X providers failed: %s", strings.Join(failures, "; "))`（如 `valuations.go:410`、`fundamentals.go:327`、`market_capital_flow.go:94`）保留原始 Provider 错误文本；Tushare 构造 `Tushare provider error code=%d: %s`（`tushare.go:166`），TickFlow 构造 `HTTP status %d: %s`（`tickflow.go:1531-1536`）。因此权限/限流关键词确实能到达 HTTP 投影层，不需要改动 Provider 取数行为。`openapi.yaml` 的 `Error.code` 是无枚举 string，诊断页 `web/src/data-diagnostics.js:201` 直接展示 `error.code`。
@@ -532,4 +532,4 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 - **测试（先红后绿 + 3 处变异）**：新增 `httpapi/provider_access_error_test.go`，8 个表驱动用例（40203、FREE_TIER_RESTRICTED、NO_UNIVERSE_PERMISSION、permission_required、401、429、中文限流、普通上游错误回归）+ 4 个既有投影优先级保护用例（no enabled / validation / deadline / canceled）。修复前实测 6 个新用例失败、全部返回 `PROVIDER_BAD_RESPONSE`，记录为失败证据；3 处变异（禁用分类、权限码退回旧码、限流去掉 retryable）均被捕获，恢复后通过。断言公开 message 不泄漏 `token=`/`secret`/`raw payload`/上游错误码文本，且既有优先级未被抢。
 - **本地验证**：`gofmt -l` 空；`go build ./...`、`go vet ./...`、`go test ./...`（全仓 ok）、`web/` 下 `npm run check` 与 `npm test` 582/582、`python3 -m unittest scripts/test_compare_market_data_exports.py`、`git diff --check` 全部通过。
 - **状态边界**：本组只改 HTTP 错误投影，不改 Provider 行为、不新增数据源，也不改变任何业务取数结果；401 归入权限类，未单独拆 `PROVIDER_AUTHENTICATION_FAILED`；探针分类未动。行业排行替代路径仍缺可用 key 做真实探测（本机无 `.env`、无凭据），仍是未关闭卡点；零源的 `index_catalog`/`market_capital_flow`/`security_trading_status`/`price_limit_event` 也未变。
-- **提交与 CI**：提交后按精确 SHA 回填；在取得 GitHub Actions `required-checks` 及其关联专项结论前，验收状态为 `not_run`，本地命令只作为针对性验证证据。
+- **提交与 CI（回填）**：提交 `eb90efda2257e8144224887caa8a32681ef273ab`（`fix(marketdata): 免费档权限与限流失败不再统一返回 PROVIDER_BAD_RESPONSE`）已推送 `repair_all`，核对 HEAD 与 `origin/repair_all` 一致、工作区干净，未切分支/合并/rebase/强推/重置。按精确 SHA 查询 14/14 check run 全部 `completed/success`，4 个 workflow run 全部 success，无 failure、无 pending：`required-checks` [46206532162](https://github.com/Kasign/stock_data_provider/actions/runs/46206532162)、`Go test suite` [46206532209](https://github.com/Kasign/stock_data_provider/actions/runs/46206532209)、`Integration CI` [46206532154](https://github.com/Kasign/stock_data_provider/actions/runs/46206532154)、`Live provider probe` [46206532155](https://github.com/Kasign/stock_data_provider/actions/runs/46206532155)，以及 `Full integration checks`、`Test root Go module`、`Test Market Data in root module`、各模块 MariaDB 与 Compose 专项。
