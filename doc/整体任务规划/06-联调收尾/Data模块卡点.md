@@ -536,7 +536,7 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 
 ## 2026-11-29 行业排行补同花顺合成来源
 
-**状态：代码完成，本地验证通过；线上需打开 `MARKET_DATA_HITHINK_SECTOR_RANKINGS_ENABLED=true` 并重启后生效，CI 待回填（`not_run`）。**
+**状态：代码完成并取得完整 CI 结论；线上需打开 `MARKET_DATA_HITHINK_SECTOR_RANKINGS_ENABLED=true` 并重启后生效。**
 
 - **触发与证据**：用户打开 P0（同花顺 index_catalog、MX）后，我用 owner session 在部署态跑了一次全量能力探测（`POST /api/v1/data-sources/probe`，`scope=all`），取得以下真实结果：
   - `index_catalog` / hithink：`returned`，320 行、质量 valid，样本 `881101.TI`，`source_version=hithink-finance-rest-v1-index-catalog-v1`；
@@ -550,4 +550,4 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 - **测试（先红后绿 + 3 处变异）**：新增 `hithink_sector_ranking_test.go` 的 fake server 覆盖目录/批量快照/日线三端点。修复前因方法不存在编译失败，记录为失败证据；5 个新用例覆盖：批量快照路径（断言 3 个 `.TI` 代码一次请求、无日线调用）、快照空/HTTP 失败回退日线（3 次日线调用、按涨跌幅降序）、down 方向与 amount 排序、非法输入拒绝（含 change_5d）、编译期三接口断言。3 处变异（category 映射失效、down 方向失效、禁用日线回退）均被捕获，恢复后通过。
 - **本地验证**：`gofmt -l` 空；`go build ./...`、`go vet ./...`、`go test ./...`（全仓 ok）、`web/` 下 `npm run check`、`npm test`、`python3 -m unittest scripts/test_compare_market_data_exports.py`、`git diff --check` 全部通过。
 - **状态边界**：批量快照接口对 `.TI` 代码的真实支持**未在本机实测**（本机无同花顺 key、SSH 到部署机被拒），由 fake server 覆盖；真实环境若该接口不接受板块代码，会自动回退日线，功能不挂但单次请求约 48 秒（320 板块 × 150ms 限流），需后续在部署态用真实探测确认并按需优化。日线回退的 amount 单位未验证为 CNY。MX 的 key 失效、东财 push2 阻断、`market_capital_flow`/`security_trading_status`/`price_limit_event` 零源均不在本组范围。
-- **提交与 CI**：提交后按精确 SHA 回填；在取得 GitHub Actions `required-checks` 及其关联专项结论前，验收状态为 `not_run`，本地命令只作为针对性验证证据。
+- **提交与 CI（回填）**：提交 `dbfd85ba900839d48b343fd8041259914e6327f3`（`fix(marketdata): 同花顺板块目录+快照合成行业排行，解除 sector_rankings 双源失败`）已推送 `repair_all`；按精确 SHA 查询 15/15 check run 全部 `completed/success`，5/5 workflow run 全部 success（`required-checks` [46211570696](https://github.com/Kasign/stock_data_provider/actions/runs/46211570696)、`Go test suite` [46211570735](https://github.com/Kasign/stock_data_provider/actions/runs/46211570735)、`Integration CI` [46211570628](https://github.com/Kasign/stock_data_provider/actions/runs/46211570628)、`Live provider probe` [46211570714](https://github.com/Kasign/stock_data_provider/actions/runs/46211570714)、`WebUI checks` [46211570790](https://github.com/Kasign/stock_data_provider/actions/runs/46211570790)），无 failure、无 pending。
