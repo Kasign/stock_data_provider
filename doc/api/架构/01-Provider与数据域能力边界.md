@@ -31,7 +31,7 @@ Bootstrap 的 `available` 映射定义 11 个 Provider Adapter 候选；默认 `
 | NetEase | Quote、DailyBars | 是 | 是 | Quote、DailyBars 显式注册 |
 | TickFlow | Quote、DailyBars、IndexQuotes、MarketBreadth、SectorRankings（含 Direction） | 是 | 是 | 默认仅 DailyBars 开启；其余能力虽有实现但默认关闭 |
 | Pytdx | Quote、DailyBars | 是 | 是 | Quote、DailyBars 显式注册；TCP 出站连接由 Root 注入 |
-| Hithink | Quote、DailyBars、StockSearch、IndexQuotes、TradingCalendar、HotRankings、LimitPools、DragonTiger、IndexCatalog（目录/当前成分/指数日线）、Valuations、Fundamentals | 是 | 否 | 代码已实现但默认关闭；不能计入默认运行能力 |
+| Hithink | Quote、DailyBars、StockSearch、IndexQuotes、TradingCalendar、HotRankings、LimitPools、DragonTiger、IndexCatalog（目录/当前成分/指数日线）、SectorRankings（由目录+批量快照/日线合成，Metric/Direction）、Valuations、Fundamentals | 是 | 否 | 代码已实现但默认关闭；不能计入默认运行能力 |
 | Tushare | DailyBars、StockBasic、TradingCalendar、SecurityTradingStatus、Fundamentals、Valuations、LimitPools、DragonTiger、Announcements、IndexCatalog（含历史成分）、AdjustmentFactors、CorporateActions、MarketCapitalFlow | 是 | 否 | 代码已实现但默认关闭；权限/积分阻塞按具体接口记录 |
 | Xueqiu | HotRankings | 是 | 否 | 代码已实现但默认关闭；Cookie/登录态与限流另行验收 |
 | Yahoo Finance | Quote、DailyBars | 否 | 否 | Adapter 已构造，但默认 ProviderPriority 不含 yahoo；仅启用开关不足以进入主 Provider 列表 |
@@ -47,7 +47,7 @@ Bootstrap 的 `available` 映射定义 11 个 Provider Adapter 候选；默认 `
 | StockBasic | Eastmoney |
 | StockSearch | Tencent、Eastmoney（搜索优先级为 Tencent → Eastmoney） |
 | StockUniverse | Eastmoney（clist 目录）、BaoStock（`query_all_stock` 全量目录，不含北交所） |
-| SectorRankings | Eastmoney |
+| SectorRankings | Eastmoney、Hithink（`MARKET_DATA_HITHINK_SECTOR_RANKINGS_ENABLED=true` 时） |
 | IndexQuotes | Eastmoney |
 | MarketBreadth | Eastmoney |
 | StockBoards | Eastmoney |
@@ -80,8 +80,8 @@ MiaoXiang 的 ChipDistribution/CapitalFlow 由独立 `MARKET_DATA_MX_ENABLED` �
 | AdjustmentFactors | BaoStock、Tushare | DataService 遍历已启用的 NamedProvider 并动态断言 `AdjustmentFactorProvider` | BaoStock 默认启用；Tushare 默认关闭 |
 | CorporateActions | Tushare | DataService 遍历已启用的 NamedProvider 并动态断言 `CorporateActionProvider` | 无默认来源 |
 | HistoricalIndexConstituents | Tushare | IndexCatalog Provider 列表中动态断言 `HistoricalIndexConstituentProvider` | 无默认来源 |
-| MetricSectorRankings | Eastmoney | 复用已注册的 `SectorRankingProvider` 列表，调用时按需断言 | Eastmoney 默认启用 |
-| DirectionalSectorRankings | Eastmoney、TickFlow | 复用已注册的 `SectorRankingProvider` 列表，调用时按需断言 | Eastmoney 默认启用；TickFlow 的 SectorRankings 默认关闭 |
+| MetricSectorRankings | Eastmoney、Hithink | 复用已注册的 `SectorRankingProvider` 列表，调用时按需断言 | Eastmoney 默认启用；Hithink 需显式开启 |
+| DirectionalSectorRankings | Eastmoney、TickFlow、Hithink | 复用已注册的 `SectorRankingProvider` 列表，调用时按需断言 | Eastmoney 默认启用；TickFlow/Hithink 的 SectorRankings 默认关闭 |
 | SecurityTradingStatus | Tushare | 显式 `security_trading_status` 开关；同时要求该 Provider 的 `stock_basic` 和 `trading_calendar` 开关开启 | 无默认来源；Tushare 默认关闭 |
 | MarketCapitalFlow | Tushare | 显式 `market_capital_flow` 开关和独立能力切片 | 无默认来源；Tushare 默认关闭 |
 | PriceLimitEvents | 当前没有 Provider 实现 | Bootstrap 会扫描已启用 Provider 并收集 `PriceLimitEventProvider`，但当前扫描结果为空；HTTP `price_limit_rule` 已有真实消费者，缺少事件源时返回 unknown 并失败关闭 | 能力缺口 |

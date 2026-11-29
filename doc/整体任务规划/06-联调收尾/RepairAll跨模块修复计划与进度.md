@@ -2210,3 +2210,13 @@ CI-01：.github/workflows/go-test.yml 保留已过时的 Market Data 一次性�
 - **本地验证**：`gofmt`、`go build ./...`、`go vet ./...`、`go test ./...` 全绿；`web/` 下 `npm run check`、`npm test` 582/582；`python3 -m unittest scripts/test_compare_market_data_exports.py`；`git diff --check` 全部通过。
 - **状态边界**：只改 HTTP 错误投影，不改 Provider 行为、不新增数据源、不改变任何业务取数结果；401 归入权限类未单独拆码；探针逻辑一行未动。行业排行替代路径仍缺可用 key（本机无 `.env`、无凭据）做真实探测，仍是未关闭卡点；四个零源能力也未变。
 - **提交与 CI（回填）**：提交 `eb90efda2257e8144224887caa8a32681ef273ab`（`fix(marketdata): 免费档权限与限流失败不再统一返回 PROVIDER_BAD_RESPONSE`）已推送 `repair_all`；按精确 SHA 查询 14/14 check run 全部 `completed/success`，4 个 workflow run 全部 success（`required-checks` [46206532162](https://github.com/Kasign/stock_data_provider/actions/runs/46206532162)、`Go test suite` [46206532209](https://github.com/Kasign/stock_data_provider/actions/runs/46206532209)、`Integration CI` [46206532154](https://github.com/Kasign/stock_data_provider/actions/runs/46206532154)、`Live provider probe` [46206532155](https://github.com/Kasign/stock_data_provider/actions/runs/46206532155)），无 failure、无 pending。核对 HEAD 与 `origin/repair_all` 一致、工作区干净，未切分支/合并/rebase/强推/重置。
+
+## 2026-11-29 P1 第二组：同花顺合成行业排行
+
+- **状态：代码完成，本地验证通过；线上需打开开关并重启，CI 待回填（`not_run`）。**
+- **范围**：Data 模块，5 个改动文件（`config/config.go`、`.env.example`、`doc/api/架构/01-Provider与数据域能力边界.md`）+ 2 个新文件（`provider/hithink_sector_ranking.go`、`provider/hithink_sector_ranking_test.go`）。
+- **实测取证**：用 owner session 在部署态跑全量探测，确认同花顺 `index_catalog` 320 行 valid（样本 `881101.TI`），行业目录 320/概念 390/地域 33，`.TI` 板块日线带 `change_percent`/`amount`、成分股 1068 只；东财 `sector_rankings` 仍被 push2 阻断、TickFlow 403 `NO_UNIVERSE_PERMISSION`。此前「行业排行替代路径缺可用凭据做真实探测」的卡点已由本次探测关闭。
+- **实现**：`Hithink` 新增三个板块排名方法（目录+批量快照，失败回退逐板块日线），满足基础/指标/方向接口；`category=industry/concept`、`sort_by=change_percent/amount`、`direction=up/down`，拒绝 `change_5d` 不编造；amount 标 `provider_defined`，快照 degraded。配置层新增 `MARKET_DATA_HITHINK_SECTOR_RANKINGS_ENABLED` 开关（默认 false）与白名单。
+- **验证**：5 个新用例 + 3 处变异全捕获；`go build/vet/test ./...`、前端 check/test、Python 契约、`git diff --check` 全绿。
+- **未闭环**：批量快照对 `.TI` 的真实支持待部署态验证（本机无 key、SSH 不通）；若不成立自动回退日线但单次约 48 秒。MX key 失效、东财 push2 阻断的其余独源能力、四个零源能力仍未关闭。
+- **提交与 CI（待回填）**：提交后按精确 SHA 回填；取得 `required-checks` 及其关联专项结论前，验收状态为 `not_run`。
