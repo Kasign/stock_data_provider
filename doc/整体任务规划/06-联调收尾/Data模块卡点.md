@@ -554,7 +554,7 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 
 ## 2026-11-29 东财阻断失败不再误判为 PROVIDER_PERMISSION_DENIED
 
-**状态：代码完成并取得本地验证；CI 待回填。**
+**状态：已完成并取得完整 CI 结论。**
 
 - **触发**：部署态全量探测确认东财 push2/push2his 被阻断，失败原文是 `HTTP dependency request failed` / `eastmoney HTTP status 403`。上一组免费档错误语义改造后，日志记下「东财失败被误判为 PROVIDER_PERMISSION_DENIED」的现象，但当时未定位触发条件。
 - **根因取证**：`httpapi/server.go:upstreamAccessFailureClass` 把裸 `http status 401` / `http status 403` 和 `forbidden` / `permission denied` / `unauthorized` 当作凭据不足标记。东财 WAF/网络阻断返回的 403 并无凭据语义，命中该分支后被投影成 502 `PROVIDER_PERMISSION_DENIED` + 「upstream data provider rejected the configured credentials or plan」；运维会被误导去换 key，而真正问题是传输阻断。纯 `HTTP dependency request failed` 文本本身不命中关键词，故测试里同时加了一条回归护栏，确保传输故障始终保留 `PROVIDER_BAD_RESPONSE`。
@@ -562,4 +562,4 @@ Root Server 的 Data Module 构造、共享资源注入、Migration Registry、I
 - **测试（先红后绿 + 3 处变异）**：在 `httpapi/provider_access_error_test.go` 增加 3 个用例：东财 403 阻断、东财传输失败、无凭据语义的 401，统一期望 `PROVIDER_BAD_RESPONSE`。修复前实测 403 与 401 两例失败（均返回 `PROVIDER_PERMISSION_DENIED`），传输失败用例作为护栏通过；修复后 11 个投影用例 + 4 个既有投影优先级保护用例全通过。3 处变异均被捕获：① 恢复裸 403 → 东财 403 用例失败；② 恢复裸 401 → 无凭据语义 401 用例失败；③ 移除 `invalid token` → 原有 invalid credential 用例失败。恢复变异后全绿。
 - **本地验证**：`gofmt -l internal/marketdata/` 空；`go build ./...`、`go vet ./...`、`go test ./... -count=1`（全仓 ok）、`web/` 下 `npm run check` 与 `npm test` 582/582、`python3 -m unittest scripts/test_compare_market_data_exports.py`、`git diff --check` 全部通过。
 - **状态边界**：本组只收紧 HTTP 错误投影，不新增数据源、不改变任何业务取数结果；MX key 失效、东财 push2 阻断下的其余独源能力、`market_capital_flow`/`security_trading_status`/`price_limit_event` 零源仍为已登记卡点。401 仍只在带凭据语义时归类，未单独拆 `PROVIDER_AUTHENTICATION_FAILED`；探针分类一行未动。
-- **提交与 CI（回填）**：待补。
+- **提交与 CI（回填）**：提交 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`（`fix(marketdata): 东财阻断失败不再误判为上游权限不足`）已推送 `repair_all`，核对 HEAD 与 `origin/repair_all` 一致、工作区干净，未切分支/合并/rebase/强推/重置。按精确 SHA 查询 14/14 check run 全部 `completed/success`，4/4 workflow run 全部 success，无 failure、无 pending：`required-checks` [46213857486](https://github.com/Kasign/stock_data_provider/actions/runs/46213857486)、`Go test suite` [46213857487](https://github.com/Kasign/stock_data_provider/actions/runs/46213857487)、`Integration CI` [46213857492](https://github.com/Kasign/stock_data_provider/actions/runs/46213857492)、`Live provider probe` [46213857493](https://github.com/Kasign/stock_data_provider/actions/runs/46213857493)，以及 `Full integration checks`、`Test root Go module`、`Test Market Data in root module`、各模块 MariaDB 与 Compose 专项。

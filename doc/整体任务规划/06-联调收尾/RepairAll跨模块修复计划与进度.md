@@ -2223,11 +2223,11 @@ CI-01：.github/workflows/go-test.yml 保留已过时的 Market Data 一次性�
 
 ## 2026-11-29 P1 第四组：东财阻断失败不再误判为权限不足
 
-- **状态：代码完成并取得本地验证；CI 待回填。**
+- **状态：已完成并取得完整 CI 结论。**
 - **范围**：Data 模块，2 个改动文件（`httpapi/server.go`、`httpapi/provider_access_error_test.go`），不新增文件。
 - **触发与根因**：上一组引入 `upstreamAccessFailureClass` 时把裸 `http status 401/403`、`forbidden`、`permission denied` 当成凭据标记；东财 push2 被 WAF/网络阻断时返回的 403 无凭据语义，被投影成 502 `PROVIDER_PERMISSION_DENIED`，掩盖了真实的传输故障。纯 `HTTP dependency request failed` 文本本身不命中关键词，但必须保留回归护栏。
 - **修复**：判定收窄为明确标记（`code=40203`、`permission_required`、`FREE_TIER_RESTRICTED`、`NO_UNIVERSE_PERMISSION`、`invalid token`、`http status 401` + `unauthorized`、三条中文权限文案）；限流口径不变。`writeDomainErr` 优先级、HTTP 状态、公开安全文案、探针分类与 Provider 行为均未动。
 - **测试**：新增 3 个红测用例（东财 403、东财传输失败、无凭据语义 401），修复前 403/401 两例失败；3 处变异（恢复裸 403、恢复裸 401、移除 `invalid token`）均被捕获，恢复后全绿。
 - **本地验证**：`gofmt`、`go build ./...`、`go vet ./...`、`go test ./... -count=1` 全仓 ok；`web/` 下 `npm run check`、`npm test` 582/582；Python 契约测试、`git diff --check` 全绿。
 - **未闭环**：MX key 失效、东财 push2 阻断下其余独源能力、四个零源能力仍未关闭；本组不改变任何取数结果。
-- **提交与 CI（回填）**：待补。
+- **提交与 CI（回填）**：提交 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5` 已推送 `repair_all`；按精确 SHA 查询 14/14 check run、4/4 workflow run 全部 success（`required-checks` [46213857486](https://github.com/Kasign/stock_data_provider/actions/runs/46213857486)），无 failure、无 pending。核对 HEAD 与 `origin/repair_all` 一致、工作区干净，未切分支/合并/rebase/强推/重置。
