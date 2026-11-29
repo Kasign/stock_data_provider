@@ -734,8 +734,58 @@ func writeDomainErr(w http.ResponseWriter, err error, id string) {
 		status = http.StatusRequestTimeout
 		code = "REQUEST_CANCELED"
 		safeMessage = "request was canceled"
+	} else {
+		// 上游凭据/套餐/配额类失败不能继续压成 PROVIDER_BAD_RESPONSE：
+		// 免费档下它们是最常见的失败原因，运维必须能区分「权限不足」与「被限流」。
+		switch upstreamAccessFailureClass(err) {
+		case "rate_limited":
+			status = http.StatusServiceUnavailable
+			code = "PROVIDER_RATE_LIMITED"
+			safeMessage = "upstream data provider rate-limited the request; retry later"
+			retryable = true
+		case "permission_denied":
+			status = http.StatusBadGateway
+			code = "PROVIDER_PERMISSION_DENIED"
+			safeMessage = "upstream data provider rejected the configured credentials or plan for this capability"
+		}
 	}
 	writeErrWithRetryable(w, status, code, safeMessage, id, retryable)
+}
+
+// upstreamAccessFailureClass 判定上游数据源的凭据/套餐/配额类失败，只用于选择公开错误码。
+//
+// 判定口径与 service 包探针的 classifyProbeError 对齐（HTTP 429/401/403 及权限/限流关键词），
+// 并补上免费档真实返回的标记：Tushare code=40203 / permission_required、TickFlow
+// FREE_TIER_RESTRICTED / NO_UNIVERSE_PERMISSION，以及中文「接口权限不足」「请求过于频繁」。
+// 多来源失败拼接时先判限流（可重试，对调用方更有行动价值）。原始上游文本绝不写入响应。
+func upstreamAccessFailureClass(err error) string {
+	if err == nil {
+		return ""
+	}
+	message := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(message, "http status 429"),
+		strings.Contains(message, "too many requests"),
+		strings.Contains(message, "rate limit"),
+		strings.Contains(message, "限流"),
+		strings.Contains(message, "请求过于频繁"):
+		return "rate_limited"
+	case strings.Contains(message, "http status 401"),
+		strings.Contains(message, "http status 403"),
+		strings.Contains(message, "code=40203"),
+		strings.Contains(message, "permission_required"),
+		strings.Contains(message, "free_tier_restricted"),
+		strings.Contains(message, "no_universe_permission"),
+		strings.Contains(message, "permission denied"),
+		strings.Contains(message, "unauthorized"),
+		strings.Contains(message, "invalid token"),
+		strings.Contains(message, "forbidden"),
+		strings.Contains(message, "接口权限不足"),
+		strings.Contains(message, "无标的池查询权限"),
+		strings.Contains(message, "没有访问该接口的权限"):
+		return "permission_denied"
+	}
+	return ""
 }
 
 // fmtSscan is separated to keep input parsing constrained to a single integer.

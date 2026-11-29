@@ -19,7 +19,7 @@ components:
           required: [class, code, message, retryable]
           properties:
             class: {type: string, enum: [validation, unauthenticated, forbidden, not_found, conflict, unavailable, timeout, internal], description: Stable public error class mapped from the HTTP status}
-            code: {type: string, description: Stable machine-readable domain error code}
+            code: {type: string, description: 'Stable machine-readable domain error code, for example PROVIDER_UNAVAILABLE / PROVIDER_PERMISSION_DENIED / PROVIDER_RATE_LIMITED / PROVIDER_BAD_RESPONSE'}
             message: {type: string, description: Safe summary; never contains raw provider responses or internal causes}
             retryable: {type: boolean, description: Technical retry candidate only; callers must still enforce idempotency, policy, retry budget and deadline}
             request_id: {type: string, description: Correlation identifier; the X-Request-ID response header is authoritative}
