@@ -71,6 +71,24 @@ func TestProviderAccessFailureProjectionSeparatesPermissionAndRateLimit(t *testi
 			wantStatus: http.StatusBadGateway,
 			wantCode:   "PROVIDER_BAD_RESPONSE",
 		},
+		{
+			name:       "eastmoney push2 http 403 block is not a credential failure",
+			err:        errors.New("all sector-ranking providers failed: eastmoney HTTP status 403"),
+			wantStatus: http.StatusBadGateway,
+			wantCode:   "PROVIDER_BAD_RESPONSE",
+		},
+		{
+			name:       "eastmoney transport failure keeps legacy code",
+			err:        errors.New("all order-book providers failed: eastmoney request: HTTP dependency request failed"),
+			wantStatus: http.StatusBadGateway,
+			wantCode:   "PROVIDER_BAD_RESPONSE",
+		},
+		{
+			name:       "http 401 without credential wording is not a credential failure",
+			err:        errors.New("all quote providers failed: eastmoney HTTP status 401"),
+			wantStatus: http.StatusBadGateway,
+			wantCode:   "PROVIDER_BAD_RESPONSE",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

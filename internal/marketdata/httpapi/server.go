@@ -754,10 +754,12 @@ func writeDomainErr(w http.ResponseWriter, err error, id string) {
 
 // upstreamAccessFailureClass 判定上游数据源的凭据/套餐/配额类失败，只用于选择公开错误码。
 //
-// 判定口径与 service 包探针的 classifyProbeError 对齐（HTTP 429/401/403 及权限/限流关键词），
-// 并补上免费档真实返回的标记：Tushare code=40203 / permission_required、TickFlow
-// FREE_TIER_RESTRICTED / NO_UNIVERSE_PERMISSION，以及中文「接口权限不足」「请求过于频繁」。
-// 多来源失败拼接时先判限流（可重试，对调用方更有行动价值）。原始上游文本绝不写入响应。
+// 只认明确的 provider 权限标记与凭据文案：Tushare code=40203 / permission_required、
+// TickFlow FREE_TIER_RESTRICTED / NO_UNIVERSE_PERMISSION、中文「接口权限不足」等，
+// 以及带凭据语义的 401（invalid token / unauthorized）。不能仅凭裸 HTTP 状态码或
+// forbidden 等通用词判定：上游网络/WAF 阻断（如东财 push2 被阻断时返回 403）也会被
+// 判成凭据问题，掩盖真正的传输故障；这类失败必须继续走 PROVIDER_BAD_RESPONSE。
+// 限流单独优先判定（可重试，对调用方更有行动价值）。原始上游文本绝不写入响应。
 func upstreamAccessFailureClass(err error) string {
 	if err == nil {
 		return ""
@@ -770,16 +772,12 @@ func upstreamAccessFailureClass(err error) string {
 		strings.Contains(message, "限流"),
 		strings.Contains(message, "请求过于频繁"):
 		return "rate_limited"
-	case strings.Contains(message, "http status 401"),
-		strings.Contains(message, "http status 403"),
-		strings.Contains(message, "code=40203"),
+	case strings.Contains(message, "code=40203"),
 		strings.Contains(message, "permission_required"),
 		strings.Contains(message, "free_tier_restricted"),
 		strings.Contains(message, "no_universe_permission"),
-		strings.Contains(message, "permission denied"),
-		strings.Contains(message, "unauthorized"),
 		strings.Contains(message, "invalid token"),
-		strings.Contains(message, "forbidden"),
+		strings.Contains(message, "http status 401") && strings.Contains(message, "unauthorized"),
 		strings.Contains(message, "接口权限不足"),
 		strings.Contains(message, "无标的池查询权限"),
 		strings.Contains(message, "没有访问该接口的权限"):
