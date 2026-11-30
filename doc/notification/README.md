@@ -33,7 +33,7 @@
 
 ## 跨模块卡点
 
-- [Notification 模块卡点](../整体任务规划/Notification模块卡点.md)：记录业务 Owner、Server 与部署侧的阻塞条件及解阻顺序。
+- [Notification 模块卡点](../整体任务规划/06-联调收尾/Notification模块卡点.md)：记录业务 Owner、Server 与部署侧的阻塞条件及解阻顺序。
 
 ## 依赖
 
