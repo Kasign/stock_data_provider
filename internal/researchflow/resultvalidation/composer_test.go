@@ -2,6 +2,7 @@ package resultvalidation
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -474,5 +475,14 @@ func TestComposeResultRejectsIncompleteLLMResponseIdentity(t *testing.T) {
 	input.LLMResponse.ModelActual = ""
 	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidLLMExplanation) {
 		t.Fatalf("LLM response without actual model identity must fail, got %v", err)
+	}
+}
+
+
+// TestResultCompositionInputHasNoStandaloneRiskDecision proves the composition
+// API cannot accept a second, unbound risk source beside Quant risk Envelopes.
+func TestResultCompositionInputHasNoStandaloneRiskDecision(t *testing.T) {
+	if _, exists := reflect.TypeOf(ResultCompositionInput{}).FieldByName("RiskDecision"); exists {
+		t.Fatal("ResultCompositionInput must not expose a standalone RiskDecision input")
 	}
 }
