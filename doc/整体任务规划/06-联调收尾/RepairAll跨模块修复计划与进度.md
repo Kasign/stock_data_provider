@@ -343,3 +343,14 @@
 - PLAT-002 总表第 2 节为 46 条记录（45 项有效 + 1 项 retired）；第 3 节是 4 项 deferred 的重入条件索引，不能重复计入 CTR 数量。当前有效状态为 38 frozen、4 deferred、2 not_applicable、1 freeze-ready。登记簿版本已从 0.2.71 升为 0.2.72，并同步 contract README。
 - 当前已检查 PLAT-002 第 2 节 CTR ID 无重复、项目级决策 ID 无重复；DEC-054 仅保留 UTC 时间决策，Data 身份决议为 DEC-079。
 - D0 仍为 IN_PROGRESS；以上均为文档修正，没有改动 Data/Server/Platform 运行时代码。架构代码整改继续保持 ON_HOLD_DOCS。
+
+
+### 2026-11-30 文档治理补充：模块索引与历史实施记录分层
+
+- Quant README 已将 12～18 号阶段影响分析统一移入“历史影响分析与实施记录”；其中 12 号的 Step 1a 待实施状态已明确为历史，17/18 号不再与当前 Risk/AsOf 规则并列。修复已退役的 Quant 11 号 Risk 文档引用，当前卡点只指向 09 号现行边界文档。
+- Researchflow 的 03 号早期 FLOW-006/007 决议和 04 号 Application Port 逐步落地补充，含旧 Analysis 路由、`http_routes=false`、旧待办等历史状态，已加历史边界并从当前设计索引移入历史记录；稳定状态机规则仍以当前设计/项目决议为准。
+- LLM 的 2026-11-05 Gateway 静态协议盘点与早期 JSON/SSE Fixture 清单已标注历史快照并移入历史索引；Provider Port 契约改为引用 PLAT-002，Adapter/Platform 文档更新为当前 Schema/Golden/自动化测试已实现、真实 Gateway E2E 与 Researchflow 消费者仍未验收。
+- Notification 的 2026-11-12 Fixture/L2 验收清单已标注为历史 SHA 快照并从当前领域设计索引移出；当前投递 Worker、真实渠道和 MariaDB 组合状态仍以 Notification/Server 当前状态与依赖卡点为准。
+- Data Provider Runtime Acceptance Log 已明确为截至 2026-11-12 的真实请求证据账本，不再把旧 SHA/CI 说成当前状态；Market Data 模块化单体迁移文档更新到当前代码核验基线 2b578，并将旧迁移 SHA/CI 保留为历史验收证据。
+- Research Context/Evidence 字段语义文档的 2026-11-18 状态改为历史快照；Research 架构与当前任务状态明确分开，当前 Server CallerRef、Context Owner Authorizer、真实 Evidence PIT 和实体主数据阻塞以 Research 当前状态为准。
+- D0 仍为 IN_PROGRESS；本轮继续只改文档与索引，没有修改 Go/JS、Migration、Schema、Golden 或运行时契约。架构代码整改保持 ON_HOLD_DOCS。
