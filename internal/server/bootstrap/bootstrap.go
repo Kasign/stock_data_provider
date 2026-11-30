@@ -530,12 +530,12 @@ func newMigrationRegistry() (*servermigration.Registry, error) {
 		migrations []platformstorage.Migration
 	}{
 		{namespace: marketdatabootstrap.MigrationNamespace, migrations: marketdatabootstrap.MigrationDefinitions()},
-		{namespace: newsstorage.MigrationNamespace, migrations: newsstorage.Migrations()},
+		{namespace: newsmodulebootstrap.MigrationNamespace, migrations: newsmodulebootstrap.MigrationDefinitions()},
 		{namespace: platformsecurity.OwnerCredentialMigrationNamespace, migrations: platformsecurity.OwnerCredentialMigrations()},
-		{namespace: researchstorage.MigrationNamespace, migrations: researchstorage.Migrations()},
-		{namespace: researchflowstorage.MigrationNamespace, migrations: researchflowstorage.Migrations()},
-		{namespace: quantstorage.MigrationNamespace, migrations: quantstorage.Migrations()},
-		{namespace: notificationstorage.MigrationNamespace, migrations: notificationstorage.Migrations()},
+		{namespace: researchbootstrap.MigrationNamespace, migrations: researchbootstrap.MigrationDefinitions()},
+		{namespace: researchflowbootstrap.MigrationNamespace, migrations: researchflowbootstrap.MigrationDefinitions()},
+		{namespace: quantbootstrap.MigrationNamespace, migrations: quantbootstrap.MigrationDefinitions()},
+		{namespace: notificationbootstrap.MigrationNamespace, migrations: notificationbootstrap.MigrationDefinitions()},
 		{namespace: serversecurity.SecurityAuditMigrationNamespace, migrations: serversecurity.SecurityAuditMigrations()},
 	}
 	for _, registration := range registrations {
