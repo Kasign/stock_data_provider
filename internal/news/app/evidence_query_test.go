@@ -91,7 +91,6 @@ func TestListEvidenceRequestValidateRejectsOutOfRangeAndDuplicateFilters(t *test
 	}
 }
 
-
 func TestEvidenceQueryRejectsFutureOrNonUTCSystemAsOf(t *testing.T) {
 	now := time.Now().UTC()
 	request := validEvidenceListRequest(now)
@@ -148,7 +147,6 @@ func cloneEvidenceFilters(filters *EvidenceQueryFilters) *EvidenceQueryFilters {
 	copy.SourceRefs = append([]string(nil), filters.SourceRefs...)
 	return &copy
 }
-
 
 // TestListEvidenceRequestExposesOnlyImplementedFilters prevents the internal
 // Application contract from advertising filters that the Repository cannot execute.
