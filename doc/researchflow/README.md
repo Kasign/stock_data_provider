@@ -1,7 +1,6 @@
 # Researchflow 模块文档索引
+执行分支和修改纪律以仓库根目录 `AGENTS.md` 为准；本 README 不定义模块分支策略。
 
-模块开发期维护分支：`feat/researchflow`  
-代码目录：`internal/researchflow/**`；联调收尾阶段的实际执行分支以根目录 `AGENTS.md` 为准。
 
 ## 唯一任务入口
 
