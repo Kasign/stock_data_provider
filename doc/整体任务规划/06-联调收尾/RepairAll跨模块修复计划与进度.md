@@ -441,7 +441,7 @@
 ### 2026-11-30 Server 治理：Data 共享资源适配归属
 
 - 起始分支/HEAD：`repair_all` / `3ed73d4b7c4a59f76599e26696310a41f2b83731`。
-- 已通过 GitHub Objects API 在当前分支创建代码提交：`24d07076bbc8696b0a9052e002953023725db088`。
+- 已通过 GitHub Objects API 在当前分支创建代码提交：`8c1b8a95c799902a22b6653b5cff6d33cba39902`。
 - Data Bootstrap 新增 `NewWithResources`，内部创建借用 Root DB/Redis 的 Data Repository Store 与 Cache Adapter；Server 不再直接依赖 Data 的 `repository`、`cache` 包构造适配器。
 - 生命周期所有权未改变：Root 继续持有并关闭共享 DB/Redis，Data Module 仅借用。
 - 新增缺少共享 MariaDB 时的 Bootstrap 拒绝测试。尚未执行本地测试；提交 SHA 的 GitHub Actions 尚待触发/确认。
