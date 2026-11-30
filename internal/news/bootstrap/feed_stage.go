@@ -192,8 +192,8 @@ func NewFeedStage(
 		Adapter: adapter, ResourceRefs: resourceRefs,
 		SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies,
 		availabilityQualifier: availabilityQualifier,
-		availabilityRecorder: availabilityRecorder,
-		availabilityReviewer: availabilityReviewer,
+		availabilityRecorder:  availabilityRecorder,
+		availabilityReviewer:  availabilityReviewer,
 	}, nil
 }
 
