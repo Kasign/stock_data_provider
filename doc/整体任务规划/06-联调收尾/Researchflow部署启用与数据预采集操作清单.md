@@ -2,8 +2,8 @@
 
 > 适用环境：部署机 `192.168.3.101` 上的 Root Server 单入口（docker-compose，web:8093 → server:8092）。
 > 责任边界：本文所有步骤由**用户在部署机执行**；代码侧旧 Analysis 删除与 WebUI Researchflow 迁移已完成并通过 CI，无需再改代码。
-> 生成日期：2026-11-28。命令与期望响应均来自部署态实测 + 源码取证；无法代做的部分已明确标注。
-> 关键提醒：当前日期 2026-11-28 是**周六**，预采集与 Run 的交易日必须使用最近已收盘交易日 `2026-11-27`（周五），不要用周末日期。
+> 更新日期：2026-11-30。部署地址和容器名按当前目标环境确认；配置项以当前分支的 `.env.example`、Compose 文件和 Server Config Loader 为准。
+> 关键提醒：预采集和 Run 必须使用目标市场最近一个**已收盘交易日**。不要固定沿用本文示例日期；执行前先从当前交易日历/数据源确认日期。
 
 ## 0. 先确认四个地址/路径
 
@@ -21,16 +21,18 @@ ls -la ~ /opt /srv 2>/dev/null
 find / -maxdepth 4 -name docker-compose.yml 2>/dev/null | head
 ```
 
-## 1. 诊断基线（2026-11-28 实测，用于对照）
+## 1. 确认当前服务状态
 
-| 端点 | 实测响应 | 含义 |
-|---|---|---|
-| `/healthz` | 200 | nginx + Root Server 存活 |
-| `/api/readyz` | `401 {"code":"server.session_unauthenticated"}` | Owner Session 已启用（走 session 分支） |
-| `/api/v1/analysis/tasks/probe` | `401 WWW-Authenticate: Bearer` | 旧链已删除；部署态旧镜像仍可能残留此响应 |
-| `/api/v1/researchflow/runs` | **404** | Researchflow 路由未注册 → 容量未配置 |
+以下端点用于当前部署核验，不把旧部署的历史响应当作当前基线：
 
-404 的代码根因（`internal/server/bootstrap/bootstrap.go`、`router.go`）：Researchflow 路由只在 `ownerSession.researchflow != nil` 时注册，该字段依赖 `ResearchflowCapacity.Configured == true`，后者要求 `RESEARCHFLOW_MAX_QUEUED_RUNS` 与 `RESEARCHFLOW_MAX_WORKERS` **同时显式配置**（`internal/server/config/researchflow.go`）。仓库 `.env.example` 中这三项默认均为注释状态。
+```bash
+curl -i http://127.0.0.1:8092/healthz
+curl -i http://127.0.0.1:8092/api/readyz
+```
+
+- `/healthz` 应返回成功，证明 Root Server HTTP 服务存活。
+- `/api/readyz` 受 Owner 身份保护；未登录返回 401 属于预期，登录后再验证就绪状态。
+- 不再探测旧 `/api/v1/analysis/**` 路由作为健康检查。旧路由已从当前代码删除，旧镜像/代理缓存响应不能作为代码侧退役证据。
 
 ## 2. 确认部署镜像包含新代码
 
@@ -40,7 +42,7 @@ find / -maxdepth 4 -name docker-compose.yml 2>/dev/null | head
 cd <SRC_DIR>
 git rev-parse --abbrev-ref HEAD          # 期望 repair_all
 git pull origin repair_all
-git rev-parse HEAD                      # 期望 b1e8ede82 或更新
+git rev-parse HEAD                      # 记录本次部署使用的精确 SHA
 ```
 
 期望输出示例：
@@ -59,7 +61,7 @@ docker compose up -d --force-recreate stock-analysis-server
 docker compose ps                        # 确认 server 状态为 Up
 ```
 
-若部署机没有源码目录、只消费已构建镜像，跳过 `git pull`/`build`，改为拉取包含 `b1e8ede82` 的镜像 tag 后 `docker compose up -d --force-recreate`。
+若部署机没有源码目录、只消费已构建镜像，跳过 `git pull`/`build`，改为拉取由当前 `repair_all` 目标 SHA 构建并明确标记的镜像，再执行 `docker compose up -d --force-recreate`；记录镜像 tag 与对应代码 SHA。
 
 ## 3. 配置 `.env`（解 404 的核心步骤）
 
@@ -185,12 +187,16 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 - `.env` 中 `DB_DSN` / `DB_NAME` 指向实际库（默认库名 `stock_analysis_server`）。
 - **不需要 Redis，也不需要 Provider API Key**；采集器只用 `DB_DSN` + eastmoney provider 默认配置。
 
-以标的 `600519.SH`、交易日 `2026-11-27`（最近已收盘交易日）为例：
+以标的 `600519.SH` 为例。先确认最近已收盘交易日，再设置日期变量（以下日期仅为格式占位，不可原样执行）：
+
+```bash
+TRADE_DATE=<YYYY-MM-DD>
+```
 
 ```bash
 cd <SRC_DIR>
 # 涨跌停池事实（只落库，不签发授权）；-trade-date 必填且须为已收盘交易日
-make limit-pool-collect ARGS="-symbol 600519.SH -trade-date 2026-11-27"
+make limit-pool-collect ARGS="-symbol 600519.SH -trade-date $TRADE_DATE"
 # 真实五档盘口事实（只落库）
 make order-book-collect ARGS="-symbol 600519.SH"
 ```
@@ -208,41 +214,49 @@ make order-book-collect ARGS="-symbol 600519.SH"
 1. **服务存活**：`curl -s http://127.0.0.1:8092/healthz` → 200。
 2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8092/api/v1/researchflow/runs` → 401。
 3. **浏览器登录**：打开 WebUI，确认页面无报错、无旧 Analysis 请求（浏览器 DevTools Network 中不应出现 `/api/v1/analysis/`）。
-4. **创建 Run**：输入标的 `600519.SH`，`asOfDate` 选 `2026-11-27`（最近已收盘交易日），提交后观察 Run 状态到终态。
+4. **创建 Run**：输入标的 `600519.SH`，`asOfDate` 选择前面确认的最近已收盘交易日，提交后观察 Run 状态到终态。
 5. **读取结果**：状态为 `succeeded` / `partial` 后，结果区应显示授权领域结果，并明确标注“非完整研究报告”；`results[]` 不应为空。
 6. **取消路径**：另建一个 Run，在排队/运行中取消，确认状态变为 cancelled。
 
 判定：
 
 - 第 2 步仍 404 → 回第 2、3 步（镜像版本或 `.env` 容量未生效）。
-- 路由 401 但页面无数据 → 确认 WebUI 已部署含 Researchflow 迁移的代码（`b1e8ede82` 或更新）。
+- 路由 401 但页面无数据 → 确认 WebUI 已部署含 Researchflow 迁移的代码（本次部署记录的精确 `repair_all` SHA）。
 - 能创建 Run 但 `results[]` 为空 → 回第 6 步检查预采集与 PIT 数据。
 - 周末/节假日跑 Run 被门禁拒绝 → 检查 `asOfDate` 是否为已收盘交易日。
 
-## 8. 停服窗口清理旧数据结构（可选，需停机）
+## 8. 停服窗口核验与清理旧数据结构
 
-旧 Analysis 代码已删除，以下表/记录只保留历史数据，可按仓库规则 16 在停服窗口清理重建。清理前**先备份数据库**：
+旧 Analysis 业务代码和 Migration 注册已从当前代码删除。旧表和历史 Migration 记录是否仍存在，取决于目标数据库此前应用过哪些版本；**先核验，后清理，不得直接执行未经核对的 DROP/DELETE 示例**。
+
+先备份数据库：
 
 ```bash
-# 在部署机、能连 MariaDB 的环境执行；替换库名与凭据
-mysqldump -u <user> -p <db> > analysis_backup_$(date +%Y%m%d).sql
+mysqldump -u <user> -p <db> > before_analysis_cleanup_$(date +%Y%m%d).sql
 ```
 
-然后在 MariaDB 的 `stock_analysis_server`（或你的 `DB_NAME`）库中执行：
+在目标库执行只读核验：
 
 ```sql
-DROP TABLE IF EXISTS analysis_runs;
-DROP TABLE IF EXISTS analysis_stage_events;
-DROP TABLE IF EXISTS analysis_snapshots;
-DROP TABLE IF EXISTS analysis_tasks;
-DELETE FROM platform_schema_migrations WHERE namespace = 'analysis';
+SELECT TABLE_NAME
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN (
+    'analysis_runs',
+    'analysis_stage_events',
+    'analysis_snapshots',
+    'analysis_tasks'
+  );
+
+SELECT namespace, COUNT(*) AS migration_count
+FROM platform_schema_migrations
+WHERE namespace = 'analysis'
+GROUP BY namespace;
 ```
 
-清理后重启 server，确认：
+若 Migration History 表不存在，先确认当前版本的 Migration 存储结构，不要直接执行第二条 SQL。核验旧表的外键和依赖后，仅清理实际存在且确认属于旧 Analysis 的对象；清理后重启 Server，并重新验证 Health、Owner Session 和 Researchflow 路由。
 
-- `curl -s http://127.0.0.1:8092/healthz` → `200`
-- `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8092/api/v1/researchflow/runs` → `401`（未认证即说明路由已注册）
-- 登录态用 `GET /api/v1/owner/session` 返回 `200` 判断；**不要**用 `researchflow/runs` 的 200 判断，该路径没有列表端点。
+旧数据不迁移、不兼容。清理范围、执行时间、备份位置和结果必须记入部署验收记录。
 
 ## 9. 已知边界（非阻塞，但需知悉）
 
