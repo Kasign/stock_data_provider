@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-001 Researchflow HTTP API
-  version: 1.0.0
-  description: Frozen Root Server API for creating, reading and cancelling Researchflow Runs. Owner Session only.
+  version: 1.1.0
+  description: Root Server API. Base Run operations remain 1.0.0; additive authorized domain-result read route/response is 1.1.0. Owner Session only.
 servers:
   - url: /
 security:
