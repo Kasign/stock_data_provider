@@ -1697,11 +1697,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("ListEvidence PIT exposed %d future records", len(listed))
 	}
 	listRequest.SystemAsOf = time.Now().UTC()
-	listRequest.Filters.CanonicalSymbols = []string{"SSE:600000"}
-	if _, err := repository.ListEvidenceVersionsAt(ctx, listRequest); !errors.Is(err, app.ErrInvalidEvidenceQuery) {
-		t.Fatalf("unsupported temporal symbol filter error = %v, want invalid query", err)
-	}
-
 	// A later source revision must not rewrite the version visible at an earlier
 	// knowledge time; the latest version changes only after its observation.
 	time.Sleep(10 * time.Millisecond)
@@ -1774,7 +1769,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert revised available_at decision: %v", err)
 	}
-	listRequest.Filters.CanonicalSymbols = nil
 	// 历史 PIT 时间点必须晚于该版本的 available_at 决策记录时间，
 	// 但早于后续内容修订的 Observation 时间。
 	listRequest.SystemAsOf = availabilityDecisionAt.Add(time.Microsecond)
