@@ -3,6 +3,7 @@
 - 契约编号建议：SRV-CTR-003
 - 版本建议：1.0.0
 - 状态：DRAFT（已完成方案评审；纳入项目级登记簿并冻结前，不视为正式公开契约）
+- 最近代码核验：2026-11-30，`repair_all`；Server 代码基线 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
 - 生产方：Root Server（Owner Session HTTP Handler、路由、依赖装配）
 - 领域 Owner：Data（策略模型、校验、版本 CAS、发布审计）
 - 消费方：WebUI Owner 管理页面；不供 Quant/Researchflow 作为数据读取 API 使用
@@ -14,7 +15,7 @@
 
 URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner 所有，也不意味着 Owner Session 自动获得 Data 读取权限。Owner Session 只证明浏览器 Owner 身份；Data Application 继续独立验证可信 Principal、策略内容和 CAS。
 
-本契约只管理：
+本提案首版只管理：
 - policy_type=data_access
 - policy_ref=dailybars-v2-access
 - Policy Schema 1.0.0
@@ -173,7 +174,7 @@ Data Migration V9 增加 Data 自有 append-only 发布审计记录，至少包�
 - Provider 凭据与 Provider 权限管理。
 - 真实 Provider 数据准确性验证；由部署后的真实环境验收阶段执行。
 
-## 12. 扩展：多数据类策略路由（2026-11-26）
+## 12. 扩展：多数据类策略路由（2026-11-30 代码核验）
 
 原首版只管理 `dailybars-v2-access` 一个策略引用。交易状态事实和盘口事实接入后，需要按数据类**独立发布、独立撤销**策略。当前 Server Handler 已注册日线、交易状态和盘口三类路由；各类路由绑定独立的 `policy_ref`，不得互相回退。
 
