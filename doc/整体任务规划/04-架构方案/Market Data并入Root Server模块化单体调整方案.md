@@ -44,7 +44,7 @@ Market Data 与 Root Server 运行在同一 Go Module、同一进程中。Root S
 | /api/readyz | owner_session 或 owner_bearer | WebUI Readiness |
 | /api/v1/owner/* | SRV-CTR-002 | Session 生命周期 |
 | /api/v1/quotes、bars、bundles、data-sources、market、stocks | owner_session 或 owner_bearer | Root Data 路由；写请求 CSRF |
-| /api/v1/analysis/* | 现有 owner_bearer | 不隐式扩展认证范围 |
+| /api/v1/researchflow/runs/** | Owner Session（SRV-CTR-001） | 由 Server 注册；Researchflow 不独立暴露 HTTP 服务 |
 
 不得接受浏览器 X-API-Key，不得让 Nginx 注入 Owner Bearer，不得同时接受 Session Cookie 和 Authorization Header。
 
@@ -52,11 +52,12 @@ Market Data 与 Root Server 运行在同一 Go Module、同一进程中。Root S
 
 - Data 位于 internal/marketdata；Server 在 internal/server/bootstrap 构造 Module。
 - Data Application Port 被现有内部消费者使用；Data InProcessHandler 由 Root Router 挂载。
-- Data Migration Definitions 由 Root Migration Registry 管理。
+- Data 提供静态 Migration Definitions，由 Root Migration Registry 统一执行；Migration 执行/只读校验与 Data 物理 Schema Readiness 分开验收。
 - Data Readiness 纳入 Root Diagnostics；Data Module Lifecycle 纳入 Root 启停顺序。
 - Root Compose 仅有 stock-analysis-server 和 stock-analysis-web。
 - WebUI 与 Nginx 使用单一 /api 入口。
 - Data 独立服务入口、独立镜像/Compose 配置、Data API Key 认证与兼容迁移脚本已删除。
+- 旧 Analysis 业务 API/Worker 已退役；`cmd/analysis-api` 仅保留 Root Server 启动入口。
 
 ## 5. 明确不再采用的方案
 
