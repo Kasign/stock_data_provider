@@ -6,7 +6,7 @@
 - 日期：2026-11-26
 - 分支：`repair_all`，HEAD `548342452`
 - 对应任务：执行清单 1.4 剩余部分 / QNT-010
-- 前置文档：`doc/quant/09-risk-tradability硬门禁切片与前置.md`（8.5、8.6）、`doc/quant/09-risk-tradability硬门禁切片与前置.md`
+- 前置文档：[Risk 可交易性规则与 Run 级硬门禁边界](./09-risk-tradability硬门禁切片与前置.md)（第 8.5、8.6 节）
 - 相关决策：DEC-PLAT-002-060、061、062
 
 ## 1. 结论
