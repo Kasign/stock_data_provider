@@ -9,8 +9,8 @@ import (
 	"example.com/stock-analysis-flow/internal/llm"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
@@ -58,7 +58,7 @@ type researchflowComposition struct {
 func newResearchflowComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
-	newsRepository *newsstorage.MySQLRepository,
+	newsRepository newsmodulebootstrap.Repository,
 	newsConfig newsconfig.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,

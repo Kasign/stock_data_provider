@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"testing"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
@@ -15,7 +16,7 @@ func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T)
 	if err != nil {
 		t.Fatalf("load empty News config: %v", err)
 	}
-	if _, err := newResearchNewsComposition(&sql.DB{}, cfg); err == nil {
+	if _, err := newResearchNewsComposition(&sql.DB{}, &newsstorage.MySQLRepository{}, cfg); err == nil {
 		t.Fatal("composition without cursor key ring unexpectedly succeeded")
 	}
 }

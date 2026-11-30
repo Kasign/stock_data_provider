@@ -45,7 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime 与 Persistence 已收敛；News/Quant Stage 和授权 Adapter 仍待处理） |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository 所有权已收敛；News/Quant Application 与 Stage Adapter 仍待处理） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -498,3 +498,12 @@
 - Researchflow Notification Outbox Relay 复用 Execution Composition 的同一个 Run Repository，不再额外创建第二个实例。
 - 本组目标是消除 Server 对 Researchflow Storage 的直接依赖和重复 Repository 装配；News/Quant Repository 与 Stage 适配器尚未收敛。
 - 测试和 CI 状态以本组最终提交 SHA 为准。
+
+
+### News Repository Bootstrap 边界收敛
+
+- News Bootstrap 新增 Repository Port，封装 News MySQL Repository 创建；Server 不再导入 News Storage 包。
+- Feed Collection、News Evidence、Researchflow Evidence、Research News、Retention 和 Diagnostics 共用同一个 News Repository 实例。
+- Research News Composition 移除自身重复创建的 News Repository，避免重复 SQL Adapter 实例。
+- 该批只收敛 Repository 所有权和实例复用；News Application Service/Stage Adapter 与 Quant Application/Repository/Stage 仍在后续治理范围。
+- 验收结果按该组最终提交 SHA 记录。

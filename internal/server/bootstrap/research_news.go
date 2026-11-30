@@ -34,7 +34,7 @@ type researchNewsComposition struct {
 // Research 持久化服务以及既有 News Adapter。所有 Repository 共用 Server 持有的 DB。
 func newResearchNewsComposition(db *sql.DB, cfg newsconfig.Config) (*researchNewsComposition, error) {
 	if db == nil {
-		return nil, errors.New("News/Research composition requires the shared MariaDB resource")
+		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
 	}
 	activeKeyID, keyRing, configured := cfg.EvidenceCursorKeyRing()
 	if !configured {

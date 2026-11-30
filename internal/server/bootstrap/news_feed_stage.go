@@ -10,8 +10,8 @@ import (
 
 	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
 	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -44,7 +44,7 @@ func newNewsFeedStageComposition(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,
-	repository *newsstorage.MySQLRepository,
+	repository newsmodulebootstrap.Repository,
 ) (*newsFeedStageComposition, error) {
 	feedSources := cfg.FeedSources()
 	providerPolicies := cfg.ProviderOutputPolicies()

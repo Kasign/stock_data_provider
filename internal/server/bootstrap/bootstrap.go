@@ -16,7 +16,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
 	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -133,7 +132,7 @@ func Run(ctx context.Context) (runErr error) {
 		}
 	}()
 
-	newsRepository, err := newsstorage.NewMySQLRepository(storageResources.DB)
+	newsRepository, err := newsmodulebootstrap.NewRepository(storageResources.DB)
 	if err != nil {
 		return fmt.Errorf("创建 News Repository 失败: %w", err)
 	}
@@ -193,7 +192,7 @@ func Run(ctx context.Context) (runErr error) {
 	// 已配置时在 API/Worker 两种角色下使用同一共享 DB 构造真实 News/Research 依赖。
 	var researchNews *researchNewsComposition
 	if _, _, configured := newsConfig.EvidenceCursorKeyRing(); configured {
-		researchNews, err = newResearchNewsComposition(storageResources.DB, newsConfig)
+		researchNews, err = newResearchNewsComposition(storageResources.DB, newsRepository, newsConfig)
 		if err != nil {
 			return fmt.Errorf("装配 News→Research 依赖失败: %w", err)
 		}

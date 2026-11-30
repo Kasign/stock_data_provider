@@ -7,7 +7,7 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -28,7 +28,7 @@ type researchflowOwnerComposition struct {
 func newResearchflowOwnerComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
-	newsRepository *newsstorage.MySQLRepository,
+	newsRepository newsmodulebootstrap.Repository,
 	newsConfig newsconfig.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	runDeadline time.Duration,

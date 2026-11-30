@@ -304,7 +304,7 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("构造 News MySQL Repository 失败: %v", err)
 	}
-	composition, err := newResearchNewsComposition(db, loadNewsResearchCursorConfig(t))
+	composition, err := newResearchNewsComposition(db, repo, loadNewsResearchCursorConfig(t))
 	if err != nil {
 		t.Fatalf("在真实 MariaDB 上构造 News→Research 组合根失败: %v", err)
 	}
