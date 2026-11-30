@@ -143,3 +143,13 @@
 - 项目级治理：删除旧 Integration 交接/验收快照、旧 GOV-004 NO-GO Review、旧契约目录/编号映射/Golden 矩阵、旧五模块 Review 和旧分支修复计划；当前契约状态统一由 PLAT-002 维护。
 - 旧 Analysis 退役执行清单和 WebUI 迁移盘点仍保留：前者包含停服清表、Migration 清理和部署冒烟操作条件，后者保留迁移证据；两者不再描述旧链仍在生产运行。
 - 本轮只修改文档，不修改 Go/JS、Migration、Schema、Golden 或运行时契约。所有 CI 结果按精确 SHA 查询，不将文档变更等同代码验收。
+
+
+### 2026-11-30 文档治理最终验收
+
+- 全仓 `doc/` 当前共 216 份 Markdown；逐份检查 Markdown 相对链接，文件/目录目标全部存在。删除文档后发现的历史任务链接、旧 Integration 交接链接和目录层级错误均已修复。
+- 当前入口与状态权威统一为：项目级 RepairAll 主控、模块总任务规划、模块当前状态、PLAT-002 契约登记簿；任务历史只保留当时证据，不再充当当前任务入口。
+- 直接删除的失效材料包括：重复状态/规划快照、旧 Analysis OpenAPI、Python Provider 对账/兼容计划、旧 Data 总规划兼容索引、旧 Web/Data 跨端协作快照、旧 Platform 分支评审/差距矩阵、旧 Integration 交接与验收快照、旧跨模块契约目录/编号映射/Golden 矩阵及旧五模块 Review。
+- 保留的历史材料限于仍有审计价值的真实运行记录、模块任务验收证据、Migration/部署操作清单、有效领域决议和关键实现说明；不再保留过期文档的“归档说明”替代文件。
+- WebUI 12 个平级一级 Tab、Server 唯一 HTTP 宿主、Researchflow 内部编排、Data 与 Root Server 同进程、旧 Analysis 业务链退役等现行边界已在对应模块文档统一。
+- 本轮只修改 Markdown；未修改 Go/JS、数据库 Migration、Schema、Golden、API 运行时实现或业务数据。Required checks 在最终文档提交上另行记录；文档检查不替代真实 Provider、MariaDB 部署、Gateway、通知渠道和生产 E2E 验收。
