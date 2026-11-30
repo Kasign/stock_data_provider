@@ -21,11 +21,6 @@
 - [Market Breadth 指标决策](./08-market-breadth指标决策与正名.md)。
 - [Risk 可交易性规则与 Run 级硬门禁边界](./09-risk-tradability硬门禁切片与前置.md)。
 - [Signal 契约](./10-Signal契约最小切片.md)。
-- [Price Limit 事实闭环](./12-price_limit事实闭环方案与前置核实.md)。
-- [阶段 2.1 Template 影响分析](./13-阶段2.1完整研究Template影响分析.md)。
-- [行情种子数据影响分析](./14-行情种子数据专项影响分析.md)。
-- [Price Limit 涨跌停事实接入](./17-price_limit涨跌停事实接入影响分析.md)。
-- [事实快照 as-of 读取语义](./18-事实快照as-of读取语义影响分析.md)。
 - `schema/`、`golden/`：机器契约与固定验收样例。
 
 ## 历史影响分析与实施记录
