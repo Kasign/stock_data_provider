@@ -13,8 +13,8 @@
 
 - [Provider 与数据域能力边界](./架构/01-Provider与数据域能力边界.md)：当前代码结构与运行证据边界。
 - [数据质量与诊断架构索引](./架构/02-数据质量与诊断架构索引.md)。
-- [Freshness SLA 与评估契约](./quality/Freshness SLA与评估契约.md)。
-- [Provider Fallback 质量选择规则](./quality/Provider fallback质量选择规则.md)：跨 Provider 候选比较和回退语义。
+- [Freshness SLA 与评估契约](./quality/Freshness%20SLA与评估契约.md)。
+- [Provider Fallback 质量选择规则](./quality/Provider%20fallback质量选择规则.md)：跨 Provider 候选比较和回退语义。
 - [数据质量与状态契约](./contracts/数据质量与状态契约.md)：缺失值、质量状态、时间和 PIT 规则。
 - [数据 HTTP API 清单](./contracts/数据层API清单.md)：仅作路由索引；机器接口定义以模块 OpenAPI 为准。
 
