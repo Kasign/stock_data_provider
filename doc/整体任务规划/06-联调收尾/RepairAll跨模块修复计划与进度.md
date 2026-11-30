@@ -37,7 +37,7 @@
 | P1 | Data Service / Provider Probe 超大函数 | `internal/marketdata/service/data.go`、`provider_probe.go` | 先补职责与调用链审计，再按边界渐进拆分，不改行为 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
 | P2 | Data Bootstrap Provider 专用依赖过多 | `internal/marketdata/bootstrap/module.go` | 评估强类型 Egress Dependencies 收敛方案，不使用弱类型 Map |
-| P1 | Server 组合根深入模块实现 | `internal/server/bootstrap/researchflow_execution_composition.go`、`quant_*_stage.go`、`news_*_stage.go`、`marketdata_egress.go`、`database.go` | 以模块公开 Bootstrap/Application/Runtime 契约收敛依赖；先迁移模块拥有的启动和 Schema 职责，再迁移 Stage/Repository 装配 |
+| P1 | Server 组合根深入模块实现 | `internal/server/bootstrap/researchflow_execution_composition.go`、`quant_*_stage.go`、`news_*_stage.go`、`database.go` | Data Egress 与 Researchflow Runtime 已收敛；继续以模块公开 Bootstrap/Application 契约收敛 Stage、Repository、Registry、Template 和 Evidence 装配 |
 | P2 | Server 组合装配和 Web API 客户端职责偏集中 | `internal/server/bootstrap/**`、`web/src/api.js` | 以变化原因拆分，不为文件行数本身重构 |
 
 ## 3. 当前执行顺序
@@ -45,7 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress 已完成；Researchflow Runtime 已收敛；News/Quant/Researchflow Execution Composition 仍待处理） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -479,3 +479,13 @@
 - GitHub Actions 对代码基线 `cece73c` 的 Required checks、Go test suite、Integration CI、Live provider probe 均为 success；Required checks 中 gofmt、go vet、go test、Web check/test、Python contract test 均通过。
 - `.github/workflows/required-checks.yml` 增加 gofmt 失败时输出格式差异，提升 CI 诊断信息。
 - Server 对 News、Quant、Researchflow 的实现依赖泄漏仍未完成治理。已确认重点集中在 `researchflow_execution_composition.go`、News/Quant Stage 装配和 Server 直接构造各模块 Repository/Adapter；下一组应先收敛 Researchflow、News、Quant 的模块 Bootstrap/Application 契约，不通过简单搬文件制造假解耦。
+
+
+### 2026-11-30 Researchflow Runtime 生命周期边界收敛
+
+- Researchflow Bootstrap 接管 Worker、WorkerPool、Scheduler、Deadline/Cancellation/Expired Attempt 扫描器、Run Finalization 组件及周期扫描/启停等待。
+- Server 仍负责 Root Composition：提供共享 Repository、Clock、ID Generator、Stage Executor、Output Registry，并注册 Runtime Lifecycle。
+- Quant service identity 仍由 Server 在 Stage Executor 边界注入；Provider 能力预检仍使用 Server 已装配的 Provider 信息。Researchflow Bootstrap 不依赖 Server Config、Platform Principal 或 Quant Stage 类型。
+- Researchflow Bootstrap 暴露的是进程内 Runtime 契约，不暴露 HTTP API；HTTP 路由仍由 Server 注册。
+- Runtime 单元测试迁入 Researchflow Bootstrap；Server 保留 Quant service identity 注入测试。
+- 本组 CI 状态在最终提交 SHA 上单独核验；未取得结果前标记为 not_run。
