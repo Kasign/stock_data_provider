@@ -387,3 +387,12 @@
 - SRV-CTR-002 路由认证矩阵仍称旧 Analysis/兼容管理路由继续存在，与当前 Router 不注册旧 Analysis 路由的事实冲突；已改为明确无兼容、回退或重新注册路径。
 - 核验范围：当前 Server Composition、News Search/Feed Template Builder、Quant SMA20/Factor/Trend/Risk 与组合 Template Builder、Owner Session Router。仅修改契约文档和本主控记录；未修改 Go、Schema、Golden 或运行时接口。
 - D0 仍为 IN_PROGRESS；仍需继续完成其余专项文档语义核对、全仓链接/反向引用检查和最终验收。本组不启动架构代码整改。
+
+
+### 2026-11-30 文档语义审计补充：Platform Bearer 与 Data 迁移历史边界
+
+- 对照 `internal/platform/security/security.go`、`internal/server/config/security.go` 和当前 SRV-CTR-002，确认旧 Platform 安全设计文档将 Owner Bearer 当作唯一 Owner 身份，并混入旧后台任务身份、旧 Web Session 初始化流程及过期 Cookie/CSRF 设计。已将 `doc/platform/03-安全认证与ServiceKey设计.md` 收敛为 Bearer Authenticator/ServiceCredential 专项；明确 Owner Session 由 Server 独立认证链处理，并链接 SRV-CTR-002 与现行 Platform Session 设计。
+- 同步更新 Platform 架构表中的身份认证口径：浏览器 Owner Session、运维 Owner Bearer、服务间 Service Bearer 三条路径分离。
+- Market Data 迁移记录仍把旧 `/api/v1/analysis/*` 路由列为当前路由，并在 M3 写“向 Analysis 注入 Application”，同时将 Go/Python parity 留作当前阻塞。已将该文档明确改为截至 2026-11-19 的历史迁移记录；旧路由仅作为历史快照标注已退役，当前 Data/PIT/Provider 进度统一回到模块当前状态文档。
+- Data README 将该迁移文件从一般迁移入口改标为历史记录；当前模块实现和架构决议仍分别由 Data 当前状态及 Market Data 最终架构决议维护。
+- 本组只修改 Markdown；未修改 Go、Schema、Golden、Migration 或运行时契约。D0 仍为 IN_PROGRESS，后续继续检查其余专项设计文档与全仓链接/反向引用。
