@@ -226,6 +226,9 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 	}, nil
 }
 
+// evidenceFiltersFingerprint hashes only the fields exposed by the current
+// ListEvidenceRequest contract. Cursors created with retired filters no longer
+// match this fingerprint and are rejected; no compatibility decoding is kept.
 func evidenceFiltersFingerprint(request ListEvidenceRequest) (string, error) {
 	if request.Filters == nil {
 		return "", ErrInvalidEvidenceQuery

@@ -127,6 +127,7 @@ AuthorizationRef 是不可变授权审计快照，不是访问令牌。其绑定
 
 - Cursor 格式为 base64url(payload).base64url(signature)，签名为 HMAC-SHA256。
 - Claims 绑定 token_version、key_id、caller_ref、purpose_code、requested_content_level、filters fingerprint、page_size、system_as_of、snapshot_ref、sort_version、最后一条排序键、issued_at 和 expires_at。
+- filters fingerprint 只包含当前 ListEvidenceRequest 2.0.0 支持的 news_ids、source_refs、published_at_from、published_at_to；已移除过滤字段不进入 Cursor 身份，旧指纹 Cursor fail-closed，不做兼容解码。
 - Snapshot/Cursor TTL 固定 15 分钟。
 - 密钥由 Platform Secret 注入；轮换期间旧密钥至少保留到其签发的全部 Cursor 过期。
 - Snapshot 只保存 news_id、version_id、observation_id 和 system_observed_at 排序键，不复制标题、摘要或正文。
