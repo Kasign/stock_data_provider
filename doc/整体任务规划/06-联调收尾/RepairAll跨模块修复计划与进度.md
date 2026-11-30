@@ -540,3 +540,10 @@
 - 新增 `NewFeedStage`；News Bootstrap 仅依赖 News、Platform HTTP Client 和 News Repository，不依赖 Researchflow。Ingest ID Generator 由 Root 注入，避免 News 反向依赖 Researchflow ID 实现。
 - Server 保留 Researchflow Stage Executor，负责 ResourcePolicy 校验、News 输出到 Attempt/Stage 状态映射；Server 继续负责 Workflow Template、Output Registry 和整体装配/发布顺序。
 - Feed Source 注册转换测试迁入 News Bootstrap；本组完整 CI 以最终 SHA 单独验收。
+
+
+### News Feed Catalog 复用与 Diagnostics 依赖收敛
+
+- Feed Source 注册转换和 Static Source Catalog 创建统一由 News Bootstrap 的 `NewFeedSourceCatalog` 提供；Feed Collection 与 Server 组合的 Source Endpoint/Collection Policy Diagnostics 共用同一构造规则。
+- Server 移除对 `internal/news/adapters/source` 的直接依赖；仍负责将 News Diagnostics Check 加入 Server Diagnostics Service，并注入当前策略读取 Port。
+- 当前 `required-checks` 曾因 Go vet 报告 `bootstrap.go` 残留调用已迁移的 `newsFeedRegistrations` 失败；已改为调用 News Bootstrap 公共 Factory。随后一次检查中 gofmt 已通过，Go vet 尚待本次修复后的 SHA 复验。

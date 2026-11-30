@@ -15,7 +15,6 @@ import (
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
-	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -447,8 +446,7 @@ func newDiagnosticsService(
 	newsChecks := []platformdiagnostics.Check{retentionBacklogCheck}
 	feedSources := newsConfig.FeedSources()
 	if len(feedSources) > 0 {
-		registrations := newsFeedRegistrations(feedSources)
-		catalog, err := newssource.NewStaticSourceCatalog(registrations)
+		catalog, registrations, err := newsmodulebootstrap.NewFeedSourceCatalog(feedSources)
 		if err != nil {
 			return nil, fmt.Errorf("创建 News Feed 诊断来源目录失败: %w", err)
 		}

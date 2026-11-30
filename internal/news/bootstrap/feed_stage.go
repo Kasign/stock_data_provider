@@ -24,6 +24,20 @@ type FeedStage struct {
 	ProviderPolicies []newsconfig.ProviderOutputPolicyRegistration
 }
 
+// NewFeedSourceCatalog builds the immutable source catalog shared by Feed
+// collection and News diagnostics. It keeps registration conversion and
+// catalog validation inside the News module.
+func NewFeedSourceCatalog(
+	sources []newsconfig.FeedSource,
+) (newsapp.SourceCatalog, []newsapp.SourceEndpointRegistration, error) {
+	registrations := feedRegistrations(sources)
+	catalog, err := newssource.NewStaticSourceCatalog(registrations)
+	if err != nil {
+		return nil, nil, fmt.Errorf("validate trusted News Feed source catalog: %w", err)
+	}
+	return catalog, registrations, nil
+}
+
 func NewFeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
@@ -44,14 +58,13 @@ func NewFeedStage(
 		return nil, errors.New("News Feed composition requires startup context, shared Platform HTTP Client, News Repository and ingest ID generator")
 	}
 
-	registrations := feedRegistrations(feedSources)
+	sourceCatalog, registrations, err := NewFeedSourceCatalog(feedSources)
+	if err != nil {
+		return nil, err
+	}
 	providerBindings := providerPolicyBindings(providerPolicies)
 	if err := validateG1Bindings(registrations, providerBindings, qualifications); err != nil {
 		return nil, fmt.Errorf("validate News G1 source/provider/qualification bindings: %w", err)
-	}
-	sourceCatalog, err := newssource.NewStaticSourceCatalog(registrations)
-	if err != nil {
-		return nil, fmt.Errorf("validate trusted News Feed source catalog: %w", err)
 	}
 	var outputPolicyCatalog *newsprovider.StaticOutputPolicyCatalog
 	if len(providerBindings) > 0 {
