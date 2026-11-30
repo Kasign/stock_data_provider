@@ -19,7 +19,7 @@
 - [因子精确计算精度策略](./06-因子精确计算精度策略决策.md)。
 - [Trend Following 策略差距与契约结论](./07-trend-following策略差距与契约结论.md)。
 - [Market Breadth 指标决策](./08-market-breadth指标决策与正名.md)。
-- [Risk 可交易性硬门禁当前实现](./09-risk-tradability硬门禁切片与前置.md)。
+- [Risk 可交易性规则与 Run 级硬门禁边界](./09-risk-tradability硬门禁切片与前置.md)。
 - [Signal 契约](./10-Signal契约最小切片.md)。
 - [Price Limit 事实闭环](./12-price_limit事实闭环方案与前置核实.md)。
 - [阶段 2.1 Template 影响分析](./13-阶段2.1完整研究Template影响分析.md)。
