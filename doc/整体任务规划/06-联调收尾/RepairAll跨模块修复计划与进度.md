@@ -128,5 +128,5 @@
   - 已被正式 SRV-CTR-001 契约取代的早期最小 HTTP API 提案。
   - 已完整迁入 FLOW 编号历史记录的 Researchflow 旧任务拆分兼容索引。
 - 保留仍具历史审计价值的按 FLOW 编号任务记录、Server 子任务执行记录、契约 Schema/Golden 和实施设计文档；没有把机器契约或有效验收证据当作普通重复文档删除。
-- 本轮变更仅涉及 Markdown 文档；未修改 Go 代码、Schema 或 Golden。SRV-CTR-001 文档文字同步了已存在的 1.1.0 additive 路由/Schema 决议，没有改变机器契约字段。提交后 GitHub Actions 自动启动 13 项 Check；本次核验时仍为 `in_progress`，不得标记通过，待完成后再记录最终验收。
+- 本轮变更仅涉及 Markdown 文档；未修改 Go 代码、Schema 或 Golden。SRV-CTR-001 文档文字同步了已存在的 1.1.0 additive 路由/Schema 决议，没有改变机器契约字段。提交 `c130e1e` 曾触发 13 项 Check，但其聚合 required-checks 已 cancelled，部分专项仍处于 in_progress，不能作为通过证据；随后仅文档更新的当前 HEAD 尚无关联 Check Run。当前验收不标记通过。
 - 本轮后续仍需继续审计 Server/Researchflow 专项设计文档与全仓反向引用；不能把本轮局部清理描述为全仓文档审计完成。
