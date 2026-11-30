@@ -30,7 +30,7 @@ import (
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
 	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
-	RequireEgressDependencies     bool
+	RequireEgressDependencies bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
 	BindHTTPDestination           func(rawURL, dependency string) (provider.HTTPDoer, error)
 	BindTCPDestinations           func(endpoints []string) (transport.DialContextFunc, error)
