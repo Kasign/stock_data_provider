@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -62,28 +61,10 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 }
 
 func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
-	if c == nil || c.providers == nil {
-		return nil, fmt.Errorf("News ProviderSet is not configured")
+	if c == nil {
+		return nil, fmt.Errorf("News Search composition is not configured")
 	}
-	providers := c.providers.All()
-	codes := make([]string, 0, len(providers))
-	seen := make(map[string]struct{}, len(providers))
-	for _, provider := range providers {
-		if provider == nil {
-			return nil, fmt.Errorf("News Provider inventory contains an invalid Provider")
-		}
-		code := provider.Code()
-		if code == "" {
-			return nil, fmt.Errorf("News Provider inventory contains an empty Provider Code")
-		}
-		if _, exists := seen[code]; exists {
-			return nil, fmt.Errorf("News Provider inventory contains duplicate Provider Code %q", code)
-		}
-		seen[code] = struct{}{}
-		codes = append(codes, code)
-	}
-	sort.Strings(codes)
-	return codes, nil
+	return newsmodulebootstrap.SearchProviderCodes(c.providers)
 }
 
 
