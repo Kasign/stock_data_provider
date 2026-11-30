@@ -25,7 +25,7 @@
 |---|---|---|
 | `feat/design_doc` | 项目级规划、架构、跨模块契约和治理 | `doc/整体任务规划/**` |
 | `integration` | 代码聚合 | 接收完成的开发分支代码；必要时解决聚合冲突 |
-| `feat/server` | Server 实施和旧 Analysis 迁移 | 根启动入口、`internal/server/**`、经任务确认的旧 Analysis 迁移 |
+| `feat/server` | Server Root 组合根与服务端装配 | `cmd/**`、`internal/server/**`、根 HTTP 路由、Root Migration 汇总、Worker/Relay 生命周期和部署配置 |
 | `feat/platform` | 公共平台能力 | `internal/platform/**`、`doc/platform/**` |
 | `feat/data` | Data/Provider/API 专项 | Data 领域实现、Provider、Repository、Data API 和迁移 |
 | `feat/news` | News 专项 | `internal/news/**`、`doc/news/**` |
