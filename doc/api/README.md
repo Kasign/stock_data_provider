@@ -20,7 +20,7 @@
 
 ## 真实数据与工程迁移证据
 
-- [Provider 真实环境验收](./provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)。
+- [Provider 真实环境验收证据账本（截至 2026-11-12）](./provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)。
 - [阶段五统一验收计划](./acceptance/国内A股数据层阶段五统一验收计划.md)。
 - [Market Data 模块化单体迁移](./migration/MarketData模块化单体迁移计划与进度.md)。
 
