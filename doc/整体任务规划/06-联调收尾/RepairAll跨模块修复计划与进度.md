@@ -43,7 +43,7 @@
 
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
-| D0 | 文档体系整理：入口、权威关系、失效链接和过期状态 | 全部 doc | IN_PROGRESS（入口与模块规划第一轮完成；专项设计文档和反向引用审计待完成） |
+| D0 | 文档体系整理：入口、权威关系、失效链接和过期状态 | 全部 doc | DONE（模块入口、项目规划、契约目录和旧 Analysis 文档已收敛；重复快照/失效兼容入口/旧分支审查文档已删除；本轮全仓链接核验收尾） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | REVIEW_REQUIRED |
 | P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | REVIEW_REQUIRED |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | REVIEW_REQUIRED |
@@ -130,3 +130,16 @@
 - 保留仍具历史审计价值的按 FLOW 编号任务记录、Server 子任务执行记录、契约 Schema/Golden 和实施设计文档；没有把机器契约或有效验收证据当作普通重复文档删除。
 - 本轮变更仅涉及 Markdown 文档；未修改 Go 代码、Schema 或 Golden。SRV-CTR-001 文档文字同步了已存在的 1.1.0 additive 路由/Schema 决议，没有改变机器契约字段。提交 `c130e1e` 曾触发 13 项 Check，但其聚合 required-checks 已 cancelled，部分专项仍处于 in_progress，不能作为通过证据；随后仅文档更新的当前 HEAD 尚无关联 Check Run。当前验收不标记通过。
 - 本轮后续仍需继续审计 Server/Researchflow 专项设计文档与全仓反向引用；不能把本轮局部清理描述为全仓文档审计完成。
+
+
+### 2026-11-30 文档治理总收尾
+
+- 按用户确认的规则，过期文档直接删除，不再改写为“历史归档说明”；仅保留仍有真实验收、部署操作或关键技术决策价值的历史材料。
+- Data：重写模块 README、数据质量与状态契约、Data HTTP 路由索引和文档维护规则；删除旧 Data 总规划兼容索引、旧 Analysis OpenAPI 和重复状态/规划快照。
+- Quant：补齐 14～18 号专项设计索引，修正 README 中任务状态权威口径。
+- Platform：删除旧分支协作快照、过期跨分支审查、旧接入差距/任务矩阵和过期契约差异记录；README 只保留现行公共原语设计入口。
+- LLM：删除旧任务拆分兼容入口，README 只保留总规划、当前状态、任务历史、架构和依赖。
+- Web：重写真实 API/配置边界，清除旧 Analysis API、独立 Analysis Base、Bearer 浏览器调用等退役说明。
+- 项目级治理：删除旧 Integration 交接/验收快照、旧 GOV-004 NO-GO Review、旧契约目录/编号映射/Golden 矩阵、旧五模块 Review 和旧分支修复计划；当前契约状态统一由 PLAT-002 维护。
+- 旧 Analysis 退役执行清单和 WebUI 迁移盘点仍保留：前者包含停服清表、Migration 清理和部署冒烟操作条件，后者保留迁移证据；两者不再描述旧链仍在生产运行。
+- 本轮只修改文档，不修改 Go/JS、Migration、Schema、Golden 或运行时契约。所有 CI 结果按精确 SHA 查询，不将文档变更等同代码验收。
