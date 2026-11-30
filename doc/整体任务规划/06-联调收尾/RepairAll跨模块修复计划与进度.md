@@ -333,3 +333,13 @@
 - LLM Gateway 手册已区分独立 llm-gateway-check 的真实 Generate 探测与 Researchflow Run Stage 真实消费者；前者不启动 Root Server，也不代表后者已接通。
 - 文档链接抽查确认新增/修改的关键链接目标存在，包括 SRV-CTR-001/002、旧 Analysis 退役与 WebUI 迁移盘点、Risk 当前边界、模块状态和主控文档。该抽查不替代全仓反向引用检查。
 - D0 仍为 IN_PROGRESS；架构代码整改保持 ON_HOLD_DOCS。当前本轮修改均为 Markdown，未修改 Go/JS、Migration、Schema、Golden 或运行时契约。
+
+
+### 2026-11-30 文档治理补充：Data 身份契约与规则版本
+
+- GOV-005 的 Data 目录所有权原仍允许未来以 Remote HTTP Adapter 承载远程部署，与已接受的单体架构冲突。已改为 Data 只作为 Root Server 进程内模块；不保留独立 Listener、Remote Adapter、Data API Key、双 upstream 或回滚兼容路径。未来若出现外部 Data 服务需求，必须另行评审，不作为默认架构选项。
+- GOV-CTR-006 原 Data Principal 映射和 Contract Test 仍以 API Key/Remote Adapter 为输入。已改为 Root HTTP 的 Owner Session/受控 Owner Bearer，或可信进程内 Service Principal；删除旧 Data API Key 认证路径表述，并同步更新 DATA-CTR-008 的决策引用。
+- 项目级契约决策记录中原 DEC-041 的 Data API Key 远程兼容规则已标记 superseded；Data 身份迁移决议统一为 DEC-079。GOV-005、GOV-CTR-006、PLAT-002 与 Data/Server 架构说明现在采用同一边界。
+- PLAT-002 总表第 2 节为 46 条记录（45 项有效 + 1 项 retired）；第 3 节是 4 项 deferred 的重入条件索引，不能重复计入 CTR 数量。当前有效状态为 38 frozen、4 deferred、2 not_applicable、1 freeze-ready。登记簿版本已从 0.2.71 升为 0.2.72，并同步 contract README。
+- 当前已检查 PLAT-002 第 2 节 CTR ID 无重复、项目级决策 ID 无重复；DEC-054 仅保留 UTC 时间决策，Data 身份决议为 DEC-079。
+- D0 仍为 IN_PROGRESS；以上均为文档修正，没有改动 Data/Server/Platform 运行时代码。架构代码整改继续保持 ON_HOLD_DOCS。
