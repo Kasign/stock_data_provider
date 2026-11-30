@@ -15,7 +15,7 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 |---|---|---|---|
 | P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 定义 Template 输出类型；complete-report 必须绑定 Projector 并在注册/启动时校验 |
 | P1 | Research Context 的可信授权和 PIT 消费未闭环 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致 |
-| P1 | Quant RiskDecision 在完整结果投影中的拒绝语义需保持 | Quant / Researchflow / Server | 风险拒绝不可被普通结果综合或 LLM 覆盖；风险 Payload 按正式契约投影 |
+| P1 | RiskDecision 唯一来源投影已实现，但仍残留独立 RiskDecision 兼容入参 | Researchflow / Quant | 删除 `ResultCompositionInput.RiskDecision` 和对应测试；RunResult 校验委托 Quant `Decision.Validate`；仅允许 Quant risk Envelope 作为唯一来源 |
 | P1 | Worker 状态迁移、Storage CAS、Attempt fencing 和终态提交仍需持续审查 | Researchflow / Platform | 对关键竞争路径执行 MariaDB 并发/恢复测试，不修改已验证原子边界 |
 | P2 | 真实 LLM 生产消费者尚未形成 | LLM / Researchflow / Server | 真实 Provider、Gateway 版本/能力证据和 Run Stage 调用链通过 |
 | P2 | 完整真实 Run E2E 未完成 | 全模块 | Data/News 输入、Quant/Research 消费、Result 持久化、WebUI 回读在目标环境验证 |
