@@ -532,3 +532,11 @@
 - Server 仍控制发布时机：只有完整 Researchflow Workflow/ResourcePolicy 内存装配校验通过后才触发 News Bootstrap 发布；News 不依赖 Researchflow。
 - 新增 News Bootstrap 单元测试，覆盖重复策略去重、稳定排序、首次发布 expected-current 为空及同一策略引用版本冲突拒绝。
 - 本组未改变策略内容、CAS 规则、Feed Stage 输出、Workflow Template 或运行时行为；CI 以本组最终 SHA 单独验收。
+
+
+### News Feed 应用装配边界收敛
+
+- 将 Feed Source/Provider/Availability Catalog、受控 Platform Endpoint Transport、Collect/Ingest Application Use Case、Availability Qualify/Record/Review Use Case 和 News Feed Stage Adapter 的装配从 Server 收回 News Bootstrap。
+- 新增 `NewFeedStage`；News Bootstrap 仅依赖 News、Platform HTTP Client 和 News Repository，不依赖 Researchflow。Ingest ID Generator 由 Root 注入，避免 News 反向依赖 Researchflow ID 实现。
+- Server 保留 Researchflow Stage Executor，负责 ResourcePolicy 校验、News 输出到 Attempt/Stage 状态映射；Server 继续负责 Workflow Template、Output Registry 和整体装配/发布顺序。
+- Feed Source 注册转换测试迁入 News Bootstrap；本组完整 CI 以最终 SHA 单独验收。

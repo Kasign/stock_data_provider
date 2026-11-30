@@ -9,7 +9,7 @@
 
 NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/Schema 校验，以及 RSS/Atom Feed 自动采集的代码和 Server/Researchflow 装配已完成代码级验收。News 不独立暴露 HTTP API；Researchflow 通过公开 Application Port 消费 News 能力。
 
-## 当前卡点
+## 模块装配边界现状\n\n- News Bootstrap 已负责 Repository、Retention Worker、Feed Policy 发布和 Feed Collection 应用装配。\n- Server 对 News 的 Feed Collection Application/Adapter 具体构造依赖已收敛；Server 仍持有 Researchflow Stage Executor、Workflow Template、Output Registry 及跨模块 Run↔Evidence 关联读取装配。\n- News 不直接暴露 HTTP API，也不依赖 Researchflow。\n\n## 当前卡点
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
