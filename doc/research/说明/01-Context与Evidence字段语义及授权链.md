@@ -1,8 +1,10 @@
+> 本文的字段语义、PIT 和授权链约束仍作为 Research 消费契约说明；上方 2026-11-18 实现状态仅为历史快照。当前代码基线、生产装配和真实来源阻塞以 [Research 当前状态](../当前任务状态和进度.md) 为准。
+
 # Research Context / Evidence 字段语义与授权链补充
 
 - 适用任务：RSC-001～006
 - 契约范围：RSC-CTR-001～003、DATA-CTR-007、NEWS-CTR-001～003、GOV-CTR-002/006
-- 状态（2026-11-18 校准）：Research 本地 DTO/Schema/Golden、领域校验、Repository、News Adapter 和 Outbox 已有实现；News→Research A 组授权/PIT/fail-closed 验收已通过，B 组真实 Evidence 成功写入为 shelved；消费者 Contract Test、Context Owner Authorizer 生产装配和真实数据验收仍按依赖推进。
+- 历史状态快照（2026-11-18）：Research 本地 DTO/Schema/Golden、领域校验、Repository、News Adapter 和 Outbox 已有实现；News→Research A 组授权/PIT/fail-closed 验收已通过，B 组真实 Evidence 成功写入为 shelved；消费者 Contract Test、Context Owner Authorizer 生产装配和真实数据验收仍按依赖推进。该快照不代表当前实现状态。
 - 权威关系：项目级契约目录及生产方 DTO 是公共语义权威；本文件约束 Research 的消费、留存和派生行为
 
 ## 1. 模块职责和依赖边界
