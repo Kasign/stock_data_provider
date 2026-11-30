@@ -40,8 +40,8 @@ func NewFeedStage(
 		}
 		return nil, nil
 	}
-	if ctx == nil || client == nil || repository == nil {
-		return nil, errors.New("News Feed composition requires startup context, shared Platform HTTP Client and News Repository")
+	if ctx == nil || client == nil || repository == nil || ingestID == nil {
+		return nil, errors.New("News Feed composition requires startup context, shared Platform HTTP Client, News Repository and ingest ID generator")
 	}
 
 	registrations := feedRegistrations(feedSources)
@@ -76,9 +76,6 @@ func NewFeedStage(
 		}
 	}
 	if len(qualificationFieldPaths) > 0 {
-		if ingestID == nil {
-			return nil, errors.New("News Feed availability recording requires an ingest ID generator")
-		}
 		availabilityQualifier, err = newsapp.NewQualifyCollectedAvailability(qualificationCatalog)
 		if err != nil {
 			return nil, fmt.Errorf("create News collected availability qualifier: %w", err)
