@@ -3,6 +3,7 @@ package resultvalidation
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -74,11 +75,9 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	if len(composed.Evidence) == 0 || len(composed.Claims) == 0 || len(composed.QuantResults) == 0 {
 		return RunResultPayload{}, fmt.Errorf("%w: complete report needs Evidence, Claims and Quant results", ErrRunResultNotPersistable)
 	}
-	if composed.RiskDecision == nil {
-		return RunResultPayload{}, fmt.Errorf("%w: complete report needs a risk conclusion", ErrRunResultNotPersistable)
-	}
-	if err := ValidateRiskDecision(*composed.RiskDecision, composed.SystemAsOf); err != nil {
-		return RunResultPayload{}, fmt.Errorf("%w: %v", ErrRunResultNotPersistable, err)
+	riskDecision, err := authoritativeRunResultRiskDecision(composed)
+	if err != nil {
+		return RunResultPayload{}, err
 	}
 	explanation, err := persistableExplanation(composed.Explanation)
 	if err != nil {
@@ -145,7 +144,7 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	if err != nil {
 		return RunResultPayload{}, fmt.Errorf("%w: copy limitations: %v", ErrRunResultNotPersistable, err)
 	}
-	riskDecision, err := cloneJSON(*composed.RiskDecision)
+	riskDecision, err = cloneJSON(riskDecision)
 	if err != nil {
 		return RunResultPayload{}, fmt.Errorf("%w: copy risk decision: %v", ErrRunResultNotPersistable, err)
 	}
@@ -173,6 +172,47 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 		return RunResultPayload{}, fmt.Errorf("%w: copy RunResult payload: %v", ErrRunResultNotPersistable, err)
 	}
 	return isolated, nil
+}
+
+// authoritativeRunResultRiskDecision independently revalidates the Quant-owned
+// risk Envelope and verifies that the composed view is exactly its projection.
+func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDecision, error) {
+	if composed.RiskDecision == nil {
+		return RiskDecision{}, fmt.Errorf("%w: complete report needs a Quant risk Envelope projection", ErrRunResultNotPersistable)
+	}
+	var source *QuantValidation
+	for index := range composed.QuantResults {
+		candidate := &composed.QuantResults[index]
+		if candidate.Result.ResultType != "risk" {
+			continue
+		}
+		if source != nil {
+			return RiskDecision{}, fmt.Errorf("%w: multiple Quant risk Envelopes", ErrRunResultNotPersistable)
+		}
+		source = candidate
+	}
+	if source == nil || !source.Usable {
+		return RiskDecision{}, fmt.Errorf("%w: complete report needs one usable Quant risk Envelope", ErrRunResultNotPersistable)
+	}
+	registry, err := NewQuantPayloadRegistry()
+	if err != nil {
+		return RiskDecision{}, fmt.Errorf("%w: initialize Quant validator: %v", ErrRunResultNotPersistable, err)
+	}
+	validated, err := registry.Validate(source.Result, ValidationPolicy{
+		ExpectedSystemAsOf: composed.SystemAsOf,
+		AllowDegraded:      true,
+	})
+	if err != nil || !validated.Usable {
+		return RiskDecision{}, fmt.Errorf("%w: Quant risk Envelope is invalid or unusable: %v", ErrRunResultNotPersistable, err)
+	}
+	projected, err := RiskDecisionFromQuantEnvelope(validated.Result)
+	if err != nil {
+		return RiskDecision{}, fmt.Errorf("%w: Quant risk projection: %v", ErrRunResultNotPersistable, err)
+	}
+	if !reflect.DeepEqual(projected, *composed.RiskDecision) {
+		return RiskDecision{}, fmt.Errorf("%w: composed RiskDecision differs from the Quant-owned projection", ErrRunResultNotPersistable)
+	}
+	return projected, nil
 }
 
 func persistableExplanation(value *LLMExplanation) (PersistedLLMExplanation, error) {

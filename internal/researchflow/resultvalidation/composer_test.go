@@ -62,13 +62,12 @@ func validCompositionInput() ResultCompositionInput {
 
 func TestComposeResultKeepsFactsEvidenceExplanationAndRiskSeparate(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult()}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	risk := validRiskDecision()
-	input.RiskDecision = &risk
 	result, err := ComposeResult(input, registry)
 	if err != nil {
 		t.Fatal(err)
@@ -76,11 +75,11 @@ func TestComposeResultKeepsFactsEvidenceExplanationAndRiskSeparate(t *testing.T)
 	if len(result.QuantResults) != 1 || !result.QuantResults[0].Usable ||
 		len(result.Evidence) != 1 || len(result.Claims) != 1 ||
 		result.Explanation == nil || result.Explanation.Authority != LLMExplanationAuthority ||
-		result.RiskDecision == nil || result.RiskDecision.Status != "pass" {
+		result.RiskDecision == nil || result.RiskDecision.Status != "reject" {
 		t.Fatalf("unexpected composed result: %+v", result)
 	}
 	if result.QuantResults[0].Result.Payload[0] != '{' ||
-		result.Explanation.Text == "" || result.RiskDecision.Status != input.RiskDecision.Status {
+		result.Explanation.Text == "" || result.RiskDecision.Status != "reject" {
 		t.Fatal("composition changed or dropped source facts")
 	}
 	input.Evidence[0].EvidenceDraft.SubjectRefs[0] = "mutated"
@@ -160,104 +159,53 @@ func TestComposeResultRejectsRequiredOmittedSectionMarkedValid(t *testing.T) {
 	}
 }
 
-func TestComposeResultRejectsBrokenContextAndRiskReferenceClosure(t *testing.T) {
+func TestComposeResultRejectsBrokenContextReferences(t *testing.T) {
 	input := validCompositionInput()
 	input.Context.IncludedSections = []string{"missing-section"}
 	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
 		t.Fatalf("included section without ContextSectionRef should fail, got %v", err)
 	}
-
-	input = validCompositionInput()
-	risk := validRiskDecision()
-	risk.InputRefs = []string{"missing-quant-or-snapshot"}
-	input.RiskDecision = &risk
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("unknown RiskDecision input should fail, got %v", err)
-	}
-
-	input = validCompositionInput()
-	input.Context.SectionRefs[0].Included = false
-	input.Context.IncludedSections = []string{}
-	risk = validRiskDecision()
-	risk.InputRefs = []string{"snapshot-1"}
-	input.RiskDecision = &risk
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("omitted section source must not satisfy RiskDecision input, got %v", err)
-	}
-
-	input = validCompositionInput()
-	risk = validRiskDecision()
-	risk.Reasons[0].EvidenceRefs = []string{"missing-evidence"}
-	input.RiskDecision = &risk
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("unknown RiskDecision evidence should fail, got %v", err)
-	}
 }
-
 func TestComposeResultRejectsRiskPassUsingUnusableQuantResult(t *testing.T) {
 	input := validCompositionInput()
 	quant := validQuantResult()
 	quant.QualityStatus = "unknown"
-	input.QuantResults = []QuantResultEnvelope{quant}
+	decision := authoritativeRiskDecision()
+	decision.Status = "pass"
+	decision.Reasons[0].Status = "not_triggered"
+	input.QuantResults = []QuantResultEnvelope{quant, riskEnvelopeV2(t, decision)}
+	input.Limitations = append(input.Limitations, "quality_not_usable")
 	registry, err := NewQuantPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	risk := validRiskDecision()
-	risk.InputRefs = []string{validQuantResult().ResultID}
-	input.RiskDecision = &risk
 	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
 		t.Fatalf("RiskDecision pass must not consume unusable Quant result, got %v", err)
 	}
-	risk.Status = "unknown"
-	input.RiskDecision = &risk
-	input.Limitations = append(input.Limitations, "quality_not_usable")
-	if _, err := ComposeResult(input, registry); err != nil {
-		t.Fatalf("unknown RiskDecision should be preserved, got %v", err)
-	}
 }
-
 func TestComposeResultAcceptsRiskReferencesResolvedByContextAndQuant(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult()}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	risk := validRiskDecision()
-	risk.InputRefs = []string{validQuantResult().ResultID, "snapshot-1"}
-	input.RiskDecision = &risk
 	result, err := ComposeResult(input, registry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.RiskDecision == nil {
-		t.Fatal("validated RiskDecision was dropped")
+	if result.RiskDecision == nil || result.RiskDecision.Status != "reject" {
+		t.Fatalf("authoritative Quant RiskDecision was not projected: %+v", result.RiskDecision)
 	}
 
-	// 引用必须精确匹配已纳入的 Quant Result ID；相似但不存在的别名仍应拒绝。
-	risk.InputRefs = []string{"quant_result:sha256:" + strings.Repeat("b", 64)}
-	input.RiskDecision = &risk
+	decision := authoritativeRiskDecision()
+	decision.InputRefs = []string{"quant_result:sha256:" + strings.Repeat("b", 64)}
+	input.QuantResults[1] = riskEnvelopeV2(t, decision)
 	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
 		t.Fatalf("unknown near-match Quant result reference must fail closed, got %v", err)
 	}
 }
-
-func TestComposeResultRejectsRiskPassContradiction(t *testing.T) {
-	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult()}
-	registry, err := NewQuantPayloadRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	risk := validRiskDecision()
-	risk.Reasons[0].Status = "triggered"
-	input.RiskDecision = &risk
-	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("blocking risk must prevent composition as pass, got %v", err)
-	}
-}
-
 func TestComposeResultAllowsEvidenceKnowledgeCutoffEarlierThanRun(t *testing.T) {
 	input := validCompositionInput()
 	input.Evidence[0].EvidenceDraft.SystemAsOf = input.SystemAsOf.Add(-time.Hour)
@@ -354,11 +302,6 @@ func TestComposeResultRejectsInvalidUTF8AcrossNestedInputs(t *testing.T) {
 		{name: "claim statement", mutate: func(input *ResultCompositionInput) { input.Claims[0].Statement = invalid }},
 		{name: "llm explanation", mutate: func(input *ResultCompositionInput) { input.LLMResponse.OutputText = invalid }},
 		{name: "limitation", mutate: func(input *ResultCompositionInput) { input.Limitations[0] = invalid }},
-		{name: "risk reason", mutate: func(input *ResultCompositionInput) {
-			risk := validRiskDecision()
-			risk.Reasons[0].SafeMessage = invalid
-			input.RiskDecision = &risk
-		}},
 		{name: "quant raw payload", mutate: func(input *ResultCompositionInput) {
 			quant := validQuantResult()
 			quant.Payload = []byte(`{"value":"` + invalid + `"}`)

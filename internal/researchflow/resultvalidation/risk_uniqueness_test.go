@@ -86,24 +86,6 @@ func TestRiskDecisionFromQuantEnvelopeRejectsWrongType(t *testing.T) {
 	}
 }
 
-// TestComposeResultRejectsTwoRiskSources 证明同时存在 Quant risk Envelope 与
-// 独立 RiskDecision 入参时 fail-closed，杜绝第二份无来源绑定决策。
-func TestComposeResultRejectsTwoRiskSources(t *testing.T) {
-	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
-	standalone := validRiskDecision()
-	input.RiskDecision = &standalone
-	registry, err := NewQuantPayloadRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("two risk sources must fail closed, got %v", err)
-	}
-}
-
-// TestComposeResultProjectsRiskFromEnvelope 证明当风险决策由 Quant Envelope
-// 提供时，Composer 投影输出而非消费独立入参，且解释字段完整保留。
 func TestComposeResultProjectsRiskFromEnvelope(t *testing.T) {
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}

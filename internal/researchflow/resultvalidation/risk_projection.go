@@ -38,6 +38,9 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: system_as_of: %v", ErrInvalidRiskDecision, err)
 	}
+	if !systemAsOf.Equal(envelope.SystemAsOf) {
+		return RiskDecision{}, fmt.Errorf("%w: Quant RiskDecision system_as_of does not match Envelope", ErrInvalidRiskDecision)
+	}
 	view := RiskDecision{
 		DecisionID:     decision.DecisionID,
 		Status:         string(decision.Status),

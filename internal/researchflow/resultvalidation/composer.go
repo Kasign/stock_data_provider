@@ -28,7 +28,6 @@ type ResultCompositionInput struct {
 	Evidence     []researchapp.EvidenceRecord
 	Claims       []researchapp.Claim
 	LLMResponse  *llmapp.ModelResponse
-	RiskDecision *RiskDecision
 	Limitations  []string
 	QuantPolicy  ValidationPolicy
 }
@@ -123,55 +122,34 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		explanation = &value
 	}
 
-	// 风险结论唯一来源：从本次已纳入组合的 Quant risk Envelope 投影权威决策。
-	// 独立 RiskDecision 入参仅为兼容调用方保留；一旦与 Envelope 风险来源并存即
-	// fail-closed，杜绝第二份无来源绑定的风险结论（RF-BLOCK-008）。
-	var projectedRisk *RiskDecision
-	for _, quantResult := range input.QuantResults {
-		if quantResult.ResultType != "risk" {
+	// 风险结论只从已通过 Quant Envelope 校验的 risk 结果投影，不接受独立输入。
+	var riskDecision *RiskDecision
+	quantResultRefs := make(map[string]struct{}, len(quantResults))
+	quantSnapshotRefs := make(map[string]struct{})
+	unusableQuantRefs := make(map[string]struct{})
+	for _, quantResult := range quantResults {
+		resultID := quantResult.Result.ResultID
+		quantResultRefs[resultID] = struct{}{}
+		for _, snapshotRef := range quantResult.Result.InputSnapshotRefs {
+			quantSnapshotRefs[snapshotRef] = struct{}{}
+		}
+		if !quantResult.Usable {
+			unusableQuantRefs[resultID] = struct{}{}
+		}
+		if quantResult.Result.ResultType != "risk" {
 			continue
 		}
-		if projectedRisk != nil {
+		if riskDecision != nil {
 			return ComposedResearchResult{}, fmt.Errorf("%w: multiple Quant risk Envelopes", ErrInvalidResultComposition)
 		}
-		value, err := RiskDecisionFromQuantEnvelope(quantResult)
+		projected, err := RiskDecisionFromQuantEnvelope(quantResult.Result)
 		if err != nil {
 			return ComposedResearchResult{}, fmt.Errorf("%w: %v", ErrInvalidResultComposition, err)
 		}
-		projectedRisk = &value
-	}
-	if projectedRisk != nil && input.RiskDecision != nil {
-		return ComposedResearchResult{}, fmt.Errorf("%w: standalone RiskDecision conflicts with authoritative Quant risk Envelope", ErrInvalidResultComposition)
-	}
-
-	var riskDecision *RiskDecision
-	effectiveRisk := input.RiskDecision
-	if projectedRisk != nil {
-		effectiveRisk = projectedRisk
-	}
-	if effectiveRisk != nil {
-		if err := ValidateRiskDecision(*effectiveRisk, input.SystemAsOf); err != nil {
-			return ComposedResearchResult{}, fmt.Errorf("%w: RiskDecision: %v", ErrInvalidResultComposition, err)
-		}
-		// Quant Result ID 与其输入快照是两类不同的引用：分别建表，
-		// 但都必须来自本次实际纳入组合的 Quant 结果，不能放宽未知引用检查。
-		quantResultRefs := make(map[string]struct{}, len(quantResults))
-		quantSnapshotRefs := make(map[string]struct{})
-		unusableQuantRefs := make(map[string]struct{})
-		for _, quantResult := range quantResults {
-			resultID := quantResult.Result.ResultID
-			quantResultRefs[resultID] = struct{}{}
-			for _, snapshotRef := range quantResult.Result.InputSnapshotRefs {
-				quantSnapshotRefs[snapshotRef] = struct{}{}
-			}
-			if !quantResult.Usable {
-				unusableQuantRefs[resultID] = struct{}{}
-			}
-		}
-		if err := validateRiskReferences(*effectiveRisk, quantResultRefs, quantSnapshotRefs, unusableQuantRefs, contextSourceRefs, evidenceIDs); err != nil {
+		if err := validateRiskReferences(projected, quantResultRefs, quantSnapshotRefs, unusableQuantRefs, contextSourceRefs, evidenceIDs); err != nil {
 			return ComposedResearchResult{}, err
 		}
-		copyValue, err := cloneJSON(*effectiveRisk)
+		copyValue, err := cloneJSON(projected)
 		if err != nil {
 			return ComposedResearchResult{}, fmt.Errorf("%w: copy RiskDecision: %v", ErrInvalidResultComposition, err)
 		}
