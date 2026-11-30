@@ -32,6 +32,9 @@ type Dependencies struct {
 	// RequireEgressDependencies 要求所有已启用 Provider 的出站执行器均由 Root 注入。
 	// 该开关只校验依赖完整性，不判断注入实现是否真正执行目的地址/DNS/IP 安全策略。
 	RequireEgressDependencies     bool
+	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
+	BindHTTPDestination func(rawURL, dependency string) (provider.HTTPDoer, error)
+	BindTCPDestinations func(endpoints []string) (transport.DialContextFunc, error)
 	Store                         *repository.Store            // 调用方创建并持有；Module 不负责关闭。
 	Cache                         cache.Cache                  // 调用方创建并持有；Module 不负责关闭。
 	Logger                        *slog.Logger                 // 模块日志依赖；nil 时使用 slog.Default。
@@ -137,9 +140,8 @@ type Module struct {
 // Store/Cache 由调用方持有；Module 只拥有并关闭自身创建的 BaoStock 客户端。
 func New(cfg config.Config, deps Dependencies) (*Module, error) {
 	if deps.RequireEgressDependencies {
-		if err := validateEgressDependencies(cfg, deps); err != nil {
-			return nil, err
-		}
+		if err := configureEgressDependencies(cfg, &deps); err != nil { return nil, err }
+		if err := validateEgressDependencies(cfg, deps); err != nil { return nil, err }
 	}
 	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.Store == nil {
 		return nil, errors.New("MariaDB is configured but Store was not injected")

@@ -19,7 +19,7 @@ func newMarketDataModule(shared *resources.Resources, cfg marketdataconfig.Confi
 	if shared == nil || shared.DB == nil || shared.Redis == nil {
 		return nil, errors.New("Root shared MariaDB and Redis resources are required by Market Data")
 	}
-	dependencies, err := newMarketDataDependencies(shared, cfg)
+	dependencies, err := newMarketDataDependencies(shared)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Data 受控出站依赖失败: %w", err)
 	}

@@ -375,3 +375,15 @@ func TestModuleNewEnforcesControlledEgressWhenRequired(t *testing.T) {
 		t.Fatalf("New() must reject missing controlled egress dependencies when required, got %v", err)
 	}
 }
+
+func TestMarketDataProviderActiveRequiresEnabledCapability(t *testing.T) {
+	cfg := config.Config{
+		ProviderPriority: []string{"eastmoney", "sina", "tencent"},
+		ProviderSettings: map[string]config.ProviderSettings{
+			"eastmoney": {Enabled: true}, "sina": {Enabled: true, Quote: true}, "tencent": {Enabled: false, Quote: true},
+		},
+	}
+	if marketDataProviderActive(cfg, "eastmoney") { t.Fatal("provider without a capability must not bind egress") }
+	if !marketDataProviderActive(cfg, "sina") { t.Fatal("enabled quote provider must bind egress") }
+	if marketDataProviderActive(cfg, "tencent") { t.Fatal("disabled provider must not bind egress") }
+}
