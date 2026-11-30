@@ -362,3 +362,19 @@
 - Quant、Researchflow、LLM、Notification 的历史分析/验收文档已从当前设计索引移入历史栏目；其 README 仍保留可追溯入口，历史状态不再冒充当前实现状态。
 - 对当前权威入口、模块当前状态、模块卡点、契约登记簿和主要架构文档执行旧路径扫描，未发现指向已退役契约状态清单、Quant 11 号 Risk 文档、Platform 17 号文档或旧 Analysis API 的现行引用。历史决策正文中保留的旧行为只在明确标注历史/已取代的范围内保留。
 - 本轮可验证的链接与反向引用范围以模块 README、当前权威文档和已修改文件为主；GitHub 代码搜索只覆盖默认分支，不能据此宣称已完成整个 repair_all 分支全部历史 Markdown 的全量反向引用扫描。因此 D0 仍保持 IN_PROGRESS，不提前启动架构代码整改。
+
+
+### 2026-11-30 文档语义审计补充：模块依赖、Research Context、Owner API 与历史材料
+
+- 本轮继续核对 Data、Quant、Research、Researchflow、Server、Platform、LLM、Notification、Web、News 的 README、模块总规划、当前状态、架构、依赖和说明文档；没有把 README 的描述直接当作代码事实。
+- Data 跨模块依赖文档仍保留旧 `feat/data` 同步判断、旧 SHA 和历史 Integration CI Run，已按当前 Root Server 模块化单体架构重写。现行口径明确 Data 与 Root Server 同进程、Server 是唯一 HTTP/Composition Root、Platform 提供公共原语、Data 拥有领域事实与 Migration Definitions；DATA-CTR-005/007 的 deferred 边界保留。
+- DATA-CTR-005/007 解阻方案头部曾将旧 SHA 和 `IN_PROGRESS_DESIGN_REVIEW` 作为当前状态，已改为历史问题发现基线；当前状态只引用 Data 当前状态与 PLAT-002。旧问题发现内容已逐段标记历史，避免把已实现的 Close Series Snapshot/Calendar 能力重复登记为缺口。
+- Research Context 存在重要契约缺口：`Quant-Research公开DTO字段级契约.md` 明确是设计输入，不是冻结 Schema；PLAT-002 的 FLOW-CTR-003 只冻结 Run Execution Context/`system_as_of` 传播，且明确 ResearchContext 独立 Schema/Port 字段映射尚无单一权威定义。已在 Research 架构与 Context/Evidence 消费说明中明确该边界，禁止把设计稿当作已发布接口。
+- LLM 消费者依赖文档曾称 Server Provider 装配仍未完成，与当前 `researchflow_execution_composition.go` 不符。已对齐：Server 已构造并注入 ResponsesAdapter；真实缺口是 Researchflow ModelRequest/Generate 消费者、Run 上下文/Deadline/取消传播和真实 Gateway 验收。
+- Server Owner 策略管理提案是 DRAFT，但当前代码已注册 DailyBars、Security Status Facts、Order Book Facts 三类策略路由；Limit Pool Facts 路由尚未注册，且多数据类 OpenAPI/Schema/Golden 尚未齐备。已将 README 和提案状态改为“部分路由已有实现、完整契约未冻结”，不再描述为完全未实施。
+- SRV-CTR-001 基础 Run API 仍为 1.0.0，授权领域结果读取为 additive 1.1.0；已同步契约文档头和 OpenAPI info.version。SRV-CTR-002 1.2.0 仍为 freeze-ready，已同步 Owner Session OpenAPI info.version=1.2.0，DTO Schema 自身版本保持独立。
+- Notification 原始 00 执行记录仍保留大量有审计价值的历史测试/失败细节，但其中“当前进度”措辞会与当前状态冲突；已改为截至 2026-11-18 的历史快照，并明确当前状态唯一入口。
+- Quant 总体设计曾继续引用当前仓库已不存在的 `go-core/**`、`services/market-data/**`、`python_bridge/**` 和 `internal/analysis/**` 旧资产盘点。逐项尝试核对后确认这些文件路径在当前树均不存在，已删除过期迁移盘点章节；同时将首批 Factor 名称修正为真实注册的 `ma20_distance`、`momentum_5d`、`momentum_20d`。
+- Risk 语义继续统一：Quant RiskDecision 的 reject 是不可被评分/LLM/UI 改写的领域结论；当前 `quant.risk@1.0.0` 的 `RequiresHardRiskGate=false)，Run 级 `gate_type=hard_risk` 尚未注册。已同步项目总览、Web 任务规划/架构、Quant 设计、Researchflow 状态/状态机和主控。
+- Server/Researchflow 当前状态文档中的 CI 证据曾将业务代码核验 SHA 与后续文档提交 SHA 混写；已修正为分别记录代码基线、上一轮实际验收 SHA 和后续 D0 文档提交未验收状态，避免把旧 SHA 的 PASS 移植为当前文档 HEAD 的验收结论。
+- 本组只修改 Markdown/YAML 文档描述；未修改 Go/JS、Migration、Schema/Golden 或运行时 API。D0 仍为 IN_PROGRESS：全仓剩余专项文档的逐项语义核对、全量正反向引用检查和最终差异验收尚未完成；架构代码整改继续 ON_HOLD_DOCS。
