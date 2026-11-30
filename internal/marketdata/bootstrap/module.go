@@ -23,6 +23,8 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	"example.com/stock-analysis-flow/internal/marketdata/transport"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
@@ -68,6 +70,28 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("create borrowed MarketData schema validator: %w", err)
 	}
 	return store.ValidateSchema(ctx)
+}
+
+// NewWithResources creates Data-owned adapters over Root-owned shared resources.
+// The DB and Redis client remain borrowed: closing the Module never closes them.
+func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
+	if db == nil {
+		return nil, errors.New("shared MariaDB connection is required")
+	}
+	if redisClient == nil {
+		return nil, errors.New("shared Redis client is required")
+	}
+	store, err := repository.NewWithBorrowedDB(db)
+	if err != nil {
+		return nil, fmt.Errorf("create Data borrowed Store: %w", err)
+	}
+	cacheAdapter, err := cache.NewGoRedis(redisClient)
+	if err != nil {
+		return nil, fmt.Errorf("create Data Redis Cache adapter: %w", err)
+	}
+	deps.Store = store
+	deps.Cache = cacheAdapter
+	return New(cfg, deps)
 }
 
 type Diagnostics interface {

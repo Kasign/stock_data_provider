@@ -9,9 +9,7 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdatacache "example.com/stock-analysis-flow/internal/marketdata/cache"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
-	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	"example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -21,24 +19,14 @@ func newMarketDataModule(shared *resources.Resources, cfg marketdataconfig.Confi
 	if shared == nil || shared.DB == nil || shared.Redis == nil {
 		return nil, errors.New("Root shared MariaDB and Redis resources are required by Market Data")
 	}
-	store, err := marketdatarepository.NewWithBorrowedDB(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Data borrowed Store 失败: %w", err)
-	}
-	cacheAdapter, err := marketdatacache.NewGoRedis(shared.Redis)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Data Redis Adapter 失败: %w", err)
-	}
 	dependencies, err := newMarketDataDependencies(shared, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Data 受控出站依赖失败: %w", err)
 	}
-	dependencies.Store = store
-	dependencies.Cache = cacheAdapter
 	dependencies.Logger = slog.Default()
 	dependencies.RequireEgressDependencies = true
 
-	module, err := marketdatabootstrap.New(cfg, dependencies)
+	module, err := marketdatabootstrap.NewWithResources(cfg, shared.DB, shared.Redis, dependencies)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Data Module 失败: %w", err)
 	}

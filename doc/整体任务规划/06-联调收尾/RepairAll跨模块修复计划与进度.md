@@ -436,3 +436,13 @@
 - 本组提交：`91cdd0a9`（模块契约骨架）及 `c0392171`（Root 调用模块契约）。两次提交作为一个逻辑工作组审查。
 - 尚未完成 Server 实现细节解耦：Researchflow Stage/Registry/Repository 装配、Data Provider Egress、模块 Repository 构造仍存在直接依赖。
 - 本组未修改领域规则、Migration SQL、Schema、Golden 或业务行为；本地 Go 测试未执行；格式修复及冗余依赖清理后的最新 SHA `e9005ebbb19d085470ba7bbea3879517e5bc923a` 尚未取得 Check Runs 结果；前一 SHA 的 `required-checks` 因冗余 import 失败，已修复并重新提交，状态不得记为通过。
+
+
+### 2026-11-30 Server 治理：Data 共享资源适配归属
+
+- 起始分支/HEAD：`repair_all` / `3ed73d4b7c4a59f76599e26696310a41f2b83731`。
+- 已通过 GitHub Objects API 在当前分支创建代码提交：`24d07076bbc8696b0a9052e002953023725db088`。
+- Data Bootstrap 新增 `NewWithResources`，内部创建借用 Root DB/Redis 的 Data Repository Store 与 Cache Adapter；Server 不再直接依赖 Data 的 `repository`、`cache` 包构造适配器。
+- 生命周期所有权未改变：Root 继续持有并关闭共享 DB/Redis，Data Module 仅借用。
+- 新增缺少共享 MariaDB 时的 Bootstrap 拒绝测试。尚未执行本地测试；提交 SHA 的 GitHub Actions 尚待触发/确认。
+- 下一组仍需处理 Server 逐个了解 Provider、URL、能力开关和专用 Egress 字段的问题；TCP 出口安全能力需先核对 Platform 现有抽象，再作跨模块改造。

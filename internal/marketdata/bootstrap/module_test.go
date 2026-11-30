@@ -74,6 +74,12 @@ func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
 	}
 }
 
+func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
+	if _, err := NewWithResources(testConfig(), nil, nil, testDependencies()); err == nil {
+		t.Fatal("NewWithResources() must reject a missing shared MariaDB connection")
+	}
+}
+
 func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 	definitions := MigrationDefinitions()
 	// V1 是完整基线，任何修改都会改变历史 checksum 并让已部署库拒绝启动，
