@@ -21,8 +21,6 @@ import (
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
 	notificationapplication "example.com/stock-analysis-flow/internal/notification/application"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
-	notificationstorage "example.com/stock-analysis-flow/internal/notification/storage"
 	"example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
@@ -355,20 +353,9 @@ func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverc
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Notification EventReceiver")
 	}
-	fanoutWriter, err := notificationstorage.NewMySQLFanoutWorkItemRepository(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Notification Fanout Writer 失败: %w", err)
-	}
-	inbox, err := notificationstorage.NewMySQLInboxRepository(shared.DB, fanoutWriter)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Notification Inbox Repository 失败: %w", err)
-	}
-	registry, err := notificationschema.NewRegistry(os.DirFS("doc/notification/schema"), cfg.EventLimits)
-	if err != nil {
-		return nil, fmt.Errorf("加载 Notification Event Schema Registry 失败: %w", err)
-	}
-	clock := platformtime.SystemClock{}
-	receiver, err := notificationapplication.NewEventReceiver(registry, inbox, clock)
+	receiver, err := notificationbootstrap.NewEventReceiver(
+		shared.DB, os.DirFS("doc/notification/schema"), cfg.EventLimits, platformtime.SystemClock{},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Notification EventReceiver 失败: %w", err)
 	}

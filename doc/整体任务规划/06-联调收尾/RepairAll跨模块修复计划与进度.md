@@ -603,3 +603,10 @@
 - Research Bootstrap 新增 `NewOutboxService`，负责创建 Research Outbox SQL Repository 与 Application Service；Server 仅将 Outbox Service 接入既有 Notification Relay。
 - Server 不再直接导入 `internal/research/storage` 创建 Research Repository/Outbox SQL Adapter；Research 不依赖 News、Notification 或 Server。
 - 不改变 Research 授权、PIT、Outbox Lease/Fencing 和 Notification 投递语义；新增 Bootstrap 缺失依赖测试，完整 CI 以最终 SHA 验收。
+
+
+### Notification Inbox 接收链装配归属收敛
+
+- Notification Bootstrap 新增 `NewEventReceiver`，负责创建事务内 Fanout Writer、Inbox Repository、Event Schema Registry 和 EventReceiver。
+- Server 继续提供 Root-owned MariaDB、Schema 文件系统、事件资源限制和 Platform Clock，并将 EventReceiver 接入 Research/Researchflow Outbox Relay；不再直接创建 Notification Storage Adapter 或 Schema Registry。
+- Inbox 与 Fanout 同事务、Schema 校验、事件幂等和接收时间语义不变；新增 Bootstrap 缺失依赖测试，CI 以最终 SHA 验收。
