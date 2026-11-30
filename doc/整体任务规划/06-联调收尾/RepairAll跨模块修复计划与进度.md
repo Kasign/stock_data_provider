@@ -44,13 +44,13 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | IN_PROGRESS（入口与大批过期材料已清理；模块状态与部分代码事实已核对；全量语义冲突、反向引用和剩余历史材料审查尚未完成。完成前暂停所有架构代码整改） |
-| P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | REVIEW_REQUIRED |
-| P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | REVIEW_REQUIRED |
-| P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | REVIEW_REQUIRED |
+| P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | ON_HOLD_DOCS |
+| P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | ON_HOLD_DOCS |
+| P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | ON_HOLD_DOCS |
 | P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
 | P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
 | P2 | Notification 生产 Worker、Recipient Directory 和投递验收 | Notification / Server | BLOCKED |
-| P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | REVIEW_REQUIRED |
+| P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | ON_HOLD_DOCS |
 | P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
 
 ## 3.1 文档治理当前状态与退出条件
@@ -276,3 +276,14 @@
 - 最终 SHA 验收：Required checks、Root Go test suite、Integration CI、Researchflow module format/tests/race/vet、WorkerStore、News/Research/Researchflow/Notification/Market-data MariaDB 集成及 Docker Compose/Image 校验共 13 项全部 success。
 - 变更范围仅限 Researchflow resultvalidation、News Evidence Query/Storage/Cursor、相关测试、NEWS-CTR-001 Schema/Golden 和必要文档；未修改其他业务模块、Migration 或旧数据兼容逻辑。
 - 通过 GitHub compare patch 检查本组新增行无尾随空白；本轮没有本地工作树，`git diff --check` 命令本身记为 `not_run`，不冒充已执行。
+
+
+### 2026-11-30 文档优先门禁恢复
+
+- 用户明确要求先完成文档治理，再处理架构问题。本阶段不修改 Go/JS 业务代码、Migration、Schema 或运行时契约。
+- 将 D0 从 DONE 更正为 IN_PROGRESS：此前完成的目录清理和链接检查不等于全仓语义一致性审计完成。
+- 根目录 README 已统一指向 `AGENTS.md` 与 `doc/README.md`，避免根目录维护第二套零散文档入口。
+- 修正 Researchflow 架构说明：Researchflow 自有 Worker/Scheduler/Lease/Fencing 等工作流执行机制；Platform 只提供公共技术原语，不提供通用 Task Runner。将目标研究阶段与当前已装配生产 Stage 分开描述。
+- 修正 Server/Researchflow 当前状态和 PLAT-002 登记簿中结果读取路由的条件注册语义；明确该路由只返回授权领域结果投影，不是完整 RunResult 报告。
+- Researchflow 完整报告、Risk PIT、Worker 原子提交边界和 Data 大型文件/Bootstrap 架构整改均标记为 `ON_HOLD_DOCS`。D0 完成前不得启动这些架构代码整改。
+- 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时 API。文档链接、反向引用、最终差异和最终 SHA 的验收仍待完成；CI 在最终文档提交后统一核验。
