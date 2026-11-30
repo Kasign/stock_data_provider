@@ -46,6 +46,6 @@
 
 1. 总体任务只在模块总规划维护；当前执行状态只在当前任务文件维护。
 2. 历史任务按 FLOW 编号归档；历史记录只提供当时的实施与验收证据，不代表当前状态。
-3. 项目级契约状态以 `doc/contract/` 和 `doc/整体任务规划/` 为准。
+3. 项目级契约编号、状态和冻结范围只以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 为准；跨模块语义决策只以 `doc/contract/decisions/` 为准。`doc/整体任务规划/` 不再维护第二份契约状态或定义。
 4. Server 生产装配以当前 Server/Integration 代码和精确 SHA 验收证据为准。
 5. 不创建没有真实 Provider、Schema 和消费者的占位 Stage。
