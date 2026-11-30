@@ -7,6 +7,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/config"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
+	"example.com/stock-analysis-flow/internal/marketdata/transport"
 )
 
 type egressHTTPDoerStub struct{}
@@ -386,4 +387,31 @@ func TestMarketDataProviderActiveRequiresEnabledCapability(t *testing.T) {
 	if marketDataProviderActive(cfg, "eastmoney") { t.Fatal("provider without a capability must not bind egress") }
 	if !marketDataProviderActive(cfg, "sina") { t.Fatal("enabled quote provider must bind egress") }
 	if marketDataProviderActive(cfg, "tencent") { t.Fatal("disabled provider must not bind egress") }
+}
+
+func TestConfigureEgressDependenciesUsesGenericRootBinders(t *testing.T) {
+	cfg := config.Config{
+		ProviderPriority: []string{"tushare"},
+		ProviderSettings: map[string]config.ProviderSettings{"tushare": {Enabled: true, DailyBars: true}},
+		TushareAPIURL: "https://api.example.test/v1",
+	}
+	var boundURL, dependency string
+	deps := Dependencies{
+		BindHTTPDestination: func(rawURL, name string) (provider.HTTPDoer, error) {
+			boundURL, dependency = rawURL, name
+			return egressHTTPDoerStub{}, nil
+		},
+		BindTCPDestinations: func([]string) (transport.DialContextFunc, error) {
+			return nil, nil
+		},
+	}
+	if err := configureEgressDependencies(cfg, &deps); err != nil {
+		t.Fatalf("configureEgressDependencies() error = %v", err)
+	}
+	if boundURL != cfg.TushareAPIURL || dependency != "market_data_tushare" {
+		t.Fatalf("generic binder received URL %q and dependency %q", boundURL, dependency)
+	}
+	if isNilEgressDependency(deps.tushareHTTPDoer) {
+		t.Fatal("Data Bootstrap did not retain the provider-specific executor")
+	}
 }

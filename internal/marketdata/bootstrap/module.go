@@ -29,8 +29,7 @@ import (
 
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
-	// RequireEgressDependencies 要求所有已启用 Provider 的出站执行器均由 Root 注入。
-	// 该开关只校验依赖完整性，不判断注入实现是否真正执行目的地址/DNS/IP 安全策略。
+	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
 	RequireEgressDependencies     bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
 	BindHTTPDestination func(rawURL, dependency string) (provider.HTTPDoer, error)
