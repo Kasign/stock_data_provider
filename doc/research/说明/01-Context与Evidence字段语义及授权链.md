@@ -1,4 +1,4 @@
-> 本文的字段语义、PIT 和授权链约束仍作为 Research 消费契约说明；上方 2026-11-18 实现状态仅为历史快照。当前代码基线、生产装配和真实来源阻塞以 [Research 当前状态](../当前任务状态和进度.md) 为准。
+> 本文记录 Research 对 Context/Evidence 的消费语义、PIT 和授权边界，不等同于一份完整冻结的 ResearchContext Schema/公开 Port。PLAT-002 中 FLOW-CTR-003 当前冻结的是 Run Execution Context 与 `system_as_of` 传播语义，并明确 ResearchContext 独立 Schema/Port 字段映射尚未形成单一权威契约；`Quant-Research公开DTO字段级契约.md` 是设计输入，不是已发布 Schema。Evidence 的正式版本与机器约束以 PLAT-002 登记的 RSC-CTR-001 Schema/Golden 为准。上方 2026-11-18 实现状态仅为历史快照；当前代码基线、生产装配和真实来源阻塞以 [Research 当前状态](../当前任务状态和进度.md) 为准。
 
 # Research Context / Evidence 字段语义与授权链补充
 
