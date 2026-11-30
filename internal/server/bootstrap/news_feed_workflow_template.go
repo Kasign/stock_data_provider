@@ -8,6 +8,7 @@ import (
 
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -21,8 +22,10 @@ const (
 func buildNewsFeedWorkflowTemplate(
 	stage *newsFeedStageComposition,
 	policies *resourcepolicy.Registry,
+	schemas *parameterschema.Validator,
+	applicability template.ApplicabilityEvaluator,
 ) (template.WorkflowTemplate, error) {
-	if stage == nil || stage.registry == nil || policies == nil || len(stage.resourceRefs) == 0 {
+	if stage == nil || stage.registry == nil || policies == nil || schemas == nil || applicability == nil || len(stage.resourceRefs) == 0 {
 		return template.WorkflowTemplate{}, errors.New("News Feed template prerequisites are incomplete")
 	}
 	if stage.registry.Version() != newsFeedStageOutputRegistryVersion {
@@ -39,10 +42,6 @@ func buildNewsFeedWorkflowTemplate(
 	}
 
 	parameters := json.RawMessage(`{}`)
-	schemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("create News Feed parameter Schema Validator: %w", err)
-	}
 	schemaSnapshot, err := schemas.Validate(context.Background(), newsFeedParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Feed parameter Schema: %w", err)
@@ -50,7 +49,6 @@ func buildNewsFeedWorkflowTemplate(
 	if schemaSnapshot.Ref != newsFeedParameterSchemaRef || schemaSnapshot.Version != newsFeedParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema returned an inconsistent immutable snapshot")
 	}
-	applicability := newsFeedApplicabilityEvaluator{}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
 		RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion,
 	}, parameters)

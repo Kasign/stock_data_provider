@@ -24,7 +24,7 @@ func TestNewsFeedWorkflowTemplateUsesConfiguredSourceSnapshotAndCombinedRegistry
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := buildNewsFeedWorkflowTemplate(stage, policies)
+	value, err := buildNewsFeedWorkflowTemplate(stage, policies, testResearchflowParameterSchemas(t), researchflowApplicabilityEvaluator{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buildNewsFeedWorkflowTemplate(&newsFeedStageComposition{registry: registry}, policies); err == nil {
+	if _, err := buildNewsFeedWorkflowTemplate(&newsFeedStageComposition{registry: registry}, policies, testResearchflowParameterSchemas(t), researchflowApplicabilityEvaluator{}); err == nil {
 		t.Fatal("News Feed workflow template accepted empty source inventory")
 	}
 }

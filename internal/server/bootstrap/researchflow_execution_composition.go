@@ -184,7 +184,7 @@ func newResearchflowComposition(
 	}
 	workflowTemplates = append(workflowTemplates, newsTemplate)
 	if newsFeedStage != nil {
-		feedTemplate, templateErr := buildNewsFeedWorkflowTemplate(newsFeedStage, policyRegistry)
+		feedTemplate, templateErr := buildNewsFeedWorkflowTemplate(newsFeedStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
 		if templateErr != nil {
 			return nil, fmt.Errorf("preflight News Feed workflow template: %w", templateErr)
 		}
