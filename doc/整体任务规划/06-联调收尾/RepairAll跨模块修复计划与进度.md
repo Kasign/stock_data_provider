@@ -297,3 +297,18 @@
 - Quant 跨模块依赖文档曾称 Quant Application 只有 GetResult、没有 Indicator/Factor 计算 Facade，与当前 SMA20/Factor/Trend/Risk Stage 生产装配事实不一致。已更新现有生产能力与尚未解锁的通用 OHLC Decimal/新增计算能力边界，代码核验基线为 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`。
 - Server Data Owner 策略管理提案遗漏当前已注册的 Order Book Facts 路由。核对 `router.go` 与 `data_policy_http.go` 后，已补充该路由，并明确领域代码虽登记 Limit Pool Policy Ref，但当前 HTTP Handler 尚未注册对应路由；SRV-CTR-003 仍是 DRAFT，不宣称已冻结。
 - 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时契约。D0 仍为 IN_PROGRESS；全仓其余专项文档、反向引用和最终链接审查尚未结束，架构代码整改继续保持暂停。
+
+
+### 2026-11-30 文档语义审计补充：Platform / Quant / LLM / 项目契约
+
+- Platform 安全设计文档原有多处“Server A2 尚未接入”“首次设置依赖一次性部署 Secret”“不提供 HTTP 强制重设”等描述，已被 SRV-CTR-002 1.2.0 和当前实现取代。已重写 `doc/platform/18-Web登录与Session安全原语设计.md`，当前只保留 Platform 原语、Server Session 中间件、同源设置/强制重设、Cookie/CSRF 和部署验收边界；历史逐 SHA CI 记录不再堆积在架构说明中。
+- Platform/Server/Researchflow 的执行所有权已统一：Platform 不提供旧 Analysis HTTP API 或业务 TaskQueue；Researchflow 拥有 Run/Stage/Attempt、Scheduler、Worker、Lease/Fencing、Retry/Deadline/Recovery；Server 是唯一 HTTP 宿主和 Composition Root。同步修正 DEC-PLAT-002-005。
+- DEC-PLAT-002-017 已从“等待 Server/Web 集成”的旧状态改为当前 Owner Session 安全决策，按 SRV-CTR-002 1.2.0 对齐首次设置、显式强制重设开关、Cookie Path=/api、CSRF 恢复和身份隔离；实现进度回归各模块当前状态文档。
+- DEC-PLAT-002-023 原先把 `Stage.output_ref` 描述成 Quant ResultRef，和 Researchflow Stage Output Storage 实际资源身份冲突。已修正为：Stage.output_ref 指向 Researchflow 不可变 Stage Output 资源；其中的 `result_id` 才是 Quant Result Manifest 身份，二者不得混用。
+- Researchflow Stage Output 实施记录曾保留“当前没有任何业务 Entry”的早期状态，已更新为当前 6 组 Registry：News Search 1.0.0、SMA20 1.1.0、News Feed 1.2.0、Factor 1.3.0、Trend 1.4.0、Risk 1.9.0。
+- Risk 文档原先把 RiskDecision 直接称为 Run 硬门禁结果。已核对 `quant.risk` Template 的 `RequiresHardRiskGate=false` 与 Server HardRiskGateRegistry 未启用事实；现行文档统一区分 RiskDecision 领域判断与 Run 级 `gate_type=hard_risk` 门禁，明确当前 Run 级门禁尚未启用。
+- LLM 文档曾称 Server 尚未构造 Provider Adapter；已核对 `researchflow_execution_composition.go`，Server 已完成配置/Secret/DestinationPolicy/ResponsesAdapter 构造并保存到 Execution Composition，真正缺口是 Researchflow 尚无 ModelRequest/Generate 调用点。同步更新 LLM、Server 和跨模块卡点文档。
+- SRV-CTR-002 实际版本为 1.2.0，PLAT-002 曾登记为 1.1.0；已对齐登记簿。PLAT-002 共 50 项状态统计也已重新计算并修正：38 frozen、8 deferred、2 not_applicable、1 retired、1 freeze-ready。
+- Quant 阶段 2.2/2.3 影响分析中保留的“零生产调用”“仅三条 Run 路由”“旧 Analysis API 仍存在”等表述属于当时调查原貌，已在文首明确标注历史 SHA/日期范围，并从 Quant 当前设计索引移入“历史影响分析”栏目；修复其对迁移盘点和主控文档的错误相对引用。
+- 本轮还修正 Quant 卡点中已删除的 Risk Stage 设计文档链接，改指向现行 Risk 可交易性规则与 Run 级硬门禁边界文档。
+- 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时契约。D0 继续 IN_PROGRESS；完整反向引用与全仓剩余专项文档核对尚未结束，所有架构代码整改保持暂停。
