@@ -20,7 +20,7 @@
 | Quant | SMA20、Factor、Trend、Risk Stage 已进入 Researchflow 生产装配 | Risk 所需真实交易状态/可交易事实及完整规则证据；未注册的 Indicator 能力仍不可当作生产能力 |
 | Research | Context、Evidence、Event、Claim、Scenario 等领域模型和存储能力存在 | Research Context 在真实 Run 中的授权读取、PIT 对齐和下游消费尚未形成完整生产闭环 |
 | Researchflow | Run/Stage/Attempt、Worker、Lease/Fencing、Retry/Cancel、Stage Output 和 API 已接入 | 完整报告型 Workflow 的 Projector/输出契约装配；完整真实 Run 端到端验收 |
-| LLM | Provider Adapter、协议校验和传输适配能力存在 | Server 生产 Provider 装配、Researchflow 真实消费者、Gateway/模型能力实测 |
+| LLM | Provider/Capability 配置校验、Secret 注入、固定 DestinationPolicy 和 ResponsesAdapter 已由 Server 装配并保存到 Researchflow Execution Composition | Researchflow 真实 ModelRequest/Generate 调用点、Run 上下文/Deadline/取消传播，以及真实 Gateway/模型能力证据 |
 | Notification | Outbox/Inbox/Relay、Fanout/Delivery/Recovery 核心能力及企业微信 Webhook Adapter 已有 | Server Delivery Worker、Recipient Directory 和生产投递生命周期装配 |
 | WebUI | 主流程已迁移到 Researchflow Run API；旧 Analysis API 调用已清理 | 完整报告展示、服务端 Run 历史列表和真实 E2E 回归 |
 
