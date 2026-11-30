@@ -17,8 +17,6 @@ func validEvidenceListRequest(now time.Time) ListEvidenceRequest {
 		Filters: &EvidenceQueryFilters{
 			NewsIDs:          []string{"news-1"},
 			SourceRefs:       []string{"source-1"},
-			CanonicalSymbols: []string{"SSE:600000"},
-			QualityStatuses:  []EvidenceQualityStatus{EvidenceQualityValid, EvidenceQualityDegraded},
 		},
 		PageSize: 20,
 	}
@@ -74,10 +72,6 @@ func TestListEvidenceRequestValidateRejectsOutOfRangeAndDuplicateFilters(t *test
 				f.SourceRefs[i] = "source-" + string(rune('a'+i%26)) + string(rune('A'+i/26))
 			}
 		}},
-		{"invalid quality status", func(f *EvidenceQueryFilters) { f.QualityStatuses = []EvidenceQualityStatus{"fresh"} }},
-		{"duplicate quality status", func(f *EvidenceQueryFilters) {
-			f.QualityStatuses = []EvidenceQualityStatus{EvidenceQualityValid, EvidenceQualityValid}
-		}},
 		{"blank source ref", func(f *EvidenceQueryFilters) { f.SourceRefs = []string{" "} }},
 		{"control character", func(f *EvidenceQueryFilters) { f.NewsIDs = []string{"news\n1"} }},
 		{"reversed published range", func(f *EvidenceQueryFilters) {
@@ -97,16 +91,6 @@ func TestListEvidenceRequestValidateRejectsOutOfRangeAndDuplicateFilters(t *test
 	}
 }
 
-func TestListEvidenceRequestKeepsBusinessTimeIndependentAndAllowsFutureFilter(t *testing.T) {
-	now := time.Now().UTC()
-	request := validEvidenceListRequest(now)
-	from := now.Add(time.Hour)
-	to := now.Add(2 * time.Hour)
-	request.BusinessTimeFrom, request.BusinessTimeTo = &from, &to
-	if err := request.Validate(now); err != nil {
-		t.Fatalf("future business-time filter should be valid: %v", err)
-	}
-}
 
 func TestEvidenceQueryRejectsFutureOrNonUTCSystemAsOf(t *testing.T) {
 	now := time.Now().UTC()
@@ -162,8 +146,6 @@ func cloneEvidenceFilters(filters *EvidenceQueryFilters) *EvidenceQueryFilters {
 	copy := *filters
 	copy.NewsIDs = append([]string(nil), filters.NewsIDs...)
 	copy.SourceRefs = append([]string(nil), filters.SourceRefs...)
-	copy.CanonicalSymbols = append([]string(nil), filters.CanonicalSymbols...)
-	copy.QualityStatuses = append([]EvidenceQualityStatus(nil), filters.QualityStatuses...)
 	return &copy
 }
 

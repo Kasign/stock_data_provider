@@ -52,8 +52,8 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 }
 
 // ListEvidenceVersionsAt returns the latest version of each News Item visible
-// at system_as_of. Unsupported temporal filters fail closed. One extra row is
-// read so the caller can detect a result set larger than the snapshot limit.
+// at system_as_of using only the closed, implemented EvidenceQueryFilters.
+// One extra row is read so the caller can detect a result set larger than the snapshot limit.
 func (r *MySQLRepository) ListEvidenceVersionsAt(
 	ctx context.Context,
 	request app.ListEvidenceRequest,
@@ -64,11 +64,6 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		return nil, app.ErrInvalidEvidenceQuery
 	}
 	filters := request.Filters
-	if len(filters.CanonicalSymbols) > 0 || len(filters.QualityStatuses) > 0 ||
-		request.BusinessTimeFrom != nil || request.BusinessTimeTo != nil {
-		return nil, app.ErrInvalidEvidenceQuery
-	}
-
 	query := evidencePITSelect + ` WHERE
 		v.observed_at <= ? AND o.observed_at <= ?
 		AND NOT EXISTS (

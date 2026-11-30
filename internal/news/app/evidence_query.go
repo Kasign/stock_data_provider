@@ -68,10 +68,8 @@ var (
 type EvidenceQueryFilters struct {
 	NewsIDs          []string                `json:"news_ids,omitempty"`
 	SourceRefs       []string                `json:"source_refs,omitempty"`
-	CanonicalSymbols []string                `json:"canonical_symbols,omitempty"`
 	PublishedAtFrom  *time.Time              `json:"published_at_from,omitempty"`
 	PublishedAtTo    *time.Time              `json:"published_at_to,omitempty"`
-	QualityStatuses  []EvidenceQualityStatus `json:"quality_statuses,omitempty"`
 }
 
 // ListEvidenceRequest is an in-process Application request. CallerRef must be
@@ -83,8 +81,6 @@ type ListEvidenceRequest struct {
 	RequestedContentLevel EvidenceContentLevel  `json:"requested_content_level"`
 	SystemAsOf            time.Time             `json:"system_as_of"`
 	Filters               *EvidenceQueryFilters `json:"filters"`
-	BusinessTimeFrom      *time.Time            `json:"business_time_from,omitempty"`
-	BusinessTimeTo        *time.Time            `json:"business_time_to,omitempty"`
 	PageSize              int                   `json:"page_size"`
 	Cursor                *string               `json:"cursor,omitempty"`
 }
@@ -198,16 +194,9 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 	filters := r.Filters
 	if !validEvidenceRefList(filters.NewsIDs, 100) ||
 		!validEvidenceRefList(filters.SourceRefs, 50) ||
-		!validEvidenceRefList(filters.CanonicalSymbols, 100) ||
-		!validEvidenceQualityList(filters.QualityStatuses) ||
 		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
 		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
-		!validEvidenceOptionalTime(r.BusinessTimeFrom) ||
-		!validEvidenceOptionalTime(r.BusinessTimeTo) {
-		return ErrInvalidEvidenceQuery
-	}
-	if !orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) ||
-		!orderedEvidenceTimes(r.BusinessTimeFrom, r.BusinessTimeTo) {
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil
@@ -237,22 +226,6 @@ func validEvidenceContentLevel(value EvidenceContentLevel) bool {
 	default:
 		return false
 	}
-}
-
-func validEvidenceQualityList(values []EvidenceQualityStatus) bool {
-	seen := make(map[EvidenceQualityStatus]struct{}, len(values))
-	for _, value := range values {
-		switch value {
-		case EvidenceQualityValid, EvidenceQualityDegraded, EvidenceQualityStale, EvidenceQualityInvalid, EvidenceQualityUnknown:
-		default:
-			return false
-		}
-		if _, exists := seen[value]; exists {
-			return false
-		}
-		seen[value] = struct{}{}
-	}
-	return true
 }
 
 func validEvidenceRefList(values []string, maximum int) bool {
