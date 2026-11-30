@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 该 HEAD 的父提交（最近业务代码核验基线）：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 该 HEAD 的父提交（最近业务代码核验基线）：`45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`
 - 更新日期：2026-11-30
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 
@@ -236,20 +236,26 @@
 - 本组测试/CI 状态：文档修改不运行 Go 测试；之前 SHA 的 13 项 Check Runs 不能覆盖本组后续提交。需对最终 SHA 单独查询；没有结果时记录 `not_run`，不沿用历史 PASS。
 
 
-### 2026-11-30 R1 / News Query 契约代码收敛
+### 2026-11-30 Researchflow R1 / News Evidence Query 收敛（代码与CI验收完成）
 
-- Researchflow R1：已删除 `ResultCompositionInput.RiskDecision` 独立入参及 Researchflow 自有 RiskDecision 平行校验器；Composer 仅从 Quant risk Envelope 投影。RunResult Finalizer 投影时重新调用 Quant 精确 Envelope Validator 与 `risk.Decision.Validate`，并比对投影视图，拒绝无 Envelope、多个 Envelope、不可用 Envelope 或被篡改的投影。
-- R1 TDD 证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 明确失败于 `TestResultCompositionInputHasNoStandaloneRiskDecision`（字段仍存在）；修复提交后另由精确 SHA CI 验证。
-- News：按 DEC-078 将 ListEvidenceRequest 升级为 2.0.0 MAJOR，Go DTO 删除四个未实现字段，Repository 去掉对应不可达拒绝分支；新增 2.0.0 Schema/Golden 与拒绝旧过滤字段的契约测试。1.0.0 Schema/Golden 保持冻结不变。
-- 本组不新增 News 证券关联、质量聚合或业务时间过滤实现；严格 PIT 与真实 available_at 来源准入保持原样。
-
-
-### 2026-11-30 Researchflow R1 代码收敛
-
-- 删除 `ResultCompositionInput.RiskDecision` 独立输入字段；Composer 只从 Quant risk Envelope 生成组合 RiskDecision。
-- 删除 Researchflow 自有 `ValidateRiskDecision` 和对应测试文件，避免与 Quant 权威风险聚合规则并行维护。
-- Composer 先构建完整 Quant Result/Snapshot 引用集合，再执行 RiskDecision 引用闭环，结果顺序不影响校验。
-- Risk Envelope 投影验证 Quant `Decision.Validate`，并要求 payload SystemAsOf 与 Envelope SystemAsOf 一致。
-- RunResult 再次使用 Quant Registry 验证 Envelope/Payload，要求 risk 结果可用，并与已组合 RiskDecision 精确一致，防止直接构造或篡改 ComposedResearchResult 绕过唯一来源。
-- TDD 失败证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 在新测试 `TestResultCompositionInputHasNoStandaloneRiskDecision` 失败，证明旧字段仍存在。
-- 当前最终修复提交与 CI 尚未关闭；本轮真实生产 Projector/Owner Facade/LLM 消费仍是独立缺口。
+- 本组起始 HEAD：`94e5e3bd423dd71b94054196e8700f61a4d5584d`；执行期间始终只更新 `repair_all`，未切换分支。
+- 最终代码核验 SHA：`45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`；该 SHA 的 13 项 GitHub Check Runs 全部 completed/success。
+- Researchflow R1：
+  - 删除 `ResultCompositionInput.RiskDecision` 独立入参、Researchflow 平行 `ValidateRiskDecision` 校验器及旧测试路径。
+  - Composer 只从唯一 Quant `result_type=risk` Envelope 投影风险结论；先构建全部 Quant Result/Snapshot 引用集合，再执行引用闭环，拒绝多个 risk Envelope。
+  - 风险 Payload 交由 Quant `risk.Decision.Validate` 校验，并要求 Payload.SystemAsOf 与 Envelope.SystemAsOf 一致。
+  - RunResult 再执行 Quant Registry 精确校验，要求风险结果可用，并重新投影与 Composed RiskDecision 比对；无 Envelope、多个 Envelope、无效/不可用 Payload 和被篡改投影均 fail-closed。
+  - TDD 红灯证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 在 `TestResultCompositionInputHasNoStandaloneRiskDecision` 失败，证明旧字段仍存在；修复后 Researchflow module tests/race/vet 通过。
+- News Evidence Query：
+  - ListEvidenceRequest 发布 2.0.0 MAJOR；当前 DTO 只保留 Repository 已实现的 `news_ids`、`source_refs`、`published_at_from/to`。
+  - 删除未实现的 `canonical_symbols`、`quality_statuses`、`business_time_from/to`；同步更新 Repository、Cursor filters fingerprint 和 MariaDB 集成测试。
+  - 新增 2.0.0 Schema/Golden，拒绝已删除字段；1.0.0 Schema/Golden 保持冻结不变。Cursor 指纹只绑定当前四项过滤，旧指纹 Cursor fail-closed。
+  - DEC-PLAT-002-078、PLAT-002 登记簿 0.2.71、News API 契约和版本变更记录已同步。
+- 过程中的失败及修复：
+  - vet 揭示 Cursor fingerprint 仍引用已删除字段，已同步收敛；
+  - MariaDB Repository 集成测试仍试图构造已退役字段，已删除过期断言；
+  - 新 Schema Golden 测试发现 `published_at_to` 正则缺少秒字段，已修正；
+  - RunResult 测试断言未计入新风险 Envelope，已更新 QuantResultRefs、Limitations 和不可用结果断言。
+- 最终 SHA 验收：Required checks、Root Go test suite、Integration CI、Researchflow module format/tests/race/vet、WorkerStore、News/Research/Researchflow/Notification/Market-data MariaDB 集成及 Docker Compose/Image 校验共 13 项全部 success。
+- 变更范围仅限 Researchflow resultvalidation、News Evidence Query/Storage/Cursor、相关测试、NEWS-CTR-001 Schema/Golden 和必要文档；未修改其他业务模块、Migration 或旧数据兼容逻辑。
+- 通过 GitHub compare patch 检查本组新增行无尾随空白；本轮没有本地工作树，`git diff --check` 命令本身记为 `not_run`，不冒充已执行。

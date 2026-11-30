@@ -1,13 +1,13 @@
 # Researchflow 模块卡点
 
 - 最后核验：2026-11-30
-- 代码基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 代码基线：`45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
 ## 已形成的代码能力
 
-Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/Fencing、Retry/Cancel/Deadline/Recovery、Stage Output Registry、News/Quant Stage 装配。Server 注册对外 HTTP API；Researchflow 不直接暴露 HTTP 服务。
+Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/Fencing、Retry/Cancel/Deadline/Recovery、Stage Output Registry、News/Quant Stage 装配。RiskDecision 独立入参和平行校验器已删除，Composer 只从 Quant risk Envelope 投影；RunResult 再次验证 Quant Envelope 并核对投影视图。Server 注册对外 HTTP API；Researchflow 不直接暴露 HTTP 服务。
 
 ## 当前卡点
 
@@ -15,7 +15,6 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 |---|---|---|---|
 | P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 定义 Template 输出类型；complete-report 必须绑定 Projector 并在注册/启动时校验 |
 | P1 | Research Context 的可信授权和 PIT 消费未闭环 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致 |
-| P1 | RiskDecision 独立入参与平行校验器已删除，等待最终 CI 验收 | Researchflow / Quant | Composer 只从 Quant risk Envelope 投影；RunResult 重新校验 Quant Envelope 并核对投影视图；最终 SHA 全部必需 CI success 后关闭 |
 | P1 | Worker 状态迁移、Storage CAS、Attempt fencing 和终态提交仍需持续审查 | Researchflow / Platform | 对关键竞争路径执行 MariaDB 并发/恢复测试，不修改已验证原子边界 |
 | P2 | 真实 LLM 生产消费者尚未形成 | LLM / Researchflow / Server | 真实 Provider、Gateway 版本/能力证据和 Run Stage 调用链通过 |
 | P2 | 完整真实 Run E2E 未完成 | 全模块 | Data/News 输入、Quant/Research 消费、Result 持久化、WebUI 回读在目标环境验证 |
