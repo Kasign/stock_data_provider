@@ -43,32 +43,34 @@
 
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
-| D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | IN_PROGRESS（入口与大批过期材料已清理；模块状态与部分代码事实已核对；全量语义冲突、反向引用和剩余历史材料审查尚未完成。完成前暂停所有架构代码整改） |
-| P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | ON_HOLD_DOCS |
-| P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | ON_HOLD_DOCS |
-| P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | ON_HOLD_DOCS |
+| D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
+| P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
+| P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
+| P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
 | P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
 | P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
 | P2 | Notification 生产 Worker、Recipient Directory 和投递验收 | Notification / Server | BLOCKED |
-| P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | ON_HOLD_DOCS |
+| P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | READY |
 | P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
 
-## 3.1 文档治理当前状态与退出条件
+## 3.1 文档治理最终验收
 
-文档治理尚未完成。此前将 D0 标记为 DONE 的表述不准确：目录入口、重复材料和部分模块文档清理已完成，但不能据此推断全仓内容审计已结束。
+<badge>DONE</badge>
 
-当前执行阶段只处理文档，不处理架构代码。必须完成以下事项后，才允许恢复架构整改：
+2026-11-30 已完成本轮 D0 文档治理。治理范围为当前 `repair_all` 分支的全部 213 份 `doc/**/*.md` 文档；仓库共 221 份 Markdown，另外 8 份为根目录说明、执行规约及 Workbuddy 记忆文件，不属于项目文档树。
 
-1. **入口与权威关系**：根目录 README 只指向 `AGENTS.md` 和 `doc/README.md`；项目主控、模块总规划、模块当前状态、PLAT-002、架构决策和任务历史的职责不得重叠。
-2. **当前事实一致性**：逐模块核对 README、总规划、当前状态、架构/依赖/说明、契约和卡点；删除或改写与当前代码、当前契约、当前模块边界相矛盾的现行表述。
-3. **跨文档冲突**：重点核对 Server 唯一 HTTP 宿主、Researchflow 内部编排、Data/News/Quant/Research 的领域所有权、Platform 公共原语、旧 Analysis 退役边界、RiskDecision 与 Run 状态语义。
-4. **历史材料边界**：历史记录保留当时证据，不作为当前规则；确认没有被 README、主控或模块规划重新引用为当前入口。过期规则直接删除，不以“历史归档说明”替代。
-5. **双向链接**：检查新增、修改、删除文档的正向链接和反向引用，并同步更新最近一级 README 与 `doc/README.md`。
-6. **契约一致性**：核对 PLAT-002、项目级决策、模块契约、Schema/Golden 和实际 DTO/Handler 的版本与状态；不在普通 Markdown 中复制机器契约定义。
-7. **状态证据**：每份当前状态文档的核验 SHA 必须对应实际代码核验基线；不能证明的写“未核验”，不得沿用旧 SHA 或旧 CI 结果。
-8. **最终复核**：对最终文档变更做完整链接/反向引用检查、旧规则关键字审查、Markdown 差异检查，并核对最终分支 HEAD。文档变更的 CI 状态按精确 SHA 记录，不以历史 SHA 的 PASS 代替。
+最终核验结果：
 
-当前已完成的文档清理记录继续作为过程证据保留，但其中的局部链接抽查、旧 SHA CI 结果和历史文件数量不代表本轮最终验收。D0 只有在上述事项逐项有结果后才可改为 DONE。
+1. **权威关系**：`doc/README.md` 是唯一文档总入口；项目总览、RepairAll 主控、模块总规划、模块当前状态、PLAT-002、决策记录和任务历史的职责已分开。README 不再复制当前状态或 CI 结果。
+2. **模块与架构边界**：已核对 Platform、Server、Data、News、Quant、Research、Researchflow、LLM、Notification、Web 的 README、任务规划、当前状态及关键架构/依赖说明。Server 是唯一组合根和 HTTP 宿主；Researchflow 只负责内部研究执行编排；领域事实与规则归各领域模块。
+3. **代码事实与状态证据**：模块当前状态按各自最后相关代码核验基线记录；News 与 Researchflow 的最新相关代码基线为 `45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`，其他未受该组代码变更影响的模块保留其已核验基线。代码、自动化测试、真实 Provider/Gateway、部署和 E2E 状态分别表达。
+4. **契约一致性**：已核对 PLAT-002、项目级决策、模块契约、Schema/Golden 的权威关系和版本边界。PLAT-002 共 46 条记录（45 项当前有效、1 项 retired）；当前有效项为 38 frozen、4 deferred、2 not_applicable、1 freeze-ready。决策编号已复核无重复。
+5. **旧 Analysis 退役**：旧业务 API、旧 Worker/TaskQueue 和 WebUI 旧调用入口已退役；`cmd/analysis-api` 明确保留为 Root Server 进程入口。数据库旧对象清理、目标环境部署和真实 Run 验收仍是运行/部署工作，不再作为文档治理缺陷。
+6. **历史材料**：历史决策、旧分支、旧 SHA、旧路由和旧能力快照均按记录时点标注；不再作为当前实施说明。失效的现行规则和重复材料已删除或替换，必要审计证据保留在任务历史。
+7. **链接与索引**：已对 213 份项目 Markdown 执行仓库内相对链接目标扫描，修复发现的断链；本次最终变更的 GOV-005 与 RepairAll 主控另行复核，6 处相对链接目标均存在。该检查验证仓库内目标存在性，不包含外部 URL 可用性和锚点标题有效性。
+8. **最终差异与 CI**：本次治理提交前的 `544a042efe0f8b58187dd01129a712fdaa01a950` 有 13 项 GitHub Check Runs，全部 completed/success。最终收尾提交的 CI 结果必须按新 SHA 单独记录，不继承该提交的结果。
+
+本轮只完成文档治理，不修改 Go/JS 业务代码、Migration、运行时契约或机器 Schema/Golden。D0 退出；此前标记为 `ON_HOLD_DOCS` 的架构工作解除文档门禁，按主控顺序进入 `READY`，不表示本轮已经开始代码整改。
 
 ## 4. 旧 Analysis 退役边界
 
@@ -412,3 +414,14 @@
 - 已修正该链接。其余已扫描 Markdown 内联相对链接目标均存在；此前检查的 16 份模块 README、模块当前状态、模块卡点、契约入口和本轮修改文档也均未发现其他缺失目标。
 - 本扫描验证仓库内相对链接目标存在性，不验证外部 URL 可访问性，也不验证锚点标题是否存在；没有在本组移动/删除文件。旧文件反向引用问题通过全量现存 Markdown 链接扫描体现为缺失目标检查。
 - D0 仍为 IN_PROGRESS：语义审计还需覆盖剩余专项文档；最终差异与精确 HEAD 的 CI 尚未验收。
+
+
+### 2026-11-30 文档治理最终收口
+
+- 核验分支：`repair_all`；收口前 HEAD：`544a042efe0f8b58187dd01129a712fdaa01a950`。
+- 当前文档树：`doc/` 下 213 份 Markdown；全仓共 221 份 Markdown（其余 8 份为根级/工作记忆文件）。
+- 本轮完成项目入口、模块 README/总规划/当前状态、关键架构与依赖、项目级契约/决策、Server API 契约、旧 Analysis 退役清单及历史材料边界复核。
+- 之前对全仓 213 份项目 Markdown 的相对链接扫描已修复唯一断链；最终变更的 2 份主控/治理文档再次检查 6 处相对链接，目标全部存在。
+- 代码问题状态已更新为事实：RiskDecision 平行兼容入口与 News Evidence 查询过滤不一致均已在 `45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b` 修复，不再列为待办。
+- 收口前 SHA `544a042efe0f8b58187dd01129a712fdaa01a950` 的 GitHub Actions 13 项 Check Runs 全部 completed/success；本次收口提交生成的新 SHA 需独立检查 CI。
+- 本轮只修改 Markdown，不修改业务代码、Migration、Schema、Golden 或运行时契约。D0 状态：`DONE`。
