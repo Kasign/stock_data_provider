@@ -66,10 +66,10 @@ var (
 // EvidenceQueryFilters is a closed filter set. It deliberately has no SQL,
 // field-name, URL, or caller-supplied ordering fields.
 type EvidenceQueryFilters struct {
-	NewsIDs          []string                `json:"news_ids,omitempty"`
-	SourceRefs       []string                `json:"source_refs,omitempty"`
-	PublishedAtFrom  *time.Time              `json:"published_at_from,omitempty"`
-	PublishedAtTo    *time.Time              `json:"published_at_to,omitempty"`
+	NewsIDs         []string   `json:"news_ids,omitempty"`
+	SourceRefs      []string   `json:"source_refs,omitempty"`
+	PublishedAtFrom *time.Time `json:"published_at_from,omitempty"`
+	PublishedAtTo   *time.Time `json:"published_at_to,omitempty"`
 }
 
 // ListEvidenceRequest is an in-process Application request. CallerRef must be
