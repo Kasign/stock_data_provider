@@ -170,7 +170,6 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 	return nil
 }
 
-
 func endpointOrigin(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u == nil || u.Host == "" {

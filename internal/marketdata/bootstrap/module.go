@@ -30,31 +30,31 @@ import (
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
 	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
-	RequireEgressDependencies     bool
+	RequireEgressDependencies bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
 	BindHTTPDestination func(rawURL, dependency string) (provider.HTTPDoer, error)
 	BindTCPDestinations func(endpoints []string) (transport.DialContextFunc, error)
-	Store                         *repository.Store            // 调用方创建并持有；Module 不负责关闭。
-	Cache                         cache.Cache                  // 调用方创建并持有；Module 不负责关闭。
-	Logger                        *slog.Logger                 // 模块日志依赖；nil 时使用 slog.Default。
-	tushareHTTPDoer               provider.HTTPDoer
-	hithinkHTTPDoer               provider.HTTPDoer
+	Store *repository.Store
+	Cache cache.Cache
+	Logger *slog.Logger
+	tushareHTTPDoer provider.HTTPDoer
+	hithinkHTTPDoer provider.HTTPDoer
 	tickFlowAuthenticatedHTTPDoer provider.HTTPDoer
-	tickFlowPublicHTTPDoer        provider.HTTPDoer
-	xueqiuHTTPDoer                provider.HTTPDoer
-	yahooHTTPDoer                 provider.HTTPDoer
-	neteaseQuoteHTTPDoer          provider.HTTPDoer
-	neteaseHistoryHTTPDoer        provider.HTTPDoer
-	tencentQuoteHTTPDoer          provider.HTTPDoer
-	tencentKlineHTTPDoer          provider.HTTPDoer
-	tencentNoneKlineHTTPDoer      provider.HTTPDoer
-	tencentSearchHTTPDoer         provider.HTTPDoer
-	sinaQuoteHTTPDoer             provider.HTTPDoer
-	sinaKlineHTTPDoer             provider.HTTPDoer
-	eastmoneyHTTPDoers            map[string]provider.HTTPDoer
-	miaoXiangHTTPDoer             provider.HTTPDoer
-	pytdxDialContext              transport.DialContextFunc
-	baoStockDialContext           transport.DialContextFunc
+	tickFlowPublicHTTPDoer provider.HTTPDoer
+	xueqiuHTTPDoer provider.HTTPDoer
+	yahooHTTPDoer provider.HTTPDoer
+	neteaseQuoteHTTPDoer provider.HTTPDoer
+	neteaseHistoryHTTPDoer provider.HTTPDoer
+	tencentQuoteHTTPDoer provider.HTTPDoer
+	tencentKlineHTTPDoer provider.HTTPDoer
+	tencentNoneKlineHTTPDoer provider.HTTPDoer
+	tencentSearchHTTPDoer provider.HTTPDoer
+	sinaQuoteHTTPDoer provider.HTTPDoer
+	sinaKlineHTTPDoer provider.HTTPDoer
+	eastmoneyHTTPDoers map[string]provider.HTTPDoer
+	miaoXiangHTTPDoer provider.HTTPDoer
+	pytdxDialContext transport.DialContextFunc
+	baoStockDialContext transport.DialContextFunc
 }
 
 const MigrationNamespace = repository.MigrationNamespace

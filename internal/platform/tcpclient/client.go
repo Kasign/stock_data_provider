@@ -14,7 +14,7 @@ import (
 
 const (
 	defaultDialTimeout = 5 * time.Second
-	defaultKeepAlive  = 30 * time.Second
+	defaultKeepAlive   = 30 * time.Second
 )
 
 type Resolver interface {
