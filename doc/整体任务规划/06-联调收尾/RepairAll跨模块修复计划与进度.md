@@ -207,3 +207,30 @@
 - 本组没有发现需要修改 LLM、Notification、Server 模块文档的事实冲突；未为“凑修改量”调整正确内容。
 - 对本轮 6 份修改文档的相对链接复核：共检查 56 个 Markdown 链接，未发现失效目标。分支 compare 确认相对本组起始 HEAD 仅有 7 个文档提交，包含 6 份 Markdown 修改和 1 份过期 Quant 文档删除；无代码、Migration、Schema、Golden 或 API 实现变更。
 - 精确 SHA `16b1df782a2f347d9b00da40031c179f241e56c5` 的 Check Runs 查询结果为 13 项：聚合 `required-checks` queued，其余专项检查 in_progress；查询时尚无完成结论，不能标记 PASS。该 SHA 后续如有文档提交，必须对最终 SHA 重新核验。
+
+### 2026-11-30 模块文档与代码一致性审计续作：Research / News / Platform / Web / 项目级文档
+
+- 本组开始时远端 `repair_all` HEAD：`f2960106ab6827d2040b40059b801c724ca1a307`；未切换分支。
+- Research：
+  - Research 当前状态与真实代码边界一致：Context/Evidence Domain/Application/Repository 已存在，但可信 CallerRef/Purpose、Run.SystemAsOf、News Evidence 当前授权/PIT 和 Researchflow 每次 Run 消费尚未形成生产闭环。
+  - 未为没有生产消费者的 Context/LLM 适配器宣称完成；FLOW-005 设计记录中的生产 Tokenizer、Owner Adapter 和 Run PIT 绑定仍按待接入处理。
+- Researchflow：
+  - 重写 FLOW-006 当前实现说明：Quant Risk Envelope 自动投影、Quant Decision.Validate 权威校验、RunResultFromComposed 和 Schema/Golden 已存在；完整生产 Projector/真实 Owner Facade/LLM 调用仍未闭环。
+  - 审计发现 `ResultCompositionInput.RiskDecision` 仍能在没有 Quant risk Envelope 时单独提供风险结论；单测仍覆盖该路径。该路径违反“不兼容旧逻辑”执行规则，已在 Researchflow 当前状态、模块卡点和四项根因计划中登记为 R1 未关闭代码债。
+  - 同步修订 DEC-PLAT-002-065 记录：原先保留的兼容入参不再视为允许的当前接口，必须删除；RunResult 二次校验需委托 Quant 权威校验。
+  - 修复 FLOW-005 文档中的字面 `\\n` 换行转义。
+- News：
+  - 核对 Evidence Query DTO/Facade/Repository：当前实际支持 news_ids、source_refs、published_at_from/to；canonical_symbols、quality_statuses、business_time_from/to 虽存在于 DTO/Schema，但非空时 Repository 明确拒绝。
+  - 当前 Evidence Query 的 business_quality_status/quality_status 为 unknown，relation_status 为 not_provided、relation_refs 为空；News 不拥有证券/行业/转载关系。
+  - 重写 News 内部 API 契约，明确实际过滤能力、严格 available_at PIT、授权/快照/分页边界和真实错误码；在 News 当前状态中登记 Schema/运行时过滤不一致，后续按新 MAJOR 收敛，不伪装支持。
+- Platform：
+  - `internal/server/llmtransport` 已将 Platform BoundDoer.OpenStream 接入 LLM Responses Adapter；更新 Platform 流式传输文档为“A2 代码接入已实现，真实 Gateway SSE/部署验收待完成”。非流式 Gateway Probe 不作为 SSE 通过证据。
+- Web：
+  - 更新跨模块依赖门禁：SRV-CTR-001 已 frozen 且 Handler/Router/Web API helper 已接入；SRV-CTR-002 仍 freeze-ready；Research/News/Quant/LLM/Notification 不因此产生 Web 直连 API。
+  - 修正 Web 架构中已退役的 Data API Key/localStorage 兼容描述，明确浏览器只使用 Root Server Owner Session，不恢复旧 Key 运行路径。
+- 项目级文档：
+  - 检查 doc 总索引、治理规范、项目总览、整体规划索引和 06-联调 README；唯一权威来源关系一致。
+  - 修复部署说明中的字面换行转义。
+  - 核心项目入口、各模块 README 与本轮修改文件的相对链接检查未发现失效目标；这不是全仓 214 份 Markdown 的逐篇语义审计。
+- 本组仅修改 Markdown、更新决策记录并删除一份已过期重复 Quant 分析文档；未修改 Go、JS、Migration、Schema、Golden 或运行时 API 契约文件。已确认的代码债已明确登记，但本轮未执行代码修复。
+- 本组测试/CI 状态：文档修改不运行 Go 测试；之前 SHA 的 13 项 Check Runs 不能覆盖本组后续提交。需对最终 SHA 单独查询；没有结果时记录 `not_run`，不沿用历史 PASS。
