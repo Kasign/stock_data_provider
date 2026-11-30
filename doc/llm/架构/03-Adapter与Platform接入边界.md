@@ -2,7 +2,7 @@
 
 - 适用任务：LLM-002；补充 LLM-001 的可复现验收
 - 契约范围：LLM-CTR-001～003、PLAT-CTR-001/005、GOV-CTR-002/003/005
-- 状态：七项协议语义已接受；本文件补充实现边界，不代表 Schema/Golden/Contract Test 或真实模型能力已通过
+- 状态：Adapter/Platform 接入边界说明；Schema/Golden、Mapper/Parser/HTTP Adapter 和模块自动化测试已有实现，真实 Gateway/模型 E2E 与 Researchflow ModelRequest/Generate 消费仍未验收
 - 权威关系：04-ProviderPort与DTO字段级契约.md 第 10 节为已接受协议决议；项目级契约目录为公共编号和状态权威
 
 ## 1. 依赖与协议隔离
