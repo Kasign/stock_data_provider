@@ -63,7 +63,7 @@ app.js 行数和 import 数量本身不是拆分理由。只有出现独立状�
 - DOM adapter 不拥有状态；纯 ViewModel 不执行副作用。
 - 本地状态必须有存储 owner、Schema、容量/冲突策略和失败恢复行为。
 - LLM 流式内容是过程输出，不能直接更新 Run 终态。
-- Quant RiskDecision=block 是服务端硬门禁，不能由 UI/LLM/用户评分覆盖。
+- Quant RiskDecision 的 `reject` 是不可被 UI/LLM/用户评分改写的领域风险结论；当前 `quant.risk` 尚未注册为 Researchflow Run 级 `gate_type=hard_risk`，不能把 RiskDecision 拒绝等同于 Run 必须失败。
 
 ## 6. 认证与 API 边界
 
