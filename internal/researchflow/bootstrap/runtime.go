@@ -29,20 +29,20 @@ type RuntimeStore interface {
 }
 
 type RuntimeDependencies struct {
-	Store           RuntimeStore
-	Clock           application.DatabaseClock
-	IDs             application.IDGenerator
-	Executor        application.StageExecutor
+	Store            RuntimeStore
+	Clock            application.DatabaseClock
+	IDs              application.IDGenerator
+	Executor         application.StageExecutor
 	OutputRegistries application.StageOutputRegistryResolver
 }
 
 type RuntimeConfig struct {
-	MaxWorkers          int
-	LocalWorkers        int
-	MaxReplans          int
-	BatchSize           int
-	LeaseDuration       time.Duration
-	HeartbeatInterval   time.Duration
+	MaxWorkers           int
+	LocalWorkers         int
+	MaxReplans           int
+	BatchSize            int
+	LeaseDuration        time.Duration
+	HeartbeatInterval    time.Duration
 	SummarySchemaVersion string
 }
 
