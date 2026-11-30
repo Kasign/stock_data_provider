@@ -1,7 +1,6 @@
 # Research 模块文档索引
+执行分支和修改纪律以仓库根目录 `AGENTS.md` 为准；本 README 不定义模块分支策略。
 
-模块开发期归属分支：`feat/research`  
-代码目录：`internal/research/**`
 
 ## 文档结构
 
