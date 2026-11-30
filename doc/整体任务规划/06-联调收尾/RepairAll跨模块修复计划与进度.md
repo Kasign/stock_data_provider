@@ -2,7 +2,7 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 本次文档治理核验 HEAD：`44ba90290e7c20ae1b1a278e33f65b83a07494aa`
+- 本次文档治理最近提交：`8dd18000d94b4adea3c33c2ce6b8b343c1a77f41`（模块规划与 README 权威关系收敛；该 SHA 为本次治理已知最新提交）
 - 该 HEAD 的父提交（最近业务代码核验基线）：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
 - 更新日期：2026-11-30
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
@@ -43,7 +43,7 @@
 
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
-| D0 | 文档体系整理：入口、权威关系、失效链接和过期状态 | 全部 doc | IN_PROGRESS |
+| D0 | 文档体系整理：入口、权威关系、失效链接和过期状态 | 全部 doc | IN_PROGRESS（入口与模块规划第一轮完成；专项设计文档和反向引用审计待完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | REVIEW_REQUIRED |
 | P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | REVIEW_REQUIRED |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | REVIEW_REQUIRED |
@@ -77,3 +77,13 @@
 - 当前 HEAD 的 GitHub Check Runs：13 项全部 completed/success；这只证明对应自动化检查结果，不代表真实 Provider、Gateway 或生产部署验收。
 - 本轮只修改文档治理文件，不修改 Go/JS 业务代码、数据库 Migration、Schema 或 Golden。
 - 后续模块当前状态文档必须逐个对照当前代码和真实 CI 更新；不能把本表摘要直接复制成每个模块的独立任务状态。
+
+
+### 2026-11-30 文档治理续作
+
+- 工作分支：`repair_all`；未切换分支。
+- 更新范围：Research、LLM、Notification、WebUI、News、Platform 的模块任务规划与 README。
+- 处理原则：模块总规划只定义目标、职责、任务范围、依赖和完成条件；当前任务状态文件是实现状态、核验基线、阻塞和下一步的唯一权威来源。
+- 清理结果：移除 LLM/Notification/Web README 中将模块总规划称为当前状态权威的冲突表述；Research README 统一描述当前状态文档职责；News 规划不再混入整段已完成任务执行日志；Platform 规划不再把消费者 A2/A3 进度混为 Platform 本地任务。
+- 已更新提交：`e349e75`、`079b9d2`、`e373aec`、`1c40bde`、`8f688a5`、`fc1fb62`、`0326f04`、`1b0e994`、`2bc72b8`、`9be4d72`、`8dd1800`。
+- 本轮尚未完成：全量专项文档冲突审计、全仓反向链接检查、重复/失效文件清理和最终 CI。
