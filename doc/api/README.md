@@ -14,11 +14,9 @@
 - [Provider 与数据域能力边界](./架构/01-Provider与数据域能力边界.md)：当前代码结构与运行证据边界。
 - [数据质量与诊断架构索引](./架构/02-数据质量与诊断架构索引.md)。
 - [Freshness SLA 与评估契约](./quality/Freshness SLA与评估契约.md)。
-- [Provider Fallback 质量选择规则](./quality/Provider fallback质量选择规则.md)。
-- [数据质量与状态契约](./contracts/数据质量与状态契约.md)：当前统一质量、时间与 PIT 语义。
-- [Provider Fallback 质量选择规则](./quality/Provider fallback质量选择规则.md)：跨 Provider 候选选择边界。
-- [数据质量与状态契约](./contracts/数据质量与状态契约.md)：缺失值、质量状态、时间和 PIT 的 Data 规则。
-- [数据 HTTP API 清单](./contracts/数据层API清单.md)：仅作路由索引；机器接口定义以根模块 OpenAPI 为准。
+- [Provider Fallback 质量选择规则](./quality/Provider fallback质量选择规则.md)：跨 Provider 候选比较和回退语义。
+- [数据质量与状态契约](./contracts/数据质量与状态契约.md)：缺失值、质量状态、时间和 PIT 规则。
+- [数据 HTTP API 清单](./contracts/数据层API清单.md)：仅作路由索引；机器接口定义以模块 OpenAPI 为准。
 
 ## 真实数据与工程迁移证据
 
@@ -30,6 +28,6 @@
 
 1. 模块总规划只定义任务范围和完成条件；当前状态文件是实现状态唯一入口。
 2. 数据字段和质量规则只维护在对应契约/质量文档；OpenAPI 和 Schema 是机器接口权威。
-3. Provider 真实数据验收、MariaDB 集成、Go/Python 对账和部署验收分别记录，不相互替代。
+3. Provider 真实数据验收、MariaDB 集成、Go 测试和部署验收分别记录，不相互替代。
 4. 旧 Data 独立服务、Data API Key 和旧 Analysis 业务链不作为当前架构或兼容目标。
 5. 历史记录只作为记录时点的证据，不复用旧 SHA/CI 结论判断当前状态。
