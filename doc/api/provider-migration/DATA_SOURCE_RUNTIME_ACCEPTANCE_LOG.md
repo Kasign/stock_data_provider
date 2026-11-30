@@ -1,9 +1,11 @@
-> 当前状态核对（2026-11-12，Data 代码验收基线 `9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`）：最新 Go Test Suite Run `43231652148` success；其 MariaDB Job `131228387935` 已通过业务表 Repository revision/PIT/reopen 测试（含 Fundamentals、Valuations），以及 DailyBar fallback、AdjustmentFactors/CorporateActions PIT 和 Probe HTTP + MariaDB 集成。BaoStock 加强字段探针 Live Provider Run `43228986723` / Job `131219214147` 明确 PASS。本文是追加式真实 Provider 运行证据账本；MariaDB 代码集成结果不等同于 Provider 真实数据验收，P0-89 也不代表完整 SecurityTradingStatus Provider。当前任务顺序以 [模块总任务规划和进度](../模块总任务规划和进度.md) 为准。
+> 历史状态快照（2026-11-12，Data 代码验收基线 `9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`）：最新 Go Test Suite Run `43231652148` success；其 MariaDB Job `131228387935` 已通过业务表 Repository revision/PIT/reopen 测试（含 Fundamentals、Valuations），以及 DailyBar fallback、AdjustmentFactors/CorporateActions PIT 和 Probe HTTP + MariaDB 集成。BaoStock 加强字段探针 Live Provider Run `43228986723` / Job `131219214147` 明确 PASS。本文是追加式真实 Provider 运行证据账本；MariaDB 代码集成结果不等同于 Provider 真实数据验收，P0-89 也不代表完整 SecurityTradingStatus Provider。当前任务顺序以 [模块总任务规划和进度](../模块总任务规划和进度.md) 为准。
+
+> 本文件是截至 2026-11-12 的追加式真实 Provider 证据账本；不维护 2026-11-30 的当前配置/权限/Provider 状态，也不代表当前 repair_all 的最新 CI。后续真实请求记录只有在明确追加新条目后才成立；当前任务状态以 [Data 当前状态](../当前任务状态和进度.md) 为准。
 
 - 适用分支：`feat/data`（历史记录中的 `feat/full-go-data-providers-api-switch` 为旧名称）
 - 文档更新日期：2026-11-12
 - 最近代码验收基线：`9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`（Go Test Suite Run `43231652148` success）
-- 当前结论：各 Provider/能力状态必须按后续逐条记录判定；没有对应真实请求记录的能力仍为未执行，不能从其他 Provider 的结果外推。
+- 截至 2026-11-12 的结论：各 Provider/能力状态必须按后续逐条记录判定；没有对应真实请求记录的能力仍为未执行，不能从其他 Provider 的结果外推。
 
 ## 1. 验收状态口径
 
@@ -133,7 +135,7 @@ go test ./internal/provider -run '^TestLiveProviderProbe' -count=1 -v
 - 财务报告期与公告日不一致、财务修订。
 - 新股上市、ST/风险警示、退市和涨跌幅特殊阶段。
 
-## 7. 当前执行记录
+## 7. 截至 2026-11-12 的执行记录
 
 | 日期 | Provider | 能力 | 代码 SHA | 结果 | 说明 |
 |---|---|---|---|---|---|
