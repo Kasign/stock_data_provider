@@ -287,3 +287,13 @@
 - 修正 Server/Researchflow 当前状态和 PLAT-002 登记簿中结果读取路由的条件注册语义；明确该路由只返回授权领域结果投影，不是完整 RunResult 报告。
 - Researchflow 完整报告、Risk PIT、Worker 原子提交边界和 Data 大型文件/Bootstrap 架构整改均标记为 `ON_HOLD_DOCS`。D0 完成前不得启动这些架构代码整改。
 - 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时 API。文档链接、反向引用、最终差异和最终 SHA 的验收仍待完成；CI 在最终文档提交后统一核验。
+
+
+### 2026-11-30 文档语义审计补充：Researchflow / Quant / Server
+
+- Researchflow 依赖文档仍保留 11 月 18 日的旧状态：把 `news.search_candidates` 写成唯一生产 Stage，并称 Data/Research/Quant/LLM 均未有生产 Stage。该内容与当前 Server Bootstrap 和 Researchflow 当前状态冲突。
+- 已将 Researchflow 三份依赖文档更新到当前代码基线 `45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`：统一记录 News Search、News Feed Collection、Quant SMA20、Factor、Trend、Risk 的当前装配边界；区分 Research Context/LLM 尚未闭环的生产消费者。
+- 同一组文档曾把 News Search 的 `missing_fields` 重复项校验列为未解决差异。核对当前 `internal/news/stage/search_candidates_validation.go` 后确认代码已拒绝重复值，与 Schema `uniqueItems: true` 一致；已从当前阻塞清单移除该过期问题。
+- Quant 跨模块依赖文档曾称 Quant Application 只有 GetResult、没有 Indicator/Factor 计算 Facade，与当前 SMA20/Factor/Trend/Risk Stage 生产装配事实不一致。已更新现有生产能力与尚未解锁的通用 OHLC Decimal/新增计算能力边界，代码核验基线为 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`。
+- Server Data Owner 策略管理提案遗漏当前已注册的 Order Book Facts 路由。核对 `router.go` 与 `data_policy_http.go` 后，已补充该路由，并明确领域代码虽登记 Limit Pool Policy Ref，但当前 HTTP Handler 尚未注册对应路由；SRV-CTR-003 仍是 DRAFT，不宣称已冻结。
+- 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时契约。D0 仍为 IN_PROGRESS；全仓其余专项文档、反向引用和最终链接审查尚未结束，架构代码整改继续保持暂停。
