@@ -446,3 +446,13 @@
 - 生命周期所有权未改变：Root 继续持有并关闭共享 DB/Redis，Data Module 仅借用。
 - 新增缺少共享 MariaDB 时的 Bootstrap 拒绝测试。尚未执行本地测试；提交 SHA 的 GitHub Actions 尚待触发/确认。
 - 下一组仍需处理 Server 逐个了解 Provider、URL、能力开关和专用 Egress 字段的问题；TCP 出口安全能力需先核对 Platform 现有抽象，再作跨模块改造。
+
+
+### 2026-11-30 Server 治理：Data Provider Egress 装配收敛
+
+- 代码提交：`b4923348220d5120f9417648dee6d8cb8e79a927`；随后修复提交：`ff488c99d9ae3074ff1511f797888705c12e9735`。
+- Data Bootstrap 通过通用 `BindHTTPDestination` / `BindTCPDestinations` 回调请求 Root 受控出口，并在模块内部根据 Provider 配置、能力开关和端点 URL 创建专用执行器。
+- Server 不再逐个维护 Eastmoney、Hithink、Tencent、Sina、Yahoo、NetEase、Tushare、TickFlow、Pytdx、BaoStock、Xueqiu 等 Provider 的启用判断、URL 选择和能力组合。
+- Platform HTTP Client 的目标地址校验仍由 Root 资源提供；TCP DNS/IP 公网校验实现暂时仍留在 Server 的 Data 装配代码中，下一步需抽取为 Platform 通用 TCP 出口能力。
+- Data Bootstrap 的 Dependencies 仍保留 Provider 专用执行器字段，虽然 Root 不再设置这些字段；下一步应将它们收敛为模块内部私有装配类型，避免暴露过宽的模块契约。
+- 本批尚未取得精确 HEAD 的 GitHub Actions 验收结果；不得将上一批 `059b3203` 的 Required checks 通过结果视为本批通过。
