@@ -72,7 +72,7 @@ func TestComposeResultKeepsFactsEvidenceExplanationAndRiskSeparate(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.QuantResults) != 1 || !result.QuantResults[0].Usable ||
+	if len(result.QuantResults) != 2 || !result.QuantResults[0].Usable ||
 		len(result.Evidence) != 1 || len(result.Claims) != 1 ||
 		result.Explanation == nil || result.Explanation.Authority != LLMExplanationAuthority ||
 		result.RiskDecision == nil || result.RiskDecision.Status != "reject" {
