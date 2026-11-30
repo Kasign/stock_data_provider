@@ -396,3 +396,11 @@
 - Market Data 迁移记录仍把旧 `/api/v1/analysis/*` 路由列为当前路由，并在 M3 写“向 Analysis 注入 Application”，同时将 Go/Python parity 留作当前阻塞。已将该文档明确改为截至 2026-11-19 的历史迁移记录；旧路由仅作为历史快照标注已退役，当前 Data/PIT/Provider 进度统一回到模块当前状态文档。
 - Data README 将该迁移文件从一般迁移入口改标为历史记录；当前模块实现和架构决议仍分别由 Data 当前状态及 Market Data 最终架构决议维护。
 - 本组只修改 Markdown；未修改 Go、Schema、Golden、Migration 或运行时契约。D0 仍为 IN_PROGRESS，后续继续检查其余专项设计文档与全仓链接/反向引用。
+
+
+### 2026-11-30 文档语义审计补充：时间服务历史与 Quant/Research 设计边界
+
+- Platform 时间服务文档的第 6 节仍把 Server 统一 Service 注入、LLM Clock 适配和部署 NTP 诊断作为无时点的“后续任务”，容易与当前状态文档冲突。已明确该段属于时间服务切片的历史实施记录；当前待办只以模块状态/RepairAll 主控为准，保留 UTC、IANA 时区、MariaDB 权威时钟和单调时钟等稳定规则。
+- Research Context/Evidence 说明中的 RSC-004 小节仍把 2026-11-09 的旧 Data 分支和 `internal/analysis/app/ports.go` 调查写成无历史边界的当前依赖核查；已明确标注历史时点，防止被误认为当前依赖或旧 Analysis 恢复依据。
+- Quant 总体设计包含 Market/Industry/Strategy/Backtest/Evaluation 等目标子系统，容易被误读为已实现能力；已在文首声明这是目标领域设计，当前生产能力只以 Quant/Server 当前状态和真实代码为准。
+- 本组只修改 Markdown；未修改 Go、Schema、Golden、Migration 或运行时契约。D0 仍为 IN_PROGRESS，继续完成剩余文档语义核对和链接/反向引用检查。

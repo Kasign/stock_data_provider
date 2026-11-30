@@ -96,7 +96,9 @@ Research Event 与 Claim 作为 Run 诊断快照时，其 system_as_of 必须不
 
 生命周期：detected/consolidating/active/materializing/fading/invalidated/closed。只有状态真正迁移并持久化后才按 INT-CTR-001 发布 lifecycle_changed；Evidence 追加、来源补录或描述修订但状态未变，不发布。事件通过 Research 本地事务 Outbox 发布，不直接调用 Notification 内部接口。
 
-## 6.1 RSC-004 Data 实体引用依赖复核
+## 6.1 RSC-004 Data 实体引用依赖复核（历史核查：2026-11-09）
+
+> 本节仅记录 2026-11-09 对当时 Data 分支和旧调用路径的调查结果。`feat/full-go-data-providers-api-switch`、`internal/analysis/app/ports.go` 等引用是历史核查对象，不是当前分支、当前依赖或恢复旧 Analysis 的依据；当前 Data/Server/Research 状态以各模块当前状态文档为准。
 
 2026-11-09 只读核对 Data 分支 `feat/full-go-data-providers-api-switch`，HEAD 为 `7b3aa2a099b29b841caf93b0890985ecbc002cf4`。Market Data 已迁入根 Go Module（`internal/marketdata` 存在，`services/market-data/go.mod` 已不存在）；代码树仍未发现 SecurityRef、IndustryRef、SecurityMaster、IndustryClassification 或独立 GetSecurity/ListIndustries 查询端口。当前 `SecurityTradingStatus` 是具体状态数据，不是稳定证券主数据身份；旧 `internal/analysis/app/ports.go` 泛化 UniverseResolver 也不能视为 Data 所有的稳定实体契约。故 RSC-004 暂不开发 Adapter，也不在 Research 中复制 Security/Industry 模型。待 Data 提供稳定引用、历史版本/知识时间语义和公开 Application Port 后再继续。
 
