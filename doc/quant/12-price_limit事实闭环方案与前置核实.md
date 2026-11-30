@@ -1,10 +1,12 @@
+> **历史方案记录（2026-11-26）**：本文记录当时 price_limit 主路径选择和 Step 1a 待实施状态；后续已通过 DEC-PLAT-002-066/067 与后续实现完成涨跌停池事实接入。本文的待实施清单不再代表当前状态，当前规则以 [Risk 可交易性规则与 Run 级硬门禁边界](./09-risk-tradability硬门禁切片与前置.md)、[Quant 当前状态](./当前任务状态和进度.md) 和 [Data 当前状态](../api/当前任务状态和进度.md) 为准。
+
 # price_limit 事实闭环方案与前置核实
 
 - 状态：方案已定（主路径已更换），Step 1a 待实施
 - 日期：2026-11-26
 - 分支：`repair_all`，HEAD `548342452`
 - 对应任务：执行清单 1.4 剩余部分 / QNT-010
-- 前置文档：`doc/quant/09-risk-tradability硬门禁切片与前置.md`（8.5、8.6）、`doc/quant/11-Risk门禁Stage装配与拒绝路径影响分析.md`
+- 前置文档：`doc/quant/09-risk-tradability硬门禁切片与前置.md`（8.5、8.6）、`doc/quant/09-risk-tradability硬门禁切片与前置.md`
 - 相关决策：DEC-PLAT-002-060、061、062
 
 ## 1. 结论
