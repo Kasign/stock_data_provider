@@ -234,7 +234,6 @@ func TestRunResultSchemaRejectsAuthoritativeExplanation(t *testing.T) {
 	}
 }
 
-
 // TestRunResultFromComposedRevalidatesQuantRiskProjection rejects a detached
 // or modified Researchflow view even if the caller constructs ComposedResearchResult directly.
 func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
