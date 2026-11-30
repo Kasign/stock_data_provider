@@ -19,7 +19,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
@@ -40,15 +40,15 @@ type researchflowComposition struct {
 	quantStage        *quantSMA20StageComposition
 	quantFactorStage  *quantFactorStageComposition
 	quantTrendStage   *quantTrendStageComposition
-	runRepository     *researchflowstorage.MySQLRunRepository
-	templateRegistry  *researchflowstorage.MySQLTemplateRegistry
+	runRepository     researchflowbootstrap.PersistenceStore
+	templateRegistry  researchflowbootstrap.TemplatePublisher
 	workflowTemplates []template.WorkflowTemplate
 	resourcePolicies  researchflowapplication.ResourcePolicyResolver
 	parameterSchemas  *parameterschema.Validator
 	applicability     template.ApplicabilityEvaluator
 	outputRegistries  researchflowapplication.StageOutputRegistryResolver
 	stageExecutor     researchflowapplication.StageExecutor
-	clock             *researchflowstorage.MySQLDatabaseClock
+	clock             researchflowapplication.DatabaseClock
 	ids               researchflowapplication.IDGenerator
 	llmProvider       llm.Provider
 	llmModel          string
@@ -276,28 +276,18 @@ func newResearchflowComposition(
 		quantRisk:   quantRiskExecutor,
 	}
 
-	runRepository, err := researchflowstorage.NewMySQLRunRepository(shared.DB, researchflowstorage.CapacityLimits{
-		MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,
+	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
+		MaxQueuedRuns: capacity.MaxQueuedRuns,
+		MaxWorkers:    capacity.MaxWorkers,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Run Repository: %w", err)
+		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
-	templateRegistry, err := researchflowstorage.NewMySQLTemplateRegistry(shared.DB, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Template Registry: %w", err)
-	}
-	clock, err := researchflowstorage.NewMySQLDatabaseClock(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow database clock: %w", err)
-	}
-	// Stage Output 身份读取同时供 Quant Result 与 News Evidence 的关联校验复用：
-	// 只构造一次，避免两套平行读取路径（AGENTS.md 规则 2/6）。
-	stageOutputReader, err := researchflowapplication.NewGetStageOutputForRunStage(
-		runRepository, runRepository, runRepository,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Stage Output association reader: %w", err)
-	}
+	runRepository := persistence.RunStore()
+	templateRegistry := persistence.TemplateRegistry()
+	clock := persistence.DatabaseClock()
+	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
+	stageOutputReader := persistence.StageOutputReader()
 	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。

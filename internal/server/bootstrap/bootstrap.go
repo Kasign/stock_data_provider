@@ -35,7 +35,6 @@ import (
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverdiagnostics "example.com/stock-analysis-flow/internal/server/diagnostics"
 	serverhealth "example.com/stock-analysis-flow/internal/server/health"
@@ -242,8 +241,12 @@ func Run(ctx context.Context) (runErr error) {
 			return fmt.Errorf("注册 Research→Notification Outbox Relay 生命周期失败: %w", err)
 		}
 		if processConfig.ResearchflowCapacity.Configured {
+			if researchflowExecution == nil {
+				return errors.New("Researchflow Notification Relay requires an execution composition")
+			}
 			researchflowRelay, relayErr := newResearchflowNotificationRelay(
-				storageResources, processConfig.ResearchNotificationRelay, processConfig.ResearchflowCapacity,
+				storageResources, researchflowExecution.runRepository,
+				processConfig.ResearchNotificationRelay, processConfig.ResearchflowCapacity,
 			)
 			if relayErr != nil {
 				return fmt.Errorf("创建 Researchflow→Notification Outbox Relay 失败: %w", relayErr)
@@ -406,18 +409,12 @@ func newResearchNotificationRelay(shared *serverresources.Resources, cfg serverc
 // used by CreateRun and Worker claims.
 func newResearchflowNotificationRelay(
 	shared *serverresources.Resources,
+	outbox researchflowbootstrap.PersistenceStore,
 	cfg serverconfig.ResearchNotificationRelay,
 	capacity serverconfig.ResearchflowCapacity,
 ) (*serverrelay.ResearchflowNotificationRelay, error) {
-	if shared == nil || shared.DB == nil || !capacity.Configured {
-		return nil, errors.New("shared MariaDB resource and explicit Researchflow capacity are required")
-	}
-	outbox, err := researchflowstorage.NewMySQLRunRepository(shared.DB, researchflowstorage.CapacityLimits{
-		MaxQueuedRuns: capacity.MaxQueuedRuns,
-		MaxWorkers:    capacity.MaxWorkers,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("创建 Researchflow Outbox Store 失败: %w", err)
+	if shared == nil || shared.DB == nil || outbox == nil || !capacity.Configured {
+		return nil, errors.New("shared MariaDB resource, Researchflow persistence and explicit capacity are required")
 	}
 	receiver, err := newNotificationEventReceiver(shared, cfg)
 	if err != nil {
