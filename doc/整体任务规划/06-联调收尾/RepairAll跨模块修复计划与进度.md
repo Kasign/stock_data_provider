@@ -354,3 +354,11 @@
 - Data Provider Runtime Acceptance Log 已明确为截至 2026-11-12 的真实请求证据账本，不再把旧 SHA/CI 说成当前状态；Market Data 模块化单体迁移文档更新到当前代码核验基线 2b578，并将旧迁移 SHA/CI 保留为历史验收证据。
 - Research Context/Evidence 字段语义文档的 2026-11-18 状态改为历史快照；Research 架构与当前任务状态明确分开，当前 Server CallerRef、Context Owner Authorizer、真实 Evidence PIT 和实体主数据阻塞以 Research 当前状态为准。
 - D0 仍为 IN_PROGRESS；本轮继续只改文档与索引，没有修改 Go/JS、Migration、Schema、Golden 或运行时契约。架构代码整改保持 ON_HOLD_DOCS。
+
+
+### 2026-11-30 文档治理补充：索引链接与旧路径核查
+
+- 已逐一复核各模块 README 的导航职责和关键目标文件；Data README 发现 Freshness SLA、Provider Fallback 两个 Markdown 链接目标含未编码空格，已改为 `%20`，并对该 README 的全部文件链接目标执行存在性核验，无缺失。
+- Quant、Researchflow、LLM、Notification 的历史分析/验收文档已从当前设计索引移入历史栏目；其 README 仍保留可追溯入口，历史状态不再冒充当前实现状态。
+- 对当前权威入口、模块当前状态、模块卡点、契约登记簿和主要架构文档执行旧路径扫描，未发现指向已退役契约状态清单、Quant 11 号 Risk 文档、Platform 17 号文档或旧 Analysis API 的现行引用。历史决策正文中保留的旧行为只在明确标注历史/已取代的范围内保留。
+- 本轮可验证的链接与反向引用范围以模块 README、当前权威文档和已修改文件为主；GitHub 代码搜索只覆盖默认分支，不能据此宣称已完成整个 repair_all 分支全部历史 Markdown 的全量反向引用扫描。因此 D0 仍保持 IN_PROGRESS，不提前启动架构代码整改。
