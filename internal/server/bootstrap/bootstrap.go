@@ -29,9 +29,7 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverdiagnostics "example.com/stock-analysis-flow/internal/server/diagnostics"
@@ -384,11 +382,7 @@ func newResearchNotificationRelay(shared *serverresources.Resources, cfg serverc
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Research Notification relay")
 	}
-	outboxRepository, err := researchstorage.NewOutboxRepository(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Research Outbox Repository 失败: %w", err)
-	}
-	outbox, err := researchapplication.NewOutboxService(outboxRepository)
+	outbox, err := researchbootstrap.NewOutboxService(shared.DB)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Outbox Service 失败: %w", err)
 	}

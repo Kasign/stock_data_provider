@@ -13,7 +13,7 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
-	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 )
 
 const researchflowCallerRef = "service:researchflow"
@@ -25,9 +25,7 @@ type researchNewsComposition struct {
 	research   *researchapplication.Service
 	importer   *researchnews.Importer
 	authorizer *researchnews.Authorizer
-	contexts   researchapplication.ContextRepository
 	evidence   researchapplication.EvidenceRepository
-	claims     researchapplication.ClaimRepository
 }
 
 // newResearchNewsComposition 在 Server 组合边界装配 News PIT 查询、当前授权复核、
@@ -73,28 +71,18 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 		return nil, fmt.Errorf("创建 News Evidence Query Facade 失败: %w", err)
 	}
 
-	contexts, err := researchstorage.NewContextRepository(db, nil)
+	repositories, err := researchbootstrap.NewRepositories(db)
 	if err != nil {
-		return nil, fmt.Errorf("创建 Research Context Repository 失败: %w", err)
-	}
-	evidence, err := researchstorage.NewEvidenceRepository(db, nil)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Research Evidence Repository 失败: %w", err)
-	}
-	claims, err := researchstorage.NewClaimRepository(db, nil)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Research Claim Repository 失败: %w", err)
+		return nil, fmt.Errorf("创建 Research 模块 Repository 失败: %w", err)
 	}
 	authorizer, err := researchnews.NewAuthorizer(query)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research News Authorizer 失败: %w", err)
 	}
 	contextAuthorizer := &researchflowContextAuthorizer{
-		callerRef: researchflowCallerRef, evidence: evidence, evidenceAuthorizer: authorizer,
+		callerRef: researchflowCallerRef, evidence: repositories.Evidence, evidenceAuthorizer: authorizer,
 	}
-	researchService, err := researchapplication.NewServiceWithClaims(
-		contexts, evidence, claims, authorizer, nil, nil, contextAuthorizer,
-	)
+	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, authorizer, contextAuthorizer)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Application Service 失败: %w", err)
 	}
@@ -104,7 +92,6 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 	}
 	return &researchNewsComposition{
 		query: query, research: researchService, importer: importer, authorizer: authorizer,
-		contexts: contexts, evidence: evidence, claims: claims,
 	}, nil
 }
 
