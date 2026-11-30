@@ -10,9 +10,7 @@ import (
 
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -60,22 +58,11 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Data Snapshot adapter: %w", err)
 	}
-	quantRegistry, err := quantregistry.NewProductionRegistry()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant production Registry: %w", err)
-	}
-	if repository == nil {
-		return nil, errors.New("Quant Trend Stage requires the module Result Repository")
-	}
-	service, err := quantapplication.NewCreateTrendService(
-		dataAdapter, quantRegistry, repository, func() time.Time { return time.Now().UTC() },
+	adapter, err := quantbootstrap.NewTrendStageAdapter(
+		dataAdapter, dataAdapter, repository, func() time.Time { return time.Now().UTC() },
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create Quant Trend Application Service: %w", err)
-	}
-	adapter, err := quantstage.NewTrendAdapter(dataAdapter, service)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Trend Stage Adapter: %w", err)
+		return nil, fmt.Errorf("create Quant Trend Stage through Quant Bootstrap: %w", err)
 	}
 	registry, err := newQuantTrendOutputRegistry()
 	if err != nil {

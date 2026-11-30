@@ -11,9 +11,7 @@ import (
 
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -57,22 +55,11 @@ func newQuantSMA20StageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Data Snapshot adapter: %w", err)
 	}
-	quantRegistry, err := quantregistry.NewProductionRegistry()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant production Registry: %w", err)
-	}
-	if repository == nil {
-		return nil, errors.New("Quant SMA20 Stage requires the module Result Repository")
-	}
-	service, err := quantapplication.NewCreateSMAService(
-		dataAdapter, quantRegistry, repository, func() time.Time { return time.Now().UTC() },
+	adapter, err := quantbootstrap.NewSMA20StageAdapter(
+		dataAdapter, dataAdapter, repository, func() time.Time { return time.Now().UTC() },
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create Quant SMA Application Service: %w", err)
-	}
-	adapter, err := quantstage.NewSMA20Adapter(dataAdapter, service)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant SMA20 Stage Adapter: %w", err)
+		return nil, fmt.Errorf("create Quant SMA20 Stage through Quant Bootstrap: %w", err)
 	}
 	registry, err := newQuantSMA20OutputRegistry()
 	if err != nil {

@@ -81,17 +81,15 @@ func newQuantRiskStageComposition(
 	if repository == nil {
 		return nil, errors.New("Quant Risk Stage requires the module Result Repository")
 	}
-	service, err := quantapplication.NewCreateRiskService(
-		factsAdapter, orderBookAdapter, limitPoolAdapter,
-		quantRiskDecisionIDs{generator: researchflowIDGenerator{}}, repository,
-		func() time.Time { return time.Now().UTC() },
+	adapter, err := quantbootstrap.NewRiskStageAdapter(
+		factsAdapter, factsAdapter,
+		orderBookAdapter, orderBookAdapter,
+		limitPoolAdapter, limitPoolAdapter,
+		quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
+		repository, func() time.Time { return time.Now().UTC() },
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create Quant Risk Application Service: %w", err)
-	}
-	adapter, err := quantstage.NewRiskAdapter(factsAdapter, orderBookAdapter, limitPoolAdapter, service)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Risk Stage Adapter: %w", err)
+		return nil, fmt.Errorf("create Quant Risk Stage through Quant Bootstrap: %w", err)
 	}
 	registry, err := newQuantRiskOutputRegistry()
 	if err != nil {

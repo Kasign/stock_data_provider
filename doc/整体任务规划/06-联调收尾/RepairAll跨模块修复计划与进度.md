@@ -587,3 +587,11 @@
 - Quant SMA20、Factor、Trend、Risk Stage Composition 不再分别创建 Researchflow 参数 Schema Validator；四个模板预检统一使用 Researchflow Execution Composition 创建的同一个共享 Validator 实例。
 - 各 Quant Applicability Evaluator 仍按对应模板显式注入，规则实现与版本不变；Stage Composition 只保留引用，不再拥有 Validator 的创建权。
 - 本次不改变 Quant 算法、Data 授权快照、Result 持久化、ResourcePolicy、Stage Output 或模板字段；只消除重复的通用契约校验器实例和分散装配入口。
+
+
+### Quant Application 与 Stage Adapter 装配归属收敛
+
+- Quant Bootstrap 新增 SMA20、Factor、Trend、Risk Stage Adapter 工厂；由 Quant 模块内部创建 Production Registry、Application Service 和 Stage Adapter。
+- Server 继续创建 Data→Quant 的跨模块 Snapshot/Facts DTO Adapter，并注入 Quant Bootstrap；Risk 决策 ID 由 Server 提供 Researchflow ID Generator 适配器。
+- Server 继续负责 Researchflow Stage Executor、Attempt/Stage 状态映射、ResourcePolicy、Workflow Template 和 Researchflow Stage Output Registry，不将工作流编排迁入 Quant。
+- 本次不改变算法、授权读取、PIT、结果持久化、Stage Output 和风险决策语义。新增 Bootstrap 依赖缺失测试；CI 以本组最终 SHA 为准。
