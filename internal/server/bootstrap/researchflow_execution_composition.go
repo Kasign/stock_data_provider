@@ -172,8 +172,13 @@ func newResearchflowComposition(
 		providerInventories[resourcepolicy.QuantDailyBarsProvidersRef] = mergeQuantProviderCodes(smaProviders, factorProviders, trendProviders)
 	}
 
+	parameterSchemas, err := newResearchflowParameterSchemaValidator()
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
+	}
+
 	workflowTemplates := make([]template.WorkflowTemplate, 0, 6)
-	newsTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry)
+	newsTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
 	if err != nil {
 		return nil, fmt.Errorf("preflight News Search workflow template: %w", err)
 	}
@@ -232,10 +237,6 @@ func newResearchflowComposition(
 	policyResolver := configuredResourcePolicyResolver{
 		registry: policyRegistry, providerCodesByRef: providerInventories,
 		sourceEndpointRefsByRef: sourceEndpointInventories,
-	}
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
 	}
 	outputRegistriesList := []researchflowapplication.StageOutputRegistry{newsStage.registry}
 	feedExecutor := researchflowapplication.StageExecutor(nil)

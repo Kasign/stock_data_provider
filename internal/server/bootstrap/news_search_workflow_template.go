@@ -8,6 +8,7 @@ import (
 
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -19,8 +20,8 @@ const (
 	newsSearchRetryPolicyRef                  = "news.search_candidates.retry@1.0.0"
 )
 
-func buildNewsSearchWorkflowTemplate(stage *newsSearchStageComposition, policies *resourcepolicy.Registry) (template.WorkflowTemplate, error) {
-	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
+func buildNewsSearchWorkflowTemplate(stage *newsSearchStageComposition, policies *resourcepolicy.Registry, schemas *parameterschema.Validator, applicability template.ApplicabilityEvaluator) (template.WorkflowTemplate, error) {
+	if stage == nil || stage.registry == nil || policies == nil || schemas == nil || applicability == nil {
 		return template.WorkflowTemplate{}, errors.New("News Search template prerequisites are incomplete")
 	}
 	if stage.registry.Version() != newsSearchStageOutputRegistryVersion &&
@@ -43,14 +44,14 @@ func buildNewsSearchWorkflowTemplate(stage *newsSearchStageComposition, policies
 	}
 
 	parameters := json.RawMessage(`{"query":"template publication preflight","limit":10}`)
-	schemaSnapshot, err := stage.parameterSchemas.Validate(context.Background(), newsSearchParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), newsSearchParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Search parameter Schema: %w", err)
 	}
 	if schemaSnapshot.Ref != newsSearchParameterSchemaRef || schemaSnapshot.Version != newsSearchParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema returned an inconsistent immutable snapshot")
 	}
-	applicable, reason, err := stage.applicability.Evaluate(context.Background(), template.ApplicabilityRule{
+	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
 		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
 	}, parameters)
 	if err != nil {

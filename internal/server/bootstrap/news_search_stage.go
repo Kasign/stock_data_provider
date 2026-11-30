@@ -13,10 +13,8 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 const newsSearchStageOutputRegistryVersion = "1.0.0"
@@ -25,8 +23,6 @@ type newsSearchStageComposition struct {
 	providers        newsapp.ProviderSet
 	executor         researchflowapplication.StageExecutor
 	registry         *stageoutput.Registry
-	parameterSchemas *parameterschema.Validator
-	applicability    template.ApplicabilityEvaluator
 }
 
 func newNewsSearchStageComposition(cfg newsconfig.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
@@ -47,16 +43,11 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 	if err != nil {
 		return nil, fmt.Errorf("创建 News Stage Output Registry 失败: %w", err)
 	}
-	parameterSchemas, err := newNewsSearchParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Search 参数 Schema Validator 失败: %w", err)
-	}
+
 	return &newsSearchStageComposition{
 		providers:        providers,
 		executor:         newsSearchStageExecutor{providers: providers},
 		registry:         registry,
-		parameterSchemas: parameterSchemas,
-		applicability:    newsSearchApplicabilityEvaluator{},
 	}, nil
 }
 

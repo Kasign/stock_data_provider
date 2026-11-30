@@ -92,9 +92,6 @@ func (newsSearchParameterSchemaRegistry) Get(ctx context.Context, ref string) (p
 	}, nil
 }
 
-func newNewsSearchParameterSchemaValidator() (*parameterschema.Validator, error) {
-	return parameterschema.NewValidator(newsSearchParameterSchemaRegistry{})
-}
 
 type newsSearchApplicabilityEvaluator struct{}
 

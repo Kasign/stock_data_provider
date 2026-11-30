@@ -564,3 +564,11 @@
 - News Bootstrap 新增 `NewSearchCandidatesAdapter`，统一装配 News Search Application Use Case 与 Stage Adapter。Server 仅根据 Researchflow ResourcePolicy 快照筛选当前 Run 获准的 Provider，再调用 News Bootstrap 创建适配器。
 - ResourcePolicy 快照验证、Provider allowlist、历史 Run 所授权 Provider 已从当前配置移除时的显式 skipped Outcome，以及 Search 结果到 Attempt/Stage 状态的映射继续留在 Server Researchflow Stage Executor；News 不依赖 Researchflow。
 - 新增 News Bootstrap 构造边界测试。CI 以本组提交 SHA 单独验收。
+
+
+### News Search 模板预检复用 Researchflow 共享校验器
+
+- News Search Stage Composition 不再单独创建参数 Schema Validator，也不再持有 Applicability Evaluator；两者均属于 Researchflow 模板/Run 执行契约的通用依赖。
+- Researchflow Composition 在模板预检前创建唯一的共享参数 Schema Validator，并将该实例与共享 Applicability Evaluator 传给 News Search 模板构造。模板发布预检与 CreateRun 参数校验因此使用同一 Schema Registry/Validator 实例。
+- News Search 参数 Schema 定义和具体 Applicability 规则仍由 Server 的 Researchflow 契约注册表实现；News 模块不依赖 Researchflow，规则 ref/version 和校验语义不变。
+- 针对性测试覆盖模板缺少共享 Validator/Evaluator 时 fail-closed，以及正常模板预检；完整 CI 状态以本组提交 SHA 为准。

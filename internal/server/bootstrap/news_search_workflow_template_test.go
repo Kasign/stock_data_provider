@@ -6,6 +6,7 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -19,7 +20,7 @@ func TestBuildNewsSearchWorkflowTemplatePreflightsAndFreezesDependencies(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := buildNewsSearchWorkflowTemplate(stage, policies)
+	value, err := buildNewsSearchWorkflowTemplate(stage, policies, testNewsSearchParameterSchemas(t), researchflowApplicabilityEvaluator{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesNewImmutableVersionWithCombinedNewsR
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := buildNewsSearchWorkflowTemplate(stage, policies)
+	value, err := buildNewsSearchWorkflowTemplate(stage, policies, testNewsSearchParameterSchemas(t), researchflowApplicabilityEvaluator{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,14 +100,19 @@ func TestBuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *tes
 	if _, err := buildNewsSearchWorkflowTemplate(stage, nil); err == nil {
 		t.Fatal("missing ResourcePolicy Registry was accepted")
 	}
-	broken = *stage
-	broken.parameterSchemas = nil
-	if _, err := buildNewsSearchWorkflowTemplate(&broken, policies); err == nil {
-		t.Fatal("missing parameter Schema validator was accepted")
+	if _, err := buildNewsSearchWorkflowTemplate(stage, policies, nil, researchflowApplicabilityEvaluator{}); err == nil {
+		t.Fatal("missing shared parameter Schema validator was accepted")
 	}
-	broken = *stage
-	broken.applicability = nil
-	if _, err := buildNewsSearchWorkflowTemplate(&broken, policies); err == nil {
-		t.Fatal("missing Applicability evaluator was accepted")
+	if _, err := buildNewsSearchWorkflowTemplate(stage, policies, testNewsSearchParameterSchemas(t), nil); err == nil {
+		t.Fatal("missing shared Applicability evaluator was accepted")
 	}
+}
+
+func testNewsSearchParameterSchemas(t *testing.T) *parameterschema.Validator {
+	t.Helper()
+	validator, err := newResearchflowParameterSchemaValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return validator
 }
