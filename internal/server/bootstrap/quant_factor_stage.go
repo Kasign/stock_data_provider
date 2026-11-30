@@ -81,10 +81,7 @@ func newQuantFactorStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Output Registry: %w", err)
 	}
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Factor parameter Schema Validator: %w", err)
-	}
+
 	return &quantFactorStageComposition{
 		adapter:          adapter,
 		repository:       repository,

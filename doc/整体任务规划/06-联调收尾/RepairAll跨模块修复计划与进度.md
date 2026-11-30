@@ -580,3 +580,10 @@
 - Search Executor 现于 Adapter 返回后优先检查 ctx.Err()；取消或超时直接向 Worker 返回上下文错误，不生成普通业务失败状态。已完成 Provider 的诊断数据仍由 News Application 保留在其结果模型中，但取消中的 Stage 不将其伪装为完成的 ProviderResult。
 - 回归测试 TestNewsSearchStageExecutorPropagatesRequestCancellation 验证请求取消必须传播为 context.Canceled。与 News Feed Executor 的取消处理保持一致。
 - 本次 CI 以修复提交 SHA 验收；取消测试先于实现提交，作为修复前失败用例。
+
+
+### Quant 模板统一复用 Researchflow 参数 Schema Validator
+
+- Quant SMA20、Factor、Trend、Risk Stage Composition 不再分别创建 Researchflow 参数 Schema Validator；四个模板预检统一使用 Researchflow Execution Composition 创建的同一个共享 Validator 实例。
+- 各 Quant Applicability Evaluator 仍按对应模板显式注入，规则实现与版本不变；Stage Composition 只保留引用，不再拥有 Validator 的创建权。
+- 本次不改变 Quant 算法、Data 授权快照、Result 持久化、ResourcePolicy、Stage Output 或模板字段；只消除重复的通用契约校验器实例和分散装配入口。

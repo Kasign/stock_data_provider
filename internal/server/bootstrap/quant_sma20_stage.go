@@ -78,10 +78,7 @@ func newQuantSMA20StageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
 	}
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant SMA20 parameter Schema Validator: %w", err)
-	}
+
 	return &quantSMA20StageComposition{
 		adapter:          adapter,
 		repository:       repository,

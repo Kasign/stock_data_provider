@@ -81,10 +81,7 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Output Registry: %w", err)
 	}
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Trend parameter Schema Validator: %w", err)
-	}
+
 	return &quantTrendStageComposition{
 		adapter:          adapter,
 		repository:       repository,

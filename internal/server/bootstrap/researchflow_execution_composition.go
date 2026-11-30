@@ -177,6 +177,25 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
 	}
 
+	// All Quant templates share the Researchflow-owned parameter Schema Validator.
+	// Per-Stage Applicability evaluators remain specific to their frozen rules.
+	if quantStage != nil {
+		quantStage.parameterSchemas = parameterSchemas
+		quantStage.applicability = quantSMA20ApplicabilityEvaluator{}
+	}
+	if quantFactorStage != nil {
+		quantFactorStage.parameterSchemas = parameterSchemas
+		quantFactorStage.applicability = quantFactorApplicabilityEvaluator{}
+	}
+	if quantTrendStage != nil {
+		quantTrendStage.parameterSchemas = parameterSchemas
+		quantTrendStage.applicability = quantTrendApplicabilityEvaluator{}
+	}
+	if quantRiskStage != nil {
+		quantRiskStage.parameterSchemas = parameterSchemas
+		quantRiskStage.applicability = quantRiskApplicabilityEvaluator{}
+	}
+
 	workflowTemplates := make([]template.WorkflowTemplate, 0, 6)
 	newsTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
 	if err != nil {

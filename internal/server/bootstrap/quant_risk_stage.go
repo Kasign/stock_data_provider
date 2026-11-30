@@ -97,10 +97,7 @@ func newQuantRiskStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
 	}
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Risk parameter Schema Validator: %w", err)
-	}
+
 	return &quantRiskStageComposition{
 		adapter:          adapter,
 		repository:       repository,
