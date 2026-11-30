@@ -132,6 +132,71 @@ func TestComposeResultRejectsRiskPayloadSchemaMismatch(t *testing.T) {
 
 // riskDecisionWithStatus 构造指定 status/reason status 的权威决策，
 // 用于四类 fail-closed 契约测试。
+func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) {
+	registry, err := NewQuantPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		prepare func(*ResultCompositionInput)
+	}{
+		{
+			name: "unknown Quant input",
+			prepare: func(input *ResultCompositionInput) {
+				decision := authoritativeRiskDecision()
+				decision.InputRefs = []string{"missing-quant-input"}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.Limitations = append(input.Limitations, "硬门禁已触发")
+			},
+		},
+		{
+			name: "unknown Evidence reference",
+			prepare: func(input *ResultCompositionInput) {
+				decision := authoritativeRiskDecision()
+				decision.Reasons[0].EvidenceRefs = []string{"missing-evidence"}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.Limitations = append(input.Limitations, "硬门禁已触发")
+			},
+		},
+		{
+			name: "source excluded from Context",
+			prepare: func(input *ResultCompositionInput) {
+				decision := authoritativeRiskDecision()
+				decision.InputRefs = []string{"excluded-source"}
+				input.Context.SectionRefs[0].SourceRefs = []string{"different-included-source"}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.Limitations = append(input.Limitations, "硬门禁已触发")
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			input := validCompositionInput()
+			test.prepare(&input)
+			if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
+				t.Fatalf("invalid Quant risk reference closure must fail, got %v", err)
+			}
+		})
+	}
+}
+
+func TestComposeResultRejectsMultipleQuantRiskEnvelopes(t *testing.T) {
+	input := validCompositionInput()
+	first := riskEnvelopeV2(t, authoritativeRiskDecision())
+	second := riskEnvelopeV2(t, authoritativeRiskDecision())
+	second.ResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), first, second}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
+	registry, err := NewQuantPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
+		t.Fatalf("multiple Quant risk Envelopes must fail, got %v", err)
+	}
+}
+
 func riskDecisionWithStatus(decisionStatus risk.DecisionStatus, reasonStatus risk.ReasonStatus) risk.Decision {
 	decision := authoritativeRiskDecision()
 	decision.Status = decisionStatus
