@@ -431,8 +431,8 @@
 
 ## 2026-11-30 Server 模块治理记录
 
-- 审计基线：`4a03e5733dad3eb39daa36523a731d284493a7ed`；治理后最新基线：`03f60a53522ff336e33fcfdf0f716f11ce5fbd2c`。
+- 审计基线：`4a03e5733dad3eb39daa36523a731d284493a7ed`；治理后最新基线：`e9005ebbb19d085470ba7bbea3879517e5bc923a`。
 - 已完成第一组边界收敛：新增 News、Quant、Research、Researchflow、Notification 模块 Bootstrap 契约；Server 通过契约注册模块 Migration，News/Quant/Research/Researchflow Schema 校验也由模块 Bootstrap 暴露。
 - 本组提交：`91cdd0a9`（模块契约骨架）及 `c0392171`（Root 调用模块契约）。两次提交作为一个逻辑工作组审查。
 - 尚未完成 Server 实现细节解耦：Researchflow Stage/Registry/Repository 装配、Data Provider Egress、模块 Repository 构造仍存在直接依赖。
-- 本组未修改领域规则、Migration SQL、Schema、Golden 或业务行为；本地 Go 测试未执行；格式修复后的最新 SHA `03f60a53522ff336e33fcfdf0f716f11ce5fbd2c` 的 `required-checks` 与 Quant 专项检查正在运行，状态不得记为通过。
+- 本组未修改领域规则、Migration SQL、Schema、Golden 或业务行为；本地 Go 测试未执行；格式修复及冗余依赖清理后的最新 SHA `e9005ebbb19d085470ba7bbea3879517e5bc923a` 尚未取得 Check Runs 结果；前一 SHA 的 `required-checks` 因冗余 import 失败，已修复并重新提交，状态不得记为通过。
