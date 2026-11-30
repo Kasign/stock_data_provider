@@ -1,3 +1,5 @@
+> **历史 Fixture 设计与实施记录（2026-11-05～11-06）**：本文保留早期 JSON/SSE Fixture 设计、分阶段实现和当时“测试尚未执行”的记录。当前 Adapter/Fixture/自动化测试状态以 [LLM 当前状态](../当前任务状态和进度.md) 为准；真实 Gateway/模型能力仍需独立 E2E 证据，不能从 Fixture 通过推断。
+
 # LLM-002 JSON 与 SSE 契约 Fixture 清单
 
 - 归属任务：LLM-002-F
