@@ -61,9 +61,9 @@
 
 ## 6. 被阻塞任务
 
-DATA-003 Fundamentals PIT 仍因真实 Provider 首次披露时点证据不足而保持 IN_PROGRESS。其代码、UTC 和 MariaDB PIT 机制已有验收，不在本任务重复执行。完整阶段记录见 [03-DATA-003](./任务历史/03-DATA-003-Fundamentals-PIT完整性阶段记录.md)。
+DATA-003 Fundamentals PIT 仍因真实 Provider 首次披露时点证据不足而保持 IN_PROGRESS。其代码、UTC 和 MariaDB PIT 机制已有验收，不在本任务重复执行。完整阶段记录见 [03-DATA-003](./03-DATA-003-Fundamentals-PIT完整性阶段记录.md)。
 
-DATA-004～DATA-007 的既有证据与剩余缺口见模块总规划和 [Data 模块卡点](../整体任务规划/Data模块卡点.md)。
+DATA-004～DATA-007 的既有证据与剩余缺口见模块总规划和 [Data 模块卡点](../../整体任务规划/06-联调收尾/Data模块卡点.md)。
 
 
 ## 7. 完成结论
