@@ -31,13 +31,16 @@
 ## 设计与契约
 
 - [研究流程与状态机设计](./01-研究流程与状态机设计.md)
-- [CONTRACT-006/007 最终决议](./03-CONTRACT-006与007最终决议.md)
-- [Application Port 与运行时契约](./04-ApplicationPort与运行时契约落地补充.md)
 - [FLOW-005 Context Assembly](./05-FLOW-005上下文装配实施说明.md)
 - [FLOW-006 Result Validation](./06-FLOW-006结果综合与校验实施说明.md)
 - [Stage Provider Envelope 与 Output Registry](./07-Stage-Provider-Envelope与Output-Registry实施记录.md)
 - [Stage Output 不可变资源与 Worker 原子提交](./08-Stage-Output不可变资源与Worker原子提交设计.md)
 - `schema/`、`golden/`：机器契约和固定样例。
+
+## 历史决策与实现记录
+
+- [CONTRACT-006/007 最终决议（2026-11-06 历史决策）](./03-CONTRACT-006与007最终决议.md)：保留状态机、竞态、deadline 和 Outbox 的原始决策；实现状态不再以本文为准。
+- [Application Port 与运行时契约补充（历史实现记录）](./04-ApplicationPort与运行时契约落地补充.md)：保留各 FLOW 阶段的实施证据；当前完成度以模块当前状态为准。
 
 ## 维护规则
 
