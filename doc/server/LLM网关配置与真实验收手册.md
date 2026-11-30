@@ -10,7 +10,7 @@
 
 它不覆盖、也不得被误读为：
 
-- **完整报告（RunResult）成功路径**。即使本节验收通过，只要 Researchflow 生产 projector 仍为 `nil`、Research Context/Claims/Limitations 与 News `available_at` 未闭环，Run 仍只产生执行摘要，`result_ref` 保持为空。projector 是本项的下游消费者，见 `doc/整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md` 第②项说明。
+- **完整报告（RunResult）成功路径**。即使本节验收通过，Researchflow Finalizer 的 Projector 仍为 `nil`，Research Context/Claims/Limitations 与 News `available_at` 的生产给料未闭环，且当前没有 Researchflow Stage 的真实 ModelRequest/Generate 调用点，Run 仍只产生执行摘要，`result_ref` 保持为空。Server 已完成 Provider Adapter 构造并保存到 Execution Composition，但不等于 Run 消费者已调用它。
 - 任何凭据明文、网关内网地址或原始响应体的记录。本手册所有示例地址与 ID 均为占位示例，严禁提交真实值。
 
 ## 2. 架构约束（不可协商）
@@ -33,7 +33,7 @@
 
 ## 4. 真实验收
 
-验收命令**不连接 MariaDB / Redis**，只加载 `.env` 与上述配置，通过 Server 真实装配链（`llmtransport.NewResponsesAdapter`）发送一次最小合规请求。
+验收命令**不连接 MariaDB / Redis，也不启动 Root Server/Researchflow Runtime**；它加载 `.env` 与上述配置，复用 `llmtransport.NewResponsesAdapter` 和受控 DestinationPolicy 构造逻辑，直接调用一次 `adapter.Generate` 发送最小合规探测请求。它证明 Provider/Gateway 可调用，不证明 Researchflow Stage 已接通。
 
 ```bash
 # 在仓库根目录执行
@@ -72,12 +72,14 @@ go run ./cmd/llm-gateway-check
 
 本节验收只证明“网关可用且响应身份字段可用于非权威解释”。要打通完整报告（`result_ref` 非空），还需同时满足（均不在本手册范围）：
 
-1. Researchflow 生产组合根注入真实 `RunResultProjector`（当前为 `nil`）；
-2. Research Context / Claims / Limitations 的生产权威给料；
-3. News `available_at` 的真实来源语义与落库闭环（NEWS-BLK-07 / RSC-002）。
+1. Researchflow 生产组合根注入真实 `RunResultProjector`（当前为 `nil`），并将 complete-report 输出类型设为强制装配条件；
+2. Research Context / Claims / Limitations 的生产权威给料与 Owner 授权/PIT 对齐；
+3. News `available_at` 的真实来源语义与落库闭环（NEWS-BLK-07 / RSC-002）；
+4. Researchflow 在真实 Run Stage 中调用已装配 Provider，传递 Run.SystemAsOf/Deadline/取消信号，并持久化非权威解释及其来源证据。
 
 上述任一项未闭环时，项目按既有决定不注入占位 projector、不伪造 Provider 响应或能力证据、不生成空壳报告。
 
 ## 6. 变更记录
 
-- 2026-11-27：新增本手册与 `cmd/llm-gateway-check`、`.env.example` LLM 配置模板；对应 R4-R5-T1 配置装载与 Adapter 构造能力。
+- 2026-11-27：新增本手册与 `cmd/llm-gateway-check`、`.env.example` LLM 配置模板；对应 R4-R5-T1 配置装载与独立 Gateway Probe。
+- 2026-11-30：明确 Server Provider Adapter 已完成组合构造；本命令只验证真实 Gateway Generate，不代表 Researchflow Run Stage 已发生模型调用。
