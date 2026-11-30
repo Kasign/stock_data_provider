@@ -87,8 +87,6 @@ func newQuantFactorStageComposition(
 		repository:       repository,
 		executor:         quantFactorStageExecutor{adapter: adapter},
 		registry:         registry,
-		parameterSchemas: parameterSchemas,
-		applicability:    quantFactorApplicabilityEvaluator{},
 		providerCodes:    append([]string(nil), allowedProviderCodes...),
 	}, nil
 }

@@ -87,8 +87,6 @@ func newQuantTrendStageComposition(
 		repository:       repository,
 		executor:         quantTrendStageExecutor{adapter: adapter},
 		registry:         registry,
-		parameterSchemas: parameterSchemas,
-		applicability:    quantTrendApplicabilityEvaluator{},
 		providerCodes:    append([]string(nil), allowedProviderCodes...),
 	}, nil
 }

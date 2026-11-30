@@ -84,8 +84,6 @@ func newQuantSMA20StageComposition(
 		repository:       repository,
 		executor:         quantSMA20StageExecutor{adapter: adapter},
 		registry:         registry,
-		parameterSchemas: parameterSchemas,
-		applicability:    quantSMA20ApplicabilityEvaluator{},
 		providerCodes:    append([]string(nil), allowedProviderCodes...),
 	}, nil
 }

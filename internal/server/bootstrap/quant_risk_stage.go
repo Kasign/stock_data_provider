@@ -103,8 +103,6 @@ func newQuantRiskStageComposition(
 		repository:       repository,
 		executor:         quantRiskStageExecutor{adapter: adapter},
 		registry:         registry,
-		parameterSchemas: parameterSchemas,
-		applicability:    quantRiskApplicabilityEvaluator{},
 	}, nil
 }
 
