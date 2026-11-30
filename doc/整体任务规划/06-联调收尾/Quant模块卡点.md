@@ -29,8 +29,7 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 
 ## 证据入口
 
-- [Risk 硬门禁](../../quant/09-risk-tradability硬门禁切片与前置.md)
-- [Risk 可交易性门禁当前实现与生产边界](../../quant/09-risk-tradability硬门禁切片与前置.md)
-- [Price Limit 事实闭环](../../quant/12-price_limit事实闭环方案与前置核实.md)
-- [事实快照 as-of 语义](../../quant/18-事实快照as-of读取语义影响分析.md)
+- [Risk 可交易性规则与 Run 级硬门禁边界](../../quant/09-risk-tradability硬门禁切片与前置.md)
+- [Price Limit 事实闭环历史方案](../../quant/12-price_limit事实闭环方案与前置核实.md)
+- [事实快照 as-of 历史决策分析](../../quant/18-事实快照as-of读取语义影响分析.md)
 - [项目级契约登记簿](../../contract/PLAT-002-项目级契约冻结登记簿.md)
