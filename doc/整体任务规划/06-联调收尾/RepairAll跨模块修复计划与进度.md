@@ -242,3 +242,14 @@
 - R1 TDD 证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 明确失败于 `TestResultCompositionInputHasNoStandaloneRiskDecision`（字段仍存在）；修复提交后另由精确 SHA CI 验证。
 - News：按 DEC-078 将 ListEvidenceRequest 升级为 2.0.0 MAJOR，Go DTO 删除四个未实现字段，Repository 去掉对应不可达拒绝分支；新增 2.0.0 Schema/Golden 与拒绝旧过滤字段的契约测试。1.0.0 Schema/Golden 保持冻结不变。
 - 本组不新增 News 证券关联、质量聚合或业务时间过滤实现；严格 PIT 与真实 available_at 来源准入保持原样。
+
+
+### 2026-11-30 Researchflow R1 代码收敛
+
+- 删除 `ResultCompositionInput.RiskDecision` 独立输入字段；Composer 只从 Quant risk Envelope 生成组合 RiskDecision。
+- 删除 Researchflow 自有 `ValidateRiskDecision` 和对应测试文件，避免与 Quant 权威风险聚合规则并行维护。
+- Composer 先构建完整 Quant Result/Snapshot 引用集合，再执行 RiskDecision 引用闭环，结果顺序不影响校验。
+- Risk Envelope 投影验证 Quant `Decision.Validate`，并要求 payload SystemAsOf 与 Envelope SystemAsOf 一致。
+- RunResult 再次使用 Quant Registry 验证 Envelope/Payload，要求 risk 结果可用，并与已组合 RiskDecision 精确一致，防止直接构造或篡改 ComposedResearchResult 绕过唯一来源。
+- TDD 失败证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 在新测试 `TestResultCompositionInputHasNoStandaloneRiskDecision` 失败，证明旧字段仍存在。
+- 当前最终修复提交与 CI 尚未关闭；本轮真实生产 Projector/Owner Facade/LLM 消费仍是独立缺口。
