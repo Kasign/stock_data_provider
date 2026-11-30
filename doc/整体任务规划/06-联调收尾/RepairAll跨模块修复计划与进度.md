@@ -378,3 +378,12 @@
 - Risk 语义继续统一：Quant RiskDecision 的 reject 是不可被评分/LLM/UI 改写的领域结论；当前 `quant.risk@1.0.0` 的 `RequiresHardRiskGate=false)，Run 级 `gate_type=hard_risk` 尚未注册。已同步项目总览、Web 任务规划/架构、Quant 设计、Researchflow 状态/状态机和主控。
 - Server/Researchflow 当前状态文档中的 CI 证据曾将业务代码核验 SHA 与后续文档提交 SHA 混写；已修正为分别记录代码基线、上一轮实际验收 SHA 和后续 D0 文档提交未验收状态，避免把旧 SHA 的 PASS 移植为当前文档 HEAD 的验收结论。
 - 本组只修改 Markdown/YAML 文档描述；未修改 Go/JS、Migration、Schema/Golden 或运行时 API。D0 仍为 IN_PROGRESS：全仓剩余专项文档的逐项语义核对、全量正反向引用检查和最终差异验收尚未完成；架构代码整改继续 ON_HOLD_DOCS。
+
+
+### 2026-11-30 文档语义审计补充：SRV-CTR-001 / SRV-CTR-002
+
+- 对照 `internal/server/bootstrap/researchflow_execution_composition.go` 与各 Workflow Template Builder，发现 SRV-CTR-001 的请求示例仍使用已退役模板引用 `news.search`，首期说明仍称 News Search 是唯一已注册模板。已将示例切换到当前 `news.search_candidates` + Request Schema 1.1.0，并按实际 Composition 条件记录 News Search、News Feed、Quant 单 Stage 与 `quant.research` 组合模板；明确模板集合随部署前置条件变化。
+- SRV-CTR-001 结果读取段曾声称 Server 未构造 News `GetEvidence` 读取器。当前 Composition 已构造内部 News Evidence Reader，但公开 `/results` DTO 仍只投影 Quant `GetResult`；现已准确区分内部读取依赖与 HTTP 对外响应范围。
+- SRV-CTR-002 路由认证矩阵仍称旧 Analysis/兼容管理路由继续存在，与当前 Router 不注册旧 Analysis 路由的事实冲突；已改为明确无兼容、回退或重新注册路径。
+- 核验范围：当前 Server Composition、News Search/Feed Template Builder、Quant SMA20/Factor/Trend/Risk 与组合 Template Builder、Owner Session Router。仅修改契约文档和本主控记录；未修改 Go、Schema、Golden 或运行时接口。
+- D0 仍为 IN_PROGRESS；仍需继续完成其余专项文档语义核对、全仓链接/反向引用检查和最终验收。本组不启动架构代码整改。

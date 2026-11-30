@@ -165,7 +165,7 @@ Root Server 同源 API 前缀固定为 `/api/v1/owner`：
 - owner_bearer 请求由 Platform OwnerAccess 策略校验，只供受控运维调用，不下发浏览器。
 - owner_session 只证明 Owner 浏览器会话，不自动授予 platform:admin、Service Scope 或任何 Data 领域资源授权；Data 领域授权继续按 DATA-CTR-008 执行。
 - `/healthz` 保持 anonymous；`/readyz`、`/diagnostics` 保持 owner_bearer，除非各自独立契约明确改变。
-- 现有旧 Analysis/兼容管理路由继续按当前 owner_bearer 策略，不因启用 Session 自动放宽。
+- 旧 Analysis HTTP 路由已从当前 Server Router 删除；本契约不为其保留兼容、回退或重新注册路径。
 - Researchflow 新业务路由由 SRV-CTR-001 定义；需要 WebUI 浏览器访问的用户用例必须明确声明 owner_session，并由领域 Owner 继续执行资源级授权。Server 不得把 owner_session 映射成 owner_bearer。
 - 未登记的路由默认拒绝，不允许匿名兜底或隐式 Owner 双认证。
 

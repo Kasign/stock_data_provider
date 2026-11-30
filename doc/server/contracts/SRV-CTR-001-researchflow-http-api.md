@@ -46,9 +46,9 @@
 
 ```json
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "idempotency_key": "client-generated-stable-key",
-  "template_ref": "news.search",
+  "template_ref": "news.search_candidates",
   "template_version": "1.0.0",
   "input_snapshot_refs": [],
   "parameters": {
@@ -134,10 +134,16 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 具体稳定错误码必须复用实现层既有 Fault/Public Error Code；不得在 Handler 中另造一套平行领域错误码。实现时对每个状态码建立错误映射测试。
 
-## 8. 业务边界与首期验收含义
+## 8. 业务边界与当前生产模板
 
-- 首期已注册模板为 News Search。该 API 仅验收 Researchflow Run 创建、Worker 执行、状态查询与取消基础链路。
-- News Search 成功不代表完整 A 股研究分析、Quant 生产计算、Research Context/Evidence、LLM 分析、硬风险门禁或最终研究报告已经完成。
+- Run API 按已发布的 Workflow Template 身份工作，不将 News Search 写死为唯一模板。创建请求必须精确提供 `template_ref`/`template_version`，参数由该模板绑定的 Parameter Schema 校验。
+- 当前 Server Composition 可装配以下模板；实际可用集合取决于 Data Provider、News Feed 来源配置和相应 Stage 前置条件：
+  - `news.search_candidates@1.0.0`；当 News Search 与 Feed 共用组合 Output Registry 时使用 `news.search_candidates@1.2.0`。
+  - `news.feed_collection@1.0.0`：仅在 Feed 来源配置有效时装配。
+  - `quant.sma20@1.0.0`、`quant.factor@1.0.0`、`quant.trend@1.0.0`、`quant.risk@1.0.0`：分别按对应 Quant Stage 的 Data 前置条件装配。
+  - `quant.research@1.0.0`：仅在四个 Quant Stage 均已装配时，额外注册四 Stage 组合模板。
+- 模板发布由 Server Composition 在启动装配阶段完成；部署环境不能假设上述模板全部可用。缺少前置条件时不注册相应模板，不伪造空 Stage 或默认 Provider。
+- Run API 负责 Run 创建、查询、取消及条件注册的受限结果读取；模板可用不代表完整 A 股研究分析、Research Context/Evidence、LLM 生成、Run 级硬风险门禁或完整研究报告已经完成。
 - Provider 数据质量、算法正确性、证据 PIT 和领域规则仍归各自模块；不改变本 HTTP 契约。
 - API 不绕过 Run/Stage 的现有持久化、授权、Worker、Finalizer 或 Outbox 机制。
 
@@ -162,7 +168,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 - `result-read-response-1.1.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-064 决议引入；1.0.0 的三条基础 Run 路由及其响应 Schema 保持冻结、字节不变。
 - **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/results`。认证矩阵与第 2 节完全一致：仅 Root Owner Session（`__Secure-owner_session`），拒绝 Owner Bearer、Service Token、匿名，GET 执行 Session/CredentialVersion/Host/Origin 校验。路径 `run_ref` 必须是非空、无首尾空白、长度不超过 255 的现有 Run 引用。
-- **语义**：鉴权后必须先由 `GetRunService.GetRun` 执行 Run 资源级读取授权（禁止旁路 Repository），再由 Server 以进程内可信身份调用各领域 Owner 的授权读取用例（Quant `GetResult` / News `GetEvidence`），把已授权 Quant 结果投影为受限公开 DTO。**这不是完整研究报告**：`resource_kind` 固定为 `authorized_domain_results`，不含 Run/Stage 聚合字段、不含完整报告正文。当前 Server 实现仅装配 Quant `GetResult` 读取链，不包含 News `GetEvidence`。
+- **语义**：鉴权后必须先由 `GetRunService.GetRun` 执行 Run 资源级读取授权（禁止旁路 Repository），再由 Server 以进程内可信身份调用当前已接入的领域 Owner 授权读取用例。**这不是完整研究报告**：`resource_kind` 固定为 `authorized_domain_results`，不含 Run/Stage 聚合字段、不含完整报告正文。当前公开 `/results` 响应只投影 Quant `GetResult` 结果；Execution Composition 中构造 News `GetEvidence` 内部读取器，不代表 News Evidence 已纳入该 HTTP 响应。
 - **响应**：`schema_version` 固定 `1.1.0`；`results[]` 每项为已授权 Envelope 的受限投影，只允许 `indicator`/`factor`/`trend`/`risk` 四种 `result_type`。`risk` 项**禁止**携带 `payload`（RiskDecision 原始结构归 RF-BLOCK-008 / 2.4 决议），其 `result_status` 为 `rejected` 或 `unknown`；其余三项携带经 QNT-CTR-004 校验的强类型 `payload`。Stage Output 内容、Attempt 明细、`domain.Run` 内部字段与 `RiskDecision` 原始结构均不得出现在响应中。
 - **可用性门控**：仅当组合根已装配 Quant 授权结果读取链（Stage Output Reader + GetResult）时注册该路由；未装配时返回 404 `researchflow.result_read_unavailable`，不返回空壳结果。
 - **错误语义**：`401` 未认证、`403` Run 读取授权拒绝、`404` Run 不存在或结果读端点未装配、`5xx` 存储/授权/关联完整性故障。跨 Run、无关联、伪造 RunRef、当前策略撤销期间的读取一律 fail-closed，不得降级为空结果或 200。
