@@ -21,11 +21,14 @@
 - [Server 生产装配依赖](./依赖/02-Server生产装配依赖.md)。
 - [Researchflow 消费者依赖](./依赖/03-Researchflow消费者依赖.md)。
 
-## 说明与验证资产
+## 机器契约
 
-- [Gateway 协议盘点](./说明/01-Gateway协议盘点.md)。
-- [JSON 与 SSE 契约 Fixture 清单](./说明/02-JSON与SSE契约Fixture清单.md)。
 - `schema/`：版本化机器契约 Schema。
+
+## 历史协议调查与 Fixture 记录
+
+- [Gateway 协议盘点（2026-11-05 历史静态调查）](./说明/01-Gateway协议盘点.md)：保留 Gateway 源码与协议行为的调查依据，不代表当前模型能力已验证。
+- [JSON 与 SSE 契约 Fixture 清单（2026-11-05～11-06 历史记录）](./说明/02-JSON与SSE契约Fixture清单.md)：保留早期 Fixture 设计与分阶段实现证据；当前测试状态以模块当前状态为准。
 
 ## 维护规则
 
