@@ -49,7 +49,7 @@ git rev-parse HEAD                      # 记录本次部署使用的精确 SHA
 
 ```text
 repair_all
-b1e8ede82...
+<本次部署记录的 repair_all 完整 SHA>
 ```
 
 然后重建并启动 server：
@@ -141,19 +141,18 @@ docker compose logs --tail=80 stock-analysis-server
 在**部署机**执行（不要在你的本地电脑）：
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8092/api/v1/researchflow/runs
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \\
+  -H 'Content-Type: application/json' -d '{}' \\
+  http://127.0.0.1:8092/api/v1/researchflow/runs
 ```
 
 判定：
 
-- 返回 `401` → **成功**。路由已注册，只差浏览器身份，继续第 5 步。
+- 返回 `401` → **成功**。未认证请求已到达受保护路由，只差浏览器身份，继续第 5 步。
 - 返回 `404` → 回到第 2、3 步：确认镜像含新代码、`.env` 容量两项都配置且重启生效。
 - 返回 `000` / 连接拒绝 → 确认 server 容器 Up、端口 8092 映射正确。
 
-注意：当前契约**没有列表路由**（`GET /api/v1/researchflow/runs`），只有 `POST /api/v1/researchflow/runs`（创建）、`GET /api/v1/researchflow/runs/{run_ref}`（查询）、`POST /api/v1/researchflow/runs/{run_ref}/cancel`（取消）、`GET /api/v1/researchflow/runs/{run_ref}/results`（结果）。所以：
-
-- 未认证 GET 返回 `401` 是**预期**：认证中间件先拦截，说明路由已注册。
-- 带有效 Cookie GET 返回 `404`/`405` 也是**正常**：内部 mux 没有列表端点，不代表 Researchflow 未启用。登录态请改用第 5 步的 `GET /api/v1/owner/session` 判断。
+注意：当前契约**没有 Run 列表路由**（`GET /api/v1/researchflow/runs`）。支持创建、按 Run Ref 查询、取消和条件注册的授权结果读取。这里使用未认证 POST 探测，避免把不存在的列表操作当作服务探针。登录态请用第 5 步的 `GET /api/v1/owner/session` 判断。
 
 ## 5. 浏览器登录 Owner Session（首次需设置密码）
 
@@ -190,7 +189,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 以标的 `600519.SH` 为例。先确认最近已收盘交易日，再设置日期变量（以下日期仅为格式占位，不可原样执行）：
 
 ```bash
-TRADE_DATE=<YYYY-MM-DD>
+TRADE_DATE="YYYY-MM-DD"  # 替换为最近已收盘交易日
 ```
 
 ```bash
@@ -212,7 +211,7 @@ make order-book-collect ARGS="-symbol 600519.SH"
 ## 7. 端到端验收（按顺序，问题会逐层暴露）
 
 1. **服务存活**：`curl -s http://127.0.0.1:8092/healthz` → 200。
-2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8092/api/v1/researchflow/runs` → 401。
+2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8092/api/v1/researchflow/runs` → 401。
 3. **浏览器登录**：打开 WebUI，确认页面无报错、无旧 Analysis 请求（浏览器 DevTools Network 中不应出现 `/api/v1/analysis/`）。
 4. **创建 Run**：输入标的 `600519.SH`，`asOfDate` 选择前面确认的最近已收盘交易日，提交后观察 Run 状态到终态。
 5. **读取结果**：状态为 `succeeded` / `partial` 后，结果区应显示授权领域结果，并明确标注“非完整研究报告”；`results[]` 不应为空。
