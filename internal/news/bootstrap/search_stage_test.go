@@ -32,13 +32,21 @@ func TestNewSearchCandidatesAdapterRejectsMissingProviderSet(t *testing.T) {
 
 type searchCodeTestProvider string
 func (p searchCodeTestProvider) Code() string { return string(p) }
-func (p searchCodeTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) { return nil, nil }
+func (p searchCodeTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
+	return nil, nil
+}
 
 func TestSearchProviderCodesAreSortedAndRejectDuplicates(t *testing.T) {
 	providers := newsapp.StaticProviderSet{Providers: []newsapp.Provider{searchCodeTestProvider("tavily"), searchCodeTestProvider("bocha")}}
 	codes, err := SearchProviderCodes(providers)
-	if err != nil { t.Fatal(err) }
-	if len(codes) != 2 || codes[0] != "bocha" || codes[1] != "tavily" { t.Fatalf("codes=%v, want [bocha tavily]", codes) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(codes) != 2 || codes[0] != "bocha" || codes[1] != "tavily" {
+		t.Fatalf("codes=%v, want [bocha tavily]", codes)
+	}
 	duplicate := newsapp.StaticProviderSet{Providers: []newsapp.Provider{searchCodeTestProvider("bocha"), searchCodeTestProvider("bocha")}}
-	if _, err := SearchProviderCodes(duplicate); err == nil { t.Fatal("duplicate provider code was accepted") }
+	if _, err := SearchProviderCodes(duplicate); err == nil {
+		t.Fatal("duplicate provider code was accepted")
+	}
 }
