@@ -2,7 +2,7 @@
 
 - 契约编号建议：SRV-CTR-003
 - 版本建议：1.0.0
-- 状态：DRAFT（已完成方案评审；纳入项目级登记簿并冻结前，不视为正式公开契约）
+- 状态：DRAFT（已完成方案评审；DailyBars、Security Status Facts、Order Book Facts 的部分路由已有实现，但多数据类契约/OpenAPI/Schema/Golden 尚未齐备；纳入项目级登记簿并冻结前，不视为正式公开契约）
 - 最近代码核验：2026-11-30，`repair_all`；Server 代码基线 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
 - 生产方：Root Server（Owner Session HTTP Handler、路由、依赖装配）
 - 领域 Owner：Data（策略模型、校验、版本 CAS、发布审计）
