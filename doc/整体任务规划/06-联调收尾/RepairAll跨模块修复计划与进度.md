@@ -320,3 +320,16 @@
 
 - 复核原“Risk Service 使用系统 UTC 墙钟”的审计记录后，确认该结论不符合当前代码：`quant_risk_stage.go` 将 `request.SystemAsOf` 传入 Risk Stage；`create_risk.go` 调用 `EvaluateTradabilityDecision` 时将同一 Run.SystemAsOf 同时用于 `evaluated_at` 与 `system_as_of`。
 - 已将该项从待整改问题改为 VERIFIED，不再把它列为架构缺陷。真实交易状态/盘口/涨跌停池快照的 PIT、覆盖率和目标环境证据仍未全部完成，保留为单独的数据验收事项。
+
+
+### 2026-11-30 文档治理补充：契约决策与跨模块状态核对
+
+- 项目级决策记录发现真实重复编号：原 DEC-PLAT-002-054 同时用于 UTC 时间边界与 Data 并入 Root Server。保留时间决策为 DEC-054，将 Data Owner Session/独立服务退役决议迁为 DEC-079，并更新 PLAT-002 的 DATA-CTR-006、SRV-CTR-002 引用；DEC-041 的旧 Data X-API-Key 远程兼容决议标记为 superseded。当前决策编号已检查为 64 条、无重复。
+- PLAT-002 总表与第 3 节延期项索引会重复出现 4 个 deferred ID；这不是重复 CTR。按第 2 节总表实际核算为 46 条记录：45 项当前有效（38 frozen、4 deferred、2 not_applicable、1 freeze-ready）和 1 项 retired。已同步修正登记簿顶部统计与 contract README，并明确第 3 节只是 deferred 重入条件索引。
+- DEC-064 原决策背景仍写“Server HTTP 没有结果读取消费者、只有三条路由”，已标注为 2026-11-27 历史背景，并补充当前 1.1.0 条件注册 /results 的语义：只读授权 Quant 领域结果，不是完整 RunResult 报告。
+- 完整报告资源的跨模块事实已统一：FLOW-CTR-005 内部 Run Schema 的 optional result_ref 不等于 Server HTTP DTO 字段；Server Run DTO 仍只投影 result_summary_ref。已同步到 PLAT-002、Server/Researchflow/Web 当前状态和四项根因计划。
+- 进一步核实 Quant Risk 评估时点：Risk Stage 将 Run.SystemAsOf 传给 Quant，CreateRiskService 用该值同时生成 evaluated_at/system_as_of；原“使用系统 UTC 墙钟”的问题已改为 VERIFIED。仍待验收的是真实事实快照 PIT/覆盖率，不再重复登记评估时点缺陷。
+- 更新 Web 架构文档基线为 repair_all @ 2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5，删除不再可信的 feat/web 文件数/行数快照；Market Data 架构决议删除旧 M1-M6 进度快照，进度回归模块状态文档。
+- LLM Gateway 手册已区分独立 llm-gateway-check 的真实 Generate 探测与 Researchflow Run Stage 真实消费者；前者不启动 Root Server，也不代表后者已接通。
+- 文档链接抽查确认新增/修改的关键链接目标存在，包括 SRV-CTR-001/002、旧 Analysis 退役与 WebUI 迁移盘点、Risk 当前边界、模块状态和主控文档。该抽查不替代全仓反向引用检查。
+- D0 仍为 IN_PROGRESS；架构代码整改保持 ON_HOLD_DOCS。当前本轮修改均为 Markdown，未修改 Go/JS、Migration、Schema、Golden 或运行时契约。
