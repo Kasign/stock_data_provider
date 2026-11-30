@@ -556,3 +556,11 @@
 - `NewFeedSourceCatalog` 统一提供 Feed Collection 与 Server Diagnostics 使用的 Source Catalog；Server 不再直接依赖 News Source Adapter。
 - G1 配置绑定、G3/G4/G5 Availability 装配和 Source Catalog 测试已迁入 News Bootstrap；Server 保留 Researchflow Stage Executor、Output Registry、Workflow Template 和跨模块组合职责。
 - Required checks 与 News MariaDB/Feed 相关集成已 success；全量专项检查仍待最终汇总。
+
+
+### News Search 应用装配边界收敛
+
+- News Bootstrap 新增 `NewSearchProviderSet`，负责读取 News Provider 配置并创建 Provider Inventory；Provider endpoint 与 Platform HTTP Client 的绑定仍在 News Provider Adapter 内完成，HTTP Client 生命周期仍由 Root 持有。
+- News Bootstrap 新增 `NewSearchCandidatesAdapter`，统一装配 News Search Application Use Case 与 Stage Adapter。Server 仅根据 Researchflow ResourcePolicy 快照筛选当前 Run 获准的 Provider，再调用 News Bootstrap 创建适配器。
+- ResourcePolicy 快照验证、Provider allowlist、历史 Run 所授权 Provider 已从当前配置移除时的显式 skipped Outcome，以及 Search 结果到 Attempt/Stage 状态的映射继续留在 Server Researchflow Stage Executor；News 不依赖 Researchflow。
+- 新增 News Bootstrap 构造边界测试。CI 以本组提交 SHA 单独验收。
