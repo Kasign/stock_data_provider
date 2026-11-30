@@ -404,3 +404,11 @@
 - Research Context/Evidence 说明中的 RSC-004 小节仍把 2026-11-09 的旧 Data 分支和 `internal/analysis/app/ports.go` 调查写成无历史边界的当前依赖核查；已明确标注历史时点，防止被误认为当前依赖或旧 Analysis 恢复依据。
 - Quant 总体设计包含 Market/Industry/Strategy/Backtest/Evaluation 等目标子系统，容易被误读为已实现能力；已在文首声明这是目标领域设计，当前生产能力只以 Quant/Server 当前状态和真实代码为准。
 - 本组只修改 Markdown；未修改 Go、Schema、Golden、Migration 或运行时契约。D0 仍为 IN_PROGRESS，继续完成剩余文档语义核对和链接/反向引用检查。
+
+
+### 2026-11-30 文档治理补充：全仓 Markdown 相对链接扫描
+
+- 基于 `repair_all` 当前 Git Tree 的 213 份 Markdown 文件，对文档内联 Markdown 相对链接逐份解析并核对目标文件/目录是否存在；发现 1 处断链：GOV-005 模块治理规范误用 `../../../contract/`，目标应为 `../../contract/`。
+- 已修正该链接。其余已扫描 Markdown 内联相对链接目标均存在；此前检查的 16 份模块 README、模块当前状态、模块卡点、契约入口和本轮修改文档也均未发现其他缺失目标。
+- 本扫描验证仓库内相对链接目标存在性，不验证外部 URL 可访问性，也不验证锚点标题是否存在；没有在本组移动/删除文件。旧文件反向引用问题通过全量现存 Markdown 链接扫描体现为缺失目标检查。
+- D0 仍为 IN_PROGRESS：语义审计还需覆盖剩余专项文档；最终差异与精确 HEAD 的 CI 尚未验收。
