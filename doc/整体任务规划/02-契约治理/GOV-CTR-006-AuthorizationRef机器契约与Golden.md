@@ -112,7 +112,7 @@ JSON Schema 负责单对象结构约束；跨对象和运行时语义不得假�
 1. **Schema Validator**：Draft 2020-12；必须启用 format assertion，而不是只把 date-time 当注释。
 2. **Snapshot/Time Validator**：校验 authorization_ref.policy_version == policy_snapshot.snapshot_ref；policies 非空；Schema 校验完整对象唯一，Validator 进一步按 (policy_type, policy_ref, policy_version) tuple 去重并严格字典序排序；expires_at 非 null 时必须严格晚于 decided_at。
 3. **Fingerprint Verifier**：根据 PolicySnapshot 重建 evaluated_policy_versions，再执行 RFC 8785 JCS + SHA-256；不信任调用方传入的 fingerprint_input/canonical_json。
-4. **Owner Authorization Test**：每个 Owner 自己验证 subject_ref、resource_ref、purpose_code、content_level 与可信认证上下文和真实资源的绑定关系；Data subject_ref 必须来自 Server 注入的可信 Principal/Scope Context，原始 API Key 只能作为认证凭证，不得成为主体引用。
+4. **Owner Authorization Test**：每个 Owner 自己验证 subject_ref、resource_ref、purpose_code、content_level 与可信认证上下文和真实资源的绑定关系；Data subject_ref 必须来自 Server 注入的 Owner Session/受控 Owner Bearer Principal，或可信进程内调用主体。当前不使用 Data API Key，不接受请求方自报主体。
 5. **Read-time Gate**：消费者必须调用资源 Owner 的当前授权检查；不得仅在任务创建时检查一次后长期缓存 allowed。
 6. **Race Test**：授权检查与正文读取必须处于可证明一致的策略版本边界；无法证明时 fail closed。
 
