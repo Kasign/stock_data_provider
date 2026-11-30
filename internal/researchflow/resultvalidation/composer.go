@@ -123,7 +123,6 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	}
 
 	// 风险结论只从已通过 Quant Envelope 校验的 risk 结果投影，不接受独立输入。
-	var riskDecision *RiskDecision
 	quantResultRefs := make(map[string]struct{}, len(quantResults))
 	quantSnapshotRefs := make(map[string]struct{})
 	unusableQuantRefs := make(map[string]struct{})
@@ -136,6 +135,9 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		if !quantResult.Usable {
 			unusableQuantRefs[resultID] = struct{}{}
 		}
+	}
+	var riskDecision *RiskDecision
+	for _, quantResult := range quantResults {
 		if quantResult.Result.ResultType != "risk" {
 			continue
 		}
