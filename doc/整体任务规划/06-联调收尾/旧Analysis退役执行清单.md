@@ -1,181 +1,73 @@
 # 旧 Analysis 退役执行清单
 
-更新时间：2026-11-28（回填 WebUI 迁移、旧 Analysis 代码删除、前端 API helper 清理及三次提交 CI 结论）
-执行分支：`repair_all`（集中开发，受根目录 `AGENTS.md` 约束）
-主线目标：在保留真实研究能力的前提下，按依赖顺序退役旧 Analysis 生产链，不制造“已退役”假象。
-当前状态：WebUI 主流程迁移完成；旧 Analysis 服务端代码链、前端 API 请求入口、内部状态命名、最近任务本地存储、活动 Run 引用键与展示层命名均已清理（代码侧收口）；最终代码 SHA `b1e8ede82` 的 4/4 CI 全绿（此前 `bd28dfc2d` 15/15、`ad13fb30a` 15/15、`ea14d356f` 15/15、`eb695a4ee` 16/16、`1fd8222c5` 13/13 均 success）；部署操作清单已按源码取证重写为逐步 runbook；部署配置/真实 PIT 预采集、停服清表和部署冒烟仍待用户执行。
+- 更新时间：2026-11-30
+- 执行分支：`repair_all`
+- 本文定位：旧 Analysis 业务链退役后的当前状态、剩余部署操作和验收条件。代码事实以当前分支为准；不再保留删除前的阶段计划、旧阻塞判断或重复实施日志。
 
-## 0. 本文定位与权威来源
+## 1. 当前结论
 
-本文是旧 Analysis 退役主线的**唯一可勾选执行清单**，把原先分散在以下文档中的多套任务分解收敛为一份口径。事实判断以代码为准，历史文档按记录日期理解。
+<badge>不适用</badge>
+旧 Analysis **业务链代码侧已退役**，但部署数据清理和目标环境验收尚未完成。
 
-- 退役边界与逐阶段能力映射：`./WebUI旧Analysis到Researchflow迁移盘点.md` 第 8、10 节（尤其 10.1 当前边界、10.3 执行顺序、10.4 进度、10.6/10.7 可退役与阻塞判定）。
-- 跨模块顺序与 CI 验收：`./RepairAll跨模块修复计划与进度.md`。
-- 契约状态：以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 第 42/44/51/77-79 行为准。DATA-CTR-005/007、QNT-CTR-003 继续 `deferred`。
-- 执行纪律：根目录 `AGENTS.md` 十七条强制规则。
+| 范围 | 当前状态 | 证据/边界 |
+|---|---|---|
+| WebUI | 已迁移到 Researchflow Run API | 旧 Analysis API helper、旧任务状态与展示命名已清理 |
+| Server 路由 | 旧 `/api/v1/analysis/**` 路由已删除 | `internal/server/bootstrap/router.go` 只注册当前 Health、Owner、Data 和 Researchflow 路由 |
+| Server 业务链 | 旧 Runner、Task Queue、Analysis Collector、旧 Worker 装配已删除 | `internal/server/bootstrap/bootstrap.go` 仅装配当前模块及 Root Server 生命周期 |
+| 旧领域与存储代码 | 已删除 | 当前树不存在 `internal/analysis/**`、`internal/service/**`、`internal/platform/taskqueue/**` 等旧目录 |
+| Root Server 启动入口 | 保留 | `cmd/analysis-api/main.go` 调用 `internal/server/bootstrap.Run`，它是 Root Server 进程入口，不是旧 Analysis 业务服务 |
+| Researchflow HTTP | 由 Server 对外暴露 | `internal/server/bootstrap/router.go` 注册 Handler；`internal/server/bootstrap/researchflow_http.go` 实现 HTTP 认证与 DTO 投影；`internal/researchflow/**` 不独立监听或暴露 HTTP |
+| 数据库旧表与 Migration History | 待部署环境核验/清理 | 旧数据不迁移、不兼容；清理前备份并确认实际表、外键和 namespace 记录 |
+| 部署冒烟与真实 Run | 待目标环境执行 | 代码 CI 不能替代部署配置、真实 PIT 数据和浏览器端到端验收 |
 
-**契约口径（已收敛）**：首批 Close-only Factor 可复用现有已授权 DailyBars Close Series Snapshot（精确 Close、Manifest/Payload 双指纹、内容寻址 SnapshotRef、Migration V6、授权读取），不被通用 OHLC DATA-CTR-005/007 阻断；其生产门禁是 QNT-CTR-003 自身的 Factor Schema/Golden、Decimal Registry/精度策略、生产 Facade 与 Researchflow Stage 接线。不得把 float64 纯函数或 SMA20 单指标当作生产 Factor 已迁移。
+## 2. 退役边界
 
-## 1. 阶段依赖总览
+### 已删除的旧业务能力
 
-```
-0 盘点冻结（已完成）
-   ↓
-1 补领域生产能力（已完成）
-   ↓
-2 结果闭环与授权（已完成本链范围；完整报告正文仍 OPEN）
-   ↓
-3 WebUI 迁移（2026-11-28 已完成主流程）
-   ↓
-4 删除与清表（2026-11-28 代码删除完成；清表待停服窗口）
-   ↓
-5 最终验收（not_run）
-```
+- 旧 Analysis HTTP API、Runner、Task Queue、Worker 和领域业务链。
+- 旧 Analysis DataCollector 及旧服务端存储适配。
+- WebUI 旧 Analysis API 请求 helper、Task/Event 状态模型及旧展示层命名。
+- 仅供上述旧业务链使用的旧 Migration 注册和配置。
 
-阶段 1 当时未闭环前不得进入阶段 4；该前置现已闭环，旧链代码于 2026-11-28 完成删除。删除前已确认 WebUI 主流程不再调用旧 API，避免制造“为通过而清理”的假象；停服清表与最终验收仍按独立步骤执行。
+### 明确保留的能力
 
-## 2. 阶段 0 · 盘点冻结（已完成）
+- `cmd/analysis-api`：Root Server 可执行程序入口，名称历史沿用；不得仅因目录名包含 analysis 而删除。
+- Root Server 的 Bootstrap、统一 HTTP Router、Owner Session/CSRF、Health/Ready、Diagnostics、平台公共能力。
+- Data、News、Quant、Research、Researchflow 等现行模块。
+- Researchflow Run API：由 Server 注册并负责外部 HTTP、认证和传输 DTO；Researchflow 只负责内部 Application 与执行编排。
 
-| # | 任务 | 主责 | 状态 | 证据 |
-|---|---|---|---|---|
-| 0.1 | 纠正 Researchflow 职责边界：内部执行编排，不直接暴露 HTTP；Root Server 唯一对外 | Integration | 已完成 | 迁移盘点 10.4 |
-| 0.2 | 刷新生产模板数量与旧链实际生产装配基线 | Integration | 已完成 | 迁移盘点 10.4、第 1/9 节 |
-| 0.3 | 确认旧 Analysis 仍有 WebUI、Server Router、Bootstrap、Worker、Migration 实际引用 | Integration | 已完成 | 迁移盘点 10.1/10.4 |
-| 0.4 | 完成旧 Runner 逐阶段能力映射，核对 Quant 因子/趋势/风险构件与生产 Stage 差异 | Integration | 已完成 | 迁移盘点 10.5/10.7 |
+### 结果能力边界
 
-## 3. 阶段 1 · 补领域生产能力（当前卡点）
+当前结果读取是受授权的领域结果投影，不等于完整研究报告。页面不得把 Run/Stage 聚合或有限领域结果标记为完整报告。完整报告 Projector/输出契约属于 RepairAll 后续工作，不是恢复旧 Analysis 链的理由。
 
-| # | 任务 | 主责 | 状态 | 退出条件 / 可验证证据 |
-|---|---|---|---|---|
-| 1.1 | Data 授权 Snapshot 读取链路核实：Port 已由 `quant.sma20` 完整注入 Worker 并真实消费 SnapshotRef | Data + Server | 已完成（代码证实 2026-11-26） | `quant_sma20_stage.go:63-84` 构造 `quantDataSnapshotAdapter` 注入 `CreateSMAService`；`researchflow_execution_composition.go:98-104,143-156` 装入 dispatcher/runtime；`quant_data_snapshot_adapter.go:119-120` 实现 Quant 侧 `CloseSeriesSnapshotReader`；旧 `AnalysisCollector` 是独立链、不被 Stage 使用。本项无需重复施工 |
-| 1.2 | 三因子生产化：MADistance20 / Momentum5 / Momentum20 从 `internal/quant/factor` 的 float64 纯函数补齐 Factor Schema/Golden、Decimal Registry 与精度策略、生产 Facade、结果持久化 | Quant | 已完成（2026-11-26，①～⑧ 组；实现闭环，契约仍 `deferred` 待重新进入审批） | 三因子进入 Schema/Golden 与生产 Registry；通过已授权 Close Series Snapshot 取精确输入；结果可授权读取。首版仅 Close-only，不等通用 OHLC DTO。**已完成**：① big.Rat 精确计算层（`decimal_factor.go`，scale=12/half-even）+ 测试 + `doc/quant/06` 决策文档；② additive 修订 QNT-CTR-004/003 1.0.0 Schema（DEC-PLAT-002-057）、`DecimalQuantMetric` DTO、3 条 Decimal Registry Entry、算法级与结果级 Golden；③ 通用生产 Facade `CreateFactorService`（封闭分派表/Registry Entry 精度断言/复用 SMA 的 Snapshot 门禁/`CalculationContext` 显式校验/产出强类型 Metric + ManifestInput），并抽出 SMA/Factor 共用 Snapshot 校验；修正第②组遗留的 AlgorithmVersion 非 semver 缺陷（统一 `1.0.0`）。全套测试 factor/registry/application/quant 全包与 race PASS。**第④组已落地（2026-11-26）**：QNT-CTR-003 Factor Stage Output/Quality 1.0.0 Schema、强类型 DTO 与运行时 Validator；三因子 available/insufficient 正例、契约违规负例与 Draft 2020-12 实例校验全部 PASS。**第⑤组已落地（2026-11-26）**：经 DEC-058 授权对 frozen Envelope Schema additive 追加 factor 分支，强类型 FactorPayload 注册进 Envelope 四处白名单，CreateFactorService 复用 resultPersister 真实落库并返回内容寻址 result_id，新增 factor envelope Golden；落库幂等、失败不落库、Schema 匹配、Manifest 漂移与非法 metric 拒绝全部 PASS。**第⑥组已落地（2026-11-26）**：Factor Stage Provider 与 Server 装配——`internal/quant/stage/factor.go` 的 Stage Adapter（授权 Snapshot → Facade → 强类型 Output/Quality 并自校验）、`quant.factor` Output Registry（独立版本 1.3.0，避免 Registry Set 版本冲突）、`quant.factor` 冻结 Workflow Template、参数 Schema（`factor_code` 三值 enum + symbol/date/limit）、`quant.factor.always` 适用性规则与 Stage Executor、Dispatcher 路由与 Runtime 前置校验。`factor_code` 只作 Stage 层分派，不透传给 Facade（Facade 的 parameters 仍为严格 `{}`）；三因子最小样本下限在 Adapter 精确校验，Schema 只做粗筛。**第⑦组已落地（2026-11-26）**：Quant 结果关联校验从硬编码 `quant.sma20` 泛化为已支持 Quant Stage 的封闭规格表（`quant.sma20` + `quant.factor`），按 Run Stage 清单前置枚举候选，精确区分"未成功产出"（无关联）与"已成功但证据不一致或不可读"（fail-closed 上抛，不降级为无关联）；Factor 结果现可经 `GetResult` 授权读取，且授权读取路径改为任一 Quant Stage 存在即注入。**第⑧组已落地（2026-11-26）**：端到端质量证据——只把 MariaDB Store 换成内存 Store，用真实 Data 代码（Snapshot Creator 双指纹/内容寻址、Authorization Owner 签发与复核、Authorized Snapshot Reader）贯通生产 `quantDataSnapshotAdapter` → `FactorAdapter` → `CreateFactorService` → 结果 Repository，断言 QualitySummary 各字段逐项等于已持久化 Data Snapshot 的 coverage evidence（fixture 让 `minimum_required_bars` 与 `observed_bars` 不同，冒充即失败）、因子值由独立十进制计算校验、`result_id` 等于真实落库 Manifest 并可被 `quantResultAssociationVerifier` 按 Run/Stage 读到、insufficient 显式 null 仍落库且持有 result_id；跨模块契约测试——Output Registry Entry 与关联规格表 SchemaRef/Validator 一致、`stageoutput.Registry.Validate` 接受真实 Stage Envelope、文档化 Draft 2020-12 Schema 与运行时 Validator 判定一致（数值型 `value` 双侧拒绝）、模板 `OnDegraded=accept` 与 Executor degraded 映射一致、`Module` 实现 `quantDataSnapshotPort` 编译期断言。**剩余**：契约状态升级需按 PLAT-002 重新进入审批；生产门禁转入阶段 2.1 完整研究 Template 与 2.3 报告读取 DTO |
-| 1.3 | trend-following 策略评估：正式策略契约 + 版本化计算 + 信号证据；旧实现仅作事实记录，不自动成为新规范 | Quant | 已完成（2026-11-26；D1–D5 按推荐项通过后落地，契约仍 `deferred`） | 核实结论：旧 Runner 的 trend 只有 `trendFactor` 三因子（percent/float64）+ `trendStrategy` 三正合取（只出 `long_candidate`），没有 direction 四值/phase/strength/conflict/多周期；因此差距是**语义契约缺口**而非代码搬迁。不补算法的理由：①旧逻辑不覆盖 `TrendResult` 字段；②DEC-049 禁止方向/阶段/强度互推、`doc/quant/05` 列出的 7 项语义至今未决；③单位 percent→ratio、时间 trade_date→system_as_of/trade_date 分离；④产物层次不同（趋势状态 ≠ 交易候选，QNT-008 Signal 仍 NOT_STARTED）。交付 `doc/quant/07-trend-following策略差距与契约结论.md`：代码级事实、10 维差距矩阵、5 项决议请求（D1 周期集合 5/20 或 5/20/60 + 需补 `momentum_60d` Decimal Entry；D2 direction 纯符号；D3 phase v1 恒 unknown；D4 strength 恒 null；D5 先只做 TrendResult）、决议通过后的最小可交付范围。本轮不新增代码/Schema/Golden/Registry Entry/Stage，不改任何契约状态；旧 `trendFactor`/`trendStrategy` 保持原样随阶段 4 删除。**决议后落地（2026-11-26）**：D1–D5 全部按推荐项通过（周期 5/20/60、direction 纯符号、phase 恒 `unknown`、strength 恒 `null`、只产出 TrendResult）。① 新增 `momentum_60d` 精确算法与 Registry Entry（61 根），它是趋势输入的最小样本与覆盖率来源；② `internal/quant/trend` 只做无阈值判定（`DirectionOf` + `assessQuality`），拒绝 8 类非规范证据，不实现 phase/strength 推导；③ `CreateTrendService` 一次授权 Snapshot 读取产出四个证据 Metric（MA20 距离、5d、20d、60d，顺序即契约），`quality_status=valid/degraded/unknown` 与 `result_status=completed/insufficient_data` 严格对应（`unknown ⇔ insufficient_data`），两种降级都真实落库并持 `result_id`；④ `quant.trend` Stage Adapter、Output/Quality Schema 1.0.0、Output Registry 1.4.0、冻结 Template、参数 Schema（symbol/start_date/end_date/limit≥61，无 `window` 字段）、`quant.trend.always` 适用性规则、Dispatcher 路由与关联规格表条目全部落地；⑤ 生产缺口修正：Quant service Principal 注入由“仅 `quant.sma20`”泛化为任一 Quant Stage，否则 Trend/Factor 在生产 Worker 会被 Data 拒绝（单测直调 Adapter 掩盖过该缺口）。契约状态未变：QNT-CTR-003 仍 `deferred`、004/005 仍 `frozen`；QNT-008 Signal 仍 NOT_STARTED（D5 明确先只做趋势状态） |
-| 1.4 | tradability/risk 硬门禁：Quant 正式 RiskDecision 覆盖 unverified-tradability-block，不可被综合评分/LLM 覆盖 | Quant | 已完成（2026-11-27，DEC-PLAT-002-074/075）：四类事实全部可核验，L3 真库首次得到 `pass`；真实 Provider 运行证据已在 GitHub Actions 取得 PASS（Provider 响应探针 + 生产链端到端：真实池→Creator→MariaDB→授权读回，2026-11-27 `status=none up=417 down=0`） | 等价规则测试通过；缺证据继续 fail-closed；有正式规则装配来源。**已落地**：`internal/quant/risk/tradability.go` 把旧链 `tradabilityChecker` 的“四类事实不可得即不放行”正式化为版本化规则集 `qnt-risk-tradability/1.0.0`，规则 `tradability_unverified` 为 `block + required`；事实未验证 → `block+triggered` → `reject`，声明已验证但缺证据/证据非法/表外事实 → `block+unknown` → `unknown`，两条路径都不产生 `pass`；`TradabilityGateInput` 结构上不含 Status/RuleSetVersion/评分/模型建议，规则集版本由门禁函数固定注入，并有白名单测试守住覆盖通道。**仍缺（2026-11-26 晚更新：①②③ 已按推荐项推进，阻塞收敛为一条）**：① Signal 契约——**已落地** QNT-CTR-006 1.0.0（Schema/Golden/Go DTO，DEC-059，`deferred`）；② Data 可交易性事实——**契约层已落地** `security_trading_status_facts` 1.0.0 与同族 Manifest（DEC-060），五项事实逐项 available/unavailable，不含涨跌停与可成交量；**存储列与授权读取分流仍未接入**；③ 权威规则目录——**已落地** `RuleCatalog`（`qnt-risk-catalog/1.0.0`）：发布 tradability、登记 input quality 不发布、其余 pending 显式占位，引用未发布规则即加载失败。剩余唯一阻塞是交易事实的物理读取链路；前置与等价性对照见 `doc/quant/09-risk-tradability硬门禁切片与前置.md` 第 8 节；本轮不改任何契约（QNT-CTR-004 仍 `frozen`）。**后续（2026-11-26，DEC-062）**：物理读取链路已按 DEC-061 接通（`payload_kind` 分流 + 独立 `policy_ref` + Creator/Authorized Reader）；Risk Facade（`internal/quant/application/create_risk.go`）与 `quant.risk` Stage（Output Registry Set 1.5.0）已装配，接入 `isQuantStageCode`／Dispatcher／模板与适用性规则／结果关联规格表四处；新增 `QNT-CTR-003-risk-stage-output-1.0.0`、`QNT-CTR-003-risk-quality-summary-1.0.0` 与 `quant-risk-parameters-1.0.0`（additive L2 补充，不升级 QNT-CTR-003 状态）。拒绝表达为 Stage `succeeded` + `decision_status=reject` + Manifest `result_status=rejected`（禁止映射为 Stage 失败，否则拒绝不可追溯）；决策 `unknown` 不产出 Stage Output。本轮**不**声明 `hard_risk` 门禁——决策恒 reject，声明会让含该 Stage 的 Run 必然失败，属独立治理动作。`price_limit` 已由 DEC-PLAT-002-074 接入（数据源是仓库内 Provider 的全量涨跌停池，不是外部涨跌幅制度表）；DEC-PLAT-002-075 进一步修正空池语义——空池的歧义属于「交易日是否可用」，同日任一池有真实行即证明日期可用，另一个空池就是零事件；两池皆空才 `unknown`。真实 Provider 运行证据已在 GitHub Actions 取得：`TestLiveEastmoneyFullLimitPoolCompleteness` 于 2026-11-27 实测涨停 417、跌停 0，`600519.SH` 判 `none`、质量 `degraded`，PASS。`tradable_volume` 已由 DEC-PLAT-002-066 解决；RF-BLOCK-008 的 Composer `RiskDecision` 投影仍 OPEN，需双 Owner 决议 |
-| 1.5 | 输入质量门禁：Data 质量事实 → Quant 适用性正式映射；历史回放缺 PIT 证据继续阻断 | Data + Quant | 已完成（2026-11-26） | 旧 corePass 规则不再充当全局门禁；质量与适用性由各 Owner 分别提供。**落地**：`internal/quant/application/quality_applicability.go` 定义 7 个封闭原因码（PIT 不可信/快照质量/日历质量/Data 覆盖率/样本低于下限/Registry 覆盖率/逐 bar 质量）与固定优先级，表外原因一律不猜测；`validateAuthorizedCloseSeriesSnapshot` 拆为“结构完整性”与“质量事实→适用性”两段，历史回放缺 PIT 证据继续阻断；`InputNotApplicableError` unwrap 到 `ErrCloseSeriesSnapshotQuality`，三个 Facade 经 `classifyCloseSeriesValidationError` 统一保留原因码（PIT/质量/覆盖率类失败改判为各自的 `ErrXxxSnapshotQuality`，Snapshot 自身不自洽仍是 `ErrInvalidXxxSnapshot`）；Stage Executor 把原因投影为 `quant_{sma20|factor|trend}_input_*`，不再退化成 `*_execution_failed`。变异验证：删除覆盖率分支、删除 PIT 映射、去掉原因码透传三处均使测试失败 |
-| 1.6 | market breadth 指标决策：保留则由 Quant 实现并正名（请求证券横截面，非全市场），否则书面废弃 | Quant + Research | 已完成（2026-11-26；M1 决议：**书面废弃**） | 有书面结论；不再以“全市场广度”命名。**核实结论**：旧 `marketAnalyzer`（`internal/service/wiring.go:210-255`，`mvp-watchlist-market-v1`）的分母是 `universeResolver` 复制的 `req.Symbols`（自选股集合），指标实为 `watchlist_above_ma20_pct` + 65/35 无出处阈值映射的 `regime` 字符串；代码自身已在缺指数数据时声明“不能视为完整市场广度分析”。消费者只有旧链（`analysis/app/runner.go` 校验 regime 非空、旧报告页展示“市场状态”），Researchflow/Quant 新链无消费者，QNT-005 仍 NOT_STARTED。Data 已有真·市场广度 `MarketBreadthSnapshot`（`cn_a_share` 全集、四类家数精确对账到 `covered_securities`、部分覆盖必须 degraded、最旧成分报价时间做新鲜度证据、`GET /api/v1/market/breadth`），但**没有授权快照路径**（授权快照只有单证券 `daily_bars_close_series`），因此 Quant 现在拿不到可追溯广度事实。判定与选项（A 保留为正名为 `cross_section_participation_ma20`，A1 N 次单证券快照破坏 PIT 一致性、A2 需新增横截面 payload 属 DATA-CTR 变更；B 书面废弃）见 `doc/quant/08-market-breadth指标决策与正名.md`；本轮只交付结论与命名规范，不新增代码/Schema/Stage/契约，不改 QNT-005 与各契约状态。**M1 决议（2026-11-26）**：按选项 B 书面废弃——不迁移、不正名、不注册为 Quant 指标，也不新建“自选股广度”替代物；`internal/service/wiring.go` 的 `marketAnalyzer` 加退役注释（仅注释），随阶段 4 删除旧链一并退役；真实市场环境需求归 QNT-005（前置项见 `doc/quant/08` 第 8 节）；第 6 节命名规范与第 7 节复活条件继续生效 |
-| 1.7 | 占位能力直接退役：零现金账本、全拒 Planner、no-fill Execution 不迁移 | Quant | 已完成（2026-11-28，随旧链代码删除） | `internal/analysis/` 与 `internal/service/wiring.go` 已整体删除；这些占位能力未迁移到 Quant/Researchflow，也不保留兼容入口 |
+## 3. 剩余部署操作
 
-阶段 1 内部顺序：1.1 经代码核实已完成（授权 Snapshot 读取链路已由 `quant.sma20` 注入 Worker，无需重复施工）；1.2 是主线起手；1.3/1.4 依赖 1.2 的 Factor 结果契约；1.7 为占位退役，随阶段 4 一并删除。
+以下操作由部署环境负责人执行；仓库代码侧不再保留旧链兼容逻辑。
 
-**1.3 结论（2026-11-26）**：1.2 的 Factor 结果契约已闭环，因此 1.3 的输入侧不再是阻塞点；真实阻塞是趋势语义决议（`doc/quant/07` D1–D5）。在决议落地前，1.3 不重复施工、不注册 `quant.trend` Stage；1.4 的 Risk 硬门禁与本决议无关，可并行推进。
+1. **备份数据库**：在停服窗口备份目标 MariaDB 数据库。
+2. **核验旧对象**：只读检查旧表 `analysis_runs`、`analysis_stage_events`、`analysis_snapshots`、`analysis_tasks` 是否存在，以及 `platform_schema_migrations` 中是否存在 `namespace='analysis'` 记录。
+3. **清理旧对象**：仅对实际存在且确认属于旧 Analysis 的表、迁移记录执行清理；检查外键依赖和实际库名。不要将示例 SQL 未经核对直接用于生产库。
+4. **部署当前版本**：部署从 `repair_all` 当前目标提交构建的镜像，确认 Server Migration 完成且容器正常启动。
+5. **部署冒烟**：验证 `/healthz`、Owner Session、Researchflow Run 创建/查询/取消、结果授权读取和 WebUI 请求；验证浏览器 Network 不再出现 `/api/v1/analysis/**`。
+6. **记录证据**：记录部署镜像/代码 SHA、数据库清理结果、Run Ref、关键响应、浏览器验收和问题日志。
 
-**1.4 结论（2026-11-26）**：1.4 的前半（“等价规则 + 缺证据 fail-closed”）可以在无业务决策的前提下落地，因为旧链的 tradability 是**恒拒绝的事实门禁**而非阈值规则；后半（正式规则装配与端到端评估）无法在本轮闭环——RiskDecision 的输入对象 `Signal`（QNT-008）仍 NOT_STARTED，Data 也没有可授权消费的可交易性事实（缺涨跌停/可成交量，且无授权快照 payload），权威规则目录同样缺位。因此本轮只落地 `tradability_unverified` 切片并登记三条前置，不建 Facade/Stage、不发明规则。
+详细部署配置与命令以[Researchflow 部署启用与数据预采集操作清单](./Researchflow部署启用与数据预采集操作清单.md)为操作入口。该 runbook 中与当前代码不一致的配置或命令必须先按当前 `.env.example`、Compose 和 Server 配置核对，不得照搬过期日期或旧 SHA。
 
-**1.4 结论（2026-11-27 定稿，DEC-062 → DEC-074/075）**：三条前置、物理读取链路、Facade/Stage 装配均已落地，**门禁放行也已打通**——`price_limit` 的数据源不是外部涨跌幅制度表，而是仓库内 Provider 的全量涨停池 + 全量跌停池；接入后 L3 真库首次得到 `status=pass`、`missing_facts=[]`。空池语义由 DEC-PLAT-002-075 修正（见本文件 1.4 行与 `doc/quant/17` 第 8 节）。真实 Provider 证据在 GitHub Actions 取得：涨停 417、跌停 0 的强势日仍能正确判 `none` 并 PASS。因此 1.4 记为**已完成**；仍未关闭的是 RF-BLOCK-008（Composer `RiskDecision` 投影）与「Provider 请求失败时 Stage 失败」这一 fail-closed 边界。
+## 4. 验收退出条件
 
-**1.6 结论与决议（2026-11-26）**：旧指标是“请求证券集合内的参与度”，不是市场广度；保留的两条实现路径都要新增契约或破坏 PIT 一致性，且当前零消费者。**M1 决议：按推荐项书面废弃**，真实市场环境需求归入 QNT-005，其前置项精确化为“Data 为 `MarketBreadthSnapshot` 增加授权快照 payload + 交易状态/排除规则事实 + 指数授权快照”。命名规范（`breadth` 只指 Data 的全市场口径，横截面比例必须 `cross_section_*`/`*_participation` 且显式写分母）在废弃后继续生效；复活条件为“真实调用方 + 横截面授权快照 + 正名与独立算法版本”三条同时满足。
+- [x] 旧 Analysis 业务代码、旧路由、旧 WebUI 请求入口已从当前代码删除。
+- [x] `cmd/analysis-api` 被确认是 Root Server 入口并保留。
+- [x] Researchflow 外部 HTTP 入口归 Server，Researchflow 不独立暴露 HTTP。
+- [ ] 目标数据库旧表和 `analysis` Migration namespace 已核验并按需清理。
+- [ ] 目标环境部署当前版本并通过 Health/Ready 与 Owner Session 验证。
+- [ ] 真实 PIT 数据准备后，Researchflow Run 创建、执行、结果读取和取消通过部署验收。
+- [ ] WebUI 浏览器端到端验收通过，确认无旧 Analysis 请求。
 
-**1.3 决议通过（2026-11-26）**：D1–D5 按推荐项通过（D1=5/20/60、D2=纯符号、D3=phase 恒 `unknown`、D4=strength 恒 `null`、D5=只产出 TrendResult），1.3 因此由“书面结论”转为落地并已完成。落地范围与证据见上表 1.3 行与 `doc/quant/07` 第 9 节；契约状态仍为 `deferred`，重新进入审批属独立动作，不在本组范围内。
+只有部署侧未完成项全部有证据后，才能将旧 Analysis 退役整体标记为 DONE。代码删除完成不等于数据库清理和部署验收完成。
 
-**1.1 缺口修正说明（2026-11-26）**：执行前核查推翻了清单初稿的前提——Data 授权 Snapshot Reader 已存在且已通过 `quant.sma20` 注入 Researchflow Worker，不是"尚未注入"。真正未闭环的不是 Port 注入，而是：① 除 `quant.sma20` 外没有消费 Close Series Snapshot 的股票研究 Stage/Template（归 2.1）；② 缺少把 SnapshotRef/Manifest/AuthorizationRef 绑定为 Researchflow 正式公开输入 DTO 的契约（迁移盘点 195 行）。因此阶段 1 的真实起手应直接落在 1.2 三因子生产化，不重复建设 Snapshot 注入链。
+## 5. 相关权威文档
 
-**1.2 地基工作组进度（2026-11-26）**：精度路线经决策采用"Decimal + big.Rat / 固定 scale=12 / half-even"，而非照抄 SMA 的 exact（比率因子通常是无限循环小数，exact 会拒绝合法输入），也不是沿用现有 float64（违背精确 Snapshot 输入初衷）。决策依据与边界见 `doc/quant/06-因子精确计算精度策略决策.md`。本工作组只交付精确计算层 + 测试 + 决策文档，已通过针对性测试；生产接入与契约变更属后续工作组，QNT-CTR-003 仍为 `deferred`。按每组工作边界，本组到此提交并汇报，不连续推进剩余层。
-
-**1.2 第③组进度（2026-11-26）**：契约审查确认状态准确（004=frozen/003=deferred）但描述过时，已回填登记簿/版本变更记录/字段级契约（提交 `87e27f28e`）。第③组交付通用生产 Facade `internal/quant/application/create_factor.go`：一个 `CreateFactorService` 用封闭分派表覆盖三因子（新增因子只加 case，不需复制用例），精度从活动 Registry Entry 读取并断言（scale/rounding/tolerance/value_type/sample_count 漂移即拒），Snapshot 身份/PIT/质量/覆盖率门禁抽出为 SMA/Factor 共用实现（`close_series_snapshot_validation.go`，避免重复建设），Decimal 因子显式调用 `CalculationContext.Validate` 补上 `factor/context.go` 只覆盖 float64 的缺口。产出强类型 `DecimalQuantMetric` + 可持久化 `ManifestInput`，但**不落库**（Factor Payload 属第⑤组）。执行中发现并修正第②组遗留缺陷：Registry `AlgorithmVersion` 原用 `*-decimal-half-even-v1` 非 semver，与 QNT-CTR-004 `calculation_version` 的 semver pattern、结果级 Golden（`1.0.0`）、DTO 校验冲突，导致 DTO→ValidateMetric 消费链无法通过；统一为 `1.0.0` 后全链打通。Facade 层不建立 Run 关联、不签发授权；QNT-CTR-003 仍 `deferred`，不代表可生产发布。
-
-**1.2 第④组进度（2026-11-26）**：契约复核确认 QNT-CTR-003 仍 `deferred`、QNT-CTR-004/005 仍 `frozen`，DEC-PLAT-002-057 只授权 Factor 结果表示的 additive 修订，不授权状态升级。新增 `QNT-CTR-003-factor-stage-output-1.0.0.schema.json` 与 `QNT-CTR-003-factor-quality-summary-1.0.0.schema.json`，并在 `internal/quant/stage/factor_output.go` 提供强类型 DTO 和严格运行时 Validator。Output 以 `result_id` 绑定 QNT-CTR-005 Manifest、以十进制字符串承载 value、按 metric_code 固定 period 与算法有效样本上限；Quality Summary 的 `minimum_required_bars` 是 Data 覆盖率门槛而非因子算法窗口，跨字段大小关系由 Go Validator 补充。Quality Summary 保留 `metric_code` 以绑定同一次 Factor 计算；不把 result_id 推导为本地伪造值。因第③组 Facade 尚未落库、没有可信 result_id，本组只交付 Schema/DTO/Validator 与机器验证，不提前实现 `factor_stage.go`；Stage Provider、Persistence Payload、Run 关联、Server 装配和真实质量证据仍是后续工作组。QNT-CTR-003 仍 `deferred`。
-
-**1.2 第⑤组进度（2026-11-26）**：审查确认 PLAT-002 登记簿要求"factor 结果须另经治理决策后方可注册进 Envelope 白名单"，据此新增 DEC-PLAT-002-058 授权对 frozen Envelope Schema 做 additive 修订。改动：① `QNT-CTR-004-quant-result-envelope-1.0.0.schema.json` 的 `result_type` enum、`oneOf`、`$defs` 追加 factor/严格 factor_payload（十进制字符串/null、code→period、样本边界），既有 trend/risk/indicator 与其 Golden 全部保持合法；② `internal/quant/result/factor_payload.go` 新增强类型 FactorPayload 并注册进 `DecodePayload`/`supportedPayloadValue`/`Envelope.Validate`/`BuildRecord` 四处白名单，保留 DisallowUnknownFields、重复键/UTF-8 检测与 Manifest 逐字段绑定；③ `factor.DecimalQuantMetric.Validate()` 作为构造与反序列化的单一校验真相源；④ `CreateFactorService` 复用既有 `resultPersister`/`result.Repository` 真实落库并返回内容寻址 Manifest（result_id），不再只产出 ManifestInput；⑤ 新增 `quant-result-envelope-factor-1.0.0.golden.json`。测试覆盖落库幂等、失败不落库、白名单版本拒绝、Envelope 往返/漂移、非法 metric、null sample_count、深拷贝与 Schema 匹配，`go test ./internal/quant/...` 全包 PASS。本组不建 Run 关联、不装配 Stage Provider/Server；`factor_stage.go` 现已具备可信 result_id 前提，属下一组。QNT-CTR-004 仍 `frozen`、QNT-CTR-003 仍 `deferred`。CI（`0b8e42ed0`）：Go Test Suite [https://github.com/Kasign/stock_data_provider/actions/runs/45771814359](https://github.com/Kasign/stock_data_provider/actions/runs/45771814359)、Integration CI [https://github.com/Kasign/stock_data_provider/actions/runs/45771814387](https://github.com/Kasign/stock_data_provider/actions/runs/45771814387)、Quant module validation [https://github.com/Kasign/stock_data_provider/actions/runs/45771814360](https://github.com/Kasign/stock_data_provider/actions/runs/45771814360)、Required checks [https://github.com/Kasign/stock_data_provider/actions/runs/45771814376](https://github.com/Kasign/stock_data_provider/actions/runs/45771814376) 全部 success。
-
-**1.2 第⑥组进度（2026-11-26）**：交付 Factor Stage Provider 与 Server 装配，不改任何契约版本。① `internal/quant/stage/factor.go` 新增 `FactorAdapter`：创建授权 Data Snapshot（复用 `quantDataSnapshotAdapter` 与 `QuantPurposeCode`）→ 调用 `CreateFactorService` → 把已落库 Manifest/Metric 投影为强类型 `FactorOutput`/`FactorQualitySummary` 并自校验；`factor_code` 只用于 Stage 层封闭分派，**不透传**给 Facade（Facade 的 parameters 契约仍为严格 `{}`），逐因子最小样本下限在 Adapter 先校验，避免向 Data 发起必然不足样本的请求。② `internal/server/bootstrap/quant_factor_stage.go` 新增 `quant.factor` 组合：Output Registry（`QNT-CTR-003-factor-stage-output/quality-summary-1.0.0`）、冻结 Workflow Template（参数 Schema、ResourcePolicy、Retry、Propagation）、Stage Executor（`available`→succeeded、`insufficient_data`→degraded、Data 授权/参数/执行错误按固定 reason code 失败）。③ `doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json` + Golden：`factor_code` 三值 enum、`limit` 下限 6（三因子最小算法窗口）。④ 组合根/Dispatcher/Runtime 接入：Output Registry 版本 `1.3.0`（Registry Set 以 version 为键，必须与 News 1.0.0/1.2.0、SMA 1.1.0 区分）；Quant Provider inventory 由 SMA/Factor 合并去重；Runtime 对任一 Quant Stage 都要求 `data:read` 的 Quant service principal。⑤ 测试：Adapter 三因子正例、insufficient 显式 null、非法请求不触达 Data、Schema 文档一致性与 Golden、Executor 状态映射、Template 冻结断言、Dispatcher 路由与 Registry 版本唯一性，`go test ./internal/quant/... ./internal/server/...` 全包 PASS。**未完成**：Factor Run↔Result 关联仍硬编码 `quant.sma20`，Factor 结果暂不能被 GetResult 授权读取；也未取得端到端真实质量输入证据与 Quant→Researchflow Contract Test。QNT-CTR-003 仍 `deferred`，不代表 Factor 可对外生产发布。CI（`d574976ef`）：Go Test Suite [https://github.com/Kasign/stock_data_provider/actions/runs/45773733316](https://github.com/Kasign/stock_data_provider/actions/runs/45773733316)、Integration CI [https://github.com/Kasign/stock_data_provider/actions/runs/45773733461](https://github.com/Kasign/stock_data_provider/actions/runs/45773733461)、Quant module validation [https://github.com/Kasign/stock_data_provider/actions/runs/45773733036](https://github.com/Kasign/stock_data_provider/actions/runs/45773733036)、Required checks [https://github.com/Kasign/stock_data_provider/actions/runs/45773732918](https://github.com/Kasign/stock_data_provider/actions/runs/45773732918) 全部 success。
-
-**1.2 第②组进度（2026-11-26）**：经用户明确授权"就地改 004"并选"完整闭环"，对 frozen 的 QNT-CTR-004 1.0.0 与 deferred 的 QNT-CTR-003 1.0.0 做 additive 修订以承载比率因子的 decimal_string 表示（决策留痕 `DEC-PLAT-002-057`）。修订只放宽 enum/type、追加条件分支，不删除或收紧任何现有约束；现有 3 个 float64 因子与其 6 个结果级 Golden 全部保持合法。交付：`DecimalQuantMetric` DTO（value 为 JSON string、样本不足为 null）、`factorPeriod` 扩展、3 条 Decimal Registry Entry（decimal_string/scale=12/half_even/tolerance 末位/RequiresSnapshot）、算法级与结果级 Decimal Golden、全套测试（factor/registry/quant 全包 PASS、race PASS）。**契约状态未变**：QNT-CTR-004 仍 `frozen`、QNT-CTR-003 仍 `deferred`；本组不代表 Factor 已可生产发布，生产 Facade/Stage/持久化/Run 关联与端到端证据仍待后续工作组。
-
-## 4. 阶段 2 · 结果闭环与授权
-
-| # | 任务 | 主责 | 状态 | 退出条件 / 可验证证据 |
-|---|---|---|---|---|
-| 2.1 | 完整股票研究 Template / Stage / Registry + Root Server Worker 装配 | Researchflow + Server | 已完成（2026-11-26；L3 行情种子专项后关闭数据准备边界） | `quant.research@1.0.0` 四 Stage 已装配；真实 MariaDB/Redis + 真实 Worker OS 进程下 Run 终态成功，factor/trend 成功、sma20 合法降级、risk 可追溯 reject，四 Stage 均有 OutputRef；SRV-CTR-001 Run Create/Get/Cancel 可用。证据：`doc/quant/13` 第 11/12 节、`doc/quant/14`；CI 状态以精确提交 SHA 为准 |
-| 2.2 | Run ↔ Quant Result / Research Evidence 强类型关联 + 生产授权读取 | Quant + Researchflow | 已完成本组范围并通过本地针对性验收（2026-11-26；A→D 分组实施、8 处变异有效）；Evidence 真库正例受 News `available_at` 外部阻塞，如实 OPEN；完整 CI 在代码 SHA `edd955bf7` 上 14/14 success | Quant 侧真库全链：同 Run 四 Stage 关联可读；跨 Run、无关联、伪造 RunRef、撤销竞态均 fail-closed。Evidence 侧关联窄端口已装配并验收（单测 + L3 真库负例）；真库正例属 FLOW-006 前置。证据：`doc/quant/15` 第 12 节；CI 步骤含 `--- PASS: TestQuantResearchMariaDBRedisL3 (6.90s)`，SKIP 即失败 |
-| 2.3 | Server 报告读取 DTO：鉴权后调用领域 Owner 授权读取；Run/Stage 聚合不冒充完整报告，不直接访问 Repository | Server | 本组范围已完成并验收（2026-11-27；E2–E5、真库 L3 已补断言并跑通；代码 SHA `a000b44d1` 四工作流全 success） | Server 结果读取路由 `GET /api/v1/researchflow/runs/{run_ref}/results` 已交付：Owner Session 鉴权 → GetRun 资源级授权 → 2.2 领域授权读取窄端口 → 受限 DTO（`resource_kind=authorized_domain_results`，risk 不暴露 payload）；frozen 契约字节不变，仅 additive 新增响应 Schema 1.1.0、OpenAPI 路径与 DEC-064。**UI 侧尚未切换**：WebUI 页面仍调用旧 API，页面切换属 3.1/3.2（D4 本轮不改前端），故本项"WebUI 有正式结果读取路径"按"Server 已提供正式契约路径"解释，页面迁移留待阶段 3。证据：`doc/quant/16` 第 12 节、DEC-PLAT-002-064；CI 按代码 SHA `a000b44d1` 四工作流（Integration CI 45926549542 含 L3 真实 PASS 7.12s / Go test suite 45926549570 / Required checks 45926549669 / Quant module validation 45926549532）全 success |
-| 2.4 | FLOW-005/006 上下文一致性与风险语义：可信 CallerRef、SystemAsOf、Deadline 贯穿读取；RiskDecision 唯一来源统一 | Researchflow + Quant | 部分完成（2026-11-27 校准） | 无第二份无来源绑定的 RiskDecision；block/unknown/缺失/撤销 fail-closed。**已落地**：`ContextAuthorizer` 只接受可信 `service:researchflow` 与 research_analysis/risk_review 目的，对每个 included News Section 的 EvidenceRef 重新执行当前授权复核并拒绝时点漂移；`ComposeResult` 拒绝无 ClaimRef、未链接/多版本 Claim、Context 外 Evidence、自由文本 Limitations 与不完整 LLM 身份；RF-BLOCK-008 的 RiskDecision 唯一来源已统一。**剩余**：`Deadline` 贯穿到 LLM 输入需随 `RunResultProjector` 生产注入同批完成（`RunResultProjectionRequest` 目前只携带 RunRef/SystemAsOf/TemplateRef/TemplateVersion） |
-
-**2.1 影响分析结论与实施（2026-11-26）**：四个 Quant Stage 起初无法直接组成模板——模板只有一份参数文档，四个执行器用 `DisallowUnknownFields` 严格解码互斥字段集；参数 Schema 禁用外部 `$ref`；生产 `DependencyOutputValidator` 为 `nil`。落地路线：`quant.research@1.0.0` = 四 Stage 并列无依赖 + `ParameterScope=per_stage` 参数信封（`{"stages":{"<stage_code>":{...}}}`）+ 合并 Output Registry `1.6.0`；SRV-CTR-001 经 DEC-PLAT-002-063 新增 `create-run-request-1.1.0`。详见 `doc/quant/13`。后续 L3 补验先确认无种子时四 Stage fail-closed；行情种子专项（`doc/quant/14`）写入合法 PIT 种子后，Run 终态成功且三 Stage 产出 result、sma20 合法降级、risk 可追溯 reject，2.1 数据准备边界关闭。
-
-**2.2 影响分析结论与事实纠偏（2026-11-26）**：原 2.2 行把 `resultvalidation/quant.go` 当作缺口代表，经全仓代码核实为过期口径，实施前必须按以下事实理解：① `internal/researchflow/resultvalidation/quant.go` 是 FLOW-006 消费侧 Envelope 校验器，全仓零 Go import、只被自身 `_test.go` 触达，属"自测闭环的孤儿包"，**不是** 2.2 的关联/授权机制；② 真正的关联校验器 `internal/server/bootstrap/quant_result_association.go` **已生产装配**于 `researchflow_execution_composition.go:286`，四 Stage 封闭规格表、Payload/Quality 双 Validator、`result_id` 精确比对、"正常无关联"与"证据不一致/读失败"分流且后者 fail-closed 上抛，单测与真实 MySQL guard 均有；③ 真正"零"的是 `researchflowQuantResultReader.Read`（`researchflow_result_identity.go:41-49`）与 `quantResultReader` 字段——组合根 `bootstrap.go:168 → composition:286-311` 构造完对象图后无任何 Stage/Worker/HTTP 读取，L3 集成测试亦零引用。故 2.2 精确含义为「生产授权读取行为未闭环」，不是「代码未写」；按规则 15 只做"接通+验收既有能力"，不得重复建设关联机制，也不得把孤儿包或"对象已装配"当作已完成。详见 `doc/quant/15`。用户已确认 D1–D6 全部按推荐项，本组不生成完整报告正文、不新建唯一 Owner 资源、不新增 HTTP 端点、不改契约状态；报告正文的 LLM Gateway / News `available_at` 外部阻塞如实保留。
-
-**2.2 实施与验收（2026-11-26）**：按 D1–D6 推荐项完成 A→D 分组施工。① B：`researchflow_execution_composition.go` 的 `quantResultRepository` 选取补入 `quantRiskStage.repository`（否则只含 risk 的 Run 无 GetResult 链），规格表覆盖断言补 Trend/Risk 及 schema ref 漂移断言，`stageOutputReader` 上提为 Quant/News 共用。② C：新增唯一领域入口 `readQuantResultForRun`，在既有 `TestQuantResearchMariaDBRedisL3` 函数体内贯通 `bootstrap → GetResult.Execute → VerifyResultAssociation → WithCurrentResultAccessPolicy → GetRecord`；真库断言覆盖引导态策略未发布、同 Run 四 Stage `result_id` 可读且 `quant_access_audit` 为 `allowed/result_released`、两个真实持久化 Run 的跨 Run 拒绝、无关联拒绝（allowed 审计 0 行）、四种伪造 RunRef 拒绝、活动读护栏内 revoke 不得线性化且撤销后读取拒绝。③ D：新增 News 侧窄端口 `RunEvidenceAssociationVerifier`、与 Quant 同构但独立的封闭规格表（只登记 `news.collect_feeds`，从 success source 的 `news_ids` 绑定 NewsID）、`researchflowNewsEvidenceReader`、组合根装配 `newsEvidenceReader`/`readNewsEvidenceForRun`；单测覆盖关联四类语义、完整性 fail-closed、读失败上抛、success-only 过滤、先验关联不触达 `GetEvidence`；L3 真库负例覆盖不含 News Evidence Stage 的 Run 与伪造 News RunRef。④ 8 处变异（C 组 4 处以 L3 为验真器、D 组 4 处以单测为验真器）全部 `FAILED_AS_EXPECTED` 后恢复；C4 两次 `UNEXPECTED_PASS` 按规则 12 归因为变异脚本选错 `FOR UPDATE` 行，改用精确 anchor 后失效，未改断言或无关模块。⑤ 最终本地验收：针对性单测 PASS、真库 L3 `--- PASS (7.07s)`、跨包回归 29 个包全绿、`git diff --check` PASS、`gofmt -l` 无输出；四个变异文件已恢复原文无 diff。**如实保留**：Evidence 真库正例因 News 未提供可验证 `available_at`（`research_news_mariadb_integration_test.go` 的 `successful_import_with_verified_available_at` 仍 `t.Skip`）而 OPEN，不伪造时间证据、不放宽 PIT；News 撤销/当前策略门禁由 News 内核既有 `FOR UPDATE` 与真库用例负责，D4-A 不改 News 内核。完整 CI（代码 SHA `edd955bf7a511d3616a00402d0c5e1d63f9a03c2`）：14 个 check run 全部 success——[Integration CI 45848500318](https://github.com/Kasign/stock_data_provider/actions/runs/45848500318)、[Required checks 45848500136](https://github.com/Kasign/stock_data_provider/actions/runs/45848500136)、[Go test suite 45848500266](https://github.com/Kasign/stock_data_provider/actions/runs/45848500266)、[Quant module validation 45848500209](https://github.com/Kasign/stock_data_provider/actions/runs/45848500209)；Integration CI 的 L3 步骤真实 `--- PASS: TestQuantResearchMariaDBRedisL3 (6.90s)`（脚本对 SKIP/no-tests 直接判失败）。CI 全绿不关闭 Evidence 真库正例这一 OPEN 边界。详见 `doc/quant/15` 第 12 节。下一步按依赖顺序为 2.3。
-
-## 5. 阶段 3 · WebUI 迁移
-
-| # | 任务 | 主责 | 状态 | 退出条件 / 可验证证据 |
-|---|---|---|---|---|
-| 3.1 | 任务创建/幂等重放/轮询/取消/历史/详情/报告导出改接 Run Create/Get/Cancel 契约 | WebUI | 已完成主流程（2026-11-28，提交 `605c57bb9` + `d3314eeab`，15/15 CI success） | `app.js` 创建/轮询/结果改走 `createQuantResearchRun`/`getQuantResearchRunView`/`getQuantResearchResultsView`；浏览器夹具证明无旧 Analysis 请求；完整报告导出仍受 RF-BLOCK-007 阻塞，不在本项范围 |
-| 3.2 | 清除 Task ID / Event Cursor / Analysis Base / 旧 RunResult 依赖 | WebUI | 已完成（2026-11-28，最终代码 SHA `b1e8ede82` 的 4/4 CI 全绿，含 required-checks/WebUI checks/WebUI browser smoke/Integration CI） | 已完成：取消事件分页、双 ID 回包收敛为 `run_ref`、Stage 投影不伪造事件/Attempt、降级结果禁止归档为完整报告；源码断言禁止旧 API helper 与 `/api/v1/analysis/**` 复活；`state.lastRunResult/taskAnalysisBase/suppressedHistoryTaskBase/requestAnalysisBase` → `state.runResult/runBase/suppressedHistoryRunBase/requestRunBase`；`stock-provider-webui.recent-analysis.v1` → `stock-provider-webui.recent-runs.v1`，本地记录字段 `analysis_base` → `baseRef`；`TASK_REFERENCE_KEY`（`stock-provider-webui.last-analysis-task.v1`）→ `RUN_REFERENCE_KEY`（`stock-provider-webui.last-run.v1`）；展示层 `.recent-analysis-*` DOM/CSS → `.recent-runs-*`，“最近分析”→“最近研究 Run”、“旧分析 API 地址”→“其他研究服务地址”；三波均有防复活断言与变异验证 |
-
-## 6. 阶段 4 · 删除与清表（一次性工作组，全部前置满足后执行）
-
-| # | 任务 | 主责 | 状态 | 退出条件 / 可验证证据 |
-|---|---|---|---|---|
-| 4.1 | 删 Root Analysis 生产链：Runner / TaskQueue / Worker / HTTP API / Collector / 旧路由 / 配置 / 测试夹具；保留通用认证、Health/Ready 与 `cmd/analysis-api` 启动入口 | Server | 已完成（2026-11-28，提交 `eb695a4ee`，16/16 CI success） | 删除目录与文件见本节“2026-11-28 回填”；`go build ./...`、`go test ./...`、`npm test` 561/561 通过；旧 Go 路径/旧命令引用扫描归零；`cmd/analysis-api`、Health/Ready、Owner Session、`DailyBarsV2Reader` 保留 |
-| 4.2 | 删独立 go-core + Python Bridge + Python API Client + 相关 CI/环境变量/容器配置 | Integration | 部分完成（2026-11-27 校准） | `go-core/`、`internal/adapters/pythonapi/`、`cmd/pythonapi-smoke/` 已不在仓库；剩 `python_bridge/`（当前含 `capabilities`/`schemas`/`tests`）仍被 `.github/workflows/data-quality-parity.yml` 引用（校验 `capabilities/market_data.py` 的字符串），须先决定该 workflow 是否保留，再决定删除范围；确认无外部调用方后按 8.4 第 3–6 项执行 |
-| 4.3 | 停服窗口清表 `analysis_runs` / `analysis_stage_events` / `analysis_snapshots` / `analysis_tasks` 与 `namespace='analysis'` 迁移记录；旧数据不迁移不兼容 | Integration | 未开始 | 表与 namespace 均不存在；外键/清理顺序确认 |
-| 4.4 | 文档清理：删旧服务部署/API/配置/排障说明，保留一份最终迁移记录（删除范围、无调用方证据、CI 验收） | Integration | 进行中（2026-11-28：回填两份联调治理文档；历史模块文档仍按记录日期保留） | 本轮已更新 `./WebUI旧Analysis到Researchflow迁移盘点.md` 与本文的当前口径；历史日期文档中的旧链事实保留作审计证据，不冒充当前状态。最终迁移记录待最终 SHA CI 结论后定稿 |
-
-## 7. 阶段 5 · 最终验收
-
-| # | 任务 | 主责 | 状态 | 退出条件 / 可验证证据 |
-|---|---|---|---|---|
-| 5.1 | 全仓旧路径/环境变量/容器名/工作流引用扫描归零 | Integration | 部分完成（2026-11-28：代码、Web API 客户端与 Makefile 引用归零；历史文档引用未批量改写） | 已扫描 Go/Web/工作流/Makefile：`cmd/demo`、`cmd/storage-check`、`internal/analysis/**`、`internal/platform/httpapi/**`、`internal/platform/taskqueue/**`、`internal/service/wiring.go`、`internal/server/marketdata/**` 均无生产代码引用；`web/src/api.js` 已无 `/api/v1/analysis/**` 与旧 helper；历史文档按日期保留，待最终迁移记录统一收口 |
-| 5.2 | Researchflow Run 全流程 + 授权报告读取 + WebUI 无旧请求 + Owner Session / Health / Ready 端到端 | Integration | 未开始（部署侧待用户按清单配置） | 真实流程验收通过；目前部署态 Researchflow 容量未启用、PIT 事实未预采集 |
-| 5.3 | 最终 SHA 完整 CI + 浏览器验收 + 部署冒烟 | Integration | 部分完成（最新代码 SHA `bd28dfc2d` 的 15/15 check run 全部 `completed/success`，含 required-checks、WebUI checks、Chromium 与各 Go 专项；此前 `ea14d356f`、`ad13fb30a`、`605c57bb9` 15/15、`eb695a4ee` 16/16、`1fd8222c5` 13/13 亦全 success；部署冒烟待用户配置后执行） | `required-checks` 聚合检查全项通过；check 数量随变更路径触发的专项子集变化，不以中途 CI 状态作为停工条件 |
-
-## 7.1 2026-11-28 回填：旧 Analysis 代码链删除工作组
-
-- **基线与边界**：开始与结束均在 `repair_all`，起始 HEAD / `origin/repair_all` 均为 `d3314eeabb7816260b2c9c615da7bfe78576e907`；未切分支、未合并、未 rebase、未强推、未重置历史。用户明确选择“前后端一起彻底删”，部署配置与数据问题按已交付清单由用户自行执行。
-- **删除前证据**：待删包当时全绿：`go test ./internal/analysis/... ./internal/service/... ./internal/platform/httpapi/... ./internal/platform/taskqueue/... ./internal/server/marketdata/... ./internal/adapters/storage/... ./cmd/demo/... ./cmd/storage-check/...` 全部 PASS；删除的是有明确退役决策的旧链，不是用删测试掩盖失败。
-- **服务端删除面**：`internal/analysis/**`、`internal/service/**`、`internal/platform/httpapi/**`、`internal/platform/taskqueue/**`、`internal/server/marketdata/**`、`internal/adapters/storage/errors.go`、`internal/adapters/storage/mysqlredis/store.go`、`internal/adapters/storage/mysqlredis/store_resources_test.go`、`cmd/demo/`、`cmd/storage-check/`；Makefile 移除 `demo` 与 `storage-check` 目标。
-- **配置面收敛**：`LoadHTTP(env)` 去掉 Analysis timeout 第二参数，写超时默认值改为固定 `25s`；`Process` 删除 `AnalysisTimeout/AnalysisWorkers/AnalysisMaxQueued`；`config_test.go` / `process_test.go` 改为验证新签名、默认写超时和 Researchflow 快照稳定性，并新增“旧 `ANALYSIS_*` 不再被读取”断言。未删断言、未放宽校验。
-- **存储适配收敛**：`mysqlredis.Config` 删除仅供旧 Store 使用的 `RedisKeyPrefix`/`RedisCacheTTL` 与 `LoadConfigFromEnv`/`RedisKey`；`OpenApplicationResources` 返回值收敛为 `(*Resources, error)`；删除无调用方的 `resources.Storage` 兼容别名，并把 `TestStorageCloseIsNilSafe` 改为直接覆盖 `Resources`。
-- **路由与组合根**：`newHTTPHandler` 删除 `legacy` 参数与 `/api/v1/analysis/**` 六条路由；根路径服务信息迁入 `internal/server/health/handler.go`；bootstrap 删除旧 Collector/Runner/TaskQueue/Worker/HTTP handler 与 `"analysis"` migration namespace；`bootstrap_test.go` 期望 namespace 同步为 8 项。
-- **前端与测试同步**：`web/tests/ui-contract.test.mjs` 不再读取已删除的 Go 源码，改为对照 `create-run-request-1.1.0`、`run-aggregate-response-1.0.0`、`result-read-response-1.1.0` 三个 Schema 与 Researchflow 适配器；新增/改写断言覆盖 `authorized_domain_results`、非完整报告标注、risk 无 payload、八种 Run 状态映射和 cancelled→failed。旧 `run-results.mjs` fixture 注释改为“仅用于归档报告导出与报告笔记”。
-- **语义注释清理**：`quant.risk`/`quant.signal` 中引用已删除文件的注释改为 fail-closed 语义说明；`bootstrap` 包注释改为“生产模块 Port 组合根”；`marketdata_module.go` 的默认指数解析注释去掉旧链指向；`internal/quant/risk/catalog.go` 的 Source 去掉已删除 `wiring.go` 路径。
-- **保留能力**：`internal/marketdata/app/port.go` 与 `internal/marketdata/application/reader.go` 的 `DailyBarsV2Reader` 未改动；`cmd/analysis-api` 启动入口、Owner Session/CSRF、Health/Ready、平台公共能力均保留。
-- **验证**：`gofmt -l` 关注目录无输出；`go build ./...` PASS；`go test ./...` PASS；`npm test` 561/561 PASS；`web/tests/ui-contract.test.mjs` 181/181 PASS；旧 Go 导入路径、旧命令、旧表名扫描在代码中归零。
-- **提交与 CI（回填）**：提交 `eb695a4eeb25ea21835462f95068ef3ee3036383`（`refactor(server): 删除旧 Analysis 生产链并收敛配置装配`）已推送 `repair_all`。按该精确 SHA 查询，16/16 check run 全部 `completed/success`：`required-checks` [46104699332](https://github.com/Kasign/stock_data_provider/actions/runs/46104699332)、[Full integration checks](https://github.com/Kasign/stock_data_provider/actions/runs/46104699341/job/140854728996)、[Test root Go module](https://github.com/Kasign/stock_data_provider/actions/runs/46104699325/job/140854729250)、[Validate WebUI source and container](https://github.com/Kasign/stock_data_provider/actions/runs/46104699331/job/140854728862)、[Chromium responsive layout checks](https://github.com/Kasign/stock_data_provider/actions/runs/46104699373/job/140854728850)，以及 Quant/Research/Researchflow/Notification/Market-data/Compose 各专项。部署冒烟仍需用户按清单配置后执行。
-- **文档回填提交的自身 CI**：提交 `1fd8222c588ca9f940e1572a784893d29cced6cf`（`docs(governance): 回填旧 Analysis 删除 CI 结论`）按精确 SHA 查询，13/13 check run 全部 `completed/success`（`required-checks`、`Full integration checks`、Test root Go module、Market-data/News/Research/Researchflow/Notification 专项与 Compose 检查）。该提交仅改文档，专项触发子集少于服务端代码提交。
-- **追加清理（前端 API 客户端）**：复核发现 `web/src/api.js` 仍保留 4 个仅供旧测试使用的 Analysis helper；本轮已删除 `createAnalysisTask`/`getAnalysisRun`/`getAnalysisTask`/`getAnalysisTaskEvents` 及 `/api/v1/analysis/**` 路径，相关通用错误/超时/取消覆盖改由 Researchflow helper 承接，并新增“旧 helper 与旧路径不得复活”源码契约断言。`npm test` 558/558、`npm run check` 与 12 个浏览器脚本通过。
-- **追加清理提交与 CI（回填）**：提交 `ad13fb30abb3f6714802b08c49aadbd3ff664bc0`（`refactor(webui): 删除遗留 Analysis API helper`）已推送 `repair_all`，回填时 HEAD 与 `origin/repair_all` 均指向该 SHA。按精确 SHA 查询，15/15 check run 全部 `completed/success`：`required-checks` [46106781247](https://github.com/Kasign/stock_data_provider/actions/runs/46106781247)、[Full integration checks](https://github.com/Kasign/stock_data_provider/actions/runs/46106781782)、[Test root Go module](https://github.com/Kasign/stock_data_provider/actions/runs/46106781108)、[Validate WebUI source and container](https://github.com/Kasign/stock_data_provider/actions/runs/46106781180)、[Chromium responsive layout checks](https://github.com/Kasign/stock_data_provider/actions/runs/46106781128)，以及 Market-data/News/Research/Researchflow/Notification 与 Compose 各专项；无 failure、无 pending。该轮未触发 Live provider probe 与 Quant module validation，故为 15 项而非此前服务端提交的 16 项。至此前后端旧 Analysis 请求入口与生产代码链的代码删除、CI 验收均已完成；部署侧配置、预采集、停服清表与冒烟仍为未完成项。
-
-## 7.2 2026-11-28 回填：WebUI 内部状态命名去 Analysis 化
-
-- **触发与边界**：旧 Analysis 生产链与 API 请求入口已归零后，复核发现本地内存状态仍沿用 `lastRunResult`、`taskAnalysisBase`、`suppressedHistoryTaskBase`、`requestAnalysisBase` 等旧命名。本组只改纯内部标识符，不改用户可见文案、CSS、DOM 选择器、`settings.analysisBase` 工作区契约、服务端字段 `analysis_base` 或 localStorage 键，属于零行为变化工作组。
-- **重命名映射**：`state.lastRunResult` → `state.runResult`；`state.taskAnalysisBase` → `state.runBase`；`state.suppressedHistoryTaskBase` → `state.suppressedHistoryRunBase`；`requestAnalysisBase` → `requestRunBase`；`buildTaskFlowSummaryViewModel({ lastRunResult })` → `{ runResult }`；`isOtherAnalysisBase(task, currentAnalysisBase)` → `isOtherRunBase(task, currentBaseRef)`；`removeRecentTaskReference(taskId, analysisBase)` → `(taskId, baseRef)`；局部 `analysisBase` 快照改为 `runBase`，`settings.analysisBase` 原样保留。
-- **证据与测试替换**：先由旧断言失败定位 16 处不一致（5 个源码契约测试组、2 个视图模型行为组），再同步替换断言中的标识符，未删除断言、未放宽校验。`ui-contract.test.mjs` 新增防复活断言，禁止 `lastRunResult/taskAnalysisBase/suppressedHistoryTaskBase/requestAnalysisBase/isOtherAnalysisBase/currentAnalysisBase` 与旧函数签名回到源码；变异把 `state.runResult` 改回旧名后该断言失败，恢复后通过。
-- **本地验证**：`npm test` 559/559 PASS；`npm run check` PASS；12 个 `*-browser.mjs` 全部 PASS；`git diff --check` PASS。临时安装的 Playwright/postcss 依赖与截图目录在提交前已清理，未改 `package.json`/lock。
-- **仍未完成**：旧单任务键 `TASK_REFERENCE_KEY`、用户可见文案/CSS 的 `.recent-analysis-*` 均属独立工作组；localStorage 键与记录字段已在 7.3 处理；部署侧配置、预采集、停服清表和冒烟仍待用户执行。
-- **提交与 CI（回填）**：提交 `ea14d356fee30e2f97b4f46f251daeb2a5a60cde`（`refactor(webui): 清理内部状态的旧 Analysis 命名`）已推送 `repair_all`。按精确 SHA 查询，15/15 check run 全部 `completed/success`：`required-checks` [46116811055](https://github.com/Kasign/stock_data_provider/actions/runs/46116811055)、[Full integration checks](https://github.com/Kasign/stock_data_provider/actions/runs/46116810985)、[Test root Go module](https://github.com/Kasign/stock_data_provider/actions/runs/46116811007)、[WebUI checks](https://github.com/Kasign/stock_data_provider/actions/runs/46116811004)、[Chromium responsive layout checks](https://github.com/Kasign/stock_data_provider/actions/runs/46116811048)，以及 Market-data/News/Research/Researchflow/Notification 与 Compose 各专项；无 failure、无 pending。本轮首行代码提交尚未取得自身 CI 前保持 `not_run`，现按实际 SHA 结果回填。
-
-## 7.3 2026-11-28 回填：最近任务本地存储去 Analysis 化
-
-- **触发与边界**：第一波只改内存标识符后，最近任务 localStorage 键与记录字段仍是旧命名。本组只改 WebUI 本地数据形状：`RECENT_TASKS_KEY` 与最近任务记录字段；不改服务端 Schema、不改 `settings.analysisBase` 工作区连接字段、不改用户可见文案/CSS/DOM、不删除 `TASK_REFERENCE_KEY` 的兼容迁移链。
-- **改动映射**：`stock-provider-webui.recent-analysis.v1` → `stock-provider-webui.recent-runs.v1`；记录字段 `analysis_base` → `baseRef`，覆盖 `recent-tasks.js`、`app.js`（创建/比较/移除/工作区导入导出）、`recent-task-view.js`、`watchlist-tracking-view-model.js` 及全部相关测试与浏览器夹具。`removeRecentTask` 第四参数改为 `baseRef`，身份函数注释改为 Run base 引用；按规则 16 不做旧 key/旧字段兼容读取。
-- **测试同步**：8 个旧断言先失败（5 个最近任务行为组、2 个源码契约组、1 个自选卡片行为组），随后同步替换字段名与键名，未删断言、未放宽校验。防复活断言扩展到 `analysis_base`、`recent-analysis.v1` 与 `RECENT_TASKS_KEY` 新值；变异把键改回旧名后断言失败，恢复后通过。
-- **本地验证**：`npm test` 559/559 PASS；`npm run check` PASS；12 个 `*-browser.mjs` 全 PASS（含 `run-flow-browser.mjs`、`run-flow-outcomes-browser.mjs` 与 `browser-smoke.mjs` 的本地存储写入失败场景）；`git diff --check` PASS。临时 Playwright/postcss 依赖与截图已清理，包清单未改。
-- **仍未完成**：`TASK_REFERENCE_KEY`（`stock-provider-webui.last-analysis-task.v1`）及其迁移分支、`.recent-analysis-*` CSS 与“旧分析 API 地址”文案仍是独立工作组；部署侧配置、预采集、停服清表和冒烟仍待用户执行。
-- **提交与 CI（回填）**：提交 `bd28dfc2d154c74b479c344d97310d93bf76f47d`（`refactor(webui): 迁移最近任务本地存储命名`）已推送 `repair_all`。按精确 SHA 查询，15/15 check run 全部 `completed/success`：`required-checks` [46117557928](https://github.com/Kasign/stock_data_provider/actions/runs/46117557928)、[Full integration checks](https://github.com/Kasign/stock_data_provider/actions/runs/46117557984)、[Test root Go module](https://github.com/Kasign/stock_data_provider/actions/runs/46117557978)、[WebUI checks](https://github.com/Kasign/stock_data_provider/actions/runs/46117557903)、[Chromium responsive layout checks](https://github.com/Kasign/stock_data_provider/actions/runs/46117557923)，以及各模块与 Compose 专项；无 failure、无 pending。至此 WebUI 旧 Analysis 请求链、内部状态与本地存储命名均取得对应 SHA 的 CI 结论；`TASK_REFERENCE_KEY`、CSS/文案与部署侧事项仍未完成。
-
-## 7.4 2026-11-28 回填：活动 Run 引用键与展示层去 Analysis 化（代码侧收口）
-
-- **触发与边界**：7.3 之后 WebUI 只剩本地单任务引用键与展示层命名仍带 Analysis 字样。本组只改 WebUI 本地键名、DOM/CSS 类名与用户可见文案；不改服务端契约、不改 `settings.analysisBase` 工作区连接字段、不改交互行为，也不重建历史数据。
-- **改动映射**：`TASK_REFERENCE_KEY`（`stock-provider-webui.last-analysis-task.v1`）→ `RUN_REFERENCE_KEY`（`stock-provider-webui.last-run.v1`），并把“legacy single-task reference 迁移”注释改为当前幂等语义；`recent-analysis-*` DOM id / CSS class → `recent-runs-*`（`index.html`、`styles.css`、`app.js`、`recent-task-view.js` 及测试/浏览器夹具）；文案“最近分析”→“最近研究 Run”、“旧分析 API 地址”→“其他研究服务地址”、“分析 API 地址”→“研究 API 地址”、“完成一次分析后”→“完成一次研究后”。
-- **测试同步**：先新增两条防复活断言并确认红（活动 Run 键、展示层 DOM/CSS/文案），再改实现，随后同步逐字源码断言与行为断言。批量替换曾误伤断言中的旧词字面量，已改用 Unicode 转义保存旧词以维持断言有效。未删断言、未放宽校验。两次变异验证（键回退旧名、DOM class 回退 `recent-analysis-panel`）均被断言捕获，恢复后通过。
-- **本地验证**：`npm test` 561/561 PASS；`npm run check` PASS；12 个 `*-browser.mjs` 全 PASS；`git diff --check` PASS。临时依赖与截图已清理。
-- **提交与 CI（回填）**：提交 `b1e8ede82890d956af6f26d78be4f7ad5a9d1c07`（`refactor(webui): 清理活动 Run 引用与展示层旧 Analysis 命名`）已推送 `repair_all`。按精确 SHA 查询，4/4 check run 全部 `completed/success`：`required-checks` [46119296163](https://github.com/Kasign/stock_data_provider/actions/runs/46119296163)、[WebUI checks](https://github.com/Kasign/stock_data_provider/actions/runs/46119296134)、[WebUI browser smoke](https://github.com/Kasign/stock_data_provider/actions/runs/46119296123)、[Integration CI](https://github.com/Kasign/stock_data_provider/actions/runs/46119296118)；无 failure、无 pending。WebUI-only 改动不触发 Go/Quant 专项，故为 4 项而非此前的 15 项，不是漏跑。
-- **代码侧结论**：旧 Analysis 请求入口、服务端生产链、内部命名、本地存储与展示层命名均已收口。剩余全部为部署侧事项。
-
-## 7.5 2026-11-28 回填：部署操作清单按源码取证修正
-
-- **依据**：对部署机细节做只读核查，发现原操作清单有 5 处会直接导致用户配错：Owner 登录无 CLI/默认口令，身份固定 `owner`，首次走「设置 → 安全与备份」的 `POST /api/v1/owner/setup`；`OWNER_SESSION_ENABLED` 由 `docker-compose.yml:12` 硬编码 true，写进 `.env` 无效；Researchflow 没有列表路由，登录态应用 `GET /api/v1/owner/session` 判断；预采集只依赖 MariaDB，不依赖 Redis/Provider Key，但需 server 先完成 Migration；`.env.example:376` 的 `PLATFORM_SERVICE_CREDENTIALS` 是裸 JSON、不加外层引号。
-- **关键陷阱**：当前部署为 HTTP（SSH 转发 8093），`docker-compose.yml:16` 默认 `OWNER_SESSION_COOKIE_SECURE=true` 且 Cookie 名默认 `__Secure-owner_session`，浏览器在 HTTP 下会拒绝该 Cookie，表现为登录成功但一刷新掉线。清单已补充 HTTP 场景必须设 `OWNER_SESSION_COOKIE_SECURE=false` 与 `OWNER_SESSION_COOKIE_NAME=owner_session`（与 `.env.example:459/461` 一致），HTTPS 反向代理场景保持默认。
-- **交易日修正**：原清单预采集示例使用 `2026-11-28`，该日为周六；已改为最近已收盘交易日 `2026-11-27`（周五），并明确周末/节假日 Run 会被 risk Stage 门禁拒绝。
-- **文档范围**：`./Researchflow部署启用与数据预采集操作清单.md` 已重写为逐步 runbook，含四个地址/路径、目录定位、镜像版本确认、两个独立 token、`.env` 整块配置、路由 401 判定、Owner 首次登录、预采集前置、端到端验收、停服清表与排错。
-
-## 8. 执行口径
-
-1. 每组工作开始前核对分支与 HEAD，读取涉及模块文档/卡点/契约；先证实问题再改，控制在一个逻辑问题及其必要上下游。
-2. 先补或确认能暴露问题的测试，再改实现；不删断言、不放宽校验、不跳过失败、不造数据。
-3. 每组完成后更新对应模块文档、卡点和本清单状态，执行针对性测试；按中文 Conventional Commits 提交，提交前后核对 diff 与 SHA。
-4. CI 状态在无对应 SHA 结论时记 `not_run`，不得标记完整验收。按约定不等待中途 CI，迁移与清理完成后统一检查。
-5. 不切分支、不合并其他分支、不 rebase、不强推、不重置历史。
-6. 阶段 1 未闭环时不删除旧 Runner 的因子/策略/风险路径，不以 SMA20 单 Stage 代替完整研究流程。
+- 跨模块当前状态、任务顺序和验收口径：[RepairAll 跨模块修复计划与进度](./RepairAll跨模块修复计划与进度.md)
+- WebUI/Server 退役结果与调用边界：[WebUI 旧 Analysis API → Researchflow 迁移盘点](./WebUI旧Analysis到Researchflow迁移盘点.md)
+- 部署启用、PIT 预采集和冒烟步骤：[Researchflow 部署启用与数据预采集操作清单](./Researchflow部署启用与数据预采集操作清单.md)
+- 外部 HTTP 契约：[SRV-CTR-001 Researchflow HTTP API](../../../server/contracts/SRV-CTR-001-researchflow-http-api.md)
