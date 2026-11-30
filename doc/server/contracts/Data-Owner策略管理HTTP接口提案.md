@@ -7,7 +7,7 @@
 - 生产方：Root Server（Owner Session HTTP Handler、路由、依赖装配）
 - 领域 Owner：Data（策略模型、校验、版本 CAS、发布审计）
 - 消费方：WebUI Owner 管理页面；不供 Quant/Researchflow 作为数据读取 API 使用
-- 依赖：SRV-CTR-002 1.1.0、PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003、GOV-CTR-003、GOV-CTR-004、GOV-CTR-006
+- 依赖：SRV-CTR-002 1.2.0（freeze-ready）、PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003、GOV-CTR-003、GOV-CTR-004、GOV-CTR-006
 
 ## 1. 设计目标与边界
 
@@ -15,21 +15,21 @@
 
 URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner 所有，也不意味着 Owner Session 自动获得 Data 读取权限。Owner Session 只证明浏览器 Owner 身份；Data Application 继续独立验证可信 Principal、策略内容和 CAS。
 
-本提案首版只管理：
+本提案最初评审版本只管理：
 - policy_type=data_access
 - policy_ref=dailybars-v2-access
 - Policy Schema 1.0.0
 
 不管理 Provider 凭据、Snapshot 内容、AuthorizationRef、授权决策记录或其他 Data 资源。Quant/Researchflow 读取数据仍必须走 Data Application 的授权读取边界，不得调用本管理 API。
 
-## 2. HTTP 路由
+## 2. 初版 HTTP 路由（历史基础范围）
 
 | 方法 | 路径 | 成功状态 | 用途 | 身份 |
 |---|---|---:|---|---|
 | GET | /api/v1/owner/data/daily-bars-access-policy | 200 | 读取当前已发布策略 | owner_session |
 | POST | /api/v1/owner/data/daily-bars-access-policy/versions | 201 | 创建并发布新的不可变策略版本 | owner_session |
 
-采用 POST /versions，而不是 PUT 当前策略资源：每次发布都会新增不可变版本并 CAS 推进 current pointer；历史版本 ID 永不复用。该操作不是幂等替换，POST 语义更准确。
+采用 POST /versions，而不是 PUT 当前策略资源：每次发布都会新增不可变版本并 CAS 推进 current pointer；历史版本 ID 永不复用。该操作不是幂等替换，POST 语义更准确。2026-11-30 增加的 Security Status Facts 与 Order Book Facts 路由见第 12 节；第 2 节只保留最初 DailyBars 路由，不代表当前代码只有这一类路由。
 
 不提供 DELETE、历史版本覆盖、历史版本重新激活、独立撤销路由或直接修改 current pointer 的接口。撤销是一次普通版本发布，其 Policy.status 设置为 revoked。
 
