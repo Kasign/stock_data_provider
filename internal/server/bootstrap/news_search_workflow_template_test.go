@@ -94,10 +94,10 @@ func TestBuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *tes
 	}
 	broken := *stage
 	broken.registry = nil
-	if _, err := buildNewsSearchWorkflowTemplate(&broken, policies); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(&broken, policies, testNewsSearchParameterSchemas(t), researchflowApplicabilityEvaluator{}); err == nil {
 		t.Fatal("missing Output Registry was accepted")
 	}
-	if _, err := buildNewsSearchWorkflowTemplate(stage, nil); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(stage, nil, testNewsSearchParameterSchemas(t), researchflowApplicabilityEvaluator{}); err == nil {
 		t.Fatal("missing ResourcePolicy Registry was accepted")
 	}
 	if _, err := buildNewsSearchWorkflowTemplate(stage, policies, nil, researchflowApplicabilityEvaluator{}); err == nil {
