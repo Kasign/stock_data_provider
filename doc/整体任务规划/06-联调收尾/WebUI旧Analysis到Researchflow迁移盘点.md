@@ -50,7 +50,7 @@ Researchflow Application / Worker
 
 ## 4. API 与结果语义
 
-当前对外 API 由 [SRV-CTR-001](../../../server/contracts/SRV-CTR-001-researchflow-http-api.md) 定义，核心操作为：
+当前对外 API 由 [SRV-CTR-001](../../server/contracts/SRV-CTR-001-researchflow-http-api.md) 定义，核心操作为：
 
 - 创建 Run：`POST /api/v1/researchflow/runs`
 - 查询 Run：`GET /api/v1/researchflow/runs/{run_ref}`
