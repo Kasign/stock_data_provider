@@ -113,3 +113,20 @@
 
 
 - 本轮链接抽查：本轮修改的 7 份文档共检查相对链接 42 处；指向文件/目录的目标均存在。目录链接在 GitHub Tree 中以目录节点核验。全仓 276 份 Markdown 的反向引用与语义冲突审计尚未完成。
+
+
+### 2026-11-30 文档治理续作（四）：Server / Researchflow
+
+- 工作分支：`repair_all`；开始前核对 HEAD 为 `c2357c1001dff868ea0c75669d8553a9d9dd0a72`，本轮未切换分支。
+- 真实边界核验：`internal/server/bootstrap/router.go` 注册 Researchflow HTTP Handler；`internal/server/bootstrap/researchflow_http.go` 实现 HTTP 认证和传输投影；`internal/researchflow/**` 负责内部 Run/Stage/Attempt Application。确认 Researchflow 不独立暴露 HTTP API，Server 是唯一 HTTP 宿主。
+- README 修正：
+  - Server README 将模块总规划与当前状态文档职责分开，移除重复的 SRV-008 索引，并明确联调阶段分支规则以根目录 AGENTS.md 为准。
+  - Researchflow README 移除“模块总规划是唯一总体任务状态权威”的冲突表述，明确当前状态文件是实现状态唯一入口。
+- 契约修正：SRV-CTR-001 原第 1 节只列三条基础 Run 路由，未把第 9.2 节新增的结果读取路由纳入整体描述；现明确基础三条与条件注册的 additive 结果读取路由关系。请求 Schema 1.1.0 和模板参数 Schema 的适用范围同步澄清；结果读取只描述当前代码实际装配的 Quant 授权读取链，不再把 News GetEvidence 写成已装配能力。
+- 直接删除确认过期/重复文件：
+  - Server、Researchflow 各两份 2026-11-30 当前状态/模块规划历史快照；这些快照记录旧时间、旧 SHA 和旧状态，与现行唯一状态文件重复。
+  - 已被正式 SRV-CTR-001 契约取代的早期最小 HTTP API 提案。
+  - 已完整迁入 FLOW 编号历史记录的 Researchflow 旧任务拆分兼容索引。
+- 保留仍具历史审计价值的按 FLOW 编号任务记录、Server 子任务执行记录、契约 Schema/Golden 和实施设计文档；没有把机器契约或有效验收证据当作普通重复文档删除。
+- 本轮变更仅涉及 Markdown 文档；未修改 Go 代码、Schema、Golden 或业务契约字段。完整 CI 未运行，验收状态为 `not_run`。
+- 本轮后续仍需继续审计 Server/Researchflow 专项设计文档与全仓反向引用；不能把本轮局部清理描述为全仓文档审计完成。
