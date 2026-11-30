@@ -310,7 +310,7 @@
 - Researchflow Stage Output 实施记录曾保留“当前没有任何业务 Entry”的早期状态，已更新为当前 6 组 Registry：News Search 1.0.0、SMA20 1.1.0、News Feed 1.2.0、Factor 1.3.0、Trend 1.4.0、Risk 1.9.0。
 - Risk 文档原先把 RiskDecision 直接称为 Run 硬门禁结果。已核对 `quant.risk` Template 的 `RequiresHardRiskGate=false` 与 Server HardRiskGateRegistry 未启用事实；现行文档统一区分 RiskDecision 领域判断与 Run 级 `gate_type=hard_risk` 门禁，明确当前 Run 级门禁尚未启用。
 - LLM 文档曾称 Server 尚未构造 Provider Adapter；已核对 `researchflow_execution_composition.go`，Server 已完成配置/Secret/DestinationPolicy/ResponsesAdapter 构造并保存到 Execution Composition，真正缺口是 Researchflow 尚无 ModelRequest/Generate 调用点。同步更新 LLM、Server 和跨模块卡点文档。
-- SRV-CTR-002 实际版本为 1.2.0，PLAT-002 曾登记为 1.1.0；已对齐登记簿。PLAT-002 共 50 项状态统计也已重新计算并修正：38 frozen、8 deferred、2 not_applicable、1 retired、1 freeze-ready。
+- SRV-CTR-002 实际版本为 1.2.0，PLAT-002 曾登记为 1.1.0；已对齐登记簿。PLAT-002 统计曾把第 3 节 deferred 重入索引重复计入，后续已按第 2 节总表纠正为 46 条记录（45 项有效、1 项 retired），最终状态统计见本文件后续补充记录。
 - Quant 阶段 2.2/2.3 影响分析中保留的“零生产调用”“仅三条 Run 路由”“旧 Analysis API 仍存在”等表述属于当时调查原貌，已在文首明确标注历史 SHA/日期范围，并从 Quant 当前设计索引移入“历史影响分析”栏目；修复其对迁移盘点和主控文档的错误相对引用。
 - 本轮还修正 Quant 卡点中已删除的 Risk Stage 设计文档链接，改指向现行 Risk 可交易性规则与 Run 级硬门禁边界文档。
 - 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时契约。D0 继续 IN_PROGRESS；完整反向引用与全仓剩余专项文档核对尚未结束，所有架构代码整改保持暂停。
