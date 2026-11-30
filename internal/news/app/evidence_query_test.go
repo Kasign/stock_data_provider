@@ -15,8 +15,8 @@ func validEvidenceListRequest(now time.Time) ListEvidenceRequest {
 		RequestedContentLevel: EvidenceContentSummary,
 		SystemAsOf:            now.Add(-time.Minute),
 		Filters: &EvidenceQueryFilters{
-			NewsIDs:          []string{"news-1"},
-			SourceRefs:       []string{"source-1"},
+			NewsIDs:    []string{"news-1"},
+			SourceRefs: []string{"source-1"},
 		},
 		PageSize: 20,
 	}
