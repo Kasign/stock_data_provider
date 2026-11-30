@@ -5,8 +5,8 @@ import (
 	"context"
 	"database/sql"
 
-	"example.com/stock-analysis-flow/internal/quant/storage"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+	"example.com/stock-analysis-flow/internal/quant/storage"
 )
 
 const MigrationNamespace = storage.MigrationNamespace
