@@ -1,3 +1,5 @@
+> **历史 L2 验收快照（2026-11-12）**：本文记录当时 `feat/notification` 分支的 CI SHA、Fake/Fixture 测试矩阵和 L2 验收边界。其 HEAD、CI Run 与“当前尚未执行”结论不代表 `repair_all` 当前代码或当前 CI；最新实现状态以 [Notification 当前状态](./当前任务状态和进度.md) 为准，真实 MariaDB/Worker/生产渠道验收以当前依赖卡点为准。
+
 # Notification 契约 Fixture 与状态迁移验收清单
 
 - 归属：NTF-001/002/003/004/005/006
