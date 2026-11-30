@@ -1,7 +1,7 @@
 # Quant / Research 公开 DTO 字段级契约
 
 - 所属治理任务：GOV-004
-- 状态：字段级设计与项目统一决议输入；当前各契约状态以 `doc/整体任务规划/跨模块契约目录与冻结状态.md` 为准。本文件不是已实现代码，也不是冻结 Schema。
+- 状态：字段级设计与项目统一决议输入；当前各契约状态以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 为准。本文件不是已实现代码，也不是冻结 Schema。
 - 历史规划归属：`feat/design_doc`；Quant/Research 领域实现分别归对应模块。当前联调阶段的修改分支和提交规则以根目录 `AGENTS.md` 为准。
 - 目标：跨模块只传稳定 Application DTO 和不透明引用，不暴露 Domain、Repository、Adapter 类型。
 
@@ -878,7 +878,7 @@ available_at=null 表示没有可验证的外部可获得时间，不得用 publ
 | CONTRACT-004（历史别名） | 不透明 AuthorizationRef 与来源 Owner 当前复核 | GOV-CTR-006 Schema/Golden 与 Principal/Resource 映射已建立；DATA-CTR-008/NEWS-CTR-002/QNT-CTR-005/RSC-CTR-001 的 Scope、签发与当前授权复核测试仍 pending_evidence |
 | CONTRACT-005（历史别名） | Run 唯一固定 system_as_of | 项目决议已接受；FLOW-CTR-003 待 Adapter Golden |
 
-**历史说明：本表最初是规划侧建议，不再要求虚构具体 Owner 签字。当前统一决议与状态以 `doc/整体任务规划/跨模块契约目录与冻结状态.md` 为准；项目决议已接受不等于 Schema/Golden/Contract Test 已通过。**
+**历史说明：本表最初是规划侧建议，不再要求虚构具体 Owner 签字。当前统一决议与状态以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 和 `doc/contract/decisions/` 为准；项目决议已接受不等于 Schema/Golden/Contract Test 已通过。**
 
 ## 13. 五模块交叉契约映射补充（2026-11-06）
 
