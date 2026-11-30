@@ -59,7 +59,11 @@ func New(cfg Config) (*Client, error) {
 	if cfg.Dialer == nil {
 		cfg.Dialer = &net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: defaultKeepAlive}
 	}
-	return &Client{resolver: cfg.Resolver, dialer: cfg.Dialer, timeout: cfg.DialTimeout}, nil
+	return &Client{
+		resolver: cfg.Resolver,
+		dialer:   cfg.Dialer,
+		timeout:  cfg.DialTimeout,
+	}, nil
 }
 
 func (c *Client) Bind(policy DestinationPolicy) (*BoundDialer, error) {
@@ -157,13 +161,13 @@ func normalizeAddress(raw string) (string, error) {
 }
 
 func validHost(host string) bool {
-	if host == "" {
+	if host == "" || strings.ContainsAny(host, "%/\\") {
 		return false
 	}
 	if ip, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
 		return ip.IsValid()
 	}
-	if len(host) > 253 || strings.ContainsAny(host, "%/\\") {
+	if len(host) > 253 {
 		return false
 	}
 	for _, label := range strings.Split(strings.TrimSuffix(strings.ToLower(host), "."), ".") {

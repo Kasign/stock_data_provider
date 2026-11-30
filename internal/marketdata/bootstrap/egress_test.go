@@ -381,18 +381,28 @@ func TestMarketDataProviderActiveRequiresEnabledCapability(t *testing.T) {
 	cfg := config.Config{
 		ProviderPriority: []string{"eastmoney", "sina", "tencent"},
 		ProviderSettings: map[string]config.ProviderSettings{
-			"eastmoney": {Enabled: true}, "sina": {Enabled: true, Quote: true}, "tencent": {Enabled: false, Quote: true},
+			"eastmoney": {Enabled: true},
+			"sina":      {Enabled: true, Quote: true},
+			"tencent":   {Enabled: false, Quote: true},
 		},
 	}
-	if marketDataProviderActive(cfg, "eastmoney") { t.Fatal("provider without a capability must not bind egress") }
-	if !marketDataProviderActive(cfg, "sina") { t.Fatal("enabled quote provider must bind egress") }
-	if marketDataProviderActive(cfg, "tencent") { t.Fatal("disabled provider must not bind egress") }
+	if marketDataProviderActive(cfg, "eastmoney") {
+		t.Fatal("provider without a capability must not bind egress")
+	}
+	if !marketDataProviderActive(cfg, "sina") {
+		t.Fatal("enabled quote provider must bind egress")
+	}
+	if marketDataProviderActive(cfg, "tencent") {
+		t.Fatal("disabled provider must not bind egress")
+	}
 }
 
 func TestConfigureEgressDependenciesUsesGenericRootBinders(t *testing.T) {
 	cfg := config.Config{
 		ProviderPriority: []string{"tushare"},
-		ProviderSettings: map[string]config.ProviderSettings{"tushare": {Enabled: true, DailyBars: true}},
+		ProviderSettings: map[string]config.ProviderSettings{
+			"tushare": {Enabled: true, DailyBars: true},
+		},
 		TushareAPIURL: "https://api.example.test/v1",
 	}
 	var boundURL, dependency string

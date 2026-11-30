@@ -13,8 +13,8 @@ import (
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	platformtcpclient "example.com/stock-analysis-flow/internal/platform/tcpclient"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+	platformtcpclient "example.com/stock-analysis-flow/internal/platform/tcpclient"
 )
 
 // Resources contains shared Platform clients owned by the Root Server.
@@ -62,7 +62,7 @@ func (r *Resources) BindTCPDestinations(addresses []string) (platformtcpclient.D
 		return nil, errors.New("shared Platform TCP Client is not configured")
 	}
 	bound, err := r.TCPClient.Bind(platformtcpclient.DestinationPolicy{
-		Dependency: "server.tcp",
+		Dependency:       "server.tcp",
 		AllowedAddresses: addresses,
 	})
 	if err != nil {

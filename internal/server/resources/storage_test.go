@@ -162,12 +162,20 @@ func TestClosePartialResourcesContinuesAfterCleanupError(t *testing.T) {
 
 func TestResourcesBindTCPDestinationsUsesSharedClient(t *testing.T) {
 	client, err := platformtcpclient.New(platformtcpclient.Config{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	resources := &Resources{TCPClient: client}
 	bound, err := resources.BindTCPDestinations([]string{"example.com:7709"})
-	if err != nil { t.Fatalf("BindTCPDestinations() error = %v", err) }
-	if bound == nil { t.Fatal("BindTCPDestinations() returned nil dialer") }
-	if err := resources.Close(); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatalf("BindTCPDestinations() error = %v", err)
+	}
+	if bound == nil {
+		t.Fatal("BindTCPDestinations() returned nil dialer")
+	}
+	if err := resources.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := resources.BindTCPDestinations([]string{"example.com:7709"}); err == nil {
 		t.Fatal("BindTCPDestinations() after Close() error = nil")
 	}

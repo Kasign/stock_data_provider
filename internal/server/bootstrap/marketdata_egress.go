@@ -26,21 +26,32 @@ func newMarketDataDependencies(shared *resources.Resources) (marketdatabootstrap
 				return nil, fmt.Errorf("invalid Market Data endpoint for %s", dependency)
 			}
 			port := uint16(443)
-			if u.Scheme == "http" { port = 80 }
+			if u.Scheme == "http" {
+				port = 80
+			}
 			if explicit := u.Port(); explicit != "" {
 				parsed, parseErr := strconv.ParseUint(explicit, 10, 16)
-				if parseErr != nil || parsed == 0 { return nil, fmt.Errorf("invalid Market Data endpoint port for %s", dependency) }
+				if parseErr != nil || parsed == 0 {
+					return nil, fmt.Errorf("invalid Market Data endpoint port for %s", dependency)
+				}
 				port = uint16(parsed)
 			}
 			return shared.BindHTTPDestination(platformhttpclient.DestinationPolicy{
-				Dependency: dependency, AllowedHosts: []string{strings.ToLower(u.Hostname())},
-				AllowedPorts: []uint16{port}, AllowHTTP: u.Scheme == "http",
-				AllowRedirects: false, Idempotent: true,
+				Dependency: dependency,
+				AllowedHosts: []string{
+					strings.ToLower(u.Hostname()),
+				},
+				AllowedPorts:   []uint16{port},
+				AllowHTTP:      u.Scheme == "http",
+				AllowRedirects: false,
+				Idempotent:     true,
 			})
 		},
 		BindTCPDestinations: func(addresses []string) (marketdatatransport.DialContextFunc, error) {
 			bound, err := shared.BindTCPDestinations(addresses)
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			return marketdatatransport.DialContextFunc(bound), nil
 		},
 	}, nil

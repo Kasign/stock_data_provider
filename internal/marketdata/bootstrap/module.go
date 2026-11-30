@@ -139,8 +139,12 @@ type Module struct {
 // Store/Cache 由调用方持有；Module 只拥有并关闭自身创建的 BaoStock 客户端。
 func New(cfg config.Config, deps Dependencies) (*Module, error) {
 	if deps.RequireEgressDependencies {
-		if err := configureEgressDependencies(cfg, &deps); err != nil { return nil, err }
-		if err := validateEgressDependencies(cfg, deps); err != nil { return nil, err }
+		if err := configureEgressDependencies(cfg, &deps); err != nil {
+			return nil, err
+		}
+		if err := validateEgressDependencies(cfg, deps); err != nil {
+			return nil, err
+		}
 	}
 	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.Store == nil {
 		return nil, errors.New("MariaDB is configured but Store was not injected")
