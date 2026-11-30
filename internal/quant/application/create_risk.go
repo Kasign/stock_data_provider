@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/markettime"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/risk"
@@ -285,7 +285,10 @@ func validateRiskOrderBookBinding(
 	if parseErr != nil {
 		return fmt.Errorf("%w: order-book observed_at is not canonical", ErrInvalidRiskSnapshot)
 	}
-	location := markettime.Location()
+	location, locationErr := platformtime.LoadLocation("Asia/Shanghai")
+	if locationErr != nil {
+		return fmt.Errorf("%w: load A-share market timezone: %v", ErrInvalidRiskSnapshot, locationErr)
+	}
 	tradeDay, err := time.ParseInLocation("2006-01-02", parameters.TradeDate, location)
 	if err != nil {
 		return fmt.Errorf("%w: trade_date is not an ISO date", ErrInvalidRiskSnapshot)
