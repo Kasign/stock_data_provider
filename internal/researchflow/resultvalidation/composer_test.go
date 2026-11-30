@@ -478,7 +478,6 @@ func TestComposeResultRejectsIncompleteLLMResponseIdentity(t *testing.T) {
 	}
 }
 
-
 // TestResultCompositionInputHasNoStandaloneRiskDecision proves the composition
 // API cannot accept a second, unbound risk source beside Quant risk Envelopes.
 func TestResultCompositionInputHasNoStandaloneRiskDecision(t *testing.T) {
