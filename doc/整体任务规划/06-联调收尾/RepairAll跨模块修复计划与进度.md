@@ -154,3 +154,12 @@
 - WebUI 12 个平级一级 Tab、Server 唯一 HTTP 宿主、Researchflow 内部编排、Data 与 Root Server 同进程、旧 Analysis 业务链退役等现行边界已在对应模块文档统一。
 - 本轮只修改 Markdown；未修改 Go/JS、数据库 Migration、Schema、Golden、API 运行时实现或业务数据。Required checks 必须按最终文档提交的精确 SHA 单独核验；文档检查不替代真实 Provider、MariaDB 部署、Gateway、通知渠道和生产 E2E 验收。
 - 补充修正：根目录 README 的三个失效文档入口改为当前有效路径；PLAT-002 登记簿将维护分支更新为 `repair_all`，并将 DATA-CTR-003 引用改为当前 Data Provider 架构文档；Data/Server/Researchflow 当前状态文件删除过期的文档提交 SHA 与旧 CI 快照。
+
+### 2026-11-30 文档治理补充：旧 Analysis 退役文档状态冲突清理
+
+- 按根目录 `AGENTS.md`，在 `repair_all` 当前 HEAD `1648cf1b7f186dfdc8100b98509c7023a1a1af98` 开始本组；未切换分支。
+- 复核真实代码：当前树不存在 `internal/analysis/**`、`internal/service/**`、`internal/platform/taskqueue/**`；`internal/server/bootstrap/router.go` 不再注册旧 Analysis 路由；`cmd/analysis-api/main.go` 仍调用 `bootstrap.Run`，因此必须保留为 Root Server 入口。
+- 发现并修正旧 Analysis 退役清单中仍标记“阶段 1 当前卡点”、阶段 4 代码删除未完成、旧因子/策略/风险链仍需替换等与当前代码相矛盾的旧判断；删除重复的历史施工流水和过期阶段表。
+- 将 WebUI 迁移盘点改为最终迁移结果与调用边界，清除迁移前“旧 API 仍在调用/旧路由仍注册/旧 Collector 仍存在”等过时现状描述。
+- 保留部署数据库清理、真实 PIT、目标环境冒烟和完整报告能力等仍真实存在的未完成事项；明确代码退役不等于部署验收完成。
+- 本组只修改 Markdown；不修改 Go/JS、Migration、Schema、Golden 或运行时契约。链接和最终 diff 在提交前复核；本组 CI 状态按最终提交 SHA 查询，未查询前为 `not_run`。
