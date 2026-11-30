@@ -25,11 +25,10 @@ type researchNewsComposition struct {
 	research   *researchapplication.Service
 	importer   *researchnews.Importer
 	authorizer *researchnews.Authorizer
-	evidence   researchapplication.EvidenceRepository
 }
 
-// newResearchNewsComposition 在 Server 组合边界装配 News PIT 查询、当前授权复核、
-// Research 持久化服务以及既有 News Adapter。所有 Repository 共用 Server 持有的 DB。
+// newResearchNewsComposition 在 Server 组合边界装配 News PIT 查询、跨模块授权适配和 Importer；
+// Research Repository 与 Application Service 由 Research Bootstrap 创建。
 func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.Repository, cfg newsconfig.Config) (*researchNewsComposition, error) {
 	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
