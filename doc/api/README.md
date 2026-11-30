@@ -1,4 +1,5 @@
 # Data 模块文档索引
+执行分支和修改纪律以仓库根目录 `AGENTS.md` 为准；本 README 不定义模块分支策略。
 
 本目录维护 Market Data 的任务范围、当前状态、数据质量规则、Provider 证据和迁移记录。Data 与 Root Server 同进程运行；Server 是唯一对外 HTTP 入口。
 
