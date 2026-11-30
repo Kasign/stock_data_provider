@@ -14,7 +14,7 @@
 
 ## 1. 范围与接口
 
-首期只开放以下三个接口：
+基础契约冻结以下三个接口；结果读取是第 9.2 节定义的后续 additive 路由，只有 Server 装配 Quant 授权读取链时才注册：
 
 | 方法 | 路径 | Application | 用途 |
 |---|---|---|---|
@@ -22,14 +22,14 @@
 | GET | `/api/v1/researchflow/runs/{run_ref}` | `GetRunService.GetRun` | 查询 Run 与 Stage 聚合状态 |
 | POST | `/api/v1/researchflow/runs/{run_ref}/cancel` | `CancelRunService.CancelRun` | 持久化取消意图并返回最新聚合状态 |
 
-不开放 Run 列表/搜索、模板 CRUD、事件流、Attempt 明细、Stage Output 内容读取、通知管理、Quant/Research 独立 API。WebUI 首期通过 GET 轮询 Run/Stage 聚合状态。
+不开放 Run 列表/搜索、模板 CRUD、事件流、Attempt 明细、Stage Output 内容读取、通知管理或独立 Quant/Research API。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
 
 ## 2. 认证与请求安全
 
-1. 三个接口均只允许已启用且通过验证的 Root Owner Session。
+1. 本契约所有已注册接口均只允许已启用且通过验证的 Root Owner Session。
 2. 认证凭据为 SRV-CTR-002 定义的 HttpOnly Cookie（`__Secure-owner_session`）；不得接受 Owner Bearer、Service Token 或匿名访问。
 3. 所有请求必须通过现有 Server `SessionAuthenticator`。GET 执行 Session/CredentialVersion/Host/Origin 校验；不得绕过 Session Middleware。
-4. 两个 POST 必须校验 Host、唯一且匹配 PublicOrigin 的 Origin，以及 `X-CSRF-Token`；校验必须使用 Platform 原子 Session/CSRF 操作，错误 CSRF 不得 Touch idle TTL。
+4. 所有 POST 必须校验 Host、唯一且匹配 PublicOrigin 的 Origin，以及 `X-CSRF-Token`；校验必须使用 Platform 原子 Session/CSRF 操作，错误 CSRF 不得 Touch idle TTL。
 5. 同时提供 Session Cookie 与 Authorization Header 时拒绝请求，不进行身份优先级选择。
 6. Owner Session 只提供可信 Owner Caller 身份，不继承 `platform:admin`、Service Scope、Owner Bearer，也不直接授予 Quant 或其他领域资源权限。
 7. CallerRef 必须从 SessionAuthenticator 写入的可信 Principal 解析；禁止从请求体、Query、Path 或自定义 Header 接收 caller_ref。
@@ -60,11 +60,11 @@
 
 字段规则：
 
-- `schema_version` 固定为 `1.0.0`。
+- `schema_version` 可为 `1.0.0` 或 `1.1.0`；两种请求 Schema 的差异与模板参数约束见第 9.1 节。
 - `idempotency_key` 为客户端生成的稳定逻辑提交键，长度和字符校验遵循现有 Researchflow Domain；网络重试必须复用同一个键。
 - `template_ref` 与 `template_version` 必须精确指定已发布模板，不接受 latest、隐式默认版本或服务端猜测。
 - `input_snapshot_refs` 必须显式提供数组；News Search 模板允许空数组。Server 不生成或伪造 SnapshotRef。
-- `parameters` 必须为 JSON object；首期 News Search 参数按 `news-search-parameters-1.0.0.schema.json` 校验，必填 query、limit（1–100），可选 query_dimension，拒绝额外字段。
+- `parameters` 必须为 JSON object；具体结构由目标模板绑定的 Parameter Schema 校验。News Search 的参数字段规则见 `news-search-parameters-1.0.0.schema.json`；1.1.0 不把所有模板限制为 News Search。
 - 拒绝未知顶层字段、非 JSON、尾随第二个 JSON 值和非 object 的 parameters。
 
 Server 不接收或信任 `caller_ref`、`request_id`、`correlation_id`、`run_ref`、`stage_ref`、`system_as_of`、`deadline_at`。这些由可信 Principal、Platform Request Context、Database UTC Clock、Researchflow IDGenerator 和现有 Deadline 配置生成。
@@ -160,9 +160,9 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ### 9.2 结果读取响应版本演进：result-read-response-1.1.0（additive 路由与响应）
 
-- `result-read-response-1.1.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-064 决议引入；1.0.0 的三条 Run 路由及其响应 Schema 保持冻结、字节不变。
+- `result-read-response-1.1.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-064 决议引入；1.0.0 的三条基础 Run 路由及其响应 Schema 保持冻结、字节不变。
 - **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/results`。认证矩阵与第 2 节完全一致：仅 Root Owner Session（`__Secure-owner_session`），拒绝 Owner Bearer、Service Token、匿名，GET 执行 Session/CredentialVersion/Host/Origin 校验。路径 `run_ref` 必须是非空、无首尾空白、长度不超过 255 的现有 Run 引用。
-- **语义**：鉴权后必须先由 `GetRunService.GetRun` 执行 Run 资源级读取授权（禁止旁路 Repository），再由 Server 以进程内可信身份调用各领域 Owner 的授权读取用例（Quant `GetResult` / News `GetEvidence`），把已授权结果投影为受限公开 DTO。**这不是完整研究报告**：`resource_kind` 固定为 `authorized_domain_results`，不含 Run/Stage 聚合字段、不含完整报告正文。
+- **语义**：鉴权后必须先由 `GetRunService.GetRun` 执行 Run 资源级读取授权（禁止旁路 Repository），再由 Server 以进程内可信身份调用各领域 Owner 的授权读取用例（Quant `GetResult` / News `GetEvidence`），把已授权 Quant 结果投影为受限公开 DTO。**这不是完整研究报告**：`resource_kind` 固定为 `authorized_domain_results`，不含 Run/Stage 聚合字段、不含完整报告正文。当前 Server 实现仅装配 Quant `GetResult` 读取链，不包含 News `GetEvidence`。
 - **响应**：`schema_version` 固定 `1.1.0`；`results[]` 每项为已授权 Envelope 的受限投影，只允许 `indicator`/`factor`/`trend`/`risk` 四种 `result_type`。`risk` 项**禁止**携带 `payload`（RiskDecision 原始结构归 RF-BLOCK-008 / 2.4 决议），其 `result_status` 为 `rejected` 或 `unknown`；其余三项携带经 QNT-CTR-004 校验的强类型 `payload`。Stage Output 内容、Attempt 明细、`domain.Run` 内部字段与 `RiskDecision` 原始结构均不得出现在响应中。
 - **可用性门控**：仅当组合根已装配 Quant 授权结果读取链（Stage Output Reader + GetResult）时注册该路由；未装配时返回 404 `researchflow.result_read_unavailable`，不返回空壳结果。
 - **错误语义**：`401` 未认证、`403` Run 读取授权拒绝、`404` Run 不存在或结果读端点未装配、`5xx` 存储/授权/关联完整性故障。跨 Run、无关联、伪造 RunRef、当前策略撤销期间的读取一律 fail-closed，不得降级为空结果或 200。
