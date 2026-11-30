@@ -12,7 +12,7 @@ import (
 )
 
 func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
-	validator, err := newNewsSearchParameterSchemaValidator()
+	validator, err := newResearchflowParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
