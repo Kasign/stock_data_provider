@@ -6,7 +6,7 @@
 
 - 原所属治理任务：GOV-004
 - 原状态：目标契约设计（已被后续冻结契约替代）。
-- 原规划归属：`feat/design_doc`；News 业务实现归 `feat/news`，Research 消费侧归未来 `feat/research`。
+- 历史规划归属：`feat/design_doc`。当前实现状态以 News/Research 模块当前状态文档为准；联调阶段分支规则遵守根目录 `AGENTS.md`。News 生产方、Research 消费方的领域职责不因分支名称变化。
 - 持续有效的边界原则：News 是来源、采集、身份、版本、授权和内容的权威所有者；Research 只接收被授权的稳定 DTO，不访问 News Repository、SQL 或私有 Domain。
 
 ## 1. 当前实现核查与边界
