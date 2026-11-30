@@ -73,9 +73,12 @@ app.js 行数和 import 数量本身不是拆分理由。只有出现独立状�
 
 ## 6. 认证与 API 边界
 
-Web 只调用 Root Server 对外路由，不直接调用模块内部 ApplicationPort 或 Repository。Web Session/Cookie、CSRF、登录限流和资源授权以 Server 实际接入为准；Platform 提供安全原语不等于端到端认证已完成。
-
-不将 Owner Bearer、模型密钥或第三方 Provider 凭据写入浏览器。当前行情 API Key/localStorage 是迁移期兼容边界；迁移完成以真实 Server Session、Data Secret 注入和部署验收为准，不能凭设计文档提前移除。
+- Web 只调用 Root Server 对外路由，不直接调用模块内部 Application Port、Repository 或 Provider。
+- 浏览器认证使用 Root Server Owner Session Cookie；Cookie 为 HttpOnly，CSRF Token 只保存在 Web 模块运行时内存。
+- Owner Bearer 仅供受控运维，不下发浏览器；浏览器不保存 Owner Bearer、Data API Key、模型密钥或第三方 Provider Secret。
+- Data 与 Root Server 同进程运行，Web 不配置独立 Data Base，也不直连 Data HTTP 服务。
+- 旧连接配置/凭据只允许作为清理对象处理，不得恢复旧 API Key/localStorage 运行路径或双认证兼容。
+- SRV-CTR-002 当前为 freeze-ready；自动化实现验收已通过，正式冻结与目标部署浏览器验收仍分别跟踪。Platform 提供安全原语、Server 完成认证装配，二者都不能替代目标环境验收。
 
 ## 7. 渐进演进原则
 
