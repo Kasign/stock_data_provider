@@ -10,10 +10,10 @@ import (
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
-	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -50,16 +50,16 @@ func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config, timeout time.
 	if err := marketdatabootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final MarketData schema: %w", err), db.Close())
 	}
-	if err := newsstorage.ValidateSchema(migrationCtx, db); err != nil {
+	if err := newsmodulebootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final News schema: %w", err), db.Close())
 	}
-	if err := researchstorage.ValidateSchema(migrationCtx, db); err != nil {
+	if err := researchbootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final Research schema: %w", err), db.Close())
 	}
-	if err := quantstorage.ValidateSchema(migrationCtx, db); err != nil {
+	if err := quantbootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final Quant schema: %w", err), db.Close())
 	}
-	if err := researchflowstorage.ValidateSchema(migrationCtx, db); err != nil {
+	if err := researchflowbootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final Researchflow schema: %w", err), db.Close())
 	}
 	return db, registry, nil
