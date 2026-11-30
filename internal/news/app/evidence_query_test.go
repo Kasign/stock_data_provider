@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -164,4 +165,22 @@ func cloneEvidenceFilters(filters *EvidenceQueryFilters) *EvidenceQueryFilters {
 	copy.CanonicalSymbols = append([]string(nil), filters.CanonicalSymbols...)
 	copy.QualityStatuses = append([]EvidenceQualityStatus(nil), filters.QualityStatuses...)
 	return &copy
+}
+
+
+// TestListEvidenceRequestExposesOnlyImplementedFilters prevents the internal
+// Application contract from advertising filters that the Repository cannot execute.
+func TestListEvidenceRequestExposesOnlyImplementedFilters(t *testing.T) {
+	filterType := reflect.TypeOf(EvidenceQueryFilters{})
+	for _, field := range []string{"CanonicalSymbols", "QualityStatuses"} {
+		if _, exists := filterType.FieldByName(field); exists {
+			t.Fatalf("EvidenceQueryFilters must not expose unsupported %s", field)
+		}
+	}
+	requestType := reflect.TypeOf(ListEvidenceRequest{})
+	for _, field := range []string{"BusinessTimeFrom", "BusinessTimeTo"} {
+		if _, exists := requestType.FieldByName(field); exists {
+			t.Fatalf("ListEvidenceRequest must not expose unsupported %s", field)
+		}
+	}
 }
