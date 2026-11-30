@@ -7,13 +7,13 @@
 
 ## 已形成的能力
 
-LLM 已具备 Provider Port、Responses JSON/SSE Adapter、Schema 校验、Usage/错误归一化、取消/超时和受控传输适配。Server 已有配置/构造代码，但这不等于 Researchflow 已执行真实模型调用。
+LLM 已具备 Provider Port、Responses JSON/SSE Adapter、Schema 校验、Usage/错误归一化、取消/超时和受控传输适配。Server 已完成配置校验、Secret 注入、固定 DestinationPolicy、ResponsesAdapter 构造并保存到 Researchflow Execution Composition；但 Researchflow 尚无真实 ModelRequest/Generate 调用点。
 
 ## 当前卡点
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
-| P1 | 真实 LLM Provider 未形成完整 Researchflow 生产消费者 | LLM / Server / Researchflow | Server 注入真实 Provider，Run Stage 实际调用并记录响应 |
+| P1 | 真实 LLM Provider 未形成完整 Researchflow 生产消费者 | LLM / Server / Researchflow | Researchflow Run Stage 实际调用 Server 已装配的 Provider，并记录 Run/Stage/Attempt 关联响应 |
 | P1 | Gateway/模型版本、凭据和 Capability Evidence 尚需真实核验 | LLM / 部署 | 目标 Gateway 版本、模型 ID、有效凭据和可复核响应齐备 |
 | P2 | Generate、Structured Output、SSE、Usage、取消、超时、429/5xx/认证错误需真实验收 | LLM / Researchflow | 真实请求覆盖成功、降级、失败和中断路径 |
 | P2 | 模型/请求配置/Usage/响应来源需绑定 Run/Stage 证据 | LLM / Researchflow | 真实调用元数据可追溯，不记录不必要敏感 Prompt/Response |
