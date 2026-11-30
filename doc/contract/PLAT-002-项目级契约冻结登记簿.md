@@ -6,7 +6,7 @@
 - 固定代码审计基线（L1 冻结审计时点，非当前分支 HEAD）：`origin/integration @ b6dfc85ba214fe16268c8cba780641a8bfe15086`
 - 原 Integration 分支 HEAD（2026-11-18）：`422543e2a1bf40a2582f7eff3cb35e2b2d8fddde`；仅为历史审计定位信息，不代表当前分支或代码状态。
 - 当前冻结登记簿维护分支：`repair_all`；`feat/design_doc` 仅为历史维护归属
-- 正式 CTR：45 项；`frozen` 39 项、`deferred` 4 项、`not_applicable` 2 项；`planned`、`pending_evidence` 和 `pending_decision` 均为 0。
+- 当前有效 CTR：45 项；`frozen` 38 项、`deferred` 4 项、`not_applicable` 2 项、`freeze-ready` 1 项；另有 1 项 `retired` 历史记录（总表共 46 条）。`freeze-ready` 不计入 `frozen`，`retired` 不计入当前有效 CTR。
 
 > 本登记簿是项目级跨模块契约当前状态的唯一权威来源。本文只记录最终有效状态，不保留阶段性审查统计、过程快照或旧任务计划。L1 冻结只代表公开契约定义已冻结，不代表模块实现、测试、CI、部署或真实依赖验收通过。
 
