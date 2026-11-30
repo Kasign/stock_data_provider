@@ -50,8 +50,9 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	if payload.Sources.ContextID != "ctx-1" || payload.Sources.ContextVersion != 1 {
 		t.Fatalf("context source binding missing: %+v", payload.Sources)
 	}
-	if len(payload.Sources.QuantResultRefs) != 1 ||
-		payload.Sources.QuantResultRefs[0] != composed.QuantResults[0].Result.ResultID {
+	if len(payload.Sources.QuantResultRefs) != 2 ||
+		payload.Sources.QuantResultRefs[0] != composed.QuantResults[0].Result.ResultID ||
+		payload.Sources.QuantResultRefs[1] != composed.QuantResults[1].Result.ResultID {
 		t.Fatalf("quant result refs = %v", payload.Sources.QuantResultRefs)
 	}
 	if len(payload.Sources.QuantSnapshotRefs) != 1 || payload.Sources.QuantSnapshotRefs[0] != "snapshot-1" {
@@ -71,7 +72,9 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	if payload.RiskDecision == nil || payload.RiskDecision.DecisionID != composed.RiskDecision.DecisionID {
 		t.Fatalf("risk projection was dropped: %+v", payload.RiskDecision)
 	}
-	if len(payload.Limitations) != 1 || payload.Limitations[0] != "仅覆盖已授权的输入快照" {
+	if len(payload.Limitations) != 2 ||
+		payload.Limitations[0] != "仅覆盖已授权的输入快照" ||
+		payload.Limitations[1] != "硬门禁已触发" {
 		t.Fatalf("limitations = %v", payload.Limitations)
 	}
 
@@ -130,7 +133,9 @@ func TestRunResultFromComposedRejectsEmptySourceSets(t *testing.T) {
 	assertRunResultRejected(t, composed, "run-1")
 
 	composed = validPersistableComposedResult(t)
-	composed.QuantResults[0].Usable = false
+	for index := range composed.QuantResults {
+		composed.QuantResults[index].Usable = false
+	}
 	assertRunResultRejected(t, composed, "run-1")
 
 	composed = validPersistableComposedResult(t)
