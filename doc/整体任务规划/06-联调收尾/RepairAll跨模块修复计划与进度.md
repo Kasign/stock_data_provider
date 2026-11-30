@@ -234,3 +234,11 @@
   - 核心项目入口、各模块 README 与本轮修改文件的相对链接检查未发现失效目标；这不是全仓 214 份 Markdown 的逐篇语义审计。
 - 本组仅修改 Markdown、更新决策记录并删除一份已过期重复 Quant 分析文档；未修改 Go、JS、Migration、Schema、Golden 或运行时 API 契约文件。已确认的代码债已明确登记，但本轮未执行代码修复。
 - 本组测试/CI 状态：文档修改不运行 Go 测试；之前 SHA 的 13 项 Check Runs 不能覆盖本组后续提交。需对最终 SHA 单独查询；没有结果时记录 `not_run`，不沿用历史 PASS。
+
+
+### 2026-11-30 R1 / News Query 契约代码收敛
+
+- Researchflow R1：已删除 `ResultCompositionInput.RiskDecision` 独立入参及 Researchflow 自有 RiskDecision 平行校验器；Composer 仅从 Quant risk Envelope 投影。RunResult Finalizer 投影时重新调用 Quant 精确 Envelope Validator 与 `risk.Decision.Validate`，并比对投影视图，拒绝无 Envelope、多个 Envelope、不可用 Envelope 或被篡改的投影。
+- R1 TDD 证据：SHA `5ccbce1b0cc1ee49912381b32aaa219bd676182a` 的 Researchflow module check 明确失败于 `TestResultCompositionInputHasNoStandaloneRiskDecision`（字段仍存在）；修复提交后另由精确 SHA CI 验证。
+- News：按 DEC-078 将 ListEvidenceRequest 升级为 2.0.0 MAJOR，Go DTO 删除四个未实现字段，Repository 去掉对应不可达拒绝分支；新增 2.0.0 Schema/Golden 与拒绝旧过滤字段的契约测试。1.0.0 Schema/Golden 保持冻结不变。
+- 本组不新增 News 证券关联、质量聚合或业务时间过滤实现；严格 PIT 与真实 available_at 来源准入保持原样。

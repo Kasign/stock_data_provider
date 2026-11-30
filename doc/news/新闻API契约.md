@@ -53,13 +53,13 @@
 - source_refs：最多 50 个唯一 Source ID；
 - published_at_from / published_at_to：可选 UTC 时间范围，from 不得晚于 to。
 
-以下字段仍存在于旧版 Go DTO/Schema，但当前 Repository 明确拒绝非空值，不能当作已支持的查询能力：
+当前 ListEvidenceRequest 2.0.0 MAJOR 仅保留 Repository 实际执行的过滤条件。以下字段已从当前 Go DTO 和 2.0.0 Schema 删除：
 
-- canonical_symbols：News 当前不拥有证券/行业关系，不能按证券代码筛选；
-- quality_statuses：当前查询输出的业务质量和技术质量均为 unknown，尚无可用于筛选的已验证质量聚合；
-- business_time_from / business_time_to：当前 Query Repository 未实现该过滤。
+- canonical_symbols：News 不拥有证券/行业关系，不能按证券代码筛选；
+- quality_statuses：当前查询输出的业务质量和技术质量为 unknown，没有可用于筛选的已验证质量聚合；
+- business_time_from / business_time_to：当前 Repository 没有对应过滤实现。
 
-这些字段是契约与实现不一致的遗留项。当前调用方不得发送非空值；后续契约收敛应按项目契约治理发布新 MAJOR 版本，删除无消费者/无实现的过滤字段，不保留旧查询兼容路径。
+1.0.0 Schema/Golden 作为冻结历史文件原样保留；当前 Application DTO 不再暴露这些字段，不提供运行时兼容。
 
 ### 3.3 ResearchEvidencePage
 
@@ -155,11 +155,10 @@ AuthorizationRef 是不可变授权审计快照，不是访问令牌。其绑定
 
 NEWS-CTR-001 当前已发布：
 
-- 1.0.0：原始冻结版本；
-- 2.0.0：available_at 秒级约束；
-- 3.0.0：DEC-PLAT-002-073 披露日保守边界语义。
+- ListEvidenceRequest 1.0.0：原始冻结版本；2.0.0 MAJOR：删除未实现过滤字段，当前 Application DTO 与 Repository 以 2.0.0 为准。
+- ResearchEvidencePage 1.0.0：原始冻结版本；2.0.0：available_at 秒级约束；3.0.0：DEC-PLAT-002-073 披露日保守边界语义。
 
-冻结 Schema/Golden 不原地修改。当前 Go DTO/Schema 中仍存在第 3.2 节列出的未实现过滤字段；该问题不通过伪装支持解决，应在后续契约 MAJOR 收敛时删除。
+冻结 Schema/Golden 不原地修改。ListEvidenceRequest 1.0.0 保留为历史冻结契约；当前代码只实现并接受 2.0.0 过滤字段集合。
 
 当前已实现：
 
