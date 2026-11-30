@@ -30,4 +30,4 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - [News 数据模型与质量契约](../../news/新闻数据模型与质量契约.md)
 - [News API/Application 契约](../../news/新闻API契约.md)
 - [来源授权矩阵](../../news/新闻来源授权矩阵.md)
-- [News 任务历史](../../news/任务历史/各个子任务完成状态.md)
+- [News 数据模型与自动采集闭环实施计划](../../news/News数据模型与自动采集闭环收敛实施计划.md)
