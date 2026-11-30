@@ -33,7 +33,7 @@
 | 优先级 | 事项 | 代码位置/证据 | 后续处理 |
 |---|---|---|---|
 | P1 | 完整报告 Projector 未在生产 Runtime 装配 | `internal/server/bootstrap/researchflow_runtime.go` 构造 Finalizer 时传入 nil；Finalizer 仅在 Projector 非 nil 时生成完整 RunResult | 定义 Template 输出类型；报告型 Template 必须要求 Projector，summary-only 不强制 |
-| P1 | Quant Risk 时间语义需要核实 | `internal/server/bootstrap/quant_risk_stage.go` 的 Risk Service 使用系统 UTC 时钟；Run 同时具有 SystemAsOf | 区分事实时点与实际评估时间，确认 RiskDecision 不发生 PIT 时间错位 |
+| VERIFIED | Quant Risk Decision 评估时点绑定 | `internal/server/bootstrap/quant_risk_stage.go` 将 Run.SystemAsOf 传入 Stage；`internal/quant/application/create_risk.go` 将同一 request.SystemAsOf 同时传给 evaluated_at 与 system_as_of | 已确认不使用墙钟生成 RiskDecision 评估时点；真实 Data 快照的 PIT/覆盖率验收仍按 Quant/Data 卡点单独跟进 |
 | P1 | Data Service / Provider Probe 超大函数 | `internal/marketdata/service/data.go`、`provider_probe.go` | 先补职责与调用链审计，再按边界渐进拆分，不改行为 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
 | P2 | Data Bootstrap Provider 专用依赖过多 | `internal/marketdata/bootstrap/module.go` | 评估强类型 Egress Dependencies 收敛方案，不使用弱类型 Map |
@@ -45,7 +45,7 @@
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | IN_PROGRESS（入口与大批过期材料已清理；模块状态与部分代码事实已核对；全量语义冲突、反向引用和剩余历史材料审查尚未完成。完成前暂停所有架构代码整改） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | ON_HOLD_DOCS |
-| P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | ON_HOLD_DOCS |
+| P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | ON_HOLD_DOCS |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | ON_HOLD_DOCS |
 | P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
 | P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
@@ -312,3 +312,9 @@
 - Quant 阶段 2.2/2.3 影响分析中保留的“零生产调用”“仅三条 Run 路由”“旧 Analysis API 仍存在”等表述属于当时调查原貌，已在文首明确标注历史 SHA/日期范围，并从 Quant 当前设计索引移入“历史影响分析”栏目；修复其对迁移盘点和主控文档的错误相对引用。
 - 本轮还修正 Quant 卡点中已删除的 Risk Stage 设计文档链接，改指向现行 Risk 可交易性规则与 Run 级硬门禁边界文档。
 - 本组只修改 Markdown；未修改 Go/JS、Migration、Schema、Golden 或运行时契约。D0 继续 IN_PROGRESS；完整反向引用与全仓剩余专项文档核对尚未结束，所有架构代码整改保持暂停。
+
+
+### 2026-11-30 补充核验：Quant Risk 评估时点
+
+- 复核原“Risk Service 使用系统 UTC 墙钟”的审计记录后，确认该结论不符合当前代码：`quant_risk_stage.go` 将 `request.SystemAsOf` 传入 Risk Stage；`create_risk.go` 调用 `EvaluateTradabilityDecision` 时将同一 Run.SystemAsOf 同时用于 `evaluated_at` 与 `system_as_of`。
+- 已将该项从待整改问题改为 VERIFIED，不再把它列为架构缺陷。真实交易状态/盘口/涨跌停池快照的 PIT、覆盖率和目标环境证据仍未全部完成，保留为单独的数据验收事项。
