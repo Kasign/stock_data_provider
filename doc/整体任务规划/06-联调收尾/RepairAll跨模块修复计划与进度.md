@@ -83,7 +83,7 @@
 - 每个工作项必须有代码位置、调用链、契约依据、测试和退出条件。
 - 单测、Race、Vet、MariaDB 集成、真实 Provider、真实 Gateway、生产部署和完整 E2E 分开验收。
 - CI 必须对应精确 SHA；未运行写 `not_run`，无真实条件写 `not_comparable`，不能将 skipped 当作 PASS。
-- Risk Gate 不得被分数、LLM 或结果投影覆盖；Researchflow Run 成功与 Quant RiskDecision 放行是不同语义。
+- Quant RiskDecision 是不可被分数、LLM 或结果投影覆盖的领域风险结论；当前 `quant.risk@1.0.0` 未注册为 Run 级 `gate_type=hard_risk`，Run 成功与 RiskDecision 放行是不同语义。未来启用 Run 级硬门禁必须另行完成 Registry、Template 和 fail-closed 终态传播。
 - 不做旧逻辑或旧数据兼容；规则改变时更新唯一现行文档。
 
 ## 6. 本轮文档治理记录
