@@ -1,7 +1,8 @@
 # Researchflow 生产 Stage 注册与验收准入
 
-更新时间：2026-11-18  
-维护分支：`feat/researchflow`
+更新时间：2026-11-30  
+代码核验分支：`repair_all`  
+代码核验基线：`45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`
 
 ## 1. 注册前置条件
 
@@ -28,18 +29,26 @@ skipped 仅表示适用性规则判定不执行，不代表 Provider 可用，�
 
 ## 3. 当前注册边界
 
-- 已知正式生产注册：`news.search_candidates@1.0.0`。
-- Data/Research/Quant/LLM 未具备完整生产 Port/Schema/Provider/授权材料前，不注册占位 Stage。
+当前已进入生产组合装配的 Stage：
+
+| 领域 | Stage | 生产边界 |
+|---|---|---|
+| News | Search Candidates | 正式 Provider/参数/输出契约；候选不自动入库 |
+| News | Feed Collection | 真实来源配置驱动的采集与正式入库 |
+| Quant | SMA20 | 已授权 Close Series Snapshot 输入 |
+| Quant | Factor | 首批 Close-only Decimal Factor 输入与结果 |
+| Quant | Trend | 版本化趋势结果 |
+| Quant | Risk | Quant RiskDecision；不把业务拒绝等同于 Run 执行失败 |
+
+以上不表示目标部署环境的真实 Provider、完整 PIT 和全量研究能力均已验收。新 Stage 仍必须满足本文件第 1 节全部准入条件，不得因已有 Stage 装配而放宽门禁。
+
 - HardRiskGateRegistry 只登记真正的硬风险 Gate；必须 required 且所有异常传播策略 fail closed。
 - Output Registry 的 Validator 必须对应精确冻结 Schema，不允许 unknown discriminator fallback。
 - Provider Payload/QualitySummary 不等于独立 Platform Diagnostic Record；DiagnosticRefs 无独立记录时允许为空。
 
-### 当前 News Search Payload Validator 差异
+### News Search Payload Validator 一致性
 
-- Schema `doc/news/schema/NEWS-STAGE-search-candidates-payload-1.0.0.schema.json` 要求 `candidate.missing_fields` `uniqueItems: true`。
-- News 代码 `internal/news/stage/search_candidates_validation.go::ValidatePayloadJSON` 当前只校验每个值属于允许枚举，不检查重复值。
-- Researchflow Stage Output Registry 直接使用该 News Validator，因此不能宣称对该 Schema 的全部约束均已执行。
-- 责任方：News Owner；Researchflow 只记录跨模块准入缺口，不在 `internal/news/**` 复制领域校验。修复前该项诊断为 fail/未完全符合，不得标记 pass。
+当前 `internal/news/stage/search_candidates_validation.go::ValidatePayloadJSON` 除校验 `missing_fields` 值域外，也显式拒绝重复值；与 Schema 中 `uniqueItems: true` 的约束一致。此前“Validator 未检查重复值”的差异已不再是当前阻塞，不应继续作为未解决问题引用。
 ## 4. 生产验收记录最小字段
 
 任务编号、分支 HEAD SHA、Provider/模型版本、真实数据来源、输入快照/PIT、Schema/Golden 版本、执行 Run/Stage/Attempt 引用、诊断四态、失败/降级原因、MariaDB 证据、Actions Run 和明确未覆盖范围。
