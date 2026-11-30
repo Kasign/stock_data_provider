@@ -1,7 +1,7 @@
 # PLAT-002 项目级契约冻结登记簿
 
 - 仓库：`Kasign/stock_data_provider`
-- 登记簿版本：`0.2.71-frozen`（NEWS-CTR-001 ListEvidenceRequest 2.0.0 MAJOR：删除未实现过滤字段；Page 3.0.0 披露日保守边界 `disclosure_boundary`；既有冻结文件不变）
+- 登记簿版本：`0.2.72-frozen`（对齐 SRV-CTR-002 1.2.0、SRV-CTR-001 1.1.0 结果读取语义、DATA-CTR-006 退役决议引用、FLOW-CTR-005 内部 result_ref 与 HTTP DTO 边界，并修正登记簿统计；不改变既有冻结 Schema/Golden）
 - 当前阶段：`L1_contracts_frozen`
 - 固定代码审计基线（L1 冻结审计时点，非当前分支 HEAD）：`origin/integration @ b6dfc85ba214fe16268c8cba780641a8bfe15086`
 - 原 Integration 分支 HEAD（2026-11-18）：`422543e2a1bf40a2582f7eff3cb35e2b2d8fddde`；仅为历史审计定位信息，不代表当前分支或代码状态。
