@@ -169,3 +169,26 @@
 - 本轮只修改上述治理文档及本主控记录；未修改运行时代码、Migration、Schema、Golden。当前提交的 Required Checks 尚未核验，状态为 `not_run`。
 
 - 部署 runbook 同步提交：`5340a22`、`1955704`。移除固定的 2026-11-27 交易日和旧代码 SHA 示例；旧 Analysis URL 不再作为探针；改为当前 Researchflow 受保护 POST 路由探测；数据库清理先只读核验，不再提供未经核对即可执行的 DROP/DELETE。
+
+### 2026-11-30 模块文档与代码一致性审计续作：Data / Quant / Researchflow
+
+- 工作分支：`repair_all`；本组开始前 HEAD：`9fbc00ca98fa6e8f84357f02e886afaa2eb6f98f`；未切换分支。
+- Data 核对：
+  - 真实代码入口为 `internal/marketdata/**`；Root Server 通过 `internal/marketdata/bootstrap.Module` 构造 Data，模块向内部消费者提供 Application Port，并提供由 Server 承载的 InProcess Handler。
+  - 修正 Data README 中重复的 Provider Fallback/数据质量契约入口；维护规则中的“Go/Python 对账”调整为当前明确的 Go 测试验收口径。
+  - 修正 Data 当前状态清单缺失的第 4 项编号，未改变代码状态和真实 Provider 阻塞结论。
+- Quant 核对：
+  - `internal/quant/application/create_risk.go`、`internal/quant/stage/risk.go`、`internal/server/bootstrap/quant_risk_stage.go` 已形成 Risk Facade、Stage Adapter 和 Server 生产装配。
+  - `quant.risk` 通过交易状态、盘口、涨跌停池三类 Data 授权事实快照执行评估；Server 适配器在转换前复核 Snapshot 身份/指纹，Quant 再验证消费 DTO。
+  - 当前模板 `quant.risk@1.0.0` 的 `RequiresHardRiskGate=false`；RiskDecision 的 pass/reject 与 Stage/Run 状态是不同语义，不能把普通 `severity=block` 解释为 Run 级 HardRiskGate 已注册。
+  - 重写 `09-risk-tradability`，删除对已退役 `internal/analysis/**`、`internal/service/**` 的现行代码引用，更新事实来源、PIT 绑定、状态语义和未完成验收边界。
+  - 删除过期且与现行 09 文档重复的 `11-Risk门禁Stage装配与拒绝路径影响分析.md`；其中稳定决策依据仍由项目级 DEC-PLAT-002-062 和现行实现文档承载，README 索引同步移除。
+- Researchflow 核对：
+  - `internal/researchflow/**` 负责内部 Run/Stage/Attempt、Worker、状态机和 Stage Output；HTTP 暴露由 Server 负责。
+  - Stage Output 设计文档原有“当前没有业务 Entry/没有生产 Stage”的早期阶段描述与当前生产 Stage 装配不一致；重写为通用持久化机制说明，并将业务 Stage 清单指向模块当前状态文档。
+  - RunResult Projector 仍为独立未闭环事项；Stage Output 原子提交能力不能被解释为完整报告已生成。
+- LLM / Notification / Server：
+  - 抽查当前状态与任务规划后，维持“LLM Adapter/Server 配置装配不等于 Researchflow 真实模型消费者”“Notification Outbox/Inbox/Relay 不等于生产 Delivery Worker 和 Recipient Directory 已闭环”的现行口径。
+  - Server 当前状态与 Researchflow 文档对唯一 HTTP 宿主、Root 组合装配边界一致；本组未修改这三模块文档。
+- 本组提交：`0520213`、`a9a4b5f`、`6873c58`、`60352f2`、`d25e133`、`1b51611`。仅修改 Markdown 并删除一份过期 Markdown；未修改 Go/JS、Migration、Schema、Golden、API 运行时契约或业务数据。
+- 本组未运行代码测试、`git diff --check` 或完整 CI；验收状态为 `not_run`。提交后分支 HEAD 为 `1b516114aed76e719e3ea382ce8278ee9bc84996`。文档链接与最终提交检查需在本组结束时复核。
