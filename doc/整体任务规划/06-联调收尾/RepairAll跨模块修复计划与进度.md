@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 最近业务代码核验基线：`cc6cc509052896ec4044028a930a734ad5c3eebe`
+- 最近业务代码核验基线：`2d08f68c5c76054d7cc2d28a5965f9ebadf05148`
 - 更新日期：2026-11-30
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 
@@ -595,3 +595,11 @@
 - Server 继续创建 Data→Quant 的跨模块 Snapshot/Facts DTO Adapter，并注入 Quant Bootstrap；Risk 决策 ID 由 Server 提供 Researchflow ID Generator 适配器。
 - Server 继续负责 Researchflow Stage Executor、Attempt/Stage 状态映射、ResourcePolicy、Workflow Template 和 Researchflow Stage Output Registry，不将工作流编排迁入 Quant。
 - 本次不改变算法、授权读取、PIT、结果持久化、Stage Output 和风险决策语义。新增 Bootstrap 依赖缺失测试；CI 以本组最终 SHA 为准。
+
+
+### Research Repository 与 Outbox 装配归属收敛
+
+- Research Bootstrap 新增 `NewRepositories`，负责创建 Context、Evidence、Claim Repository；Server 通过公开 Application Repository Port 注入 Evidence Authorizer 与 Context Authorizer，再由 Research Bootstrap 创建带 Claims 的 Research Application Service。
+- Research Bootstrap 新增 `NewOutboxService`，负责创建 Research Outbox SQL Repository 与 Application Service；Server 仅将 Outbox Service 接入既有 Notification Relay。
+- Server 不再直接导入 `internal/research/storage` 创建 Research Repository/Outbox SQL Adapter；Research 不依赖 News、Notification 或 Server。
+- 不改变 Research 授权、PIT、Outbox Lease/Fencing 和 Notification 投递语义；新增 Bootstrap 缺失依赖测试，完整 CI 以最终 SHA 验收。
