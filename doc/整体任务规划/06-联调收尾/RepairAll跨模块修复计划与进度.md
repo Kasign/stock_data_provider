@@ -547,3 +547,12 @@
 - Feed Source 注册转换和 Static Source Catalog 创建统一由 News Bootstrap 的 `NewFeedSourceCatalog` 提供；Feed Collection 与 Server 组合的 Source Endpoint/Collection Policy Diagnostics 共用同一构造规则。
 - Server 移除对 `internal/news/adapters/source` 的直接依赖；仍负责将 News Diagnostics Check 加入 Server Diagnostics Service，并注入当前策略读取 Port。
 - 当前 `required-checks` 曾因 Go vet 报告 `bootstrap.go` 残留调用已迁移的 `newsFeedRegistrations` 失败；已改为调用 News Bootstrap 公共 Factory。随后一次检查中 gofmt 已通过，Go vet 尚待本次修复后的 SHA 复验。
+
+
+### News Feed 应用装配收敛验收（2026-11-30）
+
+- 最终代码基线：`c35af745b8f97e4881d5766690e60b2efb78b2ed`。
+- News Bootstrap 接管 Feed Source/Provider/Availability Catalog、Platform Endpoint Transport、Collect/Ingest、Availability Qualify/Record/Review 和 Feed Stage Adapter 装配。
+- `NewFeedSourceCatalog` 统一提供 Feed Collection 与 Server Diagnostics 使用的 Source Catalog；Server 不再直接依赖 News Source Adapter。
+- G1 配置绑定、G3/G4/G5 Availability 装配和 Source Catalog 测试已迁入 News Bootstrap；Server 保留 Researchflow Stage Executor、Output Registry、Workflow Template 和跨模块组合职责。
+- Required checks 与 News MariaDB/Feed 相关集成已 success；全量专项检查仍待最终汇总。
