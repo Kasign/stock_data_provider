@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"sort"
 
-	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
@@ -31,16 +31,9 @@ type newsSearchStageComposition struct {
 }
 
 func newNewsSearchStageComposition(cfg newsconfig.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
-	providers := newsapp.ProviderSet(newsapp.StaticProviderSet{})
-	if hasConfiguredNewsSearchProvider(cfg) {
-		if client == nil {
-			return nil, fmt.Errorf("News Provider 已配置但 Server 共享 Platform HTTP Client 不可用")
-		}
-		var err error
-		providers, err = newsprovider.NewPlatformProviderSet(cfg, client)
-		if err != nil {
-			return nil, fmt.Errorf("创建 News Platform ProviderSet 失败: %w", err)
-		}
+	providers, err := newsmodulebootstrap.NewSearchProviderSet(cfg, client)
+	if err != nil {
+		return nil, err
 	}
 
 	return newNewsSearchStageCompositionWithProviders(providers)
@@ -93,10 +86,6 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 	return codes, nil
 }
 
-func hasConfiguredNewsSearchProvider(cfg newsconfig.Config) bool {
-	return cfg.Bocha().Configured() || cfg.Tavily().Configured() ||
-		cfg.Brave().Configured() || cfg.SearXNG().Configured()
-}
 
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
@@ -164,7 +153,7 @@ func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request resea
 	if restrictErr != nil {
 		return failedNewsStage("news_resource_policy_invalid"), nil
 	}
-	adapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(restricted))
+	adapter, err := newsmodulebootstrap.NewSearchCandidatesAdapter(restricted)
 	if err != nil || adapter == nil {
 		return failedNewsStage("news_stage_adapter_unavailable"), nil
 	}
