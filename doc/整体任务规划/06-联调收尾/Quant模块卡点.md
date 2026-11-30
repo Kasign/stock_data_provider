@@ -7,7 +7,7 @@
 
 ## 已形成的代码能力
 
-SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合装配。SMA20 与首批 Close-only Factor 复用已授权 Close Series Snapshot。RiskDecision 是独立硬门禁结果，不等于 Run 状态。
+SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合装配。SMA20 与首批 Close-only Factor 复用已授权 Close Series Snapshot。RiskDecision 是独立领域风险判断，不等于 Run 状态；当前 `quant.risk` 尚未注册为 `gate_type=hard_risk`，Run 级硬门禁执行仍未启用。未来启用时不得被评分、LLM 或 UI 覆盖。
 
 ## 当前卡点
 
