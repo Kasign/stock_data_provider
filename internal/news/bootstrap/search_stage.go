@@ -2,8 +2,8 @@ package bootstrap
 
 import (
 	"errors"
-	"sort"
 	"fmt"
+	"sort"
 
 	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
@@ -42,15 +42,23 @@ func NewSearchCandidatesAdapter(providers newsapp.ProviderSet) (*newsstage.Searc
 
 // SearchProviderCodes returns a validated, deterministic Provider inventory for ResourcePolicy composition.
 func SearchProviderCodes(providers newsapp.ProviderSet) ([]string, error) {
-	if providers == nil { return nil, errors.New("News ProviderSet is unavailable") }
+	if providers == nil {
+		return nil, errors.New("News ProviderSet is unavailable")
+	}
 	all := providers.All()
 	codes := make([]string, 0, len(all))
 	seen := make(map[string]struct{}, len(all))
 	for _, provider := range all {
-		if provider == nil { return nil, errors.New("News Provider inventory contains an invalid Provider") }
+		if provider == nil {
+			return nil, errors.New("News Provider inventory contains an invalid Provider")
+		}
 		code := provider.Code()
-		if code == "" { return nil, errors.New("News Provider inventory contains an empty Provider Code") }
-		if _, exists := seen[code]; exists { return nil, fmt.Errorf("News Provider inventory contains duplicate Provider Code %q", code) }
+		if code == "" {
+			return nil, errors.New("News Provider inventory contains an empty Provider Code")
+		}
+		if _, exists := seen[code]; exists {
+			return nil, fmt.Errorf("News Provider inventory contains duplicate Provider Code %q", code)
+		}
 		seen[code] = struct{}{}
 		codes = append(codes, code)
 	}
