@@ -17,7 +17,7 @@ Server 是 Root 进程入口、唯一 HTTP Router、Application Composition Root
 |---|---|---|---|
 | P1 | 完整报告型 RunResult Projector 尚未生产装配 | Server / Researchflow | 完整报告 Template 明确 Projector，启动时校验并完成真实结果测试 |
 | P1 | Research Context 授权与 PIT 时间一致性尚未形成真实 Run 闭环 | Server / Research / Researchflow | CallerRef/Purpose 从可信 Principal 生成，Context/Run system_as_of 对齐 |
-| P1 | LLM Provider 尚无真实 Researchflow 生产调用 | Server / LLM / Researchflow | 真实 Provider 配置、受控 Egress 和 Gateway 响应证据齐备 |
+| P1 | LLM Provider 尚无真实 Researchflow 生产调用 | Server / LLM / Researchflow | Researchflow Run Stage 实际调用已装配 Provider，并取得真实 Gateway 响应/能力证据 |
 | P1 | Notification Delivery Worker 与 Recipient Directory 未完成生产装配 | Server / Notification | 完成领取、Fanout、发送、回执/Unknown 对账、Retry 和 Recovery |
 | P2 | 目标部署环境迁移、备份恢复和真实 Provider 出站尚未验收 | Server / 部署 / Data | Migration enabled/disabled 演练、备份恢复、启动/关闭和真实网络探测通过 |
 | P2 | WebUI→Server→Researchflow→领域模块→结果回读的真实 E2E 未完成 | 全模块 | 使用真实配置和数据完成端到端请求并保留可追溯证据 |
