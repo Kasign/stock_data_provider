@@ -97,10 +97,10 @@ func newQuantRiskStageComposition(
 	}
 
 	return &quantRiskStageComposition{
-		adapter:          adapter,
-		repository:       repository,
-		executor:         quantRiskStageExecutor{adapter: adapter},
-		registry:         registry,
+		adapter:    adapter,
+		repository: repository,
+		executor:   quantRiskStageExecutor{adapter: adapter},
+		registry:   registry,
 	}, nil
 }
 

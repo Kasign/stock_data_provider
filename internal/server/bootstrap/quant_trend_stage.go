@@ -70,11 +70,11 @@ func newQuantTrendStageComposition(
 	}
 
 	return &quantTrendStageComposition{
-		adapter:          adapter,
-		repository:       repository,
-		executor:         quantTrendStageExecutor{adapter: adapter},
-		registry:         registry,
-		providerCodes:    append([]string(nil), allowedProviderCodes...),
+		adapter:       adapter,
+		repository:    repository,
+		executor:      quantTrendStageExecutor{adapter: adapter},
+		registry:      registry,
+		providerCodes: append([]string(nil), allowedProviderCodes...),
 	}, nil
 }
 

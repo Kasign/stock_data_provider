@@ -67,11 +67,11 @@ func newQuantSMA20StageComposition(
 	}
 
 	return &quantSMA20StageComposition{
-		adapter:          adapter,
-		repository:       repository,
-		executor:         quantSMA20StageExecutor{adapter: adapter},
-		registry:         registry,
-		providerCodes:    append([]string(nil), allowedProviderCodes...),
+		adapter:       adapter,
+		repository:    repository,
+		executor:      quantSMA20StageExecutor{adapter: adapter},
+		registry:      registry,
+		providerCodes: append([]string(nil), allowedProviderCodes...),
 	}, nil
 }
 

@@ -70,11 +70,11 @@ func newQuantFactorStageComposition(
 	}
 
 	return &quantFactorStageComposition{
-		adapter:          adapter,
-		repository:       repository,
-		executor:         quantFactorStageExecutor{adapter: adapter},
-		registry:         registry,
-		providerCodes:    append([]string(nil), allowedProviderCodes...),
+		adapter:       adapter,
+		repository:    repository,
+		executor:      quantFactorStageExecutor{adapter: adapter},
+		registry:      registry,
+		providerCodes: append([]string(nil), allowedProviderCodes...),
 	}, nil
 }
 
