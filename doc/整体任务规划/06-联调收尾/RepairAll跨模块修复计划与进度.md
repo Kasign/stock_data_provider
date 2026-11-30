@@ -72,9 +72,9 @@
 ## 6. 本轮文档治理记录
 
 - 核验分支：`repair_all`
-- 核验 HEAD：`44ba90290e7c20ae1b1a278e33f65b83a07494aa`
-- 最近业务代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
-- 当前 HEAD 的 GitHub Check Runs：13 项全部 completed/success；这只证明对应自动化检查结果，不代表真实 Provider、Gateway 或生产部署验收。
+- 当时核验 HEAD：`44ba90290e7c20ae1b1a278e33f65b83a07494aa`（历史记录，不代表当前 HEAD）。
+- 当时业务代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`；后续文档治理未修改业务代码，该基线仍用于模块状态文档。
+- 当时该 SHA 的 GitHub Check Runs 为 13 项 completed/success；此结果只属于该 SHA，不代表当前文档提交或真实 Provider、Gateway、生产部署验收。
 - 本轮只修改文档治理文件，不修改 Go/JS 业务代码、数据库 Migration、Schema 或 Golden。
 - 后续模块当前状态文档必须逐个对照当前代码和真实 CI 更新；不能把本表摘要直接复制成每个模块的独立任务状态。
 
@@ -147,9 +147,10 @@
 
 ### 2026-11-30 文档治理最终验收
 
-- 全仓 `doc/` 当前共 214 份 Markdown；逐份检查 Markdown 相对链接，并对删除后修正的链接进行复核，文件/目录目标全部存在。删除文档后发现的历史任务链接、旧 Integration 交接链接和目录层级错误均已修复。
+- 全仓 `doc/` 当前共 214 份 Markdown；逐份检查 Markdown 相对链接，并对删除后修正的链接进行复核，文件/目录目标全部存在。另对本轮最终修改的 15 份文档再次核对相对链接，初次发现的 PLAT-002 Data 架构引用层级错误已修正并复核。删除文档后发现的历史任务链接、旧 Integration 交接链接和目录层级错误均已修复。
 - 当前入口与状态权威统一为：项目级 RepairAll 主控、模块总任务规划、模块当前状态、PLAT-002 契约登记簿；任务历史只保留当时证据，不再充当当前任务入口。
 - 直接删除的失效材料包括：重复状态/规划快照、旧 Analysis OpenAPI、Python Provider 对账/兼容计划、旧 Data 总规划兼容索引、旧 Web/Data 跨端协作快照、旧 Platform 分支评审/差距矩阵、旧 Integration 交接与验收快照、旧 Server 数据库 Schema/M3-M4 核验快照、旧跨模块契约目录/编号映射/Golden 矩阵及旧五模块 Review。
 - 保留的历史材料限于仍有审计价值的真实运行记录、模块任务验收证据、Migration/部署操作清单、有效领域决议和关键实现说明；不再保留过期文档的“归档说明”替代文件。
 - WebUI 12 个平级一级 Tab、Server 唯一 HTTP 宿主、Researchflow 内部编排、Data 与 Root Server 同进程、旧 Analysis 业务链退役等现行边界已在对应模块文档统一。
-- 本轮只修改 Markdown；未修改 Go/JS、数据库 Migration、Schema、Golden、API 运行时实现或业务数据。Required checks 在最终文档提交上另行记录；文档检查不替代真实 Provider、MariaDB 部署、Gateway、通知渠道和生产 E2E 验收。
+- 本轮只修改 Markdown；未修改 Go/JS、数据库 Migration、Schema、Golden、API 运行时实现或业务数据。Required checks 必须按最终文档提交的精确 SHA 单独核验；文档检查不替代真实 Provider、MariaDB 部署、Gateway、通知渠道和生产 E2E 验收。
+- 补充修正：根目录 README 的三个失效文档入口改为当前有效路径；PLAT-002 登记簿将维护分支更新为 `repair_all`，并将 DATA-CTR-003 引用改为当前 Data Provider 架构文档；Data/Server/Researchflow 当前状态文件删除过期的文档提交 SHA 与旧 CI 快照。
