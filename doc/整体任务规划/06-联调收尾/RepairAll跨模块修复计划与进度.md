@@ -43,7 +43,7 @@
 
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
-| D0 | 文档体系整理：入口、权威关系、失效链接和过期状态 | 全部 doc | DONE（模块入口、项目规划、契约目录和旧 Analysis 文档已收敛；重复快照/失效兼容入口/旧分支审查文档已删除；本轮全仓链接核验收尾） |
+| D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | IN_PROGRESS（入口与大批过期材料已清理；模块状态与部分代码事实已核对；全量语义冲突、反向引用和剩余历史材料审查尚未完成。完成前暂停所有架构代码整改） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | REVIEW_REQUIRED |
 | P1 | Quant Risk 的 PIT、事实时点与评估时间语义 | Quant / Researchflow / Server / Data | REVIEW_REQUIRED |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | REVIEW_REQUIRED |
@@ -52,6 +52,23 @@
 | P2 | Notification 生产 Worker、Recipient Directory 和投递验收 | Notification / Server | BLOCKED |
 | P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | REVIEW_REQUIRED |
 | P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
+
+## 3.1 文档治理当前状态与退出条件
+
+文档治理尚未完成。此前将 D0 标记为 DONE 的表述不准确：目录入口、重复材料和部分模块文档清理已完成，但不能据此推断全仓内容审计已结束。
+
+当前执行阶段只处理文档，不处理架构代码。必须完成以下事项后，才允许恢复架构整改：
+
+1. **入口与权威关系**：根目录 README 只指向 `AGENTS.md` 和 `doc/README.md`；项目主控、模块总规划、模块当前状态、PLAT-002、架构决策和任务历史的职责不得重叠。
+2. **当前事实一致性**：逐模块核对 README、总规划、当前状态、架构/依赖/说明、契约和卡点；删除或改写与当前代码、当前契约、当前模块边界相矛盾的现行表述。
+3. **跨文档冲突**：重点核对 Server 唯一 HTTP 宿主、Researchflow 内部编排、Data/News/Quant/Research 的领域所有权、Platform 公共原语、旧 Analysis 退役边界、RiskDecision 与 Run 状态语义。
+4. **历史材料边界**：历史记录保留当时证据，不作为当前规则；确认没有被 README、主控或模块规划重新引用为当前入口。过期规则直接删除，不以“历史归档说明”替代。
+5. **双向链接**：检查新增、修改、删除文档的正向链接和反向引用，并同步更新最近一级 README 与 `doc/README.md`。
+6. **契约一致性**：核对 PLAT-002、项目级决策、模块契约、Schema/Golden 和实际 DTO/Handler 的版本与状态；不在普通 Markdown 中复制机器契约定义。
+7. **状态证据**：每份当前状态文档的核验 SHA 必须对应实际代码核验基线；不能证明的写“未核验”，不得沿用旧 SHA 或旧 CI 结果。
+8. **最终复核**：对最终文档变更做完整链接/反向引用检查、旧规则关键字审查、Markdown 差异检查，并核对最终分支 HEAD。文档变更的 CI 状态按精确 SHA 记录，不以历史 SHA 的 PASS 代替。
+
+当前已完成的文档清理记录继续作为过程证据保留，但其中的局部链接抽查、旧 SHA CI 结果和历史文件数量不代表本轮最终验收。D0 只有在上述事项逐项有结果后才可改为 DONE。
 
 ## 4. 旧 Analysis 退役边界
 
