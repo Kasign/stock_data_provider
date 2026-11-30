@@ -8,8 +8,8 @@ import (
 	"fmt"
 
 	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
@@ -32,8 +32,8 @@ type researchNewsComposition struct {
 
 // newResearchNewsComposition 在 Server 组合边界装配 News PIT 查询、当前授权复核、
 // Research 持久化服务以及既有 News Adapter。所有 Repository 共用 Server 持有的 DB。
-func newResearchNewsComposition(db *sql.DB, cfg newsconfig.Config) (*researchNewsComposition, error) {
-	if db == nil {
+func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.Repository, cfg newsconfig.Config) (*researchNewsComposition, error) {
+	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
 	}
 	activeKeyID, keyRing, configured := cfg.EvidenceCursorKeyRing()
@@ -41,10 +41,6 @@ func newResearchNewsComposition(db *sql.DB, cfg newsconfig.Config) (*researchNew
 		return nil, errors.New("News Evidence cursor Key Ring is not configured")
 	}
 
-	newsRepository, err := newsstorage.NewMySQLRepository(db)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News MySQL Repository 失败: %w", err)
-	}
 	verifier := newsplatform.NewAuthorizationFingerprintVerifier()
 	authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(verifier, newsRepository)
 	if err != nil {

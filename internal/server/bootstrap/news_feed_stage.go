@@ -263,7 +263,7 @@ func publishNewsFeedPolicies(
 	ctx context.Context,
 	sources []newsconfig.FeedSource,
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration,
-	repository *newsstorage.MySQLRepository,
+	repository newsmodulebootstrap.Repository,
 ) error {
 	publications, err := newsFeedPolicyPublications(sources, providerPolicies)
 	if err != nil {
