@@ -128,6 +128,10 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 		if len(pytdxHosts) == 0 {
 			pytdxHosts = append(pytdxHosts, tdx.Hosts...)
 		}
+		for i, host := range pytdxHosts {
+			pytdxHosts[i], err = normalizeMarketDataTCPAddress(host)
+			if err != nil { return fmt.Errorf("invalid Pytdx endpoint: %w", err) }
+		}
 		deps.pytdxDialContext, err = deps.BindTCPDestinations(pytdxHosts)
 		if err != nil {
 			return fmt.Errorf("configure Pytdx controlled TCP egress: %w", err)
@@ -135,6 +139,8 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 	}
 	if marketDataProviderActive(cfg, "baostock") {
 		baostockAddress := net.JoinHostPort(strings.Trim(cfg.BaostockHost, "[]"), strconv.Itoa(cfg.BaostockPort))
+		baostockAddress, err = normalizeMarketDataTCPAddress(baostockAddress)
+		if err != nil { return fmt.Errorf("invalid BaoStock endpoint: %w", err) }
 		deps.baoStockDialContext, err = deps.BindTCPDestinations([]string{baostockAddress})
 		if err != nil {
 			return fmt.Errorf("configure BaoStock controlled TCP egress: %w", err)
@@ -305,4 +311,18 @@ func isNilEgressDependency(value any) bool {
 	default:
 		return false
 	}
+}
+
+func normalizeMarketDataTCPAddress(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" { return "", errors.New("Market Data TCP destination is empty") }
+	host, port, err := net.SplitHostPort(raw)
+	if err != nil {
+		host = strings.Trim(strings.TrimSpace(raw), "[]")
+		port = "7709"
+		if host == "" { return "", errors.New("Market Data TCP destination host is empty") }
+	}
+	parsed, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || parsed == 0 { return "", errors.New("Market Data TCP destination port is invalid") }
+	return net.JoinHostPort(strings.ToLower(host), strconv.FormatUint(parsed, 10)), nil
 }

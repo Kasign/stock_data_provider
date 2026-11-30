@@ -13,6 +13,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	platformtcpclient "example.com/stock-analysis-flow/internal/platform/tcpclient"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
@@ -21,6 +22,7 @@ type Resources struct {
 	DB         *sql.DB
 	Redis      *redis.Client
 	HTTPClient *platformhttpclient.Client
+	TCPClient  *platformtcpclient.Client
 
 	closeOnce sync.Once
 	mu        sync.Mutex
@@ -44,6 +46,29 @@ func (r *Resources) BindHTTPDestination(policy platformhttpclient.DestinationPol
 		return nil, errors.New("shared Platform HTTP Client is not configured")
 	}
 	return r.HTTPClient.Bind(policy)
+}
+
+// BindTCPDestinations creates a policy-bound TCP dialer from the shared Platform client.
+func (r *Resources) BindTCPDestinations(addresses []string) (platformtcpclient.DialContextFunc, error) {
+	if r == nil {
+		return nil, errors.New("server resources are nil")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return nil, errors.New("server resources are closed")
+	}
+	if r.TCPClient == nil {
+		return nil, errors.New("shared Platform TCP Client is not configured")
+	}
+	bound, err := r.TCPClient.Bind(platformtcpclient.DestinationPolicy{
+		Dependency: "server.tcp",
+		AllowedAddresses: addresses,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return bound.DialContext, nil
 }
 
 // OpenSQL creates only the MariaDB connection used by the Root Migration Registry.
@@ -81,12 +106,16 @@ func OpenApplicationResources(ctx context.Context, cfg mysqlredis.Config, db *sq
 	}
 	httpClient, err := platformhttpclient.New(platformhttpclient.Config{})
 	if err != nil {
-		return nil, closePartialResources(
-			fmt.Errorf("create shared Platform HTTP Client: %w", err),
-			redisClient.Close,
-		)
+		return nil, closePartialResources(fmt.Errorf("create shared Platform HTTP Client: %w", err), redisClient.Close)
 	}
-	return &Resources{DB: db, Redis: redisClient, HTTPClient: httpClient}, nil
+	tcpClient, err := platformtcpclient.New(platformtcpclient.Config{})
+	if err != nil {
+		return nil, closePartialResources(fmt.Errorf("create shared Platform TCP Client: %w", err), func() error {
+			httpClient.CloseIdleConnections()
+			return nil
+		}, redisClient.Close)
+	}
+	return &Resources{DB: db, Redis: redisClient, HTTPClient: httpClient, TCPClient: tcpClient}, nil
 }
 
 // Close releases shared resources in reverse dependency order. It is safe to
