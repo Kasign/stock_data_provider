@@ -524,3 +524,11 @@
 - News Bootstrap 负责 Cleaner 构造、周期调度、日志和 Start/Stop；Server 只传递配置并将 Worker 注册到 Root Lifecycle。
 - News Repository 仍由 News Bootstrap 创建，Worker 与 Feed/Evidence/Diagnostics 共用同一 Repository 实例；共享 DB 仍由 Root 持有和关闭。
 - 新增 Bootstrap 构造参数校验测试。该组代码提交后的 CI 尚待精确 SHA 验收。
+
+
+### News Feed 策略发布边界收敛
+
+- 将 Feed Source、Endpoint、Provider Output Policy 的持久化载荷构造、重复策略版本冲突检测、确定性排序和 CAS 发布从 Server 收回 News Bootstrap。
+- Server 仍控制发布时机：只有完整 Researchflow Workflow/ResourcePolicy 内存装配校验通过后才触发 News Bootstrap 发布；News 不依赖 Researchflow。
+- 新增 News Bootstrap 单元测试，覆盖重复策略去重、稳定排序、首次发布 expected-current 为空及同一策略引用版本冲突拒绝。
+- 本组未改变策略内容、CAS 规则、Feed Stage 输出、Workflow Template 或运行时行为；CI 以本组最终 SHA 单独验收。

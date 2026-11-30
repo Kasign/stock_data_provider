@@ -319,7 +319,7 @@ func newResearchflowComposition(
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
 	}
 	if newsFeedStage != nil {
-		if err := publishNewsFeedPolicies(
+		if err := newsmodulebootstrap.PublishFeedPolicies(
 			ctx, newsFeedStage.sourcePolicies, newsFeedStage.providerPolicies, newsRepository,
 		); err != nil {
 			return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
