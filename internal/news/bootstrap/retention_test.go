@@ -68,13 +68,19 @@ type newsRetentionLifecycleRepository struct {
 func (r *newsRetentionLifecycleRepository) PurgeExpiredObservationPayloads(
 	_ context.Context, _ time.Time, _ int,
 ) (newsapp.ObservationPayloadPurgeResult, error) {
-	select { case r.observationCalled <- struct{}{}: default: }
+	select {
+	case r.observationCalled <- struct{}{}:
+	default:
+	}
 	return newsapp.ObservationPayloadPurgeResult{}, nil
 }
 func (r *newsRetentionLifecycleRepository) DeleteExpiredEvidenceSnapshots(
 	_ context.Context, _ time.Time, _ int,
 ) (int64, error) {
-	select { case r.snapshotCalled <- struct{}{}: default: }
+	select {
+	case r.snapshotCalled <- struct{}{}:
+	default:
+	}
 	return 0, nil
 }
 
@@ -83,15 +89,29 @@ func TestRetentionWorkerLifecycleStopsCleanly(t *testing.T) {
 		observationCalled: make(chan struct{}, 1), snapshotCalled: make(chan struct{}, 1),
 	}
 	worker, err := NewRetentionWorker(repository, RetentionConfig{Interval: time.Hour, BatchSize: 10}, nil)
-	if err != nil { t.Fatalf("NewRetentionWorker() error = %v", err) }
-	if err := worker.Start(context.Background()); err != nil { t.Fatalf("Start() error = %v", err) }
+	if err != nil {
+		t.Fatalf("NewRetentionWorker() error = %v", err)
+	}
+	if err := worker.Start(context.Background()); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
 	for name, called := range map[string]<-chan struct{}{"observation": repository.observationCalled, "snapshot": repository.snapshotCalled} {
-		select { case <-called: case <-time.After(time.Second): t.Fatalf("%s cleaner was not executed on startup", name) }
+		select {
+		case <-called:
+		case <-time.After(time.Second):
+			t.Fatalf("%s cleaner was not executed on startup", name)
+		}
 	}
 	stopCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := worker.Stop(stopCtx); err != nil { t.Fatalf("Stop() error = %v", err) }
-	select { case <-worker.done: default: t.Fatal("retention worker goroutine is still running after Stop()") }
+	if err := worker.Stop(stopCtx); err != nil {
+		t.Fatalf("Stop() error = %v", err)
+	}
+	select {
+	case <-worker.done:
+	default:
+		t.Fatal("retention worker goroutine is still running after Stop()")
+	}
 }
 
 func TestNewRetentionWorkerRejectsInvalidConfiguration(t *testing.T) {

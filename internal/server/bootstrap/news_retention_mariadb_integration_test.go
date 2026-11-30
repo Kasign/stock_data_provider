@@ -166,12 +166,18 @@ func waitForNewsRetentionPurged(t *testing.T, ctx context.Context, db *sql.DB, e
 			if err := db.QueryRowContext(ctx, "SELECT payload_purged_at FROM news_observations WHERE observation_id = ?", observation.ID).Scan(&purgedAt); err != nil {
 				t.Fatalf("读取清理状态失败: %v", err)
 			}
-			if purgedAt.Valid { purged++ }
+			if purgedAt.Valid {
+				purged++
+			}
 		}
-		if purged >= want { return }
+		if purged >= want {
+			return
+		}
 		select {
-		case <-ctx.Done(): t.Fatalf("等待 News Retention Worker 清理到 %d 条超时: %v", want, ctx.Err())
-		case <-timeout.C: t.Fatalf("等待 News Retention Worker 清理到 %d 条超时，当前 %d 条", want, purged)
+		case <-ctx.Done():
+			t.Fatalf("等待 News Retention Worker 清理到 %d 条超时: %v", want, ctx.Err())
+		case <-timeout.C:
+			t.Fatalf("等待 News Retention Worker 清理到 %d 条超时，当前 %d 条", want, purged)
 		case <-tick.C:
 		}
 	}

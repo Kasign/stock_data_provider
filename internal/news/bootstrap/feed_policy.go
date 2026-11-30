@@ -93,7 +93,7 @@ func feedPolicyPublications(
 		}
 		if err := add(policyPublication{
 			PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: source.SourceID,
-			PolicyVersion: source.SourcePolicyVersionID,
+			PolicyVersion:          source.SourcePolicyVersionID,
 			ExpectedCurrentVersion: source.ExpectedCurrentSourcePolicyVersionID, Payload: payload,
 		}); err != nil {
 			return nil, err
@@ -107,7 +107,7 @@ func feedPolicyPublications(
 		}
 		if err := add(policyPublication{
 			PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: source.EndpointID,
-			PolicyVersion: source.EndpointPolicyVersionID,
+			PolicyVersion:          source.EndpointPolicyVersionID,
 			ExpectedCurrentVersion: source.ExpectedCurrentEndpointPolicyVersionID, Payload: endpointPayload,
 		}); err != nil {
 			return nil, err
@@ -120,7 +120,7 @@ func feedPolicyPublications(
 		}
 		if err := add(policyPublication{
 			PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: policy.PolicyRef,
-			PolicyVersion: policy.PolicyVersion,
+			PolicyVersion:          policy.PolicyVersion,
 			ExpectedCurrentVersion: policy.ExpectedCurrentPolicyVersion, Payload: payload,
 		}); err != nil {
 			return nil, err

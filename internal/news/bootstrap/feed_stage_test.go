@@ -11,7 +11,7 @@ func TestFeedRegistrationsPropagateOfficialAPIParams(t *testing.T) {
 	params := map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"}
 	registrations := feedRegistrations([]newsconfig.FeedSource{{
 		SourceID: "cninfo", EndpointID: "announcements",
-		URL: "https://www.cninfo.com.cn/new/hisAnnouncement/query",
+		URL:          "https://www.cninfo.com.cn/new/hisAnnouncement/query",
 		AccessMethod: newsdomain.AccessOfficialAPI, RequestParams: params,
 	}})
 	if len(registrations) != 1 {

@@ -18,9 +18,9 @@ import (
 const newsFeedStageOutputRegistryVersion = "1.2.0"
 
 type newsFeedStageComposition struct {
-	executor        researchflowapplication.StageExecutor
-	resourceRefs    []string
-	sourcePolicies  []newsconfig.FeedSource
+	executor         researchflowapplication.StageExecutor
+	resourceRefs     []string
+	sourcePolicies   []newsconfig.FeedSource
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
 }
 
@@ -140,4 +140,3 @@ func failedNewsFeedStageWithOutput(reasonCode string, output *stageoutput.Provid
 	result.ProviderResult = output
 	return result
 }
-

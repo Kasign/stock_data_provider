@@ -18,11 +18,12 @@ import (
 // FeedStage is the News-owned Feed application composition consumed by the
 // Root Server's Researchflow Stage dispatcher.
 type FeedStage struct {
-	Adapter         *newsstage.FeedCollectionAdapter
-	ResourceRefs    []string
-	SourcePolicies  []newsconfig.FeedSource
+	Adapter          *newsstage.FeedCollectionAdapter
+	ResourceRefs     []string
+	SourcePolicies   []newsconfig.FeedSource
 	ProviderPolicies []newsconfig.ProviderOutputPolicyRegistration
 }
+
 func NewFeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
@@ -223,8 +224,6 @@ func availabilityReviewRuleVersion(qualifications []newsapp.AvailabilitySourceQu
 	}
 	return version, nil
 }
-
-
 
 func feedRegistrations(feedSources []newsconfig.FeedSource) []newsapp.SourceEndpointRegistration {
 	registrations := make([]newsapp.SourceEndpointRegistration, 0, len(feedSources))

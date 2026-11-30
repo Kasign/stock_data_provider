@@ -152,5 +152,3 @@ func TestNewsFeedStageCompositionIsDisabledWithoutExplicitFeedConfiguration(t *t
 		t.Fatal("News Feed Stage was enabled without explicit trusted Feed source configuration")
 	}
 }
-
-
