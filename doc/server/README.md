@@ -15,7 +15,7 @@
 - [Researchflow Run HTTP API 契约（SRV-CTR-001）](./contracts/SRV-CTR-001-researchflow-http-api.md)
 - [Researchflow OpenAPI](./openapi/researchflow.openapi.yaml)
 - [Owner Session HTTP API 契约](./contracts/SRV-CTR-002-owner-session-http-api.md)
-- [Owner 策略管理 HTTP 接口提案（DRAFT，未冻结且未承诺实施）](./contracts/Data-Owner策略管理HTTP接口提案.md)
+- [Owner 策略管理 HTTP 接口提案（DRAFT；部分路由已有实现，完整契约尚未冻结）](./contracts/Data-Owner策略管理HTTP接口提案.md)
 - [LLM 网关配置与真实验收手册](./LLM网关配置与真实验收手册.md)
 - [历史架构、Bootstrap、Migration 与 Integration 决议](./任务历史/各个子任务完成状态.md)
 - 项目级契约：doc/contract/ 与 doc/整体任务规划/。
