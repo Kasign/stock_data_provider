@@ -129,6 +129,9 @@ func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request resea
 		return failedNewsStage("news_stage_adapter_unavailable"), nil
 	}
 	output, err := adapter.ExecuteParameters(ctx, request.Parameters)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return researchflowapplication.StageExecutionResult{}, ctxErr
+	}
 	if err != nil {
 		return failedNewsStage("news_search_invalid_parameters"), nil
 	}
