@@ -2,7 +2,7 @@
 
 - 文档状态：**R3 P1 已获项目负责人授权（2026-11-27，DEC-PLAT-002-067）；来源无关审核链路可实施，真实来源准入仍未通过**。历史“搁置”与 V10 草案口径已被当前代码与决策取代，仅保留为过程证据；NEWS-CTR-001 2.0.0 Research Evidence Page Schema/Golden 已发布，B 组严格门禁与真实来源仍待完成，任何具体来源字段在未通过官方语义审核前不得映射为 `available_at`。
 - 提出日期：2026-11-14
-- 触发：项目负责人授权 Integration「工作面 A」（《[Integration 当前任务交接与继续执行](../整体任务规划/05-治理与验收/Integration当前任务交接与继续执行.md)》第 10.4 节），要求以契约 Owner + News/Research Owner 身份推进 P0。
+- 触发：项目负责人授权 Integration「工作面 A」（[RepairAll 当前主控](../整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md)（历史触发背景，当前状态以主控为准）），要求以契约 Owner + News/Research Owner 身份推进 P0。
 - 治理依据：`doc/contract/PLAT-002-项目级契约冻结登记簿.md:85-92` 第 5 节——「公开语义变更必须先完成影响分析、正式决策、消费者影响确认、版本升级和迁移边界定义」；交接文档第 10.5 节反空转规则第 2 条——授权 A 后先输出契约变更影响分析并取得确认，再动代码。
 - 核对基线（2026-11-16 Review）：`integration` 代码验收 SHA `d90c6fc5f15c6ea076ce31bc02e866ef4fe5197f`；Integration CI Run `43788740211`（#73）对精确 SHA success。其后的文档同步提交不改变该代码验收证据。登记簿版本 `0.2.60-frozen`，43 项 CTR（37 frozen / 4 deferred / 2 not_applicable）。
 
@@ -215,7 +215,7 @@ P1 已获授权，当前按“来源无关先行、真实来源后接”的顺�
 | 冻结顺序约束 | `doc/news/新闻模块开发任务与验收清单.md:792-801`、`:446`；`doc/news/新闻模块与公共平台接入矩阵.md:364` |
 | 冻结变更流程 | `doc/contract/PLAT-002-项目级契约冻结登记簿.md:85-92` |
 | 版本升级规则 | `doc/contract/rules/GOV-CTR-004-Schema版本兼容与废弃规则.md:26-31/:47-53`；`doc/contract/契约版本与变更记录.md:13-16/:28-32` |
-| 十步解锁清单与 review 结论 | `doc/整体任务规划/05-治理与验收/Integration当前任务交接与继续执行.md` 第 10.2 / 10.6 节 |
+| 十步解锁清单与 review 结论 | `doc/整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md` 与 `doc/news/当前任务状态和进度.md` |
 
 **本文只做只读调研与影响分析，未修改任何冻结契约、Schema、Golden 或 Go 代码。**
 
