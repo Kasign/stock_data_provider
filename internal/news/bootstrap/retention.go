@@ -8,27 +8,33 @@ import (
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
-	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 )
 
-type newsRetentionComponent struct {
+// RetentionConfig controls bounded News payload and evidence-snapshot cleanup.
+type RetentionConfig struct {
+	Interval  time.Duration
+	BatchSize int
+}
+
+// RetentionWorker owns the News retention cleanup schedule and lifecycle.
+type RetentionWorker struct {
 	observationCleaner *newsapp.ObservationRetentionCleaner
 	snapshotCleaner    *newsapp.EvidenceSnapshotRetentionCleaner
-	config             serverconfig.NewsRetention
+	config             RetentionConfig
 	clock              platformtime.Clock
 	logger             *slog.Logger
 	cancel             context.CancelFunc
 	done               chan struct{}
 }
 
-func newNewsRetentionComponent(
+func NewRetentionWorker(
 	repository interface {
 		newsapp.ObservationRetentionRepository
 		newsapp.EvidenceSnapshotRetentionRepository
 	},
-	cfg serverconfig.NewsRetention,
+	cfg RetentionConfig,
 	logger *slog.Logger,
-) (*newsRetentionComponent, error) {
+) (*RetentionWorker, error) {
 	if repository == nil {
 		return nil, errors.New("News retention repository is required")
 	}
@@ -40,13 +46,13 @@ func newNewsRetentionComponent(
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Interval < time.Second || cfg.BatchSize < 1 || cfg.BatchSize > 1000 {
+	if cfg.Interval < time.Second || cfg.Interval > 24*time.Hour || cfg.BatchSize < 1 || cfg.BatchSize > 1000 {
 		return nil, errors.New("News retention configuration is invalid")
 	}
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &newsRetentionComponent{
+	return &RetentionWorker{
 		observationCleaner: observationCleaner,
 		snapshotCleaner:    snapshotCleaner,
 		config:             cfg,
@@ -56,9 +62,9 @@ func newNewsRetentionComponent(
 	}, nil
 }
 
-func (c *newsRetentionComponent) Name() string { return "news-retention-cleaner" }
+func (c *RetentionWorker) Name() string { return "news-retention-cleaner" }
 
-func (c *newsRetentionComponent) Start(ctx context.Context) error {
+func (c *RetentionWorker) Start(ctx context.Context) error {
 	if c == nil || ctx == nil || c.observationCleaner == nil || c.snapshotCleaner == nil {
 		return errors.New("News retention component is not configured")
 	}
@@ -71,7 +77,7 @@ func (c *newsRetentionComponent) Start(ctx context.Context) error {
 	return nil
 }
 
-func (c *newsRetentionComponent) Stop(ctx context.Context) error {
+func (c *RetentionWorker) Stop(ctx context.Context) error {
 	if c == nil || ctx == nil {
 		return errors.New("News retention stop context is required")
 	}
@@ -87,7 +93,7 @@ func (c *newsRetentionComponent) Stop(ctx context.Context) error {
 	}
 }
 
-func (c *newsRetentionComponent) run(ctx context.Context) {
+func (c *RetentionWorker) run(ctx context.Context) {
 	defer close(c.done)
 	c.runOnce(ctx)
 	ticker := time.NewTicker(c.config.Interval)
@@ -102,7 +108,7 @@ func (c *newsRetentionComponent) run(ctx context.Context) {
 	}
 }
 
-func (c *newsRetentionComponent) runOnce(ctx context.Context) {
+func (c *RetentionWorker) runOnce(ctx context.Context) {
 	now := c.clock.Now().UTC()
 	observation, observationErr := c.observationCleaner.Execute(ctx, now, c.config.BatchSize)
 	if observationErr != nil && !errors.Is(observationErr, context.Canceled) {

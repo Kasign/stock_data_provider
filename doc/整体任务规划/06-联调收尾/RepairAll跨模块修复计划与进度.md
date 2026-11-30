@@ -516,3 +516,11 @@
 - Server 只传入 Researchflow Run↔Result Association Verifier、可信 Worker Principal Resolver 和共享 DB；不再直接创建 Quant Storage Adapter。
 - 本次不改变 Quant 授权、审计、结果内容寻址和 Stage Output 语义；Quant Stage Adapter、Registry、Template 与 Data Snapshot 适配仍在 Server 组合，后续继续收敛。
 - 本组测试和 CI 状态按最终提交 SHA 记录。
+
+
+### 2026-11-30 News 保留期 Worker 生命周期归属
+
+- 将 Server 中的 News Observation/Evidence Snapshot 清理 Worker 移入 internal/news/bootstrap。
+- News Bootstrap 负责 Cleaner 构造、周期调度、日志和 Start/Stop；Server 只传递配置并将 Worker 注册到 Root Lifecycle。
+- News Repository 仍由 News Bootstrap 创建，Worker 与 Feed/Evidence/Diagnostics 共用同一 Repository 实例；共享 DB 仍由 Root 持有和关闭。
+- 新增 Bootstrap 构造参数校验测试。该组代码提交后的 CI 尚待精确 SHA 验收。

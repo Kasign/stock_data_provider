@@ -208,7 +208,9 @@ func Run(ctx context.Context) (runErr error) {
 		return fmt.Errorf("注册 Data Module 生命周期失败: %w", err)
 	}
 	if serverRole != serverconfig.RoleAPI {
-		newsRetention, retentionErr := newNewsRetentionComponent(newsRepository, processConfig.NewsRetention, slog.Default())
+		newsRetention, retentionErr := newsmodulebootstrap.NewRetentionWorker(newsRepository, newsmodulebootstrap.RetentionConfig{
+			Interval: processConfig.NewsRetention.Interval, BatchSize: processConfig.NewsRetention.BatchSize,
+		}, slog.Default())
 		if retentionErr != nil {
 			return fmt.Errorf("创建 News 保留期清理 Worker 失败: %w", retentionErr)
 		}
