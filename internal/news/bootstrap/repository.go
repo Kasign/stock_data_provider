@@ -18,7 +18,6 @@ type Repository interface {
 	newsapp.EvidenceAtomicContentRepository
 	newsapp.CurrentNewsAuthorizationPolicyResolver
 	newsapp.CurrentSourceCollectionPolicyResolver
-	newsapp.AvailabilityEvidenceWriteTransaction
 	newsapp.AvailabilityDecisionStore
 	newsapp.AvailabilityEvidenceBindingResolver
 	newsapp.ObservationRetentionRepository
