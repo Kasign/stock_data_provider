@@ -55,7 +55,7 @@ func TestValidateEgressDependenciesChecksEastmoneyOrigins(t *testing.T) {
 		EastmoneyHotSurgeURL:      "https://quote.example.test/surge",
 		EastmoneyCapitalFlowURL:   "https://quote.example.test/flow",
 	}
-	if err := validateEgressDependencies(cfg, Dependencies{EastmoneyHTTPDoers: map[string]provider.HTTPDoer{}}); err == nil ||
+	if err := validateEgressDependencies(cfg, Dependencies{eastmoneyHTTPDoers: map[string]provider.HTTPDoer{}}); err == nil ||
 		!strings.Contains(err.Error(), "quote.example.test") {
 		t.Fatalf("expected missing Eastmoney origin, got %v", err)
 	}
@@ -153,7 +153,7 @@ func TestValidateEgressDependenciesUsesEffectiveEastmoneyDefaults(t *testing.T) 
 		ProviderPriority: []string{"eastmoney"},
 		ProviderSettings: map[string]config.ProviderSettings{"eastmoney": {Enabled: true, Quote: true}},
 	}
-	err := validateEgressDependencies(cfg, Dependencies{EastmoneyHTTPDoers: map[string]provider.HTTPDoer{}})
+	err := validateEgressDependencies(cfg, Dependencies{eastmoneyHTTPDoers: map[string]provider.HTTPDoer{}})
 	if err == nil || !strings.Contains(err.Error(), "eastmoney.com") {
 		t.Fatalf("expected missing default Eastmoney origin, got %v", err)
 	}
@@ -200,7 +200,7 @@ func TestValidateEgressDependenciesChecksOnlyEnabledTencentEndpoints(t *testing.
 		!strings.Contains(err.Error(), "tencent quote HTTP") {
 		t.Fatalf("expected missing quote executor, got %v", err)
 	}
-	deps := Dependencies{TencentQuoteHTTPDoer: egressHTTPDoerStub{}}
+	deps := Dependencies{tencentQuoteHTTPDoer: egressHTTPDoerStub{}}
 	if err := validateEgressDependencies(cfg, deps); err != nil {
 		t.Fatalf("quote-only Tencent must not require kline/search executors: %v", err)
 	}
@@ -215,12 +215,12 @@ func TestValidateEgressDependenciesChecksOnlyEnabledSinaAndNeteaseEndpoints(t *t
 		{
 			name: "sina quote only",
 			cfg:  config.Config{ProviderPriority: []string{"sina"}, ProviderSettings: map[string]config.ProviderSettings{"sina": {Enabled: true, Quote: true}}},
-			deps: Dependencies{SinaQuoteHTTPDoer: egressHTTPDoerStub{}},
+			deps: Dependencies{sinaQuoteHTTPDoer: egressHTTPDoerStub{}},
 		},
 		{
 			name: "netease daily bars only",
 			cfg:  config.Config{ProviderPriority: []string{"netease"}, ProviderSettings: map[string]config.ProviderSettings{"netease": {Enabled: true, DailyBars: true}}},
-			deps: Dependencies{NeteaseHistoryHTTPDoer: egressHTTPDoerStub{}},
+			deps: Dependencies{neteaseHistoryHTTPDoer: egressHTTPDoerStub{}},
 		},
 	}
 	for _, tt := range tests {
@@ -240,11 +240,11 @@ func TestValidateEgressDependenciesChecksTickFlowRequestModes(t *testing.T) {
 		deps     Dependencies
 		wantErr  string
 	}{
-		{name: "quote requires authenticated executor only", settings: config.ProviderSettings{Enabled: true, Quote: true}, deps: Dependencies{TickFlowAuthenticatedHTTPDoer: egressHTTPDoerStub{}}},
-		{name: "daily bars without key requires public executor only", settings: config.ProviderSettings{Enabled: true, DailyBars: true}, deps: Dependencies{TickFlowPublicHTTPDoer: egressHTTPDoerStub{}}},
-		{name: "daily bars with key requires authenticated executor only", settings: config.ProviderSettings{Enabled: true, DailyBars: true}, apiKey: "configured-key", deps: Dependencies{TickFlowAuthenticatedHTTPDoer: egressHTTPDoerStub{}}},
+		{name: "quote requires authenticated executor only", settings: config.ProviderSettings{Enabled: true, Quote: true}, deps: Dependencies{tickFlowAuthenticatedHTTPDoer: egressHTTPDoerStub{}}},
+		{name: "daily bars without key requires public executor only", settings: config.ProviderSettings{Enabled: true, DailyBars: true}, deps: Dependencies{tickFlowPublicHTTPDoer: egressHTTPDoerStub{}}},
+		{name: "daily bars with key requires authenticated executor only", settings: config.ProviderSettings{Enabled: true, DailyBars: true}, apiKey: "configured-key", deps: Dependencies{tickFlowAuthenticatedHTTPDoer: egressHTTPDoerStub{}}},
 		{name: "daily bars without public executor fails", settings: config.ProviderSettings{Enabled: true, DailyBars: true}, wantErr: "tickflow public HTTP"},
-		{name: "quote without authenticated executor fails", settings: config.ProviderSettings{Enabled: true, Quote: true}, deps: Dependencies{TickFlowPublicHTTPDoer: egressHTTPDoerStub{}}, wantErr: "tickflow authenticated HTTP"},
+		{name: "quote without authenticated executor fails", settings: config.ProviderSettings{Enabled: true, Quote: true}, deps: Dependencies{tickFlowPublicHTTPDoer: egressHTTPDoerStub{}}, wantErr: "tickflow authenticated HTTP"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -273,7 +273,7 @@ func TestValidateEgressDependenciesRequiresOnlyEnabledEastmoneyCapabilityOrigins
 		EastmoneyLimitPoolBaseURL: "https://unused-limit.example.test",
 		EastmoneyStockBoardsURL:   "https://unused-boards.example.test/api",
 	}
-	deps := Dependencies{EastmoneyHTTPDoers: map[string]provider.HTTPDoer{
+	deps := Dependencies{eastmoneyHTTPDoers: map[string]provider.HTTPDoer{
 		"https://quote.example.test": egressHTTPDoerStub{},
 	}}
 	if err := validateEgressDependencies(cfg, deps); err != nil {
@@ -319,12 +319,12 @@ func TestValidateEgressDependenciesRequiresBothTencentDailyBarExecutors(t *testi
 		ProviderPriority: []string{"tencent"},
 		ProviderSettings: map[string]config.ProviderSettings{"tencent": {Enabled: true, DailyBars: true}},
 	}
-	if err := validateEgressDependencies(cfg, Dependencies{TencentKlineHTTPDoer: egressHTTPDoerStub{}}); err == nil ||
+	if err := validateEgressDependencies(cfg, Dependencies{tencentKlineHTTPDoer: egressHTTPDoerStub{}}); err == nil ||
 		!strings.Contains(err.Error(), "tencent daily-bars HTTP endpoints") {
 		t.Fatalf("daily bars must require both adjusted and unadjusted executors, got %v", err)
 	}
 	if err := validateEgressDependencies(cfg, Dependencies{
-		TencentKlineHTTPDoer: egressHTTPDoerStub{}, TencentNoneKlineHTTPDoer: egressHTTPDoerStub{},
+		tencentKlineHTTPDoer: egressHTTPDoerStub{}, tencentNoneKlineHTTPDoer: egressHTTPDoerStub{},
 	}); err != nil {
 		t.Fatalf("both daily-bar executors supplied, got %v", err)
 	}
@@ -345,13 +345,13 @@ func TestValidateEgressDependenciesRejectsTypedNilHTTPDoers(t *testing.T) {
 		{
 			name: "single provider executor",
 			cfg:  config.Config{ProviderPriority: []string{"tushare"}, ProviderSettings: map[string]config.ProviderSettings{"tushare": {Enabled: true, DailyBars: true}}},
-			deps: Dependencies{TushareHTTPDoer: typedNil},
+			deps: Dependencies{tushareHTTPDoer: typedNil},
 			want: "tushare HTTP",
 		},
 		{
 			name: "eastmoney origin executor",
 			cfg:  config.Config{ProviderPriority: []string{"eastmoney"}, ProviderSettings: map[string]config.ProviderSettings{"eastmoney": {Enabled: true, Quote: true}}, EastmoneyQuoteURL: "https://quote.example.test/api"},
-			deps: Dependencies{EastmoneyHTTPDoers: map[string]provider.HTTPDoer{"https://quote.example.test": typedNil}},
+			deps: Dependencies{eastmoneyHTTPDoers: map[string]provider.HTTPDoer{"https://quote.example.test": typedNil}},
 			want: "quote.example.test",
 		},
 	}

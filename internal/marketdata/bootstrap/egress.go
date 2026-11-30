@@ -19,7 +19,7 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 	if deps == nil { return errors.New("Market Data dependencies are required") }
 	if deps.BindHTTPDestination == nil { return missingEgress("HTTP destination binder") }
 	if deps.BindTCPDestinations == nil { return missingEgress("TCP destination binder") }
-	deps.EastmoneyHTTPDoers = make(map[string]provider.HTTPDoer)
+	deps.eastmoneyHTTPDoers = make(map[string]provider.HTTPDoer)
 	bind := func(raw, dependency string) (provider.HTTPDoer, error) {
 		return deps.BindHTTPDestination(raw, dependency)
 	}
@@ -44,68 +44,68 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 			if err != nil {
 				return err
 			}
-			deps.EastmoneyHTTPDoers[origin] = doer
+			deps.eastmoneyHTTPDoers[origin] = doer
 		}
 	}
 
 	var err error
 	settings := cfg.ProviderSettings
 	if marketDataProviderActive(cfg, "hithink") {
-		if deps.HithinkHTTPDoer, err = bind(cfg.HithinkBaseURL, "market_data_hithink"); err != nil {
+		if deps.hithinkHTTPDoer, err = bind(cfg.HithinkBaseURL, "market_data_hithink"); err != nil {
 			return err
 		}
 	}
 	if marketDataProviderActive(cfg, "tencent") {
 		if settings["tencent"].Quote {
-			if deps.TencentQuoteHTTPDoer, err = bind(cfg.TencentQuoteURL, "market_data_tencent"); err != nil {
+			if deps.tencentQuoteHTTPDoer, err = bind(cfg.TencentQuoteURL, "market_data_tencent"); err != nil {
 				return err
 			}
 		}
 		if settings["tencent"].DailyBars {
-			if deps.TencentKlineHTTPDoer, err = bind(cfg.TencentKlineURL, "market_data_tencent"); err != nil {
+			if deps.tencentKlineHTTPDoer, err = bind(cfg.TencentKlineURL, "market_data_tencent"); err != nil {
 				return err
 			}
-			if deps.TencentNoneKlineHTTPDoer, err = bind(cfg.TencentNoneKlineURL, "market_data_tencent"); err != nil {
+			if deps.tencentNoneKlineHTTPDoer, err = bind(cfg.TencentNoneKlineURL, "market_data_tencent"); err != nil {
 				return err
 			}
 		}
 		if settings["tencent"].StockSearch {
-			if deps.TencentSearchHTTPDoer, err = bind(cfg.TencentStockSearchURL, "market_data_tencent"); err != nil {
+			if deps.tencentSearchHTTPDoer, err = bind(cfg.TencentStockSearchURL, "market_data_tencent"); err != nil {
 				return err
 			}
 		}
 	}
 	if marketDataProviderActive(cfg, "sina") {
 		if settings["sina"].Quote {
-			if deps.SinaQuoteHTTPDoer, err = bind(cfg.SinaQuoteURL, "market_data_sina"); err != nil {
+			if deps.sinaQuoteHTTPDoer, err = bind(cfg.SinaQuoteURL, "market_data_sina"); err != nil {
 				return err
 			}
 		}
 		if settings["sina"].DailyBars {
-			if deps.SinaKlineHTTPDoer, err = bind(cfg.SinaKlineURL, "market_data_sina"); err != nil {
+			if deps.sinaKlineHTTPDoer, err = bind(cfg.SinaKlineURL, "market_data_sina"); err != nil {
 				return err
 			}
 		}
 	}
 	if marketDataProviderActive(cfg, "yahoo") {
-		if deps.YahooHTTPDoer, err = bind(cfg.YahooChartURL, "market_data_yahoo"); err != nil {
+		if deps.yahooHTTPDoer, err = bind(cfg.YahooChartURL, "market_data_yahoo"); err != nil {
 			return err
 		}
 	}
 	if marketDataProviderActive(cfg, "netease") {
 		if settings["netease"].Quote {
-			if deps.NeteaseQuoteHTTPDoer, err = bind(cfg.NeteaseQuoteURL, "market_data_netease"); err != nil {
+			if deps.neteaseQuoteHTTPDoer, err = bind(cfg.NeteaseQuoteURL, "market_data_netease"); err != nil {
 				return err
 			}
 		}
 		if settings["netease"].DailyBars {
-			if deps.NeteaseHistoryHTTPDoer, err = bind(cfg.NeteaseHistoryURL, "market_data_netease"); err != nil {
+			if deps.neteaseHistoryHTTPDoer, err = bind(cfg.NeteaseHistoryURL, "market_data_netease"); err != nil {
 				return err
 			}
 		}
 	}
 	if marketDataProviderActive(cfg, "tushare") {
-		if deps.TushareHTTPDoer, err = bind(cfg.TushareAPIURL, "market_data_tushare"); err != nil {
+		if deps.tushareHTTPDoer, err = bind(cfg.TushareAPIURL, "market_data_tushare"); err != nil {
 			return err
 		}
 	}
@@ -113,12 +113,12 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 		tickflowSettings := settings["tickflow"]
 		if tickflowSettings.Quote || tickflowSettings.IndexQuotes || tickflowSettings.MarketBreadth ||
 			tickflowSettings.SectorRankings || (tickflowSettings.DailyBars && strings.TrimSpace(cfg.TickFlowAPIKey) != "") {
-			if deps.TickFlowAuthenticatedHTTPDoer, err = bind(cfg.TickFlowAPIURL, "market_data_tickflow"); err != nil {
+			if deps.tickFlowAuthenticatedHTTPDoer, err = bind(cfg.TickFlowAPIURL, "market_data_tickflow"); err != nil {
 				return err
 			}
 		}
 		if tickflowSettings.DailyBars && strings.TrimSpace(cfg.TickFlowAPIKey) == "" {
-			if deps.TickFlowPublicHTTPDoer, err = bind(cfg.TickFlowFreeAPIURL, "market_data_tickflow_public"); err != nil {
+			if deps.tickFlowPublicHTTPDoer, err = bind(cfg.TickFlowFreeAPIURL, "market_data_tickflow_public"); err != nil {
 				return err
 			}
 		}
@@ -128,25 +128,25 @@ func configureEgressDependencies(cfg config.Config, deps *Dependencies) error {
 		if len(pytdxHosts) == 0 {
 			pytdxHosts = append(pytdxHosts, tdx.Hosts...)
 		}
-		deps.PytdxDialContext, err = deps.BindTCPDestinations(pytdxHosts)
+		deps.pytdxDialContext, err = deps.BindTCPDestinations(pytdxHosts)
 		if err != nil {
 			return fmt.Errorf("configure Pytdx controlled TCP egress: %w", err)
 		}
 	}
 	if marketDataProviderActive(cfg, "baostock") {
 		baostockAddress := net.JoinHostPort(strings.Trim(cfg.BaostockHost, "[]"), strconv.Itoa(cfg.BaostockPort))
-		deps.BaoStockDialContext, err = deps.BindTCPDestinations([]string{baostockAddress})
+		deps.baoStockDialContext, err = deps.BindTCPDestinations([]string{baostockAddress})
 		if err != nil {
 			return fmt.Errorf("configure BaoStock controlled TCP egress: %w", err)
 		}
 	}
 	if marketDataProviderActive(cfg, "xueqiu") {
-		if deps.XueqiuHTTPDoer, err = bind(cfg.XueqiuBaseURL, "market_data_xueqiu"); err != nil {
+		if deps.xueqiuHTTPDoer, err = bind(cfg.XueqiuBaseURL, "market_data_xueqiu"); err != nil {
 			return err
 		}
 	}
 	if cfg.MXEnabled {
-		if deps.MiaoXiangHTTPDoer, err = bind(cfg.MXAPIURL, "market_data_miaoxiang"); err != nil {
+		if deps.miaoXiangHTTPDoer, err = bind(cfg.MXAPIURL, "market_data_miaoxiang"); err != nil {
 			return err
 		}
 	}
@@ -199,7 +199,7 @@ func validateEgressDependencies(cfg config.Config, deps Dependencies) error {
 				return fmt.Errorf("controlled egress for eastmoney: %w", err)
 			}
 			for _, origin := range origins {
-				if isNilEgressDependency(deps.EastmoneyHTTPDoers[origin]) {
+				if isNilEgressDependency(deps.eastmoneyHTTPDoers[origin]) {
 					return fmt.Errorf("controlled egress dependency missing: eastmoney origin %q", origin)
 				}
 			}
@@ -207,43 +207,43 @@ func validateEgressDependencies(cfg config.Config, deps Dependencies) error {
 		}
 		switch name {
 		case "hithink":
-			if isNilEgressDependency(deps.HithinkHTTPDoer) {
+			if isNilEgressDependency(deps.hithinkHTTPDoer) {
 				return missingEgress("hithink HTTP")
 			}
 		case "baostock":
-			if isNilEgressDependency(deps.BaoStockDialContext) {
+			if isNilEgressDependency(deps.baoStockDialContext) {
 				return missingEgress("baostock TCP")
 			}
 		case "tencent":
-			if settings.Quote && isNilEgressDependency(deps.TencentQuoteHTTPDoer) {
+			if settings.Quote && isNilEgressDependency(deps.tencentQuoteHTTPDoer) {
 				return missingEgress("tencent quote HTTP")
 			}
-			if settings.DailyBars && (isNilEgressDependency(deps.TencentKlineHTTPDoer) || isNilEgressDependency(deps.TencentNoneKlineHTTPDoer)) {
+			if settings.DailyBars && (isNilEgressDependency(deps.tencentKlineHTTPDoer) || isNilEgressDependency(deps.tencentNoneKlineHTTPDoer)) {
 				return missingEgress("tencent daily-bars HTTP endpoints")
 			}
-			if settings.StockSearch && isNilEgressDependency(deps.TencentSearchHTTPDoer) {
+			if settings.StockSearch && isNilEgressDependency(deps.tencentSearchHTTPDoer) {
 				return missingEgress("tencent stock-search HTTP")
 			}
 		case "sina":
-			if settings.Quote && isNilEgressDependency(deps.SinaQuoteHTTPDoer) {
+			if settings.Quote && isNilEgressDependency(deps.sinaQuoteHTTPDoer) {
 				return missingEgress("sina quote HTTP")
 			}
-			if settings.DailyBars && isNilEgressDependency(deps.SinaKlineHTTPDoer) {
+			if settings.DailyBars && isNilEgressDependency(deps.sinaKlineHTTPDoer) {
 				return missingEgress("sina daily-bars HTTP")
 			}
 		case "yahoo":
-			if isNilEgressDependency(deps.YahooHTTPDoer) {
+			if isNilEgressDependency(deps.yahooHTTPDoer) {
 				return missingEgress("yahoo HTTP")
 			}
 		case "netease":
-			if settings.Quote && isNilEgressDependency(deps.NeteaseQuoteHTTPDoer) {
+			if settings.Quote && isNilEgressDependency(deps.neteaseQuoteHTTPDoer) {
 				return missingEgress("netease quote HTTP")
 			}
-			if settings.DailyBars && isNilEgressDependency(deps.NeteaseHistoryHTTPDoer) {
+			if settings.DailyBars && isNilEgressDependency(deps.neteaseHistoryHTTPDoer) {
 				return missingEgress("netease history HTTP")
 			}
 		case "tushare":
-			if isNilEgressDependency(deps.TushareHTTPDoer) {
+			if isNilEgressDependency(deps.tushareHTTPDoer) {
 				return missingEgress("tushare HTTP")
 			}
 		case "tickflow":
@@ -253,25 +253,25 @@ func validateEgressDependencies(cfg config.Config, deps Dependencies) error {
 				settings.MarketBreadth || settings.SectorRankings ||
 				(settings.DailyBars && strings.TrimSpace(cfg.TickFlowAPIKey) != "")
 			tickflowPublic := settings.DailyBars && strings.TrimSpace(cfg.TickFlowAPIKey) == ""
-			if tickflowAuthenticated && isNilEgressDependency(deps.TickFlowAuthenticatedHTTPDoer) {
+			if tickflowAuthenticated && isNilEgressDependency(deps.tickFlowAuthenticatedHTTPDoer) {
 				return missingEgress("tickflow authenticated HTTP")
 			}
-			if tickflowPublic && isNilEgressDependency(deps.TickFlowPublicHTTPDoer) {
+			if tickflowPublic && isNilEgressDependency(deps.tickFlowPublicHTTPDoer) {
 				return missingEgress("tickflow public HTTP")
 			}
 		case "pytdx":
-			if isNilEgressDependency(deps.PytdxDialContext) {
+			if isNilEgressDependency(deps.pytdxDialContext) {
 				return missingEgress("pytdx TCP")
 			}
 		case "xueqiu":
-			if isNilEgressDependency(deps.XueqiuHTTPDoer) {
+			if isNilEgressDependency(deps.xueqiuHTTPDoer) {
 				return missingEgress("xueqiu HTTP")
 			}
 		default:
 			return fmt.Errorf("controlled egress validation does not recognize provider %q", name)
 		}
 	}
-	if cfg.MXEnabled && isNilEgressDependency(deps.MiaoXiangHTTPDoer) {
+	if cfg.MXEnabled && isNilEgressDependency(deps.miaoXiangHTTPDoer) {
 		return missingEgress("miao-xiang HTTP")
 	}
 	return nil
