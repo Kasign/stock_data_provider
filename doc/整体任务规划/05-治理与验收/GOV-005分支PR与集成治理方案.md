@@ -50,45 +50,31 @@
 
 ## 4. 目录 Owner 与共享文件
 
-| 路径/能力 | Owner | 规则 |
-|---|---|---|
-| `internal/platform/**`、`doc/platform/**` | Platform | 业务模块不得直接修改公共平台实现 |
-| Data 领域目录、`doc/api/**` | Data | Data 拥有领域模型、Provider、Repository、Migration 和数据语义 |
-| `internal/news/**`、`doc/news/**` | News | News 拥有采集、存储、检索和只读 Evidence Facade |
-| `internal/quant/**`、`doc/quant/**` | Quant | Quant 独占 |
-| `internal/research/**`、`doc/research/**` | Research | Research 独占 |
-| `internal/researchflow/**`、`doc/researchflow/**` | Researchflow | Researchflow 独占 |
-| `internal/llm/**`、`doc/llm/**` | LLM | LLM 独占 |
-| `internal/notification/**`、`doc/notification/**` | Notification | Notification 独占 |
-| `cmd/**`、`internal/server/**`、根 DI/Bootstrap | Server | 由 Server 实施分支负责 |
-| 根 HTTP Router/传输注册 | Server | 模块提供 Handler/Registrar；Server 负责根路由注册 |
-| 根 Migration 汇总/Runner 装配 | Server | 模块拥有自己的 Migration；Server 汇总并装配执行 |
-| Worker 进程角色和生命周期 | Server | 模块拥有 Worker/Handler 及其业务语义；Server 负责启停和资源注入 |
-| 根 `go.mod`/`go.sum` | Server 协调变更，受影响模块参与 Review | 只修改实际需要的依赖，不做无关升级/重排 |
-| 全局部署入口、Compose、Docker、配置装载 | Server | 模块提供模块级配置定义，不改写全局入口 |
-| `doc/整体任务规划/**` | design_doc | 仅项目级规划、架构、契约和治理 |
-| `doc/<module>/**` | 对应模块 Owner | design_doc 不代替模块维护实现进度 |
+目录职责和当前 Owner 的唯一权威定义见 [GOV-005 模块职责、目录所有权与集成验收规范](./GOV-005模块独立开发与集成治理规范.md) 第 2 节。本文件不复制第二份目录 Owner 表。
 
-共享文件变更必须说明调用方、影响范围、兼容性、回滚和验证方式。业务模块可提交接口/注册清单及测试，不得并行改写根启动入口。
+模块开发期分支协作时：
+- 模块分支只提交其 Owner 目录内的实现、测试和文档。
+- 跨模块问题按当前 GOV-005 职责边界协调；需要修改多个模块时，必须同步更新生产方、消费者、契约和测试。
+- 根 `cmd/**`、`internal/server/**`、Root Router、Migration Registry、全局配置/部署入口等共享文件由 Server 负责实施；其他模块提交接口、Handler/Registrar、Migration Definition 和测试，不并行修改根组合入口。
+- `doc/contract/**` 和 `doc/整体任务规划/**` 是项目级共享文档；修改后必须同步受影响模块文档和项目主控。
 
 ## 5. Server、Platform 与模块的装配边界
 
-- 各业务模块拥有 Domain、Application、Repository、Migration、模块 Worker/Handler 和 Outbox 业务语义。
-- Platform 提供 DB/Redis 连接、事务基础组件、HTTP Client、Fault、Request Context、Diagnostics Runner 等公共技术原语。
-- Server 是唯一 Application Composition Root：创建并注入公共资源，装配模块 Facade/Adapter，注册根 HTTP 路由，汇总根 Migration，并管理 API/Worker 运行角色和生命周期。
+- 各业务模块拥有自己的 Domain、Application、Repository、Migration Definition 和业务规则。
+- Platform 提供 DB/Redis 连接、事务基础组件、HTTP Client、Fault、Request Context、Diagnostics Runner、Clock 和 Secret 等公共技术原语。
+- Server 是唯一 Application Composition Root：创建并注入公共资源，装配模块 Facade/Adapter，注册 Root HTTP 路由，汇总 Migration Definitions，并管理 API/Worker/Relay 运行角色和生命周期。
 - Server 不拥有业务状态机、领域重试策略、业务幂等或 Outbox 事件语义。
 - 模块间同进程调用通过公开 Application Port；不通过 localhost HTTP 绕行，不访问对方 Repository/SQL/私有 Domain。
-- Notification 拥有 Inbox、订阅、Delivery 和外部渠道投递；不因此拥有其他模块的 Outbox。
+- Researchflow 拥有 Run/Stage/Attempt 和研究执行 Worker；Notification 拥有 Inbox、Subscription、Delivery、Attempt 和外部渠道投递；Server 负责装配并管理进程生命周期。
 
-## 6. Outbox / Dispatcher 所有权
+## 6. Outbox / Relay / Inbox 所有权
 
-1. Quant、Research、Researchflow 等事件生产方拥有自己的 Outbox 表/Repository、领域事件事实、事务内写入和事件发布语义。
-2. 每个生产方拥有与其 Outbox 对应的 Dispatcher/Relay 实现，包括批量领取、租约/claim、重试、退避、幂等、死信/人工恢复边界及发布状态诊断。
-3. Server 负责把各生产方 Dispatcher 装配到运行角色，注入共享资源，并统一启停、关闭和进程级健康观察；Server 不实现生产方业务发布规则。
-4. Notification 拥有 Inbox 接收、Schema Registry、Subscription、Delivery、Attempt 和渠道投递；不扫描、不代发、不恢复其他模块的 Outbox。
-5. Platform 可提供通用 DB/HTTP/日志/诊断等技术原语，不提供替代业务 Outbox 的 Task Queue，也不拥有事件投递语义。
-6. Outbox 到 Notification Inbox 的本地可靠接收不等于外部渠道 exactly-once；外部副作用不确定性按 Notification 契约处理。
-7. 现有模块实现若与以上所有权不一致，应由对应模块 Owner 在自身分支评估并提出兼容迁移，不因本项目级决议直接要求重写既有实现。
+1. 业务生产方（如 Researchflow）拥有自己的领域事件事实、Outbox 表/Repository、终态事务内写入和事件 Payload 语义。
+2. Server 拥有 Root Outbox Relay 的组合装配和运行生命周期，负责将生产方已提交的 Outbox 事件可靠转交 Notification Inbox；不在 Server 重写业务事件判定或 Payload 规则。
+3. Notification 拥有 Inbox 接收、Schema Registry、Subscription、Fanout、Delivery、Attempt 和外部渠道投递；不扫描或代发其他模块的 Outbox。
+4. Platform 提供 DB/HTTP/日志/诊断等技术原语，不提供替代业务 Outbox 的 Task Queue，也不拥有事件投递语义。
+5. Outbox → Server Relay → Notification Inbox 只保证本地事件可靠接收/幂等，不等于外部渠道 exactly-once；外部副作用不确定性按 Notification 契约处理。
+6. Outbox/Relay/Inbox 的职责变化必须同步更新 Researchflow、Server、Notification 文档和对应契约；不得在生产方、Server、Notification 各自建设平行 Relay。
 
 ## 7. Migration、DI 与 HTTP
 
