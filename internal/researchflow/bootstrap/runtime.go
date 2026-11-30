@@ -409,4 +409,3 @@ func (c *Runtime) scanFinalizableRuns(ctx context.Context) {
 		c.finalizerCursor = page.NextCursor
 	}
 }
-
