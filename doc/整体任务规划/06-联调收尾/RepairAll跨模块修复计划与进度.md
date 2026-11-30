@@ -37,6 +37,7 @@
 | P1 | Data Service / Provider Probe 超大函数 | `internal/marketdata/service/data.go`、`provider_probe.go` | 先补职责与调用链审计，再按边界渐进拆分，不改行为 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
 | P2 | Data Bootstrap Provider 专用依赖过多 | `internal/marketdata/bootstrap/module.go` | 评估强类型 Egress Dependencies 收敛方案，不使用弱类型 Map |
+| P1 | Server 组合根深入模块实现 | `internal/server/bootstrap/researchflow_execution_composition.go`、`quant_*_stage.go`、`news_*_stage.go`、`marketdata_egress.go`、`database.go` | 以模块公开 Bootstrap/Application/Runtime 契约收敛依赖；先迁移模块拥有的启动和 Schema 职责，再迁移 Stage/Repository 装配 |
 | P2 | Server 组合装配和 Web API 客户端职责偏集中 | `internal/server/bootstrap/**`、`web/src/api.js` | 以变化原因拆分，不为文件行数本身重构 |
 
 ## 3. 当前执行顺序
@@ -44,6 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -425,3 +427,12 @@
 - 代码问题状态已更新为事实：RiskDecision 平行兼容入口与 News Evidence 查询过滤不一致均已在 `45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b` 修复，不再列为待办。
 - 收口前 SHA `544a042efe0f8b58187dd01129a712fdaa01a950` 的 GitHub Actions 13 项 Check Runs 全部 completed/success；本次收口提交生成的新 SHA 需独立检查 CI。
 - 本轮只修改 Markdown，不修改业务代码、Migration、Schema、Golden 或运行时契约。D0 状态：`DONE`。
+
+
+## 2026-11-30 Server 模块治理记录
+
+- 审计基线：`4a03e5733dad3eb39daa36523a731d284493a7ed`；治理后最新基线：`c03921710d6103d93e2dd82d271e4779c2ace054`。
+- 已完成第一组边界收敛：新增 News、Quant、Research、Researchflow、Notification 模块 Bootstrap 契约；Server 通过契约注册模块 Migration，News/Quant/Research/Researchflow Schema 校验也由模块 Bootstrap 暴露。
+- 本组提交：`91cdd0a9`（模块契约骨架）及 `c0392171`（Root 调用模块契约）。两次提交作为一个逻辑工作组审查。
+- 尚未完成 Server 实现细节解耦：Researchflow Stage/Registry/Repository 装配、Data Provider Egress、模块 Repository 构造仍存在直接依赖。
+- 本组未修改领域规则、Migration SQL、Schema、Golden 或业务行为；本地 Go 测试未执行，CI 对最新 SHA 的检查正在运行，状态不得记为通过。
