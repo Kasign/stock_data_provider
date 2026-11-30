@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -27,6 +28,16 @@ type newsStageTestProvider struct {
 func (p newsStageTestProvider) Code() string { return p.code }
 func (p newsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
 	return p.candidates, p.err
+}
+
+type cancelNewsStageTestProvider struct {
+	cancel context.CancelFunc
+}
+
+func (p cancelNewsStageTestProvider) Code() string { return "cancel_provider" }
+func (p cancelNewsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
+	p.cancel()
+	return nil, context.Canceled
 }
 
 func TestNewsSearchStageCompositionProviderCodesAreStableAndValidated(t *testing.T) {
@@ -268,6 +279,21 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 	if invalid.StageStatus != researchflowdomain.StageFailed ||
 		len(invalid.ReasonCodes) != 1 || invalid.ReasonCodes[0] != "news_search_invalid_parameters" {
 		t.Fatalf("invalid parameters must fail closed: %+v", invalid)
+	}
+}
+
+func TestNewsSearchStageExecutorPropagatesRequestCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+		cancelNewsStageTestProvider{cancel: cancel},
+	}})
+	_, err := executor.ExecuteStage(ctx, researchflowapplication.StageExecutionRequest{
+		Stage:          researchflowdomain.Stage{Code: newsstage.SearchCandidatesStageCode},
+		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
+		ResourcePolicy: testNewsResourcePolicy(t, []string{"cancel_provider"}),
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("request cancellation must propagate to Researchflow worker, got %v", err)
 	}
 }
 
