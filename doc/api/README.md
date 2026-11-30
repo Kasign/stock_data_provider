@@ -23,7 +23,6 @@
 ## 真实数据与工程迁移证据
 
 - [Provider 真实环境验收](./provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)。
-- [Go/Python 数据质量对账](./provider-migration/GO_PYTHON_DATA_QUALITY_PARITY_REPORT.md)。
 - [阶段五统一验收计划](./acceptance/国内A股数据层阶段五统一验收计划.md)。
 - [Market Data 模块化单体迁移](./migration/MarketData模块化单体迁移计划与进度.md)。
 
