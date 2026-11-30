@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
@@ -66,7 +66,6 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 	}
 	return newsmodulebootstrap.SearchProviderCodes(c.providers)
 }
-
 
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
