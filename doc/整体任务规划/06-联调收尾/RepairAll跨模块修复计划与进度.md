@@ -192,3 +192,18 @@
   - Server 当前状态与 Researchflow 文档对唯一 HTTP 宿主、Root 组合装配边界一致；本组未修改这三模块文档。
 - 本组提交：`0520213`、`a9a4b5f`、`6873c58`、`60352f2`、`d25e133`、`1b51611`。仅修改 Markdown 并删除一份过期 Markdown；未修改 Go/JS、Migration、Schema、Golden、API 运行时契约或业务数据。
 - 本组未运行代码测试、`git diff --check` 或完整 CI；验收状态为 `not_run`。提交后分支 HEAD 为 `1b516114aed76e719e3ea382ce8278ee9bc84996`。文档链接与最终提交检查需在本组结束时复核。
+
+### 2026-11-30 模块文档与代码一致性审计续作：LLM / Notification / Server
+
+- LLM 代码核对：
+  - `internal/server/config/process.go` 在进程配置加载阶段调用 `LoadLLM`；`internal/server/config/llm.go` 负责严格配置、能力证据、SecretRef 和目标策略校验。
+  - `internal/server/llmtransport/transport.go` 通过 Platform 绑定目标构造 Responses Adapter；`researchflow_execution_composition.go` 在配置启用时构造并保存 Provider/Model/Capability。
+  - 当前组合中未发现 `ModelRequest` 或 `Generate` 调用；因此“配置与 Adapter 已装配”成立，“Researchflow 真实模型生成消费者已接通”不成立。LLM 当前状态文档的结论准确，本轮不改。
+- Notification 代码核对：
+  - Notification Application 已有 RecipientDirectory Port、Delivery Execution/Completion、Fanout 和 Recovery 能力。
+  - Server Bootstrap 已构造 Notification EventReceiver，并装配 Research→Notification 与 Researchflow→Notification Outbox Relay。
+  - Server Bootstrap 当前未装配 RecipientDirectory 具体实现、Fanout/Delivery Worker 和完整渠道投递生命周期；因此当前状态文档将 Outbox/Inbox/Relay 与生产 Delivery 闭环分开描述是准确的，本轮不改。
+- Server 核对：`bootstrap.Run` 负责 Root Server 组合装配；Researchflow HTTP Handler 由 Server 注册。LLM 配置校验在进程配置阶段执行，LLM Adapter 构造发生在 Researchflow Composition；这不等于模型调用已发生。
+- 本组没有发现需要修改 LLM、Notification、Server 模块文档的事实冲突；未为“凑修改量”调整正确内容。
+- 对本轮 6 份修改文档的相对链接复核：共检查 56 个 Markdown 链接，未发现失效目标。分支 compare 确认相对本组起始 HEAD 仅有 7 个文档提交，包含 6 份 Markdown 修改和 1 份过期 Quant 文档删除；无代码、Migration、Schema、Golden 或 API 实现变更。
+- 精确 SHA `16b1df782a2f347d9b00da40031c179f241e56c5` 的 Check Runs 查询结果为 13 项：聚合 `required-checks` queued，其余专项检查 in_progress；查询时尚无完成结论，不能标记 PASS。该 SHA 后续如有文档提交，必须对最终 SHA 重新核验。
