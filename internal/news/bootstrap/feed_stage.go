@@ -22,6 +22,10 @@ type FeedStage struct {
 	ResourceRefs     []string
 	SourcePolicies   []newsconfig.FeedSource
 	ProviderPolicies []newsconfig.ProviderOutputPolicyRegistration
+
+	availabilityQualifier *newsapp.QualifyCollectedAvailability
+	availabilityRecorder  *newsapp.RecordCollectedAvailability
+	availabilityReviewer  *newsapp.ReviewCollectedAvailability
 }
 
 // NewFeedSourceCatalog builds the immutable source catalog shared by Feed
@@ -184,7 +188,13 @@ func NewFeedStage(
 	for _, sourceID := range policySourceIDs {
 		sourcePolicies = append(sourcePolicies, policies[sourceID])
 	}
-	return &FeedStage{Adapter: adapter, ResourceRefs: resourceRefs, SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies}, nil
+	return &FeedStage{
+		Adapter: adapter, ResourceRefs: resourceRefs,
+		SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies,
+		availabilityQualifier: availabilityQualifier,
+		availabilityRecorder: availabilityRecorder,
+		availabilityReviewer: availabilityReviewer,
+	}, nil
 }
 
 // qualificationFieldPaths extracts the only field paths that G3 may
