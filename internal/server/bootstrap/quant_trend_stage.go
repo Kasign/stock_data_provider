@@ -11,16 +11,15 @@ import (
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
-	"example.com/stock-analysis-flow/internal/server/resources"
 )
 
 // Quant Trend Stage 的 Server 组合。
@@ -38,7 +37,7 @@ const (
 
 type quantTrendStageComposition struct {
 	adapter          *quantstage.TrendAdapter
-	repository       *quantstorage.MySQLRepository
+	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
 	registry         *stageoutput.Registry
 	parameterSchemas *parameterschema.Validator
@@ -48,10 +47,10 @@ type quantTrendStageComposition struct {
 
 func newQuantTrendStageComposition(
 	dataModule *marketdatabootstrap.Module,
-	shared *resources.Resources,
+	repository quantbootstrap.ResultRepository,
 ) (*quantTrendStageComposition, error) {
-	if dataModule == nil || shared == nil || shared.DB == nil {
-		return nil, errors.New("Quant Trend Stage requires the Data Module and shared MariaDB")
+	if dataModule == nil {
+		return nil, errors.New("Quant Trend Stage requires the Data Module")
 	}
 	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantstage.QuantProviderCode)
 	if len(allowedProviderCodes) == 0 {
@@ -65,12 +64,11 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant production Registry: %w", err)
 	}
-	quantRepository, err := quantstorage.NewMySQLRepository(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant result Repository: %w", err)
+	if repository == nil {
+		return nil, errors.New("Quant Trend Stage requires the module Result Repository")
 	}
 	service, err := quantapplication.NewCreateTrendService(
-		dataAdapter, quantRegistry, quantRepository, func() time.Time { return time.Now().UTC() },
+		dataAdapter, quantRegistry, repository, func() time.Time { return time.Now().UTC() },
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Application Service: %w", err)
@@ -89,7 +87,7 @@ func newQuantTrendStageComposition(
 	}
 	return &quantTrendStageComposition{
 		adapter:          adapter,
-		repository:       quantRepository,
+		repository:       repository,
 		executor:         quantTrendStageExecutor{adapter: adapter},
 		registry:         registry,
 		parameterSchemas: parameterSchemas,

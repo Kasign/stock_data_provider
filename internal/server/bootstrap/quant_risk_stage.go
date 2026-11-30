@@ -11,16 +11,15 @@ import (
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
-	"example.com/stock-analysis-flow/internal/server/resources"
 )
 
 // Quant Risk Stage 的 Server 组合（执行清单 1.4 / QNT-010）。
@@ -47,7 +46,7 @@ const (
 
 type quantRiskStageComposition struct {
 	adapter          *quantstage.RiskAdapter
-	repository       *quantstorage.MySQLRepository
+	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
 	registry         *stageoutput.Registry
 	parameterSchemas *parameterschema.Validator
@@ -56,10 +55,10 @@ type quantRiskStageComposition struct {
 
 func newQuantRiskStageComposition(
 	dataModule *marketdatabootstrap.Module,
-	shared *resources.Resources,
+	repository quantbootstrap.ResultRepository,
 ) (*quantRiskStageComposition, error) {
-	if dataModule == nil || shared == nil || shared.DB == nil {
-		return nil, errors.New("Quant Risk Stage requires the Data Module and shared MariaDB")
+	if dataModule == nil {
+		return nil, errors.New("Quant Risk Stage requires the Data Module")
 	}
 	// 与其它 Quant Stage 同一门槛：Data 未配置任何行情 Provider 时 Quant 能力整体不装配。
 	// 交易事实来自 Data 的 PIT 落库数据，不需要 Provider 白名单，但门槛保持一致可避免
@@ -79,13 +78,12 @@ func newQuantRiskStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant limit-pool facts adapter: %w", err)
 	}
-	quantRepository, err := quantstorage.NewMySQLRepository(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant result Repository: %w", err)
+	if repository == nil {
+		return nil, errors.New("Quant Risk Stage requires the module Result Repository")
 	}
 	service, err := quantapplication.NewCreateRiskService(
 		factsAdapter, orderBookAdapter, limitPoolAdapter,
-		quantRiskDecisionIDs{generator: researchflowIDGenerator{}}, quantRepository,
+		quantRiskDecisionIDs{generator: researchflowIDGenerator{}}, repository,
 		func() time.Time { return time.Now().UTC() },
 	)
 	if err != nil {
@@ -105,7 +103,7 @@ func newQuantRiskStageComposition(
 	}
 	return &quantRiskStageComposition{
 		adapter:          adapter,
-		repository:       quantRepository,
+		repository:       repository,
 		executor:         quantRiskStageExecutor{adapter: adapter},
 		registry:         registry,
 		parameterSchemas: parameterSchemas,

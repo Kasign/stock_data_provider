@@ -13,8 +13,8 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
@@ -136,20 +136,25 @@ func newResearchflowComposition(
 	var quantFactorStage *quantFactorStageComposition
 	var quantTrendStage *quantTrendStageComposition
 	var quantRiskStage *quantRiskStageComposition
+	var quantRepository quantbootstrap.ResultRepository
 	if dataModule != nil {
-		quantStage, err = newQuantSMA20StageComposition(dataModule, shared)
+		quantRepository, err = quantbootstrap.NewResultRepository(shared.DB)
+		if err != nil {
+			return nil, fmt.Errorf("create Quant module Result Repository: %w", err)
+		}
+		quantStage, err = newQuantSMA20StageComposition(dataModule, quantRepository)
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant SMA20 Stage: %w", err)
 		}
-		quantFactorStage, err = newQuantFactorStageComposition(dataModule, shared)
+		quantFactorStage, err = newQuantFactorStageComposition(dataModule, quantRepository)
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant Factor Stage: %w", err)
 		}
-		quantTrendStage, err = newQuantTrendStageComposition(dataModule, shared)
+		quantTrendStage, err = newQuantTrendStageComposition(dataModule, quantRepository)
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant Trend Stage: %w", err)
 		}
-		quantRiskStage, err = newQuantRiskStageComposition(dataModule, shared)
+		quantRiskStage, err = newQuantRiskStageComposition(dataModule, quantRepository)
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant Risk Stage: %w", err)
 		}
@@ -291,42 +296,25 @@ func newResearchflowComposition(
 	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
-	var quantResultRepository *quantstorage.MySQLRepository
+	var quantResultRepository quantbootstrap.ResultRepository
 	if quantStage != nil {
 		quantResultRepository = quantStage.repository
-	}
-	if quantResultRepository == nil && quantFactorStage != nil {
+	} else if quantFactorStage != nil {
 		quantResultRepository = quantFactorStage.repository
-	}
-	if quantResultRepository == nil && quantTrendStage != nil {
+	} else if quantTrendStage != nil {
 		quantResultRepository = quantTrendStage.repository
-	}
-	if quantResultRepository == nil && quantRiskStage != nil {
+	} else if quantRiskStage != nil {
 		quantResultRepository = quantRiskStage.repository
 	}
 	var quantResultReader *researchflowQuantResultReader
 	if quantResultRepository != nil {
-		policyStore, storeErr := quantstorage.NewMySQLResultAccessPolicyStore(shared.DB)
-		if storeErr != nil {
-			return nil, fmt.Errorf("create Quant result access policy reader: %w", storeErr)
-		}
-		auditor, auditErr := quantstorage.NewMySQLAccessAuditor(shared.DB)
-		if auditErr != nil {
-			return nil, fmt.Errorf("create Quant result access auditor: %w", auditErr)
-		}
 		associationVerifier := quantResultAssociationVerifier{runs: runRepository, outputs: stageOutputReader}
-		authorizedReader, authorizedErr := quantstorage.NewMySQLAuthorizedResultReader(
-			policyStore, quantResultRepository, associationVerifier,
-		)
-		if authorizedErr != nil {
-			return nil, fmt.Errorf("create Quant authorized result reader: %w", authorizedErr)
-		}
-		getQuantResult, getResultErr := quantapplication.NewGetResult(
-			authorizedReader, researchflowWorkerPrincipalResolver{}, auditor,
-			func() time.Time { return time.Now().UTC() },
+		getQuantResult, getResultErr := quantbootstrap.NewAuthorizedResultReader(
+			shared.DB, quantResultRepository, associationVerifier,
+			researchflowWorkerPrincipalResolver{}, func() time.Time { return time.Now().UTC() },
 		)
 		if getResultErr != nil {
-			return nil, fmt.Errorf("create Quant GetResult Application Service: %w", getResultErr)
+			return nil, fmt.Errorf("create Quant authorized GetResult Application Service: %w", getResultErr)
 		}
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
 	}
