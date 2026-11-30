@@ -6,7 +6,6 @@
 
 ## 1. 当前结论
 
-<badge>不适用</badge>
 旧 Analysis **业务链代码侧已退役**，但部署数据清理和目标环境验收尚未完成。
 
 | 范围 | 当前状态 | 证据/边界 |
@@ -70,4 +69,4 @@
 - 跨模块当前状态、任务顺序和验收口径：[RepairAll 跨模块修复计划与进度](./RepairAll跨模块修复计划与进度.md)
 - WebUI/Server 退役结果与调用边界：[WebUI 旧 Analysis API → Researchflow 迁移盘点](./WebUI旧Analysis到Researchflow迁移盘点.md)
 - 部署启用、PIT 预采集和冒烟步骤：[Researchflow 部署启用与数据预采集操作清单](./Researchflow部署启用与数据预采集操作清单.md)
-- 外部 HTTP 契约：[SRV-CTR-001 Researchflow HTTP API](../../../server/contracts/SRV-CTR-001-researchflow-http-api.md)
+- 外部 HTTP 契约：[SRV-CTR-001 Researchflow HTTP API](../../server/contracts/SRV-CTR-001-researchflow-http-api.md)
