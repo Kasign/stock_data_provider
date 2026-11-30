@@ -92,7 +92,6 @@ func (newsSearchParameterSchemaRegistry) Get(ctx context.Context, ref string) (p
 	}, nil
 }
 
-
 type newsSearchApplicabilityEvaluator struct{}
 
 func (newsSearchApplicabilityEvaluator) Evaluate(

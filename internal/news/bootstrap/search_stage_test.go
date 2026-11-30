@@ -31,6 +31,7 @@ func TestNewSearchCandidatesAdapterRejectsMissingProviderSet(t *testing.T) {
 }
 
 type searchCodeTestProvider string
+
 func (p searchCodeTestProvider) Code() string { return string(p) }
 func (p searchCodeTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
 	return nil, nil

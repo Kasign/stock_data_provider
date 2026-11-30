@@ -20,9 +20,9 @@ import (
 const newsSearchStageOutputRegistryVersion = "1.0.0"
 
 type newsSearchStageComposition struct {
-	providers        newsapp.ProviderSet
-	executor         researchflowapplication.StageExecutor
-	registry         *stageoutput.Registry
+	providers newsapp.ProviderSet
+	executor  researchflowapplication.StageExecutor
+	registry  *stageoutput.Registry
 }
 
 func newNewsSearchStageComposition(cfg newsconfig.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
@@ -45,9 +45,9 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 	}
 
 	return &newsSearchStageComposition{
-		providers:        providers,
-		executor:         newsSearchStageExecutor{providers: providers},
-		registry:         registry,
+		providers: providers,
+		executor:  newsSearchStageExecutor{providers: providers},
+		registry:  registry,
 	}, nil
 }
 
