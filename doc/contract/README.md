@@ -1,7 +1,7 @@
 # 项目级契约入口
 
 - 当前阶段：`L1_contracts_frozen`
-- 当前状态：45 项正式 CTR；39 项 `frozen`、4 项 `deferred`、2 项 `not_applicable`；无 `planned`、`pending_evidence` 或 `pending_decision`。
+- 当前状态：PLAT-002 登记簿共 50 项；38 项 `frozen`、8 项 `deferred`、2 项 `not_applicable`、1 项 `retired`、1 项 `freeze-ready`。`freeze-ready` 不等于 `frozen`；`retired` 不计入当前有效契约。
 - 冻结基线：`origin/integration @ b6dfc85ba214fe16268c8cba780641a8bfe15086`（固定 L1 契约定义审计时点，不是当前代码分支 HEAD）。
 - 登记簿版本：`0.2.71-frozen`。
 
