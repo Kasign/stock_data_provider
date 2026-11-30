@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-002 Owner Session API
-  version: 1.0.0
-  description: Single Owner browser session API. CSRF token stays in browser runtime memory.
+  version: 1.2.0
+  description: SRV-CTR-002 Owner Session API 1.2.0. DTO Schema versions remain independently versioned; CSRF token stays in browser runtime memory.
 servers:
   - url: /
 security: []
