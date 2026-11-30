@@ -233,3 +233,22 @@ func TestRunResultSchemaRejectsAuthoritativeExplanation(t *testing.T) {
 		t.Fatal("RunResult schema accepted authoritative LLM explanation")
 	}
 }
+
+
+// TestRunResultFromComposedRevalidatesQuantRiskProjection rejects a detached
+// or modified Researchflow view even if the caller constructs ComposedResearchResult directly.
+func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	modified := *composed.RiskDecision
+	modified.Status = "pass"
+	composed.RiskDecision = &modified
+	assertRunResultRejected(t, composed, "run-1")
+
+	composed = validPersistableComposedResult(t)
+	composed.QuantResults[1].Result.Payload = []byte(`{}`)
+	assertRunResultRejected(t, composed, "run-1")
+
+	composed = validPersistableComposedResult(t)
+	composed.QuantResults = composed.QuantResults[:1]
+	assertRunResultRejected(t, composed, "run-1")
+}

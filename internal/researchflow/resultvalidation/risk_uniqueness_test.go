@@ -79,6 +79,14 @@ func TestRiskDecisionFromQuantEnvelopeProjectsAuthoritativeFields(t *testing.T) 
 
 // TestRiskDecisionFromQuantEnvelopeRejectsWrongType 证明非 risk Envelope
 // 不能充当风险来源。
+func TestRiskDecisionFromQuantEnvelopeRejectsEnvelopePITMismatch(t *testing.T) {
+	envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+	envelope.SystemAsOf = envelope.SystemAsOf.Add(time.Second)
+	if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
+		t.Fatalf("payload PIT must match its Quant Envelope, got %v", err)
+	}
+}
+
 func TestRiskDecisionFromQuantEnvelopeRejectsWrongType(t *testing.T) {
 	envelope := validQuantResult()
 	if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {

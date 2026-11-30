@@ -1,8 +1,8 @@
 package resultvalidation
 
 import (
-	"errors"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
