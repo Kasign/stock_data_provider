@@ -41,7 +41,7 @@ func newResearchflowRuntimeComponent(
 	if composition.quantTrendStage != nil && !containsQuantProviderCode(composition.quantTrendStage.providerCodes, quantstage.QuantProviderCode) {
 		return nil, errors.New("Researchflow Runtime cannot register Quant Trend Stage without an active Eastmoney DailyBars Provider")
 	}
-	if (composition.quantStage != nil || composition.quantFactorStage != nil || composition.quantTrendStage != nil) &&
+	if requiresQuantServiceIdentity(composition) &&
 		(quantPrincipal == nil || quantPrincipal.Kind != platformsecurity.IdentityService ||
 			quantPrincipal.AuthMethod != platformsecurity.AuthMethodServiceBearer ||
 			quantPrincipal.Subject != "quant" ||
@@ -107,4 +107,16 @@ func isQuantStageCode(code string) bool {
 	default:
 		return false
 	}
+}
+
+
+// requiresQuantServiceIdentity keeps the service identity requirement aligned with every
+// configured Quant Stage, including Risk which consumes Data PIT facts rather than DailyBars.
+func requiresQuantServiceIdentity(composition *researchflowComposition) bool {
+	return composition != nil && (
+		composition.quantStage != nil ||
+			composition.quantFactorStage != nil ||
+			composition.quantTrendStage != nil ||
+			composition.quantRiskStage != nil
+	)
 }
