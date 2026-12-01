@@ -6,10 +6,10 @@ import (
 
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 )
 
 func TestResearchflowRuntimeRejectsCancelledStartupContext(t *testing.T) {
