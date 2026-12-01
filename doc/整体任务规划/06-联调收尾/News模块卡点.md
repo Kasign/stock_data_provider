@@ -31,3 +31,12 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - [News API/Application 契约](../../news/新闻API契约.md)
 - [来源授权矩阵](../../news/新闻来源授权矩阵.md)
 - [News 数据模型与自动采集闭环实施计划](../../news/News数据模型与自动采集闭环收敛实施计划.md)
+
+
+## Stage Capability 实施进度（2026-12-01）
+
+- News Bootstrap 新增统一 Researchflow 能力集合出口，内部封装 Search ProviderSet、Feed Adapter/Executor、输出描述符和资源清单。
+- Server Researchflow Execution Composition 已改为消费 News 能力声明；不再在该装配路径逐个创建 Search/Feed Stage Executor 或直接持有 Feed Adapter。
+- Feed 策略发布入口已收敛到 News 能力对象，Server 仅触发发布；发布时机仍位于 Researchflow 组合与模板预检之后。
+- 本轮仍需清理 Server 中已废弃的 News Stage Composition 源码和旧测试，并补齐回归测试。尚未运行 Go 格式化、Build/Test/Race/Vet/CI，不能标记已验证。
+- ARCH-001/005 暂不关闭；ARCH-002/004 继续按既定阶段处理。
