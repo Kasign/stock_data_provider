@@ -34,7 +34,7 @@ func validModuleCapabilities() ModuleCapabilities {
 			}},
 		}},
 		ResourceInventories: []ResourceInventory{{
-			PolicyRef: QuantDailyBarsProvidersRef,
+			PolicyRef:            QuantDailyBarsProvidersRef,
 			AllowedProviderCodes: []string{"eastmoney"},
 		}},
 	}
@@ -52,7 +52,7 @@ func TestModuleCapabilitiesRejectInvalidComposition(t *testing.T) {
 		mutate func(*ModuleCapabilities)
 	}{
 		{
-			name: "empty module code",
+			name:   "empty module code",
 			mutate: func(c *ModuleCapabilities) { c.ModuleCode = " " },
 		},
 		{
