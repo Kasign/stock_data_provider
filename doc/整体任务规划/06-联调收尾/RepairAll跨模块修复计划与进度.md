@@ -670,3 +670,13 @@
 - 修改文件：`internal/server/bootstrap/researchflow_runtime.go`、`internal/server/bootstrap/bootstrap.go`、`internal/server/bootstrap/researchflow_runtime_test.go`。
 - 代码提交：`7bec810c3a1cce4a0dd622842355c9121df7f12e`、`d306b3dfaeb66ea9d12aa18a83919de3eea2b097`、`2108629485c24242e616684d620a94950629e4e3`（GitHub Contents API 逐文件提交）。
 - 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
+
+
+### 2026-12-01 Quant Risk Stage 服务身份门禁覆盖
+
+- 代码核验发现 Quant Risk Stage 已被创建并进入 Stage Dispatcher，但 `researchflowComposition` 未保存其 Composition 指针；Runtime 的服务身份预检只判断 SMA20、Factor、Trend。
+- Risk Executor 本身会要求 Quant Principal，并且其 Facts/OrderBook/LimitPool 适配器消费 Data PIT 读取，因此启动装配也必须将 Risk 视为需要 Quant Data-read 身份的 Stage。
+- 已将 `quantRiskStage` 纳入 Execution Composition，并将四类 Quant Stage 的身份要求收敛为统一判断函数；新增 nil/无 Stage/四种单 Stage 覆盖测试。
+- 修改文件：`internal/server/bootstrap/researchflow_execution_composition.go`、`internal/server/bootstrap/researchflow_runtime.go`、`internal/server/bootstrap/researchflow_runtime_test.go`。
+- 相关提交：`e12ce6b16cb5d9e06b1f31a2946cb0bbd7794651`、`c8fdd6bc067d5ff6d298d8fc9562854634c43979`、`7951e8bde7a4b517d66ba974d78a0ab4baef2e07`。
+- 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
