@@ -12,7 +12,7 @@ import (
 )
 
 func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
-	validator, err := NewResearchflowParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestNewsSearchApplicabilityRuleRequiresExactVersion(t *testing.T) {
 }
 
 func TestQuantSMA20ParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := NewQuantSMA20ParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestQuantSMA20ParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 }
 
 func TestResearchflowCompositeSchemaAndApplicabilityRegistrySupportsNewsAndQuant(t *testing.T) {
-	validator, err := NewResearchflowParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestResearchflowCompositeSchemaAndApplicabilityRegistrySupportsNewsAndQuant
 }
 
 func TestNewsFeedParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := NewResearchflowParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
