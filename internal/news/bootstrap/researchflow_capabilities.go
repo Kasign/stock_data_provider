@@ -13,8 +13,8 @@ import (
 // ResearchflowCapabilities is the complete News-owned Researchflow integration.
 // Concrete News adapters and provider/source configuration never escape this package.
 type ResearchflowCapabilities struct {
-	declaration     stageport.ModuleCapabilities
-	feedSources     []newsconfig.FeedSource
+	declaration      stageport.ModuleCapabilities
+	feedSources      []newsconfig.FeedSource
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
 }
 
