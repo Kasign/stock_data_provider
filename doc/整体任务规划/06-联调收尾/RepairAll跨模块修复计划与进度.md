@@ -957,3 +957,13 @@
 - AUDIT-001（Platform 生产依赖方向）标记为已排除。此结论仅覆盖生产 Import 方向，不代表 AUDIT-005 的 Platform 对外 API、错误语义、身份跨界和真实消费者矩阵已完成。
 - A-04 仍为 PARTIAL；AUDIT-005 继续核对 Platform 公共 API/错误/身份契约。总体进度仍按 12% 统计，避免把单项 Import 审查误算成整体整改进度。
 - 本轮仅审计和文档更新，未修改生产代码，未运行 Build/Test/Race/Vet/CI，均为 not_run。
+
+
+### 2026-12-01 Server HTTP Router 与 Data Policy 路由挂载审查（repair_all @ fc1e359150aa6bfdec95b461a253ff2bf0d3d072）
+
+- 枚举 Server 对外 HTTP 入口：Health/Readiness/Diagnostics、Market Data、Owner Session、Quant Result Access Policy、Data Authorization Policy、Researchflow Run API。旧 Analysis 路由已退役，router_test.go 对 /api/v1/analysis/runs 和 /api/v1/analysis/runs/{id} 均断言 404；根路径 legacyHandler 是 Platform Router 的 Data/Health 路由集合，不是旧 Analysis Handler。
+- 确认 API-001：data_policy_http.go 的 newDataPolicyHTTPHandlerWithDependencies 注册了 daily-bars、security-status-facts、order-book-facts 三组策略接口；但 router.go 只将 /api/v1/owner/data/daily-bars-access-policy 及其子路径挂载到该 Handler。security-status-facts-access-policy 和 order-book-facts-access-policy 是 sibling 路径，不匹配 daily-bars 前缀，Root Router 没有其它挂载点。
+- data_policy_http_test.go 已直接测试 security-status-facts 和 order-book-facts Handler 路由，但这些测试绕过 newHTTPHandler；router_test.go 没有 Owner Session 已启用时的 Data Policy sibling 路由集成覆盖。因此 Handler 单测通过不能证明生产 HTTP 入口可达。
+- 影响：Owner Session 已启用时，交易状态事实和盘口事实授权策略接口会在 Root Router 返回 404，无法通过预期 API 管理这些数据类的独立授权策略。当前属于 Server 路由装配缺陷，不是 Data/Quant 授权业务规则缺陷。
+- 修复建议：在 router.go 为 security-status-facts-access-policy 与 order-book-facts-access-policy 显式挂载 exact 与 trailing-slash 路径（或使用受限的 /api/v1/owner/data/ 前缀并由内部 mux 负责 404）；补 Root Router 集成测试，验证无 Session 时命中路由后返回 401、有效 Owner Session 可分别进入对应 policy manager。不得把两种数据类回落到日线策略。
+- 本轮没有修改生产代码。由于当前执行环境无法访问 GitHub clone，未能本地运行测试；该修复前失败证据待 Router 集成测试在可运行环境执行。Build/Test/Race/Vet/CI 均 not_run。
