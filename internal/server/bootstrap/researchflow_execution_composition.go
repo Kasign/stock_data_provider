@@ -38,6 +38,7 @@ type researchflowComposition struct {
 	quantStage        *quantSMA20StageComposition
 	quantFactorStage  *quantFactorStageComposition
 	quantTrendStage   *quantTrendStageComposition
+	quantRiskStage    *quantRiskStageComposition
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher
 	workflowTemplates []template.WorkflowTemplate
@@ -359,6 +360,7 @@ func newResearchflowComposition(
 	return &researchflowComposition{
 		newsStage: newsStage, newsFeedStage: newsFeedStage,
 		quantStage: quantStage, quantFactorStage: quantFactorStage, quantTrendStage: quantTrendStage,
+		quantRiskStage: quantRiskStage,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultRead: quantResultReader,
 		runRepository: runRepository, templateRegistry: templateRegistry,
