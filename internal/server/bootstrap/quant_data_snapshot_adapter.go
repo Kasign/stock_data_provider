@@ -3,13 +3,13 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"sort"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 

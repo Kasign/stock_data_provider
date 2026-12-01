@@ -13,7 +13,7 @@ const (
 	// 1.8.0 is the next free Output Registry version after news 1.0.0/1.2.0,
 	// sma20/factor/trend 1.1.0/1.3.0/1.4.0 and R2 risk 1.7.0. The previous
 	// combined Set 1.6.0 remains frozen and is never replaced in place.
-	quantResearchStageOutputRegistryVersion = "1.8.0"
+	quantResearchStageOutputRegistryVersion = researchflowbootstrap.QuantResearchCombinedOutputRegistryVersion
 )
 
 // quantResearchStageDescriptors 从 Quant 模块读取四个单 Stage 的权威 output descriptor。
