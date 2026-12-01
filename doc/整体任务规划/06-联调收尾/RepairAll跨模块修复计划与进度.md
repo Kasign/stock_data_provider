@@ -986,3 +986,14 @@
 - GetRunResultService 已读取其实现，确认其具有独立的完整 RunResult 授权读取语义；但尚未完成全仓生产引用扫描，不得删除或标记无用。
 - 本轮只完成源码审计和文档更新，未修改生产代码。Go Build/Test/Race/Vet/required-checks 均 not_run。API-001 修复前失败证据仍缺失，不能标记实施或验证完成。
 - 总体进度仍为 **12%（审计与方案准备）**；A-02/A-03 保持 PARTIAL，A-05 IN_PROGRESS。该比例不代表生产架构整改或可部署程度。
+### 2026-12-01 多项源码续审进度（源码基线 9abfc9fba8edd100d2d1c35446f4eb0449dbf3bb）
+
+- 本轮继续核对 News/Quant Bootstrap、Researchflow Persistence/Runtime/Owner/Outbox、Server Execution Composition/Runtime/Result Association 和模板入口，新增完成组合根业务清单、身份注入、Stage Output 关联解析与 Persistence 消费者边界的源码复核。
+- ARCH-001：进一步确认 Server 持有具体 Stage 清单，并决定 Provider/Source inventory、Registry Set、模板启用条件和 Executor Registration；仍为已确认，未实施。
+- ARCH-002：进一步确认 Runtime 按 Quant Stage Code switch 注入 Service Principal，按具体 SMA20/Factor/Trend Stage 做 Provider preflight；应改为 Stage Capability 声明身份与资源要求，未实施。
+- ARCH-004：进一步确认 Server Result/Evidence Association 持有 Stage allowlist、Schema/Validator 和 Output DTO 解码/身份提取；Run 级授权顺序必须保留，Stage-specific Parser 应回到 News/Quant，未实施。
+- ARCH-005：进一步确认 News Feed、Quant 四类 Adapter 仍被 Server composition 持有；现有 News/Quant Bootstrap Executor 仍需 Root 注入具体 Adapter/Factory，尚未形成模块自包含 Stage Capability，未实施。
+- AUDIT-002：PersistenceStore 对 Root 过宽；真实消费者可分 Runtime、Owner、Outbox、StageOutput 四组。RuntimeStore 内部的多种生命周期 Store 能力是合理组合，不应过度拆分；AttemptReader 应留在 StageOutputReader 内部组装。
+- 未决：GetRunResultService 全仓生产引用扫描、PayloadValidator 全仓消费者扫描、Outbox Store 与 DatabaseClock 的实际类型断言关系。未据此删除任何导出。
+- API-001 仍为已确认 P1，未补未运行测试、未修改代码。由于无法在当前执行环境运行仓库测试，AGENTS 要求的修复前失败证据未取得。
+- 本轮生产代码改动 0；Build/Test/Race/Vet/required-checks 均 not_run。总体进度仍为 **12%（审计/方案阶段）**，没有把审计推进折算为可部署完成率。

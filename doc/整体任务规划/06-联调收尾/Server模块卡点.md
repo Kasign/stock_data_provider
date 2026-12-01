@@ -39,3 +39,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - [Researchflow HTTP API 契约](../../server/contracts/SRV-CTR-001-researchflow-http-api.md)
 - [Owner Session HTTP API 契约](../../server/contracts/SRV-CTR-002-owner-session-http-api.md)
 - [旧 Analysis 退役执行清单](./旧Analysis退役执行清单.md)
+
+## 最新续审卡点（2026-12-01）
+
+- ARCH-001/002/004/005 的当前源码证据已在跨模块问题台账 §10 和模块自包含计划第二轮续审记录。Server 不应继续保存 News/Quant 具体 Stage 清单、Adapter、Stage Output 解析和身份白名单。
+- 后续 Server 侧职责限定为：提供共享基础设施与可信身份材料；调用 Researchflow/News/Quant 的模块能力装配入口；挂载 HTTP 路由；管理进程生命周期；执行跨模块用例编排和公开错误/DTO 投影。
+- 不应将 Data→Quant Snapshot/Facts Adapter 机械搬进 Quant 或 Server：Data 负责事实读取与授权，Quant 负责计算和结果；Root 只负责连接两个稳定 Port。
+- API-001 仍需先补 Root Router 回归测试并取得失败证据，再挂载交易状态事实与盘口事实策略路由。当前没有测试执行证据，未进入生产修复。
