@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence 查询与 Researchflow Owner Run Application 装配已收回各自 Bootstrap；News/Quant Stage Adapter Factory 已由模块提供，Server 的跨模块 Stage Executor/Output Registry/Template 组合仍需审查收敛） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（历史 Import 门禁已清零，但不代表语义解耦；当前基线确认 Server 仍掌握 News/Quant Stage 清单、Template/Registry/Executor 组合及 Quant 身份分类，Researchflow 仍包含 News/Quant 专用 Template；按新治理计划先完成全模块边界矩阵，再按 Owner 实施） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -756,3 +756,47 @@
 - Server Stage Composition 和既有测试改为调用 Quant Bootstrap 的 Registry Factory；Server 不再定义 Quant 单 Stage Output 契约。
 - Quant Research 的四 Stage 合并 Registry 仍在 Server，与 Template Builder 一并列入下一切片；未改变现有版本号和 Schema/Golden 语义。
 - 本组 Go 测试、Vet、Race 和 CI 尚未执行，验收状态为 `not_run`。
+
+
+## 3.2 全模块职责与契约解耦治理（2026-12-01 起）
+
+本节及 [全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md) 是 P1-0 后续执行的现行口径，替换此前将“Import 违规清零”或“Stage Adapter Factory 已迁入模块”视为主要完成标志的窄口径。
+
+### 总进度
+
+- 当前执行基线：`repair_all @ e853be1c4409abcc6c5efc56016b85bbea557712`。
+- 总体进度：**5%（初始估算）**。仅表示已取得 Server/Researchflow 的初步边界证据；不代表全仓审查或代码整改完成。
+- 阶段权重：A 全仓模块边界审查 20%；B 契约与装配边界设计 15%；C 模块自包含实施 45%；D 防回归与最终验收 20%。
+- 当前阶段：A（IN_PROGRESS）。
+- 生产代码修改：本次进度记录提交尚未修改生产代码。
+- Go Build/Test/Race/Vet、required-checks：`not_run`。
+
+### 当前子任务进度
+
+| ID | 子任务 | 状态 | 进展 |
+|---|---|---|---|
+| A-01 | 分支、HEAD、AGENTS、GOV-005 和 D0 状态核对 | DONE | 基线 e853be1；D0 在主控中为 DONE |
+| A-02 | Server / Researchflow 边界核验 | PARTIAL | 已确认 Server 持有具体 Stage 清单、Provider Inventory 合并、Template/Registry/Executor 注册和 Quant 身份分类；Researchflow Bootstrap 含 News/Quant 专用 Template |
+| A-03 | Data / News / Quant / Research 边界核验 | NOT_STARTED | 待按生产调用链检查 |
+| A-04 | Platform / LLM / Notification / WebUI 边界核验 | NOT_STARTED | 待按生产调用链检查 |
+| A-05 | 全模块依赖与契约矩阵 | NOT_STARTED | 等 A-02～A-04 完成后汇总 |
+| B-01 | 最小公开能力契约与 Owner 设计 | NOT_STARTED | 不预设接口形状，不把业务模板机械搬入 Researchflow |
+| C-01 | News / Quant 自包含能力装配 | NOT_STARTED | 等 A/B 阶段完成 |
+| C-02 | Researchflow 通用执行机制收敛 | NOT_STARTED | 等 A/B 阶段完成 |
+| C-03 | Research / Data / LLM / Notification 边界整改 | NOT_STARTED | 等 A/B 阶段完成 |
+| C-04 | Server Root 组合根收敛 | NOT_STARTED | 等生产方公开入口明确后实施 |
+| D-01 | 架构防回归门禁 | NOT_STARTED | 现有 Import 门禁不能证明语义解耦 |
+| D-02 | 全仓测试、CI、集成验收 | NOT_STARTED | 必须绑定最终精确 SHA |
+
+### 本轮已确认的问题
+
+1. `internal/server/bootstrap/researchflow_execution_composition.go` 直接创建并持有 News Search/Feed、Quant SMA20/Factor/Trend/Risk Composition，读取/合并 Provider 清单，分别构建 Template，合并 Output Registry，并按具体 Stage Code 注册 Executor。
+2. `internal/server/bootstrap/researchflow_runtime.go` 按 SMA20/Factor/Trend/Risk Stage Code 判断 Quant 身份要求，Server 维护了生产模块业务分类。
+3. `internal/researchflow/bootstrap/news_search_template.go` 直接引用 News Stage Contract；`quant_risk_template.go` 等 Researchflow Bootstrap 文件包含 Quant 专用 Template 及 Quant Stage Identity。
+4. `scripts/check-module-deps.sh` 只检查 import 路径；Import 门禁通过不能证明职责、注册、身份和模板语义已经解耦。
+
+以上问题已作为 P0/P1 进入专项计划；其他模块暂不提前定性，必须以真实调用链核验。
+
+### 下一步
+
+完成 A-03、A-04 和 A-05，形成全模块依赖/职责矩阵；再完成 B-01，确定公开能力契约和业务模板 Owner。阶段 A/B 未完成前，不进行大范围 Stage/Template 搬迁，避免把职责从 Server 转移到 Researchflow 或其他错误模块。
