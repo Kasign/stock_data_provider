@@ -24,7 +24,6 @@ import (
 // identity remains outside this composition so Worker-only processes can assemble it.
 type researchflowComposition struct {
 	newsCapabilities   *newsmodulebootstrap.ResearchflowCapabilities
-	newsRegistry       *researchflowbootstrap.Registry
 	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
@@ -32,16 +31,10 @@ type researchflowComposition struct {
 	// 二者复用 2.2 已装配的同一对象，不新建平行读取路径（AGENTS.md 规则 15）。
 	stageOutputReader quantStageOutputReader
 	quantResultRead   quantResultReadUseCase
-	quantStage        *quantSMA20StageComposition
-	quantFactorStage  *quantFactorStageComposition
-	quantTrendStage   *quantTrendStageComposition
-	quantRiskStage    *quantRiskStageComposition
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher
 	workflowTemplates []researchflowbootstrap.WorkflowTemplate
 	resourcePolicies  researchflowbootstrap.ResourcePolicyResolver
-	parameterSchemas  *researchflowbootstrap.ParameterSchemaStore
-	applicability     researchflowbootstrap.ApplicabilityEvaluator
 	outputRegistries  researchflowbootstrap.StageOutputRegistryResolver
 	stageExecutor     researchflowbootstrap.StageExecutor
 	clock             researchflowbootstrap.DatabaseClock
@@ -94,33 +87,15 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)
 	}
 	newsDeclaration := newsCapabilities.Declaration()
-	newsOutputRegistries, err := researchflowbootstrap.BuildModuleOutputRegistries(newsDeclaration)
-	if err != nil {
-		return nil, fmt.Errorf("build News module Output Registries: %w", err)
-	}
-	newsRegistry, ok := newsOutputRegistries.ForStage(newsmodulebootstrap.NewsSearchStageCode)
-	if !ok {
-		return nil, errors.New("News capability declaration has no Search Stage Output Registry")
-	}
-	newsSourceEndpointRefs := []string{}
-	for _, inventory := range newsDeclaration.ResourceInventories {
-		if inventory.PolicyRef == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
-			newsSourceEndpointRefs = append([]string(nil), inventory.Values...)
-		}
-	}
 
 	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
-	var quantStage *quantSMA20StageComposition
-	var quantFactorStage *quantFactorStageComposition
-	var quantTrendStage *quantTrendStageComposition
-	var quantRiskStage *quantRiskStageComposition
 	var quantRepository quantbootstrap.ResultRepository
 	if dataModule != nil {
 		quantRepository, err = quantbootstrap.NewResultRepository(shared.DB)
 		if err != nil {
 			return nil, fmt.Errorf("create Quant module Result Repository: %w", err)
 		}
-		providerCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
+		providerCodes := dailyBarsProviderCodes(dataModule)
 		if len(providerCodes) > 0 {
 			dailyBarsAdapter, adapterErr := newQuantDataSnapshotAdapter(dataModule)
 			if adapterErr != nil {
@@ -151,61 +126,6 @@ func newResearchflowComposition(
 				return nil, fmt.Errorf("assemble Quant Researchflow capabilities: %w", err)
 			}
 		}
-		quantStage, err = newQuantSMA20StageComposition(dataModule, quantRepository)
-		if err != nil {
-			return nil, fmt.Errorf("compose Quant SMA20 Stage: %w", err)
-		}
-		quantFactorStage, err = newQuantFactorStageComposition(dataModule, quantRepository)
-		if err != nil {
-			return nil, fmt.Errorf("compose Quant Factor Stage: %w", err)
-		}
-		quantTrendStage, err = newQuantTrendStageComposition(dataModule, quantRepository)
-		if err != nil {
-			return nil, fmt.Errorf("compose Quant Trend Stage: %w", err)
-		}
-		quantRiskStage, err = newQuantRiskStageComposition(dataModule, quantRepository)
-		if err != nil {
-			return nil, fmt.Errorf("compose Quant Risk Stage: %w", err)
-		}
-
-	}
-	var quantOutputRegistries *researchflowbootstrap.ModuleOutputRegistries
-	if quantCapabilities != nil {
-		quantOutputRegistries, err = researchflowbootstrap.BuildModuleOutputRegistries(quantCapabilities.Declaration())
-		if err != nil {
-			return nil, fmt.Errorf("build Quant module Output Registries: %w", err)
-		}
-		registryForStage := func(stageCode string) (*researchflowbootstrap.StageOutputRegistry, error) {
-			registry, ok := quantOutputRegistries.ForStage(stageCode)
-			if !ok {
-				return nil, fmt.Errorf("Quant capability declaration has no Output Registry for Stage %q", stageCode)
-			}
-			return registry, nil
-		}
-		if quantStage != nil {
-			quantStage.registry, err = registryForStage(quantbootstrap.QuantSMA20StageCode)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if quantFactorStage != nil {
-			quantFactorStage.registry, err = registryForStage(quantbootstrap.QuantFactorStageCode)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if quantTrendStage != nil {
-			quantTrendStage.registry, err = registryForStage(quantbootstrap.QuantTrendStageCode)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if quantRiskStage != nil {
-			quantRiskStage.registry, err = registryForStage(quantbootstrap.QuantRiskStageCode)
-			if err != nil {
-				return nil, err
-			}
-		}
 	}
 	declarations := []stageport.ModuleCapabilities{newsDeclaration}
 	if quantCapabilities != nil {
@@ -215,109 +135,13 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module ResourcePolicies: %w", err)
 	}
-	policyRegistry := modulePolicies.Registry()
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies.Registry())
+	if err != nil {
+		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
+	}
+	workflowTemplates := workflowSet.Templates
+	outputRegistries := workflowSet.OutputRegistries
 	policyResolver := modulePolicies.Resolver()
-
-	parameterSchemas, err := researchflowbootstrap.NewParameterSchemaValidator()
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
-	}
-
-	// All Quant templates share the Researchflow-owned parameter Schema Validator.
-	// Per-Stage Applicability evaluators remain specific to their frozen rules.
-	if quantStage != nil {
-		quantStage.parameterSchemas = parameterSchemas
-		quantStage.applicability = quantSMA20ApplicabilityEvaluator{}
-	}
-	if quantFactorStage != nil {
-		quantFactorStage.parameterSchemas = parameterSchemas
-		quantFactorStage.applicability = quantFactorApplicabilityEvaluator{}
-	}
-	if quantTrendStage != nil {
-		quantTrendStage.parameterSchemas = parameterSchemas
-		quantTrendStage.applicability = quantTrendApplicabilityEvaluator{}
-	}
-	if quantRiskStage != nil {
-		quantRiskStage.parameterSchemas = parameterSchemas
-		quantRiskStage.applicability = quantRiskApplicabilityEvaluator{}
-	}
-
-	workflowTemplates := make([]researchflowbootstrap.WorkflowTemplate, 0, 6)
-	newsTemplate, err := researchflowbootstrap.BuildNewsSearchWorkflowTemplate(
-		newsRegistry, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{},
-		newsmodulebootstrap.NewsSearchStageOutputRegistryVersion, newsmodulebootstrap.NewsFeedStageOutputRegistryVersion,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("preflight News Search workflow template: %w", err)
-	}
-	workflowTemplates = append(workflowTemplates, newsTemplate)
-	if len(newsSourceEndpointRefs) > 0 {
-		feedTemplate, templateErr := researchflowbootstrap.BuildNewsFeedWorkflowTemplate(
-			newsRegistry, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{},
-			newsmodulebootstrap.NewsFeedStageOutputRegistryVersion, newsSourceEndpointRefs,
-		)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight News Feed workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, feedTemplate)
-	}
-	if quantStage != nil {
-		quantTemplate, templateErr := buildQuantSMA20WorkflowTemplate(quantStage, policyRegistry)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight Quant SMA20 workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, quantTemplate)
-	}
-	if quantFactorStage != nil {
-		factorTemplate, templateErr := buildQuantFactorWorkflowTemplate(quantFactorStage, policyRegistry)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight Quant Factor workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, factorTemplate)
-	}
-	if quantTrendStage != nil {
-		trendTemplate, templateErr := buildQuantTrendWorkflowTemplate(quantTrendStage, policyRegistry)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight Quant Trend workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, trendTemplate)
-	}
-	if quantRiskStage != nil {
-		riskTemplate, templateErr := buildQuantRiskWorkflowTemplate(quantRiskStage, policyRegistry)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight Quant Risk workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, riskTemplate)
-	}
-	// The four-Stage parallel template is only assembled when every Quant Stage
-	// is configured; otherwise its combined Registry would reference missing
-	// entries. Same gate as the single-Stage Quant templates.
-	var quantResearchRegistry *researchflowbootstrap.Registry
-	if quantStage != nil && quantFactorStage != nil && quantTrendStage != nil && quantRiskStage != nil {
-		researchTemplate, combined, templateErr := buildQuantResearchWorkflowTemplate(
-			quantStage.registry, quantFactorStage.registry, quantTrendStage.registry, quantRiskStage.registry,
-			policyRegistry,
-		)
-		if templateErr != nil {
-			return nil, fmt.Errorf("preflight Quant Research workflow template: %w", templateErr)
-		}
-		workflowTemplates = append(workflowTemplates, researchTemplate)
-		quantResearchRegistry = combined
-	}
-
-	// News Search and Feed share the exact combined immutable Registry.
-	outputRegistriesList := newsOutputRegistries.Registries()
-	if quantOutputRegistries != nil {
-		outputRegistriesList = append(outputRegistriesList, quantOutputRegistries.Registries()...)
-	}
-	// The combined Registry and quant.research template must be published together.
-	if quantResearchRegistry != nil {
-		outputRegistriesList = append(outputRegistriesList, quantResearchRegistry)
-	}
-	outputRegistries, err := researchflowbootstrap.NewStageOutputRegistrySet(outputRegistriesList...)
-	if err != nil {
-		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
-	}
 
 	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
 	if err != nil {
@@ -372,15 +196,11 @@ func newResearchflowComposition(
 	}
 
 	return &researchflowComposition{
-		newsCapabilities: newsCapabilities, newsRegistry: newsRegistry,
-		quantCapabilities: quantCapabilities,
-		quantStage: quantStage, quantFactorStage: quantFactorStage, quantTrendStage: quantTrendStage,
-		quantRiskStage:    quantRiskStage,
+		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultRead: quantResultReader,
 		runRepository: runRepository, templateRegistry: templateRegistry,
 		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
-		parameterSchemas: parameterSchemas, applicability: researchflowApplicabilityEvaluator{},
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,

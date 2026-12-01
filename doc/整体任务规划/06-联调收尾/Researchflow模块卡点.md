@@ -56,3 +56,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - ResourcePolicy Registry/Resolver 现由 Researchflow Bootstrap 基于模块 ResourceInventory 统一构建，Server 手工 inventory map 与 Resolver 实现已移除。
 - News/Quant Stage Output Association 的领域解码分别迁回 News/Quant Bootstrap；Researchflow 仍负责 Output 持久化、校验和读取 Port，Server 负责 Run 关联编排与 Owner 授权顺序。
 - 模板集合的统一构建/发布仍未迁移，PersistenceStore 复合接口和 StageOutputReader 具体类型返回仍待治理；不能据此关闭 ARCH-001/004 或 ARCH-003。
+
+### 2026-12-01 ModuleWorkflowSet 统一模板装配
+
+- 新增 `BuildModuleWorkflowSet`：Researchflow Bootstrap 统一消费模块能力声明，构建 News Search/Feed、Quant 四类单 Stage 与 Quant Research 模板，并构建相应 Output Registry Set。
+- 模板 Schema/Applicability preflight、Feed 启用条件、Quant 单 Stage Registry 绑定及 Quant Research 合并 Registry 版本归 Researchflow Bootstrap；Server 不再逐 Stage 装配。
+- `BuildModuleResourcePolicies` 与 `BuildModuleWorkflowSet` 由同一组模块声明驱动，避免资源 inventory 和模板启用条件两套清单漂移。
+- 新增测试覆盖七份模板、Registry 版本集合和未配置 Feed/Quant 的省略行为；未运行 Go 验证。
+- PersistenceStore 复合接口、StageOutputReader 返回内部 Use Case 具体类型、公开 API alias 面、完整报告 Projector 仍是独立待办。

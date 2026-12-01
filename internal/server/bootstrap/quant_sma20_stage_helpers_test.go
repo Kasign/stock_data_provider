@@ -81,6 +81,14 @@ func ensureQuantJSONEOF(decoder *json.Decoder) error {
 	return quantbootstrap.EnsureQuantJSONEOF(decoder)
 }
 
+func quantDailyBarsProviderCodes(dataModule *marketdatabootstrap.Module, providerCode string) []string {
+	providers := dailyBarsProviderCodes(dataModule)
+	if containsQuantProviderCode(providers, providerCode) {
+		return []string{providerCode}
+	}
+	return nil
+}
+
 func containsQuantProviderCode(values []string, expected string) bool {
 	for _, value := range values {
 		if value == expected {

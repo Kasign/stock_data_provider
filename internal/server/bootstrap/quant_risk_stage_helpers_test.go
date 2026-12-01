@@ -28,7 +28,7 @@ const (
 	quantRiskRetryPolicyRef          = researchflowbootstrap.QuantRiskRetryPolicyRef
 
 	// quantRiskDecisionPurpose 是决策身份的引用用途前缀。
-	quantRiskDecisionPurpose = "risk_decision"
+	quantRiskDecisionPurpose = quantbootstrap.QuantRiskDecisionPurpose
 )
 
 type quantRiskStageComposition struct {
@@ -54,19 +54,6 @@ func newQuantRiskStageComposition(
 		return nil, nil
 	}
 	return &quantRiskStageComposition{repository: repository}, nil
-}
-
-// quantRiskDecisionIDs 把 Researchflow 的引用生成器适配为 Quant 的决策身份生成器。
-// 决策身份必须外部生成：决策内容含评估时刻，不能与 payload 指纹互相推导。
-type quantRiskDecisionIDs struct {
-	generator researchflowbootstrap.IDGenerator
-}
-
-func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, error) {
-	if ids.generator == nil {
-		return "", errors.New("Quant Risk decision identity generator is unavailable")
-	}
-	return ids.generator.NewRef(ctx, quantRiskDecisionPurpose)
 }
 
 // Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。

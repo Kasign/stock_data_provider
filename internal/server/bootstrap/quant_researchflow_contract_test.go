@@ -103,7 +103,7 @@ func quantContractFixtures(t *testing.T) map[string]struct {
 
 func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testing.T) {
 	fixtures := quantContractFixtures(t)
-	for _, spec := range quantStageAssociationSpecs {
+	for _, spec := range quantStageAssociationSpecs() {
 		fixture, ok := fixtures[spec.StageCode]
 		if !ok {
 			t.Fatalf("Quant Stage %q has no contract fixture", spec.StageCode)

@@ -21,13 +21,13 @@ type ModuleOutputRegistries struct {
 // declared Output Registry exactly once. A registry containing multiple Stage
 // entries is shared by all of those Stages.
 func BuildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (*ModuleOutputRegistries, error) {
+	if err := validateModuleDeclarations(declarations); err != nil {
+		return nil, err
+	}
 	result := &ModuleOutputRegistries{
 		byStage: make(map[string]*StageOutputRegistry),
 	}
 	for _, declaration := range declarations {
-		if err := declaration.Validate(); err != nil {
-			return nil, fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
-		}
 		for _, descriptor := range declaration.OutputRegistries {
 			registry, err := BuildStageOutputRegistry(descriptor)
 			if err != nil {
@@ -68,11 +68,11 @@ func (r *ModuleOutputRegistries) Registries() []*StageOutputRegistry {
 // BuildModuleStageExecutorDispatcher validates declarations and adapts their
 // Stage Port executors into the Researchflow application Dispatcher.
 func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabilities) (StageExecutor, error) {
+	if err := validateModuleDeclarations(declarations); err != nil {
+		return nil, err
+	}
 	registrations := make([]StageExecutorRegistration, 0)
 	for _, declaration := range declarations {
-		if err := declaration.Validate(); err != nil {
-			return nil, fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
-		}
 		for _, capability := range declaration.Stages {
 			registrations = append(registrations, StageExecutorRegistration{
 				StageCode: capability.Registration.StageCode,
@@ -152,10 +152,10 @@ func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (
 	providers := make(map[string][]string)
 	sources := make(map[string][]string)
 	seenPolicyRefs := make(map[string]struct{})
+	if err := validateModuleDeclarations(declarations); err != nil {
+		return nil, err
+	}
 	for _, declaration := range declarations {
-		if err := declaration.Validate(); err != nil {
-			return nil, fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
-		}
 		for _, inventory := range declaration.ResourceInventories {
 			if _, exists := seenPolicyRefs[inventory.PolicyRef]; exists {
 				return nil, fmt.Errorf("multiple modules declare ResourcePolicy inventory %q", inventory.PolicyRef)
@@ -182,4 +182,24 @@ func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (
 		registry: registry, providerCodesByRef: providers, sourceEndpointRefsByRef: sources,
 	}
 	return &ModuleResourcePolicies{registry: registry, resolver: resolver}, nil
+}
+
+
+// validateModuleDeclarations rejects empty, invalid or repeated module declarations
+// before Researchflow combines module-owned capabilities.
+func validateModuleDeclarations(declarations []stageport.ModuleCapabilities) error {
+	if len(declarations) == 0 {
+		return errors.New("Researchflow module capability declarations are empty")
+	}
+	seen := make(map[string]struct{}, len(declarations))
+	for _, declaration := range declarations {
+		if _, exists := seen[declaration.ModuleCode]; exists {
+			return fmt.Errorf("duplicate Researchflow module capability declaration %q", declaration.ModuleCode)
+		}
+		seen[declaration.ModuleCode] = struct{}{}
+		if err := declaration.Validate(); err != nil {
+			return fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
+		}
+	}
+	return nil
 }

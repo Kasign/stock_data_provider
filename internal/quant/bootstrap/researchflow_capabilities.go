@@ -15,6 +15,7 @@ const (
 	QuantDailyBarsProvidersRef = stageport.QuantDailyBarsProvidersRef
 	QuantServicePrincipalRef   = "quant"
 	QuantDataReadScope         = "data:read"
+	QuantRiskDecisionPurpose   = "risk_decision"
 )
 
 // ResearchflowDependencies are the stable cross-module ports and shared resources

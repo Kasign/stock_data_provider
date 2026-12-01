@@ -73,3 +73,10 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Quant Bootstrap 新增四类 Result-bearing Stage 的输出契约集合和 `ExtractResultID`，输出 DTO 解析回归 Quant 所有。
 - Server Association 只读取 Quant 声明的 OutputEntry 并委托 Quant 解码 ResultID，不再复制四类 Stage Schema/Validator/Output DTO 解码规则。
 - Run Owner 授权先行和 Quant GetResult 的当前策略复核未改变；本轮新增 Bootstrap Parser/Descriptor 测试，尚未执行。
+
+### 2026-12-01 Stage 生产装配归属收敛
+
+- Server 生产路径不再逐个创建 Quant Stage composition/Executor wrapper；Quant Adapter/Executor 仍由 Quant Bootstrap 能力工厂内部组装。
+- Server 提供完整 Data DailyBars Provider inventory，由 Quant Bootstrap 自行筛选支持的 Provider，避免 Root 复制 Quant allowlist。
+- 原 Server Stage 文件现仅保留为测试辅助文件；Quant Stage 行为测试尚未整体迁入 Quant Bootstrap，仍需迁移并验证。
+- Data Snapshot/Facts Port 与 Root DTO bridge 保留，属于合法跨模块连接，不列为实现泄漏。

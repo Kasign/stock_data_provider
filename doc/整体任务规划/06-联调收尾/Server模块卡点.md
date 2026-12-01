@@ -116,3 +116,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 不再实现 News Feed Payload 的 Evidence ID 解码，也不再维护 Quant 四类 Stage 的输出 Schema/Validator/ResultID 解码表；分别消费 News/Quant Bootstrap 的权威输出契约与解析函数。
 - Server 继续负责跨模块 Run↔Evidence/Result 关联证明和读取编排；关联验证不替代 Owner 授权。Quant GetResult / News GetEvidence 既有授权读取链仍保持原顺序。
 - ResourcePolicy Inventory 聚合与 Resolver 已迁入 Researchflow Bootstrap；Server 仍逐项准备模板和决定 Feed 模板启用条件，ARCH-001 尚未关闭。
+
+### 2026-12-01 模板集合与 Quant Stage 生产装配迁移
+
+- Server Execution Composition 已改为调用 Researchflow Bootstrap `BuildModuleWorkflowSet`，不再逐项调用 News/Quant Template Builder，也不再构造 Quant Stage Composition/Registry view。
+- 四个 `quant_*_stage.go` 和 `quant_research_template.go` 已迁为 `_test.go` 测试辅助文件，生产 Server 不再包含 Quant Stage Executor wrapper 或模板转发代码。Root 保留 Data→Quant Snapshot/Facts DTO bridge、共享 Result Repository/Clock/ID Generator 和可信身份材料。
+- Server 只将 Data 的 DailyBars Provider 清单交给 Quant Bootstrap；支持哪些 Provider 由 Quant 自身判断。
+- 剩余：测试辅助与行为测试仍在 Server 包，需要迁回责任模块；Persistence/Bootstrap API 边界、LLM/Report/Research Context/Notification 生产闭环和最终 E2E 仍未完成。ARCH-001 暂不关闭，需等待依赖检查与完整验证。

@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 	"strings"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 // newsEvidenceStageAssociationSpec 是已登记 News Stage 的不可变输出契约。

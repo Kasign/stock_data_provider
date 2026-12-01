@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )

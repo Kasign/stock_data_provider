@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 

@@ -1100,3 +1100,11 @@
 - Server Association 不再维护四类 Quant Stage 的 Schema/Validator/DTO 解码函数，也不再维护 News Feed 的 Stage 输出契约和 Payload 解码；改为消费模块 Bootstrap 的输出声明和解析入口。Server 仍负责 Run↔Stage 关联证明与跨模块读取编排。
 - Run Owner 授权先行顺序未改变：Quant GetResult / News GetEvidence 既有授权读取用例仍在关联验证后按原链路执行；本次未将关联证明当成授权，也未放宽 PIT/当前策略复核。
 - 新增模块侧 Parser/Descriptor 测试并迁移 Server 关联规格测试。未运行 gofmt、Build、Test、Race、Vet 或 CI。
+
+### 2026-12-01 Researchflow Workflow Set 收敛实施
+
+- 新增 `researchflow/bootstrap.BuildModuleWorkflowSet`：从 News/Quant `ModuleCapabilities` 构建完整 WorkflowTemplate 集合与 Output Registry Set。News Search/Feed、Quant SMA20/Factor/Trend/Risk、Quant Research 的启用条件和 Registry 绑定均由 Researchflow Bootstrap 统一完成。
+- Server Execution Composition 不再逐个构建 News/Quant 模板、不再维护 Quant Stage composition 视图，也不再手动组装 Output Registry Set；只提供模块能力声明、ResourcePolicy Registry 和跨模块 Data→Quant DTO bridge。
+- Server 的四类 Quant Stage composition/Executor wrapper 源文件已转为 `_test.go` 测试辅助文件；生产代码不再包含逐 Stage Adapter/Executor 装配。测试仍有一部分留在 Server 包，后续应迁入 Quant Bootstrap/Researchflow Bootstrap，不能把测试职责迁移视为完成。
+- Data→Quant Provider 支持筛选改由 Quant Bootstrap 执行；Server 只提供 Data 当前 DailyBars Provider 清单，不再复制 Quant Provider allowlist。
+- 新增 ModuleWorkflowSet 集成单测，覆盖七份模板、六个 Output Registry 版本和 Feed/Quant 未配置时的模板省略。未运行 gofmt、Build、Test、Race、Vet 或 CI。

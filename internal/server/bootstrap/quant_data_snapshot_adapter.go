@@ -121,23 +121,16 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 var _ quantstagecontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAdapter)(nil)
 var _ quantcontract.CloseSeriesSnapshotReader = (*quantDataSnapshotAdapter)(nil)
 
-// quantDailyBarsProviderCodes 返回 Quant Stage 可用的 DailyBars Provider 清单。
-//
-// Quant Stage 只在受支持的 Provider 实际装配时注册；未装配时返回空切片，由调用方
-// 决定跳过组合而不是降级到其他 Provider。SMA 与 Factor 共用同一份判定，避免两处漂移。
-func quantDailyBarsProviderCodes(
-	dataModule *marketdatabootstrap.Module,
-	providerCode string,
-) []string {
+// dailyBarsProviderCodes returns the complete Data-owned DailyBars provider inventory.
+// Quant Bootstrap decides which of these providers it supports; Server does not
+// duplicate Quant's provider allowlist.
+func dailyBarsProviderCodes(dataModule *marketdatabootstrap.Module) []string {
 	if dataModule == nil {
 		return nil
 	}
 	providers := append([]string(nil), dataModule.ProviderSummary().DailyBars...)
 	sort.Strings(providers)
-	if containsQuantProviderCode(providers, providerCode) {
-		return []string{providerCode}
-	}
-	return nil
+	return providers
 }
 
 // mergeQuantProviderCodes 合并多个 Quant Stage 的 Provider 清单，
