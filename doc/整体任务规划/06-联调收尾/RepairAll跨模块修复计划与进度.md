@@ -997,3 +997,4 @@
 - 未决：GetRunResultService 全仓生产引用扫描、PayloadValidator 全仓消费者扫描、Outbox Store 与 DatabaseClock 的实际类型断言关系。未据此删除任何导出。
 - API-001 仍为已确认 P1，未补未运行测试、未修改代码。由于无法在当前执行环境运行仓库测试，AGENTS 要求的修复前失败证据未取得。
 - 本轮生产代码改动 0；Build/Test/Race/Vet/required-checks 均 not_run。总体进度仍为 **12%（审计/方案阶段）**，没有把审计推进折算为可部署完成率。
+- 补充核实 Outbox：当前 MySQLRunRepository 明确实现 DatabaseClock，且作为 OutboxStore 的动态实现传入 Relay，现有 Dispatcher 重试时的 Clock 类型断言有真实生产实现支撑，不计为当前缺陷；未来收敛 Persistence Facade 时应显式表达该共同要求。
