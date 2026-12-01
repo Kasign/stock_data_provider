@@ -1092,3 +1092,11 @@
 - Server 已移除自行维护的 `providerInventories`、`sourceEndpointInventories` 和 `configuredResourcePolicyResolver`，改为传递模块能力声明给 Researchflow Bootstrap。Server 仍为模板 preflight 提供 Researchflow Registry，但不再自己解释各模块资源清单并拼接 Resolver。
 - 新增单测覆盖多模块 inventory 聚合、Source/Endpoint 快照、未声明 Policy 拒绝、重复 Policy 所有权拒绝及 Context 取消。
 - 模板集合迁移、Stage Output Association 迁回模块、Persistence Facade/公开 API 收敛及真实端到端闭环仍未完成。本轮未运行 gofmt、Build、Test、Race、Vet 或 CI。
+
+### 2026-12-01 News/Quant Stage Output 关联解析归属迁移
+
+- Quant Bootstrap 新增 `ResultAssociationOutputEntries` 与 `ExtractResultID`：四类 Quant Stage 的输出契约和 ResultID 解码由 Quant 自身声明/解析。
+- News Bootstrap 新增 `EvidenceAssociationOutputEntries` 与 `ExtractEvidenceIDs`：只有 `news.collect_feeds` 被声明为 Evidence-bearing Stage，且只从成功 Source Outcome 提取 NewsID。
+- Server Association 不再维护四类 Quant Stage 的 Schema/Validator/DTO 解码函数，也不再维护 News Feed 的 Stage 输出契约和 Payload 解码；改为消费模块 Bootstrap 的输出声明和解析入口。Server 仍负责 Run↔Stage 关联证明与跨模块读取编排。
+- Run Owner 授权先行顺序未改变：Quant GetResult / News GetEvidence 既有授权读取用例仍在关联验证后按原链路执行；本次未将关联证明当成授权，也未放宽 PIT/当前策略复核。
+- 新增模块侧 Parser/Descriptor 测试并迁移 Server 关联规格测试。未运行 gofmt、Build、Test、Race、Vet 或 CI。

@@ -48,3 +48,9 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - 新增 researchflow_capabilities_test.go，覆盖 Search-only/Feed-enabled 能力声明、资源清单、输出 Registry 版本、防御性拷贝和缺失依赖拒绝。
 - 尚需将 Server 包中测试辅助代码及 News Stage 行为测试进一步迁回 News Bootstrap；尚未运行格式化和任何 Go 测试/CI。
 - ARCH-001/005 暂不关闭；能力集合代码尚未通过整体验证。
+
+### 2026-12-01 Evidence Association 解析归属
+
+- News Bootstrap 新增 Evidence-bearing Stage 输出契约投影和 Feed Payload NewsID 提取入口；Search Candidates 明确不属于 Evidence 身份来源。
+- Server 不再解码 FeedCollectionOutput 或自行维护 Feed 输出 Schema/Validator；Run↔Evidence 关联仍由 Server 做跨模块编排，最终读取继续委托 News GetEvidence 既有授权/PIT 用例。
+- 本轮新增 Bootstrap 测试，尚未执行。真实来源 `available_at`、内容版本与 PIT 证据链仍是独立 P1，不因解析迁移而关闭。

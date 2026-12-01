@@ -3,103 +3,56 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 	"strings"
 
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type quantStageOutputReader interface {
 	Read(context.Context, string, researchflowbootstrap.StageOutputExpectation) (researchflowbootstrap.StageOutputResource, error)
 }
 
-// quantRunStageReader 读取 Run 的 Stage 清单。
-// 关联校验必须先知道 Run 实际包含哪些 Stage，才能区分"该 Stage 未产出"与"已产出但不可读"，
-// 而不是靠试错读取把真实故障当作"无关联"。
+// quantRunStageReader 读取 Run 的 Stage 清单。关联校验必须先知道 Run 实际包含哪些 Stage。
 type quantRunStageReader interface {
 	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
-// quantStageAssociationSpec 是一个已支持 Quant Stage 的不可变输出契约。
-//
-// 新增 Quant Stage 时必须在此登记；未登记的 Stage 不会被关联校验接受，
-// 保持"未注册即拒绝"的 fail-closed 语义。
 type quantStageAssociationSpec struct {
 	StageCode               string
 	OutputType              string
 	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
-	PayloadValidator        func([]byte) error
-	QualitySummaryValidator func([]byte) error
+	PayloadValidator        func(json.RawMessage) error
+	QualitySummaryValidator func(json.RawMessage) error
 	ResultID                func(json.RawMessage) (string, error)
 }
 
-func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
-	return researchflowbootstrap.StageOutputExpectation{
-		StageCode:               spec.StageCode,
-		OutputType:              spec.OutputType,
-		SchemaVersion:           spec.SchemaVersion,
-		SchemaRef:               spec.PayloadSchemaRef,
-		QualitySummarySchemaRef: spec.QualitySummarySchemaRef,
-		PayloadValidator: func(value json.RawMessage) error {
-			return spec.PayloadValidator([]byte(value))
-		},
-		QualitySummaryValidator: func(value json.RawMessage) error {
-			return spec.QualitySummaryValidator([]byte(value))
-		},
+// quantStageAssociationSpecs 只投影 Quant 自己声明的 Output Registry 契约；
+// Server 不再维护 Quant Stage 清单、Schema/Validator 或领域输出解码规则。
+func quantStageAssociationSpecs() []quantStageAssociationSpec {
+	entries := quantbootstrap.ResultAssociationOutputEntries()
+	specs := make([]quantStageAssociationSpec, 0, len(entries))
+	for _, entry := range entries {
+		entry := entry
+		specs = append(specs, quantStageAssociationSpec{
+			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
+			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
+			ResultID: func(raw json.RawMessage) (string, error) {
+				return quantbootstrap.ExtractResultID(entry.StageCode, raw)
+			},
+		})
 	}
-}
-
-// quantStageAssociationSpecs 是 Quant 结果授权读取允许的 Stage 全集。
-var quantStageAssociationSpecs = []quantStageAssociationSpec{
-	{
-		StageCode:               quantstagecontract.SMA20StageCode,
-		OutputType:              quantstagecontract.SMA20OutputType,
-		SchemaVersion:           quantstagecontract.SMA20SchemaVersion,
-		PayloadSchemaRef:        quantbootstrap.SMA20PayloadSchemaRef,
-		QualitySummarySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
-		PayloadValidator:        quantstagecontract.ValidateSMA20OutputJSON,
-		QualitySummaryValidator: quantstagecontract.ValidateSMA20QualitySummaryJSON,
-		ResultID:                quantSMA20AssociationResultID,
-	},
-	{
-		StageCode:               quantstagecontract.FactorStageCode,
-		OutputType:              quantstagecontract.FactorOutputType,
-		SchemaVersion:           quantstagecontract.FactorSchemaVersion,
-		PayloadSchemaRef:        quantbootstrap.FactorPayloadSchemaRef,
-		QualitySummarySchemaRef: quantbootstrap.FactorQualitySchemaRef,
-		PayloadValidator:        quantstagecontract.ValidateFactorStageOutputJSON,
-		QualitySummaryValidator: quantstagecontract.ValidateFactorQualitySummaryJSON,
-		ResultID:                quantFactorAssociationResultID,
-	},
-	{
-		StageCode:               quantstagecontract.TrendStageCode,
-		OutputType:              quantstagecontract.TrendOutputType,
-		SchemaVersion:           quantstagecontract.TrendSchemaVersion,
-		PayloadSchemaRef:        quantbootstrap.TrendPayloadSchemaRef,
-		QualitySummarySchemaRef: quantbootstrap.TrendQualitySchemaRef,
-		PayloadValidator:        quantstagecontract.ValidateTrendStageOutputJSON,
-		QualitySummaryValidator: quantstagecontract.ValidateTrendQualitySummaryJSON,
-		ResultID:                quantTrendAssociationResultID,
-	},
-	{
-		StageCode:               quantstagecontract.RiskStageCode,
-		OutputType:              quantstagecontract.RiskOutputType,
-		SchemaVersion:           quantstagecontract.RiskSchemaVersion,
-		PayloadSchemaRef:        quantbootstrap.RiskPayloadSchemaRef,
-		QualitySummarySchemaRef: quantbootstrap.RiskQualitySchemaRef,
-		PayloadValidator:        quantstagecontract.ValidateRiskStageOutputJSON,
-		QualitySummaryValidator: quantstagecontract.ValidateRiskQualitySummaryJSON,
-		ResultID:                quantRiskAssociationResultID,
-	},
+	return specs
 }
 
 func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, bool) {
-	for _, spec := range quantStageAssociationSpecs {
+	for _, spec := range quantStageAssociationSpecs() {
 		if spec.StageCode == stageCode {
 			return spec, true
 		}
@@ -107,8 +60,16 @@ func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, 
 	return quantStageAssociationSpec{}, false
 }
 
-// quantResultAssociationVerifier 把 Researchflow 持久化的 Run/Stage/Attempt 关联
-// 适配为 Quant 的窄结果关联端口。
+func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
+	return researchflowbootstrap.StageOutputExpectation{
+		StageCode: spec.StageCode, OutputType: spec.OutputType, SchemaVersion: spec.SchemaVersion,
+		SchemaRef: spec.PayloadSchemaRef, QualitySummarySchemaRef: spec.QualitySummarySchemaRef,
+		PayloadValidator: spec.PayloadValidator, QualitySummaryValidator: spec.QualitySummaryValidator,
+	}
+}
+
+// quantResultAssociationVerifier 只负责 Researchflow Run/Stage 关联证明和读取编排。
+// Run Owner 授权仍由 Quant GetResult Application 在调用本 verifier 前执行。
 type quantResultAssociationVerifier struct {
 	runs    quantRunStageReader
 	outputs quantStageOutputReader
@@ -144,21 +105,28 @@ func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 	return nil
 }
 
-// matchSupportedStages 只对规格表中登记且已成功产出的 Quant Stage 执行严格读取，
-// 返回是否存在 result_id 精确相等的 Stage Output。
+// matchSupportedStages 只读取 Quant 自己声明且已成功产出的 Stage；
+// 未成功 Stage 表示正常无关联，成功却缺少 Output Ref 必须 fail-closed。
 func (verifier quantResultAssociationVerifier) matchSupportedStages(
 	ctx context.Context,
 	runRef, resultID string,
 	stages []researchflowbootstrap.Stage,
 ) (bool, error) {
-	observed := make(map[string]*researchflowbootstrap.Stage, len(quantStageAssociationSpecs))
+	specs := quantStageAssociationSpecs()
+	specsByStage := make(map[string]quantStageAssociationSpec, len(specs))
+	observed := make(map[string]*researchflowbootstrap.Stage, len(specs))
+	for _, spec := range specs {
+		if _, duplicate := specsByStage[spec.StageCode]; duplicate {
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
+		}
+		specsByStage[spec.StageCode] = spec
+	}
 	for index := range stages {
 		stage := &stages[index]
-		if _, supported := quantStageAssociationSpecFor(stage.Code); !supported {
+		if _, supported := specsByStage[stage.Code]; !supported {
 			continue
 		}
 		if _, duplicate := observed[stage.Code]; duplicate {
-			// 同一 Run 内同码 Stage 不唯一时无法证明唯一关联，按完整性失败拒绝。
 			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		if stage.RunRef != runRef || !validQuantAssociationRef(stage.Ref) {
@@ -167,22 +135,19 @@ func (verifier quantResultAssociationVerifier) matchSupportedStages(
 		observed[stage.Code] = stage
 	}
 	matched := false
-	for _, spec := range quantStageAssociationSpecs {
+	for _, spec := range specs {
 		stage, present := observed[spec.StageCode]
 		if !present {
 			continue
 		}
-		// 未成功产出的 Stage 不可能承载 result_id：这是正常的"无关联"，不是数据损坏。
 		if stage.Status != researchflowbootstrap.StageSucceeded && stage.Status != researchflowbootstrap.StageDegraded {
 			continue
 		}
-		// 已成功却缺少输出资源引用属于持久化不一致，必须 fail-closed，不能当作无关联。
 		if stage.OutputRef == nil || stage.QualitySummaryRef == nil {
 			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		resource, readErr := verifier.outputs.Read(ctx, runRef, spec.expectation())
 		if readErr != nil {
-			// 已确认该 Stage 成功产出，此处的读取失败是真实故障，不得降级为"无关联"。
 			return false, fmt.Errorf("read %s Stage Output association: %w", spec.StageCode, readErr)
 		}
 		observedID, decodeErr := spec.ResultID(resource.Content)
@@ -194,38 +159,6 @@ func (verifier quantResultAssociationVerifier) matchSupportedStages(
 		}
 	}
 	return matched, nil
-}
-
-func quantSMA20AssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstagecontract.SMA20Output
-	if err := json.Unmarshal(raw, &output); err != nil {
-		return "", err
-	}
-	return output.ResultID, nil
-}
-
-func quantFactorAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstagecontract.FactorOutput
-	if err := json.Unmarshal(raw, &output); err != nil {
-		return "", err
-	}
-	return output.ResultID, nil
-}
-
-func quantTrendAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstagecontract.TrendOutput
-	if err := json.Unmarshal(raw, &output); err != nil {
-		return "", err
-	}
-	return output.ResultID, nil
-}
-
-func quantRiskAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstagecontract.RiskOutput
-	if err := json.Unmarshal(raw, &output); err != nil {
-		return "", err
-	}
-	return output.ResultID, nil
 }
 
 func validQuantAssociationRef(value string) bool {

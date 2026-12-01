@@ -146,22 +146,31 @@ func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow ResourcePolicy Registry: %w", err)
 	}
+	if len(declarations) == 0 {
+		return nil, errors.New("Researchflow module ResourcePolicy declarations are empty")
+	}
 	providers := make(map[string][]string)
 	sources := make(map[string][]string)
+	seenPolicyRefs := make(map[string]struct{})
 	for _, declaration := range declarations {
 		if err := declaration.Validate(); err != nil {
 			return nil, fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
 		}
 		for _, inventory := range declaration.ResourceInventories {
+			if _, exists := seenPolicyRefs[inventory.PolicyRef]; exists {
+				return nil, fmt.Errorf("multiple modules declare ResourcePolicy inventory %q", inventory.PolicyRef)
+			}
+			seenPolicyRefs[inventory.PolicyRef] = struct{}{}
 			switch inventory.Kind {
 			case stageport.ResourceInventoryProviderCodes:
-				if _, exists := providers[inventory.PolicyRef]; exists {
-					return nil, fmt.Errorf("multiple modules declare Provider inventory for ResourcePolicy %q", inventory.PolicyRef)
+				_, resolveErr := registry.Resolve(inventory.PolicyRef, append([]string(nil), inventory.Values...))
+				if resolveErr != nil && !errors.Is(resolveErr, resourcepolicy.ErrNoProviders) {
+					return nil, fmt.Errorf("validate %s Provider inventory %q: %w", declaration.ModuleCode, inventory.PolicyRef, resolveErr)
 				}
 				providers[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
 			case stageport.ResourceInventorySourceEndpointRefs:
-				if _, exists := sources[inventory.PolicyRef]; exists {
-					return nil, fmt.Errorf("multiple modules declare Source/Endpoint inventory for ResourcePolicy %q", inventory.PolicyRef)
+				if _, resolveErr := registry.ResolveSourceEndpoints(inventory.PolicyRef, append([]string(nil), inventory.Values...)); resolveErr != nil {
+					return nil, fmt.Errorf("validate %s Source/Endpoint inventory %q: %w", declaration.ModuleCode, inventory.PolicyRef, resolveErr)
 				}
 				sources[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
 			default:

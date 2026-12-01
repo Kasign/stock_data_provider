@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -266,7 +267,7 @@ func TestNewsEvidenceAssociationRejectsInvalidArguments(t *testing.T) {
 }
 
 func TestNewsEvidenceStageAssociationSpecsAreClosedAndComplete(t *testing.T) {
-	if len(newsEvidenceStageAssociationSpecs) != 1 {
+	if len(newsEvidenceStageAssociationSpecs()) != 1 {
 		t.Fatalf("spec table has %d entries, want exactly the registered News Evidence Stage", len(newsEvidenceStageAssociationSpecs))
 	}
 	spec, supported := newsEvidenceStageAssociationSpecFor(newsstage.CollectFeedsStageCode)
@@ -289,7 +290,7 @@ func TestNewsFeedAssociationEvidenceIDsOnlyFromSuccessfulSources(t *testing.T) {
 		{"source_id":"b","status":"failed","news_ids":["news:0003"]},
 		{"source_id":"c","status":"empty","news_ids":["news:0004"]}
 	]}`)
-	ids, err := newsFeedAssociationEvidenceIDs(raw)
+	ids, err := newsmodulebootstrap.ExtractEvidenceIDs(newsmodulebootstrap.NewsFeedStageCode, raw)
 	if err != nil {
 		t.Fatal(err)
 	}

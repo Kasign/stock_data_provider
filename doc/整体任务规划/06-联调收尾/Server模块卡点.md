@@ -110,3 +110,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - ResourcePolicy definitions、inventory 合并与 Run snapshot resolver 现由 Researchflow Bootstrap 基于模块声明统一构建。
 - Server 暂时仍提取 News Feed Source refs 以判断 Feed 模板是否启用，并仍负责模板逐项构造；这属于下一组模板能力迁移，不标记 ARCH-001 关闭。
 - Go 验证尚未执行。
+
+### 2026-12-01 Association 与 ResourcePolicy 责任边界
+
+- Server 不再实现 News Feed Payload 的 Evidence ID 解码，也不再维护 Quant 四类 Stage 的输出 Schema/Validator/ResultID 解码表；分别消费 News/Quant Bootstrap 的权威输出契约与解析函数。
+- Server 继续负责跨模块 Run↔Evidence/Result 关联证明和读取编排；关联验证不替代 Owner 授权。Quant GetResult / News GetEvidence 既有授权读取链仍保持原顺序。
+- ResourcePolicy Inventory 聚合与 Resolver 已迁入 Researchflow Bootstrap；Server 仍逐项准备模板和决定 Feed 模板启用条件，ARCH-001 尚未关闭。

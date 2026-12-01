@@ -50,3 +50,9 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Server 的手工 inventory map 与 `configuredResourcePolicyResolver` 已删除；Run ResourcePolicy snapshot 仍由原有 Registry 规则生成，未放宽空资源、未声明 Policy 或无效引用的 fail-closed 行为。
 - 模板集合仍由 Server 逐项调用 Builder；后续继续迁移。
 - 本轮 Go 验证尚未运行。
+
+### 2026-12-01 ResourcePolicy 与 Association 迁移
+
+- ResourcePolicy Registry/Resolver 现由 Researchflow Bootstrap 基于模块 ResourceInventory 统一构建，Server 手工 inventory map 与 Resolver 实现已移除。
+- News/Quant Stage Output Association 的领域解码分别迁回 News/Quant Bootstrap；Researchflow 仍负责 Output 持久化、校验和读取 Port，Server 负责 Run 关联编排与 Owner 授权顺序。
+- 模板集合的统一构建/发布仍未迁移，PersistenceStore 复合接口和 StageOutputReader 具体类型返回仍待治理；不能据此关闭 ARCH-001/004 或 ARCH-003。

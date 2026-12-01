@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 )
 
 // newsEvidenceStageAssociationSpec 是已登记 News Stage 的不可变输出契约。
@@ -41,27 +41,27 @@ func (spec newsEvidenceStageAssociationSpec) expectation() researchflowbootstrap
 	}
 }
 
-// newsEvidenceStageAssociationSpecs 是 Run↔Evidence 关联允许的 Stage 全集。
-//
-// 只登记 news.collect_feeds：news.search_candidates 在设计上只承载候选发现，
-// 不承载 Evidence 身份（source_item_id 不是 news_id），因此"未登记即拒绝"是
-// 正确的 fail-closed 语义。规格值全部取自生产 News Stage Output Registry
-// （news_search_stage.go::newNewsStageOutputRegistry），不复制第二套常量。
-var newsEvidenceStageAssociationSpecs = []newsEvidenceStageAssociationSpec{
-	{
-		StageCode:               newstagecontract.CollectFeedsStageCode,
-		OutputType:              newstagecontract.CollectFeedsOutputType,
-		SchemaVersion:           newstagecontract.CollectFeedsSchemaVersion,
-		PayloadSchemaRef:        newstagecontract.CollectFeedsPayloadSchemaRef,
-		QualitySummarySchemaRef: newstagecontract.CollectFeedsQualitySummarySchemaRef,
-		PayloadValidator:        newstagecontract.ValidateFeedCollectionPayload,
-		QualitySummaryValidator: newstagecontract.ValidateFeedCollectionQualitySummary,
-		EvidenceIDs:             newsFeedAssociationEvidenceIDs,
-	},
+// newsEvidenceStageAssociationSpecs 从 News Bootstrap 的权威输出契约投影，
+// Server 不再维护 News Stage Code、Schema/Validator 或 Feed DTO 解析规则。
+func newsEvidenceStageAssociationSpecs() []newsEvidenceStageAssociationSpec {
+	entries := newsmodulebootstrap.EvidenceAssociationOutputEntries()
+	specs := make([]newsEvidenceStageAssociationSpec, 0, len(entries))
+	for _, entry := range entries {
+		entry := entry
+		specs = append(specs, newsEvidenceStageAssociationSpec{
+			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
+			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
+			EvidenceIDs: func(raw json.RawMessage) ([]string, error) {
+				return newsmodulebootstrap.ExtractEvidenceIDs(entry.StageCode, raw)
+			},
+		})
+	}
+	return specs
 }
 
 func newsEvidenceStageAssociationSpecFor(stageCode string) (newsEvidenceStageAssociationSpec, bool) {
-	for _, spec := range newsEvidenceStageAssociationSpecs {
+	for _, spec := range newsEvidenceStageAssociationSpecs() {
 		if spec.StageCode == stageCode {
 			return spec, true
 		}
@@ -123,7 +123,7 @@ func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 	runRef, newsID string,
 	stages []researchflowbootstrap.Stage,
 ) (bool, error) {
-	observed := make(map[string]*researchflowbootstrap.Stage, len(newsEvidenceStageAssociationSpecs))
+	observed := make(map[string]*researchflowbootstrap.Stage, len(newsEvidenceStageAssociationSpecs()))
 	for index := range stages {
 		stage := &stages[index]
 		if _, supported := newsEvidenceStageAssociationSpecFor(stage.Code); !supported {
@@ -164,28 +164,6 @@ func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 		}
 	}
 	return matched, nil
-}
-
-// newsFeedAssociationEvidenceIDs 从已通过生产 Validator 校验的 feed payload 中
-// 提取 NewsID。只有 status=="success" 的 source 才允许携带 news_ids
-// （ValidateFeedCollectionPayload 强制其它状态不得携带）。
-//
-// feed payload 不携带 version_id，且 GetEvidenceRequest 没有 SourceRef 字段，
-// 因此关联只绑定 NewsID；PIT 版本、授权快照与当前策略复核仍由 GetEvidence.Execute
-// 严格负责，本 verifier 不放宽任何一项。
-func newsFeedAssociationEvidenceIDs(raw json.RawMessage) ([]string, error) {
-	var output newstagecontract.FeedCollectionOutput
-	if err := json.Unmarshal(raw, &output); err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0)
-	for _, source := range output.Sources {
-		if source.Status != "success" {
-			continue
-		}
-		ids = append(ids, source.NewsIDs...)
-	}
-	return ids, nil
 }
 
 func validNewsAssociationRef(value string) bool {

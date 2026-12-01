@@ -308,7 +308,7 @@ func TestQuantResultAssociationVerifierRejectsInvalidArguments(t *testing.T) {
 
 func TestQuantStageAssociationSpecsCoverEverySupportedQuantStage(t *testing.T) {
 	seen := map[string]struct{}{}
-	for _, spec := range quantStageAssociationSpecs {
+	for _, spec := range quantStageAssociationSpecs() {
 		if _, duplicate := seen[spec.StageCode]; duplicate {
 			t.Fatalf("duplicate Quant Stage association spec for %q", spec.StageCode)
 		}

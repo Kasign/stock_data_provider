@@ -67,3 +67,9 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Quant Registry 查找改为显式错误处理，避免能力声明与模板视图不一致时静默传入 nil。
 - 待办：模板集合、ResourcePolicy Inventory 的聚合与模板 preflight 仍留在 Server；需迁入 Researchflow Bootstrap 的统一构建流程。不能把当前状态认定为 Quant/Researchflow 解耦完成。
 - 新增投影测试但未运行；所有 Go 验证仍待统一执行。
+
+### 2026-12-01 Result Association 解析归属
+
+- Quant Bootstrap 新增四类 Result-bearing Stage 的输出契约集合和 `ExtractResultID`，输出 DTO 解析回归 Quant 所有。
+- Server Association 只读取 Quant 声明的 OutputEntry 并委托 Quant 解码 ResultID，不再复制四类 Stage Schema/Validator/Output DTO 解码规则。
+- Run Owner 授权先行和 Quant GetResult 的当前策略复核未改变；本轮新增 Bootstrap Parser/Descriptor 测试，尚未执行。
