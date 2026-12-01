@@ -947,3 +947,13 @@
 - A-03：继续 PARTIAL。Adapter/Output DTO 的真实消费者已明确；Snapshot Creator 等剩余导出待最终全仓引用核验。
 - A-05 仍未启动，Platform/Server 全量依赖矩阵未完成；总体进度维持 12%（仅审查进度）。
 - 本轮未修改生产代码，未运行 Build/Test/Race/Vet/CI，均为 not_run。
+
+
+### 2026-12-01 Platform 生产依赖方向全量核查（repair_all @ 7f44d64890511f48ef865aee2c87b348ed1d8853）
+
+- 检查范围：internal/platform 下全部 25 个生产 Go 文件（不含测试文件），逐文件读取 import。
+- 未发现任何 Platform 包导入 Data、News、Quant、Research、Researchflow、LLM、Notification、Server 或 WebUI 等上层/领域模块。
+- 跨包依赖仅在 Platform 内部：Diagnostics→Fault/Time；HTTP Client→Fault/Observability；Security→Fault/Storage/Config；Storage→Fault。Config、Fault、Observability、TCP Client、Time 等基础包未依赖其它项目内部模块。
+- AUDIT-001（Platform 生产依赖方向）标记为已排除。此结论仅覆盖生产 Import 方向，不代表 AUDIT-005 的 Platform 对外 API、错误语义、身份跨界和真实消费者矩阵已完成。
+- A-04 仍为 PARTIAL；AUDIT-005 继续核对 Platform 公共 API/错误/身份契约。总体进度仍按 12% 统计，避免把单项 Import 审查误算成整体整改进度。
+- 本轮仅审计和文档更新，未修改生产代码，未运行 Build/Test/Race/Vet/CI，均为 not_run。
