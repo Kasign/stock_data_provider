@@ -8,7 +8,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/llm"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -348,15 +347,9 @@ func newResearchflowComposition(
 	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。GetEvidence 复用组合根
 	// 已持有的 newsRepository，不改 News 授权读取内核，也不改 bootstrap.go 的装配顺序。
 	// 与 Quant 分开：身份模型（NewsID 对内容寻址 result_id）、策略锁表与授权主体都不同。
-	evidenceAuthorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(
-		newsplatform.NewAuthorizationFingerprintVerifier(), newsRepository,
-	)
+	getNewsEvidence, err := newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
 	if err != nil {
-		return nil, fmt.Errorf("create News Evidence current authorization reviewer: %w", err)
-	}
-	getNewsEvidence, err := newsapp.NewGetEvidence(newsRepository, newsRepository, evidenceAuthorization)
-	if err != nil {
-		return nil, fmt.Errorf("create News GetEvidence Application Service: %w", err)
+		return nil, fmt.Errorf("create News authorized Evidence reader: %w", err)
 	}
 	newsEvidenceReader := &researchflowNewsEvidenceReader{
 		verifier: newsEvidenceAssociationVerifier{runs: runRepository, outputs: stageOutputReader},

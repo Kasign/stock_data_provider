@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 最近业务代码核验基线：`14393fa765de25fa5fc80c4fd7a904a2f8da0301`
+- 本轮架构审计起始代码基线：`ea8ec077b9b92212a2006d917c2a787962c1b613`
 - 更新日期：2026-11-30
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 
@@ -45,7 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News/Quant Stage Adapter 与 Application 装配仍待处理） |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence Application 装配已收回 News Bootstrap；News/Quant Stage Adapter、Researchflow Template/Registry 和其他跨模块装配仍待处理） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -610,3 +610,13 @@
 - Notification Bootstrap 新增 `NewEventReceiver`，负责创建事务内 Fanout Writer、Inbox Repository、Event Schema Registry 和 EventReceiver。
 - Server 继续提供 Root-owned MariaDB、Schema 文件系统、事件资源限制和 Platform Clock，并将 EventReceiver 接入 Research/Researchflow Outbox Relay；不再直接创建 Notification Storage Adapter 或 Schema Registry。
 - Inbox 与 Fanout 同事务、Schema 校验、事件幂等和接收时间语义不变；新增 Bootstrap 缺失依赖测试，CI 以最终 SHA 验收。
+
+
+### 2026-12-01 Server 组合根治理：News Evidence Application 装配归属
+
+- 起始分支/HEAD：`repair_all` / `ea8ec077b9b92212a2006d917c2a787962c1b613`。
+- News Bootstrap 新增 `NewResearchEvidenceReader`，将 News Platform Fingerprint Verifier、Evidence 授权检查器和 GetEvidence Application Service 的创建收回 News 模块。
+- Server Execution Composition 仅传入共享 News Repository；Researchflow Run↔Evidence 关联校验仍留在 Researchflow 消费边界，不让 News 依赖 Researchflow。
+- 新增缺失 Repository 的 Bootstrap 拒绝测试；未改变授权、PIT、原子读取或跨模块关联语义。
+- 本组代码与文档通过 Git Objects API 一次性提交；本地 gofmt/go test/go vet 未执行，GitHub Actions 尚未取得精确 SHA 结果，验收状态为 `not_run`。
+- 下一步继续收敛 Researchflow/News/Quant Stage Adapter 与 Template/Registry 装配，先逐个核实 Adapter 的业务所有权，不将纯粹的 Attempt/Stage 状态映射搬进领域模块。
