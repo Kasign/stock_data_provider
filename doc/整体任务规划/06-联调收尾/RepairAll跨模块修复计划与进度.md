@@ -698,3 +698,12 @@
 - 相关提交：`e31684cfeb928fa761868a91d7fa7ac503968731`、`0d0109c78cfa442e941c82387a9cade77e40eb79`、`13ecbd881439a5f773c4e8e88d6256e5c309660b`、`bc5056a49d69f890c1e3d46c3923cfd43b535d46`、`3d58f22342df164ffc59f841f1c36ddad3582bf4`。
 - 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
 - 未完成项：具体 WorkflowTemplate DAG builder 仍由 Server Stage Composition 构建，下一步继续迁入 Researchflow；Server 保留跨模块资源装配和模板发布。
+
+
+### 2026-12-01 Researchflow 参数校验入口切换
+
+- Server Execution Composition 现直接调用 `researchflowbootstrap.NewParameterSchemaValidator()`，模块校验器不再由 Server 本地构造函数提供。
+- Server 文件仅保留既有 Stage builder 所需的薄类型别名/转发；Schema 内容、Registry、Applicability 实现和对应测试已归 Researchflow Bootstrap。
+- 本组代码提交：`e31684cfeb928fa761868a91d7fa7ac503968731`、`0d0109c78cfa442e941c82387a9cade77e40eb79`、`13ecbd881439a5f773c4e8e88d6256e5c309660b`、`bc5056a49d69f890c1e3d46c3923cfd43b535d46`、`3d58f22342df164ffc59f841f1c36ddad3582bf4`、`d4c7aa73943e7e83de84c69be75ccc5a5f7fcb8f`。
+- 目前只迁移参数契约与 Applicability 规则；WorkflowTemplate DAG/Retry/Propagation builder 仍分布于 Server Stage Composition，尚未完成最终归属整改。
+- Go 测试、Vet、Race 和 GitHub Actions 未执行，验收状态为 `not_run`。
