@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	marketdataauthorization "example.com/stock-analysis-flow/internal/marketdata/authorization"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
@@ -25,8 +25,8 @@ type quantResultAccessPolicyManager interface {
 
 // ownerSessionComposition 仅组合依赖，不拥有共享 DB/Redis 的生命周期。
 type dataAuthorizationPolicyManager interface {
-	Current(context.Context) (marketdataauthorization.CurrentPolicy, error)
-	Publish(context.Context, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error)
+	Current(context.Context) (marketdatacontract.CurrentPolicy, error)
+	Publish(context.Context, string, string, marketdatacontract.DataAccessPolicy) (marketdatacontract.CurrentPolicy, error)
 }
 
 // dataAuthorizationPolicyRefManager 按数据类管理策略。
@@ -34,8 +34,8 @@ type dataAuthorizationPolicyManager interface {
 // 日线数据类继续使用上面的接口；新增数据类必须显式实现本接口。
 // 未实现时对应路由返回不可用，绝不回落到日线策略——否则一次策略发布就会同时放大两类数据的授权。
 type dataAuthorizationPolicyRefManager interface {
-	CurrentFor(context.Context, string) (marketdataauthorization.CurrentPolicy, error)
-	PublishFor(context.Context, string, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error)
+	CurrentFor(context.Context, string) (marketdatacontract.CurrentPolicy, error)
+	PublishFor(context.Context, string, string, string, marketdatacontract.DataAccessPolicy) (marketdatacontract.CurrentPolicy, error)
 }
 
 type ownerSessionResetState struct {

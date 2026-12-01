@@ -14,7 +14,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -62,7 +62,7 @@ func Run(ctx context.Context) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("存储配置无效: %w", err)
 	}
-	marketDataCfg, err := marketdataconfig.LoadForRoot()
+	marketDataCfg, err := marketdatacontract.LoadForRoot()
 	if err != nil {
 		return fmt.Errorf("Data 模块配置无效: %w", err)
 	}

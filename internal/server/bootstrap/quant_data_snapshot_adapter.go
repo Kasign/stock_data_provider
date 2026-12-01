@@ -7,8 +7,8 @@ import (
 	"sort"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
@@ -16,7 +16,7 @@ import (
 // quantDataSnapshotPort is the narrow Data-owned Snapshot boundary consumed by Quant.
 // The concrete Server dependency is marketdata/bootstrap.Module.
 type quantDataSnapshotPort interface {
-	CreateDailyBarsCloseSeriesSnapshot(context.Context, marketdataapp.DailyBarsQuery, string) (marketdataapplication.DailyBarsCloseSeriesSnapshotReferences, error)
+	CreateDailyBarsCloseSeriesSnapshot(context.Context, marketdataapp.DailyBarsQuery, string) (marketdatacontract.DailyBarsCloseSeriesSnapshotReferences, error)
 	ReadAuthorizedDailyBarsCloseSeriesSnapshot(context.Context, string, string, string) (marketdataapp.DailyBarsCloseSeriesSnapshot, error)
 }
 

@@ -4,11 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"net/http"
 	"time"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
-	marketdataauthorization "example.com/stock-analysis-flow/internal/marketdata/authorization"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 )
 
@@ -21,20 +20,20 @@ type dataPolicyHTTPHandler struct {
 }
 
 type dataPolicyPublishRequest struct {
-	SchemaVersion          string                                   `json:"schema_version"`
-	ExpectedCurrentVersion json.RawMessage                          `json:"expected_current_version"`
-	PolicyVersion          string                                   `json:"policy_version"`
-	Policy                 marketdataauthorization.DataAccessPolicy `json:"policy"`
+	SchemaVersion          string                              `json:"schema_version"`
+	ExpectedCurrentVersion json.RawMessage                     `json:"expected_current_version"`
+	PolicyVersion          string                              `json:"policy_version"`
+	Policy                 marketdatacontract.DataAccessPolicy `json:"policy"`
 }
 
 type dataPolicyResponse struct {
-	SchemaVersion string                                   `json:"schema_version"`
-	PolicyType    string                                   `json:"policy_type"`
-	PolicyRef     string                                   `json:"policy_ref"`
-	PolicyVersion string                                   `json:"policy_version"`
-	PayloadHash   string                                   `json:"payload_hash"`
-	CreatedAt     string                                   `json:"created_at"`
-	Policy        marketdataauthorization.DataAccessPolicy `json:"policy"`
+	SchemaVersion string                              `json:"schema_version"`
+	PolicyType    string                              `json:"policy_type"`
+	PolicyRef     string                              `json:"policy_ref"`
+	PolicyVersion string                              `json:"policy_version"`
+	PayloadHash   string                              `json:"payload_hash"`
+	CreatedAt     string                              `json:"created_at"`
+	Policy        marketdatacontract.DataAccessPolicy `json:"policy"`
 }
 
 func newDataPolicyHTTPHandler(composition *ownerSessionComposition) (http.Handler, error) {
@@ -63,13 +62,13 @@ func newDataPolicyHTTPHandlerWithDependencies(
 		authenticator: handler.authenticator,
 		cookieName:    handler.cookieName,
 		manager:       handler.manager,
-		policyRef:     marketdataauthorization.SecurityStatusFactsPolicyRef,
+		policyRef:     marketdatacontract.SecurityStatusFactsPolicyRef,
 	}
 	orderBookHandler := &dataPolicyHTTPHandler{
 		authenticator: handler.authenticator,
 		cookieName:    handler.cookieName,
 		manager:       handler.manager,
-		policyRef:     marketdataauthorization.OrderBookFactsPolicyRef,
+		policyRef:     marketdatacontract.OrderBookFactsPolicyRef,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/owner/data/daily-bars-access-policy", handler.current)
@@ -132,26 +131,26 @@ func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) 
 
 // currentPolicy 按路由绑定的数据类读取当前策略。
 // 日线保持既有调用；其他数据类要求 manager 显式支持，否则报不可用而不是复用日线策略。
-func (h *dataPolicyHTTPHandler) currentPolicy(ctx context.Context) (marketdataauthorization.CurrentPolicy, error) {
-	if h.policyRef == "" || h.policyRef == marketdataauthorization.DailyBarsV2PolicyRef {
+func (h *dataPolicyHTTPHandler) currentPolicy(ctx context.Context) (marketdatacontract.CurrentPolicy, error) {
+	if h.policyRef == "" || h.policyRef == marketdatacontract.DailyBarsV2PolicyRef {
 		return h.manager.Current(ctx)
 	}
 	refManager, ok := h.manager.(dataAuthorizationPolicyRefManager)
 	if !ok {
-		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
+		return marketdatacontract.CurrentPolicy{}, marketdatacontract.ErrDataPolicyOwnerUnavailable
 	}
 	return refManager.CurrentFor(ctx, h.policyRef)
 }
 
 func (h *dataPolicyHTTPHandler) publishPolicy(
-	ctx context.Context, expectedVersion, newVersion string, policy marketdataauthorization.DataAccessPolicy,
-) (marketdataauthorization.CurrentPolicy, error) {
-	if h.policyRef == "" || h.policyRef == marketdataauthorization.DailyBarsV2PolicyRef {
+	ctx context.Context, expectedVersion, newVersion string, policy marketdatacontract.DataAccessPolicy,
+) (marketdatacontract.CurrentPolicy, error) {
+	if h.policyRef == "" || h.policyRef == marketdatacontract.DailyBarsV2PolicyRef {
 		return h.manager.Publish(ctx, expectedVersion, newVersion, policy)
 	}
 	refManager, ok := h.manager.(dataAuthorizationPolicyRefManager)
 	if !ok {
-		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
+		return marketdatacontract.CurrentPolicy{}, marketdatacontract.ErrDataPolicyOwnerUnavailable
 	}
 	return refManager.PublishFor(ctx, h.policyRef, expectedVersion, newVersion, policy)
 }
@@ -206,29 +205,28 @@ func (h *dataPolicyHTTPHandler) authenticate(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *dataPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, marketdataapplication.ErrDataPolicyNotPublished):
+	switch marketdatacontract.ClassifyDataPolicyError(err) {
+	case marketdatacontract.DataPolicyErrorNotPublished:
 		writePublicError(w, r, http.StatusNotFound, publicError{
 			Class: "not_found", Code: "server.data_policy_not_published",
 			Message: "No Data authorization policy has been published",
 		})
-	case errors.Is(err, marketdataapplication.ErrDataPolicyVersionConflict):
+	case marketdatacontract.DataPolicyErrorConflict:
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "server.data_policy_version_conflict",
 			Message: "Data policy version has changed; reload the current version",
 		})
-	case errors.Is(err, marketdataapplication.ErrDataPolicyInvalidChange),
-		errors.Is(err, marketdataauthorization.ErrPolicyInvalid):
+	case marketdatacontract.DataPolicyErrorInvalid:
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_data_policy_request",
 			Message: "Data policy change is invalid",
 		})
-	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerDenied):
+	case marketdatacontract.DataPolicyErrorOwnerDenied:
 		writePublicError(w, r, http.StatusForbidden, publicError{
 			Class: "forbidden", Code: "server.data_policy_owner_required",
 			Message: "Data policy administration requires an Owner Session",
 		})
-	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerUnavailable):
+	case marketdatacontract.DataPolicyErrorUnavailable:
 		writePublicError(w, r, http.StatusServiceUnavailable, publicError{
 			Class: "unavailable", Code: "server.data_policy_unavailable",
 			Message: "Data authorization policy service is unavailable", Retryable: true,
@@ -243,7 +241,7 @@ func (h *dataPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.
 	}
 }
 
-func (h *dataPolicyHTTPHandler) writePolicy(w http.ResponseWriter, status int, current marketdataauthorization.CurrentPolicy) {
+func (h *dataPolicyHTTPHandler) writePolicy(w http.ResponseWriter, status int, current marketdatacontract.CurrentPolicy) {
 	response := dataPolicyResponse{
 		SchemaVersion: "1.0.0",
 		PolicyType:    current.Version.PolicyType,

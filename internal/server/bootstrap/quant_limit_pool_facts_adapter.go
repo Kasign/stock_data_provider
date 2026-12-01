@@ -7,7 +7,7 @@ import (
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 )
 
@@ -15,7 +15,7 @@ import (
 type quantLimitPoolFactsPort interface {
 	CreateLimitPoolFactsSnapshot(
 		context.Context, string, string, time.Time, string,
-	) (marketdataapplication.LimitPoolFactsSnapshotReferences, error)
+	) (marketdatacontract.LimitPoolFactsSnapshotReferences, error)
 	ReadAuthorizedLimitPoolFactsSnapshot(
 		context.Context, string, string, string,
 	) (marketdataapp.LimitPoolFactsSnapshot, error)

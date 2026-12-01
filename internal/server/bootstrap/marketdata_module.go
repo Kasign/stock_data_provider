@@ -9,13 +9,13 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	"example.com/stock-analysis-flow/internal/server/resources"
 )
 
 // newMarketDataModule 创建 Data Module，并将 MariaDB、Redis 和出站能力全部绑定到 Root 资源。
-func newMarketDataModule(shared *resources.Resources, cfg marketdataconfig.Config) (*marketdatabootstrap.Module, error) {
+func newMarketDataModule(shared *resources.Resources, cfg marketdatacontract.Config) (*marketdatabootstrap.Module, error) {
 	if shared == nil || shared.DB == nil || shared.Redis == nil {
 		return nil, errors.New("Root shared MariaDB and Redis resources are required by Market Data")
 	}

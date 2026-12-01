@@ -7,7 +7,7 @@ import (
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 )
 
@@ -16,7 +16,7 @@ import (
 type quantTradingFactsPort interface {
 	CreateSecurityTradingStatusFactsSnapshot(
 		context.Context, string, string, time.Time, string,
-	) (marketdataapplication.SecurityTradingStatusFactsSnapshotReferences, error)
+	) (marketdatacontract.SecurityTradingStatusFactsSnapshotReferences, error)
 	ReadAuthorizedSecurityTradingStatusFactsSnapshot(
 		context.Context, string, string, string,
 	) (marketdataapp.SecurityTradingStatusFactsSnapshot, error)

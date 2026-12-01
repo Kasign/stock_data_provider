@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdataprovider "example.com/stock-analysis-flow/internal/marketdata/provider"
-	marketdatatransport "example.com/stock-analysis-flow/internal/marketdata/transport"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	"example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -20,7 +20,7 @@ func newMarketDataDependencies(shared *resources.Resources) (marketdatabootstrap
 	}
 	return marketdatabootstrap.Dependencies{
 		RequireEgressDependencies: true,
-		BindHTTPDestination: func(raw, dependency string) (marketdataprovider.HTTPDoer, error) {
+		BindHTTPDestination: func(raw, dependency string) (marketdatacontract.HTTPDoer, error) {
 			u, err := url.Parse(strings.TrimSpace(raw))
 			if err != nil || u == nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 				return nil, fmt.Errorf("invalid Market Data endpoint for %s", dependency)
@@ -47,12 +47,12 @@ func newMarketDataDependencies(shared *resources.Resources) (marketdatabootstrap
 				Idempotent:     true,
 			})
 		},
-		BindTCPDestinations: func(addresses []string) (marketdatatransport.DialContextFunc, error) {
+		BindTCPDestinations: func(addresses []string) (marketdatacontract.DialContextFunc, error) {
 			bound, err := shared.BindTCPDestinations(addresses)
 			if err != nil {
 				return nil, err
 			}
-			return marketdatatransport.DialContextFunc(bound), nil
+			return marketdatacontract.DialContextFunc(bound), nil
 		},
 	}, nil
 }
