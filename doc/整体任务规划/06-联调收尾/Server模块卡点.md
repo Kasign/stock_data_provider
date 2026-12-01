@@ -63,3 +63,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Data→Quant Snapshot/Facts Port 及 Root DTO 转换属于合法跨模块连接，不纳入 Adapter 实现泄漏的机械搬迁。
 - 本轮形成 B-01 Stage Capability 设计，尚未冻结接口和实施代码。后续按 News、Quant 两组迁移；Root 只提供共享资源与可信身份材料。
 - API-001 已验证，不再作为当前卡点；ARCH-001/002/004/005 继续阻塞模块自包含治理。
+
+
+## Stage Capability 契约首批实现（2026-12-01）
+
+- Researchflow 已在 `stageport` 新增模块级 `ModuleCapabilities` 契约及 Validate；覆盖 Stage Registration、Output Registry Descriptor、Resource Inventory 和 Service Identity Requirement。
+- 该契约尚未被 News/Quant Bootstrap 工厂或 Server 消费，ARCH-001/002/005 不关闭。
+- Root 后续只提供共享基础设施与可信身份材料；Stage Code 清单、资源 inventory 和身份要求由能力 Owner 声明，Researchflow 负责通用 Dispatcher/Registry/Template Catalog 装配。
+- Data→Quant Snapshot/Facts Port 仍由 Root 连接，不做机械迁移。

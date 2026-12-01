@@ -1019,3 +1019,13 @@
 - B-01 已形成能力集合设计：复用现有 Registration/Output Descriptor/ResourcePolicy Snapshot，新增设计重点是模块级能力集合、资源清单与可信身份要求；不创建平行 Executor 或 Registry。
 - 明确合法边界：Data→Quant Snapshot/Facts Port 和 Root 的显式 DTO 转换继续保留；News Feed/Quant Stage Adapter 实现 alias 及 Stage-specific Output Parser 是迁移对象；Run Owner 授权先行必须保留。
 - 当前状态：B-01 IN_PROGRESS；C-01A/C-01B 尚未开始；生产代码修改 0；测试/CI not_run。本轮总体进度仍为 13%，不因文档设计推进折算生产完成率。
+
+
+### 2026-12-01 Stage Capability 通用契约实现记录
+
+- 当前执行分支 `repair_all`，最新 HEAD：`8ceeff497886f2a2adf424f25b8b668c56d9b0a8`。
+- 新增 `internal/researchflow/stageport/capabilities.go` 与 `capabilities_test.go`，复用既有 Stage Port，声明模块 Stage、输出 Registry、资源 inventory 和服务身份要求。
+- Validate 规则覆盖 StageCode 唯一、Executor 非空、Output Registry Version 唯一、输出条目引用已注册 Stage、Payload/Quality Validator 完整、ResourcePolicy inventory 引用一致、资源类型和重复值校验、PrincipalRef/Scope 完整。
+- 空 Provider inventory 允许声明但不产生可用资源；Feed Source/Endpoint inventory 必须非空。既有 ResourcePolicy 在 Run 创建/执行阶段继续执行最终校验和失败关闭。
+- 测试先行：`7d34fe0` 的 gofmt 问题已修正；`8326a50` 的 Required checks 暴露 gofmt 对齐问题并修正；实现前 Go vet 的真实失败为 `ModuleCapabilities` undefined。实现后 `8ceeff4` Required checks success；Go test suite/Integration CI 在只差 gofmt 对齐的 `8326a50` success，最终 SHA 的专项工作流独立复验待后续整体改造完成后统一执行。
+- 本轮没有修改 News/Quant/Server Stage 生产装配；B-01 仍 IN_PROGRESS，C-01A/C-01B 未开始；总体进度仍为 13%。
