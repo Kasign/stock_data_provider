@@ -54,3 +54,9 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 四个 Server `newQuant*StageComposition` 构造函数不再创建 Adapter/Executor，只生成模板视图所需的 Output Registry/Provider 元数据；Dispatcher 执行路径只使用 Quant Bootstrap 能力集合里的 Executor。
 - Owner Composition 的 News Stage 旧字段已改为 News ResearchflowCapabilities，清理 News 迁移后的旧字段引用。
 - 待办：将模板元数据视图也改为消费 Quant 能力声明的 OutputRegistry descriptors，删除 Server 四类 Stage Composition 生产文件和未使用的 Executor wrapper，并把相应 Stage 行为测试迁入 Quant Bootstrap。当前未执行任何 Go 验证。
+
+### Output Registry 统一消费（2026-12-01 第四轮）
+
+- Quant Output Registry 现从 `ResearchflowCapabilities.Declaration().OutputRegistries` 统一构建，Server 不再通过四个独立 Descriptor 函数创建 Registry。
+- 四个 Server Stage Composition 构造函数只生成模板视图，不再装配 Adapter/Executor/Registry。
+- 下一步应把模板视图和四个单 Stage 模板及 quant.research 组合模板迁入 Researchflow Bootstrap 的模块能力消费路径，删除 Server Stage 专用生产文件；测试行为需迁至 Quant Bootstrap，保留 Server Root 装配集成测试。未运行测试/CI。

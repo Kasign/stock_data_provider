@@ -44,12 +44,8 @@ func newQuantTrendStageComposition(
 	if len(providerCodes) == 0 {
 		return nil, nil
 	}
-	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Trend Output Registry: %w", err)
-	}
 	return &quantTrendStageComposition{
-		repository: repository, registry: registry,
+		repository: repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

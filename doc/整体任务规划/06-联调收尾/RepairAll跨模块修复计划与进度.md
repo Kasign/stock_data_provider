@@ -1071,3 +1071,9 @@
 - 修复 News Bootstrap 迁移后 Owner Composition 仍引用旧 `execution.newsStage` 的残留，Owner 组合现在持有 News `ResearchflowCapabilities`。
 - Server 仍逐个建立四个模板元数据视图，并分别构建 Output Registry；下一步应直接消费 Quant capability 声明的 OutputRegistry descriptors，集中构建 Registry Set 和模板集合，随后删除四个 Server Stage Composition 源文件及其生产 Executor wrapper（保留/迁移必要行为测试）。
 - 未执行 gofmt、Build、Test、Race、Vet 或 CI；本轮提交不代表通过验证。
+
+### 2026-12-01 Quant Output Registry 声明消费第四轮
+
+- Server 不再从 Quant 的静态 Stage Descriptor 函数分别构建 Registry。现在从 `quantCapabilities.Declaration().OutputRegistries` 统一创建 Registry，并按 descriptor 内的 Stage Code 绑定给模板视图。
+- 四个 `newQuant*StageComposition` 已进一步降为轻量模板视图构造，不再创建 Adapter、Executor 或 Output Registry；实际执行器与输出契约来源统一到 Quant Bootstrap 能力声明。
+- 仍需将四个模板视图与模板组装迁入 Researchflow Bootstrap 的统一模板集合，并删除 Server 侧 Stage 专用 wrapper/重复模板元数据。当前未执行 Go 格式化和测试验证。

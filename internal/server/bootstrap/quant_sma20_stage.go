@@ -40,12 +40,8 @@ func newQuantSMA20StageComposition(
 	if len(providerCodes) == 0 {
 		return nil, nil
 	}
-	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
-	if err != nil {
-		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
-	}
 	return &quantSMA20StageComposition{
-		repository: repository, registry: registry,
+		repository: repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

@@ -44,12 +44,8 @@ func newQuantFactorStageComposition(
 	if len(providerCodes) == 0 {
 		return nil, nil
 	}
-	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Factor Output Registry: %w", err)
-	}
 	return &quantFactorStageComposition{
-		repository: repository, registry: registry,
+		repository: repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

@@ -186,6 +186,30 @@ func newResearchflowComposition(
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant Risk Stage: %w", err)
 		}
+		if quantCapabilities != nil {
+			registriesByStage := make(map[string]*researchflowbootstrap.StageOutputRegistry)
+			for _, descriptor := range quantCapabilities.Declaration().OutputRegistries {
+				registry, registryErr := researchflowbootstrap.BuildStageOutputRegistry(descriptor)
+				if registryErr != nil {
+					return nil, fmt.Errorf("build Quant Stage Output Registry %q: %w", descriptor.Version, registryErr)
+				}
+				for _, entry := range descriptor.Entries {
+					registriesByStage[entry.StageCode] = registry
+				}
+			}
+			if quantStage != nil {
+				quantStage.registry = registriesByStage[quantbootstrap.QuantSMA20StageCode]
+			}
+			if quantFactorStage != nil {
+				quantFactorStage.registry = registriesByStage[quantbootstrap.QuantFactorStageCode]
+			}
+			if quantTrendStage != nil {
+				quantTrendStage.registry = registriesByStage[quantbootstrap.QuantTrendStageCode]
+			}
+			if quantRiskStage != nil {
+				quantRiskStage.registry = registriesByStage[quantbootstrap.QuantRiskStageCode]
+			}
+		}
 	}
 	if quantCapabilities != nil {
 		for _, inventory := range quantCapabilities.Declaration().ResourceInventories {

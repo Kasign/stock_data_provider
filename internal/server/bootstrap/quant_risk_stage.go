@@ -54,11 +54,7 @@ func newQuantRiskStageComposition(
 	if len(quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)) == 0 {
 		return nil, nil
 	}
-	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
-	}
-	return &quantRiskStageComposition{repository: repository, registry: registry}, nil
+	return &quantRiskStageComposition{repository: repository}, nil
 }
 
 // quantRiskDecisionIDs 把 Researchflow 的引用生成器适配为 Quant 的决策身份生成器。
