@@ -887,3 +887,12 @@
 - Notification：Server Bootstrap 只装配 EventReceiver 和 Research/Researchflow Outbox Relay；未发现 Fanout/Delivery Worker 或 RecipientDirectory 生产 Adapter。Notification Worker/身份目录依赖文档仍为 BLOCKED，源码与文档一致。
 - WebUI：与 `quant-research-parameters-1.0.0.schema.json` 比较，symbol/date 格式、Factor enum、三个 Limit 最小值 20/6/61 与 max 1000 当前一致，未发现值漂移。重复 UX 校验可保留，但服务端 Schema 是唯一权威；未来可考虑发布/生成客户端 Schema。
 - 当前 A-02/A-03/A-04 仍为 PARTIAL，A-05 调整为 IN_PROGRESS；总体进度 **12%（仅审查进度）**。未修改生产代码；Go Build/Test/Race/Vet/required-checks 均 `not_run`。
+
+### 2026-12-01 Owner Run 授权生命周期与路由续审（repair_all @ b44d429a0369ab316342c3c2bb861f84a5f8a165）
+
+- 本轮开始核对分支最新 HEAD：`b44d429a0369ab316342c3c2bb861f84a5f8a165`；确认仍在 `repair_all`。重新读取根目录 `AGENTS.md` 与 06-联调收尾唯一入口 README。本轮仅审计并更新治理文档，未修改生产代码。
+- **AUDIT-008 已排除**：检查 Researchflow Storage 全部生产 Go 文件及 Migration，未发现幂等归属记录的 DELETE/TRUNCATE、清理 Worker、TTL 或保留期删除。V1 Migration 的归属外键没有级联删除，且 Run Repository 没有 Run 删除操作。当前应用不存在自动清理导致 Run 仍在但 Owner 关联消失的路径；无需增加额外授权表或复杂 ACL。
+- **HTTP 资源入口已枚举**：Researchflow 只注册 CreateRun、GetRun、CancelRun、Run Results 四类路由；没有独立 Stage/Attempt/Stage Output/RunResult HTTP 读取接口。全部路由先经 Owner Session 认证；Get/Cancel 走 Researchflow Application 授权；Results 先 GetRun 授权，再执行 Quant 领域授权读取。
+- 内部 `GetStageOutputForRunStage`、`AttemptReader`、`StageOutputResourceReader` 属于模块内部查询能力，不是 HTTP 入口。不能将内部 Storage Reader 误判为可绕过授权的对外接口。
+- 额外发现：Researchflow `GetRunResultService` 是内部完整 RunResult 查询用例，但当前 Server 路由未暴露它；当前 `/results` 实际是 Quant 领域结果读取。该用例的预期消费者需在 A-02 消费者矩阵继续核实，暂不删除，也不视为授权漏洞。
+- 本轮没有生产代码变更。Go Build/Test/Race/Vet/required-checks 均 `not_run`。总体进度维持 **12%（仅审查进度）**；A-02 的 HTTP 路由授权入口核验有进展，但 Bootstrap alias 全量消费者矩阵仍未完成。
