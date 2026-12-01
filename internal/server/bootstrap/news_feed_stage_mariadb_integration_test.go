@@ -120,10 +120,18 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		len(first.workflowTemplates) != 2 {
 		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
 	}
-	if _, err := first.stageExecutor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
+	invalidPolicyResult, err := first.stageExecutor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage: researchflowdomain.Stage{Code: newsstage.CollectFeedsStageCode},
-	}); err == nil {
-		t.Fatal("Server Researchflow dispatcher executed the Feed Stage without a valid resource policy snapshot")
+	})
+	if err != nil {
+		t.Fatalf("Feed Stage execution with a missing resource policy returned an unexpected transport error: %v", err)
+	}
+	if string(invalidPolicyResult.AttemptStatus) != "failed" ||
+		string(invalidPolicyResult.StageStatus) != "failed" ||
+		len(invalidPolicyResult.ReasonCodes) != 1 ||
+		invalidPolicyResult.ReasonCodes[0] != "news_feed_resource_policy_invalid" ||
+		invalidPolicyResult.ProviderResult != nil {
+		t.Fatalf("Feed Stage did not fail closed for a missing resource policy: %+v", invalidPolicyResult)
 	}
 	if _, err := first.outputRegistries.Resolve(newsSearchStageOutputRegistryVersion); err == nil {
 		t.Fatal("Feed-enabled composition retained the retired Search-only Registry version")
