@@ -34,8 +34,9 @@ func validModuleCapabilities() ModuleCapabilities {
 			}},
 		}},
 		ResourceInventories: []ResourceInventory{{
-			PolicyRef:            QuantDailyBarsProvidersRef,
-			AllowedProviderCodes: []string{"eastmoney"},
+			PolicyRef: QuantDailyBarsProvidersRef,
+			Kind:      ResourceInventoryProviderCodes,
+			Values:    []string{"eastmoney"},
 		}},
 	}
 }
@@ -86,9 +87,9 @@ func TestModuleCapabilitiesRejectInvalidComposition(t *testing.T) {
 			},
 		},
 		{
-			name: "ambiguous resource inventory kind",
+			name: "unknown resource inventory kind",
 			mutate: func(c *ModuleCapabilities) {
-				c.ResourceInventories[0].AllowedSourceEndpointRefs = []string{"source/feed@0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+				c.ResourceInventories[0].Kind = "unknown"
 			},
 		},
 		{
@@ -101,6 +102,12 @@ func TestModuleCapabilitiesRejectInvalidComposition(t *testing.T) {
 			name: "empty required scope",
 			mutate: func(c *ModuleCapabilities) {
 				c.Stages[0].ServiceIdentity.RequiredScopes = []string{" "}
+			},
+		},
+		{
+			name: "duplicate resource value",
+			mutate: func(c *ModuleCapabilities) {
+				c.ResourceInventories[0].Values = []string{"eastmoney", "eastmoney"}
 			},
 		},
 		{
@@ -118,5 +125,13 @@ func TestModuleCapabilitiesRejectInvalidComposition(t *testing.T) {
 				t.Fatal("expected invalid module capabilities to be rejected")
 			}
 		})
+	}
+}
+
+func TestModuleCapabilitiesAllowDeclaredEmptyProviderInventory(t *testing.T) {
+	capabilities := validModuleCapabilities()
+	capabilities.ResourceInventories[0].Values = nil
+	if err := capabilities.Validate(); err != nil {
+		t.Fatalf("empty configured provider inventory must remain a valid declaration: %v", err)
 	}
 }
