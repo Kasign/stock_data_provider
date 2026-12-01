@@ -866,3 +866,13 @@
 - 本轮未修改生产代码；Go Build/Test/Race/Vet/required-checks 均 `not_run`。
 - A-03 更新为 PARTIAL（Data/News/Quant/Research 已完成第一轮职责抽样，但完整 import/call-site 矩阵未完成）；A-04 仍为 PARTIAL；A-05 尚未开始。
 - 总体进度调整为 **10%**，仅计入审查工作，不代表代码整改进度。
+
+
+### 2026-12-01 全模块边界源码复核续记（repair_all @ d1260d754c76c203d135c6e426feb441c8d32382）
+
+- 本轮通过分支比较确认当前 `repair_all` 与基线 `d1260d754c76c203d135c6e426feb441c8d32382` 完全一致；重新读取 AGENTS.md。只核验源码和文档，没有修改生产代码。
+- 复核 `internal/server/bootstrap/researchflow_execution_composition.go`：Server 仍逐个创建 News Search/Feed、Quant SMA20/Factor/Trend/Risk Stage Composition，读取/合并 Provider Codes，逐个构建 Template，合并 Output Registry，并由 Root 按具体 Stage Code 构造 Executor Registration。既有“Dispatcher 已迁入 Researchflow”不代表 Root 已摆脱业务 Stage 清单；该项仍是 P0 边界问题。
+- 复核 `internal/researchflow/bootstrap/api.go`：仍通过 alias 向消费者暴露 Run/Stage/ResultSummary/CreateRunCommand、Registry、ResourcePolicy、WorkflowTemplate、Applicability 和 Outbox 等多类别型。公开面偏宽的判断保持，但必须先完成消费者矩阵，不直接删除。
+- 复核 `internal/researchflow/toolpolicy/llm_adapter.go`：当前文件只做 Tool Call→Intent 转换、Schema 校验和 ToolDefinitions 投影，不调用 Provider.Generate。Server 注入 Provider 不等于生产调用链已接通；LLM 真实消费仍为待核验/未闭环。
+- 复核 `internal/server/relay/researchflow_notification.go`：Server Relay 仍持有 Notification Envelope/Fingerprint 结构和 Researchflow 终态 Payload 规则。后续按 Notification Envelope Owner、Researchflow Payload Owner、Server 传输/交付 Owner 拆分，不将业务 Payload 规则塞入 Notification。
+- A-02/A-03/A-04 仍为 PARTIAL，A-05 未开始；总体进度保持 10%（仅审查进度）。未修改生产代码，Go Build/Test/Race/Vet/required-checks 均为 `not_run`。完整核验清单见[全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md)。
