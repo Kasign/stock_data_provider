@@ -15,11 +15,18 @@ import (
 )
 
 func newResearchflowRuntimeComponent(
+	ctx context.Context,
 	composition *researchflowComposition,
 	capacity serverconfig.ResearchflowCapacity,
 	localWorkers int,
 	quantPrincipal *platformsecurity.Principal,
 ) (serverruntime.Component, error) {
+	if ctx == nil {
+		return nil, errors.New("Researchflow Runtime context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if composition == nil || composition.runRepository == nil || composition.newsStage == nil ||
 		composition.clock == nil || composition.ids == nil || composition.stageExecutor == nil ||
 		composition.outputRegistries == nil || !capacity.Configured || capacity.MaxWorkers <= 0 || localWorkers <= 0 {
@@ -44,7 +51,7 @@ func newResearchflowRuntimeComponent(
 
 	executor := principalStageExecutor{quantPrincipal: quantPrincipal, next: composition.stageExecutor}
 	return researchflowbootstrap.NewRuntime(
-		context.Background(),
+		ctx,
 		researchflowbootstrap.RuntimeDependencies{
 			Store:            composition.runRepository,
 			Clock:            composition.clock,
