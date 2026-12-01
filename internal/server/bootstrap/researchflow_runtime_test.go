@@ -6,10 +6,22 @@ import (
 
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
+
+func TestResearchflowRuntimeRejectsCancelledStartupContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := newResearchflowRuntimeComponent(
+		ctx, nil, serverconfig.ResearchflowCapacity{Configured: true, MaxWorkers: 1}, 1, nil,
+	); err != context.Canceled {
+		t.Fatalf("cancelled startup context was ignored: %v", err)
+	}
+}
 
 type runtimeStageExecutorFunc func(context.Context, researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error)
 
