@@ -938,7 +938,7 @@
 - Quant SMA20Adapter/FactorAdapter/TrendAdapter/RiskAdapter 被 Server 四个 Quant Stage Composition 直接持有，属于实现类型泄漏。
 - Quant SMA20Output/FactorOutput/TrendOutput/RiskOutput 被 Server quant_result_association.go 用于从已校验 Stage Output 中解析 ResultID；它们是有实际消费者的公开输出 DTO。关联解析规则可考虑收回 Quant Bootstrap 提供的能力，Server 不应重复掌握四类 Stage 的解析细节。
 - Quant Stage Code、Output Type、Schema Version、Provider Code 与 Payload/Quality Validator 被 Researchflow 模板、Quant Bootstrap Registry、Server Runtime/Association 使用；它们是稳定 Stage Contract，不能与 Adapter 类型一起删除。
-- Quant SnapshotCreateRequest/SnapshotReferences/DailyBarsCloseSeriesSnapshotCreator 在本轮已检查的 Server/Researchflow/Quant Bootstrap 调用链中未发现外部消费者；仍需最后一次全仓引用核对后，才能决定是否从 stagecontract 移除。
+- **纠正前述初步判断**：Quant SnapshotCreateRequest/SnapshotReferences/DailyBarsCloseSeriesSnapshotCreator 有真实生产消费者。Server 的 quant_data_snapshot_adapter.go 使用 SnapshotCreateRequest、SnapshotReferences、SMA20PurposeCode；Quant Bootstrap 的 stage_adapters.go 使用 DailyBarsCloseSeriesSnapshotCreator。它们是 Data→Quant 的稳定输入 Port，不得移除或机械迁移。
 - News PayloadValidator、Quant PayloadValidator 均为各自包内独立命名函数类型；是否需要对外公开也应结合 Descriptor 的实际签名确认，暂不改动。
 
 #### 当前状态与后续
