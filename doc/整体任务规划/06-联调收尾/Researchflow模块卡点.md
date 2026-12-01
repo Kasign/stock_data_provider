@@ -1,13 +1,15 @@
 # Researchflow 模块卡点
 
 - 最后核验：2026-12-01
-- 代码基线：`d4c7aa73943e7e83de84c69be75ccc5a5f7fcb8f`
+- 代码基线：`7da5e46ff65a81deb5cdd49efb8103969d1e9ecc`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
 ## 已形成的代码能力
 
 Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/Fencing、Retry/Cancel/Deadline/Recovery、Stage Output Registry、News/Quant Stage 装配。RiskDecision 独立入参和平行校验器已删除，Composer 只从 Quant risk Envelope 投影；RunResult 再次验证 Quant Envelope 并核对投影视图。Server 注册对外 HTTP API；Researchflow 不直接暴露 HTTP 服务。
+
+7 份 WorkflowTemplate（News Search/Feed、Quant SMA20/Factor/Trend/Risk、Quant Research）的构建与 fail-closed preflight 已归本模块 `researchflow/bootstrap` 所有，Server 只保留薄转发；迁移前后经字节级等价验证（reflect.DeepEqual + JSON 字节比对）确认功能不变。`researchflow/bootstrap/api.go` 以 alias 暴露端口类型、错误哨兵、domain DTO 与 Stage Port 适配入口，Server 不再 import 本模块内部包。跨模块依赖严格门禁已生效，详见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)。
 
 ## 当前卡点
 

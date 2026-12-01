@@ -1,7 +1,7 @@
 # Server 模块卡点
 
-- 最后核验：2026-11-30
-- 代码基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 最后核验：2026-12-01
+- 代码基线：`7da5e46ff65a81deb5cdd49efb8103969d1e9ecc`
 - 模块当前状态：[Server 当前任务状态](../../server/当前任务状态和进度.md)
 - 模块任务范围：[Server 模块总规划](../../server/模块总任务规划和进度.md)
 
@@ -10,6 +10,8 @@
 Server 是 Root 进程入口、唯一 HTTP Router、Application Composition Root 和共享资源生命周期所有者。Data、News、Quant、Researchflow 等模块已进入 Root 组合；Researchflow HTTP API 由 Server 注册。
 
 旧 Analysis 业务 API、Runner、Worker、任务队列和 WebUI 旧 API 调用已退役。保留的 `cmd/analysis-api` 是 Root Server 启动入口。
+
+Server 组合根对领域模块内部包的直接依赖已全部清零（122 → 0）：各模块通过公开 Port/契约包（`app`/`publicdto`/`stageport`/`stagecontract`/`contract` 与模块 `bootstrap`）以 alias 转发暴露类型、常量、错误与配置 DTO，Server 只依赖公开面；7 份 Researchflow WorkflowTemplate 的装配与 fail-closed preflight 已迁入 `researchflow/bootstrap`，迁移前后经字节级等价验证。`scripts/check-module-deps.sh --strict` 已接入 required-checks 作为 CI 门禁，新增跨模块内部依赖会直接失败。详见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)。
 
 ## 当前卡点
 
