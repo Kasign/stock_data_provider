@@ -35,7 +35,7 @@ func capabilityTestModule(moduleCode string, stageCodes ...string) stageport.Mod
 	return stageport.ModuleCapabilities{
 		ModuleCode: moduleCode,
 		Stages: stages,
-		OutputRegistries: []stageport.OutputRegistryDescriptor{{Version: moduleCode + ".1.0.0", Entries: entries}},
+		OutputRegistries: []stageport.OutputRegistryDescriptor{{Version: map[string]string{"news": "1.0.0", "quant": "1.0.1", "first": "1.0.2", "second": "1.0.3", "sample": "1.0.4"}[moduleCode], Entries: entries}},
 	}
 }
 
@@ -51,13 +51,13 @@ func TestBuildModuleOutputRegistriesBuildsEachDescriptorOnceAndMapsEveryStage(t 
 	}
 	for _, code := range []string{"news.search", "news.feed"} {
 		registry, ok := registries.ForStage(code)
-		if !ok || registry.Version() != "news.1.0.0" {
+		if !ok || registry.Version() != "1.0.0" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}
 	for _, code := range []string{"quant.sma20", "quant.risk"} {
 		registry, ok := registries.ForStage(code)
-		if !ok || registry.Version() != "quant.1.0.0" {
+		if !ok || registry.Version() != "1.0.1" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}
