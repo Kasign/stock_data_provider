@@ -16,19 +16,19 @@ import (
 // the combined template exactly as the composition root does.
 func newQuantResearchTemplateFixture(t *testing.T) (template.WorkflowTemplate, *stageoutput.Registry) {
 	t.Helper()
-	sma, err := quantbootstrap.NewSMA20StageOutputRegistry()
+	sma, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}
-	factor, err := quantbootstrap.NewFactorStageOutputRegistry()
+	factor, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}
-	trend, err := quantbootstrap.NewTrendStageOutputRegistry()
+	trend, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}
-	risk, err := quantbootstrap.NewRiskStageOutputRegistry()
+	risk, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,10 +61,10 @@ func TestQuantResearchOutputRegistryIsCombinedAndVersionUnique(t *testing.T) {
 	}
 	// The set must accept the combined registry together with every existing
 	// single-Stage version; a duplicate version would abort Server startup.
-	sma, _ := quantbootstrap.NewSMA20StageOutputRegistry()
-	factor, _ := quantbootstrap.NewFactorStageOutputRegistry()
-	trend, _ := quantbootstrap.NewTrendStageOutputRegistry()
-	risk, _ := quantbootstrap.NewRiskStageOutputRegistry()
+	sma, _ := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
+	factor, _ := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
+	trend, _ := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
+	risk, _ := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if _, err := researchflowapplication.NewStageOutputRegistrySet(sma, factor, trend, risk, combined); err != nil {
 		t.Fatalf("combined registry version must not collide with single-Stage registries: %v", err)
 	}

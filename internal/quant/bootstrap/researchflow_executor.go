@@ -8,21 +8,18 @@ import (
 	"fmt"
 	"io"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	"example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 const (
-	QuantSMA20StageCode = quantstage.SMA20StageCode
+	QuantSMA20StageCode  = quantstage.SMA20StageCode
 	QuantFactorStageCode = quantstage.FactorStageCode
-	QuantTrendStageCode = quantstage.TrendStageCode
-	QuantRiskStageCode = quantstage.RiskStageCode
+	QuantTrendStageCode  = quantstage.TrendStageCode
+	QuantRiskStageCode   = quantstage.RiskStageCode
 )
 
 type quantSMA20StageParameters struct {
@@ -40,9 +37,9 @@ type quantSMA20StageExecutor struct {
 	adapter SMA20StageAdapter
 }
 
-func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request application.StageExecutionRequest) (application.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.SMA20StageCode {
-		return application.StageExecutionResult{}, errors.New("Quant SMA20 Stage Executor is unavailable")
+func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.SMA20StageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant SMA20 Stage Executor is unavailable")
 	}
 	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
@@ -61,23 +58,19 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptTimedOut,
-				StageStatus:   domain.StageTimedOut,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptTimedOut,
+				StageStatus:   stageport.StageTimedOut,
 				ReasonCodes:   []string{"quant_sma20_deadline_exceeded"},
 			}, nil
 		case errors.Is(err, context.Canceled):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptCancelled,
-				StageStatus:   domain.StageCancelled,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptCancelled,
+				StageStatus:   stageport.StageCancelled,
 				ReasonCodes:   []string{"quant_sma20_cancelled"},
 			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantSMA20Stage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantSMA20Stage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantSMA20Stage("data_authorization_reference_invalid"), nil
+		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
+			return failedQuantSMA20Stage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
 		default:
 			if reasonCode, ok := QuantInputInapplicableReasonCode("quant_sma20_", err); ok {
 				return failedQuantSMA20Stage(reasonCode), nil
@@ -93,7 +86,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	if err != nil {
 		return failedQuantSMA20Stage("quant_sma20_quality_encoding_failed"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.SMA20OutputType,
 		SchemaVersion:  quantstage.SMA20SchemaVersion,
 		Payload:        payload,
@@ -102,15 +95,15 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 	switch output.MetricStatus {
 	case "available":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptSucceeded,
-			StageStatus:    domain.StageSucceeded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptSucceeded,
+			StageStatus:    stageport.StageSucceeded,
 			ProviderResult: providerResult,
 		}, nil
 	case "insufficient_data":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptDegraded,
-			StageStatus:    domain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
 			ReasonCodes:    []string{"quant_sma20_insufficient_data"},
 		}, nil
@@ -119,27 +112,36 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 }
 
-func ResolveQuantDailyBarsProviders(snapshot resourcepolicy.Snapshot) ([]string, error) {
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		return nil, err
-	}
-	if snapshot.PolicyRef != resourcepolicy.QuantDailyBarsProvidersRef {
+func ResolveQuantDailyBarsProviders(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
+	if snapshot.PolicyRef != stageport.QuantDailyBarsProvidersRef {
 		return nil, fmt.Errorf("unexpected Quant ResourcePolicy ref %q", snapshot.PolicyRef)
 	}
-	if err := registry.ValidateSnapshot(snapshot); err != nil {
+	if err := stageport.ValidateSnapshot(snapshot); err != nil {
 		return nil, err
 	}
 	if len(snapshot.AllowedProviderCodes) != 1 || snapshot.AllowedProviderCodes[0] != quantstage.SMA20ProviderCode {
-		return nil, resourcepolicy.ErrInvalidInventory
+		return nil, stageport.ErrInvalidResourcePolicy
 	}
 	return append([]string(nil), snapshot.AllowedProviderCodes...), nil
 }
 
-func failedQuantSMA20Stage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: domain.AttemptFailed,
-		StageStatus:   domain.StageFailed,
+func dataAuthorizationReasonCode(kind marketdataapp.AuthorizationKind) string {
+	switch kind {
+	case marketdataapp.AuthorizationDenied:
+		return "data_authorization_denied"
+	case marketdataapp.AuthorizationUnavailable:
+		return "data_authorization_unavailable"
+	case marketdataapp.AuthorizationInvalid:
+		return "data_authorization_reference_invalid"
+	default:
+		return "data_authorization_unavailable"
+	}
+}
+
+func failedQuantSMA20Stage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
 		ReasonCodes:   []string{reasonCode},
 	}
 }
@@ -161,8 +163,7 @@ func containsQuantProviderCode(values []string, expected string) bool {
 	return false
 }
 
-var _ application.StageExecutor = quantSMA20StageExecutor{}
-
+var _ stageport.Executor = quantSMA20StageExecutor{}
 
 type quantFactorStageParameters struct {
 	FactorCode string `json:"factor_code"`
@@ -182,10 +183,10 @@ type quantFactorStageExecutor struct {
 
 func (executor quantFactorStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request application.StageExecutionRequest,
-) (application.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.FactorStageCode {
-		return application.StageExecutionResult{}, errors.New("Quant Factor Stage Executor is unavailable")
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.FactorStageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant Factor Stage Executor is unavailable")
 	}
 	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
@@ -205,23 +206,19 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptTimedOut,
-				StageStatus:   domain.StageTimedOut,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptTimedOut,
+				StageStatus:   stageport.StageTimedOut,
 				ReasonCodes:   []string{"quant_factor_deadline_exceeded"},
 			}, nil
 		case errors.Is(err, context.Canceled):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptCancelled,
-				StageStatus:   domain.StageCancelled,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptCancelled,
+				StageStatus:   stageport.StageCancelled,
 				ReasonCodes:   []string{"quant_factor_cancelled"},
 			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantFactorStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantFactorStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantFactorStage("data_authorization_reference_invalid"), nil
+		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
+			return failedQuantFactorStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
 		case errors.Is(err, quantstage.ErrInvalidFactorStageRequest):
 			return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
 		default:
@@ -239,7 +236,7 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	if err != nil {
 		return failedQuantFactorStage("quant_factor_quality_encoding_failed"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.FactorOutputType,
 		SchemaVersion:  quantstage.FactorSchemaVersion,
 		Payload:        payload,
@@ -248,15 +245,15 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	}
 	switch output.MetricStatus {
 	case "available":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptSucceeded,
-			StageStatus:    domain.StageSucceeded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptSucceeded,
+			StageStatus:    stageport.StageSucceeded,
 			ProviderResult: providerResult,
 		}, nil
 	case "insufficient_data":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptDegraded,
-			StageStatus:    domain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
 			ReasonCodes:    []string{"quant_factor_insufficient_data"},
 		}, nil
@@ -265,16 +262,15 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	}
 }
 
-func failedQuantFactorStage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: domain.AttemptFailed,
-		StageStatus:   domain.StageFailed,
+func failedQuantFactorStage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
 		ReasonCodes:   []string{reasonCode},
 	}
 }
 
-var _ application.StageExecutor = quantFactorStageExecutor{}
-
+var _ stageport.Executor = quantFactorStageExecutor{}
 
 type quantTrendStageParameters struct {
 	Symbol    string `json:"symbol"`
@@ -293,10 +289,10 @@ type quantTrendStageExecutor struct {
 
 func (executor quantTrendStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request application.StageExecutionRequest,
-) (application.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.TrendStageCode {
-		return application.StageExecutionResult{}, errors.New("Quant Trend Stage Executor is unavailable")
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.TrendStageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant Trend Stage Executor is unavailable")
 	}
 	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
@@ -316,23 +312,19 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptTimedOut,
-				StageStatus:   domain.StageTimedOut,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptTimedOut,
+				StageStatus:   stageport.StageTimedOut,
 				ReasonCodes:   []string{"quant_trend_deadline_exceeded"},
 			}, nil
 		case errors.Is(err, context.Canceled):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptCancelled,
-				StageStatus:   domain.StageCancelled,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptCancelled,
+				StageStatus:   stageport.StageCancelled,
 				ReasonCodes:   []string{"quant_trend_cancelled"},
 			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantTrendStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantTrendStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantTrendStage("data_authorization_reference_invalid"), nil
+		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
+			return failedQuantTrendStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
 		case errors.Is(err, quantstage.ErrInvalidTrendStageRequest):
 			return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
 		default:
@@ -350,7 +342,7 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	if err != nil {
 		return failedQuantTrendStage("quant_trend_quality_encoding_failed"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.TrendOutputType,
 		SchemaVersion:  quantstage.TrendSchemaVersion,
 		Payload:        payload,
@@ -359,15 +351,15 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	}
 	switch output.ResultStatus {
 	case "completed":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptSucceeded,
-			StageStatus:    domain.StageSucceeded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptSucceeded,
+			StageStatus:    stageport.StageSucceeded,
 			ProviderResult: providerResult,
 		}, nil
 	case "insufficient_data":
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptDegraded,
-			StageStatus:    domain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
 			ReasonCodes:    []string{"quant_trend_insufficient_data"},
 		}, nil
@@ -376,16 +368,15 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	}
 }
 
-func failedQuantTrendStage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: domain.AttemptFailed,
-		StageStatus:   domain.StageFailed,
+func failedQuantTrendStage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
 		ReasonCodes:   []string{reasonCode},
 	}
 }
 
-var _ application.StageExecutor = quantTrendStageExecutor{}
-
+var _ stageport.Executor = quantTrendStageExecutor{}
 
 type quantRiskStageParameters struct {
 	Symbol    string `json:"symbol"`
@@ -402,10 +393,10 @@ type quantRiskStageExecutor struct {
 
 func (executor quantRiskStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request application.StageExecutionRequest,
-) (application.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.RiskStageCode {
-		return application.StageExecutionResult{}, errors.New("Quant Risk Stage Executor is unavailable")
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.RiskStageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant Risk Stage Executor is unavailable")
 	}
 	var parameters quantRiskStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
@@ -424,23 +415,19 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptTimedOut,
-				StageStatus:   domain.StageTimedOut,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptTimedOut,
+				StageStatus:   stageport.StageTimedOut,
 				ReasonCodes:   []string{"quant_risk_deadline_exceeded"},
 			}, nil
 		case errors.Is(err, context.Canceled):
-			return application.StageExecutionResult{
-				AttemptStatus: domain.AttemptCancelled,
-				StageStatus:   domain.StageCancelled,
+			return stageport.StageExecutionResult{
+				AttemptStatus: stageport.AttemptCancelled,
+				StageStatus:   stageport.StageCancelled,
 				ReasonCodes:   []string{"quant_risk_cancelled"},
 			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantRiskStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantRiskStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantRiskStage("data_authorization_reference_invalid"), nil
+		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
+			return failedQuantRiskStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
 		case errors.Is(err, quantstage.ErrInvalidRiskStageRequest),
 			errors.Is(err, quantapplication.ErrInvalidCreateRiskRequest):
 			return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
@@ -465,7 +452,7 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 	if err != nil {
 		return failedQuantRiskStage("quant_risk_quality_encoding_failed"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.RiskOutputType,
 		SchemaVersion:  quantstage.RiskSchemaVersion,
 		Payload:        payload,
@@ -473,30 +460,29 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 		DiagnosticRefs: []string{},
 	}
 	if quality.QualityStatus == "degraded" {
-		return application.StageExecutionResult{
-			AttemptStatus:  domain.AttemptDegraded,
-			StageStatus:    domain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
 			ReasonCodes:    []string{"quant_risk_degraded_facts"},
 		}, nil
 	}
-	return application.StageExecutionResult{
-		AttemptStatus:  domain.AttemptSucceeded,
-		StageStatus:    domain.StageSucceeded,
+	return stageport.StageExecutionResult{
+		AttemptStatus:  stageport.AttemptSucceeded,
+		StageStatus:    stageport.StageSucceeded,
 		ProviderResult: providerResult,
 	}, nil
 }
 
-func failedQuantRiskStage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: domain.AttemptFailed,
-		StageStatus:   domain.StageFailed,
+func failedQuantRiskStage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
 		ReasonCodes:   []string{reasonCode},
 	}
 }
 
-var _ application.StageExecutor = quantRiskStageExecutor{}
-
+var _ stageport.Executor = quantRiskStageExecutor{}
 
 func QuantInputInapplicableReasonCode(stagePrefix string, err error) (string, bool) {
 	var applicability *quantapplication.InputNotApplicableError
@@ -524,28 +510,28 @@ func QuantInputInapplicableReasonCode(stagePrefix string, err error) (string, bo
 	}
 }
 
-func NewQuantSMA20StageExecutor(adapter SMA20StageAdapter) (application.StageExecutor, error) {
+func NewQuantSMA20StageExecutor(adapter SMA20StageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant SMA20 executor requires the Quant Stage adapter")
 	}
 	return quantSMA20StageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (application.StageExecutor, error) {
+func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Factor executor requires the Quant Stage adapter")
 	}
 	return quantFactorStageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (application.StageExecutor, error) {
+func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Trend executor requires the Quant Stage adapter")
 	}
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (application.StageExecutor, error) {
+func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
 	}

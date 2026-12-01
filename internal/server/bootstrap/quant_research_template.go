@@ -5,9 +5,11 @@ import (
 	"fmt"
 
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -27,32 +29,34 @@ const (
 // so there is exactly one source of truth for each discriminator and validator;
 // hand-copying entries here would let a single-Stage contract drift unnoticed.
 func newQuantResearchOutputRegistry() (*stageoutput.Registry, error) {
-	factories := []func() (*stageoutput.Registry, error){
-		quantbootstrap.NewSMA20StageOutputRegistry,
-		quantbootstrap.NewFactorStageOutputRegistry,
-		quantbootstrap.NewTrendStageOutputRegistry,
-		quantbootstrap.NewRiskStageOutputRegistry,
+	descriptors := []stageport.OutputRegistryDescriptor{
+		quantbootstrap.SMA20StageOutputDescriptor(),
+		quantbootstrap.FactorStageOutputDescriptor(),
+		quantbootstrap.TrendStageOutputDescriptor(),
+		quantbootstrap.RiskStageOutputDescriptor(),
 	}
-	discriminators := [][3]string{
+	descriminators := [][3]string{
 		{quantbootstrap.QuantSMA20StageCode, quantbootstrap.SMA20OutputType, quantbootstrap.SMA20SchemaVersion},
 		{quantbootstrap.QuantFactorStageCode, quantbootstrap.FactorOutputType, quantbootstrap.FactorSchemaVersion},
 		{quantbootstrap.QuantTrendStageCode, quantbootstrap.TrendOutputType, quantbootstrap.TrendSchemaVersion},
 		{quantbootstrap.QuantRiskStageCode, quantbootstrap.RiskOutputType, quantbootstrap.RiskSchemaVersion},
 	}
-	entries := make([]stageoutput.Entry, 0, len(factories))
-	for i, factory := range factories {
-		registry, err := factory()
-		if err != nil {
-			return nil, fmt.Errorf("build combined Quant Output Registry: %w", err)
+	entries := make([]stageport.OutputEntry, 0, len(descriptors))
+	for i, descriptor := range descriptors {
+		if len(descriptor.Entries) != 1 {
+			return nil, fmt.Errorf("combined Quant Output Registry: descriptor %d has %d entries, want 1", i, len(descriptor.Entries))
 		}
-		d := discriminators[i]
-		entry, ok := registry.Entry(d[0], d[1], d[2])
-		if !ok {
-			return nil, fmt.Errorf("combined Quant Output Registry: missing entry %s/%s@%s", d[0], d[1], d[2])
+		entry := descriptor.Entries[0]
+		d := descriminators[i]
+		if entry.StageCode != d[0] || entry.OutputType != d[1] || entry.SchemaVersion != d[2] {
+			return nil, fmt.Errorf("combined Quant Output Registry: entry mismatch %s/%s@%s", d[0], d[1], d[2])
 		}
 		entries = append(entries, entry)
 	}
-	registry, err := stageoutput.NewRegistry(quantResearchStageOutputRegistryVersion, entries)
+	registry, err := researchflowapplication.BuildStageOutputRegistry(stageport.OutputRegistryDescriptor{
+		Version: quantResearchStageOutputRegistryVersion,
+		Entries: entries,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("build combined Quant Output Registry: %w", err)
 	}

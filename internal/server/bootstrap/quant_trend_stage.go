@@ -18,15 +18,14 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-
 // Quant Trend Stage 的 Server 组合。
 //
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
 // 因此这里使用与 News(1.0.0/1.2.0)、SMA20(1.1.0)、Factor(1.3.0) 不同的独立版本。
 const (
-	quantTrendWorkflowTemplateRef        = "quant.trend"
-	quantTrendWorkflowTemplateVersion    = "1.0.0"
-	quantTrendRetryPolicyRef             = "quant.trend.retry@1.0.0"
+	quantTrendWorkflowTemplateRef     = "quant.trend"
+	quantTrendWorkflowTemplateVersion = "1.0.0"
+	quantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
 )
 
 type quantTrendStageComposition struct {
@@ -60,7 +59,7 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := quantbootstrap.NewTrendStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Output Registry: %w", err)
 	}
@@ -73,7 +72,6 @@ func newQuantTrendStageComposition(
 		providerCodes: append([]string(nil), allowedProviderCodes...),
 	}, nil
 }
-
 
 func buildQuantTrendWorkflowTemplate(
 	stage *quantTrendStageComposition,
@@ -152,7 +150,6 @@ func buildQuantTrendWorkflowTemplate(
 	return value, nil
 }
 
-
 type quantTrendStageAdapter = quantbootstrap.TrendStageAdapter
 
 type quantTrendStageExecutor struct{ adapter quantTrendStageAdapter }
@@ -162,5 +159,5 @@ func (executor quantTrendStageExecutor) ExecuteStage(ctx context.Context, reques
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}
-	return next.ExecuteStage(ctx, request)
+	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }

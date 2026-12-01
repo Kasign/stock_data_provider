@@ -18,11 +18,10 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-
 const (
-	quantSMA20WorkflowTemplateRef        = "quant.sma20"
-	quantSMA20WorkflowTemplateVersion    = "1.0.0"
-	quantSMA20RetryPolicyRef             = "quant.sma20.retry@1.0.0"
+	quantSMA20WorkflowTemplateRef     = "quant.sma20"
+	quantSMA20WorkflowTemplateVersion = "1.0.0"
+	quantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
 )
 
 type quantSMA20StageComposition struct {
@@ -56,7 +55,7 @@ func newQuantSMA20StageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := quantbootstrap.NewSMA20StageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
 	}
@@ -69,7 +68,6 @@ func newQuantSMA20StageComposition(
 		providerCodes: append([]string(nil), allowedProviderCodes...),
 	}, nil
 }
-
 
 func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies *resourcepolicy.Registry) (template.WorkflowTemplate, error) {
 	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
@@ -145,7 +143,6 @@ func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies
 	return value, nil
 }
 
-
 type quantSMA20StageAdapter = quantbootstrap.SMA20StageAdapter
 
 type quantSMA20StageExecutor struct{ adapter quantSMA20StageAdapter }
@@ -155,11 +152,11 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}
-	return next.ExecuteStage(ctx, request)
+	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }
 
 func resolveQuantDailyBarsProviders(snapshot resourcepolicy.Snapshot) ([]string, error) {
-	return quantbootstrap.ResolveQuantDailyBarsProviders(snapshot)
+	return quantbootstrap.ResolveQuantDailyBarsProviders(researchflowapplication.ResourcePolicySnapshotToPort(snapshot))
 }
 
 func ensureQuantJSONEOF(decoder *json.Decoder) error {

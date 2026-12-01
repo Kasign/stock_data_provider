@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -17,10 +16,12 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/security"
 )
 
+// 这些错误是 app 包公开哨兵的别名，errors.Is 对两者等价；
+// 跨模块消费者只依赖 app 包即可判断授权失败语义。
 var (
-	ErrDataAuthorizationUnavailable = errors.New("data authorization application unavailable")
-	ErrDataAuthorizationDenied      = errors.New("data authorization denied")
-	ErrDataAuthorizationInvalid     = errors.New("data authorization reference invalid")
+	ErrDataAuthorizationUnavailable = app.ErrAuthorizationUnavailable
+	ErrDataAuthorizationDenied      = app.ErrAuthorizationDenied
+	ErrDataAuthorizationInvalid     = app.ErrAuthorizationInvalid
 )
 
 // Field order is part of the persisted contract: the repository re-marshals

@@ -18,15 +18,14 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-
 // Quant Factor Stage 的 Server 组合。
 //
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
 // 因此这里使用与 News(1.0.0/1.1.0/1.2.0) 和 Quant SMA20(1.1.0) 不同的独立版本。
 const (
-	quantFactorWorkflowTemplateRef        = "quant.factor"
-	quantFactorWorkflowTemplateVersion    = "1.0.0"
-	quantFactorRetryPolicyRef             = "quant.factor.retry@1.0.0"
+	quantFactorWorkflowTemplateRef     = "quant.factor"
+	quantFactorWorkflowTemplateVersion = "1.0.0"
+	quantFactorRetryPolicyRef          = "quant.factor.retry@1.0.0"
 )
 
 type quantFactorStageComposition struct {
@@ -60,7 +59,7 @@ func newQuantFactorStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := quantbootstrap.NewFactorStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Output Registry: %w", err)
 	}
@@ -74,8 +73,6 @@ func newQuantFactorStageComposition(
 	}, nil
 }
 
-
-//
 func buildQuantFactorWorkflowTemplate(
 	stage *quantFactorStageComposition,
 	policies *resourcepolicy.Registry,
@@ -153,7 +150,6 @@ func buildQuantFactorWorkflowTemplate(
 	return value, nil
 }
 
-
 type quantFactorStageAdapter = quantbootstrap.FactorStageAdapter
 
 type quantFactorStageExecutor struct{ adapter quantFactorStageAdapter }
@@ -163,5 +159,5 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}
-	return next.ExecuteStage(ctx, request)
+	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }

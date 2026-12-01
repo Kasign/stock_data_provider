@@ -44,11 +44,11 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 }
 
 func newNewsSearchStageExecutor(providers newsapp.ProviderSet) (newsSearchStageExecutor, error) {
-	next, err := newsmodulebootstrap.NewNewsSearchStageExecutor(providers, newsmodulebootstrap.NewSearchCandidatesAdapter)
+	portExecutor, err := newsmodulebootstrap.NewNewsSearchStageExecutor(providers, newsmodulebootstrap.NewSearchCandidatesAdapter)
 	if err != nil {
 		return newsSearchStageExecutor{}, err
 	}
-	return newsSearchStageExecutor{providers: providers, next: next}, nil
+	return newsSearchStageExecutor{providers: providers, next: researchflowapplication.AdaptStagePortExecutor(portExecutor)}, nil
 }
 
 // This Root wrapper retains the Provider inventory for composition diagnostics/tests.
@@ -73,5 +73,6 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 }
 
 func newNewsStageOutputRegistry(version string, includeFeed bool) (*stageoutput.Registry, error) {
-	return newsmodulebootstrap.NewNewsStageOutputRegistry(version, includeFeed)
+	descriptor := newsmodulebootstrap.NewsStageOutputDescriptor(version, includeFeed)
+	return researchflowapplication.BuildStageOutputRegistry(descriptor)
 }

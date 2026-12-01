@@ -20,7 +20,7 @@ type newsFeedStageComposition struct {
 	resourceRefs     []string
 	sourcePolicies   []newsconfig.FeedSource
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
-	registry          *stageoutput.Registry
+	registry         *stageoutput.Registry
 }
 
 func newNewsFeedStageComposition(
@@ -42,7 +42,7 @@ func newNewsFeedStageComposition(
 	}
 	return &newsFeedStageComposition{
 		adapter: feed.Adapter, executor: executor,
-		resourceRefs: feed.ResourceRefs,
+		resourceRefs:   feed.ResourceRefs,
 		sourcePolicies: feed.SourcePolicies, providerPolicies: feed.ProviderPolicies,
 	}, nil
 }
@@ -56,11 +56,11 @@ func newsFeedIngestID() string {
 }
 
 func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (newsFeedStageExecutor, error) {
-	next, err := newsmodulebootstrap.NewNewsFeedStageExecutor(adapter)
+	portExecutor, err := newsmodulebootstrap.NewNewsFeedStageExecutor(adapter)
 	if err != nil {
 		return newsFeedStageExecutor{}, err
 	}
-	return newsFeedStageExecutor{adapter: adapter, next: next}, nil
+	return newsFeedStageExecutor{adapter: adapter, next: researchflowapplication.AdaptStagePortExecutor(portExecutor)}, nil
 }
 
 // This Root wrapper retains the module adapter for composition diagnostics/tests.

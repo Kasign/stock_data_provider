@@ -9,17 +9,14 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
-	"example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 const (
 	NewsSearchStageOutputRegistryVersion = "1.0.0"
 	NewsFeedStageOutputRegistryVersion   = "1.2.0"
-	NewsSearchStageCode = newsstage.SearchCandidatesStageCode
-	NewsFeedStageCode = newsstage.CollectFeedsStageCode
+	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
+	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode
 )
 
 // SearchCandidatesAdapterFactory is supplied by the News module Bootstrap.
@@ -34,7 +31,7 @@ type newsSearchStageExecutor struct {
 func NewNewsSearchStageExecutor(
 	providers newsapp.ProviderSet,
 	factory SearchCandidatesAdapterFactory,
-) (application.StageExecutor, error) {
+) (stageport.Executor, error) {
 	if providers == nil || factory == nil {
 		return nil, errors.New("Researchflow News Search executor dependencies are incomplete")
 	}
@@ -58,15 +55,11 @@ func (s restrictedNewsProviderSet) All() []newsapp.Provider {
 	return append([]newsapp.Provider(nil), s.providers...)
 }
 
-func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot resourcepolicy.Snapshot) (newsapp.ProviderSet, error) {
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		return nil, err
-	}
-	if snapshot.PolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef {
+func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot stageport.ResourcePolicySnapshot) (newsapp.ProviderSet, error) {
+	if snapshot.PolicyRef != stageport.NewsSearchConfiguredProvidersRef {
 		return nil, fmt.Errorf("News ResourcePolicy snapshot has unexpected policy ref %q", snapshot.PolicyRef)
 	}
-	if err := registry.ValidateSnapshot(snapshot); err != nil {
+	if err := stageport.ValidateSnapshot(snapshot); err != nil {
 		return nil, fmt.Errorf("News ResourcePolicy snapshot is invalid: %w", err)
 	}
 	available := make(map[string]newsapp.Provider)
@@ -96,10 +89,10 @@ func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot resou
 
 func (e newsSearchStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request application.StageExecutionRequest,
-) (application.StageExecutionResult, error) {
-	if request.Stage.Code != newsstage.SearchCandidatesStageCode {
-		return application.StageExecutionResult{}, fmt.Errorf("News Stage Executor does not support stage code %q", request.Stage.Code)
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if request.StageCode != newsstage.SearchCandidatesStageCode {
+		return stageport.StageExecutionResult{}, fmt.Errorf("News Stage Executor does not support stage code %q", request.StageCode)
 	}
 	restricted, err := resolveNewsExecutionProviders(e.providers, request.ResourcePolicy)
 	if err != nil {
@@ -111,7 +104,7 @@ func (e newsSearchStageExecutor) ExecuteStage(
 	}
 	output, err := adapter.ExecuteParameters(ctx, request.Parameters)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return application.StageExecutionResult{}, ctxErr
+		return stageport.StageExecutionResult{}, ctxErr
 	}
 	if err != nil {
 		return failedNewsStage("news_search_invalid_parameters"), nil
@@ -121,32 +114,32 @@ func (e newsSearchStageExecutor) ExecuteStage(
 	if err := json.Unmarshal(output.Payload, &payload); err != nil {
 		return failedNewsStage("news_search_output_invalid"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
 	switch payload.Status {
 	case "success", "empty":
-		return application.StageExecutionResult{
-			AttemptStatus: researchflowdomain.AttemptSucceeded,
-			StageStatus: researchflowdomain.StageSucceeded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptSucceeded,
+			StageStatus:    stageport.StageSucceeded,
 			ProviderResult: providerResult,
 		}, nil
 	case "partial":
-		return application.StageExecutionResult{
-			AttemptStatus: researchflowdomain.AttemptDegraded,
-			StageStatus: researchflowdomain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
-			ReasonCodes: []string{"news_provider_partial_failure"},
+			ReasonCodes:    []string{"news_provider_partial_failure"},
 		}, nil
 	case "failed":
 		if hasRetryableNewsProviderOutcome(payload.Outcomes) {
-			return application.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptFailed,
-				StageStatus: researchflowdomain.StageRetryWait,
+			return stageport.StageExecutionResult{
+				AttemptStatus:  stageport.AttemptFailed,
+				StageStatus:    stageport.StageRetryWait,
 				ProviderResult: providerResult,
-				ReasonCodes: []string{"news_provider_retryable_failure"},
+				ReasonCodes:    []string{"news_provider_retryable_failure"},
 			}, nil
 		}
 		return failedNewsStageWithProviderResult(newsFailureReasonCode(payload.FailureCode), providerResult), nil
@@ -157,17 +150,17 @@ func (e newsSearchStageExecutor) ExecuteStage(
 	}
 }
 
-func failedNewsStageWithProviderResult(reasonCode string, providerResult *stageoutput.ProviderResult) application.StageExecutionResult {
+func failedNewsStageWithProviderResult(reasonCode string, providerResult *stageport.ProviderResult) stageport.StageExecutionResult {
 	result := failedNewsStage(reasonCode)
 	result.ProviderResult = providerResult
 	return result
 }
 
-func failedNewsStage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus: researchflowdomain.StageFailed,
-		ReasonCodes: []string{reasonCode},
+func failedNewsStage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
+		ReasonCodes:   []string{reasonCode},
 	}
 }
 
@@ -205,43 +198,38 @@ func newsSkippedReasonCode(failureCode string) string {
 }
 
 type newsFeedStageExecutor struct {
-	adapter        *newsstage.FeedCollectionAdapter
-	policyRegistry *resourcepolicy.Registry
+	adapter *newsstage.FeedCollectionAdapter
 }
 
-func NewNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (application.StageExecutor, error) {
+func NewNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow News Feed executor requires the News Feed Stage adapter")
 	}
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		return nil, err
-	}
-	return newsFeedStageExecutor{adapter: adapter, policyRegistry: registry}, nil
+	return newsFeedStageExecutor{adapter: adapter}, nil
 }
 
 func (e newsFeedStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request application.StageExecutionRequest,
-) (application.StageExecutionResult, error) {
-	if request.Stage.Code != newsstage.CollectFeedsStageCode {
-		return application.StageExecutionResult{}, fmt.Errorf("News Feed Stage Executor does not support stage code %q", request.Stage.Code)
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if request.StageCode != newsstage.CollectFeedsStageCode {
+		return stageport.StageExecutionResult{}, fmt.Errorf("News Feed Stage Executor does not support stage code %q", request.StageCode)
 	}
-	if e.adapter == nil || e.policyRegistry == nil ||
-		request.ResourcePolicy.PolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
+	if e.adapter == nil ||
+		request.ResourcePolicy.PolicyRef != stageport.NewsFeedConfiguredSourcesRef ||
 		len(request.ResourcePolicy.AllowedProviderCodes) != 0 ||
 		len(request.ResourcePolicy.AllowedSourceEndpointRefs) == 0 ||
-		e.policyRegistry.ValidateSnapshot(request.ResourcePolicy) != nil {
+		stageport.ValidateSnapshot(request.ResourcePolicy) != nil {
 		return failedNewsFeedStage("news_feed_resource_policy_invalid"), nil
 	}
-	output, err := e.adapter.Execute(ctx, request.Run.Ref, request.Stage.Code, request.ResourcePolicy.AllowedSourceEndpointRefs)
+	output, err := e.adapter.Execute(ctx, request.RunRef, request.StageCode, request.ResourcePolicy.AllowedSourceEndpointRefs)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return application.StageExecutionResult{}, ctxErr
+			return stageport.StageExecutionResult{}, ctxErr
 		}
 		return failedNewsFeedStage("news_feed_adapter_failed"), nil
 	}
-	providerResult := &stageoutput.ProviderResult{
+	providerResult := &stageport.ProviderResult{
 		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
@@ -252,32 +240,32 @@ func (e newsFeedStageExecutor) ExecuteStage(
 	}
 	switch payload.Status {
 	case "success", "empty":
-		return application.StageExecutionResult{
-			AttemptStatus: researchflowdomain.AttemptSucceeded,
-			StageStatus: researchflowdomain.StageSucceeded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptSucceeded,
+			StageStatus:    stageport.StageSucceeded,
 			ProviderResult: providerResult,
 		}, nil
 	case "partial":
 		if output.Retryable {
-			return application.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptFailed,
-				StageStatus: researchflowdomain.StageRetryWait,
+			return stageport.StageExecutionResult{
+				AttemptStatus:  stageport.AttemptFailed,
+				StageStatus:    stageport.StageRetryWait,
 				ProviderResult: providerResult,
-				ReasonCodes: []string{"news_feed_retryable_source_failure"},
+				ReasonCodes:    []string{"news_feed_retryable_source_failure"},
 			}, nil
 		}
-		return application.StageExecutionResult{
-			AttemptStatus: researchflowdomain.AttemptDegraded,
-			StageStatus: researchflowdomain.StageDegraded,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptDegraded,
+			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
-			ReasonCodes: output.ReasonCodes,
+			ReasonCodes:    output.ReasonCodes,
 		}, nil
 	case "failed_retryable":
-		return application.StageExecutionResult{
-			AttemptStatus: researchflowdomain.AttemptFailed,
-			StageStatus: researchflowdomain.StageRetryWait,
+		return stageport.StageExecutionResult{
+			AttemptStatus:  stageport.AttemptFailed,
+			StageStatus:    stageport.StageRetryWait,
 			ProviderResult: providerResult,
-			ReasonCodes: []string{"news_feed_retryable_source_failure"},
+			ReasonCodes:    []string{"news_feed_retryable_source_failure"},
 		}, nil
 	case "failed":
 		reason := payload.FailureCode
@@ -290,39 +278,40 @@ func (e newsFeedStageExecutor) ExecuteStage(
 	}
 }
 
-func failedNewsFeedStage(reasonCode string) application.StageExecutionResult {
-	return application.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus: researchflowdomain.StageFailed,
-		ReasonCodes: []string{reasonCode},
+func failedNewsFeedStage(reasonCode string) stageport.StageExecutionResult {
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
+		ReasonCodes:   []string{reasonCode},
 	}
 }
 
-func failedNewsFeedStageWithOutput(reasonCode string, output *stageoutput.ProviderResult) application.StageExecutionResult {
+func failedNewsFeedStageWithOutput(reasonCode string, output *stageport.ProviderResult) stageport.StageExecutionResult {
 	result := failedNewsFeedStage(reasonCode)
 	result.ProviderResult = output
 	return result
 }
 
-// NewNewsStageOutputRegistry builds the Researchflow-owned registry for News Stage outputs.
-func NewNewsStageOutputRegistry(version string, includeFeed bool) (*stageoutput.Registry, error) {
-	entries := []stageoutput.Entry{{
+// NewsStageOutputDescriptor 声明 News Stage 的公开输出契约。
+// Researchflow 侧用 application.BuildStageOutputRegistry 构造内部 Registry。
+func NewsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
+	entries := []stageport.OutputEntry{{
 		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
-		SchemaVersion: newsstage.SearchCandidatesSchemaVersion,
-		PayloadSchemaRef: newsstage.SearchCandidatesPayloadSchemaRef,
+		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,
+		PayloadSchemaRef:        newsstage.SearchCandidatesPayloadSchemaRef,
 		QualitySummarySchemaRef: newsstage.SearchCandidatesQualitySummarySchemaRef,
-		PayloadValidator: stageoutput.ValidatorFunc(newsstage.ValidatePayloadJSON),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(newsstage.ValidateQualitySummaryJSON),
+		PayloadValidator:        stageport.PayloadValidator(newsstage.ValidatePayloadJSON),
+		QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidateQualitySummaryJSON),
 	}}
 	if includeFeed {
-		entries = append(entries, stageoutput.Entry{
+		entries = append(entries, stageport.OutputEntry{
 			StageCode: newsstage.CollectFeedsStageCode, OutputType: newsstage.CollectFeedsOutputType,
-			SchemaVersion: newsstage.CollectFeedsSchemaVersion,
-			PayloadSchemaRef: newsstage.CollectFeedsPayloadSchemaRef,
+			SchemaVersion:           newsstage.CollectFeedsSchemaVersion,
+			PayloadSchemaRef:        newsstage.CollectFeedsPayloadSchemaRef,
 			QualitySummarySchemaRef: newsstage.CollectFeedsQualitySummarySchemaRef,
-			PayloadValidator: stageoutput.ValidatorFunc(newsstage.ValidateFeedCollectionPayload),
-			QualitySummaryValidator: stageoutput.ValidatorFunc(newsstage.ValidateFeedCollectionQualitySummary),
+			PayloadValidator:        stageport.PayloadValidator(newsstage.ValidateFeedCollectionPayload),
+			QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidateFeedCollectionQualitySummary),
 		})
 	}
-	return stageoutput.NewRegistry(version, entries)
+	return stageport.OutputRegistryDescriptor{Version: version, Entries: entries}
 }

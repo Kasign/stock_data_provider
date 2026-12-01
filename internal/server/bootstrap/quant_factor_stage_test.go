@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"os"
 	"reflect"
 	"strings"
@@ -237,7 +237,7 @@ func TestQuantFactorStageExecutorMapsDataAuthorizationDenialToNonRetryableFailur
 }
 
 func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutputRegistry(t *testing.T) {
-	registry, err := quantbootstrap.NewFactorStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}

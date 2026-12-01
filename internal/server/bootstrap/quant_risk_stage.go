@@ -18,7 +18,6 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-
 // Quant Risk Stage 的 Server 组合（执行清单 1.4 / QNT-010）。
 //
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键）。
@@ -30,9 +29,9 @@ import (
 // 且 hard_risk 会进入 Run 终态判定，而当前决策恒 reject，声明它会让所有含此 Stage 的
 // Run 必然失败。门禁类型与 Run 生命周期的绑定属独立治理动作。
 const (
-	quantRiskWorkflowTemplateRef        = "quant.risk"
-	quantRiskWorkflowTemplateVersion    = "1.0.0"
-	quantRiskRetryPolicyRef             = "quant.risk.retry@1.0.0"
+	quantRiskWorkflowTemplateRef     = "quant.risk"
+	quantRiskWorkflowTemplateVersion = "1.0.0"
+	quantRiskRetryPolicyRef          = "quant.risk.retry@1.0.0"
 
 	// quantRiskDecisionPurpose 是决策身份的引用用途前缀。
 	quantRiskDecisionPurpose = "risk_decision"
@@ -85,7 +84,7 @@ func newQuantRiskStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := quantbootstrap.NewRiskStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
 	}
@@ -110,7 +109,6 @@ func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, erro
 	}
 	return ids.generator.NewRef(ctx, quantRiskDecisionPurpose)
 }
-
 
 func buildQuantRiskWorkflowTemplate(
 	stage *quantRiskStageComposition,
@@ -191,7 +189,6 @@ func buildQuantRiskWorkflowTemplate(
 	return value, nil
 }
 
-
 type quantRiskStageAdapter = quantbootstrap.RiskStageAdapter
 
 type quantRiskStageExecutor struct{ adapter quantRiskStageAdapter }
@@ -201,5 +198,5 @@ func (executor quantRiskStageExecutor) ExecuteStage(ctx context.Context, request
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}
-	return next.ExecuteStage(ctx, request)
+	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }
