@@ -1077,3 +1077,11 @@
 - Server 不再从 Quant 的静态 Stage Descriptor 函数分别构建 Registry。现在从 `quantCapabilities.Declaration().OutputRegistries` 统一创建 Registry，并按 descriptor 内的 Stage Code 绑定给模板视图。
 - 四个 `newQuant*StageComposition` 已进一步降为轻量模板视图构造，不再创建 Adapter、Executor 或 Output Registry；实际执行器与输出契约来源统一到 Quant Bootstrap 能力声明。
 - 仍需将四个模板视图与模板组装迁入 Researchflow Bootstrap 的统一模板集合，并删除 Server 侧 Stage 专用 wrapper/重复模板元数据。当前未执行 Go 格式化和测试验证。
+
+### 2026-12-01 Researchflow 能力声明投影收敛第五轮
+
+- 新增 Researchflow Bootstrap `BuildModuleOutputRegistries`：校验模块能力声明、按 OutputRegistry descriptor 构建 Registry，并按 Stage Code 建立映射；同一 descriptor 多 Stage 共享同一 Registry，返回 Registry 列表为防御性拷贝。
+- 新增 `BuildModuleStageExecutorDispatcher`：统一校验模块声明、适配 Stage Port Executor 并构建 Dispatcher。Server 不再手写遍历 News/Quant Stage registrations。
+- Server News/Quant Output Registry 的构建改为消费统一 Bootstrap 投影入口；News Registry 不再假设 `OutputRegistries[0]` 就是唯一有效结构。Quant Stage Registry 查找失败会 fail-closed 返回错误。
+- 当前尚未完成模板集合迁移：Server 仍逐个准备 Quant Stage 模板视图并调用单模板 Builder；ResourcePolicy inventories 仍由 Server 拼装。下一步将这两项继续迁入 Researchflow Bootstrap，但必须保持 News Feed 发布时机、各模板版本与现有策略语义不变。
+- 新增能力投影单元测试，覆盖多模块/多 Stage Registry 共享、重复 Stage 所有权拒绝、Dispatcher 实际执行与非法声明 fail-closed。未执行 gofmt/Build/Test/Race/Vet/CI。

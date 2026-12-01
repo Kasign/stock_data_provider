@@ -97,3 +97,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server Dispatcher 已从 Quant 模块能力声明获取 Executor，Resource Inventory 从声明获取；Runtime 身份门禁改为通用声明驱动，不再识别 Quant Stage Code 列表。
 - Server 仍保留 Data→Quant DTO 转换桥及共享 Result Repository/时钟/ID Generator 注入，这是 Root 的跨模块连接职责。
 - 仍存在旧 `newQuantSMA20StageComposition`、`newQuantFactorStageComposition`、`newQuantTrendStageComposition`、`newQuantRiskStageComposition` 调用，导致重复构造未实际执行的 Stage Adapter/Executor。下一步清理这四条生产路径以及 Server Stage Executor wrapper；不能将当前状态标记为 Quant 完成解耦。
+
+### Researchflow 能力投影（2026-12-01 第五轮）
+
+- Server 已改用 Researchflow Bootstrap 的通用模块能力投影构建 News/Quant Output Registries 和 Stage Executor Dispatcher。
+- Server 仍持有逐 Stage 模板组合字段（quantStage/quantFactorStage/quantTrendStage/quantRiskStage），并逐个调用模板 Builder；ResourcePolicy Registry/Inventory 聚合仍在 Server。此处仍存在业务 Stage 知识，不能标记 Server 组合根收敛完成。
+- 下一步继续把模板集合和 ResourcePolicy 聚合移入 Researchflow Bootstrap，再清理 Server 四类 Stage 模板视图与 wrapper。未运行 Go 验证。

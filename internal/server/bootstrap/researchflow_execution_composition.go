@@ -14,6 +14,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -93,9 +94,13 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)
 	}
 	newsDeclaration := newsCapabilities.Declaration()
-	newsRegistry, err := researchflowbootstrap.BuildStageOutputRegistry(newsDeclaration.OutputRegistries[0])
+	newsOutputRegistries, err := researchflowbootstrap.BuildModuleOutputRegistries(newsDeclaration)
 	if err != nil {
-		return nil, fmt.Errorf("build News Stage Output Registry: %w", err)
+		return nil, fmt.Errorf("build News module Output Registries: %w", err)
+	}
+	newsRegistry, ok := newsOutputRegistries.ForStage(newsmodulebootstrap.NewsSearchStageCode)
+	if !ok {
+		return nil, errors.New("News capability declaration has no Search Stage Output Registry")
 	}
 	newsProviderCodes := []string{}
 	newsSourceEndpointRefs := []string{}
@@ -186,28 +191,43 @@ func newResearchflowComposition(
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant Risk Stage: %w", err)
 		}
-		if quantCapabilities != nil {
-			registriesByStage := make(map[string]*researchflowbootstrap.StageOutputRegistry)
-			for _, descriptor := range quantCapabilities.Declaration().OutputRegistries {
-				registry, registryErr := researchflowbootstrap.BuildStageOutputRegistry(descriptor)
-				if registryErr != nil {
-					return nil, fmt.Errorf("build Quant Stage Output Registry %q: %w", descriptor.Version, registryErr)
-				}
-				for _, entry := range descriptor.Entries {
-					registriesByStage[entry.StageCode] = registry
-				}
+
+	}
+	var quantOutputRegistries *researchflowbootstrap.ModuleOutputRegistries
+	if quantCapabilities != nil {
+		quantOutputRegistries, err = researchflowbootstrap.BuildModuleOutputRegistries(quantCapabilities.Declaration())
+		if err != nil {
+			return nil, fmt.Errorf("build Quant module Output Registries: %w", err)
+		}
+		registryForStage := func(stageCode string) (*researchflowbootstrap.StageOutputRegistry, error) {
+			registry, ok := quantOutputRegistries.ForStage(stageCode)
+			if !ok {
+				return nil, fmt.Errorf("Quant capability declaration has no Output Registry for Stage %q", stageCode)
 			}
-			if quantStage != nil {
-				quantStage.registry = registriesByStage[quantbootstrap.QuantSMA20StageCode]
+			return registry, nil
+		}
+		if quantStage != nil {
+			quantStage.registry, err = registryForStage(quantbootstrap.QuantSMA20StageCode)
+			if err != nil {
+				return nil, err
 			}
-			if quantFactorStage != nil {
-				quantFactorStage.registry = registriesByStage[quantbootstrap.QuantFactorStageCode]
+		}
+		if quantFactorStage != nil {
+			quantFactorStage.registry, err = registryForStage(quantbootstrap.QuantFactorStageCode)
+			if err != nil {
+				return nil, err
 			}
-			if quantTrendStage != nil {
-				quantTrendStage.registry = registriesByStage[quantbootstrap.QuantTrendStageCode]
+		}
+		if quantTrendStage != nil {
+			quantTrendStage.registry, err = registryForStage(quantbootstrap.QuantTrendStageCode)
+			if err != nil {
+				return nil, err
 			}
-			if quantRiskStage != nil {
-				quantRiskStage.registry = registriesByStage[quantbootstrap.QuantRiskStageCode]
+		}
+		if quantRiskStage != nil {
+			quantRiskStage.registry, err = registryForStage(quantbootstrap.QuantRiskStageCode)
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -311,18 +331,9 @@ func newResearchflowComposition(
 		sourceEndpointRefsByRef: sourceEndpointInventories,
 	}
 	// News Search and Feed share the exact combined immutable Registry.
-	outputRegistriesList := []*researchflowbootstrap.Registry{newsRegistry}
-	if quantStage != nil {
-		outputRegistriesList = append(outputRegistriesList, quantStage.registry)
-	}
-	if quantFactorStage != nil {
-		outputRegistriesList = append(outputRegistriesList, quantFactorStage.registry)
-	}
-	if quantTrendStage != nil {
-		outputRegistriesList = append(outputRegistriesList, quantTrendStage.registry)
-	}
-	if quantRiskStage != nil {
-		outputRegistriesList = append(outputRegistriesList, quantRiskStage.registry)
+	outputRegistriesList := newsOutputRegistries.Registries()
+	if quantOutputRegistries != nil {
+		outputRegistriesList = append(outputRegistriesList, quantOutputRegistries.Registries()...)
 	}
 	// The combined Registry and quant.research template must be published together.
 	if quantResearchRegistry != nil {
@@ -333,22 +344,11 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
 
-	stageExecutorRegistrations := make([]researchflowbootstrap.StageExecutorRegistration, 0, len(newsDeclaration.Stages)+4)
-	for _, capability := range newsDeclaration.Stages {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: capability.Registration.StageCode,
-			Executor: researchflowbootstrap.AdaptStagePortExecutor(capability.Registration.Executor),
-		})
-	}
+	declarations := []stageport.ModuleCapabilities{newsDeclaration}
 	if quantCapabilities != nil {
-		for _, capability := range quantCapabilities.Declaration().Stages {
-			stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-				StageCode: capability.Registration.StageCode,
-				Executor: researchflowbootstrap.AdaptStagePortExecutor(capability.Registration.Executor),
-			})
-		}
+		declarations = append(declarations, quantCapabilities.Declaration())
 	}
-	stageExecutor, err := researchflowbootstrap.NewStageExecutorDispatcher(stageExecutorRegistrations...)
+	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
 	}
