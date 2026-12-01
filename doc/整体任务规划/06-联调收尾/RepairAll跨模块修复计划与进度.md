@@ -680,3 +680,10 @@
 - 修改文件：`internal/server/bootstrap/researchflow_execution_composition.go`、`internal/server/bootstrap/researchflow_runtime.go`、`internal/server/bootstrap/researchflow_runtime_test.go`。
 - 相关提交：`e12ce6b16cb5d9e06b1f31a2946cb0bbd7794651`、`c8fdd6bc067d5ff6d298d8fc9562854634c43979`、`7951e8bde7a4b517d66ba974d78a0ab4baef2e07`。
 - 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
+
+
+### 2026-12-01 Server / Researchflow 模板所有权边界发现
+
+- GOV-005 明确 Researchflow 拥有 Workflow Template；但当前 `researchflow_template_prerequisites.go` 及 News/Quant Stage Composition 中仍由 Server 定义模板、参数 Schema 和 Applicability 规则。
+- 这不是单纯的 Root 依赖注入：模板阶段、参数约束、Retry/Propagation 和 Applicability 都是工作流语义，长期由 Server 持有会使 Composition Root 承担业务定义。
+- 后续整改方向：Researchflow 提供模块内模板定义/预检入口；Server 只传入实际装配的 Stage 能力、Output Registry 和资源快照，并负责发布。迁移时保留既有模板 Ref/Version、Schema Fingerprint、Stage/Retry/Propagation 语义和契约测试，不创建平行模板。
