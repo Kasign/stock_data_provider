@@ -6,8 +6,7 @@ import (
 	"fmt"
 
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 // quantResultReadUseCase 是阶段 2.3 结果读取的窄端口。
@@ -20,11 +19,11 @@ type quantResultReadUseCase interface {
 var _ quantResultReadUseCase = (*researchflowQuantResultReader)(nil)
 
 // researchflowRunReadPort 是已授权 Run 读取的窄端口。生产实现是
-// *researchflowapplication.GetRunService：它在返回 Stage 集合前已经完成
+// *researchflowbootstrap.GetRunService：它在返回 Stage 集合前已经完成
 // Owner 身份解析与资源级读取授权，因此结果读取可以安全地以其返回的
 // Stage 集合作为唯一发现来源（D5：禁止用 HTTP 输入直查 Repository）。
 type researchflowRunReadPort interface {
-	GetRun(ctx context.Context, runRef string) (researchflowapplication.CreateRunResult, error)
+	GetRun(ctx context.Context, runRef string) (researchflowbootstrap.CreateRunResult, error)
 }
 
 // researchflowRunResultReadService 是阶段 2.3 的 Server 读用例：
@@ -48,7 +47,7 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 		return nil, err
 	}
 	if aggregate.Run.Ref != runRef {
-		return nil, researchflowapplication.ErrStageOutputIntegrity
+		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	return s.reader.readQuantResultsForStages(ctx, runRef, aggregate.Stages)
 }
@@ -117,7 +116,7 @@ func projectQuantResultForRead(envelope quantresult.Envelope) (researchflowResul
 func (composition *researchflowComposition) readQuantResultsForStages(
 	ctx context.Context,
 	runRef string,
-	stages []researchflowdomain.Stage,
+	stages []researchflowbootstrap.Stage,
 ) ([]quantresult.Envelope, error) {
 	if composition == nil || composition.stageOutputReader == nil || composition.quantResultRead == nil || ctx == nil {
 		return nil, quantresult.ErrUnsupportedPayload
@@ -133,13 +132,13 @@ func (composition *researchflowComposition) readQuantResultsForStages(
 			continue
 		}
 		if stage.RunRef != runRef || !validQuantAssociationRef(stage.Ref) {
-			return nil, researchflowapplication.ErrStageOutputIntegrity
+			return nil, researchflowbootstrap.ErrStageOutputIntegrity
 		}
-		if stage.Status != researchflowdomain.StageSucceeded && stage.Status != researchflowdomain.StageDegraded {
+		if stage.Status != researchflowbootstrap.StageSucceeded && stage.Status != researchflowbootstrap.StageDegraded {
 			continue
 		}
 		if stage.OutputRef == nil || stage.QualitySummaryRef == nil {
-			return nil, researchflowapplication.ErrStageOutputIntegrity
+			return nil, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		resource, readErr := composition.stageOutputReader.Read(ctx, runRef, spec.expectation())
 		if readErr != nil {
@@ -150,7 +149,7 @@ func (composition *researchflowComposition) readQuantResultsForStages(
 			return nil, fmt.Errorf("decode validated %s Stage Output result_id: %w", stage.Code, decodeErr)
 		}
 		if !validQuantAssociationRef(resultID) {
-			return nil, researchflowapplication.ErrStageOutputIntegrity
+			return nil, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		envelope, resultErr := composition.quantResultRead.Read(ctx, runRef, resultID)
 		if resultErr != nil {

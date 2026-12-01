@@ -8,7 +8,7 @@ import (
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverruntime "example.com/stock-analysis-flow/internal/server/runtime"

@@ -1,0 +1,76 @@
+// Package bootstrap 的公开 API 层：把跨模块消费者需要的端口类型与错误哨兵
+// 以 alias 方式暴露，避免 Server 直接 import Researchflow 内部 application/domain 包。
+// 所有定义仍由内部包维护，本文件不复制任何权威类型或错误值，errors.Is 语义不变。
+package bootstrap
+
+import (
+	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+)
+
+// 跨模块消费的端口类型别名。
+type (
+	RequestIdentity           = application.RequestIdentity
+	DatabaseClock             = application.DatabaseClock
+	IDGenerator               = application.IDGenerator
+	StageExecutor             = application.StageExecutor
+	StageExecutionRequest     = application.StageExecutionRequest
+	StageExecutionResult      = application.StageExecutionResult
+	StageExecutorRegistration = application.StageExecutorRegistration
+	ResourcePolicyResolver    = application.ResourcePolicyResolver
+	StageOutputExpectation    = application.StageOutputExpectation
+	StageOutputResource       = application.StageOutputResource
+
+	CancelRunService = application.CancelRunService
+	CreateRunService = application.CreateRunService
+	GetRunService    = application.GetRunService
+
+	OutboxMessage          = application.OutboxMessage
+	OutboxStore            = application.OutboxStore
+	OutboxPublisher        = application.OutboxPublisher
+	OutboxDispatcher       = application.OutboxDispatcher
+	OutboxDispatcherConfig = application.OutboxDispatcherConfig
+	OutboxDispatchResult   = application.OutboxDispatchResult
+
+	// HTTP 投影与结果读取使用的 domain 类型别名：JSON 形态完全不变，
+	// Server 只换类型来源，不做 DTO 形态迁移。
+	RunStatus        = domain.RunStatus
+	StageStatus      = domain.StageStatus
+	ResultSummary    = domain.ResultSummary
+	Run              = domain.Run
+	Stage            = domain.Stage
+	CreateRunCommand = domain.CreateRunCommand
+
+	CreateRunResult = application.CreateRunResult
+)
+
+// Stage 成功态常量别名（结果与关联校验的成功判定使用）。
+const (
+	StageSucceeded = domain.StageSucceeded
+	StageDegraded  = domain.StageDegraded
+)
+
+// 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
+var (
+	ErrUnauthenticated            = application.ErrUnauthenticated
+	ErrRunAccessDenied            = application.ErrRunAccessDenied
+	ErrIdempotencyConflict        = application.ErrIdempotencyConflict
+	ErrRunVersionConflict         = application.ErrRunVersionConflict
+	ErrRunCancellationDenied      = application.ErrRunCancellationDenied
+	ErrRunAlreadyTerminal         = application.ErrRunAlreadyTerminal
+	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
+	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
+	ErrInvalidCommand             = domain.ErrInvalidCommand
+	ErrPolicyNotFound             = resourcepolicy.ErrPolicyNotFound
+	ErrNoProviders                = resourcepolicy.ErrNoProviders
+)
+
+// NewOutboxDispatcher 从公开 bootstrap 暴露 Outbox Dispatcher 构造入口。
+func NewOutboxDispatcher(
+	store OutboxStore,
+	publisher OutboxPublisher,
+	config OutboxDispatcherConfig,
+) (*OutboxDispatcher, error) {
+	return application.NewOutboxDispatcher(store, publisher, config)
+}

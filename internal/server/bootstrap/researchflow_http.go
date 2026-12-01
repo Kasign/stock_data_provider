@@ -12,8 +12,7 @@ import (
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type researchflowHTTPHandler struct {
@@ -31,50 +30,50 @@ type researchflowResultReadPort interface {
 }
 
 type researchflowRunResponse struct {
-	SchemaVersion        string                       `json:"schema_version"`
-	RunRef               string                       `json:"run_ref"`
-	Status               researchflowdomain.RunStatus `json:"status"`
-	Version              uint64                       `json:"version"`
-	SystemAsOf           time.Time                    `json:"system_as_of"`
-	DeadlineAt           time.Time                    `json:"deadline_at"`
-	TemplateRef          string                       `json:"template_ref"`
-	TemplateVersion      string                       `json:"template_version"`
-	TemplateFingerprint  string                       `json:"template_fingerprint"`
-	InputSnapshotRefs    []string                     `json:"input_snapshot_refs"`
-	ResultSummaryRef     *string                      `json:"result_summary_ref"`
-	OriginatingRequestID *string                      `json:"originating_request_id"`
-	CorrelationID        string                       `json:"correlation_id"`
-	TerminationReason    *string                      `json:"termination_reason"`
-	CreatedAt            time.Time                    `json:"created_at"`
-	StartedAt            *time.Time                   `json:"started_at"`
-	FinishedAt           *time.Time                   `json:"finished_at"`
+	SchemaVersion        string                          `json:"schema_version"`
+	RunRef               string                          `json:"run_ref"`
+	Status               researchflowbootstrap.RunStatus `json:"status"`
+	Version              uint64                          `json:"version"`
+	SystemAsOf           time.Time                       `json:"system_as_of"`
+	DeadlineAt           time.Time                       `json:"deadline_at"`
+	TemplateRef          string                          `json:"template_ref"`
+	TemplateVersion      string                          `json:"template_version"`
+	TemplateFingerprint  string                          `json:"template_fingerprint"`
+	InputSnapshotRefs    []string                        `json:"input_snapshot_refs"`
+	ResultSummaryRef     *string                         `json:"result_summary_ref"`
+	OriginatingRequestID *string                         `json:"originating_request_id"`
+	CorrelationID        string                          `json:"correlation_id"`
+	TerminationReason    *string                         `json:"termination_reason"`
+	CreatedAt            time.Time                       `json:"created_at"`
+	StartedAt            *time.Time                      `json:"started_at"`
+	FinishedAt           *time.Time                      `json:"finished_at"`
 }
 
 type researchflowStageResponse struct {
-	SchemaVersion     string                         `json:"schema_version"`
-	StageRef          string                         `json:"stage_ref"`
-	RunRef            string                         `json:"run_ref"`
-	StageCode         string                         `json:"stage_code"`
-	Status            researchflowdomain.StageStatus `json:"status"`
-	Version           uint64                         `json:"version"`
-	Required          bool                           `json:"required"`
-	Dependencies      []string                       `json:"dependency_stage_refs"`
-	RetryPolicyRef    string                         `json:"retry_policy_ref"`
-	RetryAt           *time.Time                     `json:"retry_at"`
-	OutputRef         *string                        `json:"output_ref"`
-	ReasonCodes       []string                       `json:"reason_codes"`
-	CreatedAt         time.Time                      `json:"created_at"`
-	StartedAt         *time.Time                     `json:"started_at"`
-	FinishedAt        *time.Time                     `json:"finished_at"`
-	QualitySummaryRef *string                        `json:"quality_summary_ref"`
-	DiagnosticRefs    []string                       `json:"diagnostic_refs"`
+	SchemaVersion     string                            `json:"schema_version"`
+	StageRef          string                            `json:"stage_ref"`
+	RunRef            string                            `json:"run_ref"`
+	StageCode         string                            `json:"stage_code"`
+	Status            researchflowbootstrap.StageStatus `json:"status"`
+	Version           uint64                            `json:"version"`
+	Required          bool                              `json:"required"`
+	Dependencies      []string                          `json:"dependency_stage_refs"`
+	RetryPolicyRef    string                            `json:"retry_policy_ref"`
+	RetryAt           *time.Time                        `json:"retry_at"`
+	OutputRef         *string                           `json:"output_ref"`
+	ReasonCodes       []string                          `json:"reason_codes"`
+	CreatedAt         time.Time                         `json:"created_at"`
+	StartedAt         *time.Time                        `json:"started_at"`
+	FinishedAt        *time.Time                        `json:"finished_at"`
+	QualitySummaryRef *string                           `json:"quality_summary_ref"`
+	DiagnosticRefs    []string                          `json:"diagnostic_refs"`
 }
 
 type researchflowAggregateResponse struct {
-	SchemaVersion string                            `json:"schema_version"`
-	Run           researchflowRunResponse           `json:"run"`
-	Stages        []researchflowStageResponse       `json:"stages"`
-	ResultSummary *researchflowdomain.ResultSummary `json:"result_summary"`
+	SchemaVersion string                               `json:"schema_version"`
+	Run           researchflowRunResponse              `json:"run"`
+	Stages        []researchflowStageResponse          `json:"stages"`
+	ResultSummary *researchflowbootstrap.ResultSummary `json:"result_summary"`
 }
 
 // researchflowResultReadResponse 是阶段 2.3 的结果读取响应。
@@ -173,7 +172,7 @@ func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Re
 }
 
 func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
-	var command researchflowdomain.CreateRunCommand
+	var command researchflowbootstrap.CreateRunCommand
 	if err := decodeOwnerJSON(r, &command); err != nil {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_researchflow_create_request",
@@ -258,30 +257,30 @@ func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request)
 
 func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, researchflowapplication.ErrUnauthenticated):
+	case errors.Is(err, researchflowbootstrap.ErrUnauthenticated):
 		writePublicError(w, r, http.StatusUnauthorized, publicError{
 			Class: "unauthenticated", Code: "server.session_unauthenticated",
 			Message: "authentication required",
 		})
-	case errors.Is(err, researchflowapplication.ErrRunAccessDenied):
+	case errors.Is(err, researchflowbootstrap.ErrRunAccessDenied):
 		writePublicError(w, r, http.StatusForbidden, publicError{
 			Class: "forbidden", Code: "researchflow.run_access_denied",
 			Message: "Researchflow Run access is denied",
 		})
-	case errors.Is(err, researchflowdomain.ErrInvalidCommand):
+	case errors.Is(err, researchflowbootstrap.ErrInvalidCommand):
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "researchflow.invalid_run_command",
 			Message: "Researchflow Run request is invalid",
 		})
-	case errors.Is(err, researchflowapplication.ErrIdempotencyConflict):
+	case errors.Is(err, researchflowbootstrap.ErrIdempotencyConflict):
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "researchflow.idempotency_conflict",
 			Message: "idempotency key was already used for a different request",
 		})
-	case errors.Is(err, researchflowapplication.ErrRunVersionConflict),
-		errors.Is(err, researchflowapplication.ErrRunCancellationDenied),
-		errors.Is(err, researchflowapplication.ErrRunAlreadyTerminal),
-		errors.Is(err, researchflowapplication.ErrRunCancellationUnavailable):
+	case errors.Is(err, researchflowbootstrap.ErrRunVersionConflict),
+		errors.Is(err, researchflowbootstrap.ErrRunCancellationDenied),
+		errors.Is(err, researchflowbootstrap.ErrRunAlreadyTerminal),
+		errors.Is(err, researchflowbootstrap.ErrRunCancellationUnavailable):
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "researchflow.run_state_conflict",
 			Message: "Researchflow Run cannot be changed in its current state",
@@ -304,8 +303,8 @@ func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 func (h *researchflowHTTPHandler) writeAggregate(
 	w http.ResponseWriter,
 	status int,
-	run researchflowdomain.Run,
-	stages []researchflowdomain.Stage,
+	run researchflowbootstrap.Run,
+	stages []researchflowbootstrap.Stage,
 ) {
 	response := researchflowAggregateResponse{
 		SchemaVersion: "1.0.0",

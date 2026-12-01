@@ -9,7 +9,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -20,10 +19,10 @@ import (
 type researchflowOwnerComposition struct {
 	execution        *researchflowComposition
 	newsStage        *newsSearchStageComposition
-	createRun        *researchflowapplication.CreateRunService
-	getRun           *researchflowapplication.GetRunService
-	cancelRun        *researchflowapplication.CancelRunService
-	resourcePolicies researchflowapplication.ResourcePolicyResolver
+	createRun        *researchflowbootstrap.CreateRunService
+	getRun           *researchflowbootstrap.GetRunService
+	cancelRun        *researchflowbootstrap.CancelRunService
+	resourcePolicies researchflowbootstrap.ResourcePolicyResolver
 }
 
 func newResearchflowOwnerComposition(

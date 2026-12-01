@@ -3,13 +3,12 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 	"strings"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 // newsEvidenceStageAssociationSpec 是已登记 News Stage 的不可变输出契约。
@@ -26,8 +25,8 @@ type newsEvidenceStageAssociationSpec struct {
 	EvidenceIDs             func(json.RawMessage) ([]string, error)
 }
 
-func (spec newsEvidenceStageAssociationSpec) expectation() researchflowapplication.StageOutputExpectation {
-	return researchflowapplication.StageOutputExpectation{
+func (spec newsEvidenceStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
+	return researchflowbootstrap.StageOutputExpectation{
 		StageCode:               spec.StageCode,
 		OutputType:              spec.OutputType,
 		SchemaVersion:           spec.SchemaVersion,
@@ -73,11 +72,11 @@ func newsEvidenceStageAssociationSpecFor(stageCode string) (newsEvidenceStageAss
 // newsEvidenceRunStageReader 读取 Run 的 Stage 清单：必须先知道 Run 实际包含
 // 哪些 Stage，才能区分"该 Stage 未产出"与"已产出但证据不一致"。
 type newsEvidenceRunStageReader interface {
-	GetRun(context.Context, string) (researchflowapplication.CreateRunResult, error)
+	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
 type newsEvidenceStageOutputReader interface {
-	Read(context.Context, string, researchflowapplication.StageOutputExpectation) (researchflowapplication.StageOutputResource, error)
+	Read(context.Context, string, researchflowbootstrap.StageOutputExpectation) (researchflowbootstrap.StageOutputResource, error)
 }
 
 type newsEvidenceAssociationVerifier struct {
@@ -104,7 +103,7 @@ func (verifier newsEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 		return fmt.Errorf("read Researchflow Run for News evidence association: %w", err)
 	}
 	if run.Run.Ref != runRef || len(run.Stages) == 0 {
-		return researchflowapplication.ErrStageOutputIntegrity
+		return researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	matched, err := verifier.matchSupportedStages(ctx, runRef, request.NewsID, run.Stages)
 	if err != nil {
@@ -122,19 +121,19 @@ func (verifier newsEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 	ctx context.Context,
 	runRef, newsID string,
-	stages []researchflowdomain.Stage,
+	stages []researchflowbootstrap.Stage,
 ) (bool, error) {
-	observed := make(map[string]*researchflowdomain.Stage, len(newsEvidenceStageAssociationSpecs))
+	observed := make(map[string]*researchflowbootstrap.Stage, len(newsEvidenceStageAssociationSpecs))
 	for index := range stages {
 		stage := &stages[index]
 		if _, supported := newsEvidenceStageAssociationSpecFor(stage.Code); !supported {
 			continue
 		}
 		if _, duplicate := observed[stage.Code]; duplicate {
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		if stage.RunRef != runRef || !validNewsAssociationRef(stage.Ref) {
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		observed[stage.Code] = stage
 	}
@@ -144,11 +143,11 @@ func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 		if !present {
 			continue
 		}
-		if stage.Status != researchflowdomain.StageSucceeded && stage.Status != researchflowdomain.StageDegraded {
+		if stage.Status != researchflowbootstrap.StageSucceeded && stage.Status != researchflowbootstrap.StageDegraded {
 			continue
 		}
 		if stage.OutputRef == nil || stage.QualitySummaryRef == nil {
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		resource, readErr := verifier.outputs.Read(ctx, runRef, spec.expectation())
 		if readErr != nil {

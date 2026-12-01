@@ -3,25 +3,24 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 	"strings"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 type quantStageOutputReader interface {
-	Read(context.Context, string, researchflowapplication.StageOutputExpectation) (researchflowapplication.StageOutputResource, error)
+	Read(context.Context, string, researchflowbootstrap.StageOutputExpectation) (researchflowbootstrap.StageOutputResource, error)
 }
 
 // quantRunStageReader 读取 Run 的 Stage 清单。
 // 关联校验必须先知道 Run 实际包含哪些 Stage，才能区分"该 Stage 未产出"与"已产出但不可读"，
 // 而不是靠试错读取把真实故障当作"无关联"。
 type quantRunStageReader interface {
-	GetRun(context.Context, string) (researchflowapplication.CreateRunResult, error)
+	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
 // quantStageAssociationSpec 是一个已支持 Quant Stage 的不可变输出契约。
@@ -39,8 +38,8 @@ type quantStageAssociationSpec struct {
 	ResultID                func(json.RawMessage) (string, error)
 }
 
-func (spec quantStageAssociationSpec) expectation() researchflowapplication.StageOutputExpectation {
-	return researchflowapplication.StageOutputExpectation{
+func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
+	return researchflowbootstrap.StageOutputExpectation{
 		StageCode:               spec.StageCode,
 		OutputType:              spec.OutputType,
 		SchemaVersion:           spec.SchemaVersion,
@@ -133,7 +132,7 @@ func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 		return fmt.Errorf("read Researchflow Run for Quant result association: %w", err)
 	}
 	if run.Run.Ref != runRef || len(run.Stages) == 0 {
-		return researchflowapplication.ErrStageOutputIntegrity
+		return researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	matched, err := verifier.matchSupportedStages(ctx, runRef, resultID, run.Stages)
 	if err != nil {
@@ -150,9 +149,9 @@ func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 func (verifier quantResultAssociationVerifier) matchSupportedStages(
 	ctx context.Context,
 	runRef, resultID string,
-	stages []researchflowdomain.Stage,
+	stages []researchflowbootstrap.Stage,
 ) (bool, error) {
-	observed := make(map[string]*researchflowdomain.Stage, len(quantStageAssociationSpecs))
+	observed := make(map[string]*researchflowbootstrap.Stage, len(quantStageAssociationSpecs))
 	for index := range stages {
 		stage := &stages[index]
 		if _, supported := quantStageAssociationSpecFor(stage.Code); !supported {
@@ -160,10 +159,10 @@ func (verifier quantResultAssociationVerifier) matchSupportedStages(
 		}
 		if _, duplicate := observed[stage.Code]; duplicate {
 			// 同一 Run 内同码 Stage 不唯一时无法证明唯一关联，按完整性失败拒绝。
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		if stage.RunRef != runRef || !validQuantAssociationRef(stage.Ref) {
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		observed[stage.Code] = stage
 	}
@@ -174,12 +173,12 @@ func (verifier quantResultAssociationVerifier) matchSupportedStages(
 			continue
 		}
 		// 未成功产出的 Stage 不可能承载 result_id：这是正常的"无关联"，不是数据损坏。
-		if stage.Status != researchflowdomain.StageSucceeded && stage.Status != researchflowdomain.StageDegraded {
+		if stage.Status != researchflowbootstrap.StageSucceeded && stage.Status != researchflowbootstrap.StageDegraded {
 			continue
 		}
 		// 已成功却缺少输出资源引用属于持久化不一致，必须 fail-closed，不能当作无关联。
 		if stage.OutputRef == nil || stage.QualitySummaryRef == nil {
-			return false, researchflowapplication.ErrStageOutputIntegrity
+			return false, researchflowbootstrap.ErrStageOutputIntegrity
 		}
 		resource, readErr := verifier.outputs.Read(ctx, runRef, spec.expectation())
 		if readErr != nil {
