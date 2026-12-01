@@ -715,3 +715,11 @@
 - 将该实现及原有行为测试迁入 `internal/research/application`；Research Bootstrap 的 `NewServiceWithClaims` 现接收可信 CallerRef，并在模块内部创建 Context Authorizer。
 - Server 只提供可信 CallerRef 与 News Evidence Authorizer，Research 不依赖 Server 或 News。
 - 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。
+
+
+### 2026-12-01 Researchflow Stage Dispatcher 所有权收敛
+
+- 将 Server 中的 `researchflowStageDispatcher` 移入 `internal/researchflow/execution`；Researchflow 拥有 News/Quant Stage Code 路由。
+- Server 只提供具名强类型 Executor 依赖，仍负责跨模块实例装配；不再维护 Stage Code 到执行器的业务分派规则。
+- 新增 Dispatcher 路由测试，覆盖当前六个 Stage Code 与未知 Stage。Stage 执行结果映射、Output Registry 和 Template 仍在 Server，列为下一步继续整改项。
+- 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。

@@ -14,6 +14,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
@@ -291,13 +292,16 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
-	stageExecutor := researchflowStageDispatcher{
-		news:        newsStage.executor,
-		newsFeed:    feedExecutor,
-		quant:       quantExecutor,
-		quantFactor: quantFactorExecutor,
-		quantTrend:  quantTrendExecutor,
-		quantRisk:   quantRiskExecutor,
+	stageExecutor, err := researchflowexecution.NewStageExecutorDispatcher(researchflowexecution.StageExecutors{
+		NewsSearch: newsStage.executor,
+		NewsFeed:   feedExecutor,
+		QuantSMA20: quantExecutor,
+		QuantFactor: quantFactorExecutor,
+		QuantTrend: quantTrendExecutor,
+		QuantRisk:  quantRiskExecutor,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
 	}
 
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
