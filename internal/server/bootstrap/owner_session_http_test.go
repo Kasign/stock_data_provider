@@ -637,6 +637,7 @@ func TestOwnerSessionDataFactsPolicyRoutesAreMounted(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, "https://stocks.example.com"+test.path, nil)
+			request.Header.Set("Origin", "https://stocks.example.com")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != http.StatusUnauthorized {
