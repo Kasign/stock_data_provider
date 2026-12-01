@@ -895,3 +895,11 @@
 - A-02 / A-03 / A-04 继续为 PARTIAL；A-05 为 IN_PROGRESS。旧记录中的 A-05 NOT_STARTED 和 8% 属于历史状态；当前总体仍按 12%（仅审查与设计前核验）记录，无生产代码整改。
 - 本轮补充确认 ARCH-003/004/005/006；AUDIT-002、AUDIT-006、AUDIT-007 尚未完成全量消费者/Handler 核验。
 - 本轮未修改生产代码；Go Build/Test/Race/Vet/required-checks 均为 not_run。
+
+
+### Owner Run 资源授权状态补充（2026-12-01）
+
+- 已确认单 Owner 认证→可信 callerRef→CreateRun 原子归属记录→GetRun/CancelRun 资源授权→Quant 领域授权读取链路存在。
+- 当前模型是固定 Subject `owner` 的个人单 Owner 模型，不增加复杂 RBAC/多租户/共享授权。
+- AUDIT-008 待核实幂等归属记录生命周期；其它独立资源读取端点的授权覆盖也仍待完整 Router/API 枚举。
+- 结果读取两层授权顺序为必须保留的架构约束。
