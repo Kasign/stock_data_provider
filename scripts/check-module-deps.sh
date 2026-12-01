@@ -11,20 +11,35 @@
 #   - 其余跨模块 import：违规
 #
 # 用法：
-#   ./scripts/check-module-deps.sh            # 报告模式：打印违规清单，始终退出 0
-#   ./scripts/check-module-deps.sh --strict   # 门禁模式：有违规则退出 1
+#   ./scripts/check-module-deps.sh                        # 报告模式：打印违规清单，始终退出 0
+#   ./scripts/check-module-deps.sh --strict               # 门禁模式：有违规则退出 1
+#   ./scripts/check-module-deps.sh --baseline FILE        # 生成基线违规清单
+#   ./scripts/check-module-deps.sh --against-baseline FILE
+#       # 基线对比模式：当前违规必须是基线的子集（只许减少不许新增），否则退出 1
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 STRICT=0
-if [[ "${1:-}" == "--strict" ]]; then
-  STRICT=1
-elif [[ -n "${1:-}" ]]; then
-  printf '未知参数：%s\n用法：%s [--strict]\n' "$1" "$0" >&2
-  exit 2
-fi
+BASELINE=""
+AGAINST=""
+MODE="报告"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --strict) STRICT=1; MODE="门禁"; shift ;;
+    --baseline)
+      [[ $# -ge 2 ]] || { printf '--baseline 需要文件路径\n' >&2; exit 2; }
+      BASELINE="$2"; shift 2 ;;
+    --against-baseline)
+      [[ $# -ge 2 ]] || { printf '--against-baseline 需要文件路径\n' >&2; exit 2; }
+      AGAINST="$2"; shift 2 ;;
+    *)
+      printf '未知参数：%s\n用法：%s [--strict] [--baseline FILE] [--against-baseline FILE]\n' "$1" "$0" >&2
+      exit 2 ;;
+  esac
+done
 
 PREFIX='example.com/stock-analysis-flow/internal/'
 
@@ -46,6 +61,8 @@ is_allowed() {
 
 violations=0
 checked=0
+tmp_current="$(mktemp)"
+trap 'rm -f "$tmp_current"' EXIT
 
 while IFS= read -r file; do
   src="$(printf '%s' "$file" | cut -d/ -f2)"
@@ -57,7 +74,9 @@ while IFS= read -r file; do
     sub=""
     [[ "$rest" == */* ]] && sub="${rest#*/}"
     if ! is_allowed "$src" "$dst" "$sub"; then
-      printf '%s:%s: %s\n' "$file" "$lineno" "$imp"
+      line="${file}:${lineno}: ${imp}"
+      printf '%s\n' "$line"
+      printf '%s\n' "$line" >> "$tmp_current"
       violations=$((violations + 1))
     fi
   done < <(awk -v p="$PREFIX" '
@@ -74,8 +93,31 @@ while IFS= read -r file; do
   ' "$file")
 done < <(find internal -type f -name '*.go' ! -name '*_test.go' ! -path '*/testdata/*' ! -path '*/testutil/*' | sort)
 
-printf '\n扫描跨模块 import：%s 处；违规：%s 处（模式：%s）\n' \
-  "$checked" "$violations" "$([[ "$STRICT" -eq 1 ]] && printf '门禁' || printf '报告')"
+printf '\n扫描跨模块 import：%s 处；违规：%s 处（模式：%s）\n' "$checked" "$violations" "$MODE"
+
+if [[ -n "$BASELINE" ]]; then
+  sort "$tmp_current" > "$BASELINE"
+  printf '基线已写入：%s（%s 处违规）\n' "$BASELINE" "$violations"
+fi
+
+if [[ -n "$AGAINST" ]]; then
+  if [[ ! -f "$AGAINST" ]]; then
+    printf '基线文件不存在：%s\n' "$AGAINST" >&2
+    exit 2
+  fi
+  tmp_added="$(mktemp)"
+  comm -23 <(sort "$tmp_current") <(sort "$AGAINST") > "$tmp_added"
+  added="$(wc -l < "$tmp_added" | tr -d ' ')"
+  if [[ "$added" -gt 0 ]]; then
+    printf '新增跨模块内部依赖 %s 处（基线文件：%s）：\n' "$added" "$AGAINST" >&2
+    cat "$tmp_added" >&2
+    rm -f "$tmp_added"
+    exit 1
+  fi
+  rm -f "$tmp_added"
+  printf '基线对比通过：无新增违规（当前 %s 处，基线 %s 处）\n' \
+    "$violations" "$(wc -l < "$AGAINST" | tr -d ' ')"
+fi
 
 if [[ "$STRICT" -eq 1 && "$violations" -gt 0 ]]; then
   exit 1
