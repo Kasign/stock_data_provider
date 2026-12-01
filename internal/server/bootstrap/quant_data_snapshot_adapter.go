@@ -3,13 +3,13 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"sort"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 
@@ -56,43 +56,43 @@ func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	ctx context.Context,
 	snapshotRef, authorizationRef, purposeCode string,
-) (quantapplication.CloseSeriesSnapshot, error) {
+) (quantcontract.CloseSeriesSnapshot, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
-		return quantapplication.CloseSeriesSnapshot{}, errors.New("Quant Data Snapshot reader is unavailable")
+		return quantcontract.CloseSeriesSnapshot{}, errors.New("Quant Data Snapshot reader is unavailable")
 	}
 	snapshot, err := adapter.data.ReadAuthorizedDailyBarsCloseSeriesSnapshot(
 		ctx, snapshotRef, authorizationRef, purposeCode,
 	)
 	if err != nil {
-		return quantapplication.CloseSeriesSnapshot{}, fmt.Errorf("Data ReadAuthorizedDailyBarsCloseSeriesSnapshot: %w", err)
+		return quantcontract.CloseSeriesSnapshot{}, fmt.Errorf("Data ReadAuthorizedDailyBarsCloseSeriesSnapshot: %w", err)
 	}
 	if err := snapshot.Verify(); err != nil {
-		return quantapplication.CloseSeriesSnapshot{}, fmt.Errorf("Data returned an invalid close-series Snapshot: %w", err)
+		return quantcontract.CloseSeriesSnapshot{}, fmt.Errorf("Data returned an invalid close-series Snapshot: %w", err)
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
 	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purposeCode {
-		return quantapplication.CloseSeriesSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
+		return quantcontract.CloseSeriesSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
 	}
-	sources := make([]quantapplication.CloseSeriesSource, len(manifest.Sources))
+	sources := make([]quantcontract.CloseSeriesSource, len(manifest.Sources))
 	for index, source := range manifest.Sources {
 		var sourceVersion *string
 		if source.SourceVersion != nil {
 			value := *source.SourceVersion
 			sourceVersion = &value
 		}
-		sources[index] = quantapplication.CloseSeriesSource{
+		sources[index] = quantcontract.CloseSeriesSource{
 			SourceRef: source.SourceRef, SourceVersion: sourceVersion,
 			ProviderInterfaceVersion: source.ProviderInterfaceVersion,
 		}
 	}
-	bars := make([]quantapplication.CloseSeriesBar, len(payload.Bars))
+	bars := make([]quantcontract.CloseSeriesBar, len(payload.Bars))
 	for index, bar := range payload.Bars {
-		bars[index] = quantapplication.CloseSeriesBar{
+		bars[index] = quantcontract.CloseSeriesBar{
 			TradeDate: bar.TradeDate, Close: bar.Close, QualityStatus: string(bar.QualityStatus),
 		}
 	}
-	return quantapplication.CloseSeriesSnapshot{
+	return quantcontract.CloseSeriesSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		ManifestSchemaVersion: manifest.SchemaVersion,
 		PayloadSchemaVersion:  payload.SchemaVersion,
@@ -108,7 +108,7 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 		Interval:              payload.Interval,
 		TradingCalendarRef:    payload.TradingCalendarRef,
 		QualityStatus:         string(payload.QualityStatus),
-		Coverage: quantapplication.CloseSeriesCoverageEvidence{
+		Coverage: quantcontract.CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: string(payload.CoverageEvidence.CalendarQualityStatus),
 			ExpectedTradingDays:   payload.CoverageEvidence.ExpectedTradingDays,
 			MinimumRequiredBars:   payload.CoverageEvidence.MinimumRequiredBars,
@@ -119,7 +119,7 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 }
 
 var _ quantstagecontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAdapter)(nil)
-var _ quantapplication.CloseSeriesSnapshotReader = (*quantDataSnapshotAdapter)(nil)
+var _ quantcontract.CloseSeriesSnapshotReader = (*quantDataSnapshotAdapter)(nil)
 
 // quantDailyBarsProviderCodes 返回 Quant Stage 可用的 DailyBars Provider 清单。
 //

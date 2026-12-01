@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 )
 
 // quantOrderBookFactsPort 是 Data 侧盘口事实快照的窄边界。
@@ -53,29 +53,29 @@ func (adapter *quantOrderBookFactsAdapter) CreateOrderBookFactsSnapshot(
 
 func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (quantapplication.OrderBookFactsSnapshot, error) {
+) (quantcontract.OrderBookFactsSnapshot, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
-		return quantapplication.OrderBookFactsSnapshot{}, errors.New("Quant order-book facts reader is unavailable")
+		return quantcontract.OrderBookFactsSnapshot{}, errors.New("Quant order-book facts reader is unavailable")
 	}
 	snapshot, err := adapter.data.ReadAuthorizedOrderBookFactsSnapshot(ctx, snapshotRef, authorizationRef, purpose)
 	if err != nil {
-		return quantapplication.OrderBookFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedOrderBookFactsSnapshot: %w", err)
+		return quantcontract.OrderBookFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedOrderBookFactsSnapshot: %w", err)
 	}
 	// Data 已复核过双指纹，这里仍独立复核一次，避免传输层替换 Payload。
 	if err := snapshot.Verify(); err != nil {
-		return quantapplication.OrderBookFactsSnapshot{}, fmt.Errorf("Data returned an invalid order-book facts Snapshot: %w", err)
+		return quantcontract.OrderBookFactsSnapshot{}, fmt.Errorf("Data returned an invalid order-book facts Snapshot: %w", err)
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
 	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purpose {
-		return quantapplication.OrderBookFactsSnapshot{},
+		return quantcontract.OrderBookFactsSnapshot{},
 			errors.New("Data authorized order-book Snapshot identity does not match the requested reference and purpose")
 	}
-	if payload.PayloadKind != quantapplication.OrderBookFactsPayloadKind {
-		return quantapplication.OrderBookFactsSnapshot{},
+	if payload.PayloadKind != quantcontract.OrderBookFactsPayloadKind {
+		return quantcontract.OrderBookFactsSnapshot{},
 			errors.New("Data authorized Snapshot payload kind is not order-book facts")
 	}
-	return quantapplication.OrderBookFactsSnapshot{
+	return quantcontract.OrderBookFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		AuthorizationRef:      authorizationRef,
 		ManifestSchemaVersion: manifest.SchemaVersion,
@@ -94,4 +94,4 @@ func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 	}, nil
 }
 
-var _ quantapplication.OrderBookFactsReader = (*quantOrderBookFactsAdapter)(nil)
+var _ quantcontract.OrderBookFactsReader = (*quantOrderBookFactsAdapter)(nil)

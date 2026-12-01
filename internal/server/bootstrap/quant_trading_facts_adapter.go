@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 )
 
 // quantTradingFactsPort 是 Data 侧交易事实快照的窄边界。
@@ -59,35 +59,35 @@ func (adapter *quantTradingFactsAdapter) CreateTradingFactsSnapshot(
 // 它在转换前重新校验快照自身与身份，避免把"Data 校验过"当作传输层可信。
 func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (quantapplication.TradingFactsSnapshot, error) {
+) (quantcontract.TradingFactsSnapshot, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
-		return quantapplication.TradingFactsSnapshot{}, errors.New("Quant trading-status facts reader is unavailable")
+		return quantcontract.TradingFactsSnapshot{}, errors.New("Quant trading-status facts reader is unavailable")
 	}
 	snapshot, err := adapter.data.ReadAuthorizedSecurityTradingStatusFactsSnapshot(ctx, snapshotRef, authorizationRef, purpose)
 	if err != nil {
-		return quantapplication.TradingFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedSecurityTradingStatusFactsSnapshot: %w", err)
+		return quantcontract.TradingFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedSecurityTradingStatusFactsSnapshot: %w", err)
 	}
 	if err := snapshot.Verify(); err != nil {
-		return quantapplication.TradingFactsSnapshot{}, fmt.Errorf("Data returned an invalid trading-status facts Snapshot: %w", err)
+		return quantcontract.TradingFactsSnapshot{}, fmt.Errorf("Data returned an invalid trading-status facts Snapshot: %w", err)
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
 	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purpose {
-		return quantapplication.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
+		return quantcontract.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
 	}
-	if payload.PayloadKind != quantapplication.TradingFactsPayloadKind {
-		return quantapplication.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot payload kind is not trading-status facts")
+	if payload.PayloadKind != quantcontract.TradingFactsPayloadKind {
+		return quantcontract.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot payload kind is not trading-status facts")
 	}
-	facts := make([]quantapplication.TradingFact, len(payload.Facts))
+	facts := make([]quantcontract.TradingFact, len(payload.Facts))
 	for index, fact := range payload.Facts {
-		facts[index] = quantapplication.TradingFact{
+		facts[index] = quantcontract.TradingFact{
 			Key:               fact.Key,
 			Availability:      fact.Availability,
 			Value:             fact.Value,
 			UnavailableReason: fact.UnavailableReason,
 		}
 	}
-	return quantapplication.TradingFactsSnapshot{
+	return quantcontract.TradingFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		AuthorizationRef:      authorizationRef,
 		ManifestSchemaVersion: manifest.SchemaVersion,
@@ -103,4 +103,4 @@ func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 	}, nil
 }
 
-var _ quantapplication.TradingFactsReader = (*quantTradingFactsAdapter)(nil)
+var _ quantcontract.TradingFactsReader = (*quantTradingFactsAdapter)(nil)

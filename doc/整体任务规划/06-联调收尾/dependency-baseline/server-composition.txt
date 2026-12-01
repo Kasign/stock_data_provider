@@ -2,16 +2,9 @@ internal/server/bootstrap/news_feed_stage.go:11: example.com/stock-analysis-flow
 internal/server/bootstrap/news_feed_stage.go:12: example.com/stock-analysis-flow/internal/researchflow/stageoutput
 internal/server/bootstrap/news_search_stage.go:11: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/news_search_stage.go:12: example.com/stock-analysis-flow/internal/researchflow/stageoutput
-internal/server/bootstrap/owner_session.go:12: example.com/stock-analysis-flow/internal/quant/application
-internal/server/bootstrap/owner_session.go:13: example.com/stock-analysis-flow/internal/quant/storage
-internal/server/bootstrap/quant_data_snapshot_adapter.go:12: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/quant_factor_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/quant_limit_pool_facts_adapter.go:11: example.com/stock-analysis-flow/internal/quant/application
-internal/server/bootstrap/quant_order_book_facts_adapter.go:11: example.com/stock-analysis-flow/internal/quant/application
-internal/server/bootstrap/quant_result_association.go:10: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/quant_risk_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/quant_sma20_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/quant_trading_facts_adapter.go:11: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/quant_trend_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/research_news.go:11: example.com/stock-analysis-flow/internal/research/adapters/news
 internal/server/bootstrap/researchflow_execution_composition.go:16: example.com/stock-analysis-flow/internal/researchflow/application
@@ -20,5 +13,4 @@ internal/server/bootstrap/researchflow_execution_composition.go:19: example.com/
 internal/server/bootstrap/researchflow_execution_composition.go:20: example.com/stock-analysis-flow/internal/researchflow/resourcepolicy
 internal/server/bootstrap/researchflow_execution_composition.go:21: example.com/stock-analysis-flow/internal/researchflow/stageoutput
 internal/server/bootstrap/researchflow_execution_composition.go:22: example.com/stock-analysis-flow/internal/researchflow/template
-internal/server/bootstrap/researchflow_result_identity.go:7: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/researchflow_template_prerequisites.go:5: example.com/stock-analysis-flow/internal/researchflow/parameterschema

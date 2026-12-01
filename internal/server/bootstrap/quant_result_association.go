@@ -3,11 +3,11 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 	"strings"
 
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
@@ -114,7 +114,7 @@ type quantResultAssociationVerifier struct {
 	outputs quantStageOutputReader
 }
 
-var _ quantapplication.ResultAssociationVerifier = quantResultAssociationVerifier{}
+var _ quantcontract.ResultAssociationVerifier = quantResultAssociationVerifier{}
 
 func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 	ctx context.Context,
@@ -122,7 +122,7 @@ func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 ) error {
 	if verifier.runs == nil || verifier.outputs == nil || ctx == nil ||
 		!validQuantAssociationRef(runRef) || !validQuantAssociationRef(resultID) {
-		return quantapplication.ErrAuthorizationUnavailable
+		return quantcontract.ErrAuthorizationUnavailable
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -139,7 +139,7 @@ func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
 		return err
 	}
 	if !matched {
-		return quantapplication.ErrResultAssociationNotFound
+		return quantcontract.ErrResultAssociationNotFound
 	}
 	return nil
 }

@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
@@ -23,17 +23,17 @@ func withResearchflowWorkerPrincipal(ctx context.Context) context.Context {
 
 type researchflowWorkerPrincipalResolver struct{}
 
-var _ quantapplication.PrincipalResolver = researchflowWorkerPrincipalResolver{}
+var _ quantcontract.PrincipalResolver = researchflowWorkerPrincipalResolver{}
 
-func (researchflowWorkerPrincipalResolver) Resolve(ctx context.Context) (quantapplication.Principal, error) {
+func (researchflowWorkerPrincipalResolver) Resolve(ctx context.Context) (quantcontract.Principal, error) {
 	if ctx == nil || ctx.Value(researchflowWorkerPrincipalContextKey{}) != true {
-		return quantapplication.Principal{}, errResearchflowWorkerPrincipalUnavailable
+		return quantcontract.Principal{}, errResearchflowWorkerPrincipalUnavailable
 	}
-	return quantapplication.Principal{SubjectRef: "service:researchflow"}, nil
+	return quantcontract.Principal{SubjectRef: "service:researchflow"}, nil
 }
 
 type researchflowQuantResultReader struct {
-	getResult *quantapplication.GetResult
+	getResult *quantcontract.GetResult
 }
 
 // Read adds the internal Researchflow Worker identity only for this explicit

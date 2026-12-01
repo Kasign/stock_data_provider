@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 )
 
 // quantLimitPoolFactsPort 是 Data 侧涨跌停事实快照的窄边界。
@@ -52,28 +52,28 @@ func (adapter *quantLimitPoolFactsAdapter) CreateLimitPoolFactsSnapshot(
 
 func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (quantapplication.LimitPoolFactsSnapshot, error) {
+) (quantcontract.LimitPoolFactsSnapshot, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
-		return quantapplication.LimitPoolFactsSnapshot{}, errors.New("Quant limit-pool facts reader is unavailable")
+		return quantcontract.LimitPoolFactsSnapshot{}, errors.New("Quant limit-pool facts reader is unavailable")
 	}
 	snapshot, err := adapter.data.ReadAuthorizedLimitPoolFactsSnapshot(ctx, snapshotRef, authorizationRef, purpose)
 	if err != nil {
-		return quantapplication.LimitPoolFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedLimitPoolFactsSnapshot: %w", err)
+		return quantcontract.LimitPoolFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedLimitPoolFactsSnapshot: %w", err)
 	}
 	if err := snapshot.Verify(); err != nil {
-		return quantapplication.LimitPoolFactsSnapshot{}, fmt.Errorf("Data returned an invalid limit-pool facts Snapshot: %w", err)
+		return quantcontract.LimitPoolFactsSnapshot{}, fmt.Errorf("Data returned an invalid limit-pool facts Snapshot: %w", err)
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
 	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purpose {
-		return quantapplication.LimitPoolFactsSnapshot{},
+		return quantcontract.LimitPoolFactsSnapshot{},
 			errors.New("Data authorized limit-pool Snapshot identity does not match the requested reference and purpose")
 	}
-	if payload.PayloadKind != quantapplication.LimitPoolFactsPayloadKind {
-		return quantapplication.LimitPoolFactsSnapshot{},
+	if payload.PayloadKind != quantcontract.LimitPoolFactsPayloadKind {
+		return quantcontract.LimitPoolFactsSnapshot{},
 			errors.New("Data authorized Snapshot payload kind is not limit-pool facts")
 	}
-	return quantapplication.LimitPoolFactsSnapshot{
+	return quantcontract.LimitPoolFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		AuthorizationRef:      authorizationRef,
 		ManifestSchemaVersion: manifest.SchemaVersion,
@@ -95,4 +95,4 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 	}, nil
 }
 
-var _ quantapplication.LimitPoolFactsReader = (*quantLimitPoolFactsAdapter)(nil)
+var _ quantcontract.LimitPoolFactsReader = (*quantLimitPoolFactsAdapter)(nil)
