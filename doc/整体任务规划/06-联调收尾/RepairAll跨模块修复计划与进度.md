@@ -903,3 +903,47 @@
 - 不将潜在 nil 集合差异直接定性为现有生产缺陷：`state.buildTerminalSummary` 已显式初始化所有 ResultSummary 集合；但 Server Handler 测试没有对完整响应做 Schema 校验，而 publicdto 自己已有 Schema/Golden 测试。迁移前需要补 Handler 兼容性测试，确保现有 HTTP JSON 不发生无意变化。
 - 下一步方案方向：Researchflow 提供稳定的 Application/Bootstrap Read DTO，Server 不再消费 Domain Run/Stage；Server 只处理 HTTP 封装。写入 `CreateRunCommand` 单独评估，不与读取 DTO 混合处理。
 - A-02/ARCH-003/ARCH-006 仍未完成整改。本轮仅审计和文档记录，未修改生产代码、未运行测试；Go Build/Test/Race/Vet/required-checks 均 `not_run`。总体进度维持 **12%（仅审查进度）**。
+
+### 2026-12-01 Researchflow Bootstrap / StageContract 消费者矩阵续审（repair_all @ 725efba60cdd1e3114f9fc855f6fc637b3d18203）
+
+本轮开始前核对分支仍为 repair_all，HEAD 为 725efba60cdd1e3114f9fc855f6fc637b3d18203；已重新读取 AGENTS.md、06-联调收尾 README、主控、台账和专项计划。仅审计并更新文档，未改生产代码。
+
+#### A-02 Researchflow Bootstrap API：已确认的生产消费者
+
+- RunStatus/StageStatus/ResultSummary/Run/Stage/CreateRunCommand：Server HTTP Handler 用于请求解码、响应投影和状态映射；CreateRunResult 被结果关联读取和 HTTP Run Results 授权链消费。Domain 类型 alias 仍使 Server 传输层直接耦合 Domain。
+- RequestIdentity/DatabaseClock/IDGenerator：Owner Services 与 Execution Composition 的可信身份、数据库时钟和 ID 生成依赖；Clock/ID 是合理的 Root 提供资源，身份接口应继续保持模块定义的稳定 Port。
+- StageExecutor/StageExecutionRequest/StageExecutionResult/StageExecutorRegistration：News/Quant Stage Executor 与 Server 注册表消费。执行请求/结果当前仍暴露 Researchflow Application 结构类型；Server 通过逐个 Stage Code 注册具体 Executor。
+- ResourcePolicyResolver/ResourcePolicySnapshot/ResourcePolicyStore：Server 构造 Resource Policy Registry、合并 Provider Inventory，并实现 Resolver。Registry 实现类型与 Resolver Port 应区分；Root 可以提供资源清单，但不应维护各模块 Provider/Stage 清单。
+- Registry/StageOutputRegistry/StageOutputRegistryResolver：Server 持有 News/Quant Registry、合并 Registry Set 并向 Runtime 注入 Resolver。Registry/StageOutputRegistry 是同一实现的两个 alias 名称，存在重复公开命名；Root 仍掌握具体 Registry 组合步骤。
+- ParameterSchemaStore/ApplicabilityEvaluator/WorkflowTemplate：Server 装配并注入模板前置依赖，调用 Researchflow Bootstrap 的 News/Quant 专用 Template Builder。Template 规则实现已归 Researchflow；但 Root 决定具体模板清单、装配时机和哪些 Stage 完整后发布。模板归属不应迁出 Researchflow，Root 应只选择模块提供的能力集合。
+- StageOutputExpectation/StageOutputResource：Server 的 News Evidence 与 Quant Result Association Verifier 使用，用于读取和校验 Run Stage Output。跨模块读取需求合理，但关联发现与 Stage-specific Output 解码规则当前仍留在 Server。
+- CancelRunService/CreateRunService/GetRunService：由 Researchflow Bootstrap 的 NewOwnerServices 构造，Server 持有并用于 HTTP 请求。该装配方向正确。
+- OutboxMessage/OutboxStore/OutboxDispatcher/OutboxDispatcherConfig/OutboxDispatchResult：由 internal/server/relay/researchflow_notification.go 的 Relay 消费；NewOutboxDispatcher 由 Relay 调用，Outbox Publisher 由 Server Relay 实现。此为真实跨模块 Outbox Port，不应误删。
+- StageSucceeded/StageDegraded 与 ErrStageOutputIntegrity：Server 结果/证据关联校验使用；HTTP 错误映射使用认证、授权、Command、幂等和 Run 状态相关错误哨兵。稳定错误契约有真实消费者。
+- PersistenceStore（定义于 bootstrap/persistence.go，非 api.go alias）：当前把 RuntimeStore、RunRepository、RunAccessAuthorizer、RunCancellationStore、StageOutputResourceReader、AttemptReader、OutboxStore 合并成一个复合接口；Server 同时将同一对象传给 Owner Services、Runtime 和 Notification Relay。该复合面过宽，下一步应按真实消费者分拆窄能力或由 Researchflow Module Facade 负责装配，避免 Root 直接持有整个 Repository 的全部内部 Port。
+- Persistence.StageOutputReader() 当前返回具体的 *application.GetStageOutputForRunStage。Server 将它用于结果/证据关联读取；跨模块公开返回值应收敛为窄 Reader Port，而不是具体 Use Case 类型。
+- TemplatePublisher 仍是 Root 发布模板的公开 Port；由于 Workflow Template 归 Researchflow，后续应评估由 Researchflow Bootstrap 接管校验完成后的发布，但 Server 保留启动生命周期编排。
+
+#### A-02 已确认的组合根业务细节泄漏
+
+- researchflow_execution_composition.go 逐个构造 News/Quant Stage，合并 Provider Inventory，构造 ResourcePolicy Registry，决定六类 Template 的启用条件，合并 Output Registry，并按 Stage Code 构建 Executor Registration。
+- researchflow_runtime.go 维护四个 Quant Stage Code 的身份注入白名单；并逐个对 SMA20/Factor/Trend 检查 Eastmoney DailyBars Provider。Quant 身份需求和 Provider 能力预检应由模块能力描述提供，Root 只提供已验证的 Principal/共享资源。
+- Server 中的 News/Quant 专用 Template Builder 多为 Researchflow Bootstrap 的薄转发；不要把这些转发本身误判为模板规则实现。真实问题是 Root 仍掌握 Stage 清单和组合条件，而不是 Researchflow 拥有专用 Template。
+- internal/server/relay/researchflow_notification.go 消费 Researchflow Outbox Port，但同时解析并验证 terminal Payload 的 Status、TerminationReason、ResultSummaryRef、SystemAsOf、FinishedAt 等 Researchflow 领域语义。该校验逻辑应归 Researchflow 事件生产方；Relay 保留 Envelope/传输、Lease 和 EventReceiver 投递职责。此问题与 Outbox Port 本身分开治理。
+
+#### A-03 News/Quant StageContract：已确认消费者
+
+- News FeedCollectionAdapter 被 Server news_feed_stage.go 直接持有；FeedCollectionOutput 被 Server news_evidence_association.go 解码。两者是 News Stage 实现/数据 DTO，不应作为 Root 的长期模块装配契约；应由 News Bootstrap 提供自包含 Stage Capability，并由 News/Researchflow 公开 Output 解析/关联能力。
+- News Search/Feed 的 Stage Code、Output Type、Schema Version、Schema Ref 与 Validator 被 Researchflow Bootstrap 模板及 Server Evidence Association 使用。这些是稳定的跨模块契约，应保留在 News 的权威定义处。
+- Quant SMA20Adapter/FactorAdapter/TrendAdapter/RiskAdapter 被 Server 四个 Quant Stage Composition 直接持有，属于实现类型泄漏。
+- Quant SMA20Output/FactorOutput/TrendOutput/RiskOutput 被 Server quant_result_association.go 用于从已校验 Stage Output 中解析 ResultID；它们是有实际消费者的公开输出 DTO。关联解析规则可考虑收回 Quant Bootstrap 提供的能力，Server 不应重复掌握四类 Stage 的解析细节。
+- Quant Stage Code、Output Type、Schema Version、Provider Code 与 Payload/Quality Validator 被 Researchflow 模板、Quant Bootstrap Registry、Server Runtime/Association 使用；它们是稳定 Stage Contract，不能与 Adapter 类型一起删除。
+- Quant SnapshotCreateRequest/SnapshotReferences/DailyBarsCloseSeriesSnapshotCreator 在本轮已检查的 Server/Researchflow/Quant Bootstrap 调用链中未发现外部消费者；仍需最后一次全仓引用核对后，才能决定是否从 stagecontract 移除。
+- News PayloadValidator、Quant PayloadValidator 均为各自包内独立命名函数类型；是否需要对外公开也应结合 Descriptor 的实际签名确认，暂不改动。
+
+#### 当前状态与后续
+
+- A-02：继续 PARTIAL。已明确 Outbox 不是无用导出；重点剩余是 Persistence 复合接口、StageOutputReader 具体实现返回、Stage/Provider 清单与身份分类从 Root 收回模块能力描述。
+- A-03：继续 PARTIAL。Adapter/Output DTO 的真实消费者已明确；Snapshot Creator 等剩余导出待最终全仓引用核验。
+- A-05 仍未启动，Platform/Server 全量依赖矩阵未完成；总体进度维持 12%（仅审查进度）。
+- 本轮未修改生产代码，未运行 Build/Test/Race/Vet/CI，均为 not_run。
