@@ -18,6 +18,7 @@ import (
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 
@@ -71,6 +72,16 @@ func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurren
 	return cfg
 }
 
+func newsFeedCapabilityResourceRefs(composition *researchflowComposition) []string {
+	if composition == nil || composition.newsCapabilities == nil { return nil }
+	for _, inventory := range composition.newsCapabilities.Declaration().ResourceInventories {
+		if inventory.PolicyRef == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
+			return append([]string(nil), inventory.Values...)
+		}
+	}
+	return nil
+}
+
 func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
@@ -116,7 +127,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err != nil {
 		t.Fatalf("compose first trusted Feed Researchflow path: %v", err)
 	}
-	if first.newsFeedStage == nil || len(first.newsFeedStage.resourceRefs) != 1 ||
+	if len(newsFeedCapabilityResourceRefs(first)) != 1 ||
 		len(first.workflowTemplates) != 2 {
 		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
 	}
@@ -145,7 +156,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	}
 	feedSnapshot, err := first.resourcePolicies.Resolve(ctx, "news.feed.configured-sources@1.0.0")
 	if err != nil || len(feedSnapshot.AllowedSourceEndpointRefs) != 1 ||
-		feedSnapshot.AllowedSourceEndpointRefs[0] != first.newsFeedStage.resourceRefs[0] {
+		feedSnapshot.AllowedSourceEndpointRefs[0] != newsFeedCapabilityResourceRefs(first)[0] {
 		t.Fatalf("Run creation cannot resolve the exact Feed registration snapshot: %+v err=%v", feedSnapshot, err)
 	}
 	for _, workflowTemplate := range first.workflowTemplates {
@@ -165,8 +176,8 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err != nil {
 		t.Fatalf("compose explicitly advanced Source policy: %v", err)
 	}
-	if second.newsFeedStage == nil || len(second.newsFeedStage.resourceRefs) != 1 ||
-		second.newsFeedStage.resourceRefs[0] == first.newsFeedStage.resourceRefs[0] {
+	if len(newsFeedCapabilityResourceRefs(second)) != 1 ||
+		newsFeedCapabilityResourceRefs(second)[0] == newsFeedCapabilityResourceRefs(first)[0] {
 		t.Fatal("policy version transition did not produce a new immutable Run resource identity")
 	}
 	if err := second.publishWorkflowTemplate(ctx); err != nil {
@@ -176,8 +187,8 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err != nil {
 		t.Fatalf("repeat startup with identical current policy snapshot: %v", err)
 	}
-	if len(repeated.newsFeedStage.resourceRefs) != 1 ||
-		repeated.newsFeedStage.resourceRefs[0] != second.newsFeedStage.resourceRefs[0] {
+	if len(newsFeedCapabilityResourceRefs(repeated)) != 1 ||
+		newsFeedCapabilityResourceRefs(repeated)[0] != newsFeedCapabilityResourceRefs(second)[0] {
 		t.Fatal("identical startup configuration did not reproduce the same immutable Feed resource snapshot")
 	}
 
