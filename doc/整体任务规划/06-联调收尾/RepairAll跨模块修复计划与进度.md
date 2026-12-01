@@ -828,3 +828,12 @@
 这项列为已确认契约边界问题。后续应由 Notification 提供公开 Envelope 契约，生产模块各自负责 Payload 语义，Server Relay 仅承担传输连接和 Outbox 交付；不得把 Notification Domain 内部类型直接暴露给其他模块。
 
 同时确认：Notification 目前已有 DeliveryExecutionService、Fanout Dispatcher、RecipientDirectory Port 和相关存储，但本轮代码树未发现生产 Worker 生命周期实现及 RecipientDirectory 具体实现。这是生产能力缺口，独立于上述契约重复问题。
+
+
+### 文档记录提交与基线区分
+
+- 本轮代码审查基线仍为 `e853be1c4409abcc6c5efc56016b85bbea557712`；其后的提交均为文档记录，不包含生产代码修改。
+- 本轮文档计划/进度更新提交：`b34f0a8392de176d25a07281cb7dd75c5227966b`、`da53793fcc6d099f080bc99abc0f673791e250b6`、`e16012278f24a5655eb68994632857ab36453617`、`a194452c7a3d9261fc91421f5266a8b77e68116a`。
+- 模块状态同步提交：Server `35d5b115482c1c342252e14b2390cff5035de5e8`、Researchflow `3819edd4449137e083d0621e0342081b8ebd2398`、Research `8ecde97efe20681428d60913b09de4629809d5ea`、Notification `56d98b24548c521c8eec21f197e47663ac5c50db`。
+- 当前分支最新 HEAD：`56d98b24548c521c8eec21f197e47663ac5c50db`。
+- 当前文档更新未运行 Go Build/Test/Race/Vet 或 required-checks；状态均为 `not_run`。不引用历史 SHA 的 CI 结果作为本次验收。
