@@ -5,10 +5,10 @@ import (
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStageOutputRegistryVersion

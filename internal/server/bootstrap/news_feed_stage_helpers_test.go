@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 const newsFeedStageOutputRegistryVersion = newsmodulebootstrap.NewsFeedStageOutputRegistryVersion

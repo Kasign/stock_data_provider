@@ -10,8 +10,6 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
 
-type capabilitiesTestRepository struct{ Repository }
-
 func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
