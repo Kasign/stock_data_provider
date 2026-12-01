@@ -1085,3 +1085,10 @@
 - Server News/Quant Output Registry 的构建改为消费统一 Bootstrap 投影入口；News Registry 不再假设 `OutputRegistries[0]` 就是唯一有效结构。Quant Stage Registry 查找失败会 fail-closed 返回错误。
 - 当前尚未完成模板集合迁移：Server 仍逐个准备 Quant Stage 模板视图并调用单模板 Builder；ResourcePolicy inventories 仍由 Server 拼装。下一步将这两项继续迁入 Researchflow Bootstrap，但必须保持 News Feed 发布时机、各模板版本与现有策略语义不变。
 - 新增能力投影单元测试，覆盖多模块/多 Stage Registry 共享、重复 Stage 所有权拒绝、Dispatcher 实际执行与非法声明 fail-closed。未执行 gofmt/Build/Test/Race/Vet/CI。
+
+### 2026-12-01 ResourcePolicy 组装迁移进展
+
+- Researchflow Bootstrap 新增 `BuildModuleResourcePolicies`，从 News/Quant `ModuleCapabilities.ResourceInventories` 聚合 Provider 与 Source/Endpoint inventory，并统一创建 ResourcePolicy Registry/Resolver。
+- Server 已移除自行维护的 `providerInventories`、`sourceEndpointInventories` 和 `configuredResourcePolicyResolver`，改为传递模块能力声明给 Researchflow Bootstrap。Server 仍为模板 preflight 提供 Researchflow Registry，但不再自己解释各模块资源清单并拼接 Resolver。
+- 新增单测覆盖多模块 inventory 聚合、Source/Endpoint 快照、未声明 Policy 拒绝、重复 Policy 所有权拒绝及 Context 取消。
+- 模板集合迁移、Stage Output Association 迁回模块、Persistence Facade/公开 API 收敛及真实端到端闭环仍未完成。本轮未运行 gofmt、Build、Test、Race、Vet 或 CI。

@@ -102,34 +102,10 @@ func newResearchflowComposition(
 	if !ok {
 		return nil, errors.New("News capability declaration has no Search Stage Output Registry")
 	}
-	newsProviderCodes := []string{}
 	newsSourceEndpointRefs := []string{}
 	for _, inventory := range newsDeclaration.ResourceInventories {
-		switch inventory.PolicyRef {
-		case researchflowbootstrap.NewsSearchConfiguredProvidersRef:
-			newsProviderCodes = append([]string(nil), inventory.Values...)
-		case researchflowbootstrap.NewsFeedConfiguredSourcesRef:
+		if inventory.PolicyRef == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
 			newsSourceEndpointRefs = append([]string(nil), inventory.Values...)
-		}
-	}
-	policyRegistry, err := researchflowbootstrap.NewResourcePolicyRegistry()
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow ResourcePolicy Registry: %w", err)
-	}
-	providerInventories := map[string][]string{
-		researchflowbootstrap.NewsSearchConfiguredProvidersRef: append([]string(nil), newsProviderCodes...),
-		researchflowbootstrap.QuantDailyBarsProvidersRef:       {},
-	}
-	sourceEndpointInventories := make(map[string][]string)
-	if len(newsSourceEndpointRefs) > 0 {
-		sourceEndpointInventories[researchflowbootstrap.NewsFeedConfiguredSourcesRef] = append([]string(nil), newsSourceEndpointRefs...)
-		if _, err := policyRegistry.ResolveSourceEndpoints(researchflowbootstrap.NewsFeedConfiguredSourcesRef, newsSourceEndpointRefs); err != nil {
-			return nil, fmt.Errorf("validate assembled News Feed Source/Endpoint inventory: %w", err)
-		}
-	}
-	if len(newsProviderCodes) > 0 {
-		if _, err := policyRegistry.Resolve(researchflowbootstrap.NewsSearchConfiguredProvidersRef, newsProviderCodes); err != nil {
-			return nil, fmt.Errorf("validate assembled News Provider inventory: %w", err)
 		}
 	}
 
@@ -231,13 +207,16 @@ func newResearchflowComposition(
 			}
 		}
 	}
+	declarations := []stageport.ModuleCapabilities{newsDeclaration}
 	if quantCapabilities != nil {
-		for _, inventory := range quantCapabilities.Declaration().ResourceInventories {
-			if inventory.PolicyRef == quantbootstrap.QuantDailyBarsProvidersRef {
-				providerInventories[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
-			}
-		}
+		declarations = append(declarations, quantCapabilities.Declaration())
 	}
+	modulePolicies, err := researchflowbootstrap.BuildModuleResourcePolicies(declarations...)
+	if err != nil {
+		return nil, fmt.Errorf("build Researchflow module ResourcePolicies: %w", err)
+	}
+	policyRegistry := modulePolicies.Registry()
+	policyResolver := modulePolicies.Resolver()
 
 	parameterSchemas, err := researchflowbootstrap.NewParameterSchemaValidator()
 	if err != nil {
@@ -326,10 +305,6 @@ func newResearchflowComposition(
 		quantResearchRegistry = combined
 	}
 
-	policyResolver := configuredResourcePolicyResolver{
-		registry: policyRegistry, providerCodesByRef: providerInventories,
-		sourceEndpointRefsByRef: sourceEndpointInventories,
-	}
 	// News Search and Feed share the exact combined immutable Registry.
 	outputRegistriesList := newsOutputRegistries.Registries()
 	if quantOutputRegistries != nil {
@@ -344,10 +319,6 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
 
-	declarations := []stageport.ModuleCapabilities{newsDeclaration}
-	if quantCapabilities != nil {
-		declarations = append(declarations, quantCapabilities.Declaration())
-	}
 	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
@@ -461,32 +432,4 @@ func (c *researchflowComposition) publishWorkflowTemplate(ctx context.Context) e
 		}
 	}
 	return nil
-}
-
-// configuredResourcePolicyResolver snapshots only resources assembled by Server.
-type configuredResourcePolicyResolver struct {
-	registry                *researchflowbootstrap.ResourcePolicyStore
-	providerCodesByRef      map[string][]string
-	sourceEndpointRefsByRef map[string][]string
-}
-
-func (r configuredResourcePolicyResolver) Resolve(ctx context.Context, ref string) (researchflowbootstrap.ResourcePolicySnapshot, error) {
-	if ctx == nil || r.registry == nil {
-		return researchflowbootstrap.ResourcePolicySnapshot{}, errors.New("Researchflow ResourcePolicy resolver is not configured")
-	}
-	if err := ctx.Err(); err != nil {
-		return researchflowbootstrap.ResourcePolicySnapshot{}, err
-	}
-	if ref == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
-		refs, exists := r.sourceEndpointRefsByRef[ref]
-		if !exists {
-			return researchflowbootstrap.ResourcePolicySnapshot{}, fmt.Errorf("%w: %s", researchflowbootstrap.ErrPolicyNotFound, ref)
-		}
-		return r.registry.ResolveSourceEndpoints(ref, append([]string(nil), refs...))
-	}
-	codes, exists := r.providerCodesByRef[ref]
-	if !exists {
-		return researchflowbootstrap.ResourcePolicySnapshot{}, fmt.Errorf("%w: %s", researchflowbootstrap.ErrPolicyNotFound, ref)
-	}
-	return r.registry.Resolve(ref, append([]string(nil), codes...))
 }

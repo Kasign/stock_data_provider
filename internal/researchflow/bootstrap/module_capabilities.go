@@ -1,9 +1,12 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
+	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -85,4 +88,89 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 		return nil, fmt.Errorf("build Researchflow module Stage Executor dispatcher: %w", err)
 	}
 	return dispatcher, nil
+}
+
+
+// ModuleResourcePolicies is the Researchflow-owned projection of configured
+// resource inventories declared by business modules.
+type ModuleResourcePolicies struct {
+	registry *resourcepolicy.Registry
+	resolver application.ResourcePolicyResolver
+}
+
+// Registry returns the immutable policy definitions used for template preflight.
+func (p *ModuleResourcePolicies) Registry() *resourcepolicy.Registry {
+	if p == nil {
+		return nil
+	}
+	return p.registry
+}
+
+// Resolver returns the resolver that snapshots only inventories declared by modules.
+func (p *ModuleResourcePolicies) Resolver() application.ResourcePolicyResolver {
+	if p == nil {
+		return nil
+	}
+	return p.resolver
+}
+
+type moduleResourcePolicyResolver struct {
+	registry                *resourcepolicy.Registry
+	providerCodesByRef      map[string][]string
+	sourceEndpointRefsByRef map[string][]string
+}
+
+// Resolve creates a Run-time immutable snapshot from the exact assembled inventory.
+// An absent inventory is not treated as an empty one: it is an undeclared policy.
+func (r *moduleResourcePolicyResolver) Resolve(ctx context.Context, ref string) (resourcepolicy.Snapshot, error) {
+	if r == nil || r.registry == nil || ctx == nil {
+		return resourcepolicy.Snapshot{}, errors.New("Researchflow module ResourcePolicy resolver is unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return resourcepolicy.Snapshot{}, err
+	}
+	if refs, exists := r.sourceEndpointRefsByRef[ref]; exists {
+		return r.registry.ResolveSourceEndpoints(ref, append([]string(nil), refs...))
+	}
+	codes, exists := r.providerCodesByRef[ref]
+	if !exists {
+		return resourcepolicy.Snapshot{}, fmt.Errorf("%w: %s", resourcepolicy.ErrPolicyNotFound, ref)
+	}
+	return r.registry.Resolve(ref, append([]string(nil), codes...))
+}
+
+// BuildModuleResourcePolicies validates declarations and aggregates their
+// ResourcePolicy inventories without exposing module-specific policy assembly to Server.
+func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (*ModuleResourcePolicies, error) {
+	registry, err := resourcepolicy.NewRegistry()
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow ResourcePolicy Registry: %w", err)
+	}
+	providers := make(map[string][]string)
+	sources := make(map[string][]string)
+	for _, declaration := range declarations {
+		if err := declaration.Validate(); err != nil {
+			return nil, fmt.Errorf("validate %s module capabilities: %w", declaration.ModuleCode, err)
+		}
+		for _, inventory := range declaration.ResourceInventories {
+			switch inventory.Kind {
+			case stageport.ResourceInventoryProviderCodes:
+				if _, exists := providers[inventory.PolicyRef]; exists {
+					return nil, fmt.Errorf("multiple modules declare Provider inventory for ResourcePolicy %q", inventory.PolicyRef)
+				}
+				providers[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
+			case stageport.ResourceInventorySourceEndpointRefs:
+				if _, exists := sources[inventory.PolicyRef]; exists {
+					return nil, fmt.Errorf("multiple modules declare Source/Endpoint inventory for ResourcePolicy %q", inventory.PolicyRef)
+				}
+				sources[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
+			default:
+				return nil, fmt.Errorf("module %q declares unsupported ResourceInventory kind %q", declaration.ModuleCode, inventory.Kind)
+			}
+		}
+	}
+	resolver := &moduleResourcePolicyResolver{
+		registry: registry, providerCodesByRef: providers, sourceEndpointRefsByRef: sources,
+	}
+	return &ModuleResourcePolicies{registry: registry, resolver: resolver}, nil
 }

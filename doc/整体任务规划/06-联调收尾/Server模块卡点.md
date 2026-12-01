@@ -103,3 +103,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 已改用 Researchflow Bootstrap 的通用模块能力投影构建 News/Quant Output Registries 和 Stage Executor Dispatcher。
 - Server 仍持有逐 Stage 模板组合字段（quantStage/quantFactorStage/quantTrendStage/quantRiskStage），并逐个调用模板 Builder；ResourcePolicy Registry/Inventory 聚合仍在 Server。此处仍存在业务 Stage 知识，不能标记 Server 组合根收敛完成。
 - 下一步继续把模板集合和 ResourcePolicy 聚合移入 Researchflow Bootstrap，再清理 Server 四类 Stage 模板视图与 wrapper。未运行 Go 验证。
+
+### 2026-12-01 ResourcePolicy 组合归属更新
+
+- `researchflow_execution_composition.go` 不再直接创建 Policy Registry、手动聚合 News/Quant Provider/Source inventories，也不再实现 `configuredResourcePolicyResolver`。
+- ResourcePolicy definitions、inventory 合并与 Run snapshot resolver 现由 Researchflow Bootstrap 基于模块声明统一构建。
+- Server 暂时仍提取 News Feed Source refs 以判断 Feed 模板是否启用，并仍负责模板逐项构造；这属于下一组模板能力迁移，不标记 ARCH-001 关闭。
+- Go 验证尚未执行。

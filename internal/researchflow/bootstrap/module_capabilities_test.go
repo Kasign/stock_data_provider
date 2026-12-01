@@ -3,7 +3,11 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
+
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -104,5 +108,85 @@ func TestBuildModuleCapabilityProjectionsFailClosedOnInvalidDeclaration(t *testi
 	}
 	if _, err := BuildModuleStageExecutorDispatcher(invalid); err == nil {
 		t.Fatal("invalid empty module declaration was accepted for Dispatcher construction")
+	}
+}
+
+
+func TestBuildModuleResourcePoliciesAggregatesDeclaredInventories(t *testing.T) {
+	news := capabilityTestModule("news", "news.search", "news.feed")
+	news.Stages[0].ResourcePolicyRefs = []string{stageport.NewsSearchConfiguredProvidersRef}
+	news.Stages[1].ResourcePolicyRefs = []string{stageport.NewsFeedConfiguredSourcesRef}
+	news.ResourceInventories = []stageport.ResourceInventory{
+		{PolicyRef: stageport.NewsSearchConfiguredProvidersRef, Kind: stageport.ResourceInventoryProviderCodes, Values: []string{"bocha", "tavily"}},
+		{PolicyRef: stageport.NewsFeedConfiguredSourcesRef, Kind: stageport.ResourceInventorySourceEndpointRefs, Values: []string{"source/endpoint@" + strings.Repeat("a", 64)}},
+	}
+	quant := capabilityTestModule("quant", "quant.sma20")
+	quant.Stages[0].ResourcePolicyRefs = []string{stageport.QuantDailyBarsProvidersRef}
+	quant.ResourceInventories = []stageport.ResourceInventory{
+		{PolicyRef: stageport.QuantDailyBarsProvidersRef, Kind: stageport.ResourceInventoryProviderCodes, Values: []string{"eastmoney"}},
+	}
+	policies, err := BuildModuleResourcePolicies(news, quant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	providers, err := policies.Resolver().Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(providers.AllowedProviderCodes) != 2 || providers.AllowedProviderCodes[0] != "bocha" || providers.AllowedProviderCodes[1] != "tavily" {
+		t.Fatalf("News provider snapshot = %#v", providers)
+	}
+	feed, err := policies.Resolver().Resolve(context.Background(), stageport.NewsFeedConfiguredSourcesRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(feed.AllowedSourceEndpointRefs) != 1 {
+		t.Fatalf("News Feed source snapshot = %#v", feed)
+	}
+	quantSnapshot, err := policies.Resolver().Resolve(context.Background(), stageport.QuantDailyBarsProvidersRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(quantSnapshot.AllowedProviderCodes) != 1 || quantSnapshot.AllowedProviderCodes[0] != "eastmoney" {
+		t.Fatalf("Quant provider snapshot = %#v", quantSnapshot)
+	}
+	if err := policies.Registry().ValidateSnapshot(quantSnapshot); err != nil {
+		t.Fatalf("validate Quant snapshot: %v", err)
+	}
+}
+
+func TestBuildModuleResourcePoliciesRejectsDuplicatePolicyOwnership(t *testing.T) {
+	first := capabilityTestModule("first", "first.stage")
+	first.Stages[0].ResourcePolicyRefs = []string{stageport.QuantDailyBarsProvidersRef}
+	first.ResourceInventories = []stageport.ResourceInventory{{
+		PolicyRef: stageport.QuantDailyBarsProvidersRef, Kind: stageport.ResourceInventoryProviderCodes, Values: []string{"eastmoney"},
+	}}
+	second := capabilityTestModule("second", "second.stage")
+	second.Stages[0].ResourcePolicyRefs = []string{stageport.QuantDailyBarsProvidersRef}
+	second.ResourceInventories = []stageport.ResourceInventory{{
+		PolicyRef: stageport.QuantDailyBarsProvidersRef, Kind: stageport.ResourceInventoryProviderCodes, Values: []string{"eastmoney"},
+	}}
+	if _, err := BuildModuleResourcePolicies(first, second); err == nil {
+		t.Fatal("duplicate ResourcePolicy ownership was accepted")
+	}
+}
+
+func TestModuleResourcePolicyResolverRejectsUndeclaredInventoryAndHonorsContext(t *testing.T) {
+	module := capabilityTestModule("quant", "quant.sma20")
+	module.Stages[0].ResourcePolicyRefs = []string{stageport.QuantDailyBarsProvidersRef}
+	module.ResourceInventories = []stageport.ResourceInventory{{
+		PolicyRef: stageport.QuantDailyBarsProvidersRef, Kind: stageport.ResourceInventoryProviderCodes, Values: []string{"eastmoney"},
+	}}
+	policies, err := BuildModuleResourcePolicies(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := policies.Resolver().Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef); !errors.Is(err, resourcepolicy.ErrPolicyNotFound) {
+		t.Fatalf("undeclared policy error = %v, want ErrPolicyNotFound", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := policies.Resolver().Resolve(ctx, stageport.QuantDailyBarsProvidersRef); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled context error = %v, want context.Canceled", err)
 	}
 }

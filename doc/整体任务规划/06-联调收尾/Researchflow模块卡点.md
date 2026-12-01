@@ -43,3 +43,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 参数契约测试已迁入 Researchflow Bootstrap，并继续校验模块文档 Schema 与 Golden 一致性。
 - 尚未完成：具体 WorkflowTemplate DAG builder、Retry/Propagation/Output Registry 绑定仍分散在 Server 的 News/Quant Stage Composition。Server Root 应只提供实际 Stage/Registry/Resource 能力并发布，不应长期持有模板业务定义。
 - 本次迁移未执行 Go 测试、Vet、Race 和 CI，不能标记为验收通过。
+
+### ResourcePolicy inventory 聚合迁移
+
+- Researchflow Bootstrap 新增模块 ResourcePolicy 投影入口，聚合并校验模块声明的 Provider Code、Source/Endpoint refs，创建唯一 Registry/Resolver。
+- Server 的手工 inventory map 与 `configuredResourcePolicyResolver` 已删除；Run ResourcePolicy snapshot 仍由原有 Registry 规则生成，未放宽空资源、未声明 Policy 或无效引用的 fail-closed 行为。
+- 模板集合仍由 Server 逐项调用 Builder；后续继续迁移。
+- 本轮 Go 验证尚未运行。
