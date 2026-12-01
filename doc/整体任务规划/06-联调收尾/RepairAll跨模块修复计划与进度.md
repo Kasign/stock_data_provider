@@ -731,3 +731,11 @@
 - News 继续拥有 ProviderSet、Search/Feed Application Adapter 和 Feed Source 规则；Server 只负责创建这些模块能力并注入 Researchflow，不再维护 News Stage 的执行映射规则。
 - Server 侧保留的包装仅做执行器转发及 Root 组合诊断，不含业务规则。既有 News Stage 测试更新为通过 Researchflow 执行适配器验证行为。
 - 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。
+
+
+### 2026-12-01 Quant Stage 消费适配归属收敛
+
+- 将 Quant SMA20/Factor/Trend/Risk 的 Researchflow Stage Executor 实现及 Quant Input Inapplicable ReasonCode 投影迁入 `internal/researchflow/execution`。
+- Researchflow 现在负责参数解码、ResourcePolicy 快照校验、Data 授权错误分类、Quant 输入适用性错误映射、Attempt/Stage 状态映射和 Stage Output 投影。
+- Server 只负责 Data→Quant Adapter、Quant Bootstrap Stage Adapter 和 Risk Decision ID 的跨模块 Root 装配；Server 原文件保留薄转发包装，现有测试仍通过这些包装验证执行行为。
+- Quant Output Registry 与 Workflow Template 定义仍未迁移，列为下一步整改。尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。

@@ -1,26 +1,24 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
+
 
 // Quant Risk Stage 的 Server 组合（执行清单 1.4 / QNT-010）。
 //
@@ -210,112 +208,15 @@ func buildQuantRiskWorkflowTemplate(
 	return value, nil
 }
 
-type quantRiskStageParameters struct {
-	Symbol    string `json:"symbol"`
-	TradeDate string `json:"trade_date"`
-}
 
-type quantRiskStageAdapter interface {
-	Execute(context.Context, quantstage.RiskRequest) (quantstage.RiskOutput, quantstage.RiskQualitySummary, error)
-}
+type quantRiskStageAdapter = researchflowexecution.RiskStageAdapter
 
-type quantRiskStageExecutor struct {
-	adapter quantRiskStageAdapter
-}
+type quantRiskStageExecutor struct{ adapter quantRiskStageAdapter }
 
-func (executor quantRiskStageExecutor) ExecuteStage(
-	ctx context.Context,
-	request researchflowapplication.StageExecutionRequest,
-) (researchflowapplication.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.RiskStageCode {
-		return researchflowapplication.StageExecutionResult{}, errors.New("Quant Risk Stage Executor is unavailable")
-	}
-	var parameters quantRiskStageParameters
-	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
-	}
-	// 参数 Schema 在创建 Run 时已校验过，但执行期仍要自己把关：
-	// 空 symbol/trade_date 会让 Data 用空值去查 PIT，属于必须前置拦掉的错配。
-	if parameters.Symbol == "" || parameters.TradeDate == "" {
-		return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
-	}
-	output, quality, err := executor.adapter.Execute(ctx, quantstage.RiskRequest{
-		Symbol: parameters.Symbol, TradeDate: parameters.TradeDate, SystemAsOf: request.SystemAsOf,
-	})
+func (executor quantRiskStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+	next, err := researchflowexecution.NewQuantRiskStageExecutor(executor.adapter)
 	if err != nil {
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptTimedOut,
-				StageStatus:   researchflowdomain.StageTimedOut,
-				ReasonCodes:   []string{"quant_risk_deadline_exceeded"},
-			}, nil
-		case errors.Is(err, context.Canceled):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptCancelled,
-				StageStatus:   researchflowdomain.StageCancelled,
-				ReasonCodes:   []string{"quant_risk_cancelled"},
-			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantRiskStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantRiskStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantRiskStage("data_authorization_reference_invalid"), nil
-		case errors.Is(err, quantstage.ErrInvalidRiskStageRequest),
-			errors.Is(err, quantapplication.ErrInvalidCreateRiskRequest):
-			return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
-		case errors.Is(err, quantapplication.ErrInvalidRiskSnapshot),
-			errors.Is(err, quantapplication.ErrInvalidTradingFactsSnapshot),
-			errors.Is(err, quantapplication.ErrInvalidOrderBookFactsSnapshot):
-			return failedQuantRiskStage("quant_risk_invalid_facts_snapshot"), nil
-		default:
-			return failedQuantRiskStage("quant_risk_execution_failed"), nil
-		}
+		return researchflowapplication.StageExecutionResult{}, err
 	}
-	// 规则执行失败（unknown）不是"评估完成"：不产出可读的 Stage Output，
-	// 否则下游会把 failed 的决策当成一次正常评估结果。
-	if output.Status != risk.DecisionPass && output.Status != risk.DecisionReject {
-		return failedQuantRiskStage("quant_risk_decision_unknown"), nil
-	}
-	payload, err := json.Marshal(output)
-	if err != nil {
-		return failedQuantRiskStage("quant_risk_output_encoding_failed"), nil
-	}
-	qualityJSON, err := json.Marshal(quality)
-	if err != nil {
-		return failedQuantRiskStage("quant_risk_quality_encoding_failed"), nil
-	}
-	providerResult := &stageoutput.ProviderResult{
-		OutputType:     quantstage.RiskOutputType,
-		SchemaVersion:  quantstage.RiskSchemaVersion,
-		Payload:        payload,
-		QualitySummary: qualityJSON,
-		DiagnosticRefs: []string{},
-	}
-	if quality.QualityStatus == "degraded" {
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptDegraded,
-			StageStatus:    researchflowdomain.StageDegraded,
-			ProviderResult: providerResult,
-			ReasonCodes:    []string{"quant_risk_degraded_facts"},
-		}, nil
-	}
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus:  researchflowdomain.AttemptSucceeded,
-		StageStatus:    researchflowdomain.StageSucceeded,
-		ProviderResult: providerResult,
-	}, nil
+	return next.ExecuteStage(ctx, request)
 }
-
-func failedQuantRiskStage(reasonCode string) researchflowapplication.StageExecutionResult {
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus:   researchflowdomain.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
-}
-
-var _ researchflowapplication.StageExecutor = quantRiskStageExecutor{}

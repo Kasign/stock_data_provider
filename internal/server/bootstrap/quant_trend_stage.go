@@ -1,24 +1,24 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
+
 
 // Quant Trend Stage 的 Server 组合。
 //
@@ -169,112 +169,15 @@ func buildQuantTrendWorkflowTemplate(
 	return value, nil
 }
 
-type quantTrendStageParameters struct {
-	Symbol    string `json:"symbol"`
-	StartDate string `json:"start_date"`
-	EndDate   string `json:"end_date"`
-	Limit     int    `json:"limit"`
-}
 
-type quantTrendStageAdapter interface {
-	Execute(context.Context, quantstage.TrendRequest) (quantstage.TrendOutput, quantstage.TrendQualitySummary, error)
-}
+type quantTrendStageAdapter = researchflowexecution.TrendStageAdapter
 
-type quantTrendStageExecutor struct {
-	adapter quantTrendStageAdapter
-}
+type quantTrendStageExecutor struct{ adapter quantTrendStageAdapter }
 
-func (executor quantTrendStageExecutor) ExecuteStage(
-	ctx context.Context,
-	request researchflowapplication.StageExecutionRequest,
-) (researchflowapplication.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.TrendStageCode {
-		return researchflowapplication.StageExecutionResult{}, errors.New("Quant Trend Stage Executor is unavailable")
-	}
-	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
+func (executor quantTrendStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+	next, err := researchflowexecution.NewQuantTrendStageExecutor(executor.adapter)
 	if err != nil {
-		return failedQuantTrendStage("quant_resource_policy_invalid"), nil
+		return researchflowapplication.StageExecutionResult{}, err
 	}
-	var parameters quantTrendStageParameters
-	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
-	}
-	output, quality, err := executor.adapter.Execute(ctx, quantstage.TrendRequest{
-		Symbol:    parameters.Symbol,
-		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
-		Limit: parameters.Limit, SystemAsOf: request.SystemAsOf, AllowedProviderCodes: providers,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptTimedOut,
-				StageStatus:   researchflowdomain.StageTimedOut,
-				ReasonCodes:   []string{"quant_trend_deadline_exceeded"},
-			}, nil
-		case errors.Is(err, context.Canceled):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptCancelled,
-				StageStatus:   researchflowdomain.StageCancelled,
-				ReasonCodes:   []string{"quant_trend_cancelled"},
-			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantTrendStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantTrendStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantTrendStage("data_authorization_reference_invalid"), nil
-		case errors.Is(err, quantstage.ErrInvalidTrendStageRequest):
-			return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
-		default:
-			if reasonCode, ok := quantInputInapplicableReasonCode("quant_trend_", err); ok {
-				return failedQuantTrendStage(reasonCode), nil
-			}
-			return failedQuantTrendStage("quant_trend_execution_failed"), nil
-		}
-	}
-	payload, err := json.Marshal(output)
-	if err != nil {
-		return failedQuantTrendStage("quant_trend_output_encoding_failed"), nil
-	}
-	qualityJSON, err := json.Marshal(quality)
-	if err != nil {
-		return failedQuantTrendStage("quant_trend_quality_encoding_failed"), nil
-	}
-	providerResult := &stageoutput.ProviderResult{
-		OutputType:     quantstage.TrendOutputType,
-		SchemaVersion:  quantstage.TrendSchemaVersion,
-		Payload:        payload,
-		QualitySummary: qualityJSON,
-		DiagnosticRefs: []string{},
-	}
-	switch output.ResultStatus {
-	case "completed":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptSucceeded,
-			StageStatus:    researchflowdomain.StageSucceeded,
-			ProviderResult: providerResult,
-		}, nil
-	case "insufficient_data":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptDegraded,
-			StageStatus:    researchflowdomain.StageDegraded,
-			ProviderResult: providerResult,
-			ReasonCodes:    []string{"quant_trend_insufficient_data"},
-		}, nil
-	default:
-		return failedQuantTrendStage("quant_trend_result_status_invalid"), nil
-	}
+	return next.ExecuteStage(ctx, request)
 }
-
-func failedQuantTrendStage(reasonCode string) researchflowapplication.StageExecutionResult {
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus:   researchflowdomain.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
-}
-
-var _ researchflowapplication.StageExecutor = quantTrendStageExecutor{}

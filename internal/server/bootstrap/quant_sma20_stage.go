@@ -1,25 +1,24 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
+
 
 const (
 	quantSMA20StageOutputRegistryVersion = "1.1.0"
@@ -163,131 +162,25 @@ func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies
 	return value, nil
 }
 
-type quantSMA20StageParameters struct {
-	Symbol    string `json:"symbol"`
-	StartDate string `json:"start_date"`
-	EndDate   string `json:"end_date"`
-	Limit     int    `json:"limit"`
-}
 
-type quantSMA20StageAdapter interface {
-	Execute(context.Context, quantstage.SMA20Request) (quantstage.SMA20Output, quantstage.SMA20QualitySummary, error)
-}
+type quantSMA20StageAdapter = researchflowexecution.SMA20StageAdapter
 
-type quantSMA20StageExecutor struct {
-	adapter quantSMA20StageAdapter
-}
+type quantSMA20StageExecutor struct{ adapter quantSMA20StageAdapter }
 
 func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.SMA20StageCode {
-		return researchflowapplication.StageExecutionResult{}, errors.New("Quant SMA20 Stage Executor is unavailable")
-	}
-	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
+	next, err := researchflowexecution.NewQuantSMA20StageExecutor(executor.adapter)
 	if err != nil {
-		return failedQuantSMA20Stage("quant_resource_policy_invalid"), nil
+		return researchflowapplication.StageExecutionResult{}, err
 	}
-	var parameters quantSMA20StageParameters
-	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantSMA20Stage("quant_sma20_invalid_parameters"), nil
-	}
-	output, quality, err := executor.adapter.Execute(ctx, quantstage.SMA20Request{
-		Symbol: parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
-		Limit: parameters.Limit, SystemAsOf: request.SystemAsOf, AllowedProviderCodes: providers,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptTimedOut,
-				StageStatus:   researchflowdomain.StageTimedOut,
-				ReasonCodes:   []string{"quant_sma20_deadline_exceeded"},
-			}, nil
-		case errors.Is(err, context.Canceled):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptCancelled,
-				StageStatus:   researchflowdomain.StageCancelled,
-				ReasonCodes:   []string{"quant_sma20_cancelled"},
-			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantSMA20Stage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantSMA20Stage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantSMA20Stage("data_authorization_reference_invalid"), nil
-		default:
-			if reasonCode, ok := quantInputInapplicableReasonCode("quant_sma20_", err); ok {
-				return failedQuantSMA20Stage(reasonCode), nil
-			}
-			return failedQuantSMA20Stage("quant_sma20_execution_failed"), nil
-		}
-	}
-	payload, err := json.Marshal(output)
-	if err != nil {
-		return failedQuantSMA20Stage("quant_sma20_output_encoding_failed"), nil
-	}
-	qualityJSON, err := json.Marshal(quality)
-	if err != nil {
-		return failedQuantSMA20Stage("quant_sma20_quality_encoding_failed"), nil
-	}
-	providerResult := &stageoutput.ProviderResult{
-		OutputType:     quantstage.SMA20OutputType,
-		SchemaVersion:  quantstage.SMA20SchemaVersion,
-		Payload:        payload,
-		QualitySummary: qualityJSON,
-		DiagnosticRefs: []string{},
-	}
-	switch output.MetricStatus {
-	case "available":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptSucceeded,
-			StageStatus:    researchflowdomain.StageSucceeded,
-			ProviderResult: providerResult,
-		}, nil
-	case "insufficient_data":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptDegraded,
-			StageStatus:    researchflowdomain.StageDegraded,
-			ProviderResult: providerResult,
-			ReasonCodes:    []string{"quant_sma20_insufficient_data"},
-		}, nil
-	default:
-		return failedQuantSMA20Stage("quant_sma20_result_status_invalid"), nil
-	}
+	return next.ExecuteStage(ctx, request)
 }
 
 func resolveQuantDailyBarsProviders(snapshot resourcepolicy.Snapshot) ([]string, error) {
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		return nil, err
-	}
-	if snapshot.PolicyRef != resourcepolicy.QuantDailyBarsProvidersRef {
-		return nil, fmt.Errorf("unexpected Quant ResourcePolicy ref %q", snapshot.PolicyRef)
-	}
-	if err := registry.ValidateSnapshot(snapshot); err != nil {
-		return nil, err
-	}
-	if len(snapshot.AllowedProviderCodes) != 1 || snapshot.AllowedProviderCodes[0] != quantstage.SMA20ProviderCode {
-		return nil, resourcepolicy.ErrInvalidInventory
-	}
-	return append([]string(nil), snapshot.AllowedProviderCodes...), nil
-}
-
-func failedQuantSMA20Stage(reasonCode string) researchflowapplication.StageExecutionResult {
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus:   researchflowdomain.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
+	return researchflowexecution.ResolveQuantDailyBarsProviders(snapshot)
 }
 
 func ensureQuantJSONEOF(decoder *json.Decoder) error {
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		return errors.New("Quant SMA20 parameters contain trailing JSON")
-	}
-	return nil
+	return researchflowexecution.EnsureQuantJSONEOF(decoder)
 }
 
 func containsQuantProviderCode(values []string, expected string) bool {
@@ -298,5 +191,3 @@ func containsQuantProviderCode(values []string, expected string) bool {
 	}
 	return false
 }
-
-var _ researchflowapplication.StageExecutor = quantSMA20StageExecutor{}

@@ -1,24 +1,24 @@
 package bootstrap
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
+
 
 // Quant Factor Stage 的 Server 组合。
 //
@@ -170,113 +170,15 @@ func buildQuantFactorWorkflowTemplate(
 	return value, nil
 }
 
-type quantFactorStageParameters struct {
-	FactorCode string `json:"factor_code"`
-	Symbol     string `json:"symbol"`
-	StartDate  string `json:"start_date"`
-	EndDate    string `json:"end_date"`
-	Limit      int    `json:"limit"`
-}
 
-type quantFactorStageAdapter interface {
-	Execute(context.Context, quantstage.FactorRequest) (quantstage.FactorOutput, quantstage.FactorQualitySummary, error)
-}
+type quantFactorStageAdapter = researchflowexecution.FactorStageAdapter
 
-type quantFactorStageExecutor struct {
-	adapter quantFactorStageAdapter
-}
+type quantFactorStageExecutor struct{ adapter quantFactorStageAdapter }
 
-func (executor quantFactorStageExecutor) ExecuteStage(
-	ctx context.Context,
-	request researchflowapplication.StageExecutionRequest,
-) (researchflowapplication.StageExecutionResult, error) {
-	if executor.adapter == nil || ctx == nil || request.Stage.Code != quantstage.FactorStageCode {
-		return researchflowapplication.StageExecutionResult{}, errors.New("Quant Factor Stage Executor is unavailable")
-	}
-	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
+func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+	next, err := researchflowexecution.NewQuantFactorStageExecutor(executor.adapter)
 	if err != nil {
-		return failedQuantFactorStage("quant_resource_policy_invalid"), nil
+		return researchflowapplication.StageExecutionResult{}, err
 	}
-	var parameters quantFactorStageParameters
-	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
-	}
-	output, quality, err := executor.adapter.Execute(ctx, quantstage.FactorRequest{
-		FactorCode: parameters.FactorCode,
-		Symbol:     parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
-		Limit: parameters.Limit, SystemAsOf: request.SystemAsOf, AllowedProviderCodes: providers,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptTimedOut,
-				StageStatus:   researchflowdomain.StageTimedOut,
-				ReasonCodes:   []string{"quant_factor_deadline_exceeded"},
-			}, nil
-		case errors.Is(err, context.Canceled):
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus: researchflowdomain.AttemptCancelled,
-				StageStatus:   researchflowdomain.StageCancelled,
-				ReasonCodes:   []string{"quant_factor_cancelled"},
-			}, nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationDenied):
-			return failedQuantFactorStage("data_authorization_denied"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationUnavailable):
-			return failedQuantFactorStage("data_authorization_unavailable"), nil
-		case errors.Is(err, marketdataapplication.ErrDataAuthorizationInvalid):
-			return failedQuantFactorStage("data_authorization_reference_invalid"), nil
-		case errors.Is(err, quantstage.ErrInvalidFactorStageRequest):
-			return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
-		default:
-			if reasonCode, ok := quantInputInapplicableReasonCode("quant_factor_", err); ok {
-				return failedQuantFactorStage(reasonCode), nil
-			}
-			return failedQuantFactorStage("quant_factor_execution_failed"), nil
-		}
-	}
-	payload, err := json.Marshal(output)
-	if err != nil {
-		return failedQuantFactorStage("quant_factor_output_encoding_failed"), nil
-	}
-	qualityJSON, err := json.Marshal(quality)
-	if err != nil {
-		return failedQuantFactorStage("quant_factor_quality_encoding_failed"), nil
-	}
-	providerResult := &stageoutput.ProviderResult{
-		OutputType:     quantstage.FactorOutputType,
-		SchemaVersion:  quantstage.FactorSchemaVersion,
-		Payload:        payload,
-		QualitySummary: qualityJSON,
-		DiagnosticRefs: []string{},
-	}
-	switch output.MetricStatus {
-	case "available":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptSucceeded,
-			StageStatus:    researchflowdomain.StageSucceeded,
-			ProviderResult: providerResult,
-		}, nil
-	case "insufficient_data":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptDegraded,
-			StageStatus:    researchflowdomain.StageDegraded,
-			ProviderResult: providerResult,
-			ReasonCodes:    []string{"quant_factor_insufficient_data"},
-		}, nil
-	default:
-		return failedQuantFactorStage("quant_factor_result_status_invalid"), nil
-	}
+	return next.ExecuteStage(ctx, request)
 }
-
-func failedQuantFactorStage(reasonCode string) researchflowapplication.StageExecutionResult {
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus:   researchflowdomain.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
-}
-
-var _ researchflowapplication.StageExecutor = quantFactorStageExecutor{}
