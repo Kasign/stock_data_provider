@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -10,12 +9,9 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 // Quant Risk Stage 的 Server 组合（执行清单 1.4 / QNT-010）。
@@ -28,10 +24,11 @@ import (
 // 本轮刻意**不**声明 hard_risk 门禁类型：组合根的 HardRiskGateRegistry 仍为 nil，
 // 且 hard_risk 会进入 Run 终态判定，而当前决策恒 reject，声明它会让所有含此 Stage 的
 // Run 必然失败。门禁类型与 Run 生命周期的绑定属独立治理动作。
+// 模板身份常量指向 researchflow/bootstrap 的权威定义。
 const (
-	quantRiskWorkflowTemplateRef     = "quant.risk"
-	quantRiskWorkflowTemplateVersion = "1.0.0"
-	quantRiskRetryPolicyRef          = "quant.risk.retry@1.0.0"
+	quantRiskWorkflowTemplateRef     = researchflowbootstrap.QuantRiskWorkflowTemplateRef
+	quantRiskWorkflowTemplateVersion = researchflowbootstrap.QuantRiskWorkflowTemplateVersion
+	quantRiskRetryPolicyRef          = researchflowbootstrap.QuantRiskRetryPolicyRef
 
 	// quantRiskDecisionPurpose 是决策身份的引用用途前缀。
 	quantRiskDecisionPurpose = "risk_decision"
@@ -41,9 +38,9 @@ type quantRiskStageComposition struct {
 	adapter          *quantstagecontract.RiskAdapter
 	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
-	registry         *stageoutput.Registry
-	parameterSchemas *parameterschema.Validator
-	applicability    template.ApplicabilityEvaluator
+	registry         *researchflowbootstrap.StageOutputRegistry
+	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
+	applicability    researchflowbootstrap.ApplicabilityEvaluator
 }
 
 func newQuantRiskStageComposition(
@@ -110,83 +107,23 @@ func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, erro
 	return ids.generator.NewRef(ctx, quantRiskDecisionPurpose)
 }
 
+// Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
 func buildQuantRiskWorkflowTemplate(
 	stage *quantRiskStageComposition,
-	policies *resourcepolicy.Registry,
-) (template.WorkflowTemplate, error) {
-	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant Risk template prerequisites are incomplete")
-	}
-	if stage.registry.Version() != quantbootstrap.RiskStageOutputRegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant Risk Output Registry version mismatch: %q", stage.registry.Version())
-	}
-	// 交易事实来自 Data PIT，不消费 Provider；这里仍解析同一份资源策略，
-	// 只是为了让模板的 ResourcePolicyRef 可解析，执行期不再校验 Provider 清单。
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.QuantProviderCode}); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
-	}
-	parameters := json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
-	schemaSnapshot, err := stage.parameterSchemas.Validate(context.Background(), quantRiskParameterSchemaRef, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Risk parameter Schema: %w", err)
-	}
-	if schemaSnapshot.Ref != quantRiskParameterSchemaRef ||
-		schemaSnapshot.Version != quantRiskParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
-		return template.WorkflowTemplate{}, errors.New("Quant Risk parameter Schema returned an inconsistent immutable snapshot")
-	}
-	applicable, reason, err := stage.applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
-	}, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Risk applicability rule: %w", err)
-	}
-	if !applicable || reason != "" {
-		return template.WorkflowTemplate{}, errors.New("Quant Risk applicability preflight did not accept the validated parameters")
-	}
-	entry, ok := stage.registry.Entry(quantbootstrap.QuantRiskStageCode, quantbootstrap.RiskOutputType, quantbootstrap.RiskSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
-		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant Risk Output Registry entry does not match its Stage contract")
-	}
-	value := template.WorkflowTemplate{
-		Ref:                   quantRiskWorkflowTemplateRef,
-		Version:               quantRiskWorkflowTemplateVersion,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantRiskParameterSchemaRef,
-		OutputRegistryVersion: stage.registry.Version(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
-		Stages: []template.StageDefinition{{
-			Code:         quantbootstrap.QuantRiskStageCode,
-			Required:     true,
-			Dependencies: []string{},
-			Priority:     0,
-			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantRiskApplicabilityRuleRef,
-				RuleVersion: quantRiskApplicabilityVersion,
-			},
-			Retry: template.RetryPolicy{
-				Ref:                  quantRiskRetryPolicyRef,
-				MaxAttempts:          1,
-				RetryableReasonCodes: []string{},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-				AttemptTimeoutMS:     60000,
-			},
-			// 拒绝不是 Stage 失败：评估完成即成功，结论由 payload 的 status 承载。
-			Propagation: template.PropagationPolicy{
-				OnDegraded: researchflowdomain.PropagateAccept,
-				OnSkipped:  researchflowdomain.PropagateFail,
-				OnFailed:   researchflowdomain.PropagateFail,
-				OnTimedOut: researchflowdomain.PropagateFail,
-				OnBlocked:  researchflowdomain.PropagateFail,
-			},
-		}},
-	}
-	if err := template.Validate(value, nil); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate frozen Quant Risk workflow template: %w", err)
-	}
-	return value, nil
+	policies *researchflowbootstrap.ResourcePolicyStore,
+) (researchflowbootstrap.WorkflowTemplate, error) {
+	return researchflowbootstrap.BuildQuantRiskWorkflowTemplate(
+		stage.registry, policies, stage.parameterSchemas, stage.applicability,
+		researchflowbootstrap.QuantStageTemplateIdentity{
+			RegistryVersion:         quantbootstrap.RiskStageOutputRegistryVersion,
+			StageCode:               quantbootstrap.QuantRiskStageCode,
+			OutputType:              quantbootstrap.RiskOutputType,
+			SchemaVersion:           quantbootstrap.RiskSchemaVersion,
+			PayloadSchemaRef:        quantbootstrap.RiskPayloadSchemaRef,
+			QualitySummarySchemaRef: quantbootstrap.RiskQualitySchemaRef,
+			ProviderCode:            quantbootstrap.QuantProviderCode,
+		},
+	)
 }
 
 type quantRiskStageAdapter = quantbootstrap.RiskStageAdapter

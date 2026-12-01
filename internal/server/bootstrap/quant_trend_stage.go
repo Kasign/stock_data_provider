@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -10,31 +9,29 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 // Quant Trend Stage 的 Server 组合。
 //
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
 // 因此这里使用与 News(1.0.0/1.2.0)、SMA20(1.1.0)、Factor(1.3.0) 不同的独立版本。
+// 模板身份常量指向 researchflow/bootstrap 的权威定义。
 const (
-	quantTrendWorkflowTemplateRef     = "quant.trend"
-	quantTrendWorkflowTemplateVersion = "1.0.0"
-	quantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
+	quantTrendWorkflowTemplateRef     = researchflowbootstrap.QuantTrendWorkflowTemplateRef
+	quantTrendWorkflowTemplateVersion = researchflowbootstrap.QuantTrendWorkflowTemplateVersion
+	quantTrendRetryPolicyRef          = researchflowbootstrap.QuantTrendRetryPolicyRef
 )
 
 type quantTrendStageComposition struct {
 	adapter          *quantstagecontract.TrendAdapter
 	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
-	registry         *stageoutput.Registry
-	parameterSchemas *parameterschema.Validator
-	applicability    template.ApplicabilityEvaluator
+	registry         *researchflowbootstrap.StageOutputRegistry
+	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
+	applicability    researchflowbootstrap.ApplicabilityEvaluator
 	providerCodes    []string
 }
 
@@ -73,81 +70,23 @@ func newQuantTrendStageComposition(
 	}, nil
 }
 
+// Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
 func buildQuantTrendWorkflowTemplate(
 	stage *quantTrendStageComposition,
-	policies *resourcepolicy.Registry,
-) (template.WorkflowTemplate, error) {
-	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant Trend template prerequisites are incomplete")
-	}
-	if stage.registry.Version() != quantbootstrap.TrendStageOutputRegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry version mismatch: %q", stage.registry.Version())
-	}
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.QuantProviderCode}); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
-	}
-	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
-	schemaSnapshot, err := stage.parameterSchemas.Validate(context.Background(), quantTrendParameterSchemaRef, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Trend parameter Schema: %w", err)
-	}
-	if schemaSnapshot.Ref != quantTrendParameterSchemaRef ||
-		schemaSnapshot.Version != quantTrendParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
-		return template.WorkflowTemplate{}, errors.New("Quant Trend parameter Schema returned an inconsistent immutable snapshot")
-	}
-	applicable, reason, err := stage.applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
-	}, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Trend applicability rule: %w", err)
-	}
-	if !applicable || reason != "" {
-		return template.WorkflowTemplate{}, errors.New("Quant Trend applicability preflight did not accept the validated parameters")
-	}
-	entry, ok := stage.registry.Entry(quantbootstrap.QuantTrendStageCode, quantbootstrap.TrendOutputType, quantbootstrap.TrendSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantbootstrap.TrendPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantbootstrap.TrendQualitySchemaRef ||
-		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant Trend Output Registry entry does not match its Stage contract")
-	}
-	propagation := template.PropagationPolicy{
-		OnDegraded: researchflowdomain.PropagateAccept,
-		OnSkipped:  researchflowdomain.PropagateFail,
-		OnFailed:   researchflowdomain.PropagateFail,
-		OnTimedOut: researchflowdomain.PropagateFail,
-		OnBlocked:  researchflowdomain.PropagateFail,
-	}
-	value := template.WorkflowTemplate{
-		Ref:                   quantTrendWorkflowTemplateRef,
-		Version:               quantTrendWorkflowTemplateVersion,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantTrendParameterSchemaRef,
-		OutputRegistryVersion: stage.registry.Version(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
-		Stages: []template.StageDefinition{{
-			Code:         quantbootstrap.QuantTrendStageCode,
-			Required:     true,
-			Dependencies: []string{},
-			Priority:     0,
-			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantTrendApplicabilityRuleRef,
-				RuleVersion: quantTrendApplicabilityVersion,
-			},
-			Retry: template.RetryPolicy{
-				Ref:                  quantTrendRetryPolicyRef,
-				MaxAttempts:          1,
-				RetryableReasonCodes: []string{},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-				AttemptTimeoutMS:     120000,
-			},
-			Propagation: propagation,
-		}},
-	}
-	if err := template.Validate(value, nil); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate frozen Quant Trend workflow template: %w", err)
-	}
-	return value, nil
+	policies *researchflowbootstrap.ResourcePolicyStore,
+) (researchflowbootstrap.WorkflowTemplate, error) {
+	return researchflowbootstrap.BuildQuantTrendWorkflowTemplate(
+		stage.registry, policies, stage.parameterSchemas, stage.applicability,
+		researchflowbootstrap.QuantStageTemplateIdentity{
+			RegistryVersion:         quantbootstrap.TrendStageOutputRegistryVersion,
+			StageCode:               quantbootstrap.QuantTrendStageCode,
+			OutputType:              quantbootstrap.TrendOutputType,
+			SchemaVersion:           quantbootstrap.TrendSchemaVersion,
+			PayloadSchemaRef:        quantbootstrap.TrendPayloadSchemaRef,
+			QualitySummarySchemaRef: quantbootstrap.TrendQualitySchemaRef,
+			ProviderCode:            quantbootstrap.QuantProviderCode,
+		},
+	)
 }
 
 type quantTrendStageAdapter = quantbootstrap.TrendStageAdapter

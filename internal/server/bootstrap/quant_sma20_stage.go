@@ -11,26 +11,23 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
+// 模板身份常量指向 researchflow/bootstrap 的权威定义。
 const (
-	quantSMA20WorkflowTemplateRef     = "quant.sma20"
-	quantSMA20WorkflowTemplateVersion = "1.0.0"
-	quantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
+	quantSMA20WorkflowTemplateRef     = researchflowbootstrap.QuantSMA20WorkflowTemplateRef
+	quantSMA20WorkflowTemplateVersion = researchflowbootstrap.QuantSMA20WorkflowTemplateVersion
+	quantSMA20RetryPolicyRef          = researchflowbootstrap.QuantSMA20RetryPolicyRef
 )
 
 type quantSMA20StageComposition struct {
 	adapter          *quantstagecontract.SMA20Adapter
 	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
-	registry         *stageoutput.Registry
-	parameterSchemas *parameterschema.Validator
-	applicability    template.ApplicabilityEvaluator
+	registry         *researchflowbootstrap.StageOutputRegistry
+	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
+	applicability    researchflowbootstrap.ApplicabilityEvaluator
 	providerCodes    []string
 }
 
@@ -69,78 +66,20 @@ func newQuantSMA20StageComposition(
 	}, nil
 }
 
-func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies *resourcepolicy.Registry) (template.WorkflowTemplate, error) {
-	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant SMA20 template prerequisites are incomplete")
-	}
-	if stage.registry.Version() != quantbootstrap.SMA20StageOutputRegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant SMA20 Output Registry version mismatch: %q", stage.registry.Version())
-	}
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.SMA20ProviderCode}); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
-	}
-	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
-	schemaSnapshot, err := stage.parameterSchemas.Validate(context.Background(), quantSMA20ParameterSchemaRef, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant SMA20 parameter Schema: %w", err)
-	}
-	if schemaSnapshot.Ref != quantSMA20ParameterSchemaRef ||
-		schemaSnapshot.Version != quantSMA20ParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
-		return template.WorkflowTemplate{}, errors.New("Quant SMA20 parameter Schema returned an inconsistent immutable snapshot")
-	}
-	applicable, reason, err := stage.applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
-	}, parameters)
-	if err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant SMA20 applicability rule: %w", err)
-	}
-	if !applicable || reason != "" {
-		return template.WorkflowTemplate{}, errors.New("Quant SMA20 applicability preflight did not accept the validated parameters")
-	}
-	entry, ok := stage.registry.Entry(quantbootstrap.QuantSMA20StageCode, quantbootstrap.SMA20OutputType, quantbootstrap.SMA20SchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantbootstrap.SMA20PayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantbootstrap.SMA20QualitySchemaRef ||
-		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-		return template.WorkflowTemplate{}, errors.New("Quant SMA20 Output Registry entry does not match its frozen Stage contract")
-	}
-	propagation := template.PropagationPolicy{
-		OnDegraded: researchflowdomain.PropagateAccept,
-		OnSkipped:  researchflowdomain.PropagateFail,
-		OnFailed:   researchflowdomain.PropagateFail,
-		OnTimedOut: researchflowdomain.PropagateFail,
-		OnBlocked:  researchflowdomain.PropagateFail,
-	}
-	value := template.WorkflowTemplate{
-		Ref:                   quantSMA20WorkflowTemplateRef,
-		Version:               quantSMA20WorkflowTemplateVersion,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantSMA20ParameterSchemaRef,
-		OutputRegistryVersion: stage.registry.Version(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
-		Stages: []template.StageDefinition{{
-			Code:         quantbootstrap.QuantSMA20StageCode,
-			Required:     true,
-			Dependencies: []string{},
-			Priority:     0,
-			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantSMA20ApplicabilityRuleRef,
-				RuleVersion: quantSMA20ApplicabilityVersion,
-			},
-			Retry: template.RetryPolicy{
-				Ref:                  quantSMA20RetryPolicyRef,
-				MaxAttempts:          1,
-				RetryableReasonCodes: []string{},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-				AttemptTimeoutMS:     120000,
-			},
-			Propagation: propagation,
-		}},
-	}
-	if err := template.Validate(value, nil); err != nil {
-		return template.WorkflowTemplate{}, fmt.Errorf("validate frozen Quant SMA20 workflow template: %w", err)
-	}
-	return value, nil
+// Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
+func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies *researchflowbootstrap.ResourcePolicyStore) (researchflowbootstrap.WorkflowTemplate, error) {
+	return researchflowbootstrap.BuildQuantSMA20WorkflowTemplate(
+		stage.registry, policies, stage.parameterSchemas, stage.applicability,
+		researchflowbootstrap.QuantStageTemplateIdentity{
+			RegistryVersion:         quantbootstrap.SMA20StageOutputRegistryVersion,
+			StageCode:               quantbootstrap.QuantSMA20StageCode,
+			OutputType:              quantbootstrap.SMA20OutputType,
+			SchemaVersion:           quantbootstrap.SMA20SchemaVersion,
+			PayloadSchemaRef:        quantbootstrap.SMA20PayloadSchemaRef,
+			QualitySummarySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
+			ProviderCode:            quantbootstrap.SMA20ProviderCode,
+		},
+	)
 }
 
 type quantSMA20StageAdapter = quantbootstrap.SMA20StageAdapter
@@ -155,7 +94,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }
 
-func resolveQuantDailyBarsProviders(snapshot resourcepolicy.Snapshot) ([]string, error) {
+func resolveQuantDailyBarsProviders(snapshot researchflowbootstrap.ResourcePolicySnapshot) ([]string, error) {
 	return quantbootstrap.ResolveQuantDailyBarsProviders(researchflowapplication.ResourcePolicySnapshotToPort(snapshot))
 }
 
