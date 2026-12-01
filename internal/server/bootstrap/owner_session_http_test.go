@@ -619,3 +619,31 @@ func TestOwnerSessionDoesNotInheritBearerOrAuthorizeLegacyRoutes(t *testing.T) {
 		t.Fatalf("Owner Bearer unexpectedly authorized Owner Session route: status=%d", bearerResponse.Code)
 	}
 }
+
+
+func TestOwnerSessionDataFactsPolicyRoutesAreMounted(t *testing.T) {
+	credentials := &ownerHTTPTestCredentials{credential: platformsecurity.OwnerCredential{
+		Subject: "owner", PasswordHash: "hash:correct", CredentialVersion: 1,
+	}}
+	handler := newOwnerHTTPTestHandler(t, &ownerHTTPTestSessions{records: make(map[string]platformsecurity.SessionRecord)}, credentials)
+
+	tests := []struct {
+		name, method, path string
+	}{
+		{name: "交易状态事实策略读取", method: http.MethodGet, path: "/api/v1/owner/data/security-status-facts-access-policy"},
+		{name: "交易状态事实策略发布", method: http.MethodPost, path: "/api/v1/owner/data/security-status-facts-access-policy/versions"},
+		{name: "盘口事实策略读取", method: http.MethodGet, path: "/api/v1/owner/data/order-book-facts-access-policy"},
+		{name: "盘口事实策略发布", method: http.MethodPost, path: "/api/v1/owner/data/order-book-facts-access-policy/versions"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(test.method, "https://stocks.example.com"+test.path, nil)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want %d (route must reach Owner Session authentication); body=%s",
+					response.Code, http.StatusUnauthorized, response.Body.String())
+			}
+		})
+	}
+}
