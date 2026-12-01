@@ -29,6 +29,28 @@ func (f runtimeStageExecutorFunc) ExecuteStage(ctx context.Context, request rese
 	return f(ctx, request)
 }
 
+func TestRequiresQuantServiceIdentityForEveryQuantStage(t *testing.T) {
+	tests := []struct {
+		name        string
+		composition *researchflowComposition
+		want        bool
+	}{
+		{name: "nil composition", composition: nil, want: false},
+		{name: "no Quant stages", composition: &researchflowComposition{}, want: false},
+		{name: "SMA20", composition: &researchflowComposition{quantStage: &quantSMA20StageComposition{}}, want: true},
+		{name: "Factor", composition: &researchflowComposition{quantFactorStage: &quantFactorStageComposition{}}, want: true},
+		{name: "Trend", composition: &researchflowComposition{quantTrendStage: &quantTrendStageComposition{}}, want: true},
+		{name: "Risk", composition: &researchflowComposition{quantRiskStage: &quantRiskStageComposition{}}, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := requiresQuantServiceIdentity(test.composition); got != test.want {
+				t.Fatalf("requiresQuantServiceIdentity() = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 func TestPrincipalStageExecutorInjectsQuantIdentityOnlyForQuantStage(t *testing.T) {
 	secret := platformconfig.NewEnvWithLookup(func(string) (string, bool) {
 		return "0123456789abcdef0123456789abcdef", true
