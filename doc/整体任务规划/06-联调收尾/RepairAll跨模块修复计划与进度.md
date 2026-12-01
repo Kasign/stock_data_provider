@@ -765,7 +765,7 @@
 ### 总进度
 
 - 当前执行基线：`repair_all @ e853be1c4409abcc6c5efc56016b85bbea557712`。
-- 总体进度：**5%（初始估算）**。仅表示已取得 Server/Researchflow 的初步边界证据；不代表全仓审查或代码整改完成。
+- 总体进度：**7%（阶段 A 初步审查估算）**。已扩展核验 Data、News、Quant、Research、LLM、Notification、Platform、WebUI 的关键装配入口；尚未完成全目录调用链审查，且未开始生产代码整改。
 - 阶段权重：A 全仓模块边界审查 20%；B 契约与装配边界设计 15%；C 模块自包含实施 45%；D 防回归与最终验收 20%。
 - 当前阶段：A（IN_PROGRESS）。
 - 生产代码修改：本次进度记录提交尚未修改生产代码。
@@ -776,9 +776,9 @@
 | ID | 子任务 | 状态 | 进展 |
 |---|---|---|---|
 | A-01 | 分支、HEAD、AGENTS、GOV-005 和 D0 状态核对 | DONE | 基线 e853be1；D0 在主控中为 DONE |
-| A-02 | Server / Researchflow 边界核验 | PARTIAL | 已确认 Server 持有具体 Stage 清单、Provider Inventory 合并、Template/Registry/Executor 注册和 Quant 身份分类；Researchflow Bootstrap 含 News/Quant 专用 Template |
-| A-03 | Data / News / Quant / Research 边界核验 | NOT_STARTED | 待按生产调用链检查 |
-| A-04 | Platform / LLM / Notification / WebUI 边界核验 | NOT_STARTED | 待按生产调用链检查 |
+| A-02 | Server / Researchflow 边界核验 | PARTIAL | 已确认 Server 持有具体 Stage 清单、Provider Inventory 合并、Template/Registry/Executor 注册和 Quant 身份分类；Researchflow Bootstrap 的公开 API alias 偏宽；News/Quant 专用 Template 先按公开契约依赖核验，不直接定性越界 |
+| A-03 | Data / News / Quant / Research 边界核验 | PARTIAL | 已抽样确认 Data Provider/Repository、News Stage Adapter、Quant Application/Stage Adapter、Research Context Authorizer 的主要 Owner 方向合理；News/Quant 能力集合仍由 Server 逐项组合；Research 真实 Run 消费链待核验 |
+| A-04 | Platform / LLM / Notification / WebUI 边界核验 | PARTIAL | Platform 公共技术原语、LLM Provider Adapter 和 WebUI 用例契约初步符合边界；LLM 真实消费者未接通；Notification 缺少生产 Worker/RecipientDirectory，Server Relay 事件契约是否重复维护待核验 |
 | A-05 | 全模块依赖与契约矩阵 | NOT_STARTED | 等 A-02～A-04 完成后汇总 |
 | B-01 | 最小公开能力契约与 Owner 设计 | NOT_STARTED | 不预设接口形状，不把业务模板机械搬入 Researchflow |
 | C-01 | News / Quant 自包含能力装配 | NOT_STARTED | 等 A/B 阶段完成 |
@@ -800,3 +800,18 @@
 ### 下一步
 
 完成 A-03、A-04 和 A-05，形成全模块依赖/职责矩阵；再完成 B-01，确定公开能力契约和业务模板 Owner。阶段 A/B 未完成前，不进行大范围 Stage/Template 搬迁，避免把职责从 Server 转移到 Researchflow 或其他错误模块。
+
+
+### 首轮模块边界审查补充记录（基线 e853be1）
+
+- Data：Data Bootstrap 内部创建 Store/Cache/Provider/Service；Root 只提供共享资源与通用 Egress Binder。当前未发现需要把 Data Provider 实现搬到 Server 的证据。
+- News：Search ProviderSet、Feed Source Catalog 和 Stage Adapter 已由 News Bootstrap 装配；但 Server 仍读取 Provider inventory 并持有 News Stage Composition。
+- Quant：Application Service、Stage Adapter 和 Output Descriptor 已由 Quant Bootstrap 提供；但 Server 仍逐个创建四类 Quant Stage 并合并其 Registry/Template/Executor。
+- Research：Repository 与 Context Authorizer 由 Research 拥有；Researchflow 依赖 Research Application Port/DTO 是允许的消费者方向。真实 Context Run 消费链仍未闭环。
+- Researchflow：通用执行机制归属正确，但 `bootstrap/api.go` 通过 alias 暴露较多内部类型，公开面需要按实际消费者收敛。
+- LLM：Responses Provider/协议归 LLM；Root 注入受控传输与 Secret 是合理组合。真实 ModelRequest/Generate 调用点尚未接入。
+- Notification：EventReceiver、RecipientDirectory Port、Delivery Application 能力归 Notification；未发现生产 Delivery/Fanout Worker 和 RecipientDirectory 实现，属于生产闭环缺失。Server Relay 的事件字段/状态校验需与生产方事件契约进一步对照。
+- Platform：抽样未发现领域业务越权证据，仍待完整依赖和公共 API 审查。
+- WebUI：当前明确消费 quant.research 用例契约，不能仅因使用 Quant 模板名称就判定越界；需继续核对服务端校验是否在浏览器重复实现。
+
+**边界判断纠偏**：Root 在数据库启动时调用模块自己的 `ValidateSchema` 属于组合根生命周期编排，不属于 Root 接管 Schema 规则；Researchflow 模板引用 News/Quant 的公开 Stage Contract 属于可能必要的契约协作，是否越界取决于是否泄漏内部实现；Data→Quant 的输入适配由 Root 连接也不应机械迁移到某一领域模块。
