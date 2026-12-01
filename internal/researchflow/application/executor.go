@@ -53,6 +53,12 @@ type StageExecutor interface {
 	ExecuteStage(context.Context, StageExecutionRequest) (StageExecutionResult, error)
 }
 
+// StageExecutorRegistration binds a module-owned Stage Code to its public executor Port.
+type StageExecutorRegistration struct {
+	StageCode string
+	Executor  StageExecutor
+}
+
 var ErrInvalidStageExecutionResult = errors.New("invalid Researchflow stage execution result")
 
 // ValidateStageExecutionResult rejects outcomes that cannot be committed by

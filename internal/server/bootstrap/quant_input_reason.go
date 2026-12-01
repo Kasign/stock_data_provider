@@ -1,9 +1,11 @@
 package bootstrap
 
-import "example.com/stock-analysis-flow/internal/researchflow/execution"
+import (
+	"example.com/stock-analysis-flow/internal/quant/bootstrap"
+)
 
 // quantInputInapplicableReasonCode delegates the closed reason-code projection
-// to the Researchflow-owned Quant execution adapter.
+// to the Quant-owned Researchflow Stage adapter.
 func quantInputInapplicableReasonCode(stagePrefix string, err error) (string, bool) {
-	return researchflowexecution.QuantInputInapplicableReasonCode(stagePrefix, err)
+	return bootstrap.QuantInputInapplicableReasonCode(stagePrefix, err)
 }

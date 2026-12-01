@@ -12,7 +12,6 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -170,12 +169,12 @@ func buildQuantTrendWorkflowTemplate(
 }
 
 
-type quantTrendStageAdapter = researchflowexecution.TrendStageAdapter
+type quantTrendStageAdapter = quantbootstrap.TrendStageAdapter
 
 type quantTrendStageExecutor struct{ adapter quantTrendStageAdapter }
 
 func (executor quantTrendStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	next, err := researchflowexecution.NewQuantTrendStageExecutor(executor.adapter)
+	next, err := quantbootstrap.NewQuantTrendStageExecutor(executor.adapter)
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}

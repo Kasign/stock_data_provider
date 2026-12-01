@@ -12,7 +12,6 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -209,12 +208,12 @@ func buildQuantRiskWorkflowTemplate(
 }
 
 
-type quantRiskStageAdapter = researchflowexecution.RiskStageAdapter
+type quantRiskStageAdapter = quantbootstrap.RiskStageAdapter
 
 type quantRiskStageExecutor struct{ adapter quantRiskStageAdapter }
 
 func (executor quantRiskStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	next, err := researchflowexecution.NewQuantRiskStageExecutor(executor.adapter)
+	next, err := quantbootstrap.NewQuantRiskStageExecutor(executor.adapter)
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}

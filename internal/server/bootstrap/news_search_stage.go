@@ -9,11 +9,10 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
-const newsSearchStageOutputRegistryVersion = researchflowexecution.NewsSearchStageOutputRegistryVersion
+const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStageOutputRegistryVersion
 
 type newsSearchStageComposition struct {
 	providers newsapp.ProviderSet
@@ -45,15 +44,15 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 }
 
 func newNewsSearchStageExecutor(providers newsapp.ProviderSet) (newsSearchStageExecutor, error) {
-	next, err := researchflowexecution.NewNewsSearchStageExecutor(providers, newsmodulebootstrap.NewSearchCandidatesAdapter)
+	next, err := newsmodulebootstrap.NewNewsSearchStageExecutor(providers, newsmodulebootstrap.NewSearchCandidatesAdapter)
 	if err != nil {
 		return newsSearchStageExecutor{}, err
 	}
 	return newsSearchStageExecutor{providers: providers, next: next}, nil
 }
 
-// This Root wrapper only retains the Provider inventory for composition diagnostics/tests.
-// Stage Code, ResourcePolicy and execution-result mapping are owned by Researchflow.
+// This Root wrapper retains the Provider inventory for composition diagnostics/tests.
+// The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
 	next      researchflowapplication.StageExecutor
@@ -74,5 +73,5 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 }
 
 func newNewsStageOutputRegistry(version string, includeFeed bool) (*stageoutput.Registry, error) {
-	return researchflowexecution.NewNewsStageOutputRegistry(version, includeFeed)
+	return newsmodulebootstrap.NewNewsStageOutputRegistry(version, includeFeed)
 }

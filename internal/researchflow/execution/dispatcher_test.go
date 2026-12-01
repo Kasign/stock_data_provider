@@ -4,16 +4,11 @@ import (
 	"context"
 	"testing"
 
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
-type recordingStageExecutor struct {
-	name  string
-	calls int
-}
+type recordingStageExecutor struct { name string; calls int }
 
 func (e *recordingStageExecutor) ExecuteStage(context.Context, application.StageExecutionRequest) (application.StageExecutionResult, error) {
 	e.calls++
@@ -21,86 +16,42 @@ func (e *recordingStageExecutor) ExecuteStage(context.Context, application.Stage
 }
 
 func TestStageExecutorDispatcherRoutesRegisteredCodes(t *testing.T) {
-	executors := StageExecutors{
-		NewsSearch:  &recordingStageExecutor{name: "news-search"},
-		NewsFeed:    &recordingStageExecutor{name: "news-feed"},
-		QuantSMA20:  &recordingStageExecutor{name: "quant-sma20"},
-		QuantFactor: &recordingStageExecutor{name: "quant-factor"},
-		QuantTrend:  &recordingStageExecutor{name: "quant-trend"},
-		QuantRisk:   &recordingStageExecutor{name: "quant-risk"},
+	cases := []struct{ code, want string }{
+		{"news.search_candidates", "news-search"}, {"news.collect_feeds", "news-feed"},
+		{"quant.sma20", "quant-sma20"}, {"quant.factor", "quant-factor"},
+		{"quant.trend", "quant-trend"}, {"quant.risk", "quant-risk"},
 	}
-	dispatcher, err := NewStageExecutorDispatcher(executors)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		code string
-		want string
-	}{
-		{newsstage.SearchCandidatesStageCode, "news-search"},
-		{newsstage.CollectFeedsStageCode, "news-feed"},
-		{quantstage.SMA20StageCode, "quant-sma20"},
-		{quantstage.FactorStageCode, "quant-factor"},
-		{quantstage.TrendStageCode, "quant-trend"},
-		{quantstage.RiskStageCode, "quant-risk"},
-	}
+	registrations := make([]application.StageExecutorRegistration, 0, len(cases))
+	executors := make(map[string]*recordingStageExecutor, len(cases))
 	for _, tc := range cases {
-		result, err := dispatcher.ExecuteStage(context.Background(), application.StageExecutionRequest{
-			Stage: domain.Stage{Code: tc.code},
-		})
-		if err != nil {
-			t.Fatalf("ExecuteStage(%q) error = %v", tc.code, err)
-		}
-		if result.QualityStatus != tc.want {
-			t.Fatalf("ExecuteStage(%q) routed to %q, want %q", tc.code, result.QualityStatus, tc.want)
-		}
+		executor := &recordingStageExecutor{name: tc.want}
+		executors[tc.code] = executor
+		registrations = append(registrations, application.StageExecutorRegistration{StageCode: tc.code, Executor: executor})
 	}
-	for name, executor := range map[string]*recordingStageExecutor{
-		"news-search": executors.NewsSearch.(*recordingStageExecutor),
-		"news-feed": executors.NewsFeed.(*recordingStageExecutor),
-		"quant-sma20": executors.QuantSMA20.(*recordingStageExecutor),
-		"quant-factor": executors.QuantFactor.(*recordingStageExecutor),
-		"quant-trend": executors.QuantTrend.(*recordingStageExecutor),
-		"quant-risk": executors.QuantRisk.(*recordingStageExecutor),
-	} {
-		if executor.calls != 1 {
-			t.Fatalf("%s executor calls = %d, want 1", name, executor.calls)
-		}
+	dispatcher, err := NewStageExecutorDispatcher(registrations...)
+	if err != nil { t.Fatal(err) }
+	for _, tc := range cases {
+		result, err := dispatcher.ExecuteStage(context.Background(), application.StageExecutionRequest{Stage: domain.Stage{Code: tc.code}})
+		if err != nil { t.Fatalf("ExecuteStage(%q) error = %v", tc.code, err) }
+		if result.QualityStatus != tc.want { t.Fatalf("ExecuteStage(%q) routed to %q, want %q", tc.code, result.QualityStatus, tc.want) }
+		if executors[tc.code].calls != 1 { t.Fatalf("%s executor calls = %d, want 1", tc.code, executors[tc.code].calls) }
 	}
 }
 
-func TestNewStageExecutorDispatcherRequiresNewsSearch(t *testing.T) {
-	if _, err := NewStageExecutorDispatcher(StageExecutors{}); err == nil {
-		t.Fatal("dispatcher accepted missing required News Search executor")
+func TestNewStageExecutorDispatcherRejectsInvalidRegistrations(t *testing.T) {
+	executor := &recordingStageExecutor{name: "test"}
+	cases := [][]application.StageExecutorRegistration{
+		nil, {{StageCode: "test.stage"}}, {{Executor: executor}},
+		{{StageCode: "test.stage", Executor: executor}, {StageCode: "test.stage", Executor: executor}},
 	}
-}
-
-func TestStageExecutorDispatcherRejectsUnconfiguredOptionalStage(t *testing.T) {
-	dispatcher, err := NewStageExecutorDispatcher(StageExecutors{
-		NewsSearch: &recordingStageExecutor{name: "news-search"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = dispatcher.ExecuteStage(context.Background(), application.StageExecutionRequest{
-		Stage: domain.Stage{Code: quantstage.RiskStageCode},
-	})
-	if err == nil {
-		t.Fatal("dispatcher accepted an unconfigured optional Stage")
+	for _, registrations := range cases {
+		if _, err := NewStageExecutorDispatcher(registrations...); err == nil { t.Fatalf("dispatcher accepted invalid registrations: %#v", registrations) }
 	}
 }
 
 func TestStageExecutorDispatcherRejectsUnknownStage(t *testing.T) {
-	dispatcher, err := NewStageExecutorDispatcher(StageExecutors{
-		NewsSearch: &recordingStageExecutor{name: "news-search"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = dispatcher.ExecuteStage(context.Background(), application.StageExecutionRequest{
-		Stage: domain.Stage{Code: "unknown.stage"},
-	})
-	if err == nil {
-		t.Fatal("dispatcher accepted an unknown Stage Code")
-	}
+	dispatcher, err := NewStageExecutorDispatcher(application.StageExecutorRegistration{StageCode: "known.stage", Executor: &recordingStageExecutor{name: "known"}})
+	if err != nil { t.Fatal(err) }
+	_, err = dispatcher.ExecuteStage(context.Background(), application.StageExecutionRequest{Stage: domain.Stage{Code: "unknown.stage"}})
+	if err == nil { t.Fatal("dispatcher accepted an unknown Stage Code") }
 }

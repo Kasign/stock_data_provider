@@ -9,11 +9,10 @@ import (
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
-const newsFeedStageOutputRegistryVersion = researchflowexecution.NewsFeedStageOutputRegistryVersion
+const newsFeedStageOutputRegistryVersion = newsmodulebootstrap.NewsFeedStageOutputRegistryVersion
 
 type newsFeedStageComposition struct {
 	adapter          *newsstage.FeedCollectionAdapter
@@ -57,15 +56,15 @@ func newsFeedIngestID() string {
 }
 
 func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (newsFeedStageExecutor, error) {
-	next, err := researchflowexecution.NewNewsFeedStageExecutor(adapter)
+	next, err := newsmodulebootstrap.NewNewsFeedStageExecutor(adapter)
 	if err != nil {
 		return newsFeedStageExecutor{}, err
 	}
 	return newsFeedStageExecutor{adapter: adapter, next: next}, nil
 }
 
-// This Root wrapper only retains the module adapter for composition diagnostics/tests.
-// Feed Stage execution and ResourcePolicy semantics are owned by Researchflow.
+// This Root wrapper retains the module adapter for composition diagnostics/tests.
+// The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsFeedStageExecutor struct {
 	adapter *newsstage.FeedCollectionAdapter
 	next    researchflowapplication.StageExecutor

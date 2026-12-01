@@ -1,4 +1,4 @@
-package execution
+package bootstrap
 
 import (
 	"context"
@@ -18,10 +18,12 @@ import (
 const (
 	NewsSearchStageOutputRegistryVersion = "1.0.0"
 	NewsFeedStageOutputRegistryVersion   = "1.2.0"
+	NewsSearchStageCode = newsstage.SearchCandidatesStageCode
+	NewsFeedStageCode = newsstage.CollectFeedsStageCode
 )
 
 // SearchCandidatesAdapterFactory is supplied by the News module Bootstrap.
-// Researchflow owns the per-Run policy filtering and execution-result projection.
+// This adapter applies the Run's resource snapshot and maps News outcomes to the Researchflow StageExecutor Port.
 type SearchCandidatesAdapterFactory func(newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error)
 
 type newsSearchStageExecutor struct {

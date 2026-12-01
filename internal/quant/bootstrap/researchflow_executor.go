@@ -1,4 +1,4 @@
-package execution
+package bootstrap
 
 import (
 	"bytes"
@@ -16,6 +16,13 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+)
+
+const (
+	QuantSMA20StageCode = quantstage.SMA20StageCode
+	QuantFactorStageCode = quantstage.FactorStageCode
+	QuantTrendStageCode = quantstage.TrendStageCode
+	QuantRiskStageCode = quantstage.RiskStageCode
 )
 
 type quantSMA20StageParameters struct {

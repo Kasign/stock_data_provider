@@ -12,7 +12,6 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -163,12 +162,12 @@ func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies
 }
 
 
-type quantSMA20StageAdapter = researchflowexecution.SMA20StageAdapter
+type quantSMA20StageAdapter = quantbootstrap.SMA20StageAdapter
 
 type quantSMA20StageExecutor struct{ adapter quantSMA20StageAdapter }
 
 func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	next, err := researchflowexecution.NewQuantSMA20StageExecutor(executor.adapter)
+	next, err := quantbootstrap.NewQuantSMA20StageExecutor(executor.adapter)
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}
@@ -176,11 +175,11 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 }
 
 func resolveQuantDailyBarsProviders(snapshot resourcepolicy.Snapshot) ([]string, error) {
-	return researchflowexecution.ResolveQuantDailyBarsProviders(snapshot)
+	return quantbootstrap.ResolveQuantDailyBarsProviders(snapshot)
 }
 
 func ensureQuantJSONEOF(decoder *json.Decoder) error {
-	return researchflowexecution.EnsureQuantJSONEOF(decoder)
+	return quantbootstrap.EnsureQuantJSONEOF(decoder)
 }
 
 func containsQuantProviderCode(values []string, expected string) bool {

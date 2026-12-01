@@ -12,7 +12,6 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -171,12 +170,12 @@ func buildQuantFactorWorkflowTemplate(
 }
 
 
-type quantFactorStageAdapter = researchflowexecution.FactorStageAdapter
+type quantFactorStageAdapter = quantbootstrap.FactorStageAdapter
 
 type quantFactorStageExecutor struct{ adapter quantFactorStageAdapter }
 
 func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	next, err := researchflowexecution.NewQuantFactorStageExecutor(executor.adapter)
+	next, err := quantbootstrap.NewQuantFactorStageExecutor(executor.adapter)
 	if err != nil {
 		return researchflowapplication.StageExecutionResult{}, err
 	}

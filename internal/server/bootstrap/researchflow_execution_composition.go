@@ -258,33 +258,21 @@ func newResearchflowComposition(
 		registry: policyRegistry, providerCodesByRef: providerInventories,
 		sourceEndpointRefsByRef: sourceEndpointInventories,
 	}
+	// News Search and Feed share the exact combined immutable Registry.
 	outputRegistriesList := []researchflowapplication.StageOutputRegistry{newsStage.registry}
-	feedExecutor := researchflowapplication.StageExecutor(nil)
-	if newsFeedStage != nil {
-		feedExecutor = newsFeedStage.executor
-	}
-	quantExecutor := researchflowapplication.StageExecutor(nil)
 	if quantStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantStage.registry)
-		quantExecutor = quantStage.executor
 	}
-	quantFactorExecutor := researchflowapplication.StageExecutor(nil)
 	if quantFactorStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantFactorStage.registry)
-		quantFactorExecutor = quantFactorStage.executor
 	}
-	quantTrendExecutor := researchflowapplication.StageExecutor(nil)
 	if quantTrendStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantTrendStage.registry)
-		quantTrendExecutor = quantTrendStage.executor
 	}
-	quantRiskExecutor := researchflowapplication.StageExecutor(nil)
 	if quantRiskStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantRiskStage.registry)
-		quantRiskExecutor = quantRiskStage.executor
 	}
-	// 合并 Registry 必须与 quant.research 模板同进同退：模板引用 1.6.0，
-	// 没有注册该版本时 Worker 在写 Stage Output 时会因解析失败而无法提交。
+	// The combined Registry and quant.research template must be published together.
 	if quantResearchRegistry != nil {
 		outputRegistriesList = append(outputRegistriesList, quantResearchRegistry)
 	}
@@ -292,14 +280,36 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
-	stageExecutor, err := researchflowexecution.NewStageExecutorDispatcher(researchflowexecution.StageExecutors{
-		NewsSearch: newsStage.executor,
-		NewsFeed:   feedExecutor,
-		QuantSMA20: quantExecutor,
-		QuantFactor: quantFactorExecutor,
-		QuantTrend: quantTrendExecutor,
-		QuantRisk:  quantRiskExecutor,
-	})
+
+	stageExecutorRegistrations := []researchflowapplication.StageExecutorRegistration{
+		{StageCode: newsmodulebootstrap.NewsSearchStageCode, Executor: newsStage.executor},
+	}
+	if newsFeedStage != nil {
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+			StageCode: newsmodulebootstrap.NewsFeedStageCode, Executor: newsFeedStage.executor,
+		})
+	}
+	if quantStage != nil {
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+			StageCode: quantbootstrap.QuantSMA20StageCode, Executor: quantStage.executor,
+		})
+	}
+	if quantFactorStage != nil {
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+			StageCode: quantbootstrap.QuantFactorStageCode, Executor: quantFactorStage.executor,
+		})
+	}
+	if quantTrendStage != nil {
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+			StageCode: quantbootstrap.QuantTrendStageCode, Executor: quantTrendStage.executor,
+		})
+	}
+	if quantRiskStage != nil {
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+			StageCode: quantbootstrap.QuantRiskStageCode, Executor: quantRiskStage.executor,
+		})
+	}
+	stageExecutor, err := researchflowexecution.NewStageExecutorDispatcher(stageExecutorRegistrations...)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
 	}
