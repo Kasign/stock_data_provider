@@ -8,11 +8,11 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
 )
 
 type researchflowHTTPHandler struct {
@@ -27,53 +27,6 @@ type researchflowHTTPHandler struct {
 // researchflowResultReadPort 是 HTTP 层对 Server 结果读取用例的窄端口。
 type researchflowResultReadPort interface {
 	ReadRunResults(ctx context.Context, runRef string) ([]quantresult.Envelope, error)
-}
-
-type researchflowRunResponse struct {
-	SchemaVersion        string                          `json:"schema_version"`
-	RunRef               string                          `json:"run_ref"`
-	Status               researchflowbootstrap.RunStatus `json:"status"`
-	Version              uint64                          `json:"version"`
-	SystemAsOf           time.Time                       `json:"system_as_of"`
-	DeadlineAt           time.Time                       `json:"deadline_at"`
-	TemplateRef          string                          `json:"template_ref"`
-	TemplateVersion      string                          `json:"template_version"`
-	TemplateFingerprint  string                          `json:"template_fingerprint"`
-	InputSnapshotRefs    []string                        `json:"input_snapshot_refs"`
-	ResultSummaryRef     *string                         `json:"result_summary_ref"`
-	OriginatingRequestID *string                         `json:"originating_request_id"`
-	CorrelationID        string                          `json:"correlation_id"`
-	TerminationReason    *string                         `json:"termination_reason"`
-	CreatedAt            time.Time                       `json:"created_at"`
-	StartedAt            *time.Time                      `json:"started_at"`
-	FinishedAt           *time.Time                      `json:"finished_at"`
-}
-
-type researchflowStageResponse struct {
-	SchemaVersion     string                            `json:"schema_version"`
-	StageRef          string                            `json:"stage_ref"`
-	RunRef            string                            `json:"run_ref"`
-	StageCode         string                            `json:"stage_code"`
-	Status            researchflowbootstrap.StageStatus `json:"status"`
-	Version           uint64                            `json:"version"`
-	Required          bool                              `json:"required"`
-	Dependencies      []string                          `json:"dependency_stage_refs"`
-	RetryPolicyRef    string                            `json:"retry_policy_ref"`
-	RetryAt           *time.Time                        `json:"retry_at"`
-	OutputRef         *string                           `json:"output_ref"`
-	ReasonCodes       []string                          `json:"reason_codes"`
-	CreatedAt         time.Time                         `json:"created_at"`
-	StartedAt         *time.Time                        `json:"started_at"`
-	FinishedAt        *time.Time                        `json:"finished_at"`
-	QualitySummaryRef *string                           `json:"quality_summary_ref"`
-	DiagnosticRefs    []string                          `json:"diagnostic_refs"`
-}
-
-type researchflowAggregateResponse struct {
-	SchemaVersion string                               `json:"schema_version"`
-	Run           researchflowRunResponse              `json:"run"`
-	Stages        []researchflowStageResponse          `json:"stages"`
-	ResultSummary *researchflowbootstrap.ResultSummary `json:"result_summary"`
 }
 
 // researchflowResultReadResponse 是阶段 2.3 的结果读取响应。
@@ -172,15 +125,15 @@ func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Re
 }
 
 func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
-	var command researchflowbootstrap.CreateRunCommand
-	if err := decodeOwnerJSON(r, &command); err != nil {
+	var request publicdto.CreateRunRequest
+	if err := decodeOwnerJSON(r, &request); err != nil {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_researchflow_create_request",
 			Message: "Researchflow CreateRun request is invalid",
 		})
 		return
 	}
-	result, err := h.composition.createRun.CreateRun(r.Context(), command)
+	result, err := h.composition.createRun.CreateRun(r.Context(), request.ToDomainCommand())
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -306,51 +259,7 @@ func (h *researchflowHTTPHandler) writeAggregate(
 	run researchflowbootstrap.Run,
 	stages []researchflowbootstrap.Stage,
 ) {
-	response := researchflowAggregateResponse{
-		SchemaVersion: "1.0.0",
-		Run: researchflowRunResponse{
-			SchemaVersion:        run.SchemaVersion,
-			RunRef:               run.Ref,
-			Status:               run.Status,
-			Version:              run.Version,
-			SystemAsOf:           run.SystemAsOf,
-			DeadlineAt:           run.DeadlineAt,
-			TemplateRef:          run.TemplateRef,
-			TemplateVersion:      run.TemplateVersion,
-			TemplateFingerprint:  run.TemplateFingerprint,
-			InputSnapshotRefs:    append([]string{}, run.InputSnapshotRefs...),
-			ResultSummaryRef:     cloneResearchflowString(run.ResultSummaryRef),
-			OriginatingRequestID: cloneResearchflowString(run.OriginatingRequestID),
-			CorrelationID:        run.CorrelationID,
-			TerminationReason:    nonEmptyResearchflowString(run.TerminationReason),
-			CreatedAt:            run.CreatedAt,
-			StartedAt:            run.StartedAt,
-			FinishedAt:           run.FinishedAt,
-		},
-		Stages:        make([]researchflowStageResponse, 0, len(stages)),
-		ResultSummary: run.ResultSummary,
-	}
-	for _, stage := range stages {
-		response.Stages = append(response.Stages, researchflowStageResponse{
-			SchemaVersion:     "1.0.0",
-			StageRef:          stage.Ref,
-			RunRef:            stage.RunRef,
-			StageCode:         stage.Code,
-			Status:            stage.Status,
-			Version:           stage.Version,
-			Required:          stage.Required,
-			Dependencies:      append([]string{}, stage.Dependencies...),
-			RetryPolicyRef:    stage.RetryPolicyRef,
-			RetryAt:           stage.RetryAt,
-			OutputRef:         cloneResearchflowString(stage.OutputRef),
-			ReasonCodes:       append([]string{}, stage.ReasonCodes...),
-			CreatedAt:         stage.CreatedAt,
-			StartedAt:         stage.StartedAt,
-			FinishedAt:        stage.FinishedAt,
-			QualitySummaryRef: cloneResearchflowString(stage.QualitySummaryRef),
-			DiagnosticRefs:    append([]string{}, stage.DiagnosticRefs...),
-		})
-	}
+	response := publicdto.RunAggregateFromDomain(run, stages)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -358,18 +267,3 @@ func (h *researchflowHTTPHandler) writeAggregate(
 	_ = json.NewEncoder(w).Encode(response)
 }
 
-func cloneResearchflowString(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
-}
-
-func nonEmptyResearchflowString(value string) *string {
-	if strings.TrimSpace(value) == "" {
-		return nil
-	}
-	copy := value
-	return &copy
-}

@@ -75,9 +75,7 @@ type newsEvidenceRunStageReader interface {
 	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
-type newsEvidenceStageOutputReader interface {
-	Read(context.Context, string, researchflowbootstrap.StageOutputExpectation) (researchflowbootstrap.StageOutputResource, error)
-}
+type newsEvidenceStageOutputReader = researchflowbootstrap.StageOutputAssociationReader
 
 type newsEvidenceAssociationVerifier struct {
 	runs    newsEvidenceRunStageReader

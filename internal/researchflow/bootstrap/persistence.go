@@ -36,7 +36,7 @@ type Persistence struct {
 	runs              PersistenceStore
 	templates         TemplatePublisher
 	clock             application.DatabaseClock
-	stageOutputReader *application.GetStageOutputForRunStage
+	stageOutputReader application.StageOutputAssociationReader
 }
 
 var _ PersistenceStore = (*storage.MySQLRunRepository)(nil)
@@ -94,7 +94,7 @@ func (p *Persistence) DatabaseClock() application.DatabaseClock {
 	return p.clock
 }
 
-func (p *Persistence) StageOutputReader() *application.GetStageOutputForRunStage {
+func (p *Persistence) StageOutputReader() application.StageOutputAssociationReader {
 	if p == nil {
 		return nil
 	}

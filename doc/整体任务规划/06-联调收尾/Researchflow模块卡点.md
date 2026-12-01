@@ -64,3 +64,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `BuildModuleResourcePolicies` 与 `BuildModuleWorkflowSet` 由同一组模块声明驱动，避免资源 inventory 和模板启用条件两套清单漂移。
 - 新增测试覆盖七份模板、Registry 版本集合和未配置 Feed/Quant 的省略行为；未运行 Go 验证。
 - PersistenceStore 复合接口、StageOutputReader 返回内部 Use Case 具体类型、公开 API alias 面、完整报告 Projector 仍是独立待办。
+
+### 2026-12-01 Persistence 与 Public DTO 边界调整
+
+- 新增 `application.StageOutputAssociationReader` 读取 Port，Bootstrap `Persistence.StageOutputReader()` 返回 Port，不再泄漏 `*GetStageOutputForRunStage` 具体 Application Use Case。
+- `publicdto` 新增 Run Aggregate 投影和 CreateRunRequest 输入 DTO；Server HTTP 不再自建 Run/Stage/ResultSummary DTO 或直接反序列化 Domain command。
+- `PersistenceStore` 仍组合 RuntimeStore、Run Repository、授权、Attempt、Outbox 等多个 Port；是否拆分需按 Server/Worker 的实际消费者矩阵审查，当前未贸然增加更多包装接口。
+- 完整 Report Projector、Research Context、LLM 真实消费者、Notification Worker、完整 E2E 仍未完成。

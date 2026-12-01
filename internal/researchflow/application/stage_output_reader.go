@@ -57,6 +57,12 @@ type StageOutputExpectation struct {
 	QualitySummaryValidator func(json.RawMessage) error
 }
 
+// StageOutputAssociationReader reads a persisted Stage Output only after
+// pinning its Run/Stage contract and validating payload plus quality summary.
+type StageOutputAssociationReader interface {
+	Read(context.Context, string, StageOutputExpectation) (StageOutputResource, error)
+}
+
 // GetStageOutputForRunStage resolves a successful Stage's persisted payload through the Run, Attempt and resource records.
 // It never accepts a caller-supplied resource reference; both references must come from the persisted Stage.
 type GetStageOutputForRunStage struct {
@@ -205,3 +211,5 @@ func validStageOutputCreatedAt(value string) bool {
 	parsed, err := time.Parse("2006-01-02T15:04:05.000000000Z", value)
 	return err == nil && parsed.Location() == time.UTC && parsed.Format("2006-01-02T15:04:05.000000000Z") == value
 }
+
+var _ StageOutputAssociationReader = (*GetStageOutputForRunStage)(nil)

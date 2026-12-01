@@ -12,9 +12,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-type quantStageOutputReader interface {
-	Read(context.Context, string, researchflowbootstrap.StageOutputExpectation) (researchflowbootstrap.StageOutputResource, error)
-}
+type quantStageOutputReader = researchflowbootstrap.StageOutputAssociationReader
 
 // quantRunStageReader 读取 Run 的 Stage 清单。关联校验必须先知道 Run 实际包含哪些 Stage。
 type quantRunStageReader interface {

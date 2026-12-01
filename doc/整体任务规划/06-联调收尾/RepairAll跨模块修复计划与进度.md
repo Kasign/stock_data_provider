@@ -1108,3 +1108,10 @@
 - Server 的四类 Quant Stage composition/Executor wrapper 源文件已转为 `_test.go` 测试辅助文件；生产代码不再包含逐 Stage Adapter/Executor 装配。测试仍有一部分留在 Server 包，后续应迁入 Quant Bootstrap/Researchflow Bootstrap，不能把测试职责迁移视为完成。
 - Data→Quant Provider 支持筛选改由 Quant Bootstrap 执行；Server 只提供 Data 当前 DailyBars Provider 清单，不再复制 Quant Provider allowlist。
 - 新增 ModuleWorkflowSet 集成单测，覆盖七份模板、六个 Output Registry 版本和 Feed/Quant 未配置时的模板省略。未运行 gofmt、Build、Test、Race、Vet 或 CI。
+
+### 2026-12-01 Researchflow Persistence/Public DTO 边界
+
+- `StageOutputReader()` 不再向 Server 暴露 `*application.GetStageOutputForRunStage` 具体 Use Case，新增 Researchflow Application `StageOutputAssociationReader` Port，并通过 Bootstrap alias 暴露接口；Quant/News 关联读取消费同一 Port。
+- 新增 `publicdto.RunAggregateFromDomain` 与 `CreateRunRequest`，Run/Stage/ResultSummary 响应映射和 CreateRun 请求映射由 Researchflow Public DTO 负责。Server Handler 不再定义/拼装 Run/Stage/ResultSummary 的本地 DTO。
+- 新增 DTO 映射与隔离测试。`PersistenceStore` 仍是较宽的复合 Port，需结合完整消费者矩阵再拆分，不以单纯减少接口方法数为目标。
+- 本轮尚未运行 gofmt/Build/Test/Race/Vet/CI；ARCH-003 进入实现后待验收状态。

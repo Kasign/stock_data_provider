@@ -29,7 +29,7 @@ type researchflowComposition struct {
 	newsEvidenceReader *researchflowNewsEvidenceReader
 	// stageOutputReader 与 quantResultRead 是阶段 2.3 结果读取的窄端口。
 	// 二者复用 2.2 已装配的同一对象，不新建平行读取路径（AGENTS.md 规则 15）。
-	stageOutputReader quantStageOutputReader
+	stageOutputReader researchflowbootstrap.StageOutputAssociationReader
 	quantResultRead   quantResultReadUseCase
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher

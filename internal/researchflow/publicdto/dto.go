@@ -1,6 +1,7 @@
 package publicdto
 
 import (
+	"encoding/json"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -67,6 +68,54 @@ type Stage struct {
 	FinishedAt        *time.Time `json:"finished_at"`
 }
 
+// CreateRunRequest is the versioned HTTP input contract. It is deliberately
+// independent from the Researchflow Domain command type.
+type CreateRunRequest struct {
+	SchemaVersion     string          `json:"schema_version"`
+	IdempotencyKey    string          `json:"idempotency_key"`
+	TemplateRef       string          `json:"template_ref"`
+	TemplateVersion   string          `json:"template_version"`
+	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
+	Parameters        json.RawMessage `json:"parameters"`
+}
+
+// ToDomainCommand returns an isolated Domain command after public JSON decoding.
+func (request CreateRunRequest) ToDomainCommand() domain.CreateRunCommand {
+	return domain.CreateRunCommand{
+		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
+		TemplateRef: request.TemplateRef, TemplateVersion: request.TemplateVersion,
+		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
+		Parameters: append(json.RawMessage(nil), request.Parameters...),
+	}
+}
+
+const (
+	RunAggregateSchemaVersion = "1.0.0"
+	StageSchemaVersion        = "1.0.0"
+)
+
+// RunAggregate is the stable public response for an authorized Run read.
+type RunAggregate struct {
+	SchemaVersion string         `json:"schema_version"`
+	Run           Run            `json:"run"`
+	Stages        []Stage        `json:"stages"`
+	ResultSummary *ResultSummary `json:"result_summary"`
+}
+
+// RunAggregateFromDomain is the only Domain-to-public aggregate projection.
+func RunAggregateFromDomain(run domain.Run, stages []domain.Stage) RunAggregate {
+	out := RunAggregate{
+		SchemaVersion: RunAggregateSchemaVersion,
+		Run:           RunFromDomain(run),
+		Stages:        make([]Stage, 0, len(stages)),
+		ResultSummary: ResultSummaryFromDomain(run.ResultSummary),
+	}
+	for _, stage := range stages {
+		out.Stages = append(out.Stages, StageFromDomain(stage, StageSchemaVersion))
+	}
+	return out
+}
+
 type Attempt struct {
 	SchemaVersion  string     `json:"schema_version"`
 	AttemptRef     string     `json:"attempt_ref"`
@@ -91,6 +140,15 @@ func StageFromDomain(v domain.Stage, schemaVersion string) Stage {
 func AttemptFromDomain(v domain.Attempt, schemaVersion string) Attempt {
 	return Attempt{SchemaVersion: schemaVersion, AttemptRef: v.Ref, StageRef: v.StageRef, AttemptNo: v.Number, Status: string(v.Status), LeaseOwner: stringPointer(v.LeaseOwner), LeaseExpiresAt: cloneTimePointer(v.LeaseExpiresAt), FencingToken: v.FencingToken, StartedAt: v.StartedAt.UTC(), FinishedAt: cloneTimePointer(v.FinishedAt), FaultRef: cloneStringPointer(v.FaultRef), OutputRef: cloneStringPointer(v.OutputRef)}
 }
+func cloneOptionalStrings(v []string) []string {
+	if v == nil {
+		return nil
+	}
+	out := make([]string, len(v))
+	copy(out, v)
+	return out
+}
+
 func cloneStrings(v []string) []string {
 	if v == nil {
 		return []string{}

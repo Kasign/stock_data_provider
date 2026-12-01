@@ -123,3 +123,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 四个 `quant_*_stage.go` 和 `quant_research_template.go` 已迁为 `_test.go` 测试辅助文件，生产 Server 不再包含 Quant Stage Executor wrapper 或模板转发代码。Root 保留 Data→Quant Snapshot/Facts DTO bridge、共享 Result Repository/Clock/ID Generator 和可信身份材料。
 - Server 只将 Data 的 DailyBars Provider 清单交给 Quant Bootstrap；支持哪些 Provider 由 Quant 自身判断。
 - 剩余：测试辅助与行为测试仍在 Server 包，需要迁回责任模块；Persistence/Bootstrap API 边界、LLM/Report/Research Context/Notification 生产闭环和最终 E2E 仍未完成。ARCH-001 暂不关闭，需等待依赖检查与完整验证。
+
+### 2026-12-01 Researchflow Public DTO 与 Persistence Port
+
+- Server Researchflow HTTP Handler 改用 `publicdto.CreateRunRequest` 转换 Domain command，并通过 `publicdto.RunAggregateFromDomain` 投影 Run/Stage/ResultSummary；本地重复 DTO struct 和映射逻辑已移除。
+- Server 不再接收 `*application.GetStageOutputForRunStage` 具体类型；Stage Output 读取改为 Researchflow `StageOutputAssociationReader` Port。
+- 结果读取响应仍包含 Quant Result 的受限公开投影；完整 RunResult Report Projector 仍未生产装配。未运行 Go 验证。

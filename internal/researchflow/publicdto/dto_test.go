@@ -368,3 +368,84 @@ func TestRunV11SchemaRejectsResultRefOnNonReportTerminals(t *testing.T) {
 		t.Fatal("deadline Run accepted result_ref")
 	}
 }
+
+
+func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
+	request := CreateRunRequest{
+		SchemaVersion: "1.0.0", IdempotencyKey: "idem_missing_refs",
+		TemplateRef: "daily", TemplateVersion: "1.0.0",
+		Parameters: json.RawMessage(`{}`),
+	}
+	command := request.ToDomainCommand()
+	if command.InputSnapshotRefs != nil {
+		t.Fatalf("missing input_snapshot_refs must remain nil, got %#v", command.InputSnapshotRefs)
+	}
+}
+
+func TestRunAggregateFromDomainUsesPublicProjectionForEveryNestedObject(t *testing.T) {
+	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	run := domain.Run{
+		Ref: "run_aggregate", SchemaVersion: "1.0.0", Status: domain.RunPartial,
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
+		TemplateVersion: "1.0.0", CreatedAt: now,
+		ResultSummary: &domain.ResultSummary{
+			StageOutcomes: map[string]domain.StageStatus{"quant.sma20": domain.StageDegraded},
+			ReasonCodes: []string{"source_partial"}, QualityStatus: "incomplete",
+		},
+	}
+	stages := []domain.Stage{{
+		Ref: "stage_aggregate", RunRef: run.Ref, Code: "quant.sma20",
+		Status: domain.StageDegraded, CreatedAt: now, Dependencies: []string{},
+		DiagnosticRefs: []string{"diagnostic_1"},
+	}}
+	aggregate := RunAggregateFromDomain(run, stages)
+	if aggregate.SchemaVersion != RunAggregateSchemaVersion || aggregate.Run.RunRef != run.Ref ||
+		len(aggregate.Stages) != 1 || aggregate.Stages[0].StageRef != stages[0].Ref ||
+		aggregate.Stages[0].SchemaVersion != StageSchemaVersion ||
+		aggregate.ResultSummary == nil || aggregate.ResultSummary.StageOutcomes["quant.sma20"] != "degraded" {
+		t.Fatalf("RunAggregateFromDomain returned an incomplete public projection: %+v", aggregate)
+	}
+	aggregate.Stages[0].DiagnosticRefs[0] = "mutated"
+	aggregate.ResultSummary.StageOutcomes["quant.sma20"] = "failed"
+	if stages[0].DiagnosticRefs[0] != "diagnostic_1" ||
+		run.ResultSummary.StageOutcomes["quant.sma20"] != domain.StageDegraded {
+		t.Fatal("RunAggregate DTO shares mutable collections with Domain values")
+	}
+	raw, err := json.Marshal(aggregate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var object map[string]any
+	if err := json.Unmarshal(raw, &object); err != nil {
+		t.Fatal(err)
+	}
+	if object["schema_version"] != RunAggregateSchemaVersion || object["run"] == nil ||
+		object["stages"] == nil || object["result_summary"] == nil {
+		t.Fatalf("RunAggregate JSON shape is incomplete: %s", raw)
+	}
+}
+
+
+func TestCreateRunRequestMapsToIsolatedDomainCommand(t *testing.T) {
+	request := CreateRunRequest{
+		SchemaVersion: "1.0.0", IdempotencyKey: "idem_1",
+		TemplateRef: "daily", TemplateVersion: "1.0.0",
+		InputSnapshotRefs: []string{"snapshot_1"},
+		Parameters: json.RawMessage(`{"symbol":"600036.SH"}`),
+	}
+	raw, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded CreateRunRequest
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	command := decoded.ToDomainCommand()
+	decoded.InputSnapshotRefs[0] = "mutated"
+	decoded.Parameters[0] = ' '
+	if command.InputSnapshotRefs[0] != "snapshot_1" ||
+		string(command.Parameters) != `{"symbol":"600036.SH"}` {
+		t.Fatalf("CreateRunRequest conversion shares mutable data: %+v", command)
+	}
+}

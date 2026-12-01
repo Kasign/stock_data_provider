@@ -24,8 +24,9 @@ type (
 	StageExecutionResult      = application.StageExecutionResult
 	StageExecutorRegistration = application.StageExecutorRegistration
 	ResourcePolicyResolver    = application.ResourcePolicyResolver
-	StageOutputExpectation    = application.StageOutputExpectation
-	StageOutputResource       = application.StageOutputResource
+	StageOutputExpectation         = application.StageOutputExpectation
+	StageOutputResource            = application.StageOutputResource
+	StageOutputAssociationReader   = application.StageOutputAssociationReader
 
 	CancelRunService = application.CancelRunService
 	CreateRunService = application.CreateRunService
