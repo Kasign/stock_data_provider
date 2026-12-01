@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"

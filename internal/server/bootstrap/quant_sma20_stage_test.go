@@ -1,10 +1,10 @@
 package bootstrap
 
 import (
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
 	"errors"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"reflect"
 	"testing"
 	"time"
@@ -164,7 +164,7 @@ func TestQuantSMA20StageExecutorRejectsUnknownParameters(t *testing.T) {
 }
 
 func TestBuildQuantSMA20WorkflowTemplateFreezesParametersResourcePolicyAndOutputRegistry(t *testing.T) {
-	registry, err := quantbootstrap.NewSMA20StageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}

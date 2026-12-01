@@ -14,6 +14,7 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -345,7 +346,12 @@ func (executor *recordingQuantStageExecutor) ExecuteStage(
 
 func TestResearchflowStageDispatcherRoutesQuantFactorStage(t *testing.T) {
 	factor := &recordingQuantStageExecutor{}
-	dispatcher := researchflowStageDispatcher{quantFactor: factor}
+	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
+		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.FactorStageCode, Executor: factor},
+	)
+	if err != nil {
+		t.Fatalf("build dispatcher with Quant Factor Stage: %v", err)
+	}
 	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage: researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 	}); err != nil {
@@ -354,17 +360,20 @@ func TestResearchflowStageDispatcherRoutesQuantFactorStage(t *testing.T) {
 	if factor.calls != 1 || factor.stageCode != quantstage.FactorStageCode {
 		t.Fatalf("Quant Factor Stage was not routed to its executor: %+v", factor)
 	}
-	if _, err := (researchflowStageDispatcher{}).ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: quantstage.FactorStageCode},
-	}); err == nil {
-		t.Fatal("dispatcher accepted an unconfigured Quant Factor Stage")
+	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
+		t.Fatal("dispatcher accepted an empty registration set")
 	}
 	sma := &recordingQuantStageExecutor{}
-	if _, err := (researchflowStageDispatcher{quantFactor: factor, quant: sma}).ExecuteStage(
-		context.Background(), researchflowapplication.StageExecutionRequest{
-			Stage: researchflowdomain.Stage{Code: quantstage.SMA20StageCode},
-		},
-	); err != nil || sma.calls != 1 {
+	dispatcher, err = researchflowexecution.NewStageExecutorDispatcher(
+		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.FactorStageCode, Executor: factor},
+		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.SMA20StageCode, Executor: sma},
+	)
+	if err != nil {
+		t.Fatalf("build dispatcher with Quant Factor and SMA20 Stages: %v", err)
+	}
+	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
+		Stage: researchflowdomain.Stage{Code: quantstage.SMA20StageCode},
+	}); err != nil || sma.calls != 1 {
 		t.Fatalf("registering Quant Factor disturbed the Quant SMA20 route: err=%v sma=%+v", err, sma)
 	}
 }

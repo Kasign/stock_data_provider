@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"os"
 	"strings"
 	"testing"
@@ -15,6 +15,7 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -350,7 +351,12 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 
 func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	riskExecutor := &recordingQuantStageExecutor{}
-	dispatcher := researchflowStageDispatcher{quantRisk: riskExecutor}
+	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
+		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.RiskStageCode, Executor: riskExecutor},
+	)
+	if err != nil {
+		t.Fatalf("build dispatcher with Quant Risk Stage: %v", err)
+	}
 	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage: researchflowdomain.Stage{Code: quantstage.RiskStageCode},
 	}); err != nil {
@@ -359,10 +365,8 @@ func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	if riskExecutor.calls != 1 || riskExecutor.stageCode != quantstage.RiskStageCode {
 		t.Fatalf("dispatcher routed %s elsewhere: %+v", quantstage.RiskStageCode, riskExecutor)
 	}
-	if _, err := (researchflowStageDispatcher{}).ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: quantstage.RiskStageCode},
-	}); err == nil {
-		t.Fatal("dispatcher executed the Risk Stage without its executor")
+	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
+		t.Fatal("dispatcher accepted an empty registration set")
 	}
 }
 
@@ -386,7 +390,7 @@ func TestQuantRiskOutputRegistryVersionDoesNotCollide(t *testing.T) {
 
 func mustQuantRiskOutputRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := quantbootstrap.NewRiskStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}

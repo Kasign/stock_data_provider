@@ -4,13 +4,14 @@ import (
 	"testing"
 
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
 func TestNewsAndQuantOutputRegistryVersionsRemainGloballyDistinct(t *testing.T) {
 	versions := []string{
 		newsSearchStageOutputRegistryVersion,
-		quantSMA20StageOutputRegistryVersion,
+		quantbootstrap.SMA20StageOutputRegistryVersion,
 		newsFeedStageOutputRegistryVersion,
 	}
 	seen := make(map[string]struct{}, len(versions))

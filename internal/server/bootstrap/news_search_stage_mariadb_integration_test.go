@@ -422,6 +422,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 News Stage Output Registry Set 失败: %v", err)
 	}
 	runtimeComponent, err := newResearchflowRuntimeComponent(
+		ctx,
 		&researchflowComposition{
 			newsStage: composition, runRepository: repository,
 			clock: runtimeClock, ids: ids,

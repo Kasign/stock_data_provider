@@ -11,9 +11,12 @@ import (
 
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -113,13 +116,14 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err != nil {
 		t.Fatalf("compose first trusted Feed Researchflow path: %v", err)
 	}
-	if first.newsFeedStage == nil || first.newsFeedStage.executor == nil || len(first.newsFeedStage.resourceRefs) != 1 ||
+	if first.newsFeedStage == nil || len(first.newsFeedStage.resourceRefs) != 1 ||
 		len(first.workflowTemplates) != 2 {
 		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
 	}
-	dispatcher, ok := first.stageExecutor.(researchflowStageDispatcher)
-	if !ok || dispatcher.newsFeed == nil {
-		t.Fatal("Server Researchflow dispatcher did not register the News Feed Stage")
+	if _, err := first.stageExecutor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
+		Stage: researchflowdomain.Stage{Code: newsstage.CollectFeedsStageCode},
+	}); err == nil {
+		t.Fatal("Server Researchflow dispatcher executed the Feed Stage without a valid resource policy snapshot")
 	}
 	if _, err := first.outputRegistries.Resolve(newsSearchStageOutputRegistryVersion); err == nil {
 		t.Fatal("Feed-enabled composition retained the retired Search-only Registry version")
@@ -144,7 +148,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err := first.publishWorkflowTemplate(ctx); err != nil {
 		t.Fatalf("publish News Search and Feed workflow templates: %v", err)
 	}
-	if _, err := newResearchflowRuntimeComponent(first, capacity, 1, nil); err != nil {
+	if _, err := newResearchflowRuntimeComponent(ctx, first, capacity, 1, nil); err != nil {
 		t.Fatalf("compose the existing Researchflow Worker Runtime with Feed Stage: %v", err)
 	}
 

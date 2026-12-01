@@ -10,6 +10,7 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -35,7 +36,7 @@ var _ quantDataSnapshotPort = (*marketdatabootstrap.Module)(nil)
 
 func quantContractFactorRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := newQuantFactorOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
 	if err != nil {
 		t.Fatalf("create Quant Factor Output Registry: %v", err)
 	}
@@ -44,7 +45,7 @@ func quantContractFactorRegistry(t *testing.T) *stageoutput.Registry {
 
 func quantContractTrendRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := newQuantTrendOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
 	if err != nil {
 		t.Fatalf("create Quant Trend Output Registry: %v", err)
 	}
@@ -53,7 +54,7 @@ func quantContractTrendRegistry(t *testing.T) *stageoutput.Registry {
 
 func quantContractRiskRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := newQuantRiskOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		t.Fatalf("create Quant Risk Output Registry: %v", err)
 	}
@@ -62,7 +63,7 @@ func quantContractRiskRegistry(t *testing.T) *stageoutput.Registry {
 
 func quantContractSMA20Registry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := newQuantSMA20OutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		t.Fatalf("create Quant SMA20 Output Registry: %v", err)
 	}
@@ -170,7 +171,7 @@ func quantContractRiskIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.risk", AttemptRef: "attempt:001",
 		StageCode: quantstage.RiskStageCode, TemplateVersion: quantRiskWorkflowTemplateVersion,
-		RegistryVersion: quantRiskStageOutputRegistryVersion,
+		RegistryVersion: quantbootstrap.RiskStageOutputRegistryVersion,
 	}
 }
 
@@ -196,8 +197,8 @@ func TestQuantResearchflowContractRegistryAcceptsRealRiskStageEnvelope(t *testin
 		t.Fatalf("Researchflow Output Registry rejected the Quant Risk Stage output: %v", err)
 	}
 
-	payloadSchema := compileQuantContractSchema(t, quantRiskPayloadSchemaRef)
-	qualitySchema := compileQuantContractSchema(t, quantRiskQualitySchemaRef)
+	payloadSchema := compileQuantContractSchema(t, quantbootstrap.RiskPayloadSchemaRef)
+	qualitySchema := compileQuantContractSchema(t, quantbootstrap.RiskQualitySchemaRef)
 	for name, testCase := range map[string]struct {
 		schema  *jsonschema.Schema
 		payload []byte
@@ -247,7 +248,7 @@ func quantContractTrendIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.trend", AttemptRef: "attempt:001",
 		StageCode: quantstage.TrendStageCode, TemplateVersion: quantTrendWorkflowTemplateVersion,
-		RegistryVersion: quantTrendStageOutputRegistryVersion,
+		RegistryVersion: quantbootstrap.TrendStageOutputRegistryVersion,
 	}
 }
 
@@ -274,8 +275,8 @@ func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testi
 		t.Fatalf("Researchflow Output Registry rejected the Quant Trend Stage output: %v", err)
 	}
 
-	payloadSchema := compileQuantContractSchema(t, quantTrendPayloadSchemaRef)
-	qualitySchema := compileQuantContractSchema(t, quantTrendQualitySchemaRef)
+	payloadSchema := compileQuantContractSchema(t, quantbootstrap.TrendPayloadSchemaRef)
+	qualitySchema := compileQuantContractSchema(t, quantbootstrap.TrendQualitySchemaRef)
 	for name, testCase := range map[string]struct {
 		schema  *jsonschema.Schema
 		payload []byte
@@ -325,7 +326,7 @@ func quantContractFactorIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.factor", AttemptRef: "attempt:001",
 		StageCode: quantstage.FactorStageCode, TemplateVersion: quantFactorWorkflowTemplateVersion,
-		RegistryVersion: quantFactorStageOutputRegistryVersion,
+		RegistryVersion: quantbootstrap.FactorStageOutputRegistryVersion,
 	}
 }
 
@@ -354,8 +355,8 @@ func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *test
 	}
 
 	// 文档化 Schema 必须与运行时 Validator 判定一致：同一 payload 被两者同时接受。
-	payloadSchema := compileQuantContractSchema(t, quantFactorPayloadSchemaRef)
-	qualitySchema := compileQuantContractSchema(t, quantFactorQualitySchemaRef)
+	payloadSchema := compileQuantContractSchema(t, quantbootstrap.FactorPayloadSchemaRef)
+	qualitySchema := compileQuantContractSchema(t, quantbootstrap.FactorQualitySchemaRef)
 	for name, testCase := range map[string]struct {
 		schema  *jsonschema.Schema
 		payload []byte

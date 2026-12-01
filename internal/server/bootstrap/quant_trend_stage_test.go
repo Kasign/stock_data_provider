@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"os"
 	"reflect"
 	"strings"
@@ -16,6 +16,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/trend"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -246,7 +247,7 @@ func TestQuantTrendStageExecutorMapsDataAuthorizationDenialToNonRetryableFailure
 }
 
 func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.T) {
-	registry, err := quantbootstrap.NewTrendStageOutputRegistry()
+	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +340,12 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 
 func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	trendExecutor := &recordingQuantStageExecutor{}
-	dispatcher := researchflowStageDispatcher{quantTrend: trendExecutor}
+	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
+		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.TrendStageCode, Executor: trendExecutor},
+	)
+	if err != nil {
+		t.Fatalf("build dispatcher with Quant Trend Stage: %v", err)
+	}
 	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage: researchflowdomain.Stage{Code: quantstage.TrendStageCode},
 	}); err != nil {
@@ -348,9 +354,7 @@ func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	if trendExecutor.calls != 1 || trendExecutor.stageCode != quantstage.TrendStageCode {
 		t.Fatalf("Quant Trend Stage was not routed to its executor: %+v", trendExecutor)
 	}
-	if _, err := (researchflowStageDispatcher{}).ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: quantstage.TrendStageCode},
-	}); err == nil {
-		t.Fatal("dispatcher accepted an unconfigured Quant Trend Stage")
+	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
+		t.Fatal("dispatcher accepted an empty registration set")
 	}
 }
