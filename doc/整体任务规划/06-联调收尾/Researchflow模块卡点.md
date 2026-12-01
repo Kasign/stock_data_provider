@@ -1,7 +1,7 @@
 # Researchflow 模块卡点
 
 - 最后核验：2026-12-01
-- 代码基线：`3d58f22342df164ffc59f841f1c36ddad3582bf4`
+- 代码基线：`d4c7aa73943e7e83de84c69be75ccc5a5f7fcb8f`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
