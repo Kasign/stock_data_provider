@@ -431,8 +431,6 @@ func (ResearchflowApplicabilityEvaluator) Evaluate(
 	}
 }
 
-
-
 type NewsFeedApplicabilityEvaluator struct{}
 
 func (NewsFeedApplicabilityEvaluator) Evaluate(

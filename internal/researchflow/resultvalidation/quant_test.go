@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T08:00:00Z","algorithm_version":"trend-algorithm.v1"}`
@@ -104,15 +103,21 @@ func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
 		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
 		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "2.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	result := validQuantResult()
 	validated, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
-	if err != nil || !validated.Usable { t.Fatalf("injected owner validator should validate: result=%+v err=%v", validated, err) }
+	if err != nil || !validated.Usable {
+		t.Fatalf("injected owner validator should validate: result=%+v err=%v", validated, err)
+	}
 	result.Payload = json.RawMessage(`{"trend_code":"bad"}`)
 	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf}); !errors.Is(err, ErrInvalidQuantPayload) {
 		t.Fatalf("injected owner validator error must be preserved, got %v", err)
 	}
-	if called != 2 { t.Fatalf("owner payload validator calls = %d, want 2", called) }
+	if called != 2 {
+		t.Fatalf("owner payload validator calls = %d, want 2", called)
+	}
 }
 
 func TestRegistryReturnsNonUsableForDegradedOrIncompleteResults(t *testing.T) {

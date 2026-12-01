@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 )
 
 var (
@@ -69,8 +68,8 @@ type schemaKey struct {
 // Registry binds each supported discriminator pair to one payload validator.
 // Unknown pairs fail closed; no fallback to older schema versions.
 type Registry struct {
-	mu                     sync.RWMutex
-	validators             map[schemaKey]PayloadValidator
+	mu                    sync.RWMutex
+	validators            map[schemaKey]PayloadValidator
 	envelopeSchemaVersion string
 }
 
@@ -78,7 +77,7 @@ const DefaultQuantEnvelopeSchemaVersion = "1.0.0"
 
 func NewRegistry() *Registry {
 	return &Registry{
-		validators: make(map[schemaKey]PayloadValidator),
+		validators:            make(map[schemaKey]PayloadValidator),
 		envelopeSchemaVersion: DefaultQuantEnvelopeSchemaVersion,
 	}
 }

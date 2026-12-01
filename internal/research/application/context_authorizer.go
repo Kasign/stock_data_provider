@@ -12,7 +12,7 @@ import (
 
 var (
 	ErrEvidenceContextAuthorizerUnavailable = errors.New("research: evidence context authorizer is unavailable")
-	ErrEvidenceContextAccessDenied           = errors.New("research: context access denied")
+	ErrEvidenceContextAccessDenied          = errors.New("research: context access denied")
 )
 
 type evidenceContextAuthorizer struct {

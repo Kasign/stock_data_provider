@@ -14,8 +14,8 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -374,7 +374,7 @@ func newResearchflowComposition(
 	return &researchflowComposition{
 		newsStage: newsStage, newsFeedStage: newsFeedStage,
 		quantStage: quantStage, quantFactorStage: quantFactorStage, quantTrendStage: quantTrendStage,
-		quantRiskStage: quantRiskStage,
+		quantRiskStage:    quantRiskStage,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultRead: quantResultReader,
 		runRepository: runRepository, templateRegistry: templateRegistry,
