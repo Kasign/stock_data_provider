@@ -687,3 +687,14 @@
 - GOV-005 明确 Researchflow 拥有 Workflow Template；但当前 `researchflow_template_prerequisites.go` 及 News/Quant Stage Composition 中仍由 Server 定义模板、参数 Schema 和 Applicability 规则。
 - 这不是单纯的 Root 依赖注入：模板阶段、参数约束、Retry/Propagation 和 Applicability 都是工作流语义，长期由 Server 持有会使 Composition Root 承担业务定义。
 - 后续整改方向：Researchflow 提供模块内模板定义/预检入口；Server 只传入实际装配的 Stage 能力、Output Registry 和资源快照，并负责发布。迁移时保留既有模板 Ref/Version、Schema Fingerprint、Stage/Retry/Propagation 语义和契约测试，不创建平行模板。
+
+
+### 2026-12-01 Researchflow 参数契约所有权迁移
+
+- 将 Server Bootstrap 中的参数 Schema Registry、冻结 Schema 定义和 News/Quant Applicability Evaluator 实现迁入 `internal/researchflow/bootstrap/template_prerequisites.go`。
+- 将原参数契约测试迁入 `internal/researchflow/bootstrap/template_prerequisites_test.go`，继续验证模块 Schema 与文档/Golden 一致；Schema Ref、Version 和规则语义不变。
+- Server 原文件收敛为薄类型别名和构造转发，不再持有参数契约实现。
+- 修改/新增/删除：`internal/researchflow/bootstrap/template_prerequisites.go`、`internal/researchflow/bootstrap/template_prerequisites_test.go`、`internal/server/bootstrap/researchflow_template_prerequisites.go`、原 Server 参数契约测试文件删除。
+- 相关提交：`e31684cfeb928fa761868a91d7fa7ac503968731`、`0d0109c78cfa442e941c82387a9cade77e40eb79`、`13ecbd881439a5f773c4e8e88d6256e5c309660b`、`bc5056a49d69f890c1e3d46c3923cfd43b535d46`、`3d58f22342df164ffc59f841f1c36ddad3582bf4`。
+- 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
+- 未完成项：具体 WorkflowTemplate DAG builder 仍由 Server Stage Composition 构建，下一步继续迁入 Researchflow；Server 保留跨模块资源装配和模板发布。
