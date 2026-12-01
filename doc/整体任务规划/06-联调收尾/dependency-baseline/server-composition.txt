@@ -17,10 +17,6 @@ internal/server/bootstrap/news_feed_workflow_template.go:13: example.com/stock-a
 internal/server/bootstrap/news_search_stage.go:11: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/news_search_stage.go:12: example.com/stock-analysis-flow/internal/researchflow/stageoutput
 internal/server/bootstrap/news_search_stage.go:9: example.com/stock-analysis-flow/internal/news/config
-internal/server/bootstrap/news_search_workflow_template.go:10: example.com/stock-analysis-flow/internal/researchflow/domain
-internal/server/bootstrap/news_search_workflow_template.go:11: example.com/stock-analysis-flow/internal/researchflow/parameterschema
-internal/server/bootstrap/news_search_workflow_template.go:12: example.com/stock-analysis-flow/internal/researchflow/resourcepolicy
-internal/server/bootstrap/news_search_workflow_template.go:13: example.com/stock-analysis-flow/internal/researchflow/template
 internal/server/bootstrap/owner_session.go:12: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/owner_session.go:13: example.com/stock-analysis-flow/internal/quant/storage
 internal/server/bootstrap/owner_session.go:9: example.com/stock-analysis-flow/internal/marketdata/authorization

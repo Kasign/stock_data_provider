@@ -6,7 +6,10 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // 跨模块消费的端口类型别名。
@@ -43,6 +46,14 @@ type (
 	CreateRunCommand = domain.CreateRunCommand
 
 	CreateRunResult = application.CreateRunResult
+
+	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
+	StageOutputRegistry    = stageoutput.Registry
+	ParameterSchemaStore   = parameterschema.Validator
+	ResourcePolicyStore    = resourcepolicy.Registry
+	WorkflowTemplate       = template.WorkflowTemplate
+	ApplicabilityEvaluator = template.ApplicabilityEvaluator
+	ResourcePolicySnapshot = resourcepolicy.Snapshot
 )
 
 // Stage 成功态常量别名（结果与关联校验的成功判定使用）。
