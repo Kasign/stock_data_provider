@@ -2,163 +2,84 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"strings"
 
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-type quantStageOutputReader = researchflowbootstrap.StageOutputAssociationReader
-
-// quantRunStageReader 读取 Run 的 Stage 清单。关联校验必须先知道 Run 实际包含哪些 Stage。
 type quantRunStageReader interface {
 	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
-type quantStageAssociationSpec struct {
-	StageCode               string
-	OutputType              string
-	SchemaVersion           string
-	PayloadSchemaRef        string
-	QualitySummarySchemaRef string
-	PayloadValidator        func(json.RawMessage) error
-	QualitySummaryValidator func(json.RawMessage) error
-	ResultID                func(json.RawMessage) (string, error)
+type quantStageOutputReader = researchflowbootstrap.StageOutputAssociationReader
+
+// quantRunStageReaderAdapter translates the already persisted Researchflow Run
+// aggregate into Quant's small association port. It contains no Stage policy.
+type quantRunStageReaderAdapter struct {
+	runs quantRunStageReader
 }
 
-// quantStageAssociationSpecs 只投影 Quant 自己声明的 Output Registry 契约；
-// Server 不再维护 Quant Stage 清单、Schema/Validator 或领域输出解码规则。
-func quantStageAssociationSpecs() []quantStageAssociationSpec {
-	entries := quantbootstrap.ResultAssociationOutputEntries()
-	specs := make([]quantStageAssociationSpec, 0, len(entries))
-	for _, entry := range entries {
-		entry := entry
-		specs = append(specs, quantStageAssociationSpec{
-			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
-			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-			ResultID: func(raw json.RawMessage) (string, error) {
-				return quantbootstrap.ExtractResultID(entry.StageCode, raw)
-			},
+func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runRef string) (quantcontract.RunStageSet, error) {
+	if adapter.runs == nil || ctx == nil || runRef == "" {
+		return quantcontract.RunStageSet{}, quantcontract.ErrAuthorizationUnavailable
+	}
+	aggregate, err := adapter.runs.GetRun(ctx, runRef)
+	if err != nil {
+		return quantcontract.RunStageSet{}, fmt.Errorf("read Researchflow Run for Quant association: %w", err)
+	}
+	if aggregate.Run.Ref != runRef {
+		return quantcontract.RunStageSet{}, researchflowbootstrap.ErrStageOutputIntegrity
+	}
+	stages := make([]quantcontract.RunStageSnapshot, 0, len(aggregate.Stages))
+	for _, stage := range aggregate.Stages {
+		stages = append(stages, quantcontract.RunStageSnapshot{
+			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
+			OutputRef: cloneResearchflowString(stage.OutputRef),
+			QualitySummaryRef: cloneResearchflowString(stage.QualitySummaryRef),
 		})
 	}
-	return specs
+	return quantcontract.RunStageSet{RunRef: aggregate.Run.Ref, Stages: stages}, nil
 }
 
-func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, bool) {
-	for _, spec := range quantStageAssociationSpecs() {
-		if spec.StageCode == stageCode {
-			return spec, true
-		}
-	}
-	return quantStageAssociationSpec{}, false
+// quantStageOutputAssociationReader adapts Researchflow's persisted Stage Output
+// reader to Quant's Application Port, including exact Output/Quality reference pinning.
+type quantStageOutputAssociationReader struct {
+	reader researchflowbootstrap.StageOutputAssociationReader
 }
 
-func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
-	return researchflowbootstrap.StageOutputExpectation{
-		StageCode: spec.StageCode, OutputType: spec.OutputType, SchemaVersion: spec.SchemaVersion,
-		SchemaRef: spec.PayloadSchemaRef, QualitySummarySchemaRef: spec.QualitySummarySchemaRef,
-		PayloadValidator: spec.PayloadValidator, QualitySummaryValidator: spec.QualitySummaryValidator,
-	}
-}
-
-// quantResultAssociationVerifier 只负责 Researchflow Run/Stage 关联证明和读取编排。
-// Run Owner 授权仍由 Quant GetResult Application 在调用本 verifier 前执行。
-type quantResultAssociationVerifier struct {
-	runs    quantRunStageReader
-	outputs quantStageOutputReader
-}
-
-var _ quantcontract.ResultAssociationVerifier = quantResultAssociationVerifier{}
-
-func (verifier quantResultAssociationVerifier) VerifyResultAssociation(
+func (adapter quantStageOutputAssociationReader) Read(
 	ctx context.Context,
-	runRef, resultID string,
-) error {
-	if verifier.runs == nil || verifier.outputs == nil || ctx == nil ||
-		!validQuantAssociationRef(runRef) || !validQuantAssociationRef(resultID) {
-		return quantcontract.ErrAuthorizationUnavailable
+	runRef string,
+	expectation quantcontract.StageOutputExpectation,
+) (quantcontract.StageOutputResource, error) {
+	if adapter.reader == nil {
+		return quantcontract.StageOutputResource{}, quantcontract.ErrAuthorizationUnavailable
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	run, err := verifier.runs.GetRun(ctx, runRef)
+	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
+		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
+		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.PayloadSchemaRef,
+		QualitySummarySchemaRef: expectation.QualitySummarySchemaRef,
+		ExpectedStageRef: expectation.ExpectedStageRef,
+		ExpectedOutputRef: expectation.ExpectedOutputRef,
+		ExpectedQualitySummaryRef: expectation.ExpectedQualityRef,
+		PayloadValidator: expectation.PayloadValidator,
+		QualitySummaryValidator: expectation.QualitySummaryValidator,
+	})
 	if err != nil {
-		return fmt.Errorf("read Researchflow Run for Quant result association: %w", err)
+		return quantcontract.StageOutputResource{}, err
 	}
-	if run.Run.Ref != runRef || len(run.Stages) == 0 {
-		return researchflowbootstrap.ErrStageOutputIntegrity
-	}
-	matched, err := verifier.matchSupportedStages(ctx, runRef, resultID, run.Stages)
-	if err != nil {
-		return err
-	}
-	if !matched {
-		return quantcontract.ErrResultAssociationNotFound
-	}
-	return nil
+	return quantcontract.StageOutputResource{
+		Ref: resource.Ref, RunRef: resource.RunRef, StageRef: resource.StageRef,
+		AttemptRef: resource.AttemptRef, Kind: resource.Kind,
+		Content: append([]byte(nil), resource.Content...),
+	}, nil
 }
 
-// matchSupportedStages 只读取 Quant 自己声明且已成功产出的 Stage；
-// 未成功 Stage 表示正常无关联，成功却缺少 Output Ref 必须 fail-closed。
-func (verifier quantResultAssociationVerifier) matchSupportedStages(
-	ctx context.Context,
-	runRef, resultID string,
-	stages []researchflowbootstrap.Stage,
-) (bool, error) {
-	specs := quantStageAssociationSpecs()
-	specsByStage := make(map[string]quantStageAssociationSpec, len(specs))
-	observed := make(map[string]*researchflowbootstrap.Stage, len(specs))
-	for _, spec := range specs {
-		if _, duplicate := specsByStage[spec.StageCode]; duplicate {
-			return false, researchflowbootstrap.ErrStageOutputIntegrity
-		}
-		specsByStage[spec.StageCode] = spec
+func cloneQuantAssociationRef(value *string) *string {
+	if value == nil {
+		return nil
 	}
-	for index := range stages {
-		stage := &stages[index]
-		if _, supported := specsByStage[stage.Code]; !supported {
-			continue
-		}
-		if _, duplicate := observed[stage.Code]; duplicate {
-			return false, researchflowbootstrap.ErrStageOutputIntegrity
-		}
-		if stage.RunRef != runRef || !validQuantAssociationRef(stage.Ref) {
-			return false, researchflowbootstrap.ErrStageOutputIntegrity
-		}
-		observed[stage.Code] = stage
-	}
-	matched := false
-	for _, spec := range specs {
-		stage, present := observed[spec.StageCode]
-		if !present {
-			continue
-		}
-		if stage.Status != researchflowbootstrap.StageSucceeded && stage.Status != researchflowbootstrap.StageDegraded {
-			continue
-		}
-		if stage.OutputRef == nil || stage.QualitySummaryRef == nil {
-			return false, researchflowbootstrap.ErrStageOutputIntegrity
-		}
-		resource, readErr := verifier.outputs.Read(ctx, runRef, spec.expectation())
-		if readErr != nil {
-			return false, fmt.Errorf("read %s Stage Output association: %w", spec.StageCode, readErr)
-		}
-		observedID, decodeErr := spec.ResultID(resource.Content)
-		if decodeErr != nil {
-			return false, fmt.Errorf("decode validated %s Stage Output: %w", spec.StageCode, decodeErr)
-		}
-		if observedID == resultID {
-			matched = true
-		}
-	}
-	return matched, nil
-}
-
-func validQuantAssociationRef(value string) bool {
-	return value != "" && strings.TrimSpace(value) == value
+	copy := *value
+	return &copy
 }

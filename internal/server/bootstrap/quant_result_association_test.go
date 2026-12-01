@@ -59,6 +59,21 @@ func (stub *quantAssociationOutputReaderStub) Read(
 	if !present {
 		return researchflowapplication.StageOutputResource{}, researchflowapplication.ErrStageOutputUnavailable
 	}
+	if resource.Ref == "" {
+		resource.Ref = expectation.ExpectedOutputRef
+	}
+	if resource.RunRef == "" {
+		resource.RunRef = runRef
+	}
+	if resource.StageRef == "" {
+		resource.StageRef = expectation.ExpectedStageRef
+	}
+	if resource.AttemptRef == "" {
+		resource.AttemptRef = "attempt:fixture"
+	}
+	if resource.Kind == "" {
+		resource.Kind = "payload"
+	}
 	return resource, nil
 }
 
@@ -240,8 +255,8 @@ func TestQuantResultAssociationVerifierFailsClosedOnInconsistentEvidence(t *test
 				outputs: &quantAssociationOutputReaderStub{},
 			}
 			err := verifier.VerifyResultAssociation(context.Background(), quantAssociationTestRunRef, quantAssociationSMA20ResultID)
-			if !errors.Is(err, researchflowapplication.ErrStageOutputIntegrity) {
-				t.Fatalf("VerifyResultAssociation() error = %v, want ErrStageOutputIntegrity", err)
+			if !errors.Is(err, quantapplication.ErrInvalidStoredRecord) {
+				t.Fatalf("VerifyResultAssociation() error = %v, want ErrInvalidStoredRecord", err)
 			}
 		})
 	}

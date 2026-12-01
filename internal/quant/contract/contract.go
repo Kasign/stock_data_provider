@@ -36,11 +36,20 @@ const (
 
 // 结果读取与授权端口。
 type (
-	ResultAssociationVerifier = quantapplication.ResultAssociationVerifier
-	Principal                 = quantapplication.Principal
-	PrincipalResolver         = quantapplication.PrincipalResolver
-	GetResult                 = quantapplication.GetResult
-	ResultAccessPolicyState   = quantapplication.ResultAccessPolicyState
+	ResultAssociationVerifier    = quantapplication.ResultAssociationVerifier
+	ResultOutputContract         = quantapplication.ResultOutputContract
+	RunStageSnapshot             = quantapplication.RunStageSnapshot
+	RunStageSet                  = quantapplication.RunStageSet
+	RunStageReader               = quantapplication.RunStageReader
+	StageOutputAssociationReader = quantapplication.StageOutputAssociationReader
+	StageOutputExpectation       = quantapplication.StageOutputExpectation
+	StageOutputResource          = quantapplication.StageOutputResource
+	ResultReader                 = quantapplication.ResultReader
+	GetResultsForRun             = quantapplication.GetResultsForRun
+	Principal                    = quantapplication.Principal
+	PrincipalResolver            = quantapplication.PrincipalResolver
+	GetResult                    = quantapplication.GetResult
+	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
 )
 
 var (
@@ -50,4 +59,6 @@ var (
 	NewResultAccessPolicyManager    = quantapplication.NewResultAccessPolicyManager
 	NewMySQLResultAccessPolicyStore = quantstorage.NewMySQLResultAccessPolicyStore
 	NewGetResult                    = quantapplication.NewGetResult
+	NewResultAssociationVerifier   = quantapplication.NewResultAssociationVerifier
+	NewGetResultsForRun             = quantapplication.NewGetResultsForRun
 )

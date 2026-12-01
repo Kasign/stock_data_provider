@@ -1115,3 +1115,11 @@
 - 新增 `publicdto.RunAggregateFromDomain` 与 `CreateRunRequest`，Run/Stage/ResultSummary 响应映射和 CreateRun 请求映射由 Researchflow Public DTO 负责。Server Handler 不再定义/拼装 Run/Stage/ResultSummary 的本地 DTO。
 - 新增 DTO 映射与隔离测试。`PersistenceStore` 仍是较宽的复合 Port，需结合完整消费者矩阵再拆分，不以单纯减少接口方法数为目标。
 - 本轮尚未运行 gofmt/Build/Test/Race/Vet/CI；ARCH-003 进入实现后待验收状态。
+
+### 2026-12-01 Quant Result Association/Application 收口
+
+- 新增 Quant Application `ResultAssociationVerifier` 与 `GetResultsForRun`。Quant Application 统一负责从已授权 Run Stage 集合发现 ResultID、筛选成功/降级 Stage、读取并校验精确 Stage Output、提取 ResultID、逐个调用受信任 Quant Result Reader。
+- Quant Bootstrap 仅从四类 Stage Output Descriptor 构建 `ResultOutputContract` 和 DTO ResultID extractor；不再由 Server 维护 Quant Stage 列表或 Payload 解析。
+- Server 仅保留跨模块适配器：Researchflow Run/Stage → Quant `RunStageSet`，Researchflow StageOutput Reader → Quant `StageOutputAssociationReader`。HTTP RunResult 用例先调用 Owner 授权 `GetRun`，再把已授权 Stage 集合交给 Quant `GetResultsForRun`。
+- Researchflow Stage Output Reader 新增 ExpectedStageRef/ExpectedOutputRef/ExpectedQualitySummaryRef 精确引用 pinning，防止 GetRun 与 Output 读取之间 Stage 引用变化导致关联错读。
+- 新增 Quant Application 关联发现/授权读测试、Researchflow 精确引用 pinning 测试和 Server Owner 授权先行测试。未运行 gofmt、Build、Test、Race、Vet 或 CI。

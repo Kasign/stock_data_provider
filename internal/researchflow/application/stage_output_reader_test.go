@@ -153,7 +153,7 @@ func TestGetStageOutputForRunStageRejectsUnfinishedOrUnlinkedStage(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
 			mutate(&aggregate)
-			reader, outputs, _, err := newStageOutputReadService(aggregate, attempt, payload, quality)
+			reader, _, _, err := newStageOutputReadService(aggregate, attempt, payload, quality)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -270,5 +270,32 @@ func TestGetStageOutputForRunStageRejectsDuplicateStageCodeAndHonorsCancellation
 	cancel()
 	if _, err := reader.Read(ctx, aggregate.Run.Ref, expectation); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled Read() error = %v, want context.Canceled", err)
+	}
+}
+
+
+func TestGetStageOutputForRunStagePinsExpectedStageAndOutputReferences(t *testing.T) {
+	aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
+	expectation.ExpectedStageRef = aggregate.Stages[0].Ref
+	expectation.ExpectedOutputRef = *aggregate.Stages[0].OutputRef
+	expectation.ExpectedQualitySummaryRef = *aggregate.Stages[0].QualitySummaryRef
+	reader, outputs, _, err := newStageOutputReadService(aggregate, attempt, payload, quality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Read(context.Background(), aggregate.Run.Ref, expectation); err != nil {
+		t.Fatalf("Read() with exact expected references: %v", err)
+	}
+
+	aggregate.Stages[0].Ref = "stage:changed"
+	reader, outputs, _, err = newStageOutputReadService(aggregate, attempt, payload, quality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Read(context.Background(), aggregate.Run.Ref, expectation); !errors.Is(err, ErrStageOutputIntegrity) {
+		t.Fatalf("changed Stage reference error = %v, want ErrStageOutputIntegrity", err)
+	}
+	if len(outputs.refs) != 0 {
+		t.Fatalf("changed Stage reference triggered resource reads: %#v", outputs.refs)
 	}
 }

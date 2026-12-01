@@ -71,3 +71,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `publicdto` 新增 Run Aggregate 投影和 CreateRunRequest 输入 DTO；Server HTTP 不再自建 Run/Stage/ResultSummary DTO 或直接反序列化 Domain command。
 - `PersistenceStore` 仍组合 RuntimeStore、Run Repository、授权、Attempt、Outbox 等多个 Port；是否拆分需按 Server/Worker 的实际消费者矩阵审查，当前未贸然增加更多包装接口。
 - 完整 Report Projector、Research Context、LLM 真实消费者、Notification Worker、完整 E2E 仍未完成。
+
+### 2026-12-01 Stage Output 关联读取 Port 加强
+
+- `StageOutputAssociationReader` 继续作为 Researchflow Application Port；新增可选的 ExpectedStageRef、ExpectedOutputRef、ExpectedQualitySummaryRef 三重 pinning。
+- 当调用方提供期望引用时，Reader 必须与当前 Run 持久化 Stage 的三项引用完全一致，否则返回 integrity failure，不访问资源存储。
+- Quant Result Association 使用此能力防止 Owner GetRun 与 Stage Output 读取之间的引用漂移；News Evidence 读取仍使用相同 Port 的基础契约。
+- 新增精确引用测试，未执行验证。

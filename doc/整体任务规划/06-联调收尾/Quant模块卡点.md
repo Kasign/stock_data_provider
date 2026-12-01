@@ -80,3 +80,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Server 提供完整 Data DailyBars Provider inventory，由 Quant Bootstrap 自行筛选支持的 Provider，避免 Root 复制 Quant allowlist。
 - 原 Server Stage 文件现仅保留为测试辅助文件；Quant Stage 行为测试尚未整体迁入 Quant Bootstrap，仍需迁移并验证。
 - Data Snapshot/Facts Port 与 Root DTO bridge 保留，属于合法跨模块连接，不列为实现泄漏。
+
+### 2026-12-01 Result Association 归属完成（待验证）
+
+- Quant Application 新增 `ResultAssociationVerifier` 和 `GetResultsForRun`；Stage 清单过滤、OutputRef/QualitySummaryRef 检查、ResultID 提取后读取结果等业务规则不再由 Server 实现。
+- Quant Bootstrap 根据四类 Stage Output Descriptor 注入 ResultOutputContract 和 ResultID extractor；ResultID DTO 解析仍在 Quant 模块内部。
+- Server 只提供 RunStageReader、StageOutputAssociationReader 适配器，并通过 Quant Bootstrap 构建 Application 用例。
+- GetResultsForRun 只接收已通过 Researchflow Owner `GetRun` 授权的 Stage 集合；每个 Result 读取仍经过 Quant GetResult 的服务身份、当前策略和关联复核。
+- 新增 Application 测试覆盖多 Stage、非成功 Stage 跳过、未知 Stage 跳过、重复 Stage、跨 Run、缺少引用、Output 读取和 Result 读取失败。未执行验证。

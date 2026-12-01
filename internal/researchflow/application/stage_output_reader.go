@@ -52,8 +52,11 @@ type StageOutputExpectation struct {
 	OutputType              string
 	SchemaVersion           string
 	SchemaRef               string
-	QualitySummarySchemaRef string
-	PayloadValidator        func(json.RawMessage) error
+	QualitySummarySchemaRef  string
+	ExpectedStageRef          string
+	ExpectedOutputRef         string
+	ExpectedQualitySummaryRef string
+	PayloadValidator         func(json.RawMessage) error
 	QualitySummaryValidator func(json.RawMessage) error
 }
 
@@ -94,6 +97,14 @@ func (reader *GetStageOutputForRunStage) Read(
 		expectation.PayloadValidator == nil || expectation.QualitySummaryValidator == nil {
 		return StageOutputResource{}, ErrInvalidStageOutputRead
 	}
+	expectedRefsProvided := expectation.ExpectedStageRef != "" ||
+		expectation.ExpectedOutputRef != "" || expectation.ExpectedQualitySummaryRef != ""
+	if expectedRefsProvided &&
+		(!validStageOutputText(expectation.ExpectedStageRef) ||
+			!validStageOutputText(expectation.ExpectedOutputRef) ||
+			!validStageOutputText(expectation.ExpectedQualitySummaryRef)) {
+		return StageOutputResource{}, ErrInvalidStageOutputRead
+	}
 	if err := ctx.Err(); err != nil {
 		return StageOutputResource{}, err
 	}
@@ -124,6 +135,12 @@ func (reader *GetStageOutputForRunStage) Read(
 	if selected.OutputRef == nil || !validStageOutputText(*selected.OutputRef) ||
 		selected.QualitySummaryRef == nil || !validStageOutputText(*selected.QualitySummaryRef) {
 		return StageOutputResource{}, ErrStageOutputUnavailable
+	}
+	if expectedRefsProvided &&
+		(selected.Ref != expectation.ExpectedStageRef ||
+			*selected.OutputRef != expectation.ExpectedOutputRef ||
+			*selected.QualitySummaryRef != expectation.ExpectedQualitySummaryRef) {
+		return StageOutputResource{}, ErrStageOutputIntegrity
 	}
 	payload, err := reader.outputs.GetStageOutputResource(ctx, *selected.OutputRef)
 	if err != nil {

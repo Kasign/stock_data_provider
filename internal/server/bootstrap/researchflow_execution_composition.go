@@ -12,6 +12,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -27,10 +28,9 @@ type researchflowComposition struct {
 	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
-	// stageOutputReader 与 quantResultRead 是阶段 2.3 结果读取的窄端口。
-	// 二者复用 2.2 已装配的同一对象，不新建平行读取路径（AGENTS.md 规则 15）。
+	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader researchflowbootstrap.StageOutputAssociationReader
-	quantResultRead   quantResultReadUseCase
+	quantResultsForRun quantResultsForRunUseCase
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher
 	workflowTemplates []researchflowbootstrap.WorkflowTemplate
@@ -168,8 +168,15 @@ func newResearchflowComposition(
 		quantResultRepository = quantRepository
 	}
 	var quantResultReader *researchflowQuantResultReader
+	var quantResultsForRun *quantcontract.GetResultsForRun
 	if quantResultRepository != nil {
-		associationVerifier := quantResultAssociationVerifier{runs: runRepository, outputs: stageOutputReader}
+		associationVerifier, associationErr := quantbootstrap.NewResultAssociationVerifier(
+			quantRunStageReaderAdapter{runs: runRepository},
+			quantStageOutputAssociationReader{reader: stageOutputReader},
+		)
+		if associationErr != nil {
+			return nil, fmt.Errorf("create Quant Result Association verifier: %w", associationErr)
+		}
 		getQuantResult, getResultErr := quantbootstrap.NewAuthorizedResultReader(
 			shared.DB, quantResultRepository, associationVerifier,
 			researchflowWorkerPrincipalResolver{}, func() time.Time { return time.Now().UTC() },
@@ -178,6 +185,12 @@ func newResearchflowComposition(
 			return nil, fmt.Errorf("create Quant authorized GetResult Application Service: %w", getResultErr)
 		}
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
+		quantResultsForRun, err = quantbootstrap.NewGetResultsForRun(
+			quantStageOutputAssociationReader{reader: stageOutputReader}, quantResultReader,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("create Quant GetResultsForRun Application Service: %w", err)
+		}
 	}
 	if err := newsCapabilities.PublishPolicies(ctx, newsRepository); err != nil {
 		return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
@@ -198,7 +211,7 @@ func newResearchflowComposition(
 	return &researchflowComposition{
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
-		stageOutputReader: stageOutputReader, quantResultRead: quantResultReader,
+		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, templateRegistry: templateRegistry,
 		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,

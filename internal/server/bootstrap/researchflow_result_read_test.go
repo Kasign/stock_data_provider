@@ -12,6 +12,7 @@ import (
 
 	factorpkg "example.com/stock-analysis-flow/internal/quant/factor"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -109,127 +110,19 @@ func TestProjectQuantResultForReadRejectsUnsupportedType(t *testing.T) {
 	}
 }
 
-type resultReadQuantUseCaseStub struct {
-	envelopes map[string]quantresult.Envelope
-	errs      map[string]error
-	calls     []string
+type resultReadForRunUseCaseStub struct {
+	envelopes []quantresult.Envelope
+	err       error
+	calls     int
+	runRef    string
+	stages    []quantcontract.RunStageSnapshot
 }
 
-func (stub *resultReadQuantUseCaseStub) Read(_ context.Context, _ string, resultID string) (quantresult.Envelope, error) {
-	stub.calls = append(stub.calls, resultID)
-	if err, failed := stub.errs[resultID]; failed {
-		return quantresult.Envelope{}, err
-	}
-	envelope, ok := stub.envelopes[resultID]
-	if !ok {
-		return quantresult.Envelope{}, quantresult.ErrUnsupportedPayload
-	}
-	return envelope, nil
-}
-
-func TestCompositionReadQuantResultsForStagesFailClosed(t *testing.T) {
-	ctx := context.Background()
-	runRef := quantAssociationTestRunRef
-	resultID := quantAssociationSMA20ResultID
-	payload := json.RawMessage(quantAssociationSMA20Payload)
-
-	tests := []struct {
-		name       string
-		stages     []researchflowdomain.Stage
-		outputs    map[string]researchflowapplication.StageOutputResource
-		outputErrs map[string]error
-		readErr    error
-		wantErr    error
-		wantCalls  int
-	}{
-		{
-			name: "unregistered stage is skipped",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage(runRef, "news.collect_feeds", researchflowdomain.StageSucceeded),
-			},
-			wantCalls: 0,
-		},
-		{
-			name: "cross-run stage is integrity failure",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage("run:other", "quant.sma20", researchflowdomain.StageSucceeded),
-			},
-			wantErr:   researchflowapplication.ErrStageOutputIntegrity,
-			wantCalls: 0,
-		},
-		{
-			name: "failed stage is skipped",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage(runRef, "quant.sma20", researchflowdomain.StageFailed),
-			},
-			wantCalls: 0,
-		},
-		{
-			name: "output read failure is fail-closed",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage(runRef, "quant.sma20", researchflowdomain.StageSucceeded),
-			},
-			outputErrs: map[string]error{
-				"quant.sma20": researchflowapplication.ErrStageOutputUnavailable,
-			},
-			wantErr:   researchflowapplication.ErrStageOutputUnavailable,
-			wantCalls: 0,
-		},
-		{
-			name: "authorized result is read",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage(runRef, "quant.sma20", researchflowdomain.StageSucceeded),
-			},
-			outputs: map[string]researchflowapplication.StageOutputResource{
-				"quant.sma20": {Content: payload},
-			},
-			wantCalls: 1,
-		},
-		{
-			name: "authorized read failure propagates",
-			stages: []researchflowdomain.Stage{
-				quantAssociationStageStage(runRef, "quant.sma20", researchflowdomain.StageSucceeded),
-			},
-			outputs: map[string]researchflowapplication.StageOutputResource{
-				"quant.sma20": {Content: payload},
-			},
-			readErr:   quantresult.ErrUnsupportedPayload,
-			wantErr:   quantresult.ErrUnsupportedPayload,
-			wantCalls: 1,
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			outputs := &quantAssociationOutputReaderStub{resources: test.outputs, errs: test.outputErrs}
-			reads := &resultReadQuantUseCaseStub{
-				envelopes: map[string]quantresult.Envelope{
-					resultID: resultReadEnvelope("indicator", nil),
-				},
-				errs: map[string]error{},
-			}
-			if test.readErr != nil {
-				reads.errs[resultID] = test.readErr
-			}
-			composition := &researchflowComposition{
-				stageOutputReader: outputs,
-				quantResultRead:   reads,
-			}
-			envelopes, err := composition.readQuantResultsForStages(ctx, runRef, test.stages)
-			if test.wantErr != nil && !errors.Is(err, test.wantErr) {
-				t.Fatalf("error = %v, want %v", err, test.wantErr)
-			}
-			if test.wantErr == nil && err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if len(reads.calls) != test.wantCalls {
-				t.Fatalf("authorized reads = %d, want %d", len(reads.calls), test.wantCalls)
-			}
-			if test.wantErr == nil && test.wantCalls == 1 && len(envelopes) != 1 {
-				t.Fatalf("envelopes = %d, want 1", len(envelopes))
-			}
-		})
-	}
+func (stub *resultReadForRunUseCaseStub) Execute(_ context.Context, runRef string, stages []quantcontract.RunStageSnapshot) ([]quantresult.Envelope, error) {
+	stub.calls++
+	stub.runRef = runRef
+	stub.stages = append([]quantcontract.RunStageSnapshot(nil), stages...)
+	return append([]quantresult.Envelope(nil), stub.envelopes...), stub.err
 }
 
 type resultReadRunPortStub struct {
@@ -252,19 +145,45 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 
 	t.Run("authorization failure never reaches result reader", func(t *testing.T) {
 		runs := &resultReadRunPortStub{err: errDenied}
-		reads := &resultReadQuantUseCaseStub{}
+		reads := &resultReadForRunUseCaseStub{}
 		service := &researchflowRunResultReadService{
 			runs: runs,
 			reader: &researchflowComposition{
-				stageOutputReader: &quantAssociationOutputReaderStub{},
-				quantResultRead:   reads,
+				quantResultsForRun: reads,
 			},
 		}
 		if _, err := service.ReadRunResults(ctx, runRef); !errors.Is(err, errDenied) {
 			t.Fatalf("error = %v, want %v", err, errDenied)
 		}
-		if len(reads.calls) != 0 {
-			t.Fatalf("result reader was called %d times after authorization failure", len(reads.calls))
+		if reads.calls != 0 {
+			t.Fatalf("result reader was called %d times after authorization failure", reads.calls)
+		}
+	})
+
+	t.Run("authorized Run Stage set is passed to Quant Application", func(t *testing.T) {
+		runs := &resultReadRunPortStub{
+			result: researchflowapplication.CreateRunResult{
+				Run: researchflowdomain.Run{Ref: runRef},
+				Stages: []researchflowdomain.Stage{{
+					Ref: "stage_1", RunRef: runRef, Code: "quant.sma20",
+					Status: researchflowdomain.StageSucceeded,
+				}},
+			},
+		}
+		reads := &resultReadForRunUseCaseStub{
+			envelopes: []quantresult.Envelope{resultReadEnvelope("indicator", nil)},
+		}
+		service := &researchflowRunResultReadService{
+			runs: runs,
+			reader: &researchflowComposition{quantResultsForRun: reads},
+		}
+		envelopes, err := service.ReadRunResults(ctx, runRef)
+		if err != nil {
+			t.Fatalf("ReadRunResults: %v", err)
+		}
+		if len(envelopes) != 1 || reads.calls != 1 || reads.runRef != runRef ||
+			len(reads.stages) != 1 || reads.stages[0].Code != "quant.sma20" {
+			t.Fatalf("Quant Application invocation = %+v, envelopes=%+v", reads, envelopes)
 		}
 	})
 
@@ -274,12 +193,11 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 				Run: researchflowdomain.Run{Ref: "run:other"},
 			},
 		}
-		reads := &resultReadQuantUseCaseStub{}
+		reads := &resultReadForRunUseCaseStub{}
 		service := &researchflowRunResultReadService{
 			runs: runs,
 			reader: &researchflowComposition{
-				stageOutputReader: &quantAssociationOutputReaderStub{},
-				quantResultRead:   reads,
+				quantResultsForRun: reads,
 			},
 		}
 		if _, err := service.ReadRunResults(ctx, runRef); !errors.Is(err, researchflowapplication.ErrStageOutputIntegrity) {

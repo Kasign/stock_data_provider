@@ -45,12 +45,12 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 		return nil, errors.New("Owner Session and Researchflow Run use cases are required")
 	}
 	// 阶段 2.3 结果读取复用 2.2 已装配的组合根：GetRun 提供资源级授权，
-	// execution 内的授权读取窄端口提供领域结果。若组合根未装配 quant 结果
+	// Quant Application 的 Run 结果发现用例提供领域结果。若组合根未装配 quant 结果
 	// 读取链（例如只配置 News Stage），则结果读取端点不可用，不注册路由。
 	var resultRead researchflowResultReadPort
 	if owner.researchflow.getRun != nil && owner.researchflow.execution != nil &&
 		owner.researchflow.execution.stageOutputReader != nil &&
-		owner.researchflow.execution.quantResultRead != nil {
+		owner.researchflow.execution.quantResultsForRun != nil {
 		resultRead = &researchflowRunResultReadService{
 			runs:   owner.researchflow.getRun,
 			reader: owner.researchflow.execution,

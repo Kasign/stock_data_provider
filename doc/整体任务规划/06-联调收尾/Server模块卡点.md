@@ -129,3 +129,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server Researchflow HTTP Handler 改用 `publicdto.CreateRunRequest` 转换 Domain command，并通过 `publicdto.RunAggregateFromDomain` 投影 Run/Stage/ResultSummary；本地重复 DTO struct 和映射逻辑已移除。
 - Server 不再接收 `*application.GetStageOutputForRunStage` 具体类型；Stage Output 读取改为 Researchflow `StageOutputAssociationReader` Port。
 - 结果读取响应仍包含 Quant Result 的受限公开投影；完整 RunResult Report Projector 仍未生产装配。未运行 Go 验证。
+
+### 2026-12-01 Result Association 业务规则迁出
+
+- Server 删除 Result Association 的 Quant Stage 规格表、DTO 解码和逐 Stage ResultID 发现循环；相关规则现由 Quant Application `GetResultsForRun` 与 `ResultAssociationVerifier` 负责。
+- Server 保留两个窄适配器，将 Researchflow Run/Stage 和 Stage Output Reader 映射为 Quant Application Port。HTTP 读取顺序固定为 Owner Session → Researchflow GetRun 授权 → Quant GetResultsForRun → Quant GetResult 当前授权/关联复核。
+- Stage Output 读取适配会传递 Expected Stage/Output/Quality refs，Researchflow Reader 对持久化值做精确比较。
+- Server 关联测试保留为 Root adapter 测试辅助；业务行为测试已新增到 Quant Application。未运行 Go 验证。
