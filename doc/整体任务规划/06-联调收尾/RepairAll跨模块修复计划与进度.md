@@ -765,7 +765,7 @@
 ### 总进度
 
 - 当前执行基线：`repair_all @ e853be1c4409abcc6c5efc56016b85bbea557712`。
-- 总体进度：**7%（阶段 A 初步审查估算）**。已扩展核验 Data、News、Quant、Research、LLM、Notification、Platform、WebUI 的关键装配入口；尚未完成全目录调用链审查，且未开始生产代码整改。
+- 总体进度：**8%（阶段 A 初步审查估算）**。已扩展核验 Data、News、Quant、Research、LLM、Notification、Platform、WebUI 的关键装配入口；尚未完成全目录调用链审查，且未开始生产代码整改。
 - 阶段权重：A 全仓模块边界审查 20%；B 契约与装配边界设计 15%；C 模块自包含实施 45%；D 防回归与最终验收 20%。
 - 当前阶段：A（IN_PROGRESS）。
 - 生产代码修改：本次进度记录提交尚未修改生产代码。
@@ -778,7 +778,7 @@
 | A-01 | 分支、HEAD、AGENTS、GOV-005 和 D0 状态核对 | DONE | 基线 e853be1；D0 在主控中为 DONE |
 | A-02 | Server / Researchflow 边界核验 | PARTIAL | 已确认 Server 持有具体 Stage 清单、Provider Inventory 合并、Template/Registry/Executor 注册和 Quant 身份分类；Researchflow Bootstrap 的公开 API alias 偏宽；News/Quant 专用 Template 先按公开契约依赖核验，不直接定性越界 |
 | A-03 | Data / News / Quant / Research 边界核验 | PARTIAL | 已抽样确认 Data Provider/Repository、News Stage Adapter、Quant Application/Stage Adapter、Research Context Authorizer 的主要 Owner 方向合理；News/Quant 能力集合仍由 Server 逐项组合；Research 真实 Run 消费链待核验 |
-| A-04 | Platform / LLM / Notification / WebUI 边界核验 | PARTIAL | Platform 公共技术原语、LLM Provider Adapter 和 WebUI 用例契约初步符合边界；LLM 真实消费者未接通；Notification 缺少生产 Worker/RecipientDirectory，Server Relay 事件契约是否重复维护待核验 |
+| A-04 | Platform / LLM / Notification / WebUI 边界核验 | PARTIAL | Platform 公共技术原语、LLM Provider Adapter 和 WebUI 用例契约初步符合边界；LLM 真实消费者未接通；已确认 Research/Server 重复定义 Notification Envelope/Payload 规则；Notification 生产 Worker/RecipientDirectory 未发现 |
 | A-05 | 全模块依赖与契约矩阵 | NOT_STARTED | 等 A-02～A-04 完成后汇总 |
 | B-01 | 最小公开能力契约与 Owner 设计 | NOT_STARTED | 不预设接口形状，不把业务模板机械搬入 Researchflow |
 | C-01 | News / Quant 自包含能力装配 | NOT_STARTED | 等 A/B 阶段完成 |
@@ -815,3 +815,16 @@
 - WebUI：当前明确消费 quant.research 用例契约，不能仅因使用 Quant 模板名称就判定越界；需继续核对服务端校验是否在浏览器重复实现。
 
 **边界判断纠偏**：Root 在数据库启动时调用模块自己的 `ValidateSchema` 属于组合根生命周期编排，不属于 Root 接管 Schema 规则；Researchflow 模板引用 News/Quant 的公开 Stage Contract 属于可能必要的契约协作，是否越界取决于是否泄漏内部实现；Data→Quant 的输入适配由 Root 连接也不应机械迁移到某一领域模块。
+
+
+### Notification 事件契约重复定义核验补充（基线 e853be1）
+
+已确认以下三处不是同一权威类型的引用，而是各自定义了传输结构/规则：
+
+1. Notification：`internal/notification/domain/event.go` 的 `EventEnvelope`，并由 `doc/notification/schema/notification-event-envelope-1.0.0.schema.json` 和 Payload Schema 校验。
+2. Research：`internal/research/application/application.go` 的 `NotificationEventEnvelope`，字段形状与 Notification Envelope 对应。
+3. Researchflow→Notification：`internal/server/relay/researchflow_notification.go` 自定义 Envelope/Payload/Fingerprint 结构，并在 Server 校验 Researchflow 终态、终止原因、ResultSummary 引用和时间关系。
+
+这项列为已确认契约边界问题。后续应由 Notification 提供公开 Envelope 契约，生产模块各自负责 Payload 语义，Server Relay 仅承担传输连接和 Outbox 交付；不得把 Notification Domain 内部类型直接暴露给其他模块。
+
+同时确认：Notification 目前已有 DeliveryExecutionService、Fanout Dispatcher、RecipientDirectory Port 和相关存储，但本轮代码树未发现生产 Worker 生命周期实现及 RecipientDirectory 具体实现。这是生产能力缺口，独立于上述契约重复问题。
