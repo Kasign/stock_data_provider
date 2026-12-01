@@ -2,26 +2,22 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
-const newsSearchStageOutputRegistryVersion = "1.0.0"
+const newsSearchStageOutputRegistryVersion = researchflowexecution.NewsSearchStageOutputRegistryVersion
 
 type newsSearchStageComposition struct {
 	providers newsapp.ProviderSet
-	executor  researchflowapplication.StageExecutor
+	executor  newsSearchStageExecutor
 	registry  *stageoutput.Registry
 }
 
@@ -30,7 +26,6 @@ func newNewsSearchStageComposition(cfg newsconfig.Config, client *platformhttpcl
 	if err != nil {
 		return nil, err
 	}
-
 	return newNewsSearchStageCompositionWithProviders(providers)
 }
 
@@ -38,17 +33,37 @@ func newNewsSearchStageCompositionWithProviders(providers newsapp.ProviderSet) (
 	if providers == nil {
 		return nil, fmt.Errorf("News ProviderSet 不可用")
 	}
-
+	executor, err := newNewsSearchStageExecutor(providers)
+	if err != nil {
+		return nil, fmt.Errorf("创建 Researchflow News Search Executor 失败: %w", err)
+	}
 	registry, err := newNewsStageOutputRegistry(newsSearchStageOutputRegistryVersion, false)
 	if err != nil {
 		return nil, fmt.Errorf("创建 News Stage Output Registry 失败: %w", err)
 	}
+	return &newsSearchStageComposition{providers: providers, executor: executor, registry: registry}, nil
+}
 
-	return &newsSearchStageComposition{
-		providers: providers,
-		executor:  newsSearchStageExecutor{providers: providers},
-		registry:  registry,
-	}, nil
+func newNewsSearchStageExecutor(providers newsapp.ProviderSet) (newsSearchStageExecutor, error) {
+	next, err := researchflowexecution.NewNewsSearchStageExecutor(providers, newsmodulebootstrap.NewSearchCandidatesAdapter)
+	if err != nil {
+		return newsSearchStageExecutor{}, err
+	}
+	return newsSearchStageExecutor{providers: providers, next: next}, nil
+}
+
+// This Root wrapper only retains the Provider inventory for composition diagnostics/tests.
+// Stage Code, ResourcePolicy and execution-result mapping are owned by Researchflow.
+type newsSearchStageExecutor struct {
+	providers newsapp.ProviderSet
+	next      researchflowapplication.StageExecutor
+}
+
+func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+	if e.next == nil {
+		return researchflowapplication.StageExecutionResult{}, fmt.Errorf("Researchflow News Search executor is unavailable")
+	}
+	return e.next.ExecuteStage(ctx, request)
 }
 
 func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
@@ -58,189 +73,6 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 	return newsmodulebootstrap.SearchProviderCodes(c.providers)
 }
 
-type newsSearchStageExecutor struct {
-	providers newsapp.ProviderSet
-}
-
-type unavailableNewsProvider struct {
-	code string
-}
-
-func (p unavailableNewsProvider) Code() string { return p.code }
-func (p unavailableNewsProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
-	return nil, &newsapp.ProviderError{Code: newsapp.ProviderErrorNotConfigured, Skipped: true}
-}
-
-type restrictedNewsProviderSet struct {
-	providers []newsapp.Provider
-}
-
-func (s restrictedNewsProviderSet) All() []newsapp.Provider {
-	return append([]newsapp.Provider(nil), s.providers...)
-}
-
-func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot resourcepolicy.Snapshot) (newsapp.ProviderSet, error) {
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		return nil, err
-	}
-	if snapshot.PolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef {
-		return nil, fmt.Errorf("News ResourcePolicy snapshot has unexpected policy ref %q", snapshot.PolicyRef)
-	}
-	if err := registry.ValidateSnapshot(snapshot); err != nil {
-		return nil, fmt.Errorf("News ResourcePolicy snapshot is invalid: %w", err)
-	}
-	available := make(map[string]newsapp.Provider)
-	if inventory != nil {
-		for _, provider := range inventory.All() {
-			if provider == nil || provider.Code() == "" {
-				return nil, fmt.Errorf("News Provider inventory contains an invalid Provider")
-			}
-			if _, exists := available[provider.Code()]; exists {
-				return nil, fmt.Errorf("News Provider inventory contains duplicate Provider Code %q", provider.Code())
-			}
-			available[provider.Code()] = provider
-		}
-	}
-	allowed := make([]newsapp.Provider, 0, len(snapshot.AllowedProviderCodes))
-	for _, code := range snapshot.AllowedProviderCodes {
-		provider, exists := available[code]
-		if !exists {
-			// 历史 Run 的授权不随当前配置缩小；缺失资源必须形成明确 Outcome，
-			// 不能静默删除或以其他 Provider 替代。
-			provider = unavailableNewsProvider{code: code}
-		}
-		allowed = append(allowed, provider)
-	}
-	return restrictedNewsProviderSet{providers: allowed}, nil
-}
-
-func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-	if request.Stage.Code != newsstage.SearchCandidatesStageCode {
-		return researchflowapplication.StageExecutionResult{}, fmt.Errorf("News Stage Executor does not support stage code %q", request.Stage.Code)
-	}
-	var adapter *newsstage.SearchCandidatesAdapter
-	restricted, restrictErr := resolveNewsExecutionProviders(e.providers, request.ResourcePolicy)
-	if restrictErr != nil {
-		return failedNewsStage("news_resource_policy_invalid"), nil
-	}
-	adapter, err := newsmodulebootstrap.NewSearchCandidatesAdapter(restricted)
-	if err != nil || adapter == nil {
-		return failedNewsStage("news_stage_adapter_unavailable"), nil
-	}
-	output, err := adapter.ExecuteParameters(ctx, request.Parameters)
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return researchflowapplication.StageExecutionResult{}, ctxErr
-	}
-	if err != nil {
-		return failedNewsStage("news_search_invalid_parameters"), nil
-	}
-
-	var payload newsstage.SearchCandidatesOutput
-	if err := json.Unmarshal(output.Payload, &payload); err != nil {
-		return failedNewsStage("news_search_output_invalid"), nil
-	}
-	providerResult := &stageoutput.ProviderResult{
-		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
-		Payload: output.Payload, QualitySummary: output.QualitySummary,
-		DiagnosticRefs: []string{},
-	}
-	switch payload.Status {
-	case "success", "empty":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptSucceeded,
-			StageStatus:    researchflowdomain.StageSucceeded,
-			ProviderResult: providerResult,
-		}, nil
-	case "partial":
-		return researchflowapplication.StageExecutionResult{
-			AttemptStatus:  researchflowdomain.AttemptDegraded,
-			StageStatus:    researchflowdomain.StageDegraded,
-			ProviderResult: providerResult,
-			ReasonCodes:    []string{"news_provider_partial_failure"},
-		}, nil
-	case "failed":
-		if hasRetryableNewsProviderOutcome(payload.Outcomes) {
-			return researchflowapplication.StageExecutionResult{
-				AttemptStatus:  researchflowdomain.AttemptFailed,
-				StageStatus:    researchflowdomain.StageRetryWait,
-				ProviderResult: providerResult,
-				ReasonCodes:    []string{"news_provider_retryable_failure"},
-			}, nil
-		}
-		return failedNewsStageWithProviderResult(newsFailureReasonCode(payload.FailureCode), providerResult), nil
-	case "skipped":
-		return failedNewsStageWithProviderResult(newsSkippedReasonCode(payload.FailureCode), providerResult), nil
-	default:
-		return failedNewsStage("news_search_status_invalid"), nil
-	}
-}
-
-func failedNewsStageWithProviderResult(reasonCode string, providerResult *stageoutput.ProviderResult) researchflowapplication.StageExecutionResult {
-	result := failedNewsStage(reasonCode)
-	result.ProviderResult = providerResult
-	return result
-}
-
-func failedNewsStage(reasonCode string) researchflowapplication.StageExecutionResult {
-	return researchflowapplication.StageExecutionResult{
-		AttemptStatus: researchflowdomain.AttemptFailed,
-		StageStatus:   researchflowdomain.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
-}
-
-func hasRetryableNewsProviderOutcome(outcomes []newsstage.ProviderOutcome) bool {
-	for _, outcome := range outcomes {
-		if outcome.Retryable {
-			return true
-		}
-	}
-	return false
-}
-
-func newsFailureReasonCode(failureCode string) string {
-	switch failureCode {
-	case "invalid_request":
-		return "news_search_invalid_request"
-	case "provider_registry_invalid":
-		return "news_provider_registry_invalid"
-	case "all_provider_requests_failed":
-		return "news_all_provider_requests_failed"
-	default:
-		return "news_search_failed"
-	}
-}
-
-func newsSkippedReasonCode(failureCode string) string {
-	switch failureCode {
-	case "no_provider_configured", "provider_set_not_configured":
-		return "news_provider_not_configured"
-	case "all_providers_skipped":
-		return "news_all_providers_skipped"
-	default:
-		return "news_search_skipped"
-	}
-}
-
 func newNewsStageOutputRegistry(version string, includeFeed bool) (*stageoutput.Registry, error) {
-	entries := []stageoutput.Entry{{
-		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
-		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,
-		PayloadSchemaRef:        newsstage.SearchCandidatesPayloadSchemaRef,
-		QualitySummarySchemaRef: newsstage.SearchCandidatesQualitySummarySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(newsstage.ValidatePayloadJSON),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(newsstage.ValidateQualitySummaryJSON),
-	}}
-	if includeFeed {
-		entries = append(entries, stageoutput.Entry{
-			StageCode: newsstage.CollectFeedsStageCode, OutputType: newsstage.CollectFeedsOutputType,
-			SchemaVersion:           newsstage.CollectFeedsSchemaVersion,
-			PayloadSchemaRef:        newsstage.CollectFeedsPayloadSchemaRef,
-			QualitySummarySchemaRef: newsstage.CollectFeedsQualitySummarySchemaRef,
-			PayloadValidator:        stageoutput.ValidatorFunc(newsstage.ValidateFeedCollectionPayload),
-			QualitySummaryValidator: stageoutput.ValidatorFunc(newsstage.ValidateFeedCollectionQualitySummary),
-		})
-	}
-	return stageoutput.NewRegistry(version, entries)
+	return researchflowexecution.NewNewsStageOutputRegistry(version, includeFeed)
 }

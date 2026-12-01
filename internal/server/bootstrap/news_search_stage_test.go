@@ -139,7 +139,7 @@ func TestNewsSearchStageExecutorEnforcesRunProviderAllowlist(t *testing.T) {
 		newsStageTestProvider{code: "bocha", candidates: []newsdomain.Candidate{{Title: "authorized", RawURL: "https://a.example/item"}}},
 		newsStageTestProvider{code: "tavily", candidates: []newsdomain.Candidate{{Title: "not-authorized", RawURL: "https://b.example/item"}}},
 	}}
-	executor := newNewsSearchExecutor(providers)
+	executor := newNewsSearchExecutor(t, providers)
 	result := executeNewsStageWithPolicy(t, executor, `{"query":"market","limit":10}`, []string{"bocha"})
 	if result.ProviderResult == nil {
 		t.Fatal("authorized Provider should produce a result")
@@ -157,7 +157,7 @@ func TestNewsSearchStageExecutorEnforcesRunProviderAllowlist(t *testing.T) {
 }
 
 func TestNewsSearchStageExecutorReportsProviderRemovedAfterRunCreation(t *testing.T) {
-	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{})
+	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{})
 	result := executeNewsStageWithPolicy(t, executor, `{"query":"market","limit":10}`, []string{"bocha"})
 	if result.StageStatus != researchflowdomain.StageFailed || len(result.ReasonCodes) != 1 ||
 		result.ReasonCodes[0] != "news_all_providers_skipped" {
@@ -178,7 +178,7 @@ func TestNewsSearchStageExecutorReportsProviderRemovedAfterRunCreation(t *testin
 }
 
 func TestNewsSearchStageExecutorRejectsInvalidResourcePolicy(t *testing.T) {
-	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "bocha"},
 	}})
 	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
@@ -195,7 +195,7 @@ func TestNewsSearchStageExecutorRejectsInvalidResourcePolicy(t *testing.T) {
 }
 
 func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *testing.T) {
-	emptyExecutor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	emptyExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "empty_provider"},
 	}})
 	empty := executeNewsStage(t, emptyExecutor, `{"query":"market","limit":10}`)
@@ -206,7 +206,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		t.Fatal(err)
 	}
 
-	partialExecutor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	partialExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "success_provider", candidates: []newsdomain.Candidate{{
 			Title: "headline", RawURL: "https://publisher.example/item", PublisherName: "Publisher",
 		}}},
@@ -222,7 +222,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		t.Fatal(err)
 	}
 
-	retryExecutor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	retryExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "timeout_provider", err: &newsapp.ProviderError{
 			Code: newsapp.ProviderErrorTimeout, Retryable: true,
 		}},
@@ -246,7 +246,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		t.Fatalf("retry diagnostic output lost a Provider Outcome: %+v", retryPayload.Outcomes)
 	}
 
-	permanentFailureExecutor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	permanentFailureExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "unauthorized_provider", err: &newsapp.ProviderError{
 			Code: newsapp.ProviderErrorUnauthorized,
 		}},
@@ -284,7 +284,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 
 func TestNewsSearchStageExecutorPropagatesRequestCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		cancelNewsStageTestProvider{cancel: cancel},
 	}})
 	_, err := executor.ExecuteStage(ctx, researchflowapplication.StageExecutionRequest{
@@ -307,7 +307,7 @@ func TestNewsSearchStageOutputPassesExactRegistryValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "empty_provider"},
 	}})
 	result := executeNewsStage(t, executor, `{"query":"market","limit":10}`)
@@ -326,7 +326,7 @@ func TestNewsSearchStageOutputPassesExactRegistryValidation(t *testing.T) {
 }
 
 func TestNewsSearchStageExecutorRejectsUnsupportedStageCode(t *testing.T) {
-	executor := newNewsSearchExecutor(newsapp.StaticProviderSet{})
+	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{})
 	_, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage: researchflowdomain.Stage{Code: "news.other"},
 	})
@@ -362,8 +362,13 @@ func newsProviderCodes(providers newsapp.ProviderSet) []string {
 	return codes
 }
 
-func newNewsSearchExecutor(providers newsapp.ProviderSet) newsSearchStageExecutor {
-	return newsSearchStageExecutor{providers: providers}
+func newNewsSearchExecutor(t, t *testing.T, providers newsapp.ProviderSet) newsSearchStageExecutor {
+	t.Helper()
+	executor, err := newNewsSearchStageExecutor(providers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return executor
 }
 
 func executeNewsStageWithPolicy(t *testing.T, executor newsSearchStageExecutor, parameters string, allowed []string) researchflowapplication.StageExecutionResult {

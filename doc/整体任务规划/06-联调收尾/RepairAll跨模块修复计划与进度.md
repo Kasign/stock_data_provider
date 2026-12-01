@@ -723,3 +723,11 @@
 - Server 只提供具名强类型 Executor 依赖，仍负责跨模块实例装配；不再维护 Stage Code 到执行器的业务分派规则。
 - 新增 Dispatcher 路由测试，覆盖当前六个 Stage Code 与未知 Stage。Stage 执行结果映射、Output Registry 和 Template 仍在 Server，列为下一步继续整改项。
 - 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。
+
+
+### 2026-12-01 News Stage 消费适配归属收敛
+
+- 将 News Search/Feed Stage 的 Researchflow ResourcePolicy 校验、Provider allowlist、Stage 状态映射、Reason Code、重试/降级处理和 Output Registry 条目迁入 `internal/researchflow/execution`。
+- News 继续拥有 ProviderSet、Search/Feed Application Adapter 和 Feed Source 规则；Server 只负责创建这些模块能力并注入 Researchflow，不再维护 News Stage 的执行映射规则。
+- Server 侧保留的包装仅做执行器转发及 Root 组合诊断，不含业务规则。既有 News Stage 测试更新为通过 Researchflow 执行适配器验证行为。
+- 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。

@@ -78,7 +78,10 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor := newsFeedStageExecutor{adapter: adapter}
+	executor, err := newNewsFeedStageExecutor(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Run:            researchflowdomain.Run{Ref: "run-feed-success"},
 		Attempt:        researchflowdomain.Attempt{Ref: "attempt-1"},
