@@ -17,8 +17,8 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 
@@ -73,7 +73,9 @@ func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurren
 }
 
 func newsFeedCapabilityResourceRefs(composition *researchflowComposition) []string {
-	if composition == nil || composition.newsCapabilities == nil { return nil }
+	if composition == nil || composition.newsCapabilities == nil {
+		return nil
+	}
 	for _, inventory := range composition.newsCapabilities.Declaration().ResourceInventories {
 		if inventory.PolicyRef == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
 			return append([]string(nil), inventory.Values...)
