@@ -850,3 +850,19 @@
 - **正面边界**：Researchflow 对外 HTTP 由 Server 注册；Researchflow 自有 Run/Stage/Attempt 和通用执行机制。Researchflow 模板引用 News/Quant 公开 Stage Contract 是允许的；Root 调用模块自己的 ValidateSchema 也是合法生命周期编排。
 - **审查未完成范围**：Data/News/Quant/Research/Platform/WebUI 全量依赖矩阵、LLM真实调用链、Notification具体 Worker/Recipient Adapter、错误/身份/DTO跨界检查仍待核验。不能将本轮抽样结果称为全仓审查完成。
 - 当前总体进度保持 **8%**；A-02、A-04 仍为 PARTIAL，A-03/A-05 尚未完成。Go Build/Test/Race/Vet/required-checks 均 `not_run`，按 AGENTS.md 不继承其他 SHA 的 CI 结果。
+
+
+
+### 2026-12-01 跨模块边界审查续记（三）：Data / News / Quant / Research / Platform / WebUI
+
+- 核验分支：`repair_all`；本轮开始基线 `f1c3bd097b4a7a52c2c70a7b206cdb01f50b3283`。重新读取根目录 AGENTS.md；没有切换分支，没有修改生产代码。
+- Data：公开 `marketdata/app` Port 不暴露 Provider/Repository/Cache/HTTP；Bootstrap 内部拥有 Provider、Service、Storage、Cache、Snapshot Creator/Reader。Root 只注入共享资源和通用受控 Egress Binder。未确认 Data 边界违规。
+- News：News Bootstrap 负责 ProviderSet、Feed Catalog、Stage Adapter，并消费 Researchflow 通用 `stageport`；News 领域 Outcome 映射由 News 维护。News Stage Contract 暴露的 Adapter/Output 别名可能超出实际消费者需要，待核消费者。
+- Quant：Quant Bootstrap 负责 Application Service、Production Registry、Stage Adapter 和 Output Descriptor；Data Reader 与 Researchflow Stage Port 均是公开契约。未发现 Quant 直接依赖 Data Provider/Repository。Quant Stage Contract 额外导出多个 Adapter/DTO/Snapshot Creator 别名，待核消费者。
+- Research：Application Port 使用 Research 自己的 DTO，不暴露 Domain Entity/Repository；Research 自有 News Adapter 消费 News Evidence Query Port 并负责跨域映射与授权/PIT 复核，方向合理。
+- Platform：抽样 Fault/Diagnostics/Security/HTTP Client 未发现领域规则越权或领域反向依赖证据；全量 Import 矩阵尚未完成。
+- WebUI：Run/Stage 状态适配是表现层职责；请求构造器硬编码 Quant Stage 参数、Factor 枚举和 Limit 范围，与服务端模板规则存在潜在重复维护风险。需逐项比对服务端权威 Schema，区分纯 UX 快速校验与重复业务规则。
+- 重要边界判断：Quant/News/Research 中的跨模块 Adapter 不等于越界；GOV-005 明确要求通过公开 Application Port 集成，不能把所有适配器搬到 Server。需要处理的是 Root 知道过多具体业务实现、契约公共面过宽和业务规则重复，而不是消灭必要依赖。
+- 本轮未修改生产代码；Go Build/Test/Race/Vet/required-checks 均 `not_run`。
+- A-03 更新为 PARTIAL（Data/News/Quant/Research 已完成第一轮职责抽样，但完整 import/call-site 矩阵未完成）；A-04 仍为 PARTIAL；A-05 尚未开始。
+- 总体进度调整为 **10%**，仅计入审查工作，不代表代码整改进度。
