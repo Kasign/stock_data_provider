@@ -40,3 +40,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Root 仍负责创建 Data→Quant 的 Snapshot/Facts DTO 桥、提供共享 Result Repository、时钟和 Risk Decision ID Generator；Quant Bootstrap 不直接依赖 Data Bootstrap 或 Platform Principal 类型。
 - 无受支持 DailyBars Provider 时不返回 Quant 能力集合，维持原先四类 Stage 一起启用/一起不启用的行为。
 - 当前 Server 尚未切换消费该能力集合；四类 Stage 生产装配和 Runtime 身份 allowlist 仍在 Server，不能视为模块自包含已完成。能力集合测试尚未运行。
+
+### Server 消费能力集合（2026-12-01 第二轮）
+
+- Server Dispatcher 的 Quant Executor registrations 已改为消费 `quantbootstrap.ResearchflowCapabilities.Declaration()`；Quant Provider Inventory 也从声明读取。
+- Server Runtime 不再维护 `isQuantStageCode` / `requiresQuantServiceIdentity` 白名单，而是按模块声明的 `ServiceIdentityRequirement` 对 PrincipalRef 和 RequiredScopes 做统一验证，并仅对声明了服务身份的 Stage 注入可信 Principal。
+- Root 仍负责 Data→Quant Snapshot/Facts DTO 桥接和共享资源创建；Quant Bootstrap 内部组装 Stage Adapter/Executor。
+- 尚未完成：Server 当前仍执行旧四个 Stage Composition 构造函数，重复创建一套未被 Dispatcher 使用的 Adapter/Executor，并从旧对象获取模板 Registry。必须继续移除这些重复装配并改为消费能力声明中的 OutputRegistry descriptors；之后补齐真实集成测试。
+- 尚未执行任何 Go 格式化或测试验证，不能标记通过。

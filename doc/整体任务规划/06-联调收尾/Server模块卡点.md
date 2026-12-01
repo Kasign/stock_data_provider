@@ -91,3 +91,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Quant Bootstrap 已提供四类 Stage 的模块级能力集合工厂，并在能力声明中统一声明 `quant` Principal 与 `data:read` Scope 要求。
 - Server 尚未消费 Quant 能力集合，当前四类 Stage Composition、Executor Registration、Output Registry 和 Stage Code 身份判断仍需迁移。Root 保留 Data→Quant DTO 桥接和可信 Service Credential 到 Principal 的解析是合理边界。
 - 下一步移除 Server 四类 Stage 的逐项装配与 `isQuantStageCode` / `requiresQuantServiceIdentity` 白名单；Runtime wrapper 应依据模块声明的 ServiceIdentityRequirement 注入 Principal。
+
+### Quant 能力声明消费路径（2026-12-01 第二轮）
+
+- Server Dispatcher 已从 Quant 模块能力声明获取 Executor，Resource Inventory 从声明获取；Runtime 身份门禁改为通用声明驱动，不再识别 Quant Stage Code 列表。
+- Server 仍保留 Data→Quant DTO 转换桥及共享 Result Repository/时钟/ID Generator 注入，这是 Root 的跨模块连接职责。
+- 仍存在旧 `newQuantSMA20StageComposition`、`newQuantFactorStageComposition`、`newQuantTrendStageComposition`、`newQuantRiskStageComposition` 调用，导致重复构造未实际执行的 Stage Adapter/Executor。下一步清理这四条生产路径以及 Server Stage Executor wrapper；不能将当前状态标记为 Quant 完成解耦。

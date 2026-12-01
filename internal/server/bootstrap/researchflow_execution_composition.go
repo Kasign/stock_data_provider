@@ -24,6 +24,7 @@ import (
 type researchflowComposition struct {
 	newsCapabilities   *newsmodulebootstrap.ResearchflowCapabilities
 	newsRegistry       *researchflowbootstrap.Registry
+	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
 	// stageOutputReader 与 quantResultRead 是阶段 2.3 结果读取的窄端口。
@@ -137,6 +138,37 @@ func newResearchflowComposition(
 		if err != nil {
 			return nil, fmt.Errorf("create Quant module Result Repository: %w", err)
 		}
+		providerCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
+		if len(providerCodes) > 0 {
+			dailyBarsAdapter, adapterErr := newQuantDataSnapshotAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant DailyBars Snapshot bridge: %w", adapterErr)
+			}
+			tradingFactsAdapter, adapterErr := newQuantTradingFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant trading-facts bridge: %w", adapterErr)
+			}
+			orderBookAdapter, adapterErr := newQuantOrderBookFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant order-book bridge: %w", adapterErr)
+			}
+			limitPoolAdapter, adapterErr := newQuantLimitPoolFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant limit-pool bridge: %w", adapterErr)
+			}
+			quantCapabilities, err = quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
+				DailyBarsSnapshotCreator: dailyBarsAdapter, CloseSeriesSnapshotReader: dailyBarsAdapter,
+				TradingFactsSnapshotCreator: tradingFactsAdapter, TradingFactsReader: tradingFactsAdapter,
+				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
+				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
+				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
+				Repository: quantRepository, Now: func() time.Time { return time.Now().UTC() },
+				DailyBarsProviderCodes: providerCodes,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("assemble Quant Researchflow capabilities: %w", err)
+			}
+		}
 		quantStage, err = newQuantSMA20StageComposition(dataModule, quantRepository)
 		if err != nil {
 			return nil, fmt.Errorf("compose Quant SMA20 Stage: %w", err)
@@ -154,18 +186,12 @@ func newResearchflowComposition(
 			return nil, fmt.Errorf("compose Quant Risk Stage: %w", err)
 		}
 	}
-	if quantStage != nil || quantFactorStage != nil || quantTrendStage != nil {
-		var smaProviders, factorProviders, trendProviders []string
-		if quantStage != nil {
-			smaProviders = quantStage.providerCodes
+	if quantCapabilities != nil {
+		for _, inventory := range quantCapabilities.Declaration().ResourceInventories {
+			if inventory.PolicyRef == quantbootstrap.QuantDailyBarsProvidersRef {
+				providerInventories[inventory.PolicyRef] = append([]string(nil), inventory.Values...)
+			}
 		}
-		if quantFactorStage != nil {
-			factorProviders = quantFactorStage.providerCodes
-		}
-		if quantTrendStage != nil {
-			trendProviders = quantTrendStage.providerCodes
-		}
-		providerInventories[researchflowbootstrap.QuantDailyBarsProvidersRef] = mergeQuantProviderCodes(smaProviders, factorProviders, trendProviders)
 	}
 
 	parameterSchemas, err := researchflowbootstrap.NewParameterSchemaValidator()
@@ -289,25 +315,13 @@ func newResearchflowComposition(
 			Executor: researchflowbootstrap.AdaptStagePortExecutor(capability.Registration.Executor),
 		})
 	}
-	if quantStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: quantbootstrap.QuantSMA20StageCode, Executor: quantStage.executor,
-		})
-	}
-	if quantFactorStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: quantbootstrap.QuantFactorStageCode, Executor: quantFactorStage.executor,
-		})
-	}
-	if quantTrendStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: quantbootstrap.QuantTrendStageCode, Executor: quantTrendStage.executor,
-		})
-	}
-	if quantRiskStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: quantbootstrap.QuantRiskStageCode, Executor: quantRiskStage.executor,
-		})
+	if quantCapabilities != nil {
+		for _, capability := range quantCapabilities.Declaration().Stages {
+			stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
+				StageCode: capability.Registration.StageCode,
+				Executor: researchflowbootstrap.AdaptStagePortExecutor(capability.Registration.Executor),
+			})
+		}
 	}
 	stageExecutor, err := researchflowbootstrap.NewStageExecutorDispatcher(stageExecutorRegistrations...)
 	if err != nil {
@@ -330,14 +344,8 @@ func newResearchflowComposition(
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
 	var quantResultRepository quantbootstrap.ResultRepository
-	if quantStage != nil {
-		quantResultRepository = quantStage.repository
-	} else if quantFactorStage != nil {
-		quantResultRepository = quantFactorStage.repository
-	} else if quantTrendStage != nil {
-		quantResultRepository = quantTrendStage.repository
-	} else if quantRiskStage != nil {
-		quantResultRepository = quantRiskStage.repository
+	if quantCapabilities != nil {
+		quantResultRepository = quantRepository
 	}
 	var quantResultReader *researchflowQuantResultReader
 	if quantResultRepository != nil {
@@ -369,6 +377,7 @@ func newResearchflowComposition(
 
 	return &researchflowComposition{
 		newsCapabilities: newsCapabilities, newsRegistry: newsRegistry,
+		quantCapabilities: quantCapabilities,
 		quantStage: quantStage, quantFactorStage: quantFactorStage, quantTrendStage: quantTrendStage,
 		quantRiskStage:    quantRiskStage,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,

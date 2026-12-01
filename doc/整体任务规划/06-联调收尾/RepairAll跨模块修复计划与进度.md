@@ -1056,3 +1056,11 @@
 - 没有受支持的 Quant DailyBars Provider 时不产生 Quant 能力，避免出现只有 Risk 或半套 Quant Stage 的装配。
 - 当前只完成 Quant Bootstrap 能力集合本身及初始测试；Server 仍在逐个创建 Quant Stage，尚未消费新能力声明，身份 allowlist 尚未迁出。下一步将 Server 的四类 Stage 组装改为创建并消费 Quant 能力集合，再把 Runtime 身份注入改为读取声明，不再按 Stage Code switch。
 - 测试/Build/Race/Vet/CI 尚未运行；ARCH-002/005 不关闭。
+
+### 2026-12-01 Quant Server 消费路径迁移第二轮
+
+- Server Researchflow composition 已开始消费 Quant Bootstrap 的 `ResearchflowCapabilities`：通过 Root 持有的 Data→Quant DTO 桥、Quant Result Repository、时钟和 Decision ID Generator 注入依赖；Dispatcher 的 Quant Executor registrations 改为读取模块能力声明，不再由 Server 逐个指定 Stage Executor。
+- Quant DailyBars Provider ResourceInventory 改为读取 Quant 能力声明；Quant Result 授权读取改为复用 Root 已创建的同一个 Result Repository。
+- Runtime 的服务身份处理改为读取 `StageCapability.ServiceIdentity`，按声明的 PrincipalRef/RequiredScopes 做启动前校验和执行时可信 Principal 注入。已移除 Runtime 中按 Quant Stage Code 判断的身份白名单函数。
+- 仍未完成：Server 目前仍调用四个 `newQuant*StageComposition` 来重复构造 Adapter/Executor，并使用它们持有的 Output Registry/模板元数据；下一步必须删除这套重复生产装配，只保留 Data DTO 桥和模板所需描述符/Registry。需同时核对 Risk Stage 是否误用 DailyBars inventory 作为依赖约束。
+- 本轮仅完成代码修改与文档记录；未运行 gofmt、Build、Test、Race、Vet 或 CI。ARCH-002/005 不关闭。
