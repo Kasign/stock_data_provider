@@ -976,3 +976,13 @@
 - 本轮没有生产代码改动；Go Test/Build/Race/Vet/CI 均未运行。
 - 总体进度仍为 12%（审计与方案准备阶段），不得把审计完成率误写成可部署完成率。
 
+
+### 2026-12-01 当前节点续审与任务推进（repair_all @ 9abfc9fba8edd100d2d1c35446f4eb0449dbf3bb）
+
+- 已重新核对 AGENTS.md、06-联调收尾 README 和最新分支 HEAD。当前分支 repair_all，HEAD 9abfc9fba8edd100d2d1c35446f4eb0449dbf3bb；本轮未发现新生产提交。
+- API-001 复核仍为已确认 P1：Root Router 仅挂载日线 Data Policy 路由，交易状态事实与盘口事实两个 sibling 路由仍未挂载。测试需要支持 CurrentFor/PublishFor 并记录 PolicyRef 的 Manager，验证无 Session 401 与有效 Owner Session 命中正确策略类型。由于本执行环境无法运行仓库测试，本轮未补写或提交未验证测试，也未修改 Router。
+- A-02 有实质进展：PersistenceStore 的实际消费者可分为 Runtime、Owner Services、Outbox Relay、StageOutput Association 四组；StageOutputReader 返回内部 Use Case 类型的问题再次由当前源码确认。后续接口方案按这四组收敛，不按单方法过度拆分。
+- A-03 有实质进展：明确 News/Quant StageContract 中应保留稳定 Stage Identity/Schema/Validator 和 Quant Snapshot Port；应从 Root 退回生产模块的是 Feed/Quant Adapter 实现类型及 Stage-specific Output 解码/提取规则。Output DTO 在消费者迁移后再决定是否公开。
+- GetRunResultService 已读取其实现，确认其具有独立的完整 RunResult 授权读取语义；但尚未完成全仓生产引用扫描，不得删除或标记无用。
+- 本轮只完成源码审计和文档更新，未修改生产代码。Go Build/Test/Race/Vet/required-checks 均 not_run。API-001 修复前失败证据仍缺失，不能标记实施或验证完成。
+- 总体进度仍为 **12%（审计与方案准备）**；A-02/A-03 保持 PARTIAL，A-05 IN_PROGRESS。该比例不代表生产架构整改或可部署程度。
