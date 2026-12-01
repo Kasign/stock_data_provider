@@ -128,6 +128,7 @@ func newResearchflowComposition(
 		}
 	}
 
+	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
 	var quantStage *quantSMA20StageComposition
 	var quantFactorStage *quantFactorStageComposition
 	var quantTrendStage *quantTrendStageComposition

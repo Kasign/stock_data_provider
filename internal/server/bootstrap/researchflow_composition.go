@@ -18,7 +18,7 @@ import (
 // execution composition. Worker Runtime does not depend on this type.
 type researchflowOwnerComposition struct {
 	execution        *researchflowComposition
-	newsStage        *newsSearchStageComposition
+	newsStage        *newsmodulebootstrap.ResearchflowCapabilities
 	createRun        *researchflowbootstrap.CreateRunService
 	getRun           *researchflowbootstrap.GetRunService
 	cancelRun        *researchflowbootstrap.CancelRunService
@@ -59,7 +59,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
 	}
 	return &researchflowOwnerComposition{
-		execution: execution, newsStage: execution.newsStage,
+		execution: execution, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, getRun: services.GetRun, cancelRun: services.CancelRun,
 		resourcePolicies: execution.resourcePolicies,
 	}, nil
