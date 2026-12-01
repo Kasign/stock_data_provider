@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
@@ -49,48 +48,17 @@ func newQuantRiskStageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant Risk Stage requires the Data Module")
 	}
-	// 与其它 Quant Stage 同一门槛：Data 未配置任何行情 Provider 时 Quant 能力整体不装配。
-	// 交易事实来自 Data 的 PIT 落库数据，不需要 Provider 白名单，但门槛保持一致可避免
-	// 出现"只有风险门禁在线"的半装配状态。
-	if len(quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)) == 0 {
-		return nil, nil
-	}
-	factsAdapter, err := newQuantTradingFactsAdapter(dataModule)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant trading-status facts adapter: %w", err)
-	}
-	orderBookAdapter, err := newQuantOrderBookFactsAdapter(dataModule)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant order-book facts adapter: %w", err)
-	}
-	limitPoolAdapter, err := newQuantLimitPoolFactsAdapter(dataModule)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant limit-pool facts adapter: %w", err)
-	}
 	if repository == nil {
 		return nil, errors.New("Quant Risk Stage requires the module Result Repository")
 	}
-	adapter, err := quantbootstrap.NewRiskStageAdapter(
-		factsAdapter, factsAdapter,
-		orderBookAdapter, orderBookAdapter,
-		limitPoolAdapter, limitPoolAdapter,
-		quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
-		repository, func() time.Time { return time.Now().UTC() },
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Risk Stage through Quant Bootstrap: %w", err)
+	if len(quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)) == 0 {
+		return nil, nil
 	}
 	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
 	}
-
-	return &quantRiskStageComposition{
-		adapter:    adapter,
-		repository: repository,
-		executor:   quantRiskStageExecutor{adapter: adapter},
-		registry:   registry,
-	}, nil
+	return &quantRiskStageComposition{repository: repository, registry: registry}, nil
 }
 
 // quantRiskDecisionIDs 把 Researchflow 的引用生成器适配为 Quant 的决策身份生成器。

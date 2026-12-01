@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
@@ -41,31 +40,17 @@ func newQuantFactorStageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant Factor Stage requires the Data Module")
 	}
-	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
-	if len(allowedProviderCodes) == 0 {
+	providerCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
+	if len(providerCodes) == 0 {
 		return nil, nil
-	}
-	dataAdapter, err := newQuantDataSnapshotAdapter(dataModule)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Data Snapshot adapter: %w", err)
-	}
-	adapter, err := quantbootstrap.NewFactorStageAdapter(
-		dataAdapter, dataAdapter, repository, func() time.Time { return time.Now().UTC() },
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Factor Stage through Quant Bootstrap: %w", err)
 	}
 	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Output Registry: %w", err)
 	}
-
 	return &quantFactorStageComposition{
-		adapter:       adapter,
-		repository:    repository,
-		executor:      quantFactorStageExecutor{adapter: adapter},
-		registry:      registry,
-		providerCodes: append([]string(nil), allowedProviderCodes...),
+		repository: repository, registry: registry,
+		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }
 

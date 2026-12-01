@@ -1064,3 +1064,10 @@
 - Runtime 的服务身份处理改为读取 `StageCapability.ServiceIdentity`，按声明的 PrincipalRef/RequiredScopes 做启动前校验和执行时可信 Principal 注入。已移除 Runtime 中按 Quant Stage Code 判断的身份白名单函数。
 - 仍未完成：Server 目前仍调用四个 `newQuant*StageComposition` 来重复构造 Adapter/Executor，并使用它们持有的 Output Registry/模板元数据；下一步必须删除这套重复生产装配，只保留 Data DTO 桥和模板所需描述符/Registry。需同时核对 Risk Stage 是否误用 DailyBars inventory 作为依赖约束。
 - 本轮仅完成代码修改与文档记录；未运行 gofmt、Build、Test、Race、Vet 或 CI。ARCH-002/005 不关闭。
+
+### 2026-12-01 Quant 重复 Stage 装配清理第三轮
+
+- 四个 `newQuant*StageComposition` 已收敛为模板所需的 Output Registry/元数据视图，不再在 Server 内创建 Quant Stage Adapter 或 Executor；真正执行的四类 Adapter/Executor 由 Quant Bootstrap 能力集合提供，Dispatcher 已使用该能力集合。
+- 修复 News Bootstrap 迁移后 Owner Composition 仍引用旧 `execution.newsStage` 的残留，Owner 组合现在持有 News `ResearchflowCapabilities`。
+- Server 仍逐个建立四个模板元数据视图，并分别构建 Output Registry；下一步应直接消费 Quant capability 声明的 OutputRegistry descriptors，集中构建 Registry Set 和模板集合，随后删除四个 Server Stage Composition 源文件及其生产 Executor wrapper（保留/迁移必要行为测试）。
+- 未执行 gofmt、Build、Test、Race、Vet 或 CI；本轮提交不代表通过验证。

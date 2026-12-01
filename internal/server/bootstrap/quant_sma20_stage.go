@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
@@ -37,31 +36,17 @@ func newQuantSMA20StageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant SMA20 Stage requires the Data Module")
 	}
-	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
-	if len(allowedProviderCodes) == 0 {
+	providerCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
+	if len(providerCodes) == 0 {
 		return nil, nil
-	}
-	dataAdapter, err := newQuantDataSnapshotAdapter(dataModule)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant Data Snapshot adapter: %w", err)
-	}
-	adapter, err := quantbootstrap.NewSMA20StageAdapter(
-		dataAdapter, dataAdapter, repository, func() time.Time { return time.Now().UTC() },
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create Quant SMA20 Stage through Quant Bootstrap: %w", err)
 	}
 	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
 	}
-
 	return &quantSMA20StageComposition{
-		adapter:       adapter,
-		repository:    repository,
-		executor:      quantSMA20StageExecutor{adapter: adapter},
-		registry:      registry,
-		providerCodes: append([]string(nil), allowedProviderCodes...),
+		repository: repository, registry: registry,
+		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }
 

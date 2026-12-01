@@ -48,3 +48,9 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Root 仍负责 Data→Quant Snapshot/Facts DTO 桥接和共享资源创建；Quant Bootstrap 内部组装 Stage Adapter/Executor。
 - 尚未完成：Server 当前仍执行旧四个 Stage Composition 构造函数，重复创建一套未被 Dispatcher 使用的 Adapter/Executor，并从旧对象获取模板 Registry。必须继续移除这些重复装配并改为消费能力声明中的 OutputRegistry descriptors；之后补齐真实集成测试。
 - 尚未执行任何 Go 格式化或测试验证，不能标记通过。
+
+### Quant Server 重复 Adapter 清理（2026-12-01 第三轮）
+
+- 四个 Server `newQuant*StageComposition` 构造函数不再创建 Adapter/Executor，只生成模板视图所需的 Output Registry/Provider 元数据；Dispatcher 执行路径只使用 Quant Bootstrap 能力集合里的 Executor。
+- Owner Composition 的 News Stage 旧字段已改为 News ResearchflowCapabilities，清理 News 迁移后的旧字段引用。
+- 待办：将模板元数据视图也改为消费 Quant 能力声明的 OutputRegistry descriptors，删除 Server 四类 Stage Composition 生产文件和未使用的 Executor wrapper，并把相应 Stage 行为测试迁入 Quant Bootstrap。当前未执行任何 Go 验证。
