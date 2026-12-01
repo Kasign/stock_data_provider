@@ -630,3 +630,12 @@
 - Owner Session Principal 验证仍由 Server 实现；Researchflow 仍拥有 Run 业务规则和授权流程，依赖方向不变。
 - 新增 Bootstrap 缺失依赖拒绝测试；本地测试/Vet/Race/CI 未执行，验收状态为 `not_run`。
 - 下一步继续核查 Researchflow Context Assembly 和 RunResult Projector 的生产接线，以及 Notification 缺失的 Worker/Directory 真实依赖；不通过空实现或伪造数据补齐闭环。
+
+
+### 2026-12-01 News Evidence Query 装配归属收敛
+
+- 起始 HEAD：`e235a9d71f8d5cc29956434c5250f563ca90d2d9`。
+- 核实 `internal/server/bootstrap/research_news.go` 原先直接创建 News Platform Authorization Verifier、GetEvidence、Snapshot Factory、Cursor Codec、Snapshot Page Reader、ListEvidence 和 EvidenceQueryFacade，越过 News 模块 Application 装配边界。
+- News Bootstrap 新增 `NewResearchEvidenceQuery`，完整装配 News 自有授权查询和快照分页链；Server 仅传入同一 News Repository 与配置好的 Cursor Key Ring。
+- Snapshot ID 随机生成归 News Bootstrap；Root 仍拥有配置读取与 Platform Secret 生命周期。Research 的 News Authorizer/Importer 继续作为 Research 消费方 Adapter，由 Server 组合。
+- 新增 Bootstrap 缺失 Repository 拒绝测试；本地 Go 测试/Vet/Race/CI 未执行，验收状态为 `not_run`。

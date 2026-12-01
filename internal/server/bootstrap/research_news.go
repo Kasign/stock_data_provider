@@ -1,13 +1,10 @@
 package bootstrap
 
 import (
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 
-	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -38,34 +35,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 		return nil, errors.New("News Evidence cursor Key Ring is not configured")
 	}
 
-	verifier := newsplatform.NewAuthorizationFingerprintVerifier()
-	authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(verifier, newsRepository)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Evidence 当前授权复核器失败: %w", err)
-	}
-	getEvidence, err := newsapp.NewGetEvidence(newsRepository, newsRepository, authorization)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News 单条 Evidence 查询失败: %w", err)
-	}
-	snapshotFactory, err := newsapp.NewCreateEvidenceSnapshotForQuery(
-		newsRepository, newsRepository, newResearchNewsSnapshotID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Evidence Snapshot Factory 失败: %w", err)
-	}
-	cursorCodec, err := newsapp.NewEvidenceCursorCodec(activeKeyID, keyRing)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Evidence Cursor Codec 失败: %w", err)
-	}
-	snapshotPages, err := newsapp.NewListEvidenceSnapshotPage(snapshotFactory, cursorCodec)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Evidence Snapshot Page Reader 失败: %w", err)
-	}
-	listEvidence, err := newsapp.NewListEvidence(snapshotPages, getEvidence)
-	if err != nil {
-		return nil, fmt.Errorf("创建 News Evidence 分页查询失败: %w", err)
-	}
-	query, err := newsapp.NewEvidenceQueryFacade(getEvidence, listEvidence)
+	query, err := newsmodulebootstrap.NewResearchEvidenceQuery(newsRepository, activeKeyID, keyRing)
 	if err != nil {
 		return nil, fmt.Errorf("创建 News Evidence Query Facade 失败: %w", err)
 	}
@@ -94,11 +64,3 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 	}, nil
 }
 
-func newResearchNewsSnapshotID() string {
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		// 空 ID 会被 EvidenceSnapshot.Validate 拒绝；绝不退化为可预测 ID。
-		return ""
-	}
-	return hex.EncodeToString(raw[:])
-}
