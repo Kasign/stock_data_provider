@@ -16,10 +16,10 @@ func validModuleCapabilities() ModuleCapabilities {
 	return ModuleCapabilities{
 		ModuleCode: "quant",
 		Stages: []StageCapability{{
-			Registration: Registration{StageCode: "quant.sma20", Executor: capabilityTestExecutor{}},
+			Registration:       Registration{StageCode: "quant.sma20", Executor: capabilityTestExecutor{}},
 			ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef},
 			ServiceIdentity: &ServiceIdentityRequirement{
-				PrincipalRef: "quant",
+				PrincipalRef:   "quant",
 				RequiredScopes: []string{"data:read"},
 			},
 		}},
@@ -29,7 +29,7 @@ func validModuleCapabilities() ModuleCapabilities {
 				StageCode: "quant.sma20", OutputType: "quant.sma20",
 				SchemaVersion: "1.0.0", PayloadSchemaRef: "quant/sma20.json",
 				QualitySummarySchemaRef: "quant/sma20-quality.json",
-				PayloadValidator: func(json.RawMessage) error { return nil },
+				PayloadValidator:        func(json.RawMessage) error { return nil },
 				QualitySummaryValidator: func(json.RawMessage) error { return nil },
 			}},
 		}},
