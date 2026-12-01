@@ -1029,3 +1029,13 @@
 - 空 Provider inventory 允许声明但不产生可用资源；Feed Source/Endpoint inventory 必须非空。既有 ResourcePolicy 在 Run 创建/执行阶段继续执行最终校验和失败关闭。
 - 测试先行：`7d34fe0` 的 gofmt 问题已修正；`8326a50` 的 Required checks 暴露 gofmt 对齐问题并修正；实现前 Go vet 的真实失败为 `ModuleCapabilities` undefined。实现后 `8ceeff4` Required checks success；Go test suite/Integration CI 在只差 gofmt 对齐的 `8326a50` success，最终 SHA 的专项工作流独立复验待后续整体改造完成后统一执行。
 - 本轮没有修改 News/Quant/Server Stage 生产装配；B-01 仍 IN_PROGRESS，C-01A/C-01B 未开始；总体进度仍为 13%。
+
+
+### 2026-12-01 News Stage Capability 首轮实施（当前代码节点 ee99329 / 986a657）
+
+- `internal/news/bootstrap/researchflow_capabilities.go` 新增 News 统一 Researchflow 能力出口：内部组装 Search ProviderSet、Search Executor、可选 Feed Stage/Executor；统一返回 Stage Registration、Output Registry Descriptor 与 Provider/Source Endpoint Resource Inventory。
+- Feed Adapter、Feed Source Policy、Provider Output Policy 由 News 能力对象私有持有；Server 不再从 News Bootstrap 取得 Feed Adapter，也不再自行创建 Search/Feed Executor。
+- Server `researchflow_execution_composition.go` 已切换为消费 News 能力声明，按声明构建 News Output Registry、资源策略 inventory、Researchflow Stage Executor Registration 和 News 模板；Feed Policy 发布通过 News 能力对象完成，保留原先在组合 preflight 后发布的顺序。
+- Run ResourcePolicy Snapshot 校验、历史 Run 对已删除 Provider 的 skipped 行为、Feed Source/Endpoint 资源引用和策略版本 CAS 发布逻辑未改写。
+- 当前仍未完成：删除 Server 中已失去生产调用的新旧 News Stage Composition 源文件/测试；确认所有 News Stage 身份要求是否需要声明；补能力集合构造、Server 组合和 Feed 策略发布测试；本轮尚未运行 gofmt、Build/Test/Race/Vet/CI。
+- 因旧 Server Stage Composition 代码仍留在仓库且测试未验，本轮不关闭 ARCH-001/005；ARCH-002/004 不受本轮影响。
