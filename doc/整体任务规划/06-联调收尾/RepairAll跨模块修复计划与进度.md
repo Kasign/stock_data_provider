@@ -739,3 +739,11 @@
 - Researchflow Dispatcher 只消费模块提供的注册描述，不再 import News/Quant Stage Code；Server 负责 Data→Quant Snapshot/Facts Adapter、Quant Stage Adapter、Risk Decision ID 和注册描述装配。
 - 参数、ResourcePolicy、授权错误、适用性、Attempt/Stage 状态和输出投影语义不变。
 - Quant Output Registry 与 Workflow Template 定义仍未迁移，列为下一步整改。尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。
+
+
+### 2026-12-01 Researchflow Quant 结果验证依赖方向修复
+
+- 删除 `internal/researchflow/resultvalidation/quant.go` 对 `internal/quant/result` 的直接依赖；`NewQuantPayloadRegistry` 改为接收 Owner 提供的 Payload Validator 注册项。
+- Researchflow 只负责通用 Envelope/PIT/质量策略；Quant Payload 严格结构校验仍由 Quant Owner 的 Validator 实现提供，不复制 Quant 业务规则。
+- 删除仅用于 Quant 具体类型转换且没有生产消费者的 `FromQuantEnvelope` helper；RunResult Projector 尚未接入生产 Run 链路，不额外创建空适配器。
+- 本组测试、Vet、Race 和 CI 尚未执行，验收状态为 `not_run`。

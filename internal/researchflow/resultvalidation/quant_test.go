@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T08:00:00Z","algorithm_version":"trend-algorithm.v1"}`
@@ -15,7 +14,7 @@ const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","ph
 func validQuantResult() QuantResultEnvelope {
 	now := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	return QuantResultEnvelope{
-		SchemaVersion: quantresult.EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
+		SchemaVersion: DefaultQuantEnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64), ResultType: "trend",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
 		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "trend-algorithm.v1",
@@ -92,48 +91,28 @@ func TestRegistryRejectsUnknownResultTypeAndSchemaWithoutFallback(t *testing.T) 
 	}
 }
 
-func TestNewQuantPayloadRegistryUsesQuantOwnedTypedPayloadValidators(t *testing.T) {
-	registry, err := NewQuantPayloadRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
+	called := 0
+	registry, err := NewQuantPayloadRegistry("1.0.0",
+		PayloadValidatorRegistration{ResultType: "trend", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(payload json.RawMessage) error {
+			called++
+			if !json.Valid(payload) || string(payload) == `{"trend_code":"bad"}` {
+				return ErrInvalidQuantPayload
+			}
+			return nil
+		})},
+		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
+		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "2.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
+	)
+	if err != nil { t.Fatal(err) }
 	result := validQuantResult()
 	validated, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
-	if err != nil || !validated.Usable {
-		t.Fatalf("Quant-owned trend payload should validate: result=%+v err=%v", validated, err)
-	}
-	result.Payload = json.RawMessage(`{"trend_code":"bad","unknown_field":true}`)
+	if err != nil || !validated.Usable { t.Fatalf("injected owner validator should validate: result=%+v err=%v", validated, err) }
+	result.Payload = json.RawMessage(`{"trend_code":"bad"}`)
 	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf}); !errors.Is(err, ErrInvalidQuantPayload) {
-		t.Fatalf("Quant strict decoder must reject unknown payload fields, got %v", err)
+		t.Fatalf("injected owner validator error must be preserved, got %v", err)
 	}
-}
-
-func TestFromQuantEnvelopePreservesSeparateSchemaVersions(t *testing.T) {
-	payload, err := quantresult.DecodePayload("trend", "1.0.0", json.RawMessage(validTrendPayload))
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := validQuantResult()
-	envelope := quantresult.Envelope{
-		SchemaVersion: quantresult.EnvelopeSchemaVersion,
-		ResultID:      base.ResultID, ResultType: "trend", Scope: "stock",
-		SecurityID: "600000.SH", SystemAsOf: "2026-11-09T08:00:00Z",
-		Period: "20d", AlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:parameter-fingerprint",
-		InputSnapshotRefs:    []string{"snapshot-1"}, QualityStatus: "valid",
-		ResultStatus: "completed", AuthorizationRef: "auth-1",
-		PayloadSchemaVersion: "1.0.0", Payload: payload,
-	}
-	got, err := FromQuantEnvelope(envelope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.SchemaVersion != quantresult.EnvelopeSchemaVersion || got.PayloadSchemaVersion != "1.0.0" {
-		t.Fatalf("envelope and payload schema versions were not preserved separately: %+v", got)
-	}
-	if !got.SystemAsOf.Equal(base.SystemAsOf) {
-		t.Fatalf("system_as_of changed during Quant envelope adaptation: %v", got.SystemAsOf)
-	}
+	if called != 2 { t.Fatalf("owner payload validator calls = %d, want 2", called) }
 }
 
 func TestRegistryReturnsNonUsableForDegradedOrIncompleteResults(t *testing.T) {
