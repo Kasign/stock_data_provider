@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 )
 
 const newsSearchParameterSchemaRef = bootstrap.NewsSearchParameterSchemaRef
@@ -51,10 +50,10 @@ type quantRiskApplicabilityEvaluator = bootstrap.QuantRiskApplicabilityEvaluator
 type researchflowApplicabilityEvaluator = bootstrap.ResearchflowApplicabilityEvaluator
 type newsFeedApplicabilityEvaluator = bootstrap.NewsFeedApplicabilityEvaluator
 
-func newResearchflowParameterSchemaValidator() (*parameterschema.Validator, error) {
+func newResearchflowParameterSchemaValidator() (*bootstrap.ParameterSchemaStore, error) {
 	return bootstrap.NewParameterSchemaValidator()
 }
 
-func newQuantSMA20ParameterSchemaValidator() (*parameterschema.Validator, error) {
+func newQuantSMA20ParameterSchemaValidator() (*bootstrap.ParameterSchemaStore, error) {
 	return bootstrap.NewParameterSchemaValidator()
 }

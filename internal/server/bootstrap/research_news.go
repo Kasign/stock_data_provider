@@ -8,9 +8,9 @@ import (
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
 )
 
 const researchflowCallerRef = "service:researchflow"
@@ -20,8 +20,8 @@ const researchflowCallerRef = "service:researchflow"
 type researchNewsComposition struct {
 	query      *newsapp.EvidenceQueryFacade
 	research   *researchapplication.Service
-	importer   *researchnews.Importer
-	authorizer *researchnews.Authorizer
+	importer   *researchcontract.Importer
+	authorizer *researchcontract.Authorizer
 }
 
 // newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 提供的 PIT 查询、
@@ -44,7 +44,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research 模块 Repository 失败: %w", err)
 	}
-	authorizer, err := researchnews.NewAuthorizer(query)
+	authorizer, err := researchcontract.NewAuthorizer(query)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research News Authorizer 失败: %w", err)
 	}
@@ -52,7 +52,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Application Service 失败: %w", err)
 	}
-	importer, err := researchnews.NewImporter(query, researchService)
+	importer, err := researchcontract.NewImporter(query, researchService)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research News Evidence Importer 失败: %w", err)
 	}

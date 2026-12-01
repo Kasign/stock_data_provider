@@ -1,8 +1,0 @@
-internal/server/bootstrap/research_news.go:11: example.com/stock-analysis-flow/internal/research/adapters/news
-internal/server/bootstrap/researchflow_execution_composition.go:16: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/researchflow_execution_composition.go:18: example.com/stock-analysis-flow/internal/researchflow/execution
-internal/server/bootstrap/researchflow_execution_composition.go:19: example.com/stock-analysis-flow/internal/researchflow/parameterschema
-internal/server/bootstrap/researchflow_execution_composition.go:20: example.com/stock-analysis-flow/internal/researchflow/resourcepolicy
-internal/server/bootstrap/researchflow_execution_composition.go:21: example.com/stock-analysis-flow/internal/researchflow/stageoutput
-internal/server/bootstrap/researchflow_execution_composition.go:22: example.com/stock-analysis-flow/internal/researchflow/template
-internal/server/bootstrap/researchflow_template_prerequisites.go:5: example.com/stock-analysis-flow/internal/researchflow/parameterschema

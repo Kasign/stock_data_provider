@@ -46,7 +46,7 @@ jobs:
           fi
 
       - name: Check module dependency boundaries
-        run: ./scripts/check-module-deps.sh --against-baseline doc/整体任务规划/06-联调收尾/dependency-baseline/server-composition.txt
+        run: ./scripts/check-module-deps.sh --strict
 
       - name: Go vet
         run: go vet ./...

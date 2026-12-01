@@ -13,13 +13,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -42,14 +36,14 @@ type researchflowComposition struct {
 	quantRiskStage    *quantRiskStageComposition
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher
-	workflowTemplates []template.WorkflowTemplate
-	resourcePolicies  researchflowapplication.ResourcePolicyResolver
-	parameterSchemas  *parameterschema.Validator
-	applicability     template.ApplicabilityEvaluator
-	outputRegistries  researchflowapplication.StageOutputRegistryResolver
-	stageExecutor     researchflowapplication.StageExecutor
-	clock             researchflowapplication.DatabaseClock
-	ids               researchflowapplication.IDGenerator
+	workflowTemplates []researchflowbootstrap.WorkflowTemplate
+	resourcePolicies  researchflowbootstrap.ResourcePolicyResolver
+	parameterSchemas  *researchflowbootstrap.ParameterSchemaStore
+	applicability     researchflowbootstrap.ApplicabilityEvaluator
+	outputRegistries  researchflowbootstrap.StageOutputRegistryResolver
+	stageExecutor     researchflowbootstrap.StageExecutor
+	clock             researchflowbootstrap.DatabaseClock
+	ids               researchflowbootstrap.IDGenerator
 	llmProvider       llm.Provider
 	llmModel          string
 	llmCapabilities   llm.CapabilityState
@@ -111,23 +105,23 @@ func newResearchflowComposition(
 		newsStage.registry = combinedRegistry
 		newsFeedStage.registry = combinedRegistry
 	}
-	policyRegistry, err := resourcepolicy.NewRegistry()
+	policyRegistry, err := researchflowbootstrap.NewResourcePolicyRegistry()
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow ResourcePolicy Registry: %w", err)
 	}
 	providerInventories := map[string][]string{
-		resourcepolicy.NewsSearchConfiguredProvidersRef: append([]string(nil), newsProviderCodes...),
-		resourcepolicy.QuantDailyBarsProvidersRef:       {},
+		researchflowbootstrap.NewsSearchConfiguredProvidersRef: append([]string(nil), newsProviderCodes...),
+		researchflowbootstrap.QuantDailyBarsProvidersRef:       {},
 	}
 	sourceEndpointInventories := make(map[string][]string)
 	if newsFeedStage != nil {
-		sourceEndpointInventories[resourcepolicy.NewsFeedConfiguredSourcesRef] = append([]string(nil), newsFeedStage.resourceRefs...)
-		if _, err := policyRegistry.ResolveSourceEndpoints(resourcepolicy.NewsFeedConfiguredSourcesRef, newsFeedStage.resourceRefs); err != nil {
+		sourceEndpointInventories[researchflowbootstrap.NewsFeedConfiguredSourcesRef] = append([]string(nil), newsFeedStage.resourceRefs...)
+		if _, err := policyRegistry.ResolveSourceEndpoints(researchflowbootstrap.NewsFeedConfiguredSourcesRef, newsFeedStage.resourceRefs); err != nil {
 			return nil, fmt.Errorf("validate assembled News Feed Source/Endpoint inventory: %w", err)
 		}
 	}
 	if len(newsProviderCodes) > 0 {
-		if _, err := policyRegistry.Resolve(resourcepolicy.NewsSearchConfiguredProvidersRef, newsProviderCodes); err != nil {
+		if _, err := policyRegistry.Resolve(researchflowbootstrap.NewsSearchConfiguredProvidersRef, newsProviderCodes); err != nil {
 			return nil, fmt.Errorf("validate assembled News Provider inventory: %w", err)
 		}
 	}
@@ -170,7 +164,7 @@ func newResearchflowComposition(
 		if quantTrendStage != nil {
 			trendProviders = quantTrendStage.providerCodes
 		}
-		providerInventories[resourcepolicy.QuantDailyBarsProvidersRef] = mergeQuantProviderCodes(smaProviders, factorProviders, trendProviders)
+		providerInventories[researchflowbootstrap.QuantDailyBarsProvidersRef] = mergeQuantProviderCodes(smaProviders, factorProviders, trendProviders)
 	}
 
 	parameterSchemas, err := researchflowbootstrap.NewParameterSchemaValidator()
@@ -197,7 +191,7 @@ func newResearchflowComposition(
 		quantRiskStage.applicability = quantRiskApplicabilityEvaluator{}
 	}
 
-	workflowTemplates := make([]template.WorkflowTemplate, 0, 6)
+	workflowTemplates := make([]researchflowbootstrap.WorkflowTemplate, 0, 6)
 	newsTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
 	if err != nil {
 		return nil, fmt.Errorf("preflight News Search workflow template: %w", err)
@@ -241,7 +235,7 @@ func newResearchflowComposition(
 	// The four-Stage parallel template is only assembled when every Quant Stage
 	// is configured; otherwise its combined Registry would reference missing
 	// entries. Same gate as the single-Stage Quant templates.
-	var quantResearchRegistry *stageoutput.Registry
+	var quantResearchRegistry *researchflowbootstrap.Registry
 	if quantStage != nil && quantFactorStage != nil && quantTrendStage != nil && quantRiskStage != nil {
 		researchTemplate, combined, templateErr := buildQuantResearchWorkflowTemplate(
 			quantStage.registry, quantFactorStage.registry, quantTrendStage.registry, quantRiskStage.registry,
@@ -259,7 +253,7 @@ func newResearchflowComposition(
 		sourceEndpointRefsByRef: sourceEndpointInventories,
 	}
 	// News Search and Feed share the exact combined immutable Registry.
-	outputRegistriesList := []researchflowapplication.StageOutputRegistry{newsStage.registry}
+	outputRegistriesList := []*researchflowbootstrap.Registry{newsStage.registry}
 	if quantStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantStage.registry)
 	}
@@ -276,40 +270,40 @@ func newResearchflowComposition(
 	if quantResearchRegistry != nil {
 		outputRegistriesList = append(outputRegistriesList, quantResearchRegistry)
 	}
-	outputRegistries, err := researchflowapplication.NewStageOutputRegistrySet(outputRegistriesList...)
+	outputRegistries, err := researchflowbootstrap.NewStageOutputRegistrySet(outputRegistriesList...)
 	if err != nil {
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
 
-	stageExecutorRegistrations := []researchflowapplication.StageExecutorRegistration{
+	stageExecutorRegistrations := []researchflowbootstrap.StageExecutorRegistration{
 		{StageCode: newsmodulebootstrap.NewsSearchStageCode, Executor: newsStage.executor},
 	}
 	if newsFeedStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
 			StageCode: newsmodulebootstrap.NewsFeedStageCode, Executor: newsFeedStage.executor,
 		})
 	}
 	if quantStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
 			StageCode: quantbootstrap.QuantSMA20StageCode, Executor: quantStage.executor,
 		})
 	}
 	if quantFactorStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
 			StageCode: quantbootstrap.QuantFactorStageCode, Executor: quantFactorStage.executor,
 		})
 	}
 	if quantTrendStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
 			StageCode: quantbootstrap.QuantTrendStageCode, Executor: quantTrendStage.executor,
 		})
 	}
 	if quantRiskStage != nil {
-		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowapplication.StageExecutorRegistration{
+		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
 			StageCode: quantbootstrap.QuantRiskStageCode, Executor: quantRiskStage.executor,
 		})
 	}
-	stageExecutor, err := researchflowexecution.NewStageExecutorDispatcher(stageExecutorRegistrations...)
+	stageExecutor, err := researchflowbootstrap.NewStageExecutorDispatcher(stageExecutorRegistrations...)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
 	}
@@ -435,28 +429,28 @@ func (c *researchflowComposition) publishWorkflowTemplate(ctx context.Context) e
 
 // configuredResourcePolicyResolver snapshots only resources assembled by Server.
 type configuredResourcePolicyResolver struct {
-	registry                *resourcepolicy.Registry
+	registry                *researchflowbootstrap.ResourcePolicyStore
 	providerCodesByRef      map[string][]string
 	sourceEndpointRefsByRef map[string][]string
 }
 
-func (r configuredResourcePolicyResolver) Resolve(ctx context.Context, ref string) (resourcepolicy.Snapshot, error) {
+func (r configuredResourcePolicyResolver) Resolve(ctx context.Context, ref string) (researchflowbootstrap.ResourcePolicySnapshot, error) {
 	if ctx == nil || r.registry == nil {
-		return resourcepolicy.Snapshot{}, errors.New("Researchflow ResourcePolicy resolver is not configured")
+		return researchflowbootstrap.ResourcePolicySnapshot{}, errors.New("Researchflow ResourcePolicy resolver is not configured")
 	}
 	if err := ctx.Err(); err != nil {
-		return resourcepolicy.Snapshot{}, err
+		return researchflowbootstrap.ResourcePolicySnapshot{}, err
 	}
-	if ref == resourcepolicy.NewsFeedConfiguredSourcesRef {
+	if ref == researchflowbootstrap.NewsFeedConfiguredSourcesRef {
 		refs, exists := r.sourceEndpointRefsByRef[ref]
 		if !exists {
-			return resourcepolicy.Snapshot{}, fmt.Errorf("%w: %s", resourcepolicy.ErrPolicyNotFound, ref)
+			return researchflowbootstrap.ResourcePolicySnapshot{}, fmt.Errorf("%w: %s", researchflowbootstrap.ErrPolicyNotFound, ref)
 		}
 		return r.registry.ResolveSourceEndpoints(ref, append([]string(nil), refs...))
 	}
 	codes, exists := r.providerCodesByRef[ref]
 	if !exists {
-		return resourcepolicy.Snapshot{}, fmt.Errorf("%w: %s", resourcepolicy.ErrPolicyNotFound, ref)
+		return researchflowbootstrap.ResourcePolicySnapshot{}, fmt.Errorf("%w: %s", researchflowbootstrap.ErrPolicyNotFound, ref)
 	}
 	return r.registry.Resolve(ref, append([]string(nil), codes...))
 }

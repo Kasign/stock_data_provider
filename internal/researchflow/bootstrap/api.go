@@ -6,6 +6,7 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -49,13 +50,15 @@ type (
 	CreateRunResult = application.CreateRunResult
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
-	Registry               = stageoutput.Registry
-	StageOutputRegistry    = stageoutput.Registry
-	ParameterSchemaStore   = parameterschema.Validator
-	ResourcePolicyStore    = resourcepolicy.Registry
-	WorkflowTemplate       = template.WorkflowTemplate
-	ApplicabilityEvaluator = template.ApplicabilityEvaluator
-	ResourcePolicySnapshot = resourcepolicy.Snapshot
+	Registry                    = stageoutput.Registry
+	StageOutputRegistry         = stageoutput.Registry
+	ParameterSchemaStore        = parameterschema.Validator
+	ResourcePolicyStore         = resourcepolicy.Registry
+	WorkflowTemplate            = template.WorkflowTemplate
+	ApplicabilityEvaluator      = template.ApplicabilityEvaluator
+	ResourcePolicySnapshot      = resourcepolicy.Snapshot
+	StageOutputRegistryResolver = application.StageOutputRegistryResolver
+	PolicyRegistry              = resourcepolicy.Registry
 )
 
 // Stage 成功态常量别名（结果与关联校验的成功判定使用）。
@@ -77,6 +80,30 @@ var (
 	ErrInvalidCommand             = domain.ErrInvalidCommand
 	ErrPolicyNotFound             = resourcepolicy.ErrPolicyNotFound
 	ErrNoProviders                = resourcepolicy.ErrNoProviders
+)
+
+// 组合根公开构造入口（转发到权威实现）。
+func NewStageOutputRegistrySet(registries ...*stageoutput.Registry) (*application.StageOutputRegistrySet, error) {
+	interfaces := make([]application.StageOutputRegistry, 0, len(registries))
+	for _, registry := range registries {
+		interfaces = append(interfaces, registry)
+	}
+	return application.NewStageOutputRegistrySet(interfaces...)
+}
+
+func NewStageExecutorDispatcher(registrations ...StageExecutorRegistration) (StageExecutor, error) {
+	return execution.NewStageExecutorDispatcher(registrations...)
+}
+
+func NewResourcePolicyRegistry() (*resourcepolicy.Registry, error) {
+	return resourcepolicy.NewRegistry()
+}
+
+// ResourcePolicy 冻结 ref 常量别名。
+const (
+	NewsSearchConfiguredProvidersRef = resourcepolicy.NewsSearchConfiguredProvidersRef
+	NewsFeedConfiguredSourcesRef     = resourcepolicy.NewsFeedConfiguredSourcesRef
+	QuantDailyBarsProvidersRef       = resourcepolicy.QuantDailyBarsProvidersRef
 )
 
 // Stage Port 适配与 Registry 构建的公开入口（转发到 application 权威实现）。
