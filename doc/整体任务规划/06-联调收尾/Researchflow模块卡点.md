@@ -1,7 +1,7 @@
 # Researchflow 模块卡点
 
-- 最后核验：2026-11-30
-- 代码基线：`45ae1f3d8791c5c6254d8c67ad29ed657ca9ba4b`
+- 最后核验：2026-12-01
+- 代码基线：`3d58f22342df164ffc59f841f1c36ddad3582bf4`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
@@ -33,3 +33,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - [FLOW-006 Result Validation](../../researchflow/06-FLOW-006结果综合与校验实施说明.md)
 - [Researchflow 任务历史](../../researchflow/任务历史/)
 - [Server Researchflow HTTP API 契约](../../server/contracts/SRV-CTR-001-researchflow-http-api.md)
+
+
+## Template 所有权整改进度
+
+- 参数 Schema Registry、冻结 Schema 定义和 News/Quant Applicability Evaluator 已从 Server Bootstrap 迁入 Researchflow Bootstrap。
+- 参数契约测试已迁入 Researchflow Bootstrap，并继续校验模块文档 Schema 与 Golden 一致性。
+- 尚未完成：具体 WorkflowTemplate DAG builder、Retry/Propagation/Output Registry 绑定仍分散在 Server 的 News/Quant Stage Composition。Server Root 应只提供实际 Stage/Registry/Resource 能力并发布，不应长期持有模板业务定义。
+- 本次迁移未执行 Go 测试、Vet、Race 和 CI，不能标记为验收通过。
