@@ -837,3 +837,16 @@
 - 模块状态同步提交：Server `35d5b115482c1c342252e14b2390cff5035de5e8`、Researchflow `3819edd4449137e083d0621e0342081b8ebd2398`、Research `8ecde97efe20681428d60913b09de4629809d5ea`、Notification `56d98b24548c521c8eec21f197e47663ac5c50db`。
 - 当前分支最新 HEAD：`56d98b24548c521c8eec21f197e47663ac5c50db`。
 - 当前文档更新未运行 Go Build/Test/Race/Vet 或 required-checks；状态均为 `not_run`。不引用历史 SHA 的 CI 结果作为本次验收。
+
+
+
+### 2026-12-01 跨模块边界审查续记（二）
+
+- 本轮开始前核对 `repair_all` HEAD：`9bf7981dfa24ff15502cab7b4b763be7bb48bb32`；重新读取根目录 `AGENTS.md`。本轮未修改生产代码。
+- **Notification 边界纠正**：`application.RecipientDirectory` 是 Notification 定义的 Port，`DirectoryRecipientResolver` 负责调用它并验证授权结果；未发现真实生产 Adapter。FanoutDispatcher.RunOnce 与 DeliveryExecutionService.Execute 是单次应用用例，代码注释明确 Worker 扫描/Claim/循环由上层管理。故问题不是 Notification 缺少 Dispatcher/ExecutionService，而是 Server 侧尚未完成 Worker 生命周期、RecipientDirectory 适配和端到端投递装配。`notification/bootstrap.NewEventReceiver` 内部封装 Schema Registry/Inbox/Fanout 存储创建，Server 注入基础资源，是合格的模块自包含示例。
+- **LLM 边界**：LLM Provider/Responses 协议由 `internal/llm` 拥有；Server 构造 Provider Adapter 并注入 Execution Composition 是组合根职责。Researchflow 有 `toolpolicy/llm_adapter.go`，但尚未证实生产 Stage 路径实际调用 Provider.Generate；Provider 已注入不等于已消费。
+- **Researchflow 公共 API**：`bootstrap/api.go` 将 Application 端口、Domain Run/Stage/ResultSummary、StageOutput Registry、ResourcePolicy Registry、Template 等类型大量 alias 导出。此做法避免跨模块直接 import 内部包，但部分导出仍将内部实体/实现结构固化为公共契约。必须先建立消费者清单，再决定哪些保留、哪些改为窄 DTO/接口。
+- **Server 组合越界**：`researchflow_execution_composition.go` 逐个创建 News/Quant Stage、读取 News Provider Inventory、合并 Quant Provider Codes、构建各业务 Template/Output Registry；`researchflow_runtime.go` 维护 Quant Stage Code 白名单并据此注入 Quant Principal。Root 对具体 Stage 名称和身份分类的认知属于已确认边界问题。目标是模块级能力集合和公开能力元数据，不是把 Server 代码原样搬入 Researchflow。
+- **正面边界**：Researchflow 对外 HTTP 由 Server 注册；Researchflow 自有 Run/Stage/Attempt 和通用执行机制。Researchflow 模板引用 News/Quant 公开 Stage Contract 是允许的；Root 调用模块自己的 ValidateSchema 也是合法生命周期编排。
+- **审查未完成范围**：Data/News/Quant/Research/Platform/WebUI 全量依赖矩阵、LLM真实调用链、Notification具体 Worker/Recipient Adapter、错误/身份/DTO跨界检查仍待核验。不能将本轮抽样结果称为全仓审查完成。
+- 当前总体进度保持 **8%**；A-02、A-04 仍为 PARTIAL，A-03/A-05 尚未完成。Go Build/Test/Race/Vet/required-checks 均 `not_run`，按 AGENTS.md 不继承其他 SHA 的 CI 结果。
