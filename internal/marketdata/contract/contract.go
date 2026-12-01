@@ -57,19 +57,21 @@ const (
 )
 
 // ClassifyDataPolicyError 把策略错误投影为公开分类（哨兵仍由 application 维护）。
+// 判断顺序必须与 Server 原 writePolicyError 的 switch 顺序完全一致，
+// 否则当错误同时匹配多个哨兵（如 errors.Join）时，分类结果会漂移。
 func ClassifyDataPolicyError(err error) DataPolicyErrorKind {
 	switch {
+	case errors.Is(err, marketdataapplication.ErrDataPolicyNotPublished):
+		return DataPolicyErrorNotPublished
+	case errors.Is(err, marketdataapplication.ErrDataPolicyVersionConflict):
+		return DataPolicyErrorConflict
 	case errors.Is(err, marketdataapplication.ErrDataPolicyInvalidChange),
 		errors.Is(err, marketdataauthorization.ErrPolicyInvalid):
 		return DataPolicyErrorInvalid
-	case errors.Is(err, marketdataapplication.ErrDataPolicyNotPublished):
-		return DataPolicyErrorNotPublished
 	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerDenied):
 		return DataPolicyErrorOwnerDenied
 	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerUnavailable):
 		return DataPolicyErrorUnavailable
-	case errors.Is(err, marketdataapplication.ErrDataPolicyVersionConflict):
-		return DataPolicyErrorConflict
 	default:
 		return DataPolicyErrorNone
 	}

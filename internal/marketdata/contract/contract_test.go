@@ -35,6 +35,12 @@ func TestClassifyDataPolicyErrorMatchesOriginalSentinelMapping(t *testing.T) {
 		{fmt.Errorf("x: %w", marketdataapplication.ErrDataPolicyOwnerUnavailable), DataPolicyErrorUnavailable},
 		{errors.New("boom"), DataPolicyErrorNone},
 		{nil, DataPolicyErrorNone},
+		// 多哨兵错误必须按原 HTTP switch 顺序（NotPublished→Conflict→Invalid→...）分类，
+		// 否则会把原本 409 的响应错投影成 400。
+		{errors.Join(marketdataapplication.ErrDataPolicyVersionConflict,
+			marketdataapplication.ErrDataPolicyInvalidChange), DataPolicyErrorConflict},
+		{errors.Join(marketdataapplication.ErrDataPolicyNotPublished,
+			marketdataapplication.ErrDataPolicyVersionConflict), DataPolicyErrorNotPublished},
 	}
 	for _, tt := range tests {
 		if got := ClassifyDataPolicyError(tt.err); got != tt.want {
