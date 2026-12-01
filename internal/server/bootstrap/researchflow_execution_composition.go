@@ -172,7 +172,7 @@ func newResearchflowComposition(
 		providerInventories[resourcepolicy.QuantDailyBarsProvidersRef] = mergeQuantProviderCodes(smaProviders, factorProviders, trendProviders)
 	}
 
-	parameterSchemas, err := newResearchflowParameterSchemaValidator()
+	parameterSchemas, err := researchflowbootstrap.NewParameterSchemaValidator()
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
 	}
