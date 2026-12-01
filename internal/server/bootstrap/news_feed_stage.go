@@ -6,7 +6,7 @@ import (
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -15,7 +15,7 @@ import (
 const newsFeedStageOutputRegistryVersion = newsmodulebootstrap.NewsFeedStageOutputRegistryVersion
 
 type newsFeedStageComposition struct {
-	adapter          *newsstage.FeedCollectionAdapter
+	adapter          *newstagecontract.FeedCollectionAdapter
 	executor         newsFeedStageExecutor
 	resourceRefs     []string
 	sourcePolicies   []newsconfig.FeedSource
@@ -55,7 +55,7 @@ func newsFeedIngestID() string {
 	return value
 }
 
-func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (newsFeedStageExecutor, error) {
+func newNewsFeedStageExecutor(adapter *newstagecontract.FeedCollectionAdapter) (newsFeedStageExecutor, error) {
 	portExecutor, err := newsmodulebootstrap.NewNewsFeedStageExecutor(adapter)
 	if err != nil {
 		return newsFeedStageExecutor{}, err
@@ -66,7 +66,7 @@ func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (newsFee
 // This Root wrapper retains the module adapter for composition diagnostics/tests.
 // The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsFeedStageExecutor struct {
-	adapter *newsstage.FeedCollectionAdapter
+	adapter *newstagecontract.FeedCollectionAdapter
 	next    researchflowapplication.StageExecutor
 }
 

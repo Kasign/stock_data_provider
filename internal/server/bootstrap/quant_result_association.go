@@ -8,7 +8,7 @@ import (
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -58,43 +58,43 @@ func (spec quantStageAssociationSpec) expectation() researchflowapplication.Stag
 // quantStageAssociationSpecs 是 Quant 结果授权读取允许的 Stage 全集。
 var quantStageAssociationSpecs = []quantStageAssociationSpec{
 	{
-		StageCode:               quantstage.SMA20StageCode,
-		OutputType:              quantstage.SMA20OutputType,
-		SchemaVersion:           quantstage.SMA20SchemaVersion,
+		StageCode:               quantstagecontract.SMA20StageCode,
+		OutputType:              quantstagecontract.SMA20OutputType,
+		SchemaVersion:           quantstagecontract.SMA20SchemaVersion,
 		PayloadSchemaRef:        quantbootstrap.SMA20PayloadSchemaRef,
 		QualitySummarySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
-		PayloadValidator:        quantstage.ValidateSMA20OutputJSON,
-		QualitySummaryValidator: quantstage.ValidateSMA20QualitySummaryJSON,
+		PayloadValidator:        quantstagecontract.ValidateSMA20OutputJSON,
+		QualitySummaryValidator: quantstagecontract.ValidateSMA20QualitySummaryJSON,
 		ResultID:                quantSMA20AssociationResultID,
 	},
 	{
-		StageCode:               quantstage.FactorStageCode,
-		OutputType:              quantstage.FactorOutputType,
-		SchemaVersion:           quantstage.FactorSchemaVersion,
+		StageCode:               quantstagecontract.FactorStageCode,
+		OutputType:              quantstagecontract.FactorOutputType,
+		SchemaVersion:           quantstagecontract.FactorSchemaVersion,
 		PayloadSchemaRef:        quantbootstrap.FactorPayloadSchemaRef,
 		QualitySummarySchemaRef: quantbootstrap.FactorQualitySchemaRef,
-		PayloadValidator:        quantstage.ValidateFactorStageOutputJSON,
-		QualitySummaryValidator: quantstage.ValidateFactorQualitySummaryJSON,
+		PayloadValidator:        quantstagecontract.ValidateFactorStageOutputJSON,
+		QualitySummaryValidator: quantstagecontract.ValidateFactorQualitySummaryJSON,
 		ResultID:                quantFactorAssociationResultID,
 	},
 	{
-		StageCode:               quantstage.TrendStageCode,
-		OutputType:              quantstage.TrendOutputType,
-		SchemaVersion:           quantstage.TrendSchemaVersion,
+		StageCode:               quantstagecontract.TrendStageCode,
+		OutputType:              quantstagecontract.TrendOutputType,
+		SchemaVersion:           quantstagecontract.TrendSchemaVersion,
 		PayloadSchemaRef:        quantbootstrap.TrendPayloadSchemaRef,
 		QualitySummarySchemaRef: quantbootstrap.TrendQualitySchemaRef,
-		PayloadValidator:        quantstage.ValidateTrendStageOutputJSON,
-		QualitySummaryValidator: quantstage.ValidateTrendQualitySummaryJSON,
+		PayloadValidator:        quantstagecontract.ValidateTrendStageOutputJSON,
+		QualitySummaryValidator: quantstagecontract.ValidateTrendQualitySummaryJSON,
 		ResultID:                quantTrendAssociationResultID,
 	},
 	{
-		StageCode:               quantstage.RiskStageCode,
-		OutputType:              quantstage.RiskOutputType,
-		SchemaVersion:           quantstage.RiskSchemaVersion,
+		StageCode:               quantstagecontract.RiskStageCode,
+		OutputType:              quantstagecontract.RiskOutputType,
+		SchemaVersion:           quantstagecontract.RiskSchemaVersion,
 		PayloadSchemaRef:        quantbootstrap.RiskPayloadSchemaRef,
 		QualitySummarySchemaRef: quantbootstrap.RiskQualitySchemaRef,
-		PayloadValidator:        quantstage.ValidateRiskStageOutputJSON,
-		QualitySummaryValidator: quantstage.ValidateRiskQualitySummaryJSON,
+		PayloadValidator:        quantstagecontract.ValidateRiskStageOutputJSON,
+		QualitySummaryValidator: quantstagecontract.ValidateRiskQualitySummaryJSON,
 		ResultID:                quantRiskAssociationResultID,
 	},
 }
@@ -198,7 +198,7 @@ func (verifier quantResultAssociationVerifier) matchSupportedStages(
 }
 
 func quantSMA20AssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstage.SMA20Output
+	var output quantstagecontract.SMA20Output
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return "", err
 	}
@@ -206,7 +206,7 @@ func quantSMA20AssociationResultID(raw json.RawMessage) (string, error) {
 }
 
 func quantFactorAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstage.FactorOutput
+	var output quantstagecontract.FactorOutput
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return "", err
 	}
@@ -214,7 +214,7 @@ func quantFactorAssociationResultID(raw json.RawMessage) (string, error) {
 }
 
 func quantTrendAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstage.TrendOutput
+	var output quantstagecontract.TrendOutput
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return "", err
 	}
@@ -222,7 +222,7 @@ func quantTrendAssociationResultID(raw json.RawMessage) (string, error) {
 }
 
 func quantRiskAssociationResultID(raw json.RawMessage) (string, error) {
-	var output quantstage.RiskOutput
+	var output quantstagecontract.RiskOutput
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return "", err
 	}

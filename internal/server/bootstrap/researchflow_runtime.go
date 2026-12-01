@@ -7,7 +7,7 @@ import (
 	"time"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -32,13 +32,13 @@ func newResearchflowRuntimeComponent(
 		composition.outputRegistries == nil || !capacity.Configured || capacity.MaxWorkers <= 0 || localWorkers <= 0 {
 		return nil, errors.New("Researchflow Runtime composition or capacity is invalid")
 	}
-	if composition.quantStage != nil && !containsQuantProviderCode(composition.quantStage.providerCodes, quantstage.QuantProviderCode) {
+	if composition.quantStage != nil && !containsQuantProviderCode(composition.quantStage.providerCodes, quantstagecontract.QuantProviderCode) {
 		return nil, errors.New("Researchflow Runtime cannot register Quant SMA20 Stage without an active Eastmoney DailyBars Provider")
 	}
-	if composition.quantFactorStage != nil && !containsQuantProviderCode(composition.quantFactorStage.providerCodes, quantstage.QuantProviderCode) {
+	if composition.quantFactorStage != nil && !containsQuantProviderCode(composition.quantFactorStage.providerCodes, quantstagecontract.QuantProviderCode) {
 		return nil, errors.New("Researchflow Runtime cannot register Quant Factor Stage without an active Eastmoney DailyBars Provider")
 	}
-	if composition.quantTrendStage != nil && !containsQuantProviderCode(composition.quantTrendStage.providerCodes, quantstage.QuantProviderCode) {
+	if composition.quantTrendStage != nil && !containsQuantProviderCode(composition.quantTrendStage.providerCodes, quantstagecontract.QuantProviderCode) {
 		return nil, errors.New("Researchflow Runtime cannot register Quant Trend Stage without an active Eastmoney DailyBars Provider")
 	}
 	if requiresQuantServiceIdentity(composition) &&
@@ -102,7 +102,7 @@ func (e principalStageExecutor) ExecuteStage(
 // isQuantStageCode identifies stages that consume Data snapshots under the Quant service identity.
 func isQuantStageCode(code string) bool {
 	switch code {
-	case quantstage.SMA20StageCode, quantstage.FactorStageCode, quantstage.TrendStageCode, quantstage.RiskStageCode:
+	case quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode, quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode:
 		return true
 	default:
 		return false

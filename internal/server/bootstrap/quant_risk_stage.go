@@ -9,7 +9,7 @@ import (
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
@@ -38,7 +38,7 @@ const (
 )
 
 type quantRiskStageComposition struct {
-	adapter          *quantstage.RiskAdapter
+	adapter          *quantstagecontract.RiskAdapter
 	repository       quantbootstrap.ResultRepository
 	executor         researchflowapplication.StageExecutor
 	registry         *stageoutput.Registry

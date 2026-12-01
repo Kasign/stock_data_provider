@@ -4,7 +4,7 @@
 # 规则（业务目标见 doc/整体任务规划/06-联调收尾/模块自包含与组合根依赖收敛计划.md）：
 #   - 同模块内部 import：允许
 #   - platform/**、llm（公开 Provider Port）、adapters/storage/**（共享基础设施）：允许
-#   - <module>/app、<module>/publicdto、<module>/stageport：允许（公开 Port / 公开 DTO / 公开协议）
+#   - <module>/app、<module>/publicdto、<module>/stageport、<module>/stagecontract：允许（公开 Port / DTO / 协议 / 身份契约）
 #   - research/application、quant/result：允许（这两个包是项目既有公开 Application Port / 冻结契约 DTO，
 #     包注释与跨模块消费者为证；不是内部实现包，禁止另建平行 DTO 造成第二权威）
 #   - <module>/bootstrap：仅 Server 允许（组合根构造入口）
@@ -53,7 +53,7 @@ is_allowed() {
   [[ "$dst" == "quant" && "$sub" == "result" ]] && return 0
   if [[ -n "$sub" ]]; then
     head="${sub%%/*}"
-    [[ "$head" == "app" || "$head" == "publicdto" || "$head" == "stageport" ]] && return 0
+    [[ "$head" == "app" || "$head" == "publicdto" || "$head" == "stageport" || "$head" == "stagecontract" ]] && return 0
     [[ "$head" == "bootstrap" && "$src" == "server" ]] && return 0
   fi
   return 1

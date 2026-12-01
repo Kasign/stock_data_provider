@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -50,13 +50,13 @@ func (spec newsEvidenceStageAssociationSpec) expectation() researchflowapplicati
 // （news_search_stage.go::newNewsStageOutputRegistry），不复制第二套常量。
 var newsEvidenceStageAssociationSpecs = []newsEvidenceStageAssociationSpec{
 	{
-		StageCode:               newsstage.CollectFeedsStageCode,
-		OutputType:              newsstage.CollectFeedsOutputType,
-		SchemaVersion:           newsstage.CollectFeedsSchemaVersion,
-		PayloadSchemaRef:        newsstage.CollectFeedsPayloadSchemaRef,
-		QualitySummarySchemaRef: newsstage.CollectFeedsQualitySummarySchemaRef,
-		PayloadValidator:        newsstage.ValidateFeedCollectionPayload,
-		QualitySummaryValidator: newsstage.ValidateFeedCollectionQualitySummary,
+		StageCode:               newstagecontract.CollectFeedsStageCode,
+		OutputType:              newstagecontract.CollectFeedsOutputType,
+		SchemaVersion:           newstagecontract.CollectFeedsSchemaVersion,
+		PayloadSchemaRef:        newstagecontract.CollectFeedsPayloadSchemaRef,
+		QualitySummarySchemaRef: newstagecontract.CollectFeedsQualitySummarySchemaRef,
+		PayloadValidator:        newstagecontract.ValidateFeedCollectionPayload,
+		QualitySummaryValidator: newstagecontract.ValidateFeedCollectionQualitySummary,
 		EvidenceIDs:             newsFeedAssociationEvidenceIDs,
 	},
 }
@@ -175,7 +175,7 @@ func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 // 因此关联只绑定 NewsID；PIT 版本、授权快照与当前策略复核仍由 GetEvidence.Execute
 // 严格负责，本 verifier 不放宽任何一项。
 func newsFeedAssociationEvidenceIDs(raw json.RawMessage) ([]string, error) {
-	var output newsstage.FeedCollectionOutput
+	var output newstagecontract.FeedCollectionOutput
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return nil, err
 	}

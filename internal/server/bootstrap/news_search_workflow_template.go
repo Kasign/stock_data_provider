@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
@@ -60,9 +60,9 @@ func buildNewsSearchWorkflowTemplate(stage *newsSearchStageComposition, policies
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("News Search applicability rule did not include the required Stage")
 	}
-	entry, ok := stage.registry.Entry(newsstage.SearchCandidatesStageCode, newsstage.SearchCandidatesOutputType, newsstage.SearchCandidatesSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != newsstage.SearchCandidatesPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != newsstage.SearchCandidatesQualitySummarySchemaRef ||
+	entry, ok := stage.registry.Entry(newstagecontract.SearchCandidatesStageCode, newstagecontract.SearchCandidatesOutputType, newstagecontract.SearchCandidatesSchemaVersion)
+	if !ok || entry.PayloadSchemaRef != newstagecontract.SearchCandidatesPayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != newstagecontract.SearchCandidatesQualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("News Search Output Registry entry does not match the frozen Stage output contract")
 	}
@@ -87,7 +87,7 @@ func buildNewsSearchWorkflowTemplate(stage *newsSearchStageComposition, policies
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []template.StageDefinition{{
-			Code:          newsstage.SearchCandidatesStageCode,
+			Code:          newstagecontract.SearchCandidatesStageCode,
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,

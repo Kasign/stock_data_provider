@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
@@ -58,9 +58,9 @@ func buildNewsFeedWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("News Feed applicability rule did not include the configured-source Stage")
 	}
-	entry, ok := stage.registry.Entry(newsstage.CollectFeedsStageCode, newsstage.CollectFeedsOutputType, newsstage.CollectFeedsSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != newsstage.CollectFeedsPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != newsstage.CollectFeedsQualitySummarySchemaRef ||
+	entry, ok := stage.registry.Entry(newstagecontract.CollectFeedsStageCode, newstagecontract.CollectFeedsOutputType, newstagecontract.CollectFeedsSchemaVersion)
+	if !ok || entry.PayloadSchemaRef != newstagecontract.CollectFeedsPayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != newstagecontract.CollectFeedsQualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("News Feed Output Registry entry does not match the frozen Stage output contract")
 	}
@@ -74,7 +74,7 @@ func buildNewsFeedWorkflowTemplate(
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.NewsFeedConfiguredSourcesRef,
 		Stages: []template.StageDefinition{{
-			Code:          newsstage.CollectFeedsStageCode,
+			Code:          newstagecontract.CollectFeedsStageCode,
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,
