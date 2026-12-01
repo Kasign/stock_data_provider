@@ -5,6 +5,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -17,9 +19,6 @@ import (
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
-	notificationapplication "example.com/stock-analysis-flow/internal/notification/application"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	"example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
@@ -66,7 +65,7 @@ func Run(ctx context.Context) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("Data 模块配置无效: %w", err)
 	}
-	newsConfig, err := newsconfig.Load(env)
+	newsConfig, err := newscontract.Load(env)
 	if err != nil {
 		return fmt.Errorf("News 配置无效: %w", err)
 	}
@@ -335,7 +334,7 @@ func requiresResearchflowComposition(role serverconfig.Role, ownerSessionEnabled
 }
 
 type notificationReceiverAdapter struct {
-	receiver *notificationapplication.EventReceiver
+	receiver *notificationerrors.EventReceiver
 }
 
 func (a notificationReceiverAdapter) Receive(ctx context.Context, raw []byte) error {
@@ -349,7 +348,7 @@ func (a notificationReceiverAdapter) Receive(ctx context.Context, raw []byte) er
 // newNotificationEventReceiver constructs Notification's validated Inbox acceptance path.
 // Both Research and Researchflow relays share this stateless receiver over the same
 // module-owned Inbox and FanoutWorkItem repositories.
-func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverconfig.ResearchNotificationRelay) (*notificationapplication.EventReceiver, error) {
+func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverconfig.ResearchNotificationRelay) (*notificationerrors.EventReceiver, error) {
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Notification EventReceiver")
 	}
@@ -413,14 +412,14 @@ func newResearchflowNotificationRelay(
 func newDiagnosticsService(
 	shared *serverresources.Resources,
 	registry *servermigration.Registry,
-	newsConfig newsconfig.Config,
+	newsConfig newscontract.Config,
 	newsRepository interface {
-		newsdiagnostics.StorageProbe
-		newsdiagnostics.ObservationRetentionProbe
+		newscontract.StorageProbe
+		newscontract.ObservationRetentionProbe
 	},
 	marketDataModule *marketdatabootstrap.Module,
 ) (*serverdiagnostics.Service, error) {
-	retentionBacklogCheck := newsdiagnostics.ObservationRetentionCheck(newsRepository)
+	retentionBacklogCheck := newscontract.ObservationRetentionCheck(newsRepository)
 	// Retention backlog is an operational signal, not an API process dependency;
 	// it must be visible without taking the whole API process out of readiness.
 	retentionBacklogCheck.Required = false
@@ -437,16 +436,16 @@ func newDiagnosticsService(
 		}
 		for _, registration := range registrations {
 			newsChecks = append(newsChecks,
-				newsdiagnostics.SourceEndpointCheck(catalog, registration.SourceID, registration.EndpointID, true),
-				newsdiagnostics.SourceCollectionPolicyCheck(catalog, policyResolver, registration.SourceID, registration.EndpointID, true),
+				newscontract.SourceEndpointCheck(catalog, registration.SourceID, registration.EndpointID, true),
+				newscontract.SourceCollectionPolicyCheck(catalog, policyResolver, registration.SourceID, registration.EndpointID, true),
 			)
 		}
 	}
 	return serverdiagnostics.NewServiceWithMigration(
 		shared, registry,
-		newsdiagnostics.StorageChecks(newsRepository),
-		newsdiagnostics.ParserChecks(),
-		newsdiagnostics.ProviderConfigChecks(newsConfig),
+		newscontract.StorageChecks(newsRepository),
+		newscontract.ParserChecks(),
+		newscontract.ProviderConfigChecks(newsConfig),
 		newsChecks,
 		marketDataReadinessChecks(marketDataModule),
 	)

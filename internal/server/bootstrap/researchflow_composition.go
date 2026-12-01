@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -29,7 +29,7 @@ func newResearchflowOwnerComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
 	newsRepository newsmodulebootstrap.Repository,
-	newsConfig newsconfig.Config,
+	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	runDeadline time.Duration,
 	dataModule *marketdatabootstrap.Module,

@@ -2,10 +2,10 @@ package bootstrap
 
 import (
 	"context"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
@@ -18,14 +18,14 @@ type newsFeedStageComposition struct {
 	adapter          *newstagecontract.FeedCollectionAdapter
 	executor         newsFeedStageExecutor
 	resourceRefs     []string
-	sourcePolicies   []newsconfig.FeedSource
-	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
+	sourcePolicies   []newscontract.FeedSource
+	providerPolicies []newscontract.ProviderOutputPolicyRegistration
 	registry         *stageoutput.Registry
 }
 
 func newNewsFeedStageComposition(
 	ctx context.Context,
-	cfg newsconfig.Config,
+	cfg newscontract.Config,
 	client *platformhttpclient.Client,
 	repository newsmodulebootstrap.Repository,
 ) (*newsFeedStageComposition, error) {

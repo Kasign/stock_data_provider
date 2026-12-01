@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
@@ -59,7 +59,7 @@ func newResearchflowComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
 	newsRepository newsmodulebootstrap.Repository,
-	newsConfig newsconfig.Config,
+	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,
 	llmConfigs ...serverconfig.LLM,

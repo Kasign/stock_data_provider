@@ -2,11 +2,11 @@ package bootstrap
 
 import (
 	"context"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -20,7 +20,7 @@ type newsSearchStageComposition struct {
 	registry  *stageoutput.Registry
 }
 
-func newNewsSearchStageComposition(cfg newsconfig.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
+func newNewsSearchStageComposition(cfg newscontract.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
 	providers, err := newsmodulebootstrap.NewSearchProviderSet(cfg, client)
 	if err != nil {
 		return nil, err

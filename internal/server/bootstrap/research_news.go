@@ -3,11 +3,11 @@ package bootstrap
 import (
 	"database/sql"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
@@ -26,7 +26,7 @@ type researchNewsComposition struct {
 
 // newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 提供的 PIT 查询、
 // Research 消费方授权/导入 Adapter，以及 Research Bootstrap 提供的 Repository/Application Service。
-func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.Repository, cfg newsconfig.Config) (*researchNewsComposition, error) {
+func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
 	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
 	}
