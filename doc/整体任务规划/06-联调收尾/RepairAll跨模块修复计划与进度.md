@@ -4,7 +4,7 @@
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
 - 本轮架构审计起始代码基线：`ea8ec077b9b92212a2006d917c2a787962c1b613`
-- 更新日期：2026-11-30
+- 更新日期：2026-12-01
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 
 ## 1. 项目当前状态
@@ -45,7 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence Application 与 Researchflow Owner Run Application 装配已分别收回 News/Researchflow Bootstrap；News/Quant Stage Adapter、Researchflow Template/Registry 和其他跨模块装配仍待处理） |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence 查询与 Researchflow Owner Run Application 装配已收回各自 Bootstrap；News/Quant Stage Adapter Factory 已由模块提供，Server 的跨模块 Stage Executor/Output Registry/Template 组合仍需审查收敛） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
