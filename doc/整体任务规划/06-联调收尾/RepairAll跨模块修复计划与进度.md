@@ -639,3 +639,26 @@
 - News Bootstrap 新增 `NewResearchEvidenceQuery`，完整装配 News 自有授权查询和快照分页链；Server 仅传入同一 News Repository 与配置好的 Cursor Key Ring。
 - Snapshot ID 随机生成归 News Bootstrap；Root 仍拥有配置读取与 Platform Secret 生命周期。Research 的 News Authorizer/Importer 继续作为 Research 消费方 Adapter，由 Server 组合。
 - 新增 Bootstrap 缺失 Repository 拒绝测试；本地 Go 测试/Vet/Race/CI 未执行，验收状态为 `not_run`。
+
+### 2026-12-01 架构闭环专项核验：Researchflow 与 Notification
+
+**Researchflow Adapter 归属**
+
+- contextassembly/research_adapter.go 依赖 Research Application DTO，属于消费方 Researchflow；resultvalidation 消费 Research/Quant/LLM，toolpolicy/llm_adapter.go 消费 LLM，diagnostics/adapter.go 消费 Platform Diagnostics。当前检查到的依赖方向符合消费者拥有转换逻辑的原则，没有发现这些文件反向依赖 Server 或被消费模块实现细节。
+- 但 Context Assembly 目前只是可调用的内部能力，没有接入真实 Run 生产调用链；接口/转换器存在不等于 Context 已被生产使用。
+
+**RunResult**
+
+- RunFinalizer 支持可选 Projector，但 researchflow/bootstrap/runtime.go 构造 Normal Finalizer 时仍传 nil。
+- resultvalidation.RunResultFromComposed 负责验证和投影，不是从 Owner Facade 读取来源数据的 Projector。生产 Projector 尚未实现/装配，完整报告链路仍未闭环。
+
+**Notification**
+
+- 当前代码存在 FanoutDispatcher、DeliveryExecutionService 和 RecipientDirectory Port，但没有生产 Fanout/Delivery Worker 生命周期实现。
+- 全仓代码树没有 RecipientDirectory 具体实现；现有测试使用 Stub。Server Bootstrap 只装配 EventReceiver，Research/Researchflow Outbox Relay 只证明事件送达 Inbox。
+- 真实目录来源、授权策略版本、Worker 配置和启停/租约恢复验收仍是阻塞项。不能把 Webhook Live Smoke 或 Outbox→Inbox Relay 当作 Delivery Worker 验收。
+
+**Server 装配边界**
+
+- 本轮已将 News Evidence Reader/Query 和 Researchflow Owner Create/Get/Cancel Application Service 装配分别收回 News/Researchflow Bootstrap。
+- Research/News 消费方 Adapter 仍由 Server 作为 Root 连接；News/Quant Stage Adapter Factory 已由各模块 Bootstrap 提供。接下来重点检查 Server 是否仍直接创建其他模块内部 Application Service，以及 Output Registry/Workflow Template 的所有权是否与模块契约一致。
