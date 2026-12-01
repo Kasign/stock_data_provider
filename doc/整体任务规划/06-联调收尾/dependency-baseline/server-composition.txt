@@ -1,11 +1,3 @@
-internal/server/bootstrap/news_feed_stage.go:11: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/news_feed_stage.go:12: example.com/stock-analysis-flow/internal/researchflow/stageoutput
-internal/server/bootstrap/news_search_stage.go:11: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/news_search_stage.go:12: example.com/stock-analysis-flow/internal/researchflow/stageoutput
-internal/server/bootstrap/quant_factor_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/quant_risk_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/quant_sma20_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
-internal/server/bootstrap/quant_trend_stage.go:13: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/research_news.go:11: example.com/stock-analysis-flow/internal/research/adapters/news
 internal/server/bootstrap/researchflow_execution_composition.go:16: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/researchflow_execution_composition.go:18: example.com/stock-analysis-flow/internal/researchflow/execution

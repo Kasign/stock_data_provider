@@ -3,13 +3,12 @@ package bootstrap
 import (
 	"context"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
 const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStageOutputRegistryVersion
@@ -17,7 +16,7 @@ const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStage
 type newsSearchStageComposition struct {
 	providers newsapp.ProviderSet
 	executor  newsSearchStageExecutor
-	registry  *stageoutput.Registry
+	registry  *researchflowbootstrap.Registry
 }
 
 func newNewsSearchStageComposition(cfg newscontract.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
@@ -48,19 +47,19 @@ func newNewsSearchStageExecutor(providers newsapp.ProviderSet) (newsSearchStageE
 	if err != nil {
 		return newsSearchStageExecutor{}, err
 	}
-	return newsSearchStageExecutor{providers: providers, next: researchflowapplication.AdaptStagePortExecutor(portExecutor)}, nil
+	return newsSearchStageExecutor{providers: providers, next: researchflowbootstrap.AdaptStagePortExecutor(portExecutor)}, nil
 }
 
 // This Root wrapper retains the Provider inventory for composition diagnostics/tests.
 // The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
-	next      researchflowapplication.StageExecutor
+	next      researchflowbootstrap.StageExecutor
 }
 
-func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (e newsSearchStageExecutor) ExecuteStage(ctx context.Context, request researchflowbootstrap.StageExecutionRequest) (researchflowbootstrap.StageExecutionResult, error) {
 	if e.next == nil {
-		return researchflowapplication.StageExecutionResult{}, fmt.Errorf("Researchflow News Search executor is unavailable")
+		return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf("Researchflow News Search executor is unavailable")
 	}
 	return e.next.ExecuteStage(ctx, request)
 }
@@ -72,7 +71,7 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 	return newsmodulebootstrap.SearchProviderCodes(c.providers)
 }
 
-func newNewsStageOutputRegistry(version string, includeFeed bool) (*stageoutput.Registry, error) {
+func newNewsStageOutputRegistry(version string, includeFeed bool) (*researchflowbootstrap.Registry, error) {
 	descriptor := newsmodulebootstrap.NewsStageOutputDescriptor(version, includeFeed)
-	return researchflowapplication.BuildStageOutputRegistry(descriptor)
+	return researchflowbootstrap.BuildStageOutputRegistry(descriptor)
 }

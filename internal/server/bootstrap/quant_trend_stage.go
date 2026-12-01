@@ -10,7 +10,6 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -28,7 +27,7 @@ const (
 type quantTrendStageComposition struct {
 	adapter          *quantstagecontract.TrendAdapter
 	repository       quantbootstrap.ResultRepository
-	executor         researchflowapplication.StageExecutor
+	executor         researchflowbootstrap.StageExecutor
 	registry         *researchflowbootstrap.StageOutputRegistry
 	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
 	applicability    researchflowbootstrap.ApplicabilityEvaluator
@@ -56,7 +55,7 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
+	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Output Registry: %w", err)
 	}
@@ -93,10 +92,10 @@ type quantTrendStageAdapter = quantbootstrap.TrendStageAdapter
 
 type quantTrendStageExecutor struct{ adapter quantTrendStageAdapter }
 
-func (executor quantTrendStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (executor quantTrendStageExecutor) ExecuteStage(ctx context.Context, request researchflowbootstrap.StageExecutionRequest) (researchflowbootstrap.StageExecutionResult, error) {
 	next, err := quantbootstrap.NewQuantTrendStageExecutor(executor.adapter)
 	if err != nil {
-		return researchflowapplication.StageExecutionResult{}, err
+		return researchflowbootstrap.StageExecutionResult{}, err
 	}
-	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
+	return researchflowbootstrap.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }

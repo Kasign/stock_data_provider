@@ -3,13 +3,12 @@ package bootstrap
 import (
 	"context"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
 const newsFeedStageOutputRegistryVersion = newsmodulebootstrap.NewsFeedStageOutputRegistryVersion
@@ -20,7 +19,7 @@ type newsFeedStageComposition struct {
 	resourceRefs     []string
 	sourcePolicies   []newscontract.FeedSource
 	providerPolicies []newscontract.ProviderOutputPolicyRegistration
-	registry         *stageoutput.Registry
+	registry         *researchflowbootstrap.Registry
 }
 
 func newNewsFeedStageComposition(
@@ -60,19 +59,19 @@ func newNewsFeedStageExecutor(adapter *newstagecontract.FeedCollectionAdapter) (
 	if err != nil {
 		return newsFeedStageExecutor{}, err
 	}
-	return newsFeedStageExecutor{adapter: adapter, next: researchflowapplication.AdaptStagePortExecutor(portExecutor)}, nil
+	return newsFeedStageExecutor{adapter: adapter, next: researchflowbootstrap.AdaptStagePortExecutor(portExecutor)}, nil
 }
 
 // This Root wrapper retains the module adapter for composition diagnostics/tests.
 // The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsFeedStageExecutor struct {
 	adapter *newstagecontract.FeedCollectionAdapter
-	next    researchflowapplication.StageExecutor
+	next    researchflowbootstrap.StageExecutor
 }
 
-func (e newsFeedStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (e newsFeedStageExecutor) ExecuteStage(ctx context.Context, request researchflowbootstrap.StageExecutionRequest) (researchflowbootstrap.StageExecutionResult, error) {
 	if e.next == nil {
-		return researchflowapplication.StageExecutionResult{}, fmt.Errorf("Researchflow News Feed executor is unavailable")
+		return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf("Researchflow News Feed executor is unavailable")
 	}
 	return e.next.ExecuteStage(ctx, request)
 }

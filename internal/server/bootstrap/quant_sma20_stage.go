@@ -10,7 +10,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -24,7 +23,7 @@ const (
 type quantSMA20StageComposition struct {
 	adapter          *quantstagecontract.SMA20Adapter
 	repository       quantbootstrap.ResultRepository
-	executor         researchflowapplication.StageExecutor
+	executor         researchflowbootstrap.StageExecutor
 	registry         *researchflowbootstrap.StageOutputRegistry
 	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
 	applicability    researchflowbootstrap.ApplicabilityEvaluator
@@ -52,7 +51,7 @@ func newQuantSMA20StageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
+	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.SMA20StageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
 	}
@@ -86,16 +85,16 @@ type quantSMA20StageAdapter = quantbootstrap.SMA20StageAdapter
 
 type quantSMA20StageExecutor struct{ adapter quantSMA20StageAdapter }
 
-func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request researchflowbootstrap.StageExecutionRequest) (researchflowbootstrap.StageExecutionResult, error) {
 	next, err := quantbootstrap.NewQuantSMA20StageExecutor(executor.adapter)
 	if err != nil {
-		return researchflowapplication.StageExecutionResult{}, err
+		return researchflowbootstrap.StageExecutionResult{}, err
 	}
-	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
+	return researchflowbootstrap.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }
 
 func resolveQuantDailyBarsProviders(snapshot researchflowbootstrap.ResourcePolicySnapshot) ([]string, error) {
-	return quantbootstrap.ResolveQuantDailyBarsProviders(researchflowapplication.ResourcePolicySnapshotToPort(snapshot))
+	return quantbootstrap.ResolveQuantDailyBarsProviders(researchflowbootstrap.ResourcePolicySnapshotToPort(snapshot))
 }
 
 func ensureQuantJSONEOF(decoder *json.Decoder) error {

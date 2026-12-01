@@ -10,7 +10,6 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -37,7 +36,7 @@ const (
 type quantRiskStageComposition struct {
 	adapter          *quantstagecontract.RiskAdapter
 	repository       quantbootstrap.ResultRepository
-	executor         researchflowapplication.StageExecutor
+	executor         researchflowbootstrap.StageExecutor
 	registry         *researchflowbootstrap.StageOutputRegistry
 	parameterSchemas *researchflowbootstrap.ParameterSchemaStore
 	applicability    researchflowbootstrap.ApplicabilityEvaluator
@@ -81,7 +80,7 @@ func newQuantRiskStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
+	registry, err := researchflowbootstrap.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
 	}
@@ -97,7 +96,7 @@ func newQuantRiskStageComposition(
 // quantRiskDecisionIDs 把 Researchflow 的引用生成器适配为 Quant 的决策身份生成器。
 // 决策身份必须外部生成：决策内容含评估时刻，不能与 payload 指纹互相推导。
 type quantRiskDecisionIDs struct {
-	generator researchflowapplication.IDGenerator
+	generator researchflowbootstrap.IDGenerator
 }
 
 func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, error) {
@@ -130,10 +129,10 @@ type quantRiskStageAdapter = quantbootstrap.RiskStageAdapter
 
 type quantRiskStageExecutor struct{ adapter quantRiskStageAdapter }
 
-func (executor quantRiskStageExecutor) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (executor quantRiskStageExecutor) ExecuteStage(ctx context.Context, request researchflowbootstrap.StageExecutionRequest) (researchflowbootstrap.StageExecutionResult, error) {
 	next, err := quantbootstrap.NewQuantRiskStageExecutor(executor.adapter)
 	if err != nil {
-		return researchflowapplication.StageExecutionResult{}, err
+		return researchflowbootstrap.StageExecutionResult{}, err
 	}
-	return researchflowapplication.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
+	return researchflowbootstrap.AdaptStagePortExecutor(next).ExecuteStage(ctx, request)
 }
