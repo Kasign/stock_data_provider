@@ -876,3 +876,14 @@
 - 复核 `internal/researchflow/toolpolicy/llm_adapter.go`：当前文件只做 Tool Call→Intent 转换、Schema 校验和 ToolDefinitions 投影，不调用 Provider.Generate。Server 注入 Provider 不等于生产调用链已接通；LLM 真实消费仍为待核验/未闭环。
 - 复核 `internal/server/relay/researchflow_notification.go`：Server Relay 仍持有 Notification Envelope/Fingerprint 结构和 Researchflow 终态 Payload 规则。后续按 Notification Envelope Owner、Researchflow Payload Owner、Server 传输/交付 Owner 拆分，不将业务 Payload 规则塞入 Notification。
 - A-02/A-03/A-04 仍为 PARTIAL，A-05 未开始；总体进度保持 10%（仅审查进度）。未修改生产代码，Go Build/Test/Race/Vet/required-checks 均为 `not_run`。完整核验清单见[全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md)。
+
+
+### 2026-12-01 多项源码审查与消费者矩阵续记（repair_all @ e08d6ca5494ab97de98429ce0a844c21486f6b0f）
+
+- 已核对 Researchflow Bootstrap alias 的关键生产消费者：HTTP Handler 直接使用 Domain Run/Stage/ResultSummary/CreateRunCommand；结果读取路径使用 CreateRunResult、Stage 状态和 Domain Stage 列表；Execution Composition 使用 Registry、ResourcePolicyStore、WorkflowTemplate、ApplicabilityEvaluator 和 Stage Executor 注册类型。由此确认问题不只是“alias 数量多”，而是 Server 的 HTTP/API 和组合逻辑直接绑定 Domain/Registry/Template 实现结构。
+- Researchflow 已有 `internal/researchflow/publicdto` 版本化 DTO 和 Domain→DTO 映射，但当前 Server HTTP Handler 仍自行定义响应结构并直接消费 Bootstrap 暴露的 Domain alias。下一步应优先核对 JSON Schema 与字段语义，再统一 DTO 映射，不能再增加第三套并行响应类型。
+- News/Quant StageContract 消费者：News Feed Adapter alias 被 Server `news_feed_stage.go` 直接持有；Quant SMA20/Factor/Trend/Risk Adapter alias 分别被 Server 对应 Stage Composition 直接持有。这些是实现类型泄漏，不是稳定 Stage Contract。Stage Code、Output Type、Schema Version/Ref 和权威 Validator 被 Researchflow 模板消费，属于必要契约，不应删除。
+- LLM 真实链路核验：LLM ResponsesAdapter 有 Generate 实现，但 Researchflow RuntimeDependencies 没有 Provider 依赖，StageExecutionRequest 也没有 Model Request Port；ToolPolicy 仅做 Schema/Intent/ToolDefinitions 转换。Server 创建的 Provider/Model/CapabilityState 没有进入 Runtime 执行链。当前 Researchflow LLM 生产调用未接通，属于功能闭环缺失。
+- Notification：Server Bootstrap 只装配 EventReceiver 和 Research/Researchflow Outbox Relay；未发现 Fanout/Delivery Worker 或 RecipientDirectory 生产 Adapter。Notification Worker/身份目录依赖文档仍为 BLOCKED，源码与文档一致。
+- WebUI：与 `quant-research-parameters-1.0.0.schema.json` 比较，symbol/date 格式、Factor enum、三个 Limit 最小值 20/6/61 与 max 1000 当前一致，未发现值漂移。重复 UX 校验可保留，但服务端 Schema 是唯一权威；未来可考虑发布/生成客户端 Schema。
+- 当前 A-02/A-03/A-04 仍为 PARTIAL，A-05 调整为 IN_PROGRESS；总体进度 **12%（仅审查进度）**。未修改生产代码；Go Build/Test/Race/Vet/required-checks 均 `not_run`。
