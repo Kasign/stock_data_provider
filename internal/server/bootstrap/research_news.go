@@ -48,10 +48,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research News Authorizer 失败: %w", err)
 	}
-	contextAuthorizer := &researchflowContextAuthorizer{
-		callerRef: researchflowCallerRef, evidence: repositories.Evidence, evidenceAuthorizer: authorizer,
-	}
-	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, authorizer, contextAuthorizer)
+	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, authorizer, researchflowCallerRef)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Application Service 失败: %w", err)
 	}
@@ -63,4 +60,3 @@ func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.R
 		query: query, research: researchService, importer: importer, authorizer: authorizer,
 	}, nil
 }
-

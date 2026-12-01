@@ -12,7 +12,7 @@ func TestNewRepositoriesRequiresDatabase(t *testing.T) {
 }
 
 func TestNewServiceWithClaimsRequiresCompleteDependencies(t *testing.T) {
-	if _, err := NewServiceWithClaims(nil, nil, nil); err == nil {
+	if _, err := NewServiceWithClaims(nil, nil, ""); err == nil {
 		t.Fatal("Research service accepted incomplete dependencies")
 	}
 }

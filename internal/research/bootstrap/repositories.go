@@ -4,6 +4,7 @@ package bootstrap
 import (
 	"database/sql"
 	"errors"
+	"strings"
 
 	"example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/research/storage"
@@ -36,16 +37,22 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 	return &Repositories{Contexts: contexts, Evidence: evidence, Claims: claims}, nil
 }
 
-// NewServiceWithClaims assembles the Research Application service from Research-owned repositories
-// and caller-provided current-authorization ports. Research does not depend on News or Server.
+// NewServiceWithClaims assembles Research-owned repositories, Evidence authorization,
+// and the Research Context authorization policy. callerRef must come from a trusted
+// Principal supplied by the Root; the policy implementation remains inside Research.
 func NewServiceWithClaims(
 	repositories *Repositories,
 	authorizer application.EvidenceAuthorizer,
-	contextAuthorizer application.ContextAuthorizer,
+	callerRef string,
 ) (*application.Service, error) {
 	if repositories == nil || repositories.Contexts == nil || repositories.Evidence == nil ||
-		repositories.Claims == nil || authorizer == nil || contextAuthorizer == nil {
+		repositories.Claims == nil || authorizer == nil ||
+		callerRef == "" || callerRef != strings.TrimSpace(callerRef) {
 		return nil, errors.New("Research Application dependencies are incomplete")
+	}
+	contextAuthorizer, err := application.NewEvidenceContextAuthorizer(callerRef, repositories.Evidence, authorizer)
+	if err != nil {
+		return nil, err
 	}
 	return application.NewServiceWithClaims(
 		repositories.Contexts, repositories.Evidence, repositories.Claims,

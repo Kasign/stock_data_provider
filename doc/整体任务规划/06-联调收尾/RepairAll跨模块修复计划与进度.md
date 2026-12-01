@@ -707,3 +707,11 @@
 - 本组代码提交：`e31684cfeb928fa761868a91d7fa7ac503968731`、`0d0109c78cfa442e941c82387a9cade77e40eb79`、`13ecbd881439a5f773c4e8e88d6256e5c309660b`、`bc5056a49d69f890c1e3d46c3923cfd43b535d46`、`3d58f22342df164ffc59f841f1c36ddad3582bf4`、`d4c7aa73943e7e83de84c69be75ccc5a5f7fcb8f`。
 - 目前只迁移参数契约与 Applicability 规则；WorkflowTemplate DAG/Retry/Propagation builder 仍分布于 Server Stage Composition，尚未完成最终归属整改。
 - Go 测试、Vet、Race 和 GitHub Actions 未执行，验收状态为 `not_run`。
+
+
+### 2026-12-01 Research Context Authorizer 所有权修复
+
+- 核实 `internal/server/bootstrap/research_context_authorizer.go` 承载了 Research Context 的 Purpose 白名单、News SourceOwner 限制、Evidence 逐条读取、SystemAsOf 一致性和授权复核规则，Server 组合根越界承载 Research 业务授权。
+- 将该实现及原有行为测试迁入 `internal/research/application`；Research Bootstrap 的 `NewServiceWithClaims` 现接收可信 CallerRef，并在模块内部创建 Context Authorizer。
+- Server 只提供可信 CallerRef 与 News Evidence Authorizer，Research 不依赖 Server 或 News。
+- 本组尚未执行 Go 测试、Vet、Race 和 CI，验收状态为 `not_run`。
