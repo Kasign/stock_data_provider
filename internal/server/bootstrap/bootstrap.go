@@ -261,7 +261,7 @@ func Run(ctx context.Context) (runErr error) {
 			return fmt.Errorf("解析 Quant 服务身份失败: %w", identityErr)
 		}
 		researchflowRuntime, runtimeErr := newResearchflowRuntimeComponent(
-			researchflowExecution, processConfig.ResearchflowCapacity, processConfig.ResearchflowLocalWorkers,
+			ctx, researchflowExecution, processConfig.ResearchflowCapacity, processConfig.ResearchflowLocalWorkers,
 			quantPrincipal,
 		)
 		if runtimeErr != nil {
