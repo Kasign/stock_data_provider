@@ -45,7 +45,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence Application 装配已收回 News Bootstrap；News/Quant Stage Adapter、Researchflow Template/Registry 和其他跨模块装配仍待处理） |
+| P1-0 | Server 组合根模块实现依赖收敛 | Server / Data / News / Quant / Researchflow | IN_PROGRESS（Data Egress、Researchflow Runtime/Persistence、News Repository、Quant Result Repository/Authorized Reader 已收敛；News Evidence Application 与 Researchflow Owner Run Application 装配已分别收回 News/Researchflow Bootstrap；News/Quant Stage Adapter、Researchflow Template/Registry 和其他跨模块装配仍待处理） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -620,3 +620,13 @@
 - 新增缺失 Repository 的 Bootstrap 拒绝测试；未改变授权、PIT、原子读取或跨模块关联语义。
 - 本组代码与文档通过 Git Objects API 一次性提交；本地 gofmt/go test/go vet 未执行，GitHub Actions 尚未取得精确 SHA 结果，验收状态为 `not_run`。
 - 下一步继续收敛 Researchflow/News/Quant Stage Adapter 与 Template/Registry 装配，先逐个核实 Adapter 的业务所有权，不将纯粹的 Attempt/Stage 状态映射搬进领域模块。
+
+
+### 2026-12-01 Researchflow Owner Application 装配归属收敛
+
+- 起始分支/HEAD：`repair_all` / `1155b348c0489d3f9fe465c488be01f64bc8e627`。
+- 核实 Server 原先直接创建 Researchflow CreateRun、GetRun、CancelRun Application Service，越过了 Researchflow 模块 Bootstrap 边界。
+- Researchflow Bootstrap 新增 `NewOwnerServices`，在模块内创建三个 Owner Run Application Service；Server 只提供可信 RequestIdentity、Root 资源及模块公开 Port。
+- Owner Session Principal 验证仍由 Server 实现；Researchflow 仍拥有 Run 业务规则和授权流程，依赖方向不变。
+- 新增 Bootstrap 缺失依赖拒绝测试；本地测试/Vet/Race/CI 未执行，验收状态为 `not_run`。
+- 下一步继续核查 Researchflow Context Assembly 和 RunResult Projector 的生产接线，以及 Notification 缺失的 Worker/Directory 真实依赖；不通过空实现或伪造数据补齐闭环。

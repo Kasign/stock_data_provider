@@ -48,26 +48,18 @@ func newResearchflowOwnerCompositionFromExecution(
 	if execution == nil || runDeadline <= 0 {
 		return nil, errors.New("Researchflow Owner composition requires execution dependencies and a positive Run Deadline")
 	}
-	identity := ownerSessionResearchflowIdentity{}
-	createRun, err := researchflowapplication.NewCreateRunService(
-		identity, execution.clock, runDeadline, execution.ids, execution.templateRegistry,
-		execution.parameterSchemas, execution.applicability, nil,
-		execution.resourcePolicies, execution.runRepository,
-	)
+	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
+		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
+		IDs: execution.ids, Templates: execution.templateRegistry,
+		ParameterSchemas: execution.parameterSchemas, Applicability: execution.applicability,
+		ResourcePolicies: execution.resourcePolicies, Store: execution.runRepository,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("create Researchflow CreateRun service: %w", err)
-	}
-	getRun, err := researchflowapplication.NewGetRunService(identity, execution.runRepository, execution.runRepository)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow GetRun service: %w", err)
-	}
-	cancelRun, err := researchflowapplication.NewCancelRunService(identity, execution.runRepository, execution.runRepository, execution.runRepository)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow CancelRun service: %w", err)
+		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
 	}
 	return &researchflowOwnerComposition{
 		execution: execution, newsStage: execution.newsStage,
-		createRun: createRun, getRun: getRun, cancelRun: cancelRun,
+		createRun: services.CreateRun, getRun: services.GetRun, cancelRun: services.CancelRun,
 		resourcePolicies: execution.resourcePolicies,
 	}, nil
 }
