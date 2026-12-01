@@ -11,6 +11,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -54,37 +56,52 @@ const (
 // ErrInvalidResourcePolicy 表示公开快照不满足模块资源策略约定。
 var ErrInvalidResourcePolicy = errors.New("invalid stage resource policy snapshot")
 
-// ValidateSnapshot 对公开快照做与内部 Registry 一致的基础校验：
-// PolicyRef 必须登记、Provider codes 非空且唯一、Source/Endpoint refs 在 Feed 策略下必填且唯一。
-// 这是模块执行前可自查的最小协议校验；Researchflow 内部仍做完整 Registry 校验。
+// 以下格式规则与 resourcepolicy.ValidateSnapshotInventory 逐字对齐，
+// 确保公开协议的结构校验不会放宽内部 fail-closed 门禁。
+const maxSourceEndpointRefs = 32
+
+var (
+	providerCodePattern      = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	sourceEndpointRefPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}@[a-f0-9]{64}$`)
+	fingerprintRE            = regexp.MustCompile(`^[a-f0-9]{64}$`)
+)
+
+// ValidateSnapshot 对公开快照做与内部 resourcepolicy.ValidateSnapshotInventory
+// 等价的结构与格式校验：PolicyRef 已登记、inventory 类型匹配、编码格式合法、
+// 有序且无重复、Feed 引用数不超限、fingerprint 为 64 位十六进制。
+//
+// 注意：fingerprint 与 Registry 权威定义的比对由 Researchflow 在 adapter 层完成；
+// 本函数只校验传输结构，不持有 Registry 的权威指纹表。
 func ValidateSnapshot(snapshot ResourcePolicySnapshot) error {
 	switch snapshot.PolicyRef {
 	case NewsSearchConfiguredProvidersRef, NewsFeedConfiguredSourcesRef, QuantDailyBarsProvidersRef:
 	default:
 		return ErrInvalidResourcePolicy
 	}
-	seen := make(map[string]struct{}, len(snapshot.AllowedProviderCodes))
-	for _, code := range snapshot.AllowedProviderCodes {
-		if code == "" {
-			return ErrInvalidResourcePolicy
-		}
-		if _, exists := seen[code]; exists {
-			return ErrInvalidResourcePolicy
-		}
-		seen[code] = struct{}{}
-	}
-	seenRefs := make(map[string]struct{}, len(snapshot.AllowedSourceEndpointRefs))
-	for _, ref := range snapshot.AllowedSourceEndpointRefs {
-		if ref == "" {
-			return ErrInvalidResourcePolicy
-		}
-		if _, exists := seenRefs[ref]; exists {
-			return ErrInvalidResourcePolicy
-		}
-		seenRefs[ref] = struct{}{}
-	}
-	if snapshot.PolicyRef == NewsFeedConfiguredSourcesRef && len(snapshot.AllowedSourceEndpointRefs) == 0 {
+	if !fingerprintRE.MatchString(snapshot.PolicyFingerprint) {
 		return ErrInvalidResourcePolicy
+	}
+	if snapshot.PolicyRef == NewsFeedConfiguredSourcesRef {
+		if len(snapshot.AllowedProviderCodes) != 0 || len(snapshot.AllowedSourceEndpointRefs) == 0 ||
+			len(snapshot.AllowedSourceEndpointRefs) > maxSourceEndpointRefs {
+			return ErrInvalidResourcePolicy
+		}
+		for i, value := range snapshot.AllowedSourceEndpointRefs {
+			if value != strings.TrimSpace(value) || !sourceEndpointRefPattern.MatchString(value) ||
+				(i > 0 && snapshot.AllowedSourceEndpointRefs[i-1] >= value) {
+				return ErrInvalidResourcePolicy
+			}
+		}
+		return nil
+	}
+	if len(snapshot.AllowedSourceEndpointRefs) != 0 || len(snapshot.AllowedProviderCodes) == 0 {
+		return ErrInvalidResourcePolicy
+	}
+	for i, code := range snapshot.AllowedProviderCodes {
+		if code == "" || !providerCodePattern.MatchString(code) ||
+			(i > 0 && snapshot.AllowedProviderCodes[i-1] >= code) {
+			return ErrInvalidResourcePolicy
+		}
 	}
 	return nil
 }

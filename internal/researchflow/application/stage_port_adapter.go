@@ -29,6 +29,9 @@ func (a stagePortAdapter) ExecuteStage(ctx context.Context, request StageExecuti
 	if a.next == nil {
 		return StageExecutionResult{}, errors.New("Stage Port executor is unavailable")
 	}
+	// ResourcePolicy 的权威指纹比对由 Researchflow 在构造 request 前完成
+	// （Worker.validateWorkerResourcePolicySnapshot 在 claim 与 execute 前各校验一次），
+	// 模块公开 Port 只做结构校验，不持有 Registry 的权威指纹表。
 	result, err := a.next.ExecuteStage(ctx, toPortRequest(request))
 	if err != nil {
 		return StageExecutionResult{}, err
