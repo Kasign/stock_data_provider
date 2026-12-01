@@ -22,8 +22,8 @@ import (
 // researchflowComposition contains shared execution dependencies. Owner Session
 // identity remains outside this composition so Worker-only processes can assemble it.
 type researchflowComposition struct {
-	newsStage          *newsSearchStageComposition
-	newsFeedStage      *newsFeedStageComposition
+	newsCapabilities   *newsmodulebootstrap.ResearchflowCapabilities
+	newsRegistry       *researchflowbootstrap.Registry
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
 	// stageOutputReader 与 quantResultRead 是阶段 2.3 结果读取的窄端口。
@@ -85,25 +85,26 @@ func newResearchflowComposition(
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
-	newsStage, err := newNewsSearchStageComposition(newsConfig, shared.HTTPClient)
+	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
+		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("compose News Search Stage: %w", err)
+		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)
 	}
-	newsProviderCodes, err := newsStage.providerCodes()
+	newsDeclaration := newsCapabilities.Declaration()
+	newsRegistry, err := researchflowbootstrap.BuildStageOutputRegistry(newsDeclaration.OutputRegistries[0])
 	if err != nil {
-		return nil, fmt.Errorf("read assembled News Provider inventory: %w", err)
+		return nil, fmt.Errorf("build News Stage Output Registry: %w", err)
 	}
-	newsFeedStage, err := newNewsFeedStageComposition(ctx, newsConfig, shared.HTTPClient, newsRepository)
-	if err != nil {
-		return nil, fmt.Errorf("compose News Feed Collection Stage: %w", err)
-	}
-	if newsFeedStage != nil {
-		combinedRegistry, registryErr := newNewsStageOutputRegistry(newsFeedStageOutputRegistryVersion, true)
-		if registryErr != nil {
-			return nil, fmt.Errorf("compose combined News Stage Output Registry: %w", registryErr)
+	newsProviderCodes := []string{}
+	newsSourceEndpointRefs := []string{}
+	for _, inventory := range newsDeclaration.ResourceInventories {
+		switch inventory.PolicyRef {
+		case researchflowbootstrap.NewsSearchConfiguredProvidersRef:
+			newsProviderCodes = append([]string(nil), inventory.Values...)
+		case researchflowbootstrap.NewsFeedConfiguredSourcesRef:
+			newsSourceEndpointRefs = append([]string(nil), inventory.Values...)
 		}
-		newsStage.registry = combinedRegistry
-		newsFeedStage.registry = combinedRegistry
 	}
 	policyRegistry, err := researchflowbootstrap.NewResourcePolicyRegistry()
 	if err != nil {
@@ -114,9 +115,9 @@ func newResearchflowComposition(
 		researchflowbootstrap.QuantDailyBarsProvidersRef:       {},
 	}
 	sourceEndpointInventories := make(map[string][]string)
-	if newsFeedStage != nil {
-		sourceEndpointInventories[researchflowbootstrap.NewsFeedConfiguredSourcesRef] = append([]string(nil), newsFeedStage.resourceRefs...)
-		if _, err := policyRegistry.ResolveSourceEndpoints(researchflowbootstrap.NewsFeedConfiguredSourcesRef, newsFeedStage.resourceRefs); err != nil {
+	if len(newsSourceEndpointRefs) > 0 {
+		sourceEndpointInventories[researchflowbootstrap.NewsFeedConfiguredSourcesRef] = append([]string(nil), newsSourceEndpointRefs...)
+		if _, err := policyRegistry.ResolveSourceEndpoints(researchflowbootstrap.NewsFeedConfiguredSourcesRef, newsSourceEndpointRefs); err != nil {
 			return nil, fmt.Errorf("validate assembled News Feed Source/Endpoint inventory: %w", err)
 		}
 	}
@@ -192,13 +193,19 @@ func newResearchflowComposition(
 	}
 
 	workflowTemplates := make([]researchflowbootstrap.WorkflowTemplate, 0, 6)
-	newsTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
+	newsTemplate, err := researchflowbootstrap.BuildNewsSearchWorkflowTemplate(
+		newsRegistry, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{},
+		newsmodulebootstrap.NewsSearchStageOutputRegistryVersion, newsmodulebootstrap.NewsFeedStageOutputRegistryVersion,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("preflight News Search workflow template: %w", err)
 	}
 	workflowTemplates = append(workflowTemplates, newsTemplate)
-	if newsFeedStage != nil {
-		feedTemplate, templateErr := buildNewsFeedWorkflowTemplate(newsFeedStage, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{})
+	if len(newsSourceEndpointRefs) > 0 {
+		feedTemplate, templateErr := researchflowbootstrap.BuildNewsFeedWorkflowTemplate(
+			newsRegistry, policyRegistry, parameterSchemas, researchflowApplicabilityEvaluator{},
+			newsmodulebootstrap.NewsFeedStageOutputRegistryVersion, newsSourceEndpointRefs,
+		)
 		if templateErr != nil {
 			return nil, fmt.Errorf("preflight News Feed workflow template: %w", templateErr)
 		}
@@ -253,7 +260,7 @@ func newResearchflowComposition(
 		sourceEndpointRefsByRef: sourceEndpointInventories,
 	}
 	// News Search and Feed share the exact combined immutable Registry.
-	outputRegistriesList := []*researchflowbootstrap.Registry{newsStage.registry}
+	outputRegistriesList := []*researchflowbootstrap.Registry{newsRegistry}
 	if quantStage != nil {
 		outputRegistriesList = append(outputRegistriesList, quantStage.registry)
 	}
@@ -275,12 +282,11 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create immutable Researchflow Stage Output Registry set: %w", err)
 	}
 
-	stageExecutorRegistrations := []researchflowbootstrap.StageExecutorRegistration{
-		{StageCode: newsmodulebootstrap.NewsSearchStageCode, Executor: newsStage.executor},
-	}
-	if newsFeedStage != nil {
+	stageExecutorRegistrations := make([]researchflowbootstrap.StageExecutorRegistration, 0, len(newsDeclaration.Stages)+4)
+	for _, capability := range newsDeclaration.Stages {
 		stageExecutorRegistrations = append(stageExecutorRegistrations, researchflowbootstrap.StageExecutorRegistration{
-			StageCode: newsmodulebootstrap.NewsFeedStageCode, Executor: newsFeedStage.executor,
+			StageCode: capability.Registration.StageCode,
+			Executor: researchflowbootstrap.AdaptStagePortExecutor(capability.Registration.Executor),
 		})
 	}
 	if quantStage != nil {
@@ -345,12 +351,8 @@ func newResearchflowComposition(
 		}
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
 	}
-	if newsFeedStage != nil {
-		if err := newsmodulebootstrap.PublishFeedPolicies(
-			ctx, newsFeedStage.sourcePolicies, newsFeedStage.providerPolicies, newsRepository,
-		); err != nil {
-			return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
-		}
+	if err := newsCapabilities.PublishPolicies(ctx, newsRepository); err != nil {
+		return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
 	}
 
 	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。GetEvidence 复用组合根
@@ -366,7 +368,7 @@ func newResearchflowComposition(
 	}
 
 	return &researchflowComposition{
-		newsStage: newsStage, newsFeedStage: newsFeedStage,
+		newsCapabilities: newsCapabilities, newsRegistry: newsRegistry,
 		quantStage: quantStage, quantFactorStage: quantFactorStage, quantTrendStage: quantTrendStage,
 		quantRiskStage:    quantRiskStage,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
