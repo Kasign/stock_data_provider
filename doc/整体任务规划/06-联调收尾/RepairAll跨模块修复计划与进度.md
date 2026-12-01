@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；ARCH-001/002/004/005、Persistence Facade 和 Domain DTO 耦合仍待整改；全模块边界矩阵尚未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；Stage Port/StageContract 主要生产消费者已定点复核并形成 B-01 能力集合设计；ARCH-001/002/004/005、Persistence Facade 和 Domain DTO 耦合仍待整改） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1008,3 +1008,14 @@
 - 代码 SHA `48a2e80adacb276bd312a6c750b3f13a8f36a20a` 的 Required checks、Go test suite、Integration CI 全部 completed/success。
 - 本轮关闭一个可复现的 P1 路由缺陷；不提高 P1-0 总体完成状态。ARCH-001/002/004/005 与 Researchflow Persistence/API 边界仍是主线。
 - 当前总体进度：**13%**。A-02/A-03/A-04 仍为 PARTIAL，A-05 IN_PROGRESS；P1-0 继续 IN_PROGRESS。该比例只反映本轮增加一个已验证修复，不代表可部署或完整研究闭环。
+
+
+### 2026-12-01 Stage Capability 主线续作
+
+- 本轮开始核对：`repair_all @ de2c82ad3293fc70f61226cdac2d37f89db0a948`；生产源码基线为 `48a2e80adacb276bd312a6c750b3f13a8f36a20a`。
+- 重新读取 AGENTS.md 和本目录 README；未切换分支。当前执行环境通过 GitHub API 操作，无法提供本地 `git status`、`origin/repair_all` 跟踪引用或本地 `git diff --check` 证据；本轮只做文档与契约设计，不宣称本地命令已执行。
+- 完成 News Feed/Search、Quant 四类 Stage、Researchflow Stage Port、Output Registry、ResourcePolicy 及 Server Runtime 的定点生产调用链核对。
+- 纠正边界：Researchflow 已拥有 Template Builder 与 DAG/Retry/Propagation 规则；Root 的问题是逐项调用模板构造、维护模板/Registry/Executor 集合与可用性判断，不是 Template 实现代码仍归 Server。
+- B-01 已形成能力集合设计：复用现有 Registration/Output Descriptor/ResourcePolicy Snapshot，新增设计重点是模块级能力集合、资源清单与可信身份要求；不创建平行 Executor 或 Registry。
+- 明确合法边界：Data→Quant Snapshot/Facts Port 和 Root 的显式 DTO 转换继续保留；News Feed/Quant Stage Adapter 实现 alias 及 Stage-specific Output Parser 是迁移对象；Run Owner 授权先行必须保留。
+- 当前状态：B-01 IN_PROGRESS；C-01A/C-01B 尚未开始；生产代码修改 0；测试/CI not_run。本轮总体进度仍为 13%，不因文档设计推进折算生产完成率。

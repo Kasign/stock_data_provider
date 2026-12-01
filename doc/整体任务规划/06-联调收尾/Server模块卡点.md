@@ -53,3 +53,13 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
   - Root 回归测试覆盖 SecurityStatusFacts、OrderBookFacts 的 GET/POST；无 Session 请求进入认证并返回 401。
   - 修复前失败证据：`d4e6519` 四条请求均返回 404。
   - 最终代码 SHA：`48a2e80adacb276bd312a6c750b3f13a8f36a20a`；Required checks、Go test suite、Integration CI 全部 success。
+
+
+## Stage Capability 设计续作（2026-12-01）
+
+- 当前生产源码基线：`48a2e80adacb276bd312a6c750b3f13a8f36a20a`；当前分支 HEAD 已核对为 `de2c82ad3293fc70f61226cdac2d37f89db0a948`。
+- Root 当前确实逐个创建/持有 News Feed 与 Quant 四类 Adapter，并逐项拼装 Executor Registration、Provider/Source Inventory 和 Output Registry 集合；Runtime 再按 Quant Stage Code 注入 Principal。ARCH-001/002/005 继续成立。
+- Researchflow Bootstrap 已拥有 News/Quant Workflow Template Builder；模板 DAG/Retry/Propagation 规则不迁往 Server。整改点是 Root 不再逐个决定模板启用、集合发布和 Stage 注册。
+- Data→Quant Snapshot/Facts Port 及 Root DTO 转换属于合法跨模块连接，不纳入 Adapter 实现泄漏的机械搬迁。
+- 本轮形成 B-01 Stage Capability 设计，尚未冻结接口和实施代码。后续按 News、Quant 两组迁移；Root 只提供共享资源与可信身份材料。
+- API-001 已验证，不再作为当前卡点；ARCH-001/002/004/005 继续阻塞模块自包含治理。
