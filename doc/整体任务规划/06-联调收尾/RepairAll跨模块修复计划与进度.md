@@ -896,3 +896,10 @@
 - 内部 `GetStageOutputForRunStage`、`AttemptReader`、`StageOutputResourceReader` 属于模块内部查询能力，不是 HTTP 入口。不能将内部 Storage Reader 误判为可绕过授权的对外接口。
 - 额外发现：Researchflow `GetRunResultService` 是内部完整 RunResult 查询用例，但当前 Server 路由未暴露它；当前 `/results` 实际是 Quant 领域结果读取。该用例的预期消费者需在 A-02 消费者矩阵继续核实，暂不删除，也不视为授权漏洞。
 - 本轮没有生产代码变更。Go Build/Test/Race/Vet/required-checks 均 `not_run`。总体进度维持 **12%（仅审查进度）**；A-02 的 HTTP 路由授权入口核验有进展，但 Bootstrap alias 全量消费者矩阵仍未完成。
+### 2026-12-01 Researchflow HTTP DTO 与 publicdto 对照续审（repair_all @ f2b133e68e2faf1cdeda7abc41a346d728e19f14）
+
+- 已对照 `internal/researchflow/publicdto/dto.go`、Run/Stage/ResultSummary Schema、Golden、Domain 类型和 `researchflow_http.go`。
+- Run/Stage 的 publicdto 字段与 Server 自建响应字段基本一一对应；publicdto 还包含 ResultSummary 的深拷贝/集合规范化。Server 当前仍直接序列化 Domain ResultSummary，并通过 Bootstrap alias 消费 Domain Run/Stage/Command。
+- 不将潜在 nil 集合差异直接定性为现有生产缺陷：`state.buildTerminalSummary` 已显式初始化所有 ResultSummary 集合；但 Server Handler 测试没有对完整响应做 Schema 校验，而 publicdto 自己已有 Schema/Golden 测试。迁移前需要补 Handler 兼容性测试，确保现有 HTTP JSON 不发生无意变化。
+- 下一步方案方向：Researchflow 提供稳定的 Application/Bootstrap Read DTO，Server 不再消费 Domain Run/Stage；Server 只处理 HTTP 封装。写入 `CreateRunCommand` 单独评估，不与读取 DTO 混合处理。
+- A-02/ARCH-003/ARCH-006 仍未完成整改。本轮仅审计和文档记录，未修改生产代码、未运行测试；Go Build/Test/Race/Vet/required-checks 均 `not_run`。总体进度维持 **12%（仅审查进度）**。
