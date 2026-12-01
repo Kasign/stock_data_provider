@@ -620,7 +620,6 @@ func TestOwnerSessionDoesNotInheritBearerOrAuthorizeLegacyRoutes(t *testing.T) {
 	}
 }
 
-
 func TestOwnerSessionDataFactsPolicyRoutesAreMounted(t *testing.T) {
 	credentials := &ownerHTTPTestCredentials{credential: platformsecurity.OwnerCredential{
 		Subject: "owner", PasswordHash: "hash:correct", CredentialVersion: 1,
