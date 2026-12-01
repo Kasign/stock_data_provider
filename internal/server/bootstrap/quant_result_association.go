@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -60,8 +61,8 @@ var quantStageAssociationSpecs = []quantStageAssociationSpec{
 		StageCode:               quantstage.SMA20StageCode,
 		OutputType:              quantstage.SMA20OutputType,
 		SchemaVersion:           quantstage.SMA20SchemaVersion,
-		PayloadSchemaRef:        quantSMA20PayloadSchemaRef,
-		QualitySummarySchemaRef: quantSMA20QualitySchemaRef,
+		PayloadSchemaRef:        quantbootstrap.SMA20PayloadSchemaRef,
+		QualitySummarySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateSMA20OutputJSON,
 		QualitySummaryValidator: quantstage.ValidateSMA20QualitySummaryJSON,
 		ResultID:                quantSMA20AssociationResultID,
@@ -70,8 +71,8 @@ var quantStageAssociationSpecs = []quantStageAssociationSpec{
 		StageCode:               quantstage.FactorStageCode,
 		OutputType:              quantstage.FactorOutputType,
 		SchemaVersion:           quantstage.FactorSchemaVersion,
-		PayloadSchemaRef:        quantFactorPayloadSchemaRef,
-		QualitySummarySchemaRef: quantFactorQualitySchemaRef,
+		PayloadSchemaRef:        quantbootstrap.FactorPayloadSchemaRef,
+		QualitySummarySchemaRef: quantbootstrap.FactorQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateFactorStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorQualitySummaryJSON,
 		ResultID:                quantFactorAssociationResultID,
@@ -80,8 +81,8 @@ var quantStageAssociationSpecs = []quantStageAssociationSpec{
 		StageCode:               quantstage.TrendStageCode,
 		OutputType:              quantstage.TrendOutputType,
 		SchemaVersion:           quantstage.TrendSchemaVersion,
-		PayloadSchemaRef:        quantTrendPayloadSchemaRef,
-		QualitySummarySchemaRef: quantTrendQualitySchemaRef,
+		PayloadSchemaRef:        quantbootstrap.TrendPayloadSchemaRef,
+		QualitySummarySchemaRef: quantbootstrap.TrendQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateTrendStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateTrendQualitySummaryJSON,
 		ResultID:                quantTrendAssociationResultID,
@@ -90,8 +91,8 @@ var quantStageAssociationSpecs = []quantStageAssociationSpec{
 		StageCode:               quantstage.RiskStageCode,
 		OutputType:              quantstage.RiskOutputType,
 		SchemaVersion:           quantstage.RiskSchemaVersion,
-		PayloadSchemaRef:        quantRiskPayloadSchemaRef,
-		QualitySummarySchemaRef: quantRiskQualitySchemaRef,
+		PayloadSchemaRef:        quantbootstrap.RiskPayloadSchemaRef,
+		QualitySummarySchemaRef: quantbootstrap.RiskQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateRiskStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateRiskQualitySummaryJSON,
 		ResultID:                quantRiskAssociationResultID,

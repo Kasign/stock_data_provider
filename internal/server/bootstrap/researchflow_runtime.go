@@ -109,14 +109,11 @@ func isQuantStageCode(code string) bool {
 	}
 }
 
-
 // requiresQuantServiceIdentity keeps the service identity requirement aligned with every
 // configured Quant Stage, including Risk which consumes Data PIT facts rather than DailyBars.
 func requiresQuantServiceIdentity(composition *researchflowComposition) bool {
-	return composition != nil && (
-		composition.quantStage != nil ||
-			composition.quantFactorStage != nil ||
-			composition.quantTrendStage != nil ||
-			composition.quantRiskStage != nil
-	)
+	return composition != nil && (composition.quantStage != nil ||
+		composition.quantFactorStage != nil ||
+		composition.quantTrendStage != nil ||
+		composition.quantRiskStage != nil)
 }

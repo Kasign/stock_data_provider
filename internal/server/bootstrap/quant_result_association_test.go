@@ -102,14 +102,14 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 		{
 			name: "sma20", stageCode: quantstage.SMA20StageCode,
 			outputType: quantstage.SMA20OutputType, schemaVersion: quantstage.SMA20SchemaVersion,
-			payloadSchemaRef: quantSMA20PayloadSchemaRef, qualitySchemaRef: quantSMA20QualitySchemaRef,
+			payloadSchemaRef: quantbootstrap.SMA20PayloadSchemaRef, qualitySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
 			payload: []byte(quantAssociationSMA20Payload), quality: []byte(quantAssociationSMA20Quality),
 			resultID: quantAssociationSMA20ResultID,
 		},
 		{
 			name: "factor", stageCode: quantstage.FactorStageCode,
 			outputType: quantstage.FactorOutputType, schemaVersion: quantstage.FactorSchemaVersion,
-			payloadSchemaRef: quantFactorPayloadSchemaRef, qualitySchemaRef: quantFactorQualitySchemaRef,
+			payloadSchemaRef: quantbootstrap.FactorPayloadSchemaRef, qualitySchemaRef: quantbootstrap.FactorQualitySchemaRef,
 			payload:  quantFactorAssociationPayload(t),
 			quality:  mustQuantFactorAssociationQuality(t),
 			resultID: quantFactorTestResultID,
@@ -329,19 +329,19 @@ func TestQuantStageAssociationSpecsCoverEverySupportedQuantStage(t *testing.T) {
 		t.Fatal("association spec table accepted an unregistered Stage code")
 	}
 	sma20, _ := quantStageAssociationSpecFor(quantstage.SMA20StageCode)
-	if sma20.PayloadSchemaRef != quantSMA20PayloadSchemaRef || sma20.QualitySummarySchemaRef != quantSMA20QualitySchemaRef {
+	if sma20.PayloadSchemaRef != quantbootstrap.SMA20PayloadSchemaRef || sma20.QualitySummarySchemaRef != quantbootstrap.SMA20QualitySchemaRef {
 		t.Fatalf("SMA20 association spec drifted from its frozen schema refs: %+v", sma20)
 	}
 	factor, _ := quantStageAssociationSpecFor(quantstage.FactorStageCode)
-	if factor.PayloadSchemaRef != quantFactorPayloadSchemaRef || factor.QualitySummarySchemaRef != quantFactorQualitySchemaRef {
+	if factor.PayloadSchemaRef != quantbootstrap.FactorPayloadSchemaRef || factor.QualitySummarySchemaRef != quantbootstrap.FactorQualitySchemaRef {
 		t.Fatalf("Factor association spec drifted from its frozen schema refs: %+v", factor)
 	}
 	trend, _ := quantStageAssociationSpecFor(quantstage.TrendStageCode)
-	if trend.PayloadSchemaRef != quantTrendPayloadSchemaRef || trend.QualitySummarySchemaRef != quantTrendQualitySchemaRef {
+	if trend.PayloadSchemaRef != quantbootstrap.TrendPayloadSchemaRef || trend.QualitySummarySchemaRef != quantbootstrap.TrendQualitySchemaRef {
 		t.Fatalf("Trend association spec drifted from its frozen schema refs: %+v", trend)
 	}
 	risk, _ := quantStageAssociationSpecFor(quantstage.RiskStageCode)
-	if risk.PayloadSchemaRef != quantRiskPayloadSchemaRef || risk.QualitySummarySchemaRef != quantRiskQualitySchemaRef {
+	if risk.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef || risk.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef {
 		t.Fatalf("Risk association spec drifted from its frozen schema refs: %+v", risk)
 	}
 }
