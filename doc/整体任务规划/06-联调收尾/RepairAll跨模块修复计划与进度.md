@@ -662,3 +662,11 @@
 
 - 本轮已将 News Evidence Reader/Query 和 Researchflow Owner Create/Get/Cancel Application Service 装配分别收回 News/Researchflow Bootstrap。
 - Research/News 消费方 Adapter 仍由 Server 作为 Root 连接；News/Quant Stage Adapter Factory 已由各模块 Bootstrap 提供。接下来重点检查 Server 是否仍直接创建其他模块内部 Application Service，以及 Output Registry/Workflow Template 的所有权是否与模块契约一致。
+
+### 2026-12-01 Researchflow Runtime 启动上下文修复
+
+- 核实 `newResearchflowRuntimeComponent` 原先在调用 `researchflowbootstrap.NewRuntime` 时使用 `context.Background()`，丢失 Root Server 的启动取消信号。
+- 现将 Root 启动上下文显式传入 Runtime 装配，并在上下文为空或已取消时提前拒绝；新增取消上下文测试。
+- 修改文件：`internal/server/bootstrap/researchflow_runtime.go`、`internal/server/bootstrap/bootstrap.go`、`internal/server/bootstrap/researchflow_runtime_test.go`。
+- 代码提交：`7bec810c3a1cce4a0dd622842355c9121df7f12e`、`d306b3dfaeb66ea9d12aa18a83919de3eea2b097`、`2108629485c24242e616684d620a94950629e4e3`（GitHub Contents API 逐文件提交）。
+- 本地 Go 测试、Vet、Race 和 GitHub Actions 尚未执行，验收状态为 `not_run`。
