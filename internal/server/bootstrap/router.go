@@ -99,8 +99,9 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 		if dataPolicyErr != nil {
 			return nil, dataPolicyErr
 		}
-		mux.Handle("/api/v1/owner/data/daily-bars-access-policy", dataPolicyHandler)
-		mux.Handle("/api/v1/owner/data/daily-bars-access-policy/", dataPolicyHandler)
+		// Data policy Handler 内部维护各数据类的精确路由；Root 只挂载该模块化路由域，
+		// 避免新增事实策略时还要在组合根重复登记每条业务路径。
+		mux.Handle("/api/v1/owner/data/", dataPolicyHandler)
 		mux.Handle("/api/v1/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {
 			researchflowHandler, handlerErr := newResearchflowHTTPHandler(ownerSession)
