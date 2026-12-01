@@ -2,12 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
 
@@ -50,8 +50,6 @@ func newNewsSearchStageExecutor(providers newsapp.ProviderSet) (newsSearchStageE
 	return newsSearchStageExecutor{providers: providers, next: researchflowbootstrap.AdaptStagePortExecutor(portExecutor)}, nil
 }
 
-// This Root wrapper retains the Provider inventory for composition diagnostics/tests.
-// The News-owned Bootstrap adapter implements the Researchflow StageExecutor Port.
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
 	next      researchflowbootstrap.StageExecutor

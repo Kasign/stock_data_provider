@@ -79,3 +79,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - News 的 Executor、Feed Adapter 和 Feed Policy 数据由 News 内部封装；Server 消费统一 Registration、Output Descriptor 和 Resource Inventory，并在组合 preflight 后调用 News 能力对象发布策略。
 - 旧 `news_search_stage.go` / `news_feed_stage.go` 仍在仓库，尚未清理；相关旧测试也尚未迁移。因此这属于生产装配路径迁移，不代表 Server 对 News 内部实现的静态依赖已完全消除。
 - 未运行测试和 CI；ARCH-001/005 继续保持未关闭。
+
+### News Bootstrap 第二轮迁移（2026-12-01）
+
+- Server 生产源码中的 news_search_stage.go、news_feed_stage.go、News Search/Feed Workflow Template 转发文件已删除；Feed ingest ID generator 独立保留。
+- 旧的 Server 包 Stage 测试辅助实现目前位于 _test.go，不构成生产依赖，但仍是测试职责迁移债务，后续应迁入 News Bootstrap。
+- 不能据此宣称 Server 与 News 的所有内部依赖均已消除；需完成测试迁移、静态依赖检查及完整验证后再评估 ARCH-001/005。

@@ -40,3 +40,11 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - Feed 策略发布入口已收敛到 News 能力对象，Server 仅触发发布；发布时机仍位于 Researchflow 组合与模板预检之后。
 - 本轮仍需清理 Server 中已废弃的 News Stage Composition 源码和旧测试，并补齐回归测试。尚未运行 Go 格式化、Build/Test/Race/Vet/CI，不能标记已验证。
 - ARCH-001/005 暂不关闭；ARCH-002/004 继续按既定阶段处理。
+
+## News Stage Capability 第二轮（2026-12-01）
+
+- 已移除 Server 生产构建中的 News Search/Feed Stage Composition、Executor wrapper 和 Workflow Template 转发源码；对应旧测试辅助代码暂时放在 _test.go，不进入生产二进制。
+- Feed ingest ID generator 单独保留为 Root 注入的生成器，不再与 Feed Adapter Composition 混放。
+- 新增 researchflow_capabilities_test.go，覆盖 Search-only/Feed-enabled 能力声明、资源清单、输出 Registry 版本、防御性拷贝和缺失依赖拒绝。
+- 尚需将 Server 包中测试辅助代码及 News Stage 行为测试进一步迁回 News Bootstrap；尚未运行格式化和任何 Go 测试/CI。
+- ARCH-001/005 暂不关闭；能力集合代码尚未通过整体验证。

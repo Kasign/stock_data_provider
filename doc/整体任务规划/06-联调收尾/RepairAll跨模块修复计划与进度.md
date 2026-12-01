@@ -1039,3 +1039,12 @@
 - Run ResourcePolicy Snapshot 校验、历史 Run 对已删除 Provider 的 skipped 行为、Feed Source/Endpoint 资源引用和策略版本 CAS 发布逻辑未改写。
 - 当前仍未完成：删除 Server 中已失去生产调用的新旧 News Stage Composition 源文件/测试；确认所有 News Stage 身份要求是否需要声明；补能力集合构造、Server 组合和 Feed 策略发布测试；本轮尚未运行 gofmt、Build/Test/Race/Vet/CI。
 - 因旧 Server Stage Composition 代码仍留在仓库且测试未验，本轮不关闭 ARCH-001/005；ARCH-002/004 不受本轮影响。
+
+### 2026-12-01 News Bootstrap 第二轮：移除 Server 生产装配残留
+
+- 当前分支：repair_all；本轮基线 HEAD：5f9b76fee82d3e7274a41bbd54b3e8826a56cf3b。
+- 删除 Server 生产源码中的 News Search/Feed Stage Composition、Executor wrapper 和 Workflow Template 转发文件。对应的旧测试辅助实现暂时收敛到 _test.go，不再进入 Server 生产构建；保留现有 Stage 行为测试，避免以删测试方式掩盖行为回归。
+- newsFeedIngestID 从 Feed Composition 文件拆到独立的 news_feed_ingest_id.go。该 ID generator 是 Root 提供的共享身份/资源生成依赖，News Bootstrap 接收函数注入；Server 不再负责 Feed Adapter 构造。
+- 新增 News Bootstrap 能力集合测试，覆盖 Feed 未配置时仅声明 Search、Feed 配置时 Search/Feed registration 与资源清单、Output Registry 版本，以及 Declaration 防御性拷贝和必需依赖校验。
+- 本轮不把旧 Server 测试辅助文件视为最终状态：后续应将其余 Search/Feed Stage 行为测试迁入 internal/news/bootstrap，Server 包只保留真实 Root 装配/集成测试。
+- 本轮代码尚未运行 gofmt、Build、Test、Race、Vet 或 CI；不得标记通过。ARCH-001/005 仍未关闭，ARCH-002/004 尚未处理。
