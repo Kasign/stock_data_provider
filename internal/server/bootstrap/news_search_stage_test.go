@@ -362,7 +362,7 @@ func newsProviderCodes(providers newsapp.ProviderSet) []string {
 	return codes
 }
 
-func newNewsSearchExecutor(t, t *testing.T, providers newsapp.ProviderSet) newsSearchStageExecutor {
+func newNewsSearchExecutor(t *testing.T, providers newsapp.ProviderSet) newsSearchStageExecutor {
 	t.Helper()
 	executor, err := newNewsSearchStageExecutor(providers)
 	if err != nil {
