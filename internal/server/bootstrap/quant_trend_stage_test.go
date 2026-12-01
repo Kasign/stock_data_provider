@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
 	"os"
@@ -245,7 +246,7 @@ func TestQuantTrendStageExecutorMapsDataAuthorizationDenialToNonRetryableFailure
 }
 
 func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.T) {
-	registry, err := newQuantTrendOutputRegistry()
+	registry, err := quantbootstrap.NewTrendStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.
 	}
 	if workflow.Ref != quantTrendWorkflowTemplateRef ||
 		workflow.Version != quantTrendWorkflowTemplateVersion ||
-		workflow.OutputRegistryVersion != quantTrendStageOutputRegistryVersion ||
+		workflow.OutputRegistryVersion != quantbootstrap.TrendStageOutputRegistryVersion ||
 		workflow.ParameterSchemaRef != quantTrendParameterSchemaRef ||
 		workflow.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		len(workflow.Stages) != 1 || workflow.Stages[0].Code != quantstage.TrendStageCode ||

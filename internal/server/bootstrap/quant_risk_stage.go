@@ -30,9 +30,6 @@ import (
 // 且 hard_risk 会进入 Run 终态判定，而当前决策恒 reject，声明它会让所有含此 Stage 的
 // Run 必然失败。门禁类型与 Run 生命周期的绑定属独立治理动作。
 const (
-	quantRiskStageOutputRegistryVersion = "1.9.0"
-	quantRiskPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-risk-stage-output-3.0.0.schema.json"
-	quantRiskQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-risk-quality-summary-1.0.1.schema.json"
 	quantRiskWorkflowTemplateRef        = "quant.risk"
 	quantRiskWorkflowTemplateVersion    = "1.0.0"
 	quantRiskRetryPolicyRef             = "quant.risk.retry@1.0.0"
@@ -60,7 +57,7 @@ func newQuantRiskStageComposition(
 	// 与其它 Quant Stage 同一门槛：Data 未配置任何行情 Provider 时 Quant 能力整体不装配。
 	// 交易事实来自 Data 的 PIT 落库数据，不需要 Provider 白名单，但门槛保持一致可避免
 	// 出现"只有风险门禁在线"的半装配状态。
-	if len(quantDailyBarsProviderCodes(dataModule, quantstage.QuantProviderCode)) == 0 {
+	if len(quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)) == 0 {
 		return nil, nil
 	}
 	factsAdapter, err := newQuantTradingFactsAdapter(dataModule)
@@ -88,7 +85,7 @@ func newQuantRiskStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := newQuantRiskOutputRegistry()
+	registry, err := quantbootstrap.NewRiskStageOutputRegistry()
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Risk Output Registry: %w", err)
 	}
@@ -114,19 +111,6 @@ func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, erro
 	return ids.generator.NewRef(ctx, quantRiskDecisionPurpose)
 }
 
-// newQuantRiskOutputRegistry 构建 quant.risk 的唯一 Output Registry。
-// 组合根与契约测试共用本函数，避免测试复制 Entry 而掩盖真实注册漂移。
-func newQuantRiskOutputRegistry() (*stageoutput.Registry, error) {
-	return stageoutput.NewRegistry(quantRiskStageOutputRegistryVersion, []stageoutput.Entry{{
-		StageCode:               quantstage.RiskStageCode,
-		OutputType:              quantstage.RiskOutputType,
-		SchemaVersion:           quantstage.RiskSchemaVersion,
-		PayloadSchemaRef:        quantRiskPayloadSchemaRef,
-		QualitySummarySchemaRef: quantRiskQualitySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateRiskStageOutputJSON(value) }),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateRiskQualitySummaryJSON(value) }),
-	}})
-}
 
 func buildQuantRiskWorkflowTemplate(
 	stage *quantRiskStageComposition,
@@ -135,12 +119,12 @@ func buildQuantRiskWorkflowTemplate(
 	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk template prerequisites are incomplete")
 	}
-	if stage.registry.Version() != quantRiskStageOutputRegistryVersion {
+	if stage.registry.Version() != quantbootstrap.RiskStageOutputRegistryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant Risk Output Registry version mismatch: %q", stage.registry.Version())
 	}
 	// 交易事实来自 Data PIT，不消费 Provider；这里仍解析同一份资源策略，
 	// 只是为了让模板的 ResourcePolicyRef 可解析，执行期不再校验 Provider 清单。
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantstage.QuantProviderCode}); err != nil {
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.QuantProviderCode}); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
@@ -161,9 +145,9 @@ func buildQuantRiskWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := stage.registry.Entry(quantstage.RiskStageCode, quantstage.RiskOutputType, quantstage.RiskSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantRiskPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantRiskQualitySchemaRef ||
+	entry, ok := stage.registry.Entry(quantbootstrap.QuantRiskStageCode, quantbootstrap.RiskOutputType, quantbootstrap.RiskSchemaVersion)
+	if !ok || entry.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk Output Registry entry does not match its Stage contract")
 	}
@@ -176,7 +160,7 @@ func buildQuantRiskWorkflowTemplate(
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
-			Code:         quantstage.RiskStageCode,
+			Code:         quantbootstrap.QuantRiskStageCode,
 			Required:     true,
 			Dependencies: []string{},
 			Priority:     0,

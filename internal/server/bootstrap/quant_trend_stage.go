@@ -24,9 +24,6 @@ import (
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
 // 因此这里使用与 News(1.0.0/1.2.0)、SMA20(1.1.0)、Factor(1.3.0) 不同的独立版本。
 const (
-	quantTrendStageOutputRegistryVersion = "1.4.0"
-	quantTrendPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json"
-	quantTrendQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json"
 	quantTrendWorkflowTemplateRef        = "quant.trend"
 	quantTrendWorkflowTemplateVersion    = "1.0.0"
 	quantTrendRetryPolicyRef             = "quant.trend.retry@1.0.0"
@@ -49,7 +46,7 @@ func newQuantTrendStageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant Trend Stage requires the Data Module")
 	}
-	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantstage.QuantProviderCode)
+	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
 	if len(allowedProviderCodes) == 0 {
 		return nil, nil
 	}
@@ -63,7 +60,7 @@ func newQuantTrendStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := newQuantTrendOutputRegistry()
+	registry, err := quantbootstrap.NewTrendStageOutputRegistry()
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Trend Output Registry: %w", err)
 	}
@@ -77,19 +74,6 @@ func newQuantTrendStageComposition(
 	}, nil
 }
 
-// newQuantTrendOutputRegistry 构建 quant.trend 的唯一 Output Registry。
-// 组合根与契约测试共用本函数，避免测试复制 Entry 而掩盖真实注册漂移。
-func newQuantTrendOutputRegistry() (*stageoutput.Registry, error) {
-	return stageoutput.NewRegistry(quantTrendStageOutputRegistryVersion, []stageoutput.Entry{{
-		StageCode:               quantstage.TrendStageCode,
-		OutputType:              quantstage.TrendOutputType,
-		SchemaVersion:           quantstage.TrendSchemaVersion,
-		PayloadSchemaRef:        quantTrendPayloadSchemaRef,
-		QualitySummarySchemaRef: quantTrendQualitySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateTrendStageOutputJSON(value) }),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateTrendQualitySummaryJSON(value) }),
-	}})
-}
 
 func buildQuantTrendWorkflowTemplate(
 	stage *quantTrendStageComposition,
@@ -98,10 +82,10 @@ func buildQuantTrendWorkflowTemplate(
 	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend template prerequisites are incomplete")
 	}
-	if stage.registry.Version() != quantTrendStageOutputRegistryVersion {
+	if stage.registry.Version() != quantbootstrap.TrendStageOutputRegistryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry version mismatch: %q", stage.registry.Version())
 	}
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantstage.QuantProviderCode}); err != nil {
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.QuantProviderCode}); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
@@ -122,9 +106,9 @@ func buildQuantTrendWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := stage.registry.Entry(quantstage.TrendStageCode, quantstage.TrendOutputType, quantstage.TrendSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantTrendPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantTrendQualitySchemaRef ||
+	entry, ok := stage.registry.Entry(quantbootstrap.QuantTrendStageCode, quantbootstrap.TrendOutputType, quantbootstrap.TrendSchemaVersion)
+	if !ok || entry.PayloadSchemaRef != quantbootstrap.TrendPayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != quantbootstrap.TrendQualitySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend Output Registry entry does not match its Stage contract")
 	}
@@ -144,7 +128,7 @@ func buildQuantTrendWorkflowTemplate(
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
-			Code:         quantstage.TrendStageCode,
+			Code:         quantbootstrap.QuantTrendStageCode,
 			Required:     true,
 			Dependencies: []string{},
 			Priority:     0,

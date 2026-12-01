@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +14,6 @@ import (
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -164,15 +164,7 @@ func TestQuantSMA20StageExecutorRejectsUnknownParameters(t *testing.T) {
 }
 
 func TestBuildQuantSMA20WorkflowTemplateFreezesParametersResourcePolicyAndOutputRegistry(t *testing.T) {
-	registry, err := stageoutput.NewRegistry(quantSMA20StageOutputRegistryVersion, []stageoutput.Entry{{
-		StageCode:               quantstage.SMA20StageCode,
-		OutputType:              quantstage.SMA20OutputType,
-		SchemaVersion:           quantstage.SMA20SchemaVersion,
-		PayloadSchemaRef:        quantSMA20PayloadSchemaRef,
-		QualitySummarySchemaRef: quantSMA20QualitySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateSMA20OutputJSON(value) }),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateSMA20QualitySummaryJSON(value) }),
-	}})
+	registry, err := quantbootstrap.NewSMA20StageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +187,7 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesParametersResourcePolicyAndOutput
 	}
 	if workflow.Ref != quantSMA20WorkflowTemplateRef ||
 		workflow.Version != quantSMA20WorkflowTemplateVersion ||
-		workflow.OutputRegistryVersion != quantSMA20StageOutputRegistryVersion ||
+		workflow.OutputRegistryVersion != quantbootstrap.SMA20StageOutputRegistryVersion ||
 		workflow.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		len(workflow.Stages) != 1 || workflow.Stages[0].Code != quantstage.SMA20StageCode ||
 		workflow.RequiresHardRiskGate {

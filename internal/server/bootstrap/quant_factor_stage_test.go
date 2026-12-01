@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
 	"os"
@@ -236,7 +237,7 @@ func TestQuantFactorStageExecutorMapsDataAuthorizationDenialToNonRetryableFailur
 }
 
 func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutputRegistry(t *testing.T) {
-	registry, err := newQuantFactorOutputRegistry()
+	registry, err := quantbootstrap.NewFactorStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +260,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutpu
 	}
 	if workflow.Ref != quantFactorWorkflowTemplateRef ||
 		workflow.Version != quantFactorWorkflowTemplateVersion ||
-		workflow.OutputRegistryVersion != quantFactorStageOutputRegistryVersion ||
+		workflow.OutputRegistryVersion != quantbootstrap.FactorStageOutputRegistryVersion ||
 		workflow.ParameterSchemaRef != quantFactorParameterSchemaRef ||
 		workflow.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		len(workflow.Stages) != 1 || workflow.Stages[0].Code != quantstage.FactorStageCode ||
@@ -372,9 +373,9 @@ func TestQuantFactorOutputRegistryVersionDoesNotCollide(t *testing.T) {
 	versions := []string{
 		newsSearchStageOutputRegistryVersion,
 		newsFeedStageOutputRegistryVersion,
-		quantSMA20StageOutputRegistryVersion,
-		quantFactorStageOutputRegistryVersion,
-		quantTrendStageOutputRegistryVersion,
+		quantbootstrap.SMA20StageOutputRegistryVersion,
+		quantbootstrap.FactorStageOutputRegistryVersion,
+		quantbootstrap.TrendStageOutputRegistryVersion,
 	}
 	seen := make(map[string]struct{}, len(versions))
 	for _, version := range versions {

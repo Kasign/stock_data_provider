@@ -747,3 +747,11 @@
 - Researchflow 只负责通用 Envelope/PIT/质量策略；Quant Payload 严格结构校验仍由 Quant Owner 的 Validator 实现提供，不复制 Quant 业务规则。
 - 删除仅用于 Quant 具体类型转换且没有生产消费者的 `FromQuantEnvelope` helper；RunResult Projector 尚未接入生产 Run 链路，不额外创建空适配器。
 - 本组测试、Vet、Race 和 CI 尚未执行，验收状态为 `not_run`。
+
+
+### 2026-12-01 Quant Stage Output Registry 所有权收敛
+
+- 将 Quant SMA20/Factor/Trend/Risk 的 Registry Version、Payload/Quality Schema Ref、Stage discriminator 与 Validator 构建迁入 `internal/quant/bootstrap/researchflow_output_registry.go`。
+- Server Stage Composition 和既有测试改为调用 Quant Bootstrap 的 Registry Factory；Server 不再定义 Quant 单 Stage Output 契约。
+- Quant Research 的四 Stage 合并 Registry 仍在 Server，与 Template Builder 一并列入下一切片；未改变现有版本号和 Schema/Golden 语义。
+- 本组 Go 测试、Vet、Race 和 CI 尚未执行，验收状态为 `not_run`。

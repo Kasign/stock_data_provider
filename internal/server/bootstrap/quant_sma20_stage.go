@@ -20,9 +20,6 @@ import (
 
 
 const (
-	quantSMA20StageOutputRegistryVersion = "1.1.0"
-	quantSMA20PayloadSchemaRef           = "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json"
-	quantSMA20QualitySchemaRef           = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json"
 	quantSMA20WorkflowTemplateRef        = "quant.sma20"
 	quantSMA20WorkflowTemplateVersion    = "1.0.0"
 	quantSMA20RetryPolicyRef             = "quant.sma20.retry@1.0.0"
@@ -45,7 +42,7 @@ func newQuantSMA20StageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant SMA20 Stage requires the Data Module")
 	}
-	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantstage.QuantProviderCode)
+	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
 	if len(allowedProviderCodes) == 0 {
 		return nil, nil
 	}
@@ -59,7 +56,7 @@ func newQuantSMA20StageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := newQuantSMA20OutputRegistry()
+	registry, err := quantbootstrap.NewSMA20StageOutputRegistry()
 	if err != nil {
 		return nil, fmt.Errorf("create Quant SMA20 Output Registry: %w", err)
 	}
@@ -73,28 +70,15 @@ func newQuantSMA20StageComposition(
 	}, nil
 }
 
-// newQuantSMA20OutputRegistry 构建 quant.sma20 的唯一 Output Registry。
-// 组合根与契约测试共用本函数，避免测试复制 Entry 掩盖真实注册漂移。
-func newQuantSMA20OutputRegistry() (*stageoutput.Registry, error) {
-	return stageoutput.NewRegistry(quantSMA20StageOutputRegistryVersion, []stageoutput.Entry{{
-		StageCode:               quantstage.SMA20StageCode,
-		OutputType:              quantstage.SMA20OutputType,
-		SchemaVersion:           quantstage.SMA20SchemaVersion,
-		PayloadSchemaRef:        quantSMA20PayloadSchemaRef,
-		QualitySummarySchemaRef: quantSMA20QualitySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateSMA20OutputJSON(value) }),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateSMA20QualitySummaryJSON(value) }),
-	}})
-}
 
 func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies *resourcepolicy.Registry) (template.WorkflowTemplate, error) {
 	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 template prerequisites are incomplete")
 	}
-	if stage.registry.Version() != quantSMA20StageOutputRegistryVersion {
+	if stage.registry.Version() != quantbootstrap.SMA20StageOutputRegistryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant SMA20 Output Registry version mismatch: %q", stage.registry.Version())
 	}
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantstage.SMA20ProviderCode}); err != nil {
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.SMA20ProviderCode}); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
@@ -115,9 +99,9 @@ func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := stage.registry.Entry(quantstage.SMA20StageCode, quantstage.SMA20OutputType, quantstage.SMA20SchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantSMA20PayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantSMA20QualitySchemaRef ||
+	entry, ok := stage.registry.Entry(quantbootstrap.QuantSMA20StageCode, quantbootstrap.SMA20OutputType, quantbootstrap.SMA20SchemaVersion)
+	if !ok || entry.PayloadSchemaRef != quantbootstrap.SMA20PayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != quantbootstrap.SMA20QualitySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 Output Registry entry does not match its frozen Stage contract")
 	}
@@ -137,7 +121,7 @@ func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
-			Code:         quantstage.SMA20StageCode,
+			Code:         quantbootstrap.QuantSMA20StageCode,
 			Required:     true,
 			Dependencies: []string{},
 			Priority:     0,

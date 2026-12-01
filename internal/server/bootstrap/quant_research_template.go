@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"example.com/stock-analysis-flow/internal/quant/stage"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -28,16 +28,16 @@ const (
 // hand-copying entries here would let a single-Stage contract drift unnoticed.
 func newQuantResearchOutputRegistry() (*stageoutput.Registry, error) {
 	factories := []func() (*stageoutput.Registry, error){
-		newQuantSMA20OutputRegistry,
-		newQuantFactorOutputRegistry,
-		newQuantTrendOutputRegistry,
-		newQuantRiskOutputRegistry,
+		quantbootstrap.NewSMA20StageOutputRegistry,
+		quantbootstrap.NewFactorStageOutputRegistry,
+		quantbootstrap.NewTrendStageOutputRegistry,
+		quantbootstrap.NewRiskStageOutputRegistry,
 	}
 	discriminators := [][3]string{
-		{stage.SMA20StageCode, stage.SMA20OutputType, stage.SMA20SchemaVersion},
-		{stage.FactorStageCode, stage.FactorOutputType, stage.FactorSchemaVersion},
-		{stage.TrendStageCode, stage.TrendOutputType, stage.TrendSchemaVersion},
-		{stage.RiskStageCode, stage.RiskOutputType, stage.RiskSchemaVersion},
+		{quantbootstrap.QuantSMA20StageCode, quantbootstrap.SMA20OutputType, quantbootstrap.SMA20SchemaVersion},
+		{quantbootstrap.QuantFactorStageCode, quantbootstrap.FactorOutputType, quantbootstrap.FactorSchemaVersion},
+		{quantbootstrap.QuantTrendStageCode, quantbootstrap.TrendOutputType, quantbootstrap.TrendSchemaVersion},
+		{quantbootstrap.QuantRiskStageCode, quantbootstrap.RiskOutputType, quantbootstrap.RiskSchemaVersion},
 	}
 	entries := make([]stageoutput.Entry, 0, len(factories))
 	for i, factory := range factories {
@@ -97,10 +97,10 @@ func buildQuantResearchWorkflowTemplate(
 	if sma == nil || factor == nil || trend == nil || risk == nil || policies == nil {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research template prerequisites are incomplete")
 	}
-	if sma.Version() != quantSMA20StageOutputRegistryVersion ||
-		factor.Version() != quantFactorStageOutputRegistryVersion ||
-		trend.Version() != quantTrendStageOutputRegistryVersion ||
-		risk.Version() != quantRiskStageOutputRegistryVersion {
+	if sma.Version() != quantbootstrap.SMA20StageOutputRegistryVersion ||
+		factor.Version() != quantbootstrap.FactorStageOutputRegistryVersion ||
+		trend.Version() != quantbootstrap.TrendStageOutputRegistryVersion ||
+		risk.Version() != quantbootstrap.RiskStageOutputRegistryVersion {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registries do not match their frozen versions")
 	}
 	combined, err := newQuantResearchOutputRegistry()
@@ -119,7 +119,7 @@ func buildQuantResearchWorkflowTemplate(
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{
-				Code:         stage.SMA20StageCode,
+				Code:         quantbootstrap.QuantSMA20StageCode,
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
@@ -129,7 +129,7 @@ func buildQuantResearchWorkflowTemplate(
 				Propagation: propagation,
 			},
 			{
-				Code:         stage.FactorStageCode,
+				Code:         quantbootstrap.QuantFactorStageCode,
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
@@ -139,7 +139,7 @@ func buildQuantResearchWorkflowTemplate(
 				Propagation: propagation,
 			},
 			{
-				Code:         stage.TrendStageCode,
+				Code:         quantbootstrap.QuantTrendStageCode,
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
@@ -149,7 +149,7 @@ func buildQuantResearchWorkflowTemplate(
 				Propagation: propagation,
 			},
 			{
-				Code:         stage.RiskStageCode,
+				Code:         quantbootstrap.QuantRiskStageCode,
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{

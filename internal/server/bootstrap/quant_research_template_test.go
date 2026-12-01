@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/quant/stage"
@@ -15,19 +16,19 @@ import (
 // the combined template exactly as the composition root does.
 func newQuantResearchTemplateFixture(t *testing.T) (template.WorkflowTemplate, *stageoutput.Registry) {
 	t.Helper()
-	sma, err := newQuantSMA20OutputRegistry()
+	sma, err := quantbootstrap.NewSMA20StageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	factor, err := newQuantFactorOutputRegistry()
+	factor, err := quantbootstrap.NewFactorStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	trend, err := newQuantTrendOutputRegistry()
+	trend, err := quantbootstrap.NewTrendStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	risk, err := newQuantRiskOutputRegistry()
+	risk, err := quantbootstrap.NewRiskStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,10 +61,10 @@ func TestQuantResearchOutputRegistryIsCombinedAndVersionUnique(t *testing.T) {
 	}
 	// The set must accept the combined registry together with every existing
 	// single-Stage version; a duplicate version would abort Server startup.
-	sma, _ := newQuantSMA20OutputRegistry()
-	factor, _ := newQuantFactorOutputRegistry()
-	trend, _ := newQuantTrendOutputRegistry()
-	risk, _ := newQuantRiskOutputRegistry()
+	sma, _ := quantbootstrap.NewSMA20StageOutputRegistry()
+	factor, _ := quantbootstrap.NewFactorStageOutputRegistry()
+	trend, _ := quantbootstrap.NewTrendStageOutputRegistry()
+	risk, _ := quantbootstrap.NewRiskStageOutputRegistry()
 	if _, err := researchflowapplication.NewStageOutputRegistrySet(sma, factor, trend, risk, combined); err != nil {
 		t.Fatalf("combined registry version must not collide with single-Stage registries: %v", err)
 	}

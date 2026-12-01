@@ -24,9 +24,6 @@ import (
 // Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
 // 因此这里使用与 News(1.0.0/1.1.0/1.2.0) 和 Quant SMA20(1.1.0) 不同的独立版本。
 const (
-	quantFactorStageOutputRegistryVersion = "1.3.0"
-	quantFactorPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json"
-	quantFactorQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-quality-summary-1.0.0.schema.json"
 	quantFactorWorkflowTemplateRef        = "quant.factor"
 	quantFactorWorkflowTemplateVersion    = "1.0.0"
 	quantFactorRetryPolicyRef             = "quant.factor.retry@1.0.0"
@@ -49,7 +46,7 @@ func newQuantFactorStageComposition(
 	if dataModule == nil {
 		return nil, errors.New("Quant Factor Stage requires the Data Module")
 	}
-	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantstage.QuantProviderCode)
+	allowedProviderCodes := quantDailyBarsProviderCodes(dataModule, quantbootstrap.QuantProviderCode)
 	if len(allowedProviderCodes) == 0 {
 		return nil, nil
 	}
@@ -63,7 +60,7 @@ func newQuantFactorStageComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Stage through Quant Bootstrap: %w", err)
 	}
-	registry, err := newQuantFactorOutputRegistry()
+	registry, err := quantbootstrap.NewFactorStageOutputRegistry()
 	if err != nil {
 		return nil, fmt.Errorf("create Quant Factor Output Registry: %w", err)
 	}
@@ -77,21 +74,8 @@ func newQuantFactorStageComposition(
 	}, nil
 }
 
-// newQuantFactorOutputRegistry 构建 quant.factor 的唯一 Output Registry。
-//
-// 组合根与契约测试共用本函数，避免测试自己复制一份 Entry 而掩盖真实注册漂移。
-func newQuantFactorOutputRegistry() (*stageoutput.Registry, error) {
-	return stageoutput.NewRegistry(quantFactorStageOutputRegistryVersion, []stageoutput.Entry{{
-		StageCode:               quantstage.FactorStageCode,
-		OutputType:              quantstage.FactorOutputType,
-		SchemaVersion:           quantstage.FactorSchemaVersion,
-		PayloadSchemaRef:        quantFactorPayloadSchemaRef,
-		QualitySummarySchemaRef: quantFactorQualitySchemaRef,
-		PayloadValidator:        stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateFactorStageOutputJSON(value) }),
-		QualitySummaryValidator: stageoutput.ValidatorFunc(func(value json.RawMessage) error { return quantstage.ValidateFactorQualitySummaryJSON(value) }),
-	}})
-}
 
+//
 func buildQuantFactorWorkflowTemplate(
 	stage *quantFactorStageComposition,
 	policies *resourcepolicy.Registry,
@@ -99,10 +83,10 @@ func buildQuantFactorWorkflowTemplate(
 	if stage == nil || stage.parameterSchemas == nil || stage.applicability == nil || stage.registry == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor template prerequisites are incomplete")
 	}
-	if stage.registry.Version() != quantFactorStageOutputRegistryVersion {
+	if stage.registry.Version() != quantbootstrap.FactorStageOutputRegistryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant Factor Output Registry version mismatch: %q", stage.registry.Version())
 	}
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantstage.QuantProviderCode}); err != nil {
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantbootstrap.QuantProviderCode}); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
@@ -123,9 +107,9 @@ func buildQuantFactorWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := stage.registry.Entry(quantstage.FactorStageCode, quantstage.FactorOutputType, quantstage.FactorSchemaVersion)
-	if !ok || entry.PayloadSchemaRef != quantFactorPayloadSchemaRef ||
-		entry.QualitySummarySchemaRef != quantFactorQualitySchemaRef ||
+	entry, ok := stage.registry.Entry(quantbootstrap.QuantFactorStageCode, quantbootstrap.FactorOutputType, quantbootstrap.FactorSchemaVersion)
+	if !ok || entry.PayloadSchemaRef != quantbootstrap.FactorPayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != quantbootstrap.FactorQualitySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor Output Registry entry does not match its Stage contract")
 	}
@@ -145,7 +129,7 @@ func buildQuantFactorWorkflowTemplate(
 		OutputRegistryVersion: stage.registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
-			Code:         quantstage.FactorStageCode,
+			Code:         quantbootstrap.QuantFactorStageCode,
 			Required:     true,
 			Dependencies: []string{},
 			Priority:     0,

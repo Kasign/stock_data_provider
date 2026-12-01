@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"context"
 	"encoding/json"
 	"os"
@@ -266,7 +267,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesParametersRegistryAndPropagation(t
 	}
 	if value.Ref != quantRiskWorkflowTemplateRef || value.Version != quantRiskWorkflowTemplateVersion ||
 		value.ParameterSchemaRef != quantRiskParameterSchemaRef ||
-		value.OutputRegistryVersion != quantRiskStageOutputRegistryVersion ||
+		value.OutputRegistryVersion != quantbootstrap.RiskStageOutputRegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef {
 		t.Fatalf("unexpected Risk workflow template: %+v", value)
 	}
@@ -378,14 +379,14 @@ func TestQuantRiskOutputRegistryVersionDoesNotCollide(t *testing.T) {
 			t.Fatalf("Quant Risk Output Registry version collides with %s (%s)", name, version)
 		}
 	}
-	if riskRegistry.Version() != quantRiskStageOutputRegistryVersion {
+	if riskRegistry.Version() != quantbootstrap.RiskStageOutputRegistryVersion {
 		t.Fatalf("Quant Risk Output Registry version = %q", riskRegistry.Version())
 	}
 }
 
 func mustQuantRiskOutputRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
-	registry, err := newQuantRiskOutputRegistry()
+	registry, err := quantbootstrap.NewRiskStageOutputRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,8 +410,8 @@ func TestQuantRiskStageIsRegisteredForResultAssociation(t *testing.T) {
 		t.Fatalf("%s is missing from the Quant result association spec table", quantstage.RiskStageCode)
 	}
 	if spec.OutputType != quantstage.RiskOutputType || spec.SchemaVersion != quantstage.RiskSchemaVersion ||
-		spec.PayloadSchemaRef != quantRiskPayloadSchemaRef ||
-		spec.QualitySummarySchemaRef != quantRiskQualitySchemaRef ||
+		spec.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
+		spec.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
 		spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil || spec.ResultID == nil {
 		t.Fatalf("Risk association spec is incomplete: %+v", spec)
 	}
