@@ -967,3 +967,12 @@
 - 影响：Owner Session 已启用时，交易状态事实和盘口事实授权策略接口会在 Root Router 返回 404，无法通过预期 API 管理这些数据类的独立授权策略。当前属于 Server 路由装配缺陷，不是 Data/Quant 授权业务规则缺陷。
 - 修复建议：在 router.go 为 security-status-facts-access-policy 与 order-book-facts-access-policy 显式挂载 exact 与 trailing-slash 路径（或使用受限的 /api/v1/owner/data/ 前缀并由内部 mux 负责 404）；补 Root Router 集成测试，验证无 Session 时命中路由后返回 401、有效 Owner Session 可分别进入对应 policy manager。不得把两种数据类回落到日线策略。
 - 本轮没有修改生产代码。由于当前执行环境无法访问 GitHub clone，未能本地运行测试；该修复前失败证据待 Router 集成测试在可运行环境执行。Build/Test/Race/Vet/CI 均 not_run。
+
+### 2026-12-01 继续审查进度（当前文档提交基线 5c4b34fc1fe9a697e3af18205f47710bc3a21603）
+
+- A-02 Researchflow Bootstrap：新增确认 PersistenceStore 复合接口过宽、StageOutputReader 返回内部 Use Case 具体类型、Registry 双 alias 重复暴露；Outbox 和通用 Executor Port 保留。完整消费者矩阵仍未完成。
+- API-001 Data Policy sibling 路由：根因已确认，尚未增加 Root Router 回归测试或修改挂载。测试环境无法本地运行，不能声称取得修复前失败证据。
+- AUDIT-008 Owner Run 归属清理：已排除，不进入生产整改。
+- 本轮没有生产代码改动；Go Test/Build/Race/Vet/CI 均未运行。
+- 总体进度仍为 12%（审计与方案准备阶段），不得把审计完成率误写成可部署完成率。
+
