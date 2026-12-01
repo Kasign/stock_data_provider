@@ -1048,3 +1048,11 @@
 - 新增 News Bootstrap 能力集合测试，覆盖 Feed 未配置时仅声明 Search、Feed 配置时 Search/Feed registration 与资源清单、Output Registry 版本，以及 Declaration 防御性拷贝和必需依赖校验。
 - 本轮不把旧 Server 测试辅助文件视为最终状态：后续应将其余 Search/Feed Stage 行为测试迁入 internal/news/bootstrap，Server 包只保留真实 Root 装配/集成测试。
 - 本轮代码尚未运行 gofmt、Build、Test、Race、Vet 或 CI；不得标记通过。ARCH-001/005 仍未关闭，ARCH-002/004 尚未处理。
+
+### 2026-12-01 Quant Stage Capability 模块内组装首轮
+
+- Quant Bootstrap 新增 ResearchflowCapabilities 工厂：内部组装 SMA20、Factor、Trend、Risk 四类 Stage Adapter 与 Executor，声明四类 Output Registry Descriptor、DailyBars Provider Resource Inventory 和统一 `quant` / `data:read` 服务身份要求。
+- 工厂接收 Root 提供的 Data Snapshot/Facts Port、Quant Result Repository、时钟和 Risk Decision ID Generator；不依赖 Data Bootstrap 或 Platform Principal 具体类型。Data→Quant DTO 转换桥仍由 Root 持有，符合既定跨模块连接边界。
+- 没有受支持的 Quant DailyBars Provider 时不产生 Quant 能力，避免出现只有 Risk 或半套 Quant Stage 的装配。
+- 当前只完成 Quant Bootstrap 能力集合本身及初始测试；Server 仍在逐个创建 Quant Stage，尚未消费新能力声明，身份 allowlist 尚未迁出。下一步将 Server 的四类 Stage 组装改为创建并消费 Quant 能力集合，再把 Runtime 身份注入改为读取声明，不再按 Stage Code switch。
+- 测试/Build/Race/Vet/CI 尚未运行；ARCH-002/005 不关闭。

@@ -85,3 +85,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 生产源码中的 news_search_stage.go、news_feed_stage.go、News Search/Feed Workflow Template 转发文件已删除；Feed ingest ID generator 独立保留。
 - 旧的 Server 包 Stage 测试辅助实现目前位于 _test.go，不构成生产依赖，但仍是测试职责迁移债务，后续应迁入 News Bootstrap。
 - 不能据此宣称 Server 与 News 的所有内部依赖均已消除；需完成测试迁移、静态依赖检查及完整验证后再评估 ARCH-001/005。
+
+### Quant Stage Capability 迁移准备（2026-12-01）
+
+- Quant Bootstrap 已提供四类 Stage 的模块级能力集合工厂，并在能力声明中统一声明 `quant` Principal 与 `data:read` Scope 要求。
+- Server 尚未消费 Quant 能力集合，当前四类 Stage Composition、Executor Registration、Output Registry 和 Stage Code 身份判断仍需迁移。Root 保留 Data→Quant DTO 桥接和可信 Service Credential 到 Principal 的解析是合理边界。
+- 下一步移除 Server 四类 Stage 的逐项装配与 `isQuantStageCode` / `requiresQuantServiceIdentity` 白名单；Runtime wrapper 应依据模块声明的 ServiceIdentityRequirement 注入 Principal。

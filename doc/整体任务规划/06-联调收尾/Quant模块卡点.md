@@ -33,3 +33,10 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - [Price Limit 事实闭环历史方案](../../quant/12-price_limit事实闭环方案与前置核实.md)
 - [事实快照 as-of 历史决策分析](../../quant/18-事实快照as-of读取语义影响分析.md)
 - [项目级契约登记簿](../../contract/PLAT-002-项目级契约冻结登记簿.md)
+
+## Researchflow Stage Capability 迁移（2026-12-01）
+
+- Quant Bootstrap 已新增统一 Researchflow 能力集合工厂，内部组装 SMA20、Factor、Trend、Risk 四类 Stage Adapter/Executor，并声明输出描述符、DailyBars Provider 资源清单及统一 `quant` / `data:read` 身份要求。
+- Root 仍负责创建 Data→Quant 的 Snapshot/Facts DTO 桥、提供共享 Result Repository、时钟和 Risk Decision ID Generator；Quant Bootstrap 不直接依赖 Data Bootstrap 或 Platform Principal 类型。
+- 无受支持 DailyBars Provider 时不返回 Quant 能力集合，维持原先四类 Stage 一起启用/一起不启用的行为。
+- 当前 Server 尚未切换消费该能力集合；四类 Stage 生产装配和 Runtime 身份 allowlist 仍在 Server，不能视为模块自包含已完成。能力集合测试尚未运行。
