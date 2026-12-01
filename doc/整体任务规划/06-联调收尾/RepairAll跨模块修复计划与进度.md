@@ -15,7 +15,7 @@
 | 范围 | 当前代码状态 | 尚未闭环的事项 |
 |---|---|---|
 | Platform | 公共 Fault、Request ID、认证、配置/Secret、HTTP Client、Storage、Diagnostics 等基础能力已形成统一承载 | 逐模块核实实际使用情况；目标环境和生产运行证据按具体消费者验收 |
-| Server | Root Bootstrap、模块装配、统一 HTTP 入口、Researchflow Run API 和 Worker 运行时已接入 | 完整报告输出装配、目标部署环境迁移/恢复和完整 E2E |
+| Server | Root Bootstrap、模块装配、统一 HTTP 入口、Researchflow Run API 和 Worker 运行时已接入；Data 三类策略管理路由均已挂入 Root `/api/v1/owner/data/` 路由域 | 完整报告输出装配、目标部署环境迁移/恢复和完整 E2E |
 | Data | 多 Provider、日线及多数据域、PIT/质量/诊断和真实请求探测机制已实现；BaoStock 补充证券目录来源 | Provider 权限/网络/数据源覆盖和真实 PIT/Freshness 证据仍有缺口；同花顺行业/概念排行需要目标环境验证 |
 | News | 新闻模型、正式入库、RSS/Atom Feed 采集及 Researchflow Feed Stage 已接入 | 生产配置下的真实 Feed Run、持续采集和完整 PIT 证据闭环 |
 | Quant | SMA20、Factor、Trend、Risk Stage 已进入 Researchflow 生产装配 | Risk 所需真实交易状态/可交易事实及完整规则证据；未注册的 Indicator 能力仍不可当作生产能力 |
@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（历史 Import 门禁已清零，但不代表语义解耦；当前基线确认 Server 仍掌握 News/Quant Stage 清单、Template/Registry/Executor 组合及 Quant 身份分类，Researchflow 仍包含 News/Quant 专用 Template；按新治理计划先完成全模块边界矩阵，再按 Owner 实施） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；ARCH-001/002/004/005、Persistence Facade 和 Domain DTO 耦合仍待整改；全模块边界矩阵尚未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -998,3 +998,13 @@
 - API-001 仍为已确认 P1，未补未运行测试、未修改代码。由于无法在当前执行环境运行仓库测试，AGENTS 要求的修复前失败证据未取得。
 - 本轮生产代码改动 0；Build/Test/Race/Vet/required-checks 均 not_run。总体进度仍为 **12%（审计/方案阶段）**，没有把审计推进折算为可部署完成率。
 - 补充核实 Outbox：当前 MySQLRunRepository 明确实现 DatabaseClock，且作为 OutboxStore 的动态实现传入 Relay，现有 Dispatcher 重试时的 Clock 类型断言有真实生产实现支撑，不计为当前缺陷；未来收敛 Persistence Facade 时应显式表达该共同要求。
+
+### 2026-12-01 跨模块修复执行记录：API-001
+
+- 责任模块：Server；问题编号：API-001；状态：已验证。
+- 修复前 Root 集成测试在 `d4e6519` 明确复现四条事实策略路由 404。
+- `7d888bf` 将 Root Data Policy 路由挂载统一为 `/api/v1/owner/data/`，由内部 mux 负责具体路由和未知路径拒绝。
+- `a1c2882` 为 POST 测试补充合法 Origin；`48a2e80` 修正 News Feed 集成测试，使断言符合 Stage Port 的失败结果协议。
+- 代码 SHA `48a2e80adacb276bd312a6c750b3f13a8f36a20a` 的 Required checks、Go test suite、Integration CI 全部 completed/success。
+- 本轮关闭一个可复现的 P1 路由缺陷；不提高 P1-0 总体完成状态。ARCH-001/002/004/005 与 Researchflow Persistence/API 边界仍是主线。
+- 当前总体进度：**13%**。A-02/A-03/A-04 仍为 PARTIAL，A-05 IN_PROGRESS；P1-0 继续 IN_PROGRESS。该比例只反映本轮增加一个已验证修复，不代表可部署或完整研究闭环。

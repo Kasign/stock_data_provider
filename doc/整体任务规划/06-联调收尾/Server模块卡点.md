@@ -1,7 +1,7 @@
 # Server 模块卡点
 
 - 最后核验：2026-12-01
-- 代码基线：`fc1e359150aa6bfdec95b461a253ff2bf0d3d072`
+- 代码基线：`48a2e80adacb276bd312a6c750b3f13a8f36a20a`
 - 模块当前状态：[Server 当前任务状态](../../server/当前任务状态和进度.md)
 - 模块任务范围：[Server 模块总规划](../../server/模块总任务规划和进度.md)
 
@@ -15,7 +15,6 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 
 ## 当前卡点
 
-- **P1 / API-001：Data Policy 两类事实策略接口未挂入 Root Router。** Handler 注册了 security-status-facts 与 order-book-facts 路由，但 Root 仅挂载 daily-bars-access-policy；需补 Router 集成测试并显式挂载 sibling 路由。证据见跨模块问题台账 API-001。
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
@@ -45,4 +44,12 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - ARCH-001/002/004/005 的当前源码证据已在跨模块问题台账 §10 和模块自包含计划第二轮续审记录。Server 不应继续保存 News/Quant 具体 Stage 清单、Adapter、Stage Output 解析和身份白名单。
 - 后续 Server 侧职责限定为：提供共享基础设施与可信身份材料；调用 Researchflow/News/Quant 的模块能力装配入口；挂载 HTTP 路由；管理进程生命周期；执行跨模块用例编排和公开错误/DTO 投影。
 - 不应将 Data→Quant Snapshot/Facts Adapter 机械搬进 Quant 或 Server：Data 负责事实读取与授权，Quant 负责计算和结果；Root 只负责连接两个稳定 Port。
-- API-001 仍需先补 Root Router 回归测试并取得失败证据，再挂载交易状态事实与盘口事实策略路由。当前没有测试执行证据，未进入生产修复。
+- API-001 已修复并验证：Root 统一挂载 `/api/v1/owner/data/` 到 Data Policy 内部 mux；修复前四条事实策略 GET/POST 路由均由 Root 返回 404，修复后 Root 回归测试确认进入 Owner Session 认证。最终代码 SHA `48a2e80` 的 Required checks、Go test suite、Integration CI 全部通过。
+
+## 已解决卡点（2026-12-01）
+
+- **API-001 / Data Policy 两类事实策略路由未挂入 Root Router：已验证。**
+  - Root Router 现在统一挂载 `/api/v1/owner/data/`，具体策略路由仍由 Data Policy Handler 内部 mux 管理。
+  - Root 回归测试覆盖 SecurityStatusFacts、OrderBookFacts 的 GET/POST；无 Session 请求进入认证并返回 401。
+  - 修复前失败证据：`d4e6519` 四条请求均返回 404。
+  - 最终代码 SHA：`48a2e80adacb276bd312a6c750b3f13a8f36a20a`；Required checks、Go test suite、Integration CI 全部 success。
