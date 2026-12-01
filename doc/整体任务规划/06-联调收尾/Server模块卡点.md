@@ -71,3 +71,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 该契约尚未被 News/Quant Bootstrap 工厂或 Server 消费，ARCH-001/002/005 不关闭。
 - Root 后续只提供共享基础设施与可信身份材料；Stage Code 清单、资源 inventory 和身份要求由能力 Owner 声明，Researchflow 负责通用 Dispatcher/Registry/Template Catalog 装配。
 - Data→Quant Snapshot/Facts Port 仍由 Root 连接，不做机械迁移。
+
+
+### 2026-12-01 News Stage Capability 首轮迁移
+
+- Server Execution Composition 已从逐个创建 News Search/Feed Stage 改为调用 News Bootstrap 的 `NewResearchflowCapabilities`。
+- News 的 Executor、Feed Adapter 和 Feed Policy 数据由 News 内部封装；Server 消费统一 Registration、Output Descriptor 和 Resource Inventory，并在组合 preflight 后调用 News 能力对象发布策略。
+- 旧 `news_search_stage.go` / `news_feed_stage.go` 仍在仓库，尚未清理；相关旧测试也尚未迁移。因此这属于生产装配路径迁移，不代表 Server 对 News 内部实现的静态依赖已完全消除。
+- 未运行测试和 CI；ARCH-001/005 继续保持未关闭。
