@@ -38,7 +38,6 @@ internal/server/bootstrap/quant_limit_pool_facts_adapter.go:10: example.com/stoc
 internal/server/bootstrap/quant_limit_pool_facts_adapter.go:11: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/quant_order_book_facts_adapter.go:10: example.com/stock-analysis-flow/internal/marketdata/application
 internal/server/bootstrap/quant_order_book_facts_adapter.go:11: example.com/stock-analysis-flow/internal/quant/application
-internal/server/bootstrap/quant_policy_http.go:9: example.com/stock-analysis-flow/internal/quant/application
 internal/server/bootstrap/quant_research_template.go:10: example.com/stock-analysis-flow/internal/researchflow/resourcepolicy
 internal/server/bootstrap/quant_research_template.go:11: example.com/stock-analysis-flow/internal/researchflow/stageoutput
 internal/server/bootstrap/quant_research_template.go:13: example.com/stock-analysis-flow/internal/researchflow/template
@@ -87,6 +86,4 @@ internal/server/bootstrap/researchflow_result_read.go:9: example.com/stock-analy
 internal/server/bootstrap/researchflow_runtime.go:11: example.com/stock-analysis-flow/internal/researchflow/application
 internal/server/bootstrap/researchflow_template_prerequisites.go:5: example.com/stock-analysis-flow/internal/researchflow/parameterschema
 internal/server/config/research_notification_relay.go:9: example.com/stock-analysis-flow/internal/notification/schema
-internal/server/relay/research_notification.go:13: example.com/stock-analysis-flow/internal/notification/domain
-internal/server/relay/research_notification.go:14: example.com/stock-analysis-flow/internal/notification/schema
 internal/server/relay/researchflow_notification.go:19: example.com/stock-analysis-flow/internal/researchflow/application

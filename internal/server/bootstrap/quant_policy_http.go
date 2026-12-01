@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantapperrors "example.com/stock-analysis-flow/internal/quant/apperrors"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
 
@@ -142,18 +142,18 @@ func (h *quantPolicyHTTPHandler) authenticate(w http.ResponseWriter, r *http.Req
 }
 
 func (h *quantPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, quantapplication.ErrInvalidPolicyChange):
+	switch quantapperrors.ClassifyPolicyError(err) {
+	case quantapperrors.PolicyErrorInvalid:
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_quant_policy_change",
 			Message: "Quant policy change is invalid",
 		})
-	case errors.Is(err, quantapplication.ErrPolicyVersionConflict):
+	case quantapperrors.PolicyErrorConflict:
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "server.quant_policy_version_conflict",
 			Message: "Quant policy version has changed; reload the current version",
 		})
-	case errors.Is(err, quantapplication.ErrPolicyOwnerUnavailable):
+	case quantapperrors.PolicyErrorOwnerUnavail:
 		writePublicError(w, r, http.StatusServiceUnavailable, publicError{
 			Class: "unavailable", Code: "server.quant_policy_unavailable",
 			Message: "Quant policy service is unavailable", Retryable: true,
@@ -168,7 +168,7 @@ func (h *quantPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http
 	}
 }
 
-func (h *quantPolicyHTTPHandler) writeState(w http.ResponseWriter, status int, state quantapplication.ResultAccessPolicyState) {
+func (h *quantPolicyHTTPHandler) writeState(w http.ResponseWriter, status int, state quantapperrors.ResultAccessPolicyState) {
 	response := quantPolicyResponse{
 		SchemaVersion: "1.0.0", Version: state.Version, Enabled: state.Enabled,
 	}
