@@ -64,7 +64,7 @@ func TestComposeResultKeepsFactsEvidenceExplanationAndRiskSeparate(t *testing.T)
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestComposeResultRetainsNonUsableQuantResultsWithoutPromotingThem(t *testin
 	quant.QualityStatus = "unknown"
 	input.QuantResults = []QuantResultEnvelope{quant}
 	input.Limitations = append(input.Limitations, "quality_not_usable")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestComposeResultRejectsRiskPassUsingUnusableQuantResult(t *testing.T) {
 	decision.Reasons[0].Status = "not_triggered"
 	input.QuantResults = []QuantResultEnvelope{quant, riskEnvelopeV2(t, decision)}
 	input.Limitations = append(input.Limitations, "quality_not_usable")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestComposeResultAcceptsRiskReferencesResolvedByContextAndQuant(t *testing.
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

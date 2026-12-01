@@ -98,7 +98,7 @@ func TestComposeResultProjectsRiskFromEnvelope(t *testing.T) {
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestComposeResultRejectsRiskPayloadSchemaMismatch(t *testing.T) {
 	envelope.PayloadSchemaVersion = "1.0.0"
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), envelope}
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestComposeResultRejectsRiskPayloadSchemaMismatch(t *testing.T) {
 // riskDecisionWithStatus 构造指定 status/reason status 的权威决策，
 // 用于四类 fail-closed 契约测试。
 func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) {
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestComposeResultRejectsMultipleQuantRiskEnvelopes(t *testing.T) {
 	second.ResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), first, second}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

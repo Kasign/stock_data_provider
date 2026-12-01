@@ -194,7 +194,7 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 	if source == nil || !source.Usable {
 		return RiskDecision{}, fmt.Errorf("%w: complete report needs one usable Quant risk Envelope", ErrRunResultNotPersistable)
 	}
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: initialize Quant validator: %v", ErrRunResultNotPersistable, err)
 	}

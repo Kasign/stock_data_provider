@@ -17,7 +17,7 @@ func validPersistableComposedResult(t *testing.T) ComposedResearchResult {
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
-	registry, err := NewQuantPayloadRegistry()
+	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
