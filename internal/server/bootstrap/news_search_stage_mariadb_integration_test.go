@@ -326,12 +326,12 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建 Researchflow CancelRun Service 失败: %v", err)
 	}
-	cancelResult, err := cancelService.CancelRun(ctx, cancelCreated.Run.Ref)
+	cancelResult, err := cancelService.CancelRun(ctx, cancelCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("在 Runtime 启动前提交用户取消意图失败: %v", err)
 	}
-	if !cancelResult.Started || cancelResult.Run.Status != researchflowdomain.RunCancelling ||
-		len(cancelResult.Stages) != 1 || cancelResult.Stages[0].Status != researchflowdomain.StageCancelled {
+	if !cancelResult.Started || cancelResult.Run.Status != string(researchflowdomain.RunCancelling) ||
+		len(cancelResult.Stages) != 1 || cancelResult.Stages[0].Status != string(researchflowdomain.StageCancelled) {
 		t.Fatalf("用户取消意图未正确持久化: %+v", cancelResult)
 	}
 
@@ -388,12 +388,12 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建恢复测试用 Scheduler 失败: %v", err)
 	}
-	if _, err := recoveryScheduler.ScheduleRun(ctx, recoveryCreated.Run.Ref); err != nil {
+	if _, err := recoveryScheduler.ScheduleRun(ctx, recoveryCreated.Run.RunRef); err != nil {
 		t.Fatalf("将恢复测试 Stage 推进到 Ready 失败: %v", err)
 	}
-	recoveryStageRef := recoveryCreated.Stages[0].Ref
+	recoveryStageRef := recoveryCreated.Stages[0].StageRef
 	crashedAttempt, replayed, err := repository.ClaimAttempt(
-		ctx, recoveryCreated.Run.Ref, recoveryStageRef,
+		ctx, recoveryCreated.Run.RunRef, recoveryStageRef,
 		"integration:attempt:crashed-worker", "integration:worker:crashed",
 		30*time.Second, 2, 2,
 	)
@@ -473,12 +473,12 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatalf("Runtime 未开始执行在途取消 Provider: %v", ctx.Err())
 	}
-	inFlightCancelResult, err := cancelService.CancelRun(ctx, inFlightCancelCreated.Run.Ref)
+	inFlightCancelResult, err := cancelService.CancelRun(ctx, inFlightCancelCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("取消正在执行 Stage 的 Researchflow Run 失败: %v", err)
 	}
-	if !inFlightCancelResult.Started || inFlightCancelResult.Run.Status != researchflowdomain.RunCancelling ||
-		len(inFlightCancelResult.Stages) != 1 || inFlightCancelResult.Stages[0].Status != researchflowdomain.StageRunning {
+	if !inFlightCancelResult.Started || inFlightCancelResult.Run.Status != string(researchflowdomain.RunCancelling) ||
+		len(inFlightCancelResult.Stages) != 1 || inFlightCancelResult.Stages[0].Status != string(researchflowdomain.StageRunning) {
 		t.Fatalf("在途取消必须保留 Running Stage，等待 Worker 确认停止: %+v", inFlightCancelResult)
 	}
 	defer func() {
@@ -492,45 +492,45 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	// 通过生产周期扫描器完成正常 Run 的候选发现、调度、执行和 Finalization，
 	// 同时让已过期 Run 走 Deadline Scanner / Deadline Finalizer 路径。
 	for {
-		normalRun, loadErr := repository.GetRun(ctx, created.Run.Ref)
+		normalRun, loadErr := repository.GetRun(ctx, created.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询正常 Researchflow Runtime Run 状态失败: %v", loadErr)
 		}
-		expiredRun, loadErr := repository.GetRun(ctx, deadlineCreated.Run.Ref)
+		expiredRun, loadErr := repository.GetRun(ctx, deadlineCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询 Deadline Researchflow Runtime Run 状态失败: %v", loadErr)
 		}
-		cancelledRun, loadErr := repository.GetRun(ctx, cancelCreated.Run.Ref)
+		cancelledRun, loadErr := repository.GetRun(ctx, cancelCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询取消 Researchflow Runtime Run 状态失败: %v", loadErr)
 		}
-		inFlightCancelledRun, loadErr := repository.GetRun(ctx, inFlightCancelCreated.Run.Ref)
+		inFlightCancelledRun, loadErr := repository.GetRun(ctx, inFlightCancelCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询在途取消 Researchflow Runtime Run 状态失败: %v", loadErr)
 		}
-		recoveredRun, loadErr := repository.GetRun(ctx, recoveryCreated.Run.Ref)
+		recoveredRun, loadErr := repository.GetRun(ctx, recoveryCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询 Expired Attempt 恢复 Researchflow Run 状态失败: %v", loadErr)
 		}
-		rateLimitedRun, loadErr := repository.GetRun(ctx, rateLimitedCreated.Run.Ref)
+		rateLimitedRun, loadErr := repository.GetRun(ctx, rateLimitedCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询 RateLimited Researchflow Run 状态失败: %v", loadErr)
 		}
-		timeoutProviderRun, loadErr := repository.GetRun(ctx, timeoutProviderCreated.Run.Ref)
+		timeoutProviderRun, loadErr := repository.GetRun(ctx, timeoutProviderCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询 Timeout Provider Researchflow Run 状态失败: %v", loadErr)
 		}
-		malformedResponseRun, loadErr := repository.GetRun(ctx, malformedResponseCreated.Run.Ref)
+		malformedResponseRun, loadErr := repository.GetRun(ctx, malformedResponseCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询 Malformed Response Researchflow Run 状态失败: %v", loadErr)
 		}
-		permanentFailureRun, loadErr := repository.GetRun(ctx, permanentFailureCreated.Run.Ref)
+		permanentFailureRun, loadErr := repository.GetRun(ctx, permanentFailureCreated.Run.RunRef)
 		if loadErr != nil {
 			t.Fatalf("轮询不可重试 Provider 失败 Researchflow Run 状态失败: %v", loadErr)
 		}
-		if normalRun.Run.Status.Terminal() && expiredRun.Run.Status.Terminal() &&
-			cancelledRun.Run.Status.Terminal() && inFlightCancelledRun.Run.Status.Terminal() &&
-			recoveredRun.Run.Status.Terminal() && rateLimitedRun.Run.Status.Terminal() && timeoutProviderRun.Run.Status.Terminal() && malformedResponseRun.Run.Status.Terminal() && permanentFailureRun.Run.Status.Terminal() {
+		if normalRun.RunStatus(.Run.Status).Terminal() && expiredRun.RunStatus(.Run.Status).Terminal() &&
+			cancelledRun.RunStatus(.Run.Status).Terminal() && inFlightCancelledRun.RunStatus(.Run.Status).Terminal() &&
+			recoveredRun.RunStatus(.Run.Status).Terminal() && rateLimitedRun.RunStatus(.Run.Status).Terminal() && timeoutProviderRun.RunStatus(.Run.Status).Terminal() && malformedResponseRun.RunStatus(.Run.Status).Terminal() && permanentFailureRun.RunStatus(.Run.Status).Terminal() {
 			break
 		}
 		select {
@@ -540,45 +540,45 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		}
 	}
 
-	loaded, err := repository.GetRun(ctx, created.Run.Ref)
+	loaded, err := repository.GetRun(ctx, created.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Researchflow Runtime 完成后的 Run 失败: %v", err)
 	}
-	deadlineLoaded, err := repository.GetRun(ctx, deadlineCreated.Run.Ref)
+	deadlineLoaded, err := repository.GetRun(ctx, deadlineCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Deadline Runtime 完成后的 Run 失败: %v", err)
 	}
-	cancelledLoaded, err := repository.GetRun(ctx, cancelCreated.Run.Ref)
+	cancelledLoaded, err := repository.GetRun(ctx, cancelCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Cancellation Runtime 完成后的 Run 失败: %v", err)
 	}
-	if cancelledLoaded.Run.Status != researchflowdomain.RunCancelled ||
-		cancelledLoaded.Run.TerminationReason != "user_cancelled" ||
+	if cancelledLoaded.Run.Status != string(researchflowdomain.RunCancelled) ||
+		cancelledLoaded.Run.TerminationReason == nil || *cancelledLoaded.Run.TerminationReason != "user_cancelled" ||
 		cancelledLoaded.Run.ResultSummaryRef == nil || len(cancelledLoaded.Stages) != 1 ||
-		cancelledLoaded.Stages[0].Status != researchflowdomain.StageCancelled {
+		cancelledLoaded.Stages[0].Status != string(researchflowdomain.StageCancelled) {
 		t.Fatalf("用户取消 Run 未走 Cancellation Finalizer 正确终止: run=%+v stages=%+v", cancelledLoaded.Run, cancelledLoaded.Stages)
 	}
 	var cancellationOutboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, cancelCreated.Run.Ref).Scan(&cancellationOutboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, cancelCreated.Run.RunRef).Scan(&cancellationOutboxCount); err != nil {
 		t.Fatalf("读取 Cancellation 终态 Outbox 失败: %v", err)
 	}
 	if cancellationOutboxCount != 1 {
 		t.Fatalf("Cancellation Finalization 应原子生成一条终态 Outbox，实际=%d", cancellationOutboxCount)
 	}
-	inFlightCancelledLoaded, err := repository.GetRun(ctx, inFlightCancelCreated.Run.Ref)
+	inFlightCancelledLoaded, err := repository.GetRun(ctx, inFlightCancelCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取在途取消 Runtime 完成后的 Run 失败: %v", err)
 	}
-	if inFlightCancelledLoaded.Run.Status != researchflowdomain.RunCancelled ||
-		inFlightCancelledLoaded.Run.TerminationReason != "user_cancelled" ||
+	if inFlightCancelledLoaded.Run.Status != string(researchflowdomain.RunCancelled) ||
+		inFlightCancelledLoaded.Run.TerminationReason == nil || *cancelledLoaded.Run.TerminationReason != "user_cancelled" ||
 		inFlightCancelledLoaded.Run.ResultSummaryRef == nil || len(inFlightCancelledLoaded.Stages) != 1 ||
-		inFlightCancelledLoaded.Stages[0].Status != researchflowdomain.StageCancelled {
+		inFlightCancelledLoaded.Stages[0].Status != string(researchflowdomain.StageCancelled) {
 		t.Fatalf("在途取消未由 Worker 确认停止并完成 Finalization: run=%+v stages=%+v", inFlightCancelledLoaded.Run, inFlightCancelledLoaded.Stages)
 	}
 	var inFlightAttemptRef string
 	if err := db.QueryRowContext(ctx, `SELECT attempt_ref FROM researchflow_attempts
-		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, inFlightCancelCreated.Run.Ref).Scan(&inFlightAttemptRef); err != nil {
+		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, inFlightCancelCreated.Run.RunRef).Scan(&inFlightAttemptRef); err != nil {
 		t.Fatalf("读取在途取消 Attempt 引用失败: %v", err)
 	}
 	inFlightAttempt, err := repository.GetAttempt(ctx, inFlightAttemptRef)
@@ -590,19 +590,19 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var inFlightOutboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, inFlightCancelCreated.Run.Ref).Scan(&inFlightOutboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, inFlightCancelCreated.Run.RunRef).Scan(&inFlightOutboxCount); err != nil {
 		t.Fatalf("读取在途取消终态 Outbox 失败: %v", err)
 	}
 	if inFlightOutboxCount != 1 {
 		t.Fatalf("在途 Cancellation Finalization 应原子生成一条终态 Outbox，实际=%d", inFlightOutboxCount)
 	}
-	recoveredLoaded, err := repository.GetRun(ctx, recoveryCreated.Run.Ref)
+	recoveredLoaded, err := repository.GetRun(ctx, recoveryCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Expired Attempt 恢复后的 Run 失败: %v", err)
 	}
-	if recoveredLoaded.Run.Status != researchflowdomain.RunSucceeded ||
+	if recoveredLoaded.Run.Status != string(researchflowdomain.RunSucceeded) ||
 		recoveredLoaded.Run.ResultSummaryRef == nil || len(recoveredLoaded.Stages) != 1 ||
-		recoveredLoaded.Stages[0].Status != researchflowdomain.StageSucceeded ||
+		recoveredLoaded.Stages[0].Status != string(researchflowdomain.StageSucceeded) ||
 		recoveredLoaded.Stages[0].AttemptNo != 2 {
 		t.Fatalf("Expired Attempt 未重新 Claim 并完成 Run: run=%+v stages=%+v", recoveredLoaded.Run, recoveredLoaded.Stages)
 	}
@@ -612,7 +612,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var recoveredAttemptRef string
 	if err := db.QueryRowContext(ctx, `SELECT attempt_ref FROM researchflow_attempts
-		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, recoveryCreated.Run.Ref).Scan(&recoveredAttemptRef); err != nil {
+		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, recoveryCreated.Run.RunRef).Scan(&recoveredAttemptRef); err != nil {
 		t.Fatalf("读取恢复后 Attempt 引用失败: %v", err)
 	}
 	recoveredSecondAttempt, err := repository.GetAttempt(ctx, recoveredAttemptRef)
@@ -630,18 +630,18 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var recoveryOutboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, recoveryCreated.Run.Ref).Scan(&recoveryOutboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, recoveryCreated.Run.RunRef).Scan(&recoveryOutboxCount); err != nil {
 		t.Fatalf("读取恢复 Run 终态 Outbox 失败: %v", err)
 	}
 	if recoveryOutboxCount != 1 {
 		t.Fatalf("崩溃恢复后的 Run Finalization 应原子生成一条终态 Outbox，实际=%d", recoveryOutboxCount)
 	}
 
-	permanentFailureLoaded, err := repository.GetRun(ctx, permanentFailureCreated.Run.Ref)
+	permanentFailureLoaded, err := repository.GetRun(ctx, permanentFailureCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取不可重试 Provider 失败后的 Run 失败: %v", err)
 	}
-	if permanentFailureLoaded.Run.Status != researchflowdomain.RunFailed ||
+	if permanentFailureLoaded.Run.Status != string(researchflowdomain.RunFailed) ||
 		permanentFailureLoaded.Run.ResultSummaryRef == nil || len(permanentFailureLoaded.Stages) != 1 {
 		t.Fatalf("不可重试 Provider 失败未正确终结 Run: run=%+v stages=%+v",
 			permanentFailureLoaded.Run, permanentFailureLoaded.Stages)
@@ -655,7 +655,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var permanentFailureAttemptRef string
 	if err := db.QueryRowContext(ctx, `SELECT attempt_ref FROM researchflow_attempts
-		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, permanentFailureCreated.Run.Ref).Scan(&permanentFailureAttemptRef); err != nil {
+		WHERE run_ref = ? ORDER BY attempt_no DESC LIMIT 1`, permanentFailureCreated.Run.RunRef).Scan(&permanentFailureAttemptRef); err != nil {
 		t.Fatalf("读取不可重试 Provider 失败 Attempt 引用失败: %v", err)
 	}
 	permanentFailureAttempt, err := repository.GetAttempt(ctx, permanentFailureAttemptRef)
@@ -698,41 +698,41 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var permanentFailureOutboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, permanentFailureCreated.Run.Ref).Scan(&permanentFailureOutboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, permanentFailureCreated.Run.RunRef).Scan(&permanentFailureOutboxCount); err != nil {
 		t.Fatalf("读取不可重试 Provider 失败 Run 终态 Outbox 失败: %v", err)
 	}
 	if permanentFailureOutboxCount != 1 {
 		t.Fatalf("不可重试 Provider 失败 Run Finalization 应生成一条终态 Outbox，实际=%d", permanentFailureOutboxCount)
 	}
 
-	rateLimitedLoaded, err := repository.GetRun(ctx, rateLimitedCreated.Run.Ref)
+	rateLimitedLoaded, err := repository.GetRun(ctx, rateLimitedCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 RateLimited Run 失败: %v", err)
 	}
-	if rateLimitedLoaded.Run.Status != researchflowdomain.RunSucceeded || rateLimitedLoaded.Stages[0].AttemptNo != 2 {
+	if rateLimitedLoaded.Run.Status != string(researchflowdomain.RunSucceeded) || rateLimitedLoaded.Stages[0].AttemptNo != 2 {
 		t.Fatalf("RateLimited 未按 RetryPolicy 重试并成功: %+v", rateLimitedLoaded)
 	}
-	timeoutProviderLoaded, err := repository.GetRun(ctx, timeoutProviderCreated.Run.Ref)
+	timeoutProviderLoaded, err := repository.GetRun(ctx, timeoutProviderCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Timeout Provider Run 失败: %v", err)
 	}
-	if timeoutProviderLoaded.Run.Status != researchflowdomain.RunSucceeded || timeoutProviderLoaded.Stages[0].AttemptNo != 2 {
+	if timeoutProviderLoaded.Run.Status != string(researchflowdomain.RunSucceeded) || timeoutProviderLoaded.Stages[0].AttemptNo != 2 {
 		t.Fatalf("Timeout Provider 未按 RetryPolicy 重试并成功: %+v", timeoutProviderLoaded)
 	}
-	malformedResponseLoaded, err := repository.GetRun(ctx, malformedResponseCreated.Run.Ref)
+	malformedResponseLoaded, err := repository.GetRun(ctx, malformedResponseCreated.Run.RunRef)
 	if err != nil {
 		t.Fatalf("读取 Malformed Response Run 失败: %v", err)
 	}
-	if malformedResponseLoaded.Run.Status != researchflowdomain.RunFailed || malformedResponseLoaded.Stages[0].AttemptNo != 1 || malformedResponseLoaded.Stages[0].Status != researchflowdomain.StageFailed {
+	if malformedResponseLoaded.Run.Status != string(researchflowdomain.RunFailed) || malformedResponseLoaded.Stages[0].AttemptNo != 1 || malformedResponseLoaded.Stages[0].Status != string(researchflowdomain.StageFailed) {
 		t.Fatalf("Malformed Response 不应重试: %+v", malformedResponseLoaded)
 	}
 	for _, tc := range []struct {
 		name, runRef, wantCode string
 		attemptNo              int
 	}{
-		{"RateLimited", rateLimitedCreated.Run.Ref, newsapp.ProviderErrorRateLimited, 1},
-		{"Timeout", timeoutProviderCreated.Run.Ref, newsapp.ProviderErrorTimeout, 1},
-		{"MalformedResponse", malformedResponseCreated.Run.Ref, newsapp.ProviderErrorResponseInvalid, 1},
+		{"RateLimited", rateLimitedCreated.Run.RunRef, newsapp.ProviderErrorRateLimited, 1},
+		{"Timeout", timeoutProviderCreated.Run.RunRef, newsapp.ProviderErrorTimeout, 1},
+		{"MalformedResponse", malformedResponseCreated.Run.RunRef, newsapp.ProviderErrorResponseInvalid, 1},
 	} {
 		var attemptRef string
 		if err := db.QueryRowContext(ctx, "SELECT attempt_ref FROM researchflow_attempts WHERE run_ref = ? AND attempt_no = ? ORDER BY attempt_no LIMIT 1", tc.runRef, tc.attemptNo).Scan(&attemptRef); err != nil {
@@ -766,8 +766,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	receiver := &newsSearchIntegrationNotificationReceiver{}
 	receiver.failFirst.Store(true)
 	runRefs := []string{
-		created.Run.Ref, deadlineCreated.Run.Ref, cancelCreated.Run.Ref,
-		inFlightCancelCreated.Run.Ref, recoveryCreated.Run.Ref, rateLimitedCreated.Run.Ref, timeoutProviderCreated.Run.Ref, malformedResponseCreated.Run.Ref, permanentFailureCreated.Run.Ref,
+		created.Run.RunRef, deadlineCreated.Run.RunRef, cancelCreated.Run.RunRef,
+		inFlightCancelCreated.Run.RunRef, recoveryCreated.Run.RunRef, rateLimitedCreated.Run.RunRef, timeoutProviderCreated.Run.RunRef, malformedResponseCreated.Run.RunRef, permanentFailureCreated.Run.RunRef,
 	}
 	for index, runRef := range runRefs {
 		relay, err := serverrelay.NewResearchflowNotificationRelay(
@@ -856,21 +856,21 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 				runRef, publishedAt, attemptCount, leaseOwner, leaseExpires)
 		}
 	}
-	if deadlineLoaded.Run.Status != researchflowdomain.RunFailed ||
-		deadlineLoaded.Run.TerminationReason != "deadline_exceeded" ||
+	if deadlineLoaded.Run.Status != string(researchflowdomain.RunFailed) ||
+		deadlineLoaded.Run.TerminationReason == nil || *deadlineLoaded.Run.TerminationReason != "deadline_exceeded" ||
 		deadlineLoaded.Run.ResultSummaryRef == nil || len(deadlineLoaded.Stages) != 1 ||
-		deadlineLoaded.Stages[0].Status != researchflowdomain.StageTimedOut {
+		deadlineLoaded.Stages[0].Status != string(researchflowdomain.StageTimedOut) {
 		t.Fatalf("超期 Run 未走 Deadline Finalizer 正确终止: run=%+v stages=%+v", deadlineLoaded.Run, deadlineLoaded.Stages)
 	}
 	var deadlineOutboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, deadlineCreated.Run.Ref).Scan(&deadlineOutboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, deadlineCreated.Run.RunRef).Scan(&deadlineOutboxCount); err != nil {
 		t.Fatalf("读取 Deadline 终态 Outbox 失败: %v", err)
 	}
 	if deadlineOutboxCount != 1 {
 		t.Fatalf("Deadline Finalization 应原子生成一条终态 Outbox，实际=%d", deadlineOutboxCount)
 	}
-	if loaded.Run.Status != researchflowdomain.RunSucceeded || loaded.Run.ResultSummaryRef == nil {
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) || loaded.Run.ResultSummaryRef == nil {
 		t.Fatalf("Researchflow Runtime 未完成正常 Run Finalization: %+v", loaded.Run)
 	}
 	if len(loaded.Stages) != 1 {
@@ -881,7 +881,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("News Search Stage 状态或输出引用不完整: %+v", stage)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT attempt_ref, attempt_no FROM researchflow_attempts
-		WHERE run_ref = ? AND stage_ref = ? ORDER BY attempt_no`, created.Run.Ref, stage.Ref)
+		WHERE run_ref = ? AND stage_ref = ? ORDER BY attempt_no`, created.Run.RunRef, stage.StageRef)
 	if err != nil {
 		t.Fatalf("查询 Runtime Attempts 失败: %v", err)
 	}
@@ -941,7 +941,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	var outboxCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox
-		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, created.Run.Ref).Scan(&outboxCount); err != nil {
+		WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'`, created.Run.RunRef).Scan(&outboxCount); err != nil {
 		t.Fatalf("读取 Run 终态 Outbox 失败: %v", err)
 	}
 	if outboxCount != 1 {
