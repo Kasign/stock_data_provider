@@ -21,6 +21,7 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -157,7 +158,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	queries := []string{"A股上市公司公告 近期", "A股上市公司财报 近期"}
 	runRefs := make([]string, 0, len(queries))
 	for index, query := range queries {
-		created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
+		created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 			SchemaVersion:  "1.0.0",
 			IdempotencyKey: fmt.Sprintf("tavily-multiworker-live-%d-%d", time.Now().UTC().UnixNano(), index),
 			TemplateRef:    researchflowbootstrap.NewsSearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.NewsSearchWorkflowTemplateVersion,

@@ -227,7 +227,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create Owner principal: %v", err)
 	}
-	created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:    researchflowbootstrap.QuantResearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.QuantResearchWorkflowTemplateVersion,
@@ -539,7 +539,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	child.stop(t)
 
 	// 2) 跨 Run fail-closed：第二个真实持久化的 Run + Run A 的合法 result_id。
-	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
+	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:       researchflowbootstrap.QuantResearchWorkflowTemplateRef,
