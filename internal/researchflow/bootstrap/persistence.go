@@ -103,9 +103,9 @@ func (p *Persistence) DatabaseClock() application.DatabaseClock {
 	return p.clock
 }
 
-func (p *Persistence) StageOutputReader() application.StageOutputAssociationReader {
-	if p == nil {
+func (p *Persistence) StageOutputReader() StageOutputAssociationReader {
+	if p == nil || p.stageOutputReader == nil {
 		return nil
 	}
-	return p.stageOutputReader
+	return stageOutputAssociationReader{next: p.stageOutputReader}
 }

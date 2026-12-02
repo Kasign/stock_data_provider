@@ -230,3 +230,8 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Researchflow Persistence 内部构建 Application OutboxDispatcher；Server Relay 只依赖稳定 Dispatch Port 与 OutboxMessage DTO。
 - Server 仍负责 Notification EventReceiver 适配、Publisher 接入及 Relay 生命周期，不维护 Outbox Claim/Retry/Acknowledge。
 - 验证待执行。
+
+### 2026-12-02 Stage Output 公开 DTO 收敛
+- Server News/Quant Association Adapter 使用 Researchflow Bootstrap 自有 StageOutputExpectation/Resource/Reader 契约。
+- Application 的完整 StageOutputResource 内部元数据与关联读取实现不再暴露给 Server；Root 只读取 Adapter 所需字段。
+- 验证待执行。

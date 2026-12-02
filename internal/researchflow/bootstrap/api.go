@@ -14,9 +14,6 @@ type (
 	RunReader                    = application.RunReader
 	DatabaseClock                = application.DatabaseClock
 	IDGenerator                  = application.IDGenerator
-	StageOutputExpectation       = application.StageOutputExpectation
-	StageOutputResource          = application.StageOutputResource
-	StageOutputAssociationReader = application.StageOutputAssociationReader
 
 	CancelRunService = application.CancelRunService
 	CreateRunService = application.CreateRunService

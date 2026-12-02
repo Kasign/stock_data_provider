@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
@@ -36,6 +37,50 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 	}
 }
 
+type recordingStageOutputAssociationReader struct {
+	runRef string
+	expectation application.StageOutputExpectation
+	resource application.StageOutputResource
+}
+
+func (r *recordingStageOutputAssociationReader) Read(_ context.Context, runRef string, expectation application.StageOutputExpectation) (application.StageOutputResource, error) {
+	r.runRef = runRef
+	r.expectation = expectation
+	return r.resource, nil
+}
+
+func TestStageOutputReaderExposesStableDTOAndPinsExpectedReferences(t *testing.T) {
+	originalContent := []byte(`{"value":1}`)
+	underlying := &recordingStageOutputAssociationReader{resource: application.StageOutputResource{
+		Ref: "output_001", RunRef: "run_001", StageRef: "stage_001",
+		AttemptRef: "attempt_001", Kind: "payload", Content: originalContent,
+		CreatedAt: "2026-12-02T00:00:00.000000000Z",
+	}}
+	reader := stageOutputAssociationReader{next: underlying}
+	expectation := StageOutputExpectation{
+		StageCode: "quant.factor", OutputType: "factor", SchemaVersion: "1.0.0",
+		SchemaRef: "schema://factor", QualitySummarySchemaRef: "schema://quality",
+		ExpectedStageRef: "stage_001", ExpectedOutputRef: "output_001",
+		ExpectedQualitySummaryRef: "quality_001",
+		PayloadValidator: func(json.RawMessage) error { return nil },
+		QualitySummaryValidator: func(json.RawMessage) error { return nil },
+	}
+	resource, err := reader.Read(context.Background(), "run_001", expectation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if underlying.runRef != "run_001" || underlying.expectation.ExpectedOutputRef != "output_001" ||
+		underlying.expectation.ExpectedQualitySummaryRef != "quality_001" ||
+		resource.Ref != "output_001" || resource.RunRef != "run_001" ||
+		resource.StageRef != "stage_001" || string(resource.Content) != string(originalContent) {
+		t.Fatalf("Stage Output adapter did not preserve the public association contract: resource=%+v expectation=%+v", resource, underlying.expectation)
+	}
+	resource.Content[0] = '['
+	if string(underlying.resource.Content) != string(originalContent) {
+		t.Fatal("mutating the public Stage Output DTO changed the persisted resource buffer")
+	}
+}
+
 func TestNewPersistenceRequiresDatabase(t *testing.T) {
 	_, err := NewPersistence(nil, PersistenceConfig{MaxQueuedRuns: 1, MaxWorkers: 1})
 	if err == nil {
@@ -55,7 +100,7 @@ func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 		RunReader() RunReader
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
 		DatabaseClock() application.DatabaseClock
-		StageOutputReader() application.StageOutputAssociationReader
+		StageOutputReader() StageOutputAssociationReader
 	} = (*Persistence)(nil)
 }
 

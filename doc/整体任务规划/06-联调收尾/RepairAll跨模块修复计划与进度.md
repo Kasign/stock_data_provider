@@ -1399,3 +1399,9 @@
 - Server Relay 保留 Notification Publisher 适配与生命周期管理；Claim/Lease/Retry/Acknowledge 继续由 Researchflow Application/Bootstrap 管理。
 - Relay 单测改为 Dispatch Port Stub；MariaDB 集成测试继续走真实 Persistence/Dispatcher。
 - 测试/CI 待执行，不标记为已验证。
+
+### 2026-12-02 AUDIT-002 Stage Output 公开契约收敛
+- `StageOutputExpectation`、`StageOutputResource`、`StageOutputAssociationReader` 从 Application alias 改为 Researchflow Bootstrap 自有 DTO/Port。
+- Bootstrap Persistence 在内部调用 Application Reader，向 Server 只返回资源身份字段与内容；Run/Stage/Attempt 关联校验、Schema 校验、引用 pinning 仍全部由 Researchflow Application 完成。
+- Server News/Quant Adapter 只依赖 Bootstrap 稳定契约，不接触 Application Stage Output 类型。
+- 测试/CI 待执行。

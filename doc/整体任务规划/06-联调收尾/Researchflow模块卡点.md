@@ -167,3 +167,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `Persistence.NewOutboxDispatcher` 负责将内部 Store、Application Dispatcher 与稳定 Publisher DTO 连接起来。
 - Server 只消费 `OutboxDispatchPort` 并管理 Relay 生命周期；Outbox Claim、Lease、Retry、Acknowledge 不再由 Server 组合。
 - MariaDB 集成测试改为通过 Researchflow Persistence 构建 Dispatcher；Go test/CI 待执行。
+
+### 2026-12-02 Stage Output Reader API 收敛
+- StageOutput Reader 的公开 DTO/Port 已迁入 Researchflow Bootstrap；Server 不再通过 alias 依赖 Application StageOutputExpectation/Resource/AssociationReader。
+- Application 内部继续负责 Run/Stage/Attempt、Payload/Quality Schema 和引用 pinning；Bootstrap 只做 DTO 映射，不复制业务校验规则。
+- 代码实现已提交待验收。
