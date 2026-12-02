@@ -161,4 +161,4 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 的模板前置别名文件、News 模板测试辅助文件、Quant 模板转发函数/常量和 Quant Research 模板测试辅助文件已清理。全量扫描 Server Bootstrap 33 个生产 Go 文件、52 个测试 Go 文件，未发现旧模板前置别名残留引用。
 - Server 保留 Root 能力装配、Dispatcher 路由、Owner 授权顺序、News/Quant Result/Evidence Association 适配以及 MariaDB/Redis 真实跨模块集成测试；不再承担 WorkflowTemplate/Schema/Applicability 规则断言。
 - Persistence Facade 已复审：Server 分别消费 OwnerStore、RuntimeStore、OutboxStore、TemplatePublisher、DatabaseClock 和 StageOutputAssociationReader；没有把 Researchflow 私有 persistenceStore 暴露到 Root。
-- 最新代码 SHA `1e7b5b7` 的 CI 尚未全部结束；ARCH-001/002/004/005 继续保持开放。
+- 代码验收 SHA `5b953dd` 的 13 项 CI 检查已全部通过；ARCH-001/002/004/005 继续保持开放。

@@ -1221,4 +1221,4 @@
 - **Persistence Facade 复审结论：当前边界合格，无需继续机械拆分。** Researchflow Bootstrap 内部的 `persistenceStore` 是私有组合接口；对 Root 暴露的 `Persistence` 通过独立方法返回 `RuntimeStore`、`OwnerStore`、`OutboxStore`、`TemplatePublisher`、`DatabaseClock` 和 `StageOutputAssociationReader`。Server Composition 将这些能力分别保存为窄类型；底层仍复用同一个 MySQLRunRepository，不复制 SQL/事务逻辑。AttemptReader 仅作为 Stage Output Reader 的内部组装依赖，不通过 Root Facade 暴露。
 - 新增 Persistence Facade 方法签名和 nil receiver 测试。该部分复审通过；AUDIT-002 仍因其他公开 alias/消费者矩阵未全部完成而保持进行中。
 - ARCH-001/002/004/005 均保持开放；本轮测试迁移和 Facade 复审不构成关闭这些架构问题的证据。
-- 当前最新代码 SHA `1e7b5b7` 的 CI 尚未完成；全仓最终验收仍未完成。
+- 当前代码验收 SHA `5b953dd` 的 13 项 CI 检查已全部通过；全仓最终验收仍未完成。
