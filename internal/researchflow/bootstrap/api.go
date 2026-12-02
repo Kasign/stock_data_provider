@@ -43,6 +43,9 @@ type (
 	Stage         = domain.Stage
 
 	CreateRunResult = application.CreateRunResult
+	RunReadModel    = application.RunReadModel
+	RunSnapshot     = application.RunSnapshot
+	StageSnapshot   = application.StageSnapshot
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
 	StageOutputRegistryResolver = application.StageOutputRegistryResolver
