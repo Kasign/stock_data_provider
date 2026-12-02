@@ -69,7 +69,7 @@ type StageOutputAssociationReader interface {
 // GetStageOutputForRunStage resolves a successful Stage's persisted payload through the Run, Attempt and resource records.
 // It never accepts a caller-supplied resource reference; both references must come from the persisted Stage.
 type GetStageOutputForRunStage struct {
-	runs     RunReader
+	runs     DomainRunReader
 	attempts AttemptReader
 	outputs  StageOutputResourceReader
 }
