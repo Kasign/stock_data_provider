@@ -1387,3 +1387,8 @@
 - ResourcePolicyResolver 和 ResourcePolicy Registry 不再从 Bootstrap API 暴露；BuildModuleWorkflowSet 接收 opaque ModuleResourcePolicies，并在 Researchflow 内部持有 Resolver。
 - OwnerServices 从 ModuleWorkflowSet 内部取得策略解析能力，Server 不再负责把策略 Resolver 传入业务 Service。
 - AUDIT-002 仍进行中：StageOutputReader、OutboxStore 等剩余跨模块 Port 仍需确认是否为最小必要契约。
+
+### 2026-12-02 AUDIT-002 Outbox 消费边界复核
+- Server Relay 仍通过 `Persistence.OutboxStore()`取得 Application OutboxStore，并在 Server Relay 包内创建 Application OutboxDispatcher；`OutboxMessage`、Dispatcher 配置和结果仍经 Bootstrap alias 暴露。
+- 这是 Researchflow Outbox 生命周期/重试调度实现泄漏到 Server。下一项应由 Researchflow Persistence 内部构建 Dispatcher，Server 只组合 Notification Publisher、接收最小 Dispatch Port 并管理 Relay 生命周期。
+- 本轮发现 `persistence_test.go` 的 nil receiver 测试缺少 `if`，导致 Go 语法错误；已恢复原意并保留所有断言。测试/CI 尚未运行。

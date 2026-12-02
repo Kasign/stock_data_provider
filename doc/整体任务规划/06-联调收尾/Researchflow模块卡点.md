@@ -156,3 +156,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - OwnerStore 已改为 Bootstrap 私有接口；Server 只通过 Persistence.RunReader() 读取 Run Snapshot。
 - ResourcePolicy Registry/Resolver 已收回 Researchflow Bootstrap；ModuleWorkflowSet 私有持有 Resolver，OwnerServices 从 WorkflowSet 内部取得策略能力。
 - Bootstrap API 不再导出 ResourcePolicyResolver alias；代码 SHA `879dd8406834704327f6412f2836f363a4bdb8a1`，测试/CI 待验收。
+
+### 2026-12-02 Outbox API 复核
+- `Persistence.OutboxStore()` 与 Bootstrap `Outbox*` aliases 仍让 Server Relay 直接创建/持有 Application Dispatcher。
+- Outbox Claim、Lease、Retry、Acknowledge 属于 Researchflow 执行管理；后续应收回 Researchflow Bootstrap，Server 只负责接入 Notification EventReceiver 与托管 Relay 生命周期。
+- nil receiver 测试语法错误已修复，Go test/CI 未运行。

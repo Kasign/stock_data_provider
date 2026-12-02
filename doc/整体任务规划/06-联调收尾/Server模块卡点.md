@@ -219,3 +219,8 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 的 Run Stage Reader 只依赖窄 RunReader，不再持有完整 OwnerStore。
 - Server Composition 不再持有 ResourcePolicyResolver/Registry；ResourcePolicyResolver 随 ModuleResourcePolicies/ModuleWorkflowSet 留在 Researchflow Bootstrap 内部。
 - 代码 SHA `879dd8406834704327f6412f2836f363a4bdb8a1`；测试/CI 待验收。
+
+### 2026-12-02 Researchflow Outbox 组合边界
+- Server Bootstrap 将 `Persistence.OutboxStore()` 传入 Server Relay；Relay 再通过 Bootstrap 暴露的 Application OutboxDispatcher 构造函数负责 Outbox 执行调度。
+- 该边界应收回 Researchflow：Server 负责 Notification Publisher 适配和生命周期注册，Researchflow Bootstrap 负责 Outbox Store、Dispatcher、Claim/Retry/Acknowledge。
+- 当前仍未整改；nil receiver 测试语法错误已修复，验证待执行。

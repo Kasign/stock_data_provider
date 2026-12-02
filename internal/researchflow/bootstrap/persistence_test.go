@@ -62,7 +62,7 @@ func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 
 func TestPersistenceNilReceiverReturnsNilViews(t *testing.T) {
 	var persistence *Persistence
-		persistence.RunReader() != nil ||
+	if persistence.RunReader() != nil ||
 		persistence.OutboxStore() != nil ||
 		persistence.PublishWorkflowSet(context.Background(), nil) == nil ||
 		persistence.DatabaseClock() != nil ||
