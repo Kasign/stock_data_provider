@@ -143,6 +143,10 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 	if err := json.Unmarshal(canonicalEnvelope, &envelopeDocument); err != nil {
 		return nil, fmt.Errorf("notification: decode envelope schema: %w", err)
 	}
+	envelopeObject, ok := envelopeDocument.(map[string]any)
+	if !ok || envelopeObject["$id"] != envelopeSchemaID {
+		return nil, errors.New("notification: envelope schema has an unexpected or missing $id")
+	}
 	if err := compiler.AddResource(envelopeSchemaID, envelopeDocument); err != nil {
 		return nil, fmt.Errorf("notification: register envelope schema: %w", err)
 	}
