@@ -163,10 +163,10 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 	t.Run("authorized Run Stage set is passed to Quant Application", func(t *testing.T) {
 		runs := &resultReadRunPortStub{
 			result: researchflowapplication.CreateRunResult{
-				Run: researchflowdomain.Run{Ref: runRef},
-				Stages: []researchflowdomain.Stage{{
-					Ref: "stage_1", RunRef: runRef, Code: "quant.sma20",
-					Status: researchflowdomain.StageSucceeded,
+				Run: researchflowapplication.RunSnapshot{RunRef: runRef},
+				Stages: []researchflowapplication.StageSnapshot{{
+					StageRef: "stage_1", RunRef: runRef, StageCode: "quant.sma20",
+					Status: researchflowapplication.StageStatusSucceeded,
 				}},
 			},
 		}
@@ -190,7 +190,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 	t.Run("run ref mismatch is integrity failure", func(t *testing.T) {
 		runs := &resultReadRunPortStub{
 			result: researchflowapplication.CreateRunResult{
-				Run: researchflowdomain.Run{Ref: "run:other"},
+				Run: researchflowapplication.RunSnapshot{RunRef: "run:other"},
 			},
 		}
 		reads := &resultReadForRunUseCaseStub{}
