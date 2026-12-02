@@ -9,6 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -30,15 +31,15 @@ func TestQuantResearchGoldenSplitsIntoFourValidLeafParameters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("golden envelope is not a valid per-Stage document: %v", err)
 	}
-	validator, err := newResearchflowParameterSchemaValidator()
+	validator, err := researchflowbootstrap.NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	refs := map[string]string{
-		quantstage.SMA20StageCode:  quantSMA20ParameterSchemaRef,
-		quantstage.FactorStageCode: quantFactorParameterSchemaRef,
-		quantstage.TrendStageCode:  quantTrendParameterSchemaRef,
-		quantstage.RiskStageCode:   quantRiskParameterSchemaRef,
+		quantstage.SMA20StageCode:  researchflowbootstrap.QuantSMA20ParameterSchemaRef,
+		quantstage.FactorStageCode: researchflowbootstrap.QuantFactorParameterSchemaRef,
+		quantstage.TrendStageCode:  researchflowbootstrap.QuantTrendParameterSchemaRef,
+		quantstage.RiskStageCode:   researchflowbootstrap.QuantRiskParameterSchemaRef,
 	}
 	if len(split) != len(refs) {
 		t.Fatalf("split stage count = %d, want %d", len(split), len(refs))

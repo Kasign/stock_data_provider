@@ -80,7 +80,7 @@ func TestQuantResearchTemplateShapeAndPropagation(t *testing.T) {
 		t.Fatalf("parameter scope = %q, want per_stage", value.ParameterScope)
 	}
 	if value.ParameterSchemaRef != researchflowbootstrap.QuantResearchParameterSchemaRef {
-		t.Fatalf("parameter schema ref = %q, want %q", value.ParameterSchemaRef, quantResearchParameterSchemaRef)
+		t.Fatalf("parameter schema ref = %q, want %q", value.ParameterSchemaRef, researchflowbootstrap.QuantResearchParameterSchemaRef)
 	}
 	if value.OutputRegistryVersion != combined.Version() {
 		t.Fatalf("template registry version %q != combined %q", value.OutputRegistryVersion, combined.Version())

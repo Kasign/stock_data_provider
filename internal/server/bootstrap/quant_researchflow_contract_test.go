@@ -13,6 +13,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -403,7 +404,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *test
 
 func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *testing.T) {
 	registry := quantContractFactorRegistry(t)
-	schemas, err := newResearchflowParameterSchemaValidator()
+	schemas, err := researchflowbootstrap.NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +414,7 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 	}
 	workflow, err := buildQuantFactorWorkflowTemplate(&quantFactorStageComposition{
 		registry: registry, parameterSchemas: schemas,
-		applicability: quantFactorApplicabilityEvaluator{},
+		applicability: researchflowbootstrap.QuantFactorApplicabilityEvaluator{},
 		providerCodes: []string{quantstage.QuantProviderCode},
 	}, policies)
 	if err != nil {
