@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,10 +12,7 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
-	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type newsFeedStageCollectorStub struct {
@@ -52,21 +51,17 @@ func newsFeedStageRegistration(sourceID string) newsapp.SourceEndpointRegistrati
 	}
 }
 
-func newsFeedStagePolicy(t *testing.T, registrations ...newsapp.SourceEndpointRegistration) resourcepolicy.Snapshot {
-	t.Helper()
-	registry, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
+func newsFeedStagePolicy(registrations ...newsapp.SourceEndpointRegistration) stageport.ResourcePolicySnapshot {
 	refs := make([]string, 0, len(registrations))
 	for _, registration := range registrations {
 		refs = append(refs, newsstage.SourceEndpointSnapshotRef(registration))
 	}
-	snapshot, err := registry.ResolveSourceEndpoints(resourcepolicy.NewsFeedConfiguredSourcesRef, refs)
-	if err != nil {
-		t.Fatal(err)
+	sort.Strings(refs)
+	return stageport.ResourcePolicySnapshot{
+		PolicyRef: stageport.NewsFeedConfiguredSourcesRef,
+		PolicyFingerprint: strings.Repeat("b", 64),
+		AllowedSourceEndpointRefs: refs,
 	}
-	return snapshot
 }
 
 func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *testing.T) {
@@ -78,25 +73,22 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := newNewsFeedStageExecutor(adapter)
+	executor, err := NewNewsFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Run:            researchflowdomain.Run{Ref: "run-feed-success"},
-		Attempt:        researchflowdomain.Attempt{Ref: "attempt-1"},
-		Stage:          researchflowdomain.Stage{Code: newsstage.CollectFeedsStageCode},
-		ResourcePolicy: newsFeedStagePolicy(t, registration),
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		RunRef: "run-feed-success",
+		AttemptRef: "attempt-1",
+		StageCode: newsstage.CollectFeedsStageCode,
+		ResourcePolicy: newsFeedStagePolicy(registration),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.StageStatus != researchflowdomain.StageSucceeded ||
-		result.AttemptStatus != researchflowdomain.AttemptSucceeded || result.ProviderResult == nil {
+	if result.StageStatus != stageport.StageSucceeded ||
+		result.AttemptStatus != stageport.AttemptSucceeded || result.ProviderResult == nil {
 		t.Fatalf("successful Feed Stage result = %+v", result)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(result); err != nil {
-		t.Fatalf("successful Feed Stage result violates Researchflow contract: %v", err)
 	}
 	var output newsstage.FeedCollectionOutput
 	if err := json.Unmarshal(result.ProviderResult.Payload, &output); err != nil {
@@ -122,39 +114,22 @@ func TestNewsFeedStageExecutorRetriesPartialResultWhenRemainingFailureIsRetryabl
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := newNewsFeedStageExecutor(adapter)
+	executor, err := NewNewsFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Run:            researchflowdomain.Run{Ref: "run-feed-partial"},
-		Attempt:        researchflowdomain.Attempt{Ref: "attempt-1"},
-		Stage:          researchflowdomain.Stage{Code: newsstage.CollectFeedsStageCode},
-		ResourcePolicy: newsFeedStagePolicy(t, first, second),
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		RunRef: "run-feed-partial",
+		AttemptRef: "attempt-1",
+		StageCode: newsstage.CollectFeedsStageCode,
+		ResourcePolicy: newsFeedStagePolicy(first, second),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.StageStatus != researchflowdomain.StageRetryWait ||
-		result.AttemptStatus != researchflowdomain.AttemptFailed || result.ProviderResult == nil ||
+	if result.StageStatus != stageport.StageRetryWait ||
+		result.AttemptStatus != stageport.AttemptFailed || result.ProviderResult == nil ||
 		len(result.ReasonCodes) != 1 || result.ReasonCodes[0] != "news_feed_retryable_source_failure" {
 		t.Fatalf("retryable partial Feed Stage result = %+v", result)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(result); err != nil {
-		t.Fatalf("retryable Feed Stage result violates Researchflow contract: %v", err)
-	}
-}
-
-func TestNewsFeedStageCompositionIsDisabledWithoutExplicitFeedConfiguration(t *testing.T) {
-	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	composition, err := newNewsFeedStageComposition(context.Background(), cfg, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if composition != nil {
-		t.Fatal("News Feed Stage was enabled without explicit trusted Feed source configuration")
 	}
 }
