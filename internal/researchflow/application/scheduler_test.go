@@ -333,7 +333,7 @@ func TestSchedulerReplansAfterStageCASConflictAndDispatches(t *testing.T) {
 	ready := pending
 	ready.Status = domain.StageReady
 	ready.Version = 2
-	reader := &schedulerRunReaderFake{results: []CreateRunResult{
+	reader := &schedulerRunReaderFake{results: []DomainRunAggregate{
 		{Run: run, Stages: []domain.Stage{pending}},
 		{Run: run, Stages: []domain.Stage{ready}},
 	}}
@@ -363,7 +363,7 @@ func TestSchedulerReplansAfterStageCASConflictAndDispatches(t *testing.T) {
 func TestSchedulerStopsAfterBoundedCASConflicts(t *testing.T) {
 	run, now := schedulerFixture()
 	stage := domain.Stage{Ref: "stage-a", RunRef: run.Ref, Code: "market", Status: domain.StagePending, Version: 1}
-	reader := &schedulerRunReaderFake{results: []CreateRunResult{{Run: run, Stages: []domain.Stage{stage}}}}
+	reader := &schedulerRunReaderFake{results: []DomainRunAggregate{{Run: run, Stages: []domain.Stage{stage}}}}
 	store := &schedulerReplanStoreFake{alwaysConflict: true}
 	dispatcher := &schedulerDispatcherFake{}
 	scheduler, err := NewScheduler(reader, store, schedulerClockFake{now: now},
@@ -402,7 +402,7 @@ func TestSchedulerDispatchesIndependentStagesConcurrentlyThroughWorkerPool(t *te
 		{Ref: "stage-b", RunRef: run.Ref, Code: "quant", Status: domain.StagePending, Version: 1},
 		{Ref: "stage-a", RunRef: run.Ref, Code: "context", Status: domain.StagePending, Version: 1},
 	}
-	reader := &schedulerRunReaderFake{results: []CreateRunResult{{Run: run, Stages: stages}}}
+	reader := &schedulerRunReaderFake{results: []DomainRunAggregate{{Run: run, Stages: stages}}}
 	store := &schedulerReplanStoreFake{}
 	ids := &schedulerIDGeneratorFake{refs: []string{"attempt-a", "attempt-b"}}
 	executor := &schedulerConcurrentPoolDispatcher{
