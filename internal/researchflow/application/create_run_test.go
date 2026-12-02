@@ -226,7 +226,7 @@ func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 
 func TestCreateRunRejectsIdempotencyConflictBeforeTemplateLookup(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	existing := CreateRunResult{Run: domain.Run{Ref: "run_existing"}}
+	existing := CreateRunResult{Run: RunSnapshot{RunRef: "run_existing"}}
 	repo := &repositoryStub{existing: &existing, existingFingerprint: "different"}
 	reader := &templatesStub{value: validTemplate()}
 	service, err := newService(t, repo, &idsStub{}, reader, now)
