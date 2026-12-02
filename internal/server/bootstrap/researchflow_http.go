@@ -147,7 +147,7 @@ func (h *researchflowHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err)
 		return
 	}
-	h.writeAggregate(w, http.StatusOK, result.Run, result.Stages)
+	h.writeAggregate(w, http.StatusOK, researchflowbootstrap.RunReadModel{Run: result.Run, Stages: result.Stages, ResultSummary: result.ResultSummary})
 }
 
 // getResults 实现阶段 2.3 的正式结果读取路径。
@@ -205,7 +205,7 @@ func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request)
 		h.writeError(w, r, err)
 		return
 	}
-	h.writeAggregate(w, http.StatusOK, result.Run, result.Stages)
+	h.writeAggregate(w, http.StatusOK, researchflowbootstrap.RunReadModel{Run: result.Run, Stages: result.Stages, ResultSummary: result.ResultSummary})
 }
 
 func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
