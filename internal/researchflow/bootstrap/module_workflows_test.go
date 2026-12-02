@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
