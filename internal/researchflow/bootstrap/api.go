@@ -27,5 +27,6 @@ var (
 	ErrRunAlreadyTerminal         = application.ErrRunAlreadyTerminal
 	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
+	ErrInvalidCommand             = application.ErrInvalidCommand
 )
 
