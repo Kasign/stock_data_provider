@@ -81,17 +81,17 @@ func (s *CancelRunService) CancelRun(ctx context.Context, runRef string) (Cancel
 	if err != nil {
 		return CancelRunResult{}, fmt.Errorf("load Researchflow Run before cancellation: %w", err)
 	}
-	if current.Run.Ref != runRef || current.Run.Version == 0 {
+	if current.Run.RunRef != runRef || current.Run.Version == 0 {
 		return CancelRunResult{}, errors.New("Researchflow Run reader returned an inconsistent cancellation snapshot")
 	}
-	if current.Run.Status == domain.RunCancelling && current.Run.TerminationReason == "user_cancelled" {
+	if current.Run.Status == RunStatusCancelling && stringPointerEquals(current.Run.TerminationReason, "user_cancelled") {
 		return cancelResult(current, false, true), nil
 	}
-	if current.Run.Status.Terminal() || current.Run.TerminationReason == "deadline_exceeded" {
+	if runStatusTerminal(current.Run.Status) || stringPointerEquals(current.Run.TerminationReason, "deadline_exceeded") {
 		return CancelRunResult{}, ErrRunCancellationDenied
 	}
 	switch current.Run.Status {
-	case domain.RunCreated, domain.RunQueued, domain.RunRunning:
+	case RunStatusCreated, RunStatusQueued, RunStatusRunning:
 	default:
 		return CancelRunResult{}, ErrRunCancellationDenied
 	}
@@ -107,10 +107,10 @@ func (s *CancelRunService) CancelRun(ctx context.Context, runRef string) (Cancel
 	if err != nil {
 		return CancelRunResult{}, fmt.Errorf("reload Researchflow Run after cancellation: %w", err)
 	}
-	if latest.Run.Ref != runRef || latest.Run.Version == 0 {
+	if latest.Run.RunRef != runRef || latest.Run.Version == 0 {
 		return CancelRunResult{}, errors.New("Researchflow Run reader returned an inconsistent post-cancellation snapshot")
 	}
-	if latest.Run.Status != domain.RunCancelling || latest.Run.TerminationReason != "user_cancelled" {
+	if latest.Run.Status != RunStatusCancelling || !stringPointerEquals(latest.Run.TerminationReason, "user_cancelled") {
 		return CancelRunResult{}, ErrRunVersionConflict
 	}
 	return cancelResult(latest, changed, !changed), nil
@@ -119,8 +119,12 @@ func (s *CancelRunService) CancelRun(ctx context.Context, runRef string) (Cancel
 func cancelResult(result CreateRunResult, started, replayed bool) CancelRunResult {
 	return CancelRunResult{
 		Run:      result.Run,
-		Stages:   append([]domain.Stage(nil), result.Stages...),
+		Stages:   append([]StageSnapshot(nil), result.Stages...),
 		Started:  started,
 		Replayed: replayed,
 	}
+}
+
+func stringPointerEquals(value *string, expected string) bool {
+	return value != nil && *value == expected
 }
