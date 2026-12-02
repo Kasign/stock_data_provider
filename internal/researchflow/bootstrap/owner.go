@@ -16,7 +16,7 @@ type OwnerServicesDependencies struct {
 	RunDeadline      time.Duration
 	IDs              application.IDGenerator
 	Templates        application.TemplateRegistry
-	WorkflowSet     *ModuleWorkflowSet
+	WorkflowSet      *ModuleWorkflowSet
 	ResourcePolicies application.ResourcePolicyResolver
 	Store            OwnerStore
 }
