@@ -26,6 +26,7 @@ import (
 const researchflowTimestampLayout = "2006-01-02T15:04:05.000000000Z"
 
 var _ application.RunRepository = (*MySQLRunRepository)(nil)
+var _ application.DomainRunReader = (*MySQLRunRepository)(nil)
 var _ application.DatabaseClock = (*MySQLRunRepository)(nil)
 
 // MySQLRunRepository stores Researchflow runs in the module-owned MariaDB tables.
