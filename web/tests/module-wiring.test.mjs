@@ -99,3 +99,28 @@ test("主入口引用的模块实例都已创建", async () => {
   }
   assert.deepEqual(missing, [], "视图实例必须先创建再调用");
 });
+
+test("视图模块不依赖主入口私有的常量", async () => {
+  const GLOBALS = new Set(["JSON", "URL", "URLSearchParams", "Intl", "Math", "Object", "Array", "Promise", "AbortController", "Infinity", "NaN"]);
+  const appSource = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  const appOnly = new Set(
+    [...stripNonCode(appSource).matchAll(/^const ([A-Z][A-Z0-9_]{2,})\s*=/gm)].map((match) => match[1])
+  );
+
+  const problems = [];
+  for (const file of await listViewModules()) {
+    const source = stripNonCode(await readFile(file, "utf8"));
+    const local = new Set([
+      ...[...source.matchAll(/^\s*(?:export\s+)?const ([A-Z][A-Z0-9_]{2,})\s*=/gm)].map((match) => match[1]),
+      ...[...source.matchAll(/import\s*\{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.trim().split(/\s+as\s+/).pop()))
+    ]);
+    for (const match of source.matchAll(/(?<![\w.$])([A-Z][A-Z0-9_]{2,})(?![\w$])/g)) {
+      const name = match[1];
+      if (GLOBALS.has(name) || local.has(name)) continue;
+      if (!appOnly.has(name)) continue;
+      const line = source.slice(0, match.index).split("\n").length;
+      problems.push(`${file.pathname.split("/src/")[1]}:${line} 引用了主入口常量 ${name}`);
+    }
+  }
+  assert.deepEqual(problems, [], "迁移到 views 的代码必须自带用到的常量，不能依赖主入口遗留定义");
+});

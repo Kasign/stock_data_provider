@@ -104,7 +104,6 @@ import { renderScreeningLocalResultRowsView } from "./screening-result-view.js";
 const RUN_REFERENCE_KEY = "stock-provider-webui.last-run.v1";
 const BROWSER_DATA_FORMAT = "stock-provider-webui-browser-data";
 const BROWSER_DATA_VERSION = 3;
-const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "failed"]);
 function responseContractError(message) {
   const error = new Error(message);
   error.responseContractError = true;
@@ -3619,7 +3618,13 @@ $("#open-settings").addEventListener("click", () => setView("settings"));
 $("#save-settings").addEventListener("click", saveSettingsFromForm);
 $("#cancel-settings").addEventListener("click", discardConnectionDraft);
 $("#settings-form").addEventListener("input", syncConnectionDraftState);$("#clear-settings").addEventListener("click", clearLocalSettings);
-$("#task-form").addEventListener("submit", createTask);
+// 一次提交只允许一个创建流程在飞，避免重复点击或重复派发导致同一份输入建两次 Run。
+let taskCreateInFlight = false;
+$("#task-form").addEventListener("submit", (event) => {
+  if (taskCreateInFlight) return;
+  taskCreateInFlight = true;
+  Promise.resolve(createTask(event)).finally(() => { taskCreateInFlight = false; });
+});
 $("#load-local-watchlist").addEventListener("click", fillTaskSymbolsFromWatchlist);
 $("#task-symbols").addEventListener("input", () => {
   $("#task-symbol-help").textContent = "任务只分析输入框中的代码；载入本地自选股会替换当前输入内容。";

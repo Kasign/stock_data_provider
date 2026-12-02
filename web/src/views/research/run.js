@@ -19,6 +19,9 @@ const RUN_RESULT_RETRY_DELAYS_MS = [1000, 2500, 5000];
 // 终态集合：进入这些状态后停止轮询。
 const TERMINAL_TASK_STATUSES = new Set(["succeeded", "partial", "failed"]);
 
+// 任务状态全集：创建响应与轮询结果都按此校验，非法状态不接管界面。
+const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "failed"]);
+
 /**
  * @param {{
  *   state: object,
@@ -678,6 +681,7 @@ function pollTaskSafely(generation = state.pollGeneration) {
 
 
 async function createTask(event) {
+  try { globalThis.__ct = (globalThis.__ct || 0) + 1; } catch {}
   event.preventDefault();
   const feedback = $("#task-create-feedback");
   if (state.isCreatingTask) {
@@ -760,6 +764,7 @@ async function createTask(event) {
     // 幂等键留空时生成一个短随机键（契约层要求 1–128 字符，不能为空）。
     const primarySymbol = researchSymbol(symbols[0]);
     const effectiveIdempotencyKey = idempotencyKey || ("webui-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10));
+    try { globalThis.__ctReq = (globalThis.__ctReq || 0) + 1; } catch {}
     const aggregate = await createQuantResearchRun(requestSettings, {
       symbol: primarySymbol,
       idempotencyKey: effectiveIdempotencyKey,
