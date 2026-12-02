@@ -346,3 +346,24 @@ func TestResearchflowHTTPRouteRejectsBearerAuthentication(t *testing.T) {
 		t.Fatalf("ambiguous authentication was not rejected: status=%d body=%s", ambiguousResponse.Code, ambiguousResponse.Body.String())
 	}
 }
+
+
+func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
+	handler, cookie, _, _, cancel := newResearchflowHTTPRouteTestHandler(t)
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/researchflow/runs/run_cancel/cancel",
+		strings.NewReader(`{"reason":"user_cancelled"}`),
+	)
+	addResearchflowOwnerCookie(request, cookie)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusBadRequest ||
+		!strings.Contains(response.Body.String(), "server.invalid_researchflow_cancel_request") {
+		t.Fatalf("CancelRun body rejection mismatch: status=%d body=%s", response.Code, response.Body.String())
+	}
+	if cancel.calls != 0 {
+		t.Fatalf("CancelRun use case must not run when a request body is supplied; calls=%d", cancel.calls)
+	}
+}
