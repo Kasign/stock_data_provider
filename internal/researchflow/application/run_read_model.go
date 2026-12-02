@@ -77,7 +77,7 @@ const (
 	RunStatusSucceeded  = "succeeded"
 	RunStatusPartial    = "partial"
 	RunStatusFailed     = "failed"
-	RunStatusCancelled = "cancelled"
+	RunStatusCancelled  = "cancelled"
 
 	StageStatusPending   = "pending"
 	StageStatusReady     = "ready"
