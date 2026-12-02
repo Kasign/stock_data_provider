@@ -153,3 +153,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - News Search MariaDB 集成测试现只向 Runtime 注入 `RuntimeStore`、Clock、IDs、Executor、Output Registry；Owner Run Repository 不再混入 Worker Runtime 构造。
 - Server 生产组合继续消费 News/Quant 能力声明和 Researchflow WorkflowSet；测试中的 News/Quant Stage Executor 包装仍需迁回模块测试，保留真实 Root 组合和跨模块 E2E 测试。
 - 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、模块依赖边界、Go Vet 已通过；全量验证未完成。
+
+
+### 2026-12-02 Server 测试包装清理续记
+
+- News Search/Feed 与 Quant Factor/SMA20/Trend/Risk 的 Stage Executor 行为测试已迁入业务 Bootstrap，Server 测试包不再承担这些 Executor 的细节行为测试。
+- Server 仍保留 Root 层的模板组装、Stage Dispatcher、全局 Output Registry 版本唯一性、结果关联和 MariaDB/Redis 跨模块集成测试。
+- 下一步审查 Server 测试 helper 中是否仍复制 Researchflow 的模板/Schema/Applicability 规则；生产组合只应消费 Researchflow 的统一能力集合，不应了解各模块内部 Stage Adapter/Executor。
+- 最新 HEAD 8101acf 的 CI 待确认；ARCH 项保持开放。

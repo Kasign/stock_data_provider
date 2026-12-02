@@ -104,3 +104,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Server 适配保留持久化 Stage 自身的 RunRef，不再把 Run 聚合的 Ref 覆盖到所有 Stage；跨 Run Stage 回归测试曾捕获该错误。
 - Quant 公共 `contract` 暴露 `ErrInvalidStoredRecord`，Server 不直接依赖 Quant Application。
 - 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、依赖边界、Vet 已通过；全量测试仍在执行。ARCH-004 不关闭，等待最新 SHA 完整验证。
+
+
+### 2026-12-02 Quant Stage 行为测试迁移续记
+
+- 已迁入 Quant Bootstrap：Factor 5 项、SMA20 4 项、Trend 4 项、Risk 5 项 Stage Executor 行为测试。
+- 迁移后这些测试直接构造模块 Stage Executor，并使用 Researchflow Stage Port 请求/结果；不再经 Server 的测试包装器执行。
+- Server 仍保留 Quant Workflow Template、参数 Schema、Dispatcher、Output Registry 全局版本和 Result Association 测试。下一步逐项判断：模板/Schema/Applicability 归 Researchflow；Quant Result Output DTO、身份提取和 Stage 清单归 Quant；Root 注册与跨模块访问顺序归 Server。
+- 最新 HEAD 8101acf 的 Required checks、Go test suite、Integration CI、Quant module validation 尚待最终结果。

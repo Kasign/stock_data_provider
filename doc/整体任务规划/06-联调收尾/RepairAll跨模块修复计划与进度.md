@@ -1160,3 +1160,19 @@
   - News Evidence Association 与 Quant Result Association 的 Server 测试需要逐项区分：Run/Stage 到模块关联 Port 的适配、Owner 授权顺序和 Root 跨模块调用属于 Server 集成测试；Stage Output DTO 解析、ResultID/NewsID 提取和支持的 Stage 清单属于 News/Quant 模块测试。不得把两类测试整体搬走或整体删除。
 - 当前迁移结论：模块侧已存在能力集合/Stage Executor 基础测试，但并未覆盖上述 Server Stage 测试的全部行为断言；不能将现有模块测试数量视为已完成等价迁移。下一步以测试函数和断言为粒度迁移，迁移通过后再删除对应 Server 行为测试及 test helper。
 - ARCH-001/002/004/005 保持待最终复审状态；不以 CI 通过替代架构职责审查。
+
+
+### 2026-12-02 News/Quant Stage 行为测试迁移进展（续）
+
+- 当前代码 HEAD：8101acf7885620f9ef1105f4828bd85e73c236f6。
+- 已按测试职责将业务行为测试迁入模块 Bootstrap，保留原断言并切换到 Researchflow Stage Port：
+  - News Search：6 个 Executor 行为测试迁入 internal/news/bootstrap/search_stage_behavior_test.go；Root 侧保留 3 个组合/输出契约测试。
+  - News Feed：3 个执行行为测试迁入 internal/news/bootstrap/feed_stage_behavior_test.go。
+  - Quant Factor：5 个 Stage Executor 行为测试迁入 internal/quant/bootstrap/factor_stage_behavior_test.go。
+  - Quant SMA20：4 个 Stage Executor 行为测试迁入 internal/quant/bootstrap/sma20_stage_behavior_test.go。
+  - Quant Trend：4 个 Stage Executor 行为测试迁入 internal/quant/bootstrap/trend_stage_behavior_test.go。
+  - Quant Risk：5 个 Stage Executor 行为测试迁入 internal/quant/bootstrap/risk_stage_behavior_test.go。
+- 迁移后 Server 测试仅保留模板/Schema/Dispatcher/Registry/跨模块组合及结果关联等测试；其中模板参数 Schema 与 Workflow 规则仍需要进一步判断是否应该迁入 Researchflow Bootstrap，不能简单以“Server 组合测试”全部保留。
+- 当前自动化状态：HEAD 8101acf 的 Required checks、Go test suite、Integration CI、Quant module validation 已触发/排队；尚未取得该 HEAD 的最终通过结果。此前的失败主要是迁移文件 gofmt 格式问题，已按日志逐项修正；以本 HEAD 后续结果为准。
+- 下一步：先验证本 HEAD 的编译、行为测试和集成测试；再把 Server 中剩余的模板/Schema/Registry 断言逐项分流到 Researchflow 模块测试或 Root 组合测试，继续保留真实 Root 集成覆盖。
+- ARCH-001/002/004/005 不因测试迁移或 CI 通过自动关闭。

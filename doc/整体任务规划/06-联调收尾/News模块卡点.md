@@ -69,3 +69,11 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - News MariaDB Repository、Migration、Feed Application 与 Server Composition 集成在此前 SHA `31d17ac8161d6572e65f52779e4171b5c41b68cb` 的 Go test suite 中通过。
 - News Search Stage Researchflow MariaDB 集成在该轮暴露 Runtime 构造前置过度依赖：测试只提供 Runtime 执行所需能力，却被要求提供 OwnerStore/NewsCapabilities。现已移除 Runtime 对这两项非必要依赖，并在测试夹具中只提供 RuntimeStore。
 - 当前 HEAD 的完整验证仍在执行；News 真实 Feed Run 与 PIT 授权正例仍未验收。
+
+
+### 2026-12-02 News 测试迁移续记
+
+- News Search：6 个 Executor 行为测试迁入 News Bootstrap，Server 保留 Root 组合/输出契约测试。
+- News Feed：3 个执行行为测试迁入 News Bootstrap；相关模板和 MariaDB Root 集成测试仍保留。
+- 下一步复核 News Search/Feed 的 Workflow Template、参数 Schema、Applicability 和 Output Registry 测试：业务模块只提供能力和输出描述；Researchflow 应拥有通用模板规则与参数校验机制；Server 只验证组合结果，不重复持有模板规则。
+- 最新 HEAD 8101acf 的 CI 结果待确认。

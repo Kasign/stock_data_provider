@@ -93,3 +93,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - OwnerStore 不包含底层 Stage Output Resource Reader；Production Association 继续走 `StageOutputAssociationReader`，集成测试原始资源检查由独立测试 Storage Reader 完成。
 - Worker Runtime 不要求 OwnerStore 或 NewsCapabilities；仅要求 RuntimeStore、Clock、IDs、Executor、Output Registry 与容量。Server 测试现以仅提供 RuntimeStore 的组合验证此边界。
 - `BuildModuleResourcePolicies`、`BuildModuleOutputRegistries`、`BuildModuleWorkflowSet` 已由 Server 生产组合消费；模板集合迁移不再列为未实现。Persistence Store Facade 最小化、完整报告 Projector、Research Context、LLM/Notification 生产调用与完整 E2E 仍未完成。
+
+
+### 2026-12-02 Researchflow 测试职责复核待办
+
+- News/Quant Stage Executor 行为测试已分别迁回 News/Quant Bootstrap。
+- Server 仍保留若干 Workflow Template 和参数 Schema 测试；需要核对这些断言验证的是 Researchflow 通用模板/Schema/Applicability 行为，还是 Server Root 的最终组合结果。前者应迁入 Researchflow Bootstrap，后者留 Server。
+- 模块只应提供 Stage capability、Output Registry descriptor、Resource Inventory 和模块端口；Researchflow 持有 WorkflowSet/Template/Schema/Applicability/Output Registry 的通用规则；Server 只组合并暴露 API。
+- 本轮不通过删除测试来关闭职责问题；先迁移规则归属，再迁移测试。
