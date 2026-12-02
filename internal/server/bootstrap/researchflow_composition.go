@@ -21,7 +21,7 @@ type researchflowCreateRunUseCase interface {
 }
 
 type researchflowGetRunUseCase interface {
-	GetRun(context.Context, string) (researchflowapplication.CreateRunResult, error)
+	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
 type researchflowCancelRunUseCase interface {
