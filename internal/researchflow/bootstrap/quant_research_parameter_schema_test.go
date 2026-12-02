@@ -13,7 +13,7 @@ import (
 
 // loadJSONObject reads a JSON document from disk and decodes it into a generic
 // value so the test can compare constraint keyword subtrees structurally.
-func loadJSONObject(t *testing.T, path string) map[string]any {
+func loadQuantJSONObject(t *testing.T, path string) map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -27,7 +27,7 @@ func loadJSONObject(t *testing.T, path string) map[string]any {
 }
 
 func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
-	validator, err := newResearchflowParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,11 +35,11 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := validator.Validate(context.Background(), quantResearchParameterSchemaRef, golden)
+	snapshot, err := validator.Validate(context.Background(), QuantResearchParameterSchemaRef, golden)
 	if err != nil {
 		t.Fatalf("quant.research golden must satisfy its Schema: %v", err)
 	}
-	if snapshot.Ref != quantResearchParameterSchemaRef || snapshot.Version != quantResearchParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != QuantResearchParameterSchemaRef || snapshot.Version != QuantResearchParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected quant.research schema snapshot: %+v", snapshot)
 	}
 
@@ -56,7 +56,7 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 		{"risk unknown field", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},"quant.factor":{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25","start_date":"2026-11-25"}}}`},
 	}
 	for _, tc := range invalid {
-		if _, err := validator.Validate(context.Background(), quantResearchParameterSchemaRef, json.RawMessage(tc.body)); err == nil {
+		if _, err := validator.Validate(context.Background(), QuantResearchParameterSchemaRef, json.RawMessage(tc.body)); err == nil {
 			t.Errorf("%s: invalid parameters were accepted", tc.name)
 		}
 	}
@@ -67,7 +67,7 @@ func TestQuantResearchParameterSchemaDocMatchesRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(documented) != quantResearchParameterSchemaDocument+"\n" {
+	if string(documented) != QuantResearchParameterSchemaDocument+"\n" {
 		t.Fatal("documented quant.research parameter Schema drifted from Server registry")
 	}
 }
@@ -77,7 +77,7 @@ func TestQuantResearchParameterSchemaDocMatchesRegistry(t *testing.T) {
 // Schema forbids external $ref in this validator, so these copies are the only
 // link; a one-sided edit to a leaf limit must turn this test red.
 func TestQuantResearchDefsMatchLeafSchemas(t *testing.T) {
-	composite := loadJSONObject(t, "../../../doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json")
+	composite := loadQuantJSONObject(t, "../../../doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json")
 	defs, ok := composite["$defs"].(map[string]any)
 	if !ok {
 		t.Fatal("quant.research schema is missing $defs")
@@ -97,7 +97,7 @@ func TestQuantResearchDefsMatchLeafSchemas(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing $defs.%s", leaf.defName)
 		}
-		schema := loadJSONObject(t, leaf.path)
+		schema := loadQuantJSONObject(t, leaf.path)
 		for _, key := range constraintKeys {
 			want, wantOK := schema[key]
 			got, gotOK := def[key]
@@ -115,7 +115,7 @@ func TestQuantResearchDefsMatchLeafSchemas(t *testing.T) {
 }
 
 func TestQuantResearchSchemaNotFoundIsDistinguishable(t *testing.T) {
-	validator, err := newResearchflowParameterSchemaValidator()
+	validator, err := NewParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
