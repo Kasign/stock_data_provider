@@ -25,9 +25,9 @@ type RunSnapshot struct {
 	OriginatingRequestID *string
 	CorrelationID        string
 	TerminationReason    *string
-	CreatedAt           time.Time
-	StartedAt           *time.Time
-	FinishedAt          *time.Time
+	CreatedAt            time.Time
+	StartedAt            *time.Time
+	FinishedAt           *time.Time
 }
 
 type StageSnapshot struct {
@@ -45,9 +45,9 @@ type StageSnapshot struct {
 	QualitySummaryRef   *string
 	DiagnosticRefs      []string
 	ReasonCodes         []string
-	CreatedAt            time.Time
-	StartedAt            *time.Time
-	FinishedAt           *time.Time
+	CreatedAt           time.Time
+	StartedAt           *time.Time
+	FinishedAt          *time.Time
 }
 
 type ResultSummarySnapshot struct {
