@@ -53,9 +53,9 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	return summaries
 }
 
-// Publish publishes the module-owned templates through the Researchflow-owned publisher.
-// The concrete WorkflowTemplate type remains private to Researchflow Bootstrap.
-func (s *ModuleWorkflowSet) Publish(ctx context.Context, publisher TemplatePublisher) error {
+// publish persists module-owned templates through the private Bootstrap publisher.
+// The concrete WorkflowTemplate type never crosses the Researchflow Bootstrap boundary.
+func (s *ModuleWorkflowSet) publish(ctx context.Context, publisher templatePublisher) error {
 	if s == nil || ctx == nil || publisher == nil || len(s.templates) == 0 {
 		return errors.New("Researchflow module workflow set is unavailable for publication")
 	}

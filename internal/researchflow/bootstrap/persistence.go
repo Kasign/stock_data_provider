@@ -27,8 +27,9 @@ type persistenceStore interface {
 	application.OutboxStore
 }
 
-// TemplatePublisher is the immutable template read/publish port consumed by Root composition.
-type TemplatePublisher interface {
+// templatePublisher is the private immutable template read/publish port.
+// WorkflowTemplate never crosses the Researchflow Bootstrap boundary.
+type templatePublisher interface {
 	application.TemplateRegistry
 	Publish(context.Context, template.WorkflowTemplate) error
 }
@@ -40,7 +41,7 @@ type PersistenceConfig struct {
 
 type Persistence struct {
 	runs              persistenceStore
-	templates         TemplatePublisher
+	templates         templatePublisher
 	clock             application.DatabaseClock
 	stageOutputReader application.StageOutputAssociationReader
 }
@@ -100,11 +101,13 @@ func (p *Persistence) OutboxStore() application.OutboxStore {
 	return p.runs
 }
 
-func (p *Persistence) TemplateRegistry() TemplatePublisher {
-	if p == nil {
-		return nil
+// PublishWorkflowSet persists the preflighted Researchflow-owned templates.
+// The concrete WorkflowTemplate and template registry remain private to Bootstrap.
+func (p *Persistence) PublishWorkflowSet(ctx context.Context, set *ModuleWorkflowSet) error {
+	if p == nil || p.templates == nil {
+		return errors.New("Researchflow template persistence is unavailable")
 	}
-	return p.templates
+	return set.publish(ctx, p.templates)
 }
 
 func (p *Persistence) DatabaseClock() application.DatabaseClock {

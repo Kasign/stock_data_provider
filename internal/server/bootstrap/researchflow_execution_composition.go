@@ -33,7 +33,7 @@ type researchflowComposition struct {
 	runRepository      researchflowbootstrap.OwnerStore
 	runtimeStore       researchflowbootstrap.RuntimeStore
 	outboxStore        researchflowbootstrap.OutboxStore
-	templateRegistry   researchflowbootstrap.TemplatePublisher
+	persistence        *researchflowbootstrap.Persistence
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
 	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
@@ -153,7 +153,6 @@ func newResearchflowComposition(
 	runRepository := persistence.OwnerStore()
 	runtimeStore := persistence.RuntimeStore()
 	outboxStore := persistence.OutboxStore()
-	templateRegistry := persistence.TemplateRegistry()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
 	stageOutputReader := persistence.StageOutputReader()
@@ -217,7 +216,7 @@ func newResearchflowComposition(
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
-		templateRegistry: templateRegistry, workflowSet: workflowSet,
+		persistence: persistence, workflowSet: workflowSet,
 		resourcePolicies: policyResolver,
 		outputRegistries: outputRegistries, moduleCapabilities: declarations,
 		clock: clock, ids: researchflowIDGenerator{},
@@ -258,11 +257,11 @@ func (composition *researchflowComposition) readNewsEvidenceForRun(
 // publishWorkflowTemplate publishes each preflighted immutable definition.
 // Existing identical versions are idempotent; conflicting content aborts Server startup.
 func (c *researchflowComposition) publishWorkflowTemplate(ctx context.Context) error {
-	if c == nil || c.templateRegistry == nil || c.workflowSet == nil {
+	if c == nil || c.persistence == nil || c.workflowSet == nil {
 		return errors.New("Researchflow workflow template registry is not configured")
 	}
 	if ctx == nil {
 		return errors.New("Researchflow workflow template publication context is required")
 	}
-	return c.workflowSet.Publish(ctx, c.templateRegistry)
+	return c.persistence.PublishWorkflowSet(ctx, c.workflowSet)
 }

@@ -63,8 +63,8 @@ func newResearchflowOwnerCompositionFromExecution(
 	identity := ownerSessionResearchflowIdentity{}
 	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
 		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
-		IDs: execution.ids, Templates: execution.templateRegistry, WorkflowSet: execution.workflowSet,
-		ResourcePolicies: execution.resourcePolicies, Store: execution.runRepository,
+		IDs: execution.ids, WorkflowSet: execution.workflowSet,
+		ResourcePolicies: execution.resourcePolicies, Persistence: execution.persistence,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
