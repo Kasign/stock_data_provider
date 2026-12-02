@@ -727,7 +727,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies.Registry())
+	set, err := BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -748,7 +748,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies.Registry())
+	set, err := BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
 	if err != nil {
 		t.Fatal(err)
 	}

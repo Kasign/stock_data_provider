@@ -64,7 +64,7 @@ func (s *ModuleWorkflowSet) publish(ctx context.Context, publisher templatePubli
 
 // BuildModuleWorkflowSet constructs the complete News/Quant workflow template
 // set and immutable Output Registry set from module-owned declarations.
-// Server supplies only declarations and the Researchflow ResourcePolicy Registry.
+// Server supplies only declarations and an opaque Researchflow ModuleResourcePolicies handle.
 func BuildModuleWorkflowSet(
 	declarations []stageport.ModuleCapabilities,
 	policies *ModuleResourcePolicies,
