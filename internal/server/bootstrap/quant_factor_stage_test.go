@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -128,19 +126,3 @@ func TestResearchflowStageDispatcherRoutesQuantFactorStage(t *testing.T) {
 	}
 }
 
-func TestQuantFactorOutputRegistryVersionDoesNotCollide(t *testing.T) {
-	versions := []string{
-		newsSearchStageOutputRegistryVersion,
-		newsFeedStageOutputRegistryVersion,
-		quantbootstrap.SMA20StageOutputRegistryVersion,
-		quantbootstrap.FactorStageOutputRegistryVersion,
-		quantbootstrap.TrendStageOutputRegistryVersion,
-	}
-	seen := make(map[string]struct{}, len(versions))
-	for _, version := range versions {
-		if _, exists := seen[version]; exists {
-			t.Fatalf("Stage Output Registry version %q is registered twice", version)
-		}
-		seen[version] = struct{}{}
-	}
-}

@@ -6,6 +6,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -78,7 +79,7 @@ func TestQuantResearchTemplateShapeAndPropagation(t *testing.T) {
 	if value.ParameterScope != template.ParameterScopePerStage {
 		t.Fatalf("parameter scope = %q, want per_stage", value.ParameterScope)
 	}
-	if value.ParameterSchemaRef != quantResearchParameterSchemaRef {
+	if value.ParameterSchemaRef != researchflowbootstrap.QuantResearchParameterSchemaRef {
 		t.Fatalf("parameter schema ref = %q, want %q", value.ParameterSchemaRef, quantResearchParameterSchemaRef)
 	}
 	if value.OutputRegistryVersion != combined.Version() {

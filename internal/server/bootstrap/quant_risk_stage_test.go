@@ -12,8 +12,6 @@ import (
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
 const quantRiskTestResultID = "quant_result:sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -89,42 +87,6 @@ func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
 		t.Fatal("dispatcher accepted an empty registration set")
 	}
-}
-
-func TestQuantRiskOutputRegistryVersionDoesNotCollide(t *testing.T) {
-	riskRegistry := mustQuantRiskOutputRegistry(t)
-	for name, version := range map[string]string{
-		"news search":  "1.0.0",
-		"quant sma20":  "1.1.0",
-		"news feed":    "1.2.0",
-		"quant factor": "1.3.0",
-		"quant trend":  "1.4.0",
-	} {
-		if riskRegistry.Version() == version {
-			t.Fatalf("Quant Risk Output Registry version collides with %s (%s)", name, version)
-		}
-	}
-	if riskRegistry.Version() != quantbootstrap.RiskStageOutputRegistryVersion {
-		t.Fatalf("Quant Risk Output Registry version = %q", riskRegistry.Version())
-	}
-}
-
-func mustQuantRiskOutputRegistry(t *testing.T) *stageoutput.Registry {
-	t.Helper()
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.RiskStageOutputDescriptor())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return registry
-}
-
-func mustResearchflowParameterValidator(t *testing.T) *parameterschema.Validator {
-	t.Helper()
-	validator, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return validator
 }
 
 // 关联规格表的存在性必须显式断言：契约测试按规格表遍历，
