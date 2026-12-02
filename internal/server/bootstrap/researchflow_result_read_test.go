@@ -203,7 +203,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 		if _, err := service.ReadRunResults(ctx, runRef); !errors.Is(err, researchflowapplication.ErrStageOutputIntegrity) {
 			t.Fatalf("error = %v, want ErrStageOutputIntegrity", err)
 		}
-		if len(reads.calls) != 0 {
+		if reads.calls != 0 {
 			t.Fatalf("result reader was called %d times after run ref mismatch", len(reads.calls))
 		}
 	})

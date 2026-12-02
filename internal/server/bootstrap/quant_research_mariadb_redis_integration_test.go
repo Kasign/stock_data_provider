@@ -491,14 +491,15 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// ---- 阶段 2.3：Server 结果读取链在真实组合根 + 真库上贯通 ----
 	// 复用 2.2 已装配的 Stage Output Reader 与 GetResult，经 Run 的已授权 Stage
 	// 集合发现 result_id，再读取受限投影；HTTP 层只做 DTO 投影，不访问 Repository。
-	if owner.execution.stageOutputReader == nil || owner.execution.quantResultRead == nil {
-		t.Fatal("生产组合根未装配 2.3 结果读取窄端口")
+	if owner.execution.stageOutputReader == nil || owner.execution.quantResultsForRun == nil {
+		t.Fatal("生产组合根未装配 Quant Run 结果发现用例")
 	}
 	stageSlice := make([]researchflowdomain.Stage, 0, len(stagesByCode))
 	for _, stage := range stagesByCode {
 		stageSlice = append(stageSlice, stage)
 	}
-	readEnvelopes, readEnvelopesErr := owner.execution.readQuantResultsForStages(ctx, created.Run.Ref, stageSlice)
+	readService := researchflowRunResultReadService{runs: owner.getRun, reader: owner.execution}
+	readEnvelopes, readEnvelopesErr := readService.ReadRunResults(principalCtx, created.Run.Ref)
 	if readEnvelopesErr != nil {
 		t.Fatalf("2.3 真库结果读取失败: %v", readEnvelopesErr)
 	}
@@ -525,7 +526,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		}
 	}
 	// 跨 Run 的 Stage 集合必须在发现阶段被完整性门禁拒绝，不触达结果读取。
-	if _, crossErr := owner.execution.readQuantResultsForStages(ctx, "run:researchflow:forged-l3", stageSlice); crossErr == nil {
+	if _, crossErr := owner.execution.quantResultsForRun.Execute(
+		ctx, "run:researchflow:forged-l3", quantRunStageSnapshots(created.Run.Ref, stageSlice),
+	); crossErr == nil {
 		t.Fatal("2.3 跨 Run Stage 集合必须 fail-closed")
 	}
 

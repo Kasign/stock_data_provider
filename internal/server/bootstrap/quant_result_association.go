@@ -31,15 +31,22 @@ func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runR
 	if aggregate.Run.Ref != runRef {
 		return quantcontract.RunStageSet{}, researchflowbootstrap.ErrStageOutputIntegrity
 	}
-	stages := make([]quantcontract.RunStageSnapshot, 0, len(aggregate.Stages))
-	for _, stage := range aggregate.Stages {
-		stages = append(stages, quantcontract.RunStageSnapshot{
-			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
-			OutputRef:         cloneQuantAssociationRef(stage.OutputRef),
+	return quantcontract.RunStageSet{
+		RunRef: aggregate.Run.Ref,
+		Stages: quantRunStageSnapshots(aggregate.Run.Ref, aggregate.Stages),
+	}, nil
+}
+
+func quantRunStageSnapshots(runRef string, stages []researchflowbootstrap.Stage) []quantcontract.RunStageSnapshot {
+	result := make([]quantcontract.RunStageSnapshot, 0, len(stages))
+	for _, stage := range stages {
+		result = append(result, quantcontract.RunStageSnapshot{
+			RunRef: runRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
+			OutputRef: cloneQuantAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneQuantAssociationRef(stage.QualitySummaryRef),
 		})
 	}
-	return quantcontract.RunStageSet{RunRef: aggregate.Run.Ref, Stages: stages}, nil
+	return result
 }
 
 // quantStageOutputAssociationReader adapts Researchflow's persisted Stage Output
