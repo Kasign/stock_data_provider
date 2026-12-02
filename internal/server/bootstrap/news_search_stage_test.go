@@ -1,29 +1,33 @@
 package bootstrap
 
 import (
- "context"
- "encoding/json"
- "testing"
- "time"
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
 
- newsapp "example.com/stock-analysis-flow/internal/news/app"
- newsconfig "example.com/stock-analysis-flow/internal/news/config"
- newsdomain "example.com/stock-analysis-flow/internal/news/domain"
- newsstage "example.com/stock-analysis-flow/internal/news/stage"
- platformconfig "example.com/stock-analysis-flow/internal/platform/config"
- platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
- researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
- researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
- "example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
+	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
 type newsStageTestProvider struct {
- code string
- candidates []newsdomain.Candidate
- err error
+	code       string
+	candidates []newsdomain.Candidate
+	err        error
 }
+
 func (p newsStageTestProvider) Code() string { return p.code }
-func (p newsStageTestProvider) Search(context.Context,newsdomain.SearchRequest)([]newsdomain.Candidate,error){return p.candidates,p.err}
+
+func (p newsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
+	return p.candidates, p.err
+}
 
 func TestNewsSearchStageCompositionProviderCodesAreStableAndValidated(t *testing.T) {
 	composition, err := newNewsSearchStageCompositionWithProviders(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
