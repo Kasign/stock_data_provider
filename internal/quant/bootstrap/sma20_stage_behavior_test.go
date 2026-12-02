@@ -16,10 +16,10 @@ import (
 
 type quantSMA20StageAdapterStub struct {
 	request quantstage.SMA20Request
-	output quantstage.SMA20Output
+	output  quantstage.SMA20Output
 	quality quantstage.SMA20QualitySummary
-	err error
-	calls int
+	err     error
+	calls   int
 }
 
 func (stub *quantSMA20StageAdapterStub) Execute(_ context.Context, request quantstage.SMA20Request) (quantstage.SMA20Output, quantstage.SMA20QualitySummary, error) {
@@ -30,8 +30,8 @@ func (stub *quantSMA20StageAdapterStub) Execute(_ context.Context, request quant
 
 func validQuantSMA20StagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
 	}
 }
