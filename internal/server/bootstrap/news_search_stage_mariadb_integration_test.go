@@ -528,9 +528,9 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		if loadErr != nil {
 			t.Fatalf("轮询不可重试 Provider 失败 Researchflow Run 状态失败: %v", loadErr)
 		}
-		if normalRun.RunStatus(.Run.Status).Terminal() && expiredRun.RunStatus(.Run.Status).Terminal() &&
-			cancelledRun.RunStatus(.Run.Status).Terminal() && inFlightCancelledRun.RunStatus(.Run.Status).Terminal() &&
-			recoveredRun.RunStatus(.Run.Status).Terminal() && rateLimitedRun.RunStatus(.Run.Status).Terminal() && timeoutProviderRun.RunStatus(.Run.Status).Terminal() && malformedResponseRun.RunStatus(.Run.Status).Terminal() && permanentFailureRun.RunStatus(.Run.Status).Terminal() {
+		if researchflowdomain.RunStatus(normalRun.Run.Status).Terminal() && researchflowdomain.RunStatus(expiredRun.Run.Status).Terminal() &&
+			researchflowdomain.RunStatus(cancelledRun.Run.Status).Terminal() && researchflowdomain.RunStatus(inFlightCancelledRun.Run.Status).Terminal() &&
+			researchflowdomain.RunStatus(recoveredRun.Run.Status).Terminal() && researchflowdomain.RunStatus(rateLimitedRun.Run.Status).Terminal() && researchflowdomain.RunStatus(timeoutProviderRun.Run.Status).Terminal() && researchflowdomain.RunStatus(malformedResponseRun.Run.Status).Terminal() && researchflowdomain.RunStatus(permanentFailureRun.Run.Status).Terminal() {
 			break
 		}
 		select {
@@ -571,7 +571,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("读取在途取消 Runtime 完成后的 Run 失败: %v", err)
 	}
 	if inFlightCancelledLoaded.Run.Status != string(researchflowdomain.RunCancelled) ||
-		inFlightCancelledLoaded.Run.TerminationReason == nil || *cancelledLoaded.Run.TerminationReason != "user_cancelled" ||
+		inFlightCancelledLoaded.Run.TerminationReason == nil || *inFlightCancelledLoaded.Run.TerminationReason != "user_cancelled" ||
 		inFlightCancelledLoaded.Run.ResultSummaryRef == nil || len(inFlightCancelledLoaded.Stages) != 1 ||
 		inFlightCancelledLoaded.Stages[0].Status != string(researchflowdomain.StageCancelled) {
 		t.Fatalf("在途取消未由 Worker 确认停止并完成 Finalization: run=%+v stages=%+v", inFlightCancelledLoaded.Run, inFlightCancelledLoaded.Stages)
@@ -647,7 +647,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 			permanentFailureLoaded.Run, permanentFailureLoaded.Stages)
 	}
 	permanentFailureStage := permanentFailureLoaded.Stages[0]
-	if permanentFailureStage.Status != researchflowdomain.StageFailed || permanentFailureStage.AttemptNo != 1 ||
+	if permanentFailureStage.Status != string(researchflowdomain.StageFailed) || permanentFailureStage.AttemptNo != 1 ||
 		permanentFailureStage.OutputRef == nil || permanentFailureStage.QualitySummaryRef == nil ||
 		len(permanentFailureStage.ReasonCodes) != 1 ||
 		permanentFailureStage.ReasonCodes[0] != "news_all_provider_requests_failed" {
@@ -877,7 +877,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("Run Stage 数量=%d，期望 1", len(loaded.Stages))
 	}
 	stage := loaded.Stages[0]
-	if stage.Status != researchflowdomain.StageSucceeded || stage.OutputRef == nil || stage.QualitySummaryRef == nil {
+	if stage.Status != string(researchflowdomain.StageSucceeded) || stage.OutputRef == nil || stage.QualitySummaryRef == nil {
 		t.Fatalf("News Search Stage 状态或输出引用不完整: %+v", stage)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT attempt_ref, attempt_no FROM researchflow_attempts
