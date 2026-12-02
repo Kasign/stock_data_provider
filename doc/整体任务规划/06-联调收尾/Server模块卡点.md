@@ -213,3 +213,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server Runtime Composition 不再持有 Researchflow RuntimeStore 或 StageOutputRegistryResolver。
 - Server 仅向 Researchflow NewRuntime 传递 opaque Persistence、ModuleWorkflowSet、Clock、IDs 和 opaque ModuleStageExecutor；内部 Store/Output Registry Resolver 由 Researchflow Bootstrap 读取和装配。
 - 代码 SHA `023538bbd8247275a8cdc0234d7e0fa2f2ce4bfd`；测试/CI 待验收。
+
+## 2026-12-02 Server 持久化与策略依赖继续收窄
+
+- Server 的 Run Stage Reader 只依赖窄 RunReader，不再持有完整 OwnerStore。
+- Server Composition 不再持有 ResourcePolicyResolver/Registry；ResourcePolicyResolver 随 ModuleResourcePolicies/ModuleWorkflowSet 留在 Researchflow Bootstrap 内部。
+- 代码 SHA `879dd8406834704327f6412f2836f363a4bdb8a1`；测试/CI 待验收。

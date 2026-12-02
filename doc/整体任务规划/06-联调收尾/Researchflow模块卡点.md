@@ -150,3 +150,9 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Researchflow Bootstrap 内部完成 Runtime Store、Output Registry Resolver 到 Worker/Scheduler/Scanner/Finalizer 的装配。
 - 删除 RuntimeStore()、OutputRegistries() 两个跨边界方法和 StageOutputRegistryResolver 公共 alias。
 - 仍需继续审查 OwnerStore、StageOutputReader、OutboxStore 等剩余公开持久化视图；代码 SHA `023538bbd8247275a8cdc0234d7e0fa2f2ce4bfd`，测试/CI 待验收。
+
+## 2026-12-02 OwnerStore 与 ResourcePolicy Resolver 收敛
+
+- OwnerStore 已改为 Bootstrap 私有接口；Server 只通过 Persistence.RunReader() 读取 Run Snapshot。
+- ResourcePolicy Registry/Resolver 已收回 Researchflow Bootstrap；ModuleWorkflowSet 私有持有 Resolver，OwnerServices 从 WorkflowSet 内部取得策略能力。
+- Bootstrap API 不再导出 ResourcePolicyResolver alias；代码 SHA `879dd8406834704327f6412f2836f363a4bdb8a1`，测试/CI 待验收。
