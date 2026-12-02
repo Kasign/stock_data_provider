@@ -10,22 +10,22 @@ import (
 
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	"example.com/stock-analysis-flow/internal/quant/metric"
-	"example.com/stock-analysis-flow/internal/quant/trend"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	"example.com/stock-analysis-flow/internal/quant/trend" "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 const (
-	quantTrendTestResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
+	quantTrendTestResultID    = "quant_result:sha256:" + strings.Repeat("d", 64)
 	quantTrendTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
 )
 
 type quantTrendStageAdapterStub struct {
 	request quantstage.TrendRequest
-	output quantstage.TrendOutput
+	output  quantstage.TrendOutput
 	quality quantstage.TrendQualitySummary
-	err error
-	calls int
+	err     error
+	calls   int
 }
 
 func (stub *quantTrendStageAdapterStub) Execute(_ context.Context, request quantstage.TrendRequest) (quantstage.TrendOutput, quantstage.TrendQualitySummary, error) {
@@ -36,8 +36,8 @@ func (stub *quantTrendStageAdapterStub) Execute(_ context.Context, request quant
 
 func validQuantTrendStagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
 	}
 }
