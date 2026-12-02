@@ -71,7 +71,9 @@ func (s *cancelStoreStub) BeginRunCancellation(_ context.Context, ref string, ve
 func cancellationReadResult(status string, reason string, version uint64) CreateRunResult {
 	result := validReadResult()
 	result.Run.Status, result.Run.Version = status, version
-	if reason != "" { result.Run.TerminationReason = &reason }
+	if reason != "" {
+		result.Run.TerminationReason = &reason
+	}
 	return result
 }
 
