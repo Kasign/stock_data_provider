@@ -1280,3 +1280,8 @@
 ### 2026-12-02 News Feed Registry Version 最后一处引用修正
 
 - 新一轮 CI 发现 News Feed MariaDB 测试还引用旧 helper 中的 `newsFeedStageOutputRegistryVersion`。已改为 News Bootstrap 权威常量 `newsmodulebootstrap.NewsFeedStageOutputRegistryVersion`。
+
+
+### 2026-12-02 News Search MariaDB 测试常量引用补正
+
+- CI 继续发现 `news_search_stage_mariadb_integration_test.go` 的 Workflow Template 仍引用旧 helper 常量；已改用 News Bootstrap 的 `newsmodulebootstrap.NewsSearchStageOutputRegistryVersion`。

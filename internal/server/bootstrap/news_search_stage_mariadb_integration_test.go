@@ -243,7 +243,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
 		Ref: newsSearchIntegrationTemplateRef, Version: "1.0.0",
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
-		OutputRegistryVersion: newsSearchStageOutputRegistryVersion,
+		OutputRegistryVersion: newsmodulebootstrap.NewsSearchStageOutputRegistryVersion,
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
 			Code: newsstage.SearchCandidatesStageCode, Required: true, Dependencies: []string{},
@@ -958,7 +958,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	if payloadResource.Kind != "payload" || qualityResource.Kind != "quality_summary" ||
 		payloadResource.StageCode != newsstage.SearchCandidatesStageCode ||
-		payloadResource.RegistryVersion != newsSearchStageOutputRegistryVersion ||
+		payloadResource.RegistryVersion != newsmodulebootstrap.NewsSearchStageOutputRegistryVersion ||
 		payloadResource.OutputType != newsstage.SearchCandidatesOutputType ||
 		payloadResource.SchemaVersion != newsstage.SearchCandidatesSchemaVersion {
 		t.Fatalf("Stage Output 资源元数据不符合冻结注册项: payload=%+v quality=%+v", payloadResource, qualityResource)
