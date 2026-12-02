@@ -18,7 +18,7 @@ import (
 	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
@@ -408,7 +408,7 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 		quantAssociationTestRunRef,
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
 	)}
-	outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowapplication.StageOutputResource{
+	outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowbootstrap.StageOutputResource{
 		quantstage.FactorStageCode: {Content: payload},
 	}}
 	verifier := quantResultAssociationVerifier{runs: runs, outputs: outputs}
