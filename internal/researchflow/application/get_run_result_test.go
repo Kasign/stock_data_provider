@@ -72,7 +72,7 @@ func TestGetRunResultReturnsAuthorizedPersistedReport(t *testing.T) {
 }
 
 func TestGetRunResultRejectsUnauthorizedCallerBeforeStorage(t *testing.T) {
-	runs := &runReaderStub{result: terminalRunWithResultRef()}
+	runs := &runResultRunReaderStub{result: terminalRunWithResultRef()}
 	results := &runResultReaderStub{result: validRunResultReadRecord()}
 	service, err := NewGetRunResultService(getRunIdentityStub{caller: "owner"}, &getRunAuthorizerStub{err: ErrRunAccessDenied}, runs, results)
 	if err != nil {
@@ -110,7 +110,7 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			runs := &runReaderStub{result: terminalRunWithResultRef()}
+			runs := &runResultRunReaderStub{result: terminalRunWithResultRef()}
 			record := validRunResultReadRecord()
 			mutate(&record)
 			results := &runResultReaderStub{result: record}
