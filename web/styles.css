@@ -206,7 +206,7 @@ h1 { margin: 0; color: var(--text-heading); font-size: clamp(24px, 2.4vw, 31px);
 .search-intro { min-width: 125px; }
 .panel-kicker { margin-bottom: 5px; color: #e1e9ef; font-size: var(--font-size-secondary); font-weight: 650; }
 .panel-muted { color: var(--text-dim); font-size: 12px; }
-.query-form { display: flex; flex: 1; align-items: flex-end; gap: 11px; min-width: 280px; }
+.query-form { display: flex; flex: 1; flex-wrap: wrap; align-items: flex-end; gap: 11px; min-width: 280px; }
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #93a7b9; font-size: 12px; }
 .field > span { line-height: 1.2; }
  .field input, .field select, .field textarea {
@@ -225,7 +225,7 @@ h1 { margin: 0; color: var(--text-heading); font-size: clamp(24px, 2.4vw, 31px);
 .recent-runs-search input::placeholder, .watchlist-name-input::placeholder { color: var(--text-dim); }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
 .field select { appearance: auto; cursor: pointer; }
-.symbol-field { flex: 1 1 175px; }
+.symbol-field { flex: 1 1 240px; min-width: 220px; }
 .query-form .field:not(.symbol-field) { flex: 0 0 120px; }
 .button {
    display: inline-flex;
@@ -374,7 +374,8 @@ tbody tr:hover { background: rgba(79, 112, 135, .06); }
    font-size: 12px;
    line-height: 1.65;
 }
-.inline-callout strong { color: #ebc17a; }
+.inline-callout strong { flex: 0 0 auto; white-space: nowrap; color: #ebc17a; }
+.inline-callout span { flex: 1 1 auto; min-width: 0; }
 .task-symbol-toolbar { display: flex; align-items: flex-start; gap: 12px; margin: -7px 0 14px; }
 .task-symbol-toolbar .button { flex: 0 0 auto; }
 .task-symbol-toolbar .field-hint { flex: 1; min-width: 0; margin: 0; }
@@ -5361,6 +5362,7 @@ h1 { font-size: var(--type-display); font-weight: 650; letter-spacing: -.6px; li
   cursor: default;
 }
 .learn-category-list li:hover { background: var(--surface-hover); color: var(--text); }
+.learn-category-list li.is-active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .learn-search-row { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 16px; }
 .learn-search-row .field { flex: 1 1 auto; }
 .learn-progress-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 16px; padding: 0; list-style: none; color: var(--text-soft); font-size: var(--type-label); }
@@ -5464,3 +5466,6 @@ tbody tr:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 
 /* 横向面板内的旧页面容器：保留原有的分段间距，不再参与一级视图显隐。 */
 .subview-body { display: grid; gap: 12px; min-width: 0; }
+
+/* 查询按钮在换行后靠右收口，避免第二行只剩两个按钮悬在左侧。 */
+.query-button { margin-left: auto; }
