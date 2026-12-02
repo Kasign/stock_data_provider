@@ -5,8 +5,6 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
-	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,10 +17,12 @@ import (
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	"example.com/stock-analysis-flow/internal/platform/config"
-	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
+	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
@@ -38,7 +38,6 @@ import (
 	runtime "example.com/stock-analysis-flow/internal/server/runtime"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
-
 // Run loads process configuration, assembles the currently supported runtime,
 // and serves until the parent context is canceled or the HTTP server exits.
 func Run(ctx context.Context) (runErr error) {
