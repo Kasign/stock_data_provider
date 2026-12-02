@@ -162,7 +162,7 @@ func TestMariaDBExpiredDeadlineRejectsUserCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Run.Status != domain.RunCreated || loaded.Run.TerminationReason != "deadline_exceeded" ||
+	if loaded.Run.Status != string(domain.RunCreated) || loaded.Run.TerminationReason == nil || *loaded.Run.TerminationReason != "deadline_exceeded" ||
 		loaded.Run.Version != 2 {
 		t.Fatalf("expired Run state=%#v; want created/deadline_exceeded/v2", loaded.Run)
 	}
@@ -222,7 +222,7 @@ func TestMariaDBExpiredDeadlineYieldsToCompletedStages(t *testing.T) {
 		t.Fatalf("normal FinalizeRun finalized=%v err=%v; completed work must retain normal aggregation", finalized, err)
 	}
 	loaded, err := repo.GetRun(ctx, runRef)
-	if err != nil || loaded.Run.Status != domain.RunSucceeded || loaded.Run.TerminationReason != "" {
+	if err != nil || loaded.Run.Status != string(domain.RunSucceeded) || loaded.Run.TerminationReason != nil {
 		t.Fatalf("completed Run final state=%#v err=%v", loaded.Run, err)
 	}
 }
@@ -298,9 +298,9 @@ func TestMariaDBDeadlineExpirationWinsAgainstStaleSchedulerStageCAS(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loadedRun.Run.TerminationReason != "deadline_exceeded" || loadedRun.Run.Version != 2 {
+	if loadedRun.Run.TerminationReason == nil || *loadedRun.Run.TerminationReason != "deadline_exceeded" || loadedRun.Run.Version != 2 {
 		t.Fatalf("Run termination=%q version=%d; want deadline_exceeded/v2",
-			loadedRun.Run.TerminationReason, loadedRun.Run.Version)
+			*loadedRun.Run.TerminationReason, loadedRun.Run.Version)
 	}
 	loadedStage, err := repo.GetStage(ctx, stageRef)
 	if err != nil {
@@ -437,7 +437,7 @@ func TestMariaDBCancellationConfirmationAndLeaseFencingHaveSingleWinner(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loadedRun.Run.Status != domain.RunCancelling || loadedRun.Run.TerminationReason != "user_cancelled" {
+	if loadedRun.Run.Status != string(domain.RunCancelling) || loadedRun.Run.TerminationReason == nil || *loadedRun.Run.TerminationReason != "user_cancelled" {
 		t.Fatalf("Run cancellation state changed during Attempt race: %#v", loadedRun.Run)
 	}
 }
