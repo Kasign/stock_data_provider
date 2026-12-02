@@ -12,8 +12,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+		quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -170,7 +169,7 @@ func newResearchflowComposition(
 		quantResultRepository = quantRepository
 	}
 	var quantResultReader *researchflowQuantResultReader
-	var quantResultsForRun *quantcontract.GetResultsForRun
+	var quantResultsForRun quantResultsForRunUseCase
 	if quantResultRepository != nil {
 		associationVerifier, associationErr := quantbootstrap.NewResultAssociationVerifier(
 			quantRunStageReaderAdapter{runs: runRepository},

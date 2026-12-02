@@ -27,7 +27,7 @@ func newResearchflowRuntimeComponent(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if composition == nil || composition.runRepository == nil || composition.newsCapabilities == nil ||
+	if composition == nil || composition.runRepository == nil || composition.runtimeStore == nil || composition.newsCapabilities == nil ||
 		composition.clock == nil || composition.ids == nil || composition.stageExecutor == nil ||
 		composition.outputRegistries == nil || !capacity.Configured || capacity.MaxWorkers <= 0 || localWorkers <= 0 {
 		return nil, errors.New("Researchflow Runtime composition or capacity is invalid")
@@ -58,7 +58,7 @@ func newResearchflowRuntimeComponent(
 	return researchflowbootstrap.NewRuntime(
 		ctx,
 		researchflowbootstrap.RuntimeDependencies{
-			Store: composition.runRepository, Clock: composition.clock, IDs: composition.ids,
+			Store: composition.runtimeStore, Clock: composition.clock, IDs: composition.ids,
 			Executor: executor, OutputRegistries: composition.outputRegistries,
 		},
 		researchflowbootstrap.RuntimeConfig{

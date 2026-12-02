@@ -10,12 +10,18 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-// PersistenceStore exposes only Researchflow Application ports backed by the module-owned SQL repository.
-type PersistenceStore interface {
-	RuntimeStore
+// OwnerStore is the minimum persistence view required by authenticated Run use cases.
+type OwnerStore interface {
 	application.RunRepository
+	application.RunReader
 	application.RunAccessAuthorizer
 	application.RunCancellationStore
+}
+
+// persistenceStore is the private SQL repository composition. It is never exposed to Root.
+type persistenceStore interface {
+	RuntimeStore
+	OwnerStore
 	application.StageOutputResourceReader
 	application.AttemptReader
 	application.OutboxStore
@@ -33,13 +39,13 @@ type PersistenceConfig struct {
 }
 
 type Persistence struct {
-	runs              PersistenceStore
+	runs              persistenceStore
 	templates         TemplatePublisher
 	clock             application.DatabaseClock
 	stageOutputReader application.StageOutputAssociationReader
 }
 
-var _ PersistenceStore = (*storage.MySQLRunRepository)(nil)
+var _ persistenceStore = (*storage.MySQLRunRepository)(nil)
 
 func NewPersistence(db *sql.DB, config PersistenceConfig) (*Persistence, error) {
 	if db == nil {
@@ -73,7 +79,21 @@ func NewPersistence(db *sql.DB, config PersistenceConfig) (*Persistence, error) 
 	}, nil
 }
 
-func (p *Persistence) RunStore() PersistenceStore {
+func (p *Persistence) RuntimeStore() RuntimeStore {
+	if p == nil {
+		return nil
+	}
+	return p.runs
+}
+
+func (p *Persistence) OwnerStore() OwnerStore {
+	if p == nil {
+		return nil
+	}
+	return p.runs
+}
+
+func (p *Persistence) OutboxStore() application.OutboxStore {
 	if p == nil {
 		return nil
 	}

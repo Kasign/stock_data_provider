@@ -21,7 +21,7 @@ type OwnerServicesDependencies struct {
 	Applicability    template.ApplicabilityEvaluator
 	Gates            template.HardRiskGateRegistry
 	ResourcePolicies application.ResourcePolicyResolver
-	Store            PersistenceStore
+	Store            OwnerStore
 }
 
 type OwnerServices struct {
