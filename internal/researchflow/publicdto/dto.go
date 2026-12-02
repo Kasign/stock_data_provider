@@ -121,8 +121,8 @@ func RunAggregateFromDomain(run domain.Run, stages []domain.Stage) RunAggregate 
 func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
 	out := RunAggregate{
 		SchemaVersion: RunAggregateSchemaVersion,
-		Run: RunFromApplication(value.Run),
-		Stages: make([]Stage, 0, len(value.Stages)),
+		Run:           RunFromApplication(value.Run),
+		Stages:        make([]Stage, 0, len(value.Stages)),
 		ResultSummary: ResultSummaryFromApplication(value.ResultSummary),
 	}
 	for _, stage := range value.Stages {
@@ -137,9 +137,9 @@ func RunFromApplication(value application.RunSnapshot) Run {
 		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
 		TemplateRef: value.TemplateRef, TemplateVersion: value.TemplateVersion,
 		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
-		ResultSummaryRef: cloneStringPointer(value.ResultSummaryRef),
+		ResultSummaryRef:     cloneStringPointer(value.ResultSummaryRef),
 		OriginatingRequestID: cloneStringPointer(value.OriginatingRequestID),
-		CorrelationID: value.CorrelationID, TerminationReason: cloneStringPointer(value.TerminationReason),
+		CorrelationID:        value.CorrelationID, TerminationReason: cloneStringPointer(value.TerminationReason),
 		CreatedAt: value.CreatedAt.UTC(), StartedAt: cloneTimePointer(value.StartedAt),
 		FinishedAt: cloneTimePointer(value.FinishedAt),
 	}
@@ -162,14 +162,14 @@ func ResultSummaryFromApplication(value *application.ResultSummarySnapshot) *Res
 		return nil
 	}
 	out := &ResultSummary{
-		StageOutcomes: make(map[string]string, len(value.StageOutcomes)),
-		ExcludedStages: make([]ExcludedStage, 0, len(value.ExcludedStages)),
-		MissingStageCodes: cloneStrings(value.MissingStageCodes),
+		StageOutcomes:      make(map[string]string, len(value.StageOutcomes)),
+		ExcludedStages:     make([]ExcludedStage, 0, len(value.ExcludedStages)),
+		MissingStageCodes:  cloneStrings(value.MissingStageCodes),
 		DegradedStageCodes: cloneStrings(value.DegradedStageCodes),
-		BlockedStageCodes: cloneStrings(value.BlockedStageCodes),
-		ReasonCodes: cloneStrings(value.ReasonCodes), Coverage: value.Coverage,
-		QualityStatus: value.QualityStatus,
-		RiskGateDecisions: make(map[string]string, len(value.RiskGateDecisions)),
+		BlockedStageCodes:  cloneStrings(value.BlockedStageCodes),
+		ReasonCodes:        cloneStrings(value.ReasonCodes), Coverage: value.Coverage,
+		QualityStatus:       value.QualityStatus,
+		RiskGateDecisions:   make(map[string]string, len(value.RiskGateDecisions)),
 		ActionabilityStatus: value.ActionabilityStatus,
 	}
 	for code, status := range value.StageOutcomes {
