@@ -210,7 +210,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	replayRecord := makeRecord("capacity-replay-run-"+suffix, "capacity-replay-stage-"+suffix)
 	replayRecord.Scope = capacityRecord.Scope
 	replay, err := limitedQueueRepository.CreateRunAtomic(ctx, replayRecord)
-	if err != nil || !replay.Replayed || replay.Run.Ref != capacityRecord.Run.Ref {
+	if err != nil || !replay.Replayed || replay.Run.RunRef != capacityRecord.Run.Ref {
 		t.Fatalf("idempotent replay at full queue capacity result=%#v err=%v", replay, err)
 	}
 	overflowRecord := makeRecord("capacity-overflow-run-"+suffix, "capacity-overflow-stage-"+suffix)
@@ -267,9 +267,9 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 			replayed++
 		}
 		if winningRunRef == "" {
-			winningRunRef = item.result.Run.Ref
-		} else if item.result.Run.Ref != winningRunRef {
-			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.Ref)
+			winningRunRef = item.result.Run.RunRef
+		} else if item.result.Run.RunRef != winningRunRef {
+			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.RunRef)
 		}
 	}
 	if replayed != 1 {
@@ -292,8 +292,8 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if err := repository.AuthorizeRunCancellation(ctx, "another-caller", winningRunRef); !errors.Is(err, application.ErrRunAccessDenied) {
 		t.Fatalf("another caller cancellation authorization error=%v, want ErrRunAccessDenied", err)
 	}
-	if loadedRun.Run.Ref != winningRunRef || len(loadedRun.Stages) != 1 {
-		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.Ref, len(loadedRun.Stages))
+	if loadedRun.Run.RunRef != winningRunRef || len(loadedRun.Stages) != 1 {
+		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.RunRef, len(loadedRun.Stages))
 	}
 	nextRun := loadedRun.Run
 	nextRun.Version++
@@ -339,7 +339,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 		t.Fatalf("Run CAS termination_reason mutation updated=%v err=%v; want rejection", updated, err)
 	}
 
-	stageRef := loadedRun.Stages[0].Ref
+	stageRef := loadedRun.Stages[0].StageRef
 	loadedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("GetStage: %v", err)
@@ -537,7 +537,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		t.Fatalf("LoadStageExecutionSnapshot: %v", err)
 	}
 	if snapshot.AuthenticatedCallerRef != "researchflow-worker-integration-test" ||
-		snapshot.Run.Ref != runRef || snapshot.Run.Status != domain.RunRunning ||
+		snapshot.Run.RunRef != runRef || snapshot.Run.Status != string(domain.RunRunning) ||
 		snapshot.Stage.Ref != stageRef || snapshot.Stage.Status != domain.StageRunning ||
 		snapshot.Stage.AttemptNo != attempt.Number ||
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
