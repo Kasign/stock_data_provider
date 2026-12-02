@@ -95,7 +95,7 @@ func TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun(t *testing.
 	}
 
 	// 同一 Run 下两个 succeeded Stage 各自携带 Stage Output 与 Quality ref。
-	runStages := []researchflowdomain.Stage{
+	runStages := []researchflowapplication.StageSnapshot{
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.RiskStageCode, string(researchflowdomain.StageSucceeded)),
 	}
