@@ -37,7 +37,6 @@ type (
 	StageSnapshot    = application.StageSnapshot
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
-	StageOutputRegistryResolver = application.StageOutputRegistryResolver
 )
 
 // 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。

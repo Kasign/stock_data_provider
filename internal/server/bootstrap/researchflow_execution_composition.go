@@ -31,12 +31,10 @@ type researchflowComposition struct {
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
 	runRepository      researchflowbootstrap.OwnerStore
-	runtimeStore       researchflowbootstrap.RuntimeStore
 	outboxStore        researchflowbootstrap.OutboxStore
 	persistence        *researchflowbootstrap.Persistence
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
-	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
 	moduleCapabilities []stageport.ModuleCapabilities
 	clock              researchflowbootstrap.DatabaseClock
 	ids                researchflowbootstrap.IDGenerator
@@ -140,7 +138,6 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
 	}
-	outputRegistries := workflowSet.OutputRegistries()
 	policyResolver := modulePolicies.Resolver()
 
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
@@ -151,7 +148,6 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
 	runRepository := persistence.OwnerStore()
-	runtimeStore := persistence.RuntimeStore()
 	outboxStore := persistence.OutboxStore()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
@@ -215,10 +211,10 @@ func newResearchflowComposition(
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
-		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
+		runRepository: runRepository, outboxStore: outboxStore,
 		persistence: persistence, workflowSet: workflowSet,
 		resourcePolicies: policyResolver,
-		outputRegistries: outputRegistries, moduleCapabilities: declarations,
+		moduleCapabilities: declarations,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
 	}, nil

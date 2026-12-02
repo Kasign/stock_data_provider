@@ -52,7 +52,6 @@ func TestNewPersistenceRejectsMissingCapacity(t *testing.T) {
 
 func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
-		RuntimeStore() RuntimeStore
 		OwnerStore() OwnerStore
 		OutboxStore() application.OutboxStore
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
@@ -63,7 +62,6 @@ func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 
 func TestPersistenceNilReceiverReturnsNilViews(t *testing.T) {
 	var persistence *Persistence
-	if persistence.RuntimeStore() != nil ||
 		persistence.OwnerStore() != nil ||
 		persistence.OutboxStore() != nil ||
 		persistence.PublishWorkflowSet(context.Background(), nil) == nil ||

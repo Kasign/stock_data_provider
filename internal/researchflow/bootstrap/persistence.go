@@ -20,7 +20,7 @@ type OwnerStore interface {
 
 // persistenceStore is the private SQL repository composition. It is never exposed to Root.
 type persistenceStore interface {
-	RuntimeStore
+	runtimeStore
 	OwnerStore
 	application.StageOutputResourceReader
 	application.AttemptReader
@@ -78,13 +78,6 @@ func NewPersistence(db *sql.DB, config PersistenceConfig) (*Persistence, error) 
 	return &Persistence{
 		runs: runs, templates: templates, clock: clock, stageOutputReader: stageOutputReader,
 	}, nil
-}
-
-func (p *Persistence) RuntimeStore() RuntimeStore {
-	if p == nil {
-		return nil
-	}
-	return p.runs
 }
 
 func (p *Persistence) OwnerStore() OwnerStore {

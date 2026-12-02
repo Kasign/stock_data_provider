@@ -12,8 +12,8 @@ import (
 	application "example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
-// RuntimeStore is the persistence port set required by the Researchflow execution lifecycle.
-type RuntimeStore interface {
+// runtimeStore is the private persistence port set required by the execution lifecycle.
+type runtimeStore interface {
 	application.WorkerStore
 	application.RunReader
 	application.DomainRunReader
@@ -30,11 +30,11 @@ type RuntimeStore interface {
 }
 
 type RuntimeDependencies struct {
-	Store            RuntimeStore
-	Clock            application.DatabaseClock
-	IDs              application.IDGenerator
-	Executor         *ModuleStageExecutor
-	OutputRegistries application.StageOutputRegistryResolver
+	Persistence *Persistence
+	WorkflowSet *ModuleWorkflowSet
+	Clock       application.DatabaseClock
+	IDs         application.IDGenerator
+	Executor    *ModuleStageExecutor
 }
 
 type RuntimeConfig struct {
@@ -78,8 +78,10 @@ type Runtime struct {
 }
 
 func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config RuntimeConfig) (*Runtime, error) {
-	if ctx == nil || dependencies.Store == nil || dependencies.Clock == nil || dependencies.IDs == nil ||
-		dependencies.Executor == nil || dependencies.Executor.executor == nil || dependencies.OutputRegistries == nil ||
+	if ctx == nil || dependencies.Persistence == nil || dependencies.Persistence.runs == nil ||
+		dependencies.WorkflowSet == nil || dependencies.WorkflowSet.outputRegistries == nil ||
+		dependencies.Clock == nil || dependencies.IDs == nil ||
+		dependencies.Executor == nil || dependencies.Executor.executor == nil ||
 		config.MaxWorkers <= 0 || config.LocalWorkers <= 0 || config.MaxReplans <= 0 ||
 		config.BatchSize <= 0 || config.BatchSize > 1000 ||
 		config.LeaseDuration <= 0 || config.HeartbeatInterval <= 0 ||
@@ -92,7 +94,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, fmt.Errorf("generate process-unique Researchflow Worker ID: %w", err)
 	}
 	worker, err := application.NewWorkerWithStageOutputRegistryResolver(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		dependencies.Executor.executor,
 		dependencies.Clock,
 		application.WorkerConfig{
@@ -101,7 +103,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 			HeartbeatInterval: config.HeartbeatInterval,
 			MaxParallel:       config.MaxWorkers,
 		},
-		dependencies.OutputRegistries,
+		dependencies.WorkflowSet.outputRegistries,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Worker: %w", err)
@@ -115,8 +117,8 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 	}
 
 	scheduler, err := application.NewScheduler(
-		dependencies.Store,
-		dependencies.Store,
+		dependencies.Persistence.runs,
+		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
 		nil,
@@ -126,32 +128,32 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Scheduler: %w", err)
 	}
-	schedulerCandidates, err := application.NewSchedulerCandidateScanner(dependencies.Store, config.BatchSize)
+	schedulerCandidates, err := application.NewSchedulerCandidateScanner(dependencies.Persistence.runs, config.BatchSize)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Scheduler Candidate Scanner: %w", err)
 	}
-	expiredAttempts, err := application.NewExpiredAttemptScanner(dependencies.Store, config.BatchSize)
+	expiredAttempts, err := application.NewExpiredAttemptScanner(dependencies.Persistence.runs, config.BatchSize)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Expired Attempt Scanner: %w", err)
 	}
 	deadlines, err := application.NewDeadlineScanner(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		application.DeadlineScanConfig{BatchSize: config.BatchSize},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Deadline Scanner: %w", err)
 	}
-	cancellations, err := application.NewCancellationRecoveryScanner(dependencies.Store, config.BatchSize)
+	cancellations, err := application.NewCancellationRecoveryScanner(dependencies.Persistence.runs, config.BatchSize)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Cancellation Recovery Scanner: %w", err)
 	}
-	finalizationCandidates, err := application.NewRunFinalizationCandidateScanner(dependencies.Store, config.BatchSize)
+	finalizationCandidates, err := application.NewRunFinalizationCandidateScanner(dependencies.Persistence.runs, config.BatchSize)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Finalization Candidate Scanner: %w", err)
 	}
 
 	normalFinalizer, err := application.NewRunFinalizer(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
 		nil,
@@ -161,7 +163,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, fmt.Errorf("create Researchflow Run Finalizer: %w", err)
 	}
 	deadlineFinalizer, err := application.NewDeadlineFinalizer(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
 		application.DeadlineFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
@@ -170,7 +172,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, fmt.Errorf("create Researchflow Deadline Finalizer: %w", err)
 	}
 	cancellationFinalizer, err := application.NewCancellationFinalizer(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
 		application.CancellationFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
@@ -179,7 +181,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, fmt.Errorf("create Researchflow Cancellation Finalizer: %w", err)
 	}
 	finalizer, err := application.NewRunFinalizationCoordinator(
-		dependencies.Store,
+		dependencies.Persistence.runs,
 		normalFinalizer,
 		deadlineFinalizer,
 		cancellationFinalizer,

@@ -22,14 +22,6 @@ type ModuleWorkflowSet struct {
 	applicability    template.ApplicabilityEvaluator
 }
 
-// OutputRegistries exposes only the Researchflow Application resolver required by Runtime.
-func (s *ModuleWorkflowSet) OutputRegistries() application.StageOutputRegistryResolver {
-	if s == nil {
-		return nil
-	}
-	return s.outputRegistries
-}
-
 type WorkflowTemplateSummary struct {
 	Ref                   string
 	Version               string
