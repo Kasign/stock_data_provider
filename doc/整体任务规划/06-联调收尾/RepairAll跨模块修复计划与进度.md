@@ -1188,3 +1188,14 @@
 - 当前仍需处理：Quant Factor/Trend/Risk/SMA20 单模板冻结断言和 quant.research 合并模板/Registry 断言的归属；需将 Researchflow 模板规则测试归入 Researchflow Bootstrap，保留 Server 的能力集合进入 Root、Dispatcher 路由和跨模块真实调用测试。Server alias 文件需在生产与测试引用全部消失后再评估删除。
 - 最新 HEAD `8137066` 的 Required checks、Go test suite、Integration CI 已触发，当前均在运行/排队；不能标记通过。之前 SHA 的失败需与最新 SHA 结果区分。
 - ARCH-001/002/004/005 继续保持开放，测试迁移和单次 CI 通过均不自动关闭架构问题。
+
+
+### 2026-12-02 Researchflow 模板契约测试补强与最新状态
+
+- 当前分支：`repair_all`；本节记录 HEAD：`2175b18d371ac9d66ac995d4cb5794984800eef3`。
+- 参数 Schema/Applicability 测试迁移已完成：Quant Factor、Trend、Risk 三项测试函数迁入 Researchflow Bootstrap，旧 Server 对应测试函数已移除，保留非法参数拒绝、Schema fingerprint、Golden/文档一致性和未知 Applicability 版本拒绝断言。
+- Researchflow Bootstrap 新增 Quant 模板冻结契约测试，直接以模块能力声明构造 WorkflowSet，并验证 SMA20/Factor/Trend/Risk 单 Stage 模板及 quant.research 合并模板的身份、参数 Schema、Output Registry 版本、Stage Code、Applicability、Retry、Propagation 和 Risk Gate 属性。既有 Server 模板测试尚未全部迁出，后续仍需按断言粒度拆分 Root 装配测试与 Researchflow 规则测试。
+- 中间 SHA 曾因迁移测试的 gofmt 格式失败；已按 CI diff 修正 Schema 测试格式、Server 测试多余空行及 WorkflowSet 测试结构字段对齐。上述中间 SHA 的失败不能视为最新 HEAD 的最终结论。
+- 最新 HEAD `2175b18` 的 Required checks、Go test suite、Integration CI 已重新触发，尚未取得最终结果；不得提前标记通过。
+- 当前累计迁移 34 项测试函数：31 项 News/Quant Stage 行为测试，3 项 Quant 参数 Schema/Applicability 契约测试。新增的 WorkflowSet 模板契约测试归 Researchflow Bootstrap。
+- ARCH-001/002/004/005 仍保持开放。下一步继续迁移 Server 残留模板/Registry 测试，审查 `researchflow_template_prerequisites.go`、Quant 模板辅助层和 Persistence Facade 的真实生产引用，再执行最终全仓验收。
