@@ -21,6 +21,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	"example.com/stock-analysis-flow/internal/platform/config"
+	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
@@ -346,6 +347,13 @@ func (a notificationReceiverAdapter) Receive(ctx context.Context, raw []byte) er
 	return err
 }
 
+// notificationPayloadSchemas collects producer-owned event schemas at the composition root.
+func notificationPayloadSchemas() []eventcontract.PayloadSchema {
+	payloadSchemas := researchflowbootstrap.NotificationPayloadSchemas()
+	payloadSchemas = append(payloadSchemas, quantbootstrap.NotificationPayloadSchemas()...)
+	return append(payloadSchemas, researchbootstrap.NotificationPayloadSchemas()...)
+}
+
 // newNotificationEventReceiver constructs Notification's validated Inbox acceptance path.
 // Both Research and Researchflow relays share this stateless receiver over the same
 // module-owned Inbox and FanoutWorkItem repositories.
@@ -353,11 +361,8 @@ func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverc
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Notification EventReceiver")
 	}
-	payloadSchemas := researchflowbootstrap.NotificationPayloadSchemas()
-	payloadSchemas = append(payloadSchemas, quantbootstrap.NotificationPayloadSchemas()...)
-	payloadSchemas = append(payloadSchemas, researchbootstrap.NotificationPayloadSchemas()...)
 	receiver, err := notificationbootstrap.NewEventReceiver(
-		shared.DB, os.DirFS("doc/notification/schema"), cfg.EventLimits, payloadSchemas, platformtime.SystemClock{},
+		shared.DB, os.DirFS("doc/notification/schema"), cfg.EventLimits, notificationPayloadSchemas(), platformtime.SystemClock{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Notification EventReceiver 失败: %w", err)
