@@ -167,7 +167,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		if err != nil {
 			t.Fatalf("创建双 Worker 真实 Tavily Run %d 失败: %v", index+1, err)
 		}
-		runRefs = append(runRefs, created.Run.Ref)
+		runRefs = append(runRefs, created.Run.RunRef)
 	}
 
 	values := map[string]string{
@@ -272,21 +272,21 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 			if err != nil {
 				t.Fatalf("读取双 Worker Researchflow Run 失败: %v", err)
 			}
-			if !loaded.Run.Status.Terminal() {
+			if loaded.Run.Status != string(researchflowdomain.RunSucceeded) && loaded.Run.Status != string(researchflowdomain.RunPartial) && loaded.Run.Status != string(researchflowdomain.RunFailed) && loaded.Run.Status != string(researchflowdomain.RunCancelled) {
 				allTerminal = false
 				continue
 			}
-			if loaded.Run.Status != researchflowdomain.RunSucceeded || loaded.Run.ResultSummaryRef == nil ||
-				loaded.Run.ResultSummary == nil || len(loaded.Stages) != 1 {
+			if loaded.Run.Status != string(researchflowdomain.RunSucceeded) || loaded.Run.ResultSummaryRef == nil ||
+				loaded.ResultSummary == nil || len(loaded.Stages) != 1 {
 				t.Fatalf("双 Worker Run 未成功完成或 ResultSummary 不完整: status=%s summary_ref=%t summary=%t stages=%d",
-					loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.Run.ResultSummary != nil, len(loaded.Stages))
+					loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.ResultSummary != nil, len(loaded.Stages))
 			}
 			stage := loaded.Stages[0]
-			if stage.Code != newsstage.SearchCandidatesStageCode || stage.Status != researchflowdomain.StageSucceeded ||
-				stage.AttemptNo != 1 || stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
+			if stage.StageCode != newsstage.SearchCandidatesStageCode || stage.Status != string(researchflowdomain.StageSucceeded) ||
+				stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 				len(stage.DiagnosticRefs) != 0 || len(stage.ReasonCodes) != 0 {
-				t.Fatalf("双 Worker Stage 终态不正确: status=%s attempts=%d output=%t quality=%t diagnostics=%d reasons=%v",
-					stage.Status, stage.AttemptNo, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
+				t.Fatalf("双 Worker Stage 终态不正确: status=%s output=%t quality=%t diagnostics=%d reasons=%v",
+					stage.Status, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
 					len(stage.DiagnosticRefs), stage.ReasonCodes)
 			}
 
