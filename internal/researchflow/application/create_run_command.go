@@ -20,12 +20,12 @@ type CreateRunCommand struct {
 
 func (command CreateRunCommand) domainCommand() domain.CreateRunCommand {
 	return domain.CreateRunCommand{
-		SchemaVersion: command.SchemaVersion,
-		IdempotencyKey: command.IdempotencyKey,
-		TemplateRef: command.TemplateRef,
-		TemplateVersion: command.TemplateVersion,
+		SchemaVersion:     command.SchemaVersion,
+		IdempotencyKey:    command.IdempotencyKey,
+		TemplateRef:       command.TemplateRef,
+		TemplateVersion:   command.TemplateVersion,
 		InputSnapshotRefs: append([]string(nil), command.InputSnapshotRefs...),
-		Parameters: append(json.RawMessage(nil), command.Parameters...),
+		Parameters:        append(json.RawMessage(nil), command.Parameters...),
 	}
 }
 
