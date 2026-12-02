@@ -1236,3 +1236,10 @@
 - `AdaptStagePortExecutor`、`ResourcePolicySnapshotToPort`、`BuildStageOutputRegistry`、`ParameterSchemaStore`、`ResourcePolicySnapshot` 仍被 Server 的测试辅助代码引用，暂不删除。该测试辅助代码是独立的测试归属债务，不属于生产 Root 装配。
 - 另发现 Server 包仍有 News/Quant test-only Stage Composition/Executor helper；`news_search_stage_test.go` 与 `news_search_stage_mariadb_integration_test.go` 仍调用旧 News 测试组合辅助。需继续区分模块行为测试与真正 Root/跨模块集成测试，不能因 49 项测试迁移完成就认定 Server 测试辅助全部清零。
 - 本轮修改范围：Researchflow Bootstrap API、Server Runtime import alias、两个 Server test helper 的重复类型名、主控/台账/专项计划和 Server/Researchflow 模块卡点。针对性 Go 测试与 CI 需在本组代码改动完成后统一执行；提交前未把旧 SHA CI 结果冒充新 SHA 结果。
+
+
+### 2026-12-02 AUDIT-002 API 清理后的内部调用修正
+
+- 新 SHA `b6186415df3c69298bae7cb54833ac57db965785` 的首次 CI 发现：Bootstrap API 中删除的 `StageExecutorRegistration`、`NewStageExecutorDispatcher`、`NewStageOutputRegistrySet` 还被 Bootstrap 包自身的 `module_capabilities.go` / `module_workflows.go` 使用。该调用方不是跨模块消费者，但删除导出前未将内部调用改为直接依赖权威 Owner 包，属于本轮审计遗漏。
+- 已将 Module Capabilities 内部调用改为 `application.StageExecutorRegistration` 与 `execution.NewStageExecutorDispatcher`；WorkflowSet 内部调用改为 `application.NewStageOutputRegistrySet`，并在调用处显式转换 Port slice。公开 Bootstrap façade 不再承担本模块内部转发。
+- 首次 CI 同时指出 `api.go` 注释缩进/空行不符合 gofmt，已修正。首次 CI 的失败 SHA 不作为验收结果；修复提交后重新运行完整检查。

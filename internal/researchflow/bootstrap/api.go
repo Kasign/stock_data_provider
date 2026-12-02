@@ -37,7 +37,7 @@ type (
 	OutboxDispatcherConfig = application.OutboxDispatcherConfig
 	OutboxDispatchResult   = application.OutboxDispatchResult
 
-		// Transitional Domain model aliases returned by current Application use cases.
+	// Transitional Domain model aliases returned by current Application use cases.
 	// Server serializes through publicdto, but GetRun/CreateRun/CancelRun still expose
 	// Domain Run/Stage models through CreateRunResult. Replace these with a stable
 	// Application read model before removing the Domain aliases.
@@ -78,7 +78,6 @@ var (
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
 	ErrInvalidCommand             = domain.ErrInvalidCommand
 )
-
 
 // Stage Port 适配与 Registry 构建的公开入口（转发到 application 权威实现）。
 func AdaptStagePortExecutor(next stageport.Executor) StageExecutor {

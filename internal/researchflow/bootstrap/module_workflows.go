@@ -189,7 +189,11 @@ func BuildModuleWorkflowSet(
 		}
 	}
 
-	registrySet, err := NewStageOutputRegistrySet(registries...)
+	registryPorts := make([]application.StageOutputRegistry, 0, len(registries))
+	for _, registry := range registries {
+		registryPorts = append(registryPorts, registry)
+	}
+	registrySet, err := application.NewStageOutputRegistrySet(registryPorts...)
 	if err != nil {
 		return nil, fmt.Errorf("build immutable module Output Registry set: %w", err)
 	}

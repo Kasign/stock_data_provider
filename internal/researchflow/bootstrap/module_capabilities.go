@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -71,10 +72,10 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, err
 	}
-	registrations := make([]StageExecutorRegistration, 0)
+	registrations := make([]application.StageExecutorRegistration, 0)
 	for _, declaration := range declarations {
 		for _, capability := range declaration.Stages {
-			registrations = append(registrations, StageExecutorRegistration{
+			registrations = append(registrations, application.StageExecutorRegistration{
 				StageCode: capability.Registration.StageCode,
 				Executor:  AdaptStagePortExecutor(capability.Registration.Executor),
 			})
@@ -83,7 +84,7 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 	if len(registrations) == 0 {
 		return nil, errors.New("Researchflow module capability declarations contain no Stage Executors")
 	}
-	dispatcher, err := NewStageExecutorDispatcher(registrations...)
+	dispatcher, err := execution.NewStageExecutorDispatcher(registrations...)
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module Stage Executor dispatcher: %w", err)
 	}
