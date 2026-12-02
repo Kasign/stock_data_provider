@@ -152,8 +152,8 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	if stage.StageCode != newsstage.SearchCandidatesStageCode || stage.Status != string(researchflowdomain.StageSucceeded) ||
 		stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 		len(stage.DiagnosticRefs) != 0 || len(stage.ReasonCodes) != 0 {
-		t.Fatalf("真实 Tavily Stage 状态、Attempt 或诊断引用不符合预期: code=%s status=%s attempts=%d output=%t quality=%t diagnostics=%d reasons=%v",
-			stage.Code, stage.Status, 0, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
+		t.Fatalf("真实 Tavily Stage 状态或诊断引用不符合预期: code=%s status=%s output=%t quality=%t diagnostics=%d reasons=%v",
+			stage.StageCode, stage.Status, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
 			len(stage.DiagnosticRefs), stage.ReasonCodes)
 	}
 
@@ -168,7 +168,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	}
 	if payloadResource.Kind != "payload" || qualityResource.Kind != "quality_summary" ||
 		payloadResource.RunRef != created.Run.RunRef || qualityResource.RunRef != created.Run.RunRef ||
-		payloadResource.StageRef != stage.StageRef || qualityResource.StageRef != stage.Ref ||
+		payloadResource.StageRef != stage.StageRef || qualityResource.StageRef != stage.StageRef ||
 		payloadResource.AttemptRef != qualityResource.AttemptRef {
 		t.Fatalf("真实 Tavily Stage Output 资源关联不一致: payload_kind=%s quality_kind=%s", payloadResource.Kind, qualityResource.Kind)
 	}
@@ -206,7 +206,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	var attemptCount, outboxCount, summaryCount int
 	var attemptStatus string
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*), MAX(status) FROM researchflow_attempts WHERE run_ref = ? AND stage_ref = ?",
-		created.Run.RunRef, stage.Ref).Scan(&attemptCount, &attemptStatus); err != nil {
+		created.Run.RunRef, stage.StageRef).Scan(&attemptCount, &attemptStatus); err != nil {
 		t.Fatalf("查询真实 Tavily Attempt 持久化状态失败: %v", err)
 	}
 	if attemptCount != 1 || attemptStatus != string(researchflowdomain.AttemptSucceeded) {
