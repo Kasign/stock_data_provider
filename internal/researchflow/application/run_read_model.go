@@ -68,3 +68,35 @@ type ExcludedStageSnapshot struct {
 	RuleVersion string
 	ReasonCode  string
 }
+
+const (
+	RunStatusCreated    = "created"
+	RunStatusQueued     = "queued"
+	RunStatusRunning    = "running"
+	RunStatusCancelling = "cancelling"
+	RunStatusSucceeded  = "succeeded"
+	RunStatusPartial    = "partial"
+	RunStatusFailed     = "failed"
+	RunStatusCancelled = "cancelled"
+
+	StageStatusPending   = "pending"
+	StageStatusReady     = "ready"
+	StageStatusRunning   = "running"
+	StageStatusRetryWait = "retry_wait"
+	StageStatusSucceeded = "succeeded"
+	StageStatusDegraded  = "degraded"
+	StageStatusSkipped   = "skipped"
+	StageStatusFailed    = "failed"
+	StageStatusTimedOut  = "timed_out"
+	StageStatusCancelled = "cancelled"
+	StageStatusBlocked   = "blocked"
+)
+
+func runStatusTerminal(status string) bool {
+	switch status {
+	case RunStatusSucceeded, RunStatusPartial, RunStatusFailed, RunStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
