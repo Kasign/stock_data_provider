@@ -22,7 +22,7 @@ func wrappedQuantInputInapplicable(reasonCode string) error {
 func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 	cases := []struct {
 		reason string
-		want string
+		want   string
 	}{
 		{quantapplication.ReasonInputPITUnavailable, "stage_input_pit_unavailable"},
 		{quantapplication.ReasonInputQualityInvalid, "stage_input_quality_invalid"},
@@ -93,7 +93,7 @@ func TestQuantFactorStageExecutorMapsInputInapplicableReason(t *testing.T) {
 func TestQuantSMA20StageExecutorMapsInputInapplicableReason(t *testing.T) {
 	adapter := &quantSMA20StageAdapterStub{err: wrappedQuantInputInapplicable(quantapplication.ReasonInputBarsBelowMinimum)}
 	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		StageCode: quantstage.SMA20StageCode,
+		StageCode:  quantstage.SMA20StageCode,
 		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
 		SystemAsOf: time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC), ResourcePolicy: validQuantSMA20StagePolicy(),
 	})
