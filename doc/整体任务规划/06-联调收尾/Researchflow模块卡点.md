@@ -136,3 +136,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `BuildModuleStageExecutorDispatcher` 在 Researchflow Bootstrap 内部完成公开 Stage Port 到 Application Dispatcher 的适配；Researchflow 仍拥有 Domain 状态机与执行结果映射。
 - 对应测试已调整为从 Bootstrap 包内部验证 Dispatcher；Server 不再调用或实现 Application StageExecutor。
 - 仍需继续复审 StageOutputRegistryResolver、Owner Services、Outbox 等其他 Bootstrap 导出项；本项代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`，实现已完成，测试/CI 待执行。
+
+## 2026-12-02 Owner Services 与模板发布 API 收敛
+
+- OwnerServices 返回 CreateRun/GetRun/CancelRun 最小 UseCase 接口，不再向 Server 暴露具体 Application Service 指针。
+- OwnerServicesDependencies 通过 opaque Persistence 取得内部 TemplateRegistry 与 OwnerStore。
+- TemplatePublisher 已变为 Bootstrap 私有接口；Server 通过 Persistence.PublishWorkflowSet 发布 Researchflow 自有 WorkflowSet，不接触 WorkflowTemplate 类型。
+- 后续仍需审查 StageOutputRegistryResolver、RuntimeStore、OutboxStore 等公开 API；代码 SHA `d2266d8a74b8a4c555154cfdfaa497bd7d825ab7`，测试/CI 待验收。

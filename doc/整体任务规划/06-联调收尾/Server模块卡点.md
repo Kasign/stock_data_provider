@@ -200,3 +200,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Researchflow Bootstrap 以 opaque `ModuleStageExecutor` 作为 Runtime Executor 句柄；Server 无法调用内部执行方法或构造内部 Application 请求/结果。
 - News Search/Feed 集成测试已改为使用模块能力声明/公开 Stage Port，避免依赖 Server 私有 Dispatcher 字段。
 - 代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`；实现已完成，测试/CI 待整体修改完成后集中验收。
+
+## 2026-12-02 Researchflow Bootstrap Owner API 收敛
+
+- Server 不再传入 Application TemplateRegistry/OwnerStore 以构造 OwnerServices；改为传入 opaque Researchflow Persistence。
+- Server 只消费 CreateRun/GetRun/CancelRun 最小 UseCase 接口，不接触具体 Application Service 指针。
+- 模板发布通过 Persistence.PublishWorkflowSet 完成；Root 不再持有 TemplatePublisher 或 WorkflowTemplate 类型。
+- 代码 SHA `d2266d8a74b8a4c555154cfdfaa497bd7d825ab7`；测试/CI 待验收。
