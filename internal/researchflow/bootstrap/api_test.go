@@ -9,11 +9,14 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
-func TestPublicAliasesShareAuthority(t *testing.T) {
-	if StageSucceeded != domain.StageSucceeded || StageDegraded != domain.StageDegraded {
-		t.Fatal("stage status aliases drifted from domain authority")
-	}
-	// 类型别名等价性由编译期赋值保证：改回独立类型定义会导致本测试文件无法编译。
+func TestPublicAPIExposesApplicationReadModel(t *testing.T) {
+	// Bootstrap must expose the Application-owned read contract, not Domain entities.
+	var readModel RunReadModel = application.RunReadModel{}
+	var run RunSnapshot = application.RunSnapshot{}
+	var stage StageSnapshot = application.StageSnapshot{}
+	_ = readModel
+	_ = run
+	_ = stage
 	var identity RequestIdentity = application.RequestIdentity(nil)
 	_ = identity
 }
