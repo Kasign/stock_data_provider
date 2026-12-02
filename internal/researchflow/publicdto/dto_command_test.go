@@ -10,12 +10,12 @@ import (
 
 func TestCreateRunRequestBuildsIndependentApplicationCommand(t *testing.T) {
 	request := CreateRunRequest{
-		SchemaVersion: "1.0.0",
-		IdempotencyKey: "idem_1",
-		TemplateRef: "daily",
-		TemplateVersion: "1.0.0",
+		SchemaVersion:     "1.0.0",
+		IdempotencyKey:    "idem_1",
+		TemplateRef:       "daily",
+		TemplateVersion:   "1.0.0",
 		InputSnapshotRefs: []string{"snapshot_1"},
-		Parameters: json.RawMessage(`{"symbol":"600000"}`),
+		Parameters:        json.RawMessage(`{"symbol":"600000"}`),
 	}
 	command := request.ToApplicationCommand()
 	if command.SchemaVersion != request.SchemaVersion ||
@@ -36,8 +36,8 @@ func TestCreateRunRequestBuildsIndependentApplicationCommand(t *testing.T) {
 
 func TestCreateRunRequestPreservesNilAndEmptyInputCollections(t *testing.T) {
 	for _, input := range []struct {
-		name string
-		refs []string
+		name    string
+		refs    []string
 		wantNil bool
 	}{
 		{name: "nil", refs: nil, wantNil: true},
