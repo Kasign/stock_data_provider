@@ -101,6 +101,33 @@ func quantContractFixtures(t *testing.T) map[string]struct {
 	}
 }
 
+func quantContractFactorExecutor(t *testing.T, adapter quantbootstrap.FactorStageAdapter) researchflowapplication.StageExecutor {
+	t.Helper()
+	executor, err := quantbootstrap.NewQuantFactorStageExecutor(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return researchflowapplication.AdaptStagePortExecutor(executor)
+}
+
+func quantContractTrendExecutor(t *testing.T, adapter quantbootstrap.TrendStageAdapter) researchflowapplication.StageExecutor {
+	t.Helper()
+	executor, err := quantbootstrap.NewQuantTrendStageExecutor(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return researchflowapplication.AdaptStagePortExecutor(executor)
+}
+
+func quantContractRiskExecutor(t *testing.T, adapter quantbootstrap.RiskStageAdapter) researchflowapplication.StageExecutor {
+	t.Helper()
+	executor, err := quantbootstrap.NewQuantRiskStageExecutor(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return researchflowapplication.AdaptStagePortExecutor(executor)
+}
+
 func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testing.T) {
 	fixtures := quantContractFixtures(t)
 	for _, spec := range quantStageAssociationSpecs() {
@@ -177,7 +204,7 @@ func quantContractRiskIdentity() stageoutput.ExecutionIdentity {
 
 func TestQuantResearchflowContractRegistryAcceptsRealRiskStageEnvelope(t *testing.T) {
 	adapter := validQuantRiskStageAdapterStub()
-	result, err := (quantRiskStageExecutor{adapter: adapter}).ExecuteStage(
+	result, err := quantContractRiskExecutor(t, adapter).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:      researchflowdomain.Stage{Code: quantstage.RiskStageCode},
 			Parameters: validQuantRiskStageParameters(),
@@ -254,7 +281,7 @@ func quantContractTrendIdentity() stageoutput.ExecutionIdentity {
 
 func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testing.T) {
 	adapter := validQuantTrendStageAdapterStub(t)
-	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
+	result, err := quantContractTrendExecutor(t, adapter).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:          researchflowdomain.Stage{Code: quantstage.TrendStageCode},
 			Parameters:     validQuantTrendStageParameters(),
@@ -412,7 +439,7 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 	adapter.quality.ObservedBars = 6
 	adapter.quality.ExpectedTradingDays = 6
 	adapter.quality.MinimumRequiredBars = 4
-	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
+	result, err := quantContractFactorExecutor(t, adapter).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),

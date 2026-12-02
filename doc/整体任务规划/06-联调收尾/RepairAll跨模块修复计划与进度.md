@@ -1285,3 +1285,9 @@
 ### 2026-12-02 News Search MariaDB 测试常量引用补正
 
 - CI 继续发现 `news_search_stage_mariadb_integration_test.go` 的 Workflow Template 仍引用旧 helper 常量；已改用 News Bootstrap 的 `newsmodulebootstrap.NewsSearchStageOutputRegistryVersion`。
+
+
+### 2026-12-02 Quant Contract Executor 迁移至模块 Bootstrap
+
+- 复核并修正 Quant Contract 测试对已删除 Server helper 的依赖。Risk/Trend/Factor 测试现在分别调用 Quant Bootstrap 的 `NewQuantRiskStageExecutor`、`NewQuantTrendStageExecutor`、`NewQuantFactorStageExecutor`，再通过 Researchflow Application 的权威 Stage Port Adapter 适配。
+- 保留 Quant→Researchflow Output Registry/Association 契约测试，不恢复 Server 私有 Stage Executor 包装。
