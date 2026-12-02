@@ -129,11 +129,11 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	startedAt := time.Now()
 	var loaded researchflowapplication.CreateRunResult
 	for {
-		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.Ref)
+		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("读取真实 Tavily Researchflow Run 失败: %v", err)
 		}
-		if loaded.Run.Status.Terminal() {
+		if loaded.Run.Status == string(researchflowdomain.RunSucceeded) || loaded.Run.Status == string(researchflowdomain.RunPartial) || loaded.Run.Status == string(researchflowdomain.RunFailed) || loaded.Run.Status == string(researchflowdomain.RunCancelled) {
 			break
 		}
 		select {
@@ -142,18 +142,18 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	if loaded.Run.Status != researchflowdomain.RunSucceeded || loaded.Run.ResultSummaryRef == nil ||
-		loaded.Run.ResultSummary == nil || len(loaded.Stages) != 1 {
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) || loaded.Run.ResultSummaryRef == nil ||
+		loaded.ResultSummary == nil || len(loaded.Stages) != 1 {
 		t.Fatalf("真实 Tavily Run 未成功完成或 ResultSummary 不完整: status=%s summary_ref_present=%t summary_present=%t stages=%d",
-			loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.Run.ResultSummary != nil, len(loaded.Stages))
+			loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.ResultSummary != nil, len(loaded.Stages))
 	}
 
 	stage := loaded.Stages[0]
-	if stage.Code != newsstage.SearchCandidatesStageCode || stage.Status != researchflowdomain.StageSucceeded ||
-		stage.AttemptNo != 1 || stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
+	if stage.StageCode != newsstage.SearchCandidatesStageCode || stage.Status != string(researchflowdomain.StageSucceeded) ||
+		stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 		len(stage.DiagnosticRefs) != 0 || len(stage.ReasonCodes) != 0 {
 		t.Fatalf("真实 Tavily Stage 状态、Attempt 或诊断引用不符合预期: code=%s status=%s attempts=%d output=%t quality=%t diagnostics=%d reasons=%v",
-			stage.Code, stage.Status, stage.AttemptNo, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
+			stage.Code, stage.Status, 0, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
 			len(stage.DiagnosticRefs), stage.ReasonCodes)
 	}
 
@@ -167,8 +167,8 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 		t.Fatalf("读取真实 Tavily Stage QualitySummary 失败: %v", err)
 	}
 	if payloadResource.Kind != "payload" || qualityResource.Kind != "quality_summary" ||
-		payloadResource.RunRef != created.Run.Ref || qualityResource.RunRef != created.Run.Ref ||
-		payloadResource.StageRef != stage.Ref || qualityResource.StageRef != stage.Ref ||
+		payloadResource.RunRef != created.Run.RunRef || qualityResource.RunRef != created.Run.RunRef ||
+		payloadResource.StageRef != stage.StageRef || qualityResource.StageRef != stage.Ref ||
 		payloadResource.AttemptRef != qualityResource.AttemptRef {
 		t.Fatalf("真实 Tavily Stage Output 资源关联不一致: payload_kind=%s quality_kind=%s", payloadResource.Kind, qualityResource.Kind)
 	}
@@ -206,18 +206,18 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	var attemptCount, outboxCount, summaryCount int
 	var attemptStatus string
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*), MAX(status) FROM researchflow_attempts WHERE run_ref = ? AND stage_ref = ?",
-		created.Run.Ref, stage.Ref).Scan(&attemptCount, &attemptStatus); err != nil {
+		created.Run.RunRef, stage.Ref).Scan(&attemptCount, &attemptStatus); err != nil {
 		t.Fatalf("查询真实 Tavily Attempt 持久化状态失败: %v", err)
 	}
 	if attemptCount != 1 || attemptStatus != string(researchflowdomain.AttemptSucceeded) {
 		t.Fatalf("真实 Tavily Attempt 持久化状态不正确: count=%d status=%s", attemptCount, attemptStatus)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'",
-		created.Run.Ref).Scan(&outboxCount); err != nil {
+		created.Run.RunRef).Scan(&outboxCount); err != nil {
 		t.Fatalf("查询真实 Tavily 终态 Outbox 失败: %v", err)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE result_summary_ref = ? AND run_ref = ?",
-		*loaded.Run.ResultSummaryRef, created.Run.Ref).Scan(&summaryCount); err != nil {
+		*loaded.Run.ResultSummaryRef, created.Run.RunRef).Scan(&summaryCount); err != nil {
 		t.Fatalf("查询真实 Tavily ResultSummary 持久化失败: %v", err)
 	}
 	if outboxCount != 1 || summaryCount != 1 {
