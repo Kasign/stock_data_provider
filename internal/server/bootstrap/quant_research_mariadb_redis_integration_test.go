@@ -200,7 +200,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
 		found := false
 		for _, stage := range published.Stages {
-			if stage.StageCode == code {
+			if stage.Code == code {
 				found = true
 			}
 		}
