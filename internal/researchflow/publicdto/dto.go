@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 // Run is the versioned public representation. Nullable fields are emitted as explicit nulls.
