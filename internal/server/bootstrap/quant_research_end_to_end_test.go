@@ -100,7 +100,7 @@ func TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun(t *testing.
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.RiskStageCode, string(researchflowdomain.StageSucceeded)),
 	}
 	runs := &quantAssociationRunReaderStub{result: quantAssociationRun(quantAssociationTestRunRef, runStages...)}
-	outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowapplication.StageOutputResource{
+	outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowbootstrap.StageOutputResource{
 		quantstage.FactorStageCode: {Content: factorPayload},
 		quantstage.RiskStageCode:   {Content: riskPayload},
 	}}
