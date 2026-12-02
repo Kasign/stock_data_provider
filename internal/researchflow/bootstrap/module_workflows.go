@@ -37,7 +37,7 @@ func BuildModuleWorkflowSet(
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, fmt.Errorf("validate module workflow declarations: %w", err)
 	}
-	outputs, err := BuildModuleOutputRegistries(declarations...)
+	outputs, err := buildModuleOutputRegistries(declarations...)
 	if err != nil {
 		return nil, fmt.Errorf("build module Output Registries for workflow templates: %w", err)
 	}
@@ -47,11 +47,11 @@ func BuildModuleWorkflowSet(
 	}
 	applicability := ResearchflowApplicabilityEvaluator{}
 	templates := make([]template.WorkflowTemplate, 0, 7)
-	registries := outputs.Registries()
+	registries := outputs.all()
 
 	newsDeclaration, hasNews := moduleDeclaration(declarations, "news")
 	if hasNews {
-		newsRegistry, ok := outputs.ForStage(newsstagecontract.SearchCandidatesStageCode)
+		newsRegistry, ok := outputs.forStage(newsstagecontract.SearchCandidatesStageCode)
 		if !ok {
 			return nil, errors.New("News capabilities have no Search Candidates Output Registry")
 		}
@@ -100,12 +100,12 @@ func BuildModuleWorkflowSet(
 				}
 			}
 		}
-		buildQuantTemplate := func(stageCode string, build func(*StageOutputRegistry, QuantStageTemplateIdentity) (template.WorkflowTemplate, error)) error {
+		buildQuantTemplate := func(stageCode string, build func(*stageOutputRegistry, QuantStageTemplateIdentity) (template.WorkflowTemplate, error)) error {
 			entry, exists := quantEntries[stageCode]
 			if !exists {
 				return nil
 			}
-			registry, found := outputs.ForStage(stageCode)
+			registry, found := outputs.forStage(stageCode)
 			if !found {
 				return fmt.Errorf("Quant Stage %q has no Output Registry", stageCode)
 			}
@@ -122,22 +122,22 @@ func BuildModuleWorkflowSet(
 			templates = append(templates, value)
 			return nil
 		}
-		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *StageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return BuildQuantSMA20WorkflowTemplate(r, policies, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *StageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return BuildQuantFactorWorkflowTemplate(r, policies, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *StageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return BuildQuantTrendWorkflowTemplate(r, policies, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *StageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return BuildQuantRiskWorkflowTemplate(r, policies, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
@@ -176,10 +176,10 @@ func BuildModuleWorkflowSet(
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
 			}
-			sma, _ := outputs.ForStage(requiredCodes[0])
-			factor, _ := outputs.ForStage(requiredCodes[1])
-			trend, _ := outputs.ForStage(requiredCodes[2])
-			risk, _ := outputs.ForStage(requiredCodes[3])
+			sma, _ := outputs.forStage(requiredCodes[0])
+			factor, _ := outputs.forStage(requiredCodes[1])
+			trend, _ := outputs.forStage(requiredCodes[2])
+			risk, _ := outputs.forStage(requiredCodes[3])
 			researchTemplate, combined, buildErr := BuildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policies, contract)
 			if buildErr != nil {
 				return nil, fmt.Errorf("preflight Quant Research workflow template: %w", buildErr)

@@ -1291,3 +1291,11 @@
 
 - 复核并修正 Quant Contract 测试对已删除 Server helper 的依赖。Risk/Trend/Factor 测试现在分别调用 Quant Bootstrap 的 `NewQuantRiskStageExecutor`、`NewQuantTrendStageExecutor`、`NewQuantFactorStageExecutor`，再通过 Researchflow Application 的权威 Stage Port Adapter 适配。
 - 保留 Quant→Researchflow Output Registry/Association 契约测试，不恢复 Server 私有 Stage Executor 包装。
+
+
+### 2026-12-02 AUDIT-002 第四轮：收回 Output Registry 内部构造 API
+
+- 复审发现 `StageOutputRegistry` alias 与 `ModuleOutputRegistries` / `BuildModuleOutputRegistries` 仅服务 Researchflow Bootstrap 内部 WorkflowSet 构造及同包测试；Server 生产组合根只需要 `BuildModuleWorkflowSet` 返回的 `StageOutputRegistryResolver`，不需要访问具体 Registry 实现或单独构造 Registry 集合。
+- 已将 `ModuleOutputRegistries`、`BuildModuleOutputRegistries`、`ForStage`、`Registries` 收为 Bootstrap 包内私有实现；具体类型别名改为私有 `stageOutputRegistry`，并从 `api.go` 删除公开 `StageOutputRegistry` alias。
+- WorkflowSet 仍在 Bootstrap 内部使用真实 `stageoutput.Registry` 完成模板预检和集合构建；对 Server 的稳定输出仍是 Application 的 `StageOutputRegistryResolver`，没有改变模板规则或 Registry 校验行为。
+- AUDIT-002 继续开放。下一重点仍是 ARCH-003/006：Application Run/Stage Read Model 与 CreateRun Command 不应通过 Bootstrap alias 将 Domain 类型暴露给 Server；本轮未改这些返回契约。

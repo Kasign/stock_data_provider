@@ -45,11 +45,11 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 			Values:    []string{"empty_provider"},
 		}},
 	}
-	registries, err := BuildModuleOutputRegistries(declaration)
+	registries, err := buildModuleOutputRegistries(declaration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, ok := registries.ForStage(newsbootstrap.NewsSearchStageCode)
+	registry, ok := registries.forStage(newsbootstrap.NewsSearchStageCode)
 	if !ok {
 		t.Fatal("News Search Stage Output Registry is missing")
 	}

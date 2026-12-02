@@ -383,10 +383,10 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 }
 
-func workflowTestNewsOutputRegistry(t *testing.T, withFeed bool) *StageOutputRegistry {
+func workflowTestNewsOutputRegistry(t *testing.T, withFeed bool) *stageOutputRegistry {
 	t.Helper()
 	declaration := workflowTestNewsCapabilities(withFeed)
-	outputs, err := BuildModuleOutputRegistries(declaration)
+	outputs, err := buildModuleOutputRegistries(declaration)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,20 +394,20 @@ func workflowTestNewsOutputRegistry(t *testing.T, withFeed bool) *StageOutputReg
 	if withFeed {
 		stageCode = newsstagecontract.CollectFeedsStageCode
 	}
-	registry, ok := outputs.ForStage(stageCode)
+	registry, ok := outputs.forStage(stageCode)
 	if !ok {
 		t.Fatalf("News Output Registry missing Stage %q", stageCode)
 	}
 	return registry
 }
 
-func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*StageOutputRegistry, *resourcepolicy.Registry, *parameterschema.Validator, QuantStageTemplateIdentity) {
+func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutputRegistry, *resourcepolicy.Registry, *parameterschema.Validator, QuantStageTemplateIdentity) {
 	t.Helper()
-	outputs, err := BuildModuleOutputRegistries(workflowTestQuantCapabilities())
+	outputs, err := buildModuleOutputRegistries(workflowTestQuantCapabilities())
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, ok := outputs.ForStage(stageCode)
+	registry, ok := outputs.forStage(stageCode)
 	if !ok {
 		t.Fatalf("Quant Output Registry missing Stage %q", stageCode)
 	}

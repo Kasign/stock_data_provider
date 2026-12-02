@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -48,7 +47,6 @@ type (
 	CreateRunResult = application.CreateRunResult
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
-	StageOutputRegistry         = stageoutput.Registry
 	ParameterSchemaValidator    = template.ParameterSchemaValidator
 	WorkflowTemplate            = template.WorkflowTemplate
 	ApplicabilityEvaluator      = template.ApplicabilityEvaluator

@@ -45,28 +45,28 @@ func capabilityTestModule(moduleCode string, stageCodes ...string) stageport.Mod
 func TestBuildModuleOutputRegistriesBuildsEachDescriptorOnceAndMapsEveryStage(t *testing.T) {
 	news := capabilityTestModule("news", "news.search", "news.feed")
 	quant := capabilityTestModule("quant", "quant.sma20", "quant.risk")
-	registries, err := BuildModuleOutputRegistries(news, quant)
+	registries, err := buildModuleOutputRegistries(news, quant)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(registries.Registries()); got != 2 {
+	if got := len(registries.all()); got != 2 {
 		t.Fatalf("Registry count = %d, want 2", got)
 	}
 	for _, code := range []string{"news.search", "news.feed"} {
-		registry, ok := registries.ForStage(code)
+		registry, ok := registries.forStage(code)
 		if !ok || registry.Version() != "1.0.0" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}
 	for _, code := range []string{"quant.sma20", "quant.risk"} {
-		registry, ok := registries.ForStage(code)
+		registry, ok := registries.forStage(code)
 		if !ok || registry.Version() != "1.0.1" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}
-	copy := registries.Registries()
+	copy := registries.all()
 	copy[0] = nil
-	if registries.Registries()[0] == nil {
+	if registries.all()[0] == nil {
 		t.Fatal("mutating returned Registry slice changed internal Registry set")
 	}
 }
@@ -74,7 +74,7 @@ func TestBuildModuleOutputRegistriesBuildsEachDescriptorOnceAndMapsEveryStage(t 
 func TestBuildModuleOutputRegistriesRejectsDuplicateStageOwnership(t *testing.T) {
 	first := capabilityTestModule("first", "shared.stage")
 	second := capabilityTestModule("second", "shared.stage")
-	if _, err := BuildModuleOutputRegistries(first, second); err == nil {
+	if _, err := buildModuleOutputRegistries(first, second); err == nil {
 		t.Fatal("duplicate Stage Output Registry ownership was accepted")
 	}
 }
@@ -102,7 +102,7 @@ func TestBuildModuleStageExecutorDispatcherConsumesModuleDeclarations(t *testing
 
 func TestBuildModuleCapabilityProjectionsFailClosedOnInvalidDeclaration(t *testing.T) {
 	invalid := stageport.ModuleCapabilities{ModuleCode: "empty"}
-	if _, err := BuildModuleOutputRegistries(invalid); err == nil {
+	if _, err := buildModuleOutputRegistries(invalid); err == nil {
 		t.Fatal("invalid empty module declaration was accepted for Output Registry construction")
 	}
 	if _, err := BuildModuleStageExecutorDispatcher(invalid); err == nil {

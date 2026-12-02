@@ -9,24 +9,27 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
-// ModuleOutputRegistries is the Researchflow-owned immutable Output Registry
-// projection of one or more business-module capability declarations.
-type ModuleOutputRegistries struct {
-	byStage    map[string]*StageOutputRegistry
-	registries []*StageOutputRegistry
+// stageOutputRegistry keeps the concrete Registry implementation private to Researchflow Bootstrap.
+type stageOutputRegistry = stageoutput.Registry
+
+// moduleOutputRegistries is the private immutable Registry projection of module declarations.
+type moduleOutputRegistries struct {
+	byStage    map[string]*stageOutputRegistry
+	registries []*stageOutputRegistry
 }
 
-// BuildModuleOutputRegistries validates module declarations and builds each
+// buildModuleOutputRegistries validates module declarations and builds each
 // declared Output Registry exactly once. A registry containing multiple Stage
 // entries is shared by all of those Stages.
-func BuildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (*ModuleOutputRegistries, error) {
+func buildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (*moduleOutputRegistries, error) {
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, err
 	}
-	result := &ModuleOutputRegistries{
-		byStage: make(map[string]*StageOutputRegistry),
+	result := &moduleOutputRegistries{
+		byStage: make(map[string]*stageOutputRegistry),
 	}
 	for _, declaration := range declarations {
 		for _, descriptor := range declaration.OutputRegistries {
@@ -50,7 +53,7 @@ func BuildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (
 }
 
 // ForStage returns the immutable Registry associated with a declared Stage.
-func (r *ModuleOutputRegistries) ForStage(stageCode string) (*StageOutputRegistry, bool) {
+func (r *moduleOutputRegistries) forStage(stageCode string) (*stageOutputRegistry, bool) {
 	if r == nil {
 		return nil, false
 	}
@@ -59,11 +62,11 @@ func (r *ModuleOutputRegistries) ForStage(stageCode string) (*StageOutputRegistr
 }
 
 // Registries returns a defensive slice copy for Registry Set construction.
-func (r *ModuleOutputRegistries) Registries() []*StageOutputRegistry {
+func (r *moduleOutputRegistries) all() []*stageOutputRegistry {
 	if r == nil {
 		return nil
 	}
-	return append([]*StageOutputRegistry(nil), r.registries...)
+	return append([]*stageOutputRegistry(nil), r.registries...)
 }
 
 // BuildModuleStageExecutorDispatcher validates declarations and adapts their
