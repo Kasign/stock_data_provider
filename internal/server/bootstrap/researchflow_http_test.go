@@ -131,7 +131,6 @@ func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
 	}
 }
 
-
 type researchflowHTTPCreateRunStub struct {
 	result  researchflowapplication.CreateRunResult
 	err     error
