@@ -186,3 +186,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - OutboxStore/Dispatcher、StageOutputReader、OwnerStore、ResourcePolicyResolver、RuntimeStore 和 Application 基础 Port 均已收回 Researchflow Bootstrap 内部或改为 Bootstrap 自有契约。
 - Bootstrap 对外保留 Run 用例 DTO 和错误契约；下一轮继续核对这些 DTO 的真实消费者，以及模板 builder/Schema/Applicability helper 的导出范围。
 - 当前所有新改动均未执行 Go test/Vet/Race/CI，状态为待验收。
+
+### 2026-12-02 Terminal Outbox Payload 规则归还 Researchflow
+- Researchflow Bootstrap 新增 TerminalOutboxPayload 和 ValidateTerminalOutboxMessage，拥有终态事件字段、Run/Outbox 身份绑定、终态状态、取消/Deadline 原因、SummaryRef 和时间一致性校验。
+- Server Relay 只消费已验证 Payload，并使用 Notification Domain EventEnvelope 生成通用事件封套。
+- Notification Payload Schema Registry 所有权仍待调整。

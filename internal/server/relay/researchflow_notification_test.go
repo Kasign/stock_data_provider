@@ -35,7 +35,7 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 		value := "summary_001"
 		summaryRef = &value
 	}
-	payload := researchflowTerminalPayload{
+	payload := researchflowbootstrap.TerminalOutboxPayload{
 		SourceEventRef:    "run_001",
 		RunRef:            "run_001",
 		Status:            status,

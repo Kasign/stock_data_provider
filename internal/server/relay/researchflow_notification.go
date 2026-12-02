@@ -3,12 +3,9 @@ package relay
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -28,18 +25,6 @@ type ResearchflowNotificationConfig struct {
 
 type researchflowEventReceiver interface {
 	Receive(context.Context, []byte) error
-}
-
-type researchflowTerminalPayload struct {
-	SourceEventRef    string  `json:"source_event_ref"`
-	RunRef            string  `json:"run_ref"`
-	Status            string  `json:"status"`
-	TerminationReason *string `json:"termination_reason"`
-	SystemAsOf        string  `json:"system_as_of"`
-	FinishedAt        string  `json:"finished_at"`
-	ResultSummaryRef  *string `json:"result_summary_ref"`
-	TemplateRef       string  `json:"template_ref"`
-	TemplateVersion   string  `json:"template_version"`
 }
 
 type researchflowNotificationPublisher struct {
@@ -63,76 +48,23 @@ func (e *researchflowPublishError) Code() string  { return e.code }
 
 func (p researchflowNotificationPublisher) Publish(ctx context.Context, message researchflowbootstrap.OutboxMessage) error {
 	if p.receiver == nil || ctx == nil {
-		return &researchflowPublishError{code: "notification_receive_unavailable", err: errors.New("Notification EventReceiver is not configured")}
+		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Notification Publisher is not configured")}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if message.EventType != "researchflow.run.terminal" || message.SchemaVersion != "1.0.0" ||
-		strings.TrimSpace(message.Ref) == "" || strings.TrimSpace(message.RunRef) == "" ||
-		strings.TrimSpace(message.IdempotencyKey) == "" || strings.TrimSpace(message.CorrelationID) == "" ||
-		strings.TrimSpace(message.PayloadFingerprint) == "" || message.CreatedAt.IsZero() {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Outbox metadata does not match the frozen Notification event contract")}
-	}
-
-	sourcePayload := []byte(message.Payload)
-	sourceDigest := sha256.Sum256(sourcePayload)
-	if hex.EncodeToString(sourceDigest[:]) != message.PayloadFingerprint {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Outbox payload fingerprint does not match its immutable payload")}
-	}
-	var payload researchflowTerminalPayload
-	decoder := json.NewDecoder(strings.NewReader(message.Payload))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&payload); err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("decode Researchflow terminal payload: %w", err)}
-	}
-	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow terminal payload contains trailing JSON data")}
-	}
-	if payload.SourceEventRef == "" || payload.SourceEventRef != message.RunRef ||
-		payload.RunRef != message.RunRef || payload.TemplateRef == "" || payload.TemplateVersion == "" {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow terminal payload identity is inconsistent with its Outbox row")}
-	}
-	switch payload.Status {
-	case "succeeded", "partial", "failed", "cancelled":
-	default:
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow terminal payload status is not terminal")}
-	}
-	if payload.Status == "cancelled" {
-		if payload.TerminationReason == nil || *payload.TerminationReason != "user_cancelled" || payload.ResultSummaryRef != nil {
-			return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("cancelled Researchflow event does not match the frozen payload contract")}
-		}
-	} else {
-		if payload.ResultSummaryRef == nil || strings.TrimSpace(*payload.ResultSummaryRef) == "" {
-			return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("terminal Researchflow event is missing its ResultSummary reference")}
-		}
-		if payload.TerminationReason != nil && *payload.TerminationReason != "deadline_exceeded" {
-			return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("terminal Researchflow event has an unsupported termination reason")}
-		}
-	}
-	systemAsOf, err := parseTerminalUTC(payload.SystemAsOf)
+	payload, err := researchflowbootstrap.ValidateTerminalOutboxMessage(message)
 	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("invalid Researchflow system_as_of: %w", err)}
-	}
-	finishedAt, err := parseTerminalUTC(payload.FinishedAt)
-	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("invalid Researchflow finished_at: %w", err)}
-	}
-	if !systemAsOf.Before(finishedAt) && !systemAsOf.Equal(finishedAt) {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow system_as_of is later than finished_at")}
+		return &researchflowPublishError{code: "notification_event_invalid", err: err}
 	}
 	publishedAt := message.CreatedAt.UTC()
-	if !finishedAt.Equal(publishedAt) {
-		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Outbox created_at differs from terminal finished_at")}
-	}
-
 	envelope := notificationdomain.EventEnvelope{
-		EventID: message.Ref, EventType: "researchflow.run.terminal",
-		SchemaVersion: "1.0.0", SourceModule: "researchflow",
+		EventID: message.Ref, EventType: message.EventType,
+		SchemaVersion: message.SchemaVersion, SourceModule: "researchflow",
 		OccurredAt: payload.FinishedAt,
 		PublishedAt: publishedAt.Format(time.RFC3339Nano),
 		SubjectRef: message.RunRef, IdempotencyKey: message.IdempotencyKey,
-		CorrelationID: message.CorrelationID, Payload: json.RawMessage(sourcePayload),
+		CorrelationID: message.CorrelationID, Payload: json.RawMessage(message.Payload),
 	}
 	envelope.PayloadFingerprint, err = envelope.CalculatePayloadFingerprint()
 	if err != nil {
@@ -140,36 +72,16 @@ func (p researchflowNotificationPublisher) Publish(ctx context.Context, message 
 	}
 	raw, err := json.Marshal(envelope)
 	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("encode Notification Event Envelope: %w", err)}
-	}
-	if err := ctx.Err(); err != nil {
-		return err
+		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("encode Notification envelope: %w", err)}
 	}
 	if err := p.receiver.Receive(ctx, raw); err != nil {
-		return &researchflowPublishError{code: "notification_receive_unavailable", err: fmt.Errorf("Notification EventReceiver rejected Researchflow terminal event: %w", err)}
+		var publishErr *researchflowPublishError
+		if errors.As(err, &publishErr) {
+			return err
+		}
+		return fmt.Errorf("publish Researchflow terminal event to Notification: %w", err)
 	}
 	return nil
-}
-
-func parseTerminalUTC(raw string) (time.Time, error) {
-	if strings.TrimSpace(raw) != raw || !strings.HasSuffix(raw, "Z") {
-		return time.Time{}, errors.New("timestamp must be RFC3339Nano UTC with Z suffix")
-	}
-	value, err := time.Parse(time.RFC3339Nano, raw)
-	if err != nil || value.Location() != time.UTC {
-		return time.Time{}, errors.New("timestamp must be RFC3339Nano UTC")
-	}
-	return value, nil
-}
-
-type ResearchflowNotificationRelay struct {
-	dispatcher researchflowbootstrap.OutboxDispatchPort
-	config     ResearchflowNotificationConfig
-	logger     *slog.Logger
-
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	done   chan struct{}
 }
 
 func NewResearchflowNotificationPublisher(receiver researchflowEventReceiver) researchflowbootstrap.OutboxPublisher {

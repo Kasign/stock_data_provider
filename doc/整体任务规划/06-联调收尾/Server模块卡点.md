@@ -244,3 +244,8 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 ### 2026-12-02 Notification Envelope 规则去重
 - Server Relay 已改用 Notification Domain `EventEnvelope` 和 `CalculatePayloadFingerprint()`；删除 Server 自建 Envelope/FingerprintInput DTO 及重复 JCS 计算。
 - 后续继续将 Researchflow Terminal Payload 验证迁回 Researchflow Bootstrap，并明确 Notification 只负责通用 Envelope 接收与投递，不拥有 Researchflow/Quant/Research 的业务 Payload Schema。
+
+### 2026-12-02 Relay 业务规则继续收敛
+- Server Relay 不再定义 Researchflow Terminal Payload DTO，也不再实现 Run 终态、终止原因、ResultSummary 引用和时间一致性校验。
+- Relay 调用 Researchflow Bootstrap ValidateTerminalOutboxMessage；通用 Envelope/Fingerprint 由 Notification Domain 提供。
+- Notification Registry 的跨模块 Payload Schema 所有权仍待整改。

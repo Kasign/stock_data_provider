@@ -1426,3 +1426,10 @@
 - Server Relay 不再自建 Notification Envelope/FingerprintInput DTO，也不再重复实现 JCS fingerprint 计算。
 - Relay 现在构造 Notification Domain 的 EventEnvelope，并调用其 CalculatePayloadFingerprint；Envelope 字段、规范化和指纹算法由 Notification 统一维护。
 - Researchflow Outbox 原始 Payload SHA-256 完整性检查和 Researchflow 终态 Payload 业务校验仍留待下一子项迁回 Researchflow Owner；Notification Payload Schema Owner 仍待整改。测试/CI 未运行。
+
+### 2026-12-02 P1-03 Researchflow Terminal Payload Owner 收敛
+- Researchflow Bootstrap 新增 TerminalOutboxPayload 与 ValidateTerminalOutboxMessage，集中校验 Outbox 原始 Payload SHA-256、Run/SourceEvent 引用一致性、终态 Status、TerminationReason、ResultSummaryRef、SystemAsOf/FinishedAt 和 Outbox CreatedAt 关系。
+- Server Relay 不再定义 Researchflow Terminal Payload DTO，也不再持有上述 Researchflow 业务规则；Relay 只调用 Researchflow 校验契约，再将已校验 Payload 交给 Notification Domain Envelope。
+- 新增 Bootstrap 单元测试覆盖四种终态、身份不一致、非法状态、缺失 Summary、不支持的终止原因、时间关系、Payload 篡改和未知字段。
+- Notification Payload Schema Owner 仍未收敛：Notification Registry 继续静态维护 Researchflow/Quant/Research 的 Payload Schema 文件和 sourceModule 清单，后续需要改为生产模块提供 Schema Descriptor，Notification 只负责注册/校验。
+- 测试/CI 待执行。

@@ -103,7 +103,7 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	createdAt := now.Add(-time.Minute).Format("2006-01-02T15:04:05.000000000Z")
 	deadlineAt := now.Add(time.Hour).Format("2006-01-02T15:04:05.000000000Z")
 
-	payload := researchflowTerminalPayload{
+	payload := researchflowbootstrap.TerminalOutboxPayload{
 		SourceEventRef: runRef, RunRef: runRef, Status: terminalStatus,
 		TerminationReason: terminationReason,
 		SystemAsOf:        systemAsOf, FinishedAt: finishedAt,
