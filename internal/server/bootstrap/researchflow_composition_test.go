@@ -11,7 +11,6 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	researchflowresourcepolicy "example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -47,8 +46,9 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	if composition.newsStage == nil || composition.createRun == nil || composition.getRun == nil || composition.cancelRun == nil {
 		t.Fatal("internal CreateRun/GetRun/CancelRun services must be composed together")
 	}
-	if _, err := composition.resourcePolicies.Resolve(context.Background(), researchflowresourcepolicy.NewsSearchConfiguredProvidersRef); !errors.Is(err, researchflowresourcepolicy.ErrNoProviders) {
-		t.Fatalf("empty assembled Provider inventory must fail closed, got %v", err)
+	if composition.execution == nil || composition.execution.workflowSet == nil ||
+		len(composition.execution.workflowSet.TemplateSummaries()) == 0 {
+		t.Fatal("Researchflow execution composition must expose an opaque, preflighted WorkflowSet")
 	}
 }
 
