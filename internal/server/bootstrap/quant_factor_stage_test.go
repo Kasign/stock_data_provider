@@ -3,7 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap""
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"reflect"
 	"strings"
 	"testing"

@@ -28,7 +28,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 	}
 	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json")
 	if err != nil { t.Fatal(err) }
-	if string(documented) != QuantFactorParameterSchemaDocument+"\\n" { t.Fatal("documented Quant Factor Schema drifted from Researchflow registry") }
+	if string(documented) != QuantFactorParameterSchemaDocument+"\n" { t.Fatal("documented Quant Factor Schema drifted from Researchflow registry") }
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-1.0.0.golden.json")
 	if err != nil { t.Fatal(err) }
 	if _, err := validator.Validate(context.Background(), QuantFactorParameterSchemaRef, golden); err != nil { t.Fatalf("Quant Factor Golden rejected: %v", err) }
@@ -57,7 +57,7 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	}
 	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json")
 	if err != nil { t.Fatal(err) }
-	if string(documented) != QuantTrendParameterSchemaDocument+"\\n" { t.Fatal("documented Quant Trend Schema drifted from Researchflow registry") }
+	if string(documented) != QuantTrendParameterSchemaDocument+"\n" { t.Fatal("documented Quant Trend Schema drifted from Researchflow registry") }
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters-1.0.0.golden.json")
 	if err != nil { t.Fatal(err) }
 	if _, err := validator.Validate(context.Background(), QuantTrendParameterSchemaRef, golden); err != nil { t.Fatalf("Quant Trend Golden rejected: %v", err) }
@@ -87,7 +87,7 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	}
 	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json")
 	if err != nil { t.Fatal(err) }
-	if string(documented) != QuantRiskParameterSchemaDocument+"\\n" { t.Fatal("documented Quant Risk Schema drifted from Researchflow registry") }
+	if string(documented) != QuantRiskParameterSchemaDocument+"\n" { t.Fatal("documented Quant Risk Schema drifted from Researchflow registry") }
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters-1.0.0.golden.json")
 	if err != nil { t.Fatal(err) }
 	if _, err := validator.Validate(context.Background(), QuantRiskParameterSchemaRef, golden); err != nil { t.Fatalf("Quant Risk Golden rejected: %v", err) }
