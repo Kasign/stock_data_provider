@@ -2212,6 +2212,7 @@ const {
   renderTask, renderTaskEvents, renderTaskResult, renderRunStatus,
   renderTaskFlowSummary, renderSelectedTaskEvent, loadTaskRunResult,
   pollTask, pollTaskSafely, stopTaskPolling, abortRunResultRequest,
+  releaseRunResultReloadBusy,
   pauseTaskPollingForHiddenPage, resumeTaskPollingAfterVisiblePage
 } = researchRun;
 

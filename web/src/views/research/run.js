@@ -688,6 +688,7 @@ function pollTaskSafely(generation = state.pollGeneration) {
     pollTaskSafely,
     stopTaskPolling,
     abortRunResultRequest,
+    releaseRunResultReloadBusy,
     pauseTaskPollingForHiddenPage,
     resumeTaskPollingAfterVisiblePage
   };
