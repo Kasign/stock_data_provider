@@ -88,6 +88,16 @@ func NewResearchflowNotificationPublisher(receiver researchflowEventReceiver) re
 	return researchflowNotificationPublisher{receiver: receiver}
 }
 
+type ResearchflowNotificationRelay struct {
+	dispatcher researchflowbootstrap.OutboxDispatchPort
+	config     ResearchflowNotificationConfig
+	logger     *slog.Logger
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
 func NewResearchflowNotificationRelay(
 	dispatcher researchflowbootstrap.OutboxDispatchPort,
 	config ResearchflowNotificationConfig,
