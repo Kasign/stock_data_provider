@@ -19,7 +19,7 @@ import (
 )
 
 var (
-	quantTrendTestResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
+	quantTrendTestResultID    = "quant_result:sha256:" + strings.Repeat("d", 64)
 	quantTrendTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
 )
 
@@ -72,7 +72,7 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 				TrendCode: trend.CloseTrendCode, Direction: trend.DirectionBullish,
 				Phase: trend.PhaseUnknown, Period: trend.CloseTrendPeriod,
 				EvidenceMetrics: quantTrendEvidence(t, [4]string{"0.0325", "0.011", "0.048", "0.092"}, true),
-				ConflictRefs: []string{}, QualityStatus: trend.QualityValid,
+				ConflictRefs:    []string{}, QualityStatus: trend.QualityValid,
 				SystemAsOf: "2026-11-20T08:00:00Z", AlgorithmVersion: trend.CloseTrendAlgorithmVersion,
 			},
 		},
