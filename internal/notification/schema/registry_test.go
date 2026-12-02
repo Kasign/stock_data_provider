@@ -189,6 +189,33 @@ func TestRegistryResourceLimitBoundaries(t *testing.T) {
 	}
 }
 
+func TestRegistryRejectsMissingProducerSchemas(t *testing.T) {
+	_, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), testResourceLimits(), nil)
+	if err == nil {
+		t.Fatal("registry accepted an empty producer schema set")
+	}
+}
+
+func TestRegistryRejectsSourceModuleMismatch(t *testing.T) {
+	registry := newTestRegistry(t)
+	raw, err := fs.ReadFile(os.DirFS("../../../doc/notification/golden"), "quant-risk-decision-first-evaluation.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event map[string]any
+	if err := json.Unmarshal(raw, &event); err != nil {
+		t.Fatal(err)
+	}
+	event["source_module"] = "researchflow"
+	raw, err = json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.ValidateEvent(raw); !errors.Is(err, ErrSourceModuleMismatch) {
+		t.Fatalf("expected source module mismatch, got %v", err)
+	}
+}
+
 func TestRegistryRequiresExplicitPositiveResourceLimits(t *testing.T) {
 	_, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), ResourceLimits{}, testPayloadSchemas())
 	if !errors.Is(err, ErrInvalidResourceLimits) {
