@@ -128,9 +128,9 @@ func (s newsSearchIntegrationOutboxStore) NowUTC(ctx context.Context) (time.Time
 
 type newsSearchIntegrationNotificationReceiver struct {
 	failFirstRunRef string
-	failFirst atomic.Bool
-	mu        sync.Mutex
-	events    []map[string]any
+	failFirst       atomic.Bool
+	mu              sync.Mutex
+	events          []map[string]any
 }
 
 func (r *newsSearchIntegrationNotificationReceiver) Receive(ctx context.Context, raw []byte) error {
