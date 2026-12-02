@@ -89,7 +89,7 @@ func TestGetRunResultRejectsUnauthorizedCallerBeforeStorage(t *testing.T) {
 func TestGetRunResultRejectsRunWithoutPersistedResultRef(t *testing.T) {
 	terminalWithoutRef := terminalRunWithResultRef()
 	terminalWithoutRef.Run.ResultRef = nil
-	runs := &runReaderStub{result: terminalWithoutRef}
+	runs := &runResultRunReaderStub{result: terminalWithoutRef}
 	results := &runResultReaderStub{result: validRunResultReadRecord()}
 	service := newGetRunResultServiceForTest(t, runs, results)
 	if _, err := service.GetRunResult(context.Background(), "run-1"); err == nil {
