@@ -30,8 +30,8 @@ type RunCancellationStore interface {
 }
 
 type CancelRunResult struct {
-	Run      domain.Run
-	Stages   []domain.Stage
+	Run      RunSnapshot
+	Stages   []StageSnapshot
 	Started  bool
 	Replayed bool
 }
