@@ -21,7 +21,6 @@ func TestNewPersistenceRejectsMissingCapacity(t *testing.T) {
 	}
 }
 
-
 func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
 		RuntimeStore() RuntimeStore
