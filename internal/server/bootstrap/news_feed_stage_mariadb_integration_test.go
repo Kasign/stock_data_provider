@@ -131,7 +131,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		t.Fatalf("compose first trusted Feed Researchflow path: %v", err)
 	}
 	if len(newsFeedCapabilityResourceRefs(first)) != 1 ||
-		len(first.workflowTemplates) != 2 {
+		len(first.workflowSet.TemplateSummaries()) != 2 {
 		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
 	}
 	invalidPolicyResult, err := first.stageExecutor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
@@ -162,9 +162,9 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		feedSnapshot.AllowedSourceEndpointRefs[0] != newsFeedCapabilityResourceRefs(first)[0] {
 		t.Fatalf("Run creation cannot resolve the exact Feed registration snapshot: %+v err=%v", feedSnapshot, err)
 	}
-	for _, workflowTemplate := range first.workflowTemplates {
-		if workflowTemplate.OutputRegistryVersion != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
-			t.Fatalf("Feed-enabled composition published mixed News Output Registry versions: %+v", workflowTemplate)
+	for _, summary := range first.workflowSet.TemplateSummaries() {
+		if summary.OutputRegistryVersion != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
+			t.Fatalf("Feed-enabled composition published mixed News Output Registry versions: %+v", summary)
 		}
 	}
 	if err := first.publishWorkflowTemplate(ctx); err != nil {
