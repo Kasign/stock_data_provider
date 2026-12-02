@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.T) {
@@ -95,5 +97,34 @@ func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.
 		if _, exists := stagePayload[field]; exists {
 			t.Fatalf("Stage response leaked non-contract field %q", field)
 		}
+	}
+}
+
+func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{name: "unauthenticated", err: researchflowbootstrap.ErrUnauthenticated, wantStatus: http.StatusUnauthorized, wantCode: "server.session_unauthenticated"},
+		{name: "run access denied", err: researchflowbootstrap.ErrRunAccessDenied, wantStatus: http.StatusForbidden, wantCode: "researchflow.run_access_denied"},
+		{name: "invalid command", err: researchflowbootstrap.ErrInvalidCommand, wantStatus: http.StatusBadRequest, wantCode: "researchflow.invalid_run_command"},
+		{name: "idempotency conflict", err: researchflowbootstrap.ErrIdempotencyConflict, wantStatus: http.StatusConflict, wantCode: "researchflow.idempotency_conflict"},
+		{name: "run state conflict", err: researchflowbootstrap.ErrRunVersionConflict, wantStatus: http.StatusConflict, wantCode: "researchflow.run_state_conflict"},
+		{name: "run not found", err: sql.ErrNoRows, wantStatus: http.StatusNotFound, wantCode: "researchflow.run_not_found"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1", nil)
+			response := httptest.NewRecorder()
+			(&researchflowHTTPHandler{}).writeError(response, request, test.err)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", response.Code, test.wantStatus, response.Body.String())
+			}
+			if !strings.Contains(response.Body.String(), test.wantCode) {
+				t.Fatalf("error body does not contain code %q: %s", test.wantCode, response.Body.String())
+			}
+		})
 	}
 }
