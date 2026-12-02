@@ -1405,3 +1405,9 @@
 - Bootstrap Persistence 在内部调用 Application Reader，向 Server 只返回资源身份字段与内容；Run/Stage/Attempt 关联校验、Schema 校验、引用 pinning 仍全部由 Researchflow Application 完成。
 - Server News/Quant Adapter 只依赖 Bootstrap 稳定契约，不接触 Application Stage Output 类型。
 - 测试/CI 待执行。
+
+### 2026-12-02 AUDIT-002 Bootstrap 基础 Port 自有化
+- RequestIdentity、DatabaseClock、IDGenerator、RunReader 从 Application alias 改为 Researchflow Bootstrap 自有接口；Application 实现仍通过 Go 接口结构兼容在 Bootstrap 内部接入。
+- 移除未发现消费者的 CreateRunService/GetRunService/CancelRunService 具体 Service aliases。
+- Run/Stage/ResultSummary 的稳定 Application Read DTO 和 Create/Cancel 命令结果 DTO 暂保留为 Bootstrap 的公开 Application DTO aliases；它们不是 Domain Entity/Storage 类型，后续如消费者边界继续变化再评估是否需要 DTO 映射。
+- 测试/CI 待执行。

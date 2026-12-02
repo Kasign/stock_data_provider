@@ -96,7 +96,7 @@ func (p *Persistence) PublishWorkflowSet(ctx context.Context, set *ModuleWorkflo
 	return set.publish(ctx, p.templates)
 }
 
-func (p *Persistence) DatabaseClock() application.DatabaseClock {
+func (p *Persistence) DatabaseClock() DatabaseClock {
 	if p == nil {
 		return nil
 	}

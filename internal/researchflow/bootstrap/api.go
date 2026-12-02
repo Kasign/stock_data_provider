@@ -1,6 +1,5 @@
-// Package bootstrap 的公开 API 层：把跨模块消费者需要的端口类型与错误哨兵
-// 以 alias 方式暴露，避免 Server 直接 import Researchflow 内部 application/domain 包。
-// 所有定义仍由内部包维护，本文件不复制任何权威类型或错误值，errors.Is 语义不变。
+// Package bootstrap 的公开 API 层：只保留稳定 Application DTO 与错误哨兵别名。
+// 跨模块使用的基础 Port 和资源 DTO 由 Bootstrap 自己定义，避免公开 Application 实现层接口。
 package bootstrap
 
 import (
@@ -8,17 +7,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
-// 跨模块消费的端口类型别名。
+// 跨模块消费的稳定 Application DTO 别名。
 type (
-	RequestIdentity              = application.RequestIdentity
-	RunReader                    = application.RunReader
-	DatabaseClock                = application.DatabaseClock
-	IDGenerator                  = application.IDGenerator
-
-	CancelRunService = application.CancelRunService
-	CreateRunService = application.CreateRunService
-	GetRunService    = application.GetRunService
-
 	CreateRunCommand = application.CreateRunCommand
 	CreateRunResult  = application.CreateRunResult
 	CancelRunResult  = application.CancelRunResult

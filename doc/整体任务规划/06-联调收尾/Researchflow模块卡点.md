@@ -172,3 +172,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - StageOutput Reader 的公开 DTO/Port 已迁入 Researchflow Bootstrap；Server 不再通过 alias 依赖 Application StageOutputExpectation/Resource/AssociationReader。
 - Application 内部继续负责 Run/Stage/Attempt、Payload/Quality Schema 和引用 pinning；Bootstrap 只做 DTO 映射，不复制业务校验规则。
 - 代码实现已提交待验收。
+
+### 2026-12-02 Bootstrap 基础 Port 收敛
+- OwnerServicesDependencies 的 Identity/Clock/IDs 改用 Researchflow Bootstrap 自有 Port；Persistence.RunReader/DatabaseClock 也返回 Bootstrap Port。
+- API 删除未使用的具体 Application Service alias；稳定 Run/Stage/ResultSummary DTO alias 暂保留。
+- 该改动只收窄接口定义位置，不改变认证、数据库时钟、ID 生成和 Run 读取行为。

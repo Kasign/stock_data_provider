@@ -99,7 +99,7 @@ func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
 		RunReader() RunReader
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
-		DatabaseClock() application.DatabaseClock
+		DatabaseClock() DatabaseClock
 		StageOutputReader() StageOutputAssociationReader
 	} = (*Persistence)(nil)
 }
