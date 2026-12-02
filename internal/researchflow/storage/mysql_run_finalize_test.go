@@ -347,7 +347,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		stored.SchemaVersion != input.ResultSchemaVersion || string(stored.Payload) != string(payload) {
 		t.Fatalf("stored RunResult = %+v, want ref=%s run=%s", stored, input.ResultRef, runRef)
 	}
-	aggregate, err := repository.GetRun(ctx, runRef)
+	aggregate, err := repository.GetRunDomain(ctx, runRef)
 	if err != nil {
 		t.Fatalf("GetRun: %v", err)
 	}
