@@ -14,7 +14,6 @@ import (
 	factorpkg "example.com/stock-analysis-flow/internal/quant/factor"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 func resultReadFactorPayload(t *testing.T) quantresult.FactorPayload {
