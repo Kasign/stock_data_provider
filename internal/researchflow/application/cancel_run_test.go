@@ -105,7 +105,7 @@ func TestCancelRunPersistsIntentAndReturnsFreshSnapshot(t *testing.T) {
 }
 
 func TestCancelRunIsIdempotentWhenAlreadyCancelling(t *testing.T) {
-	reader := &cancelReaderStub{results: []CreateRunResult{cancellationReadResult(domain.RunCancelling, "user_cancelled", 5)}}
+	reader := &cancelReaderStub{results: []CreateRunResult{cancellationReadResult(RunStatusCancelling, "user_cancelled", 5)}}
 	store := &cancelStoreStub{}
 	service := newCancelService(t, cancelIdentityStub{caller: "caller-1"}, &cancelAuthorizerStub{}, reader, store)
 	got, err := service.CancelRun(context.Background(), "run-1")
@@ -149,7 +149,7 @@ func TestCancelRunRejectsTerminalAndDeadlineRuns(t *testing.T) {
 		reason string
 	}{
 		{name: "terminal", status: RunStatusSucceeded},
-		{name: "deadline", status: domain.RunRunning, reason: "deadline_exceeded"},
+		{name: "deadline", status: RunStatusRunning, reason: "deadline_exceeded"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reader := &cancelReaderStub{results: []CreateRunResult{cancellationReadResult(tc.status, tc.reason, 3)}}
@@ -167,8 +167,8 @@ func TestCancelRunRejectsTerminalAndDeadlineRuns(t *testing.T) {
 
 func TestCancelRunRejectsVersionRaceWhenCancellationDidNotWin(t *testing.T) {
 	reader := &cancelReaderStub{results: []CreateRunResult{
-		cancellationReadResult(domain.RunRunning, "", 4),
-		cancellationReadResult(domain.RunRunning, "", 5),
+		cancellationReadResult(RunStatusRunning, "", 4),
+		cancellationReadResult(RunStatusRunning, "", 5),
 	}}
 	store := &cancelStoreStub{changed: false}
 	service := newCancelService(t, cancelIdentityStub{caller: "caller-1"}, &cancelAuthorizerStub{}, reader, store)
