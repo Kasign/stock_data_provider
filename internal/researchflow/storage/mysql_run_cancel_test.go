@@ -232,7 +232,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		t.Fatalf("finalize cancelled Run finalized=%v err=%v", finalized, err)
 	}
 	run, err = repository.GetRun(ctx, runRef)
-	if err != nil || run.Run.Status != domain.RunCancelled || run.Run.Version != 4 {
+	if err != nil || run.Run.Status != string(domain.RunCancelled) || run.Run.Version != 4 {
 		t.Fatalf("cancelled Run final state mismatch: run=%#v err=%v", run.Run, err)
 	}
 }
