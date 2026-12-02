@@ -332,7 +332,7 @@ func quantContractFactorIdentity() stageoutput.ExecutionIdentity {
 
 func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *testing.T) {
 	adapter := validQuantFactorStageAdapterStub()
-	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
+	result, err := quantContractFactorExecutor(t, adapter).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),
