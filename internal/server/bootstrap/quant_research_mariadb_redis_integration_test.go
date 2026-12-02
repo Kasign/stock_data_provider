@@ -30,6 +30,7 @@ import (
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -188,7 +189,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// Assert the production composition published quant.research@1.0.0 with the
 	// four Stage codes; otherwise CreateRun below would only prove a News Run.
-	published, err := owner.execution.templateRegistry.Get(ctx, quantResearchWorkflowTemplateRef, quantResearchWorkflowTemplateVersion)
+	published, err := owner.execution.templateRegistry.Get(ctx, researchflowbootstrap.QuantResearchWorkflowTemplateRef, researchflowbootstrap.QuantResearchWorkflowTemplateVersion)
 	if err != nil {
 		t.Fatalf("read published quant.research template: %v", err)
 	}
@@ -228,7 +229,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    quantResearchWorkflowTemplateRef, TemplateVersion: quantResearchWorkflowTemplateVersion,
+		TemplateRef:    researchflowbootstrap.QuantResearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.QuantResearchWorkflowTemplateVersion,
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -540,8 +541,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:       quantResearchWorkflowTemplateRef,
-		TemplateVersion:   quantResearchWorkflowTemplateVersion,
+		TemplateRef:       researchflowbootstrap.QuantResearchWorkflowTemplateRef,
+		TemplateVersion:   researchflowbootstrap.QuantResearchWorkflowTemplateVersion,
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
