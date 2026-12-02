@@ -3544,6 +3544,7 @@ $("#reset-local-preferences").addEventListener("click", () => {
 });
 $("#reload-sources").addEventListener("click", refreshSources);
 $("#system-health-refresh")?.addEventListener("click", () => { void refreshServices(); });
+$("#cancel-task")?.addEventListener("click", () => { void researchRun.cancelTask(); });
 syncRefreshButtonContext($("#refresh-button"), state.view);
 $("#refresh-button").addEventListener("click", async () => {
   let button = null;
@@ -3618,13 +3619,7 @@ $("#open-settings").addEventListener("click", () => setView("settings"));
 $("#save-settings").addEventListener("click", saveSettingsFromForm);
 $("#cancel-settings").addEventListener("click", discardConnectionDraft);
 $("#settings-form").addEventListener("input", syncConnectionDraftState);$("#clear-settings").addEventListener("click", clearLocalSettings);
-// 一次提交只允许一个创建流程在飞，避免重复点击或重复派发导致同一份输入建两次 Run。
-let taskCreateInFlight = false;
-$("#task-form").addEventListener("submit", (event) => {
-  if (taskCreateInFlight) return;
-  taskCreateInFlight = true;
-  Promise.resolve(createTask(event)).finally(() => { taskCreateInFlight = false; });
-});
+$("#task-form").addEventListener("submit", createTask);
 $("#load-local-watchlist").addEventListener("click", fillTaskSymbolsFromWatchlist);
 $("#task-symbols").addEventListener("input", () => {
   $("#task-symbol-help").textContent = "任务只分析输入框中的代码；载入本地自选股会替换当前输入内容。";

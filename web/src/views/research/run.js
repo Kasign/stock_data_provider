@@ -3,7 +3,7 @@
 
 import { $, setText } from "../../lib/dom.js";
 import { formatDateTime, isRetryableApiError, normalizeAnalysisSymbol, parseAnalysisSymbols, runStatusLabel, taskStatusLabel } from "../../format.js";
-import { createQuantResearchRun, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
+import { cancelResearchflowRun, createQuantResearchRun, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
 import { buildTaskEventListViewModel } from "../../task-event-list-view-model.js";
 import { buildTaskFlowSummaryViewModel } from "../../task-flow-summary-view-model.js";
 import { buildTaskEventNode } from "../../task-event-node.js";
@@ -129,6 +129,7 @@ function renderTask(task) {
   const errorCode = $("#task-error-code");
   errorCode.hidden = !failureCode;
   errorCode.textContent = failureCode ? "错误代码：" + failureCode : "";
+  syncCancelButton(task.status);
   $("#task-poll-label").textContent = TERMINAL_TASK_STATUSES.has(task.status)
     ? "任务已结束"
     : state.taskEventsUnavailable
@@ -644,6 +645,7 @@ function pollTaskSafely(generation = state.pollGeneration) {
       }
       try {
         setQualityPill($("#task-status-pill"), "unknown", "状态处理失败");
+        syncCancelButton(state.taskStatus);
       } catch (renderError) {
         appendRecoveryError("状态徽标更新失败：", renderError);
       }
@@ -959,8 +961,34 @@ async function createTask(event) {
   }
 }
 
+  /** 取消按钮只在运行中/排队时可用；终态或取消中不可点。 */
+  function syncCancelButton(status) {
+    const button = $("#cancel-task");
+    if (!button) return;
+    const active = Boolean(state.taskId) && (status === "queued" || status === "running");
+    button.disabled = !active;
+    button.textContent = status === "cancelling" ? "正在取消…" : "取消任务";
+  }
+
+  /** 调用服务端取消当前 Run，成功后再拉一次状态；终态不发起取消。 */
+  async function cancelTask() {
+    const runRef = state.taskId;
+    if (!runRef || TERMINAL_TASK_STATUSES.has(state.taskStatus)) return;
+    setQualityPill($("#task-status-pill"), "unknown", "正在取消");
+    syncCancelButton("cancelling");
+    try {
+      await cancelResearchflowRun(state.settings, runRef);
+    } catch (cancelError) {
+      setQualityPill($("#task-status-pill"), "unknown", "取消失败");
+      syncCancelButton(state.taskStatus || "running");
+      return;
+    }
+    void pollTaskSafely(state.pollGeneration);
+  }
+
   return {
     createTask,
+    cancelTask,
     renderTask,
     renderTaskEvents,
     renderTaskResult,

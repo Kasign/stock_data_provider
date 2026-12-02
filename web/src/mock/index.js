@@ -33,6 +33,9 @@ import {
 } from "./fixtures.js";
 
 const STORAGE_KEY = "stock-provider-webui.mock.v1";
+
+// 演示 Run 的运行时状态：创建后先 running，8 秒后 succeeded；取消则进入 cancelled。
+const runStates = new Map();
 const BANNER_ID = "mock-data-banner";
 
 function storage() {
@@ -82,7 +85,20 @@ function pathOnly(path) {
 /**
  * 命中演示数据时返回响应对象，未命中返回 undefined（继续走真实请求）。
  */
+function statusForRun(runRef) {
+  const state = runStates.get(runRef) || { createdAt: 0, canceled: false };
+  if (state.canceled) return "cancelled";
+  if (Date.now() - state.createdAt < 8000) return "running";
+  return "succeeded";
+}
+
 export function mockResponse(path, { method = "GET", body } = {}) {
+  if (String(path).includes("researchflow/runs") && String(method).toUpperCase() === "POST") {
+    try {
+      const stack = String(new Error().stack || "").split("\n").slice(1, 6).join(" <- ");
+      (globalThis.__postStacks = globalThis.__postStacks || []).push(stack);
+    } catch {}
+  }
   if (!mockEnabled()) return undefined;
   const clean = pathOnly(String(path || ""));
   const params = query(String(path || ""));
@@ -139,16 +155,24 @@ export function mockResponse(path, { method = "GET", body } = {}) {
   if (clean === "/api/v1/researchflow/runs") {
     const runRef = "run-mock-" + String(Date.now()).slice(-6);
     if (verb === "POST") {
-      const aggregate = mockRunAggregate(runRef);
+      runStates.set(runRef, { createdAt: Date.now(), canceled: false });
+      const aggregate = mockRunAggregate(runRef, "running");
       return mockDelay({ ...aggregate.run, run_id: runRef, run: aggregate.run });
     }
-    return mockDelay({ items: [mockRunAggregate(runRef)], total: 1, quality_status: "valid" });
+    const snapshot = [...runStates.keys()].map((ref) => mockRunAggregate(ref, statusForRun(ref)));
+    return mockDelay({ items: snapshot, total: snapshot.length, quality_status: "valid" });
+  }
+  const cancelMatch = clean.match(/^\/api\/v1\/researchflow\/runs\/([^/]+)\/cancel$/);
+  if (cancelMatch && verb === "POST") {
+    const runRef = decodeURIComponent(cancelMatch[1]);
+    runStates.set(runRef, { ...runStates.get(runRef), canceled: true });
+    return mockDelay({ run_ref: runRef, status: "cancelling" });
   }
   const runMatch = clean.match(/^\/api\/v1\/researchflow\/runs\/([^/]+)(\/results)?$/);
   if (runMatch) {
     const runRef = decodeURIComponent(runMatch[1]);
     if (runMatch[2]) return mockDelay(mockRunResults(runRef));
-    return mockDelay(mockRunAggregate(runRef));
+    return mockDelay(mockRunAggregate(runRef, statusForRun(runRef)));
   }
 
   if (clean === "/api/v1/stocks/search") return mockDelay(mockSearch(params.get("q") || params.get("query") || ""));

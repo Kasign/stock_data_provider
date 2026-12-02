@@ -743,12 +743,18 @@ export function mockHealth() {
 }
 
 /** 研究 Run 演示聚合：四个 Stage 全部成功，结果只用于界面演示。 */
-export function mockRunAggregate(runRef = "run-mock-0001") {
+export function mockRunAggregate(runRef = "run-mock-0001", status = "succeeded") {
   const now = new Date().toISOString();
+  const stageStatus = {
+    running: ["running", "pending", "pending", "pending"],
+    succeeded: ["succeeded", "succeeded", "succeeded", "succeeded"],
+    cancelled: ["succeeded", "cancelled", "cancelled", "cancelled"],
+    failed: ["succeeded", "failed", "blocked", "blocked"]
+  }[status] || ["succeeded", "succeeded", "succeeded", "succeeded"];
   const run = {
     schema_version: "1.0.0",
     run_ref: runRef,
-    status: "succeeded",
+    status,
     version: 3,
     system_as_of: now,
     deadline_at: now,
@@ -769,7 +775,7 @@ export function mockRunAggregate(runRef = "run-mock-0001") {
     stage_ref: runRef + "-s" + (index + 1),
     run_ref: runRef,
     stage_code: code,
-    status: "succeeded",
+    status: stageStatus[index],
     version: 1,
     required: true,
     dependency_stage_refs: index === 0 ? [] : [runRef + "-s" + index],
@@ -788,7 +794,7 @@ export function mockRunAggregate(runRef = "run-mock-0001") {
     run,
     stages,
     result_summary: {
-      stage_outcomes: Object.fromEntries(stages.map((stage) => [stage.stage_code, "succeeded"])),
+      stage_outcomes: Object.fromEntries(stages.map((stage) => [stage.stage_code, stage.status])),
       excluded_stages: [],
       missing_stage_codes: [],
       degraded_stage_codes: [],
