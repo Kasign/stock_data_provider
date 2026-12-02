@@ -30,6 +30,29 @@ func (s *ModuleWorkflowSet) OutputRegistries() application.StageOutputRegistryRe
 	return s.outputRegistries
 }
 
+type WorkflowTemplateSummary struct {
+	Ref                   string
+	Version               string
+	OutputRegistryVersion string
+	ResourcePolicyRef     string
+}
+
+// TemplateSummaries returns diagnostic identity metadata without exposing template definitions.
+func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
+	if s == nil {
+		return nil
+	}
+	summaries := make([]WorkflowTemplateSummary, 0, len(s.templates))
+	for _, workflowTemplate := range s.templates {
+		summaries = append(summaries, WorkflowTemplateSummary{
+			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
+			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
+			ResourcePolicyRef: workflowTemplate.ResourcePolicyRef,
+		})
+	}
+	return summaries
+}
+
 // Publish publishes the module-owned templates through the Researchflow-owned publisher.
 // The concrete WorkflowTemplate type remains private to Researchflow Bootstrap.
 func (s *ModuleWorkflowSet) Publish(ctx context.Context, publisher TemplatePublisher) error {

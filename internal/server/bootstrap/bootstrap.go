@@ -163,13 +163,14 @@ func Run(ctx context.Context) (runErr error) {
 		if publishErr != nil {
 			return fmt.Errorf("发布 Researchflow 正式 Workflow Template 失败: %w", publishErr)
 		}
+		templateSummaries := researchflowExecution.workflowSet.TemplateSummaries()
 		slog.Info("Researchflow 执行依赖及正式 Workflow Template 已装配",
-			"template_count", len(researchflowExecution.workflowTemplates))
-		for _, workflowTemplate := range researchflowExecution.workflowTemplates {
+			"template_count", len(templateSummaries))
+		for _, summary := range templateSummaries {
 			slog.Info("Researchflow Workflow Template 已注册",
-				"template_ref", workflowTemplate.Ref, "template_version", workflowTemplate.Version,
-				"output_registry_version", workflowTemplate.OutputRegistryVersion,
-				"resource_policy_ref", workflowTemplate.ResourcePolicyRef)
+				"template_ref", summary.Ref, "template_version", summary.Version,
+				"output_registry_version", summary.OutputRegistryVersion,
+				"resource_policy_ref", summary.ResourcePolicyRef)
 		}
 	}
 	if ownerSession != nil && researchflowExecution != nil {
