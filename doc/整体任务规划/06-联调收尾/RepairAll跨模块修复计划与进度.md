@@ -1176,3 +1176,15 @@
 - 当前自动化状态：HEAD 8101acf 的 Required checks、Go test suite、Integration CI、Quant module validation 已触发/排队；尚未取得该 HEAD 的最终通过结果。此前的失败主要是迁移文件 gofmt 格式问题，已按日志逐项修正；以本 HEAD 后续结果为准。
 - 下一步：先验证本 HEAD 的编译、行为测试和集成测试；再把 Server 中剩余的模板/Schema/Registry 断言逐项分流到 Researchflow 模块测试或 Root 组合测试，继续保留真实 Root 集成覆盖。
 - ARCH-001/002/004/005 不因测试迁移或 CI 通过自动关闭。
+
+
+### 2026-12-02 Researchflow 参数契约测试归属迁移
+
+- 本轮起点：`45f3360190560328c0193d3a429cd0c6954658bc`；记录时最新 HEAD：`8137066c49665c330b0ddb82e5c0a989eb6279d4`。
+- 已修复 Quant Risk 测试缺失 `strings` 导入，以及 Quant SMA20 测试缺失 Researchflow Application 导入导致的编译失败。修复提交：`45f3360`。
+- 将 Quant Factor、Quant Trend、Quant Risk 三组参数 Schema 严格性、Golden/文档一致性和 Applicability 版本测试迁入 `internal/researchflow/bootstrap/quant_parameter_schema_test.go`。迁移后由 Researchflow Bootstrap 的公开 `NewParameterSchemaValidator`、`ResearchflowApplicabilityEvaluator` 和权威 Schema 常量直接测试，不再通过 Server 私有别名间接验证。
+- 迁移保留原有有效参数、非法参数、Schema snapshot fingerprint、文档字节一致性、Golden 验证和未知 Applicability 版本拒绝断言。Server 中对应 3 个参数测试已移除。
+- 本轮累计迁移的业务 Stage 行为测试 31 项，加上参数 Schema/Applicability 契约测试 3 项，共 34 项测试函数已迁入责任模块；这不代表 Server 模板构造/Root 装配测试已全部完成迁移。
+- 当前仍需处理：Quant Factor/Trend/Risk/SMA20 单模板冻结断言和 quant.research 合并模板/Registry 断言的归属；需将 Researchflow 模板规则测试归入 Researchflow Bootstrap，保留 Server 的能力集合进入 Root、Dispatcher 路由和跨模块真实调用测试。Server alias 文件需在生产与测试引用全部消失后再评估删除。
+- 最新 HEAD `8137066` 的 Required checks、Go test suite、Integration CI 已触发，当前均在运行/排队；不能标记通过。之前 SHA 的失败需与最新 SHA 结果区分。
+- ARCH-001/002/004/005 继续保持开放，测试迁移和单次 CI 通过均不自动关闭架构问题。
