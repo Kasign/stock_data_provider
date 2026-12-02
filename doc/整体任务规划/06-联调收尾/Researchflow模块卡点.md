@@ -117,3 +117,12 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Server 已删除 News/Quant test-only Stage Composition/Executor helper。News Search 的 shared HTTP Client 依赖测试归 News Bootstrap；News Search 输出 Registry 精确校验测试归 Researchflow Bootstrap。
 - News Search MariaDB Runtime 集成测试现通过 News Bootstrap Executor + Stage Port 能力声明 + Researchflow Bootstrap WorkflowSet/Dispatcher 构建，不再测试 Server 私有 Stage 组合。
 - Quant 通用 Dispatcher 路由测试已归 Researchflow Execution；Server 仅保留跨模块 Result Association 断言。
+
+
+## ARCH-003/006 Application Read Model 迁移（2026-12-02）
+
+- CreateRun 输入已采用 Application CreateRunCommand；Create/Get/Cancel 对外结果采用 Application Run/Stage/ResultSummary Snapshot。
+- Storage 对外 Repository 结果在 Researchflow 内部映射；内部 Scheduler、StageOutput Reader、GetRunResult 通过 DomainRunReader 保留 Domain 规则能力，不跨 Bootstrap 泄漏给 Server。
+- Server HTTP Handler、Quant Result Association、News Evidence Association 已改用 Application Read Model；Bootstrap Domain Run/Stage/Status/ResultSummary alias 已删除。
+- 当前未关闭条件：实际 Create/Get/Cancel HTTP JSON 与 Schema/Golden 字节级等价性、错误行为等价性、旧 Domain publicdto mapper 无消费者证明、完整 CI。
+- 状态：实施中，未标记已验证。
