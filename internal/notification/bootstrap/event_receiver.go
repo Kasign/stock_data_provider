@@ -9,6 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/schema"
 	"example.com/stock-analysis-flow/internal/notification/storage"
+	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
 // NewEventReceiver assembles Notification's schema validation and transactional Inbox acceptance path.
@@ -17,6 +18,7 @@ func NewEventReceiver(
 	db *sql.DB,
 	schemaFS fs.FS,
 	limits schema.ResourceLimits,
+	payloadSchemas []eventcontract.PayloadSchema,
 	clock application.Clock,
 ) (*application.EventReceiver, error) {
 	if db == nil {
@@ -36,7 +38,7 @@ func NewEventReceiver(
 	if err != nil {
 		return nil, err
 	}
-	registry, err := schema.NewRegistry(schemaFS, limits)
+	registry, err := schema.NewRegistry(schemaFS, limits, payloadSchemas)
 	if err != nil {
 		return nil, err
 	}
