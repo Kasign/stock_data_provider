@@ -7,8 +7,8 @@ import (
 
 func TestCreateRunCommandDomainConversionPreservesNilAndEmptyCollections(t *testing.T) {
 	for _, test := range []struct {
-		name string
-		refs []string
+		name    string
+		refs    []string
 		wantNil bool
 	}{
 		{name: "nil", refs: nil, wantNil: true},
