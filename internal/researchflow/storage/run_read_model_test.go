@@ -20,12 +20,12 @@ func TestRunReadModelMapsDomainInsideStorageBoundary(t *testing.T) {
 	}
 	stages := []domain.Stage{{
 		Ref: "stage_1", RunRef: "run_1", Code: "quote", Status: domain.StageReady,
-		Version: 1, Dependencies: nil, DiagnosticRefs: nil, ReasonCodes: []string{},
+		Version: 1, AttemptNo: 3, Dependencies: nil, DiagnosticRefs: nil, ReasonCodes: []string{},
 		CreatedAt: local,
 	}}
 	got := runReadModelFromDomain(run, stages)
 	if got.Run.RunRef != "run_1" || got.Run.Status != string(domain.RunCreated) ||
-		got.Stages[0].StageRef != "stage_1" || got.Stages[0].Status != string(domain.StageReady) {
+		got.Stages[0].StageRef != "stage_1" || got.Stages[0].Status != string(domain.StageReady) || got.Stages[0].AttemptNo != 3 {
 		t.Fatalf("identity/status mapping failed: %#v", got)
 	}
 	if got.Run.InputSnapshotRefs == nil || got.Stages[0].DependencyStageRefs == nil ||
