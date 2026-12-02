@@ -184,11 +184,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 删除 `news_feed_registry_test.go`。其 News/Quant Registry 版本唯一性和 Search/Feed 共用 Registry 版本断言已由 Researchflow Bootstrap 的 WorkflowSet、News Template 和 Quant Combined Registry 测试覆盖。
 
 
-## 2026-12-02 Researchflow Run HTTP 端点级测试缺口（HTTP-TEST-001）
+## 2026-12-02 Researchflow Run HTTP 端点测试（HTTP-TEST-001）
 
-- 正式路由由 `newResearchflowHTTPHandler` 注册：POST CreateRun、GET GetRun、POST CancelRun；生产 Handler 使用 Owner Session 认证和 Application Use Case。
-- 当前 `researchflow_http_test.go` 只有认证函数、响应投影函数和错误映射函数测试，没有通过正式 Handler/mux 发起三条路由请求。
-- Tavily Live / multiworker Live 测试覆盖 Application、Storage、Worker 的真实链，但不经过 HTTP 路由；不能替代 HTTP 端点验收。
-- 待补：三条端点成功请求及响应 JSON；CreateRun Content-Type、未知字段、非法/多值 JSON；CancelRun 拒绝 Body；Owner Session 身份；无权、资源不存在、幂等/状态冲突映射。
-- ARCH-003/006 的 Application/Domain 边界验收仍保持关闭；本项作为独立 HTTP 回归测试任务跟踪。
-- 当前代码验收 SHA `b8e6175de373154b5065f5d7b14351f08e905f87` 的 Required checks、Integration CI 均 success；本项尚未实施，不得标记已验证。
+- 已新增正式 `newResearchflowHTTPHandler` + `ServeHTTP` 路由测试，覆盖 Create/Get/Cancel 的 Application Port 调用、成功响应 JSON、空 Stage 数组、显式 null、CreateRun 严格 JSON 解码、关键 Application 错误映射和 Bearer/Session 混用拒绝。
+- 已新增 CancelRun 非空 Body 拒绝测试，验证非法请求不会触达 CancelRun Use Case。
+- 当前 HTTP 测试使用 Application Use Case Stub 和 `fakeSessionRequestAuthenticator`；它验证真实 Handler/mux 的 HTTP 路由契约，但不代替真实 Session Lifecycle/Cookie/CSRF 的 Root HTTP E2E。Owner Session 的底层认证行为由其专项测试覆盖。
+- Server 生产代码不得直接 import `researchflow/application`；Run Command/Result 契约由 Researchflow Bootstrap 暴露，Server 只消费 Bootstrap 稳定接口。
+- ARCH-003/006 的 Application/Domain 边界验收保持关闭；HTTP-TEST-001 仍为实施中，待最新代码 SHA 的 Required checks、Go test suite、Integration CI 全部通过后再评估关闭。
