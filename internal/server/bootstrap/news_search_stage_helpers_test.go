@@ -9,6 +9,7 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -87,4 +88,17 @@ func newsSearchProviderCodesFromCapabilities(capabilities *newsmodulebootstrap.R
 		}
 	}
 	return nil, fmt.Errorf("News Search Provider inventory is not declared")
+}
+
+func testNewsResourcePolicy(t *testing.T, codes []string) resourcepolicy.Snapshot {
+	t.Helper()
+	registry, err := resourcepolicy.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := registry.Resolve(resourcepolicy.NewsSearchConfiguredProvidersRef, codes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return snapshot
 }

@@ -173,7 +173,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		}},
 	}})
 	retry := executeNewsStageWithPolicy(t, retryExecutor, `{"query":"market","limit":10}`, []string{"removed_provider", "timeout_provider"})
-	if retry.StageStatus != stageport.StageRetryWait || retry.AttemptStatus != AttemptFailed ||
+	if retry.StageStatus != stageport.StageRetryWait || retry.AttemptStatus != stageport.AttemptFailed ||
 		len(retry.ReasonCodes) != 1 || retry.ReasonCodes[0] != "news_provider_retryable_failure" {
 		t.Fatalf("retryable all-provider failure was not mapped to retry_wait: %+v", retry)
 	}
@@ -195,7 +195,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 	}})
 	permanentFailure := executeNewsStage(t, permanentFailureExecutor, `{"query":"market","limit":10}`)
 	if permanentFailure.StageStatus != stageport.StageFailed ||
-		permanentFailure.AttemptStatus != AttemptFailed ||
+		permanentFailure.AttemptStatus != stageport.AttemptFailed ||
 		len(permanentFailure.ReasonCodes) != 1 ||
 		permanentFailure.ReasonCodes[0] != "news_all_provider_requests_failed" ||
 		permanentFailure.ProviderResult == nil {
