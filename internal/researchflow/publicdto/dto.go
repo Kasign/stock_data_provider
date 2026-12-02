@@ -117,6 +117,75 @@ func RunAggregateFromDomain(run domain.Run, stages []domain.Stage) RunAggregate 
 	return out
 }
 
+// RunAggregateFromApplication projects the Application Read Model into the versioned HTTP contract.
+func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
+	out := RunAggregate{
+		SchemaVersion: RunAggregateSchemaVersion,
+		Run: RunFromApplication(value.Run),
+		Stages: make([]Stage, 0, len(value.Stages)),
+		ResultSummary: ResultSummaryFromApplication(value.ResultSummary),
+	}
+	for _, stage := range value.Stages {
+		out.Stages = append(out.Stages, StageFromApplication(stage))
+	}
+	return out
+}
+
+func RunFromApplication(value application.RunSnapshot) Run {
+	return Run{
+		SchemaVersion: value.SchemaVersion, RunRef: value.RunRef, Status: value.Status,
+		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
+		TemplateRef: value.TemplateRef, TemplateVersion: value.TemplateVersion,
+		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
+		ResultSummaryRef: cloneStringPointer(value.ResultSummaryRef),
+		OriginatingRequestID: cloneStringPointer(value.OriginatingRequestID),
+		CorrelationID: value.CorrelationID, TerminationReason: cloneStringPointer(value.TerminationReason),
+		CreatedAt: value.CreatedAt.UTC(), StartedAt: cloneTimePointer(value.StartedAt),
+		FinishedAt: cloneTimePointer(value.FinishedAt),
+	}
+}
+
+func StageFromApplication(value application.StageSnapshot) Stage {
+	return Stage{
+		SchemaVersion: value.SchemaVersion, StageRef: value.StageRef, RunRef: value.RunRef,
+		StageCode: value.StageCode, Status: value.Status, Version: value.Version, Required: value.Required,
+		DependencyStageRefs: cloneStrings(value.DependencyStageRefs), RetryPolicyRef: value.RetryPolicyRef,
+		RetryAt: cloneTimePointer(value.RetryAt), OutputRef: cloneStringPointer(value.OutputRef),
+		QualitySummaryRef: cloneStringPointer(value.QualitySummaryRef), DiagnosticRefs: cloneStrings(value.DiagnosticRefs),
+		ReasonCodes: cloneStrings(value.ReasonCodes), CreatedAt: value.CreatedAt.UTC(),
+		StartedAt: cloneTimePointer(value.StartedAt), FinishedAt: cloneTimePointer(value.FinishedAt),
+	}
+}
+
+func ResultSummaryFromApplication(value *application.ResultSummarySnapshot) *ResultSummary {
+	if value == nil {
+		return nil
+	}
+	out := &ResultSummary{
+		StageOutcomes: make(map[string]string, len(value.StageOutcomes)),
+		ExcludedStages: make([]ExcludedStage, 0, len(value.ExcludedStages)),
+		MissingStageCodes: cloneStrings(value.MissingStageCodes),
+		DegradedStageCodes: cloneStrings(value.DegradedStageCodes),
+		BlockedStageCodes: cloneStrings(value.BlockedStageCodes),
+		ReasonCodes: cloneStrings(value.ReasonCodes), Coverage: value.Coverage,
+		QualityStatus: value.QualityStatus,
+		RiskGateDecisions: make(map[string]string, len(value.RiskGateDecisions)),
+		ActionabilityStatus: value.ActionabilityStatus,
+	}
+	for code, status := range value.StageOutcomes {
+		out.StageOutcomes[code] = status
+	}
+	for _, item := range value.ExcludedStages {
+		out.ExcludedStages = append(out.ExcludedStages, ExcludedStage{
+			StageCode: item.StageCode, RuleVersion: item.RuleVersion, ReasonCode: item.ReasonCode,
+		})
+	}
+	for code, decision := range value.RiskGateDecisions {
+		out.RiskGateDecisions[code] = decision
+	}
+	return out
+}
+
 type Attempt struct {
 	SchemaVersion  string     `json:"schema_version"`
 	AttemptRef     string     `json:"attempt_ref"`
