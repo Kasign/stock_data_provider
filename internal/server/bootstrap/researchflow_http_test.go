@@ -347,7 +347,6 @@ func TestResearchflowHTTPRouteRejectsBearerAuthentication(t *testing.T) {
 	}
 }
 
-
 func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
 	handler, cookie, _, _, cancel := newResearchflowHTTPRouteTestHandler(t)
 	request := httptest.NewRequest(
