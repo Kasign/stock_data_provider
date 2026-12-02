@@ -57,8 +57,8 @@ func newsFeedStagePolicy(registrations ...newsapp.SourceEndpointRegistration) st
 	}
 	sort.Strings(refs)
 	return stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.NewsFeedConfiguredSourcesRef,
-		PolicyFingerprint: strings.Repeat("b", 64),
+		PolicyRef:                 stageport.NewsFeedConfiguredSourcesRef,
+		PolicyFingerprint:         strings.Repeat("b", 64),
 		AllowedSourceEndpointRefs: refs,
 	}
 }
@@ -77,9 +77,9 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 		t.Fatal(err)
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		RunRef:        "run-feed-success",
-		AttemptRef:    "attempt-1",
-		StageCode:     newsstage.CollectFeedsStageCode,
+		RunRef:         "run-feed-success",
+		AttemptRef:     "attempt-1",
+		StageCode:      newsstage.CollectFeedsStageCode,
 		ResourcePolicy: newsFeedStagePolicy(registration),
 	})
 	if err != nil {
@@ -118,9 +118,9 @@ func TestNewsFeedStageExecutorRetriesPartialResultWhenRemainingFailureIsRetryabl
 		t.Fatal(err)
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		RunRef:        "run-feed-partial",
-		AttemptRef:    "attempt-1",
-		StageCode:     newsstage.CollectFeedsStageCode,
+		RunRef:         "run-feed-partial",
+		AttemptRef:     "attempt-1",
+		StageCode:      newsstage.CollectFeedsStageCode,
 		ResourcePolicy: newsFeedStagePolicy(first, second),
 	})
 	if err != nil {
