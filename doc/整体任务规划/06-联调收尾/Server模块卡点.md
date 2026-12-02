@@ -240,3 +240,7 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 不再消费 OutboxStore、Application OutboxDispatcher、Application StageOutput Reader 或 Application Clock/ID/Identity Port；Root 只消费 Bootstrap 稳定 DTO/Port。
 - Relay 生命周期仍由 Server 托管；Outbox Claim/Lease/Retry/Acknowledge 与 StageOutput 关联完整性仍由 Researchflow 内部负责。
 - 当前代码实现待 Go test/Vet/Race/Required checks/Integration CI 验收。
+
+### 2026-12-02 Notification Envelope 规则去重
+- Server Relay 已改用 Notification Domain `EventEnvelope` 和 `CalculatePayloadFingerprint()`；删除 Server 自建 Envelope/FingerprintInput DTO 及重复 JCS 计算。
+- 后续继续将 Researchflow Terminal Payload 验证迁回 Researchflow Bootstrap，并明确 Notification 只负责通用 Envelope 接收与投递，不拥有 Researchflow/Quant/Research 的业务 Payload Schema。

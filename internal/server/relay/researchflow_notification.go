@@ -14,8 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gowebpki/jcs"
-
+	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -41,29 +40,6 @@ type researchflowTerminalPayload struct {
 	ResultSummaryRef  *string `json:"result_summary_ref"`
 	TemplateRef       string  `json:"template_ref"`
 	TemplateVersion   string  `json:"template_version"`
-}
-
-type researchflowNotificationEnvelope struct {
-	EventID            string          `json:"event_id"`
-	EventType          string          `json:"event_type"`
-	SchemaVersion      string          `json:"schema_version"`
-	SourceModule       string          `json:"source_module"`
-	OccurredAt         string          `json:"occurred_at"`
-	PublishedAt        string          `json:"published_at"`
-	SubjectRef         string          `json:"subject_ref"`
-	IdempotencyKey     string          `json:"idempotency_key"`
-	CorrelationID      string          `json:"correlation_id"`
-	PayloadFingerprint string          `json:"payload_fingerprint"`
-	Payload            json.RawMessage `json:"payload"`
-}
-
-type researchflowFingerprintInput struct {
-	EventType     string          `json:"event_type"`
-	SchemaVersion string          `json:"schema_version"`
-	SourceModule  string          `json:"source_module"`
-	SubjectRef    string          `json:"subject_ref"`
-	OccurredAt    string          `json:"occurred_at"`
-	Payload       json.RawMessage `json:"payload"`
 }
 
 type researchflowNotificationPublisher struct {
@@ -150,29 +126,17 @@ func (p researchflowNotificationPublisher) Publish(ctx context.Context, message 
 		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Outbox created_at differs from terminal finished_at")}
 	}
 
-	fingerprintInput := researchflowFingerprintInput{
-		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
-		SourceModule: "researchflow", SubjectRef: message.RunRef,
-		OccurredAt: payload.FinishedAt, Payload: json.RawMessage(sourcePayload),
-	}
-	fingerprintJSON, err := json.Marshal(fingerprintInput)
-	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("encode Notification fingerprint input: %w", err)}
-	}
-	canonical, err := jcs.Transform(fingerprintJSON)
-	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("canonicalize Notification fingerprint input: %w", err)}
-	}
-	fingerprint := sha256.Sum256(canonical)
-	envelope := researchflowNotificationEnvelope{
+	envelope := notificationdomain.EventEnvelope{
 		EventID: message.Ref, EventType: "researchflow.run.terminal",
 		SchemaVersion: "1.0.0", SourceModule: "researchflow",
-		OccurredAt:  payload.FinishedAt,
+		OccurredAt: payload.FinishedAt,
 		PublishedAt: publishedAt.Format(time.RFC3339Nano),
-		SubjectRef:  message.RunRef, IdempotencyKey: message.IdempotencyKey,
-		CorrelationID:      message.CorrelationID,
-		PayloadFingerprint: hex.EncodeToString(fingerprint[:]),
-		Payload:            json.RawMessage(sourcePayload),
+		SubjectRef: message.RunRef, IdempotencyKey: message.IdempotencyKey,
+		CorrelationID: message.CorrelationID, Payload: json.RawMessage(sourcePayload),
+	}
+	envelope.PayloadFingerprint, err = envelope.CalculatePayloadFingerprint()
+	if err != nil {
+		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("calculate Notification envelope fingerprint: %w", err)}
 	}
 	raw, err := json.Marshal(envelope)
 	if err != nil {

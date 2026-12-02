@@ -1421,3 +1421,8 @@
 - 本轮已收回 Outbox Store/Dispatcher、StageOutput Reader 和 Runtime/Owner 基础 Port；旧段落中“OutboxStore、StageOutputReader 尚未收敛”的结论为整改前快照，不再代表当前代码。
 - Bootstrap 仍保留明确的 Application 用例 DTO alias（CreateRunCommand/Result、CancelRunResult、RunReadModel/Run/Stage Snapshot）；后续只核对真实消费者和导出辅助 API，不为追求零 Application import 机械复制 DTO。
 - Go test/Vet/Race/Required checks/Integration CI 尚未执行；本轮所有代码改动均为实现已提交、验证 not_run。
+
+### 2026-12-02 Notification Envelope Fingerprint 规则归属修正
+- Server Relay 不再自建 Notification Envelope/FingerprintInput DTO，也不再重复实现 JCS fingerprint 计算。
+- Relay 现在构造 Notification Domain 的 EventEnvelope，并调用其 CalculatePayloadFingerprint；Envelope 字段、规范化和指纹算法由 Notification 统一维护。
+- Researchflow Outbox 原始 Payload SHA-256 完整性检查和 Researchflow 终态 Payload 业务校验仍留待下一子项迁回 Researchflow Owner；Notification Payload Schema Owner 仍待整改。测试/CI 未运行。

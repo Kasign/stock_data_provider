@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -119,9 +120,12 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 	if err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message); err != nil {
 		t.Fatalf("Publish() error = %v", err)
 	}
-	var envelope researchflowNotificationEnvelope
+	var envelope notificationdomain.EventEnvelope
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatalf("decode Notification envelope: %v", err)
+	}
+	if err := envelope.VerifyPayloadFingerprint(); err != nil {
+		t.Fatalf("Notification domain rejected its own envelope fingerprint: %v", err)
 	}
 	if envelope.EventID != message.Ref || envelope.EventType != "researchflow.run.terminal" ||
 		envelope.SchemaVersion != "1.0.0" || envelope.SourceModule != "researchflow" ||
