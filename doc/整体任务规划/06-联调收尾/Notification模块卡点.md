@@ -38,3 +38,9 @@ Notification 已实现 Event/Inbox/Subscription、Template/Renderer、Fanout/Dis
 - [Server 投递 Worker 与身份目录依赖](../../notification/依赖/02-Server投递Worker与身份目录依赖.md)
 - [真实渠道与凭据依赖](../../notification/依赖/03-真实渠道与凭据依赖.md)
 - [Notification 任务历史](../../notification/任务历史/00-历史完整执行记录.md)
+
+
+### 2026-12-02 CI 反馈修复
+
+- 前一验证基线 `2f57a6d` 的 Required checks 失败；具体错误及修复提交已记录在跨模块问题台账。
+- 当前实现仍未验证完成，需以 `7b7128a` 后触发的完整 CI 结果为准。
