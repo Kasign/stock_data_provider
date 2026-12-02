@@ -35,7 +35,7 @@ type StageSnapshot struct {
 	StageRef            string
 	RunRef              string
 	StageCode           string
-	AttemptNo           uint32
+	AttemptNo           int
 	Status              string
 	Version             uint64
 	Required            bool
