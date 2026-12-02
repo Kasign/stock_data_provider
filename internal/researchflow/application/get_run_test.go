@@ -13,9 +13,11 @@ type getRunIdentityStub struct {
 	err    error
 }
 
-func (s getRunIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) { return s.caller, s.err }
+func (s getRunIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) {
+	return s.caller, s.err
+}
 func (getRunIdentityStub) OriginatingRequestID(context.Context) *string { return nil }
-func (getRunIdentityStub) CorrelationID(context.Context) string { return "" }
+func (getRunIdentityStub) CorrelationID(context.Context) string         { return "" }
 
 type getRunAuthorizerStub struct {
 	caller, run string
@@ -28,12 +30,16 @@ func (s *getRunAuthorizerStub) AuthorizeRunRead(_ context.Context, caller, run s
 	s.caller, s.run = caller, run
 	return s.err
 }
-func (*getRunAuthorizerStub) AuthorizeRunCancellation(context.Context, string, string) error { return nil }
+func (*getRunAuthorizerStub) AuthorizeRunCancellation(context.Context, string, string) error {
+	return nil
+}
 
 func newGetRunService(t *testing.T, reader RunReader, authorizer *getRunAuthorizerStub) *GetRunService {
 	t.Helper()
 	service, err := NewGetRunService(getRunIdentityStub{caller: "owner"}, authorizer, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	return service
 }
 
@@ -65,7 +71,9 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 	reader := &runReaderStub{result: validReadResult()}
 	authorizer := &getRunAuthorizerStub{}
 	service, err := NewGetRunService(getRunIdentityStub{caller: "owner"}, authorizer, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := service.GetRun(context.Background(), "run-1")
 	if err != nil { t.Fatal(err) }
 	if got.Run.RunRef != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
@@ -90,8 +98,12 @@ func TestGetRunRejectsUnauthenticatedOrUnauthorizedCallerBeforeStorage(t *testin
 			service, err := NewGetRunService(tc.identity, authorizer, reader)
 			if err != nil { t.Fatal(err) }
 			_, err = service.GetRun(context.Background(), "run-1")
-			if err == nil { t.Fatal("expected caller rejection") }
-			if reader.called != "" { t.Fatal("unauthenticated/unauthorized request reached Run reader") }
+			if err == nil {
+				t.Fatal("expected caller rejection")
+			}
+			if reader.called != "" {
+				t.Fatal("unauthenticated/unauthorized request reached Run reader")
+			}
 		})
 	}
 }
@@ -104,12 +116,14 @@ func TestGetRunRejectsInvalidReferenceBeforeStorage(t *testing.T) {
 			t.Fatalf("GetRun(%q) error = %v, want ErrInvalidCommand", ref, err)
 		}
 	}
-	if reader.called != "" { t.Fatal("invalid Run reference reached Storage") }
+	if reader.called != "" {
+		t.Fatal("invalid Run reference reached Storage")
+	}
 }
 
 func TestGetRunRejectsCrossRunAndDuplicateStages(t *testing.T) {
 	cases := []struct {
-		name string
+		name   string
 		stages []StageSnapshot
 	}{
 		{name: "cross run", stages: []StageSnapshot{{StageRef: "stage-1", RunRef: "other", StageCode: "context", Version: 1}}},
