@@ -30,7 +30,7 @@ func BuildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (
 	}
 	for _, declaration := range declarations {
 		for _, descriptor := range declaration.OutputRegistries {
-			registry, err := BuildStageOutputRegistry(descriptor)
+			registry, err := application.BuildStageOutputRegistry(descriptor)
 			if err != nil {
 				return nil, fmt.Errorf("build %s Output Registry %q: %w", declaration.ModuleCode, descriptor.Version, err)
 			}
@@ -77,7 +77,7 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 		for _, capability := range declaration.Stages {
 			registrations = append(registrations, application.StageExecutorRegistration{
 				StageCode: capability.Registration.StageCode,
-				Executor:  AdaptStagePortExecutor(capability.Registration.Executor),
+				Executor:  application.AdaptStagePortExecutor(capability.Registration.Executor),
 			})
 		}
 	}

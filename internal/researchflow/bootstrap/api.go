@@ -6,10 +6,7 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -52,11 +49,9 @@ type (
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
 	StageOutputRegistry         = stageoutput.Registry
-	ParameterSchemaStore        = parameterschema.Validator
 	ParameterSchemaValidator    = template.ParameterSchemaValidator
 	WorkflowTemplate            = template.WorkflowTemplate
 	ApplicabilityEvaluator      = template.ApplicabilityEvaluator
-	ResourcePolicySnapshot      = resourcepolicy.Snapshot
 	StageOutputRegistryResolver = application.StageOutputRegistryResolver
 )
 
@@ -78,19 +73,6 @@ var (
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
 	ErrInvalidCommand             = domain.ErrInvalidCommand
 )
-
-// Stage Port 适配与 Registry 构建的公开入口（转发到 application 权威实现）。
-func AdaptStagePortExecutor(next stageport.Executor) StageExecutor {
-	return application.AdaptStagePortExecutor(next)
-}
-
-func ResourcePolicySnapshotToPort(snapshot resourcepolicy.Snapshot) stageport.ResourcePolicySnapshot {
-	return application.ResourcePolicySnapshotToPort(snapshot)
-}
-
-func BuildStageOutputRegistry(descriptor stageport.OutputRegistryDescriptor) (*stageoutput.Registry, error) {
-	return application.BuildStageOutputRegistry(descriptor)
-}
 
 // NewOutboxDispatcher 从公开 bootstrap 暴露 Outbox Dispatcher 构造入口。
 func NewOutboxDispatcher(

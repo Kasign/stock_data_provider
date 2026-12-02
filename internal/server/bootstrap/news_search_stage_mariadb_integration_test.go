@@ -12,19 +12,21 @@ import (
 	"time"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowparameterschema "example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	researchflowtemplate "example.com/stock-analysis-flow/internal/researchflow/template"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverrelay "example.com/stock-analysis-flow/internal/server/relay"
 )
-
 type newsSearchIntegrationResourcePolicyResolver struct{}
 
 func (newsSearchIntegrationResourcePolicyResolver) Resolve(_ context.Context, ref string) (resourcepolicy.Snapshot, error) {
@@ -407,19 +409,43 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	fixtureProvider := &newsSearchIntegrationProvider{cancellationStarted: make(chan struct{})}
-	composition, err := newNewsSearchStageCompositionWithProviders(newsapp.StaticProviderSet{
-		Providers: []newsapp.Provider{fixtureProvider},
-	})
+	searchExecutor, err := newsmodulebootstrap.NewNewsSearchStageExecutor(
+		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
+		newsmodulebootstrap.NewSearchCandidatesAdapter,
+	)
 	if err != nil {
-		t.Fatalf("创建真实 News Stage 适配组合失败: %v", err)
+		t.Fatalf("创建 News Bootstrap Search Executor 失败: %v", err)
+	}
+	declaration := stageport.ModuleCapabilities{
+		ModuleCode: "news",
+		Stages: []stageport.StageCapability{{
+			Registration:       stageport.Registration{StageCode: newsmodulebootstrap.NewsSearchStageCode, Executor: searchExecutor},
+			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
+		}},
+		OutputRegistries: []stageport.OutputRegistryDescriptor{
+			newsmodulebootstrap.NewsStageOutputDescriptor(newsmodulebootstrap.NewsSearchStageOutputRegistryVersion, false),
+		},
+		ResourceInventories: []stageport.ResourceInventory{{
+			PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
+			Kind:      stageport.ResourceInventoryProviderCodes,
+			Values:    []string{fixtureProvider.Code()},
+		}},
+	}
+	policies, err := researchflowbootstrap.BuildModuleResourcePolicies(declaration)
+	if err != nil {
+		t.Fatalf("构建 News ResourcePolicy 能力集合失败: %v", err)
+	}
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies.Registry())
+	if err != nil {
+		t.Fatalf("构建 News Workflow/Output Registry 能力集合失败: %v", err)
+	}
+	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declaration)
+	if err != nil {
+		t.Fatalf("构建 News Stage Executor Dispatcher 失败: %v", err)
 	}
 	runtimeClock, err := researchflowstorage.NewMySQLDatabaseClock(db)
 	if err != nil {
 		t.Fatalf("创建 Researchflow MariaDB UTC Clock 失败: %v", err)
-	}
-	outputRegistries, err := researchflowapplication.NewStageOutputRegistrySet(composition.registry)
-	if err != nil {
-		t.Fatalf("创建 News Stage Output Registry Set 失败: %v", err)
 	}
 	runtimeComponent, err := newResearchflowRuntimeComponent(
 		ctx,
@@ -427,7 +453,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 			// Worker Runtime needs RuntimeStore, not the authenticated OwnerStore.
 			runtimeStore: repository,
 			clock:        runtimeClock, ids: ids,
-			stageExecutor: composition.executor, outputRegistries: outputRegistries,
+			stageExecutor: stageExecutor, outputRegistries: workflowSet.OutputRegistries,
 		},
 		serverconfig.ResearchflowCapacity{
 			Configured: true, MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,

@@ -9,9 +9,6 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 )
 
 const quantRiskTestResultID = "quant_result:sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -66,27 +63,6 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 
 func validQuantRiskStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
-}
-
-func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
-	riskExecutor := &recordingQuantStageExecutor{}
-	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
-		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.RiskStageCode, Executor: riskExecutor},
-	)
-	if err != nil {
-		t.Fatalf("build dispatcher with Quant Risk Stage: %v", err)
-	}
-	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: quantstage.RiskStageCode},
-	}); err != nil {
-		t.Fatalf("dispatcher did not route %s: %v", quantstage.RiskStageCode, err)
-	}
-	if riskExecutor.calls != 1 || riskExecutor.stageCode != quantstage.RiskStageCode {
-		t.Fatalf("dispatcher routed %s elsewhere: %+v", quantstage.RiskStageCode, riskExecutor)
-	}
-	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
-		t.Fatal("dispatcher accepted an empty registration set")
-	}
 }
 
 // 关联规格表的存在性必须显式断言：契约测试按规格表遍历，

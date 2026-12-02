@@ -89,3 +89,36 @@ func TestNewResearchflowCapabilitiesRejectsMissingRequiredDependencies(t *testin
 		t.Fatal("missing startup context must be rejected")
 	}
 }
+
+
+func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvider(t *testing.T) {
+	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == newsconfig.SearXNGEndpointEnv {
+			return "https://search.example.test", true
+		}
+		return "", false
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repository := &newsstorage.MySQLRepository{}
+	ingestID := func() string { return "news-test-id" }
+	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, repository, ingestID); err == nil {
+		t.Fatal("configured Search providers must require the Server-owned shared HTTP Client")
+	}
+
+	client, err := platformhttpclient.New(platformhttpclient.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseIdleConnections()
+	capabilities, err := NewResearchflowCapabilities(context.Background(), cfg, client, repository, ingestID)
+	if err != nil {
+		t.Fatalf("configured Search providers with shared HTTP Client: %v", err)
+	}
+	declaration := capabilities.Declaration()
+	if len(declaration.Stages) != 1 || declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
+		len(declaration.OutputRegistries) != 1 || declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
+		t.Fatalf("configured Search capabilities lost the exact News contract: %+v", declaration)
+	}
+}

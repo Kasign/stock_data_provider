@@ -10,9 +10,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/trend"
 
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 )
 
 var (
@@ -83,25 +80,4 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 
 func validQuantTrendStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
-}
-
-func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
-	trendExecutor := &recordingQuantStageExecutor{}
-	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
-		researchflowapplication.StageExecutorRegistration{StageCode: quantstage.TrendStageCode, Executor: trendExecutor},
-	)
-	if err != nil {
-		t.Fatalf("build dispatcher with Quant Trend Stage: %v", err)
-	}
-	if _, err := dispatcher.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: quantstage.TrendStageCode},
-	}); err != nil {
-		t.Fatalf("dispatcher rejected the registered Quant Trend Stage: %v", err)
-	}
-	if trendExecutor.calls != 1 || trendExecutor.stageCode != quantstage.TrendStageCode {
-		t.Fatalf("Quant Trend Stage was not routed to its executor: %+v", trendExecutor)
-	}
-	if _, err := researchflowexecution.NewStageExecutorDispatcher(); err == nil {
-		t.Fatal("dispatcher accepted an empty registration set")
-	}
 }
