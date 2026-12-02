@@ -263,7 +263,6 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	}
 }
 
-
 func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	declarations := []stageport.ModuleCapabilities{
 		workflowTestNewsCapabilities(true),
@@ -344,7 +343,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 
 	quantCases := []struct {
 		ref, version, schemaRef, stageCode, registryVersion, retryRef string
-		timeoutMS int64
+		timeoutMS                                                     int64
 	}{
 		{QuantSMA20WorkflowTemplateRef, QuantSMA20WorkflowTemplateVersion, QuantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", QuantSMA20RetryPolicyRef, 120000},
 		{QuantFactorWorkflowTemplateRef, QuantFactorWorkflowTemplateVersion, QuantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", QuantFactorRetryPolicyRef, 120000},
@@ -383,7 +382,6 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		t.Fatal("Quant RiskDecision must not silently become a Run-level hard gate")
 	}
 }
-
 
 func workflowTestNewsOutputRegistry(t *testing.T, withFeed bool) *StageOutputRegistry {
 	t.Helper()

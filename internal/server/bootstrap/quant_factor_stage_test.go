@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -125,4 +126,3 @@ func TestResearchflowStageDispatcherRoutesQuantFactorStage(t *testing.T) {
 		t.Fatalf("registering Quant Factor disturbed the Quant SMA20 route: err=%v sma=%+v", err, sma)
 	}
 }
-
