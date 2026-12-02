@@ -16,6 +16,7 @@ import (
 type RuntimeStore interface {
 	application.WorkerStore
 	application.RunReader
+	application.DomainRunReader
 	application.SchedulePlanStore
 	application.SchedulableRunCandidateReader
 	application.ExpiredAttemptCandidateReader
