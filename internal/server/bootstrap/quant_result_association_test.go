@@ -194,7 +194,7 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 		},
 		{
 			name: "run has no Quant stage", resultID: quantAssociationSMA20ResultID,
-			stages: []researchflowdomain.Stage{{
+			stages: []researchflowapplication.StageSnapshot{{
 				StageRef: "stage:news.search", RunRef: quantAssociationTestRunRef,
 				StageCode: "news.search", Status: string(researchflowdomain.StageSucceeded), AttemptNo: 1,
 			}},
@@ -245,7 +245,7 @@ func TestQuantResultAssociationVerifierFailsClosedOnInconsistentEvidence(t *test
 		{name: "stage belongs to another run", run: quantAssociationRun(quantAssociationTestRunRef, foreignRun)},
 		{name: "run aggregate mismatch", run: researchflowapplication.CreateRunResult{
 			Run:    researchflowapplication.RunSnapshot{RunRef: "run:researchflow:rewritten"},
-			Stages: []researchflowdomain.Stage{missingOutput},
+			Stages: []researchflowapplication.StageSnapshot{missingOutput},
 		}},
 		{name: "run without stages", run: quantAssociationRun(quantAssociationTestRunRef)},
 	} {
