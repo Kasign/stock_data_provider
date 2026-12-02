@@ -208,9 +208,9 @@ func newResearchflowComposition(
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository,
-		persistence: persistence, workflowSet: workflowSet,
+		persistence:   persistence, workflowSet: workflowSet,
 		moduleCapabilities: declarations,
-		clock: clock, ids: researchflowIDGenerator{},
+		clock:              clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
 	}, nil
 }

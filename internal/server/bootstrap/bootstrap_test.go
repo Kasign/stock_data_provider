@@ -16,6 +16,7 @@ import (
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
+
 func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
 	registry, err := notificationschema.NewRegistry(
 		os.DirFS("../../../doc/notification/schema"),

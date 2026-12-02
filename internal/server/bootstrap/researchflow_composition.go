@@ -29,11 +29,11 @@ type researchflowCancelRunUseCase interface {
 }
 
 type researchflowOwnerComposition struct {
-	execution        *researchflowComposition
-	newsStage        *newsmodulebootstrap.ResearchflowCapabilities
-	createRun        researchflowCreateRunUseCase
-	getRun           researchflowGetRunUseCase
-	cancelRun        researchflowCancelRunUseCase
+	execution *researchflowComposition
+	newsStage *newsmodulebootstrap.ResearchflowCapabilities
+	createRun researchflowCreateRunUseCase
+	getRun    researchflowGetRunUseCase
+	cancelRun researchflowCancelRunUseCase
 }
 
 func newResearchflowOwnerComposition(

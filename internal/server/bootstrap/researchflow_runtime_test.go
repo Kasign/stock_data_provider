@@ -36,7 +36,7 @@ func runtimeTestCapability(
 	return stageport.ModuleCapabilities{
 		ModuleCode: moduleCode,
 		Stages: []stageport.StageCapability{{
-			Registration: stageport.Registration{StageCode: stageCode, Executor: executor},
+			Registration:    stageport.Registration{StageCode: stageCode, Executor: executor},
 			ServiceIdentity: requirement,
 		}},
 		OutputRegistries: []stageport.OutputRegistryDescriptor{{

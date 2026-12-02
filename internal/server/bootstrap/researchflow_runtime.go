@@ -117,10 +117,10 @@ func applyDeclaredServicePrincipal(
 			requirement.RequiredScopes = append([]string(nil), capability.ServiceIdentity.RequiredScopes...)
 			result[moduleIndex].Stages[stageIndex].ServiceIdentity = &requirement
 			result[moduleIndex].Stages[stageIndex].Registration.Executor = principalStagePortExecutor{
-				stageCode: capability.Registration.StageCode,
-				principal: principalCopy,
+				stageCode:   capability.Registration.StageCode,
+				principal:   principalCopy,
 				requirement: requirement,
-				next: capability.Registration.Executor,
+				next:        capability.Registration.Executor,
 			}
 		}
 	}
