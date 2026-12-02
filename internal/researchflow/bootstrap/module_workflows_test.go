@@ -781,8 +781,3 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		t.Fatalf("quant.research propagation policy drifted: %+v", propagation)
 	}
 }
-
-
-
-
-

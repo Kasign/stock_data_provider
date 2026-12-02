@@ -18,6 +18,7 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -102,7 +103,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("tavily-live-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    newsSearchWorkflowTemplateRef, TemplateVersion: newsSearchWorkflowTemplateVersion,
+		TemplateRef:    researchflowbootstrap.NewsSearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.NewsSearchWorkflowTemplateVersion,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 	})

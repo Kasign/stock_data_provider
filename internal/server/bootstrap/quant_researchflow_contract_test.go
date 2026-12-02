@@ -15,7 +15,6 @@ import (
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
@@ -404,14 +403,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *test
 
 func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *testing.T) {
 	registry := quantContractFactorRegistry(t)
-	schemas, err := researchflowbootstrap.NewParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	policies, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
+
 	adapter := validQuantFactorStageAdapterStub()
 	adapter.output.MetricStatus = "insufficient_data"
 	adapter.output.ResultStatus = "insufficient_data"
