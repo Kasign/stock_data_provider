@@ -382,6 +382,17 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建不可重试 Provider 失败 Researchflow Run 失败: %v", err)
 	}
+	runRefs := []string{
+		created.Run.RunRef,
+		deadlineCreated.Run.RunRef,
+		cancelCreated.Run.RunRef,
+		inFlightCancelCreated.Run.RunRef,
+		recoveryCreated.Run.RunRef,
+		rateLimitedCreated.Run.RunRef,
+		timeoutProviderCreated.Run.RunRef,
+		malformedResponseCreated.Run.RunRef,
+		permanentFailureCreated.Run.RunRef,
+	}
 	recoveryScheduler, err := researchflowapplication.NewScheduler(
 		repository, repository, clock, ids, nil, newsSearchIntegrationNoopDispatcher{},
 		researchflowapplication.SchedulerConfig{MaxParallel: 1, MaxReplans: 1},
