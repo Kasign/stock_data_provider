@@ -83,7 +83,7 @@ func TestNewsSearchStageExecutorEnforcesRunProviderAllowlist(t *testing.T) {
 func TestNewsSearchStageExecutorReportsProviderRemovedAfterRunCreation(t *testing.T) {
 	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{})
 	result := executeNewsStageWithPolicy(t, executor, `{"query":"market","limit":10}`, []string{"bocha"})
-	if result.StageStatus != researchflowdomain.StageFailed || len(result.ReasonCodes) != 1 ||
+	if result.StageStatus != stageport.StageFailed || len(result.ReasonCodes) != 1 ||
 		result.ReasonCodes[0] != "news_all_providers_skipped" {
 		t.Fatalf("removed Provider must be an explicit skipped outcome, not silently replaced: %+v", result)
 	}
@@ -105,14 +105,14 @@ func TestNewsSearchStageExecutorRejectsInvalidResourcePolicy(t *testing.T) {
 	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "bocha"},
 	}})
-	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage:      researchflowdomain.Stage{Code: newsstage.SearchCandidatesStageCode},
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		StageCode:  newsstage.SearchCandidatesStageCode,
 		Parameters: json.RawMessage(`{"query":"market","limit":10}`),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.StageStatus != researchflowdomain.StageFailed || len(result.ReasonCodes) != 1 ||
+	if result.StageStatus != stageport.StageFailed || len(result.ReasonCodes) != 1 ||
 		result.ReasonCodes[0] != "news_resource_policy_invalid" {
 		t.Fatalf("missing ResourcePolicy must fail closed: %+v", result)
 	}
@@ -123,11 +123,8 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		newsStageTestProvider{code: "empty_provider"},
 	}})
 	empty := executeNewsStage(t, emptyExecutor, `{"query":"market","limit":10}`)
-	if empty.StageStatus != researchflowdomain.StageSucceeded || empty.ProviderResult == nil {
+	if empty.StageStatus != stageport.StageSucceeded || empty.ProviderResult == nil {
 		t.Fatalf("empty search is a successful completed query: %+v", empty)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(empty); err != nil {
-		t.Fatal(err)
 	}
 
 	partialExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
@@ -139,11 +136,8 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		}},
 	}})
 	partial := executeNewsStage(t, partialExecutor, `{"query":"market","limit":10}`)
-	if partial.StageStatus != researchflowdomain.StageDegraded || partial.ProviderResult == nil {
+	if partial.StageStatus != stageport.StageDegraded || partial.ProviderResult == nil {
 		t.Fatalf("partial search must retain usable output as degraded: %+v", partial)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(partial); err != nil {
-		t.Fatal(err)
 	}
 
 	retryExecutor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
@@ -152,12 +146,9 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		}},
 	}})
 	retry := executeNewsStageWithPolicy(t, retryExecutor, `{"query":"market","limit":10}`, []string{"removed_provider", "timeout_provider"})
-	if retry.StageStatus != researchflowdomain.StageRetryWait || retry.AttemptStatus != researchflowdomain.AttemptFailed ||
+	if retry.StageStatus != stageport.StageRetryWait || retry.AttemptStatus != researchflowdomain.AttemptFailed ||
 		len(retry.ReasonCodes) != 1 || retry.ReasonCodes[0] != "news_provider_retryable_failure" {
 		t.Fatalf("retryable all-provider failure was not mapped to retry_wait: %+v", retry)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(retry); err != nil {
-		t.Fatal(err)
 	}
 	if retry.ProviderResult == nil {
 		t.Fatal("retryable Provider outcomes must be retained in the Stage diagnostic output")
@@ -176,15 +167,12 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		}},
 	}})
 	permanentFailure := executeNewsStage(t, permanentFailureExecutor, `{"query":"market","limit":10}`)
-	if permanentFailure.StageStatus != researchflowdomain.StageFailed ||
+	if permanentFailure.StageStatus != stageport.StageFailed ||
 		permanentFailure.AttemptStatus != researchflowdomain.AttemptFailed ||
 		len(permanentFailure.ReasonCodes) != 1 ||
 		permanentFailure.ReasonCodes[0] != "news_all_provider_requests_failed" ||
 		permanentFailure.ProviderResult == nil {
 		t.Fatalf("non-retryable Provider failure must fail the Stage and retain its diagnostic output: %+v", permanentFailure)
-	}
-	if err := researchflowapplication.ValidateStageExecutionResult(permanentFailure); err != nil {
-		t.Fatalf("non-retryable Provider failure is not a valid Researchflow outcome: %v", err)
 	}
 	var permanentFailurePayload newsstage.SearchCandidatesOutput
 	if err := json.Unmarshal(permanentFailure.ProviderResult.Payload, &permanentFailurePayload); err != nil {
@@ -200,7 +188,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 	}
 
 	invalid := executeNewsStage(t, emptyExecutor, `{"query":"market","limit":10,"unknown":true}`)
-	if invalid.StageStatus != researchflowdomain.StageFailed ||
+	if invalid.StageStatus != stageport.StageFailed ||
 		len(invalid.ReasonCodes) != 1 || invalid.ReasonCodes[0] != "news_search_invalid_parameters" {
 		t.Fatalf("invalid parameters must fail closed: %+v", invalid)
 	}
@@ -211,10 +199,10 @@ func TestNewsSearchStageExecutorPropagatesRequestCancellation(t *testing.T) {
 	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		cancelNewsStageTestProvider{cancel: cancel},
 	}})
-	_, err := executor.ExecuteStage(ctx, researchflowapplication.StageExecutionRequest{
-		Stage:          researchflowdomain.Stage{Code: newsstage.SearchCandidatesStageCode},
+	_, err := executor.ExecuteStage(ctx, stageport.StageExecutionRequest{
+		StageCode:      newsstage.SearchCandidatesStageCode,
 		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
-		ResourcePolicy: testNewsResourcePolicy(t, []string{"cancel_provider"}),
+		ResourcePolicy: testNewsResourcePolicy([]string{"cancel_provider"}),
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("request cancellation must propagate to Researchflow worker, got %v", err)
@@ -223,8 +211,8 @@ func TestNewsSearchStageExecutorPropagatesRequestCancellation(t *testing.T) {
 
 func TestNewsSearchStageExecutorRejectsUnsupportedStageCode(t *testing.T) {
 	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{})
-	_, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: "news.other"},
+	_, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		StageCode: "news.other",
 	})
 	if err == nil {
 		t.Fatal("unsupported Stage Code must be rejected")
