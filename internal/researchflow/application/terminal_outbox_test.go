@@ -14,7 +14,7 @@ func terminalOutboxMessageForTest(t *testing.T, status string) OutboxMessage {
 	finishedAt := time.Date(2026, 12, 2, 9, 30, 0, 0, time.UTC)
 	payload := TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: status,
-		SystemAsOf: "2026-12-02T09:29:00Z", FinishedAt: "2026-12-02T09:30:00Z",
+		SystemAsOf: "2026-12-02T09:29:00.000000000Z", FinishedAt: "2026-12-02T09:30:00.000000000Z",
 		TemplateRef: "template.test", TemplateVersion: "1.0.0",
 	}
 	if status == "cancelled" {
@@ -66,8 +66,8 @@ func TestValidateTerminalOutboxMessageRejectsInvalidIdentityAndState(t *testing.
 			value := "user_cancelled"
 			p.TerminationReason = &value
 		}},
-		{name: "system time after finish", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.SystemAsOf = "2026-12-02T09:31:00Z" }},
-		{name: "finished time differs from outbox", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.FinishedAt = "2026-12-02T09:31:00Z" }},
+		{name: "system time after finish", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.SystemAsOf = "2026-12-02T09:31:00.000000000Z" }},
+		{name: "finished time differs from outbox", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.FinishedAt = "2026-12-02T09:31:00.000000000Z" }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
