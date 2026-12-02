@@ -13,7 +13,6 @@ import (
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 )
 
@@ -70,8 +69,6 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 func validQuantRiskStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
 }
-
-
 
 func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	riskExecutor := &recordingQuantStageExecutor{}

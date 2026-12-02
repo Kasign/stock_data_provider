@@ -9,12 +9,10 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/trend"
 
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 )
 
 var (
@@ -86,8 +84,6 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 func validQuantTrendStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
 }
-
-
 
 func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	trendExecutor := &recordingQuantStageExecutor{}

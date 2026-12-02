@@ -80,8 +80,6 @@ func validQuantFactorStageParameters() json.RawMessage {
 	return json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
 }
 
-
-
 type recordingQuantStageExecutor struct {
 	stageCode string
 	calls     int
