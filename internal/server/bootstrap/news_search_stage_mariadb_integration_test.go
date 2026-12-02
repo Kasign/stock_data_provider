@@ -436,7 +436,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构建 News ResourcePolicy 能力集合失败: %v", err)
 	}
-	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies.Registry())
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
 	if err != nil {
 		t.Fatalf("构建 News Workflow/Output Registry 能力集合失败: %v", err)
 	}
@@ -444,13 +444,18 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建 Researchflow MariaDB UTC Clock 失败: %v", err)
 	}
+	persistence, err := researchflowbootstrap.NewPersistence(db, researchflowbootstrap.PersistenceConfig{
+		MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,
+	})
+	if err != nil {
+		t.Fatalf("创建 Researchflow Bootstrap Persistence 失败: %v", err)
+	}
 	runtimeComponent, err := newResearchflowRuntimeComponent(
 		ctx,
 		&researchflowComposition{
-			// Worker Runtime needs RuntimeStore, not the authenticated OwnerStore.
-			runtimeStore: repository,
-			clock:        runtimeClock, ids: ids,
-			moduleCapabilities: []stageport.ModuleCapabilities{declaration}, outputRegistries: workflowSet.OutputRegistries(),
+			persistence: persistence, workflowSet: workflowSet,
+			clock: runtimeClock, ids: ids,
+			moduleCapabilities: []stageport.ModuleCapabilities{declaration},
 		},
 		serverconfig.ResearchflowCapacity{
 			Configured: true, MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,

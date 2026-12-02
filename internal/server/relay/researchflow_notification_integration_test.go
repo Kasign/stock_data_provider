@@ -159,7 +159,7 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	}
 	registry, err := notificationschema.NewRegistry(os.DirFS("../../../doc/notification/schema"), notificationschema.ResourceLimits{
 		MaxEnvelopeBytes: 8192, MaxPayloadBytes: 4096, MaxJSONDepth: 16,
-	})
+	}, researchflowbootstrap.NotificationPayloadSchemas())
 	if err != nil {
 		t.Fatalf("create Notification Schema Registry: %v", err)
 	}
