@@ -2,6 +2,9 @@ package publicdto
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -50,4 +53,70 @@ func TestApplicationReadModelProjectionPreservesPublicJSONShape(t *testing.T) {
 	if payload["result_summary"] != nil {
 		t.Fatalf("absent ResultSummary must remain explicit null: %s", raw)
 	}
+}
+
+func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
+	parseTime := func(value string) time.Time {
+		t.Helper()
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			t.Fatalf("parse golden time %q: %v", value, err)
+		}
+		return parsed
+	}
+	now := parseTime("2026-11-06T01:00:00Z")
+	readModel := application.RunReadModel{
+		Run: application.RunSnapshot{
+			SchemaVersion: "1.0.0", RunRef: "run_01JBY000000000000000000001",
+			Status: application.RunStatusCreated, Version: 1, SystemAsOf: now,
+			DeadlineAt: parseTime("2026-11-06T02:00:00Z"), TemplateRef: "daily_stock_research",
+			TemplateVersion: "1.0.0",
+			TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			InputSnapshotRefs: []string{"snapshot_1"}, CorrelationID: "corr_01", CreatedAt: now,
+		},
+		Stages: []application.StageSnapshot{{
+			SchemaVersion: "1.0.0", StageRef: "stage_01", RunRef: "run_01",
+			StageCode: "quote_snapshot", Status: application.StageStatusReady, Version: 1,
+			Required: true, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_default_v1",
+			DiagnosticRefs: []string{}, ReasonCodes: [], CreatedAt: now,
+		}},
+		ResultSummary: &application.ResultSummarySnapshot{
+			StageOutcomes: map[string]string{"quote_snapshot": "failed"},
+			ExcludedStages: []application.ExcludedStageSnapshot{},
+			MissingStageCodes: []string{"quote_snapshot"}, DegradedStageCodes: []string{},
+			BlockedStageCodes: []string{}, ReasonCodes: []string{"required_stage_failed"},
+			Coverage: 0, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{},
+			ActionabilityStatus: "blocked",
+		},
+	}
+	aggregate := RunAggregateFromApplication(readModel)
+	if aggregate.SchemaVersion != RunAggregateSchemaVersion || len(aggregate.Stages) != 1 {
+		t.Fatalf("unexpected aggregate shape: %+v", aggregate)
+	}
+	assertGolden := func(name string, value any) {
+		t.Helper()
+		actualBytes, err := json.Marshal(value)
+		if err != nil {
+			t.Fatalf("marshal %s projection: %v", name, err)
+		}
+		goldenBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/golden", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var actual, expected any
+		if err := json.Unmarshal(actualBytes, &actual); err != nil {
+			t.Fatalf("decode %s projection: %v", name, err)
+		}
+		if err := json.Unmarshal(goldenBytes, &expected); err != nil {
+			t.Fatalf("decode %s golden: %v", name, err)
+		}
+		if !reflect.DeepEqual(actual, expected) {
+			t.Fatalf("%s Application projection differs from frozen golden:
+actual:   %s
+expected: %s", name, actualBytes, goldenBytes)
+		}
+	}
+	assertGolden("run-created-1.0.0.golden.json", aggregate.Run)
+	assertGolden("stage-ready-1.0.0.golden.json", aggregate.Stages[0])
+	assertGolden("result-summary-partial-1.0.0.golden.json", aggregate.ResultSummary)
 }
