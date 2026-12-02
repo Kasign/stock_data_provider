@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
 func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.T) {
@@ -55,21 +55,22 @@ func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.
 
 func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.T) {
 	now := time.Date(2026, time.November, 23, 7, 0, 0, 0, time.UTC)
-	run := researchflowdomain.Run{
-		Ref: "run_test", SchemaVersion: "1.0.0", Status: researchflowdomain.RunCreated, Version: 1,
+	run := researchflowapplication.RunSnapshot{
+		RunRef: "run_test", SchemaVersion: "1.0.0", Status: researchflowapplication.RunStatusCreated, Version: 1,
 		SystemAsOf: now, DeadlineAt: now.Add(30 * time.Minute), TemplateRef: "news.search",
 		TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 		InputSnapshotRefs: []string{}, CorrelationID: "cor_test", CreatedAt: now,
 	}
-	stage := researchflowdomain.Stage{
-		Ref: "stage_test", RunRef: run.Ref, Code: "news.search", Status: researchflowdomain.StagePending,
-		Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry.news-search.v1",
+	stage := researchflowapplication.StageSnapshot{
+		StageRef: "stage_test", RunRef: run.RunRef, StageCode: "news.search", Status: researchflowapplication.StageStatusPending,
+		Version: 1, Required: true, DependencyStageRefs: []string{}, RetryPolicyRef: "retry.news-search.v1",
 		DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: now,
-		QualityStatus: "internal-only", RiskDecision: "internal-only",
 	}
 
 	response := httptest.NewRecorder()
-	(&researchflowHTTPHandler{}).writeAggregate(response, http.StatusOK, run, []researchflowdomain.Stage{stage})
+	(&researchflowHTTPHandler{}).writeAggregate(response, http.StatusOK, researchflowapplication.RunReadModel{
+		Run: run, Stages: []researchflowapplication.StageSnapshot{stage},
+	})
 	var payload map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
