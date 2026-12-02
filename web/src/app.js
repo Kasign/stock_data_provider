@@ -4,9 +4,8 @@ import { DEFAULT_PREFERENCES, PREFERENCES_KEY, WATCHLIST_DISPLAY_FIELDS, normali
 import { connectionDraftChanged, mergeConnectionDraft } from "./settings-draft.js";
 import { setupSettingsNavigation } from "./settings-navigation.js";
 import { setupSectionNavigation } from "./section-navigation.js";
-import { SUBVIEWS, TAB_TITLES, parseRoute, resolveSub, routeToHash } from "./shell/router.js";
+import { LEGACY_VIEW_TARGETS, SUBVIEWS, TAB_TITLES, parseRoute, resolveSub, routeToHash } from "./shell/router.js";
 import { installSubviewTabs } from "./components/tabs.js";
-import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { createWatchlistBulk } from "./views/watchlist/bulk.js";
 import { $, makeCell, setText } from "./lib/dom.js";
@@ -3725,7 +3724,6 @@ renderRecentTasks();
 watchlistRender.renderWatchlist();
 configureDateInputs();
 // 把旧一级页面收进新的横向 Tab，再按路由恢复深链。
-migrateLegacyPanels();
 installSubviewNavigation();
 const initialRoute = parseRoute(window.location.hash);
 if (window.location.hash !== initialRoute.hash) {

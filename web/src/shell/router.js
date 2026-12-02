@@ -135,3 +135,12 @@ export function resolveSub(route) {
 export function isPrimaryTab(value) {
   return PRIMARY_TABS.includes(value);
 }
+
+/** 旧一级视图名到新 Tab / 子 Tab 的映射，供 setView 兼容程序内旧调用。 */
+export const LEGACY_VIEW_TARGETS = Object.freeze({
+  tasks: { view: "research", sub: "run" },
+  data: { view: "system", sub: "data" },
+  diagnostics: { view: "system", sub: "data" },
+  alerts: { view: "system", sub: "alerts" },
+  notifications: { view: "system", sub: "notifications" }
+});

@@ -671,12 +671,13 @@ test("individual stock research uses one detail workspace without duplicate chip
     assert.ok(html.includes('id="' + id + '"'), "research field must exist: " + id);
   }
   assert.ok(!html.includes('id="stock-supplemental-panel"'), "old duplicate chip/flow panel must be gone");
-  const researchView = html.match(/<section class="view" id="research-view"[\s\S]*?(?=<section class="view")/)?.[0] || "";
+  // 统一研究工作区现在是股票详情页：行情、指标、财务与档案都在详情页的横向分区里。
+  const detailView = html.match(/<section class="view" id="stock-view"[\s\S]*?(?=<section class="view\b)/)?.[0] || "";
   for (const id of ["daily-chart-panel", "technical-indicators-panel", "historical-bars-panel", "research-detail-profile", "research-detail-fundamentals", "research-detail-valuations", "research-detail-capital-flow", "research-detail-chip", "research-detail-announcements"]) {
-    assert.ok(researchView.includes('id="' + id + '"'), "unified research workspace must contain " + id);
+    assert.ok(detailView.includes('id="' + id + '"'), "stock detail workspace must contain " + id);
   }
-  assert.match(researchView, /data-research-detail-target="daily-chart-panel"/);
-  assert.match(researchView, /data-research-detail-target="technical-indicators-panel"/);
+  assert.match(detailView, /data-research-detail-target="daily-chart-panel"/);
+  assert.match(detailView, /data-research-detail-target="technical-indicators-panel"/);
   assert.match(app, /function openResearchChartView\(\)[\s\S]*?setView\("stock", \{ symbol, sub: "chart" \}\)[\s\S]*?daily-chart-panel/);
   assert.match(stockResearch, /runSupplementRequest\("#load-fundamentals"/);
   assert.match(stockResearch, /接口请求成功，但没有返回可展示的筹码指标/);
@@ -1523,7 +1524,9 @@ test("旧 view hash 在应用启动时恢复原页面，未知 hash 回退首页
   assert.match(app, /const initialRoute = parseRoute\(window\.location\.hash\)/);
   assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search \+ initialRoute\.hash\)/);
   assert.match(app, /setView\(initialRoute\.tab, \{ updateHash: false, refreshData: false, sub: initialRoute\.sub \}\)/);
-  assert.match(app, /migrateLegacyPanels\(\)/);
+  // 旧页面已在 index.html 中内联进横向面板，启动时不再搬运节点。
+  assert.doesNotMatch(app, /migrateLegacyPanels/);
+  assert.match(html, /class="subview-body"/);
   assert.match(app, /installSubviewNavigation\(\)/);
   assert.match(app, /if \(!state\.ownerSessionAuthenticated\) return/);
   assert.match(app, /void initializeOwnerSessionControls\(\)\.then\(\(authenticated\) => \{\s*if \(authenticated\) refreshAuthenticatedWorkspace\(\);\s*\}\)/);
