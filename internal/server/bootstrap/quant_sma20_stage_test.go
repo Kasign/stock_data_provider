@@ -5,6 +5,7 @@ import (
 
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
