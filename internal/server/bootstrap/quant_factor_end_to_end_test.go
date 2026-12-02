@@ -406,7 +406,7 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 	}
 	runs := &quantAssociationRunReaderStub{result: quantAssociationRun(
 		quantAssociationTestRunRef,
-		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageSucceeded),
+		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
 	)}
 	outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowapplication.StageOutputResource{
 		quantstage.FactorStageCode: {Content: payload},
