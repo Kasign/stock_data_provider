@@ -296,7 +296,9 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.RunRef, len(loadedRun.Stages))
 	}
 	domainRun, err := repository.GetRunDomain(ctx, winningRunRef)
-	if err != nil { t.Fatalf("GetRunDomain: %v", err) }
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
 	nextRun := domainRun.Run
 	nextRun.Version++
 	nextRun.Status = domain.RunQueued
