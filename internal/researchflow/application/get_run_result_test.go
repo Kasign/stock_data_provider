@@ -9,6 +9,17 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
+type runResultRunReaderStub struct {
+	result DomainRunAggregate
+	err error
+	called string
+}
+
+func (s *runResultRunReaderStub) GetRunDomain(_ context.Context, runRef string) (DomainRunAggregate, error) {
+	s.called = runRef
+	return s.result, s.err
+}
+
 type runResultReaderStub struct {
 	result RunResultReadRecord
 	err    error
@@ -22,9 +33,9 @@ func (s *runResultReaderStub) GetRunResult(_ context.Context, runRef string) (Ru
 
 func runResultStringPointer(value string) *string { return &value }
 
-func terminalRunWithResultRef() CreateRunResult {
+func terminalRunWithResultRef() DomainRunAggregate {
 	resultRef := "result-1"
-	return CreateRunResult{
+	return DomainRunAggregate{
 		Run: domain.Run{
 			Ref: "run-1", Version: 3, Status: domain.RunSucceeded,
 			ResultSummaryRef: runResultStringPointer("summary-1"), ResultRef: &resultRef,
@@ -44,7 +55,7 @@ func validRunResultReadRecord() RunResultReadRecord {
 }
 
 func TestGetRunResultReturnsAuthorizedPersistedReport(t *testing.T) {
-	runs := &runReaderStub{result: terminalRunWithResultRef()}
+	runs := &runResultRunReaderStub{result: terminalRunWithResultRef()}
 	results := &runResultReaderStub{result: validRunResultReadRecord()}
 	authorizer := &getRunAuthorizerStub{}
 	service, err := NewGetRunResultService(getRunIdentityStub{caller: "owner"}, authorizer, runs, results)
@@ -111,7 +122,7 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 	}
 }
 
-func newGetRunResultServiceForTest(t *testing.T, runs RunReader, results RunResultReader) *GetRunResultService {
+func newGetRunResultServiceForTest(t *testing.T, runs DomainRunReader, results RunResultReader) *GetRunResultService {
 	t.Helper()
 	service, err := NewGetRunResultService(getRunIdentityStub{caller: "owner"}, &getRunAuthorizerStub{}, runs, results)
 	if err != nil {
