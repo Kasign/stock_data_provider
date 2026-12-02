@@ -133,7 +133,7 @@ func TestNewsSearchStageOutputPassesExactRegistryValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	executor := newNewsSearchStageExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "empty_provider"},
 	}})
 	result := executeNewsStage(t, executor, `{"query":"market","limit":10}`)
