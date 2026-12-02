@@ -7,11 +7,10 @@ import (
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantapperrors "example.com/stock-analysis-flow/internal/quant/apperrors"
-	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
 
 type quantPolicyHTTPHandler struct {
-	authenticator *serversecurity.SessionAuthenticator
+	authenticator ownerSessionRequestAuthenticator
 	cookieName    string
 	manager       quantResultAccessPolicyManager
 }
