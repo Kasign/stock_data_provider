@@ -4,7 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"\n\tquantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
