@@ -202,7 +202,7 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 		},
 		{
 			name: "Quant stage did not succeed", resultID: quantAssociationSMA20ResultID,
-			stages: []researchflowdomain.Stage{quantAssociationStageStage(
+			stages: []researchflowapplication.StageSnapshot{quantAssociationStageStage(
 				quantAssociationTestRunRef, quantstage.SMA20StageCode, string(researchflowdomain.StageFailed))},
 			wantReads: 0,
 		},
