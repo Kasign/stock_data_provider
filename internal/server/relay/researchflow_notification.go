@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -58,7 +58,7 @@ func (p researchflowNotificationPublisher) Publish(ctx context.Context, message 
 		return &researchflowPublishError{code: "notification_event_invalid", err: err}
 	}
 	publishedAt := message.CreatedAt.UTC()
-	envelope := notificationdomain.EventEnvelope{
+	envelope := notificationbootstrap.EventEnvelope{
 		EventID: message.Ref, EventType: message.EventType,
 		SchemaVersion: message.SchemaVersion, SourceModule: "researchflow",
 		OccurredAt:  payload.FinishedAt,

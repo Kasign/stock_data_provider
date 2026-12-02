@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -120,7 +120,7 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 	if err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message); err != nil {
 		t.Fatalf("Publish() error = %v", err)
 	}
-	var envelope notificationdomain.EventEnvelope
+	var envelope notificationbootstrap.EventEnvelope
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatalf("decode Notification envelope: %v", err)
 	}

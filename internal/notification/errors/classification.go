@@ -16,6 +16,9 @@ type (
 	EventReceiver  = notificationapplication.EventReceiver
 )
 
+// ErrInboxIdempotencyConflict is the stable cross-module sentinel for an immutable Inbox identity conflict.
+var ErrInboxIdempotencyConflict = notificationdomain.ErrInboxIdempotencyConflict
+
 // IsPermanentEventError 判断事件接收错误是否为永久性错误（不可重试）。
 // 分类逻辑与 Server relay 原有判断逐条一致，哨兵定义仍由 schema/domain 维护。
 func IsPermanentEventError(err error) bool {

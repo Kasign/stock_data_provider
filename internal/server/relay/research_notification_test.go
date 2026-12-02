@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 )
@@ -150,7 +150,7 @@ func TestProcessOnceReturnsConfirmationFailureForLeaseRecovery(t *testing.T) {
 }
 
 func TestPermanentInboxIdempotencyConflictIsRejected(t *testing.T) {
-	if !isPermanentEventError(notificationdomain.ErrInboxIdempotencyConflict) {
+	if !isPermanentEventError(notificationerrors.ErrInboxIdempotencyConflict) {
 		t.Fatal("Inbox idempotency conflict must be treated as a permanent event conflict")
 	}
 }
