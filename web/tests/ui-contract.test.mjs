@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
@@ -29,7 +29,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/task-result-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8")
+  readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/render.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -95,7 +96,7 @@ test("自选股辅助字段顺序与工作区导入预览契约完整", () => {
   assert.equal([...html.matchAll(/data-watchlist-field-order="/g)].length, 5);
   assert.equal([...html.matchAll(/data-watchlist-field-order-move="(?:up|down)"/g)].length, 10);
   assert.match(app, /watchlistDisplayOrder: \[\.\.\.document\.querySelectorAll\("\[data-watchlist-field-order\]"\)\]/);
-  assert.match(app, /buildWatchlistTrackingFields\(\{/);
+  assert.match(watchlistRenderModule, /buildWatchlistTrackingFields\(\{/);
   assert.match(watchlistTrackingViewModel, /const displayFieldNodes = \{/);
   assert.match(watchlistTrackingViewModel, /updated: \{ className: "watchlist-item-meta"/);
   assert.match(watchlistTrackingViewModel, /\.filter\(\(field\) => Array\.isArray\(displayFields\) && displayFields\.includes\(field\)\)/);
@@ -220,9 +221,8 @@ test("Run 结果重读采用单次请求锁并只由当前代际解锁按钮", (
 test("watchlist marks a retained Run result when re-reading fails and refreshes on recovery", () => {
   assert.ok(app.includes('runResultReadStatus: ""'));
   assert.ok(app.includes('runResultReadError: ""'));
-  const watchlistStart = app.indexOf("function renderWatchlist(");
-  const watchlistEnd = app.indexOf("\nfunction renderWatchlistImportPreview(", watchlistStart);
-  const watchlist = app.slice(watchlistStart, watchlistEnd);
+  // 渲染层已迁到 views/watchlist/render.js，直接对该模块断言。
+  const watchlist = watchlistRenderModule;
   assert.match(watchlistTrackingViewModel, /正在重读，尚未确认/);
   assert.match(watchlistTrackingViewModel, /重试中，尚未确认/);
   assert.match(watchlistTrackingViewModel, /本次读取失败/);
@@ -236,8 +236,8 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：暂时不可读，正在自动重试/);
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：读取失败/);
   assert.match(loader, /state\.runResultReadStatus = "loading"/);
-  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) renderWatchlist\(\)/);
-  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) renderWatchlist\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\)/);
 });
 
 test("creation, contract confirmation, and history restoration use distinct task status labels", () => {
@@ -260,9 +260,7 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
   assert.match(poller, /const taskStatus = mapRunStatusToTaskStatus\(view\.status\);/);
   assert.match(poller, /state\.taskStatus = taskStatus;\s*state\.taskStatusLoading = false;\s*state\.taskStatusError = "";\s*state\.taskStatusErrorRetrying = false;/);
   assert.match(poller, /if \(taskError\) \{\s*state\.taskStatusLoading = false;/);
-  const watchStart = app.indexOf("function renderWatchlist(");
-  const watchEnd = app.indexOf("\nfunction renderWatchlistImportPreview(", watchStart);
-  const watchlist = app.slice(watchStart, watchEnd);
+  const watchlist = watchlistRenderModule;
   assert.match(watchlistTrackingViewModel, /currentTask\.statusLoading \|\| Boolean\(currentTask\.statusError\)/);
   assert.match(watchlistTrackingViewModel, /正在确认服务端状态（上次状态：/);
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
@@ -395,7 +393,7 @@ test("Run 结果读取准备阶段异常也会复位忙碌锁", () => {
   const loader = start >= 0 && end > start ? app.slice(start, end) : "";
   const outerTry = loader.indexOf("try {");
   const busy = loader.indexOf("setRunResultReloadBusy(true);");
-  const setupRender = loader.indexOf('if (state.view === "watchlist") renderWatchlist();', busy);
+  const setupRender = loader.indexOf('if (state.view === "watchlist") watchlistRender.renderWatchlist();', busy);
   const whileStart = loader.indexOf("while (true)", busy);
   const outerCatch = loader.lastIndexOf("} catch (error) {");
   const outerFinally = loader.lastIndexOf("} finally {");
@@ -430,7 +428,7 @@ test("task polling errors mark last-known status stale and successful refresh cl
   assert.ok(poller.includes("state.taskStatusErrorRetrying = isRetryableApiError(taskError) && !taskError.responseContractError;"), "区分自动重试与永久暂停");
   assert.ok(poller.includes('state.taskStatusError = "";'), "下一次有效 Task 回包清除旧错误");
   assert.ok(poller.includes('setQualityPill($("#task-status-pill"), "unknown", state.taskStatusErrorRetrying ? "状态刷新失败" : "状态读取失败")'), "任务状态徽标不得继续冒充为已确认的 running/succeeded");
-  const watchlistRenderer = app.slice(app.indexOf("function renderWatchlist("), app.indexOf("\nfunction renderWatchlistImportPreview("));
+  const watchlistRenderer = watchlistRenderModule;
   assert.ok(watchlistTrackingViewModel.includes("状态读取异常（上次状态："), "自选卡片应将上次状态标为未验证");
   assert.ok(watchlistTrackingViewModel.includes("自动重试中") && watchlistTrackingViewModel.includes("自动刷新已暂停"), "自选卡片应区分临时错误与永久错误");
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
@@ -590,13 +588,13 @@ test("structured analysis results use readable typography and mobile-safe layout
 
 
 test("watchlist list projection is pure and reuses the existing sort domain", () => {
-  assert.match(appSource, /buildWatchlistListViewModel\(\{/);
+  assert.match(watchlistRenderModule, /buildWatchlistListViewModel\(\{/);
   assert.match(watchlistListViewModel, /import \{ sortWatchlistItems \} from "\.\/watchlist-sort\.js"/);
   assert.match(watchlistListViewModel, /export function buildWatchlistListViewModel\(/);
   assert.doesNotMatch(watchlistListViewModel, /\bstate\.|localStorage|document\.|querySelector|addEventListener|fetch\(/);
   assert.match(watchlistListViewModel, /groupAssignments|assignments/);
   assert.match(watchlistListViewModel, /filterCountText/);
-  assert.match(appSource, /syncWatchlistQuoteMembership\(records\)/);
+  assert.match(watchlistRenderModule, /syncWatchlistQuoteMembership\(records\)/);
   assert.match(appSource, /renderResearchStockList\(\)/);
 });
 
@@ -604,13 +602,13 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   for (const id of ["add-to-watchlist-button", "watchlist-count", "watchlist-feedback", "watchlist-list"]) {
     assert.match(html, new RegExp('id="' + id + '"'), "watchlist control must exist: " + id);
   }
-  assert.match(app, /function renderWatchlist\(/);
+  assert.match(watchlistRenderModule, /function renderWatchlist\(/);
   assert.match(watchlistActionsModule, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
   assert.match(watchlistActionsModule, /removeWatchlistSymbol\(symbol, localStorage\)/);
   assert.match(appSource, /function handleWatchlistNameChange\(aliasInput\)/);
   assert.match(appSource, /renameWatchlistSymbol\(symbol, aliasInput\.value, localStorage\)/);
   assert.match(appSource, /input\[data-watchlist-name-symbol\]/);
-  assert.match(appSource, /buildWatchlistItemNode\(/);
+  assert.match(watchlistRenderModule, /buildWatchlistItemNode\(/);
   assert.match(watchlistItemView, /export function buildWatchlistItemNode\(/);
   assert.doesNotMatch(watchlistItemView, /state[.]|localStorage|fetch[(]|addEventListener|querySelector/);
   assert.match(app, /function startAnalysisForSymbol\(input\)/);
@@ -627,7 +625,7 @@ test("analysis tasks can load the browser watchlist and withhold unavailable pos
   assert.match(html, /id="task-symbol-help"[^>]*role="status"/);
   assert.match(html, /<option value="watchlist_scan">自选股扫描（使用下方清单）<\/option>/);
   assert.match(html, /<option value="position_review" disabled>持仓复核（持仓账本接入后开放）<\/option>/);
-  assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
+  assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = watchlistRender.safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
   assert.match(app, /\$\("#load-local-watchlist"\)\.addEventListener\("click", fillTaskSymbolsFromWatchlist\)/);
   assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
   assert.match(app, /createQuantResearchRun\(requestSettings, \{/);
@@ -699,8 +697,8 @@ test("watchlist labels task history from a different analysis API address", () =
 test("watchlist task and Run summaries refresh when background state changes", () => {
   const taskRenderer = app.match(/function renderTask\(task\) \{[\s\S]*?\n\}/)?.[0] || "";
   const runRenderer = app.match(/function renderTaskResult\(result\) \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) renderWatchlist\(\);/, "Task 状态更新时刷新可见自选卡片");
-  assert.match(runRenderer, /if \(state\.view === "watchlist"\) renderWatchlist\(\);/, "Run 结果更新时刷新可见自选卡片");
+  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\);/, "Task 状态更新时刷新可见自选卡片");
+  assert.match(runRenderer, /if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\);/, "Run 结果更新时刷新可见自选卡片");
 });
 
 test("市场总览与活跃度请求的准备阶段和 finally 异常会收敛", () => {
@@ -768,7 +766,7 @@ test("task polling and saved task references are scoped to the analysis API base
   assert.match(app, /const taskRunBase = state\.runBase \|\| state\.settings\.analysisBase;[\s\S]*?baseRef: taskRunBase/);
   assert.match(app, /旧任务不再自动轮询/);
   const baseInvalidation = app.match(/function invalidateActiveTaskForAnalysisBaseChange\([\s\S]*?\n\}/)?.[0] || "";
-  assert.match(baseInvalidation, /safelyUpdateTaskContextUi\("重绘自选股卡片失败：", \(\) => renderWatchlist\(\)\)/, "切换分析地址后应在安全清理步骤中重绘自选卡片");
+  assert.match(baseInvalidation, /safelyUpdateTaskContextUi\("重绘自选股卡片失败：", \(\) => watchlistRender\.renderWatchlist\(\)\)/, "切换分析地址后应在安全清理步骤中重绘自选卡片");
   assert.match(app, /if \(requestedBase !== state\.settings\.analysisBase\)/);
   assert.match(recentTaskModule, /baseRef: typeof record\.baseRef === "string"/);
 });
@@ -828,7 +826,7 @@ test("watchlist bulk selection keeps select-all checked and indeterminate state 
   // 批量选择逻辑已迁到 views/watchlist/bulk.js，主入口只保留渲染后的同步调用。
   assert.match(watchlistBulkModule, /selectVisible\.checked = inputs\.length > 0 && count === inputs\.length/);
   assert.match(watchlistBulkModule, /selectVisible\.indeterminate = count > 0 && count < inputs\.length/);
-  assert.match(app, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?watchlistBulk\.updateControls\(\)/);
+  assert.match(watchlistRenderModule, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?onRendered\(\)/);
 });
 
 test("recent analysis history exposes historical-only task types", () => {
@@ -987,7 +985,7 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   assert.match(renderer, /if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
     "降级视图与非降级视图必须分发到各自渲染器");
   assert.ok(renderer.includes("renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId })"));
-  assert.ok(renderer.includes('if (state.view === "watchlist") renderWatchlist()'));
+  assert.ok(renderer.includes('if (state.view === "watchlist") watchlistRender.renderWatchlist()'));
   assert.ok(taskResultView.includes("export function renderTaskResultView("));
   assert.ok(taskResultView.includes('document.querySelector("#task-result-structured")'));
   assert.doesNotMatch(taskResultView, /\bstate\b|localStorage|fetch\(/);
@@ -2011,18 +2009,18 @@ test("任务状态轮询不允许更换已建立的 task_id/run_id 关联", () =
  
 test("个股行情、研究摘要与均线匹配时兼容纯六位代码和带交易所后缀代码", () => {
   assert.match(app, /function sameMarketSymbol\(left, right\)/);
-  assert.match(app, /items\.some\(\(item\) => sameMarketSymbol\(item\.symbol, currentSymbol\)\)/);
-  assert.match(app, /technicalSymbol && sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
-  assert.match(app, /!sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
-  assert.match(app, /sameMarketSymbol\(item\.symbol, currentSymbol\) && Boolean\(quote\)/);
+  assert.match(watchlistRenderModule, /items\.some\(\(item\) => sameMarketSymbol\(item\.symbol, currentSymbol\)\)/);
+  assert.match(watchlistRenderModule, /technicalSymbol && sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
+  assert.match(watchlistRenderModule, /!sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
+  assert.match(watchlistRenderModule, /sameMarketSymbol\(item\.symbol, currentSymbol\) && Boolean\(quote\)/);
   assert.match(app, /state\.quote && sameMarketSymbol\(state\.quote\.symbol \|\| "", symbol\)/);
 });
 
  
 test("自选股报价和任务引用的股票代码比较兼容交易所后缀差异", () => {
-  assert.match(app, /function normalizeWatchlistQuoteSymbol\(value\) \{\s*try \{ return comparableMarketSymbol\(value\);/);
-  assert.match(app, /const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol/);
-  assert.match(app, /const quoteMatches = Boolean\(state\.quote\?\.symbol\) && normalizeLocalSymbol\(state\.quote\.symbol\) === itemSymbol/);
+  assert.match(watchlistRenderModule, /function normalizeWatchlistQuoteSymbol\(value\) \{\s*try \{ return comparableMarketSymbol\(value\);/);
+  assert.match(watchlistRenderModule, /const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol/);
+  assert.match(watchlistRenderModule, /const quoteMatches = Boolean\(state\.quote\?\.symbol\) && normalizeLocalSymbol\(state\.quote\.symbol\) === itemSymbol/);
   assert.match(watchlistTrackingViewModel, /task\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
   assert.match(watchlistTrackingViewModel, /currentTask\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
   assert.match(watchlistActionsModule, /state\.quote\?\.name && state\.quote\?\.symbol && sameMarketSymbol\(state\.quote\.symbol, symbol\)/);
@@ -2192,12 +2190,12 @@ test("个股行情默认请求复用统一快照；旧服务仅在 404 时回退
 test("自选股批量行情只请求当前本地清单并在连接变更时清除旧快照", () => {
   assert.match(apiClient, /export function getMarketQuotes\(settings, symbols, signal, \{ timeoutMs = 30000 \} = \{\}\)/);
   assert.match(apiClient, /timeoutMs = 30000/);
-  assert.match(app, /function refreshWatchlistQuotes\(\)/);
-  assert.match(app, /getMarketQuotes\(state\.settings, symbols, controller\.signal\)/);
-  assert.match(app, /state\.watchlistQuotes = nextQuotes/);
-  assert.match(app, /state\.watchlistQuoteSymbols = new Set\(requestedSymbols\)/);
-  assert.match(app, /function syncWatchlistQuoteMembership\(records\)/);
-  assert.match(app, /invalidateWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /function refreshWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /getMarketQuotes\(state\.settings, symbols, controller\.signal\)/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuotes = nextQuotes/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuoteSymbols = new Set\(requestedSymbols\)/);
+  assert.match(watchlistRenderModule, /function syncWatchlistQuoteMembership\(records\)/);
+  assert.match(app, /watchlistRender\.invalidateWatchlistQuotes\(\)/);
   assert.match(html, /id="refresh-watchlist-quotes"/);
   assert.match(html, /id="watchlist-quote-refresh-status"/);
 });
@@ -2216,9 +2214,8 @@ test("运行流采用全屏双栏工作区，节点和质量诊断可折叠", ()
 });
 
 test("个股研究列表复用自选股批量行情并区分失败与旧快照", () => {
-  const start = app.indexOf("function renderResearchStockList() {");
-  const end = app.indexOf("\nfunction safeReadWatchlistState()", start);
-  const renderer = app.slice(start, end);
+  // 研究标的渲染已迁到 views/watchlist/render.js。
+  const renderer = watchlistRenderModule;
   assert.match(renderer, /state\.watchlistQuotes\.get\(normalizeWatchlistQuoteSymbol\(item\.symbol\)\)/);
   assert.match(renderer, /const itemQuote = isCurrent \? quote : batchRecord\?\.quote/);
   assert.match(renderer, /batchQuoteFailed \? "行情失败" : "未加载"/);

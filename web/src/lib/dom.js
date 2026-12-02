@@ -7,3 +7,11 @@ export function setText(selector, value) {
   const target = $(selector);
   if (target) target.textContent = value == null || value === "" ? "—" : String(value);
 }
+
+/** 生成一个表格单元格，空值统一显示为破折号。 */
+export function makeCell(value, className = "") {
+  const cell = document.createElement("td");
+  if (className) cell.className = className;
+  cell.textContent = value == null || value === "" ? "—" : String(value);
+  return cell;
+}

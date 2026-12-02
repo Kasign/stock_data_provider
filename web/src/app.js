@@ -9,8 +9,9 @@ import { installSubviewTabs } from "./components/tabs.js";
 import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { createWatchlistBulk } from "./views/watchlist/bulk.js";
-import { $, setText } from "./lib/dom.js";
+import { $, makeCell, setText } from "./lib/dom.js";
 import { addCurrentSymbolToWatchlist, handleWatchlistAction } from "./views/watchlist/actions.js";
+import { createWatchlistRender } from "./views/watchlist/render.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -370,7 +371,7 @@ function renderRecentTasks(records) {
   });
   if (result.clearFeedback) setRecentTasksFeedback("");
   else if (result.feedbackMessage) setRecentTasksFeedback(result.feedbackMessage, result.feedbackKind);
-  if (result.refreshResearchStockList) renderResearchStockList();
+  if (result.refreshResearchStockList) watchlistRender.renderResearchStockList();
 }
 
 function safeReadRecentTasksState() {
@@ -526,7 +527,7 @@ function handleWatchlistNameChange(aliasInput) {
   const symbol = aliasInput.dataset.watchlistNameSymbol;
   try {
     const result = renameWatchlistSymbol(symbol, aliasInput.value, localStorage);
-    renderWatchlist(result.items, result.storageReadable, result.storageValid);
+    watchlistRender.renderWatchlist(result.items, result.storageReadable, result.storageValid);
     if (!result.storageReadable || !result.storageValid) {
       setWatchlistFeedback(!result.storageReadable
         ? "无法读取浏览器自选股存储，未修改名称。为避免数据丢失，已暂停更改。"
@@ -543,411 +544,14 @@ function handleWatchlistNameChange(aliasInput) {
   }
 }
 
-function renderResearchStockList() {
-  const root = $("#research-stock-list-body");
-  if (!root) return;
-  root.replaceChildren();
-  const watchlistState = safeReadWatchlistState();
-  const records = watchlistState.items;
-  const quote = state.quote && typeof state.quote === "object" ? state.quote : null;
-  let currentSymbol = "";
-  try { currentSymbol = quote ? normalizeSymbol(quote.symbol || "") : ""; } catch { currentSymbol = ""; }
-  const items = records.map((record) => {
-    let symbol = String(record.symbol || "");
-    try { symbol = normalizeSymbol(symbol); } catch { /* 不规范本地条目保留原始值并显示未加载。 */ }
-    return { symbol, name: record.name || symbol };
-  });
-  if (currentSymbol && !items.some((item) => sameMarketSymbol(item.symbol, currentSymbol))) {
-    items.unshift({ symbol: currentSymbol, name: quote.name || currentSymbol });
-  }
-  if (!items.length) {
-    const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 10; td.className = "table-empty";
-    td.textContent = !watchlistState.storageReadable
-      ? "无法读取当前浏览器的自选股存储。为避免误报为空，请检查浏览器存储权限后重新载入。"
-      : !watchlistState.storageValid
-        ? "本地自选数据格式异常。为避免覆盖原始数据，当前未修改列表；请先检查或备份浏览器存储。"
-        : "当前没有自选股或已查询标的。可以先搜索股票，再回到本页查看研究详情。";
-    tr.append(td); root.append(tr);
-    setText("#research-list-scope", !watchlistState.storageReadable
-      ? "本地自选不可读取"
-      : !watchlistState.storageValid
-        ? "本地自选格式异常"
-        : "当前浏览器 · 无标的");
-    renderResearchOverview();
-    return;
-  }
-  const technicalSymbol = state.technicalSymbol;
-  const latest = technicalSymbol && sameMarketSymbol(technicalSymbol, currentSymbol)
-    ? [...state.technicalRows].reverse().find((row) => row && row.close !== null && row.close !== undefined) || null
-    : null;
-  const formatResearchMA = (period, isCurrent) => {
-    if (!isCurrent) return "未加载";
-    if (!technicalSymbol || !sameMarketSymbol(technicalSymbol, currentSymbol)) return state.isQuerying ? "读取中…" : "未加载";
-    if (!latest) return "数据不足";
-    const value = latest["ma" + period];
-    return Number.isFinite(value) ? value.toFixed(2) : "数据不足";
-  };
-  items.forEach((item) => {
-    const isCurrent = Boolean(currentSymbol) && sameMarketSymbol(item.symbol, currentSymbol) && Boolean(quote);
-    const batchRecord = isCurrent ? null : state.watchlistQuotes.get(normalizeWatchlistQuoteSymbol(item.symbol));
-    const itemQuote = isCurrent ? quote : batchRecord?.quote || null;
-    const hasQuote = Boolean(itemQuote);
-    const batchQuoteFailed = Boolean(batchRecord && !batchRecord.quote);
-    const tr = document.createElement("tr"), nameCell = document.createElement("td");
-    const name = document.createElement("strong"), symbol = document.createElement("small");
-    name.className = "research-list-stock-name"; name.textContent = item.name || item.symbol;
-    symbol.className = "research-list-symbol"; symbol.textContent = item.symbol; nameCell.append(name, symbol); tr.append(nameCell);
-    const quoteValue = (value, formatter) => hasQuote
-      ? (value === null || value === undefined || value === "" ? "—" : formatter(value))
-      : (batchQuoteFailed ? "行情失败" : "未加载");
-    const changePercent = hasQuote ? finiteNumberOrNull(itemQuote.change_percent) : null;
-    const volumeRatio = hasQuote ? finiteNumberOrNull(itemQuote.volume_ratio) : null;
-    const changeClass = changePercent !== null && changePercent > 0 ? "positive" : changePercent !== null && changePercent < 0 ? "negative" : "";
-    tr.append(
-      makeCell(quoteValue(itemQuote?.current_price, formatPrice)),
-      makeCell(quoteValue(itemQuote?.change_percent, formatPercent), changeClass),
-      makeCell(quoteValue(itemQuote?.amount, formatCompact)),
-      makeCell(quoteValue(itemQuote?.turnover_rate, formatPercent)),
-      makeCell(hasQuote ? (volumeRatio === null ? "—" : volumeRatio.toFixed(2)) : (batchQuoteFailed ? "行情失败" : "未加载")),
-      makeCell(formatResearchMA(5, isCurrent)),
-      makeCell(formatResearchMA(20, isCurrent)),
-      (() => {
-        const cell = document.createElement("td");
-        const qualityStatus = isCurrent ? itemQuote.quality_status : (batchRecord?.qualityStatus || itemQuote?.quality_status || "unknown");
-        const pill = document.createElement("span");
-        pill.className = "mini-quality mini-quality-" + String(qualityStatus || "unknown").toLowerCase();
-        const stale = Boolean(batchRecord?.quote && ["loading", "error"].includes(state.watchlistQuoteStatus));
-        const staleLabel = state.watchlistQuoteStatus === "loading" ? "旧快照 · 刷新中" : "旧快照 · 刷新失败";
-        pill.textContent = stale ? staleLabel + " · " + qualityLabel(qualityStatus) : (batchRecord && !batchRecord.quote ? "行情失败" : hasQuote ? qualityLabel(qualityStatus) : "未加载");
-        const detail = [
-          batchRecord?.errorCode || "",
-          batchRecord?.fetchedAt ? "批量快照 " + formatDateTime(batchRecord.fetchedAt) : "",
-          stale ? (state.watchlistQuoteStatus === "loading" ? "批量行情正在刷新，当前暂时保留此前成功快照。" : "最近一次批量刷新失败，当前保留此前成功快照。") : ""
-        ].filter(Boolean);
-        pill.title = [
-          ...detail,
-          ...(Array.isArray(batchRecord?.qualityReasons) ? batchRecord.qualityReasons : []),
-          ...(Array.isArray(itemQuote?.quality_reasons) ? itemQuote.quality_reasons : []),
-          itemQuote?.quote_time ? "行情时间 " + formatDateTime(itemQuote.quote_time) : ""
-        ].filter(Boolean).join("；") || "未加载行情";
-        cell.append(pill);
-        return cell;
-      })()
-    );
-    const actionCell = document.createElement("td"), action = document.createElement("button");
-    action.type = "button"; action.className = "button button-secondary research-list-action";
-    action.dataset.researchOpenSymbol = item.symbol;
-    action.dataset.researchOpenName = item.name || item.symbol;
-    action.textContent = "查看详情";
-    actionCell.append(action); tr.append(action); root.append(tr);
-  });
-  const quoteScope = state.watchlistQuoteStatus === "loaded"
-    ? " · 已读取自选股批量行情"
-    : state.watchlistQuoteStatus === "error" && state.watchlistQuotes.size
-      ? " · 批量刷新失败，显示旧快照"
-      : "";
-  setText("#research-list-scope", !watchlistState.storageReadable
-    ? items.length + " 只当前标的 · 自选不可读取" + quoteScope
-    : !watchlistState.storageValid
-      ? items.length + " 只当前标的 · 自选格式异常" + quoteScope
-      : items.length + " 只 · 当前浏览器列表" + quoteScope);
-  renderResearchOverview();
-}
-function safeReadWatchlistState() {
-  try {
-    return readWatchlistState(localStorage);
-  } catch {
-    return { items: [], storageReadable: false, storageValid: false, reason: "unavailable" };
-  }
-}
-
-
-function localCalendarDateKey(value) {
-  const date = value instanceof Date ? value : new Date(String(value || ""));
-  if (!Number.isFinite(date.getTime())) return "";
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
-
-function normalizeWatchlistQuoteSymbol(value) {
-  try { return comparableMarketSymbol(value); } catch { return String(value || "").trim().toUpperCase(); }
-}
-
-function invalidateWatchlistQuotes() {
-  state.watchlistQuoteGeneration += 1;
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  state.watchlistQuoteController = null;
-  state.watchlistQuoteRequestSymbols.clear();
-  state.watchlistQuotes.clear();
-  state.watchlistQuoteSymbols.clear();
-  state.watchlistQuoteStatus = "idle";
-  state.watchlistQuoteMessage = "行情连接配置已变更，旧批量快照已清除，请重新刷新。";
-  const button = $("#refresh-watchlist-quotes");
-  if (button) {
-    button.disabled = false;
-    button.textContent = "刷新批量行情";
-    button.removeAttribute("aria-busy");
-  }
-  if (state.view === "watchlist") renderWatchlist();
-}
-
-async function refreshWatchlistQuotes() {
-  const button = $("#refresh-watchlist-quotes");
-  const watchlistState = safeReadWatchlistState();
-  if (!watchlistState.storageReadable || !watchlistState.storageValid) {
-    state.watchlistQuoteStatus = "error";
-    state.watchlistQuoteMessage = "本地自选清单不可读取或格式异常，未发送批量行情请求。";
-    renderWatchlist();
-    return;
-  }
-  const symbols = watchlistState.items.map((item) => item.symbol);
-  if (!symbols.length) {
-    state.watchlistQuoteStatus = "empty";
-    state.watchlistQuoteMessage = "当前没有自选股，无需请求批量行情。";
-    renderWatchlist();
-    return;
-  }
-
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  const controller = new AbortController();
-  const generation = ++state.watchlistQuoteGeneration;
-  state.watchlistQuoteController = controller;
-  state.watchlistQuoteRequestSymbols = new Set(symbols.map(normalizeWatchlistQuoteSymbol));
-  state.watchlistQuoteStatus = "loading";
-  state.watchlistQuoteMessage = "正在请求 " + symbols.length + " 只自选股的批量行情…";
-  if (button) {
-    button.disabled = true;
-    button.textContent = "刷新中…";
-    button.setAttribute("aria-busy", "true");
-  }
-  renderWatchlist();
-
-  try {
-    const payload = await getMarketQuotes(state.settings, symbols, controller.signal);
-    if (controller.signal.aborted || generation !== state.watchlistQuoteGeneration) return;
-
-    // 自选股成员可能在请求期间增删；旧请求响应不能覆盖当前清单的行情快照。
-    const latestWatchlistState = safeReadWatchlistState();
-    if (!latestWatchlistState.storageReadable || !latestWatchlistState.storageValid) {
-      state.watchlistQuotes.clear();
-      state.watchlistQuoteSymbols.clear();
-      state.watchlistQuoteStatus = "error";
-      state.watchlistQuoteMessage = "批量行情请求期间自选清单变为不可读取或格式异常，本次响应已丢弃。";
-      return;
-    }
-    const requestedSymbols = new Set(symbols.map(normalizeWatchlistQuoteSymbol));
-    const latestSymbols = new Set(latestWatchlistState.items.map((item) => normalizeWatchlistQuoteSymbol(item.symbol)));
-    const membershipUnchanged = requestedSymbols.size === latestSymbols.size
-      && [...requestedSymbols].every((symbol) => latestSymbols.has(symbol));
-    if (!membershipUnchanged) {
-      state.watchlistQuotes.clear();
-      state.watchlistQuoteSymbols.clear();
-      state.watchlistQuoteStatus = "idle";
-      state.watchlistQuoteMessage = "自选股列表在批量行情请求期间发生变化，本次响应已丢弃，请按当前清单重新刷新。";
-      return;
-    }
-
-    const nextQuotes = new Map();
-    const items = Array.isArray(payload?.items) ? payload.items : [];
-    const responseBySymbol = new Map();
-    items.forEach((item) => {
-      const key = normalizeWatchlistQuoteSymbol(item?.symbol);
-      if (!key || !requestedSymbols.has(key)) return;
-      responseBySymbol.set(key, item);
-    });
-    // 部分成功或空 items 时，也为每个请求标的建立明确记录；不把缺失项误显示成“未加载”。
-    requestedSymbols.forEach((key) => {
-      const item = responseBySymbol.get(key);
-      nextQuotes.set(key, {
-        quote: item?.quote && typeof item.quote === "object" ? item.quote : null,
-        errorCode: item?.quote && typeof item.quote === "object" ? "" : String(item?.error_code || (item ? "quote_unavailable" : "missing_response_item")),
-        qualityStatus: String(item?.quality_status || item?.quote?.quality_status || "unknown"),
-        qualityReasons: [
-          ...(Array.isArray(item?.quality_reasons) ? item.quality_reasons : []),
-          ...(Array.isArray(item?.quote?.quality_reasons) ? item.quote.quality_reasons : [])
-        ].filter(Boolean),
-        fetchedAt: String(payload.fetched_at || "")
-      });
-    });
-    state.watchlistQuotes = nextQuotes;
-    state.watchlistQuoteSymbols = new Set(requestedSymbols);
-    state.watchlistQuoteStatus = "loaded";
-    state.watchlistQuoteMessage = "批量行情已返回 " + Number(payload.succeeded ?? [...nextQuotes.values()].filter((record) => record.quote).length)
-      + " / " + Number(payload.total ?? requestedSymbols.size) + " 只；失败 "
-      + Number(payload.failed ?? [...nextQuotes.values()].filter((record) => !record.quote).length) + " 只"
-      + " · 整体质量 " + qualityLabel(payload.quality_status)
-      + " · 快照 " + (payload.fetched_at ? formatDateTime(payload.fetched_at) : "时间未报告");
-  } catch (error) {
-    if (controller.signal.aborted || generation !== state.watchlistQuoteGeneration) return;
-    state.watchlistQuoteStatus = "error";
-    state.watchlistQuoteMessage = "批量行情读取失败：" + describeApiError(error, "请求失败。")
-      + (state.watchlistQuotes.size ? "；保留上次成功快照并标记为旧数据。" : "");
-  } finally {
-    if (generation === state.watchlistQuoteGeneration) {
-      state.watchlistQuoteController = null;
-      state.watchlistQuoteRequestSymbols.clear();
-      if (button) {
-        button.disabled = false;
-        button.textContent = "刷新批量行情";
-        button.removeAttribute("aria-busy");
-      }
-      renderWatchlist();
-    }
-  }
-}
-
-function syncWatchlistQuoteMembership(records) {
-  const currentSymbols = new Set((Array.isArray(records) ? records : [])
-    .map((item) => normalizeWatchlistQuoteSymbol(item?.symbol)).filter(Boolean));
-  const matches = (expected) => expected.size === currentSymbols.size
-    && [...expected].every((symbol) => currentSymbols.has(symbol));
-  const requestChanged = Boolean(state.watchlistQuoteController)
-    && !matches(state.watchlistQuoteRequestSymbols);
-  const snapshotChanged = state.watchlistQuoteSymbols.size > 0
-    && !matches(state.watchlistQuoteSymbols);
-  if (!requestChanged && !snapshotChanged) return;
-
-  // 成员变化时立即使请求代际失效并中止在途请求，不能等待旧响应返回后再判断。
-  state.watchlistQuoteGeneration += 1;
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  state.watchlistQuoteController = null;
-  state.watchlistQuoteRequestSymbols.clear();
-  state.watchlistQuotes.clear();
-  state.watchlistQuoteSymbols.clear();
-  state.watchlistQuoteStatus = "idle";
-  state.watchlistQuoteMessage = "自选股成员已变化，旧批量行情快照及在途请求已失效，请重新刷新。";
-  const button = $("#refresh-watchlist-quotes");
-  if (button) {
-    button.disabled = false;
-    button.textContent = "刷新批量行情";
-    button.removeAttribute("aria-busy");
-  }
-}
-
-function renderWatchlist(records, storageReadable, storageValid) {
-  const root = $("#watchlist-list");
-  root.replaceChildren();
-  watchlistBulk.updateControls();
-  if (records === undefined) {
-    const readState = safeReadWatchlistState();
-    records = readState.items;
-    storageReadable = readState.storageReadable;
-    storageValid = readState.storageValid;
-  }
-  syncWatchlistQuoteMembership(records);
-  setText("#watchlist-quote-refresh-status", state.watchlistQuoteMessage);
-  const items = Array.isArray(records) ? records : [];
-  const storageIsReadable = storageReadable !== false;
-  const storageIsValid = storageValid !== false;
-  setText("#watchlist-count", storageIsReadable && storageIsValid
-    ? items.length + " / " + MAX_WATCHLIST_ITEMS
-    : "不可用 / " + MAX_WATCHLIST_ITEMS);
-  if (!storageIsReadable || !storageIsValid) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row watchlist-storage-unavailable";
-    empty.textContent = !storageIsReadable
-      ? "无法读取浏览器自选股存储。为防止误清空数据，添加、改名和移除已暂停；恢复浏览器存储权限后请重新载入。"
-      : "本地自选数据格式异常，已暂停修改以避免覆盖原始数据。请先检查或备份浏览器数据。";
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-  if (!items.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = "暂无自选股。可先在上方输入代码，再点击“加入自选”。";
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-
-  const keyword = String($("#watchlist-search")?.value || "").trim().toLocaleLowerCase();
-  const preferences = readPreferences();
-  const sortMode = $("#watchlist-sort")?.value || preferences.watchlistSort;
-  const groupState = readWatchlistGroups(safeWatchlistGroupStorage());
-  const selectedGroup = $("#watchlist-group-filter")?.value || "all";
-  const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol;
-  const listView = buildWatchlistListViewModel({
-    items,
-    keyword,
-    assignments: groupState.assignments,
-    selectedGroup,
-    sortMode,
-    sortDirection: preferences.watchlistSortDirection,
-    getQuote: (record) => {
-      const key = normalizeLocalSymbol(record.symbol);
-      const batchQuote = state.watchlistQuotes.get(key);
-      if (batchQuote?.quote) return batchQuote.quote;
-      return state.quote?.symbol && normalizeLocalSymbol(state.quote.symbol) === key ? state.quote : null;
-    }
-  });
-  const { visibleItems, sortedItems } = listView;
-  setText("#watchlist-filter-count", listView.filterCountText);
-  if (!visibleItems.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = listView.emptyMessage;
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-
-  const recentTasks = safeReadRecentTasks();
-  sortedItems.forEach((record) => {
-    const itemSymbol = normalizeLocalSymbol(record.symbol);
-    const quoteMatches = Boolean(state.quote?.symbol) && normalizeLocalSymbol(state.quote.symbol) === itemSymbol;
-    const batchQuote = state.watchlistQuotes.get(itemSymbol);
-    const currentQuote = batchQuote?.quote || (quoteMatches ? state.quote : null);
-    const trackingFields = buildWatchlistTrackingFields({
-      record,
-      batchQuote,
-      currentQuote,
-      quoteStatus: state.watchlistQuoteStatus,
-      recentTasks,
-      currentTask: {
-        taskId: state.taskId,
-        runId: state.runId,
-        baseRef: state.runBase,
-        symbols: state.taskSymbols,
-        status: state.taskStatus,
-        statusLoading: state.taskStatusLoading,
-        statusError: state.taskStatusError,
-        statusErrorRetrying: state.taskStatusErrorRetrying
-      },
-      runResult: state.runResult,
-      runResultReadStatus: state.runResultReadStatus,
-      runResultReadError: state.runResultReadError,
-      currentBaseRef: state.settings.analysisBase,
-      displayOrder: preferences.watchlistDisplayOrder || WATCHLIST_DISPLAY_FIELDS,
-      displayFields: preferences.watchlistDisplayFields,
-      now: new Date(),
-      formatters: {
-        normalizeSymbol: normalizeLocalSymbol,
-        dateKey: localCalendarDateKey,
-        formatDateTime,
-        formatPrice,
-        formatPercent,
-        qualityLabel,
-        taskStatusLabel,
-        runStatusLabel
-      }
-    });
-    const selectedGroup = groupState.assignments[comparableMarketSymbol(record.symbol)]
-      || groupState.assignments[record.symbol]
-      || DEFAULT_WATCHLIST_GROUP;
-
-    root.append(buildWatchlistItemNode({
-      document,
-      record,
-      trackingFields,
-      groups: groupState.groups,
-      selectedGroup
-    }));
-  });
-  renderResearchStockList();
-  watchlistBulk.updateControls();
-}
-
+const watchlistRender = createWatchlistRender({
+  state,
+  renderResearchOverview,
+  sameMarketSymbol,
+  safeReadRecentTasks,
+  // 渲染完成后再同步批量选择状态，避免渲染模块反向依赖批量模块。
+  onRendered: () => watchlistBulk.updateControls()
+});
 
 function renderWatchlistImportPreview(preview) {
   const root = $("#watchlist-import-preview");
@@ -961,7 +565,7 @@ function renderWatchlistImportPreview(preview) {
 }
 
 function previewWatchlistImport() {
-  const preview = buildWatchlistImportPreview($("#watchlist-import-text").value, safeReadWatchlistState());
+  const preview = buildWatchlistImportPreview($("#watchlist-import-text").value, watchlistRender.safeReadWatchlistState());
   renderWatchlistImportPreview(preview);
 }
 
@@ -978,7 +582,7 @@ function confirmWatchlistImport() {
   $("#watchlist-import-confirm").disabled = true;
   setText("#watchlist-import-summary", "已导入 " + result.imported.length + " 只股票。");
   state.watchlistImportPreview = null;
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
   setWatchlistFeedback("已导入 " + result.imported.length + " 只股票；重复、无效及超出上限的记录未写入。");
 }
 
@@ -1005,7 +609,7 @@ const watchlistActionsCtx = {
 
 function fillTaskSymbolsFromWatchlist() {
   const help = $("#task-symbol-help");
-  const watchlistState = safeReadWatchlistState();
+  const watchlistState = watchlistRender.safeReadWatchlistState();
   const records = watchlistState.items;
   if (!watchlistState.storageReadable || !watchlistState.storageValid) {
     help.textContent = !watchlistState.storageReadable
@@ -1542,7 +1146,7 @@ function addSelectedScreeningResultsToWatchlist() {
       : "批量添加未能确认保存；已尝试回滚，请检查浏览器存储状态。");
     return;
   }
-  renderWatchlist(result.items, true, true);
+  watchlistRender.renderWatchlist(result.items, true, true);
   setText("#screening-local-batch-feedback", "新增 " + result.added.length + " 只，重复跳过 " + result.duplicates.length +
     " 只，无效 " + result.invalid.length + " 只，容量不足跳过 " + result.capacitySkipped + " 只" +
     (result.assignedCount ? "；调整分组 " + result.assignedCount + " 只" : "") + "。");
@@ -1774,8 +1378,8 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();
-    else if (nextView === "watchlist") renderWatchlist();
-    else if (nextView === "research") { stockResearch.syncSymbol(); renderResearchStockList(); }
+    else if (nextView === "watchlist") watchlistRender.renderWatchlist();
+    else if (nextView === "research") { stockResearch.syncSymbol(); watchlistRender.renderResearchStockList(); }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
   if (nextView === "chat" && previousView !== "chat") syncChatStockContextFromMarket();
@@ -1986,7 +1590,7 @@ function renderQuote(quote) {
   setText("#metric-volume-ratio", `量比 ${volumeRatio === null ? "—" : volumeRatio.toFixed(2)}`);
   setText("#metric-source", quote.source || "未知");
   setText("#metric-quote-time", `行情时间 ${formatDateTime(quote.quote_time)}`);
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
 
   const reasons = Array.isArray(quote.quality_reasons) ? quote.quality_reasons : [];
   if (reasons.length) {
@@ -2013,14 +1617,7 @@ function clearQuoteDisplay(symbol, phase = "failed") {
   setText("#metric-volume-ratio", "量比 —");
   setText("#metric-source", "—");
   setText("#metric-quote-time", "行情时间未报告");
-  renderResearchStockList();
-}
-
-function makeCell(value, className = "") {
-  const cell = document.createElement("td");
-  if (className) cell.className = className;
-  cell.textContent = value == null || value === "" ? "—" : String(value);
-  return cell;
+  watchlistRender.renderResearchStockList();
 }
 
 function renderTechnicalSummary(snapshot = calculateTechnicalIndicators(state.bars)) {
@@ -2145,7 +1742,7 @@ function renderBars(response) {
     });
   }
   renderTechnicalSummary(calculateTechnicalIndicators(state.bars));
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
   renderChartView();
 }
 
@@ -2652,7 +2249,7 @@ function clearBarsDisplay(symbol, message = "当前条件尚无日 K 结果。")
   renderChartView();
   $("#chart-empty").textContent = message;
   $("#chart-empty").hidden = false;
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
 }
 
 function clearMarketQueryResults(symbol, message) {
@@ -3040,7 +2637,7 @@ function renderTask(task) {
       : "每 2.5 秒轮询服务端状态";
   renderTaskFlowSummary();
   // 自选股页可能在后台继续跟踪任务；同步最新的 Task 状态。
-  if (state.view === "watchlist") renderWatchlist();
+  if (state.view === "watchlist") watchlistRender.renderWatchlist();
 }
 
 function renderTaskEvents() {
@@ -3134,7 +2731,7 @@ function renderTaskResult(result) {
     renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId });
   }
   // Run 结果可能在用户停留自选股页面时到达，刷新卡片中的结果摘要。
-  if (state.view === "watchlist") renderWatchlist();
+  if (state.view === "watchlist") watchlistRender.renderWatchlist();
 }
 
 function normalizedTaskSymbolSet(symbols) {
@@ -3227,7 +2824,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
     setRunResultReloadBusy(true);
     state.runResultReadStatus = "loading";
     state.runResultReadError = "";
-    if (state.view === "watchlist") renderWatchlist();
+    if (state.view === "watchlist") watchlistRender.renderWatchlist();
     $("#task-result-section").hidden = false;
     $("#task-result-note").textContent =
       "正在读取已保存的 Run 结果…" + (retainedResultNotice ? " " + retainedResultNotice : "");
@@ -3260,7 +2857,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           retries += 1;
           state.runResultReadStatus = "retrying";
           state.runResultReadError = errorMessage(error);
-          if (state.view === "watchlist") renderWatchlist();
+          if (state.view === "watchlist") watchlistRender.renderWatchlist();
           $("#task-result-note").textContent =
             "Run 结果暂时不可读（" + errorMessage(error) + "），将在 " + delay / 1000 +
             " 秒后重试（" + retries + "/" + RUN_RESULT_RETRY_DELAYS_MS.length + "）…" +
@@ -3273,7 +2870,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           (retainedPreviousResult ? " 页面保留的是此前已成功读取的同一 Run 结果，本次读取未成功，不代表结果已更新。" : "");
         state.runResultReadStatus = "error";
         state.runResultReadError = errorMessage(error);
-        if (state.view === "watchlist") renderWatchlist();
+        if (state.view === "watchlist") watchlistRender.renderWatchlist();
         return;
       }
     }
@@ -3316,7 +2913,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
 
     if (state.view === "watchlist") {
       try {
-        renderWatchlist();
+        watchlistRender.renderWatchlist();
       } catch (renderError) {
         appendReadDiagnostic("自选股卡片刷新失败：" + describeErrorSafely(renderError));
       }
@@ -3476,7 +3073,7 @@ async function pollTask(generation = state.pollGeneration) {
     state.taskStatusError = errorMessage(taskError);
     state.taskStatusErrorRetrying = isRetryableApiError(taskError) && !taskError.responseContractError;
     setQualityPill($("#task-status-pill"), "unknown", state.taskStatusErrorRetrying ? "状态刷新失败" : "状态读取失败");
-    if (state.view === "watchlist") renderWatchlist();
+    if (state.view === "watchlist") watchlistRender.renderWatchlist();
     if (!isRetryableApiError(taskError) || taskError.responseContractError) {
       stopTaskPolling();
       $("#task-poll-label").textContent =
@@ -3563,7 +3160,7 @@ function pollTaskSafely(generation = state.pollGeneration) {
       }
       if (state.view === "watchlist") {
         try {
-          renderWatchlist();
+          watchlistRender.renderWatchlist();
         } catch (renderError) {
           appendRecoveryError("自选股卡片刷新失败：", renderError);
         }
@@ -4114,7 +3711,7 @@ function invalidateActiveTaskForAnalysisBaseChange(previousBase, nextBase) {
   ));
   // 地址切换已清空活动任务/Run；自选股卡片失败不阻断其他连接配置的失效处理。
   if (state.view === "watchlist") {
-    safelyUpdateTaskContextUi("重绘自选股卡片失败：", () => renderWatchlist());
+    safelyUpdateTaskContextUi("重绘自选股卡片失败：", () => watchlistRender.renderWatchlist());
   }
 }
 function reportSettingsApplyFailures(failures) {
@@ -4184,7 +3781,7 @@ function applySettings(nextSettings, { persistPreviousActiveTask = true } = {}) 
 
   if (marketConnectionChanged) {
     runSettingsApplyStep("失效数据源能力读取失败：", () => invalidateSourceRefresh(), failures);
-    runSettingsApplyStep("失效自选股批量行情失败：", () => invalidateWatchlistQuotes(), failures);
+    runSettingsApplyStep("失效自选股批量行情失败：", () => watchlistRender.invalidateWatchlistQuotes(), failures);
     runSettingsApplyStep("失效市场总览请求失败：", () => marketOverview.invalidateConnection(), failures);
     runSettingsApplyStep("失效市场活动请求失败：", () => marketActivity.invalidateConnection(), failures);
     runSettingsApplyStep("失效全市场分页行情失败：", () => marketStocks.invalidate(), failures);
@@ -4199,7 +3796,7 @@ function applySettings(nextSettings, { persistPreviousActiveTask = true } = {}) 
     runSettingsApplyStep("关闭股票搜索面板失败：", () => hideStockSearch(), failures);
     runSettingsApplyStep("失效个股研究请求失败：", () =>
       stockResearch.invalidate("行情连接配置已变更，旧研究请求已作废，请重新加载对应资料。"), failures);
-    runSettingsApplyStep("刷新研究列表行情失败：", () => renderResearchStockList(), failures);
+    runSettingsApplyStep("刷新研究列表行情失败：", () => watchlistRender.renderResearchStockList(), failures);
   }
 
   if (analysisBaseChanged || marketConnectionChanged) {
@@ -4314,7 +3911,7 @@ function handleLocalStorageChange(event) {
 
   if (cleared || event.key === WATCHLIST_KEY) {
     try {
-      renderWatchlist();
+      watchlistRender.renderWatchlist();
       if (state.view === "research") renderResearchOverview();
     } catch (error) {
       setWatchlistFeedback("已同步其他标签页的自选股变更，但页面刷新失败：" + (error?.message || "未知异常"), "error");
@@ -4330,7 +3927,7 @@ function handleLocalStorageChange(event) {
     const preferences = preferenceState.value;
     try {
       syncWatchlistPreferenceControls(preferences);
-      renderWatchlist();
+      watchlistRender.renderWatchlist();
       if (state.quote) renderQuote(state.quote);
       if (state.view === "research") renderResearchOverview();
       $("#local-preferences-feedback").textContent = "本地展示与查询偏好已从其他标签页同步。";
@@ -4426,7 +4023,7 @@ function buildBrowserDataPayload() {
       preferences: readPreferences(),
       connection: { marketBase: state.settings.marketBase, analysisBase: state.settings.analysisBase },
       watchlist: (() => {
-        const watchlistState = safeReadWatchlistState();
+        const watchlistState = watchlistRender.safeReadWatchlistState();
         if (!watchlistState.storageReadable) throw new Error("无法读取浏览器自选股存储，导出已取消。");
         if (!watchlistState.storageValid) throw new Error("本地自选数据格式异常，导出已取消以避免导出为空列表覆盖备份。");
         return watchlistState.items;
@@ -4594,7 +4191,7 @@ async function importBrowserDataFile(file) {
   let imported;
   try { imported = validateBrowserDataPayload(JSON.parse(await file.text())); }
   catch (error) { setBrowserDataFeedback("导入失败：" + (error?.message || "文件不是有效的工作区 JSON。"), "error"); return; }
-  const currentWatchlist = safeReadWatchlistState();
+  const currentWatchlist = watchlistRender.safeReadWatchlistState();
   const currentRecentTasks = safeReadRecentTasksState();
   const currentWatchlistGroups = readWatchlistGroups(safeWatchlistGroupStorage());
   // 预览与确认之间可能有其他标签页修改本地数据；合并前必须确认参与合并的快照未变化。
@@ -4749,7 +4346,7 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     syncSettingsThemeButtons(imported.theme);
     syncWatchlistPreferenceControls(imported.preferences);
     syncWatchlistGroupControls();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
     renderRecentTasks();
@@ -4926,7 +4523,7 @@ document.querySelectorAll("[data-watchlist-field-order-move]").forEach((button) 
     const sibling = button.dataset.watchlistFieldOrderMove === "up" ? item.previousElementSibling : item.nextElementSibling;
     if (!item || !sibling) return;
     if (button.dataset.watchlistFieldOrderMove === "up") list.insertBefore(item, sibling); else list.insertBefore(sibling, item);
-    const preferences = persistLocalPreferences(); syncWatchlistPreferenceControls(preferences); renderWatchlist();
+    const preferences = persistLocalPreferences(); syncWatchlistPreferenceControls(preferences); watchlistRender.renderWatchlist();
   });
 });
 $("#browser-data-file").addEventListener("change", async (event) => {
@@ -5058,10 +4655,10 @@ $("#watchlist-list").addEventListener("change", (event) => {
   const select = event.target.closest("select[data-watchlist-group-symbol]");
   if (!select) return;
   const result = assignWatchlistGroup(select.dataset.watchlistGroupSymbol, select.value, safeWatchlistGroupStorage());
-  if (result.persisted) { setWatchlistFeedback("已调整 " + select.dataset.watchlistGroupSymbol + " 的分组。"); renderWatchlist(); }
+  if (result.persisted) { setWatchlistFeedback("已调整 " + select.dataset.watchlistGroupSymbol + " 的分组。"); watchlistRender.renderWatchlist(); }
   else setWatchlistFeedback("分组调整未能保存；请检查浏览器存储状态。", "error");
 });
-$("#watchlist-group-filter").addEventListener("change", () => renderWatchlist());
+$("#watchlist-group-filter").addEventListener("change", () => watchlistRender.renderWatchlist());
 $("#watchlist-group-create").addEventListener("click", () => {
   const input = $("#watchlist-group-name"), result = createWatchlistGroup(input.value, safeWatchlistGroupStorage());
   if (!result.changed || !result.persisted) {
@@ -5075,36 +4672,36 @@ $("#watchlist-group-remove").addEventListener("click", () => {
   if (name === "all" || name === DEFAULT_WATCHLIST_GROUP) return;
   const result = removeWatchlistGroup(name, safeWatchlistGroupStorage());
   if (!result.changed || !result.persisted) { setWatchlistFeedback("分组删除失败；请检查浏览器存储状态。", "error"); return; }
-  $("#watchlist-group-filter").value = "all"; syncWatchlistGroupControls(); renderWatchlist();
+  $("#watchlist-group-filter").value = "all"; syncWatchlistGroupControls(); watchlistRender.renderWatchlist();
   setWatchlistFeedback("已删除分组，组内股票已归入“未分组”。");
 });
 $("#watchlist-import-preview-button").addEventListener("click", previewWatchlistImport);
 $("#watchlist-import-confirm").addEventListener("click", confirmWatchlistImport);
-$("#refresh-watchlist-quotes").addEventListener("click", () => { void refreshWatchlistQuotes(); });
-$("#watchlist-search").addEventListener("input", () => renderWatchlist());
+$("#refresh-watchlist-quotes").addEventListener("click", () => { void watchlistRender.refreshWatchlistQuotes(); });
+$("#watchlist-search").addEventListener("input", () => watchlistRender.renderWatchlist());
 $("#watchlist-sort").addEventListener("change", () => {
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 $("#settings-watchlist-sort").addEventListener("change", () => {
   $("#watchlist-sort").value = $("#settings-watchlist-sort").value;
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 $("#settings-watchlist-direction").addEventListener("change", () => {
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 document.querySelectorAll("[data-watchlist-display-field]").forEach((input) => {
   input.addEventListener("change", () => {
     persistLocalPreferences();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
   });
 });
 ["#settings-market-color-scheme", "#settings-price-digits", "#settings-percent-digits", "#settings-amount-unit", "#settings-default-bar-limit", "#settings-default-adjustment"].forEach((selector) => {
   $(selector).addEventListener("change", () => {
     persistLocalPreferences();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.view === "stocks" && state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
   });
@@ -5113,7 +4710,7 @@ $("#reset-local-preferences").addEventListener("click", () => {
   try {
     const preferences = resetPreferences();
     syncWatchlistPreferenceControls(preferences);
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
     $("#local-preferences-feedback").textContent = "本地展示与查询偏好已恢复默认值；主题、连接密钥、自选股和任务引用均未修改。";
@@ -5155,10 +4752,10 @@ $("#refresh-button").addEventListener("click", async () => {
       else if (state.view === "stocks") {
         await refreshSources();
         await runQuoteQuery();
-      } else if (state.view === "watchlist") renderWatchlist();
+      } else if (state.view === "watchlist") watchlistRender.renderWatchlist();
       else if (state.view === "research") {
         await stockResearch.refresh();
-        renderResearchStockList();
+        watchlistRender.renderResearchStockList();
       } else if (state.view === "system" && state.sub === "data") {
         await dataCenter.refresh();
       } else if (state.view === "research" && state.sub === "run" && state.taskId) {
@@ -5212,7 +4809,7 @@ $("#refresh-task").addEventListener("click", () => {
     setQualityPill($("#task-status-pill"), "unknown", "正在刷新");
     const pollLabel = $("#task-poll-label");
     if (pollLabel) pollLabel.textContent = "正在手动刷新任务状态与阶段事件…";
-    if (state.view === "watchlist") renderWatchlist();
+    if (state.view === "watchlist") watchlistRender.renderWatchlist();
   } catch (setupError) {
     let message = "未知异常";
     try {
@@ -5381,7 +4978,7 @@ renderAlertEvaluation({ supported: false });
 renderAlertCollection({ supported: false }, "items", "[data-alert-history-state]", "#alert-history-status-pill", "#alert-summary-trigger-count", "history");
 renderAlertCollection({ supported: false }, "attempts", "[data-alert-delivery-state]", "#alert-delivery-status-pill", "#alert-summary-delivery-count", "delivery");
 renderRecentTasks();
-renderWatchlist();
+watchlistRender.renderWatchlist();
 configureDateInputs();
 // 把旧一级页面收进新的横向 Tab，再按路由恢复深链。
 migrateLegacyPanels();
@@ -5411,10 +5008,10 @@ function refreshAuthenticatedWorkspace() {
   } else if (state.view === "system" && state.sub === "data") {
     void dataCenter.refresh();
   } else if (state.view === "watchlist") {
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
   } else if (state.view === "research") {
     stockResearch.syncSymbol();
-    renderResearchStockList();
+    watchlistRender.renderResearchStockList();
   }
 }
 
