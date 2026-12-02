@@ -59,10 +59,10 @@ func (s *GetRunService) GetRun(ctx context.Context, runRef string) (CreateRunRes
 			return CreateRunResult{}, errors.New("Researchflow Run reader returned an invalid Stage identity")
 		}
 		if _, exists := seenRefs[stage.StageRef]; exists {
-			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage ref %q", stage.Ref)
+			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage ref %q", stage.StageRef)
 		}
 		if _, exists := seenCodes[stage.StageCode]; exists {
-			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage code %q", stage.Code)
+			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage code %q", stage.StageCode)
 		}
 		seenRefs[stage.StageRef] = struct{}{}
 		seenCodes[stage.StageCode] = struct{}{}
