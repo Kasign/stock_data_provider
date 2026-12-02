@@ -54,7 +54,7 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 	if err != nil {
 		t.Fatal(err)
 	}
-	return researchflowapp.OutboxMessage{
+	return researchflowbootstrap.OutboxMessage{
 		Ref: "outbox_001", RunRef: "run_001",
 		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",

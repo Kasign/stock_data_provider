@@ -199,7 +199,7 @@ func parseTerminalUTC(raw string) (time.Time, error) {
 }
 
 type ResearchflowNotificationRelay struct {
-	dispatcher *researchflowbootstrap.OutboxDispatchPort
+	dispatcher researchflowbootstrap.OutboxDispatchPort
 	config     ResearchflowNotificationConfig
 	logger     *slog.Logger
 
@@ -295,7 +295,7 @@ func (r *ResearchflowNotificationRelay) run(ctx context.Context) {
 
 func (r *ResearchflowNotificationRelay) ProcessOnce(ctx context.Context) (researchflowbootstrap.OutboxDispatchResult, error) {
 	if r == nil || r.dispatcher == nil || ctx == nil {
-		return researchflowapp.OutboxDispatchResult{}, errors.New("Researchflow Notification relay is not configured")
+		return researchflowbootstrap.OutboxDispatchResult{}, errors.New("Researchflow Notification relay is not configured")
 	}
 	return r.dispatcher.DispatchBatch(ctx)
 }
