@@ -5461,3 +5461,6 @@ tbody tr:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   letter-spacing: -.6px;
   line-height: 1.2;
 }
+
+/* 横向面板内的旧页面容器：保留原有的分段间距，不再参与一级视图显隐。 */
+.subview-body { display: grid; gap: 12px; min-width: 0; }

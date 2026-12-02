@@ -1,4 +1,5 @@
-// 一次性把旧的一级页面收拢到新的页内横向 Tab 里。
+// 把研究中心里原本属于股票详情的面板移进详情页。
+// 系统状态与研究任务的页面已在 index.html 中直接内联到横向面板，这里不再搬运。
 // 只移动节点，不重建内容：所有 id 与事件绑定保持不变，避免影响既有逻辑。
 
 const MIGRATIONS = Object.freeze([
@@ -30,22 +31,6 @@ const MIGRATIONS = Object.freeze([
     target: "#research-panel-report",
     sources: ["#research-view .research-reports-panel"]
   },
-  {
-    target: "#research-panel-run",
-    sources: ["#tasks-view"]
-  },
-  {
-    target: "#system-panel-notifications",
-    sources: ["#notifications-view"]
-  },
-  {
-    target: "#system-panel-alerts",
-    sources: ["#alerts-view"]
-  },
-  {
-    target: "#system-panel-data",
-    sources: ["#data-view", "#diagnostics-view"]
-  }
 ]);
 
 let migrated = false;

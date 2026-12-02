@@ -1244,7 +1244,8 @@ test("alert center separates rule CRUD, evaluation state, trigger history and de
     assert.match(html, new RegExp('data-alert-evaluation-state="' + state + '"'));
   }
   const start = html.indexOf('id="alerts-view"');
-  const end = html.indexOf('id="settings-view"', start);
+  // 告警页面已内联到系统状态的横向面板，切片到下一个面板为止，避免串入数据中心内容。
+  const end = html.indexOf('id="system-panel-data"', start);
   const alertsView = html.slice(start, end);
   assert.match(alertsView, /不会假保存规则/);
   assert.match(alertsView, /不能静默当作未触发/);

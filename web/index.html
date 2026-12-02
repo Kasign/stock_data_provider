@@ -74,7 +74,6 @@
           
           
 
-
           <div class="market-research-extension-grid">
             <section class="panel market-extension-panel" id="market-sentiment-panel" aria-labelledby="market-sentiment-title">
               <div class="panel-heading"><div><h2 id="market-sentiment-title">市场情绪</h2><p>先看可核验的涨跌分布与当日交易池数据；暂不生成缺乏依据的综合情绪分。</p></div><span class="availability-pill is-readonly">即时指标</span></div>
@@ -182,8 +181,6 @@
 
         </section>
 
-
-
         <section class="view" id="stocks-view" hidden>
           <div class="page-heading">
             <div><p class="eyebrow">行情 / 02</p><h1>行情</h1><p class="page-subtitle">搜索股票名称或代码，查看价格、涨跌、成交额、成交量、换手率、量比、K 线与 MA5/MA20/MA60 等技术指标；公司资料、估值、筹码、资金流与公告在个股研究页继续查看。</p></div>
@@ -251,9 +248,7 @@
             </div>
           </section>
 
-
         </section>
-
 
         <section class="view" id="watchlist-view" hidden>
           <div class="page-heading"><div><p class="eyebrow">自选股 / 03</p><h1>自选股</h1><p class="page-subtitle">这是当前浏览器本地保存的股票列表，不会同步到服务器。可在个股查询页添加股票，或从列表直接查询、发起分析。</p></div><button class="button button-primary" type="button" data-open-view="stocks">搜索并添加自选 →</button></div>
@@ -285,7 +280,6 @@
           </section>
         </section>
 
-
         <section class="view" id="research-view" hidden>
           <div class="page-heading"><div><p class="eyebrow">研究中心 / 04</p><h1>研究中心</h1><p class="page-subtitle">研究请求、执行 Run、正式报告与研究笔记分开管理：一个请求可以产生多次 Run，只有满足条件的 Run 才能生成正式报告。研究任务不再占用独立入口。</p></div><button class="button button-primary" type="button" data-open-view="stocks">选择标的 →</button></div>
           <div class="subview-tabs" role="tablist" aria-label="研究中心分区" data-subview-tabs="research">
@@ -294,7 +288,124 @@
             <button class="subview-tab" type="button" role="tab" data-subview="notes" id="research-tab-notes" aria-controls="research-panel-notes" aria-selected="false" tabindex="-1">研究笔记</button>
             <button class="subview-tab" type="button" role="tab" data-subview="tracking" id="research-tab-tracking" aria-controls="research-panel-tracking" aria-selected="false" tabindex="-1">研究跟踪</button>
           </div>
-          <section class="subview-panel" id="research-panel-run" role="tabpanel" data-subview-panel="run" aria-labelledby="research-tab-run"></section>
+          <section class="subview-panel" id="research-panel-run" role="tabpanel" data-subview-panel="run" aria-labelledby="research-tab-run">
+        <div id="tasks-view" class="subview-body">
+          <div class="page-heading">
+            <div><p class="eyebrow">研究中心 · 研究任务</p><h2>研究任务</h2><p class="page-subtitle">使用服务端研究接口创建任务，并轮询持久化状态及阶段事件。进度以服务端事件为准，不虚构百分比。</p></div>
+            <div class="last-updated"><span class="status-dot"></span><span>队列模式</span><strong>异步持久化</strong></div>
+          </div>
+          <div class="task-workspace-grid">
+          <section class="panel recent-runs-panel">
+            <div class="panel-heading"><div><h2>最近研究 Run</h2><p>仅保存在当前浏览器的任务引用，不保存完整报告或替代服务端历史。</p></div><span class="soft-badge" id="recent-runs-count">0 / 10</span></div>
+            <div class="recent-runs-tools">
+              <label class="recent-runs-search"><span>搜索最近任务</span><input id="recent-runs-search" type="search" placeholder="股票代码、任务 ID、Run ID、失败代码或错误摘要…" autocomplete="off" /></label>
+              <label class="field recent-runs-filter"><span>状态</span><select id="recent-runs-status"><option value="all">全部状态</option><option value="queued">排队中</option><option value="running">运行中</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option></select></label>
+              <label class="field recent-runs-filter"><span>任务类型</span><select id="recent-runs-type"><option value="all">全部类型</option><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描</option><option value="position_review">持仓复核（历史记录）</option></select></label>
+              <label class="field recent-runs-filter"><span>创建日期起</span><input id="recent-runs-from" type="date"></label>
+              <label class="field recent-runs-filter"><span>创建日期止</span><input id="recent-runs-to" type="date"></label>
+              <button class="button button-secondary recent-runs-clear" id="clear-recent-runs" type="button">清空本地列表</button>
+            </div>
+            <p class="recent-runs-feedback" id="recent-runs-feedback" role="status" aria-live="polite" hidden></p>
+            <div class="recent-runs-list" id="recent-runs-list"><div class="empty-row">完成一次研究后，这里会显示最近任务。</div></div>
+          </section>
+
+            <section class="panel task-create-panel">
+              <div class="panel-heading"><div><h2>创建分析任务</h2><p>当前接入服务端研究主流程</p></div><span class="soft-badge">接口 · 202</span></div>
+              <form id="task-form" class="task-form">
+                <label class="field"><span>本次分析股票（最多 100 只）</span><textarea id="task-symbols" rows="3" placeholder="600519, 000001, 300750" required>600519</textarea></label>
+                <div class="task-symbol-toolbar">
+                  <button class="button button-secondary" id="load-local-watchlist" type="button">载入本地自选股</button>
+                  <p class="field-hint" id="task-symbol-help" role="status" aria-live="polite">任务只分析输入框中的代码；载入本地自选股会替换当前输入内容。</p>
+                </div>
+                <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
+                <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
+                <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
+                <button class="button button-primary" id="create-task-button" type="submit">创建并跟踪任务 <span>→</span></button>
+                <p id="task-create-feedback" class="task-error" hidden></p>
+              </form>
+            </section>
+          </div>
+          <dialog class="run-flow-dialog" id="run-flow-dialog" aria-labelledby="run-flow-title">
+            <section class="panel task-status-panel">
+              <div class="panel-heading run-flow-header">
+                <div class="run-flow-title-group"><p class="eyebrow">研究任务 · Run 详情</p><h2 id="run-flow-title">任务运行流</h2><p id="task-symbols-value">尚未选择任务</p></div>
+                <div class="run-flow-header-actions">
+                  <span class="quality-pill quality-unknown" id="task-status-pill">尚无任务</span>
+                  <span class="availability-pill is-readonly" id="task-run-status-pill">尚未关联 Run</span>
+                  <button class="icon-button run-flow-close" id="close-run-flow-dialog" type="button" aria-label="关闭任务运行流" title="关闭任务运行流" autofocus>×</button>
+                </div>
+              </div>
+              <div class="task-empty" id="task-empty"><div class="empty-icon">↗</div><strong>尚未选择任务</strong><span>提交任务后，这里会显示队列状态与阶段事件。</span></div>
+              <div id="task-detail" hidden>
+                <section class="run-flow-summary" id="task-flow-summary" aria-label="任务运行摘要">
+                <div><small>持久化阶段事件</small><strong id="task-summary-event-count">等待事件读取</strong></div>
+                <div><small>最新事件时间</small><strong id="task-summary-latest-event">未报告</strong></div>
+                <div><small>核心质量门禁</small><strong class="run-flow-summary-value is-unknown" id="task-summary-quality">等待 Run 结果</strong></div>
+                <div><small>分析警告数</small><strong id="task-summary-warning-count">等待 Run 结果</strong></div>
+              </section>
+              <details class="run-flow-meta">
+                  <summary>任务信息与时间记录</summary>
+                  <div class="run-flow-meta-content"><div class="task-id-row"><span>任务 ID</span><code id="task-id-value">—</code><button class="text-button" id="copy-task-id" type="button">复制</button></div>
+                <div class="task-facts">
+                  <div><small>关联 Run ID</small><strong id="task-run-id">—</strong></div>
+                  <div><small>当前阶段</small><strong id="task-current-stage">等待执行</strong></div>
+                  <div><small>已完成阶段</small><strong id="task-completed">未报告</strong></div>
+                  <div><small>创建时间</small><strong id="task-created">—</strong></div>
+                  <div><small>开始时间</small><strong id="task-started">—</strong></div>
+                  <div><small>结束时间</small><strong id="task-finished">—</strong></div>
+                </div>
+                </div>
+                </details>
+                <div id="task-error" class="task-error task-failure-banner" role="alert" aria-live="assertive" hidden>
+                  <strong id="task-error-title">任务异常信息</strong>
+                  <p id="task-error-message" hidden></p>
+                  <small id="task-error-code" hidden></small>
+                </div>
+                <div class="run-flow-workspace">
+                  <div class="run-flow-events-column">
+                <div class="event-heading"><h3>阶段事件</h3><span>选择任一事件，在右侧查看状态、时间和诊断</span></div>
+                <p id="task-events-read-status" class="task-events-read-status" role="status" aria-live="polite" hidden></p>
+                <div class="task-event-filters" role="group" aria-label="阶段事件筛选">
+                  <button class="task-event-filter" type="button" data-task-event-filter="all" aria-pressed="true">全部 <span class="task-event-filter-count" data-filter-count="all">0</span></button>
+                  <button class="task-event-filter" type="button" data-task-event-filter="issues" aria-pressed="false">异常 / 降级 <span class="task-event-filter-count" data-filter-count="issues">0</span></button>
+                  <button class="task-event-filter" type="button" data-task-event-filter="active" aria-pressed="false">运行中 <span class="task-event-filter-count" data-filter-count="active">0</span></button>
+                  <button class="task-event-filter" type="button" data-task-event-filter="completed" aria-pressed="false">成功 / 跳过 <span class="task-event-filter-count" data-filter-count="completed">0</span></button>
+                </div>
+                <p id="task-event-filter-summary" class="task-event-filter-summary" role="status" aria-live="polite">等待服务端阶段事件。</p>
+                <div id="task-events" class="event-list"><div class="empty-row">等待服务端阶段事件。</div></div>
+                </div>
+
+                  <aside class="run-flow-result-column" aria-label="分析结果与节点诊断">
+                    <div class="run-flow-result-empty" id="run-flow-result-empty">分析结果将在服务端 Run 完成并返回后显示；运行期间可在左侧查看实时阶段事件。</div>
+                    <section id="task-result-section" class="task-result-section" hidden>
+                  <div class="event-heading result-heading"><div><h3>分析结果</h3><span>读取已保存的 Run 结果</span></div><div class="task-result-actions"><button class="text-button" id="reload-run-result" type="button">重新读取结果</button><button class="text-button" id="copy-run-json" type="button">复制 JSON</button><button class="text-button" id="archive-run-report" type="button">归档到研究记录</button><button class="text-button" id="copy-task-diagnostic" type="button">复制诊断</button><button class="text-button" id="download-run-markdown" type="button">下载 Markdown</button><button class="text-button" id="download-run-json" type="button">下载 JSON</button></div></div>
+                  <p class="task-result-note" id="task-result-note">任务完成后自动读取结果。</p>
+                  <div class="task-result-metrics" id="task-result-metrics"></div>
+                  <div class="analysis-result-sections" id="task-result-structured"></div>
+                  <div class="task-result-warnings" id="task-result-warnings" hidden></div>
+                  <details class="raw-result"><summary>查看完整 Run JSON</summary><pre id="task-result-json"></pre></details>
+                </section>
+                    <details class="run-flow-event-inspector">
+                      <summary>节点详情与诊断</summary>
+                      <section class="task-event-detail" id="task-event-detail" hidden aria-live="polite">
+                  <div class="event-detail-header">
+                    <div><h3 id="task-event-detail-title">阶段详情</h3><p id="task-event-detail-message">选择一个阶段事件查看服务端详情。</p></div>
+                    <span id="task-event-detail-status" class="availability-pill is-readonly">未选择</span>
+                  </div>
+                  <div class="event-detail-grid" id="task-event-detail-fields"></div>
+                  <details class="raw-result event-raw"><summary>查看此事件的原始 JSON</summary><pre id="task-event-json"></pre></details>
+                </section>
+
+                    </details>
+                  </aside>
+                </div>
+                <div class="task-actions"><button class="button button-secondary" id="refresh-task" type="button">立即刷新状态</button><span id="task-poll-label">未轮询</span></div>
+              </div>
+            </section>
+          </dialog>
+          <section class="panel contract-panel"><div class="panel-heading"><div><h2>运行边界</h2><p>当前服务端研究接口公开的能力</p></div></div><div class="boundary-grid"><div><span>01</span><strong>异步任务</strong><p>任务先写入 MariaDB，再由 Worker 执行。</p></div><div><span>02</span><strong>事件读取</strong><p>仅展示已持久化阶段事件，排队时列表可以为空。</p></div><div><span>03</span><strong>风险门禁</strong><p>当前分析为可解释的基线流程，不代表成熟交易策略。</p></div></div></section>
+        </div>
+      </section>
           <section class="subview-panel" id="research-panel-report" role="tabpanel" data-subview-panel="report" aria-labelledby="research-tab-report" hidden></section>
           <section class="subview-panel" id="research-panel-notes" role="tabpanel" data-subview-panel="notes" aria-labelledby="research-tab-notes" hidden></section>
           <section class="subview-panel" id="research-panel-tracking" role="tabpanel" data-subview-panel="tracking" aria-labelledby="research-tab-tracking" hidden></section>
@@ -372,7 +483,6 @@
               </div>
               <div class="chart-foot"><span>价格单位：CNY / 股</span><span id="chart-quality-note">质量状态待确认</span></div>
             </section>
-
 
           </div>
 
@@ -516,164 +626,6 @@
               <article class="supplemental-card stock-announcements-card" id="research-detail-announcements"><div class="supplemental-card-heading"><div><h3>近期公告</h3><small id="announcements-symbol">尚未选择</small></div><span class="supplement-quality supplement-quality-unknown" id="announcements-quality">未加载</span></div><div class="stock-announcement-list" id="announcement-list"><p class="stock-research-empty">加载后显示数据源返回的公告。</p></div><div class="stock-announcement-footer"><p class="market-widget-meta" id="announcements-meta"></p><button class="button button-secondary" id="load-more-announcements" type="button" disabled>加载更多公告</button></div><div class="supplemental-reasons" id="announcements-reasons"><p>加载后显示质量原因。</p></div><p class="supplemental-error" id="announcements-error" hidden></p></article>
             </div>
           </section>
-        </section>
-
-
-
-        <section class="view" id="tasks-view" hidden>
-          <div class="page-heading">
-            <div><p class="eyebrow">研究中心 · 研究任务</p><h2>研究任务</h2><p class="page-subtitle">使用服务端研究接口创建任务，并轮询持久化状态及阶段事件。进度以服务端事件为准，不虚构百分比。</p></div>
-            <div class="last-updated"><span class="status-dot"></span><span>队列模式</span><strong>异步持久化</strong></div>
-          </div>
-          <div class="task-workspace-grid">
-          <section class="panel recent-runs-panel">
-            <div class="panel-heading"><div><h2>最近研究 Run</h2><p>仅保存在当前浏览器的任务引用，不保存完整报告或替代服务端历史。</p></div><span class="soft-badge" id="recent-runs-count">0 / 10</span></div>
-            <div class="recent-runs-tools">
-              <label class="recent-runs-search"><span>搜索最近任务</span><input id="recent-runs-search" type="search" placeholder="股票代码、任务 ID、Run ID、失败代码或错误摘要…" autocomplete="off" /></label>
-              <label class="field recent-runs-filter"><span>状态</span><select id="recent-runs-status"><option value="all">全部状态</option><option value="queued">排队中</option><option value="running">运行中</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option></select></label>
-              <label class="field recent-runs-filter"><span>任务类型</span><select id="recent-runs-type"><option value="all">全部类型</option><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描</option><option value="position_review">持仓复核（历史记录）</option></select></label>
-              <label class="field recent-runs-filter"><span>创建日期起</span><input id="recent-runs-from" type="date"></label>
-              <label class="field recent-runs-filter"><span>创建日期止</span><input id="recent-runs-to" type="date"></label>
-              <button class="button button-secondary recent-runs-clear" id="clear-recent-runs" type="button">清空本地列表</button>
-            </div>
-            <p class="recent-runs-feedback" id="recent-runs-feedback" role="status" aria-live="polite" hidden></p>
-            <div class="recent-runs-list" id="recent-runs-list"><div class="empty-row">完成一次研究后，这里会显示最近任务。</div></div>
-          </section>
-          
-            <section class="panel task-create-panel">
-              <div class="panel-heading"><div><h2>创建分析任务</h2><p>当前接入服务端研究主流程</p></div><span class="soft-badge">接口 · 202</span></div>
-              <form id="task-form" class="task-form">
-                <label class="field"><span>本次分析股票（最多 100 只）</span><textarea id="task-symbols" rows="3" placeholder="600519, 000001, 300750" required>600519</textarea></label>
-                <div class="task-symbol-toolbar">
-                  <button class="button button-secondary" id="load-local-watchlist" type="button">载入本地自选股</button>
-                  <p class="field-hint" id="task-symbol-help" role="status" aria-live="polite">任务只分析输入框中的代码；载入本地自选股会替换当前输入内容。</p>
-                </div>
-                <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
-                <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
-                <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
-                <button class="button button-primary" id="create-task-button" type="submit">创建并跟踪任务 <span>→</span></button>
-                <p id="task-create-feedback" class="task-error" hidden></p>
-              </form>
-            </section>
-          </div>
-          <dialog class="run-flow-dialog" id="run-flow-dialog" aria-labelledby="run-flow-title">
-            <section class="panel task-status-panel">
-              <div class="panel-heading run-flow-header">
-                <div class="run-flow-title-group"><p class="eyebrow">研究任务 · Run 详情</p><h2 id="run-flow-title">任务运行流</h2><p id="task-symbols-value">尚未选择任务</p></div>
-                <div class="run-flow-header-actions">
-                  <span class="quality-pill quality-unknown" id="task-status-pill">尚无任务</span>
-                  <span class="availability-pill is-readonly" id="task-run-status-pill">尚未关联 Run</span>
-                  <button class="icon-button run-flow-close" id="close-run-flow-dialog" type="button" aria-label="关闭任务运行流" title="关闭任务运行流" autofocus>×</button>
-                </div>
-              </div>
-              <div class="task-empty" id="task-empty"><div class="empty-icon">↗</div><strong>尚未选择任务</strong><span>提交任务后，这里会显示队列状态与阶段事件。</span></div>
-              <div id="task-detail" hidden>
-                <section class="run-flow-summary" id="task-flow-summary" aria-label="任务运行摘要">
-                <div><small>持久化阶段事件</small><strong id="task-summary-event-count">等待事件读取</strong></div>
-                <div><small>最新事件时间</small><strong id="task-summary-latest-event">未报告</strong></div>
-                <div><small>核心质量门禁</small><strong class="run-flow-summary-value is-unknown" id="task-summary-quality">等待 Run 结果</strong></div>
-                <div><small>分析警告数</small><strong id="task-summary-warning-count">等待 Run 结果</strong></div>
-              </section>
-              <details class="run-flow-meta">
-                  <summary>任务信息与时间记录</summary>
-                  <div class="run-flow-meta-content"><div class="task-id-row"><span>任务 ID</span><code id="task-id-value">—</code><button class="text-button" id="copy-task-id" type="button">复制</button></div>
-                <div class="task-facts">
-                  <div><small>关联 Run ID</small><strong id="task-run-id">—</strong></div>
-                  <div><small>当前阶段</small><strong id="task-current-stage">等待执行</strong></div>
-                  <div><small>已完成阶段</small><strong id="task-completed">未报告</strong></div>
-                  <div><small>创建时间</small><strong id="task-created">—</strong></div>
-                  <div><small>开始时间</small><strong id="task-started">—</strong></div>
-                  <div><small>结束时间</small><strong id="task-finished">—</strong></div>
-                </div>
-                </div>
-                </details>
-                <div id="task-error" class="task-error task-failure-banner" role="alert" aria-live="assertive" hidden>
-                  <strong id="task-error-title">任务异常信息</strong>
-                  <p id="task-error-message" hidden></p>
-                  <small id="task-error-code" hidden></small>
-                </div>
-                <div class="run-flow-workspace">
-                  <div class="run-flow-events-column">
-                <div class="event-heading"><h3>阶段事件</h3><span>选择任一事件，在右侧查看状态、时间和诊断</span></div>
-                <p id="task-events-read-status" class="task-events-read-status" role="status" aria-live="polite" hidden></p>
-                <div class="task-event-filters" role="group" aria-label="阶段事件筛选">
-                  <button class="task-event-filter" type="button" data-task-event-filter="all" aria-pressed="true">全部 <span class="task-event-filter-count" data-filter-count="all">0</span></button>
-                  <button class="task-event-filter" type="button" data-task-event-filter="issues" aria-pressed="false">异常 / 降级 <span class="task-event-filter-count" data-filter-count="issues">0</span></button>
-                  <button class="task-event-filter" type="button" data-task-event-filter="active" aria-pressed="false">运行中 <span class="task-event-filter-count" data-filter-count="active">0</span></button>
-                  <button class="task-event-filter" type="button" data-task-event-filter="completed" aria-pressed="false">成功 / 跳过 <span class="task-event-filter-count" data-filter-count="completed">0</span></button>
-                </div>
-                <p id="task-event-filter-summary" class="task-event-filter-summary" role="status" aria-live="polite">等待服务端阶段事件。</p>
-                <div id="task-events" class="event-list"><div class="empty-row">等待服务端阶段事件。</div></div>
-                </div>
-                
-                  <aside class="run-flow-result-column" aria-label="分析结果与节点诊断">
-                    <div class="run-flow-result-empty" id="run-flow-result-empty">分析结果将在服务端 Run 完成并返回后显示；运行期间可在左侧查看实时阶段事件。</div>
-                    <section id="task-result-section" class="task-result-section" hidden>
-                  <div class="event-heading result-heading"><div><h3>分析结果</h3><span>读取已保存的 Run 结果</span></div><div class="task-result-actions"><button class="text-button" id="reload-run-result" type="button">重新读取结果</button><button class="text-button" id="copy-run-json" type="button">复制 JSON</button><button class="text-button" id="archive-run-report" type="button">归档到研究记录</button><button class="text-button" id="copy-task-diagnostic" type="button">复制诊断</button><button class="text-button" id="download-run-markdown" type="button">下载 Markdown</button><button class="text-button" id="download-run-json" type="button">下载 JSON</button></div></div>
-                  <p class="task-result-note" id="task-result-note">任务完成后自动读取结果。</p>
-                  <div class="task-result-metrics" id="task-result-metrics"></div>
-                  <div class="analysis-result-sections" id="task-result-structured"></div>
-                  <div class="task-result-warnings" id="task-result-warnings" hidden></div>
-                  <details class="raw-result"><summary>查看完整 Run JSON</summary><pre id="task-result-json"></pre></details>
-                </section>
-                    <details class="run-flow-event-inspector">
-                      <summary>节点详情与诊断</summary>
-                      <section class="task-event-detail" id="task-event-detail" hidden aria-live="polite">
-                  <div class="event-detail-header">
-                    <div><h3 id="task-event-detail-title">阶段详情</h3><p id="task-event-detail-message">选择一个阶段事件查看服务端详情。</p></div>
-                    <span id="task-event-detail-status" class="availability-pill is-readonly">未选择</span>
-                  </div>
-                  <div class="event-detail-grid" id="task-event-detail-fields"></div>
-                  <details class="raw-result event-raw"><summary>查看此事件的原始 JSON</summary><pre id="task-event-json"></pre></details>
-                </section>
-                
-                    </details>
-                  </aside>
-                </div>
-                <div class="task-actions"><button class="button button-secondary" id="refresh-task" type="button">立即刷新状态</button><span id="task-poll-label">未轮询</span></div>
-              </div>
-            </section>
-          </dialog>
-          <section class="panel contract-panel"><div class="panel-heading"><div><h2>运行边界</h2><p>当前服务端研究接口公开的能力</p></div></div><div class="boundary-grid"><div><span>01</span><strong>异步任务</strong><p>任务先写入 MariaDB，再由 Worker 执行。</p></div><div><span>02</span><strong>事件读取</strong><p>仅展示已持久化阶段事件，排队时列表可以为空。</p></div><div><span>03</span><strong>风险门禁</strong><p>当前分析为可解释的基线流程，不代表成熟交易策略。</p></div></div></section>
-        </section>
-
-        <section class="view feature-view" id="notifications-view" hidden aria-labelledby="notifications-title">
-          <div class="page-heading">
-            <div><p class="eyebrow">系统状态 · 通知</p><h2 id="notifications-title">通知</h2><p class="page-subtitle">集中查看分析、告警和系统通知。通知记录、已读状态与未读数必须由服务端提供。</p></div>
-            <div class="feature-status"><span class="availability-pill is-unavailable" id="notification-capability-status">通知 API 尚未接入</span></div>
-          </div>
-          <section class="panel feature-callout" role="status" aria-live="polite">
-            <span class="feature-callout-icon" aria-hidden="true">i</span>
-            <div><h2>通知收件箱暂不可用</h2><p>当前 Go 服务没有通知收件箱、未读计数或已读状态 API。页面不会生成模拟通知、虚假未读角标或伪造的发送成功记录。通知渠道配置与真实单渠道测试属于设置中心；告警投递尝试属于告警诊断。</p></div>
-          </section>
-          <section class="panel notification-toolbar" aria-label="通知筛选条件">
-            <div class="notification-toolbar-heading"><div><h2>筛选通知</h2><p>接口接入后可按来源类别、状态与关键词筛选。</p></div><button class="button button-secondary" id="refresh-notifications" type="button" disabled aria-disabled="true">刷新（待接入）</button></div>
-            <div class="notification-filter-grid">
-              <label class="field"><span>通知类别</span><select id="notification-category-filter" disabled aria-disabled="true"><option>等待通知 API</option></select></label>
-              <label class="field"><span>通知状态</span><select id="notification-status-filter" disabled aria-disabled="true"><option>等待通知 API</option></select></label>
-              <label class="field notification-search-field"><span>关键词</span><input id="notification-search" type="search" disabled aria-disabled="true" placeholder="标题、来源或诊断内容" /></label>
-            </div>
-            <p class="field-hint">筛选和刷新目前不可执行，因为没有真实通知数据源；不会以“0 条通知”冒充服务端空结果。</p>
-          </section>
-          <div class="notifications-layout">
-            <section class="panel notification-list-panel" aria-labelledby="notification-list-title">
-              <div class="panel-heading"><div><h2 id="notification-list-title">通知记录</h2><p>按服务端时间倒序；来源包含分析、告警、系统与发送失败。</p></div><span class="availability-pill is-unavailable" id="notification-list-status">尚未加载</span></div>
-              <div class="notification-state" data-notification-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在读取通知</strong><p>正在向通知 API 请求最新记录。</p></div>
-              <div class="notification-state" data-notification-state="empty" hidden><span class="notification-state-mark" aria-hidden="true">▤</span><strong>服务端没有匹配的通知</strong><p>只有收到真实 API 的空数组后，才会展示此状态。</p></div>
-              <div class="notification-state" data-notification-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>通知接口尚未提供</strong><p>这是能力不可用状态，不代表服务器通知总数为零。</p><span class="availability-pill is-unavailable">后端待接入</span></div>
-              <div class="notification-state" data-notification-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>通知读取失败</strong><p id="notification-error-message">请检查服务状态与请求诊断。</p><button class="button button-secondary" id="retry-notifications" type="button" disabled aria-disabled="true">重试（待接入）</button></div>
-              <div class="notification-record-list" id="notification-record-list" data-notification-state="loaded" hidden aria-live="polite"></div>
-            </section>
-            <aside class="panel notification-detail-panel" aria-labelledby="notification-detail-title">
-              <div class="panel-heading"><div><h2 id="notification-detail-title">通知详情</h2><p>阅读状态与详情只有服务端 API 支持后才可变更。</p></div></div>
-              <div id="notification-detail-empty" class="notification-detail-empty"><span class="notification-state-mark" aria-hidden="true">↖</span><strong>尚未选择通知</strong><p>真实记录接入后，选中一条通知即可查看详情、来源和时间。</p></div>
-              <div id="notification-detail-content" class="notification-detail-content" hidden>
-                <dl><dt>标题</dt><dd id="notification-detail-subject">—</dd><dt>来源</dt><dd id="notification-detail-source">—</dd><dt>级别</dt><dd id="notification-detail-severity">—</dd><dt>时间</dt><dd id="notification-detail-time">—</dd><dt>状态</dt><dd id="notification-detail-status">—</dd></dl>
-                <div class="notification-detail-actions"><button class="button button-secondary" type="button" disabled aria-disabled="true">标记已读（待接入）</button><button class="button button-secondary" type="button" disabled aria-disabled="true">标记未读（待接入）</button></div>
-              </div>
-              <p class="notification-detail-boundary">已读、未读及详情查看状态当前没有服务器持久化支持；不会只在浏览器里假保存。</p>
-            </aside>
-          </div>
         </section>
 
         <section class="view feature-view" id="chat-view" hidden aria-labelledby="chat-title">
@@ -826,141 +778,6 @@
           </section>
         </section>
 
-        <section class="view feature-view" id="alerts-view" hidden aria-labelledby="alerts-title">
-          <div class="page-heading">
-            <div><p class="eyebrow">系统状态 · 告警</p><h2 id="alerts-title">告警</h2><p class="page-subtitle">规则配置、规则触发历史和通知投递尝试是三类不同数据，需分别由服务端持久化并提供查询接口。</p></div>
-            <div class="feature-status"><span class="availability-pill is-unavailable" id="alert-capability-pill">服务端评估 API 待接入</span><button class="button button-primary" id="alert-new-rule" type="button">新增本地草稿</button></div>
-          </div>
-          <section class="panel feature-callout" role="status" aria-live="polite">
-            <span class="feature-callout-icon" aria-hidden="true">i</span>
-            <div><h2 id="alert-capability-title">告警规则与后台评估不可用</h2><p id="alert-capability-description">当前后端没有规则 CRUD、后台评估调度、触发记录或通知投递尝试查询 API。此页面不会假保存规则、显示模拟触发记录或虚构通知成功状态。</p></div>
-          </section>
-          <section class="feature-card-grid alert-summary-grid" aria-label="告警数据摘要">
-            <article class="panel feature-summary-card"><span class="feature-card-label">告警规则</span><strong id="alert-summary-rule-count">—</strong><p>规则持久化 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
-            <article class="panel feature-summary-card"><span class="feature-card-label">触发历史</span><strong id="alert-summary-trigger-count">—</strong><p>评估与历史 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
-            <article class="panel feature-summary-card"><span class="feature-card-label">通知投递尝试</span><strong id="alert-summary-delivery-count">—</strong><p>投递诊断 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
-          </section>
-
-          <section class="panel alert-rules-panel" aria-labelledby="alert-rules-title">
-            <div class="panel-heading"><div><h2 id="alert-rules-title">规则管理</h2><p>范围、规则类型、阈值、严重级别和启停状态都需要由真实规则 schema 定义。</p></div><span class="availability-pill is-unavailable" id="alert-rules-status-pill">规则 API 待接入</span></div>
-            <form id="alert-rule-form" class="alert-rule-form" aria-label="本地告警规则草稿">
-              <div class="alert-rule-form-grid">
-                <label class="field"><span>规则名称</span><input id="alert-rule-name" type="text" maxlength="80" required placeholder="例如：茅台价格观察" /></label>
-                <label class="field"><span>监控范围</span><select id="alert-rule-scope"><option value="symbol">单只股票</option><option value="watchlist">当前自选股（草稿范围）</option></select></label>
-                <label class="field" id="alert-rule-symbol-field"><span>股票代码</span><input id="alert-rule-symbol" type="text" maxlength="32" required placeholder="输入证券代码" /></label>
-                <label class="field"><span>规则类型</span><select id="alert-rule-type"><option value="price_above">价格高于</option><option value="price_below">价格低于</option><option value="change_above">涨跌幅高于</option><option value="change_below">涨跌幅低于</option><option value="turnover_above">换手率高于</option></select></label>
-                <label class="field"><span>阈值 / 参数</span><input id="alert-rule-threshold" type="number" min="0" step="0.01" required placeholder="输入阈值" /></label>
-                <label class="field"><span>严重级别</span><select id="alert-rule-severity"><option value="info">提示</option><option value="warning">警告</option><option value="critical">重要</option></select></label>
-                <label class="field"><span>规则状态</span><select id="alert-rule-enabled"><option value="true">草稿启用</option><option value="false">草稿停用</option></select></label>
-              </div>
-              <p class="field-hint">以上是本地规则草稿支持的条件类型，仅用于整理监控意图，不会读取行情、后台评估或触发通知。</p>
-              <div class="alert-rule-form-footer"><span class="field-hint">草稿仅保存在当前浏览器；服务端规则、评估、触发历史与通知投递仍待接入。</span><div class="alert-rule-actions"><button class="button button-secondary" id="alert-rule-test" type="button" disabled aria-disabled="true">单次评估（服务端待接入）</button><button class="button button-secondary" id="alert-rule-cancel" type="button" hidden>取消编辑</button><button class="button button-primary" id="alert-rule-submit" type="submit">保存本地草稿</button></div></div>
-            </form>
-            <div class="alert-rule-list-state" data-alert-rules-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在读取规则</strong><p>服务端规则列表由 API 提供；本地草稿单独列在下方。</p></div>
-            <div class="alert-rule-list-state" data-alert-rules-state="empty" hidden><span class="notification-state-mark" aria-hidden="true">▤</span><strong>服务端没有已保存的告警规则</strong><p>只有收到真实 API 的空列表后才能显示此状态；本地草稿不计入服务端规则。</p></div>
-            <div class="alert-rule-list-state" data-alert-rules-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则读取失败</strong><p id="alert-rules-error">请求错误与诊断等待真实 API 接入后显示。</p></div>
-            <div class="alert-rule-list-state" data-alert-rules-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>服务端规则管理 API 尚未提供</strong><p>此处服务端规则列表不可用；下方本地草稿可独立保存，但不会同步或执行。</p></div>
-            <div class="alert-rule-list" id="alert-rule-list" data-alert-rules-state="loaded" hidden></div>
-            <div class="local-alert-drafts"><div class="panel-heading"><div><h3>本地规则草稿</h3><p>仅用于记录规则意图，不执行行情监控或推送。</p></div><span class="availability-pill is-local">浏览器本地</span></div><div id="local-alert-draft-list" class="local-alert-draft-list"><p class="table-empty">尚无本地规则草稿。</p></div><p id="local-alert-draft-feedback" class="field-hint" role="status" aria-live="polite">最多保存 100 条草稿；浏览器数据清理后可能丢失。</p></div>
-          </section>
-
-          <section class="panel alert-evaluation-panel" aria-labelledby="alert-evaluation-title">
-            <div class="panel-heading"><div><h2 id="alert-evaluation-title">单次评估 / Dry Run</h2><p>triggered、not-triggered、evaluation-error、degraded 和 skipped 必须有明确含义，缺行情或过期数据不能静默当作未触发。</p></div><span class="availability-pill is-unavailable" id="alert-evaluation-status-pill">评估 API 待接入</span></div>
-            <div class="alert-evaluation-states">
-              <div class="alert-evaluation-state" data-alert-evaluation-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在评估规则</strong><p>评估结果由服务端返回。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="idle" hidden><span class="notification-state-mark" aria-hidden="true">—</span><strong>尚未执行评估</strong><p>只有支持的规则进入真实评估后才展示此状态。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="triggered" hidden><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则已触发</strong><p>触发结论与采样数据必须来自评估 API。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="not-triggered" hidden><span class="notification-state-mark" aria-hidden="true">✓</span><strong>规则未触发</strong><p>仅在服务端明确返回未触发后显示。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="evaluation-error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则评估错误</strong><p>规则执行错误不得混成“未触发”。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="degraded" hidden role="status"><span class="notification-state-mark" aria-hidden="true">!</span><strong>评估结果降级</strong><p>行情质量、缺字段或过期状态由服务端明确标注。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="skipped" hidden><span class="notification-state-mark" aria-hidden="true">–</span><strong>本次评估已跳过</strong><p>缺少必要数据时不能静默报告为未触发。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>评估请求失败</strong><p id="alert-evaluation-error">请求诊断等待真实 API 接入后显示。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="unknown" hidden><span class="notification-state-mark" aria-hidden="true">?</span><strong>评估状态未知</strong><p>服务端返回了无法识别的状态。</p></div>
-              <div class="alert-evaluation-state" data-alert-evaluation-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>规则评估 API 尚未提供</strong><p>当前没有可执行的后台评估或 dry-run 端点。</p></div>
-            </div>
-          </section>
-
-          <div class="alert-history-layout">
-            <section class="panel alert-history-panel" aria-labelledby="alert-history-title">
-              <div class="panel-heading"><div><h2 id="alert-history-title">触发历史</h2><p>按时间、股票、规则、状态筛选服务端持久化触发记录。</p></div><span class="availability-pill is-unavailable" id="alert-history-status-pill">历史 API 待接入</span></div>
-              <div class="alert-history-filters">
-                <label class="field"><span>股票代码</span><input id="alert-history-symbol" type="search" disabled aria-disabled="true" placeholder="股票代码" /></label>
-                <label class="field"><span>规则</span><select id="alert-history-rule" disabled aria-disabled="true"><option>等待规则 API</option></select></label>
-                <label class="field"><span>状态</span><select id="alert-history-status" disabled aria-disabled="true"><option>等待历史 API</option></select></label>
-                <label class="field"><span>开始日期</span><input id="alert-history-from" type="date" disabled aria-disabled="true" /></label>
-              </div>
-              <div class="alert-history-state" data-alert-history-state="loading" hidden role="status" aria-live="polite"><strong>正在读取触发历史</strong></div>
-              <div class="alert-history-state" data-alert-history-state="empty" hidden><strong>没有匹配的触发记录</strong><p>只有服务端返回真实空列表后才显示。</p></div>
-              <div class="alert-history-state" data-alert-history-state="error" hidden role="alert"><strong>触发历史读取失败</strong></div>
-              <div class="alert-history-state" data-alert-history-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>触发历史 API 尚未提供</strong><p>不代表服务器没有触发记录。</p></div>
-              <div class="alert-history-list" id="alert-history-list" data-alert-history-state="loaded" hidden></div>
-            </section>
-
-            <section class="panel alert-delivery-panel" aria-labelledby="alert-delivery-title">
-              <div class="panel-heading"><div><h2 id="alert-delivery-title">通知投递尝试</h2><p>与通知中心的收件箱记录分开。</p></div><span class="availability-pill is-unavailable" id="alert-delivery-status-pill">投递 API 待接入</span></div>
-              <div class="alert-delivery-summary"><span>渠道</span><strong>—</strong><span>结果 / 错误码</span><strong>—</strong><span>耗时 / 诊断</span><strong>—</strong></div>
-              <div class="alert-delivery-state" data-alert-delivery-state="loading" hidden role="status" aria-live="polite"><strong>正在读取投递尝试</strong></div>
-              <div class="alert-delivery-state" data-alert-delivery-state="empty" hidden><strong>没有匹配的投递尝试</strong><p>只有真实 API 返回空列表后才可展示。</p></div>
-              <div class="alert-delivery-state" data-alert-delivery-state="error" hidden role="alert"><strong>通知投递记录读取失败</strong></div>
-              <div class="alert-delivery-state" data-alert-delivery-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>通知投递尝试 API 尚未提供</strong><p>不会展示模拟的“发送成功”、错误码或耗时。</p></div>
-              <div class="alert-delivery-list" id="alert-delivery-list" data-alert-delivery-state="loaded" hidden></div>
-            </section>
-          </div>
-        </section>
-
-                <section class="view feature-view data-center-view" id="data-view" hidden aria-labelledby="data-center-title">
-          <div class="page-heading"><div><p class="eyebrow">系统状态 · 数据</p><h2 id="data-center-title">数据总览</h2><p class="page-subtitle">查看 WebUI、Root Server 及可确认的数据库/缓存依赖状态。Provider 能力声明与实时健康检查分开显示。</p></div><div class="data-center-heading-actions"><span class="availability-pill is-readonly" id="data-center-last-check">尚未检查</span><button class="button button-primary" id="data-center-check" type="button">立即检查</button></div></div>
-          <section class="panel data-center-summary-panel" aria-labelledby="data-center-summary-title"><div class="panel-heading"><div><h2 id="data-center-summary-title">本次检查摘要</h2><p>每项检查独立完成；单项失败不会中断其他检查。</p></div><span class="availability-pill is-readonly" id="data-center-summary-status">等待检查</span></div><p class="data-center-summary-message" id="data-center-summary-message" role="status" aria-live="polite">点击“立即检查”读取当前服务状态。数据库或 Redis 缺少独立证据时会显示“未知”，不会猜测故障原因。</p><div class="data-center-summary-counts"><article><small>正常</small><strong id="data-center-count-healthy">—</strong></article><article><small>异常 / 降级</small><strong id="data-center-count-failed">—</strong></article><article><small>未知 / 未检查</small><strong id="data-center-count-unknown">—</strong></article></div></section>
-          <section class="data-center-service-grid" aria-label="服务与依赖状态">
-            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">UI</span><div><h2>WebUI / Nginx</h2><p>当前页面会话状态</p></div></div><span class="availability-pill is-local" id="data-service-webui-status">页面已加载</span><p class="data-center-service-detail" id="data-service-webui-detail">点击“立即检查”确认当前页面路径可响应。</p></article>
-            
-            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">API</span><div><h2>Root Server</h2><p>统一 API 宿主与模块组合根</p></div></div><div class="data-center-check-row"><span>存活检查</span><strong id="data-service-analysis-live">尚未检查</strong></div><div class="data-center-check-row"><span>就绪检查</span><strong id="data-service-analysis-ready">尚未检查</strong></div><p class="data-center-service-detail" id="data-service-analysis-detail">检查时间与错误摘要将在检查后显示。</p></article>
-            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">DB</span><div><h2>MariaDB</h2><p>由 Root Server 就绪结果报告</p></div></div><span class="availability-pill is-readonly" id="data-service-mariadb-status">未知</span><p class="data-center-service-detail" id="data-service-mariadb-detail">没有独立状态证据时不推断数据库故障。</p></article>
-            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">KV</span><div><h2>Redis</h2><p>由 Root Server 就绪结果报告</p></div></div><span class="availability-pill is-readonly" id="data-service-redis-status">未知</span><p class="data-center-service-detail" id="data-service-redis-detail">没有独立状态证据时不推断缓存故障。</p></article>
-          </section>
-          <section class="panel data-center-providers-panel" aria-labelledby="data-center-providers-title"><div class="panel-heading"><div><h2 id="data-center-providers-title">Provider 与数据能力</h2><p>能力清单只表示配置/注册声明，不等于 Provider 当前实时可用。</p></div><span class="availability-pill is-readonly" id="data-center-provider-status">尚未读取</span></div><div class="data-center-provider-summary" id="data-center-provider-summary">登录 Owner Session 并执行检查后读取能力清单。</div><div class="data-center-provider-list" id="data-center-provider-list"><div class="empty-row">尚未检查数据源能力。</div></div><section class="data-center-hithink-card" aria-labelledby="data-center-hithink-title"><div class="panel-heading"><div><h3 id="data-center-hithink-title">同花顺 Provider</h3><p>仅展示服务端注册状态与静态能力声明；主动探测由下方独立操作触发。</p></div><span class="availability-pill is-readonly" id="data-center-hithink-status">尚未读取</span></div><p id="data-center-hithink-detail">执行数据中心检查后读取同花顺 Provider 注册信息。</p><dl><dt>启用配置</dt><dd><code>MARKET_DATA_HITHINK_ENABLED=true</code></dd><dt>API Key 环境变量</dt><dd><code>MARKET_DATA_HITHINK_API_KEY</code> 或 <code>HITHINK_FINANCE_API_KEY</code></dd></dl><p class="data-center-diagnostic-note">WebUI 不读取、不保存或回显第三方 API Key；当前没有 Provider 凭据修改及启停 API。可通过下方主动探测检查服务端已启用能力；未配置第三方凭据不作为故障判定依据。修改环境变量后需按部署方式重启服务。</p><a class="text-button" href="#data-center-diagnostics-title">查看 Provider 运行诊断</a></section><p class="data-center-diagnostic-note">能力声明不等于运行健康。下方诊断仅读取服务端已有真实业务请求形成的进程内熔断器记录，不会为了诊断而发起上游请求；服务重启后累计记录会重置。</p></section>
-          <section class="panel data-center-diagnostics-panel" aria-labelledby="data-center-diagnostics-title">
-            <div class="panel-heading"><div><h2 id="data-center-diagnostics-title">Provider 运行诊断</h2><p>只读真实业务请求形成的熔断器记录，不执行主动探测或上游测试；未观测不代表健康。</p></div><span class="availability-pill is-readonly" id="data-center-diagnostics-status">尚未读取</span></div>
-            <p class="data-center-diagnostics-summary" id="data-center-diagnostics-summary">执行数据中心检查后读取诊断记录；未观测不代表健康或故障。</p>
-            <div class="data-center-diagnostics-list" id="data-center-diagnostics-list"><div class="empty-row">尚未读取运行诊断。</div></div>
-          </section>
-          <section class="panel data-center-probe-panel" aria-labelledby="data-center-probe-title">
-            <div class="panel-heading">
-              <div><h2 id="data-center-probe-title">Provider 主动探测</h2><p>主动请求已启用 Provider，检查接口连通性、数据契约、质量、新鲜度、跨源一致性与存储状态；不修改 Provider 配置。</p></div>
-              <span class="availability-pill is-readonly" id="data-center-probe-status">尚未执行</span>
-            </div>
-            <div class="data-center-probe-controls">
-              <label class="field"><span>探测范围</span><select id="data-center-probe-scope"><option value="all">全部能力</option><option value="core">核心能力</option></select></label>
-              <label class="field"><span>单项超时（秒）</span><input id="data-center-probe-timeout" type="number" min="1" max="30" step="1" value="12" /></label>
-              <label class="field"><span>抽样市场（可选）</span><select id="data-center-probe-market"><option value="">服务端默认</option><option value="SH_MAIN">沪市主板</option><option value="SZ_MAIN">深市主板</option><option value="CHINEXT">创业板</option><option value="STAR">科创板</option><option value="BSE">北交所</option></select></label>
-              <label class="field data-center-probe-symbol-field"><span>抽样股票（可选）</span><input id="data-center-probe-symbol" type="text" maxlength="10" placeholder="六位代码.交易所" autocomplete="off" /></label>
-              <button class="button button-primary" id="data-center-probe-run" type="button">开始主动探测</button>
-            </div>
-            <fieldset class="data-center-probe-checks">
-              <legend>诊断维度</legend>
-              <label><input type="checkbox" name="data-center-probe-check" value="connectivity" checked /> 连通性</label>
-              <label><input type="checkbox" name="data-center-probe-check" value="contract" checked /> 数据契约</label>
-              <label><input type="checkbox" name="data-center-probe-check" value="quality" checked /> 数据质量</label>
-              <label><input type="checkbox" name="data-center-probe-check" value="freshness" checked /> 数据新鲜度</label>
-              <label><input type="checkbox" name="data-center-probe-check" value="cross_provider" checked /> 跨 Provider 对账</label>
-              <label><input type="checkbox" name="data-center-probe-check" value="storage" checked /> 持久化存储</label>
-            </fieldset>
-            <p class="data-center-probe-summary" id="data-center-probe-summary" role="status" aria-live="polite">需要有效 Owner Session。未配置 Provider 凭据、不支持能力、跳过项和真实失败分别展示；覆盖率只有存在可验证分母时才显示。</p>
-            <div class="data-center-probe-check-results" id="data-center-probe-check-results"><div class="empty-row">尚未执行诊断维度检查。</div></div>
-            <div class="data-center-probe-list" id="data-center-probe-list"><div class="empty-row">尚未执行主动探测。</div></div>
-            <div class="data-center-probe-history-heading">
-              <div><h3>最近探测批次</h3><p>历史记录由行情服务持久化；MariaDB 未配置或历史存储不可用时会明确提示。</p></div>
-              <div class="data-center-probe-history-actions"><span class="availability-pill is-readonly" id="data-center-probe-history-status">尚未读取</span><button class="text-button" id="data-center-probe-history-refresh" type="button">刷新历史</button></div>
-            </div>
-            <p class="data-center-probe-summary" id="data-center-probe-history-summary">执行数据中心检查或点击“刷新历史”读取最近 20 个探测批次。</p>
-            <div class="data-center-probe-history-list" id="data-center-probe-history-list"><div class="empty-row">尚未读取探测历史。</div></div>
-          </section>
-          <section class="panel source-panel" id="source-panel">
-              <div class="panel-heading"><div><h2>数据源能力</h2><p>后端注册的 Provider 与能力声明</p></div><button class="text-button" id="reload-sources" type="button">刷新 ↻</button></div>
-              <div class="source-summary"><strong id="source-count">—</strong><span>个已注册来源</span><span class="source-version" id="normalization-version">归一化版本 —</span></div>
-              <div class="source-list" id="data-source-list"><div class="empty-row">登录 Owner Session 后加载数据源列表。</div></div>
-            </section>
-        </section>
         <section class="view" id="quant-view" hidden>
           <div class="page-heading">
             <div><p class="eyebrow">策略与回测 / 06</p><h1>策略与回测</h1><p class="page-subtitle">因子、策略版本、回测配置与绩效结果是四个独立对象：策略可有多版本，一次回测只对应一个版本与一份数据口径。没有回测接口时只保留完整结构，不生成任何绩效数字。</p></div>
@@ -1099,9 +916,239 @@
             </section>
           </section>
 
-          <section class="subview-panel" id="system-panel-notifications" role="tabpanel" data-subview-panel="notifications" aria-labelledby="system-tab-notifications" hidden></section>
-          <section class="subview-panel" id="system-panel-alerts" role="tabpanel" data-subview-panel="alerts" aria-labelledby="system-tab-alerts" hidden></section>
-          <section class="subview-panel" id="system-panel-data" role="tabpanel" data-subview-panel="data" aria-labelledby="system-tab-data" hidden></section>
+          <section class="subview-panel" id="system-panel-notifications" role="tabpanel" data-subview-panel="notifications" aria-labelledby="system-tab-notifications" hidden>
+        <div id="notifications-view" class="subview-body">
+          <div class="page-heading">
+            <div><p class="eyebrow">系统状态 · 通知</p><h2 id="notifications-title">通知</h2><p class="page-subtitle">集中查看分析、告警和系统通知。通知记录、已读状态与未读数必须由服务端提供。</p></div>
+            <div class="feature-status"><span class="availability-pill is-unavailable" id="notification-capability-status">通知 API 尚未接入</span></div>
+          </div>
+          <section class="panel feature-callout" role="status" aria-live="polite">
+            <span class="feature-callout-icon" aria-hidden="true">i</span>
+            <div><h2>通知收件箱暂不可用</h2><p>当前 Go 服务没有通知收件箱、未读计数或已读状态 API。页面不会生成模拟通知、虚假未读角标或伪造的发送成功记录。通知渠道配置与真实单渠道测试属于设置中心；告警投递尝试属于告警诊断。</p></div>
+          </section>
+          <section class="panel notification-toolbar" aria-label="通知筛选条件">
+            <div class="notification-toolbar-heading"><div><h2>筛选通知</h2><p>接口接入后可按来源类别、状态与关键词筛选。</p></div><button class="button button-secondary" id="refresh-notifications" type="button" disabled aria-disabled="true">刷新（待接入）</button></div>
+            <div class="notification-filter-grid">
+              <label class="field"><span>通知类别</span><select id="notification-category-filter" disabled aria-disabled="true"><option>等待通知 API</option></select></label>
+              <label class="field"><span>通知状态</span><select id="notification-status-filter" disabled aria-disabled="true"><option>等待通知 API</option></select></label>
+              <label class="field notification-search-field"><span>关键词</span><input id="notification-search" type="search" disabled aria-disabled="true" placeholder="标题、来源或诊断内容" /></label>
+            </div>
+            <p class="field-hint">筛选和刷新目前不可执行，因为没有真实通知数据源；不会以“0 条通知”冒充服务端空结果。</p>
+          </section>
+          <div class="notifications-layout">
+            <section class="panel notification-list-panel" aria-labelledby="notification-list-title">
+              <div class="panel-heading"><div><h2 id="notification-list-title">通知记录</h2><p>按服务端时间倒序；来源包含分析、告警、系统与发送失败。</p></div><span class="availability-pill is-unavailable" id="notification-list-status">尚未加载</span></div>
+              <div class="notification-state" data-notification-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在读取通知</strong><p>正在向通知 API 请求最新记录。</p></div>
+              <div class="notification-state" data-notification-state="empty" hidden><span class="notification-state-mark" aria-hidden="true">▤</span><strong>服务端没有匹配的通知</strong><p>只有收到真实 API 的空数组后，才会展示此状态。</p></div>
+              <div class="notification-state" data-notification-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>通知接口尚未提供</strong><p>这是能力不可用状态，不代表服务器通知总数为零。</p><span class="availability-pill is-unavailable">后端待接入</span></div>
+              <div class="notification-state" data-notification-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>通知读取失败</strong><p id="notification-error-message">请检查服务状态与请求诊断。</p><button class="button button-secondary" id="retry-notifications" type="button" disabled aria-disabled="true">重试（待接入）</button></div>
+              <div class="notification-record-list" id="notification-record-list" data-notification-state="loaded" hidden aria-live="polite"></div>
+            </section>
+            <aside class="panel notification-detail-panel" aria-labelledby="notification-detail-title">
+              <div class="panel-heading"><div><h2 id="notification-detail-title">通知详情</h2><p>阅读状态与详情只有服务端 API 支持后才可变更。</p></div></div>
+              <div id="notification-detail-empty" class="notification-detail-empty"><span class="notification-state-mark" aria-hidden="true">↖</span><strong>尚未选择通知</strong><p>真实记录接入后，选中一条通知即可查看详情、来源和时间。</p></div>
+              <div id="notification-detail-content" class="notification-detail-content" hidden>
+                <dl><dt>标题</dt><dd id="notification-detail-subject">—</dd><dt>来源</dt><dd id="notification-detail-source">—</dd><dt>级别</dt><dd id="notification-detail-severity">—</dd><dt>时间</dt><dd id="notification-detail-time">—</dd><dt>状态</dt><dd id="notification-detail-status">—</dd></dl>
+                <div class="notification-detail-actions"><button class="button button-secondary" type="button" disabled aria-disabled="true">标记已读（待接入）</button><button class="button button-secondary" type="button" disabled aria-disabled="true">标记未读（待接入）</button></div>
+              </div>
+              <p class="notification-detail-boundary">已读、未读及详情查看状态当前没有服务器持久化支持；不会只在浏览器里假保存。</p>
+            </aside>
+          </div>
+        </div>
+      </section>
+          <section class="subview-panel" id="system-panel-alerts" role="tabpanel" data-subview-panel="alerts" aria-labelledby="system-tab-alerts" hidden>
+        <div id="alerts-view" class="subview-body">
+          <div class="page-heading">
+            <div><p class="eyebrow">系统状态 · 告警</p><h2 id="alerts-title">告警</h2><p class="page-subtitle">规则配置、规则触发历史和通知投递尝试是三类不同数据，需分别由服务端持久化并提供查询接口。</p></div>
+            <div class="feature-status"><span class="availability-pill is-unavailable" id="alert-capability-pill">服务端评估 API 待接入</span><button class="button button-primary" id="alert-new-rule" type="button">新增本地草稿</button></div>
+          </div>
+          <section class="panel feature-callout" role="status" aria-live="polite">
+            <span class="feature-callout-icon" aria-hidden="true">i</span>
+            <div><h2 id="alert-capability-title">告警规则与后台评估不可用</h2><p id="alert-capability-description">当前后端没有规则 CRUD、后台评估调度、触发记录或通知投递尝试查询 API。此页面不会假保存规则、显示模拟触发记录或虚构通知成功状态。</p></div>
+          </section>
+          <section class="feature-card-grid alert-summary-grid" aria-label="告警数据摘要">
+            <article class="panel feature-summary-card"><span class="feature-card-label">告警规则</span><strong id="alert-summary-rule-count">—</strong><p>规则持久化 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
+            <article class="panel feature-summary-card"><span class="feature-card-label">触发历史</span><strong id="alert-summary-trigger-count">—</strong><p>评估与历史 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
+            <article class="panel feature-summary-card"><span class="feature-card-label">通知投递尝试</span><strong id="alert-summary-delivery-count">—</strong><p>投递诊断 API 待接入</p><span class="availability-pill is-unavailable">不可用</span></article>
+          </section>
+
+          <section class="panel alert-rules-panel" aria-labelledby="alert-rules-title">
+            <div class="panel-heading"><div><h2 id="alert-rules-title">规则管理</h2><p>范围、规则类型、阈值、严重级别和启停状态都需要由真实规则 schema 定义。</p></div><span class="availability-pill is-unavailable" id="alert-rules-status-pill">规则 API 待接入</span></div>
+            <form id="alert-rule-form" class="alert-rule-form" aria-label="本地告警规则草稿">
+              <div class="alert-rule-form-grid">
+                <label class="field"><span>规则名称</span><input id="alert-rule-name" type="text" maxlength="80" required placeholder="例如：茅台价格观察" /></label>
+                <label class="field"><span>监控范围</span><select id="alert-rule-scope"><option value="symbol">单只股票</option><option value="watchlist">当前自选股（草稿范围）</option></select></label>
+                <label class="field" id="alert-rule-symbol-field"><span>股票代码</span><input id="alert-rule-symbol" type="text" maxlength="32" required placeholder="输入证券代码" /></label>
+                <label class="field"><span>规则类型</span><select id="alert-rule-type"><option value="price_above">价格高于</option><option value="price_below">价格低于</option><option value="change_above">涨跌幅高于</option><option value="change_below">涨跌幅低于</option><option value="turnover_above">换手率高于</option></select></label>
+                <label class="field"><span>阈值 / 参数</span><input id="alert-rule-threshold" type="number" min="0" step="0.01" required placeholder="输入阈值" /></label>
+                <label class="field"><span>严重级别</span><select id="alert-rule-severity"><option value="info">提示</option><option value="warning">警告</option><option value="critical">重要</option></select></label>
+                <label class="field"><span>规则状态</span><select id="alert-rule-enabled"><option value="true">草稿启用</option><option value="false">草稿停用</option></select></label>
+              </div>
+              <p class="field-hint">以上是本地规则草稿支持的条件类型，仅用于整理监控意图，不会读取行情、后台评估或触发通知。</p>
+              <div class="alert-rule-form-footer"><span class="field-hint">草稿仅保存在当前浏览器；服务端规则、评估、触发历史与通知投递仍待接入。</span><div class="alert-rule-actions"><button class="button button-secondary" id="alert-rule-test" type="button" disabled aria-disabled="true">单次评估（服务端待接入）</button><button class="button button-secondary" id="alert-rule-cancel" type="button" hidden>取消编辑</button><button class="button button-primary" id="alert-rule-submit" type="submit">保存本地草稿</button></div></div>
+            </form>
+            <div class="alert-rule-list-state" data-alert-rules-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在读取规则</strong><p>服务端规则列表由 API 提供；本地草稿单独列在下方。</p></div>
+            <div class="alert-rule-list-state" data-alert-rules-state="empty" hidden><span class="notification-state-mark" aria-hidden="true">▤</span><strong>服务端没有已保存的告警规则</strong><p>只有收到真实 API 的空列表后才能显示此状态；本地草稿不计入服务端规则。</p></div>
+            <div class="alert-rule-list-state" data-alert-rules-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则读取失败</strong><p id="alert-rules-error">请求错误与诊断等待真实 API 接入后显示。</p></div>
+            <div class="alert-rule-list-state" data-alert-rules-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>服务端规则管理 API 尚未提供</strong><p>此处服务端规则列表不可用；下方本地草稿可独立保存，但不会同步或执行。</p></div>
+            <div class="alert-rule-list" id="alert-rule-list" data-alert-rules-state="loaded" hidden></div>
+            <div class="local-alert-drafts"><div class="panel-heading"><div><h3>本地规则草稿</h3><p>仅用于记录规则意图，不执行行情监控或推送。</p></div><span class="availability-pill is-local">浏览器本地</span></div><div id="local-alert-draft-list" class="local-alert-draft-list"><p class="table-empty">尚无本地规则草稿。</p></div><p id="local-alert-draft-feedback" class="field-hint" role="status" aria-live="polite">最多保存 100 条草稿；浏览器数据清理后可能丢失。</p></div>
+          </section>
+
+          <section class="panel alert-evaluation-panel" aria-labelledby="alert-evaluation-title">
+            <div class="panel-heading"><div><h2 id="alert-evaluation-title">单次评估 / Dry Run</h2><p>triggered、not-triggered、evaluation-error、degraded 和 skipped 必须有明确含义，缺行情或过期数据不能静默当作未触发。</p></div><span class="availability-pill is-unavailable" id="alert-evaluation-status-pill">评估 API 待接入</span></div>
+            <div class="alert-evaluation-states">
+              <div class="alert-evaluation-state" data-alert-evaluation-state="loading" hidden role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">◌</span><strong>正在评估规则</strong><p>评估结果由服务端返回。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="idle" hidden><span class="notification-state-mark" aria-hidden="true">—</span><strong>尚未执行评估</strong><p>只有支持的规则进入真实评估后才展示此状态。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="triggered" hidden><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则已触发</strong><p>触发结论与采样数据必须来自评估 API。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="not-triggered" hidden><span class="notification-state-mark" aria-hidden="true">✓</span><strong>规则未触发</strong><p>仅在服务端明确返回未触发后显示。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="evaluation-error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>规则评估错误</strong><p>规则执行错误不得混成“未触发”。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="degraded" hidden role="status"><span class="notification-state-mark" aria-hidden="true">!</span><strong>评估结果降级</strong><p>行情质量、缺字段或过期状态由服务端明确标注。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="skipped" hidden><span class="notification-state-mark" aria-hidden="true">–</span><strong>本次评估已跳过</strong><p>缺少必要数据时不能静默报告为未触发。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="error" hidden role="alert"><span class="notification-state-mark" aria-hidden="true">!</span><strong>评估请求失败</strong><p id="alert-evaluation-error">请求诊断等待真实 API 接入后显示。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="unknown" hidden><span class="notification-state-mark" aria-hidden="true">?</span><strong>评估状态未知</strong><p>服务端返回了无法识别的状态。</p></div>
+              <div class="alert-evaluation-state" data-alert-evaluation-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>规则评估 API 尚未提供</strong><p>当前没有可执行的后台评估或 dry-run 端点。</p></div>
+            </div>
+          </section>
+
+          <div class="alert-history-layout">
+            <section class="panel alert-history-panel" aria-labelledby="alert-history-title">
+              <div class="panel-heading"><div><h2 id="alert-history-title">触发历史</h2><p>按时间、股票、规则、状态筛选服务端持久化触发记录。</p></div><span class="availability-pill is-unavailable" id="alert-history-status-pill">历史 API 待接入</span></div>
+              <div class="alert-history-filters">
+                <label class="field"><span>股票代码</span><input id="alert-history-symbol" type="search" disabled aria-disabled="true" placeholder="股票代码" /></label>
+                <label class="field"><span>规则</span><select id="alert-history-rule" disabled aria-disabled="true"><option>等待规则 API</option></select></label>
+                <label class="field"><span>状态</span><select id="alert-history-status" disabled aria-disabled="true"><option>等待历史 API</option></select></label>
+                <label class="field"><span>开始日期</span><input id="alert-history-from" type="date" disabled aria-disabled="true" /></label>
+              </div>
+              <div class="alert-history-state" data-alert-history-state="loading" hidden role="status" aria-live="polite"><strong>正在读取触发历史</strong></div>
+              <div class="alert-history-state" data-alert-history-state="empty" hidden><strong>没有匹配的触发记录</strong><p>只有服务端返回真实空列表后才显示。</p></div>
+              <div class="alert-history-state" data-alert-history-state="error" hidden role="alert"><strong>触发历史读取失败</strong></div>
+              <div class="alert-history-state" data-alert-history-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>触发历史 API 尚未提供</strong><p>不代表服务器没有触发记录。</p></div>
+              <div class="alert-history-list" id="alert-history-list" data-alert-history-state="loaded" hidden></div>
+            </section>
+
+            <section class="panel alert-delivery-panel" aria-labelledby="alert-delivery-title">
+              <div class="panel-heading"><div><h2 id="alert-delivery-title">通知投递尝试</h2><p>与通知中心的收件箱记录分开。</p></div><span class="availability-pill is-unavailable" id="alert-delivery-status-pill">投递 API 待接入</span></div>
+              <div class="alert-delivery-summary"><span>渠道</span><strong>—</strong><span>结果 / 错误码</span><strong>—</strong><span>耗时 / 诊断</span><strong>—</strong></div>
+              <div class="alert-delivery-state" data-alert-delivery-state="loading" hidden role="status" aria-live="polite"><strong>正在读取投递尝试</strong></div>
+              <div class="alert-delivery-state" data-alert-delivery-state="empty" hidden><strong>没有匹配的投递尝试</strong><p>只有真实 API 返回空列表后才可展示。</p></div>
+              <div class="alert-delivery-state" data-alert-delivery-state="error" hidden role="alert"><strong>通知投递记录读取失败</strong></div>
+              <div class="alert-delivery-state" data-alert-delivery-state="unavailable" role="status" aria-live="polite"><span class="notification-state-mark" aria-hidden="true">⊘</span><strong>通知投递尝试 API 尚未提供</strong><p>不会展示模拟的“发送成功”、错误码或耗时。</p></div>
+              <div class="alert-delivery-list" id="alert-delivery-list" data-alert-delivery-state="loaded" hidden></div>
+            </section>
+          </div>
+        </div>
+      </section>
+          <section class="subview-panel" id="system-panel-data" role="tabpanel" data-subview-panel="data" aria-labelledby="system-tab-data" hidden>
+        <div id="data-view" class="subview-body">
+          <div class="page-heading"><div><p class="eyebrow">系统状态 · 数据</p><h2 id="data-center-title">数据总览</h2><p class="page-subtitle">查看 WebUI、Root Server 及可确认的数据库/缓存依赖状态。Provider 能力声明与实时健康检查分开显示。</p></div><div class="data-center-heading-actions"><span class="availability-pill is-readonly" id="data-center-last-check">尚未检查</span><button class="button button-primary" id="data-center-check" type="button">立即检查</button></div></div>
+          <section class="panel data-center-summary-panel" aria-labelledby="data-center-summary-title"><div class="panel-heading"><div><h2 id="data-center-summary-title">本次检查摘要</h2><p>每项检查独立完成；单项失败不会中断其他检查。</p></div><span class="availability-pill is-readonly" id="data-center-summary-status">等待检查</span></div><p class="data-center-summary-message" id="data-center-summary-message" role="status" aria-live="polite">点击“立即检查”读取当前服务状态。数据库或 Redis 缺少独立证据时会显示“未知”，不会猜测故障原因。</p><div class="data-center-summary-counts"><article><small>正常</small><strong id="data-center-count-healthy">—</strong></article><article><small>异常 / 降级</small><strong id="data-center-count-failed">—</strong></article><article><small>未知 / 未检查</small><strong id="data-center-count-unknown">—</strong></article></div></section>
+          <section class="data-center-service-grid" aria-label="服务与依赖状态">
+            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">UI</span><div><h2>WebUI / Nginx</h2><p>当前页面会话状态</p></div></div><span class="availability-pill is-local" id="data-service-webui-status">页面已加载</span><p class="data-center-service-detail" id="data-service-webui-detail">点击“立即检查”确认当前页面路径可响应。</p></article>
+
+            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">API</span><div><h2>Root Server</h2><p>统一 API 宿主与模块组合根</p></div></div><div class="data-center-check-row"><span>存活检查</span><strong id="data-service-analysis-live">尚未检查</strong></div><div class="data-center-check-row"><span>就绪检查</span><strong id="data-service-analysis-ready">尚未检查</strong></div><p class="data-center-service-detail" id="data-service-analysis-detail">检查时间与错误摘要将在检查后显示。</p></article>
+            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">DB</span><div><h2>MariaDB</h2><p>由 Root Server 就绪结果报告</p></div></div><span class="availability-pill is-readonly" id="data-service-mariadb-status">未知</span><p class="data-center-service-detail" id="data-service-mariadb-detail">没有独立状态证据时不推断数据库故障。</p></article>
+            <article class="panel data-center-service-card"><div class="data-center-service-heading"><span class="data-center-service-icon">KV</span><div><h2>Redis</h2><p>由 Root Server 就绪结果报告</p></div></div><span class="availability-pill is-readonly" id="data-service-redis-status">未知</span><p class="data-center-service-detail" id="data-service-redis-detail">没有独立状态证据时不推断缓存故障。</p></article>
+          </section>
+          <section class="panel data-center-providers-panel" aria-labelledby="data-center-providers-title"><div class="panel-heading"><div><h2 id="data-center-providers-title">Provider 与数据能力</h2><p>能力清单只表示配置/注册声明，不等于 Provider 当前实时可用。</p></div><span class="availability-pill is-readonly" id="data-center-provider-status">尚未读取</span></div><div class="data-center-provider-summary" id="data-center-provider-summary">登录 Owner Session 并执行检查后读取能力清单。</div><div class="data-center-provider-list" id="data-center-provider-list"><div class="empty-row">尚未检查数据源能力。</div></div><section class="data-center-hithink-card" aria-labelledby="data-center-hithink-title"><div class="panel-heading"><div><h3 id="data-center-hithink-title">同花顺 Provider</h3><p>仅展示服务端注册状态与静态能力声明；主动探测由下方独立操作触发。</p></div><span class="availability-pill is-readonly" id="data-center-hithink-status">尚未读取</span></div><p id="data-center-hithink-detail">执行数据中心检查后读取同花顺 Provider 注册信息。</p><dl><dt>启用配置</dt><dd><code>MARKET_DATA_HITHINK_ENABLED=true</code></dd><dt>API Key 环境变量</dt><dd><code>MARKET_DATA_HITHINK_API_KEY</code> 或 <code>HITHINK_FINANCE_API_KEY</code></dd></dl><p class="data-center-diagnostic-note">WebUI 不读取、不保存或回显第三方 API Key；当前没有 Provider 凭据修改及启停 API。可通过下方主动探测检查服务端已启用能力；未配置第三方凭据不作为故障判定依据。修改环境变量后需按部署方式重启服务。</p><a class="text-button" href="#data-center-diagnostics-title">查看 Provider 运行诊断</a></section><p class="data-center-diagnostic-note">能力声明不等于运行健康。下方诊断仅读取服务端已有真实业务请求形成的进程内熔断器记录，不会为了诊断而发起上游请求；服务重启后累计记录会重置。</p></section>
+          <section class="panel data-center-diagnostics-panel" aria-labelledby="data-center-diagnostics-title">
+            <div class="panel-heading"><div><h2 id="data-center-diagnostics-title">Provider 运行诊断</h2><p>只读真实业务请求形成的熔断器记录，不执行主动探测或上游测试；未观测不代表健康。</p></div><span class="availability-pill is-readonly" id="data-center-diagnostics-status">尚未读取</span></div>
+            <p class="data-center-diagnostics-summary" id="data-center-diagnostics-summary">执行数据中心检查后读取诊断记录；未观测不代表健康或故障。</p>
+            <div class="data-center-diagnostics-list" id="data-center-diagnostics-list"><div class="empty-row">尚未读取运行诊断。</div></div>
+          </section>
+          <section class="panel data-center-probe-panel" aria-labelledby="data-center-probe-title">
+            <div class="panel-heading">
+              <div><h2 id="data-center-probe-title">Provider 主动探测</h2><p>主动请求已启用 Provider，检查接口连通性、数据契约、质量、新鲜度、跨源一致性与存储状态；不修改 Provider 配置。</p></div>
+              <span class="availability-pill is-readonly" id="data-center-probe-status">尚未执行</span>
+            </div>
+            <div class="data-center-probe-controls">
+              <label class="field"><span>探测范围</span><select id="data-center-probe-scope"><option value="all">全部能力</option><option value="core">核心能力</option></select></label>
+              <label class="field"><span>单项超时（秒）</span><input id="data-center-probe-timeout" type="number" min="1" max="30" step="1" value="12" /></label>
+              <label class="field"><span>抽样市场（可选）</span><select id="data-center-probe-market"><option value="">服务端默认</option><option value="SH_MAIN">沪市主板</option><option value="SZ_MAIN">深市主板</option><option value="CHINEXT">创业板</option><option value="STAR">科创板</option><option value="BSE">北交所</option></select></label>
+              <label class="field data-center-probe-symbol-field"><span>抽样股票（可选）</span><input id="data-center-probe-symbol" type="text" maxlength="10" placeholder="六位代码.交易所" autocomplete="off" /></label>
+              <button class="button button-primary" id="data-center-probe-run" type="button">开始主动探测</button>
+            </div>
+            <fieldset class="data-center-probe-checks">
+              <legend>诊断维度</legend>
+              <label><input type="checkbox" name="data-center-probe-check" value="connectivity" checked /> 连通性</label>
+              <label><input type="checkbox" name="data-center-probe-check" value="contract" checked /> 数据契约</label>
+              <label><input type="checkbox" name="data-center-probe-check" value="quality" checked /> 数据质量</label>
+              <label><input type="checkbox" name="data-center-probe-check" value="freshness" checked /> 数据新鲜度</label>
+              <label><input type="checkbox" name="data-center-probe-check" value="cross_provider" checked /> 跨 Provider 对账</label>
+              <label><input type="checkbox" name="data-center-probe-check" value="storage" checked /> 持久化存储</label>
+            </fieldset>
+            <p class="data-center-probe-summary" id="data-center-probe-summary" role="status" aria-live="polite">需要有效 Owner Session。未配置 Provider 凭据、不支持能力、跳过项和真实失败分别展示；覆盖率只有存在可验证分母时才显示。</p>
+            <div class="data-center-probe-check-results" id="data-center-probe-check-results"><div class="empty-row">尚未执行诊断维度检查。</div></div>
+            <div class="data-center-probe-list" id="data-center-probe-list"><div class="empty-row">尚未执行主动探测。</div></div>
+            <div class="data-center-probe-history-heading">
+              <div><h3>最近探测批次</h3><p>历史记录由行情服务持久化；MariaDB 未配置或历史存储不可用时会明确提示。</p></div>
+              <div class="data-center-probe-history-actions"><span class="availability-pill is-readonly" id="data-center-probe-history-status">尚未读取</span><button class="text-button" id="data-center-probe-history-refresh" type="button">刷新历史</button></div>
+            </div>
+            <p class="data-center-probe-summary" id="data-center-probe-history-summary">执行数据中心检查或点击“刷新历史”读取最近 20 个探测批次。</p>
+            <div class="data-center-probe-history-list" id="data-center-probe-history-list"><div class="empty-row">尚未读取探测历史。</div></div>
+          </section>
+          <section class="panel source-panel" id="source-panel">
+              <div class="panel-heading"><div><h2>数据源能力</h2><p>后端注册的 Provider 与能力声明</p></div><button class="text-button" id="reload-sources" type="button">刷新 ↻</button></div>
+              <div class="source-summary"><strong id="source-count">—</strong><span>个已注册来源</span><span class="source-version" id="normalization-version">归一化版本 —</span></div>
+              <div class="source-list" id="data-source-list"><div class="empty-row">登录 Owner Session 后加载数据源列表。</div></div>
+            </section>
+        </div>
+        <div id="diagnostics-view" class="subview-body">
+          <div class="page-heading">
+            <div><p class="eyebrow">系统状态 · 数据诊断</p><h2 id="diagnostics-title">数据诊断</h2><p class="page-subtitle">输入股票代码，逐个调用该标的相关的全部数据端点，显示状态、耗时、质量与错误；可另行执行 Provider 级主动探测。</p></div>
+            <div class="feature-status"><span class="availability-pill is-readonly" id="diagnostics-overall">未运行</span></div>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><h2>单只股票数据诊断</h2><p>并发调用行情、聚合快照、日线、公司概况、板块、交易状态、涨跌停规则、公告、财务、筹码、个股资金流与估值端点。</p></div></div>
+            <div class="diagnostics-toolbar">
+              <label class="field"><span>股票代码</span><input id="diagnostics-symbol" type="text" value="600519.SH" maxlength="32" autocomplete="off" spellcheck="false" placeholder="例如 600519.SH"></label>
+              <label class="field"><span>交易日</span><input id="diagnostics-date" type="date"></label>
+              <button class="button" id="run-diagnostics" type="button">运行诊断</button>
+              <small class="diagnostics-build" id="diagnostics-build"></small>
+            </div>
+            <p class="diagnostics-summary" id="diagnostics-summary">尚未运行。诊断只读取接口返回，不写入任何数据。</p>
+            <div class="diagnostics-stats" id="diagnostics-stats" hidden>
+              <article class="diagnostics-stat" data-tone="total"><span class="diagnostics-stat-value" id="diagnostics-stat-total">—</span><span class="diagnostics-stat-label">检查项</span></article>
+              <article class="diagnostics-stat" data-tone="ok"><span class="diagnostics-stat-value" id="diagnostics-stat-ok">—</span><span class="diagnostics-stat-label">通过</span></article>
+              <article class="diagnostics-stat" data-tone="degraded"><span class="diagnostics-stat-value" id="diagnostics-stat-degraded">—</span><span class="diagnostics-stat-label">降级</span></article>
+              <article class="diagnostics-stat" data-tone="failed"><span class="diagnostics-stat-value" id="diagnostics-stat-failed">—</span><span class="diagnostics-stat-label">失败</span></article>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table diagnostics-table">
+                <thead><tr><th>数据项</th><th>结果</th><th>耗时</th><th>质量</th><th>关键字段</th><th>错误 / 降级原因</th></tr></thead>
+                <tbody id="diagnostics-rows"><tr><td colspan="6">尚未运行。</td></tr></tbody>
+              </table>
+            </div>
+            <details class="diagnostics-export" id="diagnostics-export" hidden>
+              <summary>诊断结果 JSON（复制后可直接发给维护者，无需截图）</summary>
+              <div class="diagnostics-export-actions">
+                <button class="button button-secondary" id="copy-diagnostics-json" type="button">复制 JSON</button>
+                <span class="diagnostics-export-status" id="diagnostics-export-status" role="status" aria-live="polite"></span>
+              </div>
+              <textarea class="diagnostics-export-text" id="diagnostics-export-text" readonly rows="14" spellcheck="false" aria-label="诊断结果 JSON"></textarea>
+            </details>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><h2>数据源主动探测</h2><p>对该标的的行情、日线、交易状态、证券档案、估值、筹码与资金流执行 Provider 级 connectivity / contract / quality 检查；探测条目由服务端返回。</p></div></div>
+            <div class="diagnostics-toolbar">
+              <button class="button button-secondary" id="run-diagnostic-probe" type="button">运行探测</button>
+              <button class="button button-secondary" id="copy-probe-json" type="button" hidden>复制探测 JSON</button>
+              <span class="diagnostics-export-status" id="probe-export-status" role="status" aria-live="polite"></span>
+            </div>
+            <div id="diagnostics-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
+            <details class="diagnostics-market-probe" id="diagnostics-market-probe">
+              <summary>市场级能力探测（交易日历、指数、指数目录、市场广度、行业排行、涨跌停池、龙虎榜、人气榜、市场资金流，不带股票代码）</summary>
+              <p class="diagnostics-summary">市场级能力不接受股票代码过滤，服务端若收到 symbols 会返回 400；这里单独发起探测，用来判断某个数据源在“非个股”能力上是否还有可用接口。</p>
+              <div class="diagnostics-toolbar">
+                <button class="button button-secondary" id="run-market-probe" type="button">运行市场级探测</button>
+                <button class="button button-secondary" id="copy-market-probe-json" type="button" hidden>复制市场级 JSON</button>
+                <span class="diagnostics-export-status" id="market-probe-export-status" role="status" aria-live="polite"></span>
+              </div>
+              <div id="diagnostics-market-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
+            </details>
+          </section>
+        </div>
+      </section>
         </section>
 
         <section class="view" id="stock-view" hidden>
@@ -1431,66 +1478,9 @@
           </div>
         </section>
 
-<section class="view feature-view" id="diagnostics-view" hidden aria-labelledby="diagnostics-title">
-          <div class="page-heading">
-            <div><p class="eyebrow">系统状态 · 数据诊断</p><h2 id="diagnostics-title">数据诊断</h2><p class="page-subtitle">输入股票代码，逐个调用该标的相关的全部数据端点，显示状态、耗时、质量与错误；可另行执行 Provider 级主动探测。</p></div>
-            <div class="feature-status"><span class="availability-pill is-readonly" id="diagnostics-overall">未运行</span></div>
-          </div>
-          <section class="panel">
-            <div class="panel-heading"><div><h2>单只股票数据诊断</h2><p>并发调用行情、聚合快照、日线、公司概况、板块、交易状态、涨跌停规则、公告、财务、筹码、个股资金流与估值端点。</p></div></div>
-            <div class="diagnostics-toolbar">
-              <label class="field"><span>股票代码</span><input id="diagnostics-symbol" type="text" value="600519.SH" maxlength="32" autocomplete="off" spellcheck="false" placeholder="例如 600519.SH"></label>
-              <label class="field"><span>交易日</span><input id="diagnostics-date" type="date"></label>
-              <button class="button" id="run-diagnostics" type="button">运行诊断</button>
-              <small class="diagnostics-build" id="diagnostics-build"></small>
-            </div>
-            <p class="diagnostics-summary" id="diagnostics-summary">尚未运行。诊断只读取接口返回，不写入任何数据。</p>
-            <div class="diagnostics-stats" id="diagnostics-stats" hidden>
-              <article class="diagnostics-stat" data-tone="total"><span class="diagnostics-stat-value" id="diagnostics-stat-total">—</span><span class="diagnostics-stat-label">检查项</span></article>
-              <article class="diagnostics-stat" data-tone="ok"><span class="diagnostics-stat-value" id="diagnostics-stat-ok">—</span><span class="diagnostics-stat-label">通过</span></article>
-              <article class="diagnostics-stat" data-tone="degraded"><span class="diagnostics-stat-value" id="diagnostics-stat-degraded">—</span><span class="diagnostics-stat-label">降级</span></article>
-              <article class="diagnostics-stat" data-tone="failed"><span class="diagnostics-stat-value" id="diagnostics-stat-failed">—</span><span class="diagnostics-stat-label">失败</span></article>
-            </div>
-            <div class="table-scroll">
-              <table class="data-table diagnostics-table">
-                <thead><tr><th>数据项</th><th>结果</th><th>耗时</th><th>质量</th><th>关键字段</th><th>错误 / 降级原因</th></tr></thead>
-                <tbody id="diagnostics-rows"><tr><td colspan="6">尚未运行。</td></tr></tbody>
-              </table>
-            </div>
-            <details class="diagnostics-export" id="diagnostics-export" hidden>
-              <summary>诊断结果 JSON（复制后可直接发给维护者，无需截图）</summary>
-              <div class="diagnostics-export-actions">
-                <button class="button button-secondary" id="copy-diagnostics-json" type="button">复制 JSON</button>
-                <span class="diagnostics-export-status" id="diagnostics-export-status" role="status" aria-live="polite"></span>
-              </div>
-              <textarea class="diagnostics-export-text" id="diagnostics-export-text" readonly rows="14" spellcheck="false" aria-label="诊断结果 JSON"></textarea>
-            </details>
-          </section>
-          <section class="panel">
-            <div class="panel-heading"><div><h2>数据源主动探测</h2><p>对该标的的行情、日线、交易状态、证券档案、估值、筹码与资金流执行 Provider 级 connectivity / contract / quality 检查；探测条目由服务端返回。</p></div></div>
-            <div class="diagnostics-toolbar">
-              <button class="button button-secondary" id="run-diagnostic-probe" type="button">运行探测</button>
-              <button class="button button-secondary" id="copy-probe-json" type="button" hidden>复制探测 JSON</button>
-              <span class="diagnostics-export-status" id="probe-export-status" role="status" aria-live="polite"></span>
-            </div>
-            <div id="diagnostics-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
-            <details class="diagnostics-market-probe" id="diagnostics-market-probe">
-              <summary>市场级能力探测（交易日历、指数、指数目录、市场广度、行业排行、涨跌停池、龙虎榜、人气榜、市场资金流，不带股票代码）</summary>
-              <p class="diagnostics-summary">市场级能力不接受股票代码过滤，服务端若收到 symbols 会返回 400；这里单独发起探测，用来判断某个数据源在“非个股”能力上是否还有可用接口。</p>
-              <div class="diagnostics-toolbar">
-                <button class="button button-secondary" id="run-market-probe" type="button">运行市场级探测</button>
-                <button class="button button-secondary" id="copy-market-probe-json" type="button" hidden>复制市场级 JSON</button>
-                <span class="diagnostics-export-status" id="market-probe-export-status" role="status" aria-live="polite"></span>
-              </div>
-              <div id="diagnostics-market-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
-            </details>
-          </section>
-        </section>
-
 <footer class="page-footer"><span>行情研究台 · 个人研究工具</span><span>行情与分析结果仅供研究；数据质量与时点限制须独立评估。</span></footer>
       </main>
     </div>
-
 
   </body>
 </html>
