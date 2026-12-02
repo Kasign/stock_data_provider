@@ -367,7 +367,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 
 	riskStage := stagesByCode["quant.risk"]
-	riskPayloadResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *riskStage.OutputRef)
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	riskPayloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *riskStage.OutputRef)
 	if err != nil {
 		t.Fatalf("read risk Stage payload: %v", err)
 	}
@@ -437,7 +438,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 从四份真实 Stage Output 提取 result_id，复用关联规格表既有的提取器。
 	resultIDs := make(map[string]string, len(stagesByCode))
 	for code, stage := range stagesByCode {
-		resource, resourceErr := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.OutputRef)
+		resource, resourceErr := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 		if resourceErr != nil {
 			t.Fatalf("read %s Stage Output: %v", code, resourceErr)
 		}

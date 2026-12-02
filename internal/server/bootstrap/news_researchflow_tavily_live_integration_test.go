@@ -156,11 +156,12 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 			len(stage.DiagnosticRefs), stage.ReasonCodes)
 	}
 
-	payloadResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.OutputRef)
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	payloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 	if err != nil {
 		t.Fatalf("读取真实 Tavily Stage Payload 失败: %v", err)
 	}
-	qualityResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
+	qualityResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
 	if err != nil {
 		t.Fatalf("读取真实 Tavily Stage QualitySummary 失败: %v", err)
 	}

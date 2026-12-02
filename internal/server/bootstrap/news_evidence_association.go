@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 

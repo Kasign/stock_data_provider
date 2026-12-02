@@ -259,6 +259,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		}
 	}
 
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
 	startedAt := time.Now()
 	loadedRuns := make([]string, 0, len(runRefs))
 	candidateCounts := make(map[string]int, len(runRefs))
@@ -288,11 +289,11 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 					len(stage.DiagnosticRefs), stage.ReasonCodes)
 			}
 
-			payloadResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.OutputRef)
+			payloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 			if err != nil {
 				t.Fatalf("读取双 Worker Tavily Payload 失败: %v", err)
 			}
-			qualityResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
+			qualityResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
 			if err != nil {
 				t.Fatalf("读取双 Worker Tavily QualitySummary 失败: %v", err)
 			}
