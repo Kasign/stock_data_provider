@@ -50,7 +50,7 @@ func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.R
 			DiagnosticRefs:      readModelStrings(stage.DiagnosticRefs),
 			ReasonCodes:         readModelStrings(stage.ReasonCodes),
 			CreatedAt:           stage.CreatedAt.UTC(),
-			StartedAt:            readModelTimePointer(stage.StartedAt),
+			StartedAt:           readModelTimePointer(stage.StartedAt),
 			FinishedAt:          readModelTimePointer(stage.FinishedAt),
 		})
 	}
