@@ -32,8 +32,10 @@ type (
 	OutboxDispatcherConfig = application.OutboxDispatcherConfig
 	OutboxDispatchResult   = application.OutboxDispatchResult
 
-	CreateRunResult = application.CreateRunResult
-	RunReadModel    = application.RunReadModel
+	CreateRunCommand = application.CreateRunCommand
+	CreateRunResult  = application.CreateRunResult
+	CancelRunResult  = application.CancelRunResult
+	RunReadModel     = application.RunReadModel
 	RunSnapshot     = application.RunSnapshot
 	StageSnapshot   = application.StageSnapshot
 
