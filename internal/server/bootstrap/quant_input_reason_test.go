@@ -14,6 +14,14 @@ import (
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
+type quantTrendInputReasonAdapterStub struct {
+	err error
+}
+
+func (stub *quantTrendInputReasonAdapterStub) Execute(_ context.Context, _ quantstage.TrendRequest) (quantstage.TrendOutput, quantstage.TrendQualitySummary, error) {
+	return quantstage.TrendOutput{}, quantstage.TrendQualitySummary{}, stub.err
+}
+
 // 执行清单 1.5 的 Stage 层验收：Application 已经算出的唯一原因必须原样投影到
 // Stage reason code，不允许再退化成 `*_execution_failed` 这种无法区分原因的通配码。
 
@@ -68,8 +76,7 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 }
 
 func TestQuantTrendStageExecutorMapsInputInapplicableReason(t *testing.T) {
-	adapter := validQuantTrendStageAdapterStub(t)
-	adapter.err = wrappedInputInapplicable(quantapplication.ReasonInputCoverageBelowPolicy)
+	adapter := &quantTrendInputReasonAdapterStub{err: wrappedInputInapplicable(quantapplication.ReasonInputCoverageBelowPolicy)}
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:          researchflowdomain.Stage{Code: quantstage.TrendStageCode},

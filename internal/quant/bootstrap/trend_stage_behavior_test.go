@@ -15,7 +15,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-const (
+var (
 	quantTrendTestResultID    = "quant_result:sha256:" + strings.Repeat("d", 64)
 	quantTrendTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
 )
