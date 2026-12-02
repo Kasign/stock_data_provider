@@ -21,13 +21,13 @@ import (
 const quantRiskTestResultID = "quant_result:sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 
 var (
-	quantRiskTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("c", 64)
-	quantRiskTestAuthRef = "data_authorization:opaque-token"
+	quantRiskTestSnapshotRef          = "data_snapshot:sha256:" + strings.Repeat("c", 64)
+	quantRiskTestAuthRef              = "data_authorization:opaque-token"
 	quantRiskTestLimitPoolSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
-	quantRiskTestLimitPoolAuthRef = "data_authorization:limit-pool-opaque"
+	quantRiskTestLimitPoolAuthRef     = "data_authorization:limit-pool-opaque"
 	quantRiskTestOrderBookSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("d", 64)
-	quantRiskTestOrderBookAuthRef = "data_authorization:order-book-opaque-token"
-	quantRiskTestRefs = []string{
+	quantRiskTestOrderBookAuthRef     = "data_authorization:order-book-opaque-token"
+	quantRiskTestRefs                 = []string{
 		quantRiskTestSnapshotRef, quantRiskTestAuthRef,
 		quantRiskTestOrderBookSnapshotRef, quantRiskTestOrderBookAuthRef,
 		quantRiskTestLimitPoolSnapshotRef, quantRiskTestLimitPoolAuthRef,
@@ -35,7 +35,7 @@ var (
 )
 
 type quantRiskContractAdapterStub struct {
-	output quantstage.RiskOutput
+	output  quantstage.RiskOutput
 	quality quantstage.RiskQualitySummary
 }
 
@@ -51,10 +51,10 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 			Decision: risk.Decision{
 				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
 				RuleSetVersion: risk.TradabilityRuleSetVersion,
-				EvaluatedAt: "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
+				EvaluatedAt:    "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
 					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
-					SafeMessage: "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
+					SafeMessage:  "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
 					EvidenceRefs: append([]string{}, quantRiskTestRefs...),
 				}},
 				InputRefs: append([]string{}, quantRiskTestRefs...),
