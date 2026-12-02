@@ -2,21 +2,20 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
-	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
-
 func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
 	registry, err := notificationschema.NewRegistry(
 		os.DirFS("../../../doc/notification/schema"),
