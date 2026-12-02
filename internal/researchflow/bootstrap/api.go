@@ -22,13 +22,6 @@ type (
 	CreateRunService = application.CreateRunService
 	GetRunService    = application.GetRunService
 
-	OutboxMessage          = application.OutboxMessage
-	OutboxStore            = application.OutboxStore
-	OutboxPublisher        = application.OutboxPublisher
-	OutboxDispatcher       = application.OutboxDispatcher
-	OutboxDispatcherConfig = application.OutboxDispatcherConfig
-	OutboxDispatchResult   = application.OutboxDispatchResult
-
 	CreateRunCommand = application.CreateRunCommand
 	CreateRunResult  = application.CreateRunResult
 	CancelRunResult  = application.CancelRunResult
@@ -51,11 +44,3 @@ var (
 	ErrInvalidCommand             = domain.ErrInvalidCommand
 )
 
-// NewOutboxDispatcher 从公开 bootstrap 暴露 Outbox Dispatcher 构造入口。
-func NewOutboxDispatcher(
-	store OutboxStore,
-	publisher OutboxPublisher,
-	config OutboxDispatcherConfig,
-) (*OutboxDispatcher, error) {
-	return application.NewOutboxDispatcher(store, publisher, config)
-}

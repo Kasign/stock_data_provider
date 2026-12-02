@@ -53,17 +53,25 @@ func TestNewPersistenceRejectsMissingCapacity(t *testing.T) {
 func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
 		RunReader() RunReader
-		OutboxStore() application.OutboxStore
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
 		DatabaseClock() application.DatabaseClock
 		StageOutputReader() application.StageOutputAssociationReader
 	} = (*Persistence)(nil)
 }
 
+func TestPersistenceNewOutboxDispatcherRequiresPersistenceAndPublisher(t *testing.T) {
+	if _, err := (*Persistence)(nil).NewOutboxDispatcher(struct{ OutboxPublisher }{}, OutboxDispatchConfig{}); err == nil {
+		t.Fatal("nil Persistence accepted an Outbox Publisher")
+	}
+	persistence := &Persistence{}
+	if _, err := persistence.NewOutboxDispatcher(nil, OutboxDispatchConfig{}); err == nil {
+		t.Fatal("nil Outbox Publisher was accepted")
+	}
+}
+
 func TestPersistenceNilReceiverReturnsNilViews(t *testing.T) {
 	var persistence *Persistence
 	if persistence.RunReader() != nil ||
-		persistence.OutboxStore() != nil ||
 		persistence.PublishWorkflowSet(context.Background(), nil) == nil ||
 		persistence.DatabaseClock() != nil ||
 		persistence.StageOutputReader() != nil {

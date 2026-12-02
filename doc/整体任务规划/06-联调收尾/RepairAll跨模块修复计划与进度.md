@@ -1392,3 +1392,10 @@
 - Server Relay 仍通过 `Persistence.OutboxStore()`取得 Application OutboxStore，并在 Server Relay 包内创建 Application OutboxDispatcher；`OutboxMessage`、Dispatcher 配置和结果仍经 Bootstrap alias 暴露。
 - 这是 Researchflow Outbox 生命周期/重试调度实现泄漏到 Server。下一项应由 Researchflow Persistence 内部构建 Dispatcher，Server 只组合 Notification Publisher、接收最小 Dispatch Port 并管理 Relay 生命周期。
 - 本轮发现 `persistence_test.go` 的 nil receiver 测试缺少 `if`，导致 Go 语法错误；已恢复原意并保留所有断言。测试/CI 尚未运行。
+
+### 2026-12-02 AUDIT-002 Outbox 执行边界整改
+- Server 不再持有 Researchflow OutboxStore，也不再创建 Application OutboxDispatcher。
+- Researchflow Persistence 内部构建 Dispatcher；跨模块只暴露稳定 OutboxMessage DTO、Publisher Port 和 DispatchBatch Port。
+- Server Relay 保留 Notification Publisher 适配与生命周期管理；Claim/Lease/Retry/Acknowledge 继续由 Researchflow Application/Bootstrap 管理。
+- Relay 单测改为 Dispatch Port Stub；MariaDB 集成测试继续走真实 Persistence/Dispatcher。
+- 测试/CI 待执行，不标记为已验证。

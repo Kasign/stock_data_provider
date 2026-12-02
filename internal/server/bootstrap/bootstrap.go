@@ -241,7 +241,7 @@ func Run(ctx context.Context) (runErr error) {
 				return errors.New("Researchflow Notification Relay requires an execution composition")
 			}
 			researchflowRelay, relayErr := newResearchflowNotificationRelay(
-				storageResources, researchflowExecution.outboxStore,
+				storageResources, researchflowExecution.persistence,
 				processConfig.ResearchNotificationRelay, processConfig.ResearchflowCapacity,
 			)
 			if relayErr != nil {
@@ -390,18 +390,26 @@ func newResearchNotificationRelay(shared *serverresources.Resources, cfg serverc
 // used by CreateRun and Worker claims.
 func newResearchflowNotificationRelay(
 	shared *serverresources.Resources,
-	outbox researchflowbootstrap.OutboxStore,
+	persistence *researchflowbootstrap.Persistence,
 	cfg serverconfig.ResearchNotificationRelay,
 	capacity serverconfig.ResearchflowCapacity,
 ) (*serverrelay.ResearchflowNotificationRelay, error) {
-	if shared == nil || shared.DB == nil || outbox == nil || !capacity.Configured {
+	if shared == nil || shared.DB == nil || persistence == nil || !capacity.Configured {
 		return nil, errors.New("shared MariaDB resource, Researchflow persistence and explicit capacity are required")
 	}
 	receiver, err := newNotificationEventReceiver(shared, cfg)
 	if err != nil {
 		return nil, err
 	}
-	return serverrelay.NewResearchflowNotificationRelay(outbox, notificationReceiverAdapter{receiver: receiver}, serverrelay.ResearchflowNotificationConfig{
+	publisher := serverrelay.NewResearchflowNotificationPublisher(notificationReceiverAdapter{receiver: receiver})
+	dispatcher, err := persistence.NewOutboxDispatcher(publisher, researchflowbootstrap.OutboxDispatchConfig{
+		WorkerID: cfg.WorkerID, BatchSize: cfg.BatchSize, MaxConcurrency: cfg.BatchSize,
+		LeaseDuration: cfg.LeaseDuration, PublishTimeout: cfg.LeaseDuration / 2,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow Outbox dispatcher: %w", err)
+	}
+	return serverrelay.NewResearchflowNotificationRelay(dispatcher, serverrelay.ResearchflowNotificationConfig{
 		WorkerID: cfg.WorkerID, BatchSize: cfg.BatchSize,
 		PollInterval: cfg.PollInterval, LeaseDuration: cfg.LeaseDuration,
 		PublishTimeout: cfg.LeaseDuration / 2,

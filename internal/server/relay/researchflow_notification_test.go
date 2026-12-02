@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type researchflowNotificationReceiverStub struct {
@@ -22,7 +22,7 @@ func (r *researchflowNotificationReceiverStub) Receive(_ context.Context, raw []
 	return r.err
 }
 
-func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowapp.OutboxMessage {
+func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowbootstrap.OutboxMessage {
 	t.Helper()
 	var terminationReason *string
 	if reason != "" {
@@ -63,29 +63,21 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 	}
 }
 
-type emptyResearchflowOutboxStore struct {
+type emptyResearchflowOutboxDispatcher struct {
 	claimed chan struct{}
 }
 
-func (s *emptyResearchflowOutboxStore) ClaimOutbox(context.Context, string, string, int, time.Duration) ([]researchflowapp.OutboxMessage, error) {
+func (d *emptyResearchflowOutboxDispatcher) DispatchBatch(context.Context) (researchflowbootstrap.OutboxDispatchResult, error) {
 	select {
-	case s.claimed <- struct{}{}:
+	case d.claimed <- struct{}{}:
 	default:
 	}
-	return nil, nil
-}
-
-func (*emptyResearchflowOutboxStore) AcknowledgeOutbox(context.Context, string, string, uint64) (bool, error) {
-	return false, nil
-}
-
-func (*emptyResearchflowOutboxStore) RetryOutbox(context.Context, string, string, uint64, time.Time, string) (bool, error) {
-	return false, nil
+	return researchflowbootstrap.OutboxDispatchResult{}, nil
 }
 
 func TestResearchflowNotificationRelayStartStop(t *testing.T) {
-	store := &emptyResearchflowOutboxStore{claimed: make(chan struct{}, 1)}
-	relay, err := NewResearchflowNotificationRelay(store, &researchflowNotificationReceiverStub{}, ResearchflowNotificationConfig{
+	dispatcher := &emptyResearchflowOutboxDispatcher{claimed: make(chan struct{}, 1)}
+	relay, err := NewResearchflowNotificationRelay(dispatcher, ResearchflowNotificationConfig{
 		WorkerID:  "test-researchflow-notification-relay",
 		BatchSize: 1, PollInterval: 10 * time.Millisecond,
 		LeaseDuration: time.Second, PublishTimeout: 500 * time.Millisecond,
@@ -104,7 +96,7 @@ func TestResearchflowNotificationRelayStartStop(t *testing.T) {
 		t.Fatalf("Start() error = %v", err)
 	}
 	select {
-	case <-store.claimed:
+	case <-dispatcher.claimed:
 	case <-time.After(time.Second):
 		t.Fatal("Relay did not begin polling the Outbox after Start()")
 	}

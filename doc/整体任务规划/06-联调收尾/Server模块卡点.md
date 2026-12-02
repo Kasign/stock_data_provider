@@ -224,3 +224,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server Bootstrap 将 `Persistence.OutboxStore()` 传入 Server Relay；Relay 再通过 Bootstrap 暴露的 Application OutboxDispatcher 构造函数负责 Outbox 执行调度。
 - 该边界应收回 Researchflow：Server 负责 Notification Publisher 适配和生命周期注册，Researchflow Bootstrap 负责 Outbox Store、Dispatcher、Claim/Retry/Acknowledge。
 - 当前仍未整改；nil receiver 测试语法错误已修复，验证待执行。
+
+### 2026-12-02 Outbox 执行实现收回 Researchflow
+- Server Bootstrap 将 Researchflow Persistence 传给 Relay 组合，不再调用 `Persistence.OutboxStore()`。
+- Researchflow Persistence 内部构建 Application OutboxDispatcher；Server Relay 只依赖稳定 Dispatch Port 与 OutboxMessage DTO。
+- Server 仍负责 Notification EventReceiver 适配、Publisher 接入及 Relay 生命周期，不维护 Outbox Claim/Retry/Acknowledge。
+- 验证待执行。

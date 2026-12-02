@@ -31,7 +31,6 @@ type researchflowComposition struct {
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
 	runRepository      researchflowbootstrap.RunReader
-	outboxStore        researchflowbootstrap.OutboxStore
 	persistence        *researchflowbootstrap.Persistence
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	moduleCapabilities []stageport.ModuleCapabilities
@@ -146,7 +145,6 @@ func newResearchflowComposition(
 		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
 	runRepository := persistence.RunReader()
-	outboxStore := persistence.OutboxStore()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
 	stageOutputReader := persistence.StageOutputReader()
@@ -209,7 +207,7 @@ func newResearchflowComposition(
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
-		runRepository: runRepository, outboxStore: outboxStore,
+		runRepository: runRepository,
 		persistence: persistence, workflowSet: workflowSet,
 		moduleCapabilities: declarations,
 		clock: clock, ids: researchflowIDGenerator{},

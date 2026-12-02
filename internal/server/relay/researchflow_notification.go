@@ -16,7 +16,7 @@ import (
 
 	"github.com/gowebpki/jcs"
 
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type ResearchflowNotificationConfig struct {
@@ -85,7 +85,7 @@ func (e *researchflowPublishError) Error() string {
 func (e *researchflowPublishError) Unwrap() error { return e.err }
 func (e *researchflowPublishError) Code() string  { return e.code }
 
-func (p researchflowNotificationPublisher) Publish(ctx context.Context, message researchflowapp.OutboxMessage) error {
+func (p researchflowNotificationPublisher) Publish(ctx context.Context, message researchflowbootstrap.OutboxMessage) error {
 	if p.receiver == nil || ctx == nil {
 		return &researchflowPublishError{code: "notification_receive_unavailable", err: errors.New("Notification EventReceiver is not configured")}
 	}
@@ -199,7 +199,7 @@ func parseTerminalUTC(raw string) (time.Time, error) {
 }
 
 type ResearchflowNotificationRelay struct {
-	dispatcher *researchflowapp.OutboxDispatcher
+	dispatcher *researchflowbootstrap.OutboxDispatchPort
 	config     ResearchflowNotificationConfig
 	logger     *slog.Logger
 
@@ -208,14 +208,17 @@ type ResearchflowNotificationRelay struct {
 	done   chan struct{}
 }
 
+func NewResearchflowNotificationPublisher(receiver researchflowEventReceiver) researchflowbootstrap.OutboxPublisher {
+	return researchflowNotificationPublisher{receiver: receiver}
+}
+
 func NewResearchflowNotificationRelay(
-	store researchflowapp.OutboxStore,
-	receiver researchflowEventReceiver,
+	dispatcher researchflowbootstrap.OutboxDispatchPort,
 	config ResearchflowNotificationConfig,
 	logger *slog.Logger,
 ) (*ResearchflowNotificationRelay, error) {
-	if store == nil || receiver == nil {
-		return nil, errors.New("Researchflow Notification relay dependencies are required")
+	if dispatcher == nil {
+		return nil, errors.New("Researchflow Notification relay dispatcher is required")
 	}
 	if strings.TrimSpace(config.WorkerID) == "" || len(config.WorkerID) > 128 ||
 		config.BatchSize < 1 || config.BatchSize > 100 ||
@@ -223,14 +226,6 @@ func NewResearchflowNotificationRelay(
 		config.LeaseDuration < time.Second || config.LeaseDuration > 5*time.Minute ||
 		config.PublishTimeout <= 0 || config.PublishTimeout >= config.LeaseDuration {
 		return nil, errors.New("Researchflow Notification relay configuration is invalid")
-	}
-	dispatcher, err := researchflowapp.NewOutboxDispatcher(store, researchflowNotificationPublisher{receiver: receiver}, researchflowapp.OutboxDispatcherConfig{
-		WorkerID: config.WorkerID, BatchSize: config.BatchSize,
-		MaxConcurrency: config.BatchSize, LeaseDuration: config.LeaseDuration,
-		PublishTimeout: config.PublishTimeout,
-	})
-	if err != nil {
-		return nil, err
 	}
 	if logger == nil {
 		logger = slog.Default()
@@ -298,7 +293,7 @@ func (r *ResearchflowNotificationRelay) run(ctx context.Context) {
 	}
 }
 
-func (r *ResearchflowNotificationRelay) ProcessOnce(ctx context.Context) (researchflowapp.OutboxDispatchResult, error) {
+func (r *ResearchflowNotificationRelay) ProcessOnce(ctx context.Context) (researchflowbootstrap.OutboxDispatchResult, error) {
 	if r == nil || r.dispatcher == nil || ctx == nil {
 		return researchflowapp.OutboxDispatchResult{}, errors.New("Researchflow Notification relay is not configured")
 	}

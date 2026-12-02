@@ -161,3 +161,9 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `Persistence.OutboxStore()` 与 Bootstrap `Outbox*` aliases 仍让 Server Relay 直接创建/持有 Application Dispatcher。
 - Outbox Claim、Lease、Retry、Acknowledge 属于 Researchflow 执行管理；后续应收回 Researchflow Bootstrap，Server 只负责接入 Notification EventReceiver 与托管 Relay 生命周期。
 - nil receiver 测试语法错误已修复，Go test/CI 未运行。
+
+### 2026-12-02 Outbox Dispatcher 所有权收敛
+- Application OutboxStore/OutboxDispatcher 已收回 Researchflow Bootstrap 内部；Persistence 不再暴露 OutboxStore accessor。
+- `Persistence.NewOutboxDispatcher` 负责将内部 Store、Application Dispatcher 与稳定 Publisher DTO 连接起来。
+- Server 只消费 `OutboxDispatchPort` 并管理 Relay 生命周期；Outbox Claim、Lease、Retry、Acknowledge 不再由 Server 组合。
+- MariaDB 集成测试改为通过 Researchflow Persistence 构建 Dispatcher；Go test/CI 待执行。

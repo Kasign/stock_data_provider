@@ -87,13 +87,6 @@ func (p *Persistence) RunReader() RunReader {
 	return p.runs
 }
 
-func (p *Persistence) OutboxStore() application.OutboxStore {
-	if p == nil {
-		return nil
-	}
-	return p.runs
-}
-
 // PublishWorkflowSet persists the preflighted Researchflow-owned templates.
 // The concrete WorkflowTemplate and template registry remain private to Bootstrap.
 func (p *Persistence) PublishWorkflowSet(ctx context.Context, set *ModuleWorkflowSet) error {
