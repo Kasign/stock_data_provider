@@ -9,15 +9,19 @@ import (
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
+	"example.com/stock-analysis-flow/internal/platform/eventcontract"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-func testResourceLimits() ResourceLimits {
+func testPayloadSchemas() []eventcontract.PayloadSchema {\n\tschemas := researchflowbootstrap.NotificationPayloadSchemas()\n\tschemas = append(schemas, quantbootstrap.NotificationPayloadSchemas()...)\n\treturn append(schemas, researchbootstrap.NotificationPayloadSchemas()...)\n}\n\nfunc testResourceLimits() ResourceLimits {
 	return ResourceLimits{MaxEnvelopeBytes: 1 << 20, MaxPayloadBytes: 768 << 10, MaxJSONDepth: 32}
 }
 
 func newTestRegistryWithLimits(t *testing.T, limits ResourceLimits) *Registry {
 	t.Helper()
-	registry, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), limits)
+	registry, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), limits, testPayloadSchemas())
 	if err != nil {
 		t.Fatalf("create schema registry: %v", err)
 	}
@@ -201,7 +205,7 @@ func TestRegistryResourceLimitBoundaries(t *testing.T) {
 }
 
 func TestRegistryRequiresExplicitPositiveResourceLimits(t *testing.T) {
-	_, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), ResourceLimits{})
+	_, err := NewRegistry(os.DirFS("../../../doc/notification/schema"), ResourceLimits{}, testPayloadSchemas())
 	if !errors.Is(err, ErrInvalidResourceLimits) {
 		t.Fatalf("expected invalid resource limits, got %v", err)
 	}
