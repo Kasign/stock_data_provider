@@ -10,6 +10,7 @@ import (
 	"time"
 
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
@@ -146,7 +147,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		invalidPolicyResult.ProviderResult != nil {
 		t.Fatalf("Feed Stage did not fail closed for a missing resource policy: %+v", invalidPolicyResult)
 	}
-	if _, err := first.outputRegistries.Resolve(newsSearchStageOutputRegistryVersion); err == nil {
+	if _, err := first.outputRegistries.Resolve(newsmodulebootstrap.NewsSearchStageOutputRegistryVersion); err == nil {
 		t.Fatal("Feed-enabled composition retained the retired Search-only Registry version")
 	}
 	combinedRegistry, err := first.outputRegistries.Resolve(newsFeedStageOutputRegistryVersion)

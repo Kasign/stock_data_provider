@@ -1270,3 +1270,8 @@
 
 - CI Go vet 发现 Server 的 `news_feed_registry_test.go` 仍依赖已删除的 News Stage helper/常量。复核后确认它的两项断言已由 Researchflow Bootstrap 的 `TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations`、`TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry` 和 Quant Combined Registry 测试覆盖。
 - 删除该 Server 重复测试文件，不再保留第二份 News/Quant Registry 版本规则测试。
+
+
+### 2026-12-02 News Feed MariaDB 测试剩余常量引用修正
+
+- CI Go vet 继续发现 `news_feed_stage_mariadb_integration_test.go` 引用旧 helper 提供的 `newsSearchStageOutputRegistryVersion`。已改为直接引用 News Bootstrap 权威常量 `newsmodulebootstrap.NewsSearchStageOutputRegistryVersion`，不恢复旧 helper。
