@@ -8,8 +8,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 // stageOutputRegistry keeps the concrete Registry implementation private to Researchflow Bootstrap.
