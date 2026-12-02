@@ -6,15 +6,15 @@ import (
 
 // TerminalOutboxPayload is the stable Researchflow Bootstrap DTO used by the Server adapter.
 type TerminalOutboxPayload struct {
-	SourceEventRef    string
-	RunRef            string
-	Status            string
-	TerminationReason *string
-	SystemAsOf        string
-	FinishedAt        string
-	ResultSummaryRef  *string
-	TemplateRef       string
-	TemplateVersion   string
+	SourceEventRef    string  `json:"source_event_ref"`
+	RunRef            string  `json:"run_ref"`
+	Status            string  `json:"status"`
+	TerminationReason *string `json:"termination_reason"`
+	SystemAsOf        string  `json:"system_as_of"`
+	FinishedAt        string  `json:"finished_at"`
+	ResultSummaryRef  *string `json:"result_summary_ref"`
+	TemplateRef       string  `json:"template_ref"`
+	TemplateVersion   string  `json:"template_version"`
 }
 
 // ValidateTerminalOutboxMessage delegates all business validation to Researchflow Application
