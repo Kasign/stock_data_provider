@@ -1343,3 +1343,14 @@
 - 变更提交：`248df39b616975e7475ebf4f0730e00227e867af`；后续修正 Live 集成测试导入顺序，当前代码 SHA：`66a6b7aeb606c4bd22b433c2406342b4ffdfc092`。
 - 当前 SHA 的 Required checks 已通过（gofmt、模块依赖门禁、Go vet、Go test、Web 检查及 Python 契约检查）；Go test suite / Integration CI 尚未取得当前 SHA 的完整工作流结果。之前 SHA 的完整 CI 成功结果仍仅适用于 `b4ec8d0`，不能外推到当前节点。
 - ARCH-003/006 继续实施中：尚需完成当前节点的全套 CI 验收、复核全仓调用点与 Bootstrap 暴露面，并确认 Create/Get/Cancel HTTP Handler 的真实请求路径契约覆盖完整。ARCH-001/002/004/005 保持开放；AUDIT-002 继续进行。
+
+
+### 2026-12-02 ARCH-003/006 Create/Get/Cancel HTTP 请求链复核
+
+- 复核代码基线：`repair_all`，当前记录代码 SHA `66a6b7aeb606c4bd22b433c2406342b4ffdfc092`；本次仅审查，没有修改生产代码或测试代码。
+- `internal/server/bootstrap/researchflow_http.go` 已注册 POST CreateRun、GET GetRun、POST CancelRun 三条路由；CreateRun 经 `decodeOwnerJSON` 严格解码后转换为 Application Command，三条路由均通过 Application Use Case 并投影为 publicdto。
+- 现有 `researchflow_http_test.go` 只分别测试认证函数、响应投影函数和错误映射函数；未通过 `newResearchflowHTTPHandler` 构造出的真实 mux 发起 Create/Get/Cancel 请求。因此不能将现有测试描述为端点级请求链覆盖。
+- `decodeOwnerJSON` 具备 JSON Content-Type、未知字段拒绝、单一 JSON 值和非法 JSON 校验；这些约束尚未在三个真实端点上形成完整回归覆盖。
+- 下一步：补齐三条真实路由的请求/响应测试，覆盖请求解码、Owner Session 身份、Application 调用结果、响应 JSON/显式 null/空集合，以及参数错误、无权、资源不存在和状态冲突；保留现有 DTO Golden 与错误映射测试。
+- Bootstrap API 初步复核未发现当前 `RunSnapshot`、`StageSnapshot`、`RunReadModel` 等 Application 类型属于 Domain 泄漏；是否存在冗余导出仍须完成全仓消费者扫描后判断，不在本轮凭名称删除。
+- 当前 SHA 的完整 Go test suite / Integration CI 仍未取得可核验的最终结果；本轮不据 `66a6b7a` 的 Required checks 结果推定完整验收通过。ARCH-003/006 保持实施中，ARCH-001/002/004/005 保持开放。
