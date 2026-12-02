@@ -424,8 +424,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	runtimeComponent, err := newResearchflowRuntimeComponent(
 		ctx,
 		&researchflowComposition{
-			runRepository: repository,
-			clock:         runtimeClock, ids: ids,
+			// Worker Runtime must not require the authenticated OwnerStore.
+			clock: runtimeClock, ids: ids,
 			stageExecutor: composition.executor, outputRegistries: outputRegistries,
 		},
 		serverconfig.ResearchflowCapacity{
