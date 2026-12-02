@@ -141,7 +141,7 @@ func TestApplicationProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 		ResultSummaryRef: stringPointer("summary_1"),
 	})
 	stage := StageFromApplication(application.StageSnapshot{
-		StageRef: "stage_schema", RunRef: "run_schema", StageCode: "quote", Status: string(domain.StageDegraded), Version: 2,
+		SchemaVersion: "1.0.0", StageRef: "stage_schema", RunRef: "run_schema", StageCode: "quote", Status: string(domain.StageDegraded), Version: 2,
 		Required: false, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_v1", AttemptNo: 1,
 		QualitySummaryRef: stringPointer("quality_1"), DiagnosticRefs: []string{"diagnostic_1"},
 		ReasonCodes: []string{"source_partial"}, CreatedAt: now, StartedAt: &now, FinishedAt: timePointer(now.Add(time.Second)),
@@ -187,7 +187,7 @@ func TestApplicationProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 	assertDTO("ResultSummary", "result-summary-1.0.0.schema.json", ResultSummaryFromApplication(applicationRunSummaryForTest()))
 	assertDTO("Stage", "stage-1.0.0.schema.json", stage)
 	skippedStage := StageFromApplication(application.StageSnapshot{
-		StageRef: "stage_optional", RunRef: "run_schema", StageCode: "optional_news", Status: string(domain.StageSkipped), Version: 1,
+		SchemaVersion: "1.0.0", StageRef: "stage_optional", RunRef: "run_schema", StageCode: "optional_news", Status: string(domain.StageSkipped), Version: 1,
 		Required: false, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_optional_v1", ReasonCodes: []string{"not_applicable"},
 		CreatedAt: now, FinishedAt: timePointer(now),
 	})
@@ -385,7 +385,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 			TemplateVersion: "1.0.0", CreatedAt: now,
 		},
 		Stages: []application.StageSnapshot{{
-			StageRef: "stage_aggregate", RunRef: "run_aggregate", StageCode: "quant.sma20",
+			SchemaVersion: "1.0.0", StageRef: "stage_aggregate", RunRef: "run_aggregate", StageCode: "quant.sma20",
 			Status: string(domain.StageDegraded), CreatedAt: now, DependencyStageRefs: []string{},
 			DiagnosticRefs: []string{"diagnostic_1"},
 		}},
