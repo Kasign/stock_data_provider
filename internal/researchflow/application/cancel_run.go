@@ -30,11 +30,11 @@ type RunCancellationStore interface {
 }
 
 type CancelRunResult struct {
-	Run      RunSnapshot
-	Stages   []StageSnapshot
+	Run           RunSnapshot
+	Stages        []StageSnapshot
 	ResultSummary *ResultSummarySnapshot
-	Started  bool
-	Replayed bool
+	Started       bool
+	Replayed      bool
 }
 
 // CancelRunService persists cancellation intent. It does not claim that active
@@ -119,11 +119,11 @@ func (s *CancelRunService) CancelRun(ctx context.Context, runRef string) (Cancel
 
 func cancelResult(result CreateRunResult, started, replayed bool) CancelRunResult {
 	return CancelRunResult{
-		Run:      result.Run,
-		Stages:   append([]StageSnapshot(nil), result.Stages...),
+		Run:           result.Run,
+		Stages:        append([]StageSnapshot(nil), result.Stages...),
 		ResultSummary: result.ResultSummary,
-		Started:  started,
-		Replayed: replayed,
+		Started:       started,
+		Replayed:      replayed,
 	}
 }
 
