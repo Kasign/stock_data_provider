@@ -12,9 +12,9 @@ var quantRiskDecisionPayloadSchema []byte
 // NotificationPayloadSchemas returns Quant-owned event payload schemas.
 func NotificationPayloadSchemas() []eventcontract.PayloadSchema {
 	return []eventcontract.PayloadSchema{{
-		EventType: "quant.risk_decision.changed",
-		Version: "1.0.0",
+		EventType:    "quant.risk_decision.changed",
+		Version:      "1.0.0",
 		SourceModule: "quant",
-		Schema: append([]byte(nil), quantRiskDecisionPayloadSchema...),
+		Schema:       append([]byte(nil), quantRiskDecisionPayloadSchema...),
 	}}
 }

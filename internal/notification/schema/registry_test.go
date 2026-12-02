@@ -14,10 +14,10 @@ import (
 
 func testPayloadSchemas() []eventcontract.PayloadSchema {
 	return []eventcontract.PayloadSchema{{
-		EventType: "quant.risk_decision.changed",
-		Version: "1.0.0",
+		EventType:    "quant.risk_decision.changed",
+		Version:      "1.0.0",
 		SourceModule: "quant",
-		Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:quant-risk-decision:1.0.0","type":"object","required":["decision_id"],"properties":{"decision_id":{"type":"string"}}}`),
+		Schema:       []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:quant-risk-decision:1.0.0","type":"object","required":["decision_id"],"properties":{"decision_id":{"type":"string"}}}`),
 	}}
 }
 

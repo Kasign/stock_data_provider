@@ -34,7 +34,7 @@ func terminalOutboxMessageForTest(t *testing.T, status string) OutboxMessage {
 		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
 		IdempotencyKey: "idem_001", CorrelationID: "corr_001",
 		PayloadFingerprint: hex.EncodeToString(digest[:]),
-		Payload: string(raw), CreatedAt: finishedAt,
+		Payload:            string(raw), CreatedAt: finishedAt,
 	}
 }
 
@@ -62,7 +62,10 @@ func TestValidateTerminalOutboxMessageRejectsInvalidIdentityAndState(t *testing.
 		{name: "source event mismatch", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.SourceEventRef = "event_other" }},
 		{name: "nonterminal status", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.Status = "running" }},
 		{name: "missing summary", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.ResultSummaryRef = nil }},
-		{name: "unsupported termination reason", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { value := "user_cancelled"; p.TerminationReason = &value }},
+		{name: "unsupported termination reason", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) {
+			value := "user_cancelled"
+			p.TerminationReason = &value
+		}},
 		{name: "system time after finish", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.SystemAsOf = "2026-12-02T09:31:00Z" }},
 		{name: "finished time differs from outbox", mutate: func(m *OutboxMessage, p *TerminalOutboxPayload) { p.FinishedAt = "2026-12-02T09:31:00Z" }},
 	}

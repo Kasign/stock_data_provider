@@ -12,9 +12,9 @@ var researchEventLifecyclePayloadSchema []byte
 // NotificationPayloadSchemas returns Research-owned event payload schemas.
 func NotificationPayloadSchemas() []eventcontract.PayloadSchema {
 	return []eventcontract.PayloadSchema{{
-		EventType: "research.event.lifecycle_changed",
-		Version: "1.0.0",
+		EventType:    "research.event.lifecycle_changed",
+		Version:      "1.0.0",
 		SourceModule: "research",
-		Schema: append([]byte(nil), researchEventLifecyclePayloadSchema...),
+		Schema:       append([]byte(nil), researchEventLifecyclePayloadSchema...),
 	}}
 }

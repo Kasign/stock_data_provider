@@ -12,9 +12,9 @@ var researchflowTerminalPayloadSchema []byte
 // NotificationPayloadSchemas returns Researchflow-owned event payload schemas.
 func NotificationPayloadSchemas() []eventcontract.PayloadSchema {
 	return []eventcontract.PayloadSchema{{
-		EventType: "researchflow.run.terminal",
-		Version: "1.0.0",
+		EventType:    "researchflow.run.terminal",
+		Version:      "1.0.0",
 		SourceModule: "researchflow",
-		Schema: append([]byte(nil), researchflowTerminalPayloadSchema...),
+		Schema:       append([]byte(nil), researchflowTerminalPayloadSchema...),
 	}}
 }
