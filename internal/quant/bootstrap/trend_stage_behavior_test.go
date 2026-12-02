@@ -112,7 +112,7 @@ func TestQuantTrendStageExecutorPersistsOutputContract(t *testing.T) {
 	adapter := validQuantTrendStageAdapterStub(t)
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.TrendStageCode,
+			StageCode:      quantstage.TrendStageCode,
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantTrendStagePolicy(),
@@ -157,7 +157,7 @@ func TestQuantTrendStageExecutorMapsUnknownDirectionToDegraded(t *testing.T) {
 
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.TrendStageCode,
+			StageCode:      quantstage.TrendStageCode,
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantTrendStagePolicy(),
@@ -183,7 +183,7 @@ func TestQuantTrendStageExecutorRejectsWrongProviderPolicyAndParameters(t *testi
 	adapter := &quantTrendStageAdapterStub{}
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.TrendStageCode,
+			StageCode:      quantstage.TrendStageCode,
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: policy,
@@ -203,7 +203,7 @@ func TestQuantTrendStageExecutorRejectsWrongProviderPolicyAndParameters(t *testi
 	} {
 		result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 			context.Background(), stageport.StageExecutionRequest{
-				Stage:          StageCode: quantstage.TrendStageCode,
+				StageCode:      quantstage.TrendStageCode,
 				Parameters:     json.RawMessage(raw),
 				SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 				ResourcePolicy: validQuantTrendStagePolicy(),
@@ -223,7 +223,7 @@ func TestQuantTrendStageExecutorMapsDataAuthorizationDenialToNonRetryableFailure
 	adapter := &quantTrendStageAdapterStub{err: marketdataapplication.ErrDataAuthorizationDenied}
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.TrendStageCode,
+			StageCode:      quantstage.TrendStageCode,
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantTrendStagePolicy(),
