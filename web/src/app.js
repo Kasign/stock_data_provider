@@ -8,6 +8,7 @@ import { SUBVIEWS, TAB_TITLES, parseRoute, resolveSub, routeToHash } from "./she
 import { installSubviewTabs } from "./components/tabs.js";
 import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
+import { createWatchlistBulk } from "./views/watchlist/bulk.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -63,7 +64,7 @@ import { buildWatchlistListViewModel } from "./watchlist-list-view-model.js";
 import { buildWatchlistImportPreview } from "./watchlist-import-preview.js";
 import { buildWatchlistImportPreviewView } from "./watchlist-import-preview-view.js";
 import { buildWatchlistTrackingFields } from "./watchlist-tracking-view-model.js";
-import { assignWatchlistGroup, assignWatchlistGroups, createWatchlistGroup, normalizeWatchlistGroups, readWatchlistGroups, removeWatchlistGroup, DEFAULT_WATCHLIST_GROUP, WATCHLIST_GROUPS_KEY } from "./watchlist-groups.js";
+import { assignWatchlistGroup, assignWatchlistGroups, createWatchlistGroup, normalizeWatchlistGroups, readWatchlistGroups, removeWatchlistGroup, safeWatchlistGroupStorage, DEFAULT_WATCHLIST_GROUP, WATCHLIST_GROUPS_KEY } from "./watchlist-groups.js";
 import { buildRunResultFilename, buildRunResultMarkdown } from "./report.js";
 import {
   comparableMarketSymbol,
@@ -829,7 +830,7 @@ function syncWatchlistQuoteMembership(records) {
 function renderWatchlist(records, storageReadable, storageValid) {
   const root = $("#watchlist-list");
   root.replaceChildren();
-  updateWatchlistBulkControls();
+  watchlistBulk.updateControls();
   if (records === undefined) {
     const readState = safeReadWatchlistState();
     records = readState.items;
@@ -947,7 +948,7 @@ function renderWatchlist(records, storageReadable, storageValid) {
     }));
   });
   renderResearchStockList();
-  updateWatchlistBulkControls();
+  watchlistBulk.updateControls();
 }
 
 
@@ -1024,24 +1025,12 @@ function addCurrentSymbolToWatchlist() {
   }
 }
 
-function selectedWatchlistSymbols() { return [...document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]:checked")].map((input) => input.value); }
-function updateWatchlistBulkControls() {
-  const inputs = [...document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]")];
-  const count = inputs.filter((input) => input.checked).length;
-  const selectVisible = $("#watchlist-select-visible");
-  if (selectVisible) {
-    selectVisible.checked = inputs.length > 0 && count === inputs.length;
-    selectVisible.indeterminate = count > 0 && count < inputs.length;
-    selectVisible.disabled = inputs.length === 0;
-  }
-  setText("#watchlist-bulk-count", "已选择 " + count + " 只");
-  ["#watchlist-bulk-remove", "#watchlist-bulk-assign"].forEach((selector) => {
-    const button = $(selector);
-    if (button) button.disabled = count === 0;
-  });
-}
-function handleWatchlistBulkRemove() { const symbols = selectedWatchlistSymbols(); if (!symbols.length) return; const result = removeWatchlistSymbols(symbols, localStorage); if (!result.storageReadable || !result.storageValid || !result.persisted) { setWatchlistFeedback("批量移除未能确认保存；请检查浏览器存储状态，未确认写入任何部分结果。", "error"); return; } renderWatchlist(result.items, true, true); setWatchlistFeedback("已批量移除 " + result.removed.length + " 只自选股。"); }
-function handleWatchlistBulkAssign() { const symbols = selectedWatchlistSymbols(), group = $("#watchlist-bulk-group").value; if (!symbols.length) return; const result = assignWatchlistGroups(symbols, group, safeWatchlistGroupStorage()); if (!result.changed || !result.persisted) { setWatchlistFeedback("批量调整分组失败；请检查分组存储状态。", "error"); return; } renderWatchlist(); setWatchlistFeedback("已将 " + result.assignedCount + " 只股票调整至“" + group + "”。"); }
+const watchlistBulk = createWatchlistBulk({
+  doc: document,
+  setText,
+  feedback: setWatchlistFeedback,
+  render: renderWatchlist
+});
 
 function handleWatchlistAction(event) {
   const button = event.target.closest("button[data-watchlist-action]");
@@ -4548,10 +4537,6 @@ function downloadBrowserData() {
 }
 
 
-function safeWatchlistGroupStorage() {
-  try { return window.localStorage; } catch { return null; }
-}
-
 function syncWatchlistGroupControls() {
   const select = $("#watchlist-group-filter");
   if (!select) return;
@@ -5133,13 +5118,13 @@ document.querySelectorAll("[data-ma-period]").forEach((control)=>{
 $("#analyze-quote-button").addEventListener("click", startQuoteAnalysis);
 $("#add-to-watchlist-button").addEventListener("click", addCurrentSymbolToWatchlist);
 $("#watchlist-list").addEventListener("click", handleWatchlistAction);
-$("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); updateWatchlistBulkControls(); });
-$("#watchlist-bulk-remove").addEventListener("click", handleWatchlistBulkRemove);
-$("#watchlist-bulk-assign").addEventListener("click", handleWatchlistBulkAssign);
+$("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); watchlistBulk.updateControls(); });
+$("#watchlist-bulk-remove").addEventListener("click", () => watchlistBulk.removeSelected());
+$("#watchlist-bulk-assign").addEventListener("click", () => watchlistBulk.assignSelected());
 $("#watchlist-list").addEventListener("change", (event) => {
   const aliasInput = event.target.closest("input[data-watchlist-name-symbol]");
   if (aliasInput) { handleWatchlistNameChange(aliasInput); return; }
-  if (event.target.closest("[data-watchlist-select-symbol]")) { updateWatchlistBulkControls(); return; }
+  if (event.target.closest("[data-watchlist-select-symbol]")) { watchlistBulk.updateControls(); return; }
   const select = event.target.closest("select[data-watchlist-group-symbol]");
   if (!select) return;
   const result = assignWatchlistGroup(select.dataset.watchlistGroupSymbol, select.value, safeWatchlistGroupStorage());

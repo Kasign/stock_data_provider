@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
@@ -27,7 +27,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/task-event-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/task-event-node.js", import.meta.url), "utf8"),
   readFile(new URL("../src/task-result-view.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8")
+  readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -823,9 +824,10 @@ test("global typography has a readable baseline and key UI text is not undersize
   assert.match(stylesheet, /line-height:\s*1\.[456]/);
 });
 test("watchlist bulk selection keeps select-all checked and indeterminate state synchronized", () => {
-  assert.match(app, /selectVisible\.checked = inputs\.length > 0 && count === inputs\.length/);
-  assert.match(app, /selectVisible\.indeterminate = count > 0 && count < inputs\.length/);
-  assert.match(app, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?updateWatchlistBulkControls\(\)/);
+  // 批量选择逻辑已迁到 views/watchlist/bulk.js，主入口只保留渲染后的同步调用。
+  assert.match(watchlistBulkModule, /selectVisible\.checked = inputs\.length > 0 && count === inputs\.length/);
+  assert.match(watchlistBulkModule, /selectVisible\.indeterminate = count > 0 && count < inputs\.length/);
+  assert.match(app, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?watchlistBulk\.updateControls\(\)/);
 });
 
 test("recent analysis history exposes historical-only task types", () => {
