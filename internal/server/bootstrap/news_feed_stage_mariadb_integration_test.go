@@ -150,7 +150,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if _, err := first.outputRegistries.Resolve(newsmodulebootstrap.NewsSearchStageOutputRegistryVersion); err == nil {
 		t.Fatal("Feed-enabled composition retained the retired Search-only Registry version")
 	}
-	combinedRegistry, err := first.outputRegistries.Resolve(newsFeedStageOutputRegistryVersion)
+	combinedRegistry, err := first.outputRegistries.Resolve(newsmodulebootstrap.NewsFeedStageOutputRegistryVersion)
 	if err != nil {
 		t.Fatalf("combined News Output Registry is unavailable: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		t.Fatalf("Run creation cannot resolve the exact Feed registration snapshot: %+v err=%v", feedSnapshot, err)
 	}
 	for _, workflowTemplate := range first.workflowTemplates {
-		if workflowTemplate.OutputRegistryVersion != newsFeedStageOutputRegistryVersion {
+		if workflowTemplate.OutputRegistryVersion != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
 			t.Fatalf("Feed-enabled composition published mixed News Output Registry versions: %+v", workflowTemplate)
 		}
 	}
