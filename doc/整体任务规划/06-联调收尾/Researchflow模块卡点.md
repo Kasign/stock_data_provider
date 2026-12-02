@@ -177,3 +177,7 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - OwnerServicesDependencies 的 Identity/Clock/IDs 改用 Researchflow Bootstrap 自有 Port；Persistence.RunReader/DatabaseClock 也返回 Bootstrap Port。
 - API 删除未使用的具体 Application Service alias；稳定 Run/Stage/ResultSummary DTO alias 暂保留。
 - 该改动只收窄接口定义位置，不改变认证、数据库时钟、ID 生成和 Run 读取行为。
+
+### 2026-12-02 RuntimeDependencies Application Port 泄漏修正
+- RuntimeDependencies 不再在公开字段签名中使用 Application DatabaseClock/IDGenerator；改用 Researchflow Bootstrap 自有 Port。
+- Runtime 内部调用 Application Worker/Scheduler 时进行结构接口传递，不将 Application Port 类型暴露给 Server。

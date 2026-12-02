@@ -32,8 +32,8 @@ type runtimeStore interface {
 type RuntimeDependencies struct {
 	Persistence *Persistence
 	WorkflowSet *ModuleWorkflowSet
-	Clock       application.DatabaseClock
-	IDs         application.IDGenerator
+	Clock       DatabaseClock
+	IDs         IDGenerator
 	Executor    *ModuleStageExecutor
 }
 

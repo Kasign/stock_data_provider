@@ -1411,3 +1411,8 @@
 - 移除未发现消费者的 CreateRunService/GetRunService/CancelRunService 具体 Service aliases。
 - Run/Stage/ResultSummary 的稳定 Application Read DTO 和 Create/Cancel 命令结果 DTO 暂保留为 Bootstrap 的公开 Application DTO aliases；它们不是 Domain Entity/Storage 类型，后续如消费者边界继续变化再评估是否需要 DTO 映射。
 - 测试/CI 待执行。
+
+### 2026-12-02 AUDIT-002 RuntimeDependencies 基础 Port 修正
+- 复核发现 RuntimeDependencies 仍把 Clock/IDs 字段声明为 Application DatabaseClock/IDGenerator，尽管 OwnerServices 与 Persistence 已改用 Bootstrap 自有 Port。
+- 已将 RuntimeDependencies.Clock/IDs 改为 Bootstrap 自有 DatabaseClock/IDGenerator；Researchflow Bootstrap 内部仍将这些结构兼容接口传入 Application Worker/Scheduler/Finalizer。
+- Server 不再通过 RuntimeDependencies 签名间接依赖 Application Port 包。测试/CI 待执行。
