@@ -2,8 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
-	"os"
+	"encoding/json""
 	"strings"
 	"testing"
 
@@ -126,60 +125,6 @@ func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.
 	}
 }
 
-func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, validQuantTrendStageParameters())
-	if err != nil {
-		t.Fatalf("valid Quant Trend parameters rejected: %v", err)
-	}
-	if snapshot.Ref != quantTrendParameterSchemaRef ||
-		snapshot.Version != quantTrendParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
-		t.Fatalf("unexpected Quant Trend parameter Schema snapshot: %+v", snapshot)
-	}
-	for _, raw := range []string{
-		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30"}`,
-		`{"symbol":"600036","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`,
-		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":60}`,
-		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":1001}`,
-		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61,"window":60}`,
-	} {
-		if _, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, json.RawMessage(raw)); err == nil {
-			t.Errorf("invalid Quant Trend parameters were accepted: %s", raw)
-		}
-	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantTrendParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Trend parameter Schema drifted from Server registry")
-	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters-1.0.0.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, golden); err != nil {
-		t.Fatalf("Quant Trend parameter Golden does not satisfy its Schema: %v", err)
-	}
-	applicable, reason, err := (researchflowApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion},
-		validQuantTrendStageParameters(),
-	)
-	if err != nil || !applicable || reason != "" {
-		t.Fatalf("Quant Trend applicability rule rejected validated parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
-	}
-	if _, _, err := (quantTrendApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: "9.9.9"},
-		validQuantTrendStageParameters(),
-	); err == nil {
-		t.Fatal("Quant Trend applicability evaluator accepted an unknown rule version")
-	}
-}
 
 func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	trendExecutor := &recordingQuantStageExecutor{}

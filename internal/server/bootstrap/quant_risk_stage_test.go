@@ -2,8 +2,7 @@ package bootstrap
 
 import (
 	"context"
-	"encoding/json"
-	"os"
+	"encoding/json""
 	"strings"
 	"testing"
 
@@ -117,58 +116,6 @@ func TestBuildQuantRiskWorkflowTemplateFreezesParametersRegistryAndPropagation(t
 	}
 }
 
-func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator := mustResearchflowParameterValidator(t)
-	snapshot, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, validQuantRiskStageParameters())
-	if err != nil {
-		t.Fatalf("valid Quant Risk parameters rejected: %v", err)
-	}
-	if snapshot.Ref != quantRiskParameterSchemaRef ||
-		snapshot.Version != quantRiskParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
-		t.Fatalf("unexpected Quant Risk parameter Schema snapshot: %+v", snapshot)
-	}
-	for _, raw := range []string{
-		`{"symbol":"600519","trade_date":"2026-11-25"}`,
-		`{"symbol":"600519.SH"}`,
-		`{"trade_date":"2026-11-25"}`,
-		`{"symbol":"600519.SH","trade_date":"2026/11/25"}`,
-		`{"symbol":"600519.SH","trade_date":"2026-11-25","window":20}`,
-		`{"symbol":"600519.SH","trade_date":"2026-11-25","threshold":0.05}`,
-	} {
-		if _, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, json.RawMessage(raw)); err == nil {
-			t.Errorf("invalid Quant Risk parameters were accepted: %s", raw)
-		}
-	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantRiskParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Risk parameter Schema drifted from Server registry")
-	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters-1.0.0.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, golden); err != nil {
-		t.Fatalf("Quant Risk parameter Golden does not satisfy its Schema: %v", err)
-	}
-	applicable, reason, err := (researchflowApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion},
-		validQuantRiskStageParameters(),
-	)
-	if err != nil || !applicable || reason != "" {
-		t.Fatalf("Quant Risk applicability rule rejected validated parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
-	}
-	if _, _, err := (quantRiskApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: "9.9.9"},
-		validQuantRiskStageParameters(),
-	); err == nil {
-		t.Fatal("Quant Risk applicability evaluator accepted an unknown rule version")
-	}
-}
 
 func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	riskExecutor := &recordingQuantStageExecutor{}

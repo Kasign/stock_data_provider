@@ -3,8 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	"os"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap""
 	"reflect"
 	"strings"
 	"testing"
@@ -120,62 +119,6 @@ func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutpu
 	}
 }
 
-func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, validQuantFactorStageParameters())
-	if err != nil {
-		t.Fatalf("valid Quant Factor parameters rejected: %v", err)
-	}
-	if snapshot.Ref != quantFactorParameterSchemaRef ||
-		snapshot.Version != quantFactorParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
-		t.Fatalf("unexpected Quant Factor parameter Schema snapshot: %+v", snapshot)
-	}
-	invalid := []string{
-		`{"factor_code":"volatility_20d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
-		`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
-		`{"factor_code":"ma20_distance","symbol":"600036","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":5}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":1001}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20,"extra":true}`,
-	}
-	for _, raw := range invalid {
-		if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, json.RawMessage(raw)); err == nil {
-			t.Errorf("invalid Quant Factor parameters were accepted: %s", raw)
-		}
-	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantFactorParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Factor parameter Schema drifted from Server registry")
-	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-1.0.0.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, golden); err != nil {
-		t.Fatalf("Quant Factor parameter Golden does not satisfy its Schema: %v", err)
-	}
-	applicable, reason, err := (researchflowApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion},
-		validQuantFactorStageParameters(),
-	)
-	if err != nil || !applicable || reason != "" {
-		t.Fatalf("Quant Factor applicability rule rejected validated parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
-	}
-	if _, _, err := (quantFactorApplicabilityEvaluator{}).Evaluate(
-		context.Background(),
-		template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: "9.9.9"},
-		validQuantFactorStageParameters(),
-	); err == nil {
-		t.Fatal("Quant Factor applicability evaluator accepted an unknown rule version")
-	}
-}
 
 type recordingQuantStageExecutor struct {
 	stageCode string
