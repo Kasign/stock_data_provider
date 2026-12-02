@@ -78,7 +78,7 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 			SchemaVersion: "1.0.0", StageRef: "stage_01", RunRef: "run_01",
 			StageCode: "quote_snapshot", Status: application.StageStatusReady, Version: 1,
 			Required: true, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_default_v1",
-			DiagnosticRefs: []string{}, ReasonCodes: [], CreatedAt: now,
+			DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: now,
 		}},
 		ResultSummary: &application.ResultSummarySnapshot{
 			StageOutcomes: map[string]string{"quote_snapshot": "failed"},
