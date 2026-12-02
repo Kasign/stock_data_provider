@@ -1324,13 +1324,13 @@
 - 增加 WorkflowSet 模板摘要与内部模板身份字段一致性测试；模板内容仍只由 Researchflow Bootstrap 持有。
 
 
-### 2026-12-02 ARCH-003/006 Application Read Model 生产链迁移
+### 2026-12-02 ARCH-003/006 Application Read Model 收敛验收
 
-- 本轮起始代码基线：`ed27bd4577926a60b4f913959da081f37b76da23`；当前代码提交链仍在 `repair_all`，未切换分支、未合并、未 rebase、未强推或重置历史。
-- Application：CreateRun/Create Get/Cancel 的跨层结果已切换为 RunSnapshot、StageSnapshot、ResultSummarySnapshot；状态使用字符串；CreateRun 输入使用 Application CreateRunCommand。
-- Storage：CreateRunAtomic、FindIdempotentRun、GetRun 的对外 Repository 结果由 Storage Adapter 内部从 Domain 映射为 Application Read Model；另保留仅供 Researchflow 内部 Scheduler、Stage Output/RunResult 领域流程使用的 DomainRunReader，不经 Bootstrap 暴露给 Server。
-- Server：Create/Get/Cancel Handler 统一将 Application 结果组装为 RunReadModel，再由 publicdto 投影 HTTP DTO；Quant Result 与 News Evidence 关联适配器改为消费 Application StageSnapshot。
-- Bootstrap：删除 Run、Stage、RunStatus、StageStatus、ResultSummary、CreateRunCommand 等 Domain alias；Server 当前不再通过 Bootstrap 消费这些 Domain 类型。
-- 测试：新增/迁移 Application Command、Read Model、Storage 映射、Get/Cancel、内部 Domain Reader 与 HTTP DTO 测试。仍需补足实际 Handler Create/Get/Cancel JSON 与 Schema/Golden 的字节级等价性验证，并检查错误行为。
-- CI：本轮多次 CI 已暴露并修复接口迁移导致的调用方、测试和格式问题；当前最新代码 SHA 的 Required checks、Go test suite、Integration CI 尚未全部取得最终结论，状态不得标记为已验证。
-- ARCH-003/006 仍为实施中；AUDIT-002 继续进行；ARCH-001/002/004/005 保持开放。
+- 本轮代码基线从 `c9f1e50b343e86e34a0baefde9e32f32f21cd5ae` 开始；当前已验收代码 SHA：`b4ec8d0ca5b9f3c2409979206b468cda5df2007c`，始终在 `repair_all` 分支操作，未切换分支、合并、rebase、强推或重置历史。
+- Application：新增自有 CreateRunCommand、RunReadModel、RunSnapshot、StageSnapshot、ResultSummarySnapshot；Create/Get/Cancel 对外结果不再返回 Domain Run/Stage。
+- Storage：CreateRunAtomic、FindIdempotentRun、GetRun 的对外 Repository 结果由 Researchflow Storage 内部映射；Scheduler、StageOutput、RunResult 等领域内部用例通过 DomainRunReader 读取 Domain 聚合，该端口未从 Bootstrap 暴露给 Server。
+- Server/Bootstrap：Create/Get/Cancel Handler 和 Quant/News Result Association 改用 Application Read Model；Bootstrap 的 Domain Run/Stage/Status/ResultSummary/CreateRunCommand alias 已删除。
+- publicdto：删除 RunAggregateFromDomain、RunFromDomain、StageFromDomain、ResultSummaryFromDomain；Run/Stage/ResultSummary HTTP 投影只接受 Application Read Model。`AttemptFromDomain` 仍保留，仅用于 Attempt DTO，不参与 Create/Get/Cancel Run 聚合响应。
+- 契约测试：Application 投影与冻结 Run/Stage/ResultSummary Golden 做 JSON 语义对照；覆盖显式 null、空数组、UTC 时间、集合复制隔离、HTTP 响应字段边界，以及未认证/无权/参数错误/幂等冲突/状态冲突/资源不存在的 HTTP 错误码映射。
+- CI：验收代码 SHA `b4ec8d0ca5b9f3c2409979206b468cda5df2007c` 的 Required checks、Go test suite、Integration CI 均为 success；包含 Go Race/Vet、Researchflow 模块测试、MariaDB/Redis 生命周期、Worker Bootstrap、Quant Research L3、WebUI 测试和镜像构建。
+- 未关闭事项：Application 中仍保留 Domain 命令转换的内部实现入口；需继续确认其导出面是否可收紧，并完成最后的跨模块消费者复核。因此 ARCH-003/006 保持实施中，不提前关闭；AUDIT-002 继续进行；ARCH-001/002/004/005 保持开放。

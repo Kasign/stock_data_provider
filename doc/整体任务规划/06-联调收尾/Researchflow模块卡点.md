@@ -119,10 +119,12 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Quant 通用 Dispatcher 路由测试已归 Researchflow Execution；Server 仅保留跨模块 Result Association 断言。
 
 
-## ARCH-003/006 Application Read Model 迁移（2026-12-02）
+## ARCH-003/006 Application Read Model 迁移验收（2026-12-02）
 
-- CreateRun 输入已采用 Application CreateRunCommand；Create/Get/Cancel 对外结果采用 Application Run/Stage/ResultSummary Snapshot。
-- Storage 对外 Repository 结果在 Researchflow 内部映射；内部 Scheduler、StageOutput Reader、GetRunResult 通过 DomainRunReader 保留 Domain 规则能力，不跨 Bootstrap 泄漏给 Server。
-- Server HTTP Handler、Quant Result Association、News Evidence Association 已改用 Application Read Model；Bootstrap Domain Run/Stage/Status/ResultSummary alias 已删除。
-- 当前未关闭条件：实际 Create/Get/Cancel HTTP JSON 与 Schema/Golden 字节级等价性、错误行为等价性、旧 Domain publicdto mapper 无消费者证明、完整 CI。
-- 状态：实施中，未标记已验证。
+- Application CreateRunCommand、Run/Stage/ResultSummary Snapshot 已成为 Create/Get/Cancel 的跨层契约。
+- Storage Repository 在 Researchflow 内部映射 Domain→Application Read Model；内部 Scheduler、StageOutput Reader、GetRunResult 使用不对 Server 暴露的 DomainRunReader。
+- Server HTTP Handler、Quant Result Association、News Evidence Association 已切换为 Application Read Model；Bootstrap Domain Run/Stage/Status/ResultSummary/CreateRunCommand alias 已删除。
+- publicdto 的 Domain Run/Stage/ResultSummary 投影函数已删除；Run 聚合响应只从 Application Read Model 生成。
+- 已增加冻结 Golden JSON 对照、HTTP 显式 null/空数组/UTC/字段边界和关键 HTTP 错误映射测试。
+- 验收代码 SHA：`b4ec8d0ca5b9f3c2409979206b468cda5df2007c`；Required checks、Go test suite、Integration CI 全部通过。
+- 剩余：收紧 Application 内部 Domain 命令适配入口导出面，并完成最终消费者复核。ARCH-003/006 仍实施中，未关闭。
