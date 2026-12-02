@@ -32,6 +32,7 @@ type RunCancellationStore interface {
 type CancelRunResult struct {
 	Run      RunSnapshot
 	Stages   []StageSnapshot
+	ResultSummary *ResultSummarySnapshot
 	Started  bool
 	Replayed bool
 }
@@ -120,6 +121,7 @@ func cancelResult(result CreateRunResult, started, replayed bool) CancelRunResul
 	return CancelRunResult{
 		Run:      result.Run,
 		Stages:   append([]StageSnapshot(nil), result.Stages...),
+		ResultSummary: result.ResultSummary,
 		Started:  started,
 		Replayed: replayed,
 	}
