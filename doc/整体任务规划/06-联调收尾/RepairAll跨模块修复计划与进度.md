@@ -47,7 +47,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；CONTRACT-001 已实施 Notification Payload Schema Owner 收敛；跨模块 Golden 测试已归 Server 组合根，Go/Vet/Race/CI 正在验收；剩余稳定 Application DTO alias/导出辅助函数消费者矩阵及完整验证仍待完成；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；CONTRACT-001 已实施 Notification Payload Schema Owner 收敛；跨模块 Golden 测试已归 Server 组合根；`2f57a6d` 的 CI 暴露 3 项测试/编译问题，已在 `17270f6`、`594e8d1`、`7b7128a` 修复，修复后新 SHA 的 CI 待验收；剩余稳定 Application DTO alias/导出辅助函数消费者矩阵及完整验证仍待完成；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1445,3 +1445,10 @@
 - Researchflow、Quant、Research 分别在自身 Bootstrap 中内嵌并发布 Schema Descriptor；Server Root 聚合注入，不实现业务 Payload 定义。
 - 旧 Notification 目录下的三份业务 Schema 副本已删除；Envelope Schema 继续由 Notification 持有。
 - 本轮实现与测试代码基线：`74a115ee3705397ac780b802c479093315e16219`；文档与各模块状态已同步。Notification 单测不导入业务模块，Server Bootstrap 负责验证三个生产模块的全部 6 份 Golden 事件。Required checks/Go test suite/Integration CI 正在执行，待结果完成后再关闭 CONTRACT-001。
+
+
+## 2026-12-02 CI 失败修复与复验
+
+- `2f57a6d` 对应 Required checks 失败：`go vet` 报告 Relay 测试旧 DTO 类型引用、News Search MariaDB 集成测试 `runRefs` 未定义；Researchflow 模块测试报告 Bootstrap 终态 DTO 使用 Go 默认字段名，无法通过 Application 严格 JSON 解码。
+- 已按契约修复：Bootstrap DTO 增加 `source_event_ref` 等 snake_case JSON tags；Relay 测试只使用 Researchflow Bootstrap 公共 DTO；集成测试构造完整 RunRef 集合，覆盖当前测试创建的 9 个 Outbox 终态 Run。
+- 修复提交：`17270f6`、`594e8d1`、`7b7128a`。当前状态为修复已提交、复验待新 SHA CI；没有将 `2f57a6d` 的失败标为通过。
