@@ -188,6 +188,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 当前所有新改动均未执行 Go test/Vet/Race/CI，状态为待验收。
 
 ### 2026-12-02 Terminal Outbox Payload 规则归还 Researchflow
-- Researchflow Bootstrap 新增 TerminalOutboxPayload 和 ValidateTerminalOutboxMessage，拥有终态事件字段、Run/Outbox 身份绑定、终态状态、取消/Deadline 原因、SummaryRef 和时间一致性校验。
+- Researchflow Application 新增 ValidateTerminalOutboxMessage，拥有终态事件字段、Run/Outbox 身份绑定、终态状态、取消/Deadline 原因、SummaryRef 和时间一致性校验；Bootstrap 只提供稳定 DTO 映射。
 - Server Relay 只消费已验证 Payload，并使用 Notification Domain EventEnvelope 生成通用事件封套。
 - Notification Payload Schema Registry 所有权仍待调整。
+
+### 2026-12-02 Terminal Payload 校验归属层级
+- TerminalOutboxPayload 规则实现位于 Researchflow Application；Bootstrap 的 ValidateTerminalOutboxMessage 只做跨模块 DTO 映射。
+- Application 测试覆盖终态状态、身份绑定、SummaryRef、终止原因、时间关系、原始 Payload Fingerprint、未知字段与篡改。

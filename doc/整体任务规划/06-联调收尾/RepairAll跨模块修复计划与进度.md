@@ -1428,8 +1428,12 @@
 - Researchflow Outbox 原始 Payload SHA-256 完整性检查和 Researchflow 终态 Payload 业务校验仍留待下一子项迁回 Researchflow Owner；Notification Payload Schema Owner 仍待整改。测试/CI 未运行。
 
 ### 2026-12-02 P1-03 Researchflow Terminal Payload Owner 收敛
-- Researchflow Bootstrap 新增 TerminalOutboxPayload 与 ValidateTerminalOutboxMessage，集中校验 Outbox 原始 Payload SHA-256、Run/SourceEvent 引用一致性、终态 Status、TerminationReason、ResultSummaryRef、SystemAsOf/FinishedAt 和 Outbox CreatedAt 关系。
+- Researchflow Application 新增 ValidateTerminalOutboxMessage，负责 Outbox 原始 Payload SHA-256、Run/SourceEvent 引用一致性、终态 Status、TerminationReason、ResultSummaryRef、SystemAsOf/FinishedAt 和 Outbox CreatedAt 业务校验；Bootstrap 只映射稳定 TerminalOutboxPayload DTO。
 - Server Relay 不再定义 Researchflow Terminal Payload DTO，也不再持有上述 Researchflow 业务规则；Relay 只调用 Researchflow 校验契约，再将已校验 Payload 交给 Notification Domain Envelope。
 - 新增 Bootstrap 单元测试覆盖四种终态、身份不一致、非法状态、缺失 Summary、不支持的终止原因、时间关系、Payload 篡改和未知字段。
 - Notification Payload Schema Owner 仍未收敛：Notification Registry 继续静态维护 Researchflow/Quant/Research 的 Payload Schema 文件和 sourceModule 清单，后续需要改为生产模块提供 Schema Descriptor，Notification 只负责注册/校验。
 - 测试/CI 待执行。
+
+### 2026-12-02 Terminal Payload 业务规则层级校正
+- 终态 Outbox Payload 业务校验实际由 Researchflow Application 实现；Bootstrap 只负责公开 DTO 与 Application DTO 的映射，不在组合层实现业务规则。
+- Server Relay 通过 Bootstrap ValidateTerminalOutboxMessage 调用 Application 校验；测试分为 Application 规则测试与 Bootstrap DTO 映射测试。
