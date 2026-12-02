@@ -235,8 +235,9 @@ func (r *MySQLRunRepository) CreateRunAtomic(
 	if err := tx.Commit(); err != nil {
 		return application.CreateRunResult{}, fmt.Errorf("commit Researchflow create-run transaction: %w", err)
 	}
+	mapped := runReadModelFromDomain(record.Run, record.Stages)
 	return application.CreateRunResult{
-		Run: record.Run, Stages: append([]domain.Stage(nil), record.Stages...),
+		Run: mapped.Run, Stages: mapped.Stages, ResultSummary: mapped.ResultSummary,
 	}, nil
 }
 
@@ -695,7 +696,10 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 		order[stage.Definition.Code] = index
 	}
 	sortResearchflowStages(stages, order)
-	return application.CreateRunResult{Run: run, Stages: stages}, nil
+	mapped := runReadModelFromDomain(run, stages)
+	return application.CreateRunResult{
+		Run: mapped.Run, Stages: mapped.Stages, ResultSummary: mapped.ResultSummary,
+	}, nil
 }
 
 // loadResultSummary restores the immutable summary referenced by a terminal Run.
