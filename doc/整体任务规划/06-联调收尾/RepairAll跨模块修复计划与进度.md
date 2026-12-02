@@ -1299,3 +1299,10 @@
 - 已将 `ModuleOutputRegistries`、`BuildModuleOutputRegistries`、`ForStage`、`Registries` 收为 Bootstrap 包内私有实现；具体类型别名改为私有 `stageOutputRegistry`，并从 `api.go` 删除公开 `StageOutputRegistry` alias。
 - WorkflowSet 仍在 Bootstrap 内部使用真实 `stageoutput.Registry` 完成模板预检和集合构建；对 Server 的稳定输出仍是 Application 的 `StageOutputRegistryResolver`，没有改变模板规则或 Registry 校验行为。
 - AUDIT-002 继续开放。下一重点仍是 ARCH-003/006：Application Run/Stage Read Model 与 CreateRun Command 不应通过 Bootstrap alias 将 Domain 类型暴露给 Server；本轮未改这些返回契约。
+
+
+### 2026-12-02 AUDIT-002 后续：Domain Read Model 迁移方案复审
+
+- 已确认剩余 Domain alias 的根因不是 Server import 路径，而是 Application Use Case 自身返回 `domain.Run` / `[]domain.Stage`，并接收 Domain `CreateRunCommand`；Bootstrap alias 将这一内部类型泄漏给 Server。
+- 下一项将按“Application Command/Read Model → Storage Adapter 内部映射 → publicdto 投影 → Server 仅消费 Application Model”的顺序处理。必须先建立 HTTP Handler 与现有 Schema/Golden 的等价性测试，再迁移 Create/Get/Cancel 服务签名。
+- 本轮未开始这项大范围接口迁移，ARCH-003/006 保持开放；不以已有 publicdto 映射存在为由提前关闭。
