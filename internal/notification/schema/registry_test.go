@@ -15,7 +15,13 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-func testPayloadSchemas() []eventcontract.PayloadSchema {\n\tschemas := researchflowbootstrap.NotificationPayloadSchemas()\n\tschemas = append(schemas, quantbootstrap.NotificationPayloadSchemas()...)\n\treturn append(schemas, researchbootstrap.NotificationPayloadSchemas()...)\n}\n\nfunc testResourceLimits() ResourceLimits {
+func testPayloadSchemas() []eventcontract.PayloadSchema {
+	schemas := researchflowbootstrap.NotificationPayloadSchemas()
+	schemas = append(schemas, quantbootstrap.NotificationPayloadSchemas()...)
+	return append(schemas, researchbootstrap.NotificationPayloadSchemas()...)
+}
+
+func testResourceLimits() ResourceLimits {
 	return ResourceLimits{MaxEnvelopeBytes: 1 << 20, MaxPayloadBytes: 768 << 10, MaxJSONDepth: 32}
 }
 
