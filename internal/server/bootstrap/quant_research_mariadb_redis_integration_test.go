@@ -31,6 +31,7 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -199,7 +200,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
 		found := false
 		for _, stage := range published.Stages {
-			if stage.Code == code {
+			if stage.StageCode == code {
 				found = true
 			}
 		}
@@ -253,17 +254,17 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("precollected limit-pool as-of %s must precede Run system_as_of %s",
 			precollectedLimitPoolAsOf, created.Run.SystemAsOf)
 	}
-	loaded, err := owner.execution.runRepository.GetRun(ctx, created.Run.Ref)
+	loaded, err := owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
 	if err != nil {
 		t.Fatalf("read persisted quant.research Run: %v", err)
 	}
 
-	if loaded.Run.Status != researchflowdomain.RunCreated || len(loaded.Stages) != 4 {
+	if loaded.Run.Status != string(researchflowdomain.RunCreated) || len(loaded.Stages) != 4 {
 		t.Fatalf("persisted Run shape: status=%s stages=%d", loaded.Run.Status, len(loaded.Stages))
 	}
 	for _, stage := range loaded.Stages {
-		if stage.Status != researchflowdomain.StagePending {
-			t.Fatalf("Stage %s status = %s, want pending", stage.Code, stage.Status)
+		if stage.Status != string(researchflowdomain.StagePending) {
+			t.Fatalf("Stage %s status = %s, want pending", stage.StageCode, stage.Status)
 		}
 	}
 
@@ -306,15 +307,15 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("Worker OS process exited during L3 acceptance: %v\n%s", childErr, child.output.String())
 		default:
 		}
-		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.Ref)
+		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("poll persisted Run: %v", err)
 		}
-		if loaded.Run.Status.Terminal() {
+		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("Run %s did not reach a terminal state; status=%s\n%s", created.Run.Ref, loaded.Run.Status, child.output.String())
+			t.Fatalf("Run %s did not reach a terminal state; status=%s\n%s", created.Run.RunRef, loaded.Run.Status, child.output.String())
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -323,38 +324,38 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("terminal Run has %d Stages, want 4", len(loaded.Stages))
 	}
 	for _, stage := range loaded.Stages {
-		if !stage.Status.Terminal() {
-			t.Fatalf("Stage %s did not reach a terminal state: %s", stage.Code, stage.Status)
+		if !researchflowdomain.StageStatus(stage.Status).Terminal() {
+			t.Fatalf("Stage %s did not reach a terminal state: %s", stage.StageCode, stage.Status)
 		}
 		if stage.AttemptNo < 1 {
-			t.Fatalf("Stage %s was never dispatched by the real Worker", stage.Code)
+			t.Fatalf("Stage %s was never dispatched by the real Worker", stage.StageCode)
 		}
 	}
 	for _, stage := range loaded.Stages {
 		t.Logf("L3 terminal stage: code=%s status=%s attempt=%d reasons=%v output_ref=%v",
-			stage.Code, stage.Status, stage.AttemptNo, stage.ReasonCodes, stage.OutputRef)
+			stage.StageCode, stage.Status, stage.AttemptNo, stage.ReasonCodes, stage.OutputRef)
 	}
-	if loaded.Run.Status != researchflowdomain.RunSucceeded {
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
 		t.Fatalf("L3 Run status=%s, want succeeded\n%s", loaded.Run.Status, child.output.String())
 	}
-	wantStageStatus := map[string]researchflowdomain.StageStatus{
-		"quant.sma20":  researchflowdomain.StageDegraded,
-		"quant.factor": researchflowdomain.StageSucceeded,
-		"quant.trend":  researchflowdomain.StageSucceeded,
-		"quant.risk":   researchflowdomain.StageSucceeded,
+	wantStageStatus := map[string]string{
+		"quant.sma20":  string(researchflowdomain.StageDegraded),
+		"quant.factor": string(researchflowdomain.StageSucceeded),
+		"quant.trend":  string(researchflowdomain.StageSucceeded),
+		"quant.risk":   string(researchflowdomain.StageSucceeded),
 	}
-	stagesByCode := make(map[string]researchflowdomain.Stage, len(loaded.Stages))
+	stagesByCode := make(map[string]application.StageSnapshot, len(loaded.Stages))
 	for _, stage := range loaded.Stages {
-		stagesByCode[stage.Code] = stage
-		want, ok := wantStageStatus[stage.Code]
+		stagesByCode[stage.StageCode] = stage
+		want, ok := wantStageStatus[stage.StageCode]
 		if !ok {
-			t.Fatalf("unexpected Stage %s in quant.research Run", stage.Code)
+			t.Fatalf("unexpected Stage %s in quant.research Run", stage.StageCode)
 		}
 		if stage.Status != want {
-			t.Fatalf("Stage %s status=%s reasons=%v, want %s\n%s", stage.Code, stage.Status, stage.ReasonCodes, want, child.output.String())
+			t.Fatalf("Stage %s status=%s reasons=%v, want %s\n%s", stage.StageCode, stage.Status, stage.ReasonCodes, want, child.output.String())
 		}
 		if stage.OutputRef == nil {
-			t.Fatalf("Stage %s has no persisted output; reasons=%v", stage.Code, stage.ReasonCodes)
+			t.Fatalf("Stage %s has no persisted output; reasons=%v", stage.StageCode, stage.ReasonCodes)
 		}
 	}
 	for code, want := range wantStageStatus {
@@ -459,7 +460,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// 修复前失败证据：策略未发布时读取必须在当前策略门禁处 fail-closed。
 	probeID := resultIDs["quant.risk"]
-	assertDenied("策略未发布", created.Run.Ref, probeID)
+	assertDenied("策略未发布", created.Run.RunRef, probeID)
 
 	// 由可信 Owner 用例启用既有门禁（不是放宽门禁）。
 	policyState, err = resultPolicyManager.Publish(ctx, "owner", policyState.Version)
@@ -472,7 +473,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// 1) 同 Run 关联可读：四 Stage 的 result_id 均返回完整 Envelope 与 allowed 审计。
 	for code, id := range resultIDs {
-		envelope, readErr := readResult(created.Run.Ref, id)
+		envelope, readErr := readResult(created.Run.RunRef, id)
 		if readErr != nil {
 			t.Fatalf("同 Run 授权读取 %s(%s) 失败: %v", code, id, readErr)
 		}
@@ -482,7 +483,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		var decision, reason string
 		if err := db.QueryRowContext(ctx,
 			`SELECT decision, reason_code FROM quant_access_audit WHERE run_ref = ? AND resource_ref = ? ORDER BY audit_id DESC LIMIT 1`,
-			created.Run.Ref, id).Scan(&decision, &reason); err != nil {
+			created.Run.RunRef, id).Scan(&decision, &reason); err != nil {
 			t.Fatalf("read allowed audit for %s: %v", code, err)
 		}
 		if decision != "allowed" || reason != "result_released" {
@@ -501,7 +502,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		stageSlice = append(stageSlice, stage)
 	}
 	readService := researchflowRunResultReadService{runs: owner.getRun, reader: owner.execution}
-	readEnvelopes, readEnvelopesErr := readService.ReadRunResults(principalCtx, created.Run.Ref)
+	readEnvelopes, readEnvelopesErr := readService.ReadRunResults(principalCtx, created.Run.RunRef)
 	if readEnvelopesErr != nil {
 		t.Fatalf("2.3 真库结果读取失败: %v", readEnvelopesErr)
 	}
@@ -529,7 +530,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	// 跨 Run 的 Stage 集合必须在发现阶段被完整性门禁拒绝，不触达结果读取。
 	if _, crossErr := owner.execution.quantResultsForRun.Execute(
-		ctx, "run:researchflow:forged-l3", quantRunStageSnapshots(created.Run.Ref, stageSlice),
+		ctx, "run:researchflow:forged-l3", quantRunStageSnapshots(created.Run.RunRef, stageSlice),
 	); crossErr == nil {
 		t.Fatal("2.3 跨 Run Stage 集合必须 fail-closed")
 	}
@@ -553,7 +554,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// 3) 无关联 fail-closed：格式合法但不属于任何 Stage 的 result_id，且底层结果零读取。
 	unrelatedID := "quant_result:sha256:" + strings.Repeat("0", 64)
-	assertDenied("无关联", created.Run.Ref, unrelatedID)
+	assertDenied("无关联", created.Run.RunRef, unrelatedID)
 	var released int
 	if err := db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM quant_access_audit WHERE decision = 'allowed' AND resource_ref = ?`,
@@ -565,7 +566,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 
 	// 4) 伪造 RunRef fail-closed：空、空白、改写聚合 Ref、合法字符集但不存在。
-	for _, forged := range []string{"", "  ", created.Run.Ref + "-tampered", "run:researchflow:forged-0001"} {
+	for _, forged := range []string{"", "  ", created.Run.RunRef + "-tampered", "run:researchflow:forged-0001"} {
 		assertDenied("伪造 RunRef="+forged, forged, probeID)
 	}
 
@@ -631,7 +632,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err := <-revokeDone; err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
-	assertDenied("撤销后读取", created.Run.Ref, probeID)
+	assertDenied("撤销后读取", created.Run.RunRef, probeID)
 
 	// ---- 阶段 2.2 D 组：News Evidence 关联门禁在真实组合根 + 真库上 fail-closed ----
 	// quant.research Run 不含 News Evidence Stage，因此任何 Evidence 读取都必须先被
@@ -643,7 +644,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("生产组合根未装配 newsEvidenceReader")
 	}
 	newsRequest := newsapp.GetEvidenceRequest{NewsID: "news:sha256:" + strings.Repeat("3", 64)}
-	if _, err := owner.execution.readNewsEvidenceForRun(ctx, created.Run.Ref, newsRequest); !errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
+	if _, err := owner.execution.readNewsEvidenceForRun(ctx, created.Run.RunRef, newsRequest); !errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
 		t.Fatalf("无 News Evidence Stage 的 Run 读取应判无关联: %v", err)
 	}
 	for _, forged := range []string{"", "  ", "run:researchflow:news-forged-0001"} {
