@@ -32,16 +32,6 @@ type (
 	OutboxDispatcherConfig = application.OutboxDispatcherConfig
 	OutboxDispatchResult   = application.OutboxDispatchResult
 
-	// Transitional Domain model aliases returned by current Application use cases.
-	// Server serializes through publicdto, but GetRun/CreateRun/CancelRun still expose
-	// Domain Run/Stage models through CreateRunResult. Replace these with a stable
-	// Application read model before removing the Domain aliases.
-	RunStatus     = domain.RunStatus
-	StageStatus   = domain.StageStatus
-	ResultSummary = domain.ResultSummary
-	Run           = domain.Run
-	Stage         = domain.Stage
-
 	CreateRunResult = application.CreateRunResult
 	RunReadModel    = application.RunReadModel
 	RunSnapshot     = application.RunSnapshot
@@ -49,12 +39,6 @@ type (
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
 	StageOutputRegistryResolver = application.StageOutputRegistryResolver
-)
-
-// Stage 成功态常量别名（结果与关联校验的成功判定使用）。
-const (
-	StageSucceeded = domain.StageSucceeded
-	StageDegraded  = domain.StageDegraded
 )
 
 // 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
