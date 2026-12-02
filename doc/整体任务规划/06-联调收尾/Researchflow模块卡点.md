@@ -128,3 +128,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 冻结 Golden JSON、显式 null/空数组/UTC/集合隔离、HTTP 错误映射和 Server 集成测试均已覆盖。
 - 最终代码 SHA：`b8e6175de373154b5065f5d7b14351f08e905f87`；Required checks、Go test suite、Integration CI 全部 success。
 - **ARCH-003/006 已关闭。** AUDIT-002 仍开放，继续审查 StageOutputRegistry 和其他 Bootstrap 导出项。
+
+## 2026-12-02 Stage Execution Port Domain 边界整改
+
+- Researchflow Bootstrap 已移除 Application StageExecutor、StageExecutionRequest、StageExecutionResult 的公开 alias。
+- Runtime 的 Executor 输入改为 opaque `*ModuleStageExecutor`；内部 Application Dispatcher 和 Domain 请求/结果不再通过 Bootstrap RuntimeDependencies 暴露给 Server。
+- `BuildModuleStageExecutorDispatcher` 在 Researchflow Bootstrap 内部完成公开 Stage Port 到 Application Dispatcher 的适配；Researchflow 仍拥有 Domain 状态机与执行结果映射。
+- 对应测试已调整为从 Bootstrap 包内部验证 Dispatcher；Server 不再调用或实现 Application StageExecutor。
+- 仍需继续复审 StageOutputRegistryResolver、Owner Services、Outbox 等其他 Bootstrap 导出项；本项代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`，测试/CI 待验收。

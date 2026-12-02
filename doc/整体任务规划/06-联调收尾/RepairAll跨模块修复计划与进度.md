@@ -38,7 +38,8 @@
 | P1 | Data Service / Provider Probe 超大函数 | `internal/marketdata/service/data.go`、`provider_probe.go` | 先补职责与调用链审计，再按边界渐进拆分，不改行为 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
 | P2 | Data Bootstrap Provider 专用依赖过多 | `internal/marketdata/bootstrap/module.go` | 评估强类型 Egress Dependencies 收敛方案，不使用弱类型 Map |
-| P1 | Server 组合根深入模块实现 | `internal/server/bootstrap/researchflow_execution_composition.go`、`quant_*_stage.go`、`news_*_stage.go`、`database.go` | Data Egress 与 Researchflow Runtime 已收敛；继续以模块公开 Bootstrap/Application 契约收敛 Stage、Repository、Registry、Template 和 Evidence 装配 |
+| P1 | Server 组合根与模块能力装配边界 | `internal/server/bootstrap/researchflow_execution_composition.go`、`researchflow_runtime.go`；`internal/researchflow/bootstrap/module_capabilities.go`、`module_workflows.go` | Stage/Template/ResourcePolicy/OutputRegistry/Dispatcher 已迁入模块能力声明与 Researchflow Bootstrap；Server 保留 Root 连接和 Data→Quant 适配。身份注入已改为公开 Stage Port decorator，待专项测试与完整 CI 验证 |
+| P1 | Researchflow Stage Executor 公开契约泄漏 Domain | `internal/researchflow/bootstrap/api.go`、`runtime.go`、`internal/server/bootstrap/researchflow_runtime.go` | 已改为 opaque ModuleStageExecutor；Server 身份装饰只消费 `stageport.StageExecutionRequest.StageCode` 和能力声明，不再读取 Domain Stage。代码 SHA `46d32b2`，待验收 |
 | P2 | Server 组合装配和 Web API 客户端职责偏集中 | `internal/server/bootstrap/**`、`web/src/api.js` | 以变化原因拆分，不为文件行数本身重构 |
 
 ## 3. 当前执行顺序
@@ -46,7 +47,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已在代码 SHA `b8e6175` 完成并关闭；AUDIT-002/003/006 继续推进；HTTP-TEST-001 已新增正式路由请求测试，当前待完整 CI 验收及真实 Session 认证覆盖；ARCH-001/002/004/005 保持开放） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已进入待验收；ARCH-007 执行 Port Domain 泄漏已实施，待测试/CI 验收；ARCH-004、AUDIT-002/003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1354,3 +1355,11 @@
 - 认证测试的路由辅助使用 `fakeSessionRequestAuthenticator` 注入 Owner Session Principal；真实 Session Lifecycle/CSRF 的验证仍由 Owner Session 专项测试负责。尚未建立从真实登录、Cookie/CSRF 到 Researchflow Handler 的单一完整 Root HTTP E2E。
 - 代码修复：Server 原直接导入 `researchflow/application` 定义 HTTP Use Case Port，触发模块依赖门禁；已将 `CreateRunCommand`、`CreateRunResult`、`CancelRunResult` 纳入 Researchflow Bootstrap 稳定 API，Server 改为只依赖 Bootstrap。没有放宽依赖门禁。
 - 依赖门禁曾因该直接 import 失败，随后 gofmt 又因 Bootstrap alias 对齐失败；均已按 CI 指向修复。当前最新代码 SHA `02e8d81506412c72e61afcd16d3fec54a725c097` 的完整 Required checks / Go test suite / Integration CI 尚待最终结果，HTTP-TEST-001 保持实施中，不提前标记已验证。
+
+## 2026-12-02 Stage Execution Port 边界整改记录
+
+- 代码提交：`46d32b2ff278918938af60678837f46019fc6c15`。
+- Researchflow Bootstrap 不再导出 Application StageExecutor、StageExecutionRequest、StageExecutionResult alias；Runtime 接收 opaque ModuleStageExecutor。
+- Server Runtime 根据模块能力声明中的 ServiceIdentityRequirement 装饰公开 Stage Port Executor，不读取 Researchflow Domain。
+- 已调整 News Search/Feed 集成测试，使其通过能力声明和公开 Stage Port 构建/验证执行链。
+- 本轮尚未执行本地 Go test/Vet/Race；整体修改完成后集中检查 GitHub CI。
