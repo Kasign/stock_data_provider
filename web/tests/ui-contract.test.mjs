@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
@@ -28,7 +28,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/task-event-node.js", import.meta.url), "utf8"),
   readFile(new URL("../src/task-result-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8")
+  readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -604,8 +605,8 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
     assert.match(html, new RegExp('id="' + id + '"'), "watchlist control must exist: " + id);
   }
   assert.match(app, /function renderWatchlist\(/);
-  assert.match(app, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
-  assert.match(app, /removeWatchlistSymbol\(symbol, localStorage\)/);
+  assert.match(watchlistActionsModule, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
+  assert.match(watchlistActionsModule, /removeWatchlistSymbol\(symbol, localStorage\)/);
   assert.match(appSource, /function handleWatchlistNameChange\(aliasInput\)/);
   assert.match(appSource, /renameWatchlistSymbol\(symbol, aliasInput\.value, localStorage\)/);
   assert.match(appSource, /input\[data-watchlist-name-symbol\]/);
@@ -2024,7 +2025,7 @@ test("自选股报价和任务引用的股票代码比较兼容交易所后缀�
   assert.match(app, /const quoteMatches = Boolean\(state\.quote\?\.symbol\) && normalizeLocalSymbol\(state\.quote\.symbol\) === itemSymbol/);
   assert.match(watchlistTrackingViewModel, /task\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
   assert.match(watchlistTrackingViewModel, /currentTask\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
-  assert.match(app, /state\.quote\?\.name && state\.quote\?\.symbol && sameMarketSymbol\(state\.quote\.symbol, symbol\)/);
+  assert.match(watchlistActionsModule, /state\.quote\?\.name && state\.quote\?\.symbol && sameMarketSymbol\(state\.quote\.symbol, symbol\)/);
 });
 
  

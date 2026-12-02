@@ -38,10 +38,11 @@ test("市场人气榜、涨跌停池和龙虎榜提供独立深度研究入口",
 });
 
 test("自选股列表提供直达研究入口并同步标的名称", async () => {
-  const appSource = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  const actionsSource = await readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8");
   assert.match(watchlistItemView, /\["query", "查行情"\], \["research", "研究"\]/);
-  assert.match(appSource, /action === "query" \|\| action === "research"/);
-  assert.match(appSource, /setView\(action === "research" \? "research" : "stocks"\)/);
+  assert.match(actionsSource, /action === "query" \|\| action === "research"/);
+  // 自选股的研究入口与行情列表一致，统一进入股票详情的研究分区。
+  assert.match(actionsSource, /openStock\(symbol, button\.dataset\.name \|\| symbol, action === "research" \? "research" : "overview"\)/);
   assert.match(browserAcceptance, /button\[data-watchlist-action="research"\]/);
 });
 

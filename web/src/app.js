@@ -10,6 +10,7 @@ import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { createWatchlistBulk } from "./views/watchlist/bulk.js";
 import { $, setText } from "./lib/dom.js";
+import { addCurrentSymbolToWatchlist, handleWatchlistAction } from "./views/watchlist/actions.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -981,46 +982,6 @@ function confirmWatchlistImport() {
   setWatchlistFeedback("已导入 " + result.imported.length + " 只股票；重复、无效及超出上限的记录未写入。");
 }
 
-function addCurrentSymbolToWatchlist() {
-  let symbol;
-  try {
-    symbol = normalizeSymbol($("#symbol-input").value);
-  } catch (error) {
-    setWatchlistFeedback(error.message, "error");
-    return;
-  }
-
-  let defaultName = symbol;
-  if (state.selectedStockSearchItem?.symbol === symbol && state.selectedStockSearchItem.name) {
-    defaultName = state.selectedStockSearchItem.name;
-  }
-  if (state.quote?.name && state.quote?.symbol && sameMarketSymbol(state.quote.symbol, symbol)) {
-    defaultName = state.quote.name;
-  }
-
-  try {
-    const result = addWatchlistSymbol(symbol, defaultName, localStorage);
-    if (!result.valid) {
-      setWatchlistFeedback("股票代码格式无效，未加入自选。", "error");
-      return;
-    }
-    renderWatchlist(result.items, result.storageReadable, result.storageValid);
-    if (!result.storageReadable || !result.storageValid) {
-      setWatchlistFeedback(!result.storageReadable
-        ? "无法读取浏览器自选股存储，未添加或覆盖任何数据。请检查浏览器存储权限后重试。"
-        : "本地自选数据格式异常，未添加或覆盖任何数据；请先检查或备份浏览器数据。", "error");
-      return;
-    }
-    if (!result.persisted) {
-      setWatchlistFeedback(symbol + " 已在当前页面临时加入自选，但浏览器存储不可用，刷新后可能丢失。", "warning");
-      return;
-    }
-    setWatchlistFeedback(result.added ? "已将 " + symbol + " 加入本地自选。" : symbol + " 已在自选列表中，已更新时间。");
-  } catch {
-    setWatchlistFeedback("浏览器本地存储不可用，无法保存自选股。", "error");
-  }
-}
-
 const watchlistBulk = createWatchlistBulk({
   doc: document,
   setText,
@@ -1028,46 +989,19 @@ const watchlistBulk = createWatchlistBulk({
   render: renderWatchlist
 });
 
-function handleWatchlistAction(event) {
-  const button = event.target.closest("button[data-watchlist-action]");
-  if (!button) return;
-  const symbol = button.dataset.symbol;
-  const action = button.dataset.watchlistAction;
-
-  if (action === "remove") {
-    try {
-      const result = removeWatchlistSymbol(symbol, localStorage);
-      renderWatchlist(result.items, result.storageReadable, result.storageValid);
-      if (!result.storageReadable || !result.storageValid) {
-        setWatchlistFeedback(!result.storageReadable
-          ? "无法读取浏览器自选股存储，未移除或覆盖任何数据。请检查浏览器存储权限后重试。"
-          : "本地自选数据格式异常，未移除或覆盖任何数据；请先检查或备份浏览器数据。", "error");
-      } else if (!result.valid) {
-        setWatchlistFeedback("股票代码无效，未修改自选列表。", "error");
-      } else if (!result.removed) {
-        setWatchlistFeedback(symbol + " 已不在当前自选列表中。");
-      } else if (result.persisted) {
-        setWatchlistFeedback("已从本地自选中移除 " + symbol + "。");
-      } else {
-        setWatchlistFeedback(symbol + " 已在当前页面临时移除，但浏览器存储不可用，刷新后可能恢复。", "warning");
-      }
-    } catch {
-      setWatchlistFeedback("自选股移除失败，浏览器存储不可用。", "error");
-    }
-    return;
-  }
-
-  if (action === "query" || action === "research") {
-    $("#symbol-input").value = symbol;
-    state.selectedStockSearchItem = { symbol, name: button.dataset.name || symbol };
-    setView(action === "research" ? "research" : "stocks");
-    stockResearch.syncSymbol();
-    void runQuoteQuery();
-    return;
-  }
-
-  if (action === "analyze") startAnalysisForSymbol(symbol);
-}
+const watchlistActionsCtx = {
+  $,
+  state,
+  feedback: setWatchlistFeedback,
+  render: renderWatchlist,
+  addSymbol: addWatchlistSymbol,
+  normalizeSymbol,
+  sameMarketSymbol,
+  openStock: (symbol, name, sub) => setView("stock", { symbol, name, sub }),
+  startAnalysis: startAnalysisForSymbol,
+  syncResearch: () => stockResearch.syncSymbol(),
+  runQuoteQuery
+};
 
 function fillTaskSymbolsFromWatchlist() {
   const help = $("#task-symbol-help");
@@ -4958,7 +4892,7 @@ document.querySelectorAll("[data-stock-action]").forEach((button) => {
   button.addEventListener("click", () => openStockBusinessAction(button.dataset.stockAction));
 });
 $("#research-add-watchlist").addEventListener("click", () => {
-  addCurrentSymbolToWatchlist();
+  addCurrentSymbolToWatchlist(watchlistActionsCtx);
   const feedback = $("#watchlist-feedback");
   if (feedback?.textContent) setText("#research-overview-note", feedback.textContent);
 });
@@ -5112,8 +5046,8 @@ document.querySelectorAll("[data-ma-period]").forEach((control)=>{
   });
 });
 $("#analyze-quote-button").addEventListener("click", startQuoteAnalysis);
-$("#add-to-watchlist-button").addEventListener("click", addCurrentSymbolToWatchlist);
-$("#watchlist-list").addEventListener("click", handleWatchlistAction);
+$("#add-to-watchlist-button").addEventListener("click", () => addCurrentSymbolToWatchlist(watchlistActionsCtx));
+$("#watchlist-list").addEventListener("click", (event) => handleWatchlistAction(watchlistActionsCtx, event));
 $("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); watchlistBulk.updateControls(); });
 $("#watchlist-bulk-remove").addEventListener("click", () => watchlistBulk.removeSelected());
 $("#watchlist-bulk-assign").addEventListener("click", () => watchlistBulk.assignSelected());
