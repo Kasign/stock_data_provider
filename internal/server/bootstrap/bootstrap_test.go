@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"io/fs"
+	"os"
 	"errors"
 	"reflect"
 	"strings"
@@ -10,9 +12,53 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
+	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
+
+func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
+	registry, err := notificationschema.NewRegistry(
+		os.DirFS("../../../doc/notification/schema"),
+		notificationschema.ResourceLimits{MaxEnvelopeBytes: 1 << 20, MaxPayloadBytes: 768 << 10, MaxJSONDepth: 32},
+		notificationPayloadSchemas(),
+	)
+	if err != nil {
+		t.Fatalf("construct Notification schema registry from producer descriptors: %v", err)
+	}
+	for _, eventType := range []string{
+		"researchflow.run.terminal",
+		"quant.risk_decision.changed",
+		"research.event.lifecycle_changed",
+	} {
+		if !registry.HasEventType(eventType) {
+			t.Fatalf("producer schema %q was not registered by Root composition", eventType)
+		}
+	}
+
+	goldenFS := os.DirFS("../../../doc/notification/golden")
+	files, err := fs.ReadDir(goldenFS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	validated := 0
+	for _, file := range files {
+		if file.IsDir() || !strings.HasSuffix(file.Name(), ".golden.json") {
+			continue
+		}
+		raw, err := fs.ReadFile(goldenFS, file.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := registry.ValidateEvent(raw); err != nil {
+			t.Errorf("validate %s: %v", file.Name(), err)
+		}
+		validated++
+	}
+	if validated != 6 {
+		t.Fatalf("expected 6 cross-module Golden events, got %d", validated)
+	}
+}
 
 func TestRequiresResearchflowCompositionForFeedOnEveryServerRole(t *testing.T) {
 	tests := []struct {
