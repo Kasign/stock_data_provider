@@ -550,7 +550,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create second real Run: %v", err)
 	}
-	assertDenied("跨 Run", createdB.Run.Ref, probeID)
+	assertDenied("跨 Run", createdB.Run.RunRef, probeID)
 
 	// 3) 无关联 fail-closed：格式合法但不属于任何 Stage 的 result_id，且底层结果零读取。
 	unrelatedID := "quant_result:sha256:" + strings.Repeat("0", 64)
