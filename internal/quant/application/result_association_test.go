@@ -54,7 +54,7 @@ func associationContractFor(stageCode string) ResultOutputContract {
 	return ResultOutputContract{
 		StageCode: stageCode, OutputType: stageCode + ".output", SchemaVersion: "1.0.0",
 		PayloadSchemaRef: stageCode + ".payload", QualitySummarySchemaRef: stageCode + ".quality",
-		PayloadValidator: func(json.RawMessage) error { return nil },
+		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 		ExtractResultID: func(raw json.RawMessage) (string, error) {
 			var value struct {
@@ -72,7 +72,7 @@ func associationStage() RunStageSnapshot {
 	outputRef, qualityRef := "output_1", "quality_1"
 	return RunStageSnapshot{
 		RunRef: "run_1", Ref: "stage_1", Code: "quant.sma20",
-		Status: ResultAssociationStageSucceeded,
+		Status:    ResultAssociationStageSucceeded,
 		OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
 	}
 }

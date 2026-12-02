@@ -273,7 +273,6 @@ func TestGetStageOutputForRunStageRejectsDuplicateStageCodeAndHonorsCancellation
 	}
 }
 
-
 func TestGetStageOutputForRunStagePinsExpectedStageAndOutputReferences(t *testing.T) {
 	aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
 	expectation.ExpectedStageRef = aggregate.Stages[0].Ref

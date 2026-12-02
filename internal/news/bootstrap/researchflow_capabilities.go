@@ -48,13 +48,13 @@ func NewResearchflowCapabilities(
 	}
 
 	stages := []stageport.StageCapability{{
-		Registration: stageport.Registration{StageCode: NewsSearchStageCode, Executor: searchExecutor},
+		Registration:       stageport.Registration{StageCode: NewsSearchStageCode, Executor: searchExecutor},
 		ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
 	}}
 	inventories := []stageport.ResourceInventory{{
 		PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
-		Kind: stageport.ResourceInventoryProviderCodes,
-		Values: append([]string(nil), providerCodes...),
+		Kind:      stageport.ResourceInventoryProviderCodes,
+		Values:    append([]string(nil), providerCodes...),
 	}}
 
 	feed, err := NewFeedStage(ctx, cfg, client, repository, ingestID)
@@ -67,13 +67,13 @@ func NewResearchflowCapabilities(
 			return nil, fmt.Errorf("assemble News Feed executor: %w", executorErr)
 		}
 		stages = append(stages, stageport.StageCapability{
-			Registration: stageport.Registration{StageCode: NewsFeedStageCode, Executor: feedExecutor},
+			Registration:       stageport.Registration{StageCode: NewsFeedStageCode, Executor: feedExecutor},
 			ResourcePolicyRefs: []string{stageport.NewsFeedConfiguredSourcesRef},
 		})
 		inventories = append(inventories, stageport.ResourceInventory{
 			PolicyRef: stageport.NewsFeedConfiguredSourcesRef,
-			Kind: stageport.ResourceInventorySourceEndpointRefs,
-			Values: append([]string(nil), feed.ResourceRefs...),
+			Kind:      stageport.ResourceInventorySourceEndpointRefs,
+			Values:    append([]string(nil), feed.ResourceRefs...),
 		})
 	}
 
@@ -83,7 +83,7 @@ func NewResearchflowCapabilities(
 	}
 	declaration := stageport.ModuleCapabilities{
 		ModuleCode: "news",
-		Stages: stages,
+		Stages:     stages,
 		OutputRegistries: []stageport.OutputRegistryDescriptor{
 			NewsStageOutputDescriptor(registryVersion, feed != nil),
 		},

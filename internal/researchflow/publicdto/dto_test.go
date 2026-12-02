@@ -369,7 +369,6 @@ func TestRunV11SchemaRejectsResultRefOnNonReportTerminals(t *testing.T) {
 	}
 }
 
-
 func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
 	request := CreateRunRequest{
 		SchemaVersion: "1.0.0", IdempotencyKey: "idem_missing_refs",
@@ -390,7 +389,7 @@ func TestRunAggregateFromDomainUsesPublicProjectionForEveryNestedObject(t *testi
 		TemplateVersion: "1.0.0", CreatedAt: now,
 		ResultSummary: &domain.ResultSummary{
 			StageOutcomes: map[string]domain.StageStatus{"quant.sma20": domain.StageDegraded},
-			ReasonCodes: []string{"source_partial"}, QualityStatus: "incomplete",
+			ReasonCodes:   []string{"source_partial"}, QualityStatus: "incomplete",
 		},
 	}
 	stages := []domain.Stage{{
@@ -425,13 +424,12 @@ func TestRunAggregateFromDomainUsesPublicProjectionForEveryNestedObject(t *testi
 	}
 }
 
-
 func TestCreateRunRequestMapsToIsolatedDomainCommand(t *testing.T) {
 	request := CreateRunRequest{
 		SchemaVersion: "1.0.0", IdempotencyKey: "idem_1",
 		TemplateRef: "daily", TemplateVersion: "1.0.0",
 		InputSnapshotRefs: []string{"snapshot_1"},
-		Parameters: json.RawMessage(`{"symbol":"600036.SH"}`),
+		Parameters:        json.RawMessage(`{"symbol":"600036.SH"}`),
 	}
 	raw, err := json.Marshal(request)
 	if err != nil {

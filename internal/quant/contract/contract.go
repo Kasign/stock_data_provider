@@ -59,6 +59,6 @@ var (
 	NewResultAccessPolicyManager    = quantapplication.NewResultAccessPolicyManager
 	NewMySQLResultAccessPolicyStore = quantstorage.NewMySQLResultAccessPolicyStore
 	NewGetResult                    = quantapplication.NewGetResult
-	NewResultAssociationVerifier   = quantapplication.NewResultAssociationVerifier
+	NewResultAssociationVerifier    = quantapplication.NewResultAssociationVerifier
 	NewGetResultsForRun             = quantapplication.NewGetResultsForRun
 )

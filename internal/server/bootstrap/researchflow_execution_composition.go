@@ -29,21 +29,21 @@ type researchflowComposition struct {
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
-	stageOutputReader researchflowbootstrap.StageOutputAssociationReader
+	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
-	runRepository     researchflowbootstrap.PersistenceStore
-	templateRegistry  researchflowbootstrap.TemplatePublisher
-	parameterSchemas researchflowbootstrap.ParameterSchemaValidator
-	applicability    researchflowbootstrap.ApplicabilityEvaluator
-	workflowTemplates []researchflowbootstrap.WorkflowTemplate
-	resourcePolicies  researchflowbootstrap.ResourcePolicyResolver
-	outputRegistries  researchflowbootstrap.StageOutputRegistryResolver
-	stageExecutor     researchflowbootstrap.StageExecutor
-	clock             researchflowbootstrap.DatabaseClock
-	ids               researchflowbootstrap.IDGenerator
-	llmProvider       llm.Provider
-	llmModel          string
-	llmCapabilities   llm.CapabilityState
+	runRepository      researchflowbootstrap.PersistenceStore
+	templateRegistry   researchflowbootstrap.TemplatePublisher
+	parameterSchemas   researchflowbootstrap.ParameterSchemaValidator
+	applicability      researchflowbootstrap.ApplicabilityEvaluator
+	workflowTemplates  []researchflowbootstrap.WorkflowTemplate
+	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
+	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
+	stageExecutor      researchflowbootstrap.StageExecutor
+	clock              researchflowbootstrap.DatabaseClock
+	ids                researchflowbootstrap.IDGenerator
+	llmProvider        llm.Provider
+	llmModel           string
+	llmCapabilities    llm.CapabilityState
 }
 
 func newResearchflowComposition(
@@ -121,7 +121,7 @@ func newResearchflowComposition(
 				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
 				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
 				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
-				Repository: quantRepository, Now: func() time.Time { return time.Now().UTC() },
+				Repository:      quantRepository, Now: func() time.Time { return time.Now().UTC() },
 				DailyBarsProviderCodes: providerCodes,
 			})
 			if err != nil {

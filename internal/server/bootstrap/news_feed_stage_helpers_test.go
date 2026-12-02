@@ -41,7 +41,7 @@ func newNewsFeedStageComposition(
 	}
 	return &newsFeedStageComposition{
 		adapter: feed.Adapter, executor: executor,
-		resourceRefs: feed.ResourceRefs,
+		resourceRefs:   feed.ResourceRefs,
 		sourcePolicies: feed.SourcePolicies, providerPolicies: feed.ProviderPolicies,
 	}, nil
 }

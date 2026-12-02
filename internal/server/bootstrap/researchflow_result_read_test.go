@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	factorpkg "example.com/stock-analysis-flow/internal/quant/factor"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -174,7 +174,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 			envelopes: []quantresult.Envelope{resultReadEnvelope("indicator", nil)},
 		}
 		service := &researchflowRunResultReadService{
-			runs: runs,
+			runs:   runs,
 			reader: &researchflowComposition{quantResultsForRun: reads},
 		}
 		envelopes, err := service.ReadRunResults(ctx, runRef)

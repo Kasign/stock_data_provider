@@ -85,7 +85,7 @@ func (request CreateRunRequest) ToDomainCommand() domain.CreateRunCommand {
 		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
 		TemplateRef: request.TemplateRef, TemplateVersion: request.TemplateVersion,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
-		Parameters: append(json.RawMessage(nil), request.Parameters...),
+		Parameters:        append(json.RawMessage(nil), request.Parameters...),
 	}
 }
 

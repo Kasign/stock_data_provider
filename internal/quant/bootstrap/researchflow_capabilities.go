@@ -22,19 +22,19 @@ const (
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
-	DailyBarsSnapshotCreator quantstage.DailyBarsCloseSeriesSnapshotCreator
+	DailyBarsSnapshotCreator  quantstage.DailyBarsCloseSeriesSnapshotCreator
 	CloseSeriesSnapshotReader quantapplication.CloseSeriesSnapshotReader
 
 	TradingFactsSnapshotCreator quantstage.TradingFactsSnapshotCreator
-	TradingFactsReader quantapplication.TradingFactsReader
-	OrderBookSnapshotCreator quantstage.OrderBookSnapshotCreator
-	OrderBookFactsReader quantapplication.OrderBookFactsReader
-	LimitPoolSnapshotCreator quantstage.LimitPoolSnapshotCreator
-	LimitPoolFactsReader quantapplication.LimitPoolFactsReader
+	TradingFactsReader          quantapplication.TradingFactsReader
+	OrderBookSnapshotCreator    quantstage.OrderBookSnapshotCreator
+	OrderBookFactsReader        quantapplication.OrderBookFactsReader
+	LimitPoolSnapshotCreator    quantstage.LimitPoolSnapshotCreator
+	LimitPoolFactsReader        quantapplication.LimitPoolFactsReader
 
-	RiskDecisionIDs quantapplication.RiskDecisionIDGenerator
-	Repository ResultRepository
-	Now func() time.Time
+	RiskDecisionIDs        quantapplication.RiskDecisionIDGenerator
+	Repository             ResultRepository
+	Now                    func() time.Time
 	DailyBarsProviderCodes []string
 }
 
@@ -118,7 +118,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 
 	identity := func() *stageport.ServiceIdentityRequirement {
 		return &stageport.ServiceIdentityRequirement{
-			PrincipalRef: QuantServicePrincipalRef,
+			PrincipalRef:   QuantServicePrincipalRef,
 			RequiredScopes: []string{QuantDataReadScope},
 		}
 	}
@@ -136,8 +136,8 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		},
 		ResourceInventories: []stageport.ResourceInventory{{
 			PolicyRef: QuantDailyBarsProvidersRef,
-			Kind: stageport.ResourceInventoryProviderCodes,
-			Values: append([]string(nil), providerCodes...),
+			Kind:      stageport.ResourceInventoryProviderCodes,
+			Values:    append([]string(nil), providerCodes...),
 		}},
 	}
 	if err := declaration.Validate(); err != nil {

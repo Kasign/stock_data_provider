@@ -23,7 +23,9 @@ type quantCapabilityRiskPorts struct {
 }
 
 type quantCapabilityRepository struct{ ResultRepository }
-type quantCapabilityDecisionIDs struct{ quantapplication.RiskDecisionIDGenerator }
+type quantCapabilityDecisionIDs struct {
+	quantapplication.RiskDecisionIDGenerator
+}
 
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
 	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{})
@@ -39,18 +41,18 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 	dailyBars := quantCapabilityDailyBarsPorts{}
 	riskPorts := quantCapabilityRiskPorts{}
 	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
-		DailyBarsSnapshotCreator: dailyBars,
-		CloseSeriesSnapshotReader: dailyBars,
+		DailyBarsSnapshotCreator:    dailyBars,
+		CloseSeriesSnapshotReader:   dailyBars,
 		TradingFactsSnapshotCreator: riskPorts,
-		TradingFactsReader: riskPorts,
-		OrderBookSnapshotCreator: riskPorts,
-		OrderBookFactsReader: riskPorts,
-		LimitPoolSnapshotCreator: riskPorts,
-		LimitPoolFactsReader: riskPorts,
-		RiskDecisionIDs: quantCapabilityDecisionIDs{},
-		Repository: quantCapabilityRepository{},
-		Now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		DailyBarsProviderCodes: []string{QuantProviderCode},
+		TradingFactsReader:          riskPorts,
+		OrderBookSnapshotCreator:    riskPorts,
+		OrderBookFactsReader:        riskPorts,
+		LimitPoolSnapshotCreator:    riskPorts,
+		LimitPoolFactsReader:        riskPorts,
+		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
+		Repository:                  quantCapabilityRepository{},
+		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		DailyBarsProviderCodes:      []string{QuantProviderCode},
 	})
 	if err != nil {
 		t.Fatal(err)

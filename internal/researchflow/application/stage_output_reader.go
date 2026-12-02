@@ -48,16 +48,16 @@ var (
 
 // StageOutputExpectation pins the Stage and both payload/quality output schemas expected by a trusted consumer.
 type StageOutputExpectation struct {
-	StageCode               string
-	OutputType              string
-	SchemaVersion           string
-	SchemaRef               string
-	QualitySummarySchemaRef  string
+	StageCode                 string
+	OutputType                string
+	SchemaVersion             string
+	SchemaRef                 string
+	QualitySummarySchemaRef   string
 	ExpectedStageRef          string
 	ExpectedOutputRef         string
 	ExpectedQualitySummaryRef string
-	PayloadValidator         func(json.RawMessage) error
-	QualitySummaryValidator func(json.RawMessage) error
+	PayloadValidator          func(json.RawMessage) error
+	QualitySummaryValidator   func(json.RawMessage) error
 }
 
 // StageOutputAssociationReader reads a persisted Stage Output only after

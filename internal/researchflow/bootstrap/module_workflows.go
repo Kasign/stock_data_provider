@@ -172,7 +172,7 @@ func BuildModuleWorkflowSet(
 				SMAOutputRegistryVersion: versions[0], FactorOutputRegistryVersion: versions[1],
 				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3],
 				CombinedRegistryVersion: QuantResearchCombinedOutputRegistryVersion,
-				SMAStageCode: requiredCodes[0], FactorStageCode: requiredCodes[1],
+				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
 			}
@@ -197,10 +197,10 @@ func BuildModuleWorkflowSet(
 		return nil, errors.New("module capability declarations produced no workflow templates")
 	}
 	return &ModuleWorkflowSet{
-		Templates: append([]template.WorkflowTemplate(nil), templates...),
+		Templates:        append([]template.WorkflowTemplate(nil), templates...),
 		OutputRegistries: registrySet,
 		ParameterSchemas: schemas,
-		Applicability: applicability,
+		Applicability:    applicability,
 	}, nil
 }
 
@@ -238,4 +238,3 @@ func resourceInventory(
 // QuantResearchCombinedOutputRegistryVersion is the next immutable combined
 // Registry version. Existing frozen versions are never replaced in place.
 const QuantResearchCombinedOutputRegistryVersion = "1.8.0"
-

@@ -44,7 +44,7 @@ func newQuantFactorStageComposition(
 		return nil, nil
 	}
 	return &quantFactorStageComposition{
-		repository: repository,
+		repository:    repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

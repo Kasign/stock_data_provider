@@ -425,7 +425,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		ctx,
 		&researchflowComposition{
 			runRepository: repository,
-			clock: runtimeClock, ids: ids,
+			clock:         runtimeClock, ids: ids,
 			stageExecutor: composition.executor, outputRegistries: outputRegistries,
 		},
 		serverconfig.ResearchflowCapacity{

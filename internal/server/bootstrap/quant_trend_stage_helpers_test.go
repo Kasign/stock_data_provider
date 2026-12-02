@@ -44,7 +44,7 @@ func newQuantTrendStageComposition(
 		return nil, nil
 	}
 	return &quantTrendStageComposition{
-		repository: repository,
+		repository:    repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

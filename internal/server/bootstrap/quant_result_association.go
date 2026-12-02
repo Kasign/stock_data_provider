@@ -35,7 +35,7 @@ func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runR
 	for _, stage := range aggregate.Stages {
 		stages = append(stages, quantcontract.RunStageSnapshot{
 			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
-			OutputRef: cloneQuantAssociationRef(stage.OutputRef),
+			OutputRef:         cloneQuantAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneQuantAssociationRef(stage.QualitySummaryRef),
 		})
 	}
@@ -59,12 +59,12 @@ func (adapter quantStageOutputAssociationReader) Read(
 	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
 		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.PayloadSchemaRef,
-		QualitySummarySchemaRef: expectation.QualitySummarySchemaRef,
-		ExpectedStageRef: expectation.ExpectedStageRef,
-		ExpectedOutputRef: expectation.ExpectedOutputRef,
+		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
+		ExpectedStageRef:          expectation.ExpectedStageRef,
+		ExpectedOutputRef:         expectation.ExpectedOutputRef,
 		ExpectedQualitySummaryRef: expectation.ExpectedQualityRef,
-		PayloadValidator: expectation.PayloadValidator,
-		QualitySummaryValidator: expectation.QualitySummaryValidator,
+		PayloadValidator:          expectation.PayloadValidator,
+		QualitySummaryValidator:   expectation.QualitySummaryValidator,
 	})
 	if err != nil {
 		return quantcontract.StageOutputResource{}, err

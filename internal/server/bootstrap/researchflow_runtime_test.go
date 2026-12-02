@@ -34,10 +34,10 @@ func quantIdentityRequirements() map[string]stageport.ServiceIdentityRequirement
 		PrincipalRef: "quant", RequiredScopes: []string{platformsecurity.ScopeDataRead},
 	}
 	return map[string]stageport.ServiceIdentityRequirement{
-		quantstage.SMA20StageCode: requirement,
+		quantstage.SMA20StageCode:  requirement,
 		quantstage.FactorStageCode: requirement,
-		quantstage.TrendStageCode: requirement,
-		quantstage.RiskStageCode: requirement,
+		quantstage.TrendStageCode:  requirement,
+		quantstage.RiskStageCode:   requirement,
 	}
 }
 

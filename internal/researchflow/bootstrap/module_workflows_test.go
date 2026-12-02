@@ -25,14 +25,14 @@ func workflowTestEntry(stageCode, outputType, schemaVersion, payloadRef, quality
 	return stageport.OutputEntry{
 		StageCode: stageCode, OutputType: outputType, SchemaVersion: schemaVersion,
 		PayloadSchemaRef: payloadRef, QualitySummarySchemaRef: qualityRef,
-		PayloadValidator: func(json.RawMessage) error { return nil },
+		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	}
 }
 
 func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 	stages := []stageport.StageCapability{{
-		Registration: stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
+		Registration:       stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
 		ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
 	}}
 	entries := []stageport.OutputEntry{workflowTestEntry(
@@ -46,7 +46,7 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 	}}
 	if withFeed {
 		stages = append(stages, stageport.StageCapability{
-			Registration: stageport.Registration{StageCode: newsstagecontract.CollectFeedsStageCode, Executor: workflowTestStageExecutor{}},
+			Registration:       stageport.Registration{StageCode: newsstagecontract.CollectFeedsStageCode, Executor: workflowTestStageExecutor{}},
 			ResourcePolicyRefs: []string{stageport.NewsFeedConfiguredSourcesRef},
 		})
 		entries = append(entries, workflowTestEntry(
@@ -65,7 +65,7 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 	}
 	return stageport.ModuleCapabilities{
 		ModuleCode: "news", Stages: stages,
-		OutputRegistries: []stageport.OutputRegistryDescriptor{{Version: version, Entries: entries}},
+		OutputRegistries:    []stageport.OutputRegistryDescriptor{{Version: version, Entries: entries}},
 		ResourceInventories: inventories,
 	}
 }
@@ -100,7 +100,7 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
 		stages = append(stages, stageport.StageCapability{
-			Registration: stageport.Registration{StageCode: code, Executor: workflowTestStageExecutor{}},
+			Registration:       stageport.Registration{StageCode: code, Executor: workflowTestStageExecutor{}},
 			ResourcePolicyRefs: []string{stageport.QuantDailyBarsProvidersRef},
 		})
 		descriptors = append(descriptors, stageport.OutputRegistryDescriptor{

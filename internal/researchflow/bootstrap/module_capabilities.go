@@ -90,7 +90,6 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 	return dispatcher, nil
 }
 
-
 // ModuleResourcePolicies is the Researchflow-owned projection of configured
 // resource inventories declared by business modules.
 type ModuleResourcePolicies struct {
@@ -183,7 +182,6 @@ func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (
 	}
 	return &ModuleResourcePolicies{registry: registry, resolver: resolver}, nil
 }
-
 
 // validateModuleDeclarations rejects empty, invalid or repeated module declarations
 // before Researchflow combines module-owned capabilities.

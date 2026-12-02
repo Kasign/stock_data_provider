@@ -31,13 +31,13 @@ func capabilityTestModule(moduleCode string, stageCodes ...string) stageport.Mod
 		entries = append(entries, stageport.OutputEntry{
 			StageCode: code, OutputType: code + ".output", SchemaVersion: "1.0.0",
 			PayloadSchemaRef: code + ".payload", QualitySummarySchemaRef: code + ".quality",
-			PayloadValidator: func(json.RawMessage) error { return nil },
+			PayloadValidator:        func(json.RawMessage) error { return nil },
 			QualitySummaryValidator: func(json.RawMessage) error { return nil },
 		})
 	}
 	return stageport.ModuleCapabilities{
-		ModuleCode: moduleCode,
-		Stages: stages,
+		ModuleCode:       moduleCode,
+		Stages:           stages,
 		OutputRegistries: []stageport.OutputRegistryDescriptor{{Version: map[string]string{"news": "1.0.0", "quant": "1.0.1", "first": "1.0.2", "second": "1.0.3", "sample": "1.0.4"}[moduleCode], Entries: entries}},
 	}
 }
@@ -109,7 +109,6 @@ func TestBuildModuleCapabilityProjectionsFailClosedOnInvalidDeclaration(t *testi
 		t.Fatal("invalid empty module declaration was accepted for Dispatcher construction")
 	}
 }
-
 
 func TestBuildModuleResourcePoliciesAggregatesDeclaredInventories(t *testing.T) {
 	news := capabilityTestModule("news", "news.search", "news.feed")

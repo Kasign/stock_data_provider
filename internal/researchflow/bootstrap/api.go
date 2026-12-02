@@ -16,17 +16,17 @@ import (
 
 // 跨模块消费的端口类型别名。
 type (
-	RequestIdentity           = application.RequestIdentity
-	DatabaseClock             = application.DatabaseClock
-	IDGenerator               = application.IDGenerator
-	StageExecutor             = application.StageExecutor
-	StageExecutionRequest     = application.StageExecutionRequest
-	StageExecutionResult      = application.StageExecutionResult
-	StageExecutorRegistration = application.StageExecutorRegistration
-	ResourcePolicyResolver    = application.ResourcePolicyResolver
-	StageOutputExpectation         = application.StageOutputExpectation
-	StageOutputResource            = application.StageOutputResource
-	StageOutputAssociationReader   = application.StageOutputAssociationReader
+	RequestIdentity              = application.RequestIdentity
+	DatabaseClock                = application.DatabaseClock
+	IDGenerator                  = application.IDGenerator
+	StageExecutor                = application.StageExecutor
+	StageExecutionRequest        = application.StageExecutionRequest
+	StageExecutionResult         = application.StageExecutionResult
+	StageExecutorRegistration    = application.StageExecutorRegistration
+	ResourcePolicyResolver       = application.ResourcePolicyResolver
+	StageOutputExpectation       = application.StageOutputExpectation
+	StageOutputResource          = application.StageOutputResource
+	StageOutputAssociationReader = application.StageOutputAssociationReader
 
 	CancelRunService = application.CancelRunService
 	CreateRunService = application.CreateRunService

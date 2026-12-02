@@ -266,4 +266,3 @@ func (h *researchflowHTTPHandler) writeAggregate(
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(response)
 }
-

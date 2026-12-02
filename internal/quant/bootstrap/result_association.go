@@ -62,7 +62,6 @@ func ExtractResultID(stageCode string, payload json.RawMessage) (string, error) 
 	}
 }
 
-
 // NewResultAssociationVerifier constructs the Quant Application verifier from
 // Quant-owned Stage output descriptors and Root-provided Researchflow ports.
 func NewResultAssociationVerifier(

@@ -40,7 +40,7 @@ func newQuantSMA20StageComposition(
 		return nil, nil
 	}
 	return &quantSMA20StageComposition{
-		repository: repository,
+		repository:    repository,
 		providerCodes: append([]string(nil), providerCodes...),
 	}, nil
 }

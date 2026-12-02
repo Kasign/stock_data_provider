@@ -52,12 +52,12 @@ type StageOutputExpectation struct {
 }
 
 type StageOutputResource struct {
-	Ref       string
-	RunRef    string
-	StageRef  string
+	Ref        string
+	RunRef     string
+	StageRef   string
 	AttemptRef string
-	Kind      string
-	Content   []byte
+	Kind       string
+	Content    []byte
 }
 
 // StageOutputAssociationReader is implemented by the Server adapter over Researchflow's read port.
@@ -115,7 +115,7 @@ func (contract ResultOutputContract) expectation(stage RunStageSnapshot) StageOu
 		StageCode: contract.StageCode, OutputType: contract.OutputType,
 		SchemaVersion: contract.SchemaVersion, PayloadSchemaRef: contract.PayloadSchemaRef,
 		QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
-		ExpectedStageRef: stage.Ref, ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
+		ExpectedStageRef:        stage.Ref, ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
 		PayloadValidator: contract.PayloadValidator, QualitySummaryValidator: contract.QualitySummaryValidator,
 	}
 }
@@ -274,4 +274,3 @@ func discoverAssociatedResultIDs(
 	}
 	return resultIDs, nil
 }
-

@@ -17,7 +17,7 @@ const (
 	NewsFeedStageOutputRegistryVersion   = "1.2.0"
 	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
 	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode
-	NewsFeedConfiguredSourcesRef        = stageport.NewsFeedConfiguredSourcesRef
+	NewsFeedConfiguredSourcesRef         = stageport.NewsFeedConfiguredSourcesRef
 )
 
 // SearchCandidatesAdapterFactory is supplied by the News module Bootstrap.
