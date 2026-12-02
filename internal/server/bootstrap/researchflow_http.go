@@ -138,7 +138,7 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 		h.writeError(w, r, err)
 		return
 	}
-	h.writeAggregate(w, http.StatusOK, result.Run, result.Stages)
+	h.writeAggregate(w, http.StatusOK, researchflowbootstrap.RunReadModel{Run: result.Run, Stages: result.Stages, ResultSummary: result.ResultSummary})
 }
 
 func (h *researchflowHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
@@ -256,10 +256,9 @@ func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 func (h *researchflowHTTPHandler) writeAggregate(
 	w http.ResponseWriter,
 	status int,
-	run researchflowbootstrap.Run,
-	stages []researchflowbootstrap.Stage,
+	aggregate researchflowbootstrap.RunReadModel,
 ) {
-	response := publicdto.RunAggregateFromDomain(run, stages)
+	response := publicdto.RunAggregateFromApplication(aggregate)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
