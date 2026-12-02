@@ -156,7 +156,7 @@ func TestResearchflowNotificationPublisherAllowsCancelledGoldenShape(t *testing.
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	var payload researchflowTerminalPayload
+	var payload researchflowbootstrap.TerminalOutboxPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestResearchflowNotificationPublisherRejectsPayloadFingerprintMismatch(t *t
 func TestResearchflowNotificationPublisherRejectsMismatchedRunReference(t *testing.T) {
 	receiver := &researchflowNotificationReceiverStub{}
 	message := terminalOutboxMessage(t, "succeeded", "", true)
-	var payload researchflowTerminalPayload
+	var payload researchflowbootstrap.TerminalOutboxPayload
 	if err := json.Unmarshal([]byte(message.Payload), &payload); err != nil {
 		t.Fatal(err)
 	}

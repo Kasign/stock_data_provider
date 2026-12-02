@@ -765,6 +765,11 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	// 使用 Researchflow Bootstrap 构建真实 Dispatcher，再由 Server Relay 管理进程生命周期。
+	runRefs := []string{
+		created.Run.RunRef, deadlineCreated.Run.RunRef, cancelCreated.Run.RunRef,
+		inFlightCancelCreated.Run.RunRef, recoveryCreated.Run.RunRef, rateLimitedCreated.Run.RunRef,
+		timeoutProviderCreated.Run.RunRef, malformedResponseCreated.Run.RunRef, permanentFailureCreated.Run.RunRef,
+	}
 	receiver := &newsSearchIntegrationNotificationReceiver{failFirstRunRef: created.Run.RunRef}
 	receiver.failFirst.Store(true)
 	dispatcher, err := persistence.NewOutboxDispatcher(
