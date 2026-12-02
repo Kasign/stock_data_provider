@@ -2,8 +2,8 @@ package bootstrap
 
 import (
 	"context"
-	"testing"
 	"fmt"
+	"testing"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
