@@ -77,18 +77,18 @@ func (stub *quantAssociationOutputReaderStub) Read(
 	return resource, nil
 }
 
-func quantAssociationStageStage(runRef, code string, status researchflowdomain.StageStatus) researchflowdomain.Stage {
+func quantAssociationStageStage(runRef, code, status string) researchflowapplication.StageSnapshot {
 	outputRef := "stage_output:sha256:" + strings.Repeat("1", 64)
 	qualityRef := "stage_output:sha256:" + strings.Repeat("2", 64)
-	return researchflowdomain.Stage{
-		Ref: "stage:" + code, RunRef: runRef, Code: code, Status: status, AttemptNo: 1,
+	return researchflowapplication.StageSnapshot{
+		StageRef: "stage:" + code, RunRef: runRef, StageCode: code, Status: status, AttemptNo: 1,
 		OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
 	}
 }
 
-func quantAssociationRun(runRef string, stages ...researchflowdomain.Stage) researchflowapplication.CreateRunResult {
+func quantAssociationRun(runRef string, stages ...researchflowapplication.StageSnapshot) researchflowapplication.CreateRunResult {
 	return researchflowapplication.CreateRunResult{
-		Run:    researchflowdomain.Run{Ref: runRef},
+		Run:    researchflowapplication.RunSnapshot{RunRef: runRef},
 		Stages: stages,
 	}
 }
@@ -134,7 +134,7 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			runs := &quantAssociationRunReaderStub{result: quantAssociationRun(
 				quantAssociationTestRunRef,
-				quantAssociationStageStage(quantAssociationTestRunRef, test.stageCode, researchflowdomain.StageSucceeded),
+				quantAssociationStageStage(quantAssociationTestRunRef, test.stageCode, string(researchflowdomain.StageSucceeded)),
 			)}
 			outputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowapplication.StageOutputResource{
 				test.stageCode: {Content: test.payload},
@@ -179,14 +179,14 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 	for _, test := range []struct {
 		name      string
 		resultID  string
-		stages    []researchflowdomain.Stage
+		stages    []researchflowapplication.StageSnapshot
 		resources map[string]researchflowapplication.StageOutputResource
 		wantReads int
 	}{
 		{
 			name: "different result id", resultID: quantAssociationUnrelatedResultID,
-			stages: []researchflowdomain.Stage{quantAssociationStageStage(
-				quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageSucceeded)},
+			stages: []researchflowapplication.StageSnapshot{quantAssociationStageStage(
+				quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded))},
 			resources: map[string]researchflowapplication.StageOutputResource{
 				quantstage.FactorStageCode: {Content: factorPayload},
 			},
@@ -195,15 +195,15 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 		{
 			name: "run has no Quant stage", resultID: quantAssociationSMA20ResultID,
 			stages: []researchflowdomain.Stage{{
-				Ref: "stage:news.search", RunRef: quantAssociationTestRunRef,
-				Code: "news.search", Status: researchflowdomain.StageSucceeded, AttemptNo: 1,
+				StageRef: "stage:news.search", RunRef: quantAssociationTestRunRef,
+				StageCode: "news.search", Status: string(researchflowdomain.StageSucceeded), AttemptNo: 1,
 			}},
 			wantReads: 0,
 		},
 		{
 			name: "Quant stage did not succeed", resultID: quantAssociationSMA20ResultID,
 			stages: []researchflowdomain.Stage{quantAssociationStageStage(
-				quantAssociationTestRunRef, quantstage.SMA20StageCode, researchflowdomain.StageFailed)},
+				quantAssociationTestRunRef, quantstage.SMA20StageCode, string(researchflowdomain.StageFailed))},
 			wantReads: 0,
 		},
 	} {
@@ -224,13 +224,13 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 
 func TestQuantResultAssociationVerifierFailsClosedOnInconsistentEvidence(t *testing.T) {
 	missingOutput := quantAssociationStageStage(
-		quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageSucceeded)
+		quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded))
 	missingOutput.OutputRef = nil
 	missingQuality := quantAssociationStageStage(
-		quantAssociationTestRunRef, quantstage.SMA20StageCode, researchflowdomain.StageSucceeded)
+		quantAssociationTestRunRef, quantstage.SMA20StageCode, string(researchflowdomain.StageSucceeded))
 	missingQuality.QualitySummaryRef = nil
 	foreignRun := quantAssociationStageStage(
-		"run:researchflow:other", quantstage.FactorStageCode, researchflowdomain.StageSucceeded)
+		"run:researchflow:other", quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded))
 
 	for _, test := range []struct {
 		name string
@@ -239,12 +239,12 @@ func TestQuantResultAssociationVerifierFailsClosedOnInconsistentEvidence(t *test
 		{name: "succeeded stage without output ref", run: quantAssociationRun(quantAssociationTestRunRef, missingOutput)},
 		{name: "succeeded stage without quality ref", run: quantAssociationRun(quantAssociationTestRunRef, missingQuality)},
 		{name: "duplicate stage code", run: quantAssociationRun(quantAssociationTestRunRef,
-			quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageSucceeded),
-			quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageDegraded),
+			quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
+			quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageDegraded)),
 		)},
 		{name: "stage belongs to another run", run: quantAssociationRun(quantAssociationTestRunRef, foreignRun)},
 		{name: "run aggregate mismatch", run: researchflowapplication.CreateRunResult{
-			Run:    researchflowdomain.Run{Ref: "run:researchflow:rewritten"},
+			Run:    researchflowapplication.RunSnapshot{RunRef: "run:researchflow:rewritten"},
 			Stages: []researchflowdomain.Stage{missingOutput},
 		}},
 		{name: "run without stages", run: quantAssociationRun(quantAssociationTestRunRef)},
@@ -274,7 +274,7 @@ func TestQuantResultAssociationVerifierPropagatesReadFailures(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			verifier := quantResultAssociationVerifier{
 				runs: &quantAssociationRunReaderStub{result: quantAssociationRun(quantAssociationTestRunRef,
-					quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, researchflowdomain.StageSucceeded))},
+					quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)))},
 				outputs: &quantAssociationOutputReaderStub{errs: map[string]error{quantstage.FactorStageCode: test.err}},
 			}
 			err := verifier.VerifyResultAssociation(context.Background(), quantAssociationTestRunRef, quantAssociationSMA20ResultID)
