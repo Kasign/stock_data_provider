@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
@@ -126,5 +128,222 @@ func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
 				t.Fatalf("error body does not contain code %q: %s", test.wantCode, response.Body.String())
 			}
 		})
+	}
+}
+
+
+type researchflowHTTPCreateRunStub struct {
+	result  researchflowapplication.CreateRunResult
+	err     error
+	calls   int
+	command researchflowapplication.CreateRunCommand
+}
+
+func (s *researchflowHTTPCreateRunStub) CreateRun(_ context.Context, command researchflowapplication.CreateRunCommand) (researchflowapplication.CreateRunResult, error) {
+	s.calls++
+	s.command = command
+	return s.result, s.err
+}
+
+type researchflowHTTPGetRunStub struct {
+	result researchflowapplication.CreateRunResult
+	err    error
+	calls  int
+	runRef string
+}
+
+func (s *researchflowHTTPGetRunStub) GetRun(_ context.Context, runRef string) (researchflowapplication.CreateRunResult, error) {
+	s.calls++
+	s.runRef = runRef
+	return s.result, s.err
+}
+
+type researchflowHTTPCancelRunStub struct {
+	result researchflowapplication.CancelRunResult
+	err    error
+	calls  int
+	runRef string
+}
+
+func (s *researchflowHTTPCancelRunStub) CancelRun(_ context.Context, runRef string) (researchflowapplication.CancelRunResult, error) {
+	s.calls++
+	s.runRef = runRef
+	return s.result, s.err
+}
+
+func newResearchflowHTTPRouteTestHandler(t *testing.T) (http.Handler, *http.Cookie, *researchflowHTTPCreateRunStub, *researchflowHTTPGetRunStub, *researchflowHTTPCancelRunStub) {
+	t.Helper()
+	cookie := &http.Cookie{Name: "__Secure-owner_session", Value: strings.Repeat("s", 43), Path: "/api", HttpOnly: true}
+	now := time.Date(2026, time.December, 2, 7, 0, 0, 0, time.UTC)
+	run := func(ref, status string) researchflowapplication.RunSnapshot {
+		return researchflowapplication.RunSnapshot{
+			SchemaVersion: "1.0.0", RunRef: ref, Status: status, Version: 1,
+			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
+			TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
+			InputSnapshotRefs: []string{}, CorrelationID: "corr_http", CreatedAt: now,
+		}
+	}
+	create := &researchflowHTTPCreateRunStub{result: researchflowapplication.CreateRunResult{
+		Run: run("run_created", researchflowapplication.RunStatusCreated), Stages: []researchflowapplication.StageSnapshot{},
+	}}
+	get := &researchflowHTTPGetRunStub{result: researchflowapplication.CreateRunResult{
+		Run: run("run_get", researchflowapplication.RunStatusRunning), Stages: []researchflowapplication.StageSnapshot{},
+	}}
+	cancel := &researchflowHTTPCancelRunStub{result: researchflowapplication.CancelRunResult{
+		Run: run("run_cancel", researchflowapplication.RunStatusCancelling), Stages: []researchflowapplication.StageSnapshot{},
+		Started: true,
+	}}
+	owner := &ownerSessionComposition{
+		authenticator: fakeSessionRequestAuthenticator{cookie: cookie},
+		cookie: platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
+		researchflow: &researchflowOwnerComposition{
+			createRun: create, getRun: get, cancelRun: cancel,
+		},
+	}
+	handler, err := newResearchflowHTTPHandler(owner)
+	if err != nil {
+		t.Fatalf("newResearchflowHTTPHandler: %v", err)
+	}
+	return handler, cookie, create, get, cancel
+}
+
+func addResearchflowOwnerCookie(request *http.Request, cookie *http.Cookie) {
+	request.AddCookie(cookie)
+}
+
+func assertResearchflowRunResponse(t *testing.T, response *httptest.ResponseRecorder, wantRunRef string) {
+	t.Helper()
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body=%s", response.Code, http.StatusOK, response.Body.String())
+	}
+	if response.Header().Get("Content-Type") != "application/json; charset=utf-8" ||
+		response.Header().Get("Cache-Control") != "no-store" ||
+		response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("response headers do not preserve the HTTP contract: %#v", response.Header())
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	run, ok := payload["run"].(map[string]any)
+	if !ok || run["run_ref"] != wantRunRef {
+		t.Fatalf("run_ref = %#v, want %q; payload=%#v", run["run_ref"], wantRunRef, payload)
+	}
+	stages, ok := payload["stages"].([]any)
+	if !ok || len(stages) != 0 {
+		t.Fatalf("empty Stage collection must remain an array: %#v", payload["stages"])
+	}
+	if value, exists := run["result_summary_ref"]; !exists || value != nil {
+		t.Fatalf("result_summary_ref must remain explicit null: %#v", run["result_summary_ref"])
+	}
+	if value, exists := payload["result_summary"]; !exists || value != nil {
+		t.Fatalf("result_summary must remain explicit null: %#v", payload["result_summary"])
+	}
+}
+
+func TestResearchflowHTTPRoutesExecuteApplicationUseCases(t *testing.T) {
+	handler, cookie, create, get, cancel := newResearchflowHTTPRouteTestHandler(t)
+
+	createBody := `{"schema_version":"1.0.0","idempotency_key":"idem_http","template_ref":"daily","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{}}`
+	createRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(createBody))
+	createRequest.Header.Set("Content-Type", "application/json")
+	addResearchflowOwnerCookie(createRequest, cookie)
+	createResponse := httptest.NewRecorder()
+	handler.ServeHTTP(createResponse, createRequest)
+	assertResearchflowRunResponse(t, createResponse, "run_created")
+	if create.calls != 1 || create.command.IdempotencyKey != "idem_http" ||
+		create.command.TemplateRef != "daily" || create.command.InputSnapshotRefs == nil ||
+		len(create.command.InputSnapshotRefs) != 0 || string(create.command.Parameters) != "{}" {
+		t.Fatalf("CreateRun Application command was not preserved: calls=%d command=%+v", create.calls, create.command)
+	}
+
+	getRequest := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_get", nil)
+	addResearchflowOwnerCookie(getRequest, cookie)
+	getResponse := httptest.NewRecorder()
+	handler.ServeHTTP(getResponse, getRequest)
+	assertResearchflowRunResponse(t, getResponse, "run_get")
+	if get.calls != 1 || get.runRef != "run_get" {
+		t.Fatalf("GetRun use case input mismatch: calls=%d run_ref=%q", get.calls, get.runRef)
+	}
+
+	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs/run_cancel/cancel", nil)
+	addResearchflowOwnerCookie(cancelRequest, cookie)
+	cancelResponse := httptest.NewRecorder()
+	handler.ServeHTTP(cancelResponse, cancelRequest)
+	assertResearchflowRunResponse(t, cancelResponse, "run_cancel")
+	if cancel.calls != 1 || cancel.runRef != "run_cancel" {
+		t.Fatalf("CancelRun use case input mismatch: calls=%d run_ref=%q", cancel.calls, cancel.runRef)
+	}
+}
+
+func TestResearchflowCreateRouteRejectsInvalidJSONRequests(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+	}{
+		{name: "missing content type", body: `{"schema_version":"1.0.0"}`},
+		{name: "unknown field", contentType: "application/json", body: `{"schema_version":"1.0.0","unknown":true}`},
+		{name: "invalid JSON", contentType: "application/json", body: `{"schema_version":`},
+		{name: "multiple JSON values", contentType: "application/json", body: `{"schema_version":"1.0.0"} {"schema_version":"1.0.0"}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler, cookie, create, _, _ := newResearchflowHTTPRouteTestHandler(t)
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(test.body))
+			if test.contentType != "" {
+				request.Header.Set("Content-Type", test.contentType)
+			}
+			addResearchflowOwnerCookie(request, cookie)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "server.invalid_researchflow_create_request") {
+				t.Fatalf("invalid request mapping mismatch: status=%d body=%s", response.Code, response.Body.String())
+			}
+			if create.calls != 0 {
+				t.Fatalf("invalid request reached CreateRun use case %d times", create.calls)
+			}
+		})
+	}
+}
+
+func TestResearchflowHTTPRoutesMapApplicationErrors(t *testing.T) {
+	handler, cookie, _, get, cancel := newResearchflowHTTPRouteTestHandler(t)
+	get.err = researchflowbootstrap.ErrRunAccessDenied
+	getRequest := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_denied", nil)
+	addResearchflowOwnerCookie(getRequest, cookie)
+	getResponse := httptest.NewRecorder()
+	handler.ServeHTTP(getResponse, getRequest)
+	if getResponse.Code != http.StatusForbidden || !strings.Contains(getResponse.Body.String(), "researchflow.run_access_denied") {
+		t.Fatalf("GetRun error mapping mismatch: status=%d body=%s", getResponse.Code, getResponse.Body.String())
+	}
+
+	cancel.err = sql.ErrNoRows
+	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs/run_missing/cancel", nil)
+	addResearchflowOwnerCookie(cancelRequest, cookie)
+	cancelResponse := httptest.NewRecorder()
+	handler.ServeHTTP(cancelResponse, cancelRequest)
+	if cancelResponse.Code != http.StatusNotFound || !strings.Contains(cancelResponse.Body.String(), "researchflow.run_not_found") {
+		t.Fatalf("CancelRun error mapping mismatch: status=%d body=%s", cancelResponse.Code, cancelResponse.Body.String())
+	}
+}
+
+func TestResearchflowHTTPRouteRejectsBearerAuthentication(t *testing.T) {
+	handler, cookie, _, _, _ := newResearchflowHTTPRouteTestHandler(t)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_1", nil)
+	request.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 43))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized || !strings.Contains(response.Body.String(), "server.session_unauthenticated") {
+		t.Fatalf("Bearer authentication was not rejected by the route middleware: status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	ambiguous := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_1", nil)
+	ambiguous.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 43))
+	addResearchflowOwnerCookie(ambiguous, cookie)
+	ambiguousResponse := httptest.NewRecorder()
+	handler.ServeHTTP(ambiguousResponse, ambiguous)
+	if ambiguousResponse.Code != http.StatusBadRequest || !strings.Contains(ambiguousResponse.Body.String(), "server.ambiguous_authentication") {
+		t.Fatalf("ambiguous authentication was not rejected: status=%d body=%s", ambiguousResponse.Code, ambiguousResponse.Body.String())
 	}
 }

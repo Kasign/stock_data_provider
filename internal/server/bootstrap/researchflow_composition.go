@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	"fmt"
 	"time"
 
@@ -16,12 +17,24 @@ import (
 
 // researchflowOwnerComposition adds authenticated Owner use cases to the shared
 // execution composition. Worker Runtime does not depend on this type.
+type researchflowCreateRunUseCase interface {
+	CreateRun(context.Context, researchflowapplication.CreateRunCommand) (researchflowapplication.CreateRunResult, error)
+}
+
+type researchflowGetRunUseCase interface {
+	GetRun(context.Context, string) (researchflowapplication.CreateRunResult, error)
+}
+
+type researchflowCancelRunUseCase interface {
+	CancelRun(context.Context, string) (researchflowapplication.CancelRunResult, error)
+}
+
 type researchflowOwnerComposition struct {
 	execution        *researchflowComposition
 	newsStage        *newsmodulebootstrap.ResearchflowCapabilities
-	createRun        *researchflowbootstrap.CreateRunService
-	getRun           *researchflowbootstrap.GetRunService
-	cancelRun        *researchflowbootstrap.CancelRunService
+	createRun        researchflowCreateRunUseCase
+	getRun           researchflowGetRunUseCase
+	cancelRun        researchflowCancelRunUseCase
 	resourcePolicies researchflowbootstrap.ResourcePolicyResolver
 }
 

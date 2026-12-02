@@ -21,7 +21,7 @@ import (
 type ownerSessionHTTPHandler struct {
 	lifecycle     *serversecurity.SessionLifecycleService
 	credentials   platformsecurity.CredentialStore
-	authenticator *serversecurity.SessionAuthenticator
+	authenticator ownerSessionRequestAuthenticator
 	cookie        platformsecurity.SessionCookieConfig
 	resetState    *ownerSessionResetState
 	setupMu       sync.Mutex

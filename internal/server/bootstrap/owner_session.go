@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/http"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"sync"
@@ -16,6 +17,10 @@ import (
 )
 
 // quantResultAccessPolicyManager is the Server-facing Owner management port.
+type ownerSessionRequestAuthenticator interface {
+	Authenticate(*http.Request) (*http.Request, *http.Cookie, error)
+}
+
 type quantResultAccessPolicyManager interface {
 	Current(context.Context) (quantcontract.ResultAccessPolicyState, error)
 	Publish(context.Context, string, uint64) (quantcontract.ResultAccessPolicyState, error)
@@ -87,7 +92,7 @@ type ownerSessionComposition struct {
 	credentials       platformsecurity.CredentialStore
 	resetState        *ownerSessionResetState
 	researchflow      *researchflowOwnerComposition
-	authenticator     *serversecurity.SessionAuthenticator
+	authenticator     ownerSessionRequestAuthenticator
 	policyManager     quantResultAccessPolicyManager
 	dataPolicyManager dataAuthorizationPolicyManager
 	cookie            platformsecurity.SessionCookieConfig
