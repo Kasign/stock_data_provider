@@ -497,7 +497,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if owner.execution.stageOutputReader == nil || owner.execution.quantResultsForRun == nil {
 		t.Fatal("生产组合根未装配 Quant Run 结果发现用例")
 	}
-	stageSlice := make([]researchflowdomain.Stage, 0, len(stagesByCode))
+	stageSlice := make([]researchflowbootstrap.StageSnapshot, 0, len(stagesByCode))
 	for _, stage := range stagesByCode {
 		stageSlice = append(stageSlice, stage)
 	}
