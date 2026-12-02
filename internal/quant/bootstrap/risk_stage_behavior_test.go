@@ -16,14 +16,14 @@ import (
 )
 
 var (
-	quantRiskTestResultID = "quant_result:sha256:" + strings.Repeat("f", 64)
-	quantRiskTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("c", 64)
-	quantRiskTestAuthRef = "data_authorization:opaque-token"
+	quantRiskTestResultID             = "quant_result:sha256:" + strings.Repeat("f", 64)
+	quantRiskTestSnapshotRef          = "data_snapshot:sha256:" + strings.Repeat("c", 64)
+	quantRiskTestAuthRef              = "data_authorization:opaque-token"
 	quantRiskTestLimitPoolSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
-	quantRiskTestLimitPoolAuthRef = "data_authorization:limit-pool-opaque"
+	quantRiskTestLimitPoolAuthRef     = "data_authorization:limit-pool-opaque"
 	quantRiskTestOrderBookSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("d", 64)
-	quantRiskTestOrderBookAuthRef = "data_authorization:order-book-opaque-token"
-	quantRiskTestRefs = []string{
+	quantRiskTestOrderBookAuthRef     = "data_authorization:order-book-opaque-token"
+	quantRiskTestRefs                 = []string{
 		quantRiskTestSnapshotRef, quantRiskTestAuthRef,
 		quantRiskTestOrderBookSnapshotRef, quantRiskTestOrderBookAuthRef,
 		quantRiskTestLimitPoolSnapshotRef, quantRiskTestLimitPoolAuthRef,
@@ -32,10 +32,10 @@ var (
 
 type quantRiskStageAdapterStub struct {
 	request quantstage.RiskRequest
-	output quantstage.RiskOutput
+	output  quantstage.RiskOutput
 	quality quantstage.RiskQualitySummary
-	err error
-	calls int
+	err     error
+	calls   int
 }
 
 func (stub *quantRiskStageAdapterStub) Execute(_ context.Context, request quantstage.RiskRequest) (quantstage.RiskOutput, quantstage.RiskQualitySummary, error) {
