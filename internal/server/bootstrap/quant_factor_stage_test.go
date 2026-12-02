@@ -119,7 +119,6 @@ func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutpu
 	}
 }
 
-
 type recordingQuantStageExecutor struct {
 	stageCode string
 	calls     int

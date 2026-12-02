@@ -125,7 +125,6 @@ func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.
 	}
 }
 
-
 func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	trendExecutor := &recordingQuantStageExecutor{}
 	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(

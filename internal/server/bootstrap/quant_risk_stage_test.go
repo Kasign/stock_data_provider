@@ -116,7 +116,6 @@ func TestBuildQuantRiskWorkflowTemplateFreezesParametersRegistryAndPropagation(t
 	}
 }
 
-
 func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	riskExecutor := &recordingQuantStageExecutor{}
 	dispatcher, err := researchflowexecution.NewStageExecutorDispatcher(
