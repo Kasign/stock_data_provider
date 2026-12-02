@@ -10,6 +10,8 @@
 //   --base <url>     被检查的站点，默认 http://127.0.0.1:8123
 //   --widths <list>  参与检查的宽度，默认 1440,390
 //   --shots <dir>    截图输出目录，给了才截图
+//   --mock           以演示数据模式（?mock=1）检查，用于验证 mock 覆盖到的页面
+//   --mock           以演示数据模式（?mock=1）检查，用于验证 mock 覆盖到的页面
 //   --keep-open      检查结束后不关闭浏览器（调试用）
 //
 // 退出码：0 表示无控制台异常、无横向溢出、10 个 Tab 与横向 Tab 全部可切换。
@@ -29,6 +31,7 @@ const BASE = argOf("--base", "http://127.0.0.1:8123").replace(/\/$/, "");
 const WIDTHS = argOf("--widths", "1440,390").split(",").map((value) => Number(value.trim())).filter(Boolean);
 const SHOTS = argOf("--shots", "");
 const PORT = Number(argOf("--port", "9333"));
+const USE_MOCK = args.includes("--mock");
 const CHROME = process.env.CHROME_PATH ||
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -131,7 +134,7 @@ const summary = [];
 for (const theme of THEMES) {
   for (const width of WIDTHS) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
-    await send("Page.navigate", { url: `${BASE}/?audit=${theme}-${width}` });
+    await send("Page.navigate", { url: `${BASE}/?audit=${theme}-${width}${USE_MOCK ? "&mock=1" : ""}` });
     await sleep(3000);
     await evaluate(`localStorage.setItem('stock-provider-webui.theme.v1', ${JSON.stringify(theme)})`);
     // 主题在模块加载时应用，改存储后需要真正重载一次。

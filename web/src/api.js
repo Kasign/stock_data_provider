@@ -1,4 +1,5 @@
 import { buildQuantResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+import { mockResponse } from "./mock/index.js";
 
 export const SETTINGS_KEY = "stock-provider-webui.settings.v1";
 const DEFAULTS = Object.freeze({ marketBase: "/", analysisBase: "/" });
@@ -41,6 +42,10 @@ function isValidISODate(value) {
 }
 
 async function request(path, { method = "GET", body, signal, timeoutMs = 0, csrf = false, headers: extraHeaders = {} } = {}) {
+  // 演示数据：仅在 ?mock=1（或本次标签页已开启）时接管，未命中继续走真实请求。
+  const mocked = mockResponse(path, { method, body });
+  if (mocked !== undefined) return mocked;
+
   const headers = { Accept: "application/json", ...extraHeaders };
   if (csrf) {
     if (!ownerCSRFToken) throw new Error("当前页面没有可用的 CSRF Token，请先恢复 Owner Session。");

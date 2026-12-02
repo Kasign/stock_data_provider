@@ -5469,3 +5469,53 @@ tbody tr:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 
 /* 查询按钮在换行后靠右收口，避免第二行只剩两个按钮悬在左侧。 */
 .query-button { margin-left: auto; }
+
+/* 演示数据横幅：只有 ?mock=1 时插入，固定在底部，任何截图都能看出不是真实行情。 */
+#mock-data-banner {
+  position: fixed;
+  left: var(--layout-sidebar-width);
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(234, 184, 106, .35);
+  background: rgba(234, 184, 106, .12);
+  color: var(--text);
+  font-size: 12.5px;
+}
+#mock-data-banner .mock-banner-badge {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eab86a;
+  color: #21160a;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+#mock-data-banner .mock-banner-text { flex: 1 1 320px; min-width: 0; line-height: 1.6; }
+#mock-data-banner .mock-banner-text strong { color: #ebc17a; }
+#mock-data-banner .mock-banner-close {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(234, 184, 106, .45);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+#mock-data-banner .mock-banner-close:hover { color: var(--text); border-color: rgba(234, 184, 106, .8); }
+:root[data-theme="light"] #mock-data-banner { background: #fdf4e3; border-top-color: #f0d6a8; }
+:root[data-theme="light"] #mock-data-banner .mock-banner-text strong { color: #8a5a08; }
+:root[data-theme="light"] #mock-data-banner .mock-banner-close { color: #7a6a4f; border-color: #e2c995; }
+
+/* 底部演示横幅不能盖住页脚文字。 */
+body[data-mock="on"] .main-area { padding-bottom: 52px; }
+@media (max-width: 900px) {
+  #mock-data-banner { left: 0; align-items: flex-start; }
+}

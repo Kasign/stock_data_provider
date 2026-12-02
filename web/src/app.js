@@ -9,6 +9,7 @@ import { installSubviewTabs } from "./components/tabs.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { createWatchlistBulk } from "./views/watchlist/bulk.js";
 import { $, makeCell, setText } from "./lib/dom.js";
+import { installMockBanner } from "./mock/index.js";
 import { addCurrentSymbolToWatchlist, handleWatchlistAction } from "./views/watchlist/actions.js";
 import { createWatchlistRender } from "./views/watchlist/render.js";
 import { createScreeningView } from "./views/screening/index.js";
@@ -1043,6 +1044,11 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     else if (nextView === "research") { stockResearch.syncSymbol(); watchlistRender.renderResearchStockList(); }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
+  // 服务健康在进入系统状态的「服务健康」分区时读取一次；同一视图内切分区也要刷新。
+  if (nextView === "system" && state.sub === "health" && state.ownerSessionAuthenticated &&
+      (previousView !== nextView || previousSub !== state.sub)) {
+    void refreshServices();
+  }
   if (nextView === "chat" && previousView !== "chat") syncChatStockContextFromMarket();
   const runFlowDialog = $("#run-flow-dialog");
   const onRunTab = nextView === "research" && state.sub === "run";
@@ -1483,6 +1489,54 @@ function renderSources(payload) {
   });
 }
 
+function renderSystemHealthTable(results) {
+  const body = $("#system-health-body");
+  if (!body) return;
+  const checkedAt = formatDateTime(new Date().toISOString());
+  const rows = [
+    {
+      name: "行情与分析服务",
+      result: results?.liveness,
+      detail: results?.readyz?.ok === false
+        ? "就绪检查未通过：" + (results.readyz.error?.message || "服务端未报告原因")
+        : "存活与就绪检查通过；依赖状态以服务端报告为准。"
+    },
+    {
+      name: "数据源注册",
+      result: results?.sources,
+      detail: results?.sourceNames?.length
+        ? "已注册：" + results.sourceNames.join("、")
+        : "服务端未返回已注册数据源。"
+    },
+    {
+      name: "当前页面",
+      result: { ok: true, durationMs: 0 },
+      detail: "浏览器已加载工作台外壳；此行的状态不代表服务端健康。"
+    }
+  ];
+  body.replaceChildren();
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+    const nameCell = document.createElement("td");
+    nameCell.textContent = row.name;
+    const stateCell = document.createElement("td");
+    const pill = document.createElement("span");
+    const ok = row.result?.ok !== false;
+    pill.className = "availability-pill " + (ok ? "is-local" : "is-error");
+    pill.textContent = ok ? "正常" : "异常";
+    stateCell.append(pill);
+    const costCell = document.createElement("td");
+    costCell.textContent = Number.isFinite(row.result?.durationMs) && row.result.durationMs > 0
+      ? row.result.durationMs + " ms" : "—";
+    const timeCell = document.createElement("td");
+    timeCell.textContent = checkedAt;
+    const detailCell = document.createElement("td");
+    detailCell.textContent = row.detail;
+    tr.append(nameCell, stateCell, costCell, timeCell, detailCell);
+    body.append(tr);
+  });
+}
+
 async function refreshServices() {
   const generation = ++serviceRefreshGeneration;
   const settings = state.settings;
@@ -1501,6 +1555,19 @@ async function refreshServices() {
     ]);
     const marketState = serviceHealthState(checks[0]);
     const analysisState = serviceHealthState(checks[1]);
+    // 服务健康面板需要逐项结果与数据源清单；失败不影响顶栏连接状态。
+    void (async () => {
+      const sourcesCheck = await runHealthCheck(getDataSources, settings);
+      if (generation !== serviceRefreshGeneration) return;
+      renderSystemHealthTable({
+        liveness: checks[0],
+        readyz: checks[1],
+        sources: sourcesCheck,
+        sourceNames: Array.isArray(sourcesCheck.data?.sources)
+          ? sourcesCheck.data.sources.map((item) => item.name || item.id || "未命名数据源").slice(0, 6)
+          : []
+      });
+    })();
     const marketOK = marketState === "healthy";
     const analysisOK = analysisState === "healthy";
     if (generation !== serviceRefreshGeneration) {
@@ -3462,6 +3529,7 @@ $("#reset-local-preferences").addEventListener("click", () => {
   }
 });
 $("#reload-sources").addEventListener("click", refreshSources);
+$("#system-health-refresh")?.addEventListener("click", () => { void refreshServices(); });
 syncRefreshButtonContext($("#refresh-button"), state.view);
 $("#refresh-button").addEventListener("click", async () => {
   let button = null;
@@ -3723,6 +3791,8 @@ renderAlertCollection({ supported: false }, "attempts", "[data-alert-delivery-st
 renderRecentTasks();
 watchlistRender.renderWatchlist();
 configureDateInputs();
+installMockBanner();
+
 // 把旧一级页面收进新的横向 Tab，再按路由恢复深链。
 installSubviewNavigation();
 const initialRoute = parseRoute(window.location.hash);
