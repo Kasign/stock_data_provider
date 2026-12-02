@@ -2,15 +2,15 @@
 // 全局任务状态由主入口持有，这里只读写同一个 state 对象；历史引用与视图跳转由主入口注入。
 
 import { $, setText } from "../../lib/dom.js";
-import { formatDateTime, isRetryableApiError, normalizeAnalysisSymbol, runStatusLabel, taskStatusLabel } from "../../format.js";
-import { getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
+import { formatDateTime, isRetryableApiError, normalizeAnalysisSymbol, parseAnalysisSymbols, runStatusLabel, taskStatusLabel } from "../../format.js";
+import { createQuantResearchRun, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
 import { buildTaskEventListViewModel } from "../../task-event-list-view-model.js";
 import { buildTaskFlowSummaryViewModel } from "../../task-flow-summary-view-model.js";
 import { buildTaskEventNode } from "../../task-event-node.js";
 import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from "../../task-event-format.js";
 import { renderRunStatusView, renderSelectedTaskEventView } from "../../task-event-view.js";
 import { renderTaskResultView } from "../../task-result-view.js";
-import { mapRunStatusToTaskStatus, runStageToTaskEvent } from "../../researchflow-flow-adapters.js";
+import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent } from "../../researchflow-flow-adapters.js";
 import { renderResearchflowResultsView } from "../../researchflow-result-view.js";
 
 // 结果读取失败后的重试退避，只用于 Run 结果加载。
@@ -30,7 +30,7 @@ const TERMINAL_TASK_STATUSES = new Set(["succeeded", "partial", "failed"]);
  * }} ctx
  */
 export function createResearchRunView(ctx) {
-  const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist } = ctx;
+  const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, persistRecentTaskHistory, setRecentTasksFeedback } = ctx;
 
 function renderRunStatus(status = "") {
   renderRunStatusView({
@@ -676,7 +676,286 @@ function pollTaskSafely(generation = state.pollGeneration) {
   });
 }
 
+
+async function createTask(event) {
+  event.preventDefault();
+  const feedback = $("#task-create-feedback");
+  if (state.isCreatingTask) {
+    feedback.hidden = false;
+    feedback.textContent = "分析任务正在提交，请等待本次请求完成后再创建下一项。";
+    return;
+  }
+  state.isCreatingTask = true;
+
+  let symbols;
+  try {
+    symbols = parseAnalysisSymbols($("#task-symbols").value);
+  } catch (error) {
+    state.isCreatingTask = false;
+    feedback.hidden = false;
+    feedback.textContent = error.message;
+    return;
+  }
+  let button = null;
+  let taskType = "";
+  let payload = null;
+  let idempotencyKey = "";
+  let requestRunBase = state.settings.analysisBase;
+  let requestAnalysisGeneration = state.analysisConnectionGeneration;
+  let requestSettings = { ...state.settings, analysisBase: requestRunBase };
+  let creationContextGeneration = state.taskContextGeneration;
+  let creationHistoryGeneration = state.taskHistoryGeneration;
+
+  try {
+  feedback.hidden = true;
+  feedback.textContent = "";
+  button = $("#create-task-button");
+  button.disabled = true;
+  button.textContent = "正在写入任务队列…";
+  taskType = $("#task-type").value;
+  payload = { task_type: taskType, symbols };
+  idempotencyKey = $("#idempotency-key").value.trim();
+  requestRunBase = state.settings.analysisBase;
+  requestAnalysisGeneration = state.analysisConnectionGeneration;
+  requestSettings = { ...state.settings, analysisBase: requestRunBase };
+  state.taskContextGeneration += 1;
+  creationContextGeneration = state.taskContextGeneration;
+  creationHistoryGeneration = state.taskHistoryGeneration;
+  abortRunResultRequest();
+  state.runResultGeneration += 1;
+  releaseRunResultReloadBusy();
+  stopTaskPolling();
+  state.taskId = "";
+  state.taskCreatedAt = "";
+  state.runId = "";
+  state.runBase = requestRunBase;
+  state.taskSymbols = symbols;
+  state.taskType = taskType;
+  state.taskStatus = "";
+  state.taskFailureCode = "";
+  state.taskErrorMessage = "";
+  state.taskStatusLoading = false;
+  state.taskStatusError = "";
+  state.taskStatusErrorRetrying = false;
+  setQualityPill($("#task-status-pill"), "unknown", "正在创建");
+  state.runResult = null;
+  state.runResultReadStatus = "";
+  state.runResultReadError = "";
+  state.taskSequence = 0;
+  state.taskEventCursor = 0;
+  state.taskEvents.clear();
+  state.taskEventFilter = "all";
+  state.taskEventsLoaded = false;
+  state.taskEventsUnavailable = false;
+  state.taskEventsError = "";
+  state.selectedTaskEventSequence = null;
+  state.expandedTaskEventSequences.clear();
+  $("#task-result-section").hidden = true;
+  $("#run-flow-result-empty")?.removeAttribute("hidden");
+  $("#task-result-metrics").replaceChildren();
+  $("#task-result-structured").replaceChildren();
+  $("#task-result-warnings").replaceChildren();
+
+    // SRV-CTR-001：首批为 quant.research 单标的。取首个标的补交易所后缀；
+    // 幂等键留空时生成一个短随机键（契约层要求 1–128 字符，不能为空）。
+    const primarySymbol = researchSymbol(symbols[0]);
+    const effectiveIdempotencyKey = idempotencyKey || ("webui-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10));
+    const aggregate = await createQuantResearchRun(requestSettings, {
+      symbol: primarySymbol,
+      idempotencyKey: effectiveIdempotencyKey,
+      asOfDate: state.settings.researchAsOfDate || undefined
+    });
+    const run = aggregate?.run || {};
+    const responseRunRef = typeof run.run_ref === "string" ? run.run_ref.trim() : "";
+    // 把 Run 聚合适配成页面既有 task 结构，后续代际隔离/历史/渲染逻辑保持不变。
+    const task = {
+      task_id: responseRunRef,
+      run_id: responseRunRef,
+      status: mapRunStatusToTaskStatus(run.status),
+      created_at: run.created_at || "",
+      symbols: [primarySymbol],
+      task_type: run.template_ref || "quant.research"
+    };
+    const responseSymbolsMatch = true;
+    const responseStatusValid = TASK_STATUSES.has(task.status);
+    const responseRunIdValid = Boolean(responseRunRef);
+    const responseRunId = responseRunRef;
+    const responseStatus = task.status;
+    const responseCreatedAt = task.created_at;
+    const creationResponseWarnings = [];
+    if (symbols.length > 1) creationResponseWarnings.push("当前研究链仅支持单标的，已按首个标的 " + primarySymbol + " 创建（其余 " + (symbols.length - 1) + " 只未提交）");
+    if (!responseStatusValid) creationResponseWarnings.push("状态缺失或不受支持");
+    if (!responseRunIdValid) creationResponseWarnings.push("Run 引用缺失或格式无效");
+    const taskHistoryWasReplaced = creationHistoryGeneration !== state.taskHistoryGeneration;
+    if (requestAnalysisGeneration !== state.analysisConnectionGeneration || requestRunBase !== state.settings.analysisBase) {
+      if (typeof task?.task_id === "string" && task.task_id.trim()) {
+        const endpointRecord = {
+          task_id: task.task_id,
+          run_id: responseRunId,
+          created_at: responseCreatedAt,
+          symbols,
+          task_type: taskType,
+          status: responseStatus,
+          updated_at: new Date().toISOString(),
+          baseRef: requestRunBase
+        };
+        if (taskHistoryWasReplaced) {
+          setRecentTasksFeedback(
+            "任务已在其他研究服务地址创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。切回原地址后可手动核实。",
+            "warning"
+          );
+          feedback.hidden = false;
+          feedback.textContent = "旧连接已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
+        } else {
+          const historyPersisted = persistRecentTaskHistory(endpointRecord);
+          setRecentTasksFeedback(
+            historyPersisted
+              ? "任务已在其他研究服务地址 " + requestRunBase + " 创建，并已保存到最近研究 Run 列表。当前地址已改变；切回原地址后才能继续读取。"
+              : "任务已在其他研究服务地址创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；请切回原地址核实。",
+            "warning"
+          );
+          feedback.hidden = false;
+          feedback.textContent = historyPersisted
+            ? "任务已在旧连接创建并记录；当前界面不会把它绑定到新研究服务。切回原地址后可从最近研究 Run 恢复。"
+            : "任务已在旧连接创建，但本地历史未能确认保存。任务 ID：" + task.task_id + "。";
+        }
+      } else {
+        feedback.hidden = false;
+        feedback.textContent = "提交期间研究 API 地址已变化，返回中没有可用 task_id。无法在当前连接确认任务状态；请核实旧服务，避免盲目重复提交。";
+      }
+      return;
+    }
+    // 创建请求等待期间可能切换到历史任务；晚到的有效结果只保留引用，不接管当前页面。
+    if (creationContextGeneration !== state.taskContextGeneration) {
+      if (typeof task?.task_id === "string" && task.task_id.trim()) {
+        const endpointRecord = {
+          task_id: task.task_id,
+          run_id: responseRunId,
+          created_at: responseCreatedAt,
+          symbols,
+          task_type: taskType,
+          status: responseStatus,
+          updated_at: new Date().toISOString(),
+          baseRef: requestRunBase
+        };
+        if (taskHistoryWasReplaced) {
+          setRecentTasksFeedback(
+            "新建任务已创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。",
+            "warning"
+          );
+          feedback.hidden = false;
+          feedback.textContent = "提交前的任务请求已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
+        } else {
+          const historyPersisted = persistRecentTaskHistory(endpointRecord);
+          setRecentTasksFeedback(
+            historyPersisted
+              ? "新建任务已创建并保存到最近研究 Run 列表；当前选中的任务不会被覆盖。"
+              : "新建任务已创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；当前选中的任务不会被覆盖。",
+            "warning"
+          );
+          feedback.hidden = false;
+          feedback.textContent = historyPersisted
+            ? "新建任务 " + task.task_id + " 已记录到本地历史；页面继续跟踪当前选中的任务。"
+            : "新建任务 " + task.task_id + " 已创建，但本地历史未能确认保存。页面继续跟踪当前选中的任务。";
+        }
+      } else {
+        feedback.hidden = false;
+        feedback.textContent = "提交期间当前任务已切换，但新建任务响应没有有效 task_id，无法安全绑定或记录。请核实服务端任务记录，避免盲目重复提交。";
+      }
+      return;
+    }
+    if (!task || typeof task.task_id !== "string" || !task.task_id.trim()) {
+      const error = new Error("分析服务返回成功响应，但缺少有效 task_id，无法确认任务是否已创建。请检查服务端任务记录后再决定是否重试，避免盲目重复提交。");
+      error.creationOutcomeUnknown = true;
+      throw error;
+    }
+    state.suppressedHistoryTaskId = "";
+    state.suppressedHistoryRunBase = "";
+    state.taskId = task.task_id;
+    state.taskCreatedAt = responseCreatedAt;
+    state.runId = responseRunId;
+    state.runBase = requestRunBase;
+    state.taskSymbols = symbols;
+    state.taskType = taskType;
+    state.taskStatus = responseStatus;
+    state.taskStatusLoading = creationResponseWarnings.length > 0;
+    persistTaskReference();
+    feedback.hidden = true;
+    const normalizedTask = {
+      ...task,
+      task_id: task.task_id,
+      run_id: responseRunId,
+      status: responseStatus,
+      task_type: task.task_type || taskType,
+      symbols: task.symbols,
+      current_stage: responseSymbolsMatch ? task.current_stage : "等待服务端确认",
+      completed_stages: responseSymbolsMatch ? task.completed_stages : undefined,
+      failure_code: responseSymbolsMatch ? task.failure_code : "",
+      error_message: responseSymbolsMatch ? task.error_message : ""
+    };
+    renderTask(normalizedTask);
+    if (state.taskStatusLoading) {
+      setQualityPill($("#task-status-pill"), "unknown", "正在确认");
+    }
+    if (creationResponseWarnings.length) {
+      $("#task-poll-label").textContent = "创建任务已确认；回包" + creationResponseWarnings.join("、") +
+        "。已保留本次请求标的，正在通过服务端状态接口核实。";
+    }
+    renderTaskEvents();
+    openRunFlowDrawer();
+    const generation = state.pollGeneration;
+    // Researchflow 聚合读取一次取全 Run/Stage；终态后由 pollTask 读取降级领域结果。
+    state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 500);
+  } catch (error) {
+    try {
+    if (creationContextGeneration !== state.taskContextGeneration) {
+      feedback.hidden = false;
+      feedback.textContent = requestAnalysisGeneration !== state.analysisConnectionGeneration || requestRunBase !== state.settings.analysisBase
+        ? "提交期间研究 API 地址已变化且当前任务上下文已切换，无法确认旧连接是否创建了任务：" + errorMessage(error) + "。请核实旧服务后再决定是否重试。"
+        : "提交期间当前任务已切换；本次创建失败或结果未知，没有覆盖当前任务界面：" + errorMessage(error);
+      return;
+    }
+    $("#task-empty").hidden = false;
+    $("#task-detail").hidden = true;
+    feedback.hidden = false;
+    feedback.textContent = requestAnalysisGeneration !== state.analysisConnectionGeneration || requestRunBase !== state.settings.analysisBase
+      ? "研究 API 地址在提交期间已变化，无法确认旧连接是否创建了任务：" + errorMessage(error) + "。请核实旧服务后再决定是否重试。"
+      : error?.creationOutcomeUnknown ? error.message : "创建任务失败：" + errorMessage(error);
+    } catch (recoveryError) {
+      try {
+        feedback.hidden = false;
+        const message = typeof recoveryError?.message === "string" ? recoveryError.message : "未知异常";
+        feedback.textContent = "处理任务提交结果时发生异常，且无法更新原始错误提示：" + message;
+      } catch {
+        // 错误反馈不可用时，仍必须进入 finally 恢复提交锁。
+      }
+    }
+  } finally {
+    // 先释放逻辑提交锁，再尽力恢复 DOM；恢复失败也不能让 Promise 再次拒绝。
+    state.isCreatingTask = false;
+    try {
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+        button.replaceChildren(document.createTextNode("创建并跟踪任务 "));
+        const arrow = document.createElement("span");
+        arrow.textContent = "→";
+        button.append(arrow);
+      }
+    } catch (unlockError) {
+      try {
+        feedback.hidden = false;
+        const message = typeof unlockError?.message === "string" ? unlockError.message : "未知异常";
+        feedback.textContent = "任务提交流程已结束，但创建按钮状态恢复失败：" + message + "。请重新载入页面后重试。";
+      } catch {
+        // finally 中的反馈或 DOM 异常不得形成未处理的 Promise rejection。
+      }
+    }
+  }
+}
+
   return {
+    createTask,
     renderTask,
     renderTaskEvents,
     renderTaskResult,
