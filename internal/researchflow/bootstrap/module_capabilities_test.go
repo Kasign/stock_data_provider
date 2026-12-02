@@ -129,28 +129,28 @@ func TestBuildModuleResourcePoliciesAggregatesDeclaredInventories(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	providers, err := policies.Resolver().Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef)
+	providers, err := policies.resolver.Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(providers.AllowedProviderCodes) != 2 || providers.AllowedProviderCodes[0] != "bocha" || providers.AllowedProviderCodes[1] != "tavily" {
 		t.Fatalf("News provider snapshot = %#v", providers)
 	}
-	feed, err := policies.Resolver().Resolve(context.Background(), stageport.NewsFeedConfiguredSourcesRef)
+	feed, err := policies.resolver.Resolve(context.Background(), stageport.NewsFeedConfiguredSourcesRef)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(feed.AllowedSourceEndpointRefs) != 1 {
 		t.Fatalf("News Feed source snapshot = %#v", feed)
 	}
-	quantSnapshot, err := policies.Resolver().Resolve(context.Background(), stageport.QuantDailyBarsProvidersRef)
+	quantSnapshot, err := policies.resolver.Resolve(context.Background(), stageport.QuantDailyBarsProvidersRef)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(quantSnapshot.AllowedProviderCodes) != 1 || quantSnapshot.AllowedProviderCodes[0] != "eastmoney" {
 		t.Fatalf("Quant provider snapshot = %#v", quantSnapshot)
 	}
-	if err := policies.Registry().ValidateSnapshot(quantSnapshot); err != nil {
+	if err := policies.registry.ValidateSnapshot(quantSnapshot); err != nil {
 		t.Fatalf("validate Quant snapshot: %v", err)
 	}
 }
@@ -181,12 +181,12 @@ func TestModuleResourcePolicyResolverRejectsUndeclaredInventoryAndHonorsContext(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := policies.Resolver().Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef); !errors.Is(err, resourcepolicy.ErrPolicyNotFound) {
+	if _, err := policies.resolver.Resolve(context.Background(), stageport.NewsSearchConfiguredProvidersRef); !errors.Is(err, resourcepolicy.ErrPolicyNotFound) {
 		t.Fatalf("undeclared policy error = %v, want ErrPolicyNotFound", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := policies.Resolver().Resolve(ctx, stageport.QuantDailyBarsProvidersRef); !errors.Is(err, context.Canceled) {
+	if _, err := policies.resolver.Resolve(ctx, stageport.QuantDailyBarsProvidersRef); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled context error = %v, want context.Canceled", err)
 	}
 }

@@ -109,22 +109,6 @@ type ModuleResourcePolicies struct {
 	resolver application.ResourcePolicyResolver
 }
 
-// Registry returns the immutable policy definitions used for template preflight.
-func (p *ModuleResourcePolicies) Registry() *resourcepolicy.Registry {
-	if p == nil {
-		return nil
-	}
-	return p.registry
-}
-
-// Resolver returns the resolver that snapshots only inventories declared by modules.
-func (p *ModuleResourcePolicies) Resolver() application.ResourcePolicyResolver {
-	if p == nil {
-		return nil
-	}
-	return p.resolver
-}
-
 type moduleResourcePolicyResolver struct {
 	registry                *resourcepolicy.Registry
 	providerCodesByRef      map[string][]string

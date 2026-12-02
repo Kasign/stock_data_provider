@@ -10,8 +10,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-// OwnerStore is the minimum persistence view required by authenticated Run use cases.
-type OwnerStore interface {
+// ownerStore is the private persistence view required by authenticated Run use cases.
+type ownerStore interface {
 	application.RunRepository
 	application.RunReader
 	application.RunAccessAuthorizer
@@ -21,7 +21,7 @@ type OwnerStore interface {
 // persistenceStore is the private SQL repository composition. It is never exposed to Root.
 type persistenceStore interface {
 	runtimeStore
-	OwnerStore
+	ownerStore
 	application.StageOutputResourceReader
 	application.AttemptReader
 	application.OutboxStore
@@ -80,7 +80,7 @@ func NewPersistence(db *sql.DB, config PersistenceConfig) (*Persistence, error) 
 	}, nil
 }
 
-func (p *Persistence) OwnerStore() OwnerStore {
+func (p *Persistence) RunReader() RunReader {
 	if p == nil {
 		return nil
 	}

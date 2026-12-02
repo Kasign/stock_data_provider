@@ -131,7 +131,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet(declarations, policies.Registry())
+	set, err := BuildModuleWorkflowSet(declarations, policies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestBuildModuleWorkflowSetOmitsUnconfiguredFeedAndQuant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet(declarations, policies.Registry())
+	set, err := BuildModuleWorkflowSet(declarations, policies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet(declarations, policies.Registry())
+	set, err := BuildModuleWorkflowSet(declarations, policies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := BuildModuleWorkflowSet(declarations, policies.Registry())
+	set, err := BuildModuleWorkflowSet(declarations, policies)
 	if err != nil {
 		t.Fatal(err)
 	}

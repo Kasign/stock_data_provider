@@ -34,7 +34,6 @@ type researchflowOwnerComposition struct {
 	createRun        researchflowCreateRunUseCase
 	getRun           researchflowGetRunUseCase
 	cancelRun        researchflowCancelRunUseCase
-	resourcePolicies researchflowbootstrap.ResourcePolicyResolver
 }
 
 func newResearchflowOwnerComposition(
@@ -64,7 +63,7 @@ func newResearchflowOwnerCompositionFromExecution(
 	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
 		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
 		IDs: execution.ids, WorkflowSet: execution.workflowSet,
-		ResourcePolicies: execution.resourcePolicies, Persistence: execution.persistence,
+		Persistence: execution.persistence,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
@@ -72,7 +71,6 @@ func newResearchflowOwnerCompositionFromExecution(
 	return &researchflowOwnerComposition{
 		execution: execution, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, getRun: services.GetRun, cancelRun: services.CancelRun,
-		resourcePolicies: execution.resourcePolicies,
 	}, nil
 }
 

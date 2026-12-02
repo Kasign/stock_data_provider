@@ -8,7 +8,6 @@ import (
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -20,6 +19,7 @@ type ModuleWorkflowSet struct {
 	outputRegistries application.StageOutputRegistryResolver
 	parameterSchemas template.ParameterSchemaValidator
 	applicability    template.ApplicabilityEvaluator
+	resourcePolicies application.ResourcePolicyResolver
 }
 
 type WorkflowTemplateSummary struct {
@@ -67,9 +67,9 @@ func (s *ModuleWorkflowSet) publish(ctx context.Context, publisher templatePubli
 // Server supplies only declarations and the Researchflow ResourcePolicy Registry.
 func BuildModuleWorkflowSet(
 	declarations []stageport.ModuleCapabilities,
-	policies *resourcepolicy.Registry,
+	policies *ModuleResourcePolicies,
 ) (*ModuleWorkflowSet, error) {
-	if policies == nil {
+	if policies == nil || policies.registry == nil || policies.resolver == nil {
 		return nil, errors.New("Researchflow module workflow construction requires ResourcePolicy Registry")
 	}
 	if len(declarations) == 0 {
@@ -78,6 +78,7 @@ func BuildModuleWorkflowSet(
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, fmt.Errorf("validate module workflow declarations: %w", err)
 	}
+	policyRegistry := policies.registry
 	outputs, err := buildModuleOutputRegistries(declarations...)
 	if err != nil {
 		return nil, fmt.Errorf("build module Output Registries for workflow templates: %w", err)
@@ -102,7 +103,7 @@ func BuildModuleWorkflowSet(
 			searchVersion, feedVersion = "", newsRegistry.Version()
 		}
 		searchTemplate, buildErr := BuildNewsSearchWorkflowTemplate(
-			newsRegistry, policies, schemas, applicability, searchVersion, feedVersion,
+			newsRegistry, policyRegistry, schemas, applicability, searchVersion, feedVersion,
 		)
 		if buildErr != nil {
 			return nil, fmt.Errorf("preflight News Search workflow template: %w", buildErr)
@@ -114,7 +115,7 @@ func BuildModuleWorkflowSet(
 				return nil, errors.New("News Feed Stage is declared without a configured Source/Endpoint inventory")
 			}
 			feedTemplate, feedErr := BuildNewsFeedWorkflowTemplate(
-				newsRegistry, policies, schemas, applicability, newsRegistry.Version(), sourceRefs,
+				newsRegistry, policyRegistry, schemas, applicability, newsRegistry.Version(), sourceRefs,
 			)
 			if feedErr != nil {
 				return nil, fmt.Errorf("preflight News Feed workflow template: %w", feedErr)
@@ -164,22 +165,22 @@ func BuildModuleWorkflowSet(
 			return nil
 		}
 		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantSMA20WorkflowTemplate(r, policies, schemas, applicability, id)
+			return BuildQuantSMA20WorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantFactorWorkflowTemplate(r, policies, schemas, applicability, id)
+			return BuildQuantFactorWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantTrendWorkflowTemplate(r, policies, schemas, applicability, id)
+			return BuildQuantTrendWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantRiskWorkflowTemplate(r, policies, schemas, applicability, id)
+			return BuildQuantRiskWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
@@ -221,7 +222,7 @@ func BuildModuleWorkflowSet(
 			factor, _ := outputs.forStage(requiredCodes[1])
 			trend, _ := outputs.forStage(requiredCodes[2])
 			risk, _ := outputs.forStage(requiredCodes[3])
-			researchTemplate, combined, buildErr := BuildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policies, contract)
+			researchTemplate, combined, buildErr := BuildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policyRegistry, contract)
 			if buildErr != nil {
 				return nil, fmt.Errorf("preflight Quant Research workflow template: %w", buildErr)
 			}
@@ -246,6 +247,7 @@ func BuildModuleWorkflowSet(
 		outputRegistries: registrySet,
 		parameterSchemas: schemas,
 		applicability:    applicability,
+		resourcePolicies: policies.resolver,
 	}, nil
 }
 

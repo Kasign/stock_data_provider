@@ -17,7 +17,6 @@ type OwnerServicesDependencies struct {
 	RunDeadline      time.Duration
 	IDs              application.IDGenerator
 	WorkflowSet      *ModuleWorkflowSet
-	ResourcePolicies application.ResourcePolicyResolver
 	Persistence      *Persistence
 }
 
@@ -43,17 +42,17 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 	if dependencies.Identity == nil || dependencies.Clock == nil || dependencies.RunDeadline <= 0 ||
 		dependencies.IDs == nil || dependencies.WorkflowSet == nil ||
 		dependencies.WorkflowSet.parameterSchemas == nil || dependencies.WorkflowSet.applicability == nil ||
-		dependencies.ResourcePolicies == nil || dependencies.Persistence == nil || dependencies.Persistence.templates == nil {
+		dependencies.WorkflowSet.resourcePolicies == nil || dependencies.Persistence == nil || dependencies.Persistence.templates == nil {
 		return nil, errors.New("Researchflow Owner services require complete trusted dependencies")
 	}
-	store := dependencies.Persistence.OwnerStore()
+	store := dependencies.Persistence.runs
 	if store == nil {
-		return nil, errors.New("Researchflow Owner services require the Persistence OwnerStore")
+		return nil, errors.New("Researchflow Owner services require the private Persistence store")
 	}
 	createRun, err := application.NewCreateRunService(
 		dependencies.Identity, dependencies.Clock, dependencies.RunDeadline,
 		dependencies.IDs, dependencies.Persistence.templates, dependencies.WorkflowSet.parameterSchemas,
-		dependencies.WorkflowSet.applicability, nil, dependencies.ResourcePolicies, store,
+		dependencies.WorkflowSet.applicability, nil, dependencies.WorkflowSet.resourcePolicies, store,
 	)
 	if err != nil {
 		return nil, err

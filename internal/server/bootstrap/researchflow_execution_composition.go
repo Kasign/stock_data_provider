@@ -30,11 +30,10 @@ type researchflowComposition struct {
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
-	runRepository      researchflowbootstrap.OwnerStore
+	runRepository      researchflowbootstrap.RunReader
 	outboxStore        researchflowbootstrap.OutboxStore
 	persistence        *researchflowbootstrap.Persistence
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
-	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
 	moduleCapabilities []stageport.ModuleCapabilities
 	clock              researchflowbootstrap.DatabaseClock
 	ids                researchflowbootstrap.IDGenerator
@@ -134,11 +133,10 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module ResourcePolicies: %w", err)
 	}
-	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies.Registry())
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies)
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
 	}
-	policyResolver := modulePolicies.Resolver()
 
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
 		MaxQueuedRuns: capacity.MaxQueuedRuns,
@@ -147,7 +145,7 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
-	runRepository := persistence.OwnerStore()
+	runRepository := persistence.RunReader()
 	outboxStore := persistence.OutboxStore()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
@@ -213,7 +211,6 @@ func newResearchflowComposition(
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, outboxStore: outboxStore,
 		persistence: persistence, workflowSet: workflowSet,
-		resourcePolicies: policyResolver,
 		moduleCapabilities: declarations,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,

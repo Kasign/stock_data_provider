@@ -52,7 +52,7 @@ func TestNewPersistenceRejectsMissingCapacity(t *testing.T) {
 
 func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
-		OwnerStore() OwnerStore
+		RunReader() RunReader
 		OutboxStore() application.OutboxStore
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
 		DatabaseClock() application.DatabaseClock
@@ -62,7 +62,7 @@ func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 
 func TestPersistenceNilReceiverReturnsNilViews(t *testing.T) {
 	var persistence *Persistence
-		persistence.OwnerStore() != nil ||
+		persistence.RunReader() != nil ||
 		persistence.OutboxStore() != nil ||
 		persistence.PublishWorkflowSet(context.Background(), nil) == nil ||
 		persistence.DatabaseClock() != nil ||

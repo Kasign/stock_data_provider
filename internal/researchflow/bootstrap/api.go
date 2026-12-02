@@ -11,9 +11,9 @@ import (
 // 跨模块消费的端口类型别名。
 type (
 	RequestIdentity              = application.RequestIdentity
+	RunReader                    = application.RunReader
 	DatabaseClock                = application.DatabaseClock
 	IDGenerator                  = application.IDGenerator
-	ResourcePolicyResolver       = application.ResourcePolicyResolver
 	StageOutputExpectation       = application.StageOutputExpectation
 	StageOutputResource          = application.StageOutputResource
 	StageOutputAssociationReader = application.StageOutputAssociationReader
