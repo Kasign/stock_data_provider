@@ -13,11 +13,9 @@ type getRunIdentityStub struct {
 	err    error
 }
 
-func (s getRunIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) {
-	return s.caller, s.err
-}
+func (s getRunIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) { return s.caller, s.err }
 func (getRunIdentityStub) OriginatingRequestID(context.Context) *string { return nil }
-func (getRunIdentityStub) CorrelationID(context.Context) string         { return "" }
+func (getRunIdentityStub) CorrelationID(context.Context) string { return "" }
 
 type getRunAuthorizerStub struct {
 	caller, run string
@@ -30,16 +28,12 @@ func (s *getRunAuthorizerStub) AuthorizeRunRead(_ context.Context, caller, run s
 	s.caller, s.run = caller, run
 	return s.err
 }
-func (*getRunAuthorizerStub) AuthorizeRunCancellation(context.Context, string, string) error {
-	return nil
-}
+func (*getRunAuthorizerStub) AuthorizeRunCancellation(context.Context, string, string) error { return nil }
 
 func newGetRunService(t *testing.T, reader RunReader, authorizer *getRunAuthorizerStub) *GetRunService {
 	t.Helper()
 	service, err := NewGetRunService(getRunIdentityStub{caller: "owner"}, authorizer, reader)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	return service
 }
 
@@ -56,11 +50,14 @@ func (s *runReaderStub) GetRun(_ context.Context, ref string) (CreateRunResult, 
 
 func validReadResult() CreateRunResult {
 	return CreateRunResult{
-		Run: domain.Run{
-			Ref: "run-1", Version: 3, Status: domain.RunRunning,
-			InputSnapshotRefs: []string{"snapshot-1"}, ExcludedStages: []domain.ExcludedStage{},
+		Run: RunSnapshot{
+			RunRef: "run-1", Version: 3, Status: RunStatusRunning,
+			InputSnapshotRefs: []string{},
 		},
-		Stages: []domain.Stage{{Ref: "stage-1", RunRef: "run-1", Code: "context", Status: domain.StageReady, Version: 2}},
+		Stages: []StageSnapshot{{
+			StageRef: "stage-1", RunRef: "run-1", StageCode: "context",
+			Status: StageStatusReady, Version: 2,
+		}},
 	}
 }
 
@@ -68,14 +65,10 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 	reader := &runReaderStub{result: validReadResult()}
 	authorizer := &getRunAuthorizerStub{}
 	service, err := NewGetRunService(getRunIdentityStub{caller: "owner"}, authorizer, reader)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	got, err := service.GetRun(context.Background(), "run-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Run.Ref != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
+	if err != nil { t.Fatal(err) }
+	if got.Run.RunRef != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
 		authorizer.caller != "owner" || authorizer.run != "run-1" || authorizer.calls != 1 {
 		t.Fatalf("unexpected GetRun result: %#v", got)
 	}
@@ -83,9 +76,9 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 
 func TestGetRunRejectsUnauthenticatedOrUnauthorizedCallerBeforeStorage(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
+		name string
 		identity RequestIdentity
-		authErr  error
+		authErr error
 	}{
 		{name: "missing caller", identity: getRunIdentityStub{}},
 		{name: "identity error", identity: getRunIdentityStub{err: errors.New("identity unavailable")}},
@@ -95,16 +88,10 @@ func TestGetRunRejectsUnauthenticatedOrUnauthorizedCallerBeforeStorage(t *testin
 			reader := &runReaderStub{result: validReadResult()}
 			authorizer := &getRunAuthorizerStub{err: tc.authErr}
 			service, err := NewGetRunService(tc.identity, authorizer, reader)
-			if err != nil {
-				t.Fatal(err)
-			}
+			if err != nil { t.Fatal(err) }
 			_, err = service.GetRun(context.Background(), "run-1")
-			if err == nil {
-				t.Fatal("expected caller rejection")
-			}
-			if reader.called != "" {
-				t.Fatal("unauthenticated/unauthorized request reached Run reader")
-			}
+			if err == nil { t.Fatal("expected caller rejection") }
+			if reader.called != "" { t.Fatal("unauthenticated/unauthorized request reached Run reader") }
 		})
 	}
 }
@@ -117,24 +104,22 @@ func TestGetRunRejectsInvalidReferenceBeforeStorage(t *testing.T) {
 			t.Fatalf("GetRun(%q) error = %v, want ErrInvalidCommand", ref, err)
 		}
 	}
-	if reader.called != "" {
-		t.Fatal("invalid Run reference reached Storage")
-	}
+	if reader.called != "" { t.Fatal("invalid Run reference reached Storage") }
 }
 
 func TestGetRunRejectsCrossRunAndDuplicateStages(t *testing.T) {
 	cases := []struct {
-		name   string
-		stages []domain.Stage
+		name string
+		stages []StageSnapshot
 	}{
-		{name: "cross run", stages: []domain.Stage{{Ref: "stage-1", RunRef: "other", Code: "context", Version: 1}}},
-		{name: "duplicate ref", stages: []domain.Stage{
-			{Ref: "stage-1", RunRef: "run-1", Code: "context", Version: 1},
-			{Ref: "stage-1", RunRef: "run-1", Code: "quant", Version: 1},
+		{name: "cross run", stages: []StageSnapshot{{StageRef: "stage-1", RunRef: "other", StageCode: "context", Version: 1}}},
+		{name: "duplicate ref", stages: []StageSnapshot{
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "context", Version: 1},
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "quant", Version: 1},
 		}},
-		{name: "duplicate code", stages: []domain.Stage{
-			{Ref: "stage-1", RunRef: "run-1", Code: "context", Version: 1},
-			{Ref: "stage-2", RunRef: "run-1", Code: "context", Version: 1},
+		{name: "duplicate code", stages: []StageSnapshot{
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "context", Version: 1},
+			{StageRef: "stage-2", RunRef: "run-1", StageCode: "context", Version: 1},
 		}},
 	}
 	for _, tc := range cases {
@@ -151,7 +136,7 @@ func TestGetRunRejectsCrossRunAndDuplicateStages(t *testing.T) {
 
 func TestGetRunRequiresResultSummaryForTerminalRun(t *testing.T) {
 	result := validReadResult()
-	result.Run.Status = domain.RunSucceeded
+	result.Run.Status = RunStatusSucceeded
 	service := newGetRunService(t, &runReaderStub{result: result}, &getRunAuthorizerStub{})
 	if _, err := service.GetRun(context.Background(), "run-1"); err == nil {
 		t.Fatal("terminal Run without ResultSummary must be rejected")
