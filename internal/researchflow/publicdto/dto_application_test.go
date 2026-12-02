@@ -70,9 +70,9 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 			SchemaVersion: "1.0.0", RunRef: "run_01JBY000000000000000000001",
 			Status: application.RunStatusCreated, Version: 1, SystemAsOf: now,
 			DeadlineAt: parseTime("2026-11-06T02:00:00Z"), TemplateRef: "daily_stock_research",
-			TemplateVersion: "1.0.0",
+			TemplateVersion:     "1.0.0",
 			TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			InputSnapshotRefs: []string{"snapshot_1"}, CorrelationID: "corr_01", CreatedAt: now,
+			InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_01", CreatedAt: now,
 		},
 		Stages: []application.StageSnapshot{{
 			SchemaVersion: "1.0.0", StageRef: "stage_01", RunRef: "run_01",
@@ -81,8 +81,8 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: now,
 		}},
 		ResultSummary: &application.ResultSummarySnapshot{
-			StageOutcomes: map[string]string{"quote_snapshot": "failed"},
-			ExcludedStages: []application.ExcludedStageSnapshot{},
+			StageOutcomes:     map[string]string{"quote_snapshot": "failed"},
+			ExcludedStages:    []application.ExcludedStageSnapshot{},
 			MissingStageCodes: []string{"quote_snapshot"}, DegradedStageCodes: []string{},
 			BlockedStageCodes: []string{}, ReasonCodes: []string{"required_stage_failed"},
 			Coverage: 0, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{},
