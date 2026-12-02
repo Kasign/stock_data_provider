@@ -24,11 +24,7 @@
     },
     "event_type": {
       "type": "string",
-      "enum": [
-        "researchflow.run.terminal",
-        "quant.risk_decision.changed",
-        "research.event.lifecycle_changed"
-      ]
+      "minLength": 1
     },
     "schema_version": {
       "type": "string",
@@ -36,11 +32,7 @@
     },
     "source_module": {
       "type": "string",
-      "enum": [
-        "quant",
-        "research",
-        "researchflow"
-      ]
+      "minLength": 1
     },
     "occurred_at": {
       "type": "string",
@@ -69,55 +61,5 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     }
-  },
-  "oneOf": [
-    {
-      "properties": {
-        "event_type": {
-          "const": "researchflow.run.terminal"
-        },
-        "schema_version": {
-          "const": "1.0.0"
-        },
-        "source_module": {
-          "const": "researchflow"
-        },
-        "payload": {
-          "$ref": "urn:kasign:stock_data_provider:notification:payload:researchflow-run-terminal:1.0.0"
-        }
-      }
-    },
-    {
-      "properties": {
-        "event_type": {
-          "const": "quant.risk_decision.changed"
-        },
-        "schema_version": {
-          "const": "1.0.0"
-        },
-        "source_module": {
-          "const": "quant"
-        },
-        "payload": {
-          "$ref": "urn:kasign:stock_data_provider:notification:payload:quant-risk-decision-changed:1.0.0"
-        }
-      }
-    },
-    {
-      "properties": {
-        "event_type": {
-          "const": "research.event.lifecycle_changed"
-        },
-        "schema_version": {
-          "const": "1.0.0"
-        },
-        "source_module": {
-          "const": "research"
-        },
-        "payload": {
-          "$ref": "urn:kasign:stock_data_provider:notification:payload:research-event-lifecycle-changed:1.0.0"
-        }
-      }
-    }
-  ]
+  }
 }
