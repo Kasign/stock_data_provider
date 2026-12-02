@@ -51,9 +51,10 @@ type IdempotencyScope struct {
 }
 
 type CreateRunResult struct {
-	Run      domain.Run
-	Stages   []domain.Stage
-	Replayed bool
+	Run           RunSnapshot
+	Stages        []StageSnapshot
+	ResultSummary *ResultSummarySnapshot
+	Replayed      bool
 }
 
 type CreateRunRecord struct {
