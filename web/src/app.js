@@ -13,6 +13,7 @@ import { installMockBanner } from "./mock/index.js";
 import { addCurrentSymbolToWatchlist, handleWatchlistAction } from "./views/watchlist/actions.js";
 import { createWatchlistRender } from "./views/watchlist/render.js";
 import { createScreeningView } from "./views/screening/index.js";
+import { bindStockSectors } from "./views/stocks/sectors.js";
 import { createResearchRunView } from "./views/research/run.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
@@ -220,6 +221,7 @@ const marketActivity = bindMarketActivity(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source || "龙虎榜", targetView)
 );
+bindStockSectors(() => state.settings);
 const marketStocks = bindMarketStocks(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source, targetView)

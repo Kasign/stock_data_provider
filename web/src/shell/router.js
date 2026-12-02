@@ -29,6 +29,7 @@ export const TAB_TITLES = Object.freeze({
 
 // 页内横向 Tab 的合法取值。未列出的子路径按默认子 Tab 处理。
 export const SUBVIEWS = Object.freeze({
+  stocks: ["all", "industry", "concept"],
   research: ["run", "report", "notes", "tracking"],
   quant: ["factor", "strategy", "backtest", "result"],
   chat: ["session", "evidence"],
@@ -38,6 +39,7 @@ export const SUBVIEWS = Object.freeze({
 });
 
 export const DEFAULT_SUBVIEW = Object.freeze({
+  stocks: "all",
   research: "run",
   quant: "factor",
   chat: "session",

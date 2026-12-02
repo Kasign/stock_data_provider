@@ -186,6 +186,12 @@
             <div><p class="eyebrow">行情 / 02</p><h1>行情</h1><p class="page-subtitle">搜索股票名称或代码，查看价格、涨跌、成交额、成交量、换手率、量比、K 线与 MA5/MA20/MA60 等技术指标；公司资料、估值、筹码、资金流与公告在个股研究页继续查看。</p></div>
             <div class="last-updated"><span class="status-dot"></span><span>最近刷新</span><strong id="last-updated">—</strong></div>
           </div>
+          <div class="subview-tabs" role="tablist" aria-label="行情分区" data-subview-tabs="stocks">
+            <button class="subview-tab" type="button" role="tab" data-subview="all" id="stocks-tab-all" aria-controls="stocks-panel-all" aria-selected="true">全市场</button>
+            <button class="subview-tab" type="button" role="tab" data-subview="industry" id="stocks-tab-industry" aria-controls="stocks-panel-industry" aria-selected="false" tabindex="-1">行业</button>
+            <button class="subview-tab" type="button" role="tab" data-subview="concept" id="stocks-tab-concept" aria-controls="stocks-panel-concept" aria-selected="false" tabindex="-1">概念</button>
+          </div>
+          <section class="subview-panel" id="stocks-panel-all" role="tabpanel" data-subview-panel="all" aria-labelledby="stocks-tab-all">
           <section class="search-panel panel" id="stock-query-panel">
             <div class="search-intro"><div class="panel-kicker">标的查询</div><div class="panel-muted">输入 A 股代码，查看标准化后的上游数据</div></div>
             <form class="query-form" id="quote-form">
@@ -246,6 +252,38 @@
               <article class="metric-card"><div class="metric-label">换手率</div><div class="metric-value" id="metric-turnover">—</div><div class="metric-foot" id="metric-volume-ratio">量比 —</div></article>
               <article class="metric-card"><div class="metric-label">行情来源</div><div class="metric-value metric-source" id="metric-source">—</div><div class="metric-foot" id="metric-quote-time">行情时间 —</div></article>
             </div>
+          </section>
+
+          </section>
+          <section class="subview-panel" id="stocks-panel-industry" role="tabpanel" data-subview-panel="industry" aria-labelledby="stocks-tab-industry" hidden>
+            <section class="panel" aria-labelledby="sector-industry-title">
+              <div class="panel-heading"><div><h2 id="sector-industry-title">行业排行</h2><p>按板块聚合的真实排行，数据来自行业/概念排行接口；成分股明细待服务端提供板块成员接口后接入。</p></div>
+                <div class="panel-actions">
+                  <label class="field"><span>排序维度</span><select id="sector-industry-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
+                  <label class="field"><span>方向</span><select id="sector-industry-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
+                  <label class="field"><span>条数</span><select id="sector-industry-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
+                  <button class="button button-secondary" id="sector-industry-reload" type="button">刷新排行</button>
+                  <span class="availability-pill is-readonly" id="sector-industry-status">尚未加载</span>
+                </div>
+              </div>
+              <div class="table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="sector-industry-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-industry-body"><tr><td colspan="6" class="table-empty">进入本分区后加载排行。</td></tr></tbody></table></div>
+              <p class="field-hint" id="sector-industry-meta">数据来源、版本与采集时间以服务端回包为准。</p>
+            </section>
+          </section>
+          <section class="subview-panel" id="stocks-panel-concept" role="tabpanel" data-subview-panel="concept" aria-labelledby="stocks-tab-concept" hidden>
+            <section class="panel" aria-labelledby="sector-concept-title">
+              <div class="panel-heading"><div><h2 id="sector-concept-title">概念排行</h2><p>按板块聚合的真实排行，数据来自行业/概念排行接口；成分股明细待服务端提供板块成员接口后接入。</p></div>
+                <div class="panel-actions">
+                  <label class="field"><span>排序维度</span><select id="sector-concept-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
+                  <label class="field"><span>方向</span><select id="sector-concept-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
+                  <label class="field"><span>条数</span><select id="sector-concept-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
+                  <button class="button button-secondary" id="sector-concept-reload" type="button">刷新排行</button>
+                  <span class="availability-pill is-readonly" id="sector-concept-status">尚未加载</span>
+                </div>
+              </div>
+              <div class="table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="sector-concept-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-concept-body"><tr><td colspan="6" class="table-empty">进入本分区后加载排行。</td></tr></tbody></table></div>
+              <p class="field-hint" id="sector-concept-meta">数据来源、版本与采集时间以服务端回包为准。</p>
+            </section>
           </section>
 
         </section>
