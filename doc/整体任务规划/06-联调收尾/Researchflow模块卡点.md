@@ -143,3 +143,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - OwnerServicesDependencies 通过 opaque Persistence 取得内部 TemplateRegistry 与 OwnerStore。
 - TemplatePublisher 已变为 Bootstrap 私有接口；Server 通过 Persistence.PublishWorkflowSet 发布 Researchflow 自有 WorkflowSet，不接触 WorkflowTemplate 类型。
 - 后续仍需审查 StageOutputRegistryResolver、RuntimeStore、OutboxStore 等公开 API；代码 SHA `d2266d8a74b8a4c555154cfdfaa497bd7d825ab7`，测试/CI 待验收。
+
+## 2026-12-02 Runtime Persistence 与 Output Registry 边界收敛
+
+- RuntimeDependencies 已改为接收 opaque Persistence/ModuleWorkflowSet；内部 runtimeStore 与 StageOutputRegistryResolver 不再由 Server 组装或持有。
+- Researchflow Bootstrap 内部完成 Runtime Store、Output Registry Resolver 到 Worker/Scheduler/Scanner/Finalizer 的装配。
+- 删除 RuntimeStore()、OutputRegistries() 两个跨边界方法和 StageOutputRegistryResolver 公共 alias。
+- 仍需继续审查 OwnerStore、StageOutputReader、OutboxStore 等剩余公开持久化视图；代码 SHA `023538bbd8247275a8cdc0234d7e0fa2f2ce4bfd`，测试/CI 待验收。

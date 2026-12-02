@@ -207,3 +207,9 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 只消费 CreateRun/GetRun/CancelRun 最小 UseCase 接口，不接触具体 Application Service 指针。
 - 模板发布通过 Persistence.PublishWorkflowSet 完成；Root 不再持有 TemplatePublisher 或 WorkflowTemplate 类型。
 - 代码 SHA `d2266d8a74b8a4c555154cfdfaa497bd7d825ab7`；测试/CI 待验收。
+
+## 2026-12-02 Runtime 依赖装配收回 Researchflow Bootstrap
+
+- Server Runtime Composition 不再持有 Researchflow RuntimeStore 或 StageOutputRegistryResolver。
+- Server 仅向 Researchflow NewRuntime 传递 opaque Persistence、ModuleWorkflowSet、Clock、IDs 和 opaque ModuleStageExecutor；内部 Store/Output Registry Resolver 由 Researchflow Bootstrap 读取和装配。
+- 代码 SHA `023538bbd8247275a8cdc0234d7e0fa2f2ce4bfd`；测试/CI 待验收。

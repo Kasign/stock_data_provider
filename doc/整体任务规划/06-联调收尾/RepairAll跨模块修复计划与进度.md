@@ -47,7 +47,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices 与 Template Publisher 两组 API，但 StageOutputRegistry/Store/Outbox 导出项仍待复核；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver；剩余 OwnerStore、StageOutputReader、Outbox 等导出项仍待复核；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1371,3 +1371,11 @@
 - OwnerServicesDependencies 通过 opaque Persistence 取得内部 TemplateRegistry 和 OwnerStore，Root 不再传递 Application TemplateRegistry。
 - TemplatePublisher 变为 Researchflow Bootstrap 私有接口；模板发布统一通过 Persistence.PublishWorkflowSet，Server 不再持有 WorkflowTemplate 类型。
 - AUDIT-002 仍为进行中：StageOutputRegistryResolver、RuntimeStore、OutboxStore 等其他公开 alias 尚未完成消费者矩阵和必要性复审。
+
+## 2026-12-02 Runtime Persistence 与 Output Registry 契约收敛
+
+- 代码提交：`023538bbd8247275a8cdc0234d7e0fa2f2ce4bfd`。
+- RuntimeDependencies 改为接收 opaque Persistence 与 ModuleWorkflowSet；内部 RuntimeStore 和 StageOutputRegistryResolver 不再跨 Bootstrap 暴露。
+- 删除 Persistence.RuntimeStore()、ModuleWorkflowSet.OutputRegistries() 和 Bootstrap StageOutputRegistryResolver alias。
+- Server Composition 不再持有 RuntimeStore/OutputRegistryResolver；Researchflow Bootstrap 内部完成 Worker、Scheduler、Scanner、Finalizer 的依赖装配。
+- AUDIT-002 仍进行中：OwnerStore、StageOutputReader、OutboxStore 和其他 API 仍需按真实消费者边界复核。
