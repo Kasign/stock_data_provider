@@ -1315,3 +1315,10 @@
 - `NewOwnerServices` 改为接收整个 `ModuleWorkflowSet`，不再由 Server 拆开传递 ParameterSchemaValidator / Applicability；Server Execution Composition 不再保存模板 slice、Schema Validator、Applicability 的具体类型。
 - 从 Bootstrap API 删除 `WorkflowTemplate`、`ParameterSchemaValidator`、`ApplicabilityEvaluator` 三个内部模板类型 alias。Server 仍持有模板 Registry Publisher（持久化读写端口）和 opaque WorkflowSet，不再了解模板定义结构。
 - 这次变更只调整组合接口，不改变模板内容、Applicability 规则、Parameter Schema、Registry 版本或发布顺序；CI 验证以当前最新代码 SHA 为准。
+
+
+### 2026-12-02 WorkflowSet 诊断元数据边界补正
+
+- 进一步扫描发现 Server 启动日志仍直接遍历 `workflowTemplates` 读取模板内部字段；这说明仅删除 Composition 字段还不够。
+- 已由 `ModuleWorkflowSet.TemplateSummaries()` 提供模板 ref/version/output-registry-version/resource-policy-ref 的只读诊断投影，Server 启动日志改为消费摘要 DTO，不再读取模板定义对象。
+- 增加 WorkflowSet 模板摘要与内部模板身份字段一致性测试；模板内容仍只由 Researchflow Bootstrap 持有。
