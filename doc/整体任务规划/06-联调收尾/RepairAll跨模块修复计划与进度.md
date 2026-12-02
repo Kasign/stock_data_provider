@@ -1249,3 +1249,13 @@
 
 - 修复 CI 暴露的最后一个已知 Bootstrap 常量引用：News Feed MariaDB 集成测试仅为读取模块声明中的 PolicyRef 使用 `researchflowbootstrap.NewsFeedConfiguredSourcesRef`，现改用权威 Stage Port 常量 `stageport.NewsFeedConfiguredSourcesRef`，并移除不再需要的 Bootstrap import。
 - 该引用属于测试代码，不构成生产消费者；资源 ref 的权威定义继续归属 Stage Port/业务模块契约。
+
+
+### 2026-12-02 AUDIT-002 第三轮：清理残留 Server Stage 测试辅助
+
+- 删除 Server Bootstrap 中已无调用方的旧 Stage Composition/Executor 测试辅助：News Feed helper、News Search helper/旧组合测试、Quant SMA20/Factor/Trend/Risk Stage helper。News Search provider inventory 提取函数独立保留在 `news_search_provider_codes_test.go`，供真实 Tavily 集成测试使用。
+- 将“配置 Search Provider 时必须使用 Server 共享 HTTP Client”的断言移入 News Bootstrap capabilities 测试；将 News Search Stage 输出必须通过 Researchflow Output Registry 精确校验的断言移入 Researchflow Bootstrap 集成测试。原 Server 旧测试文件删除，不丢失这两项核心断言。
+- News Search MariaDB/Researchflow Runtime 集成测试不再调用 Server test-only Stage Composition；改为使用 News Bootstrap 的 `NewNewsSearchStageExecutor`、Stage Port 能力声明，以及 Researchflow Bootstrap 的 ResourcePolicy/WorkflowSet/Executor Dispatcher 构建链。
+- Quant Factor/Risk/Trend 的通用 Dispatcher 路由测试从 Server 删除；Researchflow Execution 的 Dispatcher 测试作为统一所有者。Quant 结果关联所需的 Stage Adapter Stub 和 Risk Association Spec 测试保留在 Server。
+- 进一步收敛 Bootstrap API：删除仅被旧测试 helper 使用的 `ParameterSchemaStore`、`ResourcePolicySnapshot`、`ResourcePolicySnapshotToPort`；删除仅供 Bootstrap 内部转发的 `AdaptStagePortExecutor`、`BuildStageOutputRegistry`，模块内部直接调用 `application` 权威实现。保留 `StageOutputRegistry`，因为它仍是 `ModuleOutputRegistries` 的返回类型组成部分。
+- 本轮没有改动真实 Root 生产装配；保留 News/Quant 结果关联、真实 Tavily、MariaDB/Redis、Owner/Worker 和跨模块集成测试。AUDIT-002 继续处理 Domain Read Model 与剩余公开类型边界；ARCH-003/006 不关闭。

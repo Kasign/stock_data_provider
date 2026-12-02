@@ -110,3 +110,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Server Runtime 和 Server Relay 对 Researchflow Bootstrap 的真实消费者已补入 AUDIT-002 矩阵；第一轮关于 StageExecutionRequest/Result 未被生产使用的判断已纠正。
 - Server HTTP 使用 publicdto 投影 JSON，但 Application GetRun 仍返回 Domain Run/Stage；稳定 Application Read DTO 尚未完成，ARCH-003/006 继续开放。
 - Server 测试目录仍有 test-only News/Quant Stage Composition/Executor helper；模块侧 49 项测试迁移不等于这些辅助层已全部迁走。后续按调用者逐项迁移，不删除覆盖。
+
+
+### 2026-12-02 Server 残留 Stage 测试辅助迁移
+
+- Server 已删除 News/Quant test-only Stage Composition/Executor helper。News Search 的 shared HTTP Client 依赖测试归 News Bootstrap；News Search 输出 Registry 精确校验测试归 Researchflow Bootstrap。
+- News Search MariaDB Runtime 集成测试现通过 News Bootstrap Executor + Stage Port 能力声明 + Researchflow Bootstrap WorkflowSet/Dispatcher 构建，不再测试 Server 私有 Stage 组合。
+- Quant 通用 Dispatcher 路由测试已归 Researchflow Execution；Server 仅保留跨模块 Result Association 断言。

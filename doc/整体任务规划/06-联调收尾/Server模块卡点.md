@@ -170,3 +170,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server HTTP 已通过 `publicdto` 投影 JSON，但 GetRun 仍返回 Domain `Run/Stage`，关联适配器仍依赖这些模型；Read DTO 收敛继续归 ARCH-003/006。
 - Server Bootstrap 测试目录仍存在 `news_search_stage_helpers_test.go`、`news_feed_stage_helpers_test.go`、`quant_*_stage_helpers_test.go` 等 test-only Stage Composition/Executor 包装。News Search 单测和 MariaDB 集成测试仍调用旧 test-only composition；这不代表生产 Root 仍逐 Stage 装配，但也不能把 Server 测试辅助全部描述为已清零。
 - 49 项测试迁移的统计保持有效；下一步逐项审查残留 helper 的调用者，将模块 Stage 行为断言迁回 News/Quant，将真实 Root 装配和跨模块验证保留在 Server。
+
+
+## 2026-12-02 Server Stage 测试辅助清理
+
+- 已删除旧 News Feed/News Search/Quant Stage Composition/Executor helper 文件；Server 不再保留这些重复模块 Stage 装配代码。
+- News Search MariaDB 集成测试改为使用 News Bootstrap Executor、Stage Port 能力声明和 Researchflow Bootstrap WorkflowSet/Dispatcher 构建链。
+- News Search 共享 HTTP Client 依赖测试与输出 Registry 精确校验测试已迁至对应模块 Bootstrap；Tavily live tests 所需 Provider inventory helper 单独保留。
+- Quant Factor/Risk/Trend 通用 Dispatcher 路由测试迁出 Server，归 Researchflow Execution；Server 保留结果关联适配器和规格表测试。
