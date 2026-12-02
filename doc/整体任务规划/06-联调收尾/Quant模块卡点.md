@@ -1,0 +1,114 @@
+# Quant 模块卡点
+
+- 最后核验：2026-11-30
+- 代码基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
+- 模块任务范围：[Quant 模块总规划](../../quant/模块总任务规划和进度.md)
+
+## 已形成的代码能力
+
+SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合装配。SMA20 与首批 Close-only Factor 复用已授权 Close Series Snapshot。RiskDecision 是独立领域风险判断，不等于 Run 状态；当前 `quant.risk` 尚未注册为 `gate_type=hard_risk`，Run 级硬门禁执行仍未启用。未来启用时不得被评分、LLM 或 UI 覆盖。
+
+## 当前卡点
+
+| 优先级 | 卡点 | 责任方 | 解锁条件 |
+|---|---|---|---|
+| P1 | Risk 事实输入的交易状态、涨跌停、可交易量及其 PIT 证据仍需完整验证 | Data / Quant / Researchflow | 真实数据、精确 system_as_of、来源版本和授权读取链通过 |
+| P1 | Risk 规则目录、版本绑定和生产加载/发布边界需核实 | Quant | 明确权威规则源、缺失规则的 fail-closed 行为和审计证据 |
+| P1 | Risk Provider 请求失败仍需区分事实缺失与执行故障 | Data / Quant | 保留原始依赖故障；按 Risk 规则 fail-closed，不伪装为正常结果 |
+| P1 | Trend 算法语义、输入对齐和结果解释需闭环 | Quant | 完成 Trend 专项决议及契约/Schema/Golden/生产消费者核验 |
+| P2 | Indicator Registry、生产 Facade 和消费者接线需逐项确认 | Quant / Researchflow | 每个能力具备真实输入、强类型结果、Registry、Schema/Golden 和调用方 |
+| P2 | 通用 OHLC Decimal 能力受 DATA-CTR-005/007 等 deferred 契约约束 | Data / Quant | 按 PLAT-002 重新进入条件定点复核；不把 Close-only 路径扩张为通用能力 |
+
+## 不可突破的规则
+
+- Risk Gate 的拒绝/阻断不得被分数、LLM、报告 Projector 或 UI 覆盖。
+- Run succeeded 不代表 RiskDecision allow。
+- 缺少可信交易事实时按规则 fail-closed，不使用猜测值补齐。
+- 未注册的 Payload 不得进入结果 Envelope。
+
+## 证据入口
+
+- [Risk 可交易性规则与 Run 级硬门禁边界](../../quant/09-risk-tradability硬门禁切片与前置.md)
+- [Price Limit 事实闭环历史方案](../../quant/12-price_limit事实闭环方案与前置核实.md)
+- [事实快照 as-of 历史决策分析](../../quant/18-事实快照as-of读取语义影响分析.md)
+- [项目级契约登记簿](../../contract/PLAT-002-项目级契约冻结登记簿.md)
+
+## Researchflow Stage Capability 迁移（2026-12-01）
+
+- Quant Bootstrap 已新增统一 Researchflow 能力集合工厂，内部组装 SMA20、Factor、Trend、Risk 四类 Stage Adapter/Executor，并声明输出描述符、DailyBars Provider 资源清单及统一 `quant` / `data:read` 身份要求。
+- Root 仍负责创建 Data→Quant 的 Snapshot/Facts DTO 桥、提供共享 Result Repository、时钟和 Risk Decision ID Generator；Quant Bootstrap 不直接依赖 Data Bootstrap 或 Platform Principal 类型。
+- 无受支持 DailyBars Provider 时不返回 Quant 能力集合，维持原先四类 Stage 一起启用/一起不启用的行为。
+- 当前 Server 尚未切换消费该能力集合；四类 Stage 生产装配和 Runtime 身份 allowlist 仍在 Server，不能视为模块自包含已完成。能力集合测试尚未运行。
+
+### Server 消费能力集合（2026-12-01 第二轮）
+
+- Server Dispatcher 的 Quant Executor registrations 已改为消费 `quantbootstrap.ResearchflowCapabilities.Declaration()`；Quant Provider Inventory 也从声明读取。
+- Server Runtime 不再维护 `isQuantStageCode` / `requiresQuantServiceIdentity` 白名单，而是按模块声明的 `ServiceIdentityRequirement` 对 PrincipalRef 和 RequiredScopes 做统一验证，并仅对声明了服务身份的 Stage 注入可信 Principal。
+- Root 仍负责 Data→Quant Snapshot/Facts DTO 桥接和共享资源创建；Quant Bootstrap 内部组装 Stage Adapter/Executor。
+- 尚未完成：Server 当前仍执行旧四个 Stage Composition 构造函数，重复创建一套未被 Dispatcher 使用的 Adapter/Executor，并从旧对象获取模板 Registry。必须继续移除这些重复装配并改为消费能力声明中的 OutputRegistry descriptors；之后补齐真实集成测试。
+- 尚未执行任何 Go 格式化或测试验证，不能标记通过。
+
+### Quant Server 重复 Adapter 清理（2026-12-01 第三轮）
+
+- 四个 Server `newQuant*StageComposition` 构造函数不再创建 Adapter/Executor，只生成模板视图所需的 Output Registry/Provider 元数据；Dispatcher 执行路径只使用 Quant Bootstrap 能力集合里的 Executor。
+- Owner Composition 的 News Stage 旧字段已改为 News ResearchflowCapabilities，清理 News 迁移后的旧字段引用。
+- 待办：将模板元数据视图也改为消费 Quant 能力声明的 OutputRegistry descriptors，删除 Server 四类 Stage Composition 生产文件和未使用的 Executor wrapper，并把相应 Stage 行为测试迁入 Quant Bootstrap。当前未执行任何 Go 验证。
+
+### Output Registry 统一消费（2026-12-01 第四轮）
+
+- Quant Output Registry 现从 `ResearchflowCapabilities.Declaration().OutputRegistries` 统一构建，Server 不再通过四个独立 Descriptor 函数创建 Registry。
+- 四个 Server Stage Composition 构造函数只生成模板视图，不再装配 Adapter/Executor/Registry。
+- 下一步应把模板视图和四个单 Stage 模板及 quant.research 组合模板迁入 Researchflow Bootstrap 的模块能力消费路径，删除 Server Stage 专用生产文件；测试行为需迁至 Quant Bootstrap，保留 Server Root 装配集成测试。未运行测试/CI。
+
+### Researchflow 能力投影统一入口（2026-12-01 第五轮）
+
+- Researchflow Bootstrap 新增 `BuildModuleOutputRegistries` 和 `BuildModuleStageExecutorDispatcher`，Server 对 News/Quant 的 Registry 构建与 Stage Port Executor 适配不再各自实现。
+- Quant Registry 查找改为显式错误处理，避免能力声明与模板视图不一致时静默传入 nil。
+- 待办：模板集合、ResourcePolicy Inventory 的聚合与模板 preflight 仍留在 Server；需迁入 Researchflow Bootstrap 的统一构建流程。不能把当前状态认定为 Quant/Researchflow 解耦完成。
+- 新增投影测试但未运行；所有 Go 验证仍待统一执行。
+
+### 2026-12-01 Result Association 解析归属
+
+- Quant Bootstrap 新增四类 Result-bearing Stage 的输出契约集合和 `ExtractResultID`，输出 DTO 解析回归 Quant 所有。
+- Server Association 只读取 Quant 声明的 OutputEntry 并委托 Quant 解码 ResultID，不再复制四类 Stage Schema/Validator/Output DTO 解码规则。
+- Run Owner 授权先行和 Quant GetResult 的当前策略复核未改变；本轮新增 Bootstrap Parser/Descriptor 测试，尚未执行。
+
+### 2026-12-01 Stage 生产装配归属收敛
+
+- Server 生产路径不再逐个创建 Quant Stage composition/Executor wrapper；Quant Adapter/Executor 仍由 Quant Bootstrap 能力工厂内部组装。
+- Server 提供完整 Data DailyBars Provider inventory，由 Quant Bootstrap 自行筛选支持的 Provider，避免 Root 复制 Quant allowlist。
+- 原 Server Stage 文件现仅保留为测试辅助文件；Quant Stage 行为测试尚未整体迁入 Quant Bootstrap，仍需迁移并验证。
+- Data Snapshot/Facts Port 与 Root DTO bridge 保留，属于合法跨模块连接，不列为实现泄漏。
+
+### 2026-12-01 Result Association 归属完成（待验证）
+
+- Quant Application 新增 `ResultAssociationVerifier` 和 `GetResultsForRun`；Stage 清单过滤、OutputRef/QualitySummaryRef 检查、ResultID 提取后读取结果等业务规则不再由 Server 实现。
+- Quant Bootstrap 根据四类 Stage Output Descriptor 注入 ResultOutputContract 和 ResultID extractor；ResultID DTO 解析仍在 Quant 模块内部。
+- Server 只提供 RunStageReader、StageOutputAssociationReader 适配器，并通过 Quant Bootstrap 构建 Application 用例。
+- GetResultsForRun 只接收已通过 Researchflow Owner `GetRun` 授权的 Stage 集合；每个 Result 读取仍经过 Quant GetResult 的服务身份、当前策略和关联复核。
+- 新增 Application 测试覆盖多 Stage、非成功 Stage 跳过、未知 Stage 跳过、重复 Stage、跨 Run、缺少引用、Output 读取和 Result 读取失败。未执行验证。
+
+
+## 2026-12-02 Quant Result Association 收尾核验
+
+- Quant Bootstrap 继续提供 Result Association Output Entries 与 ResultID 强类型解析；Quant Application 拥有 Run/Stage 关联验证和 Run 结果发现。
+- 本轮修复了结构完整性校验顺序：必须先完整校验全部受支持 Stage，再读取任何 Output，避免重复 Stage Code、跨 Run Stage 等损坏聚合导致部分 Output 读取先发生。
+- Server 的 Researchflow Run/Stage Adapter 对聚合身份不一致返回 Quant 公共契约中的 `ErrInvalidStoredRecord`；Server 不直接导入 Quant Application。
+- 代码提交：`0d43084c1b844356ba03fe8e90c106a80356eec2`、`79aa239cf4b736eee06878c944b296edf3a77b2f`。最新验证仍在运行，ARCH-004 不关闭。
+
+
+## 2026-12-02 Result Association 复审
+
+- Quant Application 的关联发现现分成“完整 Stage 集合结构校验”和“逐项 Output 读取”两阶段；损坏的 Run/Stage 集合必须在任何 Output 读取前失败。
+- Server 适配保留持久化 Stage 自身的 RunRef，不再把 Run 聚合的 Ref 覆盖到所有 Stage；跨 Run Stage 回归测试曾捕获该错误。
+- Quant 公共 `contract` 暴露 `ErrInvalidStoredRecord`，Server 不直接依赖 Quant Application。
+- 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、依赖边界、Vet 已通过；全量测试仍在执行。ARCH-004 不关闭，等待最新 SHA 完整验证。
+
+
+### 2026-12-02 Quant Stage 行为测试迁移续记
+
+- 已迁入 Quant Bootstrap：Factor 5 项、SMA20 4 项、Trend 4 项、Risk 5 项 Stage Executor 行为测试。
+- 迁移后这些测试直接构造模块 Stage Executor，并使用 Researchflow Stage Port 请求/结果；不再经 Server 的测试包装器执行。
+- Server 仍保留 Quant Workflow Template、参数 Schema、Dispatcher、Output Registry 全局版本和 Result Association 测试。下一步逐项判断：模板/Schema/Applicability 归 Researchflow；Quant Result Output DTO、身份提取和 Stage 清单归 Quant；Root 注册与跨模块访问顺序归 Server。
+- 最新 HEAD 8101acf 的 Required checks、Go test suite、Integration CI、Quant module validation 尚待最终结果。

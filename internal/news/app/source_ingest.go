@@ -39,9 +39,10 @@ type IngestCollectedSourceRequest struct {
 // IngestCollectedSource 在每条 Observation 写事务内锁定并复核当前 Source/Endpoint 策略，
 // 再评估元数据持久化权限，避免授权预检与持久化之间发生撤销竞态。
 type IngestCollectedSource struct {
-	ingest  *candidateIngest
-	sources SourceCatalog
-	now     func() time.Time
+	ingest    *candidateIngest
+	sources   SourceCatalog
+	providers ProviderOutputPolicyResolver
+	now       func() time.Time
 }
 
 // NewIngestCollectedSource 是可由 Server 组合根调用的公开构造器。底层候选写入器
@@ -51,15 +52,42 @@ func NewIngestCollectedSource(
 	newID func() string,
 	sources SourceCatalog,
 ) (*IngestCollectedSource, error) {
+	return NewIngestCollectedSourceWithProviderPolicies(repository, newID, sources, nil)
+}
+
+// NewIngestCollectedSourceWithProviderPolicies 为 direct source 注册增加自身
+// 输出策略绑定。provider resolver 为空时，任何带 Provider 绑定的登记都会
+// fail-closed；无 Provider 绑定的 RSS/Licensed 登记保持既有行为。
+func NewIngestCollectedSourceWithProviderPolicies(
+	repository IdentityRepository,
+	newID func() string,
+	sources SourceCatalog,
+	providers ProviderOutputPolicyResolver,
+) (*IngestCollectedSource, error) {
 	if repository == nil || newID == nil || sources == nil {
 		return nil, ErrSourcePersistencePolicyUnavailable
 	}
 	return &IngestCollectedSource{
-		ingest: newCandidateIngest(repository, newID), sources: sources, now: time.Now,
+		ingest: newCandidateIngest(repository, newID), sources: sources, providers: providers, now: time.Now,
 	}, nil
 }
 
 func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestCollectedSourceRequest) ([]domain.Observation, error) {
+	results, err := u.ExecuteWithVersions(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	observations := make([]domain.Observation, 0, len(results))
+	for _, result := range results {
+		observations = append(observations, result.Observation)
+	}
+	return observations, nil
+}
+
+// ExecuteWithVersions keeps the persisted Observation and the exact
+// NewsItemVersion written in the same transaction so G4 can bind Evidence to
+// a real content version instead of reconstructing one from a fingerprint.
+func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request IngestCollectedSourceRequest) ([]IngestCollectedSourceResult, error) {
 	if u == nil || u.ingest == nil || u.sources == nil || ctx == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -90,6 +118,25 @@ func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestColle
 		return nil, ErrSourcePersistencePolicyUnavailable
 	}
 
+	providerCode := strings.TrimSpace(registration.ProviderCode)
+	providerRef := strings.TrimSpace(registration.ProviderOutputPolicyRef)
+	providerVersion := strings.TrimSpace(registration.ProviderOutputPolicyVersionID)
+	if providerCode == "" {
+		if providerRef != "" || providerVersion != "" {
+			return nil, ErrProviderOutputPolicyUnavailable
+		}
+	} else {
+		if providerRef == "" || providerVersion == "" || u.providers == nil {
+			return nil, ErrProviderOutputPolicyUnavailable
+		}
+		binding, err := u.providers.ResolveProviderOutputPolicy(ctx, providerCode)
+		if err != nil || strings.TrimSpace(binding.ProviderCode) != providerCode ||
+			strings.TrimSpace(binding.PolicyRef) != providerRef ||
+			strings.TrimSpace(binding.PolicyVersion) != providerVersion {
+			return nil, ErrProviderOutputPolicyUnavailable
+		}
+	}
+
 	now := u.now().UTC()
 	if result.PolicyEvaluatedAt.After(now) {
 		return nil, ErrSourcePersistencePolicyUnavailable
@@ -97,8 +144,8 @@ func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestColle
 	policyRequest := domain.CollectionPolicyRequest{
 		AccessMethod: registration.AccessMethod,
 		Purpose:      request.Purpose,
-		ContentKind:  domain.ContentMetadata,
-		StorageMode:  domain.StoragePersistentMetadata,
+		ContentKind:  domain.ContentAbstract,
+		StorageMode:  domain.StoragePersistentExcerpt,
 		Retention:    request.Retention,
 	}
 
@@ -111,10 +158,19 @@ func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestColle
 		trace.EndpointID = endpointID
 		trace.EndpointPolicyVersionID = result.EndpointPolicyVersionID
 	}
+	trace.ProviderOutputPolicyRef = providerRef
+	trace.ProviderOutputPolicyVersionID = providerVersion
 
-	// 先完整预检批次，避免前几条已写入后才发现后续条目混入 Provider 候选。
+	// 先完整预检批次，避免前几条已写入后才发现后续条目混入其他 Provider 候选。
 	for _, entry := range result.Entries {
-		if strings.TrimSpace(entry.Candidate.ProviderCode) != "" {
+		entryProviderCode := strings.TrimSpace(entry.Candidate.ProviderCode)
+		if providerCode == "" {
+			if entryProviderCode != "" {
+				return nil, ErrProviderOutputPolicyRequired
+			}
+			continue
+		}
+		if entryProviderCode != "" && entryProviderCode != providerCode {
 			return nil, ErrProviderOutputPolicyRequired
 		}
 	}
@@ -124,13 +180,18 @@ func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestColle
 		if !ok {
 			return ErrSourcePersistencePolicyUnavailable
 		}
-		sourcePolicy, endpointPolicy, _, policyErr := policyTx.LockCurrentIngestPolicies(
-			ctx, sourceID, result.SourcePolicyVersionID, endpointID, result.EndpointPolicyVersionID, "", "",
+		sourcePolicy, endpointPolicy, providerPolicy, policyErr := policyTx.LockCurrentIngestPolicies(
+			ctx, sourceID, result.SourcePolicyVersionID, endpointID, result.EndpointPolicyVersionID, providerRef, providerVersion,
 		)
 		if policyErr != nil {
 			return errors.Join(ErrSourcePersistencePolicyUnavailable, policyErr)
 		}
-		decision := domain.EvaluateSourceCollectionPolicy(sourcePolicy, endpointPolicy, policyRequest, u.now().UTC())
+		if (providerCode == "") != (providerPolicy == nil) {
+			return errors.Join(ErrProviderOutputPolicyUnavailable, ErrSourcePersistencePolicyUnavailable)
+		}
+		decision := domain.EvaluateCandidateCollectionPolicy(
+			providerPolicy, sourcePolicy, endpointPolicy, policyRequest, u.now().UTC(),
+		)
 		if !decision.Allowed {
 			return errors.Join(ErrSourcePersistencePolicyDenied, errors.New(decision.ReasonCode))
 		}
@@ -144,30 +205,39 @@ func (u *IngestCollectedSource) Execute(ctx context.Context, request IngestColle
 		if err != nil {
 			return nil, errors.Join(ErrIdentityTransaction, err)
 		}
-		return []domain.Observation{}, nil
+		return []IngestCollectedSourceResult{}, nil
 	}
 
-	observations := make([]domain.Observation, 0, len(result.Entries))
+	ingested := make([]IngestCollectedSourceResult, 0, len(result.Entries))
 	for _, entry := range result.Entries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		candidate := entry.Candidate
-		// Observation 当前只持久化元数据；不得将 Provider 摘要作为来源摘要保存。
+		candidate.ProviderCode = providerCode
+		// Observation 只保存候选元数据；来源摘要按授权层级保存，未识别正文不升级为全文。
 		candidate.ProviderSummary = ""
-		fingerprint := sha256.Sum256([]byte(
-			candidate.SourceItemID + "\x00" + candidate.RawURL + "\x00" +
-				candidate.Title + "\x00" + candidate.PublishedAtRaw,
+		content := domain.RestrictContentLayers(entry.Content, policyRequest.ContentKind)
+		contentFingerprint := domain.BuildVersionFingerprint(candidate, content)
+		canonicalURL := ""
+		if candidate.RawURL != "" {
+			if decision := domain.EvaluateSourceURL(candidate.RawURL, registration.URLPolicy); decision.Allowed {
+				canonicalURL = decision.CanonicalURL
+			}
+		}
+		identityDigest := sha256.Sum256([]byte(
+			sourceID + "\x00" + candidate.SourceItemID + "\x00" + candidate.RawURL + "\x00" +
+				canonicalURL + "\x00" + contentFingerprint,
 		))
-		idempotencyKey := prefix + "/" + hex.EncodeToString(fingerprint[:])
-		observation, ingestErr := u.ingest.executeWithPolicyTraceAndCheck(
-			ctx, sourceID, idempotencyKey, candidate, registration.URLPolicy, trace,
-			checkPersistencePolicy,
+		idempotencyKey := prefix + "/" + hex.EncodeToString(identityDigest[:])
+		observation, version, ingestErr := u.ingest.executeWithPolicyTraceAndCheckAndContentWithVersion(
+			ctx, sourceID, idempotencyKey, candidate, content,
+			registration.URLPolicy, trace, checkPersistencePolicy,
 		)
 		if ingestErr != nil {
 			return nil, ingestErr
 		}
-		observations = append(observations, observation)
+		ingested = append(ingested, IngestCollectedSourceResult{Observation: observation, Version: version})
 	}
-	return observations, nil
+	return ingested, nil
 }

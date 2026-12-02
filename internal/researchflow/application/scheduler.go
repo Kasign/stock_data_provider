@@ -262,7 +262,7 @@ type ScheduleRunResult struct {
 // intentionally invoked by the Server lifecycle; periodic scanning and Worker
 // Pool ownership remain outside this Application service.
 type Scheduler struct {
-	reader     RunReader
+	reader     DomainRunReader
 	store      SchedulePlanStore
 	clock      DatabaseClock
 	ids        IDGenerator
@@ -272,7 +272,7 @@ type Scheduler struct {
 }
 
 func NewScheduler(
-	reader RunReader,
+	reader DomainRunReader,
 	store SchedulePlanStore,
 	clock DatabaseClock,
 	ids IDGenerator,
@@ -307,7 +307,7 @@ func (s *Scheduler) ScheduleRun(ctx context.Context, runRef string) (ScheduleRun
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		snapshot, err := s.reader.GetRun(ctx, runRef)
+		snapshot, err := s.reader.GetRunDomain(ctx, runRef)
 		if err != nil {
 			return result, fmt.Errorf("load Researchflow scheduler snapshot: %w", err)
 		}

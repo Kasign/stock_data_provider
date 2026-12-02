@@ -1,7 +1,10 @@
 # Market Data 并入 Root Server 模块化单体：最终架构决议
 
-更新时间：2026-11-19
-维护分支：repair_all
+更新时间：2026-11-30
+代码核验分支：`repair_all`
+代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+
+> 本文记录已接受的模块化单体架构决议与稳定验收边界，不维护当前 CI、任务阶段或部署进度；这些状态只以 Data/Server 当前任务状态和 RepairAll 主控为准。
 
 ## 1. 决议
 
@@ -44,7 +47,7 @@ Market Data 与 Root Server 运行在同一 Go Module、同一进程中。Root S
 | /api/readyz | owner_session 或 owner_bearer | WebUI Readiness |
 | /api/v1/owner/* | SRV-CTR-002 | Session 生命周期 |
 | /api/v1/quotes、bars、bundles、data-sources、market、stocks | owner_session 或 owner_bearer | Root Data 路由；写请求 CSRF |
-| /api/v1/analysis/* | 现有 owner_bearer | 不隐式扩展认证范围 |
+| /api/v1/researchflow/runs/** | Owner Session（SRV-CTR-001） | 由 Server 注册；Researchflow 不独立暴露 HTTP 服务 |
 
 不得接受浏览器 X-API-Key，不得让 Nginx 注入 Owner Bearer，不得同时接受 Session Cookie 和 Authorization Header。
 
@@ -52,11 +55,12 @@ Market Data 与 Root Server 运行在同一 Go Module、同一进程中。Root S
 
 - Data 位于 internal/marketdata；Server 在 internal/server/bootstrap 构造 Module。
 - Data Application Port 被现有内部消费者使用；Data InProcessHandler 由 Root Router 挂载。
-- Data Migration Definitions 由 Root Migration Registry 管理。
+- Data 提供静态 Migration Definitions，由 Root Migration Registry 统一执行；Migration 执行/只读校验与 Data 物理 Schema Readiness 分开验收。
 - Data Readiness 纳入 Root Diagnostics；Data Module Lifecycle 纳入 Root 启停顺序。
 - Root Compose 仅有 stock-analysis-server 和 stock-analysis-web。
 - WebUI 与 Nginx 使用单一 /api 入口。
 - Data 独立服务入口、独立镜像/Compose 配置、Data API Key 认证与兼容迁移脚本已删除。
+- 旧 Analysis 业务 API/Worker 已退役；`cmd/analysis-api` 仅保留 Root Server 启动入口。
 
 ## 5. 明确不再采用的方案
 
@@ -79,4 +83,4 @@ Provider 自身需要的 Tushare、同花顺、TickFlow、雪球等凭据仍是�
 - 真实 MariaDB/Redis、Migration enabled/disabled、Schema 漂移、备份恢复和 SIGTERM 关闭验收通过。
 - Provider 真实请求、数据字段、时间、质量和 PIT 证据独立通过；未取得真实证据的能力保持 not-comparable / skipped。
 
-当前代码阶段：M1～M4 完成；M5 代码和单入口配置已实现，等待最新精确 SHA 完整 CI；M6 生产环境与真实 Provider 数据证据待完成。
+当前实现进度、精确 SHA 的 CI 结果、目标环境 Owner Session/数据库/Redis 验收和真实 Provider 数据证据，分别以 [Data 当前状态](../../api/当前任务状态和进度.md)、[Server 当前状态](../../server/当前任务状态和进度.md) 与 [RepairAll 主控](../06-联调收尾/RepairAll跨模块修复计划与进度.md) 为准；本文不重复维护阶段状态。

@@ -2,21 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, domain, openapi, recentTaskModule, stylesheet, watchlistModule, apiClient, taskQueue, marketActivity, stockResearch, marketOverview, serviceWiring, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
-  readFile(new URL("../../internal/analysis/domain/types.go", import.meta.url), "utf8"),
-  readFile(new URL("../../doc/api/contracts/分析任务.openapi.yaml", import.meta.url), "utf8"),
+  readFile(new URL("../../doc/server/schema/SRV-CTR-001/create-run-request-1.1.0.schema.json", import.meta.url), "utf8"),
+  readFile(new URL("../../doc/server/schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../src/recent-tasks.js", import.meta.url), "utf8"),
   readFile(new URL("../styles.css", import.meta.url), "utf8"),
   readFile(new URL("../src/watchlist.js", import.meta.url), "utf8"),
   readFile(new URL("../src/api.js", import.meta.url), "utf8"),
-  readFile(new URL("../../internal/platform/taskqueue/queue.go", import.meta.url), "utf8"),
   readFile(new URL("../src/market-activity.js", import.meta.url), "utf8"),
   readFile(new URL("../src/stock-research.js", import.meta.url), "utf8"),
   readFile(new URL("../src/market-overview.js", import.meta.url), "utf8"),
-  readFile(new URL("../../internal/service/wiring.go", import.meta.url), "utf8"),
   readFile(new URL("../src/data-center.js", import.meta.url), "utf8"),
   readFile(new URL("../src/health-check.js", import.meta.url), "utf8"),
   readFile(new URL("../../internal/marketdata/httpapi/server.go", import.meta.url), "utf8"),
@@ -39,6 +37,10 @@ const watchlistTrackingViewModel = await readFile(new URL("../src/watchlist-trac
 const watchlistListViewModel = await readFile(new URL("../src/watchlist-list-view-model.js", import.meta.url), "utf8");
 const taskEventListViewModel = await readFile(new URL("../src/task-event-list-view-model.js", import.meta.url), "utf8");
 const taskFlowSummaryViewModel = await readFile(new URL("../src/task-flow-summary-view-model.js", import.meta.url), "utf8");
+const researchflowFlow = await readFile(new URL("../src/researchflow-flow.js", import.meta.url), "utf8");
+const researchflowAdapter = await readFile(new URL("../src/researchflow-flow-adapters.js", import.meta.url), "utf8");
+const researchflowResultView = await readFile(new URL("../src/researchflow-result-view.js", import.meta.url), "utf8");
+const researchflowResultContract = await readFile(new URL("../../doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json", import.meta.url), "utf8");
 
 // UI 控制器和功能模块分拆后，跨模块契约应检查实际参与运行的源码集合。
 const app = [appSource, recentTaskModule, watchlistModule, marketOverview, marketActivity, stockResearch, dataCenter, healthCheck, marketStocksModule, taskWorkflow, watchlistItemView, watchlistImportPreviewView, watchlistTrackingViewModel, watchlistListViewModel].join("\n");
@@ -119,53 +121,66 @@ test("自选股导入预览视图模块只构建 DOM，不接管页面状态或�
   assert.doesNotMatch(watchlistImportPreviewView, /localStorage|document\.querySelector|addEventListener|fetch\s*\(/);
 });
 
-test("structured result renderer uses fields declared by Go RunResult", () => {
-  const requiredFields = [
-    "market_state",
-    "factors",
-    "signals",
-    "tradability",
-    "risk",
-    "plans",
-    "planning_rejections",
-    "execution_assessment",
-    "failure",
-    "warnings"
+test("Researchflow result renderer uses fields declared by the authorized result schema", () => {
+  const schemaFields = [
+    "run_ref",
+    "resource_kind",
+    "results",
+    "result_id",
+    "result_type",
+    "scope",
+    "system_as_of",
+    "quality_status",
+    "result_status",
+    "authorization_ref",
+    "payload_schema_version"
   ];
-  for (const field of requiredFields) {
-    assert.match(domain, new RegExp('json:"' + field + '(?:,[^"]*)?"'), "Go domain model must declare " + field);
-    assert.ok(taskResultView.includes("result." + field), "Run result adapter must render result." + field);
+  for (const field of schemaFields) {
+    assert.match(researchflowResultContract, new RegExp('"' + field + '"'), "result schema must declare " + field);
   }
-  assert.doesNotMatch(taskResultView, /signal\.(score|confidence|rationale|reason)\b/, "do not display fields absent from CandidateSignal");
+  for (const field of ["resultType", "qualityStatus", "systemAsOf", "authorizationRef", "resultId", "resultStatus"]) {
+    assert.ok(researchflowResultView.includes("item." + field), "degraded result renderer must use item." + field);
+  }
+  assert.match(researchflowResultContract, /"const": "authorized_domain_results"/);
+  assert.match(researchflowResultContract, /"result_type": \{[\s\S]*?"risk"/);
+  assert.match(researchflowResultView, /item\.resultType === "risk"[\s\S]*?item\.payload !== undefined/);
+  assert.match(researchflowResultView, /非完整研究报告/);
   assert.doesNotMatch(app, /completed_stages\s*\?\?\s*0/, "missing stage counts must not be fabricated as zero");
   assert.match(html, /id="task-create-feedback"/, "task submission errors should be shown inline");
 });
 
-test("task/event endpoint parameters and status vocabulary remain grounded in the API contract", () => {
-  assert.match(openapi, /name:\s*after_sequence/);
-  assert.match(openapi, /name:\s*limit/);
+test("Researchflow endpoint parameters and status vocabulary remain grounded in the API contract", () => {
+  for (const field of ["schema_version", "idempotency_key", "template_ref", "template_version", "input_snapshot_refs", "parameters"]) {
+    assert.match(createRunSchema, new RegExp('"' + field + '"'), "CreateRun schema must declare " + field);
+  }
+  assert.match(createRunSchema, /"const": "1\.1\.0"/);
+  assert.match(runAggregateSchema, /"stages"/);
+  assert.match(runAggregateSchema, /"result_summary"/);
+  for (const status of ["created", "queued", "running", "cancelling", "succeeded", "partial", "failed", "cancelled"]) {
+    assert.match(runAggregateSchema, new RegExp('"' + status + '"'), "Run aggregate schema must declare " + status);
+    assert.ok(researchflowAdapter.includes(status + ":"), "WebUI adapter must map Run status " + status);
+  }
   for (const status of ["queued", "running", "succeeded", "partial", "failed"]) {
     assert.match(format, new RegExp("\\b" + status + "\\s*:"), "task status " + status + " must have a UI label");
   }
-  for (const status of ["running", "completed", "blocked_data_quality", "rejected_request", "partial", "failed"]) {
-    assert.match(format, new RegExp("\\b" + status + "\\s*:"), "run status " + status + " must have a UI label");
-  }
 });
 
-test("Go rejected Run status maps to a failed task instead of false success", () => {
-  assert.match(domain, /RunStatusRejected\s+RunStatus\s*=\s*"rejected_request"/);
-  const mapper = taskQueue.match(/func taskStatusForRun\(status domain\.RunStatus\) string \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.ok(mapper, "Go task queue must have an explicit Run-to-Task status mapper");
-  assert.match(mapper, /case domain\.RunStatusFailed,\s*domain\.RunStatusRejected(?:,\s*domain\.RunStatusRunning)?:\s*return "failed"/);
+test("Researchflow cancelled Run maps to a failed task instead of false success", () => {
+  assert.match(runAggregateSchema, /"cancelled"/);
+  const mapper = researchflowAdapter.match(/const RUN_TO_TASK_STATUS = Object\.freeze\(\{[\s\S]*?\n\}\);/)?.[0] || "";
+  assert.ok(mapper, "WebUI adapter must have an explicit Run-to-Task status mapper");
+  assert.match(mapper, /failed: "failed"[\s\S]*?cancelled: "failed"/);
+  assert.doesNotMatch(researchflowAdapter, /rejected_request/);
+  assert.match(researchflowFlow, /TERMINAL_RUN_STATUSES\.has\(run\.status\)/);
 });
 
 
 test("task restoration validates local references and guards stale asynchronous responses", () => {
-  assert.match(app, /function restoreLastTask\(\)[\s\S]*?JSON\.parse\(localStorage\.getItem\(TASK_REFERENCE_KEY\) \|\| "null"\)[\s\S]*?catch \{[\s\S]*?return false;[\s\S]*?return activateTaskReference\(record\);/);
+  assert.match(app, /function restoreLastTask\(\)[\s\S]*?JSON\.parse\(localStorage\.getItem\(RUN_REFERENCE_KEY\) \|\| "null"\)[\s\S]*?catch \{[\s\S]*?return false;[\s\S]*?return activateTaskReference\(record\);/);
   assert.match(app, /function activateTaskReference\(record\)[\s\S]*?if \(!record \|\| typeof record\.task_id !== "string" \|\| !record\.task_id\.trim\(\)\) return false;[\s\S]*?stopTaskPolling\(\);[\s\S]*?state\.taskEvents\.clear\(\);[\s\S]*?void pollTaskSafely\(state\.pollGeneration\);/);
-  assert.match(app, /if \(generation !== state\.pollGeneration \|\| taskId !== state\.taskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.taskAnalysisBase !== analysisBase \|\|\s*state\.settings\.analysisBase !== analysisBase\) return;/);
-  assert.match(app, /if \(generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.taskAnalysisBase !== analysisBase \|\|\s*state\.settings\.analysisBase !== analysisBase\) return;/);
-  assert.match(app, /if \(task && TERMINAL_TASK_STATUSES\.has\(task\.status\)\) \{[\s\S]*?stopTaskPolling\(\);[\s\S]*?const runId = task\.run_id \|\| state\.runId;[\s\S]*?if \(runId\) void loadTaskRunResult\(runId, taskId\);/);
+  assert.match(app, /if \(generation !== state\.pollGeneration \|\| runRef !== state\.taskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.runBase !== runBase \|\|\s*state\.settings\.analysisBase !== runBase\) return;/);
+  assert.match(app, /if \(generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.runBase !== runBase \|\|\s*state\.settings\.analysisBase !== runBase\) return;/);
+  assert.match(app, /if \(view\.terminal\) \{\s*stopTaskPolling\(\);\s*void loadTaskRunResult\(runRef, runRef\);\s*return;\s*\}/);
   assert.match(recentTaskModule, /return \{[\s\S]*?task_id: record\.task_id\.trim\(\)[\s\S]*?status: typeof record\.status === "string" \? record\.status : ""/);
 });
 
@@ -183,7 +198,7 @@ test("failed Run refresh distinguishes the last verified same-Run result from a 
   const start = app.indexOf("async function loadTaskRunResult(runId, expectedTaskId) {");
   const end = app.indexOf("\nfunction stopTaskPolling()", start);
   const loader = start >= 0 && end > start ? app.slice(start, end) : "";
-  assert.ok(loader.includes("const retainedPreviousResult = Boolean(state.lastRunResult && state.lastRunResult.run_id === runId);"));
+  assert.ok(loader.includes("const retainedPreviousResult = Boolean(state.runResult && state.runResult.runRef === runId);"));
   assert.ok(loader.includes("页面保留的是此前已成功读取的同一 Run 结果，本次读取尚未确认。"));
   assert.ok(loader.includes("本次读取未成功，不代表结果已更新。"));
   assert.ok(loader.includes("renderTaskResult(result);"), "只有本次 Run 身份和标的校验通过才替换报告内容");
@@ -240,7 +255,8 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
   const pollStart = app.indexOf("async function pollTask(");
   const pollEnd = app.indexOf("\nasync function createTask(", pollStart);
   const poller = app.slice(pollStart, pollEnd);
-  assert.match(poller, /task = candidate;\s*state\.taskStatusLoading = false;\s*state\.taskStatusError = ""/);
+  assert.match(poller, /const taskStatus = mapRunStatusToTaskStatus\(view\.status\);/);
+  assert.match(poller, /state\.taskStatus = taskStatus;\s*state\.taskStatusLoading = false;\s*state\.taskStatusError = "";\s*state\.taskStatusErrorRetrying = false;/);
   assert.match(poller, /if \(taskError\) \{\s*state\.taskStatusLoading = false;/);
   const watchStart = app.indexOf("function renderWatchlist(");
   const watchEnd = app.indexOf("\nfunction addCurrentSymbolToWatchlist(", watchStart);
@@ -248,7 +264,7 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
   assert.match(watchlistTrackingViewModel, /currentTask\.statusLoading \|\| Boolean\(currentTask\.statusError\)/);
   assert.match(watchlistTrackingViewModel, /正在确认服务端状态（上次状态：/);
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
-  const manualEnd = app.indexOf('$("#recent-analysis-search")', manualStart);
+  const manualEnd = app.indexOf('$("#recent-runs-search")', manualStart);
   const manual = app.slice(manualStart, manualEnd);
   assert.match(manual, /state\.taskStatusLoading = true;[\s\S]*?setQualityPill\(\$\("#task-status-pill"\), "unknown", "正在刷新"\)/);
 });
@@ -256,7 +272,7 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
 test("立即刷新状态使用忙碌锁阻止重复 Task/事件轮询", () => {
   assert.match(app, /function setTaskRefreshBusy\(busy\) \{[\s\S]*?button\.disabled = Boolean\(busy\)[\s\S]*?button\.setAttribute\("aria-busy", "true"\)[\s\S]*?button\.textContent = "立即刷新状态"/);
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
-  const manualEnd = app.indexOf('$("#recent-analysis-search")', manualStart);
+  const manualEnd = app.indexOf('$("#recent-runs-search")', manualStart);
   const manual = manualStart >= 0 && manualEnd > manualStart ? app.slice(manualStart, manualEnd) : "";
   assert.match(manual, /if \(!state\.taskId \|\| \$\("#refresh-task"\)\.disabled\) return/);
   assert.match(manual, /stopTaskPolling\(\);[\s\S]*?setTaskRefreshBusy\(true\)/);
@@ -303,7 +319,7 @@ test("任务切换与分析 API 切换不会被按钮解锁异常中断", () => 
   const contexts = [
     ["创建任务", "async function createTask(event) {", "function startAnalysisForSymbol("],
     ["恢复最近任务", "function activateTaskReference(record) {", "function restoreLastTask("],
-    ["分析 API 地址切换", "function invalidateActiveTaskForAnalysisBaseChange(", "function applySettings("]
+    ["研究 API 地址切换", "function invalidateActiveTaskForAnalysisBaseChange(", "function applySettings("]
   ];
   for (const [label, startMarker, endMarker] of contexts) {
     const start = app.indexOf(startMarker);
@@ -363,7 +379,7 @@ test("轮询异常收敛中的诊断渲染失败不会再次拒绝 Promise", () 
 
 test("手动刷新前置渲染异常仍会发起安全轮询并收尾按钮状态", () => {
   const start = app.indexOf('$("#refresh-task").addEventListener("click"');
-  const end = app.indexOf('$("#recent-analysis-search")', start);
+  const end = app.indexOf('$("#recent-runs-search")', start);
   const handler = start >= 0 && end > start ? app.slice(start, end) : "";
   assert.match(handler, /try \{[\s\S]*?setQualityPill[\s\S]*?renderWatchlist\(\);[\s\S]*?catch \(setupError\)/);
   assert.match(handler, /catch \(setupError\)[\s\S]*?仍将继续读取服务端状态[\s\S]*?void pollTaskSafely\(generation\)\.finally\(/);
@@ -399,7 +415,7 @@ test("Run 结果的异常诊断与按钮解锁失败不会产生二次拒绝", (
   const tail = loader.slice(loader.lastIndexOf("} finally {"));
   assert.match(tail, /generation === state\.runResultGeneration[\s\S]*?try \{\s*setRunResultReloadBusy\(false\);\s*\} catch \(unlockError\)/);
   assert.match(tail, /重新启用结果读取按钮失败：[\s\S]*?catch \{\s*\/\/ 最终收尾本身必须保持不抛错/);
-  assert.match(loader, /if \(generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|[\s\S]*?state\.settings\.analysisBase !== analysisBase\) return;/);
+  assert.match(loader, /if \(generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|[\s\S]*?state\.settings\.analysisBase !== runBase\) return;/);
 });
 
 test("task polling errors mark last-known status stale and successful refresh clears it", () => {
@@ -416,7 +432,7 @@ test("task polling errors mark last-known status stale and successful refresh cl
   assert.ok(watchlistTrackingViewModel.includes("状态读取异常（上次状态："), "自选卡片应将上次状态标为未验证");
   assert.ok(watchlistTrackingViewModel.includes("自动重试中") && watchlistTrackingViewModel.includes("自动刷新已暂停"), "自选卡片应区分临时错误与永久错误");
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
-  const manualEnd = app.indexOf('$("#recent-analysis-search")', manualStart);
+  const manualEnd = app.indexOf('$("#recent-runs-search")', manualStart);
   const manualRefresh = app.slice(manualStart, manualEnd);
   assert.ok(manualRefresh.includes("state.taskEventsUnavailable = false") && manualRefresh.includes("pollTaskSafely(generation)"), "手动刷新重新尝试任务与事件读取");
   assert.ok(manualRefresh.includes("正在手动刷新任务状态与阶段事件"), "手动刷新开始后应立即反馈，避免旧错误提示看起来未响应");
@@ -429,7 +445,7 @@ test("创建任务的前置 UI 异常也会释放提交锁和按钮", () => {
   const declarations = creator.indexOf("let button = null;");
   const protectedTry = creator.indexOf("try {", declarations);
   const buttonSetup = creator.indexOf('button = $("#create-task-button");', protectedTry);
-  const networkCall = creator.indexOf("await createAnalysisTask(", protectedTry);
+  const networkCall = creator.indexOf("await createQuantResearchRun(", protectedTry);
   const outerCatch = creator.lastIndexOf("} catch (error) {");
   const outerFinally = creator.lastIndexOf("} finally {");
   assert.ok(declarations >= 0 && protectedTry > declarations && protectedTry < buttonSetup, "按钮查询与初始化必须位于统一 try 内");
@@ -445,10 +461,15 @@ test("new task creation responses cannot poison requested symbols or run/status 
   const createStart = app.indexOf("async function createTask(event) {");
   const createEnd = app.indexOf("\nfunction startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
-  assert.match(creator, /const responseSymbolsMatch = task\?\.symbols === undefined \|\|[\s\S]*?sameTaskSymbolSet\(symbols, task\.symbols\)/);
-  assert.match(creator, /const responseRunId = responseSymbolsMatch && responseRunIdValid \? task\.run_id : ""/);
-  assert.match(creator, /const responseStatus = responseSymbolsMatch && responseStatusValid \? task\.status : ""/);
-  assert.match(creator, /const normalizedTask = \{[\s\S]*?task_id: task\.task_id,[\s\S]*?run_id: responseRunId,[\s\S]*?status: responseStatus,[\s\S]*?task_type: taskType,[\s\S]*?symbols,/);
+  assert.match(creator, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
+  assert.match(creator, /const aggregate = await createQuantResearchRun\(requestSettings, \{[\s\S]*?symbol: primarySymbol,[\s\S]*?idempotencyKey: effectiveIdempotencyKey,[\s\S]*?asOfDate: state\.settings\.researchAsOfDate \|\| undefined[\s\S]*?\}\)/);
+  assert.match(creator, /const run = aggregate\?\.run \|\| \{\}/);
+  assert.match(creator, /const responseRunRef = typeof run\.run_ref === "string" \? run\.run_ref\.trim\(\) : ""/);
+  assert.match(creator, /task_id: responseRunRef,[\s\S]*?run_id: responseRunRef,[\s\S]*?status: mapRunStatusToTaskStatus\(run\.status\),[\s\S]*?symbols: \[primarySymbol\]/);
+  assert.match(creator, /state\.taskSymbols = symbols;/);
+  assert.doesNotMatch(creator, /state\.taskSymbols = task\.symbols/, "Researchflow 聚合回包不得替换用户请求的标的集合");
+  assert.match(creator, /const responseRunId = responseRunRef;/);
+  assert.match(creator, /const responseStatus = task\.status;/);
   assert.match(creator, /state\.pollTimer = window\.setTimeout\(\(\) => pollTaskSafely\(generation\), 500\);/);
   assert.doesNotMatch(creator, /void loadTaskRunResult\(responseRunId, task\.task_id\)/, "终态创建/幂等回包也必须先确认阶段事件");
   assert.match(creator, /current_stage: responseSymbolsMatch \? task\.current_stage : "等待服务端确认"/);
@@ -471,7 +492,7 @@ test("late task creation responses cannot replace the task selected while submis
 });
 
 test("polling pauses on permanent API errors and Run reads use bounded, stale-safe retries", () => {
-  assert.match(app, /if \(taskError && \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\)\) \{[\s\S]*?自动刷新已暂停[\s\S]*?return;[\s\S]*?state\.pollTimer = window\.setTimeout\(\(\) => pollTaskSafely\(generation\), 5000\);/);
+  assert.match(app, /if \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\) \{[\s\S]*?自动刷新已暂停[\s\S]*?return;[\s\S]*?state\.pollTimer = window\.setTimeout\(\(\) => pollTaskSafely\(generation\), 5000\);/);
   assert.match(app, /const RUN_RESULT_RETRY_DELAYS_MS = \[1000, 2500, 5000\]/);
   assert.match(app, /generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration/);
   assert.match(app, /state\.runResultGeneration \+= 1/);
@@ -508,11 +529,11 @@ test("分析结果与诊断文本字号由组件基础规则负责", () => {
   assert.ok(!stylesheet.includes(':root[data-theme="light"] .task-result-metric small'));
 });
 
-test("最近分析与自选股文字字号由组件基础规则负责", () => {
+test("最近研究 Run 与自选股文字字号由组件基础规则负责", () => {
   const expected = [
-    [".recent-analysis-item-main strong", "12px"],
-    [".recent-analysis-item-main small", "12px"],
-    [".recent-analysis-item-status", "12px"],
+    [".recent-runs-item-main strong", "12px"],
+    [".recent-runs-item-main small", "12px"],
+    [".recent-runs-item-status", "12px"],
     [".watchlist-panel .panel-heading p", "13px"],
     [".watchlist-name-field", "13px"],
     [".watchlist-item-meta", "12px"],
@@ -526,7 +547,7 @@ test("最近分析与自选股文字字号由组件基础规则负责", () => {
     assert.doesNotMatch(declarations, /!important/);
   }
 
-  assert.ok(!stylesheet.includes(".recent-analysis-item-main strong { font-size: 12px !important; }"));
+  assert.ok(!stylesheet.includes(".recent-runs-item-main strong { font-size: 12px !important; }"));
   assert.ok(!stylesheet.includes(".watchlist-panel .panel-heading p { font-size: 13px !important; }"));
 });
 
@@ -606,8 +627,9 @@ test("analysis tasks can load the browser watchlist and withhold unavailable pos
   assert.match(html, /<option value="position_review" disabled>持仓复核（持仓账本接入后开放）<\/option>/);
   assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
   assert.match(app, /\$\("#load-local-watchlist"\)\.addEventListener\("click", fillTaskSymbolsFromWatchlist\)/);
-  assert.match(serviceWiring, /Version: "unconfigured-no-paper-ledger-v1"/);
-  assert.match(serviceWiring, /AvailableCash: 0, TotalEquity: 0/);
+  assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
+  assert.match(app, /createQuantResearchRun\(requestSettings, \{/);
+  assert.match(researchflowAdapter, /if \(\/\^6\/\.test\(digits\)\) return "SH"/);
   assert.match(app, /当前没有可载入的本地自选股/);
 });
 
@@ -664,11 +686,11 @@ test("restoring a task resets the previous stage-event selection", () => {
 });
 
 test("watchlist labels task history from a different analysis API address", () => {
-  assert.ok(watchlistTrackingViewModel.includes("function isOtherAnalysisBase(task, currentAnalysisBase)"));
-  assert.ok(watchlistTrackingViewModel.includes('todayText = "今日分析：有本地记录" + (todayTaskUsesOtherEndpoint ? "（旧分析 API 地址）" : "")'));
-  assert.ok(watchlistTrackingViewModel.includes('(recentTaskUsesOtherEndpoint ? " · 旧分析 API 地址" : "")'));
+  assert.ok(watchlistTrackingViewModel.includes("function isOtherRunBase(task, currentBaseRef)"));
+  assert.ok(watchlistTrackingViewModel.includes('todayText = "今日分析：有本地记录" + (todayTaskUsesOtherEndpoint ? "（其他研究服务地址）" : "")'));
+  assert.ok(watchlistTrackingViewModel.includes('(recentTaskUsesOtherEndpoint ? " · 其他研究服务地址" : "")'));
   const todayTaskDeclaration = watchlistTrackingViewModel.indexOf("const todayTask = [...matchingTasks]");
-  const todayEndpointUse = watchlistTrackingViewModel.indexOf("const todayTaskUsesOtherEndpoint = isOtherAnalysisBase(todayTask");
+  const todayEndpointUse = watchlistTrackingViewModel.indexOf("const todayTaskUsesOtherEndpoint = isOtherRunBase(todayTask");
   assert.ok(todayTaskDeclaration >= 0 && todayTaskDeclaration < todayEndpointUse, "必须先计算 todayTask 再读取其来源地址，避免暂时性死区");
 });
 
@@ -728,25 +750,25 @@ test("stock research clears stale snapshots on reload and request errors without
 });
 
 test("recent-task suppression and migration are scoped to the analysis API base", () => {
-  assert.match(app, /suppressedHistoryTaskBase: ""/);
-  assert.match(app, /state\.suppressedHistoryTaskId === state\.taskId && state\.suppressedHistoryTaskBase === taskAnalysisBase/);
-  assert.match(app, /historyItem = safeReadRecentTasks\(\)\.find\(\(item\) =>\s*item\.task_id === record\.task_id &&\s*String\(item\.analysis_base \|\| taskAnalysisBase\) === taskAnalysisBase/);
-  assert.match(app, /analysis_base: historyItem\.analysis_base \|\| taskAnalysisBase/);
-  assert.match(app, /state\.suppressedHistoryTaskBase = state\.taskAnalysisBase \|\| state\.settings\.analysisBase/);
+  assert.match(app, /suppressedHistoryRunBase: ""/);
+  assert.match(app, /state\.suppressedHistoryTaskId === state\.taskId && state\.suppressedHistoryRunBase === taskRunBase/);
+  assert.match(app, /historyItem = safeReadRecentTasks\(\)\.find\(\(item\) =>\s*item\.task_id === record\.task_id &&\s*String\(item\.baseRef \|\| taskRunBase\) === taskRunBase/);
+  assert.match(app, /baseRef: historyItem\.baseRef \|\| taskRunBase/);
+  assert.match(app, /state\.suppressedHistoryRunBase = state\.runBase \|\| state\.settings\.analysisBase/);
 });
 
 test("task polling and saved task references are scoped to the analysis API base", () => {
-  assert.match(app, /taskAnalysisBase: ""/);
+  assert.match(app, /runBase: ""/);
   assert.match(app, /analysisConnectionGeneration: 0/);
   assert.match(app, /function invalidateActiveTaskForAnalysisBaseChange\(/);
   assert.match(app, /if \(analysisBaseChanged\) \{[\s\S]*?invalidateActiveTaskForAnalysisBaseChange\(/);
   assert.match(app, /endpointGeneration !== state\.analysisConnectionGeneration/);
-  assert.match(app, /const taskAnalysisBase = state\.taskAnalysisBase \|\| state\.settings\.analysisBase;[\s\S]*?analysis_base: taskAnalysisBase/);
+  assert.match(app, /const taskRunBase = state\.runBase \|\| state\.settings\.analysisBase;[\s\S]*?baseRef: taskRunBase/);
   assert.match(app, /旧任务不再自动轮询/);
   const baseInvalidation = app.match(/function invalidateActiveTaskForAnalysisBaseChange\([\s\S]*?\n\}/)?.[0] || "";
   assert.match(baseInvalidation, /safelyUpdateTaskContextUi\("重绘自选股卡片失败：", \(\) => renderWatchlist\(\)\)/, "切换分析地址后应在安全清理步骤中重绘自选卡片");
   assert.match(app, /if \(requestedBase !== state\.settings\.analysisBase\)/);
-  assert.match(recentTaskModule, /analysis_base: typeof record\.analysis_base === "string"/);
+  assert.match(recentTaskModule, /baseRef: typeof record\.baseRef === "string"/);
 });
 
 test("provider capability refresh clears old connection data and owns its loading state", () => {
@@ -790,7 +812,8 @@ test("analysis task submission prevents concurrent duplicate requests and releas
   assert.match(app, /async function createTask\(event\)[\s\S]*?event\.preventDefault\(\);[\s\S]*?if \(state\.isCreatingTask\)[\s\S]*?分析任务正在提交[\s\S]*?return;[\s\S]*?state\.isCreatingTask = true;[\s\S]*?parseAnalysisSymbols/);
   assert.match(app, /catch \(error\) \{\s*state\.isCreatingTask = false;[\s\S]*?return;/);
   assert.match(app, /finally \{[\s\S]*?state\.isCreatingTask = false;[\s\S]*?button\.disabled = false;/);
-  assert.match(apiClient, /headersKey \? \{ "Idempotency-Key": headersKey \} : \{\}/);
+  assert.match(apiClient, /createResearchflowRun[\s\S]*?method: "POST", body: command[\s\S]*?csrf: true/);
+  assert.doesNotMatch(apiClient, /headersKey/);
 });
 
 test("global typography has a readable baseline and key UI text is not undersized", () => {
@@ -812,7 +835,7 @@ test("recent analysis history exposes historical-only task types", () => {
 });
 
 test("recent analysis history supports search, single removal and local-only clearing", () => {
-  for (const id of ["recent-analysis-search", "clear-recent-analysis", "recent-analysis-feedback", "recent-analysis-list"]) {
+  for (const id of ["recent-runs-search", "clear-recent-runs", "recent-runs-feedback", "recent-runs-list"]) {
     assert.match(html, new RegExp('id="' + id + '"'), "recent-history control must exist: " + id);
   }
   assert.ok(app.includes("function renderRecentTasks(records)"));
@@ -820,15 +843,15 @@ test("recent analysis history supports search, single removal and local-only cle
   assert.ok(recentTaskView.includes("export function renderRecentTaskList("));
   assert.ok(recentTaskView.includes("record.task_id"));
   assert.ok(recentTaskView.includes("taskStatusLabel(record.status)"));
-  assert.match(app, /function removeRecentTaskReference\(taskId, analysisBase = ""\)[\s\S]*?removeRecentTask\(taskId, localStorage, undefined, analysisBase\)[\s\S]*?const persistedState = safeReadRecentTasksState\(\)[\s\S]*?targetStillExists[\s\S]*?服务端任务和报告不会被删除/);
+  assert.match(app, /function removeRecentTaskReference\(taskId, baseRef = ""\)[\s\S]*?removeRecentTask\(taskId, localStorage, undefined, baseRef\)[\s\S]*?const persistedState = safeReadRecentTasksState\(\)[\s\S]*?targetStillExists[\s\S]*?服务端任务和报告不会被删除/);
   assert.match(app, /function removeRecentTaskReference[\s\S]*?无法确认最近任务引用已移除/);
   assert.match(app, /function clearRecentTaskHistory\(\)[\s\S]*?clearRecentTasks\(localStorage\)[\s\S]*?const clearedState = safeReadRecentTasksState\(\)[\s\S]*?未能确认最近任务历史已清空[\s\S]*?服务端记录未删除/);
   assert.match(app, /state\.suppressedHistoryTaskId === state\.taskId/);
-  assert.match(app, /if \(state\.taskId === taskId && \(!analysisBase \|\| state\.taskAnalysisBase === analysisBase\)\) \{[\s\S]*?state\.suppressedHistoryTaskId = taskId/);
+  assert.match(app, /if \(state\.taskId === taskId && \(!baseRef \|\| state\.runBase === baseRef\)\) \{[\s\S]*?state\.suppressedHistoryTaskId = taskId/);
   assert.match(recentTaskModule, /export function removeRecentTask\(/);
   assert.match(recentTaskModule, /export function clearRecentTasks\(/);
-  assert.match(stylesheet, /\.recent-analysis-search input:focus/);
-  assert.match(stylesheet, /\.recent-analysis-remove:hover/);
+  assert.match(stylesheet, /\.recent-runs-search input:focus/);
+  assert.match(stylesheet, /\.recent-runs-remove:hover/);
 });
 
 
@@ -863,6 +886,7 @@ test("light/dark theme is accessible, persisted locally, and independent of back
 test("mobile navigation drawer restores readable labels and can close via overlay or Escape", () => {
   const drawer = app.match(/function setMobileNavigationOpen\(open, \{ restoreFocus = false \} = \{\}\) \{[\s\S]*?\n\}/)?.[0] || "";
   assert.match(drawer, /aria-expanded/);
+  assert.match(drawer, /window\.innerWidth <= 700/, "drawer behavior and its CSS breakpoint must stay aligned");
   assert.match(drawer, /isOpen \? "关闭导航" : "打开导航"/);
   assert.match(drawer, /if \(wasOpen && !isOpen && restoreFocus\) \$\("#mobile-menu-toggle"\)\.focus\(\)/);
   assert.match(app, /event\.key === "Escape"[\s\S]*?setMobileNavigationOpen\(false, \{ restoreFocus: true \}\)/);
@@ -912,7 +936,7 @@ test("task detail opens an accessible run-flow drawer with separate Task and Run
   assert.match(app, /function renderTask\(task\)[\s\S]*?task\.started_at[\s\S]*?task\.finished_at/);
   assert.match(app, /function renderRunStatus\(status = ""\)[\s\S]*?renderRunStatusView\(/);
   assert.match(taskEventView, /export function renderRunStatusView\([\s\S]*?runStatusLabel\(normalized\)/);
-  assert.match(app, /function renderTaskResult\(result\)[\s\S]*?renderRunStatus\(result\.status \|\| ""\)/);
+  assert.match(app, /function renderTaskResult\(result\)[\s\S]*?renderRunStatus\(isDowngraded \? state\.taskStatus : \(result\.status \|\| ""\)\)/);
   assert.match(app, /close-run-flow-dialog/);
 });
 
@@ -951,10 +975,14 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   const renderer = rendererStart >= 0 && rendererEnd > rendererStart
     ? app.slice(rendererStart, rendererEnd)
     : "";
-  assert.ok(renderer.includes("state.lastRunResult = result"));
+  assert.ok(renderer.includes("state.runResult = result"));
   assert.ok(renderer.includes('state.runResultReadStatus = ""'));
   assert.ok(renderer.includes("persistTaskReference()"));
-  assert.ok(renderer.includes('renderRunStatus(result.status || "")'));
+  assert.ok(renderer.includes('renderRunStatus(isDowngraded ? state.taskStatus : (result.status || ""))'));
+  assert.ok(renderer.includes('const isDowngraded = result && result.isFullReport === false;'));
+  // 降级视图必须在 isDowngraded 真分支内真正调用降级渲染器，旧 RunResult 走 else 分支。
+  assert.match(renderer, /if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
+    "降级视图与非降级视图必须分发到各自渲染器");
   assert.ok(renderer.includes("renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId })"));
   assert.ok(renderer.includes('if (state.view === "watchlist") renderWatchlist()'));
   assert.ok(taskResultView.includes("export function renderTaskResultView("));
@@ -968,7 +996,8 @@ test("run-flow events expose only server-provided durations and diagnostics", ()
   assert.match(taskEventView, /taskEventDurationLabel\(event\.duration_ms\)/);
   assert.match(taskEventNode, /event\.error_code/);
   assert.match(taskEventNode, /parts\.join\(" · "\)/);
-  assert.match(apiClient, /after_sequence/);
+  assert.match(researchflowAdapter, /export function runStageToTaskEvent\(/);
+  assert.doesNotMatch(apiClient, /after_sequence|next_after_sequence/);
   assert.match(taskEventListViewModel, /\.sort\(\(a, b\) => Number\(a\.sequence\) - Number\(b\.sequence\)\)/);
   assert.doesNotMatch(app, /completed_stages\s*\/\s*total_stages|progressPercent|fakeDAG/i);
 });
@@ -1267,7 +1296,7 @@ test("Run Flow summary and event diagnostics remain grounded in persisted Task, 
   assert.match(app, /state\.taskEventsLoaded/);
   assert.match(taskEventNode, /event\.duration_ms/);
   assert.match(taskEventNode, /event\.error_code/);
-  assert.match(taskFlowSummaryViewModel, /lastRunResult\?\.quality\?\.core_pass/);
+  assert.match(taskFlowSummaryViewModel, /runResult\?\.quality\?\.core_pass/);
   assert.match(taskFlowSummaryViewModel, /Array\.isArray\(warnings\)/);
   assert.match(stylesheet, /\.run-flow-summary/);
   assert.match(stylesheet, /\.event-row\[aria-pressed="true"\]/);
@@ -1437,29 +1466,33 @@ test("market overview and activity use readable secondary text and touch-sized c
 });
 
 
-test("primary navigation groups preserve market views and the seven-entry information architecture", () => {
-  for (const view of ["market", "stocks", "watchlist"]) {
-    assert.match(html, new RegExp('class="nav-link(?: [^"]*)?"[^>]*data-view="' + view + '"'));
+test("侧边栏将全部工作区作为平级一级 Tab 展示", () => {
+  const views = ["market", "stocks", "watchlist", "research", "tasks", "screening", "alerts", "chat", "notifications", "data", "diagnostics", "settings"];
+  assert.equal((html.match(/class="nav-link"/g) || []).length, views.length);
+  assert.equal((html.match(/<h1\b/g) || []).length, views.length, "each first-level view must have one page-level h1");
+  assert.match(html, /id="market-view"[\s\S]*?<h1>市场总览<\/h1>/);
+  for (const view of views) {
+    assert.match(html, new RegExp('class="nav-link"[^>]*data-view="' + view + '"'));
+    assert.match(html, new RegExp('id="' + view + '-view"'));
   }
-  assert.equal((html.match(/data-nav-primary=/g) || []).length, 7);
-  assert.equal((html.match(/class="nav-group"/g) || []).length, 7);
-  assert.match(html, /data-nav-primary="market"/);
-  assert.match(html, /data-nav-primary="research"/);
-  assert.match(html, /data-nav-primary="quant"/);
-  assert.match(html, /data-nav-primary="tasks"/);
-  assert.match(html, /data-nav-primary="tracking"/);
-  assert.match(html, /data-nav-primary="data"/);
-  assert.match(html, /data-nav-primary="settings"/);
-  assert.match(html, /id="market-view"/);
-  assert.match(html, /id="stocks-view"/);
-  assert.match(html, /id="watchlist-view"/);
+  assert.doesNotMatch(html, /data-nav-primary=|class="nav-group"|class="nav-subnav"|class="primary-nav-link"/);
+  assert.doesNotMatch(app, /VIEW_NAV_GROUP|PRIMARY_NAV_META|primary-nav-link/);
+  assert.doesNotMatch(app, /workspace-tab|navDefaultView/);
+  assert.doesNotMatch(stylesheet, /workspace-tabs?|workspace-tab/);
   assert.doesNotMatch(html, /id="quick-locate"|class="quick-locate"|data-view="quick-locate"/);
   assert.match(html, /market-sector-body/);
 });
-test("collapsed sidebar navigation remains accessible and unavailable modules disclose their status", () => {
-  assert.match(html, /class="nav-link(?: [^"]*)?"[^>]*data-view="screening"[^>]*aria-label="量化研究"/);
-  assert.match(html, /class="nav-link(?: [^"]*)?"[^>]*data-view="alerts"[^>]*aria-label="告警（待接入）"/);
+test("平级导航的无障碍名称与未接入能力状态清晰", () => {
+  for (const [view, label] of [
+    ["market", "市场总览"], ["stocks", "个股行情"], ["watchlist", "自选与观察"],
+    ["research", "个股深度研究"], ["tasks", "分析任务"], ["screening", "条件选股"],
+    ["alerts", "告警（待接入）"], ["chat", "问股（待接入）"],
+    ["notifications", "通知中心（待接入）"], ["data", "数据中心"], ["settings", "设置中心"]
+  ]) {
+    assert.match(html, new RegExp('data-view="' + view + '"[^>]*aria-label="' + label + '"'));
+  }
   assert.match(html, /class="nav-link-state" title="[^"]*待接入[^"]*">待接入/);
+  assert.match(html, /nav-link-state/);
   assert.match(stylesheet, /nav-link-state/);
 });
 test("旧 view hash 在应用启动时恢复原页面，未知 hash 回退首页", () => {
@@ -1510,7 +1543,7 @@ test("辅助说明、任务元信息和输入占位文字统一使用主题感�
 
   assert.match(
     stylesheet,
-    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-analysis-search input::placeholder,\s*\.watchlist-name-input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
+    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-runs-search input::placeholder,\s*\.watchlist-name-input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
     "form and local-search placeholders should use the shared contrast-safe token"
   );
   assert.match(
@@ -1572,14 +1605,14 @@ test("Run Flow 与结构化结果在浅色主题下使用可读的前景文字",
     ".source-main small",
     ".table-footer",
     ".page-footer",
-    ".recent-analysis-item-main small",
+    ".recent-runs-item-main small",
     ".watchlist-item-meta",
     ".supplemental-context",
     ".supplemental-card-heading small",
     ".supplemental-fields dt",
     ".supplemental-reasons",
     ".section-heading h2 span",
-    ".recent-analysis-feedback"
+    ".recent-runs-feedback"
   ];
   for (const selector of dimTextSelectors) {
     assert.match(
@@ -1594,7 +1627,7 @@ test("Run Flow 与结构化结果在浅色主题下使用可读的前景文字",
   assert.match(stylesheet, /:root\[data-theme="light"\] \.analysis-result-badge\.is-blocked \{ color: #b92f41; border-color: #f2c3c9; \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.task-result-warnings/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.inline-callout strong \{ color: #80540b; \}/);
-  assert.match(stylesheet, /:root\[data-theme="light"\] \.settings-feedback,?\s*[\s\S]*?:root\[data-theme="light"\] \.recent-analysis-feedback\.is-error \{ color: #b92f41; \}/);
+  assert.match(stylesheet, /:root\[data-theme="light"\] \.settings-feedback,?\s*[\s\S]*?:root\[data-theme="light"\] \.recent-runs-feedback\.is-error \{ color: #b92f41; \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.supplemental-feedback\.is-warning \{ color: #80540b; \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.supplemental-feedback\.is-error \{ color: #b92f41; \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.soft-badge \{ color: #245d95; background: #eaf3ff; \}/);
@@ -1655,10 +1688,10 @@ test("导入浏览器工作区不会把导入前的活动任务重新写回任�
   );
   assert.match(
     importBody,
-    /localStorage\.removeItem\(TASK_REFERENCE_KEY\);[\s\S]*?applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?applyTheme\(imported\.theme\)/
+    /localStorage\.removeItem\(RUN_REFERENCE_KEY\);[\s\S]*?applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?applyTheme\(imported\.theme\)/
   );
-  assert.match(importBody, /const importedActiveTaskId = state\.taskId;[\s\S]*?const importedActiveTaskBase = state\.taskAnalysisBase \|\| state\.settings\.analysisBase;/);
-  assert.match(importBody, /applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?state\.suppressedHistoryTaskId = importedActiveTaskId;[\s\S]*?state\.suppressedHistoryTaskBase = importedActiveTaskId \? importedActiveTaskBase : "";/,
+  assert.match(importBody, /const importedActiveTaskId = state\.taskId;[\s\S]*?const importedActiveTaskBase = state\.runBase \|\| state\.settings\.analysisBase;/);
+  assert.match(importBody, /applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?state\.suppressedHistoryTaskId = importedActiveTaskId;[\s\S]*?state\.suppressedHistoryRunBase = importedActiveTaskId \? importedActiveTaskBase : "";/,
     "导入工作区后，旧活动任务不能在后续轮询中重新写回本地历史");
   const applyIndex = importBody.indexOf("applySettings(nextSettings, { persistPreviousActiveTask: false })");
   assert.ok(applyIndex >= 0, "workspace import must apply the validated settings");
@@ -1677,7 +1710,7 @@ test("导入浏览器工作区不会把导入前的活动任务重新写回任�
   );
   assert.match(
     importBody,
-    /const expectedStorage = new Map\(\[[\s\S]*?\[TASK_REFERENCE_KEY, null\][\s\S]*?for \(const \[key, expectedValue\] of expectedStorage\)[\s\S]*?localStorage\.getItem\(key\) !== expectedValue[\s\S]*?throw new Error\("浏览器存储未能确认写入："/,
+    /const expectedStorage = new Map\(\[[\s\S]*?\[RUN_REFERENCE_KEY, null\][\s\S]*?for \(const \[key, expectedValue\] of expectedStorage\)[\s\S]*?localStorage\.getItem\(key\) !== expectedValue[\s\S]*?throw new Error\("浏览器存储未能确认写入："/,
     "workspace import must verify every stored value before changing in-memory state"
   );
   assert.match(importBody.slice(rollbackIndex), /storageKeys\.forEach\([\s\S]*?localStorage\.(?:setItem|removeItem)\(/,
@@ -1818,7 +1851,7 @@ test("最近任务新增与删除必须确认完整记录已持久化，失败�
 test("活动任务引用静默写入失败时仍独立保存最近任务历史并明确提示", () => {
   assert.match(
     app,
-    /const serializedReference = JSON\.stringify\(record\);[\s\S]*?localStorage\.setItem\(TASK_REFERENCE_KEY, serializedReference\);[\s\S]*?taskReferencePersisted = localStorage\.getItem\(TASK_REFERENCE_KEY\) === serializedReference/
+    /const serializedReference = JSON\.stringify\(record\);[\s\S]*?localStorage\.setItem\(RUN_REFERENCE_KEY, serializedReference\);[\s\S]*?taskReferencePersisted = localStorage\.getItem\(RUN_REFERENCE_KEY\) === serializedReference/
   );
   assert.match(
     app,
@@ -1884,23 +1917,23 @@ test("主行情、日 K 与统一快照拒绝证券代码不匹配的响应", ()
  
 test("分析任务、阶段事件与 Run 响应必须匹配当前请求标识", () => {
   assert.match(app, /function responseIdentityError\(message\)[\s\S]*?error\.responseIdentityMismatch = true/);
-  assert.match(app, /candidate\.task_id !== taskId[\s\S]*?任务状态接口未返回 task_id/);
-  assert.match(taskWorkflow, /payload\.task_id !== taskId[\s\S]*?阶段事件接口未返回 task_id/);
-  assert.match(app, /if \(taskError && \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\)\)/);
-  assert.match(app, /if \(isRetryableApiError\(eventError\) && !eventError\.responseContractError\)/);
-  assert.match(app, /if \(result\?\.run_id !== runId\) \{[\s\S]*?Run 结果接口未返回 run_id/);
+  assert.match(app, /if \(view\.runRef !== runRef\) \{[\s\S]*?Run 状态接口返回了其他 Run 的结果，已忽略。/);
+  assert.match(researchflowFlow, /if \(stage\.run_ref !== run\.run_ref\) throw fail\("Stage 的 run_ref 与 Run 不一致"\)/);
+  assert.match(app, /if \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\)/);
+  assert.match(app, /if \(state\.pollController === controller\) state\.pollController = null;/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。/);
   assert.match(app, /!error\.responseContractError && isRetryableApiError\(error\)/);
 });
 
 test("mobile navigation drawer moves focus inside and traps Tab navigation", () => {
   assert.match(app, /if \(!wasOpen && isOpen\) \$\("\.sidebar"\)\.querySelector\("\.nav-link:not\(\[disabled\]\)"\)\?\.focus\(\)/);
-  assert.match(app, /if \(event\.key !== "Tab"\) return;[\s\S]*?if \(window\.innerWidth > 600\) return;[\s\S]*?const firstFocusable = focusable\[0\];[\s\S]*?const lastFocusable = focusable\[focusable\.length - 1\]/);
+  assert.match(app, /if \(event\.key !== "Tab"\) return;[\s\S]*?if \(window\.innerWidth > 700\) return;[\s\S]*?const firstFocusable = focusable\[0\];[\s\S]*?const lastFocusable = focusable\[focusable\.length - 1\]/);
   assert.match(app, /event\.shiftKey[\s\S]*?lastFocusable\.focus\(\)[\s\S]*?firstFocusable\.focus\(\)/);
 });
 test("移动侧栏打开连接设置时关闭抽屉并进入设置中心", () => {
   assert.match(html, /class="nav-link(?: [^"]*)?"[^>]*data-view="settings"/);
   assert.match(app, /if \(nextView === "settings" && previousView !== nextView\) openSettings\(\)/);
-  assert.match(app, /setView\(button\.dataset\.view \|\| button\.dataset\.navDefaultView\);\s*\/\/ 移动端选择一级或二级入口后统一关闭抽屉[\s\S]*?setMobileNavigationOpen\(false, \{ restoreFocus: true \}\);/);
+  assert.match(app, /setView\(button\.dataset\.view\);\s*\/\/ 移动端选择页面入口后关闭导航抽屉。\s*setMobileNavigationOpen\(false, \{ restoreFocus: true \}\);/);
   assert.doesNotMatch(app, /settings-dialog/);
 });
 test("numeric UI presentation rejects boolean or structured market fields", () => {
@@ -1929,13 +1962,16 @@ test("任务创建成功响应缺少 task_id 时提示结果未确认，避免�
 test("任务状态和阶段事件响应结构无效时暂停重试，未知状态不进入轮询循环", () => {
   assert.match(app, /const TASK_STATUSES = new Set\(\["queued", "running", "succeeded", "partial", "failed"\]\)/);
   assert.match(app, /function responseContractError\(message\)[\s\S]*?error\.responseContractError = true/);
-  assert.match(app, /typeof candidate\.status !== "string" \|\| !TASK_STATUSES\.has\(candidate\.status\)/);
-  assert.match(app, /typeof candidate\.run_id !== "string" \|\| !candidate\.run_id\.trim\(\)/);
-  assert.match(app, /state\.runId && candidate\.run_id !== state\.runId[\s\S]*?当前任务已关联的 Run 不一致/);
-  assert.match(app, /任务状态接口返回了未支持的状态/);
-  assert.match(taskWorkflow, /阶段事件接口返回的数据结构无效/);
-  assert.match(app, /eventError = eventPage\.identityMismatch[\s\S]*?eventPage\.error/);
-  assert.match(app, /if \(!isRetryableApiError\(eventError\) \|\| eventError\.responseContractError\) state\.taskEventsUnavailable = true/);
+  assert.match(researchflowFlow, /typeof run\.run_ref !== "string" \|\| !run\.run_ref\.trim\(\)/);
+  assert.match(researchflowFlow, /throw fail\("Run 聚合响应缺少有效 run_ref"\)/);
+  assert.match(researchflowFlow, /if \(!RUN_STATUSES\.has\(run\.status\)\) throw fail\("Run 状态不受支持"\)/);
+  assert.match(researchflowFlow, /if \(!stage \|\| typeof stage !== "object"\) throw fail\("Stage 结构无效"\)/);
+  assert.match(researchflowFlow, /if \(!STAGE_STATUSES\.has\(stage\.status\)\) throw fail\("Stage 状态不受支持"\)/);
+  assert.match(app, /const taskStatus = mapRunStatusToTaskStatus\(view\.status\)/);
+  assert.match(app, /if \(view\.runRef !== runRef\) \{[\s\S]*?Run 状态接口返回了其他 Run 的结果，已忽略。/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。/);
+  assert.match(app, /if \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\) \{[\s\S]*?自动刷新已暂停[\s\S]*?return;/);
+  assert.match(app, /5 秒后自动重试[\s\S]*?setTimeout\(\(\) => pollTaskSafely\(generation\), 5000\)/);
   assert.match(app, /if \(delay !== undefined && !error\.responseContractError && isRetryableApiError\(error\)\)/);
 });
 
@@ -1944,19 +1980,24 @@ test("Run 结果必须与当前任务标的集合一致后才允许渲染", () =
   assert.match(app, /const expectedRaw = Array\.isArray\(state\.taskSymbols\) \? state\.taskSymbols : \[\]/);
   assert.match(app, /Run 结果未返回请求标的列表，无法确认是否属于当前任务，已忽略/);
   assert.match(app, /function sameTaskSymbolSet\(expectedRaw, actualRaw\)[\s\S]*?normalizedTaskSymbolSet\(expectedRaw\)[\s\S]*?normalizedTaskSymbolSet\(actualRaw\)[\s\S]*?JSON\.stringify\(expected\) === JSON\.stringify\(actual\)/);
-  assert.match(app, /const symbolMismatch = runResultSymbolMismatch\(result\);[\s\S]*?if \(symbolMismatch\) throw responseIdentityError\(symbolMismatch\);[\s\S]*?renderTaskResult\(result\)/);
-  assert.match(app, /generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.taskAnalysisBase !== analysisBase/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。[\s\S]*?state\.runId = runId;[\s\S]*?persistTaskReference\(\);[\s\S]*?renderTaskResult\(result\);/);
+  assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
+  assert.match(app, /symbol: primarySymbol,/);
+  assert.match(app, /state\.taskSymbols = symbols;/);
+  assert.match(researchflowResultContract, /"run_ref"[\s\S]*?"minLength": 1/);
+  assert.match(app, /generation !== state\.runResultGeneration \|\| state\.taskId !== expectedTaskId \|\|\s*endpointGeneration !== state\.analysisConnectionGeneration \|\|\s*state\.runBase !== runBase/);
 });
 
  
 test("任务状态轮询不允许更换已建立的 task_id/run_id 关联", () => {
   const poller = app.match(/async function pollTask\([\s\S]*?\n\}/)?.[0] || "";
   assert.ok(poller, "task poller must exist");
-  assert.match(poller, /candidate\.task_id !== taskId/);
-  assert.match(poller, /typeof candidate\.run_id !== "string" \|\| !candidate\.run_id\.trim\(\)/);
-  assert.match(poller, /state\.runId && candidate\.run_id !== state\.runId/);
-  assert.match(poller, /任务状态接口返回的 run_id 与当前任务已关联的 Run 不一致/);
-  assert.match(poller, /taskError = responseIdentityError\([\s\S]*?run_id 与当前任务已关联的 Run 不一致/);
+  assert.match(poller, /const runRef = state\.taskId;/);
+  assert.match(poller, /if \(view\.runRef !== runRef\) \{/);
+  assert.match(poller, /Run 状态接口返回了其他 Run 的结果，已忽略。/);
+  assert.match(poller, /task_id: runRef,[\s\S]*?run_id: runRef,/);
+  assert.match(poller, /void loadTaskRunResult\(runRef, runRef\)/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。/);
 });
 
  
@@ -1980,46 +2021,50 @@ test("自选股报价和任务引用的股票代码比较兼容交易所后缀�
 });
 
  
-test("阶段事件严格校验数值序号与 event 对象结构", () => {
-  assert.match(taskWorkflow, /const sequence = typeof item\?\.sequence === "number" \? item\.sequence : NaN/);
-  assert.match(taskWorkflow, /!Number\.isSafeInteger\(sequence\) \|\| sequence < 1/);
-  assert.match(taskWorkflow, /!isRecord\(item\.event\)/);
-  assert.match(app, /字段无效的阶段事件（序号或 event 结构不符合契约），已忽略/);
-  assert.doesNotMatch(taskWorkflow, /const sequence = Number\(item\?\.sequence\)/, "boolean sequence must not coerce to integer 1");
+test("阶段状态由 Stage 聚合投影为有序事件项且不伪造执行明细", () => {
+  assert.match(researchflowFlow, /if \(!stage \|\| typeof stage !== "object"\) throw fail\("Stage 结构无效"\)/);
+  assert.match(researchflowFlow, /stageCode: stage\.stage_code/);
+  assert.match(researchflowAdapter, /if \(!stage \|\| typeof stage !== "object" \|\| typeof stage\.stageCode !== "string" \|\| !stage\.stageCode\)/);
+  assert.match(researchflowAdapter, /throw new Error\("Stage 缺少有效 stage_code"\)/);
+  assert.match(researchflowAdapter, /sequence,\s*event: "stage_status",/);
+  assert.match(app, /let sequence = 0;\s*for \(const stage of view\.stages\) \{\s*sequence \+= 1;/);
+  assert.match(app, /const event = runStageToTaskEvent\(stage, sequence\)/);
+  assert.match(app, /state\.taskEvents\.set\(event\.sequence, event\)/);
+  assert.doesNotMatch(appSource, /getAnalysisTaskEvents\(|nextAfterSequence/, "Researchflow 主流程不得复活服务端事件分页");
 });
 
-test("阶段事件的 Run ID 若存在必须匹配当前任务关联的 Run", () => {
-  assert.match(taskWorkflow, /Object\.prototype\.hasOwnProperty\.call\(item\.event, "run_id"\)/);
-  assert.match(taskWorkflow, /const eventRunId = typeof item\.event\.run_id === "string" \? item\.event\.run_id\.trim\(\) : ""/);
-  assert.match(taskWorkflow, /!runId \|\| !eventRunId \|\| eventRunId !== runId/);
-  assert.match(taskWorkflow, /domain\.StageEvent 的 run_id 并非必填字段/);
-  assert.match(app, /Run ID 与当前任务关联的 Run 不一致，已忽略/);
-  assert.match(taskWorkflow, /rejected\.mismatchedRun \+= 1/);
+test("Stage 与 Run 的引用必须一致且降级结果按 runRef 校验身份", () => {
+  assert.match(researchflowFlow, /if \(stage\.run_ref !== run\.run_ref\) throw fail\("Stage 的 run_ref 与 Run 不一致"\)/);
+  assert.match(researchflowFlow, /runRef: run\.run_ref,[\s\S]*?terminal: TERMINAL_RUN_STATUSES\.has\(run\.status\)/);
+  assert.match(app, /if \(view\.runRef !== runRef\) \{[\s\S]*?Run 状态接口返回了其他 Run 的结果，已忽略。/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。/);
+  assert.match(researchflowResultView, /if \(typeof view\.runRef !== "string" \|\| !view\.runRef\.trim\(\)\) throw fail\("降级结果视图缺少 runRef"\)/);
+  assert.match(researchflowResultView, /"Run 引用 " \+ view\.runRef/);
 });
 
 test("增量阶段事件不会覆盖已读取的相同或更旧序号", () => {
-  assert.match(taskWorkflow, /sequence <= highestSequence \|\| seenSequences\.has\(sequence\) \|\| knownSequences\.has\(sequence\)/);
-  assert.match(taskWorkflow, /events\.push\(\{ \.\.\.item, sequence \}\)/);
-  assert.match(app, /state\.taskEvents\.set\(item\.sequence, item\)/);
-  assert.match(app, /重复或旧序号的阶段事件，已忽略/);
+  assert.match(app, /state\.taskEvents\.clear\(\);\s*let sequence = 0;\s*for \(const stage of view\.stages\)/);
+  assert.match(app, /sequence \+= 1;/);
+  assert.match(app, /state\.taskEvents\.set\(event\.sequence, event\)/);
+  assert.match(app, /state\.taskSequence = Math\.max\(state\.taskSequence, event\.sequence\)/);
+  assert.match(taskEventListViewModel, /\[\.\.\.items\]\.sort\(\(a, b\) => Number\(a\.sequence\) - Number\(b\.sequence\)\)/);
+  assert.doesNotMatch(appSource, /getAnalysisTaskEvents\(|state\.taskEventCursor \+=|nextAfterSequence/, "Stage 聚合一次性重建事件，不再按服务端游标增量写入");
 });
 
-test("终态任务按 next_after_sequence 排空阶段事件分页后才读取 Run 报告", () => {
+test("终态 Run 一次性投影 Stage 聚合后直接读取降级领域结果", () => {
   assert.match(app, /taskEventCursor: 0/);
   const pollStart = app.indexOf("async function pollTask(");
   const pollEnd = app.indexOf("\nasync function createTask(", pollStart);
   const poller = pollStart >= 0 && pollEnd > pollStart ? app.slice(pollStart, pollEnd) : "";
-  assert.match(poller, /const requestedEventCursor = state\.taskEventCursor/);
-  assert.ok(poller.includes("getAnalysisTaskEvents(requestSettings, taskId, requestedEventCursor, { signal: controller.signal })"));
-  assert.match(taskWorkflow, /!Number\.isSafeInteger\(nextAfterSequence\)/);
-  assert.match(poller, /state\.taskEventCursor = eventPage\.nextAfterSequence/);
-  assert.match(taskWorkflow, /hasMore: payload\.events\.length >= TASK_EVENT_PAGE_SIZE && nextAfterSequence > afterSequence/);
-  assert.match(poller, /if \(task && TERMINAL_TASK_STATUSES\.has\(task\.status\)\) \{[\s\S]*?if \(eventPageHasMore && !eventError && !eventsSkipped\) \{[\s\S]*?正在继续读取剩余阶段事件[\s\S]*?setTimeout\(\(\) => pollTaskSafely\(generation\), 0\)[\s\S]*?return;[\s\S]*?stopTaskPolling\(\)[\s\S]*?loadTaskRunResult/);
-  assert.match(poller, /if \(eventError && isRetryableApiError\(eventError\) && !eventError\.responseContractError\) \{[\s\S]*?5 秒后自动重试[\s\S]*?setTimeout\(\(\) => pollTaskSafely\(generation\), 5000\)/);
-  assert.match(poller, /if \(eventError\) \{[\s\S]*?Run 报告暂不加载[\s\S]*?return;[\s\S]*?if \(eventsSkipped\) \{[\s\S]*?Run 报告暂不加载[\s\S]*?return;[\s\S]*?loadTaskRunResult/,
-    "阶段事件读取失败或被跳过时，不得提前读取 Run 报告");
+  assert.match(poller, /const view = await getQuantResearchRunView\(requestSettings, runRef, controller\.signal\)/);
+  assert.match(poller, /state\.taskEvents\.clear\(\);[\s\S]*?for \(const stage of view\.stages\) \{[\s\S]*?const event = runStageToTaskEvent\(stage, sequence\)[\s\S]*?state\.taskEvents\.set\(event\.sequence, event\)/);
+  assert.match(researchflowFlow, /terminal: TERMINAL_RUN_STATUSES\.has\(run\.status\)/);
+  assert.match(poller, /if \(view\.terminal\) \{\s*stopTaskPolling\(\);\s*void loadTaskRunResult\(runRef, runRef\);\s*return;\s*\}/);
+  assert.doesNotMatch(poller, /getAnalysisTaskEvents\(|next_after_sequence|nextAfterSequence|eventPage/, "Researchflow 聚合读取不依赖服务端事件分页");
+  assert.match(poller, /if \(!isRetryableApiError\(taskError\) \|\| taskError\.responseContractError\) \{[\s\S]*?自动刷新已暂停[\s\S]*?return;/);
+  assert.match(poller, /Run 状态刷新失败：[\s\S]*?5 秒后自动重试…[\s\S]*?setTimeout\(\(\) => pollTaskSafely\(generation\), 5000\)/);
   const refreshStart = app.indexOf('$("#refresh-task").addEventListener("click"');
-  const refreshEnd = app.indexOf('$("#recent-analysis-search")', refreshStart);
+  const refreshEnd = app.indexOf('$("#recent-runs-search")', refreshStart);
   const refreshHandler = refreshStart >= 0 && refreshEnd > refreshStart ? app.slice(refreshStart, refreshEnd) : "";
   assert.ok(refreshHandler.includes("state.taskEventsUnavailable = false"), "手动刷新必须恢复事件读取");
   assert.ok(refreshHandler.includes("pollTaskSafely(generation)"), "手动刷新必须立即重新发起 Task/事件读取");
@@ -2041,16 +2086,19 @@ test("任务切换和分析连接切换会重置事件游标并隔离迟到轮�
     assert.match(body, /state\.taskSequence = 0;\s*state\.taskEventCursor = 0;\s*state\.taskEvents\.clear\(\)/, label + " resets both event cursors and stored events");
   }
   assert.match(app, /function stopTaskPolling\(\) \{[\s\S]*?state\.pollGeneration \+= 1/);
-  assert.match(app, /if \(generation !== state\.pollGeneration \|\| taskId !== state\.taskId \|\| endpointGeneration !== state\.analysisConnectionGeneration \|\| state\.taskAnalysisBase !== analysisBase \|\| state\.settings\.analysisBase !== analysisBase\) return;/);
+  assert.match(app, /if \(generation !== state\.pollGeneration \|\| runRef !== state\.taskId \|\| endpointGeneration !== state\.analysisConnectionGeneration \|\| state\.runBase !== runBase \|\| state\.settings\.analysisBase !== runBase\) return;/);
+  assert.match(app, /const view = await getQuantResearchRunView\(requestSettings, runRef, controller\.signal\)/);
 });
 
  
 test("任务状态回包不能替换任务标的集合，Run 与任务复用同一规范化比较", () => {
   assert.match(app, /function sameTaskSymbolSet\(expectedRaw, actualRaw\)/);
-  assert.match(app, /candidate\.symbols !== undefined && !Array\.isArray\(candidate\.symbols\)/);
-  assert.match(app, /Array\.isArray\(candidate\.symbols\) && state\.taskSymbols\.length &&[\s\S]*?!sameTaskSymbolSet\(state\.taskSymbols, candidate\.symbols\)/);
-  assert.match(app, /任务状态接口返回的标的列表与当前任务不一致，已忽略/);
+  assert.match(app, /const task = \{[\s\S]*?task_id: runRef,[\s\S]*?run_id: runRef,[\s\S]*?status: taskStatus,[\s\S]*?symbols: state\.taskSymbols,/);
+  assert.match(app, /state\.taskSymbols = symbols;/);
+  assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
+  assert.match(app, /if \(view\.runRef !== runRef\) \{[\s\S]*?Run 状态接口返回了其他 Run 的结果，已忽略。/);
   assert.match(app, /function runResultSymbolMismatch\(result\)[\s\S]*?sameTaskSymbolSet\(expectedRaw, actualRaw\)/);
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。/);
 });
 test("switching task context or analysis API endpoint resets the stage-event filter", () => {
   const contexts = [
@@ -2330,11 +2378,11 @@ test("UIR-2 typography roles use semantic tokens without changing their baseline
   assert.match(stylesheet, /--font-size-secondary:\s*13px/);
   assert.match(stylesheet, /--font-size-control:\s*13px/);
   assert.match(stylesheet, /--font-size-input:\s*14px/);
-  assert.match(stylesheet, /\.page-subtitle \{ font-size: var\(--font-size-secondary\); \}/);
+  assert.match(stylesheet, /\.page-subtitle \{[^}]*font-size: var\(--font-size-secondary\);/);
   assert.match(baseCssDeclarationBlock(".panel-muted"), /font-size:\s*12px\s*;/);
   assert.doesNotMatch(baseCssDeclarationBlock(".panel-muted"), /!important/);
-  assert.match(stylesheet, /\.button \{ font-size: var\(--font-size-control\); \}/);
-  assert.match(stylesheet, /\.field input, \.field select, \.field textarea, \.recent-analysis-search input \{ font-size: var\(--font-size-input\); \}/);
+  assert.match(stylesheet, /\.button \{[^}]*font-size: var\(--font-size-control\);/);
+  assert.match(stylesheet, /\.field input, \.field select, \.field textarea \{[^}]*font-size: var\(--font-size-input\);/);
 });
 
 
@@ -2358,13 +2406,24 @@ test("UIR-2 正文与常规控件使用统一的最终计算基线", () => {
 
 test("UIR-2 shared page frame rules merge only redundant global overrides", () => {
   const newline = String.fromCharCode(10);
-  assert.ok(stylesheet.includes(".main-area { min-height: 100vh; margin-left: var(--layout-sidebar-width); padding: 0 var(--space-page); }"));
+  assert.ok(stylesheet.includes(".main-area { min-width: 0; min-height: 100vh; margin-left: var(--layout-sidebar-width); padding: 0 var(--space-page); }"));
   assert.ok(stylesheet.includes(".view { width: 100%; max-width: 1680px; min-width: 0; margin-inline: auto; padding-top: var(--layout-page-top); padding-bottom: var(--layout-page-bottom); }"));
   assert.ok(stylesheet.includes([".panel {", "   min-width: 0;", "   border: 1px solid var(--border);"].join(newline)));
   assert.ok(!stylesheet.includes([".main-area {", "  padding-left: var(--space-page);"].join(newline)));
   assert.ok(!stylesheet.includes([".view {", "  max-width: 1680px;", "  margin-inline: auto;"].join(newline)));
   assert.ok(!stylesheet.includes([".panel {", "  box-shadow: 0 8px 26px rgba(0, 0, 0, .10);"].join(newline)));
   assert.ok(stylesheet.includes("--space-page: clamp(16px, 2.1vw, 30px);"));
+  assert.match(stylesheet, /@media \(max-width: 1200px\) \{\s*\.app-shell \{ --layout-sidebar-width: 205px; --space-page: 22px; \}/);
+  assert.match(stylesheet, /@media \(max-width: 1100px\) \{\s*\.app-shell \{ --space-page: 20px; \}/);
+  assert.match(stylesheet, /@media \(max-width: 700px\) \{\s*\.mobile-menu-toggle/);
+  assert.match(stylesheet, /@media \(max-width: 380px\) \{\s*\.app-shell \{ --space-page: 9px; \}/);
+  assert.match(stylesheet, /@media \(max-width: 800px\) \{\s*\.page-heading \{ flex-direction: column; align-items: flex-start; gap: 12px; \}/);
+  assert.match(stylesheet, /@media \(max-width: 800px\) \{\s*\.recent-runs-tools \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(stylesheet, /body \{[^}]*font-size: var\(--font-size-body-readable\); line-height: var\(--line-height-body\);/);
+  assert.match(stylesheet, /button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible \{ outline: 2px solid var\(--focus-ring\);/);
+  assert.doesNotMatch(stylesheet, /button:focus-visible\s*\{\s*outline:\s*2px solid var\(--accent\)/);
+  assert.equal((stylesheet.match(/\.main-area\s*\{[^}]*padding:/g) || []).length, 1,
+    "page gutters must be controlled by one shared main-area padding declaration");
   assert.ok(stylesheet.includes("transition: border-color .16s ease, box-shadow .16s ease;"));
 });
 
@@ -2441,7 +2500,7 @@ test("UIR-2 图表 HTML 与 SVG 文字字号归并到组件基础规则", () => 
 });
 
 
-test("UIR-2 侧栏品牌、分组标签与服务状态文字使用组件基础字号", () => {
+test("UIR-2 侧栏品牌、导航标签与服务状态文字使用组件基础字号", () => {
   const expectedSizes = [
     [".brand-copy small", /font-size:\s*12px\s*;/],
     [".side-label", /font-size:\s*12px\s*;/],
@@ -2457,8 +2516,10 @@ test("UIR-2 侧栏品牌、分组标签与服务状态文字使用组件基础�
   assert.doesNotMatch(stylesheet, /:root\[data-theme="light"\] \.brand-copy small \{[^}]*font-size/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.side-label \{ color: var\(--text-dim\); \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.sidebar-footnote \{ color: var\(--text-dim\); \}/);
-  assert.match(stylesheet, /@media \(max-width: 900px\) \{[\s\S]*?\.brand-copy, \.side-label[\s\S]*?\.sidebar-footnote \{ display: none; \}/);
-  assert.match(stylesheet, /@media \(max-width: 600px\) \{[\s\S]*?\.sidebar \.side-label, \.sidebar \.sidebar-footnote \{ display: block; \}/);
+  assert.match(stylesheet, /@media \(max-width: 700px\) \{[\s\S]*?\.mobile-menu-toggle \{ display: inline-grid; flex: 0 0 34px; \}/);
+  assert.match(stylesheet, /@media \(max-width: 700px\) \{[\s\S]*?\.sidebar \.side-label, \.sidebar \.sidebar-footnote \{ display: block; \}/);
+  assert.doesNotMatch(stylesheet, /@media \(max-width: 900px\) \{\s*\.sidebar \{ width: 67px/);
+  assert.doesNotMatch(stylesheet, /\.nav-link-state\s*\{\s*display: none;/);
 });
 
 
@@ -2502,16 +2563,16 @@ test("UIR-2 任务空态、任务标识与边界说明使用组件基础字号",
   assert.match(stylesheet, /:root\[data-theme="light"\] \.task-error/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.inline-callout strong \{ color: #80540b; \}/);
   assert.match(stylesheet, /\.task-id-row code \{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
-  assert.match(stylesheet, /\.task-facts small \{[^}]*font-size:\s*9px;/, "Run Flow compact fact labels retain their component-specific sizing");
+  assert.match(baseCssDeclarationBlock(".task-facts small"), /font-size:\s*var\(--font-size-support\);/, "Run Flow fact labels use the shared readable support size");
   assert.match(stylesheet, /\.run-flow-dialog \.task-facts strong \{\s*font-size:\s*12px;/, "Run Flow compact fact values retain their component-specific sizing");
 });
 
 
-test("UIR-2 最近分析搜索、反馈和移除操作使用组件基础字号", () => {
+test("UIR-2 最近研究 Run 搜索、反馈和移除操作使用组件基础字号", () => {
   const expectedSizes = [
-    [".recent-analysis-search", /font-size:\s*13px\s*;/],
-    [".recent-analysis-feedback", /font-size:\s*13px\s*;/],
-    [".recent-analysis-remove", /font-size:\s*12px\s*;/],
+    [".recent-runs-search", /font-size:\s*13px\s*;/],
+    [".recent-runs-feedback", /font-size:\s*13px\s*;/],
+    [".recent-runs-remove", /font-size:\s*12px\s*;/],
     [".quote-heading-actions .button", /font-size:\s*12px\s*;/]
   ];
   for (const [selector, sizePattern] of expectedSizes) {
@@ -2519,10 +2580,10 @@ test("UIR-2 最近分析搜索、反馈和移除操作使用组件基础字号",
     assert.match(declaration, sizePattern, selector + " must own its readable base font size");
     assert.doesNotMatch(declaration, /!important/);
   }
-  assert.match(stylesheet, /\.recent-analysis-search input \{[^}]*font: inherit;/, "search input keeps inheriting the label font family and size");
-  assert.match(stylesheet, /\.recent-analysis-feedback\.is-error \{ color: #f0a2a9; \}/, "error feedback retains its semantic color");
-  assert.match(stylesheet, /\.recent-analysis-open:focus-visible, \.recent-analysis-remove:focus-visible \{ outline: 2px solid #8fb6cf;/);
-  assert.match(stylesheet, /@media \(max-width: 600px\) \{[\s\S]*?\.recent-analysis-tools \{ align-items: stretch; flex-direction: column; \}/);
+  assert.match(stylesheet, /\.recent-runs-search input \{[^}]*font: inherit;/, "search input keeps inheriting the label font family and size");
+  assert.match(stylesheet, /\.recent-runs-feedback\.is-error \{ color: #f0a2a9; \}/, "error feedback retains its semantic color");
+  assert.match(stylesheet, /\.recent-runs-open:focus-visible, \.recent-runs-remove:focus-visible \{ outline: 2px solid #8fb6cf;/);
+  assert.match(stylesheet, /@media \(max-width: 600px\) \{[\s\S]*?\.recent-runs-tools \{ align-items: stretch; flex-direction: column; \}/);
   assert.match(stylesheet, /@media \(max-width: 600px\) \{[\s\S]*?\.quote-heading-actions \.button \{ padding: 0 9px; \}/);
 });
 
@@ -2575,7 +2636,7 @@ test("UIR-2 行情质量标记与指标辅助文字由组件基础规则控制",
   assert.doesNotMatch(stylesheet, /\.quality-pill \{[^}]*!important/);
   assert.doesNotMatch(stylesheet, /\.metric-label \{[^}]*!important/);
   assert.doesNotMatch(stylesheet, /\.metric-foot \{[^}]*!important/);
-  assert.match(stylesheet, /\.section-heading p, \.panel-heading p \{ font-size: var\(--font-size-support\); \}/);
+  assert.match(stylesheet, /\.section-heading p, \.panel-heading p \{[^}]*font-size: var\(--font-size-support\);/);
   assert.match(stylesheet, /\.quality-valid \{[^}]*color:[^}]*background:/);
   assert.match(stylesheet, /\.quality-degraded \{[^}]*color:[^}]*background:/);
   assert.match(stylesheet, /\.quality-stale \{[^}]*color:[^}]*background:/);
@@ -2807,4 +2868,46 @@ test("UIR-2 research chart anchors clear the sticky section navigation", () => {
   assert.match(html, /data-research-detail-target="daily-chart-panel"/);
   assert.match(html, /data-research-detail-target="technical-indicators-panel"/);
   assert.match(html, /data-research-detail-target="historical-bars-panel"/);
+});
+
+test("降级领域结果不得作为完整研究报告归档", () => {
+  const start = app.indexOf('$("#archive-run-report").addEventListener("click"');
+  const end = app.indexOf('$("#copy-run-json").addEventListener', start);
+  const handler = start >= 0 && end > start ? app.slice(start, end) : "";
+  assert.match(handler, /state\.runResult\.isFullReport === false/, "归档前必须识别降级结果");
+  assert.match(handler, /降级结果不可归档为报告/, "降级结果须明确拒绝并给出提示");
+  assert.doesNotMatch(handler, /researchReports\.save\(state\.runResult[^)]*\)\s*;?\s*\}/,
+    "降级结果分支不得进入完整报告归档调用");
+  assert.match(handler, /const outcome = researchReports\.save\(/, "完整报告仍可归档");
+});
+
+test("最近任务展示层不得回退到旧 Analysis 命名", () => {
+  const presentationSources = [html, stylesheet, appSource, recentTaskView, watchlistTrackingViewModel].join("\n");
+  assert.doesNotMatch(presentationSources, /recent-\u0061nalysis/, "展示层 DOM/CSS/ID 不得回退到 recent-analysis 命名（含 clear-recent-\u0061nalysis 后缀形式）");
+  assert.doesNotMatch(html, /最近分析/, "用户可见文案不得再称最近分析");
+  assert.doesNotMatch(presentationSources, /\u65e7分析 API 地址/, "用户可见文案不得回退到旧服务地址表述");
+  assert.match(html, /recent-runs-panel/);
+  assert.match(recentTaskView, /recent-runs-item/);
+});
+
+test("活动 Run 引用存储键不得回退到旧 Analysis 命名", () => {
+  assert.match(appSource, /const RUN_REFERENCE_KEY = "stock-provider-webui\.last-run\.v1"/);
+  assert.doesNotMatch(appSource, /last-analysis-task/, "活动 Run 引用键不得回退到旧 Analysis 命名");
+  assert.doesNotMatch(appSource, /\bTASK_REFERENCE_KEY\b/, "活动 Run 引用常量不得回退到旧 Analysis 命名");
+});
+
+test("WebUI 内部状态不再使用旧 Analysis 命名", () => {
+  const renamedSources = [appSource, recentTaskModule, recentTaskView, watchlistTrackingViewModel, taskFlowSummaryViewModel].join("\n");
+  for (const legacy of ["lastRunResult", "taskAnalysisBase", "suppressedHistoryTaskBase", "requestAnalysisBase", "isOtherAnalysisBase", "currentAnalysisBase"]) {
+    assert.doesNotMatch(renamedSources, new RegExp("\\b" + legacy + "\\b"), "旧 Analysis 内部命名不得复活：" + legacy);
+  }
+  assert.doesNotMatch(renamedSources, /\banalysis_base\b/, "最近任务本地记录字段不得回退到 analysis_base");
+  assert.doesNotMatch(recentTaskModule, /recent-analysis\.v1/, "最近任务存储键不得回退到旧 Analysis 命名");
+  assert.doesNotMatch(appSource, /function removeRecentTaskReference\(taskId, analysisBase\b/, "最近任务移除函数不得回退到 analysisBase 参数");
+  assert.match(appSource, /state\.runResult\b/);
+  assert.match(appSource, /state\.runBase\b/);
+  assert.match(recentTaskModule, /RECENT_TASKS_KEY = "stock-provider-webui\.recent-runs\.v1"/);
+  assert.match(recentTaskModule, /baseRef: typeof record\.baseRef === "string"/);
+  assert.match(watchlistTrackingViewModel, /function isOtherRunBase\(task, currentBaseRef\)/);
+  assert.match(taskFlowSummaryViewModel, /runResult\?\.quality\?\.core_pass/);
 });

@@ -36,6 +36,7 @@ type DataService struct {
 	barProviders                   []provider.DailyBarProvider
 	stockBasicProviders            []provider.StockBasicProvider
 	stockSearchProviders           []provider.StockSearchProvider
+	stockUniverseProviders         []provider.StockUniverseProvider
 	sectorRankingProviders         []provider.SectorRankingProvider
 	indexQuoteProviders            []provider.IndexQuoteProvider
 	marketBreadthProviders         []provider.MarketBreadthProvider
@@ -45,6 +46,7 @@ type DataService struct {
 	stockBoardsProviders           []provider.StockBoardsProvider
 	tradingCalendarProviders       []provider.TradingCalendarProvider
 	securityTradingStatusProviders []provider.SecurityTradingStatusProvider
+	orderBookProviders             []provider.OrderBookProvider
 	priceLimitEventProviders       []provider.PriceLimitEventProvider
 	fundamentalsProviders          []provider.FundamentalsProvider
 	valuationProviders             []provider.ValuationProvider
@@ -205,6 +207,17 @@ func (s *DataService) SetStockSearchProviders(providers []provider.StockSearchPr
 
 func (s *DataService) StockSearchProviders() []provider.StockSearchProvider {
 	return append([]provider.StockSearchProvider(nil), s.stockSearchProviders...)
+}
+
+// SetStockUniverseProviders 注册独立的证券目录来源。
+// 证券目录不属于搜索能力：BaoStock 这类只提供全量目录、不提供关键词检索的 Provider
+// 必须通过本方法注册，否则市场列表只会依赖 Eastmoney 的 clist 目录。
+func (s *DataService) SetStockUniverseProviders(providers []provider.StockUniverseProvider) {
+	s.stockUniverseProviders = append([]provider.StockUniverseProvider(nil), providers...)
+}
+
+func (s *DataService) StockUniverseProviders() []provider.StockUniverseProvider {
+	return append([]provider.StockUniverseProvider(nil), s.stockUniverseProviders...)
 }
 
 func (s *DataService) SetSectorRankingProviders(providers []provider.SectorRankingProvider) {
@@ -464,6 +477,14 @@ func (s *DataService) SetSecurityTradingStatusProviders(providers []provider.Sec
 
 func (s *DataService) SecurityTradingStatusProviders() []provider.SecurityTradingStatusProvider {
 	return append([]provider.SecurityTradingStatusProvider(nil), s.securityTradingStatusProviders...)
+}
+
+func (s *DataService) SetOrderBookProviders(providers []provider.OrderBookProvider) {
+	s.orderBookProviders = append([]provider.OrderBookProvider(nil), providers...)
+}
+
+func (s *DataService) OrderBookProviders() []provider.OrderBookProvider {
+	return append([]provider.OrderBookProvider(nil), s.orderBookProviders...)
 }
 
 func (s *DataService) SetPriceLimitEventProviders(providers []provider.PriceLimitEventProvider) {
@@ -2783,10 +2804,10 @@ func (s *DataService) Ready(ctx context.Context) error {
 				if err := s.store.Ping(checkCtx); err != nil {
 					return platformdiagnostics.Observation{}, readinessDependencyFault("sql", "market_data.mariadb_unavailable", "MariaDB is unavailable", err)
 				}
-				if err := s.store.ValidateCompatibilitySchema(checkCtx); err != nil {
+				if err := s.store.ValidateSchema(checkCtx); err != nil {
 					return platformdiagnostics.Observation{}, fault.New(fault.ClassUnavailable, "market_data.schema_drift", "Market Data schema is not ready", err)
 				}
-				return platformdiagnostics.Observation{Status: platformdiagnostics.StatusHealthy, SafeMessage: "MariaDB and required compatibility schema are ready"}, nil
+				return platformdiagnostics.Observation{Status: platformdiagnostics.StatusHealthy, SafeMessage: "MariaDB and final schema is ready"}, nil
 			},
 		},
 	}
@@ -3673,8 +3694,30 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 		evidence.CoverageBasis = "exchange_calendar_unreferenced"
 		evidence.CalendarQualityStatus = model.QualityDegraded
 	}
+	exemptHistoricalCalendarTimestampOnlyGap(&evidence, calendar)
 	evidence.Warnings = dedupeStrings(evidence.Warnings)
 	return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
+}
+
+// exemptHistoricalCalendarTimestampOnlyGap 在历史日历仅缺上游发布时间戳、且快照已有不可变
+// 内容引用时，把覆盖证据里的日历质量视为可信：交易日日期是稳定事实，发布时间缺口不应阻塞
+// 同一评估日历引用的 Close Series 准入。该缺口仍作为上下文 warning 显式保留，不伪造
+// Provider 时间戳，也不放宽日期覆盖校验；无引用或存在其他降级原因时维持 degraded。
+func exemptHistoricalCalendarTimestampOnlyGap(evidence *DailyBarCoverageEvidence, calendar *model.TradingCalendarSnapshot) {
+	if evidence == nil || calendar == nil {
+		return
+	}
+	if evidence.CalendarQualityStatus == model.QualityValid {
+		return
+	}
+	if strings.TrimSpace(calendar.CalendarRef) == "" {
+		return
+	}
+	if !historicalCalendarTimestampOnlyDegradation(calendar) {
+		return
+	}
+	evidence.CalendarQualityStatus = model.QualityValid
+	evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_calendar_snapshot_time_unverified")
 }
 
 func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end string, requested, returned int) (bool, []string, DailyBarCoverageEvidence) {
@@ -3710,6 +3753,7 @@ func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end s
 		evidence.CalendarQualityStatus = model.QualityDegraded
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_calendar_reference_unavailable")
 	}
+	exemptHistoricalCalendarTimestampOnlyGap(&evidence, calendar)
 	evidence.Warnings = dedupeStrings(evidence.Warnings)
 	return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
 }
@@ -4186,16 +4230,65 @@ func wrapPITStorageFailure(err error) error {
 // DailyBarsAsOf reconstructs a single source-coherent bar series from locally recorded revisions.
 // It never calls a live Provider and never substitutes the current-value table.
 func (s *DataService) DailyBarsAsOf(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, error) {
-	bars, warnings, _, err := s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf)
+	bars, warnings, _, err := s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, nil)
 	return bars, warnings, err
 }
 
 // DailyBarsAsOfWithCoverageEvidence 返回 PIT 日线及同一历史日历版本的覆盖率证据。
 func (s *DataService) DailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
-	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf)
+	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, nil)
 }
 
-func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
+// DailyBarsAsOfWithCoverageEvidenceFromSources reconstructs PIT bars only from the
+// explicit, canonical provider allowlist captured by the calling ResourcePolicy.
+func (s *DataService) DailyBarsAsOfWithCoverageEvidenceFromSources(
+	ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis,
+	asOf time.Time, allowedSources []string,
+) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
+	if !validDailyBarSourceAllowlist(allowedSources) {
+		return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+			errors.New("provider-constrained PIT daily bars require a canonical source allowlist")
+	}
+	if s == nil {
+		return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+			ErrDailyBarsAsOfUnavailable
+	}
+	available := make(map[string]struct{}, len(s.barProviders))
+	for _, provider := range s.barProviders {
+		if provider != nil {
+			available[provider.Name()] = struct{}{}
+		}
+	}
+	for _, source := range allowedSources {
+		if _, exists := available[source]; !exists {
+			return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+				fmt.Errorf("requested daily-bar source %q is not an active Data Provider", source)
+		}
+	}
+	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, append([]string(nil), allowedSources...))
+}
+
+func validDailyBarSourceAllowlist(values []string) bool {
+	if len(values) == 0 {
+		return false
+	}
+	for index, value := range values {
+		if value == "" || strings.TrimSpace(value) != value {
+			return false
+		}
+		for _, char := range value {
+			if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
+				return false
+			}
+		}
+		if index > 0 && values[index-1] >= value {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time, allowedSources []string) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
 	coverageEvidence := DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown}
 	if s == nil {
 		return nil, nil, coverageEvidence, ErrDailyBarsAsOfUnavailable
@@ -4249,7 +4342,12 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if basis != model.AdjustmentNone {
 		storageBasis = model.AdjustmentNone
 	}
-	revisions, err := s.store.ListBarsAsOf(ctx, symbol, start, end, storageBasis, asOf, limit)
+	var revisions []model.DailyBar
+	if len(allowedSources) > 0 {
+		revisions, err = s.store.ListBarsAsOfFromSources(ctx, symbol, start, end, storageBasis, asOf, limit, allowedSources)
+	} else {
+		revisions, err = s.store.ListBarsAsOf(ctx, symbol, start, end, storageBasis, asOf, limit)
+	}
 	if err != nil {
 		return nil, nil, coverageEvidence, wrapPITStorageFailure(err)
 	}
@@ -4358,6 +4456,22 @@ func applyDailyBarAdjustmentMetadataQualityAt(bars []model.DailyBar, basis model
 			appendReasonOnce(&bars[index].QualityReasons, "daily_bar_adjustment_reference_date_unverified")
 			warnings = append(warnings, "daily_bar_adjustment_reference_date_unverified")
 		}
+		if basis == model.AdjustmentBackward && referenceDate == "" && !hasVerifiedProviderBackwardAnchor(method) {
+			degradeQualityStatus(&bars[index].QualityStatus)
+			appendReasonOnce(&bars[index].QualityReasons, "daily_bar_adjustment_reference_anchor_unverified")
+			warnings = append(warnings, "daily_bar_adjustment_reference_anchor_unverified")
+		}
 	}
 	return dedupeStrings(warnings), nil
+}
+
+// hasVerifiedProviderBackwardAnchor 只允许已由 Provider 官方复权公式确认的固定后复权锚点。
+// 未列入的 method 必须提供明确 reference date；不能把未知锚点当作通用 HFQ 累积因子。
+func hasVerifiedProviderBackwardAnchor(method string) bool {
+	switch strings.TrimSpace(method) {
+	case "tushare_adj_factor_hfq_v1", "baostock_pct_change":
+		return true
+	default:
+		return false
+	}
 }

@@ -3,6 +3,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,41 +23,77 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	"example.com/stock-analysis-flow/internal/marketdata/transport"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
-	// RequireEgressDependencies 要求所有已启用 Provider 的出站执行器均由 Root 注入。
-	// 该开关只校验依赖完整性，不判断注入实现是否真正执行目的地址/DNS/IP 安全策略。
-	RequireEgressDependencies     bool
-	Store                         *repository.Store            // 调用方创建并持有；Module 不负责关闭。
-	Cache                         cache.Cache                  // 调用方创建并持有；Module 不负责关闭。
-	Logger                        *slog.Logger                 // 模块日志依赖；nil 时使用 slog.Default。
-	TushareHTTPDoer               provider.HTTPDoer            // Root 注入的受控 Tushare HTTP 执行器；Module 不拥有、不关闭。
-	HithinkHTTPDoer               provider.HTTPDoer            // Root 注入的受控同花顺 HTTP 执行器；Module 不拥有、不关闭。
-	TickFlowAuthenticatedHTTPDoer provider.HTTPDoer            // Root 注入的 TickFlow 认证 API 出口；Module 不拥有、不关闭。
-	TickFlowPublicHTTPDoer        provider.HTTPDoer            // Root 注入的 TickFlow 免费 API 出口；Module 不拥有、不关闭。
-	XueqiuHTTPDoer                provider.HTTPDoer            // Root 注入的雪球受控 HTTP 执行器；Module 不拥有、不关闭。
-	YahooHTTPDoer                 provider.HTTPDoer            // Root 注入的 Yahoo Finance 受控 HTTP 执行器；Module 不拥有、不关闭。
-	NeteaseQuoteHTTPDoer          provider.HTTPDoer            // Root 注入的 NetEase 行情出口；Module 不拥有、不关闭。
-	NeteaseHistoryHTTPDoer        provider.HTTPDoer            // Root 注入的 NetEase 历史 CSV 出口；Module 不拥有、不关闭。
-	TencentQuoteHTTPDoer          provider.HTTPDoer            // Root 注入的腾讯报价出口；Module 不拥有、不关闭。
-	TencentKlineHTTPDoer          provider.HTTPDoer            // Root 注入的腾讯复权 K 线出口；Module 不拥有、不关闭。
-	TencentNoneKlineHTTPDoer      provider.HTTPDoer            // Root 注入的腾讯未复权 K 线出口；Module 不拥有、不关闭。
-	TencentSearchHTTPDoer         provider.HTTPDoer            // Root 注入的腾讯 Smartbox 搜索出口；Module 不拥有、不关闭。
-	SinaQuoteHTTPDoer             provider.HTTPDoer            // Root 注入的新浪实时报价出口；Module 不拥有、不关闭。
-	SinaKlineHTTPDoer             provider.HTTPDoer            // Root 注入的新浪历史 K 线出口；Module 不拥有、不关闭。
-	EastmoneyHTTPDoers            map[string]provider.HTTPDoer // Root 按 scheme://host 注入东方财富受控出口；Module 不拥有、不关闭。
-	MiaoXiangHTTPDoer             provider.HTTPDoer            // Root 注入 MiaoXiang 补充数据 API 受控出口；Module 不拥有、不关闭。
-	PytdxDialContext              transport.DialContextFunc    // Root 注入通达信 TCP 受控连接函数；Module 不拥有、不关闭。
-	BaoStockDialContext           transport.DialContextFunc    // Root 注入 BaoStock TCP 受控连接函数；Module 不拥有、不关闭。
+	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
+	RequireEgressDependencies bool
+	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
+	BindHTTPDestination           func(rawURL, dependency string) (provider.HTTPDoer, error)
+	BindTCPDestinations           func(endpoints []string) (transport.DialContextFunc, error)
+	Store                         *repository.Store
+	Cache                         cache.Cache
+	Logger                        *slog.Logger
+	tushareHTTPDoer               provider.HTTPDoer
+	hithinkHTTPDoer               provider.HTTPDoer
+	tickFlowAuthenticatedHTTPDoer provider.HTTPDoer
+	tickFlowPublicHTTPDoer        provider.HTTPDoer
+	xueqiuHTTPDoer                provider.HTTPDoer
+	yahooHTTPDoer                 provider.HTTPDoer
+	neteaseQuoteHTTPDoer          provider.HTTPDoer
+	neteaseHistoryHTTPDoer        provider.HTTPDoer
+	tencentQuoteHTTPDoer          provider.HTTPDoer
+	tencentKlineHTTPDoer          provider.HTTPDoer
+	tencentNoneKlineHTTPDoer      provider.HTTPDoer
+	tencentSearchHTTPDoer         provider.HTTPDoer
+	sinaQuoteHTTPDoer             provider.HTTPDoer
+	sinaKlineHTTPDoer             provider.HTTPDoer
+	eastmoneyHTTPDoers            map[string]provider.HTTPDoer
+	miaoXiangHTTPDoer             provider.HTTPDoer
+	pytdxDialContext              transport.DialContextFunc
+	baoStockDialContext           transport.DialContextFunc
 }
 
-const MigrationNamespace = "market_data"
+const MigrationNamespace = repository.MigrationNamespace
 
 // MigrationDefinitions 返回由 Root Server 统一执行的 Data Schema 迁移定义。
 func MigrationDefinitions() []platformstorage.Migration {
 	return repository.MigrationDefinitions()
+}
+
+// ValidateSchema checks the final physical MarketData schema before the Root
+// Server creates Redis and application repositories.
+func ValidateSchema(ctx context.Context, db *sql.DB) error {
+	store, err := repository.NewWithBorrowedDB(db)
+	if err != nil {
+		return fmt.Errorf("create borrowed MarketData schema validator: %w", err)
+	}
+	return store.ValidateSchema(ctx)
+}
+
+// NewWithResources creates Data-owned adapters over Root-owned shared resources.
+// The DB and Redis client remain borrowed: closing the Module never closes them.
+func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
+	if db == nil {
+		return nil, errors.New("shared MariaDB connection is required")
+	}
+	if redisClient == nil {
+		return nil, errors.New("shared Redis client is required")
+	}
+	store, err := repository.NewWithBorrowedDB(db)
+	if err != nil {
+		return nil, fmt.Errorf("create Data borrowed Store: %w", err)
+	}
+	cacheAdapter, err := cache.NewGoRedis(redisClient)
+	if err != nil {
+		return nil, fmt.Errorf("create Data Redis Cache adapter: %w", err)
+	}
+	deps.Store = store
+	deps.Cache = cacheAdapter
+	return New(cfg, deps)
 }
 
 type Diagnostics interface {
@@ -78,25 +115,33 @@ type Module struct {
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
-	cache            cache.Cache
-	logger           *slog.Logger
-	baostockClient   *baostock.Client
-	retentionStore   quoteRetentionStore
-	retention        time.Duration
-	lifecycleMu      sync.Mutex
-	closeMu          sync.Mutex
-	started          bool
-	closing          bool
-	closed           bool
-	workerCancel     context.CancelFunc
-	workerDone       chan struct{}
-	closeErr         error
+	// securityTradingStatus 是快照 Creator 的 PIT 交易状态来源。
+	// 它必须来自 Data 自己的 Service（只读本地 append-only 版本表），不得由调用方注入。
+	securityTradingStatus application.SecurityTradingStatusPITReader
+	orderBook             application.OrderBookReader
+	limitPool             application.LimitPoolReader
+	cache                 cache.Cache
+	logger                *slog.Logger
+	baostockClient        *baostock.Client
+	retentionStore        quoteRetentionStore
+	retention             time.Duration
+	lifecycleMu           sync.Mutex
+	closeMu               sync.Mutex
+	started               bool
+	closing               bool
+	closed                bool
+	workerCancel          context.CancelFunc
+	workerDone            chan struct{}
+	closeErr              error
 }
 
 // New 根据已加载配置和调用方提供的基础设施依赖创建 Market Data Module。
 // Store/Cache 由调用方持有；Module 只拥有并关闭自身创建的 BaoStock 客户端。
 func New(cfg config.Config, deps Dependencies) (*Module, error) {
 	if deps.RequireEgressDependencies {
+		if err := configureEgressDependencies(cfg, &deps); err != nil {
+			return nil, err
+		}
 		if err := validateEgressDependencies(cfg, deps); err != nil {
 			return nil, err
 		}
@@ -175,21 +220,21 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		Password:       cfg.BaostockPassword,
 		ConnectTimeout: cfg.BaostockConnectTimeout,
 		RequestTimeout: cfg.BaostockRequestTimeout,
-		DialContext:    deps.BaoStockDialContext,
+		DialContext:    deps.baoStockDialContext,
 	})
 	m.baostockClient = baostockClient
 	available := map[string]provider.NamedProvider{
-		"eastmoney": newEastmoneyProvider(cfg).WithHTTPDoers(deps.EastmoneyHTTPDoers),
-		"hithink":   provider.NewHithinkConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.HithinkBaseURL, cfg.HithinkAPIKey, deps.HithinkHTTPDoer),
+		"eastmoney": newEastmoneyProvider(cfg).WithHTTPDoers(deps.eastmoneyHTTPDoers),
+		"hithink":   provider.NewHithinkConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.HithinkBaseURL, cfg.HithinkAPIKey, deps.hithinkHTTPDoer),
 		"baostock":  provider.NewBaostock(baostockClient),
-		"tencent":   provider.NewTencentConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TencentQuoteURL, cfg.TencentKlineURL, cfg.TencentNoneKlineURL, cfg.TencentStockSearchURL, deps.TencentQuoteHTTPDoer, deps.TencentKlineHTTPDoer, deps.TencentNoneKlineHTTPDoer, deps.TencentSearchHTTPDoer),
-		"sina":      provider.NewSinaConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.SinaQuoteURL, cfg.SinaKlineURL, deps.SinaQuoteHTTPDoer, deps.SinaKlineHTTPDoer),
-		"yahoo":     provider.NewYahooFinanceWithHTTPDoer(cfg.ProviderTimeout, cfg.YahooChartURL, deps.YahooHTTPDoer),
-		"netease":   provider.NewNeteaseConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.NeteaseQuoteURL, cfg.NeteaseHistoryURL, deps.NeteaseQuoteHTTPDoer, deps.NeteaseHistoryHTTPDoer),
-		"tushare":   provider.NewTushareConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.TushareAPIURL, cfg.TushareToken, deps.TushareHTTPDoer),
-		"tickflow":  provider.NewTickFlowConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TickFlowAPIURL, cfg.TickFlowFreeAPIURL, cfg.TickFlowAPIKey, deps.TickFlowAuthenticatedHTTPDoer, deps.TickFlowPublicHTTPDoer),
-		"pytdx":     provider.NewPytdxWithDialContext(cfg.ProviderTimeout, deps.PytdxDialContext, cfg.PytdxHosts...),
-		"xueqiu":    provider.NewXueqiuConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.XueqiuBaseURL, cfg.XueqiuCookie, deps.XueqiuHTTPDoer),
+		"tencent":   provider.NewTencentConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TencentQuoteURL, cfg.TencentKlineURL, cfg.TencentNoneKlineURL, cfg.TencentStockSearchURL, deps.tencentQuoteHTTPDoer, deps.tencentKlineHTTPDoer, deps.tencentNoneKlineHTTPDoer, deps.tencentSearchHTTPDoer),
+		"sina":      provider.NewSinaConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.SinaQuoteURL, cfg.SinaKlineURL, deps.sinaQuoteHTTPDoer, deps.sinaKlineHTTPDoer),
+		"yahoo":     provider.NewYahooFinanceWithHTTPDoer(cfg.ProviderTimeout, cfg.YahooChartURL, deps.yahooHTTPDoer),
+		"netease":   provider.NewNeteaseConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.NeteaseQuoteURL, cfg.NeteaseHistoryURL, deps.neteaseQuoteHTTPDoer, deps.neteaseHistoryHTTPDoer),
+		"tushare":   provider.NewTushareConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.TushareAPIURL, cfg.TushareToken, deps.tushareHTTPDoer),
+		"tickflow":  provider.NewTickFlowConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TickFlowAPIURL, cfg.TickFlowFreeAPIURL, cfg.TickFlowAPIKey, deps.tickFlowAuthenticatedHTTPDoer, deps.tickFlowPublicHTTPDoer),
+		"pytdx":     provider.NewPytdxWithDialContext(cfg.ProviderTimeout, deps.pytdxDialContext, cfg.PytdxHosts...),
+		"xueqiu":    provider.NewXueqiuConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.XueqiuBaseURL, cfg.XueqiuCookie, deps.xueqiuHTTPDoer),
 	}
 	allProviders := make([]provider.NamedProvider, 0, len(available))
 	quoteProviders := make([]provider.QuoteProvider, 0, len(available))
@@ -206,6 +251,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	stockBoardsProviders := make([]provider.StockBoardsProvider, 0, len(available))
 	tradingCalendarProviders := make([]provider.TradingCalendarProvider, 0, len(available))
 	securityTradingStatusProviders := make([]provider.SecurityTradingStatusProvider, 0, len(available))
+	orderBookProviders := make([]provider.OrderBookProvider, 0, len(available))
 	fundamentalsProviders := make([]provider.FundamentalsProvider, 0, len(available))
 	valuationProviders := make([]provider.ValuationProvider, 0, len(available))
 	indexCatalogProviders := make([]provider.IndexCatalogProvider, 0, len(available))
@@ -302,17 +348,27 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			tradingCalendarProviders = append(tradingCalendarProviders, capability)
 		}
 		if settings.SecurityTradingStatus {
+			// 交易状态需要上市日期与交易日判定，把依赖和环境变量名一起报出来，
+			// 避免运维只看到 "requires stock_basic" 却不知道该改哪一项。
+			envPrefix := "MARKET_DATA_" + strings.ToUpper(name) + "_"
 			if !settings.StockBasic {
-				return fmt.Errorf("provider %q security_trading_status requires stock_basic to be enabled for listing-date verification", name)
+				return fmt.Errorf("provider %q security_trading_status requires stock_basic for listing-date verification; set %sSTOCK_BASIC_ENABLED=true", name, envPrefix)
 			}
 			if !settings.TradingCalendar {
-				return fmt.Errorf("provider %q security_trading_status requires trading_calendar to be enabled", name)
+				return fmt.Errorf("provider %q security_trading_status requires trading_calendar for trading-day checks; set %sTRADING_CALENDAR_ENABLED=true", name, envPrefix)
 			}
 			capability, ok := p.(provider.SecurityTradingStatusProvider)
 			if !ok {
 				return fmt.Errorf("provider %q is configured for security trading status but does not implement SecurityTradingStatusProvider", name)
 			}
 			securityTradingStatusProviders = append(securityTradingStatusProviders, capability)
+		}
+		if settings.OrderBook {
+			capability, ok := p.(provider.OrderBookProvider)
+			if !ok {
+				return fmt.Errorf("provider %q is configured for order book but does not implement OrderBookProvider", name)
+			}
+			orderBookProviders = append(orderBookProviders, capability)
 		}
 		if settings.Fundamentals {
 			capability, ok := p.(provider.FundamentalsProvider)
@@ -389,10 +445,18 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	if len(allProviders) == 0 {
 		return errors.New("provider priority has no enabled providers")
 	}
+	// 证券目录使用独立的注册通道：它不属于搜索能力，也不受 stock_search 开关约束。
+	// 顺序遵循 provider_priority —— Eastmoney 的 clist 目录优先，BaoStock 的 query_all_stock 目录作第二来源。
+	stockUniverseProviders := make([]provider.StockUniverseProvider, 0, len(allProviders))
+	for _, p := range allProviders {
+		if universeProvider, ok := p.(provider.StockUniverseProvider); ok {
+			stockUniverseProviders = append(stockUniverseProviders, universeProvider)
+		}
+	}
 	ds := service.NewWithCapabilities(allProviders, quoteProviders, barProviders, c, store, cfg.QuoteCacheTTL, cfg.BarsCacheTTL, cfg.DefaultDailyBars, cfg.MaxDailyBars, service.ResilienceConfig{Retries: cfg.ProviderRetries, CircuitFailureThreshold: cfg.CircuitFailureThreshold, CircuitCooldown: cfg.CircuitCooldown}, logger)
 	supplementProviders := make([]provider.SupplementProvider, 0, 1)
 	if cfg.MXEnabled {
-		mx, mxErr := provider.NewMiaoXiangWithHTTPDoer(cfg.MXAPIKey, cfg.MXAPIURL, cfg.MXAPITimeout, deps.MiaoXiangHTTPDoer)
+		mx, mxErr := provider.NewMiaoXiangWithHTTPDoer(cfg.MXAPIKey, cfg.MXAPIURL, cfg.MXAPITimeout, deps.miaoXiangHTTPDoer)
 		if mxErr != nil {
 			return fmt.Errorf("configure MiaoXiang supplemental provider: %w", mxErr)
 		}
@@ -401,6 +465,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	ds.SetSupplementProviders(supplementProviders)
 	ds.SetStockBasicProviders(stockBasicProviders)
 	ds.SetStockSearchProviders(stockSearchProviders)
+	ds.SetStockUniverseProviders(stockUniverseProviders)
 	ds.SetSectorRankingProviders(sectorRankingProviders)
 	ds.SetIndexQuoteProviders(indexQuoteProviders)
 	ds.SetMarketBreadthProviders(marketBreadthProviders)
@@ -410,6 +475,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	ds.SetStockBoardsProviders(stockBoardsProviders)
 	ds.SetTradingCalendarProviders(tradingCalendarProviders)
 	ds.SetSecurityTradingStatusProviders(securityTradingStatusProviders)
+	ds.SetOrderBookProviders(orderBookProviders)
 	ds.SetFundamentalsProviders(fundamentalsProviders)
 	ds.SetValuationProviders(valuationProviders)
 	ds.SetIndexCatalogProviders(indexCatalogProviders)
@@ -445,6 +511,9 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		Index: ds, Trading: ds, Diagnostics: ds,
 	}, sourceStatuses, cfg.MaxDailyBars, cfg.RequestTimeout, logger)
 	m.diagnostics = ds
+	m.securityTradingStatus = ds
+	m.orderBook = ds
+	m.limitPool = ds
 	reader, err := application.NewReader(ds)
 	if err != nil {
 		return err

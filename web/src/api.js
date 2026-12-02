@@ -1,3 +1,5 @@
+import { buildQuantResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+
 export const SETTINGS_KEY = "stock-provider-webui.settings.v1";
 const DEFAULTS = Object.freeze({ marketBase: "/", analysisBase: "/" });
 const PERSISTED_SETTINGS = "{}";
@@ -382,32 +384,6 @@ export function getDailyBars(settings, symbol, { limit = 120, adjustment = "forw
   if (end) query.set("end", end);
   return request(`/api/v1/bars/${encodeURIComponent(symbol)}/daily?${query}`, { signal, timeoutMs });
 }
-export function createAnalysisTask(settings, payload, idempotencyKey = "", { timeoutMs = 30000 } = {}) {
-  const headersKey = idempotencyKey.trim();
-  return request("/api/v1/analysis/tasks", {
-    method: "POST",
-    body: payload,
-    timeoutMs,
-    headers: headersKey ? { "Idempotency-Key": headersKey } : {}
-  }).catch((error) => {
-    if (error?.code === "request_timeout") {
-      error.creationOutcomeUnknown = true;
-      error.message = "创建请求超过 30 秒仍未完成，服务端可能已接收任务。请先核实任务记录，不要盲目重复提交。";
-    }
-    throw error;
-  });
-}
-export function getAnalysisRun(settings, runId, { signal, timeoutMs = 20000 } = {}) {
-  return request(`/api/v1/analysis/runs/${encodeURIComponent(runId)}`, { signal, timeoutMs });
-}
-export function getAnalysisTask(settings, taskId, { signal, timeoutMs = 15000 } = {}) {
-  return request(`/api/v1/analysis/tasks/${encodeURIComponent(taskId)}`, { signal, timeoutMs });
-}
-export function getAnalysisTaskEvents(settings, taskId, afterSequence = 0, { signal, timeoutMs = 15000 } = {}) {
-  const query = new URLSearchParams({ after_sequence: String(afterSequence), limit: "100" });
-  return request(`/api/v1/analysis/tasks/${encodeURIComponent(taskId)}/events?${query}`, { signal, timeoutMs });
-}
-
 export function getChipDistribution(settings, symbol, signal, { timeoutMs = 30000 } = {}) {
   return request(`/api/v1/stocks/${encodeURIComponent(symbol)}/chip-distribution`, {
     signal,
@@ -461,6 +437,23 @@ export async function loginOwnerSession(settings, password, signal) {
   return result;
 }
 
+export function getOwnerSetupStatus(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/setup", { signal });
+}
+
+export async function setupOwnerPassword(settings, newPassword, signal) {
+  validateOwnerPassword(newPassword, "新管理员密码");
+  const result = await ownerRequest(settings, "/api/v1/owner/setup", {
+    method: "POST", body: { new_password: newPassword }, signal
+  });
+  if (typeof result?.csrf_token !== "string" || !result.csrf_token) {
+    ownerCSRFToken = "";
+    throw new Error("密码设置响应缺少 CSRF Token，无法建立安全会话。");
+  }
+  ownerCSRFToken = result.csrf_token;
+  return result;
+}
+
 export function getOwnerSession(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/session", { signal });
 }
@@ -509,4 +502,93 @@ export async function changeOwnerPassword(settings, currentPassword, newPassword
   });
   ownerCSRFToken = "";
   return result;
+}
+
+
+// Researchflow Run API — SRV-CTR-001. Browser requests use the existing
+// HttpOnly Owner Session cookie; mutating calls require the in-memory CSRF token.
+function researchflowRequestOptions(signalOrOptions, options = {}) {
+  if (signalOrOptions && typeof signalOrOptions === "object" && !("aborted" in signalOrOptions)) {
+    return { ...signalOrOptions, ...options };
+  }
+  return { signal: signalOrOptions, ...options };
+}
+
+export function createResearchflowRun(settings, command, signalOrOptions, options = {}) {
+  if (!command || typeof command !== "object" || Array.isArray(command)) {
+    return Promise.reject(new Error("Researchflow 创建请求必须是对象。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  const timeoutMs = requestOptions.timeoutMs ?? 30000;
+  return request("/api/v1/researchflow/runs", {
+    method: "POST", body: command, signal: requestOptions.signal, timeoutMs, csrf: true
+  }).catch((error) => {
+    if (error?.code === "request_timeout") {
+      const seconds = Math.max(1, Math.ceil(timeoutMs / 1000));
+      error.creationOutcomeUnknown = true;
+      error.message = `创建请求超过 ${seconds} 秒仍未完成，服务端可能已接收 Run。请先核实 Run 记录，不要盲目重复提交。`;
+    }
+    throw error;
+  });
+}
+
+export function getResearchflowRun(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value), { signal });
+}
+
+export function cancelResearchflowRun(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/cancel", {
+    method: "POST", signal, csrf: true
+  });
+}
+
+// Authorized domain results only (SRV-CTR-001 1.1.0). This is not the full
+// research report projection and must not be rendered as one.
+export function getResearchflowRunResults(settings, runRef, signalOrOptions, options = {}) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/results", {
+    signal: requestOptions.signal,
+    timeoutMs: requestOptions.timeoutMs ?? 20000
+  });
+}
+
+// ---- WebUI 主流程高阶 helper（契约层入口）----
+// 这三个函数把 researchflow-flow.js 的契约构造/投影与上面的 HTTP helper 组合，
+// 供 app.js 主流程直接使用。它们不引入新协议：命令仍走 createResearchflowRun，
+// 投影规则与契约层单元测试共享同一份纯函数实现。
+
+// 创建单标的 quant.research Run。示例输入：
+//   { symbol: "600519.SH", idempotencyKey: "k", factorCode: "momentum_5d", asOfDate: "2026-11-27", window: {...} }
+// 非法标的/幂等键/factor_code 在发请求前由契约层拒绝（同步抛错在函数内转为 rejected Promise）。
+export function createQuantResearchRun(settings, input, signalOrOptions, options = {}) {
+  let command;
+  try {
+    command = buildQuantResearchCommand(input || {});
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return createResearchflowRun(settings, command, signalOrOptions, options);
+}
+
+// 查询 Run 并返回投影后的 Run/Stage 状态视图（无事件/Attempt 伪造字段）。
+export function getQuantResearchRunView(settings, runRef, signal) {
+  return getResearchflowRun(settings, runRef, signal).then((aggregate) => projectRunView(aggregate));
+}
+
+// 读取已授权领域结果并返回降级结果视图（非完整报告，risk 无 payload）。
+export function getQuantResearchResultsView(settings, runRef, signalOrOptions, options = {}) {
+  return getResearchflowRunResults(settings, runRef, signalOrOptions, options)
+    .then((response) => projectResultsView(response));
 }

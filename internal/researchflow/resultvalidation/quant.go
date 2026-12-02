@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 var (
@@ -70,65 +68,45 @@ type schemaKey struct {
 // Registry binds each supported discriminator pair to one payload validator.
 // Unknown pairs fail closed; no fallback to older schema versions.
 type Registry struct {
-	mu         sync.RWMutex
-	validators map[schemaKey]PayloadValidator
+	mu                    sync.RWMutex
+	validators            map[schemaKey]PayloadValidator
+	envelopeSchemaVersion string
 }
+
+const DefaultQuantEnvelopeSchemaVersion = "1.0.0"
 
 func NewRegistry() *Registry {
-	return &Registry{validators: make(map[schemaKey]PayloadValidator)}
+	return &Registry{
+		validators:            make(map[schemaKey]PayloadValidator),
+		envelopeSchemaVersion: DefaultQuantEnvelopeSchemaVersion,
+	}
 }
 
-// NewQuantPayloadRegistry registers only the payload types currently supported
-// by Quant's frozen Envelope 1.0.0 union. Validation delegates to Quant's own
-// strict typed decoder so Researchflow does not maintain duplicate payload rules.
-func NewQuantPayloadRegistry() (*Registry, error) {
+// PayloadValidatorRegistration is supplied by the Quant owner at the composition boundary.
+// Researchflow owns common envelope/PIT/quality policy, not Quant's typed payload schemas.
+type PayloadValidatorRegistration struct {
+	ResultType           string
+	PayloadSchemaVersion string
+	Validator            PayloadValidator
+}
+
+// NewQuantPayloadRegistry binds the currently supported result discriminators
+// to owner-supplied validators. The registry never imports Quant implementation packages.
+func NewQuantPayloadRegistry(envelopeSchemaVersion string, registrations ...PayloadValidatorRegistration) (*Registry, error) {
+	if !schemaVersionRE.MatchString(envelopeSchemaVersion) || envelopeSchemaVersion != strings.TrimSpace(envelopeSchemaVersion) {
+		return nil, ErrUnsupportedSchema
+	}
+	if len(registrations) == 0 {
+		return nil, ErrPayloadValidatorUnavailable
+	}
 	registry := NewRegistry()
-	for _, item := range []struct {
-		resultType string
-		version    string
-	}{
-		{resultType: "trend", version: "1.0.0"},
-		{resultType: "risk", version: "1.0.0"},
-	} {
-		resultType, version := item.resultType, item.version
-		validator := PayloadValidatorFunc(func(payload json.RawMessage) error {
-			_, err := quantresult.DecodePayload(resultType, version, payload)
-			return err
-		})
-		if err := registry.Register(resultType, version, validator); err != nil {
+	registry.envelopeSchemaVersion = envelopeSchemaVersion
+	for _, registration := range registrations {
+		if err := registry.Register(registration.ResultType, registration.PayloadSchemaVersion, registration.Validator); err != nil {
 			return nil, err
 		}
 	}
 	return registry, nil
-}
-
-// FromQuantEnvelope validates and adapts the Quant-owned typed Envelope into
-// Researchflow's composition input. Call it only after Quant Application GetResult,
-// which performs current authorization and Manifest binding; this mapper does not
-// authorize access. Envelope and payload schema versions stay separate; CreatedAt
-// belongs to QuantResultRef, not the Envelope.
-func FromQuantEnvelope(envelope quantresult.Envelope) (QuantResultEnvelope, error) {
-	if err := envelope.Validate(); err != nil {
-		return QuantResultEnvelope{}, fmt.Errorf("%w: Quant envelope: %v", ErrInvalidQuantResult, err)
-	}
-	systemAsOf, err := time.Parse(time.RFC3339Nano, envelope.SystemAsOf)
-	if err != nil {
-		return QuantResultEnvelope{}, fmt.Errorf("%w: invalid Quant system_as_of: %v", ErrInvalidQuantResult, err)
-	}
-	payload, err := json.Marshal(envelope.Payload)
-	if err != nil {
-		return QuantResultEnvelope{}, fmt.Errorf("%w: marshal Quant payload: %v", ErrInvalidQuantPayload, err)
-	}
-	return QuantResultEnvelope{
-		SchemaVersion: envelope.SchemaVersion, PayloadSchemaVersion: envelope.PayloadSchemaVersion,
-		ResultID: envelope.ResultID, ResultType: envelope.ResultType, Scope: envelope.Scope,
-		SecurityID: envelope.SecurityID, SystemAsOf: systemAsOf, TradeDate: envelope.TradeDate,
-		Period: envelope.Period, AlgorithmVersion: envelope.AlgorithmVersion,
-		ParameterFingerprint: envelope.ParameterFingerprint,
-		InputSnapshotRefs:    append([]string{}, envelope.InputSnapshotRefs...),
-		QualityStatus:        envelope.QualityStatus, ResultStatus: envelope.ResultStatus,
-		AuthorizationRef: envelope.AuthorizationRef, Payload: json.RawMessage(payload),
-	}, nil
 }
 
 func (r *Registry) Register(resultType, payloadSchemaVersion string, validator PayloadValidator) error {
@@ -173,7 +151,7 @@ func (r *Registry) Validate(result QuantResultEnvelope, policy ValidationPolicy)
 	if _, ok := supportedResultTypes[result.ResultType]; !ok {
 		return QuantValidation{}, fmt.Errorf("%w: %q", ErrUnsupportedResultType, result.ResultType)
 	}
-	if result.SchemaVersion != quantresult.EnvelopeSchemaVersion {
+	if result.SchemaVersion != r.envelopeSchemaVersion {
 		return QuantValidation{}, fmt.Errorf("%w: envelope schema %q", ErrUnsupportedSchema, result.SchemaVersion)
 	}
 	if !schemaVersionRE.MatchString(result.PayloadSchemaVersion) || result.PayloadSchemaVersion != strings.TrimSpace(result.PayloadSchemaVersion) {

@@ -161,7 +161,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		t.Fatalf("not-yet-started stage was not cancelled: stage=%#v err=%v", readyStage, err)
 	}
 	run, err := repository.GetRun(ctx, runRef)
-	if err != nil || run.Run.Status != domain.RunCancelling || run.Run.Version != 3 || run.Run.TerminationReason != "user_cancelled" {
+	if err != nil || run.Run.Status != string(domain.RunCancelling) || run.Run.Version != 3 || run.Run.TerminationReason == nil || *run.Run.TerminationReason != "user_cancelled" {
 		t.Fatalf("run cancellation state mismatch: run=%#v err=%v", run.Run, err)
 	}
 	loadedAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
@@ -232,7 +232,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		t.Fatalf("finalize cancelled Run finalized=%v err=%v", finalized, err)
 	}
 	run, err = repository.GetRun(ctx, runRef)
-	if err != nil || run.Run.Status != domain.RunCancelled || run.Run.Version != 4 {
+	if err != nil || run.Run.Status != string(domain.RunCancelled) || run.Run.Version != 4 {
 		t.Fatalf("cancelled Run final state mismatch: run=%#v err=%v", run.Run, err)
 	}
 }

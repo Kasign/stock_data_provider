@@ -1,0 +1,293 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
+)
+
+// ModuleWorkflowSet is the complete Researchflow-owned publication set derived
+// from business-module capability declarations.
+type ModuleWorkflowSet struct {
+	templates        []template.WorkflowTemplate
+	outputRegistries application.StageOutputRegistryResolver
+	parameterSchemas template.ParameterSchemaValidator
+	applicability    template.ApplicabilityEvaluator
+}
+
+// OutputRegistries exposes only the Researchflow Application resolver required by Runtime.
+func (s *ModuleWorkflowSet) OutputRegistries() application.StageOutputRegistryResolver {
+	if s == nil {
+		return nil
+	}
+	return s.outputRegistries
+}
+
+type WorkflowTemplateSummary struct {
+	Ref                   string
+	Version               string
+	OutputRegistryVersion string
+	ResourcePolicyRef     string
+}
+
+// TemplateSummaries returns diagnostic identity metadata without exposing template definitions.
+func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
+	if s == nil {
+		return nil
+	}
+	summaries := make([]WorkflowTemplateSummary, 0, len(s.templates))
+	for _, workflowTemplate := range s.templates {
+		summaries = append(summaries, WorkflowTemplateSummary{
+			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
+			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
+			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
+		})
+	}
+	return summaries
+}
+
+// Publish publishes the module-owned templates through the Researchflow-owned publisher.
+// The concrete WorkflowTemplate type remains private to Researchflow Bootstrap.
+func (s *ModuleWorkflowSet) Publish(ctx context.Context, publisher TemplatePublisher) error {
+	if s == nil || ctx == nil || publisher == nil || len(s.templates) == 0 {
+		return errors.New("Researchflow module workflow set is unavailable for publication")
+	}
+	for _, workflowTemplate := range s.templates {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := publisher.Publish(ctx, workflowTemplate); err != nil {
+			return fmt.Errorf("publish Researchflow workflow template %q: %w", workflowTemplate.Ref, err)
+		}
+	}
+	return nil
+}
+
+// BuildModuleWorkflowSet constructs the complete News/Quant workflow template
+// set and immutable Output Registry set from module-owned declarations.
+// Server supplies only declarations and the Researchflow ResourcePolicy Registry.
+func BuildModuleWorkflowSet(
+	declarations []stageport.ModuleCapabilities,
+	policies *resourcepolicy.Registry,
+) (*ModuleWorkflowSet, error) {
+	if policies == nil {
+		return nil, errors.New("Researchflow module workflow construction requires ResourcePolicy Registry")
+	}
+	if len(declarations) == 0 {
+		return nil, errors.New("Researchflow module workflow declarations are empty")
+	}
+	if err := validateModuleDeclarations(declarations); err != nil {
+		return nil, fmt.Errorf("validate module workflow declarations: %w", err)
+	}
+	outputs, err := buildModuleOutputRegistries(declarations...)
+	if err != nil {
+		return nil, fmt.Errorf("build module Output Registries for workflow templates: %w", err)
+	}
+	schemas, err := NewParameterSchemaValidator()
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
+	}
+	applicability := ResearchflowApplicabilityEvaluator{}
+	templates := make([]template.WorkflowTemplate, 0, 7)
+	registries := outputs.all()
+
+	newsDeclaration, hasNews := moduleDeclaration(declarations, "news")
+	if hasNews {
+		newsRegistry, ok := outputs.forStage(newsstagecontract.SearchCandidatesStageCode)
+		if !ok {
+			return nil, errors.New("News capabilities have no Search Candidates Output Registry")
+		}
+		hasFeed := hasDeclaredStage(newsDeclaration, newsstagecontract.CollectFeedsStageCode)
+		searchVersion, feedVersion := newsRegistry.Version(), ""
+		if hasFeed {
+			searchVersion, feedVersion = "", newsRegistry.Version()
+		}
+		searchTemplate, buildErr := BuildNewsSearchWorkflowTemplate(
+			newsRegistry, policies, schemas, applicability, searchVersion, feedVersion,
+		)
+		if buildErr != nil {
+			return nil, fmt.Errorf("preflight News Search workflow template: %w", buildErr)
+		}
+		templates = append(templates, searchTemplate)
+		if hasFeed {
+			sourceRefs, inventoryOK := resourceInventory(newsDeclaration, stageport.NewsFeedConfiguredSourcesRef, stageport.ResourceInventorySourceEndpointRefs)
+			if !inventoryOK || len(sourceRefs) == 0 {
+				return nil, errors.New("News Feed Stage is declared without a configured Source/Endpoint inventory")
+			}
+			feedTemplate, feedErr := BuildNewsFeedWorkflowTemplate(
+				newsRegistry, policies, schemas, applicability, newsRegistry.Version(), sourceRefs,
+			)
+			if feedErr != nil {
+				return nil, fmt.Errorf("preflight News Feed workflow template: %w", feedErr)
+			}
+			templates = append(templates, feedTemplate)
+		}
+	}
+
+	quantDeclaration, hasQuant := moduleDeclaration(declarations, "quant")
+	if hasQuant {
+		providerCodes, ok := resourceInventory(quantDeclaration, stageport.QuantDailyBarsProvidersRef, stageport.ResourceInventoryProviderCodes)
+		if !ok || len(providerCodes) == 0 {
+			return nil, errors.New("Quant Stages are declared without a configured DailyBars Provider inventory")
+		}
+		providerCode := providerCodes[0]
+		quantEntries := make(map[string]stageport.OutputEntry, 4)
+		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 4)
+		for _, descriptor := range quantDeclaration.OutputRegistries {
+			for _, entry := range descriptor.Entries {
+				quantEntries[entry.StageCode] = entry
+				quantDescriptors[entry.StageCode] = stageport.OutputRegistryDescriptor{
+					Version: descriptor.Version,
+					Entries: []stageport.OutputEntry{entry},
+				}
+			}
+		}
+		buildQuantTemplate := func(stageCode string, build func(*stageOutputRegistry, QuantStageTemplateIdentity) (template.WorkflowTemplate, error)) error {
+			entry, exists := quantEntries[stageCode]
+			if !exists {
+				return nil
+			}
+			registry, found := outputs.forStage(stageCode)
+			if !found {
+				return fmt.Errorf("Quant Stage %q has no Output Registry", stageCode)
+			}
+			identity := QuantStageTemplateIdentity{
+				RegistryVersion: registry.Version(), StageCode: entry.StageCode,
+				OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
+				ProviderCode: providerCode,
+			}
+			value, buildErr := build(registry, identity)
+			if buildErr != nil {
+				return fmt.Errorf("preflight Quant Stage %s workflow template: %w", stageCode, buildErr)
+			}
+			templates = append(templates, value)
+			return nil
+		}
+		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return BuildQuantSMA20WorkflowTemplate(r, policies, schemas, applicability, id)
+		}); err != nil {
+			return nil, err
+		}
+		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return BuildQuantFactorWorkflowTemplate(r, policies, schemas, applicability, id)
+		}); err != nil {
+			return nil, err
+		}
+		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return BuildQuantTrendWorkflowTemplate(r, policies, schemas, applicability, id)
+		}); err != nil {
+			return nil, err
+		}
+		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return BuildQuantRiskWorkflowTemplate(r, policies, schemas, applicability, id)
+		}); err != nil {
+			return nil, err
+		}
+
+		requiredCodes := []string{
+			quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
+			quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
+		}
+		allPresent := true
+		for _, code := range requiredCodes {
+			if _, ok := quantEntries[code]; !ok {
+				allPresent = false
+				break
+			}
+		}
+		if allPresent {
+			orderedDescriptors := make([]stageport.OutputRegistryDescriptor, 0, len(requiredCodes))
+			discriminators := make([][3]string, 0, len(requiredCodes))
+			versions := make([]string, 0, len(requiredCodes))
+			for _, code := range requiredCodes {
+				descriptor, ok := quantDescriptors[code]
+				if !ok || len(descriptor.Entries) != 1 {
+					return nil, fmt.Errorf("Quant combined workflow has invalid Output Registry descriptor for Stage %q", code)
+				}
+				entry := descriptor.Entries[0]
+				orderedDescriptors = append(orderedDescriptors, descriptor)
+				discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
+				versions = append(versions, descriptor.Version)
+			}
+			contract := QuantResearchTemplateContract{
+				SMAOutputRegistryVersion: versions[0], FactorOutputRegistryVersion: versions[1],
+				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3],
+				CombinedRegistryVersion: QuantResearchCombinedOutputRegistryVersion,
+				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
+				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3],
+				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
+			}
+			sma, _ := outputs.forStage(requiredCodes[0])
+			factor, _ := outputs.forStage(requiredCodes[1])
+			trend, _ := outputs.forStage(requiredCodes[2])
+			risk, _ := outputs.forStage(requiredCodes[3])
+			researchTemplate, combined, buildErr := BuildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policies, contract)
+			if buildErr != nil {
+				return nil, fmt.Errorf("preflight Quant Research workflow template: %w", buildErr)
+			}
+			templates = append(templates, researchTemplate)
+			registries = append(registries, combined)
+		}
+	}
+
+	registryPorts := make([]application.StageOutputRegistry, 0, len(registries))
+	for _, registry := range registries {
+		registryPorts = append(registryPorts, registry)
+	}
+	registrySet, err := application.NewStageOutputRegistrySet(registryPorts...)
+	if err != nil {
+		return nil, fmt.Errorf("build immutable module Output Registry set: %w", err)
+	}
+	if len(templates) == 0 {
+		return nil, errors.New("module capability declarations produced no workflow templates")
+	}
+	return &ModuleWorkflowSet{
+		templates:        append([]template.WorkflowTemplate(nil), templates...),
+		outputRegistries: registrySet,
+		parameterSchemas: schemas,
+		applicability:    applicability,
+	}, nil
+}
+
+func moduleDeclaration(declarations []stageport.ModuleCapabilities, moduleCode string) (stageport.ModuleCapabilities, bool) {
+	for _, declaration := range declarations {
+		if declaration.ModuleCode == moduleCode {
+			return declaration, true
+		}
+	}
+	return stageport.ModuleCapabilities{}, false
+}
+
+func hasDeclaredStage(declaration stageport.ModuleCapabilities, stageCode string) bool {
+	for _, capability := range declaration.Stages {
+		if capability.Registration.StageCode == stageCode {
+			return true
+		}
+	}
+	return false
+}
+
+func resourceInventory(
+	declaration stageport.ModuleCapabilities,
+	policyRef string,
+	kind stageport.ResourceInventoryKind,
+) ([]string, bool) {
+	for _, inventory := range declaration.ResourceInventories {
+		if inventory.PolicyRef == policyRef && inventory.Kind == kind {
+			return append([]string(nil), inventory.Values...), true
+		}
+	}
+	return nil, false
+}
+
+// QuantResearchCombinedOutputRegistryVersion is the next immutable combined
+// Registry version. Existing frozen versions are never replaced in place.
+const QuantResearchCombinedOutputRegistryVersion = "1.8.0"

@@ -459,3 +459,52 @@ func TestPrincipalContextReturnsIsolatedScopeSnapshots(t *testing.T) {
 		t.Fatalf("context principal changed through returned slice: %+v, ok=%v", second, ok)
 	}
 }
+
+func TestPrincipalFromServiceCredentialBuildsConfiguredQuantIdentity(t *testing.T) {
+	credential := ServiceCredential{
+		Name:   "quant",
+		Secret: testServiceSecret("0123456789abcdef0123456789abcdef"),
+		Scopes: []string{ScopeDataRead, ScopeResearchRun},
+	}
+	principal, err := PrincipalFromServiceCredential(credential)
+	if err != nil {
+		t.Fatalf("PrincipalFromServiceCredential() error = %v", err)
+	}
+	if principal.Kind != IdentityService || principal.AuthMethod != AuthMethodServiceBearer ||
+		principal.Subject != "quant" || len(principal.Scopes) != 2 {
+		t.Fatalf("unexpected service principal: %+v", principal)
+	}
+	ctx, err := WithPrincipal(context.Background(), principal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal.Scopes[0] = ScopePlatformAdmin
+	got, ok := PrincipalFromContextValue(ctx)
+	if !ok || contains(got.Scopes, ScopePlatformAdmin) {
+		t.Fatal("mutated caller scopes leaked into trusted principal")
+	}
+}
+
+func TestPrincipalFromServiceCredentialRejectsInvalidCredential(t *testing.T) {
+	tests := []struct {
+		name       string
+		credential ServiceCredential
+	}{
+		{name: "missing secret", credential: ServiceCredential{Name: "quant", Scopes: []string{ScopeDataRead}}},
+		{name: "short secret", credential: ServiceCredential{Name: "quant", Secret: testServiceSecret("short"), Scopes: []string{ScopeDataRead}}},
+		{name: "admin scope", credential: ServiceCredential{Name: "quant", Secret: testServiceSecret("0123456789abcdef0123456789abcdef"), Scopes: []string{ScopePlatformAdmin}}},
+		{name: "unknown scope", credential: ServiceCredential{Name: "quant", Secret: testServiceSecret("0123456789abcdef0123456789abcdef"), Scopes: []string{"data:write"}}},
+		{name: "invalid subject", credential: ServiceCredential{Name: "Researchflow Worker", Secret: testServiceSecret("0123456789abcdef0123456789abcdef"), Scopes: []string{ScopeDataRead}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := PrincipalFromServiceCredential(tt.credential); err == nil {
+				t.Fatal("PrincipalFromServiceCredential() error = nil, want rejection")
+			}
+		})
+	}
+}
+
+func testServiceSecret(value string) config.Secret {
+	return config.NewEnvWithLookup(func(string) (string, bool) { return value, true }).Secret("TOKEN")
+}

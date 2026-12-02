@@ -33,7 +33,11 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	if request.VersionID != "" {
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
-	} else {
+	}
+	// available_at is nullable in the DTO model, but this Query contract is strict PIT:
+	// records without a verified source-availability time are not query-visible.
+	query += " HAVING available_at IS NOT NULL"
+	if request.VersionID == "" {
 		query += " ORDER BY v.observed_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
 	}
 
@@ -48,8 +52,8 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 }
 
 // ListEvidenceVersionsAt returns the latest version of each News Item visible
-// at system_as_of. Unsupported temporal filters fail closed. One extra row is
-// read so the caller can detect a result set larger than the snapshot limit.
+// at system_as_of using only the closed, implemented EvidenceQueryFilters.
+// One extra row is read so the caller can detect a result set larger than the snapshot limit.
 func (r *MySQLRepository) ListEvidenceVersionsAt(
 	ctx context.Context,
 	request app.ListEvidenceRequest,
@@ -60,11 +64,6 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		return nil, app.ErrInvalidEvidenceQuery
 	}
 	filters := request.Filters
-	if len(filters.CanonicalSymbols) > 0 || len(filters.QualityStatuses) > 0 ||
-		request.BusinessTimeFrom != nil || request.BusinessTimeTo != nil {
-		return nil, app.ErrInvalidEvidenceQuery
-	}
-
 	query := evidencePITSelect + ` WHERE
 		v.observed_at <= ? AND o.observed_at <= ?
 		AND NOT EXISTS (
@@ -104,6 +103,8 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		query += " AND v.published_at <= ?"
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
+	// Keep unavailable/unknown source-time records out of strict PIT snapshots.
+	query += " HAVING available_at IS NOT NULL"
 	query += " ORDER BY v.observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
 	args = append(args, app.MaximumEvidenceSnapshotSize+1)
 
@@ -163,13 +164,42 @@ const evidencePITSelect = `SELECT
 			AND JSON_CONTAINS(availability_decision.considered_evidence_ids,
 				JSON_QUOTE(availability_decision.selected_evidence_id)) = 1
 			AND availability_evidence.parse_status = 'parsed'
+			AND availability_evidence.parse_reason_code = ''
+			AND availability_evidence.source_precision IN ('second', 'minute', 'disclosure_boundary')
+			AND NULLIF(TRIM(availability_evidence.source_timezone_or_offset), '') IS NOT NULL
+			AND NULLIF(TRIM(availability_evidence.field_path), '') IS NOT NULL
+			AND availability_evidence.field_path = TRIM(availability_evidence.field_path)
+			AND NULLIF(TRIM(availability_evidence.parser_version), '') IS NOT NULL
+			AND availability_evidence.parser_version = TRIM(availability_evidence.parser_version)
+			AND availability_evidence.recorded_at >= availability_evidence.observed_at
 			AND availability_evidence.recorded_at <= availability_decision.recorded_at
+			AND availability_evidence.observed_at <= availability_decision.recorded_at
 			AND availability_evidence.recorded_at <= ?
 			AND availability_evidence.observed_at <= ?
+			AND availability_evidence.retention_until > availability_evidence.recorded_at
+			AND availability_evidence.retention_until > availability_decision.recorded_at
 			AND availability_evidence.retention_until > UTC_TIMESTAMP(6)
 			AND availability_evidence.retention_until <= o.retention_until
 			AND availability_evidence.payload_purged_at IS NULL
 			AND availability_evidence.raw_value IS NOT NULL
+			AND availability_evidence.raw_value <> ''
+			AND availability_evidence.candidate_available_at_utc IS NOT NULL
+			AND MICROSECOND(availability_evidence.candidate_available_at_utc) = 0
+			AND (
+				availability_evidence.evidence_ref IS NULL OR
+				(availability_evidence.evidence_ref <> '' AND
+				 availability_evidence.evidence_ref = TRIM(availability_evidence.evidence_ref))
+			)
+			AND (
+				availability_evidence.evidence_hash IS NULL OR
+				(CHAR_LENGTH(availability_evidence.evidence_hash) = 64 AND
+				 availability_evidence.evidence_hash = LOWER(availability_evidence.evidence_hash) AND
+				 availability_evidence.evidence_hash REGEXP '^[0-9a-f]+$')
+			)
+			AND (
+				(availability_evidence.evidence_ref IS NOT NULL AND availability_evidence.evidence_ref <> '') OR
+				(availability_evidence.evidence_hash IS NOT NULL AND availability_evidence.evidence_hash <> '')
+			)
 			AND o.payload_purged_at IS NULL
 			AND o.retention_until > UTC_TIMESTAMP(6)
 			AND availability_evidence.candidate_available_at_utc IS NOT NULL

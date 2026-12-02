@@ -83,13 +83,20 @@ func NewWithConfig(defaultAdjustment string, svc *service.DataService, allProvid
 func NewWithCapabilityInterfaces(defaultAdjustment string, svc *service.DataService, allProviders []provider.NamedProvider, quoteProviders []provider.QuoteProvider, barProviders []provider.DailyBarProvider, maxBars int, requestTimeout time.Duration, logger *slog.Logger) *Server {
 	if svc != nil {
 		var priceLimitEventProviders []provider.PriceLimitEventProvider
+		var stockUniverseProviders []provider.StockUniverseProvider
 		for _, p := range allProviders {
 			if eventProvider, ok := p.(provider.PriceLimitEventProvider); ok {
 				priceLimitEventProviders = append(priceLimitEventProviders, eventProvider)
 			}
+			if universeProvider, ok := p.(provider.StockUniverseProvider); ok {
+				stockUniverseProviders = append(stockUniverseProviders, universeProvider)
+			}
 		}
 		if len(priceLimitEventProviders) > 0 {
 			svc.SetPriceLimitEventProviders(priceLimitEventProviders)
+		}
+		if len(stockUniverseProviders) > 0 {
+			svc.SetStockUniverseProviders(stockUniverseProviders)
 		}
 	}
 
@@ -727,8 +734,56 @@ func writeDomainErr(w http.ResponseWriter, err error, id string) {
 		status = http.StatusRequestTimeout
 		code = "REQUEST_CANCELED"
 		safeMessage = "request was canceled"
+	} else {
+		// 上游凭据/套餐/配额类失败不能继续压成 PROVIDER_BAD_RESPONSE：
+		// 免费档下它们是最常见的失败原因，运维必须能区分「权限不足」与「被限流」。
+		switch upstreamAccessFailureClass(err) {
+		case "rate_limited":
+			status = http.StatusServiceUnavailable
+			code = "PROVIDER_RATE_LIMITED"
+			safeMessage = "upstream data provider rate-limited the request; retry later"
+			retryable = true
+		case "permission_denied":
+			status = http.StatusBadGateway
+			code = "PROVIDER_PERMISSION_DENIED"
+			safeMessage = "upstream data provider rejected the configured credentials or plan for this capability"
+		}
 	}
 	writeErrWithRetryable(w, status, code, safeMessage, id, retryable)
+}
+
+// upstreamAccessFailureClass 判定上游数据源的凭据/套餐/配额类失败，只用于选择公开错误码。
+//
+// 只认明确的 provider 权限标记与凭据文案：Tushare code=40203 / permission_required、
+// TickFlow FREE_TIER_RESTRICTED / NO_UNIVERSE_PERMISSION、中文「接口权限不足」等，
+// 以及带凭据语义的 401（invalid token / unauthorized）。不能仅凭裸 HTTP 状态码或
+// forbidden 等通用词判定：上游网络/WAF 阻断（如东财 push2 被阻断时返回 403）也会被
+// 判成凭据问题，掩盖真正的传输故障；这类失败必须继续走 PROVIDER_BAD_RESPONSE。
+// 限流单独优先判定（可重试，对调用方更有行动价值）。原始上游文本绝不写入响应。
+func upstreamAccessFailureClass(err error) string {
+	if err == nil {
+		return ""
+	}
+	message := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(message, "http status 429"),
+		strings.Contains(message, "too many requests"),
+		strings.Contains(message, "rate limit"),
+		strings.Contains(message, "限流"),
+		strings.Contains(message, "请求过于频繁"):
+		return "rate_limited"
+	case strings.Contains(message, "code=40203"),
+		strings.Contains(message, "permission_required"),
+		strings.Contains(message, "free_tier_restricted"),
+		strings.Contains(message, "no_universe_permission"),
+		strings.Contains(message, "invalid token"),
+		strings.Contains(message, "http status 401") && strings.Contains(message, "unauthorized"),
+		strings.Contains(message, "接口权限不足"),
+		strings.Contains(message, "无标的池查询权限"),
+		strings.Contains(message, "没有访问该接口的权限"):
+		return "permission_denied"
+	}
+	return ""
 }
 
 // fmtSscan is separated to keep input parsing constrained to a single integer.

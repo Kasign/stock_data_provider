@@ -1,0 +1,34 @@
+# Data 模块卡点
+
+- 最后核验：2026-11-30
+- 代码基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
+- 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
+
+## 已形成的代码能力
+
+Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化、字段校验、Provider Probe、PIT 持久化、Freshness 框架、Snapshot 和统一 Migration Definitions。代码实现、自动化测试与真实 Provider 验收分开判断。
+
+## 当前卡点
+
+| 优先级 | 卡点 | 责任方 | 解锁条件 |
+|---|---|---|---|
+| P1 | Provider 权限、限流、网络/WAF 与数据覆盖仍依赖目标环境 | Data / 部署 | 按 Provider×Capability 执行真实请求，保留响应、时间、质量和失败原因 |
+| P1 | Fundamentals 的首次可用时间/披露时间证据不足 | Data / News 来源 | 取得可核验源端时间语义；不能用抓取时间代替 available_at |
+| P1 | Freshness 必须按数据域使用可信源端时间或明确业务日历 | Data | 缺证据时保持 unknown/not_applicable；真实样本通过后才更新状态 |
+| P1 | Hithink 复权 reference anchor、CorporateAction 精确值和 Decimal 重建仍需定点核验 | Data / Quant | 对齐同一证券、交易日、复权模式、参考日和来源版本的真实样本 |
+| P2 | 同花顺行业/概念排行批量快照尚需目标环境验证 | Data / 部署 | 目标环境配置启用并完成真实快照、分页和覆盖验收 |
+| P2 | Quant/Researchflow 需要的数据快照只按已冻结契约和真实消费者扩展 | Data / Quant / Researchflow | 明确字段来源、单位、PIT、授权和调用点，不提前扩展 DTO |
+
+## 不再作为当前卡点的事项
+
+- 旧 Data 独立服务、Data API Key、Remote HTTP Adapter 和双 upstream 已退役，不做兼容。
+- 旧 Python Bridge 已退役；Go/Python 运行时兼容不是当前目标。历史对账报告仅作历史样本，不作为当前阻塞。
+- Data Migration Definitions 已由 Root Server 统一注册；Migration 状态与物理 Schema Readiness 分开验收。
+
+## 证据入口
+
+- [Provider 真实运行记录](../../api/provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)
+- [Data PIT/质量契约](../../api/contracts/数据质量与状态契约.md)
+- [Freshness 契约](../../api/quality/Freshness SLA与评估契约.md)
+- [Market Data 模块化单体迁移决议](../04-架构方案/Market%20Data并入Root%20Server模块化单体调整方案.md)

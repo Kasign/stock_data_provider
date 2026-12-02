@@ -1,8 +1,10 @@
+> 本文记录 Research 对 Context/Evidence 的消费语义、PIT 和授权边界，不等同于一份完整冻结的 ResearchContext Schema/公开 Port。PLAT-002 中 FLOW-CTR-003 当前冻结的是 Run Execution Context 与 `system_as_of` 传播语义，并明确 ResearchContext 独立 Schema/Port 字段映射尚未形成单一权威契约；`Quant-Research公开DTO字段级契约.md` 是设计输入，不是已发布 Schema。Evidence 的正式版本与机器约束以 PLAT-002 登记的 RSC-CTR-001 Schema/Golden 为准。上方 2026-11-18 实现状态仅为历史快照；当前代码基线、生产装配和真实来源阻塞以 [Research 当前状态](../当前任务状态和进度.md) 为准。
+
 # Research Context / Evidence 字段语义与授权链补充
 
 - 适用任务：RSC-001～006
 - 契约范围：RSC-CTR-001～003、DATA-CTR-007、NEWS-CTR-001～003、GOV-CTR-002/006
-- 状态（2026-11-18 校准）：Research 本地 DTO/Schema/Golden、领域校验、Repository、News Adapter 和 Outbox 已有实现；News→Research A 组授权/PIT/fail-closed 验收已通过，B 组真实 Evidence 成功写入为 shelved；消费者 Contract Test、Context Owner Authorizer 生产装配和真实数据验收仍按依赖推进。
+- 历史状态快照（2026-11-18）：Research 本地 DTO/Schema/Golden、领域校验、Repository、News Adapter 和 Outbox 已有实现；News→Research A 组授权/PIT/fail-closed 验收已通过，B 组真实 Evidence 成功写入为 shelved；消费者 Contract Test、Context Owner Authorizer 生产装配和真实数据验收仍按依赖推进。该快照不代表当前实现状态。
 - 权威关系：项目级契约目录及生产方 DTO 是公共语义权威；本文件约束 Research 的消费、留存和派生行为
 
 ## 1. 模块职责和依赖边界
@@ -94,7 +96,9 @@ Research Event 与 Claim 作为 Run 诊断快照时，其 system_as_of 必须不
 
 生命周期：detected/consolidating/active/materializing/fading/invalidated/closed。只有状态真正迁移并持久化后才按 INT-CTR-001 发布 lifecycle_changed；Evidence 追加、来源补录或描述修订但状态未变，不发布。事件通过 Research 本地事务 Outbox 发布，不直接调用 Notification 内部接口。
 
-## 6.1 RSC-004 Data 实体引用依赖复核
+## 6.1 RSC-004 Data 实体引用依赖复核（历史核查：2026-11-09）
+
+> 本节仅记录 2026-11-09 对当时 Data 分支和旧调用路径的调查结果。`feat/full-go-data-providers-api-switch`、`internal/analysis/app/ports.go` 等引用是历史核查对象，不是当前分支、当前依赖或恢复旧 Analysis 的依据；当前 Data/Server/Research 状态以各模块当前状态文档为准。
 
 2026-11-09 只读核对 Data 分支 `feat/full-go-data-providers-api-switch`，HEAD 为 `7b3aa2a099b29b841caf93b0890985ecbc002cf4`。Market Data 已迁入根 Go Module（`internal/marketdata` 存在，`services/market-data/go.mod` 已不存在）；代码树仍未发现 SecurityRef、IndustryRef、SecurityMaster、IndustryClassification 或独立 GetSecurity/ListIndustries 查询端口。当前 `SecurityTradingStatus` 是具体状态数据，不是稳定证券主数据身份；旧 `internal/analysis/app/ports.go` 泛化 UniverseResolver 也不能视为 Data 所有的稳定实体契约。故 RSC-004 暂不开发 Adapter，也不在 Research 中复制 Security/Industry 模型。待 Data 提供稳定引用、历史版本/知识时间语义和公开 Application Port 后再继续。
 

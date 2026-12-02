@@ -210,7 +210,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	replayRecord := makeRecord("capacity-replay-run-"+suffix, "capacity-replay-stage-"+suffix)
 	replayRecord.Scope = capacityRecord.Scope
 	replay, err := limitedQueueRepository.CreateRunAtomic(ctx, replayRecord)
-	if err != nil || !replay.Replayed || replay.Run.Ref != capacityRecord.Run.Ref {
+	if err != nil || !replay.Replayed || replay.Run.RunRef != capacityRecord.Run.Ref {
 		t.Fatalf("idempotent replay at full queue capacity result=%#v err=%v", replay, err)
 	}
 	overflowRecord := makeRecord("capacity-overflow-run-"+suffix, "capacity-overflow-stage-"+suffix)
@@ -267,9 +267,9 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 			replayed++
 		}
 		if winningRunRef == "" {
-			winningRunRef = item.result.Run.Ref
-		} else if item.result.Run.Ref != winningRunRef {
-			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.Ref)
+			winningRunRef = item.result.Run.RunRef
+		} else if item.result.Run.RunRef != winningRunRef {
+			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.RunRef)
 		}
 	}
 	if replayed != 1 {
@@ -292,17 +292,21 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if err := repository.AuthorizeRunCancellation(ctx, "another-caller", winningRunRef); !errors.Is(err, application.ErrRunAccessDenied) {
 		t.Fatalf("another caller cancellation authorization error=%v, want ErrRunAccessDenied", err)
 	}
-	if loadedRun.Run.Ref != winningRunRef || len(loadedRun.Stages) != 1 {
-		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.Ref, len(loadedRun.Stages))
+	if loadedRun.Run.RunRef != winningRunRef || len(loadedRun.Stages) != 1 {
+		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.RunRef, len(loadedRun.Stages))
 	}
-	nextRun := loadedRun.Run
+	domainRun, err := repository.GetRunDomain(ctx, winningRunRef)
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
+	nextRun := domainRun.Run
 	nextRun.Version++
 	nextRun.Status = domain.RunQueued
-	updated, err := repository.CompareAndSwapRun(ctx, loadedRun.Run.Version, nextRun)
+	updated, err := repository.CompareAndSwapRun(ctx, domainRun.Run.Version, nextRun)
 	if err != nil || !updated {
 		t.Fatalf("CompareAndSwapRun updated=%v err=%v", updated, err)
 	}
-	updated, err = repository.CompareAndSwapRun(ctx, loadedRun.Run.Version, nextRun)
+	updated, err = repository.CompareAndSwapRun(ctx, domainRun.Run.Version, nextRun)
 	if err != nil || updated {
 		t.Fatalf("stale CompareAndSwapRun updated=%v err=%v, want false without error", updated, err)
 	}
@@ -339,7 +343,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 		t.Fatalf("Run CAS termination_reason mutation updated=%v err=%v; want rejection", updated, err)
 	}
 
-	stageRef := loadedRun.Stages[0].Ref
+	stageRef := loadedRun.Stages[0].StageRef
 	loadedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("GetStage: %v", err)
@@ -501,14 +505,18 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		},
 		Parameters: json.RawMessage(`{"symbol":"AAA"}`),
 	}
-	created, err := repository.CreateRunAtomic(ctx, record)
+	_, err = repository.CreateRunAtomic(ctx, record)
 	if err != nil {
 		t.Fatalf("CreateRunAtomic: %v", err)
 	}
-	queued := created.Run
+	createdDomain, err := repository.GetRunDomain(ctx, runRef)
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
+	queued := createdDomain.Run
 	queued.Version++
 	queued.Status = domain.RunQueued
-	if updated, err := repository.CompareAndSwapRun(ctx, created.Run.Version, queued); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapRun(ctx, createdDomain.Run.Version, queued); err != nil || !updated {
 		t.Fatalf("queue Run updated=%v err=%v", updated, err)
 	}
 	running := queued
@@ -517,10 +525,14 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if updated, err := repository.CompareAndSwapRun(ctx, queued.Version, running); err != nil || !updated {
 		t.Fatalf("start Run updated=%v err=%v", updated, err)
 	}
-	stage := created.Stages[0]
+	stage, err := repository.GetStage(ctx, stageRef)
+	if err != nil {
+		t.Fatalf("GetStage: %v", err)
+	}
+	expectedStageVersion := stage.Version
 	stage.Version++
 	stage.Status = domain.StageReady
-	if updated, err := repository.CompareAndSwapStage(ctx, created.Stages[0].Version, stage); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapStage(ctx, expectedStageVersion, stage); err != nil || !updated {
 		t.Fatalf("ready Stage updated=%v err=%v", updated, err)
 	}
 

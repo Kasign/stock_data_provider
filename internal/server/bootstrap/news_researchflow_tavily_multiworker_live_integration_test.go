@@ -14,12 +14,15 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -123,14 +126,18 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	defer httpClient.CloseIdleConnections()
 
 	shared := &serverresources.Resources{DB: db, HTTPClient: httpClient}
+	newsRepository, err := newsstorage.NewMySQLRepository(db)
+	if err != nil {
+		t.Fatalf("创建 News Repository 失败: %v", err)
+	}
 	capacity := serverconfig.ResearchflowCapacity{
 		Configured: true, MaxQueuedRuns: 10, MaxWorkers: 2,
 	}
-	owner, err := newResearchflowOwnerComposition(shared, newsCfg, capacity, 90*time.Second)
+	owner, err := newResearchflowOwnerComposition(ctx, shared, newsRepository, newsCfg, capacity, 90*time.Second, nil)
 	if err != nil {
 		t.Fatalf("创建生产 Researchflow Owner 组合失败: %v", err)
 	}
-	providerCodes, err := owner.newsStage.providerCodes()
+	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.newsStage)
 	if err != nil {
 		t.Fatalf("读取双 Worker Provider inventory 失败: %v", err)
 	}
@@ -151,17 +158,17 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	queries := []string{"A股上市公司公告 近期", "A股上市公司财报 近期"}
 	runRefs := make([]string, 0, len(queries))
 	for index, query := range queries {
-		created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
+		created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 			SchemaVersion:  "1.0.0",
 			IdempotencyKey: fmt.Sprintf("tavily-multiworker-live-%d-%d", time.Now().UTC().UnixNano(), index),
-			TemplateRef:    newsSearchWorkflowTemplateRef, TemplateVersion: newsSearchWorkflowTemplateVersion,
+			TemplateRef:    researchflowbootstrap.NewsSearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.NewsSearchWorkflowTemplateVersion,
 			InputSnapshotRefs: []string{},
 			Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 		})
 		if err != nil {
 			t.Fatalf("创建双 Worker 真实 Tavily Run %d 失败: %v", index+1, err)
 		}
-		runRefs = append(runRefs, created.Run.Ref)
+		runRefs = append(runRefs, created.Run.RunRef)
 	}
 
 	values := map[string]string{
@@ -254,6 +261,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		}
 	}
 
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
 	startedAt := time.Now()
 	loadedRuns := make([]string, 0, len(runRefs))
 	candidateCounts := make(map[string]int, len(runRefs))
@@ -265,29 +273,29 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 			if err != nil {
 				t.Fatalf("读取双 Worker Researchflow Run 失败: %v", err)
 			}
-			if !loaded.Run.Status.Terminal() {
+			if loaded.Run.Status != string(researchflowdomain.RunSucceeded) && loaded.Run.Status != string(researchflowdomain.RunPartial) && loaded.Run.Status != string(researchflowdomain.RunFailed) && loaded.Run.Status != string(researchflowdomain.RunCancelled) {
 				allTerminal = false
 				continue
 			}
-			if loaded.Run.Status != researchflowdomain.RunSucceeded || loaded.Run.ResultSummaryRef == nil ||
-				loaded.Run.ResultSummary == nil || len(loaded.Stages) != 1 {
+			if loaded.Run.Status != string(researchflowdomain.RunSucceeded) || loaded.Run.ResultSummaryRef == nil ||
+				loaded.ResultSummary == nil || len(loaded.Stages) != 1 {
 				t.Fatalf("双 Worker Run 未成功完成或 ResultSummary 不完整: status=%s summary_ref=%t summary=%t stages=%d",
-					loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.Run.ResultSummary != nil, len(loaded.Stages))
+					loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.ResultSummary != nil, len(loaded.Stages))
 			}
 			stage := loaded.Stages[0]
-			if stage.Code != newsstage.SearchCandidatesStageCode || stage.Status != researchflowdomain.StageSucceeded ||
-				stage.AttemptNo != 1 || stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
+			if stage.StageCode != newsstage.SearchCandidatesStageCode || stage.Status != string(researchflowdomain.StageSucceeded) ||
+				stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 				len(stage.DiagnosticRefs) != 0 || len(stage.ReasonCodes) != 0 {
-				t.Fatalf("双 Worker Stage 终态不正确: status=%s attempts=%d output=%t quality=%t diagnostics=%d reasons=%v",
-					stage.Status, stage.AttemptNo, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
+				t.Fatalf("双 Worker Stage 终态不正确: status=%s output=%t quality=%t diagnostics=%d reasons=%v",
+					stage.Status, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
 					len(stage.DiagnosticRefs), stage.ReasonCodes)
 			}
 
-			payloadResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.OutputRef)
+			payloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 			if err != nil {
 				t.Fatalf("读取双 Worker Tavily Payload 失败: %v", err)
 			}
-			qualityResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
+			qualityResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
 			if err != nil {
 				t.Fatalf("读取双 Worker Tavily QualitySummary 失败: %v", err)
 			}

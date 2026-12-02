@@ -31,12 +31,22 @@ func TestTushareFetchCorporateActionsKeepsAnnouncementAndEffectiveDatesSeparate(
 	if got.CashDividendCNY == nil || *got.CashDividendCNY != 0.5 || got.CashDividendBeforeTaxCNY == nil || *got.CashDividendBeforeTaxCNY != 0.6 {
 		t.Fatalf("cash dividend tax bases were not mapped correctly: %+v", got)
 	}
+	if got.HolderScope != model.CorporateActionHolderScopeAllShareholders || got.ReferencePriceIncluded == nil || !*got.ReferencePriceIncluded {
+		t.Fatalf("ordinary Tushare dividend must be classified as all-shareholder exchange-reference action: %+v", got)
+	}
+	if got.NormalizedStatus != "implemented" || !got.TermsComplete {
+		t.Fatalf("implemented Tushare dividend must expose normalized status and complete terms: %+v", got)
+	}
+	if items[1].NormalizedStatus != "proposal" || items[1].TermsComplete {
+		t.Fatalf("proposal must not be treated as an implemented adjustment event: %+v", items[1])
+	}
 	if got.AvailableAt != nil || got.QualityStatus != model.QualityDegraded {
 		t.Fatalf("daily announcement date must not be promoted to exact available_at: %+v", got)
 	}
 	proposal := items[1]
-	if proposal.ExDate != "" || proposal.EventStatus != "预案" || proposal.AnnouncementDate != "2026-04-01" {
-		t.Fatalf("unimplemented proposal must remain a dated announcement without invented ex-date: %+v", proposal)
+	if proposal.ExDate != "" || proposal.EventStatus != "预案" || proposal.AnnouncementDate != "2026-04-01" ||
+		proposal.HolderScope != model.CorporateActionHolderScopeUnknown || proposal.ReferencePriceIncluded != nil {
+		t.Fatalf("unimplemented proposal must remain a dated announcement without invented ex-date or reference-price treatment: %+v", proposal)
 	}
 }
 

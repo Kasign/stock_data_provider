@@ -86,6 +86,36 @@ func (s *resourcePoliciesStub) Resolve(_ context.Context, ref string) (resourcep
 	return s.snapshot, nil
 }
 
+func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult {
+	result := CreateRunResult{
+		Run: RunSnapshot{
+			SchemaVersion: run.SchemaVersion, RunRef: run.Ref, Status: string(run.Status),
+			Version: run.Version, SystemAsOf: run.SystemAsOf, DeadlineAt: run.DeadlineAt,
+			TemplateRef: run.TemplateRef, TemplateVersion: run.TemplateVersion,
+			TemplateFingerprint:  run.TemplateFingerprint,
+			InputSnapshotRefs:    append([]string{}, run.InputSnapshotRefs...),
+			ResultSummaryRef:     cloneString(run.ResultSummaryRef),
+			OriginatingRequestID: cloneString(run.OriginatingRequestID),
+			CorrelationID:        run.CorrelationID, TerminationReason: nil,
+			CreatedAt: run.CreatedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt,
+		},
+		Stages: make([]StageSnapshot, 0, len(stages)),
+	}
+	for _, stage := range stages {
+		result.Stages = append(result.Stages, StageSnapshot{
+			SchemaVersion: "1.0.0", StageRef: stage.Ref, RunRef: stage.RunRef,
+			StageCode: stage.Code, Status: string(stage.Status), Version: stage.Version,
+			Required: stage.Required, DependencyStageRefs: append([]string{}, stage.Dependencies...),
+			RetryPolicyRef: stage.RetryPolicyRef, RetryAt: stage.RetryAt,
+			OutputRef: cloneString(stage.OutputRef), QualitySummaryRef: cloneString(stage.QualitySummaryRef),
+			DiagnosticRefs: append([]string{}, stage.DiagnosticRefs...),
+			ReasonCodes:    append([]string{}, stage.ReasonCodes...),
+			CreatedAt:      stage.CreatedAt, StartedAt: stage.StartedAt, FinishedAt: stage.FinishedAt,
+		})
+	}
+	return result
+}
+
 type repositoryStub struct {
 	existing            *CreateRunResult
 	existingFingerprint string
@@ -102,7 +132,7 @@ func (s *repositoryStub) FindIdempotentRun(_ context.Context, _ IdempotencyScope
 }
 func (s *repositoryStub) CreateRunAtomic(_ context.Context, record CreateRunRecord) (CreateRunResult, error) {
 	s.created = &record
-	return CreateRunResult{Run: record.Run, Stages: record.Stages}, nil
+	return testReadModelResult(record.Run, record.Stages), nil
 }
 
 func validTemplate() template.WorkflowTemplate {
@@ -118,8 +148,8 @@ func newService(t *testing.T, repo *repositoryStub, ids *idsStub, templateReader
 	t.Helper()
 	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 30*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
 }
-func command(now time.Time) domain.CreateRunCommand {
-	return domain.CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
+func command(now time.Time) CreateRunCommand {
+	return CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
 }
 
 func TestCreateRunRejectsInvalidSnapshotRefBeforeIdempotencyLookup(t *testing.T) {
@@ -151,16 +181,16 @@ func TestCreateRunResolvesAndPersistsRunStagesAndSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Run.Status != domain.RunCreated || got.Run.TemplateFingerprint == "" || len(got.Stages) != 2 {
+	if got.Run.Status != RunStatusCreated || got.Run.TemplateFingerprint == "" || len(got.Stages) != 2 {
 		t.Fatalf("unexpected create result: %#v", got)
 	}
 	if repo.created == nil || repo.created.ResolvedTemplate.ParameterSchema.Fingerprint == "" || string(repo.created.Parameters) != "{}" {
 		t.Fatal("resolved template and parameters must be persisted with run")
 	}
-	if got.Stages[1].Dependencies[0] != got.Stages[0].Ref {
+	if got.Stages[1].DependencyStageRefs[0] != got.Stages[0].StageRef {
 		t.Fatal("stage dependency must use generated stage ref")
 	}
-	if got.Stages[0].Status != domain.StagePending || got.Stages[0].Version != 1 || got.Stages[0].AttemptNo != 0 {
+	if got.Stages[0].Status != StageStatusPending || got.Stages[0].Version != 1 || repo.created.Stages[0].AttemptNo != 0 {
 		t.Fatal("new stages must be pending without an Attempt")
 	}
 }
@@ -168,11 +198,11 @@ func TestCreateRunResolvesAndPersistsRunStagesAndSnapshot(t *testing.T) {
 func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	cmd := command(now)
-	fingerprint, err := domain.RequestFingerprint("caller_1", cmd)
+	fingerprint, err := domain.RequestFingerprint("caller_1", cmd.domainCommand())
 	if err != nil {
 		t.Fatal(err)
 	}
-	existing := CreateRunResult{Run: domain.Run{Ref: "run_existing", Status: domain.RunCreated}}
+	existing := CreateRunResult{Run: RunSnapshot{RunRef: "run_existing", Status: RunStatusCreated}}
 	repo := &repositoryStub{existing: &existing, existingFingerprint: fingerprint}
 	reader := &templatesStub{value: validTemplate()}
 	ids := &idsStub{}
@@ -188,14 +218,14 @@ func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Replayed || got.Run.Ref != "run_existing" || reader.calls != 0 || ids.next != 0 || clock.calls != 0 {
+	if !got.Replayed || got.Run.RunRef != "run_existing" || reader.calls != 0 || ids.next != 0 || clock.calls != 0 {
 		t.Fatalf("expected replay before template lookup, ID allocation or clock read: %#v, template_calls=%d, ids=%d, clock_calls=%d", got, reader.calls, ids.next, clock.calls)
 	}
 }
 
 func TestCreateRunRejectsIdempotencyConflictBeforeTemplateLookup(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	existing := CreateRunResult{Run: domain.Run{Ref: "run_existing"}}
+	existing := CreateRunResult{Run: RunSnapshot{RunRef: "run_existing"}}
 	repo := &repositoryStub{existing: &existing, existingFingerprint: "different"}
 	reader := &templatesStub{value: validTemplate()}
 	service, err := newService(t, repo, &idsStub{}, reader, now)
@@ -316,9 +346,9 @@ func TestCreateRunPersistsOptionalNonApplicableStageAsSkipped(t *testing.T) {
 	if len(got.Stages) != 2 {
 		t.Fatalf("expected required and optional Stage rows, got %#v", got.Stages)
 	}
-	var optional *domain.Stage
+	var optional *StageSnapshot
 	for i := range got.Stages {
-		if got.Stages[i].Code == "research" {
+		if got.Stages[i].StageCode == "research" {
 			optional = &got.Stages[i]
 			break
 		}
@@ -326,14 +356,14 @@ func TestCreateRunPersistsOptionalNonApplicableStageAsSkipped(t *testing.T) {
 	if optional == nil {
 		t.Fatal("optional non-applicable Stage row was not persisted")
 	}
-	if optional.Status != domain.StageSkipped || optional.Version != 1 || optional.FinishedAt != nil {
+	if optional.Status != StageStatusSkipped || optional.Version != 1 || optional.FinishedAt != nil {
 		t.Fatalf("CreateRun must leave skipped Stage finish time to Storage's database clock: %#v", optional)
 	}
-	if len(optional.ReasonCodes) != 1 || optional.ReasonCodes[0] != "not_applicable" || len(optional.Dependencies) != 0 || optional.AttemptNo != 0 {
+	if len(optional.ReasonCodes) != 1 || optional.ReasonCodes[0] != "not_applicable" || len(optional.DependencyStageRefs) != 0 || repo.created.Stages[1].AttemptNo != 0 {
 		t.Fatalf("unexpected optional skipped Stage details: %#v", optional)
 	}
-	if len(got.Run.ExcludedStages) != 0 {
-		t.Fatalf("optional skipped Stage must not be written to excluded_stages: %#v", got.Run.ExcludedStages)
+	if len(repo.created.Run.ExcludedStages) != 0 {
+		t.Fatalf("optional skipped Stage must not be written to excluded_stages: %#v", repo.created.Run.ExcludedStages)
 	}
 }
 
@@ -369,5 +399,82 @@ func TestCreateRunGeneratesCurrentPITAndAbsoluteDeadlineFromDatabaseClock(t *tes
 	wantDeadline := now.Add(30 * time.Minute)
 	if !got.Run.DeadlineAt.Equal(wantDeadline) {
 		t.Fatalf("deadline_at = %s, want %s", got.Run.DeadlineAt, wantDeadline)
+	}
+}
+
+func perStageTemplate() template.WorkflowTemplate {
+	tmpl := validTemplate()
+	tmpl.ParameterScope = template.ParameterScopePerStage
+	return tmpl
+}
+
+func TestCreateRunPerStageAcceptsCompleteBinding(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: perStageTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(now)
+	cmd.Parameters = json.RawMessage(`{"stages":{"quote":{"symbol":"AAA"},"research":{"symbol":"BBB"}}}`)
+	got, err := service.CreateRun(context.Background(), cmd)
+	if err != nil {
+		t.Fatalf("complete per-Stage binding must be accepted: %v", err)
+	}
+	if len(got.Stages) != 2 {
+		t.Fatalf("expected both executable Stages, got %d", len(got.Stages))
+	}
+	if repo.created == nil || repo.created.ResolvedTemplate.ParameterScope != template.ParameterScopePerStage {
+		t.Fatal("resolved template must persist the per-Stage scope for Worker dispatch")
+	}
+}
+
+func TestCreateRunPerStageRejectsMissingExecutableStage(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: perStageTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(now)
+	cmd.Parameters = json.RawMessage(`{"stages":{"quote":{"symbol":"AAA"}}}`)
+	_, err = service.CreateRun(context.Background(), cmd)
+	if !errors.Is(err, domain.ErrInvalidCommand) || !strings.Contains(err.Error(), "research") {
+		t.Fatalf("missing executable Stage must be rejected naming its code: %v", err)
+	}
+	if repo.created != nil {
+		t.Fatal("invalid per-Stage binding must not persist a Run")
+	}
+}
+
+func TestCreateRunPerStageRejectsUnknownStage(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: perStageTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(now)
+	cmd.Parameters = json.RawMessage(`{"stages":{"quote":{"symbol":"AAA"},"research":{"symbol":"BBB"},"ghost":{"x":1}}}`)
+	_, err = service.CreateRun(context.Background(), cmd)
+	if !errors.Is(err, domain.ErrInvalidCommand) || !strings.Contains(err.Error(), "ghost") {
+		t.Fatalf("undeclared Stage subtree must be rejected naming its code: %v", err)
+	}
+	if repo.created != nil {
+		t.Fatal("invalid per-Stage binding must not persist a Run")
+	}
+}
+
+func TestCreateRunTemplateScopeIgnoresPerStageBindingCheck(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(now)
+	cmd.Parameters = json.RawMessage(`{"stages":{"quote":{"symbol":"AAA"}}}`)
+	if _, err := service.CreateRun(context.Background(), cmd); err != nil {
+		t.Fatalf("template scope must not apply the per-Stage binding check: %v", err)
 	}
 }

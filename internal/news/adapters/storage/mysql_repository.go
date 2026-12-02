@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
@@ -29,13 +28,11 @@ type MySQLRepository struct {
 }
 
 var _ app.IdentityRepository = (*MySQLRepository)(nil)
-var _ app.ResearchUpdateRepository = (*MySQLRepository)(nil)
-var _ app.NewsItemRelationRepository = (*MySQLRepository)(nil)
 var _ app.EvidencePITRepository = (*MySQLRepository)(nil)
+var _ app.AvailabilityDecisionStore = (*MySQLRepository)(nil)
+var _ app.AvailabilityEvidenceBindingResolver = (*MySQLRepository)(nil)
 
 var _ app.IdentityTransaction = (*mysqlNewsTransaction)(nil)
-var _ app.ResearchUpdateTransaction = (*mysqlNewsTransaction)(nil)
-var _ app.NewsItemRelationTransaction = (*mysqlNewsTransaction)(nil)
 
 // NewMySQLRepository wraps the Server-owned MariaDB connection pool.
 func NewMySQLRepository(db *sql.DB) (*MySQLRepository, error) {
@@ -46,6 +43,105 @@ func NewMySQLRepository(db *sql.DB) (*MySQLRepository, error) {
 }
 
 var ErrAvailabilityDecisionSequenceConflict = errors.New("news storage: availability decision sequence conflict")
+var ErrAvailabilityDecisionNotFound = app.ErrAvailabilityDecisionNotFound
+var ErrAvailabilityEvidenceBindingNotFound = app.ErrAvailabilityEvidenceBindingNotFound
+
+// ResolveAvailabilityEvidenceSourceBinding 从持久化证据回溯其精确来源/策略绑定。
+// 只有证据、版本和 Observation 三方身份全部一致时才返回绑定。
+func (r *MySQLRepository) ResolveAvailabilityEvidenceSourceBinding(
+	ctx context.Context,
+	evidence domain.AvailabilityEvidence,
+) (app.AvailabilityEvidenceSourceBinding, error) {
+	if r == nil || r.db == nil || ctx == nil ||
+		evidence.ID == "" || evidence.NewsID == "" || evidence.VersionID == "" || evidence.ObservationID == "" {
+		return app.AvailabilityEvidenceSourceBinding{}, app.ErrInvalidRequest
+	}
+	if err := ctx.Err(); err != nil {
+		return app.AvailabilityEvidenceSourceBinding{}, err
+	}
+
+	var binding app.AvailabilityEvidenceSourceBinding
+	var providerCode, endpointID, endpointPolicyVersionID, providerPolicyRef, providerPolicyVersionID sql.NullString
+	err := r.db.QueryRowContext(ctx, `SELECT e.evidence_id, o.source_id, o.endpoint_id, o.provider_code,
+		o.source_policy_version_id, o.endpoint_policy_version_id,
+		o.provider_output_policy_ref, o.provider_output_policy_version_id
+		FROM news_version_availability_evidence e
+		INNER JOIN news_item_versions v
+			ON v.version_id = e.version_id AND v.news_id = e.news_id AND v.observation_id = e.observation_id
+		INNER JOIN news_observations o
+			ON o.observation_id = v.observation_id AND o.news_id = v.news_id
+		WHERE e.evidence_id = ? AND e.version_id = ? AND e.news_id = ? AND e.observation_id = ?`,
+		evidence.ID, evidence.VersionID, evidence.NewsID, evidence.ObservationID,
+	).Scan(
+		&binding.EvidenceID, &binding.SourceID, &endpointID, &providerCode,
+		&binding.SourcePolicyVersionID, &endpointPolicyVersionID,
+		&providerPolicyRef, &providerPolicyVersionID,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return app.AvailabilityEvidenceSourceBinding{}, ErrAvailabilityEvidenceBindingNotFound
+	}
+	if err != nil {
+		return app.AvailabilityEvidenceSourceBinding{}, err
+	}
+	if binding.EvidenceID != evidence.ID || binding.SourceID == "" {
+		return app.AvailabilityEvidenceSourceBinding{}, ErrAvailabilityEvidenceBindingNotFound
+	}
+	if endpointID.Valid {
+		binding.EndpointID = endpointID.String
+	}
+	if providerCode.Valid {
+		binding.ProviderCode = providerCode.String
+	}
+	if endpointPolicyVersionID.Valid {
+		binding.EndpointPolicyVersionID = endpointPolicyVersionID.String
+	}
+	if providerPolicyRef.Valid {
+		binding.ProviderOutputPolicyRef = providerPolicyRef.String
+	}
+	if providerPolicyVersionID.Valid {
+		binding.ProviderOutputPolicyVersionID = providerPolicyVersionID.String
+	}
+	return binding, nil
+}
+
+// LatestAvailabilityDecisionForVersion 返回版本当前决策链头。
+// 读取本身不加锁；并发写入由 AppendAvailabilityDecision 的序号 CAS 拒绝陈旧前驱。
+func (r *MySQLRepository) LatestAvailabilityDecisionForVersion(
+	ctx context.Context,
+	versionID string,
+) (app.AvailabilityDecisionState, error) {
+	if r == nil || r.db == nil || ctx == nil ||
+		versionID == "" || versionID != strings.TrimSpace(versionID) {
+		return app.AvailabilityDecisionState{}, app.ErrInvalidRequest
+	}
+	if err := ctx.Err(); err != nil {
+		return app.AvailabilityDecisionState{}, err
+	}
+
+	var state app.AvailabilityDecisionState
+	var status string
+	err := r.db.QueryRowContext(ctx, `SELECT version_id, decision_id, decision_seq, status
+		FROM news_version_availability_decisions
+		WHERE version_id = ?
+		ORDER BY decision_seq DESC
+		LIMIT 1`, versionID,
+	).Scan(&state.VersionID, &state.DecisionID, &state.Sequence, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return app.AvailabilityDecisionState{}, ErrAvailabilityDecisionNotFound
+	}
+	if err != nil {
+		return app.AvailabilityDecisionState{}, err
+	}
+	state.Status = domain.AvailabilityDecisionStatus(status)
+	if state.VersionID != versionID || state.DecisionID == "" || state.Sequence == 0 ||
+		(state.Status != domain.AvailabilityDecisionVerified &&
+			state.Status != domain.AvailabilityDecisionConflict &&
+			state.Status != domain.AvailabilityDecisionUnresolved &&
+			state.Status != domain.AvailabilityDecisionRevoked) {
+		return app.AvailabilityDecisionState{}, fmt.Errorf("news storage: invalid availability decision chain head")
+	}
+	return state, nil
+}
 
 // AppendAvailabilityDecision 在版本行锁保护下追加完整决策状态。
 // 版本行是串行化锚点，因此即使当前尚无 Decision 行，并发首写也不会分叉。
@@ -69,11 +165,11 @@ func (r *MySQLRepository) AppendAvailabilityDecision(ctx context.Context, decisi
 	}()
 
 	// 锁定稳定存在的 Version 行，覆盖“尚无 Decision 行”的首写竞争。
-	var lockedVersionID string
+	var lockedVersionID, lockedNewsID, lockedObservationID string
 	if err := tx.QueryRowContext(ctx,
-		"SELECT version_id FROM news_item_versions WHERE version_id = ? FOR UPDATE",
+		"SELECT version_id, news_id, observation_id FROM news_item_versions WHERE version_id = ? FOR UPDATE",
 		decision.VersionID,
-	).Scan(&lockedVersionID); err != nil {
+	).Scan(&lockedVersionID, &lockedNewsID, &lockedObservationID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("news storage: availability decision version %q not found", decision.VersionID)
 		}
@@ -108,8 +204,10 @@ func (r *MySQLRepository) AppendAvailabilityDecision(ctx context.Context, decisi
 	// 所有被审阅的 Evidence 都必须属于同一 Version；锁住证据行，
 	// 防止写入期间并发清理选中 Evidence 的受限载荷。
 	if len(decision.ConsideredEvidenceIDs) > 0 {
-		query := `SELECT evidence_id, parse_status, candidate_available_at_utc,
-			raw_value, payload_purged_at, observed_at, recorded_at, retention_until
+		query := `SELECT evidence_id, news_id, version_id, observation_id, field_path,
+			raw_value, source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+			candidate_available_at_utc, parser_version, evidence_ref, evidence_hash,
+			payload_purged_at, observed_at, recorded_at, retention_until
 			FROM news_version_availability_evidence
 			WHERE version_id = ? AND evidence_id IN (` +
 			evidencePlaceholders(len(decision.ConsideredEvidenceIDs)) + `) FOR UPDATE`
@@ -124,23 +222,58 @@ func (r *MySQLRepository) AppendAvailabilityDecision(ctx context.Context, decisi
 		}
 		found := make(map[string]struct{}, len(decision.ConsideredEvidenceIDs))
 		for rows.Next() {
-			var evidenceID, parseStatus string
+			var evidence domain.AvailabilityEvidence
+			var rawValue, evidenceRef, evidenceHash sql.NullString
 			var candidateAvailableAt, payloadPurgedAt sql.NullTime
-			var rawValue sql.NullString
+			var sourcePrecision, parseStatus string
 			var observedAt, recordedAt, retentionUntil time.Time
-			if scanErr := rows.Scan(&evidenceID, &parseStatus, &candidateAvailableAt,
-				&rawValue, &payloadPurgedAt, &observedAt, &recordedAt, &retentionUntil); scanErr != nil {
+			if scanErr := rows.Scan(
+				&evidence.ID, &evidence.NewsID, &evidence.VersionID, &evidence.ObservationID,
+				&evidence.FieldPath, &rawValue, &evidence.SourceTimezoneOrOffset,
+				&sourcePrecision, &parseStatus, &evidence.ParseReasonCode,
+				&candidateAvailableAt, &evidence.ParserVersion, &evidenceRef, &evidenceHash,
+				&payloadPurgedAt, &observedAt, &recordedAt, &retentionUntil,
+			); scanErr != nil {
 				_ = rows.Close()
 				return scanErr
 			}
-			found[evidenceID] = struct{}{}
-			if decision.SelectedEvidenceID != nil && evidenceID == *decision.SelectedEvidenceID {
-				if parseStatus != string(domain.AvailabilityTimeParsed) ||
-					!candidateAvailableAt.Valid || !rawValue.Valid || rawValue.String == "" ||
-					payloadPurgedAt.Valid || recordedAt.After(decision.RecordedAt) ||
-					observedAt.After(decision.RecordedAt) ||
-					!retentionUntil.After(decision.RecordedAt) ||
-					candidateAvailableAt.Time.After(observedAt) {
+			evidence.Precision = domain.AvailabilityTimePrecision(sourcePrecision)
+			evidence.ParseStatus = domain.AvailabilityTimeParseStatus(parseStatus)
+			if rawValue.Valid {
+				evidence.RawValue = rawValue.String
+			}
+			if candidateAvailableAt.Valid {
+				value := candidateAvailableAt.Time.UTC()
+				evidence.CandidateAvailableAt = &value
+			}
+			if evidenceRef.Valid {
+				value := evidenceRef.String
+				evidence.EvidenceRef = &value
+			}
+			if evidenceHash.Valid {
+				value := evidenceHash.String
+				evidence.EvidenceHash = &value
+			}
+			if payloadPurgedAt.Valid {
+				value := payloadPurgedAt.Time.UTC()
+				evidence.PayloadPurgedAt = &value
+			}
+			evidence.ObservedAt = observedAt.UTC()
+			evidence.RecordedAt = recordedAt.UTC()
+			evidence.RetentionUntil = retentionUntil.UTC()
+
+			found[evidence.ID] = struct{}{}
+			if decision.SelectedEvidenceID != nil && evidence.ID == *decision.SelectedEvidenceID {
+				if evidence.NewsID != lockedNewsID || evidence.VersionID != lockedVersionID ||
+					evidence.ObservationID != lockedObservationID ||
+					evidence.ParseStatus != domain.AvailabilityTimeParsed ||
+					evidence.PayloadPurgedAt != nil ||
+					evidence.CandidateAvailableAt == nil ||
+					evidence.Validate() != nil ||
+					(evidence.EvidenceRef == nil && evidence.EvidenceHash == nil) ||
+					evidence.RecordedAt.After(decision.RecordedAt) ||
+					evidence.ObservedAt.After(decision.RecordedAt) ||
+					!evidence.RetentionUntil.After(decision.RecordedAt) {
 					_ = rows.Close()
 					return fmt.Errorf("news storage: selected availability evidence is not eligible")
 				}
@@ -195,27 +328,6 @@ func (r *MySQLRepository) WithinIdentityTransaction(ctx context.Context, fn func
 		return app.ErrInvalidRequest
 	}
 	return r.withTransaction(ctx, "", &sql.TxOptions{Isolation: sql.LevelRepeatableRead}, func(tx *sql.Tx, acquire func(string) error) error {
-		return fn(&mysqlNewsTransaction{tx: tx, acquire: acquire})
-	})
-}
-
-func (r *MySQLRepository) WithinResearchUpdateTransaction(ctx context.Context, fn func(app.ResearchUpdateTransaction) error) error {
-	if r == nil || r.db == nil || ctx == nil || fn == nil {
-		return app.ErrInvalidRequest
-	}
-	return r.withTransaction(ctx, "", nil, func(tx *sql.Tx, acquire func(string) error) error {
-		return fn(&mysqlNewsTransaction{tx: tx, acquire: acquire})
-	})
-}
-
-func (r *MySQLRepository) WithinNewsItemRelationTransaction(ctx context.Context, fn func(app.NewsItemRelationTransaction) error) error {
-	if r == nil || r.db == nil || ctx == nil || fn == nil {
-		return app.ErrInvalidRequest
-	}
-	// The relation graph is cross-news and the current Application port reads
-	// the complete graph. A single advisory lock prevents concurrent writers
-	// from validating against stale graph snapshots.
-	return r.withTransaction(ctx, "news_item_relation_graph", nil, func(tx *sql.Tx, acquire func(string) error) error {
 		return fn(&mysqlNewsTransaction{tx: tx, acquire: acquire})
 	})
 }
@@ -320,18 +432,87 @@ func identityAdvisoryLockName(sourceID string) string {
 	return "news_identity_" + hex.EncodeToString(sum[:])[:48]
 }
 
-func newStorageID() (string, error) {
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(raw[:]), nil
+func canonicalURLAdvisoryLockName(hash string) string {
+	sum := sha256.Sum256([]byte(hash))
+	return "news_url_" + hex.EncodeToString(sum[:])[:48]
 }
 
-// FindIdentityCredentials serializes identity resolution per source across
-// service instances, then compares the original identifier value after hash lookup.
+// FindNewsItemByCanonicalURL 先取得跨实例 URL 锁，再按全局唯一 Hash 查询并比较 URL 原文。
+func (t *mysqlNewsTransaction) FindNewsItemByCanonicalURL(ctx context.Context, canonicalURL, canonicalURLHash string) (domain.NewsItem, bool, error) {
+	if t == nil || t.tx == nil || t.acquire == nil || strings.TrimSpace(canonicalURL) == "" || strings.TrimSpace(canonicalURLHash) == "" {
+		return domain.NewsItem{}, false, app.ErrInvalidRequest
+	}
+	if err := t.acquire(canonicalURLAdvisoryLockName(canonicalURLHash)); err != nil {
+		return domain.NewsItem{}, false, err
+	}
+	item, err := scanNewsItem(t.tx.QueryRowContext(ctx, newsItemSelect+" WHERE canonical_url_hash = ? FOR UPDATE", canonicalURLHash))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.NewsItem{}, false, nil
+	}
+	if err != nil {
+		return domain.NewsItem{}, false, err
+	}
+	if item.CanonicalURL != canonicalURL || item.CanonicalURLHash != canonicalURLHash {
+		return domain.NewsItem{}, false, app.ErrCanonicalURLHashCollision
+	}
+	return item, true, nil
+}
+
+func (t *mysqlNewsTransaction) FindNewsItemByID(ctx context.Context, newsID string) (domain.NewsItem, bool, error) {
+	if t == nil || t.tx == nil || strings.TrimSpace(newsID) == "" {
+		return domain.NewsItem{}, false, app.ErrInvalidRequest
+	}
+	item, err := scanNewsItem(t.tx.QueryRowContext(ctx, newsItemSelect+" WHERE news_id = ? FOR UPDATE", newsID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.NewsItem{}, false, nil
+	}
+	return item, err == nil, err
+}
+
+const newsItemSelect = `SELECT news_id, canonical_url, canonical_url_hash, title, publisher_name,
+	publisher_domain, author, published_at, content_json, content_fingerprint, created_at, updated_at
+	FROM news_items`
+
+func scanNewsItem(row rowScanner) (domain.NewsItem, error) {
+	var item domain.NewsItem
+	var canonicalURL, canonicalURLHash sql.NullString
+	var publishedAt sql.NullTime
+	var contentJSON []byte
+	err := row.Scan(
+		&item.ID, &canonicalURL, &canonicalURLHash, &item.Title, &item.PublisherName,
+		&item.PublisherDomain, &item.Author, &publishedAt, &contentJSON,
+		&item.ContentFingerprint, &item.CreatedAt, &item.UpdatedAt,
+	)
+	if err != nil {
+		return domain.NewsItem{}, err
+	}
+	if canonicalURL.Valid {
+		item.CanonicalURL = canonicalURL.String
+	}
+	if canonicalURLHash.Valid {
+		item.CanonicalURLHash = canonicalURLHash.String
+	}
+	if publishedAt.Valid {
+		value := publishedAt.Time.UTC()
+		item.PublishedAt = &value
+	}
+	if err := json.Unmarshal(contentJSON, &item.Content); err != nil {
+		return domain.NewsItem{}, err
+	}
+	item.CreatedAt = item.CreatedAt.UTC()
+	item.UpdatedAt = item.UpdatedAt.UTC()
+	return item, nil
+}
+
+// FindIdentityCredentials serializes only source-native identity within its source.
 func (t *mysqlNewsTransaction) FindIdentityCredentials(ctx context.Context, sourceID string, candidates []domain.IdentityCredential) ([]domain.IdentityCredential, error) {
-	if t == nil || t.tx == nil || t.acquire == nil || strings.TrimSpace(sourceID) == "" {
+	if t == nil || t.tx == nil || strings.TrimSpace(sourceID) == "" {
+		return nil, app.ErrInvalidRequest
+	}
+	if len(candidates) == 0 {
+		return []domain.IdentityCredential{}, nil
+	}
+	if t.acquire == nil {
 		return nil, app.ErrInvalidRequest
 	}
 	if err := t.acquire(identityAdvisoryLockName(sourceID)); err != nil {
@@ -340,43 +521,69 @@ func (t *mysqlNewsTransaction) FindIdentityCredentials(ctx context.Context, sour
 	result := make([]domain.IdentityCredential, 0, len(candidates))
 	for _, candidate := range candidates {
 		var stored domain.IdentityCredential
-		var identifierType, identifierStatus string
-		err := t.tx.QueryRowContext(ctx, `SELECT source_id, identifier_type, identifier_value,
-			identifier_hash, identifier_status, news_id
+		err := t.tx.QueryRowContext(ctx, `SELECT source_id, identifier_value, identifier_hash, news_id
 			FROM news_identifiers
-			WHERE source_id = ? AND identifier_type = ? AND identifier_hash = ?
-			FOR UPDATE`,
-			sourceID, string(candidate.Type), candidate.Hash,
-		).Scan(&stored.SourceID, &identifierType, &stored.Value, &stored.Hash, &identifierStatus, &stored.NewsID)
+			WHERE source_id = ? AND identifier_hash = ?
+			FOR UPDATE`, sourceID, candidate.Hash,
+		).Scan(&stored.SourceID, &stored.Value, &stored.Hash, &stored.NewsID)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		stored.Status = domain.IdentifierStatus(identifierStatus)
-		stored.Type = domain.IdentifierType(identifierType)
 		result = append(result, stored)
 	}
 	return result, nil
 }
 
-func (t *mysqlNewsTransaction) CreateNewsItem(ctx context.Context, sourceID string) (string, error) {
-	if t == nil || t.tx == nil || strings.TrimSpace(sourceID) == "" {
-		return "", app.ErrInvalidRequest
+func (t *mysqlNewsTransaction) CreateNewsItem(ctx context.Context, item domain.NewsItem) error {
+	if t == nil || t.tx == nil || strings.TrimSpace(item.ID) == "" || strings.TrimSpace(item.ContentFingerprint) == "" {
+		return app.ErrInvalidRequest
 	}
-	newsID, err := newStorageID()
+	contentJSON, err := json.Marshal(item.Content)
 	if err != nil {
-		return "", err
+		return err
 	}
-	_, err = t.tx.ExecContext(ctx,
-		"INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)",
-		newsID, sourceID,
+	_, err = t.tx.ExecContext(ctx, `INSERT INTO news_items
+		(news_id, canonical_url, canonical_url_hash, title, publisher_name, publisher_domain,
+		 author, published_at, content_json, content_fingerprint, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		item.ID, nullableString(item.CanonicalURL), nullableString(item.CanonicalURLHash),
+		item.Title, item.PublisherName, item.PublisherDomain, item.Author, item.PublishedAt,
+		contentJSON, item.ContentFingerprint, item.CreatedAt.UTC(), item.UpdatedAt.UTC(),
+	)
+	return err
+}
+
+func (t *mysqlNewsTransaction) UpdateNewsItem(ctx context.Context, item domain.NewsItem) error {
+	if t == nil || t.tx == nil || strings.TrimSpace(item.ID) == "" || strings.TrimSpace(item.ContentFingerprint) == "" {
+		return app.ErrInvalidRequest
+	}
+	contentJSON, err := json.Marshal(item.Content)
+	if err != nil {
+		return err
+	}
+	result, err := t.tx.ExecContext(ctx, `UPDATE news_items SET
+		canonical_url = ?, canonical_url_hash = ?, title = ?, publisher_name = ?,
+		publisher_domain = ?, author = ?, published_at = ?, content_json = ?,
+		content_fingerprint = ?, updated_at = ?
+		WHERE news_id = ?`,
+		nullableString(item.CanonicalURL), nullableString(item.CanonicalURLHash),
+		item.Title, item.PublisherName, item.PublisherDomain, item.Author, item.PublishedAt,
+		contentJSON, item.ContentFingerprint, item.UpdatedAt.UTC(), item.ID,
 	)
 	if err != nil {
-		return "", err
+		return err
 	}
-	return newsID, nil
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return fmt.Errorf("news storage: update current item %q affected %d rows", item.ID, affected)
+	}
+	return nil
 }
 
 func (t *mysqlNewsTransaction) SaveIdentityCredentials(ctx context.Context, credentials []domain.IdentityCredential) error {
@@ -385,22 +592,16 @@ func (t *mysqlNewsTransaction) SaveIdentityCredentials(ctx context.Context, cred
 	}
 	for _, credential := range credentials {
 		_, observedOffset := credential.ObservedAt.Zone()
-		if credential.ObservedAt.IsZero() || observedOffset != 0 {
-			return app.ErrIdentityHistoryInvalid
+		sum := sha256.Sum256([]byte(credential.Value))
+		if credential.ObservedAt.IsZero() || observedOffset != 0 ||
+			credential.SourceID == "" || credential.Value == "" ||
+			credential.Hash != hex.EncodeToString(sum[:]) || credential.NewsID == "" {
+			return app.ErrInvalidRequest
 		}
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO news_identifiers
-			(source_id, identifier_type, identifier_hash, identifier_value, identifier_status, news_id, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			credential.SourceID, string(credential.Type), credential.Hash,
-			credential.Value, string(credential.Status), credential.NewsID, credential.ObservedAt.UTC(),
-		); err != nil {
-			return err
-		}
-		if _, err := t.tx.ExecContext(ctx, `INSERT INTO news_identifier_status_history
-			(source_id, identifier_type, identifier_hash, identifier_status, observed_at)
+			(source_id, identifier_hash, identifier_value, news_id, created_at)
 			VALUES (?, ?, ?, ?, ?)`,
-			credential.SourceID, string(credential.Type), credential.Hash,
-			string(credential.Status), credential.ObservedAt.UTC(),
+			credential.SourceID, credential.Hash, credential.Value, credential.NewsID, credential.ObservedAt.UTC(),
 		); err != nil {
 			return err
 		}
@@ -626,6 +827,10 @@ func (t *mysqlNewsTransaction) AppendAvailabilityEvidence(
 	if err != nil {
 		return err
 	}
+	// The columns are DATETIME(6): values read back from MariaDB carry only
+	// microsecond precision while in-memory time.Time from a real Feed run may
+	// carry nanoseconds. Compare at the stored precision, otherwise every real
+	// collection would be rejected as an identity mismatch before the insert.
 	if payloadPurgedAt.Valid ||
 		newsID != evidence.NewsID || observationID != evidence.ObservationID ||
 		sourceID != observation.SourceID || providerCode != observation.ProviderCode ||
@@ -633,13 +838,38 @@ func (t *mysqlNewsTransaction) AppendAvailabilityEvidence(
 		endpointPolicyVersionID != observation.EndpointPolicyVersionID ||
 		providerPolicyRef != observation.ProviderOutputPolicyRef ||
 		providerPolicyVersionID != observation.ProviderOutputPolicyVersionID ||
-		!versionObservedAt.UTC().Equal(version.ObservedAt.UTC()) ||
-		!observationObservedAt.UTC().Equal(observation.ObservedAt.UTC()) ||
-		!evidence.ObservedAt.Equal(observationObservedAt.UTC()) ||
-		!retentionUntil.UTC().Equal(observation.RetentionUntil.UTC()) ||
-		evidence.RetentionUntil.After(retentionUntil.UTC()) ||
+		!equalNewsDBTimestamp(versionObservedAt, version.ObservedAt) ||
+		!equalNewsDBTimestamp(observationObservedAt, observation.ObservedAt) ||
+		!equalNewsDBTimestamp(evidence.ObservedAt, observationObservedAt) ||
+		!equalNewsDBTimestamp(retentionUntil, observation.RetentionUntil) ||
+		evidence.RetentionUntil.UTC().Truncate(time.Microsecond).After(retentionUntil.UTC()) ||
 		!retentionUntil.After(evidence.RecordedAt) {
 		return app.ErrInvalidRequest
+	}
+
+	var existingNewsID, existingVersionID, existingObservationID, existingFieldPath, existingRawValue string
+	var existingTimezone, existingPrecision, existingParseStatus, existingParseReasonCode, existingParserVersion string
+	var existingEvidenceRef, existingEvidenceHash sql.NullString
+	var existingCandidateAt, existingObservedAt sql.NullTime
+	err = t.tx.QueryRowContext(ctx, `SELECT news_id, version_id, observation_id, field_path, raw_value,
+		source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		candidate_available_at_utc, parser_version, evidence_ref, evidence_hash, observed_at
+		FROM news_version_availability_evidence WHERE evidence_id = ? FOR UPDATE`, evidence.ID,
+	).Scan(&existingNewsID, &existingVersionID, &existingObservationID, &existingFieldPath, &existingRawValue,
+		&existingTimezone, &existingPrecision, &existingParseStatus, &existingParseReasonCode,
+		&existingCandidateAt, &existingParserVersion, &existingEvidenceRef, &existingEvidenceHash,
+		&existingObservedAt)
+	if err == nil {
+		if !samePersistedAvailabilityEvidence(existingNewsID, existingVersionID, existingObservationID,
+			existingFieldPath, existingRawValue, existingTimezone, existingPrecision,
+			existingParseStatus, existingParseReasonCode, existingParserVersion,
+			existingCandidateAt, existingEvidenceRef, existingEvidenceHash, existingObservedAt, evidence) {
+			return app.ErrAvailabilityEvidenceIDConflict
+		}
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
 	}
 
 	_, err = t.tx.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
@@ -658,184 +888,44 @@ func (t *mysqlNewsTransaction) AppendAvailabilityEvidence(
 	return err
 }
 
-func (t *mysqlNewsTransaction) ListRelationAssertions(ctx context.Context, newsID string) ([]domain.RelationAssertion, error) {
-	if t == nil || t.tx == nil || strings.TrimSpace(newsID) == "" {
-		return nil, app.ErrInvalidRequest
+func samePersistedAvailabilityEvidence(
+	newsID, versionID, observationID, fieldPath, rawValue string,
+	timezone, precision, parseStatus, parseReasonCode, parserVersion string,
+	candidateAt sql.NullTime, evidenceRef, evidenceHash sql.NullString,
+	observedAt sql.NullTime, evidence domain.AvailabilityEvidence,
+) bool {
+	if newsID != evidence.NewsID || versionID != evidence.VersionID ||
+		observationID != evidence.ObservationID || fieldPath != evidence.FieldPath ||
+		rawValue != evidence.RawValue || timezone != evidence.SourceTimezoneOrOffset ||
+		precision != string(evidence.Precision) || parseStatus != string(evidence.ParseStatus) ||
+		parseReasonCode != evidence.ParseReasonCode || parserVersion != evidence.ParserVersion ||
+		!observedAt.Valid || !equalNewsDBTimestamp(observedAt.Time, evidence.ObservedAt) {
+		return false
 	}
-	rows, err := t.tx.QueryContext(ctx, `SELECT relation_id, news_id, subject_type, subject_json,
-		relation_kind, method, status, supersedes_relation_id, valid_from, valid_to, observed_at
-		FROM news_relation_assertions WHERE news_id = ? ORDER BY observed_at, relation_id FOR UPDATE`, newsID)
-	if err != nil {
-		return nil, err
+	if !nullableStringMatches(evidenceRef, evidence.EvidenceRef) ||
+		!nullableStringMatches(evidenceHash, evidence.EvidenceHash) {
+		return false
 	}
-	defer rows.Close()
-	result := make([]domain.RelationAssertion, 0)
-	for rows.Next() {
-		assertion, err := scanRelationAssertion(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, assertion)
+	if candidateAt.Valid != (evidence.CandidateAvailableAt != nil) {
+		return false
 	}
-	return result, rows.Err()
+	return !candidateAt.Valid || candidateAt.Time.UTC().Equal(evidence.CandidateAvailableAt.UTC())
 }
 
-func scanRelationAssertion(row rowScanner) (domain.RelationAssertion, error) {
-	var result domain.RelationAssertion
-	var subjectType, kind, method, status string
-	var subjectJSON []byte
-	var supersedes sql.NullString
-	var validFrom, validTo sql.NullTime
-	err := row.Scan(
-		&result.ID, &result.NewsID, &subjectType, &subjectJSON,
-		&kind, &method, &status, &supersedes, &validFrom, &validTo, &result.ObservedAt,
-	)
-	if err != nil {
-		return domain.RelationAssertion{}, err
-	}
-	result.SubjectType = domain.RelationSubjectType(subjectType)
-	result.Kind = domain.RelationKind(kind)
-	result.Method = domain.RelationMethod(method)
-	result.Status = domain.RelationStatus(status)
-	if supersedes.Valid {
-		result.SupersedesRelationID = supersedes.String
-	}
-	if validFrom.Valid {
-		value := validFrom.Time.UTC()
-		result.ValidFrom = &value
-	}
-	if validTo.Valid {
-		value := validTo.Time.UTC()
-		result.ValidTo = &value
-	}
-	switch result.SubjectType {
-	case domain.RelationSubjectSecurity:
-		var subject domain.SecurityRelationSubject
-		if err := json.Unmarshal(subjectJSON, &subject); err != nil {
-			return domain.RelationAssertion{}, err
-		}
-		result.Security = &subject
-	case domain.RelationSubjectIndustry:
-		var subject domain.IndustryRelationSubject
-		if err := json.Unmarshal(subjectJSON, &subject); err != nil {
-			return domain.RelationAssertion{}, err
-		}
-		result.Industry = &subject
-	default:
-		return domain.RelationAssertion{}, domain.ErrRelationInvalid
-	}
-	result.ObservedAt = result.ObservedAt.UTC()
-	return result, nil
+// equalNewsDBTimestamp compares an instant at the precision actually stored by
+// DATETIME(6) columns. Without this normalization a nanosecond in-memory value
+// never equals its microsecond database representation.
+func equalNewsDBTimestamp(left, right time.Time) bool {
+	return left.UTC().Truncate(time.Microsecond).Equal(right.UTC().Truncate(time.Microsecond))
 }
 
-func (t *mysqlNewsTransaction) AppendRelationAssertion(ctx context.Context, assertion domain.RelationAssertion, evidence []domain.RelationEvidence) error {
-	if t == nil || t.tx == nil {
-		return app.ErrInvalidRequest
+func nullableStringMatches(stored sql.NullString, request *string) bool {
+	if request == nil {
+		return !stored.Valid
 	}
-	var subject any
-	if assertion.SubjectType == domain.RelationSubjectSecurity {
-		subject = assertion.Security
-	} else {
-		subject = assertion.Industry
-	}
-	subjectJSON, err := json.Marshal(subject)
-	if err != nil {
-		return err
-	}
-	_, err = t.tx.ExecContext(ctx, `INSERT INTO news_relation_assertions
-		(relation_id, news_id, subject_type, subject_json, relation_kind, method, status,
-		 supersedes_relation_id, valid_from, valid_to, observed_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		assertion.ID, assertion.NewsID, string(assertion.SubjectType), subjectJSON,
-		string(assertion.Kind), string(assertion.Method), string(assertion.Status),
-		nullableString(assertion.SupersedesRelationID), assertion.ValidFrom, assertion.ValidTo, assertion.ObservedAt.UTC(),
-	)
-	if err != nil {
-		return err
-	}
-	for _, item := range evidence {
-		evidenceID, err := newStorageID()
-		if err != nil {
-			return err
-		}
-		_, err = t.tx.ExecContext(ctx, `INSERT INTO news_relation_evidence
-			(evidence_id, relation_id, evidence_type, source_version_id, observation_id,
-			 rule_version, model_version, field_path, evidence_hash)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			evidenceID, assertion.ID, string(item.Type), nullableString(item.SourceVersionID),
-			nullableString(item.ObservationID), item.RuleVersion, item.ModelVersion,
-			item.FieldPath, item.EvidenceHash,
-		)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return stored.Valid && stored.String == *request
 }
 
-func (t *mysqlNewsTransaction) ListAllNewsItemRelations(ctx context.Context) ([]domain.NewsItemRelation, error) {
-	if t == nil || t.tx == nil {
-		return nil, app.ErrInvalidRequest
-	}
-	rows, err := t.tx.QueryContext(ctx, `SELECT item_relation_id, from_news_id, from_source_id,
-		to_news_id, to_source_id, relation_kind, status, supersedes_relation_id,
-		evidence_observation_id, from_version_id, to_version_id, asserted_at, observed_at
-		FROM news_item_relations ORDER BY observed_at, item_relation_id FOR UPDATE`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := make([]domain.NewsItemRelation, 0)
-	for rows.Next() {
-		var relation domain.NewsItemRelation
-		var kind, status string
-		var supersedes, evidenceObservation, fromVersion, toVersion sql.NullString
-		if err := rows.Scan(
-			&relation.ID, &relation.FromNewsID, &relation.FromSourceID, &relation.ToNewsID,
-			&relation.ToSourceID, &kind, &status, &supersedes, &evidenceObservation,
-			&fromVersion, &toVersion, &relation.AssertedAt, &relation.ObservedAt,
-		); err != nil {
-			return nil, err
-		}
-		relation.Kind = domain.NewsItemRelationKind(kind)
-		relation.Status = domain.NewsItemRelationStatus(status)
-		if supersedes.Valid {
-			relation.SupersedesRelationID = supersedes.String
-		}
-		if evidenceObservation.Valid {
-			relation.EvidenceObservation = evidenceObservation.String
-		}
-		if fromVersion.Valid {
-			relation.FromVersionID = fromVersion.String
-		}
-		if toVersion.Valid {
-			relation.ToVersionID = toVersion.String
-		}
-		relation.AssertedAt = relation.AssertedAt.UTC()
-		relation.ObservedAt = relation.ObservedAt.UTC()
-		result = append(result, relation)
-	}
-	return result, rows.Err()
-}
-
-func (t *mysqlNewsTransaction) AppendNewsItemRelation(ctx context.Context, relation domain.NewsItemRelation) error {
-	if t == nil || t.tx == nil {
-		return app.ErrInvalidRequest
-	}
-	_, err := t.tx.ExecContext(ctx, `INSERT INTO news_item_relations
-		(item_relation_id, from_news_id, from_source_id, to_news_id, to_source_id,
-		 relation_kind, status, supersedes_relation_id, evidence_observation_id,
-		 from_version_id, to_version_id, asserted_at, observed_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		relation.ID, relation.FromNewsID, relation.FromSourceID, relation.ToNewsID, relation.ToSourceID,
-		string(relation.Kind), string(relation.Status), nullableString(relation.SupersedesRelationID),
-		nullableString(relation.EvidenceObservation), nullableString(relation.FromVersionID),
-		nullableString(relation.ToVersionID), relation.AssertedAt.UTC(), relation.ObservedAt.UTC(),
-	)
-	return err
-}
-
-// ObservationRetentionBacklog 返回当前已到期但尚未清除的 Observation 数量及最早到期时间。
 func (r *MySQLRepository) ObservationRetentionBacklog(ctx context.Context, now time.Time) (int, *time.Time, error) {
 	if r == nil || r.db == nil || ctx == nil || now.IsZero() {
 		return 0, nil, app.ErrInvalidRequest
@@ -986,12 +1076,8 @@ func nullableString(value string) any {
 var requiredNewsSchemaTables = []string{
 	"news_items",
 	"news_identifiers",
-	"news_identifier_status_history",
 	"news_observations",
 	"news_item_versions",
-	"news_relation_assertions",
-	"news_relation_evidence",
-	"news_item_relations",
 	"news_authorization_snapshots",
 	"news_evidence_snapshots",
 	"news_policy_versions",
@@ -1006,6 +1092,11 @@ func (r *MySQLRepository) Ping(ctx context.Context) error {
 		return app.ErrInvalidRequest
 	}
 	return r.db.PingContext(ctx)
+}
+
+// RequiredSchemaTableCount reports the number of News-owned tables checked by MissingSchemaTables.
+func (r *MySQLRepository) RequiredSchemaTableCount() int {
+	return len(requiredNewsSchemaTables)
 }
 
 // MissingSchemaTables returns only the names of News-owned tables that are absent.

@@ -17,6 +17,7 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
+	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -31,10 +32,10 @@ import (
 // 本文件是 News→Research 跨模块 MariaDB 联调验收（交接文档第 3 节第 3 项的 A 组）。
 // 与 research_news_test.go 的空壳 &sql.DB{} 构造测试不同，这里所有依赖都是真实实例：
 // 真实 MariaDB、真实双 namespace Migration、真实 Server 组合根、真实冻结 Golden。
-// B 组（Research Evidence 成功持久化）因 News 不提供 available_at 而被 blocked；
-// 成功路径用例已落地于 successful_import_with_verified_available_at，当前按契约
-// 事实显式 t.Skip，News Owner 完成来源证据接入与冻结契约变更后自动启用。
-// 本文件绝不伪造 available_at、不回填 published_at/observed_at、不使用 Mock Facade。
+// B 组（Research Evidence 成功持久化）先验证无来源时间证据时严格 PIT fail-closed，
+// 再通过测试专用 verified Evidence/Decision 夹具验证真实 Facade → Importer →
+// research_evidence_records 成功链路。夹具只证明门禁通过后的跨模块行为，不代表
+// 生产来源已准入；本文件不回填 published_at/observed_at，不使用 Mock Facade。
 
 const (
 	newsResearchDSNEnv    = "SERVER_RELAY_TEST_MYSQL_DSN"
@@ -252,6 +253,46 @@ func (f *newsResearchFixture) listRequest() newsapp.ListEvidenceRequest {
 	}
 }
 
+// seedVerifiedAvailabilityForSuccessPath 仅为 B 组成功链路写入一个测试专用、
+// 已审核的 availability Evidence/Decision。它不注册真实来源，不声称生产环境已有
+// 合格字段；断言仍以 News Facade 实际返回的 available_at 为唯一基准。
+func (f *newsResearchFixture) seedVerifiedAvailabilityForSuccessPath(t *testing.T, ctx context.Context) {
+	t.Helper()
+	decisionAt := f.systemAsOf.Add(-time.Second).UTC()
+	recordedAt := decisionAt.Add(-time.Microsecond).UTC()
+	observedAt := f.observation.ObservedAt.UTC()
+	candidateAt := observedAt.Add(-time.Minute).Truncate(time.Second).UTC()
+	if !observedAt.Before(recordedAt) || !candidateAt.Before(observedAt) ||
+		!recordedAt.Before(decisionAt) || !decisionAt.After(f.version.ObservedAt) {
+		t.Fatalf("invalid availability fixture timeline: candidate=%s observed=%s recorded=%s decision=%s as_of=%s",
+			candidateAt, observedAt, recordedAt, decisionAt, f.systemAsOf)
+	}
+	evidenceID := f.version.ID + "-availability-evidence"
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		evidenceID, f.version.NewsID, f.version.ID, f.observation.ID,
+		"publisher.first_available_at", candidateAt.Format(time.RFC3339),
+		"Z", "second", candidateAt, "bootstrap-integration-parser/1",
+		"evidence://news-research-integration/success-path/available-at",
+		observedAt, recordedAt, f.observation.RetentionUntil.UTC(),
+	); err != nil {
+		t.Fatalf("insert B 组 availability Evidence 夹具失败: %v", err)
+	}
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		evidenceID+"-decision", f.version.ID, evidenceID, evidenceID,
+		"availability.integration_success_path_verified", "bootstrap-integration-review/1", decisionAt,
+	); err != nil {
+		t.Fatalf("insert B 组 availability Decision 夹具失败: %v", err)
+	}
+}
+
 // newNewsResearchFixture 用 News 公开 Application / Repository 入口在真实 MariaDB
 // 中播种一条可被 EvidenceQueryFacade 成功读取的 Evidence。播种顺序与字段约束来自
 // NEWS-CTR-002 Golden、ValidateNewsAuthorizationBindingForEvidence 和
@@ -263,44 +304,55 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("构造 News MySQL Repository 失败: %v", err)
 	}
-	composition, err := newResearchNewsComposition(db, loadNewsResearchCursorConfig(t))
+	composition, err := newResearchNewsComposition(db, repo, loadNewsResearchCursorConfig(t))
 	if err != nil {
 		t.Fatalf("在真实 MariaDB 上构造 News→Research 组合根失败: %v", err)
 	}
 	binding := makeAllowedBinding(t, loadNewsResearchGoldenBinding(t))
 
-	// 公开 Ingest 入口的 NewsID 由存储随机生成，无法对齐冻结 Golden 的
-	// resource_ref=news_evidence_version:news_001:v1。测试自建库中补一行
-	// news_items 以满足外键与 LatestNewsItemVersion 的 FOR UPDATE 语义。
-	if _, err := db.ExecContext(ctx,
-		"INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)",
-		newsResearchNewsID, "sec-edgar",
-	); err != nil {
-		t.Fatalf("播种 news_items 失败: %v", err)
-	}
-
+	// 在一个统一事务中播种主体、来源身份、Observation 和初始内容版本。
 	observedAt := time.Now().UTC().Add(-time.Hour)
 	retentionUntil := time.Now().UTC().Add(24 * time.Hour)
 	observation := newsResearchSeedObservation(observedAt, retentionUntil)
 	candidate := observation.Candidate
-	if err := repo.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
-		_, appendErr := tx.AppendObservation(ctx, observation)
-		return appendErr
-	}); err != nil {
-		t.Fatalf("播种 Observation 失败（检查 news_items 外键与 NOT NULL 列）: %v", err)
+	content := newsResearchSeedContent()
+	fingerprint := newsdomain.BuildVersionFingerprint(candidate, content)
+	item := newsdomain.NewsItem{
+		ID: newsResearchNewsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain, Author: candidate.Author,
+		PublishedAt: candidate.PublishedAt, Content: content, ContentFingerprint: fingerprint,
+		CreatedAt: observedAt, UpdatedAt: observedAt,
 	}
-
-	updater := newsapp.NewApplyResearchUpdate(repo, func() string { return "news-it-auth-version" })
-	result, err := updater.Execute(ctx, newsapp.ResearchUpdateRequest{
-		NewsID: newsResearchNewsID, ObservationID: observation.ID,
-		Candidate: candidate,
-		Content:   newsResearchSeedContent(),
-	})
+	version := newsdomain.NewsItemVersion{
+		ID: "news-it-auth-version", NewsID: newsResearchNewsID, VersionNo: 1,
+		Fingerprint: fingerprint, Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain, Author: candidate.Author,
+		PublishedAt: candidate.PublishedAt, Content: content, ObservedAt: observedAt,
+		ObservationID: observation.ID,
+	}
+	credentials, err := newsdomain.BuildIdentityCredentials(observation.SourceID, candidate.SourceItemID)
 	if err != nil {
-		t.Fatalf("播种 NewsItemVersion 失败: %v", err)
+		t.Fatalf("构造来源原生身份失败: %v", err)
 	}
-	if !result.VersionCreated || result.Version.VersionNo != 1 {
-		t.Fatalf("播种版本结果异常: created=%v version_no=%d", result.VersionCreated, result.Version.VersionNo)
+	for index := range credentials {
+		credentials[index].NewsID = newsResearchNewsID
+		credentials[index].ObservedAt = observedAt
+	}
+	if err := repo.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
+		if err := tx.CreateNewsItem(ctx, item); err != nil {
+			return err
+		}
+		if len(credentials) > 0 {
+			if err := tx.SaveIdentityCredentials(ctx, credentials); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.AppendObservation(ctx, observation); err != nil {
+			return err
+		}
+		return tx.AppendNewsItemVersion(ctx, version)
+	}); err != nil {
+		t.Fatalf("在同一事务播种 News 主体/身份/Observation/版本失败: %v", err)
 	}
 
 	// 当前策略指针必须与 Golden PolicySnapshot 的 (type, ref, version) 完全一致。
@@ -319,23 +371,17 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 		}
 	}
 
-	// SystemAsOf 必须在版本观察时间之后、且不晚于 GetEvidence 内部 now。
+	// 授权快照是版本级审计记录，不要求绕过严格 PIT 读取来创建。
+	// 本 fixture 故意不写入 available_at Evidence/Decision，以验证无来源时间证据时
+	// News Query 和 Research Importer 都在真实 MariaDB 上 fail closed。
 	systemAsOf := time.Now().UTC()
-	pit, err := repo.GetEvidenceVersionAt(ctx, newsapp.GetEvidenceRequest{
-		CallerRef: newsResearchCallerRef, PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
-		RequestedContentLevel: newsapp.EvidenceContentSnippet,
-		SystemAsOf:            systemAsOf, NewsID: newsResearchNewsID, VersionID: result.Version.ID,
-	})
-	if err != nil {
-		t.Fatalf("读回 PIT 记录失败: %v", err)
-	}
-	if err := repo.AppendAuthorizationSnapshot(ctx, binding, pit.Observation, pit.Version); err != nil {
+	if err := repo.AppendAuthorizationSnapshot(ctx, binding, observation, version); err != nil {
 		t.Fatalf("写入 NEWS-CTR-002 授权快照失败（检查 Observation 策略轨迹字段）: %v", err)
 	}
 
 	return &newsResearchFixture{
 		db: db, repo: repo, composition: composition, binding: binding,
-		observation: observation, version: result.Version, systemAsOf: systemAsOf,
+		observation: observation, version: version, systemAsOf: systemAsOf,
 	}
 }
 
@@ -512,54 +558,43 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			}
 		})
 
-		t.Run("authorized_read_and_fail_closed_import", func(t *testing.T) {
+		t.Run("strict_pit_rejects_missing_available_at_before_authorization", func(t *testing.T) {
 			record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
-			if err != nil {
-				t.Fatalf("真实 MariaDB 授权读取失败（依次检查策略指针、Golden 指纹、PIT 时间）: %v", err)
+			if !errors.Is(err, newsapp.ErrEvidencePITNotFound) {
+				t.Fatalf("News Query error = %v, want ErrEvidencePITNotFound when no verified available_at exists", err)
 			}
-			if record.NewsID != newsResearchNewsID || record.VersionNo != 1 ||
-				record.AuthorizationStatus != "allowed" || record.AuthorizationRef == "" {
-				t.Fatalf("授权读取结果异常: %+v", record)
+			if record.NewsID != "" || record.ContentExcerpt != nil {
+				t.Fatalf("strict PIT rejection leaked Evidence DTO: %+v", record)
 			}
-			// 当前契约事实：News 不提供可验证的 available_at，返回 null。
-			// 这是 B 组成功写入链路被 blocked 的直接原因。
-			// review 结论：本 fail-closed 分支只在「缺证据」时可执行。News Owner
-			// 解锁后，B 组只接管成功路径，必须另补一条能显式构造「缺 available_at」
-			// 输入的真库用例来守住这条契约红线（交接文档第 10.2 节第 9 步）。
-			if record.AvailableAt == nil {
-				_, err = f.composition.importer.ImportEvidence(ctx, researchnews.ImportRequest{
-					CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
-					RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
-					NewsID: newsResearchNewsID, VersionID: f.version.ID,
-				})
-				if !errors.Is(err, researchnews.ErrEvidenceNotPITSafe) {
-					t.Fatalf("Importer 错误 = %v, want ErrEvidenceNotPITSafe（fail-closed）", err)
-				}
-				var persisted int
-				if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM research_evidence_records").Scan(&persisted); err != nil {
-					t.Fatalf("读取 Research Evidence 表失败: %v", err)
-				}
-				if persisted != 0 {
-					t.Fatalf("fail-closed 后 Research Evidence 落库行数 = %d, want 0", persisted)
-				}
-			} else {
-				t.Log("News 已提供 available_at：fail-closed 分支不适用；成功路径由 B 组覆盖，缺证据 fail-closed 真库回归用例待 News Owner 解锁后补齐")
+			_, err = f.composition.importer.ImportEvidence(ctx, researchnews.ImportRequest{
+				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
+				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
+				NewsID: newsResearchNewsID, VersionID: f.version.ID,
+			})
+			if !errors.Is(err, newsapp.ErrEvidencePITNotFound) {
+				t.Fatalf("Importer error = %v, want propagated strict PIT rejection", err)
+			}
+			var persisted int
+			if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM research_evidence_records").Scan(&persisted); err != nil {
+				t.Fatalf("read Research Evidence table: %v", err)
+			}
+			if persisted != 0 {
+				t.Fatalf("strict PIT rejection persisted %d Research Evidence rows, want 0", persisted)
 			}
 		})
 
 		// B 组：真实 Facade → Importer → research_evidence_records 成功落库。
-		// 当前 News 依 GOV-CTR-002 / NEWS-CTR-001 不提供可验证的 available_at，
-		// 故本用例显式 Skip；News Owner 完成来源证据接入与冻结契约变更后自动启用。
-		// 这里不制造任何时间值：时间值与内容级别以 News 输出为唯一基准，
-		// 校验落库列/返回值与之严格一致，从而拦截回填、篡改与静默改写。
-		// payload 只校验关键留痕键存在；值一致性由列级断言覆盖。
+		// 先写入测试专用 verified Decision 夹具，使严格 PIT 有可消费的已审核时间证据；
+		// 时间值与内容级别仍以 News 输出为唯一基准，校验落库列/返回值与之严格一致，
+		// 从而拦截回填、篡改与静默改写。payload 只校验关键留痕键存在。
+		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
 		t.Run("successful_import_with_verified_available_at", func(t *testing.T) {
 			record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
 			if err != nil {
 				t.Fatalf("B 组授权读取失败: %v", err)
 			}
 			if record.AvailableAt == nil {
-				t.Skip("B 组 blocked：News 尚未提供可验证 available_at 来源证据（GOV-CTR-002 / NEWS-CTR-001）；解锁后本用例自动启用")
+				t.Fatal("strict PIT Query returned a record without available_at")
 			}
 			// GOV-CTR-002 约束的是「RFC3339Nano UTC / 零偏移 / 以 Z 结尾」的表示，
 			// 不是 Go 内部 time.Location 的指针身份；FixedZone("UTC",0) 与
@@ -679,7 +714,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			}
 		})
 
-		t.Run("list_evidence_page_uses_current_authorization", func(t *testing.T) {
+		t.Run("list_evidence_page_includes_verified_available_at", func(t *testing.T) {
 			page, err := f.composition.query.ListEvidence(ctx, f.listRequest())
 			if err != nil {
 				t.Fatalf("真实快照分页失败: %v", err)
@@ -687,16 +722,22 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if page.SnapshotRef == "" || !page.SystemAsOf.Equal(f.systemAsOf) {
 				t.Fatalf("快照页边界异常: %+v", page)
 			}
-			if len(page.Items) != 1 || page.Items[0].NewsID != newsResearchNewsID {
-				t.Fatalf("快照页条目异常: %+v", page.Items)
+			if len(page.Items) != 1 {
+				t.Fatalf("严格 PIT 列表在 verified available_at 后返回了 %d 条记录，want 1", len(page.Items))
 			}
-			// available_at 由 B 组用例校验；解锁后允许非 nil，此处只守住当前授权复核。
-			if page.Items[0].AuthorizationStatus != "allowed" {
-				t.Fatalf("分页条目未逐条执行当前授权复核: %+v", page.Items[0])
+			item := page.Items[0]
+			if item.NewsID != newsResearchNewsID || item.VersionID != f.version.ID ||
+				item.AvailableAt == nil || item.AvailableAt.After(f.systemAsOf) {
+				t.Fatalf("列表记录未保持严格 PIT 绑定: %+v", item)
+			}
+			if item.AvailableAt.Nanosecond() != 0 {
+				t.Fatalf("列表 available_at 必须为整秒: %v", *item.AvailableAt)
 			}
 		})
 	})
 
+	// Fingerprint verification is independent from PIT selection and is exercised
+	// against the real Platform verifier with the same version-bound authorization data.
 	t.Run("fingerprint_tamper_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 		tampered := f.binding
@@ -705,23 +746,27 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		expiry := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
 		tampered.AuthorizationRef.ExpiresAt = newsdomain.NullableDateTime{Present: true, Value: &expiry}
 		tampered.AuthorizationRef.DecisionFingerprint = strings.Repeat("0", 64)
-		if err := f.repo.AppendAuthorizationSnapshot(ctx, tampered, f.observation, f.version); err != nil {
-			t.Fatalf("追加篡改指纹的授权快照失败: %v", err)
+
+		authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(
+			newsplatform.NewAuthorizationFingerprintVerifier(), f.repo,
+		)
+		if err != nil {
+			t.Fatalf("construct authorization evaluator: %v", err)
 		}
-		record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
+		err = authorization.Execute(ctx, tampered, f.observation, f.version,
+			f.binding.CallerRef, string(f.binding.PurposeCode), f.binding.RequestedContentLevel)
 		if !errors.Is(err, newsapp.ErrNewsAuthorizationFingerprintInvalid) {
-			t.Fatalf("篡改指纹后的错误 = %v, want ErrNewsAuthorizationFingerprintInvalid", err)
-		}
-		if record.NewsID != "" || record.ContentExcerpt != nil {
-			t.Fatalf("指纹校验失败时泄露了内容 DTO: %+v", record)
+			t.Fatalf("tampered fingerprint error = %v, want ErrNewsAuthorizationFingerprintInvalid", err)
 		}
 	})
 
+	// Current-policy resolution is also tested against the real MariaDB repository,
+	// without requiring an available_at record to pass the earlier strict PIT gate.
 	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 		publisher, err := newsapp.NewPublishNewsPolicyVersion(f.repo)
 		if err != nil {
-			t.Fatalf("构造策略发布器失败: %v", err)
+			t.Fatalf("construct policy publisher: %v", err)
 		}
 		payload, err := json.Marshal(newsdomain.SourcePolicy{
 			Status:              newsdomain.AuthorizationApproved,
@@ -730,18 +775,22 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			EvidenceRef:         "integration-source-evidence",
 		})
 		if err != nil {
-			t.Fatalf("序列化撤销用策略失败: %v", err)
+			t.Fatalf("marshal replacement source policy: %v", err)
 		}
 		if err := publisher.Execute(ctx, newsdomain.NewsPolicyTypeSource, "sec-edgar", "2.2.0", payload); err != nil {
-			t.Fatalf("切换当前 source 策略指针失败: %v", err)
+			t.Fatalf("publish replacement current source policy: %v", err)
 		}
-		record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
-		if err == nil {
-			t.Fatal("当前策略版本已变更（授权快照不再匹配）时仍返回了 Evidence")
+
+		authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(
+			newsplatform.NewAuthorizationFingerprintVerifier(), f.repo,
+		)
+		if err != nil {
+			t.Fatalf("construct authorization evaluator: %v", err)
 		}
-		if record.NewsID != "" || record.ContentExcerpt != nil {
-			t.Fatalf("策略版本变更时泄露了内容 DTO: %+v", record)
+		err = authorization.Execute(ctx, f.binding, f.observation, f.version,
+			f.binding.CallerRef, string(f.binding.PurposeCode), f.binding.RequestedContentLevel)
+		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnavailable) {
+			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnavailable", err)
 		}
-		t.Logf("当前策略版本变更返回错误: %v", err)
 	})
 }

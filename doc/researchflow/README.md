@@ -1,13 +1,12 @@
 # Researchflow 模块文档索引
+执行分支和修改纪律以仓库根目录 `AGENTS.md` 为准；本 README 不定义模块分支策略。
 
-维护分支：`feat/researchflow`  
-代码目录：`internal/researchflow/**`
 
 ## 唯一任务入口
 
-- [模块总任务规划和进度](./模块总任务规划和进度.md)：唯一总体任务状态权威
-- [当前任务状态和进度](./当前任务状态和进度.md)：唯一当前执行入口
-- [任务历史](./任务历史/)：按 FLOW 编号拆分；[原始完整历史归档](./任务历史/各个子任务完成状态.md)保留旧记录
+- [模块总任务规划和进度](./模块总任务规划和进度.md)：模块目标、职责、任务范围和完成条件
+- [当前任务状态和进度](./当前任务状态和进度.md)：当前实现状态、代码核验基线、阻塞和下一步的唯一入口
+- [任务历史](./任务历史/)：按 FLOW 编号记录已完成任务及其验收证据
 
 ## 任务历史
 
@@ -31,19 +30,21 @@
 ## 设计与契约
 
 - [研究流程与状态机设计](./01-研究流程与状态机设计.md)
-- [任务拆分与验收（原始历史归档入口）](./02-任务拆分与验收.md)
-- [CONTRACT-006/007 最终决议](./03-CONTRACT-006与007最终决议.md)
-- [Application Port 与运行时契约](./04-ApplicationPort与运行时契约落地补充.md)
 - [FLOW-005 Context Assembly](./05-FLOW-005上下文装配实施说明.md)
 - [FLOW-006 Result Validation](./06-FLOW-006结果综合与校验实施说明.md)
 - [Stage Provider Envelope 与 Output Registry](./07-Stage-Provider-Envelope与Output-Registry实施记录.md)
 - [Stage Output 不可变资源与 Worker 原子提交](./08-Stage-Output不可变资源与Worker原子提交设计.md)
 - `schema/`、`golden/`：机器契约和固定样例。
 
+## 历史决策与实现记录
+
+- [CONTRACT-006/007 最终决议（2026-11-06 历史决策）](./03-CONTRACT-006与007最终决议.md)：保留状态机、竞态、deadline 和 Outbox 的原始决策；实现状态不再以本文为准。
+- [Application Port 与运行时契约补充（历史实现记录）](./04-ApplicationPort与运行时契约落地补充.md)：保留各 FLOW 阶段的实施证据；当前完成度以模块当前状态为准。
+
 ## 维护规则
 
 1. 总体任务只在模块总规划维护；当前执行状态只在当前任务文件维护。
-2. 历史任务按 FLOW 编号归档；旧集中历史作为完整原始档案保留，不再作为当前状态来源。
-3. 项目级契约状态以 `doc/contract/` 和 `doc/整体任务规划/` 为准。
+2. 历史任务按 FLOW 编号归档；历史记录只提供当时的实施与验收证据，不代表当前状态。
+3. 项目级契约编号、状态和冻结范围只以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 为准；跨模块语义决策只以 `doc/contract/decisions/` 为准。`doc/整体任务规划/` 不再维护第二份契约状态或定义。
 4. Server 生产装配以当前 Server/Integration 代码和精确 SHA 验收证据为准。
 5. 不创建没有真实 Provider、Schema 和消费者的占位 Stage。

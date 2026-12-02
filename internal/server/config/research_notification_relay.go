@@ -1,12 +1,12 @@
 package config
 
 import (
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
@@ -18,7 +18,7 @@ type ResearchNotificationRelay struct {
 	PollInterval  time.Duration
 	LeaseDuration time.Duration
 	RetryDelay    time.Duration
-	EventLimits   notificationschema.ResourceLimits
+	EventLimits   notificationerrors.ResourceLimits
 }
 
 func LoadResearchNotificationRelay(env platformconfig.Env) (ResearchNotificationRelay, error) {

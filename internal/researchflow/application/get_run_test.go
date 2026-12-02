@@ -56,11 +56,14 @@ func (s *runReaderStub) GetRun(_ context.Context, ref string) (CreateRunResult, 
 
 func validReadResult() CreateRunResult {
 	return CreateRunResult{
-		Run: domain.Run{
-			Ref: "run-1", Version: 3, Status: domain.RunRunning,
-			InputSnapshotRefs: []string{"snapshot-1"}, ExcludedStages: []domain.ExcludedStage{},
+		Run: RunSnapshot{
+			RunRef: "run-1", Version: 3, Status: RunStatusRunning,
+			InputSnapshotRefs: []string{},
 		},
-		Stages: []domain.Stage{{Ref: "stage-1", RunRef: "run-1", Code: "context", Status: domain.StageReady, Version: 2}},
+		Stages: []StageSnapshot{{
+			StageRef: "stage-1", RunRef: "run-1", StageCode: "context",
+			Status: StageStatusReady, Version: 2,
+		}},
 	}
 }
 
@@ -75,7 +78,7 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Run.Ref != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
+	if got.Run.RunRef != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
 		authorizer.caller != "owner" || authorizer.run != "run-1" || authorizer.calls != 1 {
 		t.Fatalf("unexpected GetRun result: %#v", got)
 	}
@@ -125,16 +128,16 @@ func TestGetRunRejectsInvalidReferenceBeforeStorage(t *testing.T) {
 func TestGetRunRejectsCrossRunAndDuplicateStages(t *testing.T) {
 	cases := []struct {
 		name   string
-		stages []domain.Stage
+		stages []StageSnapshot
 	}{
-		{name: "cross run", stages: []domain.Stage{{Ref: "stage-1", RunRef: "other", Code: "context", Version: 1}}},
-		{name: "duplicate ref", stages: []domain.Stage{
-			{Ref: "stage-1", RunRef: "run-1", Code: "context", Version: 1},
-			{Ref: "stage-1", RunRef: "run-1", Code: "quant", Version: 1},
+		{name: "cross run", stages: []StageSnapshot{{StageRef: "stage-1", RunRef: "other", StageCode: "context", Version: 1}}},
+		{name: "duplicate ref", stages: []StageSnapshot{
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "context", Version: 1},
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "quant", Version: 1},
 		}},
-		{name: "duplicate code", stages: []domain.Stage{
-			{Ref: "stage-1", RunRef: "run-1", Code: "context", Version: 1},
-			{Ref: "stage-2", RunRef: "run-1", Code: "context", Version: 1},
+		{name: "duplicate code", stages: []StageSnapshot{
+			{StageRef: "stage-1", RunRef: "run-1", StageCode: "context", Version: 1},
+			{StageRef: "stage-2", RunRef: "run-1", StageCode: "context", Version: 1},
 		}},
 	}
 	for _, tc := range cases {
@@ -151,7 +154,7 @@ func TestGetRunRejectsCrossRunAndDuplicateStages(t *testing.T) {
 
 func TestGetRunRequiresResultSummaryForTerminalRun(t *testing.T) {
 	result := validReadResult()
-	result.Run.Status = domain.RunSucceeded
+	result.Run.Status = RunStatusSucceeded
 	service := newGetRunService(t, &runReaderStub{result: result}, &getRunAuthorizerStub{})
 	if _, err := service.GetRun(context.Background(), "run-1"); err == nil {
 		t.Fatal("terminal Run without ResultSummary must be rejected")

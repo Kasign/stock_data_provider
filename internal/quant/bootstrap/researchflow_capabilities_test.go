@@ -1,0 +1,108 @@
+package bootstrap
+
+import (
+	"testing"
+	"time"
+
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+)
+
+type quantCapabilityDailyBarsPorts struct {
+	quantstage.DailyBarsCloseSeriesSnapshotCreator
+	quantapplication.CloseSeriesSnapshotReader
+}
+
+type quantCapabilityRiskPorts struct {
+	quantstage.TradingFactsSnapshotCreator
+	quantapplication.TradingFactsReader
+	quantstage.OrderBookSnapshotCreator
+	quantapplication.OrderBookFactsReader
+	quantstage.LimitPoolSnapshotCreator
+	quantapplication.LimitPoolFactsReader
+}
+
+type quantCapabilityRepository struct{ ResultRepository }
+type quantCapabilityDecisionIDs struct {
+	quantapplication.RiskDecisionIDGenerator
+}
+
+func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
+	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if capabilities != nil {
+		t.Fatal("Quant capabilities must remain absent when no supported DailyBars provider is configured")
+	}
+}
+
+func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testing.T) {
+	dailyBars := quantCapabilityDailyBarsPorts{}
+	riskPorts := quantCapabilityRiskPorts{}
+	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		DailyBarsSnapshotCreator:    dailyBars,
+		CloseSeriesSnapshotReader:   dailyBars,
+		TradingFactsSnapshotCreator: riskPorts,
+		TradingFactsReader:          riskPorts,
+		OrderBookSnapshotCreator:    riskPorts,
+		OrderBookFactsReader:        riskPorts,
+		LimitPoolSnapshotCreator:    riskPorts,
+		LimitPoolFactsReader:        riskPorts,
+		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
+		Repository:                  quantCapabilityRepository{},
+		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		DailyBarsProviderCodes:      []string{QuantProviderCode},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaration := capabilities.Declaration()
+	if declaration.ModuleCode != "quant" || len(declaration.Stages) != 4 {
+		t.Fatalf("Quant capability declaration = %+v", declaration)
+	}
+	wantStages := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode}
+	for index, capability := range declaration.Stages {
+		if capability.Registration.StageCode != wantStages[index] || capability.Registration.Executor == nil {
+			t.Fatalf("Stage capability[%d] = %+v, want %q with Executor", index, capability, wantStages[index])
+		}
+		if len(capability.ResourcePolicyRefs) != 1 || capability.ResourcePolicyRefs[0] != QuantDailyBarsProvidersRef {
+			t.Fatalf("Stage %q ResourcePolicy refs = %v", wantStages[index], capability.ResourcePolicyRefs)
+		}
+		if capability.ServiceIdentity == nil ||
+			capability.ServiceIdentity.PrincipalRef != QuantServicePrincipalRef ||
+			len(capability.ServiceIdentity.RequiredScopes) != 1 ||
+			capability.ServiceIdentity.RequiredScopes[0] != QuantDataReadScope {
+			t.Fatalf("Stage %q service identity requirement = %+v", wantStages[index], capability.ServiceIdentity)
+		}
+	}
+	if len(declaration.OutputRegistries) != 4 || len(declaration.ResourceInventories) != 1 ||
+		declaration.ResourceInventories[0].PolicyRef != QuantDailyBarsProvidersRef ||
+		len(declaration.ResourceInventories[0].Values) != 1 ||
+		declaration.ResourceInventories[0].Values[0] != QuantProviderCode {
+		t.Fatalf("Quant output/resource declarations are incomplete: %+v", declaration)
+	}
+
+	declaration.Stages[0].ServiceIdentity.RequiredScopes[0] = "mutated"
+	declaration.OutputRegistries[0].Entries[0].StageCode = "mutated"
+	declaration.ResourceInventories[0].Values[0] = "mutated"
+	fresh := capabilities.Declaration()
+	if fresh.Stages[0].ServiceIdentity.RequiredScopes[0] != QuantDataReadScope ||
+		fresh.OutputRegistries[0].Entries[0].StageCode == "mutated" ||
+		fresh.ResourceInventories[0].Values[0] != QuantProviderCode {
+		t.Fatalf("mutating a returned declaration changed Quant capability state: %+v", fresh)
+	}
+}
+
+func TestNewResearchflowCapabilitiesRejectsInvalidProviderAndMissingPorts(t *testing.T) {
+	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		DailyBarsProviderCodes: []string{QuantProviderCode, QuantProviderCode},
+	}); err == nil {
+		t.Fatal("duplicate supported Quant provider code was accepted")
+	}
+	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		DailyBarsProviderCodes: []string{QuantProviderCode},
+	}); err == nil {
+		t.Fatal("missing Stage ports and repository were accepted")
+	}
+}

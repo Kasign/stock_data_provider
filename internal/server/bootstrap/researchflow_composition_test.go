@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
@@ -26,11 +27,19 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	}
 	defer sharedClient.CloseIdleConnections()
 
+	shared := &serverresources.Resources{DB: &sql.DB{}, HTTPClient: sharedClient}
+	newsRepository, err := newsstorage.NewMySQLRepository(shared.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
 	composition, err := newResearchflowOwnerComposition(
-		&serverresources.Resources{DB: &sql.DB{}, HTTPClient: sharedClient},
+		context.Background(),
+		shared,
+		newsRepository,
 		newsCfg,
 		serverconfig.ResearchflowCapacity{Configured: true, MaxQueuedRuns: 10, MaxWorkers: 2},
 		30*time.Minute,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)

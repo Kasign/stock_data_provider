@@ -1,20 +1,14 @@
 # Web 代码架构
 
-更新时间：2026-11-18  
-文档核对起始基线：feat/web @ 53d838ebd00d9bafb3f0526f6e4d567cdc84e581；下方文件数量/行数仍是历史指定 SHA 快照，未在本轮重新统计
+更新时间：2026-11-30  
+代码核验分支：`repair_all`  
+代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
 
-> 本文描述当前前端架构事实和目标职责边界，不维护任务排期。
+> 本文描述当前前端架构职责和依赖边界，不维护任务排期或文件数量统计。此前 feat/web 分支的文件数、行数和 import 数量快照已不作为当前事实；不以行数或 import 数量作为机械拆分依据。
 
-## 1. 当前结构快照
+## 1. 当前结构
 
-| 项目 | 当前基线 |
-|---|---:|
-| web/src/*.js | 51 个文件 |
-| web/src/app.js | 5,574 行 |
-| app.js 直接静态 import | 47 个语句 |
-| CSS 文件 | web/styles.css、web/screening-local-batch.css |
-
-以上是指定 SHA 的快照，不作为后续提交的永久常量。旧文档以 54d80936 为基线的统计已被当前值替代。
+`web/src/app.js` 是浏览器端 composition root，负责共享状态初始化、页面导航、领域模块装配、跨页面事件、跨领域事务、连接配置变更和 Task/Run 上下文协调。其具体文件结构以当前代码为准，不在文档中维护容易过期的文件数量/行数快照。
 
 ## 2. 当前逻辑分层
 
@@ -69,13 +63,16 @@ app.js 行数和 import 数量本身不是拆分理由。只有出现独立状�
 - DOM adapter 不拥有状态；纯 ViewModel 不执行副作用。
 - 本地状态必须有存储 owner、Schema、容量/冲突策略和失败恢复行为。
 - LLM 流式内容是过程输出，不能直接更新 Run 终态。
-- Quant RiskDecision=block 是服务端硬门禁，不能由 UI/LLM/用户评分覆盖。
+- Quant RiskDecision 的 `reject` 是不可被 UI/LLM/用户评分改写的领域风险结论；当前 `quant.risk` 尚未注册为 Researchflow Run 级 `gate_type=hard_risk`，不能把 RiskDecision 拒绝等同于 Run 必须失败。
 
 ## 6. 认证与 API 边界
 
-Web 只调用 Root Server 对外路由，不直接调用模块内部 ApplicationPort 或 Repository。Web Session/Cookie、CSRF、登录限流和资源授权以 Server 实际接入为准；Platform 提供安全原语不等于端到端认证已完成。
-
-不将 Owner Bearer、模型密钥或第三方 Provider 凭据写入浏览器。当前行情 API Key/localStorage 是迁移期兼容边界；迁移完成以真实 Server Session、Data Secret 注入和部署验收为准，不能凭设计文档提前移除。
+- Web 只调用 Root Server 对外路由，不直接调用模块内部 Application Port、Repository 或 Provider。
+- 浏览器认证使用 Root Server Owner Session Cookie；Cookie 为 HttpOnly，CSRF Token 只保存在 Web 模块运行时内存。
+- Owner Bearer 仅供受控运维，不下发浏览器；浏览器不保存 Owner Bearer、Data API Key、模型密钥或第三方 Provider Secret。
+- Data 与 Root Server 同进程运行，Web 不配置独立 Data Base，也不直连 Data HTTP 服务。
+- 旧连接配置/凭据只允许作为清理对象处理，不得恢复旧 API Key/localStorage 运行路径或双认证兼容。
+- SRV-CTR-002 当前为 freeze-ready；自动化实现验收已通过，正式冻结与目标部署浏览器验收仍分别跟踪。Platform 提供安全原语、Server 完成认证装配，二者都不能替代目标环境验收。
 
 ## 7. 渐进演进原则
 

@@ -3,8 +3,6 @@ package bootstrap
 import (
 	"reflect"
 	"testing"
-
-	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
 )
 
 func TestParseMarketDataIndexSymbolsPreservesDefaultsAndDeduplicates(t *testing.T) {
@@ -23,25 +21,5 @@ func TestParseMarketDataIndexSymbolsPreservesDefaultsAndDeduplicates(t *testing.
 				t.Fatalf("parseMarketDataIndexSymbols(%q) = %#v, want %#v", tt.raw, got, tt.want)
 			}
 		})
-	}
-}
-
-func TestMarketDataProviderActiveRequiresEnabledCapability(t *testing.T) {
-	cfg := marketdataconfig.Config{
-		ProviderPriority: []string{"eastmoney", "sina", "tencent"},
-		ProviderSettings: map[string]marketdataconfig.ProviderSettings{
-			"eastmoney": {Enabled: true},
-			"sina":      {Enabled: true, Quote: true},
-			"tencent":   {Enabled: false, Quote: true},
-		},
-	}
-	if marketDataProviderActive(cfg, "eastmoney") {
-		t.Fatal("enabled provider without a capability must not create an egress binding")
-	}
-	if !marketDataProviderActive(cfg, "sina") {
-		t.Fatal("enabled provider with a quote capability must create an egress binding")
-	}
-	if marketDataProviderActive(cfg, "tencent") {
-		t.Fatal("disabled provider must not create an egress binding")
 	}
 }

@@ -9,10 +9,12 @@ on:
       - 'cmd/**'
       - 'internal/**'
       - 'doc/news/**'
+      - 'doc/api/contracts/**'
+      - 'doc/整体任务规划/04-架构方案/Python能力盘点与Go迁移映射.md'
+      - 'doc/整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md'
       - 'doc/notification/**'
       - 'doc/research/**'
       - 'doc/researchflow/**'
-      - 'go-core/**'
       - '.github/workflows/go-test.yml'
       - '.env.example'
       - '.dockerignore'
@@ -20,16 +22,18 @@ on:
       - 'docker-compose.yml'
       - 'scripts/**'
   push:
-    branches: [main, feat/data, feat/news, feat/llm, feat/notification, feat/quant, feat/research, feat/researchflow]
+    branches: [main, repair_all, feat/data, feat/news, feat/llm, feat/notification, feat/quant, feat/research, feat/researchflow]
     paths:
       - 'go.mod'
       - 'go.sum'
       - 'cmd/**'
       - 'internal/**'
       - 'doc/news/**'
+      - 'doc/api/contracts/**'
+      - 'doc/整体任务规划/04-架构方案/Python能力盘点与Go迁移映射.md'
+      - 'doc/整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md'
       - 'doc/notification/**'
       - 'doc/research/**'
-      - 'go-core/**'
       - '.github/workflows/go-test.yml'
       - '.env.example'
       - '.dockerignore'
@@ -46,33 +50,25 @@ concurrency:
 
 jobs:
   test:
-    name: Test ${{ matrix.module }}
+    name: Test root Go module
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        module:
-          - .
-          - go-core
     defaults:
       run:
         shell: bash
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Verify legacy Go module paths in source and build configuration
+      - name: Verify retired legacy Go module paths are absent
         run: |
-          if grep -R -nE 'github\.com/ZhuLinsen/daily_stock_analysis/(go-core|services/market-data)' --include='*.go' --include='go.mod' --include='Dockerfile' --include='*.yml' --include='*.yaml' --include='*.sh' --include='Makefile' .; then
+          if grep -R -nE 'github\\.com/ZhuLinsen/daily_stock_analysis/(go-core|services/market-data)' --exclude-dir=.git --exclude=go-test.yml --include='*.go' --include='go.mod' --include='Dockerfile' --include='*.yml' --include='*.yaml' --include='*.sh' --include='Makefile' .; then
             echo "::error::发现旧 Go 模块路径残留"
             exit 1
           fi
-          grep -Fxq 'module github.com/Kasign/stock_data_provider/go-core' go-core/go.mod
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
       - name: Check gofmt
-        working-directory: ${{ matrix.module }}
         run: |
           if [[ "$GITHUB_REF" == "refs/heads/feat/server" && "$PWD" == "$GITHUB_WORKSPACE" ]]; then
             files="$(gofmt -l ./cmd/analysis-api ./internal/server)"
@@ -88,21 +84,17 @@ jobs:
             exit 1
           fi
       - name: Download dependencies
-        working-directory: ${{ matrix.module }}
         run: go mod download
       - name: Run tests
-        working-directory: ${{ matrix.module }}
         run: go test ./...
       - name: Run race detector
-        working-directory: ${{ matrix.module }}
         run: go test -race ./...
       - name: Run go vet
-        working-directory: ${{ matrix.module }}
         run: go vet ./...
 
   market-data-module-test:
     timeout-minutes: 20
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/data') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/data') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/data') || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/data' || github.ref == 'refs/heads/repair_all')) }}
     name: Test Market Data in root module
     runs-on: ubuntu-latest
     steps:
@@ -128,7 +120,7 @@ jobs:
         run: go vet ./internal/marketdata/...
 
   market-data-mariadb-integration:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/feat/data' }}
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/feat/data' || github.ref == 'refs/heads/repair_all' }}
     name: Market-data MariaDB migration and PIT persistence
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -156,7 +148,7 @@ jobs:
       - name: Run MariaDB migration and PIT persistence integration
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
-        run: go test ./internal/marketdata/repository -run TestMariaDBRevisionPersistenceAndPointInTimeQueries -count=1 -v
+        run: go test ./internal/marketdata/repository -run 'TestMariaDBRevisionPersistenceAndPointInTimeQueries|TestMariaDBDailyBarsCloseSeriesSnapshotIsImmutableAndVerifiable|TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent' -count=1 -v
       - name: Run DataService MariaDB daily-bar fallback integration
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
@@ -177,6 +169,13 @@ jobs:
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
         run: go test ./internal/marketdata/repository -run '^TestMariaDBTradingCalendarSnapshot' -count=1 -v
+      - name: Run immutable limit-pool facts MariaDB integration
+        env:
+          MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
+        run: |
+          set -o pipefail
+          go test ./internal/marketdata/repository -run '^TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse$' -count=1 -v 2>&1 | tee /tmp/limit_pool_facts.log
+          grep -Fq -- '--- PASS: TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse (' /tmp/limit_pool_facts.log
       - name: Run trading-calendar service MariaDB integration
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
@@ -187,7 +186,7 @@ jobs:
         run: go test ./internal/marketdata/httpapi -run TestProviderProbeHTTPMariaDBEndToEnd -count=1 -v
 
   news-mariadb-integration:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/feat/news' }}
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/feat/news' || github.ref == 'refs/heads/repair_all' }}
     name: News MariaDB Repository and Migration integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -219,12 +218,27 @@ jobs:
           cat /tmp/go-mod-tidy.diff
           echo "go mod tidy -diff exit code: $status"
           exit 0
-      - name: Run News MariaDB migration and repository integration
+      - name: Run News MariaDB migration, Application and repository integration
         env:
           NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
         run: |
-          go test ./internal/news/adapters/storage -run 'TestNewsMariaDBRepositoryIntegration|TestObservationRetentionPurgeIntegration' -count=1 -v
+          go test ./internal/news/adapters/storage -run 'TestNewsMariaDBApplicationIntegration|TestNewsMariaDBPhysicalSchemaMatchesMigrationBaseline|TestObservationRetentionPurgeIntegration|TestNewsAvailabilityPITResolverMariaDBIntegration|TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration|TestAvailabilityEvidenceWriteRequiresCurrentFieldPolicyMariaDBIntegration|TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration|TestNewsPolicyVersionPointerCASMariaDBIntegration' -count=1 -v
 
+      - name: Run News Feed Application and MariaDB Stage integration
+        env:
+          NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
+        run: |
+          set -o pipefail
+          go test ./internal/news/stage -run '^TestNewsFeedCollectionAdapterMariaDBIntegration$|^TestNewsAvailabilityProductionChainMariaDBIntegration$' -count=1 -v 2>&1 | tee /tmp/news_feed_stage.log
+          grep -Fq -- '--- PASS: TestNewsFeedCollectionAdapterMariaDBIntegration (' /tmp/news_feed_stage.log
+          grep -Fq -- '--- PASS: TestNewsAvailabilityProductionChainMariaDBIntegration (' /tmp/news_feed_stage.log
+      - name: Run News Feed Server and Researchflow composition MariaDB integration
+        env:
+          NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
+        run: |
+          set -o pipefail
+          go test ./internal/server/bootstrap -run '^TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions$' -count=1 -v 2>&1 | tee /tmp/news_feed_composition.log
+          grep -Fq -- '--- PASS: TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions (' /tmp/news_feed_composition.log
   research-module-validation:
     name: Research module format, tests, race and vet
     runs-on: ubuntu-latest
@@ -413,7 +427,7 @@ jobs:
         run: go test -race ./internal/researchflow/storage -run '^TestMariaDB' -count=1 -v
 
   container-build:
-    if: ${{ github.ref == 'refs/heads/integration' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'integration') }}
+    if: ${{ github.ref == 'refs/heads/integration' || github.ref == 'refs/heads/repair_all' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'integration') }}
     name: Validate Compose and build Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 30

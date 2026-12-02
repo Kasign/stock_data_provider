@@ -20,15 +20,24 @@ var (
 	ErrWorkerCancelled = errors.New("Researchflow run cancelled")
 )
 
+// ReasonCodeStageParametersMissing marks a Stage whose per-Stage parameter
+// subtree was absent from the persisted Run snapshot. It is deliberately not
+// retryable: no retry can add a subtree that was never persisted.
+const ReasonCodeStageParametersMissing = "stage_parameters_missing"
+
 type StageExecutionSnapshot struct {
 	Run                    domain.Run
 	Stage                  domain.Stage
 	AuthenticatedCallerRef string
 	Parameters             []byte
-	InputSnapshotRefs      []string
-	RetryPolicy            template.RetryPolicy
-	OutputRegistryVersion  string
-	ResourcePolicy         resourcepolicy.Snapshot
+	// ParameterScope is the immutable template parameter scope persisted at Run
+	// creation. The empty value means template scope, which matches every Run
+	// created before the field existed.
+	ParameterScope        string
+	InputSnapshotRefs     []string
+	RetryPolicy           template.RetryPolicy
+	OutputRegistryVersion string
+	ResourcePolicy        resourcepolicy.Snapshot
 }
 
 type WorkerResultCommit struct {
@@ -73,6 +82,10 @@ type StageOutputRegistry interface {
 	Entry(string, string, string) (stageoutput.Entry, bool)
 }
 
+type StageOutputRegistryResolver interface {
+	Resolve(version string) (StageOutputRegistry, error)
+}
+
 type WorkerStore interface {
 	ClaimAttempt(context.Context, string, string, string, string, time.Duration, int, int) (domain.Attempt, bool, error)
 	LoadStageExecutionSnapshot(context.Context, string, string) (StageExecutionSnapshot, error)
@@ -95,14 +108,15 @@ type WorkerExecution struct {
 }
 
 type Worker struct {
-	store           WorkerStore
-	executor        StageExecutor
-	clock           DatabaseClock
-	config          WorkerConfig
-	now             func() time.Time
-	cancellations   *workerCancellationRegistry
-	faultNormalizer ExecutionFaultNormalizer
-	outputRegistry  StageOutputRegistry
+	store                  WorkerStore
+	executor               StageExecutor
+	clock                  DatabaseClock
+	config                 WorkerConfig
+	now                    func() time.Time
+	cancellations          *workerCancellationRegistry
+	faultNormalizer        ExecutionFaultNormalizer
+	outputRegistry         StageOutputRegistry
+	outputRegistryResolver StageOutputRegistryResolver
 }
 
 func NewWorker(store WorkerStore, executor StageExecutor, clock DatabaseClock, config WorkerConfig) (*Worker, error) {
@@ -115,16 +129,30 @@ func NewWorker(store WorkerStore, executor StageExecutor, clock DatabaseClock, c
 	return &Worker{store: store, executor: executor, clock: clock, config: config, now: time.Now, cancellations: newWorkerCancellationRegistry()}, nil
 }
 
-// NewWorkerWithStageOutputRegistry enables fail-closed Provider output validation.
+// NewWorkerWithStageOutputRegistry enables fail-closed Provider output validation for one immutable Registry version.
 func NewWorkerWithStageOutputRegistry(store WorkerStore, executor StageExecutor, clock DatabaseClock, config WorkerConfig, registry StageOutputRegistry) (*Worker, error) {
-	if registry == nil || strings.TrimSpace(registry.Version()) == "" || strings.TrimSpace(registry.Fingerprint()) == "" {
-		return nil, errors.New("Researchflow Stage Output Registry is required")
+	resolver, err := NewStageOutputRegistrySet(registry)
+	if err != nil {
+		return nil, err
+	}
+	worker, err := NewWorkerWithStageOutputRegistryResolver(store, executor, clock, config, resolver)
+	if err != nil {
+		return nil, err
+	}
+	worker.outputRegistry = registry
+	return worker, nil
+}
+
+// NewWorkerWithStageOutputRegistryResolver resolves the exact immutable Registry version persisted by each Run.
+func NewWorkerWithStageOutputRegistryResolver(store WorkerStore, executor StageExecutor, clock DatabaseClock, config WorkerConfig, resolver StageOutputRegistryResolver) (*Worker, error) {
+	if resolver == nil {
+		return nil, errors.New("Researchflow Stage Output Registry resolver is required")
 	}
 	worker, err := NewWorker(store, executor, clock, config)
 	if err != nil {
 		return nil, err
 	}
-	worker.outputRegistry = registry
+	worker.outputRegistryResolver = resolver
 	return worker, nil
 }
 
@@ -230,20 +258,33 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	heartbeatErr := make(chan error, 1)
 	go w.heartbeat(runCtx, cancelExecutionCause, snapshot, attempt, stopHeartbeat, heartbeatDone, heartbeatErr)
 
-	request := StageExecutionRequest{
-		Run:                    snapshot.Run,
-		Stage:                  snapshot.Stage,
-		Attempt:                attempt,
-		AuthenticatedCallerRef: snapshot.AuthenticatedCallerRef,
-		Parameters:             append([]byte(nil), snapshot.Parameters...),
-		InputSnapshotRefs:      append([]string(nil), snapshot.InputSnapshotRefs...),
-		SystemAsOf:             snapshot.Run.SystemAsOf,
-		DeadlineAt:             snapshot.Run.DeadlineAt,
-		AttemptDeadlineAt:      attemptDeadline,
-		CorrelationID:          snapshot.Run.CorrelationID,
-		ResourcePolicy:         cloneResourcePolicySnapshot(snapshot.ResourcePolicy),
+	stageParameters, parametersErr := template.StageParameters(snapshot.ParameterScope, snapshot.Parameters, snapshot.Stage.Code)
+	var result StageExecutionResult
+	var executeErr error
+	if parametersErr != nil {
+		// 参数无法切片说明持久化快照与模板契约不一致。绝不能传空参数交给执行器，
+		// 否则会被解码成"字段缺失"，把配置错误伪装成业务参数错误。
+		result = StageExecutionResult{
+			AttemptStatus: domain.AttemptFailed,
+			StageStatus:   domain.StageRetryWait,
+			ReasonCodes:   []string{ReasonCodeStageParametersMissing},
+		}
+	} else {
+		request := StageExecutionRequest{
+			Run:                    snapshot.Run,
+			Stage:                  snapshot.Stage,
+			Attempt:                attempt,
+			AuthenticatedCallerRef: snapshot.AuthenticatedCallerRef,
+			Parameters:             stageParameters,
+			InputSnapshotRefs:      append([]string(nil), snapshot.InputSnapshotRefs...),
+			SystemAsOf:             snapshot.Run.SystemAsOf,
+			DeadlineAt:             snapshot.Run.DeadlineAt,
+			AttemptDeadlineAt:      attemptDeadline,
+			CorrelationID:          snapshot.Run.CorrelationID,
+			ResourcePolicy:         cloneResourcePolicySnapshot(snapshot.ResourcePolicy),
+		}
+		result, executeErr = w.executor.ExecuteStage(execCtx, request)
 	}
-	result, executeErr := w.executor.ExecuteStage(execCtx, request)
 	close(stopHeartbeat)
 	<-heartbeatDone
 	select {
@@ -314,7 +355,14 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	var stageOutput *StageOutputCommit
 	if result.StageStatus == domain.StageSucceeded || result.StageStatus == domain.StageDegraded ||
 		((result.StageStatus == domain.StageFailed || result.StageStatus == domain.StageRetryWait) && result.ProviderResult != nil) {
-		if w.outputRegistry == nil || w.outputRegistry.Version() != snapshot.OutputRegistryVersion {
+		outputRegistry := w.outputRegistry
+		if w.outputRegistryResolver != nil {
+			outputRegistry, err = w.outputRegistryResolver.Resolve(snapshot.OutputRegistryVersion)
+			if err != nil {
+				return WorkerExecution{Attempt: attempt}, fmt.Errorf("resolve Researchflow Stage Output Registry %q: %w", snapshot.OutputRegistryVersion, err)
+			}
+		}
+		if outputRegistry == nil || outputRegistry.Version() != snapshot.OutputRegistryVersion || strings.TrimSpace(outputRegistry.Fingerprint()) == "" {
 			return WorkerExecution{Attempt: attempt}, errors.New("Researchflow Stage Output Registry is missing or differs from the persisted template")
 		}
 		providerResult := *result.ProviderResult
@@ -328,17 +376,17 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("build Researchflow Stage Provider Envelope: %w", buildErr)
 		}
 		validationContext := stageoutput.ValidationContext{Identity: identity}
-		if validateErr := w.outputRegistry.Validate(envelope, validationContext); validateErr != nil {
+		if validateErr := outputRegistry.Validate(envelope, validationContext); validateErr != nil {
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("validate Researchflow Stage Provider Envelope: %w", validateErr)
 		}
-		entry, ok := w.outputRegistry.Entry(envelope.StageCode, envelope.OutputType, envelope.SchemaVersion)
+		entry, ok := outputRegistry.Entry(envelope.StageCode, envelope.OutputType, envelope.SchemaVersion)
 		if !ok {
 			return WorkerExecution{Attempt: attempt}, errors.New("validated Researchflow Stage Output Registry entry disappeared")
 		}
 		result.DiagnosticRefs = append([]string(nil), envelope.DiagnosticRefs...)
 		stageOutput = &StageOutputCommit{
-			Envelope: envelope, RegistryVersion: w.outputRegistry.Version(),
-			RegistryFingerprint: w.outputRegistry.Fingerprint(),
+			Envelope: envelope, RegistryVersion: outputRegistry.Version(),
+			RegistryFingerprint: outputRegistry.Fingerprint(),
 			PayloadSchemaRef:    entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 		}
 	}

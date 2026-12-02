@@ -116,6 +116,29 @@ func TestLoadStockSearchCapabilityEnvironmentOverrides(t *testing.T) {
 	}
 }
 
+func TestLoadOrderBookCapabilityEnvironmentOverrides(t *testing.T) {
+	setDefaultProviderConfig(t)
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "true")
+	t.Setenv("MARKET_DATA_EASTMONEY_ORDER_BOOK_ENABLED", "false")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ProviderSettings["eastmoney"].OrderBook {
+		t.Fatal("order-book capability must be independently disableable")
+	}
+
+	t.Setenv("MARKET_DATA_EASTMONEY_ORDER_BOOK_ENABLED", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.ProviderSettings["eastmoney"].OrderBook {
+		t.Fatal("environment override must enable the order-book capability")
+	}
+}
+
 func TestLoadEastmoneyHotRankingEndpointConfiguration(t *testing.T) {
 	setDefaultProviderConfig(t)
 	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "true")
@@ -944,5 +967,88 @@ func TestLoadDisabledTickFlowDoesNotRequireAPIKeyForStaleCapabilities(t *testing
 	}
 	if !cfg.ProviderSettings["tickflow"].IndexQuotes || !cfg.ProviderSettings["tickflow"].MarketBreadth {
 		t.Fatalf("test must preserve stale capability flags to cover the regression: %+v", cfg.ProviderSettings["tickflow"])
+	}
+}
+
+func TestLoadForCollectorNeedsStorageButNotRedis(t *testing.T) {
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "false")
+	t.Setenv("MARKET_DATA_DB_HOST", "")
+	t.Setenv("MARKET_DATA_DB_PORT", "")
+	t.Setenv("MARKET_DATA_DB_USER", "")
+	t.Setenv("MARKET_DATA_DB_PASSWORD", "")
+	t.Setenv("MARKET_DATA_DB_NAME", "")
+	t.Setenv("MARKET_DATA_REDIS_ADDR", "")
+	t.Setenv("MARKET_DATA_MYSQL_DSN", "collector:secret@tcp(127.0.0.1:3306)/market_data?parseTime=true&loc=UTC")
+	t.Setenv("MARKET_DATA_PROVIDER_TIMEOUT", "20s")
+
+	cfg, err := LoadForCollector()
+	if err != nil {
+		t.Fatalf("collector config must not require Redis: %v", err)
+	}
+	if cfg.MySQLDSN == "" {
+		t.Fatal("collector config must keep the configured DSN")
+	}
+	if cfg.ProviderTimeout != 20*time.Second {
+		t.Fatalf("provider timeout = %s, want 20s", cfg.ProviderTimeout)
+	}
+}
+
+func TestLoadForCollectorFailsWithoutStorage(t *testing.T) {
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "false")
+	t.Setenv("MARKET_DATA_DB_HOST", "")
+	t.Setenv("MARKET_DATA_DB_USER", "")
+	t.Setenv("MARKET_DATA_DB_NAME", "")
+	t.Setenv("MARKET_DATA_MYSQL_DSN", "")
+	if _, err := LoadForCollector(); err == nil {
+		t.Fatal("missing storage configuration must fail instead of degrading silently")
+	}
+}
+
+// Tushare 是当前唯一实现交易状态能力的 Provider；它的能力开关必须能像其它 20 项
+// 能力一样被环境变量覆盖，否则容器部署（镜像不含 configs/、使用编译进二进制的默认
+// providers.json）下，即使配置了 TUSHARE_ENABLED=true 与 token，交易状态能力也永远
+// 打不开，Researchflow 的 quant.risk 会因 PROVIDER_UNAVAILABLE 恒失败。
+func TestTushareSecurityTradingStatusCapabilityHonorsEnvironmentOverride(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "providers.json")
+	data := `{"provider_priority":["eastmoney","tushare"],"adjustment_basis":"forward_adjusted","providers":{"eastmoney":{"enabled":true,"daily_bars":true},"tushare":{"enabled":false,"security_trading_status":false}}}`
+	if err := os.WriteFile(file, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MARKET_DATA_PROVIDERS_CONFIG", file)
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "true")
+	t.Setenv("MARKET_DATA_DEFAULT_ADJUSTMENT", "")
+	t.Setenv("MARKET_DATA_ADJUSTMENT", "")
+	t.Setenv("MARKET_DATA_TUSHARE_ENABLED", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_TOKEN", "test-token")
+	t.Setenv("MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED", "true")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := cfg.ProviderSettings["tushare"]
+	if !settings.Enabled || !settings.SecurityTradingStatus {
+		t.Fatalf("Tushare security-trading-status capability must honor the environment override: %+v", settings)
+	}
+
+	// 显式 false 仍必须能关闭该能力。
+	t.Setenv("MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED", "false")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ProviderSettings["tushare"].SecurityTradingStatus {
+		t.Fatalf("explicit false must disable the capability: %+v", cfg.ProviderSettings["tushare"])
+	}
+}
+
+// 容器镜像不含 configs/，运行时用的是 defaultProviderFile() 这份硬编码默认值。
+// 如果这里不启用 eastmoney 估值，容器部署的 /api/v1/market/valuations 会恒为 503，
+// 只改 configs/marketdata/providers.json 不会生效。
+func TestDefaultProviderFileEnablesEastmoneyValuations(t *testing.T) {
+	file := defaultProviderFile()
+	if !file.Providers["eastmoney"].Enabled || !file.Providers["eastmoney"].Valuations {
+		t.Fatalf("default eastmoney must enable valuations: %+v", file.Providers["eastmoney"])
 	}
 }

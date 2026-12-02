@@ -1,8 +1,8 @@
 # NEWS-CTR-001 `available_at` 来源证据解锁：契约变更影响分析（提案）
 
-- 文档状态：**结构提案已获项目负责人确认，来源准入与公开契约决策仍待完成**。本次确认仅批准以两张追加式表作为后续结构设计基线，不等于 NEWS-CTR-001 2.0.0 已冻结，不授权 Migration、Provider 接入、PIT SQL 或 Go 业务代码实施。
+- 文档状态：**R3 P1 已获项目负责人授权（2026-11-27，DEC-PLAT-002-067）；来源无关审核链路可实施，真实来源准入仍未通过**。历史“搁置”与 V10 草案口径已被当前代码与决策取代，仅保留为过程证据；NEWS-CTR-001 2.0.0 Research Evidence Page Schema/Golden 已发布，B 组严格门禁与真实来源仍待完成，任何具体来源字段在未通过官方语义审核前不得映射为 `available_at`。
 - 提出日期：2026-11-14
-- 触发：项目负责人授权 Integration「工作面 A」（《[Integration 当前任务交接与继续执行](../整体任务规划/05-治理与验收/Integration当前任务交接与继续执行.md)》第 10.4 节），要求以契约 Owner + News/Research Owner 身份推进 P0。
+- 触发：项目负责人授权 Integration「工作面 A」（[RepairAll 当前主控](../整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md)（历史触发背景，当前状态以主控为准）），要求以契约 Owner + News/Research Owner 身份推进 P0。
 - 治理依据：`doc/contract/PLAT-002-项目级契约冻结登记簿.md:85-92` 第 5 节——「公开语义变更必须先完成影响分析、正式决策、消费者影响确认、版本升级和迁移边界定义」；交接文档第 10.5 节反空转规则第 2 条——授权 A 后先输出契约变更影响分析并取得确认，再动代码。
 - 核对基线（2026-11-16 Review）：`integration` 代码验收 SHA `d90c6fc5f15c6ea076ce31bc02e866ef4fe5197f`；Integration CI Run `43788740211`（#73）对精确 SHA success。其后的文档同步提交不改变该代码验收证据。登记簿版本 `0.2.60-frozen`，43 项 CTR（37 frozen / 4 deferred / 2 not_applicable）。
 
@@ -10,7 +10,7 @@
 
 ## 0. 结论摘要（先看这里）
 
-> **状态（2026-11-16）：`reopened / proposal-only`（重新启动，仅推进结构提案）。** 项目负责人已确认重新启动 P0，并同意以本提案第 1.9 节的“两表追加式模型”作为结构设计基线。历史 `shelved` 决议保留为过程记录；当前来源准入仍未通过，公开契约版本尚未升级。因此当前只推进结构定义、消费者影响和决策材料；不得提前实施 Migration、Provider、PIT SQL 或生成非空 `available_at`。
+> **状态（2026-11-27）：`P1 authorized / source-semantics pending`。** 项目负责人明确选择 P1 并排除 P2/P3；本项目为个人非公开项目，外部合同/凭据不构成门禁，Endpoint 授权引用改记为个人用途与采集方式声明。来源无关的 Review Use Case、准入框架、契约升级与 B 组门禁可按正式流程推进。当前仓库中没有通过官方首次公开可获取语义审核的生产来源，也没有可审计的授权范围内原始响应样本；因此不得注册生产来源、不得生成或回填 `available_at`。B 组成功链路只允许用显式测试夹具验证，不能把夹具当成生产来源证据。
 
 1. **A 的法定第一步已完成，结论是「冻结 Golden 指定的 `sec-edgar` 与仓库已接入的全部 Provider 均不合格」**：SEC 官方文档逐字声明 `There is no timestamp to indicate when filing content is first available on sec.gov.`；`Acceptance Time` 是「被 EDGAR 接受」的 EST 系统时间，到 sec.gov 可见还有 1-3 分钟且**不可预测**的 lag；PDS 规范里唯一的 `<TIMESTAMP>` 只用于「受理后更正」且由 R/A Subsystem 提供。详见第 1 节。
 2. **2026-11-16 Review 更正**：第 1.5 节此前把时间精度和时区误当成语义证明。EDINET `submitDateTime` 目前只能列为提交时间候选，尚未证明为首次公众可获取时间；LSE RNS FIX `SendingTime` 是消息传输时间，不能直接等同公众可获取时间。两者均未通过准入 1 的语义证明，且属于海外市场，不符合当前中国 A 股项目范围。不能声称已找到合格来源。
@@ -150,22 +150,22 @@
 
 **推荐 P1**：Research 侧 DTO/Schema/表/校验全部就绪，P1 只需 News 侧补来源证据与实现，改动面最小、语义风险最低。**P2 不能作为「绕过 P1」的捷径**：Research `mapNewsEvidence` 要求 `record.AvailableAt != nil`，新区间字段无法替代它。
 
-**必须由项目负责人确认的决策点**：① 选择 P1/P2/P3；② 若 P1，指定来源与授权凭据；③ 是否同意按 MAJOR 升级版本（见第 4 节）；④ 消费者影响确认签字（见第 3.1 节）。未确认前不进入代码实施。
+**项目负责人已确认的范围**：① 选择 P1 并排除 P2/P3；② 本项目为个人非公开项目，外部合同/凭据不作为来源准入门禁，以个人用途与采集方式声明替代；③ 同意按 MAJOR 升级 NEWS-CTR-001；④ 来源无关链路与消费者影响边界已确认。此确认不等于任何生产来源字段语义已通过审核。
 
-> **2026-11-14 决议：本项 `搁置`，P1/P2/P3 均未选定。**
+> **2026-11-27 决议（用户提供文本：News P1 按方案，其他也按方案执行）：选择 P1，正式排除 P2/P3。**
 >
-> 依据第 1.5 节，P1 的真实前置不是「找到来源」，而是「为 News 新增法定披露类来源品类」这一产品定位决策；P2 按契约 `:47` 不能替代 `available_at`、且单靠新字段打不通 B 组；P3 无需变更即维持现状。三者都不构成 Integration 分支内可执行的开发动作。
+> P1 是唯一保留 `available_at` 原始语义并能打通 Research 严格 PIT 的路径。P2 的新区间字段不能替代 `available_at`，P3 的 NULL 搁置被用户明确排除。实施顺序按本计划第 2 节：先完成来源无关的 AvailabilityDecision Review Use Case、来源准入/证据产出框架、NEWS-CTR-001 2.0.0 与 B 组门禁；具体来源 Provider 在取得官方字段语义证明、可审计原始响应和个人用途/采集方式声明及版本绑定证据后接入。
 >
-> **重启条件（唯一）**：取得符合当前中国 A 股项目范围的官方来源字段规范、授权证明和首次公众可获取时间语义证据，并由项目负责人批准按冻结流程推进。若考虑海外来源，必须先批准项目范围扩展，再独立完成该市场的语义、授权和版本绑定审核；不得直接复用当前 A 股验收结论。
+> **真实来源准入条件（唯一）**：来源 Owner 提供官方字段规范，明确该字段是「首次向约定市场参与者公开可获取」时间；提供 Endpoint 授权、个人用途持久化/再利用许可、原始字段路径与时区/精度、逐版本绑定和更正/撤回关系、证据 URL 与脱敏样本。未经这些证据，任何字段（包括 `announcementTime`、`DOC_PUBTIME`、交易所“确认发布”流程时间、EDGAR Acceptance Time）保持 `not verified`。
 >
-> **搁置期间禁止**：不新增 `available_at` 列或证据表、不改 PIT SQL、不生成或回填 `available_at`、不启用 B 组用例、不为消除 `--- SKIP` 而改断言。
+> **P1 执行期间禁止**：用 `published_at`/`fetched_at`/`observed_at` 推导；为消除 `--- SKIP` 改弱断言；把 `parsed` 当 `verified`；把新 Provider 候选字段提前写入 `available_at`；在没有真实来源证据前把 B 组标为 PASS。
 
 ### 3.1 三、消费者影响确认（登记簿第 5 节第 2 条第三项）
 
 | 消费者 | 结论 | 依据 |
 |---|---|---|
 | Research（`internal/research/`） | 领域代码**不必改**（`available_at` 列、Schema、校验、Importer/Authorizer 均已就绪）；须签字确认，并可选统一 `isUTC`（`adapters/news/evidence.go:242-245`）与 News 侧 `validEvidenceUTC` 的零偏移判定 | `validate.go:139-144`、`:151-172`；`storage/evidence_repository.go:51-59` |
-| Server（`internal/server/bootstrap/`） | 组合根**零改动**（V10 随 `Migrations()` 自动纳入）；测试与 CI 必改 | `bootstrap.go:429`、`research_news.go` |
+| Server（`internal/server/bootstrap/`） | 现有 News/Research 装配可复用；需新增审核用例与来源准入配置的组合根注入，并按真实来源到位情况更新测试/CI 门禁。当前证据/决策表已在单一 V1 Migration 集内，不再有 V10 新增 Migration | `bootstrap.go`、`research_news.go`、`news_feed_stage.go` |
 | Researchflow / Quant / Notification / WebUI / Market Data / 旧 analysis | **不受影响**（已逐目录核对；WebUI 与 Market Data 的 `available_at` 属 DATA-CTR-002 独立语义，严禁混淆） | 登记簿 `:38` |
 | `content_fingerprint` / 幂等 | News `BuildVersionFingerprint`（`domain/version.go:15`，`news-version-v2`）**不得纳入新字段**；Research `ComputeContentFingerprint`（`validate.go:151-172`）已含 `available_at`，新记录指纹变化属预期；**不得重算/改写已落库行** | 数据模型契约 `:292/:369`、GOV-CTR-003 `:59-60`、GOV-CTR-004 `:52-53` |
 
@@ -183,10 +183,10 @@
 
 ## 5. 五、迁移边界（登记簿第 5 节第 2 条第五项）
 
-- 只能新增 **V10 前向 Migration**（PLAT-CTR-006 `:104` 禁止修改已发布的 V1-V9）；当前最高 `Version: 9`（`internal/news/adapters/storage/migrations.go:244`）。
-- 列归属：`news_item_versions` 加 `available_at DATETIME(6) NULL` + **追加式证据载体表**（满足 `:48` 修订留痕）；`news_items` / `news_authorization_snapshots` 不改（数据模型契约 `:74-76/:89`）。
-- **既有行一律保持 NULL，不回填**（范式 `migrations.go:235-240` V8；任务清单 `:275/:788`）。解锁后历史 NULL 行被严格 PIT 排除是预期 fail-closed，不是缺陷；重新获得 verified 必须走追加式证据，不得 UPDATE 旧行。
-- DDL 隐式提交，不得假设整体事务回滚（PLAT-CTR-006 `:122/:143-147`）。
+- 当前代码已采用单一 V1、10 张表 Migration 集，证据表 `news_version_availability_evidence` 与决策表 `news_version_availability_decisions` 已存在；不再实施历史 V10 草案。公开契约 2.0.0 只改变字段语义与机器契约，不要求重写已发布 Migration。
+- 列归属：`news_item_versions.available_at` 保持 NULL-safe 追加写入；原始证据与审核决定只追加到两张专用表，不覆盖旧行；`news_items` / `news_authorization_snapshots` 不改。
+- **既有行一律保持 NULL，不回填**。解锁后历史 NULL 行被严格 PIT 排除是预期 fail-closed，不是缺陷；重新获得 verified 必须走追加式证据，不得 UPDATE 旧行。
+- 新增审核决策必须保留 `supersedes` 链与 `considered_evidence_ids`，通过既有 Repository 版本行锁串行化；不得静默覆盖已 verified 决策。
 
 **不得做什么（逐条依据）**：① 从 `published_at/observed_at/fetched_at/normalized_at`/首次抓取时间推导或回填（GOV-CTR-002 `:23/:45/:51`、数据模型契约 `:44/:46/:48`）；② 修改 V1-V9（PLAT-CTR-006 `:104`）；③ 静默覆盖已验证证据（数据模型契约 `:48`、API 契约 `:203`）；④ 原地修改/覆盖已发布 Schema/Golden 或重算历史指纹（GOV-CTR-004 `:49-53`）；⑤ 把新字段纳入 `news-version-v2` 指纹（数据模型契约 `:292/:369`）；⑥ 把 `available_at` 写入 `news_items` 或跨表冗余（`:74-76/:89`）；⑦ 用负面清单字段映射（`:44`）；⑧ 证据不完整/时区不明/版本绑定不明时标 `verified`（`:41-42`）；⑨ 跳过本文第 3 节正式决策直接动代码（登记簿 `:88`）。
 
@@ -194,16 +194,14 @@
 
 ## 6. 实施计划与验收标准（决策批准后执行）
 
-按交接文档第 10.2 节十步清单，**第 1 步当前判定为不合格、第 2～10 步全部被阻断**。批准 P1 后的执行顺序：
+P1 已获授权，当前按“来源无关先行、真实来源后接”的顺序执行：
 
-1. 来源 Owner 完成字段语义审核、Source/Endpoint allowlist、证据留痕规范与版本绑定 → 形成 DEC。
-2. 按第 3/4/5 节完成正式决策、消费者确认、版本升级与迁移边界；发布 NEWS-CTR-001 2.0.0 Schema/Golden（保留 1.0.0）。
-3. V10 Migration + 追加式证据表 + `news_item_versions.available_at`；`migrations_test.go` 改 `len=10` 并补 V9→V10 既有数据保留用例。
-4. Provider 保留受控响应证据；负面清单字段仍只进 `published_at`。
-5. `Get/List` 严格 PIT SQL（`available_at IS NOT NULL AND <= system_as_of`）+ 事务内回读门禁；`researchEvidenceRecordFromPIT` 仅在 verified 且证据完整时赋值。
-6. 同步全部 PIT fixture、4 组 NULL 断言测试、Golden Contract Test；新增 GOV-CTR-002 `:76` 四类边界（缺失/晚于/等于/早于 cutoff）的 MariaDB 用例。
-7. Bootstrap：去掉 B 组 `t.Skip` 让成功路径真跑；**新增独立真库用例**覆盖「缺证据仍 `ErrEvidenceNotPITSafe` + `research_evidence_records` 零落库」（review #4 遗留缺口）；补 `ListEvidence`/`GetEvidence` 一致性断言；CI `-v` 门禁改为要求 B 组 PASS（SKIP 即失败）。
-8. 按功能聚合提交，取精确 SHA 的 Integration CI / News MariaDB Job success，再同步交接文档与模块 README。
+1. **T1 治理**：登记 DEC-PLAT-002-067，校准本影响分析中的“搁置/V10/禁止实现”旧口径，同步 News/Research 卡点与四项计划。
+2. **T2 审核用例**：新增来源无关的 AvailabilityDecision Review Use Case，输入已授权 Evidence 与审核规则版本，输出 `verified/conflict/unresolved/revoked` 并通过既有 Repository 追加决策；不生成未经审核的 `available_at`。
+3. **T3 来源准入框架**：定义来源级字段语义 allowlist、审核规则版本与 Provider 原始字段证据适配边界；未通过官方语义审核的来源不得注册，候选字段不得提前映射。
+4. **T4 契约与门禁**：发布 NEWS-CTR-001 2.0.0 Schema/Golden（1.0.0 字节不变），同步 PIT fixture/NULL 断言/Golden Contract Test；B 组 `t.Skip` 改为先 fail-closed、再用显式测试夹具验证成功门禁，不得以放宽断言使其通过。
+5. **T5 真源接入（个人非公开项目）**：不再要求外部合同/凭据；仍需官方字段规范、可审计样本、个人用途/采集方式声明与版本绑定证据，之后接入具体 Provider 并跑通 Research 成功路径。
+6. 每完成一个逻辑组按精确 SHA 回填 CI；T5 未完成时保持 NEWS-BLK-07/RSC-002 的开放状态，不宣称 R3 完整验收。
 
 ---
 
@@ -217,7 +215,7 @@
 | 冻结顺序约束 | `doc/news/新闻模块开发任务与验收清单.md:792-801`、`:446`；`doc/news/新闻模块与公共平台接入矩阵.md:364` |
 | 冻结变更流程 | `doc/contract/PLAT-002-项目级契约冻结登记簿.md:85-92` |
 | 版本升级规则 | `doc/contract/rules/GOV-CTR-004-Schema版本兼容与废弃规则.md:26-31/:47-53`；`doc/contract/契约版本与变更记录.md:13-16/:28-32` |
-| 十步解锁清单与 review 结论 | `doc/整体任务规划/05-治理与验收/Integration当前任务交接与继续执行.md` 第 10.2 / 10.6 节 |
+| 十步解锁清单与 review 结论 | `doc/整体任务规划/06-联调收尾/RepairAll跨模块修复计划与进度.md` 与 `doc/news/当前任务状态和进度.md` |
 
 **本文只做只读调研与影响分析，未修改任何冻结契约、Schema、Golden 或 Go 代码。**
 
@@ -1025,10 +1023,12 @@ Evidence 表最小必要字段调整为：
 - [x] 分钟级 RFC3339 时间取分钟末秒作为保守候选值，并标记 minute 精度。
 - [x] 日期、年月、年份不生成候选；无时区时间保持 ambiguous；亚秒时间保持 unsupported_precision。
 - [x] 新增对应单元测试，覆盖 UTC 偏移、分钟末秒、低精度、缺时区、亚秒、无效值及原始值保留。
-- [ ] 将解析候选接入受控 Evidence 写入端口；必须等待字段级授权、Observation/Version 绑定和留存约束落实，且不得启用未准入来源映射。
-- [ ] 完成 Evidence / Decision Domain、Migration、Repository、按 system_as_of 还原和 Research 秒级消费校验。
-- [ ] 取得目标 MariaDB 版本并运行新增 Migration / Repository 真实集成测试。
-- [ ] 来源准入与正式公开契约升级仍单独跟踪；未通过前 B 组保持 shelved。
+- [x] 将解析候选接入受控 Evidence 写入端口；字段级授权、Observation/Version 绑定和留存约束已落实，未准入来源不产生映射。
+- [x] Evidence / Decision Domain、单一 V1 表集内追加式 Repository、按 system_as_of 还原和 Research 秒级消费校验已完成。
+- [x] MariaDB 真库已覆盖 Migration、Repository、并发决策追加与 PIT 查询；精确 SHA CI 持续执行。
+- [x] 新增来源无关 `AvailabilityDecision Review Use Case`：已授权 Evidence + 审核规则版本 → `verified/conflict/unresolved/revoked`，按 `supersedes` 与排序后的 `considered_evidence_ids` 追加完整决策；`parsed` 未被规则判为 eligible 时只记 `unresolved`，不产生非空 `available_at`。
+- [x] 新增来源准入与证据产出框架：静态资格目录保存官方字段语义、Endpoint 授权、逐版本绑定、声明时区/精度与脱敏样本 hash；无记录即 fail-closed。`QualifyAvailabilityEvidence` 只产出候选，不替代审核；来源绑定审核规则必须按精确 Source/Endpoint/Provider 策略版本判定。
+- [ ] 来源准入与正式公开契约升级单独跟踪；未通过前 B 组保持 fail-closed，不用 P2/P3 替代。
 
 ### 1.16.3 当前执行结论
 
@@ -1098,3 +1098,174 @@ Integration CI Run 43810902921（#85）对提交 `ea79dc5503f36280af2b944d3557fd
 - Run #91 `43813886523` 对提交 `6ac0d43510e1b7e0c0d581f154d43425077e0cb4` 失败：`evidence_authorization_read.go` 调用了 `sameAvailabilityTime`，但 helper 未实际写入文件；这是本轮补丁条件误判（检测到了调用点，误以为 helper 已存在）。
 - 已补充 helper 定义，按 nil/非 nil 一致性、时间点相等和整秒精度比较。
 - Run #91 未进入根模块编译后的测试阶段；修复提交需重新执行完整 CI。
+
+## 1.17 R3-T5 真实来源数据自采结果（2026-11-27）
+
+本节记录项目负责人要求“这些数据你自己去获取一下”后的实际联网核验。采集时间均为 UTC；所有样本只含公开响应与公开文档，不含任何 API Key、Authorization Header、Cookie 或其他凭据。原始文件未写入仓库，仅保留 URL、采集时间、字节数与 SHA-256，避免把来源许可不明的数据直接纳入版本库。
+
+### 1.17.1 已实际取得的公开材料
+
+| 材料 | URL / 端点 | 采集时间 | 字节数 | SHA-256 | 结果 |
+|---|---|---:|---:|---|---|
+| 上证金融数据《公告数据服务说明书》1.0 | `https://www.sseinfo.com/services/data/szjr/ggsjfwnew/c/10642309/files/cfa858a2a2b94f73b330129568844cc6.pdf` | 2026-11-27T04:54:55Z | 234836 | `79f7063a3292834b646c4f88b6999f8c4f0aa3b4792cc6c221f93bc5714c8e43` | HTTP 200，官方产品说明书 |
+| 深圳证券信息有限公司《关于证券信息的声明》 | `https://www.cninfo.com.cn/fwsq/hq/yw.htm` | 2026-11-27T04:54:55Z | 5164 | `67ba06d508d1c22a5271fe7fe2fc91e1ce1a93e414fdbd57b888d63f2c931de7` | 官方授权边界声明 |
+| 上交所公开公告查询（招商银行 600036） | `http://query.sse.com.cn/security/stock/queryCompanyBulletin.do` | 2026-11-27T04:55:24Z | 15696 | `947973f7a84a19411605b81f7f6092dd1b1702c7c9ac605de9a2bdc209010843` | HTTP 200，非空样本 |
+| 深交所公开公告查询（平安银行 000001） | `https://www.szse.cn/api/disc/announcement/annList` | 2026-11-27T04:55:24Z | 1950 | `fd232c8edb52f3852d25950f5ad7851e11ebe2c46e559516d2b5dba1cb58d936` | HTTP 200，非空样本 |
+| 巨潮代码/orgId 查询（600036） | `http://www.cninfo.com.cn/new/information/topSearch/query` | 2026-11-27T04:55:02Z | 149 | `329803493e725dd1cbdfa75555ae5942d76b6c8e471f3990e2f25c7540a78c22` | HTTP 200，返回 `orgId=gssh0600036` |
+| 巨潮公告查询（600036） | `http://www.cninfo.com.cn/new/hisAnnouncement/query` | 2026-11-27T04:55:24Z | 6329 | `ecd135102d8d1b2726c6348835df76fa4b90f0b1cdaf9e1f56765bbce9c30d01` | HTTP 200，非空样本 |
+| 东方财富公告接口（600036） | `https://np-anotice-stock.eastmoney.com/api/security/ann` | 2026-11-27T04:55:02Z | 7137 | `e7b4e2197d52603b87510646f32ed6d9a26013199c2eeb00c0d3c94260d01da4` | HTTP 200，第三方聚合样本，仅作反证 |
+
+### 1.17.2 字段与语义核验
+
+- **上交所公开查询**：样本中 `SSEDATE="2026-10-31"` 是日期，`ADDDATE="2026-10-30 17:54:55"` 是秒级字符串；`SSETime` / `SSETimeStr` / `finish_Time` 均为 null。字段名本身没有官方字段字典支撑；在上交所官网定向检索未取得 `ADDDATE` 的正式定义。非官方通道清单把 `ADDDATE` 称作“发布时间”，但按契约准入 1，非官方文档不能证明“首次公开可获取”。因此 `ADDDATE` 只能登记为 `candidate / semantic_unproven`，不得映射为 `available_at`。
+- **深交所公开查询**：`publishTime="2026-10-24 00:00:00"`，实际只有日期精度，且没有官方字段字典证明其是首次公开可获取时刻。按准入 4 与准入 1 均不合格。
+- **巨潮公开查询**：`announcementTime=1793376000000` 对应 `2026-10-31T00:00:00+08:00`；样本中所有公告仍按日落在北京时间 00:00:00。没有官方字段语义证明，且自动化访问/持久化授权未取得，不合格。
+- **东方财富聚合接口**：`display_time="2026-11-11 17:04:45:754"`、`eiTime="2026-11-11 17:04:10:000"`、`notice_date="2026-11-11 00:00:00"` 同时存在，说明聚合链路包含展示、入库和业务日期等不同口径。它是第三方聚合来源，不能作为发布来源的首次公开可获取证据。
+- **上证信息正式产品**：公开说明书明确“公告数据服务以 API 方式进行提供”“可依据证券代码、发布时间等筛选调用对应数据”，但同一文档明确“具体技术文档参见《公告数据服务技术文档》”。公开材料没有字段级字典，也没有把该“发布时间”定义为“首次向约定市场参与者公开可获取”的准确时刻，因此仍不是合格来源。
+
+### 1.17.3 授权与凭据核验
+
+- 上证信息公告数据服务申请指引要求提交申请，经审批后签订《信披数据服务协议》；公开价目表列示公告文件服务为付费服务。技术文档与凭据未公开发布。
+- 深证信数据服务平台公开说明要求注册、在个人中心取得凭证、申请试用/开通权限，试用次数与频率受限，正式服务为付费模式；OAuth token 有效期为两小时。当前没有合法可用的 client_id / client_secret，也没有合同授权范围。
+- 深圳证券信息有限公司《关于证券信息的声明》明确：深交所市场证券信息包括但不限于公告信息，未经深圳证券交易所授权，任何机构或个人不得复制、传输、转让、使用、许可他人使用和开发金融、信息产品。网页可浏览不等于自动化采集、持久化和跨模块使用已获授权。
+- 因此，Endpoint 授权与凭据无法由助手自行“生成”；伪造凭据、绕过授权或把网页内部接口冒充正式 API 均被禁止。
+
+### 1.17.4 自采结论
+
+| 候选 | 字段语义 | 精度 / 时区 | 授权 | 版本绑定 | 判定 |
+|---|---|---|---|---|---|
+| SSE 公开查询 `ADDDATE` | 官方语义未取得 | 秒 / 本地时间表达未由官方字段字典确认 | 网页内部接口，非正式 API 授权 | 无公告内容版本字段 | `rejected_for_available_at` |
+| SSE InfoNet 正式公告 API | “发布时间”仅见产品级描述，未证明首次公开可获取 | 技术文档未公开 | 申请、审批、签约；无凭据 | 技术文档未公开 | `blocked_external_source` |
+| SZSE 公开查询 `publishTime` | 未证明 | 日级 | 网页内部接口 | 有 annId，但时间不合格 | `rejected_for_available_at` |
+| CNINFO 公开查询 `announcementTime` | 未证明 | 日级 | 非商业浏览不等于自动化持久化授权 | 有 announcementId，但时间不合格 | `rejected_for_available_at` |
+| 东方财富聚合 `display_time` / `eiTime` | 聚合链路时间，不是发布来源公开时刻 | 秒/毫秒 | 第三方聚合来源 | art_code 可绑定但来源语义不合格 | `rejected_for_available_at` |
+
+**最终结论：本轮已自行取得能公开取得的所有关键材料，但没有一条来源通过 NEWS-CTR-001 准入。** 真实来源仍为阻塞状态：缺的是来源字段的官方首次公开可获取语义证明、可审计原始响应样本和逐版本定义，而不是缺一次普通网页查询。T5 不能标记为完成；在材料到位前不注册生产来源、不生成非空 `available_at`。T4 的来源无关部分可继续完成，但生产成功路径仍依赖 T5。
+
+## 1.18 个人非公开项目口径与 B 组测试夹具（2026-11-27）
+
+项目负责人明确补充：**本项目是个人项目，不对外公开，没有外部授权**。据此调整 R3 准入口径：
+
+1. **外部授权/合同/凭据不再是门禁**：`AvailabilitySourceQualification.EndpointAuthorizationRef` 在个人非公开项目中使用“个人用途声明 + 采集方式留痕”的可审计引用，不要求来源 Owner 合同或 API Key。
+2. **事实语义门禁不变**：仍必须证明某字段是“首次公开可获取时间”，并保留字段路径、时区、精度、逐版本绑定与可审计样本；`parsed` 仍不等于 `verified`。
+3. **生产与测试严格分离**：`research_news_mariadb_integration_test.go` 的 B 组成功路径使用显式测试专用 verified Evidence/Decision 夹具，验证真实 Facade → Importer → Research 落库链路；该夹具不注册生产来源，不作为真实 `available_at` 证据。
+4. **门禁结果**：B 组不再使用 `t.Skip`；无 verified 决策时必须 `ErrEvidencePITNotFound`，有测试夹具时必须成功落库且原样保留 `available_at`。生产 B 组仍不因测试夹具而解锁。
+
+## 1.19 cninfo 来源真实值确认记录（2026-11-27，接受披露日降级后）
+
+项目负责人选择接受披露日语义降级（DEC-PLAT-002-073）并要求"先把 cninfo 那套真实值确认下来"。本节记录联网复验与逐字段确认结果，作为后续来源注册（G1）、adapter（G2/G3）与资格目录（G4/G5）的输入。**本节只确认值与语义归属，不声称生产来源准入已解除、不生成生产非空 `available_at`、不把测试夹具当作生产证据。**
+
+### 1.19.1 联网复验证据（只读、单次、无凭据）
+
+本轮对 1.17 节的两个关键端点做独立复验，SHA-256 与 1.17 节记录逐字节一致，证明响应在样本窗口内稳定可复现。所有请求均为公开查询，不带任何 API Key / Authorization / Cookie；原始响应未写入仓库。
+
+| 端点 | 请求参数 | 采集时间(UTC) | 字节数 | SHA-256 | 复验结果 |
+|---|---|---:|---:|---|---|
+| `POST http://www.cninfo.com.cn/new/information/topSearch/query` | `keyWord=600036&maxNum=10` | 2026-11-27T08:28Z | 149 | `329803493e725dd1cbdfa75555ae5942d76b6c8e471f3990e2f25c7540a78c22` | 与 1.17.1 一致；返回 `orgId=gssh0600036`、`zwjc=招商银行` |
+| `POST http://www.cninfo.com.cn/new/hisAnnouncement/query` | `pageNum=1&pageSize=30&column=szse&tabName=fulltext&stock=600036,gssh0600036&seDate=2026-10-01~2026-11-27&isHLtitle=true` | 2026-11-27T08:29Z | 6329 | `ecd135102d8d1b2726c6348835df76fa4b90f0b1cdaf9e1f56765bbce9c30d01` | 与 1.17.1 一致；`totalAnnouncement=9`，样本非空 |
+
+### 1.19.2 字段与时间语义确认
+
+- **`announcementTime`**：JSON `int` 毫秒时间戳。样本值 `1793376000000` → UTC `2026-10-30T16:00:00Z` → 声明时区 `+08:00` 下 `2026-10-31T00:00:00`。时间部分恒为 `00:00:00`，是**披露日编码**（日级精度），不是首次公开精确时刻。
+- **无更精确字段**：同一响应的 `storageTime` 在全部 9 条样本中均为 `null`；字段集中不存在秒级发布时间。因此**日级是该公开端点的时间精度上限**，采用披露日保守边界（而非秒级字段）是当前数据条件下的正确选择。
+- **保守边界换算**：披露日 `2026-10-31` → 声明时区当天最后一秒 `23:59:59 +08:00` → UTC `2026-10-31T15:59:59Z`（整秒）。该值恒不早于真实公开时刻，严格 PIT 不产生前视偏差；代价是精度降为天级（v1 已接受）。
+- **字段路径规范化**：来源侧真实 JSON 路径为 `announcements[].announcementTime`；资格记录与 Evidence 元数据使用稳定标识 `announcements.announcementTime`（不含 `[]`，符合 `validMetadataEvidenceFieldPath`）。数组符号由 adapter 在采集期规范化，此规范化行为须在 `ParserVersion` 对应的实现中固定。
+- **时区声明**：`+08:00`（数值偏移，符合 `parseFixedOffset`；不接受 `Z`）。
+
+### 1.19.3 资格记录字段填充表（v1 provisional）
+
+| 字段 | 确认值 | 类别 | 依据 |
+|---|---|---|---|
+| `QualificationRef` | `availability-qualification-cninfo-disclosure-v1` | 项目内部权威 | Owner 授权 v1；与 `availability_disclosure_boundary_test.go` 一致 |
+| `SourceID` | `cninfo` | 绑定键（须与真实注册一致） | 拟定；见 1.19.5 完整性约束 |
+| `EndpointID` | `cninfo-his-announcement` | 绑定键 | 同上 |
+| `ProviderCode` | `cninfo` | 绑定键 | 同上 |
+| `SourcePolicyVersionID` | `cninfo-source-policy-v1` | 绑定键 | 同上 |
+| `EndpointPolicyVersionID` | `cninfo-endpoint-policy-v1` | 绑定键 | 同上 |
+| `ProviderOutputPolicyRef` | `cninfo-provider-output-policy` | 绑定键 | 同上 |
+| `ProviderOutputPolicyVersionID` | `cninfo-provider-output-policy-v1` | 绑定键 | 同上 |
+| `FieldPath` | `announcements.announcementTime` | 外部实测+规范化 | 1.19.2 |
+| `ParserVersion` | `cninfo-disclosure-date-conservative-v1` | 项目内部权威 | DEC-073 专用解析器；与测试夹具一致 |
+| `ReviewRuleVersion` | `cninfo-disclosure-review-v1` | 项目内部权威 | v1 固定；须与审核规则注册一致 |
+| `DeclaredTimezoneOrOffset` | `+08:00` | 外部实测 | 1.19.2 |
+| `AllowedPrecisions` | `[disclosure_boundary]` | 项目内部权威 | DEC-073；PIT-safe |
+| `OfficialSemanticsRef` | 巨潮公告查询页 + "CSRC 指定法定披露渠道；字段为披露日" | 外部事实引用 | 1.17、DEC-073；**语义是披露日，非首次公开精确时刻** |
+| `DateBoundarySemanticsRef` | `DEC-PLAT-002-073:disclosure-date-end-of-day-v1` | 项目内部权威 | DEC-073 决策 ref；与精度成对 |
+| `EndpointAuthorizationRef` | 个人用途声明 + 采集方式留痕（引用本文件 1.17/1.19 节） | 个人项目口径 | 1.18 节；无外部合同/凭据门禁 |
+| `VersionBindingRef` | 引用本文件 1.19.1 样本（端点+参数+字节+SHA+采集时间） | 外部实测引用 | 逐版本绑定：策略版本 ↔ 样本 SHA |
+| `RawResponseSampleHash` | `ecd135102d8d1b2726c6348835df76fa4b90f0b1cdaf9e1f56765bbce9c30d01` | 外部实测 | 见 1.19.4 语义判定 |
+| `Status` | `qualified` | 项目内部权威 | v1 provisional |
+| `EffectiveAt` | `2026-11-27T00:00:00Z`（拟定，UTC 整秒） | 项目内部权威 | 不早于实测与决策日 |
+
+### 1.19.4 `RawResponseSampleHash` 语义判定（纠正一处误读）
+
+调研中曾提出疑问：`RawResponseSampleHash` 是否必须是"先对响应脱敏、再哈希"的值，从而不能直接填 1.17 节的完整响应 SHA。逐字核对权威定义后，**该疑问不成立**：
+
+- `AvailabilitySourceQualification` 结构体注释明确："It contains no raw payload and no sample value."——主语是**资格记录本身**，含义是资格记录只保存哈希、不保存原始 payload 或样本值。**哈希即脱敏机制**，而非"先脱敏再哈希"。
+- 1.17 节开头印证："原始文件未写入仓库，仅保留 URL、采集时间、字节数与 SHA-256，避免把来源许可不明的数据直接纳入版本库。"
+- 代码 `Validate()` 仅要求该字段为 64 位小写 SHA-256 hex（`availability_source_qualification.go:134-137`），无其他规范化约束。
+
+因此 **`ecd135102d…`（完整原始响应 SHA-256）是 `RawResponseSampleHash` 的正确填法**。需注明：该哈希绑定的是"1.19.1 所列参数与采集时点的那一份响应样本"（证明字段语义与版本绑定），不是"所有未来响应的哈希"；`seDate` 为窗口参数，窗口变化时须以新样本 + 新资格记录 supersede，不得复用旧哈希冒充新样本。
+
+### 1.19.5 绑定键完整性约束与剩余缺口（为何现在仍不注册生产来源）
+
+资格记录 8 维键中的 7 个内部标识（1.19.3 标注"绑定键"的行）必须与真实的 Source/Endpoint/Provider 策略版本注册**逐字一致**，否则 `availabilitySourceBindingMatches` 不成立、`QualifyAvailabilityEvidence` 返回 `ErrAvailabilitySourceQualificationNotFound`。当前：
+
+- **G1 来源注册缺失**：生产未装配 Feed Stage（`news_feed_stage.go:40-43`，`NEWS_FEED_SOURCES_JSON` 未设置），1.19.3 的绑定键标识尚无对应注册。凭空把它们写进资格目录会造成"有资格、无来源"的断裂绑定，等同伪造证据，故本轮不注册。
+- **G2 架构缺口（已定位，非猜测）**：`domain.AccessMethod` 早已预留 `AccessOfficialAPI`（`policy.go:24`），但 `feed_sources.go:151` 与 `CollectSource`（`collect_source.go:165-167`）只接受 `rss`/`licensed_feed`，且采集只走 RSS/Atom 解析（`parser/feed.go`）。cninfo 是 JSON POST 查询接口，需要新增一套 `official_api` 的 JSON 采集/解析路径，而非仅加一条配置。
+- **G3-G5 落库编排缺失**：`QualifyAvailabilityEvidence` → `RecordAvailabilityEvidence` → `ReviewAvailabilityDecision` 三段生产未串联，审核规则未注入绑定解析器（`availability_decision_review.go:245-267` fail-closed）。
+
+**下一步（按依赖顺序）**：先落地 G2 的 `official_api` JSON 采集路径与 G1 的真实 Source/Endpoint/Provider 策略注册（生成与 1.19.3 一致的绑定键），再以本节确认值建立资格目录条目并串通 G3-G5，最后以 B 组真库门禁验收生产 `available_at`。在此之前 NEWS-BLK-07 与 RSC-002 保持 SHELVED，生产 `available_at` 继续为 null。
+
+## 1.20 G1 真实策略注册与资格目录落地（2026-11-27）
+
+G2 已落地 `official_api` JSON 采集路径；本组补齐 G1，使 1.19.3 的七个内部绑定键在启动配置、运行目录和当前策略指针中都有唯一对应，不留下“有资格、无来源”的断裂绑定。
+
+- **真实 Source/Endpoint 注册**：`NEWS_FEED_SOURCES_JSON` 提供 cninfo 条目，逐字使用 `cninfo` / `cninfo-his-announcement` / `cninfo-source-policy-v1` / `cninfo-endpoint-policy-v1`；固定 POST 参数为 1.19.1 实测值，URL allowlist 仅 `http://www.cninfo.com.cn:80`。Source/Endpoint 策略同时授权 `official_api`、`internal_personal_research`、`abstract/metadata`、`transient/persistent_excerpt/persistent_metadata` 与字段路径 `announcements.announcementTime`。
+- **Provider 输出策略注册**：新增 `NEWS_PROVIDER_OUTPUT_POLICIES_JSON`，键为 `cninfo` / `cninfo-provider-output-policy` / `cninfo-provider-output-policy-v1`。Direct-source ingestion 现在从注册读取 Provider 绑定，解析可信目录后写入 Observation 的 Provider 身份与策略版本，并在同一事务内锁定 Provider ∩ Source ∩ Endpoint 当前策略；无 Provider 绑定的 RSS/Licensed 路径行为不变。
+- **资格目录**：新增 `NEWS_AVAILABILITY_QUALIFICATIONS_JSON`，使用 `availability-qualification-cninfo-disclosure-v1`、`announcements.announcementTime`、`+08:00`、`[disclosure_boundary]`、`DEC-PLAT-002-073:disclosure-date-end-of-day-v1`、1.19.1 完整响应 SHA `ecd135102d…` 与 `2026-11-27T00:00:00Z` 生效。资格记录只保存哈希，不保存原始响应。
+- **绑定闭环校验**：配置加载阶段拒绝资格记录找不到精确 Source/Endpoint/Provider 绑定或字段路径未获三方授权；Server 组合根再次校验注册、Provider 目录与资格目录，并在数据库中的 Source/Endpoint/Provider 三个当前策略指针全部发布后才允许 Run 执行。`seDate` 窗口与样本哈希绑定，窗口变化必须重新采样并用新资格记录 supersede。
+- **状态边界**：本组只完成策略注册、当前策略发布与资格目录；没有创建 Evidence/Decision，没有把 `parsed` 升级为 `verified`，没有生成生产 `available_at`。G3-G5 的 Qualify→Record→Review 编排、B 组真库门禁仍未完成；NEWS-BLK-07/RSC-002 保持 SHELVED，生产 `available_at` 继续为 null。
+- **CI**：代码提交 `868196b74bd7d45e49e3b26f30e89183fba76df3` 的 15 个 check run 全部 `completed/success`；这不改变上述状态边界。
+
+## 1.21 G3 Qualify 生产调用链（2026-11-27）
+
+G3 只补 `Collect/Ingest → Qualify`，不创建 Evidence/Decision，不生成生产 `available_at`。
+
+- **真实响应 provenance**：`CollectSourceResult` 新增 `ResponseHash`（成功响应原始字节的 SHA-256）和 `EvidenceRef`（`response-snapshot:<source>/<endpoint>@<hash>` 内部定位符）。二者进入采集封印，调用方修改后封印校验失败；`EvidenceRef` 不含 URL、凭据或敏感 query，且不声称原始响应已持久化。
+- **七键绑定传递**：新增 `QualifyCollectedAvailability` 用例，从 `SourceEndpointRegistration` 读取 Source/Endpoint/Provider 三组身份与策略版本，组成 `AvailabilityEvidenceSourceBinding`；字段路径只能来自启动资格目录，不接受调用方运行时注入。
+- **结果边界**：对每条 `Candidate.PublishedAtRaw` 调用既有 `QualifyAvailabilityEvidence.Execute`，输出 `QualifiedCollectedAvailability`（EntryIndex、SourceItemID、七键绑定、未可信候选、ParserVersion/ReviewRuleVersion、provenance）。该结果保留在 `FeedCollectionResult.QualifiedAvailability` 的内存字段，不进入冻结的 Stage payload/schema。cninfo 的 `1793376000000` 经 DEC-073 边界解析得到 `2026-10-31T15:59:59Z`，`Precision=disclosure_boundary`，仍为候选而非 verified。
+- **生产装配**：News Stage adapter 在 ingest 前调用 qualifier；资格失败时该来源标记 `availability_qualification_failed` 并跳过 ingest，避免未资格化数据进入正式链。Server 组合根把 G1 已构造但此前闲置的资格目录接入 qualifier。RSS/Licensed 无资格目录条目时按既有路径运行。
+- **TDD 与变异**：新增 8 项针对性测试。六处变异均有效失败并恢复：响应哈希未写入、Provider 策略版本被丢弃、采集封印校验被移除、Stage qualifier 调用被移除、字段路径来源被清空、披露日边界解析被关闭。全仓 `go test ./... -count=1`、`go vet ./...`、`gofmt -l`、`git diff --check` 通过。
+- **状态边界**：`EvidenceRef` 仅是本次执行的内部响应快照定位符；原始响应持久化、Evidence 落库与 Review 决策仍属 G4/G5，且需在写入前确认留存授权与可复核性。生产 `available_at` 继续为 null，NEWS-BLK-07/RSC-002 保持 SHELVED。
+- **CI**：提交 `5b6f68b53bb2b01b2dead93c5c29431f146ae352` 的 15 个 check run 全部 `completed/success`；这不改变上述状态边界。
+
+## 1.22 G4 Record：候选证据落库边界（2026-11-27）
+
+G4 只把 G3 未可信候选按真实绑定与当前策略写入 `AvailabilityEvidence`；不创建 Decision、不把 `parsed` 升级为 `verified`、不生成生产 `available_at`。
+
+- **真实版本绑定**：`IngestCollectedSource.ExecuteWithVersions` 返回同一身份事务内持久化的 Observation 与 NewsItemVersion。G4 不按 fingerprint 重建 Version，也不用内容变化前的旧版本代替本次 Observation。
+- **精确Entry绑定**：`RecordCollectedAvailability` 以 G3 的 `EntryIndex` 对应该次入库结果，并逐项复核 Source/Endpoint/Provider 七键、SourceItemID、NewsID 与 ObservedAt；任一错配即 fail-closed。
+- **字段级授权与留存**：复用 `RecordAvailabilityEvidence` 的事务内当前策略锁；`ContentMetadata + StoragePersistentMetadata + FieldPath` 必须同时通过 Source/Endpoint/Provider 三方交集，`retention_until` 取交集上限与父 Observation 的较早者。
+- **确定性幂等**：Evidence ID 由 VersionID、ObservationID、FieldPath、原始值、时区、精度、候选时刻、ParserVersion 与 provenance 派生，不由调用方自报；同一语义重放收敛到同一 ID。Storage 在写入前按 ID 锁定并比较语义字段，相同则幂等返回，不同则冲突失败。
+- **结果边界**：Stage 在 ingest 成功后调用 recorder；记录失败将该 Source 标为 `availability_evidence_record_failed`。冻结 Stage payload/schema 字节不变，`QualifiedAvailability` 仍只存在于进程内。
+- **TDD 与变异**：新增针对性测试覆盖真实版本绑定、错配拒绝、任意 EvidenceID 拒绝、重放幂等、Stage 记录失败与组合根装配；五处变异均有效失败并恢复。全仓 `go test ./... -count=1`、`go vet ./...`、`gofmt -l`、`git diff --check` 通过。
+- **状态边界**：G4 只落 `parsed` 候选证据。G5 Review 仍必须注入 source-bound 规则与仓储绑定解析器，B 组真库门禁仍未完成；生产 `available_at` 继续为 null，NEWS-BLK-07/RSC-002 保持 SHELVED。
+- **CI 状态（回填）**：提交 `d5275d454235c0b38d833037a9c6d791eb7e988b` 的 13 个 check run 全部 `completed/success`；这不改变上述状态边界。
+
+## 1.23 G5 Review：生产审核调用链（2026-11-27）
+
+G5 把 G4 写入的 `parsed` Evidence 接到既有 `ReviewAvailabilityDecision`，并为该用例注入 source-bound 规则与持久化绑定解析器；不绕过资格判定，不把 `parsed` 直接升格为 `verified`，不在 Stage 输出中新增字段，也不直接写 `news_item_versions.available_at`。
+
+- **审核边界**：新增 `ReviewCollectedAvailability`，只接收同一次 Feed 执行中 G4 recorder 返回的 Evidence，按精确 `VersionID` 分组，每组形成一条 append-only 决策链；`ReviewRuleVersion` 只来自启动资格目录，调用方不能指定。
+- **fail-closed 判定**：`SourceQualifiedAvailabilityReviewRule` + Repository `ResolveAvailabilityEvidenceSourceBinding` 在组合根注入；规则版本、字段路径、parser 版本、时区、精度、证据溯源与七键绑定全部一致才可能 `verified`，任一不一致即 `ineligible`/`conflict`/`unresolved`/`revoked`。解析不到绑定时用例直接拒绝，不退化成通用审核。
+- **组合根门禁**：`newsAvailabilityReviewRuleVersion` 从资格目录解析唯一审核规则版本；多版本、空值或非法值一律 fail-closed，不用硬编码版本替代真实资格声明。
+- **Stage 编排**：recorder 成功后才调用 reviewer，失败标记 `availability_decision_review_failed` 并跳过该 source 的内存候选。同时修复一处被本组测试暴露的既有契约冲突：availability 后处理（record/review）失败时 source 已标 `failed` 却仍携带 ingest 阶段的 NewsIDs/IngestedCount，违反冻结 payload schema；现在统一回退该 source 的 ingest 投影，重试幂等仍由 idempotency prefix 保证。
+- **状态边界**：G5 打通 Qualify→Record→Review 的生产代码链，但不等于真实运行验收完成。仍缺真实 Feed Run + B 组 MariaDB 门禁证据；不因代码链完成就声称生产 `available_at` 已非空，也不把测试夹具或 stub 当作生产证据。NEWS-BLK-07/RSC-002 保持 SHELVED 直至 B 组门禁通过。
+
+## 1.24 B 组真库门禁结果（2026-11-27）
+
+- `TestNewsAvailabilityProductionChainMariaDBIntegration` 在真实 MariaDB 上以生产 use case 串通 Collect → Qualify → Ingest → Record → Review，断言 `verified` Decision、绑定 `disclosure_boundary` 的 `parsed` Evidence 与严格 PIT 读出的 `2026-10-31T15:59:59Z` 一致。
+- 门禁首次失败暴露真实缺陷：News Storage 以 `time.Time.Equal` 精确比较 `DATETIME(6)` 微秒列读回值与真实 Feed 链的纳秒时间，导致 Evidence 在插入前被误判身份不匹配；已按微秒归一化修复并补单元测试/变异验证。
+- 修复提交 `235eedcce8cba50b32e0e2e2412f23d624339a46` 的 13 个 check run 全部 success，News MariaDB Job 显式 grep 新增用例 `--- PASS`，确认未被 SKIP。
+- 边界：测试资格与响应快照为测试专用，证明的是 G1-G5 代码链与持久化/PIT 语义，不构成生产来源准入声明；生产 `available_at` 非空结果仍以项目负责人真实 Feed Run 验收为准。

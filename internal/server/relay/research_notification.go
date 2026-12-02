@@ -10,8 +10,7 @@ import (
 	"sync"
 	"time"
 
-	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
-	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 )
 
@@ -217,12 +216,5 @@ func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchapp.Not
 }
 
 func isPermanentEventError(err error) bool {
-	return errors.Is(err, notificationschema.ErrUnknownSchema) ||
-		errors.Is(err, notificationschema.ErrSourceModuleMismatch) ||
-		errors.Is(err, notificationschema.ErrSchemaValidation) ||
-		errors.Is(err, notificationschema.ErrInvalidEventJSON) ||
-		errors.Is(err, notificationschema.ErrEventResourceLimitExceeded) ||
-		errors.Is(err, notificationdomain.ErrInvalidPayloadFingerprint) ||
-		errors.Is(err, notificationdomain.ErrPayloadFingerprintMismatch) ||
-		errors.Is(err, notificationdomain.ErrInboxIdempotencyConflict)
+	return notificationerrors.IsPermanentEventError(err)
 }

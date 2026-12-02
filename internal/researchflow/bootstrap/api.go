@@ -1,0 +1,66 @@
+// Package bootstrap 的公开 API 层：把跨模块消费者需要的端口类型与错误哨兵
+// 以 alias 方式暴露，避免 Server 直接 import Researchflow 内部 application/domain 包。
+// 所有定义仍由内部包维护，本文件不复制任何权威类型或错误值，errors.Is 语义不变。
+package bootstrap
+
+import (
+	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
+)
+
+// 跨模块消费的端口类型别名。
+type (
+	RequestIdentity              = application.RequestIdentity
+	DatabaseClock                = application.DatabaseClock
+	IDGenerator                  = application.IDGenerator
+	StageExecutor                = application.StageExecutor
+	StageExecutionRequest        = application.StageExecutionRequest
+	StageExecutionResult         = application.StageExecutionResult
+	ResourcePolicyResolver       = application.ResourcePolicyResolver
+	StageOutputExpectation       = application.StageOutputExpectation
+	StageOutputResource          = application.StageOutputResource
+	StageOutputAssociationReader = application.StageOutputAssociationReader
+
+	CancelRunService = application.CancelRunService
+	CreateRunService = application.CreateRunService
+	GetRunService    = application.GetRunService
+
+	OutboxMessage          = application.OutboxMessage
+	OutboxStore            = application.OutboxStore
+	OutboxPublisher        = application.OutboxPublisher
+	OutboxDispatcher       = application.OutboxDispatcher
+	OutboxDispatcherConfig = application.OutboxDispatcherConfig
+	OutboxDispatchResult   = application.OutboxDispatchResult
+
+	CreateRunCommand = application.CreateRunCommand
+	CreateRunResult  = application.CreateRunResult
+	CancelRunResult  = application.CancelRunResult
+	RunReadModel     = application.RunReadModel
+	RunSnapshot      = application.RunSnapshot
+	StageSnapshot    = application.StageSnapshot
+
+	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
+	StageOutputRegistryResolver = application.StageOutputRegistryResolver
+)
+
+// 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
+var (
+	ErrUnauthenticated            = application.ErrUnauthenticated
+	ErrRunAccessDenied            = application.ErrRunAccessDenied
+	ErrIdempotencyConflict        = application.ErrIdempotencyConflict
+	ErrRunVersionConflict         = application.ErrRunVersionConflict
+	ErrRunCancellationDenied      = application.ErrRunCancellationDenied
+	ErrRunAlreadyTerminal         = application.ErrRunAlreadyTerminal
+	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
+	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
+	ErrInvalidCommand             = domain.ErrInvalidCommand
+)
+
+// NewOutboxDispatcher 从公开 bootstrap 暴露 Outbox Dispatcher 构造入口。
+func NewOutboxDispatcher(
+	store OutboxStore,
+	publisher OutboxPublisher,
+	config OutboxDispatcherConfig,
+) (*OutboxDispatcher, error) {
+	return application.NewOutboxDispatcher(store, publisher, config)
+}

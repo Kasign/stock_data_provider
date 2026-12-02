@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -17,6 +18,7 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -65,14 +67,18 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	defer httpClient.CloseIdleConnections()
 
 	shared := &serverresources.Resources{DB: db, HTTPClient: httpClient}
+	newsRepository, err := newsstorage.NewMySQLRepository(db)
+	if err != nil {
+		t.Fatalf("创建 News Repository 失败: %v", err)
+	}
 	capacity := serverconfig.ResearchflowCapacity{
 		Configured: true, MaxQueuedRuns: 5, MaxWorkers: 1,
 	}
-	owner, err := newResearchflowOwnerComposition(shared, newsCfg, capacity, 90*time.Second)
+	owner, err := newResearchflowOwnerComposition(ctx, shared, newsRepository, newsCfg, capacity, 90*time.Second, nil)
 	if err != nil {
 		t.Fatalf("创建 Server 生产 Researchflow Owner 组合失败: %v", err)
 	}
-	providerCodes, err := owner.newsStage.providerCodes()
+	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.newsStage)
 	if err != nil {
 		t.Fatalf("读取生产 Provider inventory 失败: %v", err)
 	}
@@ -94,10 +100,10 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	if query == "" {
 		query = "A股上市公司公告"
 	}
-	created, err := owner.createRun.CreateRun(principalCtx, researchflowdomain.CreateRunCommand{
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("tavily-live-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    newsSearchWorkflowTemplateRef, TemplateVersion: newsSearchWorkflowTemplateVersion,
+		TemplateRef:    researchflowbootstrap.NewsSearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.NewsSearchWorkflowTemplateVersion,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 	})
@@ -105,7 +111,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 		t.Fatalf("通过内部 Owner Session CreateRun 创建真实 Tavily Run 失败: %v", err)
 	}
 
-	runtimeComponent, err := newResearchflowRuntimeComponent(owner.execution, capacity, 1)
+	runtimeComponent, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, nil)
 	if err != nil {
 		t.Fatalf("创建 Server Researchflow Runtime 失败: %v", err)
 	}
@@ -123,11 +129,11 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	startedAt := time.Now()
 	var loaded researchflowapplication.CreateRunResult
 	for {
-		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.Ref)
+		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("读取真实 Tavily Researchflow Run 失败: %v", err)
 		}
-		if loaded.Run.Status.Terminal() {
+		if loaded.Run.Status == string(researchflowdomain.RunSucceeded) || loaded.Run.Status == string(researchflowdomain.RunPartial) || loaded.Run.Status == string(researchflowdomain.RunFailed) || loaded.Run.Status == string(researchflowdomain.RunCancelled) {
 			break
 		}
 		select {
@@ -136,32 +142,33 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	if loaded.Run.Status != researchflowdomain.RunSucceeded || loaded.Run.ResultSummaryRef == nil ||
-		loaded.Run.ResultSummary == nil || len(loaded.Stages) != 1 {
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) || loaded.Run.ResultSummaryRef == nil ||
+		loaded.ResultSummary == nil || len(loaded.Stages) != 1 {
 		t.Fatalf("真实 Tavily Run 未成功完成或 ResultSummary 不完整: status=%s summary_ref_present=%t summary_present=%t stages=%d",
-			loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.Run.ResultSummary != nil, len(loaded.Stages))
+			loaded.Run.Status, loaded.Run.ResultSummaryRef != nil, loaded.ResultSummary != nil, len(loaded.Stages))
 	}
 
 	stage := loaded.Stages[0]
-	if stage.Code != newsstage.SearchCandidatesStageCode || stage.Status != researchflowdomain.StageSucceeded ||
-		stage.AttemptNo != 1 || stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
+	if stage.StageCode != newsstage.SearchCandidatesStageCode || stage.Status != string(researchflowdomain.StageSucceeded) ||
+		stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 		len(stage.DiagnosticRefs) != 0 || len(stage.ReasonCodes) != 0 {
-		t.Fatalf("真实 Tavily Stage 状态、Attempt 或诊断引用不符合预期: code=%s status=%s attempts=%d output=%t quality=%t diagnostics=%d reasons=%v",
-			stage.Code, stage.Status, stage.AttemptNo, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
+		t.Fatalf("真实 Tavily Stage 状态或诊断引用不符合预期: code=%s status=%s output=%t quality=%t diagnostics=%d reasons=%v",
+			stage.StageCode, stage.Status, stage.OutputRef != nil, stage.QualitySummaryRef != nil,
 			len(stage.DiagnosticRefs), stage.ReasonCodes)
 	}
 
-	payloadResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.OutputRef)
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	payloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 	if err != nil {
 		t.Fatalf("读取真实 Tavily Stage Payload 失败: %v", err)
 	}
-	qualityResource, err := owner.execution.runRepository.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
+	qualityResource, err := stageOutputResources.GetStageOutputResource(ctx, *stage.QualitySummaryRef)
 	if err != nil {
 		t.Fatalf("读取真实 Tavily Stage QualitySummary 失败: %v", err)
 	}
 	if payloadResource.Kind != "payload" || qualityResource.Kind != "quality_summary" ||
-		payloadResource.RunRef != created.Run.Ref || qualityResource.RunRef != created.Run.Ref ||
-		payloadResource.StageRef != stage.Ref || qualityResource.StageRef != stage.Ref ||
+		payloadResource.RunRef != created.Run.RunRef || qualityResource.RunRef != created.Run.RunRef ||
+		payloadResource.StageRef != stage.StageRef || qualityResource.StageRef != stage.StageRef ||
 		payloadResource.AttemptRef != qualityResource.AttemptRef {
 		t.Fatalf("真实 Tavily Stage Output 资源关联不一致: payload_kind=%s quality_kind=%s", payloadResource.Kind, qualityResource.Kind)
 	}
@@ -199,18 +206,18 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	var attemptCount, outboxCount, summaryCount int
 	var attemptStatus string
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*), MAX(status) FROM researchflow_attempts WHERE run_ref = ? AND stage_ref = ?",
-		created.Run.Ref, stage.Ref).Scan(&attemptCount, &attemptStatus); err != nil {
+		created.Run.RunRef, stage.StageRef).Scan(&attemptCount, &attemptStatus); err != nil {
 		t.Fatalf("查询真实 Tavily Attempt 持久化状态失败: %v", err)
 	}
 	if attemptCount != 1 || attemptStatus != string(researchflowdomain.AttemptSucceeded) {
 		t.Fatalf("真实 Tavily Attempt 持久化状态不正确: count=%d status=%s", attemptCount, attemptStatus)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ? AND event_type = 'researchflow.run.terminal'",
-		created.Run.Ref).Scan(&outboxCount); err != nil {
+		created.Run.RunRef).Scan(&outboxCount); err != nil {
 		t.Fatalf("查询真实 Tavily 终态 Outbox 失败: %v", err)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE result_summary_ref = ? AND run_ref = ?",
-		*loaded.Run.ResultSummaryRef, created.Run.Ref).Scan(&summaryCount); err != nil {
+		*loaded.Run.ResultSummaryRef, created.Run.RunRef).Scan(&summaryCount); err != nil {
 		t.Fatalf("查询真实 Tavily ResultSummary 持久化失败: %v", err)
 	}
 	if outboxCount != 1 || summaryCount != 1 {

@@ -94,20 +94,52 @@ func TestGetResultReturnsValidatedAuthorizedEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := usecase.Execute(context.Background(), reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
 	if got.ResultID != reader.value.Record.Manifest.ResultID || got.AuthorizationRef != reader.value.AuthorizationRef.AuthorizationRef || got.ResultType != "risk" {
 		t.Fatalf("unexpected envelope: %+v", got)
 	}
-	if len(auditor.events) != 1 || auditor.events[0].Decision != "allowed" || auditor.events[0].ReasonCode != "result_released" {
-		t.Fatalf("successful result access was not audited: %+v", auditor.events)
+	if len(auditor.events) != 1 || auditor.events[0].RunRef != "run:researchflow:001" ||
+		auditor.events[0].Decision != "allowed" || auditor.events[0].ReasonCode != "result_released" ||
+		auditor.events[0].ContentLevel != quantContentLevel ||
+		auditor.events[0].AuthorizationRef != reader.value.AuthorizationRef.AuthorizationRef ||
+		auditor.events[0].PolicySnapshotRef != reader.value.PolicySnapshot.SnapshotRef ||
+		auditor.events[0].DecisionFingerprint != reader.value.AuthorizationRef.DecisionFingerprint ||
+		!json.Valid(auditor.events[0].AuthorizationSnapshotJSON) ||
+		!json.Valid(auditor.events[0].PolicySnapshotJSON) {
+		t.Fatalf("successful result access audit lacks authorization evidence: %+v", auditor.events)
 	}
-	if reader.calls != 1 || reader.request.SubjectRef != "service:researchflow" ||
+	if reader.calls != 1 || reader.request.RunRef != "run:researchflow:001" || reader.request.SubjectRef != "service:researchflow" ||
 		reader.request.ResourceRef != got.ResultID || reader.request.PurposeCode != quantPurposeCode ||
 		reader.request.ContentLevel != quantContentLevel || !reader.request.At.Equal(now) {
 		t.Fatalf("authorization read request mismatch: %+v", reader.request)
+	}
+}
+
+func TestGetResultRejectsNonResearchflowPrincipalBeforeReading(t *testing.T) {
+	now := time.Date(2026, 11, 9, 2, 0, 0, 0, time.UTC)
+	value := getResultFixture(t, now)
+	reader := &fixedReader{value: value}
+	auditor := &fixedAuditor{}
+	usecase, err := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:other"}}, auditor, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", value.Record.Manifest.ResultID)
+	if !errors.Is(err, ErrResultUnavailable) || got.ResultID != "" || got.Payload != nil {
+		t.Fatalf("non-Researchflow principal must not receive a result: got=%+v err=%v", got, err)
+	}
+	if reader.calls != 0 {
+		t.Fatalf("authorized reader called for non-Researchflow principal: %d", reader.calls)
+	}
+	if len(auditor.events) != 1 || auditor.events[0].Decision != "denied" ||
+		auditor.events[0].ReasonCode != "principal_not_authorized" ||
+		auditor.events[0].SubjectRef != "service:other" ||
+		auditor.events[0].ResourceRef != value.Record.Manifest.ResultID {
+		t.Fatalf("principal denial audit mismatch: %+v", auditor.events)
 	}
 }
 
@@ -123,6 +155,21 @@ func TestGetResultFailsClosedForInvalidAuthorization(t *testing.T) {
 		{"denied", func(v *AuthorizedRecord) { v.AuthorizationRef.Decision = "denied" }},
 		{"policy snapshot mismatch", func(v *AuthorizedRecord) { v.PolicySnapshot.SnapshotRef = "policy-snapshot:other" }},
 		{"empty policy snapshot", func(v *AuthorizedRecord) { v.PolicySnapshot.Policies = []PolicyVersion{} }},
+		{"wrong quant policy identity with valid fingerprint", func(v *AuthorizedRecord) {
+			v.PolicySnapshot.Policies = []PolicyVersion{{PolicyType: "other_access", PolicyRef: "other-resource", PolicyVersion: "1.0.0"}}
+			refJSON, err := json.Marshal(v.AuthorizationRef)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshotJSON, err := json.Marshal(v.PolicySnapshot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v.AuthorizationRef.DecisionFingerprint, err = platformauthorization.Fingerprint(refJSON, snapshotJSON)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"duplicate policy tuple", func(v *AuthorizedRecord) {
 			v.PolicySnapshot.Policies = append(v.PolicySnapshot.Policies, v.PolicySnapshot.Policies[0])
 		}},
@@ -147,7 +194,7 @@ func TestGetResultFailsClosedForInvalidAuthorization(t *testing.T) {
 			reader := &fixedReader{value: value}
 			auditor := &fixedAuditor{}
 			usecase, _ := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, auditor, func() time.Time { return now })
-			got, err := usecase.Execute(context.Background(), value.Record.Manifest.ResultID)
+			got, err := usecase.Execute(context.Background(), "run:researchflow:001", value.Record.Manifest.ResultID)
 			if !errors.Is(err, ErrInvalidAuthorization) || got.ResultID != "" || got.Payload != nil || len(auditor.events) != 1 || auditor.events[0].Decision != "denied" {
 				t.Fatalf("expected fail-closed authorization error, got=%+v err=%v", got, err)
 			}
@@ -162,7 +209,7 @@ func TestGetResultRejectsTamperedRecord(t *testing.T) {
 	reader := &fixedReader{value: value}
 	auditor := &fixedAuditor{}
 	usecase, _ := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, auditor, func() time.Time { return now })
-	got, err := usecase.Execute(context.Background(), value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", value.Record.Manifest.ResultID)
 	if !errors.Is(err, ErrInvalidStoredRecord) || got.ResultID != "" || len(auditor.events) != 1 || auditor.events[0].Decision != "unknown" {
 		t.Fatalf("tampered record should not escape: %+v %v", got, err)
 	}
@@ -182,7 +229,7 @@ func TestGetResultStopsWhenPrincipalResolutionCancelsContext(t *testing.T) {
 		t.Fatalf("NewGetResult() error = %v", err)
 	}
 
-	got, err := usecase.Execute(ctx, reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(ctx, "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, context.Canceled) || got.ResultID != "" {
 		t.Fatalf("Execute() = (%+v, %v), want empty envelope and context.Canceled", got, err)
 	}
@@ -212,7 +259,7 @@ func TestGetResultStopsWhenClockCancelsContext(t *testing.T) {
 		t.Fatalf("NewGetResult() error = %v", err)
 	}
 
-	got, err := usecase.Execute(ctx, reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(ctx, "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, context.Canceled) || got.ResultID != "" {
 		t.Fatalf("Execute() = (%+v, %v), want empty envelope and context.Canceled", got, err)
 	}
@@ -229,7 +276,7 @@ func TestGetResultRejectsInvalidRequestAndDoesNotCallReader(t *testing.T) {
 	reader := &fixedReader{value: getResultFixture(t, now)}
 	usecase, _ := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, &fixedAuditor{}, func() time.Time { return now })
 	for _, id := range []string{"", "result-1", "quant_result:sha256:ABC"} {
-		if got, err := usecase.Execute(context.Background(), id); !errors.Is(err, ErrInvalidGetResultRequest) || got.ResultID != "" {
+		if got, err := usecase.Execute(context.Background(), "run:researchflow:001", id); !errors.Is(err, ErrInvalidGetResultRequest) || got.ResultID != "" {
 			t.Fatalf("invalid result id accepted: %q", id)
 		}
 	}
@@ -238,12 +285,31 @@ func TestGetResultRejectsInvalidRequestAndDoesNotCallReader(t *testing.T) {
 	}
 }
 
+func TestGetResultRejectsMissingRunScopeBeforeReader(t *testing.T) {
+	now := time.Date(2026, 11, 9, 2, 0, 0, 0, time.UTC)
+	reader := &fixedReader{value: getResultFixture(t, now)}
+	auditor := &fixedAuditor{}
+	usecase, err := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, auditor, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, runRef := range []string{"", " ", " run:researchflow:001"} {
+		got, executeErr := usecase.Execute(context.Background(), runRef, reader.value.Record.Manifest.ResultID)
+		if !errors.Is(executeErr, ErrInvalidGetResultRequest) || got.ResultID != "" {
+			t.Fatalf("untrusted/missing RunRef %q accepted: envelope=%+v err=%v", runRef, got, executeErr)
+		}
+	}
+	if reader.calls != 0 || len(auditor.events) != 0 {
+		t.Fatalf("reader/auditor called without a valid RunRef: reads=%d audits=%d", reader.calls, len(auditor.events))
+	}
+}
+
 func TestGetResultRejectsReaderFailureAndNonUTCClock(t *testing.T) {
 	now := time.Date(2026, 11, 9, 2, 0, 0, 0, time.UTC)
 	reader := &fixedReader{value: getResultFixture(t, now), err: errors.New("policy service unavailable")}
 	auditor := &fixedAuditor{}
 	usecase, _ := NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, auditor, func() time.Time { return now })
-	got, err := usecase.Execute(context.Background(), reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, ErrResultUnavailable) || got.ResultID != "" || len(auditor.events) != 1 || auditor.events[0].Decision != "unknown" {
 		t.Fatalf("reader failure leaked result: %+v %v", got, err)
 	}
@@ -251,7 +317,7 @@ func TestGetResultRejectsReaderFailureAndNonUTCClock(t *testing.T) {
 	usecase, _ = NewGetResult(reader, fixedPrincipal{principal: Principal{SubjectRef: "service:researchflow"}}, auditor, func() time.Time {
 		return now.In(time.FixedZone("UTC+8", 8*60*60))
 	})
-	got, err = usecase.Execute(context.Background(), reader.value.Record.Manifest.ResultID)
+	got, err = usecase.Execute(context.Background(), "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, ErrResultUnavailable) || got.ResultID != "" {
 		t.Fatalf("non-UTC trusted clock accepted: %+v %v", got, err)
 	}
@@ -270,9 +336,12 @@ func TestValidateAuthorizationMatchesFrozenQuantGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := ReadRequest{
-		SubjectRef: golden.AuthorizationRef.SubjectRef, ResourceRef: golden.AuthorizationRef.ResourceRef,
-		PurposeCode: quantPurposeCode, ContentLevel: quantContentLevel,
-		At: time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC),
+		RunRef:       "run:researchflow:001",
+		SubjectRef:   golden.AuthorizationRef.SubjectRef,
+		ResourceRef:  golden.AuthorizationRef.ResourceRef,
+		PurposeCode:  quantPurposeCode,
+		ContentLevel: quantContentLevel,
+		At:           time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC),
 	}
 	if err := validateAuthorization(golden.AuthorizationRef, golden.PolicySnapshot, request); err != nil {
 		t.Fatalf("frozen GOV-CTR-006 Quant Golden rejected: %v", err)
@@ -290,7 +359,7 @@ func TestGetResultReturnsCanceledWhenAuditCancelsContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := usecase.Execute(ctx, reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(ctx, "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, context.Canceled) || got.ResultID != "" || got.Payload != nil {
 		t.Fatalf("Execute() = (%+v, %v), want empty envelope and context.Canceled", got, err)
 	}
@@ -307,7 +376,7 @@ func TestGetResultAuditFailurePreventsEnvelopeRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := usecase.Execute(context.Background(), reader.value.Record.Manifest.ResultID)
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", reader.value.Record.Manifest.ResultID)
 	if !errors.Is(err, ErrAuditUnavailable) || got.ResultID != "" || got.Payload != nil {
 		t.Fatalf("audit failure must fail closed: envelope=%+v err=%v", got, err)
 	}
@@ -324,12 +393,14 @@ func TestGetResultReaderDenialIsAuditedAsDenied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := usecase.Execute(context.Background(), "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+	got, err := usecase.Execute(context.Background(), "run:researchflow:001", "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 	if !errors.Is(err, ErrResultUnavailable) || got.ResultID != "" {
 		t.Fatalf("denied read returned result: %+v %v", got, err)
 	}
-	if len(auditor.events) != 1 || auditor.events[0].Decision != "denied" || auditor.events[0].ReasonCode != "authorization_denied" {
-		t.Fatalf("explicit denial was not audited as denied: %+v", auditor.events)
+	if len(auditor.events) != 1 || auditor.events[0].Decision != "denied" ||
+		auditor.events[0].ReasonCode != "authorization_denied" ||
+		auditor.events[0].ContentLevel != quantContentLevel {
+		t.Fatalf("explicit denial was not audited with the requested scope: %+v", auditor.events)
 	}
 }
 

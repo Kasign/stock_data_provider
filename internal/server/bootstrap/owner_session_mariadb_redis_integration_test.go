@@ -15,6 +15,7 @@ import (
 	mysql "github.com/go-sql-driver/mysql"
 	"github.com/redis/go-redis/v9"
 
+	marketdataauthorization "example.com/stock-analysis-flow/internal/marketdata/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	"example.com/stock-analysis-flow/internal/server/resources"
@@ -103,6 +104,10 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("initialize Owner Credential: %v", err)
 	}
 
+	// 本测试只覆盖 Owner Session 生命周期；策略管理行为由 Data Owner 专项测试覆盖。
+	// 路由装配需要非空管理 Port，因此在此注入最小测试替身。
+	composition.dataPolicyManager = ownerSessionDataPolicyManagerStub{}
+
 	bearerToken := strings.Repeat("b", 43)
 	bearerSecret := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		if key == "PLATFORM_ADMIN_TOKEN" {
@@ -115,9 +120,8 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("create Owner Bearer authenticator: %v", err)
 	}
 	health := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	legacy := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	marketData := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	handler, err := newHTTPHandler(bearer, health, legacy, marketData, composition)
+	handler, err := newHTTPHandler(bearer, health, marketData, composition)
 	if err != nil {
 		t.Fatalf("mount Root Server routes: %v", err)
 	}
@@ -236,4 +240,15 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 	if auditCount < 8 {
 		t.Fatalf("security audit events=%d, want at least 8 lifecycle events", auditCount)
 	}
+}
+
+// ownerSessionDataPolicyManagerStub 仅用于 Owner Session 生命周期集成测试的路由装配。
+type ownerSessionDataPolicyManagerStub struct{}
+
+func (ownerSessionDataPolicyManagerStub) Current(context.Context) (marketdataauthorization.CurrentPolicy, error) {
+	return marketdataauthorization.CurrentPolicy{}, nil
+}
+
+func (ownerSessionDataPolicyManagerStub) Publish(context.Context, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
+	return marketdataauthorization.CurrentPolicy{}, nil
 }

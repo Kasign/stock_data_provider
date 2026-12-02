@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,10 +74,24 @@ func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
 	}
 }
 
+func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
+	if _, err := NewWithResources(testConfig(), nil, nil, testDependencies()); err == nil {
+		t.Fatal("NewWithResources() must reject a missing shared MariaDB connection")
+	}
+}
+
 func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 	definitions := MigrationDefinitions()
-	if len(definitions) != 5 || definitions[0].Version != 1 || definitions[4].Version != 5 {
-		t.Fatalf("MigrationDefinitions() = %+v, want immutable Data versions 1 through 5", definitions)
+	// V1 是完整基线，任何修改都会改变历史 checksum 并让已部署库拒绝启动，
+	// 因此后续结构变更只能追加新版本；V2 为共享快照表增加 payload_kind 分流列。
+	if len(definitions) != 2 ||
+		definitions[0].Version != 1 || len(definitions[0].Statements) != 17 ||
+		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 {
+		t.Fatalf("MigrationDefinitions() = %+v, want V1 with 17 statements plus V2 with 1 statement", definitions)
+	}
+	if statement := definitions[1].Statements[0]; !strings.Contains(statement, "payload_kind") ||
+		!strings.Contains(statement, "market_data_daily_bars_close_series_snapshots") {
+		t.Fatalf("migration V2 must add payload_kind to the shared snapshot store, got %q", statement)
 	}
 }
 
@@ -130,5 +145,22 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 	}
 	if err := module.Close(context.Background()); err != nil {
 		t.Fatalf("Close() error = %v", err)
+	}
+}
+
+// 能力依赖失败时，错误信息必须点名具体的环境变量；否则运维只能看到
+// "requires stock_basic" 却不知道该改哪一项，排障成本高。
+func TestNewNamesExactEnvVarWhenSecurityTradingStatusLacksDependencies(t *testing.T) {
+	cfg := testConfig()
+	cfg.ProviderPriority = []string{"eastmoney", "tushare"}
+	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true}
+	cfg.TushareToken = "test-token"
+
+	_, err := New(cfg, testDependencies())
+	if err == nil {
+		t.Fatal("New() must reject security_trading_status without stock_basic/trading_calendar")
+	}
+	if !strings.Contains(err.Error(), "MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED") {
+		t.Fatalf("error must name MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED, got: %v", err)
 	}
 }

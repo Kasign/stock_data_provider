@@ -58,8 +58,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	retentionUntil := now.Add(time.Hour)
 	candidateAvailableAt := observedAt.Truncate(time.Second).Add(-time.Second)
 
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_items (news_id, origin_source_id)
-		VALUES (?, ?)`, newsID, sourceID); err != nil {
+	if err := insertIntegrationNewsItem(ctx, db, newsID); err != nil {
 		t.Fatalf("insert News item: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
@@ -85,14 +84,14 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		record, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
 			NewsID: newsID, VersionID: versionID, SystemAsOf: asOf.UTC(),
 		})
-		if err != nil {
-			t.Fatalf("GetEvidenceVersionAt(%s): %v", asOf, err)
-		}
 		if want == nil {
-			if record.AvailableAt != nil {
-				t.Fatalf("available_at = %s, want NULL", record.AvailableAt)
+			if !errors.Is(err, app.ErrEvidencePITNotFound) {
+				t.Fatalf("GetEvidenceVersionAt(%s) error = %v, want strict PIT not found", asOf, err)
 			}
 			return
+		}
+		if err != nil {
+			t.Fatalf("GetEvidenceVersionAt(%s): %v", asOf, err)
 		}
 		if record.AvailableAt == nil || !record.AvailableAt.Equal(*want) ||
 			record.AvailableAt.Nanosecond() != 0 {
@@ -100,13 +99,29 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		}
 	}
 
+	assertListCount := func(asOf time.Time, want int) {
+		t.Helper()
+		records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
+			CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+			RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: asOf.UTC(),
+			Filters: &app.EvidenceQueryFilters{NewsIDs: []string{newsID}}, PageSize: 10,
+		})
+		if err != nil {
+			t.Fatalf("ListEvidenceVersionsAt(%s): %v", asOf, err)
+		}
+		if len(records) != want {
+			t.Fatalf("ListEvidenceVersionsAt(%s) returned %d records, want %d", asOf, len(records), want)
+		}
+	}
+
 	assertAvailableAt(firstDecisionAt.Add(-time.Microsecond), nil)
+	assertListCount(firstDecisionAt.Add(-time.Microsecond), 0)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
 		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
 		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, observed_at, recorded_at,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
 		 retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, ?, ?, ?)`,
 		evidenceID, newsID, versionID, observationID, "data.available_time",
 		candidateAvailableAt.Format(time.RFC3339), "Z", "second", "parsed",
 		candidateAvailableAt, "availability-time-v1", observedAt, recordedAt, retentionUntil,
@@ -122,7 +137,45 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert verified Decision: %v", err)
 	}
+	// 历史/异常写入即使存在 verified Decision，缺少可追溯证据引用也不得进入 PIT。
+	assertAvailableAt(secondDecisionAt.Add(-time.Microsecond), nil)
+	assertListCount(secondDecisionAt.Add(-time.Microsecond), 0)
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET evidence_ref = ? WHERE evidence_id = ?`, "https://source.example/evidence/1", evidenceID); err != nil {
+		t.Fatalf("add availability evidence provenance: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'year' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("set invalid source precision: %v", err)
+	}
+	assertAvailableAt(secondDecisionAt.Add(-time.Microsecond), nil)
+	assertListCount(secondDecisionAt.Add(-time.Microsecond), 0)
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'second', source_timezone_or_offset = '' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("clear source timezone: %v", err)
+	}
+	assertAvailableAt(secondDecisionAt.Add(-time.Microsecond), nil)
+	assertListCount(secondDecisionAt.Add(-time.Microsecond), 0)
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_timezone_or_offset = 'Z' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("restore source timezone: %v", err)
+	}
 	assertAvailableAt(secondDecisionAt.Add(-time.Microsecond), &candidateAvailableAt)
+	assertListCount(secondDecisionAt.Add(-time.Microsecond), 1)
+
+	// DEC-073 disclosure_boundary 是 PIT-safe 精度（见 domain.IsPITSafeAvailabilityPrecision
+	// 与 NEWS-CTR-001 3.0.0）。读取路径必须接受该精度的 verified 证据；否则即使上游
+	// 正确落库披露日保守边界，可用时间仍被过滤为 null。
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'disclosure_boundary' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("set disclosure_boundary precision: %v", err)
+	}
+	assertAvailableAt(secondDecisionAt.Add(-time.Microsecond), &candidateAvailableAt)
+	assertListCount(secondDecisionAt.Add(-time.Microsecond), 1)
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'second' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("restore second precision: %v", err)
+	}
 
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
 		(decision_id, version_id, decision_seq, status, selected_evidence_id,
@@ -135,6 +188,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("insert superseding unresolved Decision: %v", err)
 	}
 	assertAvailableAt(secondDecisionAt.Add(time.Second), nil)
+	assertListCount(secondDecisionAt.Add(time.Second), 0)
 
 	thirdDecisionID := "availability-pit-decision-3-" + suffix
 	thirdDecisionAt := now.Add(-500 * time.Millisecond)
@@ -149,6 +203,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("insert re-verified Decision: %v", err)
 	}
 	assertAvailableAt(now, &candidateAvailableAt)
+	assertListCount(now, 1)
 
 	// PIT 读取必须独立验证 selected_evidence_id 属于 considered_evidence_ids；
 	// 即使数据库中存在绕过 Domain Validator 的异常历史决策，也不能采信。
@@ -165,6 +220,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("insert malformed verified Decision: %v", err)
 	}
 	assertAvailableAt(now, nil)
+	assertListCount(now, 0)
 
 	purgedAt := now
 	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
@@ -173,6 +229,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("purge availability Evidence payload: %v", err)
 	}
 	assertAvailableAt(now, nil)
+	assertListCount(now, 0)
 }
 
 func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration(t *testing.T) {
@@ -202,18 +259,22 @@ func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	newsID := "availability-decision-news-" + suffix
 	sourceID := "availability-decision-source-" + suffix
+	endpointID := "availability-decision-endpoint-" + suffix
 	observationID := "availability-decision-observation-" + suffix
 	versionID := "availability-decision-version-" + suffix
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)`, newsID, sourceID); err != nil {
+	if err := insertIntegrationNewsItem(ctx, db, newsID); err != nil {
 		t.Fatalf("insert News item: %v", err)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	retentionUntil := now.Add(time.Hour)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
-		(observation_id, idempotency_key, source_id, provider_code, candidate_json,
-		 observed_at, identity_status, news_id, retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		observationID, observationID+"-key", sourceID, "test-provider",
+		(observation_id, idempotency_key, source_id, provider_code, endpoint_id,
+		 source_policy_version_id, endpoint_policy_version_id,
+		 provider_output_policy_ref, provider_output_policy_version_id,
+		 candidate_json, observed_at, identity_status, news_id, retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		observationID, observationID+"-key", sourceID, "test-provider", endpointID,
+		"source-policy-v1", "endpoint-policy-v1", "provider-policy-ref", "provider-policy-v1",
 		[]byte(`{"title":"decision append fixture"}`), now.Add(-time.Minute),
 		"matched", newsID, retentionUntil,
 	); err != nil {
@@ -232,15 +293,35 @@ func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
 		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
 		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, observed_at, recorded_at,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
 		 retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL, ?, ?, ?)`,
 		evidenceID, newsID, versionID, observationID, "data.available_time",
 		candidateAvailableAt.Format(time.RFC3339), "Z", "second", "parsed",
 		candidateAvailableAt, "availability-time-v1", now.Add(-time.Minute),
 		now.Add(-30*time.Second), retentionUntil,
 	); err != nil {
 		t.Fatalf("insert availability Evidence: %v", err)
+	}
+
+	binding, err := repository.ResolveAvailabilityEvidenceSourceBinding(ctx, domain.AvailabilityEvidence{
+		ID: evidenceID, NewsID: newsID, VersionID: versionID, ObservationID: observationID,
+	})
+	if err != nil {
+		t.Fatalf("resolve availability evidence source binding: %v", err)
+	}
+	if binding.EvidenceID != evidenceID || binding.SourceID != sourceID || binding.EndpointID != endpointID ||
+		binding.ProviderCode != "test-provider" || binding.SourcePolicyVersionID != "source-policy-v1" ||
+		binding.EndpointPolicyVersionID != "endpoint-policy-v1" ||
+		binding.ProviderOutputPolicyRef != "provider-policy-ref" ||
+		binding.ProviderOutputPolicyVersionID != "provider-policy-v1" {
+		t.Fatalf("source binding=%+v", binding)
+	}
+	if _, err := repository.ResolveAvailabilityEvidenceSourceBinding(ctx, domain.AvailabilityEvidence{
+		ID:     "availability-decision-unknown-evidence-" + suffix,
+		NewsID: newsID, VersionID: versionID, ObservationID: observationID,
+	}); !errors.Is(err, ErrAvailabilityEvidenceBindingNotFound) {
+		t.Fatalf("unknown evidence binding error=%v, want not found", err)
 	}
 
 	recordedAt := now
@@ -333,8 +414,33 @@ func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration
 		SupersedesDecisionID:  &next.ID,
 		RecordedAt:            recordedAt,
 	}
+	if err := repository.AppendAvailabilityDecision(ctx, verified); err == nil {
+		t.Fatal("verified Decision without evidence_ref/evidence_hash must be rejected")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET evidence_ref = ? WHERE evidence_id = ?`, "https://source.example/evidence/1", evidenceID); err != nil {
+		t.Fatalf("add selected Evidence provenance: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'year' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("set invalid source precision: %v", err)
+	}
+	if err := repository.AppendAvailabilityDecision(ctx, verified); err == nil {
+		t.Fatal("verified Decision with unsupported source precision must be rejected")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_precision = 'second', source_timezone_or_offset = '' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("clear source timezone: %v", err)
+	}
+	if err := repository.AppendAvailabilityDecision(ctx, verified); err == nil {
+		t.Fatal("verified Decision without source timezone must be rejected")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
+		SET source_timezone_or_offset = 'Z' WHERE evidence_id = ?`, evidenceID); err != nil {
+		t.Fatalf("restore source timezone: %v", err)
+	}
 	if err := repository.AppendAvailabilityDecision(ctx, verified); err != nil {
-		t.Fatalf("append verified Decision with eligible Evidence: %v", err)
+		t.Fatalf("append verified Decision with eligible and traceable Evidence: %v", err)
 	}
 
 	var count int
@@ -345,5 +451,17 @@ func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration
 	}
 	if count != 3 || maxSequence != 3 {
 		t.Fatalf("decision chain count=%d max_sequence=%d, want 3 and 3", count, maxSequence)
+	}
+
+	latest, err := repository.LatestAvailabilityDecisionForVersion(ctx, versionID)
+	if err != nil {
+		t.Fatalf("read latest availability decision: %v", err)
+	}
+	if latest.VersionID != versionID || latest.DecisionID != verified.ID ||
+		latest.Sequence != 3 || latest.Status != domain.AvailabilityDecisionVerified {
+		t.Fatalf("latest decision state=%+v, want verified decision %s", latest, verified.ID)
+	}
+	if _, err := repository.LatestAvailabilityDecisionForVersion(ctx, "availability-decision-unknown-"+suffix); !errors.Is(err, ErrAvailabilityDecisionNotFound) {
+		t.Fatalf("unknown version latest decision error=%v, want not found", err)
 	}
 }

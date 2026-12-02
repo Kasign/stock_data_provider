@@ -10,8 +10,8 @@ import (
 
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 )
 
 func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
@@ -68,24 +68,28 @@ func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
 		t.Fatalf("写入未到期 Observation 失败: %v", err)
 	}
 
-	component, err := newNewsRetentionComponent(
+	component, err := newsmodulebootstrap.NewRetentionWorker(
 		repository,
-		serverconfig.NewsRetention{Interval: time.Minute, BatchSize: 2},
+		newsmodulebootstrap.RetentionConfig{Interval: time.Second, BatchSize: 2},
 		nil,
 	)
 	if err != nil {
-		t.Fatalf("构造 Server News Retention Component 失败: %v", err)
+		t.Fatalf("构造 News Retention Worker 失败: %v", err)
 	}
-	component.clock = newsRetentionTestClock{now: now}
-
-	// Root Component 每次执行必须遵守模块 Cleaner 的批次上限；连续执行后应清空积压。
-	component.runOnce(ctx)
+	// Worker 启动后立即执行一批，随后按配置周期继续清理；每批上限为 2。
+	if err := component.Start(ctx); err != nil {
+		t.Fatalf("启动 News Retention Worker 失败: %v", err)
+	}
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		if err := component.Stop(stopCtx); err != nil {
+			t.Errorf("停止 News Retention Worker 失败: %v", err)
+		}
+	}()
+	waitForNewsRetentionPurged(t, ctx, db, expired, 2)
 	assertNewsRetentionMariaDBState(t, ctx, db, expired, active, 2)
-	component.runOnce(ctx)
-	assertNewsRetentionMariaDBState(t, ctx, db, expired, active, 3)
-
-	// 再执行一次不得重复清理，也不得删除 Tombstone 或未到期记录。
-	component.runOnce(ctx)
+	waitForNewsRetentionPurged(t, ctx, db, expired, 3)
 	assertNewsRetentionMariaDBState(t, ctx, db, expired, active, 3)
 }
 
@@ -146,5 +150,35 @@ func assertNewsRetentionMariaDBState(
 	}
 	if activePurgedAt.Valid || activeCandidate.Title != active.Candidate.Title {
 		t.Fatalf("未到期记录被错误清理: purged_at=%+v title=%q", activePurgedAt, activeCandidate.Title)
+	}
+}
+
+func waitForNewsRetentionPurged(t *testing.T, ctx context.Context, db *sql.DB, expired []newsdomain.Observation, want int) {
+	t.Helper()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	timeout := time.NewTimer(4 * time.Second)
+	defer timeout.Stop()
+	for {
+		purged := 0
+		for _, observation := range expired {
+			var purgedAt sql.NullTime
+			if err := db.QueryRowContext(ctx, "SELECT payload_purged_at FROM news_observations WHERE observation_id = ?", observation.ID).Scan(&purgedAt); err != nil {
+				t.Fatalf("读取清理状态失败: %v", err)
+			}
+			if purgedAt.Valid {
+				purged++
+			}
+		}
+		if purged >= want {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("等待 News Retention Worker 清理到 %d 条超时: %v", want, ctx.Err())
+		case <-timeout.C:
+			t.Fatalf("等待 News Retention Worker 清理到 %d 条超时，当前 %d 条", want, purged)
+		case <-tick.C:
+		}
 	}
 }

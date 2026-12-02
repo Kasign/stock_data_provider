@@ -1,19 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   analysisHealth,
   analysisLiveness,
   changeOwnerPassword,
   clearOwnerSessionMemory,
-  createAnalysisTask,
+  cancelResearchflowRun,
+  createResearchflowRun,
+  createQuantResearchRun,
+  getQuantResearchRunView,
+  getQuantResearchResultsView,
   getOwnerSession,
   loginOwnerSession,
   logoutOwnerSession,
   restoreOwnerSession,
   rotateOwnerSession,
-  getAnalysisRun,
-  getAnalysisTask,
-  getAnalysisTaskEvents,
+  getResearchflowRun,
+  getResearchflowRunResults,
   getDailyBars,
   getChipDistribution,
   getCapitalFlow,
@@ -49,6 +53,14 @@ function jsonResponse(body, status = 200, headers = {}) {
   });
 }
 
+test("WebUI API 客户端不再暴露旧 Analysis 请求入口", async () => {
+  const source = await readFile(new URL("../src/api.js", import.meta.url), "utf8");
+  for (const name of ["createAnalysisTask", "getAnalysisRun", "getAnalysisTask", "getAnalysisTaskEvents"]) {
+    assert.doesNotMatch(source, new RegExp("export function " + name + "\\("), "旧 Analysis helper 必须删除：" + name);
+  }
+  assert.doesNotMatch(source, /\/api\/v1\/analysis\//, "WebUI API 客户端不得再构造旧 Analysis 请求路径");
+});
+
 
 test("routes all Data and analysis calls through the single Root Server path", async () => {
   const originalFetch = globalThis.fetch;
@@ -68,53 +80,27 @@ test("routes all Data and analysis calls through the single Root Server path", a
   }
 });
 
-test("creates a Go analysis task with the current payload and optional idempotency key", async () => {
-  const originalFetch = globalThis.fetch;
-  let request;
-  globalThis.fetch = async (url, init) => {
-    request = { url: String(url), ...init };
-    return jsonResponse({ task: { task_id: "task-1", status: "queued" } }, 202);
-  };
-  try {
-    const payload = { task_type: "post_market_scan", symbols: ["600519"] };
-    const result = await createAnalysisTask({ analysisBase: "/" }, payload, "webui-test-1");
-    assert.equal(result.task.task_id, "task-1");
-    assert.equal(request.url, "/api/v1/analysis/tasks");
-    assert.equal(request.method, "POST");
-    assert.equal(request.headers["Content-Type"], "application/json");
-    assert.equal(request.headers["Idempotency-Key"], "webui-test-1");
-    assert.deepEqual(JSON.parse(request.body), payload);
-    assert.equal(request.credentials, "same-origin");
-    assert.equal(Object.hasOwn(request.headers, "Authorization"), false,
-      "browser analysis requests must never carry the Owner Bearer credential");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("reads Data and analysis APIs through the same Root Server without client API keys", async () => {
+test("reads Data and Researchflow APIs through the same Root Server without client API keys", async () => {
   const originalFetch = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
-    return jsonResponse({ events: [], run_id: "run-1" });
+    return jsonResponse({ run: { run_ref: "run-1" }, stages: [] });
   };
   try {
     const settings = { marketBase: "/", analysisBase: "/" };
-    await getAnalysisTaskEvents(settings, "task/with space", 17);
     await getQuote(settings, "600519.SH");
-    await getAnalysisRun(settings, "run-1");
+    await getResearchflowRun(settings, "run-1");
 
-    assert.equal(requests[0].url, "/api/v1/analysis/tasks/task%2Fwith%20space/events?after_sequence=17&limit=100");
-    assert.equal(requests[1].url, "/api/v1/quotes/600519.SH");
-    assert.equal(requests[1].headers["X-API-Key"], undefined);
-    assert.equal(requests[2].url, "/api/v1/analysis/runs/run-1");
+    assert.equal(requests[0].url, "/api/v1/quotes/600519.SH");
+    assert.equal(requests[0].headers["X-API-Key"], undefined);
+    assert.equal(requests[1].url, "/api/v1/researchflow/runs/run-1");
     assert.equal(Object.hasOwn(requests[0].headers, "X-API-Key"), false);
-    assert.equal(Object.hasOwn(requests[2].headers, "X-API-Key"), false);
+    assert.equal(Object.hasOwn(requests[1].headers, "X-API-Key"), false);
     assert.equal(Object.hasOwn(requests[0].headers, "Authorization"), false,
-      "task event reads must not carry the Owner Bearer credential");
-    assert.equal(Object.hasOwn(requests[2].headers, "Authorization"), false,
-      "Run reads must not carry the Owner Bearer credential");
+      "Data reads must not carry the Owner Bearer credential");
+    assert.equal(Object.hasOwn(requests[1].headers, "Authorization"), false,
+      "Researchflow reads must not carry the Owner Bearer credential");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -127,7 +113,7 @@ test("preserves structured server error code, HTTP status and request ID", async
   }, 409, { "X-Request-ID": "req-webui-123" });
   try {
     await assert.rejects(
-      getAnalysisRun({ analysisBase: "/" }, "run-pending"),
+      getResearchflowRun({ analysisBase: "/" }, "run-pending"),
       (error) => {
         assert.equal(error.message, "run result is not ready");
         assert.equal(error.status, 409);
@@ -219,7 +205,7 @@ test("bounds oversized JSON error messages and keeps plain JSON string diagnosti
         headers: { "Content-Type": "application/json" }
       });
       await assert.rejects(
-        getAnalysisRun({ analysisBase: "/" }, "run-error"),
+        getResearchflowRun({ analysisBase: "/" }, "run-error"),
         (error) => {
           assert.equal(error.status, 502);
           if (item.expectedLength) assert.equal(error.message.length, item.expectedLength);
@@ -244,7 +230,7 @@ test("prefers request IDs from the structured error envelope when both forms exi
   }, 404, { "X-Request-ID": "req-from-header" });
   try {
     await assert.rejects(
-      getAnalysisRun({ analysisBase: "/" }, "missing-run"),
+      getResearchflowRun({ analysisBase: "/" }, "missing-run"),
       (error) => {
         assert.equal(error.status, 404);
         assert.equal(error.code, "task_not_found");
@@ -605,87 +591,6 @@ test("reads bounded persisted Provider probe history through the Root Server", a
 });
 
 
-test("forwards cancellation signals to task status, event and Run result requests", async () => {
-  const originalFetch = globalThis.fetch;
-  const controller = new AbortController();
-  const requests = [];
-  globalThis.fetch = async (url, init) => {
-    requests.push({ url: String(url), signal: init.signal });
-    return jsonResponse({ task_id: "task-1", run_id: "run-1", status: "running" });
-  };
-  try {
-    await getAnalysisTask({ analysisBase: "/" }, "task-1", {
-      signal: controller.signal,
-      timeoutMs: 0
-    });
-    await getAnalysisTaskEvents({ analysisBase: "/" }, "task-1", 12, {
-      signal: controller.signal,
-      timeoutMs: 0
-    });
-    await getAnalysisRun({ analysisBase: "/" }, "run-1", {
-      signal: controller.signal,
-      timeoutMs: 0
-    });
-    assert.equal(requests.length, 3);
-    assert.ok(requests.every((item) => item.signal === controller.signal));
-    assert.match(requests[0].url, /\/tasks\/task-1$/);
-    assert.match(requests[1].url, /after_sequence=12/);
-    assert.match(requests[2].url, /\/runs\/run-1$/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("times out stalled analysis requests and aborts their underlying fetch", async () => {
-  const originalFetch = globalThis.fetch;
-  let requestSignal;
-  globalThis.fetch = async (_url, init) => {
-    requestSignal = init.signal;
-    return new Promise((_resolve, reject) => {
-      init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
-    });
-  };
-  try {
-    await assert.rejects(
-      getAnalysisTask({ analysisBase: "/" }, "task-stalled", { timeoutMs: 5 }),
-      (error) => {
-        assert.equal(error.code, "request_timeout");
-        assert.equal(error.timeout, true);
-        assert.match(error.message, /请求超过/);
-        return true;
-      }
-    );
-    assert.equal(requestSignal.aborted, true);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("marks a timed-out task creation as an unknown outcome instead of a safe failure", async () => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (_url, init) => new Promise((_resolve, reject) => {
-    init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
-  });
-  try {
-    await assert.rejects(
-      createAnalysisTask(
-        { analysisBase: "/" },
-        { task_type: "post_market_scan", symbols: ["600519"] },
-        "idempotency-timeout",
-        { timeoutMs: 5 }
-      ),
-      (error) => {
-        assert.equal(error.code, "request_timeout");
-        assert.equal(error.creationOutcomeUnknown, true);
-        assert.match(error.message, /不要盲目重复提交/);
-        return true;
-      }
-    );
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
 
 test("板块排行请求透传排序维度、方向与行业/概念类别", async () => {
   const originalFetch = globalThis.fetch;
@@ -904,6 +809,422 @@ test("wrong current password does not discard a still-valid Owner CSRF token", a
       "a rejected current password must not clear the authenticated session's CSRF token");
   } finally {
     clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("creates Researchflow runs through Root Server with body idempotency and CSRF", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const record = { url: String(url), ...init };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ csrf_token: "researchflow-csrf" });
+    }
+    return jsonResponse({ run: { run_ref: "run:researchflow:1" } }, 201);
+  };
+  try {
+    const settings = { analysisBase: "/legacy", apiKey: "must-not-leak" };
+    await loginOwnerSession(settings, "test-password");
+    const command = {
+      schema_version: "1.1.0",
+      idempotency_key: "idem-1",
+      template_ref: "quant.research",
+      template_version: "1.0.0",
+      input_snapshot_refs: [],
+      parameters: {}
+    };
+    const controller = new AbortController();
+    const result = await createResearchflowRun(settings, command, { signal: controller.signal });
+
+    assert.equal(result.run.run_ref, "run:researchflow:1");
+    const request = requests[1];
+    assert.equal(request.url, "/api/v1/researchflow/runs");
+    assert.equal(request.method, "POST");
+    assert.equal(request.headers["Content-Type"], "application/json");
+    assert.equal(request.headers["X-CSRF-Token"], "researchflow-csrf");
+    assert.equal(request.headers["Idempotency-Key"], undefined,
+      "Researchflow idempotency_key belongs in the CreateRun body, not a legacy header");
+    assert.equal(request.headers["X-API-Key"], undefined);
+    assert.equal(request.headers.Authorization, undefined);
+    assert.equal(request.credentials, "same-origin");
+    assert.notEqual(request.signal, controller.signal,
+      "a bounded create timeout wraps the caller signal so it can abort the underlying fetch");
+    assert.equal(request.signal.aborted, false);
+    assert.deepEqual(JSON.parse(request.body), command);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("reads and cancels Researchflow runs with canonical run refs", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const record = { url: String(url), ...init };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ csrf_token: "researchflow-csrf" });
+    }
+    return jsonResponse({ run: { run_ref: "run:researchflow:a/b" }, stages: [] });
+  };
+  try {
+    const settings = {};
+    await loginOwnerSession(settings, "test-password");
+    const controller = new AbortController();
+    await getResearchflowRun(settings, "run:researchflow:a/b", controller.signal);
+    await cancelResearchflowRun(settings, "run:researchflow:a/b", controller.signal);
+
+    const read = requests[1];
+    assert.equal(read.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb");
+    assert.equal(read.method, "GET");
+    assert.equal(read.body, undefined);
+    assert.equal(read.headers["X-CSRF-Token"], undefined);
+    assert.equal(read.headers["X-API-Key"], undefined);
+    assert.equal(read.headers.Authorization, undefined);
+    assert.equal(read.signal, controller.signal);
+
+    const cancel = requests[2];
+    assert.equal(cancel.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/cancel");
+    assert.equal(cancel.method, "POST");
+    assert.equal(cancel.body, undefined);
+    assert.equal(cancel.headers["X-CSRF-Token"], "researchflow-csrf");
+    assert.equal(cancel.headers["Content-Type"], undefined);
+    assert.equal(cancel.headers["X-API-Key"], undefined);
+    assert.equal(cancel.headers.Authorization, undefined);
+    assert.equal(cancel.credentials, "same-origin");
+    assert.equal(cancel.signal, controller.signal);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("rejects invalid Researchflow helper inputs before any network request", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return jsonResponse({});
+  };
+  try {
+    await assert.rejects(createResearchflowRun({}, null), /对象/);
+    await assert.rejects(createResearchflowRun({}, []), /对象/);
+    await assert.rejects(getResearchflowRun({}, "  run:1  "), /无效/);
+    await assert.rejects(getResearchflowRun({}, "r".repeat(256)), /无效/);
+    await assert.rejects(getResearchflowRunResults({}, "  run:1  "), /无效/);
+    await assert.rejects(cancelResearchflowRun({}, ""), /无效/);
+    assert.equal(calls, 0, "invalid helper inputs must fail before fetch");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Researchflow mutating helpers require an in-memory CSRF token", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return jsonResponse({});
+  };
+  clearOwnerSessionMemory();
+  try {
+    await assert.rejects(createResearchflowRun({}, { schema_version: "1.1.0" }), /CSRF/);
+    await assert.rejects(cancelResearchflowRun({}, "run:researchflow:1"), /CSRF/);
+    assert.equal(calls, 0, "mutating helpers must fail before fetch without CSRF");
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("marks a timed-out Researchflow creation as an unknown outcome without retry", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  let createSignal;
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const record = { url: String(url), ...init };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ csrf_token: "researchflow-csrf" });
+    }
+    createSignal = init.signal;
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    });
+  };
+  try {
+    await loginOwnerSession({}, "test-password");
+    const command = {
+      schema_version: "1.1.0",
+      idempotency_key: "idem-researchflow-timeout",
+      template_ref: "quant.research",
+      template_version: "1.0.0",
+      input_snapshot_refs: [],
+      parameters: {}
+    };
+    await assert.rejects(
+      createResearchflowRun({}, command, { timeoutMs: 5 }),
+      (error) => {
+        assert.equal(error.code, "request_timeout");
+        assert.equal(error.timeout, true);
+        assert.equal(error.creationOutcomeUnknown, true,
+          "an unknown submit result must not be presented as a safe failure");
+        assert.match(error.message, /不要盲目重复提交/);
+        return true;
+      }
+    );
+    const createRequests = requests.filter((request) => request.url === "/api/v1/researchflow/runs");
+    assert.equal(createRequests.length, 1, "Researchflow creation must not retry automatically");
+    assert.equal(createSignal.aborted, true);
+    assert.equal(JSON.parse(createRequests[0].body).idempotency_key, "idem-researchflow-timeout");
+    assert.equal(createRequests[0].headers["Idempotency-Key"], undefined);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("does not mark ordinary Researchflow creation failures as unknown", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const record = { url: String(url), ...init };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ csrf_token: "researchflow-csrf" });
+    }
+    return jsonResponse({ error: { code: "run_conflict", message: "Run already exists" } }, 409);
+  };
+  try {
+    await loginOwnerSession({}, "test-password");
+    await assert.rejects(
+      createResearchflowRun({}, { schema_version: "1.1.0", idempotency_key: "idem-1" }),
+      (error) => {
+        assert.equal(error.code, "run_conflict");
+        assert.equal(error.status, 409);
+        assert.equal(error.creationOutcomeUnknown, undefined);
+        assert.doesNotMatch(error.message, /不要盲目重复提交/);
+        return true;
+      }
+    );
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("reads authorized Researchflow results as domain results, not a full report", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({
+      resource_kind: "authorized_domain_results",
+      results: [{ result_type: "factor", resource_ref: "result:factor:1" }]
+    });
+  };
+  try {
+    const controller = new AbortController();
+    const result = await getResearchflowRunResults({}, "run:researchflow:a/b", { signal: controller.signal });
+    assert.equal(result.resource_kind, "authorized_domain_results");
+    assert.deepEqual(result.results, [{ result_type: "factor", resource_ref: "result:factor:1" }]);
+
+    const request = requests[0];
+    assert.equal(request.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/results");
+    assert.equal(request.method, "GET");
+    assert.equal(request.body, undefined);
+    assert.equal(request.headers["X-CSRF-Token"], undefined);
+    assert.equal(request.headers["X-API-Key"], undefined);
+    assert.equal(request.headers.Authorization, undefined);
+    assert.equal(request.credentials, "same-origin");
+    assert.notEqual(request.signal, controller.signal,
+      "a bounded results read wraps the caller signal so it can abort the underlying fetch");
+    assert.equal(request.signal.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("preserves structured errors from authorized Researchflow results", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => jsonResponse({
+    error: {
+      code: "researchflow.result_read_unavailable",
+      message: "结果读取未装配",
+      request_id: "req-researchflow-results"
+    }
+  }, 503, { "X-Request-ID": "req-header-should-not-win" });
+  try {
+    await assert.rejects(
+      getResearchflowRunResults({}, "run:researchflow:1"),
+      (error) => {
+        assert.equal(error.code, "researchflow.result_read_unavailable");
+        assert.equal(error.status, 503);
+        assert.equal(error.requestId, "req-researchflow-results");
+        assert.match(error.message, /结果读取未装配/);
+        return true;
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("forwards caller cancellation through Researchflow helper timeouts", async () => {
+  const originalFetch = globalThis.fetch;
+  const requestSignals = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === "/api/v1/owner/session" && init.method === "POST") {
+      return jsonResponse({ csrf_token: "researchflow-csrf" });
+    }
+    requestSignals.push(init.signal);
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    });
+  };
+  try {
+    await loginOwnerSession({}, "test-password");
+
+    const createController = new AbortController();
+    const createPromise = createResearchflowRun(
+      {},
+      { schema_version: "1.1.0", idempotency_key: "idem-cancel" },
+      { signal: createController.signal, timeoutMs: 30000 }
+    );
+    createController.abort();
+    await assert.rejects(createPromise, (error) => error.name === "AbortError");
+    assert.equal(requestSignals[0].aborted, true);
+
+    requestSignals.length = 0;
+    const resultsController = new AbortController();
+    const resultsPromise = getResearchflowRunResults(
+      {},
+      "run:researchflow:1",
+      { signal: resultsController.signal, timeoutMs: 30000 }
+    );
+    resultsController.abort();
+    await assert.rejects(resultsPromise, (error) => error.name === "AbortError");
+    assert.equal(requestSignals[0].aborted, true);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂等键只在 body", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured = null;
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    if (url === "/api/v1/owner/session" && init.method === "POST") {
+      return jsonResponse({ csrf_token: "qr-csrf" });
+    }
+    if (url === "/api/v1/researchflow/runs" && init.method === "POST") {
+      captured = { url: String(url), ...init };
+      return jsonResponse({ run: { run_ref: "run:quant:1" } }, 201);
+    }
+    throw new Error("unexpected fetch: " + url);
+  };
+  try {
+    const settings = { analysisBase: "/legacy", apiKey: "must-not-leak" };
+    await loginOwnerSession(settings, "pw");
+    const runRef = await createQuantResearchRun(settings, {
+      symbol: "600519.SH",
+      idempotencyKey: "quant-idem-1",
+      factorCode: "momentum_5d",
+      asOfDate: "2026-11-27"
+    });
+    assert.equal(runRef.run.run_ref, "run:quant:1");
+    assert.equal(captured.url, "/api/v1/researchflow/runs");
+    assert.equal(captured.method, "POST");
+    assert.equal(captured.headers["X-CSRF-Token"], "qr-csrf");
+    assert.equal(captured.headers["Idempotency-Key"], undefined);
+    assert.equal(captured.headers["X-API-Key"], undefined);
+    const body = JSON.parse(captured.body);
+    assert.equal(body.schema_version, "1.1.0");
+    assert.equal(body.idempotency_key, "quant-idem-1");
+    assert.equal(body.template_ref, "quant.research");
+    assert.equal(body.template_version, "1.0.0");
+    assert.deepEqual(Object.keys(body.parameters), ["stages"]);
+    assert.equal(body.parameters.stages["quant.risk"].symbol, "600519.SH");
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createQuantResearchRun 非法输入在 fetch 前失败", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error("should not fetch"); };
+  try {
+    await assert.rejects(createQuantResearchRun({}, { symbol: "bad", idempotencyKey: "k" }), /标的格式/);
+    await assert.rejects(createQuantResearchRun({}, { symbol: "600519.SH", idempotencyKey: "" }), /幂等键/);
+    assert.equal(called, false, "非法输入不得触发网络请求");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1") {
+      return jsonResponse({
+        schema_version: "1.0.0",
+        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "1.0.0" },
+        stages: [{ stage_ref: "s1", run_ref: "run:quant:1", stage_code: "quant.sma20", status: "succeeded",
+          output_ref: "out-1", reason_codes: [], required: true }],
+        result_summary: null
+      });
+    }
+    throw new Error("unexpected fetch: " + url);
+  };
+  try {
+    const view = await getQuantResearchRunView({}, "run:quant:1");
+    assert.equal(view.runRef, "run:quant:1");
+    assert.equal(view.status, "running");
+    assert.equal(view.terminal, false);
+    assert.equal(view.stages.length, 1);
+    assert.equal(view.stages[0].stageCode, "quant.sma20");
+    assert.equal(view.events, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getQuantResearchResultsView 授权领域结果投影为降级视图，非完整报告", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1/results") {
+      return jsonResponse({
+        schema_version: "1.1.0",
+        run_ref: "run:quant:1",
+        resource_kind: "authorized_domain_results",
+        results: [{
+          schema_version: "1.0.0", result_id: "res-1", result_type: "risk", scope: "600519.SH",
+          system_as_of: "2026-11-27T08:00:00Z", quality_status: "unknown", result_status: "rejected",
+          authorization_ref: "auth-1", payload_schema_version: "1.0.0"
+        }]
+      });
+    }
+    throw new Error("unexpected fetch: " + url);
+  };
+  try {
+    const view = await getQuantResearchResultsView({}, "run:quant:1");
+    assert.equal(view.isFullReport, false);
+    assert.equal(view.resourceKind, "authorized_domain_results");
+    assert.equal(view.items.length, 1);
+    assert.equal(view.items[0].hasPayload, false);
+  } finally {
     globalThis.fetch = originalFetch;
   }
 });

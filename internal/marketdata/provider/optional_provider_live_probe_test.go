@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -662,81 +663,278 @@ func TestLiveHithinkDailyBarsSingleWindow(t *testing.T) {
 	}
 }
 
-// TestLiveHithinkDailyBarsBackwardRaw isolates the raw backward-adjusted response
-// to distinguish provider-side empty data from normalization rejection.
+// TestLiveHithinkDailyBarsBackwardRaw captures every raw row from all three
+// adjustment modes. It deliberately bypasses DailyBar normalization so fractional
+// adjusted volume remains visible as provider evidence rather than being discarded.
 func TestLiveHithinkDailyBarsBackwardRaw(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_HITHINK_DAILY_BARS_BACKWARD_RAW") != "1" {
-		t.Skip("set MARKET_DATA_LIVE_HITHINK_DAILY_BARS_BACKWARD_RAW=1 to query the raw Hithink backward-adjusted endpoint")
+		t.Skip("set MARKET_DATA_LIVE_HITHINK_DAILY_BARS_BACKWARD_RAW=1 to query raw Hithink adjustment responses")
 	}
 	apiKey := os.Getenv("MARKET_DATA_HITHINK_API_KEY")
 	if apiKey == "" {
 		apiKey = os.Getenv("HITHINK_FINANCE_API_KEY")
 	}
 	if apiKey == "" {
-		t.Skip("Hithink backward DailyBar probe skipped: API key is not configured")
+		t.Skip("Hithink adjustment probe skipped: API key is not configured")
 	}
 
+	const symbol = "600519.SH"
+	const startDate = "2026-10-13"
+	const endDate = "2026-11-12"
 	client := NewHithinkConfigured(25*time.Second, os.Getenv("MARKET_DATA_HITHINK_BASE_URL"), apiKey)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	location := time.FixedZone("Asia/Shanghai", 8*60*60)
-	symbol, err := hithinkDomesticSymbol("600519.SH")
-	if err != nil {
-		t.Fatalf("normalize target symbol: %v", err)
+	type rawDailyRow struct {
+		TradeDate string `json:"trade_date"`
+		DateMS    string `json:"date_ms_raw"`
+		Open      string `json:"open_price_raw"`
+		High      string `json:"high_price_raw"`
+		Low       string `json:"low_price_raw"`
+		Close     string `json:"close_price_raw"`
+		Volume    string `json:"volume_raw"`
+		Turnover  string `json:"turnover_raw"`
 	}
-	startMS := time.Date(2026, time.October, 13, 0, 0, 0, 0, location).UnixMilli()
-	endMS := time.Date(2026, time.November, 12, 23, 59, 59, int(time.Second-time.Nanosecond), location).UnixMilli()
-	query := url.Values{}
-	query.Set("thscode", symbol)
-	query.Set("interval", "1d")
-	query.Set("start", strconv.FormatInt(startMS, 10))
-	query.Set("end", strconv.FormatInt(endMS, 10))
-	query.Set("adjust", "backward")
-	raw, err := client.get(ctx, "/api/a-share/prices/historical", query)
-	if err != nil {
-		t.Fatalf("request Hithink backward-adjusted historical endpoint: %v", err)
+	type modeEvidence struct {
+		Adjustment string        `json:"adjustment"`
+		Timestamp  *int64        `json:"timestamp,omitempty"`
+		RowCount   int           `json:"row_count"`
+		Rows       []rawDailyRow `json:"rows"`
 	}
-	dataRaw, err := hithinkResponseData(raw)
-	if err != nil {
-		t.Fatalf("decode Hithink backward-adjusted response envelope: %v", err)
+	report := map[string]any{
+		"provider":     "hithink",
+		"endpoint":     "/api/a-share/prices/historical",
+		"symbol":       symbol,
+		"start":        startDate,
+		"end":          endDate,
+		"generated_at": time.Now().UTC().Format(time.RFC3339),
 	}
-	var data struct {
-		Timestamp *int64                       `json:"timestamp"`
-		Item      []map[string]json.RawMessage `json:"item"`
-	}
-	if err := json.Unmarshal(dataRaw, &data); err != nil {
-		t.Fatalf("decode Hithink backward-adjusted rows: %v", err)
-	}
-	evidence := map[string]any{
-		"provider":  "hithink",
-		"endpoint":  "/api/a-share/prices/historical",
-		"symbol":    symbol,
-		"adjust":    "backward",
-		"start":     "2026-10-13",
-		"end":       "2026-11-12",
-		"row_count": len(data.Item),
-		"timestamp": data.Timestamp,
-	}
-	if len(data.Item) > 0 {
-		first, last := data.Item[0], data.Item[len(data.Item)-1]
-		for key, row := range map[string]map[string]json.RawMessage{"first": first, "last": last} {
+	modes := make([]modeEvidence, 0, 3)
+	expectedDates := []string(nil)
+	for _, adjustment := range []string{"none", "forward", "backward"} {
+		startMS := time.Date(2026, time.October, 13, 0, 0, 0, 0, location).UnixMilli()
+		endMS := time.Date(2026, time.November, 12, 23, 59, 59, int(time.Second-time.Nanosecond), location).UnixMilli()
+		query := url.Values{}
+		query.Set("thscode", symbol)
+		query.Set("interval", "1d")
+		query.Set("start", strconv.FormatInt(startMS, 10))
+		query.Set("end", strconv.FormatInt(endMS, 10))
+		query.Set("adjust", adjustment)
+		raw, err := client.get(ctx, "/api/a-share/prices/historical", query)
+		if err != nil {
+			t.Fatalf("request Hithink %s-adjusted historical endpoint: %v", adjustment, err)
+		}
+		dataRaw, err := hithinkResponseData(raw)
+		if err != nil {
+			t.Fatalf("decode Hithink %s-adjusted response envelope: %v", adjustment, err)
+		}
+		var data struct {
+			Timestamp *int64                       `json:"timestamp"`
+			Item      []map[string]json.RawMessage `json:"item"`
+		}
+		if err := json.Unmarshal(dataRaw, &data); err != nil {
+			t.Fatalf("decode Hithink %s-adjusted rows: %v", adjustment, err)
+		}
+		if len(data.Item) == 0 {
+			t.Fatalf("Hithink %s-adjusted response returned no rows", adjustment)
+		}
+		evidence := modeEvidence{Adjustment: adjustment, Timestamp: data.Timestamp, RowCount: len(data.Item), Rows: make([]rawDailyRow, 0, len(data.Item))}
+		dates := make([]string, 0, len(data.Item))
+		seen := make(map[string]struct{}, len(data.Item))
+		for rowIndex, row := range data.Item {
 			dateValue, dateOK := hithinkParseFundamentalValue(row["date_ms"])
-			dateText, dateValid := hithinkDateFromMillis(dateValue, location)
-			evidence[key+"_date"] = dateText
-			evidence[key+"_date_valid"] = dateOK && dateValid
-			evidence[key+"_open_price_raw"] = string(row["open_price"])
-			evidence[key+"_close_price_raw"] = string(row["close_price"])
-			evidence[key+"_volume_raw"] = string(row["volume"])
-			evidence[key+"_turnover_raw"] = string(row["turnover"])
+			tradeDate, dateValid := hithinkDateFromMillis(dateValue, location)
+			if !dateOK || !dateValid {
+				t.Fatalf("Hithink %s-adjusted row %d has invalid date_ms: %s", adjustment, rowIndex, string(row["date_ms"]))
+			}
+			for _, field := range []string{"open_price", "high_price", "low_price", "close_price", "volume", "turnover"} {
+				rawValue := strings.TrimSpace(string(row[field]))
+				if rawValue == "" || rawValue == "null" {
+					t.Fatalf("Hithink %s-adjusted row %d is missing raw field %s", adjustment, rowIndex, field)
+				}
+			}
+			if _, duplicate := seen[tradeDate]; duplicate {
+				t.Fatalf("Hithink %s-adjusted response has duplicate trade date %s", adjustment, tradeDate)
+			}
+			seen[tradeDate] = struct{}{}
+			dates = append(dates, tradeDate)
+			evidence.Rows = append(evidence.Rows, rawDailyRow{
+				TradeDate: tradeDate,
+				DateMS:    string(row["date_ms"]),
+				Open:      string(row["open_price"]),
+				High:      string(row["high_price"]),
+				Low:       string(row["low_price"]),
+				Close:     string(row["close_price"]),
+				Volume:    string(row["volume"]),
+				Turnover:  string(row["turnover"]),
+			})
+		}
+		sort.Strings(dates)
+		if expectedDates == nil {
+			expectedDates = dates
+		} else if !reflect.DeepEqual(expectedDates, dates) {
+			t.Fatalf("Hithink %s-adjusted date coverage differs from previous modes: got=%v want=%v", adjustment, dates, expectedDates)
+		}
+		modes = append(modes, evidence)
+	}
+	if len(expectedDates) != 23 {
+		t.Fatalf("Hithink adjustment window expected 23 trading dates, got %d: %v", len(expectedDates), expectedDates)
+	}
+	report["expected_trade_dates"] = expectedDates
+	report["modes"] = modes
+
+	actionQuery := url.Values{}
+	actionQuery.Set("thscode", symbol)
+	actionRaw, actionErr := client.get(ctx, "/api/a-share/corporate-actions/adjustment-factors", actionQuery)
+	if actionErr != nil {
+		t.Fatalf("request Hithink corporate-action adjustment factors: %v", actionErr)
+	}
+	actionDataRaw, actionErr := hithinkResponseData(actionRaw)
+	if actionErr != nil {
+		t.Fatalf("decode Hithink corporate-action response envelope: %v", actionErr)
+	}
+	var actionData struct {
+		THSCode string                       `json:"thscode"`
+		Ticker  string                       `json:"ticker"`
+		Item    []map[string]json.RawMessage `json:"item"`
+	}
+	if actionErr := json.Unmarshal(actionDataRaw, &actionData); actionErr != nil {
+		t.Fatalf("decode Hithink corporate-action rows: %v", actionErr)
+	}
+	if actionData.THSCode != symbol || actionData.Ticker != strings.Split(symbol, ".")[0] || len(actionData.Item) == 0 {
+		t.Fatalf("Hithink corporate-action identity or event coverage invalid: thscode=%q ticker=%q rows=%d", actionData.THSCode, actionData.Ticker, len(actionData.Item))
+	}
+	type rawCorporateAction struct {
+		ExDate           string `json:"ex_date"`
+		ExDateMS         string `json:"ex_date_ms_raw"`
+		DividendPerShare string `json:"dividend_per_share_raw"`
+		PerShareBonus    string `json:"per_share_bonus_raw"`
+	}
+	actionRows := make([]rawCorporateAction, 0, len(actionData.Item))
+	previousEventDate := ""
+	for rowIndex, item := range actionData.Item {
+		eventMillis, millisOK := hithinkParseFundamentalValue(item["ex_date_ms"])
+		eventDate, dateOK := hithinkDateFromMillis(eventMillis, location)
+		if !millisOK || !dateOK {
+			t.Fatalf("Hithink corporate-action row %d has invalid ex_date_ms: %s", rowIndex, string(item["ex_date_ms"]))
+		}
+		if previousEventDate != "" && eventDate > previousEventDate {
+			t.Fatalf("Hithink corporate-action events are not in documented descending ex-date order: previous=%s current=%s", previousEventDate, eventDate)
+		}
+		dividend := strings.TrimSpace(string(item["dividend_per_share"]))
+		bonus := strings.TrimSpace(string(item["per_share_bonus"]))
+		if dividend == "" || dividend == "null" || bonus == "" || bonus == "null" {
+			t.Fatalf("Hithink corporate-action row %d is missing dividend_per_share or per_share_bonus", rowIndex)
+		}
+		actionRows = append(actionRows, rawCorporateAction{
+			ExDate:           eventDate,
+			ExDateMS:         string(item["ex_date_ms"]),
+			DividendPerShare: string(item["dividend_per_share"]),
+			PerShareBonus:    string(item["per_share_bonus"]),
+		})
+		previousEventDate = eventDate
+	}
+	priceScale, priceOffset, bonusScale := 1.0, 0.0, 1.0
+	for _, action := range actionRows {
+		dividend, parseErr := strconv.ParseFloat(action.DividendPerShare, 64)
+		if parseErr != nil {
+			t.Fatalf("parse Hithink dividend_per_share for %s: %v", action.ExDate, parseErr)
+		}
+		bonus, parseErr := strconv.ParseFloat(action.PerShareBonus, 64)
+		if parseErr != nil {
+			t.Fatalf("parse Hithink per_share_bonus for %s: %v", action.ExDate, parseErr)
+		}
+		multiplier := 1 + bonus
+		priceScale = multiplier * priceScale
+		priceOffset = multiplier*priceOffset + dividend
+		bonusScale *= multiplier
+	}
+
+	noneByDate := make(map[string]rawDailyRow, len(modes[0].Rows))
+	backwardByDate := make(map[string]rawDailyRow, len(modes[2].Rows))
+	for _, row := range modes[0].Rows {
+		noneByDate[row.TradeDate] = row
+	}
+	for _, row := range modes[2].Rows {
+		backwardByDate[row.TradeDate] = row
+	}
+	priceMaxAbsError, volumeMaxAbsError := 0.0, 0.0
+	turnoverUnchanged := true
+	for tradeDate, rawRow := range noneByDate {
+		adjustedRow, ok := backwardByDate[tradeDate]
+		if !ok {
+			t.Fatalf("Hithink backward response is missing raw trade date %s", tradeDate)
+		}
+		pricePairs := []struct {
+			field    string
+			raw      string
+			adjusted string
+		}{
+			{field: "open", raw: rawRow.Open, adjusted: adjustedRow.Open},
+			{field: "high", raw: rawRow.High, adjusted: adjustedRow.High},
+			{field: "low", raw: rawRow.Low, adjusted: adjustedRow.Low},
+			{field: "close", raw: rawRow.Close, adjusted: adjustedRow.Close},
+		}
+		for _, pair := range pricePairs {
+			rawPrice, parseErr := strconv.ParseFloat(pair.raw, 64)
+			if parseErr != nil {
+				t.Fatalf("parse raw %s on %s: %v", pair.field, tradeDate, parseErr)
+			}
+			adjustedPrice, parseErr := strconv.ParseFloat(pair.adjusted, 64)
+			if parseErr != nil {
+				t.Fatalf("parse backward %s on %s: %v", pair.field, tradeDate, parseErr)
+			}
+			absError := math.Abs(rawPrice*priceScale + priceOffset - adjustedPrice)
+			if absError > priceMaxAbsError {
+				priceMaxAbsError = absError
+			}
+		}
+		rawVolume, parseErr := strconv.ParseFloat(rawRow.Volume, 64)
+		if parseErr != nil {
+			t.Fatalf("parse raw volume on %s: %v", tradeDate, parseErr)
+		}
+		adjustedVolume, parseErr := strconv.ParseFloat(adjustedRow.Volume, 64)
+		if parseErr != nil {
+			t.Fatalf("parse backward volume on %s: %v", tradeDate, parseErr)
+		}
+		volumeError := math.Abs(rawVolume/bonusScale - adjustedVolume)
+		if volumeError > volumeMaxAbsError {
+			volumeMaxAbsError = volumeError
+		}
+		if rawRow.Turnover != adjustedRow.Turnover {
+			turnoverUnchanged = false
 		}
 	}
-	encoded, err := json.Marshal(evidence)
-	if err != nil {
-		t.Fatalf("marshal backward-adjusted raw evidence: %v", err)
+	if priceMaxAbsError > 1e-6 || volumeMaxAbsError > 1e-6 || !turnoverUnchanged {
+		t.Fatalf("Hithink backward affine reconstruction failed: price_max_abs_error=%g volume_max_abs_error=%g turnover_unchanged=%t", priceMaxAbsError, volumeMaxAbsError, turnoverUnchanged)
 	}
-	t.Logf("LIVE_HITHINK_DAILY_BAR_BACKWARD_RAW %s", encoded)
-	if len(data.Item) == 0 {
-		t.Errorf("Hithink returned an empty raw backward-adjusted response for the requested window")
+	report["corporate_actions"] = map[string]any{
+		"thscode":   actionData.THSCode,
+		"ticker":    actionData.Ticker,
+		"row_count": len(actionRows),
+		"rows":      actionRows,
+		"affine_transform": map[string]any{
+			"price_scale":       priceScale,
+			"price_offset":      priceOffset,
+			"bonus_share_scale": bonusScale,
+		},
+		"reconstruction": map[string]any{
+			"price_max_abs_error":  priceMaxAbsError,
+			"volume_max_abs_error": volumeMaxAbsError,
+			"turnover_unchanged":   turnoverUnchanged,
+		},
+	}
+	encoded, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal Hithink adjustment evidence report: %v", err)
+	}
+	t.Logf("LIVE_HITHINK_ADJUSTMENT_REPORT_BEGIN\n%s\nLIVE_HITHINK_ADJUSTMENT_REPORT_END", encoded)
+	outputPath := strings.TrimSpace(os.Getenv("LIVE_HITHINK_ADJUSTMENT_REPORT_PATH"))
+	if outputPath == "" {
+		outputPath = "../../../live-historical-probe-report.json"
+	}
+	if writeErr := os.WriteFile(outputPath, append(encoded, '\n'), 0o644); writeErr != nil {
+		t.Errorf("write Hithink adjustment evidence report: %v", writeErr)
 	}
 }
 
@@ -949,9 +1147,16 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 			if message := liveProbeDailyContractError(bars, "hithink", "hithink", symbol, adjustment, startDate, endDate, 40); message != "" {
 				return len(bars), "", nil, errLiveProbeContract(message)
 			}
-			if adjustment != model.AdjustmentNone {
+			expectedAdjustmentMethod := ""
+			switch adjustment {
+			case model.AdjustmentForward:
+				expectedAdjustmentMethod = "hithink_api_forward"
+			case model.AdjustmentBackward:
+				expectedAdjustmentMethod = "hithink_api_backward"
+			}
+			if expectedAdjustmentMethod != "" {
 				for _, bar := range bars {
-					if bar.AdjustmentMethod != "hithink_api_"+string(adjustment) {
+					if bar.AdjustmentMethod != expectedAdjustmentMethod {
 						return len(bars), "", nil, errLiveProbeContract(capability + " adjustment method metadata mismatch")
 					}
 				}

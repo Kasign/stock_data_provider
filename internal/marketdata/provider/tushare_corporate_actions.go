@@ -129,6 +129,21 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 			if rowErr != nil {
 				return nil, rowErr
 			}
+			var referencePriceIncluded *bool
+			holderScope := model.CorporateActionHolderScopeUnknown
+			normalizedStatus := "unknown"
+			if status == "实施" || status == "已实施" {
+				normalizedStatus = "implemented"
+			} else if status == "预案" || status == "董事会预案" || status == "股东大会通过" {
+				normalizedStatus = "proposal"
+			}
+			termsComplete := exDate != "" && normalizedStatus == "implemented" &&
+				cashBeforeTax != nil && bonus != nil && transfer != nil
+			if exDate != "" && normalizedStatus == "implemented" {
+				included := true
+				referencePriceIncluded = &included
+				holderScope = model.CorporateActionHolderScopeAllShareholders
+			}
 			eventID := strings.Join([]string{symbol, reportDate, announcementDate, implementationDate}, "|")
 			if reportDate == "" || announcementDate == "" {
 				return nil, fmt.Errorf("Tushare dividend row %d is missing stable event identity fields", rowIndex)
@@ -140,7 +155,11 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 				ExDate: exDate, PayDate: payDate,
 				CashDividendCNY: cashAfterTax, CashDividendBeforeTaxCNY: cashBeforeTax,
 				BonusShareRatio: bonus, TransferShareRatio: transfer,
-				Source: p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
+				HolderScope:            holderScope,
+				ReferencePriceIncluded: referencePriceIncluded,
+				NormalizedStatus:       normalizedStatus,
+				TermsComplete:          termsComplete,
+				Source:                 p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
 				QualityStatus:  model.QualityDegraded,
 				QualityReasons: []string{"provider_available_at_timestamp_not_exposed_by_dividend"},
 			})

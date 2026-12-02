@@ -1,5 +1,8 @@
 # LLM → Researchflow 消费者依赖
 
+更新时间：2026-11-30  
+代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+
 ## 1. 依赖方向
 
 项目总规划规定 Researchflow 是跨模块流程编排与结果综合层，LLM 是模型协议适配层。允许 Researchflow 通过 LLM 公开 Provider Port 调用模型；LLM 不得 import Researchflow、Research 或 Quant。
@@ -31,7 +34,7 @@
 
 ## 5. 当前接入证据
 
-项目总规划和 LLM/Researchflow 公开边界明确，但在当前代码树中尚未发现 Researchflow 对 `llm.Provider` 的实际调用接线。Server 文档也将 SRV-010 生产 Provider 装配列为阻塞项。因此当前状态是接口边界已定义、运行时消费者接入待完成；不能把跨模块静态契约核对描述成端到端模型调用已通过。
+项目总规划和 LLM/Researchflow 公开边界明确；当前代码树尚未发现 Researchflow 对 `llm.Provider` 的实际 `Generate` 调用接线。Server 已完成 Provider 配置校验、Secret 注入、固定 DestinationPolicy、ResponsesAdapter 构造并将其保存到 Researchflow Execution Composition。Server 任务 SRV-010 仍未关闭，剩余条件是 Researchflow 真实 ModelRequest/Generate 消费者、Run 上下文/Deadline/取消传播及真实 Gateway 验收，不再是 Provider Adapter 构造。因此当前状态是接口和 Server Provider 组合已具备、运行时消费者接入待完成；不能把静态契约核对描述成端到端模型调用已通过。
 
 ## 6. 验收标准
 

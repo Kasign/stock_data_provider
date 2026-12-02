@@ -21,37 +21,18 @@
           <span class="brand-copy"><strong>行情研究台</strong><small>A 股市场数据与研究</small></span>
         </a>
         <nav class="side-nav" aria-label="主导航">
-          <div class="nav-group" data-nav-group="market">
-            <button class="nav-link primary-nav-link" type="button" data-view="market" data-nav-primary="market" aria-label="市场观察" title="市场观察"><span class="nav-icon" aria-hidden="true">⌂</span><span>市场观察</span></button>
-            <div class="nav-subnav" id="market-subnav">
-              <button class="nav-link nav-sub-link" type="button" data-view="stocks" aria-label="个股行情" title="个股行情"><span class="nav-icon" aria-hidden="true">↗</span><span>个股行情</span></button>
-            </div>
-          </div>
-          <div class="nav-group" data-nav-group="research">
-            <button class="nav-link primary-nav-link" type="button" data-view="research" data-nav-primary="research" aria-label="研究中心" title="研究中心"><span class="nav-icon" aria-hidden="true">⌑</span><span>研究中心</span></button>
-            <div class="nav-subnav" id="research-subnav">
-              <button class="nav-link nav-sub-link" type="button" data-view="chat" aria-label="问股（待接入）" title="问股（待接入）"><span class="nav-icon" aria-hidden="true">✦</span><span>问股</span><span class="nav-link-state" title="服务端会话接口待接入">待接入</span></button>
-            </div>
-          </div>
-          <div class="nav-group" data-nav-group="quant">
-            <button class="nav-link primary-nav-link" type="button" data-view="screening" data-nav-primary="quant" aria-label="量化研究" title="量化研究"><span class="nav-icon" aria-hidden="true">⌕</span><span>量化研究</span><span class="nav-link-state" title="当前仅支持已加载分页的本地条件筛选">本地筛选</span></button>
-          </div>
-          <div class="nav-group" data-nav-group="tasks">
-            <button class="nav-link primary-nav-link" type="button" data-view="tasks" data-nav-primary="tasks" aria-label="研究任务" title="研究任务"><span class="nav-icon" aria-hidden="true">▤</span><span>研究任务</span></button>
-          </div>
-          <div class="nav-group" data-nav-group="tracking">
-            <button class="nav-link primary-nav-link" type="button" data-view="watchlist" data-nav-primary="tracking" aria-label="跟踪中心" title="跟踪中心"><span class="nav-icon" aria-hidden="true">☆</span><span>跟踪中心</span></button>
-            <div class="nav-subnav" id="tracking-subnav">
-              <button class="nav-link nav-sub-link" type="button" data-view="alerts" aria-label="告警（待接入）" title="告警（待接入）"><span class="nav-icon" aria-hidden="true">⚑</span><span>告警</span><span class="nav-link-state" title="服务端规则与评估接口待接入">待接入</span></button>
-              <button class="nav-link nav-sub-link" type="button" data-view="notifications" aria-label="通知中心（待接入）" title="通知中心（待接入）"><span class="nav-icon" aria-hidden="true">♧</span><span>通知中心</span><span class="nav-link-state" title="服务端收件箱与投递接口待接入">待接入</span></button>
-            </div>
-          </div>
-          <div class="nav-group" data-nav-group="data">
-            <button class="nav-link primary-nav-link" type="button" data-view="data" data-nav-primary="data" aria-label="数据中心" title="数据中心"><span class="nav-icon" aria-hidden="true">▥</span><span>数据中心</span></button>
-          </div>
-          <div class="nav-group" data-nav-group="settings">
-            <button class="nav-link primary-nav-link" type="button" data-view="settings" data-nav-primary="settings" aria-label="系统设置" title="系统设置"><span class="nav-icon" aria-hidden="true">⚙</span><span>系统设置</span></button>
-          </div>
+          <button class="nav-link" type="button" data-view="market" aria-label="市场总览" title="市场总览"><span class="nav-icon" aria-hidden="true">⌂</span><span>市场总览</span></button>
+          <button class="nav-link" type="button" data-view="stocks" aria-label="个股行情" title="个股行情"><span class="nav-icon" aria-hidden="true">↗</span><span>个股行情</span></button>
+          <button class="nav-link" type="button" data-view="watchlist" aria-label="自选与观察" title="自选与观察"><span class="nav-icon" aria-hidden="true">☆</span><span>自选与观察</span></button>
+          <button class="nav-link" type="button" data-view="research" aria-label="个股深度研究" title="个股深度研究"><span class="nav-icon" aria-hidden="true">⌑</span><span>个股深度研究</span></button>
+          <button class="nav-link" type="button" data-view="tasks" aria-label="分析任务" title="分析任务"><span class="nav-icon" aria-hidden="true">▤</span><span>分析任务</span></button>
+          <button class="nav-link" type="button" data-view="screening" aria-label="条件选股" title="条件选股"><span class="nav-icon" aria-hidden="true">⌕</span><span>条件选股</span><span class="nav-link-state" title="当前仅支持已加载分页的本地条件筛选">本地筛选</span></button>
+          <button class="nav-link" type="button" data-view="alerts" aria-label="告警（待接入）" title="告警（待接入）"><span class="nav-icon" aria-hidden="true">⚑</span><span>告警</span><span class="nav-link-state" title="服务端规则与评估接口待接入">待接入</span></button>
+          <button class="nav-link" type="button" data-view="chat" aria-label="问股（待接入）" title="问股（待接入）"><span class="nav-icon" aria-hidden="true">✦</span><span>问股</span><span class="nav-link-state" title="服务端会话接口待接入">待接入</span></button>
+          <button class="nav-link" type="button" data-view="notifications" aria-label="通知中心（待接入）" title="通知中心（待接入）"><span class="nav-icon" aria-hidden="true">♧</span><span>通知中心</span><span class="nav-link-state" title="服务端收件箱与投递接口待接入">待接入</span></button>
+          <button class="nav-link" type="button" data-view="data" aria-label="数据中心" title="数据中心"><span class="nav-icon" aria-hidden="true">▥</span><span>数据中心</span></button>
+          <button class="nav-link" type="button" data-view="diagnostics" aria-label="数据诊断" title="数据诊断"><span class="nav-icon" aria-hidden="true">◎</span><span>数据诊断</span></button>
+          <button class="nav-link" type="button" data-view="settings" aria-label="设置中心" title="设置中心"><span class="nav-icon" aria-hidden="true">⚙</span><span>设置中心</span></button>
         </nav>
         <div class="sidebar-bottom">
           <p class="sidebar-footnote">研究工具 · 不执行真实交易</p>
@@ -74,7 +55,7 @@
 
         <section class="view" id="market-view">
           <div class="page-heading">
-            <div><p class="eyebrow">市场总览</p><p class="page-subtitle">从指数与市场广度开始，查看当日情绪、市场成交与资金、热点板块、涨跌停池、人气榜、龙虎榜和交易日历。每个模块独立呈现来源、时间与数据质量。</p></div>
+            <div><p class="eyebrow">MARKET OVERVIEW / 01</p><h1>市场总览</h1><p class="page-subtitle">从指数与市场广度开始，查看当日情绪、市场成交与资金、热点板块、涨跌停池、人气榜、龙虎榜和交易日历。每个模块独立呈现来源、时间与数据质量。</p></div>
             
           </div>
 
@@ -534,18 +515,18 @@
             <div class="last-updated"><span class="status-dot"></span><span>队列模式</span><strong>异步持久化</strong></div>
           </div>
           <div class="task-workspace-grid">
-          <section class="panel recent-analysis-panel">
-            <div class="panel-heading"><div><h2>最近分析</h2><p>仅保存在当前浏览器的任务引用，不保存完整报告或替代服务端历史。</p></div><span class="soft-badge" id="recent-analysis-count">0 / 10</span></div>
-            <div class="recent-analysis-tools">
-              <label class="recent-analysis-search"><span>搜索最近任务</span><input id="recent-analysis-search" type="search" placeholder="股票代码、Task ID、Run ID、失败代码或错误摘要…" autocomplete="off" /></label>
-              <label class="field recent-analysis-filter"><span>状态</span><select id="recent-analysis-status"><option value="all">全部状态</option><option value="queued">排队中</option><option value="running">运行中</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option></select></label>
-              <label class="field recent-analysis-filter"><span>任务类型</span><select id="recent-analysis-type"><option value="all">全部类型</option><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描</option><option value="position_review">持仓复核（历史记录）</option></select></label>
-              <label class="field recent-analysis-filter"><span>创建日期起</span><input id="recent-analysis-from" type="date"></label>
-              <label class="field recent-analysis-filter"><span>创建日期止</span><input id="recent-analysis-to" type="date"></label>
-              <button class="button button-secondary recent-analysis-clear" id="clear-recent-analysis" type="button">清空本地列表</button>
+          <section class="panel recent-runs-panel">
+            <div class="panel-heading"><div><h2>最近研究 Run</h2><p>仅保存在当前浏览器的任务引用，不保存完整报告或替代服务端历史。</p></div><span class="soft-badge" id="recent-runs-count">0 / 10</span></div>
+            <div class="recent-runs-tools">
+              <label class="recent-runs-search"><span>搜索最近任务</span><input id="recent-runs-search" type="search" placeholder="股票代码、Task ID、Run ID、失败代码或错误摘要…" autocomplete="off" /></label>
+              <label class="field recent-runs-filter"><span>状态</span><select id="recent-runs-status"><option value="all">全部状态</option><option value="queued">排队中</option><option value="running">运行中</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option></select></label>
+              <label class="field recent-runs-filter"><span>任务类型</span><select id="recent-runs-type"><option value="all">全部类型</option><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描</option><option value="position_review">持仓复核（历史记录）</option></select></label>
+              <label class="field recent-runs-filter"><span>创建日期起</span><input id="recent-runs-from" type="date"></label>
+              <label class="field recent-runs-filter"><span>创建日期止</span><input id="recent-runs-to" type="date"></label>
+              <button class="button button-secondary recent-runs-clear" id="clear-recent-runs" type="button">清空本地列表</button>
             </div>
-            <p class="recent-analysis-feedback" id="recent-analysis-feedback" role="status" aria-live="polite" hidden></p>
-            <div class="recent-analysis-list" id="recent-analysis-list"><div class="empty-row">完成一次分析后，这里会显示最近任务。</div></div>
+            <p class="recent-runs-feedback" id="recent-runs-feedback" role="status" aria-live="polite" hidden></p>
+            <div class="recent-runs-list" id="recent-runs-list"><div class="empty-row">完成一次研究后，这里会显示最近任务。</div></div>
           </section>
           
             <section class="panel task-create-panel">
@@ -1231,6 +1212,7 @@
                     </div>
                     <form class="settings-field-grid owner-session-form" id="owner-login-form" hidden>
                       <label class="field"><span>Owner 密码</span><input id="owner-login-password" type="password" autocomplete="current-password" maxlength="1024" required /></label>
+                      <label class="field" id="owner-setup-confirm-field" hidden><span>确认新密码</span><input id="owner-setup-confirm-password" type="password" autocomplete="new-password" maxlength="1024" /></label>
                       <div class="owner-session-actions"><button class="button button-primary" id="owner-login-button" type="submit">登录</button></div>
                     </form>
                     <div id="owner-session-authenticated" hidden>
@@ -1251,11 +1233,67 @@
                     <label class="field"><span>备份内容范围</span><select disabled><option>应用配置 / 数据库 / 配置与数据库</option></select></label>
                     <label class="field"><span>最近备份状态</span><input disabled placeholder="需要服务端备份任务与审计 API" /></label>
                   </div>
-                  <p class="settings-boundary-note">Owner Session 登录、退出与密码修改已接入。服务密钥轮换、管理 API 访问范围、审计记录查询和服务器备份恢复尚无可用接口，相关控件继续保持禁用；浏览器不会读取服务器文件或保存管理员密码。</p>
+                  <p class="settings-boundary-note">Owner Session 首次设置、强制重设、登录、退出与登录后修改密码已接入。服务密钥轮换、管理 API 访问范围、审计记录查询和服务器备份恢复尚无可用接口，相关控件继续保持禁用；浏览器不会读取服务器文件或保存管理员密码。</p>
                 </div>
               </section>
             </div>
           </div>
+        </section>
+
+<section class="view feature-view" id="diagnostics-view" hidden aria-labelledby="diagnostics-title">
+          <div class="page-heading">
+            <div><p class="eyebrow">WORKSPACE / DIAGNOSTICS</p><h1 id="diagnostics-title">数据诊断</h1><p class="page-subtitle">输入股票代码，逐个调用该标的相关的全部数据端点，显示状态、耗时、质量与错误；可另行执行 Provider 级主动探测。</p></div>
+            <div class="feature-status"><span class="availability-pill is-readonly" id="diagnostics-overall">未运行</span></div>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><h2>单只股票数据诊断</h2><p>并发调用行情、聚合快照、日线、公司概况、板块、交易状态、涨跌停规则、公告、财务、筹码、个股资金流与估值端点。</p></div></div>
+            <div class="diagnostics-toolbar">
+              <label class="field"><span>股票代码</span><input id="diagnostics-symbol" type="text" value="600519.SH" maxlength="32" autocomplete="off" spellcheck="false" placeholder="例如 600519.SH"></label>
+              <label class="field"><span>交易日</span><input id="diagnostics-date" type="date"></label>
+              <button class="button" id="run-diagnostics" type="button">运行诊断</button>
+              <small class="diagnostics-build" id="diagnostics-build"></small>
+            </div>
+            <p class="diagnostics-summary" id="diagnostics-summary">尚未运行。诊断只读取接口返回，不写入任何数据。</p>
+            <div class="diagnostics-stats" id="diagnostics-stats" hidden>
+              <article class="diagnostics-stat" data-tone="total"><span class="diagnostics-stat-value" id="diagnostics-stat-total">—</span><span class="diagnostics-stat-label">检查项</span></article>
+              <article class="diagnostics-stat" data-tone="ok"><span class="diagnostics-stat-value" id="diagnostics-stat-ok">—</span><span class="diagnostics-stat-label">通过</span></article>
+              <article class="diagnostics-stat" data-tone="degraded"><span class="diagnostics-stat-value" id="diagnostics-stat-degraded">—</span><span class="diagnostics-stat-label">降级</span></article>
+              <article class="diagnostics-stat" data-tone="failed"><span class="diagnostics-stat-value" id="diagnostics-stat-failed">—</span><span class="diagnostics-stat-label">失败</span></article>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table diagnostics-table">
+                <thead><tr><th>数据项</th><th>结果</th><th>耗时</th><th>质量</th><th>关键字段</th><th>错误 / 降级原因</th></tr></thead>
+                <tbody id="diagnostics-rows"><tr><td colspan="6">尚未运行。</td></tr></tbody>
+              </table>
+            </div>
+            <details class="diagnostics-export" id="diagnostics-export" hidden>
+              <summary>诊断结果 JSON（复制后可直接发给维护者，无需截图）</summary>
+              <div class="diagnostics-export-actions">
+                <button class="button button-secondary" id="copy-diagnostics-json" type="button">复制 JSON</button>
+                <span class="diagnostics-export-status" id="diagnostics-export-status" role="status" aria-live="polite"></span>
+              </div>
+              <textarea class="diagnostics-export-text" id="diagnostics-export-text" readonly rows="14" spellcheck="false" aria-label="诊断结果 JSON"></textarea>
+            </details>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><h2>数据源主动探测</h2><p>对该标的的行情、日线、交易状态、证券档案、估值、筹码与资金流执行 Provider 级 connectivity / contract / quality 检查；探测条目由服务端返回。</p></div></div>
+            <div class="diagnostics-toolbar">
+              <button class="button button-secondary" id="run-diagnostic-probe" type="button">运行探测</button>
+              <button class="button button-secondary" id="copy-probe-json" type="button" hidden>复制探测 JSON</button>
+              <span class="diagnostics-export-status" id="probe-export-status" role="status" aria-live="polite"></span>
+            </div>
+            <div id="diagnostics-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
+            <details class="diagnostics-market-probe" id="diagnostics-market-probe">
+              <summary>市场级能力探测（交易日历、指数、指数目录、市场广度、行业排行、涨跌停池、龙虎榜、人气榜、市场资金流，不带股票代码）</summary>
+              <p class="diagnostics-summary">市场级能力不接受股票代码过滤，服务端若收到 symbols 会返回 400；这里单独发起探测，用来判断某个数据源在“非个股”能力上是否还有可用接口。</p>
+              <div class="diagnostics-toolbar">
+                <button class="button button-secondary" id="run-market-probe" type="button">运行市场级探测</button>
+                <button class="button button-secondary" id="copy-market-probe-json" type="button" hidden>复制市场级 JSON</button>
+                <span class="diagnostics-export-status" id="market-probe-export-status" role="status" aria-live="polite"></span>
+              </div>
+              <div id="diagnostics-market-probe-result"><p class="diagnostics-summary">尚未运行。</p></div>
+            </details>
+          </section>
         </section>
 
 <footer class="page-footer"><span>行情研究台 · Go 数据服务</span><span>行情与分析结果仅供研究；数据质量与时点限制须独立评估。</span></footer>

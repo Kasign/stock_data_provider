@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/risk"
@@ -51,25 +52,56 @@ func (p TrendPayload) validate() error                 { return p.value.Validate
 func (p TrendPayload) marshalPayload() ([]byte, error) { return json.Marshal(p.value) }
 func (p TrendPayload) MarshalJSON() ([]byte, error)    { return p.marshalPayload() }
 
-// RiskPayload 是 risk/1.0.0 的强类型载荷。
+// RiskPayload 是 risk Payload 的强类型载荷。
+// 1.0.0 冻结且不含解释字段；2.0.0 将四个解释字段纳入权威 Decision 结构。
 type RiskPayload struct {
-	value risk.Decision
+	value   risk.Decision
+	version string
 }
 
 func NewRiskPayload(value risk.Decision) (RiskPayload, error) {
+	return newRiskPayloadAtVersion(value, "1.0.0")
+}
+
+// NewRiskPayloadV2 构造 risk/2.0.0 Payload，允许携带 2.0.0 的解释字段。
+func NewRiskPayloadV2(value risk.Decision) (RiskPayload, error) {
+	return newRiskPayloadAtVersion(value, "2.0.0")
+}
+
+func newRiskPayloadAtVersion(value risk.Decision, version string) (RiskPayload, error) {
 	copyValue := cloneRiskDecision(value)
 	if err := copyValue.Validate(); err != nil {
 		return RiskPayload{}, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
 	}
-	return RiskPayload{value: copyValue}, nil
+	if version == "1.0.0" && hasExplanationFields(copyValue) {
+		return RiskPayload{}, fmt.Errorf("%w: risk/1.0.0 cannot carry 2.0.0 explanation fields", ErrInvalidEnvelope)
+	}
+	return RiskPayload{value: copyValue, version: version}, nil
 }
 
-func (p RiskPayload) Decision() risk.Decision         { return cloneRiskDecision(p.value) }
-func (RiskPayload) resultType() string                { return "risk" }
-func (RiskPayload) payloadSchemaVersion() string      { return "1.0.0" }
-func (p RiskPayload) validate() error                 { return p.value.Validate() }
-func (p RiskPayload) marshalPayload() ([]byte, error) { return json.Marshal(p.value) }
-func (p RiskPayload) MarshalJSON() ([]byte, error)    { return p.marshalPayload() }
+func hasExplanationFields(value risk.Decision) bool {
+	for _, reason := range value.Reasons {
+		if reason.RuleRef != nil || len(reason.ObservedValue) != 0 ||
+			reason.ExpectedRange != nil || reason.RemediationCode != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (p RiskPayload) Decision() risk.Decision { return cloneRiskDecision(p.value) }
+func (RiskPayload) resultType() string        { return "risk" }
+func (p RiskPayload) payloadSchemaVersion() string {
+	if p.version == "" {
+		return "1.0.0"
+	}
+	return p.version
+}
+func (p RiskPayload) validate() error { return p.value.Validate() }
+func (p RiskPayload) marshalPayload() ([]byte, error) {
+	return json.Marshal(p.value)
+}
+func (p RiskPayload) MarshalJSON() ([]byte, error) { return p.marshalPayload() }
 
 // indicatorPayloadValue 是 IndicatorResultPayload 1.0.0 的 JSON 结构。
 // 此结构校验只负责容器、映射和跨字段一致性；metric_code 的单位、精度、值域、
@@ -203,6 +235,10 @@ func DecodePayload(resultType, schemaVersion string, raw json.RawMessage) (Paylo
 		return nil, fmt.Errorf("%w: payload JSON is invalid: %v", ErrInvalidEnvelope, err)
 	}
 	switch {
+	case resultType == "indicator" && schemaVersion == "1.0.0":
+		return DecodeIndicatorPayload(raw)
+	case resultType == factorResultType && schemaVersion == factorPayloadSchemaVersion:
+		return DecodeFactorPayload(raw)
 	case resultType == "trend" && schemaVersion == "1.0.0":
 		var value trend.Result
 		if err := decodeStrictPayload(raw, &value); err != nil {
@@ -215,6 +251,12 @@ func DecodePayload(resultType, schemaVersion string, raw json.RawMessage) (Paylo
 			return nil, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
 		}
 		return NewRiskPayload(value)
+	case resultType == "risk" && schemaVersion == "2.0.0":
+		var value risk.Decision
+		if err := decodeStrictPayload(raw, &value); err != nil {
+			return nil, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
+		}
+		return NewRiskPayloadV2(value)
 	default:
 		return nil, fmt.Errorf("%w: %s/%s", ErrUnsupportedPayload, resultType, schemaVersion)
 	}
@@ -323,6 +365,14 @@ func (envelope Envelope) Validate() error {
 	case RiskPayload:
 		if payload.value.SystemAsOf != envelope.SystemAsOf {
 			return ErrInvalidEnvelope
+		}
+	case IndicatorPayload:
+		if err := validateIndicatorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.AlgorithmVersion, envelope.QualityStatus, envelope.ResultStatus); err != nil {
+			return err
+		}
+	case FactorPayload:
+		if err := validateFactorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.AlgorithmVersion, envelope.QualityStatus, envelope.ResultStatus); err != nil {
+			return err
 		}
 	default:
 		return ErrUnsupportedPayload
@@ -441,7 +491,7 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 
 func supportedPayloadValue(payload Payload) bool {
 	switch payload.(type) {
-	case TrendPayload, RiskPayload:
+	case TrendPayload, RiskPayload, IndicatorPayload, FactorPayload:
 		return true
 	default:
 		return false
@@ -472,7 +522,23 @@ func cloneRiskDecision(value risk.Decision) risk.Decision {
 	copyValue := value
 	copyValue.Reasons = append([]risk.Reason{}, value.Reasons...)
 	for index := range copyValue.Reasons {
-		copyValue.Reasons[index].EvidenceRefs = append([]string{}, value.Reasons[index].EvidenceRefs...)
+		reason := &copyValue.Reasons[index]
+		reason.EvidenceRefs = append([]string{}, value.Reasons[index].EvidenceRefs...)
+		if value.Reasons[index].RuleRef != nil {
+			ref := *value.Reasons[index].RuleRef
+			reason.RuleRef = &ref
+		}
+		if value.Reasons[index].ExpectedRange != nil {
+			ref := *value.Reasons[index].ExpectedRange
+			reason.ExpectedRange = &ref
+		}
+		if value.Reasons[index].RemediationCode != nil {
+			ref := *value.Reasons[index].RemediationCode
+			reason.RemediationCode = &ref
+		}
+		if value.Reasons[index].ObservedValue != nil {
+			reason.ObservedValue = append(json.RawMessage{}, value.Reasons[index].ObservedValue...)
+		}
 	}
 	copyValue.InputRefs = append([]string{}, value.InputRefs...)
 	return copyValue
@@ -565,4 +631,68 @@ func canonicalEnvelopeTime(value string) bool {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	return err == nil && parsed.Location() == time.UTC &&
 		strings.HasSuffix(value, "Z") && parsed.UTC().Format(time.RFC3339Nano) == value
+}
+
+// validateIndicatorManifestMetadata binds every Indicator Metric to the immutable Manifest.
+// Result lifecycle status is derived from the common metric status; it is not inferred from
+// the numeric value or from the algorithm's domain-specific meaning.
+func validateIndicatorManifestMetadata(value indicatorPayloadValue, period, systemAsOf, algorithmVersion, qualityStatus, resultStatus string) error {
+	if len(value.Metrics) == 0 {
+		return ErrInvalidEnvelope
+	}
+	first := value.Metrics[0]
+	expectedResultStatus, ok := indicatorResultStatus(first.MetricStatus)
+	if !ok || expectedResultStatus != resultStatus {
+		return ErrInvalidEnvelope
+	}
+	for _, item := range value.Metrics {
+		if item.Period != period ||
+			item.SystemAsOf != systemAsOf ||
+			item.CalculationVersion != algorithmVersion ||
+			string(item.QualityStatus) != qualityStatus ||
+			item.MetricStatus != first.MetricStatus {
+			return ErrInvalidEnvelope
+		}
+	}
+	return nil
+}
+
+func indicatorResultStatus(status metric.Status) (string, bool) {
+	switch status {
+	case metric.StatusAvailable:
+		return "completed", true
+	case metric.StatusInsufficientData:
+		return "insufficient_data", true
+	case metric.StatusInsufficientSample:
+		return "insufficient_sample", true
+	default:
+		return "", false
+	}
+}
+
+// validateFactorManifestMetadata 把 DecimalQuantMetric 的计算上下文绑定到不可变 Manifest。
+// 生命周期状态从领域 MetricStatus 派生，不从数值或算法含义推断。
+func validateFactorManifestMetadata(value factor.DecimalQuantMetric, period, systemAsOf, algorithmVersion, qualityStatus, resultStatus string) error {
+	expectedResultStatus, ok := factorResultStatus(value.MetricStatus)
+	if !ok || expectedResultStatus != resultStatus {
+		return ErrInvalidEnvelope
+	}
+	if value.Period != period ||
+		value.SystemAsOf != systemAsOf ||
+		value.CalculationVersion != algorithmVersion ||
+		string(value.QualityStatus) != qualityStatus {
+		return ErrInvalidEnvelope
+	}
+	return nil
+}
+
+func factorResultStatus(status factor.Status) (string, bool) {
+	switch status {
+	case factor.StatusAvailable:
+		return "completed", true
+	case factor.StatusInsufficientData:
+		return "insufficient_data", true
+	default:
+		return "", false
+	}
 }

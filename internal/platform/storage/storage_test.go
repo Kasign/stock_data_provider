@@ -258,7 +258,7 @@ type migrationTestState struct {
 	skipAppliedHistoryUpdate bool
 	physicalConnClosed       bool
 	historyCreated           bool
-	historyColumnsUpgraded   bool
+	historyColumnCount       int
 }
 
 type migrationTestConnector struct {
@@ -300,6 +300,12 @@ func (c migrationTestConn) Begin() (driver.Tx, error) {
 
 func (c migrationTestConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
 	switch {
+	case strings.Contains(query, "information_schema.columns") && strings.Contains(query, "platform_schema_migrations"):
+		total := c.state.historyColumnCount
+		if total == 0 {
+			total = 9
+		}
+		return &migrationTestRows{columns: []string{"total_columns", "expected_columns"}, values: [][]driver.Value{{int64(total), int64(9)}}}, nil
 	case strings.Contains(query, "GET_LOCK"):
 		if c.state.failLockAcquire {
 			return nil, errors.New("private lock acquisition detail")
@@ -344,8 +350,6 @@ func (c migrationTestConn) ExecContext(_ context.Context, query string, args []d
 	switch {
 	case strings.HasPrefix(query, "CREATE TABLE IF NOT EXISTS platform_schema_migrations"):
 		c.state.historyCreated = true
-	case strings.HasPrefix(query, "ALTER TABLE platform_schema_migrations ADD COLUMN IF NOT EXISTS"):
-		c.state.historyColumnsUpgraded = true
 	case strings.Contains(query, "INSERT INTO platform_schema_migrations"):
 		version, ok := args[1].Value.(int64)
 		if !ok {
@@ -407,6 +411,25 @@ func (r *migrationTestRows) Next(destination []driver.Value) error {
 	return nil
 }
 
+func TestApplyMigrationsRejectsLegacyHistorySchema(t *testing.T) {
+	state := &migrationTestState{
+		applied: make(map[uint64]string), pending: make(map[uint64]string),
+		failed: make(map[uint64]int), lockAcquired: true, historyColumnCount: 10,
+	}
+	db := sql.OpenDB(migrationTestConnector{state: state})
+	defer db.Close()
+	err := ApplyMigrations(context.Background(), db, "analysis", []Migration{{
+		Version: 1, Description: "create table",
+		Statements: []string{"CREATE TABLE sample (id BIGINT PRIMARY KEY)"},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "current baseline") {
+		t.Fatalf("ApplyMigrations() error = %v, want strict legacy History rejection", err)
+	}
+	if len(state.statements) != 0 {
+		t.Fatalf("legacy History schema must be rejected before applying module DDL: %v", state.statements)
+	}
+}
+
 func TestApplyMigrationsAppliesInOrderAndIsIdempotent(t *testing.T) {
 	state := &migrationTestState{applied: make(map[uint64]string), pending: make(map[uint64]string), failed: make(map[uint64]int), lockAcquired: true}
 	db := sql.OpenDB(migrationTestConnector{state: state})
@@ -418,8 +441,8 @@ func TestApplyMigrationsAppliesInOrderAndIsIdempotent(t *testing.T) {
 	if err := ApplyMigrations(context.Background(), db, "analysis", migrations); err != nil {
 		t.Fatal(err)
 	}
-	if !state.historyCreated || !state.historyColumnsUpgraded || !state.lockReleased {
-		t.Fatalf("migration lifecycle incomplete: history=%t columnsUpgraded=%t lockReleased=%t", state.historyCreated, state.historyColumnsUpgraded, state.lockReleased)
+	if !state.historyCreated || !state.lockReleased {
+		t.Fatalf("migration lifecycle incomplete: history=%t lockReleased=%t", state.historyCreated, state.lockReleased)
 	}
 	if !state.started[1] || !state.finished[1] || !state.finished[2] {
 		t.Fatalf("migration execution timestamps were not recorded: started=%v finished=%v", state.started, state.finished)
@@ -713,50 +736,25 @@ func TestDependencyFaultRetryabilityIsConservative(t *testing.T) {
 	}
 }
 
-func TestPrepareMigrationsChecksumsOperationsAndPreservesLegacyChecksums(t *testing.T) {
-	legacy := []Migration{{Version: 1, Description: "legacy", Statements: []string{"CREATE TABLE sample (id BIGINT PRIMARY KEY)"}}}
-	_, legacyChecksum, err := prepareMigrations("market_data", legacy)
+func TestPrepareMigrationsChecksumsStatementsDeterministically(t *testing.T) {
+	migrations := []Migration{{Version: 1, Description: "baseline", Statements: []string{"CREATE TABLE sample (id BIGINT PRIMARY KEY)"}}}
+	_, first, err := prepareMigrations("market_data", migrations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	withEmptyOperations := []Migration{{Version: 1, Description: "legacy", Statements: []string{"CREATE TABLE sample (id BIGINT PRIMARY KEY)"}, Operations: []MigrationOperation{}}}
-	_, emptyChecksum, err := prepareMigrations("market_data", withEmptyOperations)
+	_, second, err := prepareMigrations("market_data", migrations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if legacyChecksum[1] != emptyChecksum[1] {
-		t.Fatal("adding an empty operations list must not change a published statement-only checksum")
+	if first[1] == "" || first[1] != second[1] {
+		t.Fatalf("statement checksum is not deterministic: %q / %q", first[1], second[1])
 	}
-	withOperation := []Migration{{Version: 1, Description: "legacy", Statements: []string{"CREATE TABLE sample (id BIGINT PRIMARY KEY)"}, Operations: []MigrationOperation{{
-		Kind: MigrationOperationEnsureColumn, Table: "sample", Name: "source_version", Definition: "VARCHAR(32) NOT NULL DEFAULT ''",
-	}}}}
-	_, operationChecksum, err := prepareMigrations("market_data", withOperation)
+	migrations[0].Statements[0] = "CREATE TABLE sample (id INT PRIMARY KEY)"
+	_, changed, err := prepareMigrations("market_data", migrations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if legacyChecksum[1] == operationChecksum[1] {
-		t.Fatal("changing migration operations must change the checksum")
-	}
-	withOperation[0].Operations[0].Name = "other_column"
-	_, changedChecksum, err := prepareMigrations("market_data", withOperation)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if operationChecksum[1] == changedChecksum[1] {
-		t.Fatal("changing an operation definition must change the checksum")
-	}
-}
-
-func TestPrepareMigrationsRejectsUnsafeOperations(t *testing.T) {
-	cases := []MigrationOperation{
-		{Kind: MigrationOperationEnsureColumn, Table: "sample;DROP", Name: "column", Definition: "INT"},
-		{Kind: MigrationOperationEnsureColumn, Table: "sample", Name: "column", Definition: "INT; DROP TABLE sample"},
-		{Kind: MigrationOperationEnsureNonUniqueIndex, Table: "sample", Name: "idx_sample", Columns: "id); DROP TABLE sample"},
-		{Kind: "arbitrary_sql", Table: "sample", Name: "x"},
-	}
-	for _, operation := range cases {
-		if _, _, err := prepareMigrations("market_data", []Migration{{Version: 1, Description: "unsafe operation", Operations: []MigrationOperation{operation}}}); err == nil {
-			t.Fatalf("unsafe migration operation was accepted: %+v", operation)
-		}
+	if first[1] == changed[1] {
+		t.Fatal("changing a migration statement must change its checksum")
 	}
 }

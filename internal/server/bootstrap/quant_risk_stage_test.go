@@ -1,0 +1,92 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	"example.com/stock-analysis-flow/internal/quant/risk"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+)
+
+const quantRiskTestResultID = "quant_result:sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+var (
+	quantRiskTestSnapshotRef          = "data_snapshot:sha256:" + strings.Repeat("c", 64)
+	quantRiskTestAuthRef              = "data_authorization:opaque-token"
+	quantRiskTestLimitPoolSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
+	quantRiskTestLimitPoolAuthRef     = "data_authorization:limit-pool-opaque"
+	quantRiskTestOrderBookSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("d", 64)
+	quantRiskTestOrderBookAuthRef     = "data_authorization:order-book-opaque-token"
+	quantRiskTestRefs                 = []string{
+		quantRiskTestSnapshotRef, quantRiskTestAuthRef,
+		quantRiskTestOrderBookSnapshotRef, quantRiskTestOrderBookAuthRef,
+		quantRiskTestLimitPoolSnapshotRef, quantRiskTestLimitPoolAuthRef,
+	}
+)
+
+type quantRiskContractAdapterStub struct {
+	output  quantstage.RiskOutput
+	quality quantstage.RiskQualitySummary
+}
+
+func (stub *quantRiskContractAdapterStub) Execute(_ context.Context, _ quantstage.RiskRequest) (quantstage.RiskOutput, quantstage.RiskQualitySummary, error) {
+	return stub.output, stub.quality, nil
+}
+
+func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
+	return &quantRiskContractAdapterStub{
+		output: quantstage.RiskOutput{
+			SchemaVersion: quantstage.RiskSchemaVersion, ResultID: quantRiskTestResultID,
+			ResultStatus: "rejected", MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+			Decision: risk.Decision{
+				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
+				RuleSetVersion: risk.TradabilityRuleSetVersion,
+				EvaluatedAt:    "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
+				Reasons: []risk.Reason{{
+					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
+					SafeMessage:  "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
+					EvidenceRefs: append([]string{}, quantRiskTestRefs...),
+				}},
+				InputRefs: append([]string{}, quantRiskTestRefs...),
+			},
+		},
+		quality: quantstage.RiskQualitySummary{
+			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+		},
+	}
+}
+
+func validQuantRiskStageParameters() json.RawMessage {
+	return json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
+}
+
+// 关联规格表的存在性必须显式断言：契约测试按规格表遍历，
+// 漏登记只会让遍历变短，不会失败——这正是"结果落库但读不回来"的成因。
+func TestQuantRiskStageIsRegisteredForResultAssociation(t *testing.T) {
+	spec, ok := quantStageAssociationSpecFor(quantstage.RiskStageCode)
+	if !ok {
+		t.Fatalf("%s is missing from the Quant result association spec table", quantstage.RiskStageCode)
+	}
+	if spec.OutputType != quantstage.RiskOutputType || spec.SchemaVersion != quantstage.RiskSchemaVersion ||
+		spec.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
+		spec.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
+		spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil || spec.ResultID == nil {
+		t.Fatalf("Risk association spec is incomplete: %+v", spec)
+	}
+	raw, err := json.Marshal(quantstage.RiskOutput{ResultID: quantRiskTestResultID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultID, err := spec.ResultID(raw)
+	if err != nil {
+		t.Fatalf("Risk association spec cannot extract result_id: %v", err)
+	}
+	if resultID != quantRiskTestResultID {
+		t.Fatalf("Risk association result_id = %q, want %q", resultID, quantRiskTestResultID)
+	}
+}

@@ -171,7 +171,7 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 	unreferencedBackend := &fakeDataService{
 		currentBars: []model.DailyBar{bar},
 		currentCoverage: service.DailyBarCoverageEvidence{
-			CalendarQualityStatus: model.QualityDegraded, ExpectedTradingDays: 20,
+			CalendarQualityStatus: model.QualityValid, ExpectedTradingDays: 20,
 			MinimumRequiredBars: 13, CoverageBasis: "exchange_calendar_unreferenced",
 			CoverageSufficient: true,
 		},
@@ -211,6 +211,103 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		len(unbounded.Warnings) != 1 ||
 		unbounded.Warnings[0] != "daily_bar_coverage_explicit_range_required_for_calendar_ref" {
 		t.Fatalf("v2 must not expose a calendar ref for an unbounded query: %+v", unbounded)
+	}
+}
+
+func TestReaderGetDailyBarsV2RejectsDegradedCalendarStatusWithoutWarning(t *testing.T) {
+	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
+	bar := model.DailyBar{
+		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5,
+		Source: "fixture", SourceVersion: "fixture-v1", FetchedAt: now,
+		NormalizedAt: now, QualityStatus: model.QualityValid,
+	}
+	backend := &fakeDataService{
+		currentBars: []model.DailyBar{bar},
+		currentCoverage: service.DailyBarCoverageEvidence{
+			CalendarRef:           "sha256:calendar-degraded",
+			CalendarQualityStatus: model.QualityDegraded,
+			CoverageBasis:         "exchange_calendar",
+			CoverageSufficient:    true,
+		},
+	}
+	reader := &Reader{backend: backend}
+	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
+		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
+	})
+	if err != nil {
+		t.Fatalf("GetDailyBarsV2(degraded calendar status) error = %v", err)
+	}
+	if got.TradingCalendarRef != nil || got.QualityStatus != app.QualityDegraded ||
+		got.CoverageEvidence.CalendarQualityStatus != app.QualityDegraded ||
+		got.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" ||
+		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
+		t.Fatalf("V2 must distrust a degraded calendar even when its warning list is empty: %+v", got)
+	}
+}
+
+func TestReaderGetDailyBarsV2DegradesBarsWhenCalendarIsOnlyWeekdayEstimate(t *testing.T) {
+	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
+	bar := model.DailyBar{
+		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5,
+		Source: "fixture", SourceVersion: "fixture-v1", FetchedAt: now,
+		NormalizedAt: now, QualityStatus: model.QualityValid,
+	}
+	backend := &fakeDataService{
+		currentBars: []model.DailyBar{bar},
+		currentCoverage: service.DailyBarCoverageEvidence{
+			CalendarQualityStatus: model.QualityDegraded,
+			CoverageBasis:         "weekday_estimate", CoverageSufficient: true,
+			Warnings: []string{"daily_bar_coverage_calendar_not_observed_by_as_of"},
+		},
+	}
+	reader := &Reader{backend: backend}
+	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
+		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
+	})
+	if err != nil {
+		t.Fatalf("GetDailyBarsV2(weekday estimate) error = %v", err)
+	}
+	if got.TradingCalendarRef != nil || got.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" ||
+		got.QualityStatus != app.QualityDegraded || len(got.Bars) != 1 ||
+		got.Bars[0].QualityStatus != app.QualityDegraded ||
+		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
+		t.Fatalf("V2 must degrade each bar when no observed exchange-calendar reference exists: %+v", got)
+	}
+}
+
+func TestReaderGetDailyBarsV2DegradesBarsWhenExchangeCalendarReferenceIsMissing(t *testing.T) {
+	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
+	bar := model.DailyBar{
+		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5,
+		Source: "fixture", SourceVersion: "fixture-v1", FetchedAt: now,
+		NormalizedAt: now, QualityStatus: model.QualityValid,
+	}
+	backend := &fakeDataService{
+		currentBars: []model.DailyBar{bar},
+		currentCoverage: service.DailyBarCoverageEvidence{
+			CalendarQualityStatus: model.QualityValid,
+			CoverageBasis:         "exchange_calendar",
+			CoverageSufficient:    true,
+		},
+	}
+	reader := &Reader{backend: backend}
+	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
+		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
+	})
+	if err != nil {
+		t.Fatalf("GetDailyBarsV2(missing calendar ref) error = %v", err)
+	}
+	if got.TradingCalendarRef != nil || got.QualityStatus != app.QualityDegraded ||
+		got.CoverageEvidence.CalendarQualityStatus != app.QualityDegraded ||
+		len(got.Bars) != 1 || got.Bars[0].QualityStatus != app.QualityDegraded ||
+		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_reference_unavailable") {
+		t.Fatalf("V2 must not trust an exchange-calendar label without its persisted reference: %+v", got)
 	}
 }
 
@@ -437,8 +534,8 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		pit.Bars[0].ExactValues.RawAmount == nil || *pit.Bars[0].ExactValues.RawAmount != exactRawAmount {
 		t.Fatalf("PIT Application DTO lost exact decimal sidecar: %+v", pit.Bars)
 	}
-	if pit.QualityStatus != app.QualityDegraded {
-		t.Fatalf("PIT quality = %q, want degraded due to revision warning", pit.QualityStatus)
+	if pit.QualityStatus != app.QualityValid {
+		t.Fatalf("PIT quality = %q, want valid because revision reconstruction is informational", pit.QualityStatus)
 	}
 }
 
@@ -635,5 +732,17 @@ func TestReaderFundamentalsAndValuationsPreserveBackendErrors(t *testing.T) {
 	}
 	if _, err := reader.GetValuations(nil, app.ValuationsQuery{}); err == nil {
 		t.Fatal("GetValuations must reject nil context")
+	}
+}
+
+// 历史日历仅缺上游发布时间戳时，PIT 序列不能因此整体降级，否则 DATA-CTR-007
+// Close Series 会因为 aggregate quality 非 valid 而永久无法创建。
+func TestAggregateQualityTreatsHistoricalCalendarTimestampGapAsInformational(t *testing.T) {
+	bars := []model.DailyBar{{QualityStatus: model.QualityValid}}
+	if got := aggregateQuality(bars, []string{"daily_bar_coverage_calendar_snapshot_time_unverified"}); got != app.QualityValid {
+		t.Fatalf("historical calendar timestamp gap must not degrade valid PIT bars, got %q", got)
+	}
+	if got := aggregateQuality(bars, []string{"daily_bar_coverage_uses_degraded_trading_calendar"}); got != app.QualityDegraded {
+		t.Fatalf("genuinely degraded trading-calendar coverage must degrade valid PIT bars, got %q", got)
 	}
 }

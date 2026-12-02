@@ -1,8 +1,10 @@
 package publicdto
 
 import (
+	"encoding/json"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
@@ -67,6 +69,109 @@ type Stage struct {
 	FinishedAt        *time.Time `json:"finished_at"`
 }
 
+// CreateRunRequest is the versioned HTTP input contract. It is deliberately
+// independent from the Researchflow Domain command type.
+type CreateRunRequest struct {
+	SchemaVersion     string          `json:"schema_version"`
+	IdempotencyKey    string          `json:"idempotency_key"`
+	TemplateRef       string          `json:"template_ref"`
+	TemplateVersion   string          `json:"template_version"`
+	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
+	Parameters        json.RawMessage `json:"parameters"`
+}
+
+// ToApplicationCommand returns an isolated Application command after public JSON decoding.
+func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
+	return application.CreateRunCommand{
+		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
+		TemplateRef: request.TemplateRef, TemplateVersion: request.TemplateVersion,
+		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
+		Parameters:        append(json.RawMessage(nil), request.Parameters...),
+	}
+}
+
+const (
+	RunAggregateSchemaVersion = "1.0.0"
+	StageSchemaVersion        = "1.0.0"
+)
+
+// RunAggregate is the stable public response for an authorized Run read.
+type RunAggregate struct {
+	SchemaVersion string         `json:"schema_version"`
+	Run           Run            `json:"run"`
+	Stages        []Stage        `json:"stages"`
+	ResultSummary *ResultSummary `json:"result_summary"`
+}
+
+// RunAggregateFromApplication projects the Application Read Model into the versioned HTTP contract.
+func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
+	out := RunAggregate{
+		SchemaVersion: RunAggregateSchemaVersion,
+		Run:           RunFromApplication(value.Run),
+		Stages:        make([]Stage, 0, len(value.Stages)),
+		ResultSummary: ResultSummaryFromApplication(value.ResultSummary),
+	}
+	for _, stage := range value.Stages {
+		out.Stages = append(out.Stages, StageFromApplication(stage))
+	}
+	return out
+}
+
+func RunFromApplication(value application.RunSnapshot) Run {
+	return Run{
+		SchemaVersion: value.SchemaVersion, RunRef: value.RunRef, Status: value.Status,
+		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
+		TemplateRef: value.TemplateRef, TemplateVersion: value.TemplateVersion,
+		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
+		ResultSummaryRef:     cloneStringPointer(value.ResultSummaryRef),
+		OriginatingRequestID: cloneStringPointer(value.OriginatingRequestID),
+		CorrelationID:        value.CorrelationID, TerminationReason: cloneStringPointer(value.TerminationReason),
+		CreatedAt: value.CreatedAt.UTC(), StartedAt: cloneTimePointer(value.StartedAt),
+		FinishedAt: cloneTimePointer(value.FinishedAt),
+	}
+}
+
+func StageFromApplication(value application.StageSnapshot) Stage {
+	return Stage{
+		SchemaVersion: value.SchemaVersion, StageRef: value.StageRef, RunRef: value.RunRef,
+		StageCode: value.StageCode, Status: value.Status, Version: value.Version, Required: value.Required,
+		DependencyStageRefs: cloneStrings(value.DependencyStageRefs), RetryPolicyRef: value.RetryPolicyRef,
+		RetryAt: cloneTimePointer(value.RetryAt), OutputRef: cloneStringPointer(value.OutputRef),
+		QualitySummaryRef: cloneStringPointer(value.QualitySummaryRef), DiagnosticRefs: cloneStrings(value.DiagnosticRefs),
+		ReasonCodes: cloneStrings(value.ReasonCodes), CreatedAt: value.CreatedAt.UTC(),
+		StartedAt: cloneTimePointer(value.StartedAt), FinishedAt: cloneTimePointer(value.FinishedAt),
+	}
+}
+
+func ResultSummaryFromApplication(value *application.ResultSummarySnapshot) *ResultSummary {
+	if value == nil {
+		return nil
+	}
+	out := &ResultSummary{
+		StageOutcomes:      make(map[string]string, len(value.StageOutcomes)),
+		ExcludedStages:     make([]ExcludedStage, 0, len(value.ExcludedStages)),
+		MissingStageCodes:  cloneStrings(value.MissingStageCodes),
+		DegradedStageCodes: cloneStrings(value.DegradedStageCodes),
+		BlockedStageCodes:  cloneStrings(value.BlockedStageCodes),
+		ReasonCodes:        cloneStrings(value.ReasonCodes), Coverage: value.Coverage,
+		QualityStatus:       value.QualityStatus,
+		RiskGateDecisions:   make(map[string]string, len(value.RiskGateDecisions)),
+		ActionabilityStatus: value.ActionabilityStatus,
+	}
+	for code, status := range value.StageOutcomes {
+		out.StageOutcomes[code] = status
+	}
+	for _, item := range value.ExcludedStages {
+		out.ExcludedStages = append(out.ExcludedStages, ExcludedStage{
+			StageCode: item.StageCode, RuleVersion: item.RuleVersion, ReasonCode: item.ReasonCode,
+		})
+	}
+	for code, decision := range value.RiskGateDecisions {
+		out.RiskGateDecisions[code] = decision
+	}
+	return out
+}
+
 type Attempt struct {
 	SchemaVersion  string     `json:"schema_version"`
 	AttemptRef     string     `json:"attempt_ref"`
@@ -82,15 +187,18 @@ type Attempt struct {
 	OutputRef      *string    `json:"output_ref"`
 }
 
-func RunFromDomain(v domain.Run) Run {
-	return Run{SchemaVersion: v.SchemaVersion, RunRef: v.Ref, Status: string(v.Status), Version: v.Version, SystemAsOf: v.SystemAsOf.UTC(), DeadlineAt: v.DeadlineAt.UTC(), TemplateRef: v.TemplateRef, TemplateVersion: v.TemplateVersion, TemplateFingerprint: v.TemplateFingerprint, InputSnapshotRefs: cloneStrings(v.InputSnapshotRefs), ResultSummaryRef: cloneStringPointer(v.ResultSummaryRef), OriginatingRequestID: cloneStringPointer(v.OriginatingRequestID), CorrelationID: v.CorrelationID, TerminationReason: stringPointer(v.TerminationReason), CreatedAt: v.CreatedAt.UTC(), StartedAt: cloneTimePointer(v.StartedAt), FinishedAt: cloneTimePointer(v.FinishedAt)}
-}
-func StageFromDomain(v domain.Stage, schemaVersion string) Stage {
-	return Stage{SchemaVersion: schemaVersion, StageRef: v.Ref, RunRef: v.RunRef, StageCode: v.Code, Status: string(v.Status), Version: v.Version, Required: v.Required, DependencyStageRefs: cloneStrings(v.Dependencies), RetryPolicyRef: v.RetryPolicyRef, RetryAt: cloneTimePointer(v.RetryAt), OutputRef: cloneStringPointer(v.OutputRef), QualitySummaryRef: cloneStringPointer(v.QualitySummaryRef), DiagnosticRefs: cloneStrings(v.DiagnosticRefs), ReasonCodes: cloneStrings(v.ReasonCodes), CreatedAt: v.CreatedAt.UTC(), StartedAt: cloneTimePointer(v.StartedAt), FinishedAt: cloneTimePointer(v.FinishedAt)}
-}
 func AttemptFromDomain(v domain.Attempt, schemaVersion string) Attempt {
 	return Attempt{SchemaVersion: schemaVersion, AttemptRef: v.Ref, StageRef: v.StageRef, AttemptNo: v.Number, Status: string(v.Status), LeaseOwner: stringPointer(v.LeaseOwner), LeaseExpiresAt: cloneTimePointer(v.LeaseExpiresAt), FencingToken: v.FencingToken, StartedAt: v.StartedAt.UTC(), FinishedAt: cloneTimePointer(v.FinishedAt), FaultRef: cloneStringPointer(v.FaultRef), OutputRef: cloneStringPointer(v.OutputRef)}
 }
+func cloneOptionalStrings(v []string) []string {
+	if v == nil {
+		return nil
+	}
+	out := make([]string, len(v))
+	copy(out, v)
+	return out
+}
+
 func cloneStrings(v []string) []string {
 	if v == nil {
 		return []string{}
@@ -106,33 +214,6 @@ func stringPointer(v string) *string {
 	return &v
 }
 
-func ResultSummaryFromDomain(v *domain.ResultSummary) *ResultSummary {
-	if v == nil {
-		return nil
-	}
-	out := &ResultSummary{
-		StageOutcomes:       make(map[string]string, len(v.StageOutcomes)),
-		ExcludedStages:      make([]ExcludedStage, 0, len(v.ExcludedStages)),
-		MissingStageCodes:   cloneStrings(v.MissingStageCodes),
-		DegradedStageCodes:  cloneStrings(v.DegradedStageCodes),
-		BlockedStageCodes:   cloneStrings(v.BlockedStageCodes),
-		ReasonCodes:         cloneStrings(v.ReasonCodes),
-		Coverage:            v.Coverage,
-		QualityStatus:       v.QualityStatus,
-		RiskGateDecisions:   make(map[string]string, len(v.RiskGateDecisions)),
-		ActionabilityStatus: v.ActionabilityStatus,
-	}
-	for code, status := range v.StageOutcomes {
-		out.StageOutcomes[code] = string(status)
-	}
-	for _, item := range v.ExcludedStages {
-		out.ExcludedStages = append(out.ExcludedStages, ExcludedStage{StageCode: item.StageCode, RuleVersion: item.RuleVersion, ReasonCode: item.ReasonCode})
-	}
-	for code, decision := range v.RiskGateDecisions {
-		out.RiskGateDecisions[code] = decision
-	}
-	return out
-}
 func cloneStringPointer(v *string) *string {
 	if v == nil {
 		return nil

@@ -1,9 +1,11 @@
-> 当前状态核对（2026-11-12，Data 代码验收基线 `9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`）：最新 Go Test Suite Run `43231652148` success；其 MariaDB Job `131228387935` 已通过业务表 Repository revision/PIT/reopen 测试（含 Fundamentals、Valuations），以及 DailyBar fallback、AdjustmentFactors/CorporateActions PIT 和 Probe HTTP + MariaDB 集成。BaoStock 加强字段探针 Live Provider Run `43228986723` / Job `131219214147` 明确 PASS。本文是追加式真实 Provider 运行证据账本；MariaDB 代码集成结果不等同于 Provider 真实数据验收，P0-89 也不代表完整 SecurityTradingStatus Provider。当前任务顺序以 [模块总任务规划和进度](../模块总任务规划和进度.md) 为准。
+> 历史状态快照（2026-11-12，Data 代码验收基线 `9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`）：最新 Go Test Suite Run `43231652148` success；其 MariaDB Job `131228387935` 已通过业务表 Repository revision/PIT/reopen 测试（含 Fundamentals、Valuations），以及 DailyBar fallback、AdjustmentFactors/CorporateActions PIT 和 Probe HTTP + MariaDB 集成。BaoStock 加强字段探针 Live Provider Run `43228986723` / Job `131219214147` 明确 PASS。本文是追加式真实 Provider 运行证据账本；MariaDB 代码集成结果不等同于 Provider 真实数据验收，P0-89 也不代表完整 SecurityTradingStatus Provider。当前任务顺序以 [模块总任务规划和进度](../模块总任务规划和进度.md) 为准。
+
+> 本文件是截至 2026-11-12 的追加式真实 Provider 证据账本；不维护 2026-11-30 的当前配置/权限/Provider 状态，也不代表当前 repair_all 的最新 CI。后续真实请求记录只有在明确追加新条目后才成立；当前任务状态以 [Data 当前状态](../当前任务状态和进度.md) 为准。
 
 - 适用分支：`feat/data`（历史记录中的 `feat/full-go-data-providers-api-switch` 为旧名称）
 - 文档更新日期：2026-11-12
 - 最近代码验收基线：`9fe53c43c6c32408bbf59eb8c3c627b18a9bfe24`（Go Test Suite Run `43231652148` success）
-- 当前结论：各 Provider/能力状态必须按后续逐条记录判定；没有对应真实请求记录的能力仍为未执行，不能从其他 Provider 的结果外推。
+- 截至 2026-11-12 的结论：各 Provider/能力状态必须按后续逐条记录判定；没有对应真实请求记录的能力仍为未执行，不能从其他 Provider 的结果外推。
 
 ## 1. 验收状态口径
 
@@ -133,7 +135,7 @@ go test ./internal/provider -run '^TestLiveProviderProbe' -count=1 -v
 - 财务报告期与公告日不一致、财务修订。
 - 新股上市、ST/风险警示、退市和涨跌幅特殊阶段。
 
-## 7. 当前执行记录
+## 7. 截至 2026-11-12 的执行记录
 
 | 日期 | Provider | 能力 | 代码 SHA | 结果 | 说明 |
 |---|---|---|---|---|---|
@@ -1259,3 +1261,175 @@ Go suite 覆盖根模块、go-core、market-data 的格式/测试/race/vet、Mar
 - `603072.SH / 2025-01-03` 官方盘中临停样本：返回日 K，`TradeStatus=1`、`IsST=0`，成交量 50,782,036 股。日线状态不表达盘中暂停区间。
 - 原始脱敏报告位于 Job `131219214147` 日志 `LIVE_BAOSTOCK_TRADE_STATUS_REPORT` 行；该日志是本次真实字段证据。
 - 本项通过范围仅限上述证券/日期样本；不代表完整 `SecurityTradingStatusProvider` 已实现或所有证券历史状态均覆盖。Tushare 状态接口仍受 `40203 permission_required` 限制。
+## 73. 2026-11-20 RepairAll 多 Provider 真实数据与字段验收
+
+- 严格真实探针提交：`b7f2636ee898aff343a62c148896136455d9b3b9`；Live Provider Run [44699296891](https://github.com/Kasign/stock_data_provider/actions/runs/44699296891)，Job `136163491198`，最终结论 `failure`。失败是本轮发现的真实 Provider 凭据/权限/数据问题，不是常规单元测试失败。脱敏报告 Artifact：`live-provider-reports`（Artifact ID `14611734848`）。
+- 历史数据探针实际请求 `600036.SH`、`002982.SZ`，每只证券 15 项 Provider/能力：4 returned、9 degraded、2 not_supported、0 failed；两组报告均成功写入 MariaDB（`persisted=true`）。这证明真实数据链路已执行并持久化，但总体质量为 degraded，不得标为完整通过。
+- Eastmoney 与 BaoStock 未复权日线跨源比较：54 个可比较字段中 45 个匹配，9 个 Amount 字段因来源精度/单位证据不足标记 not_comparable；未将不可比较强行转成 pass。Eastmoney/BaoStock 前复权缺少可验证 reference date，Eastmoney/Tencent 前后复权参考日期探针也未取得可用日期证据。
+- 公共 Provider 实测：BaoStock、Eastmoney 的未复权/后复权样本可返回有效日线；Sina、Tencent、Yahoo 的部分日线缺 Amount 或单位证据，保持 degraded。Tencent 的 Volume 单位存在推断语义，不得当作已核实的原始单位。
+- Hithink Key 已实际请求成功：quote、index quotes、hot rankings、valuations、calendar、limit-up pool、dragon-tiger、industry catalog/constituents/index daily、fundamentals，以及 none/forward daily bars 均有真实响应。none/forward 日线各返回 23 条，但 Amount 缺失/单位未验证，前复权 reference date 未验证，仍为 degraded。
+- Hithink backward-adjusted 日线返回 23 条原始记录，但原始 Volume 出现 `472172.42721306626`、`575236.0558640865` 等小数；当前标准化 Volume 是 int64 shares，无法在缺少单位/调整语义证据时安全转换，故归一化后无有效日线。禁止四舍五入或伪造 shares；等待 Provider 明确该字段是否为复权量及其单位。
+- Hithink 2025 年报资产负债表原始响应：`period_end_date=2025-12-31`，`publication_date=2026-10-31`，`report_date_ms=1793376000000`；官方 2025 年报披露日为 2026-04-17（[上交所年报 PDF](https://static.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-17/600519_20260417_9QS4.pdf)）。同花顺 API 文档将 `report_date_ms` 定义为披露日；本次原始值与官方公告冲突，保留失败证据，不把该值当作可信 PIT available_at。
+- Tushare Token 已注入且请求真实发出，但 `stock_basic`、`trade_cal`、`daily`、`fina_indicator`、`index_basic`、`index_weight`、`index_daily` 等返回 `40203 permission_required`。这是接口权限不足，不是 Token 未配置，也不算真实数据通过。
+- TickFlow Key 已注入：quote、index_quotes 通过；market_breadth 和 sector_rankings_industry 均返回 `403 NO_UNIVERSE_PERMISSION`，因此行业排名修复尚不能用该账号做端到端真实验证。权限不足按 `permission_required` 记录，不计为 pass。
+- MX 请求头确认携带了 API Key，但接口返回业务码 `114`（密钥不存在或失效）；当前 `MX_APIKEY` Secret 值需要更新，不能将该能力记为通过。
+- BaoStock 官方停牌窗口样本通过：`002968.SZ` 2025-09-15 至 2025-09-28 共 10 个交易日，10/10 日 K `TradeStatus=0`；停牌前及复牌后为 `1`。盘中临停样本的日线 `TradeStatus=1`，不能用日线状态推断盘中停牌。Pytdx 官方停牌日线及 Pytdx/BaoStock 公司行动一致性专项在复跑中通过。
+- 修复项：Live Probe 日线断言现在允许保留 `RawAmount`、原始字段名和 `amount_unit_unverified`，同时要求不生成 normalized Amount；未降低质量门槛。Hithink 调整方式断言改为比较真实 Provider 方法名（`hithink_api_forward/backward`），none/forward 复跑通过。
+- 修复项：TickFlow 行业聚合改用 Universe ID，而不是可能重复的显示名称；对行业 Universe 中不属于当前 `CN_Equity_A` 的历史证券，排除并计入 `ExcludedNonAShareCount`，同时追加 degraded reason。真实样本 `600275.SH` 已被上交所于 2022-05-17 决定终止上市（[上交所公告](https://www.sse.com.cn/disclosure/announcement/listing/stock/c/c_20220518_85433083.shtml)），因此不能继续作为当前 A 股行业成分。对应单元测试覆盖重复名称与陈旧退市成分；由于 TickFlow 账号缺少 Universe 权限，线上该能力仍是 permission_required。
+- 本轮不解除 DATA-CTR-005/007：Decimal 原始精度、Amount/Volume 单位、复权 reference date、ProviderTime/version 和 Snapshot/Evidence Locator 仍未形成完整可验收证据。真实请求已跑通不等于所有字段已可信。
+
+## 74. 2026-11-20 DailyBars V2 日历证据门禁与真实应用层验收
+
+- 修复提交：`6c28b28905ccfda47ecdd8c8f3be4ed89283bb93`；真实验收对应 SHA：`77bff81d21a5e22d29177a36506192e31d77ba20`。
+- Live Provider Run [44702141543](https://github.com/Kasign/stock_data_provider/actions/runs/44702141543)，Job `136172823901`，结论 success。真实 BaoStock Application Port 的 DailyBars V2 decimal/evidence 专项通过，公共 Provider Probe 通过；本轮 Hithink、MX、Tushare、TickFlow 凭据专项因提交 marker 未启用而 skipped，不得计为本轮通过。
+- Reader 现在只有在 `CoverageBasis=exchange_calendar`、`CalendarRef` 非空、请求显式提供起止日期且日历质量没有降级警告时，才将日线覆盖证据视为可信；否则 V2 Snapshot 与其中每根 Bar 均降级，并附带 `daily_bar_coverage_calendar_reference_unavailable`。工作日估算可以帮助判断覆盖范围，但不能伪装成交易所观测日历。
+- 新增回归测试覆盖 weekday estimate：没有 CalendarRef 时，Reader 必须返回 degraded Snapshot/Bar；真实 BaoStock Application Port 测试要求返回持久化 `data_calendar:sha256:` 引用，并保留 Decimal 精度证据。
+- 真实公共 Provider 样本再次确认：Sina/Tencent 日线缺少可核实 Amount 字段，保持 degraded；Tencent 日线 Volume 原始单位为 hands，归一化 shares 仍带推断质量原因；Eastmoney/BaoStock Amount 可比较，但前复权 reference date 未验证的样本继续 degraded。没有通过补值、舍入或降低质量阈值消除这些问题。
+- 本次仅收紧 V2 日历证据判定，不修改 Provider 数据、交易日历估算逻辑或字段质量门槛。DATA-CTR-005/007 仍 deferred。
+
+## 75. 2026-11-20 全量真实 Provider 复验（Run 44703026046）
+
+- 验收 SHA：`d4806fa18f3e5178507694c02aa708992cc196f9`；[Live Provider Run 44703026046](https://github.com/Kasign/stock_data_provider/actions/runs/44703026046)，最终结论 failure（严格真实探针，不代表 Go/集成 CI 失败）。[Go Test Suite 44703026082](https://github.com/Kasign/stock_data_provider/actions/runs/44703026082) 与 [Full Integration Checks 44703026242](https://github.com/Kasign/stock_data_provider/actions/runs/44703026242) 均 success。
+- Key/权限结论：
+  - MX 请求已带 API Key Header，服务端返回业务码 114「API 密钥不存在或已失效」；当前 Actions 注入的值无效或与 MX 当前密钥不匹配。
+  - Tushare 请求到达服务端，但 `stock_basic`、`trade_cal`、`daily`、`fina_indicator`、`adj_factor`、`dividend`、`suspend_d` 等接口返回 40203 权限不足。Token 已被请求使用，但不能据此认为这些接口已授权。探针正确标记 `permission_required`，不是凭据缺失。
+  - TickFlow Quote 与 Index Quotes 通过；Market Breadth、Sector Rankings 返回 403 `NO_UNIVERSE_PERMISSION`，分类为 `permission_required`。
+  - Hithink Key 可用；Quote、指数、目录、成分、估值、交易日历、涨停池及部分日线/财务能力均有真实响应。Backward-adjusted DailyBars 因成交量小数无法满足当前整数 shares 契约而没有有效 Bar；龙虎榜出现 `stock_count=36`、`stock_items=40`，后续修复为先按证券代码去重，再按唯一证券数校验和分页。2025 年报原始资产负债表披露日期返回 2026-10-31，与官方 2026-04-17 不符，保持质量降级，不覆盖为官方日期。
+  - BaoStock 本轮 600036.SH 历史探针遇到 TCP 超时；002982.SZ 历史探针已持久化，状态 degraded。独立的官方停牌日和复权因子一致性测试通过，说明 BaoStock 是间歇网络失败，不能概括为 Key 或 Provider 全面不可用。
+  - Pytdx 历史日线、与 BaoStock 公司行为一致性、官方盘中停牌日期日线测试均通过。Eastmoney/Tencent 复权参考证据专项通过，但部分前复权参考日期缺失仍降级。
+  - Netease 行情域名 DNS 解析失败，历史接口返回 HTTP 502；Sina/Tencent/Yahoo 等能返回真实日线，但缺少可核实 Amount 的样本保持 degraded，不用于成交额分析。
+- 历史 Provider Probe 对 600036.SH 为 failed（BaoStock 连接超时，3 项失败、10 项降级、2 项不支持）；002982.SZ 为 degraded（已持久化，4 项 returned、9 项 degraded、2 项不支持）。不能把跨 Provider 不可比较样本当成价格/复权不一致结论。
+- 后续代码修复：
+  - Data V2 日历质量状态检查不仅要求 CalendarRef，还要求 `CalendarQualityStatus=valid`；即使 warning 列表为空，只要日历状态 degraded，也清除可信引用并降级 Snapshot/Bar。
+  - Hithink 龙虎榜先按 thscode 去重，再按唯一证券数分页；保留 `SourceReturned` 原始事件行数、重复行诊断，并继续严格校验声明唯一证券数。
+  - Quant 读取审计事件持久化可信 Researchflow RunRef。Migration v3 对历史记录保留 NULL，新审计写入强制要求 RunRef。
+
+## 76. 2026-11-20 DailyBars V2 真实 Application Port 与 Hithink 定向复验
+
+- 当前分支代码基线：`f61d7d53ec1713d5afe74e69e522d8d3d6484759`；随后 `32524302247b421388cd81a2b9b63ae209cae4f8` 仅调整 Live Provider 工作流门禁。
+- Live Provider Run [44710110784](https://github.com/Kasign/stock_data_provider/actions/runs/44710110784)，Job `136199357313`，最终 failure。该次已将 repair_all 的定向真实探针改为严格门禁，Job failure 会反映为 Run failure，不再因 job-level `continue-on-error` 显示整体 success。
+- BaoStock 真实 Data Application Port 专项 PASS：600000.SH、2026-10-01..2026-10-30 返回 17 根日线；OHLC、Volume、Amount 的源 Token 与 Decimal Evidence 传到 Application Port。样本 close=`9.7000`、raw volume=`115026850`、raw amount=`1106982193.1500`。但 BaoStock 日历通过推断非交易日形成，日历质量为 degraded；V2 正确返回 `calendar_ref=null`、Snapshot degraded，不把已持久化但质量降级的日历伪装成可信引用。
+- **更正第 74 节的旧验收描述**：真实 BaoStock Application Port 不应要求 Reader 暴露可信 `data_calendar:sha256:` 引用；正确验收是保留真实 Decimal Evidence，同时将推断日历和日线结果维持 degraded。Unit tests 与 Live Application Port test 已统一这一语义。
+- Hithink 2025 年报原始字段专项 FAIL：600519.SH、period_end=2025-12-31 的 `report_date_ms` 原始值为 `1793376000000`，换算为 2026-10-31；官方年报披露日期为 2026-04-17。Provider 字段虽然格式有效，但事实日期不匹配，不能覆盖成官方日期，也不能用于声称 PIT 可用。
+- Hithink DailyBars 单窗口：`adjust=none` 和 `adjust=forward` 各返回 23 行（2026-10-13..2026-11-12）；`adjust=backward` 经现有整数 shares 契约校验后没有有效 Bar。独立 raw probe PASS，证实后复权成交量为小数（首行 `472172.42721306626`，末行 `575236.0558640865`）。不能四舍五入成 shares，也不能将 none 口径成交量拼入 backward 价格；后复权日线继续标记不可用/不可比较，等待 Provider 提供符合字段契约的数据。
+- Go Test Suite [44709526616](https://github.com/Kasign/stock_data_provider/actions/runs/44709526616) 与 Full Integration Checks [44709526576](https://github.com/Kasign/stock_data_provider/actions/runs/44709526576) 在 SHA `f61d7d53ec1713d5afe74e69e522d8d3d6484759` 全项 success；之后仅 Live Provider workflow 文件调整了严格门禁。
+- 本轮未重新启用 MX、Tushare、TickFlow、Eastmoney/Tencent、历史 Provider 全部 marker；其完整真实证据仍以第 75 节及 Run 44703026046 为准，不将 skipped 计入本轮通过。
+
+## 77. 2026-11-20 Hithink 后复权成交量诊断细化
+
+- 代码提交：`e48f74d20911adbedb1ffe4bcbb043563df07931`。
+- 真实 Hithink 后复权响应已证实 Volume 是非负小数（例如 `472172.42721306626`），与 Data 当前 `int64 shares` 规范化契约冲突。此前仅报告通用 `volume_missing_or_invalid` / `invalid_number`，不利于区分缺失值和小数股数。
+- 现新增明确诊断：QualityReason `volume_not_integer_shares`、FieldIssue Code `non_integer_share_volume`，保留原始 Provider 数值预览；仍 fail-closed，不舍入、不混用 none 口径 Volume。新增单测验证按行定位的结构化问题。
+- Go Test Suite [44710655574](https://github.com/Kasign/stock_data_provider/actions/runs/44710655574) 对 SHA `e48f74d20911adbedb1ffe4bcbb043563df07931` 全项 success，包括 Data Root tests/race/vet、根模块 tests/race/vet、MariaDB migrations/integration、Research/Researchflow/News/Notification、Compose/Docker builds。
+- Live Provider strict Run [44710655555](https://github.com/Kasign/stock_data_provider/actions/runs/44710655555) failure，Job `136201177250`。DailyBars V2 BaoStock Application Port PASS；Hithink none/forward 各 23 行；backward 仍因小数 Volume 无有效 Bar，raw probe PASS。该 Live failure 是保留的 Provider 数据契约问题，不影响 Go/集成 CI 通过。
+
+## 78. 2026-11-20 Hithink 三模式全量原始复权证据探针扩展
+
+- 代码变更 SHA：`0e318ecb40a3924f2a78147e6cf5ced00abbd83f`；当前文档更新提交后，最终分支 SHA 以 repair_all HEAD 为准。
+- 扩展既有 TestLiveHithinkDailyBarsBackwardRaw，不新增平行探针：同一证券 600519.SH、2026-10-13..2026-11-12，直接请求 Hithink historical endpoint 的 none / forward / backward 三种模式。
+- 每种模式记录全部逐日原始 open/high/low/close/volume/turnover token、date_ms、交易日期和响应 timestamp；不经过 DailyBar 标准化，因此不会因小数 Volume 被拒绝而丢失原始证据。
+- 增加三种模式交易日覆盖一致性与重复日期断言，并生成 live-historical-probe-report.json，复用现有 Live Provider artifact 上传路径。
+- 精确 SHA `0e318ecb40a3924f2a78147e6cf5ced00abbd83f` 已触发 Go Test Suite Run `44716571755`、Integration CI Run `44716571797`、Live Provider Probe Run `44716571798`；记录时三项仍在执行，尚未读取最终结果。
+- 本次只增强证据采集，不改变 Hithink 生产解析、整数 shares 硬契约或任何 Provider 的复权算法。此前 Run `44710655555` 的单窗口探针因 backward Volume 小数失败，独立 raw 探针只记录首尾两行，artifact 上传因目标文件不存在而未生成；本次专门补齐该缺口。
+- 本次真实数据对账、独立因子验证及公共复权计算能力设计仍未完成；不能把测试代码提交或 workflow 启动视为数据正确性验收。
+
+### 第 78 节执行门禁更正（2026-11-20）
+
+- 对 Run `44716571798` 的复核发现：Live Provider workflow 中 Hithink 专项步骤本身使用 `if: always()`，不会因为前面的公共 Provider 探针失败而自动跳过。
+- 该 Run 的提交消息只有 `[include_public]`，没有包含 `[hithink_daily_bars_single_window]` 和 `[hithink_daily_bars_backward_raw]` 两个专项 marker，因此 Hithink 步骤按既有条件被跳过。前序公共探针的 Eastmoney 502、NetEase DNS/502 是独立失败，不是 Hithink 专项跳过的直接原因。
+- 不修改 workflow 的失败门禁或步骤依赖；下一次提交显式带上 Hithink 两个 marker，独立运行目标专项。
+
+## 79. 2026-11-20 Hithink 三模式实测结果与独立 Provider 对账准备
+
+- Hithink Live Provider Run `44717136289`（代码 SHA `d22181f60f9752663fe70d991cea9c2014a56a86`）的 raw probe 成功，取得 600519.SH 在 2026-10-13..2026-11-12 的 none / forward / backward 各 23 条原始记录。
+- none 与 forward 逐字段相同；backward Volume/raw Volume 在 23 天恒为约 0.177690396937716（反向倍率 5.627766144）；backward Turnover 与 raw 完全相同。
+- backward OHLC 同日四字段倍率不一致，最大相对离散度约 0.6736%，与 Issue #76 已确认的问题形态相符。Volume 倍率也不是当天价格倍率的倒数。
+- Hithink 单窗口标准化测试因 backward fractional Volume 失败；raw probe 成功。未修改生产适配器或整数 shares 契约。
+- 报告 JSON 已在 workflow 日志完整输出，但第一次 artifact 上传未找到文件；原因是相对路径写入 provider 包工作目录，而上传步骤从仓库根目录查找。下一提交将显式注入仓库根目录输出路径。
+- 下一步复用既有 TestLivePytdxHistoricalDailyBars，增加 marker 控制的 600519.SH 同区间输入，取得 Pytdx none/qfq/hfq 与 BaoStock raw 对照；不新增第二套行情探针。Tushare adj_factor / corporate-actions 权限问题继续记为 permission_required，不用跳过状态冒充通过。
+- 该 SHA 的 Go Test Suite 与 Integration CI 在本记录生成时仍在执行；待最终结果回填。
+
+### 第 79 节执行结果补充与修正（2026-11-20）
+
+- Run `44717580577` 中 Hithink raw probe 成功，artifact `live-provider-reports` 已上传（Artifact ID `14620680612`），证明仓库根目录输出路径修复有效。
+- 同一 Run 的 Pytdx 步骤虽然成功，但复核报告发现该步骤自己的 env 仍硬编码为 2025-07-07..2025-07-17、600036.SH/002982.SZ；因此它没有完成与 Hithink 600519.SH 同窗口的直接对账。前一提交修改的是 public-provider 步骤 env，未修改 Pytdx 专项步骤 env，这是本轮配置疏漏。
+- 本提交修正 Pytdx 专项步骤 env，使 marker `[hithink_adjustment_reference]` 对应 600519.SH、2026-10-13..2026-11-12；同时在同一个 Hithink raw probe 中追加官方 corporate-actions adjustment-factors 原始事件流采集，记录 ex-date、现金分红和送股比例原始值。
+- 下一轮以同一证券、同一窗口的 Pytdx none/qfq/hfq 与 BaoStock raw 作为独立对照，并将 Hithink corporate-actions 事件与 Pytdx GBBQ/BaoStock 因子事件交叉核验。此前 2025 样本的 Pytdx/BaoStock raw 对账成功只证明该样本可用，不替代 600519.SH 的专项对账。
+
+### 第 80 节 Pytdx 同窗口对照配置复核（2026-11-20）
+
+- Run `44717580577` 的 Pytdx 专项步骤成功，但实际报告仍为 2025-07-07..2025-07-17 的 600036.SH / 002982.SZ；原因是专项 step 自己的 env 仍是固定值，前一提交仅调整了工作流上游 env。该结果只作为既有 Pytdx/BaoStock 原始行情交叉样本，不能用作 600519.SH 对照。
+- 本提交将 marker 条件直接加到 Pytdx 专项 step 的 env，确保下一次 `[hithink_adjustment_reference]` 真正请求 600519.SH、2026-10-13..2026-11-12。
+- 同时已在 Hithink raw probe 中增加官方 adjustment-factors 事件流采集：GET /api/a-share/corporate-actions/adjustment-factors，保留 ex_date_ms、dividend_per_share、per_share_bonus 原始值。该事件接口文档没有提供现成 adj_factor，仍需客户端计算。
+
+## 81. 2026-11-20 600519.SH 公司行动事件交叉核验配置
+
+- Hithink 官方 adjustment-factors 接口返回 30 条 600519.SH 公司行动事件，其中 8 条 per_share_bonus 非零；送转倍率连乘为 5.627766144000002，与 backward Volume/raw Volume 的倒数倍率 5.627766144000003 一致。
+- Hithink 事件流的字段是 ex_date_ms、dividend_per_share、per_share_bonus，不提供直接 adj_factor。该事件流是解释后复权成交量倍率的直接证据。
+- 已将既有 Pytdx/BaoStock corporate-action consistency probe 参数化为可指定年份和证券。下一次 hithink_adjustment_reference 将验证 600519.SH 2026-06-26 现金分红事件，与 Pytdx GBBQ、BaoStock adjustment-factor delta 和除权日前收盘价对账。
+- 价格侧仍未形成最终算法结论；不能仅凭 Hithink 与 Pytdx HFQ 相差约 5.57 元就判定任一方错误。需先验证事件公式、参考日期与因子累计口径。
+
+## 82. 2026-11-20 Hithink 仿射复权公式重建与 Pytdx/BaoStock 交叉验证
+
+- Hithink 600519.SH 全部 30 条 corporate-actions 事件按 ex-date 降序组合，得到 price_scale=5.627766144000002、price_offset=1803.7277332744059。
+- 对 23 日 none/backward 原始记录执行仿射重建：backward OHLC 最大绝对误差约 3.7e-12；Volume 使用 raw_volume / 5.627766144 重建，最大误差低于 1e-10；Turnover 完全不变。
+- 因此前一轮用同日 OHLC adjusted/raw 比值不一致判定异常的结论已撤回：Hithink 采用仿射变换，含加法偏移项；比例不一致是数学上预期的结果。
+- Pytdx 600519.SH 同区间 none/qfq/hfq 均成功返回 23 条；none 与 BaoStock raw 交叉对照 matched。Hithink none OHLC 与 Pytdx raw 完全一致，Hithink forward 与 Pytdx qfq 完全一致。
+- Hithink backward 与 Pytdx hfq 的价格差约 5.57 元，最大相对差约 0.0624%；仍需对比双方完整事件序列、锚点和精度，不能把该差异直接定性为错误。
+- Pytdx GBBQ / BaoStock 2026-06-26 事件校验 matched：前收 1212.10，理论除权参考价 1184.076，BaoStock 1184.08；因子 delta 差约 3.52e-6。
+- 本提交将 Hithink affine 重建加入 live probe 断言，并将 Pytdx/BaoStock probe 输出所有事件的仿射 scale/offset 摘要，便于下一步比较两套事件流的累计结果。
+
+## 83. 2026-11-20 Hithink 与 Pytdx 累计仿射事件参数差异
+
+- Hithink 与 Pytdx GBBQ 对 600519.SH 都返回 30 条公司行动事件，累计 price_scale 完全一致：5.627766144000002。
+- Hithink price_offset=1803.7277332744059；Pytdx GBBQ price_offset=1798.1580188881926；差值为 5.5697143862133 元。该差值与 23 日窗口内 Hithink/Pytdx HFQ 价格差一致。
+- Pytdx/BaoStock 2026-06-26 单事件校验 matched；这证明该日现金分红、除权参考价和因子 delta 可互相解释，但尚不能解释全部 30 条事件累计 offset 的差异。
+- 本提交把 Pytdx GBBQ 全部事件的 ex-date、每股现金分红、送股比例、配股比例/价格及 affine multiplier/offset 写入 live report，下一步按 ex-date 与 Hithink 30 条事件逐项对齐，定位 5.5697143862 元偏移的来源。
+- 同时修正上一轮两处 Go struct gofmt 对齐；Go Test Suite 在 72d SHA 因格式检查失败，未进入 MarketData 单元测试。本次 SHA 将重新执行格式、单元、集成和 live probe。
+
+### 第 83 节实现检查补充（2026-11-20）
+
+- Run `44719128532` 的 live probe 因 Pytdx 事件报告新增类型未声明而编译失败，Hithink affine reconstruction 断言没有实际执行；不能将该 Run 视为公式验收。
+- 本提交补齐 Pytdx affine event report 类型及字段，保留 30 条事件的逐项现金分红、送股、配股比例/价格和仿射参数；同时按 gofmt 对齐。
+- 此前已通过的 Hithink affine 数值来自独立日志后处理：30 条事件组合结果与 23 日 backward OHLC 完全吻合。下一次 live run 将在 Go 编译通过后，把这项结果固化为测试断言。
+
+## 84. 2026-11-20 股权分置改革对价解释复权 offset 差异与本轮验收
+
+- 当前 repair_all HEAD：14743b6b32605f124cfe6e5670b3d8fc2ba1175a。
+- Go Test Suite Run 44719313134：success；Integration CI Run 44719313184：success。
+- Live Provider Probe Run 44719313133：workflow overall failure，失败点是原有 TestLiveHithinkDailyBarsSingleWindow 将 backward 小数 Volume 送入 shares 标准化契约后被拒绝；这是预期保护。独立 Hithink raw probe（含 affine 重建断言）、Pytdx historical、Pytdx/BaoStock 2026 corporate-action 对账均通过。
+- Artifact live-provider-reports ID 14620822513 已上传，包含 Hithink raw 三模式、公司行动事件和 Pytdx GBBQ/BaoStock 对照报告。
+- Hithink / Pytdx 600519.SH 均有 30 条公司行动事件，累计 price_scale 相同。逐事件对齐发现 2006 年股权分置改革事件口径差异：Hithink 将 2006-05-19 转增、2006-05-24/25 股权分置改革对价合并表达，并把 14.75 元/10 股现金对价纳入仿射 offset；Pytdx GBBQ 保留 1.2 股/10 股股份对价，但没有把 14.75 元现金对价计入现金分红。
+- 贵州茅台 2006-05-22 官方实施公告明确：每 10 股 5.91 元为公司现金股利，14.75 元为非流通股东对价安排，另有 1.2 股股份对价；并明确交易所不将该对价安排计入除权参考价。公告 URL：https://static.cninfo.com.cn/finalpage/2006-05-22/17136922.PDF
+- 2006-05-17 官方资本公积转增公告确认 2006-05-19 每 10 股转增 10 股。URL：https://static.cninfo.com.cn/finalpage/2006-05-17/17103260.PDF
+- 这解释了 Hithink / Pytdx 价格 offset 差 5.5697143862 元中的约 5.56942 元。它是事件口径差异，不是随机价格偏差。
+- 结论：复权算法应当对所有 Provider 采用统一的仿射计算框架，但事件归一化必须保留 Provider 差异和事件范围。默认技术分析价格口径建议采用 exchange_reference；投资者实际获得的股权分置改革对价另做 total_return，不混入标准除权参考价。原始 Volume 始终保留实际 shares。
+- 下一阶段实施：扩展现有 AdjustmentFactor 以表达 PriceScale/PriceOffset；扩展 CorporateAction 以区分 share-reform consideration、holder scope 和是否进入 exchange reference；在现有 adjustment_rebuild 内增加 affine rebuild 与单元测试。先实现纯计算和 provenance，再接入 Provider；不新建平行模块。
+
+## 85. 2026-11-20 仿射 AdjustmentFactor 重建实现
+
+- 在现有 model.AdjustmentFactor 增加可选 PriceOffsetCNY；Factor 作为价格缩放系数，变换定义为 price = Factor * raw_price + PriceOffsetCNY。
+- 在现有 DailyBar 增加 applied scale/offset 元数据；调整重建不覆盖 Volume / Amount。
+- 扩展现有 rebuildAdjustedDailyBarsWithModeAt：直接 forward/backward 因子使用自身 offset；shared forward 因子按 reference affine transform 求逆归一化，offset'=(offset-referenceOffset)/referenceFactor。
+- 服务与 Repository 验证新增 offset 必须是有限数值，允许负 offset；revision fingerprint 自动纳入 offset，确保 offset 变化会产生新版本。
+- 新增 backward affine 和 shared-forward affine 单元测试，验证 OHLC、scale/offset provenance，以及 Volume/Amount 不变。
+- 本阶段不接入 Hithink/Pytdx corporate-action provider，也不改变现有 scalar provider 输出；下一阶段再把经过事件策略验证的公司行动事件转换为 affine factor 序列。
+
+### 第 85 节 OpenAPI 契约同步
+
+- DailyBar 新增 adjustment_price_scale / adjustment_price_offset_cny 两个可选诊断字段，已同步到 internal/marketdata/httpapi/openapi.yaml。
+- 两字段不进入 required；原始 DailyBar 不包含这两个值，复权 DailyBar 返回实际应用的变换参数。
+- 当前 Go Test Suite 的模型/OpenAPI 一致性测试曾因缺少这两个属性失败；本提交同步契约后重新验收。
+
+## 86. 2026-11-20 公司行动事件范围与仿射组合器
+
+- CorporateAction 模型增加现金对价、股份对价、适用股东范围和是否计入交易所除权参考价字段；未知值保持 nil/unknown。
+- 新增 exchange_reference、tradable_holder_total_return、provider_compatibility 三种计算策略。纯组合器按 ex-date 分组，先合并同日事件，再按日期降序组合 affine transform。
+- Tushare 普通分红记录标记为 all_shareholders / reference_price_included=true；不把未分类的股权分置改革对价伪装为普通分红。
+- 新增 2006 茅台官方事件 fixture：exchange_reference 结果 scale=2、offset=1.482；流通股股东 total-return 结果 scale=2.24、offset=4.432；Hithink composite provider-compatibility 结果与其报告一致。
+- 本阶段不改变生产数据流；仅为后续把 CorporateAction 事件转换为 AdjustmentFactor affine 序列建立明确模型和可测试纯函数。
+
+### 第 86 节 Tushare 事件分类边界补充
+
+- Tushare 只有在已返回 ex_date 且 div_proc 表示实施时，才标记 all_shareholders / reference_price_included=true。
+- 仅有预案公告、尚无 ex_date 的记录保留 holder_scope=unknown、reference_price_included=nil，不允许进入任何已生效复权计算。

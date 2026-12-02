@@ -1,9 +1,11 @@
+> **历史 L2 验收快照（2026-11-12）**：本文记录当时 `feat/notification` 分支的 CI SHA、Fake/Fixture 测试矩阵和 L2 验收边界。其 HEAD、CI Run 与“当前尚未执行”结论不代表 `repair_all` 当前代码或当前 CI；最新实现状态以 [Notification 当前状态](./当前任务状态和进度.md) 为准，真实 MariaDB/Worker/生产渠道验收以当前依赖卡点为准。
+
 # Notification 契约 Fixture 与状态迁移验收清单
 
 - 归属：NTF-001/002/003/004/005/006
 - 对应项目级契约：NTF-CTR-001/002（历史编号仅作审计参考）；NTF-CTR-003 为 not_applicable，Channel Adapter SPI 属模块内部；状态以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 为准
-- 当前验收状态：Fixture 与测试代码已建立；最新可复核 L2 证据为 Integration Run `43178908392`（代码 SHA `fdc19b8591223dabccb533389d472713bfecc415`），根模块 `go test ./...` 与 `go vet ./...` 通过，Notification application/domain/schema/storage/template 包均有通过日志。当前 `feat/notification` HEAD 为 `19a60b23458e903dbd2d811d87674d8e6858771d`，相对该 CI SHA 只有文档提交，无 Go 代码差异。根模块 Race 未执行；真实 MariaDB L3 缺少 `NOTIFICATION_MARIADB_TEST_DSN`，为 `not_comparable`。
-- 当前审查基线 HEAD：`19a60b23458e903dbd2d811d87674d8e6858771d`。
+- 历史验收快照：当时 Fixture 与测试代码已建立；可复核 L2 证据为 Integration Run `43178908392`（代码 SHA `fdc19b8591223dabccb533389d472713bfecc415`），根模块 `go test ./...` 与 `go vet ./...` 通过，Notification application/domain/schema/storage/template 包均有通过日志。当时 `feat/notification` HEAD 为 `19a60b23458e903dbd2d811d87674d8e6858771d`，相对该 CI SHA 只有文档提交，无 Go 代码差异。根模块 Race 未执行；真实 MariaDB L3 缺少 `NOTIFICATION_MARIADB_TEST_DSN`，为 `not_comparable`。
+- 历史审查基线 HEAD：`19a60b23458e903dbd2d811d87674d8e6858771d`。
 - 日期：2026-11-12
 - 本轮补充：DeliveryExecution 的 CompleteWithLease 提交结果不确定回归场景已包含在本次通过的根模块测试范围内；仍需独立 Race 与真实 MariaDB L3 验收。
 - 说明：以下均为合成数据与测试场景，不代表已有真实渠道能力。
@@ -12,7 +14,7 @@
 - NTF-004 第二批增量：新增 DeliveryRepository Port 与内存 Fake；覆盖 32 Worker 并发领取仅一个赢家、sending 事件、租约/版本/fencing CAS、retry_wait 到期领取、旧 Worker 迟到写入拒绝和失败原子性。第三批新增 Attempt Repository Port/Fake，覆盖 Start/Complete 租约约束、Repository 权威时钟、单 claim 单 Attempt 和失败原子性。第四批新增只读过期租约恢复评估与 Retry-After 持久化；第五批新增 DeliveryPreflight 发送前复核。新增测试仍未取得 CI 通过证据。
 - 说明：以下均为合成数据与测试场景，不代表已有实现或真实渠道能力。
 
-> 当前 L2 验收快照（2026-11-12）：Integration Run `43178908392`（代码 SHA `fdc19b8591223dabccb533389d472713bfecc415`）已执行根模块 `go test ./...`、`go vet ./...` 并通过；Notification application/domain/schema/storage/template 五个包均有通过日志。当前分支 HEAD `19a60b23458e903dbd2d811d87674d8e6858771d` 相对该 CI SHA 只有文档提交，无 Go 代码差异。Race 未执行；真实 MariaDB L3=`not_comparable`。
+> 历史 L2 验收记录（2026-11-12）：Integration Run `43178908392`（代码 SHA `fdc19b8591223dabccb533389d472713bfecc415`）已执行根模块 `go test ./...`、`go vet ./...` 并通过；Notification application/domain/schema/storage/template 五个包均有通过日志。当时 `feat/notification` 分支 HEAD `19a60b23458e903dbd2d811d87674d8e6858771d` 相对该 CI SHA 只有文档提交，无 Go 代码差异。Race 未执行；真实 MariaDB L3=`not_comparable`。
 
 ## 1. Fixture 原则
 

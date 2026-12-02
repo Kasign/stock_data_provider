@@ -1,0 +1,84 @@
+// Package contract 定义 MarketData 对其他模块公开的契约聚合：
+// 配置入口、授权策略 DTO、快照引用 DTO 与错误分类。
+// 所有类型/常量以 alias 转发到权威定义包，本包不复制定义。
+package contract
+
+import (
+	"errors"
+
+	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdataauthorization "example.com/stock-analysis-flow/internal/marketdata/authorization"
+	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdataprovider "example.com/stock-analysis-flow/internal/marketdata/provider"
+	marketdatatransport "example.com/stock-analysis-flow/internal/marketdata/transport"
+)
+
+// 配置入口别名。
+var LoadForRoot = marketdataconfig.LoadForRoot
+
+type Config = marketdataconfig.Config
+
+// 授权策略常量与 DTO 别名。
+const (
+	DailyBarsV2PolicyRef         = marketdataauthorization.DailyBarsV2PolicyRef
+	SecurityStatusFactsPolicyRef = marketdataauthorization.SecurityStatusFactsPolicyRef
+	OrderBookFactsPolicyRef      = marketdataauthorization.OrderBookFactsPolicyRef
+)
+
+type (
+	DataAccessPolicy = marketdataauthorization.DataAccessPolicy
+	CurrentPolicy    = marketdataauthorization.CurrentPolicy
+)
+
+// 快照引用 DTO 别名。
+type (
+	DailyBarsCloseSeriesSnapshotReferences       = marketdataapplication.DailyBarsCloseSeriesSnapshotReferences
+	OrderBookFactsSnapshotReferences             = marketdataapplication.OrderBookFactsSnapshotReferences
+	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
+	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
+)
+
+// 网络层端口别名。
+type (
+	HTTPDoer        = marketdataprovider.HTTPDoer
+	DialContextFunc = marketdatatransport.DialContextFunc
+)
+
+// DataPolicyErrorKind 是数据授权策略错误的公开分类。
+type DataPolicyErrorKind string
+
+const (
+	DataPolicyErrorNone         DataPolicyErrorKind = ""
+	DataPolicyErrorInvalid      DataPolicyErrorKind = "invalid_change"
+	DataPolicyErrorNotPublished DataPolicyErrorKind = "not_published"
+	DataPolicyErrorOwnerDenied  DataPolicyErrorKind = "owner_denied"
+	DataPolicyErrorUnavailable  DataPolicyErrorKind = "owner_unavailable"
+	DataPolicyErrorConflict     DataPolicyErrorKind = "version_conflict"
+)
+
+// ClassifyDataPolicyError 把策略错误投影为公开分类（哨兵仍由 application 维护）。
+// 判断顺序必须与 Server 原 writePolicyError 的 switch 顺序完全一致，
+// 否则当错误同时匹配多个哨兵（如 errors.Join）时，分类结果会漂移。
+func ClassifyDataPolicyError(err error) DataPolicyErrorKind {
+	switch {
+	case errors.Is(err, marketdataapplication.ErrDataPolicyNotPublished):
+		return DataPolicyErrorNotPublished
+	case errors.Is(err, marketdataapplication.ErrDataPolicyVersionConflict):
+		return DataPolicyErrorConflict
+	case errors.Is(err, marketdataapplication.ErrDataPolicyInvalidChange),
+		errors.Is(err, marketdataauthorization.ErrPolicyInvalid):
+		return DataPolicyErrorInvalid
+	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerDenied):
+		return DataPolicyErrorOwnerDenied
+	case errors.Is(err, marketdataapplication.ErrDataPolicyOwnerUnavailable):
+		return DataPolicyErrorUnavailable
+	default:
+		return DataPolicyErrorNone
+	}
+}
+
+// ErrPolicyInvalid 是授权策略无效的公开哨兵别名。
+var (
+	ErrPolicyInvalid              = marketdataauthorization.ErrPolicyInvalid
+	ErrDataPolicyOwnerUnavailable = marketdataapplication.ErrDataPolicyOwnerUnavailable
+)

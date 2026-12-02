@@ -49,56 +49,56 @@ func (s *GetRunService) GetRun(ctx context.Context, runRef string) (CreateRunRes
 	if err != nil {
 		return CreateRunResult{}, fmt.Errorf("read Researchflow Run %q: %w", runRef, err)
 	}
-	if result.Run.Ref != runRef || result.Run.Version == 0 || !validRunStatus(result.Run.Status) {
+	if result.Run.RunRef != runRef || result.Run.Version == 0 || !validRunStatus(result.Run.Status) {
 		return CreateRunResult{}, errors.New("Researchflow Run reader returned an inconsistent aggregate identity")
 	}
 	seenRefs := make(map[string]struct{}, len(result.Stages))
 	seenCodes := make(map[string]struct{}, len(result.Stages))
 	for _, stage := range result.Stages {
-		if stage.Ref == "" || stage.RunRef != runRef || stage.Code == "" || stage.Version == 0 || !validStageStatus(stage.Status) {
+		if stage.StageRef == "" || stage.RunRef != runRef || stage.StageCode == "" || stage.Version == 0 || !validStageStatus(stage.Status) {
 			return CreateRunResult{}, errors.New("Researchflow Run reader returned an invalid Stage identity")
 		}
-		if _, exists := seenRefs[stage.Ref]; exists {
-			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage ref %q", stage.Ref)
+		if _, exists := seenRefs[stage.StageRef]; exists {
+			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage ref %q", stage.StageRef)
 		}
-		if _, exists := seenCodes[stage.Code]; exists {
-			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage code %q", stage.Code)
+		if _, exists := seenCodes[stage.StageCode]; exists {
+			return CreateRunResult{}, fmt.Errorf("Researchflow Run reader returned duplicate Stage code %q", stage.StageCode)
 		}
-		seenRefs[stage.Ref] = struct{}{}
-		seenCodes[stage.Code] = struct{}{}
+		seenRefs[stage.StageRef] = struct{}{}
+		seenCodes[stage.StageCode] = struct{}{}
 	}
 	if len(result.Stages) == 0 {
 		return CreateRunResult{}, errors.New("Researchflow Run reader returned an aggregate without Stages")
 	}
-	if result.Run.Status.Terminal() {
-		if result.Run.ResultSummary == nil || result.Run.ResultSummaryRef == nil || strings.TrimSpace(*result.Run.ResultSummaryRef) == "" {
+	if runStatusTerminal(result.Run.Status) {
+		if result.ResultSummary == nil || result.Run.ResultSummaryRef == nil || strings.TrimSpace(*result.Run.ResultSummaryRef) == "" {
 			return CreateRunResult{}, errors.New("terminal Researchflow Run is missing its ResultSummary")
 		}
-	} else if result.Run.ResultSummary != nil || result.Run.ResultSummaryRef != nil {
+	} else if result.ResultSummary != nil || result.Run.ResultSummaryRef != nil {
 		return CreateRunResult{}, errors.New("non-terminal Researchflow Run must not expose a ResultSummary")
 	}
-	if result.Run.InputSnapshotRefs == nil || result.Run.ExcludedStages == nil {
+	if result.Run.InputSnapshotRefs == nil {
 		return CreateRunResult{}, errors.New("Researchflow Run reader returned incomplete snapshot collections")
 	}
-	result.Stages = append([]domain.Stage(nil), result.Stages...)
+	result.Stages = append([]StageSnapshot(nil), result.Stages...)
 	return result, nil
 }
 
-func validRunStatus(status domain.RunStatus) bool {
+func validRunStatus(status string) bool {
 	switch status {
-	case domain.RunCreated, domain.RunQueued, domain.RunRunning, domain.RunCancelling,
-		domain.RunSucceeded, domain.RunPartial, domain.RunFailed, domain.RunCancelled:
+	case RunStatusCreated, RunStatusQueued, RunStatusRunning, RunStatusCancelling,
+		RunStatusSucceeded, RunStatusPartial, RunStatusFailed, RunStatusCancelled:
 		return true
 	default:
 		return false
 	}
 }
 
-func validStageStatus(status domain.StageStatus) bool {
+func validStageStatus(status string) bool {
 	switch status {
-	case domain.StagePending, domain.StageReady, domain.StageRunning, domain.StageRetryWait,
-		domain.StageSucceeded, domain.StageDegraded, domain.StageSkipped, domain.StageFailed,
-		domain.StageTimedOut, domain.StageCancelled, domain.StageBlocked:
+	case StageStatusPending, StageStatusReady, StageStatusRunning, StageStatusRetryWait,
+		StageStatusSucceeded, StageStatusDegraded, StageStatusSkipped, StageStatusFailed,
+		StageStatusTimedOut, StageStatusCancelled, StageStatusBlocked:
 		return true
 	default:
 		return false

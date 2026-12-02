@@ -3,8 +3,8 @@
 - 所属模块：Platform
 - 实现分支：`feat/platform-foundation`
 - 代码范围：`internal/platform/httpclient/**`
-- 文档状态：A1 验收通过，可供领域模块接入；A2/A3 仍待完成
-- 消费方：LLM 首个消费者；其他领域按实际需求接入
+- 文档状态：Platform A1 已验收；LLM A2 的代码接入已实现，真实 Gateway 流式验收仍待完成；部署 A3 仍待完成
+- 消费方：LLM 首个消费者；当前由 `internal/server/llmtransport` 将同一 BoundDoer 注入 Responses JSON/SSE Adapter
 - 契约归属：现有 PLAT-CTR-005（HTTP Client）扩展，不另行创建第二套 HTTP Client
 
 ## 1. 建设边界
@@ -239,12 +239,21 @@ Read 错误必须通过稳定 Fault Code 区分；Fault 的 SafeMessage 为固�
 
 Platform A1 已完成：API、配置、Fault、终止状态、流式并发额度、Context 生命周期、增量 Body、空闲读取超时、解压后字节上限、响应头上限和终态统计均已实现；第 8 节 21 项验收矩阵、Race 和 Vet 已通过。
 
-后续准入：
-1. A2：LLM 使用 `BoundDoer.OpenStream` 接入真实上游，验证 SSE Parser 与传输层解耦、真实取消/关闭、超限和超时映射；不得另建 HTTP Client。
-2. A3：部署环境验证 DNS/IP、egress、防火墙、Secret、Go Runtime/Transport 版本和长连接资源限制。
-3. 若 A2/A3 暴露公共传输缺陷，再回到 Platform 修复；SSE/模型协议语义仍由 LLM 负责。
+### A2：LLM 代码接入已实现，真实上游验收待完成
 
-A1 通过只表示 Platform 流式技术原语可供领域模块接入，不代表跨模块联调或生产部署验收完成。
+当前代码已将 Platform 流式传输接入 LLM：
+
+- `internal/server/llmtransport.Transport.OpenStream` 调用共享 Platform BoundDoer 的 `OpenStream`，不创建第二套 HTTP Client。
+- `llmtransport.NewResponsesAdapter` 将同一 Transport 同时注入 LLM JSON 与 SSE 两个端口。
+- `internal/llm.ResponsesAdapter` 负责 Responses/SSE 协议解析、事件序列、取消和终态语义；Platform 仍只负责传输生命周期与资源限制。
+
+尚未完成的是目标 Gateway 的真实流式验收：SSE 事件序列、长流、真实取消/关闭、上游截断、超限、空闲超时及网关行为。现有 `cmd/llm-gateway-check` 只执行非流式 Generate 探测，不能作为 SSE A2 通过证据。
+
+### A3：部署验收待完成
+
+目标部署环境仍需验证 DNS/IP、egress、防火墙、Secret、Go Runtime/Transport 版本和长连接资源限制。
+
+若 A2/A3 暴露公共传输缺陷，再回到 Platform 修复；SSE/模型协议语义仍由 LLM 负责。A1 通过和 A2 代码接入完成均不代表真实 Gateway 或生产部署验收完成。
 
 ## 10. 明确不做
 
@@ -262,7 +271,7 @@ A1 通过只表示 Platform 流式技术原语可供领域模块接入，不代�
 - Platform packages：gofmt、契约 Schema/Golden、`go test ./internal/platform/...`、`go test -race ./internal/platform/...`、`go vet ./internal/platform/...` 全部通过。
 - Storage integration：MariaDB 11.4 / Redis 7.4 真实服务容器测试及 Race 全部通过。
 - 流式专项覆盖：HTTP/1.1 与 HTTP/2 增量读取/取消、慢消费者、主动关闭、并发额度释放、上游截断、Body/响应头上限、解压后字节限制、空闲超时、重定向、BoundDoer 固定策略、应用层不重试约束、Fault 脱敏、连接/TLS/响应头超时分类、HTTP/2 主动 Close、调用方处理时间与错误分类兼容层。
-- 当前准入：Platform A1 通过；LLM A2 真实调用联调尚未完成；生产 A3 DNS/egress、Secret 和运行时验收尚未完成。不得将 A1 通过表述为整个 PLAT-CTR 跨模块交付完成。
+- 当时准入记录（对应本节历史验收 SHA）：Platform A1 通过；LLM A2 真实调用联调尚未完成；生产 A3 DNS/egress、Secret 和运行时验收尚未完成。当前 A2 代码接入状态见第 9 节，不以此历史记录覆盖当前状态。
 
 
 ## 12. 2026-11-09 流式重试语义回归验收
@@ -271,4 +280,4 @@ A1 通过只表示 Platform 流式技术原语可供领域模块接入，不代�
 - GitHub Actions：`https://github.com/Kasign/stock_data_provider/actions/runs/42574590069`，Platform packages 与 Storage integration 均为 success。
 - 修正内容：响应头交付前的流式请求错误，只有在策略显式幂等且请求体为空、为 `http.NoBody` 或提供 `GetBody` 时才标记 Retryable；不可重放请求体不再产生可重试提示。
 - 回归测试覆盖非幂等、无请求体、不可重放请求体、可重放请求体和 `http.NoBody`；同时通过 gofmt、契约 Schema/Golden、Platform 单测、Race、Vet，以及 MariaDB/Redis Storage integration 与 Race。
-- 本记录只证明 Platform A1 包级回归通过；LLM A2 真实 Gateway 联调和生产 A3 DNS/egress/Secret 验收仍未完成。
+- 本记录只证明当时 Platform A1 包级回归通过；LLM A2 真实 Gateway 联调和生产 A3 DNS/egress/Secret 验收仍未完成。当前 A2 代码接入进展见第 9 节。

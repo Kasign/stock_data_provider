@@ -7,19 +7,20 @@ import (
 	"testing"
 
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	platformtcpclient "example.com/stock-analysis-flow/internal/platform/tcpclient"
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 )
 
-func TestOpenLegacyAnalysisStorageRequiresContext(t *testing.T) {
-	if _, _, err := OpenLegacyAnalysisStorage(nil, mysqlredis.Config{}); err == nil {
-		t.Fatal("OpenLegacyAnalysisStorage() error = nil, want context error")
+func TestOpenSQLRequiresContext(t *testing.T) {
+	if _, err := OpenSQL(nil, mysqlredis.Config{}); err == nil {
+		t.Fatal("OpenSQL() error = nil, want context error")
 	}
 }
 
-func TestStorageCloseIsNilSafe(t *testing.T) {
-	var storage *Storage
-	if err := storage.Close(); err != nil {
+func TestResourcesCloseIsNilSafe(t *testing.T) {
+	var resources *Resources
+	if err := resources.Close(); err != nil {
 		t.Fatalf("Close() error = %v", err)
 	}
 }
@@ -156,5 +157,33 @@ func TestClosePartialResourcesContinuesAfterCleanupError(t *testing.T) {
 	}
 	if !secondCalled {
 		t.Fatal("cleanup stopped after first close error")
+	}
+}
+
+func TestResourcesBindTCPDestinationsUsesSharedClient(t *testing.T) {
+	client, err := platformtcpclient.New(platformtcpclient.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources := &Resources{TCPClient: client}
+	bound, err := resources.BindTCPDestinations([]string{"example.com:7709"})
+	if err != nil {
+		t.Fatalf("BindTCPDestinations() error = %v", err)
+	}
+	if bound == nil {
+		t.Fatal("BindTCPDestinations() returned nil dialer")
+	}
+	if err := resources.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resources.BindTCPDestinations([]string{"example.com:7709"}); err == nil {
+		t.Fatal("BindTCPDestinations() after Close() error = nil")
+	}
+}
+
+func TestResourcesBindTCPDestinationsRejectsMissingClient(t *testing.T) {
+	resources := &Resources{}
+	if _, err := resources.BindTCPDestinations([]string{"example.com:7709"}); err == nil {
+		t.Fatal("BindTCPDestinations() error = nil, want missing client error")
 	}
 }

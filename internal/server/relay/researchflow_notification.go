@@ -16,7 +16,7 @@ import (
 
 	"github.com/gowebpki/jcs"
 
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type ResearchflowNotificationConfig struct {

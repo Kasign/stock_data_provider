@@ -1926,3 +1926,60 @@ func TestProviderProbeUsesInjectedClockForRunAndItemTimestamps(t *testing.T) {
 		t.Fatalf("probe item CheckedAt = %s, want %s", run.Items[0].CheckedAt, fixedNow)
 	}
 }
+
+// 诊断页只能看到 error_code 时，运维无法区分"权限不足"和"网络不通"。
+// provider 侧已经记录了具体错误，投影时必须带出来。
+func TestBuildProviderProbeCheckResultsCarriesProviderErrorMessage(t *testing.T) {
+	items := []model.ProviderProbeItem{{
+		Provider: "tushare", Capability: "security_trading_status", Status: "failed",
+		ErrorCode: "provider_error", ErrorStage: "provider",
+		ErrorMessage: "Tushare 接口返回 permission_required (code=40203)",
+	}}
+	results := buildProviderProbeCheckResults(items, []string{"connectivity"})
+	if len(results) != 1 {
+		t.Fatalf("expected one check result, got %d", len(results))
+	}
+	if results[0].ErrorCode != "provider_error" {
+		t.Fatalf("error code must be preserved: %+v", results[0])
+	}
+	if results[0].ErrorMessage != "Tushare 接口返回 permission_required (code=40203)" {
+		t.Fatalf("provider error message must be projected, got %q", results[0].ErrorMessage)
+	}
+}
+
+type probeSupplementFake struct{}
+
+func (probeSupplementFake) Name() string { return "supplement-fake" }
+
+func (probeSupplementFake) FetchChipDistribution(_ context.Context, symbol string) (*model.ChipDistribution, error) {
+	return &model.ChipDistribution{
+		Symbol: symbol, Source: "supplement-fake", SourceVersion: "test-v1",
+		FetchedAt: time.Now().UTC(), AverageCost: 1500, QualityStatus: model.QualityDegraded,
+	}, nil
+}
+
+func (probeSupplementFake) FetchCapitalFlow(_ context.Context, symbol string) (*model.CapitalFlow, error) {
+	return &model.CapitalFlow{
+		Symbol: symbol, Source: "supplement-fake", SourceVersion: "test-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+	}, nil
+}
+
+// 补充数据源不进入 capability 列表，但实际请求会用它兜底；探测必须覆盖，
+// 否则 MiaoXiang 这类源失败时只能看到主源错误，无法定位。
+func TestProviderProbeIncludesSupplementProviderChipAndCapitalFlow(t *testing.T) {
+	fake := probeSupplementFake{}
+	ds := NewWithCapabilities([]provider.NamedProvider{fake}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
+	ds.SetSupplementProviders([]provider.SupplementProvider{fake})
+	run, err := ds.ProbeProviderCapabilitiesWithOptions(context.Background(), ProviderProbeOptions{
+		Scope: "all", Capabilities: []string{"chip_distribution", "capital_flow"}, TimeoutSeconds: 5,
+	})
+	if err != nil {
+		t.Fatalf("ProbeProviderCapabilitiesWithOptions() error = %v", err)
+	}
+	for _, capability := range []string{"chip_distribution", "capital_flow"} {
+		if _, found := findProbeItem(run.Items, fake.Name(), capability); !found {
+			t.Fatalf("supplement provider must be probed for %s: %+v", capability, run.Items)
+		}
+	}
+}

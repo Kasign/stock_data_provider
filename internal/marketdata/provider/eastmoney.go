@@ -31,6 +31,11 @@ const eastmoneyLookbackBufferDays = 30
 // Eastmoney limit-pool responses can be shorter than the source total; fetch small pages until the requested coverage is reached.
 const eastmoneyLimitPoolPageSize = 30
 
+// eastmoneyFullLimitPoolMaxRows bounds full-pool paging. A limit pool can never hold more
+// rows than the listed A-share universe (roughly 5.4k), so a larger reported total means the
+// provider response is not trustworthy: fail closed instead of paging toward it.
+const eastmoneyFullLimitPoolMaxRows = 6000
+
 // defaultEastmoneyUT is the public web token commonly used by Eastmoney front-end clients.
 // It is not a user credential or private API key; deployments can override it if Eastmoney rotates it.
 const defaultEastmoneyUT = "7eea3edcaed734bea9cbfc24409ed989"
@@ -188,6 +193,7 @@ type EastmoneyCapabilities struct {
 	SectorRankings, IndexQuotes, MarketBreadth          bool
 	LimitPools, StockBoards, Announcements, DragonTiger bool
 	ChipDistribution, CapitalFlow, HotRankings          bool
+	OrderBook, Valuations                               bool
 }
 
 // HTTPOriginsForCapabilities 只返回指定业务能力真实请求路径涉及的 endpoint origin。
@@ -203,9 +209,9 @@ func (p *Eastmoney) HTTPOriginsForCapabilities(c EastmoneyCapabilities) ([]strin
 			endpoints = append(endpoints, values...)
 		}
 	}
-	add(c.Quote, p.quoteURL)
+	add(c.Quote || c.OrderBook, p.quoteURL)
 	add(c.DailyBars || c.SectorRankings || c.ChipDistribution, p.klineURL)
-	add(c.StockBasic, p.stockBasicURL)
+	add(c.StockBasic || c.Valuations, p.stockBasicURL)
 	add(c.StockSearch || c.MarketBreadth, p.stockListURL)
 	add(c.SectorRankings, p.sectorRankingURL)
 	add(c.IndexQuotes || c.HotRankings, p.indexURL)
@@ -400,6 +406,71 @@ func (p *Eastmoney) FetchStockBoards(ctx context.Context, rawSymbol string) (*mo
 }
 
 // FetchStockBasic retrieves low-frequency A-share identity and listing metadata from Eastmoney F10.
+var errEastmoneyF10NoRows = errors.New("eastmoney F10 report returned no rows")
+
+// fetchF10Rows 查询 datacenter F10 报表。filter/columns/排序/页大小由调用方给出：
+// 股票详情要求“恰好一行”，估值要求“按交易日取最新一行”。datacenter 端点在
+// push2 行情域名整段不可用时仍可访问，因此详情与估值都优先走这里。
+func (p *Eastmoney) fetchF10Rows(
+	ctx context.Context, reportName, filter, columns, sortColumns, sortTypes string, pageSize int,
+) ([]map[string]json.RawMessage, error) {
+	params := url.Values{
+		"reportName":   {reportName},
+		"columns":      {columns},
+		"quoteColumns": {""},
+		"filter":       {filter},
+		"pageNumber":   {"1"},
+		"pageSize":     {strconv.Itoa(pageSize)},
+		"sortTypes":    {sortTypes},
+		"sortColumns":  {sortColumns},
+		"source":       {"HSF10"},
+		"client":       {"PC"},
+		"v":            {strconv.FormatInt(providerNowUTC().UnixMilli(), 10)},
+	}
+	var payload struct {
+		Result *struct {
+			Data []map[string]json.RawMessage `json:"data"`
+		} `json:"result"`
+	}
+	u, err := url.Parse(p.stockBasicURL)
+	if err != nil {
+		return nil, fmt.Errorf("eastmoney F10 endpoint URL: %w", err)
+	}
+	u.RawQuery = params.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
+	req.Header.Set("Referer", "https://emweb.securities.eastmoney.com/")
+	req.Header.Set("Origin", "https://emweb.securities.eastmoney.com")
+	req.Header.Set("Accept", "application/json, text/plain, */*")
+	doer, doerErr := p.doerForURL(u.String())
+	if doerErr != nil {
+		return nil, doerErr
+	}
+	resp, err := doer.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("eastmoney F10 %s request: %w", reportName, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("eastmoney F10 %s HTTP status %d", reportName, resp.StatusCode)
+	}
+	body, err := readBoundedBody(resp.Body, maxProviderPayloadBytes)
+	if err != nil {
+		return nil, fmt.Errorf("read Eastmoney F10 %s payload: %w", reportName, err)
+	}
+	if err := decodeSingleJSON(body, &payload); err != nil {
+		return nil, fmt.Errorf("decode Eastmoney F10 %s JSON: %w", reportName, err)
+	}
+	if payload.Result == nil || len(payload.Result.Data) == 0 {
+		return nil, errEastmoneyF10NoRows
+	}
+	return payload.Result.Data, nil
+}
+
 func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*model.StockBasic, error) {
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -410,64 +481,17 @@ func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*mod
 	}
 
 	fetchRow := func(reportName string) (map[string]json.RawMessage, error) {
-		params := url.Values{
-			"reportName":   {reportName},
-			"columns":      {"ALL"},
-			"quoteColumns": {""},
-			"filter":       {fmt.Sprintf(`(SECUCODE="%s")`, symbol)},
-			"pageNumber":   {"1"},
-			"pageSize":     {"1"},
-			"sortTypes":    {""},
-			"sortColumns":  {""},
-			"source":       {"HSF10"},
-			"client":       {"PC"},
-			"v":            {strconv.FormatInt(providerNowUTC().UnixMilli(), 10)},
+		rows, err := p.fetchF10Rows(ctx, reportName, fmt.Sprintf(`(SECUCODE="%s")`, symbol), "ALL", "", "", 1)
+		if errors.Is(err, errEastmoneyF10NoRows) {
+			return nil, fmt.Errorf("eastmoney stock-basic report %s returned no row for %s", reportName, symbol)
 		}
-		var payload struct {
-			Result *struct {
-				Data []map[string]json.RawMessage `json:"data"`
-			} `json:"result"`
-		}
-		u, err := url.Parse(p.stockBasicURL)
-		if err != nil {
-			return nil, fmt.Errorf("eastmoney stock-basic endpoint URL: %w", err)
-		}
-		u.RawQuery = params.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
-		req.Header.Set("Referer", "https://emweb.securities.eastmoney.com/")
-		req.Header.Set("Origin", "https://emweb.securities.eastmoney.com")
-		req.Header.Set("Accept", "application/json, text/plain, */*")
-		doer, doerErr := p.doerForURL(u.String())
-		if doerErr != nil {
-			return nil, doerErr
+		if len(rows) != 1 {
+			return nil, fmt.Errorf("eastmoney stock-basic report %s expected exactly one row for %s, got %d", reportName, symbol, len(rows))
 		}
-		resp, err := doer.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("eastmoney stock-basic request: %w", err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-			return nil, fmt.Errorf("eastmoney stock-basic HTTP status %d", resp.StatusCode)
-		}
-		body, err := readBoundedBody(resp.Body, maxProviderPayloadBytes)
-		if err != nil {
-			return nil, fmt.Errorf("read Eastmoney stock-basic payload: %w", err)
-		}
-		if err := decodeSingleJSON(body, &payload); err != nil {
-			return nil, fmt.Errorf("decode Eastmoney stock-basic JSON: %w", err)
-		}
-		if payload.Result == nil || len(payload.Result.Data) == 0 {
-			return nil, fmt.Errorf("eastmoney stock-basic report %s returned no row for %s", reportName, symbol)
-		}
-		if len(payload.Result.Data) != 1 {
-			return nil, fmt.Errorf("eastmoney stock-basic report %s expected exactly one row for %s, got %d", reportName, symbol, len(payload.Result.Data))
-		}
-		row := payload.Result.Data[0]
+		row := rows[0]
 		field := func(name string) string {
 			raw, ok := row[name]
 			if !ok || len(raw) == 0 || string(raw) == "null" {
@@ -514,13 +538,14 @@ func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*mod
 	if err != nil {
 		return nil, err
 	}
+	// 公司概况表同时提供简称兜底与行业分类。始终查询：quote 行情域名整段不可用时，
+	// 行业只能从这里取得，不能等到 name 为空才查。
+	orgRow, orgErr := fetchRow("RPT_F10_BASIC_ORGINFO")
+	if orgErr != nil && readField(issueRow, "SECURITY_NAME_ABBR") == "" {
+		return nil, orgErr
+	}
 	name := readField(issueRow, "SECURITY_NAME_ABBR")
 	if name == "" {
-		// 公司概况表提供 STR_NAMEA/ORG_NAME；独立查询避免把股票代码误当成名称。
-		orgRow, orgErr := fetchRow("RPT_F10_BASIC_ORGINFO")
-		if orgErr != nil {
-			return nil, orgErr
-		}
 		for _, key := range []string{"STR_NAMEA", "SECURITY_NAME_ABBR", "ORG_NAME"} {
 			if name = readField(orgRow, key); name != "" {
 				break
@@ -552,57 +577,59 @@ func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*mod
 		NormalizationVer: normalize.Version,
 	}
 
+	// 详情字段优先取 F10 数据中心：datacenter 端点在 quote 行情域名整段不可用时仍可访问，
+	// 且价值分析与主要财务指标各自带明确 trade_date / report_date，比没有快照时间的实时
+	// quote 更适合作为可审计来源。quote 仅作实时补充（见下）。
+	if orgRow != nil {
+		if industry := firstNonEmptyEastmoneyField(orgRow, "EM2016", "BOARD_NAME_LEVEL", "INDUSTRYCSRC1"); industry != "" {
+			item.Industry = industry
+		}
+	}
+	if valueRow, valueErr := fetchRow("RPT_VALUEANALYSIS_DET"); valueErr == nil {
+		item.DynamicPE = parseEastmoneyProfileNumber(valueRow["PE_TTM"])
+		item.PB = parseEastmoneyProfileNumber(valueRow["PB_MRQ"])
+		item.MarketCapCNY = parseEastmoneyProfileNumber(valueRow["TOTAL_MARKET_CAP"])
+		item.FloatMarketCapCNY = parseEastmoneyProfileNumber(valueRow["NOTLIMITED_MARKETCAP_A"])
+		item.TotalShares = parseEastmoneyProfileNumber(valueRow["TOTAL_SHARES"])
+		item.FloatShares = parseEastmoneyProfileNumber(valueRow["FREE_SHARES_A"])
+		item.BoardCode = readField(valueRow, "BOARD_CODE")
+	} else {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_value_analysis_unavailable")
+	}
+	if financeRow, financeErr := fetchRow("RPT_F10_FINANCE_MAINFINADATA"); financeErr == nil {
+		item.ROEPercent = parseEastmoneyProfileNumber(financeRow["ROEJQ"])
+		item.NetProfitMarginPercent = parseEastmoneyProfileNumber(financeRow["XSJLL"])
+		item.GrossMarginPercent = parseEastmoneyProfileNumber(financeRow["XSMLL"])
+		item.NetProfitCNY = parseEastmoneyProfileNumber(financeRow["PARENTNETPROFIT"])
+	} else {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_finance_metrics_unavailable")
+	}
+
 	// Efinance get_base_info() uses the same Eastmoney quote endpoint and field mapping.
-	// The response has no independently verifiable snapshot timestamp; do not mark this profile as fully valid.
-	secid, secidErr := eastmoneySecID(symbol)
-	if secidErr != nil {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_symbol_not_supported_by_quote_endpoint")
-		return item, nil
+	// 该端点没有可独立验证的快照时间，且行情域名可能整段不可用；因此它只作为 F10
+	// 日频数据的实时补充：成功时覆盖，失败时保留 F10 值并记录信息性原因，不阻断详情。
+	quoteFields := p.fetchStockBasicQuoteFields(ctx, symbol, item)
+	if quoteFields != nil {
+		if itemName := readEastmoneyField(quoteFields, "f58"); itemName != "" && itemName != name {
+			item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_name_differs_from_f10_identity")
+		}
+		item.DynamicPE = parseEastmoneyProfileNumber(quoteFields["f162"])
+		item.PB = parseEastmoneyProfileNumber(quoteFields["f167"])
+		if industry := readEastmoneyField(quoteFields, "f127"); industry != "" {
+			item.Industry = industry
+		}
+		item.MarketCapCNY = parseEastmoneyProfileNumber(quoteFields["f116"])
+		item.FloatMarketCapCNY = parseEastmoneyProfileNumber(quoteFields["f117"])
+		item.TotalShares = parseEastmoneyProfileNumber(quoteFields["f84"])
+		item.FloatShares = parseEastmoneyProfileNumber(quoteFields["f85"])
+		if boardCode := readEastmoneyField(quoteFields, "f198"); boardCode != "" {
+			item.BoardCode = boardCode
+		}
+		item.ROEPercent = parseEastmoneyProfileNumber(quoteFields["f173"])
+		item.NetProfitMarginPercent = parseEastmoneyProfileNumber(quoteFields["f187"])
+		item.NetProfitCNY = parseEastmoneyProfileNumber(quoteFields["f105"])
+		item.GrossMarginPercent = parseEastmoneyProfileNumber(quoteFields["f186"])
 	}
-	quoteParams := url.Values{
-		"secid":  []string{secid},
-		"fields": []string{"f57,f58,f162,f167,f127,f116,f117,f84,f85,f198,f173,f187,f105,f186"},
-		"fltt":   []string{"2"},
-		"invt":   []string{"2"},
-		"ut":     []string{p.ut},
-	}
-	var quotePayload struct {
-		RC   *int                       `json:"rc"`
-		Data map[string]json.RawMessage `json:"data"`
-	}
-	if quoteErr := p.getJSONWithRetry(ctx, p.quoteURL, quoteParams, &quotePayload, 8*time.Second); quoteErr != nil {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_request_failed")
-		return item, nil
-	}
-	if quotePayload.RC != nil && *quotePayload.RC != 0 {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_provider_error")
-		return item, nil
-	}
-	if len(quotePayload.Data) == 0 {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_data_missing")
-		return item, nil
-	}
-	sourceCode := readEastmoneyField(quotePayload.Data, "f57")
-	if sourceCode != "" && sourceCode != strings.Split(symbol, ".")[0] {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_security_code_mismatch")
-		return item, nil
-	}
-	itemName := readEastmoneyField(quotePayload.Data, "f58")
-	if itemName != "" && itemName != name {
-		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_name_differs_from_f10_identity")
-	}
-	item.DynamicPE = parseEastmoneyProfileNumber(quotePayload.Data["f162"])
-	item.PB = parseEastmoneyProfileNumber(quotePayload.Data["f167"])
-	item.Industry = readEastmoneyField(quotePayload.Data, "f127")
-	item.MarketCapCNY = parseEastmoneyProfileNumber(quotePayload.Data["f116"])
-	item.FloatMarketCapCNY = parseEastmoneyProfileNumber(quotePayload.Data["f117"])
-	item.TotalShares = parseEastmoneyProfileNumber(quotePayload.Data["f84"])
-	item.FloatShares = parseEastmoneyProfileNumber(quotePayload.Data["f85"])
-	item.BoardCode = readEastmoneyField(quotePayload.Data, "f198")
-	item.ROEPercent = parseEastmoneyProfileNumber(quotePayload.Data["f173"])
-	item.NetProfitMarginPercent = parseEastmoneyProfileNumber(quotePayload.Data["f187"])
-	item.NetProfitCNY = parseEastmoneyProfileNumber(quotePayload.Data["f105"])
-	item.GrossMarginPercent = parseEastmoneyProfileNumber(quotePayload.Data["f186"])
 
 	for key, value := range map[string]*float64{
 		"pe_dynamic": item.DynamicPE, "pb": item.PB, "market_cap_cny": item.MarketCapCNY,
@@ -643,6 +670,160 @@ func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*mod
 		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_board_code_missing")
 	}
 	return item, nil
+}
+
+// fetchStockBasicQuoteFields 读取实时行情用于补充股票详情。
+// 行情域名不可用（TCP 可达但无 HTTP 响应）时返回 nil，只在 item 上记录信息性原因，
+// 由调用方保留 F10 日频数据继续返回详情，而不是整体降级为只有身份字段。
+func (p *Eastmoney) fetchStockBasicQuoteFields(
+	ctx context.Context, symbol string, item *model.StockBasic,
+) map[string]json.RawMessage {
+	secid, secidErr := eastmoneySecID(symbol)
+	if secidErr != nil {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_symbol_not_supported_by_quote_endpoint")
+		return nil
+	}
+	quoteParams := url.Values{
+		"secid":  []string{secid},
+		"fields": []string{"f57,f58,f162,f167,f127,f116,f117,f84,f85,f198,f173,f187,f105,f186"},
+		"fltt":   []string{"2"},
+		"invt":   []string{"2"},
+		"ut":     []string{p.ut},
+	}
+	var quotePayload struct {
+		RC   *int                       `json:"rc"`
+		Data map[string]json.RawMessage `json:"data"`
+	}
+	if quoteErr := p.getJSONWithRetry(ctx, p.quoteURL, quoteParams, &quotePayload, 8*time.Second); quoteErr != nil {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_quote_supplement_unavailable")
+		return nil
+	}
+	if quotePayload.RC != nil && *quotePayload.RC != 0 {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_provider_error")
+		return nil
+	}
+	if len(quotePayload.Data) == 0 {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_data_missing")
+		return nil
+	}
+	if sourceCode := readEastmoneyField(quotePayload.Data, "f57"); sourceCode != "" && sourceCode != strings.Split(symbol, ".")[0] {
+		item.QualityReasons = appendUniqueEastmoneyReason(item.QualityReasons, "market_profile_security_code_mismatch")
+		return nil
+	}
+	return quotePayload.Data
+}
+
+// firstNonEmptyEastmoneyField 按顺序返回第一个非空字段，用于不同 F10 报表的行业字段兜底。
+const (
+	eastmoneyValuationVersion = "eastmoney-f10-value-analysis-v1"
+	eastmoneyValuationColumns = "SECUCODE,SECURITY_NAME_ABBR,TRADE_DATE,PE_TTM,PE_LAR,PB_MRQ,PS_TTM,PCF_OCF_TTM"
+)
+
+// FetchValuations 从 datacenter 的 F10 价值分析报表读取估值。
+// 该报表按交易日给出 PE_TTM / PE_LAR / PB_MRQ / PS_TTM / PCF_OCF_TTM，并带明确 TRADE_DATE；
+// 不含 PE_MRQ、换手率、量比与股息率，因此快照固定为 degraded，并在原因里逐项声明缺口，
+// 不把缺失值伪造成 0。逐标的查询并只取最新交易日一行，避免一个标的的历史行挤占页容量。
+func (p *Eastmoney) FetchValuations(ctx context.Context, rawSymbols []string) (*model.ValuationSnapshot, error) {
+	if len(rawSymbols) == 0 || len(rawSymbols) > 100 {
+		return nil, errors.New("eastmoney valuations require 1..100 symbols")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	symbols := make([]string, 0, len(rawSymbols))
+	seen := make(map[string]struct{}, len(rawSymbols))
+	for _, raw := range rawSymbols {
+		symbol, err := normalize.NormalizeSymbol(raw)
+		if err != nil {
+			return nil, err
+		}
+		if !isTushareAShareSymbol(symbol) {
+			return nil, fmt.Errorf("eastmoney valuations only support common A-share equities, got %q", raw)
+		}
+		if _, duplicate := seen[symbol]; duplicate {
+			continue
+		}
+		seen[symbol] = struct{}{}
+		symbols = append(symbols, symbol)
+	}
+	now := providerNowUTC()
+	snapshot := &model.ValuationSnapshot{
+		RequestedSymbols: symbols,
+		Source:           p.Name(), SourceVersion: eastmoneyValuationVersion, FetchedAt: now,
+		QualityStatus: model.QualityDegraded,
+		QualityReasons: []string{
+			"eastmoney_valuation_pe_mrq_not_supported",
+			"eastmoney_valuation_turnover_rate_not_supported",
+			"eastmoney_valuation_volume_ratio_not_supported",
+			"eastmoney_valuation_dividend_yield_not_supported",
+			"eastmoney_valuation_provider_snapshot_time_not_exposed",
+		},
+	}
+	reportDate := ""
+	var lastErr error
+	for _, symbol := range symbols {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		rows, err := p.fetchF10Rows(ctx, "RPT_VALUEANALYSIS_DET",
+			fmt.Sprintf(`(SECUCODE="%s")`, symbol), eastmoneyValuationColumns, "TRADE_DATE", "-1", 1)
+		if errors.Is(err, errEastmoneyF10NoRows) {
+			snapshot.MissingSymbols = append(snapshot.MissingSymbols, symbol)
+			continue
+		}
+		if err != nil {
+			lastErr = err
+			snapshot.MissingSymbols = append(snapshot.MissingSymbols, symbol)
+			continue
+		}
+		row := rows[0]
+		canonical, symbolErr := normalize.NormalizeSymbol(readEastmoneyField(row, "SECUCODE"))
+		if symbolErr != nil || canonical != symbol {
+			snapshot.MissingSymbols = append(snapshot.MissingSymbols, symbol)
+			continue
+		}
+		tradeDate, dateErr := parseEastmoneyProfileDate(readEastmoneyField(row, "TRADE_DATE"))
+		if dateErr != nil {
+			snapshot.MissingSymbols = append(snapshot.MissingSymbols, symbol)
+			continue
+		}
+		if tradeDate != "" && tradeDate > reportDate {
+			reportDate = tradeDate
+		}
+		snapshot.Items = append(snapshot.Items, model.ValuationItem{
+			Symbol: symbol, Code: strings.Split(symbol, ".")[0],
+			Name:     readEastmoneyField(row, "SECURITY_NAME_ABBR"),
+			PETTM:    parseEastmoneyProfileNumber(row["PE_TTM"]),
+			PEStatic: parseEastmoneyProfileNumber(row["PE_LAR"]),
+			PBMRQ:    parseEastmoneyProfileNumber(row["PB_MRQ"]),
+			PSTTM:    parseEastmoneyProfileNumber(row["PS_TTM"]),
+			PCFTTM:   parseEastmoneyProfileNumber(row["PCF_OCF_TTM"]),
+			Source:   p.Name(), SourceVersion: eastmoneyValuationVersion, FetchedAt: now,
+			QualityStatus:  model.QualityDegraded,
+			QualityReasons: []string{"eastmoney_valuation_pe_mrq_not_supported"},
+		})
+	}
+	if len(snapshot.Items) == 0 {
+		if lastErr != nil {
+			return nil, fmt.Errorf("eastmoney valuations failed for all requested symbols: %w", lastErr)
+		}
+		return nil, errors.New("eastmoney F10 value analysis returned no rows for the requested symbols")
+	}
+	if len(snapshot.MissingSymbols) > 0 {
+		snapshot.QualityReasons = append(snapshot.QualityReasons, "eastmoney_valuation_missing_symbols")
+	}
+	snapshot.ProviderReportDate = reportDate
+	snapshot.Total = len(snapshot.Items)
+	return snapshot, nil
+}
+
+func firstNonEmptyEastmoneyField(row map[string]json.RawMessage, names ...string) string {
+	for _, name := range names {
+		if value := readEastmoneyField(row, name); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func readEastmoneyField(row map[string]json.RawMessage, name string) string {
@@ -2934,7 +3115,31 @@ func (p *Eastmoney) fetchMarketBreadthLimitCount(ctx context.Context, poolType, 
 	return &count, "", nil
 }
 
+// FetchLimitPool 取回至多 limit 条涨跌停池条目。
+//
+// limit 的上限是 100，且取满即停；limit <= 0 表示默认 100，**不表示全量**。需要完整池
+// （例如判断"某证券不在池内"）必须改用 FetchFullLimitPool。
 func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate string, limit int) (*model.LimitPoolSnapshot, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 100 {
+		return nil, errors.New("limit-pool limit must not exceed 100")
+	}
+	return p.fetchLimitPool(ctx, poolType, tradeDate, limit)
+}
+
+// FetchFullLimitPool 取回该交易日该池的全部条目，不受 100 条限制。
+//
+// maxRows=0 表示不按条数截断，只受 eastmoneyFullLimitPoolMaxRows 安全上界约束。返回前
+// 断言 len(Items) == Total：只要源端 tc 与实际取到的行数不一致就报错，绝不返回"部分但
+// 自称完整"的快照——那会让未返回的证券被误判为未涨跌停。
+func (p *Eastmoney) FetchFullLimitPool(ctx context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error) {
+	return p.fetchLimitPool(ctx, poolType, tradeDate, 0)
+}
+
+// fetchLimitPool 是限额与全量共用的取数核心。maxRows<=0 表示全量（受安全上界约束）。
+func (p *Eastmoney) fetchLimitPool(ctx context.Context, poolType, tradeDate string, maxRows int) (*model.LimitPoolSnapshot, error) {
 	poolType = strings.ToLower(strings.TrimSpace(poolType))
 	endpoints := map[string]string{"up": "getTopicZTPool", "down": "getTopicDTPool", "broken": "getTopicZBPool"}
 	endpointPath, ok := endpoints[poolType]
@@ -2951,20 +3156,15 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 	if rawDate > today {
 		return nil, fmt.Errorf("limit-pool trade date %s must not be in the future (China market date %s)", rawDate, today)
 	}
-	if limit <= 0 {
-		limit = 100
-	}
-	if limit > 100 {
-		return nil, errors.New("limit-pool limit must not exceed 100")
+	// pageSize 决定单页请求量：限额模式不超过 limit（历史行为），全量模式固定 30。
+	pageSize := eastmoneyLimitPoolPageSize
+	if maxRows > 0 && maxRows < pageSize {
+		pageSize = maxRows
 	}
 	sortField := "fbt:asc"
 	if poolType == "down" {
 		// The DTPool endpoint has returned tc>0/pool=[] with fbt:asc; fund:asc returns its rows.
 		sortField = "fund:asc"
-	}
-	pageSize := limit
-	if pageSize > eastmoneyLimitPoolPageSize {
-		pageSize = eastmoneyLimitPoolPageSize
 	}
 	requestPage := func(pageIndex int) (int, json.RawMessage, []map[string]json.RawMessage, error) {
 		params := url.Values{
@@ -3038,8 +3238,18 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 	var sourceTotal int
 	var sourceQDate json.RawMessage
 	sourceRowsReturned := 0
-	poolRows := make([]map[string]json.RawMessage, 0, limit)
-	for pageIndex := 0; pageIndex < 100; pageIndex++ {
+	// 全量模式不预分配上限容量，避免为安全上界一次性分配 6000 个 map 头。
+	initialCapacity := maxRows
+	if initialCapacity <= 0 {
+		initialCapacity = eastmoneyLimitPoolPageSize * 4
+	}
+	poolRows := make([]map[string]json.RawMessage, 0, initialCapacity)
+	// maxPages 沿用既有的宽松安全界；全量模式按安全上界推导，避免行数多时提前中止。
+	maxPages := 100
+	if maxRows <= 0 {
+		maxPages = eastmoneyFullLimitPoolMaxRows/eastmoneyLimitPoolPageSize + 2
+	}
+	for pageIndex := 0; pageIndex < maxPages; pageIndex++ {
 		total, qdate, rows, requestErr := requestPage(pageIndex)
 		if requestErr != nil {
 			return nil, requestErr
@@ -3049,6 +3259,10 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 			sourceTotal, sourceQDate = total, qdate
 			if total == 0 && len(rows) == 0 {
 				break
+			}
+			// 全量模式下超界即 fail-closed：不朝一个不可信的总数翻页。
+			if maxRows <= 0 && total > eastmoneyFullLimitPoolMaxRows {
+				return nil, fmt.Errorf("Eastmoney %s limit-pool total %d exceeds full-fetch safety bound %d", poolType, total, eastmoneyFullLimitPoolMaxRows)
 			}
 		} else {
 			if total != sourceTotal {
@@ -3061,16 +3275,18 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 		if total < 0 {
 			return nil, fmt.Errorf("Eastmoney %s limit-pool returned negative total %d", poolType, total)
 		}
-		remaining := limit - len(poolRows)
-		if remaining > len(rows) {
-			remaining = len(rows)
+		take := len(rows)
+		if maxRows > 0 {
+			if remaining := maxRows - len(poolRows); remaining < take {
+				take = remaining
+			}
 		}
-		if remaining > 0 {
-			poolRows = append(poolRows, rows[:remaining]...)
+		if take > 0 {
+			poolRows = append(poolRows, rows[:take]...)
 		}
 		targetRows := sourceTotal
-		if targetRows > limit {
-			targetRows = limit
+		if maxRows > 0 && targetRows > maxRows {
+			targetRows = maxRows
 		}
 		if sourceTotal == 0 || len(poolRows) >= targetRows {
 			break
@@ -3078,7 +3294,7 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 		if len(rows) == 0 {
 			return nil, fmt.Errorf("Eastmoney %s limit-pool coverage ended at %d rows before target %d (source total %d)", poolType, len(poolRows), targetRows, sourceTotal)
 		}
-		if pageIndex == 99 {
+		if pageIndex == maxPages-1 {
 			return nil, fmt.Errorf("Eastmoney %s limit-pool exceeded pagination safety limit", poolType)
 		}
 	}
@@ -3102,8 +3318,12 @@ func (p *Eastmoney) FetchLimitPool(ctx context.Context, poolType, tradeDate stri
 	if sourceTotal <= 0 || len(poolRows) == 0 {
 		return nil, errors.New("Eastmoney limit-pool total/pool mismatch")
 	}
-	if len(poolRows) > limit {
-		return nil, fmt.Errorf("Eastmoney limit-pool returned %d rows above requested limit %d", len(poolRows), limit)
+	if maxRows > 0 && len(poolRows) > maxRows {
+		return nil, fmt.Errorf("Eastmoney limit-pool returned %d rows above requested limit %d", len(poolRows), maxRows)
+	}
+	if maxRows <= 0 && len(poolRows) != sourceTotal {
+		// 全量模式必须自洽：宁可报错，也不能把"部分但自称完整"的快照交给调用方。
+		return nil, fmt.Errorf("Eastmoney %s limit-pool full-fetch coverage mismatch: %d rows for source total %d", poolType, len(poolRows), sourceTotal)
 	}
 	seen := make(map[string]struct{}, len(poolRows))
 	for index, raw := range poolRows {

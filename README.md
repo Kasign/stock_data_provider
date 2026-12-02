@@ -2,12 +2,14 @@
 
 面向国内 A 股研究工作台的数据服务与 WebUI。
 
-## 文档
+## 仓库执行规约
 
-当前有效的中文项目文档统一维护在 doc/：
-- WebUI 功能说明：doc/WebUI功能说明.md
-- 数据层 API 接口清单：doc/数据层API清单.md
-- WebUI 提测与集中验收清单：doc/WebUI提测验收清单.md
-- 开发与部署说明：doc/开发部署说明.md
+所有代码和文档修改任务开始前，必须阅读 [AGENTS.md](./AGENTS.md)，并遵守当前阶段的分支、审查、测试和提交要求。
 
-行情服务机器可读接口契约位于 services/market-data/openapi.yaml。
+## 项目文档
+
+全仓中文项目文档的唯一入口是 [doc/README.md](./doc/README.md)。
+
+项目目标、模块职责、当前任务、契约状态和历史验收证据分别由文档入口中指定的权威文件维护。不要从根目录 README 的零散链接或历史记录推断当前状态。
+
+行情服务机器可读接口契约位于 `internal/marketdata/httpapi/openapi.yaml`。
