@@ -353,8 +353,11 @@ func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverc
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Notification EventReceiver")
 	}
+	payloadSchemas := researchflowbootstrap.NotificationPayloadSchemas()
+	payloadSchemas = append(payloadSchemas, quantbootstrap.NotificationPayloadSchemas()...)
+	payloadSchemas = append(payloadSchemas, researchbootstrap.NotificationPayloadSchemas()...)
 	receiver, err := notificationbootstrap.NewEventReceiver(
-		shared.DB, os.DirFS("doc/notification/schema"), cfg.EventLimits, platformtime.SystemClock{},
+		shared.DB, os.DirFS("doc/notification/schema"), cfg.EventLimits, payloadSchemas, platformtime.SystemClock{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Notification EventReceiver 失败: %w", err)
