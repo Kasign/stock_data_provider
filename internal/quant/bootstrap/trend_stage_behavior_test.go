@@ -11,7 +11,7 @@ import (
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	"example.com/stock-analysis-flow/internal/quant/trend" "example.com/stock-analysis-flow/internal/quant/stage"
+	"example.com/stock-analysis-flow/internal/quant/trend"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
