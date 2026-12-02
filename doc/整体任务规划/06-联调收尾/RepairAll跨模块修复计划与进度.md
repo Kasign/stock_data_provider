@@ -47,7 +47,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；CONTRACT-001 已实施 Notification Payload Schema Owner 收敛，等待 Go/Vet/Race/CI 验证；剩余稳定 Application DTO alias/导出辅助函数消费者矩阵及完整验证仍待完成；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；CONTRACT-001 已实施 Notification Payload Schema Owner 收敛；跨模块 Golden 测试已归 Server 组合根，Go/Vet/Race/CI 正在验收；剩余稳定 Application DTO alias/导出辅助函数消费者矩阵及完整验证仍待完成；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1444,4 +1444,4 @@
 - Notification Schema Registry 不再静态维护 Researchflow/Quant/Research 的事件清单或业务 Schema 文件；改为接收通用 PayloadSchema 描述符并负责编译、digest 不可变性、来源模块匹配和验证。
 - Researchflow、Quant、Research 分别在自身 Bootstrap 中内嵌并发布 Schema Descriptor；Server Root 聚合注入，不实现业务 Payload 定义。
 - 旧 Notification 目录下的三份业务 Schema 副本已删除；Envelope Schema 继续由 Notification 持有。
-- 本轮实现代码已提交，文档与卡点已同步。Go test/Vet/Race/Required checks/Integration CI 尚未执行，状态 `not_run`；待本组代码审查和验证后再关闭 CONTRACT-001。
+- 本轮实现与测试代码基线：`74a115ee3705397ac780b802c479093315e16219`；文档与各模块状态已同步。Notification 单测不导入业务模块，Server Bootstrap 负责验证三个生产模块的全部 6 份 Golden 事件。Required checks/Go test suite/Integration CI 正在执行，待结果完成后再关闭 CONTRACT-001。
