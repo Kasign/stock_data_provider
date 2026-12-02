@@ -47,7 +47,7 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 		summaries = append(summaries, WorkflowTemplateSummary{
 			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
-			ResourcePolicyRef: workflowTemplate.ResourcePolicyRef,
+			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
 		})
 	}
 	return summaries
