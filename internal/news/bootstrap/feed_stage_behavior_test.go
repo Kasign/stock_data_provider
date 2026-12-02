@@ -9,7 +9,6 @@ import (
 	"time"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -78,9 +77,9 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 		t.Fatal(err)
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		RunRef: "run-feed-success",
-		AttemptRef: "attempt-1",
-		StageCode: newsstage.CollectFeedsStageCode,
+		RunRef:        "run-feed-success",
+		AttemptRef:    "attempt-1",
+		StageCode:     newsstage.CollectFeedsStageCode,
 		ResourcePolicy: newsFeedStagePolicy(registration),
 	})
 	if err != nil {
@@ -119,9 +118,9 @@ func TestNewsFeedStageExecutorRetriesPartialResultWhenRemainingFailureIsRetryabl
 		t.Fatal(err)
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		RunRef: "run-feed-partial",
-		AttemptRef: "attempt-1",
-		StageCode: newsstage.CollectFeedsStageCode,
+		RunRef:        "run-feed-partial",
+		AttemptRef:    "attempt-1",
+		StageCode:     newsstage.CollectFeedsStageCode,
 		ResourcePolicy: newsFeedStagePolicy(first, second),
 	})
 	if err != nil {
