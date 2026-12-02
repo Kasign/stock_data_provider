@@ -418,6 +418,15 @@ func (r *MySQLRunRepository) GetRun(ctx context.Context, runRef string) (applica
 	return r.loadRun(ctx, runRef)
 }
 
+// GetRunDomain is an internal Researchflow port for state-machine use cases.
+// Cross-module consumers use GetRun and receive only the Application Read Model.
+func (r *MySQLRunRepository) GetRunDomain(ctx context.Context, runRef string) (application.DomainRunAggregate, error) {
+	if err := r.validateRunRef(runRef); err != nil {
+		return application.DomainRunAggregate{}, err
+	}
+	return r.loadRunDomain(ctx, runRef)
+}
+
 // GetRunResult loads the Researchflow-owned complete report by Run identity.
 // It never falls back to a domain result reference or an empty-shell report.
 func (r *MySQLRunRepository) GetRunResult(ctx context.Context, runRef string) (application.RunResultReadRecord, error) {
@@ -563,6 +572,17 @@ func (r *MySQLRunRepository) validateRunRef(ref string) error {
 }
 
 func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (application.CreateRunResult, error) {
+	aggregate, err := r.loadRunDomain(ctx, runRef)
+	if err != nil {
+		return application.CreateRunResult{}, err
+	}
+	mapped := runReadModelFromDomain(aggregate.Run, aggregate.Stages)
+	return application.CreateRunResult{
+		Run: mapped.Run, Stages: mapped.Stages, ResultSummary: mapped.ResultSummary,
+	}, nil
+}
+
+func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (application.DomainRunAggregate, error) {
 	var run domain.Run
 	var status string
 	var systemAsOf, deadlineAt, createdAt string
@@ -581,23 +601,23 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 		&terminationReason, &createdAt, &startedAt, &finishedAt,
 	)
 	if err != nil {
-		return application.CreateRunResult{}, fmt.Errorf("load Researchflow run %q: %w", runRef, err)
+		return application.DomainRunAggregate{}, fmt.Errorf("load Researchflow run %q: %w", runRef, err)
 	}
 	run.Status = domain.RunStatus(status)
 	if run.SystemAsOf, err = parseResearchflowTime(systemAsOf); err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 	if run.DeadlineAt, err = parseResearchflowTime(deadlineAt); err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 	if run.CreatedAt, err = parseResearchflowTime(createdAt); err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 	if run.StartedAt, err = parseNullableResearchflowTime(startedAt); err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 	if run.FinishedAt, err = parseNullableResearchflowTime(finishedAt); err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 	run.OriginatingRequestID = stringPointer(requestID)
 	run.ResultSummaryRef = stringPointer(resultSummaryRef)
@@ -606,20 +626,20 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 		run.TerminationReason = terminationReason.String
 	}
 	if err := json.Unmarshal([]byte(inputRefs), &run.InputSnapshotRefs); err != nil {
-		return application.CreateRunResult{}, fmt.Errorf("decode Researchflow input snapshot references: %w", err)
+		return application.DomainRunAggregate{}, fmt.Errorf("decode Researchflow input snapshot references: %w", err)
 	}
 	if run.InputSnapshotRefs == nil {
 		run.InputSnapshotRefs = []string{}
 	}
 	var resolved template.ResolvedTemplate
 	if err := json.Unmarshal([]byte(resolvedSnapshot), &resolved); err != nil {
-		return application.CreateRunResult{}, fmt.Errorf("decode Researchflow resolved template snapshot: %w", err)
+		return application.DomainRunAggregate{}, fmt.Errorf("decode Researchflow resolved template snapshot: %w", err)
 	}
 	run.ExcludedStages = append([]domain.ExcludedStage{}, resolved.Excluded...)
 
 	run.ResultSummary, err = r.loadResultSummary(ctx, run.Ref, run.ResultSummaryRef, run.Status)
 	if err != nil {
-		return application.CreateRunResult{}, err
+		return application.DomainRunAggregate{}, err
 	}
 
 	rows, err := r.db.QueryContext(ctx, `SELECT
@@ -629,7 +649,7 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 		reason_codes, risk_decision, created_at, started_at, finished_at
 		FROM researchflow_stages WHERE run_ref = ?`, runRef)
 	if err != nil {
-		return application.CreateRunResult{}, fmt.Errorf("query Researchflow stages: %w", err)
+		return application.DomainRunAggregate{}, fmt.Errorf("query Researchflow stages: %w", err)
 	}
 	defer rows.Close()
 	stages := make([]domain.Stage, 0)
@@ -644,18 +664,18 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 			&outputRef, &qualitySummaryRef, &diagnostics, &qualityStatus,
 			&reasonCodes, &riskDecision, &created, &started, &finished,
 		); err != nil {
-			return application.CreateRunResult{}, fmt.Errorf("scan Researchflow stage: %w", err)
+			return application.DomainRunAggregate{}, fmt.Errorf("scan Researchflow stage: %w", err)
 		}
 		stage.Status = domain.StageStatus(stageStatus)
 		stage.Required = required
 		if err := json.Unmarshal([]byte(dependencies), &stage.Dependencies); err != nil {
-			return application.CreateRunResult{}, fmt.Errorf("decode stage dependencies: %w", err)
+			return application.DomainRunAggregate{}, fmt.Errorf("decode stage dependencies: %w", err)
 		}
 		if err := json.Unmarshal([]byte(diagnostics), &stage.DiagnosticRefs); err != nil {
-			return application.CreateRunResult{}, fmt.Errorf("decode stage diagnostics: %w", err)
+			return application.DomainRunAggregate{}, fmt.Errorf("decode stage diagnostics: %w", err)
 		}
 		if err := json.Unmarshal([]byte(reasonCodes), &stage.ReasonCodes); err != nil {
-			return application.CreateRunResult{}, fmt.Errorf("decode stage reason codes: %w", err)
+			return application.DomainRunAggregate{}, fmt.Errorf("decode stage reason codes: %w", err)
 		}
 		if stage.Dependencies == nil {
 			stage.Dependencies = []string{}
@@ -667,16 +687,16 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 			stage.ReasonCodes = []string{}
 		}
 		if stage.RetryAt, err = parseNullableResearchflowTime(retryAt); err != nil {
-			return application.CreateRunResult{}, err
+			return application.DomainRunAggregate{}, err
 		}
 		if stage.CreatedAt, err = parseResearchflowTime(created); err != nil {
-			return application.CreateRunResult{}, err
+			return application.DomainRunAggregate{}, err
 		}
 		if stage.StartedAt, err = parseNullableResearchflowTime(started); err != nil {
-			return application.CreateRunResult{}, err
+			return application.DomainRunAggregate{}, err
 		}
 		if stage.FinishedAt, err = parseNullableResearchflowTime(finished); err != nil {
-			return application.CreateRunResult{}, err
+			return application.DomainRunAggregate{}, err
 		}
 		stage.OutputRef = stringPointer(outputRef)
 		stage.QualitySummaryRef = stringPointer(qualitySummaryRef)
@@ -689,17 +709,14 @@ func (r *MySQLRunRepository) loadRun(ctx context.Context, runRef string) (applic
 		stages = append(stages, stage)
 	}
 	if err := rows.Err(); err != nil {
-		return application.CreateRunResult{}, fmt.Errorf("iterate Researchflow stages: %w", err)
+		return application.DomainRunAggregate{}, fmt.Errorf("iterate Researchflow stages: %w", err)
 	}
 	order := make(map[string]int, len(resolved.Stages))
 	for index, stage := range resolved.Stages {
 		order[stage.Definition.Code] = index
 	}
 	sortResearchflowStages(stages, order)
-	mapped := runReadModelFromDomain(run, stages)
-	return application.CreateRunResult{
-		Run: mapped.Run, Stages: mapped.Stages, ResultSummary: mapped.ResultSummary,
-	}, nil
+	return application.DomainRunAggregate{Run: run, Stages: stages}, nil
 }
 
 // loadResultSummary restores the immutable summary referenced by a terminal Run.
