@@ -37,6 +37,7 @@ import {
   restoreOwnerSession,
   getDailyBars,
   getDataSources,
+  getStockProfile,
   getMarketBundle,
   getMarketQuotes,
   getQuote,
@@ -1029,6 +1030,20 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     if (name) state.stockName = String(name).trim();
     if (previousView !== "stock" && previousView) state.stockReturnView = previousView;
     setText("#stock-detail-name", state.stockName && state.stockName !== nextSymbol ? state.stockName + " · " + nextSymbol : nextSymbol);
+    // 直接打开详情深链时没有名称，补一次档案请求，失败就保持代码。
+    if (!state.stockName || state.stockName === nextSymbol) {
+      void (async () => {
+        try {
+          const profile = await getStockProfile(state.settings, nextSymbol);
+          if (!profile?.name) return;
+          if (state.view !== "stock" || state.stockSymbol !== nextSymbol) return;
+          state.stockName = String(profile.name);
+          setText("#stock-detail-name", state.stockName + " · " + nextSymbol);
+        } catch {
+          // 档案接口不可用时保留代码作为标题。
+        }
+      })();
+    }
     setText("#stock-detail-meta", "数据来自行情服务真实回包；未请求的分区保持未加载，不做估算。");
   }
 
