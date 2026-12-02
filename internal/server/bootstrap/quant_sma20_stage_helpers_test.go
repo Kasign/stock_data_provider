@@ -11,13 +11,6 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-// 模板身份常量指向 researchflow/bootstrap 的权威定义。
-const (
-	quantSMA20WorkflowTemplateRef     = researchflowbootstrap.QuantSMA20WorkflowTemplateRef
-	quantSMA20WorkflowTemplateVersion = researchflowbootstrap.QuantSMA20WorkflowTemplateVersion
-	quantSMA20RetryPolicyRef          = researchflowbootstrap.QuantSMA20RetryPolicyRef
-)
-
 type quantSMA20StageComposition struct {
 	adapter          *quantstagecontract.SMA20Adapter
 	repository       quantbootstrap.ResultRepository

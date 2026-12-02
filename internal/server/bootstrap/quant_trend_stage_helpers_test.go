@@ -11,17 +11,7 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-// Quant Trend Stage 的 Server 组合。
-//
-// Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键），
-// 因此这里使用与 News(1.0.0/1.2.0)、SMA20(1.1.0)、Factor(1.3.0) 不同的独立版本。
-// 模板身份常量指向 researchflow/bootstrap 的权威定义。
-const (
-	quantTrendWorkflowTemplateRef     = researchflowbootstrap.QuantTrendWorkflowTemplateRef
-	quantTrendWorkflowTemplateVersion = researchflowbootstrap.QuantTrendWorkflowTemplateVersion
-	quantTrendRetryPolicyRef          = researchflowbootstrap.QuantTrendRetryPolicyRef
-)
-
+// Quant Trend Stage 的 Server 测试组合。
 type quantTrendStageComposition struct {
 	adapter          *quantstagecontract.TrendAdapter
 	repository       quantbootstrap.ResultRepository
