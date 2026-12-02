@@ -76,8 +76,8 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 	}
 	got, err := service.GetRun(context.Background(), "run-1")
 	if err != nil {
-			t.Fatal(err)
-		}
+		t.Fatal(err)
+	}
 	if got.Run.RunRef != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
 		authorizer.caller != "owner" || authorizer.run != "run-1" || authorizer.calls != 1 {
 		t.Fatalf("unexpected GetRun result: %#v", got)
@@ -86,9 +86,9 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 
 func TestGetRunRejectsUnauthenticatedOrUnauthorizedCallerBeforeStorage(t *testing.T) {
 	for _, tc := range []struct {
-		name string
+		name     string
 		identity RequestIdentity
-		authErr error
+		authErr  error
 	}{
 		{name: "missing caller", identity: getRunIdentityStub{}},
 		{name: "identity error", identity: getRunIdentityStub{err: errors.New("identity unavailable")}},
