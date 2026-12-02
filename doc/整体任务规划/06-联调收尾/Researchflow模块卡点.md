@@ -86,3 +86,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Server 集成测试需要断言原始不可变资源元数据时，改为在测试中独立构造 Researchflow Storage Reader；该测试辅助不进入生产 Composition，也不扩大 OwnerStore。
 - `BuildModuleWorkflowSet`、`BuildModuleOutputRegistries`、`BuildModuleResourcePolicies` 已存在于 Researchflow Bootstrap，Server Execution Composition 已消费统一集合。旧文档中“模板集合仍未迁入”的记录已过时。
 - Persistence 复合接口最小化、完整报告 Projector、Worker 并发/恢复审计和完整生产 E2E 仍未完成。
+
+
+## 2026-12-02 Runtime 与 Persistence 读取边界复审
+
+- OwnerStore 不包含底层 Stage Output Resource Reader；Production Association 继续走 `StageOutputAssociationReader`，集成测试原始资源检查由独立测试 Storage Reader 完成。
+- Worker Runtime 不要求 OwnerStore 或 NewsCapabilities；仅要求 RuntimeStore、Clock、IDs、Executor、Output Registry 与容量。Server 测试现以仅提供 RuntimeStore 的组合验证此边界。
+- `BuildModuleResourcePolicies`、`BuildModuleOutputRegistries`、`BuildModuleWorkflowSet` 已由 Server 生产组合消费；模板集合迁移不再列为未实现。Persistence Store Facade 最小化、完整报告 Projector、Research Context、LLM/Notification 生产调用与完整 E2E 仍未完成。

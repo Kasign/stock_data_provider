@@ -145,3 +145,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 修复集成测试错误调用 OwnerStore 的方式：测试专用 Storage Reader 直接检查不可变持久化资源，生产 OwnerStore 不增加底层存储方法。
 - Quant 关联适配器通过 `quant/contract` 使用公开错误契约，避免 Server 直接依赖 Quant Application 包。
 - 新 SHA `79aa239cf4b736eee06878c944b296edf3a77b2f` 的完整验证仍在运行；ARCH-001/002/004/005 均暂不关闭。
+
+
+## 2026-12-02 Worker Runtime 组合根边界复审
+
+- `newResearchflowRuntimeComponent` 不再要求 `OwnerStore` 或 NewsCapabilities；Worker 进程不应因为没有 Owner HTTP 用例或 News 模块能力对象而无法创建通用 Runtime。
+- News Search MariaDB 集成测试现只向 Runtime 注入 `RuntimeStore`、Clock、IDs、Executor、Output Registry；Owner Run Repository 不再混入 Worker Runtime 构造。
+- Server 生产组合继续消费 News/Quant 能力声明和 Researchflow WorkflowSet；测试中的 News/Quant Stage Executor 包装仍需迁回模块测试，保留真实 Root 组合和跨模块 E2E 测试。
+- 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、模块依赖边界、Go Vet 已通过；全量验证未完成。

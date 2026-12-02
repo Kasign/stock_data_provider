@@ -62,3 +62,10 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - 最新 Required Checks 暴露的 News 未使用导入已在提交 `a1afcac2c002067a4b661c0173478fea4bdcef1d` 删除；News 关联行为没有因此改变。
 - News MariaDB 基础集成在 `a1afcac` 对应 CI 中通过；Server 生产组合链的完整验证仍以最新 HEAD 的 Integration CI 结果为准。
 - 当前不将 News Evidence 正例的真实 PIT 授权闭环标记为已验收；仍需真实 Feed Run 与 Evidence PIT 授权 fixture。
+
+
+## 2026-12-02 本轮验证
+
+- News MariaDB Repository、Migration、Feed Application 与 Server Composition 集成在此前 SHA `31d17ac8161d6572e65f52779e4171b5c41b68cb` 的 Go test suite 中通过。
+- News Search Stage Researchflow MariaDB 集成在该轮暴露 Runtime 构造前置过度依赖：测试只提供 Runtime 执行所需能力，却被要求提供 OwnerStore/NewsCapabilities。现已移除 Runtime 对这两项非必要依赖，并在测试夹具中只提供 RuntimeStore。
+- 当前 HEAD 的完整验证仍在执行；News 真实 Feed Run 与 PIT 授权正例仍未验收。

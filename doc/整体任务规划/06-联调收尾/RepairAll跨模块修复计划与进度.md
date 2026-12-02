@@ -1134,3 +1134,13 @@
 - 已根据 `a1afcac` 对应 CI 的 `go mod tidy -diff` 输出，整理 `go.sum` 中四组版本记录顺序；没有变更依赖版本。最终是否与 Go 1.23 tidy 输出一致，以新 SHA 的依赖诊断结果为准。
 - 当前已确认的代码边界：Researchflow `OwnerStore` 不暴露底层 StageOutputResourceReader；生产关联读取继续走 `StageOutputAssociationReader`。集成测试需要检查不可变原始资源时，独立构造测试专用 Storage Reader，不将存储能力重新加入 Root OwnerStore。
 - 当前未关闭：ARCH-001/002/004/005；模板集合生产统一装配已在 Researchflow Bootstrap 实现并由 Server 消费，但 Server 包内残留测试辅助/行为测试仍需按实际责任迁移审查；Persistence Facade、完整报告 Projector、Research Context、LLM/Notification 生产消费者和完整 E2E 仍未完成。
+
+
+### 2026-12-02 关联完整性与 Worker Runtime 续修
+
+- 后续提交：`b52cb2295a78c1e264248ea5b2713bff230aea92` 修复 Quant Run Stage Adapter 覆盖原始 Stage.RunRef 的问题；此前该映射把聚合 RunRef 写入每个 Stage DTO，导致跨 Run Stage 的真实归属异常被掩盖。现在保留持久化 Stage.RunRef，由 Quant Application 在读取任何 Output 前完成整组结构校验。
+- `c741652e666c66a41fec6f0fe2baac76d2c37aa5` / `8596f46648c9c71a06a3039d9da9e603322f8b7c` 移除 Worker Runtime 对 OwnerStore 和 NewsCapabilities 的无关依赖。Runtime 只验证自身执行所需 RuntimeStore、Clock、IDs、Executor、Output Registry 和容量；Owner Application 的 Store/News 能力不应成为 Worker Runtime 的构造门槛。
+- `48db63e4ce19fd60a8b017899072d877e3421b83`、`ae431c2153d744afe0526a7ee547c114e00d09c4`、`c4e329d86fec655d1283ad4f891e418715088c38` 将 News MariaDB Runtime 测试夹具调整为只注入 RuntimeStore，不注入 OwnerStore，并修正 gofmt。
+- 当前代码 HEAD：`c4e329d86fec655d1283ad4f891e418715088c38`。该 SHA 的 Required checks 已通过 gofmt、模块依赖边界检查、Go Vet；Go Test 正在执行。Go test suite 与 Integration CI 正在执行，尚未取得最终结果。
+- 前序 SHA `31d17ac8161d6572e65f52779e4171b5c41b68cb` 的依赖漂移诊断通过；此前 `go mod tidy -diff` 指出的四组 go.sum 记录排序已调整，未变更依赖版本。
+- 本轮未关闭 ARCH-001/002/004/005。Server 包内 News/Quant Stage 行为测试辅助仍存在，必须迁回责任模块或证明属于 Root 组合集成测试；不得直接删除以降低覆盖。

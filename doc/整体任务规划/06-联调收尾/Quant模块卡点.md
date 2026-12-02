@@ -96,3 +96,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 本轮修复了结构完整性校验顺序：必须先完整校验全部受支持 Stage，再读取任何 Output，避免重复 Stage Code、跨 Run Stage 等损坏聚合导致部分 Output 读取先发生。
 - Server 的 Researchflow Run/Stage Adapter 对聚合身份不一致返回 Quant 公共契约中的 `ErrInvalidStoredRecord`；Server 不直接导入 Quant Application。
 - 代码提交：`0d43084c1b844356ba03fe8e90c106a80356eec2`、`79aa239cf4b736eee06878c944b296edf3a77b2f`。最新验证仍在运行，ARCH-004 不关闭。
+
+
+## 2026-12-02 Result Association 复审
+
+- Quant Application 的关联发现现分成“完整 Stage 集合结构校验”和“逐项 Output 读取”两阶段；损坏的 Run/Stage 集合必须在任何 Output 读取前失败。
+- Server 适配保留持久化 Stage 自身的 RunRef，不再把 Run 聚合的 Ref 覆盖到所有 Stage；跨 Run Stage 回归测试曾捕获该错误。
+- Quant 公共 `contract` 暴露 `ErrInvalidStoredRecord`，Server 不直接依赖 Quant Application。
+- 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、依赖边界、Vet 已通过；全量测试仍在执行。ARCH-004 不关闭，等待最新 SHA 完整验证。
