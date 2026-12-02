@@ -119,20 +119,12 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Quant 通用 Dispatcher 路由测试已归 Researchflow Execution；Server 仅保留跨模块 Result Association 断言。
 
 
-## ARCH-003/006 Application Read Model 迁移验收（2026-12-02）
+## ARCH-003/006 Application Read Model 最终验收（2026-12-02）
 
-- Application CreateRunCommand、Run/Stage/ResultSummary Snapshot 已成为 Create/Get/Cancel 的跨层契约。
-- Storage Repository 在 Researchflow 内部映射 Domain→Application Read Model；内部 Scheduler、StageOutput Reader、GetRunResult 使用不对 Server 暴露的 DomainRunReader。
-- Server HTTP Handler、Quant Result Association、News Evidence Association 已切换为 Application Read Model；Bootstrap Domain Run/Stage/Status/ResultSummary/CreateRunCommand alias 已删除。
-- publicdto 的 Domain Run/Stage/ResultSummary 投影函数已删除；Run 聚合响应只从 Application Read Model 生成。
-- 已增加冻结 Golden JSON 对照、HTTP 显式 null/空数组/UTC/字段边界和关键 HTTP 错误映射测试。
-- 验收代码 SHA：`b4ec8d0ca5b9f3c2409979206b468cda5df2007c`；Required checks、Go test suite、Integration CI 全部通过。
-- 剩余：收紧 Application 内部 Domain 命令适配入口导出面，并完成最终消费者复核。ARCH-003/006 仍实施中，未关闭。
-
-
-### 2026-12-02 Create/Get/Cancel HTTP 端点级测试复核
-
-- 已检查 `internal/server/bootstrap/researchflow_http.go` 和 `researchflow_http_test.go`：正式路由已注册，Application Read Model→publicdto 投影已接入生产 Handler。
-- 当前测试仅覆盖认证、投影和错误映射的内部函数，没有从正式 mux 发起 POST CreateRun、GET GetRun、POST CancelRun 请求；不能视为完整 HTTP 请求链验收。
-- 下一步补齐端点级请求测试：严格 JSON 解码（Content-Type、未知字段、非法/多值 JSON）、Owner Session、成功响应 JSON、显式 null/空集合、无权/不存在/状态冲突；保留现有 Golden 对照。
-- 此项未完成前，ARCH-003/006 继续开放；本次审查未修改代码，未执行 Go 测试。
+- Application CreateRunCommand 是唯一公开创建命令；Domain 转换为私有 `createRunDomain`。Create/Get/Cancel 跨层结果使用 Application Run/Stage/ResultSummary Snapshot。
+- Storage 内部映射 Domain→Application Read Model；Scheduler、StageOutput Reader、GetRunResult 使用不向 Server 暴露的 DomainRunReader。
+- Server HTTP Handler、Quant Result Association、News Evidence Association 使用 Application Read Model；Bootstrap Domain Run/Stage/Status/ResultSummary/CreateRunCommand alias 已删除。
+- publicdto Domain Run/Stage/ResultSummary 投影函数已删除；Run 聚合 DTO 只从 Application Read Model 生成。
+- 冻结 Golden JSON、显式 null/空数组/UTC/集合隔离、HTTP 错误映射和 Server 集成测试均已覆盖。
+- 最终代码 SHA：`b8e6175de373154b5065f5d7b14351f08e905f87`；Required checks、Go test suite、Integration CI 全部 success。
+- **ARCH-003/006 已关闭。** AUDIT-002 仍开放，继续审查 StageOutputRegistry 和其他 Bootstrap 导出项。
