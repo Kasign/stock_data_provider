@@ -1452,3 +1452,8 @@
 - `2f57a6d` 对应 Required checks 失败：`go vet` 报告 Relay 测试旧 DTO 类型引用、News Search MariaDB 集成测试 `runRefs` 未定义；Researchflow 模块测试报告 Bootstrap 终态 DTO 使用 Go 默认字段名，无法通过 Application 严格 JSON 解码。
 - 已按契约修复：Bootstrap DTO 增加 `source_event_ref` 等 snake_case JSON tags；Relay 测试只使用 Researchflow Bootstrap 公共 DTO；集成测试构造完整 RunRef 集合，覆盖当前测试创建的 9 个 Outbox 终态 Run。
 - 修复提交：`17270f6`、`594e8d1`、`7b7128a`。当前状态为修复已提交、复验待新 SHA CI；没有将 `2f57a6d` 的失败标为通过。
+
+### 2026-12-02 CI 复验第二轮修正
+
+- `f8486c5` 的 `go vet` 仍失败：集成测试原本已定义 `runRefs`，上一轮修复错误地重复声明。现已保留原有 9 项 Run 引用集合，删除后续重复定义，提交 `ec0f99d`。
+- 以 `ec0f99d` 之后的 CI 为准；之前两个 SHA 的失败均作为修复过程证据，不得描述为通过。
