@@ -111,9 +111,9 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 			t.Fatalf("decode %s golden: %v", name, err)
 		}
 		if !reflect.DeepEqual(actual, expected) {
-			t.Fatalf("%s Application projection differs from frozen golden:
+			t.Fatalf(`%s Application projection differs from frozen golden:
 actual:   %s
-expected: %s", name, actualBytes, goldenBytes)
+expected: %s`, name, actualBytes, goldenBytes)
 		}
 	}
 	assertGolden("run-created-1.0.0.golden.json", aggregate.Run)
