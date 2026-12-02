@@ -15,7 +15,6 @@ import (
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 var (
@@ -88,42 +87,7 @@ func validQuantTrendStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
 }
 
-func TestBuildQuantTrendWorkflowTemplateFreezesParametersAndRegistry(t *testing.T) {
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.TrendStageOutputDescriptor())
-	if err != nil {
-		t.Fatal(err)
-	}
-	schemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stage := &quantTrendStageComposition{
-		registry: registry, parameterSchemas: schemas,
-		applicability: quantTrendApplicabilityEvaluator{},
-		providerCodes: []string{quantstage.QuantProviderCode},
-	}
-	policies, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	workflow, err := buildQuantTrendWorkflowTemplate(stage, policies)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if workflow.Ref != quantTrendWorkflowTemplateRef ||
-		workflow.Version != quantTrendWorkflowTemplateVersion ||
-		workflow.OutputRegistryVersion != quantbootstrap.TrendStageOutputRegistryVersion ||
-		workflow.ParameterSchemaRef != quantTrendParameterSchemaRef ||
-		workflow.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
-		len(workflow.Stages) != 1 || workflow.Stages[0].Code != quantstage.TrendStageCode ||
-		workflow.Stages[0].Propagation.OnDegraded != researchflowdomain.PropagateAccept ||
-		workflow.RequiresHardRiskGate {
-		t.Fatalf("unexpected Quant Trend workflow template: %+v", workflow)
-	}
-	if err := template.Validate(workflow, nil); err != nil {
-		t.Fatalf("frozen Quant Trend workflow template is invalid: %v", err)
-	}
-}
+
 
 func TestResearchflowStageDispatcherRoutesQuantTrendStage(t *testing.T) {
 	trendExecutor := &recordingQuantStageExecutor{}

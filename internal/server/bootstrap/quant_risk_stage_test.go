@@ -71,49 +71,7 @@ func validQuantRiskStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
 }
 
-func TestBuildQuantRiskWorkflowTemplateFreezesParametersRegistryAndPropagation(t *testing.T) {
-	stage := &quantRiskStageComposition{
-		registry:         mustQuantRiskOutputRegistry(t),
-		parameterSchemas: mustResearchflowParameterValidator(t),
-		applicability:    quantRiskApplicabilityEvaluator{},
-	}
-	policies, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	value, err := buildQuantRiskWorkflowTemplate(stage, policies)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if value.Ref != quantRiskWorkflowTemplateRef || value.Version != quantRiskWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != quantRiskParameterSchemaRef ||
-		value.OutputRegistryVersion != quantbootstrap.RiskStageOutputRegistryVersion ||
-		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef {
-		t.Fatalf("unexpected Risk workflow template: %+v", value)
-	}
-	// 本轮不声明 hard_risk：组合根 gates 为 nil，且恒 reject 会把所有 Run 打成失败。
-	if value.RequiresHardRiskGate {
-		t.Fatal("Quant Risk template must not require a hard risk gate in this slice")
-	}
-	if len(value.Stages) != 1 {
-		t.Fatalf("Risk template stages = %d, want 1", len(value.Stages))
-	}
-	definition := value.Stages[0]
-	if definition.Code != quantstage.RiskStageCode || !definition.Required ||
-		definition.GateType != "" ||
-		definition.Applicability.RuleRef != quantRiskApplicabilityRuleRef ||
-		definition.Applicability.RuleVersion != quantRiskApplicabilityVersion ||
-		definition.Retry.Ref != quantRiskRetryPolicyRef || definition.Retry.MaxAttempts != 1 {
-		t.Fatalf("unexpected Risk Stage definition: %+v", definition)
-	}
-	if definition.Propagation.OnDegraded != researchflowdomain.PropagateAccept ||
-		definition.Propagation.OnFailed != researchflowdomain.PropagateFail ||
-		definition.Propagation.OnTimedOut != researchflowdomain.PropagateFail ||
-		definition.Propagation.OnBlocked != researchflowdomain.PropagateFail ||
-		definition.Propagation.OnSkipped != researchflowdomain.PropagateFail {
-		t.Fatalf("unexpected Risk propagation policy: %+v", definition.Propagation)
-	}
-}
+
 
 func TestResearchflowStageDispatcherRoutesQuantRiskStage(t *testing.T) {
 	riskExecutor := &recordingQuantStageExecutor{}

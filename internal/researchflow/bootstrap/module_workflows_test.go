@@ -260,3 +260,124 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		}
 	}
 }
+
+
+func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
+	declarations := []stageport.ModuleCapabilities{
+		workflowTestNewsCapabilities(true),
+		workflowTestQuantCapabilities(),
+	}
+	policies, err := BuildModuleResourcePolicies(declarations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := BuildModuleWorkflowSet(declarations, policies.Registry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byRef := make(map[string]template.WorkflowTemplate, len(set.Templates))
+	for _, value := range set.Templates {
+		byRef[value.Ref] = value
+	}
+
+	search := byRef[NewsSearchWorkflowTemplateRef]
+	if search.Version != NewsSearchWorkflowTemplateWithFeedVersion ||
+		search.ParameterSchemaRef != NewsSearchParameterSchemaRef ||
+		search.OutputRegistryVersion != "1.2.0" ||
+		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
+		!search.AllowEmptyInputs || search.RequiresHardRiskGate || len(search.Stages) != 1 {
+		t.Fatalf("News Search frozen template drifted: %+v", search)
+	}
+	searchStage := search.Stages[0]
+	if searchStage.Code != newsstagecontract.SearchCandidatesStageCode || !searchStage.Required ||
+		searchStage.Applicability.RuleRef != NewsSearchApplicabilityRuleRef ||
+		searchStage.Applicability.RuleVersion != NewsSearchApplicabilityVersion ||
+		searchStage.Retry.Ref != NewsSearchRetryPolicyRef ||
+		searchStage.Retry.MaxAttempts != 2 ||
+		searchStage.Retry.AttemptTimeoutMS != 30000 ||
+		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		searchStage.Retry.Backoff.BaseDelayMS != 100 ||
+		searchStage.Retry.Backoff.MaxDelayMS != 1000 ||
+		len(searchStage.Retry.RetryableReasonCodes) != 1 ||
+		searchStage.Retry.RetryableReasonCodes[0] != "news_provider_retryable_failure" {
+		t.Fatalf("News Search Stage retry/applicability contract drifted: %+v", searchStage)
+	}
+	if searchStage.Propagation.OnDegraded != domain.PropagateAccept ||
+		searchStage.Propagation.OnSkipped != domain.PropagateFail ||
+		searchStage.Propagation.OnFailed != domain.PropagateFail ||
+		searchStage.Propagation.OnTimedOut != domain.PropagateFail ||
+		searchStage.Propagation.OnBlocked != domain.PropagateFail {
+		t.Fatalf("News Search propagation contract drifted: %+v", searchStage.Propagation)
+	}
+
+	feed := byRef[NewsFeedWorkflowTemplateRef]
+	if feed.Version != NewsFeedWorkflowTemplateVersion ||
+		feed.ParameterSchemaRef != NewsFeedParameterSchemaRef ||
+		feed.OutputRegistryVersion != "1.2.0" ||
+		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
+		!feed.AllowEmptyInputs || feed.RequiresHardRiskGate || len(feed.Stages) != 1 {
+		t.Fatalf("News Feed frozen template drifted: %+v", feed)
+	}
+	feedStage := feed.Stages[0]
+	if feedStage.Code != newsstagecontract.CollectFeedsStageCode || !feedStage.Required ||
+		feedStage.Applicability.RuleRef != NewsFeedApplicabilityRuleRef ||
+		feedStage.Applicability.RuleVersion != NewsFeedApplicabilityVersion ||
+		feedStage.Retry.Ref != NewsFeedRetryPolicyRef ||
+		feedStage.Retry.MaxAttempts != 3 ||
+		feedStage.Retry.AttemptTimeoutMS != 60000 ||
+		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		feedStage.Retry.Backoff.BaseDelayMS != 1000 ||
+		feedStage.Retry.Backoff.MaxDelayMS != 30000 ||
+		len(feedStage.Retry.RetryableReasonCodes) != 1 ||
+		feedStage.Retry.RetryableReasonCodes[0] != "news_feed_retryable_source_failure" {
+		t.Fatalf("News Feed Stage retry/applicability contract drifted: %+v", feedStage)
+	}
+	if feedStage.Propagation.OnDegraded != domain.PropagatePartial ||
+		feedStage.Propagation.OnSkipped != domain.PropagateFail ||
+		feedStage.Propagation.OnFailed != domain.PropagateFail ||
+		feedStage.Propagation.OnTimedOut != domain.PropagateFail ||
+		feedStage.Propagation.OnBlocked != domain.PropagateFail {
+		t.Fatalf("News Feed propagation contract drifted: %+v", feedStage.Propagation)
+	}
+
+	quantCases := []struct {
+		ref, version, schemaRef, stageCode, registryVersion, retryRef string
+		timeoutMS int64
+	}{
+		{QuantSMA20WorkflowTemplateRef, QuantSMA20WorkflowTemplateVersion, QuantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", QuantSMA20RetryPolicyRef, 120000},
+		{QuantFactorWorkflowTemplateRef, QuantFactorWorkflowTemplateVersion, QuantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", QuantFactorRetryPolicyRef, 120000},
+		{QuantTrendWorkflowTemplateRef, QuantTrendWorkflowTemplateVersion, QuantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", QuantTrendRetryPolicyRef, 120000},
+		{QuantRiskWorkflowTemplateRef, QuantRiskWorkflowTemplateVersion, QuantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", QuantRiskRetryPolicyRef, 60000},
+	}
+	for _, tc := range quantCases {
+		value, ok := byRef[tc.ref]
+		if !ok {
+			t.Fatalf("module workflow set is missing %q", tc.ref)
+		}
+		if value.Version != tc.version || value.ParameterSchemaRef != tc.schemaRef ||
+			value.OutputRegistryVersion != tc.registryVersion ||
+			value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
+			!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {
+			t.Errorf("%s frozen template drifted: %+v", tc.ref, value)
+			continue
+		}
+		stage := value.Stages[0]
+		if stage.Code != tc.stageCode || !stage.Required ||
+			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 1 ||
+			stage.Retry.AttemptTimeoutMS != tc.timeoutMS ||
+			len(stage.Retry.RetryableReasonCodes) != 0 {
+			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
+		}
+		if stage.Propagation.OnDegraded != domain.PropagateAccept ||
+			stage.Propagation.OnSkipped != domain.PropagateFail ||
+			stage.Propagation.OnFailed != domain.PropagateFail ||
+			stage.Propagation.OnTimedOut != domain.PropagateFail ||
+			stage.Propagation.OnBlocked != domain.PropagateFail {
+			t.Errorf("%s Stage propagation contract drifted: %+v", tc.ref, stage.Propagation)
+		}
+	}
+	risk := byRef[QuantRiskWorkflowTemplateRef]
+	if risk.RequiresHardRiskGate {
+		t.Fatal("Quant RiskDecision must not silently become a Run-level hard gate")
+	}
+}

@@ -12,7 +12,6 @@ import (
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	researchflowexecution "example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 var (
@@ -81,41 +80,7 @@ func validQuantFactorStageParameters() json.RawMessage {
 	return json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
 }
 
-func TestBuildQuantFactorWorkflowTemplateFreezesParametersResourcePolicyAndOutputRegistry(t *testing.T) {
-	registry, err := researchflowapplication.BuildStageOutputRegistry(quantbootstrap.FactorStageOutputDescriptor())
-	if err != nil {
-		t.Fatal(err)
-	}
-	schemas, err := newResearchflowParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stage := &quantFactorStageComposition{
-		registry: registry, parameterSchemas: schemas,
-		applicability: quantFactorApplicabilityEvaluator{},
-		providerCodes: []string{quantstage.QuantProviderCode},
-	}
-	policies, err := resourcepolicy.NewRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	workflow, err := buildQuantFactorWorkflowTemplate(stage, policies)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if workflow.Ref != quantFactorWorkflowTemplateRef ||
-		workflow.Version != quantFactorWorkflowTemplateVersion ||
-		workflow.OutputRegistryVersion != quantbootstrap.FactorStageOutputRegistryVersion ||
-		workflow.ParameterSchemaRef != quantFactorParameterSchemaRef ||
-		workflow.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
-		len(workflow.Stages) != 1 || workflow.Stages[0].Code != quantstage.FactorStageCode ||
-		workflow.RequiresHardRiskGate {
-		t.Fatalf("unexpected Quant Factor workflow template: %+v", workflow)
-	}
-	if err := template.Validate(workflow, nil); err != nil {
-		t.Fatalf("frozen Quant Factor workflow template is invalid: %v", err)
-	}
-}
+
 
 type recordingQuantStageExecutor struct {
 	stageCode string
