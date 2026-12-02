@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
+	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 	"github.com/gowebpki/jcs"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -33,30 +34,6 @@ var (
 type SchemaKey struct {
 	EventType string
 	Version   string
-}
-
-type schemaResource struct {
-	file         string
-	key          SchemaKey
-	sourceModule string
-}
-
-var payloadResources = []schemaResource{
-	{
-		file:         "researchflow-run-terminal-1.0.0.schema.json",
-		key:          SchemaKey{EventType: "researchflow.run.terminal", Version: "1.0.0"},
-		sourceModule: "researchflow",
-	},
-	{
-		file:         "quant-risk-decision-changed-1.0.0.schema.json",
-		key:          SchemaKey{EventType: "quant.risk_decision.changed", Version: "1.0.0"},
-		sourceModule: "quant",
-	},
-	{
-		file:         "research-event-lifecycle-changed-1.0.0.schema.json",
-		key:          SchemaKey{EventType: "research.event.lifecycle_changed", Version: "1.0.0"},
-		sourceModule: "research",
-	},
 }
 
 type registryEntry struct {
@@ -86,12 +63,15 @@ type Registry struct {
 	limits   ResourceLimits
 }
 
-func NewRegistry(schemaFS fs.FS, limits ResourceLimits) (*Registry, error) {
+func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventcontract.PayloadSchema) (*Registry, error) {
 	if err := limits.Validate(); err != nil {
 		return nil, err
 	}
 	if schemaFS == nil {
-		return nil, errors.New("notification: schema filesystem is required")
+		return nil, errors.New("notification: envelope schema filesystem is required")
+	}
+	if len(payloadSchemas) == 0 {
+		return nil, errors.New("notification: producer payload schemas are required")
 	}
 
 	compiler := jsonschema.NewCompiler()
@@ -114,51 +94,62 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits) (*Registry, error) {
 	compiler.AssertFormat()
 
 	registry := &Registry{entries: make(map[SchemaKey]registryEntry), limits: limits}
-	resources := append([]schemaResource(nil), payloadResources...)
-	resources = append(resources, schemaResource{file: envelopeSchemaFile})
-
-	for _, resource := range resources {
-		raw, err := fs.ReadFile(schemaFS, resource.file)
-		if err != nil {
-			return nil, fmt.Errorf("notification: read schema %s: %w", resource.file, err)
+	for _, descriptor := range payloadSchemas {
+		if strings.TrimSpace(descriptor.EventType) == "" ||
+			strings.TrimSpace(descriptor.Version) == "" ||
+			strings.TrimSpace(descriptor.SourceModule) == "" ||
+			len(descriptor.Schema) == 0 {
+			return nil, errors.New("notification: invalid producer payload schema descriptor")
 		}
-		canonical, err := jcs.Transform(raw)
+		canonical, err := jcs.Transform(descriptor.Schema)
 		if err != nil {
-			return nil, fmt.Errorf("notification: canonicalize schema %s: %w", resource.file, err)
+			return nil, fmt.Errorf("notification: canonicalize producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
 		}
 		var document any
 		if err := json.Unmarshal(canonical, &document); err != nil {
-			return nil, fmt.Errorf("notification: decode schema %s: %w", resource.file, err)
+			return nil, fmt.Errorf("notification: decode producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
 		}
 		object, ok := document.(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("notification: schema %s must be an object", resource.file)
+			return nil, fmt.Errorf("notification: producer schema %s@%s must be an object", descriptor.EventType, descriptor.Version)
 		}
 		schemaID, ok := object["$id"].(string)
 		if !ok || schemaID == "" {
-			return nil, fmt.Errorf("notification: schema %s has no absolute $id", resource.file)
+			return nil, fmt.Errorf("notification: producer schema %s@%s has no absolute $id", descriptor.EventType, descriptor.Version)
 		}
 		if err := compiler.AddResource(schemaID, document); err != nil {
-			return nil, fmt.Errorf("notification: register schema %s: %w", resource.file, err)
+			return nil, fmt.Errorf("notification: register producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
 		}
-
-		if resource.key.EventType != "" {
-			payloadValidator, err := compiler.Compile(schemaID)
-			if err != nil {
-				return nil, fmt.Errorf("notification: compile payload schema %s: %w", resource.file, err)
-			}
-			sum := sha256.Sum256(canonical)
-			if err := registry.registerDigest(resource.key, resource.sourceModule, hex.EncodeToString(sum[:]), payloadValidator); err != nil {
-				return nil, err
-			}
+		validator, err := compiler.Compile(schemaID)
+		if err != nil {
+			return nil, fmt.Errorf("notification: compile producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
+		}
+		sum := sha256.Sum256(canonical)
+		key := SchemaKey{EventType: descriptor.EventType, Version: descriptor.Version}
+		if err := registry.registerDigest(key, descriptor.SourceModule, hex.EncodeToString(sum[:]), validator); err != nil {
+			return nil, err
 		}
 	}
 
-	compiled, err := compiler.Compile(envelopeSchemaID)
+	envelopeRaw, err := fs.ReadFile(schemaFS, envelopeSchemaFile)
+	if err != nil {
+		return nil, fmt.Errorf("notification: read envelope schema %s: %w", envelopeSchemaFile, err)
+	}
+	canonicalEnvelope, err := jcs.Transform(envelopeRaw)
+	if err != nil {
+		return nil, fmt.Errorf("notification: canonicalize envelope schema: %w", err)
+	}
+	var envelopeDocument any
+	if err := json.Unmarshal(canonicalEnvelope, &envelopeDocument); err != nil {
+		return nil, fmt.Errorf("notification: decode envelope schema: %w", err)
+	}
+	if err := compiler.AddResource(envelopeSchemaID, envelopeDocument); err != nil {
+		return nil, fmt.Errorf("notification: register envelope schema: %w", err)
+	}
+	registry.envelope, err = compiler.Compile(envelopeSchemaID)
 	if err != nil {
 		return nil, fmt.Errorf("notification: compile envelope schema: %w", err)
 	}
-	registry.envelope = compiled
 	return registry, nil
 }
 
