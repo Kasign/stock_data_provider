@@ -10,12 +10,12 @@ import (
 )
 
 type stageOutputRunReaderStub struct {
-	result CreateRunResult
+	result DomainRunAggregate
 	err    error
 	calls  int
 }
 
-func (r *stageOutputRunReaderStub) GetRun(context.Context, string) (CreateRunResult, error) {
+func (r *stageOutputRunReaderStub) GetRunDomain(context.Context, string) (DomainRunAggregate, error) {
 	r.calls++
 	return r.result, r.err
 }
@@ -52,7 +52,7 @@ func (r *stageOutputResourceReaderStub) GetStageOutputResource(_ context.Context
 }
 
 func validStageOutputReadFixture() (
-	CreateRunResult,
+	DomainRunAggregate,
 	domain.Attempt,
 	StageOutputResource,
 	StageOutputResource,
@@ -66,7 +66,7 @@ func validStageOutputReadFixture() (
 		OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
 	}
 	run := domain.Run{Ref: "run:one", TemplateVersion: "1.0.0", Status: domain.RunRunning}
-	aggregate := CreateRunResult{Run: run, Stages: []domain.Stage{stage}}
+	aggregate := DomainRunAggregate{Run: run, Stages: []domain.Stage{stage}}
 	attempt := domain.Attempt{
 		Ref: "attempt:one", StageRef: stage.Ref, Number: 1, Status: domain.AttemptSucceeded,
 		FencingToken: 1, OutputRef: &outputRef,
@@ -106,7 +106,7 @@ func validStageOutputReadFixture() (
 }
 
 func newStageOutputReadService(
-	aggregate CreateRunResult,
+	aggregate DomainRunAggregate,
 	attempt domain.Attempt,
 	payload, quality StageOutputResource,
 ) (*GetStageOutputForRunStage, *stageOutputResourceReaderStub, *stageOutputAttemptReaderStub, error) {
@@ -144,11 +144,11 @@ func TestGetStageOutputForRunStageResolvesRunStageAttemptAndBothOutputResources(
 }
 
 func TestGetStageOutputForRunStageRejectsUnfinishedOrUnlinkedStage(t *testing.T) {
-	for name, mutate := range map[string]func(*CreateRunResult){
-		"running":             func(value *CreateRunResult) { value.Stages[0].Status = domain.StageRunning },
-		"missing output ref":  func(value *CreateRunResult) { value.Stages[0].OutputRef = nil },
-		"missing quality ref": func(value *CreateRunResult) { value.Stages[0].QualitySummaryRef = nil },
-		"wrong run ref":       func(value *CreateRunResult) { value.Stages[0].RunRef = "run:other" },
+	for name, mutate := range map[string]func(*DomainRunAggregate){
+		"running":             func(value *DomainRunAggregate) { value.Stages[0].Status = domain.StageRunning },
+		"missing output ref":  func(value *DomainRunAggregate) { value.Stages[0].OutputRef = nil },
+		"missing quality ref": func(value *DomainRunAggregate) { value.Stages[0].QualitySummaryRef = nil },
+		"wrong run ref":       func(value *DomainRunAggregate) { value.Stages[0].RunRef = "run:other" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
@@ -168,50 +168,50 @@ func TestGetStageOutputForRunStageRejectsUnfinishedOrUnlinkedStage(t *testing.T)
 }
 
 func TestGetStageOutputForRunStageRejectsPayloadAttemptAndQualityMismatch(t *testing.T) {
-	for name, mutate := range map[string]func(*CreateRunResult, *domain.Attempt, *StageOutputResource, *StageOutputResource){
-		"wrong attempt stage": func(_ *CreateRunResult, value *domain.Attempt, _, _ *StageOutputResource) {
+	for name, mutate := range map[string]func(*DomainRunAggregate, *domain.Attempt, *StageOutputResource, *StageOutputResource){
+		"wrong attempt stage": func(_ *DomainRunAggregate, value *domain.Attempt, _, _ *StageOutputResource) {
 			value.StageRef = "stage:other"
 		},
-		"wrong attempt number": func(_ *CreateRunResult, value *domain.Attempt, _, _ *StageOutputResource) { value.Number = 2 },
-		"wrong attempt status": func(_ *CreateRunResult, value *domain.Attempt, _, _ *StageOutputResource) {
+		"wrong attempt number": func(_ *DomainRunAggregate, value *domain.Attempt, _, _ *StageOutputResource) { value.Number = 2 },
+		"wrong attempt status": func(_ *DomainRunAggregate, value *domain.Attempt, _, _ *StageOutputResource) {
 			value.Status = domain.AttemptDegraded
 		},
-		"missing fencing token": func(_ *CreateRunResult, value *domain.Attempt, _, _ *StageOutputResource) { value.FencingToken = 0 },
-		"attempt output mismatch": func(_ *CreateRunResult, value *domain.Attempt, _, _ *StageOutputResource) {
+		"missing fencing token": func(_ *DomainRunAggregate, value *domain.Attempt, _, _ *StageOutputResource) { value.FencingToken = 0 },
+		"attempt output mismatch": func(_ *DomainRunAggregate, value *domain.Attempt, _, _ *StageOutputResource) {
 			other := "stage-output:other"
 			value.OutputRef = &other
 		},
-		"wrong payload run": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong payload run": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.RunRef = "run:other"
 		},
-		"wrong payload stage": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong payload stage": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.StageRef = "stage:other"
 		},
-		"wrong payload kind": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong payload kind": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.Kind = "quality_summary"
 		},
-		"wrong template": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong template": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.TemplateVersion = "2.0.0"
 		},
-		"wrong output type": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong output type": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.OutputType = "other"
 		},
-		"wrong schema": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong schema": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.SchemaVersion = "2.0.0"
 		},
-		"wrong schema ref": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"wrong schema ref": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.SchemaRef = "other"
 		},
-		"bad registry fingerprint": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"bad registry fingerprint": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.RegistryFingerprint = "not-a-fingerprint"
 		},
-		"bad created at": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"bad created at": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.CreatedAt = "2026-11-24T10:11:12Z"
 		},
-		"invalid JSON": func(_ *CreateRunResult, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
+		"invalid JSON": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.Content = []byte("{")
 		},
-		"wrong quality ref": func(value *CreateRunResult, _ *domain.Attempt, _, _ *StageOutputResource) {
+		"wrong quality ref": func(value *DomainRunAggregate, _ *domain.Attempt, _, _ *StageOutputResource) {
 			other := "stage-output:other"
 			value.Stages[0].QualitySummaryRef = &other
 		},
