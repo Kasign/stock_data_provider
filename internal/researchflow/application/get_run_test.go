@@ -75,7 +75,9 @@ func TestGetRunReturnsValidatedAggregate(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := service.GetRun(context.Background(), "run-1")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+			t.Fatal(err)
+		}
 	if got.Run.RunRef != "run-1" || len(got.Stages) != 1 || reader.called != "run-1" ||
 		authorizer.caller != "owner" || authorizer.run != "run-1" || authorizer.calls != 1 {
 		t.Fatalf("unexpected GetRun result: %#v", got)
@@ -96,7 +98,9 @@ func TestGetRunRejectsUnauthenticatedOrUnauthorizedCallerBeforeStorage(t *testin
 			reader := &runReaderStub{result: validReadResult()}
 			authorizer := &getRunAuthorizerStub{err: tc.authErr}
 			service, err := NewGetRunService(tc.identity, authorizer, reader)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+			t.Fatal(err)
+		}
 			_, err = service.GetRun(context.Background(), "run-1")
 			if err == nil {
 				t.Fatal("expected caller rejection")
