@@ -204,8 +204,15 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create News authorized Evidence reader: %w", err)
 	}
+	newsEvidenceVerifier, err := newsmodulebootstrap.NewRunEvidenceAssociationVerifier(
+		newsEvidenceRunStageReaderAdapter{runs: runRepository},
+		newsEvidenceStageOutputReaderAdapter{reader: stageOutputReader},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create News Run↔Evidence association verifier: %w", err)
+	}
 	newsEvidenceReader := &researchflowNewsEvidenceReader{
-		verifier: newsEvidenceAssociationVerifier{runs: runRepository, outputs: stageOutputReader},
+		verifier: newsEvidenceVerifier,
 		read:     getNewsEvidence,
 	}
 

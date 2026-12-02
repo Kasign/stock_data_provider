@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"encoding/json"
+
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	"errors"
 	"fmt"
 
@@ -42,4 +44,29 @@ func ExtractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error)
 		return nil, errors.New("News Feed association output produced an invalid nil identity list")
 	}
 	return ids, nil
+}
+
+ 
+// NewRunEvidenceAssociationVerifier builds the News-owned Run↔Evidence verifier.
+// Researchflow-specific persistence adapters are supplied by the Root through News Application ports.
+func NewRunEvidenceAssociationVerifier(
+	runs newsapp.RunEvidenceStageReader,
+	outputs newsapp.EvidenceOutputReader,
+) (newsapp.RunEvidenceAssociationVerifier, error) {
+	entries := EvidenceAssociationOutputEntries()
+	contracts := make([]newsapp.EvidenceAssociationOutputContract, 0, len(entries))
+	for _, entry := range entries {
+		entry := entry
+		contracts = append(contracts, newsapp.EvidenceAssociationOutputContract{
+			StageCode: entry.StageCode, OutputType: entry.OutputType,
+			SchemaVersion: entry.SchemaVersion, PayloadSchemaRef: entry.PayloadSchemaRef,
+			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
+			PayloadValidator: entry.PayloadValidator,
+			QualitySummaryValidator: entry.QualitySummaryValidator,
+			ExtractEvidenceIDs: func(raw json.RawMessage) ([]string, error) {
+				return ExtractEvidenceIDs(entry.StageCode, raw)
+			},
+		})
+	}
+	return newsapp.NewRunEvidenceAssociationVerifier(contracts, runs, outputs)
 }
