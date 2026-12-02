@@ -1,61 +1,88 @@
 package bootstrap
 
 import (
- "context"
- "encoding/json"
- "errors"
- "strings"
- "testing"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
 
- newsapp "example.com/stock-analysis-flow/internal/news/app"
- newsdomain "example.com/stock-analysis-flow/internal/news/domain"
- newsstage "example.com/stock-analysis-flow/internal/news/stage"
- "example.com/stock-analysis-flow/internal/researchflow/stageport"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type newsStageTestProvider struct {
- code string
- candidates []newsdomain.Candidate
- err error
+	code       string
+	candidates []newsdomain.Candidate
+	err        error
 }
-func (p newsStageTestProvider) Code() string { return p.code }
-func (p newsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate,error) { return p.candidates,p.err }
 
-type cancelNewsStageTestProvider struct { cancel context.CancelFunc }
+func (p newsStageTestProvider) Code() string { return p.code }
+
+func (p newsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
+	return p.candidates, p.err
+}
+
+type cancelNewsStageTestProvider struct {
+	cancel context.CancelFunc
+}
+
 func (p cancelNewsStageTestProvider) Code() string { return "cancel_provider" }
-func (p cancelNewsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate,error) { p.cancel(); return nil,context.Canceled }
+
+func (p cancelNewsStageTestProvider) Search(context.Context, newsdomain.SearchRequest) ([]newsdomain.Candidate, error) {
+	p.cancel()
+	return nil, context.Canceled
+}
 
 type testNewsSearchStageExecutor struct {
- providers newsapp.ProviderSet
- next stageport.Executor
+	providers newsapp.ProviderSet
+	next      stageport.Executor
 }
-func (e testNewsSearchStageExecutor) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult,error) {
- return e.next.ExecuteStage(ctx,request)
+
+func (e testNewsSearchStageExecutor) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+	return e.next.ExecuteStage(ctx, request)
 }
+
 func newNewsSearchExecutor(t *testing.T, providers newsapp.ProviderSet) testNewsSearchStageExecutor {
- t.Helper()
- executor,err:=NewNewsSearchStageExecutor(providers,NewSearchCandidatesAdapter)
- if err!=nil { t.Fatal(err) }
- return testNewsSearchStageExecutor{providers:providers,next:executor}
+	t.Helper()
+	executor, err := NewNewsSearchStageExecutor(providers, NewSearchCandidatesAdapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return testNewsSearchStageExecutor{providers: providers, next: executor}
 }
+
 func testNewsResourcePolicy(codes []string) stageport.ResourcePolicySnapshot {
- sorted:=append([]string(nil),codes...)
- // Provider inventory must be canonical; the tests intentionally use deterministic inputs.
- return stageport.ResourcePolicySnapshot{PolicyRef:stageport.NewsSearchConfiguredProvidersRef,PolicyFingerprint:strings.Repeat("a",64),AllowedProviderCodes:sorted}
+	sorted := append([]string(nil), codes...)
+	return stageport.ResourcePolicySnapshot{
+		PolicyRef:            stageport.NewsSearchConfiguredProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
+		AllowedProviderCodes: sorted,
+	}
 }
+
 func executeNewsStageWithPolicy(t *testing.T, executor testNewsSearchStageExecutor, parameters string, allowed []string) stageport.StageExecutionResult {
- t.Helper()
- result,err:=executor.ExecuteStage(context.Background(),stageport.StageExecutionRequest{
-  StageCode:NewsSearchStageCode,Parameters:json.RawMessage(parameters),ResourcePolicy:testNewsResourcePolicy(allowed),
- })
- if err!=nil { t.Fatal(err) }
- return result
+	t.Helper()
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		StageCode:      NewsSearchStageCode,
+		Parameters:     json.RawMessage(parameters),
+		ResourcePolicy: testNewsResourcePolicy(allowed),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
 }
+
 func executeNewsStage(t *testing.T, executor testNewsSearchStageExecutor, parameters string) stageport.StageExecutionResult {
- t.Helper()
- codes,err:=SearchProviderCodes(executor.providers)
- if err!=nil { t.Fatal(err) }
- return executeNewsStageWithPolicy(t,executor,parameters,codes)
+	t.Helper()
+	codes, err := SearchProviderCodes(executor.providers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return executeNewsStageWithPolicy(t, executor, parameters, codes)
 }
 
 func TestNewsSearchStageExecutorEnforcesRunProviderAllowlist(t *testing.T) {
@@ -146,7 +173,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 		}},
 	}})
 	retry := executeNewsStageWithPolicy(t, retryExecutor, `{"query":"market","limit":10}`, []string{"removed_provider", "timeout_provider"})
-	if retry.StageStatus != stageport.StageRetryWait || retry.AttemptStatus != researchflowdomain.AttemptFailed ||
+	if retry.StageStatus != stageport.StageRetryWait || retry.AttemptStatus != AttemptFailed ||
 		len(retry.ReasonCodes) != 1 || retry.ReasonCodes[0] != "news_provider_retryable_failure" {
 		t.Fatalf("retryable all-provider failure was not mapped to retry_wait: %+v", retry)
 	}
@@ -168,7 +195,7 @@ func TestNewsSearchStageExecutorMapsEmptyPartialRetryableAndInvalidResults(t *te
 	}})
 	permanentFailure := executeNewsStage(t, permanentFailureExecutor, `{"query":"market","limit":10}`)
 	if permanentFailure.StageStatus != stageport.StageFailed ||
-		permanentFailure.AttemptStatus != researchflowdomain.AttemptFailed ||
+		permanentFailure.AttemptStatus != AttemptFailed ||
 		len(permanentFailure.ReasonCodes) != 1 ||
 		permanentFailure.ReasonCodes[0] != "news_all_provider_requests_failed" ||
 		permanentFailure.ProviderResult == nil {
