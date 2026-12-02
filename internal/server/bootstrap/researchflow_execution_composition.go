@@ -30,7 +30,9 @@ type researchflowComposition struct {
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
-	runRepository      researchflowbootstrap.PersistenceStore
+	runRepository      researchflowbootstrap.OwnerStore
+	runtimeStore       researchflowbootstrap.RuntimeStore
+	outboxStore        researchflowbootstrap.OutboxStore
 	templateRegistry   researchflowbootstrap.TemplatePublisher
 	parameterSchemas   researchflowbootstrap.ParameterSchemaValidator
 	applicability      researchflowbootstrap.ApplicabilityEvaluator
@@ -156,7 +158,9 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
-	runRepository := persistence.RunStore()
+	runRepository := persistence.OwnerStore()
+	runtimeStore := persistence.RuntimeStore()
+	outboxStore := persistence.OutboxStore()
 	templateRegistry := persistence.TemplateRegistry()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
@@ -220,7 +224,8 @@ func newResearchflowComposition(
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
-		runRepository: runRepository, templateRegistry: templateRegistry,
+		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
+		templateRegistry: templateRegistry,
 		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
 		parameterSchemas: workflowSet.ParameterSchemas, applicability: workflowSet.Applicability,
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,

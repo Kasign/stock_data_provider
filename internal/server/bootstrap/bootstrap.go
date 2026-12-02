@@ -240,7 +240,7 @@ func Run(ctx context.Context) (runErr error) {
 				return errors.New("Researchflow Notification Relay requires an execution composition")
 			}
 			researchflowRelay, relayErr := newResearchflowNotificationRelay(
-				storageResources, researchflowExecution.runRepository,
+				storageResources, researchflowExecution.outboxStore,
 				processConfig.ResearchNotificationRelay, processConfig.ResearchflowCapacity,
 			)
 			if relayErr != nil {
@@ -389,7 +389,7 @@ func newResearchNotificationRelay(shared *serverresources.Resources, cfg serverc
 // used by CreateRun and Worker claims.
 func newResearchflowNotificationRelay(
 	shared *serverresources.Resources,
-	outbox researchflowbootstrap.PersistenceStore,
+	outbox researchflowbootstrap.OutboxStore,
 	cfg serverconfig.ResearchNotificationRelay,
 	capacity serverconfig.ResearchflowCapacity,
 ) (*serverrelay.ResearchflowNotificationRelay, error) {
