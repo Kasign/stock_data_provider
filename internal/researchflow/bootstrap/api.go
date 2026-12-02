@@ -36,11 +36,11 @@ type (
 	// Server serializes through publicdto, but GetRun/CreateRun/CancelRun still expose
 	// Domain Run/Stage models through CreateRunResult. Replace these with a stable
 	// Application read model before removing the Domain aliases.
-	RunStatus        = domain.RunStatus
-	StageStatus      = domain.StageStatus
-	ResultSummary    = domain.ResultSummary
-	Run              = domain.Run
-	Stage            = domain.Stage
+	RunStatus     = domain.RunStatus
+	StageStatus   = domain.StageStatus
+	ResultSummary = domain.ResultSummary
+	Run           = domain.Run
+	Stage         = domain.Stage
 
 	CreateRunResult = application.CreateRunResult
 
