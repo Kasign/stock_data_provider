@@ -17,8 +17,8 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 

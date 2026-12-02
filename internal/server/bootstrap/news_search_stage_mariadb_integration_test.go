@@ -27,6 +27,7 @@ import (
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverrelay "example.com/stock-analysis-flow/internal/server/relay"
 )
+
 type newsSearchIntegrationResourcePolicyResolver struct{}
 
 func (newsSearchIntegrationResourcePolicyResolver) Resolve(_ context.Context, ref string) (resourcepolicy.Snapshot, error) {

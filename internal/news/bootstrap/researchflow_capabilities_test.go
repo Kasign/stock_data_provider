@@ -90,7 +90,6 @@ func TestNewResearchflowCapabilitiesRejectsMissingRequiredDependencies(t *testin
 	}
 }
 
-
 func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvider(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		if key == newsconfig.SearXNGEndpointEnv {

@@ -1259,3 +1259,8 @@
 - Quant Factor/Risk/Trend 的通用 Dispatcher 路由测试从 Server 删除；Researchflow Execution 的 Dispatcher 测试作为统一所有者。Quant 结果关联所需的 Stage Adapter Stub 和 Risk Association Spec 测试保留在 Server。
 - 进一步收敛 Bootstrap API：删除仅被旧测试 helper 使用的 `ParameterSchemaStore`、`ResourcePolicySnapshot`、`ResourcePolicySnapshotToPort`；删除仅供 Bootstrap 内部转发的 `AdaptStagePortExecutor`、`BuildStageOutputRegistry`，模块内部直接调用 `application` 权威实现。保留 `StageOutputRegistry`，因为它仍是 `ModuleOutputRegistries` 的返回类型组成部分。
 - 本轮没有改动真实 Root 生产装配；保留 News/Quant 结果关联、真实 Tavily、MariaDB/Redis、Owner/Worker 和跨模块集成测试。AUDIT-002 继续处理 Domain Read Model 与剩余公开类型边界；ARCH-003/006 不关闭。
+
+
+### 2026-12-02 测试迁移后的 gofmt 修正
+
+- 新增 News/Researchflow 测试和 News Search MariaDB 组装代码首次 CI 仅报告 gofmt 问题：多余空行、Stage Port import 排序、import block 后缺少空行。已按 gofmt 输出逐项修正；未发现新的逻辑/编译错误证据，仍以修复后 CI 为准。
