@@ -54,6 +54,7 @@ type (
 
 var (
 	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
+	ErrInvalidStoredRecord       = quantapplication.ErrInvalidStoredRecord
 	ErrResultAssociationNotFound = quantapplication.ErrResultAssociationNotFound
 
 	NewResultAccessPolicyManager    = quantapplication.NewResultAccessPolicyManager
