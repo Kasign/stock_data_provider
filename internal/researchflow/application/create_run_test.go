@@ -86,18 +86,17 @@ func (s *resourcePoliciesStub) Resolve(_ context.Context, ref string) (resourcep
 	return s.snapshot, nil
 }
 
-
 func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult {
 	result := CreateRunResult{
 		Run: RunSnapshot{
 			SchemaVersion: run.SchemaVersion, RunRef: run.Ref, Status: string(run.Status),
 			Version: run.Version, SystemAsOf: run.SystemAsOf, DeadlineAt: run.DeadlineAt,
 			TemplateRef: run.TemplateRef, TemplateVersion: run.TemplateVersion,
-			TemplateFingerprint: run.TemplateFingerprint,
-			InputSnapshotRefs: append([]string{}, run.InputSnapshotRefs...),
-			ResultSummaryRef: cloneString(run.ResultSummaryRef),
+			TemplateFingerprint:  run.TemplateFingerprint,
+			InputSnapshotRefs:    append([]string{}, run.InputSnapshotRefs...),
+			ResultSummaryRef:     cloneString(run.ResultSummaryRef),
 			OriginatingRequestID: cloneString(run.OriginatingRequestID),
-			CorrelationID: run.CorrelationID, TerminationReason: nil,
+			CorrelationID:        run.CorrelationID, TerminationReason: nil,
 			CreatedAt: run.CreatedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt,
 		},
 		Stages: make([]StageSnapshot, 0, len(stages)),
@@ -110,8 +109,8 @@ func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult 
 			RetryPolicyRef: stage.RetryPolicyRef, RetryAt: stage.RetryAt,
 			OutputRef: cloneString(stage.OutputRef), QualitySummaryRef: cloneString(stage.QualitySummaryRef),
 			DiagnosticRefs: append([]string{}, stage.DiagnosticRefs...),
-			ReasonCodes: append([]string{}, stage.ReasonCodes...),
-			CreatedAt: stage.CreatedAt, StartedAt: stage.StartedAt, FinishedAt: stage.FinishedAt,
+			ReasonCodes:    append([]string{}, stage.ReasonCodes...),
+			CreatedAt:      stage.CreatedAt, StartedAt: stage.StartedAt, FinishedAt: stage.FinishedAt,
 		})
 	}
 	return result
