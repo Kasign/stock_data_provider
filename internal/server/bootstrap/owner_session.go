@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"sync"
@@ -18,10 +17,6 @@ import (
 )
 
 // quantResultAccessPolicyManager is the Server-facing Owner management port.
-type ownerSessionRequestAuthenticator interface {
-	Authenticate(*http.Request) (*http.Request, *http.Cookie, error)
-}
-
 type quantResultAccessPolicyManager interface {
 	Current(context.Context) (quantcontract.ResultAccessPolicyState, error)
 	Publish(context.Context, string, uint64) (quantcontract.ResultAccessPolicyState, error)
