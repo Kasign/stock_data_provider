@@ -233,13 +233,13 @@ func TestBuildSchedulePlanRejectsRetryWaitWithoutRetryAt(t *testing.T) {
 }
 
 type schedulerRunReaderFake struct {
-	results []CreateRunResult
+	results []DomainRunAggregate
 	calls   int
 }
 
-func (f *schedulerRunReaderFake) GetRun(_ context.Context, runRef string) (CreateRunResult, error) {
+func (f *schedulerRunReaderFake) GetRunDomain(_ context.Context, runRef string) (DomainRunAggregate, error) {
 	if len(f.results) == 0 {
-		return CreateRunResult{}, errors.New("no scheduler snapshot")
+		return DomainRunAggregate{}, errors.New("no scheduler snapshot")
 	}
 	index := f.calls
 	if index >= len(f.results) {
@@ -248,7 +248,7 @@ func (f *schedulerRunReaderFake) GetRun(_ context.Context, runRef string) (Creat
 	f.calls++
 	result := f.results[index]
 	if result.Run.Ref != runRef {
-		return CreateRunResult{}, errors.New("unexpected Run reference")
+		return DomainRunAggregate{}, errors.New("unexpected Run reference")
 	}
 	return result, nil
 }
