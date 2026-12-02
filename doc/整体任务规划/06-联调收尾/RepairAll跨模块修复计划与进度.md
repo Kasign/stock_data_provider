@@ -4,7 +4,7 @@
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
 - 本轮架构审计起始代码基线：`ea8ec077b9b92212a2006d917c2a787962c1b613`
-- 更新日期：2026-12-01
+- 更新日期：2026-12-02
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；Stage Port/StageContract 主要生产消费者已定点复核并形成 B-01 能力集合设计；ARCH-001/002/004/005、Persistence Facade 和 Domain DTO 耦合仍待整改） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；Stage Port/StageContract 主要生产消费者已定点复核并形成 B-01 能力集合设计；ARCH-001/002/004/005 与 Domain DTO 耦合仍待整改；Persistence Facade 已完成窄能力视图复审） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1209,3 +1209,16 @@
 - Required checks 在前一 SHA `be715c1` 报告 Quant Factor 测试存在未使用的 `time` 导入，已在 `1911279` 删除。该修复 SHA 的 Required checks、Go test suite、Integration CI 已触发/排队，最终结果待后续确认。
 - 尚未完成：Server 中 News/Quant 单模板直接构造测试及 `researchflow_template_prerequisites.go` 的测试别名清理。需要先迁移/保留等价断言，再确认无任何生产和测试引用后删除别名文件。Root 真实能力装配、Dispatcher 路由、授权顺序与跨模块集成测试继续留在 Server。
 - ARCH-001/002/004/005 保持开放，不因测试迁移或单项 CI 结果关闭。
+
+
+## 2026-12-02 News/Quant 模板测试归属迁移与 Persistence Facade 复审
+
+- 本轮代码审查基线：`1e7b5b710591da48e2193a78d4e0cabea56f1f64`；工作分支仍为 `repair_all`。
+- `249d615` 的 Required Checks、Go test suite、Integration CI 共 13 项均已通过；本轮后续代码提交的 CI 正在运行，不能沿用旧 SHA 的通过结果作为本轮验收。
+- **11 个模板规则测试函数完成归属迁移**：News Search 3 项、News Feed 2 项、Quant SMA20/Factor/Trend/Risk 各 1 项、Quant Research 2 项。迁入 Researchflow Bootstrap 后保留独立失败定位，并增加 WorkflowSet 级跨模板契约测试。
+- Server 删除旧模板前置别名文件、News 模板测试辅助文件、Quant 模板转发函数/常量和 Quant Research 模板测试辅助文件。Tavily、MariaDB/Redis 等真实 Root 集成测试改为使用 Researchflow Bootstrap 的公开模板身份常量。
+- 已扫描 Server Bootstrap 的 33 个生产 Go 文件和 52 个测试 Go 文件；旧模板前置别名无剩余引用。Server 继续保留 Root 能力装配、Dispatcher 路由、跨模块授权/关联及真实集成测试。
+- **Persistence Facade 复审结论：当前边界合格，无需继续机械拆分。** Researchflow Bootstrap 内部的 `persistenceStore` 是私有组合接口；对 Root 暴露的 `Persistence` 通过独立方法返回 `RuntimeStore`、`OwnerStore`、`OutboxStore`、`TemplatePublisher`、`DatabaseClock` 和 `StageOutputAssociationReader`。Server Composition 将这些能力分别保存为窄类型；底层仍复用同一个 MySQLRunRepository，不复制 SQL/事务逻辑。AttemptReader 仅作为 Stage Output Reader 的内部组装依赖，不通过 Root Facade 暴露。
+- 新增 Persistence Facade 方法签名和 nil receiver 测试。该部分复审通过；AUDIT-002 仍因其他公开 alias/消费者矩阵未全部完成而保持进行中。
+- ARCH-001/002/004/005 均保持开放；本轮测试迁移和 Facade 复审不构成关闭这些架构问题的证据。
+- 当前最新代码 SHA `1e7b5b7` 的 CI 尚未完成；全仓最终验收仍未完成。

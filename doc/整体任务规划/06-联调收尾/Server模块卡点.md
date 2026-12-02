@@ -155,9 +155,10 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 当前 HEAD `c4e329d86fec655d1283ad4f891e418715088c38` 的 gofmt、模块依赖边界、Go Vet 已通过；全量验证未完成。
 
 
-### 2026-12-02 Server 测试包装清理续记
+### 2026-12-02 Server 模板测试归属迁移完成
 
-- News Search/Feed 与 Quant Factor/SMA20/Trend/Risk 的 Stage Executor 行为测试已迁入业务 Bootstrap，Server 测试包不再承担这些 Executor 的细节行为测试。
-- Server 仍保留 Root 层的模板组装、Stage Dispatcher、全局 Output Registry 版本唯一性、结果关联和 MariaDB/Redis 跨模块集成测试。
-- 下一步审查 Server 测试 helper 中是否仍复制 Researchflow 的模板/Schema/Applicability 规则；生产组合只应消费 Researchflow 的统一能力集合，不应了解各模块内部 Stage Adapter/Executor。
-- 最新 HEAD 8101acf 的 CI 待确认；ARCH 项保持开放。
+- News Search/Feed、Quant SMA20/Factor/Trend/Risk、Quant Research 的 11 个模板规则测试函数已迁入 Researchflow Bootstrap；模板身份常量改由模块公开 Bootstrap API 提供。
+- Server 的模板前置别名文件、News 模板测试辅助文件、Quant 模板转发函数/常量和 Quant Research 模板测试辅助文件已清理。全量扫描 Server Bootstrap 33 个生产 Go 文件、52 个测试 Go 文件，未发现旧模板前置别名残留引用。
+- Server 保留 Root 能力装配、Dispatcher 路由、Owner 授权顺序、News/Quant Result/Evidence Association 适配以及 MariaDB/Redis 真实跨模块集成测试；不再承担 WorkflowTemplate/Schema/Applicability 规则断言。
+- Persistence Facade 已复审：Server 分别消费 OwnerStore、RuntimeStore、OutboxStore、TemplatePublisher、DatabaseClock 和 StageOutputAssociationReader；没有把 Researchflow 私有 persistenceStore 暴露到 Root。
+- 最新代码 SHA `1e7b5b7` 的 CI 尚未全部结束；ARCH-001/002/004/005 继续保持开放。

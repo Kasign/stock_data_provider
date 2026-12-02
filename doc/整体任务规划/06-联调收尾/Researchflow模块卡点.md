@@ -39,10 +39,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 
 ## Template 所有权整改进度
 
-- 参数 Schema Registry、冻结 Schema 定义和 News/Quant Applicability Evaluator 已从 Server Bootstrap 迁入 Researchflow Bootstrap。
-- 参数契约测试已迁入 Researchflow Bootstrap，并继续校验模块文档 Schema 与 Golden 一致性。
-- 尚未完成：具体 WorkflowTemplate DAG builder、Retry/Propagation/Output Registry 绑定仍分散在 Server 的 News/Quant Stage Composition。Server Root 应只提供实际 Stage/Registry/Resource 能力并发布，不应长期持有模板业务定义。
-- 本次迁移未执行 Go 测试、Vet、Race 和 CI，不能标记为验收通过。
+- Researchflow Bootstrap 已拥有 News Search/Feed、Quant SMA20/Factor/Trend/Risk、Quant Research 的 WorkflowTemplate builder、Schema/Applicability preflight、Retry/Propagation 和 Output Registry 绑定。
+- Server Execution Composition 消费 Researchflow 的统一 WorkflowSet、Output Registry Set 和 ResourcePolicy Resolver；Server 不再逐个构造模板规则。
+- 2026-12-02 已将 Server 中 11 个模板规则测试函数迁入本模块，保留 News Search/Feed、Quant 单 Stage 和 Quant Research 的独立断言；增加 WorkflowSet 级组合契约测试。
+- Server 的模板前置别名文件、News 模板测试辅助文件、Quant 模板转发函数/常量和 Quant Research 模板测试辅助文件已删除。Server 只保留 Root 组合、授权顺序、跨模块关联和真实集成测试。
+- 模块测试归属迁移已完成；本轮最新 SHA 的 CI 尚未全部结束，不提前标记验收通过。
 
 ### ResourcePolicy inventory 聚合迁移
 
@@ -95,9 +96,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - `BuildModuleResourcePolicies`、`BuildModuleOutputRegistries`、`BuildModuleWorkflowSet` 已由 Server 生产组合消费；模板集合迁移不再列为未实现。Persistence Store Facade 最小化、完整报告 Projector、Research Context、LLM/Notification 生产调用与完整 E2E 仍未完成。
 
 
-### 2026-12-02 Researchflow 测试职责复核待办
+### 2026-12-02 Researchflow 测试职责复核结果
 
-- News/Quant Stage Executor 行为测试已分别迁回 News/Quant Bootstrap。
-- Server 仍保留若干 Workflow Template 和参数 Schema 测试；需要核对这些断言验证的是 Researchflow 通用模板/Schema/Applicability 行为，还是 Server Root 的最终组合结果。前者应迁入 Researchflow Bootstrap，后者留 Server。
-- 模块只应提供 Stage capability、Output Registry descriptor、Resource Inventory 和模块端口；Researchflow 持有 WorkflowSet/Template/Schema/Applicability/Output Registry 的通用规则；Server 只组合并暴露 API。
-- 本轮不通过删除测试来关闭职责问题；先迁移规则归属，再迁移测试。
+- News/Quant Stage Executor 行为测试已分别迁回业务模块 Bootstrap。
+- News/Quant/Quant Research WorkflowTemplate 规则测试已迁入 Researchflow Bootstrap，Server 不再保留模板 builder 转发、模板身份别名或模板规则测试辅助层。
+- Server 仍保留真实 Root 能力组合、Dispatcher 路由、授权顺序、跨模块 Result/Evidence Association 和 MariaDB/Redis 集成测试；这些测试验证的是组合根和跨模块行为，不应迁入单一业务模块。
+- Persistence Facade 已复审：`persistenceStore` 是 Bootstrap 内部私有接口；Root 只分别获得 RuntimeStore、OwnerStore、OutboxStore、TemplatePublisher、DatabaseClock、StageOutputAssociationReader。AttemptReader 留在内部，不需要再按单方法拆分。
+- 仍未完成：完整 Report Projector、Research Context、LLM/Notification 真实生产消费者、Worker 并发/恢复深度审计和完整生产 E2E。
