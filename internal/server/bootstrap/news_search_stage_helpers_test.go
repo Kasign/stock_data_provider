@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"testing"
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
