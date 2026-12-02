@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
 // Run is the versioned public representation. Nullable fields are emitted as explicit nulls.
@@ -79,9 +79,9 @@ type CreateRunRequest struct {
 	Parameters        json.RawMessage `json:"parameters"`
 }
 
-// ToDomainCommand returns an isolated Domain command after public JSON decoding.
-func (request CreateRunRequest) ToDomainCommand() domain.CreateRunCommand {
-	return domain.CreateRunCommand{
+// ToApplicationCommand returns an isolated Application command after public JSON decoding.
+func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
+	return application.CreateRunCommand{
 		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
 		TemplateRef: request.TemplateRef, TemplateVersion: request.TemplateVersion,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
