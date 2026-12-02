@@ -9,6 +9,7 @@ import { installSubviewTabs } from "./components/tabs.js";
 import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
 import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { createWatchlistBulk } from "./views/watchlist/bulk.js";
+import { $, setText } from "./lib/dom.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -94,7 +95,7 @@ import { renderResearchflowResultsView } from "./researchflow-result-view.js";
 import { researchSymbol, mapRunStatusToTaskStatus, runStageToTaskEvent } from "./researchflow-flow-adapters.js";
 import { renderScreeningLocalResultRowsView } from "./screening-result-view.js";
 
-const $ = (selector) => document.querySelector(selector);
+
 const RUN_REFERENCE_KEY = "stock-provider-webui.last-run.v1";
 const BROWSER_DATA_FORMAT = "stock-provider-webui-browser-data";
 const BROWSER_DATA_VERSION = 3;
@@ -221,11 +222,6 @@ const marketStocks = bindMarketStocks(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source, targetView)
 );
-
-function setText(selector, value) {
-  const target = $(selector);
-  if (target) target.textContent = value == null || value === "" ? "—" : String(value);
-}
 
 function selectStockFromMarket(item, source = "市场榜单", targetView = "stocks") {
   let symbol = "";

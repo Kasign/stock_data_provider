@@ -220,7 +220,7 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
   assert.ok(app.includes('runResultReadStatus: ""'));
   assert.ok(app.includes('runResultReadError: ""'));
   const watchlistStart = app.indexOf("function renderWatchlist(");
-  const watchlistEnd = app.indexOf("\nfunction addCurrentSymbolToWatchlist(", watchlistStart);
+  const watchlistEnd = app.indexOf("\nfunction renderWatchlistImportPreview(", watchlistStart);
   const watchlist = app.slice(watchlistStart, watchlistEnd);
   assert.match(watchlistTrackingViewModel, /正在重读，尚未确认/);
   assert.match(watchlistTrackingViewModel, /重试中，尚未确认/);
@@ -260,7 +260,7 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
   assert.match(poller, /state\.taskStatus = taskStatus;\s*state\.taskStatusLoading = false;\s*state\.taskStatusError = "";\s*state\.taskStatusErrorRetrying = false;/);
   assert.match(poller, /if \(taskError\) \{\s*state\.taskStatusLoading = false;/);
   const watchStart = app.indexOf("function renderWatchlist(");
-  const watchEnd = app.indexOf("\nfunction addCurrentSymbolToWatchlist(", watchStart);
+  const watchEnd = app.indexOf("\nfunction renderWatchlistImportPreview(", watchStart);
   const watchlist = app.slice(watchStart, watchEnd);
   assert.match(watchlistTrackingViewModel, /currentTask\.statusLoading \|\| Boolean\(currentTask\.statusError\)/);
   assert.match(watchlistTrackingViewModel, /正在确认服务端状态（上次状态：/);
@@ -429,7 +429,7 @@ test("task polling errors mark last-known status stale and successful refresh cl
   assert.ok(poller.includes("state.taskStatusErrorRetrying = isRetryableApiError(taskError) && !taskError.responseContractError;"), "区分自动重试与永久暂停");
   assert.ok(poller.includes('state.taskStatusError = "";'), "下一次有效 Task 回包清除旧错误");
   assert.ok(poller.includes('setQualityPill($("#task-status-pill"), "unknown", state.taskStatusErrorRetrying ? "状态刷新失败" : "状态读取失败")'), "任务状态徽标不得继续冒充为已确认的 running/succeeded");
-  const watchlistRenderer = app.slice(app.indexOf("function renderWatchlist("), app.indexOf("\nfunction addCurrentSymbolToWatchlist("));
+  const watchlistRenderer = app.slice(app.indexOf("function renderWatchlist("), app.indexOf("\nfunction renderWatchlistImportPreview("));
   assert.ok(watchlistTrackingViewModel.includes("状态读取异常（上次状态："), "自选卡片应将上次状态标为未验证");
   assert.ok(watchlistTrackingViewModel.includes("自动重试中") && watchlistTrackingViewModel.includes("自动刷新已暂停"), "自选卡片应区分临时错误与永久错误");
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
