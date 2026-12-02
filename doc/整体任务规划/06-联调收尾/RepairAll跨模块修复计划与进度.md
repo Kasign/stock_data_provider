@@ -1243,3 +1243,9 @@
 - 新 SHA `b6186415df3c69298bae7cb54833ac57db965785` 的首次 CI 发现：Bootstrap API 中删除的 `StageExecutorRegistration`、`NewStageExecutorDispatcher`、`NewStageOutputRegistrySet` 还被 Bootstrap 包自身的 `module_capabilities.go` / `module_workflows.go` 使用。该调用方不是跨模块消费者，但删除导出前未将内部调用改为直接依赖权威 Owner 包，属于本轮审计遗漏。
 - 已将 Module Capabilities 内部调用改为 `application.StageExecutorRegistration` 与 `execution.NewStageExecutorDispatcher`；WorkflowSet 内部调用改为 `application.NewStageOutputRegistrySet`，并在调用处显式转换 Port slice。公开 Bootstrap façade 不再承担本模块内部转发。
 - 首次 CI 同时指出 `api.go` 注释缩进/空行不符合 gofmt，已修正。首次 CI 的失败 SHA 不作为验收结果；修复提交后重新运行完整检查。
+
+
+### 2026-12-02 AUDIT-002 剩余测试常量引用修正
+
+- 修复 CI 暴露的最后一个已知 Bootstrap 常量引用：News Feed MariaDB 集成测试仅为读取模块声明中的 PolicyRef 使用 `researchflowbootstrap.NewsFeedConfiguredSourcesRef`，现改用权威 Stage Port 常量 `stageport.NewsFeedConfiguredSourcesRef`，并移除不再需要的 Bootstrap import。
+- 该引用属于测试代码，不构成生产消费者；资源 ref 的权威定义继续归属 Stage Port/业务模块契约。
