@@ -182,3 +182,13 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 ## 2026-12-02 News Registry 重复测试清理
 
 - 删除 `news_feed_registry_test.go`。其 News/Quant Registry 版本唯一性和 Search/Feed 共用 Registry 版本断言已由 Researchflow Bootstrap 的 WorkflowSet、News Template 和 Quant Combined Registry 测试覆盖。
+
+
+## 2026-12-02 Researchflow Run HTTP 端点级测试缺口（HTTP-TEST-001）
+
+- 正式路由由 `newResearchflowHTTPHandler` 注册：POST CreateRun、GET GetRun、POST CancelRun；生产 Handler 使用 Owner Session 认证和 Application Use Case。
+- 当前 `researchflow_http_test.go` 只有认证函数、响应投影函数和错误映射函数测试，没有通过正式 Handler/mux 发起三条路由请求。
+- Tavily Live / multiworker Live 测试覆盖 Application、Storage、Worker 的真实链，但不经过 HTTP 路由；不能替代 HTTP 端点验收。
+- 待补：三条端点成功请求及响应 JSON；CreateRun Content-Type、未知字段、非法/多值 JSON；CancelRun 拒绝 Body；Owner Session 身份；无权、资源不存在、幂等/状态冲突映射。
+- ARCH-003/006 的 Application/Domain 边界验收仍保持关闭；本项作为独立 HTTP 回归测试任务跟踪。
+- 当前代码验收 SHA `b8e6175de373154b5065f5d7b14351f08e905f87` 的 Required checks、Integration CI 均 success；本项尚未实施，不得标记已验证。
