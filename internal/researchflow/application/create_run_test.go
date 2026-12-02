@@ -359,7 +359,7 @@ func TestCreateRunPersistsOptionalNonApplicableStageAsSkipped(t *testing.T) {
 	if optional.Status != StageStatusSkipped || optional.Version != 1 || optional.FinishedAt != nil {
 		t.Fatalf("CreateRun must leave skipped Stage finish time to Storage's database clock: %#v", optional)
 	}
-	if len(optional.ReasonCodes) != 1 || optional.ReasonCodes[0] != "not_applicable" || len(optional.Dependencies) != 0 || repo.created.Stages[1].AttemptNo != 0 {
+	if len(optional.ReasonCodes) != 1 || optional.ReasonCodes[0] != "not_applicable" || len(optional.DependencyStageRefs) != 0 || repo.created.Stages[1].AttemptNo != 0 {
 		t.Fatalf("unexpected optional skipped Stage details: %#v", optional)
 	}
 	if len(repo.created.Run.ExcludedStages) != 0 {
