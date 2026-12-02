@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；Stage Port/StageContract 主要生产消费者已定点复核并形成 B-01 能力集合设计；ARCH-001/002/004/005 与 Domain DTO 耦合仍待整改；Persistence Facade 已完成窄能力视图复审） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；AUDIT-002 继续推进；ARCH-003/006 已开始 Application Command/Read Model 迁移，尚未完成 Create/Get/Cancel 返回模型切换；ARCH-001/002/004/005 保持开放） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1322,3 +1322,14 @@
 - 进一步扫描发现 Server 启动日志仍直接遍历 `workflowTemplates` 读取模板内部字段；这说明仅删除 Composition 字段还不够。
 - 已由 `ModuleWorkflowSet.TemplateSummaries()` 提供模板 ref/version/output-registry-version/resource-policy-ref 的只读诊断投影，Server 启动日志改为消费摘要 DTO，不再读取模板定义对象。
 - 增加 WorkflowSet 模板摘要与内部模板身份字段一致性测试；模板内容仍只由 Researchflow Bootstrap 持有。
+
+
+### 2026-12-02 ARCH-003/006 Application 边界迁移续作
+
+- 本轮基线：开始时通过 GitHub Branch API 核对 repair_all HEAD 为 c9f1e50b343e86e34a0baefde9e32f32f21cd5ae；期间未切换分支、未合并、未 rebase、未强推或重置历史。
+- 已实施：新增 Application 自有 CreateRunCommand；publicdto 请求 DTO 转为 Application Command；Server Create Handler 调用 CreateRunApplication；删除 Bootstrap 的 CreateRunCommand Domain alias。
+- 已实施：新增 Application RunReadModel / RunSnapshot / StageSnapshot / ResultSummarySnapshot；Researchflow Storage 内新增 Domain→Application Read Model 映射和对应测试；publicdto 新增 Application Read Model→HTTP DTO 投影入口和对应测试。
+- 尚未实施：Create/Get/Cancel Repository 与 Use Case 的返回类型切换；Storage Read Model 映射尚未接入生产读取链；Server Handler 仍通过 Bootstrap Run/Stage Domain alias 输出；旧 Domain publicdto 投影尚未删除。
+- 针对性测试：新增 Application Command 映射测试、Storage Read Model 映射测试、Application Read Model HTTP 投影测试；尚未取得这些测试在 GitHub Actions 的通过结果。
+- CI：当前最新提交的 Required checks 仍处于 queued/pending；本轮未取得完整 required-checks 及关联专项 CI 结论，状态为 not_run（待运行/待补验），不得标记已验证。
+- ARCH-003/006 状态：实施中；AUDIT-002 保持进行中；ARCH-001/002/004/005 不变，继续开放。
