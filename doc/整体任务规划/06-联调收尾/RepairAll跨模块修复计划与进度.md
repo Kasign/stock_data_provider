@@ -1144,3 +1144,19 @@
 - 当前代码 HEAD：`c4e329d86fec655d1283ad4f891e418715088c38`。该 SHA 的 Required checks 已通过 gofmt、模块依赖边界检查、Go Vet；Go Test 正在执行。Go test suite 与 Integration CI 正在执行，尚未取得最终结果。
 - 前序 SHA `31d17ac8161d6572e65f52779e4171b5c41b68cb` 的依赖漂移诊断通过；此前 `go mod tidy -diff` 指出的四组 go.sum 记录排序已调整，未变更依赖版本。
 - 本轮未关闭 ARCH-001/002/004/005。Server 包内 News/Quant Stage 行为测试辅助仍存在，必须迁回责任模块或证明属于 Root 组合集成测试；不得直接删除以降低覆盖。
+
+
+### 2026-12-02 最新 HEAD 全量 CI 验收与测试职责迁移盘点
+
+- 验收代码 SHA：`eed82022c8848181bfc7f46a2abe5e94492cbcc4`（分支 `repair_all`）。
+- Required checks Run `46797828712`：completed/success。gofmt、模块依赖边界、Go Vet、Go Test、Web Check/Test、Python Contract Test 全部通过。
+- Go test suite Run `46797828740`：completed/success。Root Go module 的测试、Race、Vet 均通过；Researchflow 生命周期 MariaDB/Race、Data MariaDB/PIT、News MariaDB/Feed/Server 组合、Research MariaDB、Notification MariaDB/Race、Researchflow module tests/Race/Vet、Research module tests/Race/Vet、WorkerStore tests/Race/Vet、Market Data tests/Race/Vet、Compose 校验和 Docker 镜像构建均通过；News root module dependency drift 诊断通过。
+- Integration CI Run `46797828735`：completed/success。完整集成检查通过，包含 Root gofmt/Vet/Go Test、Quant MariaDB 结果与访问审计、News/Research/Researchflow 跨模块测试、Worker Bootstrap MariaDB/Redis、Quant Research L3 MariaDB/Redis、Compose、WebUI 单测和镜像构建。
+- 以上结论只对应 SHA `eed8202`。这次 CI 证明当前代码基线通过已有自动化验收，不等同于 ARCH-001/002/004/005 全部关闭，也不代表尚未迁移的测试职责已经合理。
+- Server 测试职责盘点（测试文件仍在 `internal/server/bootstrap`）：
+  - News Search：`news_search_stage_test.go` 有 9 个测试，覆盖 Provider inventory 稳定性、Output Registry/共享 HTTP Client 配置、Run Provider allowlist、Provider 被移除后的显式 skipped outcome、ResourcePolicy fail-closed、empty/partial/retryable/permanent failure 状态映射、取消传播、输出契约校验和 Stage Code 拒绝。其大部分是 News Stage Executor 行为测试，应迁入 News Bootstrap；Root 只保留能力集合装配和真实 Root 调用链测试。
+  - News Feed：`news_feed_stage_test.go` 有 3 个测试，覆盖成功、部分失败可重试、未显式配置时不启用。Executor/状态映射应迁入 News Bootstrap；配置是否使能力进入 Root WorkflowSet 的测试可保留在模块能力测试或 Root 组合测试，避免重复。
+  - Quant Factor：9 个测试；Quant Risk：10 个测试；Quant SMA20：5 个测试；Quant Trend：7 个测试。参数严格性、ResourcePolicy、Adapter 输入、状态映射、输出契约和 Data 授权错误映射均属于 Quant Bootstrap/Stage 行为，应迁入 Quant 模块测试。模板 DAG/Propagation/Registry 规则属于 Researchflow Bootstrap，已有模块模板测试优先复用；Server 只保留能力集合进入 Root 的组合验证。
+  - News Evidence Association 与 Quant Result Association 的 Server 测试需要逐项区分：Run/Stage 到模块关联 Port 的适配、Owner 授权顺序和 Root 跨模块调用属于 Server 集成测试；Stage Output DTO 解析、ResultID/NewsID 提取和支持的 Stage 清单属于 News/Quant 模块测试。不得把两类测试整体搬走或整体删除。
+- 当前迁移结论：模块侧已存在能力集合/Stage Executor 基础测试，但并未覆盖上述 Server Stage 测试的全部行为断言；不能将现有模块测试数量视为已完成等价迁移。下一步以测试函数和断言为粒度迁移，迁移通过后再删除对应 Server 行为测试及 test helper。
+- ARCH-001/002/004/005 保持待最终复审状态；不以 CI 通过替代架构职责审查。
