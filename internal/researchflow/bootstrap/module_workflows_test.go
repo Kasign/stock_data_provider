@@ -685,7 +685,6 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	}
 }
 
-
 func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
 	discriminators := make([][3]string, 0, len(declaration.OutputRegistries))
