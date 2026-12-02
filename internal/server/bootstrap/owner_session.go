@@ -3,9 +3,10 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"net/http"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
+	"net/http"
+
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"sync"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"

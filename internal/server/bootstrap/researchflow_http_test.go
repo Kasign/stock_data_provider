@@ -195,7 +195,7 @@ func newResearchflowHTTPRouteTestHandler(t *testing.T) (http.Handler, *http.Cook
 	}}
 	owner := &ownerSessionComposition{
 		authenticator: fakeSessionRequestAuthenticator{cookie: cookie},
-		cookie: platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
+		cookie:        platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
 		researchflow: &researchflowOwnerComposition{
 			createRun: create, getRun: get, cancelRun: cancel,
 		},
