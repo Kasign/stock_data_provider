@@ -50,23 +50,6 @@ func newQuantFactorStageComposition(
 }
 
 // Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
-func buildQuantFactorWorkflowTemplate(
-	stage *quantFactorStageComposition,
-	policies *researchflowbootstrap.ResourcePolicyStore,
-) (researchflowbootstrap.WorkflowTemplate, error) {
-	return researchflowbootstrap.BuildQuantFactorWorkflowTemplate(
-		stage.registry, policies, stage.parameterSchemas, stage.applicability,
-		researchflowbootstrap.QuantStageTemplateIdentity{
-			RegistryVersion:         quantbootstrap.FactorStageOutputRegistryVersion,
-			StageCode:               quantbootstrap.QuantFactorStageCode,
-			OutputType:              quantbootstrap.FactorOutputType,
-			SchemaVersion:           quantbootstrap.FactorSchemaVersion,
-			PayloadSchemaRef:        quantbootstrap.FactorPayloadSchemaRef,
-			QualitySummarySchemaRef: quantbootstrap.FactorQualitySchemaRef,
-			ProviderCode:            quantbootstrap.QuantProviderCode,
-		},
-	)
-}
 
 type quantFactorStageAdapter = quantbootstrap.FactorStageAdapter
 

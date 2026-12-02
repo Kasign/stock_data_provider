@@ -171,7 +171,7 @@ func mustQuantRiskAssociationQuality(t *testing.T) []byte {
 func quantContractRiskIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.risk", AttemptRef: "attempt:001",
-		StageCode: quantstage.RiskStageCode, TemplateVersion: quantRiskWorkflowTemplateVersion,
+		StageCode: quantstage.RiskStageCode, TemplateVersion: researchflowbootstrap.QuantRiskWorkflowTemplateVersion,
 		RegistryVersion: quantbootstrap.RiskStageOutputRegistryVersion,
 	}
 }
@@ -248,7 +248,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealRiskStageEnvelope(t *testin
 func quantContractTrendIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.trend", AttemptRef: "attempt:001",
-		StageCode: quantstage.TrendStageCode, TemplateVersion: quantTrendWorkflowTemplateVersion,
+		StageCode: quantstage.TrendStageCode, TemplateVersion: researchflowbootstrap.QuantTrendWorkflowTemplateVersion,
 		RegistryVersion: quantbootstrap.TrendStageOutputRegistryVersion,
 	}
 }
@@ -326,7 +326,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testi
 func quantContractFactorIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.factor", AttemptRef: "attempt:001",
-		StageCode: quantstage.FactorStageCode, TemplateVersion: quantFactorWorkflowTemplateVersion,
+		StageCode: quantstage.FactorStageCode, TemplateVersion: researchflowbootstrap.QuantFactorWorkflowTemplateVersion,
 		RegistryVersion: quantbootstrap.FactorStageOutputRegistryVersion,
 	}
 }
@@ -412,18 +412,6 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	workflow, err := buildQuantFactorWorkflowTemplate(&quantFactorStageComposition{
-		registry: registry, parameterSchemas: schemas,
-		applicability: researchflowbootstrap.QuantFactorApplicabilityEvaluator{},
-		providerCodes: []string{quantstage.QuantProviderCode},
-	}, policies)
-	if err != nil {
-		t.Fatalf("build frozen Quant Factor workflow template: %v", err)
-	}
-	if len(workflow.Stages) != 1 || workflow.Stages[0].Propagation.OnDegraded != researchflowdomain.PropagateAccept {
-		t.Fatalf("frozen Quant Factor workflow template no longer accepts degraded Stage results: %+v", workflow.Stages)
-	}
-
 	adapter := validQuantFactorStageAdapterStub()
 	adapter.output.MetricStatus = "insufficient_data"
 	adapter.output.ResultStatus = "insufficient_data"

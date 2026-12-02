@@ -50,23 +50,6 @@ func newQuantTrendStageComposition(
 }
 
 // Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
-func buildQuantTrendWorkflowTemplate(
-	stage *quantTrendStageComposition,
-	policies *researchflowbootstrap.ResourcePolicyStore,
-) (researchflowbootstrap.WorkflowTemplate, error) {
-	return researchflowbootstrap.BuildQuantTrendWorkflowTemplate(
-		stage.registry, policies, stage.parameterSchemas, stage.applicability,
-		researchflowbootstrap.QuantStageTemplateIdentity{
-			RegistryVersion:         quantbootstrap.TrendStageOutputRegistryVersion,
-			StageCode:               quantbootstrap.QuantTrendStageCode,
-			OutputType:              quantbootstrap.TrendOutputType,
-			SchemaVersion:           quantbootstrap.TrendSchemaVersion,
-			PayloadSchemaRef:        quantbootstrap.TrendPayloadSchemaRef,
-			QualitySummarySchemaRef: quantbootstrap.TrendQualitySchemaRef,
-			ProviderCode:            quantbootstrap.QuantProviderCode,
-		},
-	)
-}
 
 type quantTrendStageAdapter = quantbootstrap.TrendStageAdapter
 

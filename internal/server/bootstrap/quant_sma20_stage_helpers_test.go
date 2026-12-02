@@ -46,20 +46,6 @@ func newQuantSMA20StageComposition(
 }
 
 // Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
-func buildQuantSMA20WorkflowTemplate(stage *quantSMA20StageComposition, policies *researchflowbootstrap.ResourcePolicyStore) (researchflowbootstrap.WorkflowTemplate, error) {
-	return researchflowbootstrap.BuildQuantSMA20WorkflowTemplate(
-		stage.registry, policies, stage.parameterSchemas, stage.applicability,
-		researchflowbootstrap.QuantStageTemplateIdentity{
-			RegistryVersion:         quantbootstrap.SMA20StageOutputRegistryVersion,
-			StageCode:               quantbootstrap.QuantSMA20StageCode,
-			OutputType:              quantbootstrap.SMA20OutputType,
-			SchemaVersion:           quantbootstrap.SMA20SchemaVersion,
-			PayloadSchemaRef:        quantbootstrap.SMA20PayloadSchemaRef,
-			QualitySummarySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
-			ProviderCode:            quantbootstrap.SMA20ProviderCode,
-		},
-	)
-}
 
 type quantSMA20StageAdapter = quantbootstrap.SMA20StageAdapter
 

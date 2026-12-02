@@ -11,25 +11,7 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-// Quant Risk Stage 的 Server 组合（执行清单 1.4 / QNT-010）。
-//
-// Output Registry 版本在 Registry Set 内必须唯一（Set 以 version 为键）。
-// 证据引用随事实来源扩展而演进：R2 从 2 项扩为 4 项（2.0.0），
-// 本次接入 price_limit 后再扩为 6 项（3.0.0）。旧 1.0.0/2.0.0 保留冻结。
-// 本 Set 相应从 1.7.0 演进到 1.9.0（1.8.0 已由 quant.research 合并 Set 占用）。
-//
-// 本轮刻意**不**声明 hard_risk 门禁类型：组合根的 HardRiskGateRegistry 仍为 nil，
-// 且 hard_risk 会进入 Run 终态判定，而当前决策恒 reject，声明它会让所有含此 Stage 的
-// Run 必然失败。门禁类型与 Run 生命周期的绑定属独立治理动作。
-// 模板身份常量指向 researchflow/bootstrap 的权威定义。
-const (
-	quantRiskWorkflowTemplateRef     = researchflowbootstrap.QuantRiskWorkflowTemplateRef
-	quantRiskWorkflowTemplateVersion = researchflowbootstrap.QuantRiskWorkflowTemplateVersion
-	quantRiskRetryPolicyRef          = researchflowbootstrap.QuantRiskRetryPolicyRef
-
-	// quantRiskDecisionPurpose 是决策身份的引用用途前缀。
-	quantRiskDecisionPurpose = quantbootstrap.QuantRiskDecisionPurpose
-)
+const quantRiskDecisionPurpose = quantbootstrap.QuantRiskDecisionPurpose
 
 type quantRiskStageComposition struct {
 	adapter          *quantstagecontract.RiskAdapter
@@ -57,23 +39,6 @@ func newQuantRiskStageComposition(
 }
 
 // Server 侧只保留薄转发：模板规则与 fail-closed preflight 归 Researchflow 模块所有。
-func buildQuantRiskWorkflowTemplate(
-	stage *quantRiskStageComposition,
-	policies *researchflowbootstrap.ResourcePolicyStore,
-) (researchflowbootstrap.WorkflowTemplate, error) {
-	return researchflowbootstrap.BuildQuantRiskWorkflowTemplate(
-		stage.registry, policies, stage.parameterSchemas, stage.applicability,
-		researchflowbootstrap.QuantStageTemplateIdentity{
-			RegistryVersion:         quantbootstrap.RiskStageOutputRegistryVersion,
-			StageCode:               quantbootstrap.QuantRiskStageCode,
-			OutputType:              quantbootstrap.RiskOutputType,
-			SchemaVersion:           quantbootstrap.RiskSchemaVersion,
-			PayloadSchemaRef:        quantbootstrap.RiskPayloadSchemaRef,
-			QualitySummarySchemaRef: quantbootstrap.RiskQualitySchemaRef,
-			ProviderCode:            quantbootstrap.QuantProviderCode,
-		},
-	)
-}
 
 type quantRiskStageAdapter = quantbootstrap.RiskStageAdapter
 
