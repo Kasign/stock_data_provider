@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已在代码 SHA `b8e6175` 完成并关闭；AUDIT-002/003/006 继续推进；新增 HTTP-TEST-001：Create/Get/Cancel 正式路由端点级请求链测试尚缺；ARCH-001/002/004/005 保持开放） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已在代码 SHA `b8e6175` 完成并关闭；AUDIT-002/003/006 继续推进；HTTP-TEST-001 已新增正式路由请求测试，当前待完整 CI 验收及真实 Session 认证覆盖；ARCH-001/002/004/005 保持开放） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1344,3 +1344,13 @@
 - 因此 ARCH-003/006 的 Application/Domain 边界验收保持关闭；另立 Server 验证项 **HTTP-TEST-001**，补充正式路由的请求解码、Owner Session、Use Case 调用、成功响应 JSON 和关键错误行为，不把这项测试缺口混写为 Domain 泄漏。
 - CI 证据：代码 SHA `b8e6175` 的 Required checks 和 Integration CI 均 success；文档 HEAD `fdb92ca` 的 Required checks 与 Integration CI 也均 success。后者是文档提交验收，不改变代码测试覆盖事实。
 - 本轮仅完成源码/测试/CI 复核与任务归档，未修改生产代码或测试代码，未执行本地 Go 测试。HTTP-TEST-001 保持已确认、待实施。
+
+
+### 2026-12-02 HTTP-TEST-001 端点测试实施进展
+
+- 最新代码已在 `internal/server/bootstrap/researchflow_http_test.go` 增加正式 `newResearchflowHTTPHandler` + `ServeHTTP` 路由测试，覆盖 Create/Get/Cancel 三条路由调用 Application Use Case Port、成功 JSON 响应字段、空 Stage 数组、显式 null、CreateRun 严格 JSON 解码、Application 错误映射及 Bearer/Session 混用拒绝。
+- 另增加 CancelRun 非空 Body 拒绝测试，确保请求体错误不会触达 CancelRun Use Case。
+- 当前路由测试使用 Application Use Case Stub，验证 Server HTTP Handler→Application Port 的边界和 wire contract；Application Use Case 的业务规则仍由 Researchflow Application 单测与 MariaDB 集成测试负责，不在 HTTP 测试中重复实现。
+- 认证测试的路由辅助使用 `fakeSessionRequestAuthenticator` 注入 Owner Session Principal；真实 Session Lifecycle/CSRF 的验证仍由 Owner Session 专项测试负责。尚未建立从真实登录、Cookie/CSRF 到 Researchflow Handler 的单一完整 Root HTTP E2E。
+- 代码修复：Server 原直接导入 `researchflow/application` 定义 HTTP Use Case Port，触发模块依赖门禁；已将 `CreateRunCommand`、`CreateRunResult`、`CancelRunResult` 纳入 Researchflow Bootstrap 稳定 API，Server 改为只依赖 Bootstrap。没有放宽依赖门禁。
+- 依赖门禁曾因该直接 import 失败，随后 gofmt 又因 Bootstrap alias 对齐失败；均已按 CI 指向修复。当前最新代码 SHA `02e8d81506412c72e61afcd16d3fec54a725c097` 的完整 Required checks / Go test suite / Integration CI 尚待最终结果，HTTP-TEST-001 保持实施中，不提前标记已验证。
