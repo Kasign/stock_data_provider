@@ -1216,3 +1216,12 @@
 - 新增 Persistence Facade 方法签名和 nil receiver 测试。该部分复审通过；AUDIT-002 仍因其他公开 alias/消费者矩阵未全部完成而保持进行中。
 - ARCH-001/002/004/005 均保持开放；本轮测试迁移和 Facade 复审不构成关闭这些架构问题的证据。
 - 当前代码验收 SHA `5b953dd` 的 13 项 CI 检查已全部通过；全仓最终验收仍未完成。
+
+
+### 2026-12-02 AUDIT-002 第一轮消费者核验
+
+- 已复核当前分支 HEAD：`885cd488e5c99135084bd8853789eaf9a5f59805`，与上一轮一致。
+- 继续审计 Researchflow Bootstrap 公开 API alias：确认 Run/Stage/Owner Service/Stage Output Reader/Resource Policy Resolver 等多项导出仍被 Server 生产组合使用；不能批量删除。
+- 识别两组重复 alias 候选（Stage Output Registry、Resource Policy Registry），但全仓引用矩阵尚未完成，暂不修改导出。
+- 本轮未修改生产代码；审计范围、已确认消费者和限制详见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)及[跨模块问题台账](./跨模块问题台账.md)的 AUDIT-002 续记。
+- 当前 P1-0 仍进行中；AUDIT-002 未关闭，ARCH-001/002/004/005 继续保持开放。
