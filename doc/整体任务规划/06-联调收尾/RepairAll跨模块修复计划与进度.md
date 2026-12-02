@@ -1306,3 +1306,12 @@
 - 已确认剩余 Domain alias 的根因不是 Server import 路径，而是 Application Use Case 自身返回 `domain.Run` / `[]domain.Stage`，并接收 Domain `CreateRunCommand`；Bootstrap alias 将这一内部类型泄漏给 Server。
 - 下一项将按“Application Command/Read Model → Storage Adapter 内部映射 → publicdto 投影 → Server 仅消费 Application Model”的顺序处理。必须先建立 HTTP Handler 与现有 Schema/Golden 的等价性测试，再迁移 Create/Get/Cancel 服务签名。
 - 本轮未开始这项大范围接口迁移，ARCH-003/006 保持开放；不以已有 publicdto 映射存在为由提前关闭。
+
+
+### 2026-12-02 AUDIT-002 第五轮：WorkflowSet 模板实现封装
+
+- 将 `ModuleWorkflowSet` 改为不暴露模板实现字段的 opaque Bootstrap 能力集合；`Templates`、`ParameterSchemas`、`Applicability` 改为私有字段。
+- 新增 `OutputRegistries()`，仅暴露 Runtime 必需的 Application Registry Resolver；新增 `Publish(ctx, TemplatePublisher)`，由 Researchflow Bootstrap 内部发布模板。
+- `NewOwnerServices` 改为接收整个 `ModuleWorkflowSet`，不再由 Server 拆开传递 ParameterSchemaValidator / Applicability；Server Execution Composition 不再保存模板 slice、Schema Validator、Applicability 的具体类型。
+- 从 Bootstrap API 删除 `WorkflowTemplate`、`ParameterSchemaValidator`、`ApplicabilityEvaluator` 三个内部模板类型 alias。Server 仍持有模板 Registry Publisher（持久化读写端口）和 opaque WorkflowSet，不再了解模板定义结构。
+- 这次变更只调整组合接口，不改变模板内容、Applicability 规则、Parameter Schema、Registry 版本或发布顺序；CI 验证以当前最新代码 SHA 为准。
