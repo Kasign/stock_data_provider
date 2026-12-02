@@ -26,32 +26,19 @@ func newResearchflowRuntimeComponent(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if composition == nil || composition.runtimeStore == nil || composition.clock == nil || composition.ids == nil || composition.stageExecutor == nil ||
-		composition.outputRegistries == nil || !capacity.Configured || capacity.MaxWorkers <= 0 || localWorkers <= 0 {
+	if composition == nil || composition.runtimeStore == nil || composition.clock == nil || composition.ids == nil ||
+		composition.outputRegistries == nil || len(composition.moduleCapabilities) == 0 ||
+		!capacity.Configured || capacity.MaxWorkers <= 0 || localWorkers <= 0 {
 		return nil, errors.New("Researchflow Runtime composition or capacity is invalid")
 	}
 
-	identityRequirements := make(map[string]stageport.ServiceIdentityRequirement)
-	if composition.quantCapabilities != nil {
-		declaration := composition.quantCapabilities.Declaration()
-		if err := declaration.Validate(); err != nil {
-			return nil, fmt.Errorf("validate Quant Stage identity declarations: %w", err)
-		}
-		for _, capability := range declaration.Stages {
-			if capability.ServiceIdentity == nil {
-				continue
-			}
-			requirement := *capability.ServiceIdentity
-			requirement.RequiredScopes = append([]string(nil), capability.ServiceIdentity.RequiredScopes...)
-			identityRequirements[capability.Registration.StageCode] = requirement
-		}
-	}
-	if err := validateDeclaredServicePrincipal(servicePrincipal, identityRequirements); err != nil {
+	declarations, err := applyDeclaredServicePrincipal(composition.moduleCapabilities, servicePrincipal)
+	if err != nil {
 		return nil, err
 	}
-
-	executor := principalStageExecutor{
-		principal: servicePrincipal, requirements: identityRequirements, next: composition.stageExecutor,
+	executor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
 	}
 	return researchflowbootstrap.NewRuntime(
 		ctx,
@@ -69,63 +56,112 @@ func newResearchflowRuntimeComponent(
 
 func validateDeclaredServicePrincipal(
 	principal *platformsecurity.Principal,
-	requirements map[string]stageport.ServiceIdentityRequirement,
+	declarations []stageport.ModuleCapabilities,
 ) error {
-	if len(requirements) == 0 {
-		return nil
-	}
-	if principal == nil || principal.Kind != platformsecurity.IdentityService ||
-		principal.AuthMethod != platformsecurity.AuthMethodServiceBearer {
-		return errors.New("Researchflow Runtime requires a trusted service credential declared by a registered module")
-	}
-	for stageCode, requirement := range requirements {
-		if principal.Subject != requirement.PrincipalRef {
-			return fmt.Errorf("Researchflow Runtime Stage %q requires service Principal %q", stageCode, requirement.PrincipalRef)
+	for _, declaration := range declarations {
+		if err := declaration.Validate(); err != nil {
+			return fmt.Errorf("validate %s Stage identity declarations: %w", declaration.ModuleCode, err)
 		}
-		for _, scope := range requirement.RequiredScopes {
-			if !containsServiceScope(principal.Scopes, scope) {
-				return fmt.Errorf("Researchflow Runtime Stage %q requires service Scope %q", stageCode, scope)
+		for _, capability := range declaration.Stages {
+			requirement := capability.ServiceIdentity
+			if requirement == nil {
+				continue
+			}
+			stageCode := capability.Registration.StageCode
+			if principal == nil || principal.Kind != platformsecurity.IdentityService ||
+				principal.AuthMethod != platformsecurity.AuthMethodServiceBearer {
+				return fmt.Errorf("Researchflow Stage %q requires a trusted service credential declared by its module", stageCode)
+			}
+			if principal.Subject != requirement.PrincipalRef {
+				return fmt.Errorf("Researchflow Stage %q requires service Principal %q", stageCode, requirement.PrincipalRef)
+			}
+			for _, scope := range requirement.RequiredScopes {
+				if !containsServiceScope(principal.Scopes, scope) {
+					return fmt.Errorf("Researchflow Stage %q requires service Scope %q", stageCode, scope)
+				}
 			}
 		}
 	}
 	return nil
 }
 
-type principalStageExecutor struct {
-	principal    *platformsecurity.Principal
-	requirements map[string]stageport.ServiceIdentityRequirement
-	next         researchflowbootstrap.StageExecutor
-}
-
-func (e principalStageExecutor) ExecuteStage(
-	ctx context.Context,
-	request researchflowbootstrap.StageExecutionRequest,
-) (researchflowbootstrap.StageExecutionResult, error) {
-	if e.next == nil {
-		return researchflowbootstrap.StageExecutionResult{}, errors.New("Researchflow Stage Executor is unavailable")
+// applyDeclaredServicePrincipal decorates only module-declared Stage Ports.
+// The Server sees the public StageCode and identity requirement DTO; it never
+// reads Researchflow Domain Run/Stage/Attempt objects.
+func applyDeclaredServicePrincipal(
+	declarations []stageport.ModuleCapabilities,
+	principal *platformsecurity.Principal,
+) ([]stageport.ModuleCapabilities, error) {
+	if len(declarations) == 0 {
+		return nil, errors.New("Researchflow module capability declarations are required")
 	}
-	if requirement, required := e.requirements[request.Stage.Code]; required {
-		if e.principal == nil || e.principal.Subject != requirement.PrincipalRef ||
-			e.principal.Kind != platformsecurity.IdentityService ||
-			e.principal.AuthMethod != platformsecurity.AuthMethodServiceBearer {
-			return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf(
-				"trusted service identity %q is unavailable for Stage %s",
-				requirement.PrincipalRef, request.Stage.Code,
-			)
-		}
-		for _, scope := range requirement.RequiredScopes {
-			if !containsServiceScope(e.principal.Scopes, scope) {
-				return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf(
-					"trusted service identity %q lacks required Scope %q for Stage %s",
-					requirement.PrincipalRef, scope, request.Stage.Code,
-				)
+	if err := validateDeclaredServicePrincipal(principal, declarations); err != nil {
+		return nil, err
+	}
+	result := append([]stageport.ModuleCapabilities(nil), declarations...)
+	for moduleIndex := range result {
+		result[moduleIndex].Stages = append([]stageport.StageCapability(nil), declarations[moduleIndex].Stages...)
+	}
+	var principalCopy platformsecurity.Principal
+	if principal != nil {
+		principalCopy = *principal
+		principalCopy.Scopes = append([]string(nil), principal.Scopes...)
+	}
+	for moduleIndex := range result {
+		for stageIndex := range result[moduleIndex].Stages {
+			capability := result[moduleIndex].Stages[stageIndex]
+			if capability.ServiceIdentity == nil {
+				continue
+			}
+			requirement := *capability.ServiceIdentity
+			requirement.RequiredScopes = append([]string(nil), capability.ServiceIdentity.RequiredScopes...)
+			result[moduleIndex].Stages[stageIndex].ServiceIdentity = &requirement
+			result[moduleIndex].Stages[stageIndex].Registration.Executor = principalStagePortExecutor{
+				stageCode: capability.Registration.StageCode,
+				principal: principalCopy,
+				requirement: requirement,
+				next: capability.Registration.Executor,
 			}
 		}
-		trustedContext, err := platformsecurity.WithPrincipal(ctx, *e.principal)
-		if err != nil {
-			return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf("attach trusted service identity: %w", err)
-		}
-		ctx = trustedContext
 	}
-	return e.next.ExecuteStage(ctx, request)
+	return result, nil
 }
+
+type principalStagePortExecutor struct {
+	stageCode   string
+	principal   platformsecurity.Principal
+	requirement stageport.ServiceIdentityRequirement
+	next        stageport.Executor
+}
+
+func (e principalStagePortExecutor) ExecuteStage(
+	ctx context.Context,
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if ctx == nil || e.next == nil || request.StageCode != e.stageCode {
+		return stageport.StageExecutionResult{}, errors.New("Researchflow Stage Port identity binding is invalid")
+	}
+	if e.principal.Subject != e.requirement.PrincipalRef ||
+		e.principal.Kind != platformsecurity.IdentityService ||
+		e.principal.AuthMethod != platformsecurity.AuthMethodServiceBearer {
+		return stageport.StageExecutionResult{}, fmt.Errorf(
+			"trusted service identity %q is unavailable for Stage %s",
+			e.requirement.PrincipalRef, e.stageCode,
+		)
+	}
+	for _, scope := range e.requirement.RequiredScopes {
+		if !containsServiceScope(e.principal.Scopes, scope) {
+			return stageport.StageExecutionResult{}, fmt.Errorf(
+				"trusted service identity %q lacks required Scope %q for Stage %s",
+				e.requirement.PrincipalRef, scope, e.stageCode,
+			)
+		}
+	}
+	trustedContext, err := platformsecurity.WithPrincipal(ctx, e.principal)
+	if err != nil {
+		return stageport.StageExecutionResult{}, fmt.Errorf("attach trusted service identity: %w", err)
+	}
+	return e.next.ExecuteStage(trustedContext, request)
+}
+
+var _ stageport.Executor = principalStagePortExecutor{}

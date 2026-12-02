@@ -37,7 +37,7 @@ type researchflowComposition struct {
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
 	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
-	stageExecutor      researchflowbootstrap.StageExecutor
+	moduleCapabilities []stageport.ModuleCapabilities
 	clock              researchflowbootstrap.DatabaseClock
 	ids                researchflowbootstrap.IDGenerator
 	llmProvider        llm.Provider
@@ -143,11 +143,6 @@ func newResearchflowComposition(
 	outputRegistries := workflowSet.OutputRegistries()
 	policyResolver := modulePolicies.Resolver()
 
-	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Stage Executor dispatcher: %w", err)
-	}
-
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
 		MaxQueuedRuns: capacity.MaxQueuedRuns,
 		MaxWorkers:    capacity.MaxWorkers,
@@ -224,7 +219,7 @@ func newResearchflowComposition(
 		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
 		templateRegistry: templateRegistry, workflowSet: workflowSet,
 		resourcePolicies: policyResolver,
-		outputRegistries: outputRegistries, stageExecutor: stageExecutor,
+		outputRegistries: outputRegistries, moduleCapabilities: declarations,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
 	}, nil

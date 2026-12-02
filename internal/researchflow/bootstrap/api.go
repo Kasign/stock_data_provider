@@ -13,9 +13,6 @@ type (
 	RequestIdentity              = application.RequestIdentity
 	DatabaseClock                = application.DatabaseClock
 	IDGenerator                  = application.IDGenerator
-	StageExecutor                = application.StageExecutor
-	StageExecutionRequest        = application.StageExecutionRequest
-	StageExecutionResult         = application.StageExecutionResult
 	ResourcePolicyResolver       = application.ResourcePolicyResolver
 	StageOutputExpectation       = application.StageOutputExpectation
 	StageOutputResource          = application.StageOutputResource

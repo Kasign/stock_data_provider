@@ -33,7 +33,7 @@ type RuntimeDependencies struct {
 	Store            RuntimeStore
 	Clock            application.DatabaseClock
 	IDs              application.IDGenerator
-	Executor         application.StageExecutor
+	Executor         *ModuleStageExecutor
 	OutputRegistries application.StageOutputRegistryResolver
 }
 
@@ -79,7 +79,7 @@ type Runtime struct {
 
 func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config RuntimeConfig) (*Runtime, error) {
 	if ctx == nil || dependencies.Store == nil || dependencies.Clock == nil || dependencies.IDs == nil ||
-		dependencies.Executor == nil || dependencies.OutputRegistries == nil ||
+		dependencies.Executor == nil || dependencies.Executor.executor == nil || dependencies.OutputRegistries == nil ||
 		config.MaxWorkers <= 0 || config.LocalWorkers <= 0 || config.MaxReplans <= 0 ||
 		config.BatchSize <= 0 || config.BatchSize > 1000 ||
 		config.LeaseDuration <= 0 || config.HeartbeatInterval <= 0 ||
@@ -93,7 +93,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 	}
 	worker, err := application.NewWorkerWithStageOutputRegistryResolver(
 		dependencies.Store,
-		dependencies.Executor,
+		dependencies.Executor.executor,
 		dependencies.Clock,
 		application.WorkerConfig{
 			WorkerID:          workerID,

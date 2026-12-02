@@ -69,9 +69,17 @@ func (r *moduleOutputRegistries) all() []*stageOutputRegistry {
 	return append([]*stageOutputRegistry(nil), r.registries...)
 }
 
+// ModuleStageExecutor is an opaque handle to the module capability dispatcher.
+// Its execution method and Researchflow Application request/result types remain
+// private to the Researchflow Bootstrap boundary.
+type ModuleStageExecutor struct {
+	executor application.StageExecutor
+}
+
 // BuildModuleStageExecutorDispatcher validates declarations and adapts their
-// Stage Port executors into the Researchflow application Dispatcher.
-func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabilities) (StageExecutor, error) {
+// Stage Port executors into the Researchflow application Dispatcher. The returned
+// handle deliberately exposes no method that leaks Application or Domain types.
+func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabilities) (*ModuleStageExecutor, error) {
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, err
 	}
@@ -91,7 +99,7 @@ func BuildModuleStageExecutorDispatcher(declarations ...stageport.ModuleCapabili
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module Stage Executor dispatcher: %w", err)
 	}
-	return dispatcher, nil
+	return &ModuleStageExecutor{executor: dispatcher}, nil
 }
 
 // ModuleResourcePolicies is the Researchflow-owned projection of configured

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -90,7 +91,7 @@ func TestBuildModuleStageExecutorDispatcherConsumesModuleDeclarations(t *testing
 		t.Fatal(err)
 	}
 	for _, code := range []string{"sample.one", "sample.two"} {
-		if _, err := dispatcher.ExecuteStage(context.Background(), StageExecutionRequest{
+		if _, err := dispatcher.executor.ExecuteStage(context.Background(), application.StageExecutionRequest{
 			Stage: domain.Stage{Code: code},
 		}); err != nil {
 			t.Fatalf("dispatch %s: %v", code, err)

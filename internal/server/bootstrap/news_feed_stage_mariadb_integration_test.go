@@ -16,8 +16,6 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -134,14 +132,24 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		len(first.workflowSet.TemplateSummaries()) != 2 {
 		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
 	}
-	invalidPolicyResult, err := first.stageExecutor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-		Stage: researchflowdomain.Stage{Code: newsstage.CollectFeedsStageCode},
+	var feedExecutor stageport.Executor
+	for _, capability := range first.newsCapabilities.Declaration().Stages {
+		if capability.Registration.StageCode == newsstage.CollectFeedsStageCode {
+			feedExecutor = capability.Registration.Executor
+			break
+		}
+	}
+	if feedExecutor == nil {
+		t.Fatal("News Bootstrap did not declare the Feed Stage Executor")
+	}
+	invalidPolicyResult, err := feedExecutor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		StageCode: newsstage.CollectFeedsStageCode,
 	})
 	if err != nil {
 		t.Fatalf("Feed Stage execution with a missing resource policy returned an unexpected transport error: %v", err)
 	}
-	if string(invalidPolicyResult.AttemptStatus) != "failed" ||
-		string(invalidPolicyResult.StageStatus) != "failed" ||
+	if invalidPolicyResult.AttemptStatus != stageport.AttemptFailed ||
+		invalidPolicyResult.StageStatus != stageport.StageFailed ||
 		len(invalidPolicyResult.ReasonCodes) != 1 ||
 		invalidPolicyResult.ReasonCodes[0] != "news_feed_resource_policy_invalid" ||
 		invalidPolicyResult.ProviderResult != nil {

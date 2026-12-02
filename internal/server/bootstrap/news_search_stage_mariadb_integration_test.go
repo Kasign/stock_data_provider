@@ -440,10 +440,6 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构建 News Workflow/Output Registry 能力集合失败: %v", err)
 	}
-	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declaration)
-	if err != nil {
-		t.Fatalf("构建 News Stage Executor Dispatcher 失败: %v", err)
-	}
 	runtimeClock, err := researchflowstorage.NewMySQLDatabaseClock(db)
 	if err != nil {
 		t.Fatalf("创建 Researchflow MariaDB UTC Clock 失败: %v", err)
@@ -454,7 +450,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 			// Worker Runtime needs RuntimeStore, not the authenticated OwnerStore.
 			runtimeStore: repository,
 			clock:        runtimeClock, ids: ids,
-			stageExecutor: stageExecutor, outputRegistries: workflowSet.OutputRegistries(),
+			moduleCapabilities: []stageport.ModuleCapabilities{declaration}, outputRegistries: workflowSet.OutputRegistries(),
 		},
 		serverconfig.ResearchflowCapacity{
 			Configured: true, MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,

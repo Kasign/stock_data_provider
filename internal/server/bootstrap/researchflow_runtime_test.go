@@ -2,13 +2,11 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 )
@@ -23,21 +21,41 @@ func TestResearchflowRuntimeRejectsCancelledStartupContext(t *testing.T) {
 	}
 }
 
-type runtimeStageExecutorFunc func(context.Context, researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error)
+type runtimeStagePortExecutorFunc func(context.Context, stageport.StageExecutionRequest) (stageport.StageExecutionResult, error)
 
-func (f runtimeStageExecutorFunc) ExecuteStage(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
+func (f runtimeStagePortExecutorFunc) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
 	return f(ctx, request)
 }
 
-func quantIdentityRequirements() map[string]stageport.ServiceIdentityRequirement {
-	requirement := stageport.ServiceIdentityRequirement{
+func runtimeTestCapability(
+	moduleCode, stageCode string,
+	executor stageport.Executor,
+	requirement *stageport.ServiceIdentityRequirement,
+) stageport.ModuleCapabilities {
+	validator := stageport.PayloadValidator(func(json.RawMessage) error { return nil })
+	return stageport.ModuleCapabilities{
+		ModuleCode: moduleCode,
+		Stages: []stageport.StageCapability{{
+			Registration: stageport.Registration{StageCode: stageCode, Executor: executor},
+			ServiceIdentity: requirement,
+		}},
+		OutputRegistries: []stageport.OutputRegistryDescriptor{{
+			Version: "1.0.0",
+			Entries: []stageport.OutputEntry{{
+				StageCode: stageCode, OutputType: stageCode + ".output", SchemaVersion: "1.0.0",
+				PayloadSchemaRef: stageCode + ".payload", QualitySummarySchemaRef: stageCode + ".quality",
+				PayloadValidator: validator, QualitySummaryValidator: validator,
+			}},
+		}},
+	}
+}
+
+func declaredIdentityCapabilities(executor stageport.Executor) []stageport.ModuleCapabilities {
+	requirement := &stageport.ServiceIdentityRequirement{
 		PrincipalRef: "quant", RequiredScopes: []string{platformsecurity.ScopeDataRead},
 	}
-	return map[string]stageport.ServiceIdentityRequirement{
-		quantstage.SMA20StageCode:  requirement,
-		quantstage.FactorStageCode: requirement,
-		quantstage.TrendStageCode:  requirement,
-		quantstage.RiskStageCode:   requirement,
+	return []stageport.ModuleCapabilities{
+		runtimeTestCapability("quant", "quant.sample", executor, requirement),
 	}
 }
 
@@ -51,19 +69,28 @@ func TestDeclaredServicePrincipalValidationRequiresAllDeclaredScopes(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateDeclaredServicePrincipal(&principal, quantIdentityRequirements()); err != nil {
+	executor := runtimeStagePortExecutorFunc(func(context.Context, stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+		return stageport.StageExecutionResult{}, nil
+	})
+	declarations := declaredIdentityCapabilities(executor)
+	if err := validateDeclaredServicePrincipal(&principal, declarations); err != nil {
 		t.Fatalf("valid declared service principal rejected: %v", err)
 	}
-	if err := validateDeclaredServicePrincipal(nil, quantIdentityRequirements()); err == nil {
+	if err := validateDeclaredServicePrincipal(nil, declarations); err == nil {
 		t.Fatal("missing service principal was accepted")
 	}
 	principal.Subject = "another-service"
-	if err := validateDeclaredServicePrincipal(&principal, quantIdentityRequirements()); err == nil {
+	if err := validateDeclaredServicePrincipal(&principal, declarations); err == nil {
 		t.Fatal("principal with the wrong declared identity was accepted")
+	}
+	principal.Subject = "quant"
+	declarations[0].Stages[0].ServiceIdentity.RequiredScopes = []string{platformsecurity.ScopeDataRead, "data:quality"}
+	if err := validateDeclaredServicePrincipal(&principal, declarations); err == nil {
+		t.Fatal("principal missing one declared scope was accepted")
 	}
 }
 
-func TestPrincipalStageExecutorInjectsIdentityOnlyForDeclaredStages(t *testing.T) {
+func TestPrincipalStagePortExecutorInjectsIdentityOnlyForDeclaredStages(t *testing.T) {
 	secret := platformconfig.NewEnvWithLookup(func(string) (string, bool) {
 		return "0123456789abcdef0123456789abcdef", true
 	}).Secret("TOKEN")
@@ -73,50 +100,62 @@ func TestPrincipalStageExecutorInjectsIdentityOnlyForDeclaredStages(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	requirements := quantIdentityRequirements()
-	calls := 0
-	executor := principalStageExecutor{
-		principal: &principal, requirements: requirements,
-		next: runtimeStageExecutorFunc(func(ctx context.Context, request researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-			calls++
+	quantCalls, newsCalls := 0, 0
+	quantRequirement := &stageport.ServiceIdentityRequirement{
+		PrincipalRef: "quant", RequiredScopes: []string{platformsecurity.ScopeDataRead},
+	}
+	declarations := []stageport.ModuleCapabilities{
+		runtimeTestCapability("quant", "quant.sample", runtimeStagePortExecutorFunc(func(ctx context.Context, _ stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+			quantCalls++
 			got, ok := platformsecurity.PrincipalFromContextValue(ctx)
-			if _, required := requirements[request.Stage.Code]; required {
-				if !ok || got.Subject != "quant" || !containsServiceScope(got.Scopes, platformsecurity.ScopeDataRead) {
-					t.Fatalf("declared Stage %s missing its service Principal: %+v, ok=%t", request.Stage.Code, got, ok)
-				}
-			} else if ok {
-				t.Fatalf("undeclared Stage unexpectedly inherited service Principal: %+v", got)
+			if !ok || got.Subject != "quant" || !containsServiceScope(got.Scopes, platformsecurity.ScopeDataRead) {
+				t.Fatalf("declared Stage missing its service Principal: %+v, ok=%t", got, ok)
 			}
-			return researchflowapplication.StageExecutionResult{}, nil
-		}),
+			return stageport.StageExecutionResult{}, nil
+		}), quantRequirement),
+		runtimeTestCapability("news", "news.sample", runtimeStagePortExecutorFunc(func(ctx context.Context, _ stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+			newsCalls++
+			if _, ok := platformsecurity.PrincipalFromContextValue(ctx); ok {
+				t.Fatal("undeclared Stage unexpectedly inherited service Principal")
+			}
+			return stageport.StageExecutionResult{}, nil
+		}), nil),
 	}
-	stageCodes := []string{"news.search_candidates", quantstage.SMA20StageCode,
-		quantstage.FactorStageCode, quantstage.TrendStageCode, quantstage.RiskStageCode}
-	for _, code := range stageCodes {
-		if _, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-			Stage: researchflowdomain.Stage{Code: code},
-		}); err != nil {
-			t.Fatal(err)
-		}
+	decorated, err := applyDeclaredServicePrincipal(declarations, &principal)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if calls != len(stageCodes) {
-		t.Fatalf("Stage Executor calls = %d, want %d", calls, len(stageCodes))
+	if _, err := decorated[0].Stages[0].Registration.Executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{StageCode: "quant.sample"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decorated[1].Stages[0].Registration.Executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{StageCode: "news.sample"}); err != nil {
+		t.Fatal(err)
+	}
+	if quantCalls != 1 || newsCalls != 1 {
+		t.Fatalf("Executor calls: quant=%d news=%d, want 1 each", quantCalls, newsCalls)
 	}
 }
 
-func TestPrincipalStageExecutorFailsClosedForDeclaredIdentity(t *testing.T) {
-	executor := principalStageExecutor{
-		requirements: quantIdentityRequirements(),
-		next: runtimeStageExecutorFunc(func(context.Context, researchflowapplication.StageExecutionRequest) (researchflowapplication.StageExecutionResult, error) {
-			t.Fatal("Stage must not execute without its declared service identity")
-			return researchflowapplication.StageExecutionResult{}, nil
+func TestPrincipalStagePortExecutorRejectsMismatchedStageCode(t *testing.T) {
+	calls := 0
+	executor := principalStagePortExecutor{
+		stageCode: "quant.sample",
+		requirement: stageport.ServiceIdentityRequirement{
+			PrincipalRef: "quant", RequiredScopes: []string{platformsecurity.ScopeDataRead},
+		},
+		principal: platformsecurity.Principal{
+			Subject: "quant", Kind: platformsecurity.IdentityService,
+			AuthMethod: platformsecurity.AuthMethodServiceBearer, Scopes: []string{platformsecurity.ScopeDataRead},
+		},
+		next: runtimeStagePortExecutorFunc(func(context.Context, stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
+			calls++
+			return stageport.StageExecutionResult{}, nil
 		}),
 	}
-	for code := range quantIdentityRequirements() {
-		if _, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
-			Stage: researchflowdomain.Stage{Code: code},
-		}); err == nil {
-			t.Fatalf("Stage %s executed without its declared service Principal", code)
-		}
+	if _, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{StageCode: "news.sample"}); err == nil {
+		t.Fatal("executor accepted a request for a different Stage Code")
+	}
+	if calls != 0 {
+		t.Fatalf("underlying Executor calls = %d, want 0", calls)
 	}
 }
