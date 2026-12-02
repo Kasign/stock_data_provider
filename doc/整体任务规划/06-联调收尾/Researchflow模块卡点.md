@@ -135,4 +135,4 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Runtime 的 Executor 输入改为 opaque `*ModuleStageExecutor`；内部 Application Dispatcher 和 Domain 请求/结果不再通过 Bootstrap RuntimeDependencies 暴露给 Server。
 - `BuildModuleStageExecutorDispatcher` 在 Researchflow Bootstrap 内部完成公开 Stage Port 到 Application Dispatcher 的适配；Researchflow 仍拥有 Domain 状态机与执行结果映射。
 - 对应测试已调整为从 Bootstrap 包内部验证 Dispatcher；Server 不再调用或实现 Application StageExecutor。
-- 仍需继续复审 StageOutputRegistryResolver、Owner Services、Outbox 等其他 Bootstrap 导出项；本项代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`，测试/CI 待验收。
+- 仍需继续复审 StageOutputRegistryResolver、Owner Services、Outbox 等其他 Bootstrap 导出项；本项代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`，实现已完成，测试/CI 待执行。

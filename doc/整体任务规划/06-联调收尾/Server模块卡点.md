@@ -199,4 +199,4 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 装饰器绑定注册 StageCode；请求与注册不一致、身份主体/认证方式不正确或缺少任一声明 Scope 时 fail-closed。
 - Researchflow Bootstrap 以 opaque `ModuleStageExecutor` 作为 Runtime Executor 句柄；Server 无法调用内部执行方法或构造内部 Application 请求/结果。
 - News Search/Feed 集成测试已改为使用模块能力声明/公开 Stage Port，避免依赖 Server 私有 Dispatcher 字段。
-- 代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`；测试/CI 待整体修改完成后集中验收。
+- 代码 SHA `46d32b2ff278918938af60678837f46019fc6c15`；实现已完成，测试/CI 待整体修改完成后集中验收。
