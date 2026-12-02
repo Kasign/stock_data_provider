@@ -11,7 +11,7 @@ import (
 
 type runResultRunReaderStub struct {
 	result DomainRunAggregate
-	err error
+	err    error
 	called string
 }
 
