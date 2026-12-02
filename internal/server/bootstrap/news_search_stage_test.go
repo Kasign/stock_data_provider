@@ -79,7 +79,7 @@ func TestNewsSearchStageCompositionRegistersExactOutputAndUsesPlatformClientOnly
 		entry.QualitySummarySchemaRef != newsstage.SearchCandidatesQualitySummarySchemaRef {
 		t.Fatalf("registry schema refs do not match News contract: %+v", entry)
 	}
-	result, err := executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
+	result, err := composition.executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
 		Stage:          researchflowdomain.Stage{Code: newsstage.SearchCandidatesStageCode},
 		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
 		ResourcePolicy: testNewsResourcePolicy(t, []string{"bocha"}),
