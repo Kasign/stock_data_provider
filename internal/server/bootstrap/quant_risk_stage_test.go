@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -18,6 +19,54 @@ import (
 )
 
 const quantRiskTestResultID = "quant_result:sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+var (
+	quantRiskTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("c", 64)
+	quantRiskTestAuthRef = "data_authorization:opaque-token"
+	quantRiskTestLimitPoolSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
+	quantRiskTestLimitPoolAuthRef = "data_authorization:limit-pool-opaque"
+	quantRiskTestOrderBookSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("d", 64)
+	quantRiskTestOrderBookAuthRef = "data_authorization:order-book-opaque-token"
+	quantRiskTestRefs = []string{
+		quantRiskTestSnapshotRef, quantRiskTestAuthRef,
+		quantRiskTestOrderBookSnapshotRef, quantRiskTestOrderBookAuthRef,
+		quantRiskTestLimitPoolSnapshotRef, quantRiskTestLimitPoolAuthRef,
+	}
+)
+
+type quantRiskContractAdapterStub struct {
+	output quantstage.RiskOutput
+	quality quantstage.RiskQualitySummary
+}
+
+func (stub *quantRiskContractAdapterStub) Execute(_ context.Context, _ quantstage.RiskRequest) (quantstage.RiskOutput, quantstage.RiskQualitySummary, error) {
+	return stub.output, stub.quality, nil
+}
+
+func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
+	return &quantRiskContractAdapterStub{
+		output: quantstage.RiskOutput{
+			SchemaVersion: quantstage.RiskSchemaVersion, ResultID: quantRiskTestResultID,
+			ResultStatus: "rejected", MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+			Decision: risk.Decision{
+				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
+				RuleSetVersion: risk.TradabilityRuleSetVersion,
+				EvaluatedAt: "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
+				Reasons: []risk.Reason{{
+					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
+					SafeMessage: "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
+					EvidenceRefs: append([]string{}, quantRiskTestRefs...),
+				}},
+				InputRefs: append([]string{}, quantRiskTestRefs...),
+			},
+		},
+		quality: quantstage.RiskQualitySummary{
+			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+		},
+	}
+}
 
 func validQuantRiskStageParameters() json.RawMessage {
 	return json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
