@@ -78,3 +78,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 当调用方提供期望引用时，Reader 必须与当前 Run 持久化 Stage 的三项引用完全一致，否则返回 integrity failure，不访问资源存储。
 - Quant Result Association 使用此能力防止 Owner GetRun 与 Stage Output 读取之间的引用漂移；News Evidence 读取仍使用相同 Port 的基础契约。
 - 新增精确引用测试，未执行验证。
+
+
+## 2026-12-02 Stage Output 与模板集合边界核验
+
+- Researchflow `OwnerStore` 保持最小授权存储视图，不包含底层 `GetStageOutputResource`；`Persistence.StageOutputReader()` 继续返回经 Run/Stage/Attempt/Output 引用验证的 `StageOutputAssociationReader`。
+- Server 集成测试需要断言原始不可变资源元数据时，改为在测试中独立构造 Researchflow Storage Reader；该测试辅助不进入生产 Composition，也不扩大 OwnerStore。
+- `BuildModuleWorkflowSet`、`BuildModuleOutputRegistries`、`BuildModuleResourcePolicies` 已存在于 Researchflow Bootstrap，Server Execution Composition 已消费统一集合。旧文档中“模板集合仍未迁入”的记录已过时。
+- Persistence 复合接口最小化、完整报告 Projector、Worker 并发/恢复审计和完整生产 E2E 仍未完成。

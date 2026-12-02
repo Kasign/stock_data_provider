@@ -136,3 +136,12 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 保留两个窄适配器，将 Researchflow Run/Stage 和 Stage Output Reader 映射为 Quant Application Port。HTTP 读取顺序固定为 Owner Session → Researchflow GetRun 授权 → Quant GetResultsForRun → Quant GetResult 当前授权/关联复核。
 - Stage Output 读取适配会传递 Expected Stage/Output/Quality refs，Researchflow Reader 对持久化值做精确比较。
 - Server 关联测试保留为 Root adapter 测试辅助；业务行为测试已新增到 Quant Application。未运行 Go 验证。
+
+
+## 2026-12-02 Root 组合与 OwnerStore 读取边界续审
+
+- Server Execution Composition 当前从 News/Quant 模块能力声明构建 Researchflow 统一 WorkflowSet、Output Registry、ResourcePolicy 和 Stage Executor Dispatcher；不再逐 Stage 构造 Quant Adapter/Executor，也不逐项调用模板 Builder。
+- News Evidence 与 Quant Result 关联的领域解码/契约由 News/Quant 模块提供；Server 仅提供已授权 Run/Stage 适配、跨模块读取 Port 适配和 HTTP 结果投影。
+- 修复集成测试错误调用 OwnerStore 的方式：测试专用 Storage Reader 直接检查不可变持久化资源，生产 OwnerStore 不增加底层存储方法。
+- Quant 关联适配器通过 `quant/contract` 使用公开错误契约，避免 Server 直接依赖 Quant Application 包。
+- 新 SHA `79aa239cf4b736eee06878c944b296edf3a77b2f` 的完整验证仍在运行；ARCH-001/002/004/005 均暂不关闭。

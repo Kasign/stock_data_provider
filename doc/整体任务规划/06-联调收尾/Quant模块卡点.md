@@ -88,3 +88,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Server 只提供 RunStageReader、StageOutputAssociationReader 适配器，并通过 Quant Bootstrap 构建 Application 用例。
 - GetResultsForRun 只接收已通过 Researchflow Owner `GetRun` 授权的 Stage 集合；每个 Result 读取仍经过 Quant GetResult 的服务身份、当前策略和关联复核。
 - 新增 Application 测试覆盖多 Stage、非成功 Stage 跳过、未知 Stage 跳过、重复 Stage、跨 Run、缺少引用、Output 读取和 Result 读取失败。未执行验证。
+
+
+## 2026-12-02 Quant Result Association 收尾核验
+
+- Quant Bootstrap 继续提供 Result Association Output Entries 与 ResultID 强类型解析；Quant Application 拥有 Run/Stage 关联验证和 Run 结果发现。
+- 本轮修复了结构完整性校验顺序：必须先完整校验全部受支持 Stage，再读取任何 Output，避免重复 Stage Code、跨 Run Stage 等损坏聚合导致部分 Output 读取先发生。
+- Server 的 Researchflow Run/Stage Adapter 对聚合身份不一致返回 Quant 公共契约中的 `ErrInvalidStoredRecord`；Server 不直接导入 Quant Application。
+- 代码提交：`0d43084c1b844356ba03fe8e90c106a80356eec2`、`79aa239cf4b736eee06878c944b296edf3a77b2f`。最新验证仍在运行，ARCH-004 不关闭。

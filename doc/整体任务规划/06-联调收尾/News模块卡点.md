@@ -54,3 +54,11 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - News Bootstrap 新增 Evidence-bearing Stage 输出契约投影和 Feed Payload NewsID 提取入口；Search Candidates 明确不属于 Evidence 身份来源。
 - Server 不再解码 FeedCollectionOutput 或自行维护 Feed 输出 Schema/Validator；Run↔Evidence 关联仍由 Server 做跨模块编排，最终读取继续委托 News GetEvidence 既有授权/PIT 用例。
 - 本轮新增 Bootstrap 测试，尚未执行。真实来源 `available_at`、内容版本与 PIT 证据链仍是独立 P1，不因解析迁移而关闭。
+
+
+## 2026-12-02 News Evidence 关联收尾核验
+
+- News Bootstrap 的 `EvidenceAssociationOutputEntries` 和 `ExtractEvidenceIDs` 是 News 领域输出关联契约的权威来源；Server 只适配 Researchflow Run/Stage 与 Stage Output 读取 Port，并在 Owner Run 授权之后调用 News Application 验证。
+- 最新 Required Checks 暴露的 News 未使用导入已在提交 `a1afcac2c002067a4b661c0173478fea4bdcef1d` 删除；News 关联行为没有因此改变。
+- News MariaDB 基础集成在 `a1afcac` 对应 CI 中通过；Server 生产组合链的完整验证仍以最新 HEAD 的 Integration CI 结果为准。
+- 当前不将 News Evidence 正例的真实 PIT 授权闭环标记为已验收；仍需真实 Feed Run 与 Evidence PIT 授权 fixture。

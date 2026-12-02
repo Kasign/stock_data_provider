@@ -1123,3 +1123,14 @@
 - Server 仅保留跨模块适配器：Researchflow Run/Stage → Quant `RunStageSet`，Researchflow StageOutput Reader → Quant `StageOutputAssociationReader`。HTTP RunResult 用例先调用 Owner 授权 `GetRun`，再把已授权 Stage 集合交给 Quant `GetResultsForRun`。
 - Researchflow Stage Output Reader 新增 ExpectedStageRef/ExpectedOutputRef/ExpectedQualitySummaryRef 精确引用 pinning，防止 GetRun 与 Output 读取之间 Stage 引用变化导致关联错读。
 - 新增 Quant Application 关联发现/授权读测试、Researchflow 精确引用 pinning 测试和 Server Owner 授权先行测试。未运行 gofmt、Build、Test、Race、Vet 或 CI。
+
+
+### 2026-12-02 Researchflow 能力集合与结果关联收尾
+
+- 本轮核对分支：`repair_all`；开始 HEAD：`aaee7ac382011fd4d10d591c2813849e6cca8a2d`。
+- 已提交：`a1afcac2c002067a4b661c0173478fea4bdcef1d`（修复 News 未使用导入、将集成测试的原始 Stage Output 检查改为测试专用 Storage Reader，不扩张 OwnerStore）；`0d43084c1b844356ba03fe8e90c106a80356eec2`（Quant 先验证完整 Stage 集合，再读取任何 Stage Output）；`f7fec55b34d63228a128bc6698549dafc605ee7a`（修正适配器导入）；`79aa239cf4b736eee06878c944b296edf3a77b2f`（通过 Quant 公共 contract 暴露存储记录完整性错误，避免 Server 直接依赖 Quant Application）。
+- 最新 CI 对 `a1afcac` 曾确认 gofmt、模块依赖边界和 Go Vet 通过；Root Go Test 暴露 Quant Association 测试的结构完整性缺陷。修复后 `0d43084` 的一次 Required Checks 因 Server 直接导入 Quant Application 触发模块依赖门禁；已改为通过 `quant/contract` 暴露错误，不保留跨模块内部依赖。
+- `79aa239` 的 Required Checks、Go Test Suite、Integration CI、Quant module validation 已触发；截至本记录写入时仍在运行/排队，不能标记通过。
+- 已根据 `a1afcac` 对应 CI 的 `go mod tidy -diff` 输出，整理 `go.sum` 中四组版本记录顺序；没有变更依赖版本。最终是否与 Go 1.23 tidy 输出一致，以新 SHA 的依赖诊断结果为准。
+- 当前已确认的代码边界：Researchflow `OwnerStore` 不暴露底层 StageOutputResourceReader；生产关联读取继续走 `StageOutputAssociationReader`。集成测试需要检查不可变原始资源时，独立构造测试专用 Storage Reader，不将存储能力重新加入 Root OwnerStore。
+- 当前未关闭：ARCH-001/002/004/005；模板集合生产统一装配已在 Researchflow Bootstrap 实现并由 Server 消费，但 Server 包内残留测试辅助/行为测试仍需按实际责任迁移审查；Persistence Facade、完整报告 Projector、Research Context、LLM/Notification 生产消费者和完整 E2E 仍未完成。
