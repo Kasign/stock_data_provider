@@ -38,38 +38,38 @@ func (stub *quantFactorStageAdapterStub) Execute(
 func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	return &quantFactorStageAdapterStub{
 		output: quantstage.FactorOutput{
-			SchemaVersion: quantstage.FactorSchemaVersion,
-			ResultID: quantFactorTestResultID,
-			SnapshotRef: quantFactorTestSnapshotRef,
-			MetricCode: "ma20_distance",
-			Value: json.RawMessage(`"0.904761904762"`),
-			Unit: "ratio",
-			Period: "20d",
-			MetricStatus: "available",
-			SampleCount: 20,
-			TradeDate: "2026-10-30",
-			SystemAsOf: "2026-11-20T08:00:00Z",
-			QualityStatus: "valid",
-			ResultStatus: "completed",
+			SchemaVersion:      quantstage.FactorSchemaVersion,
+			ResultID:           quantFactorTestResultID,
+			SnapshotRef:        quantFactorTestSnapshotRef,
+			MetricCode:         "ma20_distance",
+			Value:              json.RawMessage(`"0.904761904762"`),
+			Unit:               "ratio",
+			Period:             "20d",
+			MetricStatus:       "available",
+			SampleCount:        20,
+			TradeDate:          "2026-10-30",
+			SystemAsOf:         "2026-11-20T08:00:00Z",
+			QualityStatus:      "valid",
+			ResultStatus:       "completed",
 			CalculationVersion: "1.0.0",
 		},
 		quality: quantstage.FactorQualitySummary{
-			SchemaVersion: quantstage.FactorQualitySchemaVersion,
-			MetricCode: "ma20_distance",
-			QualityStatus: "valid",
-			CalendarQualityStatus: "valid",
-			ExpectedTradingDays: 20,
-			ObservedBars: 20,
-			MinimumRequiredBars: 20,
-			CoverageSufficient: true,
+			SchemaVersion:         quantstage.FactorQualitySchemaVersion,
+			MetricCode:         "ma20_distance",
+			QualityStatus:      "valid",
+			CalendarQualityStatus:      "valid",
+			ExpectedTradingDays:   20,
+			ObservedBars:          20,
+			MinimumRequiredBars:   20,
+			CoverageSufficient:    true,
 		},
 	}
 }
 
 func validQuantFactorStagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
 	}
 }
@@ -82,7 +82,7 @@ func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *te
 	adapter := validQuantFactorStageAdapterStub()
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			StageCode: quantstage.FactorStageCode,
+			StageCode:      quantstage.FactorStageCode,
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantFactorStagePolicy(),
@@ -128,7 +128,7 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			StageCode: quantstage.FactorStageCode,
+			StageCode:      quantstage.FactorStageCode,
 			Parameters:     json.RawMessage(`{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6}`),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantFactorStagePolicy(),
@@ -150,14 +150,14 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
 	policy := stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.QuantDailyBarsProvidersRef,
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint: strings.Repeat("c", 64),
 		AllowedProviderCodes: []string{"baostock"},
 	}
 	adapter := &quantFactorStageAdapterStub{}
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			StageCode: quantstage.FactorStageCode,
+			StageCode:      quantstage.FactorStageCode,
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: policy,
@@ -186,7 +186,7 @@ func TestQuantFactorStageExecutorRejectsUnknownParametersAndStage(t *testing.T) 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-				StageCode: testCase.stageCode,
+				StageCode:      testCase.stageCode,
 				Parameters:     testCase.parameters,
 				SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 				ResourcePolicy: validQuantFactorStagePolicy(),
@@ -201,7 +201,7 @@ func TestQuantFactorStageExecutorRejectsUnknownParametersAndStage(t *testing.T) 
 		})
 	}
 	if _, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		StageCode: quantstage.SMA20StageCode,
+		StageCode:  quantstage.SMA20StageCode,
 		Parameters: validQuantFactorStageParameters(),
 	}); err == nil {
 		t.Fatal("Factor Stage Executor accepted a foreign Stage code")
@@ -212,7 +212,7 @@ func TestQuantFactorStageExecutorMapsDataAuthorizationDenialToNonRetryableFailur
 	adapter := &quantFactorStageAdapterStub{err: marketdataapp.ErrAuthorizationDenied}
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			StageCode: quantstage.FactorStageCode,
+			StageCode:      quantstage.FactorStageCode,
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantFactorStagePolicy(),
