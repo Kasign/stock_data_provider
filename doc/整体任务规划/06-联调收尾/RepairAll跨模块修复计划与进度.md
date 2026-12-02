@@ -1334,3 +1334,12 @@
 - 契约测试：Application 投影与冻结 Run/Stage/ResultSummary Golden 做 JSON 语义对照；覆盖显式 null、空数组、UTC 时间、集合复制隔离、HTTP 响应字段边界，以及未认证/无权/参数错误/幂等冲突/状态冲突/资源不存在的 HTTP 错误码映射。
 - CI：验收代码 SHA `b4ec8d0ca5b9f3c2409979206b468cda5df2007c` 的 Required checks、Go test suite、Integration CI 均为 success；包含 Go Race/Vet、Researchflow 模块测试、MariaDB/Redis 生命周期、Worker Bootstrap、Quant Research L3、WebUI 测试和镜像构建。
 - 未关闭事项：Application 中仍保留 Domain 命令转换的内部实现入口；需继续确认其导出面是否可收紧，并完成最后的跨模块消费者复核。因此 ARCH-003/006 保持实施中，不提前关闭；AUDIT-002 继续进行；ARCH-001/002/004/005 保持开放。
+
+
+### 2026-12-02 ARCH-003/006 CreateRun Application 命令入口收敛（后续补充）
+
+- `CreateRunService.CreateRun` 现直接接收 Application 自有 `CreateRunCommand`；原 Domain 命令转换收为 Application 内部私有适配，不再通过 `CreateRunApplication` 暴露双入口。
+- Server HTTP Handler 和 Tavily MariaDB Live 集成测试均改用 Application Command；集成测试仍保留 Domain 状态常量断言，但不再用 Domain Command 调用 CreateRun。
+- 变更提交：`248df39b616975e7475ebf4f0730e00227e867af`；后续修正 Live 集成测试导入顺序，当前代码 SHA：`66a6b7aeb606c4bd22b433c2406342b4ffdfc092`。
+- 当前 SHA 的 Required checks 已通过（gofmt、模块依赖门禁、Go vet、Go test、Web 检查及 Python 契约检查）；Go test suite / Integration CI 尚未取得当前 SHA 的完整工作流结果。之前 SHA 的完整 CI 成功结果仍仅适用于 `b4ec8d0`，不能外推到当前节点。
+- ARCH-003/006 继续实施中：尚需完成当前节点的全套 CI 验收、复核全仓调用点与 Bootstrap 暴露面，并确认 Create/Get/Cancel HTTP Handler 的真实请求路径契约覆盖完整。ARCH-001/002/004/005 保持开放；AUDIT-002 继续进行。
