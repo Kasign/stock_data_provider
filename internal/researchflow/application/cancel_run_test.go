@@ -68,9 +68,10 @@ func (s *cancelStoreStub) BeginRunCancellation(_ context.Context, ref string, ve
 	return s.changed, s.err
 }
 
-func cancellationReadResult(status domain.RunStatus, reason string, version uint64) CreateRunResult {
+func cancellationReadResult(status string, reason string, version uint64) CreateRunResult {
 	result := validReadResult()
-	result.Run.Status, result.Run.TerminationReason, result.Run.Version = status, reason, version
+	result.Run.Status, result.Run.Version = status, version
+	if reason != "" { result.Run.TerminationReason = &reason }
 	return result
 }
 
@@ -85,8 +86,8 @@ func newCancelService(t *testing.T, identity RequestIdentity, auth *cancelAuthor
 
 func TestCancelRunPersistsIntentAndReturnsFreshSnapshot(t *testing.T) {
 	reader := &cancelReaderStub{results: []CreateRunResult{
-		cancellationReadResult(domain.RunRunning, "", 4),
-		cancellationReadResult(domain.RunCancelling, "user_cancelled", 5),
+		cancellationReadResult(RunStatusRunning, "", 4),
+		cancellationReadResult(RunStatusCancelling, "user_cancelled", 5),
 	}}
 	auth := &cancelAuthorizerStub{}
 	store := &cancelStoreStub{changed: true}
@@ -95,7 +96,7 @@ func TestCancelRunPersistsIntentAndReturnsFreshSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Started || got.Replayed || got.Run.Status != domain.RunCancelling || got.Run.Version != 5 {
+	if !got.Started || got.Replayed || got.Run.Status != RunStatusCancelling || got.Run.Version != 5 {
 		t.Fatalf("unexpected cancellation result: %#v", got)
 	}
 	if auth.caller != "caller-1" || auth.run != "run-1" || store.runRef != "run-1" || store.version != 4 {
@@ -144,10 +145,10 @@ func TestCancelRunRejectsUnauthenticatedOrUnauthorizedCaller(t *testing.T) {
 func TestCancelRunRejectsTerminalAndDeadlineRuns(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		status domain.RunStatus
+		status string
 		reason string
 	}{
-		{name: "terminal", status: domain.RunSucceeded},
+		{name: "terminal", status: RunStatusSucceeded},
 		{name: "deadline", status: domain.RunRunning, reason: "deadline_exceeded"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
