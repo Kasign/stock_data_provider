@@ -204,7 +204,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 			t.Fatalf("error = %v, want ErrStageOutputIntegrity", err)
 		}
 		if reads.calls != 0 {
-			t.Fatalf("result reader was called %d times after run ref mismatch", len(reads.calls))
+			t.Fatalf("result reader was called %d times after run ref mismatch", reads.calls)
 		}
 	})
 }

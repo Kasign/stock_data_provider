@@ -42,7 +42,7 @@ func quantRunStageSnapshots(runRef string, stages []researchflowbootstrap.Stage)
 	for _, stage := range stages {
 		result = append(result, quantcontract.RunStageSnapshot{
 			RunRef: runRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
-			OutputRef: cloneQuantAssociationRef(stage.OutputRef),
+			OutputRef:         cloneQuantAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneQuantAssociationRef(stage.QualitySummaryRef),
 		})
 	}
