@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"strings"
 	"time"
 
@@ -114,8 +115,12 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 			return nil, fmt.Errorf("notification: producer schema %s@%s must be an object", descriptor.EventType, descriptor.Version)
 		}
 		schemaID, ok := object["$id"].(string)
-		if !ok || schemaID == "" {
+		if !ok || strings.TrimSpace(schemaID) == "" {
 			return nil, fmt.Errorf("notification: producer schema %s@%s has no absolute $id", descriptor.EventType, descriptor.Version)
+		}
+		parsedSchemaID, err := url.Parse(schemaID)
+		if err != nil || !parsedSchemaID.IsAbs() {
+			return nil, fmt.Errorf("notification: producer schema %s@%s has an invalid absolute $id", descriptor.EventType, descriptor.Version)
 		}
 		if err := compiler.AddResource(schemaID, document); err != nil {
 			return nil, fmt.Errorf("notification: register producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
