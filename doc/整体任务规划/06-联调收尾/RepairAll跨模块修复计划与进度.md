@@ -1324,12 +1324,13 @@
 - 增加 WorkflowSet 模板摘要与内部模板身份字段一致性测试；模板内容仍只由 Researchflow Bootstrap 持有。
 
 
-### 2026-12-02 ARCH-003/006 Application 边界迁移续作
+### 2026-12-02 ARCH-003/006 Application Read Model 生产链迁移
 
-- 本轮基线：开始时通过 GitHub Branch API 核对 repair_all HEAD 为 c9f1e50b343e86e34a0baefde9e32f32f21cd5ae；期间未切换分支、未合并、未 rebase、未强推或重置历史。
-- 已实施：新增 Application 自有 CreateRunCommand；publicdto 请求 DTO 转为 Application Command；Server Create Handler 调用 CreateRunApplication；删除 Bootstrap 的 CreateRunCommand Domain alias。
-- 已实施：新增 Application RunReadModel / RunSnapshot / StageSnapshot / ResultSummarySnapshot；Researchflow Storage 内新增 Domain→Application Read Model 映射和对应测试；publicdto 新增 Application Read Model→HTTP DTO 投影入口和对应测试。
-- 尚未实施：Create/Get/Cancel Repository 与 Use Case 的返回类型切换；Storage Read Model 映射尚未接入生产读取链；Server Handler 仍通过 Bootstrap Run/Stage Domain alias 输出；旧 Domain publicdto 投影尚未删除。
-- 针对性测试：新增 Application Command 映射测试、Storage Read Model 映射测试、Application Read Model HTTP 投影测试；尚未取得这些测试在 GitHub Actions 的通过结果。
-- CI：当前最新提交的 Required checks 仍处于 queued/pending；本轮未取得完整 required-checks 及关联专项 CI 结论，状态为 not_run（待运行/待补验），不得标记已验证。
-- ARCH-003/006 状态：实施中；AUDIT-002 保持进行中；ARCH-001/002/004/005 不变，继续开放。
+- 本轮起始代码基线：`ed27bd4577926a60b4f913959da081f37b76da23`；当前代码提交链仍在 `repair_all`，未切换分支、未合并、未 rebase、未强推或重置历史。
+- Application：CreateRun/Create Get/Cancel 的跨层结果已切换为 RunSnapshot、StageSnapshot、ResultSummarySnapshot；状态使用字符串；CreateRun 输入使用 Application CreateRunCommand。
+- Storage：CreateRunAtomic、FindIdempotentRun、GetRun 的对外 Repository 结果由 Storage Adapter 内部从 Domain 映射为 Application Read Model；另保留仅供 Researchflow 内部 Scheduler、Stage Output/RunResult 领域流程使用的 DomainRunReader，不经 Bootstrap 暴露给 Server。
+- Server：Create/Get/Cancel Handler 统一将 Application 结果组装为 RunReadModel，再由 publicdto 投影 HTTP DTO；Quant Result 与 News Evidence 关联适配器改为消费 Application StageSnapshot。
+- Bootstrap：删除 Run、Stage、RunStatus、StageStatus、ResultSummary、CreateRunCommand 等 Domain alias；Server 当前不再通过 Bootstrap 消费这些 Domain 类型。
+- 测试：新增/迁移 Application Command、Read Model、Storage 映射、Get/Cancel、内部 Domain Reader 与 HTTP DTO 测试。仍需补足实际 Handler Create/Get/Cancel JSON 与 Schema/Golden 的字节级等价性验证，并检查错误行为。
+- CI：本轮多次 CI 已暴露并修复接口迁移导致的调用方、测试和格式问题；当前最新代码 SHA 的 Required checks、Go test suite、Integration CI 尚未全部取得最终结论，状态不得标记为已验证。
+- ARCH-003/006 仍为实施中；AUDIT-002 继续进行；ARCH-001/002/004/005 保持开放。
