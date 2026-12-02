@@ -44,6 +44,7 @@ type StageOutputExpectation struct {
 	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
+	ExpectedStageRef        string
 	ExpectedOutputRef       string
 	ExpectedQualityRef      string
 	PayloadValidator        func(json.RawMessage) error
@@ -114,7 +115,7 @@ func (contract ResultOutputContract) expectation(stage RunStageSnapshot) StageOu
 		StageCode: contract.StageCode, OutputType: contract.OutputType,
 		SchemaVersion: contract.SchemaVersion, PayloadSchemaRef: contract.PayloadSchemaRef,
 		QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
-		ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
+		ExpectedStageRef: stage.Ref, ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
 		PayloadValidator: contract.PayloadValidator, QualitySummaryValidator: contract.QualitySummaryValidator,
 	}
 }

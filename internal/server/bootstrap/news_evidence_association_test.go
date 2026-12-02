@@ -268,7 +268,7 @@ func TestNewsEvidenceAssociationRejectsInvalidArguments(t *testing.T) {
 
 func TestNewsEvidenceStageAssociationSpecsAreClosedAndComplete(t *testing.T) {
 	if len(newsEvidenceStageAssociationSpecs()) != 1 {
-		t.Fatalf("spec table has %d entries, want exactly the registered News Evidence Stage", len(newsEvidenceStageAssociationSpecs))
+		t.Fatalf("spec table has %d entries, want exactly the registered News Evidence Stage", len(newsEvidenceStageAssociationSpecs()))
 	}
 	spec, supported := newsEvidenceStageAssociationSpecFor(newsstage.CollectFeedsStageCode)
 	if !supported {

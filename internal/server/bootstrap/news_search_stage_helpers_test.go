@@ -9,6 +9,7 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStageOutputRegistryVersion
@@ -72,4 +73,18 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 func newNewsStageOutputRegistry(version string, includeFeed bool) (*researchflowbootstrap.Registry, error) {
 	descriptor := newsmodulebootstrap.NewsStageOutputDescriptor(version, includeFeed)
 	return researchflowbootstrap.BuildStageOutputRegistry(descriptor)
+}
+
+func newsSearchProviderCodesFromCapabilities(capabilities *newsmodulebootstrap.ResearchflowCapabilities) ([]string, error) {
+	if capabilities == nil {
+		return nil, fmt.Errorf("News Researchflow capabilities are not configured")
+	}
+	declaration := capabilities.Declaration()
+	for _, inventory := range declaration.ResourceInventories {
+		if inventory.PolicyRef == stageport.NewsSearchConfiguredProvidersRef &&
+			inventory.Kind == stageport.ResourceInventoryProviderCodes {
+			return append([]string(nil), inventory.Values...), nil
+		}
+	}
+	return nil, fmt.Errorf("News Search Provider inventory is not declared")
 }

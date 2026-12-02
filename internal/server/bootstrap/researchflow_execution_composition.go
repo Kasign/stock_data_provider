@@ -33,6 +33,8 @@ type researchflowComposition struct {
 	quantResultsForRun quantResultsForRunUseCase
 	runRepository     researchflowbootstrap.PersistenceStore
 	templateRegistry  researchflowbootstrap.TemplatePublisher
+	parameterSchemas researchflowbootstrap.ParameterSchemaValidator
+	applicability    researchflowbootstrap.ApplicabilityEvaluator
 	workflowTemplates []researchflowbootstrap.WorkflowTemplate
 	resourcePolicies  researchflowbootstrap.ResourcePolicyResolver
 	outputRegistries  researchflowbootstrap.StageOutputRegistryResolver
@@ -214,6 +216,7 @@ func newResearchflowComposition(
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, templateRegistry: templateRegistry,
 		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
+		parameterSchemas: workflowSet.ParameterSchemas, applicability: workflowSet.Applicability,
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,

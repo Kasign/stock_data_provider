@@ -17,6 +17,8 @@ import (
 type ModuleWorkflowSet struct {
 	Templates        []template.WorkflowTemplate
 	OutputRegistries application.StageOutputRegistryResolver
+	ParameterSchemas template.ParameterSchemaValidator
+	Applicability    template.ApplicabilityEvaluator
 }
 
 // BuildModuleWorkflowSet constructs the complete News/Quant workflow template
@@ -197,6 +199,8 @@ func BuildModuleWorkflowSet(
 	return &ModuleWorkflowSet{
 		Templates: append([]template.WorkflowTemplate(nil), templates...),
 		OutputRegistries: registrySet,
+		ParameterSchemas: schemas,
+		Applicability: applicability,
 	}, nil
 }
 

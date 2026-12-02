@@ -153,7 +153,7 @@ func TestGetStageOutputForRunStageRejectsUnfinishedOrUnlinkedStage(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
 			mutate(&aggregate)
-			reader, _, _, err := newStageOutputReadService(aggregate, attempt, payload, quality)
+			reader, outputs, _, err := newStageOutputReadService(aggregate, attempt, payload, quality)
 			if err != nil {
 				t.Fatal(err)
 			}

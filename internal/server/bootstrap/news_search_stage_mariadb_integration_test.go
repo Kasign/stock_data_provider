@@ -424,7 +424,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	runtimeComponent, err := newResearchflowRuntimeComponent(
 		ctx,
 		&researchflowComposition{
-			newsStage: composition, runRepository: repository,
+			runRepository: repository,
 			clock: runtimeClock, ids: ids,
 			stageExecutor: composition.executor, outputRegistries: outputRegistries,
 		},

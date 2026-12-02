@@ -136,7 +136,7 @@ func (verifier newsEvidenceAssociationVerifier) matchSupportedStages(
 		observed[stage.Code] = stage
 	}
 	matched := false
-	for _, spec := range newsEvidenceStageAssociationSpecs {
+	for _, spec := range newsEvidenceStageAssociationSpecs() {
 		stage, present := observed[spec.StageCode]
 		if !present {
 			continue

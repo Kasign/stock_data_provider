@@ -35,8 +35,8 @@ func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runR
 	for _, stage := range aggregate.Stages {
 		stages = append(stages, quantcontract.RunStageSnapshot{
 			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
-			OutputRef: cloneResearchflowString(stage.OutputRef),
-			QualitySummaryRef: cloneResearchflowString(stage.QualitySummaryRef),
+			OutputRef: cloneQuantAssociationRef(stage.OutputRef),
+			QualitySummaryRef: cloneQuantAssociationRef(stage.QualitySummaryRef),
 		})
 	}
 	return quantcontract.RunStageSet{RunRef: aggregate.Run.Ref, Stages: stages}, nil

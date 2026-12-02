@@ -54,6 +54,7 @@ type (
 	Registry                    = stageoutput.Registry
 	StageOutputRegistry         = stageoutput.Registry
 	ParameterSchemaStore        = parameterschema.Validator
+	ParameterSchemaValidator    = template.ParameterSchemaValidator
 	ResourcePolicyStore         = resourcepolicy.Registry
 	WorkflowTemplate            = template.WorkflowTemplate
 	ApplicabilityEvaluator      = template.ApplicabilityEvaluator
