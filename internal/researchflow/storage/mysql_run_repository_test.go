@@ -509,10 +509,14 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRunAtomic: %v", err)
 	}
-	queued := created.Run
+	createdDomain, err := repository.GetRunDomain(ctx, runRef)
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
+	queued := createdDomain.Run
 	queued.Version++
 	queued.Status = domain.RunQueued
-	if updated, err := repository.CompareAndSwapRun(ctx, created.Run.Version, queued); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapRun(ctx, createdDomain.Run.Version, queued); err != nil || !updated {
 		t.Fatalf("queue Run updated=%v err=%v", updated, err)
 	}
 	running := queued
@@ -521,10 +525,14 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if updated, err := repository.CompareAndSwapRun(ctx, queued.Version, running); err != nil || !updated {
 		t.Fatalf("start Run updated=%v err=%v", updated, err)
 	}
-	stage := created.Stages[0]
+	stage, err := repository.GetStage(ctx, stageRef)
+	if err != nil {
+		t.Fatalf("GetStage: %v", err)
+	}
+	expectedStageVersion := stage.Version
 	stage.Version++
 	stage.Status = domain.StageReady
-	if updated, err := repository.CompareAndSwapStage(ctx, created.Stages[0].Version, stage); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapStage(ctx, expectedStageVersion, stage); err != nil || !updated {
 		t.Fatalf("ready Stage updated=%v err=%v", updated, err)
 	}
 
@@ -541,7 +549,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		t.Fatalf("LoadStageExecutionSnapshot: %v", err)
 	}
 	if snapshot.AuthenticatedCallerRef != "researchflow-worker-integration-test" ||
-		snapshot.Run.RunRef != runRef || snapshot.Run.Status != string(domain.RunRunning) ||
+		snapshot.Run.Ref != runRef || snapshot.Run.Status != domain.RunRunning ||
 		snapshot.Stage.Ref != stageRef || snapshot.Stage.Status != domain.StageRunning ||
 		snapshot.Stage.AttemptNo != attempt.Number ||
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
