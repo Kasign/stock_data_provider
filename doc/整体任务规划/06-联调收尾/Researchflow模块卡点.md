@@ -56,7 +56,7 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 
 - ResourcePolicy Registry/Resolver 现由 Researchflow Bootstrap 基于模块 ResourceInventory 统一构建，Server 手工 inventory map 与 Resolver 实现已移除。
 - News/Quant Stage Output Association 的领域解码分别迁回 News/Quant Bootstrap；Researchflow 仍负责 Output 持久化、校验和读取 Port，Server 负责 Run 关联编排与 Owner 授权顺序。
-- 模板集合的统一构建/发布仍未迁移，PersistenceStore 复合接口和 StageOutputReader 具体类型返回仍待治理；不能据此关闭 ARCH-001/004 或 ARCH-003。
+- 模板集合已由 Researchflow Bootstrap 统一构建/发布；PersistenceStore 仅作为内部私有组合接口，Root 通过窄能力视图访问；StageOutputReader 返回 StageOutputAssociationReader Port。ARCH-001/004/003 仍按各自证据单独审查，不因这几项完成而关闭。
 
 ### 2026-12-01 ModuleWorkflowSet 统一模板装配
 
@@ -64,13 +64,13 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 模板 Schema/Applicability preflight、Feed 启用条件、Quant 单 Stage Registry 绑定及 Quant Research 合并 Registry 版本归 Researchflow Bootstrap；Server 不再逐 Stage 装配。
 - `BuildModuleResourcePolicies` 与 `BuildModuleWorkflowSet` 由同一组模块声明驱动，避免资源 inventory 和模板启用条件两套清单漂移。
 - 新增测试覆盖七份模板、Registry 版本集合和未配置 Feed/Quant 的省略行为；未运行 Go 验证。
-- PersistenceStore 复合接口、StageOutputReader 返回内部 Use Case 具体类型、公开 API alias 面、完整报告 Projector 仍是独立待办。
+- Persistence Facade 与 StageOutputReader 类型泄漏已复审修正；公开 API alias 面、完整报告 Projector 仍是独立待办。
 
 ### 2026-12-01 Persistence 与 Public DTO 边界调整
 
 - 新增 `application.StageOutputAssociationReader` 读取 Port，Bootstrap `Persistence.StageOutputReader()` 返回 Port，不再泄漏 `*GetStageOutputForRunStage` 具体 Application Use Case。
 - `publicdto` 新增 Run Aggregate 投影和 CreateRunRequest 输入 DTO；Server HTTP 不再自建 Run/Stage/ResultSummary DTO 或直接反序列化 Domain command。
-- `PersistenceStore` 仍组合 RuntimeStore、Run Repository、授权、Attempt、Outbox 等多个 Port；是否拆分需按 Server/Worker 的实际消费者矩阵审查，当前未贸然增加更多包装接口。
+- `persistenceStore` 是 Researchflow Bootstrap 内部私有组合接口；Root 通过 Persistence 独立访问器获得各消费者能力视图，无需按单方法拆分。
 - 完整 Report Projector、Research Context、LLM 真实消费者、Notification Worker、完整 E2E 仍未完成。
 
 ### 2026-12-01 Stage Output 关联读取 Port 加强
@@ -86,14 +86,14 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Researchflow `OwnerStore` 保持最小授权存储视图，不包含底层 `GetStageOutputResource`；`Persistence.StageOutputReader()` 继续返回经 Run/Stage/Attempt/Output 引用验证的 `StageOutputAssociationReader`。
 - Server 集成测试需要断言原始不可变资源元数据时，改为在测试中独立构造 Researchflow Storage Reader；该测试辅助不进入生产 Composition，也不扩大 OwnerStore。
 - `BuildModuleWorkflowSet`、`BuildModuleOutputRegistries`、`BuildModuleResourcePolicies` 已存在于 Researchflow Bootstrap，Server Execution Composition 已消费统一集合。旧文档中“模板集合仍未迁入”的记录已过时。
-- Persistence 复合接口最小化、完整报告 Projector、Worker 并发/恢复审计和完整生产 E2E 仍未完成。
+- Persistence Facade 窄能力视图复审已完成；完整报告 Projector、Worker 并发/恢复审计和完整生产 E2E 仍未完成。
 
 
 ## 2026-12-02 Runtime 与 Persistence 读取边界复审
 
 - OwnerStore 不包含底层 Stage Output Resource Reader；Production Association 继续走 `StageOutputAssociationReader`，集成测试原始资源检查由独立测试 Storage Reader 完成。
 - Worker Runtime 不要求 OwnerStore 或 NewsCapabilities；仅要求 RuntimeStore、Clock、IDs、Executor、Output Registry 与容量。Server 测试现以仅提供 RuntimeStore 的组合验证此边界。
-- `BuildModuleResourcePolicies`、`BuildModuleOutputRegistries`、`BuildModuleWorkflowSet` 已由 Server 生产组合消费；模板集合迁移不再列为未实现。Persistence Store Facade 最小化、完整报告 Projector、Research Context、LLM/Notification 生产调用与完整 E2E 仍未完成。
+- `BuildModuleResourcePolicies`、`BuildModuleOutputRegistries`、`BuildModuleWorkflowSet` 已由 Server 生产组合消费；模板集合迁移不再列为未实现。Persistence Store Facade 已复审通过；完整报告 Projector、Research Context、LLM/Notification 生产调用与完整 E2E 仍未完成。
 
 
 ### 2026-12-02 Researchflow 测试职责复核结果

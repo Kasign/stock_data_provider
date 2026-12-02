@@ -1198,7 +1198,7 @@
 - 中间 SHA 曾因迁移测试的 gofmt 格式失败；已按 CI diff 修正 Schema 测试格式、Server 测试多余空行及 WorkflowSet 测试结构字段对齐。上述中间 SHA 的失败不能视为最新 HEAD 的最终结论。
 - 最新 HEAD `2175b18` 的 Required checks、Go test suite、Integration CI 已重新触发，尚未取得最终结果；不得提前标记通过。
 - 当前累计迁移 34 项测试函数：31 项 News/Quant Stage 行为测试，3 项 Quant 参数 Schema/Applicability 契约测试。新增的 WorkflowSet 模板契约测试归 Researchflow Bootstrap。
-- ARCH-001/002/004/005 仍保持开放。下一步继续迁移 Server 残留模板/Registry 测试，审查 `researchflow_template_prerequisites.go`、Quant 模板辅助层和 Persistence Facade 的真实生产引用，再执行最终全仓验收。
+- ARCH-001/002/004/005 仍保持开放。News/Quant/Quant Research 模板测试归属迁移、旧模板前置别名清理和 Persistence Facade 复审已完成；下一步继续剩余架构问题复审，再执行最终全仓验收。
 
 
 ### 2026-12-02 quant.research 参数契约测试迁移续记
@@ -1215,7 +1215,7 @@
 
 - 本轮代码审查基线：`1e7b5b710591da48e2193a78d4e0cabea56f1f64`；工作分支仍为 `repair_all`。
 - `249d615` 的 Required Checks、Go test suite、Integration CI 共 13 项均已通过；本轮后续代码提交的 CI 正在运行，不能沿用旧 SHA 的通过结果作为本轮验收。
-- **11 个模板规则测试函数完成归属迁移**：News Search 3 项、News Feed 2 项、Quant SMA20/Factor/Trend/Risk 各 1 项、Quant Research 2 项。迁入 Researchflow Bootstrap 后保留独立失败定位，并增加 WorkflowSet 级跨模板契约测试。
+- **累计完成 49 项测试函数迁移**（此前 38 项 + 本轮 11 项模板规则测试）：News Search 3 项、News Feed 2 项、Quant SMA20/Factor/Trend/Risk 各 1 项、Quant Research 2 项。迁入 Researchflow Bootstrap 后保留独立失败定位，并增加 WorkflowSet 级跨模板契约测试。
 - Server 删除旧模板前置别名文件、News 模板测试辅助文件、Quant 模板转发函数/常量和 Quant Research 模板测试辅助文件。Tavily、MariaDB/Redis 等真实 Root 集成测试改为使用 Researchflow Bootstrap 的公开模板身份常量。
 - 已扫描 Server Bootstrap 的 33 个生产 Go 文件和 52 个测试 Go 文件；旧模板前置别名无剩余引用。Server 继续保留 Root 能力装配、Dispatcher 路由、跨模块授权/关联及真实集成测试。
 - **Persistence Facade 复审结论：当前边界合格，无需继续机械拆分。** Researchflow Bootstrap 内部的 `persistenceStore` 是私有组合接口；对 Root 暴露的 `Persistence` 通过独立方法返回 `RuntimeStore`、`OwnerStore`、`OutboxStore`、`TemplatePublisher`、`DatabaseClock` 和 `StageOutputAssociationReader`。Server Composition 将这些能力分别保存为窄类型；底层仍复用同一个 MySQLRunRepository，不复制 SQL/事务逻辑。AttemptReader 仅作为 Stage Output Reader 的内部组装依赖，不通过 Root Facade 暴露。
