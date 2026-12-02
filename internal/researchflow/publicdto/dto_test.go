@@ -375,7 +375,7 @@ func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
 		TemplateRef: "daily", TemplateVersion: "1.0.0",
 		Parameters: json.RawMessage(`{}`),
 	}
-	command := request.ToDomainCommand()
+	command := request.ToApplicationCommand()
 	if command.InputSnapshotRefs != nil {
 		t.Fatalf("missing input_snapshot_refs must remain nil, got %#v", command.InputSnapshotRefs)
 	}
@@ -439,7 +439,7 @@ func TestCreateRunRequestMapsToIsolatedDomainCommand(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	command := decoded.ToDomainCommand()
+	command := decoded.ToApplicationCommand()
 	decoded.InputSnapshotRefs[0] = "mutated"
 	decoded.Parameters[0] = ' '
 	if command.InputSnapshotRefs[0] != "snapshot_1" ||
