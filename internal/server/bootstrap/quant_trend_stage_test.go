@@ -18,17 +18,17 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-const (
+var (
 	quantTrendTestResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
 	quantTrendTestSnapshotRef = "data_snapshot:sha256:" + strings.Repeat("e", 64)
 )
 
 type quantTrendStageAdapterStub struct {
 	request quantstage.TrendRequest
-	output quantstage.TrendOutput
+	output  quantstage.TrendOutput
 	quality quantstage.TrendQualitySummary
-	err error
-	calls int
+	err     error
+	calls   int
 }
 
 func (stub *quantTrendStageAdapterStub) Execute(_ context.Context, request quantstage.TrendRequest) (quantstage.TrendOutput, quantstage.TrendQualitySummary, error) {
