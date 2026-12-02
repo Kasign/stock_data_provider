@@ -135,11 +135,11 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Templates) != 7 {
-		t.Fatalf("workflow template count = %d, want 7", len(set.Templates))
+	if len(set.templates) != 7 {
+		t.Fatalf("workflow template count = %d, want 7", len(set.templates))
 	}
-	refs := make(map[string]bool, len(set.Templates))
-	for _, value := range set.Templates {
+	refs := make(map[string]bool, len(set.templates))
+	for _, value := range set.templates {
 		refs[value.Ref] = true
 	}
 	for _, ref := range []string{
@@ -153,7 +153,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		}
 	}
 	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "1.9.0", QuantResearchCombinedOutputRegistryVersion} {
-		if _, err := set.OutputRegistries.Resolve(version); err != nil {
+		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
 	}
@@ -169,8 +169,8 @@ func TestBuildModuleWorkflowSetOmitsUnconfiguredFeedAndQuant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Templates) != 1 || set.Templates[0].Ref != NewsSearchWorkflowTemplateRef {
-		t.Fatalf("workflow templates = %+v, want only News Search", set.Templates)
+	if len(set.templates) != 1 || set.templates[0].Ref != NewsSearchWorkflowTemplateRef {
+		t.Fatalf("workflow templates = %+v, want only News Search", set.templates)
 	}
 }
 
@@ -190,8 +190,8 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	templates := make(map[string]template.WorkflowTemplate, len(set.Templates))
-	for _, value := range set.Templates {
+	templates := make(map[string]template.WorkflowTemplate, len(set.templates))
+	for _, value := range set.templates {
 		templates[value.Ref] = value
 	}
 	want := []struct {
@@ -276,8 +276,8 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byRef := make(map[string]template.WorkflowTemplate, len(set.Templates))
-	for _, value := range set.Templates {
+	byRef := make(map[string]template.WorkflowTemplate, len(set.templates))
+	for _, value := range set.templates {
 		byRef[value.Ref] = value
 	}
 
@@ -720,7 +720,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 		t.Fatal(err)
 	}
 	for _, version := range []string{"1.1.0", "1.3.0", "1.4.0", "1.9.0", QuantResearchCombinedOutputRegistryVersion} {
-		registry, resolveErr := set.OutputRegistries.Resolve(version)
+		registry, resolveErr := set.outputRegistries.Resolve(version)
 		if resolveErr != nil {
 			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
 		}
@@ -741,9 +741,9 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		t.Fatal(err)
 	}
 	var value *template.WorkflowTemplate
-	for index := range set.Templates {
-		if set.Templates[index].Ref == QuantResearchWorkflowTemplateRef {
-			value = &set.Templates[index]
+	for index := range set.templates {
+		if set.templates[index].Ref == QuantResearchWorkflowTemplateRef {
+			value = &set.templates[index]
 			break
 		}
 	}

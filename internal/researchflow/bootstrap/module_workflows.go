@@ -15,10 +15,35 @@ import (
 // ModuleWorkflowSet is the complete Researchflow-owned publication set derived
 // from business-module capability declarations.
 type ModuleWorkflowSet struct {
-	Templates        []template.WorkflowTemplate
-	OutputRegistries application.StageOutputRegistryResolver
-	ParameterSchemas template.ParameterSchemaValidator
-	Applicability    template.ApplicabilityEvaluator
+	templates        []template.WorkflowTemplate
+	outputRegistries application.StageOutputRegistryResolver
+	parameterSchemas template.ParameterSchemaValidator
+	applicability    template.ApplicabilityEvaluator
+}
+
+// OutputRegistries exposes only the Researchflow Application resolver required by Runtime.
+func (s *ModuleWorkflowSet) OutputRegistries() application.StageOutputRegistryResolver {
+	if s == nil {
+		return nil
+	}
+	return s.outputRegistries
+}
+
+// Publish publishes the module-owned templates through the Researchflow-owned publisher.
+// The concrete WorkflowTemplate type remains private to Researchflow Bootstrap.
+func (s *ModuleWorkflowSet) Publish(ctx context.Context, publisher TemplatePublisher) error {
+	if s == nil || ctx == nil || publisher == nil || len(s.templates) == 0 {
+		return errors.New("Researchflow module workflow set is unavailable for publication")
+	}
+	for _, workflowTemplate := range s.templates {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := publisher.Publish(ctx, workflowTemplate); err != nil {
+			return fmt.Errorf("publish Researchflow workflow template %q: %w", workflowTemplate.Ref, err)
+		}
+	}
+	return nil
 }
 
 // BuildModuleWorkflowSet constructs the complete News/Quant workflow template
@@ -201,10 +226,10 @@ func BuildModuleWorkflowSet(
 		return nil, errors.New("module capability declarations produced no workflow templates")
 	}
 	return &ModuleWorkflowSet{
-		Templates:        append([]template.WorkflowTemplate(nil), templates...),
-		OutputRegistries: registrySet,
-		ParameterSchemas: schemas,
-		Applicability:    applicability,
+		templates:        append([]template.WorkflowTemplate(nil), templates...),
+		outputRegistries: registrySet,
+		parameterSchemas: schemas,
+		applicability:    applicability,
 	}, nil
 }
 

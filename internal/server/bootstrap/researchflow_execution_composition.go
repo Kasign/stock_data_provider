@@ -34,9 +34,7 @@ type researchflowComposition struct {
 	runtimeStore       researchflowbootstrap.RuntimeStore
 	outboxStore        researchflowbootstrap.OutboxStore
 	templateRegistry   researchflowbootstrap.TemplatePublisher
-	parameterSchemas   researchflowbootstrap.ParameterSchemaValidator
-	applicability      researchflowbootstrap.ApplicabilityEvaluator
-	workflowTemplates  []researchflowbootstrap.WorkflowTemplate
+	workflowSet       *researchflowbootstrap.ModuleWorkflowSet
 	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
 	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
 	stageExecutor      researchflowbootstrap.StageExecutor
@@ -142,8 +140,7 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
 	}
-	workflowTemplates := workflowSet.Templates
-	outputRegistries := workflowSet.OutputRegistries
+	outputRegistries := workflowSet.OutputRegistries()
 	policyResolver := modulePolicies.Resolver()
 
 	stageExecutor, err := researchflowbootstrap.BuildModuleStageExecutorDispatcher(declarations...)
@@ -225,9 +222,8 @@ func newResearchflowComposition(
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
-		templateRegistry:  templateRegistry,
-		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
-		parameterSchemas: workflowSet.ParameterSchemas, applicability: workflowSet.Applicability,
+		templateRegistry: templateRegistry, workflowSet: workflowSet,
+		resourcePolicies: policyResolver,
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,
 		clock: clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
@@ -267,16 +263,11 @@ func (composition *researchflowComposition) readNewsEvidenceForRun(
 // publishWorkflowTemplate publishes each preflighted immutable definition.
 // Existing identical versions are idempotent; conflicting content aborts Server startup.
 func (c *researchflowComposition) publishWorkflowTemplate(ctx context.Context) error {
-	if c == nil || c.templateRegistry == nil || len(c.workflowTemplates) == 0 {
+	if c == nil || c.templateRegistry == nil || c.workflowSet == nil {
 		return errors.New("Researchflow workflow template registry is not configured")
 	}
 	if ctx == nil {
 		return errors.New("Researchflow workflow template publication context is required")
 	}
-	for _, workflowTemplate := range c.workflowTemplates {
-		if err := c.templateRegistry.Publish(ctx, workflowTemplate); err != nil {
-			return fmt.Errorf("publish Researchflow workflow template %s@%s: %w", workflowTemplate.Ref, workflowTemplate.Version, err)
-		}
-	}
-	return nil
+	return c.workflowSet.Publish(ctx, c.templateRegistry)
 }

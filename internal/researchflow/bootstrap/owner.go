@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // OwnerServicesDependencies are the trusted Root inputs required to assemble
@@ -17,9 +16,7 @@ type OwnerServicesDependencies struct {
 	RunDeadline      time.Duration
 	IDs              application.IDGenerator
 	Templates        application.TemplateRegistry
-	ParameterSchemas template.ParameterSchemaValidator
-	Applicability    template.ApplicabilityEvaluator
-	Gates            template.HardRiskGateRegistry
+	WorkflowSet     *ModuleWorkflowSet
 	ResourcePolicies application.ResourcePolicyResolver
 	Store            OwnerStore
 }
@@ -32,14 +29,15 @@ type OwnerServices struct {
 
 func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, error) {
 	if dependencies.Identity == nil || dependencies.Clock == nil || dependencies.RunDeadline <= 0 ||
-		dependencies.IDs == nil || dependencies.Templates == nil || dependencies.ParameterSchemas == nil ||
-		dependencies.Applicability == nil || dependencies.ResourcePolicies == nil || dependencies.Store == nil {
+		dependencies.IDs == nil || dependencies.Templates == nil || dependencies.WorkflowSet == nil ||
+		dependencies.WorkflowSet.parameterSchemas == nil || dependencies.WorkflowSet.applicability == nil ||
+		dependencies.ResourcePolicies == nil || dependencies.Store == nil {
 		return nil, errors.New("Researchflow Owner services require complete trusted dependencies")
 	}
 	createRun, err := application.NewCreateRunService(
 		dependencies.Identity, dependencies.Clock, dependencies.RunDeadline,
-		dependencies.IDs, dependencies.Templates, dependencies.ParameterSchemas,
-		dependencies.Applicability, dependencies.Gates, dependencies.ResourcePolicies, dependencies.Store,
+		dependencies.IDs, dependencies.Templates, dependencies.WorkflowSet.parameterSchemas,
+		dependencies.WorkflowSet.applicability, nil, dependencies.ResourcePolicies, dependencies.Store,
 	)
 	if err != nil {
 		return nil, err

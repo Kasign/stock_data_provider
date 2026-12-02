@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // 跨模块消费的端口类型别名。
@@ -47,9 +46,6 @@ type (
 	CreateRunResult = application.CreateRunResult
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
-	ParameterSchemaValidator    = template.ParameterSchemaValidator
-	WorkflowTemplate            = template.WorkflowTemplate
-	ApplicabilityEvaluator      = template.ApplicabilityEvaluator
 	StageOutputRegistryResolver = application.StageOutputRegistryResolver
 )
 

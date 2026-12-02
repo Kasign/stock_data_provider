@@ -454,7 +454,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 			// Worker Runtime needs RuntimeStore, not the authenticated OwnerStore.
 			runtimeStore: repository,
 			clock:        runtimeClock, ids: ids,
-			stageExecutor: stageExecutor, outputRegistries: workflowSet.OutputRegistries,
+			stageExecutor: stageExecutor, outputRegistries: workflowSet.OutputRegistries(),
 		},
 		serverconfig.ResearchflowCapacity{
 			Configured: true, MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,
