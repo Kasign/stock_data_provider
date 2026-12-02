@@ -52,12 +52,12 @@ func (r stageOutputAssociationReader) Read(
 	resource, err := r.next.Read(ctx, runRef, application.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
 		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.SchemaRef,
-		QualitySummarySchemaRef: expectation.QualitySummarySchemaRef,
-		ExpectedStageRef: expectation.ExpectedStageRef,
-		ExpectedOutputRef: expectation.ExpectedOutputRef,
+		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
+		ExpectedStageRef:          expectation.ExpectedStageRef,
+		ExpectedOutputRef:         expectation.ExpectedOutputRef,
 		ExpectedQualitySummaryRef: expectation.ExpectedQualitySummaryRef,
-		PayloadValidator: expectation.PayloadValidator,
-		QualitySummaryValidator: expectation.QualitySummaryValidator,
+		PayloadValidator:          expectation.PayloadValidator,
+		QualitySummaryValidator:   expectation.QualitySummaryValidator,
 	})
 	if err != nil {
 		return StageOutputResource{}, err

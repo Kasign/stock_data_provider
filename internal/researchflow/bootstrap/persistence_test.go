@@ -38,9 +38,9 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 }
 
 type recordingStageOutputAssociationReader struct {
-	runRef string
+	runRef      string
 	expectation application.StageOutputExpectation
-	resource application.StageOutputResource
+	resource    application.StageOutputResource
 }
 
 func (r *recordingStageOutputAssociationReader) Read(_ context.Context, runRef string, expectation application.StageOutputExpectation) (application.StageOutputResource, error) {
@@ -62,8 +62,8 @@ func TestStageOutputReaderExposesStableDTOAndPinsExpectedReferences(t *testing.T
 		SchemaRef: "schema://factor", QualitySummarySchemaRef: "schema://quality",
 		ExpectedStageRef: "stage_001", ExpectedOutputRef: "output_001",
 		ExpectedQualitySummaryRef: "quality_001",
-		PayloadValidator: func(json.RawMessage) error { return nil },
-		QualitySummaryValidator: func(json.RawMessage) error { return nil },
+		PayloadValidator:          func(json.RawMessage) error { return nil },
+		QualitySummaryValidator:   func(json.RawMessage) error { return nil },
 	}
 	resource, err := reader.Read(context.Background(), "run_001", expectation)
 	if err != nil {

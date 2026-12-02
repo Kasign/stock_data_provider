@@ -38,6 +38,7 @@ import (
 	runtime "example.com/stock-analysis-flow/internal/server/runtime"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
+
 // Run loads process configuration, assembles the currently supported runtime,
 // and serves until the parent context is canceled or the HTTP server exits.
 func Run(ctx context.Context) (runErr error) {

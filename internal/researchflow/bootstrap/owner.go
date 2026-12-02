@@ -12,12 +12,12 @@ import (
 // Researchflow's authenticated Run use cases. The concrete Application Services
 // remain owned by Researchflow Bootstrap.
 type OwnerServicesDependencies struct {
-	Identity         RequestIdentity
-	Clock            DatabaseClock
-	RunDeadline      time.Duration
-	IDs              IDGenerator
-	WorkflowSet      *ModuleWorkflowSet
-	Persistence      *Persistence
+	Identity    RequestIdentity
+	Clock       DatabaseClock
+	RunDeadline time.Duration
+	IDs         IDGenerator
+	WorkflowSet *ModuleWorkflowSet
+	Persistence *Persistence
 }
 
 type CreateRunUseCase interface {

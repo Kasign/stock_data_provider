@@ -14,7 +14,6 @@ type (
 	RunReadModel     = application.RunReadModel
 	RunSnapshot      = application.RunSnapshot
 	StageSnapshot    = application.StageSnapshot
-
 )
 
 // 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
@@ -29,4 +28,3 @@ var (
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
 	ErrInvalidCommand             = application.ErrInvalidCommand
 )
-
