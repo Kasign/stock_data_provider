@@ -26,7 +26,7 @@ func TestNewEventReceiverRequiresSchemaFilesystem(t *testing.T) {
 }
 
 func TestNewEventReceiverRequiresClock(t *testing.T) {
-	if _, err := NewEventReceiver(&sql.DB{}, fstest.MapFS{}, schema.ResourceLimits{}, nil); err == nil {
+	if _, err := NewEventReceiver(&sql.DB{}, fstest.MapFS{}, schema.ResourceLimits{}, nil, nil); err == nil {
 		t.Fatal("Notification EventReceiver accepted a nil clock")
 	}
 }
