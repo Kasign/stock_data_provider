@@ -11,12 +11,13 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 
+	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 func TestRunDTOUsesPublicNamesAndExplicitNulls(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	got := RunFromDomain(domain.Run{Ref: "run_1", SchemaVersion: "1.0.0", Status: domain.RunCreated, SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1", CreatedAt: now})
+	got := RunFromApplication(application.RunSnapshot{RunRef: "run_1", SchemaVersion: "1.0.0", Status: string(domain.RunCreated), SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1", CreatedAt: now})
 	raw, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,7 @@ func TestRunDTOUsesPublicNamesAndExplicitNulls(t *testing.T) {
 }
 
 func TestStageAndAttemptDTOUseStablePublicFieldNames(t *testing.T) {
-	stage := StageFromDomain(domain.Stage{Ref: "stage_1", RunRef: "run_1", Code: "quote", Status: domain.StageReady}, "1.0.0")
+	stage := StageFromApplication(application.StageSnapshot{StageRef: "stage_1", RunRef: "run_1", StageCode: "quote", Status: string(domain.StageReady)})
 	attempt := AttemptFromDomain(domain.Attempt{Ref: "attempt_1", StageRef: "stage_1", Number: 1, Status: domain.AttemptRunning}, "1.0.0")
 	sraw, _ := json.Marshal(stage)
 	araw, _ := json.Marshal(attempt)
@@ -115,42 +116,36 @@ func TestPublicDTOSchemaGoldens(t *testing.T) {
 }
 
 func TestRunDTOClonesNestedResultSummaryAndNormalizesCollections(t *testing.T) {
-	summary := &domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{"quote": domain.StageSucceeded}, RiskGateDecisions: map[string]string{"risk": "pass"}}
-	got := ResultSummaryFromDomain(summary)
-	if got == nil || got.StageOutcomes["quote"] != "succeeded" || got.RiskGateDecisions["risk"] != "pass" {
+	summary := applicationRunSummaryForTest()
+	got := ResultSummaryFromApplication(summary)
+	if got == nil || got.StageOutcomes["quote"] != "degraded" || got.RiskGateDecisions["risk"] != "unknown" {
 		t.Fatalf("result summary mapping lost values: %#v", got)
 	}
 	if got.ExcludedStages == nil || got.MissingStageCodes == nil || got.ReasonCodes == nil {
 		t.Fatalf("public collections must be arrays, not null: %#v", got)
 	}
 	got.StageOutcomes["quote"] = "failed"
-	if summary.StageOutcomes["quote"] != domain.StageSucceeded {
-		t.Fatal("DTO mapping must not share mutable map with domain")
+	if summary.StageOutcomes["quote"] != "degraded" {
+		t.Fatal("DTO mapping must not share mutable map with Application read model")
 	}
 }
 
-func TestDomainProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
+func TestApplicationProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	run := RunFromDomain(domain.Run{
-		Ref: "run_schema", SchemaVersion: "1.0.0", Status: domain.RunPartial, Version: 2,
+	run := RunFromApplication(application.RunSnapshot{
+		RunRef: "run_schema", SchemaVersion: "1.0.0", Status: string(domain.RunPartial), Version: 2,
 		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1.0.0",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
+		InputSnapshotRefs: []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
 		StartedAt: &now, FinishedAt: timePointer(now.Add(time.Minute)),
-		ResultSummaryRef: stringPointer("summary_1"), ResultSummary: &domain.ResultSummary{
-			StageOutcomes:  map[string]domain.StageStatus{"quote": domain.StageDegraded},
-			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{"risk"},
-			DegradedStageCodes: []string{"quote"}, BlockedStageCodes: []string{}, ReasonCodes: []string{"source_partial"},
-			Coverage: 0.5, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{},
-			ActionabilityStatus: "blocked",
-		},
+		ResultSummaryRef: stringPointer("summary_1"),
 	})
-	stage := StageFromDomain(domain.Stage{
-		Ref: "stage_schema", RunRef: "run_schema", Code: "quote", Status: domain.StageDegraded, Version: 2,
-		Required: false, Dependencies: []string{}, RetryPolicyRef: "retry_v1", AttemptNo: 1,
+	stage := StageFromApplication(application.StageSnapshot{
+		StageRef: "stage_schema", RunRef: "run_schema", StageCode: "quote", Status: string(domain.StageDegraded), Version: 2,
+		Required: false, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_v1", AttemptNo: 1,
 		QualitySummaryRef: stringPointer("quality_1"), DiagnosticRefs: []string{"diagnostic_1"},
 		ReasonCodes: []string{"source_partial"}, CreatedAt: now, StartedAt: &now, FinishedAt: timePointer(now.Add(time.Second)),
-	}, "1.0.0")
+	})
 	attempt := AttemptFromDomain(domain.Attempt{
 		Ref: "attempt_schema", StageRef: "stage_schema", Number: 1, Status: domain.AttemptFailed,
 		LeaseOwner: "worker_1", FencingToken: 1, StartedAt: now, FinishedAt: timePointer(now.Add(time.Second)),
@@ -189,13 +184,13 @@ func TestDomainProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 		}
 	}
 	assertDTO("Run", "run-1.0.0.schema.json", run)
-	assertDTO("ResultSummary", "result-summary-1.0.0.schema.json", ResultSummaryFromDomain(domainRunSummaryForTest()))
+	assertDTO("ResultSummary", "result-summary-1.0.0.schema.json", ResultSummaryFromApplication(applicationRunSummaryForTest()))
 	assertDTO("Stage", "stage-1.0.0.schema.json", stage)
-	skippedStage := StageFromDomain(domain.Stage{
-		Ref: "stage_optional", RunRef: "run_schema", Code: "optional_news", Status: domain.StageSkipped, Version: 1,
-		Required: false, Dependencies: []string{}, RetryPolicyRef: "retry_optional_v1", ReasonCodes: []string{"not_applicable"},
+	skippedStage := StageFromApplication(application.StageSnapshot{
+		StageRef: "stage_optional", RunRef: "run_schema", StageCode: "optional_news", Status: string(domain.StageSkipped), Version: 1,
+		Required: false, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_optional_v1", ReasonCodes: []string{"not_applicable"},
 		CreatedAt: now, FinishedAt: timePointer(now),
-	}, "1.0.0")
+	})
 	assertDTO("SkippedStage", "stage-1.0.0.schema.json", skippedStage)
 	assertDTO("Attempt", "attempt-1.0.0.schema.json", attempt)
 }
@@ -208,13 +203,13 @@ func TestPublicDTOTimeFieldsAreCanonicalUTC(t *testing.T) {
 	retryAt := local.Add(3 * time.Minute)
 	leaseUntil := local.Add(4 * time.Minute)
 
-	run := RunFromDomain(domain.Run{
+	run := RunFromApplication(application.RunSnapshot{
 		SystemAsOf: local, DeadlineAt: local.Add(time.Hour), CreatedAt: local,
 		StartedAt: &started, FinishedAt: &finished,
 	})
-	stage := StageFromDomain(domain.Stage{
+	stage := StageFromApplication(application.StageSnapshot{
 		RetryAt: &retryAt, CreatedAt: local, StartedAt: &started, FinishedAt: &finished,
-	}, "1.0.0")
+	})
 	attempt := AttemptFromDomain(domain.Attempt{
 		LeaseExpiresAt: &leaseUntil, StartedAt: local, FinishedAt: &finished,
 	}, "1.0.0")
@@ -255,10 +250,10 @@ func TestAttemptDTOClonesNullableTimePointers(t *testing.T) {
 
 func timePointer(v time.Time) *time.Time { return &v }
 
-func domainRunSummaryForTest() *domain.ResultSummary {
-	return &domain.ResultSummary{
-		StageOutcomes:     map[string]domain.StageStatus{"quote": domain.StageDegraded},
-		ExcludedStages:    []domain.ExcludedStage{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}},
+func applicationRunSummaryForTest() *application.ResultSummarySnapshot {
+	return &application.ResultSummarySnapshot{
+		StageOutcomes: map[string]string{"quote": "degraded"},
+		ExcludedStages: []application.ExcludedStageSnapshot{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}},
 		MissingStageCodes: []string{"risk"}, DegradedStageCodes: []string{"quote"},
 		BlockedStageCodes: []string{}, ReasonCodes: []string{"source_partial"},
 		Coverage: 0.5, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{"risk": "unknown"},
@@ -267,7 +262,7 @@ func domainRunSummaryForTest() *domain.ResultSummary {
 }
 
 func TestTerminalRunSchemaRequiresSummaryReference(t *testing.T) {
-	raw, err := json.Marshal(RunFromDomain(domain.Run{SchemaVersion: "1.0.0", Ref: "run_terminal", Status: domain.RunFailed, Version: 2}))
+	raw, err := json.Marshal(RunFromApplication(application.RunSnapshot{SchemaVersion: "1.0.0", RunRef: "run_terminal", Status: string(domain.RunFailed), Version: 2}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,34 +376,36 @@ func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
 	}
 }
 
-func TestRunAggregateFromDomainUsesPublicProjectionForEveryNestedObject(t *testing.T) {
+func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *testing.T) {
 	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
-	run := domain.Run{
-		Ref: "run_aggregate", SchemaVersion: "1.0.0", Status: domain.RunPartial,
-		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
-		TemplateVersion: "1.0.0", CreatedAt: now,
-		ResultSummary: &domain.ResultSummary{
-			StageOutcomes: map[string]domain.StageStatus{"quant.sma20": domain.StageDegraded},
-			ReasonCodes:   []string{"source_partial"}, QualityStatus: "incomplete",
+	readModel := application.RunReadModel{
+		Run: application.RunSnapshot{
+			RunRef: "run_aggregate", SchemaVersion: "1.0.0", Status: string(domain.RunPartial),
+			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
+			TemplateVersion: "1.0.0", CreatedAt: now,
+		},
+		Stages: []application.StageSnapshot{{
+			StageRef: "stage_aggregate", RunRef: "run_aggregate", StageCode: "quant.sma20",
+			Status: string(domain.StageDegraded), CreatedAt: now, DependencyStageRefs: []string{},
+			DiagnosticRefs: []string{"diagnostic_1"},
+		}},
+		ResultSummary: &application.ResultSummarySnapshot{
+			StageOutcomes: map[string]string{"quant.sma20": string(domain.StageDegraded)},
+			ReasonCodes: []string{"source_partial"}, QualityStatus: "incomplete",
 		},
 	}
-	stages := []domain.Stage{{
-		Ref: "stage_aggregate", RunRef: run.Ref, Code: "quant.sma20",
-		Status: domain.StageDegraded, CreatedAt: now, Dependencies: []string{},
-		DiagnosticRefs: []string{"diagnostic_1"},
-	}}
-	aggregate := RunAggregateFromDomain(run, stages)
-	if aggregate.SchemaVersion != RunAggregateSchemaVersion || aggregate.Run.RunRef != run.Ref ||
-		len(aggregate.Stages) != 1 || aggregate.Stages[0].StageRef != stages[0].Ref ||
+	aggregate := RunAggregateFromApplication(readModel)
+	if aggregate.SchemaVersion != RunAggregateSchemaVersion || aggregate.Run.RunRef != readModel.Run.RunRef ||
+		len(aggregate.Stages) != 1 || aggregate.Stages[0].StageRef != readModel.Stages[0].StageRef ||
 		aggregate.Stages[0].SchemaVersion != StageSchemaVersion ||
 		aggregate.ResultSummary == nil || aggregate.ResultSummary.StageOutcomes["quant.sma20"] != "degraded" {
-		t.Fatalf("RunAggregateFromDomain returned an incomplete public projection: %+v", aggregate)
+		t.Fatalf("RunAggregateFromApplication returned an incomplete public projection: %+v", aggregate)
 	}
 	aggregate.Stages[0].DiagnosticRefs[0] = "mutated"
 	aggregate.ResultSummary.StageOutcomes["quant.sma20"] = "failed"
-	if stages[0].DiagnosticRefs[0] != "diagnostic_1" ||
-		run.ResultSummary.StageOutcomes["quant.sma20"] != domain.StageDegraded {
-		t.Fatal("RunAggregate DTO shares mutable collections with Domain values")
+	if readModel.Stages[0].DiagnosticRefs[0] != "diagnostic_1" ||
+		readModel.ResultSummary.StageOutcomes["quant.sma20"] != string(domain.StageDegraded) {
+		t.Fatal("RunAggregate DTO shares mutable collections with Application values")
 	}
 	raw, err := json.Marshal(aggregate)
 	if err != nil {
