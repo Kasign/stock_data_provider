@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [marketStocks, app, watchlistItemView, browserAcceptance, screeningBrowserAcceptance] = await Promise.all([
+const [marketStocks, app, watchlistItemView, browserAcceptance, screeningBrowserAcceptance, screeningModule] = await Promise.all([
   readFile(new URL("../src/market-stocks.js", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
   readFile(new URL("./stock-research-browser.mjs", import.meta.url), "utf8"),
-  readFile(new URL("./screening-local-browser.mjs", import.meta.url), "utf8")
+  readFile(new URL("./screening-local-browser.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8")
 ]);
 
 test("全市场分页行情的行情与深度研究入口统一进入股票详情", () => {
@@ -72,9 +73,9 @@ test("板块领涨股仅展示名称；API 未提供证券代码时不得伪造�
 
 test("全市场请求刷新期间使旧筛选快照失效", () => {
   assert.match(marketStocks, /hasResult: state\.hasResult, busy: state\.busy, generation: state\.generation/);
-  assert.match(app, /!current\.busy && !snapshot\.busy/);
-  assert.match(app, /current\.generation === snapshot\.generation/);
-  assert.match(app, /全市场行情正在刷新，暂不能应用筛选条件/);
+  assert.match(screeningModule, /!current\.busy && !snapshot\.busy/);
+  assert.match(screeningModule, /current\.generation === snapshot\.generation/);
+  assert.match(screeningModule, /全市场行情正在刷新，暂不能应用筛选条件/);
   assert.match(screeningBrowserAcceptance, /holdSecondMarketStocksResponse/);
   assert.match(screeningBrowserAcceptance, /旧快照不得继续用于筛选、导出或批量加入/);
 });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule, screeningModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
@@ -30,7 +30,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8"),
   readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/views/watchlist/render.js", import.meta.url), "utf8")
+  readFile(new URL("../src/views/watchlist/render.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -1165,14 +1166,14 @@ test("screening workbench distinguishes unavailable capability from disabled and
   const end = html.indexOf('id="alerts-view"', start);
   const screeningView = html.slice(start, end);
   assert.doesNotMatch(screeningView, /600519|贵州茅台|示例候选|模拟分数/);
-  assert.match(app, /function renderScreeningCapability\(snapshot\)[\s\S]*?resolveScreeningCapability\(snapshot\)/);
-  assert.match(app, /function renderScreeningTask\(snapshot\)[\s\S]*?resolveScreeningTaskState\(snapshot\)/);
-  assert.match(app, /function renderScreeningCandidates\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "candidates"\)/);
-  assert.match(app, /function renderScreeningHistory\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "items"\)/);
-  assert.match(app, /renderScreeningCapability\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningTask\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningCandidates\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningHistory\(\{ supported: false \}\)/);
+  assert.match(screeningModule, /function renderScreeningCapability\(snapshot\)[\s\S]*?resolveScreeningCapability\(snapshot\)/);
+  assert.match(screeningModule, /function renderScreeningTask\(snapshot\)[\s\S]*?resolveScreeningTaskState\(snapshot\)/);
+  assert.match(screeningModule, /function renderScreeningCandidates\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "candidates"\)/);
+  assert.match(screeningModule, /function renderScreeningHistory\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "items"\)/);
+  assert.match(app, /screeningView\.renderScreeningCapability\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningTask\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningCandidates\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningHistory\(\{ supported: false \}\)/);
   assert.match(screeningView, /id="screening-submit" type="button" disabled/);
   assert.match(screeningView, /当前页本地筛选/);
   assert.match(screeningView, /id="screening-ma-capability-hint"/);
@@ -1183,26 +1184,26 @@ test("screening workbench distinguishes unavailable capability from disabled and
   for (const id of ["screening-condition-logic", "screening-condition-field", "screening-condition-operator", "screening-condition-value", "screening-condition-add", "screening-plan-save", "screening-plan-save-as", "screening-saved-plan-list"]) {
     assert.match(screeningView, new RegExp('id="' + id + '"'), "missing local screening control: " + id);
   }
-  assert.match(app, /function loadScreeningPlan\(id\)[\s\S]*?screeningDraftLogic = plan\.logic[\s\S]*?renderScreeningDraftConditions\(\)/);
-  assert.match(app, /saveCurrentScreeningPlan\(true\)/);
-  assert.match(app, /createScreeningCondition\(\$\("#screening-condition-field"\)/);
+  assert.match(screeningModule, /function loadScreeningPlan\(id\)[\s\S]*?screeningDraftLogic = plan\.logic[\s\S]*?renderScreeningDraftConditions\(\)/);
+  assert.match(screeningModule, /saveCurrentScreeningPlan\(true\)/);
+  assert.match(screeningModule, /createScreeningCondition\(\$\("#screening-condition-field"\)/);
   assert.match(app, /researchNotes\.createFromReport\(item\)/);
   assert.match(app, /onCreateNote:/);
-  assert.match(app, /getCurrentPageSnapshot\(\)/);
-  assert.match(app, /evaluateScreeningConditions\(snapshot\.items, screeningDraftConditions, screeningDraftLogic, \{ expectedAdjustment: snapshot\.adjustment \}\)/);
-  assert.match(app, /不代表全市场扫描/);
+  assert.match(screeningModule, /getCurrentPageSnapshot\(\)/);
+  assert.match(screeningModule, /evaluateScreeningConditions\(snapshot\.items, screeningDraftConditions, screeningDraftLogic, \{ expectedAdjustment: snapshot\.adjustment \}\)/);
+  assert.match(screeningModule, /不代表全市场扫描/);
   assert.doesNotMatch(app, /screening.*localStorage/i);
 });
 
 
 test("当前页选股结果 DOM adapter 只构建行节点，分页快照与选择状态仍由 app 协调", async () => {
   const view = await readFile(new URL("../src/screening-result-view.js", import.meta.url), "utf8");
-  assert.match(app, /renderScreeningLocalResultRowsView\(\{[\s\S]*?document, body, rows, filter, snapshot/);
-  assert.match(app, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?generation === snapshot\.generation/);
-  assert.match(app, /screeningSelectedSymbols\.clear\(\);[\s\S]*?renderScreeningLocalResultRowsView/);
-  assert.match(app, /screeningSelectedSymbols\.add\(checkbox\.value\)/);
-  assert.match(app, /buildScreeningCSV\(/);
-  assert.match(app, /addScreeningResultsToWatchlist\(/);
+  assert.match(screeningModule, /renderScreeningLocalResultRowsView\(\{[\s\S]*?document, body, rows, filter, snapshot/);
+  assert.match(screeningModule, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?generation === snapshot\.generation/);
+  assert.match(screeningModule, /screeningSelectedSymbols\.clear\(\);[\s\S]*?renderScreeningLocalResultRowsView/);
+  assert.match(screeningModule, /screeningSelectedSymbols\.add\(checkbox\.value\)/);
+  assert.match(screeningModule, /buildScreeningCSV\(/);
+  assert.match(screeningModule, /addScreeningResultsToWatchlist\(/);
   assert.match(view, /export function renderScreeningLocalResultRowsView\(/);
   assert.match(view, /screeningLocalSelectSymbol/);
   assert.match(view, /screeningLocalSymbol/);
