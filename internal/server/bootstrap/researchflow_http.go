@@ -133,7 +133,7 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
-	result, err := h.composition.createRun.CreateRunApplication(r.Context(), request.ToApplicationCommand())
+	result, err := h.composition.createRun.CreateRun(r.Context(), request.ToApplicationCommand())
 	if err != nil {
 		h.writeError(w, r, err)
 		return

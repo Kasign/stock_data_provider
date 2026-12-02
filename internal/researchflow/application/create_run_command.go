@@ -34,9 +34,8 @@ func (command CreateRunCommand) domainCommand() domain.CreateRunCommand {
 	}
 }
 
-// CreateRunApplication is the Application-owned command entry point.
-// The legacy Domain-typed method remains temporarily for internal callers
-// while repository and read-model boundaries are migrated.
-func (s *CreateRunService) CreateRunApplication(ctx context.Context, command CreateRunCommand) (CreateRunResult, error) {
-	return s.CreateRun(ctx, command.domainCommand())
+// CreateRun executes the Application command. Domain command conversion stays
+// inside the Application boundary and is not exposed to Server or HTTP callers.
+func (s *CreateRunService) CreateRun(ctx context.Context, command CreateRunCommand) (CreateRunResult, error) {
+	return s.createRunDomain(ctx, command.domainCommand())
 }

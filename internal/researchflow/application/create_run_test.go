@@ -148,8 +148,8 @@ func newService(t *testing.T, repo *repositoryStub, ids *idsStub, templateReader
 	t.Helper()
 	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 30*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
 }
-func command(now time.Time) domain.CreateRunCommand {
-	return domain.CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
+func command(now time.Time) CreateRunCommand {
+	return CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
 }
 
 func TestCreateRunRejectsInvalidSnapshotRefBeforeIdempotencyLookup(t *testing.T) {
@@ -198,7 +198,7 @@ func TestCreateRunResolvesAndPersistsRunStagesAndSnapshot(t *testing.T) {
 func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	cmd := command(now)
-	fingerprint, err := domain.RequestFingerprint("caller_1", cmd)
+	fingerprint, err := domain.RequestFingerprint("caller_1", cmd.domainCommand())
 	if err != nil {
 		t.Fatal(err)
 	}

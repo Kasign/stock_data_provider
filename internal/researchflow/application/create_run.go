@@ -114,7 +114,7 @@ func NewCreateRunService(
 	}, nil
 }
 
-func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateRunCommand) (CreateRunResult, error) {
+func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.CreateRunCommand) (CreateRunResult, error) {
 	callerRef, err := s.identity.AuthenticatedCallerRef(ctx)
 	if err != nil || strings.TrimSpace(callerRef) == "" {
 		return CreateRunResult{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
