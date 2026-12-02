@@ -1264,3 +1264,9 @@
 ### 2026-12-02 测试迁移后的 gofmt 修正
 
 - 新增 News/Researchflow 测试和 News Search MariaDB 组装代码首次 CI 仅报告 gofmt 问题：多余空行、Stage Port import 排序、import block 后缺少空行。已按 gofmt 输出逐项修正；未发现新的逻辑/编译错误证据，仍以修复后 CI 为准。
+
+
+### 2026-12-02 News Registry 测试重复项清理
+
+- CI Go vet 发现 Server 的 `news_feed_registry_test.go` 仍依赖已删除的 News Stage helper/常量。复核后确认它的两项断言已由 Researchflow Bootstrap 的 `TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations`、`TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry` 和 Quant Combined Registry 测试覆盖。
+- 删除该 Server 重复测试文件，不再保留第二份 News/Quant Registry 版本规则测试。

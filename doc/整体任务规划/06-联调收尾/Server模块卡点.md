@@ -178,3 +178,7 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - News Search MariaDB 集成测试改为使用 News Bootstrap Executor、Stage Port 能力声明和 Researchflow Bootstrap WorkflowSet/Dispatcher 构建链。
 - News Search 共享 HTTP Client 依赖测试与输出 Registry 精确校验测试已迁至对应模块 Bootstrap；Tavily live tests 所需 Provider inventory helper 单独保留。
 - Quant Factor/Risk/Trend 通用 Dispatcher 路由测试迁出 Server，归 Researchflow Execution；Server 保留结果关联适配器和规格表测试。
+
+## 2026-12-02 News Registry 重复测试清理
+
+- 删除 `news_feed_registry_test.go`。其 News/Quant Registry 版本唯一性和 Search/Feed 共用 Registry 版本断言已由 Researchflow Bootstrap 的 WorkflowSet、News Template 和 Quant Combined Registry 测试覆盖。
