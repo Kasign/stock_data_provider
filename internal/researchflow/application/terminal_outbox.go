@@ -13,6 +13,8 @@ import (
 
 var ErrInvalidTerminalOutboxMessage = errors.New("Researchflow terminal Outbox message is invalid")
 
+const terminalTimestampLayout = "2006-01-02T15:04:05.000000000Z"
+
 // TerminalOutboxPayload is the Researchflow Application contract for terminal Run events.
 type TerminalOutboxPayload struct {
 	SourceEventRef    string  `json:"source_event_ref"`
@@ -90,12 +92,12 @@ func ValidateTerminalOutboxMessage(message OutboxMessage) (TerminalOutboxPayload
 }
 
 func parseTerminalUTC(raw string) (time.Time, error) {
-	parsed, err := time.Parse(time.RFC3339Nano, raw)
+	parsed, err := time.Parse(terminalTimestampLayout, raw)
 	if err != nil {
 		return time.Time{}, err
 	}
-	if !strings.HasSuffix(raw, "Z") || parsed.Location() != time.UTC || parsed.Format(time.RFC3339Nano) != raw {
-		return time.Time{}, errors.New("timestamp must be canonical UTC RFC3339Nano")
+	if parsed.Location() != time.UTC || parsed.Format(terminalTimestampLayout) != raw {
+		return time.Time{}, errors.New("timestamp must use the canonical fixed-width UTC nanosecond format")
 	}
 	return parsed, nil
 }
