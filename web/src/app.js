@@ -4,6 +4,10 @@ import { DEFAULT_PREFERENCES, PREFERENCES_KEY, WATCHLIST_DISPLAY_FIELDS, normali
 import { connectionDraftChanged, mergeConnectionDraft } from "./settings-draft.js";
 import { setupSettingsNavigation } from "./settings-navigation.js";
 import { setupSectionNavigation } from "./section-navigation.js";
+import { SUBVIEWS, TAB_TITLES, parseRoute, resolveSub, routeToHash } from "./shell/router.js";
+import { installSubviewTabs } from "./components/tabs.js";
+import { LEGACY_VIEW_TARGETS, migrateLegacyPanels } from "./shell/subviews.js";
+import { syncRefreshButtonContext } from "./shell/refresh-context.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -123,6 +127,10 @@ const state = {
   settings: loadSettings(),
   ownerSessionAuthenticated: false,
   view: "market",
+  sub: null,
+  stockSymbol: "",
+  stockName: "",
+  stockReturnView: "stocks",
   quote: null,
   bundleSnapshot: null,
   bars: [],
@@ -201,7 +209,7 @@ const dataCenter = bindDataCenter(() => state.settings);
 const dataDiagnostics = bindDataDiagnostics({ root: document, getSettings: () => state.settings });
 const localAlertDrafts = bindLocalAlertDrafts({ root: document.querySelector("#alerts-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "" }) });
 const researchNotes = bindResearchNotes({ root: document.querySelector("#research-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "", taskId: state.taskId, runId: state.runId }) });
-const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research"); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("tasks"); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, baseRef: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("tasks"); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
+const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research", { sub: "notes" }); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("research", { sub: "run" }); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, baseRef: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("research", { sub: "run" }); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
 const notificationPreferences = bindNotificationPreferences({ root: document.querySelector("#settings-notification-section") });
 bindExistingApiTools(() => state.settings);
 const marketActivity = bindMarketActivity(
@@ -228,7 +236,7 @@ function selectStockFromMarket(item, source = "市场榜单", targetView = "stoc
   }
   const name = String(item?.name || "").trim() || symbol;
   const origin = String(source || "市场榜单").trim() || "市场榜单";
-  setView(targetView === "research" ? "research" : "stocks");
+  setView("stock", { symbol, name, sub: targetView === "research" ? "research" : "overview" });
   $("#symbol-input").value = symbol;
   state.selectedStockSearchItem = { symbol, name };
   cancelStockSearchRequest();
@@ -1749,35 +1757,10 @@ function getQuerySymbol() {
 }
 
 const VIEW_META = Object.freeze({
-  market: { title: "市场总览" }, stocks: { title: "个股行情" },
-  watchlist: { title: "自选与观察" }, research: { title: "个股深度研究" },
-  data: { title: "数据中心" }, diagnostics: { title: "数据诊断" }, tasks: { title: "分析任务" },
-  notifications: { title: "通知中心" }, chat: { title: "问股" },
-  screening: { title: "条件选股" }, alerts: { title: "告警" }, settings: { title: "设置中心" }
+  ...Object.fromEntries(Object.entries(TAB_TITLES).map(([key, title]) => [key, { title }])),
+  // 股票详情不是一级入口，只在从列表 / 搜索进入时激活。
+  stock: { title: "股票详情" }
 });
-const REFRESH_BUTTON_CONTEXT = Object.freeze({
-  market: { label: "刷新首页数据", title: "刷新核心指数、市场涨跌分布、行业/概念排行、涨跌停池、人气/飙升榜、龙虎榜与交易日历。" },
-  stocks: { label: "重新查询个股行情", title: "使用当前输入的股票代码、日 K 数量、复权口径和日期范围重新查询。" },
-  watchlist: { label: "刷新自选股列表", title: "重新读取当前浏览器本地保存的自选股，不会向服务器同步列表。" },
-  research: { label: "刷新个股研究", title: "检查服务连接并重新加载当前标的的公司资料、财务、筹码与资金流。" },
-  tasks: { label: "刷新任务与连接状态", title: "重新检查服务连接；若已选择任务，则重新读取任务状态与阶段事件。" },
-  notifications: { label: "检查服务连接（通知接口待接入）", title: "通知中心 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  chat: { label: "检查服务连接（问股接口待接入）", title: "问股 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  screening: { label: "检查服务连接（选股接口待接入）", title: "选股任务与候选 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  alerts: { label: "检查服务连接（告警接口待接入）", title: "告警规则与触发记录 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  data: { label: "立即检查服务与数据源能力", title: "检查行情/分析服务存活和就绪状态，并读取 Provider 能力声明；不代表逐 Provider 实时探测。" },
-  diagnostics: { label: "重新运行数据诊断", title: "使用当前股票代码与交易日重新并发调用全部数据端点；诊断只读，不写入任何数据。" },
-  settings: { label: "检查服务连接", title: "检查当前已保存的行情/分析 API；未保存的连接草稿可在设置中心的连接与服务分组中检查。" }
-});
-
-function syncRefreshButtonContext() {
-  const button = $("#refresh-button");
-  if (!button) return;
-  const context = REFRESH_BUTTON_CONTEXT[state.view] || REFRESH_BUTTON_CONTEXT.market;
-  button.setAttribute("aria-label", context.label);
-  button.title = context.title;
-}
-
 function refreshMarketWorkspace() {
   const startModule = (label, operation) => {
     try {
@@ -1818,40 +1801,85 @@ function refreshMarketWorkspace() {
   });
 }
 
-function setView(view, { updateHash = true, refreshData = true } = {}) {
+const subviewControllers = new Map();
+
+function installSubviewNavigation() {
+  for (const tablist of document.querySelectorAll("[data-subview-tabs]")) {
+    const tabName = tablist.dataset.subviewTabs;
+    if (!tabName) continue;
+    const controller = installSubviewTabs(tablist, {
+      onSelect: (nextSub) => {
+        if (state.view !== tabName) return;
+        state.sub = nextSub;
+        const target = tabName === "stock"
+          ? routeToHash({ kind: "stock", symbol: state.stockSymbol, sub: nextSub })
+          : routeToHash({ kind: "tab", tab: tabName, sub: nextSub });
+        if (window.location.hash !== target) window.history.replaceState(null, "", target);
+      }
+    });
+    if (controller) subviewControllers.set(tabName, controller);
+  }
+}
+
+function setView(view, { updateHash = true, refreshData = true, sub = null, symbol = null, name = null } = {}) {
   const legacyMarketView = view === "market-data";
-  const requestedView = legacyMarketView ? "market" : view;
+  let requestedView = legacyMarketView ? "market" : view;
+  let requestedSub = sub;
+  const legacyTarget = LEGACY_VIEW_TARGETS[requestedView];
+  if (legacyTarget) {
+    requestedView = legacyTarget.view;
+    requestedSub = requestedSub || legacyTarget.sub;
+  }
   const nextView = Object.hasOwn(VIEW_META, requestedView) ? requestedView : "market";
   const previousView = state.view;
+  const previousSub = state.sub;
+
+  if (nextView === "stock") {
+    const nextSymbol = String(symbol || state.stockSymbol || "").toUpperCase();
+    if (!nextSymbol) {
+      setView("stocks", { updateHash, refreshData });
+      return;
+    }
+    state.stockSymbol = nextSymbol;
+    if (name) state.stockName = String(name).trim();
+    if (previousView !== "stock" && previousView) state.stockReturnView = previousView;
+    setText("#stock-detail-name", state.stockName && state.stockName !== nextSymbol ? state.stockName + " · " + nextSymbol : nextSymbol);
+    setText("#stock-detail-meta", "数据来自行情服务真实回包；未请求的分区保持未加载，不做估算。");
+  }
+
   state.view = nextView;
-  if (legacyMarketView && window.location.hash === "#market-data") window.history.replaceState(null, "", "#market");
+  state.sub = resolveSub({ kind: "tab", tab: nextView, sub: requestedSub });
   syncWatchlistGroupControls();
-  syncRefreshButtonContext();
+  syncRefreshButtonContext($("#refresh-button"), state.view);
   if (nextView === "settings" && previousView !== nextView) openSettings();
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();
     else if (nextView === "watchlist") renderWatchlist();
     else if (nextView === "research") { stockResearch.syncSymbol(); renderResearchStockList(); }
-    else if (nextView === "data") void dataCenter.refresh();
-    else if (nextView === "diagnostics") dataDiagnostics.ensureDefaults();
+    else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
   if (nextView === "chat" && previousView !== "chat") syncChatStockContextFromMarket();
   const runFlowDialog = $("#run-flow-dialog");
-  if (nextView !== "tasks" && runFlowDialog?.open) runFlowDialog.close();
+  const onRunTab = nextView === "research" && state.sub === "run";
+  if (!onRunTab && runFlowDialog?.open) runFlowDialog.close();
   document.querySelectorAll(".view").forEach((section) => {
+    // 已被收进横向 Tab 面板的旧页面不参与一级切换。
+    if (section.dataset.subviewBody !== undefined) return;
     section.hidden = section.id !== nextView + "-view";
   });
   document.querySelectorAll(".nav-link").forEach((button) => {
-    const active = button.dataset.view === nextView;
+    const activeView = nextView === "stock" ? "stocks" : nextView;
+    const active = button.dataset.view === activeView;
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
+  subviewControllers.get(nextView)?.setActive(state.sub);
   const title = VIEW_META[nextView].title;
   setText("#breadcrumb-current", title);
   document.title = title + " · Stock Data Console";
-  if (previousView !== nextView) {
+  if (previousView !== nextView || previousSub !== state.sub) {
     window.scrollTo(0, 0);
     const heading = document.querySelector("#" + nextView + "-view h1");
     if (heading) {
@@ -1859,7 +1887,14 @@ function setView(view, { updateHash = true, refreshData = true } = {}) {
       heading.focus({ preventScroll: true });
     }
   }
-  if (updateHash && window.location.hash !== "#" + nextView) window.location.hash = nextView;
+  if (updateHash) {
+    // 未显式指定子 Tab 时不写进 URL，保持 #research 这类短地址；点击横 Tab 时才带子路径。
+    const hashSub = requestedSub || null;
+    const target = nextView === "stock"
+      ? routeToHash({ kind: "stock", symbol: state.stockSymbol, sub: hashSub })
+      : routeToHash({ kind: "tab", tab: nextView, sub: hashSub });
+    if (window.location.hash !== target) window.history.replaceState(null, "", target);
+  }
 }
 
 function syncSettingsThemeButtons(theme = readTheme()) {
@@ -1932,7 +1967,7 @@ function openResearchStock(symbol, name = "") {
   const quoteMatches = q === normalized && Boolean(state.quote), barsMatch = bars === normalized;
   $("#symbol-input").value = normalized;
   state.selectedStockSearchItem = {symbol:normalized,name:name || normalized};
-  setView("research");
+  setView("stock", { symbol: normalized, sub: "overview" });
   if (!quoteMatches || !barsMatch) void runQuoteQuery();
 }
 function openResearchChartView() {
@@ -1942,7 +1977,7 @@ function openResearchChartView() {
   try { q = state.quote ? normalizeSymbol(state.quote.symbol || "") : ""; } catch {}
   try { bars = state.technicalSymbol ? normalizeSymbol(state.technicalSymbol) : ""; } catch {}
   const quoteMatches = q === symbol && Boolean(state.quote), barsMatch = bars === symbol;
-  setView("research");
+  setView("stock", { symbol, sub: "chart" });
   $("#daily-chart-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
   if (!quoteMatches || !barsMatch) void runQuoteQuery();
 }
@@ -3916,7 +3951,7 @@ function startAnalysisForSymbol(input) {
   }
   $("#task-symbols").value = symbol;
   $("#task-type").value = "post_market_scan";
-  setView("tasks");
+  setView("research", { sub: "run" });
   $("#task-form").requestSubmit();
 }
 
@@ -3983,7 +4018,7 @@ function activateTaskReference(record) {
     setText("#task-current-stage", "正在恢复任务");
     setQualityPill($("#task-status-pill"), "unknown", "正在恢复");
     $("#task-poll-label").textContent = "正在从服务端恢复状态与阶段事件…";
-    setView("tasks");
+    setView("research", { sub: "run" });
     renderRunStatus("");
     openRunFlowDrawer();
     renderTaskEvents();
@@ -4888,14 +4923,15 @@ window.addEventListener("resize", () => {
   if (window.innerWidth > 700) setMobileNavigationOpen(false);
 });
 window.addEventListener("hashchange", () => {
-  const requestedView = window.location.hash.slice(1);
-  const nextView = requestedView === "market-data"
-    ? "market"
-    : (Object.hasOwn(VIEW_META, requestedView) ? requestedView : "market");
-  if (window.location.hash !== "#" + nextView) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + nextView);
+  const route = parseRoute(window.location.hash);
+  if (window.location.hash !== route.hash) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + route.hash);
   }
-  setView(nextView, { updateHash: false });
+  if (route.kind === "stock") {
+    setView("stock", { updateHash: false, symbol: route.symbol, sub: route.sub });
+    return;
+  }
+  setView(route.tab, { updateHash: false, sub: route.sub });
 });
 
 $("#topbar-notifications").addEventListener("click", () => setView("notifications"));
@@ -4914,6 +4950,32 @@ $("#run-flow-dialog").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.close();
 });
 $("#research-open-chart").addEventListener("click", openResearchChartView);
+
+// 股票详情：返回来源页，并承接研究 / 自选 / 问股三个业务入口。
+function openStockBusinessAction(action) {
+  if (!state.stockSymbol) {
+    setNotice("尚未选择标的，无法执行该操作。", "warning");
+    return;
+  }
+  if (action === "watchlist") {
+    addWatchlistSymbol(state.stockSymbol, state.stockName || state.stockSymbol, localStorage);
+    setView("watchlist");
+    return;
+  }
+  if (action === "chat") {
+    setView("chat");
+    return;
+  }
+  // 研究与历史研究都落到研究中心的「研究任务」。
+  setView("research", { sub: "run" });
+}
+
+$("#stock-back")?.addEventListener("click", () => {
+  setView(state.stockReturnView || "stocks");
+});
+document.querySelectorAll("[data-stock-action]").forEach((button) => {
+  button.addEventListener("click", () => openStockBusinessAction(button.dataset.stockAction));
+});
 $("#research-add-watchlist").addEventListener("click", () => {
   addCurrentSymbolToWatchlist();
   const feedback = $("#watchlist-feedback");
@@ -4923,7 +4985,7 @@ $("#research-start-analysis").addEventListener("click", () => startAnalysisForSy
 $("#settings-check-connection").addEventListener("click", checkConnectionFromSettings);
 $("#settings-check-draft-connection").addEventListener("click", checkDraftConnectionFromSettings);
 $("#settings-view-data-sources").addEventListener("click", () => {
-  setView("data");
+  setView("system", { sub: "data" });
 });
 $("#export-browser-data").addEventListener("click", downloadBrowserData);
 $("#import-browser-data").addEventListener("click", () => $("#browser-data-file").click());
@@ -5145,7 +5207,7 @@ $("#reset-local-preferences").addEventListener("click", () => {
   }
 });
 $("#reload-sources").addEventListener("click", refreshSources);
-syncRefreshButtonContext();
+syncRefreshButtonContext($("#refresh-button"), state.view);
 $("#refresh-button").addEventListener("click", async () => {
   let button = null;
   let ownsBusyState = false;
@@ -5182,9 +5244,9 @@ $("#refresh-button").addEventListener("click", async () => {
       else if (state.view === "research") {
         await stockResearch.refresh();
         renderResearchStockList();
-      } else if (state.view === "data") {
+      } else if (state.view === "system" && state.sub === "data") {
         await dataCenter.refresh();
-      } else if (state.view === "tasks" && state.taskId) {
+      } else if (state.view === "research" && state.sub === "run" && state.taskId) {
         stopTaskPolling();
         const generation = state.pollGeneration;
         await pollTaskSafely(generation);
@@ -5201,7 +5263,7 @@ $("#refresh-button").addEventListener("click", async () => {
         if (button) {
           button.disabled = false;
           button.removeAttribute("aria-busy");
-          syncRefreshButtonContext();
+          syncRefreshButtonContext($("#refresh-button"), state.view);
           if (failures.length) {
             button.title = "刷新未完全成功：" + failures.join("；");
           }
@@ -5406,15 +5468,18 @@ renderAlertCollection({ supported: false }, "attempts", "[data-alert-delivery-st
 renderRecentTasks();
 renderWatchlist();
 configureDateInputs();
-// 保留旧 view hash 深链；未知值回退首页，market-data 作为历史别名归一到 market。
-const requestedInitialView = window.location.hash.slice(1);
-const initialView = requestedInitialView === "market-data"
-  ? "market"
-  : (Object.hasOwn(VIEW_META, requestedInitialView) ? requestedInitialView : "market");
-if (window.location.hash !== "#" + initialView) {
-  window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + initialView);
+// 把旧一级页面收进新的横向 Tab，再按路由恢复深链。
+migrateLegacyPanels();
+installSubviewNavigation();
+const initialRoute = parseRoute(window.location.hash);
+if (window.location.hash !== initialRoute.hash) {
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + initialRoute.hash);
 }
-setView(initialView, { updateHash: false, refreshData: false });
+if (initialRoute.kind === "stock") {
+  setView("stock", { updateHash: false, refreshData: false, symbol: initialRoute.symbol, sub: initialRoute.sub });
+} else {
+  setView(initialRoute.tab, { updateHash: false, refreshData: false, sub: initialRoute.sub });
+}
 syncSettingsThemeButtons(readTheme());
 
 
@@ -5428,7 +5493,7 @@ function refreshAuthenticatedWorkspace() {
     $("#load-market-session")?.click();
   } else if (state.view === "stocks") {
     void refreshSources();
-  } else if (state.view === "data") {
+  } else if (state.view === "system" && state.sub === "data") {
     void dataCenter.refresh();
   } else if (state.view === "watchlist") {
     renderWatchlist();

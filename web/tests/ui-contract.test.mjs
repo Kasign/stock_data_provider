@@ -612,7 +612,7 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   assert.match(watchlistItemView, /export function buildWatchlistItemNode\(/);
   assert.doesNotMatch(watchlistItemView, /state[.]|localStorage|fetch[(]|addEventListener|querySelector/);
   assert.match(app, /function startAnalysisForSymbol\(input\)/);
-  assert.match(app, /function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("tasks"\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
+  assert.match(app, /function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("research", \{ sub: "run" \}\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
   assert.match(watchlistModule, /WATCHLIST_KEY/);
   assert.doesNotMatch(watchlistModule, /apiKey|runResult|report\s*:/i, "watchlist persistence must not include secrets or report payloads");
   assert.match(stylesheet, /\.watchlist-item\s*\{/);
@@ -659,7 +659,7 @@ test("individual stock research uses one detail workspace without duplicate chip
   }
   assert.match(researchView, /data-research-detail-target="daily-chart-panel"/);
   assert.match(researchView, /data-research-detail-target="technical-indicators-panel"/);
-  assert.match(app, /function openResearchChartView\(\)[\s\S]*?setView\("research"\)[\s\S]*?daily-chart-panel/);
+  assert.match(app, /function openResearchChartView\(\)[\s\S]*?setView\("stock", \{ symbol, sub: "chart" \}\)[\s\S]*?daily-chart-panel/);
   assert.match(stockResearch, /runSupplementRequest\("#load-fundamentals"/);
   assert.match(stockResearch, /接口请求成功，但没有返回可展示的筹码指标/);
   assert.match(stockResearch, /接口请求成功，但没有返回可展示的资金流指标/);
@@ -893,7 +893,7 @@ test("mobile navigation drawer restores readable labels and can close via overla
   assert.match(app, /#mobile-nav-overlay[\s\S]*?setMobileNavigationOpen\(false, \{ restoreFocus: true \}\)/);
 });
 test("global navigation exposes all planned pages with hash routing and accessible active state", () => {
-  const views = ["market", "tasks", "notifications", "chat", "screening", "alerts", "settings"];
+  const views = ["market", "stocks", "watchlist", "research", "screening", "quant", "chat", "learn", "system", "settings"];
   for (const view of views) {
     assert.match(html, new RegExp('data-view="' + view + '"'), "navigation link missing: " + view);
     assert.match(html, new RegExp('id="' + view + '-view"'), "page shell missing: " + view);
@@ -1467,9 +1467,14 @@ test("market overview and activity use readable secondary text and touch-sized c
 
 
 test("侧边栏将全部工作区作为平级一级 Tab 展示", () => {
-  const views = ["market", "stocks", "watchlist", "research", "tasks", "screening", "alerts", "chat", "notifications", "data", "diagnostics", "settings"];
+  const views = ["market", "stocks", "watchlist", "research", "screening", "quant", "chat", "learn", "system", "settings"];
   assert.equal((html.match(/class="nav-link"/g) || []).length, views.length);
-  assert.equal((html.match(/<h1\b/g) || []).length, views.length, "each first-level view must have one page-level h1");
+  // 每个一级 Tab 与股票详情都要有页面级标题；被收进横向 Tab 的旧子页面不参与计数。
+  for (const view of views) {
+    assert.match(html, new RegExp('id="' + view + '-view"[\\s\\S]*?<h1'), "first-level view needs a page-level h1: " + view);
+  }
+  assert.match(html, /id="stock-view"[\s\S]*?<h1/, "stock detail page needs a page-level h1");
+  assert.match(html, /class="nav-group-label"/, "sidebar groups must use divider labels, not nested menus");
   assert.match(html, /id="market-view"[\s\S]*?<h1>市场总览<\/h1>/);
   for (const view of views) {
     assert.match(html, new RegExp('class="nav-link"[^>]*data-view="' + view + '"'));
@@ -1484,10 +1489,9 @@ test("侧边栏将全部工作区作为平级一级 Tab 展示", () => {
 });
 test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   for (const [view, label] of [
-    ["market", "市场总览"], ["stocks", "个股行情"], ["watchlist", "自选与观察"],
-    ["research", "个股深度研究"], ["tasks", "分析任务"], ["screening", "条件选股"],
-    ["alerts", "告警（待接入）"], ["chat", "问股（待接入）"],
-    ["notifications", "通知中心（待接入）"], ["data", "数据中心"], ["settings", "设置中心"]
+    ["market", "市场总览"], ["stocks", "行情"], ["watchlist", "自选股"],
+    ["research", "研究中心"], ["screening", "选股"], ["quant", "策略与回测"],
+    ["chat", "问股"], ["learn", "学习中心"], ["system", "系统状态"], ["settings", "设置"]
   ]) {
     assert.match(html, new RegExp('data-view="' + view + '"[^>]*aria-label="' + label + '"'));
   }
@@ -1496,10 +1500,11 @@ test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   assert.match(stylesheet, /nav-link-state/);
 });
 test("旧 view hash 在应用启动时恢复原页面，未知 hash 回退首页", () => {
-  assert.match(app, /const requestedInitialView = window\.location\.hash\.slice\(1\)/);
-  assert.match(app, /Object\.hasOwn\(VIEW_META, requestedInitialView\)/);
-  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search \+ "#" \+ initialView\)/);
-  assert.match(app, /setView\(initialView, \{ updateHash: false, refreshData: false \}\)/);
+  assert.match(app, /const initialRoute = parseRoute\(window\.location\.hash\)/);
+  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search \+ initialRoute\.hash\)/);
+  assert.match(app, /setView\(initialRoute\.tab, \{ updateHash: false, refreshData: false, sub: initialRoute\.sub \}\)/);
+  assert.match(app, /migrateLegacyPanels\(\)/);
+  assert.match(app, /installSubviewNavigation\(\)/);
   assert.match(app, /if \(!state\.ownerSessionAuthenticated\) return/);
   assert.match(app, /void initializeOwnerSessionControls\(\)\.then\(\(authenticated\) => \{\s*if \(authenticated\) refreshAuthenticatedWorkspace\(\);\s*\}\)/);
 });

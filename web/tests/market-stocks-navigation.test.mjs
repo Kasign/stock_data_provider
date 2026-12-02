@@ -10,12 +10,13 @@ const [marketStocks, app, watchlistItemView, browserAcceptance, screeningBrowser
   readFile(new URL("./screening-local-browser.mjs", import.meta.url), "utf8")
 ]);
 
-test("全市场分页行情同时提供行情详情和深度研究入口", () => {
+test("全市场分页行情的行情与深度研究入口统一进入股票详情", () => {
   assert.match(marketStocks, /\["stocks", "查看行情"\]/);
   assert.match(marketStocks, /\["research", "深度研究"\]/);
   assert.match(marketStocks, /button\.dataset\.marketStockAction === "research" \? "research" : "stocks"/);
   assert.match(app, /function selectStockFromMarket\(item, source = "市场榜单", targetView = "stocks"\)/);
-  assert.match(app, /setView\(targetView === "research" \? "research" : "stocks"\)/);
+  // 两个入口都进入统一的股票详情页，由子 Tab 决定落在「概览」还是「研究」。
+  assert.match(app, /setView\("stock", \{ symbol, name, sub: targetView === "research" \? "research" : "overview" \}\)/);
 });
 
 test("Chromium 专项覆盖全市场直达研究入口", () => {
