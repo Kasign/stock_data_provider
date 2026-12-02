@@ -124,19 +124,20 @@ func TestNewsSearchStageCompositionRegistersExactOutputAndUsesPlatformClientOnly
 }
 
 func TestNewsSearchStageOutputPassesExactRegistryValidation(t *testing.T) {
-	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	composition, err := newNewsSearchStageComposition(cfg, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	executor := newNewsSearchStageExecutor(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
+	composition, err := newNewsSearchStageCompositionWithProviders(newsapp.StaticProviderSet{Providers: []newsapp.Provider{
 		newsStageTestProvider{code: "empty_provider"},
 	}})
-	result := executeNewsStage(t, executor, `{"query":"market","limit":10}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := composition.executor.ExecuteStage(context.Background(), researchflowapplication.StageExecutionRequest{
+		Stage:          researchflowdomain.Stage{Code: newsstage.SearchCandidatesStageCode},
+		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
+		ResourcePolicy: testNewsResourcePolicy(t, []string{"empty_provider"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	identity := stageoutput.ExecutionIdentity{
 		RunRef: "run-1", StageRef: "stage-1", AttemptRef: "attempt-1",
 		StageCode: newsstage.SearchCandidatesStageCode, TemplateVersion: "1.0.0",
