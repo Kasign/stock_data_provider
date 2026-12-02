@@ -8,8 +8,10 @@ import (
 
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 func workflowTestExecutor(context.Context, stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
