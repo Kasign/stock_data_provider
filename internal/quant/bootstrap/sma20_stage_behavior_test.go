@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -55,7 +55,7 @@ func TestQuantSMA20StageExecutorUsesImmutableProviderPolicyAndPersistsOutputCont
 	}
 	executor := quantSMA20StageExecutor{adapter: adapter}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		Stage:          StageCode: quantstage.SMA20StageCode,
+		StageCode:      quantstage.SMA20StageCode,
 		Parameters:     json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
 		SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 		ResourcePolicy: policy,
@@ -85,7 +85,7 @@ func TestQuantSMA20StageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t
 	adapter := &quantSMA20StageAdapterStub{}
 	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.SMA20StageCode,
+			StageCode:      quantstage.SMA20StageCode,
 			Parameters:     json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: policy,
@@ -105,7 +105,7 @@ func TestQuantSMA20StageExecutorMapsDataAuthorizationDenialToNonRetryableFailure
 	adapter := &quantSMA20StageAdapterStub{err: marketdataapplication.ErrDataAuthorizationDenied}
 	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.SMA20StageCode,
+			StageCode:      quantstage.SMA20StageCode,
 			Parameters:     json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: policy,
@@ -126,7 +126,7 @@ func TestQuantSMA20StageExecutorRejectsUnknownParameters(t *testing.T) {
 	adapter := &quantSMA20StageAdapterStub{}
 	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
-			Stage:          StageCode: quantstage.SMA20StageCode,
+			StageCode:      quantstage.SMA20StageCode,
 			Parameters:     json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20,"unexpected":true}`),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: policy,
