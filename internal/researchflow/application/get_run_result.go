@@ -33,11 +33,11 @@ type RunResultReader interface {
 type GetRunResultService struct {
 	identity   RequestIdentity
 	authorizer RunAccessAuthorizer
-	runs       RunReader
+	runs       DomainRunReader
 	results    RunResultReader
 }
 
-func NewGetRunResultService(identity RequestIdentity, authorizer RunAccessAuthorizer, runs RunReader, results RunResultReader) (*GetRunResultService, error) {
+func NewGetRunResultService(identity RequestIdentity, authorizer RunAccessAuthorizer, runs DomainRunReader, results RunResultReader) (*GetRunResultService, error) {
 	if identity == nil || authorizer == nil || runs == nil || results == nil {
 		return nil, errors.New("Researchflow GetRunResult dependencies are incomplete")
 	}
@@ -61,7 +61,7 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 		}
 		return RunResultReadRecord{}, fmt.Errorf("authorize Researchflow RunResult read: %w", err)
 	}
-	run, err := s.runs.GetRun(ctx, runRef)
+	run, err := s.runs.GetRunDomain(ctx, runRef)
 	if err != nil {
 		return RunResultReadRecord{}, fmt.Errorf("read Researchflow Run %q for RunResult: %w", runRef, err)
 	}
