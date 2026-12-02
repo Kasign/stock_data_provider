@@ -1201,15 +1201,9 @@
 - ARCH-001/002/004/005 仍保持开放。News/Quant/Quant Research 模板测试归属迁移、旧模板前置别名清理和 Persistence Facade 复审已完成；下一步继续剩余架构问题复审，再执行最终全仓验收。
 
 
-### 2026-12-02 quant.research 参数契约测试迁移续记
+### 2026-12-02 中间检查点说明
 
-- 当前分支 `repair_all` 最新代码 HEAD：`19112790e8ea48240a5a1784573940afd1ce809b`。
-- 将 quant.research 组合参数 Schema 测试迁入 `internal/researchflow/bootstrap/quant_research_parameter_schema_test.go`，包括 Golden/非法参数拒绝、Schema 文档一致性、四个内嵌 `$defs` 与叶子 Schema 结构一致性、未知 Schema ref 的可区分错误。原 Server 测试文件已删除。
-- 迁移后累计 38 项测试函数：31 项 News/Quant Stage 行为测试 + 3 项 Quant 单 Stage 参数 Schema/Applicability 测试 + 4 项 quant.research 组合 Schema 测试。Researchflow Bootstrap 另新增 Quant WorkflowSet 冻结契约测试，覆盖四个单 Stage 模板和合并模板的身份、Schema、Registry、Stage、Applicability、Retry、Propagation 与 Gate 属性。
-- Required checks 在前一 SHA `be715c1` 报告 Quant Factor 测试存在未使用的 `time` 导入，已在 `1911279` 删除。该修复 SHA 的 Required checks、Go test suite、Integration CI 已触发/排队，最终结果待后续确认。
-- 尚未完成：Server 中 News/Quant 单模板直接构造测试及 `researchflow_template_prerequisites.go` 的测试别名清理。需要先迁移/保留等价断言，再确认无任何生产和测试引用后删除别名文件。Root 真实能力装配、Dispatcher 路由、授权顺序与跨模块集成测试继续留在 Server。
-- ARCH-001/002/004/005 保持开放，不因测试迁移或单项 CI 结果关闭。
-
+此前记录的“累计 38 项测试函数迁移”及“Server 模板测试待迁移”属于本轮中间状态，已由下方最终收尾记录覆盖。后续又完成 11 项模板规则测试迁移、旧别名和辅助层清理，以及 Persistence Facade 复审；最终累计为 49 项测试函数迁移。请以紧随其后的收尾记录为当前状态依据。
 
 ## 2026-12-02 News/Quant 模板测试归属迁移与 Persistence Facade 复审
 
