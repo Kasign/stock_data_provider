@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule, screeningModule] = await Promise.all([
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule, screeningModule, researchRunModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
@@ -31,7 +31,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8"),
   readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8"),
   readFile(new URL("../src/views/watchlist/render.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8")
+  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/research/run.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -47,7 +48,23 @@ const researchflowResultView = await readFile(new URL("../src/researchflow-resul
 const researchflowResultContract = await readFile(new URL("../../doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json", import.meta.url), "utf8");
 
 // UI 控制器和功能模块分拆后，跨模块契约应检查实际参与运行的源码集合。
-const app = [appSource, recentTaskModule, watchlistModule, marketOverview, marketActivity, stockResearch, dataCenter, healthCheck, marketStocksModule, taskWorkflow, watchlistItemView, watchlistImportPreviewView, watchlistTrackingViewModel, watchlistListViewModel].join("\n");
+// 部分断言按函数边界切片（如 pollTask → createTask），因此模块要按它在主入口中的原位置拼回，
+// 保持与原文件一致的声明顺序；这不是放宽标准，而是让切片仍然切开同一段运行代码。
+function bundleInSourceOrder(base, moduleSource, marker) {
+  const at = base.indexOf(marker);
+  assert.notEqual(at, -1, "bundle marker should exist: " + marker);
+  return base.slice(0, at) + flattenFunctionDeclarations(moduleSource) + base.slice(at);
+}
+
+// 视图模块把函数包在工厂里，声明行缩进两格。只把函数声明行提到顶层缩进，
+// 函数体内部缩进不动：这样 "\nfunction X" 这类边界切片能工作，
+// 而依赖函数体缩进形态的断言不受影响。
+function flattenFunctionDeclarations(source) {
+  return source.replace(/^  (async function |function )/gm, "$1");
+}
+
+const baseApp = [appSource, recentTaskModule, watchlistModule, marketOverview, marketActivity, stockResearch, dataCenter, healthCheck, marketStocksModule, taskWorkflow, watchlistItemView, watchlistImportPreviewView, watchlistTrackingViewModel, watchlistListViewModel].join("\n");
+const app = bundleInSourceOrder(baseApp, researchRunModule, "const researchRun = createResearchRunView({");
 
 function finalCssRuleBody(selector) {
   const start = stylesheet.lastIndexOf(selector);
@@ -237,8 +254,8 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：暂时不可读，正在自动重试/);
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：读取失败/);
   assert.match(loader, /state\.runResultReadStatus = "loading"/);
-  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\)/);
-  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\)/);
 });
 
 test("creation, contract confirmation, and history restoration use distinct task status labels", () => {
@@ -394,7 +411,7 @@ test("Run 结果读取准备阶段异常也会复位忙碌锁", () => {
   const loader = start >= 0 && end > start ? app.slice(start, end) : "";
   const outerTry = loader.indexOf("try {");
   const busy = loader.indexOf("setRunResultReloadBusy(true);");
-  const setupRender = loader.indexOf('if (state.view === "watchlist") watchlistRender.renderWatchlist();', busy);
+  const setupRender = loader.indexOf('if (state.view === "watchlist") refreshWatchlist();', busy);
   const whileStart = loader.indexOf("while (true)", busy);
   const outerCatch = loader.lastIndexOf("} catch (error) {");
   const outerFinally = loader.lastIndexOf("} finally {");
@@ -698,8 +715,8 @@ test("watchlist labels task history from a different analysis API address", () =
 test("watchlist task and Run summaries refresh when background state changes", () => {
   const taskRenderer = app.match(/function renderTask\(task\) \{[\s\S]*?\n\}/)?.[0] || "";
   const runRenderer = app.match(/function renderTaskResult\(result\) \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\);/, "Task 状态更新时刷新可见自选卡片");
-  assert.match(runRenderer, /if \(state\.view === "watchlist"\) watchlistRender\.renderWatchlist\(\);/, "Run 结果更新时刷新可见自选卡片");
+  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Task 状态更新时刷新可见自选卡片");
+  assert.match(runRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Run 结果更新时刷新可见自选卡片");
 });
 
 test("市场总览与活跃度请求的准备阶段和 finally 异常会收敛", () => {
@@ -986,7 +1003,7 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   assert.match(renderer, /if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
     "降级视图与非降级视图必须分发到各自渲染器");
   assert.ok(renderer.includes("renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId })"));
-  assert.ok(renderer.includes('if (state.view === "watchlist") watchlistRender.renderWatchlist()'));
+  assert.ok(renderer.includes('if (state.view === "watchlist") refreshWatchlist()'));
   assert.ok(taskResultView.includes("export function renderTaskResultView("));
   assert.ok(taskResultView.includes('document.querySelector("#task-result-structured")'));
   assert.doesNotMatch(taskResultView, /\bstate\b|localStorage|fetch\(/);
@@ -2308,9 +2325,9 @@ test("告警草稿与通知偏好跨标签页同步，并在编辑冲突时阻�
 
 
 test("run-flow event node builder only constructs DOM and leaves state/event wiring to app", () => {
-  assert.match(appSource, /buildTaskEventNode\(\{[\s\S]*?expanded: state\.expandedTaskEventSequences\.has\(sequence\)/);
-  assert.match(appSource, /node\.addEventListener\("toggle"/);
-  assert.match(appSource, /state\.selectedTaskEventSequence = Number\(row\.dataset\.taskEventSequence\)/);
+  assert.match(app, /buildTaskEventNode\(\{[\s\S]*?expanded: state\.expandedTaskEventSequences\.has\(sequence\)/);
+  assert.match(app, /node\.addEventListener\("toggle"/);
+  assert.match(app, /state\.selectedTaskEventSequence = Number\(row\.dataset\.taskEventSequence\)/);
   assert.match(taskEventNode, /export function buildTaskEventNode\(/);
   assert.match(taskEventNode, /node\.dataset\.eventSequence = String\(item\.sequence\)/);
   assert.match(taskEventNode, /node\.setAttribute\("aria-pressed", String\(selected\)\)/);
@@ -2340,8 +2357,8 @@ test("偏好控件同步由独立 DOM adapter 管理，持久化仍留在 app �
 
 
 test("task event list projection is pure and app retains DOM/state coordination", () => {
-  assert.match(appSource, /buildTaskEventListViewModel\(/);
-  assert.match(appSource, /node\.addEventListener\("toggle"/);
+  assert.match(app, /buildTaskEventListViewModel\(/);
+  assert.match(app, /node\.addEventListener\("toggle"/);
   assert.match(taskEventListViewModel, /export function buildTaskEventListViewModel\(/);
   assert.doesNotMatch(taskEventListViewModel, /\bstate\.|localStorage|document\.|addEventListener|fetch\(/);
 });
@@ -2349,8 +2366,8 @@ test("task event list projection is pure and app retains DOM/state coordination"
 
 test("task flow summary projection is pure and render adapter only applies its output", async () => {
   const summaryViewModel = await readFile(new URL("../src/task-flow-summary-view-model.js", import.meta.url), "utf8");
-  assert.match(appSource, /buildTaskFlowSummaryViewModel\(/);
-  assert.match(appSource, /quality\.className = "run-flow-summary-value " \+ viewModel\.qualityClass/);
+  assert.match(app, /buildTaskFlowSummaryViewModel\(/);
+  assert.match(app, /quality\.className = "run-flow-summary-value " \+ viewModel\.qualityClass/);
   assert.match(summaryViewModel, /export function buildTaskFlowSummaryViewModel\(/);
   assert.doesNotMatch(summaryViewModel, /\bstate\.|localStorage|document\.|addEventListener|fetch\(/);
 });
