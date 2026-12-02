@@ -46,7 +46,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已完成并验证；AUDIT-002 继续推进；ARCH-003/006 已开始 Application Command/Read Model 迁移，尚未完成 Create/Get/Cancel 返回模型切换；ARCH-001/002/004/005 保持开放） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已在代码 SHA `b8e6175` 完成并关闭；AUDIT-002/003/006 继续推进；新增 HTTP-TEST-001：Create/Get/Cancel 正式路由端点级请求链测试尚缺；ARCH-001/002/004/005 保持开放） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1334,3 +1334,13 @@
 - 契约测试：Application 投影与冻结 Run/Stage/ResultSummary Golden 做 JSON 语义对照；覆盖显式 null、空数组、UTC、集合复制隔离、HTTP 响应字段边界，以及未认证、无权访问、参数错误、幂等冲突、状态冲突、资源不存在等错误映射。Server 真实集成测试已迁移到 Application CreateRunCommand。
 - CI：当前代码 SHA 的 Required checks、Go test suite、Integration CI 均为 success；包含 Go Race/Vet、Researchflow/Research/Market Data 测试、MariaDB/Redis 生命周期、Worker Bootstrap、Quant Research L3、WebUI 测试和镜像构建。
 - **ARCH-003、ARCH-006：已完成并关闭。** AUDIT-002 继续进行，剩余重点是 StageOutputRegistry 与其他 Bootstrap 导出项的消费者边界；ARCH-001/002/004/005 保持开放，未因本轮局部收敛而关闭。
+
+
+### 2026-12-02 ARCH-003/006 关闭后的 HTTP 端点测试补强
+
+- 当前分支 HEAD：`fdb92ca335853a639e6e32870f72a259a57512b5`；生产代码验收基线：`b8e6175de373154b5065f5d7b14351f08e905f87`。HEAD 与代码基线之间的提交仅修改治理文档。
+- 已复核 `internal/server/bootstrap/researchflow_http_test.go`：现有测试覆盖 Owner Session 认证函数、Application Read Model→publicdto 响应投影和错误码映射，但没有通过 `newResearchflowHTTPHandler` 返回的正式 Handler/mux 发起 Create/Get/Cancel HTTP 请求。
+- `news_researchflow_tavily_live_integration_test.go` 与 multiworker Live 测试验证 Application/Storage/Worker 真实链，不经过 HTTP 路由，不能替代端点级请求链测试。
+- 因此 ARCH-003/006 的 Application/Domain 边界验收保持关闭；另立 Server 验证项 **HTTP-TEST-001**，补充正式路由的请求解码、Owner Session、Use Case 调用、成功响应 JSON 和关键错误行为，不把这项测试缺口混写为 Domain 泄漏。
+- CI 证据：代码 SHA `b8e6175` 的 Required checks 和 Integration CI 均 success；文档 HEAD `fdb92ca` 的 Required checks 与 Integration CI 也均 success。后者是文档提交验收，不改变代码测试覆盖事实。
+- 本轮仅完成源码/测试/CI 复核与任务归档，未修改生产代码或测试代码，未执行本地 Go 测试。HTTP-TEST-001 保持已确认、待实施。
