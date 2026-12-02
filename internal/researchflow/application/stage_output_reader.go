@@ -75,7 +75,7 @@ type GetStageOutputForRunStage struct {
 }
 
 func NewGetStageOutputForRunStage(
-	runs RunReader,
+	runs DomainRunReader,
 	attempts AttemptReader,
 	outputs StageOutputResourceReader,
 ) (*GetStageOutputForRunStage, error) {
@@ -108,7 +108,7 @@ func (reader *GetStageOutputForRunStage) Read(
 	if err := ctx.Err(); err != nil {
 		return StageOutputResource{}, err
 	}
-	aggregate, err := reader.runs.GetRun(ctx, runRef)
+	aggregate, err := reader.runs.GetRunDomain(ctx, runRef)
 	if err != nil {
 		return StageOutputResource{}, fmt.Errorf("read Researchflow Run for Stage Output association: %w", err)
 	}
