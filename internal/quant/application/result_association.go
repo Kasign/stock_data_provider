@@ -233,8 +233,15 @@ func discoverAssociatedResultIDs(
 	if ctx == nil || !validText(runRef) || catalog == nil || outputs == nil {
 		return nil, ErrInvalidResultAssociationRead
 	}
+
+	// Validate the complete persisted Stage set before reading any immutable output.
+	// A malformed aggregate must not cause partial resource reads.
+	type associatedStage struct {
+		stage    RunStageSnapshot
+		contract ResultOutputContract
+	}
 	seenStages := make(map[string]struct{}, len(catalog.byStage))
-	resultIDs := make([]string, 0, len(catalog.ordered))
+	eligible := make([]associatedStage, 0, len(catalog.ordered))
 	for _, stage := range stages {
 		contract, supported := catalog.byStage[stage.Code]
 		if !supported {
@@ -254,18 +261,23 @@ func discoverAssociatedResultIDs(
 			stage.QualitySummaryRef == nil || !validText(*stage.QualitySummaryRef) {
 			return nil, ErrInvalidStoredRecord
 		}
-		resource, err := outputs.Read(ctx, runRef, contract.expectation(stage))
+		eligible = append(eligible, associatedStage{stage: stage, contract: contract})
+	}
+
+	resultIDs := make([]string, 0, len(eligible))
+	for _, item := range eligible {
+		resource, err := outputs.Read(ctx, runRef, item.contract.expectation(item.stage))
 		if err != nil {
-			return nil, fmt.Errorf("read %s Stage Output for Result association: %w", stage.Code, err)
+			return nil, fmt.Errorf("read %s Stage Output for Result association: %w", item.stage.Code, err)
 		}
-		if resource.Ref != *stage.OutputRef || resource.RunRef != runRef ||
-			resource.StageRef != stage.Ref || resource.Kind != "payload" ||
+		if resource.Ref != *item.stage.OutputRef || resource.RunRef != runRef ||
+			resource.StageRef != item.stage.Ref || resource.Kind != "payload" ||
 			!validText(resource.AttemptRef) || len(resource.Content) == 0 {
 			return nil, ErrInvalidStoredRecord
 		}
-		resultID, err := contract.ExtractResultID(json.RawMessage(resource.Content))
+		resultID, err := item.contract.ExtractResultID(json.RawMessage(resource.Content))
 		if err != nil {
-			return nil, fmt.Errorf("extract %s Stage Output ResultID: %w", stage.Code, err)
+			return nil, fmt.Errorf("extract %s Stage Output ResultID: %w", item.stage.Code, err)
 		}
 		if !validText(resultID) {
 			return nil, ErrInvalidStoredRecord

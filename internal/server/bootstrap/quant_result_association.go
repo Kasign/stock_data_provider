@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"\n\tquantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -29,7 +29,7 @@ func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runR
 		return quantcontract.RunStageSet{}, fmt.Errorf("read Researchflow Run for Quant association: %w", err)
 	}
 	if aggregate.Run.Ref != runRef {
-		return quantcontract.RunStageSet{}, researchflowbootstrap.ErrStageOutputIntegrity
+		return quantcontract.RunStageSet{}, quantapplication.ErrInvalidStoredRecord
 	}
 	return quantcontract.RunStageSet{
 		RunRef: aggregate.Run.Ref,

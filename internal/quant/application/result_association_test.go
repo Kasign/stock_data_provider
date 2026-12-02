@@ -136,6 +136,9 @@ func TestResultAssociationVerifierRejectsMissingAssociationAndDuplicateStage(t *
 	if err := duplicateVerifier.VerifyResultAssociation(context.Background(), "run_1", "quant_result_1"); !errors.Is(err, ErrInvalidStoredRecord) {
 		t.Fatalf("duplicate Stage error = %v, want ErrInvalidStoredRecord", err)
 	}
+	if len(reader.expectations) != 1 {
+		t.Fatalf("duplicate Stage set triggered %d Stage Output reads, want only the preceding valid association read", len(reader.expectations))
+	}
 }
 
 func TestGetResultsForRunDiscoversOnlySuccessfulAssociatedQuantStages(t *testing.T) {
