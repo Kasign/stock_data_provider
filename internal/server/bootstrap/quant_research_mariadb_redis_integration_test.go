@@ -188,25 +188,18 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("publish workflow templates: %v", err)
 	}
 
-	// Assert the production composition published quant.research@1.0.0 with the
-	// four Stage codes; otherwise CreateRun below would only prove a News Run.
-	published, err := owner.execution.templateRegistry.Get(ctx, researchflowbootstrap.QuantResearchWorkflowTemplateRef, researchflowbootstrap.QuantResearchWorkflowTemplateVersion)
-	if err != nil {
-		t.Fatalf("read published quant.research template: %v", err)
-	}
-	if len(published.Stages) != 4 {
-		t.Fatalf("quant.research Stage count = %d, want 4", len(published.Stages))
-	}
-	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
-		found := false
-		for _, stage := range published.Stages {
-			if stage.Code == code {
-				found = true
-			}
+	// Assert the opaque Researchflow WorkflowSet exposes the published template identity.
+	// Its Stage composition is verified through the real CreateRun result below.
+	templateFound := false
+	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
+		if summary.Ref == researchflowbootstrap.QuantResearchWorkflowTemplateRef &&
+			summary.Version == researchflowbootstrap.QuantResearchWorkflowTemplateVersion {
+			templateFound = true
+			break
 		}
-		if !found {
-			t.Fatalf("quant.research is missing Stage %s", code)
-		}
+	}
+	if !templateFound {
+		t.Fatal("production WorkflowSet does not contain quant.research@1.0.0")
 	}
 
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
@@ -235,6 +228,21 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("create quant.research Run: %v", err)
+	}
+	if len(created.Stages) != 4 {
+		t.Fatalf("created quant.research Stage count = %d, want 4", len(created.Stages))
+	}
+	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
+		found := false
+		for _, stage := range created.Stages {
+			if stage.StageCode == code {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("created quant.research Run is missing Stage %s", code)
+		}
 	}
 	// 盘口与涨跌停都走 A 方案：Worker 执行前预采集，快照时点严格早于 Run.SystemAsOf，
 	// Risk Stage 在评估时点按 as-of 复用，并由读取侧自行签发授权。
