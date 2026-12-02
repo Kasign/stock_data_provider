@@ -135,7 +135,7 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 		envelope.PublishedAt != "2026-11-06T04:10:00Z" || len(envelope.PayloadFingerprint) != 64 {
 		t.Fatalf("Notification envelope fields are inconsistent: %+v", envelope)
 	}
-	var payload researchflowTerminalPayload
+	var payload researchflowbootstrap.TerminalOutboxPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestResearchflowNotificationPublisherAllowsCancelledGoldenShape(t *testing.
 	if err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message); err != nil {
 		t.Fatalf("Publish() error = %v", err)
 	}
-	var envelope researchflowNotificationEnvelope
+	var envelope notificationbootstrap.EventEnvelope
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatal(err)
 	}

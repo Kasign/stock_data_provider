@@ -127,6 +127,7 @@ func (s newsSearchIntegrationOutboxStore) NowUTC(ctx context.Context) (time.Time
 }
 
 type newsSearchIntegrationNotificationReceiver struct {
+	failFirstRunRef string
 	failFirst atomic.Bool
 	mu        sync.Mutex
 	events    []map[string]any
@@ -136,12 +137,12 @@ func (r *newsSearchIntegrationNotificationReceiver) Receive(ctx context.Context,
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if r.failFirst.CompareAndSwap(true, false) {
-		return errors.New("temporary Notification receiver failure")
-	}
 	var event map[string]any
 	if err := json.Unmarshal(raw, &event); err != nil {
 		return err
+	}
+	if event["subject_ref"] == r.failFirstRunRef && r.failFirst.CompareAndSwap(true, false) {
+		return errors.New("temporary Notification receiver failure")
 	}
 	r.mu.Lock()
 	r.events = append(r.events, event)
@@ -763,58 +764,47 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("RateLimited/Timeout 应各执行两次: rate=%d timeout=%d", fixtureProvider.rateLimitCalls.Load(), fixtureProvider.timeoutCalls.Load())
 	}
 
-	// 使用真实 MariaDB Outbox Store 和 Server Relay，验证发布、暂时失败重试及确认提交。
-	receiver := &newsSearchIntegrationNotificationReceiver{}
+	// 使用 Researchflow Bootstrap 构建真实 Dispatcher，再由 Server Relay 管理进程生命周期。
+	receiver := &newsSearchIntegrationNotificationReceiver{failFirstRunRef: created.Run.RunRef}
 	receiver.failFirst.Store(true)
-	runRefs := []string{
-		created.Run.RunRef, deadlineCreated.Run.RunRef, cancelCreated.Run.RunRef,
-		inFlightCancelCreated.Run.RunRef, recoveryCreated.Run.RunRef, rateLimitedCreated.Run.RunRef, timeoutProviderCreated.Run.RunRef, malformedResponseCreated.Run.RunRef, permanentFailureCreated.Run.RunRef,
+	dispatcher, err := persistence.NewOutboxDispatcher(
+		serverrelay.NewResearchflowNotificationPublisher(receiver),
+		researchflowbootstrap.OutboxDispatchConfig{
+			WorkerID: "integration:notification-relay", BatchSize: len(runRefs),
+			MaxConcurrency: len(runRefs), LeaseDuration: time.Second, PublishTimeout: 500 * time.Millisecond,
+		},
+	)
+	if err != nil {
+		t.Fatalf("创建 Researchflow Bootstrap Outbox Dispatcher 失败: %v", err)
 	}
-	for index, runRef := range runRefs {
-		relay, err := serverrelay.NewResearchflowNotificationRelay(
-			newsSearchIntegrationOutboxStore{repository: repository, runRef: runRef},
-			receiver,
-			serverrelay.ResearchflowNotificationConfig{
-				WorkerID:  "integration:notification-relay:" + runRef,
-				BatchSize: 1, PollInterval: 10 * time.Millisecond,
-				LeaseDuration: time.Second, PublishTimeout: 500 * time.Millisecond,
-			},
-			nil,
-		)
-		if err != nil {
-			t.Fatalf("创建 Researchflow Notification Relay 失败: %v", err)
+	relay, err := serverrelay.NewResearchflowNotificationRelay(dispatcher, serverrelay.ResearchflowNotificationConfig{
+		WorkerID: "integration:notification-relay", BatchSize: len(runRefs),
+		PollInterval: 10 * time.Millisecond, LeaseDuration: time.Second, PublishTimeout: 500 * time.Millisecond,
+	}, nil)
+	if err != nil {
+		t.Fatalf("创建 Researchflow Notification Relay 失败: %v", err)
+	}
+	firstDispatch, err := relay.ProcessOnce(ctx)
+	if err != nil || firstDispatch.Claimed != len(runRefs) ||
+		firstDispatch.Published != len(runRefs)-1 || firstDispatch.Retried != 1 {
+		t.Fatalf("Outbox 批次应有一条暂时失败并安排重试：result=%+v err=%v", firstDispatch, err)
+	}
+	retryDeadline := time.Now().Add(10 * time.Second)
+	for {
+		retryDispatch, retryErr := relay.ProcessOnce(ctx)
+		if retryErr != nil {
+			t.Fatalf("执行 Researchflow Outbox 重试失败: %v", retryErr)
 		}
-		firstDispatch, err := relay.ProcessOnce(ctx)
-		if err != nil {
-			t.Fatalf("执行 Researchflow Outbox 首次投递失败: %v", err)
+		if retryDispatch.Published == 1 {
+			break
 		}
-		if firstDispatch.Claimed != 1 {
-			t.Fatalf("Run %s 应恰好 Claim 一条终态 Outbox，实际=%+v", runRef, firstDispatch)
+		if time.Now().After(retryDeadline) {
+			t.Fatalf("暂时失败的 Outbox 未在重试窗口内重新投递: %+v", retryDispatch)
 		}
-		if index == 0 {
-			if firstDispatch.Retried != 1 || firstDispatch.Published != 0 {
-				t.Fatalf("首次 Notification 暂时失败应进入 Outbox Retry：%+v", firstDispatch)
-			}
-			retryDeadline := time.Now().Add(10 * time.Second)
-			for {
-				retryDispatch, retryErr := relay.ProcessOnce(ctx)
-				if retryErr != nil {
-					t.Fatalf("执行 Researchflow Outbox 重试失败: %v", retryErr)
-				}
-				if retryDispatch.Published == 1 {
-					break
-				}
-				if time.Now().After(retryDeadline) {
-					t.Fatalf("暂时失败的 Outbox 未在重试窗口内重新投递: %+v", retryDispatch)
-				}
-				select {
-				case <-ctx.Done():
-					t.Fatalf("等待 Outbox 重试成功失败: %v", ctx.Err())
-				case <-time.After(50 * time.Millisecond):
-				}
-			}
-		} else if firstDispatch.Published != 1 || firstDispatch.Retried != 0 {
-			t.Fatalf("Run %s 的终态 Outbox 未成功投递: %+v", runRef, firstDispatch)
+		select {
+		case <-ctx.Done():
+			t.Fatalf("等待 Outbox 重试成功失败: %v", ctx.Err())
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 
