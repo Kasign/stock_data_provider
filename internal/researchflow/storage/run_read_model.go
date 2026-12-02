@@ -39,6 +39,7 @@ func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.R
 			StageRef:            stage.Ref,
 			RunRef:              stage.RunRef,
 			StageCode:           stage.Code,
+			AttemptNo:           stage.AttemptNo,
 			Status:              string(stage.Status),
 			Version:             stage.Version,
 			Required:            stage.Required,
