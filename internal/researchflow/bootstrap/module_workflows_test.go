@@ -178,7 +178,6 @@ func TestBuildModuleWorkflowSetRejectsMissingResourcePolicyRegistry(t *testing.T
 	}
 }
 
-
 func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	declarations := []stageport.ModuleCapabilities{workflowTestQuantCapabilities()}
 	policies, err := BuildModuleResourcePolicies(declarations...)
