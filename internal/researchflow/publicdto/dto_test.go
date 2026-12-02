@@ -136,7 +136,7 @@ func TestApplicationProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 		RunRef: "run_schema", SchemaVersion: "1.0.0", Status: string(domain.RunPartial), Version: 2,
 		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1.0.0",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		InputSnapshotRefs: []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
+		InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
 		StartedAt: &now, FinishedAt: timePointer(now.Add(time.Minute)),
 		ResultSummaryRef: stringPointer("summary_1"),
 	})
@@ -252,8 +252,8 @@ func timePointer(v time.Time) *time.Time { return &v }
 
 func applicationRunSummaryForTest() *application.ResultSummarySnapshot {
 	return &application.ResultSummarySnapshot{
-		StageOutcomes: map[string]string{"quote": "degraded"},
-		ExcludedStages: []application.ExcludedStageSnapshot{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}},
+		StageOutcomes:     map[string]string{"quote": "degraded"},
+		ExcludedStages:    []application.ExcludedStageSnapshot{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}},
 		MissingStageCodes: []string{"risk"}, DegradedStageCodes: []string{"quote"},
 		BlockedStageCodes: []string{}, ReasonCodes: []string{"source_partial"},
 		Coverage: 0.5, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{"risk": "unknown"},
@@ -391,7 +391,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 		}},
 		ResultSummary: &application.ResultSummarySnapshot{
 			StageOutcomes: map[string]string{"quant.sma20": string(domain.StageDegraded)},
-			ReasonCodes: []string{"source_partial"}, QualityStatus: "incomplete",
+			ReasonCodes:   []string{"source_partial"}, QualityStatus: "incomplete",
 		},
 	}
 	aggregate := RunAggregateFromApplication(readModel)
@@ -421,7 +421,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 	}
 }
 
-func TestCreateRunRequestMapsToIsolatedDomainCommand(t *testing.T) {
+func TestCreateRunRequestMapsToIsolatedApplicationCommand(t *testing.T) {
 	request := CreateRunRequest{
 		SchemaVersion: "1.0.0", IdempotencyKey: "idem_1",
 		TemplateRef: "daily", TemplateVersion: "1.0.0",
