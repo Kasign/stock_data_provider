@@ -3,12 +3,12 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
