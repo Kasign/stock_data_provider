@@ -55,9 +55,9 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 		},
 		quality: quantstage.FactorQualitySummary{
 			SchemaVersion:         quantstage.FactorQualitySchemaVersion,
-			MetricCode:         "ma20_distance",
-			QualityStatus:      "valid",
-			CalendarQualityStatus:      "valid",
+			MetricCode:            "ma20_distance",
+			QualityStatus:         "valid",
+			CalendarQualityStatus: "valid",
 			ExpectedTradingDays:   20,
 			ObservedBars:          20,
 			MinimumRequiredBars:   20,
@@ -151,7 +151,7 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
 	policy := stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint: strings.Repeat("c", 64),
+		PolicyFingerprint:    strings.Repeat("c", 64),
 		AllowedProviderCodes: []string{"baostock"},
 	}
 	adapter := &quantFactorStageAdapterStub{}
