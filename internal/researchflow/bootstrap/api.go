@@ -41,7 +41,6 @@ type (
 	ResultSummary    = domain.ResultSummary
 	Run              = domain.Run
 	Stage            = domain.Stage
-	CreateRunCommand = domain.CreateRunCommand
 
 	CreateRunResult = application.CreateRunResult
 
