@@ -12,18 +12,18 @@ import (
 )
 
 const (
-	newsAssociationTestRunRef = "run:researchflow:news-001"
-	newsAssociationTestNewsID = "news:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	newsAssociationUnrelatedNewsID = "news:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	newsAssociationTestOutputRef = "stage_output:sha256:1111111111111111111111111111111111111111111111111111111111111111"
-	newsAssociationTestQualityRef = "stage_output:sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	newsAssociationTestRunRef       = "run:researchflow:news-001"
+	newsAssociationTestNewsID       = "news:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	newsAssociationUnrelatedNewsID  = "news:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	newsAssociationTestOutputRef    = "stage_output:sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	newsAssociationTestQualityRef   = "stage_output:sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	newsAssociationTestFeedStageRef = "stage:news.collect_feeds"
 )
 
 type newsAssociationRunReaderStub struct {
 	stages []newsapp.RunEvidenceStage
-	err error
-	calls int
+	err    error
+	calls  int
 }
 
 func (stub *newsAssociationRunReaderStub) GetRunEvidenceStages(_ context.Context, _ string) ([]newsapp.RunEvidenceStage, error) {
@@ -32,9 +32,9 @@ func (stub *newsAssociationRunReaderStub) GetRunEvidenceStages(_ context.Context
 }
 
 type newsAssociationOutputReaderStub struct {
-	content json.RawMessage
-	err error
-	calls int
+	content      json.RawMessage
+	err          error
+	calls        int
 	expectations []newsapp.EvidenceOutputExpectation
 }
 
@@ -125,9 +125,9 @@ func TestNewsEvidenceAssociationMatchesFeedOutput(t *testing.T) {
 func TestNewsEvidenceAssociationRejectsUnrelatedOrMissingStage(t *testing.T) {
 	payload := newsAssociationFeedPayload(t, newsAssociationTestNewsID)
 	cases := []struct {
-		name string
-		stages []newsapp.RunEvidenceStage
-		newsID string
+		name     string
+		stages   []newsapp.RunEvidenceStage
+		newsID   string
 		wantRead int
 	}{
 		{"different news id", []newsapp.RunEvidenceStage{newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsFeedStageCode, "succeeded")}, newsAssociationUnrelatedNewsID, 1},
@@ -137,7 +137,9 @@ func TestNewsEvidenceAssociationRejectsUnrelatedOrMissingStage(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			verifier, outputs, err := newsAssociationVerifier(tc.stages, payload)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			err = verifier.VerifyEvidenceAssociation(context.Background(), newsAssociationTestRunRef, newsapp.GetEvidenceRequest{NewsID: tc.newsID})
 			if !errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
 				t.Fatalf("error = %v, want ErrEvidenceAssociationNotFound", err)
@@ -157,7 +159,10 @@ func TestNewsEvidenceAssociationFailsClosedOnInconsistentEvidence(t *testing.T) 
 	noQuality := valid
 	noQuality.QualitySummaryRef = nil
 	foreign := newsAssociationStage("run:researchflow:other", newsmodulebootstrap.NewsFeedStageCode, "succeeded")
-	cases := []struct { name string; stages []newsapp.RunEvidenceStage }{
+	cases := []struct {
+		name   string
+		stages []newsapp.RunEvidenceStage
+	}{
 		{"succeeded stage without output ref", []newsapp.RunEvidenceStage{noOutput}},
 		{"succeeded stage without quality ref", []newsapp.RunEvidenceStage{noQuality}},
 		{"duplicate stage code", []newsapp.RunEvidenceStage{valid, valid}},
@@ -166,7 +171,9 @@ func TestNewsEvidenceAssociationFailsClosedOnInconsistentEvidence(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			verifier, _, err := newsAssociationVerifier(tc.stages, payload)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			err = verifier.VerifyEvidenceAssociation(context.Background(), newsAssociationTestRunRef, newsapp.GetEvidenceRequest{NewsID: newsAssociationTestNewsID})
 			if !errors.Is(err, newsapp.ErrEvidenceAssociationIntegrity) {
 				t.Fatalf("error = %v, want fail-closed ErrEvidenceAssociationIntegrity", err)
@@ -183,7 +190,9 @@ func TestNewsEvidenceAssociationPropagatesReadFailures(t *testing.T) {
 			newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsFeedStageCode, "succeeded"),
 		}}, outputs,
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = verifier.VerifyEvidenceAssociation(context.Background(), newsAssociationTestRunRef, newsapp.GetEvidenceRequest{NewsID: newsAssociationTestNewsID})
 	if err == nil || errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
 		t.Fatalf("read failure must propagate, not degrade to not-found: %v", err)
@@ -196,15 +205,21 @@ func TestNewsEvidenceAssociationRejectsInvalidArgumentsAndRunReadFailure(t *test
 		verifier, outputs, err := newsAssociationVerifier([]newsapp.RunEvidenceStage{
 			newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsFeedStageCode, "succeeded"),
 		}, payload)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := verifier.VerifyEvidenceAssociation(context.Background(), runRef, newsapp.GetEvidenceRequest{NewsID: newsAssociationTestNewsID}); err == nil {
 			t.Fatalf("invalid runRef %q must be rejected", runRef)
 		}
-		if outputs.calls != 0 { t.Fatalf("invalid runRef triggered %d output reads", outputs.calls) }
+		if outputs.calls != 0 {
+			t.Fatalf("invalid runRef triggered %d output reads", outputs.calls)
+		}
 	}
 	for _, newsID := range []string{"", "  ", " news:0001 "} {
 		verifier, _, err := newsAssociationVerifier(nil, payload)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := verifier.VerifyEvidenceAssociation(context.Background(), newsAssociationTestRunRef, newsapp.GetEvidenceRequest{NewsID: newsID}); err == nil {
 			t.Fatalf("invalid NewsID %q must be rejected", newsID)
 		}
@@ -213,7 +228,9 @@ func TestNewsEvidenceAssociationRejectsInvalidArgumentsAndRunReadFailure(t *test
 		&newsAssociationRunReaderStub{err: errors.New("Run store unavailable")},
 		&newsAssociationOutputReaderStub{content: payload},
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := verifier.VerifyEvidenceAssociation(context.Background(), newsAssociationTestRunRef, newsapp.GetEvidenceRequest{NewsID: newsAssociationTestNewsID}); err == nil ||
 		errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
 		t.Fatalf("Run read failure must propagate: %v", err)

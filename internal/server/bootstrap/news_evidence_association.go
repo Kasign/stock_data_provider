@@ -35,7 +35,7 @@ func (adapter newsEvidenceRunStageReaderAdapter) GetRunEvidenceStages(
 	for _, stage := range aggregate.Stages {
 		stages = append(stages, newsapp.RunEvidenceStage{
 			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
-			OutputRef: cloneNewsAssociationRef(stage.OutputRef),
+			OutputRef:         cloneNewsAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneNewsAssociationRef(stage.QualitySummaryRef),
 		})
 	}
@@ -57,12 +57,12 @@ func (adapter newsEvidenceStageOutputReaderAdapter) ReadEvidenceOutput(
 	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
 		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.PayloadSchemaRef,
-		QualitySummarySchemaRef: expectation.QualitySummarySchemaRef,
-		ExpectedStageRef: expectation.ExpectedStageRef,
-		ExpectedOutputRef: expectation.ExpectedOutputRef,
+		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
+		ExpectedStageRef:          expectation.ExpectedStageRef,
+		ExpectedOutputRef:         expectation.ExpectedOutputRef,
 		ExpectedQualitySummaryRef: expectation.ExpectedQualitySummaryRef,
-		PayloadValidator: expectation.PayloadValidator,
-		QualitySummaryValidator: expectation.QualitySummaryValidator,
+		PayloadValidator:          expectation.PayloadValidator,
+		QualitySummaryValidator:   expectation.QualitySummaryValidator,
 	})
 	if err != nil {
 		return newsapp.EvidenceOutputResource{}, err

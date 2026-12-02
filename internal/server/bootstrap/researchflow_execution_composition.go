@@ -225,7 +225,7 @@ func newResearchflowComposition(
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository, runtimeStore: runtimeStore, outboxStore: outboxStore,
-		templateRegistry: templateRegistry,
+		templateRegistry:  templateRegistry,
 		workflowTemplates: workflowTemplates, resourcePolicies: policyResolver,
 		parameterSchemas: workflowSet.ParameterSchemas, applicability: workflowSet.Applicability,
 		outputRegistries: outputRegistries, stageExecutor: stageExecutor,

@@ -9,9 +9,9 @@ import (
 )
 
 var (
-	ErrEvidenceAssociationNotFound = errors.New("news.evidence.association_not_found")
+	ErrEvidenceAssociationNotFound    = errors.New("news.evidence.association_not_found")
 	ErrEvidenceAssociationUnavailable = errors.New("news.evidence.association_unavailable")
-	ErrEvidenceAssociationIntegrity = errors.New("news.evidence.association_integrity")
+	ErrEvidenceAssociationIntegrity   = errors.New("news.evidence.association_integrity")
 )
 
 type RunEvidenceAssociationVerifier interface {
@@ -19,11 +19,11 @@ type RunEvidenceAssociationVerifier interface {
 }
 
 type RunEvidenceStage struct {
-	RunRef string
-	Ref string
-	Code string
-	Status string
-	OutputRef *string
+	RunRef            string
+	Ref               string
+	Code              string
+	Status            string
+	OutputRef         *string
 	QualitySummaryRef *string
 }
 
@@ -32,16 +32,16 @@ type RunEvidenceStageReader interface {
 }
 
 type EvidenceOutputExpectation struct {
-	StageCode string
-	OutputType string
-	SchemaVersion string
-	PayloadSchemaRef string
-	QualitySummarySchemaRef string
-	ExpectedStageRef string
-	ExpectedOutputRef string
+	StageCode                 string
+	OutputType                string
+	SchemaVersion             string
+	PayloadSchemaRef          string
+	QualitySummarySchemaRef   string
+	ExpectedStageRef          string
+	ExpectedOutputRef         string
 	ExpectedQualitySummaryRef string
-	PayloadValidator func(json.RawMessage) error
-	QualitySummaryValidator func(json.RawMessage) error
+	PayloadValidator          func(json.RawMessage) error
+	QualitySummaryValidator   func(json.RawMessage) error
 }
 
 type EvidenceOutputResource struct {
@@ -53,21 +53,21 @@ type EvidenceOutputReader interface {
 }
 
 type EvidenceAssociationOutputContract struct {
-	StageCode string
-	OutputType string
-	SchemaVersion string
-	PayloadSchemaRef string
+	StageCode               string
+	OutputType              string
+	SchemaVersion           string
+	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
-	PayloadValidator func(json.RawMessage) error
+	PayloadValidator        func(json.RawMessage) error
 	QualitySummaryValidator func(json.RawMessage) error
-	ExtractEvidenceIDs func(json.RawMessage) ([]string, error)
+	ExtractEvidenceIDs      func(json.RawMessage) ([]string, error)
 }
 
 type runEvidenceAssociationVerifier struct {
-	runs RunEvidenceStageReader
-	outputs EvidenceOutputReader
+	runs      RunEvidenceStageReader
+	outputs   EvidenceOutputReader
 	contracts map[string]EvidenceAssociationOutputContract
-	ordered []EvidenceAssociationOutputContract
+	ordered   []EvidenceAssociationOutputContract
 }
 
 func NewRunEvidenceAssociationVerifier(
@@ -81,7 +81,7 @@ func NewRunEvidenceAssociationVerifier(
 	verifier := &runEvidenceAssociationVerifier{
 		runs: runs, outputs: outputs,
 		contracts: make(map[string]EvidenceAssociationOutputContract, len(contracts)),
-		ordered: append([]EvidenceAssociationOutputContract(nil), contracts...),
+		ordered:   append([]EvidenceAssociationOutputContract(nil), contracts...),
 	}
 	for _, contract := range contracts {
 		if !validEvidenceAssociationRef(contract.StageCode) ||
@@ -143,10 +143,10 @@ func (verifier *runEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 			StageCode: contract.StageCode, OutputType: contract.OutputType,
 			SchemaVersion: contract.SchemaVersion, PayloadSchemaRef: contract.PayloadSchemaRef,
 			QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
-			ExpectedStageRef: stage.Ref, ExpectedOutputRef: *stage.OutputRef,
+			ExpectedStageRef:        stage.Ref, ExpectedOutputRef: *stage.OutputRef,
 			ExpectedQualitySummaryRef: *stage.QualitySummaryRef,
-			PayloadValidator: contract.PayloadValidator,
-			QualitySummaryValidator: contract.QualitySummaryValidator,
+			PayloadValidator:          contract.PayloadValidator,
+			QualitySummaryValidator:   contract.QualitySummaryValidator,
 		})
 		if readErr != nil {
 			return fmt.Errorf("read %s Stage Output association: %w", contract.StageCode, readErr)

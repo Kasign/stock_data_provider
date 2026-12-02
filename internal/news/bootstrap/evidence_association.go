@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"encoding/json"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	"errors"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	"fmt"
 
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -46,7 +46,6 @@ func ExtractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error)
 	return ids, nil
 }
 
- 
 // NewRunEvidenceAssociationVerifier builds the News-owned Run↔Evidence verifier.
 // Researchflow-specific persistence adapters are supplied by the Root through News Application ports.
 func NewRunEvidenceAssociationVerifier(
@@ -61,7 +60,7 @@ func NewRunEvidenceAssociationVerifier(
 			StageCode: entry.StageCode, OutputType: entry.OutputType,
 			SchemaVersion: entry.SchemaVersion, PayloadSchemaRef: entry.PayloadSchemaRef,
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-			PayloadValidator: entry.PayloadValidator,
+			PayloadValidator:        entry.PayloadValidator,
 			QualitySummaryValidator: entry.QualitySummaryValidator,
 			ExtractEvidenceIDs: func(raw json.RawMessage) ([]string, error) {
 				return ExtractEvidenceIDs(entry.StageCode, raw)
