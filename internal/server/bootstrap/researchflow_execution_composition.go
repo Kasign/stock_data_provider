@@ -34,7 +34,7 @@ type researchflowComposition struct {
 	runtimeStore       researchflowbootstrap.RuntimeStore
 	outboxStore        researchflowbootstrap.OutboxStore
 	templateRegistry   researchflowbootstrap.TemplatePublisher
-	workflowSet       *researchflowbootstrap.ModuleWorkflowSet
+	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	resourcePolicies   researchflowbootstrap.ResourcePolicyResolver
 	outputRegistries   researchflowbootstrap.StageOutputRegistryResolver
 	stageExecutor      researchflowbootstrap.StageExecutor
