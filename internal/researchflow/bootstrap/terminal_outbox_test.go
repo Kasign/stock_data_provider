@@ -12,7 +12,7 @@ func TestValidateTerminalOutboxMessageMapsValidatedApplicationPayload(t *testing
 	finishedAt := time.Date(2026, 12, 2, 9, 30, 0, 0, time.UTC)
 	payload := TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: "succeeded",
-		SystemAsOf: "2026-12-02T09:29:00Z", FinishedAt: "2026-12-02T09:30:00Z",
+		SystemAsOf: "2026-12-02T09:29:00.000000000Z", FinishedAt: "2026-12-02T09:30:00.000000000Z",
 		TemplateRef: "template.test", TemplateVersion: "1.0.0",
 	}
 	summaryRef := "summary_001"
@@ -31,7 +31,7 @@ func TestValidateTerminalOutboxMessageMapsValidatedApplicationPayload(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.RunRef != "run_001" || got.FinishedAt != "2026-12-02T09:30:00Z" ||
+	if got.RunRef != "run_001" || got.FinishedAt != "2026-12-02T09:30:00.000000000Z" ||
 		got.ResultSummaryRef == nil || *got.ResultSummaryRef != summaryRef {
 		t.Fatalf("unexpected Bootstrap terminal event DTO: %+v", got)
 	}
