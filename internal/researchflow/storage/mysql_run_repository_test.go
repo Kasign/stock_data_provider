@@ -505,7 +505,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		},
 		Parameters: json.RawMessage(`{"symbol":"AAA"}`),
 	}
-	created, err := repository.CreateRunAtomic(ctx, record)
+	_, err = repository.CreateRunAtomic(ctx, record)
 	if err != nil {
 		t.Fatalf("CreateRunAtomic: %v", err)
 	}
