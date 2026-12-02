@@ -1225,3 +1225,14 @@
 - 识别两组重复 alias 候选（Stage Output Registry、Resource Policy Registry），但全仓引用矩阵尚未完成，暂不修改导出。
 - 本轮未修改生产代码；审计范围、已确认消费者和限制详见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)及[跨模块问题台账](./跨模块问题台账.md)的 AUDIT-002 续记。
 - 当前 P1-0 仍进行中；AUDIT-002 未关闭，ARCH-001/002/004/005 继续保持开放。
+
+
+### 2026-12-02 AUDIT-002 第二轮 Review 与 Bootstrap API 收敛
+
+- Review 基线：分支 `repair_all`，HEAD `125a75524d62ea6e56dbf07ce9b0f8c2bca7526b`。与已通过 13/13 CI 的代码 SHA `5b953ddacd9c2a23b455ea246bea46018cf86a07` 相比，之间仅有文档提交；本轮代码变更前的生产代码仍对应该已验证基线。
+- 修正第一轮误判：`internal/server/bootstrap/researchflow_runtime.go` 的 `principalStageExecutor` 通过 Bootstrap 包使用 `StageExecutor`、`StageExecutionRequest`、`StageExecutionResult`；`internal/server/relay/researchflow_notification.go` 通过 Bootstrap 包使用 `OutboxMessage`、`OutboxStore`、`OutboxDispatcher`、`OutboxDispatcherConfig`、`OutboxDispatchResult`，并调用 `NewOutboxDispatcher`。这些均为真实生产消费者，保留。Runtime 中原本对同一 Bootstrap 包使用两个 import alias，本轮统一为 `researchflowbootstrap`。
+- `researchflow_http.go` 已使用 `publicdto.CreateRunRequest` 和 `publicdto.RunAggregateFromDomain`，但 Handler 的投影入口仍接收 Bootstrap 暴露的 Domain `Run/Stage`；Owner GetRun 仍返回 `CreateRunResult`。所以 HTTP wire DTO 已迁移，不代表 Application Read Model 已解耦；ARCH-003/006 继续开放。
+- 本轮收敛确认无 Server/Relay 调用方的重复/闲置导出：删除 `Registry` 重复 alias（测试辅助统一使用 `StageOutputRegistry`）、`ResourcePolicyStore/PolicyRegistry`、`StageExecutorRegistration` 及其无调用方 Dispatcher 转发构造器、无调用方的 Registry Set/Resource Policy Registry 构造转发器，以及无消费者的 Policy 错误和资源 ref 常量转发。保留实际生产使用的能力 Port、错误哨兵、Outbox API 和当前 Domain Read Model 过渡类型。
+- `AdaptStagePortExecutor`、`ResourcePolicySnapshotToPort`、`BuildStageOutputRegistry`、`ParameterSchemaStore`、`ResourcePolicySnapshot` 仍被 Server 的测试辅助代码引用，暂不删除。该测试辅助代码是独立的测试归属债务，不属于生产 Root 装配。
+- 另发现 Server 包仍有 News/Quant test-only Stage Composition/Executor helper；`news_search_stage_test.go` 与 `news_search_stage_mariadb_integration_test.go` 仍调用旧 News 测试组合辅助。需继续区分模块行为测试与真正 Root/跨模块集成测试，不能因 49 项测试迁移完成就认定 Server 测试辅助全部清零。
+- 本轮修改范围：Researchflow Bootstrap API、Server Runtime import alias、两个 Server test helper 的重复类型名、主控/台账/专项计划和 Server/Researchflow 模块卡点。针对性 Go 测试与 CI 需在本组代码改动完成后统一执行；提交前未把旧 SHA CI 结果冒充新 SHA 结果。

@@ -103,3 +103,10 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - Server 仍保留真实 Root 能力组合、Dispatcher 路由、授权顺序、跨模块 Result/Evidence Association 和 MariaDB/Redis 集成测试；这些测试验证的是组合根和跨模块行为，不应迁入单一业务模块。
 - Persistence Facade 已复审：`persistenceStore` 是 Bootstrap 内部私有接口；Root 只分别获得 RuntimeStore、OwnerStore、OutboxStore、TemplatePublisher、DatabaseClock、StageOutputAssociationReader。AttemptReader 留在内部，不需要再按单方法拆分。
 - 仍未完成：完整 Report Projector、Research Context、LLM/Notification 真实生产消费者、Worker 并发/恢复深度审计和完整生产 E2E。
+
+
+### 2026-12-02 Bootstrap API 第二轮消费者复审
+
+- Server Runtime 和 Server Relay 对 Researchflow Bootstrap 的真实消费者已补入 AUDIT-002 矩阵；第一轮关于 StageExecutionRequest/Result 未被生产使用的判断已纠正。
+- Server HTTP 使用 publicdto 投影 JSON，但 Application GetRun 仍返回 Domain Run/Stage；稳定 Application Read DTO 尚未完成，ARCH-003/006 继续开放。
+- Server 测试目录仍有 test-only News/Quant Stage Composition/Executor helper；模块侧 49 项测试迁移不等于这些辅助层已全部迁走。后续按调用者逐项迁移，不删除覆盖。

@@ -19,7 +19,7 @@ const newsSearchStageOutputRegistryVersion = newsmodulebootstrap.NewsSearchStage
 type newsSearchStageComposition struct {
 	providers newsapp.ProviderSet
 	executor  newsSearchStageExecutor
-	registry  *researchflowbootstrap.Registry
+	registry  *researchflowbootstrap.StageOutputRegistry
 }
 
 func newNewsSearchStageComposition(cfg newscontract.Config, client *platformhttpclient.Client) (*newsSearchStageComposition, error) {
@@ -72,7 +72,7 @@ func (c *newsSearchStageComposition) providerCodes() ([]string, error) {
 	return newsmodulebootstrap.SearchProviderCodes(c.providers)
 }
 
-func newNewsStageOutputRegistry(version string, includeFeed bool) (*researchflowbootstrap.Registry, error) {
+func newNewsStageOutputRegistry(version string, includeFeed bool) (*researchflowbootstrap.StageOutputRegistry, error) {
 	descriptor := newsmodulebootstrap.NewsStageOutputDescriptor(version, includeFeed)
 	return researchflowbootstrap.BuildStageOutputRegistry(descriptor)
 }

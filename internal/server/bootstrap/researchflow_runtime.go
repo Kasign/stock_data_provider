@@ -7,7 +7,6 @@ import (
 	"time"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -95,28 +94,28 @@ func validateDeclaredServicePrincipal(
 type principalStageExecutor struct {
 	principal    *platformsecurity.Principal
 	requirements map[string]stageport.ServiceIdentityRequirement
-	next         researchflowapplication.StageExecutor
+	next         researchflowbootstrap.StageExecutor
 }
 
 func (e principalStageExecutor) ExecuteStage(
 	ctx context.Context,
-	request researchflowapplication.StageExecutionRequest,
-) (researchflowapplication.StageExecutionResult, error) {
+	request researchflowbootstrap.StageExecutionRequest,
+) (researchflowbootstrap.StageExecutionResult, error) {
 	if e.next == nil {
-		return researchflowapplication.StageExecutionResult{}, errors.New("Researchflow Stage Executor is unavailable")
+		return researchflowbootstrap.StageExecutionResult{}, errors.New("Researchflow Stage Executor is unavailable")
 	}
 	if requirement, required := e.requirements[request.Stage.Code]; required {
 		if e.principal == nil || e.principal.Subject != requirement.PrincipalRef ||
 			e.principal.Kind != platformsecurity.IdentityService ||
 			e.principal.AuthMethod != platformsecurity.AuthMethodServiceBearer {
-			return researchflowapplication.StageExecutionResult{}, fmt.Errorf(
+			return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf(
 				"trusted service identity %q is unavailable for Stage %s",
 				requirement.PrincipalRef, request.Stage.Code,
 			)
 		}
 		for _, scope := range requirement.RequiredScopes {
 			if !containsServiceScope(e.principal.Scopes, scope) {
-				return researchflowapplication.StageExecutionResult{}, fmt.Errorf(
+				return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf(
 					"trusted service identity %q lacks required Scope %q for Stage %s",
 					requirement.PrincipalRef, scope, request.Stage.Code,
 				)
@@ -124,7 +123,7 @@ func (e principalStageExecutor) ExecuteStage(
 		}
 		trustedContext, err := platformsecurity.WithPrincipal(ctx, *e.principal)
 		if err != nil {
-			return researchflowapplication.StageExecutionResult{}, fmt.Errorf("attach trusted service identity: %w", err)
+			return researchflowbootstrap.StageExecutionResult{}, fmt.Errorf("attach trusted service identity: %w", err)
 		}
 		ctx = trustedContext
 	}

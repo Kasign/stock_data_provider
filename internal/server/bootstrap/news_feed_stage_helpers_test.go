@@ -19,7 +19,7 @@ type newsFeedStageComposition struct {
 	resourceRefs     []string
 	sourcePolicies   []newscontract.FeedSource
 	providerPolicies []newscontract.ProviderOutputPolicyRegistration
-	registry         *researchflowbootstrap.Registry
+	registry         *researchflowbootstrap.StageOutputRegistry
 }
 
 func newNewsFeedStageComposition(

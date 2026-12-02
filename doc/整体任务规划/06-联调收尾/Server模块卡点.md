@@ -162,3 +162,11 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server 保留 Root 能力装配、Dispatcher 路由、Owner 授权顺序、News/Quant Result/Evidence Association 适配以及 MariaDB/Redis 真实跨模块集成测试；不再承担 WorkflowTemplate/Schema/Applicability 规则断言。
 - Persistence Facade 已复审：Server 分别消费 OwnerStore、RuntimeStore、OutboxStore、TemplatePublisher、DatabaseClock 和 StageOutputAssociationReader；没有把 Researchflow 私有 persistenceStore 暴露到 Root。
 - 代码验收 SHA `5b953dd` 的 13 项 CI 检查已全部通过；ARCH-001/002/004/005 继续保持开放。
+
+
+## 2026-12-02 Researchflow Bootstrap API 与 Server 测试辅助复审
+
+- 修正第一轮 API 消费者误判：Server Runtime 使用 Bootstrap `StageExecutionRequest/Result`，Server Relay 使用 Bootstrap Outbox API；这些是实际生产依赖。
+- Server HTTP 已通过 `publicdto` 投影 JSON，但 GetRun 仍返回 Domain `Run/Stage`，关联适配器仍依赖这些模型；Read DTO 收敛继续归 ARCH-003/006。
+- Server Bootstrap 测试目录仍存在 `news_search_stage_helpers_test.go`、`news_feed_stage_helpers_test.go`、`quant_*_stage_helpers_test.go` 等 test-only Stage Composition/Executor 包装。News Search 单测和 MariaDB 集成测试仍调用旧 test-only composition；这不代表生产 Root 仍逐 Stage 装配，但也不能把 Server 测试辅助全部描述为已清零。
+- 49 项测试迁移的统计保持有效；下一步逐项审查残留 helper 的调用者，将模块 Stage 行为断言迁回 News/Quant，将真实 Root 装配和跨模块验证保留在 Server。

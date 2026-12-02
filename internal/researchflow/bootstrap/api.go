@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/execution"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
@@ -22,7 +21,6 @@ type (
 	StageExecutor                = application.StageExecutor
 	StageExecutionRequest        = application.StageExecutionRequest
 	StageExecutionResult         = application.StageExecutionResult
-	StageExecutorRegistration    = application.StageExecutorRegistration
 	ResourcePolicyResolver       = application.ResourcePolicyResolver
 	StageOutputExpectation       = application.StageOutputExpectation
 	StageOutputResource          = application.StageOutputResource
@@ -39,8 +37,10 @@ type (
 	OutboxDispatcherConfig = application.OutboxDispatcherConfig
 	OutboxDispatchResult   = application.OutboxDispatchResult
 
-	// HTTP 投影与结果读取使用的 domain 类型别名：JSON 形态完全不变，
-	// Server 只换类型来源，不做 DTO 形态迁移。
+		// Transitional Domain model aliases returned by current Application use cases.
+	// Server serializes through publicdto, but GetRun/CreateRun/CancelRun still expose
+	// Domain Run/Stage models through CreateRunResult. Replace these with a stable
+	// Application read model before removing the Domain aliases.
 	RunStatus        = domain.RunStatus
 	StageStatus      = domain.StageStatus
 	ResultSummary    = domain.ResultSummary
@@ -51,16 +51,13 @@ type (
 	CreateRunResult = application.CreateRunResult
 
 	// 模板装配阶段的公开类型别名（Server 组合根持有但不构造规则）。
-	Registry                    = stageoutput.Registry
 	StageOutputRegistry         = stageoutput.Registry
 	ParameterSchemaStore        = parameterschema.Validator
 	ParameterSchemaValidator    = template.ParameterSchemaValidator
-	ResourcePolicyStore         = resourcepolicy.Registry
 	WorkflowTemplate            = template.WorkflowTemplate
 	ApplicabilityEvaluator      = template.ApplicabilityEvaluator
 	ResourcePolicySnapshot      = resourcepolicy.Snapshot
 	StageOutputRegistryResolver = application.StageOutputRegistryResolver
-	PolicyRegistry              = resourcepolicy.Registry
 )
 
 // Stage 成功态常量别名（结果与关联校验的成功判定使用）。
@@ -80,33 +77,8 @@ var (
 	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
 	ErrInvalidCommand             = domain.ErrInvalidCommand
-	ErrPolicyNotFound             = resourcepolicy.ErrPolicyNotFound
-	ErrNoProviders                = resourcepolicy.ErrNoProviders
 )
 
-// 组合根公开构造入口（转发到权威实现）。
-func NewStageOutputRegistrySet(registries ...*stageoutput.Registry) (*application.StageOutputRegistrySet, error) {
-	interfaces := make([]application.StageOutputRegistry, 0, len(registries))
-	for _, registry := range registries {
-		interfaces = append(interfaces, registry)
-	}
-	return application.NewStageOutputRegistrySet(interfaces...)
-}
-
-func NewStageExecutorDispatcher(registrations ...StageExecutorRegistration) (StageExecutor, error) {
-	return execution.NewStageExecutorDispatcher(registrations...)
-}
-
-func NewResourcePolicyRegistry() (*resourcepolicy.Registry, error) {
-	return resourcepolicy.NewRegistry()
-}
-
-// ResourcePolicy 冻结 ref 常量别名。
-const (
-	NewsSearchConfiguredProvidersRef = resourcepolicy.NewsSearchConfiguredProvidersRef
-	NewsFeedConfiguredSourcesRef     = resourcepolicy.NewsFeedConfiguredSourcesRef
-	QuantDailyBarsProvidersRef       = resourcepolicy.QuantDailyBarsProvidersRef
-)
 
 // Stage Port 适配与 Registry 构建的公开入口（转发到 application 权威实现）。
 func AdaptStagePortExecutor(next stageport.Executor) StageExecutor {
