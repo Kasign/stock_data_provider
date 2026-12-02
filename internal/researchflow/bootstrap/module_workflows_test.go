@@ -193,8 +193,14 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		templates[value.Ref] = value
 	}
 	want := []struct {
-		ref, version, schemaRef, stageCode, registryVersion, applicabilityRef, applicabilityVersion string
-		timeoutMS int64
+		ref                  string
+		version              string
+		schemaRef            string
+		stageCode            string
+		registryVersion      string
+		applicabilityRef     string
+		applicabilityVersion string
+		timeoutMS            int64
 	}{
 		{QuantSMA20WorkflowTemplateRef, QuantSMA20WorkflowTemplateVersion, QuantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", QuantSMA20ApplicabilityRuleRef, QuantSMA20ApplicabilityVersion, 120000},
 		{QuantFactorWorkflowTemplateRef, QuantFactorWorkflowTemplateVersion, QuantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", QuantFactorApplicabilityRuleRef, QuantFactorApplicabilityVersion, 120000},
