@@ -44,13 +44,13 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 	if err != nil {
 		return nil, err
 	}
-	if aggregate.Run.Ref != runRef {
+	if aggregate.Run.RunRef != runRef {
 		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	stages := make([]quantcontract.RunStageSnapshot, 0, len(aggregate.Stages))
 	for _, stage := range aggregate.Stages {
 		stages = append(stages, quantcontract.RunStageSnapshot{
-			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
+			RunRef: stage.RunRef, Ref: stage.StageRef, Code: stage.StageCode, Status: stage.Status,
 			OutputRef:         cloneQuantReadRef(stage.OutputRef),
 			QualitySummaryRef: cloneQuantReadRef(stage.QualitySummaryRef),
 		})
