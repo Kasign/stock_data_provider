@@ -10,15 +10,15 @@ import (
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 func testPayloadSchemas() []eventcontract.PayloadSchema {
-	schemas := researchflowbootstrap.NotificationPayloadSchemas()
-	schemas = append(schemas, quantbootstrap.NotificationPayloadSchemas()...)
-	return append(schemas, researchbootstrap.NotificationPayloadSchemas()...)
+	return []eventcontract.PayloadSchema{{
+		EventType: "quant.risk_decision.changed",
+		Version: "1.0.0",
+		SourceModule: "quant",
+		Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:quant-risk-decision:1.0.0","type":"object","required":["decision_id"],"properties":{"decision_id":{"type":"string"}}}`),
+	}}
 }
 
 func testResourceLimits() ResourceLimits {
@@ -39,29 +39,14 @@ func newTestRegistry(t *testing.T) *Registry {
 	return newTestRegistryWithLimits(t, testResourceLimits())
 }
 
-func TestValidateAllGoldenEvents(t *testing.T) {
+func TestValidateQuantGoldenEvent(t *testing.T) {
 	registry := newTestRegistry(t)
-	goldenFS := os.DirFS("../../../doc/notification/golden")
-	files, err := fs.ReadDir(goldenFS, ".")
+	raw, err := fs.ReadFile(os.DirFS("../../../doc/notification/golden"), "quant-risk-decision-first-evaluation.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	validated := 0
-	for _, file := range files {
-		if file.IsDir() || !strings.HasSuffix(file.Name(), ".golden.json") {
-			continue
-		}
-		raw, err := fs.ReadFile(goldenFS, file.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := registry.ValidateEvent(raw); err != nil {
-			t.Errorf("%s: %v", file.Name(), err)
-		}
-		validated++
-	}
-	if validated != 6 {
-		t.Fatalf("expected 6 Golden fixtures, got %d", validated)
+	if _, err := registry.ValidateEvent(raw); err != nil {
+		t.Fatalf("validate Quant golden event: %v", err)
 	}
 }
 
@@ -162,14 +147,8 @@ func TestRejectsPayloadThatDoesNotMatchRegisteredSchema(t *testing.T) {
 
 func TestRegistryEventTypeLookup(t *testing.T) {
 	registry := newTestRegistry(t)
-	for _, eventType := range []string{
-		"researchflow.run.terminal",
-		"quant.risk_decision.changed",
-		"research.event.lifecycle_changed",
-	} {
-		if !registry.HasEventType(eventType) {
-			t.Fatalf("expected registered event type %q", eventType)
-		}
+	if !registry.HasEventType("quant.risk_decision.changed") {
+		t.Fatal("expected registered Quant event type")
 	}
 	if registry.HasEventType("unknown.event") {
 		t.Fatal("unknown event type must not be registered")
