@@ -27,13 +27,13 @@ func (adapter newsEvidenceRunStageReaderAdapter) GetRunEvidenceStages(
 	if err != nil {
 		return nil, fmt.Errorf("read Researchflow Run for News evidence association: %w", err)
 	}
-	if aggregate.Run.Ref != runRef {
+	if aggregate.Run.RunRef != runRef {
 		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	stages := make([]newsapp.RunEvidenceStage, 0, len(aggregate.Stages))
 	for _, stage := range aggregate.Stages {
 		stages = append(stages, newsapp.RunEvidenceStage{
-			RunRef: stage.RunRef, Ref: stage.Ref, Code: stage.Code, Status: string(stage.Status),
+			RunRef: stage.RunRef, Ref: stage.StageRef, Code: stage.StageCode, Status: stage.Status,
 			OutputRef:         cloneNewsAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneNewsAssociationRef(stage.QualitySummaryRef),
 		})
