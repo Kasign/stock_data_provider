@@ -155,20 +155,23 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		invalidPolicyResult.ProviderResult != nil {
 		t.Fatalf("Feed Stage did not fail closed for a missing resource policy: %+v", invalidPolicyResult)
 	}
-	if _, err := first.outputRegistries.Resolve(newsmodulebootstrap.NewsSearchStageOutputRegistryVersion); err == nil {
-		t.Fatal("Feed-enabled composition retained the retired Search-only Registry version")
+	// Root verifies the public module capability declaration; Output Registry
+	// construction and ResourcePolicy resolution are covered by module-owned tests.
+	declaration := first.newsCapabilities.Declaration()
+	hasFeedOutput := false
+	for _, registry := range declaration.OutputRegistries {
+		if registry.Version != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
+			continue
+		}
+		for _, entry := range registry.Entries {
+			if entry.StageCode == newsstage.CollectFeedsStageCode &&
+				entry.OutputType == "news.feed_collection" && entry.SchemaVersion == "1.0.0" {
+				hasFeedOutput = true
+			}
+		}
 	}
-	combinedRegistry, err := first.outputRegistries.Resolve(newsmodulebootstrap.NewsFeedStageOutputRegistryVersion)
-	if err != nil {
-		t.Fatalf("combined News Output Registry is unavailable: %v", err)
-	}
-	if _, exists := combinedRegistry.Entry("news.collect_feeds", "news.feed_collection", "1.0.0"); !exists {
-		t.Fatal("combined News Output Registry omitted Feed output")
-	}
-	feedSnapshot, err := first.resourcePolicies.Resolve(ctx, "news.feed.configured-sources@1.0.0")
-	if err != nil || len(feedSnapshot.AllowedSourceEndpointRefs) != 1 ||
-		feedSnapshot.AllowedSourceEndpointRefs[0] != newsFeedCapabilityResourceRefs(first)[0] {
-		t.Fatalf("Run creation cannot resolve the exact Feed registration snapshot: %+v err=%v", feedSnapshot, err)
+	if !hasFeedOutput {
+		t.Fatal("News Bootstrap capability declaration omitted the Feed output descriptor")
 	}
 	for _, summary := range first.workflowSet.TemplateSummaries() {
 		if summary.OutputRegistryVersion != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {

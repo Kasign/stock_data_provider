@@ -15,6 +15,7 @@ import (
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	notificationstorage "example.com/stock-analysis-flow/internal/notification/storage"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchcontext "example.com/stock-analysis-flow/internal/research/context"
 	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
@@ -144,7 +145,7 @@ func TestResearchOutboxRelayMariaDB(t *testing.T) {
 	}
 	registry, err := notificationschema.NewRegistry(os.DirFS("../../../doc/notification/schema"), notificationschema.ResourceLimits{
 		MaxEnvelopeBytes: 8192, MaxPayloadBytes: 4096, MaxJSONDepth: 16,
-	})
+	}, researchbootstrap.NotificationPayloadSchemas())
 	if err != nil {
 		t.Fatalf("create Notification Schema Registry: %v", err)
 	}
