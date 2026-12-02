@@ -18,10 +18,16 @@ import (
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
 
+type ownerSessionLifecycleAuthenticator interface {
+	ownerSessionRequestAuthenticator
+	ValidateLoginOrigin(*http.Request) error
+	RefreshCSRFToken(*http.Request) (*http.Request, *http.Cookie, string, error)
+}
+
 type ownerSessionHTTPHandler struct {
 	lifecycle     *serversecurity.SessionLifecycleService
 	credentials   platformsecurity.CredentialStore
-	authenticator ownerSessionRequestAuthenticator
+	authenticator ownerSessionLifecycleAuthenticator
 	cookie        platformsecurity.SessionCookieConfig
 	resetState    *ownerSessionResetState
 	setupMu       sync.Mutex
@@ -56,9 +62,13 @@ func newOwnerSessionHTTPHandler(composition *ownerSessionComposition, cookie pla
 	if composition == nil || composition.lifecycle == nil || composition.credentials == nil || composition.resetState == nil || composition.authenticator == nil {
 		return nil, errors.New("Owner Session composition is required")
 	}
+	authenticator, ok := composition.authenticator.(ownerSessionLifecycleAuthenticator)
+	if !ok {
+		return nil, errors.New("Owner Session lifecycle authenticator is required")
+	}
 	h := &ownerSessionHTTPHandler{
 		lifecycle: composition.lifecycle, credentials: composition.credentials,
-		authenticator: composition.authenticator, cookie: cookie, resetState: composition.resetState,
+		authenticator: authenticator, cookie: cookie, resetState: composition.resetState,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/owner/setup", h.setupStatus)
