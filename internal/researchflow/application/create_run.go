@@ -20,6 +20,7 @@ var (
 	ErrUnauthenticated         = errors.New("authenticated caller is required")
 	ErrTemplateVersionMismatch = errors.New("template registry returned a different version")
 	ErrIdempotencyConflict     = domain.ErrIdempotencyConflict
+	ErrInvalidCommand          = domain.ErrInvalidCommand
 )
 
 type RequestIdentity interface {

@@ -235,3 +235,8 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - Server News/Quant Association Adapter 使用 Researchflow Bootstrap 自有 StageOutputExpectation/Resource/Reader 契约。
 - Application 的完整 StageOutputResource 内部元数据与关联读取实现不再暴露给 Server；Root 只读取 Adapter 所需字段。
 - 验证待执行。
+
+### 2026-12-02 AUDIT-002 当前 Root 依赖面校正
+- Server 不再消费 OutboxStore、Application OutboxDispatcher、Application StageOutput Reader 或 Application Clock/ID/Identity Port；Root 只消费 Bootstrap 稳定 DTO/Port。
+- Relay 生命周期仍由 Server 托管；Outbox Claim/Lease/Retry/Acknowledge 与 StageOutput 关联完整性仍由 Researchflow 内部负责。
+- 当前代码实现待 Go test/Vet/Race/Required checks/Integration CI 验收。

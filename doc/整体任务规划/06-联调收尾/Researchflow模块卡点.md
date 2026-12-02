@@ -181,3 +181,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 ### 2026-12-02 RuntimeDependencies Application Port 泄漏修正
 - RuntimeDependencies 不再在公开字段签名中使用 Application DatabaseClock/IDGenerator；改用 Researchflow Bootstrap 自有 Port。
 - Runtime 内部调用 Application Worker/Scheduler 时进行结构接口传递，不将 Application Port 类型暴露给 Server。
+
+### 2026-12-02 AUDIT-002 当前公开面复核校正
+- OutboxStore/Dispatcher、StageOutputReader、OwnerStore、ResourcePolicyResolver、RuntimeStore 和 Application 基础 Port 均已收回 Researchflow Bootstrap 内部或改为 Bootstrap 自有契约。
+- Bootstrap 对外保留 Run 用例 DTO 和错误契约；下一轮继续核对这些 DTO 的真实消费者，以及模板 builder/Schema/Applicability helper 的导出范围。
+- 当前所有新改动均未执行 Go test/Vet/Race/CI，状态为待验收。

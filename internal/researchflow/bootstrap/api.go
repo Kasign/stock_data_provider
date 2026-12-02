@@ -4,7 +4,6 @@ package bootstrap
 
 import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 // 跨模块消费的稳定 Application DTO 别名。
@@ -28,6 +27,5 @@ var (
 	ErrRunAlreadyTerminal         = application.ErrRunAlreadyTerminal
 	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
-	ErrInvalidCommand             = domain.ErrInvalidCommand
 )
 

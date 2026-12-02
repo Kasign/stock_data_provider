@@ -47,7 +47,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver；剩余 StageOutputReader、Outbox 等导出项仍待复核；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；剩余稳定 Application DTO alias/导出辅助函数消费者矩阵及完整验证仍待完成；ARCH-004、AUDIT-003/006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
@@ -1416,3 +1416,8 @@
 - 复核发现 RuntimeDependencies 仍把 Clock/IDs 字段声明为 Application DatabaseClock/IDGenerator，尽管 OwnerServices 与 Persistence 已改用 Bootstrap 自有 Port。
 - 已将 RuntimeDependencies.Clock/IDs 改为 Bootstrap 自有 DatabaseClock/IDGenerator；Researchflow Bootstrap 内部仍将这些结构兼容接口传入 Application Worker/Scheduler/Finalizer。
 - Server 不再通过 RuntimeDependencies 签名间接依赖 Application Port 包。测试/CI 待执行。
+
+### 2026-12-02 AUDIT-002 当前状态校正
+- 本轮已收回 Outbox Store/Dispatcher、StageOutput Reader 和 Runtime/Owner 基础 Port；旧段落中“OutboxStore、StageOutputReader 尚未收敛”的结论为整改前快照，不再代表当前代码。
+- Bootstrap 仍保留明确的 Application 用例 DTO alias（CreateRunCommand/Result、CancelRunResult、RunReadModel/Run/Stage Snapshot）；后续只核对真实消费者和导出辅助 API，不为追求零 Application import 机械复制 DTO。
+- Go test/Vet/Race/Required checks/Integration CI 尚未执行；本轮所有代码改动均为实现已提交、验证 not_run。

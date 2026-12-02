@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
 func TestPublicAPIExposesApplicationReadModel(t *testing.T) {
@@ -34,7 +33,7 @@ func TestErrorAliasesPreserveErrorsIs(t *testing.T) {
 		{ErrRunAlreadyTerminal, application.ErrRunAlreadyTerminal},
 		{ErrRunCancellationUnavailable, application.ErrRunCancellationUnavailable},
 		{ErrStageOutputIntegrity, application.ErrStageOutputIntegrity},
-		{ErrInvalidCommand, domain.ErrInvalidCommand},
+		{ErrInvalidCommand, application.ErrInvalidCommand},
 	}
 	for _, tt := range tests {
 		wrapped := fmt.Errorf("wrapped: %w", tt.alias)
