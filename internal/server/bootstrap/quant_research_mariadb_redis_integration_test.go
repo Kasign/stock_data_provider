@@ -31,7 +31,7 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -344,7 +344,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		"quant.trend":  string(researchflowdomain.StageSucceeded),
 		"quant.risk":   string(researchflowdomain.StageSucceeded),
 	}
-	stagesByCode := make(map[string]application.StageSnapshot, len(loaded.Stages))
+	stagesByCode := make(map[string]researchflowapplication.StageSnapshot, len(loaded.Stages))
 	for _, stage := range loaded.Stages {
 		stagesByCode[stage.StageCode] = stage
 		want, ok := wantStageStatus[stage.StageCode]
