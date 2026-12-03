@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
@@ -20,7 +19,7 @@ type quantTradingFactsPort interface {
 	) (marketdatacontract.SecurityTradingStatusFactsSnapshotReferences, error)
 	ReadAuthorizedSecurityTradingStatusFactsSnapshot(
 		context.Context, string, string, string,
-	) (marketdataapp.SecurityTradingStatusFactsSnapshot, error)
+	) (marketdatacontract.SecurityTradingStatusFactsSnapshot, error)
 }
 
 // quantTradingFactsAdapter 把 Data 的授权交易事实快照转换为 Quant 的消费 DTO。

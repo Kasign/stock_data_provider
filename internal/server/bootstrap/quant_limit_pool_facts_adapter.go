@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
@@ -19,7 +18,7 @@ type quantLimitPoolFactsPort interface {
 	) (marketdatacontract.LimitPoolFactsSnapshotReferences, error)
 	ReadAuthorizedLimitPoolFactsSnapshot(
 		context.Context, string, string, string,
-	) (marketdataapp.LimitPoolFactsSnapshot, error)
+	) (marketdatacontract.LimitPoolFactsSnapshot, error)
 }
 
 // quantLimitPoolFactsAdapter 把 Data 的授权涨跌停快照转换为 Quant 的消费 DTO。

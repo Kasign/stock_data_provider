@@ -7,13 +7,14 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 )
 
 // CreateDailyBarsCloseSeriesSnapshot 创建并授权一个不可变的首批 SMA 输入 Snapshot。
 // Module 未配置持久化 Store 时明确失败，不会降级成内存 Snapshot。
 func (m *Module) CreateDailyBarsCloseSeriesSnapshot(
-	ctx context.Context, query app.DailyBarsQuery, purpose string,
-) (application.DailyBarsCloseSeriesSnapshotReferences, error) {
+	ctx context.Context, query marketdatacontract.DailyBarsQuery, purpose string,
+) (marketdatacontract.DailyBarsCloseSeriesSnapshotReferences, error) {
 	if m == nil || m.store == nil || m.application == nil {
 		return application.DailyBarsCloseSeriesSnapshotReferences{}, errors.New("Market Data Snapshot persistence is unavailable")
 	}
@@ -38,7 +39,7 @@ func (m *Module) CreateDailyBarsCloseSeriesSnapshot(
 // 同一数据库一致性事务检查通过后返回 Payload。
 func (m *Module) ReadAuthorizedDailyBarsCloseSeriesSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (app.DailyBarsCloseSeriesSnapshot, error) {
+) (marketdatacontract.DailyBarsCloseSeriesSnapshot, error) {
 	if m == nil || m.store == nil {
 		return app.DailyBarsCloseSeriesSnapshot{}, errors.New("Market Data Snapshot persistence is unavailable")
 	}
@@ -56,7 +57,7 @@ func (m *Module) CreateSecurityTradingStatusFactsSnapshot(
 	symbol, tradeDate string,
 	systemAsOf time.Time,
 	purpose string,
-) (application.SecurityTradingStatusFactsSnapshotReferences, error) {
+) (marketdatacontract.SecurityTradingStatusFactsSnapshotReferences, error) {
 	if m == nil || m.store == nil || m.securityTradingStatus == nil {
 		return application.SecurityTradingStatusFactsSnapshotReferences{}, errors.New("Market Data trading-status facts Snapshot persistence is unavailable")
 	}
@@ -77,7 +78,7 @@ func (m *Module) CreateSecurityTradingStatusFactsSnapshot(
 // 与 close-series 共用同一事务边界与 fail-closed 语义。
 func (m *Module) ReadAuthorizedSecurityTradingStatusFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (app.SecurityTradingStatusFactsSnapshot, error) {
+) (marketdatacontract.SecurityTradingStatusFactsSnapshot, error) {
 	if m == nil || m.store == nil {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("Market Data Snapshot persistence is unavailable")
 	}
@@ -92,7 +93,7 @@ func (m *Module) ReadAuthorizedSecurityTradingStatusFactsSnapshot(
 // 盘口来自 Data 的真实 Provider，不读取 PIT 日线，也不接受调用方传入的数值。
 func (m *Module) CreateOrderBookFactsSnapshot(
 	ctx context.Context, symbol string, systemAsOf time.Time, purpose string,
-) (application.OrderBookFactsSnapshotReferences, error) {
+) (marketdatacontract.OrderBookFactsSnapshotReferences, error) {
 	if m == nil || m.store == nil || m.orderBook == nil {
 		return application.OrderBookFactsSnapshotReferences{}, errors.New("Market Data order-book facts Snapshot persistence is unavailable")
 	}
@@ -128,7 +129,7 @@ func (m *Module) PersistOrderBookFactsSnapshot(
 // 与交易事实共用同一事务边界和 fail-closed 语义。
 func (m *Module) ReadAuthorizedOrderBookFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (app.OrderBookFactsSnapshot, error) {
+) (marketdatacontract.OrderBookFactsSnapshot, error) {
 	if m == nil || m.store == nil {
 		return app.OrderBookFactsSnapshot{}, errors.New("Market Data Snapshot persistence is unavailable")
 	}
@@ -143,7 +144,7 @@ func (m *Module) ReadAuthorizedOrderBookFactsSnapshot(
 // 只接受全量池；盘中不完整会由 Provider 完整性断言与收盘后约束拒绝。
 func (m *Module) CreateLimitPoolFactsSnapshot(
 	ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
-) (application.LimitPoolFactsSnapshotReferences, error) {
+) (marketdatacontract.LimitPoolFactsSnapshotReferences, error) {
 	if m == nil || m.store == nil || m.limitPool == nil {
 		return application.LimitPoolFactsSnapshotReferences{}, errors.New("Market Data limit-pool facts Snapshot persistence is unavailable")
 	}
@@ -178,7 +179,7 @@ func (m *Module) PersistLimitPoolFactsSnapshot(
 // ReadAuthorizedLimitPoolFactsSnapshot 使用涨跌停数据类策略做授权复核。
 func (m *Module) ReadAuthorizedLimitPoolFactsSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (app.LimitPoolFactsSnapshot, error) {
+) (marketdatacontract.LimitPoolFactsSnapshot, error) {
 	if m == nil || m.store == nil {
 		return app.LimitPoolFactsSnapshot{}, errors.New("Market Data Snapshot persistence is unavailable")
 	}

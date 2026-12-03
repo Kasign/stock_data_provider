@@ -30,6 +30,17 @@ type (
 	CurrentPolicy    = marketdataauthorization.CurrentPolicy
 )
 
+// Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
+// 不直接依赖 Data Application 包。
+type (
+	DailyBarsQuery = marketdataapplication.DailyBarsQuery
+	AdjustmentBasis = marketdataapplication.AdjustmentBasis
+	DailyBarsCloseSeriesSnapshot = marketdataapplication.DailyBarsCloseSeriesSnapshot
+	SecurityTradingStatusFactsSnapshot = marketdataapplication.SecurityTradingStatusFactsSnapshot
+	OrderBookFactsSnapshot = marketdataapplication.OrderBookFactsSnapshot
+	LimitPoolFactsSnapshot = marketdataapplication.LimitPoolFactsSnapshot
+)
+
 // 快照引用 DTO 别名。
 type (
 	DailyBarsCloseSeriesSnapshotReferences       = marketdataapplication.DailyBarsCloseSeriesSnapshotReferences
@@ -37,6 +48,8 @@ type (
 	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
 )
+
+const AdjustmentNone = marketdataapplication.AdjustmentNone
 
 // 网络层端口别名。
 type (

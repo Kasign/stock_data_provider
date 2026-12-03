@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 
-	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -16,8 +15,8 @@ import (
 // quantDataSnapshotPort is the narrow Data-owned Snapshot boundary consumed by Quant.
 // The concrete Server dependency is marketdata/bootstrap.Module.
 type quantDataSnapshotPort interface {
-	CreateDailyBarsCloseSeriesSnapshot(context.Context, marketdataapp.DailyBarsQuery, string) (marketdatacontract.DailyBarsCloseSeriesSnapshotReferences, error)
-	ReadAuthorizedDailyBarsCloseSeriesSnapshot(context.Context, string, string, string) (marketdataapp.DailyBarsCloseSeriesSnapshot, error)
+	CreateDailyBarsCloseSeriesSnapshot(context.Context, marketdatacontract.DailyBarsQuery, string) (marketdatacontract.DailyBarsCloseSeriesSnapshotReferences, error)
+	ReadAuthorizedDailyBarsCloseSeriesSnapshot(context.Context, string, string, string) (marketdatacontract.DailyBarsCloseSeriesSnapshot, error)
 }
 
 type quantDataSnapshotAdapter struct {
@@ -39,9 +38,9 @@ func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 		return quantstagecontract.SnapshotReferences{}, errors.New("Quant Data Snapshot creator is unavailable")
 	}
 	cutoff := request.SystemAsOf.UTC()
-	refs, err := adapter.data.CreateDailyBarsCloseSeriesSnapshot(ctx, marketdataapp.DailyBarsQuery{
+	refs, err := adapter.data.CreateDailyBarsCloseSeriesSnapshot(ctx, marketdatacontract.DailyBarsQuery{
 		Symbol: request.Symbol, StartDate: request.StartDate, EndDate: request.EndDate,
-		Limit: request.Limit, AdjustmentBasis: marketdataapp.AdjustmentNone,
+		Limit: request.Limit, AdjustmentBasis: marketdatacontract.AdjustmentNone,
 		SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes:   append([]string(nil), request.AllowedProviderCodes...),
 	}, quantstagecontract.SMA20PurposeCode)
