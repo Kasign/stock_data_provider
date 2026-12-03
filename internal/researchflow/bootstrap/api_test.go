@@ -11,10 +11,8 @@ import (
 func TestPublicAPIExposesApplicationReadModel(t *testing.T) {
 	// Bootstrap must expose the Application-owned read contract, not Domain entities.
 	var readModel RunReadModel = application.RunReadModel{}
-	var run RunSnapshot = application.RunSnapshot{}
 	var stage StageSnapshot = application.StageSnapshot{}
 	_ = readModel
-	_ = run
 	_ = stage
 	var identity RequestIdentity = application.RequestIdentity(nil)
 	_ = identity

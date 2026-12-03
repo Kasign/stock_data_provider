@@ -12,7 +12,6 @@ type (
 	CreateRunResult  = application.CreateRunResult
 	CancelRunResult  = application.CancelRunResult
 	RunReadModel     = application.RunReadModel
-	RunSnapshot      = application.RunSnapshot
 	StageSnapshot    = application.StageSnapshot
 )
 
@@ -26,6 +25,5 @@ var (
 	ErrRunAlreadyTerminal         = application.ErrRunAlreadyTerminal
 	ErrRunCancellationUnavailable = application.ErrRunCancellationUnavailable
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
-	ErrStageOutputUnavailable     = application.ErrStageOutputUnavailable
 	ErrInvalidCommand             = application.ErrInvalidCommand
 )
