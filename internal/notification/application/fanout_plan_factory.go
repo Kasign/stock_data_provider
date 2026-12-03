@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -42,19 +41,17 @@ type FanoutTemplateVersionSelector interface {
 }
 
 // ProductionFanoutPlanFactory builds a deterministic immutable DeliveryPlan from
-// the resolved Notification configuration and current identity authorization facts.
+// the resolved Notification channel and template configuration.
 type ProductionFanoutPlanFactory struct {
 	filters    SubscriptionFilterMatcher
 	channels   FanoutChannelConfigSelector
 	templates  FanoutTemplateVersionSelector
-	recipients RecipientDirectory
 }
 
 func NewProductionFanoutPlanFactory(
 	filters SubscriptionFilterMatcher,
 	channels FanoutChannelConfigSelector,
 	templates FanoutTemplateVersionSelector,
-	recipients RecipientDirectory,
 ) (*ProductionFanoutPlanFactory, error) {
 	if channels == nil {
 		return nil, ErrFanoutChannelSelectorUnavailable
@@ -62,11 +59,8 @@ func NewProductionFanoutPlanFactory(
 	if templates == nil {
 		return nil, ErrFanoutTemplateSelectorUnavailable
 	}
-	if recipients == nil {
-		return nil, ErrRecipientDirectoryUnavailable
-	}
 	return &ProductionFanoutPlanFactory{
-		filters: filters, channels: channels, templates: templates, recipients: recipients,
+		filters: filters, channels: channels, templates: templates,
 	}, nil
 }
 
@@ -75,7 +69,7 @@ func (f *ProductionFanoutPlanFactory) Build(
 	event domain.EventEnvelope,
 	subscription domain.Subscription,
 ) (FanoutPlanDecision, error) {
-	if f == nil || f.channels == nil || f.templates == nil || f.recipients == nil || ctx == nil {
+	if f == nil || f.channels == nil || f.templates == nil || ctx == nil {
 		return FanoutPlanDecision{}, ErrFanoutConfigurationInvalid
 	}
 	if err := validateFanoutSubscription(event, subscription); err != nil {
@@ -122,49 +116,12 @@ func (f *ProductionFanoutPlanFactory) Build(
 		return FanoutPlanDecision{}, domain.ErrInvalidDeliveryPlan
 	}
 
-	request := RecipientDirectoryRequest{
-		Scope: subscription.RecipientScope, OwnerRef: subscription.OwnerRef,
-		ChannelRef: channel.ChannelRef, ChannelKind: channel.ChannelKind,
-		ConfigVersion: channel.ConfigVersion,
-	}
-	switch subscription.RecipientScope {
-	case domain.RecipientScopeOwner:
-		if subscription.RecipientRef != "" {
-			return FanoutPlanDecision{}, domain.ErrInvalidRecipientTarget
-		}
-	case domain.RecipientScopePreconfiguredTarget:
-		if !validRecipientDirectoryRef(subscription.RecipientRef) {
-			return FanoutPlanDecision{}, domain.ErrInvalidRecipientTarget
-		}
-		request.RecipientRef = subscription.RecipientRef
-	default:
-		return FanoutPlanDecision{}, domain.ErrInvalidRecipientTarget
-	}
-
-	authorization, err := f.recipients.ResolveAuthorized(ctx, request)
-	if errors.Is(err, ErrRecipientNotAuthorized) {
-		return FanoutPlanDecision{Matched: false}, nil
-	}
-	if err != nil {
-		return FanoutPlanDecision{}, err
-	}
-	if err := validateRecipientDirectoryResult(authorization, channel); err != nil {
-		return FanoutPlanDecision{}, err
-	}
-	if subscription.RecipientScope == domain.RecipientScopePreconfiguredTarget &&
-		authorization.Target.RecipientRef != subscription.RecipientRef {
-		return FanoutPlanDecision{Matched: false}, nil
-	}
-
 	plan := domain.DeliveryPlan{
 		SourceModule: event.SourceModule, EventID: event.EventID,
 		SubscriptionID: subscription.SubscriptionID, SubscriptionVersion: subscription.Version,
 		ChannelRef: channel.ChannelRef, ChannelConfigVersion: channel.ConfigVersion,
 		TemplateID: subscription.TemplateID, TemplateVersion: templateVersion,
-		RecipientRef:                authorization.Target.RecipientRef,
-		PayloadFingerprint:          event.PayloadFingerprint,
-		AuthorizationPolicyVersions: append([]domain.AuthorizationPolicyVersion(nil), authorization.AuthorizationPolicyVersions...),
-		AuthorizationRefs:           append([]string(nil), authorization.AuthorizationRefs...),
+		PayloadFingerprint: event.PayloadFingerprint,
 	}
 	if err := assignDeterministicDeliveryIdentity(&plan); err != nil {
 		return FanoutPlanDecision{}, err
@@ -231,7 +188,6 @@ type deliveryPlanIdentityInput struct {
 	ChannelVersion      int64  `json:"channel_config_version"`
 	TemplateID          string `json:"template_id"`
 	TemplateVersion     int64  `json:"template_version"`
-	RecipientRef        string `json:"recipient_ref"`
 }
 
 func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
@@ -243,7 +199,6 @@ func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef,
 	}
 	encoded, err := json.Marshal(input)
 	if err != nil {
@@ -260,9 +215,8 @@ func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
 	return nil
 }
 
-// ValidateFanoutPlanInput is shared by production factory tests and future adapters
-// to ensure no channel/template/recipient version is silently substituted.
-func ValidateFanoutPlanInput(event domain.EventEnvelope, subscription domain.Subscription, channel domain.ChannelConfigSnapshot, templateVersion int64, recipient RecipientDirectoryResult) error {
+// ValidateFanoutPlanInput checks that fanout uses the selected channel and template versions.
+func ValidateFanoutPlanInput(event domain.EventEnvelope, subscription domain.Subscription, channel domain.ChannelConfigSnapshot, templateVersion int64) error {
 	if subscription.EventType != event.EventType || subscription.ChannelRef != channel.ChannelRef ||
 		subscription.TemplateID == "" || templateVersion < 1 {
 		return domain.ErrInvalidDeliveryPlan
@@ -273,5 +227,5 @@ func ValidateFanoutPlanInput(event domain.EventEnvelope, subscription domain.Sub
 	if !channel.Enabled {
 		return domain.ErrChannelDisabled
 	}
-	return validateRecipientDirectoryResult(recipient, channel)
+	return nil
 }
