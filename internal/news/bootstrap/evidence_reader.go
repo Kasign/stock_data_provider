@@ -8,11 +8,6 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 )
 
-// NewResearchEvidenceReader exposes the authorized single-item Evidence read Port.
-func NewResearchEvidenceReader(repository newscontract.Repository) (newscontract.EvidenceReader, error) {
-	return newResearchEvidenceReader(repository)
-}
-
 func newResearchEvidenceReader(repository newscontract.Repository) (*newsapp.GetEvidence, error) {
 	if repository == nil {
 		return nil, errors.New("News Evidence reader requires the News Repository")
