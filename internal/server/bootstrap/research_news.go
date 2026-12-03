@@ -6,7 +6,6 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
@@ -18,7 +17,7 @@ const researchflowCallerRef = "service:researchflow"
 // researchNewsComposition 保存 News → Research 的真实模块内依赖。
 // 它只在游标 Key Ring 已配置时创建；未配置时不生成默认密钥，也不开放分页查询。
 type researchNewsComposition struct {
-	query      *newsapp.EvidenceQueryFacade
+	query      newscontract.ResearchEvidenceQuery
 	research   *researchapplication.Service
 	importer   *researchcontract.Importer
 	authorizer *researchcontract.Authorizer
@@ -26,7 +25,7 @@ type researchNewsComposition struct {
 
 // newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 提供的 PIT 查询、
 // Research 消费方授权/导入 Adapter，以及 Research Bootstrap 提供的 Repository/Application Service。
-func newResearchNewsComposition(db *sql.DB, newsRepository newsmodulebootstrap.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
+func newResearchNewsComposition(db *sql.DB, newsRepository newscontract.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
 	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
 	}
