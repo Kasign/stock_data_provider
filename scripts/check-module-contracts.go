@@ -110,7 +110,7 @@ func parseInternalPackages(root string) ([]*goPackage, error) {
 			return walkErr
 		}
 		if entry.IsDir() || filepath.Ext(path) != ".go" ||
-			strings.HasSuffix(path, "_test.go") ||
+			(strings.HasSuffix(path, "_test.go") && !strings.HasSuffix(path, "_integration_test.go")) ||
 			strings.Contains(filepath.ToSlash(path), "/testdata/") ||
 			strings.Contains(filepath.ToSlash(path), "/testutil/") {
 			return nil

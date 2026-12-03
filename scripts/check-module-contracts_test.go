@@ -42,6 +42,31 @@ func TestExportedBootstrapFunctionRequiresExternalPackageConsumer(t *testing.T) 
 	}
 }
 
+
+func TestExportedBootstrapFunctionAcceptsIntegrationTestConsumer(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/news/bootstrap/api.go", "package bootstrap\nfunc BuildIntegrationCapability() {}\n")
+	writeFixture(t, root, "internal/server/bootstrap/use_integration_test.go",
+		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc TestIntegration() { newsbootstrap.BuildIntegrationCapability() }\n")
+	issues, err := findExportedBootstrapFunctionLeaks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("integration API consumer reported as leaked: %v", issues)
+	}
+
+	writeFixture(t, root, "internal/server/bootstrap/use_test.go",
+		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc TestUnit() { newsbootstrap.BuildIntegrationCapability() }\n")
+	issues, err = findExportedBootstrapFunctionLeaks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("integration API should remain consumed by the integration test: %v", issues)
+	}
+}
+
 func TestDuplicateBusinessSchemaOwnerAndContentDrift(t *testing.T) {
 	root := t.TempDir()
 	schema := "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"object\"}"
