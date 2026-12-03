@@ -11,6 +11,7 @@ import (
 	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
@@ -46,7 +47,7 @@ func newFeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,
-	repository Repository,
+	repository newscontract.Repository,
 	ingestID func() string,
 ) (*FeedStage, error) {
 	feedSources := cfg.FeedSources()
