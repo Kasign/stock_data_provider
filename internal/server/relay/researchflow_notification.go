@@ -12,6 +12,7 @@ import (
 	"time"
 
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -79,7 +80,10 @@ func (p researchflowNotificationPublisher) Publish(ctx context.Context, message 
 		if errors.As(err, &publishErr) {
 			return err
 		}
-		return fmt.Errorf("publish Researchflow terminal event to Notification: %w", err)
+		if notificationerrors.IsPermanentEventError(err) {
+			return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("Notification rejected Researchflow terminal event: %w", err)}
+		}
+		return &researchflowPublishError{code: "notification_receive_unavailable", err: fmt.Errorf("Notification Inbox acceptance is unavailable: %w", err)}
 	}
 	return nil
 }
