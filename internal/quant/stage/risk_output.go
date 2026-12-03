@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	"example.com/stock-analysis-flow/internal/quant/risk"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // Risk Stage Output 的强类型 DTO 与运行时 Validator。
@@ -24,7 +25,7 @@ const (
 	RiskQualitySchemaVersion = "1.0.1"
 
 	// RiskPurposeCode 是风险门禁读取交易事实的用途，必须与 Data 侧允许用途一致。
-	RiskPurposeCode = "risk_review"
+	RiskPurposeCode = quantcontract.RiskPurposeCode
 )
 
 var ErrInvalidRiskStageOutput = errors.New("invalid Quant Risk stage output")

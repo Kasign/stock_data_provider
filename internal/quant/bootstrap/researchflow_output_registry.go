@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"encoding/json"
 
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstage quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
