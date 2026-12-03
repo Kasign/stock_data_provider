@@ -12,8 +12,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// searchCandidatesAdapterFactory is supplied by the News module Bootstrap.
-// This adapter applies the Run's resource snapshot and maps News outcomes to the Researchflow StageExecutor Port.
+// searchCandidatesAdapterFactory is an internal seam for constructing the News Stage adapter.
+// The executor applies the Run's resource snapshot and maps News outcomes to the Researchflow StageExecutor Port.
 type searchCandidatesAdapterFactory func(newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error)
 
 type newsSearchStageExecutor struct {
