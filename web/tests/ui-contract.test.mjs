@@ -1763,13 +1763,14 @@ test("仅板块资金净流入保留能力占位，已接入维度透传真实�
   );
   assert.match(
     marketOverview,
-    /sectorType=button\.dataset\.sectorType==="concept"\?"concept":"industry"[\s\S]*?void load\("sectors"\)/
+    /sectorType=event\.target\.value==="concept"\?"concept":"industry"[\s\S]*?void load\("sectors"\)/
   );
   assert.match(
     marketOverview,
     /sectorMetric=\["change","amount","five-day","flow"\][\s\S]*?void load\("sectors"\)/
   );
-  assert.match(marketOverview, /data-sector-direction/);
+  assert.match(marketOverview, /sectorDirection=event\.target\.value==="down"\?"down":"up"/);
+  assert.match(marketOverview, /function syncSelect\(selector,value\)/);
   assert.match(marketOverview, /sectorLimit=10/);
   assert.match(marketOverview, /sectorLimit=\[10,20,50,100\]\.includes\(value\)\?value:10/);
   assert.match(marketOverview, /sectorLimitControl\?\.addEventListener\("change"/);

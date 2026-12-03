@@ -681,7 +681,7 @@ try {
       await page.waitForFunction(() => document.querySelector("#dragon-tiger-meta")?.textContent.includes("2026-10-29"));
       assert.equal(dragonTigerRequests.at(-1)?.date, "2026-10-29", "sentiment history must open same-date dragon-tiger data");
 
-      await page.locator('[data-sector-metric="amount"]').click();
+      await page.locator("#market-sector-metric").selectOption("amount");
       await page.waitForFunction(() => document.querySelector("#market-sector-metric-heading")?.textContent === "成交额");
       assert.equal(sectorRequests.at(-1)?.sort_by, "amount");
       assert.equal(sectorRequests.at(-1)?.direction, "up");
@@ -690,13 +690,13 @@ try {
       assert.match(amountCells, /元/, "verified CNY amount should show yuan unit");
       assert.match(unknownAmountCell, /单位未确认/, "unknown amount unit must not be guessed");
 
-      await page.locator('[data-sector-metric="five-day"]').click();
+      await page.locator("#market-sector-metric").selectOption("five-day");
       await page.waitForFunction(() => document.querySelector("#market-sector-metric-heading")?.textContent === "近 5 日涨幅");
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       assert.match(await page.locator("#market-sector-body tr").first().textContent(), /5\.6/);
 
-      await page.locator('[data-sector-direction="down"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-sector-direction="down"]')?.getAttribute("aria-pressed") === "true");
+      await page.locator("#market-sector-direction").selectOption("down");
+      await page.waitForFunction(() => document.querySelector("#market-sector-direction")?.value === "down");
       assert.equal(sectorRequests.at(-1)?.direction, "down");
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       await page.waitForFunction(() => document.querySelector("#market-sector-meta")?.textContent.includes("从低到高"));
@@ -735,7 +735,7 @@ try {
       assert.deepEqual(hotStockRequests.at(-1), { type: "surge", limit: "50" }, "switching ranking type must preserve selected result count");
 
       const beforeUnsupported = sectorRequests.length;
-      await page.locator('[data-sector-metric="flow"]').click();
+      await page.locator("#market-sector-metric").selectOption("flow");
       await page.waitForFunction(() => document.querySelector("#market-sector-meta")?.textContent.includes("资金净流入"));
       assert.equal(sectorRequests.length, beforeUnsupported, "unsupported board capital flow must not issue a fake request");
       assert.match(await page.locator("#market-sector-body").textContent(), /不会用成交额替代资金净流入/);

@@ -344,6 +344,10 @@ export function bindMarketOverview(getSettings,onSelectStock) {
  function syncPressed(selector,datasetKey,value) {
   document.querySelectorAll(selector).forEach(item=>item.setAttribute("aria-pressed",String(item.dataset[datasetKey]===value)));
  }
+ function syncSelect(selector,value) {
+  const node=$(selector);
+  if(node&&node.value!==value)node.value=value;
+ }
  function setRadarDimension(next,reload=true) {
   radarDimension=["sector","flow","pool","hot"].includes(next)?next:"sector";
   syncPressed("[data-radar-dimension]","radarDimension",radarDimension);
@@ -352,7 +356,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   if(!reload)return;
   if(radarDimension==="sector"||radarDimension==="flow"){
    sectorType="industry";sectorMetric=radarDimension==="flow"?"flow":"change";
-   syncPressed("[data-sector-type]","sectorType",sectorType);syncPressed("[data-sector-metric]","sectorMetric",sectorMetric);
+   syncSelect("#market-sector-type",sectorType);syncSelect("#market-sector-metric",sectorMetric);
    void load("sectors");
   }else if(radarDimension==="pool")void load("pool");
   else void load("hot");
@@ -399,9 +403,12 @@ export function bindMarketOverview(getSettings,onSelectStock) {
  $("#refresh-market-data")?.addEventListener("click",()=>{void refresh(["sectors","pool","hot"],"#market-data-updated");});
  document.querySelectorAll("[data-radar-dimension]").forEach(button=>button.addEventListener("click",()=>setRadarDimension(button.dataset.radarDimension)));
  setRadarDimension("sector",false);
- document.querySelectorAll("[data-sector-type]").forEach(button=>button.addEventListener("click",()=>{sectorType=button.dataset.sectorType==="concept"?"concept":"industry";document.querySelectorAll("[data-sector-type]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
- document.querySelectorAll("[data-sector-metric]").forEach(button=>button.addEventListener("click",()=>{sectorMetric=["change","amount","five-day","flow"].includes(button.dataset.sectorMetric)?button.dataset.sectorMetric:"change";radarDimension=sectorMetric==="flow"?"flow":"sector";syncPressed("[data-radar-dimension]","radarDimension",radarDimension);document.querySelectorAll("[data-sector-metric]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
- document.querySelectorAll("[data-sector-direction]").forEach(button=>button.addEventListener("click",()=>{sectorDirection=button.dataset.sectorDirection==="down"?"down":"up";document.querySelectorAll("[data-sector-direction]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
+ const sectorTypeControl=$("#market-sector-type");
+ sectorTypeControl?.addEventListener("change",event=>{sectorType=event.target.value==="concept"?"concept":"industry";syncSelect("#market-sector-type",sectorType);void load("sectors");});
+ const sectorMetricControl=$("#market-sector-metric");
+ sectorMetricControl?.addEventListener("change",event=>{sectorMetric=["change","amount","five-day","flow"].includes(event.target.value)?event.target.value:"change";syncSelect("#market-sector-metric",sectorMetric);radarDimension=sectorMetric==="flow"?"flow":"sector";syncPressed("[data-radar-dimension]","radarDimension",radarDimension);void load("sectors");});
+ const sectorDirectionControl=$("#market-sector-direction");
+ sectorDirectionControl?.addEventListener("change",event=>{sectorDirection=event.target.value==="down"?"down":"up";syncSelect("#market-sector-direction",sectorDirection);void load("sectors");});
  const sectorLimitControl=$("#market-sector-limit");
  sectorLimitControl?.addEventListener("change",event=>{const value=Number(event.target.value);sectorLimit=[10,20,50,100].includes(value)?value:10;if(sectorLimitControl.value!==String(sectorLimit))sectorLimitControl.value=String(sectorLimit);void load("sectors");});
  document.querySelectorAll("[data-pool-type]").forEach(button=>button.addEventListener("click",()=>{poolType=["up","down","broken"].includes(button.dataset.poolType)?button.dataset.poolType:"up";document.querySelectorAll("[data-pool-type]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("pool");}));

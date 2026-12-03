@@ -1817,6 +1817,19 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   outline:2px solid var(--accent);
   outline-offset:2px
 }
+.market-sector-filters {
+  flex-wrap:wrap;
+  gap:6px 12px
+}
+.market-sector-filters label {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap
+}
+.market-sector-filters select {
+  max-width:140px
+}
 .market-overview-tabs {
   display:flex;
   flex-wrap:wrap;
