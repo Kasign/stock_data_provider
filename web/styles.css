@@ -1017,7 +1017,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   border-color: color-mix(in srgb, var(--warning) 36%, var(--border));
   background: color-mix(in srgb, var(--warning) 8%, transparent);
 }
-.feature-callout { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-color: color-mix(in srgb, var(--warning) 24%, var(--border)); }
+.feature-callout { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px; padding: 20px 22px; border-color: color-mix(in srgb, var(--warning) 24%, var(--border)); }
 .feature-callout-icon {
   display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px; border-radius: 10px;
   color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); font-weight: 800;
@@ -1049,6 +1049,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .feature-form-grid .field { min-width: 0; }
 .feature-action-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 .settings-section { margin: 0 0 22px; }
+.settings-section > .panel + .panel { margin-top: 12px; }
 .settings-section-heading {
   display: flex;
   align-items: center;

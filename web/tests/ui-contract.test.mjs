@@ -3002,3 +3002,8 @@ test("所有面板基础样式都带内边距，避免文字贴边框", () => {
   assert.match(panelBase[0], /padding:\s*18px 20px 20px;/, "面板基础样式必须留出上/左内边距");
   assert.doesNotMatch(stylesheet, /\.panel[^{}]*\{[^}]*padding:\s*0(?:;|\s)/, "不得用 padding: 0 覆盖面板内边距");
 });
+
+test("能力提示块与设置分区相邻模块之间保持间距", () => {
+  assert.match(stylesheet, /\.feature-callout \{[^}]*margin-bottom:\s*18px;/, "能力提示块必须与下方模块留出间距");
+  assert.match(stylesheet, /\.settings-section > \.panel \+ \.panel \{[^}]*margin-top:\s*12px;/, "设置分区内相邻面板必须留出间距");
+});
