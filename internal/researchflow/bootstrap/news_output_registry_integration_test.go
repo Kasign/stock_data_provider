@@ -104,7 +104,7 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 	adapted := application.AdaptStagePortExecutor(declaration.Stages[0].Registration.Executor)
 	result, err := adapted.ExecuteStage(context.Background(), application.StageExecutionRequest{
 		Stage:          domain.Stage{Code: newsbootstrap.NewsSearchStageCode},
-		Parameters:     json.RawMessage(\`{"query":"market","limit":10}\`),
+		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
 		ResourcePolicy: policy,
 	})
 	if err != nil {
