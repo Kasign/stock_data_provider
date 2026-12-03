@@ -2,11 +2,11 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"testing"
 	"time"
 
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsbootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -59,8 +59,12 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	repository, err := newsbootstrap.NewRepository(&sql.DB{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	capabilities, err := newsbootstrap.NewResearchflowCapabilities(
-		context.Background(), cfg, nil, &newsstorage.MySQLRepository{}, func() string { return "news-test-id" },
+		context.Background(), cfg, nil, repository, func() string { return "news-test-id" },
 	)
 	if err != nil {
 		t.Fatal(err)
