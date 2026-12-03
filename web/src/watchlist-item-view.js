@@ -61,16 +61,18 @@ export function buildWatchlistItemNode({
       });
       detail.append(metrics);
     }
-    const tracking = document.createElement("div");
-    tracking.className = "watchlist-tracking-summary";
-    trackingFields.forEach((field) => {
-      const line = document.createElement("small");
-      line.className = field.className || "watchlist-tracking-line";
-      if (field.title) line.title = field.title;
-      line.textContent = field.text == null ? "" : String(field.text);
-      tracking.append(line);
-    });
-    detail.append(tracking);
+    // 行情价格、涨跌幅、时间、质量已由指标带完整表达；研究状态由各自页面承载。
+    // 只保留异常/旧快照提示，避免正常态重复信息淹没卡片。
+    const alertField = trackingFields.find((field) =>
+      field.key === "quote" && /不可用|读取中|上次成功快照|未包含|未加载/.test(String(field.text || ""))
+    );
+    if (alertField) {
+      const alert = document.createElement("small");
+      alert.className = "watchlist-quote-alert";
+      if (alertField.title) alert.title = alertField.title;
+      alert.textContent = String(alertField.text || "");
+      detail.append(alert);
+    }
   }
 
   const actions = document.createElement("div");

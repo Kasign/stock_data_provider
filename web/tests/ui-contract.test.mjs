@@ -121,8 +121,8 @@ test("自选股辅助字段顺序与工作区导入预览契约完整", () => {
   assert.match(watchlistTrackingViewModel, /const displayFieldNodes = \{/);
   assert.match(watchlistTrackingViewModel, /updated: \{ className: "watchlist-item-meta"/);
   assert.match(watchlistTrackingViewModel, /\.filter\(\(field\) => Array\.isArray\(displayFields\) && displayFields\.includes\(field\)\)/);
-  assert.match(watchlistItemView, /trackingFields\.forEach\(\(field\)/);
-  assert.match(watchlistItemView, /className = "watchlist-tracking-summary"/);
+  assert.match(watchlistItemView, /trackingFields\.find\(\(field\) =>/);
+  assert.doesNotMatch(watchlistItemView, /className = "watchlist-tracking-summary"/, "卡片不再重复渲染整块状态区");
   assert.match(app, /const BROWSER_DATA_VERSION = 3/);
   assert.match(app, /!\[1, 2, BROWSER_DATA_VERSION\]\.includes\(payload\.version\)/);
   assert.match(html, /<dialog[^>]+id="browser-data-import-dialog"/);
@@ -3210,4 +3210,14 @@ test("自选股页 V4：概览先行、视图控制语义明确、批量条仅�
   assert.match(bulkModule, /bulkBar\.hidden\s*=\s*count === 0/, "批量条由选中数量控制显隐");
   assert.ok(html.indexOf('class="watchlist-v4-overview"') < html.indexOf('id="watchlist-list"'), "概览应在列表前");
   assert.ok(html.indexOf('id="watchlist-group-chips"') > html.indexOf('id="watchlist-list"'), "分组管理应在列表后");
+});
+
+test("自选股卡片 V5：两段式布局，指标带铺满且重复状态区不再渲染", () => {
+  assert.doesNotMatch(watchlistItemView, /className = "watchlist-tracking-summary"/, "卡片不应再渲染整块重复状态区");
+  assert.match(watchlistItemView, /className = "watchlist-quote-alert"/, "异常行情仍应显示简短提示");
+  assert.match(watchlistItemView, /watchlist-quote-metrics/, "指标带必须保留");
+  assert.match(stylesheet, /\.watchlist-item \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/, "卡片应为身份 + 操作两列");
+  assert.match(stylesheet, /\.watchlist-item-detail \{[^}]*grid-column:\s*1\s*\/\s*-1/, "指标带应跨满整行");
+  assert.match(stylesheet, /\.watchlist-quote-metrics \{[^}]*grid-template-columns:\s*repeat\(7,/, "7 项指标应等宽网格铺满");
+  assert.match(stylesheet, /\.watchlist-name-field \{[^}]*flex-direction:\s*column/, "自定义名称标签应在输入框上方");
 });
