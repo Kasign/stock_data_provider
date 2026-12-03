@@ -20,7 +20,7 @@ func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
 
 	// 复用 Server 现有真实 MariaDB 隔离库和 News Migration，不另建连接池或复制 SQL。
 	db := openNewsResearchMariaDB(t, ctx)
-	repository, err := newsstorage.NewMySQLRepository(db)
+	storageRepository, err := newsstorage.NewMySQLRepository(db)
 	if err != nil {
 		t.Fatalf("创建 News MySQL Repository 失败: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
 			RetentionUntil: now.Add(-time.Minute),
 			IdentityStatus: newsdomain.ObservationUnidentified,
 		}
-		if err := repository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
+		if err := storageRepository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
 			_, appendErr := tx.AppendObservation(ctx, expired[index])
 			return appendErr
 		}); err != nil {
@@ -61,15 +61,19 @@ func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
 		RetentionUntil: now.Add(time.Hour),
 		IdentityStatus: newsdomain.ObservationUnidentified,
 	}
-	if err := repository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
+	if err := storageRepository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
 		_, appendErr := tx.AppendObservation(ctx, active)
 		return appendErr
 	}); err != nil {
 		t.Fatalf("写入未到期 Observation 失败: %v", err)
 	}
 
+	workerRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("创建 News Bootstrap Repository 失败: %v", err)
+	}
 	component, err := newsmodulebootstrap.NewRetentionWorker(
-		repository,
+		workerRepository,
 		newsmodulebootstrap.RetentionConfig{Interval: time.Second, BatchSize: 2},
 		nil,
 	)
