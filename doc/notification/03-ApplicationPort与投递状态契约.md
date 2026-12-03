@@ -42,7 +42,7 @@ Notification 不计算告警条件、不决定研究结论、不执行模型输�
 - subscription_id、owner_ref、version；
 - status：active/paused/disabled；
 - event_type 与该事件类型对应的受限过滤条件；
-- recipient_scope、recipient_ref 来源；
+- ChannelRef 来源及其精确版本；渠道目的地/凭据由 ChannelConfigSnapshot.SecretRef 指向 Platform Secret。
 - channel_ref、template_id；
 - created_at、updated_at、effective_at。
 
@@ -55,14 +55,14 @@ Subscription 更新采用版本递增和不可变版本快照。任何影响匹�
 - subscription_id + subscription_version；
 - channel_ref + channel_config_version；
 - template_id + template_version；
-- recipient_ref（由已授权 Subscription/Channel 解析得到）；
+- channel_ref + channel_config_version（由 Subscription 选择渠道并在 Fanout 时解析精确配置版本）；
 - payload_fingerprint、plan_fingerprint；
 - authorization_policy_versions：完整策略版本 tuple 数组，每项包含 policy_type、policy_ref、policy_version；不得只保留 policy_version 字符串；
 - authorization_refs：对应 AuthorizationRef 的不透明审计引用；不是 bearer token，不参与 plan_fingerprint。
 - delivery_id、delivery_idempotency_key。
 
 Delivery 唯一键固定为：
-`(source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, recipient_ref)`。
+`(source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version)`。
 
 所有版本均属于计划快照，不能在原版本上原地修改。 Application 写入前必须先独立执行 DeliveryPlan.Validate()，再执行 VerifyFingerprint()；任一步失败均不得调用 Repository。Repository Adapter 仍须在自身事务边界再次验证唯一键和指纹，避免绕过 Application 的直接写入路径。
 
@@ -82,8 +82,8 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | event_type | string | 必填 / non-null | 单个已注册事件类型；MVP 不在一个 Subscription 内混合不同事件 Schema，多个事件分别创建 Subscription |
 | filter_schema_version | string/null | 必填字段 / nullable | 非 null 时必须匹配该 event_type 的受控过滤 Schema |
 | filters | object/null | 必填字段 / nullable | null 表示无附加过滤；非 null 必须按 filter_schema_version 校验，禁止任意 map |
-| recipient_scope | enum | 必填 / non-null | subscription_owner/preconfigured_target |
-| recipient_ref | string/null | 必填字段 / nullable | preconfigured_target 必填不透明目标引用；subscription_owner 必须为 null，DeliveryPlan 阶段从 owner_ref 解析；不存敏感地址 |
+| channel_ref | string | 必填 / non-null | 不透明渠道引用；目的地由对应渠道配置的 SecretRef 关联 Platform Secret |
+| template_id | string | 必填 / non-null | 不透明模板 ID |
 | channel_ref | string | 必填 / non-null | 不透明渠道引用 |
 | template_id | string | 必填 / non-null | 不透明模板 ID |
 | created_at / updated_at / effective_at | RFC3339Nano UTC | 必填 / non-null | 创建、更新、当前版本生效时间 |
@@ -102,7 +102,7 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | subscription_id / subscription_version | string/integer | 必填 / non-null | 创建 Delivery 时固定 |
 | channel_ref / channel_config_version | string | 必填 / non-null | 创建 Delivery 时固定 |
 | template_id / template_version | string | 必填 / non-null | 创建 Delivery 时固定 |
-| recipient_ref | string | 必填 / non-null | 已授权的稳定收件目标引用，不含明文地址 |
+| payload_fingerprint / plan_fingerprint | string | 必填 / non-null | 规范化 Payload 与完整投递计划的 SHA-256 指纹 |
 | payload_fingerprint / plan_fingerprint | string | 必填 / non-null | 规范化 Payload 与完整投递计划的 SHA-256 指纹 |
 | delivery_idempotency_key | string | 必填 / non-null | 同一 Delivery 全部 Attempt 稳定不变 |
 | status | enum | 必填 / non-null | Delivery 状态机枚举 |
@@ -140,22 +140,22 @@ Attempt 生命周期边界：
 - `lease_expires_at` 用于 Worker 租约 fencing，与发送截止独立，可以晚于 Delivery.deadline_at。实际渠道调用 deadline 仍由单次超时、首次 Attempt 起算的 MaxElapsed 和 Delivery Deadline 共同取最早值。
 
 
-## 3. recipient_scope 与安全边界
+## 3. 渠道配置与目的地安全边界
 
-recipient_scope 不是地址，也不是 recipient_ref。建议 MVP 仅允许：
+Subscription 只选择 channel_ref，不保存 RecipientScope/RecipientRef，不解析 Owner 身份或独立接收人目录。ChannelConfigSnapshot.SecretRef 指向 Platform Secret；Secret 内容承载具体渠道目的地和凭据（例如 WeCom Webhook URL）。
 - `subscription_owner`：从 Subscription.owner_ref 解析；
 - `preconfigured_target`：从已授权 Channel 配置解析。
 
-不接受任意 URL、邮箱、手机号、用户 ID 或模型生成文本作为直接目标。若未来增加 scope，必须注册类型、定义解析 Owner、授权检查和审计字段。接收人解析必须产生稳定 recipient_ref；敏感地址只在受控 Channel Adapter 内解析。
+不得从模型输出、事件 payload 或任意上游文本解析通知目标；不得建设 RecipientDirectory/RecipientResolver/RecipientTarget。敏感目的地与凭据只存在 Platform Secret，不进入 Notification 数据库、DeliveryPlan 或日志。渠道配置版本变化必须创建新版本，历史 Delivery 继续绑定原 ChannelConfigVersion。
 
 发送前重新校验：
 - Subscription 当前未退订/禁用；
-- recipient_ref 当前仍在授权范围；
+- Subscription 当前未退订/禁用；
 - Delivery 固定的 ChannelConfigVersion 必须精确解析，不能回退 latest；
 - Channel 当前可用，具体 Adapter 必须在构造/解析阶段通过 Platform Config.Secret 取得所需 Secret；
 - 测试发送的目标是调用方显式指定并通过 allowlist 的目标。
 
-`application.DeliveryPreflight` 已实现只读发送前复核：重新读取当前 Subscription，缺失/暂停/禁用时返回 skip；按 Delivery 固定的 channel_ref + config_version 解析 Adapter，缺失版本/禁用配置时返回 block；通过 RecipientResolver 重新解析当前授权目标，recipient_ref 不再匹配或显式未授权时返回 skip；依赖故障返回 block 类结果和原始 error，不能伪装为用户退订。Subscription 仅版本递增但仍 active、且原 recipient_ref 仍获授权时，历史 Delivery 继续使用原 Channel 版本与原投递快照，不重写 DeliveryPlan。该函数不发送、不写状态、不证明真实 Secret 已可读取；实际 Secret 可用性仍由具体 ChannelAdapter/Resolver 在真实集成时证明。
+`application.DeliveryPreflight` 执行只读发送前复核：重新读取当前 Subscription，缺失/暂停/禁用时返回 skip；按 Delivery 固定的 channel_ref + config_version 解析 Adapter，缺失版本/禁用配置时返回 block；渠道配置与 Secret 的可用性由精确版本 Channel Adapter 在执行阶段验证。依赖故障返回 block 类结果和原始 error，不能伪装成用户退订。该函数不发送、不写状态，也不证明真实 Secret 已可读取。
 
 未匹配订阅/过滤条件不创建 Delivery，记录受控的 fan-out 统计；因用户退订而不再发送的已排队 Delivery 转为 skipped，并记录 reason_code。不能将系统依赖不可用伪装成 skipped。
 
@@ -394,9 +394,9 @@ Notification 持久化层提供按 `(channel_ref, config_version)` 精确读取�
 
 **ChannelAdapter / Resolver：**
 
-`ChannelResolver.Resolve(ctx, channel_ref, config_version)` 返回绑定该精确版本的 Adapter。Adapter 提供只读 ConfigSnapshot 和 Send。发送请求只包含 delivery_id、稳定 recipient_ref/adapter_target_ref、已渲染内容快照，以及在已验证幂等能力下才允许携带的 idempotency_key。
+`ChannelResolver.Resolve(ctx, channel_ref, config_version)` 返回绑定该精确版本的 Adapter。Adapter 提供只读 ConfigSnapshot 和 Send。发送请求只包含 delivery_id、已渲染内容快照，以及在已验证幂等能力下才允许携带的 idempotency_key；Adapter 从该版本 ChannelConfigSnapshot.SecretRef 读取 Platform Secret。
 
-`RecipientResolver` 根据 Subscription 与 ChannelConfigSnapshot 解析目标，返回 channel_ref、config_version、recipient_ref 和 adapter_target_ref。所有字段均为不透明引用；不得返回邮箱、手机号、URL 或其他明文地址。目标必须与 Channel 的精确配置版本绑定，版本不一致时拒绝发送。实际地址解析只在具体 Adapter 内完成。
+不存在 RecipientResolver。ChannelConfigSnapshot.SecretRef 是目的地/凭据的唯一关联入口；Secret 的读取和解密由 Platform Secret 能力负责，Notification 只传递不透明 SecretRef，不接触明文地址的持久化。
 
 **发送结果与重试分类：**
 
@@ -418,7 +418,7 @@ Notification 持久化层提供按 `(channel_ref, config_version)` 精确读取�
 
 | 任务 | 模块级验收 | L3 集成验收 |
 |---|---|---|
-| NTF-001 | Event Schema 注册/校验、Inbox 幂等、冲突、Subscription 版本和 recipient_scope | 上游 Outbox -> Notification Inbox 真实事务/故障恢复 |
+| NTF-001 | Event Schema 注册/校验、Inbox 幂等、冲突、Subscription 版本和 ChannelRef 选择 | 上游 Outbox -> Notification Inbox 真实事务/故障恢复 |
 | NTF-002 | 固定模板版本、变量 allowlist、转义、缺失变量、大小/深度限制 | 真实渠道渲染内容核验 |
 | NTF-003 | Channel Port、错误分类、目标解析、Secret Port Fake 测试 | 真实凭据/渠道受控发送；无凭据 skipped/blocked |
 | NTF-004 | 有界 Dispatcher、状态机、CAS、租约/fencing、单 Delivery 单活 Worker | 真实 Worker 并发和进程崩溃恢复 |
@@ -463,12 +463,12 @@ Payload fingerprint 使用 RFC 8785 JSON Canonicalization Scheme 的 UTF-8 结�
 - Inbox 唯一键：`(source_module, event_id)`。
 - Publish 幂等唯一键：`(source_module, idempotency_key)`；同一 source_module 范围内 idempotency_key 全局唯一，不按 event_type 分桶，生产方不得跨发布意图复用。
 - 相同唯一键且 fingerprint 相同，返回原接收/发布结果，不重复 fan-out；相同唯一键不同 fingerprint 返回 idempotency_conflict。
-- Delivery 唯一键：`(source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, recipient_ref)`。
-- delivery_idempotency_key 在同一 Delivery 全部 Attempt 间稳定，作用域为 channel_ref + recipient_ref + delivery_id；只有 Channel Capability 已验证 supports_idempotency=true 时才发送。
+- Delivery 唯一键：`(source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version)`。
+- delivery_idempotency_key 在同一 Delivery 全部 Attempt 间稳定，唯一约束作用域为 channel_ref + delivery_idempotency_key；只有 Channel Capability 已验证 supports_idempotency=true 时才发送。
 - Subscription、Channel、Template 任一影响匹配、目标、渲染或发送行为的变更必须产生新版本；历史 Delivery 保留原版本。
 - Outbox/Inbox 只保证业务事件到 Notification 的本地可靠接收，不代表外部渠道 exactly-once。
 
-Delivery plan fingerprint 使用 RFC 8785 JSON Canonicalization Scheme + SHA-256，覆盖 source_module/event_id、subscription_id/version、channel_ref/config_version、template_id/version、recipient_ref、payload_fingerprint，以及完整授权策略版本 tuple 数组（policy_type、policy_ref、policy_version，按三元组字典序规范排序）；不得把不同 policy_type/policy_ref 下的相同 policy_version 合并。authorization_refs 仅用于审计，不参与 plan_fingerprint；不覆盖 delivery_id、创建时间、Attempt、lease 和可变状态。相同 Delivery 唯一键且 plan_fingerprint 相同返回原 Delivery；唯一键相同但 fingerprint 不同视为契约冲突，不覆盖旧计划。
+Delivery plan fingerprint 使用 RFC 8785 JSON Canonicalization Scheme + SHA-256，覆盖 source_module/event_id、subscription_id/version、channel_ref/config_version、template_id/version 和 payload_fingerprint；不包含 RecipientRef、接收人授权策略快照或 Secret 明文。不覆盖 delivery_id、创建时间、Attempt、lease 和可变状态。相同 Delivery 唯一键且 plan_fingerprint 相同返回原 Delivery；唯一键相同但 fingerprint 不同视为契约冲突，不覆盖旧计划。
 
 ### 8.3 Delivery 状态迁移与重试边界（属于 NTF-CTR-002）
 
@@ -486,8 +486,8 @@ Delivery plan fingerprint 使用 RFC 8785 JSON Canonicalization Scheme + SHA-256
 | 新契约 | 已接受语义 | 当前状态 |
 |---|---|---|
 | NTF-CTR-001 Event Schema Registry | event_type + schema_version 不可变注册键；生产方拥有 payload 语义；未知版本拒绝，不回退旧 Schema | `frozen`（L1）；Schema 时间/跨字段机器约束、Validator/Golden/生产方 Contract Test 属 L2，真实 Outbox/Inbox 属 L3 |
-| NTF-CTR-002 Inbox/Publish/Delivery 幂等与状态机 | Inbox=(source_module,event_id)；Publish=(source_module,idempotency_key)；Delivery 唯一键含 source_module/event/subscription/channel config/template/recipient；unknown 先对账，不盲目重发 | `frozen`（L1）；Application Port/持久化实现、CI、MariaDB 并发与 Worker 恢复分别按 L2/L3 验收 |
-| NTF-CTR-003 | ChannelConfigSnapshot、ChannelAdapter、ChannelResolver、RecipientResolver 是 Notification 内部 SPI，不构成跨模块 CTR；Delivery retry/unknown 语义归 NTF-CTR-002 | `not_applicable` |
+| NTF-CTR-002 Inbox/Publish/Delivery 幂等与状态机 | Inbox=(source_module,event_id)；Publish=(source_module,idempotency_key)；Delivery 唯一键含 source_module/event/subscription/channel config/template；unknown 先对账，不盲目重发 | `frozen`（L1）；Application Port/持久化实现、CI、MariaDB 并发与 Worker 恢复分别按 L2/L3 验收 |
+| NTF-CTR-003 | ChannelConfigSnapshot、ChannelAdapter、ChannelResolver 是 Notification 内部 SPI，不构成跨模块 CTR；Delivery retry/unknown 语义归 NTF-CTR-002 | `not_applicable` |
 
 
 
@@ -496,10 +496,10 @@ Delivery plan fingerprint 使用 RFC 8785 JSON Canonicalization Scheme + SHA-256
 
 ## 8.5 Delivery 快照到 ChannelSendRequest 的绑定
 
-渠道发送请求必须由 Notification Application 根据同一份不可变 Delivery 快照构造，不允许由调用方分别拼接 delivery、recipient、template 和 payload 字段。`BuildChannelSendRequest` 执行以下绑定校验：
+渠道发送请求必须由 Notification Application 根据同一份不可变 Delivery 快照构造，不允许由调用方分别拼接 Delivery、Template 和 Payload 字段。`BuildChannelSendRequest` 执行以下绑定校验：
 
 - Channel 的 `channel_ref/config_version` 必须与 Delivery 完全一致，且该版本已启用。
-- Recipient 的 `recipient_ref/channel_ref/config_version` 必须与 Delivery 和 Channel 快照完全一致。
+- 渲染内容的 `template_id/template_version/event_payload_fingerprint` 必须与 Delivery 冻结快照完全一致；
 - RenderedContent 的 `template_id/template_version/event_payload_fingerprint` 必须与 Delivery 冻结快照完全一致。
 - 只有 Channel 明确声明 `supports_idempotency=supported` 时，才将 Delivery 稳定的 `delivery_idempotency_key` 放入请求；unknown/unsupported 均不发送。
 - 最终请求仍须通过 `ChannelSendRequest.Validate` 的能力和 payload 字节数校验。
@@ -573,7 +573,7 @@ len(OutcomeUnknownDeliveryIDs) = OutcomeUnknown
 - 一个成功新建的 Inbox 事件必须且只能在同一数据库事务中创建一个 FanoutWorkItem；Inbox 重放不得新增 WorkItem。
 - FanoutWorkItem 只负责将已接收事件展开为不可变 DeliveryPlan，不调用渠道，不创建 Delivery Attempt，不承担 Delivery 发送重试。
 - Fanout Dispatcher 每次只处理一个 WorkItem 的一个有界 Subscription 页面；不得在 Notification 内创建后台 Goroutine、Ticker 或无限循环。调度生命周期归 Server Worker。
-- 每个候选 Subscription 由注入的 FanoutPlanFactory 评估过滤条件，并解析精确 ChannelConfig/Template 版本、授权策略版本及不透明 RecipientRef；不匹配时明确返回 skipped decision，不生成 DeliveryPlan。
+- 每个候选 Subscription 由注入的 FanoutPlanFactory 评估过滤条件，并解析精确 ChannelConfig/Template 版本；不匹配时明确返回 skipped decision，不生成 DeliveryPlan。
 - 匹配时必须通过现有 DeliveryPlanWriter.CreateOrGet 持久化计划。不得绕过 Delivery 唯一 tuple、JCS Fingerprint 或冲突校验。
 - Factory/Repository 错误不得推进页面游标。计划已写入但游标未推进时允许重放，由 DeliveryPlan 唯一键与 Fingerprint 保证幂等。
 - Fanout 完成仅表示该事件的订阅展开已完成，不代表任何 Delivery 已发送或用户已收到通知。
@@ -643,7 +643,7 @@ retry_wait 成功 Claim 后，Repository 必须在同一 UPDATE 中清空 `next_
 5. 页面全部处理成功后，使用当前 Worker/FencingToken 执行一次 AdvanceWithLease：cursor 前进到本页最后一个 Subscription ID；若无更多页则转 completed，否则回到 pending。
 6. 页面为空时直接转 completed。快照中不存在 active Subscription 是正常完成，不是失败或降级。
 
-FanoutPlanFactory 是模块内部应用端口，不是新增对外 Facade。它的唯一调用场景是 Dispatcher 将一个已校验 Inbox Event 与一个固定版本 Subscription 转为 DeliveryPlan decision。Dispatcher 必须校验 Subscription 为 active 且 event_type 与 Event 一致，并校验 DeliveryPlan 的 source_module/event_id/payload_fingerprint 与 Event 一致、subscription_id/version 与当前 Subscription 一致。Factory 实现不得调用渠道 Send；真实 Recipient/Channel/Template/Authorization 数据缺失时必须返回明确错误，不得制造默认接收目标或伪造版本。
+FanoutPlanFactory 是模块内部应用端口，不是新增对外 Facade。它的唯一调用场景是 Dispatcher 将一个已校验 Inbox Event 与一个固定版本 Subscription 转为 DeliveryPlan decision。Dispatcher 必须校验 Subscription 为 active 且 event_type 与 Event 一致，并校验 DeliveryPlan 的 source_module/event_id/payload_fingerprint 与 Event 一致、subscription_id/version 与当前 Subscription 一致。Factory 实现不得调用渠道 Send；精确 Channel/Template 配置缺失时必须返回明确错误，不得制造默认渠道或伪造版本。
 
 ### 13.6 持久化与验收边界
 
