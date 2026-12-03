@@ -2936,13 +2936,14 @@ test("UIR-2 narrow Run Flow workspace allocates remaining height to independent 
 });
 
 
-test("UIR-2 settings navigation uses a two-column grid on narrow screens", () => {
-  const mobileStart = stylesheet.indexOf("@media (max-width: 600px) {\n  .settings-nav");
-  assert.notEqual(mobileStart, -1);
-  const mobileSettingsNav = stylesheet.slice(mobileStart, mobileStart + 360);
-  assert.match(mobileSettingsNav, /\.settings-nav \{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(stylesheet, /\.settings-nav \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
-  assert.match(html, /<nav class="settings-nav" aria-label="设置分组">[\s\S]*?data-settings-target="settings-security-section"/);
+test("UIR-2 设置导航横向平铺，窄屏不回退为纵向长列表", () => {
+  // 历史断言锁定「600px 两列纵向导航」，已由横向 tab 取代；保留同等强度检查新布局。
+  const settingsCss = cssSources[cssManifest.findIndex((e) => e.file === "styles-17-settings.css")];
+  assert.match(settingsCss, /#settings-view \.settings-nav \{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-link \{[^}]*display:\s*inline-flex;[^}]*white-space:\s*nowrap;/);
+  assert.match(settingsCss, /#settings-view \.settings-section\[hidden\] \{ display: none; \}/);
+  assert.match(settingsCss, /@media \(max-width: 640px\)[\s\S]*?#settings-view \.settings-nav-group-label \{[^}]*width:\s*100%/);
+  assert.match(html, /<nav class="settings-nav" aria-label="设置分组"[^>]*>[\s\S]*?data-settings-target="settings-security-section"/);
 });
 
 
@@ -3294,4 +3295,22 @@ test("设置页 V2：状态分组导航、独立样式文件、搜索隐藏空�
   assert.match(settingsCss, /#settings-view \.settings-nav-link\[data-settings-state="local"\]/);
   assert.match(settingsCss, /@media \(max-width: 900px\)/);
   assert.match(settingsNavigation, /group\.hidden = !group\.querySelector\("\.settings-nav-link:not\(\[hidden\]\)"\)/);
+});
+
+test("设置页 V3 横向 tab：10 个 tab 平铺、一次只显示一个面板、切换逻辑保留", () => {
+  const tabs = [...html.matchAll(/class="settings-nav-link[^"]*"[^>]*data-settings-target="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(tabs.length, 10, "横向 tab 必须保留 10 个设置分组");
+  for (const tab of tabs) {
+    assert.match(html, new RegExp(`role="tab"[^>]*id="settings-tab-[a-z-]+"[^>]*data-settings-target="${tab}"`), "tab 缺少完整语义: " + tab);
+    assert.match(html, new RegExp(`aria-controls="${tab}"`), "tab 必须声明 aria-controls: " + tab);
+  }
+  const panels = [...html.matchAll(/<section class="settings-section" role="tabpanel" id="(settings-[a-z-]+-section)"/g)].map((m) => m[1]);
+  assert.equal(panels.length, 10, "每个 tab 必须有对应 tabpanel");
+  assert.deepEqual([...tabs].sort(), [...panels].sort(), "tab 与面板一一对应");
+  const visiblePanels = [...html.matchAll(/<section class="settings-section" role="tabpanel"[^>]*data-settings-panel(?![^>]*hidden)/g)];
+  assert.equal(visiblePanels.length, 1, "初始只能有一个面板可见");
+  assert.equal((html.match(/data-settings-panel hidden/g) || []).length, 9, "其余 9 个面板初始隐藏");
+  assert.match(settingsNavigation, /section\.hidden = section\.id !== targetId/, "JS 必须按 tab 切换面板可见性");
+  assert.match(settingsNavigation, /link\.setAttribute\("aria-selected", String\(active\)\)/, "切换时同步 aria-selected");
+  assert.match(settingsNavigation, /nav\.addEventListener\("click"[\s\S]*?\}, true\)/, "capture 阶段先切面板，保证焦点落在可见区块");
 });

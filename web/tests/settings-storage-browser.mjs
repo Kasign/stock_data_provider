@@ -85,6 +85,8 @@ try {
   }
 
   await first.locator('.nav-link[data-view="settings"]').click();
+  // 横向 tab：表单在「连接与服务」面板，先切到该 tab。
+  await first.locator('[data-settings-target="settings-connection-section"]').click();
   await first.locator("#settings-form").waitFor({ state: "visible" });
   assert.equal(await first.locator('[data-theme-value="dark"]').getAttribute("aria-pressed"), "true",
     "settings theme buttons must reflect the persisted theme during initialization");
@@ -181,6 +183,7 @@ try {
       return window.__originalStorageSetItem.call(this, key, value);
     };
   });
+  await first.locator('[data-settings-target="settings-display-section"]').click();
   await first.locator("#settings-price-digits").selectOption("2");
   await first.waitForFunction(() =>
     document.querySelector("#local-preferences-feedback").textContent.includes("偏好保存失败"));

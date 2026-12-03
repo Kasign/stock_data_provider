@@ -1482,6 +1482,8 @@ try {
       assert.equal(fixedConnection.draftCheckHidden, true, "unsaved API path checks are not exposed");
       assert.equal(fixedConnection.stored, "{}", "legacy browser API paths and API keys must be cleared during settings migration");
 
+      // 横向 tab：连接检查控件在「连接与服务」面板，先切到该 tab。
+      await page.locator('[data-settings-target="settings-connection-section"]').click();
       for (const scenario of ["401", "403", "404", "503", "network"]) {
         const expected = settingsConnectionErrors[scenario];
         const requestsBefore = settingsConnectionRequestCount;
@@ -1764,13 +1766,17 @@ try {
             assert.equal(await link.getAttribute("aria-current"), "location", "keyboard section navigation must update the active link");
             assert.equal(await page.evaluate(() => document.activeElement?.closest(".settings-section")?.id), target, "keyboard section navigation must move focus to the target section heading");
           }
+          // 横向 tab：键盘循环停在最后一个 tab，操作前切回对应面板。
+          await page.locator('[data-settings-target="settings-display-section"]').click();
           await page.locator("#settings-market-color-scheme").selectOption("reverse");
           await page.locator("#settings-price-digits").selectOption("3");
           await page.locator("#settings-percent-digits").selectOption("3");
           await page.locator("#settings-amount-unit").selectOption("raw");
           await page.locator("#settings-watchlist-direction").selectOption("asc");
+          await page.locator('[data-settings-target="settings-basic-section"]').click();
           await page.locator("#settings-default-bar-limit").selectOption("250");
           await page.locator("#settings-default-adjustment").selectOption("backward_adjusted");
+          await page.locator('[data-settings-target="settings-display-section"]').click();
           const persistedDefaults = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), "stock-provider-webui.preferences.v1");
           assert.equal(persistedDefaults.marketColorScheme, "reverse");
           assert.equal(persistedDefaults.priceDigits, 3);
@@ -1873,6 +1879,8 @@ try {
               }
             }))
           });
+          // 横向 tab：导入对话框在「浏览器本地数据」面板，先切到该 tab。
+          await page.locator('[data-settings-target="settings-local-data-section"]').click();
           const uploadWorkspace = async (file) => {
             await page.locator("#browser-data-file").setInputFiles(file);
             await page.waitForFunction(() => document.querySelector("#browser-data-import-dialog")?.open === true);
@@ -2084,6 +2092,7 @@ try {
           assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).map((item) => item.task_id), keys.tasks), ["task-3"]);
 
           page.once("dialog", dialog => dialog.accept());
+          await page.locator('[data-settings-target="settings-connection-section"]').click();
           await page.locator("#clear-settings").click();
           await page.waitForFunction(key => localStorage.getItem(key) === null, keys.settings);
           assert.equal(await page.locator("#market-key-input").count(), 0, "clearing local settings must not reveal or create an API Key input");

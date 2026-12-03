@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="/styles-14-market-v4.css?v=1eff23505c" />
     <link rel="stylesheet" href="/styles-15-stocks-v5.css?v=b7d2ebb74c" />
     <link rel="stylesheet" href="/styles-16-watchlist-v4.css?v=25e96f90ec" />
-    <link rel="stylesheet" href="/styles-17-settings.css?v=ee3fe1e625" />
+    <link rel="stylesheet" href="/styles-17-settings.css?v=b6b13faacc" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -1379,29 +1379,29 @@
             <article><span class="settings-overview-icon">03</span><div><strong>服务端管理</strong><p>等待配置 Schema 与鉴权 API</p></div><span class="availability-pill is-unavailable">待接入</span></article>
           </div>
           <div class="settings-layout">
-            <nav class="settings-nav" aria-label="设置分组">
+            <nav class="settings-nav" aria-label="设置分组" role="tablist" data-settings-tabs>
               <div class="settings-nav-group" data-settings-nav-group>
                 <p class="settings-nav-group-label">可立即使用</p>
-                <button class="settings-nav-link is-active" type="button" data-settings-target="settings-display-section" data-settings-state="local" aria-current="location">显示偏好</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-connection-section" data-settings-state="local">连接与服务</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-local-data-section" data-settings-state="local">浏览器本地数据</button>
+                <button class="settings-nav-link is-active" role="tab" type="button" id="settings-tab-display" data-settings-target="settings-display-section" data-settings-state="local" aria-controls="settings-display-section" aria-selected="true" aria-current="location">显示偏好</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-connection" data-settings-target="settings-connection-section" data-settings-state="local" aria-controls="settings-connection-section" aria-selected="false" tabindex="-1">连接与服务</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-local-data" data-settings-target="settings-local-data-section" data-settings-state="local" aria-controls="settings-local-data-section" aria-selected="false" tabindex="-1">浏览器本地数据</button>
               </div>
               <div class="settings-nav-group" data-settings-nav-group>
                 <p class="settings-nav-group-label">默认与边界</p>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-basic-section" data-settings-state="partial">基础设置</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-data-source-section" data-settings-state="readonly">数据源管理</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-ai-section" data-settings-state="readonly">AI 模型与问股</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-basic" data-settings-target="settings-basic-section" data-settings-state="partial" aria-controls="settings-basic-section" aria-selected="false" tabindex="-1">基础设置</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-data-source" data-settings-target="settings-data-source-section" data-settings-state="readonly" aria-controls="settings-data-source-section" aria-selected="false" tabindex="-1">数据源管理</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-ai" data-settings-target="settings-ai-section" data-settings-state="readonly" aria-controls="settings-ai-section" aria-selected="false" tabindex="-1">AI 模型与问股</button>
               </div>
               <div class="settings-nav-group" data-settings-nav-group>
                 <p class="settings-nav-group-label">等待服务端接入</p>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-notification-section" data-settings-state="pending">通知渠道</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-scheduler-section" data-settings-state="pending">任务调度</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-screening-section" data-settings-state="pending">选股默认项</button>
-                <button class="settings-nav-link" type="button" data-settings-target="settings-security-section" data-settings-state="pending">安全与备份</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-notification" data-settings-target="settings-notification-section" data-settings-state="pending" aria-controls="settings-notification-section" aria-selected="false" tabindex="-1">通知渠道</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-scheduler" data-settings-target="settings-scheduler-section" data-settings-state="pending" aria-controls="settings-scheduler-section" aria-selected="false" tabindex="-1">任务调度</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-screening" data-settings-target="settings-screening-section" data-settings-state="pending" aria-controls="settings-screening-section" aria-selected="false" tabindex="-1">选股默认项</button>
+                <button class="settings-nav-link" role="tab" type="button" id="settings-tab-security" data-settings-target="settings-security-section" data-settings-state="pending" aria-controls="settings-security-section" aria-selected="false" tabindex="-1">安全与备份</button>
               </div>
             </nav>
             <div class="settings-content">
-              <section class="settings-section" id="settings-display-section" aria-labelledby="settings-display-title">
+              <section class="settings-section" role="tabpanel" id="settings-display-section" aria-labelledby="settings-display-title" data-settings-panel>
                 <div class="settings-section-heading"><div><h2 id="settings-display-title">显示偏好</h2><p>控制当前浏览器中的页面外观；主题选择会立即生效并尝试保存。</p></div><span class="availability-pill is-local">本地偏好</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>外观主题</strong><p>切换后立即应用到当前工作台。</p></div><span class="settings-config-scope">浏览器本地</span></div>
@@ -1439,7 +1439,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-connection-section" aria-labelledby="settings-connection-title">
+              <section class="settings-section" role="tabpanel" id="settings-connection-section" aria-labelledby="settings-connection-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-connection-title">连接与服务</h2><p>WebUI 仅通过 Root Server 的同源 API 访问 Data 与分析能力；不再配置独立服务地址或浏览器 API Key。</p></div><span class="availability-pill is-local">Root Server 单一入口</span></div>
                 <form id="settings-form" class="panel settings-connection-form">
                   <input id="market-base-input" type="hidden" value="/" />
@@ -1460,7 +1460,7 @@
                 </form>
               </section>
 
-              <section class="settings-section" id="settings-local-data-section" aria-labelledby="settings-local-data-title">
+              <section class="settings-section" role="tabpanel" id="settings-local-data-section" aria-labelledby="settings-local-data-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-local-data-title">浏览器本地数据</h2><p>管理当前浏览器保存的工作区资料。不会连接数据库，也不会跨设备自动同步。</p></div><span class="availability-pill is-local">浏览器本地</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>工作区备份文件</strong><p>用于迁移浏览器或保存个人研究清单。</p></div><span class="settings-config-scope">JSON · 最大 1 MiB</span></div>
@@ -1487,7 +1487,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-basic-section" aria-labelledby="settings-basic-title">
+              <section class="settings-section" role="tabpanel" id="settings-basic-section" aria-labelledby="settings-basic-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-basic-title">基础设置</h2><p>定义工作台默认市场、行情展示、查询范围与分析任务默认参数。</p></div><span class="availability-pill is-local">部分浏览器本地配置</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>市场与行情默认值</strong><p>默认日 K 条数和复权方式保存在当前浏览器；市场、交易所等仍需服务端能力支持。</p></div><span class="settings-config-scope">建议配置项</span></div>
@@ -1511,7 +1511,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-data-source-section" aria-labelledby="settings-data-source-title">
+              <section class="settings-section" role="tabpanel" id="settings-data-source-section" aria-labelledby="settings-data-source-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-data-source-title">数据源管理</h2><p>查看 Provider 能力与未来的路由策略配置。注册状态、实时探测和数据质量是不同维度。</p></div><span class="availability-pill is-readonly">能力清单只读</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>Provider 能力与状态</strong><p>真实注册清单与能力声明统一在数据中心查看。</p></div><button class="button button-secondary" id="settings-view-data-sources" type="button">打开数据中心</button></div>
@@ -1525,7 +1525,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-ai-section" aria-labelledby="settings-ai-title">
+              <section class="settings-section" role="tabpanel" id="settings-ai-section" aria-labelledby="settings-ai-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-ai-title">AI 模型与问股</h2><p>管理模型 Provider、默认模型、推理策略、上下文与成本预算。</p></div><span class="availability-pill is-readonly">Owner Session 已接入；其他配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>模型服务连接</strong><p>模型凭据必须由服务端安全保存，页面只允许脱敏状态回显。</p></div><span class="settings-config-scope">建议配置项</span></div>
@@ -1551,7 +1551,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-notification-section" aria-labelledby="settings-notification-title">
+              <section class="settings-section" role="tabpanel" id="settings-notification-section" aria-labelledby="settings-notification-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>服务端尚未提供通知渠道管理、订阅配置和发送测试接口；当前仅可保存浏览器本地偏好。</p></div><span class="availability-pill is-unavailable">服务端配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>渠道连接</strong><p>服务端渠道 CRUD 与凭据加密托管尚未实现；当前表单只展示接入契约，不会保存或发送。</p></div><span class="availability-pill is-unavailable">不可用 · API 待接入</span></div>
@@ -1592,7 +1592,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-scheduler-section" aria-labelledby="settings-scheduler-title">
+              <section class="settings-section" role="tabpanel" id="settings-scheduler-section" aria-labelledby="settings-scheduler-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-scheduler-title">任务调度</h2><p>管理周期任务的触发时间、执行范围、并发与失败策略。</p></div><span class="availability-pill is-unavailable">服务端配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>调度计划</strong><p>调度配置必须由服务端持久化，且按交易日历解释执行时间。</p></div></div>
@@ -1610,7 +1610,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-screening-section" aria-labelledby="settings-screening-title">
+              <section class="settings-section" role="tabpanel" id="settings-screening-section" aria-labelledby="settings-screening-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-screening-title">选股默认项</h2><p>定义条件选股的默认市场、策略、扫描范围与候选数量。</p></div><span class="availability-pill is-unavailable">服务端配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>扫描默认参数</strong><p>默认值必须来自后端策略 Schema，不能与多股票分析任务混用。</p></div></div>
@@ -1628,7 +1628,7 @@
                 </div>
               </section>
 
-              <section class="settings-section" id="settings-security-section" aria-labelledby="settings-security-title">
+              <section class="settings-section" role="tabpanel" id="settings-security-section" aria-labelledby="settings-security-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-security-title">安全与备份</h2><p>服务器身份认证、服务密钥、访问控制和配置备份必须由受保护的服务端接口管理。</p></div><span class="availability-pill is-unavailable">服务端配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>Owner 身份认证与访问控制</strong><p>Owner Session 用于浏览器访问受保护业务路由；Owner Bearer 仅供受控运维调用，Session 不会继承 platform:admin 权限。</p></div></div>
