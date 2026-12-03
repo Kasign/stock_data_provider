@@ -9,6 +9,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type quantStageAssociationSpec struct {
@@ -19,22 +20,24 @@ type quantStageAssociationSpec struct {
 	QualitySummarySchemaRef string
 	PayloadValidator        func(json.RawMessage) error
 	QualitySummaryValidator func(json.RawMessage) error
-	ResultID                func(json.RawMessage) (string, error)
 }
 
 func quantStageAssociationSpecs() []quantStageAssociationSpec {
-	entries := quantbootstrap.ResultAssociationOutputEntries()
-	specs := make([]quantStageAssociationSpec, 0, len(entries))
-	for _, entry := range entries {
-		entry := entry
-		specs = append(specs, quantStageAssociationSpec{
-			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
-			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-			ResultID: func(raw json.RawMessage) (string, error) {
-				return quantbootstrap.ExtractResultID(entry.StageCode, raw)
-			},
-		})
+	descriptors := []stageport.OutputRegistryDescriptor{
+		quantbootstrap.SMA20StageOutputDescriptor(),
+		quantbootstrap.FactorStageOutputDescriptor(),
+		quantbootstrap.TrendStageOutputDescriptor(),
+		quantbootstrap.RiskStageOutputDescriptor(),
+	}
+	var specs []quantStageAssociationSpec
+	for _, descriptor := range descriptors {
+		for _, entry := range descriptor.Entries {
+			specs = append(specs, quantStageAssociationSpec{
+				StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
+				PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
+			})
+		}
 	}
 	return specs
 }

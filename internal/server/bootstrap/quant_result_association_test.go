@@ -329,7 +329,7 @@ func TestQuantStageAssociationSpecsCoverEverySupportedQuantStage(t *testing.T) {
 		}
 		seen[spec.StageCode] = struct{}{}
 		if strings.TrimSpace(spec.PayloadSchemaRef) == "" || strings.TrimSpace(spec.QualitySummarySchemaRef) == "" ||
-			spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil || spec.ResultID == nil {
+			spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil {
 			t.Fatalf("Quant Stage association spec %q is incomplete: %+v", spec.StageCode, spec)
 		}
 	}
