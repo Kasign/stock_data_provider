@@ -209,6 +209,16 @@ func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request)
 
 func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, errResearchflowResultReadUnavailable):
+		writePublicError(w, r, http.StatusServiceUnavailable, publicError{
+			Class: "unavailable", Code: "server.researchflow_result_read_unavailable",
+			Message: "Researchflow result read is temporarily unavailable",
+		})
+	case errors.Is(err, errResearchflowResultTypeNotExposed):
+		writePublicError(w, r, http.StatusInternalServerError, publicError{
+			Class: "internal", Code: "server.researchflow_result_type_not_exposed",
+			Message: "Researchflow result type is not available for public read",
+		})
 	case errors.Is(err, researchflowbootstrap.ErrUnauthenticated):
 		writePublicError(w, r, http.StatusUnauthorized, publicError{
 			Class: "unauthenticated", Code: "server.session_unauthenticated",
