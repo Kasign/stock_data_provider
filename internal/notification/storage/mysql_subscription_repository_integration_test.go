@@ -57,7 +57,7 @@ func TestNotificationMariaDBSubscriptionRepositoryIntegration(t *testing.T) {
 		SubscriptionID: fmt.Sprintf("subscription-%d", time.Now().UnixNano()),
 		OwnerRef:       "owner-integration", Version: 1, Status: domain.SubscriptionActive,
 		EventType: "quant.risk_decision.changed", FilterSchemaVersion: "1.0.0",
-		Filters: json.RawMessage(`{"min_severity":"high"}`), RecipientScope: domain.RecipientScopeOwner,
+		Filters: json.RawMessage(`{"min_severity":"high"}`),
 		ChannelRef: "channel-integration", TemplateID: "template-integration",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
 	}
