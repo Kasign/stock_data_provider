@@ -1609,3 +1609,16 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 2. **Research Context**：Research 已有 Evidence Context 授权实现与 Bootstrap Service，但当前检查的 Researchflow RuntimeDependencies 和 StagePort 请求没有 Context 读取/授权依赖。需先明确 Context 是 Run 统一输入还是指定 Stage 按需读取，再定义 Research-owned Port 与 PIT/授权契约。
 
 执行原则：不让 Server 理解 Research Context 内部结构；不把 LLM Provider 作为无业务归属的通用能力随意注入所有 Stage；先冻结模块 Owner、最小契约和失败语义，再实施接线。当前未改动业务代码，未运行 Go Test/Vet/Race/CI。
+
+
+### 2026-12-03：Notification 生产投递链审查与 Bootstrap 边界整改（基线 6bc6d4de8949b0c9f65b0cba2c001367d504952a）
+
+已完成：
+- Notification EventReceiver 不再把 Application 具体类型透过 Bootstrap/errors 暴露给 Server；改为 Bootstrap 自有最小接口、Clock Port 和内部结果适配。Server 改为消费 Notification Bootstrap 接口。
+- 新增测试覆盖 Bootstrap 接收器适配结果，代码提交见跨模块问题台账。
+
+仍未完成：
+- Inbox 事务可创建 FanoutWorkItem，但 Notification Bootstrap 尚未组装 FanoutDispatcher 和 DeliveryExecution Worker；Server 只装配 Outbox Relay，不存在已确认的生产 Fanout/Delivery 消费生命周期。
+- RecipientDirectory 的生产数据来源与配置 Owner 尚未明确。未明确前不能使用空目录或 Fake 冒充可用能力。
+
+后续按 Notification 模块 Owner 组装完整接收→Fanout→Delivery 链；Root Server 只负责依赖注入和生命周期。当前未运行 Go Test/Vet/Race/CI。
