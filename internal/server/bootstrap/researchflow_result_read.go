@@ -3,10 +3,16 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+)
+
+var (
+	errResearchflowResultReadUnavailable = errors.New("Server Researchflow result read is unavailable")
+	errResearchflowResultTypeNotExposed = errors.New("Server Researchflow result type is not exposed")
 )
 
 type quantResultsForRunUseCase interface {
@@ -32,7 +38,7 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 	runRef string,
 ) ([]quantcontract.ResultEnvelope, error) {
 	if s == nil || s.runs == nil || s.reader == nil || s.reader.quantResultsForRun == nil || ctx == nil {
-		return nil, quantcontract.ErrUnsupportedPayload
+		return nil, errResearchflowResultReadUnavailable
 	}
 	// 资源级授权必须先于任何结果读取；GetRun 失败时直接上抛，不降级。
 	aggregate, err := s.runs.GetRun(ctx, runRef)
@@ -91,7 +97,7 @@ func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchf
 	case "risk":
 	default:
 		return researchflowResultReadItem{}, fmt.Errorf("%w: result_type %q is not allowed for public read",
-			quantcontract.ErrUnsupportedPayload, envelope.ResultType)
+			errResearchflowResultTypeNotExposed, envelope.ResultType)
 	}
 	item := researchflowResultReadItem{
 		SchemaVersion:        envelope.SchemaVersion,
