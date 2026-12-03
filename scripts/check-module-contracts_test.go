@@ -67,6 +67,20 @@ func TestExportedBootstrapFunctionAcceptsIntegrationTestConsumer(t *testing.T) {
 	}
 }
 
+
+func TestParseInternalPackagesSeparatesExternalTestPackage(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/platform/diagnostics/diagnostics.go", "package diagnostics\n")
+	writeFixture(t, root, "internal/platform/diagnostics/security_integration_test.go", "package diagnostics_test\n")
+	packages, err := parseInternalPackages(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) != 2 {
+		t.Fatalf("parsed packages = %d, want source and external integration test packages", len(packages))
+	}
+}
+
 func TestDuplicateBusinessSchemaOwnerAndContentDrift(t *testing.T) {
 	root := t.TempDir()
 	schema := "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"object\"}"

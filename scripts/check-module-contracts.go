@@ -104,7 +104,7 @@ func findExportedBootstrapFunctionLeaks(root string) ([]string, error) {
 
 func parseInternalPackages(root string) ([]*goPackage, error) {
 	internalRoot := filepath.Join(root, "internal")
-	byDir := make(map[string]*goPackage)
+	byPackage := make(map[string]*goPackage)
 	err := filepath.WalkDir(internalRoot, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -131,10 +131,15 @@ func parseInternalPackages(root string) ([]*goPackage, error) {
 			return fmt.Errorf("parse %s: %w", path, err)
 		}
 
-		pkg := byDir[filepath.Dir(path)]
+		packageKey := filepath.Dir(path) + "|" + file.Name.Name
+		pkg := byPackage[packageKey]
 		if pkg == nil {
-			pkg = &goPackage{importPath: importPath, module: module, name: file.Name.Name}
-			byDir[filepath.Dir(path)] = pkg
+			packageImportPath := importPath
+			if strings.HasSuffix(file.Name.Name, "_test") {
+				packageImportPath += "#external-test"
+			}
+			pkg = &goPackage{importPath: packageImportPath, module: module, name: file.Name.Name}
+			byPackage[packageKey] = pkg
 		} else if pkg.name != file.Name.Name {
 			return fmt.Errorf("inconsistent package names in %s: %s and %s",
 				filepath.Dir(path), pkg.name, file.Name.Name)
@@ -146,8 +151,8 @@ func parseInternalPackages(root string) ([]*goPackage, error) {
 		return nil, err
 	}
 
-	packages := make([]*goPackage, 0, len(byDir))
-	for _, pkg := range byDir {
+	packages := make([]*goPackage, 0, len(byPackage))
+	for _, pkg := range byPackage {
 		packages = append(packages, pkg)
 	}
 	sort.Slice(packages, func(i, j int) bool {
