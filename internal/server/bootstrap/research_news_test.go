@@ -44,7 +44,7 @@ func TestNewResearchNewsCompositionBuildsProductionAdapters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newResearchNewsComposition() error = %v", err)
 	}
-	if composition == nil || composition.query == nil || composition.research == nil ||
+	if composition == nil || composition.query == nil ||
 		composition.importer == nil || composition.authorizer == nil {
 		t.Fatal("composition did not construct every production dependency")
 	}

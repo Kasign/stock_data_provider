@@ -7,7 +7,6 @@ import (
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
-	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
 )
@@ -18,7 +17,6 @@ const researchflowCallerRef = "service:researchflow"
 // 它只在游标 Key Ring 已配置时创建；未配置时不生成默认密钥，也不开放分页查询。
 type researchNewsComposition struct {
 	query      newscontract.ResearchEvidenceQuery
-	research   *researchapplication.Service
 	importer   *researchcontract.Importer
 	authorizer *researchcontract.Authorizer
 }
@@ -56,6 +54,6 @@ func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.
 		return nil, fmt.Errorf("创建 Research News Evidence Importer 失败: %w", err)
 	}
 	return &researchNewsComposition{
-		query: query, research: researchService, importer: importer, authorizer: authorizer,
+		query: query, importer: importer, authorizer: authorizer,
 	}, nil
 }

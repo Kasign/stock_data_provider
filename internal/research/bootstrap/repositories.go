@@ -12,9 +12,14 @@ import (
 
 // Repositories groups Research-owned persistence behind public Application ports.
 type Repositories struct {
-	Contexts application.ContextRepository
-	Evidence application.EvidenceRepository
-	Claims   application.ClaimRepository
+	contexts application.ContextRepository
+	evidence application.EvidenceRepository
+	claims   application.ClaimRepository
+}
+
+// Service is the stable Research use-case boundary exposed by Research Bootstrap.
+type Service interface {
+	application.Port
 }
 
 // NewRepositories creates the Research-owned repositories over the Root-owned database.
@@ -34,7 +39,7 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Repositories{Contexts: contexts, Evidence: evidence, Claims: claims}, nil
+	return &Repositories{contexts: contexts, evidence: evidence, claims: claims}, nil
 }
 
 // NewServiceWithClaims assembles Research-owned repositories, Evidence authorization,
@@ -44,18 +49,18 @@ func NewServiceWithClaims(
 	repositories *Repositories,
 	authorizer application.EvidenceAuthorizer,
 	callerRef string,
-) (*application.Service, error) {
-	if repositories == nil || repositories.Contexts == nil || repositories.Evidence == nil ||
-		repositories.Claims == nil || authorizer == nil ||
+) (Service, error) {
+	if repositories == nil || repositories.contexts == nil || repositories.evidence == nil ||
+		repositories.claims == nil || authorizer == nil ||
 		callerRef == "" || callerRef != strings.TrimSpace(callerRef) {
 		return nil, errors.New("Research Application dependencies are incomplete")
 	}
-	contextAuthorizer, err := application.NewEvidenceContextAuthorizer(callerRef, repositories.Evidence, authorizer)
+	contextAuthorizer, err := application.NewEvidenceContextAuthorizer(callerRef, repositories.evidence, authorizer)
 	if err != nil {
 		return nil, err
 	}
 	return application.NewServiceWithClaims(
-		repositories.Contexts, repositories.Evidence, repositories.Claims,
+		repositories.contexts, repositories.evidence, repositories.claims,
 		authorizer, nil, nil, contextAuthorizer,
 	)
 }
