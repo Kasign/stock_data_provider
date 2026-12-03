@@ -1614,7 +1614,7 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 ### 2026-12-03：Notification 生产投递链审查与 Bootstrap 边界整改（基线 6bc6d4de8949b0c9f65b0cba2c001367d504952a）
 
 已完成：
-- Notification EventReceiver 不再把 Application 具体类型透过 Bootstrap/errors 暴露给 Server；改为 Bootstrap 自有最小接口、Clock Port 和内部结果适配。Server 改为消费 Notification Bootstrap 接口。
+- Notification EventReceiver 不再把 Application 具体类型透过 Bootstrap/errors 暴露给 Server；改为 Bootstrap 自有最小接口、Clock Port、错误哨兵和内部结果适配。Server 改为消费 Notification Bootstrap 接口。
 - 新增测试覆盖 Bootstrap 接收器适配结果，代码提交见跨模块问题台账。
 
 仍未完成：
