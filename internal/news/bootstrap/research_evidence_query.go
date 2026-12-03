@@ -21,7 +21,7 @@ func NewResearchEvidenceQuery(
 	if repository == nil {
 		return nil, errors.New("News Evidence query requires the News Repository")
 	}
-	getEvidence, err := newResearchEvidenceReader(repository)
+	getEvidence, err := NewResearchEvidenceReader(repository)
 	if err != nil {
 		return nil, err
 	}
