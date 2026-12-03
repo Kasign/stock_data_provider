@@ -15,7 +15,7 @@
 - 当前分支：`repair_all`；代码复核基线：`1b9a528c3166e22d69a4ee68d5c26cbbd8622252`。
 - 唯一主线：全模块职责与契约边界治理，确保模块自包含，Server 只承担组合根职责。
 - 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
-- 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 已检查 Server 全部 120 个 Go 文件，生产依赖边界通过，测试内部引用待复核；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
+- 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份/错误映射与 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 测试仍引用 Researchflow Application、Quant Result/Factor、News Config 内部包，已记录为测试边界收敛项；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
 - 验证状态：本轮未运行 Go test/Vet/Race/CI；Integration CI 门禁按用户要求暂缓。不得把代码审查通过描述为测试或生产验收通过。
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
