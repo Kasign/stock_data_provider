@@ -74,8 +74,15 @@ type EvidencePITRepository interface {
 	ListEvidenceVersionsAt(context.Context, ListEvidenceRequest) ([]EvidencePITRecord, error)
 }
 
+// Internal aliases keep storage/snapshot validation on the same rules as the public contract.
+var (
+	validEvidenceCaller = evidence.ValidCallerRef
+	validEvidenceOpaqueRef = evidence.ValidOpaqueRef
+	validEvidencePurpose = evidence.ValidPurposeCode
+	validEvidenceContentLevel = evidence.ValidContentLevel
+)
+
 // validEvidenceUTC is retained for validating storage-backed PIT records inside News.
 func validEvidenceUTC(value time.Time) bool {
-	_, offset := value.Zone()
-	return offset == 0
+	return evidence.ValidUTC(value)
 }
