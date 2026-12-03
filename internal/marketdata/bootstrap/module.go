@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"
@@ -32,10 +32,10 @@ type Dependencies struct {
 	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
 	RequireEgressDependencies bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
-	BindHTTPDestination           func(rawURL, dependency string) (provider.HTTPDoer, error)
-	BindTCPDestinations           func(endpoints []string) (transport.DialContextFunc, error)
-	Store                         *repository.Store
-	Cache                         cache.Cache
+	BindHTTPDestination           func(rawURL, dependency string) (marketdatacontract.HTTPDoer, error)
+	BindTCPDestinations           func(endpoints []string) (marketdatacontract.DialContextFunc, error)
+	store                         *repository.Store
+	cache                         cache.Cache
 	Logger                        *slog.Logger
 	tushareHTTPDoer               provider.HTTPDoer
 	hithinkHTTPDoer               provider.HTTPDoer
@@ -76,7 +76,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 
 // NewWithResources creates Data-owned adapters over Root-owned shared resources.
 // The DB and Redis client remain borrowed: closing the Module never closes them.
-func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
+func NewWithResources(cfg marketdatacontract.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
 	if db == nil {
 		return nil, errors.New("shared MariaDB connection is required")
 	}
@@ -91,8 +91,8 @@ func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.Universal
 	if err != nil {
 		return nil, fmt.Errorf("create Data Redis Cache adapter: %w", err)
 	}
-	deps.Store = store
-	deps.Cache = cacheAdapter
+	deps.store = store
+	deps.cache = cacheAdapter
 	return new(cfg, deps)
 }
 
@@ -111,7 +111,7 @@ type ProviderSummary struct {
 // Module 封装 Data Application、Root 内部 HTTP Adapter、诊断能力及模块自有资源。
 type Module struct {
 	inProcessHandler http.Handler
-	application      app.MarketDataReader
+	application      marketdatacontract.MarketDataReader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
@@ -146,23 +146,23 @@ func new(cfg config.Config, deps Dependencies) (*Module, error) {
 			return nil, err
 		}
 	}
-	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.Store == nil {
+	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.store == nil {
 		return nil, errors.New("MariaDB is configured but Store was not injected")
 	}
-	if strings.TrimSpace(cfg.RedisAddr) != "" && isNilEgressDependency(deps.Cache) {
+	if strings.TrimSpace(cfg.RedisAddr) != "" && isNilEgressDependency(deps.cache) {
 		return nil, errors.New("Redis is configured but Cache was not injected")
 	}
-	if isNilEgressDependency(deps.Cache) {
-		deps.Cache = cache.NewDisabled()
+	if isNilEgressDependency(deps.cache) {
+		deps.cache = cache.NewDisabled()
 	}
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
 	module := &Module{
-		store:          deps.Store,
-		cache:          deps.Cache,
+		store:          deps.store,
+		cache:          deps.cache,
 		logger:         deps.Logger,
-		retentionStore: deps.Store,
+		retentionStore: deps.store,
 		retention:      cfg.QuoteRetention,
 	}
 	if err := module.build(cfg, deps); err != nil {
@@ -181,7 +181,7 @@ func (m *Module) InProcessHandler() http.Handler {
 	return m.inProcessHandler
 }
 
-func (m *Module) Application() app.MarketDataReader {
+func (m *Module) Application() marketdatacontract.MarketDataReader {
 	if m == nil {
 		return nil
 	}

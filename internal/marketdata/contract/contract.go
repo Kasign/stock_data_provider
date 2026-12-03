@@ -33,6 +33,7 @@ type (
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
 // 不直接依赖 Data Application 包。
 type (
+	MarketDataReader = marketdataapplication.MarketDataReader
 	DailyBarsQuery = marketdataapplication.DailyBarsQuery
 	AdjustmentBasis = marketdataapplication.AdjustmentBasis
 	DailyBarsCloseSeriesSnapshot = marketdataapplication.DailyBarsCloseSeriesSnapshot
