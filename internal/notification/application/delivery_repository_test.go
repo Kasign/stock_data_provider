@@ -264,6 +264,7 @@ func validDeliveryForRepository() domain.DeliveryRecord {
 		DeliveryID: "delivery-1", SourceModule: "researchflow", EventID: "event-1",
 		SubscriptionID: "subscription-1", SubscriptionVersion: 1,
 		ChannelRef: "channel-1", ChannelConfigVersion: 1,
+		TemplateID: "template-1", TemplateVersion: 1,
 		PayloadFingerprint: strings.Repeat("a", 64), PlanFingerprint: strings.Repeat("b", 64),
 		DeliveryIdempotencyKey: "delivery-key-1", Status: domain.DeliveryQueued, Version: 1,
 		AttemptCount: 0, MaxAttempts: 3, DeadlineAt: now.Add(time.Hour),
