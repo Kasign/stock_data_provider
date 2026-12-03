@@ -12,8 +12,8 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
@@ -26,7 +26,7 @@ import (
 //  3. 文档化 JSON Schema 与运行时 Validator 对同一 payload 的判定一致；
 //  4. 模板声明的 degraded 传播语义与 Stage Executor 的状态映射一致。
 //
-// 只使用 Server 组合根与 Researchflow 的生产构造函数，不复制 Entry 或 Schema 约束。
+// 测试通过 Quant Bootstrap 的内部 Executor/Descriptor 与 Researchflow 生产 Registry 交叉验证；不向 Server 暴露单个 Stage 工厂。
 
 type quantContractAssociationSpec struct {
 	StageCode               string
