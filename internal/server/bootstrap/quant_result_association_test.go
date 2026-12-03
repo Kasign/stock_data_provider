@@ -10,6 +10,7 @@ import (
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -57,7 +58,7 @@ func (stub *quantAssociationOutputReaderStub) Read(
 	}
 	resource, present := stub.resources[expectation.StageCode]
 	if !present {
-		return researchflowbootstrap.StageOutputResource{}, researchflowbootstrap.ErrStageOutputUnavailable
+		return researchflowbootstrap.StageOutputResource{}, researchflowapplication.ErrStageOutputUnavailable
 	}
 	if resource.Ref == "" {
 		resource.Ref = expectation.ExpectedOutputRef
