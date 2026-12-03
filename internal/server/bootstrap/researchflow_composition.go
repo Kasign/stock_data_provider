@@ -13,6 +13,7 @@ import (
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
+
 // researchflowOwnerComposition adds authenticated Owner use cases to the shared
 // execution composition. Worker Runtime does not depend on this type.
 type researchflowCreateRunUseCase interface {
