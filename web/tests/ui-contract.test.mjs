@@ -3118,3 +3118,28 @@ test("行情页 V5 单页平铺：标题左对齐、分析列可切换、板块�
   assert.match(stockSectorsModule, /market-board-amount/, "成交额应作为不可断词的片段，避免亿元单位孤字换行");
   assert.match(stylesheet, /\.stocks-v5-board-table \.market-board-amount \{[^}]*white-space:\s*nowrap;/);
 });
+
+test("行情页板块筛选、说明与状态分区排布，文本列左对齐", () => {
+  assert.match(html, /class="stocks-v5-filter-row"/, "筛选控件与刷新按钮应独占一行控制区");
+  assert.match(html, /class="stocks-v5-board-note-row"[\s\S]{0,600}id="sector-industry-status"/, "质量状态应归入说明行，不混排在筛选控件中");
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-filter-row \{[^}]*display:\s*flex;[^}]*justify-content:\s*flex-start;/,
+    "筛选行应左对齐，避免控件被分散到面板两端"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-note-row \{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between;/,
+    "说明文字与质量状态应分居说明行两侧"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-table th:nth-child\(2\),\s*#stocks-view \.stocks-v5-board-table td:nth-child\(2\) \{[^}]*text-align:\s*left;/,
+    "板块名称列应左对齐"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-table th:nth-child\(4\),\s*#stocks-view \.stocks-v5-board-table td:nth-child\(4\) \{[^}]*text-align:\s*left;/,
+    "领涨股名称列应左对齐"
+  );
+});

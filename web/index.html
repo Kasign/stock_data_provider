@@ -7,7 +7,7 @@
     <meta name="description" content="面向 A 股市场观察、个股行情分析与走势跟踪的研究工作台。" />
     <title>行情研究台 · A 股市场与个股研究</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=2a1fae685a" />
+    <link rel="stylesheet" href="/styles.css?v=a9e2d31f1b" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -271,14 +271,16 @@
           </div>
           <section class="panel stocks-v5-panel" id="stocks-boards-panel" aria-labelledby="stocks-boards-title">
             <div class="panel-heading"><div><h3 id="stocks-boards-title">板块排行</h3><p>行业与概念使用相同字段口径；成分股明细待服务端提供板块成员接口后接入。</p></div><span class="availability-pill is-readonly">成员接口待接入</span></div>
-            <div class="market-stocks-toolbar stocks-v5-toolbar">
+            <div class="stocks-v5-filter-row">
               <label class="field"><span>排行维度</span><select id="sector-shared-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
               <label class="field"><span>方向</span><select id="sector-shared-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
               <label class="field"><span>条数</span><select id="sector-shared-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
               <button class="button button-secondary" id="sector-shared-reload" type="button">刷新排行</button>
+            </div>
+            <div class="stocks-v5-board-note-row">
+              <p class="stocks-v5-note">共享筛选会同时刷新行业与概念。板块代码下方展示服务端返回的上涨 / 下跌家数与成交额，缺失字段显示“—”。</p>
               <span class="stocks-v5-board-status"><span class="availability-pill is-readonly" id="sector-industry-status">尚未加载</span><span class="availability-pill is-readonly" id="sector-concept-status">尚未加载</span></span>
             </div>
-            <p class="stocks-v5-note">共享筛选会同时刷新行业与概念。板块代码下方展示服务端返回的上涨 / 下跌家数与成交额，缺失字段显示“—”。</p>
             <div class="stocks-v5-board-grid">
               <section class="stocks-v5-board-card" aria-labelledby="sector-industry-title">
                 <h4 id="sector-industry-title">行业排行 <span>按服务端行业分类聚合</span></h4>
