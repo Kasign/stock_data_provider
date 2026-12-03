@@ -10,7 +10,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -25,7 +25,7 @@ type quantStageAssociationSpec struct {
 }
 
 type quantStageAssociationCapabilityPorts struct {
-	quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	quantcontract.CloseSeriesSnapshotReader
 	quantstagecontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
