@@ -17,10 +17,12 @@ type Repositories struct {
 	claims   application.ClaimRepository
 }
 
-// Service is the stable Research use-case boundary exposed by Research Bootstrap.
+// Service 是 Research Bootstrap 向跨模块消费者提供的稳定用例接口。
 type Service interface {
 	application.Port
 }
+
+var _ Service = (*application.Service)(nil)
 
 // NewRepositories creates the Research-owned repositories over the Root-owned database.
 func NewRepositories(db *sql.DB) (*Repositories, error) {
@@ -65,10 +67,10 @@ func NewServiceWithClaims(
 	)
 }
 
-// NotificationEventEnvelope is the stable Research Outbox message DTO exposed by Bootstrap.
+// NotificationEventEnvelope 是 Research Bootstrap 对外提供的稳定 Outbox 消息 DTO。
 type NotificationEventEnvelope = application.NotificationEventEnvelope
 
-// OutboxDispatchPort is the narrow delivery boundary consumed by the Root Server relay.
+// OutboxDispatchPort 是 Root Server Relay 消费的最小 Outbox 分发契约。
 type OutboxDispatchPort interface {
 	Claim(context.Context, string, int, time.Duration) ([]NotificationEventEnvelope, error)
 	Confirm(context.Context, string, string, string) error
@@ -78,7 +80,7 @@ type OutboxDispatchPort interface {
 
 var _ OutboxDispatchPort = (*application.OutboxService)(nil)
 
-// NewOutboxService assembles the Research-owned Outbox service behind its stable Bootstrap port.
+// NewOutboxService 在 Research 模块内部组装 Outbox Service，并只返回 Bootstrap 契约。
 func NewOutboxService(db *sql.DB) (OutboxDispatchPort, error) {
 	if db == nil {
 		return nil, errors.New("Research Outbox requires the shared SQL database")
