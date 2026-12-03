@@ -16,12 +16,12 @@ var (
 )
 
 type (
-	RunEvidenceAssociationVerifier = evidencecontract.RunEvidenceAssociationVerifier
-	RunEvidenceStage = evidencecontract.RunEvidenceStage
-	RunEvidenceStageReader = evidencecontract.RunEvidenceStageReader
-	EvidenceOutputExpectation = evidencecontract.EvidenceOutputExpectation
-	EvidenceOutputResource = evidencecontract.EvidenceOutputResource
-	EvidenceOutputReader = evidencecontract.EvidenceOutputReader
+	RunEvidenceAssociationVerifier    = evidencecontract.RunEvidenceAssociationVerifier
+	RunEvidenceStage                  = evidencecontract.RunEvidenceStage
+	RunEvidenceStageReader            = evidencecontract.RunEvidenceStageReader
+	EvidenceOutputExpectation         = evidencecontract.EvidenceOutputExpectation
+	EvidenceOutputResource            = evidencecontract.EvidenceOutputResource
+	EvidenceOutputReader               = evidencecontract.EvidenceOutputReader
 	EvidenceAssociationOutputContract = evidencecontract.EvidenceAssociationOutputContract
 )
 
