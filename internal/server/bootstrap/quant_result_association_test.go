@@ -268,7 +268,7 @@ func TestQuantResultAssociationVerifierPropagatesReadFailures(t *testing.T) {
 		name string
 		err  error
 	}{
-		{name: "stage output unavailable", err: researchflowbootstrap.ErrStageOutputUnavailable},
+		{name: "stage output unavailable", err: researchflowapplication.ErrStageOutputUnavailable},
 		{name: "stage output integrity", err: researchflowbootstrap.ErrStageOutputIntegrity},
 		{name: "storage failure", err: errors.New("stage output storage is unreachable")},
 	} {
