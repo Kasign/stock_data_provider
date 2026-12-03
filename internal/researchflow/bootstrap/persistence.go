@@ -93,9 +93,6 @@ func (p *Persistence) PublishWorkflowSet(ctx context.Context, set *ModuleWorkflo
 	if p == nil || p.templates == nil {
 		return errors.New("Researchflow template persistence is unavailable")
 	}
-	if set == nil {
-		return errors.New("Researchflow module workflow set is unavailable for publication")
-	}
 	return set.publish(ctx, p.templates)
 }
 
