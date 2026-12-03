@@ -56,7 +56,6 @@ var ErrInvalidChannelConfig = errors.New("notification: invalid channel config")
 var ErrChannelDisabled = errors.New("notification: channel is disabled")
 var ErrInvalidChannelSendRequest = errors.New("notification: invalid channel send request")
 var ErrInvalidChannelSendResult = errors.New("notification: invalid channel send result")
-var ErrInvalidRecipientTarget = errors.New("notification: invalid recipient target")
 
 func (c ChannelConfigSnapshot) Validate() error {
 	if strings.TrimSpace(c.ChannelRef) == "" || c.ChannelRef != strings.TrimSpace(c.ChannelRef) ||
@@ -90,23 +89,6 @@ const (
 	ChannelOutcomeAmbiguous ChannelSendOutcome = "ambiguous"
 	ChannelOutcomeNotSent   ChannelSendOutcome = "not_sent"
 )
-
-// RecipientTarget contains only opaque references. It must never contain an
-// email address, phone number, URL, or other plaintext destination.
-type RecipientTarget struct {
-	RecipientRef     string `json:"recipient_ref"`
-	ChannelRef       string `json:"channel_ref"`
-	ConfigVersion    int64  `json:"config_version"`
-	AdapterTargetRef string `json:"adapter_target_ref"`
-}
-
-func (r RecipientTarget) Validate(channel ChannelConfigSnapshot) error {
-	if !validOpaqueRef(r.RecipientRef) || r.ChannelRef != channel.ChannelRef ||
-		r.ConfigVersion != channel.ConfigVersion || !validOpaqueRef(r.AdapterTargetRef) {
-		return ErrInvalidRecipientTarget
-	}
-	return nil
-}
 
 type ChannelSendRequest struct {
 	DeliveryID     string          `json:"delivery_id"`
@@ -176,21 +158,6 @@ func (r ChannelSendResult) Validate(capabilities ChannelCapabilities) error {
 		}
 	}
 	return nil
-}
-
-func validOpaqueRef(value string) bool {
-	if value == "" || len(value) > 256 || value != strings.TrimSpace(value) {
-		return false
-	}
-	for _, character := range value {
-		if !(character >= 'a' && character <= 'z') &&
-			!(character >= 'A' && character <= 'Z') &&
-			!(character >= '0' && character <= '9') &&
-			character != '-' && character != '_' && character != '.' && character != ':' {
-			return false
-		}
-	}
-	return true
 }
 
 func validSHA256Digest(value string) bool {
