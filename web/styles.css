@@ -5924,3 +5924,92 @@ body.stocks-v5-analysis-on #stocks-view .stocks-v5-analysis-col { display: table
   #watchlist-view .watchlist-v4-overview, #watchlist-view .watchlist-v4-controls { grid-template-columns: minmax(0, 1fr); }
   #watchlist-view .watchlist-v4-stat-action { grid-column: auto; }
 }
+
+/* ==========================================================================
+   研究观点台账 · 专家视角版式（V8）
+   按「变异认知 → 证据 → 反证 → 验证 → 结论变化 → 行动」组织判断；
+   仅渲染本地新建记录，空态不填演示数据。颜色全部复用现有主题 token。
+   ========================================================================== */
+.research-thesis-view { display: grid; gap: 16px; }
+.research-thesis-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.research-thesis-metrics > div {
+  padding: 13px 16px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.research-thesis-metrics small { display: block; color: var(--text-dim); font-size: var(--type-caption); }
+.research-thesis-metrics strong {
+  display: block; margin-top: 3px; font-size: 20px; line-height: 1.3;
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+.research-thesis-layout { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.research-thesis-list-panel, .research-thesis-detail-panel { min-width: 0; }
+.research-thesis-toolbar {
+  display: flex; gap: 10px; align-items: flex-end;
+  padding: 13px 16px; border-bottom: 1px solid var(--border-soft);
+}
+.research-thesis-toolbar .field { flex: 1; margin: 0; }
+.research-thesis-toolbar .field:last-child { flex: 0 0 128px; }
+.research-thesis-count { margin: 0; padding: 10px 16px 0; color: var(--text-dim); font-size: var(--type-caption); }
+.research-thesis-list { display: grid; gap: 9px; padding: 10px 16px 16px; }
+.research-thesis-card {
+  position: relative; padding: 12px 13px; border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--border); border-radius: var(--radius-md);
+  background: var(--panel-raised); cursor: pointer; transition: border-color var(--duration-quick) var(--ease-standard);
+}
+.research-thesis-card:hover { border-color: var(--accent); }
+.research-thesis-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.research-thesis-card.is-selected { border-color: var(--accent); border-left-color: var(--accent); }
+.research-thesis-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.research-thesis-card-top strong { font-size: var(--type-label); }
+.research-thesis-card-top small { display: block; margin-top: 2px; color: var(--text-dim); font-size: var(--type-caption); }
+.research-thesis-dir {
+  display: inline-block; margin-right: 7px; padding: 1px 6px; border-radius: 5px;
+  font-size: 10px; font-weight: 700; vertical-align: 1px;
+}
+.research-thesis-dir.long { color: var(--positive); background: color-mix(in srgb, var(--positive) 14%, transparent); }
+.research-thesis-dir.short { color: var(--negative); background: color-mix(in srgb, var(--negative) 14%, transparent); }
+.research-thesis-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); color: var(--text-soft); font-size: 10px; white-space: nowrap;
+}
+.research-thesis-card > p { margin: 8px 0 0; color: var(--text-soft); font-size: var(--type-support); line-height: 1.6; }
+.research-thesis-card-foot { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 9px; color: var(--text-dim); font-size: var(--type-caption); }
+.research-thesis-detail { padding: 15px 16px; }
+.research-thesis-empty { display: grid; gap: 6px; padding: 26px 12px; text-align: center; color: var(--text-dim); font-size: var(--type-support); }
+.research-thesis-empty strong { color: var(--text-soft); font-size: var(--type-label); }
+.research-thesis-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft); }
+.research-thesis-detail-head h3 { font-size: var(--type-title-sm); }
+.research-thesis-detail-head small { display: block; margin-top: 3px; color: var(--text-dim); font-size: var(--type-caption); }
+.research-thesis-action { padding: 3px 10px; border: 1px solid var(--accent); border-radius: var(--radius-pill); color: var(--accent); font-size: 10px; white-space: nowrap; }
+.research-thesis-block { padding: 13px 0; border-bottom: 1px solid var(--border-soft); }
+.research-thesis-block h4 { margin: 0 0 8px; font-size: var(--type-support); font-weight: 600; color: var(--text-soft); }
+.research-thesis-block p { margin: 0; font-size: var(--type-support); color: var(--text); line-height: 1.7; }
+.research-thesis-kv {
+  padding: 7px 10px; margin-bottom: 5px; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm); background: var(--panel-raised);
+  color: var(--text-soft); font-size: var(--type-support); line-height: 1.6;
+}
+.research-thesis-kv.is-empty { color: var(--text-dim); border-style: dashed; }
+.research-thesis-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
+.research-thesis-editor { padding: 0; }
+.research-thesis-form { display: grid; gap: 14px; padding: 16px; }
+.research-thesis-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.research-thesis-form .field { margin: 0; }
+.research-thesis-form .field > span { color: var(--text-soft); font-size: var(--type-support); }
+.research-thesis-form input, .research-thesis-form select, .research-thesis-form textarea {
+  width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--panel-raised); color: var(--text); outline: none;
+}
+.research-thesis-form textarea { resize: vertical; line-height: 1.6; }
+.research-thesis-form input:focus, .research-thesis-form select:focus, .research-thesis-form textarea:focus { border-color: var(--accent); }
+.research-thesis-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.research-thesis-actions span { color: var(--text-dim); font-size: var(--type-caption); }
+@media (max-width: 1080px) {
+  .research-thesis-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .research-thesis-metrics { grid-template-columns: minmax(0, 1fr); }
+  .research-thesis-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .research-thesis-toolbar { flex-wrap: wrap; }
+  .research-thesis-toolbar .field, .research-thesis-toolbar .field:last-child { flex: 1 1 100%; }
+}

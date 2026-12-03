@@ -7,7 +7,7 @@
     <meta name="description" content="面向 A 股市场观察、个股行情分析与走势跟踪的研究工作台。" />
     <title>行情研究台 · A 股市场与个股研究</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=43f6969a26" />
+    <link rel="stylesheet" href="/styles.css?v=34c1834d17" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -378,14 +378,63 @@
         </section>
 
         <section class="view" id="research-view" hidden>
-          <div class="page-heading"><div><p class="eyebrow">研究中心 / 04</p><h1>研究中心</h1><p class="page-subtitle">研究请求、执行 Run、正式报告与研究笔记分开管理：一个请求可以产生多次 Run，只有满足条件的 Run 才能生成正式报告。研究任务不再占用独立入口。</p></div><button class="button button-primary" type="button" data-open-view="stocks">选择标的 →</button></div>
+          <div class="page-heading"><div><p class="eyebrow">研究中心 / 04</p><h1>研究中心</h1><p class="page-subtitle">把判断沉淀为可证伪的投资逻辑：观点台账是主体，研究任务为判断供证据，报告归档保留可回溯结果。</p></div><button class="button button-primary" type="button" data-open-view="stocks">选择标的 →</button></div>
           <div class="subview-tabs" role="tablist" aria-label="研究中心分区" data-subview-tabs="research">
-            <button class="subview-tab" type="button" role="tab" data-subview="run" id="research-tab-run" aria-controls="research-panel-run" aria-selected="true">研究任务</button>
+            <button class="subview-tab" type="button" role="tab" data-subview="thesis" id="research-tab-thesis" aria-controls="research-panel-thesis" aria-selected="true">观点台账</button>
+            <button class="subview-tab" type="button" role="tab" data-subview="run" id="research-tab-run" aria-controls="research-panel-run" aria-selected="false" tabindex="-1">研究任务</button>
             <button class="subview-tab" type="button" role="tab" data-subview="report" id="research-tab-report" aria-controls="research-panel-report" aria-selected="false" tabindex="-1">研究报告</button>
             <button class="subview-tab" type="button" role="tab" data-subview="notes" id="research-tab-notes" aria-controls="research-panel-notes" aria-selected="false" tabindex="-1">研究笔记</button>
             <button class="subview-tab" type="button" role="tab" data-subview="tracking" id="research-tab-tracking" aria-controls="research-panel-tracking" aria-selected="false" tabindex="-1">研究跟踪</button>
           </div>
-          <section class="subview-panel" id="research-panel-run" role="tabpanel" data-subview-panel="run" aria-labelledby="research-tab-run">
+          <section class="subview-panel" id="research-panel-thesis" role="tabpanel" data-subview-panel="thesis" aria-labelledby="research-tab-thesis">
+            <div class="research-thesis-view">
+              <div class="panel-heading"><div><h2>研究观点台账</h2><p>每条判断必须可证伪：我和市场差在哪、什么能推翻、什么时候验证、到点怎么做。仅保存在当前浏览器，不预置演示数据。</p></div><button class="button button-primary" id="research-thesis-create" type="button">新建判断</button></div>
+              <div class="research-thesis-metrics">
+                <div><small>跟踪中的判断</small><strong id="research-thesis-metric-active">0</strong></div>
+                <div><small>等待关键证据</small><strong id="research-thesis-metric-evidence">0</strong></div>
+                <div><small>30 天内验证点</small><strong id="research-thesis-metric-catalyst">0</strong></div>
+              </div>
+              <div class="research-thesis-layout" id="research-thesis-list-wrap">
+                <section class="panel research-thesis-list-panel">
+                  <div class="panel-heading"><div><h3>我的判断</h3><p>按验证紧迫度排序，不按更新时间。</p></div></div>
+                  <div class="research-thesis-toolbar">
+                    <label class="field"><span>搜索</span><input id="research-thesis-search" type="search" placeholder="标的、变异认知、证据、反证"></label>
+                    <label class="field"><span>行动</span><select id="research-thesis-action-filter"><option value="">全部行动</option><option value="观察">观察</option><option value="等待验证">等待验证</option><option value="建仓">建仓</option><option value="加仓">加仓</option><option value="减仓">减仓</option><option value="退出">退出</option></select></label>
+                  </div>
+                  <p id="research-thesis-count" class="research-thesis-count" aria-live="polite">显示 0 / 0 条判断</p>
+                  <div id="research-thesis-list" class="research-thesis-list" aria-live="polite"></div>
+                </section>
+                <section class="panel research-thesis-detail-panel" aria-labelledby="research-thesis-detail-title">
+                  <div class="panel-heading"><div><h3 id="research-thesis-detail-title">判断详情</h3><p>变异认知 → 证据 → 反证 → 验证 → 结论变化 → 行动</p></div></div>
+                  <div id="research-thesis-detail" class="research-thesis-detail"></div>
+                </section>
+              </div>
+              <section class="panel research-thesis-editor" id="research-thesis-editor" aria-labelledby="research-thesis-editor-title" hidden>
+                <div class="panel-heading"><div><h3 id="research-thesis-editor-title">新建判断</h3><p>支持证据与反证条件每行一条；没有证据时不应提高信心。</p></div><button class="text-button" id="research-thesis-editor-back" type="button">返回列表</button></div>
+                <form id="research-thesis-form" class="research-thesis-form">
+                  <input id="research-thesis-id" type="hidden" />
+                  <div class="research-thesis-form-grid">
+                    <label class="field"><span>标的（代码）</span><input id="research-thesis-symbol" maxlength="32" required placeholder="如 600519.SH" /></label>
+                    <label class="field"><span>方向</span><select id="research-thesis-direction"><option value="long">多头逻辑</option><option value="short">空头观察</option></select></label>
+                    <label class="field"><span>信心</span><select id="research-thesis-conviction"><option value="1">1 · 观察</option><option value="2">2 · 低</option><option value="3">3 · 中</option><option value="4">4 · 高</option><option value="5">5 · 很高</option></select></label>
+                    <label class="field"><span>行动分类</span><select id="research-thesis-action"><option value="观察">观察</option><option value="等待验证">等待验证</option><option value="建仓">建仓</option><option value="加仓">加仓</option><option value="减仓">减仓</option><option value="退出">退出</option></select></label>
+                  </div>
+                  <label class="field"><span>变异认知 · 我和市场差在哪</span><textarea id="research-thesis-thesis" rows="3" maxlength="2000" required placeholder="市场当前如何定价，我的分歧点在哪"></textarea></label>
+                  <label class="field"><span>支持证据 · 每行一条，需可回溯</span><textarea id="research-thesis-evidence" rows="3" maxlength="2000" placeholder="Run 结果 / 公告 / 财报指标，标注来源与时间"></textarea></label>
+                  <label class="field"><span>反证条件 · 每行一条，触发即降级</span><textarea id="research-thesis-falsifier" rows="2" maxlength="2000" placeholder="什么情况说明我错了"></textarea></label>
+                  <div class="research-thesis-form-grid">
+                    <label class="field"><span>催化 / 复核日期</span><input id="research-thesis-catalyst-date" type="date" /></label>
+                    <label class="field"><span>催化说明</span><input id="research-thesis-catalyst-note" maxlength="2000" placeholder="如 季报披露，核对订阅占比" /></label>
+                  </div>
+                  <label class="field"><span>结论变化 · 每行一条</span><textarea id="research-thesis-change-log" rows="2" maxlength="2000" placeholder="日期 + 为什么改变判断"></textarea></label>
+                  <label class="field"><span>行动规则 · 到点怎么做</span><textarea id="research-thesis-rule" rows="2" maxlength="2000" placeholder="证据达到什么程度加仓，反证触发如何减仓或退出"></textarea></label>
+                  <div class="research-thesis-actions"><button class="button button-primary" id="research-thesis-save" type="submit">保存判断</button><button class="button button-secondary" id="research-thesis-cancel" type="button">取消</button><span id="research-thesis-feedback" role="status" aria-live="polite"></span></div>
+                </form>
+              </section>
+              <p class="market-widget-meta">评级、目标价、一致预期当前接口未提供，台账不生成这些字段；每条证据请标注可回溯的来源与时间。本页仅供研究记录，不构成投资建议。</p>
+            </div>
+          </section>
+          <section class="subview-panel" id="research-panel-run" role="tabpanel" data-subview-panel="run" aria-labelledby="research-tab-run" hidden>
         <div id="tasks-view" class="subview-body">
           <div class="page-heading">
             <div><p class="eyebrow">研究中心 · 研究任务</p><h2>研究任务</h2><p class="page-subtitle">使用服务端研究接口创建任务，并轮询持久化状态及阶段事件。进度以服务端事件为准，不虚构百分比。</p></div>

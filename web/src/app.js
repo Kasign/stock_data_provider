@@ -59,6 +59,7 @@ import { bindDataDiagnostics } from "./data-diagnostics.js";
 import { bindLocalAlertDrafts } from "./local-alert-drafts.js";
 import { bindResearchNotes, RESEARCH_NOTES_KEY } from "./research-notes.js";
 import { bindResearchReports, RESEARCH_REPORTS_KEY } from "./research-reports.js";
+import { bindResearchThesis } from "./research-thesis-view.js";
 import { bindNotificationPreferences } from "./notification-preferences.js";
 import { runHealthCheck } from "./health-check.js";
 import { bindMarketActivity } from "./market-activity.js";
@@ -213,6 +214,7 @@ const stockResearch = bindStockResearch(() => state.settings, () => getQuerySymb
 const dataCenter = bindDataCenter(() => state.settings);
 const dataDiagnostics = bindDataDiagnostics({ root: document, getSettings: () => state.settings });
 const localAlertDrafts = bindLocalAlertDrafts({ root: document.querySelector("#alerts-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "" }) });
+const researchThesis = bindResearchThesis({ root: document.querySelector("#research-view") });
 const researchNotes = bindResearchNotes({ root: document.querySelector("#research-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "", taskId: state.taskId, runId: state.runId }) });
 const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research", { sub: "notes" }); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("research", { sub: "run" }); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, baseRef: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("research", { sub: "run" }); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
 const notificationPreferences = bindNotificationPreferences({ root: document.querySelector("#settings-notification-section") });

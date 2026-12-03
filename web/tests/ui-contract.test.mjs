@@ -3230,3 +3230,35 @@ test("自选股卡片 V6：中文名称在前、勾选跨行居中、分组下�
   assert.match(stylesheet, /\.watchlist-item-group \{[^}]*background-repeat:\s*no-repeat/, "分组下拉箭头不得平铺成网格");
   assert.doesNotMatch(stylesheet, /\.watchlist-name-input/, "旧名称输入框样式应移除");
 });
+
+test("研究中心观点台账：专家视角分区、本地 ledger、无演示数据", () => {
+  const researchTabs = /<div class="subview-tabs"[^>]*data-subview-tabs="research"[\s\S]*?<\/div>/.exec(html)?.[0] || "";
+  assert.match(researchTabs, /data-subview="thesis"[^>]*aria-selected="true"/, "观点台账应为研究中心默认分区");
+  for (const id of [
+    "research-panel-thesis", "research-thesis-create", "research-thesis-metric-active",
+    "research-thesis-metric-evidence", "research-thesis-metric-catalyst", "research-thesis-list",
+    "research-thesis-detail", "research-thesis-editor", "research-thesis-form",
+    "research-thesis-symbol", "research-thesis-thesis", "research-thesis-evidence",
+    "research-thesis-falsifier", "research-thesis-catalyst-date", "research-thesis-change-log",
+    "research-thesis-rule", "research-thesis-action", "research-thesis-feedback"
+  ]) assert.match(html, new RegExp('id="' + id + '"'), "missing research thesis element: " + id);
+  const thesisPanel = html.slice(html.indexOf('id="research-panel-thesis"'), html.indexOf('id="research-panel-run"'));
+  for (const label of ["变异认知", "支持证据", "反证条件", "催化", "结论变化", "行动规则"]) {
+    assert.match(thesisPanel, new RegExp(label), "判断详情应包含：" + label);
+  }
+  assert.doesNotMatch(thesisPanel, /DEMO|示例标的|mock-provider/, "观点台账不得预置演示标的或伪造数据");
+  assert.match(thesisPanel, /不预置演示数据/, "必须显式声明不预置演示数据");
+  assert.match(appSource, /bindResearchThesis\(\{ root: document\.querySelector\("#research-view"\) \}\)/, "主入口应绑定观点台账");
+  // 原有分区与跳转链完整保留
+  for (const sub of ["run", "report", "notes", "tracking"]) {
+    assert.match(researchTabs, new RegExp('data-subview="' + sub + '"'), "原有分区必须保留：" + sub);
+  }
+});
+
+test("观点台账版式：多头红空头绿遵循 A 股惯例，浅深主题均可读", () => {
+  assert.match(stylesheet, /\.research-thesis-dir\.long \{[^}]*color:\s*var\(--positive\)/, "多头应按涨用红色");
+  assert.match(stylesheet, /\.research-thesis-dir\.short \{[^}]*color:\s*var\(--negative\)/, "空头应按跌用绿色");
+  assert.match(stylesheet, /\.research-thesis-layout \{[^}]*grid-template-columns:[^}]*minmax\(0,\s*1\.06fr\)[^}]*minmax\(0,\s*1fr\)/, "判断清单与详情应双列并排");
+  assert.match(stylesheet, /@media \(max-width: 1080px\) \{[\s\S]*?\.research-thesis-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/, "窄屏应折叠为单列");
+  assert.match(stylesheet, /\.research-thesis-card\.is-selected \{[^}]*border-left-color:\s*var\(--accent\)/, "选中态应有明确视觉反馈");
+});
