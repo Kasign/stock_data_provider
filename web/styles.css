@@ -2644,7 +2644,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   .page-heading > .last-updated,
   .page-heading > .feature-status { max-width: 100%; }
   .panel-heading { flex-wrap: wrap; }
-  .panel-heading > :last-child { margin-left: auto; }
+  .panel-heading > :last-child:not(:first-child) { margin-left: auto; }
   .chat-layout { grid-template-columns: minmax(0, 1fr); }
   .chat-sessions-panel { position: static; order: 2; }
   .chat-conversation-panel { order: 1; }
@@ -5392,7 +5392,7 @@ h1 { font-size: var(--type-display); font-weight: 650; letter-spacing: -.6px; li
 .panel-heading > :first-child { flex: 1 1 0; min-width: 0; }
 .panel-heading h2 { font-size: var(--type-title-sm); font-weight: 650; letter-spacing: -.1px; line-height: 1.45; }
 .panel-heading p { margin: 12px 0 0; font-size: var(--type-support); line-height: 1.6; color: var(--text-dim); }
-.panel-heading > :last-child { flex: 0 1 auto; margin-left: auto; }
+.panel-heading > :last-child:not(:first-child) { flex: 0 1 auto; }
 .section-heading h2 { font-size: var(--type-title); }
 .availability-pill { flex: 0 0 auto; white-space: nowrap; min-height: 24px; padding: 3px 9px; border-radius: var(--radius-pill); font-size: 11.5px; }
 th { color: var(--text-dim); font-size: 11.5px; font-weight: 650; letter-spacing: .03em; }

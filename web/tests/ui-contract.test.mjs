@@ -2970,3 +2970,9 @@ test("面板标题与说明保持舒适间距，不回退到拥挤的 5px", () =
   assert.match(stylesheet, /\.panel-subheading h3 \{[^}]*margin:\s*0 0 10px;/);
   assert.doesNotMatch(stylesheet, /\.(?:section-heading p, )?panel-heading p \{[^}]*margin:\s*5px 0 0;/);
 });
+
+test("面板标题没有状态胶囊时保持左对齐，不被推到右侧", () => {
+  assert.match(stylesheet, /\.panel-heading > :last-child:not\(:first-child\)/);
+  assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{[^}]*margin-left:\s*auto/);
+  assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{ margin-left:\s*auto/);
+});
