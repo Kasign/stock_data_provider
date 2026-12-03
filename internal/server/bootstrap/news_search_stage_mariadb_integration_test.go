@@ -16,7 +16,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
@@ -151,32 +151,6 @@ func (r *newsSearchIntegrationNotificationReceiver) Receive(ctx context.Context,
 	r.events = append(r.events, event)
 	r.mu.Unlock()
 	return nil
-}
-
-type newsSearchIntegrationExecutor struct {
-	adapter *newsstage.SearchCandidatesAdapter
-}
-
-func (e newsSearchIntegrationExecutor) ExecuteStage(
-	ctx context.Context,
-	request stageport.StageExecutionRequest,
-) (stageport.StageExecutionResult, error) {
-	parameters, err := newsstage.DecodeParameters(request.Parameters)
-	if err != nil {
-		return stageport.StageExecutionResult{}, err
-	}
-	result, err := e.adapter.Execute(ctx, parameters)
-	if err != nil {
-		return stageport.StageExecutionResult{}, err
-	}
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptSucceeded,
-		StageStatus:   stageport.StageSucceeded,
-		ProviderResult: &stageport.ProviderResult{
-			OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
-			Payload: result.Payload, QualitySummary: result.QualitySummary,
-		},
-	}, nil
 }
 
 type newsSearchIntegrationProvider struct {
@@ -451,12 +425,6 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	fixtureProvider := &newsSearchIntegrationProvider{cancellationStarted: make(chan struct{})}
-	searchAdapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(
-		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
-	))
-	if err != nil {
-		t.Fatalf("创建 News Search Stage Adapter 失败: %v", err)
-	}
 	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
 		t.Fatalf("加载 News Bootstrap 配置失败: %v", err)
@@ -473,7 +441,13 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode {
 		t.Fatalf("未配置 Feed 时应仅发布 News Search 能力：%+v", declaration)
 	}
-	declaration.Stages[0].Registration.Executor = newsSearchIntegrationExecutor{adapter: searchAdapter}
+	searchExecutor, err := newsresearchflow.NewSearchStageExecutor(
+		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
+	)
+	if err != nil {
+		t.Fatalf("创建 News Search Stage Executor 失败: %v", err)
+	}
+	declaration.Stages[0].Registration.Executor = searchExecutor
 	declaration.ResourceInventories[0].Values = []string{fixtureProvider.Code()}
 	if err := declaration.Validate(); err != nil {
 		t.Fatalf("News 公开 Researchflow 能力声明无效: %v", err)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -42,7 +43,7 @@ func NewResearchflowCapabilities(
 	if err != nil {
 		return nil, fmt.Errorf("declare News Search provider inventory: %w", err)
 	}
-	searchExecutor, err := newNewsSearchStageExecutor(providers, newSearchCandidatesAdapter)
+	searchExecutor, err := newsresearchflow.NewSearchStageExecutor(providers)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search executor: %w", err)
 	}
@@ -62,7 +63,7 @@ func NewResearchflowCapabilities(
 		return nil, fmt.Errorf("assemble News Feed stage: %w", err)
 	}
 	if feed != nil {
-		feedExecutor, executorErr := newNewsFeedStageExecutor(feed.Adapter)
+		feedExecutor, executorErr := newsresearchflow.NewFeedStageExecutor(feed.Adapter)
 		if executorErr != nil {
 			return nil, fmt.Errorf("assemble News Feed executor: %w", executorErr)
 		}
