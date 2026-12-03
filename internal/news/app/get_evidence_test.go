@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/news/contract/evidence"
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
@@ -508,5 +509,12 @@ func TestGetEvidenceReturnsOnlyVerifiedSecondPrecisionAvailableAt(t *testing.T) 
 	usecase.now = func() time.Time { return now }
 	if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) || authorizer.calls != 0 {
 		t.Fatalf("subsecond available_at was not rejected before authorization: err=%v calls=%d", err, authorizer.calls)
+	}
+}
+
+
+func TestEvidenceAuthorizationUnavailableUsesStableContractSentinel(t *testing.T) {
+	if ErrEvidenceAuthorizationUnavailable != evidence.ErrEvidenceAuthorizationUnavailable {
+		t.Fatal("Application authorization error must preserve the stable News contract sentinel")
 	}
 }
