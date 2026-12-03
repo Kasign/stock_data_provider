@@ -89,7 +89,7 @@ func quantAssociationStageStage(runRef, code, status string) researchflowbootstr
 
 func quantAssociationRun(runRef string, stages ...researchflowbootstrap.StageSnapshot) researchflowbootstrap.CreateRunResult {
 	return researchflowbootstrap.CreateRunResult{
-		Run:    researchflowbootstrap.RunSnapshot{RunRef: runRef},
+		Run:    researchflowapplication.RunSnapshot{RunRef: runRef},
 		Stages: stages,
 	}
 }
