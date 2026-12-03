@@ -6,8 +6,8 @@ import (
 	"errors"
 	"regexp"
 
-	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/risk"
 )
 
 // Risk Stage Output 的强类型 DTO 与运行时 Validator。
