@@ -17,6 +17,9 @@ type (
 	CloseSeriesSnapshot         = quantapplication.CloseSeriesSnapshot
 )
 
+// Risk Decision 身份端口。
+type RiskDecisionIDGenerator = quantapplication.RiskDecisionIDGenerator
+
 // Facts 端口与 DTO。
 type (
 	TradingFactsReader     = quantapplication.TradingFactsReader

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -65,18 +66,18 @@ func extractResultID(stageCode string, payload json.RawMessage) (string, error) 
 // NewResultAssociationVerifier constructs the Quant Application verifier from
 // Quant-owned Stage output descriptors and Root-provided Researchflow ports.
 func NewResultAssociationVerifier(
-	runs quantapplication.RunStageReader,
-	outputs quantapplication.StageOutputAssociationReader,
-) (quantapplication.ResultAssociationVerifier, error) {
+	runs quantcontract.RunStageReader,
+	outputs quantcontract.StageOutputAssociationReader,
+) (quantcontract.ResultAssociationVerifier, error) {
 	return quantapplication.NewResultAssociationVerifier(resultAssociationContracts(), runs, outputs)
 }
 
 // NewGetResultsForRun constructs the Quant Application result-discovery use case.
 // The caller must pass a Run Stage set only after Researchflow Owner authorization.
 func NewGetResultsForRun(
-	outputs quantapplication.StageOutputAssociationReader,
-	results quantapplication.ResultReader,
-) (*quantapplication.GetResultsForRun, error) {
+	outputs quantcontract.StageOutputAssociationReader,
+	results quantcontract.ResultReader,
+) (*quantcontract.GetResultsForRun, error) {
 	return quantapplication.NewGetResultsForRun(resultAssociationContracts(), outputs, results)
 }
 

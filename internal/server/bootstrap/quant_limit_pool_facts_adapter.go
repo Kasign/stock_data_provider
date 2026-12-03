@@ -3,14 +3,14 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"fmt"
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
-
 // quantLimitPoolFactsPort 是 Data 侧涨跌停事实快照的窄边界。
 type quantLimitPoolFactsPort interface {
 	CreateLimitPoolFactsSnapshot(
@@ -95,4 +95,5 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 	}, nil
 }
 
+var _ quantstagecontract.LimitPoolSnapshotCreator = (*quantLimitPoolFactsAdapter)(nil)
 var _ quantcontract.LimitPoolFactsReader = (*quantLimitPoolFactsAdapter)(nil)

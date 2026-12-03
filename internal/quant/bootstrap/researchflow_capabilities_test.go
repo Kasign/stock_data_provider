@@ -4,27 +4,27 @@ import (
 	"testing"
 	"time"
 
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 
 type quantCapabilityDailyBarsPorts struct {
-	quantstage.DailyBarsCloseSeriesSnapshotCreator
-	quantapplication.CloseSeriesSnapshotReader
+	quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	quantcontract.CloseSeriesSnapshotReader
 }
 
 type quantCapabilityRiskPorts struct {
-	quantstage.TradingFactsSnapshotCreator
-	quantapplication.TradingFactsReader
-	quantstage.OrderBookSnapshotCreator
-	quantapplication.OrderBookFactsReader
-	quantstage.LimitPoolSnapshotCreator
-	quantapplication.LimitPoolFactsReader
+	quantstagecontract.TradingFactsSnapshotCreator
+	quantcontract.TradingFactsReader
+	quantstagecontract.OrderBookSnapshotCreator
+	quantcontract.OrderBookFactsReader
+	quantstagecontract.LimitPoolSnapshotCreator
+	quantcontract.LimitPoolFactsReader
 }
 
 type quantCapabilityRepository struct{ ResultRepository }
 type quantCapabilityDecisionIDs struct {
-	quantapplication.RiskDecisionIDGenerator
+	quantcontract.RiskDecisionIDGenerator
 }
 
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {

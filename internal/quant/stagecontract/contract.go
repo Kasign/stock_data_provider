@@ -48,6 +48,9 @@ type (
 	SnapshotCreateRequest               = quantstage.SnapshotCreateRequest
 	SnapshotReferences                  = quantstage.SnapshotReferences
 	DailyBarsCloseSeriesSnapshotCreator = quantstage.DailyBarsCloseSeriesSnapshotCreator
+	TradingFactsSnapshotCreator         = quantstage.TradingFactsSnapshotCreator
+	OrderBookSnapshotCreator            = quantstage.OrderBookSnapshotCreator
+	LimitPoolSnapshotCreator            = quantstage.LimitPoolSnapshotCreator
 )
 
 // PayloadValidator 是 Stage 输出 Payload/QualitySummary 的公开校验函数类型。

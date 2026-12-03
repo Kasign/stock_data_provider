@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -22,20 +22,18 @@ const (
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
-	DailyBarsSnapshotCreator  quantstage.DailyBarsCloseSeriesSnapshotCreator
-	CloseSeriesSnapshotReader quantapplication.CloseSeriesSnapshotReader
-
-	TradingFactsSnapshotCreator quantstage.TradingFactsSnapshotCreator
-	TradingFactsReader          quantapplication.TradingFactsReader
-	OrderBookSnapshotCreator    quantstage.OrderBookSnapshotCreator
-	OrderBookFactsReader        quantapplication.OrderBookFactsReader
-	LimitPoolSnapshotCreator    quantstage.LimitPoolSnapshotCreator
-	LimitPoolFactsReader        quantapplication.LimitPoolFactsReader
-
-	RiskDecisionIDs        quantapplication.RiskDecisionIDGenerator
-	Repository             ResultRepository
-	Now                    func() time.Time
-	DailyBarsProviderCodes []string
+	DailyBarsSnapshotCreator   quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	CloseSeriesSnapshotReader  quantcontract.CloseSeriesSnapshotReader
+	TradingFactsSnapshotCreator quantstagecontract.TradingFactsSnapshotCreator
+	TradingFactsReader          quantcontract.TradingFactsReader
+	OrderBookSnapshotCreator    quantstagecontract.OrderBookSnapshotCreator
+	OrderBookFactsReader        quantcontract.OrderBookFactsReader
+	LimitPoolSnapshotCreator    quantstagecontract.LimitPoolSnapshotCreator
+	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
+	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
+	Repository                  ResultRepository
+	Now                         func() time.Time
+	DailyBarsProviderCodes      []string
 }
 
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.

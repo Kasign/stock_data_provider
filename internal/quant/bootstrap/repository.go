@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
+	"example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/storage"
 )
@@ -28,10 +29,10 @@ func NewResultRepository(db *sql.DB) (ResultRepository, error) {
 func NewAuthorizedResultReader(
 	db *sql.DB,
 	repository ResultRepository,
-	associations application.ResultAssociationVerifier,
-	principals application.PrincipalResolver,
+	associations contract.ResultAssociationVerifier,
+	principals contract.PrincipalResolver,
 	now func() time.Time,
-) (*application.GetResult, error) {
+) (*contract.GetResult, error) {
 	if db == nil || repository == nil || associations == nil || principals == nil || now == nil {
 		return nil, application.ErrInvalidGetResultRequest
 	}

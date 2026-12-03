@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -13,6 +14,8 @@ import (
 type quantRiskDecisionIDs struct {
 	generator researchflowbootstrap.IDGenerator
 }
+
+var _ quantcontract.RiskDecisionIDGenerator = quantRiskDecisionIDs{}
 
 func (ids quantRiskDecisionIDs) NewDecisionID(ctx context.Context) (string, error) {
 	if ids.generator == nil {
