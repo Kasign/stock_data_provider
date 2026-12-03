@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"context"
 	"database/sql"
 	"errors"
@@ -8,7 +9,6 @@ import (
 	"time"
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -16,7 +16,7 @@ import (
 )
 
 func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
-	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
+	newsCfg, err := newscontract.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
