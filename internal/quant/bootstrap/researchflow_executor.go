@@ -531,6 +531,22 @@ func newQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, 
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
+
+ // NewQuantFactorStageExecutor exposes the Factor Stage executor factory for explicit module composition.
+func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
+	return newQuantFactorStageExecutor(adapter)
+}
+
+// NewQuantTrendStageExecutor exposes the Trend Stage executor factory for explicit module composition.
+func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
+	return newQuantTrendStageExecutor(adapter)
+}
+
+// NewQuantRiskStageExecutor exposes the Risk Stage executor factory for explicit module composition.
+func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
+	return newQuantRiskStageExecutor(adapter)
+}
+
 func newQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
