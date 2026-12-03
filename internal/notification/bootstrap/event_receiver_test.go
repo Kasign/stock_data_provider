@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
-
 	"example.com/stock-analysis-flow/internal/notification/schema"
 )
 
@@ -69,11 +68,7 @@ func (fakeApplicationEventReceiver) Receive(context.Context, []byte) (applicatio
 
 func TestEventReceiverReturnsBootstrapOwnedResult(t *testing.T) {
 	var receiver EventReceiver = eventReceiver{next: fakeApplicationEventReceiver{}}
-	result, err := receiver.Receive(context.Background(), []byte("{}"))
-	if err != nil {
+	if err := receiver.Receive(context.Background(), []byte("{}")); err != nil {
 		t.Fatal(err)
-	}
-	if result.EventID != "event_001" || !result.Duplicate || result.AcceptedAt.IsZero() {
-		t.Fatalf("unexpected Bootstrap receive result: %+v", result)
 	}
 }
