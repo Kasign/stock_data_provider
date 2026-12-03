@@ -11,10 +11,6 @@ import (
 // NewResearchEvidenceReader assembles News's authorized PIT Evidence reader.
 // The returned Port hides the concrete Application service from Server consumers.
 func NewResearchEvidenceReader(repository newscontract.Repository) (newscontract.EvidenceReader, error) {
-	return newResearchEvidenceReader(repository)
-}
-
-func newResearchEvidenceReader(repository newscontract.Repository) (*newsapp.GetEvidence, error) {
 	if repository == nil {
 		return nil, errors.New("News Evidence reader requires the News Repository")
 	}
