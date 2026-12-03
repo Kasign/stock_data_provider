@@ -110,7 +110,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	if err := platformstorage.ApplyMigrations(ctx, db, researchflowstorage.MigrationNamespace, researchflowstorage.Migrations()); err != nil {
 		t.Fatalf("apply Researchflow migrations: %v", err)
 	}
-	repository, err := newsstorage.NewMySQLRepository(db)
+	repository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
