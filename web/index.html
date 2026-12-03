@@ -957,6 +957,19 @@
             <p class="data-center-diagnostics-summary" id="data-center-diagnostics-summary">执行数据中心检查后读取诊断记录；未观测不代表健康或故障。</p>
             <div class="data-center-diagnostics-list" id="data-center-diagnostics-list"><div class="empty-row">尚未读取运行诊断。</div></div>
           </section>
+          <section class="panel data-center-diagnostics-panel" aria-labelledby="data-center-news-diagnostics-title">
+            <div class="panel-heading"><div><h2 id="data-center-news-diagnostics-title">News 诊断</h2><p>抓取/解析状态、来源、授权、采集时间与失败原因由 News 诊断事实提供；服务端路由未注册前只显示待接入态。</p></div><span class="availability-pill is-unavailable">News 诊断 API 待接入</span></div>
+            <div class="table-scroll"><table class="data-table"><thead><tr><th>诊断字段</th><th>当前值</th><th>展示约束</th></tr></thead><tbody>
+              <tr><td>抓取状态</td><td>—</td><td>服务端报告，缺失显示未知。</td></tr>
+              <tr><td>解析状态</td><td>—</td><td>与抓取状态分开展示。</td></tr>
+              <tr><td>来源</td><td>—</td><td>只展示服务端返回的来源标识。</td></tr>
+              <tr><td>授权</td><td>—</td><td>展示服务端授权状态，Web 不自行判定来源授权。</td></tr>
+              <tr><td>采集时间</td><td>—</td><td>不与 fetched/observed/checked 时间互相替代。</td></tr>
+              <tr><td>失败原因 / reason_code</td><td>—</td><td>失败时由服务端提供，缺失显示未知。</td></tr>
+              <tr><td>Request ID</td><td>—</td><td>来自 Platform 公共诊断载体。</td></tr>
+            </tbody></table></div>
+            <p class="data-center-diagnostic-note">对齐统一诊断责任映射：News 负责上述诊断事实；Web 不推断新闻真实性、来源授权或事件归并。skipped、not_configured、not_supported 不等于 pass；null 值不冒充服务端空结果。未注册路由时不会发起 News 请求，也不以空表冒充正常。</p>
+          </section>
           <section class="panel data-center-probe-panel" aria-labelledby="data-center-probe-title">
             <div class="panel-heading">
               <div><h2 id="data-center-probe-title">Provider 主动探测</h2><p>主动请求已启用 Provider，检查接口连通性、数据契约、质量、新鲜度、跨源一致性与存储状态；不修改 Provider 配置。</p></div>
