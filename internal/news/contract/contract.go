@@ -1,13 +1,11 @@
 // Package contract 定义 News 对其他模块公开的配置、证据查询、关联验证与 Repository Port。
-// 跨模块 DTO 和 Port 以 alias 指向 News Application 的权威定义；消费者不直接依赖 app 包。
+// Evidence DTO 与查询 Port 由 contract/evidence 定义；其余 Application Port 通过 alias 对外发布。
 package contract
 
 import (
-	"context"
-
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
 )
 
