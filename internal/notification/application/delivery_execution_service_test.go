@@ -122,7 +122,7 @@ func executionFixture(t *testing.T) (*DeliveryExecutionService, *memoryDeliverie
 	}
 	repository.now = claim.Lease.ExpiresAt.Add(-time.Second)
 
-	preflight, _, _ := preflightFixture(t)
+	preflight, _ := preflightFixture(t)
 	snapshot := channelRegistryTestSnapshot()
 	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
 	adapter := &fakeChannelAdapter{
