@@ -84,7 +84,6 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | filters | object/null | 必填字段 / nullable | null 表示无附加过滤；非 null 必须按 filter_schema_version 校验，禁止任意 map |
 | channel_ref | string | 必填 / non-null | 不透明渠道引用；目的地由对应渠道配置的 SecretRef 关联 Platform Secret |
 | template_id | string | 必填 / non-null | 不透明模板 ID |
-| template_id | string | 必填 / non-null | 不透明模板 ID |
 | created_at / updated_at / effective_at | RFC3339Nano UTC | 必填 / non-null | 创建、更新、当前版本生效时间 |
 
 更新 Subscription 必须产生新 version；旧版本只读保留。单条 Subscription 只绑定一个 event_type；filters=null 时 filter_schema_version 必须为 null；filters 非 null 时 filter_schema_version 必填且必须由该 event_type 注册。不能以通用 JSON 查询语言执行任意逻辑。
@@ -141,7 +140,6 @@ Attempt 生命周期边界：
 ## 3. 渠道配置与目的地安全边界
 
 Subscription 只选择 channel_ref，不保存 RecipientScope/RecipientRef，不解析 Owner 身份或独立接收人目录。ChannelConfigSnapshot.SecretRef 指向 Platform Secret；Secret 内容承载具体渠道目的地和凭据（例如 WeCom Webhook URL）。
-- `preconfigured_target`：从已授权 Channel 配置解析。
 
 不得从模型输出、事件 payload 或任意上游文本解析通知目标；不得建设 RecipientDirectory/RecipientResolver/RecipientTarget。敏感目的地与凭据只存在 Platform Secret，不进入 Notification 数据库、DeliveryPlan 或日志。渠道配置版本变化必须创建新版本，历史 Delivery 继续绑定原 ChannelConfigVersion。
 发送前重新校验：
@@ -373,7 +371,6 @@ Channel 配置是不可变版本快照，注册键为 `(channel_ref, config_vers
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
-| channel_ref | string | 不透明稳定引用，必填 |
 | config_version | integer | 正整数，影响发送行为的配置变更必须递增 |
 | channel_kind | string | 适配器注册类型；不由用户输入动态加载代码 |
 | enabled | boolean | 当前配置是否允许执行发送 |
