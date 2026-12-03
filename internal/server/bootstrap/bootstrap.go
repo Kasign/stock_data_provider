@@ -15,7 +15,6 @@ import (
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
@@ -430,10 +429,7 @@ func newDiagnosticsService(
 	shared *serverresources.Resources,
 	registry *servermigration.Registry,
 	newsConfig newscontract.Config,
-	newsRepository interface {
-		newscontract.StorageProbe
-		newscontract.ObservationRetentionProbe
-	},
+	newsRepository newscontract.Repository,
 	marketDataModule *marketdatabootstrap.Module,
 ) (*serverdiagnostics.Service, error) {
 	retentionBacklogCheck := newscontract.ObservationRetentionCheck(newsRepository)
@@ -441,23 +437,11 @@ func newDiagnosticsService(
 	// it must be visible without taking the whole API process out of readiness.
 	retentionBacklogCheck.Required = false
 	newsChecks := []platformdiagnostics.Check{retentionBacklogCheck}
-	feedSources := newsConfig.FeedSources()
-	if len(feedSources) > 0 {
-		catalog, registrations, err := newsmodulebootstrap.NewFeedSourceCatalog(feedSources)
-		if err != nil {
-			return nil, fmt.Errorf("创建 News Feed 诊断来源目录失败: %w", err)
-		}
-		policyResolver, ok := newsRepository.(newsapp.CurrentSourceCollectionPolicyResolver)
-		if !ok {
-			return nil, errors.New("News Feed 已配置但当前 Source Policy 诊断依赖不可用")
-		}
-		for _, registration := range registrations {
-			newsChecks = append(newsChecks,
-				newscontract.SourceEndpointCheck(catalog, registration.SourceID, registration.EndpointID, true),
-				newscontract.SourceCollectionPolicyCheck(catalog, policyResolver, registration.SourceID, registration.EndpointID, true),
-			)
-		}
+	feedChecks, err := newsmodulebootstrap.FeedSourceDiagnostics(newsConfig.FeedSources(), newsRepository)
+	if err != nil {
+		return nil, fmt.Errorf("创建 News Feed 诊断检查失败: %w", err)
 	}
+	newsChecks = append(newsChecks, feedChecks...)
 	return serverdiagnostics.NewServiceWithMigration(
 		shared, registry,
 		newscontract.StorageChecks(newsRepository),
