@@ -182,16 +182,6 @@ func Run(ctx context.Context) (runErr error) {
 		slog.Info("Researchflow Owner 内部用例已装配", "http_routes", false)
 	}
 
-	// Key Ring 配置为可选项；未配置时不创建分页 Facade，也不生成任何默认密钥。
-	// 已配置时在 API/Worker 两种角色下使用同一共享 DB 构造真实 News/Research 依赖。
-	var researchNews *researchNewsComposition
-	if _, _, configured := newsConfig.EvidenceCursorKeyRing(); configured {
-		researchNews, err = newResearchNewsComposition(storageResources.DB, newsRepository, newsConfig)
-		if err != nil {
-			return fmt.Errorf("装配 News→Research 依赖失败: %w", err)
-		}
-	}
-
 	httpConfig := processConfig.HTTP
 
 	lifecycle, err = runtime.NewLifecycleWithRollbackTimeout(shutdownTimeout)
@@ -310,10 +300,6 @@ func Run(ctx context.Context) (runErr error) {
 
 	if err := lifecycle.Start(ctx); err != nil {
 		return fmt.Errorf("启动 Server 运行组件失败: %w", err)
-	}
-	if researchNews != nil {
-		// 目前没有 Researchflow Stage/HTTP 用例消费该组合；这里只确认生产依赖装配成功。
-		slog.Info("News→Research 生产依赖已装配，等待业务消费端接入")
 	}
 	if serverRole == serverconfig.RoleWorker {
 		slog.Info("股票分析 Worker 已启动", "service", "stock-analysis-worker", "role", serverRole)
