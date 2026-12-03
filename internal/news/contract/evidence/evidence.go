@@ -202,6 +202,11 @@ func NewResearchEvidencePage(systemAsOf time.Time) ResearchEvidencePage {
 	}
 }
 
+// EvidenceReader is the News-owned authorized single-item read Port.
+type EvidenceReader interface {
+	Execute(context.Context, GetEvidenceRequest) (ResearchEvidenceRecord, error)
+}
+
 // ResearchEvidenceQuery is the only cross-module read port. It never searches
 // Providers or triggers source collection.
 type ResearchEvidenceQuery interface {
