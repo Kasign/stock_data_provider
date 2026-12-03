@@ -105,7 +105,7 @@ func TestNewsQualificationFieldPathsAreStable(t *testing.T) {
 func TestNewsFeedCompositionAssemblesG4AvailabilityRecorder(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
 	composition, err := newFeedStage(
-		context.Background(), cfg, &platformhttpclient.Client{}, &newsstorage.MySQLRepository{}, func() string { return "test-ingest" },
+		context.Background(), cfg, &platformhttpclient.Client{}, &Repository{ports: &newsstorage.MySQLRepository{}}, func() string { return "test-ingest" },
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestNewsFeedCompositionAssemblesG4AvailabilityRecorder(t *testing.T) {
 func TestNewsFeedCompositionAssemblesG5AvailabilityReviewer(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
 	composition, err := newFeedStage(
-		context.Background(), cfg, &platformhttpclient.Client{}, &newsstorage.MySQLRepository{}, func() string { return "test-ingest" },
+		context.Background(), cfg, &platformhttpclient.Client{}, &Repository{ports: &newsstorage.MySQLRepository{}}, func() string { return "test-ingest" },
 	)
 	if err != nil {
 		t.Fatal(err)
