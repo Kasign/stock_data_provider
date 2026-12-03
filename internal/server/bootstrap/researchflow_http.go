@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
 )
@@ -26,7 +26,7 @@ type researchflowHTTPHandler struct {
 
 // researchflowResultReadPort 是 HTTP 层对 Server 结果读取用例的窄端口。
 type researchflowResultReadPort interface {
-	ReadRunResults(ctx context.Context, runRef string) ([]quantresult.Envelope, error)
+	ReadRunResults(ctx context.Context, runRef string) ([]quantcontract.ResultEnvelope, error)
 }
 
 // researchflowResultReadResponse 是阶段 2.3 的结果读取响应。

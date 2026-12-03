@@ -5,7 +5,6 @@ import (
 	"errors"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 var errResearchflowWorkerPrincipalUnavailable = errors.New("Researchflow Worker identity is unavailable")
@@ -41,9 +40,9 @@ type researchflowQuantResultReader struct {
 func (reader *researchflowQuantResultReader) Read(
 	ctx context.Context,
 	runRef, resultID string,
-) (quantresult.Envelope, error) {
+) (quantcontract.ResultEnvelope, error) {
 	if reader == nil || reader.getResult == nil || ctx == nil {
-		return quantresult.Envelope{}, errResearchflowWorkerPrincipalUnavailable
+		return quantcontract.ResultEnvelope{}, errResearchflowWorkerPrincipalUnavailable
 	}
 	return reader.getResult.Execute(withResearchflowWorkerPrincipal(ctx), runRef, resultID)
 }

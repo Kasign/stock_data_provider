@@ -6,12 +6,11 @@ import (
 	"fmt"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type quantResultsForRunUseCase interface {
-	Execute(context.Context, string, []quantcontract.RunStageSnapshot) ([]quantresult.Envelope, error)
+	Execute(context.Context, string, []quantcontract.RunStageSnapshot) ([]quantcontract.ResultEnvelope, error)
 }
 
 var _ quantResultsForRunUseCase = (*quantcontract.GetResultsForRun)(nil)
@@ -31,9 +30,9 @@ type researchflowRunResultReadService struct {
 func (s *researchflowRunResultReadService) ReadRunResults(
 	ctx context.Context,
 	runRef string,
-) ([]quantresult.Envelope, error) {
+) ([]quantcontract.ResultEnvelope, error) {
 	if s == nil || s.runs == nil || s.reader == nil || s.reader.quantResultsForRun == nil || ctx == nil {
-		return nil, quantresult.ErrUnsupportedPayload
+		return nil, quantcontract.ErrUnsupportedPayload
 	}
 	// 资源级授权必须先于任何结果读取；GetRun 失败时直接上抛，不降级。
 	aggregate, err := s.runs.GetRun(ctx, runRef)
@@ -86,13 +85,13 @@ type researchflowResultReadItem struct {
 // risk 结果的 Payload 承载 RiskDecision 原始结构，按 D6 明确不对外暴露；
 // 其余已注册 Payload 是经 QNT-CTR-004 校验的强类型结果，可完整投影。
 // 未登记的 result_type 一律拒绝，防止新增类型绕过投影审查。
-func projectQuantResultForRead(envelope quantresult.Envelope) (researchflowResultReadItem, error) {
+func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchflowResultReadItem, error) {
 	switch envelope.ResultType {
 	case "indicator", "factor", "trend":
 	case "risk":
 	default:
 		return researchflowResultReadItem{}, fmt.Errorf("%w: result_type %q is not allowed for public read",
-			quantresult.ErrUnsupportedPayload, envelope.ResultType)
+			quantcontract.ErrUnsupportedPayload, envelope.ResultType)
 	}
 	item := researchflowResultReadItem{
 		SchemaVersion:        envelope.SchemaVersion,

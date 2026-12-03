@@ -12,7 +12,6 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -223,9 +222,9 @@ func newResearchflowComposition(
 func (composition *researchflowComposition) readQuantResultForRun(
 	ctx context.Context,
 	runRef, resultID string,
-) (quantresult.Envelope, error) {
+) (quantcontract.ResultEnvelope, error) {
 	if composition == nil || composition.quantResultReader == nil {
-		return quantresult.Envelope{}, errResearchflowWorkerPrincipalUnavailable
+		return quantcontract.ResultEnvelope{}, errResearchflowWorkerPrincipalUnavailable
 	}
 	return composition.quantResultReader.Read(ctx, runRef, resultID)
 }

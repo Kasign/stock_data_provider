@@ -51,6 +51,9 @@ const (
 	LimitPoolFactsPayloadKind = quantapplication.LimitPoolFactsPayloadKind
 )
 
+// ResultEnvelope 是 Quant 对已授权结果读取方公开的稳定结果 DTO。
+type ResultEnvelope = quantresult.Envelope
+
 // 结果读取与授权端口。
 const RiskDecisionPurpose = "risk_decision"
 
@@ -82,6 +85,7 @@ type (
 
 var (
 	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
+	ErrUnsupportedPayload        = quantresult.ErrUnsupportedPayload
 	ErrInvalidStoredRecord       = quantapplication.ErrInvalidStoredRecord
 	ErrResultAssociationNotFound = quantapplication.ErrResultAssociationNotFound
 )
