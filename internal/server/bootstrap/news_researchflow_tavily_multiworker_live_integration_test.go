@@ -161,7 +161,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 			SchemaVersion:  "1.0.0",
 			IdempotencyKey: fmt.Sprintf("tavily-multiworker-live-%d-%d", time.Now().UTC().UnixNano(), index),
-			TemplateRef:    researchflowbootstrap.NewsSearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.NewsSearchWorkflowTemplateVersion,
+			TemplateRef:    "news.search_candidates", TemplateVersion: "1.0.0",
 			InputSnapshotRefs: []string{},
 			Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 		})
