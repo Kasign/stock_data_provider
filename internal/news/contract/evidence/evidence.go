@@ -64,9 +64,9 @@ var (
 )
 
 var (
-	ErrEvidenceAssociationNotFound = errors.New("news.evidence.association_not_found")
+	ErrEvidenceAssociationNotFound    = errors.New("news.evidence.association_not_found")
 	ErrEvidenceAssociationUnavailable = errors.New("news.evidence.association_unavailable")
-	ErrEvidenceAssociationIntegrity = errors.New("news.evidence.association_integrity")
+	ErrEvidenceAssociationIntegrity   = errors.New("news.evidence.association_integrity")
 )
 
 // RunEvidenceAssociationVerifier validates that a Run's persisted outputs explicitly
@@ -112,12 +112,12 @@ type EvidenceOutputReader interface {
 type EvidenceAssociationOutputContract struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion            string
-	PayloadSchemaRef         string
-	QualitySummarySchemaRef  string
-	PayloadValidator         func(json.RawMessage) error
-	QualitySummaryValidator  func(json.RawMessage) error
-	ExtractEvidenceIDs       func(json.RawMessage) ([]string, error)
+	SchemaVersion           string
+	PayloadSchemaRef        string
+	QualitySummarySchemaRef string
+	PayloadValidator        func(json.RawMessage) error
+	QualitySummaryValidator func(json.RawMessage) error
+	ExtractEvidenceIDs      func(json.RawMessage) ([]string, error)
 }
 
 // EvidenceQueryFilters is a closed filter set. It deliberately has no SQL,
