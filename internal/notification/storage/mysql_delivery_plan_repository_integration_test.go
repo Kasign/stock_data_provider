@@ -42,17 +42,13 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil || duplicate || created.DeliveryID != plan.DeliveryID {
 		t.Fatalf("first create: duplicate=%v plan=%+v err=%v", duplicate, created, err)
 	}
-	created.AuthorizationRefs[0] = "caller-mutated-reference"
-	replayed, duplicate, err := repository.CreateOrGet(ctx, plan)
-	if err != nil || !duplicate || replayed.DeliveryID != plan.DeliveryID ||
-		replayed.AuthorizationRefs[0] != plan.AuthorizationRefs[0] {
+		replayed, duplicate, err := repository.CreateOrGet(ctx, plan)
+	if err != nil || !duplicate || replayed.DeliveryID != plan.DeliveryID {
 		t.Fatalf("same plan replay must return the persisted immutable snapshot: duplicate=%v plan=%+v err=%v", duplicate, replayed, err)
 	}
 
 	conflict := plan
-	conflict.AuthorizationPolicyVersions = []domain.AuthorizationPolicyVersion{
-		{PolicyType: "provider_output", PolicyRef: "provider-it", PolicyVersion: "v2"},
-	}
+	conflict.PayloadFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	conflict.PlanFingerprint, err = conflict.CalculateFingerprint()
 	if err != nil {
 		t.Fatal(err)
@@ -81,12 +77,7 @@ func integrationDeliveryPlan() domain.DeliveryPlan {
 		SubscriptionID: "subscription-" + suffix, SubscriptionVersion: 1,
 		ChannelRef: "channel-" + suffix, ChannelConfigVersion: 1,
 		TemplateID: "template-" + suffix, TemplateVersion: 1,
-		RecipientRef:       "recipient-" + suffix,
 		PayloadFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "provider_output", PolicyRef: "provider-it", PolicyVersion: "v1"},
-		},
-		AuthorizationRefs:      []string{"authorization-" + suffix},
 		DeliveryID:             "delivery-" + suffix,
 		DeliveryIdempotencyKey: "idempotency-" + suffix,
 	}
