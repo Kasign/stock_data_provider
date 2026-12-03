@@ -5,7 +5,6 @@ package errors
 import (
 	"errors"
 
-	notificationapplication "example.com/stock-analysis-flow/internal/notification/application"
 	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 )
@@ -13,7 +12,6 @@ import (
 // 跨模块消费的 DTO/类型别名（定义仍由内部包维护）。
 type (
 	ResourceLimits = notificationschema.ResourceLimits
-	EventReceiver  = notificationapplication.EventReceiver
 )
 
 // ErrInboxIdempotencyConflict is the stable cross-module sentinel for an immutable Inbox identity conflict.
