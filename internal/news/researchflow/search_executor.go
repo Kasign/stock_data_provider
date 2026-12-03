@@ -12,29 +12,17 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// searchCandidatesAdapterFactory is an internal seam for constructing the News Stage adapter.
-// The executor applies the Run's resource snapshot and maps News outcomes to the Researchflow StageExecutor Port.
-type searchCandidatesAdapterFactory func(newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error)
-
+// newsSearchStageExecutor applies the Run's resource snapshot and maps News outcomes
+// to the Researchflow StageExecutor Port.
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
-	factory   searchCandidatesAdapterFactory
 }
 
 func NewSearchStageExecutor(providers newsapp.ProviderSet) (stageport.Executor, error) {
-	return newNewsSearchStageExecutor(providers, func(set newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error) {
-		return newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(set))
-	})
-}
-
-func newNewsSearchStageExecutor(
-	providers newsapp.ProviderSet,
-	factory searchCandidatesAdapterFactory,
-) (stageport.Executor, error) {
-	if providers == nil || factory == nil {
+	if providers == nil {
 		return nil, errors.New("Researchflow News Search executor dependencies are incomplete")
 	}
-	return newsSearchStageExecutor{providers: providers, factory: factory}, nil
+	return newsSearchStageExecutor{providers: providers}, nil
 }
 
 type unavailableNewsProvider struct {
@@ -97,7 +85,7 @@ func (e newsSearchStageExecutor) ExecuteStage(
 	if err != nil {
 		return failedNewsStage("news_resource_policy_invalid"), nil
 	}
-	adapter, err := e.factory(restricted)
+	adapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(restricted))
 	if err != nil || adapter == nil {
 		return failedNewsStage("news_stage_adapter_unavailable"), nil
 	}
@@ -201,10 +189,6 @@ type newsFeedStageExecutor struct {
 }
 
 func NewFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.Executor, error) {
-	return newNewsFeedStageExecutor(adapter)
-}
-
-func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow News Feed executor requires the News Feed Stage adapter")
 	}
