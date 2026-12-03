@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsbootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
