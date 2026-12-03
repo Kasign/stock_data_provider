@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"context"
 	"errors"
 	"io/fs"
@@ -9,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
@@ -163,18 +163,18 @@ func TestStopConsumersThenCloseResourcesHandlesMissingLifecycle(t *testing.T) {
 }
 
 func TestNewDiagnosticsServiceRegistersNewsParserAndProviderConfigChecks(t *testing.T) {
-	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+	newsConfig, err := newscontract.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
-		case newsconfig.BochaEndpointEnv:
+		case newscontract.BochaEndpointEnv:
 			return "https://bocha.example/v1/search", true
-		case newsconfig.BochaAPIKeyEnv:
+		case newscontract.BochaAPIKeyEnv:
 			return "test-secret-not-for-diagnostics", true
 		default:
 			return "", false
 		}
 	}))
 	if err != nil {
-		t.Fatalf("newsconfig.Load() error = %v", err)
+		t.Fatalf("newscontract.Load() error = %v", err)
 	}
 	service, err := newDiagnosticsService(nil, servermigration.NewRegistry(), newsConfig, nil, nil)
 	if err != nil {
