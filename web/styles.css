@@ -263,7 +263,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 h2 { margin: 0; color: var(--text-heading); font-size: 14px; font-weight: 650; letter-spacing: -.2px; }
 .section-heading h2 { font-size: 16px; }
 .section-heading h2 span { margin-left: 7px; color: var(--text-dim); font-size: var(--font-size-secondary); font-weight: 500; }
-.section-heading p, .panel-heading p { margin: 5px 0 0; color: var(--text-dim); font-size: var(--font-size-support); line-height: 1.55; }
+.section-heading p, .panel-heading p { margin: 10px 0 0; color: var(--text-dim); font-size: var(--font-size-support); line-height: 1.55; }
 .quality-pill {
    display: inline-flex;
    align-items: center;
@@ -573,7 +573,7 @@ tbody tr:hover { background: rgba(79, 112, 135, .06); }
 .query-watchlist-button { flex: 0 0 auto; min-width: 112px; }
 .watchlist-panel { margin-top: 13px; padding: 16px 18px; }
 .watchlist-panel .panel-heading { margin-bottom: 12px; }
-.watchlist-panel .panel-heading p { margin: 5px 0 0; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+.watchlist-panel .panel-heading p { margin: 10px 0 0; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
 .watchlist-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .watchlist-item { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--panel-raised); }
 .watchlist-item-main { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
@@ -5282,7 +5282,7 @@ h1 { font-size: var(--type-display); font-weight: 650; letter-spacing: -.6px; li
 
 /* ---------- 通用小组件 ---------- */
 .panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.panel-subheading h3 { margin: 0 0 4px; color: var(--text-heading); font-size: var(--type-body); font-weight: 650; }
+.panel-subheading h3 { margin: 0 0 8px; color: var(--text-heading); font-size: var(--type-body); font-weight: 650; }
 .panel-subheading p { margin: 0; color: var(--text-dim); font-size: var(--type-support); line-height: 1.6; }
 .subview-empty {
   display: flex;
@@ -5391,7 +5391,7 @@ h1 { font-size: var(--type-display); font-weight: 650; letter-spacing: -.6px; li
 .panel-heading { flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; }
 .panel-heading > :first-child { flex: 1 1 0; min-width: 0; }
 .panel-heading h2 { font-size: var(--type-title-sm); font-weight: 650; letter-spacing: -.1px; line-height: 1.45; }
-.panel-heading p { margin: 5px 0 0; font-size: var(--type-support); line-height: 1.6; color: var(--text-dim); }
+.panel-heading p { margin: 10px 0 0; font-size: var(--type-support); line-height: 1.6; color: var(--text-dim); }
 .panel-heading > :last-child { flex: 0 1 auto; margin-left: auto; }
 .section-heading h2 { font-size: var(--type-title); }
 .availability-pill { flex: 0 0 auto; white-space: nowrap; min-height: 24px; padding: 3px 9px; border-radius: var(--radius-pill); font-size: 11.5px; }
