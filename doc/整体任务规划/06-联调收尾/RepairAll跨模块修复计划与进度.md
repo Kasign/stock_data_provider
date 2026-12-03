@@ -1577,3 +1577,14 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - Server HTTP 投影保留显式 result_type 白名单；indicator/factor/trend 可投影强类型 Payload，risk 保留元数据但不输出 RiskDecision 原始 Payload，未登记类型拒绝。
 - 已有测试覆盖精确 Output 引用、重复 Stage、跨 Run、缺失 OutputRef、只读取成功关联 Quant Stage、授权失败不得触达结果读取、Risk Payload 禁止外露及公开响应 Schema。当前代码审查未发现需要修改的职责边界问题。
 - 结论：ARCH-004 代码职责与契约边界复审通过；真实 MariaDB Run 的端到端验收仍待执行。本轮未运行 Go test/Vet/Race/CI，不能将代码审查通过等同于运行时验收通过。
+
+
+### 2026-12-03 AUDIT-002 续：Researchflow Bootstrap 导出面与 Server 生产消费者定点复核
+
+- 当前代码基线：`50b98b0eea34888b7e456eb4573afac8caaa6d62`。
+- 定点检查 Bootstrap 的 Runtime、Persistence、Owner、Outbox、Stage Output、Module Workflow/Capability API；Server 的 Researchflow Composition、Execution Composition、Runtime、HTTP 与 Root 装配文件。
+- Server 生产装配/HTTP 路径直接依赖 Researchflow Bootstrap 稳定入口与 StagePort 声明契约，没有直接依赖 Researchflow Application、Domain、Execution、StageOutput Registry 或 Template 内部包。
+- Bootstrap 的 Persistence、ModuleWorkflowSet、ModuleStageExecutor、ModuleResourcePolicies 均为不透明句柄；Owner UseCase、RunReader、Clock、StageOutput Reader、Outbox Publisher/DispatchPort 使用 Bootstrap 自有接口/DTO。Application DTO alias 与错误哨兵 alias 是当前跨模块用例契约，暂不复制或删除。
+- 本子项定点复核通过，但未完成全部导出符号的全仓消费者矩阵，尤其其他业务模块与所有测试文件；不宣称全仓零绕行。
+- 未执行 gofmt、Go Test、Vet、Race、CI。Integration CI 继续暂缓。
+- 后续：继续审查 Bootstrap 导出 API 的非 Server 消费者及潜在冗余公开符号；随后补齐全仓生产/测试 import 矩阵，再统一执行验证。
