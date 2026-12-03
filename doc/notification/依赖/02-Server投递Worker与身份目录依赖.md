@@ -1,22 +1,34 @@
 # 依赖 02：Server 投递 Worker 与渠道配置
 
-状态：BLOCKED（Worker 生产装配尚未完成）
+状态：BLOCKED（生产投递 Worker 与配置入口尚未完成）
 
 ## 当前模型
 
 - Subscription 只选择 ChannelRef，不包含 RecipientScope/RecipientRef。
-- ChannelConfigSnapshot.SecretRef 指向 Platform Secret；目的地和凭据由 Secret 内容提供。
-- 不建设 Recipient Directory/Resolver，不在 Notification 数据库保存 Webhook URL 或凭据。
+- ChannelConfigSnapshot.SecretRef 关联 Platform Secret；Webhook URL/密钥不进入 Notification 数据库。
+- 不建设 Recipient Directory/Resolver，不新增 TargetRef 等替代抽象。
 - DeliveryPlan/Delivery 固定 ChannelRef + ChannelConfigVersion，历史投递不随渠道配置更新而漂移。
+- WeCom Webhook Adapter 已实现，目标 Host 校验已限制在企业微信官方域名。
+
+## 已核实的实际接线缺口
+
+1. **Worker 生命周期**：FanoutDispatcher、DeliveryExecutionService、LeaseRecoveryService、UnknownDeliveryReconciliationService 当前提供的是 RunOnce/Execute/RecoverOnce/Reconcile 等单次用例；没有 Notification Bootstrap Worker Facade，也没有 Server 注册的轮询、启动、停止和优雅关闭组件。
+2. **Delivery 事件读取**：DeliveryExecutionService.Execute 需要完整 EventEnvelope；当前 InboxRepository 只提供 Accept，MySQL Inbox Repository 没有供 Delivery Worker 按 SourceModule + EventID 读取已接收事件的 Application Port。
+3. **Unknown 扫描**：Unknown 对账用例要求调用方提供 DeliveryID；Storage 有单条 CAS 对账和一致性快照读取，但没有有界列出待对账 Unknown Delivery 的扫描 Port。
+4. **模板加载/发布**：Template Registry 只有 Register/Render；Template Repository 有 Create/Get，没有启动时枚举/加载全部版本的能力，也没有初始模板发布入口。
+5. **渠道与订阅配置**：ChannelConfig Repository 有 Create/Get；Subscription Repository 有 Create/GetLatest/AppendVersion；当前没有正式配置用例或 Bootstrap 初始配置入口，无法从正式配置流程创建渠道快照和订阅。
+6. **SecretRef 解析**：Server 尚未把 ChannelConfigSnapshot.SecretRef 解析成 Adapter 所需的 Platform Secret。Platform 当前可用的敏感配置入口是 config.Env.Secret；接线时应复用现有入口并明确 SecretRef 对应的环境变量键，不另建 Secret Store。
+7. **渠道注册**：Server 尚未按持久化 ChannelConfigSnapshot 注册 WeCom Adapter，也没有将精确 ConfigVersion 与 Adapter/Secret 绑定的生产装配路径。
+
+以上是源码确认的缺口，不得用 Fake、空目录、硬编码地址或默认模板冒充生产配置；不得恢复 Recipient 目录或新增 TargetRef。
 
 ## Server 需要完成
 
-- 装配 Notification Bootstrap 提供的不透明 Fanout/Delivery/Lease Recovery/Unknown Reconciliation Worker 生命周期。
-- 注入 Root-owned MariaDB、Platform Secret、受控 HTTP Client、Clock、Diagnostics 等资源。
-- 注册 WeCom Channel Adapter；明确模板 Renderer 与初始模板发布/加载入口。
-- 明确并发、批次、轮询/唤醒、退避、启动与优雅停止。
-- 将 Notification Migration 纳入根 Migration 汇总入口。
-- 为 Worker 提供统一 Request/Correlation ID、Diagnostics、日志脱敏和审计上下文。
+- 由 Notification Bootstrap 提供不透明 Module/Worker Facade；内部组装 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 能力。
+- Server 只注入 Root-owned MariaDB、Platform Config/Secret、受控 HTTP Client、Clock、Diagnostics 等资源，并管理模块生命周期。
+- 补齐 Delivery 所需的 Inbox EventReader、Unknown Delivery 有界扫描等模块内 Port/Storage 实现。
+- 明确模板初始定义的归属、版本发布和启动加载路径；模板变量只使用事件 Schema 明确允许的字段。
+- 明确 ChannelConfig/Subscription 的最小配置入口；不引入多余的目标/接收人抽象。
 - 在真实服务环境验证进程崩溃、租约恢复、优雅关闭和多实例并发。
 
 ## Notification 责任
@@ -25,4 +37,4 @@
 
 ## 验收证据
 
-Server 生产装配提交、根模块 Go 测试、MariaDB 集成测试、真实服务启动/停止与 Worker 恢复记录。Fake Worker 不能替代 Server 运行验收。
+Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、真实服务启动/停止与 Worker 恢复记录。Fake Worker 不能替代 Server 运行验收。
