@@ -8,7 +8,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/llm"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
@@ -45,7 +44,7 @@ type researchflowComposition struct {
 func newResearchflowComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
-	newsRepository newsmodulebootstrap.Repository,
+	newsRepository newscontract.Repository,
 	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,
@@ -238,10 +237,10 @@ func (composition *researchflowComposition) readQuantResultForRun(
 func (composition *researchflowComposition) readNewsEvidenceForRun(
 	ctx context.Context,
 	runRef string,
-	request newsapp.GetEvidenceRequest,
-) (newsapp.ResearchEvidenceRecord, error) {
+	request newscontract.GetEvidenceRequest,
+) (newscontract.ResearchEvidenceRecord, error) {
 	if composition == nil || composition.newsEvidenceReader == nil {
-		return newsapp.ResearchEvidenceRecord{}, newsapp.ErrEvidenceAssociationUnavailable
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
 	return composition.newsEvidenceReader.Read(ctx, runRef, request)
 }
