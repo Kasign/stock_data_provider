@@ -38,9 +38,18 @@ func NewRetentionWorker(
 	return newRetentionWorker(repository.ports, cfg, logger)
 }
 
-func newRetentionWorker(repository interface { newsapp.ObservationRetentionRepository; newsapp.EvidenceSnapshotRetentionRepository }, cfg RetentionConfig, logger *slog.Logger) (*RetentionWorker, error) {
- if repository == nil { return nil, errors.New("News retention repository is required") }
- observationCleaner, err := newsapp.NewObservationRetentionCleaner(repository)
+func newRetentionWorker(
+	repository interface {
+		newsapp.ObservationRetentionRepository
+		newsapp.EvidenceSnapshotRetentionRepository
+	},
+	cfg RetentionConfig,
+	logger *slog.Logger,
+) (*RetentionWorker, error) {
+	if repository == nil {
+		return nil, errors.New("News retention repository is required")
+	}
+	observationCleaner, err := newsapp.NewObservationRetentionCleaner(repository)
 	if err != nil {
 		return nil, err
 	}

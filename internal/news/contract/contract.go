@@ -1,11 +1,11 @@
-// Package contract 定义 News 对其他模块公开的配置、证据查询、关联验证与 Repository Port。
-// Evidence DTO 与查询 Port 由 contract/evidence 定义；其余 Application Port 通过 alias 对外发布。
+// Package contract 定义 News 对其他模块公开的配置、证据查询与关联验证契约。
+// Evidence DTO 与查询 Port 由 contract/evidence 定义；News 持久化 Port 由 Bootstrap 内部封装。
 package contract
 
 import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
-	)
+ )
 
 // 配置 DTO 与入口别名。
 type (
@@ -91,5 +91,4 @@ var (
 	ErrEvidenceAssociationUnavailable   = evidencecontract.ErrEvidenceAssociationUnavailable
 	ErrEvidenceAssociationIntegrity     = evidencecontract.ErrEvidenceAssociationIntegrity
 )
-
 

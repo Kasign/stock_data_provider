@@ -134,5 +134,8 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 	if c == nil {
 		return errors.New("News Researchflow capabilities are unavailable")
 	}
-	if repository == nil || repository.ports == nil { return errors.New("News Feed policy publication requires the News Repository") }; return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports)
+	if repository == nil || repository.ports == nil {
+		return errors.New("News Feed policy publication requires the News Repository")
+	}
+	return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports)
 }

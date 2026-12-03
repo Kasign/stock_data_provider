@@ -18,7 +18,7 @@ func FeedSourceDiagnostics(
 	if len(feedSources) == 0 {
 		return nil, nil
 	}
-	if repository == nil {
+	if repository == nil || repository.ports == nil {
 		return nil, errors.New("News Feed diagnostics require the News Repository")
 	}
 	catalog, registrations, err := newFeedSourceCatalog(feedSources)
@@ -29,7 +29,7 @@ func FeedSourceDiagnostics(
 	for _, registration := range registrations {
 		checks = append(checks,
 			newsdiagnostics.SourceEndpointCheck(catalog, registration.SourceID, registration.EndpointID, true),
-			newsdiagnostics.SourceCollectionPolicyCheck(catalog, repository, registration.SourceID, registration.EndpointID, true),
+			newsdiagnostics.SourceCollectionPolicyCheck(catalog, repository.ports, registration.SourceID, registration.EndpointID, true),
 		)
 	}
 	return checks, nil
