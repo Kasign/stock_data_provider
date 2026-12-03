@@ -203,7 +203,7 @@ func (r *MySQLSubscriptionRepository) AppendVersion(
 		subscription_id, version, revision_id, owner_ref, status, event_type, filter_schema_version,
 		filters, channel_ref, template_id,
 		created_at, updated_at, effective_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		next.SubscriptionID, next.Version, revision, next.OwnerRef, string(next.Status), next.EventType,
 		next.FilterSchemaVersion, nullableJSON(next.Filters), next.ChannelRef, next.TemplateID, next.CreatedAt.UTC(),
 		next.UpdatedAt.UTC(), next.EffectiveAt.UTC(),
