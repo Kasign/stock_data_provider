@@ -4,12 +4,20 @@ import "context"
 
 // EvidenceQueryFacade is the only cross-module Research read interface.
 // Construction requires both authorized single-item and page facades.
-type EvidenceQueryFacade struct {
-	get  *GetEvidence
-	list *ListEvidence
+type evidenceSingleReader interface {
+	Execute(context.Context, GetEvidenceRequest) (ResearchEvidenceRecord, error)
 }
 
-func NewEvidenceQueryFacade(get *GetEvidence, list *ListEvidence) (*EvidenceQueryFacade, error) {
+type evidencePageReader interface {
+	Execute(context.Context, ListEvidenceRequest) (ResearchEvidencePage, error)
+}
+
+type EvidenceQueryFacade struct {
+	get  evidenceSingleReader
+	list evidencePageReader
+}
+
+func NewEvidenceQueryFacade(get evidenceSingleReader, list evidencePageReader) (*EvidenceQueryFacade, error) {
 	if get == nil || list == nil {
 		return nil, ErrInvalidEvidenceQuery
 	}
