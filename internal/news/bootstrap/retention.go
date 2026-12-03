@@ -7,6 +7,7 @@ import (
 	"time"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
@@ -28,10 +29,7 @@ type RetentionWorker struct {
 }
 
 func NewRetentionWorker(
-	repository interface {
-		newsapp.ObservationRetentionRepository
-		newsapp.EvidenceSnapshotRetentionRepository
-	},
+	repository newscontract.RetentionRepository,
 	cfg RetentionConfig,
 	logger *slog.Logger,
 ) (*RetentionWorker, error) {
