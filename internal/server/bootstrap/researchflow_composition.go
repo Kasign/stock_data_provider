@@ -7,8 +7,8 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
