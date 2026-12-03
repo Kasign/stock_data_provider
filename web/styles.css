@@ -5616,6 +5616,7 @@ body[data-mock="on"] .main-area { padding-bottom: 52px; }
   align-items: start;
 }
 .market-v4-radar-list { min-width: 0; }
+.market-v4-radar-list .market-overview-detail-grid { grid-template-columns: minmax(0, 1fr); }
 .market-v4-radar-list [data-radar-panel][hidden] { display: none; }
 .market-v4-focus {
   min-width: 0;

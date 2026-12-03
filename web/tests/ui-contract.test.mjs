@@ -2399,6 +2399,11 @@ test("市场总览 V4.2 样式与状态逻辑覆盖对照、环比和雷达切�
     ".market-v4-radar-toolbar", ".market-v4-radar-body", ".market-v4-focus",
     ".market-news-causal", ".market-v4-tools", ".market-v4-global-strip"
   ]) assert.ok(stylesheet.includes(selector), `${selector} 必须存在于样式表`);
+  assert.match(
+    stylesheet,
+    /\.market-v4-radar-list \.market-overview-detail-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    "热点雷达单维度显示时必须收起旧的两列榜单网格，避免左侧半栏与中间空白"
+  );
 
   assert.match(marketOverview, /export function describeBreadthIndexInsight\(indicesData,breadthData\)/);
   assert.match(marketOverview, /export function summarizeSentimentReference\(items\)/);
