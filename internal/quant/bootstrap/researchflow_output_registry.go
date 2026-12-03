@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -13,8 +14,8 @@ const (
 	SMA20QualitySchemaRef           = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json"
 	SMA20OutputType                 = quantstage.SMA20OutputType
 	SMA20SchemaVersion              = quantstage.SMA20SchemaVersion
-	SMA20ProviderCode               = quantstage.SMA20ProviderCode
-	QuantProviderCode               = quantstage.QuantProviderCode
+	SMA20ProviderCode               = quantcontract.SMA20ProviderCode
+	QuantProviderCode               = quantcontract.QuantProviderCode
 
 	FactorStageOutputRegistryVersion = "1.3.0"
 	FactorPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json"

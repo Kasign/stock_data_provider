@@ -7,7 +7,7 @@ import (
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -35,25 +35,25 @@ func extractResultID(stageCode string, payload json.RawMessage) (string, error) 
 	}
 	switch stageCode {
 	case quantstagecontract.SMA20StageCode:
-		var output quantstagecontract.SMA20Output
+		var output quantstage.SMA20Output
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant SMA20 output: %w", err)
 		}
 		return output.ResultID, nil
 	case quantstagecontract.FactorStageCode:
-		var output quantstagecontract.FactorOutput
+		var output quantstage.FactorOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Factor output: %w", err)
 		}
 		return output.ResultID, nil
 	case quantstagecontract.TrendStageCode:
-		var output quantstagecontract.TrendOutput
+		var output quantstage.TrendOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Trend output: %w", err)
 		}
 		return output.ResultID, nil
 	case quantstagecontract.RiskStageCode:
-		var output quantstagecontract.RiskOutput
+		var output quantstage.RiskOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Risk output: %w", err)
 		}

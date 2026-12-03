@@ -5,20 +5,20 @@ import (
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 type quantCapabilityDailyBarsPorts struct {
-	quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	quantcontract.CloseSeriesSnapshotReader
 }
 
 type quantCapabilityRiskPorts struct {
-	quantstagecontract.TradingFactsSnapshotCreator
+	quantcontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
-	quantstagecontract.OrderBookSnapshotCreator
+	quantcontract.OrderBookSnapshotCreator
 	quantcontract.OrderBookFactsReader
-	quantstagecontract.LimitPoolSnapshotCreator
+	quantcontract.LimitPoolSnapshotCreator
 	quantcontract.LimitPoolFactsReader
 }
 

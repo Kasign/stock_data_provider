@@ -7,7 +7,7 @@ import (
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -21,13 +21,13 @@ const (
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
-	DailyBarsSnapshotCreator    quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	DailyBarsSnapshotCreator    quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
-	TradingFactsSnapshotCreator quantstagecontract.TradingFactsSnapshotCreator
+	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
-	OrderBookSnapshotCreator    quantstagecontract.OrderBookSnapshotCreator
+	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
 	OrderBookFactsReader        quantcontract.OrderBookFactsReader
-	LimitPoolSnapshotCreator    quantstagecontract.LimitPoolSnapshotCreator
+	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
 	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
 	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
 	Repository                  quantcontract.ResultRepository
