@@ -10,7 +10,6 @@ import (
 	"time"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -58,21 +57,21 @@ func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.
 
 func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.T) {
 	now := time.Date(2026, time.November, 23, 7, 0, 0, 0, time.UTC)
-	run := researchflowapplication.RunSnapshot{
-		RunRef: "run_test", SchemaVersion: "1.0.0", Status: researchflowapplication.RunStatusCreated, Version: 1,
+	run := researchflowbootstrap.RunSnapshot{
+		RunRef: "run_test", SchemaVersion: "1.0.0", Status: researchflowbootstrap.RunStatusCreated, Version: 1,
 		SystemAsOf: now, DeadlineAt: now.Add(30 * time.Minute), TemplateRef: "news.search",
 		TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 		InputSnapshotRefs: []string{}, CorrelationID: "cor_test", CreatedAt: now,
 	}
-	stage := researchflowapplication.StageSnapshot{
-		StageRef: "stage_test", RunRef: run.RunRef, StageCode: "news.search", Status: researchflowapplication.StageStatusPending,
+	stage := researchflowbootstrap.StageSnapshot{
+		StageRef: "stage_test", RunRef: run.RunRef, StageCode: "news.search", Status: researchflowbootstrap.StageStatusPending,
 		Version: 1, Required: true, DependencyStageRefs: []string{}, RetryPolicyRef: "retry.news-search.v1",
 		DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: now,
 	}
 
 	response := httptest.NewRecorder()
-	(&researchflowHTTPHandler{}).writeAggregate(response, http.StatusOK, researchflowapplication.RunReadModel{
-		Run: run, Stages: []researchflowapplication.StageSnapshot{stage},
+	(&researchflowHTTPHandler{}).writeAggregate(response, http.StatusOK, researchflowbootstrap.RunReadModel{
+		Run: run, Stages: []researchflowbootstrap.StageSnapshot{stage},
 	})
 	var payload map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
@@ -131,39 +130,39 @@ func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
 }
 
 type researchflowHTTPCreateRunStub struct {
-	result  researchflowapplication.CreateRunResult
+	result  researchflowbootstrap.CreateRunResult
 	err     error
 	calls   int
-	command researchflowapplication.CreateRunCommand
+	command researchflowbootstrap.CreateRunCommand
 }
 
-func (s *researchflowHTTPCreateRunStub) CreateRun(_ context.Context, command researchflowapplication.CreateRunCommand) (researchflowapplication.CreateRunResult, error) {
+func (s *researchflowHTTPCreateRunStub) CreateRun(_ context.Context, command researchflowbootstrap.CreateRunCommand) (researchflowbootstrap.CreateRunResult, error) {
 	s.calls++
 	s.command = command
 	return s.result, s.err
 }
 
 type researchflowHTTPGetRunStub struct {
-	result researchflowapplication.CreateRunResult
+	result researchflowbootstrap.CreateRunResult
 	err    error
 	calls  int
 	runRef string
 }
 
-func (s *researchflowHTTPGetRunStub) GetRun(_ context.Context, runRef string) (researchflowapplication.CreateRunResult, error) {
+func (s *researchflowHTTPGetRunStub) GetRun(_ context.Context, runRef string) (researchflowbootstrap.CreateRunResult, error) {
 	s.calls++
 	s.runRef = runRef
 	return s.result, s.err
 }
 
 type researchflowHTTPCancelRunStub struct {
-	result researchflowapplication.CancelRunResult
+	result researchflowbootstrap.CancelRunResult
 	err    error
 	calls  int
 	runRef string
 }
 
-func (s *researchflowHTTPCancelRunStub) CancelRun(_ context.Context, runRef string) (researchflowapplication.CancelRunResult, error) {
+func (s *researchflowHTTPCancelRunStub) CancelRun(_ context.Context, runRef string) (researchflowbootstrap.CancelRunResult, error) {
 	s.calls++
 	s.runRef = runRef
 	return s.result, s.err
@@ -173,22 +172,22 @@ func newResearchflowHTTPRouteTestHandler(t *testing.T) (http.Handler, *http.Cook
 	t.Helper()
 	cookie := &http.Cookie{Name: "__Secure-owner_session", Value: strings.Repeat("s", 43), Path: "/api", HttpOnly: true}
 	now := time.Date(2026, time.December, 2, 7, 0, 0, 0, time.UTC)
-	run := func(ref, status string) researchflowapplication.RunSnapshot {
-		return researchflowapplication.RunSnapshot{
+	run := func(ref, status string) researchflowbootstrap.RunSnapshot {
+		return researchflowbootstrap.RunSnapshot{
 			SchemaVersion: "1.0.0", RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
 			TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_http", CreatedAt: now,
 		}
 	}
-	create := &researchflowHTTPCreateRunStub{result: researchflowapplication.CreateRunResult{
-		Run: run("run_created", researchflowapplication.RunStatusCreated), Stages: []researchflowapplication.StageSnapshot{},
+	create := &researchflowHTTPCreateRunStub{result: researchflowbootstrap.CreateRunResult{
+		Run: run("run_created", researchflowbootstrap.RunStatusCreated), Stages: []researchflowbootstrap.StageSnapshot{},
 	}}
-	get := &researchflowHTTPGetRunStub{result: researchflowapplication.CreateRunResult{
-		Run: run("run_get", researchflowapplication.RunStatusRunning), Stages: []researchflowapplication.StageSnapshot{},
+	get := &researchflowHTTPGetRunStub{result: researchflowbootstrap.CreateRunResult{
+		Run: run("run_get", researchflowbootstrap.RunStatusRunning), Stages: []researchflowbootstrap.StageSnapshot{},
 	}}
-	cancel := &researchflowHTTPCancelRunStub{result: researchflowapplication.CancelRunResult{
-		Run: run("run_cancel", researchflowapplication.RunStatusCancelling), Stages: []researchflowapplication.StageSnapshot{},
+	cancel := &researchflowHTTPCancelRunStub{result: researchflowbootstrap.CancelRunResult{
+		Run: run("run_cancel", researchflowbootstrap.RunStatusCancelling), Stages: []researchflowbootstrap.StageSnapshot{},
 		Started: true,
 	}}
 	owner := &ownerSessionComposition{
