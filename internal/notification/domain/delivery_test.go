@@ -12,7 +12,6 @@ func validDeliveryRecord() DeliveryRecord {
 		DeliveryID: "delivery-1", SourceModule: "researchflow", EventID: "event-1",
 		SubscriptionID: "subscription-1", SubscriptionVersion: 1,
 		ChannelRef: "channel-1", ChannelConfigVersion: 1,
-		TemplateID: "template-1", TemplateVersion: 1, RecipientRef: "recipient-1",
 		PayloadFingerprint:     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		PlanFingerprint:        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		DeliveryIdempotencyKey: "delivery-key-1", Status: DeliveryQueued, Version: 1,
