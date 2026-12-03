@@ -10,10 +10,12 @@ import (
 )
 
 func mustNewsRepositoryForTest(t *testing.T) *newsmodulebootstrap.Repository {
- t.Helper()
- repository, err := newsmodulebootstrap.NewRepository(&sql.DB{})
- if err != nil { t.Fatal(err) }
- return repository
+	t.Helper()
+	repository, err := newsmodulebootstrap.NewRepository(&sql.DB{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return repository
 }
 
 func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T) {
