@@ -12,7 +12,7 @@ func TestFeedRegistrationsPropagateOfficialAPIParams(t *testing.T) {
 	params := map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"}
 	source := g1BootstrapConfig(t).FeedSources()[0]
 	source.RequestParams = params
-	catalog, registrations, err := NewFeedSourceCatalog([]newsconfig.FeedSource{source})
+	catalog, registrations, err := newFeedSourceCatalog([]newsconfig.FeedSource{source})
 	if err != nil {
 		t.Fatal(err)
 	}
