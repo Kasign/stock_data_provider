@@ -36,6 +36,20 @@
 
 项目总规划和 LLM/Researchflow 公开边界明确；当前代码树尚未发现 Researchflow 对 `llm.Provider` 的实际 `Generate` 调用接线。Server 已完成 Provider 配置校验、Secret 注入、固定 DestinationPolicy、ResponsesAdapter 构造并将其保存到 Researchflow Execution Composition。Server 任务 SRV-010 仍未关闭，剩余条件是 Researchflow 真实 ModelRequest/Generate 消费者、Run 上下文/Deadline/取消传播及真实 Gateway 验收，不再是 Provider Adapter 构造。因此当前状态是接口和 Server Provider 组合已具备、运行时消费者接入待完成；不能把静态契约核对描述成端到端模型调用已通过。
 
+
+
+## 7. 当前生产消费者的正确归属（2026-12-03 复核）
+
+当前 News/Quant 已注册 Stage 都是确定性采集或计算，不应为 LLM 接线而给这些 Stage 增加无业务必要的 Provider 依赖。LLM 的既定业务用途是完整研究报告中的非权威解释。
+
+调用归属：
+- Server：创建受控 Provider/BoundDoer，并通过 Researchflow Bootstrap 注入；不编写 Prompt、不拼装研究事实、不决定模型结果如何影响业务。
+- Researchflow：报告综合应用能力拥有 ModelRequest 构造、Prompt、模型/预算策略、Run.SystemAsOf/Deadline/Correlation 绑定、Generate 调用、响应校验和 RunResult 投影。
+- Research/Quant：分别提供已完成当前授权复核的 Context/Evidence/Claim/Result DTO；不向 LLM 暴露 Repository 或内部领域实现。
+- LLM：只执行 Provider 协议适配，返回响应/Usage/模型身份，不决定事实、Limitations、风险状态或行动性。
+
+当前 `RunFinalizer` 的 `RunResultProjector` 是报告投影入口，但 Bootstrap `NewRuntime` 仍传 nil；且远程 Generate 不得在无持久化幂等/恢复设计的情况下直接塞入可重复 Finalize 调用。必须先实现可恢复的模型调用记录（至少绑定 Run/Attempt/Request ID、请求配置摘要、模型身份、响应身份、Usage 与状态），再由报告 Projector 复用已完成响应并生成 RunResult。
+
 ## 6. 验收标准
 
 - PASS：真实 Researchflow Stage 调用 Provider，Run/Stage/Attempt 与 Request/Correlation ID 可关联；工具授权和业务校验仍由 Researchflow 控制。
