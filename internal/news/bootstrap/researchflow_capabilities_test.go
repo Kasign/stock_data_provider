@@ -16,7 +16,7 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 		t.Fatal(err)
 	}
 	capabilities, err := NewResearchflowCapabilities(
-		context.Background(), cfg, nil, newRepositoryForTest(newRepositoryForTest(&newsstorage.MySQLRepository{})), func() string { return "news-test-id" },
+		context.Background(), cfg, nil, newRepositoryForTest(&newsstorage.MySQLRepository{}), func() string { return "news-test-id" },
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvi
 	if err != nil {
 		t.Fatal(err)
 	}
-	repository := newRepositoryForTest(newRepositoryForTest(&newsstorage.MySQLRepository{}))
+	repository := newRepositoryForTest(&newsstorage.MySQLRepository{})
 	ingestID := func() string { return "news-test-id" }
 	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, repository, ingestID); err == nil {
 		t.Fatal("configured Search providers must require the Server-owned shared HTTP Client")
