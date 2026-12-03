@@ -429,7 +429,7 @@ func newDiagnosticsService(
 	shared *serverresources.Resources,
 	registry *servermigration.Registry,
 	newsConfig newscontract.Config,
-	newsRepository newscontract.Repository,
+	newsRepository newscontract.DiagnosticsRepository,
 	marketDataModule *marketdatabootstrap.Module,
 ) (*serverdiagnostics.Service, error) {
 	retentionBacklogCheck := newscontract.ObservationRetentionCheck(newsRepository)
