@@ -7,7 +7,6 @@ import (
 	"time"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
@@ -29,14 +28,19 @@ type RetentionWorker struct {
 }
 
 func NewRetentionWorker(
-	repository newscontract.RetentionRepository,
+	repository *Repository,
 	cfg RetentionConfig,
 	logger *slog.Logger,
 ) (*RetentionWorker, error) {
-	if repository == nil {
+	if repository == nil || repository.ports == nil {
 		return nil, errors.New("News retention repository is required")
 	}
-	observationCleaner, err := newsapp.NewObservationRetentionCleaner(repository)
+	return newRetentionWorker(repository.ports, cfg, logger)
+}
+
+func newRetentionWorker(repository interface { newsapp.ObservationRetentionRepository; newsapp.EvidenceSnapshotRetentionRepository }, cfg RetentionConfig, logger *slog.Logger) (*RetentionWorker, error) {
+ if repository == nil { return nil, errors.New("News retention repository is required") }
+ observationCleaner, err := newsapp.NewObservationRetentionCleaner(repository)
 	if err != nil {
 		return nil, err
 	}

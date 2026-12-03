@@ -3,7 +3,6 @@
 package contract
 
 import (
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 	)
@@ -93,26 +92,4 @@ var (
 	ErrEvidenceAssociationIntegrity     = evidencecontract.ErrEvidenceAssociationIntegrity
 )
 
-// RetentionRepository is the narrow port required by News retention cleanup.
-type RetentionRepository interface {
-	newsapp.ObservationRetentionRepository
-	newsapp.EvidenceSnapshotRetentionRepository
-}
-
-// Repository is the shared News-owned persistence capability used by News Bootstrap
-// to assemble Feed, Evidence, policy, retention and diagnostics use cases.
-type Repository interface {
-	newsapp.IdentityRepository
-	newsapp.EvidencePITRepository
-	newsapp.AuthorizationSnapshotRepository
-	newsapp.EvidenceAtomicContentRepository
-	newsapp.CurrentNewsAuthorizationPolicyResolver
-	newsapp.CurrentSourceCollectionPolicyResolver
-	newsapp.AvailabilityDecisionStore
-	newsapp.AvailabilityEvidenceBindingResolver
-	RetentionRepository
-	newsapp.EvidenceSnapshotRepository
-	newsapp.NewsPolicyVersionWriter
-	newsapp.ConditionalNewsPolicyVersionWriter
-}
 

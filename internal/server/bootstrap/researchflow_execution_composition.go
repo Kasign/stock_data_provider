@@ -44,7 +44,7 @@ type researchflowComposition struct {
 func newResearchflowComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
-	newsRepository newscontract.Repository,
+	newsRepository *newsmodulebootstrap.Repository,
 	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,

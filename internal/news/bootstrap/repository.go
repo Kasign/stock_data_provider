@@ -1,19 +1,40 @@
 package bootstrap
 
 import (
-	"database/sql"
-	"errors"
-
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+ "database/sql"
+ "errors"
+ newsapp "example.com/stock-analysis-flow/internal/news/app"
+ newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 )
 
-var _ newscontract.Repository = (*newsstorage.MySQLRepository)(nil)
+type repositoryPorts interface {
+ newsapp.IdentityRepository
+ newsapp.EvidencePITRepository
+ newsapp.AuthorizationSnapshotRepository
+ newsapp.EvidenceAtomicContentRepository
+ newsapp.CurrentNewsAuthorizationPolicyResolver
+ newsapp.CurrentSourceCollectionPolicyResolver
+ newsapp.AvailabilityDecisionStore
+ newsapp.AvailabilityEvidenceBindingResolver
+ newsapp.ObservationRetentionRepository
+ newsapp.EvidenceSnapshotRetentionRepository
+ newsapp.EvidenceSnapshotRepository
+ newsapp.NewsPolicyVersionWriter
+ newsapp.ConditionalNewsPolicyVersionWriter
+}
 
-// NewRepository creates the News-owned SQL adapter over the borrowed Root database pool.
-func NewRepository(db *sql.DB) (newscontract.Repository, error) {
-	if db == nil {
-		return nil, errors.New("News Repository requires a SQL database")
-	}
-	return newsstorage.NewMySQLRepository(db)
+type Repository struct { ports repositoryPorts }
+
+var _ repositoryPorts = (*newsstorage.MySQLRepository)(nil)
+
+func NewRepository(db *sql.DB) (*Repository, error) {
+ if db == nil { return nil, errors.New("News Repository requires a SQL database") }
+ adapter, err := newsstorage.NewMySQLRepository(db)
+ if err != nil { return nil, err }
+ return &Repository{ports: adapter}, nil
+}
+
+func newRepositoryForTest(ports repositoryPorts) *Repository {
+ if ports == nil { return nil }
+ return &Repository{ports: ports}
 }

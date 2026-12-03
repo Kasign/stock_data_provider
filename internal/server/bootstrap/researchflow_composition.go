@@ -39,7 +39,7 @@ type researchflowOwnerComposition struct {
 func newResearchflowOwnerComposition(
 	ctx context.Context,
 	shared *serverresources.Resources,
-	newsRepository newscontract.Repository,
+	newsRepository *newsmodulebootstrap.Repository,
 	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	runDeadline time.Duration,

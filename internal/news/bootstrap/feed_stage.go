@@ -11,7 +11,6 @@ import (
 	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
@@ -47,7 +46,7 @@ func newFeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,
-	repository newscontract.Repository,
+	repository *Repository,
 	ingestID func() string,
 ) (*feedStage, error) {
 	feedSources := cfg.FeedSources()
@@ -59,10 +58,11 @@ func newFeedStage(
 		}
 		return nil, nil
 	}
-	if ctx == nil || client == nil || repository == nil || ingestID == nil {
+	if ctx == nil || client == nil || repository == nil || repository.ports == nil || ingestID == nil {
 		return nil, errors.New("News Feed composition requires startup context, shared Platform HTTP Client, News Repository and ingest ID generator")
 	}
 
+	ports := repository.ports
 	sourceCatalog, registrations, err := newFeedSourceCatalog(feedSources)
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func newFeedStage(
 			providerResolver = outputPolicyCatalog
 		}
 		recordEvidence, err := newsapp.NewRecordAvailabilityEvidence(
-			repository, sourceCatalog, providerResolver, ingestID,
+			ports, sourceCatalog, providerResolver, ingestID,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("create News availability evidence recorder: %w", err)
@@ -117,7 +117,7 @@ func newFeedStage(
 			return nil, fmt.Errorf("create News source-qualified availability review rule: %w", err)
 		}
 		reviewDecision, err := newsapp.NewReviewAvailabilityDecision(
-			repository, reviewRule, ingestID, repository,
+			ports, reviewRule, ingestID, ports,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("create News availability decision reviewer: %w", err)
@@ -143,12 +143,12 @@ func newFeedStage(
 	if err != nil {
 		return nil, fmt.Errorf("bind News Feed endpoints to Platform HTTP Client: %w", err)
 	}
-	collect, err := newsapp.NewCollectSourceWithPolicyResolver(sourceCatalog, transport, repository)
+	collect, err := newsapp.NewCollectSourceWithPolicyResolver(sourceCatalog, transport, ports)
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed CollectSource use case: %w", err)
 	}
 	ingest, err := newsapp.NewIngestCollectedSourceWithProviderPolicies(
-		repository, ingestID, sourceCatalog, outputPolicyCatalog,
+		ports, ingestID, sourceCatalog, outputPolicyCatalog,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed IngestCollectedSource use case: %w", err)

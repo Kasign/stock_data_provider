@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -26,10 +25,10 @@ func NewResearchflowCapabilities(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,
-	repository newscontract.Repository,
+	repository *Repository,
 	ingestID func() string,
 ) (*ResearchflowCapabilities, error) {
-	if ctx == nil || repository == nil || ingestID == nil {
+	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil {
 		return nil, errors.New("News Researchflow Bootstrap requires context, News Repository and ingest ID generator")
 	}
 	if err := ctx.Err(); err != nil {
@@ -131,9 +130,9 @@ func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
 
 // PublishPolicies persists the trusted Feed policy versions assembled by News.
 // Server invokes this only after the complete Researchflow composition passes preflight.
-func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, repository newscontract.Repository) error {
+func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, repository *Repository) error {
 	if c == nil {
 		return errors.New("News Researchflow capabilities are unavailable")
 	}
-	return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository)
+	if repository == nil || repository.ports == nil { return errors.New("News Feed policy publication requires the News Repository") }; return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports)
 }

@@ -4,10 +4,17 @@ import (
 	"database/sql"
 	"testing"
 
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
+
+func mustNewsRepositoryForTest(t *testing.T) *newsmodulebootstrap.Repository {
+ t.Helper()
+ repository, err := newsmodulebootstrap.NewRepository(&sql.DB{})
+ if err != nil { t.Fatal(err) }
+ return repository
+}
 
 func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(string) (string, bool) {
@@ -16,7 +23,7 @@ func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T)
 	if err != nil {
 		t.Fatalf("load empty News config: %v", err)
 	}
-	if _, err := newResearchNewsComposition(&sql.DB{}, &newsstorage.MySQLRepository{}, cfg); err == nil {
+	if _, err := newResearchNewsComposition(&sql.DB{}, mustNewsRepositoryForTest(t), cfg); err == nil {
 		t.Fatal("composition without cursor key ring unexpectedly succeeded")
 	}
 }

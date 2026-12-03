@@ -14,11 +14,11 @@ import (
 // snapshot-paginated Evidence query facades. Cursor signing keys remain
 // Platform Secrets; the Root supplies the already shared News Repository.
 func NewResearchEvidenceQuery(
-	repository newscontract.Repository,
+	repository *Repository,
 	activeKeyID string,
 	keyRing map[string]platformconfig.Secret,
 ) (newscontract.ResearchEvidenceQuery, error) {
-	if repository == nil {
+	if repository == nil || repository.ports == nil {
 		return nil, errors.New("News Evidence query requires the News Repository")
 	}
 	getEvidence, err := NewResearchEvidenceReader(repository)
@@ -26,7 +26,7 @@ func NewResearchEvidenceQuery(
 		return nil, err
 	}
 	snapshotFactory, err := newsapp.NewCreateEvidenceSnapshotForQuery(
-		repository, repository, newEvidenceSnapshotID,
+		repository.ports, repository.ports, newEvidenceSnapshotID,
 	)
 	if err != nil {
 		return nil, err

@@ -1462,3 +1462,12 @@
 ### 2026-12-03 News Diagnostics 契约边界调整
 
 News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 News Diagnostics Repository Port 或诊断函数。News Contract 的诊断 Probe alias/interface 已删除，避免 Server 因诊断实现细节依赖 News Diagnostics/Application Port。新增 Bootstrap Facade 测试，尚未执行。News Repository 的 Application Port 组合仍待后续独立收敛。
+
+
+### News Repository 不透明句柄边界（本轮）
+
+- News Bootstrap 对外返回不透明的 `*bootstrap.Repository`；底层 Application 持久化 Port 组合只保留在 News Bootstrap 内部。
+- Server 只创建、传递该句柄，不再通过 News Contract 持有 `Repository` / `RetentionRepository` 复合接口。
+- Evidence Reader/Query、Researchflow Feed 能力与策略发布、诊断检查、Retention Worker 均改为由 News Bootstrap 使用句柄装配内部 Application 用例。
+- Retention 单元测试保留窄接口替身，通过 Bootstrap 包内私有构造函数测试，不向跨模块 Contract 重新暴露内部 Port。
+- 当前代码改动尚待完整 Go 测试与全仓消费者扫描验证；Integration CI 门禁问题按当前安排暂缓。

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
@@ -27,7 +27,7 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	defer sharedClient.CloseIdleConnections()
 
 	shared := &serverresources.Resources{DB: &sql.DB{}, HTTPClient: sharedClient}
-	newsRepository, err := newsstorage.NewMySQLRepository(shared.DB)
+	newsRepository, err := newsmodulebootstrap.NewRepository(shared.DB)
 	if err != nil {
 		t.Fatal(err)
 	}

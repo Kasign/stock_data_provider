@@ -25,7 +25,7 @@ type researchNewsComposition struct {
 
 // newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 提供的 PIT 查询、
 // Research 消费方授权/导入 Adapter，以及 Research Bootstrap 提供的 Repository/Application Service。
-func newResearchNewsComposition(db *sql.DB, newsRepository newscontract.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
+func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
 	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
 	}

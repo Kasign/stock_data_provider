@@ -41,7 +41,7 @@ func (c newsRetentionTestClock) Now() time.Time { return c.now }
 
 func TestRetentionWorkerRunsBothCleanersWithBoundedBatch(t *testing.T) {
 	repository := &newsRetentionTestRepository{}
-	worker, err := NewRetentionWorker(repository, RetentionConfig{Interval: time.Minute, BatchSize: 25}, nil)
+	worker, err := newRetentionWorker(repository, RetentionConfig{Interval: time.Minute, BatchSize: 25}, nil)
 	if err != nil {
 		t.Fatalf("NewRetentionWorker() error = %v", err)
 	}
@@ -127,7 +127,7 @@ func TestNewRetentionWorkerRejectsInvalidConfiguration(t *testing.T) {
 			t.Fatalf("NewRetentionWorker accepted invalid config: %+v", cfg)
 		}
 	}
-	if _, err := NewRetentionWorker(nil, RetentionConfig{Interval: time.Minute, BatchSize: 10}, nil); err == nil {
+	if _, err := newRetentionWorker(nil, RetentionConfig{Interval: time.Minute, BatchSize: 10}, nil); err == nil {
 		t.Fatal("NewRetentionWorker accepted a nil repository")
 	}
 }
