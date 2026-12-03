@@ -8,7 +8,7 @@ import (
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantOrderBookFactsPort 是 Data 侧盘口事实快照的窄边界。
@@ -94,5 +94,5 @@ func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 	}, nil
 }
 
-var _ quantstagecontract.OrderBookSnapshotCreator = (*quantOrderBookFactsAdapter)(nil)
+var _ quantcontract.OrderBookSnapshotCreator = (*quantOrderBookFactsAdapter)(nil)
 var _ quantcontract.OrderBookFactsReader = (*quantOrderBookFactsAdapter)(nil)

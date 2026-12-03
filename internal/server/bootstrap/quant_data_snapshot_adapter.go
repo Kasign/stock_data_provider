@@ -9,7 +9,7 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantDataSnapshotPort is the narrow Data-owned Snapshot boundary consumed by Quant.
@@ -32,10 +32,10 @@ func newQuantDataSnapshotAdapter(data quantDataSnapshotPort) (*quantDataSnapshot
 
 func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 	ctx context.Context,
-	request quantstagecontract.SnapshotCreateRequest,
-) (quantstagecontract.SnapshotReferences, error) {
+	request quantcontract.SnapshotCreateRequest,
+) (quantcontract.SnapshotReferences, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
-		return quantstagecontract.SnapshotReferences{}, errors.New("Quant Data Snapshot creator is unavailable")
+		return quantcontract.SnapshotReferences{}, errors.New("Quant Data Snapshot creator is unavailable")
 	}
 	cutoff := request.SystemAsOf.UTC()
 	refs, err := adapter.data.CreateDailyBarsCloseSeriesSnapshot(ctx, marketdatacontract.DailyBarsQuery{
@@ -43,11 +43,11 @@ func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 		Limit: request.Limit, AdjustmentBasis: marketdatacontract.AdjustmentNone,
 		SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes:   append([]string(nil), request.AllowedProviderCodes...),
-	}, quantstagecontract.SMA20PurposeCode)
+	}, quantcontract.SMA20PurposeCode)
 	if err != nil {
-		return quantstagecontract.SnapshotReferences{}, fmt.Errorf("Data CreateDailyBarsCloseSeriesSnapshot: %w", err)
+		return quantcontract.SnapshotReferences{}, fmt.Errorf("Data CreateDailyBarsCloseSeriesSnapshot: %w", err)
 	}
-	return quantstagecontract.SnapshotReferences{
+	return quantcontract.SnapshotReferences{
 		SnapshotRef: refs.SnapshotRef, AuthorizationRef: refs.AuthorizationRef,
 	}, nil
 }
@@ -117,7 +117,7 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	}, nil
 }
 
-var _ quantstagecontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAdapter)(nil)
+var _ quantcontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAdapter)(nil)
 var _ quantcontract.CloseSeriesSnapshotReader = (*quantDataSnapshotAdapter)(nil)
 
 // dailyBarsProviderCodes returns the complete Data-owned DailyBars provider inventory.

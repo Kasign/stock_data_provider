@@ -8,7 +8,7 @@ import (
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantLimitPoolFactsPort 是 Data 侧涨跌停事实快照的窄边界。
@@ -95,5 +95,5 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 	}, nil
 }
 
-var _ quantstagecontract.LimitPoolSnapshotCreator = (*quantLimitPoolFactsAdapter)(nil)
+var _ quantcontract.LimitPoolSnapshotCreator = (*quantLimitPoolFactsAdapter)(nil)
 var _ quantcontract.LimitPoolFactsReader = (*quantLimitPoolFactsAdapter)(nil)

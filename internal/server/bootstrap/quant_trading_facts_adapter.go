@@ -8,7 +8,7 @@ import (
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantTradingFactsPort 是 Data 侧交易事实快照的窄边界。
@@ -103,5 +103,5 @@ func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 	}, nil
 }
 
-var _ quantstagecontract.TradingFactsSnapshotCreator = (*quantTradingFactsAdapter)(nil)
+var _ quantcontract.TradingFactsSnapshotCreator = (*quantTradingFactsAdapter)(nil)
 var _ quantcontract.TradingFactsReader = (*quantTradingFactsAdapter)(nil)
