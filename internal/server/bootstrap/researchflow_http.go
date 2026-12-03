@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -238,7 +237,7 @@ func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 			Class: "conflict", Code: "researchflow.run_state_conflict",
 			Message: "Researchflow Run cannot be changed in its current state",
 		})
-	case errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, researchflowbootstrap.ErrRunNotFound):
 		writePublicError(w, r, http.StatusNotFound, publicError{
 			Class: "not_found", Code: "researchflow.run_not_found",
 			Message: "Researchflow Run was not found",

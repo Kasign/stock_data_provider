@@ -601,6 +601,9 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 		&resolvedSnapshot, &requestID, &run.CorrelationID, &resultSummaryRef, &resultRef,
 		&terminationReason, &createdAt, &startedAt, &finishedAt,
 	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return application.DomainRunAggregate{}, application.ErrRunNotFound
+	}
 	if err != nil {
 		return application.DomainRunAggregate{}, fmt.Errorf("load Researchflow run %q: %w", runRef, err)
 	}

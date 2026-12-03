@@ -9,6 +9,9 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
+// ErrRunNotFound is returned when the requested Run does not exist.
+var ErrRunNotFound = errors.New("Researchflow Run not found")
+
 // RunReader is the read-side port for retrieving the persisted execution aggregate.
 type RunReader interface {
 	GetRun(context.Context, string) (CreateRunResult, error)

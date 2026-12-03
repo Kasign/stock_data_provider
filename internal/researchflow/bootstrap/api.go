@@ -18,6 +18,7 @@ type (
 // 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
 var (
 	ErrUnauthenticated            = application.ErrUnauthenticated
+	ErrRunNotFound                = application.ErrRunNotFound
 	ErrRunAccessDenied            = application.ErrRunAccessDenied
 	ErrIdempotencyConflict        = application.ErrIdempotencyConflict
 	ErrRunVersionConflict         = application.ErrRunVersionConflict

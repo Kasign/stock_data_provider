@@ -168,3 +168,12 @@ func TestGetRunPropagatesStorageError(t *testing.T) {
 		t.Fatalf("GetRun error = %v, want wrapped storage error", err)
 	}
 }
+
+
+func TestGetRunPreservesRunNotFoundContractError(t *testing.T) {
+	service := newGetRunService(t, &runReaderStub{err: ErrRunNotFound}, &getRunAuthorizerStub{})
+	_, err := service.GetRun(context.Background(), "run-missing")
+	if !errors.Is(err, ErrRunNotFound) {
+		t.Fatalf("GetRun error = %v, want ErrRunNotFound", err)
+	}
+}
