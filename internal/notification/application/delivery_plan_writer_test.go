@@ -25,7 +25,6 @@ func validPlanForWriter() domain.DeliveryPlan {
 		ChannelRef: "channel-1", ChannelConfigVersion: 1,
 		TemplateID: "template-1", TemplateVersion: 1,
 		PayloadFingerprint: strings.Repeat("a", 64),
-		},
 		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 	plan.PlanFingerprint, _ = plan.CalculateFingerprint()
