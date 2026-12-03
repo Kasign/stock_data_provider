@@ -80,7 +80,7 @@ var (
 	validEvidenceOpaqueRef    = evidence.ValidOpaqueRef
 	validEvidencePurpose      = evidence.ValidPurposeCode
 	validEvidenceContentLevel = evidence.ValidContentLevel
-	hasEvidenceControl = evidence.HasControlCharacter
+	hasEvidenceControl        = evidence.HasControlCharacter
 )
 
 // validEvidenceUTC is retained for validating storage-backed PIT records inside News.
