@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 )
@@ -30,11 +30,11 @@ type ImportRequest struct {
 }
 
 type Importer struct {
-	query    newsapp.ResearchEvidenceQuery
+	query    newscontract.ResearchEvidenceQuery
 	research researchapp.Port
 }
 
-func NewImporter(query newsapp.ResearchEvidenceQuery, research researchapp.Port) (*Importer, error) {
+func NewImporter(query newscontract.ResearchEvidenceQuery, research researchapp.Port) (*Importer, error) {
 	if query == nil || research == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -52,10 +52,10 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 	if err := ctx.Err(); err != nil {
 		return researchapp.EvidenceRecord{}, err
 	}
-	record, err := i.query.GetEvidence(ctx, newsapp.GetEvidenceRequest{
+	record, err := i.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             request.CallerRef,
-		PurposeCode:           newsapp.EvidencePurposeCode(request.PurposeCode),
-		RequestedContentLevel: newsapp.EvidenceContentLevel(request.RequestedContentLevel),
+		PurposeCode:           newscontract.EvidencePurposeCode(request.PurposeCode),
+		RequestedContentLevel: newscontract.EvidenceContentLevel(request.RequestedContentLevel),
 		SystemAsOf:            request.SystemAsOf,
 		NewsID:                request.NewsID,
 		VersionID:             request.VersionID,
@@ -80,10 +80,10 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 // Authorizer rechecks current News authorization for every Research Evidence read/write.
 // The stored AuthorizationRef is provenance, not a bearer token.
 type Authorizer struct {
-	query newsapp.ResearchEvidenceQuery
+	query newscontract.ResearchEvidenceQuery
 }
 
-func NewAuthorizer(query newsapp.ResearchEvidenceQuery) (*Authorizer, error) {
+func NewAuthorizer(query newscontract.ResearchEvidenceQuery) (*Authorizer, error) {
 	if query == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -99,10 +99,10 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	if err := ctx.Err(); err != nil {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
 	}
-	record, err := a.query.GetEvidence(ctx, newsapp.GetEvidenceRequest{
+	record, err := a.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             callerRef,
-		PurposeCode:           newsapp.EvidencePurposeCode(purpose),
-		RequestedContentLevel: newsapp.EvidenceContentLevel(value.ContentLevel),
+		PurposeCode:           newscontract.EvidencePurposeCode(purpose),
+		RequestedContentLevel: newscontract.EvidenceContentLevel(value.ContentLevel),
 		SystemAsOf:            value.SystemAsOf,
 		NewsID:                *value.SourceLocator,
 		VersionID:             *value.SourceVersion,
@@ -111,9 +111,9 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
-		case errors.Is(err, context.Canceled), errors.Is(err, newsapp.ErrEvidenceAuthorizationUnavailable):
+		case errors.Is(err, context.Canceled), errors.Is(err, newscontract.ErrEvidenceAuthorizationUnavailable):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationUnavailable, err)
-		case errors.Is(err, newsapp.ErrEvidencePITNotFound):
+		case errors.Is(err, newscontract.ErrEvidencePITNotFound):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, err)
 		default:
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationInternal, err)
@@ -133,7 +133,7 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	return nil
 }
 
-func mapNewsEvidence(record newsapp.ResearchEvidenceRecord, request ImportRequest) (researchapp.EvidenceDraft, error) {
+func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportRequest) (researchapp.EvidenceDraft, error) {
 	if record.NewsID != request.NewsID || record.VersionID != request.VersionID ||
 		record.VersionNo < 1 || record.SourceRef == "" ||
 		len(record.ContentFingerprint) != 64 || strings.ToLower(record.ContentFingerprint) != record.ContentFingerprint {
@@ -192,16 +192,16 @@ func mapNewsEvidence(record newsapp.ResearchEvidenceRecord, request ImportReques
 	}, nil
 }
 
-func mapNewsQuality(quality newsapp.EvidenceQualityStatus, business newsapp.EvidenceBusinessQualityStatus) researchevidence.QualityStatus {
+func mapNewsQuality(quality newscontract.EvidenceQualityStatus, business newscontract.EvidenceBusinessQualityStatus) researchevidence.QualityStatus {
 	switch {
-	case quality == newsapp.EvidenceQualityInvalid || business == newsapp.EvidenceBusinessQualityInvalid:
+	case quality == newscontract.EvidenceQualityInvalid || business == newscontract.EvidenceBusinessQualityInvalid:
 		return researchevidence.QualityInvalid
-	case quality == newsapp.EvidenceQualityUnknown || business == newsapp.EvidenceBusinessQualityUnknown:
+	case quality == newscontract.EvidenceQualityUnknown || business == newscontract.EvidenceBusinessQualityUnknown:
 		return researchevidence.QualityUnknown
-	case quality == newsapp.EvidenceQualityDegraded || quality == newsapp.EvidenceQualityStale ||
-		business == newsapp.EvidenceBusinessQualityDegraded:
+	case quality == newscontract.EvidenceQualityDegraded || quality == newscontract.EvidenceQualityStale ||
+		business == newscontract.EvidenceBusinessQualityDegraded:
 		return researchevidence.QualityDegraded
-	case quality == newsapp.EvidenceQualityValid && business == newsapp.EvidenceBusinessQualityValid:
+	case quality == newscontract.EvidenceQualityValid && business == newscontract.EvidenceBusinessQualityValid:
 		return researchevidence.QualityValid
 	default:
 		return researchevidence.QualityUnknown
@@ -210,7 +210,7 @@ func mapNewsQuality(quality newsapp.EvidenceQualityStatus, business newsapp.Evid
 
 func validPurpose(value string) bool {
 	switch value {
-	case string(newsapp.EvidencePurposeResearchAnalysis), string(newsapp.EvidencePurposeRiskReview), string(newsapp.EvidencePurposeUserDisplay):
+	case string(newscontract.EvidencePurposeResearchAnalysis), string(newscontract.EvidencePurposeRiskReview), string(newscontract.EvidencePurposeUserDisplay):
 		return true
 	default:
 		return false
@@ -219,8 +219,8 @@ func validPurpose(value string) bool {
 
 func validContentLevel(value string) bool {
 	switch value {
-	case string(newsapp.EvidenceContentMetadata), string(newsapp.EvidenceContentSummary),
-		string(newsapp.EvidenceContentSnippet), string(newsapp.EvidenceContentFull):
+	case string(newscontract.EvidenceContentMetadata), string(newscontract.EvidenceContentSummary),
+		string(newscontract.EvidenceContentSnippet), string(newscontract.EvidenceContentFull):
 		return true
 	default:
 		return false
@@ -229,13 +229,13 @@ func validContentLevel(value string) bool {
 
 func contentLevelRank(value string) int {
 	switch value {
-	case string(newsapp.EvidenceContentMetadata):
+	case string(newscontract.EvidenceContentMetadata):
 		return 1
-	case string(newsapp.EvidenceContentSummary):
+	case string(newscontract.EvidenceContentSummary):
 		return 2
-	case string(newsapp.EvidenceContentSnippet):
+	case string(newscontract.EvidenceContentSnippet):
 		return 3
-	case string(newsapp.EvidenceContentFull):
+	case string(newscontract.EvidenceContentFull):
 		return 4
 	default:
 		return 0
