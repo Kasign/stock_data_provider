@@ -13,7 +13,7 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	factorpkg "example.com/stock-analysis-flow/internal/quant/factor"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 func resultReadFactorPayload(t *testing.T) quantresult.FactorPayload {
@@ -125,13 +125,13 @@ func (stub *resultReadForRunUseCaseStub) Execute(_ context.Context, runRef strin
 }
 
 type resultReadRunPortStub struct {
-	result researchflowapplication.CreateRunResult
+	result researchflowbootstrap.CreateRunResult
 	err    error
 	calls  int
 	runRef string
 }
 
-func (stub *resultReadRunPortStub) GetRun(_ context.Context, runRef string) (researchflowapplication.CreateRunResult, error) {
+func (stub *resultReadRunPortStub) GetRun(_ context.Context, runRef string) (researchflowbootstrap.CreateRunResult, error) {
 	stub.calls++
 	stub.runRef = runRef
 	return stub.result, stub.err
@@ -170,11 +170,11 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 
 	t.Run("authorized Run Stage set is passed to Quant Application", func(t *testing.T) {
 		runs := &resultReadRunPortStub{
-			result: researchflowapplication.CreateRunResult{
-				Run: researchflowapplication.RunSnapshot{RunRef: runRef},
-				Stages: []researchflowapplication.StageSnapshot{{
+			result: researchflowbootstrap.CreateRunResult{
+				Run: researchflowbootstrap.RunSnapshot{RunRef: runRef},
+				Stages: []researchflowbootstrap.StageSnapshot{{
 					StageRef: "stage_1", RunRef: runRef, StageCode: "quant.sma20",
-					Status: researchflowapplication.StageStatusSucceeded,
+					Status: researchflowbootstrap.StageStatusSucceeded,
 				}},
 			},
 		}
@@ -197,8 +197,8 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 
 	t.Run("run ref mismatch is integrity failure", func(t *testing.T) {
 		runs := &resultReadRunPortStub{
-			result: researchflowapplication.CreateRunResult{
-				Run: researchflowapplication.RunSnapshot{RunRef: "run:other"},
+			result: researchflowbootstrap.CreateRunResult{
+				Run: researchflowbootstrap.RunSnapshot{RunRef: "run:other"},
 			},
 		}
 		reads := &resultReadForRunUseCaseStub{}
@@ -208,7 +208,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 				quantResultsForRun: reads,
 			},
 		}
-		if _, err := service.ReadRunResults(ctx, runRef); !errors.Is(err, researchflowapplication.ErrStageOutputIntegrity) {
+		if _, err := service.ReadRunResults(ctx, runRef); !errors.Is(err, researchflowbootstrap.ErrStageOutputIntegrity) {
 			t.Fatalf("error = %v, want ErrStageOutputIntegrity", err)
 		}
 		if reads.calls != 0 {
@@ -279,7 +279,7 @@ func TestResultReadHTTPHandlerProjectsOnlyRestrictedFields(t *testing.T) {
 func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 	t.Run("access denied maps to 403", func(t *testing.T) {
 		handler := &researchflowHTTPHandler{
-			resultRead: &resultReadHTTPPortStub{err: researchflowapplication.ErrRunAccessDenied},
+			resultRead: &resultReadHTTPPortStub{err: researchflowbootstrap.ErrRunAccessDenied},
 		}
 		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
 		request.SetPathValue("run_ref", "run-1")
