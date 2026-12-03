@@ -124,7 +124,6 @@ func validFanoutPlan() domain.DeliveryPlan {
 		ChannelConfigVersion:   1,
 		TemplateID:             "template-1",
 		TemplateVersion:        1,
-		RecipientRef:           "recipient-1",
 		PayloadFingerprint:     event.PayloadFingerprint,
 		DeliveryID:             "delivery-1",
 		DeliveryIdempotencyKey: "delivery-key-1",
