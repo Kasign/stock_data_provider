@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
