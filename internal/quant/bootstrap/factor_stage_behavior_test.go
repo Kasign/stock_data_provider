@@ -67,10 +67,18 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	}
 }
 
-func validQuantFactorStagePolicy() resourcepolicy.Snapshot {
-	return resourcepolicy.Snapshot{
+func validQuantFactorStagePolicy() stageport.ResourcePolicySnapshot {
+	return stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
+		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
+	}
+}
+
+func validQuantFactorResearchflowPolicy() resourcepolicy.Snapshot {
+	return resourcepolicy.Snapshot{
+		PolicyRef: stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint: strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
 	}
 }
@@ -150,7 +158,7 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 }
 
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
-	policy := resourcepolicy.Snapshot{
+	policy := stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("c", 64),
 		AllowedProviderCodes: []string{"baostock"},
