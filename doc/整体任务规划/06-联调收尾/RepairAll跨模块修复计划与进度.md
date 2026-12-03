@@ -1599,3 +1599,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - Quant Policy HTTP 对 `quant/apperrors` 的依赖经定义核对属于模块明确提供的公开错误分类/策略 DTO 包，不是 Server 直接依赖 `quant/application`；该 API 与 Quant Contract 的类型聚合是否需要统一，留待完整消费者核对。
 - 剩余 35 个 Server 生产文件和所有 Server 测试文件尚未扫描。未运行 Go Test/Vet/Race/CI；Integration CI 继续暂缓。
 - 本阶段提交：`2bc0c201e81c3f91cb19d46c1712b3b2b3163c09`。
+
+
+### 2026-12-03：Researchflow 实际执行能力接线复核（基线 4189e1b1dd1794c648d732540bf8044300bb6e5d）
+
+本轮确认两项仍属于集成未完成，而非代码已可用：
+
+1. **LLM**：Server 已构造 Responses Provider，但 Provider/Model/Capabilities 仅保存在 `researchflowComposition`，没有进入 Researchflow Runtime 或 Stage Executor。后续需定义由哪个业务 Stage 持有模型调用规则、Researchflow 提供何种最小执行 Port，以及模型策略/超时/错误/审计如何闭环。
+2. **Research Context**：Research 已有 Evidence Context 授权实现与 Bootstrap Service，但当前检查的 Researchflow RuntimeDependencies 和 StagePort 请求没有 Context 读取/授权依赖。需先明确 Context 是 Run 统一输入还是指定 Stage 按需读取，再定义 Research-owned Port 与 PIT/授权契约。
+
+执行原则：不让 Server 理解 Research Context 内部结构；不把 LLM Provider 作为无业务归属的通用能力随意注入所有 Stage；先冻结模块 Owner、最小契约和失败语义，再实施接线。当前未改动业务代码，未运行 Go Test/Vet/Race/CI。
