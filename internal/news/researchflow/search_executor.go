@@ -22,7 +22,9 @@ type newsSearchStageExecutor struct {
 }
 
 func NewSearchStageExecutor(providers newsapp.ProviderSet) (stageport.Executor, error) {
-	return newNewsSearchStageExecutor(providers, newsstage.NewSearchCandidatesAdapter)
+	return newNewsSearchStageExecutor(providers, func(providers newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error) {
+		return newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(providers))
+	})
 }
 
 func newNewsSearchStageExecutor(
