@@ -225,7 +225,17 @@ h1 { margin: 0; color: var(--text-heading); font-size: clamp(24px, 2.4vw, 31px);
 .field input::placeholder, .field textarea::placeholder,
 .recent-runs-search input::placeholder, .watchlist-name-input::placeholder { color: var(--text-dim); }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
-.field select { appearance: auto; cursor: pointer; }
+.field select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-soft) 50%),
+    linear-gradient(135deg, var(--text-soft) 50%, transparent 50%);
+  background-position: right 18px center, right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
 .symbol-field { flex: 1 1 240px; min-width: 220px; }
 .query-form .field:not(.symbol-field) { flex: 0 0 120px; }
 .button {
@@ -885,7 +895,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--focus-ring); ou
 :root[data-theme="light"] .field textarea, :root[data-theme="light"] .recent-runs-search input,
 :root[data-theme="light"] .watchlist-name-input {
   color: var(--text);
-  background: var(--surface-input);
+  background-color: var(--surface-input);
   border-color: var(--border);
 }
 :root[data-theme="light"] .field input::placeholder, :root[data-theme="light"] .field textarea::placeholder,

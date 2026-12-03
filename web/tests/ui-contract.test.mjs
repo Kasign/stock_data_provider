@@ -2500,6 +2500,35 @@ test("UIR-2 正文与常规控件使用统一的最终计算基线", () => {
   assert.ok(stylesheet.includes(".settings-dialog .field input { min-height: var(--control-height-base); }"));
 });
 
+test("统一下拉框箭头与右侧边框保持间距", () => {
+  const selectRules = [...stylesheet.matchAll(/\.field select\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(
+    selectRules.some((body) => /appearance:\s*none/.test(body)),
+    "统一下拉框应关闭原生箭头，才能控制箭头与边框的间距"
+  );
+  assert.ok(
+    selectRules.some((body) => {
+      const match = body.match(/padding-right:\s*(\d+)px/);
+      return match && Number(match[1]) >= 28;
+    }),
+    "统一下拉框右侧应留出箭头空间"
+  );
+  assert.ok(
+    selectRules.some((body) => {
+      const offsets = [...body.matchAll(/right (\d+)px center/g)].map((match) => Number(match[1]));
+      return offsets.length >= 2 && offsets.every((offset) => offset >= 12);
+    }),
+    "统一下拉框箭头距右边框应至少 12px"
+  );
+  const lightFieldRule = stylesheet.match(/:root\[data-theme="light"\] \.field input,[\s\S]*?\{([^}]*)\}/);
+  assert.ok(lightFieldRule, "浅色主题仍应覆盖统一下拉框颜色");
+  assert.match(
+    lightFieldRule[1],
+    /background-color:\s*var\(--surface-input\)/,
+    "浅色主题不得用 background 简写清掉统一下拉框的自绘箭头"
+  );
+});
+
 
 test("UIR-2 shared page frame rules merge only redundant global overrides", () => {
   const newline = String.fromCharCode(10);
