@@ -29,7 +29,7 @@ func NewMySQLDeliveryRepository(db *sql.DB) (*MySQLDeliveryRepository, error) {
 const deliverySelectColumns = `SELECT
 	delivery_id, source_module, event_id, subscription_id,
 	subscription_version, channel_ref, channel_config_version, template_id,
-	template_version, recipient_ref, payload_fingerprint, plan_fingerprint,
+	template_version, payload_fingerprint, plan_fingerprint,
 	delivery_idempotency_key, status, version, attempt_count, max_attempts,
 	DATE_FORMAT(next_attempt_at, '%Y-%m-%d %H:%i:%s.%f'),
 	DATE_FORMAT(deadline_at, '%Y-%m-%d %H:%i:%s.%f'),
@@ -67,7 +67,7 @@ func scanDelivery(row deliveryScanner) (domain.DeliveryRecord, error) {
 	err := row.Scan(
 		&record.DeliveryID, &record.SourceModule, &record.EventID, &record.SubscriptionID,
 		&record.SubscriptionVersion, &record.ChannelRef, &record.ChannelConfigVersion,
-		&record.TemplateID, &record.TemplateVersion, &record.RecipientRef,
+		&record.TemplateID, &record.TemplateVersion,
 		&record.PayloadFingerprint, &record.PlanFingerprint, &record.DeliveryIdempotencyKey,
 		&status, &record.Version, &record.AttemptCount, &record.MaxAttempts,
 		&nextAttempt, &deadline, &reason, &lastError, &providerMessage, &created, &updated,
@@ -136,17 +136,15 @@ func verifyPersistedDeliveryPlan(ctx context.Context, tx *sql.Tx, delivery domai
 	var columns deliveryPlanColumns
 	err := tx.QueryRowContext(ctx, `SELECT
 		delivery_id, source_module, event_id, subscription_id, subscription_version,
-		channel_ref, channel_config_version, template_id, template_version, recipient_ref,
-		payload_fingerprint, authorization_policy_versions, authorization_refs,
-		plan_fingerprint, delivery_idempotency_key, plan_json
+		channel_ref, channel_config_version, template_id, template_version,
+		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json
 		FROM notification_delivery_plans WHERE delivery_id = ? FOR UPDATE`,
 		delivery.DeliveryID,
 	).Scan(
 		&columns.deliveryID, &columns.sourceModule, &columns.eventID, &columns.subscriptionID,
 		&columns.subscriptionVersion, &columns.channelRef, &columns.channelConfigVersion,
-		&columns.templateID, &columns.templateVersion, &columns.recipientRef,
-		&columns.payloadFingerprint, &columns.policyVersionsJSON, &columns.authorizationRefsJSON,
-		&columns.planFingerprint, &columns.deliveryIdempotencyKey, &snapshot,
+		&columns.templateID, &columns.templateVersion,
+		&columns.payloadFingerprint, &columns.planFingerprint, &columns.deliveryIdempotencyKey, &snapshot,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errors.New("notification storage: delivery snapshot has no immutable plan")
@@ -172,7 +170,7 @@ func verifyPersistedDeliveryPlan(ctx context.Context, tx *sql.Tx, delivery domai
 		plan.SubscriptionID != delivery.SubscriptionID || plan.SubscriptionVersion != delivery.SubscriptionVersion ||
 		plan.ChannelRef != delivery.ChannelRef || plan.ChannelConfigVersion != delivery.ChannelConfigVersion ||
 		plan.TemplateID != delivery.TemplateID || plan.TemplateVersion != delivery.TemplateVersion ||
-		plan.RecipientRef != delivery.RecipientRef || plan.PayloadFingerprint != delivery.PayloadFingerprint ||
+		plan.PayloadFingerprint != delivery.PayloadFingerprint ||
 		plan.PlanFingerprint != delivery.PlanFingerprint ||
 		plan.DeliveryIdempotencyKey != delivery.DeliveryIdempotencyKey {
 		return errors.New("notification storage: delivery snapshot does not match its immutable plan")
@@ -204,14 +202,14 @@ func (r *MySQLDeliveryRepository) Create(ctx context.Context, delivery domain.De
 
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_deliveries (
 		delivery_id, source_module, event_id, subscription_id, subscription_version,
-		channel_ref, channel_config_version, template_id, template_version, recipient_ref,
+		channel_ref, channel_config_version, template_id, template_version,
 		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version,
 		attempt_count, max_attempts, next_attempt_at, deadline_at, reason_code,
 		last_error_code, provider_message_ref, created_at, updated_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delivery.DeliveryID, delivery.SourceModule, delivery.EventID, delivery.SubscriptionID,
 		delivery.SubscriptionVersion, delivery.ChannelRef, delivery.ChannelConfigVersion,
-		delivery.TemplateID, delivery.TemplateVersion, delivery.RecipientRef,
+		delivery.TemplateID, delivery.TemplateVersion,
 		delivery.PayloadFingerprint, delivery.PlanFingerprint, delivery.DeliveryIdempotencyKey,
 		string(delivery.Status), delivery.Version, delivery.AttemptCount, delivery.MaxAttempts,
 		nullableTime(delivery.NextAttemptAt), delivery.DeadlineAt.UTC(), nullableText(delivery.ReasonCode),
