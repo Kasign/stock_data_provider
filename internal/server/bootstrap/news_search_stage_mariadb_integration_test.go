@@ -430,8 +430,12 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("加载 News Bootstrap 配置失败: %v", err)
 	}
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("创建 News Bootstrap Repository 失败: %v", err)
+	}
 	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
-		ctx, newsConfig, nil, &newsstorage.MySQLRepository{}, func() string { return "news-search-integration" },
+		ctx, newsConfig, nil, newsRepository, func() string { return "news-search-integration" },
 	)
 	if err != nil {
 		t.Fatalf("创建 News 公开 Researchflow 能力声明失败: %v", err)
