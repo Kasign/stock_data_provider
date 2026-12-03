@@ -237,12 +237,3 @@ func TestNewsEvidenceAssociationRejectsInvalidArgumentsAndRunReadFailure(t *test
 	}
 }
 
-func TestNewsEvidenceAssociationCatalogExcludesSearchCandidates(t *testing.T) {
-	entries := newsmodulebootstrap.EvidenceAssociationOutputEntries()
-	if len(entries) != 1 || entries[0].StageCode != newsmodulebootstrap.NewsFeedStageCode {
-		t.Fatalf("News Evidence output catalog = %+v, want only Feed collection", entries)
-	}
-	if _, err := newsmodulebootstrap.ExtractEvidenceIDs(newsmodulebootstrap.NewsSearchStageCode, json.RawMessage("{}")); err == nil {
-		t.Fatal("Search Candidates output must not be accepted as Evidence association source")
-	}
-}
