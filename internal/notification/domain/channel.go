@@ -111,7 +111,6 @@ func (r RecipientTarget) Validate(channel ChannelConfigSnapshot) error {
 type ChannelSendRequest struct {
 	DeliveryID     string          `json:"delivery_id"`
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
-	Target         RecipientTarget `json:"target"`
 	Content        RenderedContent `json:"content"`
 }
 
@@ -122,7 +121,7 @@ func (r ChannelSendRequest) Validate(channel ChannelConfigSnapshot) error {
 	if !channel.Enabled {
 		return ErrChannelDisabled
 	}
-	if r.DeliveryID == "" || r.Target.Validate(channel) != nil ||
+	if r.DeliveryID == "" ||
 		r.Content.TemplateID == "" || r.Content.TemplateVersion < 1 ||
 		!validSHA256Digest(r.Content.TemplateDigest) ||
 		!validSHA256Digest(r.Content.EventPayloadFingerprint) ||

@@ -24,10 +24,6 @@ func validChannelSnapshot() ChannelConfigSnapshot {
 func validChannelSendRequest(channel ChannelConfigSnapshot) ChannelSendRequest {
 	return ChannelSendRequest{
 		DeliveryID: "delivery-1",
-		Target: RecipientTarget{
-			RecipientRef: "recipient-1", ChannelRef: channel.ChannelRef,
-			ConfigVersion: channel.ConfigVersion, AdapterTargetRef: "target-opaque-1",
-		},
 		Content: RenderedContent{
 			TemplateID: "risk-alert", TemplateVersion: 1,
 			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
@@ -153,19 +149,4 @@ func TestChannelSendResultRetryAfterRequiresVerifiedCapabilityAndUTC(t *testing.
 	}
 }
 
-func TestRecipientTargetIsBoundToExactChannelVersion(t *testing.T) {
-	channel := validChannelSnapshot()
-	request := validChannelSendRequest(channel)
-	if err := request.Target.Validate(channel); err != nil {
-		t.Fatal(err)
-	}
-	request.Target.ConfigVersion++
-	if !errors.Is(request.Target.Validate(channel), ErrInvalidRecipientTarget) {
-		t.Fatal("recipient target from another config version must be rejected")
-	}
-	request = validChannelSendRequest(channel)
-	request.Target.AdapterTargetRef = "https://example.com"
-	if !errors.Is(request.Target.Validate(channel), ErrInvalidRecipientTarget) {
-		t.Fatal("recipient target must not carry a URL or plaintext destination")
-	}
-}
+

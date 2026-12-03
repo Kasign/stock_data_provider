@@ -50,7 +50,6 @@ func TestLiveWebhook(t *testing.T) {
 	}
 	request := domain.ChannelSendRequest{
 		DeliveryID: "live-smoke-test",
-		Target:     domain.RecipientTarget{RecipientRef: "live-test", ChannelRef: snapshot.ChannelRef, ConfigVersion: 1, AdapterTargetRef: "test-group"},
 		Content: domain.RenderedContent{
 			TemplateID: "wecom-live-smoke", TemplateVersion: 1,
 			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
