@@ -44,7 +44,7 @@
 
 仍需自动化覆盖：相同事件重放、相同 event_id 不同 fingerprint、同 source_module 幂等键冲突、未知 Schema 版本、非法 Payload、重复 JSON key、非法 Unicode/非 IEEE-754 数字、指纹不匹配、Registry digest 不可变、未知 source_module、超大小拒绝，以及 Outbox 提交/回滚边界。
 
-## 3. Subscription 与 recipient Fixture
+## 3. Subscription 与 Channel 配置 Fixture
 
 | Fixture | 场景 | 预期 |
 |---|---|---|
@@ -54,9 +54,9 @@
 | subscription_filter_mismatch | 过滤条件不匹配 | 不创建 Delivery，记录有界统计 |
 | subscription_version_changed | fan-out 前后配置更新 | Delivery 绑定确定版本，不混用字段 |
 | subscription_revoked_before_send | Delivery queued 后退订 | 发送前复核并转 skipped |
-| subscription_owner_changed | recipient_ref 变更 | 版本递增，旧计划不被原地改写 |
-| recipient_scope_unknown | 未注册 scope | Publish/配置校验拒绝 |
-| recipient_from_model_output | payload 含模型生成地址 | 不解析为真实目标 |
+| channel_config_version_changed | ChannelConfigVersion 变更 | 版本递增，旧 Delivery 继续绑定旧版本 |
+| missing_channel_secret_ref | 渠道配置缺少 SecretRef | Channel 配置/执行校验拒绝 |
+| target_from_model_output | payload 含模型生成地址 | 不解析为真实目标，目标只能来自 Platform Secret |
 | channel_config_version_changed | 渠道配置轮换 | 已创建 Delivery 保留原配置版本引用；Secret 当前授权仍需复核 |
 
 ## 4. Delivery 状态机 Fixture
@@ -115,7 +115,7 @@ NTF-004 Delivery 领域迁移测试已覆盖：状态版本递增且原对象不
 Fake Adapter 至少覆盖：
 - ChannelConfigSnapshot 能力状态必须显式为 unknown/supported/unsupported，max_payload_bytes 必须为正数；重复或非法 retryable_error_code 拒绝；
 - ChannelResolver 只能解析精确 channel_ref + config_version，不得回退 latest；相同版本重复注册拒绝；
-- RecipientTarget 只允许 opaque ref，且必须绑定 channel_ref/config_version；URL/地址形态拒绝；
+- ChannelConfigSnapshot.SecretRef 只保存不透明 Platform Secret 引用；Webhook URL/凭据不得写入 Notification 表；
 - supports_idempotency 未验证/不支持时禁止发送 idempotency_key；支持时必须发送稳定 delivery_idempotency_key；
 - supports_retry_after 未验证时拒绝采信 Retry-After；Retry-After 仅适用于明确 rejected；
 - accepted + provider_message_ref；
@@ -129,7 +129,7 @@ Fake Adapter 至少覆盖：
 - Secret 不存在、撤销或轮换；仅在具体 Adapter 内显式读取 Platform config.Secret，日志/序列化不得泄露明文；
 - 最终序列化请求体超过 max_payload_bytes 时，在发起网络请求前拒绝。
 
-Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。RecipientTarget 的领域测试只证明不透明引用与版本绑定，不证明真实身份目录授权。每个真实 Channel 的支持能力需要独立证据记录。
+Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。SecretRef 的领域测试只证明不透明引用与精确渠道版本绑定，不证明真实 Secret 可读取。每个真实 Channel 的支持能力需要独立证据记录。
 
 ## 8. 统一断言矩阵
 
@@ -147,7 +147,7 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Reci
 
 ## 9. 尚待证据验收项
 
-1. recipient_scope 的允许值、解析路径和未授权拒绝行为需由 Schema/Contract Test 固化。
+1. ChannelConfigSnapshot.SecretRef 的必需性、精确版本绑定和 Platform Secret 读取失败行为需由 Schema/Contract Test 固化。
 2. Event Inbox 与 PublishEvent 双唯一键、相同指纹重放和不同指纹冲突需完成并发测试。
 3. DeliveryPlan 在 fan-out 时冻结 Subscription/Channel/Template 版本的行为需有回归测试；Application 写入前须分别执行 Validate() 和 VerifyFingerprint()，任一步失败不得调用 Repository。
 4. unknown 的自动对账能力和人工处理 SLA 按真实渠道逐项登记；不支持对账时不得自动重发。
@@ -209,7 +209,7 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Reci
 - Quant：每条事件只对应一个业务主体；occurred_at == evaluated_at；reason code 集合按去重后的字典序比较。
 - Research：envelope.subject_ref == payload.research_event_ref；event_version 严格递增；previous_state != current_state；occurred_at == changed_at。
 - 三类事件：重试时 event_id、idempotency_key、occurred_at、correlation_id、payload 必须逐字节语义一致；更正事实必须生成新的领域版本/发布意图。
-- Notification：不得根据 event_type 猜测 source_module；不得从模型输出或 payload 解析真实 recipient；发送前重新检查 Subscription、授权和 Secret。
+- Notification：不得根据 event_type 猜测 source_module；不得从模型输出或 payload 解析通知目标；发送前重新检查 Subscription、精确 ChannelConfigVersion 和 Platform Secret。
 
 ### 10.2 CI 完成定义
 
@@ -253,11 +253,11 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Reci
 | NTF005-RETRY-07 | Attempt 历史顺序/唯一性 | attempt_no 连续、Attempt ID 唯一、fencing token 严格递增、调用时间不重叠；前序 accepted/ambiguous/永久 rejected 后不得继续自动重试 |
 | NTF005-RETRY-08 | Channel rejected 错误分类 | retryable 仅由精确 ChannelConfigSnapshot 的 retryable_error_codes 白名单决定；白名单外错误不可自动重试 |
 | NTF005-RETRY-09 | RetryDecision 应用 | 决策绑定 Delivery ID/version、Attempt ID、fencing token、evaluated_at；通过 DeliveryRepository CAS 追加 retry_wait/failed 事件并释放租约 |
-| NTF004-PREFLIGHT-01 | Subscription 仍 active、版本已递增、历史 Channel 版本仍可解析且 recipient_ref 未变 | ready；保留 Delivery 的旧 Channel 配置版本 |
-| NTF004-PREFLIGHT-02 | Subscription 缺失/paused/disabled | skip；不调用 RecipientResolver/ChannelAdapter.Send |
-| NTF004-PREFLIGHT-03 | 当前 recipient_ref 不匹配或显式未授权 | skip；不得发送历史 Delivery |
+| NTF004-PREFLIGHT-01 | Subscription 仍 active、版本已递增、历史 Channel 版本仍可解析 | ready；保留 Delivery 的旧 Channel 配置版本 |
+| NTF004-PREFLIGHT-02 | Subscription 缺失/paused/disabled | skip；不调用 ChannelAdapter.Send |
+| NTF004-PREFLIGHT-03 | 历史 ChannelConfigVersion 不存在或已禁用 | block；不得回退到 latest 配置 |
 | NTF004-PREFLIGHT-04 | Channel 精确版本缺失、配置禁用或 Adapter 为空 | block；不得回退 latest 或发送 |
-| NTF004-PREFLIGHT-05 | Subscription/Recipient 依赖故障 | block 并保留 error；不得伪装成 skip |
+| NTF004-PREFLIGHT-05 | Channel/Platform Secret 依赖故障 | block 并保留 error；不得伪装成 skip |
 | NTF004-PREFLIGHT-06 | 当前 Subscription 状态非法或版本落后于 Delivery | block；fail closed |
 | NTF004-PREFLIGHT-07 | Secret 缺失/撤销/轮换 | 真实 Adapter/Resolver L3 验收；当前 Fake Preflight 不证明真实 Secret 可读 |
 
@@ -268,7 +268,7 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Reci
 
 执行顺序与门禁：
 
-1. Preflight 必须复核当前 Subscription 授权、Delivery 绑定的精确 ChannelConfigVersion 和 opaque RecipientTarget。skip/block 必须写状态事件并释放租约。
+1. Preflight 必须复核当前 Subscription 状态及 Delivery 绑定的精确 ChannelConfigVersion；Adapter 使用对应 SecretRef 读取 Platform Secret。skip/block 必须写状态事件并释放租约。
 2. 只允许使用 Delivery 固定的 TemplateID/Version 渲染；渲染失败不得调用渠道，必须 fail closed。
 3. BuildChannelSendRequest 必须校验模板版本、Payload Fingerprint、渠道版本、收件目标及 idempotency 能力。
 4. 必须先成功执行 Attempt.StartWithLease；失败时渠道调用次数必须为 0。
