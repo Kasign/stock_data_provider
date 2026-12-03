@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -114,7 +113,7 @@ func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
 		{name: "invalid command", err: researchflowbootstrap.ErrInvalidCommand, wantStatus: http.StatusBadRequest, wantCode: "researchflow.invalid_run_command"},
 		{name: "idempotency conflict", err: researchflowbootstrap.ErrIdempotencyConflict, wantStatus: http.StatusConflict, wantCode: "researchflow.idempotency_conflict"},
 		{name: "run state conflict", err: researchflowbootstrap.ErrRunVersionConflict, wantStatus: http.StatusConflict, wantCode: "researchflow.run_state_conflict"},
-		{name: "run not found", err: sql.ErrNoRows, wantStatus: http.StatusNotFound, wantCode: "researchflow.run_not_found"},
+		{name: "run not found", err: researchflowbootstrap.ErrRunNotFound, wantStatus: http.StatusNotFound, wantCode: "researchflow.run_not_found"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -317,7 +316,7 @@ func TestResearchflowHTTPRoutesMapApplicationErrors(t *testing.T) {
 		t.Fatalf("GetRun error mapping mismatch: status=%d body=%s", getResponse.Code, getResponse.Body.String())
 	}
 
-	cancel.err = sql.ErrNoRows
+	cancel.err = researchflowbootstrap.ErrRunNotFound
 	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs/run_missing/cancel", nil)
 	addResearchflowOwnerCookie(cancelRequest, cookie)
 	cancelResponse := httptest.NewRecorder()
