@@ -174,12 +174,12 @@ type quantFactorStageParameters struct {
 	Limit      int    `json:"limit"`
 }
 
-type FactorStageAdapter interface {
+type factorStageAdapter interface {
 	Execute(context.Context, quantstage.FactorRequest) (quantstage.FactorOutput, quantstage.FactorQualitySummary, error)
 }
 
 type quantFactorStageExecutor struct {
-	adapter FactorStageAdapter
+	adapter factorStageAdapter
 }
 
 func (executor quantFactorStageExecutor) ExecuteStage(
@@ -280,12 +280,12 @@ type quantTrendStageParameters struct {
 	Limit     int    `json:"limit"`
 }
 
-type TrendStageAdapter interface {
+type trendStageAdapter interface {
 	Execute(context.Context, quantstage.TrendRequest) (quantstage.TrendOutput, quantstage.TrendQualitySummary, error)
 }
 
 type quantTrendStageExecutor struct {
-	adapter TrendStageAdapter
+	adapter trendStageAdapter
 }
 
 func (executor quantTrendStageExecutor) ExecuteStage(
@@ -384,12 +384,12 @@ type quantRiskStageParameters struct {
 	TradeDate string `json:"trade_date"`
 }
 
-type RiskStageAdapter interface {
+type riskStageAdapter interface {
 	Execute(context.Context, quantstage.RiskRequest) (quantstage.RiskOutput, quantstage.RiskQualitySummary, error)
 }
 
 type quantRiskStageExecutor struct {
-	adapter RiskStageAdapter
+	adapter riskStageAdapter
 }
 
 func (executor quantRiskStageExecutor) ExecuteStage(
@@ -492,38 +492,23 @@ func newQuantSMA20StageExecutor(adapter sma20StageAdapter) (stageport.Executor, 
 	return quantSMA20StageExecutor{adapter: adapter}, nil
 }
 
-func newQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
+func newQuantFactorStageExecutor(adapter factorStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Factor executor requires the Quant Stage adapter")
 	}
 	return quantFactorStageExecutor{adapter: adapter}, nil
 }
 
-func newQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
+func newQuantTrendStageExecutor(adapter trendStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Trend executor requires the Quant Stage adapter")
 	}
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
-func newQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
+func newQuantRiskStageExecutor(adapter riskStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
 	}
 	return quantRiskStageExecutor{adapter: adapter}, nil
-}
-
-// NewQuantFactorStageExecutor exposes the Factor Stage executor factory for explicit module composition.
-func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
-	return newQuantFactorStageExecutor(adapter)
-}
-
-// NewQuantTrendStageExecutor exposes the Trend Stage executor factory for explicit module composition.
-func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
-	return newQuantTrendStageExecutor(adapter)
-}
-
-// NewQuantRiskStageExecutor exposes the Risk Stage executor factory for explicit module composition.
-func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
-	return newQuantRiskStageExecutor(adapter)
 }
