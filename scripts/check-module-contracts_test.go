@@ -31,8 +31,8 @@ func TestExportedBootstrapFunctionRequiresExternalPackageConsumer(t *testing.T) 
 		t.Fatalf("used public API reported as leaked: %v", issues)
 	}
 
-	writeFixture(t, root, "internal/server/bootstrap/use.go",
-		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc Compose() {}\n")
+	writeFixture(t, root, "internal/news/application/use.go",
+		"package application\nfunc Compose() {}\n")
 	issues, err = findExportedBootstrapFunctionLeaks(root)
 	if err != nil {
 		t.Fatal(err)
@@ -56,14 +56,16 @@ func TestExportedBootstrapFunctionAcceptsIntegrationTestConsumer(t *testing.T) {
 		t.Fatalf("integration API consumer reported as leaked: %v", issues)
 	}
 
-	writeFixture(t, root, "internal/server/bootstrap/use_test.go",
+	unitRoot := t.TempDir()
+	writeFixture(t, unitRoot, "internal/news/bootstrap/api.go", "package bootstrap\nfunc BuildIntegrationCapability() {}\n")
+	writeFixture(t, unitRoot, "internal/server/bootstrap/use_test.go",
 		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc TestUnit() { newsbootstrap.BuildIntegrationCapability() }\n")
-	issues, err = findExportedBootstrapFunctionLeaks(root)
+	issues, err = findExportedBootstrapFunctionLeaks(unitRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(issues) != 0 {
-		t.Fatalf("integration API should remain consumed by the integration test: %v", issues)
+	if len(issues) != 1 {
+		t.Fatalf("unit-test-only reference must not justify a public API: %v", issues)
 	}
 }
 
