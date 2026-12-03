@@ -2527,6 +2527,20 @@ test("统一下拉框箭头与右侧边框保持间距", () => {
     /background-color:\s*var\(--surface-input\)/,
     "浅色主题不得用 background 简写清掉统一下拉框的自绘箭头"
   );
+
+  assert.match(stylesheet, /--select-arrow:\s*linear-gradient\(45deg/, "箭头图形应由统一样式变量提供");
+  const compactRules = [...stylesheet.matchAll(/\.market-sector-limit-control select\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(
+    compactRules.some((body) => /appearance:\s*none/.test(body) && /background-image:\s*var\(--select-arrow\)/.test(body)),
+    "首页紧凑下拉应复用统一下拉箭头"
+  );
+  assert.ok(
+    compactRules.some((body) => {
+      const offsets = [...body.matchAll(/right (\d+)px center/g)].map((match) => Number(match[1]));
+      return offsets.length >= 2 && offsets.every((offset) => offset >= 12);
+    }),
+    "首页紧凑下拉箭头也应距右边框至少 12px"
+  );
 });
 
 

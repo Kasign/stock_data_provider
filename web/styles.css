@@ -33,6 +33,9 @@
   --text-heading: #eef4f8;
   --text-nav: #9aabbd;
   --focus-ring: color-mix(in srgb, var(--accent) 75%, white);
+  --select-arrow:
+    linear-gradient(45deg, transparent 50%, var(--text-soft) 50%),
+    linear-gradient(135deg, var(--text-soft) 50%, transparent 50%);
   /* UIR-2：统一布局基础 token；首批仅抽取既有值，不改变当前视觉尺寸。 */
   --space-1: 4px;
   --space-2: 8px;
@@ -229,9 +232,7 @@ h1 { margin: 0; color: var(--text-heading); font-size: clamp(24px, 2.4vw, 31px);
   appearance: none;
   cursor: pointer;
   padding-right: 32px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text-soft) 50%),
-    linear-gradient(135deg, var(--text-soft) 50%, transparent 50%);
+  background-image: var(--select-arrow);
   background-position: right 18px center, right 13px center;
   background-size: 5px 5px;
   background-repeat: no-repeat;
@@ -1820,7 +1821,12 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   border:1px solid var(--border);
   border-radius:7px;
   color:var(--text);
-  background:var(--panel-raised);
+  appearance:none;
+  background-color:var(--panel-raised);
+  background-image:var(--select-arrow);
+  background-position:right 17px center, right 12px center;
+  background-size:5px 5px;
+  background-repeat:no-repeat;
   font:inherit
 }
 .market-sector-limit-control select:focus-visible {
