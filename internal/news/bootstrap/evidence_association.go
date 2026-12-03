@@ -10,6 +10,7 @@ import (
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
+
 // evidenceAssociationOutputEntries returns only the News Stage outputs that
 // carry persisted Evidence identities. Search candidates are intentionally excluded.
 func evidenceAssociationOutputEntries() []stageport.OutputEntry {
