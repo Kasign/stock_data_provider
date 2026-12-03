@@ -7,8 +7,8 @@
   --border: #233140;
   --border-soft: #1d2a37;
   --text: #eaf0f5;
-  --text-soft: #9caec0;
-  --text-dim: #8296a8;
+  --text-soft: #a7b8c7;
+  --text-dim: #8ea1b2;
   --accent: #47d6ad;
   --accent-strong: #18ae86;
   --accent-soft: rgba(71, 214, 173, .11);
@@ -58,6 +58,22 @@
   --font-size-control: 13px;
   --font-size-input: 14px;
   --line-height-body: 1.55;
+  /* V3 版式叠加层 token：合并进唯一 canonical :root，避免重复 token 块。 */
+  --type-caption: 11px;
+  --type-support: 12px;
+  --type-label: 13px;
+  --type-body: 14px;
+  --type-title-sm: 15px;
+  --type-title: 17px;
+  --type-display: clamp(23px, 2vw, 28px);
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --hairline: color-mix(in srgb, var(--text) 9%, transparent);
+  --elev-card: 0 1px 2px rgba(4, 9, 14, .18), 0 14px 32px -26px rgba(4, 9, 14, .9);
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --duration-quick: .14s;
   font-family: Inter, "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-synthesis: none; text-rendering: optimizeLegibility;
 }
@@ -5219,26 +5235,7 @@ button:disabled {
    说明：这是叠加层，后续整理 styles.css 时合并回各组件段落。
    ========================================================================== */
 
-:root {
-  --type-caption: 11px;
-  --type-support: 12px;
-  --type-label: 13px;
-  --type-body: 14px;
-  --type-title-sm: 15px;
-  --type-title: 17px;
-  --type-display: clamp(23px, 2vw, 28px);
-  --radius-sm: 6px;
-  --radius-md: 9px;
-  --radius-card: 14px;
-  --radius-pill: 999px;
-  --hairline: color-mix(in srgb, var(--text) 9%, transparent);
-  --elev-card: 0 1px 2px rgba(4, 9, 14, .18), 0 14px 32px -26px rgba(4, 9, 14, .9);
-  --ease-standard: cubic-bezier(.2, .8, .2, 1);
-  --duration-quick: .14s;
-  --text-soft: #a7b8c7;
-  --text-dim: #8ea1b2;
-}
-
+/* token 已合并至顶部 canonical :root；此处仅保留叠加层组件样式。 */
 body { font-size: var(--type-body); line-height: 1.6; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 

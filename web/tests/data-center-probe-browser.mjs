@@ -159,7 +159,8 @@ try {
   });
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-  await page.locator('.nav-link[data-view="data"]').click();
+  await page.locator('.nav-link[data-view="system"]').click();
+  await page.locator('[data-subview-tabs="system"] [data-subview="data"]').click();
   await page.locator("#data-view").waitFor({ state: "visible" });
   await page.locator("#data-center-check").click();
   await page.waitForFunction(() => document.querySelector("#data-center-probe-history-status")?.textContent.includes("已读取"));

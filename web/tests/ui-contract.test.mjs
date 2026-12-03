@@ -1214,7 +1214,9 @@ test("screening workbench distinguishes unavailable capability from disabled and
   assert.match(screeningModule, /createScreeningCondition\(\$\("#screening-condition-field"\)/);
   assert.match(app, /researchNotes\.createFromReport\(item\)/);
   assert.match(app, /onCreateNote:/);
-  assert.match(screeningModule, /getCurrentPageSnapshot\(\)/);
+  assert.match(screeningModule, /getMarketStocksSnapshot\(\)/);
+  assert.doesNotMatch(screeningModule, /marketStocks\.getCurrentPageSnapshot\(\)/);
+  assert.match(app, /createScreeningView\(\{[\s\S]*?getMarketStocksSnapshot:/);
   assert.match(screeningModule, /evaluateScreeningConditions\(snapshot\.items, screeningDraftConditions, screeningDraftLogic, \{ expectedAdjustment: snapshot\.adjustment \}\)/);
   assert.match(screeningModule, /不代表全市场扫描/);
   assert.doesNotMatch(app, /screening.*localStorage/i);

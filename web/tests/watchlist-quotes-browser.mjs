@@ -117,7 +117,7 @@ try {
   releaseFirst();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("本次响应已丢弃"));
   assert.match(await list.textContent(), /000001\.SZ/);
-  assert.doesNotMatch(await list.textContent(), /批量采集 11\/04 09:01/);
+  assert.doesNotMatch(await list.textContent(), /1,800\.00/, "discarded response must not apply stale quote data");
   assert.match(await status.textContent(), /请按当前清单重新刷新/);
 
   // 恢复原成员集合后，只改变分组：分组不改变行情请求范围，响应应正常应用。
@@ -133,7 +133,7 @@ try {
   })));
   releaseSecond();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("批量行情已返回 1 / 1"));
-  assert.match(await list.textContent(), /批量采集/);
+  assert.match(await list.textContent(), /1,800\.00/, "batch quotes must still apply when only the group assignment changes");
 
   // 第二个标签页修改自选股成员时，当前页应立即同步列表并中止在途批量行情。
   const otherPage = await context.newPage();

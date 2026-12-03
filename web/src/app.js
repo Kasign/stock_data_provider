@@ -871,7 +871,8 @@ function syncChatStockContextFromMarket() {
 
 const screeningView = createScreeningView({
   state,
-  openStock: (item, source) => selectStockFromMarket(item, source, "stocks")
+  openStock: (item, source) => selectStockFromMarket(item, source, "stocks"),
+  getMarketStocksSnapshot: () => marketStocks.getCurrentPageSnapshot()
 });
 
 function renderAlertCapability(snapshot) {
@@ -2286,7 +2287,7 @@ const {
   renderTask, renderTaskEvents, renderTaskResult, renderRunStatus,
   renderTaskFlowSummary, renderSelectedTaskEvent, loadTaskRunResult,
   createTask, pollTask, pollTaskSafely, stopTaskPolling, abortRunResultRequest,
-  releaseRunResultReloadBusy,
+  releaseRunResultReloadBusy, openRunFlowDrawer,
   pauseTaskPollingForHiddenPage, resumeTaskPollingAfterVisiblePage
 } = researchRun;
 

@@ -546,6 +546,8 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    poolDate=date;const dateInput=$("#market-pool-date");if(dateInput)dateInput.value=date;
    poolType=["up","down","broken"].includes(button.dataset.marketDateType)?button.dataset.marketDateType:"up";
    document.querySelectorAll("[data-pool-type]").forEach(item=>item.setAttribute("aria-pressed",String(item.dataset.poolType===poolType)));
+   // V4.2 涨跌停池在热点雷达内；历史下钻必须同时切换到对应面板，不能只加载隐藏数据。
+   setRadarDimension("pool",false);
    void load("pool");$("#market-lists-panel")?.scrollIntoView({behavior:"smooth",block:"start"});
   }else if(button.dataset.marketDateTarget==="dragon-tiger"){
    window.dispatchEvent(new CustomEvent("market-date-selected",{detail:{date}}));

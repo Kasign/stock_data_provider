@@ -93,7 +93,9 @@ try {
       await page.locator("#mobile-menu-toggle").click();
       await page.locator("#primary-sidebar.is-open").waitFor();
     }
-    await page.locator('[data-view="tasks"]').click();
+    await page.locator('.nav-link[data-view="research"]').click();
+    await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
+    await page.locator("#tasks-view").waitFor({ state: "visible" });
     await page.locator('[data-open-task-id="run-flow-a"]').waitFor({ state: "visible" });
     await page.locator('[data-open-task-id="run-flow-a"]').click();
     await page.locator("#run-flow-dialog[open]").waitFor();

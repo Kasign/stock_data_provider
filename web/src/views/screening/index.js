@@ -21,7 +21,7 @@ import { resolveScreeningCapability, resolveScreeningCollectionState, resolveScr
 
 const SCREENING_PLANS_KEY = "stock-provider-webui.screening-plans.v1";
 
-export function createScreeningView({ state, openStock }) {
+export function createScreeningView({ state, openStock, getMarketStocksSnapshot }) {
 
 const screeningDraftConditions = [];
 let screeningDraftLogic = "and";
@@ -154,7 +154,7 @@ $("#screening-saved-plan-list").addEventListener("click", (event) => {
 renderScreeningDraftConditions(); renderScreeningPlans();
 
 function isCurrentScreeningSnapshot(snapshot) {
-  const current = marketStocks.getCurrentPageSnapshot();
+  const current = getMarketStocksSnapshot();
   return current.hasResult && snapshot.hasResult && !current.busy && !snapshot.busy &&
     current.generation === snapshot.generation && current.page === snapshot.page &&
     current.pageSize === snapshot.pageSize && current.adjustment === snapshot.adjustment &&
@@ -190,7 +190,7 @@ function renderScreeningLocalResultRows() {
 function renderScreeningLocalResults() {
   const body = $("#screening-local-results-body"), summary = $("#screening-local-results-summary");
   if (!body || !summary) return;
-  const snapshot = marketStocks.getCurrentPageSnapshot();
+  const snapshot = getMarketStocksSnapshot();
   if (snapshot.busy) {
     invalidateScreeningLocalResults("全市场行情正在刷新，暂不能应用筛选条件；请等待刷新完成后重新应用。");
     return;

@@ -247,19 +247,22 @@ try {
 
   // 市场人气榜、涨跌停池和龙虎榜均应能直达研究工作区。
   await page.locator('.nav-link[data-view="market"]').click();
+  // V4.2 人气榜/涨跌停池收进热点雷达，先切到对应面板再操作行内入口。
+  await page.locator('[data-radar-dimension="hot"]').click();
   await page.locator('#market-hot-stocks-body button[data-hot-action="research"]').waitFor({ state: "visible" });
   await page.locator('#market-hot-stocks-body button[data-hot-action="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#symbol-input")?.value === "600519.SH");
   await page.locator('.nav-link[data-view="market"]').click();
+  await page.locator('[data-radar-dimension="pool"]').click();
   await page.locator('#market-pool-body button[data-pool-action="research"]').waitFor({ state: "visible" });
   await page.locator('#market-pool-body button[data-pool-action="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#symbol-input")?.value === "000001.SZ");
   await page.locator('.nav-link[data-view="market"]').click();
   await page.locator('#dragon-tiger-body button[data-dragon-action="research"]').waitFor({ state: "visible" });
   await page.locator('#dragon-tiger-body button[data-dragon-action="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#symbol-input")?.value === "300750.SZ");
 
   // 全市场分页结果应能直接进入研究工作区，并同步当前证券代码。
@@ -272,7 +275,7 @@ try {
   assert.match(marketRowText, /1,480/);
   assert.doesNotMatch(marketRowText, /function formatPrice/);
   await page.locator('#market-stocks-body button[data-market-stock-action="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
   await page.waitForFunction(() =>
     document.querySelector("#symbol-input")?.value === "600519.SH" &&
     document.querySelector("#research-overview-symbol")?.textContent.includes("600519.SH")
@@ -282,7 +285,7 @@ try {
   // 本地自选股应提供独立研究入口，并保留自选名称与代码上下文。
   await page.locator('.nav-link[data-view="watchlist"]').click();
   await page.locator('#watchlist-list button[data-watchlist-action="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
   await page.waitForFunction(() =>
     document.querySelector("#symbol-input")?.value === "000001.SZ" &&
     document.querySelector("#research-overview-symbol")?.textContent.includes("000001.SZ")
@@ -330,7 +333,10 @@ try {
   // 在途请求不应被取消，延迟响应仍应正常应用到当前标的。
   await openStocksView(page);
   await page.locator("#symbol-input").fill("000001.SZ");
-  await page.locator('.nav-link[data-view="research"]').click();
+  await page.evaluate(() => { window.location.hash = "#stock/000001.SZ"; });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
+  await page.locator('[data-subview-tabs="stock"] [data-subview="research"]').click();
+  await page.locator("#stock-panel-research").waitFor({ state: "visible" });
   await page.locator("#load-stock-research").click();
   await waitWithTimeout(crossTabResearchRequestStarted, 10000, "等待跨标签页研究档案请求启动超时");
   const researchSettingsSyncPage = await context.newPage();

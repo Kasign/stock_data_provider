@@ -989,6 +989,7 @@ async function createTask(event) {
   return {
     createTask,
     cancelTask,
+    openRunFlowDrawer,
     renderTask,
     renderTaskEvents,
     renderTaskResult,

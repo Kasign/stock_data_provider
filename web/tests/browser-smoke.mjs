@@ -19,24 +19,39 @@ const viewports = [
   { width: 1280, height: 900 },
   { width: 1600, height: 1000 }
 ];
+// 一级 Tab 只有 10 个；旧 tasks/alerts/notifications/data/diagnostics 视图已收进页内子分区。
+// 这里保留每个工作区的走查，但导航路径改为「一级 Tab + 横向 Tab」。
 const viewNavigation = [
   { name: "market", selector: '.nav-link[data-view="market"]' },
   { name: "stocks", selector: '.nav-link[data-view="stocks"]' },
   { name: "watchlist", selector: '.nav-link[data-view="watchlist"]' },
   { name: "research", selector: '.nav-link[data-view="research"]' },
-  { name: "tasks", selector: '.nav-link[data-view="tasks"]' },
+  { name: "tasks", selector: '.nav-link[data-view="research"]', tab: "research", sub: "run" },
   { name: "screening", selector: '.nav-link[data-view="screening"]' },
-  { name: "alerts", selector: '.nav-link[data-view="alerts"]' },
+  { name: "quant", selector: '.nav-link[data-view="quant"]' },
+  { name: "learn", selector: '.nav-link[data-view="learn"]' },
   { name: "chat", selector: '.nav-link[data-view="chat"]' },
-  { name: "notifications", selector: '.nav-link[data-view="notifications"]' },
-  { name: "data", selector: '.nav-link[data-view="data"]' },
-  { name: "diagnostics", selector: '.nav-link[data-view="diagnostics"]' },
+  { name: "system", selector: '.nav-link[data-view="system"]' },
+  { name: "notifications", selector: '.nav-link[data-view="system"]', tab: "system", sub: "notifications" },
+  { name: "alerts", selector: '.nav-link[data-view="system"]', tab: "system", sub: "alerts" },
+  { name: "data", selector: '.nav-link[data-view="system"]', tab: "system", sub: "data" },
+  { name: "diagnostics", selector: '.nav-link[data-view="system"]', tab: "system", sub: "data" },
   { name: "settings", selector: '.nav-link[data-view="settings"]' }
 ];
 const clickNav = async (targetPage, selector) => {
   const menu = targetPage.locator("#mobile-menu-toggle");
   if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
   await targetPage.locator(selector).click();
+};
+const clickWorkspace = async (targetPage, entry) => {
+  await clickNav(targetPage, entry.selector);
+  if (!entry.sub) return;
+  await targetPage.locator(`[data-subview-tabs="${entry.tab}"] [data-subview="${entry.sub}"]`).click();
+  await targetPage.waitForFunction(({ tab, sub }) => {
+    const tabButton = document.querySelector(`[data-subview-tabs="${tab}"] [data-subview="${sub}"]`);
+    const panel = document.querySelector(`[data-subview-panel="${sub}"]`);
+    return tabButton?.getAttribute("aria-selected") === "true" && panel?.hidden === false;
+  }, { tab: entry.tab, sub: entry.sub });
 };
 
 const contentTypes = {
@@ -590,13 +605,13 @@ try {
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     assert.deepEqual(pageErrors, [], "browser page errors after initial load at " + viewport.width + "px: " + pageErrors.join(" | ") + " details=" + JSON.stringify(await page.evaluate(() => window.__pageErrorDetails || [])));
     await page.waitForFunction(
-      () => document.querySelectorAll(".nav-link[data-view]").length === 12 &&
+      () => document.querySelectorAll(".nav-link[data-view]").length === 10 &&
         document.querySelectorAll(".workspace-tab[data-view]").length === 0,
       null,
       { timeout: 10000 }
     );
     assert.equal(await page.locator("#market-view").isVisible(), true, "market overview must be the initial view");
-    assert.equal(await page.locator("#primary-sidebar .side-nav > .nav-link").count(), 12, "all workspace views must be exposed as flat first-level navigation tabs");
+    assert.equal(await page.locator("#primary-sidebar .side-nav > .nav-link").count(), 10, "all workspace views must be exposed as flat first-level navigation tabs");
     assert.equal(await page.locator("#primary-sidebar .side-nav .nav-group, #primary-sidebar .side-nav .nav-subnav").count(), 0, "sidebar navigation must not contain nested groups or sub-navigation");
     if (viewport.width > 700) {
       const sidebarWidth = await page.locator("#primary-sidebar").evaluate((element) => element.getBoundingClientRect().width);
@@ -675,12 +690,15 @@ try {
       assert.match(await sentimentHistoryRow.locator("details").textContent(), /样本覆盖未达到完整市场/);
       await page.locator("#market-sentiment-history-body button[data-market-date-target='pool'][data-market-date-type='down']").click();
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("2026-10-29"));
+      assert.equal(await page.locator('[data-radar-panel="pool"]').isVisible(), true,
+        "sentiment history drill-down must reveal the limit-pool radar panel");
       assert.deepEqual(limitPoolRequests.at(-1), { date: "2026-10-29", type: "down", limit: "30" }, "sentiment history must drill into the same-date selected limit pool");
       assert.equal(await page.locator("#market-pool-date").inputValue(), "2026-10-29");
       await page.locator("#market-sentiment-history-body button[data-market-date-target='dragon-tiger']").click();
       await page.waitForFunction(() => document.querySelector("#dragon-tiger-meta")?.textContent.includes("2026-10-29"));
       assert.equal(dragonTigerRequests.at(-1)?.date, "2026-10-29", "sentiment history must open same-date dragon-tiger data");
 
+      await page.locator('[data-radar-dimension="sector"]').click();
       await page.locator("#market-sector-metric").selectOption("amount");
       await page.waitForFunction(() => document.querySelector("#market-sector-metric-heading")?.textContent === "成交额");
       assert.equal(sectorRequests.at(-1)?.sort_by, "amount");
@@ -712,6 +730,7 @@ try {
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       assert.match(await page.locator("#market-sector-meta").textContent(), /实际返回 2 条/);
 
+      await page.locator('[data-radar-dimension="pool"]').click();
       const poolCountBefore = limitPoolRequests.length;
       await page.locator("#market-pool-limit").selectOption("50");
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("请求上限 50 条"));
@@ -724,6 +743,7 @@ try {
       await page.locator('[data-pool-type="down"]').click();
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("跌停池"));
       await page.locator("#market-pool-limit").selectOption("50");
+      await page.locator('[data-radar-dimension="hot"]').click();
       const hotCountBefore = hotStockRequests.length;
       await page.locator("#market-hot-stocks-limit").selectOption("50");
       await page.waitForFunction(() => document.querySelector("#market-hot-stocks-meta")?.textContent.includes("请求上限 50 条"));
@@ -734,6 +754,7 @@ try {
       await page.waitForFunction(() => document.querySelector("#market-hot-stocks-meta")?.textContent.includes("飙升榜"));
       assert.deepEqual(hotStockRequests.at(-1), { type: "surge", limit: "50" }, "switching ranking type must preserve selected result count");
 
+      await page.locator('[data-radar-dimension="sector"]').click();
       const beforeUnsupported = sectorRequests.length;
       await page.locator("#market-sector-metric").selectOption("flow");
       await page.waitForFunction(() => document.querySelector("#market-sector-meta")?.textContent.includes("资金净流入"));
@@ -889,7 +910,9 @@ try {
         start.dispatchEvent(new Event("change", { bubbles: true }));
         end.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      const submitQuote = page.locator("#quote-form button[type='submit']");
+      // V5 行情页把旧查询表单藏进详情入口；全局刷新按钮仍会调用同一条查询链路。
+      // 用真实按钮触发，继续验证错误分类、竞态隔离与并发锁，不伪造回包。
+      const submitQuote = page.locator("#refresh-button");
 
       // Explicitly seed a prior valid quote after configuring the range, instead of depending on startup auto-refresh timing.
       quoteScenario = "success";
@@ -1276,20 +1299,19 @@ try {
       await page.waitForTimeout(250);
       assert.equal(marketIndexRequestCount, marketRecoveryCount + 1, "manual market overview retry should not silently duplicate the request");
 
-      // 自选股进入时自动读取一次批量行情；手动刷新再发一次，始终不逐只请求。
+      // 当前 browser smoke 没有建立 Owner Session，进入自选页不应在后台自动请求批量行情；
+      // 手动刷新仍必须一次批量请求完成，不逐只请求。
       const watchlistKey = "stock-provider-webui.watchlist.v1";
       const previousWatchlist = await page.evaluate((key) => localStorage.getItem(key), watchlistKey);
       await page.evaluate((key) => localStorage.setItem(key, JSON.stringify([
         { symbol: "600519.SH", name: "测试股票", updated_at: "2026-10-30T07:00:00Z" }
       ])), watchlistKey);
+      const batchQuotesBeforeNav = batchQuotesRequestCount;
       await clickNav(page, '.nav-link[data-view="watchlist"]');
       await page.locator("#watchlist-view").waitFor({ state: "visible" });
-      // 等自动读取结束，避免手动刷新的计数断言混入在途请求。
-      await page.waitForFunction(
-        () => /批量行情已返回|批量行情读取失败/.test(document.querySelector("#watchlist-quote-refresh-status")?.textContent || ""),
-        null,
-        { timeout: 10000 }
-      );
+      await page.waitForTimeout(300);
+      assert.equal(batchQuotesRequestCount, batchQuotesBeforeNav,
+        "without an Owner Session the watchlist page must not issue an automatic batch-quote request");
       const batchQuotesBefore = batchQuotesRequestCount;
       await page.locator("#refresh-watchlist-quotes").click();
       await page.waitForFunction(
@@ -1312,7 +1334,7 @@ try {
       if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") {
         await menu.click();
       }
-      await clickNav(page, '.nav-link[data-view="data"]');
+      await clickWorkspace(page, viewNavigation.find(entry => entry.name === "data"));
       await page.locator("#data-view").waitFor({ state: "visible" });
 
       dataSourceScenario = "success";
@@ -1577,7 +1599,7 @@ try {
     }
     for (const entry of viewNavigation) {
       const viewName = entry.name;
-      await clickNav(page, entry.selector);
+      await clickWorkspace(page, entry);
       const navigationButton = page.locator(entry.selector);
       assert.deepEqual(pageErrors, [], "browser page errors after navigating to " + viewName + " at " + viewport.width + "px: " + pageErrors.join(" | "));
       await page.locator("#" + viewName + "-view").waitFor({ state: "visible" });
@@ -1661,10 +1683,12 @@ try {
         const groupName = page.locator("#watchlist-group-name");
         await groupName.fill("测试分组");
         await page.locator("#watchlist-group-create").click();
-        await page.locator("#watchlist-bulk-group").selectOption("测试分组");
         const selections = page.locator("#watchlist-list [data-watchlist-select-symbol]");
         const selectAll = page.locator("#watchlist-select-visible");
         await selections.nth(0).check();
+        // V4 批量条只在有勾选后出现，先选择再设置目标分组。
+        await page.locator("#watchlist-bulk-group").waitFor({ state: "visible" });
+        await page.locator("#watchlist-bulk-group").selectOption("测试分组");
         assert.equal(await selectAll.isChecked(), false);
         assert.equal(await selectAll.evaluate(element => element.indeterminate), true, "partial row selection must set select-all indeterminate");
         await selections.nth(1).check();
@@ -1686,6 +1710,9 @@ try {
         assert.equal(await selectAll.evaluate(element => element.indeterminate), false);
         await page.locator("#watchlist-group-filter").selectOption("测试分组");
         assert.equal(await selections.count(), 2, "group filter must restrict the visible selection scope");
+        // 批量条在无勾选时隐藏；先勾选一条让全选控件出现，再验证全选只作用于当前筛选结果。
+        await selections.nth(0).check();
+        await page.locator("#watchlist-bulk-group").waitFor({ state: "visible" });
         await selectAll.check();
         assert.deepEqual(await selections.evaluateAll(nodes => nodes.map(node => node.checked)), [true, true], "select-all must select only currently filtered rows");
         await page.locator("#watchlist-group-filter").selectOption("all");
@@ -1927,7 +1954,7 @@ try {
           assert.equal(await page.locator("#settings-watchlist-sort").inputValue(), "name", "imported preferences must update settings controls");
           await clickNav(page, '.nav-link[data-view="watchlist"]');
           await page.waitForFunction(() => [...document.querySelectorAll("#watchlist-list .watchlist-name")].some(node => node.textContent === "导入名称"));
-          await clickNav(page, '.nav-link[data-view="tasks"]');
+          await clickWorkspace(page, viewNavigation.find(entry => entry.name === "tasks"));
           await page.waitForTimeout(100);
           const importedTaskListText = await page.locator("#recent-runs-list").textContent();
           const importedTaskStorage = await page.evaluate((key) => localStorage.getItem(key), keys.tasks);
@@ -2080,30 +2107,36 @@ try {
       assert.equal(reducedMotion.researchNavigation, "none",
         "research navigation transitions must be disabled for reduced-motion users: " + JSON.stringify(reducedMotion));
 
-      const navigateByHash = async view => {
-        await page.evaluate(value => { window.location.hash = "#" + value; }, view);
-        await page.waitForFunction(value =>
-          window.location.hash === "#" + value && document.querySelector("#" + value + "-view")?.hidden === false, view);
+      const navigateByRoute = async (route, viewId, panelId) => {
+        await page.evaluate(value => { window.location.hash = value; }, route);
+        await page.waitForFunction(({ route, viewId, panelId }) =>
+          window.location.hash === route &&
+          document.querySelector("#" + viewId)?.hidden === false &&
+          (!panelId || document.querySelector("#" + panelId)?.hidden === false), { route, viewId, panelId });
       };
-      for (const view of ["stocks", "research", "tasks"]) await navigateByHash(view);
+      await navigateByRoute("#stocks", "stocks-view");
+      await navigateByRoute("#quant", "quant-view");
+      await navigateByRoute("#research/run", "research-view", "research-panel-run");
       await page.evaluate(() => window.history.back());
-      await page.waitForFunction(() => window.location.hash === "#research" && document.querySelector("#research-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#quant" && document.querySelector("#quant-view")?.hidden === false);
       await page.evaluate(() => window.history.back());
       await page.waitForFunction(() => window.location.hash === "#stocks" && document.querySelector("#stocks-view")?.hidden === false);
       await page.evaluate(() => window.history.forward());
-      await page.waitForFunction(() => window.location.hash === "#research" && document.querySelector("#research-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#quant" && document.querySelector("#quant-view")?.hidden === false);
       await page.evaluate(() => window.history.forward());
-      await page.waitForFunction(() => window.location.hash === "#tasks" && document.querySelector("#tasks-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#research/run" &&
+        document.querySelector("#research-view")?.hidden === false &&
+        document.querySelector("#research-panel-run")?.hidden === false);
       assert.equal(await page.locator(".view:not([hidden])").count(), 1,
         "history back/forward must keep exactly one workspace visible");
-      assert.equal(await page.locator('.nav-link[data-view="tasks"]').getAttribute("aria-current"), "page",
+      assert.equal(await page.locator('.nav-link[data-view="research"]').getAttribute("aria-current"), "page",
         "history forward must restore the active navigation state");
     }
 
     if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") {
       await menu.click();
     }
-    await clickNav(page, '[data-view="tasks"]');
+    await clickWorkspace(page, viewNavigation.find(entry => entry.name === "tasks"));
     await page.locator("#tasks-view").waitFor({ state: "visible" });
 
     const flow = await page.locator("#run-flow-dialog").evaluate((dialog) => {
@@ -2222,7 +2255,7 @@ try {
   assert.equal(blockedWatchlistState.scope, "本地自选不可读取");
 
   // Recent task history must show its own unavailable state and must not claim that a clear operation succeeded.
-  await clickNav(blockedStoragePage, '.nav-link[data-view="tasks"]');
+  await clickWorkspace(blockedStoragePage, viewNavigation.find(entry => entry.name === "tasks"));
   await blockedStoragePage.locator("#tasks-view").waitFor({ state: "visible" });
   await blockedStoragePage.waitForFunction(
     () => document.querySelector("#recent-runs-count")?.textContent.trim() === "不可用 / 10" &&
@@ -2345,7 +2378,7 @@ try {
   assert.deepEqual(quotaErrors, [], "quota failures must be handled without unhandled browser errors");
 
   // Recent-task removal and clearing must also verify the write, because the storage module returns a best-effort array.
-  await clickNav(quotaPage, '.nav-link[data-view="tasks"]');
+  await clickWorkspace(quotaPage, viewNavigation.find(entry => entry.name === "tasks"));
   await quotaPage.locator("#tasks-view").waitFor({ state: "visible" });
   await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').waitFor({ state: "visible" });
   await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').click();
