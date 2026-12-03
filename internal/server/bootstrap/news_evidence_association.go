@@ -69,15 +69,11 @@ func (adapter newsEvidenceStageOutputReaderAdapter) ReadEvidenceOutput(
 	return newscontract.EvidenceOutputResource{Content: append([]byte(nil), resource.Content...)}, nil
 }
 
-type evidenceReadUseCase interface {
-	Execute(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
-}
-
 // researchflowNewsEvidenceReader proves the Run↔Evidence link before delegating
 // to News's existing PIT and current-policy authorization path.
 type researchflowNewsEvidenceReader struct {
 	verifier newscontract.RunEvidenceAssociationVerifier
-	read     evidenceReadUseCase
+	read     newscontract.EvidenceReader
 }
 
 func (reader *researchflowNewsEvidenceReader) Read(
