@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -19,9 +19,9 @@ type newsEvidenceRunStageReaderAdapter struct {
 func (adapter newsEvidenceRunStageReaderAdapter) GetRunEvidenceStages(
 	ctx context.Context,
 	runRef string,
-) ([]newsapp.RunEvidenceStage, error) {
+) ([]newscontract.RunEvidenceStage, error) {
 	if adapter.runs == nil || ctx == nil || runRef == "" {
-		return nil, newsapp.ErrEvidenceAssociationUnavailable
+		return nil, newscontract.ErrEvidenceAssociationUnavailable
 	}
 	aggregate, err := adapter.runs.GetRun(ctx, runRef)
 	if err != nil {
@@ -30,9 +30,9 @@ func (adapter newsEvidenceRunStageReaderAdapter) GetRunEvidenceStages(
 	if aggregate.Run.RunRef != runRef {
 		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
-	stages := make([]newsapp.RunEvidenceStage, 0, len(aggregate.Stages))
+	stages := make([]newscontract.RunEvidenceStage, 0, len(aggregate.Stages))
 	for _, stage := range aggregate.Stages {
-		stages = append(stages, newsapp.RunEvidenceStage{
+		stages = append(stages, newscontract.RunEvidenceStage{
 			RunRef: stage.RunRef, Ref: stage.StageRef, Code: stage.StageCode, Status: stage.Status,
 			OutputRef:         cloneNewsAssociationRef(stage.OutputRef),
 			QualitySummaryRef: cloneNewsAssociationRef(stage.QualitySummaryRef),
@@ -48,10 +48,10 @@ type newsEvidenceStageOutputReaderAdapter struct {
 func (adapter newsEvidenceStageOutputReaderAdapter) ReadEvidenceOutput(
 	ctx context.Context,
 	runRef string,
-	expectation newsapp.EvidenceOutputExpectation,
-) (newsapp.EvidenceOutputResource, error) {
+	expectation newscontract.EvidenceOutputExpectation,
+) (newscontract.EvidenceOutputResource, error) {
 	if adapter.reader == nil {
-		return newsapp.EvidenceOutputResource{}, newsapp.ErrEvidenceAssociationUnavailable
+		return newscontract.EvidenceOutputResource{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
 	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
@@ -64,38 +64,38 @@ func (adapter newsEvidenceStageOutputReaderAdapter) ReadEvidenceOutput(
 		QualitySummaryValidator:   expectation.QualitySummaryValidator,
 	})
 	if err != nil {
-		return newsapp.EvidenceOutputResource{}, err
+		return newscontract.EvidenceOutputResource{}, err
 	}
-	return newsapp.EvidenceOutputResource{Content: append([]byte(nil), resource.Content...)}, nil
+	return newscontract.EvidenceOutputResource{Content: append([]byte(nil), resource.Content...)}, nil
 }
 
 type evidenceReadUseCase interface {
-	Execute(ctx context.Context, request newsapp.GetEvidenceRequest) (newsapp.ResearchEvidenceRecord, error)
+	Execute(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
 }
 
 // researchflowNewsEvidenceReader proves the Run↔Evidence link before delegating
 // to News's existing PIT and current-policy authorization path.
 type researchflowNewsEvidenceReader struct {
-	verifier newsapp.RunEvidenceAssociationVerifier
+	verifier newscontract.RunEvidenceAssociationVerifier
 	read     evidenceReadUseCase
 }
 
 func (reader *researchflowNewsEvidenceReader) Read(
 	ctx context.Context,
 	runRef string,
-	request newsapp.GetEvidenceRequest,
-) (newsapp.ResearchEvidenceRecord, error) {
+	request newscontract.GetEvidenceRequest,
+) (newscontract.ResearchEvidenceRecord, error) {
 	if reader == nil || reader.verifier == nil || reader.read == nil || ctx == nil {
-		return newsapp.ResearchEvidenceRecord{}, newsapp.ErrEvidenceAssociationUnavailable
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
 	if err := reader.verifier.VerifyEvidenceAssociation(ctx, runRef, request); err != nil {
-		return newsapp.ResearchEvidenceRecord{}, err
+		return newscontract.ResearchEvidenceRecord{}, err
 	}
 	return reader.read.Execute(ctx, request)
 }
 
-var _ newsapp.RunEvidenceStageReader = newsEvidenceRunStageReaderAdapter{}
-var _ newsapp.EvidenceOutputReader = newsEvidenceStageOutputReaderAdapter{}
+var _ newscontract.RunEvidenceStageReader = newsEvidenceRunStageReaderAdapter{}
+var _ newscontract.EvidenceOutputReader = newsEvidenceStageOutputReaderAdapter{}
 
 func cloneNewsAssociationRef(value *string) *string {
 	if value == nil {
