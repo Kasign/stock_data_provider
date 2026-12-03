@@ -32,7 +32,7 @@ func testConfig() config.Config {
 
 func testDependencies() Dependencies {
 	return Dependencies{
-		Cache:  cache.NewDisabled(),
+		cache:  cache.NewDisabled(),
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
@@ -128,7 +128,7 @@ func TestNewRejectsTypedNilCacheWhenRedisIsConfigured(t *testing.T) {
 	cfg.RedisAddr = "redis:6379"
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
-	deps.Cache = cacheDependency
+	deps.cache = cacheDependency
 	if _, err := new(cfg, deps); err == nil {
 		t.Fatal("new() must reject a typed nil Cache when Redis is configured")
 	}
@@ -138,7 +138,7 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 	cfg := testConfig()
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
-	deps.Cache = cacheDependency
+	deps.cache = cacheDependency
 	module, err := new(cfg, deps)
 	if err != nil {
 		t.Fatalf("new() should replace a typed nil optional Cache with disabled cache: %v", err)

@@ -1537,3 +1537,11 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - Research Outbox 对 Server Relay 暴露 `NotificationEventEnvelope` 与 `OutboxDispatchPort`；NewOutboxService 不再返回 `*application.OutboxService`。Server Relay 及其单测改为使用 Research Bootstrap DTO，生产 Relay 不再 import `research/application`。
 - 相关代码提交：`3e0e4cfd39aedea99169c7ac62e7ace981b8cceb`、`e543883dc41dadf97c1f249a8b6cb276f63c4881`。Research Relay 的端到端集成测试仍允许在测试代码中直接构造 Application Service；这不构成生产 Server 依赖。
 - AUDIT-006 仍需继续检查其他 Server 生产文件的模块内部依赖、公开错误映射和授权边界；未运行 Go test/Vet/Race/CI，Integration CI 门禁继续暂缓。
+
+
+### 2026-12-03 AUDIT-006：Data Bootstrap 公开依赖类型收敛（基线 e3f851164cf5b95bc140a4adca946c697d8b269d）
+
+- Data Bootstrap 的 `Module.Application()` 现在返回 Data Contract 的 `MarketDataReader` 名称，不再在公开签名中暴露 `marketdata/app`。
+- Data Bootstrap 的 `NewWithResources` 使用 `marketdatacontract.Config`；公开 egress binder 使用 `marketdatacontract.HTTPDoer` / `DialContextFunc`；Store/Cache 由 Bootstrap 内部构造和持有，Dependencies 的 Store/Cache 字段已私有化。
+- Data Bootstrap 单测同步迁移私有 Cache 字段。Server 的 MarketData Composition 仍只设置 Root-owned Logger 与 Egress binder，不依赖 Store/Cache 内部字段。
+- 相关代码提交：`e3f851164cf5b95bc140a4adca946c697d8b269d`。当前仍未运行测试；需要在统一架构收尾阶段执行定向 Go Test、Vet、Race 与 CI。
