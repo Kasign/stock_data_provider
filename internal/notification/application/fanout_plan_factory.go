@@ -44,9 +44,9 @@ type FanoutTemplateVersionSelector interface {
 // ProductionFanoutPlanFactory builds a deterministic immutable DeliveryPlan from
 // the resolved Notification channel and template configuration.
 type ProductionFanoutPlanFactory struct {
-	filters    SubscriptionFilterMatcher
-	channels   FanoutChannelConfigSelector
-	templates  FanoutTemplateVersionSelector
+	filters   SubscriptionFilterMatcher
+	channels  FanoutChannelConfigSelector
+	templates FanoutTemplateVersionSelector
 }
 
 func NewProductionFanoutPlanFactory(

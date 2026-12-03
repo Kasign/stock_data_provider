@@ -148,5 +148,3 @@ func TestChannelSendResultRetryAfterRequiresVerifiedCapabilityAndUTC(t *testing.
 		t.Fatal("unverified Retry-After must be rejected")
 	}
 }
-
-

@@ -1,8 +1,8 @@
 package bootstrap
 
 import (
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"database/sql"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"testing"
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"

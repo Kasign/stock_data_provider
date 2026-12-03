@@ -22,4 +22,3 @@ type ChannelAdapter interface {
 type ChannelResolver interface {
 	Resolve(ctx context.Context, channelRef string, configVersion int64) (ChannelAdapter, error)
 }
-

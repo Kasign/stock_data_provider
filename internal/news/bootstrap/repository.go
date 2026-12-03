@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"errors"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 )
 
 type repositoryPorts interface {

@@ -42,7 +42,7 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil || duplicate || created.DeliveryID != plan.DeliveryID {
 		t.Fatalf("first create: duplicate=%v plan=%+v err=%v", duplicate, created, err)
 	}
-		replayed, duplicate, err := repository.CreateOrGet(ctx, plan)
+	replayed, duplicate, err := repository.CreateOrGet(ctx, plan)
 	if err != nil || !duplicate || replayed.DeliveryID != plan.DeliveryID {
 		t.Fatalf("same plan replay must return the persisted immutable snapshot: duplicate=%v plan=%+v err=%v", duplicate, replayed, err)
 	}
@@ -77,7 +77,7 @@ func integrationDeliveryPlan() domain.DeliveryPlan {
 		SubscriptionID: "subscription-" + suffix, SubscriptionVersion: 1,
 		ChannelRef: "channel-" + suffix, ChannelConfigVersion: 1,
 		TemplateID: "template-" + suffix, TemplateVersion: 1,
-		PayloadFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		PayloadFingerprint:     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		DeliveryID:             "delivery-" + suffix,
 		DeliveryIdempotencyKey: "idempotency-" + suffix,
 	}

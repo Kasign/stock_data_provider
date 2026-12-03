@@ -29,15 +29,15 @@ type DeliveryPlan struct {
 }
 
 type deliveryPlanFingerprintInput struct {
-	SourceModule        string `json:"source_module"`
-	EventID             string `json:"event_id"`
-	SubscriptionID      string `json:"subscription_id"`
-	SubscriptionVersion int64  `json:"subscription_version"`
-	ChannelRef          string `json:"channel_ref"`
-	ChannelConfigVersion  int64  `json:"channel_config_version"`
-	TemplateID          string `json:"template_id"`
-	TemplateVersion     int64  `json:"template_version"`
-	PayloadFingerprint  string `json:"payload_fingerprint"`
+	SourceModule         string `json:"source_module"`
+	EventID              string `json:"event_id"`
+	SubscriptionID       string `json:"subscription_id"`
+	SubscriptionVersion  int64  `json:"subscription_version"`
+	ChannelRef           string `json:"channel_ref"`
+	ChannelConfigVersion int64  `json:"channel_config_version"`
+	TemplateID           string `json:"template_id"`
+	TemplateVersion      int64  `json:"template_version"`
+	PayloadFingerprint   string `json:"payload_fingerprint"`
 }
 
 func (p DeliveryPlan) Validate() error {

@@ -88,7 +88,7 @@ func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 		ChannelRef: "channel-failure", ChannelConfigVersion: 1,
 		TemplateID: "template-failure", TemplateVersion: 1,
 		PayloadFingerprint: strings.Repeat("a", 64),
-		DeliveryID: "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
+		DeliveryID:         "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
 	}
 	plan.PlanFingerprint, err = plan.CalculateFingerprint()
 	if err != nil {

@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"errors"
 
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 )
@@ -34,7 +34,6 @@ func FeedSourceDiagnostics(
 	}
 	return checks, nil
 }
-
 
 // StorageChecks keeps News storage diagnostics behind the News Bootstrap boundary.
 // Unsupported probes fail closed using the same diagnostics as an unavailable probe.

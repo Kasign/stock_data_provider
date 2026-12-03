@@ -12,7 +12,7 @@ import (
 
 var (
 	errResearchflowResultReadUnavailable = errors.New("Server Researchflow result read is unavailable")
-	errResearchflowResultTypeNotExposed = errors.New("Server Researchflow result type is not exposed")
+	errResearchflowResultTypeNotExposed  = errors.New("Server Researchflow result type is not exposed")
 )
 
 type quantResultsForRunUseCase interface {

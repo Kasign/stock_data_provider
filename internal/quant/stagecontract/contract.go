@@ -5,16 +5,16 @@ package stagecontract
 import quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 
 const (
-	SMA20StageCode     = quantstage.SMA20StageCode
-	SMA20OutputType    = quantstage.SMA20OutputType
-	SMA20SchemaVersion = quantstage.SMA20SchemaVersion
+	SMA20StageCode      = quantstage.SMA20StageCode
+	SMA20OutputType     = quantstage.SMA20OutputType
+	SMA20SchemaVersion  = quantstage.SMA20SchemaVersion
 	FactorStageCode     = quantstage.FactorStageCode
 	FactorOutputType    = quantstage.FactorOutputType
 	FactorSchemaVersion = quantstage.FactorSchemaVersion
-	TrendStageCode     = quantstage.TrendStageCode
-	TrendOutputType    = quantstage.TrendOutputType
-	TrendSchemaVersion = quantstage.TrendSchemaVersion
-	RiskStageCode     = quantstage.RiskStageCode
-	RiskOutputType    = quantstage.RiskOutputType
-	RiskSchemaVersion = quantstage.RiskSchemaVersion
+	TrendStageCode      = quantstage.TrendStageCode
+	TrendOutputType     = quantstage.TrendOutputType
+	TrendSchemaVersion  = quantstage.TrendSchemaVersion
+	RiskStageCode       = quantstage.RiskStageCode
+	RiskOutputType      = quantstage.RiskOutputType
+	RiskSchemaVersion   = quantstage.RiskSchemaVersion
 )

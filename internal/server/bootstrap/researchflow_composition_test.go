@@ -1,10 +1,10 @@
 package bootstrap
 
 import (
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"context"
 	"database/sql"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"testing"
 	"time"
 

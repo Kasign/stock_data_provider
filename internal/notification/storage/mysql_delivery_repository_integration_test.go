@@ -53,7 +53,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
 		PayloadFingerprint: plan.PayloadFingerprint,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
+		PlanFingerprint:    plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
 	}
@@ -274,7 +274,7 @@ func TestNotificationMariaDBDeliveryRetryClaimClearsScheduleIntegration(t *testi
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
 		PayloadFingerprint: plan.PayloadFingerprint,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
+		PlanFingerprint:    plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
 	}

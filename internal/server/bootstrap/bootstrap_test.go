@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"context"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"io/fs"
 	"os"
 	"reflect"

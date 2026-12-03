@@ -512,7 +512,6 @@ func TestGetEvidenceReturnsOnlyVerifiedSecondPrecisionAvailableAt(t *testing.T) 
 	}
 }
 
-
 func TestEvidenceAuthorizationUnavailableUsesStableContractSentinel(t *testing.T) {
 	if ErrEvidenceAuthorizationUnavailable != evidence.ErrEvidenceAuthorizationUnavailable {
 		t.Fatal("Application authorization error must preserve the stable News contract sentinel")

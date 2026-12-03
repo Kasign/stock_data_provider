@@ -37,7 +37,6 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 	}
 }
 
-
 type recordingStageOutputAssociationReader struct {
 	runRef      string
 	expectation application.StageOutputExpectation
