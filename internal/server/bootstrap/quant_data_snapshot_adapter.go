@@ -9,7 +9,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantDataSnapshotPort is the narrow Data-owned Snapshot boundary consumed by Quant.

@@ -8,7 +8,6 @@ import (
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantOrderBookFactsPort 是 Data 侧盘口事实快照的窄边界。

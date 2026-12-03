@@ -8,7 +8,6 @@ import (
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantTradingFactsPort 是 Data 侧交易事实快照的窄边界。
