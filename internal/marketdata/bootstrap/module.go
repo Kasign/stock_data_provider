@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/application"
-	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"example.com/stock-analysis-flow/internal/marketdata/httpapi"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	"example.com/stock-analysis-flow/internal/marketdata/repository"

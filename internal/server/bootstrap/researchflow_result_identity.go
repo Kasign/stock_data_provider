@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-
 )
 
 var errResearchflowWorkerPrincipalUnavailable = errors.New("Researchflow Worker identity is unavailable")
