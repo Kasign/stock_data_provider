@@ -14,16 +14,14 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
-// ReceiveResult is the stable Notification-owned result of accepting an event.
-type ReceiveResult struct {
-	EventID    string
-	AcceptedAt time.Time
-	Duplicate  bool
+// Clock is the minimal time source required by Notification's receive path.
+type Clock interface {
+	Now() time.Time
 }
 
 // EventReceiver is the minimal receive capability exposed to Root Server.
 type EventReceiver interface {
-	Receive(context.Context, []byte) (ReceiveResult, error)
+	Receive(context.Context, []byte) error
 }
 
 type eventReceiver struct {
@@ -32,15 +30,12 @@ type eventReceiver struct {
 	}
 }
 
-func (r eventReceiver) Receive(ctx context.Context, raw []byte) (ReceiveResult, error) {
+func (r eventReceiver) Receive(ctx context.Context, raw []byte) error {
 	if r.next == nil {
-		return ReceiveResult{}, errors.New("Notification EventReceiver is unavailable")
+		return errors.New("Notification EventReceiver is unavailable")
 	}
-	result, err := r.next.Receive(ctx, raw)
-	if err != nil {
-		return ReceiveResult{}, err
-	}
-	return ReceiveResult{EventID: result.EventID, AcceptedAt: result.AcceptedAt, Duplicate: result.Duplicate}, nil
+	_, err := r.next.Receive(ctx, raw)
+	return err
 }
 
 // NewEventReceiver assembles Notification's schema validation and transactional Inbox acceptance path.
@@ -50,7 +45,7 @@ func NewEventReceiver(
 	schemaFS fs.FS,
 	limits schema.ResourceLimits,
 	payloadSchemas []eventcontract.PayloadSchema,
-	clock application.Clock,
+	clock Clock,
 ) (EventReceiver, error) {
 	if db == nil {
 		return nil, errors.New("Notification EventReceiver requires the shared SQL database")
