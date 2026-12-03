@@ -12,7 +12,8 @@
 
 ## 当前执行状态（2026-12-03）
 
-- 当前分支：`repair_all`；代码复核基线：`1b9a528c3166e22d69a4ee68d5c26cbbd8622252`。
+- 当前分支：`repair_all`；本轮代码复核基线：`06b77d5ad8de8f97475b6c9f6dcfa04be3e17b3d`。
+- AUDIT-006：Server 55 个生产文件、65 个测试文件的 import 清单已全部扫描；生产跨模块依赖边界通过，测试内部包引用已分类但尚未逐项关闭。详见跨模块问题台账最新续记。
 - 唯一主线：全模块职责与契约边界治理，确保模块自包含，Server 只承担组合根职责。
 - 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
 - 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份链和 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 结果读取错误归属已修复：未装配使用 Server 本地 unavailable 错误（HTTP 503），公开白名单拒绝使用 Server 本地 not-exposed 错误（HTTP 500），已补充定点测试但尚未执行；Server 测试已改用 Researchflow Bootstrap DTO 与 News Contract 配置入口；Quant Result/Factor 仅保留真实强类型 Payload 测试 Fixture，待最终确认；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
@@ -59,7 +60,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（News Repository 不透明句柄已完成但跨仓消费者矩阵待补证；AUDIT-002 Bootstrap 导出 API 全量矩阵待完成；AUDIT-003/007 StageContract 目标消费者矩阵已完成并收窄公开面；ARCH-004 Quant Result Association 代码复审通过、真实 MariaDB Run/PIT 验收待做；AUDIT-006 Server 全部 120 个 Go 文件生产依赖扫描通过、测试引用待复核；Go test/Vet/Race/CI 未运行，Integration CI 门禁暂缓；完整生产研究闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（News Repository 不透明句柄已完成但跨仓消费者矩阵待补证；AUDIT-002 Bootstrap 导出 API 全量矩阵待完成；AUDIT-003/007 StageContract 目标消费者矩阵已完成并收窄公开面；ARCH-004 Quant Result Association 代码复审通过、真实 MariaDB Run/PIT 验收待做；AUDIT-006 Server 全部 55 个生产文件依赖扫描通过，65 个测试文件 import 清单已扫描并分类，少量测试边界候选项待必要性复核；Go test/Vet/Race/CI 未运行，Integration CI 门禁暂缓；完整生产研究闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
