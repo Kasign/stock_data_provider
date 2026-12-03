@@ -5,6 +5,7 @@ import (
 
 	"errors"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -49,14 +50,14 @@ func extractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error)
 // NewRunEvidenceAssociationVerifier builds the News-owned Run↔Evidence verifier.
 // Researchflow-specific persistence adapters are supplied by the Root through News Application ports.
 func NewRunEvidenceAssociationVerifier(
-	runs newsapp.RunEvidenceStageReader,
-	outputs newsapp.EvidenceOutputReader,
-) (newsapp.RunEvidenceAssociationVerifier, error) {
+	runs newscontract.RunEvidenceStageReader,
+	outputs newscontract.EvidenceOutputReader,
+) (newscontract.RunEvidenceAssociationVerifier, error) {
 	entries := evidenceAssociationOutputEntries()
-	contracts := make([]newsapp.EvidenceAssociationOutputContract, 0, len(entries))
+	contracts := make([]newscontract.EvidenceAssociationOutputContract, 0, len(entries))
 	for _, entry := range entries {
 		entry := entry
-		contracts = append(contracts, newsapp.EvidenceAssociationOutputContract{
+		contracts = append(contracts, newscontract.EvidenceAssociationOutputContract{
 			StageCode: entry.StageCode, OutputType: entry.OutputType,
 			SchemaVersion: entry.SchemaVersion, PayloadSchemaRef: entry.PayloadSchemaRef,
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
