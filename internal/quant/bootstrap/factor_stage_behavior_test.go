@@ -150,7 +150,7 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 }
 
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
-	policy := stageport.ResourcePolicySnapshot{
+	policy := resourcepolicy.Snapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("c", 64),
 		AllowedProviderCodes: []string{"baostock"},
