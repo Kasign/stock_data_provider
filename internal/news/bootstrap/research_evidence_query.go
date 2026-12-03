@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
@@ -13,10 +14,10 @@ import (
 // snapshot-paginated Evidence query facades. Cursor signing keys remain
 // Platform Secrets; the Root supplies the already shared News Repository.
 func NewResearchEvidenceQuery(
-	repository Repository,
+	repository newscontract.Repository,
 	activeKeyID string,
 	keyRing map[string]platformconfig.Secret,
-) (*newsapp.EvidenceQueryFacade, error) {
+) (newscontract.ResearchEvidenceQuery, error) {
 	if repository == nil {
 		return nil, errors.New("News Evidence query requires the News Repository")
 	}
