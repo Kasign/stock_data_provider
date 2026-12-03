@@ -120,7 +120,7 @@ func (r *MySQLSubscriptionRepository) Create(ctx context.Context, subscription d
 		subscription_id, version, revision_id, owner_ref, status, event_type, filter_schema_version,
 		filters, channel_ref, template_id,
 		created_at, updated_at, effective_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		subscription.SubscriptionID, subscription.Version, revision, subscription.OwnerRef,
 		string(subscription.Status), subscription.EventType, subscription.FilterSchemaVersion,
 		nullableJSON(subscription.Filters), subscription.ChannelRef, subscription.TemplateID, subscription.CreatedAt.UTC(),
