@@ -66,7 +66,7 @@ func (fakeApplicationEventReceiver) Receive(context.Context, []byte) (applicatio
 	return application.ReceiveEventResult{EventID: "event_001", AcceptedAt: time.Date(2026, 12, 3, 1, 2, 3, 0, time.UTC), Duplicate: true}, nil
 }
 
-func TestEventReceiverReturnsBootstrapOwnedResult(t *testing.T) {
+func TestEventReceiverDoesNotExposeApplicationResult(t *testing.T) {
 	var receiver EventReceiver = eventReceiver{next: fakeApplicationEventReceiver{}}
 	if err := receiver.Receive(context.Background(), []byte("{}")); err != nil {
 		t.Fatal(err)
