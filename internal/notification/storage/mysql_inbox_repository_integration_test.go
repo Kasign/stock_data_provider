@@ -59,6 +59,14 @@ func TestNotificationMariaDBInboxRepositoryIntegration(t *testing.T) {
 	if err != nil || duplicate || first.Event.EventID != event.EventID {
 		t.Fatalf("first accept: record=%+v duplicate=%v err=%v", first, duplicate, err)
 	}
+	loadedEvent, found, err := repository.GetEvent(ctx, event.SourceModule, event.EventID)
+	if err != nil || !found || loadedEvent.EventID != event.EventID ||
+		loadedEvent.PayloadFingerprint != event.PayloadFingerprint || string(loadedEvent.Payload) != string(event.Payload) {
+		t.Fatalf("read accepted Inbox event: found=%v event=%+v err=%v", found, loadedEvent, err)
+	}
+	if _, found, err := repository.GetEvent(ctx, event.SourceModule, event.EventID+"-missing"); err != nil || found {
+		t.Fatalf("missing Inbox event must return found=false: found=%v err=%v", found, err)
+	}
 	replayed, duplicate, err := repository.Accept(ctx, event, receivedAt.Add(time.Second))
 	if err != nil || !duplicate || !replayed.ReceivedAt.Equal(receivedAt) {
 		t.Fatalf("same event replay must return original record: record=%+v duplicate=%v err=%v", replayed, duplicate, err)

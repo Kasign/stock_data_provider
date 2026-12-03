@@ -26,6 +26,7 @@ type MySQLInboxRepository struct {
 }
 
 var _ application.InboxRepository = (*MySQLInboxRepository)(nil)
+var _ application.DeliveryEventReader = (*MySQLInboxRepository)(nil)
 
 // NewMySQLInboxRepository 必须注入事务内 Fanout 写入器；不允许降级为仅写 Inbox。
 func NewMySQLInboxRepository(db *sql.DB, fanoutWriter InboxFanoutWriter) (*MySQLInboxRepository, error) {
@@ -128,6 +129,44 @@ func (r *MySQLInboxRepository) findByEitherIdentity(
 	}
 	if found == nil {
 		return domain.InboxRecord{}, false, nil
+	}
+	return *found, true, nil
+}
+
+// GetEvent returns the immutable event accepted into Inbox. Payload JSON and fingerprint
+// are revalidated by scanInboxRecord before the event is handed to Delivery execution.
+func (r *MySQLInboxRepository) GetEvent(
+	ctx context.Context,
+	sourceModule string,
+	eventID string,
+) (domain.EventEnvelope, bool, error) {
+	if r == nil || r.db == nil || ctx == nil || sourceModule == "" || eventID == "" {
+		return domain.EventEnvelope{}, false, errors.New("notification storage: invalid inbox event read")
+	}
+	rows, err := r.db.QueryContext(ctx, inboxSelect+`
+		WHERE source_module = ? AND event_id = ?`, sourceModule, eventID)
+	if err != nil {
+		return domain.EventEnvelope{}, false, fmt.Errorf("notification storage: read inbox event: %w", err)
+	}
+	defer rows.Close()
+
+	var found *domain.EventEnvelope
+	for rows.Next() {
+		record, scanErr := scanInboxRecord(rows)
+		if scanErr != nil {
+			return domain.EventEnvelope{}, false, scanErr
+		}
+		if found != nil {
+			return domain.EventEnvelope{}, false, errors.New("notification storage: duplicate Inbox event identity")
+		}
+		event := cloneInboxEvent(record.Event)
+		found = &event
+	}
+	if err := rows.Err(); err != nil {
+		return domain.EventEnvelope{}, false, fmt.Errorf("notification storage: iterate Inbox event: %w", err)
+	}
+	if found == nil {
+		return domain.EventEnvelope{}, false, nil
 	}
 	return *found, true, nil
 }
