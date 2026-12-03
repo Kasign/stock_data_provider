@@ -52,7 +52,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
+		PayloadFingerprint: plan.PayloadFingerprint,
 		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
@@ -62,7 +62,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE notification_delivery_plans
-		SET plan_json = JSON_SET(plan_json, '$.recipient_ref', 'tampered-recipient')
+		SET plan_json = JSON_SET(plan_json, '$.payload_fingerprint', 'tampered-fingerprint')
 		WHERE delivery_id = ?`, plan.DeliveryID); err != nil {
 		t.Fatalf("corrupt persisted plan snapshot fixture: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		t.Fatalf("create delivery after restoring valid plan: %v", err)
 	}
 	mismatchedPlan := delivery
-	mismatchedPlan.RecipientRef = "recipient-mismatch"
+	mismatchedPlan.PayloadFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if err := repository.Create(ctx, mismatchedPlan); err == nil {
 		t.Fatal("delivery snapshot must match its immutable persisted plan")
 	}
@@ -182,7 +182,6 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		name   string
 		mutate func(*domain.DeliveryRecord)
 	}{
-		{"recipient", func(value *domain.DeliveryRecord) { value.RecipientRef = "recipient-tampered" }},
 		{"channel", func(value *domain.DeliveryRecord) { value.ChannelRef = "channel-tampered" }},
 		{"template version", func(value *domain.DeliveryRecord) { value.TemplateVersion++ }},
 		{"payload fingerprint", func(value *domain.DeliveryRecord) { value.PayloadFingerprint = fmt.Sprintf("%064x", 1) }},
@@ -274,7 +273,7 @@ func TestNotificationMariaDBDeliveryRetryClaimClearsScheduleIntegration(t *testi
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
+		PayloadFingerprint: plan.PayloadFingerprint,
 		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
