@@ -14,7 +14,7 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -125,7 +125,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	defer httpClient.CloseIdleConnections()
 
 	shared := &serverresources.Resources{DB: db, HTTPClient: httpClient}
-	newsRepository, err := newsstorage.NewMySQLRepository(db)
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
 		t.Fatalf("创建 News Repository 失败: %v", err)
 	}
