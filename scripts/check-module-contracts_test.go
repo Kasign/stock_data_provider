@@ -1,0 +1,77 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeFixture(t *testing.T, root, name, content string) {
+	t.Helper()
+	path := filepath.Join(root, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExportedBootstrapFunctionRequiresCrossModuleConsumer(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/news/bootstrap/api.go", "package bootstrap\nfunc BuildPrivateTemplate() {}\n")
+	writeFixture(t, root, "internal/server/bootstrap/use.go",
+		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc Compose() { newsbootstrap.BuildPrivateTemplate() }\n")
+	issues, err := findExportedBootstrapFunctionLeaks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("used public API reported as leaked: %v", issues)
+	}
+
+	writeFixture(t, root, "internal/server/bootstrap/use.go",
+		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc Compose() {}\n")
+	issues, err = findExportedBootstrapFunctionLeaks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || !strings.Contains(issues[0], "BuildPrivateTemplate") {
+		t.Fatalf("unconsumed exported API was not reported: %v", issues)
+	}
+}
+
+func TestDuplicateBusinessSchemaOwnerAndContentDrift(t *testing.T) {
+	root := t.TempDir()
+	schema := "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"object\"}"
+	writeFixture(t, root, "internal/news/bootstrap/schema/news-event.schema.json", schema)
+	writeFixture(t, root, "doc/news/schema/news-event.schema.json", schema)
+
+	issues, err := findDuplicateBusinessSchemas(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("same-owner identical documentation/runtime copies reported: %v", issues)
+	}
+
+	writeFixture(t, root, "internal/notification/bootstrap/schema/copied-news-event.schema.json", schema)
+	issues, err = findDuplicateBusinessSchemas(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || !strings.Contains(issues[0], "多个模块") {
+		t.Fatalf("cross-module schema ownership duplication was not reported: %v", issues)
+	}
+
+	writeFixture(t, root, "internal/notification/bootstrap/schema/copied-news-event.schema.json",
+		"{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"string\"}")
+	issues, err = findDuplicateBusinessSchemas(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || !strings.Contains(issues[0], "多个模块") {
+		t.Fatalf("cross-module schema owner conflict was not retained after content change: %v", issues)
+	}
+}

@@ -122,6 +122,12 @@ if [[ -n "$AGAINST" ]]; then
     "$violations" "$(wc -l < "$AGAINST" | tr -d ' ')"
 fi
 
+contract_guard_args=()
+if [[ "$STRICT" -eq 1 ]]; then
+  contract_guard_args+=(--strict)
+fi
+go run ./scripts/check-module-contracts.go "${contract_guard_args[@]}"
+
 if [[ "$STRICT" -eq 1 && "$violations" -gt 0 ]]; then
   exit 1
 fi
