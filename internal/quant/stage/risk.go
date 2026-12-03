@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // Risk 门禁 Stage 的适配器（执行清单 1.4 / QNT-010）。
@@ -19,27 +20,9 @@ import (
 // price_limit 来自当日全量涨跌停池。Stage 只传授权引用，不读取 Provider。
 var ErrInvalidRiskStageRequest = errors.New("invalid Quant Risk stage request")
 
-type TradingFactsSnapshotCreator interface {
-	CreateTradingFactsSnapshot(
-		ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
-	) (snapshotRef, authorizationRef string, err error)
-}
-
-// OrderBookSnapshotCreator 创建并授权日内盘口事实快照。
-// 盘口没有 trade_date：它以 observed_at / system_as_of 表达日内 PIT 精度。
-type OrderBookSnapshotCreator interface {
-	CreateOrderBookFactsSnapshot(
-		ctx context.Context, symbol string, systemAsOf time.Time, purpose string,
-	) (snapshotRef, authorizationRef string, err error)
-}
-
-// LimitPoolSnapshotCreator 创建并授权当日涨跌停事实快照。
-// 它绑定 trade_date，且只在收盘后才可能给出 none 结论。
-type LimitPoolSnapshotCreator interface {
-	CreateLimitPoolFactsSnapshot(
-		ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
-	) (snapshotRef, authorizationRef string, err error)
-}
+type TradingFactsSnapshotCreator = quantcontract.TradingFactsSnapshotCreator
+type OrderBookSnapshotCreator = quantcontract.OrderBookSnapshotCreator
+type LimitPoolSnapshotCreator = quantcontract.LimitPoolSnapshotCreator
 
 type RiskRequest struct {
 	Symbol     string

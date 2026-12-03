@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 const (
@@ -24,11 +25,10 @@ const (
 	// QuantPurposeCode 与 QuantProviderCode 是 Quant 消费 Data Close Series 的
 	// 通用审计用途码与 Provider 码，SMA 与 Factor Stage 共用同一份取值；
 	// SMA20 专用常量保留为别名，避免既有调用方与契约断言漂移。
-	QuantPurposeCode  = "quant_analysis"
-	QuantProviderCode = "eastmoney"
-
-	SMA20PurposeCode  = QuantPurposeCode
-	SMA20ProviderCode = QuantProviderCode
+	QuantPurposeCode  = quantcontract.QuantPurposeCode
+	QuantProviderCode = quantcontract.QuantProviderCode
+	SMA20PurposeCode  = quantcontract.SMA20PurposeCode
+	SMA20ProviderCode = quantcontract.SMA20ProviderCode
 )
 
 var (
@@ -39,23 +39,9 @@ var (
 var quantSymbolPattern = regexp.MustCompile(`^[0-9]{6}\.(SH|SZ|BJ)$`)
 var sma20DecimalPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
-type SnapshotCreateRequest struct {
-	Symbol               string
-	StartDate            string
-	EndDate              string
-	Limit                int
-	SystemAsOf           time.Time
-	AllowedProviderCodes []string
-}
-
-type SnapshotReferences struct {
-	SnapshotRef      string
-	AuthorizationRef string
-}
-
-type DailyBarsCloseSeriesSnapshotCreator interface {
-	CreateDailyBarsCloseSeriesSnapshot(ctx context.Context, request SnapshotCreateRequest) (SnapshotReferences, error)
-}
+type SnapshotCreateRequest = quantcontract.SnapshotCreateRequest
+type SnapshotReferences = quantcontract.SnapshotReferences
+type DailyBarsCloseSeriesSnapshotCreator = quantcontract.DailyBarsCloseSeriesSnapshotCreator
 
 type SMA20Request struct {
 	Symbol               string
