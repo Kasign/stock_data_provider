@@ -202,7 +202,7 @@ const state = {
   watchlistQuoteSymbols: new Set(),
   watchlistQuoteRequestSymbols: new Set(),
   watchlistQuoteStatus: "idle",
-  watchlistQuoteMessage: "批量行情按需读取，不会在打开自选股时自动请求。",
+  watchlistQuoteMessage: "进入自选股时自动读取行情；可随时手动刷新。",
   watchlistQuoteGeneration: 0,
   watchlistQuoteController: null,
   watchlistImportPreview: null
@@ -1056,7 +1056,7 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();
-    else if (nextView === "watchlist") watchlistRender.renderWatchlist();
+    else if (nextView === "watchlist") { watchlistRender.renderWatchlist(); void watchlistRender.ensureWatchlistQuotes(); }
     else if (nextView === "research") { stockResearch.syncSymbol(); watchlistRender.renderResearchStockList(); }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
@@ -3838,6 +3838,7 @@ function refreshAuthenticatedWorkspace() {
     void dataCenter.refresh();
   } else if (state.view === "watchlist") {
     watchlistRender.renderWatchlist();
+    void watchlistRender.ensureWatchlistQuotes();
   } else if (state.view === "research") {
     stockResearch.syncSymbol();
     watchlistRender.renderResearchStockList();

@@ -2225,6 +2225,19 @@ test("自选股批量行情只请求当前本地清单并在连接变更时清�
   assert.match(html, /id="watchlist-quote-refresh-status"/);
 });
 
+test("进入自选股页自动读取批量行情，且只发一次请求", () => {
+  assert.match(watchlistRenderModule, /function ensureWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuoteStatus !== "idle"\) return;/);
+  assert.match(watchlistRenderModule, /void refreshWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /autoQuotes.*=== "0"/);
+  assert.match(watchlistRenderModule, /ensureWatchlistQuotes,/);
+  assert.match(app, /nextView === "watchlist"\) \{[\s\S]{0,120}?void watchlistRender\.ensureWatchlistQuotes\(\)/);
+  assert.match(app, /state\.view === "watchlist"\) \{[\s\S]{0,120}?void watchlistRender\.ensureWatchlistQuotes\(\)/);
+  assert.doesNotMatch(html, /不会在打开自选股时自动请求/);
+  assert.match(html, /进入自选股时自动读取行情/);
+  assert.doesNotMatch(app, /批量行情按需读取，不会在打开自选股时自动请求/);
+});
+
 
 test("运行流采用全屏双栏工作区，节点和质量诊断可折叠", () => {
   assert.match(html, /class="run-flow-workspace"/);

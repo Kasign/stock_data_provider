@@ -276,6 +276,18 @@ async function refreshWatchlistQuotes() {
   }
 }
 
+function ensureWatchlistQuotes() {
+  // 进入自选股页时自动读取一次批量行情，避免列表只有代码、没有价格。
+  // 已加载/加载中/失败后不重复请求；成员变化、配置变更会把状态重置为 idle 后再自动读取。
+  if (state.watchlistQuoteStatus !== "idle") return;
+  // 测试可用 ?autoQuotes=0 关闭自动读取，保留手动刷新的确定性时序。
+  try { if (new URLSearchParams(globalThis.location?.search || "").get("autoQuotes") === "0") return; } catch {}
+  const watchlistState = safeReadWatchlistState();
+  if (!watchlistState.storageReadable || !watchlistState.storageValid) return;
+  if (!watchlistState.items.length) return;
+  void refreshWatchlistQuotes();
+}
+
 function syncWatchlistQuoteMembership(records) {
   const currentSymbols = new Set((Array.isArray(records) ? records : [])
     .map((item) => normalizeWatchlistQuoteSymbol(item?.symbol)).filter(Boolean));
@@ -432,6 +444,7 @@ function renderWatchlist(records, storageReadable, storageValid) {
     renderWatchlist,
     renderResearchStockList,
     refreshWatchlistQuotes,
+    ensureWatchlistQuotes,
     syncWatchlistQuoteMembership,
     normalizeWatchlistQuoteSymbol,
     invalidateWatchlistQuotes,

@@ -98,7 +98,8 @@ try {
     return route.continue();
   });
 
-  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  // 关闭进入页自动读取，保持本用例按请求序号编排的确定性时序。
+  await page.goto(baseUrl + "?autoQuotes=0", { waitUntil: "domcontentloaded" });
   await page.locator('.nav-link[data-view="watchlist"]').click();
   const refresh = page.locator("#refresh-watchlist-quotes");
   const status = page.locator("#watchlist-quote-refresh-status");

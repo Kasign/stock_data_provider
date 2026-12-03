@@ -1276,7 +1276,7 @@ try {
       await page.waitForTimeout(250);
       assert.equal(marketIndexRequestCount, marketRecoveryCount + 1, "manual market overview retry should not silently duplicate the request");
 
-      // 自选股只在用户主动刷新时调用批量行情接口，不逐只请求。
+      // 自选股进入时自动读取一次批量行情；手动刷新再发一次，始终不逐只请求。
       const watchlistKey = "stock-provider-webui.watchlist.v1";
       const previousWatchlist = await page.evaluate((key) => localStorage.getItem(key), watchlistKey);
       await page.evaluate((key) => localStorage.setItem(key, JSON.stringify([
@@ -1284,6 +1284,12 @@ try {
       ])), watchlistKey);
       await clickNav(page, '.nav-link[data-view="watchlist"]');
       await page.locator("#watchlist-view").waitFor({ state: "visible" });
+      // 等自动读取结束，避免手动刷新的计数断言混入在途请求。
+      await page.waitForFunction(
+        () => /批量行情已返回|批量行情读取失败/.test(document.querySelector("#watchlist-quote-refresh-status")?.textContent || ""),
+        null,
+        { timeout: 10000 }
+      );
       const batchQuotesBefore = batchQuotesRequestCount;
       await page.locator("#refresh-watchlist-quotes").click();
       await page.waitForFunction(
