@@ -84,7 +84,6 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | filters | object/null | 必填字段 / nullable | null 表示无附加过滤；非 null 必须按 filter_schema_version 校验，禁止任意 map |
 | channel_ref | string | 必填 / non-null | 不透明渠道引用；目的地由对应渠道配置的 SecretRef 关联 Platform Secret |
 | template_id | string | 必填 / non-null | 不透明模板 ID |
-| channel_ref | string | 必填 / non-null | 不透明渠道引用 |
 | template_id | string | 必填 / non-null | 不透明模板 ID |
 | created_at / updated_at / effective_at | RFC3339Nano UTC | 必填 / non-null | 创建、更新、当前版本生效时间 |
 
@@ -102,7 +101,6 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | subscription_id / subscription_version | string/integer | 必填 / non-null | 创建 Delivery 时固定 |
 | channel_ref / channel_config_version | string | 必填 / non-null | 创建 Delivery 时固定 |
 | template_id / template_version | string | 必填 / non-null | 创建 Delivery 时固定 |
-| payload_fingerprint / plan_fingerprint | string | 必填 / non-null | 规范化 Payload 与完整投递计划的 SHA-256 指纹 |
 | payload_fingerprint / plan_fingerprint | string | 必填 / non-null | 规范化 Payload 与完整投递计划的 SHA-256 指纹 |
 | delivery_idempotency_key | string | 必填 / non-null | 同一 Delivery 全部 Attempt 稳定不变 |
 | status | enum | 必填 / non-null | Delivery 状态机枚举 |
@@ -143,17 +141,15 @@ Attempt 生命周期边界：
 ## 3. 渠道配置与目的地安全边界
 
 Subscription 只选择 channel_ref，不保存 RecipientScope/RecipientRef，不解析 Owner 身份或独立接收人目录。ChannelConfigSnapshot.SecretRef 指向 Platform Secret；Secret 内容承载具体渠道目的地和凭据（例如 WeCom Webhook URL）。
-- `subscription_owner`：从 Subscription.owner_ref 解析；
 - `preconfigured_target`：从已授权 Channel 配置解析。
 
 不得从模型输出、事件 payload 或任意上游文本解析通知目标；不得建设 RecipientDirectory/RecipientResolver/RecipientTarget。敏感目的地与凭据只存在 Platform Secret，不进入 Notification 数据库、DeliveryPlan 或日志。渠道配置版本变化必须创建新版本，历史 Delivery 继续绑定原 ChannelConfigVersion。
 
 发送前重新校验：
 - Subscription 当前未退订/禁用；
-- Subscription 当前未退订/禁用；
 - Delivery 固定的 ChannelConfigVersion 必须精确解析，不能回退 latest；
 - Channel 当前可用，具体 Adapter 必须在构造/解析阶段通过 Platform Config.Secret 取得所需 Secret；
-- 测试发送的目标是调用方显式指定并通过 allowlist 的目标。
+- 测试发送必须使用显式配置的测试 Channel/Secret，不得由 payload 或模型输出动态指定目标。
 
 `application.DeliveryPreflight` 执行只读发送前复核：重新读取当前 Subscription，缺失/暂停/禁用时返回 skip；按 Delivery 固定的 channel_ref + config_version 解析 Adapter，缺失版本/禁用配置时返回 block；渠道配置与 Secret 的可用性由精确版本 Channel Adapter 在执行阶段验证。依赖故障返回 block 类结果和原始 error，不能伪装成用户退订。该函数不发送、不写状态，也不证明真实 Secret 已可读取。
 
