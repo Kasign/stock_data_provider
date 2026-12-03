@@ -341,8 +341,7 @@ func (a notificationReceiverAdapter) Receive(ctx context.Context, raw []byte) er
 	if a.receiver == nil {
 		return errors.New("Notification EventReceiver is not configured")
 	}
-	_, err := a.receiver.Receive(ctx, raw)
-	return err
+	return a.receiver.Receive(ctx, raw)
 }
 
 // notificationPayloadSchemas collects producer-owned event schemas at the composition root.
