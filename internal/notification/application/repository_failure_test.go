@@ -87,9 +87,7 @@ func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 		SubscriptionID: "sub-failure", SubscriptionVersion: 1,
 		ChannelRef: "channel-failure", ChannelConfigVersion: 1,
 		TemplateID: "template-failure", TemplateVersion: 1,
-		RecipientRef: "recipient-failure", PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v1"},
+		PayloadFingerprint: strings.Repeat("a", 64),
 		},
 		DeliveryID: "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
 	}
