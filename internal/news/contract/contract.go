@@ -125,8 +125,6 @@ type Repository interface {
 var (
 	ParserChecks                = newsdiagnostics.ParserChecks
 	ProviderConfigChecks        = newsdiagnostics.ProviderConfigChecks
-	SourceCollectionPolicyCheck = newsdiagnostics.SourceCollectionPolicyCheck
-	SourceEndpointCheck         = newsdiagnostics.SourceEndpointCheck
 	StorageChecks               = newsdiagnostics.StorageChecks
 	ObservationRetentionCheck   = newsdiagnostics.ObservationRetentionCheck
 )
