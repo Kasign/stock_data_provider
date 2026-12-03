@@ -34,25 +34,25 @@ func extractResultID(stageCode string, payload json.RawMessage) (string, error) 
 		return "", errors.New("Quant Stage output payload is empty")
 	}
 	switch stageCode {
-	case quantstagecontract.SMA20StageCode:
+	case quantstage.SMA20StageCode:
 		var output quantstage.SMA20Output
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant SMA20 output: %w", err)
 		}
 		return output.ResultID, nil
-	case quantstagecontract.FactorStageCode:
+	case quantstage.FactorStageCode:
 		var output quantstage.FactorOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Factor output: %w", err)
 		}
 		return output.ResultID, nil
-	case quantstagecontract.TrendStageCode:
+	case quantstage.TrendStageCode:
 		var output quantstage.TrendOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Trend output: %w", err)
 		}
 		return output.ResultID, nil
-	case quantstagecontract.RiskStageCode:
+	case quantstage.RiskStageCode:
 		var output quantstage.RiskOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return "", fmt.Errorf("decode Quant Risk output: %w", err)

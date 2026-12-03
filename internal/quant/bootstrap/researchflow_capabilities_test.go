@@ -5,7 +5,6 @@ import (
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 type quantCapabilityDailyBarsPorts struct {
