@@ -1481,3 +1481,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 已修正 `internal/news/bootstrap/repository.go` 的 gofmt 排版并补充句柄边界注释；修正 `internal/news/contract/contract.go` import 块缩进。
 - 扫描限制：本轮取得完整 Git Tree（1305 个 Go 文件），但当前 GitHub 搜索未返回可用代码命中，批量逐 Blob 全仓扫描受工具调用上限阻断。因此不能据此宣称所有模块/测试均无直接引用；跨模块生产入口的定点复核结果如上，全仓消费者矩阵仍需通过可执行的仓库级检索补证。
 - 本轮未运行 Go test、gofmt 校验命令、Vet、Race 或 CI；代码与文档提交不代表测试通过。Integration CI 门禁继续按当前安排暂缓。
+
+
+### 2026-12-03 AUDIT-002：Researchflow Bootstrap API 消费者复核（基线 a47d2cce3bb4ccfea5b41b7e987d9415f7233139）
+
+- 已读取 `internal/researchflow/bootstrap/api.go`、`owner.go`、Application DTO 定义、Server Owner Composition、Researchflow HTTP Handler、结果读取服务及 publicdto 投影实现。
+- DTO 消费关系：`CreateRunCommand` 由 Server HTTP 请求映射后传入 CreateRun UseCase；`CreateRunResult` 是 Create/Get Run UseCase 的返回值；`CancelRunResult` 是 Cancel Run UseCase 的返回值；`RunReadModel` 用于 Server HTTP 成功响应投影；`StageSnapshot` 是 RunReadModel 的 Stage 集合元素，并由 Server 结果关联适配读取必要身份/输出引用字段。它们均是跨模块用例输入输出/读取 DTO，不是 Domain Entity 或 Storage Model，当前没有证据支持机械删除。
+- 错误哨兵消费者：Server HTTP Handler 显式映射 Unauthenticated、RunAccessDenied、InvalidCommand、IdempotencyConflict、RunVersionConflict、RunCancellationDenied、RunAlreadyTerminal、RunCancellationUnavailable；结果读取服务引用 StageOutputIntegrity。错误值由 Researchflow Application 创建，Bootstrap alias 保持 errors.Is 身份，Server 只消费 Bootstrap 名称，符合稳定错误契约的当前设计。
+- Researchflow Bootstrap 仍在 `api.go` 通过 alias 公开 Application DTO/错误哨兵；这是当前明确的兼容边界，不代表 Server 直接 import Application。Application 的内部 Service 构造仍由 Researchflow Bootstrap `NewOwnerServices` 完成。
+- 结论：AUDIT-002 本子项的定点消费者复核通过，保留上述 DTO 与错误哨兵；不做无消费者假设、不复制 DTO、不删除必要的 API alias。全仓级引用扫描仍受当前工具调用限制，不能把定点复核描述成完整仓库静态扫描。Go test/Vet/Race/CI 未运行。
