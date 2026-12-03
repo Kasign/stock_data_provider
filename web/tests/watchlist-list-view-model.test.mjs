@@ -51,7 +51,7 @@ test("无匹配结果保留原有空态文案，且不修改输入数组", () =>
   const view = buildWatchlistListViewModel({ items, keyword: "不存在" });
   assert.deepEqual(view.visibleItems, []);
   assert.deepEqual(view.sortedItems, []);
-  assert.equal(view.emptyMessage, "没有匹配的自选股。可尝试股票代码或自定义名称。");
+  assert.equal(view.emptyMessage, "没有匹配的自选股。可尝试股票代码或名称。");
   assert.equal(view.filterCountText, "匹配 0 / 3 只");
   assert.deepEqual(items.map((item) => item.symbol), before);
 });

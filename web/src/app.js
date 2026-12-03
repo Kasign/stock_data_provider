@@ -64,7 +64,7 @@ import { runHealthCheck } from "./health-check.js";
 import { bindMarketActivity } from "./market-activity.js";
 import { bindExistingApiTools } from "./existing-api-tools.js";
 import { clearRecentTasks, filterRecentTasks, readRecentTasks, readRecentTasksState, removeRecentTask, upsertRecentTask, recentTaskTypeLabel, recentTaskIdentity, mergeRecentTaskReferences, RECENT_TASKS_KEY, MAX_RECENT_TASKS } from "./recent-tasks.js";
-import { addWatchlistSymbol, importWatchlistSymbols, MAX_WATCHLIST_ITEMS, readWatchlistState, removeWatchlistSymbol, removeWatchlistSymbols, renameWatchlistSymbol, WATCHLIST_KEY } from "./watchlist.js";
+import { addWatchlistSymbol, importWatchlistSymbols, MAX_WATCHLIST_ITEMS, readWatchlistState, removeWatchlistSymbol, removeWatchlistSymbols, WATCHLIST_KEY } from "./watchlist.js";
 import { addScreeningResultsToWatchlist } from "./watchlist-batch.js";
 import { buildWatchlistItemNode } from "./watchlist-item-view.js";
 import { buildWatchlistListViewModel } from "./watchlist-list-view-model.js";
@@ -523,27 +523,6 @@ function setWatchlistFeedback(message, kind = "info") {
   target.hidden = !message;
   target.textContent = message;
   target.className = "watchlist-feedback" + (message ? " watchlist-feedback-" + kind : "");
-}
-
-function handleWatchlistNameChange(aliasInput) {
-  const symbol = aliasInput.dataset.watchlistNameSymbol;
-  try {
-    const result = renameWatchlistSymbol(symbol, aliasInput.value, localStorage);
-    watchlistRender.renderWatchlist(result.items, result.storageReadable, result.storageValid);
-    if (!result.storageReadable || !result.storageValid) {
-      setWatchlistFeedback(!result.storageReadable
-        ? "无法读取浏览器自选股存储，未修改名称。为避免数据丢失，已暂停更改。"
-        : "本地自选数据格式异常，未修改名称；请先检查或备份浏览器数据。", "error");
-    } else if (!result.valid) {
-      setWatchlistFeedback("股票代码无效，未保存自定义名称。", "error");
-    } else if (result.persisted) {
-      setWatchlistFeedback("已保存 " + symbol + " 的自定义名称。");
-    } else {
-      setWatchlistFeedback(symbol + " 的名称已在当前页面临时更新，但浏览器存储不可用，刷新后可能丢失。", "warning");
-    }
-  } catch {
-    setWatchlistFeedback("自选名称更新失败，浏览器存储不可用。", "error");
-  }
 }
 
 const watchlistRender = createWatchlistRender({
@@ -3534,8 +3513,6 @@ $("#watchlist-bulk-cancel")?.addEventListener("click", () => {
   watchlistBulk.updateControls();
 });
 $("#watchlist-list").addEventListener("change", (event) => {
-  const aliasInput = event.target.closest("input[data-watchlist-name-symbol]");
-  if (aliasInput) { handleWatchlistNameChange(aliasInput); return; }
   if (event.target.closest("[data-watchlist-select-symbol]")) { watchlistBulk.updateControls(); return; }
   const select = event.target.closest("select[data-watchlist-group-symbol]");
   if (!select) return;

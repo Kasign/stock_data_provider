@@ -556,7 +556,7 @@ test("最近研究 Run 与自选股文字字号由组件基础规则负责", () 
     [".recent-runs-item-main small", "12px"],
     [".recent-runs-item-status", "12px"],
     [".watchlist-panel .panel-heading p", "13px"],
-    [".watchlist-name-field", "13px"],
+    [".watchlist-name", "14px"],
     [".watchlist-item-meta", "12px"],
     [".watchlist-action", "13px"],
     [".watchlist-feedback", "13px"]
@@ -626,9 +626,10 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   assert.match(watchlistRenderModule, /function renderWatchlist\(/);
   assert.match(watchlistActionsModule, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
   assert.match(watchlistActionsModule, /removeWatchlistSymbol\(symbol, localStorage\)/);
-  assert.match(appSource, /function handleWatchlistNameChange\(aliasInput\)/);
-  assert.match(appSource, /renameWatchlistSymbol\(symbol, aliasInput\.value, localStorage\)/);
-  assert.match(appSource, /input\[data-watchlist-name-symbol\]/);
+  assert.doesNotMatch(appSource, /handleWatchlistNameChange|renameWatchlistSymbol|data-watchlist-name-symbol/, "自选不应再保留自定义名称入口");
+  assert.match(watchlistItemView, /className = "watchlist-name"/, "卡片应展示只读中文名称");
+  assert.doesNotMatch(watchlistItemView, /watchlist-name-input|watchlistNameSymbol/, "卡片不应再渲染名称输入框");
+  assert.doesNotMatch(watchlistModule, /export function renameWatchlistSymbol/, "数据层不再提供重命名能力");
   assert.match(watchlistRenderModule, /buildWatchlistItemNode\(/);
   assert.match(watchlistItemView, /export function buildWatchlistItemNode\(/);
   assert.doesNotMatch(watchlistItemView, /state[.]|localStorage|fetch[(]|addEventListener|querySelector/);
@@ -1577,21 +1578,17 @@ test("辅助说明、任务元信息和输入占位文字统一使用主题感�
 
   assert.match(
     stylesheet,
-    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-runs-search input::placeholder,\s*\.watchlist-name-input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
+    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-runs-search input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
     "form and local-search placeholders should use the shared contrast-safe token"
   );
   assert.match(
     stylesheet,
-    /:root\[data-theme="light"\] \.field input::placeholder,[\s\S]*?\.watchlist-name-input::placeholder\s*\{\s*color:\s*var\(--text-dim\);/,
+    /:root\[data-theme="light"\] \.field input::placeholder,[\s\S]*?\.recent-runs-search input::placeholder\s*\{\s*color:\s*var\(--text-dim\);/,
     "light-theme placeholder overrides must not restore a low-contrast hard-coded color"
   );
   assert.match(stylesheet, /:root\[data-theme="light"\] \.side-label \{ color: var\(--text-dim\); \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.sidebar-footnote \{ color: var\(--text-dim\); \}/);
-  assert.doesNotMatch(
-    stylesheet,
-    /\.watchlist-name-input::placeholder\s*\{\s*color:\s*#[0-9a-fA-F]{3,8}\s*;/,
-    "a later hard-coded watchlist placeholder rule must not override the shared theme token"
-  );
+  assert.doesNotMatch(stylesheet, /\.watchlist-name-input/, "自选卡片不再使用名称输入框，旧样式应移除");
 });
 
 
@@ -3212,12 +3209,22 @@ test("自选股页 V4：概览先行、视图控制语义明确、批量条仅�
   assert.ok(html.indexOf('id="watchlist-group-chips"') > html.indexOf('id="watchlist-list"'), "分组管理应在列表后");
 });
 
-test("自选股卡片 V5：两段式布局，指标带铺满且重复状态区不再渲染", () => {
+test("自选股卡片 V6：中文名称在前、勾选跨行居中、分组下拉复用统一箭头", () => {
   assert.doesNotMatch(watchlistItemView, /className = "watchlist-tracking-summary"/, "卡片不应再渲染整块重复状态区");
   assert.match(watchlistItemView, /className = "watchlist-quote-alert"/, "异常行情仍应显示简短提示");
   assert.match(watchlistItemView, /watchlist-quote-metrics/, "指标带必须保留");
-  assert.match(stylesheet, /\.watchlist-item \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/, "卡片应为身份 + 操作两列");
-  assert.match(stylesheet, /\.watchlist-item-detail \{[^}]*grid-column:\s*1\s*\/\s*-1/, "指标带应跨满整行");
+  assert.doesNotMatch(watchlistItemView, /watchlist-name-input|watchlistNameSymbol/, "卡片不应再出现名称输入框");
+  assert.ok(
+    watchlistItemView.indexOf('className = "watchlist-name"') < watchlistItemView.indexOf('className = "watchlist-symbol"'),
+    "中文名称应排在证券代码之前"
+  );
+  assert.match(stylesheet, /\.watchlist-item \{[^}]*grid-template-columns:\s*20px\s+minmax\(0,\s*1fr\)\s+auto/, "卡片应为勾选 / 身份 / 操作三列");
+  assert.match(stylesheet, /\.watchlist-select-label \{[^}]*grid-row:\s*1\s*\/\s*3[^}]*align-self:\s*center/, "勾选框应跨身份与指标两行");
+  assert.match(stylesheet, /#watchlist-view \.watchlist-item \.watchlist-select-label \{[^}]*align-self:\s*center/, "勾选框居中应覆盖后续通用标签规则");
+  assert.match(stylesheet, /\.watchlist-item-detail \{[^}]*grid-column:\s*2\s*\/\s*4/, "指标带应从身份列跨到操作列");
   assert.match(stylesheet, /\.watchlist-quote-metrics \{[^}]*grid-template-columns:\s*repeat\(7,/, "7 项指标应等宽网格铺满");
-  assert.match(stylesheet, /\.watchlist-name-field \{[^}]*flex-direction:\s*column/, "自定义名称标签应在输入框上方");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*appearance:\s*none/, "卡片分组下拉应关闭原生箭头");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*background-image:\s*var\(--select-arrow\)/, "卡片分组下拉应复用统一自绘箭头");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*background-repeat:\s*no-repeat/, "分组下拉箭头不得平铺成网格");
+  assert.doesNotMatch(stylesheet, /\.watchlist-name-input/, "旧名称输入框样式应移除");
 });

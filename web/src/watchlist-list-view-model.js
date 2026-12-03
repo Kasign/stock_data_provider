@@ -38,7 +38,7 @@ export function buildWatchlistListViewModel({
         ? "显示 " + visibleItems.length + " / " + records.length + " 只"
         : "显示全部 " + records.length + " 只",
     emptyMessage: normalizedKeyword
-      ? "没有匹配的自选股。可尝试股票代码或自定义名称。"
+      ? "没有匹配的自选股。可尝试股票代码或名称。"
       : "暂无自选股。"
   };
 }

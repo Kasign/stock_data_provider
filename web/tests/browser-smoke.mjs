@@ -1926,7 +1926,7 @@ try {
           assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "imported theme must update the running page");
           assert.equal(await page.locator("#settings-watchlist-sort").inputValue(), "name", "imported preferences must update settings controls");
           await clickNav(page, '.nav-link[data-view="watchlist"]');
-          await page.waitForFunction(() => [...document.querySelectorAll("#watchlist-list .watchlist-name-input")].some(input => input.value === "导入名称"));
+          await page.waitForFunction(() => [...document.querySelectorAll("#watchlist-list .watchlist-name")].some(node => node.textContent === "导入名称"));
           await clickNav(page, '.nav-link[data-view="tasks"]');
           await page.waitForTimeout(100);
           const importedTaskListText = await page.locator("#recent-runs-list").textContent();
@@ -2311,18 +2311,10 @@ try {
   await quotaPage.locator("#watchlist-view").waitFor({ state: "visible" });
   await quotaPage.locator("#watchlist-list .watchlist-item").waitFor({ state: "visible" });
 
-  const renameInput = quotaPage.locator("#watchlist-list .watchlist-name-input").first();
-  await renameInput.fill("临时重命名");
-  await renameInput.press("Tab");
-  await quotaPage.waitForFunction(
-    () => document.querySelector("#watchlist-feedback")?.textContent.includes("名称已在当前页面临时更新，但浏览器存储不可用"),
-    null,
-    { timeout: 5000 }
-  );
-  assert.match(await quotaPage.locator("#watchlist-feedback").getAttribute("class"), /watchlist-feedback-warning/);
-  assert.doesNotMatch(await quotaPage.locator("#watchlist-feedback").textContent(), /已保存 .* 的自定义名称/);
+  assert.equal(await quotaPage.locator("#watchlist-list .watchlist-name-input").count(), 0,
+    "自选卡片不应再提供自定义名称输入框");
   assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), watchlistKey), originalWatchlist,
-    "a failed rename write must preserve the stored watchlist bytes");
+    "不再重命名时，只读自选卡片不得改动存储字节");
 
   await clickNav(quotaPage, '.nav-link[data-view="stocks"]');
   await quotaPage.locator("#stocks-view").waitFor({ state: "visible" });

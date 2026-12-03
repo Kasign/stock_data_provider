@@ -8,9 +8,6 @@ export function buildWatchlistItemNode({
   const row = document.createElement("article");
   row.className = "watchlist-item";
 
-  const main = document.createElement("div");
-  main.className = "watchlist-item-main";
-
   const selectionLabel = document.createElement("label");
   selectionLabel.className = "watchlist-select-label";
   const selection = document.createElement("input");
@@ -19,26 +16,18 @@ export function buildWatchlistItemNode({
   selection.dataset.watchlistSelectSymbol = "true";
   selection.setAttribute("aria-label", "选择 " + record.symbol);
   selectionLabel.append(selection);
-  main.append(selectionLabel);
 
-  const symbol = document.createElement("strong");
+  const main = document.createElement("div");
+  main.className = "watchlist-item-main";
+  const name = document.createElement("strong");
+  name.className = "watchlist-name";
+  const displayName = record.name && record.name !== record.symbol ? record.name : "未返回名称";
+  name.textContent = displayName;
+  if (displayName === "未返回名称") name.classList.add("is-empty");
+  const symbol = document.createElement("span");
   symbol.className = "watchlist-symbol";
   symbol.textContent = record.symbol;
-
-  const aliasLabel = document.createElement("label");
-  aliasLabel.className = "watchlist-name-field";
-  const aliasCaption = document.createElement("span");
-  aliasCaption.textContent = "自定义名称";
-  const aliasInput = document.createElement("input");
-  aliasInput.type = "text";
-  aliasInput.className = "watchlist-name-input";
-  aliasInput.maxLength = 32;
-  aliasInput.value = record.name === record.symbol ? "" : record.name;
-  aliasInput.placeholder = "可选，最多 32 字";
-  aliasInput.dataset.watchlistNameSymbol = record.symbol;
-  aliasInput.setAttribute("aria-label", record.symbol + " 的自定义名称");
-  aliasLabel.append(aliasCaption, aliasInput);
-  main.append(symbol, aliasLabel);
+  main.append(name, symbol);
 
   const detail = document.createElement("div");
   detail.className = "watchlist-item-detail";
@@ -103,6 +92,6 @@ export function buildWatchlistItemNode({
   groupSelect.value = selectedGroup;
   actions.append(groupSelect);
 
-  row.append(main, detail, actions);
+  row.append(selectionLabel, main, actions, detail);
   return row;
 }
