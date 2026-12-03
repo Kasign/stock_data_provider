@@ -10,6 +10,8 @@ import (
 	"time"
 
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
+	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -202,5 +204,28 @@ func TestResearchflowNotificationPublisherRejectsMismatchedRunReference(t *testi
 	}
 	if len(receiver.raw) != 0 {
 		t.Fatal("inconsistent Researchflow payload reached Notification EventReceiver")
+	}
+}
+
+func TestResearchflowNotificationPublisherClassifiesReceiverFailures(t *testing.T) {
+	transientErr := errors.New("temporary Notification Inbox storage failure")
+	transientReceiver := &researchflowNotificationReceiverStub{err: transientErr}
+	err := (researchflowNotificationPublisher{receiver: transientReceiver}).Publish(
+		context.Background(), terminalOutboxMessage(t, "succeeded", "", true),
+	)
+	var coded interface{ Code() string }
+	if !errors.As(err, &coded) || coded.Code() != "notification_receive_unavailable" || !errors.Is(err, transientErr) {
+		t.Fatalf("transient receiver error = %v, want notification_receive_unavailable wrapping original error", err)
+	}
+
+	permanentReceiver := &researchflowNotificationReceiverStub{err: notificationschema.ErrUnknownSchema}
+	err = (researchflowNotificationPublisher{receiver: permanentReceiver}).Publish(
+		context.Background(), terminalOutboxMessage(t, "succeeded", "", true),
+	)
+	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" || !errors.Is(err, notificationschema.ErrUnknownSchema) {
+		t.Fatalf("permanent receiver error = %v, want notification_event_invalid wrapping schema error", err)
+	}
+	if !notificationerrors.IsPermanentEventError(notificationschema.ErrUnknownSchema) {
+		t.Fatal("test precondition: unknown schema must be classified as a permanent Notification event error")
 	}
 }
