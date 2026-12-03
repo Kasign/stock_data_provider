@@ -1075,7 +1075,8 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     section.hidden = section.id !== nextView + "-view";
   });
   document.querySelectorAll(".nav-link").forEach((button) => {
-    const activeView = nextView === "stock" ? "stocks" : nextView;
+    // 详情页不是一级 Tab：保持进入前的 Tab 高亮，避免看起来跳到了行情。
+    const activeView = nextView === "stock" ? (state.stockReturnView || "stocks") : nextView;
     const active = button.dataset.view === activeView;
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");

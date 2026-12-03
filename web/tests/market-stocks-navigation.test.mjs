@@ -20,6 +20,11 @@ test("全市场分页行情的行情与深度研究入口统一进入股票详�
   assert.match(app, /setView\("stock", \{ symbol, name, sub: targetView === "research" \? "research" : "overview" \}\)/);
 });
 
+test("进入股票详情保持来源 Tab 高亮，不跳到行情 Tab", () => {
+  assert.match(app, /const activeView = nextView === "stock" \? \(state\.stockReturnView \|\| "stocks"\) : nextView;/);
+  assert.doesNotMatch(app, /const activeView = nextView === "stock" \? "stocks" : nextView/);
+});
+
 test("Chromium 专项覆盖全市场直达研究入口", () => {
   assert.match(browserAcceptance, /button\[data-market-stock-action="research"\]/);
   assert.match(browserAcceptance, /#research-overview-symbol/);
