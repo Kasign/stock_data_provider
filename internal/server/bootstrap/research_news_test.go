@@ -40,7 +40,7 @@ func TestNewResearchNewsCompositionBuildsProductionAdapters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load News config: %v", err)
 	}
-	composition, err := newResearchNewsComposition(&sql.DB{}, &newsstorage.MySQLRepository{}, cfg)
+	composition, err := newResearchNewsComposition(&sql.DB{}, mustNewsRepositoryForTest(t), cfg)
 	if err != nil {
 		t.Fatalf("newResearchNewsComposition() error = %v", err)
 	}

@@ -43,7 +43,7 @@ func TestRetentionWorkerRunsBothCleanersWithBoundedBatch(t *testing.T) {
 	repository := &newsRetentionTestRepository{}
 	worker, err := newRetentionWorker(repository, RetentionConfig{Interval: time.Minute, BatchSize: 25}, nil)
 	if err != nil {
-		t.Fatalf("NewRetentionWorker() error = %v", err)
+		t.Fatalf("newRetentionWorker() error = %v", err)
 	}
 	now := time.Date(2026, 11, 18, 12, 30, 0, 123456789, time.FixedZone("UTC+8", 8*60*60))
 	worker.clock = newsRetentionTestClock{now: now}
@@ -88,9 +88,9 @@ func TestRetentionWorkerLifecycleStopsCleanly(t *testing.T) {
 	repository := &newsRetentionLifecycleRepository{
 		observationCalled: make(chan struct{}, 1), snapshotCalled: make(chan struct{}, 1),
 	}
-	worker, err := NewRetentionWorker(repository, RetentionConfig{Interval: time.Hour, BatchSize: 10}, nil)
+	worker, err := newRetentionWorker(repository, RetentionConfig{Interval: time.Hour, BatchSize: 10}, nil)
 	if err != nil {
-		t.Fatalf("NewRetentionWorker() error = %v", err)
+		t.Fatalf("newRetentionWorker() error = %v", err)
 	}
 	if err := worker.Start(context.Background()); err != nil {
 		t.Fatalf("Start() error = %v", err)
@@ -123,7 +123,7 @@ func TestNewRetentionWorkerRejectsInvalidConfiguration(t *testing.T) {
 		{Interval: time.Second, BatchSize: 1001},
 	}
 	for _, cfg := range cases {
-		if _, err := NewRetentionWorker(repository, cfg, nil); err == nil {
+		if _, err := newRetentionWorker(repository, cfg, nil); err == nil {
 			t.Fatalf("NewRetentionWorker accepted invalid config: %+v", cfg)
 		}
 	}

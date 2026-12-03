@@ -16,7 +16,7 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 		t.Fatal(err)
 	}
 	capabilities, err := NewResearchflowCapabilities(
-		context.Background(), cfg, nil, newRepositoryForTest(&newsstorage.MySQLRepository{}), func() string { return "news-test-id" },
+		context.Background(), cfg, nil, newRepositoryForTest(newRepositoryForTest(&newsstorage.MySQLRepository{})), func() string { return "news-test-id" },
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 		declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
 		t.Fatalf("Search-only output registry declaration = %+v", declaration.OutputRegistries)
 	}
-	if err := capabilities.PublishPolicies(context.Background(), &newsstorage.MySQLRepository{}); err != nil {
+	if err := capabilities.PublishPolicies(context.Background(), newRepositoryForTest(&newsstorage.MySQLRepository{})); err != nil {
 		t.Fatalf("publishing empty Feed policy set must be a no-op: %v", err)
 	}
 }
@@ -38,7 +38,7 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 func TestResearchflowCapabilitiesDeclareFeedAndReturnDefensiveCopies(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
 	capabilities, err := NewResearchflowCapabilities(
-		context.Background(), cfg, &platformhttpclient.Client{}, &newsstorage.MySQLRepository{},
+		context.Background(), cfg, &platformhttpclient.Client{}, newRepositoryForTest(&newsstorage.MySQLRepository{}),
 		func() string { return "news-test-id" },
 	)
 	if err != nil {
@@ -82,10 +82,10 @@ func TestNewResearchflowCapabilitiesRejectsMissingRequiredDependencies(t *testin
 	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, nil, func() string { return "id" }); err == nil {
 		t.Fatal("missing News Repository must be rejected")
 	}
-	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, &newsstorage.MySQLRepository{}, nil); err == nil {
+	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, newRepositoryForTest(&newsstorage.MySQLRepository{}), nil); err == nil {
 		t.Fatal("missing ingest ID generator must be rejected")
 	}
-	if _, err := NewResearchflowCapabilities(nil, cfg, nil, &newsstorage.MySQLRepository{}, func() string { return "id" }); err == nil {
+	if _, err := NewResearchflowCapabilities(nil, cfg, nil, newRepositoryForTest(&newsstorage.MySQLRepository{}), func() string { return "id" }); err == nil {
 		t.Fatal("missing startup context must be rejected")
 	}
 }
@@ -100,7 +100,7 @@ func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvi
 	if err != nil {
 		t.Fatal(err)
 	}
-	repository := newRepositoryForTest(&newsstorage.MySQLRepository{})
+	repository := newRepositoryForTest(newRepositoryForTest(&newsstorage.MySQLRepository{}))
 	ingestID := func() string { return "news-test-id" }
 	if _, err := NewResearchflowCapabilities(context.Background(), cfg, nil, repository, ingestID); err == nil {
 		t.Fatal("configured Search providers must require the Server-owned shared HTTP Client")
