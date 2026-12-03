@@ -26,14 +26,14 @@ test("全部分组包含未分组证券，指定分组兼容带后缀证券代�
   assert.deepEqual(unassigned.visibleItems.map((item) => item.symbol), ["000001.SZ", "300750.SZ"]);
 });
 
-test("分组过滤不改变既有过滤计数语义", () => {
+test("分组过滤显示当前分组与总数对照", () => {
   const view = buildWatchlistListViewModel({
     items,
     assignments: { "600519.SH": "核心观察" },
     selectedGroup: "核心观察"
   });
   assert.equal(view.visibleItems.length, 1);
-  assert.equal(view.filterCountText, "显示全部 3 只");
+  assert.equal(view.filterCountText, "显示 1 / 3 只");
 });
 
 test("行情排序复用既有规则，缺失行情仍始终置底", () => {

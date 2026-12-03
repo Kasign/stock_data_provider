@@ -552,7 +552,7 @@ const watchlistRender = createWatchlistRender({
   sameMarketSymbol,
   safeReadRecentTasks,
   // 渲染完成后再同步批量选择状态，避免渲染模块反向依赖批量模块。
-  onRendered: () => watchlistBulk.updateControls()
+  onRendered: () => { watchlistBulk.updateControls(); updateWatchlistGroupChipCounts(); }
 });
 
 function renderWatchlistImportPreview(preview) {
@@ -2912,7 +2912,50 @@ function syncWatchlistGroupControls() {
   if (bulkGroup) { const selected = bulkGroup.value; bulkGroup.replaceChildren(); result.groups.forEach((group) => { const option = document.createElement("option"); option.value = group; option.textContent = group; bulkGroup.append(option); }); bulkGroup.value = result.groups.includes(selected) ? selected : DEFAULT_WATCHLIST_GROUP; bulkGroup.disabled = !result.valid; }
   select.value = result.groups.includes(previous) ? previous : "all";
   $("#watchlist-group-remove").disabled = select.value === "all" || select.value === DEFAULT_WATCHLIST_GROUP;
+  setText("#watchlist-overview-groups", result.groups.length + " 个");
+  const chips = $("#watchlist-group-chips");
+  if (chips) {
+    const items = watchlistRender.safeReadWatchlistState().items;
+    const groupOf = (record) => result.assignments[comparableMarketSymbol(record.symbol)]
+      || result.assignments[record.symbol] || DEFAULT_WATCHLIST_GROUP;
+    chips.replaceChildren();
+    ["all", ...result.groups].forEach((group) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "watchlist-v4-group-chip";
+      chip.dataset.watchlistGroupChip = group;
+      chip.setAttribute("aria-pressed", String(select.value === group));
+      const label = document.createElement("span");
+      label.textContent = group === "all" ? "全部自选" : group;
+      const count = document.createElement("b");
+      count.textContent = String(group === "all"
+        ? items.length
+        : items.filter((record) => groupOf(record) === group).length);
+      chip.append(label, count);
+      chip.addEventListener("click", () => {
+        select.value = group;
+        syncWatchlistGroupControls();
+        watchlistRender.renderWatchlist();
+      });
+      chips.append(chip);
+    });
+  }
   if (!result.valid) setWatchlistFeedback("自选分组存储不可用或格式异常；分组修改已暂停。", "error");
+}
+
+function updateWatchlistGroupChipCounts() {
+  const chips = $("#watchlist-group-chips");
+  if (!chips) return;
+  const result = readWatchlistGroups(safeWatchlistGroupStorage());
+  const items = watchlistRender.safeReadWatchlistState().items;
+  const groupOf = (record) => result.assignments[comparableMarketSymbol(record.symbol)]
+    || result.assignments[record.symbol] || DEFAULT_WATCHLIST_GROUP;
+  chips.querySelectorAll("[data-watchlist-group-chip]").forEach((chip) => {
+    const group = chip.dataset.watchlistGroupChip;
+    const count = group === "all" ? items.length : items.filter((record) => groupOf(record) === group).length;
+    const value = chip.querySelector("b");
+    if (value) value.textContent = String(count);
+  });
 }
 
 function syncWatchlistPreferenceControls(preferences = readPreferences()) {
@@ -3486,6 +3529,10 @@ $("#watchlist-list").addEventListener("click", (event) => handleWatchlistAction(
 $("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); watchlistBulk.updateControls(); });
 $("#watchlist-bulk-remove").addEventListener("click", () => watchlistBulk.removeSelected());
 $("#watchlist-bulk-assign").addEventListener("click", () => watchlistBulk.assignSelected());
+$("#watchlist-bulk-cancel")?.addEventListener("click", () => {
+  document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = false; });
+  watchlistBulk.updateControls();
+});
 $("#watchlist-list").addEventListener("change", (event) => {
   const aliasInput = event.target.closest("input[data-watchlist-name-symbol]");
   if (aliasInput) { handleWatchlistNameChange(aliasInput); return; }

@@ -22,6 +22,8 @@ export function createWatchlistBulk({ doc = document, setText, feedback, render 
   function updateControls() {
     const inputs = [...doc.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]")];
     const count = inputs.filter((input) => input.checked).length;
+    const bulkBar = $("#watchlist-bulk-bar");
+    if (bulkBar) bulkBar.hidden = count === 0;
     const selectVisible = $("#watchlist-select-visible");
     if (selectVisible) {
       selectVisible.checked = inputs.length > 0 && count === inputs.length;

@@ -328,6 +328,10 @@ function renderWatchlist(records, storageReadable, storageValid) {
   }
   syncWatchlistQuoteMembership(records);
   setText("#watchlist-quote-refresh-status", state.watchlistQuoteMessage);
+  const quoteOverview = state.watchlistQuoteStatus === "loaded"
+    ? "已读取 " + state.watchlistQuotes.size + " 只"
+    : { loading: "读取中…", error: "读取失败", empty: "无自选" }[state.watchlistQuoteStatus] || "未读取";
+  setText("#watchlist-overview-quote", quoteOverview);
   const items = Array.isArray(records) ? records : [];
   const storageIsReadable = storageReadable !== false;
   const storageIsValid = storageValid !== false;

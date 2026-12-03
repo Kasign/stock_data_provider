@@ -3143,3 +3143,20 @@ test("行情页板块筛选、说明与状态分区排布，文本列左对齐",
     "领涨股名称列应左对齐"
   );
 });
+
+test("自选股页 V4：概览先行、视图控制语义明确、批量条仅选中态出现", async () => {
+  const bulkModule = await readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /这版改了什么|样式稿说明/, "正式页面不应展示评审说明模块");
+  assert.match(html, /class="watchlist-v4-overview"/, "应保留概览条");
+  assert.match(html, /id="watchlist-count"/, "概览数量仍由原契约节点更新");
+  assert.match(html, /<span>排序方式<\/span>/, "排序标签应说明这是列表显示方式");
+  assert.match(html, /<span>按分组查看<\/span>/, "分组标签应说明这是筛选动作");
+  assert.match(html, /只改变列表的显示方式，不会改动股票或分组/);
+  assert.match(html, /class="[^"]*watchlist-v4-bulk-bar[^"]*"[^>]*hidden/, "批量条默认隐藏");
+  assert.match(html, /id="watchlist-bulk-bar"/, "批量条必须提供 id 供选中态显隐控制");
+  assert.match(html, /id="watchlist-group-chips"/, "分组管理应提供可点击的分组清单");
+  assert.match(stylesheet, /\.watchlist-v4-bulk-bar\[hidden\] \{[^}]*display:\s*none;/);
+  assert.match(bulkModule, /bulkBar\.hidden\s*=\s*count === 0/, "批量条由选中数量控制显隐");
+  assert.ok(html.indexOf('class="watchlist-v4-overview"') < html.indexOf('id="watchlist-list"'), "概览应在列表前");
+  assert.ok(html.indexOf('id="watchlist-group-chips"') > html.indexOf('id="watchlist-list"'), "分组管理应在列表后");
+});
