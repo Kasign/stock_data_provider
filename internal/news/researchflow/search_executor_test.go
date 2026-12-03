@@ -1,4 +1,4 @@
-package bootstrap
+package researchflow
 
 import (
 	"context"
@@ -47,7 +47,7 @@ func (e testNewsSearchStageExecutor) ExecuteStage(ctx context.Context, request s
 
 func newNewsSearchExecutor(t *testing.T, providers newsapp.ProviderSet) testNewsSearchStageExecutor {
 	t.Helper()
-	executor, err := newNewsSearchStageExecutor(providers, newSearchCandidatesAdapter)
+	executor, err := NewSearchStageExecutor(providers)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func testNewsResourcePolicy(codes []string) stageport.ResourcePolicySnapshot {
 func executeNewsStageWithPolicy(t *testing.T, executor testNewsSearchStageExecutor, parameters string, allowed []string) stageport.StageExecutionResult {
 	t.Helper()
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
-		StageCode:      NewsSearchStageCode,
+		StageCode:      newsstage.SearchCandidatesStageCode,
 		Parameters:     json.RawMessage(parameters),
 		ResourcePolicy: testNewsResourcePolicy(allowed),
 	})
@@ -78,10 +78,13 @@ func executeNewsStageWithPolicy(t *testing.T, executor testNewsSearchStageExecut
 
 func executeNewsStage(t *testing.T, executor testNewsSearchStageExecutor, parameters string) stageport.StageExecutionResult {
 	t.Helper()
-	codes, err := searchProviderCodes(executor.providers)
-	if err != nil {
-		t.Fatal(err)
+	codes := make([]string, 0, len(executor.providers.All()))
+	for _, provider := range executor.providers.All() {
+		if provider != nil {
+			codes = append(codes, provider.Code())
+		}
 	}
+	sort.Strings(codes)
 	return executeNewsStageWithPolicy(t, executor, parameters, codes)
 }
 
