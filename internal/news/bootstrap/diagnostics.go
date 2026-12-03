@@ -13,7 +13,7 @@ import (
 // SourceCatalog and its Application registrations remain private to News Bootstrap.
 func FeedSourceDiagnostics(
 	feedSources []newscontract.FeedSource,
-	repository newscontract.Repository,
+	repository *Repository,
 ) ([]platformdiagnostics.Check, error) {
 	if len(feedSources) == 0 {
 		return nil, nil
@@ -38,15 +38,21 @@ func FeedSourceDiagnostics(
 
 // StorageChecks keeps News storage diagnostics behind the News Bootstrap boundary.
 // Unsupported probes fail closed using the same diagnostics as an unavailable probe.
-func StorageChecks(repository newscontract.Repository) []platformdiagnostics.Check {
-	probe, _ := repository.(newsdiagnostics.StorageProbe)
+func StorageChecks(repository *Repository) []platformdiagnostics.Check {
+	var probe newsdiagnostics.StorageProbe
+	if repository != nil && repository.ports != nil {
+		probe, _ = repository.ports.(newsdiagnostics.StorageProbe)
+	}
 	return newsdiagnostics.StorageChecks(probe)
 }
 
 // ObservationRetentionCheck exposes the News-owned retention backlog check without
 // exporting its diagnostics probe interface through the cross-module Contract.
-func ObservationRetentionCheck(repository newscontract.Repository) platformdiagnostics.Check {
-	probe, _ := repository.(newsdiagnostics.ObservationRetentionProbe)
+func ObservationRetentionCheck(repository *Repository) platformdiagnostics.Check {
+	var probe newsdiagnostics.ObservationRetentionProbe
+	if repository != nil && repository.ports != nil {
+		probe, _ = repository.ports.(newsdiagnostics.ObservationRetentionProbe)
+	}
 	return newsdiagnostics.ObservationRetentionCheck(probe)
 }
 
