@@ -88,24 +88,3 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 		}},
 	}
 }
-
-/*
-The Stage output descriptors are part of Quant's published Researchflow capability
-contract. Consumers should normally use NewResearchflowCapabilities; these accessors
-also support contract-level composition and validation.
-*/
-func SMA20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
-	return sma20StageOutputDescriptor()
-}
-
-func FactorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
-	return factorStageOutputDescriptor()
-}
-
-func TrendStageOutputDescriptor() stageport.OutputRegistryDescriptor {
-	return trendStageOutputDescriptor()
-}
-
-func RiskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
-	return riskStageOutputDescriptor()
-}
