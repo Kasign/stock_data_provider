@@ -11,6 +11,7 @@ import (
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 )
 
 var (
@@ -66,8 +67,8 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	}
 }
 
-func validQuantFactorStagePolicy() stageport.ResourcePolicySnapshot {
-	return stageport.ResourcePolicySnapshot{
+func validQuantFactorStagePolicy() resourcepolicy.Snapshot {
+	return resourcepolicy.Snapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
