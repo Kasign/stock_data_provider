@@ -4,9 +4,21 @@
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
 - 本轮架构审计起始代码基线：`ea8ec077b9b92212a2006d917c2a787962c1b613`
-- 更新日期：2026-12-02
+- 更新日期：2026-12-03
+- 当前复核基线：`5215a085ffd48237395085da1e111f25920b8567`
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
+
+
+## 当前执行状态（2026-12-03）
+
+- 当前分支：`repair_all`；代码复核基线：`5215a085ffd48237395085da1e111f25920b8567`。
+- 唯一主线：全模块职责与契约边界治理，确保模块自包含，Server 只承担组合根职责。
+- 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有。
+- 当前审查状态：AUDIT-002、AUDIT-003/007 定点消费者矩阵已完成但全仓补证待做；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做；AUDIT-006 Server Bootstrap/Relay 生产边界定点复核通过，完整仓库扫描待补证。
+- 验证状态：未运行 Go test/Vet/Race/CI；Integration CI 门禁按用户要求暂缓。不得把代码审查通过描述为测试或生产验收通过。
+
+> 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
 
 ## 1. 项目当前状态
 
@@ -47,7 +59,7 @@
 | 顺序 | 工作项 | 范围 | 状态 |
 |---|---|---|---|
 | D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（API-001 已验证；ARCH-003/006 已关闭；ARCH-001/002/005 的模块能力装配整改已实施；ARCH-007 执行 Port Domain 泄漏已实施；AUDIT-002 已收窄 OwnerServices、Template Publisher、RuntimeStore、StageOutputRegistryResolver、OwnerStore、ResourcePolicyResolver、Outbox Dispatcher、StageOutput Reader 与基础 Port；CONTRACT-001 已实施 Notification Payload Schema Owner 收敛；跨模块 Golden 测试已归 Server 组合根；`2f57a6d` 的 CI 暴露 3 项测试/编译问题，已在 `17270f6`、`594e8d1`、`7b7128a` 修复，修复后新 SHA 的 CI 待验收；剩余稳定 Application DTO alias/错误哨兵的全仓消费者扫描及完整验证仍待完成；ARCH-004 的 Quant Result Association 实现已迁入 Quant，当前仅保留真实 PIT/Run 验收（未验证）；News Evidence 授权错误哨兵已归属 Contract；Repository/Retention/Diagnostics 的 Application Port 反向依赖仍待收敛；AUDIT-003/007、AUDIT-006、HTTP-TEST-001 继续推进；完整生产闭环仍未完成） |
+| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（News Repository 句柄已不透明化并完成定点复核；AUDIT-002 DTO/错误 alias 定点消费者复核通过；AUDIT-003/007 Stage 能力内部化并完成定点矩阵，剩余导出 alias 全仓矩阵待补证；ARCH-004 Quant Result Association 代码复审通过、真实 MariaDB Run/PIT 验收待执行；AUDIT-006 Server Bootstrap/Relay 生产边界整改与身份/错误映射定点复核完成，完整仓库级扫描待补证；Go test/Vet/Race/CI 未运行，Integration CI 门禁暂缓；完整生产研究闭环仍未完成） |
 | P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | READY |
 | P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
