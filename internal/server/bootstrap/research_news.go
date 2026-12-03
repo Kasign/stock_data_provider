@@ -11,6 +11,7 @@ import (
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
 )
+
 const researchflowCallerRef = "service:researchflow"
 
 // researchNewsComposition 保存 News → Research 的真实模块内依赖。
