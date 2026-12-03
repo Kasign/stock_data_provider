@@ -330,7 +330,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testi
 			Stage:          researchflowdomain.Stage{Code: quantstage.TrendStageCode},
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(),
+			ResourcePolicy: validQuantFactorResearchflowPolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
@@ -408,7 +408,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *test
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(),
+			ResourcePolicy: validQuantFactorResearchflowPolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
@@ -488,7 +488,7 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(),
+			ResourcePolicy: validQuantFactorResearchflowPolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
