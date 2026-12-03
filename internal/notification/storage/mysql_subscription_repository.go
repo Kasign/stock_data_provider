@@ -43,7 +43,7 @@ func normalizeSubscriptionDatabaseTimes(value domain.Subscription) domain.Subscr
 
 const subscriptionSelect = `SELECT
 	subscription_id, owner_ref, version, status, event_type,
-	filter_schema_version, filters, recipient_scope, recipient_ref,
+	filter_schema_version, filters,
 	channel_ref, template_id,
 	DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s.%f'),
 	DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s.%f'),
@@ -56,21 +56,19 @@ type subscriptionScanner interface {
 
 func scanSubscription(row subscriptionScanner) (domain.Subscription, error) {
 	var result domain.Subscription
-	var status, recipientScope string
+	var status string
 	var filters []byte
 	var createdAt, updatedAt, effectiveAt []byte
-	var filterSchemaVersion, recipientRef sql.NullString
+	var filterSchemaVersion sql.NullString
 	if err := row.Scan(
 		&result.SubscriptionID, &result.OwnerRef, &result.Version, &status, &result.EventType,
-		&filterSchemaVersion, &filters, &recipientScope, &recipientRef,
+		&filterSchemaVersion, &filters,
 		&result.ChannelRef, &result.TemplateID, &createdAt, &updatedAt, &effectiveAt,
 	); err != nil {
 		return domain.Subscription{}, err
 	}
 	result.Status = domain.SubscriptionStatus(status)
-	result.RecipientScope = domain.RecipientScope(recipientScope)
 	result.FilterSchemaVersion = filterSchemaVersion.String
-	result.RecipientRef = recipientRef.String
 	if len(filters) > 0 && string(filters) != "null" {
 		if !json.Valid(filters) {
 			return domain.Subscription{}, errors.New("notification storage: persisted subscription filters are invalid JSON")
@@ -120,13 +118,12 @@ func (r *MySQLSubscriptionRepository) Create(ctx context.Context, subscription d
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_subscriptions (
 		subscription_id, version, revision_id, owner_ref, status, event_type, filter_schema_version,
-		filters, recipient_scope, recipient_ref, channel_ref, template_id,
+		filters, channel_ref, template_id,
 		created_at, updated_at, effective_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		subscription.SubscriptionID, subscription.Version, revision, subscription.OwnerRef,
 		string(subscription.Status), subscription.EventType, subscription.FilterSchemaVersion,
-		nullableJSON(subscription.Filters), string(subscription.RecipientScope), subscription.RecipientRef,
-		subscription.ChannelRef, subscription.TemplateID, subscription.CreatedAt.UTC(),
+		nullableJSON(subscription.Filters), subscription.ChannelRef, subscription.TemplateID, subscription.CreatedAt.UTC(),
 		subscription.UpdatedAt.UTC(), subscription.EffectiveAt.UTC(),
 	)
 	if isMySQLDuplicateKey(err) {
@@ -204,12 +201,11 @@ func (r *MySQLSubscriptionRepository) AppendVersion(
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_subscriptions (
 		subscription_id, version, revision_id, owner_ref, status, event_type, filter_schema_version,
-		filters, recipient_scope, recipient_ref, channel_ref, template_id,
+		filters, channel_ref, template_id,
 		created_at, updated_at, effective_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		next.SubscriptionID, next.Version, revision, next.OwnerRef, string(next.Status), next.EventType,
-		next.FilterSchemaVersion, nullableJSON(next.Filters), string(next.RecipientScope),
-		next.RecipientRef, next.ChannelRef, next.TemplateID, next.CreatedAt.UTC(),
+		next.FilterSchemaVersion, nullableJSON(next.Filters), next.ChannelRef, next.TemplateID, next.CreatedAt.UTC(),
 		next.UpdatedAt.UTC(), next.EffectiveAt.UTC(),
 	)
 	if isMySQLDuplicateKey(err) {
@@ -260,7 +256,7 @@ func (r *MySQLSubscriptionRepository) ListActiveAtRevision(
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT
 		s.subscription_id, s.owner_ref, s.version, s.status, s.event_type,
-		s.filter_schema_version, s.filters, s.recipient_scope, s.recipient_ref,
+		s.filter_schema_version, s.filters,
 		s.channel_ref, s.template_id,
 		DATE_FORMAT(s.created_at, '%Y-%m-%d %H:%i:%s.%f'),
 		DATE_FORMAT(s.updated_at, '%Y-%m-%d %H:%i:%s.%f'),
