@@ -83,7 +83,7 @@ type (
 	RunEvidenceStageReader            = newsapp.RunEvidenceStageReader
 	EvidenceOutputExpectation         = newsapp.EvidenceOutputExpectation
 	EvidenceOutputResource            = newsapp.EvidenceOutputResource
-	EvidenceOutputReader               = newsapp.EvidenceOutputReader
+	EvidenceOutputReader              = newsapp.EvidenceOutputReader
 	EvidenceAssociationOutputContract = newsapp.EvidenceAssociationOutputContract
 )
 
