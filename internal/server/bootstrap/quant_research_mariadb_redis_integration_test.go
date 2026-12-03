@@ -436,14 +436,14 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		}
 	}
 
-	// 从四份真实 Stage Output 提取 result_id，复用关联规格表既有的提取器。
+	// 从四份真实 Stage Output 提取 result_id，并确认 Stage 已登记关联规格。
 	resultIDs := make(map[string]string, len(stagesByCode))
 	for code, stage := range stagesByCode {
 		resource, resourceErr := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 		if resourceErr != nil {
 			t.Fatalf("read %s Stage Output: %v", code, resourceErr)
 		}
-		spec, supported := quantStageAssociationSpecFor(code)
+		_, supported := quantStageAssociationSpecFor(code)
 		if !supported {
 			t.Fatalf("Stage %s 未登记 Quant 结果关联规格表", code)
 		}
