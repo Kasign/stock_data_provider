@@ -8,15 +8,14 @@ import (
 
 // 跨模块消费的稳定 Application DTO 别名。
 type (
-	CreateRunCommand = application.CreateRunCommand
-	CreateRunResult  = application.CreateRunResult
-	CancelRunResult  = application.CancelRunResult
-	RunReadModel          = application.RunReadModel
-	RunSnapshot           = application.RunSnapshot
-	StageSnapshot         = application.StageSnapshot
-	ResultSummarySnapshot = application.ResultSummarySnapshot
+	CreateRunCommand       = application.CreateRunCommand
+	CreateRunResult        = application.CreateRunResult
+	CancelRunResult        = application.CancelRunResult
+	RunReadModel           = application.RunReadModel
+	RunSnapshot            = application.RunSnapshot
+	StageSnapshot          = application.StageSnapshot
+	ResultSummarySnapshot  = application.ResultSummarySnapshot
 )
-
 
 // Run/Stage status values are part of the stable Bootstrap read contract.
 const (
