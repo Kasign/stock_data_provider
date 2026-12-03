@@ -179,6 +179,25 @@ func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testin
 	}
 }
 
+func quantFactorAssociationPayload(t *testing.T) []byte {
+	t.Helper()
+	fixture := validQuantFactorStageAdapterStub()
+	payload, err := json.Marshal(fixture.output)
+	if err != nil {
+		t.Fatalf("marshal Factor contract fixture: %v", err)
+	}
+	return payload
+}
+
+func mustQuantFactorAssociationQuality(t *testing.T) []byte {
+	t.Helper()
+	quality, err := json.Marshal(validQuantFactorStageAdapterStub().quality)
+	if err != nil {
+		t.Fatalf("marshal Factor quality fixture: %v", err)
+	}
+	return quality
+}
+
 func quantTrendAssociationPayload(t *testing.T) []byte {
 	t.Helper()
 	stub := validQuantTrendStageAdapterStub(t)
