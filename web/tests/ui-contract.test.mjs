@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { cssBundle, cssManifest, cssSources } from "./css-bundle.mjs";
 
 const cssVersion = (source) => createHash("sha1").update(source).digest("hex").slice(0, 10);
 
@@ -12,7 +13,7 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../../doc/server/schema/SRV-CTR-001/create-run-request-1.1.0.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../../doc/server/schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../src/recent-tasks.js", import.meta.url), "utf8"),
-  readFile(new URL("../styles.css", import.meta.url), "utf8"),
+  Promise.resolve(cssBundle),
   readFile(new URL("../src/watchlist.js", import.meta.url), "utf8"),
   readFile(new URL("../src/api.js", import.meta.url), "utf8"),
   readFile(new URL("../src/market-activity.js", import.meta.url), "utf8"),
@@ -3097,9 +3098,18 @@ test("面板标题没有状态胶囊时保持左对齐，不被推到右侧", ()
   assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{ margin-left:\s*auto/);
 });
 
-test("样式表引用带内容版本号，避免浏览器缓存旧样式", async () => {
+test("样式表引用带内容版本号，且按 index.html 顺序加载", async () => {
+  assert.equal(cssManifest.length, cssSources.length, "样式表清单与内容数量必须一致");
+  for (let index = 0; index < cssManifest.length; index += 1) {
+    const entry = cssManifest[index];
+    const escaped = entry.file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(
+      html,
+      new RegExp(`/${escaped}\\?v=${cssVersion(cssSources[index])}["']`),
+      `${entry.file} 版本号必须等于内容 hash`
+    );
+  }
   const batchCss = await readFile(new URL("../screening-local-batch.css", import.meta.url), "utf8");
-  assert.match(html, new RegExp(`/styles\\.css\\?v=${cssVersion(stylesheet)}["']`), "styles.css 版本号必须等于内容 hash");
   assert.match(html, new RegExp(`/screening-local-batch\\.css\\?v=${cssVersion(batchCss)}["']`), "screening-local-batch.css 版本号必须等于内容 hash");
 });
 
@@ -3261,4 +3271,12 @@ test("观点台账版式：多头红空头绿遵循 A 股惯例，浅深主题�
   assert.match(stylesheet, /\.research-thesis-layout \{[^}]*grid-template-columns:[^}]*minmax\(0,\s*1\.06fr\)[^}]*minmax\(0,\s*1fr\)/, "判断清单与详情应双列并排");
   assert.match(stylesheet, /@media \(max-width: 1080px\) \{[\s\S]*?\.research-thesis-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/, "窄屏应折叠为单列");
   assert.match(stylesheet, /\.research-thesis-card\.is-selected \{[^}]*border-left-color:\s*var\(--accent\)/, "选中态应有明确视觉反馈");
+});
+
+test("CSS 物理拆分约定：按编号顺序加载，台账样式独立文件", () => {
+  const files = cssManifest.map((entry) => entry.file).filter((file) => /^styles-\d{2}-/.test(file));
+  assert.deepEqual(files, [...files].sort(), "CSS 文件必须按编号顺序加载，顺序即级联");
+  assert.ok(files.length >= 16, "样式表不得继续堆积到单个文件");
+  assert.ok(files.includes("styles-12-research-thesis.css"), "研究观点台账样式必须独立成文件");
+  assert.ok(!files.includes("styles.css"), "不得再引用历史单文件 styles.css");
 });

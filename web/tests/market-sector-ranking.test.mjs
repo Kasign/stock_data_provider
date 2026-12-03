@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { cssBundle } from "./css-bundle.mjs";
 
 const [overview, html, apiSource, styles] = await Promise.all([
   readFile(new URL("../src/market-overview.js", import.meta.url), "utf8"),
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/api.js", import.meta.url), "utf8"),
-  readFile(new URL("../styles.css", import.meta.url), "utf8")
+  Promise.resolve(cssBundle)
 ]);
 
 test("板块排行接入服务端成交额、五日涨幅和排序方向", () => {
