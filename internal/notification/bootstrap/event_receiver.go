@@ -14,6 +14,8 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
+var ErrClockUnavailable = errors.New("Notification clock is unavailable")
+
 // Clock is the minimal time source required by Notification's receive path.
 type Clock interface {
 	Now() time.Time
@@ -54,7 +56,7 @@ func NewEventReceiver(
 		return nil, errors.New("Notification EventReceiver requires the event schema filesystem")
 	}
 	if clock == nil {
-		return nil, application.ErrClockUnavailable
+		return nil, ErrClockUnavailable
 	}
 	fanoutWriter, err := storage.NewMySQLFanoutWorkItemRepository(db)
 	if err != nil {
