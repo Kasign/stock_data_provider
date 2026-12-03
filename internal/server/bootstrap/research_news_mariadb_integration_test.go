@@ -19,8 +19,8 @@ import (
 
 	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
-	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
