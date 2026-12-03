@@ -1,11 +1,11 @@
 package bootstrap
 
 import (
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"database/sql"
 	"testing"
 
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
@@ -19,7 +19,7 @@ func mustNewsRepositoryForTest(t *testing.T) *newsmodulebootstrap.Repository {
 }
 
 func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T) {
-	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(string) (string, bool) {
+	cfg, err := newscontract.Load(platformconfig.NewEnvWithLookup(func(string) (string, bool) {
 		return "", false
 	}))
 	if err != nil {
@@ -32,10 +32,10 @@ func TestNewResearchNewsCompositionRequiresConfiguredCursorKeyRing(t *testing.T)
 
 func TestNewResearchNewsCompositionBuildsProductionAdapters(t *testing.T) {
 	values := map[string]string{
-		newsconfig.EvidenceCursorActiveKeyIDEnv: "active-v2",
-		newsconfig.EvidenceCursorKeyRingEnv:     `{"active-v2":"0123456789abcdef0123456789abcdef","previous-v1":"abcdef0123456789abcdef0123456789"}`,
+		newscontract.EvidenceCursorActiveKeyIDEnv: "active-v2",
+		newscontract.EvidenceCursorKeyRingEnv:     `{"active-v2":"0123456789abcdef0123456789abcdef","previous-v1":"abcdef0123456789abcdef0123456789"}`,
 	}
-	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+	cfg, err := newscontract.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		value, ok := values[key]
 		return value, ok
 	}))
