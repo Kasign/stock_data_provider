@@ -19,7 +19,7 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
 	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
@@ -166,7 +166,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = dataModule.Close(context.Background()) })
 
-	newsRepository, err := newsstorage.NewMySQLRepository(db)
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
 		t.Fatalf("create News Repository: %v", err)
 	}
