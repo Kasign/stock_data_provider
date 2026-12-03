@@ -11,6 +11,7 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -72,7 +73,7 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := newNewsFeedStageExecutor(adapter)
+	executor, err := newsresearchflow.NewFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func TestNewsFeedStageExecutorRetriesPartialResultWhenRemainingFailureIsRetryabl
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := newNewsFeedStageExecutor(adapter)
+	executor, err := newsresearchflow.NewFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
