@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"example.com/stock-analysis-flow/internal/notification/application"
 
 	"example.com/stock-analysis-flow/internal/notification/schema"
 )
@@ -55,5 +58,22 @@ func TestNewEventReceiverRequiresSchemaFilesystem(t *testing.T) {
 func TestNewEventReceiverRequiresClock(t *testing.T) {
 	if _, err := NewEventReceiver(&sql.DB{}, fstest.MapFS{}, schema.ResourceLimits{}, nil, nil); err == nil {
 		t.Fatal("Notification EventReceiver accepted a nil clock")
+	}
+}
+
+type fakeApplicationEventReceiver struct{}
+
+func (fakeApplicationEventReceiver) Receive(context.Context, []byte) (application.ReceiveEventResult, error) {
+	return application.ReceiveEventResult{EventID: "event_001", AcceptedAt: time.Date(2026, 12, 3, 1, 2, 3, 0, time.UTC), Duplicate: true}, nil
+}
+
+func TestEventReceiverReturnsBootstrapOwnedResult(t *testing.T) {
+	var receiver EventReceiver = eventReceiver{next: fakeApplicationEventReceiver{}}
+	result, err := receiver.Receive(context.Background(), []byte("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.EventID != "event_001" || !result.Duplicate || result.AcceptedAt.IsZero() {
+		t.Fatalf("unexpected Bootstrap receive result: %+v", result)
 	}
 }
