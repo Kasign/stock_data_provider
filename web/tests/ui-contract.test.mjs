@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
+const cssVersion = (source) => createHash("sha1").update(source).digest("hex").slice(0, 10);
 
 const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule, screeningModule, researchRunModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
@@ -2975,4 +2978,10 @@ test("面板标题没有状态胶囊时保持左对齐，不被推到右侧", ()
   assert.match(stylesheet, /\.panel-heading > :last-child:not\(:first-child\)/);
   assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{[^}]*margin-left:\s*auto/);
   assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{ margin-left:\s*auto/);
+});
+
+test("样式表引用带内容版本号，避免浏览器缓存旧样式", async () => {
+  const batchCss = await readFile(new URL("../screening-local-batch.css", import.meta.url), "utf8");
+  assert.match(html, new RegExp(`/styles\\.css\\?v=${cssVersion(stylesheet)}["']`), "styles.css 版本号必须等于内容 hash");
+  assert.match(html, new RegExp(`/screening-local-batch\\.css\\?v=${cssVersion(batchCss)}["']`), "screening-local-batch.css 版本号必须等于内容 hash");
 });
