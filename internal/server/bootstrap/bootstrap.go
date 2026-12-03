@@ -335,7 +335,7 @@ func requiresResearchflowComposition(role serverconfig.Role, ownerSessionEnabled
 }
 
 type notificationReceiverAdapter struct {
-	receiver *notificationerrors.EventReceiver
+	receiver notificationbootstrap.EventReceiver
 }
 
 func (a notificationReceiverAdapter) Receive(ctx context.Context, raw []byte) error {
@@ -356,7 +356,7 @@ func notificationPayloadSchemas() []eventcontract.PayloadSchema {
 // newNotificationEventReceiver constructs Notification's validated Inbox acceptance path.
 // Both Research and Researchflow relays share this stateless receiver over the same
 // module-owned Inbox and FanoutWorkItem repositories.
-func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverconfig.ResearchNotificationRelay) (*notificationerrors.EventReceiver, error) {
+func newNotificationEventReceiver(shared *serverresources.Resources, cfg serverconfig.ResearchNotificationRelay) (notificationbootstrap.EventReceiver, error) {
 	if shared == nil || shared.DB == nil {
 		return nil, errors.New("shared MariaDB resource is required for Notification EventReceiver")
 	}
