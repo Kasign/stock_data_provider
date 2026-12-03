@@ -123,10 +123,10 @@ type Repository interface {
 
 // 诊断检查入口别名。
 var (
-	ParserChecks                = newsdiagnostics.ParserChecks
-	ProviderConfigChecks        = newsdiagnostics.ProviderConfigChecks
-	StorageChecks               = newsdiagnostics.StorageChecks
-	ObservationRetentionCheck   = newsdiagnostics.ObservationRetentionCheck
+	ParserChecks              = newsdiagnostics.ParserChecks
+	ProviderConfigChecks      = newsdiagnostics.ProviderConfigChecks
+	StorageChecks             = newsdiagnostics.StorageChecks
+	ObservationRetentionCheck = newsdiagnostics.ObservationRetentionCheck
 )
 
 type (
