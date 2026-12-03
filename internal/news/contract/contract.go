@@ -33,42 +33,23 @@ const (
 
 // Evidence 查询请求、响应与稳定枚举。
 type (
-	EvidencePurposeCode             = newsapp.EvidencePurposeCode
-	EvidenceContentLevel            = newsapp.EvidenceContentLevel
-	EvidenceBusinessQualityStatus   = newsapp.EvidenceBusinessQualityStatus
-	EvidenceQualityStatus           = newsapp.EvidenceQualityStatus
-	EvidenceRelationStatus          = newsapp.EvidenceRelationStatus
-	EvidenceQueryFilters            = newsapp.EvidenceQueryFilters
-	GetEvidenceRequest              = newsapp.GetEvidenceRequest
-	ListEvidenceRequest             = newsapp.ListEvidenceRequest
-	ResearchEvidenceRecord          = newsapp.ResearchEvidenceRecord
-	ResearchEvidencePage            = newsapp.ResearchEvidencePage
-	ResearchEvidenceQuery           = newsapp.ResearchEvidenceQuery
+	EvidencePurposeCode           = newsapp.EvidencePurposeCode
+	EvidenceContentLevel          = newsapp.EvidenceContentLevel
+	EvidenceBusinessQualityStatus = newsapp.EvidenceBusinessQualityStatus
+	EvidenceQualityStatus         = newsapp.EvidenceQualityStatus
+	EvidenceRelationStatus        = newsapp.EvidenceRelationStatus
+	EvidenceQueryFilters          = newsapp.EvidenceQueryFilters
+	GetEvidenceRequest            = newsapp.GetEvidenceRequest
+	ListEvidenceRequest           = newsapp.ListEvidenceRequest
+	ResearchEvidenceRecord        = newsapp.ResearchEvidenceRecord
+	ResearchEvidencePage          = newsapp.ResearchEvidencePage
+	ResearchEvidenceQuery         = newsapp.ResearchEvidenceQuery
 )
 
 const (
 	EvidencePurposeResearchAnalysis = newsapp.EvidencePurposeResearchAnalysis
 	EvidencePurposeRiskReview       = newsapp.EvidencePurposeRiskReview
-	EvidencePurposeUserDisplay       = newsapp.EvidencePurposeUserDisplay
-
-	EvidenceContentMetadata = newsapp.EvidenceContentMetadata
-	EvidenceContentSummary  = newsapp.EvidenceContentSummary
-	EvidenceContentSnippet  = newsapp.EvidenceContentSnippet
-	EvidenceContentFull     = newsapp.EvidenceContentFull
-
-	EvidenceBusinessQualityValid    = newsapp.EvidenceBusinessQualityValid
-	EvidenceBusinessQualityDegraded = newsapp.EvidenceBusinessQualityDegraded
-	EvidenceBusinessQualityInvalid  = newsapp.EvidenceBusinessQualityInvalid
-	EvidenceBusinessQualityUnknown  = newsapp.EvidenceBusinessQualityUnknown
-
-	EvidenceQualityValid    = newsapp.EvidenceQualityValid
-	EvidenceQualityDegraded = newsapp.EvidenceQualityDegraded
-	EvidenceQualityStale    = newsapp.EvidenceQualityStale
-	EvidenceQualityInvalid  = newsapp.EvidenceQualityInvalid
-	EvidenceQualityUnknown  = newsapp.EvidenceQualityUnknown
-
-	EvidenceRelationNotProvided = newsapp.EvidenceRelationNotProvided
-	EvidenceRelationProvided    = newsapp.EvidenceRelationProvided
+	EvidencePurposeUserDisplay      = newsapp.EvidencePurposeUserDisplay
 )
 
 // EvidenceReader is the News-owned authorized single-item read use case Port.
@@ -78,22 +59,22 @@ type EvidenceReader interface {
 
 // EvidenceAssociation contracts used by the Researchflow↔News adapter.
 type (
-	RunEvidenceAssociationVerifier   = newsapp.RunEvidenceAssociationVerifier
-	RunEvidenceStage                 = newsapp.RunEvidenceStage
-	RunEvidenceStageReader           = newsapp.RunEvidenceStageReader
-	EvidenceOutputExpectation        = newsapp.EvidenceOutputExpectation
-	EvidenceOutputResource           = newsapp.EvidenceOutputResource
-	EvidenceOutputReader             = newsapp.EvidenceOutputReader
+	RunEvidenceAssociationVerifier    = newsapp.RunEvidenceAssociationVerifier
+	RunEvidenceStage                  = newsapp.RunEvidenceStage
+	RunEvidenceStageReader            = newsapp.RunEvidenceStageReader
+	EvidenceOutputExpectation         = newsapp.EvidenceOutputExpectation
+	EvidenceOutputResource            = newsapp.EvidenceOutputResource
+	EvidenceOutputReader              = newsapp.EvidenceOutputReader
 	EvidenceAssociationOutputContract = newsapp.EvidenceAssociationOutputContract
 )
 
 var (
 	ErrInvalidEvidenceQuery             = newsapp.ErrInvalidEvidenceQuery
-	ErrEvidencePITNotFound               = newsapp.ErrEvidencePITNotFound
+	ErrEvidencePITNotFound              = newsapp.ErrEvidencePITNotFound
 	ErrEvidenceAuthorizationUnavailable = newsapp.ErrEvidenceAuthorizationUnavailable
-	ErrEvidenceAssociationNotFound       = newsapp.ErrEvidenceAssociationNotFound
-	ErrEvidenceAssociationUnavailable    = newsapp.ErrEvidenceAssociationUnavailable
-	ErrEvidenceAssociationIntegrity      = newsapp.ErrEvidenceAssociationIntegrity
+	ErrEvidenceAssociationNotFound      = newsapp.ErrEvidenceAssociationNotFound
+	ErrEvidenceAssociationUnavailable   = newsapp.ErrEvidenceAssociationUnavailable
+	ErrEvidenceAssociationIntegrity     = newsapp.ErrEvidenceAssociationIntegrity
 )
 
 // RetentionRepository is the narrow port required by News retention cleanup.
