@@ -18,6 +18,10 @@
 - 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
 - 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份链和 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 结果读取错误归属已修复：未装配使用 Server 本地 unavailable 错误（HTTP 503），公开白名单拒绝使用 Server 本地 not-exposed 错误（HTTP 500），已补充定点测试但尚未执行；Server 测试已改用 Researchflow Bootstrap DTO 与 News Contract 配置入口；Quant Result/Factor 仅保留真实强类型 Payload 测试 Fixture，待最终确认；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
 - 验证状态：本轮未运行 Go test/Vet/Race/CI；Integration CI 门禁按用户要求暂缓。不得把代码审查通过描述为测试或生产验收通过。
+- **INTEG-002 最新修正（2026-12-03）**：此前将独立 RecipientDirectory 认定为当前硬阻塞，属于过度设计，撤销该判断。当前项目是单 Owner 个人研究系统，首期通知目标应由通知渠道配置直接表达，不建设独立用户/接收人目录。源码现状：ChannelConfigSnapshot 目前只有 SecretRef，没有目标引用；FanoutPlanFactory 和 DeliveryPreflight 却强制依赖 RecipientDirectory/RecipientResolver，订阅还包含 Owner/PreconfiguredTarget 两种 RecipientScope。这是现有模型与实际需求不匹配，需简化为“订阅选择渠道，渠道配置包含目标引用，敏感凭据由 Platform Secret 提供”，具体目标引用应冻结到 DeliveryPlan，执行时按相同渠道配置版本解析。不能把 Webhook 明文写入 Notification 数据库。
+- **INTEG-002 当前实际缺口**：Notification Bootstrap 目前仅装配 Migration/EventReceiver；Server 没有 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 的生产 Worker 生命周期。另需完成渠道配置目标引用、WeCom Adapter 生产注册、模板 Renderer/初始模板来源。下一步先按单 Owner 简化模型收敛 RecipientDirectory/RecipientScope，再实现 Notification Bootstrap 不透明 Worker Facade；Server 只负责注入配置/Adapter 并管理生命周期。
+- 本轮未修改业务代码、未运行测试；上述为当前源码复核与架构方向修正，不代表投递链已接通。
+
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
 
