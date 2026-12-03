@@ -18,12 +18,12 @@
 - 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
 - 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份链和 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 结果读取错误归属已修复：未装配使用 Server 本地 unavailable 错误（HTTP 503），公开白名单拒绝使用 Server 本地 not-exposed 错误（HTTP 500），已补充定点测试但尚未执行；Server 测试已改用 Researchflow Bootstrap DTO 与 News Contract 配置入口；Quant Result/Factor 仅保留真实强类型 Payload 测试 Fixture，待最终确认；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
 - 验证状态：本轮未运行 Go test/Vet/Race/CI；Integration CI 门禁按用户要求暂缓。不得把代码审查通过描述为测试或生产验收通过。
-- **Notification 单 Owner 模型整改（截至 2026-12-03 HEAD 59fe2a1）**：渠道配置 + `SecretRef` + Platform Secret 已表达完整通知方式/目的地；不得新增 `TargetRef`/`AdapterTargetRef`，不建设 RecipientDirectory。已提交两步代码：`637130f` 移除 ChannelSendRequest 接收人目标；`59fe2a1` 移除 DeliveryPreflight 二次接收人解析。尚未完成：Subscription 的 RecipientScope/RecipientRef、RecipientDirectory/RecipientResolver、RecipientTarget、DeliveryPlan/Delivery 的 recipient 与授权快照、Fingerprint/唯一键/Schema/Repository/测试仍有残留。后续必须同步收敛 Domain、Fanout、持久化及测试，不得留下半成品或兼容旧模型。
+- **Notification 单 Owner 模型整改（2026-12-03）**：已提交代码移除 Subscription RecipientScope/RecipientRef、RecipientTarget、RecipientDirectory/Resolver、DeliveryPlan/Delivery 接收人字段及授权策略快照；Fanout 不再依赖目录解析。MySQL Repository/Schema/唯一键已同步收敛。渠道配置通过 SecretRef 使用 Platform Secret 承载目的地和凭据；不新增 TargetRef，不建设接收人目录。领域、Application、存储及 MariaDB 测试已同步修改，Go Test/Vet/Race/CI 正在最新 SHA 验证，结果待确认。
 - **Notification Worker 生产装配复核**：internal/notification/bootstrap/module.go 当前只暴露 MigrationDefinitions；Server bootstrap.go 只装配 EventReceiver 与 Research/Researchflow Outbox Relay，未创建 Notification Fanout/Delivery/Lease Recovery/Unknown Reconciliation Worker。Application 服务均是 RunOnce/有界批处理形态，适合由 Notification Bootstrap 提供不透明 Module/Worker 生命周期，再由 Server 注册 Component。模板 Registry/Repository 已存在，但 Bootstrap 没有从持久化模板加载并构建 Renderer 的生产入口；WeCom Adapter 也未在 Server 生产路径注册。
 - **INTEG-001 LLM 最新复核（2026-12-03）**：Server 已创建 llm.ResponsesAdapter 并存入 researchflowComposition.llmProvider/llmModel/llmCapabilities，但 researchflowbootstrap.RuntimeDependencies 只有 Persistence、WorkflowSet、Clock、IDs、Executor；stageport.StageExecutionRequest 没有模型调用 Port；newResearchflowRuntimeComponent 未把 Provider/Model 传入 Runtime 或 Stage Executor。全仓源码路径清单中，除 Server 装配、LLM 实现和 Researchflow toolpolicy/llm_adapter.go 外，未发现业务 Stage 调用 LLM 的生产入口。因此当前只能确认 Provider 已创建，不能认定 Researchflow Run 实际调用模型。下一步先明确具体哪个业务 Stage 使用模型及其输入/输出、超时、成本预算、失败/降级、审计要求；模型业务规则归该 Stage 所属模块，Server 只注入 Provider，不能让 Server 决定 Prompt/业务策略。
-- 本轮只更新审查结论与任务状态，未修改业务代码，未运行 Go Test/Vet/Race/CI。
+- 2026-12-03 已开始并提交 Notification 单 Owner 模型代码整改；验证以最新分支 CI 结果为准。
 
-- **INTEG-002 最新修正（2026-12-03）**：RecipientDirectory/RecipientResolver/RecipientTarget/RecipientScope/RecipientRef 整套接收人模型撤销。渠道配置 + `SecretRef` + Platform Secret 已表达通知方式和目的地；Subscription 只选 ChannelRef，Delivery 固定渠道配置版本。不得新增 TargetRef 等替代字段；Webhook URL/密钥不进入 Notification 数据库。
+- **INTEG-002 最新修正（2026-12-03）**：RecipientDirectory/RecipientResolver/RecipientTarget/RecipientScope/RecipientRef 整套接收人模型已从代码退役。渠道配置 + `SecretRef` + Platform Secret 表达通知方式、目的地及凭据；Subscription 只选 ChannelRef，Delivery 固定渠道配置版本。Webhook URL/密钥不进入 Notification 数据库。
 - **INTEG-002 当前实际缺口**：Notification Bootstrap 目前仅装配 Migration/EventReceiver；Server 没有 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 的生产 Worker 生命周期。另需完成渠道配置目标引用、WeCom Adapter 生产注册、模板 Renderer/初始模板来源。下一步先按单 Owner 简化模型收敛 RecipientDirectory/RecipientScope，再实现 Notification Bootstrap 不透明 Worker Facade；Server 只负责注入配置/Adapter 并管理生命周期。
 - 本轮未修改业务代码、未运行测试；上述为当前源码复核与架构方向修正，不代表投递链已接通。
 
@@ -75,7 +75,7 @@
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
 | P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
 | P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
-| P2 | Notification 生产 Worker、Recipient Directory 和投递验收 | Notification / Server | BLOCKED |
+| P2 | Notification 生产 Worker、渠道 Adapter/模板装配和投递验收 | Notification / Server | BLOCKED |
 | P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | READY |
 | P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
 
