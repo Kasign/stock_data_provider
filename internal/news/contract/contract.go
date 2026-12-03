@@ -5,7 +5,7 @@ package contract
 import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
- )
+)
 
 // 配置 DTO 与入口别名。
 type (

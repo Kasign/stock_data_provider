@@ -1471,3 +1471,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - Evidence Reader/Query、Researchflow Feed 能力与策略发布、诊断检查、Retention Worker 均改为由 News Bootstrap 使用句柄装配内部 Application 用例。
 - Retention 单元测试保留窄接口替身，通过 Bootstrap 包内私有构造函数测试，不向跨模块 Contract 重新暴露内部 Port。
 - 当前代码改动尚待完整 Go 测试与全仓消费者扫描验证；Integration CI 门禁问题按当前安排暂缓。
+
+
+### 2026-12-03 News Repository 不透明句柄复核补充（基线 7e497237fa9435a203aabe9484fa351828267b73）
+
+- 已复核 News 顶层 Contract：当前只依赖 News Config 与 Evidence Contract，不再导入 `news/app`；不再公开 Repository、RetentionRepository、DiagnosticsRepository 或诊断 Probe。
+- 已复核 News Bootstrap 生产入口：Application 持久化 Port 组合收在私有 `repositoryPorts` 与不透明 `*Repository` 内；Evidence Reader/Query、Researchflow Capabilities、Feed 诊断、Storage 诊断和 Retention Worker 由 Bootstrap 内部装配。
+- 已复核 Server 组合入口：传递 `*newsmodulebootstrap.Repository` 并调用 News Bootstrap Facade；未见 Server 读取句柄内部字段或直接构造 News Application Repository Port。
+- 已修正 `internal/news/bootstrap/repository.go` 的 gofmt 排版并补充句柄边界注释；修正 `internal/news/contract/contract.go` import 块缩进。
+- 扫描限制：本轮取得完整 Git Tree（1305 个 Go 文件），但当前 GitHub 搜索未返回可用代码命中，批量逐 Blob 全仓扫描受工具调用上限阻断。因此不能据此宣称所有模块/测试均无直接引用；跨模块生产入口的定点复核结果如上，全仓消费者矩阵仍需通过可执行的仓库级检索补证。
+- 本轮未运行 Go test、gofmt 校验命令、Vet、Race 或 CI；代码与文档提交不代表测试通过。Integration CI 门禁继续按当前安排暂缓。
