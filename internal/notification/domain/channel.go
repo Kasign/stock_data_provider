@@ -160,6 +160,20 @@ func (r ChannelSendResult) Validate(capabilities ChannelCapabilities) error {
 	return nil
 }
 
+func validOpaqueRef(value string) bool {
+if value == "" || len(value) > 256 || value != strings.TrimSpace(value) {
+return false
+}
+for _, character := range value {
+if !(character >= 'a' && character <= 'z') &&
+!(character >= 'A' && character <= 'Z') &&
+!(character >= '0' && character <= '9') &&
+character != '-' && character != '_' && character != '.' && character != ':' {
+return false
+}
+}
+return true
+}
 func validSHA256Digest(value string) bool {
 	if len(value) != 64 || value != strings.ToLower(value) {
 		return false
