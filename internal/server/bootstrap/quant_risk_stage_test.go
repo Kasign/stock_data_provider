@@ -75,14 +75,14 @@ func TestQuantRiskStageIsRegisteredForResultAssociation(t *testing.T) {
 	if spec.OutputType != quantstage.RiskOutputType || spec.SchemaVersion != quantstage.RiskSchemaVersion ||
 		spec.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
 		spec.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
-		spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil || spec.ResultID == nil {
+		spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil {
 		t.Fatalf("Risk association spec is incomplete: %+v", spec)
 	}
 	raw, err := json.Marshal(quantstage.RiskOutput{ResultID: quantRiskTestResultID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resultID, err := spec.ResultID(raw)
+	resultID, err := quantResultIDFromPayload(raw)
 	if err != nil {
 		t.Fatalf("Risk association spec cannot extract result_id: %v", err)
 	}

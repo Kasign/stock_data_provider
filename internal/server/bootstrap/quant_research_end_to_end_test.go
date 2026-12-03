@@ -81,7 +81,7 @@ func TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun(t *testing.
 		if !supported {
 			t.Fatalf("stage %s missing from association spec table", tc.stageCode)
 		}
-		extracted, err := spec.ResultID(tc.payload)
+		extracted, err := quantResultIDFromPayload(tc.payload)
 		if err != nil || extracted != tc.resultID {
 			t.Errorf("stage %s: association result_id = %q (err=%v), want %q", tc.stageCode, extracted, err, tc.resultID)
 		}

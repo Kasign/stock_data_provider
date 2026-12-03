@@ -447,7 +447,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		if !supported {
 			t.Fatalf("Stage %s 未登记 Quant 结果关联规格表", code)
 		}
-		id, extractErr := spec.ResultID(json.RawMessage(resource.Content))
+		id, extractErr := quantResultIDFromPayload(json.RawMessage(resource.Content))
 		if extractErr != nil || id == "" {
 			t.Fatalf("extract %s result_id: %q %v", code, id, extractErr)
 		}

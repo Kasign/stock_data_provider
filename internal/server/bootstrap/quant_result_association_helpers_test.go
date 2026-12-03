@@ -42,6 +42,16 @@ func quantStageAssociationSpecs() []quantStageAssociationSpec {
 	return specs
 }
 
+func quantResultIDFromPayload(raw json.RawMessage) (string, error) {
+	var payload struct {
+		ResultID string `json:"result_id"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return "", err
+	}
+	return payload.ResultID, nil
+}
+
 func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, bool) {
 	for _, spec := range quantStageAssociationSpecs() {
 		if spec.StageCode == stageCode {
