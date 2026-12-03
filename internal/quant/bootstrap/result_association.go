@@ -89,7 +89,7 @@ func resultAssociationContracts() []quantapplication.ResultOutputContract {
 			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-			extractResultID: func(payload json.RawMessage) (string, error) {
+			ExtractResultID: func(payload json.RawMessage) (string, error) {
 				return extractResultID(entry.StageCode, payload)
 			},
 		})

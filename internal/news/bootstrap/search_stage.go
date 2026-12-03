@@ -37,7 +37,7 @@ func newSearchCandidatesAdapter(providers newsapp.ProviderSet) (*newsstage.Searc
 	if providers == nil {
 		return nil, errors.New("News ProviderSet is unavailable")
 	}
-	return newsstage.newSearchCandidatesAdapter(newsapp.NewSearchCandidates(providers))
+	return newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(providers))
 }
 
 // searchProviderCodes returns a validated, deterministic Provider inventory for ResourcePolicy composition.
