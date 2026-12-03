@@ -1622,3 +1622,17 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - RecipientDirectory 的生产数据来源与配置 Owner 尚未明确。未明确前不能使用空目录或 Fake 冒充可用能力。
 
 后续按 Notification 模块 Owner 组装完整接收→Fanout→Delivery 链；Root Server 只负责依赖注入和生命周期。当前未运行 Go Test/Vet/Race/CI。
+
+
+### 2026-12-03：Notification 生产装配前置条件核验（续）
+
+进一步核实后，Notification 并非缺少 Fanout/Delivery 核心 Application 实现：FanoutDispatcher、ProductionFanoutPlanFactory、DeliveryExecutionService、租约恢复、Unknown 对账及主要 MySQL Repository/Selector 均已存在。当前未完成的是将它们组合为生产能力，以及 Worker 的运行生命周期。
+
+生产接线前必须补齐三个真实来源：
+1. **RecipientDirectory**：提供接收人/目标引用的权威目录与当前授权判断。不能把 Owner Session 凭据误当成接收人地址。
+2. **Channel Config/Secret**：Channel Snapshot 有持久化 Repository，WeCom Adapter 有实现，但未发现 Server 生产 Adapter 注册；必须确定 Secret 的可信配置来源，并通过 Platform Secret 与策略 HTTP 注入。
+3. **Template 发布**：Repository/Registry 已有，但缺少生产 Renderer 装配和模板版本创建/发布/初始数据入口。
+
+完成上述契约后，Notification Bootstrap 应封装 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 的不透明 Worker Facade；Server 只负责外部依赖注入、配置和生命周期。当前不要注入 Fake 或硬编码收件人来伪装生产可用。
+
+本轮无代码变更、未运行 Go Test/Vet/Race/CI。
