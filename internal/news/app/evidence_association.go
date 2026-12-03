@@ -3,65 +3,27 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
+
+	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 )
 
 var (
-	ErrEvidenceAssociationNotFound    = errors.New("news.evidence.association_not_found")
-	ErrEvidenceAssociationUnavailable = errors.New("news.evidence.association_unavailable")
-	ErrEvidenceAssociationIntegrity   = errors.New("news.evidence.association_integrity")
+	ErrEvidenceAssociationNotFound    = evidencecontract.ErrEvidenceAssociationNotFound
+	ErrEvidenceAssociationUnavailable = evidencecontract.ErrEvidenceAssociationUnavailable
+	ErrEvidenceAssociationIntegrity   = evidencecontract.ErrEvidenceAssociationIntegrity
 )
 
-type RunEvidenceAssociationVerifier interface {
-	VerifyEvidenceAssociation(ctx context.Context, runRef string, request GetEvidenceRequest) error
-}
-
-type RunEvidenceStage struct {
-	RunRef            string
-	Ref               string
-	Code              string
-	Status            string
-	OutputRef         *string
-	QualitySummaryRef *string
-}
-
-type RunEvidenceStageReader interface {
-	GetRunEvidenceStages(context.Context, string) ([]RunEvidenceStage, error)
-}
-
-type EvidenceOutputExpectation struct {
-	StageCode                 string
-	OutputType                string
-	SchemaVersion             string
-	PayloadSchemaRef          string
-	QualitySummarySchemaRef   string
-	ExpectedStageRef          string
-	ExpectedOutputRef         string
-	ExpectedQualitySummaryRef string
-	PayloadValidator          func(json.RawMessage) error
-	QualitySummaryValidator   func(json.RawMessage) error
-}
-
-type EvidenceOutputResource struct {
-	Content []byte
-}
-
-type EvidenceOutputReader interface {
-	ReadEvidenceOutput(context.Context, string, EvidenceOutputExpectation) (EvidenceOutputResource, error)
-}
-
-type EvidenceAssociationOutputContract struct {
-	StageCode               string
-	OutputType              string
-	SchemaVersion           string
-	PayloadSchemaRef        string
-	QualitySummarySchemaRef string
-	PayloadValidator        func(json.RawMessage) error
-	QualitySummaryValidator func(json.RawMessage) error
-	ExtractEvidenceIDs      func(json.RawMessage) ([]string, error)
-}
+type (
+	RunEvidenceAssociationVerifier = evidencecontract.RunEvidenceAssociationVerifier
+	RunEvidenceStage = evidencecontract.RunEvidenceStage
+	RunEvidenceStageReader = evidencecontract.RunEvidenceStageReader
+	EvidenceOutputExpectation = evidencecontract.EvidenceOutputExpectation
+	EvidenceOutputResource = evidencecontract.EvidenceOutputResource
+	EvidenceOutputReader = evidencecontract.EvidenceOutputReader
+	EvidenceAssociationOutputContract = evidencecontract.EvidenceAssociationOutputContract
+)
 
 type runEvidenceAssociationVerifier struct {
 	runs      RunEvidenceStageReader
