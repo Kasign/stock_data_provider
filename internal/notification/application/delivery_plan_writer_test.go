@@ -24,9 +24,7 @@ func validPlanForWriter() domain.DeliveryPlan {
 		SubscriptionID: "sub-1", SubscriptionVersion: 1,
 		ChannelRef: "channel-1", ChannelConfigVersion: 1,
 		TemplateID: "template-1", TemplateVersion: 1,
-		RecipientRef: "recipient-1", PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v1"},
+		PayloadFingerprint: strings.Repeat("a", 64),
 		},
 		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
@@ -42,7 +40,7 @@ func TestDeliveryPlanWriterValidatesBeforePersistence(t *testing.T) {
 	}
 
 	invalidStructure := validPlanForWriter()
-	invalidStructure.RecipientRef = ""
+	invalidStructure.ChannelRef = ""
 	if _, _, err := writer.CreateOrGet(context.Background(), invalidStructure); !errors.Is(err, domain.ErrInvalidDeliveryPlan) {
 		t.Fatalf("expected structural validation error, got %v", err)
 	}
