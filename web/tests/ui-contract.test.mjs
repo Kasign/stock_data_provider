@@ -2394,6 +2394,14 @@ test("市场总览 V4.2 按批准的五个模块顺序排布并保留新闻待�
   assert.match(html, /market-v4-global-strip/);
 });
 
+test("首页板块排行列表内容左对齐", () => {
+  assert.match(
+    stylesheet,
+    /\[data-radar-panel="sector"\] \.market-overview-table-scroll th,\s*\[data-radar-panel="sector"\] \.market-overview-table-scroll td:not\(\.table-empty\)\s*\{[^}]*text-align:\s*left/,
+    "板块排行表头与数据单元格应左对齐，且不影响其他雷达榜单"
+  );
+});
+
 test("市场总览 V4.2 样式与状态逻辑覆盖对照、环比和雷达切换", () => {
   for (const selector of [
     ".market-v4-section-head", ".market-v4-insight", ".market-v4-reference-grid",

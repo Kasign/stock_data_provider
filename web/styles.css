@@ -1877,6 +1877,10 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .market-overview-table-scroll td {
   vertical-align:middle
 }
+[data-radar-panel="sector"] .market-overview-table-scroll th,
+[data-radar-panel="sector"] .market-overview-table-scroll td:not(.table-empty) {
+  text-align:left
+}
 .market-table-primary,.market-table-secondary {
   display:block
 }
