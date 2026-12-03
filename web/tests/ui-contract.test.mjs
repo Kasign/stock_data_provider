@@ -2960,13 +2960,13 @@ test("系统状态数据诊断包含 News 诊断待接入面板并对齐责任�
 
 test("面板标题与说明保持舒适间距，不回退到拥挤的 5px", () => {
   const headingRules = [
-    /\.section-heading p, \.panel-heading p \{[^}]*margin:\s*10px 0 0;/,
-    /\.watchlist-panel \.panel-heading p \{[^}]*margin:\s*10px 0 0;/,
-    /\.panel-heading p \{[^}]*margin:\s*10px 0 0;/
+    /\.section-heading p, \.panel-heading p \{[^}]*margin:\s*12px 0 0;/,
+    /\.watchlist-panel \.panel-heading p \{[^}]*margin:\s*12px 0 0;/,
+    /\.panel-heading p \{[^}]*margin:\s*12px 0 0;/
   ];
   for (const rule of headingRules) {
-    assert.match(stylesheet, rule, "标题与说明间距必须留出 10px");
+    assert.match(stylesheet, rule, "标题与说明间距必须留出 12px");
   }
-  assert.match(stylesheet, /\.panel-subheading h3 \{[^}]*margin:\s*0 0 8px;/);
+  assert.match(stylesheet, /\.panel-subheading h3 \{[^}]*margin:\s*0 0 10px;/);
   assert.doesNotMatch(stylesheet, /\.(?:section-heading p, )?panel-heading p \{[^}]*margin:\s*5px 0 0;/);
 });
