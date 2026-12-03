@@ -15,7 +15,7 @@
 - 当前分支：`repair_all`；代码复核基线：`1b9a528c3166e22d69a4ee68d5c26cbbd8622252`。
 - 唯一主线：全模块职责与契约边界治理，确保模块自包含，Server 只承担组合根职责。
 - 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
-- 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份链和 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 结果读取错误归属已修复：未装配使用 Server 本地 unavailable 错误（HTTP 503），公开白名单拒绝使用 Server 本地 not-exposed 错误（HTTP 500），已补充定点测试但尚未执行；Server 测试仍引用 Researchflow Application、Quant Result/Factor、News Config 内部包，已记录为测试边界收敛项；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
+- 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产 HTTP/身份链和 News Repository/Diagnostics/Retention 消费路径定点复核通过；Server 结果读取错误归属已修复：未装配使用 Server 本地 unavailable 错误（HTTP 503），公开白名单拒绝使用 Server 本地 not-exposed 错误（HTTP 500），已补充定点测试但尚未执行；Server 测试已改用 Researchflow Bootstrap DTO 与 News Contract 配置入口；Quant Result/Factor 仅保留真实强类型 Payload 测试 Fixture，待最终确认；News Repository 全仓消费者矩阵和 AUDIT-002 导出 API 全量矩阵仍待补证；ARCH-004 代码复审通过但真实 MariaDB Run/PIT 验收待做。
 - 验证状态：本轮未运行 Go test/Vet/Race/CI；Integration CI 门禁按用户要求暂缓。不得把代码审查通过描述为测试或生产验收通过。
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
