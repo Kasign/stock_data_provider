@@ -17,13 +17,6 @@ const (
 	SubscriptionDisabled SubscriptionStatus = "disabled"
 )
 
-type RecipientScope string
-
-const (
-	RecipientScopeOwner               RecipientScope = "subscription_owner"
-	RecipientScopePreconfiguredTarget RecipientScope = "preconfigured_target"
-)
-
 var (
 	ErrInvalidSubscription         = errors.New("notification: invalid subscription")
 	ErrSubscriptionVersionConflict = errors.New("notification: subscription version conflict")
@@ -48,8 +41,6 @@ type Subscription struct {
 	EventType           string             `json:"event_type"`
 	FilterSchemaVersion string             `json:"filter_schema_version"`
 	Filters             json.RawMessage    `json:"filters"`
-	RecipientScope      RecipientScope     `json:"recipient_scope"`
-	RecipientRef        string             `json:"recipient_ref"`
 	ChannelRef          string             `json:"channel_ref"`
 	TemplateID          string             `json:"template_id"`
 	CreatedAt           time.Time          `json:"created_at"`
@@ -67,18 +58,6 @@ func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator Filte
 	}
 	switch s.Status {
 	case SubscriptionActive, SubscriptionPaused, SubscriptionDisabled:
-	default:
-		return ErrInvalidSubscription
-	}
-	switch s.RecipientScope {
-	case RecipientScopeOwner:
-		if s.RecipientRef != "" {
-			return fmt.Errorf("%w: subscription_owner must not carry recipient_ref", ErrInvalidSubscription)
-		}
-	case RecipientScopePreconfiguredTarget:
-		if s.RecipientRef == "" {
-			return fmt.Errorf("%w: preconfigured_target requires recipient_ref", ErrInvalidSubscription)
-		}
 	default:
 		return ErrInvalidSubscription
 	}
