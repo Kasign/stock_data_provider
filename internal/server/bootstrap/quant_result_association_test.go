@@ -245,7 +245,7 @@ func TestQuantResultAssociationVerifierFailsClosedOnInconsistentEvidence(t *test
 		)},
 		{name: "stage belongs to another run", run: quantAssociationRun(quantAssociationTestRunRef, foreignRun)},
 		{name: "run aggregate mismatch", run: researchflowbootstrap.CreateRunResult{
-			Run:    researchflowbootstrap.RunSnapshot{RunRef: "run:researchflow:rewritten"},
+			Run:    researchflowapplication.RunSnapshot{RunRef: "run:researchflow:rewritten"},
 			Stages: []researchflowbootstrap.StageSnapshot{missingOutput},
 		}},
 		{name: "run without stages", run: quantAssociationRun(quantAssociationTestRunRef)},
