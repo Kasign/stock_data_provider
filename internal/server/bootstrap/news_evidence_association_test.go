@@ -236,4 +236,3 @@ func TestNewsEvidenceAssociationRejectsInvalidArgumentsAndRunReadFailure(t *test
 		t.Fatalf("Run read failure must propagate: %v", err)
 	}
 }
-
