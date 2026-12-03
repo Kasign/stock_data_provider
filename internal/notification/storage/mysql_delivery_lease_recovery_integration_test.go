@@ -53,7 +53,7 @@ func TestNotificationMariaDBExpiredDeliveryLeaseRecoveryIntegration(t *testing.T
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
+		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(10 * time.Minute), CreatedAt: now.Add(-3 * time.Second), UpdatedAt: now.Add(-3 * time.Second),
 	}
@@ -268,7 +268,7 @@ func TestNotificationMariaDBRecoveryRetryReclaimsWithNewFencingTokenIntegration(
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
+		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(10 * time.Minute), CreatedAt: now.Add(-3 * time.Second), UpdatedAt: now.Add(-3 * time.Second),
 	}
@@ -450,7 +450,7 @@ func TestNotificationMariaDBConcurrentRetryWaitClaimsSingleWinnerIntegration(t *
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
+		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
 		DeadlineAt: now.Add(10 * time.Minute), CreatedAt: now.Add(-time.Second), UpdatedAt: now.Add(-time.Second),
 	}
