@@ -88,7 +88,7 @@ type (
 var (
 	ErrInvalidEvidenceQuery             = evidencecontract.ErrInvalidEvidenceQuery
 	ErrEvidencePITNotFound              = evidencecontract.ErrEvidencePITNotFound
-	ErrEvidenceAuthorizationUnavailable = newsapp.ErrEvidenceAuthorizationUnavailable
+	ErrEvidenceAuthorizationUnavailable = evidencecontract.ErrEvidenceAuthorizationUnavailable
 	ErrEvidenceAssociationNotFound      = evidencecontract.ErrEvidenceAssociationNotFound
 	ErrEvidenceAssociationUnavailable   = evidencecontract.ErrEvidenceAssociationUnavailable
 	ErrEvidenceAssociationIntegrity     = evidencecontract.ErrEvidenceAssociationIntegrity

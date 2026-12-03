@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/news/contract/evidence"
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-var ErrEvidenceAuthorizationUnavailable = errors.New("news.evidence.authorization_unavailable")
+var ErrEvidenceAuthorizationUnavailable = evidence.ErrEvidenceAuthorizationUnavailable
 
 // EvidenceReadAuthorizer 必须执行 NEWS-CTR-002 快照指纹验证及当前策略复核。
 // 实际组合根应注入委托公共 GOV-CTR-006 Verifier 的实现；News 不复制 JCS。
