@@ -1457,3 +1457,8 @@
 
 - `f8486c5` 的 `go vet` 仍失败：集成测试原本已定义 `runRefs`，上一轮修复错误地重复声明。现已保留原有 9 项 Run 引用集合，删除后续重复定义，提交 `ec0f99d`。
 - 以 `ec0f99d` 之后的 CI 为准；之前两个 SHA 的失败均作为修复过程证据，不得描述为通过。
+
+
+### 2026-12-03 News Diagnostics 契约边界调整
+
+News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 News Diagnostics Repository Port 或诊断函数。News Contract 的诊断 Probe alias/interface 已删除，避免 Server 因诊断实现细节依赖 News Diagnostics/Application Port。新增 Bootstrap Facade 测试，尚未执行。News Repository 的 Application Port 组合仍待后续独立收敛。
