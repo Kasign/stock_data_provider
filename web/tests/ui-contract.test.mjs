@@ -3102,4 +3102,19 @@ test("行情页 V5 单页平铺：标题左对齐、分析列可切换、板块�
   assert.match(stockSectorsModule, /sector-shared-sort/);
   assert.match(appSource, /openStockDetailFromQuery/);
   assert.match(appSource, /stockSectors\.loadAll\(\)/);
+
+  assert.match(html, /class="stocks-v5-locate-controls"/, "快速定位应让输入框与按钮共用独立控制行");
+  assert.match(html, /class="stocks-v5-locate-hint"/, "联想提示应移出输入字段，避免把按钮推离输入框");
+  assert.doesNotMatch(html, /<em>支持代码与名称联想/, "提示文字不应继续留在输入字段内部");
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-locate-controls \{[^}]*grid-template-columns:\s*minmax\(260px,\s*520px\)\s+auto;[^}]*align-items:\s*end;/,
+    "输入框应限制宽度并与按钮按底边对齐"
+  );
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-board-table \{[^}]*table-layout:\s*fixed;/, "并列板块表必须固定列宽，避免横向滚动藏掉末列");
+  assert.doesNotMatch(html, /<th>数据时间<\/th>/, "板块卡片的采集时间已由 meta 展示，不应再占一列");
+  assert.match(stockSectorsModule, /empty\.colSpan\s*=\s*5/);
+  assert.doesNotMatch(stockSectorsModule, /market-touch-time/, "板块表移除数据时间列后不应继续渲染该单元格");
+  assert.match(stockSectorsModule, /market-board-amount/, "成交额应作为不可断词的片段，避免亿元单位孤字换行");
+  assert.match(stylesheet, /\.stocks-v5-board-table \.market-board-amount \{[^}]*white-space:\s*nowrap;/);
 });

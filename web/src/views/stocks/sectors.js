@@ -32,16 +32,21 @@ function metricValue(item, sortBy) {
   return sortBy === "amount" ? formatCompact(number) + " 元" : formatPercent(number);
 }
 
-function sectorSecondary(item) {
-  const parts = [item?.code || "代码未报告"];
+function sectorSecondaryNodes(item) {
+  const parts = [document.createTextNode(item?.code || "代码未报告")];
   const advancing = finiteNumberOrNull(item?.advancing_count);
   const declining = finiteNumberOrNull(item?.declining_count);
   if (advancing !== null || declining !== null) {
-    parts.push("上涨 " + (advancing === null ? "—" : advancing) + " / 下跌 " + (declining === null ? "—" : declining));
+    parts.push(document.createTextNode("上涨 " + (advancing === null ? "—" : advancing) + " / 下跌 " + (declining === null ? "—" : declining)));
   }
   const amount = finiteNumberOrNull(item?.amount);
-  if (amount !== null) parts.push("成交 " + formatCompact(amount) + " 元");
-  return parts.join(" · ");
+  if (amount !== null) {
+    const amountNode = document.createElement("span");
+    amountNode.className = "market-board-amount";
+    amountNode.textContent = "成交 " + formatCompact(amount) + " 元";
+    parts.push(amountNode);
+  }
+  return parts;
 }
 
 /**
@@ -118,7 +123,7 @@ export function bindStockSectors(getSettings) {
       if (!items.length) {
         const row = document.createElement("tr");
         const empty = document.createElement("td");
-        empty.colSpan = 6;
+        empty.colSpan = 5;
         empty.className = "table-empty";
         empty.textContent = "接口已响应，但该维度没有返回板块记录。";
         row.append(empty);
@@ -133,13 +138,15 @@ export function bindStockSectors(getSettings) {
           strong.textContent = item.name || "名称未报告";
           const small = document.createElement("small");
           small.className = "market-table-secondary";
-          small.textContent = sectorSecondary(item);
+          sectorSecondaryNodes(item).forEach((part, index) => {
+            if (index) small.append(document.createTextNode(" · "));
+            small.append(part);
+          });
           name.append(strong, small);
           row.append(name);
           row.append(cell(metricValue(item, sortBy), directionClass(sortBy === "amount" ? item.amount : sortBy === "change_5d" ? item.change_percent_5d : item.change_percent)));
           row.append(cell(item.leading_stock));
           row.append(cell(formatPercent(item.leader_change_percent), directionClass(item.leader_change_percent)));
-          row.append(cell(formatDateTime(data?.fetched_at), "market-touch-time"));
           body.append(row);
         });
       }

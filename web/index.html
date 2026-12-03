@@ -7,7 +7,7 @@
     <meta name="description" content="面向 A 股市场观察、个股行情分析与走势跟踪的研究工作台。" />
     <title>行情研究台 · A 股市场与个股研究</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=03d02862a8" />
+    <link rel="stylesheet" href="/styles.css?v=2a1fae685a" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -223,19 +223,21 @@
           <section class="panel stocks-v5-panel" aria-labelledby="stocks-locate-title">
             <div class="panel-heading"><div><h3 id="stocks-locate-title">快速定位</h3><p>输入 A 股代码或名称；回车等同于“进入详情”。</p></div><span class="availability-pill is-readonly">只做入口</span></div>
             <div class="stocks-v5-locate-grid">
-              <div class="field symbol-field">
-                <label for="symbol-input">股票名称 / 代码</label>
-                <input id="symbol-input" name="symbol" value="600519.SH" placeholder="如 贵州茅台 / 600519.SH" maxlength="64" autocomplete="off" aria-autocomplete="list" aria-controls="stock-search-results" aria-expanded="false" aria-describedby="stock-search-status" required />
-                <div class="stock-search-dropdown" id="stock-search-dropdown" hidden>
-                  <div class="stock-search-status" id="stock-search-status" role="status" aria-live="polite"></div>
-                  <div class="stock-search-results" id="stock-search-results" role="listbox" aria-label="股票搜索结果"></div>
+              <div class="stocks-v5-locate-controls">
+                <div class="field symbol-field">
+                  <label for="symbol-input">股票名称 / 代码</label>
+                  <input id="symbol-input" name="symbol" value="600519.SH" placeholder="如 贵州茅台 / 600519.SH" maxlength="64" autocomplete="off" aria-autocomplete="list" aria-controls="stock-search-results" aria-expanded="false" aria-describedby="stock-search-status" required />
+                  <div class="stock-search-dropdown" id="stock-search-dropdown" hidden>
+                    <div class="stock-search-status" id="stock-search-status" role="status" aria-live="polite"></div>
+                    <div class="stock-search-results" id="stock-search-results" role="listbox" aria-label="股票搜索结果"></div>
+                  </div>
                 </div>
-                <em>支持代码与名称联想；定位后进入个股详情页。</em>
+                <div class="stocks-v5-locate-actions">
+                  <button class="button button-primary" id="enter-stock-detail" type="button">进入详情 →</button>
+                  <button class="button button-secondary" id="add-to-watchlist-button" type="button" title="将当前输入的股票代码加入本地自选">＋ 加入自选</button>
+                </div>
               </div>
-              <div class="stocks-v5-locate-actions">
-                <button class="button button-primary" id="enter-stock-detail" type="button">进入详情 →</button>
-                <button class="button button-secondary" id="add-to-watchlist-button" type="button" title="将当前输入的股票代码加入本地自选">＋ 加入自选</button>
-              </div>
+              <em class="stocks-v5-locate-hint">支持代码与名称联想；定位后进入个股详情页。</em>
             </div>
             <div class="stocks-v5-locate-context"><span><strong>最近查看：</strong>贵州茅台 · 600519.SH</span><span>查询仅用于定位；下方行情表保持当前分页状态。</span></div>
           </section>
@@ -280,12 +282,12 @@
             <div class="stocks-v5-board-grid">
               <section class="stocks-v5-board-card" aria-labelledby="sector-industry-title">
                 <h4 id="sector-industry-title">行业排行 <span>按服务端行业分类聚合</span></h4>
-                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-industry-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-industry-body"><tr><td colspan="6" class="table-empty">等待加载行业排行。</td></tr></tbody></table></div>
+                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-industry-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th></tr></thead><tbody id="sector-industry-body"><tr><td colspan="5" class="table-empty">等待加载行业排行。</td></tr></tbody></table></div>
                 <p class="field-hint" id="sector-industry-meta">数据来源、版本与采集时间以服务端回包为准。</p>
               </section>
               <section class="stocks-v5-board-card" aria-labelledby="sector-concept-title">
                 <h4 id="sector-concept-title">概念排行 <span>按服务端概念分类聚合</span></h4>
-                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-concept-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-concept-body"><tr><td colspan="6" class="table-empty">等待加载概念排行。</td></tr></tbody></table></div>
+                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-concept-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th></tr></thead><tbody id="sector-concept-body"><tr><td colspan="5" class="table-empty">等待加载概念排行。</td></tr></tbody></table></div>
                 <p class="field-hint" id="sector-concept-meta">数据来源、版本与采集时间以服务端回包为准。</p>
               </section>
             </div>
