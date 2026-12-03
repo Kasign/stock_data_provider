@@ -74,9 +74,7 @@ const (
 
 // EvidenceReader is the News-owned authorized single-item read Port.
 // It exposes the Application use case behavior without exposing its concrete type.
-type EvidenceReader interface {
-	Execute(context.Context, GetEvidenceRequest) (ResearchEvidenceRecord, error)
-}
+type EvidenceReader = evidencecontract.EvidenceReader
 
 // EvidenceAssociation contracts used by the Researchflow↔News adapter.
 type (
