@@ -11,10 +11,13 @@ import (
 	"testing"
 	"time"
 
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -150,6 +153,32 @@ func (r *newsSearchIntegrationNotificationReceiver) Receive(ctx context.Context,
 	return nil
 }
 
+type newsSearchIntegrationExecutor struct {
+	adapter *newsstage.SearchCandidatesAdapter
+}
+
+func (e newsSearchIntegrationExecutor) ExecuteStage(
+	ctx context.Context,
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	parameters, err := newsstage.DecodeParameters(request.Parameters)
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	result, err := e.adapter.Execute(ctx, parameters)
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptSucceeded,
+		StageStatus:   stageport.StageSucceeded,
+		ProviderResult: &stageport.ProviderResult{
+			OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
+			Payload: result.Payload, QualitySummary: result.QualitySummary,
+		},
+	}, nil
+}
+
 type newsSearchIntegrationProvider struct {
 	calls               atomic.Int32
 	recoveryCalls       atomic.Int32
@@ -247,7 +276,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		OutputRegistryVersion: newsmodulebootstrap.NewsSearchStageOutputRegistryVersion,
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
-			Code: newsstage.SearchCandidatesStageCode, Required: true, Dependencies: []string{},
+			Code: newsmodulebootstrap.NewsSearchStageCode, Required: true, Dependencies: []string{},
 			Applicability: researchflowtemplate.ApplicabilityRule{
 				RuleRef: "integration.news.search_candidates.always", RuleVersion: "1.0.0",
 			},
@@ -422,27 +451,32 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	fixtureProvider := &newsSearchIntegrationProvider{cancellationStarted: make(chan struct{})}
-	searchExecutor, err := newsmodulebootstrap.NewNewsSearchStageExecutor(
+	searchAdapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(
 		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
-		newsmodulebootstrap.NewSearchCandidatesAdapter,
+	))
+	if err != nil {
+		t.Fatalf("创建 News Search Stage Adapter 失败: %v", err)
+	}
+	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
+	if err != nil {
+		t.Fatalf("加载 News Bootstrap 配置失败: %v", err)
+	}
+	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
+		ctx, newsConfig, nil, &newsstorage.MySQLRepository{}, func() string { return "news-search-integration" },
 	)
 	if err != nil {
-		t.Fatalf("创建 News Bootstrap Search Executor 失败: %v", err)
+		t.Fatalf("创建 News 公开 Researchflow 能力声明失败: %v", err)
 	}
-	declaration := stageport.ModuleCapabilities{
-		ModuleCode: "news",
-		Stages: []stageport.StageCapability{{
-			Registration:       stageport.Registration{StageCode: newsmodulebootstrap.NewsSearchStageCode, Executor: searchExecutor},
-			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
-		}},
-		OutputRegistries: []stageport.OutputRegistryDescriptor{
-			newsmodulebootstrap.NewsStageOutputDescriptor(newsmodulebootstrap.NewsSearchStageOutputRegistryVersion, false),
-		},
-		ResourceInventories: []stageport.ResourceInventory{{
-			PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
-			Kind:      stageport.ResourceInventoryProviderCodes,
-			Values:    []string{fixtureProvider.Code()},
-		}},
+	declaration := newsCapabilities.Declaration()
+	if len(declaration.Stages) != 1 || len(declaration.OutputRegistries) != 1 ||
+		len(declaration.ResourceInventories) != 1 ||
+		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode {
+		t.Fatalf("未配置 Feed 时应仅发布 News Search 能力：%+v", declaration)
+	}
+	declaration.Stages[0].Registration.Executor = newsSearchIntegrationExecutor{adapter: searchAdapter}
+	declaration.ResourceInventories[0].Values = []string{fixtureProvider.Code()}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("News 公开 Researchflow 能力声明无效: %v", err)
 	}
 	policies, err := researchflowbootstrap.BuildModuleResourcePolicies(declaration)
 	if err != nil {
