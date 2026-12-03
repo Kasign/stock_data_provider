@@ -3,6 +3,8 @@
 package contract
 
 import (
+	"context"
+
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
