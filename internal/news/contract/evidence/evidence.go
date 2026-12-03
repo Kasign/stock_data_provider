@@ -151,3 +151,99 @@ type ResearchEvidenceQuery interface {
 	ListEvidence(context.Context, ListEvidenceRequest) (ResearchEvidencePage, error)
 }
 
+func (r GetEvidenceRequest) Validate(now time.Time) error {
+	if !validEvidenceCaller(r.CallerRef) ||
+		!validEvidencePurpose(r.PurposeCode) ||
+		!validEvidenceContentLevel(r.RequestedContentLevel) ||
+		!validEvidenceTime(r.SystemAsOf, now) ||
+		!validEvidenceOpaqueRef(r.NewsID) ||
+		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) {
+		return ErrInvalidEvidenceQuery
+	}
+	return nil
+}
+
+func (r ListEvidenceRequest) Validate(now time.Time) error {
+	if !validEvidenceCaller(r.CallerRef) ||
+		!validEvidencePurpose(r.PurposeCode) ||
+		!validEvidenceContentLevel(r.RequestedContentLevel) ||
+		!validEvidenceTime(r.SystemAsOf, now) ||
+		r.Filters == nil ||
+		r.PageSize < 1 || r.PageSize > 100 ||
+		(r.Cursor != nil && (*r.Cursor == "" || len(*r.Cursor) > 4096 || hasEvidenceControl(*r.Cursor))) {
+		return ErrInvalidEvidenceQuery
+	}
+	filters := r.Filters
+	if !validEvidenceRefList(filters.NewsIDs, 100) ||
+		!validEvidenceRefList(filters.SourceRefs, 50) ||
+		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
+		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) {
+		return ErrInvalidEvidenceQuery
+	}
+	return nil
+}
+
+func validEvidenceCaller(value string) bool {
+	return validEvidenceOpaqueRef(value)
+}
+
+func validEvidenceOpaqueRef(value string) bool {
+	return value != "" && value == strings.TrimSpace(value) && len(value) <= 256 && !hasEvidenceControl(value)
+}
+
+func validEvidencePurpose(value EvidencePurposeCode) bool {
+	switch value {
+	case EvidencePurposeResearchAnalysis, EvidencePurposeRiskReview, EvidencePurposeUserDisplay:
+		return true
+	default:
+		return false
+	}
+}
+
+func validEvidenceContentLevel(value EvidenceContentLevel) bool {
+	switch value {
+	case EvidenceContentMetadata, EvidenceContentSummary, EvidenceContentSnippet, EvidenceContentFull:
+		return true
+	default:
+		return false
+	}
+}
+
+func validEvidenceRefList(values []string, maximum int) bool {
+	if len(values) > maximum {
+		return false
+	}
+	seen := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		if !validEvidenceOpaqueRef(value) {
+			return false
+		}
+		if _, exists := seen[value]; exists {
+			return false
+		}
+		seen[value] = struct{}{}
+	}
+	return true
+}
+
+func validEvidenceTime(value, now time.Time) bool {
+	return !value.IsZero() && !value.After(now) && validEvidenceUTC(value)
+}
+
+func validEvidenceOptionalTime(value *time.Time) bool {
+	return value == nil || (!value.IsZero() && validEvidenceUTC(*value))
+}
+
+func validEvidenceUTC(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
+}
+
+func orderedEvidenceTimes(from, to *time.Time) bool {
+	return from == nil || to == nil || !from.After(*to)
+}
+
+func hasEvidenceControl(value string) bool {
+	return strings.IndexFunc(value, unicode.IsControl) >= 0
+}
