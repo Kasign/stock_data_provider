@@ -26,11 +26,11 @@ type quantStageAssociationSpec struct {
 type quantStageAssociationCapabilityPorts struct {
 	quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	quantcontract.CloseSeriesSnapshotReader
-	quantstagecontract.TradingFactsSnapshotCreator
+	quantcontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
-	quantstagecontract.OrderBookSnapshotCreator
+	quantcontract.OrderBookSnapshotCreator
 	quantcontract.OrderBookFactsReader
-	quantstagecontract.LimitPoolSnapshotCreator
+	quantcontract.LimitPoolSnapshotCreator
 	quantcontract.LimitPoolFactsReader
 	quantcontract.RiskDecisionIDGenerator
 	quantresult.Repository
