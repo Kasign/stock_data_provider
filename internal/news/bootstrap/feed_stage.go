@@ -16,9 +16,9 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
 
-// FeedStage is the News-owned Feed application composition consumed by the
+// feedStage is the News-owned Feed application composition consumed by the
 // Root Server's Researchflow Stage dispatcher.
-type FeedStage struct {
+type feedStage struct {
 	Adapter          *newsstage.FeedCollectionAdapter
 	ResourceRefs     []string
 	SourcePolicies   []newsconfig.FeedSource
@@ -29,10 +29,10 @@ type FeedStage struct {
 	availabilityReviewer  *newsapp.ReviewCollectedAvailability
 }
 
-// NewFeedSourceCatalog builds the immutable source catalog shared by Feed
+// newFeedSourceCatalog builds the immutable source catalog shared by Feed
 // collection and News diagnostics. It keeps registration conversion and
 // catalog validation inside the News module.
-func NewFeedSourceCatalog(
+func newFeedSourceCatalog(
 	sources []newsconfig.FeedSource,
 ) (newsapp.SourceCatalog, []newsapp.SourceEndpointRegistration, error) {
 	registrations := feedRegistrations(sources)
@@ -43,13 +43,13 @@ func NewFeedSourceCatalog(
 	return catalog, registrations, nil
 }
 
-func newFeedStage(
+func newfeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,
 	repository newscontract.Repository,
 	ingestID func() string,
-) (*FeedStage, error) {
+) (*feedStage, error) {
 	feedSources := cfg.FeedSources()
 	providerPolicies := cfg.ProviderOutputPolicies()
 	qualifications := cfg.AvailabilityQualifications()
@@ -63,7 +63,7 @@ func newFeedStage(
 		return nil, errors.New("News Feed composition requires startup context, shared Platform HTTP Client, News Repository and ingest ID generator")
 	}
 
-	sourceCatalog, registrations, err := NewFeedSourceCatalog(feedSources)
+	sourceCatalog, registrations, err := newFeedSourceCatalog(feedSources)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func newFeedStage(
 	for _, sourceID := range policySourceIDs {
 		sourcePolicies = append(sourcePolicies, policies[sourceID])
 	}
-	return &FeedStage{
+	return &feedStage{
 		Adapter: adapter, ResourceRefs: resourceRefs,
 		SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies,
 		availabilityQualifier: availabilityQualifier,
