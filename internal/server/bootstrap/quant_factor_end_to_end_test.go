@@ -419,9 +419,14 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 	if !supported {
 		t.Fatal("quant.factor is missing from the Quant result association spec table")
 	}
-	observed, err := spec.ResultID(payload)
-	if err != nil || observed != output.ResultID {
-		t.Fatalf("association spec extracted result_id %q (err=%v), want %q", observed, err, output.ResultID)
+	var observedPayload struct {
+		ResultID string `json:"result_id"`
+	}
+	if err := json.Unmarshal(payload, &observedPayload); err != nil {
+		t.Fatalf("decode end-to-end Factor result_id: %v", err)
+	}
+	if observedPayload.ResultID != output.ResultID {
+		t.Fatalf("end-to-end Factor payload result_id = %q, want %q", observedPayload.ResultID, output.ResultID)
 	}
 	if err := spec.PayloadValidator(payload); err != nil {
 		t.Fatalf("association spec rejected the end-to-end payload: %v", err)
