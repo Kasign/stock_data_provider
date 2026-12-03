@@ -13,12 +13,12 @@ import (
 
 	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
-	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 )
 
 type outboxFake struct {
 	mu          sync.Mutex
-	events      []researchapp.NotificationEventEnvelope
+	events      []researchbootstrap.NotificationEventEnvelope
 	claimed     int
 	confirmed   []string
 	retried     []string
@@ -31,10 +31,10 @@ type outboxFake struct {
 	leasePeriod time.Duration
 }
 
-func (f *outboxFake) Claim(_ context.Context, worker string, limit int, lease time.Duration) ([]researchapp.NotificationEventEnvelope, error) {
+func (f *outboxFake) Claim(_ context.Context, worker string, limit int, lease time.Duration) ([]researchbootstrap.NotificationEventEnvelope, error) {
 	f.claimed++
 	f.workerID, f.batchSize, f.leasePeriod = worker, limit, lease
-	return append([]researchapp.NotificationEventEnvelope(nil), f.events...), nil
+	return append([]researchbootstrap.NotificationEventEnvelope(nil), f.events...), nil
 }
 func (f *outboxFake) Confirm(_ context.Context, eventID, _, _ string) error {
 	f.mu.Lock()
@@ -69,8 +69,8 @@ func relayConfig() Config {
 	return Config{WorkerID: "relay-worker", BatchSize: 8, PollInterval: time.Second, LeaseDuration: 30 * time.Second, RetryDelay: 20 * time.Second}
 }
 
-func relayEvent() researchapp.NotificationEventEnvelope {
-	return researchapp.NotificationEventEnvelope{
+func relayEvent() researchbootstrap.NotificationEventEnvelope {
+	return researchbootstrap.NotificationEventEnvelope{
 		EventID: "nte_1", EventType: "research.event.lifecycle_changed", SchemaVersion: "1.0.0",
 		SourceModule: "research", OccurredAt: "2026-11-12T00:00:00Z", PublishedAt: "2026-11-12T00:00:01Z",
 		SubjectRef: "research-event:evt_1", IdempotencyKey: "research-event-state:research-event:evt_1:1",
@@ -80,7 +80,7 @@ func relayEvent() researchapp.NotificationEventEnvelope {
 }
 
 func TestProcessOnceForwardsEnvelopeAndConfirmsLease(t *testing.T) {
-	outbox := &outboxFake{events: []researchapp.NotificationEventEnvelope{relayEvent()}}
+	outbox := &outboxFake{events: []researchbootstrap.NotificationEventEnvelope{relayEvent()}}
 	receiver := &receiverFake{}
 	relay, err := NewResearchOutboxRelay(outbox, receiver, relayConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -104,7 +104,7 @@ func TestProcessOnceForwardsEnvelopeAndConfirmsLease(t *testing.T) {
 }
 
 func TestProcessOnceRejectsPermanentEventContractErrors(t *testing.T) {
-	outbox := &outboxFake{events: []researchapp.NotificationEventEnvelope{relayEvent()}}
+	outbox := &outboxFake{events: []researchbootstrap.NotificationEventEnvelope{relayEvent()}}
 	receiver := &receiverFake{err: notificationschema.ErrUnknownSchema}
 	relay, err := NewResearchOutboxRelay(outbox, receiver, relayConfig(), nil)
 	if err != nil {
@@ -119,7 +119,7 @@ func TestProcessOnceRejectsPermanentEventContractErrors(t *testing.T) {
 }
 
 func TestProcessOnceRetriesTransientInboxErrors(t *testing.T) {
-	outbox := &outboxFake{events: []researchapp.NotificationEventEnvelope{relayEvent()}}
+	outbox := &outboxFake{events: []researchbootstrap.NotificationEventEnvelope{relayEvent()}}
 	receiver := &receiverFake{err: errors.New("database temporarily unavailable")}
 	relay, err := NewResearchOutboxRelay(outbox, receiver, relayConfig(), nil)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestProcessOnceRetriesTransientInboxErrors(t *testing.T) {
 
 func TestProcessOnceReturnsConfirmationFailureForLeaseRecovery(t *testing.T) {
 	confirmErr := errors.New("outbox confirmation failed")
-	outbox := &outboxFake{events: []researchapp.NotificationEventEnvelope{relayEvent()}, confirmErr: confirmErr}
+	outbox := &outboxFake{events: []researchbootstrap.NotificationEventEnvelope{relayEvent()}, confirmErr: confirmErr}
 	receiver := &receiverFake{}
 	relay, err := NewResearchOutboxRelay(outbox, receiver, relayConfig(), nil)
 	if err != nil {
@@ -164,7 +164,7 @@ func TestConfigRejectsInvalidValues(t *testing.T) {
 }
 
 func TestProcessOnceHandlesEveryClaimedEvent(t *testing.T) {
-	events := []researchapp.NotificationEventEnvelope{relayEvent(), relayEvent()}
+	events := []researchbootstrap.NotificationEventEnvelope{relayEvent(), relayEvent()}
 	events[1].EventID = "nte_2"
 	outbox := &outboxFake{events: events}
 	var received atomic.Int64

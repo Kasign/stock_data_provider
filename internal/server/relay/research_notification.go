@@ -11,7 +11,7 @@ import (
 	"time"
 
 	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
-	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 )
 
 const (
@@ -20,7 +20,7 @@ const (
 )
 
 type Outbox interface {
-	Claim(context.Context, string, int, time.Duration) ([]researchapp.NotificationEventEnvelope, error)
+	Claim(context.Context, string, int, time.Duration) ([]researchbootstrap.NotificationEventEnvelope, error)
 	Confirm(context.Context, string, string, string) error
 	Retry(context.Context, string, string, string, time.Duration, string) error
 	Reject(context.Context, string, string, string, string) error
@@ -185,7 +185,7 @@ func (r *ResearchOutboxRelay) ProcessOnce(ctx context.Context) error {
 	return result
 }
 
-func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchapp.NotificationEventEnvelope) error {
+func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchbootstrap.NotificationEventEnvelope) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		if rejectErr := r.outbox.Reject(ctx, event.EventID, r.config.WorkerID, event.LeaseToken, rejectInvalidEventReason); rejectErr != nil {

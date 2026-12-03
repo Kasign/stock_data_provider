@@ -65,8 +65,21 @@ func NewServiceWithClaims(
 	)
 }
 
-// NewOutboxService assembles the Research-owned Outbox Application service and SQL repository.
-func NewOutboxService(db *sql.DB) (*application.OutboxService, error) {
+// NotificationEventEnvelope is the stable Research Outbox message DTO exposed by Bootstrap.
+type NotificationEventEnvelope = application.NotificationEventEnvelope
+
+// OutboxDispatchPort is the narrow delivery boundary consumed by the Root Server relay.
+type OutboxDispatchPort interface {
+	Claim(context.Context, string, int, time.Duration) ([]NotificationEventEnvelope, error)
+	Confirm(context.Context, string, string, string) error
+	Retry(context.Context, string, string, string, time.Duration, string) error
+	Reject(context.Context, string, string, string, string) error
+}
+
+var _ OutboxDispatchPort = (*application.OutboxService)(nil)
+
+// NewOutboxService assembles the Research-owned Outbox service behind its stable Bootstrap port.
+func NewOutboxService(db *sql.DB) (OutboxDispatchPort, error) {
 	if db == nil {
 		return nil, errors.New("Research Outbox requires the shared SQL database")
 	}
