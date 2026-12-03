@@ -91,11 +91,11 @@ func findExportedBootstrapFunctionLeaks(root string) ([]string, error) {
 			continue
 		}
 		for _, name := range exportedTopLevelFunctions(owner) {
-			if hasCrossModuleFunctionConsumer(packages, owner, name) {
+			if hasExternalPackageFunctionConsumer(packages, owner, name) {
 				continue
 			}
 			issues = append(issues, owner.importPath+"."+name+
-				" 已导出，但没有跨模块生产消费者")
+				" 已导出，但没有包外生产消费者")
 		}
 	}
 	sort.Strings(issues)
@@ -175,9 +175,9 @@ func exportedTopLevelFunctions(pkg *goPackage) []string {
 	return names
 }
 
-func hasCrossModuleFunctionConsumer(packages []*goPackage, owner *goPackage, functionName string) bool {
+func hasExternalPackageFunctionConsumer(packages []*goPackage, owner *goPackage, functionName string) bool {
 	for _, consumer := range packages {
-		if consumer.module == owner.module {
+		if consumer.importPath == owner.importPath {
 			continue
 		}
 		for _, source := range consumer.files {

@@ -18,10 +18,10 @@ func writeFixture(t *testing.T, root, name, content string) {
 	}
 }
 
-func TestExportedBootstrapFunctionRequiresCrossModuleConsumer(t *testing.T) {
+func TestExportedBootstrapFunctionRequiresExternalPackageConsumer(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "internal/news/bootstrap/api.go", "package bootstrap\nfunc BuildPrivateTemplate() {}\n")
-	writeFixture(t, root, "internal/server/bootstrap/use.go",
+	writeFixture(t, root, "internal/news/application/use.go",
 		"package bootstrap\nimport newsbootstrap \"example.com/stock-analysis-flow/internal/news/bootstrap\"\nfunc Compose() { newsbootstrap.BuildPrivateTemplate() }\n")
 	issues, err := findExportedBootstrapFunctionLeaks(root)
 	if err != nil {
