@@ -531,8 +531,7 @@ func newQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, 
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
-
- // NewQuantFactorStageExecutor exposes the Factor Stage executor factory for explicit module composition.
+// NewQuantFactorStageExecutor exposes the Factor Stage executor factory for explicit module composition.
 func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
 	return newQuantFactorStageExecutor(adapter)
 }
