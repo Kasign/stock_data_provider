@@ -464,7 +464,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	return registry, policies, schemas, identity
 }
 
-func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *testing.T) {
+func TestbuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, false)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -474,7 +474,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := BuildNewsSearchWorkflowTemplate(
+	value, err := buildNewsSearchWorkflowTemplate(
 		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), "",
 	)
 	if err != nil {
@@ -512,7 +512,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	}
 }
 
-func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *testing.T) {
+func TestbuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -522,7 +522,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := BuildNewsSearchWorkflowTemplate(
+	value, err := buildNewsSearchWorkflowTemplate(
 		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, "", registry.Version(),
 	)
 	if err != nil {
@@ -534,7 +534,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *tes
 	}
 }
 
-func TestBuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *testing.T) {
+func TestbuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, false)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -545,21 +545,21 @@ func TestBuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *tes
 		t.Fatal(err)
 	}
 	evaluator := ResearchflowApplicabilityEvaluator{}
-	if _, err := BuildNewsSearchWorkflowTemplate(nil, policies, schemas, evaluator, registry.Version(), ""); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(nil, policies, schemas, evaluator, registry.Version(), ""); err == nil {
 		t.Fatal("missing Output Registry was accepted")
 	}
-	if _, err := BuildNewsSearchWorkflowTemplate(registry, nil, schemas, evaluator, registry.Version(), ""); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(registry, nil, schemas, evaluator, registry.Version(), ""); err == nil {
 		t.Fatal("missing ResourcePolicy Registry was accepted")
 	}
-	if _, err := BuildNewsSearchWorkflowTemplate(registry, policies, nil, evaluator, registry.Version(), ""); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(registry, policies, nil, evaluator, registry.Version(), ""); err == nil {
 		t.Fatal("missing parameter Schema validator was accepted")
 	}
-	if _, err := BuildNewsSearchWorkflowTemplate(registry, policies, schemas, nil, registry.Version(), ""); err == nil {
+	if _, err := buildNewsSearchWorkflowTemplate(registry, policies, schemas, nil, registry.Version(), ""); err == nil {
 		t.Fatal("missing Applicability evaluator was accepted")
 	}
 }
 
-func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t *testing.T) {
+func TestbuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -570,7 +570,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 		t.Fatal(err)
 	}
 	refs := []string{"source-a/primary@" + strings.Repeat("a", 64), "source-b/primary@" + strings.Repeat("b", 64)}
-	value, err := BuildNewsFeedWorkflowTemplate(
+	value, err := buildNewsFeedWorkflowTemplate(
 		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), refs,
 	)
 	if err != nil {
@@ -608,7 +608,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	}
 }
 
-func TestBuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T) {
+func TestbuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -618,16 +618,16 @@ func TestBuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := BuildNewsFeedWorkflowTemplate(
+	if _, err := buildNewsFeedWorkflowTemplate(
 		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), nil,
 	); err == nil {
 		t.Fatal("News Feed workflow template accepted empty source inventory")
 	}
 }
 
-func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestbuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.SMA20StageCode)
-	value, err := BuildQuantSMA20WorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantSMA20WorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,9 +643,9 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	}
 }
 
-func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestbuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.FactorStageCode)
-	value, err := BuildQuantFactorWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantFactorWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -661,9 +661,9 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 	}
 }
 
-func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestbuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.TrendStageCode)
-	value, err := BuildQuantTrendWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantTrendWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -679,9 +679,9 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	}
 }
 
-func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestbuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.RiskStageCode)
-	value, err := BuildQuantRiskWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantRiskWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +707,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 		entry := descriptor.Entries[0]
 		discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
 	}
-	combined, err := BuildQuantResearchOutputRegistry(
+	combined, err := buildQuantResearchOutputRegistry(
 		declaration.OutputRegistries, discriminators, QuantResearchCombinedOutputRegistryVersion,
 	)
 	if err != nil {
@@ -773,7 +773,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
 	}
-	propagation := QuantResearchPropagation()
+	propagation := quantResearchPropagation()
 	for index, stage := range value.Stages {
 		if stage.Code != wantCodes[index] || !stage.Required || len(stage.Dependencies) != 0 {
 			t.Errorf("quant.research Stage %d shape drifted: %+v", index, stage)

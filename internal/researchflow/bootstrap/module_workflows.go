@@ -102,7 +102,7 @@ func BuildModuleWorkflowSet(
 		if hasFeed {
 			searchVersion, feedVersion = "", newsRegistry.Version()
 		}
-		searchTemplate, buildErr := BuildNewsSearchWorkflowTemplate(
+		searchTemplate, buildErr := buildNewsSearchWorkflowTemplate(
 			newsRegistry, policyRegistry, schemas, applicability, searchVersion, feedVersion,
 		)
 		if buildErr != nil {
@@ -114,7 +114,7 @@ func BuildModuleWorkflowSet(
 			if !inventoryOK || len(sourceRefs) == 0 {
 				return nil, errors.New("News Feed Stage is declared without a configured Source/Endpoint inventory")
 			}
-			feedTemplate, feedErr := BuildNewsFeedWorkflowTemplate(
+			feedTemplate, feedErr := buildNewsFeedWorkflowTemplate(
 				newsRegistry, policyRegistry, schemas, applicability, newsRegistry.Version(), sourceRefs,
 			)
 			if feedErr != nil {
@@ -165,22 +165,22 @@ func BuildModuleWorkflowSet(
 			return nil
 		}
 		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantSMA20WorkflowTemplate(r, policyRegistry, schemas, applicability, id)
+			return buildQuantSMA20WorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantFactorWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
+			return buildQuantFactorWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantTrendWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
+			return buildQuantTrendWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
 		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
-			return BuildQuantRiskWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
+			return buildQuantRiskWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
@@ -222,7 +222,7 @@ func BuildModuleWorkflowSet(
 			factor, _ := outputs.forStage(requiredCodes[1])
 			trend, _ := outputs.forStage(requiredCodes[2])
 			risk, _ := outputs.forStage(requiredCodes[3])
-			researchTemplate, combined, buildErr := BuildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policyRegistry, contract)
+			researchTemplate, combined, buildErr := buildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policyRegistry, contract)
 			if buildErr != nil {
 				return nil, fmt.Errorf("preflight Quant Research workflow template: %w", buildErr)
 			}

@@ -20,9 +20,9 @@ const (
 	QuantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
 )
 
-// BuildQuantTrendWorkflowTemplate 构建并校验 Quant Trend 冻结工作流模板。
+// buildQuantTrendWorkflowTemplate 构建并校验 Quant Trend 冻结工作流模板。
 // identity 携带 Quant 模块的冻结 Stage 身份，由 Server 组合根注入，本模块不复制权威定义。
-func BuildQuantTrendWorkflowTemplate(
+func buildQuantTrendWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,

@@ -20,9 +20,9 @@ const (
 	QuantRiskRetryPolicyRef          = "quant.risk.retry@1.0.0"
 )
 
-// BuildQuantRiskWorkflowTemplate 构建并校验 Quant Risk 冻结工作流模板。
+// buildQuantRiskWorkflowTemplate 构建并校验 Quant Risk 冻结工作流模板。
 // identity 携带 Quant 模块的冻结 Stage 身份，由 Server 组合根注入，本模块不复制权威定义。
-func BuildQuantRiskWorkflowTemplate(
+func buildQuantRiskWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,

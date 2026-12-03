@@ -35,10 +35,10 @@ type QuantResearchTemplateContract struct {
 	StageDiscriminators         [][3]string
 }
 
-// BuildQuantResearchOutputRegistry 构建 quant.research 模板的合并 Output Registry。
+// buildQuantResearchOutputRegistry 构建 quant.research 模板的合并 Output Registry。
 // Entry 直接来自四个单 Stage 的 descriptor，保证每个判别项与校验器只有单一权威；
 // 若在此手抄 Entry，单 Stage 契约发生漂移时将无法被发现。
-func BuildQuantResearchOutputRegistry(
+func buildQuantResearchOutputRegistry(
 	descriptors []stageport.OutputRegistryDescriptor,
 	discriminators [][3]string,
 	registryVersion string,
@@ -65,10 +65,10 @@ func BuildQuantResearchOutputRegistry(
 	return registry, nil
 }
 
-// QuantResearchPropagation 与四个单 Stage Quant 模板及决策 D5 保持一致：
+// quantResearchPropagation 与四个单 Stage Quant 模板及决策 D5 保持一致：
 // degraded 被接受，其余非成功态一律 Fail。risk 的 reject 是携带
 // decision_status=reject 的成功 Stage，不会走 degraded 路径。
-func QuantResearchPropagation() template.PropagationPolicy {
+func quantResearchPropagation() template.PropagationPolicy {
 	return template.PropagationPolicy{
 		OnDegraded: domain.PropagateAccept,
 		OnSkipped:  domain.PropagateFail,
@@ -78,10 +78,10 @@ func QuantResearchPropagation() template.PropagationPolicy {
 	}
 }
 
-// QuantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
+// quantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
 // MaxAttempts=1 与空 retry codes 与单 Stage 模板相同；每个 Stage 的超时
 // 沿用对应单 Stage 模板的冻结值。
-func QuantResearchRetry(ref string, attemptTimeoutMS int64) template.RetryPolicy {
+func quantResearchRetry(ref string, attemptTimeoutMS int64) template.RetryPolicy {
 	return template.RetryPolicy{
 		Ref:                  ref,
 		MaxAttempts:          1,
@@ -91,10 +91,10 @@ func QuantResearchRetry(ref string, attemptTimeoutMS int64) template.RetryPolicy
 	}
 }
 
-// BuildQuantResearchWorkflowTemplate 构建四 Stage 并行模板。
+// buildQuantResearchWorkflowTemplate 构建四 Stage 并行模板。
 // preflight 的 stage 携带已构造好的单 Stage Registry；合并 Registry 在此构造，
 // 模板引用其版本。只有四个 Quant Stage 全部配置时才装配该模板。
-func BuildQuantResearchWorkflowTemplate(
+func buildQuantResearchWorkflowTemplate(
 	sma, factor, trend, risk *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	contract QuantResearchTemplateContract,
@@ -108,13 +108,13 @@ func BuildQuantResearchWorkflowTemplate(
 		risk.Version() != contract.RiskOutputRegistryVersion {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registries do not match their frozen versions")
 	}
-	combined, err := BuildQuantResearchOutputRegistry(
+	combined, err := buildQuantResearchOutputRegistry(
 		contract.StageDescriptors, contract.StageDiscriminators, contract.CombinedRegistryVersion,
 	)
 	if err != nil {
 		return template.WorkflowTemplate{}, nil, err
 	}
-	propagation := QuantResearchPropagation()
+	propagation := quantResearchPropagation()
 	value := template.WorkflowTemplate{
 		Ref:                   QuantResearchWorkflowTemplateRef,
 		Version:               QuantResearchWorkflowTemplateVersion,
@@ -132,7 +132,7 @@ func BuildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: QuantSMA20ApplicabilityRuleRef, RuleVersion: QuantSMA20ApplicabilityVersion,
 				},
-				Retry:       QuantResearchRetry(QuantSMA20RetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(QuantSMA20RetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -142,7 +142,7 @@ func BuildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: QuantFactorApplicabilityRuleRef, RuleVersion: QuantFactorApplicabilityVersion,
 				},
-				Retry:       QuantResearchRetry(QuantFactorRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(QuantFactorRetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -152,7 +152,7 @@ func BuildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: QuantTrendApplicabilityRuleRef, RuleVersion: QuantTrendApplicabilityVersion,
 				},
-				Retry:       QuantResearchRetry(QuantTrendRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(QuantTrendRetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -162,7 +162,7 @@ func BuildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: QuantRiskApplicabilityRuleRef, RuleVersion: QuantRiskApplicabilityVersion,
 				},
-				Retry:       QuantResearchRetry(QuantRiskRetryPolicyRef, 60000),
+				Retry:       quantResearchRetry(QuantRiskRetryPolicyRef, 60000),
 				Propagation: propagation,
 			},
 		},

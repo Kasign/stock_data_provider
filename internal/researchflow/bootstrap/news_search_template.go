@@ -22,9 +22,9 @@ const (
 	NewsSearchRetryPolicyRef                  = "news.search_candidates.retry@1.0.0"
 )
 
-// BuildNewsSearchWorkflowTemplate 构建并校验 News Search 冻结工作流模板。
+// buildNewsSearchWorkflowTemplate 构建并校验 News Search 冻结工作流模板。
 // 从 Server 迁入以保持模板规则与 fail-closed preflight 属于 Researchflow 模块所有权。
-func BuildNewsSearchWorkflowTemplate(
+func buildNewsSearchWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,

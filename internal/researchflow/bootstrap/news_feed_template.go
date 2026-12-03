@@ -21,9 +21,9 @@ const (
 	NewsFeedRetryPolicyRef          = "news.feed_collection.retry@1.0.0"
 )
 
-// BuildNewsFeedWorkflowTemplate 构建并校验 News Feed 冻结工作流模板。
+// buildNewsFeedWorkflowTemplate 构建并校验 News Feed 冻结工作流模板。
 // 从 Server 迁入以保持模板规则与 fail-closed preflight 属于 Researchflow 模块所有权。
-func BuildNewsFeedWorkflowTemplate(
+func buildNewsFeedWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,

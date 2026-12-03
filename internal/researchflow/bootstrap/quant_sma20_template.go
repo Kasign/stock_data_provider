@@ -20,9 +20,9 @@ const (
 	QuantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
 )
 
-// BuildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。
+// buildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。
 // identity 携带 Quant 模块的冻结 Stage 身份，由 Server 组合根注入，本模块不复制权威定义。
-func BuildQuantSMA20WorkflowTemplate(
+func buildQuantSMA20WorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,

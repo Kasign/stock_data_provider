@@ -20,9 +20,9 @@ const (
 	QuantFactorRetryPolicyRef          = "quant.factor.retry@1.0.0"
 )
 
-// BuildQuantFactorWorkflowTemplate 构建并校验 Quant Factor 冻结工作流模板。
+// buildQuantFactorWorkflowTemplate 构建并校验 Quant Factor 冻结工作流模板。
 // identity 携带 Quant 模块的冻结 Stage 身份，由 Server 组合根注入，本模块不复制权威定义。
-func BuildQuantFactorWorkflowTemplate(
+func buildQuantFactorWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
