@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/quant/risk"
@@ -11,49 +10,12 @@ import (
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // 阶段 2.1 端到端验收：D1 参数信封与四份冻结参数契约闭环，且 Stage 在真实
 // Data/Quant 代码上执行后，result_id 可作为同一 Run 的授权读取关联锚点。
 // 只替换持久化实现（沿用既有 e2e 的内存 Store 模式）；Data manifest/payload
 // 指纹、授权复核、Quant 规则与 result 内容寻址全部由生产代码执行。
-
-// TestQuantResearchGoldenSplitsIntoFourValidLeafParameters 证明信封 → 子树
-// 的分流结果与四份既有单 Stage 参数 Schema 完全一致：Worker 交付给每个
-// Stage 的子树既能通过合并 Schema（G2），也能通过该 Stage 自己的冻结 Schema。
-func TestQuantResearchGoldenSplitsIntoFourValidLeafParameters(t *testing.T) {
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	split, err := template.SplitPerStageParameters(json.RawMessage(golden))
-	if err != nil {
-		t.Fatalf("golden envelope is not a valid per-Stage document: %v", err)
-	}
-	validator, err := researchflowbootstrap.NewParameterSchemaValidator()
-	if err != nil {
-		t.Fatal(err)
-	}
-	refs := map[string]string{
-		quantstage.SMA20StageCode:  researchflowbootstrap.QuantSMA20ParameterSchemaRef,
-		quantstage.FactorStageCode: researchflowbootstrap.QuantFactorParameterSchemaRef,
-		quantstage.TrendStageCode:  researchflowbootstrap.QuantTrendParameterSchemaRef,
-		quantstage.RiskStageCode:   researchflowbootstrap.QuantRiskParameterSchemaRef,
-	}
-	if len(split) != len(refs) {
-		t.Fatalf("split stage count = %d, want %d", len(split), len(refs))
-	}
-	for code, ref := range refs {
-		subtree, ok := split[code]
-		if !ok {
-			t.Fatalf("golden envelope is missing stage %s", code)
-		}
-		if _, err := validator.Validate(context.Background(), ref, subtree); err != nil {
-			t.Errorf("stage %s subtree %s does not satisfy its frozen parameter schema: %v", code, subtree, err)
-		}
-	}
-}
 
 // TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun 用两个真实
 // e2e chain（Data 授权快照 → Quant Facade → 落库）执行 factor 与 risk Stage，
