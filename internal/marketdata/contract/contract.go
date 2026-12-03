@@ -6,6 +6,7 @@ package contract
 import (
 	"errors"
 
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdataapplication "example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdataauthorization "example.com/stock-analysis-flow/internal/marketdata/authorization"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
@@ -33,13 +34,13 @@ type (
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
 // 不直接依赖 Data Application 包。
 type (
-	MarketDataReader                      = marketdataapplication.MarketDataReader
-	DailyBarsQuery                        = marketdataapplication.DailyBarsQuery
-	AdjustmentBasis                       = marketdataapplication.AdjustmentBasis
-	DailyBarsCloseSeriesSnapshot          = marketdataapplication.DailyBarsCloseSeriesSnapshot
-	SecurityTradingStatusFactsSnapshot    = marketdataapplication.SecurityTradingStatusFactsSnapshot
-	OrderBookFactsSnapshot                = marketdataapplication.OrderBookFactsSnapshot
-	LimitPoolFactsSnapshot                = marketdataapplication.LimitPoolFactsSnapshot
+	MarketDataReader                      = marketdataapp.MarketDataReader
+	DailyBarsQuery                        = marketdataapp.DailyBarsQuery
+	AdjustmentBasis                       = marketdataapp.AdjustmentBasis
+	DailyBarsCloseSeriesSnapshot          = marketdataapp.DailyBarsCloseSeriesSnapshot
+	SecurityTradingStatusFactsSnapshot    = marketdataapp.SecurityTradingStatusFactsSnapshot
+	OrderBookFactsSnapshot                = marketdataapp.OrderBookFactsSnapshot
+	LimitPoolFactsSnapshot                = marketdataapp.LimitPoolFactsSnapshot
 )
 
 // 快照引用 DTO 别名。
@@ -50,7 +51,7 @@ type (
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
 )
 
-const AdjustmentNone = marketdataapplication.AdjustmentNone
+const AdjustmentNone = marketdataapp.AdjustmentNone
 
 // 网络层端口别名。
 type (
