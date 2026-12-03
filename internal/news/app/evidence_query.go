@@ -2,10 +2,42 @@ package app
 
 import (
 	"context"
-		"time"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/news/domain"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
+)
+
+
+)
+
+const (
+	EvidencePurposeResearchAnalysis = evidencecontract.EvidencePurposeResearchAnalysis
+	EvidencePurposeRiskReview = evidencecontract.EvidencePurposeRiskReview
+	EvidencePurposeUserDisplay = evidencecontract.EvidencePurposeUserDisplay
+	EvidenceContentMetadata = evidencecontract.EvidenceContentMetadata
+	EvidenceContentSummary = evidencecontract.EvidenceContentSummary
+	EvidenceContentSnippet = evidencecontract.EvidenceContentSnippet
+	EvidenceContentFull = evidencecontract.EvidenceContentFull
+	EvidenceBusinessQualityValid = evidencecontract.EvidenceBusinessQualityValid
+	EvidenceBusinessQualityDegraded = evidencecontract.EvidenceBusinessQualityDegraded
+	EvidenceBusinessQualityInvalid = evidencecontract.EvidenceBusinessQualityInvalid
+	EvidenceBusinessQualityUnknown = evidencecontract.EvidenceBusinessQualityUnknown
+	EvidenceQualityValid = evidencecontract.EvidenceQualityValid
+	EvidenceQualityDegraded = evidencecontract.EvidenceQualityDegraded
+	EvidenceQualityStale = evidencecontract.EvidenceQualityStale
+	EvidenceQualityInvalid = evidencecontract.EvidenceQualityInvalid
+	EvidenceQualityUnknown = evidencecontract.EvidenceQualityUnknown
+	EvidenceRelationNotProvided = evidencecontract.EvidenceRelationNotProvided
+	EvidenceRelationProvided = evidencecontract.EvidenceRelationProvided
+	evidenceSortVersion = "news-evidence-v1"
+	evidenceCursorTTL = 15 * time.Minute
+)
+
+var (
+	ErrInvalidEvidenceQuery = evidencecontract.ErrInvalidEvidenceQuery
+	ErrEvidencePITNotFound = evidencecontract.ErrEvidencePITNotFound
+	NewResearchEvidencePage = evidencecontract.NewResearchEvidencePage
 )
 
 // Evidence query DTOs are defined by the stable News contract package.
