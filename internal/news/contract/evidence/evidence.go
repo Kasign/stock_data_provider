@@ -242,6 +242,21 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 	return nil
 }
 
+// ValidCallerRef reports whether a trusted in-process caller reference is valid.
+func ValidCallerRef(value string) bool { return validEvidenceCaller(value) }
+
+// ValidOpaqueRef reports whether an opaque News resource reference is valid.
+func ValidOpaqueRef(value string) bool { return validEvidenceOpaqueRef(value) }
+
+// ValidPurposeCode reports whether a caller may request the given Evidence purpose.
+func ValidPurposeCode(value EvidencePurposeCode) bool { return validEvidencePurpose(value) }
+
+// ValidContentLevel reports whether the requested Evidence content level is supported.
+func ValidContentLevel(value EvidenceContentLevel) bool { return validEvidenceContentLevel(value) }
+
+// ValidUTC reports whether a timestamp carries a zero UTC offset.
+func ValidUTC(value time.Time) bool { return validEvidenceUTC(value) }
+
 func validEvidenceCaller(value string) bool {
 	return validEvidenceOpaqueRef(value)
 }
