@@ -133,3 +133,9 @@ type (
 	ObservationRetentionProbe = newsdiagnostics.ObservationRetentionProbe
 	StorageProbe              = newsdiagnostics.StorageProbe
 )
+
+type DiagnosticsRepository interface {
+	StorageProbe
+	ObservationRetentionProbe
+	newsapp.CurrentSourceCollectionPolicyResolver
+}
