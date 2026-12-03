@@ -1645,3 +1645,16 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 完成上述契约后，Notification Bootstrap 应封装 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 的不透明 Worker Facade；Server 只负责外部依赖注入、配置和生命周期。当前不要注入 Fake 或硬编码收件人来伪装生产可用。
 
 本轮无代码变更、未运行 Go Test/Vet/Race/CI。
+
+### 2026-12-03：Notification 目标模型纠偏（覆盖此前 TargetRef 建议）
+
+复核 WeCom Adapter 后，撤销此前“在 ChannelConfigSnapshot 新增 TargetRef”的建议：该字段不应新增。
+
+- ChannelConfigSnapshot 已有 SecretRef；WeCom Adapter 构造时由 Bootstrap/组合层注入对应 Platform Secret，Secret 内保存 Webhook 地址，Adapter 发送时直接使用该 Secret。实际通知目的地因此已经由 Channel Config + Secret 确定。
+- Subscription 只需选择 ChannelRef 与事件/模板规则，不应再选择 RecipientScope/RecipientRef。
+- Fanout 与 Delivery 只需固定 ChannelRef + ChannelConfigVersion；DeliveryPreflight 校验同一不可变配置版本、启用状态和渠道 Adapter 可用性，不再查询 RecipientDirectory/RecipientResolver。
+- RecipientTarget、RecipientDirectory、RecipientResolver、RecipientScope、RecipientRef、AuthorizationPolicyVersions/AuthorizationRefs 属于多余的接收人目录/授权抽象，应随模型整体移除；不得以 TargetRef/AdapterTargetRef 等新名字重建同一层。
+- DeliveryPlan/Delivery 的幂等身份与指纹改为基于事件、订阅版本、ChannelRef/ConfigVersion、模板版本等业务身份，不再含 recipient 维度。对应 SQL 唯一键、JSON 快照、Repository 映射、测试夹具需同步调整。
+- SecretRef 只保存 Platform Secret 的不透明引用；Webhook 地址与密钥不得写入 Notification 数据库或 Delivery 快照。
+
+该结论覆盖本文件此前关于新增 TargetRef 的建议。实现必须按 Domain→Application→Storage/Schema→Tests 成组修改，不能只删除 Port。当前仅完成设计纠偏，尚未修改业务代码或运行测试。
