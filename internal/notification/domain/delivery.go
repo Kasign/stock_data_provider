@@ -37,7 +37,6 @@ type DeliveryRecord struct {
 	ChannelConfigVersion   int64          `json:"channel_config_version"`
 	TemplateID             string         `json:"template_id"`
 	TemplateVersion        int64          `json:"template_version"`
-	RecipientRef           string         `json:"recipient_ref"`
 	PayloadFingerprint     string         `json:"payload_fingerprint"`
 	PlanFingerprint        string         `json:"plan_fingerprint"`
 	DeliveryIdempotencyKey string         `json:"delivery_idempotency_key"`
@@ -93,7 +92,6 @@ func (d DeliveryRecord) Validate() error {
 		!validOpaqueRef(d.SubscriptionID) || d.SubscriptionVersion < 1 ||
 		!validOpaqueRef(d.ChannelRef) || d.ChannelConfigVersion < 1 ||
 		!validOpaqueRef(d.TemplateID) || d.TemplateVersion < 1 ||
-		!validOpaqueRef(d.RecipientRef) ||
 		!validSHA256Digest(d.PayloadFingerprint) ||
 		!validSHA256Digest(d.PlanFingerprint) ||
 		!validOpaqueRef(d.DeliveryIdempotencyKey) ||
