@@ -56,6 +56,17 @@ func TestDuplicateBusinessSchemaOwnerAndContentDrift(t *testing.T) {
 		t.Fatalf("same-owner identical documentation/runtime copies reported: %v", issues)
 	}
 
+	writeFixture(t, root, "doc/news/schema/news-event.schema.json",
+		"{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"string\"}")
+	issues, err = findDuplicateBusinessSchemas(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || !strings.Contains(issues[0], "内容不一致") {
+		t.Fatalf("same-owner schema content drift was not reported: %v", issues)
+	}
+
+	writeFixture(t, root, "doc/news/schema/news-event.schema.json", schema)
 	writeFixture(t, root, "internal/notification/bootstrap/schema/copied-news-event.schema.json", schema)
 	issues, err = findDuplicateBusinessSchemas(root)
 	if err != nil {

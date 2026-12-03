@@ -85,6 +85,8 @@ type researchflowResultReadItem struct {
 }
 
 // projectQuantResultForRead 把已授权 Envelope 投影为受限公开 DTO。
+// ResultType 与强类型 Payload 由 Quant 定义；公开读取白名单和字段脱敏由 Server 按 SRV-CTR-001 拥有。
+// 不得自动跟随 Quant 新增的 ResultType；新增类型必须单独审查并更新 HTTP 契约。
 // risk 结果的 Payload 承载 RiskDecision 原始结构，按 D6 明确不对外暴露；
 // 其余已注册 Payload 是经 QNT-CTR-004 校验的强类型结果，可完整投影。
 // 未登记的 result_type 一律拒绝，防止新增类型绕过投影审查。

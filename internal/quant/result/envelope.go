@@ -111,7 +111,8 @@ type indicatorPayloadValue struct {
 	Metrics       []metric.Metric `json:"metrics"`
 }
 
-// IndicatorPayload 是尚未注册到 Envelope 联合类型的强类型 Indicator 结果容器。
+// IndicatorPayload 是已纳入 Envelope 强类型 Payload 联合的 Indicator 结果容器。
+// Metric 的单位、精度、值域和 sample_count 语义仍需由正式 Registry Entry 校验。
 type IndicatorPayload struct {
 	value indicatorPayloadValue
 }
@@ -159,7 +160,7 @@ func (p IndicatorPayload) MarshalJSON() ([]byte, error) {
 	return p.marshalPayload()
 }
 
-// DecodeIndicatorPayload 解码并校验独立 Indicator Payload；不代表其已加入 Envelope Registry。
+// DecodeIndicatorPayload 解码并校验 Indicator Payload；不替代正式 Registry Entry 对 Metric 业务语义的校验。
 func DecodeIndicatorPayload(raw json.RawMessage) (IndicatorPayload, error) {
 	if _, err := manifest.FingerprintPayload(raw); err != nil {
 		return IndicatorPayload{}, fmt.Errorf("%w: indicator payload JSON is invalid: %v", ErrInvalidEnvelope, err)
