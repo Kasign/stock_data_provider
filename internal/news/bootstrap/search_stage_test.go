@@ -10,7 +10,7 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
-func TestnewSearchProviderSetAllowsUnconfiguredSearchWithoutHTTPClient(t *testing.T) {
+func TestNewSearchProviderSetAllowsUnconfiguredSearchWithoutHTTPClient(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestnewSearchProviderSetAllowsUnconfiguredSearchWithoutHTTPClient(t *testin
 	}
 }
 
-func TestnewSearchCandidatesAdapterRejectsMissingProviderSet(t *testing.T) {
+func TestNewSearchCandidatesAdapterRejectsMissingProviderSet(t *testing.T) {
 	if _, err := newSearchCandidatesAdapter(nil); err == nil {
 		t.Fatal("nil ProviderSet must be rejected")
 	}
@@ -37,7 +37,7 @@ func (p searchCodeTestProvider) Search(context.Context, newsdomain.SearchRequest
 	return nil, nil
 }
 
-func TestsearchProviderCodesAreSortedAndRejectDuplicates(t *testing.T) {
+func TestSearchProviderCodesAreSortedAndRejectDuplicates(t *testing.T) {
 	providers := newsapp.StaticProviderSet{Providers: []newsapp.Provider{searchCodeTestProvider("tavily"), searchCodeTestProvider("bocha")}}
 	codes, err := searchProviderCodes(providers)
 	if err != nil {

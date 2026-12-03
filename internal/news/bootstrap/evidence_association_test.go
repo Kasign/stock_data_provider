@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestevidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testing.T) {
+func TestEvidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testing.T) {
 	entries := evidenceAssociationOutputEntries()
 	if len(entries) != 1 {
 		t.Fatalf("Evidence association output entries = %d, want 1", len(entries))
@@ -19,7 +19,7 @@ func TestevidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testi
 	}
 }
 
-func TestextractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
+func TestExtractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
 	raw := json.RawMessage(`{"sources":[
 		{"source_id":"a","status":"success","news_ids":["news:0001","news:0002"]},
 		{"source_id":"b","status":"failed","news_ids":["news:0003"]},
@@ -34,7 +34,7 @@ func TestextractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
 	}
 }
 
-func TestextractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing.T) {
+func TestExtractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing.T) {
 	if _, err := extractEvidenceIDs(NewsSearchStageCode, json.RawMessage(`{"sources":[]}`)); err == nil {
 		t.Fatal("News Search was accepted as an Evidence-bearing Stage")
 	}

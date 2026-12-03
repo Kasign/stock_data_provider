@@ -7,7 +7,7 @@ import (
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 
-func TestresultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
+func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 	entries := resultAssociationOutputEntries()
 	if len(entries) != 4 {
 		t.Fatalf("association output entry count = %d, want 4", len(entries))
@@ -35,7 +35,7 @@ func TestresultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 	}
 }
 
-func TestextractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
+func TestExtractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
 	for _, stageCode := range []string{
@@ -54,7 +54,7 @@ func TestextractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
 	}
 }
 
-func TestextractResultIDRejectsUnknownStageAndMalformedPayload(t *testing.T) {
+func TestExtractResultIDRejectsUnknownStageAndMalformedPayload(t *testing.T) {
 	if _, err := extractResultID("news.search", json.RawMessage(`{"result_id":"x"}`)); err == nil {
 		t.Fatal("unknown Stage code was accepted")
 	}
