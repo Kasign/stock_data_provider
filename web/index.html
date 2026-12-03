@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="/styles-14-market-v4.css?v=1eff23505c" />
     <link rel="stylesheet" href="/styles-15-stocks-v5.css?v=b7d2ebb74c" />
     <link rel="stylesheet" href="/styles-16-watchlist-v4.css?v=25e96f90ec" />
+    <link rel="stylesheet" href="/styles-17-settings.css?v=ee3fe1e625" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -1367,9 +1368,9 @@
           </section>
         </section>
 
-<section class="view feature-view" id="settings-view" hidden aria-labelledby="settings-page-title">
+<section class="view feature-view" id="settings-view" data-settings-redesign hidden aria-labelledby="settings-page-title">
           <div class="page-heading">
-            <div><p class="eyebrow">设置 / 10</p><h1 id="settings-page-title">设置</h1><p class="page-subtitle">集中管理工作台偏好、服务连接、数据策略与自动化配置。每项均标明保存位置和当前可用状态。</p></div>
+            <div><p class="eyebrow">设置 / 10</p><h1 id="settings-page-title">设置</h1><p class="page-subtitle">区分本地可保存、服务端只读与待接入配置，避免把待接入项误当成可修改。</p></div>
             <div class="feature-status"><span class="availability-pill is-unavailable">服务端配置管理待接入</span></div>
           </div>
           <div class="settings-overview-strip">
@@ -1379,16 +1380,25 @@
           </div>
           <div class="settings-layout">
             <nav class="settings-nav" aria-label="设置分组">
-              <button class="settings-nav-link is-active" type="button" data-settings-target="settings-display-section" aria-current="location">显示偏好</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-connection-section">连接与服务</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-local-data-section">浏览器本地数据</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-basic-section">基础设置</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-data-source-section">数据源管理</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-ai-section">AI 模型与问股</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-notification-section">通知渠道</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-scheduler-section">任务调度</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-screening-section">选股默认项</button>
-              <button class="settings-nav-link" type="button" data-settings-target="settings-security-section">安全与备份</button>
+              <div class="settings-nav-group" data-settings-nav-group>
+                <p class="settings-nav-group-label">可立即使用</p>
+                <button class="settings-nav-link is-active" type="button" data-settings-target="settings-display-section" data-settings-state="local" aria-current="location">显示偏好</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-connection-section" data-settings-state="local">连接与服务</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-local-data-section" data-settings-state="local">浏览器本地数据</button>
+              </div>
+              <div class="settings-nav-group" data-settings-nav-group>
+                <p class="settings-nav-group-label">默认与边界</p>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-basic-section" data-settings-state="partial">基础设置</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-data-source-section" data-settings-state="readonly">数据源管理</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-ai-section" data-settings-state="readonly">AI 模型与问股</button>
+              </div>
+              <div class="settings-nav-group" data-settings-nav-group>
+                <p class="settings-nav-group-label">等待服务端接入</p>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-notification-section" data-settings-state="pending">通知渠道</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-scheduler-section" data-settings-state="pending">任务调度</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-screening-section" data-settings-state="pending">选股默认项</button>
+                <button class="settings-nav-link" type="button" data-settings-target="settings-security-section" data-settings-state="pending">安全与备份</button>
+              </div>
             </nav>
             <div class="settings-content">
               <section class="settings-section" id="settings-display-section" aria-labelledby="settings-display-title">

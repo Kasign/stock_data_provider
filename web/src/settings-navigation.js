@@ -38,6 +38,7 @@ export function setupSettingsNavigation(document) {
   nav.prepend(tools);
 
   const links = Array.from(nav.querySelectorAll(".settings-nav-link"));
+  const groups = Array.from(nav.querySelectorAll("[data-settings-nav-group]"));
   const sections = links.map((link) => document.getElementById(link.dataset.settingsTarget)).filter(Boolean);
   sections.forEach((section) => {
     const heading = section.querySelector(":scope > .settings-section-heading");
@@ -93,6 +94,9 @@ export function setupSettingsNavigation(document) {
         .toLocaleLowerCase().includes(query);
       link.hidden = !matched;
       if (matched) visible += 1;
+    });
+    groups.forEach((group) => {
+      group.hidden = !group.querySelector(".settings-nav-link:not([hidden])");
     });
     result.textContent = query ? "找到 " + visible + " 个设置分组" : "共 " + links.length + " 个设置分组";
   });

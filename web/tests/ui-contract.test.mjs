@@ -3280,3 +3280,18 @@ test("CSS 物理拆分约定：按编号顺序加载，台账样式独立文件"
   assert.ok(files.includes("styles-12-research-thesis.css"), "研究观点台账样式必须独立成文件");
   assert.ok(!files.includes("styles.css"), "不得再引用历史单文件 styles.css");
 });
+
+test("设置页 V2：状态分组导航、独立样式文件、搜索隐藏空分组", () => {
+  assert.match(html, /id="settings-view"[^>]*data-settings-redesign/, "设置页必须启用 V2 结构");
+  assert.equal((html.match(/data-settings-nav-group/g) || []).length, 3, "设置导航应按状态分成三组");
+  for (const state of ["local", "partial", "readonly", "pending"]) {
+    assert.match(html, new RegExp(`data-settings-state="${state}"`), "导航缺少状态标记：" + state);
+  }
+  const index = cssManifest.findIndex((entry) => entry.file === "styles-17-settings.css");
+  assert.ok(index >= 0, "设置页样式必须独立成 styles-17-settings.css");
+  const settingsCss = cssSources[index];
+  assert.match(settingsCss, /#settings-view \.settings-nav-group\[hidden\]/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-link\[data-settings-state="local"\]/);
+  assert.match(settingsCss, /@media \(max-width: 900px\)/);
+  assert.match(settingsNavigation, /group\.hidden = !group\.querySelector\("\.settings-nav-link:not\(\[hidden\]\)"\)/);
+});
