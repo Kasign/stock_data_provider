@@ -3,6 +3,7 @@ package evidence
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -61,6 +62,63 @@ var (
 	ErrInvalidEvidenceQuery = errors.New("news.evidence.invalid_query")
 	ErrEvidencePITNotFound  = errors.New("news.evidence.pit_not_found")
 )
+
+var (
+	ErrEvidenceAssociationNotFound = errors.New("news.evidence.association_not_found")
+	ErrEvidenceAssociationUnavailable = errors.New("news.evidence.association_unavailable")
+	ErrEvidenceAssociationIntegrity = errors.New("news.evidence.association_integrity")
+)
+
+// RunEvidenceAssociationVerifier validates that a Run's persisted outputs explicitly
+// associate the requested News item before News performs its authorized read.
+type RunEvidenceAssociationVerifier interface {
+	VerifyEvidenceAssociation(context.Context, string, GetEvidenceRequest) error
+}
+
+type RunEvidenceStage struct {
+	RunRef            string
+	Ref               string
+	Code              string
+	Status            string
+	OutputRef         *string
+	QualitySummaryRef *string
+}
+
+type RunEvidenceStageReader interface {
+	GetRunEvidenceStages(context.Context, string) ([]RunEvidenceStage, error)
+}
+
+type EvidenceOutputExpectation struct {
+	StageCode                 string
+	OutputType                string
+	SchemaVersion             string
+	PayloadSchemaRef          string
+	QualitySummarySchemaRef   string
+	ExpectedStageRef          string
+	ExpectedOutputRef         string
+	ExpectedQualitySummaryRef string
+	PayloadValidator          func(json.RawMessage) error
+	QualitySummaryValidator   func(json.RawMessage) error
+}
+
+type EvidenceOutputResource struct {
+	Content []byte
+}
+
+type EvidenceOutputReader interface {
+	ReadEvidenceOutput(context.Context, string, EvidenceOutputExpectation) (EvidenceOutputResource, error)
+}
+
+type EvidenceAssociationOutputContract struct {
+	StageCode               string
+	OutputType              string
+	SchemaVersion            string
+	PayloadSchemaRef         string
+	QualitySummarySchemaRef  string
+	PayloadValidator         func(json.RawMessage) error
+	QualitySummaryValidator  func(json.RawMessage) error
+	ExtractEvidenceIDs       func(json.RawMessage) ([]string, error)
+}
 
 // EvidenceQueryFilters is a closed filter set. It deliberately has no SQL,
 // field-name, URL, or caller-supplied ordering fields.
