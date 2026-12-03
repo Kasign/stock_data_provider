@@ -250,7 +250,6 @@ func createMariaDBUnknownDelivery(
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
 		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
 		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
 		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
 		Status: domain.DeliveryQueued, Version: 1, MaxAttempts: 3,
 		DeadlineAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now,
