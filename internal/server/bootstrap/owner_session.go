@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"sync"
+
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
@@ -15,13 +16,6 @@ import (
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
-
-// quantResultAccessPolicyManager is the Server-facing Owner management port.
-type quantResultAccessPolicyManager interface {
-	Current(context.Context) (quantcontract.ResultAccessPolicyState, error)
-	Publish(context.Context, string, uint64) (quantcontract.ResultAccessPolicyState, error)
-	Revoke(context.Context, string, uint64) (quantcontract.ResultAccessPolicyState, error)
-}
 
 // ownerSessionComposition 仅组合依赖，不拥有共享 DB/Redis 的生命周期。
 type dataAuthorizationPolicyManager interface {
@@ -89,7 +83,7 @@ type ownerSessionComposition struct {
 	resetState        *ownerSessionResetState
 	researchflow      *researchflowOwnerComposition
 	authenticator     ownerSessionRequestAuthenticator
-	policyManager     quantResultAccessPolicyManager
+	policyManager     quantcontract.ResultAccessPolicyManager
 	dataPolicyManager dataAuthorizationPolicyManager
 	cookie            platformsecurity.SessionCookieConfig
 }
@@ -158,11 +152,7 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Authenticator 失败: %w", err)
 	}
-	policyStore, err := quantcontract.NewMySQLResultAccessPolicyStore(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Quant Result Access Policy Store 失败: %w", err)
-	}
-	policyManager, err := quantcontract.NewResultAccessPolicyManager(policyStore)
+	policyManager, err := quantbootstrap.NewResultAccessPolicyManager(shared.DB)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Quant Result Access Policy Manager 失败: %w", err)
 	}

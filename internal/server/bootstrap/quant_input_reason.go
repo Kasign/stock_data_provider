@@ -1,11 +1,9 @@
 package bootstrap
 
-import (
-	"example.com/stock-analysis-flow/internal/quant/bootstrap"
-)
+import quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
 // quantInputInapplicableReasonCode delegates the closed reason-code projection
-// to the Quant-owned Researchflow Stage adapter.
+// to the Quant-owned public contract.
 func quantInputInapplicableReasonCode(stagePrefix string, err error) (string, bool) {
-	return bootstrap.QuantInputInapplicableReasonCode(stagePrefix, err)
+	return quantcontract.InputInapplicableReasonCode(stagePrefix, err)
 }

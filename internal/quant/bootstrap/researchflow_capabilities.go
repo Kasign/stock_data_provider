@@ -15,15 +15,14 @@ const (
 	QuantDailyBarsProvidersRef = stageport.QuantDailyBarsProvidersRef
 	QuantServicePrincipalRef   = "quant"
 	QuantDataReadScope         = "data:read"
-	QuantRiskDecisionPurpose   = "risk_decision"
 )
 
 // ResearchflowDependencies are the stable cross-module ports and shared resources
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
-	DailyBarsSnapshotCreator   quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
-	CloseSeriesSnapshotReader  quantcontract.CloseSeriesSnapshotReader
+	DailyBarsSnapshotCreator    quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
 	TradingFactsSnapshotCreator quantstagecontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
 	OrderBookSnapshotCreator    quantstagecontract.OrderBookSnapshotCreator
@@ -31,7 +30,7 @@ type ResearchflowDependencies struct {
 	LimitPoolSnapshotCreator    quantstagecontract.LimitPoolSnapshotCreator
 	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
 	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
-	Repository                  ResultRepository
+	Repository                  quantcontract.ResultRepository
 	Now                         func() time.Time
 	DailyBarsProviderCodes      []string
 }

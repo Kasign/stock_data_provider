@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type quantStageAssociationSpec struct {
@@ -22,15 +24,39 @@ type quantStageAssociationSpec struct {
 	QualitySummaryValidator func(json.RawMessage) error
 }
 
+type quantStageAssociationCapabilityPorts struct {
+	quantstagecontract.DailyBarsCloseSeriesSnapshotCreator
+	quantcontract.CloseSeriesSnapshotReader
+	quantstagecontract.TradingFactsSnapshotCreator
+	quantcontract.TradingFactsReader
+	quantstagecontract.OrderBookSnapshotCreator
+	quantcontract.OrderBookFactsReader
+	quantstagecontract.LimitPoolSnapshotCreator
+	quantcontract.LimitPoolFactsReader
+	quantcontract.RiskDecisionIDGenerator
+	quantresult.Repository
+}
+
 func quantStageAssociationSpecs() []quantStageAssociationSpec {
-	descriptors := []stageport.OutputRegistryDescriptor{
-		quantbootstrap.SMA20StageOutputDescriptor(),
-		quantbootstrap.FactorStageOutputDescriptor(),
-		quantbootstrap.TrendStageOutputDescriptor(),
-		quantbootstrap.RiskStageOutputDescriptor(),
+	ports := &quantStageAssociationCapabilityPorts{}
+	capabilities, err := quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
+		DailyBarsSnapshotCreator: ports, CloseSeriesSnapshotReader: ports,
+		TradingFactsSnapshotCreator: ports, TradingFactsReader: ports,
+		OrderBookSnapshotCreator: ports, OrderBookFactsReader: ports,
+		LimitPoolSnapshotCreator: ports, LimitPoolFactsReader: ports,
+		RiskDecisionIDs: ports, Repository: ports,
+		Now:                    func() time.Time { return time.Unix(1, 0).UTC() },
+		DailyBarsProviderCodes: []string{quantbootstrap.QuantProviderCode},
+	})
+	if err != nil {
+		panic(err)
 	}
+	if capabilities == nil {
+		return nil
+	}
+	declaration := capabilities.Declaration()
 	var specs []quantStageAssociationSpec
-	for _, descriptor := range descriptors {
+	for _, descriptor := range declaration.OutputRegistries {
 		for _, entry := range descriptor.Entries {
 			specs = append(specs, quantStageAssociationSpec{
 				StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
@@ -71,8 +97,8 @@ func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageO
 
 // The Server test wrapper delegates every association rule to Quant Application.
 type quantResultAssociationVerifier struct {
-	runs    quantRunStageReader
-	outputs quantStageOutputReader
+	runs    researchflowbootstrap.RunReader
+	outputs researchflowbootstrap.StageOutputAssociationReader
 }
 
 var _ quantcontract.ResultAssociationVerifier = quantResultAssociationVerifier{}

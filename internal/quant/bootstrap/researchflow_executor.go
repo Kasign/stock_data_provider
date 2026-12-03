@@ -10,6 +10,7 @@ import (
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -29,12 +30,12 @@ type quantSMA20StageParameters struct {
 	Limit     int    `json:"limit"`
 }
 
-type SMA20StageAdapter interface {
+type sma20StageAdapter interface {
 	Execute(context.Context, quantstage.SMA20Request) (quantstage.SMA20Output, quantstage.SMA20QualitySummary, error)
 }
 
 type quantSMA20StageExecutor struct {
-	adapter SMA20StageAdapter
+	adapter sma20StageAdapter
 }
 
 func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
@@ -72,7 +73,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
 			return failedQuantSMA20Stage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
 		default:
-			if reasonCode, ok := QuantInputInapplicableReasonCode("quant_sma20_", err); ok {
+			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_sma20_", err); ok {
 				return failedQuantSMA20Stage(reasonCode), nil
 			}
 			return failedQuantSMA20Stage("quant_sma20_execution_failed"), nil
@@ -222,7 +223,7 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 		case errors.Is(err, quantstage.ErrInvalidFactorStageRequest):
 			return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
 		default:
-			if reasonCode, ok := QuantInputInapplicableReasonCode("quant_factor_", err); ok {
+			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_factor_", err); ok {
 				return failedQuantFactorStage(reasonCode), nil
 			}
 			return failedQuantFactorStage("quant_factor_execution_failed"), nil
@@ -328,7 +329,7 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 		case errors.Is(err, quantstage.ErrInvalidTrendStageRequest):
 			return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
 		default:
-			if reasonCode, ok := QuantInputInapplicableReasonCode("quant_trend_", err); ok {
+			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_trend_", err); ok {
 				return failedQuantTrendStage(reasonCode), nil
 			}
 			return failedQuantTrendStage("quant_trend_execution_failed"), nil
@@ -484,33 +485,7 @@ func failedQuantRiskStage(reasonCode string) stageport.StageExecutionResult {
 
 var _ stageport.Executor = quantRiskStageExecutor{}
 
-func QuantInputInapplicableReasonCode(stagePrefix string, err error) (string, bool) {
-	var applicability *quantapplication.InputNotApplicableError
-	if !errors.As(err, &applicability) {
-		return "", false
-	}
-	switch applicability.ReasonCode {
-	case quantapplication.ReasonInputPITUnavailable:
-		return stagePrefix + "input_pit_unavailable", true
-	case quantapplication.ReasonInputQualityInvalid:
-		return stagePrefix + "input_quality_invalid", true
-	case quantapplication.ReasonInputCalendarInvalid:
-		return stagePrefix + "input_calendar_quality_invalid", true
-	case quantapplication.ReasonInputCoverageInsufficient:
-		return stagePrefix + "input_coverage_insufficient", true
-	case quantapplication.ReasonInputBarsBelowMinimum:
-		return stagePrefix + "input_bars_below_minimum", true
-	case quantapplication.ReasonInputCoverageBelowPolicy:
-		return stagePrefix + "input_coverage_below_policy", true
-	case quantapplication.ReasonInputBarQualityInvalid:
-		return stagePrefix + "input_bar_quality_invalid", true
-	default:
-		// 新增原因未在此登记时仍要保留"不可用"的事实，但不得伪造具体原因。
-		return stagePrefix + "input_not_applicable", true
-	}
-}
-
-func newQuantSMA20StageExecutor(adapter SMA20StageAdapter) (stageport.Executor, error) {
+func newQuantSMA20StageExecutor(adapter sma20StageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant SMA20 executor requires the Quant Stage adapter")
 	}
@@ -531,6 +506,13 @@ func newQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, 
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
+func newQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
+	if adapter == nil {
+		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
+	}
+	return quantRiskStageExecutor{adapter: adapter}, nil
+}
+
 // NewQuantFactorStageExecutor exposes the Factor Stage executor factory for explicit module composition.
 func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
 	return newQuantFactorStageExecutor(adapter)
@@ -544,11 +526,4 @@ func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, 
 // NewQuantRiskStageExecutor exposes the Risk Stage executor factory for explicit module composition.
 func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
 	return newQuantRiskStageExecutor(adapter)
-}
-
-func newQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
-	if adapter == nil {
-		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
-	}
-	return quantRiskStageExecutor{adapter: adapter}, nil
 }

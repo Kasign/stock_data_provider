@@ -8,16 +8,10 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-type quantRunStageReader interface {
-	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
-}
-
-type quantStageOutputReader = researchflowbootstrap.StageOutputAssociationReader
-
 // quantRunStageReaderAdapter translates the already persisted Researchflow Run
 // aggregate into Quant's small association port. It contains no Stage policy.
 type quantRunStageReaderAdapter struct {
-	runs quantRunStageReader
+	runs researchflowbootstrap.RunReader
 }
 
 func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runRef string) (quantcontract.RunStageSet, error) {

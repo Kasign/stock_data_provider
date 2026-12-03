@@ -16,19 +16,15 @@ type quantResultsForRunUseCase interface {
 
 var _ quantResultsForRunUseCase = (*quantcontract.GetResultsForRun)(nil)
 
-// researchflowRunReadPort 是已授权 Run 读取的窄端口。生产实现是
+// 依赖 Researchflow Bootstrap 发布的 RunReader 契约。生产实现是
 // *researchflowbootstrap.GetRunService：它在返回 Stage 集合前已经完成
 // Owner 身份解析与资源级读取授权，因此结果读取可以安全地以其返回的
 // Stage 集合作为唯一发现来源（D5：禁止用 HTTP 输入直查 Repository）。
-type researchflowRunReadPort interface {
-	GetRun(ctx context.Context, runRef string) (researchflowbootstrap.CreateRunResult, error)
-}
-
 // researchflowRunResultReadService 是阶段 2.3 的 Server 读用例：
 // 先经 GetRun 完成资源级授权，再按已授权 Stage 集合读取领域结果。
 // 两个依赖都是窄端口，便于在单测中验证"授权失败不得触达结果读取"。
 type researchflowRunResultReadService struct {
-	runs   researchflowRunReadPort
+	runs   researchflowbootstrap.RunReader
 	reader *researchflowComposition
 }
 

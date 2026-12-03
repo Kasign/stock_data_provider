@@ -11,6 +11,7 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
+
 // quantOrderBookFactsPort 是 Data 侧盘口事实快照的窄边界。
 // 生产实现是 marketdata/bootstrap.Module；此处只依赖不可变快照的创建与授权读取。
 type quantOrderBookFactsPort interface {

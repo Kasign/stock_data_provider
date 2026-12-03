@@ -10,6 +10,7 @@ import (
 	"time"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -34,7 +35,7 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 	}
 	seen := make(map[string]string, len(cases))
 	for _, testCase := range cases {
-		code, ok := QuantInputInapplicableReasonCode("stage_", wrappedQuantInputInapplicable(testCase.reason))
+		code, ok := quantcontract.InputInapplicableReasonCode("stage_", wrappedQuantInputInapplicable(testCase.reason))
 		if !ok || code != testCase.want {
 			t.Fatalf("reason %q mapped to (%q, %v), want (%q, true)", testCase.reason, code, ok, testCase.want)
 		}
@@ -43,16 +44,16 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 		}
 		seen[code] = testCase.reason
 	}
-	if code, ok := QuantInputInapplicableReasonCode("stage_", wrappedQuantInputInapplicable("input_brand_new_reason")); !ok || code != "stage_input_not_applicable" {
+	if code, ok := quantcontract.InputInapplicableReasonCode("stage_", wrappedQuantInputInapplicable("input_brand_new_reason")); !ok || code != "stage_input_not_applicable" {
 		t.Fatalf("unknown reason mapped to (%q, %v), want generic fallback", code, ok)
 	}
-	if code, ok := QuantInputInapplicableReasonCode("stage_", errors.New("boom")); ok || code != "" {
+	if code, ok := quantcontract.InputInapplicableReasonCode("stage_", errors.New("boom")); ok || code != "" {
 		t.Fatalf("non-applicability error mapped to (%q, %v), want no mapping", code, ok)
 	}
-	if code, ok := QuantInputInapplicableReasonCode("stage_", nil); ok || code != "" {
+	if code, ok := quantcontract.InputInapplicableReasonCode("stage_", nil); ok || code != "" {
 		t.Fatalf("nil error mapped to (%q, %v), want no mapping", code, ok)
 	}
-	if code, ok := QuantInputInapplicableReasonCode("stage_", quantapplication.ErrTrendSnapshotQuality); ok || code != "" {
+	if code, ok := quantcontract.InputInapplicableReasonCode("stage_", quantapplication.ErrTrendSnapshotQuality); ok || code != "" {
 		t.Fatalf("reasonless quality error mapped to (%q, %v), want no mapping", code, ok)
 	}
 }

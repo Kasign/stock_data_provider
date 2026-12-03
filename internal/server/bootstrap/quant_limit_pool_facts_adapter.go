@@ -11,6 +11,7 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
+
 // quantLimitPoolFactsPort 是 Data 侧涨跌停事实快照的窄边界。
 type quantLimitPoolFactsPort interface {
 	CreateLimitPoolFactsSnapshot(

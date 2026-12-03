@@ -23,3 +23,9 @@ func TestNewResultRepositoryRejectsMissingDatabaseBeforeAdapterConstruction(t *t
 		t.Fatal("Quant Result Repository accepted a typed nil database")
 	}
 }
+
+func TestNewResultAccessPolicyManagerRequiresDatabase(t *testing.T) {
+	if _, err := NewResultAccessPolicyManager(nil); err == nil {
+		t.Fatal("Quant Result Access Policy Manager accepted a nil database")
+	}
+}

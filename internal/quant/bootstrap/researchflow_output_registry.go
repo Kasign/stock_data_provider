@@ -35,8 +35,7 @@ const (
 	RiskSchemaVersion              = quantstage.RiskSchemaVersion
 )
 
-// 这些函数声明 Quant Stage 的公开输出契约；Researchflow 侧用
-// application.BuildStageOutputRegistry 构造内部 Registry。
+// 这些内部函数构造 Quant Stage 输出契约；统一由 NewResearchflowCapabilities 发布。
 
 func sma20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{

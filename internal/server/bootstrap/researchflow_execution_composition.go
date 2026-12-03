@@ -12,6 +12,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -86,7 +87,7 @@ func newResearchflowComposition(
 	newsDeclaration := newsCapabilities.Declaration()
 
 	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
-	var quantRepository quantbootstrap.ResultRepository
+	var quantRepository quantcontract.ResultRepository
 	if dataModule != nil {
 		quantRepository, err = quantbootstrap.NewResultRepository(shared.DB)
 		if err != nil {
@@ -151,7 +152,7 @@ func newResearchflowComposition(
 	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
-	var quantResultRepository quantbootstrap.ResultRepository
+	var quantResultRepository quantcontract.ResultRepository
 	if quantCapabilities != nil {
 		quantResultRepository = quantRepository
 	}

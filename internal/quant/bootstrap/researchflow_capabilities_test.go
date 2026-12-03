@@ -22,7 +22,7 @@ type quantCapabilityRiskPorts struct {
 	quantcontract.LimitPoolFactsReader
 }
 
-type quantCapabilityRepository struct{ ResultRepository }
+type quantCapabilityRepository struct{ quantcontract.ResultRepository }
 type quantCapabilityDecisionIDs struct {
 	quantcontract.RiskDecisionIDGenerator
 }

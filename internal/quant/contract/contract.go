@@ -1,11 +1,13 @@
 // Package contract 定义 Quant 对其他模块公开的 Application Port 聚合：
-// Data Snapshot Reader、Facts Snapshot、结果读取与授权策略的公开类型/入口。
-// 所有定义以 alias 转发到权威包，本包不复制定义。
+// Data Snapshot Reader、Facts Snapshot、结果读取与授权策略的公开类型。
+// DTO、Port 与错误类型以 alias 指向各自权威包；本包不复制其底层类型定义。
 package contract
 
 import (
+	"context"
+
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 // Data Snapshot 端口与 DTO。
@@ -20,6 +22,8 @@ type (
 // Risk Decision 身份端口。
 type RiskDecisionIDGenerator = quantapplication.RiskDecisionIDGenerator
 
+type InputNotApplicableError = quantapplication.InputNotApplicableError
+
 // Facts 端口与 DTO。
 type (
 	TradingFactsReader     = quantapplication.TradingFactsReader
@@ -32,10 +36,31 @@ type (
 )
 
 const (
+	ReasonInputPITUnavailable       = quantapplication.ReasonInputPITUnavailable
+	ReasonInputQualityInvalid       = quantapplication.ReasonInputQualityInvalid
+	ReasonInputCalendarInvalid      = quantapplication.ReasonInputCalendarInvalid
+	ReasonInputCoverageInsufficient = quantapplication.ReasonInputCoverageInsufficient
+	ReasonInputBarsBelowMinimum     = quantapplication.ReasonInputBarsBelowMinimum
+	ReasonInputCoverageBelowPolicy  = quantapplication.ReasonInputCoverageBelowPolicy
+	ReasonInputBarQualityInvalid    = quantapplication.ReasonInputBarQualityInvalid
+)
+
+const (
 	TradingFactsPayloadKind   = quantapplication.TradingFactsPayloadKind
 	OrderBookFactsPayloadKind = quantapplication.OrderBookFactsPayloadKind
 	LimitPoolFactsPayloadKind = quantapplication.LimitPoolFactsPayloadKind
 )
+
+// 结果读取与授权端口。
+const RiskDecisionPurpose = "risk_decision"
+
+type ResultRepository = quantresult.Repository
+
+type ResultAccessPolicyManager interface {
+	Current(context.Context) (ResultAccessPolicyState, error)
+	Publish(context.Context, string, uint64) (ResultAccessPolicyState, error)
+	Revoke(context.Context, string, uint64) (ResultAccessPolicyState, error)
+}
 
 // 结果读取与授权端口。
 type (
@@ -59,10 +84,4 @@ var (
 	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
 	ErrInvalidStoredRecord       = quantapplication.ErrInvalidStoredRecord
 	ErrResultAssociationNotFound = quantapplication.ErrResultAssociationNotFound
-
-	NewResultAccessPolicyManager    = quantapplication.NewResultAccessPolicyManager
-	NewMySQLResultAccessPolicyStore = quantstorage.NewMySQLResultAccessPolicyStore
-	NewGetResult                    = quantapplication.NewGetResult
-	NewResultAssociationVerifier    = quantapplication.NewResultAssociationVerifier
-	NewGetResultsForRun             = quantapplication.NewGetResultsForRun
 )

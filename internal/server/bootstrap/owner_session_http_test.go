@@ -16,6 +16,7 @@ import (
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 )
 
@@ -142,11 +143,11 @@ func minOwnerHTTPTime(a, b time.Time) time.Time {
 	return a
 }
 
-func newOwnerHTTPTestHandler(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, policyManagers ...quantResultAccessPolicyManager) http.Handler {
+func newOwnerHTTPTestHandler(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, policyManagers ...quantcontract.ResultAccessPolicyManager) http.Handler {
 	return newOwnerHTTPTestHandlerWithReset(t, sessions, credentials, false, policyManagers...)
 }
 
-func newOwnerHTTPTestHandlerWithReset(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, resetRequired bool, policyManagers ...quantResultAccessPolicyManager) http.Handler {
+func newOwnerHTTPTestHandlerWithReset(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, resetRequired bool, policyManagers ...quantcontract.ResultAccessPolicyManager) http.Handler {
 	t.Helper()
 	cookie := platformsecurity.SessionCookieConfig{
 		Name: "__Secure-owner_session", Path: "/api", Secure: true, SameSite: http.SameSiteLaxMode,

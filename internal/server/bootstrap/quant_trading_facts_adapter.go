@@ -11,6 +11,7 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
+
 // quantTradingFactsPort 是 Data 侧交易事实快照的窄边界。
 // 具体实现是 marketdata/bootstrap.Module；此处只依赖两个方法，避免 Quant 认识 Data 内部类型。
 type quantTradingFactsPort interface {

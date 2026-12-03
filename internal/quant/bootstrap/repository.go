@@ -12,15 +12,20 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/storage"
 )
 
-// ResultRepository is the Quant Application write port shared by all Quant Stage services.
-type ResultRepository interface {
-	result.Repository
+var _ contract.ResultRepository = (*storage.MySQLRepository)(nil)
+
+func NewResultRepository(db *sql.DB) (contract.ResultRepository, error) {
+	return storage.NewMySQLRepository(db)
 }
 
-var _ ResultRepository = (*storage.MySQLRepository)(nil)
-
-func NewResultRepository(db *sql.DB) (ResultRepository, error) {
-	return storage.NewMySQLRepository(db)
+// NewResultAccessPolicyManager assembles Quant's Owner policy use case with its
+// Quant-owned MySQL store. Server owns authentication and passes only the trusted Owner identity.
+func NewResultAccessPolicyManager(db *sql.DB) (contract.ResultAccessPolicyManager, error) {
+	store, err := storage.NewMySQLResultAccessPolicyStore(db)
+	if err != nil {
+		return nil, err
+	}
+	return application.NewResultAccessPolicyManager(store)
 }
 
 // NewAuthorizedResultReader assembles the Quant-owned current-policy guard, immutable record reader,
@@ -28,7 +33,7 @@ func NewResultRepository(db *sql.DB) (ResultRepository, error) {
 // supplied by the Root composition because they belong to Researchflow and Server respectively.
 func NewAuthorizedResultReader(
 	db *sql.DB,
-	repository ResultRepository,
+	repository contract.ResultRepository,
 	associations contract.ResultAssociationVerifier,
 	principals contract.PrincipalResolver,
 	now func() time.Time,
