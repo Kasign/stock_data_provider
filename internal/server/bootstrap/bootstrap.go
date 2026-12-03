@@ -18,7 +18,6 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
 	"example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
