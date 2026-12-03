@@ -9,8 +9,6 @@ import (
 )
 
 
-)
-
 const (
 	EvidencePurposeResearchAnalysis = evidencecontract.EvidencePurposeResearchAnalysis
 	EvidencePurposeRiskReview = evidencecontract.EvidencePurposeRiskReview
