@@ -197,7 +197,7 @@ func mustQuantRiskAssociationQuality(t *testing.T) []byte {
 func quantContractRiskIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.risk", AttemptRef: "attempt:001",
-		StageCode: quantstage.RiskStageCode, TemplateVersion: researchflowbootstrap.QuantRiskWorkflowTemplateVersion,
+		StageCode: quantstage.RiskStageCode, TemplateVersion: "1.0.0",
 		RegistryVersion: quantbootstrap.RiskStageOutputRegistryVersion,
 	}
 }
@@ -274,7 +274,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealRiskStageEnvelope(t *testin
 func quantContractTrendIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.trend", AttemptRef: "attempt:001",
-		StageCode: quantstage.TrendStageCode, TemplateVersion: researchflowbootstrap.QuantTrendWorkflowTemplateVersion,
+		StageCode: quantstage.TrendStageCode, TemplateVersion: "1.0.0",
 		RegistryVersion: quantbootstrap.TrendStageOutputRegistryVersion,
 	}
 }
@@ -352,7 +352,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testi
 func quantContractFactorIdentity() stageoutput.ExecutionIdentity {
 	return stageoutput.ExecutionIdentity{
 		RunRef: "run:researchflow:contract-001", StageRef: "stage:quant.factor", AttemptRef: "attempt:001",
-		StageCode: quantstage.FactorStageCode, TemplateVersion: researchflowbootstrap.QuantFactorWorkflowTemplateVersion,
+		StageCode: quantstage.FactorStageCode, TemplateVersion: "1.0.0",
 		RegistryVersion: quantbootstrap.FactorStageOutputRegistryVersion,
 	}
 }

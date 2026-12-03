@@ -183,8 +183,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// Its Stage composition is verified through the real CreateRun result below.
 	templateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == researchflowbootstrap.QuantResearchWorkflowTemplateRef &&
-			summary.Version == researchflowbootstrap.QuantResearchWorkflowTemplateVersion {
+		if summary.Ref == "quant.research" &&
+			summary.Version == "1.0.0" {
 			templateFound = true
 			break
 		}
@@ -214,7 +214,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    researchflowbootstrap.QuantResearchWorkflowTemplateRef, TemplateVersion: researchflowbootstrap.QuantResearchWorkflowTemplateVersion,
+		TemplateRef:    "quant.research", TemplateVersion: "1.0.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -541,8 +541,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:       researchflowbootstrap.QuantResearchWorkflowTemplateRef,
-		TemplateVersion:   researchflowbootstrap.QuantResearchWorkflowTemplateVersion,
+		TemplateRef:       "quant.research",
+		TemplateVersion:   "1.0.0",
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
