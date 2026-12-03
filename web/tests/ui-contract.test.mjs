@@ -2985,3 +2985,13 @@ test("样式表引用带内容版本号，避免浏览器缓存旧样式", async
   assert.match(html, new RegExp(`/styles\\.css\\?v=${cssVersion(stylesheet)}["']`), "styles.css 版本号必须等于内容 hash");
   assert.match(html, new RegExp(`/screening-local-batch\\.css\\?v=${cssVersion(batchCss)}["']`), "screening-local-batch.css 版本号必须等于内容 hash");
 });
+
+test("数据诊断与研究面板文字与边框保持内边距", () => {
+  assert.match(html, /class="panel data-diagnostics-panel"/, "数据诊断面板必须有专用 class 以承载内边距");
+  assert.match(stylesheet, /\.data-diagnostics-panel \{[^}]*padding:\s*18px 20px 20px/, "数据诊断面板必须有内边距");
+  const paddingRule = stylesheet.match(/#market-stocks-panel,[\s\S]*?\.data-diagnostics-panel \{[^}]*padding:\s*18px 20px 20px/);
+  assert.ok(paddingRule, "研究面板与数据诊断面板必须用匹配真实 DOM 的选择器设置内边距");
+  assert.match(paddingRule[0], /\.research-notes-panel/);
+  assert.match(paddingRule[0], /\.research-reports-panel/);
+  assert.doesNotMatch(stylesheet, /#research-view > \.research-reports-panel/, "研究面板父元素是 subview-panel，不是 research-view");
+});

@@ -4951,36 +4951,41 @@ button:disabled {
 #screening-local-batch-feedback { min-height: 1.5em; margin: 4px 0 8px; }
 #screening-local-results-body input[type="checkbox"] { accent-color: var(--accent); }
 
-/* UIR-2：按真实页面截图修复缺少内边距的内容面板。 */
+/* UIR-2：按真实页面截图修复缺少内边距的内容面板。
+   研究面板的真实父元素是 subview-panel，不能用 #research-view > 选择。 */
 #market-stocks-panel,
-#research-view > .research-notes-panel,
-#research-view > .research-reports-panel {
+.research-notes-panel,
+.research-reports-panel,
+.data-diagnostics-panel {
   padding: 18px 20px 20px;
 }
 
 #market-stocks-panel > .panel-heading,
-#research-view > .research-notes-panel > .panel-heading,
-#research-view > .research-reports-panel > .panel-heading {
+.research-notes-panel > .panel-heading,
+.research-reports-panel > .panel-heading,
+.data-diagnostics-panel > .panel-heading {
   margin-bottom: 12px;
 }
 
 #market-stocks-panel .market-stocks-summary,
-#research-view > .research-reports-panel > .field-hint {
+.research-reports-panel > .field-hint {
   line-height: 1.65;
 }
 
 @media (max-width: 900px) {
   #market-stocks-panel,
-  #research-view > .research-notes-panel,
-  #research-view > .research-reports-panel {
+  .research-notes-panel,
+  .research-reports-panel,
+  .data-diagnostics-panel {
     padding: 16px;
   }
 }
 
 @media (max-width: 640px) {
   #market-stocks-panel,
-  #research-view > .research-notes-panel,
-  #research-view > .research-reports-panel {
+  .research-notes-panel,
+  .research-reports-panel,
+  .data-diagnostics-panel {
     padding: 13px;
   }
 }
