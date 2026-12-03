@@ -50,6 +50,25 @@ const (
 	EvidencePurposeResearchAnalysis = newsapp.EvidencePurposeResearchAnalysis
 	EvidencePurposeRiskReview       = newsapp.EvidencePurposeRiskReview
 	EvidencePurposeUserDisplay      = newsapp.EvidencePurposeUserDisplay
+
+	EvidenceContentMetadata = newsapp.EvidenceContentMetadata
+	EvidenceContentSummary  = newsapp.EvidenceContentSummary
+	EvidenceContentSnippet  = newsapp.EvidenceContentSnippet
+	EvidenceContentFull     = newsapp.EvidenceContentFull
+
+	EvidenceBusinessQualityValid    = newsapp.EvidenceBusinessQualityValid
+	EvidenceBusinessQualityDegraded = newsapp.EvidenceBusinessQualityDegraded
+	EvidenceBusinessQualityInvalid  = newsapp.EvidenceBusinessQualityInvalid
+	EvidenceBusinessQualityUnknown  = newsapp.EvidenceBusinessQualityUnknown
+
+	EvidenceQualityValid    = newsapp.EvidenceQualityValid
+	EvidenceQualityDegraded = newsapp.EvidenceQualityDegraded
+	EvidenceQualityStale    = newsapp.EvidenceQualityStale
+	EvidenceQualityInvalid  = newsapp.EvidenceQualityInvalid
+	EvidenceQualityUnknown  = newsapp.EvidenceQualityUnknown
+
+	EvidenceRelationNotProvided = newsapp.EvidenceRelationNotProvided
+	EvidenceRelationProvided    = newsapp.EvidenceRelationProvided
 )
 
 // EvidenceReader is the News-owned authorized single-item read use case Port.
