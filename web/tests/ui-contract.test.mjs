@@ -3074,3 +3074,32 @@ test("能力提示块与设置分区相邻模块之间保持间距", () => {
   assert.match(stylesheet, /\.feature-callout \{[^}]*margin-bottom:\s*18px;/, "能力提示块必须与下方模块留出间距");
   assert.match(stylesheet, /\.settings-section > \.panel \+ \.panel \{[^}]*margin-top:\s*12px;/, "设置分区内相邻面板必须留出间距");
 });
+
+test("行情页 V5 单页平铺：标题左对齐、分析列可切换、板块共享筛选", async () => {
+  const stockSectorsModule = await readFile(new URL("../src/views/stocks/sectors.js", import.meta.url), "utf8");
+  assert.match(html, /<section class="view" id="stocks-view"/);
+  assert.doesNotMatch(html, /data-subview-tabs="stocks"/, "行情页不应保留横向子 Tab");
+  assert.doesNotMatch(html, /id="stocks-tab-(?:all|industry|concept)"/);
+  assert.doesNotMatch(html, /review-note/, "行情页不应保留样式评审说明模块");
+  assert.match(html, /id="enter-stock-detail"/);
+  assert.match(html, /id="toggle-market-stocks-analysis"/);
+  assert.match(html, /class="stocks-v5-analysis-col"/);
+  assert.match(html, /id="sector-shared-sort"/);
+  assert.match(html, /id="sector-shared-dir"/);
+  assert.match(html, /id="sector-shared-limit"/);
+  assert.match(html, /id="sector-shared-reload"/);
+  assert.match(html, /id="sector-industry-body"/);
+  assert.match(html, /id="sector-concept-body"/);
+
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-section-head \{[^}]*flex-direction:\s*column;[^}]*align-items:\s*flex-start;/);
+  assert.match(stylesheet, /body\.stocks-v5-analysis-on #stocks-view \.stocks-v5-analysis-col \{[^}]*display:\s*table-cell;/);
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-board-grid \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+
+  assert.match(marketStocksModule, /change_percent_5d/, "分析列必须只消费服务端字段");
+  assert.match(marketStocksModule, /stocks-v5-analysis-on/);
+  assert.match(stockSectorsModule, /advancing_count/);
+  assert.match(stockSectorsModule, /declining_count/);
+  assert.match(stockSectorsModule, /sector-shared-sort/);
+  assert.match(appSource, /openStockDetailFromQuery/);
+  assert.match(appSource, /stockSectors\.loadAll\(\)/);
+});

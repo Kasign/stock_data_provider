@@ -5699,3 +5699,121 @@ body[data-mock="on"] .main-area { padding-bottom: 52px; }
   .market-v4-reference-grid { grid-template-columns: minmax(0, 1fr); }
   .market-v4-global-strip .market-global-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- 行情页 V5：单页平铺、标题左对齐、可选分析列 ---------- */
+#stocks-view .page-heading > div:first-child { text-align: left; }
+#stocks-view .stocks-v5-section-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 24px 0 12px;
+}
+#stocks-view .stocks-v5-section-head .eyebrow { margin: 0; }
+#stocks-view .stocks-v5-section-head h2 {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+}
+#stocks-view .stocks-v5-section-head p {
+  margin: 4px 0 0;
+  color: var(--text-dim);
+  font-size: var(--type-support);
+  line-height: 1.6;
+  text-align: left;
+}
+#stocks-view .stocks-v5-panel { margin-top: 0; }
+#stocks-view .stocks-v5-locate-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+#stocks-view .stocks-v5-locate-grid .field { position: relative; }
+#stocks-view .stocks-v5-locate-grid .field em {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-dim);
+  font-size: var(--type-caption);
+  font-style: normal;
+}
+#stocks-view .stocks-v5-locate-actions { display: flex; align-items: center; gap: 8px; }
+#stocks-view .stocks-v5-locate-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-soft);
+  color: var(--text-dim);
+  font-size: var(--type-support);
+}
+#stocks-view .stocks-v5-locate-context strong { color: var(--text-soft); font-weight: 500; }
+#stocks-view .stocks-v5-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+#stocks-view .stocks-v5-toolbar .field { min-width: 126px; }
+#stocks-view .stocks-v5-analysis-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+#stocks-view .stocks-v5-note {
+  margin: 0 0 12px;
+  color: var(--text-dim);
+  font-size: var(--type-support);
+  line-height: 1.6;
+}
+#stocks-view table.stocks-v5-table-scroll { min-width: 1080px; }
+#stocks-view .stocks-v5-analysis-col { display: none; }
+body.stocks-v5-analysis-on #stocks-view .stocks-v5-analysis-col { display: table-cell; }
+#stocks-view .stocks-v5-board-status { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+#stocks-view .stocks-v5-board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#stocks-view .stocks-v5-board-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-control);
+}
+#stocks-view .stocks-v5-board-card h4 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--text-heading);
+  font-size: var(--type-body);
+}
+#stocks-view .stocks-v5-board-card h4 span {
+  color: var(--text-dim);
+  font-size: var(--type-caption);
+  font-weight: 400;
+}
+#stocks-view .stocks-v5-board-table { min-width: 620px; }
+#stocks-view .stocks-v5-board-table th,
+#stocks-view .stocks-v5-board-table td { padding: 8px 10px; }
+#stocks-view .stocks-v5-board-table .market-table-secondary { white-space: normal; line-height: 1.45; }
+#stocks-view .stocks-v5-board-card .field-hint { margin: 8px 0 0; }
+@media (max-width: 1280px) {
+  #stocks-view .stocks-v5-board-grid { grid-template-columns: minmax(0, 1fr); }
+  #stocks-view .stocks-v5-board-table { min-width: 720px; }
+}
+@media (max-width: 980px) {
+  #stocks-view .stocks-v5-locate-grid { grid-template-columns: minmax(0, 1fr); }
+  #stocks-view .stocks-v5-locate-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #stocks-view .stocks-v5-locate-actions { grid-template-columns: minmax(0, 1fr); }
+}

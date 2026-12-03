@@ -1,5 +1,5 @@
-// 行情页的「行业 / 概念」两个分区：复用 market/sectors 排行接口。
-// 与市场总览的热点排行不同，这里提供排序维度、方向与条数控制，且明确标注成分股待接入。
+// 行情页的「行业 / 概念」两个并列分区：共享一组筛选，复用 market/sectors 排行接口。
+// 不在前端合并排行或推算缺失字段；上涨/下跌家数与成交额只在服务端回包提供时展示。
 
 import { getMarketSectors } from "../../api.js";
 import { describeApiError, finiteNumberOrNull, formatCompact, formatDateTime, formatPercent, qualityLabel } from "../../format.js";
@@ -32,6 +32,18 @@ function metricValue(item, sortBy) {
   return sortBy === "amount" ? formatCompact(number) + " 元" : formatPercent(number);
 }
 
+function sectorSecondary(item) {
+  const parts = [item?.code || "代码未报告"];
+  const advancing = finiteNumberOrNull(item?.advancing_count);
+  const declining = finiteNumberOrNull(item?.declining_count);
+  if (advancing !== null || declining !== null) {
+    parts.push("上涨 " + (advancing === null ? "—" : advancing) + " / 下跌 " + (declining === null ? "—" : declining));
+  }
+  const amount = finiteNumberOrNull(item?.amount);
+  if (amount !== null) parts.push("成交 " + formatCompact(amount) + " 元");
+  return parts.join(" · ");
+}
+
 /**
  * @param {() => object} getSettings 返回当前连接配置，用于行情请求。
  */
@@ -41,19 +53,34 @@ export function bindStockSectors(getSettings) {
     concept: { loaded: false, busy: false, generation: 0, controller: null }
   };
 
+  function syncReload() {
+    const reload = $("#sector-shared-reload");
+    if (!reload) return;
+    const busy = state.industry.busy || state.concept.busy;
+    reload.disabled = busy;
+    reload.textContent = busy ? "读取中…" : "刷新排行";
+  }
+
+  function sharedCriteria() {
+    return {
+      sortBy: $("#sector-shared-sort")?.value || "change_percent",
+      direction: $("#sector-shared-dir")?.value || "up",
+      limit: Number($("#sector-shared-limit")?.value || 10)
+    };
+  }
+
   async function load(kind) {
     const context = state[kind];
     if (context.busy) return;
     const settings = typeof getSettings === "function" ? getSettings() : null;
-    const sortBy = $(`#sector-${kind}-sort`)?.value || "change_percent";
-    const direction = $(`#sector-${kind}-dir`)?.value || "up";
-    const limit = Number($(`#sector-${kind}-limit`)?.value || 10);
+    const { sortBy, direction, limit } = sharedCriteria();
     const generation = ++context.generation;
     try { context.controller?.abort(); } catch {}
     const controller = new AbortController();
     context.controller = controller;
     context.busy = true;
     renderPending(kind, sortBy);
+    syncReload();
     try {
       const data = await getMarketSectors(settings, { type: kind, limit, direction, sortBy, signal: controller.signal });
       if (generation !== context.generation || controller.signal.aborted) return;
@@ -65,8 +92,14 @@ export function bindStockSectors(getSettings) {
       if (generation === context.generation && state[kind].controller === controller) {
         state[kind].controller = null;
         state[kind].busy = false;
+        syncReload();
       }
     }
+  }
+
+  function loadAll() {
+    void load("industry");
+    void load("concept");
   }
 
   function renderPending(kind, sortBy) {
@@ -74,8 +107,6 @@ export function bindStockSectors(getSettings) {
     if (status) { status.className = "availability-pill is-readonly"; status.textContent = "读取中"; }
     const metric = $(`#sector-${kind}-metric`);
     if (metric) metric.textContent = SORT_LABELS[sortBy] || "涨跌幅";
-    const reload = $(`#sector-${kind}-reload`);
-    if (reload) { reload.disabled = true; reload.textContent = "读取中…"; }
   }
 
   function render(kind, data, sortBy, direction) {
@@ -102,7 +133,7 @@ export function bindStockSectors(getSettings) {
           strong.textContent = item.name || "名称未报告";
           const small = document.createElement("small");
           small.className = "market-table-secondary";
-          small.textContent = item.code || "代码未报告";
+          small.textContent = sectorSecondary(item);
           name.append(strong, small);
           row.append(name);
           row.append(cell(metricValue(item, sortBy), directionClass(sortBy === "amount" ? item.amount : sortBy === "change_5d" ? item.change_percent_5d : item.change_percent)));
@@ -130,8 +161,6 @@ export function bindStockSectors(getSettings) {
         "采集 " + (formatDateTime(data?.fetched_at) || "未报告")
       ].filter(Boolean).join(" · ");
     }
-    const reload = $(`#sector-${kind}-reload`);
-    if (reload) { reload.disabled = false; reload.textContent = "刷新排行"; }
   }
 
   function renderError(kind, message) {
@@ -148,19 +177,12 @@ export function bindStockSectors(getSettings) {
     }
     const status = $(`#sector-${kind}-status`);
     if (status) { status.className = "availability-pill is-error"; status.textContent = "读取失败"; }
-    const reload = $(`#sector-${kind}-reload`);
-    if (reload) { reload.disabled = false; reload.textContent = "重试"; }
   }
 
-  // 进入分区时懒加载一次，切换排序/方向/条数时重新请求。
-  for (const kind of ["industry", "concept"]) {
-    const tab = $(`#stocks-view .subview-tab[data-subview="${kind}"]`);
-    tab?.addEventListener("click", () => { if (!state[kind].loaded) void load(kind); }, { once: false });
-    $(`#sector-${kind}-reload`)?.addEventListener("click", () => { void load(kind); });
-    $(`#sector-${kind}-sort`)?.addEventListener("change", () => { void load(kind); });
-    $(`#sector-${kind}-dir`)?.addEventListener("change", () => { void load(kind); });
-    $(`#sector-${kind}-limit`)?.addEventListener("change", () => { void load(kind); });
-  }
+  $("#sector-shared-reload")?.addEventListener("click", loadAll);
+  ["sector-shared-sort", "sector-shared-dir", "sector-shared-limit"].forEach((id) => {
+    $("#" + id)?.addEventListener("change", loadAll);
+  });
 
-  return { load };
+  return { load, loadAll };
 }

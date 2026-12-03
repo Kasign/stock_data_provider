@@ -7,7 +7,7 @@
     <meta name="description" content="面向 A 股市场观察、个股行情分析与走势跟踪的研究工作台。" />
     <title>行情研究台 · A 股市场与个股研究</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=e5d413171a" />
+    <link rel="stylesheet" href="/styles.css?v=03d02862a8" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -211,18 +211,18 @@
 
         <section class="view" id="stocks-view" hidden>
           <div class="page-heading">
-            <div><p class="eyebrow">行情 / 02</p><h1>行情</h1><p class="page-subtitle">搜索股票名称或代码，查看价格、涨跌、成交额、成交量、换手率、量比、K 线与 MA5/MA20/MA60 等技术指标；公司资料、估值、筹码、资金流与公告在个股研究页继续查看。</p></div>
+            <div><p class="eyebrow">行情 / 02</p><h1>行情</h1><p class="page-subtitle">浏览全市场分页行情与行业 / 概念表现，并从表格快速定位标的。查询只用于定位标的，不改变下方行情列表。</p></div>
             <div class="last-updated"><span class="status-dot"></span><span>最近刷新</span><strong id="last-updated">—</strong></div>
           </div>
-          <div class="subview-tabs" role="tablist" aria-label="行情分区" data-subview-tabs="stocks">
-            <button class="subview-tab" type="button" role="tab" data-subview="all" id="stocks-tab-all" aria-controls="stocks-panel-all" aria-selected="true">全市场</button>
-            <button class="subview-tab" type="button" role="tab" data-subview="industry" id="stocks-tab-industry" aria-controls="stocks-panel-industry" aria-selected="false" tabindex="-1">行业</button>
-            <button class="subview-tab" type="button" role="tab" data-subview="concept" id="stocks-tab-concept" aria-controls="stocks-panel-concept" aria-selected="false" tabindex="-1">概念</button>
+
+          <div class="section-head stocks-v5-section-head" id="stocks-section-locate">
+            <span class="eyebrow">01 / LOCATE</span>
+            <h2>先定位标的</h2>
+            <p>查询只用于定位标的；不会在本页展开个股快照，也不会改变下方行情列表。</p>
           </div>
-          <section class="subview-panel" id="stocks-panel-all" role="tabpanel" data-subview-panel="all" aria-labelledby="stocks-tab-all">
-          <section class="search-panel panel" id="stock-query-panel">
-            <div class="search-intro"><div class="panel-kicker">标的查询</div><div class="panel-muted">输入 A 股代码，查看标准化后的上游数据</div></div>
-            <form class="query-form" id="quote-form">
+          <section class="panel stocks-v5-panel" aria-labelledby="stocks-locate-title">
+            <div class="panel-heading"><div><h3 id="stocks-locate-title">快速定位</h3><p>输入 A 股代码或名称；回车等同于“进入详情”。</p></div><span class="availability-pill is-readonly">只做入口</span></div>
+            <div class="stocks-v5-locate-grid">
               <div class="field symbol-field">
                 <label for="symbol-input">股票名称 / 代码</label>
                 <input id="symbol-input" name="symbol" value="600519.SH" placeholder="如 贵州茅台 / 600519.SH" maxlength="64" autocomplete="off" aria-autocomplete="list" aria-controls="stock-search-results" aria-expanded="false" aria-describedby="stock-search-status" required />
@@ -230,15 +230,76 @@
                   <div class="stock-search-status" id="stock-search-status" role="status" aria-live="polite"></div>
                   <div class="stock-search-results" id="stock-search-results" role="listbox" aria-label="股票搜索结果"></div>
                 </div>
+                <em>支持代码与名称联想；定位后进入个股详情页。</em>
               </div>
-              <label class="field"><span>日 K 条数</span><select id="bar-limit" name="limit"><option value="60">近 60 根</option><option value="120" selected>近 120 根</option><option value="250">近 250 根</option></select></label>
-              <label class="field"><span>复权口径</span><select id="adjustment" name="adjustment"><option value="forward_adjusted" selected>前复权</option><option value="backward_adjusted">后复权</option><option value="none">不复权</option></select></label>
-              <label class="field date-range-field"><span>开始日期（可选）</span><input id="bar-start-date" type="date" /></label>
-              <label class="field date-range-field"><span>结束日期（可选）</span><input id="bar-end-date" type="date" /></label>
-              <button class="button button-primary query-button" type="submit"><span>⌕</span> 查询行情</button>
-              <button class="button button-secondary query-watchlist-button" id="add-to-watchlist-button" type="button" title="将当前输入的股票代码加入本地自选">＋ 加入自选</button>
+              <div class="stocks-v5-locate-actions">
+                <button class="button button-primary" id="enter-stock-detail" type="button">进入详情 →</button>
+                <button class="button button-secondary" id="add-to-watchlist-button" type="button" title="将当前输入的股票代码加入本地自选">＋ 加入自选</button>
+              </div>
+            </div>
+            <div class="stocks-v5-locate-context"><span><strong>最近查看：</strong>贵州茅台 · 600519.SH</span><span>查询仅用于定位；下方行情表保持当前分页状态。</span></div>
+          </section>
+
+          <div class="section-head stocks-v5-section-head" id="stocks-section-market">
+            <span class="eyebrow">02 / MARKET</span>
+            <h2>全市场分页行情</h2>
+            <p>按服务端证券目录顺序展示，不在前端二次排序；覆盖率只针对当前页。</p>
+          </div>
+          <section class="panel market-stocks-panel stocks-v5-panel" id="market-stocks-panel" aria-labelledby="market-stocks-title">
+            <div class="panel-heading"><div><h2 id="market-stocks-title">个股行情列表</h2><p>最新价、涨跌幅、成交额、换手率、量比与 MA5 / MA20 来自服务端回包；近 5 日涨跌为可选分析列。</p></div><span class="availability-pill is-readonly" id="market-stocks-status">尚未读取</span></div>
+            <div class="market-stocks-toolbar stocks-v5-toolbar">
+              <label class="field"><span>每页数量</span><select id="market-stocks-page-size"><option value="20">20 条</option><option value="50" selected>50 条</option><option value="100">100 条</option></select></label>
+              <label class="field"><span>行情复权口径</span><select id="market-stocks-adjustment"><option value="forward_adjusted" selected>前复权</option><option value="backward_adjusted">后复权</option><option value="none">不复权</option></select></label>
+              <button class="button button-primary" id="load-market-stocks" type="button">加载全市场</button>
+              <button class="button button-secondary" id="reload-market-stocks" type="button" disabled>刷新当前页</button>
+              <button class="button button-secondary stocks-v5-analysis-toggle" id="toggle-market-stocks-analysis" type="button" aria-pressed="false" aria-label="切换近 5 日涨跌分析列">分析列</button>
+            </div>
+            <div class="market-stocks-summary" id="market-stocks-summary" aria-live="polite">尚未发起全市场行情请求；当前页行情覆盖 未读取，不会自动遍历所有证券。</div>
+            <p class="stocks-v5-note">“分析列”默认收起。近 5 日涨跌仅在服务端返回该字段时展示，未提供时显示“—”，不在前端自行计算。</p>
+            <div class="table-scroll market-stocks-table-scroll"><table class="stocks-v5-table-scroll"><thead><tr><th>股票</th><th>最新价</th><th>涨跌幅</th><th class="stocks-v5-analysis-col">近 5 日</th><th>成交额</th><th>换手率</th><th>量比</th><th>MA5</th><th>MA20</th><th>行情质量</th><th>操作</th></tr></thead><tbody id="market-stocks-body"><tr><td colspan="11" class="table-empty">点击“加载全市场”后读取第一页；按服务端证券目录顺序展示，不在前端对分页结果二次排序。</td></tr></tbody></table></div>
+            <div class="market-stocks-pagination"><span id="market-stocks-page-label">第 0 页</span><div><button class="button button-secondary" id="market-stocks-prev" type="button" disabled>上一页</button><button class="button button-secondary" id="market-stocks-next" type="button" disabled>下一页</button></div></div>
+            <p class="market-widget-meta" id="market-stocks-meta">MA 缺失、行情失败与目录不完整均按服务端原始状态展示，不补零、不推断为无数据。</p>
+          </section>
+          <div class="notice" id="market-notice" role="status" aria-live="polite" hidden></div>
+
+          <div class="section-head stocks-v5-section-head" id="stocks-section-boards">
+            <span class="eyebrow">03 / BOARDS</span>
+            <h2>行业与概念并列看</h2>
+            <p>共享筛选同时作用于两张表；两表仍分别读取服务端排行，不在前端合并或重排。</p>
+          </div>
+          <section class="panel stocks-v5-panel" id="stocks-boards-panel" aria-labelledby="stocks-boards-title">
+            <div class="panel-heading"><div><h3 id="stocks-boards-title">板块排行</h3><p>行业与概念使用相同字段口径；成分股明细待服务端提供板块成员接口后接入。</p></div><span class="availability-pill is-readonly">成员接口待接入</span></div>
+            <div class="market-stocks-toolbar stocks-v5-toolbar">
+              <label class="field"><span>排行维度</span><select id="sector-shared-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
+              <label class="field"><span>方向</span><select id="sector-shared-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
+              <label class="field"><span>条数</span><select id="sector-shared-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
+              <button class="button button-secondary" id="sector-shared-reload" type="button">刷新排行</button>
+              <span class="stocks-v5-board-status"><span class="availability-pill is-readonly" id="sector-industry-status">尚未加载</span><span class="availability-pill is-readonly" id="sector-concept-status">尚未加载</span></span>
+            </div>
+            <p class="stocks-v5-note">共享筛选会同时刷新行业与概念。板块代码下方展示服务端返回的上涨 / 下跌家数与成交额，缺失字段显示“—”。</p>
+            <div class="stocks-v5-board-grid">
+              <section class="stocks-v5-board-card" aria-labelledby="sector-industry-title">
+                <h4 id="sector-industry-title">行业排行 <span>按服务端行业分类聚合</span></h4>
+                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-industry-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-industry-body"><tr><td colspan="6" class="table-empty">等待加载行业排行。</td></tr></tbody></table></div>
+                <p class="field-hint" id="sector-industry-meta">数据来源、版本与采集时间以服务端回包为准。</p>
+              </section>
+              <section class="stocks-v5-board-card" aria-labelledby="sector-concept-title">
+                <h4 id="sector-concept-title">概念排行 <span>按服务端概念分类聚合</span></h4>
+                <div class="table-scroll"><table class="stocks-v5-board-table"><thead><tr><th>排名</th><th>板块</th><th id="sector-concept-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-concept-body"><tr><td colspan="6" class="table-empty">等待加载概念排行。</td></tr></tbody></table></div>
+                <p class="field-hint" id="sector-concept-meta">数据来源、版本与采集时间以服务端回包为准。</p>
+              </section>
+            </div>
+          </section>
+
+          <div id="stocks-legacy-query" hidden>
+            <form id="quote-form">
+              <input type="hidden" id="bar-limit" name="limit" value="120" />
+              <input type="hidden" id="adjustment" name="adjustment" value="forward_adjusted" />
+              <input type="hidden" id="bar-start-date" />
+              <input type="hidden" id="bar-end-date" />
+              <button type="submit" hidden></button>
             </form>
-            <div class="query-hint" id="query-hint">行情与分析数据通过 Root Server 同源 API 提供；请先登录 Owner Session。</div>
+            <p class="query-hint" id="query-hint">行情与分析数据通过 Root Server 同源 API 提供；请先登录 Owner Session。</p>
             <section class="bundle-snapshot-strip" id="bundle-snapshot-strip" hidden aria-label="本次行情快照元数据" aria-live="polite">
               <div class="bundle-snapshot-heading">
                 <div><p class="panel-kicker">统一行情快照</p><p class="bundle-snapshot-description">实时行情与日 K 使用的服务端快照元数据，可复制用于问题定位。</p></div>
@@ -253,67 +314,17 @@
               <div class="bundle-snapshot-sources" id="bundle-snapshot-sources"></div>
               <p class="bundle-snapshot-feedback" id="bundle-snapshot-feedback" role="status" aria-live="polite" hidden></p>
             </section>
-          </section>
-
-          
-
-          <section class="panel market-stocks-panel" id="market-stocks-panel" aria-labelledby="market-stocks-title">
-            <div class="panel-heading"><div><h2 id="market-stocks-title">全市场分页行情</h2><p>基于已验证的 A 股证券目录分页读取真实行情与 MA5/MA20；当前页行情覆盖率只针对本页，不代表全市场覆盖。</p></div><span class="availability-pill is-readonly" id="market-stocks-status">尚未读取</span></div>
-            <div class="market-stocks-toolbar">
-              <label class="field"><span>每页数量</span><select id="market-stocks-page-size"><option value="20">20 条</option><option value="50" selected>50 条</option><option value="100">100 条</option></select></label>
-              <label class="field"><span>复权口径</span><select id="market-stocks-adjustment"><option value="forward_adjusted" selected>前复权</option><option value="backward_adjusted">后复权</option><option value="none">不复权</option></select></label>
-              <button class="button button-primary" id="load-market-stocks" type="button">加载全市场</button><button class="button button-secondary" id="reload-market-stocks" type="button" disabled>刷新当前页</button>
-            </div>
-            <div class="market-stocks-summary" id="market-stocks-summary" aria-live="polite">尚未发起全市场行情请求；不会自动遍历所有证券。</div>
-            <div class="table-scroll market-stocks-table-scroll"><table><thead><tr><th>股票</th><th>最新价</th><th>涨跌幅</th><th>成交额</th><th>换手率</th><th>量比</th><th>MA5</th><th>MA20</th><th>行情质量</th><th>操作</th></tr></thead><tbody id="market-stocks-body"><tr><td colspan="10" class="table-empty">点击“加载全市场”后读取第一页；按服务端证券目录顺序展示，不在前端对分页结果二次排序。</td></tr></tbody></table></div>
-            <div class="market-stocks-pagination"><span id="market-stocks-page-label">第 0 页</span><div><button class="button button-secondary" id="market-stocks-prev" type="button" disabled>上一页</button><button class="button button-secondary" id="market-stocks-next" type="button" disabled>下一页</button></div></div>
-            <p class="market-widget-meta" id="market-stocks-meta">MA 缺失、行情失败与目录不完整均按服务端原始状态展示，不补零、不推断为无数据。</p>
-          </section>
-          <div class="notice" id="market-notice" role="status" aria-live="polite" hidden></div>
-
-          <section class="quote-section" id="stock-quote-section">
-            <div class="section-heading"><div><h2 id="quote-title">贵州茅台 <span>600519.SH</span></h2><p id="quote-subtitle">实时快照与行情质量</p></div><div class="quote-heading-actions"><div id="quote-quality" class="quality-pill quality-unknown">尚未查询</div><button class="button button-secondary" id="analyze-quote-button" type="button">分析当前股票 <span>→</span></button></div></div>
-            <div class="metric-grid" id="metric-grid">
-              <article class="metric-card metric-primary"><div class="metric-label">最新价</div><div class="metric-value" id="metric-price">—</div><div class="metric-foot" id="metric-change">等待行情</div></article>
-              <article class="metric-card"><div class="metric-label">成交额</div><div class="metric-value" id="metric-amount">—</div><div class="metric-foot">人民币 CNY</div></article>
-              <article class="metric-card"><div class="metric-label">成交量</div><div class="metric-value" id="metric-volume">—</div><div class="metric-foot">股 · Shares</div></article>
-              <article class="metric-card"><div class="metric-label">换手率</div><div class="metric-value" id="metric-turnover">—</div><div class="metric-foot" id="metric-volume-ratio">量比 —</div></article>
-              <article class="metric-card"><div class="metric-label">行情来源</div><div class="metric-value metric-source" id="metric-source">—</div><div class="metric-foot" id="metric-quote-time">行情时间 —</div></article>
-            </div>
-          </section>
-
-          </section>
-          <section class="subview-panel" id="stocks-panel-industry" role="tabpanel" data-subview-panel="industry" aria-labelledby="stocks-tab-industry" hidden>
-            <section class="panel" aria-labelledby="sector-industry-title">
-              <div class="panel-heading"><div><h2 id="sector-industry-title">行业排行</h2><p>按板块聚合的真实排行，数据来自行业/概念排行接口；成分股明细待服务端提供板块成员接口后接入。</p></div>
-                <div class="panel-actions">
-                  <label class="field"><span>排序维度</span><select id="sector-industry-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
-                  <label class="field"><span>方向</span><select id="sector-industry-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
-                  <label class="field"><span>条数</span><select id="sector-industry-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
-                  <button class="button button-secondary" id="sector-industry-reload" type="button">刷新排行</button>
-                  <span class="availability-pill is-readonly" id="sector-industry-status">尚未加载</span>
-                </div>
+            <section class="quote-section" id="stock-quote-section">
+              <div class="section-heading"><div><h2 id="quote-title">贵州茅台 <span>600519.SH</span></h2><p id="quote-subtitle">实时快照与行情质量</p></div><div class="quote-heading-actions"><div id="quote-quality" class="quality-pill quality-unknown">尚未查询</div><button class="button button-secondary" id="analyze-quote-button" type="button">分析当前股票 <span>→</span></button></div></div>
+              <div class="metric-grid" id="metric-grid">
+                <article class="metric-card metric-primary"><div class="metric-label">最新价</div><div class="metric-value" id="metric-price">—</div><div class="metric-foot" id="metric-change">等待行情</div></article>
+                <article class="metric-card"><div class="metric-label">成交额</div><div class="metric-value" id="metric-amount">—</div><div class="metric-foot">人民币 CNY</div></article>
+                <article class="metric-card"><div class="metric-label">成交量</div><div class="metric-value" id="metric-volume">—</div><div class="metric-foot">股 · Shares</div></article>
+                <article class="metric-card"><div class="metric-label">换手率</div><div class="metric-value" id="metric-turnover">—</div><div class="metric-foot" id="metric-volume-ratio">量比 —</div></article>
+                <article class="metric-card"><div class="metric-label">行情来源</div><div class="metric-value metric-source" id="metric-source">—</div><div class="metric-foot" id="metric-quote-time">行情时间 —</div></article>
               </div>
-              <div class="table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="sector-industry-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-industry-body"><tr><td colspan="6" class="table-empty">进入本分区后加载排行。</td></tr></tbody></table></div>
-              <p class="field-hint" id="sector-industry-meta">数据来源、版本与采集时间以服务端回包为准。</p>
             </section>
-          </section>
-          <section class="subview-panel" id="stocks-panel-concept" role="tabpanel" data-subview-panel="concept" aria-labelledby="stocks-tab-concept" hidden>
-            <section class="panel" aria-labelledby="sector-concept-title">
-              <div class="panel-heading"><div><h2 id="sector-concept-title">概念排行</h2><p>按板块聚合的真实排行，数据来自行业/概念排行接口；成分股明细待服务端提供板块成员接口后接入。</p></div>
-                <div class="panel-actions">
-                  <label class="field"><span>排序维度</span><select id="sector-concept-sort"><option value="change_percent">涨跌幅</option><option value="change_5d">5 日涨跌</option><option value="amount">成交额</option></select></label>
-                  <label class="field"><span>方向</span><select id="sector-concept-dir"><option value="up">从高到低</option><option value="down">从低到高</option></select></label>
-                  <label class="field"><span>条数</span><select id="sector-concept-limit"><option value="10">10 条</option><option value="20">20 条</option><option value="50">50 条</option></select></label>
-                  <button class="button button-secondary" id="sector-concept-reload" type="button">刷新排行</button>
-                  <span class="availability-pill is-readonly" id="sector-concept-status">尚未加载</span>
-                </div>
-              </div>
-              <div class="table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="sector-concept-metric">涨跌幅</th><th>领涨股</th><th>领涨股涨跌</th><th>数据时间</th></tr></thead><tbody id="sector-concept-body"><tr><td colspan="6" class="table-empty">进入本分区后加载排行。</td></tr></tbody></table></div>
-              <p class="field-hint" id="sector-concept-meta">数据来源、版本与采集时间以服务端回包为准。</p>
-            </section>
-          </section>
-
+          </div>
         </section>
 
         <section class="view" id="watchlist-view" hidden>

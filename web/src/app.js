@@ -221,7 +221,7 @@ const marketActivity = bindMarketActivity(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source || "龙虎榜", targetView)
 );
-bindStockSectors(() => state.settings);
+const stockSectors = bindStockSectors(() => state.settings);
 const marketStocks = bindMarketStocks(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source, targetView)
@@ -753,14 +753,32 @@ function scheduleStockSearch() {
   }, 260);
 }
 
-function chooseStockSearchResult(item) {
-  if (!item) return;
+function openStockDetailFromSelection(item) {
+  if (!item?.symbol) return;
   cancelStockSearchRequest();
-  state.selectedStockSearchItem = item;
-  $("#symbol-input").value = item.symbol;
   hideStockSearch();
-  setText("#query-hint", "已选择 " + item.name + "（" + item.symbol + "），正在加载行情与日 K。");
-  void runQuoteQuery();
+  const name = String(item.name || item.symbol);
+  state.selectedStockSearchItem = { symbol: item.symbol, name };
+  $("#symbol-input").value = item.symbol;
+  setView("stock", { symbol: item.symbol, name, sub: "overview" });
+  stockResearch.syncSymbol();
+  setText("#query-hint", "已选择 " + name + "（" + item.symbol + "），正在进入个股详情。");
+}
+
+function openStockDetailFromQuery() {
+  const raw = $("#symbol-input").value.trim();
+  try {
+    const symbol = normalizeSymbol(raw);
+    const selected = state.selectedStockSearchItem?.symbol === symbol ? state.selectedStockSearchItem : null;
+    openStockDetailFromSelection({ symbol, name: selected?.name || symbol });
+  } catch (error) {
+    setNotice(error.message, "danger");
+    scheduleStockSearch();
+  }
+}
+
+function chooseStockSearchResult(item) {
+  openStockDetailFromSelection(item);
 }
 
 function handleStockSearchKeydown(event) {
@@ -794,27 +812,18 @@ function handleStockSearchKeydown(event) {
       event.preventDefault();
       setStockSearchMessage("找到多条匹配结果，请先用方向键选择一只股票。", { show: true });
     }
+    return;
+  }
+  if (event.key === "Enter" && $("#stock-search-dropdown").hidden) {
+    if (event.isComposing) return;
+    event.preventDefault();
+    openStockDetailFromQuery();
   }
 }
 
 function handleQuoteFormSubmit(event) {
-  const raw = $("#symbol-input").value.trim();
-  try {
-    normalizeSymbol(raw);
-    cancelStockSearchRequest();
-    hideStockSearch();
-    void runQuoteQuery(event);
-  } catch {
-    event.preventDefault();
-    if (state.stockSearchResults.length === 1) {
-      chooseStockSearchResult(state.stockSearchResults[0]);
-    } else if (state.stockSearchResults.length > 1) {
-      setStockSearchMessage("找到多条匹配结果，请选择要查询的股票。", { show: true });
-    } else {
-      scheduleStockSearch();
-      setStockSearchMessage("请从搜索结果中选择股票，再查询行情。", { show: true });
-    }
-  }
+  event.preventDefault();
+  openStockDetailFromQuery();
 }
 
 function serviceHealthState(result) {
@@ -1060,6 +1069,7 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     else if (nextView === "research") { stockResearch.syncSymbol(); watchlistRender.renderResearchStockList(); }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
+  if (nextView === "stocks" && state.ownerSessionAuthenticated) stockSectors.loadAll();
   // 服务健康在进入系统状态的「服务健康」分区时读取一次；同一视图内切分区也要刷新。
   if (nextView === "system" && state.sub === "health" && state.ownerSessionAuthenticated &&
       (previousView !== nextView || previousSub !== state.sub)) {
@@ -3470,6 +3480,7 @@ document.querySelectorAll("[data-ma-period]").forEach((control)=>{
   });
 });
 $("#analyze-quote-button").addEventListener("click", startQuoteAnalysis);
+$("#enter-stock-detail")?.addEventListener("click", openStockDetailFromQuery);
 $("#add-to-watchlist-button").addEventListener("click", () => addCurrentSymbolToWatchlist(watchlistActionsCtx));
 $("#watchlist-list").addEventListener("click", (event) => handleWatchlistAction(watchlistActionsCtx, event));
 $("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); watchlistBulk.updateControls(); });
@@ -3581,6 +3592,7 @@ $("#refresh-button").addEventListener("click", async () => {
       else if (state.view === "stocks") {
         await refreshSources();
         await runQuoteQuery();
+        stockSectors.loadAll();
       } else if (state.view === "watchlist") watchlistRender.renderWatchlist();
       else if (state.view === "research") {
         await stockResearch.refresh();
@@ -3835,6 +3847,7 @@ function refreshAuthenticatedWorkspace() {
     $("#load-market-session")?.click();
   } else if (state.view === "stocks") {
     void refreshSources();
+    stockSectors.loadAll();
   } else if (state.view === "system" && state.sub === "data") {
     void dataCenter.refresh();
   } else if (state.view === "watchlist") {

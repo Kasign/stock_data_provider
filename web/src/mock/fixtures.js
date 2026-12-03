@@ -297,6 +297,9 @@ export function mockSectors({ type = "industry", limit = 10, direction = "up", s
       change_percent: percent,
       change_percent_5d: round(percent * 1.8 + (random() - 0.5) * 3),
       amount: Math.round(8_000_000_000 + random() * 60_000_000_000),
+      amount_unit: "CNY",
+      advancing_count: Math.round(6 + random() * 20),
+      declining_count: Math.round(2 + random() * 12),
       leading_stock: leader.name,
       leader_change_percent: round(3 + random() * 7)
     };
