@@ -21,7 +21,7 @@ type (
 	RunEvidenceStageReader            = evidencecontract.RunEvidenceStageReader
 	EvidenceOutputExpectation         = evidencecontract.EvidenceOutputExpectation
 	EvidenceOutputResource            = evidencecontract.EvidenceOutputResource
-	EvidenceOutputReader               = evidencecontract.EvidenceOutputReader
+	EvidenceOutputReader              = evidencecontract.EvidenceOutputReader
 	EvidenceAssociationOutputContract = evidencecontract.EvidenceAssociationOutputContract
 )
 
