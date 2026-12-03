@@ -77,8 +77,8 @@ func validQuantFactorStagePolicy() stageport.ResourcePolicySnapshot {
 
 func validQuantFactorResearchflowPolicy() resourcepolicy.Snapshot {
 	return resourcepolicy.Snapshot{
-		PolicyRef: stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
 	}
 }
