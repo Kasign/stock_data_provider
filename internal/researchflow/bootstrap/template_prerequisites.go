@@ -11,37 +11,37 @@ import (
 )
 
 const (
-	NewsSearchParameterSchemaRef        = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
-	NewsSearchParameterSchemaVersion    = "1.0.0"
-	NewsSearchApplicabilityRuleRef      = "news.search_candidates.always"
-	NewsSearchApplicabilityVersion      = "1.0.0"
-	NewsFeedParameterSchemaRef          = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
-	NewsFeedParameterSchemaVersion      = "1.0.0"
-	NewsFeedApplicabilityRuleRef        = "news.feed_collection.configured_sources"
-	NewsFeedApplicabilityVersion        = "1.0.0"
-	QuantSMA20ParameterSchemaRef        = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
-	QuantSMA20ParameterSchemaVersion    = "1.0.0"
-	QuantSMA20ApplicabilityRuleRef      = "quant.sma20.always"
-	QuantSMA20ApplicabilityVersion      = "1.0.0"
-	QuantFactorParameterSchemaRef       = "doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json"
-	QuantFactorParameterSchemaVersion   = "1.0.0"
-	QuantFactorApplicabilityRuleRef     = "quant.factor.always"
-	QuantFactorApplicabilityVersion     = "1.0.0"
-	QuantTrendParameterSchemaRef        = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
-	QuantTrendParameterSchemaVersion    = "1.0.0"
-	QuantTrendApplicabilityRuleRef      = "quant.trend.always"
-	QuantTrendApplicabilityVersion      = "1.0.0"
-	QuantRiskParameterSchemaRef         = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
-	QuantRiskParameterSchemaVersion     = "1.0.0"
-	QuantRiskApplicabilityRuleRef       = "quant.risk.always"
-	QuantRiskApplicabilityVersion       = "1.0.0"
-	QuantResearchParameterSchemaRef     = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
-	QuantResearchParameterSchemaVersion = "1.0.0"
+	newsSearchParameterSchemaRef        = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
+	newsSearchParameterSchemaVersion    = "1.0.0"
+	newsSearchApplicabilityRuleRef      = "news.search_candidates.always"
+	newsSearchApplicabilityVersion      = "1.0.0"
+	newsFeedParameterSchemaRef          = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
+	newsFeedParameterSchemaVersion      = "1.0.0"
+	newsFeedApplicabilityRuleRef        = "news.feed_collection.configured_sources"
+	newsFeedApplicabilityVersion        = "1.0.0"
+	quantSMA20ParameterSchemaRef        = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
+	quantSMA20ParameterSchemaVersion    = "1.0.0"
+	quantSMA20ApplicabilityRuleRef      = "quant.sma20.always"
+	quantSMA20ApplicabilityVersion      = "1.0.0"
+	quantFactorParameterSchemaRef       = "doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json"
+	quantFactorParameterSchemaVersion   = "1.0.0"
+	quantFactorApplicabilityRuleRef     = "quant.factor.always"
+	quantFactorApplicabilityVersion     = "1.0.0"
+	quantTrendParameterSchemaRef        = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
+	quantTrendParameterSchemaVersion    = "1.0.0"
+	quantTrendApplicabilityRuleRef      = "quant.trend.always"
+	quantTrendApplicabilityVersion      = "1.0.0"
+	quantRiskParameterSchemaRef         = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
+	quantRiskParameterSchemaVersion     = "1.0.0"
+	quantRiskApplicabilityRuleRef       = "quant.risk.always"
+	quantRiskApplicabilityVersion       = "1.0.0"
+	quantResearchParameterSchemaRef     = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
+	quantResearchParameterSchemaVersion = "1.0.0"
 )
 
-var ErrUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
+var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
 
-const NewsSearchParameterSchemaDocument = `{
+const newsSearchParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:news-search-parameters:1.0.0",
   "title": "News Search Parameters",
@@ -65,7 +65,7 @@ const NewsSearchParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-const NewsFeedParameterSchemaDocument = `{
+const newsFeedParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:news-feed-collection-parameters:1.0.0",
   "title": "News Feed Collection Parameters",
@@ -74,27 +74,27 @@ const NewsFeedParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-type NewsSearchParameterSchemaRegistry struct{}
+type newsSearchParameterSchemaRegistry struct{}
 
-func (NewsSearchParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
+func (newsSearchParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	if ctx == nil {
 		return parameterschema.Definition{}, errors.New("News Search parameter schema context is required")
 	}
 	if err := ctx.Err(); err != nil {
 		return parameterschema.Definition{}, err
 	}
-	if ref != NewsSearchParameterSchemaRef {
+	if ref != newsSearchParameterSchemaRef {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
 	return parameterschema.Definition{
-		Ref: NewsSearchParameterSchemaRef, Version: NewsSearchParameterSchemaVersion,
-		Document: json.RawMessage(NewsSearchParameterSchemaDocument),
+		Ref: newsSearchParameterSchemaRef, Version: newsSearchParameterSchemaVersion,
+		Document: json.RawMessage(newsSearchParameterSchemaDocument),
 	}, nil
 }
 
-type NewsSearchApplicabilityEvaluator struct{}
+type newsSearchApplicabilityEvaluator struct{}
 
-func (NewsSearchApplicabilityEvaluator) Evaluate(
+func (newsSearchApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -105,8 +105,8 @@ func (NewsSearchApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != NewsSearchApplicabilityRuleRef || rule.RuleVersion != NewsSearchApplicabilityVersion {
-		return false, "", fmt.Errorf("%w: %s@%s", ErrUnsupportedNewsSearchApplicabilityRule, rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != newsSearchApplicabilityRuleRef || rule.RuleVersion != newsSearchApplicabilityVersion {
+		return false, "", fmt.Errorf("%w: %s@%s", errUnsupportedNewsSearchApplicabilityRule, rule.RuleRef, rule.RuleVersion)
 	}
 	// This rule is intentionally unconditional: the first production workflow
 	// represented by this rule is a News Search workflow, so its News discovery
@@ -119,7 +119,7 @@ func (NewsSearchApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
-const QuantSMA20ParameterSchemaDocument = `{
+const quantSMA20ParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-sma20-parameters:1.0.0",
   "title": "Quant SMA20 Parameters",
@@ -134,10 +134,10 @@ const QuantSMA20ParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-// QuantFactorParameterSchemaDocument 是 Quant Factor 参数的冻结定义。
+// quantFactorParameterSchemaDocument 是 Quant Factor 参数的冻结定义。
 // limit 下限取三因子中最小算法窗口（momentum_5d 的 6 bars）；逐因子的精确
 // 最小样本数由 Quant Stage Adapter 与 Registry Entry 判定，Schema 只做粗筛。
-const QuantFactorParameterSchemaDocument = `{
+const quantFactorParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-factor-parameters:1.0.0",
   "title": "Quant Factor Parameters",
@@ -156,10 +156,10 @@ const QuantFactorParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-// QuantTrendParameterSchemaDocument 是 Quant Trend 参数的冻结定义。
+// quantTrendParameterSchemaDocument 是 Quant Trend 参数的冻结定义。
 // limit 下限取 D1 周期集合的最长窗口（momentum_60d 的 61 bars）；方向判定周期
 // 由决议固定，因此参数中不存在 window/period 字段，调用方无法改变周期集合。
-const QuantTrendParameterSchemaDocument = `{
+const quantTrendParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-trend-parameters:1.0.0",
   "title": "Quant Trend Parameters",
@@ -174,9 +174,9 @@ const QuantTrendParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-// QuantRiskParameterSchemaDocument 是 Quant Risk 参数的冻结定义。
+// quantRiskParameterSchemaDocument 是 Quant Risk 参数的冻结定义。
 // 只描述"评估哪只证券的哪个交易日"：门禁没有可调阈值，参数不得承载任何规则覆盖项。
-const QuantRiskParameterSchemaDocument = `{
+const quantRiskParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-risk-parameters:1.0.0",
   "title": "Quant Risk Parameters",
@@ -189,10 +189,10 @@ const QuantRiskParameterSchemaDocument = `{
   "additionalProperties": false
 }`
 
-// QuantResearchParameterSchemaDocument 是 per-Stage 模板的参数信封定义（D1）。
+// quantResearchParameterSchemaDocument 是 per-Stage 模板的参数信封定义（D1）。
 // 四个 $defs 是四份既有子 Schema 约束关键字的逐字节复制，由契约测试锁定漂移。
 // 校验器禁用外部 $ref，因此约束全部内联；每个 Stage 只收到自己 code 对应的子树。
-const QuantResearchParameterSchemaDocument = `{
+const quantResearchParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-research-parameters:1.0.0",
   "title": "Quant Research Parameters (per-Stage envelope)",
@@ -263,9 +263,9 @@ const QuantResearchParameterSchemaDocument = `{
   }
 }`
 
-type ResearchflowParameterSchemaRegistry struct{}
+type researchflowParameterSchemaRegistry struct{}
 
-func (ResearchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
+func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	if ctx == nil {
 		return parameterschema.Definition{}, errors.New("Researchflow parameter schema context is required")
 	}
@@ -273,50 +273,50 @@ func (ResearchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 		return parameterschema.Definition{}, err
 	}
 	switch ref {
-	case NewsSearchParameterSchemaRef:
-		return NewsSearchParameterSchemaRegistry{}.Get(ctx, ref)
-	case NewsFeedParameterSchemaRef:
+	case newsSearchParameterSchemaRef:
+		return newsSearchParameterSchemaRegistry{}.Get(ctx, ref)
+	case newsFeedParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: NewsFeedParameterSchemaRef, Version: NewsFeedParameterSchemaVersion,
-			Document: json.RawMessage(NewsFeedParameterSchemaDocument),
+			Ref: newsFeedParameterSchemaRef, Version: newsFeedParameterSchemaVersion,
+			Document: json.RawMessage(newsFeedParameterSchemaDocument),
 		}, nil
-	case QuantSMA20ParameterSchemaRef:
+	case quantSMA20ParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: QuantSMA20ParameterSchemaRef, Version: QuantSMA20ParameterSchemaVersion,
-			Document: json.RawMessage(QuantSMA20ParameterSchemaDocument),
+			Ref: quantSMA20ParameterSchemaRef, Version: quantSMA20ParameterSchemaVersion,
+			Document: json.RawMessage(quantSMA20ParameterSchemaDocument),
 		}, nil
-	case QuantFactorParameterSchemaRef:
+	case quantFactorParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: QuantFactorParameterSchemaRef, Version: QuantFactorParameterSchemaVersion,
-			Document: json.RawMessage(QuantFactorParameterSchemaDocument),
+			Ref: quantFactorParameterSchemaRef, Version: quantFactorParameterSchemaVersion,
+			Document: json.RawMessage(quantFactorParameterSchemaDocument),
 		}, nil
-	case QuantTrendParameterSchemaRef:
+	case quantTrendParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: QuantTrendParameterSchemaRef, Version: QuantTrendParameterSchemaVersion,
-			Document: json.RawMessage(QuantTrendParameterSchemaDocument),
+			Ref: quantTrendParameterSchemaRef, Version: quantTrendParameterSchemaVersion,
+			Document: json.RawMessage(quantTrendParameterSchemaDocument),
 		}, nil
-	case QuantRiskParameterSchemaRef:
+	case quantRiskParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: QuantRiskParameterSchemaRef, Version: QuantRiskParameterSchemaVersion,
-			Document: json.RawMessage(QuantRiskParameterSchemaDocument),
+			Ref: quantRiskParameterSchemaRef, Version: quantRiskParameterSchemaVersion,
+			Document: json.RawMessage(quantRiskParameterSchemaDocument),
 		}, nil
-	case QuantResearchParameterSchemaRef:
+	case quantResearchParameterSchemaRef:
 		return parameterschema.Definition{
-			Ref: QuantResearchParameterSchemaRef, Version: QuantResearchParameterSchemaVersion,
-			Document: json.RawMessage(QuantResearchParameterSchemaDocument),
+			Ref: quantResearchParameterSchemaRef, Version: quantResearchParameterSchemaVersion,
+			Document: json.RawMessage(quantResearchParameterSchemaDocument),
 		}, nil
 	default:
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
 }
 
-func NewParameterSchemaValidator() (*parameterschema.Validator, error) {
-	return parameterschema.NewValidator(ResearchflowParameterSchemaRegistry{})
+func newParameterSchemaValidator() (*parameterschema.Validator, error) {
+	return parameterschema.NewValidator(researchflowParameterSchemaRegistry{})
 }
 
-type QuantSMA20ApplicabilityEvaluator struct{}
+type quantSMA20ApplicabilityEvaluator struct{}
 
-func (QuantSMA20ApplicabilityEvaluator) Evaluate(
+func (quantSMA20ApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -327,7 +327,7 @@ func (QuantSMA20ApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != QuantSMA20ApplicabilityRuleRef || rule.RuleVersion != QuantSMA20ApplicabilityVersion {
+	if rule.RuleRef != quantSMA20ApplicabilityRuleRef || rule.RuleVersion != quantSMA20ApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant SMA20 applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
@@ -337,9 +337,9 @@ func (QuantSMA20ApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
-type QuantFactorApplicabilityEvaluator struct{}
+type quantFactorApplicabilityEvaluator struct{}
 
-func (QuantFactorApplicabilityEvaluator) Evaluate(
+func (quantFactorApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -350,7 +350,7 @@ func (QuantFactorApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != QuantFactorApplicabilityRuleRef || rule.RuleVersion != QuantFactorApplicabilityVersion {
+	if rule.RuleRef != quantFactorApplicabilityRuleRef || rule.RuleVersion != quantFactorApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant Factor applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
@@ -360,9 +360,9 @@ func (QuantFactorApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
-type QuantTrendApplicabilityEvaluator struct{}
+type quantTrendApplicabilityEvaluator struct{}
 
-func (QuantTrendApplicabilityEvaluator) Evaluate(
+func (quantTrendApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -373,7 +373,7 @@ func (QuantTrendApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != QuantTrendApplicabilityRuleRef || rule.RuleVersion != QuantTrendApplicabilityVersion {
+	if rule.RuleRef != quantTrendApplicabilityRuleRef || rule.RuleVersion != quantTrendApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant Trend applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
@@ -383,9 +383,9 @@ func (QuantTrendApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
-type QuantRiskApplicabilityEvaluator struct{}
+type quantRiskApplicabilityEvaluator struct{}
 
-func (QuantRiskApplicabilityEvaluator) Evaluate(
+func (quantRiskApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -396,7 +396,7 @@ func (QuantRiskApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != QuantRiskApplicabilityRuleRef || rule.RuleVersion != QuantRiskApplicabilityVersion {
+	if rule.RuleRef != quantRiskApplicabilityRuleRef || rule.RuleVersion != quantRiskApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant Risk applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
@@ -406,34 +406,34 @@ func (QuantRiskApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
-type ResearchflowApplicabilityEvaluator struct{}
+type researchflowApplicabilityEvaluator struct{}
 
-func (ResearchflowApplicabilityEvaluator) Evaluate(
+func (researchflowApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
 ) (bool, string, error) {
 	switch rule.RuleRef {
-	case NewsSearchApplicabilityRuleRef:
-		return (NewsSearchApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
-	case QuantSMA20ApplicabilityRuleRef:
-		return (QuantSMA20ApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
-	case QuantFactorApplicabilityRuleRef:
-		return (QuantFactorApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
-	case QuantTrendApplicabilityRuleRef:
-		return (QuantTrendApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
-	case QuantRiskApplicabilityRuleRef:
-		return (QuantRiskApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
-	case NewsFeedApplicabilityRuleRef:
-		return (NewsFeedApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case newsSearchApplicabilityRuleRef:
+		return (newsSearchApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantSMA20ApplicabilityRuleRef:
+		return (quantSMA20ApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantFactorApplicabilityRuleRef:
+		return (quantFactorApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantTrendApplicabilityRuleRef:
+		return (quantTrendApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantRiskApplicabilityRuleRef:
+		return (quantRiskApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case newsFeedApplicabilityRuleRef:
+		return (newsFeedApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	default:
 		return false, "", fmt.Errorf("unsupported Researchflow applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 }
 
-type NewsFeedApplicabilityEvaluator struct{}
+type newsFeedApplicabilityEvaluator struct{}
 
-func (NewsFeedApplicabilityEvaluator) Evaluate(
+func (newsFeedApplicabilityEvaluator) Evaluate(
 	ctx context.Context,
 	rule template.ApplicabilityRule,
 	parameters json.RawMessage,
@@ -444,7 +444,7 @@ func (NewsFeedApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != NewsFeedApplicabilityRuleRef || rule.RuleVersion != NewsFeedApplicabilityVersion {
+	if rule.RuleRef != newsFeedApplicabilityRuleRef || rule.RuleVersion != newsFeedApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported News Feed applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage

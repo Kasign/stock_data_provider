@@ -16,10 +16,10 @@ import (
 
 // News Search 模板的冻结身份常量由本模块拥有。
 const (
-	NewsSearchWorkflowTemplateRef             = "news.search_candidates"
-	NewsSearchWorkflowTemplateVersion         = "1.0.0"
-	NewsSearchWorkflowTemplateWithFeedVersion = "1.2.0"
-	NewsSearchRetryPolicyRef                  = "news.search_candidates.retry@1.0.0"
+	newsSearchWorkflowTemplateRef             = "news.search_candidates"
+	newsSearchWorkflowTemplateVersion         = "1.0.0"
+	newsSearchWorkflowTemplateWithFeedVersion = "1.2.0"
+	newsSearchRetryPolicyRef                  = "news.search_candidates.retry@1.0.0"
 )
 
 // buildNewsSearchWorkflowTemplate 构建并校验 News Search 冻结工作流模板。
@@ -38,7 +38,7 @@ func buildNewsSearchWorkflowTemplate(
 	if registry.Version() != searchRegistryVersion && registry.Version() != feedRegistryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Search Output Registry version mismatch: %q", registry.Version())
 	}
-	if NewsSearchParameterSchemaRef == "" || NewsSearchParameterSchemaVersion != "1.0.0" {
+	if newsSearchParameterSchemaRef == "" || newsSearchParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema identity is invalid")
 	}
 	if resourcepolicy.NewsSearchConfiguredProvidersRef != "news.search.configured-providers@1.0.0" {
@@ -52,15 +52,15 @@ func buildNewsSearchWorkflowTemplate(
 	}
 
 	parameters := json.RawMessage(`{"query":"template publication preflight","limit":10}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), NewsSearchParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), newsSearchParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Search parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != NewsSearchParameterSchemaRef || schemaSnapshot.Version != NewsSearchParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != newsSearchParameterSchemaRef || schemaSnapshot.Version != newsSearchParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: NewsSearchApplicabilityRuleRef, RuleVersion: NewsSearchApplicabilityVersion,
+		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate registered News Search applicability rule: %w", err)
@@ -82,16 +82,16 @@ func buildNewsSearchWorkflowTemplate(
 		OnTimedOut: domain.PropagateFail,
 		OnBlocked:  domain.PropagateFail,
 	}
-	templateVersion := NewsSearchWorkflowTemplateVersion
+	templateVersion := newsSearchWorkflowTemplateVersion
 	if registry.Version() == feedRegistryVersion {
-		templateVersion = NewsSearchWorkflowTemplateWithFeedVersion
+		templateVersion = newsSearchWorkflowTemplateWithFeedVersion
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   NewsSearchWorkflowTemplateRef,
+		Ref:                   newsSearchWorkflowTemplateRef,
 		Version:               templateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    NewsSearchParameterSchemaRef,
+		ParameterSchemaRef:    newsSearchParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []template.StageDefinition{{
@@ -99,9 +99,9 @@ func buildNewsSearchWorkflowTemplate(
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,
-			Applicability: template.ApplicabilityRule{RuleRef: NewsSearchApplicabilityRuleRef, RuleVersion: NewsSearchApplicabilityVersion},
+			Applicability: template.ApplicabilityRule{RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion},
 			Retry: template.RetryPolicy{
-				Ref:                  NewsSearchRetryPolicyRef,
+				Ref:                  newsSearchRetryPolicyRef,
 				MaxAttempts:          2,
 				RetryableReasonCodes: []string{"news_provider_retryable_failure"},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},

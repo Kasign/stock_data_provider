@@ -15,9 +15,9 @@ import (
 
 // Quant SMA20 模板的冻结身份常量由本模块拥有。
 const (
-	QuantSMA20WorkflowTemplateRef     = "quant.sma20"
-	QuantSMA20WorkflowTemplateVersion = "1.0.0"
-	QuantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
+	quantSMA20WorkflowTemplateRef     = "quant.sma20"
+	quantSMA20WorkflowTemplateVersion = "1.0.0"
+	quantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
 )
 
 // buildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。
@@ -27,7 +27,7 @@ func buildQuantSMA20WorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	identity QuantStageTemplateIdentity,
+	identity quantStageTemplateIdentity,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 template prerequisites are incomplete")
@@ -39,16 +39,16 @@ func buildQuantSMA20WorkflowTemplate(
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), QuantSMA20ParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), quantSMA20ParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant SMA20 parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != QuantSMA20ParameterSchemaRef ||
-		schemaSnapshot.Version != QuantSMA20ParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantSMA20ParameterSchemaRef ||
+		schemaSnapshot.Version != quantSMA20ParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: QuantSMA20ApplicabilityRuleRef, RuleVersion: QuantSMA20ApplicabilityVersion,
+		RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant SMA20 applicability rule: %w", err)
@@ -70,11 +70,11 @@ func buildQuantSMA20WorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   QuantSMA20WorkflowTemplateRef,
-		Version:               QuantSMA20WorkflowTemplateVersion,
+		Ref:                   quantSMA20WorkflowTemplateRef,
+		Version:               quantSMA20WorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    QuantSMA20ParameterSchemaRef,
+		ParameterSchemaRef:    quantSMA20ParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
@@ -83,11 +83,11 @@ func buildQuantSMA20WorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     QuantSMA20ApplicabilityRuleRef,
-				RuleVersion: QuantSMA20ApplicabilityVersion,
+				RuleRef:     quantSMA20ApplicabilityRuleRef,
+				RuleVersion: quantSMA20ApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
-				Ref:                  QuantSMA20RetryPolicyRef,
+				Ref:                  quantSMA20RetryPolicyRef,
 				MaxAttempts:          1,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},

@@ -15,9 +15,9 @@ import (
 
 // Quant Trend 模板的冻结身份常量由本模块拥有。
 const (
-	QuantTrendWorkflowTemplateRef     = "quant.trend"
-	QuantTrendWorkflowTemplateVersion = "1.0.0"
-	QuantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
+	quantTrendWorkflowTemplateRef     = "quant.trend"
+	quantTrendWorkflowTemplateVersion = "1.0.0"
+	quantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
 )
 
 // buildQuantTrendWorkflowTemplate 构建并校验 Quant Trend 冻结工作流模板。
@@ -27,7 +27,7 @@ func buildQuantTrendWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	identity QuantStageTemplateIdentity,
+	identity quantStageTemplateIdentity,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend template prerequisites are incomplete")
@@ -39,16 +39,16 @@ func buildQuantTrendWorkflowTemplate(
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), QuantTrendParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), quantTrendParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Trend parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != QuantTrendParameterSchemaRef ||
-		schemaSnapshot.Version != QuantTrendParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantTrendParameterSchemaRef ||
+		schemaSnapshot.Version != quantTrendParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: QuantTrendApplicabilityRuleRef, RuleVersion: QuantTrendApplicabilityVersion,
+		RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Trend applicability rule: %w", err)
@@ -70,11 +70,11 @@ func buildQuantTrendWorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   QuantTrendWorkflowTemplateRef,
-		Version:               QuantTrendWorkflowTemplateVersion,
+		Ref:                   quantTrendWorkflowTemplateRef,
+		Version:               quantTrendWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    QuantTrendParameterSchemaRef,
+		ParameterSchemaRef:    quantTrendParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
@@ -83,11 +83,11 @@ func buildQuantTrendWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     QuantTrendApplicabilityRuleRef,
-				RuleVersion: QuantTrendApplicabilityVersion,
+				RuleRef:     quantTrendApplicabilityRuleRef,
+				RuleVersion: quantTrendApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
-				Ref:                  QuantTrendRetryPolicyRef,
+				Ref:                  quantTrendRetryPolicyRef,
 				MaxAttempts:          1,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},

@@ -15,9 +15,9 @@ import (
 
 // Quant Factor 模板的冻结身份常量由本模块拥有。
 const (
-	QuantFactorWorkflowTemplateRef     = "quant.factor"
-	QuantFactorWorkflowTemplateVersion = "1.0.0"
-	QuantFactorRetryPolicyRef          = "quant.factor.retry@1.0.0"
+	quantFactorWorkflowTemplateRef     = "quant.factor"
+	quantFactorWorkflowTemplateVersion = "1.0.0"
+	quantFactorRetryPolicyRef          = "quant.factor.retry@1.0.0"
 )
 
 // buildQuantFactorWorkflowTemplate 构建并校验 Quant Factor 冻结工作流模板。
@@ -27,7 +27,7 @@ func buildQuantFactorWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	identity QuantStageTemplateIdentity,
+	identity quantStageTemplateIdentity,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor template prerequisites are incomplete")
@@ -39,16 +39,16 @@ func buildQuantFactorWorkflowTemplate(
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), QuantFactorParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), quantFactorParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Factor parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != QuantFactorParameterSchemaRef ||
-		schemaSnapshot.Version != QuantFactorParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantFactorParameterSchemaRef ||
+		schemaSnapshot.Version != quantFactorParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: QuantFactorApplicabilityRuleRef, RuleVersion: QuantFactorApplicabilityVersion,
+		RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Factor applicability rule: %w", err)
@@ -70,11 +70,11 @@ func buildQuantFactorWorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   QuantFactorWorkflowTemplateRef,
-		Version:               QuantFactorWorkflowTemplateVersion,
+		Ref:                   quantFactorWorkflowTemplateRef,
+		Version:               quantFactorWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    QuantFactorParameterSchemaRef,
+		ParameterSchemaRef:    quantFactorParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
@@ -83,11 +83,11 @@ func buildQuantFactorWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     QuantFactorApplicabilityRuleRef,
-				RuleVersion: QuantFactorApplicabilityVersion,
+				RuleRef:     quantFactorApplicabilityRuleRef,
+				RuleVersion: quantFactorApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
-				Ref:                  QuantFactorRetryPolicyRef,
+				Ref:                  quantFactorRetryPolicyRef,
 				MaxAttempts:          1,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},

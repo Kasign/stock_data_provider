@@ -22,21 +22,21 @@ type ModuleWorkflowSet struct {
 	resourcePolicies application.ResourcePolicyResolver
 }
 
-type WorkflowTemplateSummary struct {
+type workflowTemplateSummary struct {
 	Ref                   string
 	Version               string
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 }
 
-// TemplateSummaries returns diagnostic identity metadata without exposing template definitions.
-func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
+// templateSummaries returns diagnostic identity metadata without exposing template definitions.
+func (s *ModuleWorkflowSet) templateSummaries() []workflowTemplateSummary {
 	if s == nil {
 		return nil
 	}
-	summaries := make([]WorkflowTemplateSummary, 0, len(s.templates))
+	summaries := make([]workflowTemplateSummary, 0, len(s.templates))
 	for _, workflowTemplate := range s.templates {
-		summaries = append(summaries, WorkflowTemplateSummary{
+		summaries = append(summaries, workflowTemplateSummary{
 			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
 			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
@@ -83,11 +83,11 @@ func BuildModuleWorkflowSet(
 	if err != nil {
 		return nil, fmt.Errorf("build module Output Registries for workflow templates: %w", err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow parameter Schema Validator: %w", err)
 	}
-	applicability := ResearchflowApplicabilityEvaluator{}
+	applicability := researchflowApplicabilityEvaluator{}
 	templates := make([]template.WorkflowTemplate, 0, 7)
 	registries := outputs.all()
 
@@ -142,7 +142,7 @@ func BuildModuleWorkflowSet(
 				}
 			}
 		}
-		buildQuantTemplate := func(stageCode string, build func(*stageOutputRegistry, QuantStageTemplateIdentity) (template.WorkflowTemplate, error)) error {
+		buildQuantTemplate := func(stageCode string, build func(*stageOutputRegistry, quantStageTemplateIdentity) (template.WorkflowTemplate, error)) error {
 			entry, exists := quantEntries[stageCode]
 			if !exists {
 				return nil
@@ -151,7 +151,7 @@ func BuildModuleWorkflowSet(
 			if !found {
 				return fmt.Errorf("Quant Stage %q has no Output Registry", stageCode)
 			}
-			identity := QuantStageTemplateIdentity{
+			identity := quantStageTemplateIdentity{
 				RegistryVersion: registry.Version(), StageCode: entry.StageCode,
 				OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
@@ -164,22 +164,22 @@ func BuildModuleWorkflowSet(
 			templates = append(templates, value)
 			return nil
 		}
-		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.SMA20StageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantSMA20WorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.FactorStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantFactorWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantTrendWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
-		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id QuantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantRiskWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
@@ -210,10 +210,10 @@ func BuildModuleWorkflowSet(
 				discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
 				versions = append(versions, descriptor.Version)
 			}
-			contract := QuantResearchTemplateContract{
+			contract := quantResearchTemplateContract{
 				SMAOutputRegistryVersion: versions[0], FactorOutputRegistryVersion: versions[1],
 				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3],
-				CombinedRegistryVersion: QuantResearchCombinedOutputRegistryVersion,
+				CombinedRegistryVersion: quantResearchCombinedOutputRegistryVersion,
 				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
@@ -282,6 +282,6 @@ func resourceInventory(
 	return nil, false
 }
 
-// QuantResearchCombinedOutputRegistryVersion is the next immutable combined
+// quantResearchCombinedOutputRegistryVersion is the next immutable combined
 // Registry version. Existing frozen versions are never replaced in place.
-const QuantResearchCombinedOutputRegistryVersion = "1.8.0"
+const quantResearchCombinedOutputRegistryVersion = "1.8.0"

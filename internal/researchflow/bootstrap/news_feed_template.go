@@ -16,9 +16,9 @@ import (
 
 // News Feed 模板的冻结身份常量由本模块拥有。
 const (
-	NewsFeedWorkflowTemplateRef     = "news.feed_collection"
-	NewsFeedWorkflowTemplateVersion = "1.0.0"
-	NewsFeedRetryPolicyRef          = "news.feed_collection.retry@1.0.0"
+	newsFeedWorkflowTemplateRef     = "news.feed_collection"
+	newsFeedWorkflowTemplateVersion = "1.0.0"
+	newsFeedRetryPolicyRef          = "news.feed_collection.retry@1.0.0"
 )
 
 // buildNewsFeedWorkflowTemplate 构建并校验 News Feed 冻结工作流模板。
@@ -37,7 +37,7 @@ func buildNewsFeedWorkflowTemplate(
 	if registry.Version() != registryVersion {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Feed Output Registry version mismatch: %q", registry.Version())
 	}
-	if NewsFeedParameterSchemaRef == "" || NewsFeedParameterSchemaVersion != "1.0.0" {
+	if newsFeedParameterSchemaRef == "" || newsFeedParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema identity is invalid")
 	}
 	if resourcepolicy.NewsFeedConfiguredSourcesRef != "news.feed.configured-sources@1.0.0" {
@@ -48,15 +48,15 @@ func buildNewsFeedWorkflowTemplate(
 	}
 
 	parameters := json.RawMessage(`{}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), NewsFeedParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), newsFeedParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Feed parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != NewsFeedParameterSchemaRef || schemaSnapshot.Version != NewsFeedParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != newsFeedParameterSchemaRef || schemaSnapshot.Version != newsFeedParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: NewsFeedApplicabilityRuleRef, RuleVersion: NewsFeedApplicabilityVersion,
+		RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate registered News Feed applicability rule: %w", err)
@@ -72,11 +72,11 @@ func buildNewsFeedWorkflowTemplate(
 	}
 
 	value := template.WorkflowTemplate{
-		Ref:                   NewsFeedWorkflowTemplateRef,
-		Version:               NewsFeedWorkflowTemplateVersion,
+		Ref:                   newsFeedWorkflowTemplateRef,
+		Version:               newsFeedWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    NewsFeedParameterSchemaRef,
+		ParameterSchemaRef:    newsFeedParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.NewsFeedConfiguredSourcesRef,
 		Stages: []template.StageDefinition{{
@@ -84,9 +84,9 @@ func buildNewsFeedWorkflowTemplate(
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,
-			Applicability: template.ApplicabilityRule{RuleRef: NewsFeedApplicabilityRuleRef, RuleVersion: NewsFeedApplicabilityVersion},
+			Applicability: template.ApplicabilityRule{RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion},
 			Retry: template.RetryPolicy{
-				Ref:                  NewsFeedRetryPolicyRef,
+				Ref:                  newsFeedRetryPolicyRef,
 				MaxAttempts:          3,
 				RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},

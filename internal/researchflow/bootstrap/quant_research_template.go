@@ -14,14 +14,14 @@ import (
 
 // quant.research 模板的冻结身份常量由本模块拥有。
 const (
-	QuantResearchWorkflowTemplateRef     = "quant.research"
-	QuantResearchWorkflowTemplateVersion = "1.0.0"
+	quantResearchWorkflowTemplateRef     = "quant.research"
+	quantResearchWorkflowTemplateVersion = "1.0.0"
 )
 
-// QuantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
+// quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
 // 冻结 Stage 身份与 output descriptor。字段值由 Server 组合根从 quantbootstrap
 // 的权威常量填充，本模块只消费、不复制定义。
-type QuantResearchTemplateContract struct {
+type quantResearchTemplateContract struct {
 	SMAOutputRegistryVersion    string
 	FactorOutputRegistryVersion string
 	TrendOutputRegistryVersion  string
@@ -97,7 +97,7 @@ func quantResearchRetry(ref string, attemptTimeoutMS int64) template.RetryPolicy
 func buildQuantResearchWorkflowTemplate(
 	sma, factor, trend, risk *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
-	contract QuantResearchTemplateContract,
+	contract quantResearchTemplateContract,
 ) (template.WorkflowTemplate, *stageoutput.Registry, error) {
 	if sma == nil || factor == nil || trend == nil || risk == nil || policies == nil {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research template prerequisites are incomplete")
@@ -116,11 +116,11 @@ func buildQuantResearchWorkflowTemplate(
 	}
 	propagation := quantResearchPropagation()
 	value := template.WorkflowTemplate{
-		Ref:                   QuantResearchWorkflowTemplateRef,
-		Version:               QuantResearchWorkflowTemplateVersion,
+		Ref:                   quantResearchWorkflowTemplateRef,
+		Version:               quantResearchWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    QuantResearchParameterSchemaRef,
+		ParameterSchemaRef:    quantResearchParameterSchemaRef,
 		ParameterScope:        template.ParameterScopePerStage,
 		OutputRegistryVersion: combined.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
@@ -130,9 +130,9 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: QuantSMA20ApplicabilityRuleRef, RuleVersion: QuantSMA20ApplicabilityVersion,
+					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(QuantSMA20RetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -140,9 +140,9 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: QuantFactorApplicabilityRuleRef, RuleVersion: QuantFactorApplicabilityVersion,
+					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(QuantFactorRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantFactorRetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -150,9 +150,9 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: QuantTrendApplicabilityRuleRef, RuleVersion: QuantTrendApplicabilityVersion,
+					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(QuantTrendRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantTrendRetryPolicyRef, 120000),
 				Propagation: propagation,
 			},
 			{
@@ -160,9 +160,9 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     true,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: QuantRiskApplicabilityRuleRef, RuleVersion: QuantRiskApplicabilityVersion,
+					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(QuantRiskRetryPolicyRef, 60000),
+				Retry:       quantResearchRetry(quantRiskRetryPolicyRef, 60000),
 				Propagation: propagation,
 			},
 		},

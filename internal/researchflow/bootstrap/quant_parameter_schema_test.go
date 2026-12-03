@@ -10,16 +10,16 @@ import (
 )
 
 func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := NewParameterSchemaValidator()
+	validator, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	valid := json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
-	snapshot, err := validator.Validate(context.Background(), QuantFactorParameterSchemaRef, valid)
+	snapshot, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, valid)
 	if err != nil {
 		t.Fatalf("valid Quant Factor parameters rejected: %v", err)
 	}
-	if snapshot.Ref != QuantFactorParameterSchemaRef || snapshot.Version != QuantFactorParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantFactorParameterSchemaRef || snapshot.Version != quantFactorParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Factor parameter Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -30,7 +30,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":1001}`,
 		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20,"extra":true}`,
 	} {
-		if _, err := validator.Validate(context.Background(), QuantFactorParameterSchemaRef, json.RawMessage(raw)); err == nil {
+		if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, json.RawMessage(raw)); err == nil {
 			t.Errorf("invalid Quant Factor parameters accepted: %s", raw)
 		}
 	}
@@ -38,18 +38,18 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(documented) != QuantFactorParameterSchemaDocument+"\n" {
+	if string(documented) != quantFactorParameterSchemaDocument+"\n" {
 		t.Fatal("documented Quant Factor Schema drifted from Researchflow registry")
 	}
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validator.Validate(context.Background(), QuantFactorParameterSchemaRef, golden); err != nil {
+	if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, golden); err != nil {
 		t.Fatalf("Quant Factor Golden rejected: %v", err)
 	}
-	evaluator := ResearchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: QuantFactorApplicabilityRuleRef, RuleVersion: QuantFactorApplicabilityVersion}
+	evaluator := researchflowApplicabilityEvaluator{}
+	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Factor applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
@@ -60,16 +60,16 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 }
 
 func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := NewParameterSchemaValidator()
+	validator, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	valid := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61}`)
-	snapshot, err := validator.Validate(context.Background(), QuantTrendParameterSchemaRef, valid)
+	snapshot, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, valid)
 	if err != nil {
 		t.Fatalf("valid Quant Trend parameters rejected: %v", err)
 	}
-	if snapshot.Ref != QuantTrendParameterSchemaRef || snapshot.Version != QuantTrendParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantTrendParameterSchemaRef || snapshot.Version != quantTrendParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Trend Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -79,7 +79,7 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":1001}`,
 		`{"symbol":"600036.SH","start_date":"2026-05-01","end_date":"2026-10-30","limit":61,"window":60}`,
 	} {
-		if _, err := validator.Validate(context.Background(), QuantTrendParameterSchemaRef, json.RawMessage(raw)); err == nil {
+		if _, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, json.RawMessage(raw)); err == nil {
 			t.Errorf("invalid Quant Trend parameters accepted: %s", raw)
 		}
 	}
@@ -87,18 +87,18 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(documented) != QuantTrendParameterSchemaDocument+"\n" {
+	if string(documented) != quantTrendParameterSchemaDocument+"\n" {
 		t.Fatal("documented Quant Trend Schema drifted from Researchflow registry")
 	}
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validator.Validate(context.Background(), QuantTrendParameterSchemaRef, golden); err != nil {
+	if _, err := validator.Validate(context.Background(), quantTrendParameterSchemaRef, golden); err != nil {
 		t.Fatalf("Quant Trend Golden rejected: %v", err)
 	}
-	evaluator := ResearchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: QuantTrendApplicabilityRuleRef, RuleVersion: QuantTrendApplicabilityVersion}
+	evaluator := researchflowApplicabilityEvaluator{}
+	rule := template.ApplicabilityRule{RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Trend applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
@@ -109,16 +109,16 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 }
 
 func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
-	validator, err := NewParameterSchemaValidator()
+	validator, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	valid := json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
-	snapshot, err := validator.Validate(context.Background(), QuantRiskParameterSchemaRef, valid)
+	snapshot, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, valid)
 	if err != nil {
 		t.Fatalf("valid Quant Risk parameters rejected: %v", err)
 	}
-	if snapshot.Ref != QuantRiskParameterSchemaRef || snapshot.Version != QuantRiskParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantRiskParameterSchemaRef || snapshot.Version != quantRiskParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Risk Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -129,7 +129,7 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		`{"symbol":"600519.SH","trade_date":"2026-11-25","window":20}`,
 		`{"symbol":"600519.SH","trade_date":"2026-11-25","threshold":0.05}`,
 	} {
-		if _, err := validator.Validate(context.Background(), QuantRiskParameterSchemaRef, json.RawMessage(raw)); err == nil {
+		if _, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, json.RawMessage(raw)); err == nil {
 			t.Errorf("invalid Quant Risk parameters accepted: %s", raw)
 		}
 	}
@@ -137,18 +137,18 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(documented) != QuantRiskParameterSchemaDocument+"\n" {
+	if string(documented) != quantRiskParameterSchemaDocument+"\n" {
 		t.Fatal("documented Quant Risk Schema drifted from Researchflow registry")
 	}
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validator.Validate(context.Background(), QuantRiskParameterSchemaRef, golden); err != nil {
+	if _, err := validator.Validate(context.Background(), quantRiskParameterSchemaRef, golden); err != nil {
 		t.Fatalf("Quant Risk Golden rejected: %v", err)
 	}
-	evaluator := ResearchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: QuantRiskApplicabilityRuleRef, RuleVersion: QuantRiskApplicabilityVersion}
+	evaluator := researchflowApplicabilityEvaluator{}
+	rule := template.ApplicabilityRule{RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Risk applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}

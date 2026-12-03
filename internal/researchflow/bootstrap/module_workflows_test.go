@@ -138,7 +138,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if len(set.templates) != 7 {
 		t.Fatalf("workflow template count = %d, want 7", len(set.templates))
 	}
-	summaries := set.TemplateSummaries()
+	summaries := set.templateSummaries()
 	if len(summaries) != len(set.templates) {
 		t.Fatalf("workflow template summary count = %d, want %d", len(summaries), len(set.templates))
 	}
@@ -155,16 +155,16 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		refs[value.Ref] = true
 	}
 	for _, ref := range []string{
-		NewsSearchWorkflowTemplateRef, NewsFeedWorkflowTemplateRef,
-		QuantSMA20WorkflowTemplateRef, QuantFactorWorkflowTemplateRef,
-		QuantTrendWorkflowTemplateRef, QuantRiskWorkflowTemplateRef,
-		QuantResearchWorkflowTemplateRef,
+		newsSearchWorkflowTemplateRef, newsFeedWorkflowTemplateRef,
+		quantSMA20WorkflowTemplateRef, quantFactorWorkflowTemplateRef,
+		quantTrendWorkflowTemplateRef, quantRiskWorkflowTemplateRef,
+		quantResearchWorkflowTemplateRef,
 	} {
 		if !refs[ref] {
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "1.9.0", QuantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "1.9.0", quantResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
@@ -181,7 +181,7 @@ func TestBuildModuleWorkflowSetOmitsUnconfiguredFeedAndQuant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.templates) != 1 || set.templates[0].Ref != NewsSearchWorkflowTemplateRef {
+	if len(set.templates) != 1 || set.templates[0].Ref != newsSearchWorkflowTemplateRef {
 		t.Fatalf("workflow templates = %+v, want only News Search", set.templates)
 	}
 }
@@ -216,10 +216,10 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		applicabilityVersion string
 		timeoutMS            int64
 	}{
-		{QuantSMA20WorkflowTemplateRef, QuantSMA20WorkflowTemplateVersion, QuantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", QuantSMA20ApplicabilityRuleRef, QuantSMA20ApplicabilityVersion, 120000},
-		{QuantFactorWorkflowTemplateRef, QuantFactorWorkflowTemplateVersion, QuantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", QuantFactorApplicabilityRuleRef, QuantFactorApplicabilityVersion, 120000},
-		{QuantTrendWorkflowTemplateRef, QuantTrendWorkflowTemplateVersion, QuantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", QuantTrendApplicabilityRuleRef, QuantTrendApplicabilityVersion, 120000},
-		{QuantRiskWorkflowTemplateRef, QuantRiskWorkflowTemplateVersion, QuantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", QuantRiskApplicabilityRuleRef, QuantRiskApplicabilityVersion, 60000},
+		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 120000},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 120000},
+		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 120000},
+		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 60000},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
@@ -248,14 +248,14 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 			t.Errorf("%s has unexpected propagation policy: %+v", tc.ref, stage.Propagation)
 		}
 	}
-	combined, ok := templates[QuantResearchWorkflowTemplateRef]
+	combined, ok := templates[quantResearchWorkflowTemplateRef]
 	if !ok {
 		t.Fatal("module workflow set is missing quant.research")
 	}
-	if combined.Version != QuantResearchWorkflowTemplateVersion ||
-		combined.ParameterSchemaRef != QuantResearchParameterSchemaRef ||
+	if combined.Version != quantResearchWorkflowTemplateVersion ||
+		combined.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		combined.ParameterScope != template.ParameterScopePerStage ||
-		combined.OutputRegistryVersion != QuantResearchCombinedOutputRegistryVersion ||
+		combined.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
 		combined.RequiresHardRiskGate || len(combined.Stages) != 4 {
 		t.Fatalf("quant.research has unexpected frozen template contract: %+v", combined)
 	}
@@ -293,9 +293,9 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		byRef[value.Ref] = value
 	}
 
-	search := byRef[NewsSearchWorkflowTemplateRef]
-	if search.Version != NewsSearchWorkflowTemplateWithFeedVersion ||
-		search.ParameterSchemaRef != NewsSearchParameterSchemaRef ||
+	search := byRef[newsSearchWorkflowTemplateRef]
+	if search.Version != newsSearchWorkflowTemplateWithFeedVersion ||
+		search.ParameterSchemaRef != newsSearchParameterSchemaRef ||
 		search.OutputRegistryVersion != "1.2.0" ||
 		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
 		!search.AllowEmptyInputs || search.RequiresHardRiskGate || len(search.Stages) != 1 {
@@ -303,9 +303,9 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 	searchStage := search.Stages[0]
 	if searchStage.Code != newsstagecontract.SearchCandidatesStageCode || !searchStage.Required ||
-		searchStage.Applicability.RuleRef != NewsSearchApplicabilityRuleRef ||
-		searchStage.Applicability.RuleVersion != NewsSearchApplicabilityVersion ||
-		searchStage.Retry.Ref != NewsSearchRetryPolicyRef ||
+		searchStage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
+		searchStage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
+		searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
 		searchStage.Retry.MaxAttempts != 2 ||
 		searchStage.Retry.AttemptTimeoutMS != 30000 ||
 		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
@@ -323,9 +323,9 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		t.Fatalf("News Search propagation contract drifted: %+v", searchStage.Propagation)
 	}
 
-	feed := byRef[NewsFeedWorkflowTemplateRef]
-	if feed.Version != NewsFeedWorkflowTemplateVersion ||
-		feed.ParameterSchemaRef != NewsFeedParameterSchemaRef ||
+	feed := byRef[newsFeedWorkflowTemplateRef]
+	if feed.Version != newsFeedWorkflowTemplateVersion ||
+		feed.ParameterSchemaRef != newsFeedParameterSchemaRef ||
 		feed.OutputRegistryVersion != "1.2.0" ||
 		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!feed.AllowEmptyInputs || feed.RequiresHardRiskGate || len(feed.Stages) != 1 {
@@ -333,9 +333,9 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 	feedStage := feed.Stages[0]
 	if feedStage.Code != newsstagecontract.CollectFeedsStageCode || !feedStage.Required ||
-		feedStage.Applicability.RuleRef != NewsFeedApplicabilityRuleRef ||
-		feedStage.Applicability.RuleVersion != NewsFeedApplicabilityVersion ||
-		feedStage.Retry.Ref != NewsFeedRetryPolicyRef ||
+		feedStage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
+		feedStage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
+		feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
 		feedStage.Retry.MaxAttempts != 3 ||
 		feedStage.Retry.AttemptTimeoutMS != 60000 ||
 		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
@@ -357,10 +357,10 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		ref, version, schemaRef, stageCode, registryVersion, retryRef string
 		timeoutMS                                                     int64
 	}{
-		{QuantSMA20WorkflowTemplateRef, QuantSMA20WorkflowTemplateVersion, QuantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", QuantSMA20RetryPolicyRef, 120000},
-		{QuantFactorWorkflowTemplateRef, QuantFactorWorkflowTemplateVersion, QuantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", QuantFactorRetryPolicyRef, 120000},
-		{QuantTrendWorkflowTemplateRef, QuantTrendWorkflowTemplateVersion, QuantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", QuantTrendRetryPolicyRef, 120000},
-		{QuantRiskWorkflowTemplateRef, QuantRiskWorkflowTemplateVersion, QuantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", QuantRiskRetryPolicyRef, 60000},
+		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef, 120000},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorRetryPolicyRef, 120000},
+		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef, 120000},
+		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskRetryPolicyRef, 60000},
 	}
 	for _, tc := range quantCases {
 		value, ok := byRef[tc.ref]
@@ -389,7 +389,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 			t.Errorf("%s Stage propagation contract drifted: %+v", tc.ref, stage.Propagation)
 		}
 	}
-	risk := byRef[QuantRiskWorkflowTemplateRef]
+	risk := byRef[quantRiskWorkflowTemplateRef]
 	if risk.RequiresHardRiskGate {
 		t.Fatal("Quant RiskDecision must not silently become a Run-level hard gate")
 	}
@@ -413,7 +413,7 @@ func workflowTestNewsOutputRegistry(t *testing.T, withFeed bool) *stageOutputReg
 	return registry
 }
 
-func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutputRegistry, *resourcepolicy.Registry, *parameterschema.Validator, QuantStageTemplateIdentity) {
+func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutputRegistry, *resourcepolicy.Registry, *parameterschema.Validator, quantStageTemplateIdentity) {
 	t.Helper()
 	outputs, err := buildModuleOutputRegistries(workflowTestQuantCapabilities())
 	if err != nil {
@@ -427,11 +427,11 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := QuantStageTemplateIdentity{RegistryVersion: registry.Version(), ProviderCode: quantbootstrap.QuantProviderCode}
+	identity := quantStageTemplateIdentity{RegistryVersion: registry.Version(), ProviderCode: quantbootstrap.QuantProviderCode}
 	switch stageCode {
 	case quantstagecontract.SMA20StageCode:
 		identity.StageCode = quantbootstrap.QuantSMA20StageCode
@@ -464,18 +464,18 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	return registry, policies, schemas, identity
 }
 
-func TestbuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *testing.T) {
+func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, false)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	value, err := buildNewsSearchWorkflowTemplate(
-		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), "",
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, registry.Version(), "",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -483,9 +483,9 @@ func TestbuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	if err := template.Validate(value, nil); err != nil {
 		t.Fatalf("News Search frozen template is invalid: %v", err)
 	}
-	if value.Ref != NewsSearchWorkflowTemplateRef ||
-		value.Version != NewsSearchWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != NewsSearchParameterSchemaRef ||
+	if value.Ref != newsSearchWorkflowTemplateRef ||
+		value.Version != newsSearchWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != newsSearchParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
 		!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {
@@ -493,9 +493,9 @@ func TestbuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	}
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.SearchCandidatesStageCode || !stage.Required ||
-		stage.Applicability.RuleRef != NewsSearchApplicabilityRuleRef ||
-		stage.Applicability.RuleVersion != NewsSearchApplicabilityVersion ||
-		stage.Retry.Ref != NewsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
+		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
+		stage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
+		stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
 		stage.Retry.AttemptTimeoutMS != 30000 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
@@ -512,39 +512,39 @@ func TestbuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	}
 }
 
-func TestbuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *testing.T) {
+func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	value, err := buildNewsSearchWorkflowTemplate(
-		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, "", registry.Version(),
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, "", registry.Version(),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if value.OutputRegistryVersion != registry.Version() ||
-		value.Version != NewsSearchWorkflowTemplateWithFeedVersion {
+		value.Version != newsSearchWorkflowTemplateWithFeedVersion {
 		t.Fatalf("combined News Registry must publish the immutable Search template version: %+v", value)
 	}
 }
 
-func TestbuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *testing.T) {
+func TestBuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, false)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator := ResearchflowApplicabilityEvaluator{}
+	evaluator := researchflowApplicabilityEvaluator{}
 	if _, err := buildNewsSearchWorkflowTemplate(nil, policies, schemas, evaluator, registry.Version(), ""); err == nil {
 		t.Fatal("missing Output Registry was accepted")
 	}
@@ -559,19 +559,19 @@ func TestbuildNewsSearchWorkflowTemplateFailsClosedOnMissingPrerequisites(t *tes
 	}
 }
 
-func TestbuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t *testing.T) {
+func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	refs := []string{"source-a/primary@" + strings.Repeat("a", 64), "source-b/primary@" + strings.Repeat("b", 64)}
 	value, err := buildNewsFeedWorkflowTemplate(
-		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), refs,
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, registry.Version(), refs,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -579,9 +579,9 @@ func TestbuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	if err := template.Validate(value, nil); err != nil {
 		t.Fatalf("News Feed frozen template is invalid: %v", err)
 	}
-	if value.Ref != NewsFeedWorkflowTemplateRef ||
-		value.Version != NewsFeedWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != NewsFeedParameterSchemaRef ||
+	if value.Ref != newsFeedWorkflowTemplateRef ||
+		value.Version != newsFeedWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != newsFeedParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {
@@ -589,9 +589,9 @@ func TestbuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	}
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.CollectFeedsStageCode || !stage.Required ||
-		stage.Applicability.RuleRef != NewsFeedApplicabilityRuleRef ||
-		stage.Applicability.RuleVersion != NewsFeedApplicabilityVersion ||
-		stage.Retry.Ref != NewsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
+		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
+		stage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
+		stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
 		stage.Retry.AttemptTimeoutMS != 60000 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
@@ -608,90 +608,90 @@ func TestbuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	}
 }
 
-func TestbuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T) {
+func TestBuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := NewParameterSchemaValidator()
+	schemas, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := buildNewsFeedWorkflowTemplate(
-		registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, registry.Version(), nil,
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, registry.Version(), nil,
 	); err == nil {
 		t.Fatal("News Feed workflow template accepted empty source inventory")
 	}
 }
 
-func TestbuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.SMA20StageCode)
-	value, err := buildQuantSMA20WorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantSMA20WorkflowTemplate(registry, policies, schemas, researchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != QuantSMA20WorkflowTemplateRef || value.Version != QuantSMA20WorkflowTemplateVersion ||
-		value.ParameterSchemaRef != QuantSMA20ParameterSchemaRef ||
+	if value.Ref != quantSMA20WorkflowTemplateRef || value.Version != quantSMA20WorkflowTemplateVersion ||
+		value.ParameterSchemaRef != quantSMA20ParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
-		value.Stages[0].Retry.Ref != QuantSMA20RetryPolicyRef ||
+		value.Stages[0].Retry.Ref != quantSMA20RetryPolicyRef ||
 		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
 		t.Fatalf("Quant SMA20 frozen template drifted: %+v", value)
 	}
 }
 
-func TestbuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.FactorStageCode)
-	value, err := buildQuantFactorWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantFactorWorkflowTemplate(registry, policies, schemas, researchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != QuantFactorWorkflowTemplateRef || value.Version != QuantFactorWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != QuantFactorParameterSchemaRef ||
+	if value.Ref != quantFactorWorkflowTemplateRef || value.Version != quantFactorWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != quantFactorParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
-		value.Stages[0].Retry.Ref != QuantFactorRetryPolicyRef ||
+		value.Stages[0].Retry.Ref != quantFactorRetryPolicyRef ||
 		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
 		t.Fatalf("Quant Factor frozen template drifted: %+v", value)
 	}
 }
 
-func TestbuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.TrendStageCode)
-	value, err := buildQuantTrendWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantTrendWorkflowTemplate(registry, policies, schemas, researchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != QuantTrendWorkflowTemplateRef || value.Version != QuantTrendWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != QuantTrendParameterSchemaRef ||
+	if value.Ref != quantTrendWorkflowTemplateRef || value.Version != quantTrendWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != quantTrendParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
-		value.Stages[0].Retry.Ref != QuantTrendRetryPolicyRef ||
+		value.Stages[0].Retry.Ref != quantTrendRetryPolicyRef ||
 		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
 		t.Fatalf("Quant Trend frozen template drifted: %+v", value)
 	}
 }
 
-func TestbuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
+func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	registry, policies, schemas, identity := workflowTestQuantTemplateInputs(t, quantstagecontract.RiskStageCode)
-	value, err := buildQuantRiskWorkflowTemplate(registry, policies, schemas, ResearchflowApplicabilityEvaluator{}, identity)
+	value, err := buildQuantRiskWorkflowTemplate(registry, policies, schemas, researchflowApplicabilityEvaluator{}, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != QuantRiskWorkflowTemplateRef || value.Version != QuantRiskWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != QuantRiskParameterSchemaRef ||
+	if value.Ref != quantRiskWorkflowTemplateRef || value.Version != quantRiskWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != quantRiskParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode || value.Stages[0].GateType != "" ||
-		value.Stages[0].Retry.Ref != QuantRiskRetryPolicyRef ||
+		value.Stages[0].Retry.Ref != quantRiskRetryPolicyRef ||
 		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 60000 {
 		t.Fatalf("Quant Risk frozen template drifted: %+v", value)
 	}
@@ -708,12 +708,12 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 		discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
 	}
 	combined, err := buildQuantResearchOutputRegistry(
-		declaration.OutputRegistries, discriminators, QuantResearchCombinedOutputRegistryVersion,
+		declaration.OutputRegistries, discriminators, quantResearchCombinedOutputRegistryVersion,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if combined.Version() != QuantResearchCombinedOutputRegistryVersion {
+	if combined.Version() != quantResearchCombinedOutputRegistryVersion {
 		t.Fatalf("combined Registry version = %q", combined.Version())
 	}
 	for _, descriptor := range declaration.OutputRegistries {
@@ -731,7 +731,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{"1.1.0", "1.3.0", "1.4.0", "1.9.0", QuantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.1.0", "1.3.0", "1.4.0", "1.9.0", quantResearchCombinedOutputRegistryVersion} {
 		registry, resolveErr := set.outputRegistries.Resolve(version)
 		if resolveErr != nil {
 			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
@@ -754,7 +754,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	}
 	var value *template.WorkflowTemplate
 	for index := range set.templates {
-		if set.templates[index].Ref == QuantResearchWorkflowTemplateRef {
+		if set.templates[index].Ref == quantResearchWorkflowTemplateRef {
 			value = &set.templates[index]
 			break
 		}
@@ -762,10 +762,10 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	if value == nil {
 		t.Fatal("module workflow set is missing quant.research")
 	}
-	if value.Version != QuantResearchWorkflowTemplateVersion ||
-		value.ParameterSchemaRef != QuantResearchParameterSchemaRef ||
+	if value.Version != quantResearchWorkflowTemplateVersion ||
+		value.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		value.ParameterScope != template.ParameterScopePerStage ||
-		value.OutputRegistryVersion != QuantResearchCombinedOutputRegistryVersion ||
+		value.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
 		value.RequiresHardRiskGate || len(value.Stages) != 4 {
 		t.Fatalf("quant.research frozen template shape drifted: %+v", *value)
 	}

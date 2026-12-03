@@ -15,9 +15,9 @@ import (
 
 // Quant Risk 模板的冻结身份常量由本模块拥有。
 const (
-	QuantRiskWorkflowTemplateRef     = "quant.risk"
-	QuantRiskWorkflowTemplateVersion = "1.0.0"
-	QuantRiskRetryPolicyRef          = "quant.risk.retry@1.0.0"
+	quantRiskWorkflowTemplateRef     = "quant.risk"
+	quantRiskWorkflowTemplateVersion = "1.0.0"
+	quantRiskRetryPolicyRef          = "quant.risk.retry@1.0.0"
 )
 
 // buildQuantRiskWorkflowTemplate 构建并校验 Quant Risk 冻结工作流模板。
@@ -27,7 +27,7 @@ func buildQuantRiskWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	identity QuantStageTemplateIdentity,
+	identity quantStageTemplateIdentity,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk template prerequisites are incomplete")
@@ -41,16 +41,16 @@ func buildQuantRiskWorkflowTemplate(
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)
-	schemaSnapshot, err := schemas.Validate(context.Background(), QuantRiskParameterSchemaRef, parameters)
+	schemaSnapshot, err := schemas.Validate(context.Background(), quantRiskParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Risk parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != QuantRiskParameterSchemaRef ||
-		schemaSnapshot.Version != QuantRiskParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantRiskParameterSchemaRef ||
+		schemaSnapshot.Version != quantRiskParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: QuantRiskApplicabilityRuleRef, RuleVersion: QuantRiskApplicabilityVersion,
+		RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Risk applicability rule: %w", err)
@@ -65,11 +65,11 @@ func buildQuantRiskWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Risk Output Registry entry does not match its Stage contract")
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   QuantRiskWorkflowTemplateRef,
-		Version:               QuantRiskWorkflowTemplateVersion,
+		Ref:                   quantRiskWorkflowTemplateRef,
+		Version:               quantRiskWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    QuantRiskParameterSchemaRef,
+		ParameterSchemaRef:    quantRiskParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
@@ -78,11 +78,11 @@ func buildQuantRiskWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     QuantRiskApplicabilityRuleRef,
-				RuleVersion: QuantRiskApplicabilityVersion,
+				RuleRef:     quantRiskApplicabilityRuleRef,
+				RuleVersion: quantRiskApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
-				Ref:                  QuantRiskRetryPolicyRef,
+				Ref:                  quantRiskRetryPolicyRef,
 				MaxAttempts:          1,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
