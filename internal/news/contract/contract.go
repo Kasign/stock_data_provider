@@ -78,22 +78,22 @@ type EvidenceReader = evidencecontract.EvidenceReader
 
 // EvidenceAssociation contracts used by the Researchflow↔News adapter.
 type (
-	RunEvidenceAssociationVerifier    = newsapp.RunEvidenceAssociationVerifier
-	RunEvidenceStage                  = newsapp.RunEvidenceStage
-	RunEvidenceStageReader            = newsapp.RunEvidenceStageReader
-	EvidenceOutputExpectation         = newsapp.EvidenceOutputExpectation
-	EvidenceOutputResource            = newsapp.EvidenceOutputResource
-	EvidenceOutputReader              = newsapp.EvidenceOutputReader
-	EvidenceAssociationOutputContract = newsapp.EvidenceAssociationOutputContract
+	RunEvidenceAssociationVerifier    = evidencecontract.RunEvidenceAssociationVerifier
+	RunEvidenceStage                  = evidencecontract.RunEvidenceStage
+	RunEvidenceStageReader            = evidencecontract.RunEvidenceStageReader
+	EvidenceOutputExpectation         = evidencecontract.EvidenceOutputExpectation
+	EvidenceOutputResource            = evidencecontract.EvidenceOutputResource
+	EvidenceOutputReader              = evidencecontract.EvidenceOutputReader
+	EvidenceAssociationOutputContract = evidencecontract.EvidenceAssociationOutputContract
 )
 
 var (
 	ErrInvalidEvidenceQuery             = evidencecontract.ErrInvalidEvidenceQuery
 	ErrEvidencePITNotFound              = evidencecontract.ErrEvidencePITNotFound
 	ErrEvidenceAuthorizationUnavailable = newsapp.ErrEvidenceAuthorizationUnavailable
-	ErrEvidenceAssociationNotFound      = newsapp.ErrEvidenceAssociationNotFound
-	ErrEvidenceAssociationUnavailable   = newsapp.ErrEvidenceAssociationUnavailable
-	ErrEvidenceAssociationIntegrity     = newsapp.ErrEvidenceAssociationIntegrity
+	ErrEvidenceAssociationNotFound      = evidencecontract.ErrEvidenceAssociationNotFound
+	ErrEvidenceAssociationUnavailable   = evidencecontract.ErrEvidenceAssociationUnavailable
+	ErrEvidenceAssociationIntegrity     = evidencecontract.ErrEvidenceAssociationIntegrity
 )
 
 // RetentionRepository is the narrow port required by News retention cleanup.
