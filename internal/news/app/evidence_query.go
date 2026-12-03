@@ -76,9 +76,9 @@ type EvidencePITRepository interface {
 
 // Internal aliases keep storage/snapshot validation on the same rules as the public contract.
 var (
-	validEvidenceCaller = evidence.ValidCallerRef
-	validEvidenceOpaqueRef = evidence.ValidOpaqueRef
-	validEvidencePurpose = evidence.ValidPurposeCode
+	validEvidenceCaller       = evidence.ValidCallerRef
+	validEvidenceOpaqueRef    = evidence.ValidOpaqueRef
+	validEvidencePurpose      = evidence.ValidPurposeCode
 	validEvidenceContentLevel = evidence.ValidContentLevel
 )
 
