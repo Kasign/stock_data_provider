@@ -37,6 +37,14 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 	}
 }
 
+
+func TestPersistenceRejectsNilWorkflowSetWhenPublisherIsAvailable(t *testing.T) {
+	persistence := &Persistence{templates: &recordingTemplatePublisher{}}
+	if err := persistence.PublishWorkflowSet(context.Background(), nil); err == nil {
+		t.Fatal("nil workflow set was accepted")
+	}
+}
+
 type recordingStageOutputAssociationReader struct {
 	runRef      string
 	expectation application.StageOutputExpectation
