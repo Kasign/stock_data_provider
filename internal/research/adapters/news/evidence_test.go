@@ -6,24 +6,24 @@ import (
 	"testing"
 	"time"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 )
 
 type evidenceQueryFake struct {
-	record   newsapp.ResearchEvidenceRecord
+	record   newscontract.ResearchEvidenceRecord
 	err      error
-	requests []newsapp.GetEvidenceRequest
+	requests []newscontract.GetEvidenceRequest
 }
 
-func (f *evidenceQueryFake) GetEvidence(_ context.Context, request newsapp.GetEvidenceRequest) (newsapp.ResearchEvidenceRecord, error) {
+func (f *evidenceQueryFake) GetEvidence(_ context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	f.requests = append(f.requests, request)
 	return f.record, f.err
 }
 
-func (f *evidenceQueryFake) ListEvidence(context.Context, newsapp.ListEvidenceRequest) (newsapp.ResearchEvidencePage, error) {
-	return newsapp.ResearchEvidencePage{}, errors.New("not used")
+func (f *evidenceQueryFake) ListEvidence(context.Context, newscontract.ListEvidenceRequest) (newscontract.ResearchEvidencePage, error) {
+	return newscontract.ResearchEvidencePage{}, errors.New("not used")
 }
 
 type researchPortFake struct {
@@ -50,17 +50,17 @@ func (f *researchPortFake) GetEvidence(context.Context, researchapp.EvidenceRef)
 	return researchapp.EvidenceRecord{}, errors.New("not used")
 }
 
-func validNewsRecord(asOf time.Time) newsapp.ResearchEvidenceRecord {
+func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 	available, observed := asOf.Add(-time.Hour), asOf.Add(-30*time.Minute)
-	return newsapp.ResearchEvidenceRecord{
+	return newscontract.ResearchEvidenceRecord{
 		NewsID: "news_001", ObservationID: "obs_001", VersionID: "version_001", VersionNo: 1,
 		ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		SourceRef:          "source_001", QualityStatus: newsapp.EvidenceQualityValid,
-		BusinessQualityStatus: newsapp.EvidenceBusinessQualityValid,
+		SourceRef:          "source_001", QualityStatus: newscontract.EvidenceQualityValid,
+		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		AvailableAt:           &available, SystemObservedAt: observed,
-		ContentLevel: newsapp.EvidenceContentSummary, AuthorizationRef: "auth_001",
+		ContentLevel: newscontract.EvidenceContentSummary, AuthorizationRef: "auth_001",
 		AuthorizationStatus: "allowed", SystemAsOf: asOf,
-		RelationStatus: newsapp.EvidenceRelationNotProvided, RelationRefs: []string{},
+		RelationStatus: newscontract.EvidenceRelationNotProvided, RelationRefs: []string{},
 	}
 }
 
@@ -98,21 +98,21 @@ func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t 
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name   string
-		mutate func(*newsapp.ResearchEvidenceRecord)
+		mutate func(*newscontract.ResearchEvidenceRecord)
 		want   error
 	}{
-		{"missing available_at", func(r *newsapp.ResearchEvidenceRecord) { r.AvailableAt = nil }, ErrEvidenceNotPITSafe},
-		{"future available_at", func(r *newsapp.ResearchEvidenceRecord) { future := asOf.Add(time.Second); r.AvailableAt = &future }, ErrEvidenceNotPITSafe},
-		{"subsecond available_at", func(r *newsapp.ResearchEvidenceRecord) {
+		{"missing available_at", func(r *newscontract.ResearchEvidenceRecord) { r.AvailableAt = nil }, ErrEvidenceNotPITSafe},
+		{"future available_at", func(r *newscontract.ResearchEvidenceRecord) { future := asOf.Add(time.Second); r.AvailableAt = &future }, ErrEvidenceNotPITSafe},
+		{"subsecond available_at", func(r *newscontract.ResearchEvidenceRecord) {
 			value := asOf.Add(-time.Hour).Add(250 * time.Millisecond)
 			r.AvailableAt = &value
 		}, ErrEvidenceNotPITSafe},
-		{"available_at after observation", func(r *newsapp.ResearchEvidenceRecord) {
+		{"available_at after observation", func(r *newscontract.ResearchEvidenceRecord) {
 			value := r.SystemObservedAt.Add(time.Second)
 			r.AvailableAt = &value
 		}, ErrEvidenceNotPITSafe},
-		{"denied", func(r *newsapp.ResearchEvidenceRecord) { r.AuthorizationStatus = "denied" }, ErrEvidenceNotAuthorized},
-		{"wrong cutoff", func(r *newsapp.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }, ErrEvidenceNotPITSafe},
+		{"denied", func(r *newscontract.ResearchEvidenceRecord) { r.AuthorizationStatus = "denied" }, ErrEvidenceNotAuthorized},
+		{"wrong cutoff", func(r *newscontract.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }, ErrEvidenceNotPITSafe},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
