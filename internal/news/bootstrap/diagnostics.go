@@ -12,7 +12,7 @@ import (
 // SourceCatalog and its Application registrations remain private to News Bootstrap.
 func FeedSourceDiagnostics(
 	feedSources []newscontract.FeedSource,
-	repository newscontract.Repository,
+	repository newscontract.DiagnosticsRepository,
 ) ([]platformdiagnostics.Check, error) {
 	if len(feedSources) == 0 {
 		return nil, nil
