@@ -10,8 +10,8 @@ import (
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 var (
