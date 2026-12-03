@@ -3,6 +3,8 @@
 package contract
 
 import (
+	"context"
+
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
@@ -68,6 +70,12 @@ const (
 	EvidenceRelationNotProvided = newsapp.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = newsapp.EvidenceRelationProvided
 )
+
+// EvidenceReader is the News-owned authorized single-item read Port.
+// It exposes the Application use case behavior without exposing its concrete type.
+type EvidenceReader interface {
+	Execute(context.Context, GetEvidenceRequest) (ResearchEvidenceRecord, error)
+}
 
 // EvidenceAssociation contracts used by the Researchflow↔News adapter.
 type (
