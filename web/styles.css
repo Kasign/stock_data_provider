@@ -196,6 +196,7 @@ h1 { margin: 0; color: var(--text-heading); font-size: clamp(24px, 2.4vw, 31px);
 .last-updated strong { margin-left: 2px; color: #a9bac9; font-size: 12px; font-weight: 550; }
 .panel {
    min-width: 0;
+   padding: 18px 20px 20px;
    border: 1px solid var(--border);
    border-radius: var(--radius);
    background: linear-gradient(145deg, var(--surface-panel-start), var(--surface-panel-end));

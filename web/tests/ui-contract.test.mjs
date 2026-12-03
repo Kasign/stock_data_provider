@@ -2438,7 +2438,7 @@ test("UIR-2 shared page frame rules merge only redundant global overrides", () =
   const newline = String.fromCharCode(10);
   assert.ok(stylesheet.includes(".main-area { min-width: 0; min-height: 100vh; margin-left: var(--layout-sidebar-width); padding: 0 var(--space-page); }"));
   assert.ok(stylesheet.includes(".view { width: 100%; max-width: 1680px; min-width: 0; margin-inline: auto; padding-top: var(--layout-page-top); padding-bottom: var(--layout-page-bottom); }"));
-  assert.ok(stylesheet.includes([".panel {", "   min-width: 0;", "   border: 1px solid var(--border);"].join(newline)));
+  assert.ok(stylesheet.includes([".panel {", "   min-width: 0;", "   padding: 18px 20px 20px;", "   border: 1px solid var(--border);"].join(newline)));
   assert.ok(!stylesheet.includes([".main-area {", "  padding-left: var(--space-page);"].join(newline)));
   assert.ok(!stylesheet.includes([".view {", "  max-width: 1680px;", "  margin-inline: auto;"].join(newline)));
   assert.ok(!stylesheet.includes([".panel {", "  box-shadow: 0 8px 26px rgba(0, 0, 0, .10);"].join(newline)));
@@ -2994,4 +2994,11 @@ test("数据诊断与研究面板文字与边框保持内边距", () => {
   assert.match(paddingRule[0], /\.research-notes-panel/);
   assert.match(paddingRule[0], /\.research-reports-panel/);
   assert.doesNotMatch(stylesheet, /#research-view > \.research-reports-panel/, "研究面板父元素是 subview-panel，不是 research-view");
+});
+
+test("所有面板基础样式都带内边距，避免文字贴边框", () => {
+  const panelBase = stylesheet.match(/\.panel \{\s*min-width: 0;[\s\S]*?\n\}/);
+  assert.ok(panelBase, "必须能定位 .panel 基础规则");
+  assert.match(panelBase[0], /padding:\s*18px 20px 20px;/, "面板基础样式必须留出上/左内边距");
+  assert.doesNotMatch(stylesheet, /\.panel[^{}]*\{[^}]*padding:\s*0(?:;|\s)/, "不得用 padding: 0 覆盖面板内边距");
 });
