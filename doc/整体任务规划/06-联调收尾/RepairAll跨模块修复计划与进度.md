@@ -1588,3 +1588,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 本子项定点复核通过，但未完成全部导出符号的全仓消费者矩阵，尤其其他业务模块与所有测试文件；不宣称全仓零绕行。
 - 未执行 gofmt、Go Test、Vet、Race、CI。Integration CI 继续暂缓。
 - 后续：继续审查 Bootstrap 导出 API 的非 Server 消费者及潜在冗余公开符号；随后补齐全仓生产/测试 import 矩阵，再统一执行验证。
+
+
+### 2026-12-03 AUDIT-006 续：Server 生产依赖扫描阶段结果
+
+- 基线：`6b9c73770be4ef8c235879eb5664e54df057bbb5`。
+- 已枚举 Server 目录 55 个非测试 Go 文件，读取前 20 个文件的依赖清单；覆盖 Root/Database Composition、MarketData、News Evidence、Owner Session、Quant Data Adapter 与 Quant Policy HTTP。
+- 已检查文件未发现直接绕过 Researchflow Bootstrap 依赖 Application/Domain/Execution/StageOutput/Template，也未发现 Server 直接依赖 MarketData Application、News Config 或 Quant Result 实现包。
+- Quant Policy HTTP 对 `quant/apperrors` 的依赖经定义核对属于模块明确提供的公开错误分类/策略 DTO 包，不是 Server 直接依赖 `quant/application`；该 API 与 Quant Contract 的类型聚合是否需要统一，留待完整消费者核对。
+- 剩余 35 个 Server 生产文件和所有 Server 测试文件尚未扫描。未运行 Go Test/Vet/Race/CI；Integration CI 继续暂缓。
+- 本阶段提交：`2bc0c201e81c3f91cb19d46c1712b3b2b3163c09`。
