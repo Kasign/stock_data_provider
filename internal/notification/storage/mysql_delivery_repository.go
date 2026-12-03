@@ -206,7 +206,7 @@ func (r *MySQLDeliveryRepository) Create(ctx context.Context, delivery domain.De
 		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version,
 		attempt_count, max_attempts, next_attempt_at, deadline_at, reason_code,
 		last_error_code, provider_message_ref, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delivery.DeliveryID, delivery.SourceModule, delivery.EventID, delivery.SubscriptionID,
 		delivery.SubscriptionVersion, delivery.ChannelRef, delivery.ChannelConfigVersion,
 		delivery.TemplateID, delivery.TemplateVersion,
