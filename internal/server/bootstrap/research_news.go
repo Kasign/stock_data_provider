@@ -3,15 +3,14 @@ package bootstrap
 import (
 	"database/sql"
 	"errors"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"fmt"
 
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	researchapplication "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
 )
-
 const researchflowCallerRef = "service:researchflow"
 
 // researchNewsComposition 保存 News → Research 的真实模块内依赖。
