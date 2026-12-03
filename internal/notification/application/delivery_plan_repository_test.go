@@ -19,7 +19,6 @@ type deliveryPlanKey struct {
 	channelConfigVersion int64
 	templateID           string
 	templateVersion      int64
-	recipientRef         string
 }
 
 type memoryDeliveryPlans struct {
@@ -38,7 +37,6 @@ func deliveryPlanKeyFor(plan domain.DeliveryPlan) deliveryPlanKey {
 		subscriptionID: plan.SubscriptionID, subscriptionVersion: plan.SubscriptionVersion,
 		channelRef: plan.ChannelRef, channelConfigVersion: plan.ChannelConfigVersion,
 		templateID: plan.TemplateID, templateVersion: plan.TemplateVersion,
-		recipientRef: plan.RecipientRef,
 	}
 }
 
@@ -73,10 +71,7 @@ func validPlanForRepository() domain.DeliveryPlan {
 		SubscriptionID: "sub-1", SubscriptionVersion: 2,
 		ChannelRef: "channel-1", ChannelConfigVersion: 3,
 		TemplateID: "template-1", TemplateVersion: 4,
-		RecipientRef:       "recipient-1",
 		PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "provider_output", PolicyRef: "provider-1", PolicyVersion: "v1"},
 			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v2"},
 		},
 		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
@@ -130,10 +125,7 @@ func TestDeliveryPlanRepositoryRejectsFingerprintConflict(t *testing.T) {
 	}
 
 	conflict := plan
-	conflict.AuthorizationPolicyVersions = []domain.AuthorizationPolicyVersion{
-		{PolicyType: "provider_output", PolicyRef: "provider-1", PolicyVersion: "v9"},
-		{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v2"},
-	}
+	conflict.PayloadFingerprint = strings.Repeat("b", 64)
 	conflict.PlanFingerprint, _ = conflict.CalculateFingerprint()
 	if _, _, err := repo.CreateOrGet(context.Background(), conflict); err != domain.ErrDeliveryPlanConflict {
 		t.Fatalf("expected plan conflict, got %v", err)
