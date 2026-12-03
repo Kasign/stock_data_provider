@@ -83,7 +83,7 @@ type (
 	RunEvidenceStageReader            = newsapp.RunEvidenceStageReader
 	EvidenceOutputExpectation         = newsapp.EvidenceOutputExpectation
 	EvidenceOutputResource            = newsapp.EvidenceOutputResource
-	EvidenceOutputReader               = newsapp.EvidenceOutputReader
+	EvidenceOutputReader              = newsapp.EvidenceOutputReader
 	EvidenceAssociationOutputContract = newsapp.EvidenceAssociationOutputContract
 )
 
@@ -91,9 +91,9 @@ var (
 	ErrInvalidEvidenceQuery             = newsapp.ErrInvalidEvidenceQuery
 	ErrEvidencePITNotFound              = newsapp.ErrEvidencePITNotFound
 	ErrEvidenceAuthorizationUnavailable = newsapp.ErrEvidenceAuthorizationUnavailable
-	ErrEvidenceAssociationNotFound     = newsapp.ErrEvidenceAssociationNotFound
-	ErrEvidenceAssociationUnavailable  = newsapp.ErrEvidenceAssociationUnavailable
-	ErrEvidenceAssociationIntegrity    = newsapp.ErrEvidenceAssociationIntegrity
+	ErrEvidenceAssociationNotFound      = newsapp.ErrEvidenceAssociationNotFound
+	ErrEvidenceAssociationUnavailable   = newsapp.ErrEvidenceAssociationUnavailable
+	ErrEvidenceAssociationIntegrity     = newsapp.ErrEvidenceAssociationIntegrity
 )
 
 // RetentionRepository is the narrow port required by News retention cleanup.
