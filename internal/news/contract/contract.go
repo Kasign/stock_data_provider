@@ -6,6 +6,7 @@ import (
 	"context"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
 )
@@ -33,42 +34,42 @@ const (
 
 // Evidence 查询请求、响应与稳定枚举。
 type (
-	EvidencePurposeCode           = newsapp.EvidencePurposeCode
-	EvidenceContentLevel          = newsapp.EvidenceContentLevel
-	EvidenceBusinessQualityStatus = newsapp.EvidenceBusinessQualityStatus
-	EvidenceQualityStatus         = newsapp.EvidenceQualityStatus
-	EvidenceRelationStatus        = newsapp.EvidenceRelationStatus
-	EvidenceQueryFilters          = newsapp.EvidenceQueryFilters
-	GetEvidenceRequest            = newsapp.GetEvidenceRequest
-	ListEvidenceRequest           = newsapp.ListEvidenceRequest
-	ResearchEvidenceRecord        = newsapp.ResearchEvidenceRecord
-	ResearchEvidencePage          = newsapp.ResearchEvidencePage
-	ResearchEvidenceQuery         = newsapp.ResearchEvidenceQuery
+	EvidencePurposeCode           = evidencecontract.EvidencePurposeCode
+	EvidenceContentLevel          = evidencecontract.EvidenceContentLevel
+	EvidenceBusinessQualityStatus = evidencecontract.EvidenceBusinessQualityStatus
+	EvidenceQualityStatus         = evidencecontract.EvidenceQualityStatus
+	EvidenceRelationStatus        = evidencecontract.EvidenceRelationStatus
+	EvidenceQueryFilters          = evidencecontract.EvidenceQueryFilters
+	GetEvidenceRequest            = evidencecontract.GetEvidenceRequest
+	ListEvidenceRequest           = evidencecontract.ListEvidenceRequest
+	ResearchEvidenceRecord        = evidencecontract.ResearchEvidenceRecord
+	ResearchEvidencePage          = evidencecontract.ResearchEvidencePage
+	ResearchEvidenceQuery         = evidencecontract.ResearchEvidenceQuery
 )
 
 const (
-	EvidencePurposeResearchAnalysis = newsapp.EvidencePurposeResearchAnalysis
-	EvidencePurposeRiskReview       = newsapp.EvidencePurposeRiskReview
-	EvidencePurposeUserDisplay      = newsapp.EvidencePurposeUserDisplay
+	EvidencePurposeResearchAnalysis = evidencecontract.EvidencePurposeResearchAnalysis
+	EvidencePurposeRiskReview       = evidencecontract.EvidencePurposeRiskReview
+	EvidencePurposeUserDisplay      = evidencecontract.EvidencePurposeUserDisplay
 
-	EvidenceContentMetadata = newsapp.EvidenceContentMetadata
-	EvidenceContentSummary  = newsapp.EvidenceContentSummary
-	EvidenceContentSnippet  = newsapp.EvidenceContentSnippet
-	EvidenceContentFull     = newsapp.EvidenceContentFull
+	EvidenceContentMetadata = evidencecontract.EvidenceContentMetadata
+	EvidenceContentSummary  = evidencecontract.EvidenceContentSummary
+	EvidenceContentSnippet  = evidencecontract.EvidenceContentSnippet
+	EvidenceContentFull     = evidencecontract.EvidenceContentFull
 
-	EvidenceBusinessQualityValid    = newsapp.EvidenceBusinessQualityValid
-	EvidenceBusinessQualityDegraded = newsapp.EvidenceBusinessQualityDegraded
-	EvidenceBusinessQualityInvalid  = newsapp.EvidenceBusinessQualityInvalid
-	EvidenceBusinessQualityUnknown  = newsapp.EvidenceBusinessQualityUnknown
+	EvidenceBusinessQualityValid    = evidencecontract.EvidenceBusinessQualityValid
+	EvidenceBusinessQualityDegraded = evidencecontract.EvidenceBusinessQualityDegraded
+	EvidenceBusinessQualityInvalid  = evidencecontract.EvidenceBusinessQualityInvalid
+	EvidenceBusinessQualityUnknown  = evidencecontract.EvidenceBusinessQualityUnknown
 
-	EvidenceQualityValid    = newsapp.EvidenceQualityValid
-	EvidenceQualityDegraded = newsapp.EvidenceQualityDegraded
-	EvidenceQualityStale    = newsapp.EvidenceQualityStale
-	EvidenceQualityInvalid  = newsapp.EvidenceQualityInvalid
-	EvidenceQualityUnknown  = newsapp.EvidenceQualityUnknown
+	EvidenceQualityValid    = evidencecontract.EvidenceQualityValid
+	EvidenceQualityDegraded = evidencecontract.EvidenceQualityDegraded
+	EvidenceQualityStale    = evidencecontract.EvidenceQualityStale
+	EvidenceQualityInvalid  = evidencecontract.EvidenceQualityInvalid
+	EvidenceQualityUnknown  = evidencecontract.EvidenceQualityUnknown
 
-	EvidenceRelationNotProvided = newsapp.EvidenceRelationNotProvided
-	EvidenceRelationProvided    = newsapp.EvidenceRelationProvided
+	EvidenceRelationNotProvided = evidencecontract.EvidenceRelationNotProvided
+	EvidenceRelationProvided    = evidencecontract.EvidenceRelationProvided
 )
 
 // EvidenceReader is the News-owned authorized single-item read Port.
@@ -89,8 +90,8 @@ type (
 )
 
 var (
-	ErrInvalidEvidenceQuery             = newsapp.ErrInvalidEvidenceQuery
-	ErrEvidencePITNotFound              = newsapp.ErrEvidencePITNotFound
+	ErrInvalidEvidenceQuery             = evidencecontract.ErrInvalidEvidenceQuery
+	ErrEvidencePITNotFound              = evidencecontract.ErrEvidencePITNotFound
 	ErrEvidenceAuthorizationUnavailable = newsapp.ErrEvidenceAuthorizationUnavailable
 	ErrEvidenceAssociationNotFound      = newsapp.ErrEvidenceAssociationNotFound
 	ErrEvidenceAssociationUnavailable   = newsapp.ErrEvidenceAssociationUnavailable
