@@ -104,8 +104,8 @@ func TestProjectQuantResultForReadIncludesAuthorizedFactorPayload(t *testing.T) 
 }
 
 func TestProjectQuantResultForReadRejectsUnsupportedType(t *testing.T) {
-	if _, err := projectQuantResultForRead(resultReadEnvelope("unknown_type", nil)); err == nil {
-		t.Fatal("unsupported result_type must be rejected")
+	if _, err := projectQuantResultForRead(resultReadEnvelope("unknown_type", nil)); !errors.Is(err, errResearchflowResultTypeNotExposed) {
+		t.Fatalf("error = %v, want Server result type exposure error", err)
 	}
 }
 
@@ -135,6 +135,15 @@ func (stub *resultReadRunPortStub) GetRun(_ context.Context, runRef string) (res
 	stub.calls++
 	stub.runRef = runRef
 	return stub.result, stub.err
+}
+
+func TestResultReadServiceRejectsMissingDependencies(t *testing.T) {
+	if _, err := (*researchflowRunResultReadService)(nil).ReadRunResults(context.Background(), "run-1"); !errors.Is(err, errResearchflowResultReadUnavailable) {
+		t.Fatalf("nil service error = %v, want Server result read unavailable", err)
+	}
+	if _, err := (&researchflowRunResultReadService{}).ReadRunResults(context.Background(), "run-1"); !errors.Is(err, errResearchflowResultReadUnavailable) {
+		t.Fatalf("unconfigured service error = %v, want Server result read unavailable", err)
+	}
 }
 
 func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
@@ -289,6 +298,30 @@ func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 		handler.getResults(response, request)
 		if response.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want 404", response.Code)
+		}
+	})
+
+	t.Run("missing result read dependencies map to 503", func(t *testing.T) {
+		handler := &researchflowHTTPHandler{resultRead: &resultReadHTTPPortStub{err: errResearchflowResultReadUnavailable}}
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request.SetPathValue("run_ref", "run-1")
+		response := httptest.NewRecorder()
+		handler.getResults(response, request)
+		if response.Code != http.StatusServiceUnavailable || !strings.Contains(response.Body.String(), "server.researchflow_result_read_unavailable") {
+			t.Fatalf("status/body = %d %s, want 503 Server result-read-unavailable", response.Code, response.Body.String())
+		}
+	})
+
+	t.Run("unsupported public result type maps to Server internal error", func(t *testing.T) {
+		handler := &researchflowHTTPHandler{resultRead: &resultReadHTTPPortStub{envelopes: []quantresult.Envelope{
+			resultReadEnvelope("unknown_type", nil),
+		}}}
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request.SetPathValue("run_ref", "run-1")
+		response := httptest.NewRecorder()
+		handler.getResults(response, request)
+		if response.Code != http.StatusInternalServerError || !strings.Contains(response.Body.String(), "server.researchflow_result_type_not_exposed") {
+			t.Fatalf("status/body = %d %s, want 500 Server result-type-not-exposed", response.Code, response.Body.String())
 		}
 	})
 }
