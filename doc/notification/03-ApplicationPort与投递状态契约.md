@@ -144,7 +144,6 @@ Subscription 只选择 channel_ref，不保存 RecipientScope/RecipientRef，不
 - `preconfigured_target`：从已授权 Channel 配置解析。
 
 不得从模型输出、事件 payload 或任意上游文本解析通知目标；不得建设 RecipientDirectory/RecipientResolver/RecipientTarget。敏感目的地与凭据只存在 Platform Secret，不进入 Notification 数据库、DeliveryPlan 或日志。渠道配置版本变化必须创建新版本，历史 Delivery 继续绑定原 ChannelConfigVersion。
-
 发送前重新校验：
 - Subscription 当前未退订/禁用；
 - Delivery 固定的 ChannelConfigVersion 必须精确解析，不能回退 latest；
