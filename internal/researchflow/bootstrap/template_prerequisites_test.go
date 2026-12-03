@@ -11,7 +11,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-func TestnewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
+func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 	validator, err := newParameterSchemaValidator()
 	if err != nil {
 		t.Fatal(err)
