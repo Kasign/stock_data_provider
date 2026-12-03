@@ -266,7 +266,6 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentSubscription(t *testing.T) {
 	}
 }
 
-
 func TestFanoutDispatcherRejectsPlanBoundToDifferentChannelOrTemplate(t *testing.T) {
 	for _, mutate := range []struct {
 		name  string
