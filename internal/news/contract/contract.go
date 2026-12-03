@@ -6,8 +6,7 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
-	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
-)
+	)
 
 // 配置 DTO 与入口别名。
 type (
@@ -115,25 +114,5 @@ type Repository interface {
 	newsapp.EvidenceSnapshotRepository
 	newsapp.NewsPolicyVersionWriter
 	newsapp.ConditionalNewsPolicyVersionWriter
-	newsdiagnostics.StorageProbe
-	newsdiagnostics.ObservationRetentionProbe
 }
 
-// 诊断检查入口别名。
-var (
-	ParserChecks              = newsdiagnostics.ParserChecks
-	ProviderConfigChecks      = newsdiagnostics.ProviderConfigChecks
-	StorageChecks             = newsdiagnostics.StorageChecks
-	ObservationRetentionCheck = newsdiagnostics.ObservationRetentionCheck
-)
-
-type (
-	ObservationRetentionProbe = newsdiagnostics.ObservationRetentionProbe
-	StorageProbe              = newsdiagnostics.StorageProbe
-)
-
-type DiagnosticsRepository interface {
-	StorageProbe
-	ObservationRetentionProbe
-	newsapp.CurrentSourceCollectionPolicyResolver
-}

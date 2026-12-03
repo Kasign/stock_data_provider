@@ -429,10 +429,10 @@ func newDiagnosticsService(
 	shared *serverresources.Resources,
 	registry *servermigration.Registry,
 	newsConfig newscontract.Config,
-	newsRepository newscontract.DiagnosticsRepository,
+	newsRepository newscontract.Repository,
 	marketDataModule *marketdatabootstrap.Module,
 ) (*serverdiagnostics.Service, error) {
-	retentionBacklogCheck := newscontract.ObservationRetentionCheck(newsRepository)
+	retentionBacklogCheck := newsmodulebootstrap.ObservationRetentionCheck(newsRepository)
 	// Retention backlog is an operational signal, not an API process dependency;
 	// it must be visible without taking the whole API process out of readiness.
 	retentionBacklogCheck.Required = false
@@ -444,9 +444,9 @@ func newDiagnosticsService(
 	newsChecks = append(newsChecks, feedChecks...)
 	return serverdiagnostics.NewServiceWithMigration(
 		shared, registry,
-		newscontract.StorageChecks(newsRepository),
-		newscontract.ParserChecks(),
-		newscontract.ProviderConfigChecks(newsConfig),
+		newsmodulebootstrap.StorageChecks(newsRepository),
+		newsmodulebootstrap.ParserChecks(),
+		newsmodulebootstrap.ProviderConfigChecks(newsConfig),
 		newsChecks,
 		marketDataReadinessChecks(marketDataModule),
 	)

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdiagnostics "example.com/stock-analysis-flow/internal/news/diagnostics"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 )
@@ -12,7 +13,7 @@ import (
 // SourceCatalog and its Application registrations remain private to News Bootstrap.
 func FeedSourceDiagnostics(
 	feedSources []newscontract.FeedSource,
-	repository newscontract.DiagnosticsRepository,
+	repository newscontract.Repository,
 ) ([]platformdiagnostics.Check, error) {
 	if len(feedSources) == 0 {
 		return nil, nil
@@ -32,4 +33,29 @@ func FeedSourceDiagnostics(
 		)
 	}
 	return checks, nil
+}
+
+
+// StorageChecks keeps News storage diagnostics behind the News Bootstrap boundary.
+// Unsupported probes fail closed using the same diagnostics as an unavailable probe.
+func StorageChecks(repository newscontract.Repository) []platformdiagnostics.Check {
+	probe, _ := repository.(newsdiagnostics.StorageProbe)
+	return newsdiagnostics.StorageChecks(probe)
+}
+
+// ObservationRetentionCheck exposes the News-owned retention backlog check without
+// exporting its diagnostics probe interface through the cross-module Contract.
+func ObservationRetentionCheck(repository newscontract.Repository) platformdiagnostics.Check {
+	probe, _ := repository.(newsdiagnostics.ObservationRetentionProbe)
+	return newsdiagnostics.ObservationRetentionCheck(probe)
+}
+
+// ParserChecks returns deterministic News parser self-checks.
+func ParserChecks() []platformdiagnostics.Check {
+	return newsdiagnostics.ParserChecks()
+}
+
+// ProviderConfigChecks returns safe News Provider configuration checks.
+func ProviderConfigChecks(config newsconfig.Config) []platformdiagnostics.Check {
+	return newsdiagnostics.ProviderConfigChecks(config)
 }
