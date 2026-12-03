@@ -17,9 +17,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdatacache "example.com/stock-analysis-flow/internal/marketdata/cache"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
-	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -151,14 +149,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	defer httpClient.CloseIdleConnections()
 
 	shared := &serverresources.Resources{DB: db, Redis: redisClient, HTTPClient: httpClient}
-	store, err := marketdatarepository.NewWithBorrowedDB(db)
-	if err != nil {
-		t.Fatalf("create Data borrowed store: %v", err)
-	}
-	cacheAdapter, err := marketdatacache.NewGoRedis(redisClient)
-	if err != nil {
-		t.Fatalf("create Data Redis cache: %v", err)
-	}
 	dataCfg := marketdataconfig.Config{
 		ProviderPriority: []string{"eastmoney"},
 		ProviderSettings: map[string]marketdataconfig.ProviderSettings{
@@ -167,9 +157,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			"eastmoney": {Enabled: true, Quote: true, DailyBars: true, OrderBook: true},
 		},
 	}
-	dataModule, err := marketdatabootstrap.New(dataCfg, marketdatabootstrap.Dependencies{
-		Store: store, Cache: cacheAdapter,
-	})
+	dataModule, err := marketdatabootstrap.NewWithResources(
+		dataCfg, db, redisClient, marketdatabootstrap.Dependencies{},
+	)
 	if err != nil {
 		t.Fatalf("create Data Module: %v", err)
 	}
