@@ -8,7 +8,11 @@ import (
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsbootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
@@ -24,27 +28,62 @@ func (registryTestNewsProvider) Search(context.Context, newsdomain.SearchRequest
 	return nil, nil
 }
 
+type registryTestNewsExecutor struct {
+	adapter *newsstage.SearchCandidatesAdapter
+}
+
+func (e registryTestNewsExecutor) ExecuteStage(
+	ctx context.Context,
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	parameters, err := newsstage.DecodeParameters(request.Parameters)
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	result, err := e.adapter.Execute(ctx, parameters)
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptSucceeded,
+		StageStatus:   stageport.StageSucceeded,
+		ProviderResult: &stageport.ProviderResult{
+			OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
+			Payload: result.Payload, QualitySummary: result.QualitySummary,
+		},
+	}, nil
+}
+
 func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testing.T) {
-	providers := newsapp.StaticProviderSet{Providers: []newsapp.Provider{registryTestNewsProvider{}}}
-	executor, err := newsbootstrap.NewNewsSearchStageExecutor(providers, newsbootstrap.NewSearchCandidatesAdapter)
+	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	declaration := stageport.ModuleCapabilities{
-		ModuleCode: "news",
-		Stages: []stageport.StageCapability{{
-			Registration:       stageport.Registration{StageCode: newsbootstrap.NewsSearchStageCode, Executor: executor},
-			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
-		}},
-		OutputRegistries: []stageport.OutputRegistryDescriptor{
-			newsbootstrap.NewsStageOutputDescriptor(newsbootstrap.NewsSearchStageOutputRegistryVersion, false),
-		},
-		ResourceInventories: []stageport.ResourceInventory{{
-			PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
-			Kind:      stageport.ResourceInventoryProviderCodes,
-			Values:    []string{"empty_provider"},
-		}},
+	capabilities, err := newsbootstrap.NewResearchflowCapabilities(
+		context.Background(), cfg, nil, &newsstorage.MySQLRepository{}, func() string { return "news-test-id" },
+	)
+	if err != nil {
+		t.Fatal(err)
 	}
+	declaration := capabilities.Declaration()
+	if len(declaration.Stages) != 1 ||
+		declaration.Stages[0].Registration.StageCode != newsbootstrap.NewsSearchStageCode ||
+		len(declaration.OutputRegistries) != 1 {
+		t.Fatalf("unconfigured Feed must expose one Search capability and its output contract: %+v", declaration)
+	}
+
+	adapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(
+		newsapp.StaticProviderSet{Providers: []newsapp.Provider{registryTestNewsProvider{}}},
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	declaration.Stages[0].Registration.Executor = registryTestNewsExecutor{adapter: adapter}
+	declaration.ResourceInventories[0].Values = []string{"empty_provider"}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("News public capability declaration is invalid: %v", err)
+	}
+
 	registries, err := buildModuleOutputRegistries(declaration)
 	if err != nil {
 		t.Fatal(err)
@@ -62,10 +101,10 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapted := application.AdaptStagePortExecutor(executor)
+	adapted := application.AdaptStagePortExecutor(declaration.Stages[0].Registration.Executor)
 	result, err := adapted.ExecuteStage(context.Background(), application.StageExecutionRequest{
 		Stage:          domain.Stage{Code: newsbootstrap.NewsSearchStageCode},
-		Parameters:     json.RawMessage(`{"query":"market","limit":10}`),
+		Parameters:     json.RawMessage(\`{"query":"market","limit":10}\`),
 		ResourcePolicy: policy,
 	})
 	if err != nil {

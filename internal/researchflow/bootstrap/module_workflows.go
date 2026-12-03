@@ -22,21 +22,21 @@ type ModuleWorkflowSet struct {
 	resourcePolicies application.ResourcePolicyResolver
 }
 
-type workflowTemplateSummary struct {
+type WorkflowTemplateSummary struct {
 	Ref                   string
 	Version               string
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 }
 
-// templateSummaries returns diagnostic identity metadata without exposing template definitions.
-func (s *ModuleWorkflowSet) templateSummaries() []workflowTemplateSummary {
+// TemplateSummaries returns diagnostic identity metadata without exposing template definitions.
+func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	if s == nil {
 		return nil
 	}
-	summaries := make([]workflowTemplateSummary, 0, len(s.templates))
+	summaries := make([]WorkflowTemplateSummary, 0, len(s.templates))
 	for _, workflowTemplate := range s.templates {
-		summaries = append(summaries, workflowTemplateSummary{
+		summaries = append(summaries, WorkflowTemplateSummary{
 			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
 			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,

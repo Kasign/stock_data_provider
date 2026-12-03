@@ -33,7 +33,7 @@ func testConfig() config.Config {
 func testDependencies() Dependencies {
 	return Dependencies{
 		Cache:  cache.NewDisabled(),
-		Logger: slog.new(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
 
@@ -104,7 +104,7 @@ func TestNewRejectsMissingConfiguredInfrastructure(t *testing.T) {
 
 	cfg = testConfig()
 	cfg.RedisAddr = "127.0.0.1:6379"
-	if _, err := new(cfg, Dependencies{Logger: slog.new(slog.NewTextHandler(io.Discard, nil))}); err == nil {
+	if _, err := new(cfg, Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); err == nil {
 		t.Fatal("new() must reject configured Redis without an injected Cache")
 	}
 }

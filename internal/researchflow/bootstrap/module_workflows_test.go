@@ -138,7 +138,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if len(set.templates) != 7 {
 		t.Fatalf("workflow template count = %d, want 7", len(set.templates))
 	}
-	summaries := set.templateSummaries()
+	summaries := set.TemplateSummaries()
 	if len(summaries) != len(set.templates) {
 		t.Fatalf("workflow template summary count = %d, want %d", len(summaries), len(set.templates))
 	}
