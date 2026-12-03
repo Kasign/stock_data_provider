@@ -7,7 +7,7 @@
     <meta name="description" content="面向 A 股市场观察、个股行情分析与走势跟踪的研究工作台。" />
     <title>行情研究台 · A 股市场与个股研究</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=834b0ab1b4" />
+    <link rel="stylesheet" href="/styles.css?v=afecf4e03b" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
@@ -56,16 +56,16 @@
 
         <section class="view" id="market-view">
           <div class="page-heading">
-            <div><p class="eyebrow">市场总览 / 01</p><h1>市场总览</h1><p class="page-subtitle">从指数与市场广度开始，查看当日情绪、市场成交与资金、热点板块、涨跌停池、人气榜、龙虎榜和交易日历。每个模块独立呈现来源、时间与数据质量。</p></div>
+            <div><p class="eyebrow">市场总览 / 01</p><h1>市场总览</h1><p class="page-subtitle">先看市场状态，再看情绪冷热、热点线索与盘后事件。所有模块独立标注来源、时间与数据质量；新闻与行情严格解耦。</p></div>
             
           </div>
 
-          
+          <div class="market-v4-section-head" id="market-section-pulse"><span class="market-v4-kicker">01 / 市场脉搏</span><div><h2>先看市场处于什么状态</h2><p>核心指数、涨跌分布与两者对照；来源与时间降为脚注，不把排名当作结论。</p></div></div>
 
-          <section class="panel market-overview-panel" id="market-overview-panel" aria-labelledby="market-overview-title">
-            <div class="panel-heading market-overview-heading"><div><h2 id="market-overview-title">A 股市场概况</h2><p>核心指数与市场涨跌分布。数据及质量状态来自行情服务真实回包。</p></div><div class="market-overview-actions"><span class="market-overview-updated" id="market-overview-updated" role="status" aria-live="polite">等待加载</span><button class="button button-secondary" id="refresh-market-overview" type="button">刷新指数与广度 ↻</button></div></div>
+          <section class="panel market-overview-panel market-v4-panel" id="market-overview-panel" aria-labelledby="market-overview-title">
+            <div class="panel-heading market-overview-heading"><div><h2 id="market-overview-title">核心指数与市场广度</h2><p>价格、涨跌幅与涨跌家数来自同一刷新动作；质量状态以服务端回包为准。</p></div><div class="market-overview-actions"><span class="market-overview-updated" id="market-overview-updated" role="status" aria-live="polite">等待加载</span><button class="button button-secondary" id="refresh-market-overview" type="button">刷新指数与广度 ↻</button></div></div>
             <section class="market-overview-index-section" aria-labelledby="market-indices-title"><div class="market-overview-subheading"><h3 id="market-indices-title">核心指数</h3><span id="market-indices-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-index-grid" id="market-index-grid"><p class="market-empty-state">Owner 登录后读取核心指数。</p></div><p class="market-widget-meta" id="market-indices-meta"></p><details class="market-quality-reasons" id="market-indices-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
-            <section class="market-breadth-strip" aria-labelledby="market-breadth-title"><div class="market-overview-subheading"><div><h3 id="market-breadth-title">市场涨跌分布</h3><p>样本来自后端分布桶，不代表已独立核验的全市场证券总数。</p></div><span id="market-breadth-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-breadth-values" id="market-breadth-values"><p class="market-empty-state">等待市场广度数据。</p></div><p class="market-widget-meta" id="market-breadth-meta"></p><details class="market-quality-reasons" id="market-breadth-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
+            <section class="market-breadth-strip" aria-labelledby="market-breadth-title"><div class="market-overview-subheading"><div><h3 id="market-breadth-title">市场涨跌分布</h3><p>样本来自后端分布桶，不代表已独立核验的全市场证券总数。</p></div><span id="market-breadth-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-breadth-values" id="market-breadth-values"><p class="market-empty-state">等待市场广度数据。</p></div><div class="market-v4-insight" id="market-breadth-insight"><strong>指数 ↔ 广度对照</strong><p id="market-breadth-insight-text">等待核心指数与市场广度都返回后再做状态对照。</p><small>仅作状态对照：不推断涨跌原因，也不给出买卖结论。</small></div><p class="market-widget-meta" id="market-breadth-meta"></p><details class="market-quality-reasons" id="market-breadth-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
             
           </section>
 
@@ -74,9 +74,17 @@
           
           
 
+          <div class="market-v4-section-head" id="market-section-sentiment"><span class="market-v4-kicker">02 / 市场情绪</span><div><h2>市场是普涨、分化还是权重独强</h2><p>今日值、历史参照与环比并列；只用可核验分项，不合成主观情绪分。</p></div></div>
+          <section class="market-v4-reference-grid" aria-label="市场情绪历史参照">
+            <article class="market-v4-reference"><small>涨跌比（当前快照）</small><strong id="market-v4-adv-dec-ratio">—</strong><span id="market-v4-adv-dec-note">等待市场广度数据</span></article>
+            <article class="market-v4-reference"><small>较前一交易日</small><strong id="market-v4-sentiment-change">—</strong><span id="market-v4-sentiment-change-note">读取历史快照后计算</span></article>
+            <article class="market-v4-reference"><small>5 日均值（已保存快照）</small><strong id="market-v4-five-day">—</strong><span id="market-v4-five-day-note">读取历史快照后计算</span></article>
+            <article class="market-v4-reference"><small>主力净流入（最新历史）</small><strong id="market-v4-flow-latest">—</strong><span id="market-v4-flow-note">读取资金流历史后显示</span></article>
+          </section>
+
           <div class="market-research-extension-grid">
             <section class="panel market-extension-panel" id="market-sentiment-panel" aria-labelledby="market-sentiment-title">
-              <div class="panel-heading"><div><h2 id="market-sentiment-title">市场情绪</h2><p>先看可核验的涨跌分布与当日交易池数据；暂不生成缺乏依据的综合情绪分。</p></div><span class="availability-pill is-readonly">即时指标</span></div>
+              <div class="panel-heading"><div><h2 id="market-sentiment-title">市场情绪分项</h2><p>当前快照 + 已保存历史参照；暂不生成缺乏依据的综合情绪分。</p></div><span class="availability-pill is-readonly">即时指标</span></div>
               <div class="market-sentiment-metrics">
                 <article class="market-extension-metric"><small>上涨家数</small><strong id="market-sentiment-advancing">—</strong><span>来自市场广度接口</span></article>
                 <article class="market-extension-metric"><small>下跌家数</small><strong id="market-sentiment-declining">—</strong><span>来自市场广度接口</span></article>
@@ -114,39 +122,35 @@
               </section>
             </section>
           </div>
-          <section class="panel existing-api-panel" aria-labelledby="index-tools-title">
-            <div class="panel-heading"><div><h2 id="index-tools-title">指数目录与历史数据</h2><p>接入指数目录、成分权重报告、指数历史日线和交易时段接口；来源与质量以服务端回包为准。</p></div><span class="quality-pill quality-unknown" id="index-tools-quality">未加载</span></div>
-            <div class="existing-api-toolbar">
-              <label class="field">目录类型<select id="index-catalog-tag"><option value="cn_concept">概念</option><option value="industry">行业</option><option value="region">地域</option><option value="tszs">同花顺指数</option><option value="tushare">Tushare 指数</option></select></label>
-              <button class="button button-secondary" id="load-index-catalog" type="button">读取指数目录</button>
-              <label class="field">指数代码<input id="index-tool-symbol" value="000300.SH" maxlength="32" placeholder="例如 000300.SH"></label>
-              <label class="field">数据来源<select id="index-tool-source"><option value="">自动选择</option><option value="hithink">同花顺</option><option value="tushare">Tushare</option></select></label>
-              <label class="field">历史报告日期<input id="index-constituents-date" type="date"></label>
-              <button class="button button-secondary" id="load-index-constituents" type="button">读取成分</button>
-              <label class="field">日线开始<input id="index-daily-start" type="date"></label>
-              <label class="field">日线结束<input id="index-daily-end" type="date"></label>
-              <button class="button button-secondary" id="load-index-daily" type="button">读取指数日线</button>
-              <button class="button button-secondary" id="load-market-session" type="button">刷新交易时段</button>
-            </div>
-            <p class="market-widget-meta" id="index-tools-feedback" role="status" aria-live="polite">尚未请求指数目录或历史数据。</p>
-            <div class="existing-api-results-grid">
-              <section><h3>指数目录</h3><div class="table-scroll"><table><thead><tr><th>代码</th><th>名称</th><th>类型</th></tr></thead><tbody id="index-catalog-body"><tr><td colspan="3" class="table-empty">点击“读取指数目录”。</td></tr></tbody></table></div></section>
-              <section><h3>指数成分</h3><div class="table-scroll"><table><thead><tr><th>股票</th><th>代码</th><th>权重</th></tr></thead><tbody id="index-constituents-body"><tr><td colspan="3" class="table-empty">输入指数代码后读取。</td></tr></tbody></table></div></section>
-              <section><h3>指数历史日线</h3><div class="table-scroll"><table><thead><tr><th>日期</th><th>开盘</th><th>最高</th><th>最低</th><th>收盘</th><th>成交量</th></tr></thead><tbody id="index-daily-body"><tr><td colspan="6" class="table-empty">选择日期范围后读取。</td></tr></tbody></table></div></section>
-            </div>
-            <div class="market-session-summary" id="market-session-summary" role="status" aria-live="polite">交易时段：等待读取。</div>
-          </section>
-
-          <section class="panel market-overview-panel" id="market-lists-panel" aria-labelledby="market-lists-title"><div class="panel-heading market-overview-heading">
+          <div class="market-v4-section-head" id="market-section-radar"><span class="market-v4-kicker">03 / 热点雷达</span><div><h2>谁在领涨，资金和人气在哪里</h2><p>一条维度切换行业 / 概念 / 涨停 / 人气；列表负责广度，右侧展示当前维度第一名。</p></div></div>
+          <section class="panel market-overview-panel market-v4-panel" id="market-lists-panel" aria-labelledby="market-lists-title"><div class="panel-heading market-overview-heading">
             <div><h2 id="market-lists-title">行业、涨跌停与个股人气</h2><p>列表用于描述市场表现；排名与涨跌幅不是投资建议，也不代表全市场完整覆盖。</p></div>
             <div class="market-overview-actions"><span class="market-overview-updated" id="market-data-updated" role="status" aria-live="polite">等待加载</span><button class="button button-secondary" id="refresh-market-data" type="button">刷新市场榜单 ↻</button></div>
-          </div><div class="market-overview-detail-grid">
-              <section class="market-overview-widget" aria-labelledby="market-sectors-title"><div class="market-overview-widget-heading"><div><h3 id="market-sectors-title">行业 / 概念排行</h3><p>按服务端排名展示，不生成前端投资结论。</p></div><span id="market-sector-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control"><label for="market-sector-limit">显示数量</label><select id="market-sector-limit" aria-label="板块排行显示数量"><option value="10" selected>前 10 条</option><option value="20">前 20 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-overview-tabs market-sector-metrics" role="group" aria-label="板块排行维度"><button type="button" data-sector-metric="change" aria-pressed="true">今日涨幅</button><button type="button" data-sector-metric="amount" aria-pressed="false">成交额</button><button type="button" data-sector-metric="five-day" aria-pressed="false">近 5 日涨幅</button><button type="button" data-sector-metric="flow" aria-pressed="false">资金净流入</button></div><div class="market-overview-tabs" role="group" aria-label="板块排行顺序"><button type="button" data-sector-direction="up" aria-pressed="true">从高到低</button><button type="button" data-sector-direction="down" aria-pressed="false">从低到高</button></div><div class="market-overview-tabs" role="group" aria-label="板块排行类别"><button type="button" data-sector-type="industry" aria-pressed="true">行业</button><button type="button" data-sector-type="concept" aria-pressed="false">概念</button></div><div class="table-scroll market-overview-table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="market-sector-metric-heading">今日涨幅</th><th>领涨股</th><th>领涨幅</th></tr></thead><tbody id="market-sector-body"><tr><td colspan="5" class="table-empty">等待板块排行。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-sector-meta"></p><details class="market-quality-reasons" id="market-sector-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
-              <section class="market-overview-widget" aria-labelledby="market-limit-pools-title"><div class="market-overview-widget-heading"><div><h3 id="market-limit-pools-title">涨跌停池</h3><p>未知池状态不会解释为 0 只股票。</p></div><span id="market-pool-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control market-pool-limit-control"><label for="market-pool-limit">显示数量</label><select id="market-pool-limit" aria-label="涨跌停池显示数量"><option value="10">前 10 条</option><option value="20">前 20 条</option><option value="30" selected>前 30 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-sentiment-history-controls market-pool-date-control"><label>交易日期<input type="date" id="market-pool-date" aria-label="涨跌停池交易日期"></label></div><div class="market-overview-tabs" role="group" aria-label="涨跌停池类别"><button type="button" data-pool-type="up" aria-pressed="true">涨停</button><button type="button" data-pool-type="down" aria-pressed="false">跌停</button><button type="button" data-pool-type="broken" aria-pressed="false">炸板</button></div><div class="table-scroll market-overview-table-scroll"><table><thead><tr><th>股票</th><th>涨跌幅</th><th>连板</th><th>首封 / 末封</th><th>行业</th></tr></thead><tbody id="market-pool-body"><tr><td colspan="5" class="table-empty">等待涨跌停池。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-pool-meta"></p><details class="market-quality-reasons" id="market-pool-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
-              <section class="market-overview-widget market-hot-stocks-widget" aria-labelledby="market-hot-stocks-title"><div class="market-overview-widget-heading"><div><h3 id="market-hot-stocks-title">个股人气与飙升榜</h3><p>按 Provider 排名展示；采集时间不等于上游行情快照时间，排名本身不构成投资建议。</p></div><span id="market-hot-stocks-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control market-hot-stocks-limit-control"><label for="market-hot-stocks-limit">显示数量</label><select id="market-hot-stocks-limit" aria-label="人气榜显示数量"><option value="10">前 10 条</option><option value="20" selected>前 20 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-overview-tabs" role="group" aria-label="个股人气排行类别"><button type="button" data-hot-type="popular" aria-pressed="true">人气榜</button><button type="button" data-hot-type="surge" aria-pressed="false">飙升榜</button></div><div class="table-scroll market-overview-table-scroll market-hot-stocks-table"><table><thead><tr><th>排名</th><th>股票</th><th>最新价 / 涨跌额</th><th>涨跌幅</th><th>源端排名变化</th></tr></thead><tbody id="market-hot-stocks-body"><tr><td colspan="5" class="table-empty">等待个股人气榜。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-hot-stocks-meta"></p><details class="market-quality-reasons" id="market-hot-stocks-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
-            </div></section>
-                    
-          <section class="panel market-activity-panel" id="market-activity-panel" aria-labelledby="market-activity-title">
+          </div>
+          <div class="market-v4-radar-toolbar" role="group" aria-label="热点维度"><button type="button" data-radar-dimension="sector" aria-pressed="true">板块表现</button><button type="button" data-radar-dimension="flow" aria-pressed="false">行业资金</button><button type="button" data-radar-dimension="pool" aria-pressed="false">涨停池</button><button type="button" data-radar-dimension="hot" aria-pressed="false">个股人气</button></div>
+          <div class="market-v4-radar-body"><div class="market-v4-radar-list"><div class="market-overview-detail-grid">
+              <section class="market-overview-widget" data-radar-panel="sector" aria-labelledby="market-sectors-title"><div class="market-overview-widget-heading"><div><h3 id="market-sectors-title">行业 / 概念排行</h3><p>按服务端排名展示，不生成前端投资结论。</p></div><span id="market-sector-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control"><label for="market-sector-limit">显示数量</label><select id="market-sector-limit" aria-label="板块排行显示数量"><option value="10" selected>前 10 条</option><option value="20">前 20 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-overview-tabs market-sector-metrics" role="group" aria-label="板块排行维度"><button type="button" data-sector-metric="change" aria-pressed="true">今日涨幅</button><button type="button" data-sector-metric="amount" aria-pressed="false">成交额</button><button type="button" data-sector-metric="five-day" aria-pressed="false">近 5 日涨幅</button><button type="button" data-sector-metric="flow" aria-pressed="false">资金净流入</button></div><div class="market-overview-tabs" role="group" aria-label="板块排行顺序"><button type="button" data-sector-direction="up" aria-pressed="true">从高到低</button><button type="button" data-sector-direction="down" aria-pressed="false">从低到高</button></div><div class="market-overview-tabs" role="group" aria-label="板块排行类别"><button type="button" data-sector-type="industry" aria-pressed="true">行业</button><button type="button" data-sector-type="concept" aria-pressed="false">概念</button></div><div class="table-scroll market-overview-table-scroll"><table><thead><tr><th>排名</th><th>板块</th><th id="market-sector-metric-heading">今日涨幅</th><th>领涨股</th><th>领涨幅</th></tr></thead><tbody id="market-sector-body"><tr><td colspan="5" class="table-empty">等待板块排行。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-sector-meta"></p><details class="market-quality-reasons" id="market-sector-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
+              <section class="market-overview-widget" data-radar-panel="pool" aria-labelledby="market-limit-pools-title" hidden><div class="market-overview-widget-heading"><div><h3 id="market-limit-pools-title">涨跌停池</h3><p>未知池状态不会解释为 0 只股票。</p></div><span id="market-pool-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control market-pool-limit-control"><label for="market-pool-limit">显示数量</label><select id="market-pool-limit" aria-label="涨跌停池显示数量"><option value="10">前 10 条</option><option value="20">前 20 条</option><option value="30" selected>前 30 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-sentiment-history-controls market-pool-date-control"><label>交易日期<input type="date" id="market-pool-date" aria-label="涨跌停池交易日期"></label></div><div class="market-overview-tabs" role="group" aria-label="涨跌停池类别"><button type="button" data-pool-type="up" aria-pressed="true">涨停</button><button type="button" data-pool-type="down" aria-pressed="false">跌停</button><button type="button" data-pool-type="broken" aria-pressed="false">炸板</button></div><div class="table-scroll market-overview-table-scroll"><table><thead><tr><th>股票</th><th>涨跌幅</th><th>连板</th><th>首封 / 末封</th><th>行业</th></tr></thead><tbody id="market-pool-body"><tr><td colspan="5" class="table-empty">等待涨跌停池。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-pool-meta"></p><details class="market-quality-reasons" id="market-pool-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
+              <section class="market-overview-widget market-hot-stocks-widget" data-radar-panel="hot" aria-labelledby="market-hot-stocks-title" hidden><div class="market-overview-widget-heading"><div><h3 id="market-hot-stocks-title">个股人气与飙升榜</h3><p>按 Provider 排名展示；采集时间不等于上游行情快照时间，排名本身不构成投资建议。</p></div><span id="market-hot-stocks-status" class="availability-pill is-readonly">等待读取</span></div><div class="market-sector-limit-control market-hot-stocks-limit-control"><label for="market-hot-stocks-limit">显示数量</label><select id="market-hot-stocks-limit" aria-label="人气榜显示数量"><option value="10">前 10 条</option><option value="20" selected>前 20 条</option><option value="50">前 50 条</option><option value="100">前 100 条</option></select></div><div class="market-overview-tabs" role="group" aria-label="个股人气排行类别"><button type="button" data-hot-type="popular" aria-pressed="true">人气榜</button><button type="button" data-hot-type="surge" aria-pressed="false">飙升榜</button></div><div class="table-scroll market-overview-table-scroll market-hot-stocks-table"><table><thead><tr><th>排名</th><th>股票</th><th>最新价 / 涨跌额</th><th>涨跌幅</th><th>源端排名变化</th></tr></thead><tbody id="market-hot-stocks-body"><tr><td colspan="5" class="table-empty">等待个股人气榜。</td></tr></tbody></table></div><p class="market-widget-meta" id="market-hot-stocks-meta"></p><details class="market-quality-reasons" id="market-hot-stocks-reasons" hidden><summary>数据质量说明</summary><ul></ul></details></section>
+            </div></div>
+            <aside class="market-v4-focus" aria-label="当前维度聚焦">
+              <span class="market-v4-kicker" id="market-radar-focus-label">当前维度聚焦</span>
+              <h3 id="market-radar-focus-title">等待榜单读取</h3>
+              <p class="market-v4-focus-code" id="market-radar-focus-code">排名与涨跌幅来自服务端回包</p>
+              <strong class="market-v4-focus-value" id="market-radar-focus-value">—</strong>
+              <dl><dt>辅助字段</dt><dd id="market-radar-focus-detail">—</dd><dt>源端时间</dt><dd id="market-radar-focus-time">—</dd></dl>
+              <p class="market-v4-focus-note">只展示当前维度第一名，不代表投资建议。</p>
+            </aside></div></section>
+
+          <div class="market-v4-section-head" id="market-section-news"><span class="market-v4-kicker">04 / 新闻线索</span><div><h2>有哪些事件值得继续核验</h2><p>新闻只提供事件线索；关联标的是主题关联，不把涨跌直接归因于单条新闻。</p></div></div>
+          <section class="panel market-v4-panel market-news-panel" id="market-news-panel" aria-labelledby="market-news-title">
+            <div class="panel-heading"><div><h2 id="market-news-title">热点新闻与事件</h2><p>按主题与关联标的组织；不推断新闻真实性、来源授权或事件归并。</p></div><span class="availability-pill is-unavailable">News 查询接口待接入</span></div>
+            <div class="market-news-causal"><strong>因果解耦</strong><span>新闻只是事件线索；是否影响价格需要结合板块响应、成交变化与后续持续性验证。服务端路由未注册时不发起请求、不生成模拟资讯。</span></div>
+            <div class="market-news-empty"><strong>暂无可展示新闻</strong><p>接入后按标题、来源、发布时间、主题关联标的与原文链接展示；缺失来源或授权状态会明确标注，不用示例新闻填充。</p></div>
+          </section>
+
+          <div class="market-v4-section-head" id="market-section-after-hours"><span class="market-v4-kicker">05 / 盘后与日历</span><div><h2>盘后事实与交易日历</h2><p>龙虎榜可能延迟发布；交易日逐日读取，不按星期推算。</p></div></div>
+          <section class="panel market-activity-panel market-v4-panel" id="market-activity-panel" aria-labelledby="market-activity-title">
             <div class="panel-heading"><div><h2 id="market-activity-title">市场活动与交易日历</h2><p>使用后端龙虎榜与显式交易日历。龙虎榜盘后数据可能延迟发布；交易日不通过星期规则推算。</p></div><span class="soft-badge">真实数据接口</span></div>
             <div class="market-activity-grid">
               <section class="market-activity-widget" aria-labelledby="dragon-tiger-title">
@@ -169,7 +173,31 @@
               </section>
             </div>
           </section>
-<section class="panel market-extension-panel market-global-panel" id="global-market-panel" aria-labelledby="global-market-title">
+          <details class="market-v4-tools" id="market-tools-panel"><summary><b>数据工具</b> · 指数目录 / 成分权重 / 历史日线 / 交易时段（默认收起）</summary>
+          <section class="panel existing-api-panel" aria-labelledby="index-tools-title">
+            <div class="panel-heading"><div><h2 id="index-tools-title">指数目录与历史数据</h2><p>接入指数目录、成分权重报告、指数历史日线和交易时段接口；来源与质量以服务端回包为准。</p></div><span class="quality-pill quality-unknown" id="index-tools-quality">未加载</span></div>
+            <div class="existing-api-toolbar">
+              <label class="field">目录类型<select id="index-catalog-tag"><option value="cn_concept">概念</option><option value="industry">行业</option><option value="region">地域</option><option value="tszs">同花顺指数</option><option value="tushare">Tushare 指数</option></select></label>
+              <button class="button button-secondary" id="load-index-catalog" type="button">读取指数目录</button>
+              <label class="field">指数代码<input id="index-tool-symbol" value="000300.SH" maxlength="32" placeholder="例如 000300.SH"></label>
+              <label class="field">数据来源<select id="index-tool-source"><option value="">自动选择</option><option value="hithink">同花顺</option><option value="tushare">Tushare</option></select></label>
+              <label class="field">历史报告日期<input id="index-constituents-date" type="date"></label>
+              <button class="button button-secondary" id="load-index-constituents" type="button">读取成分</button>
+              <label class="field">日线开始<input id="index-daily-start" type="date"></label>
+              <label class="field">日线结束<input id="index-daily-end" type="date"></label>
+              <button class="button button-secondary" id="load-index-daily" type="button">读取指数日线</button>
+              <button class="button button-secondary" id="load-market-session" type="button">刷新交易时段</button>
+            </div>
+            <p class="market-widget-meta" id="index-tools-feedback" role="status" aria-live="polite">尚未请求指数目录或历史数据。</p>
+            <div class="existing-api-results-grid">
+              <section><h3>指数目录</h3><div class="table-scroll"><table><thead><tr><th>代码</th><th>名称</th><th>类型</th></tr></thead><tbody id="index-catalog-body"><tr><td colspan="3" class="table-empty">点击“读取指数目录”。</td></tr></tbody></table></div></section>
+              <section><h3>指数成分</h3><div class="table-scroll"><table><thead><tr><th>股票</th><th>代码</th><th>权重</th></tr></thead><tbody id="index-constituents-body"><tr><td colspan="3" class="table-empty">输入指数代码后读取。</td></tr></tbody></table></div></section>
+              <section><h3>指数历史日线</h3><div class="table-scroll"><table><thead><tr><th>日期</th><th>开盘</th><th>最高</th><th>最低</th><th>收盘</th><th>成交量</th></tr></thead><tbody id="index-daily-body"><tr><td colspan="6" class="table-empty">选择日期范围后读取。</td></tr></tbody></table></div></section>
+            </div>
+            <div class="market-session-summary" id="market-session-summary" role="status" aria-live="polite">交易时段：等待读取。</div>
+          </section></details>
+
+<section class="panel market-extension-panel market-global-panel market-v4-global-strip" id="global-market-panel" aria-labelledby="global-market-title">
             <div class="panel-heading"><div><h2 id="global-market-title">全球市场联动</h2><p>用于观察主要海外指数及宏观资产的关联表现；国内 A 股核心行情优先。</p></div><span class="availability-pill is-unavailable">数据源待确认</span></div>
             <div class="market-global-grid">
               <article class="market-global-placeholder"><strong>亚太市场</strong><span>恒生、日经等指数 · 接口待接入</span></article>

@@ -2368,6 +2368,51 @@ test("导入偏好规范化由 preferences 领域模块负责，不留在 app �
   assert.doesNotMatch(appSource, /function normalizeImportedPreferences\(/);
 });
 
+test("市场总览 V4.2 按批准的五个模块顺序排布并保留新闻待接入态", () => {
+  const sectionIds = ["market-section-pulse", "market-section-sentiment", "market-section-radar", "market-section-news", "market-section-after-hours"];
+  const positions = sectionIds.map(id => html.indexOf(`id="${id}"`));
+  assert.ok(positions.every(position => position >= 0), "五个 V4.2 分区都必须出现在页面内");
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "分区顺序必须为脉搏→情绪→雷达→新闻→盘后");
+
+  assert.match(html, /id="market-breadth-insight-text"/);
+  assert.match(html, /id="market-v4-adv-dec-ratio"/);
+  assert.match(html, /id="market-v4-sentiment-change"/);
+  assert.match(html, /id="market-v4-five-day"/);
+  assert.match(html, /id="market-v4-flow-latest"/);
+  assert.match(html, /data-radar-dimension="sector"/);
+  assert.match(html, /data-radar-dimension="flow"/);
+  assert.match(html, /data-radar-dimension="pool"/);
+  assert.match(html, /data-radar-dimension="hot"/);
+  assert.match(html, /id="market-radar-focus-title"/);
+  assert.match(html, /id="market-news-panel"/);
+  assert.match(html, /News 查询接口待接入/);
+  assert.match(html, /因果解耦/);
+  assert.match(html, /不生成模拟资讯/);
+  assert.match(html, /<details class="market-v4-tools"/);
+  assert.ok(html.indexOf('class="market-v4-tools"') > positions[4], "数据工具必须折叠在盘后与日历之后");
+  assert.match(html, /market-v4-global-strip/);
+});
+
+test("市场总览 V4.2 样式与状态逻辑覆盖对照、环比和雷达切换", () => {
+  for (const selector of [
+    ".market-v4-section-head", ".market-v4-insight", ".market-v4-reference-grid",
+    ".market-v4-radar-toolbar", ".market-v4-radar-body", ".market-v4-focus",
+    ".market-news-causal", ".market-v4-tools", ".market-v4-global-strip"
+  ]) assert.ok(stylesheet.includes(selector), `${selector} 必须存在于样式表`);
+
+  assert.match(marketOverview, /export function describeBreadthIndexInsight\(indicesData,breadthData\)/);
+  assert.match(marketOverview, /export function summarizeSentimentReference\(items\)/);
+  assert.match(marketOverview, /export function summarizeFlowReference\(items\)/);
+  assert.match(marketOverview, /latestIndicesData=data;renderBreadthInsight\(\)/);
+  assert.match(marketOverview, /latestBreadthData=data;renderBreadthInsight\(\)/);
+  assert.match(marketOverview, /renderSentimentReference\(items\)/);
+  assert.match(marketOverview, /renderFlowReference\(items\)/);
+  assert.match(marketOverview, /function setRadarDimension\(next,reload=true\)/);
+  assert.match(marketOverview, /document\.querySelectorAll\("\[data-radar-dimension\]"\)/);
+  assert.match(marketOverview, /panel\.hidden=panel\.dataset\.radarPanel!==activePanel/);
+  assert.match(marketOverview, /setRadarFocus\(\{label:"行业资金 · 接口待接入"/);
+});
+
 
 test("偏好控件同步由独立 DOM adapter 管理，持久化仍留在 app 协调层", async () => {
   const preferencesView = await readFile(new URL("../src/settings-preferences-view.js", import.meta.url), "utf8");
