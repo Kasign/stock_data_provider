@@ -7,7 +7,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 func TestOwnerSessionResearchflowIdentityAcceptsOnlyOwnerSession(t *testing.T) {
@@ -30,7 +30,7 @@ func TestOwnerSessionResearchflowIdentityAcceptsOnlyOwnerSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := identity.AuthenticatedCallerRef(ownerBearer); !errors.Is(err, researchflowapp.ErrUnauthenticated) {
+	if _, err := identity.AuthenticatedCallerRef(ownerBearer); !errors.Is(err, researchflowbootstrap.ErrUnauthenticated) {
 		t.Fatalf("Owner Bearer must not be treated as Owner Session: %v", err)
 	}
 
@@ -41,10 +41,10 @@ func TestOwnerSessionResearchflowIdentityAcceptsOnlyOwnerSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := identity.AuthenticatedCallerRef(serviceBearer); !errors.Is(err, researchflowapp.ErrUnauthenticated) {
+	if _, err := identity.AuthenticatedCallerRef(serviceBearer); !errors.Is(err, researchflowbootstrap.ErrUnauthenticated) {
 		t.Fatalf("service Bearer must not be treated as Owner Session: %v", err)
 	}
-	if _, err := identity.AuthenticatedCallerRef(context.Background()); !errors.Is(err, researchflowapp.ErrUnauthenticated) {
+	if _, err := identity.AuthenticatedCallerRef(context.Background()); !errors.Is(err, researchflowbootstrap.ErrUnauthenticated) {
 		t.Fatalf("missing Principal must be rejected: %v", err)
 	}
 }
