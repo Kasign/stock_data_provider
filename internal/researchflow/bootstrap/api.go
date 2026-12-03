@@ -11,8 +11,35 @@ type (
 	CreateRunCommand = application.CreateRunCommand
 	CreateRunResult  = application.CreateRunResult
 	CancelRunResult  = application.CancelRunResult
-	RunReadModel     = application.RunReadModel
-	StageSnapshot    = application.StageSnapshot
+	RunReadModel          = application.RunReadModel
+	RunSnapshot           = application.RunSnapshot
+	StageSnapshot         = application.StageSnapshot
+	ResultSummarySnapshot = application.ResultSummarySnapshot
+)
+
+
+// Run/Stage status values are part of the stable Bootstrap read contract.
+const (
+	RunStatusCreated    = application.RunStatusCreated
+	RunStatusQueued     = application.RunStatusQueued
+	RunStatusRunning    = application.RunStatusRunning
+	RunStatusCancelling = application.RunStatusCancelling
+	RunStatusSucceeded  = application.RunStatusSucceeded
+	RunStatusPartial    = application.RunStatusPartial
+	RunStatusFailed     = application.RunStatusFailed
+	RunStatusCancelled  = application.RunStatusCancelled
+
+	StageStatusPending   = application.StageStatusPending
+	StageStatusReady     = application.StageStatusReady
+	StageStatusRunning   = application.StageStatusRunning
+	StageStatusRetryWait = application.StageStatusRetryWait
+	StageStatusSucceeded = application.StageStatusSucceeded
+	StageStatusDegraded  = application.StageStatusDegraded
+	StageStatusSkipped   = application.StageStatusSkipped
+	StageStatusFailed    = application.StageStatusFailed
+	StageStatusTimedOut  = application.StageStatusTimedOut
+	StageStatusCancelled = application.StageStatusCancelled
+	StageStatusBlocked   = application.StageStatusBlocked
 )
 
 // 错误哨兵别名（值与内部包完全相同，errors.Is 可跨别名判断）。
