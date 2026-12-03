@@ -14,6 +14,7 @@ import (
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
@@ -330,7 +331,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealTrendStageEnvelope(t *testi
 			Stage:          researchflowdomain.Stage{Code: quantstage.TrendStageCode},
 			Parameters:     validQuantTrendStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(t),
+			ResourcePolicy: validQuantFactorStagePolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
@@ -408,7 +409,7 @@ func TestQuantResearchflowContractRegistryAcceptsRealFactorStageEnvelope(t *test
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(t),
+			ResourcePolicy: validQuantFactorStagePolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
@@ -488,7 +489,7 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
 			Parameters:     validQuantFactorStageParameters(),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
-			ResourcePolicy: validQuantFactorStagePolicy(t),
+			ResourcePolicy: validQuantFactorStagePolicy(),
 		},
 	)
 	if err != nil || result.ProviderResult == nil {
