@@ -10,8 +10,8 @@ import (
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
