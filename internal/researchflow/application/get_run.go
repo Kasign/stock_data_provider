@@ -9,7 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
-// ErrRunNotFound is returned when the requested Run does not exist.
+// ErrRunNotFound 表示请求的 Researchflow Run 不存在。
 var ErrRunNotFound = errors.New("Researchflow Run not found")
 
 // RunReader is the read-side port for retrieving the persisted execution aggregate.

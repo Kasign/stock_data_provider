@@ -1510,3 +1510,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 当前结论：Stage Adapter/Executor 的生产所有权已在 News/Quant Bootstrap；必要 Snapshot Creator Port 保留；Feed/Output/Adapter 公开 alias 是否多余仍待全仓消费者证据，AUDIT-003/007 不关闭。
 - 本轮还观察到 Server 的 Quant Data bridge 直接引用 `marketdata/app` DTO（例如 DailyBarsQuery 与若干 Snapshot 类型），该点归入后续 AUDIT-006 Server 依赖方向审查，不在本项擅自改写。
 - 未运行 Go test/Vet/Race/CI；Integration CI 门禁继续暂缓。
+
+
+### 2026-12-03 AUDIT-006：Server 跨模块类型与错误边界整改（基线 e5b6221f530d60b75acaf82f4f72e0ce1c2c7e9f）
+
+- Data→Quant 快照桥接不再由 Server 直接引用 `marketdata/app` DTO：Data Contract 增加 DailyBars Query、AdjustmentBasis、Snapshot DTO 与 AdjustmentNone 稳定别名；Data Bootstrap 的 Snapshot 入口改用 Contract 类型；Server 四类 Quant Data Adapter 统一依赖 `marketdata/contract`。
+- Researchflow→Quant 结果读取不再由 Server 直接引用 `quant/result`：Quant Contract 增加 ResultEnvelope 与 ErrUnsupportedPayload 稳定契约；Server Composition、HTTP、结果读取与 Worker 结果适配改用 `quant/contract`。
+- Server HTTP 不再直接识别 `database/sql.ErrNoRows`：Researchflow Application 定义 `ErrRunNotFound`，Storage 在读取 Run 的 SQL no-row 时映射为模块错误，Bootstrap 暴露稳定别名，Server HTTP 只映射该模块错误。
+- 新增 Application 单测验证 GetRun 保留 ErrRunNotFound 错误身份。当前相关代码提交：`1d414b632343b6f7154b24bdbeeab50c750c4a2d`、`d2b3a4be53a31a79ea86d2aae2c559d402e31cd1`、`e5b6221f530d60b75acaf82f4f72e0ce1c2c7e9f`。
+- 仍需继续复核：Data Bootstrap 的 `Module.Application()` 是否存在跨模块消费者、其他 Server HTTP/Policy 入口是否直接引用模块 Application/Storage 错误、Quant ResultEnvelope 是否还需进一步缩窄投影。当前仅完成已定位路径的整改，不代表 Server 全部边界审计完成。
+- 未运行 Go test/Vet/Race/CI；代码提交不代表验证通过。Integration CI 门禁继续暂缓。

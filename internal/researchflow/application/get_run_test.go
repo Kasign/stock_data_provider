@@ -169,7 +169,6 @@ func TestGetRunPropagatesStorageError(t *testing.T) {
 	}
 }
 
-
 func TestGetRunPreservesRunNotFoundContractError(t *testing.T) {
 	service := newGetRunService(t, &runReaderStub{err: ErrRunNotFound}, &getRunAuthorizerStub{})
 	_, err := service.GetRun(context.Background(), "run-missing")
