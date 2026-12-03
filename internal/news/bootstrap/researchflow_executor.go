@@ -29,7 +29,7 @@ type newsSearchStageExecutor struct {
 	factory   SearchCandidatesAdapterFactory
 }
 
-func NewNewsSearchStageExecutor(
+func newNewsSearchStageExecutor(
 	providers newsapp.ProviderSet,
 	factory SearchCandidatesAdapterFactory,
 ) (stageport.Executor, error) {
@@ -295,7 +295,7 @@ func failedNewsFeedStageWithOutput(reasonCode string, output *stageport.Provider
 
 // newsStageOutputDescriptor 声明 News Stage 的公开输出契约。
 // Researchflow 侧用 application.BuildStageOutputRegistry 构造内部 Registry。
-func NewsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
+func newsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
 	entries := []stageport.OutputEntry{{
 		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
 		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,

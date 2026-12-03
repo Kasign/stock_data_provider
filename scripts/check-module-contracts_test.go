@@ -81,6 +81,21 @@ func TestParseInternalPackagesSeparatesExternalTestPackage(t *testing.T) {
 	}
 }
 
+
+func TestExportedBootstrapFunctionScannerIgnoresTestFunctions(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/researchflow/bootstrap/api.go", "package bootstrap\n")
+	writeFixture(t, root, "internal/researchflow/bootstrap/api_integration_test.go",
+		"package bootstrap\nfunc TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testing.T) {}\n")
+	issues, err := findExportedBootstrapFunctionLeaks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("test function was reported as exported API: %v", issues)
+	}
+}
+
 func TestDuplicateBusinessSchemaOwnerAndContentDrift(t *testing.T) {
 	root := t.TempDir()
 	schema := "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:test:news-event:1.0.0\",\"type\":\"object\"}"

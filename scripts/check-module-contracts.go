@@ -164,6 +164,9 @@ func parseInternalPackages(root string) ([]*goPackage, error) {
 func exportedTopLevelFunctions(pkg *goPackage) []string {
 	seen := make(map[string]struct{})
 	for _, source := range pkg.files {
+		if strings.HasSuffix(source.path, "_test.go") {
+			continue
+		}
 		for _, declaration := range source.file.Decls {
 			fn, ok := declaration.(*ast.FuncDecl)
 			if !ok || fn.Recv != nil || !ast.IsExported(fn.Name.Name) {
