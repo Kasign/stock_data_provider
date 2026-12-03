@@ -637,7 +637,10 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   assert.match(watchlistModule, /WATCHLIST_KEY/);
   assert.doesNotMatch(watchlistModule, /apiKey|runResult|report\s*:/i, "watchlist persistence must not include secrets or report payloads");
   assert.match(stylesheet, /\.watchlist-item\s*\{/);
-  assert.match(stylesheet, /@media \(max-width: 800px\)[\s\S]*?\.watchlist-list \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(stylesheet, /\.watchlist-list \{[^}]*flex-direction:\s*column/, "自选列表必须是纵向列表");
+  assert.doesNotMatch(stylesheet, /\.watchlist-list \{[^}]*grid-template-columns:\s*repeat\(2,/, "自选列表不得恢复两列网格");
+  assert.match(watchlistItemView, /watchlist-quote-metrics/, "股票横条必须渲染多项行情指标");
+  assert.match(watchlistTrackingViewModel, /quote: \{[^}]*metrics: quoteMetrics/, "行情字段必须输出结构化指标");
 });
 
 

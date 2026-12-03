@@ -40,7 +40,27 @@ export function buildWatchlistItemNode({
   aliasLabel.append(aliasCaption, aliasInput);
   main.append(symbol, aliasLabel);
 
+  const detail = document.createElement("div");
+  detail.className = "watchlist-item-detail";
   if (trackingFields.length) {
+    const metricsField = trackingFields.find((field) => Array.isArray(field.metrics) && field.metrics.length);
+    if (metricsField) {
+      const metrics = document.createElement("div");
+      metrics.className = "watchlist-quote-metrics";
+      metricsField.metrics.forEach((metric) => {
+        const cell = document.createElement("div");
+        cell.className = "watchlist-metric";
+        const label = document.createElement("span");
+        label.className = "watchlist-metric-label";
+        label.textContent = metric.label;
+        const value = document.createElement("strong");
+        value.className = "watchlist-metric-value" + (metric.className ? " " + metric.className : "");
+        value.textContent = metric.value == null ? "—" : String(metric.value);
+        cell.append(label, value);
+        metrics.append(cell);
+      });
+      detail.append(metrics);
+    }
     const tracking = document.createElement("div");
     tracking.className = "watchlist-tracking-summary";
     trackingFields.forEach((field) => {
@@ -50,7 +70,7 @@ export function buildWatchlistItemNode({
       line.textContent = field.text == null ? "" : String(field.text);
       tracking.append(line);
     });
-    main.append(tracking);
+    detail.append(tracking);
   }
 
   const actions = document.createElement("div");
@@ -81,6 +101,6 @@ export function buildWatchlistItemNode({
   groupSelect.value = selectedGroup;
   actions.append(groupSelect);
 
-  row.append(main, actions);
+  row.append(main, detail, actions);
   return row;
 }

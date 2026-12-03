@@ -419,6 +419,8 @@ function renderWatchlist(records, storageReadable, storageValid) {
         formatDateTime,
         formatPrice,
         formatPercent,
+        formatCompact,
+        finiteNumberOrNull,
         qualityLabel,
         taskStatusLabel,
         runStatusLabel
