@@ -317,6 +317,9 @@ func orderedEvidenceTimes(from, to *time.Time) bool {
 	return from == nil || to == nil || !from.After(*to)
 }
 
+// HasControlCharacter reports whether a string contains a Unicode control character.
+func HasControlCharacter(value string) bool { return hasEvidenceControl(value) }
+
 func hasEvidenceControl(value string) bool {
 	return strings.IndexFunc(value, unicode.IsControl) >= 0
 }
