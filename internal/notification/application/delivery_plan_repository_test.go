@@ -72,8 +72,7 @@ func validPlanForRepository() domain.DeliveryPlan {
 		ChannelRef: "channel-1", ChannelConfigVersion: 3,
 		TemplateID: "template-1", TemplateVersion: 4,
 		PayloadFingerprint: strings.Repeat("a", 64),
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v2"},
-		},
+		DeliveryID:
 		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 }
