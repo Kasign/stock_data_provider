@@ -42,7 +42,6 @@ func TestExportedBootstrapFunctionRequiresExternalPackageConsumer(t *testing.T) 
 	}
 }
 
-
 func TestExportedBootstrapFunctionAcceptsIntegrationTestConsumer(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "internal/news/bootstrap/api.go", "package bootstrap\nfunc BuildIntegrationCapability() {}\n")
@@ -69,7 +68,6 @@ func TestExportedBootstrapFunctionAcceptsIntegrationTestConsumer(t *testing.T) {
 	}
 }
 
-
 func TestParseInternalPackagesSeparatesExternalTestPackage(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "internal/platform/diagnostics/diagnostics.go", "package diagnostics\n")
@@ -82,7 +80,6 @@ func TestParseInternalPackagesSeparatesExternalTestPackage(t *testing.T) {
 		t.Fatalf("parsed packages = %d, want source and external integration test packages", len(packages))
 	}
 }
-
 
 func TestExportedBootstrapFunctionScannerIgnoresTestFunctions(t *testing.T) {
 	root := t.TempDir()
