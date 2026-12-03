@@ -42,7 +42,7 @@ func NewFeedSourceCatalog(
 	return catalog, registrations, nil
 }
 
-func NewFeedStage(
+func newFeedStage(
 	ctx context.Context,
 	cfg newsconfig.Config,
 	client *platformhttpclient.Client,

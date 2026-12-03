@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestEvidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testing.T) {
-	entries := EvidenceAssociationOutputEntries()
+func TestevidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testing.T) {
+	entries := evidenceAssociationOutputEntries()
 	if len(entries) != 1 {
 		t.Fatalf("Evidence association output entries = %d, want 1", len(entries))
 	}
@@ -19,26 +19,26 @@ func TestEvidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testi
 	}
 }
 
-func TestExtractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
+func TestextractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
 	raw := json.RawMessage(`{"sources":[
 		{"source_id":"a","status":"success","news_ids":["news:0001","news:0002"]},
 		{"source_id":"b","status":"failed","news_ids":["news:0003"]},
 		{"source_id":"c","status":"empty","news_ids":[]}
 	]}`)
-	ids, err := ExtractEvidenceIDs(NewsFeedStageCode, raw)
+	ids, err := extractEvidenceIDs(NewsFeedStageCode, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"news:0001", "news:0002"}; !reflect.DeepEqual(ids, want) {
-		t.Fatalf("ExtractEvidenceIDs() = %v, want %v", ids, want)
+		t.Fatalf("extractEvidenceIDs() = %v, want %v", ids, want)
 	}
 }
 
-func TestExtractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing.T) {
-	if _, err := ExtractEvidenceIDs(NewsSearchStageCode, json.RawMessage(`{"sources":[]}`)); err == nil {
+func TestextractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing.T) {
+	if _, err := extractEvidenceIDs(NewsSearchStageCode, json.RawMessage(`{"sources":[]}`)); err == nil {
 		t.Fatal("News Search was accepted as an Evidence-bearing Stage")
 	}
-	if _, err := ExtractEvidenceIDs(NewsFeedStageCode, json.RawMessage(`{`)); err == nil {
+	if _, err := extractEvidenceIDs(NewsFeedStageCode, json.RawMessage(`{`)); err == nil {
 		t.Fatal("malformed Feed payload was accepted")
 	}
 }

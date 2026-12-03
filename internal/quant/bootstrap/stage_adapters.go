@@ -10,9 +10,9 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/stage"
 )
 
-// NewSMA20StageAdapter assembles the Quant-owned SMA Application service and Stage adapter.
+// newSMA20StageAdapter assembles the Quant-owned SMA Application service and Stage adapter.
 // Data snapshot creation and authorized reading remain Root-provided Data adapters.
-func NewSMA20StageAdapter(
+func newSMA20StageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository ResultRepository,
@@ -32,8 +32,8 @@ func NewSMA20StageAdapter(
 	return stage.NewSMA20Adapter(snapshots, service)
 }
 
-// NewFactorStageAdapter assembles the Quant-owned Factor Application service and Stage adapter.
-func NewFactorStageAdapter(
+// newFactorStageAdapter assembles the Quant-owned Factor Application service and Stage adapter.
+func newFactorStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository ResultRepository,
@@ -53,8 +53,8 @@ func NewFactorStageAdapter(
 	return stage.NewFactorAdapter(snapshots, service)
 }
 
-// NewTrendStageAdapter assembles the Quant-owned Trend Application service and Stage adapter.
-func NewTrendStageAdapter(
+// newTrendStageAdapter assembles the Quant-owned Trend Application service and Stage adapter.
+func newTrendStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository ResultRepository,
@@ -74,9 +74,9 @@ func NewTrendStageAdapter(
 	return stage.NewTrendAdapter(snapshots, service)
 }
 
-// NewRiskStageAdapter assembles the Quant-owned Risk Application service and Stage adapter.
+// newRiskStageAdapter assembles the Quant-owned Risk Application service and Stage adapter.
 // The Root supplies Data adapters and the Researchflow-backed decision ID generator.
-func NewRiskStageAdapter(
+func newRiskStageAdapter(
 	facts stage.TradingFactsSnapshotCreator,
 	factsReader application.TradingFactsReader,
 	orderBooks stage.OrderBookSnapshotCreator,

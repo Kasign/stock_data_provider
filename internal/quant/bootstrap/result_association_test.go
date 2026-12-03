@@ -7,8 +7,8 @@ import (
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 
-func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
-	entries := ResultAssociationOutputEntries()
+func TestresultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
+	entries := resultAssociationOutputEntries()
 	if len(entries) != 4 {
 		t.Fatalf("association output entry count = %d, want 4", len(entries))
 	}
@@ -35,7 +35,7 @@ func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 	}
 }
 
-func TestExtractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
+func TestextractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
 	for _, stageCode := range []string{
@@ -44,24 +44,24 @@ func TestExtractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
 		quantstagecontract.TrendStageCode,
 		quantstagecontract.RiskStageCode,
 	} {
-		got, err := ExtractResultID(stageCode, payload)
+		got, err := extractResultID(stageCode, payload)
 		if err != nil {
-			t.Fatalf("ExtractResultID(%q): %v", stageCode, err)
+			t.Fatalf("extractResultID(%q): %v", stageCode, err)
 		}
 		if got != resultID {
-			t.Fatalf("ExtractResultID(%q) = %q, want %q", stageCode, got, resultID)
+			t.Fatalf("extractResultID(%q) = %q, want %q", stageCode, got, resultID)
 		}
 	}
 }
 
-func TestExtractResultIDRejectsUnknownStageAndMalformedPayload(t *testing.T) {
-	if _, err := ExtractResultID("news.search", json.RawMessage(`{"result_id":"x"}`)); err == nil {
+func TestextractResultIDRejectsUnknownStageAndMalformedPayload(t *testing.T) {
+	if _, err := extractResultID("news.search", json.RawMessage(`{"result_id":"x"}`)); err == nil {
 		t.Fatal("unknown Stage code was accepted")
 	}
-	if _, err := ExtractResultID(quantstagecontract.SMA20StageCode, json.RawMessage(`{`)); err == nil {
+	if _, err := extractResultID(quantstagecontract.SMA20StageCode, json.RawMessage(`{`)); err == nil {
 		t.Fatal("malformed Quant payload was accepted")
 	}
-	if _, err := ExtractResultID(quantstagecontract.SMA20StageCode, nil); err == nil {
+	if _, err := extractResultID(quantstagecontract.SMA20StageCode, nil); err == nil {
 		t.Fatal("empty Quant payload was accepted")
 	}
 }

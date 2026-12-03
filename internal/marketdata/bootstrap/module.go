@@ -78,10 +78,10 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 // The DB and Redis client remain borrowed: closing the Module never closes them.
 func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
 	if db == nil {
-		return nil, errors.New("shared MariaDB connection is required")
+		return nil, errors.new("shared MariaDB connection is required")
 	}
 	if redisClient == nil {
-		return nil, errors.New("shared Redis client is required")
+		return nil, errors.new("shared Redis client is required")
 	}
 	store, err := repository.NewWithBorrowedDB(db)
 	if err != nil {
@@ -93,7 +93,7 @@ func NewWithResources(cfg config.Config, db *sql.DB, redisClient redis.Universal
 	}
 	deps.Store = store
 	deps.Cache = cacheAdapter
-	return New(cfg, deps)
+	return new(cfg, deps)
 }
 
 type Diagnostics interface {
@@ -137,7 +137,7 @@ type Module struct {
 
 // New 根据已加载配置和调用方提供的基础设施依赖创建 Market Data Module。
 // Store/Cache 由调用方持有；Module 只拥有并关闭自身创建的 BaoStock 客户端。
-func New(cfg config.Config, deps Dependencies) (*Module, error) {
+func new(cfg config.Config, deps Dependencies) (*Module, error) {
 	if deps.RequireEgressDependencies {
 		if err := configureEgressDependencies(cfg, &deps); err != nil {
 			return nil, err
@@ -147,10 +147,10 @@ func New(cfg config.Config, deps Dependencies) (*Module, error) {
 		}
 	}
 	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.Store == nil {
-		return nil, errors.New("MariaDB is configured but Store was not injected")
+		return nil, errors.new("MariaDB is configured but Store was not injected")
 	}
 	if strings.TrimSpace(cfg.RedisAddr) != "" && isNilEgressDependency(deps.Cache) {
-		return nil, errors.New("Redis is configured but Cache was not injected")
+		return nil, errors.new("Redis is configured but Cache was not injected")
 	}
 	if isNilEgressDependency(deps.Cache) {
 		deps.Cache = cache.NewDisabled()
@@ -443,7 +443,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		stockSearchProviders = append(stockSearchProviders, searchProvider)
 	}
 	if len(allProviders) == 0 {
-		return errors.New("provider priority has no enabled providers")
+		return errors.new("provider priority has no enabled providers")
 	}
 	// 证券目录使用独立的注册通道：它不属于搜索能力，也不受 stock_search 开关约束。
 	// 顺序遵循 provider_priority —— Eastmoney 的 clist 目录优先，BaoStock 的 query_all_stock 目录作第二来源。

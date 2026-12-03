@@ -41,14 +41,14 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.SMA20StageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant SMA20 Stage Executor is unavailable")
 	}
-	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
+	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
 		return failedQuantSMA20Stage("quant_resource_policy_invalid"), nil
 	}
 	var parameters quantSMA20StageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || EnsureQuantJSONEOF(decoder) != nil {
+	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
 		return failedQuantSMA20Stage("quant_sma20_invalid_parameters"), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.SMA20Request{
@@ -112,7 +112,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 }
 
-func ResolveQuantDailyBarsProviders(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
+func resolveQuantDailyBarsProviders(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
 	if snapshot.PolicyRef != stageport.QuantDailyBarsProvidersRef {
 		return nil, fmt.Errorf("unexpected Quant ResourcePolicy ref %q", snapshot.PolicyRef)
 	}
@@ -146,7 +146,7 @@ func failedQuantSMA20Stage(reasonCode string) stageport.StageExecutionResult {
 	}
 }
 
-func EnsureQuantJSONEOF(decoder *json.Decoder) error {
+func ensureQuantJSONEOF(decoder *json.Decoder) error {
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return errors.New("Quant SMA20 parameters contain trailing JSON")
@@ -188,14 +188,14 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.FactorStageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant Factor Stage Executor is unavailable")
 	}
-	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
+	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
 		return failedQuantFactorStage("quant_resource_policy_invalid"), nil
 	}
 	var parameters quantFactorStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || EnsureQuantJSONEOF(decoder) != nil {
+	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
 		return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.FactorRequest{
@@ -294,14 +294,14 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.TrendStageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant Trend Stage Executor is unavailable")
 	}
-	providers, err := ResolveQuantDailyBarsProviders(request.ResourcePolicy)
+	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
 		return failedQuantTrendStage("quant_resource_policy_invalid"), nil
 	}
 	var parameters quantTrendStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || EnsureQuantJSONEOF(decoder) != nil {
+	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
 		return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.TrendRequest{
@@ -401,7 +401,7 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 	var parameters quantRiskStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || EnsureQuantJSONEOF(decoder) != nil {
+	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
 		return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
 	}
 	// 参数 Schema 在创建 Run 时已校验过，但执行期仍要自己把关：
@@ -510,28 +510,28 @@ func QuantInputInapplicableReasonCode(stagePrefix string, err error) (string, bo
 	}
 }
 
-func NewQuantSMA20StageExecutor(adapter SMA20StageAdapter) (stageport.Executor, error) {
+func newQuantSMA20StageExecutor(adapter SMA20StageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant SMA20 executor requires the Quant Stage adapter")
 	}
 	return quantSMA20StageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
+func newQuantFactorStageExecutor(adapter FactorStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Factor executor requires the Quant Stage adapter")
 	}
 	return quantFactorStageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
+func newQuantTrendStageExecutor(adapter TrendStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Trend executor requires the Quant Stage adapter")
 	}
 	return quantTrendStageExecutor{adapter: adapter}, nil
 }
 
-func NewQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
+func newQuantRiskStageExecutor(adapter RiskStageAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow Quant Risk executor requires the Quant Stage adapter")
 	}

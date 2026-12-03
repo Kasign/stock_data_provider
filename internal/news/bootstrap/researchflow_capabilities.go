@@ -34,15 +34,15 @@ func NewResearchflowCapabilities(
 		return nil, err
 	}
 
-	providers, err := NewSearchProviderSet(cfg, client)
+	providers, err := newSearchProviderSet(cfg, client)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search providers: %w", err)
 	}
-	providerCodes, err := SearchProviderCodes(providers)
+	providerCodes, err := searchProviderCodes(providers)
 	if err != nil {
 		return nil, fmt.Errorf("declare News Search provider inventory: %w", err)
 	}
-	searchExecutor, err := NewNewsSearchStageExecutor(providers, NewSearchCandidatesAdapter)
+	searchExecutor, err := newNewsSearchStageExecutor(providers, newSearchCandidatesAdapter)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search executor: %w", err)
 	}
@@ -57,12 +57,12 @@ func NewResearchflowCapabilities(
 		Values:    append([]string(nil), providerCodes...),
 	}}
 
-	feed, err := NewFeedStage(ctx, cfg, client, repository, ingestID)
+	feed, err := newFeedStage(ctx, cfg, client, repository, ingestID)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Feed stage: %w", err)
 	}
 	if feed != nil {
-		feedExecutor, executorErr := NewNewsFeedStageExecutor(feed.Adapter)
+		feedExecutor, executorErr := newNewsFeedStageExecutor(feed.Adapter)
 		if executorErr != nil {
 			return nil, fmt.Errorf("assemble News Feed executor: %w", executorErr)
 		}
@@ -85,7 +85,7 @@ func NewResearchflowCapabilities(
 		ModuleCode: "news",
 		Stages:     stages,
 		OutputRegistries: []stageport.OutputRegistryDescriptor{
-			NewsStageOutputDescriptor(registryVersion, feed != nil),
+			newsStageOutputDescriptor(registryVersion, feed != nil),
 		},
 		ResourceInventories: inventories,
 	}
@@ -133,5 +133,5 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 	if c == nil {
 		return errors.New("News Researchflow capabilities are unavailable")
 	}
-	return PublishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository)
+	return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository)
 }

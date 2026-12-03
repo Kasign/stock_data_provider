@@ -33,14 +33,14 @@ func testConfig() config.Config {
 func testDependencies() Dependencies {
 	return Dependencies{
 		Cache:  cache.NewDisabled(),
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.new(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
 
 func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
-	module, err := New(testConfig(), testDependencies())
+	module, err := new(testConfig(), testDependencies())
 	if err != nil {
-		t.Fatalf("New() error = %v", err)
+		t.Fatalf("new() error = %v", err)
 	}
 	if module.InProcessHandler() == nil {
 		t.Fatal("InProcessHandler() returned nil")
@@ -98,22 +98,22 @@ func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 func TestNewRejectsMissingConfiguredInfrastructure(t *testing.T) {
 	cfg := testConfig()
 	cfg.MySQLDSN = "market-data-test-dsn"
-	if _, err := New(cfg, testDependencies()); err == nil {
-		t.Fatal("New() must reject configured MariaDB without an injected Store")
+	if _, err := new(cfg, testDependencies()); err == nil {
+		t.Fatal("new() must reject configured MariaDB without an injected Store")
 	}
 
 	cfg = testConfig()
 	cfg.RedisAddr = "127.0.0.1:6379"
-	if _, err := New(cfg, Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); err == nil {
-		t.Fatal("New() must reject configured Redis without an injected Cache")
+	if _, err := new(cfg, Dependencies{Logger: slog.new(slog.NewTextHandler(io.Discard, nil))}); err == nil {
+		t.Fatal("new() must reject configured Redis without an injected Cache")
 	}
 }
 
 func TestNewRejectsUnknownProvider(t *testing.T) {
 	cfg := testConfig()
 	cfg.ProviderPriority = []string{"unknown-provider"}
-	if _, err := New(cfg, testDependencies()); err == nil {
-		t.Fatal("New() must reject an unknown configured provider")
+	if _, err := new(cfg, testDependencies()); err == nil {
+		t.Fatal("new() must reject an unknown configured provider")
 	}
 }
 
@@ -129,8 +129,8 @@ func TestNewRejectsTypedNilCacheWhenRedisIsConfigured(t *testing.T) {
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
 	deps.Cache = cacheDependency
-	if _, err := New(cfg, deps); err == nil {
-		t.Fatal("New() must reject a typed nil Cache when Redis is configured")
+	if _, err := new(cfg, deps); err == nil {
+		t.Fatal("new() must reject a typed nil Cache when Redis is configured")
 	}
 }
 
@@ -139,9 +139,9 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
 	deps.Cache = cacheDependency
-	module, err := New(cfg, deps)
+	module, err := new(cfg, deps)
 	if err != nil {
-		t.Fatalf("New() should replace a typed nil optional Cache with disabled cache: %v", err)
+		t.Fatalf("new() should replace a typed nil optional Cache with disabled cache: %v", err)
 	}
 	if err := module.Close(context.Background()); err != nil {
 		t.Fatalf("Close() error = %v", err)
@@ -156,9 +156,9 @@ func TestNewNamesExactEnvVarWhenSecurityTradingStatusLacksDependencies(t *testin
 	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true}
 	cfg.TushareToken = "test-token"
 
-	_, err := New(cfg, testDependencies())
+	_, err := new(cfg, testDependencies())
 	if err == nil {
-		t.Fatal("New() must reject security_trading_status without stock_basic/trading_calendar")
+		t.Fatal("new() must reject security_trading_status without stock_basic/trading_calendar")
 	}
 	if !strings.Contains(err.Error(), "MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED") {
 		t.Fatalf("error must name MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED, got: %v", err)

@@ -23,10 +23,10 @@ type policyPublication struct {
 	Payload                []byte
 }
 
-// PublishFeedPolicies persists trusted Feed source, endpoint and provider
+// publishFeedPolicies persists trusted Feed source, endpoint and provider
 // output policy versions. The Root composition calls it only after the
 // complete in-memory workflow composition has passed validation.
-func PublishFeedPolicies(
+func publishFeedPolicies(
 	ctx context.Context,
 	sources []newsconfig.FeedSource,
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration,

@@ -10,14 +10,14 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// ResultAssociationOutputEntries returns the authoritative output contracts
+// resultAssociationOutputEntries returns the authoritative output contracts
 // for Quant result-bearing Stages. The descriptors remain owned by Quant.
-func ResultAssociationOutputEntries() []stageport.OutputEntry {
+func resultAssociationOutputEntries() []stageport.OutputEntry {
 	descriptors := []stageport.OutputRegistryDescriptor{
-		SMA20StageOutputDescriptor(),
-		FactorStageOutputDescriptor(),
-		TrendStageOutputDescriptor(),
-		RiskStageOutputDescriptor(),
+		sma20StageOutputDescriptor(),
+		factorStageOutputDescriptor(),
+		trendStageOutputDescriptor(),
+		riskStageOutputDescriptor(),
 	}
 	entries := make([]stageport.OutputEntry, 0, len(descriptors))
 	for _, descriptor := range descriptors {
@@ -26,9 +26,9 @@ func ResultAssociationOutputEntries() []stageport.OutputEntry {
 	return entries
 }
 
-// ExtractResultID parses the domain ResultID from a validated Quant Stage payload.
+// extractResultID parses the domain ResultID from a validated Quant Stage payload.
 // Unknown Stage codes are rejected; no generic JSON field probing or fallback exists.
-func ExtractResultID(stageCode string, payload json.RawMessage) (string, error) {
+func extractResultID(stageCode string, payload json.RawMessage) (string, error) {
 	if len(payload) == 0 {
 		return "", errors.New("Quant Stage output payload is empty")
 	}
@@ -81,7 +81,7 @@ func NewGetResultsForRun(
 }
 
 func resultAssociationContracts() []quantapplication.ResultOutputContract {
-	entries := ResultAssociationOutputEntries()
+	entries := resultAssociationOutputEntries()
 	contracts := make([]quantapplication.ResultOutputContract, 0, len(entries))
 	for _, entry := range entries {
 		entry := entry
@@ -89,8 +89,8 @@ func resultAssociationContracts() []quantapplication.ResultOutputContract {
 			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-			ExtractResultID: func(payload json.RawMessage) (string, error) {
-				return ExtractResultID(entry.StageCode, payload)
+			extractResultID: func(payload json.RawMessage) (string, error) {
+				return extractResultID(entry.StageCode, payload)
 			},
 		})
 	}

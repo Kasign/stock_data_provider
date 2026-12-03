@@ -38,7 +38,7 @@ const (
 // 这些函数声明 Quant Stage 的公开输出契约；Researchflow 侧用
 // application.BuildStageOutputRegistry 构造内部 Registry。
 
-func SMA20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
+func sma20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Version: SMA20StageOutputRegistryVersion,
 		Entries: []stageport.OutputEntry{{
@@ -51,7 +51,7 @@ func SMA20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	}
 }
 
-func FactorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
+func factorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Version: FactorStageOutputRegistryVersion,
 		Entries: []stageport.OutputEntry{{
@@ -64,7 +64,7 @@ func FactorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	}
 }
 
-func TrendStageOutputDescriptor() stageport.OutputRegistryDescriptor {
+func trendStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Version: TrendStageOutputRegistryVersion,
 		Entries: []stageport.OutputEntry{{
@@ -77,7 +77,7 @@ func TrendStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	}
 }
 
-func RiskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
+func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Version: RiskStageOutputRegistryVersion,
 		Entries: []stageport.OutputEntry{{

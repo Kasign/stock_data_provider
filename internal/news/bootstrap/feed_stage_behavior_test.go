@@ -72,7 +72,7 @@ func TestNewsFeedStageExecutorMapsSuccessfulApplicationIngestToSucceeded(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := NewNewsFeedStageExecutor(adapter)
+	executor, err := newNewsFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestNewsFeedStageExecutorRetriesPartialResultWhenRemainingFailureIsRetryabl
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := NewNewsFeedStageExecutor(adapter)
+	executor, err := newNewsFeedStageExecutor(adapter)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -68,28 +68,28 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	sort.Strings(providerCodes)
 
-	smaAdapter, err := NewSMA20StageAdapter(
+	smaAdapter, err := newSMA20StageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		dependencies.Repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant SMA20 Stage adapter: %w", err)
 	}
-	factorAdapter, err := NewFactorStageAdapter(
+	factorAdapter, err := newFactorStageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		dependencies.Repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Factor Stage adapter: %w", err)
 	}
-	trendAdapter, err := NewTrendStageAdapter(
+	trendAdapter, err := newTrendStageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		dependencies.Repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Trend Stage adapter: %w", err)
 	}
-	riskAdapter, err := NewRiskStageAdapter(
+	riskAdapter, err := newRiskStageAdapter(
 		dependencies.TradingFactsSnapshotCreator, dependencies.TradingFactsReader,
 		dependencies.OrderBookSnapshotCreator, dependencies.OrderBookFactsReader,
 		dependencies.LimitPoolSnapshotCreator, dependencies.LimitPoolFactsReader,
@@ -99,19 +99,19 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		return nil, fmt.Errorf("assemble Quant Risk Stage adapter: %w", err)
 	}
 
-	smaExecutor, err := NewQuantSMA20StageExecutor(smaAdapter)
+	smaExecutor, err := newQuantSMA20StageExecutor(smaAdapter)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant SMA20 Stage executor: %w", err)
 	}
-	factorExecutor, err := NewQuantFactorStageExecutor(factorAdapter)
+	factorExecutor, err := newQuantFactorStageExecutor(factorAdapter)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Factor Stage executor: %w", err)
 	}
-	trendExecutor, err := NewQuantTrendStageExecutor(trendAdapter)
+	trendExecutor, err := newQuantTrendStageExecutor(trendAdapter)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Trend Stage executor: %w", err)
 	}
-	riskExecutor, err := NewQuantRiskStageExecutor(riskAdapter)
+	riskExecutor, err := newQuantRiskStageExecutor(riskAdapter)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Risk Stage executor: %w", err)
 	}
@@ -131,8 +131,8 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 			{Registration: stageport.Registration{StageCode: QuantRiskStageCode, Executor: riskExecutor}, ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity()},
 		},
 		OutputRegistries: []stageport.OutputRegistryDescriptor{
-			SMA20StageOutputDescriptor(), FactorStageOutputDescriptor(),
-			TrendStageOutputDescriptor(), RiskStageOutputDescriptor(),
+			sma20StageOutputDescriptor(), factorStageOutputDescriptor(),
+			trendStageOutputDescriptor(), riskStageOutputDescriptor(),
 		},
 		ResourceInventories: []stageport.ResourceInventory{{
 			PolicyRef: QuantDailyBarsProvidersRef,

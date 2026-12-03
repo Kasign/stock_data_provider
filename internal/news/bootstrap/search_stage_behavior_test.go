@@ -47,7 +47,7 @@ func (e testNewsSearchStageExecutor) ExecuteStage(ctx context.Context, request s
 
 func newNewsSearchExecutor(t *testing.T, providers newsapp.ProviderSet) testNewsSearchStageExecutor {
 	t.Helper()
-	executor, err := NewNewsSearchStageExecutor(providers, NewSearchCandidatesAdapter)
+	executor, err := newNewsSearchStageExecutor(providers, newSearchCandidatesAdapter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func executeNewsStageWithPolicy(t *testing.T, executor testNewsSearchStageExecut
 
 func executeNewsStage(t *testing.T, executor testNewsSearchStageExecutor, parameters string) stageport.StageExecutionResult {
 	t.Helper()
-	codes, err := SearchProviderCodes(executor.providers)
+	codes, err := searchProviderCodes(executor.providers)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,10 +12,10 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
 
-// NewSearchProviderSet creates the configured News search provider inventory.
+// newSearchProviderSet creates the configured News search provider inventory.
 // Provider-specific configuration and endpoint binding remain inside News;
 // the shared Platform client lifecycle remains owned by the Root Server.
-func NewSearchProviderSet(cfg newsconfig.Config, client *platformhttpclient.Client) (newsapp.ProviderSet, error) {
+func newSearchProviderSet(cfg newsconfig.Config, client *platformhttpclient.Client) (newsapp.ProviderSet, error) {
 	configured := cfg.Bocha().Configured() || cfg.Tavily().Configured() ||
 		cfg.Brave().Configured() || cfg.SearXNG().Configured()
 	if !configured {
@@ -31,17 +31,17 @@ func NewSearchProviderSet(cfg newsconfig.Config, client *platformhttpclient.Clie
 	return providers, nil
 }
 
-// NewSearchCandidatesAdapter composes the News Application use case and its
+// newSearchCandidatesAdapter composes the News Application use case and its
 // versioned Stage adapter for the provider set authorized by the caller.
-func NewSearchCandidatesAdapter(providers newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error) {
+func newSearchCandidatesAdapter(providers newsapp.ProviderSet) (*newsstage.SearchCandidatesAdapter, error) {
 	if providers == nil {
 		return nil, errors.New("News ProviderSet is unavailable")
 	}
-	return newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(providers))
+	return newsstage.newSearchCandidatesAdapter(newsapp.NewSearchCandidates(providers))
 }
 
-// SearchProviderCodes returns a validated, deterministic Provider inventory for ResourcePolicy composition.
-func SearchProviderCodes(providers newsapp.ProviderSet) ([]string, error) {
+// searchProviderCodes returns a validated, deterministic Provider inventory for ResourcePolicy composition.
+func searchProviderCodes(providers newsapp.ProviderSet) ([]string, error) {
 	if providers == nil {
 		return nil, errors.New("News ProviderSet is unavailable")
 	}

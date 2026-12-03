@@ -371,9 +371,9 @@ func TestModuleNewEnforcesControlledEgressWhenRequired(t *testing.T) {
 	deps := testDependencies()
 	deps.RequireEgressDependencies = true
 
-	_, err := New(cfg, deps)
+	_, err := new(cfg, deps)
 	if err == nil || !strings.Contains(err.Error(), "controlled egress dependency missing") {
-		t.Fatalf("New() must reject missing controlled egress dependencies when required, got %v", err)
+		t.Fatalf("new() must reject missing controlled egress dependencies when required, got %v", err)
 	}
 }
 

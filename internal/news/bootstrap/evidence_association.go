@@ -11,9 +11,9 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// EvidenceAssociationOutputEntries returns only the News Stage outputs that
+// evidenceAssociationOutputEntries returns only the News Stage outputs that
 // carry persisted Evidence identities. Search candidates are intentionally excluded.
-func EvidenceAssociationOutputEntries() []stageport.OutputEntry {
+func evidenceAssociationOutputEntries() []stageport.OutputEntry {
 	descriptor := NewsStageOutputDescriptor(NewsFeedStageOutputRegistryVersion, true)
 	for _, entry := range descriptor.Entries {
 		if entry.StageCode == NewsFeedStageCode {
@@ -23,9 +23,9 @@ func EvidenceAssociationOutputEntries() []stageport.OutputEntry {
 	return nil
 }
 
-// ExtractEvidenceIDs extracts News IDs only from successful Feed source outcomes.
+// extractEvidenceIDs extracts News IDs only from successful Feed source outcomes.
 // The caller must first validate the payload with the returned OutputEntry validator.
-func ExtractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error) {
+func extractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error) {
 	if stageCode != NewsFeedStageCode {
 		return nil, fmt.Errorf("News Stage %q does not carry Evidence identities", stageCode)
 	}
@@ -52,7 +52,7 @@ func NewRunEvidenceAssociationVerifier(
 	runs newsapp.RunEvidenceStageReader,
 	outputs newsapp.EvidenceOutputReader,
 ) (newsapp.RunEvidenceAssociationVerifier, error) {
-	entries := EvidenceAssociationOutputEntries()
+	entries := evidenceAssociationOutputEntries()
 	contracts := make([]newsapp.EvidenceAssociationOutputContract, 0, len(entries))
 	for _, entry := range entries {
 		entry := entry
@@ -62,8 +62,8 @@ func NewRunEvidenceAssociationVerifier(
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator:        entry.PayloadValidator,
 			QualitySummaryValidator: entry.QualitySummaryValidator,
-			ExtractEvidenceIDs: func(raw json.RawMessage) ([]string, error) {
-				return ExtractEvidenceIDs(entry.StageCode, raw)
+			extractEvidenceIDs: func(raw json.RawMessage) ([]string, error) {
+				return extractEvidenceIDs(entry.StageCode, raw)
 			},
 		})
 	}

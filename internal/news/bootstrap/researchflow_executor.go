@@ -29,7 +29,7 @@ type newsSearchStageExecutor struct {
 	factory   SearchCandidatesAdapterFactory
 }
 
-func NewNewsSearchStageExecutor(
+func newNewsSearchStageExecutor(
 	providers newsapp.ProviderSet,
 	factory SearchCandidatesAdapterFactory,
 ) (stageport.Executor, error) {
@@ -202,7 +202,7 @@ type newsFeedStageExecutor struct {
 	adapter *newsstage.FeedCollectionAdapter
 }
 
-func NewNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.Executor, error) {
+func newNewsFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.Executor, error) {
 	if adapter == nil {
 		return nil, errors.New("Researchflow News Feed executor requires the News Feed Stage adapter")
 	}
@@ -293,9 +293,9 @@ func failedNewsFeedStageWithOutput(reasonCode string, output *stageport.Provider
 	return result
 }
 
-// NewsStageOutputDescriptor 声明 News Stage 的公开输出契约。
+// newsStageOutputDescriptor 声明 News Stage 的公开输出契约。
 // Researchflow 侧用 application.BuildStageOutputRegistry 构造内部 Registry。
-func NewsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
+func newsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
 	entries := []stageport.OutputEntry{{
 		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
 		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,
