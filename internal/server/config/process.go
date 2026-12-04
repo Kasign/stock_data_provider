@@ -18,6 +18,7 @@ type Process struct {
 	OwnerSession              OwnerSession
 	HTTP                      HTTP
 	ResearchNotificationRelay ResearchNotificationRelay
+	NotificationWorkers        NotificationWorkers
 	NewsRetention             NewsRetention
 	ResearchflowCapacity      ResearchflowCapacity
 	ResearchflowRunDeadline   time.Duration
@@ -63,6 +64,9 @@ func LoadProcess(env platformconfig.Env) (Process, error) {
 	}
 	if cfg.Role != RoleAPI {
 		if cfg.ResearchNotificationRelay, err = LoadResearchNotificationRelay(env); err != nil {
+			return Process{}, err
+		}
+		if cfg.NotificationWorkers, err = LoadNotificationWorkers(env); err != nil {
 			return Process{}, err
 		}
 		if cfg.NewsRetention, err = LoadNewsRetention(env); err != nil {
