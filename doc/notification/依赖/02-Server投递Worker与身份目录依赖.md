@@ -126,3 +126,15 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - Fanout 非空订阅 Filters 当前 fail closed，因为还没有正式的生产过滤匹配器；不得用恒 true 或 no-op matcher 代替。
 - Unknown 完成页必须返回空续扫游标，避免空尾页不能重置 Facade cursor；已增加回归测试。
 - 尚未实现：初始模板发布、ChannelConfig/Subscription 配置入口、真实渠道端到端验收。启动时数据库内没有模板或渠道配置时可正常构造 Registry，但实际有待投递订阅必须具有有效配置版本和模板版本。
+
+
+### 2026-12-04 Notification Worker 与初始模板当前状态
+
+- Server 已在非 API 角色创建并注册 Notification Worker Lifecycle；Notification Bootstrap 内部组合 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 的真实 Application/Storage 依赖。
+- Server 通过 Platform HTTP Client 创建 WeCom 专用 BoundDoer，Allowlist 固定 `qyapi.weixin.qq.com:443`，`AllowRedirects=false`、`Idempotent=false`。因此渠道请求不自动跟随重定向，也不会被通用 HTTP 层自动重放。
+- SecretRef Resolver 使用 `env://ENV_KEY`；密钥值只通过 Platform Secret 传入 Adapter，不记录、不写入 Notification 表。
+- Worker 启动会幂等发布 3 个基础模板版本，再按有界分页加载数据库内所有模板版本。已有相同 ID/version 但 Digest 不同会拒绝启动。
+- 渠道配置版本与模板版本启动加载都有最大历史总量，避免无限扫描；默认总量上限均为 10000。
+- 默认调度参数及环境变量定义见 `internal/server/config/notification_workers.go`。默认 Delivery MaxAttempts=3、Deadline=24h、单次尝试超时30s、租约2m。
+- Unknown 完成页（包括空尾页）返回空 NextCursor，以便 Worker Facade 清空扫描位置。
+- 剩余工作转为：ChannelConfig/Subscription 管理入口、真实 WeCom 发送/查询闭环验收。非空订阅 Filters 目前拒绝，不会默认放行。
