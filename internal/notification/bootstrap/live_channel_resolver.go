@@ -54,3 +54,27 @@ func (r *liveChannelResolver) Resolve(ctx context.Context, channelRef string, co
 	}
 	return r.registry.Resolve(ctx, channelRef, configVersion)
 }
+
+
+// SnapshotForVersion resolves and returns the immutable exact channel version.
+func (r *liveChannelResolver) SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
+	adapter, err := r.Resolve(ctx, channelRef, configVersion)
+	if err != nil {
+		return domain.ChannelConfigSnapshot{}, err
+	}
+	return adapter.ConfigSnapshot(), nil
+}
+
+// LookupUnknownDelivery resolves the exact historical version before delegating
+// provider lookup to the immutable registry.
+func (r *liveChannelResolver) LookupUnknownDelivery(
+	ctx context.Context,
+	delivery domain.DeliveryRecord,
+	channel domain.ChannelConfigSnapshot,
+	attempt domain.DeliveryAttempt,
+) (application.UnknownDeliveryEvidence, error) {
+	if _, err := r.Resolve(ctx, channel.ChannelRef, channel.ConfigVersion); err != nil {
+		return application.UnknownDeliveryEvidence{}, err
+	}
+	return r.registry.LookupUnknownDelivery(ctx, delivery, channel, attempt)
+}
