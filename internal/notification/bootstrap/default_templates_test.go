@@ -9,19 +9,19 @@ import (
 )
 
 type initialTemplateKey struct {
-	id string
+	id      string
 	version int64
 }
 
 type memoryInitialTemplateRepository struct {
 	definitions map[initialTemplateKey]template.Definition
-	digests map[initialTemplateKey]string
+	digests     map[initialTemplateKey]string
 }
 
 func newMemoryInitialTemplateRepository() *memoryInitialTemplateRepository {
 	return &memoryInitialTemplateRepository{
 		definitions: make(map[initialTemplateKey]template.Definition),
-		digests: make(map[initialTemplateKey]string),
+		digests:     make(map[initialTemplateKey]string),
 	}
 }
 
