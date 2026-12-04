@@ -14,7 +14,7 @@ import (
 )
 
 // ChannelConfigPager 提供有界枚举，Bootstrap 不读取 Storage 内部 SQL。
-type ChannelConfigPager interface {
+type channelConfigPager interface {
 	ListPage(
 		ctx context.Context,
 		after storage.ChannelConfigCursor,
@@ -36,7 +36,7 @@ type SecretResolver interface {
 // 当前只支持 WeCom 群机器人；启用但不支持的渠道类型会使启动失败，不会静默降级。
 func newChannelRegistry(
 	ctx context.Context,
-	pager ChannelConfigPager,
+	pager channelConfigPager,
 	secrets SecretResolver,
 	wecomDoer WeComHTTPDoer,
 	pageSize int,
