@@ -84,5 +84,8 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 		}
 	}
 	report.PageComplete = len(ids) < limit && processed == len(ids)
+	if report.PageComplete {
+		report.NextCursor = ""
+	}
 	return report, errors.Join(failures...)
 }
