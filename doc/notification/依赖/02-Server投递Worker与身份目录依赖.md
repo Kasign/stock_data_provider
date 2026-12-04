@@ -13,7 +13,7 @@
 ## 已核实的实际接线缺口
 
 1. **Worker 生命周期**：FanoutDispatcher、DeliveryExecutionService、LeaseRecoveryService、UnknownDeliveryReconciliationService 当前提供的是 RunOnce/Execute/RecoverOnce/Reconcile 等单次用例；没有 Notification Bootstrap Worker Facade，也没有 Server 注册的轮询、启动、停止和优雅关闭组件。
-2. **Delivery 事件读取**：DeliveryExecutionService.Execute 需要完整 EventEnvelope；当前 InboxRepository 只提供 Accept，MySQL Inbox Repository 没有供 Delivery Worker 按 SourceModule + EventID 读取已接收事件的 Application Port。
+2. **Delivery 事件读取**：已完成。MySQLInboxRepository 实现 application.DeliveryEventReader，按 SourceModule + EventID 读取已接收的不可变 EventEnvelope，DeliveryWorker 在执行前核对 PayloadFingerprint。
 3. **Unknown 扫描**：Unknown 对账用例要求调用方提供 DeliveryID；Storage 有单条 CAS 对账和一致性快照读取，但没有有界列出待对账 Unknown Delivery 的扫描 Port。
 4. **模板加载/发布**：Template Registry 只有 Register/Render；Template Repository 有 Create/Get，没有启动时枚举/加载全部版本的能力，也没有初始模板发布入口。
 5. **渠道与订阅配置**：ChannelConfig Repository 有 Create/Get；Subscription Repository 有 Create/GetLatest/AppendVersion；当前没有正式配置用例或 Bootstrap 初始配置入口，无法从正式配置流程创建渠道快照和订阅。
