@@ -63,7 +63,7 @@ func TestNotificationMariaDBExpiredDeliveryLeaseRecoveryIntegration(t *testing.T
 		t.Fatal(err)
 	}
 
-	claimAt := now.Add(-2 * time.Second)
+	claimAt := now
 	leaseExpiry := now.Add(10 * time.Second)
 	claim, claimed, err := repository.ClaimDue(ctx, "recovery-worker", claimAt, leaseExpiry)
 	if err != nil || !claimed {
