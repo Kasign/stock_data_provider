@@ -16,7 +16,13 @@ type channelConfigRepositoryStub struct {
 	err      error
 }
 
-func (s channelConfigRepositoryStub) Create(context.Context, domain.ChannelConfigSnapshot) (string, bool, error) {
+func (s channelConfigRepositoryStub) Create(_ context.Context, snapshot domain.ChannelConfigSnapshot) (string, bool, error) {
+	if s.found && s.snapshot.ChannelRef == snapshot.ChannelRef &&
+		s.snapshot.ConfigVersion == snapshot.ConfigVersion &&
+		s.snapshot.ChannelKind == snapshot.ChannelKind && s.snapshot.Enabled == snapshot.Enabled &&
+		s.snapshot.SecretRef == snapshot.SecretRef {
+		return s.digest, true, nil
+	}
 	return s.digest, false, nil
 }
 
