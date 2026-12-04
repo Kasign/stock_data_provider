@@ -131,6 +131,9 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template repository: %w", err)
 	}
+	if err := publishInitialTemplates(ctx, templateRepository, templateLimits); err != nil {
+		return nil, fmt.Errorf("notification bootstrap: publish initial templates: %w", err)
+	}
 	templates, err := template.NewRegistry(templateLimits)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template registry: %w", err)
