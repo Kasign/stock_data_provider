@@ -289,7 +289,6 @@ func TestNotificationMariaDBRecoveryRetryReclaimsWithNewFencingTokenIntegration(
 	if err != nil {
 		t.Fatal(err)
 	}
-	var clock []byte
 	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&clock); err != nil {
 		t.Fatal(err)
 	}
