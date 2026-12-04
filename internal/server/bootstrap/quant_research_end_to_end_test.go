@@ -7,7 +7,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/quant/risk"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 )
@@ -57,7 +56,7 @@ func TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun(t *testing.
 	}
 
 	// 同一 Run 下两个 succeeded Stage 各自携带 Stage Output 与 Quality ref。
-	runStages := []researchflowapplication.StageSnapshot{
+	runStages := []researchflowbootstrap.RunStageSnapshot{
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
 		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.RiskStageCode, string(researchflowdomain.StageSucceeded)),
 	}

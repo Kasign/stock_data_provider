@@ -245,10 +245,10 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 // ownerSessionDataPolicyManagerStub 仅用于 Owner Session 生命周期集成测试的路由装配。
 type ownerSessionDataPolicyManagerStub struct{}
 
-func (ownerSessionDataPolicyManagerStub) Current(context.Context) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerSessionDataPolicyManagerStub) CurrentFor(context.Context, string) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, nil
 }
 
-func (ownerSessionDataPolicyManagerStub) Publish(context.Context, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerSessionDataPolicyManagerStub) PublishFor(context.Context, string, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, nil
 }

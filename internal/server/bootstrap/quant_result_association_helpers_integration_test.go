@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"strings"
 	"time"
@@ -9,7 +10,6 @@ import (
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -33,7 +33,6 @@ type quantStageAssociationCapabilityPorts struct {
 	quantcontract.LimitPoolSnapshotCreator
 	quantcontract.LimitPoolFactsReader
 	quantcontract.RiskDecisionIDGenerator
-	quantresult.Repository
 }
 
 func quantStageAssociationSpecs() []quantStageAssociationSpec {
@@ -43,7 +42,7 @@ func quantStageAssociationSpecs() []quantStageAssociationSpec {
 		TradingFactsSnapshotCreator: ports, TradingFactsReader: ports,
 		OrderBookSnapshotCreator: ports, OrderBookFactsReader: ports,
 		LimitPoolSnapshotCreator: ports, LimitPoolFactsReader: ports,
-		RiskDecisionIDs: ports, Repository: ports,
+		RiskDecisionIDs: ports, DB: &sql.DB{},
 		Now:                    func() time.Time { return time.Unix(1, 0).UTC() },
 		DailyBarsProviderCodes: []string{quantbootstrap.QuantProviderCode},
 	})
@@ -96,7 +95,7 @@ func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageO
 
 // The Server test wrapper delegates every association rule to Quant Application.
 type quantResultAssociationVerifier struct {
-	runs    researchflowbootstrap.RunReader
+	runs    researchflowbootstrap.RunStageReader
 	outputs researchflowbootstrap.StageOutputAssociationReader
 }
 

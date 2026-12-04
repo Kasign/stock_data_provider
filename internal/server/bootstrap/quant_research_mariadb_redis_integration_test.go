@@ -253,7 +253,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("precollected limit-pool as-of %s must precede Run system_as_of %s",
 			precollectedLimitPoolAsOf, created.Run.SystemAsOf)
 	}
-	loaded, err := owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
+	loaded, err := owner.getRun.GetRun(ctx, created.Run.RunRef)
 	if err != nil {
 		t.Fatalf("read persisted quant.research Run: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("Worker OS process exited during L3 acceptance: %v\n%s", childErr, child.output.String())
 		default:
 		}
-		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
+		loaded, err = owner.getRun.GetRun(ctx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("poll persisted Run: %v", err)
 		}
@@ -496,9 +496,12 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if owner.execution.stageOutputReader == nil || owner.execution.quantResultsForRun == nil {
 		t.Fatal("生产组合根未装配 Quant Run 结果发现用例")
 	}
-	stageSlice := make([]researchflowbootstrap.StageSnapshot, 0, len(stagesByCode))
+	stageSlice := make([]researchflowbootstrap.RunStageSnapshot, 0, len(stagesByCode))
 	for _, stage := range stagesByCode {
-		stageSlice = append(stageSlice, stage)
+		stageSlice = append(stageSlice, researchflowbootstrap.RunStageSnapshot{
+			RunRef: stage.RunRef, StageRef: stage.StageRef, StageCode: stage.StageCode,
+			Status: stage.Status, OutputRef: stage.OutputRef, QualitySummaryRef: stage.QualitySummaryRef,
+		})
 	}
 	readService := researchflowRunResultReadService{runs: owner.getRun, reader: owner.execution}
 	readEnvelopes, readEnvelopesErr := readService.ReadRunResults(principalCtx, created.Run.RunRef)
