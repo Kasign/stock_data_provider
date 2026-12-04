@@ -65,6 +65,15 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		t.Fatalf("duplicate delivery must conflict, got %v", err)
 	}
 
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	snapshotReader, err := NewMySQLDeliveryConsistencySnapshotReader(db)
 	if err != nil {
 		t.Fatal(err)
