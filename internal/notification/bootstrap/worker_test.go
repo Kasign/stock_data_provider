@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-func validWorkerFacadeConfig() WorkerFacadeConfig {
-	return WorkerFacadeConfig{
+func validworkerFacadeConfig() workerFacadeConfig {
+	return workerFacadeConfig{
 		WorkerID:                       "notification-test",
 		FanoutInterval:                 time.Hour,
 		DeliveryInterval:               time.Hour,
@@ -18,20 +18,20 @@ func validWorkerFacadeConfig() WorkerFacadeConfig {
 	}
 }
 
-func TestNewWorkerFacadeRequiresAllOperations(t *testing.T) {
-	operations := WorkerOperations{
+func TestnewworkerFacadeRequiresAllOperations(t *testing.T) {
+	operations := workerOperations{
 		Fanout:        func(context.Context, string) error { return nil },
 		Delivery:      func(context.Context, string) error { return nil },
 		LeaseRecovery: func(context.Context, time.Time, int) error { return nil },
 	}
-	if _, err := NewWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil); err == nil {
+	if _, err := newworkerFacade(operations, validworkerFacadeConfig(), testClock{}, nil); err == nil {
 		t.Fatal("worker facade must require the unknown reconciliation operation")
 	}
 }
 
-func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
+func TestworkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 	calls := make(chan string, 4)
-	operations := WorkerOperations{
+	operations := workerOperations{
 		Fanout: func(_ context.Context, workerID string) error {
 			if workerID != "notification-test/fanout" {
 				t.Errorf("unexpected fanout worker ID: %s", workerID)
@@ -53,15 +53,15 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 			calls <- "lease_recovery"
 			return nil
 		},
-		UnknownReconciliation: func(_ context.Context, cursor string, now time.Time, limit int) (UnknownPageResult, error) {
+		UnknownReconciliation: func(_ context.Context, cursor string, now time.Time, limit int) (unknownPageResult, error) {
 			if cursor != "" || now.Location() != time.UTC || limit != 25 {
 				t.Errorf("unexpected unknown reconciliation input: cursor=%q now=%v limit=%d", cursor, now, limit)
 			}
 			calls <- "unknown_reconciliation"
-			return UnknownPageResult{PageComplete: true}, nil
+			return unknownPageResult{PageComplete: true}, nil
 		},
 	}
-	facade, err := NewWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil)
+	facade, err := newworkerFacade(operations, validworkerFacadeConfig(), testClock{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
