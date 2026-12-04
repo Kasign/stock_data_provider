@@ -192,9 +192,12 @@ func (w *workerFacade) runUnknown(ctx context.Context) {
 }
 
 func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
+	if ctx.Err() != nil {
+		return
+	}
 	now, err := w.now()
 	if err != nil {
-		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error", err.Error())
+		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error_type", fmt.Sprintf("%T", err))
 		return
 	}
 	result, runErr := w.operations.UnknownReconciliation(
@@ -209,13 +212,16 @@ func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
 		runErr = errors.New("notification: unknown reconciliation cursor did not advance")
 	}
 	if runErr != nil && !errors.Is(runErr, context.Canceled) {
-		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error", runErr.Error())
+		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error_type", fmt.Sprintf("%T", runErr))
 	}
 }
 
 func (w *workerFacade) runAndLog(ctx context.Context, name string, operation func(context.Context) error) {
+	if ctx.Err() != nil {
+		return
+	}
 	if err := operation(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		w.logger.Warn("Notification Worker 执行失败", "worker", name, "error", err.Error())
+		w.logger.Warn("Notification Worker 执行失败", "worker", name, "error_type", fmt.Sprintf("%T", err))
 	}
 }
 
