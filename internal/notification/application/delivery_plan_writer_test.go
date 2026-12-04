@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
@@ -13,7 +14,7 @@ type countingDeliveryPlanRepository struct {
 	calls int
 }
 
-func (r *countingDeliveryPlanRepository) CreateOrGet(_ context.Context, plan domain.DeliveryPlan) (domain.DeliveryPlan, bool, error) {
+func (r *countingDeliveryPlanRepository) CreateOrGet(_ context.Context, plan domain.DeliveryPlan, _ DeliveryInitialization) (domain.DeliveryPlan, bool, error) {
 	r.calls++
 	return plan, false, nil
 }
@@ -33,7 +34,7 @@ func validPlanForWriter() domain.DeliveryPlan {
 
 func TestDeliveryPlanWriterValidatesBeforePersistence(t *testing.T) {
 	repository := &countingDeliveryPlanRepository{}
-	writer, err := NewDeliveryPlanWriter(repository)
+	writer, err := NewDeliveryPlanWriter(repository, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
