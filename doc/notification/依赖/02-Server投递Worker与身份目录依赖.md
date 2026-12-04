@@ -14,7 +14,7 @@
 
 1. **Worker 生命周期**：DeliveryWorker 已提供单条 Delivery 的 RunOnce 编排（Claim → Inbox EventReader → 指纹校验 → DeliveryExecutionService），但它仍是 Application 单次执行能力；FanoutDispatcher、LeaseRecoveryService、UnknownDeliveryReconciliationService 也没有统一的周期 Worker Facade。Notification Bootstrap 尚未提供不透明 Module/Worker Facade，Server 也未注册 Fanout/Delivery/Lease Recovery/Unknown Reconciliation 的轮询、启动、停止和优雅关闭组件。
 2. **Delivery 事件读取**：已完成。MySQLInboxRepository 实现 application.DeliveryEventReader，按 SourceModule + EventID 读取已接收的不可变 EventEnvelope，DeliveryWorker 在执行前核对 PayloadFingerprint。
-3. **Unknown 扫描**：Unknown 对账用例要求调用方提供 DeliveryID；Storage 有单条 CAS 对账和一致性快照读取，但没有有界列出待对账 Unknown Delivery 的扫描 Port。
+3. **Unknown 扫描**：已补齐有界扫描 Port 与 MariaDB 实现。按 DeliveryID 二进制字典序游标分页，每次最多 1000 条；Application ReconcilePage 逐条复用既有一致性快照、Registry 查询和 CAS 对账，并返回下一游标。当前尚未由 Bootstrap Worker 持有游标并周期调用。
 4. **模板加载/发布**：Template Registry 只有 Register/Render；Template Repository 有 Create/Get，没有启动时枚举/加载全部版本的能力，也没有初始模板发布入口。
 5. **渠道与订阅配置**：ChannelConfig Repository 有 Create/Get；Subscription Repository 有 Create/GetLatest/AppendVersion；当前没有正式配置用例或 Bootstrap 初始配置入口，无法从正式配置流程创建渠道快照和订阅。
 6. **SecretRef 解析**：Server 尚未把 ChannelConfigSnapshot.SecretRef 解析成 Adapter 所需的 Platform Secret。Platform 当前可用的敏感配置入口是 config.Env.Secret；接线时应复用现有入口并明确 SecretRef 对应的环境变量键，不另建 Secret Store。
@@ -38,3 +38,12 @@
 ## 验收证据
 
 Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、真实服务启动/停止与 Worker 恢复记录。Fake Worker 不能替代 Server 运行验收。
+
+
+## 2026-12-04 执行记录
+
+- Unknown Delivery 扫描不再是缺失的 Storage Port：application.UnknownDeliveryScanner 与 MySQLDeliveryRepository.ListUnknownDeliveryIDs 已实现。
+- 分页由 DeliveryID 稳定游标推进；SQL 仅投影 ID，避免无界加载；调用方必须传入 1–1000 的 limit。
+- UnknownDeliveryReconciliationService.ReconcilePage 已增加分页编排和边界测试。
+- 剩余工作：Notification Bootstrap 组合四类 Worker；为 Unknown Reconciliation Worker 持有并轮转游标；接入 Server Lifecycle。模板/渠道配置/SecretRef/WeCom 注册仍未完成。
+- 本记录不代表 Worker 已启动或生产通知闭环已完成。
