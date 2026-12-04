@@ -1695,3 +1695,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - RunResult Finalizer 原先只校验投影的 SchemaVersion 与 RunRef，没有校验 payload 的 `system_as_of`。Projector 即使返回同一 RunRef 但使用另一 PIT 时点的报告也可能通过 Application 边界。已在 `6155b12e` 增加与可信 Run.SystemAsOf 的 UTC RFC3339Nano 精确绑定校验，并增加错误 PIT 回归测试。
 - Storage 静态复核：ClaimAttempt 采用 CapacityGuard→Run→Stage→Attempt 锁序并校验 Attempt 连续性/租约/并发上限；RenewAttemptLease 与 CommitAttemptResult 使用 Run→Stage→Attempt 锁序、数据库时钟和 fencing token；Commit 同事务写 StageOutput、Attempt、Stage；FinalizeRun 锁 Run→Stages→Attempts，并同事务写 ResultSummary、RunResult（若有）、Outbox 和 Run 终态。当前未发现锁序反转，但尚未完成 MariaDB 多 Worker 并发、过期租约回收、取消/Deadline 竞争的专项集成验证。
 - 两个代码提交的 Go Test/Vet/Race 均未运行；当前 HEAD 的完整 CI 也未运行。不能把新增测试描述为通过。
+
+
+### 2026-12-04 P1-0 Data/Platform/Server 出站边界复核补充
+
+- Data Provider Egress 的模块归属已收敛：Provider 端点选择、能力开关、专用 HTTP/TCP Adapter 均由 Data Bootstrap 根据 Data 配置生成；Server 只提供通用 HTTP/TCP Destination Binder，不维护 Provider 清单或业务能力判断。
+- TCP DNS 解析、逐连接 IP 校验、公网地址限制、目的地址白名单和连接超时已由 Platform `tcpclient` 承担；Root Resources 负责创建/关闭共享 Client。Data 只负责 Pytdx/BaoStock 的端点格式与配置语义。
+- Data Bootstrap Dependencies 的 Provider 专用 Doer/Dialer 字段均为非导出字段，Root 无法逐个设置；对外注入点仅为通用 Binder。此项不再作为 Data/Server API 泄漏阻塞。
+- Server 状态文档中 2026-11-30 第一组 Egress 记录里的两条“TCP 校验仍在 Server”“Dependencies 仍待私有化”是第三组实施前的历史描述，已被后续第三组记录覆盖；当前不应重复列为未完成任务。
+- Notification 不需要 RecipientDirectory/RecipientResolver/TargetRef。当前剩余项是目标环境 ChannelConfig/Secret 配置、真实 WeCom 投递及重启/Unknown 恢复验收；Server 状态文档中的旧 Recipient Directory 阻塞描述已过时。
+- Data Provider Probe 已拆出独立文件，但本轮只确认了文件/职责拆分，没有证明大函数内部职责已完全拆解；后续仍按 Data 规划审查，不把移动文件当作逻辑解耦完成。
