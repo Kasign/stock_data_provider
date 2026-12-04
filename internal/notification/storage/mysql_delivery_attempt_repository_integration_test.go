@@ -69,11 +69,11 @@ func TestNotificationMariaDBDeliveryAttemptRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var databaseNow []byte
-	if err := db.QueryRowContext(ctx, `SELECT DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%d %H:%i:%s.%f')`).Scan(&databaseNow); err != nil {
+	var attemptStartedRaw []byte
+	if err := db.QueryRowContext(ctx, `SELECT DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%d %H:%i:%s.%f')`).Scan(&attemptStartedRaw); err != nil {
 		t.Fatal(err)
 	}
-	startedAt, err := parseDatabaseTime(databaseNow)
+	startedAt, err := parseDatabaseTime(attemptStartedRaw)
 	if err != nil {
 		t.Fatal(err)
 	}
