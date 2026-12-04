@@ -85,7 +85,8 @@ type ownerSessionComposition struct {
 	researchflow      *researchflowOwnerComposition
 	authenticator     ownerSessionRequestAuthenticator
 	policyManager     quantcontract.ResultAccessPolicyManager
-	dataPolicyManager dataAuthorizationPolicyManager
+	dataPolicyManager    dataAuthorizationPolicyManager
+	notificationAdmin notificationbootstrap.ConfigurationAdmin
 	cookie            platformsecurity.SessionCookieConfig
 }
 
