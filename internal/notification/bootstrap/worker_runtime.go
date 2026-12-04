@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
-	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/storage"
 	"example.com/stock-analysis-flow/internal/notification/template"
@@ -34,7 +33,7 @@ type WorkerRuntimeDependencies struct {
 	PayloadSchemas []eventcontract.PayloadSchema
 	Clock          Clock
 	Secrets        SecretResolver
-	WeComDoer      wecom.Doer
+	WeComDoer      WeComHTTPDoer
 	Logger         *slog.Logger
 }
 
