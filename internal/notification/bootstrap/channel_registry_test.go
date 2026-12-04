@@ -67,7 +67,7 @@ func TestNewChannelRegistryLoadsExactEnabledWeComVersionsAcrossPages(t *testing.
 		},
 	}
 	disabled := base
-	disabled.ChannelRef = "wecom-disabled"
+	disabled.ChannelRef = "wecom-z-disabled"
 	disabled.Enabled = false
 	disabled.ConfigVersion = 1
 	secret := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
