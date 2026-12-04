@@ -268,6 +268,7 @@ func Run(ctx context.Context) (runErr error) {
 				LeaseRecoveryBatchSize: processConfig.NotificationWorkers.LeaseRecoveryBatchSize,
 				UnknownReconciliationBatchSize: processConfig.NotificationWorkers.UnknownReconciliationBatchSize,
 				ChannelConfigPageSize: processConfig.NotificationWorkers.ChannelConfigPageSize,
+				MaxChannelConfigVersions: processConfig.NotificationWorkers.MaxChannelConfigVersions,
 				TemplateVersionPageSize: processConfig.NotificationWorkers.TemplateVersionPageSize,
 				MaxTemplateVersions: processConfig.NotificationWorkers.MaxTemplateVersions,
 				TemplateMaxBytes: processConfig.NotificationWorkers.TemplateMaxBytes,
