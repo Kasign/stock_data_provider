@@ -18,7 +18,7 @@ type Process struct {
 	OwnerSession              OwnerSession
 	HTTP                      HTTP
 	ResearchNotificationRelay ResearchNotificationRelay
-	NotificationWorkers        NotificationWorkers
+	NotificationWorkers       NotificationWorkers
 	NewsRetention             NewsRetention
 	ResearchflowCapacity      ResearchflowCapacity
 	ResearchflowRunDeadline   time.Duration
