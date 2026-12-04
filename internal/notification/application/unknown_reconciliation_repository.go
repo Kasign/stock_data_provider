@@ -15,3 +15,10 @@ var ErrUnknownReconciliationConflict = errors.New("notification: unknown reconci
 type UnknownDeliveryReconciliationRepository interface {
 	ReconcileUnknown(ctx context.Context, expectedVersion int64, next domain.DeliveryRecord, event domain.DeliveryStateEvent) error
 }
+
+
+// UnknownDeliveryScanner 按 DeliveryID 稳定排序分页列出待对账记录。
+// afterDeliveryID 为空表示从头开始；返回数量不得超过 limit。
+type UnknownDeliveryScanner interface {
+	ListUnknownDeliveryIDs(ctx context.Context, afterDeliveryID string, limit int) ([]string, error)
+}
