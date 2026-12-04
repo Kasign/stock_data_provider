@@ -119,7 +119,7 @@ func TestDeliveryPlanRepositoryRejectsFingerprintConflict(t *testing.T) {
 	plan := validPlanForRepository()
 	plan.PlanFingerprint, _ = plan.CalculateFingerprint()
 	repo := newMemoryDeliveryPlans()
-	if _, duplicate, err := repo.CreateOrGet(context.Background(), plan); err != nil || duplicate {
+	if _, duplicate, err := repo.CreateOrGet(context.Background(), plan, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute}); err != nil || duplicate {
 		t.Fatalf("first plan should be created, duplicate=%v err=%v", duplicate, err)
 	}
 
