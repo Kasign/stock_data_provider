@@ -194,17 +194,19 @@ func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
 		return
 	}
 	previousCursor := *cursor
+	invalidCursor := false
 	result, runErr := w.operations.UnknownReconciliation(
 		ctx, previousCursor, now, w.config.UnknownReconciliationBatchSize,
 	)
 	if result.NextCursor != "" {
 		if result.NextCursor <= previousCursor {
+			invalidCursor = true
 			runErr = errors.Join(runErr, errors.New("notification: unknown reconciliation cursor did not advance in ASCII binary order"))
 		} else {
 			*cursor = result.NextCursor
 		}
 	}
-	if result.PageComplete {
+	if result.PageComplete && !invalidCursor {
 		*cursor = ""
 	} else if runErr == nil && result.NextCursor == "" {
 		runErr = errors.New("notification: unknown reconciliation cursor did not advance")
