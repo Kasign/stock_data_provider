@@ -56,7 +56,10 @@ type WorkerRuntimeConfig struct {
 	DeliveryLeaseDuration time.Duration
 	DeliveryMaxAttempts   int
 	DeliveryDeadlineAfter time.Duration
-	RetryPolicy           application.RetryPolicy
+	DeliveryRetryMaxElapsed        time.Duration
+	DeliveryRetryPerAttemptTimeout time.Duration
+	DeliveryRetryBaseDelay         time.Duration
+	DeliveryRetryMaxDelay          time.Duration
 
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
@@ -192,7 +195,12 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create preflight completion service: %w", err)
 	}
-	completion, err := application.NewDeliveryCompletionService(deliveries, attempts, cfg.RetryPolicy)
+	retryPolicy := application.RetryPolicy{
+		MaxAttempts: cfg.DeliveryMaxAttempts, MaxElapsed: cfg.DeliveryRetryMaxElapsed,
+		PerAttemptTimeout: cfg.DeliveryRetryPerAttemptTimeout,
+		BaseDelay: cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
+	}
+	completion, err := application.NewDeliveryCompletionService(deliveries, attempts, retryPolicy)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create delivery completion service: %w", err)
 	}
@@ -216,14 +224,14 @@ func NewWorkerRuntime(
 
 	leaseRecovery := &application.LeaseRecoveryService{
 		Scanner: deliveries, Attempts: attempts, Repository: deliveries,
-		RetryPolicy: cfg.RetryPolicy, RandomUnit: mathrand.Float64,
+		RetryPolicy: retryPolicy, RandomUnit: mathrand.Float64,
 	}
 	snapshotReader, err := storage.NewMySQLDeliveryConsistencySnapshotReader(deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create delivery consistency reader: %w", err)
 	}
 	unknownService, err := application.NewUnknownDeliveryReconciliationService(
-		snapshotReader, channels, deliveries, cfg.RetryPolicy,
+		snapshotReader, channels, deliveries, retryPolicy,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create unknown reconciliation service: %w", err)
@@ -273,7 +281,10 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.DeliveryLeaseDuration < time.Microsecond ||
 		cfg.DeliveryMaxAttempts < 1 || cfg.DeliveryMaxAttempts > 100 ||
 		cfg.DeliveryDeadlineAfter < time.Second || cfg.DeliveryDeadlineAfter > 30*24*time.Hour ||
-		cfg.RetryPolicy.MaxAttempts != cfg.DeliveryMaxAttempts ||
+		cfg.DeliveryRetryMaxElapsed < time.Millisecond ||
+		cfg.DeliveryRetryPerAttemptTimeout < time.Millisecond ||
+		cfg.DeliveryRetryBaseDelay < time.Millisecond ||
+		cfg.DeliveryRetryMaxDelay < cfg.DeliveryRetryBaseDelay ||
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
@@ -281,7 +292,12 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 {
 		return errors.New("notification bootstrap: worker runtime configuration is invalid")
 	}
-	if err := cfg.RetryPolicy.Validate(); err != nil {
+	retryPolicy := application.RetryPolicy{
+		MaxAttempts: cfg.DeliveryMaxAttempts, MaxElapsed: cfg.DeliveryRetryMaxElapsed,
+		PerAttemptTimeout: cfg.DeliveryRetryPerAttemptTimeout,
+		BaseDelay: cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
+	}
+	if err := retryPolicy.Validate(); err != nil {
 		return err
 	}
 	return cfg.TemplateLimits.Validate()
