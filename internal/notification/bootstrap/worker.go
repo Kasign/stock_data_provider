@@ -11,24 +11,24 @@ import (
 	"time"
 )
 
-var ErrWorkerFacadeConfiguration = errors.New("notification: worker facade configuration is invalid")
+var ErrworkerFacadeConfiguration = errors.New("notification: worker facade configuration is invalid")
 
-// WorkerOperations 是 Notification 内部用例的窄适配面；Server 只持有 WorkerFacade 生命周期。
-type WorkerOperations struct {
+// workerOperations 是 Notification 内部用例的窄适配面；Server 只持有 workerFacade 生命周期。
+type workerOperations struct {
 	Fanout                func(context.Context, string) error
 	Delivery              func(context.Context, string) error
 	LeaseRecovery         func(context.Context, time.Time, int) error
-	UnknownReconciliation func(context.Context, string, time.Time, int) (UnknownPageResult, error)
+	UnknownReconciliation func(context.Context, string, time.Time, int) (unknownPageResult, error)
 }
 
-// UnknownPageResult 将分页游标留在 Notification Worker 内部，不暴露 Delivery/Attempt 数据。
-type UnknownPageResult struct {
+// unknownPageResult 将分页游标留在 Notification Worker 内部，不暴露 Delivery/Attempt 数据。
+type unknownPageResult struct {
 	NextCursor   string
 	PageComplete bool
 }
 
-// WorkerFacadeConfig 定义四类 Notification Worker 的调度参数。
-type WorkerFacadeConfig struct {
+// workerFacadeConfig 定义四类 Notification Worker 的调度参数。
+type workerFacadeConfig struct {
 	WorkerID                       string
 	FanoutInterval                 time.Duration
 	DeliveryInterval               time.Duration
@@ -38,16 +38,16 @@ type WorkerFacadeConfig struct {
 	UnknownReconciliationBatchSize int
 }
 
-// WorkerFacade 是 Notification 对外唯一的投递 Worker 生命周期入口。
-type WorkerFacade interface {
+// workerFacade 是 Notification 对外唯一的投递 Worker 生命周期入口。
+type workerFacade interface {
 	Name() string
 	Start(context.Context) error
 	Stop(context.Context) error
 }
 
 type workerFacade struct {
-	operations WorkerOperations
-	config     WorkerFacadeConfig
+	operations workerOperations
+	config     workerFacadeConfig
 	clock      Clock
 	logger     *slog.Logger
 
@@ -57,12 +57,12 @@ type workerFacade struct {
 	done    chan struct{}
 }
 
-func NewWorkerFacade(
-	operations WorkerOperations,
-	config WorkerFacadeConfig,
+func newworkerFacade(
+	operations workerOperations,
+	config workerFacadeConfig,
 	clock Clock,
 	logger *slog.Logger,
-) (WorkerFacade, error) {
+) (workerFacade, error) {
 	if operations.Fanout == nil || operations.Delivery == nil ||
 		operations.LeaseRecovery == nil || operations.UnknownReconciliation == nil ||
 		clock == nil || strings.TrimSpace(config.WorkerID) == "" ||
@@ -71,7 +71,7 @@ func NewWorkerFacade(
 		config.LeaseRecoveryInterval < time.Second || config.UnknownReconciliationInterval < time.Second ||
 		config.LeaseRecoveryBatchSize < 1 || config.LeaseRecoveryBatchSize > 1000 ||
 		config.UnknownReconciliationBatchSize < 1 || config.UnknownReconciliationBatchSize > 1000 {
-		return nil, ErrWorkerFacadeConfiguration
+		return nil, ErrworkerFacadeConfiguration
 	}
 	if logger == nil {
 		logger = slog.Default()
@@ -86,7 +86,7 @@ func (w *workerFacade) Name() string { return "notification-workers" }
 
 func (w *workerFacade) Start(ctx context.Context) error {
 	if w == nil || ctx == nil {
-		return ErrWorkerFacadeConfiguration
+		return ErrworkerFacadeConfiguration
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -137,7 +137,7 @@ func (w *workerFacade) Start(ctx context.Context) error {
 
 func (w *workerFacade) Stop(ctx context.Context) error {
 	if w == nil || ctx == nil {
-		return ErrWorkerFacadeConfiguration
+		return ErrworkerFacadeConfiguration
 	}
 	w.mu.Lock()
 	if !w.started {
@@ -228,7 +228,7 @@ func (w *workerFacade) runAndLog(ctx context.Context, name string, operation fun
 func (w *workerFacade) now() (time.Time, error) {
 	now := w.clock.Now()
 	if now.IsZero() || now.Location() != time.UTC {
-		return time.Time{}, fmt.Errorf("%w: clock must return UTC", ErrWorkerFacadeConfiguration)
+		return time.Time{}, fmt.Errorf("%w: clock must return UTC", ErrworkerFacadeConfiguration)
 	}
 	return now.UTC().Truncate(time.Microsecond), nil
 }
