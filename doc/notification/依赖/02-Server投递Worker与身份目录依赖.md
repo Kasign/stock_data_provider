@@ -84,7 +84,14 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 
 ### 2026-12-04 Bootstrap 渠道注册与 Server SecretRef 解析
 
-- Notification Bootstrap 新增 `NewChannelRegistry`：分页读取全部持久化渠道版本，逐条校验顺序与配置结构；启用的 WeCom 版本必须成功解析 SecretRef 并构造 Adapter，启用但未知的渠道类型会使启动失败；禁用版本不会注册为可发送 Adapter。
+- Notification Bootstrap 新增包内私有 `newChannelRegistry`：分页读取全部持久化渠道版本，逐条校验顺序与配置结构；启用的 WeCom 版本必须成功解析 SecretRef 并构造 Adapter，启用但未知的渠道类型会使启动失败；禁用版本不会注册为可发送 Adapter。
 - Server 新增 `notificationEnvSecretResolver`，只接受 `env://ENV_KEY` 格式的 SecretRef，并通过 `platform/config.Env.Secret` 返回脱敏 Secret。环境变量键仅允许大写字母、数字和下划线；未配置或格式不符均 fail closed。
-- 当前还未由 Server Worker 生产组合调用 `NewChannelRegistry`；Root 受控 HTTP Client 绑定、Worker Application/Storage 构造及 Lifecycle 注册仍待完成。
+- 当前还未由 Server Worker 生产组合调用 `newChannelRegistry`；Root 受控 HTTP Client 绑定、Worker Application/Storage 构造及 Lifecycle 注册仍待完成。
 - `593e704` 的 Go Test Suite/Required Checks 尚未返回最终结果；`37d81f7` 暴露的 gofmt 问题已在后续提交修正。
+
+
+### 2026-12-04 Bootstrap API 门禁反馈
+
+- `593e704` 的 Required Checks 拦截了未接入包外消费者的导出函数 `NewChannelRegistry`，属于正确的 API 泄漏门禁，不是测试配置问题。
+- 已在 `9043535` / `b2621a0` 将其收回为 Bootstrap 包内私有 `newChannelRegistry`，保留内部测试；未放宽门禁，也未伪造调用者。
+- 最新代码基线 `b2621a0` 的 Required Checks、Go Test Suite、Integration CI 正在重新执行，尚未验收。
