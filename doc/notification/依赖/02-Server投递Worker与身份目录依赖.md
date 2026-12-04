@@ -95,3 +95,13 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - `593e704` 的 Required Checks 拦截了未接入包外消费者的导出函数 `NewChannelRegistry`，属于正确的 API 泄漏门禁，不是测试配置问题。
 - 已在 `9043535` / `b2621a0` 将其收回为 Bootstrap 包内私有 `newChannelRegistry`，保留内部测试；未放宽门禁，也未伪造调用者。
 - 最新代码基线 `b2621a0` 的 Required Checks、Go Test Suite、Integration CI 正在重新执行，尚未验收。
+
+
+### 2026-12-04 Fanout→Delivery 队列断点复核
+
+- 复核 `MySQLDeliveryPlanRepository.CreateOrGet`：当前只向 `notification_delivery_plans` 写入不可变计划，并在唯一键冲突时读取、比较原计划；没有创建 `notification_deliveries`。
+- Delivery Worker 的 `DeliveryClaimer` 是 `MySQLDeliveryRepository.ClaimDue`，只扫描 `notification_deliveries`。V1 Schema 中 Delivery 表通过外键引用 Plan，但不存在触发器或自动物化逻辑。
+- 因此当前 Fanout 成功创建的 Plan 不会自然进入 Delivery Worker 的待发送队列；即使四类 Worker 生命周期接通，Fanout→Delivery 仍会断开。这是生产闭环的实质阻断，不是单纯缺少 Worker 调度。
+- `DeliveryRecord` 初始化必须满足：`status=queued`、`version=1`、`attempt_count=0`、正数 `max_attempts`、UTC `created_at/updated_at/deadline_at`，且 Deadline 晚于创建时间。初始版本不应伪造 version=1 状态事件；后续状态变更才按 version 递增追加事件。
+- 正确收敛点应在 Notification Application/Storage 的计划创建契约中明确 Delivery 初始化策略，并由 Storage 在同一 MariaDB 事务内写入 Plan 与初始 Delivery；重复计划必须验证 Plan 与 Delivery 两侧身份一致，提交结果不确定必须返回 `ErrPersistenceOutcomeUnknown`，不能补偿性猜测或盲目重建。
+- 初始化策略需要显式配置 MaxAttempts 与 Delivery TTL/Deadline，不应在 Storage 里散落硬编码值。下一步先定义这个最小契约及集成测试，再接四类 Worker。
