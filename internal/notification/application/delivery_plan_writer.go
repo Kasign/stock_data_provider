@@ -12,7 +12,7 @@ var ErrDeliveryPlanRepositoryUnavailable = errors.New("notification: delivery pl
 // DeliveryPlanWriter is the application boundary for persisting immutable plans.
 // It validates structure and fingerprint independently before invoking persistence.
 type DeliveryPlanWriter struct {
-	repository      DeliveryPlanRepository
+	repository     DeliveryPlanRepository
 	initialization DeliveryInitialization
 }
 
