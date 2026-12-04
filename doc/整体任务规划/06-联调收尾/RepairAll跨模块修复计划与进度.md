@@ -3,18 +3,19 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`da4bd51608116d259c90204b32d0a1759f9bc0cf`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
+- 本轮代码整改基线：`1b4900a4edbd76629d791444f21c51f378fed07c`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`da4bd51608116d259c90204b32d0a1759f9bc0cf`（本次复核基线；后续文档提交不改变代码事实）。
+- 当前代码复核基线：`1b4900a4edbd76629d791444f21c51f378fed07c`（本次复核基线；后续文档提交不改变代码事实）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
 ## 当前执行状态（2026-12-04）
 
-- 当前分支：`repair_all`；本次代码复核基线：`069175c2174208341d674eba8c8630495e0aaa37`。
+- 当前分支：`repair_all`；本次代码复核基线：`1b4900a4edbd76629d791444f21c51f378fed07c`。
 - News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
 - Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
+- Research News Evidence Importer 已收回 Research Bootstrap：Server MariaDB 集成测试使用 Bootstrap `EvidenceImporter`，不再直接构造或持有 `research/adapters/news.Importer`；Research Contract 不再导出该 Adapter alias。
 - Quant Contract 已移除不被跨模块直接使用的 InputNotApplicableError/ReasonInput* 和 ResultOutputContract 导出，仅保留原因码映射函数。
 - MarketData Contract 已删除无跨模块消费者的 MarketDataReader alias、Module.Application() 与未消费错误 alias；Root 继续通过 Data Module 的稳定领域方法接入。
 - Notification Bootstrap 已将无跨模块分支消费者的 ErrClockUnavailable 改为内部错误，缩小公开错误面。
