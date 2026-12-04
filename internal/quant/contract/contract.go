@@ -57,8 +57,6 @@ type ResultEnvelope = quantresult.Envelope
 // 结果读取与授权端口。
 const RiskDecisionPurpose = "risk_decision"
 
-type ResultRepository = quantresult.Repository
-
 type ResultAccessPolicyManager interface {
 	Current(context.Context) (ResultAccessPolicyState, error)
 	Publish(context.Context, string, uint64) (ResultAccessPolicyState, error)

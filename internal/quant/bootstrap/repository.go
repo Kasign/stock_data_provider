@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
@@ -12,11 +11,14 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/storage"
 )
 
-var _ contract.ResultRepository = (*storage.MySQLRepository)(nil)
-
-func NewResultRepository(db *sql.DB) (contract.ResultRepository, error) {
-	return storage.NewMySQLRepository(db)
+// resultRepository is Quant-owned persistence. Neither the Repository interface nor
+// its concrete MySQL adapter crosses the Bootstrap boundary.
+type resultRepository interface {
+	result.Repository
+	GetRecord(context.Context, string) (result.Record, error)
 }
+
+var _ resultRepository = (*storage.MySQLRepository)(nil)
 
 // NewResultAccessPolicyManager assembles Quant's Owner policy use case with its
 // Quant-owned MySQL store. Server owns authentication and passes only the trusted Owner identity.
@@ -28,34 +30,26 @@ func NewResultAccessPolicyManager(db *sql.DB) (contract.ResultAccessPolicyManage
 	return application.NewResultAccessPolicyManager(store)
 }
 
-// NewAuthorizedResultReader assembles the Quant-owned current-policy guard, immutable record reader,
-// access auditor and Application use case. Run association and trusted principal resolution are
-// supplied by the Root composition because they belong to Researchflow and Server respectively.
-func NewAuthorizedResultReader(
-	db *sql.DB,
-	repository contract.ResultRepository,
+// NewAuthorizedResultReader creates the authorized result read use case from the
+// repository privately owned by this Quant Researchflow capability set.
+func (c *ResearchflowCapabilities) NewAuthorizedResultReader(
 	associations contract.ResultAssociationVerifier,
 	principals contract.PrincipalResolver,
 	now func() time.Time,
 ) (contract.GetResult, error) {
-	if db == nil || repository == nil || associations == nil || principals == nil || now == nil {
+	if c == nil || c.db == nil || c.repository == nil ||
+		associations == nil || principals == nil || now == nil {
 		return nil, application.ErrInvalidGetResultRequest
 	}
-	records, ok := repository.(interface {
-		GetRecord(context.Context, string) (result.Record, error)
-	})
-	if !ok {
-		return nil, errors.New("Quant Result Repository does not provide immutable record reads")
-	}
-	policyGuard, err := storage.NewMySQLResultAccessPolicyStore(db)
+	policyGuard, err := storage.NewMySQLResultAccessPolicyStore(c.db)
 	if err != nil {
 		return nil, err
 	}
-	auditor, err := storage.NewMySQLAccessAuditor(db)
+	auditor, err := storage.NewMySQLAccessAuditor(c.db)
 	if err != nil {
 		return nil, err
 	}
-	authorizedReader, err := storage.NewMySQLAuthorizedResultReader(policyGuard, records, associations)
+	authorizedReader, err := storage.NewMySQLAuthorizedResultReader(policyGuard, c.repository, associations)
 	if err != nil {
 		return nil, err
 	}

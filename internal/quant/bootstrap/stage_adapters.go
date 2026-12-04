@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
-	"example.com/stock-analysis-flow/internal/quant/contract"
-	"example.com/stock-analysis-flow/internal/quant/registry"
+		"example.com/stock-analysis-flow/internal/quant/registry"
+	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/stage"
 )
 
@@ -16,7 +16,7 @@ import (
 func newSMA20StageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
-	repository contract.ResultRepository,
+	repository result.Repository,
 	now func() time.Time,
 ) (*stage.SMA20Adapter, error) {
 	if snapshots == nil || reader == nil || repository == nil || now == nil {
@@ -37,7 +37,7 @@ func newSMA20StageAdapter(
 func newFactorStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
-	repository contract.ResultRepository,
+	repository result.Repository,
 	now func() time.Time,
 ) (*stage.FactorAdapter, error) {
 	if snapshots == nil || reader == nil || repository == nil || now == nil {
@@ -58,7 +58,7 @@ func newFactorStageAdapter(
 func newTrendStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
-	repository contract.ResultRepository,
+	repository result.Repository,
 	now func() time.Time,
 ) (*stage.TrendAdapter, error) {
 	if snapshots == nil || reader == nil || repository == nil || now == nil {
@@ -85,7 +85,7 @@ func newRiskStageAdapter(
 	limitPools stage.LimitPoolSnapshotCreator,
 	limitPoolReader application.LimitPoolFactsReader,
 	decisions application.RiskDecisionIDGenerator,
-	repository contract.ResultRepository,
+	repository result.Repository,
 	now func() time.Time,
 ) (*stage.RiskAdapter, error) {
 	if facts == nil || factsReader == nil || orderBooks == nil || orderBookReader == nil ||

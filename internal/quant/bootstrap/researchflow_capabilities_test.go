@@ -1,10 +1,12 @@
 package bootstrap
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 type quantCapabilityDailyBarsPorts struct {
@@ -21,7 +23,13 @@ type quantCapabilityRiskPorts struct {
 	quantcontract.LimitPoolFactsReader
 }
 
-type quantCapabilityRepository struct{ quantcontract.ResultRepository }
+type quantCapabilityRepository struct{}
+
+func (quantCapabilityRepository) Save(context.Context, quantresult.Record) error { return nil }
+
+func (quantCapabilityRepository) GetRecord(context.Context, string) (quantresult.Record, error) {
+	return quantresult.Record{}, nil
+}
 type quantCapabilityDecisionIDs struct {
 	quantcontract.RiskDecisionIDGenerator
 }
@@ -49,7 +57,7 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		LimitPoolSnapshotCreator:    riskPorts,
 		LimitPoolFactsReader:        riskPorts,
 		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
-		Repository:                  quantCapabilityRepository{},
+		resultRepository:            quantCapabilityRepository{},
 		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 		DailyBarsProviderCodes:      []string{QuantProviderCode},
 	})

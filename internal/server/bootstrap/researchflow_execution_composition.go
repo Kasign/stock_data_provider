@@ -85,12 +85,7 @@ func newResearchflowComposition(
 	newsDeclaration := newsCapabilities.Declaration()
 
 	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
-	var quantRepository quantcontract.ResultRepository
 	if dataModule != nil {
-		quantRepository, err = quantbootstrap.NewResultRepository(shared.DB)
-		if err != nil {
-			return nil, fmt.Errorf("create Quant module Result Repository: %w", err)
-		}
 		providerCodes := dailyBarsProviderCodes(dataModule)
 		if len(providerCodes) > 0 {
 			dailyBarsAdapter, adapterErr := newQuantDataSnapshotAdapter(dataModule)
@@ -115,7 +110,7 @@ func newResearchflowComposition(
 				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
 				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
 				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
-				Repository:      quantRepository, Now: func() time.Time { return time.Now().UTC() },
+				DB: shared.DB, Now: func() time.Time { return time.Now().UTC() },
 				DailyBarsProviderCodes: providerCodes,
 			})
 			if err != nil {
@@ -150,13 +145,9 @@ func newResearchflowComposition(
 	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
-	var quantResultRepository quantcontract.ResultRepository
-	if quantCapabilities != nil {
-		quantResultRepository = quantRepository
-	}
 	var quantResultReader *researchflowQuantResultReader
 	var quantResultsForRun quantResultsForRunUseCase
-	if quantResultRepository != nil {
+	if quantCapabilities != nil {
 		associationVerifier, associationErr := quantbootstrap.NewResultAssociationVerifier(
 			quantRunStageReaderAdapter{runs: runRepository},
 			quantStageOutputAssociationReader{reader: stageOutputReader},
@@ -164,9 +155,9 @@ func newResearchflowComposition(
 		if associationErr != nil {
 			return nil, fmt.Errorf("create Quant Result Association verifier: %w", associationErr)
 		}
-		getQuantResult, getResultErr := quantbootstrap.NewAuthorizedResultReader(
-			shared.DB, quantResultRepository, associationVerifier,
-			researchflowWorkerPrincipalResolver{}, func() time.Time { return time.Now().UTC() },
+		getQuantResult, getResultErr := quantCapabilities.NewAuthorizedResultReader(
+			associationVerifier, researchflowWorkerPrincipalResolver{},
+			func() time.Time { return time.Now().UTC() },
 		)
 		if getResultErr != nil {
 			return nil, fmt.Errorf("create Quant authorized GetResult Application Service: %w", getResultErr)

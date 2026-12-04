@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/result"
+	"example.com/stock-analysis-flow/internal/quant/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -20,6 +23,8 @@ const (
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
+	DB                          *sql.DB
+	resultRepository            resultRepository
 	DailyBarsSnapshotCreator    quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
 	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
@@ -29,7 +34,6 @@ type ResearchflowDependencies struct {
 	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
 	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
 	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
-	Repository                  quantcontract.ResultRepository
 	Now                         func() time.Time
 	DailyBarsProviderCodes      []string
 }
@@ -37,6 +41,8 @@ type ResearchflowDependencies struct {
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
 type ResearchflowCapabilities struct {
 	declaration stageport.ModuleCapabilities
+	db          *sql.DB
+	repository  resultRepository
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when the
@@ -59,28 +65,37 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||
 		dependencies.OrderBookSnapshotCreator == nil || dependencies.OrderBookFactsReader == nil ||
 		dependencies.LimitPoolSnapshotCreator == nil || dependencies.LimitPoolFactsReader == nil ||
-		dependencies.RiskDecisionIDs == nil || dependencies.Repository == nil || dependencies.Now == nil {
+		dependencies.RiskDecisionIDs == nil || dependencies.Now == nil ||
+		(dependencies.DB == nil && dependencies.resultRepository == nil) {
 		return nil, errors.New("Quant Researchflow Bootstrap dependencies are incomplete")
 	}
 	sort.Strings(providerCodes)
 
+	repository := dependencies.resultRepository
+	if repository == nil {
+		var err error
+		repository, err = storage.NewMySQLRepository(dependencies.DB)
+		if err != nil {
+			return nil, fmt.Errorf("create Quant-owned Result Repository: %w", err)
+		}
+	}
 	smaAdapter, err := newSMA20StageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		dependencies.Repository, dependencies.Now,
+		repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant SMA20 Stage adapter: %w", err)
 	}
 	factorAdapter, err := newFactorStageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		dependencies.Repository, dependencies.Now,
+		repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Factor Stage adapter: %w", err)
 	}
 	trendAdapter, err := newTrendStageAdapter(
 		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		dependencies.Repository, dependencies.Now,
+		repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Trend Stage adapter: %w", err)
@@ -89,7 +104,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		dependencies.TradingFactsSnapshotCreator, dependencies.TradingFactsReader,
 		dependencies.OrderBookSnapshotCreator, dependencies.OrderBookFactsReader,
 		dependencies.LimitPoolSnapshotCreator, dependencies.LimitPoolFactsReader,
-		dependencies.RiskDecisionIDs, dependencies.Repository, dependencies.Now,
+		dependencies.RiskDecisionIDs, repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Risk Stage adapter: %w", err)
@@ -139,7 +154,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	if err := declaration.Validate(); err != nil {
 		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
 	}
-	return &ResearchflowCapabilities{declaration: declaration}, nil
+	return &ResearchflowCapabilities{declaration: declaration, db: dependencies.DB, repository: repository}, nil
 }
 
 // Declaration returns a defensive copy of the module-owned capability contract.

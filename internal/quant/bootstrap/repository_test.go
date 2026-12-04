@@ -1,26 +1,11 @@
 package bootstrap
 
-import (
-	"database/sql"
-	"testing"
-)
+import "testing"
 
-func TestNewResultRepositoryRequiresDatabase(t *testing.T) {
-	if _, err := NewResultRepository(nil); err == nil {
-		t.Fatal("Quant Result Repository accepted a nil database")
-	}
-}
-
-func TestNewAuthorizedResultReaderRequiresDependencies(t *testing.T) {
-	if _, err := NewAuthorizedResultReader(nil, nil, nil, nil, nil); err == nil {
+func TestResearchflowCapabilitiesNewAuthorizedResultReaderRequiresDependencies(t *testing.T) {
+	var capabilities *ResearchflowCapabilities
+	if _, err := capabilities.NewAuthorizedResultReader(nil, nil, nil); err == nil {
 		t.Fatal("Quant authorized result reader accepted incomplete dependencies")
-	}
-}
-
-func TestNewResultRepositoryRejectsMissingDatabaseBeforeAdapterConstruction(t *testing.T) {
-	_, err := NewResultRepository((*sql.DB)(nil))
-	if err == nil {
-		t.Fatal("Quant Result Repository accepted a typed nil database")
 	}
 }
 
