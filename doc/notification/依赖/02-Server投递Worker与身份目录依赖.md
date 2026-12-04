@@ -15,10 +15,10 @@
 1. **Worker 生命周期**：Notification Bootstrap 已有包内私有 workerFacade 生命周期实现，内部统一管理 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 四个独立周期循环，支持启动立即执行、独立间隔、停止取消和等待退出。它尚未成为模块公开 Facade：当前仍通过包内 workerOperations 回调接收用例，尚未完成 Notification Bootstrap 内部 Application/Storage 生产组合，Server 也未注册组件。
 2. **Delivery 事件读取**：已完成。MySQLInboxRepository 实现 application.DeliveryEventReader，按 SourceModule + EventID 读取已接收的不可变 EventEnvelope，DeliveryWorker 在执行前核对 PayloadFingerprint。
 3. **Unknown 扫描**：已补齐有界扫描 Port 与 MariaDB 实现。`notification_deliveries.delivery_id` 使用 `ascii_bin`，V2 索引为 `(status, delivery_id)`；SQL 按相同二进制序执行游标分页，每次最多 1000 条。Application ReconcilePage 逐条复用既有一致性快照、Registry 查询和 CAS 对账，并返回下一游标。私有 workerFacade 已持有游标并校验严格单调推进，但其操作回调尚未连接到真实 ReconcilePage。
-4. **模板加载/发布**：Template Registry 已有 `LoadVersionsFromRepository`，可对明确给定的版本集合做校验后原子装载；MySQL Template Repository 仍没有版本枚举能力，因此启动时无法发现所有历史 Delivery 引用版本。也没有初始模板发布入口。
+4. **模板加载/发布**：Template Registry 已有 `LoadVersionsFromRepository`，MySQL Template Repository 新增 `ListVersionRefsPage`，按 `(template_id, version)` 有界枚举引用；启动时可以分页发现全部模板版本，再交由 Registry 按精确版本校验并原子装载。初始模板发布入口仍缺失。
 5. **渠道与订阅配置**：ChannelConfig Repository 有 Create/Get；Subscription Repository 有 Create/GetLatest/AppendVersion；当前没有正式配置用例或 Bootstrap 初始配置入口，无法从正式配置流程创建渠道快照和订阅。
 6. **SecretRef 解析**：Server 尚未把 ChannelConfigSnapshot.SecretRef 解析成 Adapter 所需的 `platform/config.Secret`。Platform 当前提供 `config.Env.Secret(key)`，Secret 的格式化、日志和序列化均脱敏；但没有 SecretRef Resolver。生产接线需要在 Root 建立明确的 SecretRef→环境变量键映射，并将 `Env.Secret` 返回值传入 Adapter，不能把 `Secret.Value()` 写入日志或数据库。
-7. **渠道注册**：`application.ChannelRegistry.RegisterSnapshot/Resolve` 已支持精确版本绑定；`wecom.New(snapshot, config.Secret, Doer)` 已校验渠道类型、启用状态和官方 Webhook Host。缺少的是 MySQL ChannelConfigRepository 的版本枚举、按每个版本解析 SecretRef、通过 `Resources.BindHTTPDestination` 创建 `qyapi.weixin.qq.com:443` 受控 Doer，并将 Adapter 注册到 ChannelRegistry 的 Bootstrap 组合。
+7. **渠道注册**：`application.ChannelRegistry.RegisterSnapshot/Resolve` 已支持精确版本绑定；`wecom.New(snapshot, config.Secret, Doer)` 已校验渠道类型、启用状态和官方 Webhook Host。MySQL ChannelConfigRepository 新增 `ListPage`，按 `(channel_ref, config_version)` 有界枚举并逐条校验 Digest。剩余是按每个版本解析 SecretRef、通过 `Resources.BindHTTPDestination` 创建 `qyapi.weixin.qq.com:443` 受控 Doer，并将 Adapter 注册到 ChannelRegistry 的 Bootstrap 组合。
 
 以上是源码确认的缺口，不得用 Fake、空目录、硬编码地址或默认模板冒充生产配置；不得恢复 Recipient 目录或新增 TargetRef。
 
@@ -72,3 +72,11 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - `platform/time.SystemClock` 可满足 Application Clock；MariaDB UTC Clock 用于跨实例/数据库权威时间决策时需按现有接口选择，不能混用本机时间替代数据库租约判断。
 - 当前真正阻断生产装配的不是缺少单次 Use Case，而是：Channel Config 版本枚举与 SecretRef Resolver、Template 版本枚举/启动装载、Worker 参数配置、Filter Matcher（仅当启用过滤条件时）、Bootstrap 内部组合及 Server Lifecycle 注册。
 - `b413ee6` 的 MariaDB CI 曾因迁移集成测试仍断言仅有 V1 而失败；已在 `2afde7f` 更新为 V1+V2 顺序与幂等断言。`f02baaf` 的新 SHA CI 仍待完成，不能提前标记通过。
+
+
+### 2026-12-04 配置版本启动枚举能力
+
+- `MySQLChannelConfigRepository.ListPage`：按 ChannelRef ASCII 二进制序和 ConfigVersion 分页，单页 1–1000 条，读取完整快照并重新校验 Domain 结构及 Digest；游标复合键与主键顺序一致。
+- `MySQLTemplateRepository.ListVersionRefsPage`：按 TemplateID ASCII 二进制序和 Version 分页，单页 1–1000 条；只枚举版本引用，模板正文仍由 Registry 对精确版本读取、校验和编译。
+- 两个分页接口均采用 limit+1 判断是否完成，返回稳定复合游标；非法半游标会 fail closed。MariaDB 集成测试覆盖跨页、版本递增、跨 ChannelRef 和非法游标。
+- 这两项只补齐启动枚举能力，不等于 SecretRef 已解析、WeCom Adapter 已注册或模板已发布。当前 HEAD `df82479` 的 CI 尚未返回结果。
