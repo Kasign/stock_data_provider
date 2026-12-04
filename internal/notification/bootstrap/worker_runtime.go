@@ -120,6 +120,9 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: load channel registry: %w", err)
 	}
+	channelResolver := &liveChannelResolver{
+		registry: channels, repository: channelConfigs, secrets: deps.Secrets, wecomDoer: deps.WeComDoer,
+	}
 
 	templateLimits := template.Limits{
 		MaxTemplateBytes: cfg.TemplateMaxBytes,
@@ -196,7 +199,7 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create inbox event reader: %w", err)
 	}
-	preflight, err := application.NewDeliveryPreflight(subscriptions, channels)
+	preflight, err := application.NewDeliveryPreflight(subscriptions, channelResolver)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create delivery preflight: %w", err)
 	}
@@ -240,7 +243,7 @@ func NewWorkerRuntime(
 		return nil, fmt.Errorf("notification bootstrap: create delivery consistency reader: %w", err)
 	}
 	unknownService, err := application.NewUnknownDeliveryReconciliationService(
-		snapshotReader, channels, deliveries, retryPolicy,
+		snapshotReader, channelResolver, deliveries, retryPolicy,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create unknown reconciliation service: %w", err)
