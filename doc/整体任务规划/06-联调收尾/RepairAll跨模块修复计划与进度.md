@@ -3,16 +3,16 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`1b4900a4edbd76629d791444f21c51f378fed07c`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
+- 本轮代码整改基线：`c314e351d86c703169747547d064e425153a9c99`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均通过。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`e2f0fef0f45ff74151badb7d6eb0a35b8ee469c3`（本次复核基线；后续文档提交不改变代码事实）。
+- 当前代码复核基线：`c314e351d86c703169747547d064e425153a9c99`（本次代码与验证基线；后续文档提交不改变代码事实）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
 ## 当前执行状态（2026-12-04）
 
-- 当前分支：`repair_all`；本次代码复核基线：`1b4900a4edbd76629d791444f21c51f378fed07c`。
+- 当前分支：`repair_all`；本次代码与验证基线：`c314e351d86c703169747547d064e425153a9c99`。
 - News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
 - Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
 - Research News Evidence Importer 已收回 Research Bootstrap：Server MariaDB 集成测试使用 Bootstrap `EvidenceImporter`，不再直接构造或持有 `research/adapters/news.Importer`；Research Contract 不再导出该 Adapter alias。
@@ -24,14 +24,22 @@
 - Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
 - 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
 - Notification 剩余事项是目标部署环境配置与 L3 真实投递验收：配置 `NOTIFICATION_WECOM_PRIMARY`、创建 ChannelConfig/Subscription、产生真实业务事件、核对 Delivery/Attempt，并验证重启恢复及 Unknown 语义。WeCom 群机器人不支持可靠送达查询/幂等，不能伪造送达确认。
-- AUDIT-002 模块公开契约消费者矩阵阶段完成：Researchflow、News、Quant、Data、Notification、Research Bootstrap 的核心导出符号组及已知生产/测试消费者已记录；仓库级 Go AST/符号引用和仓库外消费者仍待补证。
-- AUDIT-006 Server 生产依赖边界已在 2241bf 基线通过：998 处跨模块 import、违规 0；15 个高风险 Server 集成测试内部依赖已分类为 fixture/Stage/Relay 验证。当前 e2f0 修复脚本执行权限后等待门禁重跑。
-- P1-0 全模块职责与契约解耦治理继续作为代码主线；先按模块 Owner 补足消费者证据，再对有证据的越界/冗余接口做成组整改，最后集中验证。
-- Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Stage 调用、完整报告 Projector、目标部署和 WebUI E2E 仍未闭环。`d9600fe` 的历史 PASS 不得转记为当前 SHA 的验证结果。
+- AUDIT-002 模块公开契约消费者矩阵已完成核心生产/测试消费者定点记录；Bootstrap 导出函数 AST 检查 0 个未消费函数。导出类型、常量、字段和仓库外消费者仍未全量穷尽，不将函数检查结果夸大为全符号扫描完成。
+- AUDIT-006 Server 生产依赖边界检查为 998 处跨模块 import、违规 0；15 个高风险 Server 集成测试内部依赖已分类为 fixture/Stage/Relay 验证。当前代码基线 Required Checks 已通过。
+- P1-0 全模块职责与契约解耦治理继续作为代码主线；News/Quant/Researchflow/Notification 的关键装配边界已收敛，剩余重点转向完整报告与 Research Context 生产消费链、LLM 真实消费者，以及 Data/Platform/Server 尚未完成的模块自包含审查。
+- Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Generate 调用、完整报告 Projector、Notification 真实渠道投递、目标部署和 WebUI E2E 仍未闭环。当前代码 SHA `c314e351` 的自动化验收通过，但不代表这些生产闭环已完成。
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
 
 - **News→Research 未消费装配清理（本轮落实）**：删除无生产消费者的 Server Research News 装配；独立 MariaDB 集成测试保留真实 Query→Research Service→Importer 链路，测试构造不作为生产装配证据。
+
+
+### 2026-12-04 本轮执行记录
+
+- 代码修复提交：`7daa2670`（修复契约脚本与旧测试依赖）、`b5b1cd41`（修正 Data Policy 数据类测试）、`c314e351`（修正 Owner GetRun 可信身份上下文及 News 集成子测试名称）。
+- 最新代码基线 `c314e351d86c703169747547d064e425153a9c99`：Required Checks、Go Test Suite、Integration CI 全部通过。
+- 当前基线已验证 Researchflow/Research/MarketData 专项格式、测试、Race/Vet；Researchflow WorkerStore；News/Research/Researchflow MariaDB 集成；Quant Research MariaDB/Redis L3；Notification MariaDB 生命周期；根模块 gofmt/Vet/Test；WebUI test/build；Docker Compose。
+- Researchflow Worker/Storage 关键 CAS 路径已完成定点审查，审查范围和未关闭项见模块自包含计划及 Researchflow 当前状态文档。
 
 ## 1. 项目当前状态
 
