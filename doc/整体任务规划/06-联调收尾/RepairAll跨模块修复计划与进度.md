@@ -10,7 +10,15 @@
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
-## 当前执行状态（2026-12-03）
+## 当前执行状态（2026-12-04）
+
+- 当前分支：`repair_all`；本轮代码复核基线：`2f88ee381406202db1d8141fd5cc6c527f2fce12`（本次进度文档提交后，HEAD 会继续变化）。
+- 最新提交新增 Notification DeliveryWorker 单次执行链：原子领取一条 Delivery、读取 Inbox 中的不可变事件、验证事件指纹、生成 Attempt/Evidence ID 与重试熵，再调用 DeliveryExecutionService；Worker 本身不持有定时器或 goroutine。格式检查曾因测试文件三处字段对齐失败，已修复。
+- 最新基线 Required Checks 已通过；Go Test Suite 与 Integration CI 正在执行，尚不能报告 Root Test/Race 全部通过。此前专项 MariaDB 集成测试（Notification、News、Research、Researchflow、MarketData）及 Docker Compose 构建均有通过记录。
+- Notification 单 Owner 模型已从当前代码确认移除：RecipientScope/RecipientRef/RecipientTarget/RecipientDirectory/RecipientResolver/AuthorizationPolicyVersions/authorization_policy_versions 等代码搜索均无命中；ChannelRef + ChannelConfigVersion 是渠道身份，不引入 TargetRef。
+- Notification 生产投递仍未闭环：Bootstrap 目前只暴露 Migration/EventReceiver；DeliveryWorker 仍是 Application 单次执行用例，尚未由 Bootstrap 封装并注册到 Server Lifecycle。Fanout、Lease Recovery、Unknown Reconciliation 的周期调度也未接入 Server。
+- 当前进一步确认 Inbox 已实现 DeliveryEventReader，先前“缺少 Inbox EventReader”的阻塞描述过期；Unknown Delivery 仍缺少有界待对账扫描入口。WeCom Adapter 已有实现，但 Server 未按持久化 ChannelConfigSnapshot 注册精确版本 Adapter；ChannelConfig.SecretRef 到 Platform config.Secret 的生产解析入口仍未形成。模板 Registry/Repository 已有，但启动时版本装载与初始模板发布、Subscription/ChannelConfig 正式配置入口仍未形成。
+- 继续顺序：先完成 Notification Bootstrap 不透明 Worker Facade 及最小必要的 Server 生命周期接入；同时补齐 Unknown 扫描和真实配置/Secret/模板来源，不注入 Fake、不硬编码渠道地址。之后再做真实 MariaDB/渠道运行验收。
 
 - 当前分支：`repair_all`；本轮代码复核基线：`d9600febfb950be588ff1bde1062f61b5216f22c`。
 - AUDIT-006：Server 120 个 Go 文件（55 生产、65 测试）已逐文件扫描；生产依赖止于 Contract/Bootstrap/StagePort。严格依赖门禁扫描 968 处跨模块 import，违规 0。此轮继续修正 News/Quant 测试消费者：Server/Researchflow 使用 News Bootstrap Repository 句柄，Quant 快照创建使用 Quant Contract Port；少量 MariaDB 测试仅为 fixture seeding 保留 Storage 适配器，不进入生产组合路径。
