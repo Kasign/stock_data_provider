@@ -23,8 +23,8 @@ func TestNotificationMariaDBMigrationOrderAndIdempotencyIntegration(t *testing.T
 	defer db.Close()
 
 	migrations := Migrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 {
-		t.Fatalf("expected one complete Notification V1 baseline, got %#v", migrations)
+	if len(migrations) != 2 || migrations[0].Version != 1 || migrations[1].Version != 2 {
+		t.Fatalf("expected Notification V1 baseline followed by V2 bounded-scan index, got %#v", migrations)
 	}
 	if err := platformstorage.ApplyMigrations(ctx, db, "notification", migrations); err != nil {
 		t.Fatalf("first migration application failed: %v", err)
@@ -53,8 +53,8 @@ func TestNotificationMariaDBMigrationOrderAndIdempotencyIntegration(t *testing.T
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 {
-		t.Fatalf("expected one applied baseline migration, got %d", count)
+	if count != len(migrations) {
+		t.Fatalf("expected %d applied Notification migrations, got %d", len(migrations), count)
 	}
 	var currentRevision uint64
 	if err := db.QueryRowContext(ctx, "SELECT current_revision FROM notification_subscription_revision WHERE singleton_id = 1").Scan(&currentRevision); err != nil {
