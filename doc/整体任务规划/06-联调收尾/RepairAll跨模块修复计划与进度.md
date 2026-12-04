@@ -19,6 +19,7 @@
 - Quant Contract 已移除不被跨模块直接使用的 InputNotApplicableError/ReasonInput* 和 ResultOutputContract 导出，仅保留原因码映射函数。
 - MarketData Contract 已删除无跨模块消费者的 MarketDataReader alias、Module.Application() 与未消费错误 alias；Root 继续通过 Data Module 的稳定领域方法接入。
 - Notification Bootstrap 已将无跨模块分支消费者的 ErrClockUnavailable 改为内部错误，缩小公开错误面。
+- Research Evidence Importer 已收回 Research Bootstrap，使用最小结果 DTO 和模块自有错误，不暴露 Application/Adapter 类型；Server 仍不提前装配无生产消费者的 Research 链。
 - Notification 生产代码链已具备：Bootstrap 的 `NewWorkerRuntime` 在模块内部装配 Fanout、Delivery、Lease Recovery、Unknown Reconciliation；只向 Server 返回不透明 `WorkerLifecycle`。Server 非 API 角色注册 Worker Lifecycle。
 - Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
 - 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
