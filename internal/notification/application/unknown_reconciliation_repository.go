@@ -16,7 +16,7 @@ type UnknownDeliveryReconciliationRepository interface {
 	ReconcileUnknown(ctx context.Context, expectedVersion int64, next domain.DeliveryRecord, event domain.DeliveryStateEvent) error
 }
 
-// UnknownDeliveryScanner 按 DeliveryID UTF-8 字节序稳定分页列出待对账记录；排序规则必须与 Storage 游标比较一致。
+// UnknownDeliveryScanner 按 DeliveryID ASCII 二进制序稳定分页列出待对账记录；排序规则必须与 Storage 游标比较一致。
 // afterDeliveryID 为空表示从头开始；返回数量不得超过 limit。
 type UnknownDeliveryScanner interface {
 	ListUnknownDeliveryIDs(ctx context.Context, afterDeliveryID string, limit int) ([]string, error)
