@@ -1,7 +1,8 @@
 package bootstrap
 
 import (
-	"context"\n\t"database/sql"
+	"context"
+	"database/sql"
 	"errors"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
