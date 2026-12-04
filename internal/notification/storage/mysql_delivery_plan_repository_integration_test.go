@@ -43,9 +43,24 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil || duplicate || created.DeliveryID != plan.DeliveryID {
 		t.Fatalf("first create: duplicate=%v plan=%+v err=%v", duplicate, created, err)
 	}
-	replayed, duplicate, err := repository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
+	deliveryRepository, err := NewMySQLDeliveryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialDelivery, found, err := deliveryRepository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || initialDelivery.Status != domain.DeliveryQueued ||
+		initialDelivery.Version != 1 || initialDelivery.AttemptCount != 0 ||
+		initialDelivery.MaxAttempts != 3 || !initialDelivery.DeadlineAt.After(initialDelivery.CreatedAt) {
+		t.Fatalf("plan create must atomically materialize queued Delivery: found=%v delivery=%+v err=%v", found, initialDelivery, err)
+	}
+	replayed, duplicate, err := repository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 5, DeadlineAfter: 60 * time.Minute})
 	if err != nil || !duplicate || replayed.DeliveryID != plan.DeliveryID {
 		t.Fatalf("same plan replay must return the persisted immutable snapshot: duplicate=%v plan=%+v err=%v", duplicate, replayed, err)
+	}
+	afterReplay, found, err := deliveryRepository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || afterReplay.MaxAttempts != initialDelivery.MaxAttempts ||
+		!afterReplay.DeadlineAt.Equal(initialDelivery.DeadlineAt) || afterReplay.Status != domain.DeliveryQueued {
+		t.Fatalf("plan replay must not rewrite Delivery initialization: found=%v delivery=%+v err=%v", found, afterReplay, err)
 	}
 
 	conflict := plan
