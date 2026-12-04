@@ -15,7 +15,7 @@ func defaultTemplateDefinitions() []template.Definition {
 		{
 			TemplateID: "researchflow-run-terminal", Version: 1,
 			EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
-			Format: template.FormatText,
+			Format:       template.FormatText,
 			BodyTemplate: "Researchflow run {{.run_ref}} finished with status {{.status}} at {{.finished_at}}.",
 			VariableBindings: map[string]string{
 				"run_ref": "/run_ref", "status": "/status", "finished_at": "/finished_at",
@@ -28,9 +28,9 @@ func defaultTemplateDefinitions() []template.Definition {
 			BodyTemplate: "Research event {{.research_event_ref}} changed to {{.current_state}} (version {{.event_version}}) at {{.changed_at}}.",
 			VariableBindings: map[string]string{
 				"research_event_ref": "/research_event_ref",
-				"current_state": "/current_state",
-				"event_version": "/event_version",
-				"changed_at": "/changed_at",
+				"current_state":      "/current_state",
+				"event_version":      "/event_version",
+				"changed_at":         "/changed_at",
 			},
 		},
 		{
@@ -39,10 +39,10 @@ func defaultTemplateDefinitions() []template.Definition {
 			Format: template.FormatText,
 			BodyTemplate: "Risk decision {{.decision_id}} changed to {{.current_status}} under rule set {{.rule_set_version}} at {{.evaluated_at}}.",
 			VariableBindings: map[string]string{
-				"decision_id": "/decision_id",
-				"current_status": "/current_status",
+				"decision_id":      "/decision_id",
+				"current_status":   "/current_status",
 				"rule_set_version": "/rule_set_version",
-				"evaluated_at": "/evaluated_at",
+				"evaluated_at":     "/evaluated_at",
 			},
 		},
 	}
