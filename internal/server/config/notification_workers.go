@@ -144,7 +144,7 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
 		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
 		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
-		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 ||
+		cfg.MaxTemplateVersions < 3 || cfg.MaxTemplateVersions > 10000 ||
 		cfg.TemplateMaxBytes < 1 || cfg.TemplateMaxBytes > 1<<20 ||
 		cfg.TemplateMaxOutputBytes < 1 || cfg.TemplateMaxOutputBytes > 1<<20 ||
 		cfg.TemplateMaxPayloadDepth < 1 || cfg.TemplateMaxPayloadDepth > 128 {
