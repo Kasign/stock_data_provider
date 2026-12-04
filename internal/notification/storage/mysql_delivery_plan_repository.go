@@ -91,7 +91,7 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey, Status: domain.DeliveryQueued,
 		Version: 1, AttemptCount: 0, MaxAttempts: initialization.MaxAttempts,
 		DeadlineAt: createdAt.Add(initialization.DeadlineAfter).Truncate(time.Microsecond),
-		CreatedAt: createdAt, UpdatedAt: createdAt,
+		CreatedAt:  createdAt, UpdatedAt: createdAt,
 	}
 	if err := delivery.Validate(); err != nil {
 		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: invalid initial delivery snapshot: %w", err)
