@@ -148,3 +148,12 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - HTTP 管理路由位于 `/api/v1/owner/notification/`，复用 Owner Session Host/Origin/CSRF 校验；不接受 Authorization Bearer 与 Session Cookie 混用。
 - Worker `liveChannelResolver` 在首次需要某个精确 ChannelConfig 版本时从 MySQL 加载并验证 Digest，再解析该版本 SecretRef、构造 Adapter 并注册。新发布配置无需重启 Worker；不会将历史 Delivery 静默切换到最新渠道版本。
 - 当前 Subscription Filters 无正式匹配器，非空过滤配置继续 fail closed。
+
+
+### 2026-12-04 配置管理入口补充验收
+
+- 新增渠道当前版本读取 `GET /api/v1/owner/notification/channels/{channel_ref}`。
+- 当前完整管理路由：渠道读取/发布版本；Subscription 创建、按 ID 读取、CAS 追加版本。
+- Owner Session 组合根装配 Notification Bootstrap 配置管理入口；Server 不直接依赖 Notification Application/Domain。未装配时仅不注册 Notification 管理路由，不影响其他 Owner Session 功能。
+- Worker 的动态渠道解析器同时供 Delivery Preflight 与 Unknown Reconciliation 使用；后者通过精确版本快照和精确 Adapter 查询，不因新版本发布而回退到当前最新配置。
+- SHA `c2360f2733590202c7b4993d7b4e80cd0ee9cc66` Required Checks、Go Test Suite、Integration CI 均通过；Notification MariaDB Lifecycle Integration 通过。
