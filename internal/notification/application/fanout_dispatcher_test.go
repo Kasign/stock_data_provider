@@ -69,7 +69,7 @@ type fanoutTestPlans struct {
 	err       error
 }
 
-func (p *fanoutTestPlans) CreateOrGet(_ context.Context, plan domain.DeliveryPlan) (domain.DeliveryPlan, bool, error) {
+func (p *fanoutTestPlans) CreateOrGet(_ context.Context, plan domain.DeliveryPlan, _ DeliveryInitialization) (domain.DeliveryPlan, bool, error) {
 	if p.err != nil {
 		return domain.DeliveryPlan{}, false, p.err
 	}
@@ -142,7 +142,7 @@ func TestFanoutDispatcherAdvancesOnlyAfterPagePlansPersist(t *testing.T) {
 			{SubscriptionID: "sub-2", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive},
 		},
 	}
-	plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans())
+	plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans(), DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	factory := fanoutTestFactory{
 		decisions: map[string]FanoutPlanDecision{
 			"sub-1": {Matched: true, Plan: validFanoutPlan()},
@@ -179,7 +179,7 @@ func TestFanoutDispatcherDoesNotAdvanceCursorWhenPlanWriteFails(t *testing.T) {
 	}
 	plans, _ := NewDeliveryPlanWriter(&fanoutTestPlans{
 		err: errors.New("transient plan persistence failure"),
-	})
+	}, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	factory := fanoutTestFactory{
 		decisions: map[string]FanoutPlanDecision{
 			"sub-1": {Matched: true, Plan: validFanoutPlan()},
@@ -213,7 +213,7 @@ func TestFanoutDispatcherDoesNotRetryWhenPlanPersistenceOutcomeIsUnknown(t *test
 	subscriptions := fanoutTestSubscriptions{
 		values: []domain.Subscription{{SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
 	}
-	plans, _ := NewDeliveryPlanWriter(&fanoutTestPlans{err: ErrPersistenceOutcomeUnknown})
+	plans, _ := NewDeliveryPlanWriter(&fanoutTestPlans{err: ErrPersistenceOutcomeUnknown}, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	factory := fanoutTestFactory{
 		decisions: map[string]FanoutPlanDecision{
 			"sub-1": {Matched: true, Plan: validFanoutPlan()},
@@ -244,7 +244,7 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentSubscription(t *testing.T) {
 	plan := validFanoutPlan()
 	plan.SubscriptionID = "sub-other"
 	plan.PlanFingerprint, _ = plan.CalculateFingerprint()
-	plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans())
+	plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans(), DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	factory := fanoutTestFactory{
 		decisions: map[string]FanoutPlanDecision{
 			"sub-1": {Matched: true, Plan: plan},
