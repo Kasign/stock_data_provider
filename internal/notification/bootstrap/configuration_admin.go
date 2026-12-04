@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
@@ -48,18 +48,18 @@ const (
 )
 
 type Subscription struct {
-	SubscriptionID      string             `json:"subscription_id"`
-	OwnerRef             string             `json:"owner_ref"`
-	Version              int64              `json:"version"`
-	Status               SubscriptionStatus `json:"status"`
-	EventType            string             `json:"event_type"`
-	FilterSchemaVersion  string             `json:"filter_schema_version"`
-	Filters              json.RawMessage    `json:"filters"`
-	ChannelRef            string             `json:"channel_ref"`
-	TemplateID            string             `json:"template_id"`
-	CreatedAt             time.Time          `json:"created_at"`
-	UpdatedAt             time.Time          `json:"updated_at"`
-	EffectiveAt           time.Time          `json:"effective_at"`
+	SubscriptionID     string             `json:"subscription_id"`
+	OwnerRef           string             `json:"owner_ref"`
+	Version            int64              `json:"version"`
+	Status             SubscriptionStatus `json:"status"`
+	EventType          string             `json:"event_type"`
+	FilterSchemaVersion string             `json:"filter_schema_version"`
+	Filters            json.RawMessage    `json:"filters"`
+	ChannelRef         string             `json:"channel_ref"`
+	TemplateID         string             `json:"template_id"`
+	CreatedAt          time.Time          `json:"created_at"`
+	UpdatedAt          time.Time          `json:"updated_at"`
+	EffectiveAt        time.Time          `json:"effective_at"`
 }
 
 var (
