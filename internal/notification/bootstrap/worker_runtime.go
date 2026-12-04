@@ -65,6 +65,7 @@ type WorkerRuntimeConfig struct {
 	UnknownReconciliationBatchSize int
 
 	ChannelConfigPageSize   int
+	MaxChannelConfigVersions int
 	TemplateVersionPageSize int
 	MaxTemplateVersions     int
 	TemplateMaxBytes        int
@@ -116,7 +117,7 @@ func NewWorkerRuntime(
 		return nil, fmt.Errorf("notification bootstrap: create channel config repository: %w", err)
 	}
 	channels, err := newChannelRegistry(
-		ctx, channelConfigs, deps.Secrets, deps.WeComDoer, cfg.ChannelConfigPageSize,
+		ctx, channelConfigs, deps.Secrets, deps.WeComDoer, cfg.ChannelConfigPageSize, cfg.MaxChannelConfigVersions,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: load channel registry: %w", err)
@@ -295,6 +296,7 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
+		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
 		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
 		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 {
 		return errors.New("notification bootstrap: worker runtime configuration is invalid")
