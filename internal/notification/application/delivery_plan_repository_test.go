@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
@@ -93,7 +94,7 @@ func TestDeliveryPlanRepositoryConcurrentIdempotency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, duplicate, err := repo.CreateOrGet(context.Background(), plan)
+			_, duplicate, err := repo.CreateOrGet(context.Background(), plan, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute})
 			if err != nil {
 				t.Errorf("create delivery plan: %v", err)
 				return
@@ -125,7 +126,7 @@ func TestDeliveryPlanRepositoryRejectsFingerprintConflict(t *testing.T) {
 	conflict := plan
 	conflict.PayloadFingerprint = strings.Repeat("b", 64)
 	conflict.PlanFingerprint, _ = conflict.CalculateFingerprint()
-	if _, _, err := repo.CreateOrGet(context.Background(), conflict); err != domain.ErrDeliveryPlanConflict {
+	if _, _, err := repo.CreateOrGet(context.Background(), conflict, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute}); err != domain.ErrDeliveryPlanConflict {
 		t.Fatalf("expected plan conflict, got %v", err)
 	}
 }
