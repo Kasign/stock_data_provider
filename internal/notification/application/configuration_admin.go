@@ -29,6 +29,24 @@ func NewConfigurationAdmin(
 	}, nil
 }
 
+func (a *ConfigurationAdmin) GetLatestChannelConfig(
+	ctx context.Context,
+	channelRef string,
+) (domain.ChannelConfigSnapshot, string, bool, error) {
+	if a == nil || ctx == nil || a.channels == nil || channelRef == "" {
+		return domain.ChannelConfigSnapshot{}, "", false, ErrChannelConfigRepositoryUnavailable
+	}
+	snapshot, digest, found, err := a.channels.GetLatest(ctx, channelRef)
+	if err != nil || !found {
+		return domain.ChannelConfigSnapshot{}, digest, found, err
+	}
+	if snapshot.Validate() != nil || snapshot.ChannelRef != channelRef || !validChannelConfigDigest(digest) {
+		return domain.ChannelConfigSnapshot{}, "", false, ErrChannelConfigCorrupt
+	}
+	snapshot.RetryableErrorCodes = append([]string(nil), snapshot.RetryableErrorCodes...)
+	return snapshot, digest, true, nil
+}
+
 func (a *ConfigurationAdmin) PublishChannelConfig(
 	ctx context.Context,
 	expectedCurrentVersion int64,
