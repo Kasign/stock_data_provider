@@ -34,12 +34,14 @@ func newChannelRegistry(
 	secrets SecretResolver,
 	wecomDoer wecom.Doer,
 	pageSize int,
+	maxVersions int,
 ) (*application.ChannelRegistry, error) {
-	if ctx == nil || pager == nil || pageSize < 1 || pageSize > 1000 {
+	if ctx == nil || pager == nil || pageSize < 1 || pageSize > 1000 || maxVersions < 1 || maxVersions > 10000 {
 		return nil, errors.New("notification bootstrap: invalid channel registry dependencies")
 	}
 	registry := application.NewChannelRegistry()
 	cursor := storage.ChannelConfigCursor{}
+	loaded := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -48,9 +50,10 @@ func newChannelRegistry(
 		if err != nil {
 			return nil, fmt.Errorf("notification bootstrap: list channel config versions: %w", err)
 		}
-		if len(configs) > pageSize {
+		if len(configs) > pageSize || loaded+len(configs) > maxVersions {
 			return nil, errors.New("notification bootstrap: channel config pager exceeded requested limit")
 		}
+		loaded += len(configs)
 		previous := cursor
 		for _, snapshot := range configs {
 			if err := snapshot.Validate(); err != nil {
