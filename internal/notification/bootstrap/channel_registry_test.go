@@ -60,10 +60,10 @@ func TestNewChannelRegistryLoadsExactEnabledWeComVersionsAcrossPages(t *testing.
 		ChannelKind: "wecom_group_bot", Enabled: true,
 		SecretRef: "env://NOTIFICATION_WECOM_PRIMARY",
 		Capabilities: domain.ChannelCapabilities{
-			SupportsIdempotency: domain.CapabilityUnsupported,
+			SupportsIdempotency:    domain.CapabilityUnsupported,
 			SupportsDeliveryLookup: domain.CapabilityUnsupported,
-			SupportsRetryAfter: domain.CapabilityUnsupported,
-			MaxPayloadBytes: 4096,
+			SupportsRetryAfter:     domain.CapabilityUnsupported,
+			MaxPayloadBytes:        4096,
 		},
 	}
 	disabled := base
@@ -80,11 +80,11 @@ func TestNewChannelRegistryLoadsExactEnabledWeComVersionsAcrossPages(t *testing.
 	pager := &fakeChannelConfigPager{pages: []channelConfigPage{
 		{
 			items: []domain.ChannelConfigSnapshot{base},
-			next: storage.ChannelConfigCursor{ChannelRef: base.ChannelRef, ConfigVersion: 1},
+			next:  storage.ChannelConfigCursor{ChannelRef: base.ChannelRef, ConfigVersion: 1},
 		},
 		{
-			items: []domain.ChannelConfigSnapshot{disabled},
-			next: storage.ChannelConfigCursor{ChannelRef: disabled.ChannelRef, ConfigVersion: 1},
+			items:    []domain.ChannelConfigSnapshot{disabled},
+			next:     storage.ChannelConfigCursor{ChannelRef: disabled.ChannelRef, ConfigVersion: 1},
 			complete: true,
 		},
 	}}
