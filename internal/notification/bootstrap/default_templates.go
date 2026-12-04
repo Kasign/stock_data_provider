@@ -24,7 +24,7 @@ func defaultTemplateDefinitions() []template.Definition {
 		{
 			TemplateID: "research-event-lifecycle", Version: 1,
 			EventType: "research.event.lifecycle_changed", SchemaVersion: "1.0.0",
-			Format: template.FormatText,
+			Format:       template.FormatText,
 			BodyTemplate: "Research event {{.research_event_ref}} changed to {{.current_state}} (version {{.event_version}}) at {{.changed_at}}.",
 			VariableBindings: map[string]string{
 				"research_event_ref": "/research_event_ref",
@@ -36,7 +36,7 @@ func defaultTemplateDefinitions() []template.Definition {
 		{
 			TemplateID: "quant-risk-decision-changed", Version: 1,
 			EventType: "quant.risk_decision.changed", SchemaVersion: "1.0.0",
-			Format: template.FormatText,
+			Format:       template.FormatText,
 			BodyTemplate: "Risk decision {{.decision_id}} changed to {{.current_status}} under rule set {{.rule_set_version}} at {{.evaluated_at}}.",
 			VariableBindings: map[string]string{
 				"decision_id":      "/decision_id",
