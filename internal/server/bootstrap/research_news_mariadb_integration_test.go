@@ -616,7 +616,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("fixture 实际内容级别 = %q, want %q（与冻结授权快照一致）", record.ContentLevel, newsapp.EvidenceContentSnippet)
 			}
 
-			imported, err := f.composition.importer.ImportEvidence(ctx, researchnews.ImportRequest{
+			imported, err := f.composition.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
 				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
 				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
 				NewsID: newsResearchNewsID, VersionID: f.version.ID,
