@@ -11,27 +11,27 @@ import (
 // quantRunStageReaderAdapter translates the already persisted Researchflow Run
 // aggregate into Quant's small association port. It contains no Stage policy.
 type quantRunStageReaderAdapter struct {
-	runs researchflowbootstrap.RunReader
+	runs researchflowbootstrap.RunStageReader
 }
 
 func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runRef string) (quantcontract.RunStageSet, error) {
 	if adapter.runs == nil || ctx == nil || runRef == "" {
 		return quantcontract.RunStageSet{}, quantcontract.ErrAuthorizationUnavailable
 	}
-	aggregate, err := adapter.runs.GetRun(ctx, runRef)
+	aggregate, err := adapter.runs.GetRunStages(ctx, runRef)
 	if err != nil {
 		return quantcontract.RunStageSet{}, fmt.Errorf("read Researchflow Run for Quant association: %w", err)
 	}
-	if aggregate.Run.RunRef != runRef {
+	if aggregate.RunRef != runRef {
 		return quantcontract.RunStageSet{}, quantcontract.ErrInvalidStoredRecord
 	}
 	return quantcontract.RunStageSet{
-		RunRef: aggregate.Run.RunRef,
-		Stages: quantRunStageSnapshots(aggregate.Run.RunRef, aggregate.Stages),
+		RunRef: aggregate.RunRef,
+		Stages: quantRunStageSnapshots(aggregate.RunRef, aggregate.Stages),
 	}, nil
 }
 
-func quantRunStageSnapshots(runRef string, stages []researchflowbootstrap.StageSnapshot) []quantcontract.RunStageSnapshot {
+func quantRunStageSnapshots(runRef string, stages []researchflowbootstrap.RunStageSnapshot) []quantcontract.RunStageSnapshot {
 	result := make([]quantcontract.RunStageSnapshot, 0, len(stages))
 	for _, stage := range stages {
 		result = append(result, quantcontract.RunStageSnapshot{
