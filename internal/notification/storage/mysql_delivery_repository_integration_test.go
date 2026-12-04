@@ -206,7 +206,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 	if err := repository.UpdateWithLease(ctx, winner.Delivery.Version, winner.Lease.FencingToken, next, event, finishedAt); err != nil {
 		t.Fatalf("complete delivery with active lease: %v", err)
 	}
-	loaded, found, err = repository.Get(ctx, delivery.DeliveryID)
+	loaded, found, err := repository.Get(ctx, delivery.DeliveryID)
 	if err != nil || !found || loaded.Status != domain.DeliverySent || loaded.Version != 3 {
 		t.Fatalf("load completed delivery: found=%v delivery=%+v err=%v", found, loaded, err)
 	}
