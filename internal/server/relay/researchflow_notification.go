@@ -47,25 +47,25 @@ func (e *researchflowPublishError) Error() string {
 func (e *researchflowPublishError) Unwrap() error { return e.err }
 func (e *researchflowPublishError) Code() string  { return e.code }
 
-func (p researchflowNotificationPublisher) Publish(ctx context.Context, message researchflowbootstrap.OutboxMessage) error {
+func (p researchflowNotificationPublisher) Publish(ctx context.Context, message researchflowbootstrap.TerminalOutboxEvent) error {
 	if p.receiver == nil || ctx == nil {
 		return &researchflowPublishError{code: "notification_event_invalid", err: errors.New("Researchflow Notification Publisher is not configured")}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	payload, err := researchflowbootstrap.ValidateTerminalOutboxMessage(message)
-	if err != nil {
-		return &researchflowPublishError{code: "notification_event_invalid", err: err}
-	}
 	publishedAt := message.CreatedAt.UTC()
+	payload, err := json.Marshal(message.Payload)
+	if err != nil {
+		return &researchflowPublishError{code: "notification_event_invalid", err: fmt.Errorf("encode validated Researchflow terminal payload: %w", err)}
+	}
 	envelope := notificationbootstrap.EventEnvelope{
 		EventID: message.Ref, EventType: message.EventType,
 		SchemaVersion: message.SchemaVersion, SourceModule: "researchflow",
-		OccurredAt:  payload.FinishedAt,
+		OccurredAt:  message.Payload.FinishedAt,
 		PublishedAt: publishedAt.Format(time.RFC3339Nano),
 		SubjectRef:  message.RunRef, IdempotencyKey: message.IdempotencyKey,
-		CorrelationID: message.CorrelationID, Payload: json.RawMessage(message.Payload),
+		CorrelationID: message.CorrelationID, Payload: json.RawMessage(payload),
 	}
 	envelope.PayloadFingerprint, err = envelope.CalculatePayloadFingerprint()
 	if err != nil {
