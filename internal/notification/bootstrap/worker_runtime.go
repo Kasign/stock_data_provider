@@ -281,8 +281,10 @@ func NewWorkerRuntime(
 func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 	if cfg.WorkerID == "" || cfg.WorkerID != strings.TrimSpace(cfg.WorkerID) ||
 		len(cfg.WorkerID) > 100 ||
-		cfg.FanoutInterval < time.Second || cfg.DeliveryInterval < time.Second ||
-		cfg.LeaseRecoveryInterval < time.Second || cfg.UnknownReconciliationInterval < time.Second ||
+		cfg.FanoutInterval < time.Second || cfg.FanoutInterval > time.Minute ||
+		cfg.DeliveryInterval < time.Second || cfg.DeliveryInterval > time.Minute ||
+		cfg.LeaseRecoveryInterval < time.Second || cfg.LeaseRecoveryInterval > time.Hour ||
+		cfg.UnknownReconciliationInterval < time.Second || cfg.UnknownReconciliationInterval > time.Hour ||
 		cfg.FanoutPageSize < 1 || cfg.FanoutPageSize > 200 ||
 		cfg.FanoutLeaseDuration < time.Second || cfg.FanoutLeaseDuration > 10*time.Minute ||
 		cfg.FanoutMaxAttempts < 1 || cfg.FanoutMaxAttempts > 100 ||
