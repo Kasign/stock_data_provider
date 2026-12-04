@@ -165,6 +165,25 @@ func (r *MySQLChannelConfigRepository) ListPage(
 	return items, next, complete, nil
 }
 
+// GetLatest 返回指定渠道当前最高的不可变配置版本。
+func (r *MySQLChannelConfigRepository) GetLatest(
+	ctx context.Context,
+	channelRef string,
+) (domain.ChannelConfigSnapshot, string, bool, error) {
+	if r == nil || r.db == nil || ctx == nil || strings.TrimSpace(channelRef) == "" {
+		return domain.ChannelConfigSnapshot{}, "", false, errors.New("notification storage: repository or channel identity is invalid")
+	}
+	var version sql.NullInt64
+	if err := r.db.QueryRowContext(ctx, `SELECT MAX(config_version)
+		FROM notification_channel_config_versions WHERE channel_ref = ?`, channelRef).Scan(&version); err != nil {
+		return domain.ChannelConfigSnapshot{}, "", false, fmt.Errorf("notification storage: get latest channel config version: %w", err)
+	}
+	if !version.Valid {
+		return domain.ChannelConfigSnapshot{}, "", false, nil
+	}
+	return r.Get(ctx, channelRef, version.Int64)
+}
+
 func (r *MySQLChannelConfigRepository) Get(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, string, bool, error) {
 	if r == nil || r.db == nil || ctx == nil || channelRef == "" || configVersion <= 0 {
 		return domain.ChannelConfigSnapshot{}, "", false, errors.New("notification storage: repository or channel identity is invalid")
