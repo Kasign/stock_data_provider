@@ -171,7 +171,6 @@ func (w *workerFacade) runPeriodic(
 }
 
 func (w *workerFacade) runUnknown(ctx context.Context) {
-	const name = "unknown_reconciliation"
 	cursor := ""
 	interval := w.config.UnknownReconciliationInterval
 	w.runUnknownPage(ctx, &cursor)
