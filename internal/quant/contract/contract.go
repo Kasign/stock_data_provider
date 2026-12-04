@@ -76,7 +76,6 @@ type (
 	StageOutputExpectation       = quantapplication.StageOutputExpectation
 	StageOutputResource          = quantapplication.StageOutputResource
 	ResultReader                 = quantapplication.ResultReader
-	GetResultsForRun             = quantapplication.GetResultsForRun
 	Principal                    = quantapplication.Principal
 	PrincipalResolver            = quantapplication.PrincipalResolver
 	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
@@ -88,6 +87,13 @@ type GetResult interface {
 }
 
 var _ GetResult = (*quantapplication.GetResult)(nil)
+
+// GetResultsForRun 是从已授权 Run Stage 集合发现 Quant Result 的稳定消费者接口。
+type GetResultsForRun interface {
+	Execute(context.Context, string, []RunStageSnapshot) ([]ResultEnvelope, error)
+}
+
+var _ GetResultsForRun = (*quantapplication.GetResultsForRun)(nil)
 
 var (
 	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
