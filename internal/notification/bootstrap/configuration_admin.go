@@ -11,6 +11,18 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
+// ChannelConfigSnapshot 与 Subscription 是 Notification Bootstrap 对 Root Server 的稳定 DTO 类型别名。
+type ChannelConfigSnapshot = domain.ChannelConfigSnapshot
+type Subscription = domain.Subscription
+type SubscriptionStatus = domain.SubscriptionStatus
+
+var (
+	ErrChannelConfigVersionConflict = application.ErrChannelConfigVersionConflict
+	ErrInvalidChannelConfig = domain.ErrInvalidChannelConfig
+	ErrInvalidSubscription = domain.ErrInvalidSubscription
+	ErrSubscriptionVersionConflict = domain.ErrSubscriptionVersionConflict
+)
+
 // ConfigurationAdmin 是 Root Server 使用的 Notification 配置管理边界。
 type ConfigurationAdmin interface {
 	GetLatestChannelConfig(ctx context.Context, channelRef string) (domain.ChannelConfigSnapshot, string, bool, error)
