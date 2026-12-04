@@ -21,7 +21,7 @@ type notificationAdminHTTPHandler struct {
 
 type notificationChannelPublishRequest struct {
 	SchemaVersion          string                      `json:"schema_version"`
-	ExpectedCurrentVersion int64                       `json:"expected_current_version"`
+	ExpectedCurrentVersion *int64                      `json:"expected_current_version"`
 	Configuration          domain.ChannelConfigSnapshot `json:"configuration"`
 }
 
@@ -35,7 +35,7 @@ type notificationSubscriptionWriteRequest struct {
 	ChannelRef          string                       `json:"channel_ref"`
 	TemplateID          string                       `json:"template_id"`
 	EffectiveAt         *time.Time                   `json:"effective_at,omitempty"`
-	ExpectedVersion     int64                        `json:"expected_current_version,omitempty"`
+	ExpectedVersion     *int64                       `json:"expected_current_version,omitempty"`
 }
 
 type notificationSubscriptionResponse struct {
