@@ -3,16 +3,16 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`c314e351d86c703169747547d064e425153a9c99`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均通过。
+- 最近完整自动化验收通过基线：`c314e351d86c703169747547d064e425153a9c99`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均通过（仅对该 SHA 有效）。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`c314e351d86c703169747547d064e425153a9c99`（本次代码与验证基线；后续文档提交不改变代码事实）。
+- 当前源码复核基线：`c2c10762bd341f78f5ad1862cb5fbad0d2989cbe`；该 SHA 尚未取得本轮完整 CI 结果。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
 ## 当前执行状态（2026-12-04）
 
-- 当前分支：`repair_all`；本次代码与验证基线：`c314e351d86c703169747547d064e425153a9c99`。
+- 当前分支：`repair_all`；本次源码复核基线：`c2c10762bd341f78f5ad1862cb5fbad0d2989cbe`；最近完整 CI 通过基线仍为 `c314e351d86c703169747547d064e425153a9c99`。
 - News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
 - Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
 - Research News Evidence Importer 已收回 Research Bootstrap：Server MariaDB 集成测试使用 Bootstrap `EvidenceImporter`，不再直接构造或持有 `research/adapters/news.Importer`；Research Contract 不再导出该 Adapter alias。
@@ -1676,3 +1676,14 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 删除 `internal/server/bootstrap/research_news.go` 与其仅验证装配的单元测试；Server 不再因 Evidence Cursor Key Ring 配置而构造 Research Repository、Service、Authorizer 或 Importer。
 - 将 MariaDB 集成测试改为显式构造 News Query、Research Bootstrap Service 和 Research News Adapter Importer，仅用于验证真实 PIT 拒绝与 Evidence 成功落库；保留原有完整断言。
 - 本次未新增 Research Bootstrap 预留 Importer API，未改变业务规则。代码基线：`7e9854a60fca9489054ded34c8fbeb53478e3f7c`；本次尚未运行 gofmt、Go Test、Vet、Race 或 CI。
+
+
+### 2026-12-04 HEAD 源码复核补充（c2c1076）
+
+- 已核对 repair_all HEAD：`c2c10762bd341f78f5ad1862cb5fbad0d2989cbe`。相对上一轮基准 `e2f0fef0` 前进 8 个提交、无落后提交；新增提交包括 Server 依赖边界记录、测试/门禁修复、Data Provider Probe 三步拆分。当前 HEAD 的代码复核不能继承 `c314e351` 的 CI 结果。
+- **完整报告 Projector 仍未生产装配**：`internal/researchflow/bootstrap/runtime.go` 创建 `RunFinalizer` 时第四个参数仍为 `nil`；`RunFinalizer.Finalize` 只有在 Projector 非 nil 时才生成 `RunResult`。因此普通终态聚合只会持久化 ResultSummary/Outbox/Run 状态，不会产出完整报告资源。
+- RunResult 的既有持久化契约并非空壳：`resultvalidation.RunResultFromComposed` 要求 Run/SystemAsOf、Research Context、Evidence、Claims、Quant 结果、可用 RiskDecision 和带模型响应身份的非权威 LLM Explanation。不能仅把一个 Projector 接口接入 Runtime 就宣称报告闭环。
+- **Research Context 生产消费前置条件未满足**：Researchflow `contextassembly` 目前提供候选选择、Context DTO 映射和模型输入序列化/Tokenizer 预算工具；代码注释明确这些辅助函数不负责授权、读取内容、创建 Context 或调用 LLM。Research Application 已有带 CallerRef/Purpose 的 GetContext 和 Research-owned ContextAuthorizer；Research Bootstrap 可装配 Service，但当前 Server `researchflowComposition` 未持有 Research Service，也没有把它交给真实 Run 消费者。
+- **LLM 仍是已装配未调用**：Server Composition 保存 Provider/Model/Capability；当前 Run Runtime 未将 Provider 传入 Researchflow Finalizer/报告消费者。模型输入组合工具不调用 Generate。不得为现有确定性 News/Quant Stage 强行增加 LLM 调用。
+- 由上述依赖关系，完整报告的安全实施链必须先建立真实 Run 的 Research Context 创建/授权 PIT 读取与 Evidence/Claim 供给，再建立可恢复、可审计的 LLM Generate 调用及响应持久化，最后装配 Projector 并强制报告型 Template 的输出要求。不能先用空数据或 Mock 让 Projector 看似接通。
+- 本次只完成源码证据复核和文档状态同步；未修改业务代码，未运行 gofmt/Go Test/Vet/Race/CI。Worker 状态机/Storage 并发恢复边界仍需按专项矩阵继续审计。
