@@ -40,28 +40,27 @@ func TestNotificationMariaDBDeliveryAttemptRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := planRepository.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := planRepository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 20 * time.Minute}); err != nil || duplicate {
 		t.Fatalf("create delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
 
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	delivery := domain.DeliveryRecord{
-		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
-		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
-		DeadlineAt: now.Add(20 * time.Minute), CreatedAt: now.Add(-2 * time.Minute), UpdatedAt: now.Add(-2 * time.Minute),
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, `SELECT DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%d %H:%i:%s.%f')`).Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
 	}
 	deliveryRepository, err := NewMySQLDeliveryRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := deliveryRepository.Create(ctx, delivery); err != nil {
-		t.Fatalf("create delivery: %v", err)
+	delivery, found, err := deliveryRepository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || delivery.Status != domain.DeliveryQueued {
+		t.Fatalf("plan creation must materialize queued delivery: found=%v delivery=%+v err=%v", found, delivery, err)
 	}
-	claim, claimed, err := deliveryRepository.ClaimDue(ctx, "attempt-integration-worker", now.Add(-time.Minute), now.Add(10*time.Minute))
+	claim, claimed, err := deliveryRepository.ClaimDue(ctx, "attempt-integration-worker", now, now.Add(10*time.Minute))
 	if err != nil || !claimed {
 		t.Fatalf("claim delivery: claimed=%v err=%v", claimed, err)
 	}
