@@ -69,11 +69,11 @@
 |---|---|---|---|
 | P1 | 完整报告 Projector 未在生产 Runtime 装配 | `internal/server/bootstrap/researchflow_runtime.go` 构造 Finalizer 时传入 nil；Finalizer 仅在 Projector 非 nil 时生成完整 RunResult | 定义 Template 输出类型；报告型 Template 必须要求 Projector，summary-only 不强制 |
 | VERIFIED | Quant Risk Decision 评估时点绑定 | `internal/server/bootstrap/quant_risk_stage.go` 将 Run.SystemAsOf 传入 Stage；`internal/quant/application/create_risk.go` 将同一 request.SystemAsOf 同时传给 evaluated_at 与 system_as_of | 已确认不使用墙钟生成 RiskDecision 评估时点；真实 Data 快照的 PIT/覆盖率验收仍按 Quant/Data 卡点单独跟进 |
-| P1 | Data Service / Provider Probe 超大函数 | `internal/marketdata/service/data.go`、`provider_probe.go` | 先补职责与调用链审计，再按边界渐进拆分，不改行为 |
+| P1 | Data Service / Provider Probe 内部职责审查 | `internal/marketdata/service/data.go`、`provider_probe.go`、`provider_probe_jobs.go` | Probe 已拆分请求归一化/任务构建/执行编排；剩余大函数仅按真实变化职责继续拆，不机械拆文件 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
-| P2 | Data Bootstrap Provider 专用依赖过多 | `internal/marketdata/bootstrap/module.go` | 评估强类型 Egress Dependencies 收敛方案，不使用弱类型 Map |
-| P1 | Server 组合根与模块能力装配边界 | `internal/server/bootstrap/researchflow_execution_composition.go`、`researchflow_runtime.go`；`internal/researchflow/bootstrap/module_capabilities.go`、`module_workflows.go` | Stage/Template/ResourcePolicy/OutputRegistry/Dispatcher 已迁入模块能力声明与 Researchflow Bootstrap；Server 保留 Root 连接和 Data→Quant 适配。身份注入已改为公开 Stage Port decorator，待专项测试与完整 CI 验证 |
-| P1 | Researchflow Stage Executor 公开契约泄漏 Domain | `internal/researchflow/bootstrap/api.go`、`runtime.go`、`internal/server/bootstrap/researchflow_runtime.go` | 已改为 opaque ModuleStageExecutor；Server 身份装饰只消费 `stageport.StageExecutionRequest.StageCode` 和能力声明，不再读取 Domain Stage。代码 SHA `46d32b2`，待验收 |
+| VERIFIED | Data Bootstrap Provider 专用依赖边界 | `internal/marketdata/bootstrap/module.go`、`egress.go` | Provider 专用 Doer/Dialer 为模块内私有字段；Root 只注入通用 HTTP/TCP Binder，已完成复核 |
+| VERIFIED | Server 组合根与模块能力装配边界 | `internal/server/bootstrap/researchflow_execution_composition.go`、`researchflow_runtime.go`；`internal/researchflow/bootstrap/module_capabilities.go`、`module_workflows.go` | Stage/Template/ResourcePolicy/OutputRegistry/Dispatcher 归 News/Quant/Researchflow Bootstrap；Server 保留 Root 连接、Data→Quant 适配和可信身份注入；HEAD a7ea5cb 的 Required Checks/Go Test Suite/Integration CI 通过 |
+| VERIFIED | Researchflow Stage Executor 公开契约泄漏 Domain | `internal/researchflow/bootstrap/api.go`、`runtime.go`、`internal/server/bootstrap/researchflow_runtime.go` | 已改为 opaque ModuleStageExecutor；Server 身份装饰只消费公开 Stage Port 和能力声明，不再读取 Domain Stage；HEAD a7ea5cb 的完整自动化检查通过 |
 | P2 | Server 组合装配和 Web API 客户端职责偏集中 | `internal/server/bootstrap/**`、`web/src/api.js` | 以变化原因拆分，不为文件行数本身重构 |
 
 ## 3. 当前执行顺序
