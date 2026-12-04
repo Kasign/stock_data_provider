@@ -3,9 +3,9 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`069175c2174208341d674eba8c8630495e0aaa37`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
+- 本轮代码整改基线：`60fc58507b53de8e0a9a84ab093eb2c37b447387`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`069175c2174208341d674eba8c8630495e0aaa37`（本次复核基线；后续文档提交不改变代码事实）。
+- 当前代码复核基线：`60fc58507b53de8e0a9a84ab093eb2c37b447387`（本次复核基线；后续文档提交不改变代码事实）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
@@ -14,6 +14,7 @@
 
 - 当前分支：`repair_all`；本次代码复核基线：`069175c2174208341d674eba8c8630495e0aaa37`。
 - News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
+- Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
 - Notification 生产代码链已具备：Bootstrap 的 `NewWorkerRuntime` 在模块内部装配 Fanout、Delivery、Lease Recovery、Unknown Reconciliation；只向 Server 返回不透明 `WorkerLifecycle`。Server 非 API 角色注册 Worker Lifecycle。
 - Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
 - 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
