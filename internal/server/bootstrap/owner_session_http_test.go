@@ -244,11 +244,11 @@ func (m *ownerHTTPTestQuantPolicyManager) Revoke(_ context.Context, actor string
 
 type ownerHTTPTestDataPolicyManager struct{}
 
-func (ownerHTTPTestDataPolicyManager) Current(context.Context) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerHTTPTestDataPolicyManager) CurrentFor(context.Context, string) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyNotPublished
 }
 
-func (ownerHTTPTestDataPolicyManager) Publish(context.Context, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerHTTPTestDataPolicyManager) PublishFor(context.Context, string, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyInvalidChange
 }
 
