@@ -43,7 +43,7 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil || duplicate || created.DeliveryID != plan.DeliveryID {
 		t.Fatalf("first create: duplicate=%v plan=%+v err=%v", duplicate, created, err)
 	}
-	replayed, duplicate, err := repository.CreateOrGet(ctx, plan)
+	replayed, duplicate, err := repository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	if err != nil || !duplicate || replayed.DeliveryID != plan.DeliveryID {
 		t.Fatalf("same plan replay must return the persisted immutable snapshot: duplicate=%v plan=%+v err=%v", duplicate, replayed, err)
 	}
