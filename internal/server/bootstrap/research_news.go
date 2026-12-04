@@ -8,8 +8,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	researchcontract "example.com/stock-analysis-flow/internal/research/contract"
-)
+	)
 
 const researchflowCallerRef = "service:researchflow"
 
@@ -17,7 +16,7 @@ const researchflowCallerRef = "service:researchflow"
 // 它只在游标 Key Ring 已配置时创建；未配置时不生成默认密钥，也不开放分页查询。
 type researchNewsComposition struct {
 	query      newscontract.ResearchEvidenceQuery
-	importer   *researchcontract.Importer
+	importer   researchbootstrap.EvidenceImporter
 }
 
 // newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 的 PIT 查询、
@@ -44,7 +43,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Application Service 失败: %w", err)
 	}
-	importer, err := researchcontract.NewImporter(query, researchService)
+	importer, err := researchbootstrap.NewEvidenceImporter(query, researchService)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research News Evidence Importer 失败: %w", err)
 	}

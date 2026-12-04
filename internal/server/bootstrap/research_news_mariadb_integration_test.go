@@ -25,7 +25,7 @@ import (
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
-	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
@@ -571,7 +571,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if record.NewsID != "" || record.ContentExcerpt != nil {
 				t.Fatalf("strict PIT rejection leaked Evidence DTO: %+v", record)
 			}
-			_, err = f.composition.importer.ImportEvidence(ctx, researchnews.ImportRequest{
+			_, err = f.composition.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
 				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
 				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
 				NewsID: newsResearchNewsID, VersionID: f.version.ID,
