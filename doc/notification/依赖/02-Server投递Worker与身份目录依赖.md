@@ -12,7 +12,7 @@
 
 ## 已核实的实际接线缺口
 
-1. **Worker 生命周期**：DeliveryWorker 已提供单条 Delivery 的 RunOnce 编排（Claim → Inbox EventReader → 指纹校验 → DeliveryExecutionService），但它仍是 Application 单次执行能力；FanoutDispatcher、LeaseRecoveryService、UnknownDeliveryReconciliationService 也没有统一的周期 Worker Facade。Notification Bootstrap 尚未提供不透明 Module/Worker Facade，Server 也未注册 Fanout/Delivery/Lease Recovery/Unknown Reconciliation 的轮询、启动、停止和优雅关闭组件。
+1. **Worker 生命周期**：Notification Bootstrap 已提供不透明 WorkerFacade（Name/Start/Stop），可作为 Server Lifecycle Component；内部统一管理 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 四个独立周期循环，支持启动立即执行、独立间隔、停止取消和等待退出。当前 Facade 仍通过 WorkerOperations 回调接收四类用例，尚未在 Notification Bootstrap 内部完成 Application/Storage 生产组合，Server 也尚未注册 Facade。
 2. **Delivery 事件读取**：已完成。MySQLInboxRepository 实现 application.DeliveryEventReader，按 SourceModule + EventID 读取已接收的不可变 EventEnvelope，DeliveryWorker 在执行前核对 PayloadFingerprint。
 3. **Unknown 扫描**：已补齐有界扫描 Port 与 MariaDB 实现。按 DeliveryID 二进制字典序游标分页，每次最多 1000 条；Application ReconcilePage 逐条复用既有一致性快照、Registry 查询和 CAS 对账，并返回下一游标。当前尚未由 Bootstrap Worker 持有游标并周期调用。
 4. **模板加载/发布**：Template Registry 只有 Register/Render；Template Repository 有 Create/Get，没有启动时枚举/加载全部版本的能力，也没有初始模板发布入口。
@@ -47,3 +47,11 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - UnknownDeliveryReconciliationService.ReconcilePage 已增加分页编排和边界测试。
 - 剩余工作：Notification Bootstrap 组合四类 Worker；为 Unknown Reconciliation Worker 持有并轮转游标；接入 Server Lifecycle。模板/渠道配置/SecretRef/WeCom 注册仍未完成。
 - 本记录不代表 Worker 已启动或生产通知闭环已完成。
+
+
+### Worker Facade 当前边界（2026-12-04）
+
+- 已完成：统一生命周期外壳、四类周期循环、独立调度间隔、批次限制、Unknown 分页游标持有、取消与等待退出。
+- 未完成：将 FanoutDispatcher、DeliveryWorker、LeaseRecoveryService、UnknownDeliveryReconciliationService 及其 Storage Adapter 在 Notification Bootstrap 内部构造；当前 WorkerOperations 仍由调用方提供。
+- 未完成：Server Bootstrap 注册 WorkerFacade；真实进程启动/停止、租约恢复和多实例并发验收。
+- 该 Facade 是生命周期第一阶段，不得误报为完整生产组合。
