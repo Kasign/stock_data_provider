@@ -60,6 +60,7 @@ func newNotificationAdminHTTPHandler(
 	}
 	h := &notificationAdminHTTPHandler{authenticator: authenticator, cookieName: cookieName, admin: admin}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/owner/notification/channels/{channel_ref}", h.getChannel)
 	mux.HandleFunc("POST /api/v1/owner/notification/channels/{channel_ref}/versions", h.publishChannel)
 	mux.HandleFunc("POST /api/v1/owner/notification/subscriptions", h.createSubscription)
 	mux.HandleFunc("GET /api/v1/owner/notification/subscriptions/{subscription_id}", h.getSubscription)
@@ -106,6 +107,30 @@ func (h *notificationAdminHTTPHandler) authenticate(w http.ResponseWriter, r *ht
 		http.SetCookie(w, cookie)
 	}
 	return authenticated, true
+}
+
+func (h *notificationAdminHTTPHandler) getChannel(w http.ResponseWriter, r *http.Request) {
+	authenticated, ok := h.authenticate(w, r)
+	if !ok {
+		return
+	}
+	snapshot, digest, found, err := h.admin.GetLatestChannelConfig(authenticated.Context(), r.PathValue("channel_ref"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	if !found {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "server.notification_channel_not_found",
+			Message: "Notification channel configuration was not found",
+		})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(notificationChannelResponse{
+		SchemaVersion: "1.0.0", Configuration: snapshot, Digest: digest,
+	})
 }
 
 func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *http.Request) {
