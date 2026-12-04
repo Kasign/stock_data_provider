@@ -4,8 +4,8 @@ import platformstorage "example.com/stock-analysis-flow/internal/platform/storag
 
 const MigrationNamespace = "notification"
 
-// Migrations 返回 Notification 当前完整 Schema 基线。
-// 新数据库只执行一个 V1；后续正式发布的 Schema 变更从 V2 开始。
+// Migrations 返回 Notification 的有序 Schema 迁移。
+// V1 建立完整基线；后续增量结构变更必须追加新版本，不得修改已发布版本。
 func Migrations() []platformstorage.Migration {
 	return []platformstorage.Migration{{
 		Version:     1,
