@@ -13,6 +13,7 @@ import (
 
 // ConfigurationAdmin 是 Root Server 使用的 Notification 配置管理边界。
 type ConfigurationAdmin interface {
+	GetLatestChannelConfig(ctx context.Context, channelRef string) (domain.ChannelConfigSnapshot, string, bool, error)
 	PublishChannelConfig(ctx context.Context, expectedCurrentVersion int64, snapshot domain.ChannelConfigSnapshot) (domain.ChannelConfigSnapshot, string, bool, error)
 	CreateSubscription(ctx context.Context, subscription domain.Subscription) error
 	GetSubscription(ctx context.Context, subscriptionID string) (domain.Subscription, bool, error)
