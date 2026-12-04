@@ -44,7 +44,7 @@ func (v verifiedUnknownDeliveryEvidence) matches(
 // UnknownDeliveryReconciliationService 将一致性读取、Registry 查询、规则评估和 CAS 收敛固定为单一入口。
 type UnknownDeliveryReconciliationService struct {
 	reader     DeliveryConsistencySnapshotReader
-	registry   *ChannelRegistry
+	registry   UnknownDeliveryChannelResolver
 	repository UnknownDeliveryReconciliationRepository
 	policy     RetryPolicy
 }
@@ -96,7 +96,7 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 		return UnknownReconciliationAssessment{}, nil, ErrUnknownDeliverySnapshotNotConsistent
 	}
 
-	channel, err := s.registry.snapshotForVersion(snapshot.Delivery.ChannelRef, snapshot.Delivery.ChannelConfigVersion)
+	channel, err := s.registry.SnapshotForVersion(ctx, snapshot.Delivery.ChannelRef, snapshot.Delivery.ChannelConfigVersion)
 	if err != nil {
 		return UnknownReconciliationAssessment{}, nil, err
 	}
