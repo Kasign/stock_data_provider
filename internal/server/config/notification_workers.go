@@ -23,9 +23,9 @@ type NotificationWorkers struct {
 	FanoutBaseDelay     time.Duration
 	FanoutMaxDelay      time.Duration
 
-	DeliveryLeaseDuration time.Duration
-	DeliveryMaxAttempts   int
-	DeliveryDeadlineAfter time.Duration
+	DeliveryLeaseDuration          time.Duration
+	DeliveryMaxAttempts            int
+	DeliveryDeadlineAfter          time.Duration
 	DeliveryRetryMaxElapsed        time.Duration
 	DeliveryRetryPerAttemptTimeout time.Duration
 	DeliveryRetryBaseDelay         time.Duration
@@ -34,27 +34,27 @@ type NotificationWorkers struct {
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 
-	ChannelConfigPageSize   int
+	ChannelConfigPageSize    int
 	MaxChannelConfigVersions int
-	TemplateVersionPageSize int
-	MaxTemplateVersions     int
-	TemplateMaxBytes        int
-	TemplateMaxOutputBytes int
-	TemplateMaxPayloadDepth int
+	TemplateVersionPageSize  int
+	MaxTemplateVersions      int
+	TemplateMaxBytes         int
+	TemplateMaxOutputBytes   int
+	TemplateMaxPayloadDepth  int
 }
 
 func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error) {
 	cfg := NotificationWorkers{
-		WorkerID: "server-notification-workers",
+		WorkerID:       "server-notification-workers",
 		FanoutInterval: time.Second, DeliveryInterval: time.Second,
 		LeaseRecoveryInterval: 10 * time.Second, UnknownReconciliationInterval: 30 * time.Second,
 		FanoutPageSize: 50, FanoutLeaseDuration: time.Minute,
 		FanoutMaxAttempts: 5, FanoutBaseDelay: 2 * time.Second, FanoutMaxDelay: time.Minute,
 		DeliveryLeaseDuration: 2 * time.Minute, DeliveryMaxAttempts: 3,
-		DeliveryDeadlineAfter: 24 * time.Hour,
-		DeliveryRetryMaxElapsed: 24 * time.Hour,
+		DeliveryDeadlineAfter:          24 * time.Hour,
+		DeliveryRetryMaxElapsed:        24 * time.Hour,
 		DeliveryRetryPerAttemptTimeout: 30 * time.Second,
-		DeliveryRetryBaseDelay: 5 * time.Second, DeliveryRetryMaxDelay: 15 * time.Minute,
+		DeliveryRetryBaseDelay:         5 * time.Second, DeliveryRetryMaxDelay: 15 * time.Minute,
 		LeaseRecoveryBatchSize: 50, UnknownReconciliationBatchSize: 50,
 		ChannelConfigPageSize: 100, MaxChannelConfigVersions: 10000,
 		TemplateVersionPageSize: 100, MaxTemplateVersions: 10000,
