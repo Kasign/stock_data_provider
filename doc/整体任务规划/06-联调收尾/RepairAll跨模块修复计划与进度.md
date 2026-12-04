@@ -21,7 +21,7 @@
 - Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
 - 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
 - Notification 剩余事项是目标部署环境配置与 L3 真实投递验收：配置 `NOTIFICATION_WECOM_PRIMARY`、创建 ChannelConfig/Subscription、产生真实业务事件、核对 Delivery/Attempt，并验证重启恢复及 Unknown 语义。WeCom 群机器人不支持可靠送达查询/幂等，不能伪造送达确认。
-- AUDIT-002 仍未完成：Researchflow Bootstrap 导出 API 的全仓消费者矩阵、News Repository 跨仓消费者矩阵，以及 News/Quant/Research/Data/Notification 的完整导出面消费者矩阵。已完成的 Server 定点矩阵不能替代全仓核验。
+- AUDIT-002 多模块定点矩阵已推进：Researchflow、News、Quant、Data、Notification、Research Bootstrap 已完成核心生产 API 的定点消费者复核；剩余是各模块测试消费者/仓库级符号引用补证及未完成模块导出面复核，不能将定点矩阵等同全仓扫描。
 - P1-0 全模块职责与契约解耦治理继续作为代码主线；先按模块 Owner 补足消费者证据，再对有证据的越界/冗余接口做成组整改，最后集中验证。
 - Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Stage 调用、完整报告 Projector、目标部署和 WebUI E2E 仍未闭环。`d9600fe` 的历史 PASS 不得转记为当前 SHA 的验证结果。
 
