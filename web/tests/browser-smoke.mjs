@@ -1465,6 +1465,24 @@ try {
       dataSourceScenario = "success";
       await clickNav(page, '.nav-link[data-view="settings"]');
       await page.locator("#settings-view").waitFor({ state: "visible" });
+      const settingsGeometry = await page.evaluate(() => {
+        const left = (selector) => {
+          const element = document.querySelector(`#settings-view ${selector}`);
+          return element ? element.getBoundingClientRect().left : null;
+        };
+        const hint = document.querySelector("#settings-view .settings-nav-search .sr-only");
+        return {
+          title: left(".page-heading h1"),
+          search: left(".settings-nav-search input"),
+          panelTitle: left(".settings-section-heading h2"),
+          hintWidth: hint ? hint.getBoundingClientRect().width : null
+        };
+      });
+      assert.ok(Math.abs(settingsGeometry.title - settingsGeometry.search) <= 1,
+        "设置页搜索框左边界必须在不同视口下与页标题对齐");
+      assert.ok(Math.abs(settingsGeometry.title - settingsGeometry.panelTitle) <= 1,
+        "设置页分区标题左边界必须在不同视口下与页标题对齐");
+      assert.ok(settingsGeometry.hintWidth <= 1, "设置页搜索框的无障碍提示不得显示");
       const fixedConnection = await page.evaluate(() => ({
         marketBase: document.querySelector("#market-base-input")?.value || "",
         analysisBase: document.querySelector("#analysis-base-input")?.value || "",

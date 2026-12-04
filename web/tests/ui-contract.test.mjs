@@ -3297,6 +3297,16 @@ test("设置页 V2：状态分组导航、独立样式文件、搜索隐藏空�
   assert.match(settingsNavigation, /group\.hidden = !group\.querySelector\("\.settings-nav-link:not\(\[hidden\]\)"\)/);
 });
 
+test("设置页间距：搜索标签视觉隐藏、工具行左边界对齐、输入内边距对称", () => {
+  const accessibilityCss = cssSources[cssManifest.findIndex((entry) => entry.file === "styles-08-accessibility-layout.css")];
+  const settingsCss = cssSources[cssManifest.findIndex((entry) => entry.file === "styles-17-settings.css")];
+  assert.match(accessibilityCss, /\.sr-only\s*\{[^}]*position:\s*absolute[^}]*clip:\s*rect\(0, 0, 0, 0\)/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-tools \{[^}]*margin:\s*0;/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-search input \{[^}]*padding:\s*0 12px/);
+  assert.doesNotMatch(settingsCss, /#settings-view \.settings-section-heading \{[^}]*padding:\s*0 2px/);
+  assert.match(settingsCss, /@media \(max-width: 640px\) \{[\s\S]*?#settings-view \.settings-section-heading \{[^}]*align-items:\s*flex-start/);
+});
+
 test("设置页 V3 横向 tab：10 个 tab 平铺、一次只显示一个面板、切换逻辑保留", () => {
   const tabs = [...html.matchAll(/class="settings-nav-link[^"]*"[^>]*data-settings-target="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(tabs.length, 10, "横向 tab 必须保留 10 个设置分组");
