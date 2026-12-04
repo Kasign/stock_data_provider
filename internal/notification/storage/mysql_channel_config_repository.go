@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/domain"
@@ -81,6 +82,87 @@ func (r *MySQLChannelConfigRepository) Create(ctx context.Context, snapshot doma
 		return "", false, application.ErrChannelConfigVersionConflict
 	}
 	return digest, true, nil
+}
+
+// ChannelConfigCursor 是启动加载不可变渠道配置版本时使用的稳定复合游标。
+type ChannelConfigCursor struct {
+	ChannelRef    string
+	ConfigVersion int64
+}
+
+// ListPage 按 channel_ref ASCII 二进制序、config_version 升序有界枚举配置快照。
+// 返回的快照均重新校验 Digest；complete=false 时必须使用 nextCursor 继续读取。
+func (r *MySQLChannelConfigRepository) ListPage(
+	ctx context.Context,
+	after ChannelConfigCursor,
+	limit int,
+) ([]domain.ChannelConfigSnapshot, ChannelConfigCursor, bool, error) {
+	if r == nil || r.db == nil || ctx == nil || limit < 1 || limit > 1000 ||
+		(after.ChannelRef == "" && after.ConfigVersion != 0) ||
+		(after.ChannelRef != "" && (after.ChannelRef != strings.TrimSpace(after.ChannelRef) ||
+			len(after.ChannelRef) > 128 || after.ConfigVersion < 1)) {
+		return nil, after, false, errors.New("notification storage: invalid channel config page request")
+	}
+	query := `SELECT channel_ref, config_version, snapshot_json, digest
+		FROM notification_channel_config_versions
+		ORDER BY channel_ref ASC, config_version ASC
+		LIMIT ?`
+	args := []any{limit + 1}
+	if after.ChannelRef != "" {
+		query = `SELECT channel_ref, config_version, snapshot_json, digest
+			FROM notification_channel_config_versions
+			WHERE channel_ref > ? OR (channel_ref = ? AND config_version > ?)
+			ORDER BY channel_ref ASC, config_version ASC
+			LIMIT ?`
+		args = []any{after.ChannelRef, after.ChannelRef, after.ConfigVersion, limit + 1}
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: list channel config versions: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]domain.ChannelConfigSnapshot, 0, limit+1)
+	for rows.Next() {
+		var channelRef, storedDigest string
+		var version int64
+		var encoded []byte
+		if err := rows.Scan(&channelRef, &version, &encoded, &storedDigest); err != nil {
+			return nil, after, false, fmt.Errorf("notification storage: scan channel config version: %w", err)
+		}
+		var snapshot domain.ChannelConfigSnapshot
+		if err := json.Unmarshal(encoded, &snapshot); err != nil {
+			return nil, after, false, fmt.Errorf("notification storage: decode channel config page: %w", err)
+		}
+		if err := snapshot.Validate(); err != nil || snapshot.ChannelRef != channelRef ||
+			snapshot.ConfigVersion != version {
+			return nil, after, false, errors.New("notification storage: channel config page identity is invalid")
+		}
+		actualDigest, _, err := channelConfigDigest(snapshot)
+		if err != nil {
+			return nil, after, false, err
+		}
+		if actualDigest != storedDigest {
+			return nil, after, false, errors.New("notification storage: channel config page digest mismatch")
+		}
+		items = append(items, normalizeChannelConfig(snapshot))
+	}
+	if err := rows.Err(); err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: iterate channel config page: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: close channel config page: %w", err)
+	}
+	complete := len(items) <= limit
+	if !complete {
+		items = items[:limit]
+	}
+	next := after
+	if len(items) > 0 {
+		last := items[len(items)-1]
+		next = ChannelConfigCursor{ChannelRef: last.ChannelRef, ConfigVersion: last.ConfigVersion}
+	}
+	return items, next, complete, nil
 }
 
 func (r *MySQLChannelConfigRepository) Get(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, string, bool, error) {
