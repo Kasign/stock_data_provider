@@ -91,49 +91,64 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 
 
 func TestUnknownWorkerCursorAdvancesAndResetsOnlyOnCompletePage(t *testing.T) {
-	clock := testClock{}
 	calls := 0
 	operations := workerOperations{
-		Fanout: func(context.Context, string) error { return nil },
-		Delivery: func(context.Context, string) error { return nil },
+		Fanout:        func(context.Context, string) error { return nil },
+		Delivery:      func(context.Context, string) error { return nil },
 		LeaseRecovery: func(context.Context, time.Time, int) error { return nil },
 		UnknownReconciliation: func(_ context.Context, cursor string, _ time.Time, _ int) (unknownPageResult, error) {
 			calls++
 			switch calls {
 			case 1:
-				if cursor != "" { t.Fatalf("first cursor = %q, want empty", cursor) }
+				if cursor != "" {
+					t.Fatalf("first cursor = %q, want empty", cursor)
+				}
 				return unknownPageResult{NextCursor: "delivery-001"}, nil
 			case 2:
-				if cursor != "delivery-001" { t.Fatalf("second cursor = %q", cursor) }
+				if cursor != "delivery-001" {
+					t.Fatalf("second cursor = %q", cursor)
+				}
 				return unknownPageResult{NextCursor: "delivery-002"}, nil
 			default:
-				if cursor != "delivery-002" { t.Fatalf("third cursor = %q", cursor) }
+				if cursor != "delivery-002" {
+					t.Fatalf("third cursor = %q", cursor)
+				}
 				return unknownPageResult{PageComplete: true}, nil
 			}
 		},
 	}
-	facade, err := newWorkerFacade(operations, validWorkerFacadeConfig(), clock, nil)
-	if err != nil { t.Fatal(err) }
+	facade, err := newWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cursor := ""
 	facade.runUnknownPage(context.Background(), &cursor)
-	if cursor != "delivery-001" { t.Fatalf("cursor after first page = %q", cursor) }
+	if cursor != "delivery-001" {
+		t.Fatalf("cursor after first page = %q", cursor)
+	}
 	facade.runUnknownPage(context.Background(), &cursor)
-	if cursor != "delivery-002" { t.Fatalf("cursor after second page = %q", cursor) }
+	if cursor != "delivery-002" {
+		t.Fatalf("cursor after second page = %q", cursor)
+	}
 	facade.runUnknownPage(context.Background(), &cursor)
-	if cursor != "" { t.Fatalf("cursor after completed scan = %q, want empty", cursor) }
+	if cursor != "" {
+		t.Fatalf("cursor after completed scan = %q, want empty", cursor)
+	}
 }
 
 func TestUnknownWorkerRejectsNonAdvancingCursor(t *testing.T) {
 	operations := workerOperations{
-		Fanout: func(context.Context, string) error { return nil },
-		Delivery: func(context.Context, string) error { return nil },
+		Fanout:        func(context.Context, string) error { return nil },
+		Delivery:      func(context.Context, string) error { return nil },
 		LeaseRecovery: func(context.Context, time.Time, int) error { return nil },
 		UnknownReconciliation: func(_ context.Context, _ string, _ time.Time, _ int) (unknownPageResult, error) {
 			return unknownPageResult{NextCursor: "delivery-001", PageComplete: true}, nil
 		},
 	}
 	facade, err := newWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	cursor := "delivery-001"
 	facade.runUnknownPage(context.Background(), &cursor)
 	if cursor != "delivery-001" {
