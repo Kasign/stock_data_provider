@@ -73,6 +73,33 @@ func TestNotificationMariaDBChannelConfigRepositoryIntegration(t *testing.T) {
 		t.Fatalf("returned config must be isolated from persisted snapshot: %+v err=%v", reloaded, err)
 	}
 
+	otherChannel := snapshot
+	otherChannel.ChannelRef = snapshot.ChannelRef + "-next"
+	otherChannel.ConfigVersion = 1
+	if _, duplicate, err := repository.Create(ctx, otherChannel); err != nil || duplicate {
+		t.Fatalf("create second channel config: duplicate=%v err=%v", duplicate, err)
+	}
+	firstPage, cursor, complete, err := repository.ListPage(ctx, ChannelConfigCursor{}, 1)
+	if err != nil || complete || len(firstPage) != 1 ||
+		firstPage[0].ChannelRef != snapshot.ChannelRef || firstPage[0].ConfigVersion != 1 ||
+		cursor != (ChannelConfigCursor{ChannelRef: snapshot.ChannelRef, ConfigVersion: 1}) {
+		t.Fatalf("first config page: items=%+v cursor=%+v complete=%v err=%v", firstPage, cursor, complete, err)
+	}
+	secondPage, cursor, complete, err := repository.ListPage(ctx, cursor, 1)
+	if err != nil || complete || len(secondPage) != 1 ||
+		secondPage[0].ChannelRef != snapshot.ChannelRef || secondPage[0].ConfigVersion != 2 ||
+		cursor.ConfigVersion != 2 {
+		t.Fatalf("second config page: items=%+v cursor=%+v complete=%v err=%v", secondPage, cursor, complete, err)
+	}
+	thirdPage, _, complete, err := repository.ListPage(ctx, cursor, 1)
+	if err != nil || !complete || len(thirdPage) != 1 ||
+		thirdPage[0].ChannelRef != otherChannel.ChannelRef || thirdPage[0].ConfigVersion != 1 {
+		t.Fatalf("third config page: items=%+v complete=%v err=%v", thirdPage, complete, err)
+	}
+	if _, _, _, err := repository.ListPage(ctx, ChannelConfigCursor{ChannelRef: snapshot.ChannelRef}, 1); err == nil {
+		t.Fatal("cursor with channel_ref but no config_version must be rejected")
+	}
+
 	if _, err := db.ExecContext(ctx, `UPDATE notification_channel_config_versions
 		SET snapshot_json = JSON_SET(snapshot_json, '$.enabled', false)
 		WHERE channel_ref = ? AND config_version = 1`, snapshot.ChannelRef); err != nil {
