@@ -270,21 +270,20 @@ func createMariaDBUnknownDelivery(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := plans.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := plans.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Hour}); err != nil || duplicate {
 		t.Fatalf("create unknown delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	delivery := domain.DeliveryRecord{
-		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
-		Status: domain.DeliveryQueued, Version: 1, MaxAttempts: 3,
-		DeadlineAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now,
+	delivery, found, err := repository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || delivery.Status != domain.DeliveryQueued {
+		t.Fatalf("plan must materialize queued delivery: found=%v delivery=%+v err=%v", found, delivery, err)
 	}
-	if err := repository.Create(ctx, delivery); err != nil {
-		t.Fatalf("create queued delivery: %v", err)
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
 	}
 	claim, claimed, err := repository.ClaimDue(ctx, "unknown-fixture-"+suffix, now.Add(time.Second), now.Add(30*time.Second))
 	if err != nil || !claimed || claim.Delivery.DeliveryID != delivery.DeliveryID {
