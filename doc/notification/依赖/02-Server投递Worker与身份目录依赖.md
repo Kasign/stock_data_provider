@@ -103,5 +103,14 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - Delivery Worker 的 `DeliveryClaimer` 是 `MySQLDeliveryRepository.ClaimDue`，只扫描 `notification_deliveries`。V1 Schema 中 Delivery 表通过外键引用 Plan，但不存在触发器或自动物化逻辑。
 - 因此当前 Fanout 成功创建的 Plan 不会自然进入 Delivery Worker 的待发送队列；即使四类 Worker 生命周期接通，Fanout→Delivery 仍会断开。这是生产闭环的实质阻断，不是单纯缺少 Worker 调度。
 - `DeliveryRecord` 初始化必须满足：`status=queued`、`version=1`、`attempt_count=0`、正数 `max_attempts`、UTC `created_at/updated_at/deadline_at`，且 Deadline 晚于创建时间。初始版本不应伪造 version=1 状态事件；后续状态变更才按 version 递增追加事件。
-- 正确收敛点应在 Notification Application/Storage 的计划创建契约中明确 Delivery 初始化策略，并由 Storage 在同一 MariaDB 事务内写入 Plan 与初始 Delivery；重复计划必须验证 Plan 与 Delivery 两侧身份一致，提交结果不确定必须返回 `ErrPersistenceOutcomeUnknown`，不能补偿性猜测或盲目重建。
-- 初始化策略需要显式配置 MaxAttempts 与 Delivery TTL/Deadline，不应在 Storage 里散落硬编码值。下一步先定义这个最小契约及集成测试，再接四类 Worker。
+- 已按该边界实现：Application `DeliveryPlanWriter` 必须持有显式 `DeliveryInitialization{MaxAttempts, DeadlineAfter}`；Storage `MySQLDeliveryPlanRepository.CreateOrGet` 在同一 MariaDB 事务内插入 Plan 与初始 queued Delivery（version=1、attempt_count=0、数据库 UTC 创建时间和 Deadline），不伪造 version=1 初始状态事件。重复计划只验证不可变身份和已物化 Delivery 存在，不重置状态、不覆盖旧 MaxAttempts/Deadline；策略配置变更只影响新 Delivery。事务提交结果不确定返回 `ErrPersistenceOutcomeUnknown`，Fanout 不盲目重试。
+- 初始化策略已作为 Application 契约显式传入，当前测试值为 MaxAttempts=3、DeadlineAfter=30m；Server 生产配置入口尚未接入。MariaDB 集成测试已调整为验收 Plan 创建即产生 queued Delivery，并验证重复 Plan 不覆盖历史初始化策略。
+
+
+### 2026-12-04 Fanout→Delivery 原子物化实现
+
+- Application `DeliveryInitialization` 明确 `MaxAttempts` 与 `DeadlineAfter`，范围为 1–100 次、1 秒–30 天；`DeliveryPlanWriter` 构造时强制校验，Fanout 不再只写入孤立 Plan。
+- `MySQLDeliveryPlanRepository.CreateOrGet` 改为事务写入 Plan 和初始 Delivery。初始 Delivery 使用数据库 `UTC_TIMESTAMP(6)`，状态 queued、version=1、attempt_count=0；deadline 由显式 TTL 计算。初始 version=1 不插入伪造 StateEvent，Consistency Snapshot 的初始状态仍为空事件历史。
+- 相同计划重放时读取并验证已有 Delivery 的不可变身份；不要求当前初始化策略与历史策略相同，也不修改已存在 Delivery 的状态、次数或 Deadline。Plan 存在但 Delivery 缺失时 fail closed。
+- 计划/Delivery 任一写入失败均回滚同一事务；Commit 错误返回 `ErrPersistenceOutcomeUnknown`，沿用 Fanout 已有“不盲目重试”保护。
+- 已更新 Application 单元测试和 MariaDB 集成测试；`173ece2` 对应的 Go Test Suite、Integration CI、Required Checks 正在执行，尚未取得结果。
