@@ -80,3 +80,11 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - `MySQLTemplateRepository.ListVersionRefsPage`：按 TemplateID ASCII 二进制序和 Version 分页，单页 1–1000 条；只枚举版本引用，模板正文仍由 Registry 对精确版本读取、校验和编译。
 - 两个分页接口均采用 limit+1 判断是否完成，返回稳定复合游标；非法半游标会 fail closed。MariaDB 集成测试覆盖跨页、版本递增、跨 ChannelRef 和非法游标。
 - 这两项只补齐启动枚举能力，不等于 SecretRef 已解析、WeCom Adapter 已注册或模板已发布。当前 HEAD `df82479` 的 CI 尚未返回结果。
+
+
+### 2026-12-04 Bootstrap 渠道注册与 Server SecretRef 解析
+
+- Notification Bootstrap 新增 `NewChannelRegistry`：分页读取全部持久化渠道版本，逐条校验顺序与配置结构；启用的 WeCom 版本必须成功解析 SecretRef 并构造 Adapter，启用但未知的渠道类型会使启动失败；禁用版本不会注册为可发送 Adapter。
+- Server 新增 `notificationEnvSecretResolver`，只接受 `env://ENV_KEY` 格式的 SecretRef，并通过 `platform/config.Env.Secret` 返回脱敏 Secret。环境变量键仅允许大写字母、数字和下划线；未配置或格式不符均 fail closed。
+- 当前还未由 Server Worker 生产组合调用 `NewChannelRegistry`；Root 受控 HTTP Client 绑定、Worker Application/Storage 构造及 Lifecycle 注册仍待完成。
+- `593e704` 的 Go Test Suite/Required Checks 尚未返回最终结果；`37d81f7` 暴露的 gofmt 问题已在后续提交修正。
