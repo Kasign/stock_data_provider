@@ -37,6 +37,17 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 	}
 }
 
+type stageAssociationApplicationRunReaderStub struct {
+	result application.CreateRunResult
+	err    error
+	runRef string
+}
+
+func (stub *stageAssociationApplicationRunReaderStub) GetRun(_ context.Context, runRef string) (application.CreateRunResult, error) {
+	stub.runRef = runRef
+	return stub.result, stub.err
+}
+
 type recordingStageOutputAssociationReader struct {
 	runRef      string
 	expectation application.StageOutputExpectation
@@ -47,6 +58,40 @@ func (r *recordingStageOutputAssociationReader) Read(_ context.Context, runRef s
 	r.runRef = runRef
 	r.expectation = expectation
 	return r.resource, nil
+}
+
+func TestRunStageReaderProjectsOnlyAssociationFieldsAndCopiesReferences(t *testing.T) {
+	outputRef, qualityRef := "output:001", "quality:001"
+	underlying := &stageAssociationApplicationRunReaderStub{
+		result: application.CreateRunResult{
+			Run: application.RunSnapshot{RunRef: "run:001"},
+			Stages: []application.StageSnapshot{{
+				RunRef: "run:001", StageRef: "stage:001", StageCode: "quant.factor",
+				Status: application.StageStatusSucceeded, OutputRef: &outputRef,
+				QualitySummaryRef: &qualityRef,
+			}},
+		},
+	}
+	reader := runStageReader{reader: underlying}
+	result, err := reader.GetRunStages(context.Background(), "run:001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if underlying.runRef != "run:001" || result.RunRef != "run:001" || len(result.Stages) != 1 {
+		t.Fatalf("unexpected Run Stage projection: source=%+v result=%+v", underlying, result)
+	}
+	stage := result.Stages[0]
+	if stage.RunRef != "run:001" || stage.StageRef != "stage:001" ||
+		stage.StageCode != "quant.factor" || stage.Status != application.StageStatusSucceeded ||
+		stage.OutputRef == nil || *stage.OutputRef != outputRef ||
+		stage.QualitySummaryRef == nil || *stage.QualitySummaryRef != qualityRef {
+		t.Fatalf("association fields were not projected: %+v", stage)
+	}
+	*stage.OutputRef = "mutated"
+	*stage.QualitySummaryRef = "mutated"
+	if outputRef != "output:001" || qualityRef != "quality:001" {
+		t.Fatal("mutating the Bootstrap DTO changed the source Run result references")
+	}
 }
 
 func TestStageOutputReaderExposesStableDTOAndPinsExpectedReferences(t *testing.T) {
@@ -98,6 +143,7 @@ func TestNewPersistenceRejectsMissingCapacity(t *testing.T) {
 func TestPersistenceExposesConsumerSpecificViews(t *testing.T) {
 	var _ interface {
 		RunReader() RunReader
+		RunStageReader() RunStageReader
 		PublishWorkflowSet(context.Context, *ModuleWorkflowSet) error
 		DatabaseClock() DatabaseClock
 		StageOutputReader() StageOutputAssociationReader
@@ -116,7 +162,7 @@ func TestPersistenceNewOutboxDispatcherRequiresPersistenceAndPublisher(t *testin
 
 func TestPersistenceNilReceiverReturnsNilViews(t *testing.T) {
 	var persistence *Persistence
-	if persistence.RunReader() != nil ||
+	if persistence.RunReader() != nil || persistence.RunStageReader() != nil ||
 		persistence.PublishWorkflowSet(context.Background(), nil) == nil ||
 		persistence.DatabaseClock() != nil ||
 		persistence.StageOutputReader() != nil {
