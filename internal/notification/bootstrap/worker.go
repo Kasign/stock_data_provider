@@ -79,7 +79,7 @@ func (w *workerFacade) Name() string { return "notification-workers" }
 
 func (w *workerFacade) Start(ctx context.Context) error {
 	if w == nil || ctx == nil {
-		return ErrworkerFacadeConfiguration
+		return errWorkerFacadeConfiguration
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -130,7 +130,7 @@ func (w *workerFacade) Start(ctx context.Context) error {
 
 func (w *workerFacade) Stop(ctx context.Context) error {
 	if w == nil || ctx == nil {
-		return ErrworkerFacadeConfiguration
+		return errWorkerFacadeConfiguration
 	}
 	w.mu.Lock()
 	if !w.started {
@@ -221,7 +221,7 @@ func (w *workerFacade) runAndLog(ctx context.Context, name string, operation fun
 func (w *workerFacade) now() (time.Time, error) {
 	now := w.clock.Now()
 	if now.IsZero() || now.Location() != time.UTC {
-		return time.Time{}, fmt.Errorf("%w: clock must return UTC", ErrworkerFacadeConfiguration)
+		return time.Time{}, fmt.Errorf("%w: clock must return UTC", errWorkerFacadeConfiguration)
 	}
 	return now.UTC().Truncate(time.Microsecond), nil
 }
