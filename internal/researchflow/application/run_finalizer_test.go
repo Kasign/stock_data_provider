@@ -173,3 +173,18 @@ func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
 		t.Fatalf("PIT-mismatched RunResult reached persistence: %+v", store.record)
 	}
 }
+
+func TestRunFinalizerRejectsMissingConfiguredRunResultProjection(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: nil}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("expected configured projector returning nil to fail finalization")
+	}
+	if store.record.RunRef != "" || store.record.ResultRef != "" {
+		t.Fatalf("incomplete report projection reached persistence: %+v", store.record)
+	}
+}

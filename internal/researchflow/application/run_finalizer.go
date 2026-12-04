@@ -130,18 +130,16 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		if err != nil {
 			return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
 		}
-		if projection != nil {
-			if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
-				return RunFinalizationResult{}, err
-			}
-			resultRef, err := f.ids.NewRef(ctx, "run_result")
+		if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
+			return RunFinalizationResult{}, err
+		}
+		resultRef, err := f.ids.NewRef(ctx, "run_result")
 			if err != nil {
 				return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
 			}
-			record.ResultRef = resultRef
-			record.ResultSchemaVersion = projection.SchemaVersion
-			record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
-		}
+		record.ResultRef = resultRef
+		record.ResultSchemaVersion = projection.SchemaVersion
+		record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 	}
 	finalized, err := f.store.FinalizeRunResult(ctx, record)
 	if err != nil {
