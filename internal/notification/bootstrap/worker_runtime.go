@@ -305,15 +305,15 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 	retryPolicy := application.RetryPolicy{
 		MaxAttempts: cfg.DeliveryMaxAttempts, MaxElapsed: cfg.DeliveryRetryMaxElapsed,
 		PerAttemptTimeout: cfg.DeliveryRetryPerAttemptTimeout,
-		BaseDelay: cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
+		BaseDelay:         cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
 	}
 	if err := retryPolicy.Validate(); err != nil {
 		return err
 	}
 	return template.Limits{
 		MaxTemplateBytes: cfg.TemplateMaxBytes,
-		MaxOutputBytes: cfg.TemplateMaxOutputBytes,
-		MaxPayloadDepth: cfg.TemplateMaxPayloadDepth,
+		MaxOutputBytes:   cfg.TemplateMaxOutputBytes,
+		MaxPayloadDepth:  cfg.TemplateMaxPayloadDepth,
 	}.Validate()
 }
 
