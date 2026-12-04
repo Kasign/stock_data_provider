@@ -1715,3 +1715,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 精确 SHA `a7ea5cb65835f56b0732902011ac205481b14fd7`：Required Checks run `47304051894`、Go Test Suite run `47304051952`、Integration CI run `47304052071` 均 completed/success。根模块 Test/Race/Vet、MarketData Test/Race/Vet、Research/Researchflow 专项 Race/Vet、WorkerStore、News/Research/Researchflow/Notification/MariaDB 生命周期、Compose 校验和完整集成检查通过。
 - Live Provider Probe 的成功只代表该 Workflow 成功；逐 Provider × capability 的 skipped/failed/not_comparable 仍需按 Probe 结果逐项解释，不把 Workflow success 解释为所有 Provider 能力通过。
 - 本轮没有伪造 Research Context/LLM/完整报告实现。真实 Run Context 仍缺生产创建与授权 PIT 读取消费者；LLM Provider 仍没有真实 Generate 调用；因此 Projector 生产实现继续被这些数据依赖阻塞。
+
+
+### 2026-12-04 AUDIT-006：Server 生产 Go 文件依赖扫描完成（HEAD 7e364b2a）
+
+- 按当前 HEAD 的 Git Tree 枚举 `internal/server` 下全部 **57 个非测试 Go 文件**，逐文件读取 import；本轮覆盖 Bootstrap、Config、Diagnostics、Health、LLM Transport、Migration、Relay、Resources、Runtime、Security。
+- 未发现 Server 生产文件直接导入业务模块的 `application`、`domain`、`storage`、`execution`、`stageoutput`、`template` 等内部实现包；也未发现绕过模块 Bootstrap/Contract/StagePort 的生产依赖。
+- 已识别并按职责分类的跨模块入口：各模块 Bootstrap/Contract/公开错误契约、Researchflow StagePort/PublicDTO、Platform 基础能力、共享 `adapters/storage/mysqlredis`；Server LLM Transport 是 Provider Port 的 Root 适配器。未将这些合法组合依赖误判为业务实现泄漏。
+- 本轮结论仅覆盖 **生产 Go import 方向**，不等同于对所有导出方法调用、结构体字段语义、测试 fixture 或仓库外消费者的完整证明；AUDIT-006 的生产 import 扫描子项完成，完整验收仍需结合依赖门禁与全仓测试。
+- 本轮未修改业务代码；当前 HEAD 的 Required Checks、Go Test Suite、Integration CI 已全部 completed/success（run：47305742741、47305742818、47305742723）。
