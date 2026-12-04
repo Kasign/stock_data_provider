@@ -142,6 +142,10 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Data Owner Policy Application 失败: %w", err)
 		}
+		ownerSession.notificationAdmin, err = notificationbootstrap.NewConfigurationAdmin(storageResources.DB, notificationPayloadSchemas())
+		if err != nil {
+			return fmt.Errorf("装配 Notification 配置管理 Application 失败: %w", err)
+		}
 	}
 	var researchflowExecution *researchflowComposition
 	feedConfigured := len(newsConfig.FeedSources()) > 0
