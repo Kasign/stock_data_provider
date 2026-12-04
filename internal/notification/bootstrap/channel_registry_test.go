@@ -89,7 +89,7 @@ func TestNewChannelRegistryLoadsExactEnabledWeComVersionsAcrossPages(t *testing.
 		},
 	}}
 
-	registry, err := newChannelRegistry(context.Background(), pager, resolver, fakeWeComDoer{}, 1)
+	registry, err := newChannelRegistry(context.Background(), pager, resolver, fakeWeComDoer{}, 1, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
