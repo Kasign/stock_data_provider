@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"
@@ -111,7 +112,7 @@ type ProviderSummary struct {
 // Module 封装 Data Application、Root 内部 HTTP Adapter、诊断能力及模块自有资源。
 type Module struct {
 	inProcessHandler http.Handler
-	application      marketdatacontract.MarketDataReader
+	application      marketdataapp.MarketDataReader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
@@ -172,20 +173,12 @@ func new(cfg config.Config, deps Dependencies) (*Module, error) {
 	return module, nil
 }
 
-// Application 返回供模块内消费者调用的窄化 Application Port。
 // InProcessHandler 返回由 Root Server 负责外层认证和传输策略的业务路由。
 func (m *Module) InProcessHandler() http.Handler {
 	if m == nil {
 		return nil
 	}
 	return m.inProcessHandler
-}
-
-func (m *Module) Application() marketdatacontract.MarketDataReader {
-	if m == nil {
-		return nil
-	}
-	return m.application
 }
 
 // Diagnostics 返回模块就绪与 Provider 诊断能力。

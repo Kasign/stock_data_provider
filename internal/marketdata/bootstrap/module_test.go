@@ -37,16 +37,13 @@ func testDependencies() Dependencies {
 	}
 }
 
-func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
+func TestNewBuildsHTTPAndDiagnostics(t *testing.T) {
 	module, err := new(testConfig(), testDependencies())
 	if err != nil {
 		t.Fatalf("new() error = %v", err)
 	}
 	if module.InProcessHandler() == nil {
 		t.Fatal("InProcessHandler() returned nil")
-	}
-	if module.Application() == nil {
-		t.Fatal("Application() returned nil")
 	}
 	if module.Diagnostics() == nil {
 		t.Fatal("Diagnostics() returned nil")

@@ -42,7 +42,6 @@ type DataAuthorizationPolicyManager interface {
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
 // 不直接依赖 Data Application 包。
 type (
-	MarketDataReader                   = marketdataapp.MarketDataReader
 	DailyBarsQuery                     = marketdataapp.DailyBarsQuery
 	AdjustmentBasis                    = marketdataapp.AdjustmentBasis
 	DailyBarsCloseSeriesSnapshot       = marketdataapp.DailyBarsCloseSeriesSnapshot
