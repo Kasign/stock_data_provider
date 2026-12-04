@@ -194,7 +194,7 @@ func TestQuantResultAssociationVerifierDoesNotReadUnrelatedStages(t *testing.T) 
 			name: "run has no Quant stage", resultID: quantAssociationSMA20ResultID,
 			stages: []researchflowbootstrap.RunStageSnapshot{{
 				StageRef: "stage:news.search", RunRef: quantAssociationTestRunRef,
-				StageCode: "news.search", Status: string(researchflowdomain.StageSucceeded), AttemptNo: 1,
+				StageCode: "news.search", Status: string(researchflowdomain.StageSucceeded),
 			}},
 			wantReads: 0,
 		},
