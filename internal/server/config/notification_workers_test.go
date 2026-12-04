@@ -27,11 +27,11 @@ func TestLoadNotificationWorkersDefaults(t *testing.T) {
 
 func TestLoadNotificationWorkersAcceptsOverrides(t *testing.T) {
 	values := map[string]string{
-		"NOTIFICATION_WORKER_ID": "worker-a",
-		"NOTIFICATION_FANOUT_INTERVAL": "2s",
-		"NOTIFICATION_DELIVERY_MAX_ATTEMPTS": "4",
+		"NOTIFICATION_WORKER_ID":               "worker-a",
+		"NOTIFICATION_FANOUT_INTERVAL":         "2s",
+		"NOTIFICATION_DELIVERY_MAX_ATTEMPTS":   "4",
 		"NOTIFICATION_DELIVERY_DEADLINE_AFTER": "48h",
-		"NOTIFICATION_TEMPLATE_MAX_BYTES": "131072",
+		"NOTIFICATION_TEMPLATE_MAX_BYTES":      "131072",
 	}
 	cfg, err := LoadNotificationWorkers(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		value, ok := values[key]
@@ -49,8 +49,8 @@ func TestLoadNotificationWorkersAcceptsOverrides(t *testing.T) {
 
 func TestLoadNotificationWorkersRejectsInvalidBounds(t *testing.T) {
 	tests := []struct {
-		name string
-		key string
+		name  string
+		key   string
 		value string
 	}{
 		{name: "fanout interval too short", key: "NOTIFICATION_FANOUT_INTERVAL", value: "500ms"},
