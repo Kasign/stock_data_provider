@@ -114,3 +114,15 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - 相同计划重放时读取并验证已有 Delivery 的不可变身份；不要求当前初始化策略与历史策略相同，也不修改已存在 Delivery 的状态、次数或 Deadline。Plan 存在但 Delivery 缺失时 fail closed。
 - 计划/Delivery 任一写入失败均回滚同一事务；Commit 错误返回 `ErrPersistenceOutcomeUnknown`，沿用 Fanout 已有“不盲目重试”保护。
 - 已更新 Application 单元测试和 MariaDB 集成测试；`173ece2` 对应的 Go Test Suite、Integration CI、Required Checks 正在执行，尚未取得结果。
+
+
+### 2026-12-04 Worker 生产组合接线状态
+
+- Notification Bootstrap 的 `NewWorkerRuntime` 已在模块内部完成 Application/Storage 装配：Fanout WorkItem、Subscription、DeliveryPlan、Delivery、Attempt、Inbox Event Reader、Consistency Snapshot、Lease Recovery Scanner、Unknown Scanner 均使用真实 MariaDB Repository。
+- Template Registry 启动时通过 `ListVersionRefsPage` 有界读取版本引用，再调用 `LoadVersionsFromRepository` 精确读取、验证 Digest 并编译所有版本；总数上限由 Server 配置。
+- Channel Registry 启动时读取所有配置版本；启用 WeCom 版本必须通过 `SecretRef` Resolver 和受控 `WeComDoer` 注册；禁用版本不注册 Adapter，未知启用类型 fail closed。渠道配置版本总量同样有上限。
+- Server 非 API 角色使用 `env://ENV_KEY` Secret Resolver，并通过 Platform HTTP Client 绑定 WeCom 唯一主机 `qyapi.weixin.qq.com:443`，禁止重定向和自动重试，再注册 Notification Worker Lifecycle。
+- 调度参数由 `server/config.NotificationWorkers` 管理，Server 不接触 Application 的 RetryPolicy 结构；默认策略和环境变量项见 `internal/server/config/notification_workers.go`。
+- Fanout 非空订阅 Filters 当前 fail closed，因为还没有正式的生产过滤匹配器；不得用恒 true 或 no-op matcher 代替。
+- Unknown 完成页必须返回空续扫游标，避免空尾页不能重置 Facade cursor；已增加回归测试。
+- 尚未实现：初始模板发布、ChannelConfig/Subscription 配置入口、真实渠道端到端验收。启动时数据库内没有模板或渠道配置时可正常构造 Registry，但实际有待投递订阅必须具有有效配置版本和模板版本。
