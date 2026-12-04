@@ -138,3 +138,13 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - 默认调度参数及环境变量定义见 `internal/server/config/notification_workers.go`。默认 Delivery MaxAttempts=3、Deadline=24h、单次尝试超时30s、租约2m。
 - Unknown 完成页（包括空尾页）返回空 NextCursor，以便 Worker Facade 清空扫描位置。
 - 剩余工作转为：ChannelConfig/Subscription 管理入口、真实 WeCom 发送/查询闭环验收。非空订阅 Filters 目前拒绝，不会默认放行。
+
+
+### 2026-12-04 Owner 配置管理入口
+
+- Notification Application `ConfigurationAdmin` 管理不可变 ChannelConfig/Subscription 版本；Server 只通过 Notification Bootstrap `NewConfigurationAdmin` 获得窄接口，不直接构造 Notification Storage Repository。
+- 渠道发布采用 `expected_current_version`：首次为 0，后续必须与当前最高版本一致；新版本号由 Application 计算。相同版本相同内容允许重放，不同内容或陈旧版本冲突。
+- Subscription 创建时 OwnerRef 固定为当前 Owner；修改通过 `expected_current_version` 追加版本，OwnerRef 和 CreatedAt 不可变。读取返回最新版本。
+- HTTP 管理路由位于 `/api/v1/owner/notification/`，复用 Owner Session Host/Origin/CSRF 校验；不接受 Authorization Bearer 与 Session Cookie 混用。
+- Worker `liveChannelResolver` 在首次需要某个精确 ChannelConfig 版本时从 MySQL 加载并验证 Digest，再解析该版本 SecretRef、构造 Adapter 并注册。新发布配置无需重启 Worker；不会将历史 Delivery 静默切换到最新渠道版本。
+- 当前 Subscription Filters 无正式匹配器，非空过滤配置继续 fail closed。
