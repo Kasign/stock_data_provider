@@ -132,27 +132,21 @@ func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) 
 // currentPolicy 按路由绑定的数据类读取当前策略。
 // 日线保持既有调用；其他数据类要求 manager 显式支持，否则报不可用而不是复用日线策略。
 func (h *dataPolicyHTTPHandler) currentPolicy(ctx context.Context) (marketdatacontract.CurrentPolicy, error) {
-	if h.policyRef == "" || h.policyRef == marketdatacontract.DailyBarsV2PolicyRef {
-		return h.manager.Current(ctx)
+	policyRef := h.policyRef
+	if policyRef == "" {
+		policyRef = marketdatacontract.DailyBarsV2PolicyRef
 	}
-	refManager, ok := h.manager.(dataAuthorizationPolicyRefManager)
-	if !ok {
-		return marketdatacontract.CurrentPolicy{}, marketdatacontract.ErrDataPolicyOwnerUnavailable
-	}
-	return refManager.CurrentFor(ctx, h.policyRef)
+	return h.manager.CurrentFor(ctx, policyRef)
 }
 
 func (h *dataPolicyHTTPHandler) publishPolicy(
 	ctx context.Context, expectedVersion, newVersion string, policy marketdatacontract.DataAccessPolicy,
 ) (marketdatacontract.CurrentPolicy, error) {
-	if h.policyRef == "" || h.policyRef == marketdatacontract.DailyBarsV2PolicyRef {
-		return h.manager.Publish(ctx, expectedVersion, newVersion, policy)
+	policyRef := h.policyRef
+	if policyRef == "" {
+		policyRef = marketdatacontract.DailyBarsV2PolicyRef
 	}
-	refManager, ok := h.manager.(dataAuthorizationPolicyRefManager)
-	if !ok {
-		return marketdatacontract.CurrentPolicy{}, marketdatacontract.ErrDataPolicyOwnerUnavailable
-	}
-	return refManager.PublishFor(ctx, h.policyRef, expectedVersion, newVersion, policy)
+	return h.manager.PublishFor(ctx, policyRef, expectedVersion, newVersion, policy)
 }
 
 func (h *dataPolicyHTTPHandler) authenticate(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
