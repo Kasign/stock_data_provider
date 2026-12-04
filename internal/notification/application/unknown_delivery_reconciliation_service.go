@@ -51,7 +51,7 @@ type UnknownDeliveryReconciliationService struct {
 
 func NewUnknownDeliveryReconciliationService(
 	reader DeliveryConsistencySnapshotReader,
-	registry *ChannelRegistry,
+	registry ChannelResolver,
 	repository UnknownDeliveryReconciliationRepository,
 	policy RetryPolicy,
 ) (*UnknownDeliveryReconciliationService, error) {
