@@ -26,6 +26,8 @@ import (
 	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
@@ -225,7 +227,8 @@ func newsResearchPolicyPayloads() map[string]any {
 type newsResearchFixture struct {
 	db          *sql.DB
 	repo        *newsstorage.MySQLRepository
-	composition *researchNewsComposition
+	query       newscontract.ResearchEvidenceQuery
+	importer    *researchnews.Importer
 	binding     newsdomain.NewsAuthorizationBinding
 	observation newsdomain.Observation
 	version     newsdomain.NewsItemVersion
@@ -309,9 +312,26 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("构造 News Bootstrap Repository 失败: %v", err)
 	}
-	composition, err := newResearchNewsComposition(db, bootstrapRepository, loadNewsResearchCursorConfig(t))
+	cursorConfig := loadNewsResearchCursorConfig(t)
+	activeKeyID, keyRing, configured := cursorConfig.EvidenceCursorKeyRing()
+	if !configured {
+		t.Fatal("News Evidence cursor Key Ring 未配置")
+	}
+	query, err := newsmodulebootstrap.NewResearchEvidenceQuery(bootstrapRepository, activeKeyID, keyRing)
 	if err != nil {
-		t.Fatalf("在真实 MariaDB 上构造 News→Research 组合根失败: %v", err)
+		t.Fatalf("在真实 MariaDB 上构造 News Evidence Query 失败: %v", err)
+	}
+	repositories, err := researchbootstrap.NewRepositories(db)
+	if err != nil {
+		t.Fatalf("构造 Research 测试 Repository 失败: %v", err)
+	}
+	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, query, newsResearchCallerRef)
+	if err != nil {
+		t.Fatalf("构造 Research 测试 Service 失败: %v", err)
+	}
+	importer, err := researchnews.NewImporter(query, researchService)
+	if err != nil {
+		t.Fatalf("构造 Research 测试 Importer 失败: %v", err)
 	}
 	binding := makeAllowedBinding(t, loadNewsResearchGoldenBinding(t))
 
@@ -385,7 +405,7 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	}
 
 	return &newsResearchFixture{
-		db: db, repo: repo, composition: composition, binding: binding,
+		db: db, repo: repo, query: query, importer: importer, binding: binding,
 		observation: observation, version: version, systemAsOf: systemAsOf,
 	}
 }
@@ -543,9 +563,8 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 	t.Run("read_chain_and_fail_closed_import", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 
-		t.Run("composition_and_schema", func(t *testing.T) {
-			if f.composition == nil || f.composition.query == nil ||
-				f.composition.importer == nil {
+		t.Run("facades_and_schema", func(t *testing.T) {
+			if f.query == nil || f.importer == nil {
 				t.Fatal("真实组合根未构造出全部生产依赖")
 			}
 			missing, err := f.repo.MissingSchemaTables(ctx)
@@ -564,14 +583,14 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 
 		t.Run("strict_pit_rejects_missing_available_at_before_authorization", func(t *testing.T) {
-			record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
+			record, err := f.query.GetEvidence(ctx, f.getRequest())
 			if !errors.Is(err, newsapp.ErrEvidencePITNotFound) {
 				t.Fatalf("News Query error = %v, want ErrEvidencePITNotFound when no verified available_at exists", err)
 			}
 			if record.NewsID != "" || record.ContentExcerpt != nil {
 				t.Fatalf("strict PIT rejection leaked Evidence DTO: %+v", record)
 			}
-			_, err = f.composition.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
+			_, err = f.importer.ImportEvidence(ctx, researchnews.ImportRequest{
 				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
 				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
 				NewsID: newsResearchNewsID, VersionID: f.version.ID,
@@ -594,7 +613,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		// 从而拦截回填、篡改与静默改写。payload 只校验关键留痕键存在。
 		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
 		t.Run("successful_import_with_verified_available_at", func(t *testing.T) {
-			record, err := f.composition.query.GetEvidence(ctx, f.getRequest())
+			record, err := f.query.GetEvidence(ctx, f.getRequest())
 			if err != nil {
 				t.Fatalf("B 组授权读取失败: %v", err)
 			}
@@ -616,7 +635,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("fixture 实际内容级别 = %q, want %q（与冻结授权快照一致）", record.ContentLevel, newsapp.EvidenceContentSnippet)
 			}
 
-			imported, err := f.composition.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
+			imported, err := f.importer.ImportEvidence(ctx, researchnews.ImportRequest{
 				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
 				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
 				NewsID: newsResearchNewsID, VersionID: f.version.ID,
@@ -697,7 +716,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		t.Run("pit_invisible", func(t *testing.T) {
 			request := f.getRequest()
 			request.SystemAsOf = f.observation.ObservedAt.Add(-time.Second)
-			record, err := f.composition.query.GetEvidence(ctx, request)
+			record, err := f.query.GetEvidence(ctx, request)
 			if err == nil {
 				t.Fatal("SystemAsOf 早于版本观察时间时仍返回了 Evidence")
 			}
@@ -710,7 +729,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		t.Run("context_cancelled", func(t *testing.T) {
 			canceled, cancelCall := context.WithCancel(ctx)
 			cancelCall()
-			record, err := f.composition.query.GetEvidence(canceled, f.getRequest())
+			record, err := f.query.GetEvidence(canceled, f.getRequest())
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("取消上下文后的错误 = %v, want context.Canceled", err)
 			}
@@ -720,7 +739,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 
 		t.Run("list_evidence_page_includes_verified_available_at", func(t *testing.T) {
-			page, err := f.composition.query.ListEvidence(ctx, f.listRequest())
+			page, err := f.query.ListEvidence(ctx, f.listRequest())
 			if err != nil {
 				t.Fatalf("真实快照分页失败: %v", err)
 			}

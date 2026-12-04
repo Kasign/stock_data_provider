@@ -38,7 +38,7 @@
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
 
-- **News→Research 未消费装配清理**：Server 不再因 Evidence Cursor Key Ring 配置而构造当前没有生产 Stage/API 消费者的 Research Importer/Authorizer；独立集成测试保留，待真实业务消费者确定后再由 Research Bootstrap 提供正式入口。
+- **News→Research 未消费装配清理（本轮落实）**：删除无生产消费者的 Server Research News 装配；独立 MariaDB 集成测试保留真实 Query→Research Service→Importer 链路，测试构造不作为生产装配证据。
 
 ## 1. 项目当前状态
 
@@ -1668,3 +1668,10 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - SecretRef 只保存 Platform Secret 的不透明引用；Webhook 地址与密钥不得写入 Notification 数据库或 Delivery 快照。
 
 该结论覆盖本文件此前关于新增 TargetRef 的建议。实现必须按 Domain→Application→Storage/Schema→Tests 成组修改，不能只删除 Port。当前仅完成设计纠偏，尚未修改业务代码或运行测试。
+
+
+### 2026-12-04：移除无生产消费者的 News→Research Server 装配
+
+- 删除 `internal/server/bootstrap/research_news.go` 与其仅验证装配的单元测试；Server 不再因 Evidence Cursor Key Ring 配置而构造 Research Repository、Service、Authorizer 或 Importer。
+- 将 MariaDB 集成测试改为显式构造 News Query、Research Bootstrap Service 和 Research News Adapter Importer，仅用于验证真实 PIT 拒绝与 Evidence 成功落库；保留原有完整断言。
+- 本次未新增 Research Bootstrap 预留 Importer API，未改变业务规则。代码基线：`7e9854a60fca9489054ded34c8fbeb53478e3f7c`；本次尚未运行 gofmt、Go Test、Vet、Race 或 CI。
