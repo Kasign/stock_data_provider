@@ -77,7 +77,7 @@ func NewResultAssociationVerifier(
 func NewGetResultsForRun(
 	outputs quantcontract.StageOutputAssociationReader,
 	results quantcontract.ResultReader,
-) (*quantcontract.GetResultsForRun, error) {
+) (quantcontract.GetResultsForRun, error) {
 	return quantapplication.NewGetResultsForRun(resultAssociationContracts(), outputs, results)
 }
 
