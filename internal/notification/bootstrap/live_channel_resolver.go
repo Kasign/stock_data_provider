@@ -55,7 +55,6 @@ func (r *liveChannelResolver) Resolve(ctx context.Context, channelRef string, co
 	return r.registry.Resolve(ctx, channelRef, configVersion)
 }
 
-
 // SnapshotForVersion resolves and returns the immutable exact channel version.
 func (r *liveChannelResolver) SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
 	adapter, err := r.Resolve(ctx, channelRef, configVersion)
