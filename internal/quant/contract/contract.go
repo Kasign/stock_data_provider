@@ -79,9 +79,16 @@ type (
 	GetResultsForRun             = quantapplication.GetResultsForRun
 	Principal                    = quantapplication.Principal
 	PrincipalResolver            = quantapplication.PrincipalResolver
-	GetResult                    = quantapplication.GetResult
+	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
 	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
 )
+
+// GetResult 是 Quant 授权读取用例的稳定消费者接口；Application 具体实现不跨 Bootstrap 暴露。
+type GetResult interface {
+	Execute(context.Context, string, string) (ResultEnvelope, error)
+}
+
+var _ GetResult = (*quantapplication.GetResult)(nil)
 
 var (
 	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
