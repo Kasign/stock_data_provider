@@ -3,11 +3,15 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 )
+
+// EvidenceImportRequest is the minimal input required to import one News version.
+var ErrEvidenceImporterUnavailable = errors.New("Research Evidence Importer is not configured")
 
 // EvidenceImportRequest is the minimal input required to import one News version.
 type EvidenceImportRequest struct {
@@ -38,6 +42,9 @@ type newsEvidenceImporter struct {
 
 // NewEvidenceImporter assembles the News adapter inside Research and returns only its Bootstrap contract.
 func NewEvidenceImporter(query newscontract.ResearchEvidenceQuery, service Service) (EvidenceImporter, error) {
+	if query == nil || service == nil {
+		return nil, ErrEvidenceImporterUnavailable
+	}
 	adapter, err := researchnews.NewImporter(query, service)
 	if err != nil {
 		return nil, err
@@ -47,7 +54,7 @@ func NewEvidenceImporter(query newscontract.ResearchEvidenceQuery, service Servi
 
 func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request EvidenceImportRequest) (EvidenceImportResult, error) {
 	if i == nil || i.adapter == nil {
-		return EvidenceImportResult{}, researchnews.ErrInvalidRequest
+		return EvidenceImportResult{}, ErrEvidenceImporterUnavailable
 	}
 	record, err := i.adapter.ImportEvidence(ctx, researchnews.ImportRequest{
 		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,

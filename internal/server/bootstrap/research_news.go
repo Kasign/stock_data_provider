@@ -8,7 +8,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	)
+)
 
 const researchflowCallerRef = "service:researchflow"
 

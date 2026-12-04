@@ -1,8 +1,6 @@
 package bootstrap
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestNewEvidenceImporterRequiresDependencies(t *testing.T) {
 	if _, err := NewEvidenceImporter(nil, nil); err == nil {
