@@ -20,27 +20,27 @@ type notificationAdminHTTPHandler struct {
 }
 
 type notificationChannelPublishRequest struct {
-	SchemaVersion          string                      `json:"schema_version"`
-	ExpectedCurrentVersion *int64                      `json:"expected_current_version"`
+	SchemaVersion          string                       `json:"schema_version"`
+	ExpectedCurrentVersion *int64                       `json:"expected_current_version"`
 	Configuration          domain.ChannelConfigSnapshot `json:"configuration"`
 }
 
 type notificationSubscriptionWriteRequest struct {
-	SchemaVersion       string                       `json:"schema_version"`
-	SubscriptionID      string                       `json:"subscription_id,omitempty"`
-	Status              domain.SubscriptionStatus    `json:"status"`
-	EventType           string                       `json:"event_type"`
-	FilterSchemaVersion string                       `json:"filter_schema_version,omitempty"`
-	Filters             json.RawMessage              `json:"filters,omitempty"`
-	ChannelRef          string                       `json:"channel_ref"`
-	TemplateID          string                       `json:"template_id"`
-	EffectiveAt         *time.Time                   `json:"effective_at,omitempty"`
-	ExpectedVersion     *int64                       `json:"expected_current_version,omitempty"`
+	SchemaVersion       string                    `json:"schema_version"`
+	SubscriptionID      string                    `json:"subscription_id,omitempty"`
+	Status              domain.SubscriptionStatus `json:"status"`
+	EventType           string                    `json:"event_type"`
+	FilterSchemaVersion string                    `json:"filter_schema_version,omitempty"`
+	Filters             json.RawMessage           `json:"filters,omitempty"`
+	ChannelRef          string                    `json:"channel_ref"`
+	TemplateID          string                    `json:"template_id"`
+	EffectiveAt         *time.Time                `json:"effective_at,omitempty"`
+	ExpectedVersion     *int64                    `json:"expected_current_version,omitempty"`
 }
 
 type notificationSubscriptionResponse struct {
-	SchemaVersion string                `json:"schema_version"`
-	Subscription  domain.Subscription   `json:"subscription"`
+	SchemaVersion string              `json:"schema_version"`
+	Subscription  domain.Subscription `json:"subscription"`
 }
 
 type notificationChannelResponse struct {
