@@ -22,3 +22,11 @@ type ChannelAdapter interface {
 type ChannelResolver interface {
 	Resolve(ctx context.Context, channelRef string, configVersion int64) (ChannelAdapter, error)
 }
+
+
+// UnknownDeliveryChannelResolver exposes the exact channel snapshot and optional
+// provider lookup needed to reconcile ambiguous deliveries.
+type UnknownDeliveryChannelResolver interface {
+	SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error)
+	LookupUnknownDelivery(ctx context.Context, delivery domain.DeliveryRecord, channel domain.ChannelConfigSnapshot, attempt domain.DeliveryAttempt) (UnknownDeliveryEvidence, error)
+}
