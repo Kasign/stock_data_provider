@@ -31,7 +31,7 @@ func (researchflowWorkerPrincipalResolver) Resolve(ctx context.Context) (quantco
 }
 
 type researchflowQuantResultReader struct {
-	getResult *quantcontract.GetResult
+	getResult quantcontract.GetResult
 }
 
 // Read adds the internal Researchflow Worker identity only for this explicit
