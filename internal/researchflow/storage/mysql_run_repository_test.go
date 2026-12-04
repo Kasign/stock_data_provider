@@ -569,7 +569,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
 		DiagnosticRefs: []string{}, CompletedAt: attempt.StartedAt.UTC(),
 	}
-	if err := repository.CommitWorkerResult(ctx, application.WorkerResultCommit{
+	commitInput := application.WorkerResultCommit{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref,
 		WorkerID: "worker-integration", FencingToken: attempt.FencingToken,
 		AttemptStatus: domain.AttemptSucceeded, Stage: resultStage,
@@ -579,8 +579,46 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 			PayloadSchemaRef:        "schema://quant/trend/1.0.0",
 			QualitySummarySchemaRef: "schema://quality/trend/1.0.0",
 		},
-	}); err != nil {
-		t.Fatalf("CommitWorkerResult: %v", err)
+	}
+
+	// Inject a failure after both Stage Output resources and the Attempt update
+	// have been issued. The transaction must roll all of them back together.
+	triggerName := "trg_fail_researchflow_stage_update_" + suffix
+	if _, err := db.ExecContext(ctx, "CREATE TRIGGER "+triggerName+
+		" BEFORE UPDATE ON researchflow_stages FOR EACH ROW "+
+		" SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected stage update failure'"); err != nil {
+		t.Fatalf("create Stage update failure trigger: %v", err)
+	}
+	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DROP TRIGGER IF EXISTS "+triggerName)
+	}()
+	if err := repository.CommitWorkerResult(ctx, commitInput); err == nil {
+		t.Fatal("CommitWorkerResult succeeded despite injected Stage update failure")
+	}
+	rolledBackAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
+	if err != nil || rolledBackAttempt.Status != domain.AttemptRunning ||
+		rolledBackAttempt.LeaseOwner != "worker-integration" || rolledBackAttempt.LeaseExpiresAt == nil {
+		t.Fatalf("failed result transaction did not roll back Attempt/lease: attempt=%+v err=%v", rolledBackAttempt, err)
+	}
+	rolledBackStage, err := repository.GetStage(ctx, stageRef)
+	if err != nil || rolledBackStage.Status != domain.StageRunning ||
+		rolledBackStage.OutputRef != nil || rolledBackStage.QualitySummaryRef != nil {
+		t.Fatalf("failed result transaction did not preserve running Stage: stage=%+v err=%v", rolledBackStage, err)
+	}
+	var resourceCount int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_stage_output_resources
+		WHERE run_ref = ? AND stage_ref = ?`, runRef, stageRef).Scan(&resourceCount); err != nil {
+		t.Fatalf("count rolled-back Stage Output resources: %v", err)
+	}
+	if resourceCount != 0 {
+		t.Fatalf("failed result transaction left %d Stage Output resources; want 0", resourceCount)
+	}
+	if _, err := db.ExecContext(ctx, "DROP TRIGGER "+triggerName); err != nil {
+		t.Fatalf("drop Stage update failure trigger: %v", err)
+	}
+
+	if err := repository.CommitWorkerResult(ctx, commitInput); err != nil {
+		t.Fatalf("CommitWorkerResult after removing failure injection: %v", err)
 	}
 	persistedAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
 	if err != nil || persistedAttempt.Status != domain.AttemptSucceeded ||
