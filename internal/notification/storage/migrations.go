@@ -23,5 +23,11 @@ func Migrations() []platformstorage.Migration {
 			"CREATE TABLE notification_fanout_work_items (\n\t\t\t\t\twork_item_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tsource_module VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tevent_id VARCHAR(256) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tevent_type VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tpayload_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tsnapshot_revision BIGINT UNSIGNED NULL,\n\t\t\t\t\tcursor_subscription_id VARCHAR(256) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',\n\t\t\t\t\tstatus VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'pending',\n\t\t\t\t\tattempt_count INT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\t\t\tlease_worker_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,\n\t\t\t\t\tlease_expires_at DATETIME(6) NULL,\n\t\t\t\t\tfencing_token BIGINT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\t\t\tnext_attempt_at DATETIME(6) NULL,\n\t\t\t\t\tlast_error_code VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,\n\t\t\t\t\tcreated_at DATETIME(6) NOT NULL,\n\t\t\t\t\tupdated_at DATETIME(6) NOT NULL,\n\t\t\t\t\tPRIMARY KEY (work_item_id),\n\t\t\t\t\tUNIQUE KEY uk_notification_fanout_event (source_module, event_id),\n\t\t\t\t\tKEY idx_notification_fanout_due (status, next_attempt_at, created_at, work_item_id),\n\t\t\t\t\tKEY idx_notification_fanout_lease (status, lease_expires_at),\n\t\t\t\t\tCONSTRAINT fk_notification_fanout_inbox\n\t\t\t\t\t\tFOREIGN KEY (source_module, event_id)\n\t\t\t\t\t\tREFERENCES notification_inbox (source_module, event_id)\n\t\t\t\t) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 			"INSERT INTO notification_subscription_revision (singleton_id, current_revision) VALUES (1, 0)",
 		},
+	}, {
+		Version:     2,
+		Description: "index bounded Unknown Delivery reconciliation scan",
+		Statements: []string{
+			"ALTER TABLE notification_deliveries ADD KEY idx_notification_deliveries_unknown_scan (status, delivery_id)",
+		},
 	}}
 }
