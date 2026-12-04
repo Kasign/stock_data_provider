@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"example.com/stock-analysis-flow/internal/notification/template"
 )
@@ -26,6 +27,69 @@ func NewMySQLTemplateRepository(db *sql.DB, limits template.Limits) (*MySQLTempl
 		return nil, err
 	}
 	return &MySQLTemplateRepository{db: db, limits: limits}, nil
+}
+
+// TemplateVersionCursor 是模板版本启动加载使用的稳定复合游标。
+type TemplateVersionCursor struct {
+	TemplateID string
+	Version    int64
+}
+
+// ListVersionRefsPage 有界枚举不可变模板版本引用；模板正文由 Registry 按精确版本读取并校验。
+func (r *MySQLTemplateRepository) ListVersionRefsPage(
+	ctx context.Context,
+	after TemplateVersionCursor,
+	limit int,
+) ([]template.VersionRef, TemplateVersionCursor, bool, error) {
+	if r == nil || r.db == nil || ctx == nil || limit < 1 || limit > 1000 ||
+		(after.TemplateID == "" && after.Version != 0) ||
+		(after.TemplateID != "" && (after.TemplateID != strings.TrimSpace(after.TemplateID) ||
+			len(after.TemplateID) > 128 || after.Version < 1)) {
+		return nil, after, false, errors.New("notification storage: invalid template version page request")
+	}
+	query := `SELECT template_id, version FROM notification_template_versions
+		ORDER BY template_id ASC, version ASC LIMIT ?`
+	args := []any{limit + 1}
+	if after.TemplateID != "" {
+		query = `SELECT template_id, version FROM notification_template_versions
+			WHERE template_id > ? OR (template_id = ? AND version > ?)
+			ORDER BY template_id ASC, version ASC LIMIT ?`
+		args = []any{after.TemplateID, after.TemplateID, after.Version, limit + 1}
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: list template version refs: %w", err)
+	}
+	defer rows.Close()
+
+	refs := make([]template.VersionRef, 0, limit+1)
+	for rows.Next() {
+		var ref template.VersionRef
+		if err := rows.Scan(&ref.TemplateID, &ref.Version); err != nil {
+			return nil, after, false, fmt.Errorf("notification storage: scan template version ref: %w", err)
+		}
+		if ref.TemplateID == "" || ref.TemplateID != strings.TrimSpace(ref.TemplateID) ||
+			len(ref.TemplateID) > 128 || ref.Version < 1 {
+			return nil, after, false, errors.New("notification storage: persisted template version ref is invalid")
+		}
+		refs = append(refs, ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: iterate template version refs: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, after, false, fmt.Errorf("notification storage: close template version refs: %w", err)
+	}
+	complete := len(refs) <= limit
+	if !complete {
+		refs = refs[:limit]
+	}
+	next := after
+	if len(refs) > 0 {
+		last := refs[len(refs)-1]
+		next = TemplateVersionCursor{TemplateID: last.TemplateID, Version: last.Version}
+	}
+	return refs, next, complete, nil
 }
 
 func (r *MySQLTemplateRepository) Create(ctx context.Context, definition template.Definition) (string, bool, error) {
