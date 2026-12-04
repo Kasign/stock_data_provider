@@ -52,6 +52,7 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 	report.Scanned = len(ids)
 	report.NextCursor = afterDeliveryID
 	var failures []error
+	processed := 0
 	for index, deliveryID := range ids {
 		if err := ctx.Err(); err != nil {
 			failures = append(failures, err)
@@ -64,6 +65,7 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 		}
 		_, _, reconcileErr := s.Reconcile(ctx, deliveryID, now, unit)
 		report.NextCursor = deliveryID
+		processed++
 		if reconcileErr != nil {
 			if errors.Is(reconcileErr, ErrUnknownReconciliationNotApplicable) ||
 				errors.Is(reconcileErr, ErrUnknownDeliverySnapshotNotConsistent) {
@@ -81,13 +83,6 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 			}
 		}
 	}
-	report.PageComplete = len(ids) < limit && report.NextCursor == lastUnknownID(ids, report.NextCursor)
+	report.PageComplete = len(ids) < limit && processed == len(ids)
 	return report, errors.Join(failures...)
-}
-
-func lastUnknownID(ids []string, fallback string) string {
-	if len(ids) == 0 {
-		return fallback
-	}
-	return ids[len(ids)-1]
 }
