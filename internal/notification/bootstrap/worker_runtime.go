@@ -282,16 +282,18 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.FanoutInterval < time.Second || cfg.DeliveryInterval < time.Second ||
 		cfg.LeaseRecoveryInterval < time.Second || cfg.UnknownReconciliationInterval < time.Second ||
 		cfg.FanoutPageSize < 1 || cfg.FanoutPageSize > 200 ||
-		cfg.FanoutLeaseDuration < time.Microsecond ||
-		cfg.FanoutMaxAttempts < 1 || cfg.FanoutBaseDelay < time.Microsecond ||
+		cfg.FanoutLeaseDuration < time.Second || cfg.FanoutLeaseDuration > 10*time.Minute ||
+		cfg.FanoutMaxAttempts < 1 || cfg.FanoutMaxAttempts > 100 || cfg.FanoutBaseDelay < time.Microsecond ||
 		cfg.FanoutMaxDelay < cfg.FanoutBaseDelay ||
-		cfg.DeliveryLeaseDuration < time.Microsecond ||
+		cfg.DeliveryLeaseDuration < time.Second || cfg.DeliveryLeaseDuration > 10*time.Minute ||
 		cfg.DeliveryMaxAttempts < 1 || cfg.DeliveryMaxAttempts > 100 ||
 		cfg.DeliveryDeadlineAfter < time.Second || cfg.DeliveryDeadlineAfter > 30*24*time.Hour ||
 		cfg.DeliveryRetryMaxElapsed < time.Millisecond ||
 		cfg.DeliveryRetryPerAttemptTimeout < time.Millisecond ||
+		cfg.DeliveryRetryPerAttemptTimeout >= cfg.DeliveryLeaseDuration ||
+		cfg.DeliveryRetryMaxElapsed > 30*24*time.Hour ||
 		cfg.DeliveryRetryBaseDelay < time.Millisecond ||
-		cfg.DeliveryRetryMaxDelay < cfg.DeliveryRetryBaseDelay ||
+		cfg.DeliveryRetryMaxDelay < cfg.DeliveryRetryBaseDelay || cfg.DeliveryRetryMaxDelay > 30*24*time.Hour ||
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
