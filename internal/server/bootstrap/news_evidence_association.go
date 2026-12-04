@@ -8,9 +8,7 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
-type newsEvidenceRunReader interface {
-	GetRunStages(context.Context, string) (researchflowbootstrap.RunStageSet, error)
-}
+type newsEvidenceRunReader = researchflowbootstrap.RunStageReader
 
 type newsEvidenceRunStageReaderAdapter struct {
 	runs newsEvidenceRunReader
