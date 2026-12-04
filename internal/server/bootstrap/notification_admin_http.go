@@ -192,7 +192,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 	subscriptionID := strings.TrimSpace(input.SubscriptionID)
 	if subscriptionID == "" {
 		var err error
-		subscriptionID, err = newNotificationOpaqueID("sub")
+		subscriptionID, err = notificationbootstrap.NewSubscriptionID()
 		if err != nil {
 			h.writeError(w, r, err)
 			return
