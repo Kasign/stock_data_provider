@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
@@ -21,7 +22,7 @@ type ChannelConfigPager interface {
 	) ([]domain.ChannelConfigSnapshot, storage.ChannelConfigCursor, bool, error)
 }
 
-// SecretResolver 将不可变 SecretRef 解析为 Platform Secret；调用方不得记录 Secret.Value()。
+// WeComHTTPDoer 是 WeCom Adapter 所需的最小 HTTP 出口契约；实际目标策略由 Server 绑定。\ntype WeComHTTPDoer interface {\n\tDo(*http.Request) (*http.Response, error)\n}\n\n// SecretResolver 将不可变 SecretRef 解析为 Platform Secret；调用方不得记录 Secret.Value()。
 type SecretResolver interface {
 	Resolve(ctx context.Context, secretRef string) (platformconfig.Secret, error)
 }
@@ -32,7 +33,7 @@ func newChannelRegistry(
 	ctx context.Context,
 	pager ChannelConfigPager,
 	secrets SecretResolver,
-	wecomDoer wecom.Doer,
+	wecomDoer WeComHTTPDoer,
 	pageSize int,
 	maxVersions int,
 ) (*application.ChannelRegistry, error) {
