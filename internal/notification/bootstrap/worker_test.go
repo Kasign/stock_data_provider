@@ -89,7 +89,6 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 	}
 }
 
-
 func TestUnknownWorkerCursorAdvancesAndResetsOnlyOnCompletePage(t *testing.T) {
 	calls := 0
 	operations := workerOperations{
