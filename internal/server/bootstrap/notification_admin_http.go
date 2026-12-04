@@ -18,34 +18,34 @@ type notificationAdminHTTPHandler struct {
 }
 
 type notificationChannelPublishRequest struct {
-	SchemaVersion          string                       `json:"schema_version"`
-	ExpectedCurrentVersion *int64                       `json:"expected_current_version"`
+	SchemaVersion          string                                      `json:"schema_version"`
+	ExpectedCurrentVersion *int64                                      `json:"expected_current_version"`
 	Configuration          notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
 }
 
 type notificationSubscriptionWriteRequest struct {
-	SchemaVersion       string                    `json:"schema_version"`
-	SubscriptionID      string                    `json:"subscription_id,omitempty"`
+	SchemaVersion       string                                   `json:"schema_version"`
+	SubscriptionID      string                                   `json:"subscription_id,omitempty"`
 	Status              notificationbootstrap.SubscriptionStatus `json:"status"`
-	EventType           string                    `json:"event_type"`
-	FilterSchemaVersion string                    `json:"filter_schema_version,omitempty"`
-	Filters             json.RawMessage           `json:"filters,omitempty"`
-	ChannelRef          string                    `json:"channel_ref"`
-	TemplateID          string                    `json:"template_id"`
-	EffectiveAt         *time.Time                `json:"effective_at,omitempty"`
-	ExpectedVersion     *int64                    `json:"expected_current_version,omitempty"`
+	EventType           string                                   `json:"event_type"`
+	FilterSchemaVersion string                                   `json:"filter_schema_version,omitempty"`
+	Filters             json.RawMessage                          `json:"filters,omitempty"`
+	ChannelRef          string                                   `json:"channel_ref"`
+	TemplateID          string                                   `json:"template_id"`
+	EffectiveAt         *time.Time                               `json:"effective_at,omitempty"`
+	ExpectedVersion     *int64                                   `json:"expected_current_version,omitempty"`
 }
 
 type notificationSubscriptionResponse struct {
-	SchemaVersion string              `json:"schema_version"`
+	SchemaVersion string                             `json:"schema_version"`
 	Subscription  notificationbootstrap.Subscription `json:"subscription"`
 }
 
 type notificationChannelResponse struct {
-	SchemaVersion string                       `json:"schema_version"`
+	SchemaVersion string                                      `json:"schema_version"`
 	Configuration notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
-	Digest        string                       `json:"digest"`
-	Duplicate     bool                         `json:"duplicate"`
+	Digest        string                                      `json:"digest"`
+	Duplicate     bool                                        `json:"duplicate"`
 }
 
 func newNotificationAdminHTTPHandler(
