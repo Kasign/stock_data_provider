@@ -43,7 +43,7 @@ func TestMigrationsDefineCompleteNotificationBaseline(t *testing.T) {
 	if strings.Contains(strings.ToUpper(schema), "ALTER TABLE") {
 		t.Fatal("V1 fresh baseline must not contain incremental ALTER statements")
 	}
-	v2 := strings.Join(strings.Fields(strings.Join(migrations[1].Statements, "\\n")), " ")
+	v2 := strings.Join(strings.Fields(strings.Join(migrations[1].Statements, "\n")), " ")
 	if !strings.Contains(v2, "ALTER TABLE notification_deliveries ADD KEY idx_notification_deliveries_unknown_scan (status, delivery_id)") {
 		t.Fatalf("V2 must add the bounded Unknown scan index, got %q", v2)
 	}
