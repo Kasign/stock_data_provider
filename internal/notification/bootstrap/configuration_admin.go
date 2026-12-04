@@ -18,9 +18,9 @@ type SubscriptionStatus = domain.SubscriptionStatus
 
 var (
 	ErrChannelConfigVersionConflict = application.ErrChannelConfigVersionConflict
-	ErrInvalidChannelConfig = domain.ErrInvalidChannelConfig
-	ErrInvalidSubscription = domain.ErrInvalidSubscription
-	ErrSubscriptionVersionConflict = domain.ErrSubscriptionVersionConflict
+	ErrInvalidChannelConfig         = domain.ErrInvalidChannelConfig
+	ErrInvalidSubscription          = domain.ErrInvalidSubscription
+	ErrSubscriptionVersionConflict  = domain.ErrSubscriptionVersionConflict
 )
 
 // ConfigurationAdmin 是 Root Server 使用的 Notification 配置管理边界。
