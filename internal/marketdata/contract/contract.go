@@ -35,8 +35,6 @@ type (
 // DataAuthorizationPolicyManager 是 Root 管理 Data 授权策略所需的最小公开能力。
 // 具体 Application Service 与持久化实现均留在 Data Bootstrap 内部。
 type DataAuthorizationPolicyManager interface {
-	Current(context.Context) (CurrentPolicy, error)
-	Publish(context.Context, string, string, DataAccessPolicy) (CurrentPolicy, error)
 	CurrentFor(context.Context, string) (CurrentPolicy, error)
 	PublishFor(context.Context, string, string, string, DataAccessPolicy) (CurrentPolicy, error)
 }
