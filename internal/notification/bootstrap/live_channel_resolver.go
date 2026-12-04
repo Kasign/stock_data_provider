@@ -8,14 +8,13 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	"example.com/stock-analysis-flow/internal/notification/domain"
-	"example.com/stock-analysis-flow/internal/notification/storage"
 )
 
 // liveChannelResolver 在进程运行期间按精确版本惰性加载新发布的渠道配置。
 // 管理 API 发布新版本后，无需重启 Worker；历史版本仍由不可变 Registry 缓存。
 type liveChannelResolver struct {
 	registry   *application.ChannelRegistry
-	repository *storage.MySQLChannelConfigRepository
+	repository application.ChannelConfigRepository
 	secrets    SecretResolver
 	wecomDoer  WeComHTTPDoer
 }
