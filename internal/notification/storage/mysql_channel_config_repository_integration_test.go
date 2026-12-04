@@ -63,6 +63,10 @@ func TestNotificationMariaDBChannelConfigRepositoryIntegration(t *testing.T) {
 	if _, duplicate, err := repository.Create(ctx, next); err != nil || duplicate {
 		t.Fatalf("new config version should be accepted: duplicate=%v err=%v", duplicate, err)
 	}
+	latest, latestDigest, latestFound, latestErr := repository.GetLatest(ctx, snapshot.ChannelRef)
+	if latestErr != nil || !latestFound || latest.ConfigVersion != 2 || latestDigest == "" {
+		t.Fatalf("load latest channel config: found=%v snapshot=%+v digest=%q err=%v", latestFound, latest, latestDigest, latestErr)
+	}
 	loaded, loadedDigest, found, err := repository.Get(ctx, snapshot.ChannelRef, 1)
 	if err != nil || !found || loadedDigest != digest || loaded.Enabled != snapshot.Enabled {
 		t.Fatalf("load channel config: found=%v snapshot=%+v digest=%q err=%v", found, loaded, loadedDigest, err)
