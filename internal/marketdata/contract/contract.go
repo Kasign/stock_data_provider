@@ -4,6 +4,7 @@
 package contract
 
 import (
+	"context"
 	"errors"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
@@ -30,6 +31,15 @@ type (
 	DataAccessPolicy = marketdataauthorization.DataAccessPolicy
 	CurrentPolicy    = marketdataauthorization.CurrentPolicy
 )
+
+// DataAuthorizationPolicyManager 是 Root 管理 Data 授权策略所需的最小公开能力。
+// 具体 Application Service 与持久化实现均留在 Data Bootstrap 内部。
+type DataAuthorizationPolicyManager interface {
+	Current(context.Context) (CurrentPolicy, error)
+	Publish(context.Context, string, string, DataAccessPolicy) (CurrentPolicy, error)
+	CurrentFor(context.Context, string) (CurrentPolicy, error)
+	PublishFor(context.Context, string, string, string, DataAccessPolicy) (CurrentPolicy, error)
+}
 
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
 // 不直接依赖 Data Application 包。
