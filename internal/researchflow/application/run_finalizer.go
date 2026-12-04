@@ -131,7 +131,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
 		}
 		if projection != nil {
-			if err := validateRunResultProjection(projection, runRef); err != nil {
+			if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
 				return RunFinalizationResult{}, err
 			}
 			resultRef, err := f.ids.NewRef(ctx, "run_result")
@@ -162,22 +162,25 @@ func reportBearingTerminal(status domain.RunStatus, terminationReason string) bo
 		(status == domain.RunSucceeded || status == domain.RunPartial || status == domain.RunFailed)
 }
 
-func validateRunResultProjection(projection *RunResultProjection, trustedRunRef string) error {
+func validateRunResultProjection(projection *RunResultProjection, trustedRunRef string, expectedSystemAsOf time.Time) error {
 	if projection == nil {
 		return errors.New("Researchflow RunResult projector returned no projection")
 	}
 	if strings.TrimSpace(projection.ResultRef) == "" || projection.ResultRef != strings.TrimSpace(projection.ResultRef) ||
 		projection.SchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
-		len(projection.Payload) == 0 || !json.Valid(projection.Payload) {
+		len(projection.Payload) == 0 || !json.Valid(projection.Payload) ||
+		expectedSystemAsOf.IsZero() || expectedSystemAsOf.Location() != time.UTC {
 		return errors.New("Researchflow RunResult projection is incomplete or invalid")
 	}
 	var identity struct {
 		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
+		SystemAsOf    string `json:"system_as_of"`
 	}
 	if err := json.Unmarshal(projection.Payload, &identity); err != nil ||
-		identity.SchemaVersion != projection.SchemaVersion || identity.RunRef != trustedRunRef {
-		return errors.New("Researchflow RunResult payload is not bound to the finalizing Run")
+		identity.SchemaVersion != projection.SchemaVersion || identity.RunRef != trustedRunRef ||
+		identity.SystemAsOf != expectedSystemAsOf.UTC().Format(time.RFC3339Nano) {
+		return errors.New("Researchflow RunResult payload is not bound to the finalizing Run and its SystemAsOf")
 	}
 	return nil
 }

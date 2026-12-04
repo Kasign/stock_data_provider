@@ -56,7 +56,7 @@ func (f *runFinalizerProjectorFake) ProjectRunResult(_ context.Context, request 
 
 func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 	return DeadlineFinalizationSnapshot{
-		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4},
+		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4, SystemAsOf: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)},
 		Stages:              []domain.Stage{{Ref: "stage-1", RunRef: "run-normal", Code: "required", Required: true, Status: domain.StageSucceeded}},
 		Attempts:            []domain.Attempt{{Ref: "attempt-1", StageRef: "stage-1", Number: 1, Status: domain.AttemptSucceeded}},
 		PropagationPolicies: map[string]template.PropagationPolicy{"required": {}},
@@ -115,7 +115,7 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
 		SchemaVersion: "1.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"1.0.0","run_ref":"run-normal"}`),
+		Payload:       json.RawMessage(`{"schema_version":"1.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -141,7 +141,7 @@ func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
 		SchemaVersion: "1.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"1.0.0","run_ref":"another-run"}`),
+		Payload:       json.RawMessage(`{"schema_version":"1.0.0","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -152,5 +152,24 @@ func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
 	}
 	if store.record.ResultRef != "" {
 		t.Fatalf("unbound RunResult reached persistence: %+v", store.record)
+	}
+}
+
+func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "1.0.0",
+		Payload:       json.RawMessage(`{"schema_version":"1.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("expected RunResult with mismatched SystemAsOf to be rejected")
+	}
+	if store.record.ResultRef != "" {
+		t.Fatalf("PIT-mismatched RunResult reached persistence: %+v", store.record)
 	}
 }
