@@ -102,7 +102,8 @@ func findExportedBootstrapFunctionLeaks(root string) ([]string, error) {
 	return issues, nil
 }
 
-// parseInternalPackages excludes ordinary unit tests but deliberately includes *_integration_test.go.\n// The export guard proves package-outside use (production or integration), not production-only use.\nfunc parseInternalPackages(root string) ([]*goPackage, error) {
+// parseInternalPackages excludes ordinary unit tests but deliberately includes *_integration_test.go.
+// The export guard proves package-outside use (production or integration), not production-only use.\nfunc parseInternalPackages(root string) ([]*goPackage, error) {
 	internalRoot := filepath.Join(root, "internal")
 	byPackage := make(map[string]*goPackage)
 	err := filepath.WalkDir(internalRoot, func(path string, entry os.DirEntry, walkErr error) error {
