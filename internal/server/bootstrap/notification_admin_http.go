@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 )
 
 type notificationAdminHTTPHandler struct {
