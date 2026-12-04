@@ -29,7 +29,7 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 	var report UnknownReconciliationPageReport
 	if s == nil || scanner == nil || ctx == nil || !isRecoveryUTC(now) ||
 		limit < 1 || limit > 1000 || randomUnit == nil ||
-		len(afterDeliveryID) > 128 {
+		len(afterDeliveryID) > 256 {
 		return report, ErrUnknownDeliverySnapshotUnavailable
 	}
 	if err := ctx.Err(); err != nil {
@@ -44,7 +44,7 @@ func (s *UnknownDeliveryReconciliationService) ReconcilePage(
 	}
 	previous := afterDeliveryID
 	for _, deliveryID := range ids {
-		if deliveryID == "" || deliveryID <= previous || len(deliveryID) > 128 {
+		if deliveryID == "" || deliveryID <= previous || len(deliveryID) > 256 {
 			return report, fmt.Errorf("%w: unknown scanner returned invalid cursor order", ErrUnknownReconciliationConflict)
 		}
 		previous = deliveryID
