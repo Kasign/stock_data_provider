@@ -44,7 +44,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: encode delivery plan: %w", err)
 	}
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if err != nil { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: begin plan and delivery creation: %w", err) }
+	if err != nil {
+		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: begin plan and delivery creation: %w", err)
+	}
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx, "INSERT INTO notification_delivery_plans (delivery_id, source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -55,10 +57,18 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		if !isMySQLDuplicateKey(err) { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: insert delivery plan: %w", err) }
 		_ = tx.Rollback()
 		existing, found, loadErr := r.getByIdentity(ctx, plan)
-		if loadErr != nil { return domain.DeliveryPlan{}, false, loadErr }
-		if !found { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: delivery plan unique constraint conflict: %w", err) }
-		if replayErr := domain.ValidateDeliveryPlanReplay(existing, plan); replayErr != nil { return domain.DeliveryPlan{}, false, replayErr }
-		if verifyErr := r.verifyMaterializedDelivery(ctx, existing); verifyErr != nil { return domain.DeliveryPlan{}, false, verifyErr }
+		if loadErr != nil {
+			return domain.DeliveryPlan{}, false, loadErr
+		}
+		if !found {
+			return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: delivery plan unique constraint conflict: %w", err)
+		}
+		if replayErr := domain.ValidateDeliveryPlanReplay(existing, plan); replayErr != nil {
+			return domain.DeliveryPlan{}, false, replayErr
+		}
+		if verifyErr := r.verifyMaterializedDelivery(ctx, existing); verifyErr != nil {
+			return domain.DeliveryPlan{}, false, verifyErr
+		}
 		return existing, true, nil
 	}
 
@@ -67,7 +77,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: read database UTC time for delivery creation: %w", err)
 	}
 	createdAt, err := parseDatabaseTime(createdAtRaw)
-	if err != nil { return domain.DeliveryPlan{}, false, err }
+	if err != nil {
+		return domain.DeliveryPlan{}, false, err
+	}
 	delivery := domain.DeliveryRecord{
 		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
 		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
@@ -79,7 +91,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		DeadlineAt: createdAt.Add(initialization.DeadlineAfter).Truncate(time.Microsecond),
 		CreatedAt: createdAt, UpdatedAt: createdAt,
 	}
-	if err := delivery.Validate(); err != nil { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: invalid initial delivery snapshot: %w", err) }
+	if err := delivery.Validate(); err != nil {
+		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: invalid initial delivery snapshot: %w", err)
+	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO notification_deliveries (delivery_id, source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version, attempt_count, max_attempts, lease_worker_id, lease_expires_at, fencing_token, next_attempt_at, deadline_at, reason_code, last_error_code, provider_message_ref, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, NULL, ?, NULL, NULL, NULL, ?, ?)",
 		delivery.DeliveryID, delivery.SourceModule, delivery.EventID, delivery.SubscriptionID,
 		delivery.SubscriptionVersion, delivery.ChannelRef, delivery.ChannelConfigVersion,
@@ -87,7 +101,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		delivery.PlanFingerprint, delivery.DeliveryIdempotencyKey, string(delivery.Status),
 		delivery.Version, delivery.AttemptCount, delivery.MaxAttempts, delivery.DeadlineAt,
 		delivery.CreatedAt, delivery.UpdatedAt)
-	if err != nil { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: materialize delivery from plan: %w", err) }
+	if err != nil {
+		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: materialize delivery from plan: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return domain.DeliveryPlan{}, false, fmt.Errorf("%w: notification storage: commit plan and delivery creation: %w", application.ErrPersistenceOutcomeUnknown, err)
 	}
