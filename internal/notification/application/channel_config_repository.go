@@ -50,7 +50,7 @@ func LoadChannelConfigSnapshot(ctx context.Context, repository ChannelConfigRepo
 	return snapshot, nil
 }
 
- 
+
 // PublishChannelConfigSnapshot 按 expectedCurrentVersion 发布新的不可变渠道配置版本。
 // 同版本同内容的重放幂等；同版本不同内容或当前版本已变化均冲突。
 func PublishChannelConfigSnapshot(
