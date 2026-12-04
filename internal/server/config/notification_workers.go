@@ -129,15 +129,16 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		cfg.FanoutPageSize < 1 || cfg.FanoutPageSize > 200 ||
 		cfg.FanoutLeaseDuration < time.Second || cfg.FanoutLeaseDuration > 10*time.Minute ||
 		cfg.FanoutMaxAttempts < 1 || cfg.FanoutMaxAttempts > 100 ||
-		cfg.FanoutBaseDelay < time.Millisecond || cfg.FanoutMaxDelay < cfg.FanoutBaseDelay ||
+		cfg.FanoutBaseDelay < time.Millisecond || cfg.FanoutBaseDelay > 24*time.Hour ||
+		cfg.FanoutMaxDelay < cfg.FanoutBaseDelay || cfg.FanoutMaxDelay > 24*time.Hour ||
 		cfg.DeliveryLeaseDuration < time.Second || cfg.DeliveryLeaseDuration > 10*time.Minute ||
 		cfg.DeliveryMaxAttempts < 1 || cfg.DeliveryMaxAttempts > 100 ||
 		cfg.DeliveryDeadlineAfter < time.Second || cfg.DeliveryDeadlineAfter > 30*24*time.Hour ||
-		cfg.DeliveryRetryMaxElapsed < time.Millisecond ||
+		cfg.DeliveryRetryMaxElapsed < time.Millisecond || cfg.DeliveryRetryMaxElapsed > 30*24*time.Hour ||
 		cfg.DeliveryRetryPerAttemptTimeout < time.Millisecond ||
 		cfg.DeliveryRetryPerAttemptTimeout >= cfg.DeliveryLeaseDuration ||
 		cfg.DeliveryRetryBaseDelay < time.Millisecond ||
-		cfg.DeliveryRetryMaxDelay < cfg.DeliveryRetryBaseDelay ||
+		cfg.DeliveryRetryMaxDelay < cfg.DeliveryRetryBaseDelay || cfg.DeliveryRetryMaxDelay > 30*24*time.Hour ||
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
