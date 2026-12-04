@@ -177,7 +177,11 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 	}
 	effectiveAt := now
 	if input.EffectiveAt != nil {
-		effectiveAt = input.EffectiveAt.UTC().Truncate(time.Microsecond)
+		if input.EffectiveAt.Location() != time.UTC {
+			writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "server.notification_effective_at_must_be_utc", Message: "effective_at must use UTC"})
+			return
+		}
+		effectiveAt = input.EffectiveAt.Truncate(time.Microsecond)
 	}
 	subscription := domain.Subscription{
 		SubscriptionID: subscriptionID, OwnerRef: "owner", Version: 1, Status: input.Status,
@@ -240,7 +244,11 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	effectiveAt := now
 	if input.EffectiveAt != nil {
-		effectiveAt = input.EffectiveAt.UTC().Truncate(time.Microsecond)
+		if input.EffectiveAt.Location() != time.UTC {
+			writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "server.notification_effective_at_must_be_utc", Message: "effective_at must use UTC"})
+			return
+		}
+		effectiveAt = input.EffectiveAt.Truncate(time.Microsecond)
 	}
 	next := domain.Subscription{
 		SubscriptionID: current.SubscriptionID, OwnerRef: current.OwnerRef, Version: input.ExpectedVersion + 1,
