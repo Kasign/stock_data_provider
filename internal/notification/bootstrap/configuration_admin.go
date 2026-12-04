@@ -58,7 +58,6 @@ func NewConfigurationAdmin(db *sql.DB, payloadSchemas []eventcontract.PayloadSch
 	return application.NewConfigurationAdmin(channels, subscriptions, eventTypes, nil)
 }
 
-
 // NewSubscriptionID generates an opaque Notification-owned subscription identity.
 func NewSubscriptionID() (string, error) {
 	return newNotificationOpaqueID("sub")
