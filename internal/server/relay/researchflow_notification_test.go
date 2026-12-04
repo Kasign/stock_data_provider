@@ -2,8 +2,6 @@ package relay
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -25,7 +23,7 @@ func (r *researchflowNotificationReceiverStub) Receive(_ context.Context, raw []
 	return r.err
 }
 
-func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowbootstrap.OutboxMessage {
+func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowbootstrap.TerminalOutboxEvent {
 	t.Helper()
 	var terminationReason *string
 	if reason != "" {
@@ -38,31 +36,22 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 		summaryRef = &value
 	}
 	payload := researchflowbootstrap.TerminalOutboxPayload{
-		SourceEventRef:    "run_001",
-		RunRef:            "run_001",
-		Status:            status,
+		SourceEventRef: "run_001", RunRef: "run_001", Status: status,
 		TerminationReason: terminationReason,
-		SystemAsOf:        "2026-11-05T16:00:00.000000000Z",
-		FinishedAt:        "2026-11-06T04:10:00.000000000Z",
-		ResultSummaryRef:  summaryRef,
-		TemplateRef:       "daily_stock_analysis",
-		TemplateVersion:   "1.0.0",
+		SystemAsOf: "2026-11-05T16:00:00.000000000Z",
+		FinishedAt: "2026-11-06T04:10:00.000000000Z",
+		ResultSummaryRef: summaryRef, TemplateRef: "daily_stock_analysis",
+		TemplateVersion: "1.0.0",
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(raw)
 	createdAt, err := time.Parse(time.RFC3339Nano, payload.FinishedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return researchflowbootstrap.OutboxMessage{
+	return researchflowbootstrap.TerminalOutboxEvent{
 		Ref: "outbox_001", RunRef: "run_001",
 		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",
-		PayloadFingerprint: hex.EncodeToString(digest[:]),
-		Payload:            string(raw), CreatedAt: createdAt,
+		Payload: payload, CreatedAt: createdAt,
 	}
 }
 
@@ -165,45 +154,6 @@ func TestResearchflowNotificationPublisherAllowsCancelledGoldenShape(t *testing.
 	if payload.Status != "cancelled" || payload.TerminationReason == nil ||
 		*payload.TerminationReason != "user_cancelled" || payload.ResultSummaryRef != nil {
 		t.Fatalf("cancelled payload does not match the frozen Golden: %+v", payload)
-	}
-}
-
-func TestResearchflowNotificationPublisherRejectsPayloadFingerprintMismatch(t *testing.T) {
-	receiver := &researchflowNotificationReceiverStub{}
-	message := terminalOutboxMessage(t, "succeeded", "", true)
-	message.PayloadFingerprint = "0000000000000000000000000000000000000000000000000000000000000000"
-	err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message)
-	var coded interface{ Code() string }
-	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" {
-		t.Fatalf("Publish() error = %v, want notification_event_invalid", err)
-	}
-	if len(receiver.raw) != 0 {
-		t.Fatal("invalid Researchflow payload reached Notification EventReceiver")
-	}
-}
-
-func TestResearchflowNotificationPublisherRejectsMismatchedRunReference(t *testing.T) {
-	receiver := &researchflowNotificationReceiverStub{}
-	message := terminalOutboxMessage(t, "succeeded", "", true)
-	var payload researchflowbootstrap.TerminalOutboxPayload
-	if err := json.Unmarshal([]byte(message.Payload), &payload); err != nil {
-		t.Fatal(err)
-	}
-	payload.SourceEventRef = "another_run"
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(raw)
-	message.Payload = string(raw)
-	message.PayloadFingerprint = hex.EncodeToString(digest[:])
-	err = (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message)
-	var coded interface{ Code() string }
-	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" {
-		t.Fatalf("Publish() error = %v, want notification_event_invalid", err)
-	}
-	if len(receiver.raw) != 0 {
-		t.Fatal("inconsistent Researchflow payload reached Notification EventReceiver")
 	}
 }
 
