@@ -68,7 +68,7 @@ func (fake *dataPolicyHTTPManagerFake) CurrentFor(
 	ctx context.Context, policyRef string,
 ) (marketdataauthorization.CurrentPolicy, error) {
 	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
-		return marketdataauthorization.CurrentPolicy{}, errors.New("unexpected policy ref")
+		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
 	}
 	return fake.Current(ctx)
 }
@@ -77,7 +77,7 @@ func (fake *dataPolicyHTTPManagerFake) PublishFor(
 	ctx context.Context, policyRef, expected, version string, policy marketdataauthorization.DataAccessPolicy,
 ) (marketdataauthorization.CurrentPolicy, error) {
 	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
-		return marketdataauthorization.CurrentPolicy{}, errors.New("unexpected policy ref")
+		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
 	}
 	return fake.Publish(ctx, expected, version, policy)
 }
@@ -365,8 +365,10 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 	if dayResponse.Code != http.StatusOK {
 		t.Fatalf("daily-bars GET status = %d, body=%s", dayResponse.Code, dayResponse.Body.String())
 	}
-	if len(manager.currentRefs) != 1 {
-		t.Fatalf("daily-bars GET must not use the ref-aware reader, refs = %v", manager.currentRefs)
+	if len(manager.currentRefs) != 2 ||
+		manager.currentRefs[0] != marketdataauthorization.SecurityStatusFactsPolicyRef ||
+		manager.currentRefs[1] != marketdataauthorization.DailyBarsV2PolicyRef {
+		t.Fatalf("facts and daily-bars GET must each resolve their own policy ref, refs = %v", manager.currentRefs)
 	}
 
 	publishBody := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
