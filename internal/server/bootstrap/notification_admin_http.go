@@ -7,9 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/notification/application"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	"example.com/stock-analysis-flow/internal/notification/domain"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 )
 
@@ -22,13 +20,13 @@ type notificationAdminHTTPHandler struct {
 type notificationChannelPublishRequest struct {
 	SchemaVersion          string                       `json:"schema_version"`
 	ExpectedCurrentVersion *int64                       `json:"expected_current_version"`
-	Configuration          domain.ChannelConfigSnapshot `json:"configuration"`
+	Configuration          notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
 }
 
 type notificationSubscriptionWriteRequest struct {
 	SchemaVersion       string                    `json:"schema_version"`
 	SubscriptionID      string                    `json:"subscription_id,omitempty"`
-	Status              domain.SubscriptionStatus `json:"status"`
+	Status              notificationbootstrap.SubscriptionStatus `json:"status"`
 	EventType           string                    `json:"event_type"`
 	FilterSchemaVersion string                    `json:"filter_schema_version,omitempty"`
 	Filters             json.RawMessage           `json:"filters,omitempty"`
@@ -40,7 +38,7 @@ type notificationSubscriptionWriteRequest struct {
 
 type notificationSubscriptionResponse struct {
 	SchemaVersion string              `json:"schema_version"`
-	Subscription  domain.Subscription `json:"subscription"`
+	Subscription  notificationbootstrap.Subscription `json:"subscription"`
 }
 
 type notificationChannelResponse struct {
@@ -301,13 +299,13 @@ func (h *notificationAdminHTTPHandler) writeSubscription(w http.ResponseWriter, 
 
 func (h *notificationAdminHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, application.ErrChannelConfigVersionConflict),
-		errors.Is(err, domain.ErrSubscriptionVersionConflict):
+	case errors.Is(err, notificationbootstrap.ErrChannelConfigVersionConflict),
+		errors.Is(err, notificationbootstrap.ErrSubscriptionVersionConflict):
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "server.notification_version_conflict",
 			Message: "Notification configuration version has changed",
 		})
-	case errors.Is(err, domain.ErrInvalidChannelConfig), errors.Is(err, domain.ErrInvalidSubscription):
+	case errors.Is(err, notificationbootstrap.ErrInvalidChannelConfig), errors.Is(err, notificationbootstrap.ErrInvalidSubscription):
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_configuration",
 			Message: "Notification configuration is invalid",
