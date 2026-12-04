@@ -3,12 +3,15 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
-	"example.com/stock-analysis-flow/internal/research/application"
 )
+
+// ErrInvalidEvidenceImport marks an invalid News→Research importer dependency or request.
+var ErrInvalidEvidenceImport = errors.New("invalid Research evidence import")
 
 // EvidenceImportRequest 是 Research Bootstrap 接收的跨模块导入命令。
 // 调用方只提供可信 CallerRef、用途、PIT 截止点和 News 版本定位，不接触 Adapter 类型。
@@ -21,9 +24,17 @@ type EvidenceImportRequest struct {
 	VersionID             string
 }
 
+// EvidenceImportResult is the stable, minimal result of importing News evidence.
+type EvidenceImportResult struct {
+	EvidenceID         string
+	ContentFingerprint string
+	AvailableAt        *time.Time
+	AuthorizationRef   string
+}
+
 // EvidenceImporter 是 Research Bootstrap 对外提供的 News→Research 导入用例。
 type EvidenceImporter interface {
-	ImportEvidence(context.Context, EvidenceImportRequest) (application.EvidenceRecord, error)
+	ImportEvidence(context.Context, EvidenceImportRequest) (EvidenceImportResult, error)
 }
 
 type newsEvidenceImporter struct {
@@ -34,23 +45,41 @@ var _ EvidenceImporter = (*newsEvidenceImporter)(nil)
 
 // NewEvidenceImporter 在 Research Bootstrap 内部组合 News Adapter 与 Research Application。
 func NewEvidenceImporter(query newscontract.ResearchEvidenceQuery, research Service) (EvidenceImporter, error) {
-	if research == nil {
-		return nil, researchnews.ErrInvalidRequest
+	if query == nil || research == nil {
+		return nil, ErrInvalidEvidenceImport
 	}
 	importer, err := researchnews.NewImporter(query, research)
 	if err != nil {
-		return nil, err
+		return nil, ErrInvalidEvidenceImport
 	}
 	return &newsEvidenceImporter{importer: importer}, nil
 }
 
-func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request EvidenceImportRequest) (application.EvidenceRecord, error) {
+func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request EvidenceImportRequest) (EvidenceImportResult, error) {
 	if i == nil || i.importer == nil {
-		return application.EvidenceRecord{}, researchnews.ErrInvalidRequest
+		return EvidenceImportResult{}, ErrInvalidEvidenceImport
 	}
-	return i.importer.ImportEvidence(ctx, researchnews.ImportRequest{
+	record, err := i.importer.ImportEvidence(ctx, researchnews.ImportRequest{
 		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
 		RequestedContentLevel: request.RequestedContentLevel, SystemAsOf: request.SystemAsOf,
 		NewsID: request.NewsID, VersionID: request.VersionID,
 	})
+	if errors.Is(err, researchnews.ErrInvalidRequest) {
+		return EvidenceImportResult{}, ErrInvalidEvidenceImport
+	}
+	if err != nil {
+		return EvidenceImportResult{}, err
+	}
+	return EvidenceImportResult{
+		EvidenceID: record.EvidenceID, ContentFingerprint: record.ContentFingerprint,
+		AvailableAt: cloneEvidenceImportTime(record.AvailableAt), AuthorizationRef: record.AuthorizationRef,
+	}, nil
+}
+
+func cloneEvidenceImportTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
 }

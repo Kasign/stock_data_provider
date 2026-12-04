@@ -128,7 +128,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	startedAt := time.Now()
 	var loaded researchflowapplication.CreateRunResult
 	for {
-		loaded, err = owner.execution.runRepository.GetRun(ctx, created.Run.RunRef)
+		loaded, err = owner.getRun.GetRun(ctx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("读取真实 Tavily Researchflow Run 失败: %v", err)
 		}

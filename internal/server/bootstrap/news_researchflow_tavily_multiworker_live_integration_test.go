@@ -268,7 +268,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		loadedRuns = loadedRuns[:0]
 		allTerminal := true
 		for _, runRef := range runRefs {
-			loaded, err := owner.execution.runRepository.GetRun(ctx, runRef)
+			loaded, err := owner.getRun.GetRun(ctx, runRef)
 			if err != nil {
 				t.Fatalf("读取双 Worker Researchflow Run 失败: %v", err)
 			}
