@@ -5,14 +5,14 @@
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
 - 最近完整自动化验收通过基线：`c314e351d86c703169747547d064e425153a9c99`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均通过（仅对该 SHA 有效）。
 - 更新日期：2026-12-04
-- 当前源码复核基线：`c2c10762bd341f78f5ad1862cb5fbad0d2989cbe`；该 SHA 尚未取得本轮完整 CI 结果。
+- 当前源码复核基线：`6155b12ec2ea239b0126c0b559a6a839f9303b9d`；该 SHA 尚未取得本轮完整 CI 结果。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
 ## 当前执行状态（2026-12-04）
 
-- 当前分支：`repair_all`；本次源码复核基线：`c2c10762bd341f78f5ad1862cb5fbad0d2989cbe`；最近完整 CI 通过基线仍为 `c314e351d86c703169747547d064e425153a9c99`。
+- 当前分支：`repair_all`；本次源码复核基线：`6155b12ec2ea239b0126c0b559a6a839f9303b9d`；最近完整 CI 通过基线仍为 `c314e351d86c703169747547d064e425153a9c99`。
 - News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
 - Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
 - Research News Evidence Importer 已收回 Research Bootstrap：Server MariaDB 集成测试使用 Bootstrap `EvidenceImporter`，不再直接构造或持有 `research/adapters/news.Importer`；Research Contract 不再导出该 Adapter alias。
@@ -1687,3 +1687,11 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - **LLM 仍是已装配未调用**：Server Composition 保存 Provider/Model/Capability；当前 Run Runtime 未将 Provider 传入 Researchflow Finalizer/报告消费者。模型输入组合工具不调用 Generate。不得为现有确定性 News/Quant Stage 强行增加 LLM 调用。
 - 由上述依赖关系，完整报告的安全实施链必须先建立真实 Run 的 Research Context 创建/授权 PIT 读取与 Evidence/Claim 供给，再建立可恢复、可审计的 LLM Generate 调用及响应持久化，最后装配 Projector 并强制报告型 Template 的输出要求。不能先用空数据或 Mock 让 Projector 看似接通。
 - 本次只完成源码证据复核和文档状态同步；未修改业务代码，未运行 gofmt/Go Test/Vet/Race/CI。Worker 状态机/Storage 并发恢复边界仍需按专项矩阵继续审计。
+
+
+### 2026-12-04 Worker 状态机与 PIT 边界补充（HEAD 6155b12）
+
+- Worker 重试规则发现一处实现/注释不一致：`stage_parameters_missing` 被定义为不可重试，但 `CalculateRetryAt` 原先只检查 Template allowlist。若错误地把该码加入 allowlist，结构性 Run 参数快照错误会进入重试。已在 `e4bfc42f` 加入不可覆盖的禁止重试规则，并增加单码/混合码回归测试。
+- RunResult Finalizer 原先只校验投影的 SchemaVersion 与 RunRef，没有校验 payload 的 `system_as_of`。Projector 即使返回同一 RunRef 但使用另一 PIT 时点的报告也可能通过 Application 边界。已在 `6155b12e` 增加与可信 Run.SystemAsOf 的 UTC RFC3339Nano 精确绑定校验，并增加错误 PIT 回归测试。
+- Storage 静态复核：ClaimAttempt 采用 CapacityGuard→Run→Stage→Attempt 锁序并校验 Attempt 连续性/租约/并发上限；RenewAttemptLease 与 CommitAttemptResult 使用 Run→Stage→Attempt 锁序、数据库时钟和 fencing token；Commit 同事务写 StageOutput、Attempt、Stage；FinalizeRun 锁 Run→Stages→Attempts，并同事务写 ResultSummary、RunResult（若有）、Outbox 和 Run 终态。当前未发现锁序反转，但尚未完成 MariaDB 多 Worker 并发、过期租约回收、取消/Deadline 竞争的专项集成验证。
+- 两个代码提交的 Go Test/Vet/Race 均未运行；当前 HEAD 的完整 CI 也未运行。不能把新增测试描述为通过。
