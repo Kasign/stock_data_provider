@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
@@ -17,6 +16,8 @@ type providerProbeRequest struct {
 	selectedChecks       map[string]bool
 	requestedChecks      []string
 	selectedCapabilities map[string]bool
+	probeSymbol          string
+	selectedMarket       string
 	run                  *model.ProviderProbeRun
 }
 
@@ -185,6 +186,6 @@ func (s *DataService) normalizeProviderProbeRequest(
 	run := &model.ProviderProbeRun{RunID: newFetchIDAt(startedAt), Scope: options.Scope, RequestedCapabilities: requested, RequestedChecks: requestedChecks, RequestedMarkets: append([]string(nil), options.Markets...), RequestedSymbols: append([]string(nil), options.Symbols...), RequestedDailyBarAdjustments: append([]model.AdjustmentBasis(nil), options.DailyBarAdjustments...), RequestedDailyBarStartDate: options.DailyBarStartDate, RequestedDailyBarEndDate: options.DailyBarEndDate, TimeoutSeconds: options.TimeoutSeconds, StartedAt: startedAt, Items: make([]model.ProviderProbeItem, 0)}
 	return ctx, providerProbeRequest{
 		options: options, selectedChecks: selectedChecks, requestedChecks: requestedChecks,
-		selectedCapabilities: selected, run: run,
+		selectedCapabilities: selected, probeSymbol: probeSymbol, selectedMarket: selectedMarket, run: run,
 	}, nil
 }

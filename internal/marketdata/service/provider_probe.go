@@ -249,8 +249,10 @@ func (s *DataService) ProbeProviderCapabilitiesWithOptions(ctx context.Context, 
 	selectedChecks := request.selectedChecks
 	requestedChecks := request.requestedChecks
 	selected := request.selectedCapabilities
+	probeSymbol := request.probeSymbol
+	selectedMarket := request.selectedMarket
 	run := request.run
-	jobs := s.buildProviderProbeJobs(ctx, options, selected)
+	jobs := s.buildProviderProbeJobs(ctx, options, selected, probeSymbol)
 	// 固定核心能力清单：未注册 Provider 的能力也必须显式出现在诊断报告中。
 	requiredCapabilities := make([]string, 0, len(selected))
 	for capability := range selected {
@@ -1115,4 +1117,4 @@ func (s *DataService) ProviderProbeHistory(ctx context.Context, limit int) (*mod
 	return &model.ProviderProbeHistory{Items: items, Total: len(items)}, nil
 }
 
- // buildProviderProbeJobs 只负责根据已归一化的请求构建 Provider 调用任务，不执行任务。
+// buildProviderProbeJobs 只负责根据已归一化的请求构建 Provider 调用任务，不执行任务。

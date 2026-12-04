@@ -18,6 +18,7 @@ func (s *DataService) buildProviderProbeJobs(
 	ctx context.Context,
 	options ProviderProbeOptions,
 	selected map[string]bool,
+	probeSymbol string,
 ) []providerProbeJob {
 	jobs := make([]providerProbeJob, 0)
 	add := func(name, capability string, fn providerProbeFunc, adjustment ...model.AdjustmentBasis) {
