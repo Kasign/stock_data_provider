@@ -112,9 +112,12 @@ func (w *DeliveryWorker) RunOnce(ctx context.Context, workerID string) (Delivery
 
 	if err := claim.Delivery.Validate(); err != nil ||
 		claim.Delivery.Status != domain.DeliverySending ||
+		!claim.Delivery.DeadlineAt.After(now) ||
+		claim.Delivery.AttemptCount >= claim.Delivery.MaxAttempts ||
+		(claim.Delivery.NextAttemptAt != nil && claim.Delivery.NextAttemptAt.After(now)) ||
 		claim.Lease.WorkerID != workerID || claim.Lease.FencingToken < 1 ||
 		!isRecoveryUTC(claim.Lease.ExpiresAt) || !claim.Lease.ExpiresAt.Equal(leaseExpiresAt) {
-		return report, fmt.Errorf("%w: claim snapshot or lease does not match the requested claim", ErrDeliveryWorkerClaimInvalid)
+		return report, fmt.Errorf("%w: claim snapshot is not due or lease does not match the requested claim", ErrDeliveryWorkerClaimInvalid)
 	}
 
 	event, found, err := w.events.GetEvent(ctx, claim.Delivery.SourceModule, claim.Delivery.EventID)
