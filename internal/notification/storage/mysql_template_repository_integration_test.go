@@ -71,6 +71,22 @@ func TestNotificationMariaDBTemplateRepositoryIntegration(t *testing.T) {
 		t.Fatalf("missing template should return found=false: found=%v err=%v", found, err)
 	}
 
+	refsFirst, cursor, complete, err := repository.ListVersionRefsPage(ctx, TemplateVersionCursor{}, 1)
+	if err != nil || complete || len(refsFirst) != 1 ||
+		refsFirst[0] != (template.VersionRef{TemplateID: definition.TemplateID, Version: 1}) ||
+		cursor != (TemplateVersionCursor{TemplateID: definition.TemplateID, Version: 1}) {
+		t.Fatalf("first template version page: refs=%+v cursor=%+v complete=%v err=%v", refsFirst, cursor, complete, err)
+	}
+	refsSecond, cursor, complete, err := repository.ListVersionRefsPage(ctx, cursor, 1)
+	if err != nil || !complete || len(refsSecond) != 1 ||
+		refsSecond[0] != (template.VersionRef{TemplateID: definition.TemplateID, Version: 2}) ||
+		cursor.Version != 2 {
+		t.Fatalf("second template version page: refs=%+v cursor=%+v complete=%v err=%v", refsSecond, cursor, complete, err)
+	}
+	if _, _, _, err := repository.ListVersionRefsPage(ctx, TemplateVersionCursor{TemplateID: definition.TemplateID}, 1); err == nil {
+		t.Fatal("cursor with template_id but no version must be rejected")
+	}
+
 	if _, err := db.ExecContext(ctx, `UPDATE notification_template_versions
 		SET body_template = ? WHERE template_id = ? AND version = 1`,
 		"Tampered: {{.message}}", definition.TemplateID); err != nil {
