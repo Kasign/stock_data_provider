@@ -12,7 +12,7 @@
 
 ## 已核实的实际接线缺口
 
-1. **Worker 生命周期**：Notification Bootstrap 已提供不透明 WorkerFacade（Name/Start/Stop），可作为 Server Lifecycle Component；内部统一管理 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 四个独立周期循环，支持启动立即执行、独立间隔、停止取消和等待退出。当前 Facade 仍通过 WorkerOperations 回调接收四类用例，尚未在 Notification Bootstrap 内部完成 Application/Storage 生产组合，Server 也尚未注册 Facade。
+1. **Worker 生命周期**：Notification Bootstrap 已有包内私有 workerFacade 生命周期实现，内部统一管理 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 四个独立周期循环，支持启动立即执行、独立间隔、停止取消和等待退出。它尚未成为模块公开 Facade：当前仍通过包内 workerOperations 回调接收用例，尚未完成 Notification Bootstrap 内部 Application/Storage 生产组合，Server 也未注册组件。
 2. **Delivery 事件读取**：已完成。MySQLInboxRepository 实现 application.DeliveryEventReader，按 SourceModule + EventID 读取已接收的不可变 EventEnvelope，DeliveryWorker 在执行前核对 PayloadFingerprint。
 3. **Unknown 扫描**：已补齐有界扫描 Port 与 MariaDB 实现。按 DeliveryID 二进制字典序游标分页，每次最多 1000 条；Application ReconcilePage 逐条复用既有一致性快照、Registry 查询和 CAS 对账，并返回下一游标。当前尚未由 Bootstrap Worker 持有游标并周期调用。
 4. **模板加载/发布**：Template Registry 只有 Register/Render；Template Repository 有 Create/Get，没有启动时枚举/加载全部版本的能力，也没有初始模板发布入口。
@@ -24,7 +24,7 @@
 
 ## Server 需要完成
 
-- 由 Notification Bootstrap 提供不透明 Module/Worker Facade；内部组装 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 能力。
+- Notification Bootstrap 在完成内部生产组合后再提供不透明 Module/Worker Facade；Facade 内部组装 Fanout、Delivery、Lease Recovery、Unknown Reconciliation 能力。
 - Server 只注入 Root-owned MariaDB、Platform Config/Secret、受控 HTTP Client、Clock、Diagnostics 等资源，并管理模块生命周期。
 - 补齐 Delivery 所需的 Inbox EventReader、Unknown Delivery 有界扫描等模块内 Port/Storage 实现。
 - 明确模板初始定义的归属、版本发布和启动加载路径；模板变量只使用事件 Schema 明确允许的字段。
@@ -55,3 +55,10 @@ Server 生产装配提交、根模块 Go Test/Race/Vet、MariaDB 集成测试、
 - 未完成：将 FanoutDispatcher、DeliveryWorker、LeaseRecoveryService、UnknownDeliveryReconciliationService 及其 Storage Adapter 在 Notification Bootstrap 内部构造；当前 WorkerOperations 仍由调用方提供。
 - 未完成：Server Bootstrap 注册 WorkerFacade；真实进程启动/停止、租约恢复和多实例并发验收。
 - 该 Facade 是生命周期第一阶段，不得误报为完整生产组合。
+
+
+### 2026-12-04 游标安全复核补充
+
+- Worker 对 ReconcilePage 返回的下一游标执行 ASCII 二进制序单调性校验；无进展或倒退游标不会覆盖现有游标，也不会因 PageComplete 标记错误地重置扫描位置。
+- 新增跨页推进、完成后重置和非法游标保护测试。
+- `workerFacade` 当前保持包内私有，直到四类生产用例和 Storage Adapter 在 Notification Bootstrap 内部真实装配完成后，再向 Server 提供窄生命周期契约。
