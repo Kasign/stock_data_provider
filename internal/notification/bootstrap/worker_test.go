@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func validworkerFacadeConfig() workerFacadeConfig {
+func validWorkerFacadeConfig() workerFacadeConfig {
 	return workerFacadeConfig{
 		WorkerID:                       "notification-test",
 		FanoutInterval:                 time.Hour,
@@ -18,18 +18,18 @@ func validworkerFacadeConfig() workerFacadeConfig {
 	}
 }
 
-func TestnewworkerFacadeRequiresAllOperations(t *testing.T) {
+func TestNewWorkerFacadeRequiresAllOperations(t *testing.T) {
 	operations := workerOperations{
 		Fanout:        func(context.Context, string) error { return nil },
 		Delivery:      func(context.Context, string) error { return nil },
 		LeaseRecovery: func(context.Context, time.Time, int) error { return nil },
 	}
-	if _, err := newworkerFacade(operations, validworkerFacadeConfig(), testClock{}, nil); err == nil {
+	if _, err := newworkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil); err == nil {
 		t.Fatal("worker facade must require the unknown reconciliation operation")
 	}
 }
 
-func TestworkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
+func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 	calls := make(chan string, 4)
 	operations := workerOperations{
 		Fanout: func(_ context.Context, workerID string) error {
@@ -61,7 +61,7 @@ func TestworkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 			return unknownPageResult{PageComplete: true}, nil
 		},
 	}
-	facade, err := newworkerFacade(operations, validworkerFacadeConfig(), testClock{}, nil)
+	facade, err := newworkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
