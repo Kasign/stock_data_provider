@@ -27,7 +27,7 @@ func validApplicationTerminalOutboxMessage(t *testing.T) application.OutboxMessa
 	payload := TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: "succeeded",
 		SystemAsOf:  "2026-12-02T09:29:00.000000000Z",
-		FinishedAt: "2026-12-02T09:30:00.000000000Z",
+		FinishedAt:  "2026-12-02T09:30:00.000000000Z",
 		TemplateRef: "template.test", TemplateVersion: "1.0.0",
 	}
 	summaryRef := "summary_001"
