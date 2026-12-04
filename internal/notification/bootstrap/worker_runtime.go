@@ -8,15 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	mathrand "math/rand/v2"
+	"strings"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/storage"
-	"example.com/stock-analysis-flow/internal/notification/template"
 	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
+	"example.com/stock-analysis-flow/internal/notification/template"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
@@ -61,10 +61,10 @@ type WorkerRuntimeConfig struct {
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 
-	ChannelConfigPageSize int
+	ChannelConfigPageSize   int
 	TemplateVersionPageSize int
-	MaxTemplateVersions   int
-	TemplateLimits         template.Limits
+	MaxTemplateVersions     int
+	TemplateLimits          template.Limits
 }
 
 type eventTypeSet map[string]struct{}
@@ -206,7 +206,7 @@ func NewWorkerRuntime(
 		deliveries, inbox, execution, deps.Clock,
 		application.DeliveryWorkerConfig{
 			LeaseDuration: cfg.DeliveryLeaseDuration,
-			NewID: func() (string, error) { return newNotificationOpaqueID("attempt") },
+			NewID:      func() (string, error) { return newNotificationOpaqueID("attempt") },
 			RandomUnit: func() (float64, error) { return mathrand.Float64(), nil },
 		},
 	)
@@ -251,11 +251,12 @@ func NewWorkerRuntime(
 		},
 	}
 	return newWorkerFacade(operations, workerFacadeConfig{
-		WorkerID: cfg.WorkerID,
-		FanoutInterval: cfg.FanoutInterval, DeliveryInterval: cfg.DeliveryInterval,
-		LeaseRecoveryInterval: cfg.LeaseRecoveryInterval,
-		UnknownReconciliationInterval: cfg.UnknownReconciliationInterval,
-		LeaseRecoveryBatchSize: cfg.LeaseRecoveryBatchSize,
+		WorkerID:                       cfg.WorkerID,
+		FanoutInterval:                 cfg.FanoutInterval,
+		DeliveryInterval:               cfg.DeliveryInterval,
+		LeaseRecoveryInterval:          cfg.LeaseRecoveryInterval,
+		UnknownReconciliationInterval:  cfg.UnknownReconciliationInterval,
+		LeaseRecoveryBatchSize:         cfg.LeaseRecoveryBatchSize,
 		UnknownReconciliationBatchSize: cfg.UnknownReconciliationBatchSize,
 	}, deps.Clock, deps.Logger)
 }
