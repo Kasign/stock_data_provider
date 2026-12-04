@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
-	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/storage"
 	"example.com/stock-analysis-flow/internal/notification/template"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
