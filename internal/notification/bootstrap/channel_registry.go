@@ -22,7 +22,12 @@ type ChannelConfigPager interface {
 	) ([]domain.ChannelConfigSnapshot, storage.ChannelConfigCursor, bool, error)
 }
 
-// WeComHTTPDoer 是 WeCom Adapter 所需的最小 HTTP 出口契约；实际目标策略由 Server 绑定。\ntype WeComHTTPDoer interface {\n\tDo(*http.Request) (*http.Response, error)\n}\n\n// SecretResolver 将不可变 SecretRef 解析为 Platform Secret；调用方不得记录 Secret.Value()。
+// WeComHTTPDoer 是 WeCom Adapter 所需的最小 HTTP 出口契约；实际目标策略由 Server 绑定。
+type WeComHTTPDoer interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
+// SecretResolver 将不可变 SecretRef 解析为 Platform Secret；调用方不得记录 Secret.Value()。
 type SecretResolver interface {
 	Resolve(ctx context.Context, secretRef string) (platformconfig.Secret, error)
 }
