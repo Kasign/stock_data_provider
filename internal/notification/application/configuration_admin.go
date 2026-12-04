@@ -64,7 +64,7 @@ func (a *ConfigurationAdmin) GetSubscription(
 	if err := subscription.Validate(a.eventTypes, a.filters); err != nil {
 		return domain.Subscription{}, false, err
 	}
-	subscription.Filters = append(subscription.Filters[:0:0], subscription.Filters...)
+	subscription.Filters = append([]byte(nil), subscription.Filters...)
 	return subscription, true, nil
 }
 
