@@ -43,7 +43,7 @@ type notificationSubscriptionResponse struct {
 
 type notificationChannelResponse struct {
 	SchemaVersion string                       `json:"schema_version"`
-	Configuration domain.ChannelConfigSnapshot `json:"configuration"`
+	Configuration notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
 	Digest        string                       `json:"digest"`
 	Duplicate     bool                         `json:"duplicate"`
 }
@@ -206,7 +206,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 		}
 		effectiveAt = input.EffectiveAt.Truncate(time.Microsecond)
 	}
-	subscription := domain.Subscription{
+	subscription := notificationbootstrap.Subscription{
 		SubscriptionID: subscriptionID, OwnerRef: "owner", Version: 1, Status: input.Status,
 		EventType: input.EventType, FilterSchemaVersion: input.FilterSchemaVersion,
 		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
@@ -277,7 +277,7 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		}
 		effectiveAt = input.EffectiveAt.Truncate(time.Microsecond)
 	}
-	next := domain.Subscription{
+	next := notificationbootstrap.Subscription{
 		SubscriptionID: current.SubscriptionID, OwnerRef: current.OwnerRef, Version: *input.ExpectedVersion + 1,
 		Status: input.Status, EventType: input.EventType, FilterSchemaVersion: input.FilterSchemaVersion,
 		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
@@ -290,7 +290,7 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 	h.writeSubscription(w, http.StatusCreated, next)
 }
 
-func (h *notificationAdminHTTPHandler) writeSubscription(w http.ResponseWriter, status int, subscription domain.Subscription) {
+func (h *notificationAdminHTTPHandler) writeSubscription(w http.ResponseWriter, status int, subscription notificationbootstrap.Subscription) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
