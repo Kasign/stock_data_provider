@@ -237,7 +237,7 @@ func TestNotificationMariaDBDeliveryRetryClaimClearsScheduleIntegration(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := plans.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := plans.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute}); err != nil || duplicate {
 		t.Fatalf("create delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
