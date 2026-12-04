@@ -1,46 +1,44 @@
 # Notification 模块卡点
 
-- 最后核验：2026-12-02
-- 代码基线：`04500a6cec99c995d58b62ed7c0447207d72a19d`（事件 Schema Owner 实现，验证待执行）
-- 模块当前状态：[Notification 当前任务状态](../../notification/当前任务状态和进度.md)
-- 模块任务范围：[Notification 模块总规划](../../notification/模块总任务规划和进度.md)
+- 最后核验：2026-12-04
+- 当前分支：`repair_all`
+- 当前代码状态：[Notification 当前任务状态](../../notification/当前任务状态和进度.md)
+- 稳定架构边界：[Server 与 Notification 依赖](../../notification/依赖/02-Server投递Worker与身份目录依赖.md)
+- 配置接口：[Notification 配置管理 HTTP 接口](../../notification/07-配置管理HTTP接口.md)
 
-## 已形成的能力
+## 当前判断
 
-Notification 已实现 Event/Inbox/Subscription、Template/Renderer、Fanout/Dispatcher、Delivery/Retry/Recovery、Repository/Migration 和 Diagnostics。企业微信群机器人 Webhook 曾完成真实连通性 Smoke，并由用户确认收到测试消息。
+Notification 核心生产代码链已接入 Root Server：生产者 Outbox Relay、Inbox、Fanout、Delivery、Lease Recovery、Unknown Reconciliation、WeCom Adapter、模板加载、Owner 配置入口和 Worker Lifecycle 均已具备实现。
 
-## 当前卡点
+不再把 Recipient Directory、Subscription 列表、通用模板管理、Filters 匹配器或更多渠道作为当前阻塞。
 
-| 优先级 | 卡点 | 责任方 | 解锁条件 |
+## 真实剩余卡点
+
+| 优先级 | 卡点 | 责任方 | 完成条件 |
 |---|---|---|---|
-| P1 | Server 生产 Delivery Worker 尚未装配 | Server / Notification | Worker 生命周期、共享资源、并发/停机和恢复行为通过 Root 集成验收 |
-| P1 | Recipient Directory 的权威身份来源与授权映射未闭环 | Notification / Server | 明确唯一身份来源、收件人解析和授权边界 |
-| P1 | 业务事件、Filter Matcher、模板变量与真实文案来源需确认 | 业务事件生产方 / Notification | 每种事件有正式 Schema、映射决议、模板变量和测试样例；Schema Owner 已归还生产模块，映射与模板仍待确认 |
-| P2 | 完整生产投递生命周期未在目标环境验收 | Notification / 部署 | 真实渠道凭据、受控 Egress、发送回执/Unknown 对账、Retry/Recovery 和诊断通过 |
+| P1 | 部署环境没有完成 ChannelConfig/Subscription 实际配置 | 部署 / Owner | 通过 Owner Session 创建启用的 WeCom ChannelConfig 和 Subscription；SecretRef 指向部署环境的 `NOTIFICATION_WECOM_PRIMARY` |
+| P1 | 完整生产投递链路尚未验收 | Server / Notification / 部署 | 真实业务事件从 Outbox 经 Inbox、Fanout、Delivery 到达目标企业微信群；核对 MariaDB Delivery/Attempt 状态 |
+| P1 | Worker 重启与租约恢复尚未在目标环境验收 | Server / 部署 | 停止/重启 Worker 后过期租约恢复，未确认结果不被误判为成功或盲目重发 |
+| P2 | WeCom 不支持可靠 Lookup/幂等 | 渠道能力边界 | 保留 Unknown 语义；无外部证据时不伪造送达结论 |
 
-## 已实施的跨模块契约整改
+## 已完成的代码和自动化验收
 
-- Notification Registry 不再硬编码 Researchflow/Quant/Research 的事件类型、版本、来源模块和 Payload Schema 文件名。
-- 三个生产模块各自在 Bootstrap 内嵌并发布自己的 Payload Schema Descriptor；Server 只收集并注入。
-- 通用 Descriptor 类型位于 Platform 的 eventcontract 包，避免 Notification 与业务模块相互依赖。
-- 本轮代码基线 04500a6cec99c995d58b62ed7c0447207d72a19d；Go 测试、Vet、Race 和 CI 尚未执行，不能标记已验证。
+- Notification Bootstrap 内部组合 Fanout、Delivery、Lease Recovery、Unknown Reconciliation。
+- Server 非 API 角色注册 Worker Lifecycle；HTTP 出口限制到 `qyapi.weixin.qq.com:443`，禁止重定向和自动重试。
+- SecretRef 采用 `env://ENV_KEY`，由 Platform Secret Resolver 解析。
+- Fanout 创建 Plan 和初始 Delivery 使用同一 MariaDB 事务。
+- Owner Session 管理 API 支持渠道读取/发布版本、Subscription 创建/按 ID 查询/追加版本。
+- Required Checks、Go Test Suite 和 Notification MariaDB lifecycle integration 在已验收基线上通过；最新提交的 CI 状态以模块当前任务文档为准。
+- 旧 WeCom Live Smoke 曾由用户确认收到消息，但仅证明 Adapter 直连能力，不代表完整生产 Delivery 链路。
 
-## 验收边界
+## 不再作为卡点的事项
 
-- Webhook Smoke 只证明指定测试请求被渠道接受并收到，不代表持续生产投递。
-- Outbox→Inbox Relay 成功不代表外部渠道已发送。
-- Notification 模块单测/MariaDB 集成不代表 Server Worker 已装配。
-- 不使用占位 Recipient Directory、空 Worker 或虚构投递成功状态。
+- Recipient Directory / Recipient Resolver / TargetRef：不建设。
+- Subscription 列表 API：个人 MVP 不需要。
+- 通用模板 CRUD：当前三个内置模板足以验收。
+- 非空 Filters：暂不支持，必须 fail closed。
+- 更多渠道 Adapter：先完成 WeCom 生产验收。
 
-## 证据入口
+## 执行要求
 
-- [Notification 当前状态](../../notification/当前任务状态和进度.md)
-- [Server 投递 Worker 与身份目录依赖](../../notification/依赖/02-Server投递Worker与身份目录依赖.md)
-- [真实渠道与凭据依赖](../../notification/依赖/03-真实渠道与凭据依赖.md)
-- [Notification 任务历史](../../notification/任务历史/00-历史完整执行记录.md)
-
-
-### 2026-12-02 CI 反馈修复
-
-- 前一验证基线 `2f57a6d` 的 Required checks 失败；具体错误及修复提交已记录在跨模块问题台账。
-- 当前实现仍未验证完成，需以 `7b7128a` 后触发的完整 CI 结果为准。
+真实生产验收必须使用部署环境中的实际 MariaDB、Owner Session、Worker 和受控企业微信群。不得以 Fake Adapter、单测、Webhook Live Smoke 或 Outbox→Inbox Relay 单独通过替代完整链路证据。
