@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var ErrworkerFacadeConfiguration = errors.New("notification: worker facade configuration is invalid")
+var errWorkerFacadeConfiguration = errors.New("notification: worker facade configuration is invalid")
 
 // workerOperations 是 Notification 内部用例的窄适配面；Server 只持有 workerFacade 生命周期。
 type workerOperations struct {
@@ -38,13 +38,6 @@ type workerFacadeConfig struct {
 	UnknownReconciliationBatchSize int
 }
 
-// workerFacade 是 Notification 对外唯一的投递 Worker 生命周期入口。
-type workerFacade interface {
-	Name() string
-	Start(context.Context) error
-	Stop(context.Context) error
-}
-
 type workerFacade struct {
 	operations workerOperations
 	config     workerFacadeConfig
@@ -62,7 +55,7 @@ func newworkerFacade(
 	config workerFacadeConfig,
 	clock Clock,
 	logger *slog.Logger,
-) (workerFacade, error) {
+) (*workerFacade, error) {
 	if operations.Fanout == nil || operations.Delivery == nil ||
 		operations.LeaseRecovery == nil || operations.UnknownReconciliation == nil ||
 		clock == nil || strings.TrimSpace(config.WorkerID) == "" ||
@@ -71,7 +64,7 @@ func newworkerFacade(
 		config.LeaseRecoveryInterval < time.Second || config.UnknownReconciliationInterval < time.Second ||
 		config.LeaseRecoveryBatchSize < 1 || config.LeaseRecoveryBatchSize > 1000 ||
 		config.UnknownReconciliationBatchSize < 1 || config.UnknownReconciliationBatchSize > 1000 {
-		return nil, ErrworkerFacadeConfiguration
+		return nil, errWorkerFacadeConfiguration
 	}
 	if logger == nil {
 		logger = slog.Default()
