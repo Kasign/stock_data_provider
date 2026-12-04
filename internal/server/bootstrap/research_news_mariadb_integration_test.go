@@ -545,7 +545,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 
 		t.Run("composition_and_schema", func(t *testing.T) {
 			if f.composition == nil || f.composition.query == nil ||
-				f.composition.importer == nil || f.composition.authorizer == nil {
+				f.composition.importer == nil {
 				t.Fatal("真实组合根未构造出全部生产依赖")
 			}
 			missing, err := f.repo.MissingSchemaTables(ctx)

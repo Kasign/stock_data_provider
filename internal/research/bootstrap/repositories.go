@@ -10,6 +10,8 @@ import (
 
 	"example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/research/storage"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 )
 
 // Repositories groups Research-owned persistence behind public Application ports.
@@ -46,18 +48,22 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 	return &Repositories{contexts: contexts, evidence: evidence, claims: claims}, nil
 }
 
-// NewServiceWithClaims assembles Research-owned repositories, Evidence authorization,
+// NewServiceWithClaims assembles Research-owned repositories, News Evidence authorization,
 // and the Research Context authorization policy. callerRef must come from a trusted
-// Principal supplied by the Root; the policy implementation remains inside Research.
+// Principal supplied by the Root; News authorization adaptation remains inside Research.
 func NewServiceWithClaims(
 	repositories *Repositories,
-	authorizer application.EvidenceAuthorizer,
+	newsQuery newscontract.ResearchEvidenceQuery,
 	callerRef string,
 ) (Service, error) {
 	if repositories == nil || repositories.contexts == nil || repositories.evidence == nil ||
-		repositories.claims == nil || authorizer == nil ||
+		repositories.claims == nil || newsQuery == nil ||
 		callerRef == "" || callerRef != strings.TrimSpace(callerRef) {
 		return nil, errors.New("Research Application dependencies are incomplete")
+	}
+	authorizer, err := researchnews.NewAuthorizer(newsQuery)
+	if err != nil {
+		return nil, err
 	}
 	contextAuthorizer, err := application.NewEvidenceContextAuthorizer(callerRef, repositories.evidence, authorizer)
 	if err != nil {

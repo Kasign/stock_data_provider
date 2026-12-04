@@ -18,11 +18,10 @@ const researchflowCallerRef = "service:researchflow"
 type researchNewsComposition struct {
 	query      newscontract.ResearchEvidenceQuery
 	importer   *researchcontract.Importer
-	authorizer *researchcontract.Authorizer
 }
 
-// newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 提供的 PIT 查询、
-// Research 消费方授权/导入 Adapter，以及 Research Bootstrap 提供的 Repository/Application Service。
+// newResearchNewsComposition 在 Server 组合边界连接 News Bootstrap 的 PIT 查询、
+// Research Bootstrap 的 Service，以及跨模块所需的 Evidence Importer。
 func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.Repository, cfg newscontract.Config) (*researchNewsComposition, error) {
 	if db == nil || newsRepository == nil {
 		return nil, errors.New("News/Research composition requires the shared MariaDB resource and News Repository")
@@ -41,11 +40,7 @@ func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research 模块 Repository 失败: %w", err)
 	}
-	authorizer, err := researchcontract.NewAuthorizer(query)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Research News Authorizer 失败: %w", err)
-	}
-	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, authorizer, researchflowCallerRef)
+	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, query, researchflowCallerRef)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Research Application Service 失败: %w", err)
 	}
@@ -54,6 +49,6 @@ func newResearchNewsComposition(db *sql.DB, newsRepository *newsmodulebootstrap.
 		return nil, fmt.Errorf("创建 Research News Evidence Importer 失败: %w", err)
 	}
 	return &researchNewsComposition{
-		query: query, importer: importer, authorizer: authorizer,
+		query: query, importer: importer,
 	}, nil
 }
