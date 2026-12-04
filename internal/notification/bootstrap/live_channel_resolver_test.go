@@ -53,7 +53,7 @@ func TestLiveChannelResolverLoadsExactVersionOnDemand(t *testing.T) {
 	secrets := &fakeNotificationSecretResolver{secret: secret}
 	registry := application.NewChannelRegistry()
 	resolver := &liveChannelResolver{
-		registry:   registry,
+		registry: registry,
 		repository: liveChannelConfigRepository{
 			snapshot: snapshot, digest: strings.Repeat("a", 64), found: true,
 		},
@@ -79,10 +79,10 @@ func TestLiveChannelResolverFailsClosedForMissingOrDisabledVersion(t *testing.T)
 		ChannelRef: "wecom-disabled", ConfigVersion: 1, ChannelKind: "wecom_group_bot",
 		Enabled: false,
 		Capabilities: domain.ChannelCapabilities{
-			SupportsIdempotency: domain.CapabilityUnsupported,
+			SupportsIdempotency:    domain.CapabilityUnsupported,
 			SupportsDeliveryLookup: domain.CapabilityUnsupported,
-			SupportsRetryAfter: domain.CapabilityUnsupported,
-			MaxPayloadBytes: 4096,
+			SupportsRetryAfter:     domain.CapabilityUnsupported,
+			MaxPayloadBytes:        4096,
 		},
 	}
 	registry := application.NewChannelRegistry()
