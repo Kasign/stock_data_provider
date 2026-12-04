@@ -562,7 +562,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 	t.Run("read_chain_and_fail_closed_import", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 
-		t.Run("facades_and_schema", func(t *testing.T) {
+		t.Run("composition_and_schema", func(t *testing.T) {
 			if f.query == nil || f.importer == nil {
 				t.Fatal("真实组合根未构造出全部生产依赖")
 			}

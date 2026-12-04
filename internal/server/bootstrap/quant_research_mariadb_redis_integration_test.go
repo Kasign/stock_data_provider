@@ -253,7 +253,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("precollected limit-pool as-of %s must precede Run system_as_of %s",
 			precollectedLimitPoolAsOf, created.Run.SystemAsOf)
 	}
-	loaded, err := owner.getRun.GetRun(ctx, created.Run.RunRef)
+	loaded, err := owner.getRun.GetRun(principalCtx, created.Run.RunRef)
 	if err != nil {
 		t.Fatalf("read persisted quant.research Run: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("Worker OS process exited during L3 acceptance: %v\n%s", childErr, child.output.String())
 		default:
 		}
-		loaded, err = owner.getRun.GetRun(ctx, created.Run.RunRef)
+		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
 		if err != nil {
 			t.Fatalf("poll persisted Run: %v", err)
 		}
