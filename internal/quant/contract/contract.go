@@ -80,7 +80,6 @@ type (
 	Principal                    = quantapplication.Principal
 	PrincipalResolver            = quantapplication.PrincipalResolver
 	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
-	ResultAccessPolicyState      = quantapplication.ResultAccessPolicyState
 )
 
 // GetResult 是 Quant 授权读取用例的稳定消费者接口；Application 具体实现不跨 Bootstrap 暴露。
