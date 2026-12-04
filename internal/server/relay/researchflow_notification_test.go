@@ -38,9 +38,9 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 	payload := researchflowbootstrap.TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: status,
 		TerminationReason: terminationReason,
-		SystemAsOf: "2026-11-05T16:00:00.000000000Z",
-		FinishedAt: "2026-11-06T04:10:00.000000000Z",
-		ResultSummaryRef: summaryRef, TemplateRef: "daily_stock_analysis",
+		SystemAsOf:        "2026-11-05T16:00:00.000000000Z",
+		FinishedAt:        "2026-11-06T04:10:00.000000000Z",
+		ResultSummaryRef:  summaryRef, TemplateRef: "daily_stock_analysis",
 		TemplateVersion: "1.0.0",
 	}
 	createdAt, err := time.Parse(time.RFC3339Nano, payload.FinishedAt)

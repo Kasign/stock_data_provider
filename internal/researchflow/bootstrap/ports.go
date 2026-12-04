@@ -31,12 +31,12 @@ type RunReader interface {
 // cross-module result/evidence association readers. It intentionally excludes
 // CreateRunResult fields unrelated to Stage association.
 type RunStageSnapshot struct {
-	RunRef              string
-	StageRef             string
-	StageCode            string
-	Status               string
-	OutputRef            *string
-	QualitySummaryRef    *string
+	RunRef            string
+	StageRef          string
+	StageCode         string
+	Status            string
+	OutputRef         *string
+	QualitySummaryRef *string
 }
 
 // RunStageSet is the Researchflow-owned read projection for Stage association.

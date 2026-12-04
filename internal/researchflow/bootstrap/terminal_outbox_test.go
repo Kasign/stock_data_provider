@@ -13,7 +13,7 @@ import (
 
 type terminalOutboxPublisherStub struct {
 	event TerminalOutboxEvent
-	err error
+	err   error
 }
 
 func (p *terminalOutboxPublisherStub) Publish(_ context.Context, event TerminalOutboxEvent) error {
@@ -26,7 +26,7 @@ func validApplicationTerminalOutboxMessage(t *testing.T) application.OutboxMessa
 	finishedAt := time.Date(2026, 12, 2, 9, 30, 0, 0, time.UTC)
 	payload := TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: "succeeded",
-		SystemAsOf: "2026-12-02T09:29:00.000000000Z",
+		SystemAsOf:  "2026-12-02T09:29:00.000000000Z",
 		FinishedAt: "2026-12-02T09:30:00.000000000Z",
 		TemplateRef: "template.test", TemplateVersion: "1.0.0",
 	}

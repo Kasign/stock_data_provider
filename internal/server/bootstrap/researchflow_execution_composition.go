@@ -110,7 +110,7 @@ func newResearchflowComposition(
 				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
 				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
 				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
-				DB: shared.DB, Now: func() time.Time { return time.Now().UTC() },
+				DB:              shared.DB, Now: func() time.Time { return time.Now().UTC() },
 				DailyBarsProviderCodes: providerCodes,
 			})
 			if err != nil {
