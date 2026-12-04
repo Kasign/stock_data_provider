@@ -29,12 +29,12 @@ func TestContractAliasesMatchAuthority(t *testing.T) {
 }
 
 func TestInputInapplicableReasonCodeUsesPublishedReasons(t *testing.T) {
-	err := fmt.Errorf("wrapped: %w", &InputNotApplicableError{ReasonCode: ReasonInputCoverageBelowPolicy})
+	err := fmt.Errorf("wrapped: %w", &quantapplication.InputNotApplicableError{ReasonCode: quantapplication.ReasonInputCoverageBelowPolicy})
 	code, ok := InputInapplicableReasonCode("quant_trend_", err)
 	if !ok || code != "quant_trend_input_coverage_below_policy" {
 		t.Fatalf("mapping = (%q, %v), want quant_trend_input_coverage_below_policy", code, ok)
 	}
-	unknown := fmt.Errorf("wrapped: %w", &InputNotApplicableError{ReasonCode: "future_reason"})
+	unknown := fmt.Errorf("wrapped: %w", &quantapplication.InputNotApplicableError{ReasonCode: "future_reason"})
 	code, ok = InputInapplicableReasonCode("quant_trend_", unknown)
 	if !ok || code != "quant_trend_input_not_applicable" {
 		t.Fatalf("unknown mapping = (%q, %v), want generic fallback", code, ok)

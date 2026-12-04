@@ -22,8 +22,6 @@ type (
 // Risk Decision 身份端口。
 type RiskDecisionIDGenerator = quantapplication.RiskDecisionIDGenerator
 
-type InputNotApplicableError = quantapplication.InputNotApplicableError
-
 // Facts 端口与 DTO。
 type (
 	TradingFactsReader     = quantapplication.TradingFactsReader
@@ -33,16 +31,6 @@ type (
 	OrderBookFactsSnapshot = quantapplication.OrderBookFactsSnapshot
 	LimitPoolFactsReader   = quantapplication.LimitPoolFactsReader
 	LimitPoolFactsSnapshot = quantapplication.LimitPoolFactsSnapshot
-)
-
-const (
-	ReasonInputPITUnavailable       = quantapplication.ReasonInputPITUnavailable
-	ReasonInputQualityInvalid       = quantapplication.ReasonInputQualityInvalid
-	ReasonInputCalendarInvalid      = quantapplication.ReasonInputCalendarInvalid
-	ReasonInputCoverageInsufficient = quantapplication.ReasonInputCoverageInsufficient
-	ReasonInputBarsBelowMinimum     = quantapplication.ReasonInputBarsBelowMinimum
-	ReasonInputCoverageBelowPolicy  = quantapplication.ReasonInputCoverageBelowPolicy
-	ReasonInputBarQualityInvalid    = quantapplication.ReasonInputBarQualityInvalid
 )
 
 const (
@@ -66,7 +54,6 @@ type ResultAccessPolicyManager interface {
 // 结果读取与授权端口。
 type (
 	ResultAssociationVerifier    = quantapplication.ResultAssociationVerifier
-	ResultOutputContract         = quantapplication.ResultOutputContract
 	RunStageSnapshot             = quantapplication.RunStageSnapshot
 	RunStageSet                  = quantapplication.RunStageSet
 	RunStageReader               = quantapplication.RunStageReader
