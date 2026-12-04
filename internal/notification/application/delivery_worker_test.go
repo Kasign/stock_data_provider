@@ -184,6 +184,21 @@ func TestDeliveryWorkerRejectsMismatchedClaimBeforeReadingEvent(t *testing.T) {
 	}
 }
 
+func TestDeliveryWorkerRejectsClaimThatIsNoLongerDue(t *testing.T) {
+	now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
+	claim := validDeliveryWorkerClaim(now, now.Add(time.Minute))
+	claim.Delivery.DeadlineAt = now
+	claimer := &deliveryWorkerClaimerStub{claim: claim, claimed: true}
+	eventReader := &deliveryWorkerEventReaderStub{event: validDeliveryWorkerEvent(), found: true}
+	executor := &deliveryWorkerExecutorStub{}
+	worker := newDeliveryWorkerForTest(claimer, eventReader, executor, now, []string{"attempt-1", "evidence-1"}, 0.5)
+
+	_, err := worker.RunOnce(context.Background(), "worker-1")
+	if !errors.Is(err, ErrDeliveryWorkerClaimInvalid) || eventReader.calls != 0 || executor.calls != 0 {
+		t.Fatalf("expired delivery must fail closed before reading or sending: err=%v events=%+v executor=%+v", err, eventReader, executor)
+	}
+}
+
 func TestDeliveryWorkerRejectsInvalidEventSnapshotBeforeExecution(t *testing.T) {
 	now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
 	claimer := &deliveryWorkerClaimerStub{claim: validDeliveryWorkerClaim(now, now.Add(time.Minute)), claimed: true}
