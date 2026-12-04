@@ -22,8 +22,8 @@ func (r *MySQLDeliveryRepository) ListUnknownDeliveryIDs(
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT delivery_id
 		FROM notification_deliveries
-		WHERE status = ? AND BINARY delivery_id > BINARY ?
-		ORDER BY BINARY delivery_id ASC
+		WHERE status = ? AND delivery_id > ?
+		ORDER BY delivery_id ASC
 		LIMIT ?`, string(domain.DeliveryUnknown), afterDeliveryID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("notification storage: scan unknown delivery IDs: %w", err)
