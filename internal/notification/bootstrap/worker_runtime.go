@@ -191,11 +191,7 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create delivery attempt repository: %w", err)
 	}
-	inboxFanoutWriter, err := storage.NewMySQLFanoutWorkItemRepository(deps.DB)
-	if err != nil {
-		return nil, fmt.Errorf("notification bootstrap: create inbox fanout writer: %w", err)
-	}
-	inbox, err := storage.NewMySQLInboxRepository(deps.DB, inboxFanoutWriter)
+	inbox, err := storage.NewMySQLInboxRepository(deps.DB, workItems)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create inbox event reader: %w", err)
 	}
