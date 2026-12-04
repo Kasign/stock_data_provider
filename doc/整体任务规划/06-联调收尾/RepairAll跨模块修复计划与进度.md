@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`d9600febfb950be588ff1bde1062f61b5216f22c`；Required Checks、Go Test Suite、Integration CI 全部通过。
+- 本轮代码整改基线：`296030825cc96d015b4f59fad9d2d92f6f25d690`；Required Checks、Go Test Suite、Integration CI 以该 SHA 的实际运行结果为准，尚未全部结束。
 - 更新日期：2026-12-03
 - 当前代码复核基线：`d9600febfb950be588ff1bde1062f61b5216f22c`（文档提交后 HEAD 会变化，代码基线仍以此 SHA 标识）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
