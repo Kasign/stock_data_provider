@@ -30,6 +30,7 @@ func (quantCapabilityRepository) Save(context.Context, quantresult.Record) error
 func (quantCapabilityRepository) GetRecord(context.Context, string) (quantresult.Record, error) {
 	return quantresult.Record{}, nil
 }
+
 type quantCapabilityDecisionIDs struct {
 	quantcontract.RiskDecisionIDGenerator
 }
