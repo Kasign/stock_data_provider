@@ -15,11 +15,7 @@ var (
 	errResearchflowResultTypeNotExposed  = errors.New("Server Researchflow result type is not exposed")
 )
 
-type quantResultsForRunUseCase interface {
-	Execute(context.Context, string, []quantcontract.RunStageSnapshot) ([]quantcontract.ResultEnvelope, error)
-}
-
-var _ quantResultsForRunUseCase = (*quantcontract.GetResultsForRun)(nil)
+type quantResultsForRunUseCase = quantcontract.GetResultsForRun
 
 // 依赖 Researchflow Bootstrap 发布的 RunReader 契约。生产实现是
 // *researchflowbootstrap.GetRunService：它在返回 Stage 集合前已经完成
