@@ -15,10 +15,6 @@ func TestAliasesMatchAuthority(t *testing.T) {
 		OrderBookFactsPolicyRef != marketdataauthorization.OrderBookFactsPolicyRef {
 		t.Fatal("policy refs drifted from authority")
 	}
-	if !errors.Is(ErrPolicyInvalid, marketdataauthorization.ErrPolicyInvalid) ||
-		!errors.Is(ErrDataPolicyOwnerUnavailable, marketdataapplication.ErrDataPolicyOwnerUnavailable) {
-		t.Fatal("error aliases drifted from authority")
-	}
 }
 
 func TestClassifyDataPolicyErrorMatchesOriginalSentinelMapping(t *testing.T) {

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/application"
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+	"example.com/stock-analysis-flow/internal/marketdata/application"
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"

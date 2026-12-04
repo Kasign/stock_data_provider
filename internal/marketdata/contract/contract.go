@@ -99,8 +99,3 @@ func ClassifyDataPolicyError(err error) DataPolicyErrorKind {
 	}
 }
 
-// ErrPolicyInvalid 是授权策略无效的公开哨兵别名。
-var (
-	ErrPolicyInvalid              = marketdataauthorization.ErrPolicyInvalid
-	ErrDataPolicyOwnerUnavailable = marketdataapplication.ErrDataPolicyOwnerUnavailable
-)
