@@ -87,7 +87,7 @@ func TestLiveChannelResolverFailsClosedForMissingOrDisabledVersion(t *testing.T)
 	}
 	registry := application.NewChannelRegistry()
 	resolver := &liveChannelResolver{
-		registry: registry,
+		registry:   registry,
 		repository: liveChannelConfigRepository{snapshot: snapshot, digest: strings.Repeat("b", 64), found: true},
 	}
 	if _, err := resolver.Resolve(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion); !errors.Is(err, domain.ErrChannelDisabled) {
