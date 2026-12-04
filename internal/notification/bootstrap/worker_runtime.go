@@ -67,7 +67,9 @@ type WorkerRuntimeConfig struct {
 	ChannelConfigPageSize   int
 	TemplateVersionPageSize int
 	MaxTemplateVersions     int
-	TemplateLimits          template.Limits
+	TemplateMaxBytes        int
+	TemplateMaxOutputBytes  int
+	TemplateMaxPayloadDepth int
 }
 
 type eventTypeSet map[string]struct{}
@@ -120,11 +122,16 @@ func NewWorkerRuntime(
 		return nil, fmt.Errorf("notification bootstrap: load channel registry: %w", err)
 	}
 
-	templateRepository, err := storage.NewMySQLTemplateRepository(deps.DB, cfg.TemplateLimits)
+	templateLimits := template.Limits{
+		MaxTemplateBytes: cfg.TemplateMaxBytes,
+		MaxOutputBytes: cfg.TemplateMaxOutputBytes,
+		MaxPayloadDepth: cfg.TemplateMaxPayloadDepth,
+	}
+	templateRepository, err := storage.NewMySQLTemplateRepository(deps.DB, templateLimits)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template repository: %w", err)
 	}
-	templates, err := template.NewRegistry(cfg.TemplateLimits)
+	templates, err := template.NewRegistry(templateLimits)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template registry: %w", err)
 	}
@@ -300,7 +307,11 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 	if err := retryPolicy.Validate(); err != nil {
 		return err
 	}
-	return cfg.TemplateLimits.Validate()
+	return template.Limits{
+		MaxTemplateBytes: cfg.TemplateMaxBytes,
+		MaxOutputBytes: cfg.TemplateMaxOutputBytes,
+		MaxPayloadDepth: cfg.TemplateMaxPayloadDepth,
+	}.Validate()
 }
 
 func loadTemplateVersions(
