@@ -54,7 +54,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		plan.ChannelRef, plan.ChannelConfigVersion, plan.TemplateID, plan.TemplateVersion,
 		plan.PayloadFingerprint, plan.PlanFingerprint, plan.DeliveryIdempotencyKey, snapshot)
 	if err != nil {
-		if !isMySQLDuplicateKey(err) { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: insert delivery plan: %w", err) }
+		if !isMySQLDuplicateKey(err) {
+			return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: insert delivery plan: %w", err)
+		}
 		_ = tx.Rollback()
 		existing, found, loadErr := r.getByIdentity(ctx, plan)
 		if loadErr != nil {
@@ -112,8 +114,12 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 
 func (r *MySQLDeliveryPlanRepository) verifyMaterializedDelivery(ctx context.Context, plan domain.DeliveryPlan) error {
 	delivery, err := scanDelivery(r.db.QueryRowContext(ctx, deliverySelect+" WHERE delivery_id = ?", plan.DeliveryID))
-	if errors.Is(err, sql.ErrNoRows) { return errors.New("notification storage: persisted plan has no materialized delivery") }
-	if err != nil { return fmt.Errorf("notification storage: load materialized delivery: %w", err) }
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("notification storage: persisted plan has no materialized delivery")
+	}
+	if err != nil {
+		return fmt.Errorf("notification storage: load materialized delivery: %w", err)
+	}
 	if delivery.DeliveryID != plan.DeliveryID || delivery.SourceModule != plan.SourceModule ||
 		delivery.EventID != plan.EventID || delivery.SubscriptionID != plan.SubscriptionID ||
 		delivery.SubscriptionVersion != plan.SubscriptionVersion || delivery.ChannelRef != plan.ChannelRef ||
