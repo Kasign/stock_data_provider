@@ -134,9 +134,9 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			return RunFinalizationResult{}, err
 		}
 		resultRef, err := f.ids.NewRef(ctx, "run_result")
-			if err != nil {
-				return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
-			}
+		if err != nil {
+			return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
+		}
 		record.ResultRef = resultRef
 		record.ResultSchemaVersion = projection.SchemaVersion
 		record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
