@@ -641,29 +641,35 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
 		},
 	}
+	input.ResultRef = "rollback-result-" + suffix
+	input.ResultSchemaVersion = "1.0.0"
+	input.ResultPayload = json.RawMessage(`{"schema_version":"1.0.0","run_ref":"` + runRef + `"}`)
 	if updated, err := repository.FinalizeRun(ctx, input); err == nil || updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v, want failed transaction", updated, err)
 	}
 
 	var status string
 	var version uint64
-	var summaryRef sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT status, version, result_summary_ref
-		FROM researchflow_runs WHERE run_ref = ?`, runRef).Scan(&status, &version, &summaryRef); err != nil {
+	var summaryRef, resultRef sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT status, version, result_summary_ref, result_ref
+		FROM researchflow_runs WHERE run_ref = ?`, runRef).Scan(&status, &version, &summaryRef, &resultRef); err != nil {
 		t.Fatalf("read Run after rollback: %v", err)
 	}
-	if domain.RunStatus(status) != domain.RunRunning || version != 2 || summaryRef.Valid {
-		t.Fatalf("Run changed despite Outbox failure: status=%s version=%d summary_ref=%v", status, version, summaryRef)
+	if domain.RunStatus(status) != domain.RunRunning || version != 2 || summaryRef.Valid || resultRef.Valid {
+		t.Fatalf("Run changed despite Outbox failure: status=%s version=%d summary_ref=%v result_ref=%v", status, version, summaryRef, resultRef)
 	}
-	var summaryCount, outboxCount int
+	var summaryCount, outboxCount, runResultCount int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE run_ref = ?", runRef).Scan(&summaryCount); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ?", runRef).Scan(&outboxCount); err != nil {
 		t.Fatal(err)
 	}
-	if summaryCount != 0 || outboxCount != 0 {
-		t.Fatalf("partial finalization persisted: summaries=%d outbox=%d, want 0/0", summaryCount, outboxCount)
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_run_results WHERE run_ref = ?", runRef).Scan(&runResultCount); err != nil {
+		t.Fatal(err)
+	}
+	if summaryCount != 0 || outboxCount != 0 || runResultCount != 0 {
+		t.Fatalf("partial finalization persisted: summaries=%d run_results=%d outbox=%d, want 0/0/0", summaryCount, runResultCount, outboxCount)
 	}
 }
 
