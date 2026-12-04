@@ -8,20 +8,20 @@ import (
 
 func validWorkerFacadeConfig() WorkerFacadeConfig {
 	return WorkerFacadeConfig{
-		WorkerID: "notification-test",
-		FanoutInterval: time.Hour,
-		DeliveryInterval: time.Hour,
-		LeaseRecoveryInterval: time.Hour,
-		UnknownReconciliationInterval: time.Hour,
-		LeaseRecoveryBatchSize: 25,
+		WorkerID:                       "notification-test",
+		FanoutInterval:                 time.Hour,
+		DeliveryInterval:               time.Hour,
+		LeaseRecoveryInterval:          time.Hour,
+		UnknownReconciliationInterval:  time.Hour,
+		LeaseRecoveryBatchSize:         25,
 		UnknownReconciliationBatchSize: 25,
 	}
 }
 
 func TestNewWorkerFacadeRequiresAllOperations(t *testing.T) {
 	operations := WorkerOperations{
-		Fanout: func(context.Context, string) error { return nil },
-		Delivery: func(context.Context, string) error { return nil },
+		Fanout:        func(context.Context, string) error { return nil },
+		Delivery:      func(context.Context, string) error { return nil },
 		LeaseRecovery: func(context.Context, time.Time, int) error { return nil },
 	}
 	if _, err := NewWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil); err == nil {
@@ -33,17 +33,23 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 	calls := make(chan string, 4)
 	operations := WorkerOperations{
 		Fanout: func(_ context.Context, workerID string) error {
-			if workerID != "notification-test/fanout" { t.Errorf("unexpected fanout worker ID: %s", workerID) }
+			if workerID != "notification-test/fanout" {
+				t.Errorf("unexpected fanout worker ID: %s", workerID)
+			}
 			calls <- "fanout"
 			return nil
 		},
 		Delivery: func(_ context.Context, workerID string) error {
-			if workerID != "notification-test/delivery" { t.Errorf("unexpected delivery worker ID: %s", workerID) }
+			if workerID != "notification-test/delivery" {
+				t.Errorf("unexpected delivery worker ID: %s", workerID)
+			}
 			calls <- "delivery"
 			return nil
 		},
 		LeaseRecovery: func(_ context.Context, now time.Time, limit int) error {
-			if now.Location() != time.UTC || limit != 25 { t.Errorf("unexpected lease recovery input: now=%v limit=%d", now, limit) }
+			if now.Location() != time.UTC || limit != 25 {
+				t.Errorf("unexpected lease recovery input: now=%v limit=%d", now, limit)
+			}
 			calls <- "lease_recovery"
 			return nil
 		},
@@ -56,8 +62,12 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 		},
 	}
 	facade, err := NewWorkerFacade(operations, validWorkerFacadeConfig(), testClock{}, nil)
-	if err != nil { t.Fatal(err) }
-	if err := facade.Start(context.Background()); err != nil { t.Fatalf("start facade: %v", err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := facade.Start(context.Background()); err != nil {
+		t.Fatalf("start facade: %v", err)
+	}
 
 	seen := make(map[string]bool, 4)
 	deadline := time.After(2 * time.Second)
@@ -71,7 +81,9 @@ func TestWorkerFacadeStartsAndStopsAllFourWorkers(t *testing.T) {
 	}
 	stopCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if err := facade.Stop(stopCtx); err != nil { t.Fatalf("stop facade: %v", err) }
+	if err := facade.Stop(stopCtx); err != nil {
+		t.Fatalf("stop facade: %v", err)
+	}
 	if err := facade.Start(context.Background()); err == nil {
 		t.Fatal("worker facade must not restart after stop")
 	}
