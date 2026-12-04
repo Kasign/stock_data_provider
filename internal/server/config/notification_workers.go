@@ -35,6 +35,7 @@ type NotificationWorkers struct {
 	UnknownReconciliationBatchSize int
 
 	ChannelConfigPageSize   int
+	MaxChannelConfigVersions int
 	TemplateVersionPageSize int
 	MaxTemplateVersions     int
 	TemplateMaxBytes        int
@@ -55,7 +56,8 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		DeliveryRetryPerAttemptTimeout: 30 * time.Second,
 		DeliveryRetryBaseDelay: 5 * time.Second, DeliveryRetryMaxDelay: 15 * time.Minute,
 		LeaseRecoveryBatchSize: 50, UnknownReconciliationBatchSize: 50,
-		ChannelConfigPageSize: 100, TemplateVersionPageSize: 100, MaxTemplateVersions: 10000,
+		ChannelConfigPageSize: 100, MaxChannelConfigVersions: 10000,
+		TemplateVersionPageSize: 100, MaxTemplateVersions: 10000,
 		TemplateMaxBytes: 64 << 10, TemplateMaxOutputBytes: 64 << 10, TemplateMaxPayloadDepth: 64,
 	}
 	var err error
@@ -101,6 +103,7 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		{"NOTIFICATION_LEASE_RECOVERY_BATCH_SIZE", &cfg.LeaseRecoveryBatchSize},
 		{"NOTIFICATION_UNKNOWN_RECONCILIATION_BATCH_SIZE", &cfg.UnknownReconciliationBatchSize},
 		{"NOTIFICATION_CHANNEL_CONFIG_PAGE_SIZE", &cfg.ChannelConfigPageSize},
+		{"NOTIFICATION_MAX_CHANNEL_CONFIG_VERSIONS", &cfg.MaxChannelConfigVersions},
 		{"NOTIFICATION_TEMPLATE_VERSION_PAGE_SIZE", &cfg.TemplateVersionPageSize},
 		{"NOTIFICATION_MAX_TEMPLATE_VERSIONS", &cfg.MaxTemplateVersions},
 		{"NOTIFICATION_TEMPLATE_MAX_BYTES", &cfg.TemplateMaxBytes},
@@ -110,7 +113,7 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 	defaultInts := []int{
 		cfg.FanoutPageSize, cfg.FanoutMaxAttempts, cfg.DeliveryMaxAttempts,
 		cfg.LeaseRecoveryBatchSize, cfg.UnknownReconciliationBatchSize,
-		cfg.ChannelConfigPageSize, cfg.TemplateVersionPageSize, cfg.MaxTemplateVersions,
+		cfg.ChannelConfigPageSize, cfg.MaxChannelConfigVersions, cfg.TemplateVersionPageSize, cfg.MaxTemplateVersions,
 		cfg.TemplateMaxBytes, cfg.TemplateMaxOutputBytes, cfg.TemplateMaxPayloadDepth,
 	}
 	for i, item := range integers {
@@ -138,6 +141,7 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
+		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
 		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
 		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 ||
 		cfg.TemplateMaxBytes < 1 || cfg.TemplateMaxBytes > 1<<20 ||
