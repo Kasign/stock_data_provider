@@ -102,16 +102,15 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 		// Data policy Handler 内部维护各数据类的精确路由；Root 只挂载该模块化路由域，
 		// 避免新增事实策略时还要在组合根重复登记每条业务路径。
 		mux.Handle("/api/v1/owner/data/", dataPolicyHandler)
-		if ownerSession.notificationAdmin == nil {
-			return nil, errors.New("Owner Session is enabled but Notification configuration administration is not assembled")
+		if ownerSession.notificationAdmin != nil {
+			notificationAdminHandler, notificationAdminErr := newNotificationAdminHTTPHandler(
+				ownerSession.authenticator, ownerSession.cookie.Name, ownerSession.notificationAdmin,
+			)
+			if notificationAdminErr != nil {
+				return nil, notificationAdminErr
+			}
+			mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
 		}
-		notificationAdminHandler, notificationAdminErr := newNotificationAdminHTTPHandler(
-			ownerSession.authenticator, ownerSession.cookie.Name, ownerSession.notificationAdmin,
-		)
-		if notificationAdminErr != nil {
-			return nil, notificationAdminErr
-		}
-		mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
 		mux.Handle("/api/v1/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {
 			researchflowHandler, handlerErr := newResearchflowHTTPHandler(ownerSession)
