@@ -5,7 +5,7 @@
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
 - 本轮代码整改基线：`1b4900a4edbd76629d791444f21c51f378fed07c`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`c88ebaf64a23b7a4a394ec447a2e58cd1d2c8731`（本次复核基线；后续文档提交不改变代码事实）。
+- 当前代码复核基线：`e2f0fef0f45ff74151badb7d6eb0a35b8ee469c3`（本次复核基线；后续文档提交不改变代码事实）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
@@ -24,7 +24,8 @@
 - Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
 - 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
 - Notification 剩余事项是目标部署环境配置与 L3 真实投递验收：配置 `NOTIFICATION_WECOM_PRIMARY`、创建 ChannelConfig/Subscription、产生真实业务事件、核对 Delivery/Attempt，并验证重启恢复及 Unknown 语义。WeCom 群机器人不支持可靠送达查询/幂等，不能伪造送达确认。
-- AUDIT-002 模块公开契约消费者矩阵阶段完成：Researchflow、News、Quant、Data、Notification、Research Bootstrap 的核心导出符号组及已知生产/测试消费者已记录；仓库级 Go AST/符号引用和仓库外消费者仍待补证。下一项进入 AUDIT-006 Server 生产依赖边界复核。
+- AUDIT-002 模块公开契约消费者矩阵阶段完成：Researchflow、News、Quant、Data、Notification、Research Bootstrap 的核心导出符号组及已知生产/测试消费者已记录；仓库级 Go AST/符号引用和仓库外消费者仍待补证。
+- AUDIT-006 Server 生产依赖边界已在 2241bf 基线通过：998 处跨模块 import、违规 0；15 个高风险 Server 集成测试内部依赖已分类为 fixture/Stage/Relay 验证。当前 e2f0 修复脚本执行权限后等待门禁重跑。
 - P1-0 全模块职责与契约解耦治理继续作为代码主线；先按模块 Owner 补足消费者证据，再对有证据的越界/冗余接口做成组整改，最后集中验证。
 - Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Stage 调用、完整报告 Projector、目标部署和 WebUI E2E 仍未闭环。`d9600fe` 的历史 PASS 不得转记为当前 SHA 的验证结果。
 
