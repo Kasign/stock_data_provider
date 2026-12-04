@@ -227,11 +227,11 @@ func Run(ctx context.Context) (runErr error) {
 			return fmt.Errorf("注册 Research→Notification Outbox Relay 生命周期失败: %w", err)
 		}
 		wecomDoer, bindErr := storageResources.BindHTTPDestination(platformhttpclient.DestinationPolicy{
-			Dependency: "notification.wecom",
-			AllowedHosts: []string{"qyapi.weixin.qq.com"},
-			AllowedPorts: []uint16{443},
+			Dependency:     "notification.wecom",
+			AllowedHosts:   []string{"qyapi.weixin.qq.com"},
+			AllowedPorts:   []uint16{443},
 			AllowRedirects: false,
-			Idempotent: false,
+			Idempotent:     false,
 		})
 		if bindErr != nil {
 			return fmt.Errorf("绑定 Notification WeCom HTTP 出口策略失败: %w", bindErr)
@@ -240,12 +240,12 @@ func Run(ctx context.Context) (runErr error) {
 		notificationWorkers, workerErr := notificationbootstrap.NewWorkerRuntime(
 			notificationStartupCtx,
 			notificationbootstrap.WorkerRuntimeDependencies{
-				DB: storageResources.DB,
+				DB:             storageResources.DB,
 				PayloadSchemas: notificationPayloadSchemas(),
-				Clock: platformtime.SystemClock{},
-				Secrets: newNotificationEnvSecretResolver(env),
-				WeComDoer: wecomDoer,
-				Logger: slog.Default(),
+				Clock:          platformtime.SystemClock{},
+				Secrets:        newNotificationEnvSecretResolver(env),
+				WeComDoer:      wecomDoer,
+				Logger:         slog.Default(),
 			},
 			notificationbootstrap.WorkerRuntimeConfig{
 				WorkerID: processConfig.NotificationWorkers.WorkerID,
