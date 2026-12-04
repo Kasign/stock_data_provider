@@ -15,26 +15,26 @@ var ErrWorkerFacadeConfiguration = errors.New("notification: worker facade confi
 
 // WorkerOperations 是 Notification 内部用例的窄适配面；Server 只持有 WorkerFacade 生命周期。
 type WorkerOperations struct {
-	Fanout func(context.Context, string) error
-	Delivery func(context.Context, string) error
-	LeaseRecovery func(context.Context, time.Time, int) error
+	Fanout                func(context.Context, string) error
+	Delivery              func(context.Context, string) error
+	LeaseRecovery         func(context.Context, time.Time, int) error
 	UnknownReconciliation func(context.Context, string, time.Time, int) (UnknownPageResult, error)
 }
 
 // UnknownPageResult 将分页游标留在 Notification Worker 内部，不暴露 Delivery/Attempt 数据。
 type UnknownPageResult struct {
-	NextCursor string
+	NextCursor   string
 	PageComplete bool
 }
 
 // WorkerFacadeConfig 定义四类 Notification Worker 的调度参数。
 type WorkerFacadeConfig struct {
-	WorkerID string
-	FanoutInterval time.Duration
-	DeliveryInterval time.Duration
-	LeaseRecoveryInterval time.Duration
-	UnknownReconciliationInterval time.Duration
-	LeaseRecoveryBatchSize int
+	WorkerID                       string
+	FanoutInterval                 time.Duration
+	DeliveryInterval               time.Duration
+	LeaseRecoveryInterval          time.Duration
+	UnknownReconciliationInterval  time.Duration
+	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 }
 
@@ -47,14 +47,14 @@ type WorkerFacade interface {
 
 type workerFacade struct {
 	operations WorkerOperations
-	config WorkerFacadeConfig
-	clock Clock
-	logger *slog.Logger
+	config     WorkerFacadeConfig
+	clock      Clock
+	logger     *slog.Logger
 
-	mu sync.Mutex
+	mu      sync.Mutex
 	started bool
-	cancel context.CancelFunc
-	done chan struct{}
+	cancel  context.CancelFunc
+	done    chan struct{}
 }
 
 func NewWorkerFacade(
@@ -118,7 +118,9 @@ func (w *workerFacade) Start(ctx context.Context) error {
 		defer workers.Done()
 		w.runPeriodic(runCtx, "lease_recovery", w.config.LeaseRecoveryInterval, func(ctx context.Context) error {
 			now, err := w.now()
-			if err != nil { return err }
+			if err != nil {
+				return err
+			}
 			return w.operations.LeaseRecovery(ctx, now, w.config.LeaseRecoveryBatchSize)
 		})
 	}()
