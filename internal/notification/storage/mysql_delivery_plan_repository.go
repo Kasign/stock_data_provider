@@ -58,7 +58,7 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 		if loadErr != nil { return domain.DeliveryPlan{}, false, loadErr }
 		if !found { return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: delivery plan unique constraint conflict: %w", err) }
 		if replayErr := domain.ValidateDeliveryPlanReplay(existing, plan); replayErr != nil { return domain.DeliveryPlan{}, false, replayErr }
-		if verifyErr := r.verifyMaterializedDelivery(ctx, existing, initialization.MaxAttempts); verifyErr != nil { return domain.DeliveryPlan{}, false, verifyErr }
+		if verifyErr := r.verifyMaterializedDelivery(ctx, existing); verifyErr != nil { return domain.DeliveryPlan{}, false, verifyErr }
 		return existing, true, nil
 	}
 
@@ -94,7 +94,7 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 	return plan, false, nil
 }
 
-func (r *MySQLDeliveryPlanRepository) verifyMaterializedDelivery(ctx context.Context, plan domain.DeliveryPlan, maxAttempts int) error {
+func (r *MySQLDeliveryPlanRepository) verifyMaterializedDelivery(ctx context.Context, plan domain.DeliveryPlan) error {
 	delivery, err := scanDelivery(r.db.QueryRowContext(ctx, deliverySelect+" WHERE delivery_id = ?", plan.DeliveryID))
 	if errors.Is(err, sql.ErrNoRows) { return errors.New("notification storage: persisted plan has no materialized delivery") }
 	if err != nil { return fmt.Errorf("notification storage: load materialized delivery: %w", err) }
@@ -103,8 +103,7 @@ func (r *MySQLDeliveryPlanRepository) verifyMaterializedDelivery(ctx context.Con
 		delivery.SubscriptionVersion != plan.SubscriptionVersion || delivery.ChannelRef != plan.ChannelRef ||
 		delivery.ChannelConfigVersion != plan.ChannelConfigVersion || delivery.TemplateID != plan.TemplateID ||
 		delivery.TemplateVersion != plan.TemplateVersion || delivery.PayloadFingerprint != plan.PayloadFingerprint ||
-		delivery.PlanFingerprint != plan.PlanFingerprint || delivery.DeliveryIdempotencyKey != plan.DeliveryIdempotencyKey ||
-		delivery.MaxAttempts != maxAttempts {
+		delivery.PlanFingerprint != plan.PlanFingerprint || delivery.DeliveryIdempotencyKey != plan.DeliveryIdempotencyKey {
 		return errors.New("notification storage: materialized delivery does not match immutable plan or initialization policy")
 	}
 	return nil
