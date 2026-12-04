@@ -286,8 +286,9 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.LeaseRecoveryInterval < time.Second || cfg.UnknownReconciliationInterval < time.Second ||
 		cfg.FanoutPageSize < 1 || cfg.FanoutPageSize > 200 ||
 		cfg.FanoutLeaseDuration < time.Second || cfg.FanoutLeaseDuration > 10*time.Minute ||
-		cfg.FanoutMaxAttempts < 1 || cfg.FanoutMaxAttempts > 100 || cfg.FanoutBaseDelay < time.Microsecond ||
-		cfg.FanoutMaxDelay < cfg.FanoutBaseDelay ||
+		cfg.FanoutMaxAttempts < 1 || cfg.FanoutMaxAttempts > 100 ||
+		cfg.FanoutBaseDelay < time.Millisecond || cfg.FanoutBaseDelay > 24*time.Hour ||
+		cfg.FanoutMaxDelay < cfg.FanoutBaseDelay || cfg.FanoutMaxDelay > 24*time.Hour ||
 		cfg.DeliveryLeaseDuration < time.Second || cfg.DeliveryLeaseDuration > 10*time.Minute ||
 		cfg.DeliveryMaxAttempts < 1 || cfg.DeliveryMaxAttempts > 100 ||
 		cfg.DeliveryDeadlineAfter < time.Second || cfg.DeliveryDeadlineAfter > 30*24*time.Hour ||
@@ -302,7 +303,10 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
 		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
 		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
-		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 {
+		cfg.MaxTemplateVersions < 1 || cfg.MaxTemplateVersions > 10000 ||
+		cfg.TemplateMaxBytes < 1 || cfg.TemplateMaxBytes > 1<<20 ||
+		cfg.TemplateMaxOutputBytes < 1 || cfg.TemplateMaxOutputBytes > 1<<20 ||
+		cfg.TemplateMaxPayloadDepth < 1 || cfg.TemplateMaxPayloadDepth > 128 {
 		return errors.New("notification bootstrap: worker runtime configuration is invalid")
 	}
 	retryPolicy := application.RetryPolicy{
