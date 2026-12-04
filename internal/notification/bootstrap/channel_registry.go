@@ -28,7 +28,7 @@ type SecretResolver interface {
 
 // NewChannelRegistry 按持久化的每个配置版本注册受控渠道 Adapter。
 // 当前只支持 WeCom 群机器人；启用但不支持的渠道类型会使启动失败，不会静默降级。
-func NewChannelRegistry(
+func newChannelRegistry(
 	ctx context.Context,
 	pager ChannelConfigPager,
 	secrets SecretResolver,
