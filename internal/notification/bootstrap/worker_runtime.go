@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
+	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/storage"
-	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	"example.com/stock-analysis-flow/internal/notification/template"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
@@ -53,9 +53,9 @@ type WorkerRuntimeConfig struct {
 	FanoutBaseDelay     time.Duration
 	FanoutMaxDelay      time.Duration
 
-	DeliveryLeaseDuration time.Duration
-	DeliveryMaxAttempts   int
-	DeliveryDeadlineAfter time.Duration
+	DeliveryLeaseDuration          time.Duration
+	DeliveryMaxAttempts            int
+	DeliveryDeadlineAfter          time.Duration
 	DeliveryRetryMaxElapsed        time.Duration
 	DeliveryRetryPerAttemptTimeout time.Duration
 	DeliveryRetryBaseDelay         time.Duration
@@ -64,13 +64,13 @@ type WorkerRuntimeConfig struct {
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 
-	ChannelConfigPageSize   int
+	ChannelConfigPageSize    int
 	MaxChannelConfigVersions int
-	TemplateVersionPageSize int
-	MaxTemplateVersions     int
-	TemplateMaxBytes        int
-	TemplateMaxOutputBytes  int
-	TemplateMaxPayloadDepth int
+	TemplateVersionPageSize  int
+	MaxTemplateVersions      int
+	TemplateMaxBytes         int
+	TemplateMaxOutputBytes   int
+	TemplateMaxPayloadDepth  int
 }
 
 type eventTypeSet map[string]struct{}
@@ -125,8 +125,8 @@ func NewWorkerRuntime(
 
 	templateLimits := template.Limits{
 		MaxTemplateBytes: cfg.TemplateMaxBytes,
-		MaxOutputBytes: cfg.TemplateMaxOutputBytes,
-		MaxPayloadDepth: cfg.TemplateMaxPayloadDepth,
+		MaxOutputBytes:   cfg.TemplateMaxOutputBytes,
+		MaxPayloadDepth:  cfg.TemplateMaxPayloadDepth,
 	}
 	templateRepository, err := storage.NewMySQLTemplateRepository(deps.DB, templateLimits)
 	if err != nil {
@@ -206,7 +206,7 @@ func NewWorkerRuntime(
 	retryPolicy := application.RetryPolicy{
 		MaxAttempts: cfg.DeliveryMaxAttempts, MaxElapsed: cfg.DeliveryRetryMaxElapsed,
 		PerAttemptTimeout: cfg.DeliveryRetryPerAttemptTimeout,
-		BaseDelay: cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
+		BaseDelay:         cfg.DeliveryRetryBaseDelay, MaxDelay: cfg.DeliveryRetryMaxDelay,
 	}
 	completion, err := application.NewDeliveryCompletionService(deliveries, attempts, retryPolicy)
 	if err != nil {
@@ -222,8 +222,8 @@ func NewWorkerRuntime(
 		deliveries, inbox, execution, deps.Clock,
 		application.DeliveryWorkerConfig{
 			LeaseDuration: cfg.DeliveryLeaseDuration,
-			NewID:      func() (string, error) { return newNotificationOpaqueID("attempt") },
-			RandomUnit: func() (float64, error) { return mathrand.Float64(), nil },
+			NewID:         func() (string, error) { return newNotificationOpaqueID("attempt") },
+			RandomUnit:    func() (float64, error) { return mathrand.Float64(), nil },
 		},
 	)
 	if err != nil {
