@@ -87,6 +87,49 @@ func (p *Persistence) RunReader() RunReader {
 	return p.runs
 }
 
+// RunStageReader returns a consumer-specific projection for trusted association
+// checks. The full CreateRunResult remains private to Researchflow Bootstrap.
+func (p *Persistence) RunStageReader() RunStageReader {
+	if p == nil || p.runs == nil {
+		return nil
+	}
+	return runStageReader{reader: p.runs}
+}
+
+type runStageReader struct {
+	reader application.RunReader
+}
+
+func (reader runStageReader) GetRunStages(ctx context.Context, runRef string) (RunStageSet, error) {
+	if reader.reader == nil || ctx == nil || runRef == "" {
+		return RunStageSet{}, errors.New("Researchflow Run Stage reader is unavailable")
+	}
+	result, err := reader.reader.GetRun(ctx, runRef)
+	if err != nil {
+		return RunStageSet{}, err
+	}
+	if result.Run.RunRef != runRef {
+		return RunStageSet{}, ErrStageOutputIntegrity
+	}
+	stages := make([]RunStageSnapshot, 0, len(result.Stages))
+	for _, stage := range result.Stages {
+		stages = append(stages, RunStageSnapshot{
+			RunRef: stage.RunRef, StageRef: stage.StageRef, StageCode: stage.StageCode,
+			Status: stage.Status, OutputRef: cloneStageAssociationRef(stage.OutputRef),
+			QualitySummaryRef: cloneStageAssociationRef(stage.QualitySummaryRef),
+		})
+	}
+	return RunStageSet{RunRef: result.Run.RunRef, Stages: stages}, nil
+}
+
+func cloneStageAssociationRef(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
+
 // PublishWorkflowSet persists the preflighted Researchflow-owned templates.
 // The concrete WorkflowTemplate and template registry remain private to Bootstrap.
 func (p *Persistence) PublishWorkflowSet(ctx context.Context, set *ModuleWorkflowSet) error {
