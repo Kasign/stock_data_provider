@@ -10,8 +10,8 @@ func TestMigrationsDefineCompleteNotificationBaseline(t *testing.T) {
 		t.Fatalf("MigrationNamespace = %q", MigrationNamespace)
 	}
 	migrations := Migrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 11 {
-		t.Fatalf("migration baseline = %#v, want one V1 with ten tables and one seed", migrations)
+	if len(migrations) != 2 || migrations[0].Version != 1 || migrations[1].Version != 2 || len(migrations[0].Statements) != 11 {
+		t.Fatalf("migrations = %#v, want V1 baseline and V2 scan index", migrations)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	schema = strings.Join(strings.Fields(schema), " ")
@@ -41,6 +41,10 @@ func TestMigrationsDefineCompleteNotificationBaseline(t *testing.T) {
 		t.Fatal("redundant channel config index must not be recreated")
 	}
 	if strings.Contains(strings.ToUpper(schema), "ALTER TABLE") {
-		t.Fatal("fresh baseline must not contain incremental ALTER statements")
+		t.Fatal("V1 fresh baseline must not contain incremental ALTER statements")
+	}
+	v2 := strings.Join(strings.Fields(strings.Join(migrations[1].Statements, "\\n")), " ")
+	if !strings.Contains(v2, "ALTER TABLE notification_deliveries ADD KEY idx_notification_deliveries_unknown_scan (status, delivery_id)") {
+		t.Fatalf("V2 must add the bounded Unknown scan index, got %q", v2)
 	}
 }
