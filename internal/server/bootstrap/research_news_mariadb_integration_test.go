@@ -26,7 +26,6 @@ import (
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
-	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
@@ -228,7 +227,7 @@ type newsResearchFixture struct {
 	db          *sql.DB
 	repo        *newsstorage.MySQLRepository
 	query       newscontract.ResearchEvidenceQuery
-	importer    *researchnews.Importer
+	importer    researchbootstrap.EvidenceImporter
 	binding     newsdomain.NewsAuthorizationBinding
 	observation newsdomain.Observation
 	version     newsdomain.NewsItemVersion
@@ -329,7 +328,7 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Service 失败: %v", err)
 	}
-	importer, err := researchnews.NewImporter(query, researchService)
+	importer, err := researchbootstrap.NewEvidenceImporter(query, researchService)
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Importer 失败: %v", err)
 	}
@@ -590,7 +589,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if record.NewsID != "" || record.ContentExcerpt != nil {
 				t.Fatalf("strict PIT rejection leaked Evidence DTO: %+v", record)
 			}
-			_, err = f.importer.ImportEvidence(ctx, researchnews.ImportRequest{
+			_, err = f.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
 				CallerRef: newsResearchCallerRef, PurposeCode: "research_analysis",
 				RequestedContentLevel: "snippet", SystemAsOf: f.systemAsOf,
 				NewsID: newsResearchNewsID, VersionID: f.version.ID,
