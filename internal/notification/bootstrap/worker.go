@@ -50,7 +50,7 @@ type workerFacade struct {
 	done    chan struct{}
 }
 
-func newworkerFacade(
+func newWorkerFacade(
 	operations workerOperations,
 	config workerFacadeConfig,
 	clock Clock,
@@ -193,11 +193,16 @@ func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
 		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error_type", fmt.Sprintf("%T", err))
 		return
 	}
+	previousCursor := *cursor
 	result, runErr := w.operations.UnknownReconciliation(
-		ctx, *cursor, now, w.config.UnknownReconciliationBatchSize,
+		ctx, previousCursor, now, w.config.UnknownReconciliationBatchSize,
 	)
 	if result.NextCursor != "" {
-		*cursor = result.NextCursor
+		if result.NextCursor <= previousCursor {
+			runErr = errors.Join(runErr, errors.New("notification: unknown reconciliation cursor did not advance in ASCII binary order"))
+		} else {
+			*cursor = result.NextCursor
+		}
 	}
 	if result.PageComplete {
 		*cursor = ""
