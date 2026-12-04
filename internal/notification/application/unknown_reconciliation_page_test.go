@@ -34,7 +34,7 @@ func TestUnknownDeliveryReconciliationPageIsBoundedAndAdvancesCursor(t *testing.
 	}
 	if scanner.limit != 20 || scanner.after != "" || report.Scanned != 1 ||
 		report.Reconciled != 1 || report.Failed != 0 ||
-		report.NextCursor != deliveryID || !report.PageComplete ||
+		report.NextCursor != "" || !report.PageComplete ||
 		calls != 1 || repository.calls != 1 {
 		t.Fatalf("unexpected bounded page result: report=%+v scan=%+v entropy=%d writes=%d",
 			report, scanner, calls, repository.calls)
@@ -60,5 +60,20 @@ func TestUnknownDeliveryReconciliationPageRejectsScannerOverLimit(t *testing.T) 
 		func() (float64, error) { return 0.5, nil },
 	); err == nil {
 		t.Fatal("scanner must not exceed the requested limit")
+	}
+}
+
+func TestUnknownDeliveryReconciliationEmptyTailPageClearsCursor(t *testing.T) {
+	service, _, _, now := unknownReconciliationServiceFixture(t, "accepted", true)
+	scanner := &unknownDeliveryScannerFake{}
+	report, err := service.ReconcilePage(
+		context.Background(), scanner, "delivery-last", now, 20,
+		func() (float64, error) { return 0.5, nil },
+	)
+	if err != nil {
+		t.Fatalf("reconcile empty tail page: %v", err)
+	}
+	if !report.PageComplete || report.Scanned != 0 || report.NextCursor != "" {
+		t.Fatalf("empty completion page must clear continuation cursor: %+v", report)
 	}
 }
