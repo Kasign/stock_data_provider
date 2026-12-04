@@ -115,7 +115,7 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 	}
 	var input notificationChannelPublishRequest
 	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" ||
-		input.ExpectedCurrentVersion < 0 {
+		input.ExpectedCurrentVersion == nil || *input.ExpectedCurrentVersion < 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_channel_config",
 			Message: "Notification channel configuration request is invalid",
@@ -130,7 +130,7 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 		})
 		return
 	}
-	if input.Configuration.ConfigVersion != 0 && input.Configuration.ConfigVersion != input.ExpectedCurrentVersion+1 {
+	if input.Configuration.ConfigVersion != 0 && input.Configuration.ConfigVersion != *input.ExpectedCurrentVersion+1 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_channel_version",
 			Message: "configuration version is assigned from expected_current_version",
@@ -139,7 +139,7 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 	}
 	input.Configuration.ChannelRef = channelRef
 	published, digest, duplicate, err := h.admin.PublishChannelConfig(
-		authenticated.Context(), input.ExpectedCurrentVersion, input.Configuration,
+		authenticated.Context(), *input.ExpectedCurrentVersion, input.Configuration,
 	)
 	if err != nil {
 		h.writeError(w, r, err)
@@ -158,7 +158,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 		return
 	}
 	var input notificationSubscriptionWriteRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion != 0 {
+	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion != 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription",
 			Message: "Notification subscription request is invalid",
@@ -222,7 +222,7 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		return
 	}
 	var input notificationSubscriptionWriteRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion < 1 {
+	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion < 1 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription_version",
 			Message: "Notification subscription version request is invalid",
@@ -230,6 +230,10 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		return
 	}
 	current, found, err := h.admin.GetSubscription(authenticated.Context(), r.PathValue("subscription_id"))
+	if input.SubscriptionID != "" && input.SubscriptionID != r.PathValue("subscription_id") {
+		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "server.notification_subscription_identity_mismatch", Message: "subscription_id in path and body must match"})
+		return
+	}
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -251,12 +255,12 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		effectiveAt = input.EffectiveAt.Truncate(time.Microsecond)
 	}
 	next := domain.Subscription{
-		SubscriptionID: current.SubscriptionID, OwnerRef: current.OwnerRef, Version: input.ExpectedVersion + 1,
+		SubscriptionID: current.SubscriptionID, OwnerRef: current.OwnerRef, Version: *input.ExpectedVersion + 1,
 		Status: input.Status, EventType: input.EventType, FilterSchemaVersion: input.FilterSchemaVersion,
 		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
 		TemplateID: input.TemplateID, CreatedAt: current.CreatedAt, UpdatedAt: now, EffectiveAt: effectiveAt,
 	}
-	if err := h.admin.AppendSubscriptionVersion(authenticated.Context(), input.ExpectedVersion, next); err != nil {
+	if err := h.admin.AppendSubscriptionVersion(authenticated.Context(), *input.ExpectedVersion, next); err != nil {
 		h.writeError(w, r, err)
 		return
 	}
