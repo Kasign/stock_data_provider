@@ -78,7 +78,7 @@ func TestSubscriptionRepositoryFailureDoesNotPartiallyCreateOrAppend(t *testing.
 func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 	repository := newMemoryDeliveryPlans()
 	repository.failNextCreate = true
-	writer, err := NewDeliveryPlanWriter(repository)
+	writer, err := NewDeliveryPlanWriter(repository, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 20 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
