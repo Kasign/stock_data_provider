@@ -17,7 +17,7 @@ func (r *MySQLDeliveryRepository) ListUnknownDeliveryIDs(
 	limit int,
 ) ([]string, error) {
 	if r == nil || r.db == nil || ctx == nil || limit < 1 || limit > 1000 ||
-		afterDeliveryID != "" && len(afterDeliveryID) > 128 {
+		afterDeliveryID != "" && len(afterDeliveryID) > 256 {
 		return nil, errors.New("notification storage: invalid unknown delivery scan")
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT delivery_id
@@ -37,7 +37,7 @@ func (r *MySQLDeliveryRepository) ListUnknownDeliveryIDs(
 		if err := rows.Scan(&deliveryID); err != nil {
 			return nil, fmt.Errorf("notification storage: read unknown delivery ID: %w", err)
 		}
-		if deliveryID == "" || deliveryID <= previous || len(deliveryID) > 128 {
+		if deliveryID == "" || deliveryID <= previous || len(deliveryID) > 256 {
 			return nil, errors.New("notification storage: unknown delivery scan returned invalid ID order")
 		}
 		ids = append(ids, deliveryID)
