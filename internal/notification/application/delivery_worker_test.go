@@ -83,7 +83,7 @@ func validDeliveryWorkerClaim(now, expires time.Time) DeliveryClaim {
 			TemplateID: "template-1", TemplateVersion: 1,
 			PayloadFingerprint: event.PayloadFingerprint, PlanFingerprint: strings.Repeat("a", 64),
 			DeliveryIdempotencyKey: "delivery-key-1",
-			Status: domain.DeliverySending, Version: 2, AttemptCount: 0, MaxAttempts: 3,
+			Status:                 domain.DeliverySending, Version: 2, AttemptCount: 0, MaxAttempts: 3,
 			DeadlineAt: now.Add(time.Hour), CreatedAt: now.Add(-time.Minute), UpdatedAt: now,
 		},
 		Lease: DeliveryLease{WorkerID: "worker-1", FencingToken: 1, ExpiresAt: expires},
@@ -206,8 +206,8 @@ func TestNewDeliveryWorkerRejectsMissingDependenciesAndInvalidLease(t *testing.T
 	executor := &deliveryWorkerExecutorStub{}
 	config := DeliveryWorkerConfig{
 		LeaseDuration: time.Minute,
-		NewID: func() (string, error) { return "id", nil },
-		RandomUnit: func() (float64, error) { return 0.5, nil },
+		NewID:         func() (string, error) { return "id", nil },
+		RandomUnit:    func() (float64, error) { return 0.5, nil },
 	}
 	if _, err := NewDeliveryWorker(nil, events, executor, deliveryWorkerClockStub{now}, config); !errors.Is(err, ErrDeliveryWorkerConfiguration) {
 		t.Fatalf("missing claimer must be rejected, got %v", err)
