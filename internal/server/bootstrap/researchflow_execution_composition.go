@@ -29,7 +29,7 @@ type researchflowComposition struct {
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
-	runRepository      researchflowbootstrap.RunReader
+	runRepository      researchflowbootstrap.RunStageReader
 	persistence        *researchflowbootstrap.Persistence
 	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
 	moduleCapabilities []stageport.ModuleCapabilities
@@ -143,7 +143,7 @@ func newResearchflowComposition(
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
-	runRepository := persistence.RunReader()
+	runRepository := persistence.RunStageReader()
 	clock := persistence.DatabaseClock()
 	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
 	stageOutputReader := persistence.StageOutputReader()
