@@ -40,6 +40,7 @@ type WorkerFacadeConfig struct {
 
 // WorkerFacade 是 Notification 对外唯一的投递 Worker 生命周期入口。
 type WorkerFacade interface {
+	Name() string
 	Start(context.Context) error
 	Stop(context.Context) error
 }
@@ -80,6 +81,8 @@ func NewWorkerFacade(
 		done: make(chan struct{}),
 	}, nil
 }
+
+func (w *workerFacade) Name() string { return "notification-workers" }
 
 func (w *workerFacade) Start(ctx context.Context) error {
 	if w == nil || ctx == nil {
