@@ -121,9 +121,12 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 	)
 }
 
-func (r *ChannelRegistry) snapshotForVersion(channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
-	if r == nil {
+func (r *ChannelRegistry) SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
+	if r == nil || ctx == nil {
 		return domain.ChannelConfigSnapshot{}, ErrChannelAdapterUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.ChannelConfigSnapshot{}, err
 	}
 	r.mu.RLock()
 	registration, exists := r.registrations[channelKey{ref: channelRef, version: configVersion}]
