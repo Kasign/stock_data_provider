@@ -21,6 +21,7 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
+	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
@@ -224,6 +225,62 @@ func Run(ctx context.Context) (runErr error) {
 		}
 		if err := lifecycle.Register(relay); err != nil {
 			return fmt.Errorf("注册 Research→Notification Outbox Relay 生命周期失败: %w", err)
+		}
+		wecomDoer, bindErr := storageResources.BindHTTPDestination(platformhttpclient.DestinationPolicy{
+			Dependency: "notification.wecom",
+			AllowedHosts: []string{"qyapi.weixin.qq.com"},
+			AllowedPorts: []uint16{443},
+			AllowRedirects: false,
+			Idempotent: false,
+		})
+		if bindErr != nil {
+			return fmt.Errorf("绑定 Notification WeCom HTTP 出口策略失败: %w", bindErr)
+		}
+		notificationStartupCtx, notificationStartupCancel := context.WithTimeout(ctx, 15*time.Second)
+		notificationWorkers, workerErr := notificationbootstrap.NewWorkerRuntime(
+			notificationStartupCtx,
+			notificationbootstrap.WorkerRuntimeDependencies{
+				DB: storageResources.DB,
+				PayloadSchemas: notificationPayloadSchemas(),
+				Clock: platformtime.SystemClock{},
+				Secrets: newNotificationEnvSecretResolver(env),
+				WeComDoer: wecomDoer,
+				Logger: slog.Default(),
+			},
+			notificationbootstrap.WorkerRuntimeConfig{
+				WorkerID: processConfig.NotificationWorkers.WorkerID,
+				FanoutInterval: processConfig.NotificationWorkers.FanoutInterval,
+				DeliveryInterval: processConfig.NotificationWorkers.DeliveryInterval,
+				LeaseRecoveryInterval: processConfig.NotificationWorkers.LeaseRecoveryInterval,
+				UnknownReconciliationInterval: processConfig.NotificationWorkers.UnknownReconciliationInterval,
+				FanoutPageSize: processConfig.NotificationWorkers.FanoutPageSize,
+				FanoutLeaseDuration: processConfig.NotificationWorkers.FanoutLeaseDuration,
+				FanoutMaxAttempts: int64(processConfig.NotificationWorkers.FanoutMaxAttempts),
+				FanoutBaseDelay: processConfig.NotificationWorkers.FanoutBaseDelay,
+				FanoutMaxDelay: processConfig.NotificationWorkers.FanoutMaxDelay,
+				DeliveryLeaseDuration: processConfig.NotificationWorkers.DeliveryLeaseDuration,
+				DeliveryMaxAttempts: processConfig.NotificationWorkers.DeliveryMaxAttempts,
+				DeliveryDeadlineAfter: processConfig.NotificationWorkers.DeliveryDeadlineAfter,
+				DeliveryRetryMaxElapsed: processConfig.NotificationWorkers.DeliveryRetryMaxElapsed,
+				DeliveryRetryPerAttemptTimeout: processConfig.NotificationWorkers.DeliveryRetryPerAttemptTimeout,
+				DeliveryRetryBaseDelay: processConfig.NotificationWorkers.DeliveryRetryBaseDelay,
+				DeliveryRetryMaxDelay: processConfig.NotificationWorkers.DeliveryRetryMaxDelay,
+				LeaseRecoveryBatchSize: processConfig.NotificationWorkers.LeaseRecoveryBatchSize,
+				UnknownReconciliationBatchSize: processConfig.NotificationWorkers.UnknownReconciliationBatchSize,
+				ChannelConfigPageSize: processConfig.NotificationWorkers.ChannelConfigPageSize,
+				TemplateVersionPageSize: processConfig.NotificationWorkers.TemplateVersionPageSize,
+				MaxTemplateVersions: processConfig.NotificationWorkers.MaxTemplateVersions,
+				TemplateMaxBytes: processConfig.NotificationWorkers.TemplateMaxBytes,
+				TemplateMaxOutputBytes: processConfig.NotificationWorkers.TemplateMaxOutputBytes,
+				TemplateMaxPayloadDepth: processConfig.NotificationWorkers.TemplateMaxPayloadDepth,
+			},
+		)
+		notificationStartupCancel()
+		if workerErr != nil {
+			return fmt.Errorf("创建 Notification Worker 生产组合失败: %w", workerErr)
+		}
+		if err := lifecycle.Register(notificationWorkers); err != nil {
+			return fmt.Errorf("注册 Notification Worker 生命周期失败: %w", err)
 		}
 		if processConfig.ResearchflowCapacity.Configured {
 			if researchflowExecution == nil {
