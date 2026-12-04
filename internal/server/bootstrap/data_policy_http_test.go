@@ -64,6 +64,24 @@ func (fake *dataPolicyHTTPManagerFake) Publish(
 	return fake.current, nil
 }
 
+func (fake *dataPolicyHTTPManagerFake) CurrentFor(
+	ctx context.Context, policyRef string,
+) (marketdataauthorization.CurrentPolicy, error) {
+	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
+		return marketdataauthorization.CurrentPolicy{}, errors.New("unexpected policy ref")
+	}
+	return fake.Current(ctx)
+}
+
+func (fake *dataPolicyHTTPManagerFake) PublishFor(
+	ctx context.Context, policyRef, expected, version string, policy marketdataauthorization.DataAccessPolicy,
+) (marketdataauthorization.CurrentPolicy, error) {
+	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
+		return marketdataauthorization.CurrentPolicy{}, errors.New("unexpected policy ref")
+	}
+	return fake.Publish(ctx, expected, version, policy)
+}
+
 // dataPolicyHTTPRefManagerFake 在旧接口之上实现按数据类读写，
 // 用于验证交易状态事实策略不会复用日线策略。
 type dataPolicyHTTPRefManagerFake struct {
