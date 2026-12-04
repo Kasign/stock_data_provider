@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
+	"example.com/stock-analysis-flow/internal/notification/application"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
@@ -38,7 +39,7 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, duplicate, err := repository.CreateOrGet(ctx, plan)
+	created, duplicate, err := repository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	if err != nil || duplicate || created.DeliveryID != plan.DeliveryID {
 		t.Fatalf("first create: duplicate=%v plan=%+v err=%v", duplicate, created, err)
 	}
@@ -53,7 +54,7 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := repository.CreateOrGet(ctx, conflict); !errors.Is(err, domain.ErrDeliveryPlanConflict) {
+	if _, _, err := repository.CreateOrGet(ctx, conflict, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute}); !errors.Is(err, domain.ErrDeliveryPlanConflict) {
 		t.Fatalf("changed immutable plan must conflict, got %v", err)
 	}
 
@@ -65,7 +66,7 @@ func TestNotificationMariaDBDeliveryPlanRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := repository.CreateOrGet(ctx, idCollision); err == nil || errors.Is(err, domain.ErrDeliveryPlanConflict) {
+	if _, _, err := repository.CreateOrGet(ctx, idCollision, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute}); err == nil || errors.Is(err, domain.ErrDeliveryPlanConflict) {
 		t.Fatalf("delivery_id collision must remain a storage conflict, got %v", err)
 	}
 }
