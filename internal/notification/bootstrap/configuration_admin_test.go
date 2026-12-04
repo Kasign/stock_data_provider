@@ -23,10 +23,10 @@ func TestConfigurationAdminDTOConversionsPreserveValuesAndCopyMutableData(t *tes
 		ChannelRef: "primary", ConfigVersion: 3, ChannelKind: "wecom_group_bot", Enabled: true,
 		SecretRef: "env://NOTIFICATION_WECOM_PRIMARY",
 		Capabilities: domain.ChannelCapabilities{
-			SupportsIdempotency: domain.CapabilityUnknown,
+			SupportsIdempotency:    domain.CapabilityUnknown,
 			SupportsDeliveryLookup: domain.CapabilityUnsupported,
-			SupportsRetryAfter: domain.CapabilityUnknown,
-			MaxPayloadBytes: 4096,
+			SupportsRetryAfter:     domain.CapabilityUnknown,
+			MaxPayloadBytes:        4096,
 		},
 		RetryableErrorCodes: []string{"provider_busy"},
 	}

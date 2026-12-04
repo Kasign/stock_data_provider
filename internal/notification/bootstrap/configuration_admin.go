@@ -48,25 +48,25 @@ const (
 )
 
 type Subscription struct {
-	SubscriptionID     string             `json:"subscription_id"`
-	OwnerRef           string             `json:"owner_ref"`
-	Version            int64              `json:"version"`
-	Status             SubscriptionStatus `json:"status"`
-	EventType          string             `json:"event_type"`
+	SubscriptionID      string             `json:"subscription_id"`
+	OwnerRef            string             `json:"owner_ref"`
+	Version             int64              `json:"version"`
+	Status              SubscriptionStatus `json:"status"`
+	EventType           string             `json:"event_type"`
 	FilterSchemaVersion string             `json:"filter_schema_version"`
-	Filters            json.RawMessage    `json:"filters"`
-	ChannelRef         string             `json:"channel_ref"`
-	TemplateID         string             `json:"template_id"`
-	CreatedAt          time.Time          `json:"created_at"`
-	UpdatedAt          time.Time          `json:"updated_at"`
-	EffectiveAt        time.Time          `json:"effective_at"`
+	Filters             json.RawMessage    `json:"filters"`
+	ChannelRef          string             `json:"channel_ref"`
+	TemplateID          string             `json:"template_id"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
+	EffectiveAt         time.Time          `json:"effective_at"`
 }
 
 var (
 	ErrChannelConfigVersionConflict = application.ErrChannelConfigVersionConflict
 	ErrInvalidChannelConfig         = domain.ErrInvalidChannelConfig
-	ErrInvalidSubscription         = domain.ErrInvalidSubscription
-	ErrSubscriptionVersionConflict = domain.ErrSubscriptionVersionConflict
+	ErrInvalidSubscription          = domain.ErrInvalidSubscription
+	ErrSubscriptionVersionConflict  = domain.ErrSubscriptionVersionConflict
 )
 
 // ConfigurationAdmin is the stable Root Server boundary. Domain entities stay inside Notification.
@@ -118,10 +118,10 @@ func channelConfigSnapshotFromDomain(value domain.ChannelConfigSnapshot) Channel
 		ChannelRef: value.ChannelRef, ConfigVersion: value.ConfigVersion, ChannelKind: value.ChannelKind,
 		Enabled: value.Enabled, SecretRef: value.SecretRef,
 		Capabilities: ChannelCapabilities{
-			SupportsIdempotency: CapabilityState(value.Capabilities.SupportsIdempotency),
+			SupportsIdempotency:    CapabilityState(value.Capabilities.SupportsIdempotency),
 			SupportsDeliveryLookup: CapabilityState(value.Capabilities.SupportsDeliveryLookup),
-			SupportsRetryAfter: CapabilityState(value.Capabilities.SupportsRetryAfter),
-			MaxPayloadBytes: value.Capabilities.MaxPayloadBytes,
+			SupportsRetryAfter:     CapabilityState(value.Capabilities.SupportsRetryAfter),
+			MaxPayloadBytes:        value.Capabilities.MaxPayloadBytes,
 		},
 		RetryableErrorCodes: append([]string(nil), value.RetryableErrorCodes...),
 	}
@@ -132,10 +132,10 @@ func channelConfigSnapshotToDomain(value ChannelConfigSnapshot) domain.ChannelCo
 		ChannelRef: value.ChannelRef, ConfigVersion: value.ConfigVersion, ChannelKind: value.ChannelKind,
 		Enabled: value.Enabled, SecretRef: value.SecretRef,
 		Capabilities: domain.ChannelCapabilities{
-			SupportsIdempotency: domain.CapabilityState(value.Capabilities.SupportsIdempotency),
+			SupportsIdempotency:    domain.CapabilityState(value.Capabilities.SupportsIdempotency),
 			SupportsDeliveryLookup: domain.CapabilityState(value.Capabilities.SupportsDeliveryLookup),
-			SupportsRetryAfter: domain.CapabilityState(value.Capabilities.SupportsRetryAfter),
-			MaxPayloadBytes: value.Capabilities.MaxPayloadBytes,
+			SupportsRetryAfter:     domain.CapabilityState(value.Capabilities.SupportsRetryAfter),
+			MaxPayloadBytes:        value.Capabilities.MaxPayloadBytes,
 		},
 		RetryableErrorCodes: append([]string(nil), value.RetryableErrorCodes...),
 	}

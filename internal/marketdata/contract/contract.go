@@ -98,4 +98,3 @@ func ClassifyDataPolicyError(err error) DataPolicyErrorKind {
 		return DataPolicyErrorNone
 	}
 }
-

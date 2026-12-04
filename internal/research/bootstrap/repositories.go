@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/research/application"
-	"example.com/stock-analysis-flow/internal/research/storage"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
+	"example.com/stock-analysis-flow/internal/research/application"
+	"example.com/stock-analysis-flow/internal/research/storage"
 )
 
 // Repositories groups Research-owned persistence behind public Application ports.
