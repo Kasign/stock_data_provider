@@ -284,7 +284,7 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentChannelOrTemplate(t *testing
 			plan := validFanoutPlan()
 			mutate.apply(&plan)
 			plan.PlanFingerprint, _ = plan.CalculateFingerprint()
-			plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans())
+			plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans(), DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 			dispatcher, err := NewFanoutDispatcher(work, subscriptions, fanoutTestFactory{
 				decisions: map[string]FanoutPlanDecision{"sub-1": {Matched: true, Plan: plan}},
 			}, plans, fanoutTestClock{now}, FanoutDispatcherConfig{
@@ -306,7 +306,7 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentChannelOrTemplate(t *testing
 }
 
 func TestFanoutDispatcherRejectsSubMicrosecondDurations(t *testing.T) {
-	plans, _ := NewDeliveryPlanWriter(&memoryDeliveryPlans{})
+	plans, _ := NewDeliveryPlanWriter(&memoryDeliveryPlans{}, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	config := FanoutDispatcherConfig{
 		PageSize: 1, LeaseDuration: time.Microsecond,
 		Retry: FanoutRetryPolicy{MaxAttempts: 1, BaseDelay: time.Microsecond, MaxDelay: time.Microsecond},
@@ -324,7 +324,7 @@ func TestFanoutDispatcherRejectsSubMicrosecondDurations(t *testing.T) {
 }
 
 func TestFanoutDispatcherRejectsMissingPlanFactoryAndInvalidConfiguration(t *testing.T) {
-	plans, _ := NewDeliveryPlanWriter(&memoryDeliveryPlans{})
+	plans, _ := NewDeliveryPlanWriter(&memoryDeliveryPlans{}, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	_, err := NewFanoutDispatcher(
 		&fanoutTestWorkItems{},
 		fanoutTestSubscriptions{},
