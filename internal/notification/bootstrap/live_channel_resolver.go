@@ -30,7 +30,7 @@ func (r *liveChannelResolver) Resolve(ctx context.Context, channelRef string, co
 	if !errors.Is(err, application.ErrChannelVersionNotFound) {
 		return nil, err
 	}
-	snapshot, _, err := application.LoadChannelConfigSnapshot(ctx, r.repository, channelRef, configVersion)
+	snapshot, err := application.LoadChannelConfigSnapshot(ctx, r.repository, channelRef, configVersion)
 	if err != nil {
 		return nil, err
 	}
