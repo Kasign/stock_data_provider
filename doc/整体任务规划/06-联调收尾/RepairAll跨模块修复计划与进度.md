@@ -3,38 +3,24 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 本轮代码整改基线：`296030825cc96d015b4f59fad9d2d92f6f25d690`；Required Checks、Go Test Suite、Integration CI 以该 SHA 的实际运行结果为准，尚未全部结束。
+- 本轮代码整改基线：`069175c2174208341d674eba8c8630495e0aaa37`；该 SHA 的 Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 尚未执行/确认。
 - 更新日期：2026-12-04
-- 当前代码复核基线：`296030825cc96d015b4f59fad9d2d92f6f25d690`（本次文档更新前的代码基线；后续文档提交不改变该代码基线）。
+- 当前代码复核基线：`069175c2174208341d674eba8c8630495e0aaa37`（本次复核基线；后续文档提交不改变代码事实）。
 - 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
 
 
 ## 当前执行状态（2026-12-04）
 
-- 当前分支：`repair_all`；本轮代码复核基线：`2f88ee381406202db1d8141fd5cc6c527f2fce12`（本次进度文档提交后，HEAD 会继续变化）。
-- 最新提交新增 Notification DeliveryWorker 单次执行链：原子领取一条 Delivery、读取 Inbox 中的不可变事件、验证事件指纹、生成 Attempt/Evidence ID 与重试熵，再调用 DeliveryExecutionService；Worker 本身不持有定时器或 goroutine。格式检查曾因测试文件三处字段对齐失败，已修复。
-- 最新基线 Required Checks 已通过；Go Test Suite 与 Integration CI 正在执行，尚不能报告 Root Test/Race 全部通过。此前专项 MariaDB 集成测试（Notification、News、Research、Researchflow、MarketData）及 Docker Compose 构建均有通过记录。
-- Notification 单 Owner 模型已从当前代码确认移除：RecipientScope/RecipientRef/RecipientTarget/RecipientDirectory/RecipientResolver/AuthorizationPolicyVersions/authorization_policy_versions 等代码搜索均无命中；ChannelRef + ChannelConfigVersion 是渠道身份，不引入 TargetRef。
-- Notification 生产投递仍未闭环：Bootstrap 目前只暴露 Migration/EventReceiver；DeliveryWorker 仍是 Application 单次执行用例，尚未由 Bootstrap 封装并注册到 Server Lifecycle。Fanout、Lease Recovery、Unknown Reconciliation 的周期调度也未接入 Server。
-- 当前进一步确认 Inbox 已实现 DeliveryEventReader，先前“缺少 Inbox EventReader”的阻塞描述过期；Unknown Delivery 仍缺少有界待对账扫描入口。WeCom Adapter 已有实现，但 Server 未按持久化 ChannelConfigSnapshot 注册精确版本 Adapter；ChannelConfig.SecretRef 到 Platform config.Secret 的生产解析入口仍未形成。模板 Registry/Repository 已有，但启动时版本装载与初始模板发布、Subscription/ChannelConfig 正式配置入口仍未形成。
-- 继续顺序：先完成 Notification Bootstrap 不透明 Worker Facade 及最小必要的 Server 生命周期接入；同时补齐 Unknown 扫描和真实配置/Secret/模板来源，不注入 Fake、不硬编码渠道地址。之后再做真实 MariaDB/渠道运行验收。
-
-- 当前分支：`repair_all`；本轮代码复核基线：`d9600febfb950be588ff1bde1062f61b5216f22c`。
-- AUDIT-006：Server 120 个 Go 文件（55 生产、65 测试）已逐文件扫描；生产依赖止于 Contract/Bootstrap/StagePort。严格依赖门禁扫描 968 处跨模块 import，违规 0。此轮继续修正 News/Quant 测试消费者：Server/Researchflow 使用 News Bootstrap Repository 句柄，Quant 快照创建使用 Quant Contract Port；少量 MariaDB 测试仅为 fixture seeding 保留 Storage 适配器，不进入生产组合路径。
-- 唯一主线：全模块职责与契约边界治理，确保模块自包含，Server 只承担组合根职责。
-- 已完成的代码级整改：News Repository 不透明句柄；Data/Quant/Research Application 类型通过模块 Contract/Bootstrap 暴露；Researchflow RunNotFound 错误归属；Research Outbox DTO/Port 收敛；Quant Result Association 由 Quant 拥有；News/Quant StageContract 收窄；Quant Data Snapshot Creator 迁入 Quant Contract。
-- 当前审查状态：AUDIT-003/007 StageContract 目标消费者矩阵定点完成；AUDIT-006 Server 生产依赖边界通过，测试消费者完成 News Bootstrap/Quant Contract 定点迁移；AUDIT-002 Researchflow Bootstrap alias 已完成 Server 直接消费者矩阵复核，完整全仓矩阵仍待补证；News Repository 跨仓消费者矩阵仍待最终核验；ARCH-004 代码职责复审及真实 MariaDB/Redis `quant.research` L3 Run/PIT、Quant Result 授权读取验收已通过。
-- 验证状态：最新代码基线 `d9600fe` 的 Root Go Test/Race/Vet、Required Checks、Go Test Suite、Integration CI 全部通过；Integration CI 中 `TestQuantResearchMariaDBRedisL3` 明确取得 PASS。自动化验收不等同于真实部署环境持续运行验收。
-- **Notification 单 Owner 模型整改**：Subscription 仅选择 ChannelRef；ChannelConfigSnapshot.SecretRef 关联 Platform Secret 承载目的地/凭据。RecipientScope/RecipientRef/RecipientTarget/RecipientDirectory/Resolver、DeliveryPlan/Delivery 接收人字段及授权快照已删除；Fanout 不再做接收人解析。MySQL Repository、Schema、唯一键、Fingerprint 和测试已同步收敛；Notification MariaDB 生命周期集成通过。
-- **Notification Worker 生产装配缺口**：Notification Bootstrap 仍只提供 Migration/EventReceiver，Server 未装配 Fanout/Delivery/Lease Recovery/Unknown Reconciliation Worker 生命周期；WeCom Adapter 生产注册、模板 Renderer/初始模板发布入口仍未接通。下一步应由 Notification Bootstrap 提供不透明 Module/Worker Facade，Server 仅管理生命周期。单 Owner 模型已落地，不再建设接收人目录。
-- **INTEG-001 LLM**：Server 已构造 ResponsesAdapter，但尚未注入 Researchflow Runtime/Stage Executor；没有生产 Stage 实际调用 LLM 的证据。需要先确定具体业务 Stage 的输入输出、超时、成本预算、失败/降级与审计要求；业务策略归 Stage 所属模块，Server 只注入 Provider。
-- 本轮已完成 Notification 单 Owner 模型代码整改及跨模块测试消费者纠偏；修复 Fanout Dispatcher 的 ChannelRef/TemplateID 身份错配放行问题；移除 Server 启动时未被生产 Stage/API 消费的 News→Research 运行装配。最新代码基线全部自动化验证通过。后续继续 AUDIT-002 全仓消费者矩阵与 Notification Worker 生产装配，不将未实现的生产闭环标记为完成。
-
-- **INTEG-002 当前实际缺口**：Notification Worker 生命周期、WeCom Adapter 生产注册、模板 Renderer/初始模板发布路径仍未完成。单 Owner 渠道配置模型已落地，不再新增 TargetRef/RecipientDirectory；下一步实现 Notification Bootstrap 不透明 Worker Facade，Server 只注入 Root 资源并管理生命周期。
-- 最新代码基线自动化验证通过；Notification 外部真实渠道持续运行和 Server Worker 生产装配仍未验收。
-- Notification 外部真实渠道持续运行和 Server Worker 生产装配仍未验收；不得将单 Owner 模型与 Fanout 身份校验修复误报为生产投递闭环。
-
+- 当前分支：`repair_all`；本次代码复核基线：`069175c2174208341d674eba8c8630495e0aaa37`。
+- News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
+- Notification 生产代码链已具备：Bootstrap 的 `NewWorkerRuntime` 在模块内部装配 Fanout、Delivery、Lease Recovery、Unknown Reconciliation；只向 Server 返回不透明 `WorkerLifecycle`。Server 非 API 角色注册 Worker Lifecycle。
+- Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
+- 上述 Notification 代码实现通过当前分支源码核验；不代表本次基线自动化测试通过。当前 SHA 尚未取得 gofmt、Go Test、Vet、Race、Required Checks、Go Test Suite、Integration CI 结果。
+- Notification 剩余事项是目标部署环境配置与 L3 真实投递验收：配置 `NOTIFICATION_WECOM_PRIMARY`、创建 ChannelConfig/Subscription、产生真实业务事件、核对 Delivery/Attempt，并验证重启恢复及 Unknown 语义。WeCom 群机器人不支持可靠送达查询/幂等，不能伪造送达确认。
+- AUDIT-002 仍未完成：Researchflow Bootstrap 导出 API 的全仓消费者矩阵、News Repository 跨仓消费者矩阵，以及 News/Quant/Research/Data/Notification 的完整导出面消费者矩阵。已完成的 Server 定点矩阵不能替代全仓核验。
+- P1-0 全模块职责与契约解耦治理继续作为代码主线；先按模块 Owner 补足消费者证据，再对有证据的越界/冗余接口做成组整改，最后集中验证。
+- Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Stage 调用、完整报告 Projector、目标部署和 WebUI E2E 仍未闭环。`d9600fe` 的历史 PASS 不得转记为当前 SHA 的验证结果。
 
 > 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
 
@@ -54,7 +40,7 @@
 | Research | Context、Evidence、Event、Claim、Scenario 等领域模型和存储能力存在 | Research Context 在真实 Run 中的授权读取、PIT 对齐和下游消费尚未形成完整生产闭环 |
 | Researchflow | Run/Stage/Attempt、Worker、Lease/Fencing、Retry/Cancel、Stage Output 和 API 已接入 | 完整报告型 Workflow 的 Projector/输出契约装配；Research Context 在真实 Run 中的授权消费和生产环境持续运行验收 |
 | LLM | Provider/Capability 配置校验、Secret 注入、固定 DestinationPolicy 和 ResponsesAdapter 已由 Server 装配并保存到 Researchflow Execution Composition | Researchflow 真实 ModelRequest/Generate 调用点、Run 上下文/Deadline/取消传播，以及真实 Gateway/模型能力证据 |
-| Notification | Outbox/Inbox/Relay、单 Owner ChannelRef 模型、Fanout/Delivery/Recovery 核心能力及企业微信 Webhook Adapter 已有 | Server Worker 生命周期、渠道/模板/订阅配置入口和完整生产投递验收 |
+| Notification | Outbox/Inbox/Relay、单 Owner ChannelRef、Bootstrap Worker Facade、Fanout/Delivery/Recovery、WeCom Secret/Adapter、模板装载和 Owner 配置入口已实现 | 本次 SHA 自动化验证、目标部署配置和真实渠道端到端投递验收 |
 | WebUI | 主流程已迁移到 Researchflow Run API；旧 Analysis API 调用已清理 | 完整报告展示、服务端 Run 历史列表和真实 E2E 回归 |
 
 以上是跨模块摘要；模块内部任务状态和证据以对应模块文档为准。表中“已接入”不等于真实生产数据、部署或端到端验收通过。
@@ -85,7 +71,7 @@
 | P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | READY |
 | P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
 | P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
-| P2 | Notification 生产 Worker、渠道 Adapter/模板装配和投递验收 | Notification / Server | BLOCKED |
+| P2 | Notification 目标部署配置与真实渠道投递验收 | Notification / Server / 部署 | PRODUCTION_PENDING |
 | P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | READY |
 | P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
 

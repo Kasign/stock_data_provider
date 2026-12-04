@@ -22,19 +22,19 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
-	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
 
 // 本文件是 News→Research 跨模块 MariaDB 联调验收（交接文档第 3 节第 3 项的 A 组）。
 // 与 research_news_test.go 的空壳 &sql.DB{} 构造测试不同，这里所有依赖都是真实实例：
-// 真实 MariaDB、真实双 namespace Migration、真实 Server 组合根、真实冻结 Golden。
+// 真实 MariaDB、真实双 namespace Migration、News Query、Research Bootstrap Service/Adapter 和冻结 Golden。
 // B 组（Research Evidence 成功持久化）先验证无来源时间证据时严格 PIT fail-closed，
 // 再通过测试专用 verified Evidence/Decision 夹具验证真实 Facade → Importer →
 // research_evidence_records 成功链路。夹具只证明门禁通过后的跨模块行为，不代表
