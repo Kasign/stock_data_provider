@@ -65,7 +65,7 @@ func main() {
 	}
 
 	for _, issue := range apiIssues {
-		fmt.Printf("Bootstrap API 泄漏：%s\n", issue)
+		fmt.Printf("Bootstrap API 未被包外消费：%s\n", issue)
 	}
 	for _, issue := range schemaIssues {
 		fmt.Printf("重复业务 Schema：%s\n", issue)
@@ -95,14 +95,14 @@ func findExportedBootstrapFunctionLeaks(root string) ([]string, error) {
 				continue
 			}
 			issues = append(issues, owner.importPath+"."+name+
-				" 已导出，但没有包外生产消费者")
+				" 已导出，但没有包外消费者（生产或集成测试）")
 		}
 	}
 	sort.Strings(issues)
 	return issues, nil
 }
 
-func parseInternalPackages(root string) ([]*goPackage, error) {
+// parseInternalPackages excludes ordinary unit tests but deliberately includes *_integration_test.go.\n// The export guard proves package-outside use (production or integration), not production-only use.\nfunc parseInternalPackages(root string) ([]*goPackage, error) {
 	internalRoot := filepath.Join(root, "internal")
 	byPackage := make(map[string]*goPackage)
 	err := filepath.WalkDir(internalRoot, func(path string, entry os.DirEntry, walkErr error) error {
