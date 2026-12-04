@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"\n\tquantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
