@@ -6,9 +6,9 @@ import (
 	"fmt"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
+	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/storage"
-	"example.com/stock-analysis-flow/internal/notification/channel/wecom"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
