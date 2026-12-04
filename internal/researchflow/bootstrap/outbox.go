@@ -8,24 +8,21 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
-// OutboxMessage is the stable delivery DTO consumed by the Notification adapter.
-type OutboxMessage struct {
-	Ref                string
-	RunRef             string
-	EventType          string
-	SchemaVersion      string
-	IdempotencyKey     string
-	CorrelationID      string
-	PayloadFingerprint string
-	Payload            string
-	CreatedAt          time.Time
-	AttemptCount       uint32
-	LeaseGeneration    uint64
+// TerminalOutboxEvent is the validated event contract delivered to cross-module consumers.
+type TerminalOutboxEvent struct {
+	Ref            string
+	RunRef         string
+	EventType      string
+	SchemaVersion  string
+	IdempotencyKey string
+	CorrelationID  string
+	Payload        TerminalOutboxPayload
+	CreatedAt      time.Time
 }
 
-// OutboxPublisher receives immutable Researchflow Outbox messages.
+// OutboxPublisher receives only validated terminal-event data, not lease or storage metadata.
 type OutboxPublisher interface {
-	Publish(context.Context, OutboxMessage) error
+	Publish(context.Context, TerminalOutboxEvent) error
 }
 
 // OutboxDispatchConfig configures Researchflow-owned Outbox claiming and retries.
@@ -58,12 +55,21 @@ func (a outboxPublisherAdapter) Publish(ctx context.Context, message application
 	if a.next == nil {
 		return errors.New("Researchflow Outbox Publisher is unavailable")
 	}
-	return a.next.Publish(ctx, OutboxMessage{
+	payload, err := application.ValidateTerminalOutboxMessage(message)
+	if err != nil {
+		return err
+	}
+	return a.next.Publish(ctx, TerminalOutboxEvent{
 		Ref: message.Ref, RunRef: message.RunRef, EventType: message.EventType,
 		SchemaVersion: message.SchemaVersion, IdempotencyKey: message.IdempotencyKey,
-		CorrelationID: message.CorrelationID, PayloadFingerprint: message.PayloadFingerprint,
-		Payload: message.Payload, CreatedAt: message.CreatedAt,
-		AttemptCount: message.AttemptCount, LeaseGeneration: message.LeaseGeneration,
+		CorrelationID: message.CorrelationID,
+		Payload: TerminalOutboxPayload{
+			SourceEventRef: payload.SourceEventRef, RunRef: payload.RunRef, Status: payload.Status,
+			TerminationReason: payload.TerminationReason, SystemAsOf: payload.SystemAsOf,
+			FinishedAt: payload.FinishedAt, ResultSummaryRef: payload.ResultSummaryRef,
+			TemplateRef: payload.TemplateRef, TemplateVersion: payload.TemplateVersion,
+		},
+		CreatedAt: message.CreatedAt,
 	})
 }
 
