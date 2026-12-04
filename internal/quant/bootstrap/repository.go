@@ -37,7 +37,7 @@ func NewAuthorizedResultReader(
 	associations contract.ResultAssociationVerifier,
 	principals contract.PrincipalResolver,
 	now func() time.Time,
-) (*contract.GetResult, error) {
+) (contract.GetResult, error) {
 	if db == nil || repository == nil || associations == nil || principals == nil || now == nil {
 		return nil, application.ErrInvalidGetResultRequest
 	}
