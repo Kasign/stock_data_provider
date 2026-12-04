@@ -16,7 +16,7 @@ func defaultTemplateDefinitions() []template.Definition {
 			TemplateID: "researchflow-run-terminal", Version: 1,
 			EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
 			Format:       template.FormatText,
-			BodyTemplate: "Researchflow run {{.run_ref}} finished with status {{.status}} at {{.finished_at}}.",
+			BodyTemplate: "研究流程运行 {{.run_ref}} 已结束，状态：{{.status}}，完成时间：{{.finished_at}}。",
 			VariableBindings: map[string]string{
 				"run_ref": "/run_ref", "status": "/status", "finished_at": "/finished_at",
 			},
@@ -25,7 +25,7 @@ func defaultTemplateDefinitions() []template.Definition {
 			TemplateID: "research-event-lifecycle", Version: 1,
 			EventType: "research.event.lifecycle_changed", SchemaVersion: "1.0.0",
 			Format:       template.FormatText,
-			BodyTemplate: "Research event {{.research_event_ref}} changed to {{.current_state}} (version {{.event_version}}) at {{.changed_at}}.",
+			BodyTemplate: "研究事件 {{.research_event_ref}} 状态变更为 {{.current_state}}（版本 {{.event_version}}），变更时间：{{.changed_at}}。",
 			VariableBindings: map[string]string{
 				"research_event_ref": "/research_event_ref",
 				"current_state":      "/current_state",
@@ -37,7 +37,7 @@ func defaultTemplateDefinitions() []template.Definition {
 			TemplateID: "quant-risk-decision-changed", Version: 1,
 			EventType: "quant.risk_decision.changed", SchemaVersion: "1.0.0",
 			Format:       template.FormatText,
-			BodyTemplate: "Risk decision {{.decision_id}} changed to {{.current_status}} under rule set {{.rule_set_version}} at {{.evaluated_at}}.",
+			BodyTemplate: "风险决策 {{.decision_id}} 状态变更为 {{.current_status}}，规则集版本：{{.rule_set_version}}，评估时间：{{.evaluated_at}}。",
 			VariableBindings: map[string]string{
 				"decision_id":      "/decision_id",
 				"current_status":   "/current_status",
