@@ -9,7 +9,7 @@ import (
 )
 
 type newsEvidenceRunReader interface {
-	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
+	GetRunStages(context.Context, string) (researchflowbootstrap.RunStageSet, error)
 }
 
 type newsEvidenceRunStageReaderAdapter struct {
@@ -23,11 +23,11 @@ func (adapter newsEvidenceRunStageReaderAdapter) GetRunEvidenceStages(
 	if adapter.runs == nil || ctx == nil || runRef == "" {
 		return nil, newscontract.ErrEvidenceAssociationUnavailable
 	}
-	aggregate, err := adapter.runs.GetRun(ctx, runRef)
+	aggregate, err := adapter.runs.GetRunStages(ctx, runRef)
 	if err != nil {
 		return nil, fmt.Errorf("read Researchflow Run for News evidence association: %w", err)
 	}
-	if aggregate.Run.RunRef != runRef {
+	if aggregate.RunRef != runRef {
 		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
 	stages := make([]newscontract.RunEvidenceStage, 0, len(aggregate.Stages))
