@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
-		"example.com/stock-analysis-flow/internal/quant/registry"
+	"example.com/stock-analysis-flow/internal/quant/registry"
 	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/stage"
 )
