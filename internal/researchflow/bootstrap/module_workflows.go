@@ -8,6 +8,7 @@ import (
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -92,12 +93,14 @@ func BuildModuleWorkflowSet(
 	registries := outputs.all()
 
 	newsDeclaration, hasNews := moduleDeclaration(declarations, "news")
+	newsFeedDeclared := false
 	if hasNews {
 		newsRegistry, ok := outputs.forStage(newsstagecontract.SearchCandidatesStageCode)
 		if !ok {
 			return nil, errors.New("News capabilities have no Search Candidates Output Registry")
 		}
 		hasFeed := hasDeclaredStage(newsDeclaration, newsstagecontract.CollectFeedsStageCode)
+		newsFeedDeclared = hasFeed
 		searchVersion, feedVersion := newsRegistry.Version(), ""
 		if hasFeed {
 			searchVersion, feedVersion = "", newsRegistry.Version()
@@ -228,6 +231,23 @@ func BuildModuleWorkflowSet(
 			}
 			templates = append(templates, researchTemplate)
 			registries = append(registries, combined)
+
+			if newsFeedDeclared {
+				feedRegistry, found := outputs.forStage(newsstagecontract.CollectFeedsStageCode)
+				if !found {
+					return nil, errors.New("News Feed capability has no Output Registry for report.research")
+				}
+				reportTemplate, reportCombined, buildErr := buildReportResearchWorkflowTemplate(
+					feedRegistry,
+					[4]*stageoutput.Registry{sma, factor, trend, risk},
+					policyRegistry, contract,
+				)
+				if buildErr != nil {
+					return nil, fmt.Errorf("preflight report.research workflow template: %w", buildErr)
+				}
+				templates = append(templates, reportTemplate)
+				registries = append(registries, reportCombined)
+			}
 		}
 	}
 

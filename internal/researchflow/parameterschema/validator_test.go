@@ -123,3 +123,81 @@ func TestValidatorPreservesRegistryAvailabilityError(t *testing.T) {
 		t.Fatalf("registry availability error was not preserved: %v", err)
 	}
 }
+
+type mapRegistry map[string]Definition
+
+func (r mapRegistry) Get(_ context.Context, ref string) (Definition, error) {
+	if definition, ok := r[ref]; ok {
+		return definition, nil
+	}
+	return Definition{}, ErrSchemaNotFound
+}
+
+func referencedSchemas() mapRegistry {
+	refPrefix := "https://researchflow.invalid/parameter-schemas/"
+	return mapRegistry{
+		"parent-params-v1": {
+			Ref: "parent-params-v1", Version: "1",
+			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"stages":{"$ref":"` + refPrefix + `child-params-v1"}},"required":["stages"]}`),
+		},
+		"child-params-v1": {
+			Ref: "child-params-v1", Version: "1",
+			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"symbol":{"type":"string","minLength":6}},"required":["symbol"]}`),
+		},
+	}
+}
+
+func TestValidatorResolvesSameRegistrySchemaReferences(t *testing.T) {
+	validator, err := NewValidator(referencedSchemas())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validator.Validate(context.Background(), "parent-params-v1", json.RawMessage(`{"stages":{"symbol":"600000"}}`)); err != nil {
+		t.Fatalf("same-registry reference must resolve: %v", err)
+	}
+	if _, err := validator.Validate(context.Background(), "parent-params-v1", json.RawMessage(`{"stages":{"symbol":"6"}}`)); !errors.Is(err, ErrInvalidParameters) {
+		t.Fatalf("referenced schema constraints must apply, got %v", err)
+	}
+}
+
+func TestValidatorRejectsExternalSchemaReferences(t *testing.T) {
+	registry := mapRegistry{
+		"parent-params-v1": {
+			Ref: "parent-params-v1", Version: "1",
+			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"stages":{"$ref":"https://example.invalid/schema.json"}},"required":["stages"]}`),
+		},
+	}
+	validator, _ := NewValidator(registry)
+	if _, err := validator.Validate(context.Background(), "parent-params-v1", json.RawMessage(`{"stages":{}}`)); !errors.Is(err, ErrInvalidSchema) {
+		t.Fatalf("external schema URL must be rejected, got %v", err)
+	}
+}
+
+func TestValidatorRejectsMissingReferencedSchema(t *testing.T) {
+	registry := referencedSchemas()
+	delete(registry, "child-params-v1")
+	validator, _ := NewValidator(registry)
+	if _, err := validator.Validate(context.Background(), "parent-params-v1", json.RawMessage(`{"stages":{"symbol":"600000"}}`)); !errors.Is(err, ErrInvalidSchema) {
+		t.Fatalf("missing referenced schema must fail closed, got %v", err)
+	}
+}
+
+// Recursive $ref is legal in JSON Schema; the point is that same-registry
+// resolution terminates instead of walking the network or hanging.
+func TestValidatorHandlesRecursiveSchemaReferencesWithoutHanging(t *testing.T) {
+	refPrefix := "https://researchflow.invalid/parameter-schemas/"
+	registry := mapRegistry{
+		"a-params-v1": {
+			Ref: "a-params-v1", Version: "1",
+			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"next":{"$ref":"` + refPrefix + `b-params-v1"}}}`),
+		},
+		"b-params-v1": {
+			Ref: "b-params-v1", Version: "1",
+			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"next":{"$ref":"` + refPrefix + `a-params-v1"}}}`),
+		},
+	}
+	validator, _ := NewValidator(registry)
+	if _, err := validator.Validate(context.Background(), "a-params-v1", json.RawMessage(`{}`)); err != nil {
+		t.Fatalf("recursive schema must compile without hanging: %v", err)
+	}
+}

@@ -190,3 +190,37 @@ func TestModuleResourcePolicyResolverRejectsUndeclaredInventoryAndHonorsContext(
 		t.Fatalf("cancelled context error = %v, want context.Canceled", err)
 	}
 }
+
+func TestBuildModuleResourcePoliciesCreatesCompositeReportPolicy(t *testing.T) {
+	news := capabilityTestModule("news", "news.feed")
+	news.Stages[0].ResourcePolicyRefs = []string{stageport.NewsFeedConfiguredSourcesRef}
+	news.ResourceInventories = []stageport.ResourceInventory{{
+		PolicyRef: stageport.NewsFeedConfiguredSourcesRef, Kind: stageport.ResourceInventorySourceEndpointRefs,
+		Values: []string{"source/endpoint@" + strings.Repeat("a", 64)},
+	}}
+	quant := capabilityTestModule("quant", "quant.sma20")
+	quant.Stages[0].ResourcePolicyRefs = []string{stageport.QuantDailyBarsProvidersRef}
+	quant.ResourceInventories = []stageport.ResourceInventory{{
+		PolicyRef: stageport.QuantDailyBarsProvidersRef, Kind: stageport.ResourceInventoryProviderCodes,
+		Values: []string{"eastmoney"},
+	}}
+	policies, err := BuildModuleResourcePolicies(news, quant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := policies.resolver.Resolve(context.Background(), resourcepolicy.ReportResearchCompositeRef)
+	if err != nil {
+		t.Fatalf("composite report policy must resolve when both inventories exist: %v", err)
+	}
+	if len(snapshot.AllowedProviderCodes) != 1 || len(snapshot.AllowedSourceEndpointRefs) != 1 {
+		t.Fatalf("composite snapshot must carry both inventories: %#v", snapshot)
+	}
+
+	onlyQuant, err := BuildModuleResourcePolicies(quant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := onlyQuant.resolver.Resolve(context.Background(), resourcepolicy.ReportResearchCompositeRef); !errors.Is(err, resourcepolicy.ErrPolicyNotFound) {
+		t.Fatalf("composite policy must be undeclared without the Feed inventory, got %v", err)
+	}
+}

@@ -135,8 +135,8 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.templates) != 7 {
-		t.Fatalf("workflow template count = %d, want 7", len(set.templates))
+	if len(set.templates) != 8 {
+		t.Fatalf("workflow template count = %d, want 8", len(set.templates))
 	}
 	summaries := set.TemplateSummaries()
 	if len(summaries) != len(set.templates) {
@@ -158,7 +158,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		newsSearchWorkflowTemplateRef, newsFeedWorkflowTemplateRef,
 		quantSMA20WorkflowTemplateRef, quantFactorWorkflowTemplateRef,
 		quantTrendWorkflowTemplateRef, quantRiskWorkflowTemplateRef,
-		quantResearchWorkflowTemplateRef,
+		quantResearchWorkflowTemplateRef, reportResearchWorkflowTemplateRef,
 	} {
 		if !refs[ref] {
 			t.Fatalf("module workflow set is missing template %q", ref)

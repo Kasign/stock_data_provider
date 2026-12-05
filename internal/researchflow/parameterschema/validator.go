@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -30,6 +30,21 @@ type Definition struct {
 	Ref      string
 	Version  string
 	Document json.RawMessage
+}
+
+// parameterSchemaURLPrefix is the only URL namespace a schema may reference.
+// References are resolved from the same immutable Registry, never the network.
+const parameterSchemaURLPrefix = "https://researchflow.invalid/parameter-schemas/"
+
+var parameterSchemaRefRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+
+// validParameterSchemaRef accepts registry identifiers and repository-relative
+// schema paths, but rejects URL schemes and path traversal.
+func validParameterSchemaRef(ref string) bool {
+	if !parameterSchemaRefRE.MatchString(ref) {
+		return false
+	}
+	return !strings.Contains(ref, "..") && !strings.Contains(ref, "//")
 }
 
 type Registry interface {
@@ -58,6 +73,9 @@ func NewValidator(registry Registry) (*Validator, error) {
 func (v *Validator) Validate(ctx context.Context, ref string, parameters json.RawMessage) (template.ParameterSchemaSnapshot, error) {
 	if strings.TrimSpace(ref) == "" {
 		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: schema ref is empty", ErrInvalidSchema)
+	}
+	if !validParameterSchemaRef(ref) {
+		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: schema ref %q is not a valid identifier", ErrInvalidSchema, ref)
 	}
 	trimmed := bytes.TrimSpace(parameters)
 	if len(trimmed) == 0 || !json.Valid(trimmed) || trimmed[0] != '{' {
@@ -100,7 +118,7 @@ func (v *Validator) Validate(ctx context.Context, ref string, parameters json.Ra
 		return v.validateInstance(ref, fingerprint, cached, trimmed)
 	}
 
-	schema, err := compileSchema(ref, document)
+	schema, err := compileSchema(ctx, v.registry, ref, document)
 	if err != nil {
 		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: %s: %v", ErrInvalidSchema, ref, err)
 	}
@@ -132,13 +150,34 @@ func (v *Validator) validateInstance(ref, fingerprint string, compiled compiledS
 	return template.ParameterSchemaSnapshot{Ref: ref, Version: compiled.version, Fingerprint: fingerprint}, nil
 }
 
-func compileSchema(ref string, document []byte) (*jsonschema.Schema, error) {
-	schemaURL := "https://researchflow.invalid/parameter-schemas/" + url.PathEscape(ref)
+func compileSchema(ctx context.Context, registry Registry, ref string, document []byte) (*jsonschema.Schema, error) {
+	schemaURL := parameterSchemaURLPrefix + ref
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
 	compiler.AssertFormat = true
+	// Only same-Registry references are allowed. Network or arbitrary external
+	// URLs remain disabled, so a published template cannot pull remote schemas.
 	compiler.LoadURL = func(uri string) (io.ReadCloser, error) {
-		return nil, fmt.Errorf("external schema reference is disabled: %s", uri)
+		if !strings.HasPrefix(uri, parameterSchemaURLPrefix) {
+			return nil, fmt.Errorf("%w: external schema reference is disabled: %s", ErrInvalidSchema, uri)
+		}
+		referenced := strings.TrimPrefix(uri, parameterSchemaURLPrefix)
+		if !validParameterSchemaRef(referenced) {
+			return nil, fmt.Errorf("%w: invalid referenced schema %q", ErrInvalidSchema, referenced)
+		}
+		definition, err := registry.Get(ctx, referenced)
+		if err != nil {
+			return nil, fmt.Errorf("%w: referenced schema %q: %v", ErrInvalidSchema, referenced, err)
+		}
+		referencedDocument := bytes.TrimSpace(definition.Document)
+		if definition.Ref != referenced || strings.TrimSpace(definition.Version) == "" ||
+			len(referencedDocument) == 0 || !json.Valid(referencedDocument) {
+			return nil, fmt.Errorf("%w: referenced schema %q identity is invalid", ErrInvalidSchema, referenced)
+		}
+		if err := validateRootSchema(referencedDocument); err != nil {
+			return nil, fmt.Errorf("%w: referenced schema %q: %v", ErrInvalidSchema, referenced, err)
+		}
+		return io.NopCloser(bytes.NewReader(referencedDocument)), nil
 	}
 	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
 		return nil, err

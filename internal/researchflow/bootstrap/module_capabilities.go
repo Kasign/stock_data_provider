@@ -113,6 +113,12 @@ type moduleResourcePolicyResolver struct {
 	registry                *resourcepolicy.Registry
 	providerCodesByRef      map[string][]string
 	sourceEndpointRefsByRef map[string][]string
+	compositeByRef          map[string]compositeResourceInventory
+}
+
+type compositeResourceInventory struct {
+	providerCodes      []string
+	sourceEndpointRefs []string
 }
 
 // Resolve creates a Run-time immutable snapshot from the exact assembled inventory.
@@ -123,6 +129,12 @@ func (r *moduleResourcePolicyResolver) Resolve(ctx context.Context, ref string) 
 	}
 	if err := ctx.Err(); err != nil {
 		return resourcepolicy.Snapshot{}, err
+	}
+	if composite, exists := r.compositeByRef[ref]; exists {
+		return r.registry.ResolveComposite(
+			ref, append([]string(nil), composite.providerCodes...),
+			append([]string(nil), composite.sourceEndpointRefs...),
+		)
 	}
 	if refs, exists := r.sourceEndpointRefsByRef[ref]; exists {
 		return r.registry.ResolveSourceEndpoints(ref, append([]string(nil), refs...))
@@ -175,6 +187,23 @@ func BuildModuleResourcePolicies(declarations ...stageport.ModuleCapabilities) (
 	}
 	resolver := &moduleResourcePolicyResolver{
 		registry: registry, providerCodesByRef: providers, sourceEndpointRefsByRef: sources,
+		compositeByRef: make(map[string]compositeResourceInventory),
+	}
+	// A report-bearing template needs both the trusted Feed catalog and the
+	// DailyBars provider set. The composite policy exists only when both module
+	// inventories were actually assembled.
+	if feedSources, hasFeed := sources[stageport.NewsFeedConfiguredSourcesRef]; hasFeed {
+		if quantProviders, hasQuant := providers[stageport.QuantDailyBarsProvidersRef]; hasQuant {
+			if _, resolveErr := registry.ResolveComposite(
+				resourcepolicy.ReportResearchCompositeRef, quantProviders, feedSources,
+			); resolveErr != nil {
+				return nil, fmt.Errorf("validate composite report research inventory: %w", resolveErr)
+			}
+			resolver.compositeByRef[resourcepolicy.ReportResearchCompositeRef] = compositeResourceInventory{
+				providerCodes:      append([]string(nil), quantProviders...),
+				sourceEndpointRefs: append([]string(nil), feedSources...),
+			}
+		}
 	}
 	return &ModuleResourcePolicies{registry: registry, resolver: resolver}, nil
 }

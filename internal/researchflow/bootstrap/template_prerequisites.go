@@ -11,32 +11,34 @@ import (
 )
 
 const (
-	newsSearchParameterSchemaRef        = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
-	newsSearchParameterSchemaVersion    = "1.0.0"
-	newsSearchApplicabilityRuleRef      = "news.search_candidates.always"
-	newsSearchApplicabilityVersion      = "1.0.0"
-	newsFeedParameterSchemaRef          = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
-	newsFeedParameterSchemaVersion      = "1.0.0"
-	newsFeedApplicabilityRuleRef        = "news.feed_collection.configured_sources"
-	newsFeedApplicabilityVersion        = "1.0.0"
-	quantSMA20ParameterSchemaRef        = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
-	quantSMA20ParameterSchemaVersion    = "1.0.0"
-	quantSMA20ApplicabilityRuleRef      = "quant.sma20.always"
-	quantSMA20ApplicabilityVersion      = "1.0.0"
-	quantFactorParameterSchemaRef       = "doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json"
-	quantFactorParameterSchemaVersion   = "1.0.0"
-	quantFactorApplicabilityRuleRef     = "quant.factor.always"
-	quantFactorApplicabilityVersion     = "1.0.0"
-	quantTrendParameterSchemaRef        = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
-	quantTrendParameterSchemaVersion    = "1.0.0"
-	quantTrendApplicabilityRuleRef      = "quant.trend.always"
-	quantTrendApplicabilityVersion      = "1.0.0"
-	quantRiskParameterSchemaRef         = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
-	quantRiskParameterSchemaVersion     = "1.0.0"
-	quantRiskApplicabilityRuleRef       = "quant.risk.always"
-	quantRiskApplicabilityVersion       = "1.0.0"
-	quantResearchParameterSchemaRef     = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
-	quantResearchParameterSchemaVersion = "1.0.0"
+	newsSearchParameterSchemaRef         = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
+	newsSearchParameterSchemaVersion     = "1.0.0"
+	newsSearchApplicabilityRuleRef       = "news.search_candidates.always"
+	newsSearchApplicabilityVersion       = "1.0.0"
+	newsFeedParameterSchemaRef           = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
+	newsFeedParameterSchemaVersion       = "1.0.0"
+	newsFeedApplicabilityRuleRef         = "news.feed_collection.configured_sources"
+	newsFeedApplicabilityVersion         = "1.0.0"
+	quantSMA20ParameterSchemaRef         = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
+	quantSMA20ParameterSchemaVersion     = "1.0.0"
+	quantSMA20ApplicabilityRuleRef       = "quant.sma20.always"
+	quantSMA20ApplicabilityVersion       = "1.0.0"
+	quantFactorParameterSchemaRef        = "doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json"
+	quantFactorParameterSchemaVersion    = "1.0.0"
+	quantFactorApplicabilityRuleRef      = "quant.factor.always"
+	quantFactorApplicabilityVersion      = "1.0.0"
+	quantTrendParameterSchemaRef         = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
+	quantTrendParameterSchemaVersion     = "1.0.0"
+	quantTrendApplicabilityRuleRef       = "quant.trend.always"
+	quantTrendApplicabilityVersion       = "1.0.0"
+	quantRiskParameterSchemaRef          = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
+	quantRiskParameterSchemaVersion      = "1.0.0"
+	quantRiskApplicabilityRuleRef        = "quant.risk.always"
+	quantRiskApplicabilityVersion        = "1.0.0"
+	quantResearchParameterSchemaRef      = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
+	quantResearchParameterSchemaVersion  = "1.0.0"
+	reportResearchParameterSchemaRef     = "doc/researchflow/schema/report-research-parameters-1.0.0.schema.json"
+	reportResearchParameterSchemaVersion = "1.0.0"
 )
 
 var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
@@ -263,6 +265,51 @@ const quantResearchParameterSchemaDocument = `{
   }
 }`
 
+// reportResearchParameterSchemaDocument 是"新闻采集 + 四量化"报告型模板的
+// per-Stage 参数信封。各 Stage 子树通过同一 Registry 的 $ref 引用其归属 Schema，
+// 本文件不复制任何字段定义。
+const reportResearchParameterSchemaDocument = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:researchflow:report-research-parameters:1.0.0",
+  "title": "Report Research Parameters",
+  "description": "Per-Stage envelope for one report-bearing Run that collects News Feeds and computes four Quant Stages. Stage subtrees are references to their owning frozen schemas; no field definition is copied here.",
+  "type": "object",
+  "properties": {
+    "stages": {
+      "type": "object",
+      "properties": {
+        "news.collect_feeds": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
+        },
+        "quant.sma20": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantSMA20"
+        },
+        "quant.factor": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantFactor"
+        },
+        "quant.trend": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantTrend"
+        },
+        "quant.risk": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantRisk"
+        }
+      },
+      "required": [
+        "news.collect_feeds",
+        "quant.sma20",
+        "quant.factor",
+        "quant.trend",
+        "quant.risk"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "stages"
+  ],
+  "additionalProperties": false
+}`
+
 type researchflowParameterSchemaRegistry struct{}
 
 func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
@@ -304,6 +351,11 @@ func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 		return parameterschema.Definition{
 			Ref: quantResearchParameterSchemaRef, Version: quantResearchParameterSchemaVersion,
 			Document: json.RawMessage(quantResearchParameterSchemaDocument),
+		}, nil
+	case reportResearchParameterSchemaRef:
+		return parameterschema.Definition{
+			Ref: reportResearchParameterSchemaRef, Version: reportResearchParameterSchemaVersion,
+			Document: json.RawMessage(reportResearchParameterSchemaDocument),
 		}, nil
 	default:
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)

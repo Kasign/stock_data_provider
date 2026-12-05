@@ -16,10 +16,14 @@ const (
 	NewsSearchConfiguredProvidersRef = "news.search.configured-providers@1.0.0"
 	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources@1.0.0"
 	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers@1.0.0"
-	newsSearchPolicyVersion          = "1.0.0"
-	newsFeedPolicyVersion            = "1.0.0"
-	quantDailyBarsPolicyVersion      = "1.0.0"
-	maxSourceEndpointRefs            = 32
+	// ReportResearchCompositeRef authorizes one report-bearing Run to use the
+	// trusted Feed sources and the DailyBars providers together.
+	ReportResearchCompositeRef  = "report.research.resources@1.0.0"
+	newsSearchPolicyVersion     = "1.0.0"
+	newsFeedPolicyVersion       = "1.0.0"
+	quantDailyBarsPolicyVersion = "1.0.0"
+	reportResearchPolicyVersion = "1.0.0"
+	maxSourceEndpointRefs       = 32
 )
 
 var (
@@ -70,6 +74,11 @@ func NewRegistry() (*Registry, error) {
 			Ref: QuantDailyBarsProvidersRef, Version: quantDailyBarsPolicyVersion,
 			ResourceType: "marketdata.daily_bars_provider",
 			Selection:    "server_successfully_assembled_daily_bars_provider_set_at_run_creation",
+		},
+		{
+			Ref: ReportResearchCompositeRef, Version: reportResearchPolicyVersion,
+			ResourceType: "composite.report_research_resources",
+			Selection:    "server_successfully_assembled_feed_catalog_and_daily_bars_providers_at_run_creation",
 		},
 	}
 	registry := &Registry{
@@ -154,6 +163,33 @@ func (r *Registry) ResolveSourceEndpoints(ref string, sourceEndpointRefs []strin
 	}, nil
 }
 
+// ResolveComposite snapshots the combined Feed Source/Endpoint catalog and
+// DailyBars Provider set for one report-bearing Run.
+func (r *Registry) ResolveComposite(ref string, providerCodes, sourceEndpointRefs []string) (Snapshot, error) {
+	if r == nil {
+		return Snapshot{}, ErrPolicyNotFound
+	}
+	fingerprint, ok := r.fingerprints[ref]
+	if !ok || ref != ReportResearchCompositeRef {
+		return Snapshot{}, fmt.Errorf("%w: %q", ErrPolicyNotFound, ref)
+	}
+	if len(providerCodes) == 0 || len(sourceEndpointRefs) == 0 {
+		return Snapshot{}, ErrNoProviders
+	}
+	codes := append([]string(nil), providerCodes...)
+	refs := append([]string(nil), sourceEndpointRefs...)
+	sort.Strings(codes)
+	sort.Strings(refs)
+	snapshot := Snapshot{
+		PolicyRef: ref, PolicyFingerprint: fingerprint,
+		AllowedProviderCodes: codes, AllowedSourceEndpointRefs: refs,
+	}
+	if err := ValidateSnapshotInventory(snapshot); err != nil {
+		return Snapshot{}, err
+	}
+	return snapshot, nil
+}
+
 // ValidateSnapshotInventory validates the type-specific dynamic inventory without
 // needing a Registry instance. The Registry separately verifies the policy fingerprint.
 func ValidateSnapshotInventory(snapshot Snapshot) error {
@@ -161,6 +197,25 @@ func ValidateSnapshotInventory(snapshot Snapshot) error {
 		if len(snapshot.AllowedProviderCodes) != 0 || len(snapshot.AllowedSourceEndpointRefs) == 0 ||
 			len(snapshot.AllowedSourceEndpointRefs) > maxSourceEndpointRefs {
 			return ErrInvalidInventory
+		}
+		for i, value := range snapshot.AllowedSourceEndpointRefs {
+			if value != strings.TrimSpace(value) || !sourceEndpointRefPattern.MatchString(value) ||
+				(i > 0 && snapshot.AllowedSourceEndpointRefs[i-1] >= value) {
+				return ErrInvalidInventory
+			}
+		}
+		return nil
+	}
+	if snapshot.PolicyRef == ReportResearchCompositeRef {
+		if len(snapshot.AllowedProviderCodes) == 0 || len(snapshot.AllowedSourceEndpointRefs) == 0 ||
+			len(snapshot.AllowedSourceEndpointRefs) > maxSourceEndpointRefs {
+			return ErrInvalidInventory
+		}
+		for i, code := range snapshot.AllowedProviderCodes {
+			if code == "" || !providerCodePattern.MatchString(code) ||
+				(i > 0 && snapshot.AllowedProviderCodes[i-1] >= code) {
+				return ErrInvalidInventory
+			}
 		}
 		for i, value := range snapshot.AllowedSourceEndpointRefs {
 			if value != strings.TrimSpace(value) || !sourceEndpointRefPattern.MatchString(value) ||

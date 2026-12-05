@@ -163,3 +163,43 @@ func TestValidateFeedResourceSnapshotRejectsProviderCodesAndNonCanonicalRefs(t *
 		t.Fatalf("Feed snapshot with malformed Source/Endpoint ref accepted: %v", err)
 	}
 }
+
+func TestResolveCompositeRequiresAndSnapshotsBothInventories(t *testing.T) {
+	registry, err := NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := []string{
+		"source/b@" + strings.Repeat("b", 64),
+		"source/a@" + strings.Repeat("a", 64),
+	}
+	snapshot, err := registry.ResolveComposite(ReportResearchCompositeRef, []string{"sina", "eastmoney"}, sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.PolicyRef != ReportResearchCompositeRef || snapshot.PolicyFingerprint == "" {
+		t.Fatalf("composite snapshot identity = %#v", snapshot)
+	}
+	if !reflect.DeepEqual(snapshot.AllowedProviderCodes, []string{"eastmoney", "sina"}) {
+		t.Fatalf("provider codes = %v", snapshot.AllowedProviderCodes)
+	}
+	if !reflect.DeepEqual(snapshot.AllowedSourceEndpointRefs, []string{"source/a@" + strings.Repeat("a", 64), "source/b@" + strings.Repeat("b", 64)}) {
+		t.Fatalf("source refs = %v", snapshot.AllowedSourceEndpointRefs)
+	}
+	if err := registry.ValidateSnapshot(snapshot); err != nil {
+		t.Fatalf("composite snapshot must validate: %v", err)
+	}
+
+	if _, err := registry.ResolveComposite(ReportResearchCompositeRef, nil, sources); !errors.Is(err, ErrNoProviders) {
+		t.Fatalf("missing providers must fail, got %v", err)
+	}
+	if _, err := registry.ResolveComposite(ReportResearchCompositeRef, []string{"eastmoney"}, nil); !errors.Is(err, ErrNoProviders) {
+		t.Fatalf("missing sources must fail, got %v", err)
+	}
+	if _, err := registry.ResolveComposite(ReportResearchCompositeRef, []string{"eastmoney", "eastmoney"}, sources); !errors.Is(err, ErrInvalidInventory) {
+		t.Fatalf("duplicate providers must fail, got %v", err)
+	}
+	if _, err := registry.ResolveComposite("report.research.resources@latest", []string{"eastmoney"}, sources); !errors.Is(err, ErrPolicyNotFound) {
+		t.Fatalf("unknown composite ref must fail, got %v", err)
+	}
+}

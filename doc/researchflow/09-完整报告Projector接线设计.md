@@ -86,7 +86,15 @@
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
-**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）。代码 SHA `46972eb7` 的 Required checks（run 47481961618）、Go test suite（47481961512）、Integration CI（47481961524）均 success。P1-05 起未开始；Projector 仍未在 Server 装配。
+**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）；P1-05 已完成（参数 Schema 支持同 Registry `$ref`、组合 ResourcePolicy、`report.research` 五 Stage 并行模板，本组提交）。代码 SHA `46972eb7` 的 Required checks（run 47481961618）、Go test suite（47481961512）、Integration CI（47481961524）均 success。P1-06 起未开始；Projector 仍未在 Server 装配。
+
+### 5.1 报告型模板（P1-05 落地）
+
+- 模板 `report.research@1.0.0`：News Feed 采集 + 四个 Quant Stage，共 5 个无依赖 Stage（并行）；News 采集超时 900000ms，Quant 沿用 120000/60000ms；News 降级传播为 `partial`，Quant 降级为 `accept`。
+- 参数 Schema `report-research-parameters-1.0.0`：只声明 per-Stage 信封与 Stage Code 集合，各子树通过同 Registry 的 `$ref` 引用 `news-feed-collection-parameters-1.0.0` 与 `quant-research-parameters-1.0.0#/$defs/*`，不复制字段定义。
+- 参数校验器只允许 `https://researchflow.invalid/parameter-schemas/<ref>` 命名空间，其他外部 URL 一律拒绝；递归 `$ref` 可编译且不联网。
+- 组合资源策略 `report.research.resources@1.0.0` 同时携带 Feed Source/Endpoint 清单与 DailyBars Provider 清单；仅当两类模块清单都实际装配时才存在，缺一时 Run 创建会因 `ErrPolicyNotFound` fail-closed。
+- 合并 Output Registry 版本 `2.0.0`（News Feed 1.2.0 + Quant 1.1.0/1.3.0/1.4.0/1.9.0 的入口），不替换任何既有版本。
 
 ## 8. 已知限制（实施中发现，影响 P1-05/P1-11）
 
