@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "resource_kind": "news_evidence",
+  "item": {
+    "news_id": "news_0123456789abcdef0123456789abcdef",
+    "observation_id": "obs_0123456789abcdef0123456789abcdef",
+    "version_id": "ver_0123456789abcdef0123456789abcdef",
+    "source_ref": "source_0123456789abcdef",
+    "business_quality_status": "valid",
+    "quality_status": "valid",
+    "title": "示例新闻标题",
+    "publisher_name": "示例发布方",
+    "publisher_domain": "example.com",
+    "published_at": "2026-12-04T08:00:00Z",
+    "available_at": "2026-12-04T08:30:00Z",
+    "availability_status": "verified",
+    "system_observed_at": "2026-12-04T09:00:00Z",
+    "content_level": "summary",
+    "content_excerpt": "示例摘要内容。",
+    "authorization_status": "authorized",
+    "system_as_of": "2026-12-05T09:00:00Z",
+    "relation_status": "not_provided"
+  }
+}

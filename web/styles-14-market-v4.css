@@ -126,6 +126,21 @@
 }
 .market-news-empty strong { color: var(--text); font-size: 13px; }
 .market-news-empty p { margin: 8px 0 0; color: var(--text-dim); font-size: 12px; line-height: 1.7; }
+.market-news-list { display: flex; flex-direction: column; gap: 10px; }
+.market-news-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-raised);
+}
+.market-news-item-title { color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.market-news-item-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-dim); font-size: 11px; line-height: 1.5; }
+.market-news-item-meta .market-news-source { color: var(--text-soft); }
+.market-news-item-excerpt { color: var(--text-soft); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.market-news-item-unverified { color: var(--warning); font-size: 11px; }
 .market-v4-tools {
   display: block;
   margin-top: 16px;

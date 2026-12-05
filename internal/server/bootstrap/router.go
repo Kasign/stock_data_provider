@@ -84,6 +84,15 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			rewriteURLPath(health, "/readyz"),
 		)
 		mux.Handle("/api/readyz", readinessHandler)
+		// /diagnostics 与 /readyz 同属 OwnerAccess 的顶层路径，但浏览器 Owner Session
+		// Cookie Path 限定在 /api，无法到达顶层 /diagnostics。这里提供 /api/diagnostics
+		// 别名（复用同一 diagnostics Service，不新增检查），供浏览器按 check_id 前缀
+		// 过滤展示各模块诊断事实（DEC-PLAT-002-082 后续要求）。
+		diagnosticsHandler := newOwnerSessionOrBearerDataHandler(
+			authenticator, ownerSession.authenticator, ownerSession.cookie.Name,
+			rewriteURLPath(health, "/diagnostics"),
+		)
+		mux.Handle("/api/diagnostics", diagnosticsHandler)
 		if ownerSession.policyManager != nil {
 			policyHandler, policyErr := newQuantPolicyHTTPHandler(ownerSession)
 			if policyErr != nil {
@@ -110,6 +119,17 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 				return nil, notificationAdminErr
 			}
 			mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
+		}
+		if ownerSession.newsGetEvidence != nil {
+			newsEvidenceHandler, newsEvidenceErr := newNewsEvidenceHTTPHandler(
+				ownerSession.authenticator, ownerSession.cookie.Name,
+				ownerSession.newsEvidence, ownerSession.newsGetEvidence,
+			)
+			if newsEvidenceErr != nil {
+				return nil, newsEvidenceErr
+			}
+			mux.Handle("/api/v1/owner/news/evidence", newsEvidenceHandler)
+			mux.Handle("/api/v1/owner/news/evidence/", newsEvidenceHandler)
 		}
 		mux.Handle("/api/v1/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {

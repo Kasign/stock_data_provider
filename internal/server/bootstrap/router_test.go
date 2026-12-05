@@ -186,3 +186,22 @@ func TestReadinessAliasReusesRootReadinessHandler(t *testing.T) {
 		t.Fatalf("rewrite must not mutate the caller request, got %q", request.URL.Path)
 	}
 }
+
+func TestDiagnosticsAliasReusesRootDiagnosticsHandler(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/diagnostics" {
+			t.Fatalf("rewritten path = %q, want /diagnostics", request.URL.Path)
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := rewriteURLPath(next, "/diagnostics")
+	request := httptest.NewRequest(http.MethodGet, "/api/diagnostics", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if request.URL.Path != "/api/diagnostics" {
+		t.Fatalf("rewrite must not mutate the caller request, got %q", request.URL.Path)
+	}
+}

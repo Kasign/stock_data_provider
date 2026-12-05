@@ -746,3 +746,46 @@ export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
     method: "POST", body: requestBody, signal, csrf: true
   });
 }
+
+// ---- News Evidence 只读查询 API（DEC-PLAT-002-082，Owner Session）----
+// 单条按 NewsID 读取；列表走 POST + 封闭过滤器分页。CallerRef/PurposeCode/
+// ContentLevel/SystemAsOf 由服务端注入，前端不传、也不可覆盖。
+
+function newsEvidenceID(value) {
+  const text = String(value ?? "").trim();
+  if (!text || text !== String(value) || text.length > 256) {
+    throw new Error("News 证据引用无效。");
+  }
+  return text;
+}
+
+function newsEvidenceListBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("News 证据列表请求必须是对象。");
+  }
+  return body;
+}
+
+export function getNewsEvidence(settings, newsId, signal) {
+  let id;
+  try { id = newsEvidenceID(newsId); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/news/evidence/" + encodeURIComponent(id), { signal });
+}
+
+export function listNewsEvidence(settings, body, signal) {
+  let payload;
+  try { payload = newsEvidenceListBody(body); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/news/evidence", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+// ---- Platform 统一诊断（Owner 可读）----
+// /api/diagnostics 是顶层 /diagnostics 的浏览器可见别名（Owner Session Cookie
+// Path 限定在 /api）。返回各模块就绪性 Check，前端按 check_id 前缀过滤展示。
+
+export function getServerDiagnostics(settings, signal) {
+  return ownerRequest(settings, "/api/diagnostics", { signal });
+}

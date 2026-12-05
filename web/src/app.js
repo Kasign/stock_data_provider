@@ -958,7 +958,7 @@ function refreshMarketWorkspace() {
   };
   const requests = [
     startModule("市场总览", () =>
-      marketOverview.refresh(["indices", "breadth", "sectors", "pool", "hot"], "#market-data-updated")),
+      marketOverview.refresh(["indices", "breadth", "sectors", "pool", "hot", "news"], "#market-data-updated")),
     startModule("资金与活跃度", () => marketActivity.refresh())
   ];
 

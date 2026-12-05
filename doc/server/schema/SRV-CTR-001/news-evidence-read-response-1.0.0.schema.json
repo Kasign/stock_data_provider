@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:news-evidence-read-response:1.0.0",
+  "title": "SRV-CTR-001 News Evidence Read Response 1.0.0",
+  "description": "Owner-only read-only News Evidence projection (DEC-PLAT-002-082). CallerRef, PurposeCode, RequestedContentLevel and SystemAsOf are server-injected trusted context and never appear in the request. The item is a restricted projection of NEWS-CTR-001 ResearchEvidenceRecord; it never carries full content or internal storage fields, and it must not be mistaken for a complete report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "resource_kind", "item"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "resource_kind": { "const": "news_evidence" },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "news_id", "observation_id", "version_id", "source_ref",
+        "business_quality_status", "quality_status", "system_observed_at",
+        "content_level", "authorization_status", "system_as_of", "relation_status"
+      ],
+      "properties": {
+        "news_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "observation_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "version_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "source_ref": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "business_quality_status": {
+          "type": "string",
+          "enum": ["valid", "degraded", "invalid", "unknown"]
+        },
+        "quality_status": {
+          "type": "string",
+          "enum": ["valid", "degraded", "stale", "invalid", "unknown"]
+        },
+        "title": { "type": "string", "maxLength": 1024 },
+        "publisher_name": { "type": "string", "maxLength": 256 },
+        "publisher_domain": { "type": "string", "maxLength": 256 },
+        "published_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "available_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "availability_status": { "type": "string", "enum": ["verified", "unverified"] },
+        "system_observed_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "content_level": {
+          "type": "string",
+          "enum": ["metadata", "summary", "snippet", "full"]
+        },
+        "content_excerpt": { "type": "string", "maxLength": 4096 },
+        "authorization_status": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "system_as_of": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "relation_status": { "type": "string", "enum": ["not_provided", "provided"] }
+      }
+    }
+  }
+}

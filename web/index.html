@@ -15,12 +15,12 @@
     <link rel="stylesheet" href="/styles-06-market-activity.css?v=cd46f2c6d6" />
     <link rel="stylesheet" href="/styles-07-provider-indicators.css?v=00d6c0a8f1" />
     <link rel="stylesheet" href="/styles-08-accessibility-layout.css?v=8333233238" />
-    <link rel="stylesheet" href="/styles-09-workspace-extensions.css?v=4d95da8b0a" />
+    <link rel="stylesheet" href="/styles-09-workspace-extensions.css?v=accd548b80" />
     <link rel="stylesheet" href="/styles-10-watchlist-settings.css?v=0abb258ddc" />
     <link rel="stylesheet" href="/styles-11-webui-v3-overlay.css?v=7fd377a750" />
     <link rel="stylesheet" href="/styles-12-research-thesis.css?v=af49e1af99" />
     <link rel="stylesheet" href="/styles-13-theme-responsive.css?v=6523bdd9b3" />
-    <link rel="stylesheet" href="/styles-14-market-v4.css?v=1eff23505c" />
+    <link rel="stylesheet" href="/styles-14-market-v4.css?v=9096021954" />
     <link rel="stylesheet" href="/styles-15-stocks-v5.css?v=b7d2ebb74c" />
     <link rel="stylesheet" href="/styles-16-watchlist-v4.css?v=25e96f90ec" />
     <link rel="stylesheet" href="/styles-17-settings.css?v=a9593b67a3" />
@@ -160,9 +160,10 @@
 
           <div class="market-v4-section-head" id="market-section-news"><span class="market-v4-kicker">04 / 新闻线索</span><div><h2>有哪些事件值得继续核验</h2><p>新闻只提供事件线索；关联标的是主题关联，不把涨跌直接归因于单条新闻。</p></div></div>
           <section class="panel market-v4-panel market-news-panel" id="market-news-panel" aria-labelledby="market-news-title">
-            <div class="panel-heading"><div><h2 id="market-news-title">热点新闻与事件</h2><p>按主题与关联标的组织；不推断新闻真实性、来源授权或事件归并。</p></div><span class="availability-pill is-unavailable">News 查询接口待接入</span></div>
+            <div class="panel-heading"><div><h2 id="market-news-title">热点新闻与事件</h2><p>按主题与关联标的组织；不推断新闻真实性、来源授权或事件归并。</p></div><span class="availability-pill is-unavailable" id="market-news-status">News 查询接口待接入</span></div>
             <div class="market-news-causal"><strong>因果解耦</strong><span>新闻只是事件线索；是否影响价格需要结合板块响应、成交变化与后续持续性验证。服务端路由未注册时不发起请求、不生成模拟资讯。</span></div>
-            <div class="market-news-empty"><strong>暂无可展示新闻</strong><p>接入后按标题、来源、发布时间、主题关联标的与原文链接展示；缺失来源或授权状态会明确标注，不用示例新闻填充。</p></div>
+            <div class="market-news-empty" id="market-news-empty"><strong>暂无可展示新闻</strong><p>接入后按标题、来源、发布时间、主题关联标的与原文链接展示；缺失来源或授权状态会明确标注，不用示例新闻填充。</p></div>
+            <div class="market-news-list" id="market-news-list" hidden></div>
           </section>
 
           <div class="market-v4-section-head" id="market-section-after-hours"><span class="market-v4-kicker">05 / 盘后与日历</span><div><h2>盘后事实与交易日历</h2><p>龙虎榜可能延迟发布；交易日逐日读取，不按星期推算。</p></div></div>
@@ -1082,16 +1083,10 @@
             <div class="data-center-diagnostics-list" id="data-center-diagnostics-list"><div class="empty-row">尚未读取运行诊断。</div></div>
           </section>
           <section class="panel data-center-diagnostics-panel" aria-labelledby="data-center-news-diagnostics-title">
-            <div class="panel-heading"><div><h2 id="data-center-news-diagnostics-title">News 诊断</h2><p>抓取/解析状态、来源、授权、采集时间与失败原因由 News 诊断事实提供；服务端路由未注册前只显示待接入态。</p></div><span class="availability-pill is-unavailable">News 诊断 API 待接入</span></div>
-            <div class="table-scroll"><table class="data-table"><thead><tr><th>诊断字段</th><th>当前值</th><th>展示约束</th></tr></thead><tbody>
-              <tr><td>抓取状态</td><td>—</td><td>服务端报告，缺失显示未知。</td></tr>
-              <tr><td>解析状态</td><td>—</td><td>与抓取状态分开展示。</td></tr>
-              <tr><td>来源</td><td>—</td><td>只展示服务端返回的来源标识。</td></tr>
-              <tr><td>授权</td><td>—</td><td>展示服务端授权状态，Web 不自行判定来源授权。</td></tr>
-              <tr><td>采集时间</td><td>—</td><td>不与 fetched/observed/checked 时间互相替代。</td></tr>
-              <tr><td>失败原因 / reason_code</td><td>—</td><td>失败时由服务端提供，缺失显示未知。</td></tr>
-              <tr><td>Request ID</td><td>—</td><td>来自 Platform 公共诊断载体。</td></tr>
-            </tbody></table></div>
+            <div class="panel-heading"><div><h2 id="data-center-news-diagnostics-title">News 诊断</h2><p>展示 News 模块在统一诊断接口中自报的就绪性检查（来源端点、采集策略、解析器、Provider 配置、存储、保留积压）；按 check_id 前缀 news. 过滤，不自行推断新闻真实性、来源授权或事件归并。</p></div><span class="availability-pill is-unavailable" id="data-center-news-diagnostics-status">News 诊断 API 待接入</span></div>
+            <div class="data-center-news-list" id="data-center-news-diagnostics-list">
+              <div class="empty-row">尚未读取 News 诊断；检查前不显示任何模拟状态。</div>
+            </div>
             <p class="data-center-diagnostic-note">对齐统一诊断责任映射：News 负责上述诊断事实；Web 不推断新闻真实性、来源授权或事件归并。skipped、not_configured、not_supported 不等于 pass；null 值不冒充服务端空结果。未注册路由时不会发起 News 请求，也不以空表冒充正常。</p>
           </section>
           <section class="panel data-center-probe-panel" aria-labelledby="data-center-probe-title">

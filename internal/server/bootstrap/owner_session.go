@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -75,7 +76,13 @@ type ownerSessionComposition struct {
 	policyManager     quantcontract.ResultAccessPolicyManager
 	dataPolicyManager dataAuthorizationPolicyManager
 	notificationAdmin notificationbootstrap.ConfigurationAdmin
-	cookie            platformsecurity.SessionCookieConfig
+	// newsEvidence is the News-owned read-only Evidence query Port (DEC-PLAT-002-082).
+	// It may be nil when the optional cursor signing key ring is not configured,
+	// in which case the list route is not registered. newsGetEvidence is assembled
+	// independently so the single-item route remains available.
+	newsEvidence    newscontract.ResearchEvidenceQuery
+	newsGetEvidence newscontract.EvidenceReader
+	cookie          platformsecurity.SessionCookieConfig
 }
 
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。

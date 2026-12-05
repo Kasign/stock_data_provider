@@ -1,7 +1,7 @@
-import { getMarketBreadth, getMarketCapitalFlow, getMarketHotStocks, getMarketIndices, getMarketLimitPool, getMarketSentimentHistory, getMarketSectors } from "./api.js";
+import { getMarketBreadth, getMarketCapitalFlow, getMarketHotStocks, getMarketIndices, getMarketLimitPool, getMarketSentimentHistory, getMarketSectors, listNewsEvidence } from "./api.js";
 import { describeApiError, finiteNumberOrNull, formatCompact, formatDateTime, formatPercent, formatPrice, qualityLabel } from "./format.js";
 const $ = (s) => document.querySelector(s);
-const KEYS = ["indices", "breadth", "sectors", "pool", "hot"];
+const KEYS = ["indices", "breadth", "sectors", "pool", "hot", "news"];
 const REFRESH_OUTCOMES = new Set(["received", "unsupported", "provider_unavailable", "auth_failed", "failed", "cancelled"]);
 let latestIndicesData = null;
 let latestBreadthData = null;
@@ -151,6 +151,7 @@ function pending(key,msg,tone="pending") {
  if(key==="sectors"){tableMessage($("#market-sector-body"),msg);if(["sector","flow"].includes(radarDimension))setRadarFocus({label:radarDimension==="flow"?"行业资金 · 待接入":"板块表现 · 加载中",value:"—",detail:msg,time:"—"});}
  if(key==="pool"){tableMessage($("#market-pool-body"),msg);const node=$("#market-sentiment-pool");if(node)node.textContent="本次数据不可用";if(radarDimension==="pool")setRadarFocus({label:"涨停池 · 加载中",value:"—",detail:msg,time:"—"});}
  if(key==="hot"){tableMessage($("#market-hot-stocks-body"),msg);if(radarDimension==="hot")setRadarFocus({label:"个股人气 · 加载中",value:"—",detail:msg,time:"—"});}
+ if(key==="news"){const status=$("#market-news-status");if(status){status.textContent=tone==="error"?"读取失败":tone==="pending"?"加载中":"不可用";status.className="availability-pill "+(tone==="error"?"is-unavailable":tone==="pending"?"is-readonly":"is-unavailable");}const empty=$("#market-news-empty"),list=$("#market-news-list");if(empty)empty.hidden=false;if(list){list.hidden=true;list.replaceChildren();}}
 }
 export function describeMarketOverviewError(err) {
  return describeApiError(err, "读取市场数据失败。");
@@ -263,6 +264,35 @@ function renderHotStocks(data,requestedLimit=20) {
   const first=items[0];setRadarFocus({label:(data?.type==="surge"?"飙升榜":"人气榜")+" · 第 1 名",title:first.name||first.symbol||first.code||"名称未报告",code:first.symbol||first.code||"代码未报告",value:formatPercent(first.change_percent),detail:"最新价 "+formatPrice(first.latest_price)+" · 排名变化 "+(first.rank_change===null||first.rank_change===undefined?"—":String(first.rank_change)),time:formatDateTime(data?.provider_time||data?.fetched_at)});
  }
 }
+function renderNews(data) {
+ const root=$("#market-news-list"),empty=$("#market-news-empty"),status=$("#market-news-status");
+ const items=Array.isArray(data?.items)?data.items.filter(item=>item&&typeof item==="object"):[];
+ if(root){
+  root.replaceChildren();
+  items.forEach(item=>{
+   const card=el("article","market-news-item");
+   const title=String(item.title||"").trim();
+   card.append(el("h3","market-news-item-title",title||"标题未报告"));
+   const meta=el("div","market-news-item-meta");
+   if(item.source_ref)meta.append(el("span","market-news-source",String(item.source_ref)));
+   if(item.publisher_name)meta.append(el("span","",String(item.publisher_name)));
+   if(item.published_at)meta.append(el("span","",formatDateTime(item.published_at)));
+   if(item.availability_status==="unverified")meta.append(el("span","market-news-item-unverified","来源时间未核验"));
+   card.append(meta);
+   if(item.content_excerpt){
+    const excerpt=el("p","market-news-item-excerpt",String(item.content_excerpt));
+    card.append(excerpt);
+   }
+   root.append(card);
+  });
+ }
+ if(empty)empty.hidden=items.length>0;
+ if(root)root.hidden=items.length===0;
+ if(status){
+  if(items.length){status.textContent="已接入 "+items.length+" 条新闻证据";status.className="availability-pill is-local";}
+  else{status.textContent="暂无可展示新闻";status.className="availability-pill is-readonly";}
+ }
+}
 function renderMarketCapitalFlow(data) {
  const root=$("#market-capital-flow-body"),items=Array.isArray(data?.items)?data.items.filter(item=>item&&typeof item==="object"):[];
  if(root){
@@ -282,7 +312,7 @@ function renderMarketCapitalFlow(data) {
  renderFlowReference(items);
 }
 export function bindMarketOverview(getSettings,onSelectStock) {
- const controllers={},generation={indices:0,breadth:0,sectors:0,pool:0,hot:0};let sectorType="industry",sectorMetric="change",sectorDirection="up",sectorLimit=10,poolType="up",poolDate="",poolLimit=30,hotType="popular",hotLimit=20,refreshGenerations=Object.create(null);
+ const controllers={},generation={indices:0,breadth:0,sectors:0,pool:0,hot:0,news:0};let sectorType="industry",sectorMetric="change",sectorDirection="up",sectorLimit=10,poolType="up",poolDate="",poolLimit=30,hotType="popular",hotLimit=20,refreshGenerations=Object.create(null);
  let capitalFlowController=null,capitalFlowGeneration=0,sentimentHistoryController=null,sentimentHistoryGeneration=0;
  function showSectorMetricUnavailable(metric=sectorMetric){
   const root=$("#market-sector-body");
@@ -307,9 +337,10 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    else if(key==="sectors")data=await getMarketSectors(settings,{type:sectorType,limit:sectorLimit,direction:sectorDirection,sortBy:sectorMetricSortBy(sectorMetric),signal:ctl.signal});
    else if(key==="pool")data=await getMarketLimitPool(settings,{type:poolType,limit:poolLimit,date:poolDate,signal:ctl.signal});
    else if(key==="hot")data=await getMarketHotStocks(settings,{type:hotType,limit:hotLimit,signal:ctl.signal});
+   else if(key==="news")data=await listNewsEvidence(settings,{page_size:20,filters:{}},ctl.signal);
    else return "failed";
    if(ctl.signal.aborted||generation[key]!==seq)return "cancelled";
-   if(key==="indices")renderIndices(data);else if(key==="breadth")renderBreadth(data);else if(key==="sectors")renderSectors(data,sectorMetric,sectorDirection,sectorLimit);else if(key==="pool")renderPool(data,poolLimit);else renderHotStocks(data,hotLimit);
+   if(key==="indices")renderIndices(data);else if(key==="breadth")renderBreadth(data);else if(key==="sectors")renderSectors(data,sectorMetric,sectorDirection,sectorLimit);else if(key==="pool")renderPool(data,poolLimit);else if(key==="hot")renderHotStocks(data,hotLimit);else renderNews(data);
    return "received";
   }catch(error){
    if(ctl?.signal.aborted||(seq!==null&&generation[key]!==seq))return "cancelled";

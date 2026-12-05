@@ -1,4 +1,4 @@
-import { analysisHealth, analysisLiveness, getDataSources, getDataSourceDiagnostics, getDataSourceProbeHistory, runDataSourceProbe } from "./api.js";
+import { analysisHealth, analysisLiveness, getDataSources, getDataSourceDiagnostics, getDataSourceProbeHistory, getServerDiagnostics, runDataSourceProbe } from "./api.js";
 import { runHealthCheck } from "./health-check.js";
 import { describeApiError, formatDateTime } from "./format.js";
 
@@ -285,6 +285,82 @@ function showProviderDiagnosticsFailure(result) {
     const empty = document.createElement("div");
     empty.className = "empty-row";
     empty.textContent = "诊断记录暂不可读；不据此推断 Provider 当前健康状态。";
+    root.append(empty);
+  }
+}
+
+// News 诊断面板复用平台 /diagnostics 统一端点的 News 命名 Check，按 check_id 前缀
+// "news." 过滤展示就绪性事实。它只呈现 News 自报的检查结果，不自行推断新闻真实性、
+// 来源授权或事件归并；skipped/not_configured/not_supported 不等于 pass。
+const NEWS_CHECK_STATUS_WORD = {
+  healthy: "正常", degraded: "降级", unavailable: "不可用", skipped: "未检查", failed: "失败"
+};
+function newsCheckStatusWord(status) {
+  return NEWS_CHECK_STATUS_WORD[String(status || "").toLowerCase()] || "未知";
+}
+function renderNewsDiagnostics(payload) {
+  const root = $("#data-center-news-diagnostics-list");
+  const status = $("#data-center-news-diagnostics-status");
+  const results = Array.isArray(payload?.diagnostics?.results)
+    ? payload.diagnostics.results.filter((item) => item && typeof item === "object") : [];
+  const newsChecks = results.filter((item) => String(item.check_id || "").startsWith("news."));
+  if (root) {
+    root.replaceChildren();
+    if (!newsChecks.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-row";
+      empty.textContent = "统一诊断接口未返回 News 命名检查；可能 News 模块未装配或该角色未注册 News 检查。";
+      root.append(empty);
+    } else {
+      newsChecks.forEach((check) => {
+        const row = document.createElement("div");
+        row.className = "data-center-news-check";
+        const heading = document.createElement("div");
+        heading.className = "data-center-news-check-heading";
+        const name = document.createElement("strong");
+        name.textContent = String(check.name || check.check_id || "未命名检查");
+        const state = document.createElement("span");
+        const obsStatus = String(check.observation?.status || "").toLowerCase();
+        state.className = "data-center-diagnostic-state is-" + (["healthy", "degraded", "unavailable", "skipped", "failed"].includes(obsStatus) ? obsStatus : "skipped");
+        state.textContent = newsCheckStatusWord(obsStatus);
+        heading.append(name, state);
+        const detail = document.createElement("small");
+        const parts = [];
+        if (check.observation?.safe_message) parts.push(String(check.observation.safe_message));
+        if (check.observation?.reason_code) parts.push("reason_code=" + String(check.observation.reason_code));
+        if (check.observation?.checked_at) parts.push("检查于 " + formatDateTime(check.observation.checked_at));
+        detail.textContent = parts.length ? parts.join(" · ") : "无检查详情";
+        row.append(heading, detail);
+        root.append(row);
+      });
+    }
+  }
+  if (status) {
+    const unhealthy = newsChecks.filter((c) => ["degraded", "unavailable", "failed"].includes(String(c.observation?.status || "").toLowerCase())).length;
+    if (!newsChecks.length) {
+      status.textContent = "无 News 命名检查";
+      status.className = "availability-pill is-readonly";
+    } else if (unhealthy) {
+      status.textContent = "存在降级/失败 " + unhealthy + " 项";
+      status.className = "availability-pill is-unavailable";
+    } else {
+      status.textContent = "已读取 News 就绪性 " + newsChecks.length + " 项";
+      status.className = "availability-pill is-local";
+    }
+  }
+}
+function showNewsDiagnosticsFailure(result) {
+  const root = $("#data-center-news-diagnostics-list");
+  const status = $("#data-center-news-diagnostics-status");
+  if (status) {
+    status.textContent = "读取失败";
+    status.className = "availability-pill is-unavailable";
+  }
+  if (root) {
+    root.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "empty-row";
+    empty.textContent = "News 诊断读取失败：" + safeError(result?.error);
     root.append(empty);
   }
 }
@@ -869,11 +945,12 @@ export function bindDataCenter(getSettings) {
         runHealthCheck(analysisLiveness, settings, 6000, controller.signal),
         runHealthCheck(analysisHealth, settings, 6000, controller.signal),
         runHealthCheck(getDataSources, settings, 6000, controller.signal),
-        runHealthCheck(getDataSourceDiagnostics, settings, 6000, controller.signal)
+        runHealthCheck(getDataSourceDiagnostics, settings, 6000, controller.signal),
+        runHealthCheck(getServerDiagnostics, settings, 6000, controller.signal)
       ]);
       if (current !== generation) return;
 
-      const [webUi, analysisLive, analysisReady, sources, diagnostics] = checks;
+      const [webUi, analysisLive, analysisReady, sources, diagnostics, serverDiagnostics] = checks;
       const webUiState = probeState(webUi);
       setBadge("#data-service-webui-status", webUiState, webUiState === "healthy" ? "正常" : statusWord(webUiState));
       setText("#data-service-webui-detail", webUi.ok
@@ -911,6 +988,11 @@ export function bindDataCenter(getSettings) {
         renderProviderDiagnostics(diagnostics.data);
       } else {
         showProviderDiagnosticsFailure(diagnostics);
+      }
+      if (serverDiagnostics.ok) {
+        renderNewsDiagnostics(serverDiagnostics.data);
+      } else {
+        showNewsDiagnosticsFailure(serverDiagnostics);
       }
       void loadProbeHistory(settings);
 

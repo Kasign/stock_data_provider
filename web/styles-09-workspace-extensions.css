@@ -338,6 +338,13 @@
 .data-center-diagnostic-state.is-degraded,
 .data-center-diagnostic-state.is-half-open { color: var(--warning); }
 .data-center-diagnostic-state.is-open { color: var(--danger); }
+.data-center-diagnostic-state.is-unavailable { color: var(--danger); }
+.data-center-diagnostic-state.is-skipped { color: var(--text-dim); }
+.data-center-news-list { display: grid; gap: 10px; margin-top: 12px; }
+.data-center-news-check { min-width: 0; padding: 12px 13px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--panel-raised); }
+.data-center-news-check-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.data-center-news-check-heading strong { min-width: 0; color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+.data-center-news-check small { display: block; margin-top: 6px; color: var(--text-dim); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 @media (max-width: 850px) { .data-center-diagnostics-list { grid-template-columns: minmax(0, 1fr); } }
 .research-list-panel {
   margin-bottom: 14px;

@@ -3066,7 +3066,7 @@ test("WebUI 内部状态不再使用旧 Analysis 命名", () => {
   assert.match(taskFlowSummaryViewModel, /runResult\?\.quality\?\.core_pass/);
 });
 
-test("系统状态数据诊断包含 News 诊断待接入面板并对齐责任映射", () => {
+test("系统状态数据诊断包含 News 诊断面板并对齐责任映射", () => {
   const start = html.indexOf('id="system-panel-data"');
   assert.notEqual(start, -1, "系统状态数据面板必须存在");
   const end = html.indexOf('id="diagnostics-view"', start);
@@ -3074,15 +3074,20 @@ test("系统状态数据诊断包含 News 诊断待接入面板并对齐责任�
   const dataPanel = html.slice(start, end);
   assert.match(dataPanel, /data-center-news-diagnostics-title/, "数据诊断必须展示 News 诊断域");
   const newsPanel = dataPanel.slice(dataPanel.indexOf("data-center-news-diagnostics-title"));
-  for (const field of ["抓取状态", "解析状态", "来源", "授权", "采集时间", "失败原因", "reason_code", "Request ID"]) {
-    assert.match(newsPanel, new RegExp(field), "News 诊断必须列出文档定义的字段：" + field);
+  // News 诊断面板改为展示统一诊断接口里 News 自报的就绪性 Check，按 check_id 前缀
+  // news. 过滤；面板说明必须点明这些检查维度，而非旧的业务字段（抓取/解析/授权等）。
+  for (const field of ["来源端点", "采集策略", "解析器", "Provider 配置", "存储", "保留积压"]) {
+    assert.match(newsPanel, new RegExp(field), "News 诊断必须点明检查维度：" + field);
   }
-  assert.match(newsPanel, /News 诊断 API 待接入/);
+  assert.match(newsPanel, /check_id 前缀 news\./);
   assert.match(newsPanel, /不推断新闻真实性/);
   assert.match(newsPanel, /事件归并/);
   assert.match(newsPanel, /not_configured/, "必须区分 skipped/not_configured/not_supported 与 pass");
-  assert.doesNotMatch(newsPanel, /<script|fetch\(/, "待接入面板不得发起请求");
-  assert.doesNotMatch(dataCenter, /news/i, "News 诊断路由未注册前不得在数据中心请求 News API");
+  assert.doesNotMatch(newsPanel, /<script/, "诊断面板不得内嵌脚本");
+  // News 诊断走统一 /api/diagnostics 别名（复用平台诊断 Service），不是独立的 News
+  // 查询 API；data-center 必须消费 getServerDiagnostics，且不自行判定新闻真实性。
+  assert.match(dataCenter, /getServerDiagnostics/, "数据中心必须消费统一诊断别名");
+  assert.match(dataCenter, /startsWith\("news\."\)/, "News 诊断必须按 check_id 前缀 news. 过滤");
 });
 
 test("面板标题与说明保持舒适间距，不回退到拥挤的 5px", () => {

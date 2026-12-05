@@ -146,6 +146,20 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Notification 配置管理 Application 失败: %w", err)
 		}
+		// News Evidence 只读查询（DEC-PLAT-002-082）：单条读取不依赖 cursor 签名密钥，
+		// 总是可装配；分页列表依赖可选 key ring，未配置时保持 nil 以跳过路由注册。
+		ownerSession.newsGetEvidence, err = newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
+		if err != nil {
+			return fmt.Errorf("装配 News Evidence 单条读取失败: %w", err)
+		}
+		if activeKeyID, keyRing, ok := newsConfig.EvidenceCursorKeyRing(); ok {
+			ownerSession.newsEvidence, err = newsmodulebootstrap.NewResearchEvidenceQuery(
+				newsRepository, activeKeyID, keyRing,
+			)
+			if err != nil {
+				return fmt.Errorf("装配 News Evidence 分页查询失败: %w", err)
+			}
+		}
 	}
 	var researchflowExecution *researchflowComposition
 	feedConfigured := len(newsConfig.FeedSources()) > 0
