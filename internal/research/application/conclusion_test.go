@@ -1,0 +1,248 @@
+package application
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
+)
+
+func newsConclusionService(t *testing.T, now time.Time, evidence *evidenceRepoFake) (*Service, *claimRepoFake, *authorizerFake) {
+	t.Helper()
+	claimRepo := &claimRepoFake{}
+	authorizer := &authorizerFake{}
+	service, err := NewServiceWithClaims(&contextRepoFake{}, evidence, claimRepo, authorizer, func() time.Time { return now }, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service, claimRepo, authorizer
+}
+
+func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
+		"ev_news_1": evidenceFixtureWithStance(t, "ev_news_1", now, researchevidence.StanceNeutral),
+	}}
+	service, claimRepo, authorizer := newsConclusionService(t, now, evidence)
+
+	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_news_1", SystemAsOf: now, CallerRef: "researchflow:worker",
+	})
+	if err != nil {
+		t.Fatalf("BuildNewsConclusion() error = %v", err)
+	}
+	if !claimRepo.appended {
+		t.Fatal("news conclusion must persist a Claim")
+	}
+	if got.Claim.ClaimID == "" || got.Claim.ClaimVersion != 1 {
+		t.Fatalf("unexpected Claim identity: %+v", got.Claim)
+	}
+	if !slices.Equal(got.Claim.SupportingEvidenceRefs, []string{"ev_news_1"}) {
+		t.Fatalf("Claim must reference the exact Evidence, got %+v", got.Claim.SupportingEvidenceRefs)
+	}
+	if !slices.Contains(got.Claim.ScopeRefs, "run-1") {
+		t.Fatalf("Claim scope must bind the Run, got %+v", got.Claim.ScopeRefs)
+	}
+	if !slices.Contains(got.Claim.Limitations, newsConclusionDerivedFrom) {
+		t.Fatalf("Claim must record the derived limitation, got %+v", got.Claim.Limitations)
+	}
+	if !strings.Contains(got.Text, "data:ev_news_1") || !strings.HasPrefix(got.Text, "新闻结论：") {
+		t.Fatalf("unexpected deterministic text: %q", got.Text)
+	}
+	if len(got.DegradeReasons) != 0 {
+		t.Fatalf("available Evidence must not degrade, got %+v", got.DegradeReasons)
+	}
+	if authorizer.calls != 1 {
+		t.Fatalf("Evidence authorization must run once, got %d", authorizer.calls)
+	}
+}
+
+func evidenceWithoutAvailableAt(t *testing.T, id string, now time.Time) researchevidence.Evidence {
+	t.Helper()
+	value := evidenceFixture(t, id, now)
+	value.AvailableAt = nil
+	fingerprint, err := value.ComputeContentFingerprint()
+	if err != nil {
+		t.Fatalf("ComputeContentFingerprint() error = %v", err)
+	}
+	value.ContentFingerprint = fingerprint
+	return value
+}
+
+func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	value := evidenceWithoutAvailableAt(t, "ev_news_2", now)
+	if err := value.ValidateForDegradedPIT(now); err != nil {
+		t.Fatalf("fixture must be degraded-PIT valid: %v", err)
+	}
+	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{"ev_news_2": value}}
+	service, claimRepo, _ := newsConclusionService(t, now, evidence)
+
+	_, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_news_2", SystemAsOf: now, CallerRef: "researchflow:worker",
+		PITMode: ReportPITModeStrict,
+	})
+	if err == nil {
+		t.Fatal("strict news conclusion must reject unknown available_at")
+	}
+	if claimRepo.appended {
+		t.Fatal("rejected news conclusion must not persist a Claim")
+	}
+}
+
+func TestBuildNewsConclusionDegradedRecordsUnverifiedAvailability(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	value := evidenceWithoutAvailableAt(t, "ev_news_3", now)
+	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{"ev_news_3": value}}
+	service, claimRepo, _ := newsConclusionService(t, now, evidence)
+
+	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_news_3", SystemAsOf: now, CallerRef: "researchflow:worker",
+		PITMode: ReportPITModeDegraded,
+	})
+	if err != nil {
+		t.Fatalf("degraded news conclusion error = %v", err)
+	}
+	if !claimRepo.appended {
+		t.Fatal("degraded news conclusion must persist a Claim")
+	}
+	if !slices.Contains(got.Claim.Limitations, availableAtUnverifiedCode) {
+		t.Fatalf("Claim must record unverified availability, got %+v", got.Claim.Limitations)
+	}
+	if !slices.Contains(got.DegradeReasons, availableAtUnverifiedCode) {
+		t.Fatalf("degradation must be reported, got %+v", got.DegradeReasons)
+	}
+	if !strings.Contains(got.Text, "公开可见时间未证实") {
+		t.Fatalf("text must state unverified availability, got %q", got.Text)
+	}
+}
+
+func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, claimRepo, authorizer := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	if _, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_missing", SystemAsOf: now, CallerRef: "researchflow:worker",
+	}); err == nil {
+		t.Fatal("missing Evidence must be rejected")
+	}
+	if _, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_missing", SystemAsOf: now,
+	}); err == nil {
+		t.Fatal("missing trusted caller must be rejected")
+	}
+	if authorizer.calls != 0 {
+		t.Fatalf("untrusted caller must not reach authorization, got %d calls", authorizer.calls)
+	}
+	if claimRepo.appended {
+		t.Fatal("rejected commands must not persist a Claim")
+	}
+}
+
+func TestBuildReportConclusionActionableOnlyWhenCompleteAndPass(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now,
+		NewsConclusionRefs: []string{"clm-1", "clm-2"},
+		QuantSteps: []QuantStepSummary{
+			{StageCode: "quant.sma20", Status: "succeeded", Usable: true},
+			{StageCode: "quant.factor", Status: "succeeded", Usable: true},
+			{StageCode: "quant.trend", Status: "succeeded", Usable: true},
+			{StageCode: "quant.risk", Status: "succeeded", Usable: true},
+		},
+		Risk: RiskSummary{Present: true, Status: "pass"},
+	})
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if got.DataStatus != "complete" || got.Actionability != "actionable" {
+		t.Fatalf("unexpected complete conclusion: %+v", got)
+	}
+	if len(got.DegradeReasons) != 0 {
+		t.Fatalf("complete report must not carry degrade reasons: %+v", got.DegradeReasons)
+	}
+	if !strings.Contains(got.Text, "4 个量化步骤") || !strings.Contains(got.Text, "可用于决策") {
+		t.Fatalf("unexpected text: %q", got.Text)
+	}
+}
+
+func TestBuildReportConclusionDegradesForUnusableStep(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now,
+		NewsConclusionRefs: []string{"clm-1"},
+		QuantSteps: []QuantStepSummary{
+			{StageCode: "quant.sma20", Status: "degraded", Usable: false, ReasonCodes: []string{"quant_sma20_insufficient_data"}},
+			{StageCode: "quant.risk", Status: "succeeded", Usable: true},
+		},
+		Risk:           RiskSummary{Present: true, Status: "pass"},
+		DegradeReasons: []string{availableAtUnverifiedCode},
+	})
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if got.DataStatus != "degraded" || got.Actionability != "research_only" {
+		t.Fatalf("degraded step must not be actionable: %+v", got)
+	}
+	for _, want := range []string{"quant_step_not_succeeded:quant.sma20", "quant_sma20_insufficient_data", availableAtUnverifiedCode} {
+		if !slices.Contains(got.DegradeReasons, want) {
+			t.Fatalf("degrade reasons missing %q: %+v", want, got.DegradeReasons)
+		}
+	}
+	if !strings.Contains(got.Text, "仅供研究参考") {
+		t.Fatalf("degraded text must warn against trading use: %q", got.Text)
+	}
+}
+
+func TestBuildReportConclusionRejectIsNotActionable(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
+		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		Risk:       RiskSummary{Present: true, Status: "reject"},
+	})
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if got.DataStatus != "complete" {
+		t.Fatalf("risk reject is a valid conclusion, not degraded data: %+v", got)
+	}
+	if got.Actionability != "research_only" {
+		t.Fatalf("risk reject must not be actionable: %+v", got)
+	}
+}
+
+func TestBuildReportConclusionFailsClosedWithoutRiskOrQuant(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	base := BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
+		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		Risk:       RiskSummary{Present: true, Status: "pass"},
+	}
+	missingRisk := base
+	missingRisk.Risk = RiskSummary{}
+	if _, err := service.BuildReportConclusion(context.Background(), missingRisk); err == nil {
+		t.Fatal("report conclusion without risk must fail closed")
+	}
+	missingQuant := base
+	missingQuant.QuantSteps = nil
+	if _, err := service.BuildReportConclusion(context.Background(), missingQuant); err == nil {
+		t.Fatal("report conclusion without Quant results must fail closed")
+	}
+	invalidStatus := base
+	invalidStatus.Risk = RiskSummary{Present: true, Status: "maybe"}
+	if _, err := service.BuildReportConclusion(context.Background(), invalidStatus); err == nil {
+		t.Fatal("unknown risk status must fail closed")
+	}
+}

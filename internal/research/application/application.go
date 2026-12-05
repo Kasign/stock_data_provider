@@ -209,6 +209,9 @@ type CreateClaimCommand struct {
 	InvalidationConditions    []string
 	Status                    string
 	Limitations               []string
+	// PITMode selects strict (default) or degraded Evidence PIT validation.
+	// Empty keeps the historical strict behaviour for existing callers.
+	PITMode string
 }
 type ClaimRef struct {
 	ClaimID      string
@@ -784,7 +787,7 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if err := value.Validate(); err != nil {
 		return Claim{}, validationFault("invalid_research_claim", "Research Claim is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf, command.PITMode); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, value); err != nil {
@@ -834,7 +837,7 @@ func (s *Service) UpdateClaim(ctx context.Context, command UpdateClaimCommand) (
 	if err := next.ValidateNextVersion(previous); err != nil {
 		return Claim{}, validationFault("invalid_research_claim_revision", "Research Claim revision is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf, ""); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, next); err != nil {
@@ -875,7 +878,11 @@ func fromDomainClaim(value researchclaim.Claim) Claim {
 	}
 }
 
-func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time) error {
+func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time, pitMode string) error {
+	mode, ok := reportPITMode(pitMode)
+	if !ok {
+		return validationFault("invalid_claim_pit_mode", "Research Claim PIT mode must be strict or degraded", nil)
+	}
 	for _, group := range []struct {
 		name   string
 		refs   []string
@@ -898,10 +905,21 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 			if value.EvidenceID != ref {
 				return applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", researcherrors.ErrCorruptRecord)
 			}
-			if err := value.ValidateForStrictPIT(systemAsOf); err != nil {
-				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", err)
+			var pitErr error
+			if mode == ReportPITModeStrict {
+				pitErr = value.ValidateForStrictPIT(systemAsOf)
+			} else {
+				pitErr = value.ValidateForDegradedPIT(systemAsOf)
 			}
-			if value.Stance != group.stance {
+			if pitErr != nil {
+				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", pitErr)
+			}
+			// A neutral Evidence may support a Claim: the Claim declares its own
+			// basis. Contradicting references still require an explicit stance so a
+			// neutral record cannot be silently used as counter-evidence.
+			stanceAccepted := value.Stance == group.stance ||
+				(group.stance == researchevidence.StanceSupports && value.Stance == researchevidence.StanceNeutral)
+			if !stanceAccepted {
 				return validationFault("research_claim_evidence_stance_mismatch", "Research Claim Evidence stance does not match its support/contradiction reference list", fmt.Errorf("%s requires stance %q, got %q", group.name, group.stance, value.Stance))
 			}
 		}

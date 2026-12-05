@@ -124,6 +124,17 @@ func (e Evidence) Validate() error {
 // ValidateForStrictPIT checks that the Evidence was knowable at its own cutoff
 // and at the consuming Run cutoff. Unknown available_at is not strict-PIT safe.
 func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
+	return e.validatePITEnvelope(runAsOf, true)
+}
+
+// ValidateForDegradedPIT applies the same Run/PIT envelope as StrictPIT but
+// permits an unknown available_at. An unknown disclosure time is not inferred
+// from system_observed_at; callers must record the limitation themselves.
+func (e Evidence) ValidateForDegradedPIT(runAsOf time.Time) error {
+	return e.validatePITEnvelope(runAsOf, false)
+}
+
+func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
@@ -137,7 +148,10 @@ func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
 		return fmt.Errorf("system_observed_at is later than evidence system_as_of")
 	}
 	if e.AvailableAt == nil {
-		return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
+		if requireAvailableAt {
+			return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
+		}
+		return nil
 	}
 	if e.AvailableAt.After(e.SystemAsOf) {
 		return fmt.Errorf("available_at is later than evidence system_as_of")

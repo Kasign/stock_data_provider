@@ -917,7 +917,6 @@ func TestClaimRejectsEvidenceWithMismatchedStance(t *testing.T) {
 	}{
 		{name: "support reference cannot point to contradiction evidence", supporting: researchevidence.StanceContradicts, contradicting: researchevidence.StanceContradicts},
 		{name: "contradiction reference cannot point to support evidence", supporting: researchevidence.StanceSupports, contradicting: researchevidence.StanceSupports},
-		{name: "neutral evidence cannot be classified as support or contradiction", supporting: researchevidence.StanceNeutral, contradicting: researchevidence.StanceContradicts},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &claimRepoFake{}

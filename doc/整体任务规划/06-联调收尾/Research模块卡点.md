@@ -17,7 +17,7 @@ Research 已具备 Context、Evidence、Event、Claim、Hypothesis、Scenario �
 | P1 | Context.SystemAsOf 必须与 Run.SystemAsOf 精确对齐 | Research / Researchflow | 同一 Run 的创建、读取和下游消费保留一致 PIT 时点及来源引用 |
 | P1 | News Evidence 的 available_at、授权和内容版本证据仍需闭环 | News / Research | 真实来源语义、授权决策、内容版本和 PIT 读取可复核 |
 | P2 | Security/Industry 稳定实体引用依赖 Data 主数据契约 | Data / Research | Data 提供稳定身份、来源和版本语义后再接入 |
-| P2 | 新闻结论与报告结论两个规则接口尚未实现，结论归属需从 Researchflow 收回 Research | Research / Researchflow | 提供 `BuildNewsConclusion`（单条证据→结论，落 Claim）与 `BuildReportConclusion`（全量→文本+可执行性，纯规则）；均不依赖 LLM，可信 CallerRef/Purpose |
+| P2 | 新闻结论与报告结论两个规则接口尚未实现，结论归属需从 Researchflow 收回 Research | Research / Researchflow | **P1-02 已完成**：`BuildNewsConclusion`（落 Claim）、`BuildReportConclusion`（纯规则）、`PITMode` 与降级 PIT 校验已实现并通过模块测试；待 P1-04 Projector 接入 |
 
 ## 规则
 
