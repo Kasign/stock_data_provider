@@ -23,10 +23,17 @@ type ModuleWorkflowSet struct {
 	resourcePolicies application.ResourcePolicyResolver
 }
 
+// WorkflowTemplateSummary 是对外暴露的模板身份元数据。
+//
+// CompleteReport 是「本模板需要 RunResult projector」的唯一判定结果，由 Bootstrap
+// 从 template.OutputKind 归一化后给出。消费者（Server 组合根）不得自行比较
+// output_kind 字符串：模板内部包不属于跨模块公开面，字符串比较会让门禁形同虚设，
+// 也会在 OutputKind 归一化规则变化时出现两处判断漂移。
 type WorkflowTemplateSummary struct {
 	Ref                   string
 	Version               string
 	OutputKind            string
+	CompleteReport        bool
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 }
@@ -38,9 +45,11 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	}
 	summaries := make([]WorkflowTemplateSummary, 0, len(s.templates))
 	for _, workflowTemplate := range s.templates {
+		outputKind := workflowTemplate.ResolvedOutputKind()
 		summaries = append(summaries, WorkflowTemplateSummary{
 			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
-			OutputKind:            workflowTemplate.ResolvedOutputKind(),
+			OutputKind:            outputKind,
+			CompleteReport:        outputKind == template.OutputKindCompleteReport,
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
 			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
 		})

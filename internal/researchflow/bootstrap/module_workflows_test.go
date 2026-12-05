@@ -149,6 +149,12 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 			summary.ResourcePolicyRef != value.ResourcePolicyRef {
 			t.Fatalf("workflow template summary[%d] = %+v, want identity for %+v", index, summary, value)
 		}
+		// CompleteReport 是消费者唯一可用的判定，必须与本模板归一化后的
+		// OutputKind 一致；两者漂移会让报告入口与 projector 装配判断分叉。
+		if want := value.ResolvedOutputKind() == template.OutputKindCompleteReport; summary.CompleteReport != want {
+			t.Fatalf("workflow template summary[%d] CompleteReport = %t, want %t for output_kind %q",
+				index, summary.CompleteReport, want, summary.OutputKind)
+		}
 	}
 	refs := make(map[string]bool, len(set.templates))
 	for _, value := range set.templates {

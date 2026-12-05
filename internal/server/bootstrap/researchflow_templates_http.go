@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // researchflowTemplatesHTTPHandler 只读回显本进程实际注册的 Workflow Template。
@@ -74,7 +73,7 @@ func (h *researchflowTemplatesHTTPHandler) getTemplates(w http.ResponseWriter, r
 			TemplateVersion: summary.Version,
 			OutputKind:      summary.OutputKind,
 		}
-		if entry.OutputKind == template.OutputKindCompleteReport {
+		if summary.CompleteReport {
 			response.CompleteReportAvailable = true
 		}
 		response.Templates = append(response.Templates, entry)
