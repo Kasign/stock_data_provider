@@ -3166,6 +3166,17 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	if len(s.barProviders) == 0 {
 		return nil, false, nil, coverageEvidence, errors.New("no enabled daily-bar provider")
 	}
+	// Provider 的日线接口要求显式起点（hithink/tickflow/pytdx 都会直接拒绝空值）。
+	// 派生值只用于 Provider 调用：缓存 key、缓存过滤与覆盖率评估仍按调用方原始
+	// 请求身份计算，避免同一请求因实现细节而改变缓存语义。
+	providerStart := start
+	if providerStart == "" {
+		derived, deriveErr := dailyBarsWindowStart(end, limit)
+		if deriveErr != nil {
+			return nil, false, nil, coverageEvidence, deriveErr
+		}
+		providerStart = derived
+	}
 	for i, p := range s.barProviders {
 		if err := ctx.Err(); err != nil {
 			return nil, false, nil, coverageEvidence, err
@@ -3176,7 +3187,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 			continue
 		}
 		bars, e := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
-			return p.FetchDailyBars(callCtx, symbol, start, end, limit, basis)
+			return p.FetchDailyBars(callCtx, symbol, providerStart, end, limit, basis)
 		})
 		if ctx.Err() != nil {
 			s.breaker.Abandon(breakerKey)
@@ -3978,6 +3989,91 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 	return best.bars, ""
 }
 
+// pitDailyBarsAbsenceDetail 只在失败路径使用：把"查不到可用日线"拆成可执行的三类，
+// 避免所有情况都退化成同一句 stored bars do not contain a source-coherent series。
+func (s *DataService) pitDailyBarsAbsenceDetail(
+	ctx context.Context, symbol, start, end string, asOf time.Time,
+	basis model.AdjustmentBasis, revisions, candidates int, coherenceErr string,
+) string {
+	var otherBases []string
+	if revisions == 0 {
+		otherBases = s.detectStoredDailyBarsBases(ctx, symbol, start, end, asOf, basis)
+	}
+	return pitDailyBarsAbsenceMessage(start, end, basis, revisions, candidates, coherenceErr, otherBases)
+}
+
+// pitDailyBarsAbsenceMessage 是纯拼接，便于单测固定三类措辞。
+func pitDailyBarsAbsenceMessage(
+	start, end string, basis model.AdjustmentBasis, revisions, candidates int,
+	coherenceErr string, otherBases []string,
+) string {
+	switch {
+	case revisions == 0:
+		message := fmt.Sprintf("no daily-bar revision was stored for adjustment_basis=%s within %s .. %s at the requested as_of", basis, startOrOpen(start), end)
+		if len(otherBases) > 0 {
+			message += fmt.Sprintf("; stored revisions exist only for adjustment_basis=%s, which this request does not read",
+				strings.Join(otherBases, ","))
+		}
+		return message
+	case candidates == 0:
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/as_of)",
+			revisions, basis)
+	default:
+		if coherenceErr != "" {
+			return fmt.Sprintf("%d revision(s), %d candidate(s): %s", revisions, candidates, coherenceErr)
+		}
+		return fmt.Sprintf("%d revision(s), %d candidate(s): no source-coherent series", revisions, candidates)
+	}
+}
+
+func startOrOpen(start string) string {
+	if strings.TrimSpace(start) == "" {
+		return "unbounded start"
+	}
+	return start
+}
+
+// detectStoredDailyBarsBases 只做诊断：确认"该区间其实有数据，但复权口径不匹配"。
+// 查询失败时静默返回空，绝不把诊断查询的错误混进主错误链。
+func (s *DataService) detectStoredDailyBarsBases(
+	ctx context.Context, symbol, start, end string, asOf time.Time, basis model.AdjustmentBasis,
+) []string {
+	candidates := []model.AdjustmentBasis{
+		model.AdjustmentNone, model.AdjustmentForward, model.AdjustmentBackward,
+	}
+	var found []string
+	for _, other := range candidates {
+		if other == basis {
+			continue
+		}
+		bars, err := s.store.ListBarsAsOf(ctx, symbol, start, end, other, asOf, 1)
+		if err == nil && len(bars) > 0 {
+			found = append(found, string(other))
+		}
+	}
+	return found
+}
+
+// dailyBarsWindowStart 把"只给了 limit 没给起点"的请求归一化为显式起点。
+//
+// 窗口取 3 倍自然日再加 10 天缓冲：一年约 250 个交易日，自然日与交易日之比
+// 约 1.45，3 倍足以覆盖周末、长假与个别停牌，保证 provider 返回后再按 limit
+// 截断时不会少于请求根数。
+func dailyBarsWindowStart(end string, limit int) (string, error) {
+	parsedEnd, err := time.Parse("2006-01-02", end)
+	if err != nil || parsedEnd.Format("2006-01-02") != end {
+		return "", fmt.Errorf("invalid end date %q", end)
+	}
+	windowDays := limit*3 + 10
+	if windowDays < 30 {
+		windowDays = 30
+	}
+	if windowDays > 365*50 {
+		windowDays = 365 * 50
+	}
+	return parsedEnd.AddDate(0, 0, -windowDays).Format("2006-01-02"), nil
+}
+
 func newFetchID() string {
 	return platformtime.SystemClock{}.Now().Format("20060102T150405.000000000Z")
 }
@@ -4368,10 +4464,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
 	if len(coherent) == 0 {
-		if coherenceErr != "" {
-			return nil, nil, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound, coherenceErr)
-		}
-		return nil, nil, coverageEvidence, ErrDailyBarsAsOfNotFound
+		return nil, nil, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
+			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, len(revisions), len(candidates), coherenceErr))
 	}
 	bars, warnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
 	if basis != model.AdjustmentNone {
