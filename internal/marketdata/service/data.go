@@ -3384,6 +3384,9 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 				}
 			}
 		}
+		// 展示侧默认 forward，Quant 的 Close Series 契约冻结在 none 且只读 PIT。
+		// 两个口径都必须落库，否则量化阶段永远读不到可用 revision。
+		s.persistUnadjustedCompanion(ctx, p, symbol, providerStart, end, limit, bars[len(bars)-1].TradeDate)
 		if encoded, e := json.Marshal(struct {
 			Bars     []model.DailyBar `json:"bars"`
 			Warnings []string         `json:"warnings"`
@@ -4052,6 +4055,127 @@ func (s *DataService) detectStoredDailyBarsBases(
 		}
 	}
 	return found
+}
+
+// persistUnadjustedCompanion 在 forward/backward 采集成功后补落一份不复权 revision。
+//
+// 存在理由：展示侧默认 forward，而 Quant 的 Close Series 契约冻结在
+// adjustment=none，并且只读 PIT、从不触发抓取。若版本表里只有 forward，
+// 量化阶段会永久 fail-closed，运维侧看到的却是「数据明明采到了」。
+// 版本表主键含 adjustment_basis，两个口径并存不冲突，也不会互相覆盖。
+//
+// 只在最新交易日尚未被 none 覆盖时补采一次：用最新一条 none revision 的
+// trade_date 与本次 forward 序列的最后一根比较，避免每个行情请求都多打一次
+// Provider。伴随采集不属于请求语义，任何失败只记日志，既不改主请求结果，
+// 也不参与熔断计数（它不是在探测 Provider 可用性）。
+func (s *DataService) persistUnadjustedCompanion(
+	ctx context.Context,
+	p provider.DailyBarProvider,
+	symbol, start, end string,
+	limit int,
+	latestAdjustedTradeDate string,
+) {
+	if s.store == nil || p == nil || latestAdjustedTradeDate == "" {
+		return
+	}
+	observedAt := s.nowUTC()
+	stored, err := s.store.ListBarsAsOf(ctx, symbol, start, end, model.AdjustmentNone, observedAt, 1)
+	if err != nil {
+		s.logger.Warn("read stored unadjusted daily bars failed", "symbol", symbol, "error", err)
+		return
+	}
+	if len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate {
+		return
+	}
+	raw, fetchErr := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
+		return p.FetchDailyBars(callCtx, symbol, start, end, limit, model.AdjustmentNone)
+	})
+	if fetchErr != nil {
+		if isUnsupportedDailyBarAdjustmentError(fetchErr) {
+			// 不支持不复权口径是 Provider 静态能力限制，不是故障，不值得每轮告警。
+			s.logger.Debug("daily-bar provider cannot serve unadjusted companion series",
+				"symbol", symbol, "provider", p.Name(), "error", fetchErr)
+			return
+		}
+		s.logger.Warn("fetch unadjusted daily-bar companion failed",
+			"symbol", symbol, "provider", p.Name(), "error", fetchErr)
+		return
+	}
+	accepted, normalizeErr := normalizeUnadjustedDailyBars(p.Name(), symbol, raw, start, end, limit, observedAt)
+	if normalizeErr != nil {
+		s.logger.Warn("discard unadjusted daily-bar companion with contract mismatch",
+			"symbol", symbol, "provider", p.Name(), "error", normalizeErr)
+		return
+	}
+	if err := s.store.UpsertBars(ctx, accepted); err != nil {
+		s.logger.Warn("persist unadjusted daily-bar companion failed",
+			"symbol", symbol, "provider", p.Name(), "error", err)
+		return
+	}
+	s.logger.Debug("persisted unadjusted daily-bar companion series",
+		"symbol", symbol, "provider", p.Name(), "bars", len(accepted))
+}
+
+// normalizeUnadjustedDailyBars 只接受「整批自洽且全部 valid」的不复权序列。
+// 部分 valid 或混合来源版本一律整批丢弃：宁可让 Quant 明确报 PIT 不足，
+// 也不要把降级序列写进 PIT，避免量化门禁误判为可用输入。
+func normalizeUnadjustedDailyBars(
+	providerName, symbol string,
+	raw []model.DailyBar,
+	start, end string,
+	limit int,
+	observedAt time.Time,
+) ([]model.DailyBar, error) {
+	if len(raw) == 0 {
+		return nil, errors.New("provider returned no unadjusted daily bars")
+	}
+	sourceVersion := ""
+	accepted := make([]model.DailyBar, 0, len(raw))
+	for index := range raw {
+		bar := raw[index]
+		if source := strings.TrimSpace(bar.Source); source != "" && source != providerName {
+			return nil, fmt.Errorf("bar %d reports source %q, want %q", index, source, providerName)
+		}
+		if bar.Symbol != "" {
+			normalized, err := normalize.NormalizeSymbol(bar.Symbol)
+			if err != nil || normalized != symbol {
+				return nil, fmt.Errorf("bar %d reports symbol %q", index, bar.Symbol)
+			}
+		}
+		if bar.AdjustmentBasis != model.AdjustmentNone {
+			return nil, fmt.Errorf("bar %d reports adjustment_basis %q", index, bar.AdjustmentBasis)
+		}
+		version := strings.TrimSpace(bar.SourceVersion)
+		if !hasIdentifiableSourceVersion(version) {
+			return nil, fmt.Errorf("bar %d has no source_version", index)
+		}
+		if sourceVersion == "" {
+			sourceVersion = version
+		} else if version != sourceVersion {
+			return nil, errors.New("bars mix source_version values")
+		}
+		if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
+			return nil, fmt.Errorf("bar %d has unsupported normalization_version %q", index, bar.NormalizationVer)
+		}
+		bar.Symbol = symbol
+		bar.Source = providerName
+		bar.SourceVersion = version
+		bar.NormalizationVer = normalize.Version
+		bar.FetchedAt = observedAt
+		bar.NormalizedAt = observedAt
+		bar.RequestID = newFetchID()
+		accepted = append(accepted, bar)
+	}
+	validated, _ := normalize.ValidateAndSortBars(symbol, accepted, start, end, limit)
+	if len(validated) == 0 {
+		return nil, errors.New("unadjusted daily bars failed validation")
+	}
+	for _, bar := range validated {
+		if bar.QualityStatus != model.QualityValid {
+			return nil, fmt.Errorf("unadjusted bar %s quality %q is not valid", bar.TradeDate, bar.QualityStatus)
+		}
+	}
+	return validated, nil
 }
 
 // dailyBarsWindowStart 把"只给了 limit 没给起点"的请求归一化为显式起点。

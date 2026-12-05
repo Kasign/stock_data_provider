@@ -1761,4 +1761,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 修复（WebUI）：`format.js` 新增 `sanitizeFailureCode()`（清理控制字符、上限 512、超限显式省略），研究页与最近任务列表统一使用，取消整行截断，错误码区允许换行，同步更新 CSS 内容版本号。
 - 修复（Data）：空 `start` 按 `limit*3+10` 自然日派生，仅作用于 Provider 调用，缓存 key/过滤/覆盖率仍用原始请求；PIT 缺口拆成「无 revision / 只有其它复权口径 / 元数据不合格 / 来源不一致」四类并带计数。
 - 验证：`npm test` 682/682、`npm run check` 通过；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；WebUI 上限回退与 Data 派生回退两次变异均先红后绿；CI 记 `not_run`。
-- 仍开放：`notification` delivery worker 每秒撞 `invalid delivery transition` —— deadline 已过的 `queued` 记录在状态机里没有合法终结路径（`queued` 只允许 `sending/skipped/blocked`），需要单独一组改领域状态机，本轮只保留带错误文本的节流日志。容器 DNS 与「采集 `forward_adjusted` vs Quant 请求 `none`」的口径决策同样待办。
+- 仍开放：`notification` delivery worker 每秒撞 `invalid delivery transition` —— deadline 已过的 `queued` 记录在状态机里没有合法终结路径（`queued` 只允许 `sending/skipped/blocked`），需要单独一组改领域状态机，本轮只保留带错误文本的节流日志。容器 DNS 待办；采集口径决策见下节 DATA-007。
+
+### 2026-12-05 DATA-007：补齐采集侧的 none revision，解除 Quant PIT 永久缺口（已修复，待 CI）
+
+- 现场：四个 Stage 稳定报 `quant_*_input_pit_unavailable` / `quant_risk_input_trading_facts_unavailable`，PIT 诊断显示版本表里只有 `forward_adjusted`。采集在跑、Quant 在跑，但两侧读的不是同一份口径。
+- 决策：按「采集侧补落 none、Quant 冻结契约不动」实施。反向方案要改 `create_sma.go:256`、`close_series_snapshot_validation.go:50/106` 三处冻结契约校验，并把复权因子 PIT 纳入 Snapshot 证据链，回归面过大。
+- 修复（Data）：`dailyBarsWithCoverageEvidence` 落库后调用 `persistUnadjustedCompanion`，用同一 Provider 补抓一次 `none`；仅在 PIT 最新 none 落后于本次 forward 最后一根时补采，避免每个行情请求都多打一次 Provider。伴随序列要求来源版本一致且全部 `valid`，否则整批丢弃；失败只记日志，不影响主请求、不参与熔断。
+- 接口影响：无对外契约变化，前端展示仍为 `forward_adjusted`；版本表按 `adjustment_basis` 并存，不覆盖既有 forward 数据。
+- 验证：4 项纯单测 + 1 项 MariaDB 集成测试（首次落 none、已覆盖不重复抓取），并在 `go-test.yml` 的 market-data 集成 job 增加 step；去掉质量门禁的变异使目标用例变红；`gofmt`、`go build ./...`、`go vet ./...`、`go test ./...` 与门禁 `--strict` 全通过；CI 记 `not_run`。
+- 遗留：DATA-008（哨兵一词三义）未修，是后续「Quant 走 forward」演进的前置项；Quant 当前用不复权价，除权日跳空会传导到 SMA/Factor/Trend。

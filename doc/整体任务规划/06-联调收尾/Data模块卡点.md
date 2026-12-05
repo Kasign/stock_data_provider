@@ -22,6 +22,7 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 
 ## 不再作为当前卡点的事项
 
+- 采集口径与 Quant 读口径不一致（DATA-007）已修复：日线采集成功落库后补落一份 `none` revision，Quant 的 `adjustment=none` 冻结契约不变；版本表按 `adjustment_basis` 并存。遗留 DATA-008（`ErrDailyBarsAsOfNotFound` 一词三义）未修，是后续「Quant 走 forward」演进的前置项。
 - 旧 Data 独立服务、Data API Key、Remote HTTP Adapter 和双 upstream 已退役，不做兼容。
 - 旧 Python Bridge 已退役；Go/Python 运行时兼容不是当前目标。历史对账报告仅作历史样本，不作为当前阻塞。
 - Data Migration Definitions 已由 Root Server 统一注册；Migration 状态与物理 Schema Readiness 分开验收。
