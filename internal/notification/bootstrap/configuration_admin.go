@@ -72,6 +72,8 @@ var (
 // ConfigurationAdmin is the stable Root Server boundary. Domain entities stay inside Notification.
 type ConfigurationAdmin interface {
 	GetLatestChannelConfig(ctx context.Context, channelRef string) (ChannelConfigSnapshot, string, bool, error)
+	// ListLatestChannels 返回每个渠道当前最高版本，只用于只读状态回显；不返回历史版本与 Digest。
+	ListLatestChannels(ctx context.Context) ([]ChannelConfigSnapshot, error)
 	PublishChannelConfig(ctx context.Context, expectedCurrentVersion int64, snapshot ChannelConfigSnapshot) (ChannelConfigSnapshot, string, bool, error)
 	CreateSubscription(ctx context.Context, subscription Subscription) error
 	GetSubscription(ctx context.Context, subscriptionID string) (Subscription, bool, error)
@@ -87,7 +89,60 @@ type configurationAdminApplication interface {
 }
 
 type configurationAdminAdapter struct {
-	service configurationAdminApplication
+	service  configurationAdminApplication
+	channels *storage.MySQLChannelConfigRepository
+}
+
+const (
+	latestChannelPageSize  = 200
+	maxLatestChannelCount  = 500
+	latestChannelScanLimit = 20000
+)
+
+// ListLatestChannels 有界遍历不可变版本，只保留每个 channel_ref 的最高版本。
+// 渠道数量与版本数量都设上限，避免只读状态接口被异常数据拖成全表扫描。
+func (a configurationAdminAdapter) ListLatestChannels(ctx context.Context) ([]ChannelConfigSnapshot, error) {
+	if ctx == nil || a.channels == nil {
+		return nil, errors.New("notification bootstrap: channel config repository is not assembled")
+	}
+	latest := make(map[string]domain.ChannelConfigSnapshot)
+	order := make([]string, 0, 8)
+	cursor := storage.ChannelConfigCursor{}
+	scanned := 0
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		page, next, complete, err := a.channels.ListPage(ctx, cursor, latestChannelPageSize)
+		if err != nil {
+			return nil, err
+		}
+		scanned += len(page)
+		if scanned > latestChannelScanLimit {
+			return nil, errors.New("notification bootstrap: channel config versions exceed the read limit")
+		}
+		for _, snapshot := range page {
+			if _, ok := latest[snapshot.ChannelRef]; !ok {
+				order = append(order, snapshot.ChannelRef)
+				if len(order) > maxLatestChannelCount {
+					return nil, errors.New("notification bootstrap: channel count exceeds the read limit")
+				}
+			}
+			latest[snapshot.ChannelRef] = snapshot
+		}
+		if complete {
+			break
+		}
+		if next == cursor {
+			return nil, errors.New("notification bootstrap: channel config cursor did not advance")
+		}
+		cursor = next
+	}
+	result := make([]ChannelConfigSnapshot, 0, len(order))
+	for _, channelRef := range order {
+		result = append(result, channelConfigSnapshotFromDomain(latest[channelRef]))
+	}
+	return result, nil
 }
 
 func (a configurationAdminAdapter) GetLatestChannelConfig(ctx context.Context, channelRef string) (ChannelConfigSnapshot, string, bool, error) {
@@ -188,7 +243,7 @@ func NewConfigurationAdmin(db *sql.DB, payloadSchemas []eventcontract.PayloadSch
 	if err != nil {
 		return nil, err
 	}
-	return configurationAdminAdapter{service: service}, nil
+	return configurationAdminAdapter{service: service, channels: channels}, nil
 }
 
 // NewSubscriptionID generates an opaque Notification-owned subscription identity.

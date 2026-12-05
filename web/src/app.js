@@ -1050,8 +1050,11 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
   syncRefreshButtonContext($("#refresh-button"), state.view);
   if (nextView === "settings" && previousView !== nextView) {
     openSettings();
-    // 授权策略与通知配置是服务端资源；进入设置页时按当前 Owner Session 读取真实状态。
-    if (state.ownerSessionAuthenticated) void adminConfig.refreshPolicies();
+    // 授权策略、通知配置与运行配置是服务端资源；进入设置页时按当前 Owner Session 读取真实状态。
+    if (state.ownerSessionAuthenticated) {
+      void adminConfig.refreshPolicies();
+      void adminConfig.refreshRuntimeConfig();
+    }
   }
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();

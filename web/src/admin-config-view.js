@@ -110,6 +110,53 @@ export function projectQuantPolicy(response) {
   };
 }
 
+export function projectRuntimeConfig(response) {
+  const envelope = requireEnvelope(response, "运行配置响应");
+  const llm = requireObject(envelope.llm, "运行配置 llm");
+  const notification = requireObject(envelope.notification, "运行配置 notification");
+  if (typeof llm.configured !== "boolean") throw new Error("运行配置 llm.configured 必须是布尔值。");
+  if (typeof llm.api_key_configured !== "boolean") throw new Error("运行配置 llm.api_key_configured 必须是布尔值。");
+  const channelsRaw = notification.channels;
+  if (!Array.isArray(channelsRaw)) throw new Error("运行配置 notification.channels 必须是数组。");
+  const channels = channelsRaw.map((channel) => {
+    const value = requireObject(channel, "运行配置 channel");
+    const configVersion = value.config_version;
+    if (!Number.isInteger(configVersion) || configVersion < 1) {
+      throw new Error("运行配置 channel.config_version 必须是正整数。");
+    }
+    if (typeof value.enabled !== "boolean") throw new Error("运行配置 channel.enabled 必须是布尔值。");
+    if (typeof value.secret_configured !== "boolean") {
+      throw new Error("运行配置 channel.secret_configured 必须是布尔值。");
+    }
+    return {
+      channelRef: nonEmptyString(value.channel_ref, "channel_ref"),
+      channelKind: nonEmptyString(value.channel_kind, "channel_kind"),
+      configVersion,
+      enabled: value.enabled,
+      secretRef: optionalString(value.secret_ref),
+      secretConfigured: value.secret_configured
+    };
+  });
+  return {
+    llm: {
+      configured: llm.configured,
+      providerId: optionalString(llm.provider_id),
+      protocol: optionalString(llm.protocol),
+      baseUrlHost: optionalString(llm.base_url_host),
+      defaultModel: optionalString(llm.default_model),
+      allowedModels: stringList(llm.allowed_models, "运行配置 llm.allowed_models"),
+      apiKeyConfigured: llm.api_key_configured,
+      streamEnabled: llm.stream_enabled === true,
+      capabilityValidUntil: optionalString(llm.capability_valid_until),
+      capabilityExpired: llm.capability_expired === true
+    },
+    notification: {
+      configurationAvailable: notification.configuration_available === true,
+      channels
+    }
+  };
+}
+
 export function projectDataPolicy(response) {
   const envelope = requireEnvelope(response, "Data 策略响应");
   const policy = requireObject(envelope.policy, "Data 策略 policy");

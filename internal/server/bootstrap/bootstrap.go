@@ -146,6 +146,18 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Notification 配置管理 Application 失败: %w", err)
 		}
+		// 运行配置状态只读回显 LLM 与通知渠道的装配事实；凭据只判断可解析性，不回显明文。
+		ownerSession.runtimeConfig, err = newRuntimeConfigHTTPHandler(
+			ownerSession.authenticator, ownerSession.cookie.Name,
+			runtimeConfigFacts{
+				LLM:          processConfig.LLM,
+				Notification: ownerSession.notificationAdmin,
+				Secrets:      newNotificationEnvSecretResolver(env),
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("装配运行配置状态 Handler 失败: %w", err)
+		}
 		// News Evidence 只读查询（DEC-PLAT-002-082）：单条读取不依赖 cursor 签名密钥，
 		// 总是可装配；分页列表依赖可选 key ring，未配置时保持 nil 以跳过路由注册。
 		ownerSession.newsGetEvidence, err = newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)

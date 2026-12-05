@@ -18,6 +18,7 @@ import {
   rotateOwnerSession,
   getResearchflowRun,
   getResearchflowRunResults,
+  getRuntimeConfig,
   getDailyBars,
   getChipDistribution,
   getCapitalFlow,
@@ -1224,6 +1225,32 @@ test("getQuantResearchResultsView 授权领域结果投影为降级视图，非�
     assert.equal(view.resourceKind, "authorized_domain_results");
     assert.equal(view.items.length, 1);
     assert.equal(view.items[0].hasPayload, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("运行配置状态走 Owner Session 只读端点，不携带 API Key 或 Bearer", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({
+      schema_version: "1.0.0",
+      llm: { configured: false, allowed_models: [], api_key_configured: false },
+      notification: { configuration_available: true, channels: [] }
+    });
+  };
+  try {
+    const result = await getRuntimeConfig({ analysisBase: "/" });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/v1/owner/runtime-config");
+    assert.equal(requests[0].method, "GET");
+    assert.equal(requests[0].credentials, "same-origin");
+    assert.equal(requests[0].headers["X-API-Key"], undefined);
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(result.schema_version, "1.0.0");
   } finally {
     globalThis.fetch = originalFetch;
   }

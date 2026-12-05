@@ -40,7 +40,12 @@ test("设置页提供管理配置查询容器", () => {
     "admin-channel-version", "admin-channel-enabled", "admin-channel-publish",
     "admin-subscription-id", "admin-subscription-query", "admin-subscription-result",
     "admin-subscription-next-status", "admin-subscription-append",
-    "admin-policy-result"
+    "admin-policy-result",
+    "runtime-llm-summary", "runtime-llm-provider", "runtime-llm-model",
+    "runtime-llm-models", "runtime-llm-host", "runtime-llm-credential",
+    "runtime-llm-capability", "runtime-notification-summary",
+    "runtime-notification-channels", "runtime-config-refresh",
+    "runtime-notification-refresh"
   ]) {
     assert.match(index, new RegExp('id="' + id + '"'), "index.html 缺少容器：" + id);
   }
@@ -50,7 +55,8 @@ test("app.js 接入管理配置绑定并在进入设置页时读取真实策略"
   assert.match(app, /admin-config-bindings\.js/);
   assert.match(app, /bindAdminConfig\(/);
   assert.match(app, /nextView === "settings" && previousView !== nextView[\s\S]*?adminConfig\.refreshPolicies\(\)/);
-  assert.match(app, /state\.ownerSessionAuthenticated\) void adminConfig\.refreshPolicies\(\)/);
+  // 认证后才读取：单行或块结构都接受，但必须落在 ownerSessionAuthenticated 分支内。
+  assert.match(app, /if \(state\.ownerSessionAuthenticated\) \{[\s\S]{0,200}adminConfig\.refreshPolicies\(\)/);
 });
 
 test("管理配置分区文案不再声称 API 待接入", () => {
@@ -60,4 +66,14 @@ test("管理配置分区文案不再声称 API 待接入", () => {
   );
   assert.doesNotMatch(section, /服务端尚未提供通知渠道管理/);
   assert.doesNotMatch(section, /服务端渠道 CRUD 与凭据加密托管尚未实现/);
+});
+
+test("运行配置绑定只消费真实 API，并在进入设置页时读取", () => {
+  assert.match(binding, /getRuntimeConfig/);
+  assert.match(binding, /projectRuntimeConfig/);
+  assert.match(binding, /refreshRuntimeConfig/);
+  assert.match(binding, /runtime-notification-channels/);
+  assert.match(app, /adminConfig\.refreshRuntimeConfig\(\)/);
+  // 不得把未配置写成已启用，也不得在凭据缺失时声称已就绪。
+  assert.doesNotMatch(binding, /secret_configured:\s*true/);
 });

@@ -45,6 +45,7 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - 后续 Server 侧职责限定为：提供共享基础设施与可信身份材料；调用 Researchflow/News/Quant 的模块能力装配入口；挂载 HTTP 路由；管理进程生命周期；执行跨模块用例编排和公开错误/DTO 投影。
 - 不应将 Data→Quant Snapshot/Facts Adapter 机械搬进 Quant 或 Server：Data 负责事实读取与授权，Quant 负责计算和结果；Root 只负责连接两个稳定 Port。
 - API-001 已修复并验证：Root 统一挂载 `/api/v1/owner/data/` 到 Data Policy 内部 mux；修复前四条事实策略 GET/POST 路由均由 Root 返回 404，修复后 Root 回归测试确认进入 Owner Session 认证。最终代码 SHA `48a2e80` 的 Required checks、Go test suite、Integration CI 全部通过。
+- API-002（2026-12-05）：新增 `GET /api/v1/owner/runtime-config`，只读回显本进程真实装配的 LLM 配置事实与通知渠道最高版本，供 WebUI 证明 `.env` 配置已生效。端点不返回凭据明文；`secret_configured` 只表示 SecretRef 可解析，不表示网关连通或通知已投递。真实环境读取证据待按目标 SHA 补验。
 
 ## 已解决卡点（2026-12-01）
 

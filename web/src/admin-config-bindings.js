@@ -6,6 +6,7 @@ import {
   createNotificationSubscription,
   getNotificationSubscription,
   appendNotificationSubscriptionVersion,
+  getRuntimeConfig,
   getQuantResultAccessPolicy,
   publishQuantResultAccessPolicy,
   revokeQuantResultAccessPolicy,
@@ -18,6 +19,7 @@ import {
   projectNotificationChannel,
   projectNotificationSubscription,
   projectQuantPolicy,
+  projectRuntimeConfig,
   projectDataPolicy
 } from "./admin-config-view.js";
 
@@ -71,7 +73,7 @@ function fieldValue(doc, selector) {
 
 /** 绑定设置页管理配置查询。settings 与 api.js 使用同一份 Root Server 设置。 */
 export function bindAdminConfig({ document: doc = globalThis.document, settings = {} } = {}) {
-  if (!doc?.querySelector) return { refreshPolicies: async () => {} };
+  if (!doc?.querySelector) return { refreshPolicies: async () => {}, refreshRuntimeConfig: async () => {} };
   // 乐观锁版本只来自最近一次真实 GET 响应；读取失败时保持 null，禁止写操作。
   let quantVersion = null;
   // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
@@ -223,6 +225,76 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     }
   });
 
+  // 运行配置状态只读：把服务端真实装配事实投影到设置页，不推断连通性、不补造渠道。
+  function renderRuntimeLLM(view) {
+    const llm = view.llm;
+    if (!llm.configured) {
+      text(doc, "#runtime-llm-summary", "未配置：LLM Provider 保持禁用");
+      for (const selector of ["#runtime-llm-provider", "#runtime-llm-model", "#runtime-llm-models",
+        "#runtime-llm-host", "#runtime-llm-credential", "#runtime-llm-capability"]) {
+        text(doc, selector, "—");
+      }
+      return;
+    }
+    text(doc, "#runtime-llm-summary", "已配置并装配");
+    text(doc, "#runtime-llm-provider", `${llm.providerId} · ${llm.protocol}`);
+    text(doc, "#runtime-llm-model", llm.defaultModel);
+    text(doc, "#runtime-llm-models", llm.allowedModels.length ? llm.allowedModels.join("、") : "—");
+    text(doc, "#runtime-llm-host", llm.baseUrlHost);
+    text(doc, "#runtime-llm-credential", llm.apiKeyConfigured ? "环境变量已解析" : "环境变量未解析");
+    text(doc, "#runtime-llm-capability", llm.capabilityValidUntil === "—"
+      ? "未提供能力证据"
+      : `有效至 ${llm.capabilityValidUntil}${llm.capabilityExpired ? "（已过期）" : ""}`);
+  }
+
+  function renderRuntimeNotification(view) {
+    const notification = view.notification;
+    const container = doc.querySelector("#runtime-notification-channels");
+    if (container) container.textContent = "";
+    if (!notification.configurationAvailable) {
+      text(doc, "#runtime-notification-summary", "渠道配置读取失败：服务端未返回可用配置。");
+      return;
+    }
+    const channels = notification.channels;
+    const enabledCount = channels.filter((channel) => channel.enabled).length;
+    text(doc, "#runtime-notification-summary", channels.length
+      ? `${channels.length} 个渠道 · ${enabledCount} 个已启用`
+      : "数据库中没有渠道配置；.env 凭据不会自动创建渠道。");
+    if (!container) return;
+    for (const channel of channels) {
+      const row = doc.createElement("p");
+      const label = doc.createElement("span");
+      label.className = "settings-status-label";
+      label.textContent = channel.channelRef;
+      const value = doc.createElement("span");
+      value.className = "settings-inline-status";
+      const parts = [
+        channel.channelKind,
+        "v" + channel.configVersion,
+        channel.enabled ? "已启用" : "已停用",
+        channel.secretConfigured ? "凭据已就绪" : "凭据未就绪"
+      ];
+      if (channel.secretRef !== "—") parts.push(channel.secretRef);
+      value.textContent = parts.join(" · ");
+      row.append(label, value);
+      container.append(row);
+    }
+  }
+
+  async function refreshRuntimeConfig() {
+    status(doc, "#runtime-config-status", "正在读取…", false);
+    try {
+      const view = projectRuntimeConfig(await getRuntimeConfig(getSettings()));
+      renderRuntimeLLM(view);
+      renderRuntimeNotification(view);
+      status(doc, "#runtime-config-status", "已读取服务端运行配置。", true);
+    } catch (error) {
+      status(doc, "#runtime-config-status", "读取失败：" + (error?.message || "未知错误"), false);
+      text(doc, "#runtime-llm-summary", "读取失败");
+      text(doc, "#runtime-notification-summary", "读取失败");
+    }
+  }
+
   function disableChannelWrites(targetDoc) {
     const enabledSelect = targetDoc.querySelector("#admin-channel-enabled");
     if (enabledSelect) { enabledSelect.disabled = true; enabledSelect.setAttribute("aria-disabled", "true"); }
@@ -291,5 +363,7 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   doc.querySelector("#admin-policy-refresh")?.addEventListener("click", () => { void refreshPolicies(); });
   doc.querySelector("#admin-policy-quant-publish")?.addEventListener("click", () => { void changeQuantPolicy("publish"); });
   doc.querySelector("#admin-policy-quant-revoke")?.addEventListener("click", () => { void changeQuantPolicy("revoke"); });
-  return { refreshPolicies };
+  doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
+  doc.querySelector("#runtime-notification-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
+  return { refreshPolicies, refreshRuntimeConfig };
 }

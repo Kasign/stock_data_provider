@@ -120,6 +120,9 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			}
 			mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
 		}
+		if ownerSession.runtimeConfig != nil {
+			mux.Handle("/api/v1/owner/runtime-config", ownerSession.runtimeConfig)
+		}
 		if ownerSession.newsGetEvidence != nil {
 			newsEvidenceHandler, newsEvidenceErr := newNewsEvidenceHTTPHandler(
 				ownerSession.authenticator, ownerSession.cookie.Name,

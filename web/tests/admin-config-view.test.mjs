@@ -4,6 +4,7 @@ import {
   projectNotificationChannel,
   projectNotificationSubscription,
   projectQuantPolicy,
+  projectRuntimeConfig,
   projectDataPolicy,
   NOTIFICATION_EVENT_TYPES
 } from "../src/admin-config-view.js";
@@ -135,4 +136,68 @@ test("Data 策略投影拒绝非 approved/revoked 状态", () => {
   assert.throws(() => projectDataPolicy({
     schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "unknown" }
   }), /status/);
+});
+
+test("运行配置投影回显 LLM 与渠道生效事实", () => {
+  const view = projectRuntimeConfig({
+    schema_version: "1.0.0",
+    llm: {
+      configured: true,
+      provider_id: "gateway-local",
+      protocol: "openai_responses",
+      base_url_host: "llm.internal.example",
+      default_model: "model-local",
+      allowed_models: ["model-local"],
+      api_key_configured: true,
+      stream_enabled: false,
+      capability_valid_until: "2026-12-05T20:00:00Z",
+      capability_expired: false
+    },
+    notification: {
+      configuration_available: true,
+      channels: [{
+        channel_ref: "wecom-primary",
+        channel_kind: "wecom_group_bot",
+        config_version: 2,
+        enabled: true,
+        secret_ref: "env://NOTIFICATION_WECOM_PRIMARY",
+        secret_configured: true
+      }]
+    }
+  });
+  assert.equal(view.llm.configured, true);
+  assert.equal(view.llm.providerId, "gateway-local");
+  assert.equal(view.llm.baseUrlHost, "llm.internal.example");
+  assert.equal(view.llm.apiKeyConfigured, true);
+  assert.equal(view.llm.capabilityExpired, false);
+  assert.equal(view.notification.configurationAvailable, true);
+  assert.equal(view.notification.channels.length, 1);
+  assert.equal(view.notification.channels[0].secretConfigured, true);
+});
+
+test("运行配置投影对未配置 LLM 与空渠道保持空数组", () => {
+  const view = projectRuntimeConfig({
+    schema_version: "1.0.0",
+    llm: { configured: false, allowed_models: [], api_key_configured: false },
+    notification: { configuration_available: false, channels: [] }
+  });
+  assert.equal(view.llm.configured, false);
+  assert.deepEqual(view.llm.allowedModels, []);
+  assert.equal(view.llm.providerId, "—");
+  assert.equal(view.notification.configurationAvailable, false);
+  assert.deepEqual(view.notification.channels, []);
+});
+
+test("运行配置投影拒绝结构不符的响应", () => {
+  assert.throws(() => projectRuntimeConfig({ schema_version: "1.0.0", llm: null }), /llm/);
+  assert.throws(() => projectRuntimeConfig({
+    schema_version: "1.0.0",
+    llm: { configured: true, api_key_configured: true, allowed_models: [] },
+    notification: { channels: "none" }
+  }), /channels/);
+  assert.throws(() => projectRuntimeConfig({
+    schema_version: "1.0.0",
+    llm: { configured: true, api_key_configured: true, allowed_models: [] },
+    notification: { channels: [{ channel_ref: "c", channel_kind: "k", config_version: 0, enabled: true, secret_configured: true }] }
+  }), /config_version/);
 });

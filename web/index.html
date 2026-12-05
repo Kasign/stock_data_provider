@@ -1537,6 +1537,18 @@
               <section class="settings-section" role="tabpanel" id="settings-ai-section" aria-labelledby="settings-ai-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-ai-title">AI 模型与问股</h2><p>管理模型 Provider、默认模型、推理策略、上下文与成本预算。</p></div><span class="availability-pill is-readonly">Owner Session 已接入；其他配置待接入</span></div>
                 <div class="panel settings-config-panel">
+                  <div class="settings-group-heading"><div><strong>服务端运行配置</strong><p>只读回显 Root Server 进程启动时从 .env 解析到的 LLM 配置；凭据仅显示是否已解析，不回显明文。</p></div><div class="settings-connection-actions"><button class="button button-secondary" id="runtime-config-refresh" type="button">重新读取</button><span id="runtime-config-status" class="settings-inline-status" role="status" aria-live="polite"></span></div></div>
+                  <div id="runtime-llm-status" class="settings-config-list">
+                    <p><span class="settings-status-label">LLM 状态</span><span id="runtime-llm-summary" class="settings-inline-status">尚未读取。</span></p>
+                    <p><span class="settings-status-label">Provider / 协议</span><span id="runtime-llm-provider" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">默认模型</span><span id="runtime-llm-model" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">允许模型</span><span id="runtime-llm-models" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">网关主机</span><span id="runtime-llm-host" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">调用凭据</span><span id="runtime-llm-credential" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">能力证据</span><span id="runtime-llm-capability" class="settings-inline-status">—</span></p>
+                  </div>
+                  <p class="settings-boundary-note">「已配置」只代表进程成功解析并装配了 LLM Provider，不代表网关已连通；真实调用验证请执行 <code>make llm-gateway-check</code>。</p>
+                  <div class="settings-divider"></div>
                   <div class="settings-group-heading"><div><strong>模型服务连接</strong><p>模型凭据必须由服务端安全保存，页面只允许脱敏状态回显。</p></div><span class="settings-config-scope">建议配置项</span></div>
                   <div class="settings-field-grid">
                     <label class="field"><span>模型 Provider</span><select disabled><option>OpenAI 兼容 / 自建 Gateway / 其他</option></select></label>
@@ -1563,6 +1575,13 @@
               <section class="settings-section" role="tabpanel" id="settings-notification-section" aria-labelledby="settings-notification-title" data-settings-panel hidden>
                 <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>按渠道引用或订阅 ID 读取服务端真实配置；凭据只保存引用，明文不回显。单渠道发送测试与投递记录暂无服务端接口。</p></div><span class="availability-pill is-readonly">服务端配置 · 渠道版本发布 / 订阅创建与追加</span></div>
                 <div class="panel settings-config-panel">
+                  <div class="settings-group-heading"><div><strong>服务端运行配置</strong><p>只读回显数据库中的渠道最高版本与 .env 凭据解析结果；「凭据未就绪」表示 SecretRef 指向的环境变量为空或无法解析。</p></div><div class="settings-connection-actions"><button class="button button-secondary" id="runtime-notification-refresh" type="button">重新读取</button></div></div>
+                  <div id="runtime-notification-status" class="settings-config-list">
+                    <p><span class="settings-status-label">渠道配置</span><span id="runtime-notification-summary" class="settings-inline-status">尚未读取。</span></p>
+                    <div id="runtime-notification-channels"></div>
+                  </div>
+                  <p class="settings-boundary-note">渠道必须先在服务端存在配置版本，.env 只提供凭据；只有「已启用 + 凭据已就绪 + 存在 active 订阅」三者同时成立才会真实投递。</p>
+                  <div class="settings-divider"></div>
                   <div class="settings-group-heading"><div><strong>渠道配置查询</strong><p>服务端按 channel_ref 返回当前最高版本的配置快照与 Digest。</p></div></div>
                   <div class="settings-field-grid">
                     <label class="field"><span>渠道引用</span><input id="admin-channel-ref" placeholder="例如：wecom-primary" /></label>

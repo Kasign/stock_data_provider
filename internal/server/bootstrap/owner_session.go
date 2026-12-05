@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"sync"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
@@ -83,6 +84,8 @@ type ownerSessionComposition struct {
 	newsEvidence    newscontract.ResearchEvidenceQuery
 	newsGetEvidence newscontract.EvidenceReader
 	cookie          platformsecurity.SessionCookieConfig
+	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
+	runtimeConfig http.Handler
 }
 
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。
