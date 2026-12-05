@@ -1753,3 +1753,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 修复：失败日志改为记录真实 `error` 文本；按 worker 维护连续失败状态，同一错误在 `workerFailureLogInterval`（1 分钟）内只输出一次并带 `consecutive_failures`，错误内容变化立即输出，恢复成功后清空状态；`unknown_reconciliation` 复用同一路径；`context.Canceled` 仍不计为失败。
 - 边界：只改日志内容与节流，不改 Worker 调度间隔、重试语义、租约与状态机；不吞掉任何非取消错误，首条与错误变化仍然必报。
 - 验证：先写测试复现现场形态（同一错误 5 次 → 5 条 WARN、无 error 文本），修复后：同错误 5 次仅 1 条、超窗口再报并带累计次数、错误变化立即输出、按 worker 独立节流、取消不记录；`go test ./internal/notification/...` 与 `go test ./internal/...` 全绿；CI 记 `not_run`。
+
+
+### 2026-12-05 WEB-002 / DATA-006：失败原因可读性与日线采集参数（已修复，待环境复验）
+
+- 现场：复测后四个 Stage 已显示精确原因码，但 WebUI 把码表截断到 120 字符（止于 `quant_tr`）；同窗口日线采集日志显示 `hithink/tickflow/pytdx` 收到空 `start date`，`sina/netease` 因复权口径不支持被跳过，`eastmoney` 网络失败，`baostock` 数据质量失败。
+- 修复（WebUI）：`format.js` 新增 `sanitizeFailureCode()`（清理控制字符、上限 512、超限显式省略），研究页与最近任务列表统一使用，取消整行截断，错误码区允许换行，同步更新 CSS 内容版本号。
+- 修复（Data）：空 `start` 按 `limit*3+10` 自然日派生，仅作用于 Provider 调用，缓存 key/过滤/覆盖率仍用原始请求；PIT 缺口拆成「无 revision / 只有其它复权口径 / 元数据不合格 / 来源不一致」四类并带计数。
+- 验证：`npm test` 682/682、`npm run check` 通过；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；WebUI 上限回退与 Data 派生回退两次变异均先红后绿；CI 记 `not_run`。
+- 仍开放：`notification` delivery worker 每秒撞 `invalid delivery transition` —— deadline 已过的 `queued` 记录在状态机里没有合法终结路径（`queued` 只允许 `sending/skipped/blocked`），需要单独一组改领域状态机，本轮只保留带错误文本的节流日志。容器 DNS 与「采集 `forward_adjusted` vs Quant 请求 `none`」的口径决策同样待办。
