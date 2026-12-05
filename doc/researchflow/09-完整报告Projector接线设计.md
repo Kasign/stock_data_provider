@@ -85,7 +85,13 @@
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
-**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，本组提交）。P1-04 起未开始；Projector 仍未填充 `conclusion`，因此在装配前必然 fail-closed。
+**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 改为调用 Research 两层结论、模型可选、解释三态，本组提交）。P1-05 起未开始；Projector 仍未在 Server 装配。
+
+## 8. 已知限制（实施中发现，影响 P1-05/P1-11）
+
+1. **报告只能消费 trend 与 risk 两类 Quant 结果**：`resultvalidation.supportedResultTypes` 与 `NewQuantOwnerPayloadRegistry` 仅注册 `trend/1.0.0`、`risk/1.0.0`、`risk/2.0.0`；SMA20（`indicator`）与 Factor 结果进入 Composer 会因 `ErrUnsupportedResultType` 失败。报告型模板即使跑四个量化步骤，报告也只能聚合 trend/risk。若要覆盖均线与因子，必须扩展 Quant Envelope/validator 注册并走契约变更，不能静默放宽。
+2. **Projector 成功路径无单测**：单测覆盖依赖校验、结论编排、解释三态与全部 fail-closed 分支；完整的 Compose→RunResult 成功路径依赖合法 Quant risk payload 与 MariaDB，放在 P1-11 L3 验收。不得用 fail-closed 测试声明"报告可产出"。
+3. **新闻标的可能为空**：News→Research 证据导入当前写空 `SubjectRefs` 并记 `news_subject_refs_not_provided`；新闻结论文本会写"标的未提供"。这是数据缺口，需在 P1-05 前确认 News 记录是否提供标的。
 
 ## 6. 明确不做
 

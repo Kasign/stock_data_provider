@@ -1,7 +1,8 @@
 // Package reportprojector implements the single complete-report projection
-// owner. It assembles authoritative Research/Quant facts and a non-authoritative
-// LLM explanation into a persistable RunResult. It never fabricates evidence,
-// claims or source times; any missing or unauthorized input fails closed.
+// owner. It orchestrates Research-owned rule conclusions and an optional,
+// non-authoritative LLM explanation into a persistable RunResult. It never
+// fabricates evidence, claims or source times; any missing or unauthorized
+// authoritative input fails closed.
 package reportprojector
 
 import (
@@ -26,12 +27,16 @@ var (
 )
 
 const (
-	contextSectionID     = "news_evidence"
-	contextSectionVer    = "1"
-	contextBuilderVer    = "reportprojector/1.0.0"
-	contextQuestion      = "权威事实与非权威解释的完整研究报告"
-	contextScope         = "research_analysis"
-	minExplanationTokens = 1
+	contextSectionID  = "news_evidence"
+	contextSectionVer = "1"
+	contextBuilderVer = "reportprojector/1.0.0"
+	contextQuestion   = "权威事实与非权威解释的完整研究报告"
+	contextScope      = "research_analysis"
+
+	ExplanationStatusComplete     = "complete"
+	ExplanationStatusAbsent       = "absent"
+	ExplanationStatusFailed       = "failed"
+	ExplanationStatusUnconfigured = "unconfigured"
 )
 
 // QuantResultSource provides Run-associated, already-authorized Quant results.
@@ -45,40 +50,56 @@ type ResearchEvidenceSource interface {
 	ReadEvidenceForRun(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error)
 }
 
-// ResearchWriter creates immutable Context/Claim versions from authoritative
-// inputs and reads them back through the trusted authorization boundary.
-type ResearchWriter interface {
+// ContextWriter creates and reads back the immutable Research Context that
+// carries the authorized Evidence set.
+type ContextWriter interface {
 	CreateContext(ctx context.Context, command researchapp.CreateContextCommand) (researchapp.ResearchContext, error)
 	GetContext(ctx context.Context, request researchapp.ContextReadRequest) (researchapp.ResearchContext, error)
-	CreateClaim(ctx context.Context, command researchapp.CreateClaimCommand) (researchapp.Claim, error)
-	GetClaim(ctx context.Context, ref researchapp.ClaimRef) (researchapp.Claim, error)
 }
 
-// ModelProvider generates the non-authoritative explanation text.
+// NewsConclusionSource derives one Research-owned Claim from a single Evidence.
+type NewsConclusionSource interface {
+	BuildNewsConclusion(ctx context.Context, command researchapp.BuildNewsConclusionCommand) (researchapp.NewsConclusion, error)
+}
+
+// ReportConclusionSource derives the deterministic Run-level conclusion.
+type ReportConclusionSource interface {
+	BuildReportConclusion(ctx context.Context, command researchapp.BuildReportConclusionCommand) (researchapp.ReportConclusion, error)
+}
+
+// ModelProvider generates the optional non-authoritative explanation text.
 type ModelProvider interface {
 	Generate(ctx context.Context, request llm.ModelRequest) (llm.ModelResponse, error)
 }
 
-// IDGenerator mints the RequestID and correlation identity for a model call.
+// IDGenerator mints the RequestID for a model call.
 type IDGenerator interface {
 	NewRef(ctx context.Context, kind string) (string, error)
 }
 
 // Dependencies is the immutable dependency set owned by the composition root.
 type Dependencies struct {
-	QuantResults QuantResultSource
-	Evidence     ResearchEvidenceSource
-	Research     ResearchWriter
-	Model        ModelProvider
-	IDs          IDGenerator
-	QuantPolicy  resultvalidation.ValidationPolicy
-	QuantRules   *resultvalidation.Registry
+	QuantResults     QuantResultSource
+	Evidence         ResearchEvidenceSource
+	Context          ContextWriter
+	NewsConclusions  NewsConclusionSource
+	ReportConclusion ReportConclusionSource
+
+	// Model is optional. When nil the report is produced with
+	// explanation_status=unconfigured. A configured model that fails is
+	// recorded as failed without blocking the report.
+	Model           ModelProvider
+	IDs             IDGenerator
+	ModelID         string
+	MaxOutputTokens int
+
+	QuantPolicy resultvalidation.ValidationPolicy
+	QuantRules  *resultvalidation.Registry
 	// CallerRef is the trusted service principal under which the Run executes.
 	CallerRef string
 	Purpose   string
-	ModelID   string
-	// MaxOutputTokens bounds the explanation response.
-	MaxOutputTokens int
+	// PITMode is strict (default) or degraded for Research conclusions.
+	PITMode string
 }
 
 // Projector is the sole producer of complete-report projections.
@@ -88,14 +109,17 @@ type Projector struct {
 
 var _ application.RunResultProjector = (*Projector)(nil)
 
-// NewProjector validates the dependency set. A nil dependency is a
+// NewProjector validates the dependency set. A nil required dependency is a
 // configuration error and prevents Server startup rather than producing an
 // empty report at runtime.
 func NewProjector(deps Dependencies) (*Projector, error) {
-	if deps.QuantResults == nil || deps.Evidence == nil || deps.Research == nil ||
-		deps.Model == nil || deps.IDs == nil || deps.QuantRules == nil ||
-		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" ||
-		strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0 {
+	if deps.QuantResults == nil || deps.Evidence == nil || deps.Context == nil ||
+		deps.NewsConclusions == nil || deps.ReportConclusion == nil ||
+		deps.IDs == nil || deps.QuantRules == nil ||
+		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
+		return nil, ErrProjectorConfig
+	}
+	if deps.Model != nil && (strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0) {
 		return nil, ErrProjectorConfig
 	}
 	return &Projector{deps: deps}, nil
@@ -129,15 +153,34 @@ func (p *Projector) ProjectRunResult(
 		return nil, fmt.Errorf("%w: missing authoritative inputs", ErrReportNotAvailable)
 	}
 
-	contextValue, claims, err := p.produceResearchFacts(ctx, request.RunRef, request.SystemAsOf, evidence)
+	contextValue, err := p.produceResearchContext(ctx, request.RunRef, request.SystemAsOf, evidence)
 	if err != nil {
 		return nil, err
 	}
-
-	modelResponse, err := p.generateExplanation(ctx, request, contextValue, evidence, quantResults)
+	claims, newsConclusionRefs, newsDegradeReasons, err := p.buildNewsConclusions(ctx, request, evidence)
 	if err != nil {
 		return nil, err
 	}
+	quantSteps, err := p.buildQuantSteps(ctx, quantResults, request.SystemAsOf)
+	if err != nil {
+		return nil, err
+	}
+	risk, err := buildRiskSummary(quantResults)
+	if err != nil {
+		return nil, err
+	}
+	if !risk.Present {
+		return nil, fmt.Errorf("%w: no authoritative risk conclusion", ErrReportNotAvailable)
+	}
+	conclusion, err := p.deps.ReportConclusion.BuildReportConclusion(ctx, researchapp.BuildReportConclusionCommand{
+		RunRef: request.RunRef, SystemAsOf: request.SystemAsOf,
+		NewsConclusionRefs: newsConclusionRefs, QuantSteps: quantSteps,
+		Risk: risk, DegradeReasons: newsDegradeReasons,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: build report conclusion: %v", ErrReportNotAvailable, err)
+	}
+	modelResponse, explanationStatus := p.generateExplanation(ctx, request, contextValue, evidence, quantResults)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{
 		RunID:        request.RunRef,
@@ -146,8 +189,16 @@ func (p *Projector) ProjectRunResult(
 		QuantResults: quantResults,
 		Evidence:     evidence,
 		Claims:       claims,
-		LLMResponse:  &modelResponse,
-		QuantPolicy:  p.deps.QuantPolicy,
+		Conclusion: resultvalidation.ReportConclusionInput{
+			Text: conclusion.Text, Actionability: conclusion.Actionability,
+			DataStatus: conclusion.DataStatus, DegradeReasons: conclusion.DegradeReasons,
+			NewsConclusionRefs: conclusion.NewsConclusionRefs, GeneratorVersion: conclusion.GeneratorVersion,
+		},
+		ExplanationStatus: explanationStatus,
+		LLMResponse:       modelResponse,
+		// nil means the Composer computes the authoritative Limitations itself.
+		Limitations: nil,
+		QuantPolicy: p.deps.QuantPolicy,
 	}, p.deps.QuantRules)
 	if err != nil {
 		return nil, fmt.Errorf("%w: compose facts: %v", ErrReportNotAvailable, err)
@@ -167,21 +218,20 @@ func (p *Projector) ProjectRunResult(
 	}, nil
 }
 
-// produceResearchFacts persists an immutable Research Context whose single
-// included section references exactly the authorized Evidence set, and one
-// reported_fact Claim per Evidence. It reads both back through the trusted
-// authorization boundary so DEC-069/070 hold on the exact values projected.
-func (p *Projector) produceResearchFacts(
+// produceResearchContext persists an immutable Research Context whose single
+// included section references exactly the authorized Evidence set, and reads it
+// back through the trusted authorization boundary.
+func (p *Projector) produceResearchContext(
 	ctx context.Context,
 	runRef string,
 	systemAsOf time.Time,
 	evidence []researchapp.EvidenceRecord,
-) (researchapp.ResearchContext, []researchapp.Claim, error) {
+) (researchapp.ResearchContext, error) {
 	evidenceRefs := make([]string, 0, len(evidence))
 	sourceRefs := make([]string, 0, len(evidence))
 	for _, record := range evidence {
 		if strings.TrimSpace(record.EvidenceID) == "" || strings.TrimSpace(record.EvidenceDraft.SourceRef) == "" {
-			return researchapp.ResearchContext{}, nil, fmt.Errorf("%w: evidence identity is incomplete", ErrReportNotAvailable)
+			return researchapp.ResearchContext{}, fmt.Errorf("%w: evidence identity is incomplete", ErrReportNotAvailable)
 		}
 		evidenceRefs = append(evidenceRefs, record.EvidenceID)
 		sourceRefs = append(sourceRefs, record.EvidenceDraft.SourceRef)
@@ -192,7 +242,7 @@ func (p *Projector) produceResearchFacts(
 		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: "degraded",
 		Required: true, Included: true, AssembledAt: systemAsOf, SystemAsOf: systemAsOf,
 	}
-	createdContext, err := p.deps.Research.CreateContext(ctx, researchapp.CreateContextCommand{
+	createdContext, err := p.deps.Context.CreateContext(ctx, researchapp.CreateContextCommand{
 		ResearchQuestion: contextQuestion, Scope: contextScope,
 		SubjectRefs: []string{runRef}, SystemAsOf: systemAsOf,
 		SectionRefs: []researchapp.ContextSectionRef{section},
@@ -203,51 +253,117 @@ func (p *Projector) produceResearchFacts(
 		BuilderVersion: contextBuilderVer,
 	})
 	if err != nil {
-		return researchapp.ResearchContext{}, nil, fmt.Errorf("%w: create context: %v", ErrReportNotAvailable, err)
+		return researchapp.ResearchContext{}, fmt.Errorf("%w: create context: %v", ErrReportNotAvailable, err)
 	}
-	readContext, err := p.deps.Research.GetContext(ctx, researchapp.ContextReadRequest{
-		Ref: researchapp.ContextRef{ContextID: createdContext.ContextID, ContextVersion: createdContext.ContextVersion},
+	readContext, err := p.deps.Context.GetContext(ctx, researchapp.ContextReadRequest{
+		Ref:       researchapp.ContextRef{ContextID: createdContext.ContextID, ContextVersion: createdContext.ContextVersion},
 		CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose,
 	})
 	if err != nil {
-		return researchapp.ResearchContext{}, nil, fmt.Errorf("%w: read context: %v", ErrReportNotAvailable, err)
+		return researchapp.ResearchContext{}, fmt.Errorf("%w: read context: %v", ErrReportNotAvailable, err)
 	}
-
-	claims := make([]researchapp.Claim, 0, len(evidence))
-	for _, record := range evidence {
-		created, createErr := p.deps.Research.CreateClaim(ctx, researchapp.CreateClaimCommand{
-			Statement: fmt.Sprintf("已授权新闻证据 %s 支持一项带 PIT 约束的事实陈述", record.EvidenceID),
-			EpistemicType: "reported_fact", ScopeRefs: []string{runRef}, SystemAsOf: systemAsOf,
-			SupportingEvidenceRefs: []string{record.EvidenceID},
-			ContradictingEvidenceRefs: []string{}, RequiredDataRefs: []string{},
-			Status: "proposed", Limitations: []string{"derived_from_news_evidence"},
-		})
-		if createErr != nil {
-			return researchapp.ResearchContext{}, nil, fmt.Errorf("%w: create claim: %v", ErrReportNotAvailable, createErr)
-		}
-		read, readErr := p.deps.Research.GetClaim(ctx, researchapp.ClaimRef{
-			ClaimID: created.ClaimID, ClaimVersion: created.ClaimVersion,
-		})
-		if readErr != nil {
-			return researchapp.ResearchContext{}, nil, fmt.Errorf("%w: read claim: %v", ErrReportNotAvailable, readErr)
-		}
-		claims = append(claims, read)
-	}
-	return readContext, claims, nil
+	return readContext, nil
 }
 
-// generateExplanation calls the model exactly once and only uses a completed
-// response with full identity, matching validateLLMExplanation's requirements.
+// buildNewsConclusions derives one Research-owned Claim per Evidence. The Claim
+// side is the authoritative link; the Evidence carries no mandatory claim_ref.
+func (p *Projector) buildNewsConclusions(
+	ctx context.Context,
+	request application.RunResultProjectionRequest,
+	evidence []researchapp.EvidenceRecord,
+) ([]researchapp.Claim, []string, []string, error) {
+	claims := make([]researchapp.Claim, 0, len(evidence))
+	refs := make([]string, 0, len(evidence))
+	reasons := make([]string, 0)
+	for _, record := range evidence {
+		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
+			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
+			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
+		})
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("%w: build news conclusion for %q: %v", ErrReportNotAvailable, record.EvidenceID, err)
+		}
+		if strings.TrimSpace(conclusion.Claim.ClaimID) == "" || !conclusion.Claim.SystemAsOf.Equal(request.SystemAsOf) {
+			return nil, nil, nil, fmt.Errorf("%w: news conclusion identity is not bound to the Run", ErrReportNotAvailable)
+		}
+		claims = append(claims, conclusion.Claim)
+		refs = append(refs, conclusion.Claim.ClaimID)
+		reasons = append(reasons, conclusion.DegradeReasons...)
+	}
+	return claims, refs, uniqueSorted(reasons), nil
+}
+
+// buildQuantSteps maps each validated Envelope into a neutral step summary.
+// Usable/ReasonCodes come from the single authoritative Registry validation.
+func (p *Projector) buildQuantSteps(
+	ctx context.Context,
+	results []resultvalidation.QuantResultEnvelope,
+	systemAsOf time.Time,
+) ([]researchapp.QuantStepSummary, error) {
+	policy := p.deps.QuantPolicy
+	policy.ExpectedSystemAsOf = systemAsOf
+	steps := make([]researchapp.QuantStepSummary, 0, len(results))
+	for _, envelope := range results {
+		validated, err := p.deps.QuantRules.Validate(envelope, policy)
+		if err != nil {
+			return nil, fmt.Errorf("%w: validate quant result: %v", ErrReportNotAvailable, err)
+		}
+		status := "succeeded"
+		if !validated.Usable {
+			status = "degraded"
+		}
+		steps = append(steps, researchapp.QuantStepSummary{
+			StageCode: envelope.ResultType, Status: status,
+			Usable: validated.Usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
+		})
+	}
+	return steps, nil
+}
+
+// buildRiskSummary projects the single authoritative risk Envelope.
+func buildRiskSummary(results []resultvalidation.QuantResultEnvelope) (researchapp.RiskSummary, error) {
+	var source *resultvalidation.QuantResultEnvelope
+	for index := range results {
+		if results[index].ResultType != "risk" {
+			continue
+		}
+		if source != nil {
+			return researchapp.RiskSummary{}, fmt.Errorf("%w: multiple Quant risk Envelopes", ErrReportNotAvailable)
+		}
+		source = &results[index]
+	}
+	if source == nil {
+		return researchapp.RiskSummary{Present: false}, nil
+	}
+	decision, err := resultvalidation.RiskDecisionFromQuantEnvelope(*source)
+	if err != nil {
+		return researchapp.RiskSummary{}, fmt.Errorf("%w: %v", ErrReportNotAvailable, err)
+	}
+	reasons := make([]string, 0, len(decision.Reasons))
+	for _, reason := range decision.Reasons {
+		if reason.Status == "not_triggered" {
+			continue
+		}
+		reasons = append(reasons, reason.Code)
+	}
+	return researchapp.RiskSummary{Present: true, Status: decision.Status, ReasonCodes: uniqueSorted(reasons)}, nil
+}
+
+// generateExplanation calls the model at most once. An unconfigured or failed
+// model is recorded, never fabricated, and never blocks the report.
 func (p *Projector) generateExplanation(
 	ctx context.Context,
 	request application.RunResultProjectionRequest,
 	contextValue researchapp.ResearchContext,
 	evidence []researchapp.EvidenceRecord,
 	quantResults []resultvalidation.QuantResultEnvelope,
-) (llm.ModelResponse, error) {
+) (*llm.ModelResponse, string) {
+	if p.deps.Model == nil {
+		return nil, ExplanationStatusUnconfigured
+	}
 	requestID, err := p.deps.IDs.NewRef(ctx, "model_request")
 	if err != nil {
-		return llm.ModelResponse{}, fmt.Errorf("%w: model request id: %v", ErrReportNotAvailable, err)
+		return nil, ExplanationStatusFailed
 	}
 	deadline := time.Now().UTC().Add(2 * time.Minute)
 	if remaining, ok := ctx.Deadline(); ok && remaining.Before(deadline) {
@@ -256,20 +372,20 @@ func (p *Projector) generateExplanation(
 	response, err := p.deps.Model.Generate(ctx, llm.ModelRequest{
 		ProviderID: "researchflow", RequestID: requestID, PurposeCode: p.deps.Purpose,
 		Model: p.deps.ModelID, Instructions: "仅依据输入事实生成非权威解释，不得引入新事实。",
-		InputText: explanationInput(contextValue, evidence, quantResults),
+		InputText:       explanationInput(contextValue, evidence, quantResults),
 		MaxOutputTokens: p.deps.MaxOutputTokens,
-		DeadlineAt: deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
+		DeadlineAt:      deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
 	})
 	if err != nil {
-		return llm.ModelResponse{}, fmt.Errorf("%w: model generate: %v", ErrReportNotAvailable, err)
+		return nil, ExplanationStatusFailed
 	}
 	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" ||
 		strings.TrimSpace(response.ProviderID) == "" || strings.TrimSpace(response.ModelRequested) == "" ||
 		strings.TrimSpace(response.ModelActual) == "" || strings.TrimSpace(response.ModelVersion) == "" ||
 		strings.TrimSpace(response.ResponseID) == "" || response.Error != nil {
-		return llm.ModelResponse{}, fmt.Errorf("%w: model response identity is incomplete", ErrReportNotAvailable)
+		return nil, ExplanationStatusFailed
 	}
-	return response, nil
+	return &response, ExplanationStatusComplete
 }
 
 func explanationInput(
@@ -300,11 +416,15 @@ func uniqueSorted(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
 	for _, value := range values {
-		if _, exists := seen[value]; exists {
+		trimmed := strings.TrimSpace(value)
+		if trimmed == "" {
 			continue
 		}
-		seen[value] = struct{}{}
-		out = append(out, value)
+		if _, exists := seen[trimmed]; exists {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		out = append(out, trimmed)
 	}
 	sortStrings(out)
 	return out

@@ -205,9 +205,13 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err != nil {
 		return ComposedResearchResult{}, err
 	}
-	providedLimitations := sortedUniqueRunResultRefs(input.Limitations)
-	if !equalStringSlices(limitations, providedLimitations) {
-		return ComposedResearchResult{}, fmt.Errorf("%w: Limitations must be the exact authoritative projection", ErrInvalidResultComposition)
+	// nil means the caller delegates Limitations to this authoritative projection.
+	// A non-nil claim must still match it exactly.
+	if input.Limitations != nil {
+		providedLimitations := sortedUniqueRunResultRefs(input.Limitations)
+		if !equalStringSlices(limitations, providedLimitations) {
+			return ComposedResearchResult{}, fmt.Errorf("%w: Limitations must be the exact authoritative projection", ErrInvalidResultComposition)
+		}
 	}
 	return ComposedResearchResult{
 		RunID: input.RunID, SystemAsOf: input.SystemAsOf,

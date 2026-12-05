@@ -75,11 +75,12 @@ type BuildReportConclusionCommand struct {
 
 // ReportConclusion is a RunResult field, not a persisted Claim.
 type ReportConclusion struct {
-	Text             string
-	Actionability    string
-	DataStatus       string
-	DegradeReasons   []string
-	GeneratorVersion string
+	Text               string
+	Actionability      string
+	DataStatus         string
+	DegradeReasons     []string
+	NewsConclusionRefs []string
+	GeneratorVersion   string
 }
 
 // BuildNewsConclusion derives a reported-fact Claim from a single authorized
@@ -211,7 +212,8 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	}
 	return ReportConclusion{
 		Text: text, Actionability: actionability, DataStatus: dataStatus,
-		DegradeReasons: reasons, GeneratorVersion: ReportConclusionRuleSet,
+		DegradeReasons: reasons, NewsConclusionRefs: uniqueNonBlankSorted(command.NewsConclusionRefs),
+		GeneratorVersion: ReportConclusionRuleSet,
 	}, nil
 }
 
