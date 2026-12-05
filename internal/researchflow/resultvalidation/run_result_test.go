@@ -64,10 +64,18 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	if len(payload.Sources.ClaimRefs) != 1 || payload.Sources.ClaimRefs[0] != "clm-1" {
 		t.Fatalf("claim refs = %v", payload.Sources.ClaimRefs)
 	}
-	if payload.Explanation.Text != composed.Explanation.Text ||
+	if payload.Explanation == nil || payload.Explanation.Text != composed.Explanation.Text ||
 		payload.Explanation.Authority != LLMExplanationAuthority ||
-		payload.Explanation.ResponseID != "resp-1" {
-		t.Fatalf("LLM explanation was dropped or promoted: %+v", payload.Explanation)
+		payload.Explanation.ResponseID != "resp-1" ||
+		payload.ExplanationStatus != "complete" {
+		t.Fatalf("LLM explanation was dropped or promoted: %+v status=%s", payload.Explanation, payload.ExplanationStatus)
+	}
+	if payload.Conclusion.Text != composed.Conclusion.Text ||
+		payload.Conclusion.Actionability != "research_only" ||
+		payload.Conclusion.DataStatus != "complete" ||
+		len(payload.Conclusion.NewsConclusionRefs) != 1 ||
+		payload.Conclusion.NewsConclusionRefs[0] != "clm-1" {
+		t.Fatalf("conclusion was dropped or changed: %+v", payload.Conclusion)
 	}
 	if payload.RiskDecision == nil || payload.RiskDecision.DecisionID != composed.RiskDecision.DecisionID {
 		t.Fatalf("risk projection was dropped: %+v", payload.RiskDecision)
@@ -102,9 +110,38 @@ func TestRunResultFromComposedRejectsRunRefMismatchAndClockMismatch(t *testing.T
 	assertRunResultRejected(t, clockMismatch, "run-1")
 }
 
-func TestRunResultFromComposedRejectsMissingExplanation(t *testing.T) {
+func TestRunResultFromComposedAcceptsMissingExplanation(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	composed.Explanation = nil
+	composed.ExplanationStatus = "absent"
+	payload, err := RunResultFromComposed(composed, "run-1")
+	if err != nil {
+		t.Fatalf("missing explanation must be accepted: %v", err)
+	}
+	if payload.Explanation != nil || payload.ExplanationStatus != "absent" {
+		t.Fatalf("missing explanation must stay absent: %+v status=%s", payload.Explanation, payload.ExplanationStatus)
+	}
+
+	badStatus := composed
+	badStatus.ExplanationStatus = "complete"
+	assertRunResultRejected(t, badStatus, "run-1")
+
+	unexpectedExplanation := validPersistableComposedResult(t)
+	unexpectedExplanation.ExplanationStatus = "failed"
+	assertRunResultRejected(t, unexpectedExplanation, "run-1")
+}
+
+func TestRunResultFromComposedRequiresConclusion(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	composed.Conclusion.Text = ""
+	assertRunResultRejected(t, composed, "run-1")
+
+	composed = validPersistableComposedResult(t)
+	composed.Conclusion.Actionability = "actionable"
+	assertRunResultRejected(t, composed, "run-1")
+
+	composed = validPersistableComposedResult(t)
+	composed.Conclusion.DataStatus = "degraded"
 	assertRunResultRejected(t, composed, "run-1")
 }
 
@@ -169,7 +206,7 @@ func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
 
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-1.0.0.schema.json"))
+	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.0.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

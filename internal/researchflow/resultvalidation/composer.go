@@ -27,9 +27,34 @@ type ResultCompositionInput struct {
 	QuantResults []QuantResultEnvelope
 	Evidence     []researchapp.EvidenceRecord
 	Claims       []researchapp.Claim
-	LLMResponse  *llmapp.ModelResponse
-	Limitations  []string
-	QuantPolicy  ValidationPolicy
+	// Conclusion is the deterministic Research-owned Run-level conclusion.
+	// The LLM never produces or modifies it.
+	Conclusion ReportConclusionInput
+	// ExplanationStatus is complete, absent, failed or unconfigured.
+	ExplanationStatus string
+	LLMResponse       *llmapp.ModelResponse
+	Limitations       []string
+	QuantPolicy       ValidationPolicy
+}
+
+// ReportConclusionInput is the caller-supplied rule-generated conclusion.
+type ReportConclusionInput struct {
+	Text               string
+	Actionability      string
+	DataStatus         string
+	DegradeReasons     []string
+	NewsConclusionRefs []string
+	GeneratorVersion   string
+}
+
+// ReportConclusion is the validated conclusion kept in the composed result.
+type ReportConclusion struct {
+	Text               string
+	Actionability      string
+	DataStatus         string
+	DegradeReasons     []string
+	NewsConclusionRefs []string
+	GeneratorVersion   string
 }
 
 // LLMExplanation is explicitly non-authoritative and never carries Quant
@@ -47,15 +72,17 @@ type LLMExplanation struct {
 // ComposedResearchResult preserves source facts in independent fields. It
 // deliberately does not calculate a score or aggregate an actionable status.
 type ComposedResearchResult struct {
-	RunID        string
-	SystemAsOf   time.Time
-	Context      researchapp.ResearchContext
-	QuantResults []QuantValidation
-	Evidence     []researchapp.EvidenceRecord
-	Claims       []researchapp.Claim
-	Explanation  *LLMExplanation
-	RiskDecision *RiskDecision
-	Limitations  []string
+	RunID             string
+	SystemAsOf        time.Time
+	Context           researchapp.ResearchContext
+	QuantResults      []QuantValidation
+	Evidence          []researchapp.EvidenceRecord
+	Claims            []researchapp.Claim
+	Conclusion        ReportConclusion
+	Explanation       *LLMExplanation
+	ExplanationStatus string
+	RiskDecision      *RiskDecision
+	Limitations       []string
 }
 
 // ComposeResult validates each source layer and returns a separated result.
@@ -75,7 +102,7 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err != nil {
 		return ComposedResearchResult{}, err
 	}
-	contextSourceRefs, contextEvidenceRefs, err := validateContextReferences(input.Context, evidenceIDs)
+	contextSourceRefs, _, err := validateContextReferences(input.Context, evidenceIDs)
 	if err != nil {
 		return ComposedResearchResult{}, err
 	}
@@ -83,15 +110,10 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err != nil {
 		return ComposedResearchResult{}, err
 	}
-	if err := validateAuthoritativeClaimRefs(input.Evidence, input.Claims, contextEvidenceRefs); err != nil {
+	// The Claim is the authoritative side of the Claim↔Evidence link. Evidence
+	// may optionally cache a claim_ref, but a missing cache is not a defect.
+	if err := validateClaimEvidenceLinkage(input.Evidence, claimIDs); err != nil {
 		return ComposedResearchResult{}, err
-	}
-	for _, evidence := range input.Evidence {
-		if evidence.ClaimRef != nil {
-			if _, exists := claimIDs[*evidence.ClaimRef]; !exists {
-				return ComposedResearchResult{}, fmt.Errorf("%w: Evidence %q references missing Claim %q", ErrInvalidResultComposition, evidence.EvidenceID, *evidence.ClaimRef)
-			}
-		}
 	}
 
 	quantResults := make([]QuantValidation, 0, len(input.QuantResults))
@@ -120,6 +142,10 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 			return ComposedResearchResult{}, err
 		}
 		explanation = &value
+	}
+	explanationStatus, err := validateExplanationStatus(input.ExplanationStatus, explanation)
+	if err != nil {
+		return ComposedResearchResult{}, err
 	}
 
 	// 风险结论只从已通过 Quant Envelope 校验的 risk 结果投影，不接受独立输入。
@@ -158,6 +184,11 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		riskDecision = &copyValue
 	}
 
+	conclusion, err := validateReportConclusion(input.Conclusion, claimIDs, riskDecision, quantResults)
+	if err != nil {
+		return ComposedResearchResult{}, err
+	}
+
 	contextCopy, err := cloneJSON(input.Context)
 	if err != nil {
 		return ComposedResearchResult{}, fmt.Errorf("%w: copy Research Context: %v", ErrInvalidResultComposition, err)
@@ -181,8 +212,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	return ComposedResearchResult{
 		RunID: input.RunID, SystemAsOf: input.SystemAsOf,
 		Context: contextCopy, QuantResults: quantResults,
-		Evidence: evidenceCopy, Claims: claimsCopy,
-		Explanation: explanation, RiskDecision: riskDecision,
+		Evidence: evidenceCopy, Claims: claimsCopy, Conclusion: conclusion,
+		Explanation: explanation, ExplanationStatus: explanationStatus, RiskDecision: riskDecision,
 		Limitations: limitations,
 	}, nil
 }
@@ -267,39 +298,107 @@ func validateContextReferences(value researchapp.ResearchContext, evidenceIDs ma
 	return sourceRefs, includedEvidenceRefs, nil
 }
 
-// validateAuthoritativeClaimRefs makes Research-owned Evidence.ClaimRef the
-// only discovery source for complete-report Claims. LLM text and unlinked
-// Claim resources can never introduce a claim into the projection.
-func validateAuthoritativeClaimRefs(evidence []researchapp.EvidenceRecord, claims []researchapp.Claim, includedEvidenceRefs map[string]struct{}) error {
-	if len(claims) == 0 {
-		return fmt.Errorf("%w: complete report needs Research Claims", ErrInvalidResultComposition)
-	}
-	claimVersions := make(map[string]int, len(claims))
-	for _, claim := range claims {
-		if previous, exists := claimVersions[claim.ClaimID]; exists && previous != claim.ClaimVersion {
-			return fmt.Errorf("%w: Claim %q has conflicting versions", ErrInvalidResultComposition, claim.ClaimID)
-		}
-		claimVersions[claim.ClaimID] = claim.ClaimVersion
-	}
-	linked := make(map[string]struct{}, len(evidence))
+// validateClaimEvidenceLinkage keeps an optional Evidence.claim_ref consistent
+// without requiring it. Research Claims are the authoritative side of the link:
+// validateResearchClaims already proves every referenced Evidence exists and is
+// PIT-eligible, so a missing reverse cache is not a defect.
+func validateClaimEvidenceLinkage(evidence []researchapp.EvidenceRecord, claimIDs map[string]struct{}) error {
 	for _, record := range evidence {
-		if _, included := includedEvidenceRefs[record.EvidenceID]; !included {
-			return fmt.Errorf("%w: Evidence %q is outside the included Context", ErrInvalidResultComposition, record.EvidenceID)
+		if record.ClaimRef == nil {
+			continue
 		}
-		if record.ClaimRef == nil || strings.TrimSpace(*record.ClaimRef) == "" {
-			return fmt.Errorf("%w: Evidence %q lacks an authoritative ClaimRef", ErrInvalidResultComposition, record.EvidenceID)
+		ref := strings.TrimSpace(*record.ClaimRef)
+		if ref == "" || ref != *record.ClaimRef {
+			return fmt.Errorf("%w: Evidence %q has an invalid claim_ref", ErrInvalidResultComposition, record.EvidenceID)
 		}
-		if _, exists := claimVersions[*record.ClaimRef]; !exists {
-			return fmt.Errorf("%w: Evidence %q references unknown Claim %q", ErrInvalidResultComposition, record.EvidenceID, *record.ClaimRef)
-		}
-		linked[*record.ClaimRef] = struct{}{}
-	}
-	for claimID := range claimVersions {
-		if _, exists := linked[claimID]; !exists {
-			return fmt.Errorf("%w: Claim %q is not linked from included Evidence", ErrInvalidResultComposition, claimID)
+		if _, exists := claimIDs[ref]; !exists {
+			return fmt.Errorf("%w: Evidence %q references missing Claim %q", ErrInvalidResultComposition, record.EvidenceID, ref)
 		}
 	}
 	return nil
+}
+
+// validateReportConclusion enforces the rule-generated report conclusion. It is
+// the only allowed producer of actionable status: no LLM text can reach it.
+func validateReportConclusion(
+	input ReportConclusionInput,
+	claimIDs map[string]struct{},
+	risk *RiskDecision,
+	quantResults []QuantValidation,
+) (ReportConclusion, error) {
+	if strings.TrimSpace(input.Text) == "" || strings.TrimSpace(input.Text) != input.Text {
+		return ReportConclusion{}, fmt.Errorf("%w: conclusion.text is required without surrounding whitespace", ErrInvalidResultComposition)
+	}
+	switch input.Actionability {
+	case "actionable", "research_only":
+	default:
+		return ReportConclusion{}, fmt.Errorf("%w: conclusion.actionability is invalid", ErrInvalidResultComposition)
+	}
+	switch input.DataStatus {
+	case "complete", "degraded":
+	default:
+		return ReportConclusion{}, fmt.Errorf("%w: conclusion.data_status is invalid", ErrInvalidResultComposition)
+	}
+	if strings.TrimSpace(input.GeneratorVersion) == "" || strings.TrimSpace(input.GeneratorVersion) != input.GeneratorVersion {
+		return ReportConclusion{}, fmt.Errorf("%w: conclusion.generator_version is required", ErrInvalidResultComposition)
+	}
+	for _, ref := range input.DegradeReasons {
+		if strings.TrimSpace(ref) == "" || strings.TrimSpace(ref) != ref {
+			return ReportConclusion{}, fmt.Errorf("%w: conclusion.degrade_reasons contains an invalid code", ErrInvalidResultComposition)
+		}
+	}
+	for _, ref := range input.NewsConclusionRefs {
+		if strings.TrimSpace(ref) == "" || strings.TrimSpace(ref) != ref {
+			return ReportConclusion{}, fmt.Errorf("%w: conclusion.news_conclusion_refs contains an invalid ref", ErrInvalidResultComposition)
+		}
+		if _, exists := claimIDs[ref]; !exists {
+			return ReportConclusion{}, fmt.Errorf("%w: conclusion references unknown news conclusion %q", ErrInvalidResultComposition, ref)
+		}
+	}
+	degradeReasons := sortedUniqueRunResultRefs(input.DegradeReasons)
+	if input.DataStatus == "complete" && len(degradeReasons) > 0 {
+		return ReportConclusion{}, fmt.Errorf("%w: complete conclusion must not carry degrade reasons", ErrInvalidResultComposition)
+	}
+	if input.DataStatus == "degraded" && len(degradeReasons) == 0 {
+		return ReportConclusion{}, fmt.Errorf("%w: degraded conclusion requires degrade reasons", ErrInvalidResultComposition)
+	}
+	if input.Actionability == "actionable" {
+		if input.DataStatus != "complete" {
+			return ReportConclusion{}, fmt.Errorf("%w: actionable conclusion requires complete data", ErrInvalidResultComposition)
+		}
+		if risk == nil || risk.Status != "pass" {
+			return ReportConclusion{}, fmt.Errorf("%w: actionable conclusion requires a pass risk decision", ErrInvalidResultComposition)
+		}
+		for _, quantResult := range quantResults {
+			if !quantResult.Usable {
+				return ReportConclusion{}, fmt.Errorf("%w: actionable conclusion requires every Quant result to be usable", ErrInvalidResultComposition)
+			}
+		}
+	}
+	return ReportConclusion{
+		Text: input.Text, Actionability: input.Actionability, DataStatus: input.DataStatus,
+		DegradeReasons: degradeReasons, NewsConclusionRefs: sortedUniqueRunResultRefs(input.NewsConclusionRefs),
+		GeneratorVersion: input.GeneratorVersion,
+	}, nil
+}
+
+func validateExplanationStatus(value string, explanation *LLMExplanation) (string, error) {
+	status := strings.ToLower(strings.TrimSpace(value))
+	switch status {
+	case "complete":
+		if explanation == nil {
+			return "", fmt.Errorf("%w: explanation_status=complete requires an explanation", ErrInvalidResultComposition)
+		}
+	case "absent", "failed", "unconfigured":
+		if explanation != nil {
+			return "", fmt.Errorf("%w: explanation_status=%s must not carry an explanation", ErrInvalidResultComposition, status)
+		}
+	case "":
+		return "", fmt.Errorf("%w: explanation_status is required", ErrInvalidResultComposition)
+	default:
+		return "", fmt.Errorf("%w: explanation_status is invalid", ErrInvalidResultComposition)
+	}
+	return status, nil
 }
 
 // authoritativeLimitations derives Limitations only from Research/Quant/Risk
@@ -458,6 +557,7 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 func validateResearchClaims(values []researchapp.Claim, evidenceIDs map[string]struct{}, expectedSystemAsOf time.Time) (map[string]struct{}, error) {
 	seen := make(map[string]struct{}, len(values))
 	claimIDs := make(map[string]struct{}, len(values))
+	claimVersions := make(map[string]int, len(values))
 	for _, value := range values {
 		if strings.TrimSpace(value.ClaimID) == "" || value.ClaimVersion <= 0 ||
 			strings.TrimSpace(value.Statement) == "" ||
@@ -475,7 +575,14 @@ func validateResearchClaims(values []researchapp.Claim, evidenceIDs map[string]s
 			return nil, fmt.Errorf("%w: duplicate Research Claim %q", ErrInvalidResultComposition, key)
 		}
 		seen[key] = struct{}{}
+		if previous, exists := claimVersions[value.ClaimID]; exists && previous != value.ClaimVersion {
+			return nil, fmt.Errorf("%w: Claim %q has conflicting versions", ErrInvalidResultComposition, value.ClaimID)
+		}
+		claimVersions[value.ClaimID] = value.ClaimVersion
 		claimIDs[value.ClaimID] = struct{}{}
+		if len(value.SupportingEvidenceRefs)+len(value.ContradictingEvidenceRefs) == 0 {
+			return nil, fmt.Errorf("%w: Claim %q has no Evidence basis", ErrInvalidResultComposition, key)
+		}
 		referenced := make(map[string]struct{}, len(value.SupportingEvidenceRefs)+len(value.ContradictingEvidenceRefs))
 		for _, ref := range value.SupportingEvidenceRefs {
 			if _, exists := evidenceIDs[ref]; !exists || ref == "" {

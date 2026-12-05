@@ -17,7 +17,7 @@ var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persi
 // RunResultPayloadSchemaVersion is the immutable schema version of the
 // persisted RunResult payload. It is separate from Run Schema versions and
 // from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "1.0.0"
+const RunResultPayloadSchemaVersion = "2.0.0"
 
 // PersistedLLMExplanation keeps the model explanation explicitly
 // non-authoritative and records which response produced it.
@@ -44,17 +44,30 @@ type RunResultSourceRefs struct {
 	ClaimRefs           []string `json:"claim_refs"`
 }
 
+// PersistedConclusion is the deterministic Research-owned report conclusion.
+// It is required and never derived from LLM output.
+type PersistedConclusion struct {
+	Text               string   `json:"text"`
+	Actionability      string   `json:"actionability"`
+	DataStatus         string   `json:"data_status"`
+	DegradeReasons     []string `json:"degrade_reasons"`
+	NewsConclusionRefs []string `json:"news_conclusion_refs"`
+	GeneratorVersion   string   `json:"generator_version"`
+}
+
 // RunResultPayload is the only persistable projection of a complete report.
 // RiskDecision is an authoritative projection from the Quant risk Envelope,
 // not a copied Quant resource.
 type RunResultPayload struct {
-	SchemaVersion string                  `json:"schema_version"`
-	RunRef        string                  `json:"run_ref"`
-	SystemAsOf    string                  `json:"system_as_of"`
-	Sources       RunResultSourceRefs     `json:"sources"`
-	Explanation   PersistedLLMExplanation `json:"explanation"`
-	RiskDecision  *RiskDecision           `json:"risk_decision,omitempty"`
-	Limitations   []string                `json:"limitations"`
+	SchemaVersion     string                   `json:"schema_version"`
+	RunRef            string                   `json:"run_ref"`
+	SystemAsOf        string                   `json:"system_as_of"`
+	Sources           RunResultSourceRefs      `json:"sources"`
+	Conclusion        PersistedConclusion      `json:"conclusion"`
+	Explanation       *PersistedLLMExplanation `json:"explanation,omitempty"`
+	ExplanationStatus string                   `json:"explanation_status"`
+	RiskDecision      *RiskDecision            `json:"risk_decision,omitempty"`
+	Limitations       []string                 `json:"limitations"`
 }
 
 // RunResultFromComposed refuses to project empty or unbound reports. The
@@ -79,9 +92,16 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	if err != nil {
 		return RunResultPayload{}, err
 	}
-	explanation, err := persistableExplanation(composed.Explanation)
+	explanation, err := persistableExplanation(composed.Explanation, composed.ExplanationStatus)
 	if err != nil {
 		return RunResultPayload{}, err
+	}
+	conclusion, err := persistableConclusion(composed.Conclusion)
+	if err != nil {
+		return RunResultPayload{}, err
+	}
+	if conclusion.Actionability == "actionable" && riskDecision.Status != "pass" {
+		return RunResultPayload{}, fmt.Errorf("%w: actionable conclusion requires a pass risk decision", ErrRunResultNotPersistable)
 	}
 
 	contextSourceRefs := make([]string, 0)
@@ -163,9 +183,11 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 			EvidenceRefs:        sortedUniqueRunResultRefs(evidenceRefs),
 			ClaimRefs:           sortedUniqueRunResultRefs(claimRefs),
 		},
-		Explanation:  explanation,
-		RiskDecision: &riskDecision,
-		Limitations:  limitations,
+		Conclusion:        conclusion,
+		Explanation:       explanation,
+		ExplanationStatus: composed.ExplanationStatus,
+		RiskDecision:      &riskDecision,
+		Limitations:       limitations,
 	}
 	isolated, err := cloneJSON(payload)
 	if err != nil {
@@ -215,10 +237,71 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 	return projected, nil
 }
 
-func persistableExplanation(value *LLMExplanation) (PersistedLLMExplanation, error) {
-	if value == nil || strings.TrimSpace(value.Text) == "" ||
+func persistableConclusion(value ReportConclusion) (PersistedConclusion, error) {
+	if err := validateRunResultNamedRef("conclusion.text", value.Text); err != nil {
+		return PersistedConclusion{}, err
+	}
+	if err := validateRunResultNamedRef("conclusion.generator_version", value.GeneratorVersion); err != nil {
+		return PersistedConclusion{}, err
+	}
+	switch value.Actionability {
+	case "actionable", "research_only":
+	default:
+		return PersistedConclusion{}, fmt.Errorf("%w: conclusion.actionability is invalid", ErrRunResultNotPersistable)
+	}
+	switch value.DataStatus {
+	case "complete", "degraded":
+	default:
+		return PersistedConclusion{}, fmt.Errorf("%w: conclusion.data_status is invalid", ErrRunResultNotPersistable)
+	}
+	if value.DegradeReasons == nil || value.NewsConclusionRefs == nil {
+		return PersistedConclusion{}, fmt.Errorf("%w: conclusion arrays must be non-null", ErrRunResultNotPersistable)
+	}
+	for _, ref := range value.DegradeReasons {
+		if err := validateRunResultRef(ref); err != nil {
+			return PersistedConclusion{}, err
+		}
+	}
+	for _, ref := range value.NewsConclusionRefs {
+		if err := validateRunResultRef(ref); err != nil {
+			return PersistedConclusion{}, err
+		}
+	}
+	if value.Actionability == "actionable" && value.DataStatus != "complete" {
+		return PersistedConclusion{}, fmt.Errorf("%w: actionable conclusion must be complete", ErrRunResultNotPersistable)
+	}
+	if value.DataStatus == "complete" && len(value.DegradeReasons) > 0 {
+		return PersistedConclusion{}, fmt.Errorf("%w: complete conclusion must not carry degrade reasons", ErrRunResultNotPersistable)
+	}
+	if value.DataStatus == "degraded" && len(value.DegradeReasons) == 0 {
+		return PersistedConclusion{}, fmt.Errorf("%w: degraded conclusion requires degrade reasons", ErrRunResultNotPersistable)
+	}
+	return PersistedConclusion{
+		Text: value.Text, Actionability: value.Actionability, DataStatus: value.DataStatus,
+		DegradeReasons:     sortedUniqueRunResultRefs(value.DegradeReasons),
+		NewsConclusionRefs: sortedUniqueRunResultRefs(value.NewsConclusionRefs),
+		GeneratorVersion:   value.GeneratorVersion,
+	}, nil
+}
+
+func persistableExplanation(value *LLMExplanation, status string) (*PersistedLLMExplanation, error) {
+	if value == nil {
+		if status == "complete" {
+			return nil, fmt.Errorf("%w: explanation_status=complete requires an explanation", ErrRunResultNotPersistable)
+		}
+		switch status {
+		case "absent", "failed", "unconfigured":
+			return nil, nil
+		default:
+			return nil, fmt.Errorf("%w: explanation_status is invalid", ErrRunResultNotPersistable)
+		}
+	}
+	if status != "complete" {
+		return nil, fmt.Errorf("%w: an explanation requires explanation_status=complete", ErrRunResultNotPersistable)
+	}
+	if strings.TrimSpace(value.Text) == "" ||
 		value.Authority != LLMExplanationAuthority {
-		return PersistedLLMExplanation{}, fmt.Errorf("%w: non-authoritative explanation is missing", ErrRunResultNotPersistable)
+		return nil, fmt.Errorf("%w: non-authoritative explanation is invalid", ErrRunResultNotPersistable)
 	}
 	for name, field := range map[string]string{
 		"provider_id":     value.ProviderID,
@@ -228,10 +311,10 @@ func persistableExplanation(value *LLMExplanation) (PersistedLLMExplanation, err
 		"response_id":     value.ResponseID,
 	} {
 		if err := validateRunResultNamedRef(name, field); err != nil {
-			return PersistedLLMExplanation{}, err
+			return nil, err
 		}
 	}
-	return PersistedLLMExplanation{
+	return &PersistedLLMExplanation{
 		Text:           value.Text,
 		ProviderID:     value.ProviderID,
 		ModelRequested: value.ModelRequested,

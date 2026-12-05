@@ -48,6 +48,12 @@ func validCompositionInput() ResultCompositionInput {
 			ContradictingEvidenceRefs: []string{}, RequiredDataRefs: []string{},
 			InvalidationConditions: []string{}, Status: "proposed", Limitations: []string{},
 		}},
+		Conclusion: ReportConclusionInput{
+			Text: "本次任务覆盖量化与新闻结论，报告仅供研究参考。", Actionability: "research_only",
+			DataStatus: "complete", DegradeReasons: []string{}, NewsConclusionRefs: []string{"clm-1"},
+			GeneratorVersion: "research-report-conclusion-rules/1.0.0",
+		},
+		ExplanationStatus: "complete",
 		LLMResponse: &llmapp.ModelResponse{
 			RequestID: "req-1", CorrelationID: "corr-1", SystemAsOf: now,
 			ProviderID: "provider-a", ResponseID: "resp-1",
@@ -319,15 +325,15 @@ func TestComposeResultRejectsInvalidUTF8AcrossNestedInputs(t *testing.T) {
 	}
 }
 
-func TestComposeResultRejectsEvidenceWithoutAuthoritativeClaimRef(t *testing.T) {
+func TestComposeResultAcceptsEvidenceWithoutClaimRefCache(t *testing.T) {
 	input := validCompositionInput()
 	input.Evidence[0].ClaimRef = nil
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-		t.Fatalf("Evidence without Research-owned ClaimRef must fail closed, got %v", err)
+	if _, err := ComposeResult(input, nil); err != nil {
+		t.Fatalf("Evidence without a claim_ref cache must be accepted: %v", err)
 	}
 }
 
-func TestComposeResultRejectsClaimNotReferencedByIncludedEvidence(t *testing.T) {
+func TestComposeResultRejectsInconsistentClaimEvidenceLinks(t *testing.T) {
 	tests := []struct {
 		name   string
 		mutate func(*ResultCompositionInput)
@@ -347,11 +353,10 @@ func TestComposeResultRejectsClaimNotReferencedByIncludedEvidence(t *testing.T) 
 			},
 		},
 		{
-			name: "claim without evidence link",
+			name: "claim without any evidence basis",
 			mutate: func(input *ResultCompositionInput) {
-				second := input.Claims[0]
-				second.ClaimID = "clm-2"
-				input.Claims = append(input.Claims, second)
+				input.Claims[0].SupportingEvidenceRefs = []string{}
+				input.Claims[0].ContradictingEvidenceRefs = []string{}
 			},
 		},
 	}
@@ -360,7 +365,7 @@ func TestComposeResultRejectsClaimNotReferencedByIncludedEvidence(t *testing.T) 
 			input := validCompositionInput()
 			test.mutate(&input)
 			if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-				t.Fatalf("Claim ref set must be discovered only from included Evidence, got %v", err)
+				t.Fatalf("inconsistent Claim/Evidence link must fail closed, got %v", err)
 			}
 		})
 	}
