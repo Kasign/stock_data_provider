@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-05
-- 当前源码基线：`529b756693ebf4574ecb4c33fd9fdd8f874b0f57`（P1-07 + 集成验证）；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47488894041` / `47488894071` / `47488894078`）。集成 CI 在 `PLATFORM_STORAGE_INTEGRATION=1` 下执行 `go test -p 1 ./...`，其中 `ValidateSchema` 已纳入 `researchflow_run_evidence`，迁移 V3 与物理 Schema 一致性由既有 schema 集成测试守住。前一基线 `1b6ab007d` 三项 success（`47487973696` / `47487973574` / `47487973568`）。
+- 当前源码基线：`bd5209c813a41dcaa169b5abb2fe12a853f19a2d`（P1-08 完成）；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47490054970` / `47490054891` / `47490054899`）。前一基线 `529b75669`（P1-07 + 集成验证）三项 success（`47488894041` / `47488894071` / `47488894078`）。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
