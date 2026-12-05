@@ -1566,7 +1566,7 @@
               </section>
 
               <section class="settings-section" role="tabpanel" id="settings-notification-section" aria-labelledby="settings-notification-title" data-settings-panel hidden>
-                <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>按渠道引用或订阅 ID 读取服务端真实配置；凭据只保存引用，明文不回显。单渠道发送测试与投递记录暂无服务端接口。</p></div><span class="availability-pill is-readonly">服务端配置只读 · 订阅可创建</span></div>
+                <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>按渠道引用或订阅 ID 读取服务端真实配置；凭据只保存引用，明文不回显。单渠道发送测试与投递记录暂无服务端接口。</p></div><span class="availability-pill is-readonly">服务端配置 · 渠道版本发布 / 订阅创建与追加</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>渠道配置查询</strong><p>服务端按 channel_ref 返回当前最高版本的配置快照与 Digest。</p></div></div>
                   <div class="settings-field-grid">
@@ -1576,10 +1576,16 @@
                   <div id="admin-channel-result">
                   <p id="admin-channel-summary" class="settings-inline-info">尚未查询。</p>
                   <div class="settings-field-grid">
+                    <div><span class="settings-status-label">配置版本</span><p id="admin-channel-version" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">凭据引用</span><p id="admin-channel-secret" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">配置 Digest</span><p id="admin-channel-digest" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">幂等能力</span><p id="admin-channel-idempotency" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">凭据边界</span><p id="admin-channel-note" class="settings-inline-status">—</p></div>
+                  </div>
+                  <div class="settings-group-heading"><div><strong>发布渠道新版本</strong><p>基于最近一次查询到的配置回填，仅可切换启用状态；乐观锁使用当前 config_version。</p></div></div>
+                  <div class="settings-field-grid">
+                    <label class="field"><span>启用状态</span><select id="admin-channel-enabled" disabled aria-disabled="true"><option value="true">已启用</option><option value="false">已停用</option></select></label>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-channel-publish" type="button" disabled aria-disabled="true">发布渠道版本</button><span id="admin-channel-publish-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
                   </div>
                   </div>
                   <div class="settings-divider"></div>
@@ -1602,6 +1608,11 @@
                     <div><span class="settings-status-label">模板</span><p id="admin-subscription-template" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">生效时间</span><p id="admin-subscription-effective" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">过滤器</span><p id="admin-subscription-filters" class="settings-inline-status">—</p></div>
+                  </div>
+                  <div class="settings-group-heading"><div><strong>追加订阅版本</strong><p>基于最近一次查询到的订阅回填事件类型、渠道与模板；切换状态并以当前 version 作为乐观锁。</p></div></div>
+                  <div class="settings-field-grid">
+                    <label class="field"><span>新状态</span><select id="admin-subscription-next-status" disabled aria-disabled="true"><option value="active">active（启用）</option><option value="paused">paused（暂停）</option><option value="disabled">disabled（停用）</option></select></label>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-subscription-append" type="button" disabled aria-disabled="true">追加订阅版本</button><span id="admin-subscription-append-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
                   </div>
                   </div>
                   <p class="settings-boundary-note">通知收件箱、单渠道发送测试与投递记录暂无服务端 API；渠道配置与订阅关系来自服务端真实接口，不等同于本地偏好。不得把本地偏好保存结果解释为服务端订阅或发送成功。</p>

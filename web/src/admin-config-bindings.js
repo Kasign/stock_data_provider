@@ -2,8 +2,10 @@
 // 只渲染服务端真实返回的数据；查询失败显示错误，不回退到模拟数据。
 import {
   getNotificationChannel,
+  publishNotificationChannelVersion,
   createNotificationSubscription,
   getNotificationSubscription,
+  appendNotificationSubscriptionVersion,
   getQuantResultAccessPolicy,
   publishQuantResultAccessPolicy,
   revokeQuantResultAccessPolicy,
@@ -38,6 +40,7 @@ function displayList(values) {
 function renderChannel(doc, view) {
   text(doc, "#admin-channel-summary",
     `${view.channelRef} · ${view.channelKind} · ${view.enabled ? "已启用" : "已停用"}`);
+  text(doc, "#admin-channel-version", `v${view.configVersion}`);
   text(doc, "#admin-channel-secret", view.secretRef);
   text(doc, "#admin-channel-digest", view.digest);
   text(doc, "#admin-channel-idempotency", view.idempotency);
@@ -71,6 +74,9 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   if (!doc?.querySelector) return { refreshPolicies: async () => {} };
   // 乐观锁版本只来自最近一次真实 GET 响应；读取失败时保持 null，禁止写操作。
   let quantVersion = null;
+  // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
+  let currentChannel = null;
+  let currentSubscription = null;
 
   doc.querySelector("#admin-channel-query")?.addEventListener("click", async () => {
     const channelRef = fieldValue(doc, "#admin-channel-ref");
@@ -78,9 +84,25 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-channel-status", "正在查询…", false);
     try {
       const response = await getNotificationChannel(getSettings(), channelRef);
-      renderChannel(doc, projectNotificationChannel(response));
+      const view = projectNotificationChannel(response);
+      currentChannel = view;
+      renderChannel(doc, view);
+      // 查询成功后启用「发布渠道版本」控件，并回填当前启用状态。
+      const enabledSelect = doc.querySelector("#admin-channel-enabled");
+      if (enabledSelect) {
+        enabledSelect.value = String(view.enabled);
+        enabledSelect.disabled = false;
+        enabledSelect.setAttribute("aria-disabled", "false");
+      }
+      const publishButton = doc.querySelector("#admin-channel-publish");
+      if (publishButton) {
+        publishButton.disabled = false;
+        publishButton.setAttribute("aria-disabled", "false");
+      }
       status(doc, "#admin-channel-status", "已读取服务端配置。", true);
     } catch (error) {
+      currentChannel = null;
+      disableChannelWrites(doc);
       status(doc, "#admin-channel-status", "查询失败：" + (error?.message || "未知错误"), false);
     }
   });
@@ -91,9 +113,24 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-subscription-status", "正在查询…", false);
     try {
       const response = await getNotificationSubscription(getSettings(), subscriptionId);
-      renderSubscription(doc, projectNotificationSubscription(response));
+      const view = projectNotificationSubscription(response);
+      currentSubscription = view;
+      renderSubscription(doc, view);
+      const statusSelect = doc.querySelector("#admin-subscription-next-status");
+      if (statusSelect) {
+        statusSelect.value = view.status;
+        statusSelect.disabled = false;
+        statusSelect.setAttribute("aria-disabled", "false");
+      }
+      const appendButton = doc.querySelector("#admin-subscription-append");
+      if (appendButton) {
+        appendButton.disabled = false;
+        appendButton.setAttribute("aria-disabled", "false");
+      }
       status(doc, "#admin-subscription-status", "已读取服务端订阅。", true);
     } catch (error) {
+      currentSubscription = null;
+      disableSubscriptionWrites(doc);
       status(doc, "#admin-subscription-status", "查询失败：" + (error?.message || "未知错误"), false);
     }
   });
@@ -126,6 +163,79 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       status(doc, "#admin-subscription-create-status", "创建失败：" + (error?.message || "未知错误"), false);
     }
   });
+
+  doc.querySelector("#admin-channel-publish")?.addEventListener("click", async () => {
+    if (!currentChannel) {
+      return status(doc, "#admin-channel-publish-status", "请先成功查询渠道后再发布。", false);
+    }
+    const enabledSelect = doc.querySelector("#admin-channel-enabled");
+    const enabled = enabledSelect ? enabledSelect.value === "true" : currentChannel.enabled;
+    const expected = currentChannel.configVersion;
+    status(doc, "#admin-channel-publish-status", "正在发布…", false);
+    try {
+      const response = await publishNotificationChannelVersion(getSettings(), currentChannel.channelRef, {
+        schema_version: "1.0.0",
+        expected_current_version: expected,
+        configuration: {
+          channel_ref: currentChannel.channelRef,
+          config_version: expected + 1,
+          channel_kind: currentChannel.channelKind,
+          enabled,
+          secret_ref: currentChannel.rawSecretRef,
+          capabilities: currentChannel.capabilities,
+          retryable_error_codes: currentChannel.retryableErrorCodes
+        }
+      });
+      const view = projectNotificationChannel(response);
+      currentChannel = view;
+      renderChannel(doc, view);
+      if (enabledSelect) enabledSelect.value = String(view.enabled);
+      status(doc, "#admin-channel-publish-status", "已发布渠道 v" + view.configVersion + "。", true);
+    } catch (error) {
+      status(doc, "#admin-channel-publish-status", "发布失败：" + (error?.message || "未知错误"), false);
+    }
+  });
+
+  doc.querySelector("#admin-subscription-append")?.addEventListener("click", async () => {
+    if (!currentSubscription) {
+      return status(doc, "#admin-subscription-append-status", "请先成功查询订阅后再追加。", false);
+    }
+    const statusSelect = doc.querySelector("#admin-subscription-next-status");
+    const nextStatus = statusSelect ? statusSelect.value : currentSubscription.status;
+    const expected = currentSubscription.version;
+    status(doc, "#admin-subscription-append-status", "正在追加…", false);
+    try {
+      const response = await appendNotificationSubscriptionVersion(getSettings(), currentSubscription.subscriptionId, {
+        schema_version: "1.0.0",
+        expected_current_version: expected,
+        status: nextStatus,
+        event_type: currentSubscription.eventType,
+        channel_ref: currentSubscription.channelRef,
+        template_id: currentSubscription.templateId
+      });
+      const view = projectNotificationSubscription(response);
+      currentSubscription = view;
+      renderSubscription(doc, view);
+      if (statusSelect) statusSelect.value = view.status;
+      status(doc, "#admin-subscription-append-status", "已追加订阅 v" + view.version + "。", true);
+    } catch (error) {
+      status(doc, "#admin-subscription-append-status", "追加失败：" + (error?.message || "未知错误"), false);
+    }
+  });
+
+  function disableChannelWrites(targetDoc) {
+    const enabledSelect = targetDoc.querySelector("#admin-channel-enabled");
+    if (enabledSelect) { enabledSelect.disabled = true; enabledSelect.setAttribute("aria-disabled", "true"); }
+    const publishButton = targetDoc.querySelector("#admin-channel-publish");
+    if (publishButton) { publishButton.disabled = true; publishButton.setAttribute("aria-disabled", "true"); }
+  }
+
+  function disableSubscriptionWrites(targetDoc) {
+    const statusSelect = targetDoc.querySelector("#admin-subscription-next-status");
+    if (statusSelect) { statusSelect.disabled = true; statusSelect.setAttribute("aria-disabled", "true"); }
+    const appendButton = targetDoc.querySelector("#admin-subscription-append");
+    if (appendButton) { appendButton.disabled = true; appendButton.setAttribute("aria-disabled", "true"); }
+  }
 
   function getSettings() {
     try {

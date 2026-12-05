@@ -13,27 +13,40 @@ test("通知渠道投影只显示真实字段，不伪造凭据或能力", () =>
     schema_version: "1.0.0",
     configuration: {
       channel_ref: "wecom-primary",
+      config_version: 3,
       channel_kind: "wecom_group_bot",
       enabled: true,
       secret_ref: "env://NOTIFICATION_WECOM_PRIMARY",
-      capabilities: { supports_idempotency: "unsupported" }
+      capabilities: { supports_idempotency: "unsupported" },
+      retryable_error_codes: ["timeout"]
     },
     digest: "sha256:abc",
     duplicate: false
   });
   assert.equal(view.channelRef, "wecom-primary");
   assert.equal(view.channelKind, "wecom_group_bot");
+  assert.equal(view.configVersion, 3);
   assert.equal(view.enabled, true);
   assert.equal(view.secretRef, "env://NOTIFICATION_WECOM_PRIMARY");
   assert.equal(view.digest, "sha256:abc");
   assert.equal(view.idempotency, "unsupported");
   assert.equal(view.hasSecretValue, false);
+  assert.deepEqual(view.retryableErrorCodes, ["timeout"]);
 });
 
 test("通知渠道投影拒绝非 1.0.0 包络与结构不符", () => {
   assert.throws(() => projectNotificationChannel({ schema_version: "2.0.0" }), /1\.0\.0/);
   assert.throws(() => projectNotificationChannel({ schema_version: "1.0.0", configuration: null }), /configuration/);
   assert.throws(() => projectNotificationChannel(null), /对象/);
+});
+
+test("通知渠道投影拒绝缺失或非正 config_version", () => {
+  const base = { schema_version: "1.0.0", configuration: { channel_ref: "c", channel_kind: "k", enabled: true, capabilities: {} } };
+  assert.throws(() => projectNotificationChannel(base), /config_version/);
+  assert.throws(() => projectNotificationChannel({
+    schema_version: "1.0.0",
+    configuration: { channel_ref: "c", channel_kind: "k", enabled: true, config_version: 0, capabilities: {} }
+  }), /config_version/);
 });
 
 test("订阅投影保留版本与状态，filters 只显示是否存在", () => {
@@ -52,6 +65,26 @@ test("订阅投影保留版本与状态，filters 只显示是否存在", () => 
   assert.equal(view.channelRef, "wecom-primary");
   assert.equal(view.effectiveAt, "2026-12-05T08:00:00Z");
   assert.equal(view.hasFilters, false);
+});
+
+test("订阅投影接受服务端三态状态 active/paused/disabled", () => {
+  for (const status of ["active", "paused", "disabled"]) {
+    const view = projectNotificationSubscription({
+      schema_version: "1.0.0",
+      subscription: {
+        subscription_id: "sub-1", version: 1, status,
+        event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
+      }
+    });
+    assert.equal(view.status, status);
+  }
+  assert.throws(() => projectNotificationSubscription({
+    schema_version: "1.0.0",
+    subscription: {
+      subscription_id: "sub-1", version: 1, status: "inactive",
+      event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
+    }
+  }), /status/);
 });
 
 test("内置事件类型白名单固定为文档登记的三种", () => {

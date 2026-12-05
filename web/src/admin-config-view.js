@@ -42,18 +42,32 @@ export function projectNotificationChannel(response) {
   const channelRef = nonEmptyString(config.channel_ref, "channel_ref");
   const channelKind = nonEmptyString(config.channel_kind, "channel_kind");
   if (typeof config.enabled !== "boolean") throw new Error("通知渠道 enabled 必须是布尔值。");
+  if (!Number.isInteger(config.config_version) || config.config_version < 1) {
+    throw new Error("通知渠道 config_version 必须是正整数。");
+  }
   const capabilities = requireObject(config.capabilities, "通知渠道 capabilities");
   const idempotency = optionalString(capabilities.supports_idempotency);
+  // retryable_error_codes 仅服务端校验需要，投影层保留原始值供「发布渠道版本」回填；
+  // 不在此展开渲染，避免把服务端字段误当作用户可编辑项。
+  const retryableErrorCodes = Array.isArray(config.retryable_error_codes)
+    ? config.retryable_error_codes.filter((code) => typeof code === "string")
+    : [];
   return {
     channelRef,
     channelKind,
+    configVersion: config.config_version,
     enabled: config.enabled,
     secretRef: optionalString(config.secret_ref),
     digest: nonEmptyString(envelope.digest, "digest"),
     duplicate: envelope.duplicate === true,
     idempotency,
     // Secret 明文永不由服务端返回；此标志只说明存在引用，不代表可读取凭据。
-    hasSecretValue: false
+    hasSecretValue: false,
+    // 发布新版本所需的完整配置快照（capabilities + retryable_error_codes 原样保留）。
+    capabilities,
+    retryableErrorCodes,
+    // 原始 secret_ref：发布回填时保留真实值（可能为空），不用展示占位符「—」。
+    rawSecretRef: typeof config.secret_ref === "string" ? config.secret_ref : ""
   };
 }
 
@@ -69,7 +83,7 @@ export function projectNotificationSubscription(response) {
     throw new Error("subscription.version 必须是正整数。");
   }
   const status = nonEmptyString(subscription.status, "status");
-  if (!["active", "inactive"].includes(status)) throw new Error("subscription.status 不受支持。");
+  if (!["active", "paused", "disabled"].includes(status)) throw new Error("subscription.status 不受支持。");
   return {
     subscriptionId,
     version: subscription.version,
