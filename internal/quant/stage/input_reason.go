@@ -1,0 +1,40 @@
+package stage
+
+import (
+	"errors"
+	"fmt"
+
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+	"example.com/stock-analysis-flow/internal/quant/application"
+)
+
+// closeSeriesInputNotApplicable 把 Data 已确认的 Close Series 输入不适用事实
+// 映射为 Quant 的精确输入原因。
+//
+// 只在 Data 明确给出原因时转换：基础设施故障、契约不一致或未知原因保持原错误，
+// 由 Stage 层按执行失败处理并记录原始错误，不做猜测式归类。
+//
+// 返回值同时保留 *InputNotApplicableError（供 Stage 层投影 reason code）和原始
+// Data 错误（供日志定位缺口），因此用双 %w 包装而不是丢弃 cause。
+func closeSeriesInputNotApplicable(err error) error {
+	var input *marketdatacontract.CloseSeriesInputError
+	if !errors.As(err, &input) || input == nil {
+		return err
+	}
+	var reasonCode string
+	switch input.Reason {
+	case marketdatacontract.CloseSeriesInputPITUnavailable:
+		reasonCode = application.ReasonInputPITUnavailable
+	case marketdatacontract.CloseSeriesInputQualityInvalid:
+		reasonCode = application.ReasonInputQualityInvalid
+	case marketdatacontract.CloseSeriesInputCalendarInvalid:
+		reasonCode = application.ReasonInputCalendarInvalid
+	case marketdatacontract.CloseSeriesInputCoverageInsufficient:
+		reasonCode = application.ReasonInputCoverageInsufficient
+	case marketdatacontract.CloseSeriesInputBarsBelowMinimum:
+		reasonCode = application.ReasonInputBarsBelowMinimum
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reasonCode}, err)
+}

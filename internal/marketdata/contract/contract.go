@@ -60,6 +60,19 @@ type (
 
 const AdjustmentNone = marketdataapp.AdjustmentNone
 
+// Close Series 输入适用性错误分类：消费者据此把"输入不可用"与基础设施故障区分开。
+type CloseSeriesInputError = marketdataapp.CloseSeriesInputError
+
+type CloseSeriesInputReason = marketdataapp.CloseSeriesInputReason
+
+const (
+	CloseSeriesInputPITUnavailable       = marketdataapp.CloseSeriesInputPITUnavailable
+	CloseSeriesInputQualityInvalid       = marketdataapp.CloseSeriesInputQualityInvalid
+	CloseSeriesInputCalendarInvalid      = marketdataapp.CloseSeriesInputCalendarInvalid
+	CloseSeriesInputCoverageInsufficient = marketdataapp.CloseSeriesInputCoverageInsufficient
+	CloseSeriesInputBarsBelowMinimum     = marketdataapp.CloseSeriesInputBarsBelowMinimum
+)
+
 // 网络层端口别名。
 type (
 	HTTPDoer        = marketdataprovider.HTTPDoer

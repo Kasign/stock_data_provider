@@ -112,3 +112,12 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 迁移后这些测试直接构造模块 Stage Executor，并使用 Researchflow Stage Port 请求/结果；不再经 Server 的测试包装器执行。
 - Server 仍保留 Quant Workflow Template、参数 Schema、Dispatcher、Output Registry 全局版本和 Result Association 测试。下一步逐项判断：模板/Schema/Applicability 归 Researchflow；Quant Result Output DTO、身份提取和 Stage 清单归 Quant；Root 注册与跨模块访问顺序归 Server。
 - 最新 HEAD 8101acf 的 Required checks、Go test suite、Integration CI、Quant module validation 尚待最终结果。
+
+
+## 2026-12-05 QNT-FAIL-001：失败原因可诊断化（已修复，待环境复验）
+
+- 现象：一次 Run 同时出现 `quant_sma20/factor/trend/risk_execution_failed`。`internal/quant/bootstrap/researchflow_executor.go` 的兜底分支只产出该码，底层 error 既不落日志也不进结果，无法区分输入缺口与基础设施故障。
+- 输入原因精确化：Data `marketdata/app` 新增 `CloseSeriesInputError`（pit / quality / calendar / coverage / bars_below_minimum），`BuildDailyBarsCloseSeriesInput` 按缺口返回并经 `marketdata/contract` alias 公开；`quant/stage` 新增 `closeSeriesInputNotApplicable()`，SMA20/Factor/Trend 在 Data 快照创建失败处映射为 `application.InputNotApplicableError`，Executor 因此投影出 `quant_*_input_*` 精确码。
+- 可观测性：四个 Executor 的失败统一经 `quantStageFailed()`，把 `stage_code/reason_code/run_ref/stage_ref/attempt_ref/correlation_id/error` 写入 `slog`；对外 reason code 仍限定在冻结枚举内，不泄漏内部错误文本。
+- 未覆盖：risk 的 trading-status / order-book / limit-pool 快照创建失败仍投 `quant_risk_execution_failed`，本轮只补日志；非输入原因（DB、契约不一致、provider 不支持）保持原错误，不做猜测归类。
+- 验证：新增 Data 分类表测试、Quant 映射测试、Executor 日志与 reason 不泄漏测试；变异绕过映射可使测试全红。`go test ./internal/quant/... ./internal/marketdata/... ./internal/server/...` 通过；CI 记 `not_run`。

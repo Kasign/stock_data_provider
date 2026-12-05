@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,5 +106,44 @@ func TestQuantSMA20StageExecutorMapsInputInapplicableReason(t *testing.T) {
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_sma20_input_bars_below_minimum"}) {
 		t.Fatalf("ReasonCodes = %v, want quant_sma20_input_bars_below_minimum", result.ReasonCodes)
+	}
+}
+
+// TestQuantStageExecutionFailureIsLoggedWithoutLeakingInternals 固定住失败可观测性：
+// 对外 reason code 仍是冻结枚举内的 execution_failed，底层错误只进服务端日志。
+// 没有这条日志，四个 Stage 同时失败时无法区分"输入缺失"与"基础设施故障"。
+func TestQuantStageExecutionFailureIsLoggedWithoutLeakingInternals(t *testing.T) {
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	adapter := &quantSMA20StageAdapterStub{err: errors.New("database is unreachable")}
+	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		StageCode:  quantstage.SMA20StageCode,
+		RunRef:     "run:observability",
+		StageRef:   "stage:observability",
+		AttemptRef: "attempt:observability",
+		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
+		SystemAsOf: time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC), ResourcePolicy: validQuantSMA20StagePolicy(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_sma20_execution_failed"}) {
+		t.Fatalf("ReasonCodes = %v, want the frozen execution_failed code", result.ReasonCodes)
+	}
+	output := logged.String()
+	for _, expected := range []string{
+		"stage_code=quant.sma20",
+		"reason_code=quant_sma20_execution_failed",
+		"run_ref=run:observability",
+		"stage_ref=stage:observability",
+		"attempt_ref=attempt:observability",
+		"database is unreachable",
+	} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("failure log is missing %q: %s", expected, output)
+		}
 	}
 }

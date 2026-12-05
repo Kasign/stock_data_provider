@@ -109,7 +109,9 @@ func (adapter *SMA20Adapter) Execute(ctx context.Context, request SMA20Request) 
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if err != nil {
-		return SMA20Output{}, SMA20QualitySummary{}, fmt.Errorf("create authorized Data Snapshot for SMA20: %w", err)
+		return SMA20Output{}, SMA20QualitySummary{}, closeSeriesInputNotApplicable(
+			fmt.Errorf("create authorized Data Snapshot for SMA20: %w", err),
+		)
 	}
 	if strings.TrimSpace(refs.SnapshotRef) == "" || strings.TrimSpace(refs.AuthorizationRef) == "" {
 		return SMA20Output{}, SMA20QualitySummary{}, ErrInvalidSMA20StageRequest

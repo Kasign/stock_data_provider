@@ -75,7 +75,9 @@ func (adapter *FactorAdapter) Execute(
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if err != nil {
-		return FactorOutput{}, FactorQualitySummary{}, fmt.Errorf("create authorized Data Snapshot for Factor: %w", err)
+		return FactorOutput{}, FactorQualitySummary{}, closeSeriesInputNotApplicable(
+			fmt.Errorf("create authorized Data Snapshot for Factor: %w", err),
+		)
 	}
 	if strings.TrimSpace(refs.SnapshotRef) == "" || strings.TrimSpace(refs.AuthorizationRef) == "" {
 		return FactorOutput{}, FactorQualitySummary{}, ErrInvalidFactorStageRequest

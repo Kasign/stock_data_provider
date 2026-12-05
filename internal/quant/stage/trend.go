@@ -69,7 +69,9 @@ func (adapter *TrendAdapter) Execute(
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if err != nil {
-		return TrendOutput{}, TrendQualitySummary{}, fmt.Errorf("create authorized Data Snapshot for Trend: %w", err)
+		return TrendOutput{}, TrendQualitySummary{}, closeSeriesInputNotApplicable(
+			fmt.Errorf("create authorized Data Snapshot for Trend: %w", err),
+		)
 	}
 	if strings.TrimSpace(refs.SnapshotRef) == "" || strings.TrimSpace(refs.AuthorizationRef) == "" {
 		return TrendOutput{}, TrendQualitySummary{}, ErrInvalidTrendStageRequest

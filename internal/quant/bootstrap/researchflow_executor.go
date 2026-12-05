@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
@@ -15,6 +16,34 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
+
+// quantStageFailed 是四个 Quant Stage 共用的失败投影：
+// 对外只返回冻结契约内的 reason code，对内把原始错误连同 Stage 身份写入服务端日志。
+//
+// 存在的理由：历史上四个 Stage 的兜底分支只产出 execution_failed，底层 error 被
+// 完全丢弃，导致"输入缺失/日历降级/基础设施故障"在运维侧不可区分。对外契约不能
+// 携带内部错误文本，因此原始错误只进日志，不改变对外 reason code 的可枚举性。
+func quantStageFailed(
+	request stageport.StageExecutionRequest,
+	reasonCode string,
+	cause error,
+) stageport.StageExecutionResult {
+	slog.Error("Quant Stage execution failed",
+		"stage_code", request.StageCode,
+		"reason_code", reasonCode,
+		"run_ref", request.RunRef,
+		"stage_ref", request.StageRef,
+		"attempt_ref", request.AttemptRef,
+		"correlation_id", request.CorrelationID,
+		"system_as_of", request.SystemAsOf,
+		"error", cause,
+	)
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageFailed,
+		ReasonCodes:   []string{reasonCode},
+	}
+}
 
 const (
 	QuantSMA20StageCode  = quantstage.SMA20StageCode
@@ -44,13 +73,16 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
-		return failedQuantSMA20Stage("quant_resource_policy_invalid"), nil
+		return quantStageFailed(request, "quant_resource_policy_invalid", err), nil
 	}
 	var parameters quantSMA20StageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantSMA20Stage("quant_sma20_invalid_parameters"), nil
+	if err = decoder.Decode(&parameters); err == nil {
+		err = ensureQuantJSONEOF(decoder)
+	}
+	if err != nil {
+		return quantStageFailed(request, "quant_sma20_invalid_parameters", err), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.SMA20Request{
 		Symbol: parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
@@ -71,21 +103,21 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 				ReasonCodes:   []string{"quant_sma20_cancelled"},
 			}, nil
 		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
-			return failedQuantSMA20Stage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
+			return quantStageFailed(request, dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err)), err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_sma20_", err); ok {
-				return failedQuantSMA20Stage(reasonCode), nil
+				return quantStageFailed(request, reasonCode, err), nil
 			}
-			return failedQuantSMA20Stage("quant_sma20_execution_failed"), nil
+			return quantStageFailed(request, "quant_sma20_execution_failed", err), nil
 		}
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
-		return failedQuantSMA20Stage("quant_sma20_output_encoding_failed"), nil
+		return quantStageFailed(request, "quant_sma20_output_encoding_failed", err), nil
 	}
 	qualityJSON, err := json.Marshal(quality)
 	if err != nil {
-		return failedQuantSMA20Stage("quant_sma20_quality_encoding_failed"), nil
+		return quantStageFailed(request, "quant_sma20_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.SMA20OutputType,
@@ -109,7 +141,8 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 			ReasonCodes:    []string{"quant_sma20_insufficient_data"},
 		}, nil
 	default:
-		return failedQuantSMA20Stage("quant_sma20_result_status_invalid"), nil
+		return quantStageFailed(request, "quant_sma20_result_status_invalid",
+			fmt.Errorf("unexpected metric status %q", output.MetricStatus)), nil
 	}
 }
 
@@ -139,18 +172,10 @@ func dataAuthorizationReasonCode(kind marketdataapp.AuthorizationKind) string {
 	}
 }
 
-func failedQuantSMA20Stage(reasonCode string) stageport.StageExecutionResult {
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptFailed,
-		StageStatus:   stageport.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
-}
-
 func ensureQuantJSONEOF(decoder *json.Decoder) error {
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
-		return errors.New("Quant SMA20 parameters contain trailing JSON")
+		return errors.New("Quant stage parameters contain trailing JSON")
 	}
 	return nil
 }
@@ -191,13 +216,16 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
-		return failedQuantFactorStage("quant_resource_policy_invalid"), nil
+		return quantStageFailed(request, "quant_resource_policy_invalid", err), nil
 	}
 	var parameters quantFactorStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
+	if err = decoder.Decode(&parameters); err == nil {
+		err = ensureQuantJSONEOF(decoder)
+	}
+	if err != nil {
+		return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.FactorRequest{
 		FactorCode: parameters.FactorCode,
@@ -219,23 +247,23 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 				ReasonCodes:   []string{"quant_factor_cancelled"},
 			}, nil
 		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
-			return failedQuantFactorStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
+			return quantStageFailed(request, dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err)), err), nil
 		case errors.Is(err, quantstage.ErrInvalidFactorStageRequest):
-			return failedQuantFactorStage("quant_factor_invalid_parameters"), nil
+			return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_factor_", err); ok {
-				return failedQuantFactorStage(reasonCode), nil
+				return quantStageFailed(request, reasonCode, err), nil
 			}
-			return failedQuantFactorStage("quant_factor_execution_failed"), nil
+			return quantStageFailed(request, "quant_factor_execution_failed", err), nil
 		}
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
-		return failedQuantFactorStage("quant_factor_output_encoding_failed"), nil
+		return quantStageFailed(request, "quant_factor_output_encoding_failed", err), nil
 	}
 	qualityJSON, err := json.Marshal(quality)
 	if err != nil {
-		return failedQuantFactorStage("quant_factor_quality_encoding_failed"), nil
+		return quantStageFailed(request, "quant_factor_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.FactorOutputType,
@@ -259,15 +287,8 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 			ReasonCodes:    []string{"quant_factor_insufficient_data"},
 		}, nil
 	default:
-		return failedQuantFactorStage("quant_factor_result_status_invalid"), nil
-	}
-}
-
-func failedQuantFactorStage(reasonCode string) stageport.StageExecutionResult {
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptFailed,
-		StageStatus:   stageport.StageFailed,
-		ReasonCodes:   []string{reasonCode},
+		return quantStageFailed(request, "quant_factor_result_status_invalid",
+			fmt.Errorf("unexpected metric status %q", output.MetricStatus)), nil
 	}
 }
 
@@ -297,13 +318,16 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
-		return failedQuantTrendStage("quant_resource_policy_invalid"), nil
+		return quantStageFailed(request, "quant_resource_policy_invalid", err), nil
 	}
 	var parameters quantTrendStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
+	if err = decoder.Decode(&parameters); err == nil {
+		err = ensureQuantJSONEOF(decoder)
+	}
+	if err != nil {
+		return quantStageFailed(request, "quant_trend_invalid_parameters", err), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.TrendRequest{
 		Symbol:    parameters.Symbol,
@@ -325,23 +349,23 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 				ReasonCodes:   []string{"quant_trend_cancelled"},
 			}, nil
 		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
-			return failedQuantTrendStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
+			return quantStageFailed(request, dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err)), err), nil
 		case errors.Is(err, quantstage.ErrInvalidTrendStageRequest):
-			return failedQuantTrendStage("quant_trend_invalid_parameters"), nil
+			return quantStageFailed(request, "quant_trend_invalid_parameters", err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_trend_", err); ok {
-				return failedQuantTrendStage(reasonCode), nil
+				return quantStageFailed(request, reasonCode, err), nil
 			}
-			return failedQuantTrendStage("quant_trend_execution_failed"), nil
+			return quantStageFailed(request, "quant_trend_execution_failed", err), nil
 		}
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
-		return failedQuantTrendStage("quant_trend_output_encoding_failed"), nil
+		return quantStageFailed(request, "quant_trend_output_encoding_failed", err), nil
 	}
 	qualityJSON, err := json.Marshal(quality)
 	if err != nil {
-		return failedQuantTrendStage("quant_trend_quality_encoding_failed"), nil
+		return quantStageFailed(request, "quant_trend_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.TrendOutputType,
@@ -365,15 +389,8 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 			ReasonCodes:    []string{"quant_trend_insufficient_data"},
 		}, nil
 	default:
-		return failedQuantTrendStage("quant_trend_result_status_invalid"), nil
-	}
-}
-
-func failedQuantTrendStage(reasonCode string) stageport.StageExecutionResult {
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptFailed,
-		StageStatus:   stageport.StageFailed,
-		ReasonCodes:   []string{reasonCode},
+		return quantStageFailed(request, "quant_trend_result_status_invalid",
+			fmt.Errorf("unexpected result status %q", output.ResultStatus)), nil
 	}
 }
 
@@ -402,13 +419,18 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 	var parameters quantRiskStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&parameters); err != nil || ensureQuantJSONEOF(decoder) != nil {
-		return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
+	decodeErr := decoder.Decode(&parameters)
+	if decodeErr == nil {
+		decodeErr = ensureQuantJSONEOF(decoder)
+	}
+	if decodeErr != nil {
+		return quantStageFailed(request, "quant_risk_invalid_parameters", decodeErr), nil
 	}
 	// 参数 Schema 在创建 Run 时已校验过，但执行期仍要自己把关：
 	// 空 symbol/trade_date 会让 Data 用空值去查 PIT，属于必须前置拦掉的错配。
 	if parameters.Symbol == "" || parameters.TradeDate == "" {
-		return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
+		return quantStageFailed(request, "quant_risk_invalid_parameters",
+			errors.New("risk stage requires non-empty symbol and trade_date")), nil
 	}
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.RiskRequest{
 		Symbol: parameters.Symbol, TradeDate: parameters.TradeDate, SystemAsOf: request.SystemAsOf,
@@ -428,30 +450,31 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 				ReasonCodes:   []string{"quant_risk_cancelled"},
 			}, nil
 		case marketdataapp.ClassifyAuthorizationError(err) != marketdataapp.AuthorizationNone:
-			return failedQuantRiskStage(dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err))), nil
+			return quantStageFailed(request, dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err)), err), nil
 		case errors.Is(err, quantstage.ErrInvalidRiskStageRequest),
 			errors.Is(err, quantapplication.ErrInvalidCreateRiskRequest):
-			return failedQuantRiskStage("quant_risk_invalid_parameters"), nil
+			return quantStageFailed(request, "quant_risk_invalid_parameters", err), nil
 		case errors.Is(err, quantapplication.ErrInvalidRiskSnapshot),
 			errors.Is(err, quantapplication.ErrInvalidTradingFactsSnapshot),
 			errors.Is(err, quantapplication.ErrInvalidOrderBookFactsSnapshot):
-			return failedQuantRiskStage("quant_risk_invalid_facts_snapshot"), nil
+			return quantStageFailed(request, "quant_risk_invalid_facts_snapshot", err), nil
 		default:
-			return failedQuantRiskStage("quant_risk_execution_failed"), nil
+			return quantStageFailed(request, "quant_risk_execution_failed", err), nil
 		}
 	}
 	// 规则执行失败（unknown）不是"评估完成"：不产出可读的 Stage Output，
 	// 否则下游会把 failed 的决策当成一次正常评估结果。
 	if output.Status != risk.DecisionPass && output.Status != risk.DecisionReject {
-		return failedQuantRiskStage("quant_risk_decision_unknown"), nil
+		return quantStageFailed(request, "quant_risk_decision_unknown",
+			fmt.Errorf("unexpected risk decision status %q", output.Status)), nil
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
-		return failedQuantRiskStage("quant_risk_output_encoding_failed"), nil
+		return quantStageFailed(request, "quant_risk_output_encoding_failed", err), nil
 	}
 	qualityJSON, err := json.Marshal(quality)
 	if err != nil {
-		return failedQuantRiskStage("quant_risk_quality_encoding_failed"), nil
+		return quantStageFailed(request, "quant_risk_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.RiskOutputType,
@@ -473,14 +496,6 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 		StageStatus:    stageport.StageSucceeded,
 		ProviderResult: providerResult,
 	}, nil
-}
-
-func failedQuantRiskStage(reasonCode string) stageport.StageExecutionResult {
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptFailed,
-		StageStatus:   stageport.StageFailed,
-		ReasonCodes:   []string{reasonCode},
-	}
 }
 
 var _ stageport.Executor = quantRiskStageExecutor{}

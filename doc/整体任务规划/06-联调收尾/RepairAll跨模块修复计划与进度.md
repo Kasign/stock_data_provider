@@ -1725,3 +1725,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 修复（Researchflow）：`WorkflowTemplateSummary` 增加 `OutputKind`，模板清单来自本进程真实注册结果，不由前端猜测。
 - 修复（WebUI）：设置页新增「执行网关自检」按钮与脱敏结果区（结论/实际模型/响应 ID/时间）；研究任务创建表单新增「输出类型」，按模板清单启用或禁用「完整报告」，不可用时显示具体 blocker 文案；`researchflow-flow.js` 抽出共享参数构造，新增 `buildReportResearchCommand`（补 `news.collect_feeds: {}`）与 `projectTemplateCatalog`。
 - 验证：`go build ./...`、`go vet ./...` 通过；`go test ./internal/...` 全绿（新增 8 个 probe 测试、7 个自检 handler 测试、4 个模板清单 handler 测试）；WebUI `npm test` 678/678、`npm run check` 通过。当前 SHA 的 GitHub Actions CI 记 `not_run`；真实网关自检与完整报告 Run 需在目标环境补验。
+
+
+### 2026-12-05 QNT-FAIL-001：Quant Stage 失败可诊断化与输入原因精确化
+
+- 问题：四个 Quant Stage 同时返回 `quant_*_execution_failed` 时，Executor 的兜底分支丢弃底层 error，既无法区分「PIT 日线缺失 / 日历降级 / 覆盖不足 / 基础设施故障」，也没有任何服务端日志可供归因。
+- 修复：Data 新增 `CloseSeriesInputError` 公开分类并在 `BuildDailyBarsCloseSeriesInput` 按缺口返回；Quant Stage 把它映射为既有 `InputNotApplicableError`，SMA20/Factor/Trend 由此投影为 `quant_*_input_pit_unavailable`、`quant_*_input_calendar_quality_invalid`、`quant_*_input_coverage_insufficient`、`quant_*_input_bars_below_minimum`、`quant_*_input_quality_invalid`；四个 Executor 统一经 `quantStageFailed()` 记录 `stage_code/reason_code/run_ref/stage_ref/attempt_ref/correlation_id/error`。
+- 边界：fail-closed 门禁、reason code 枚举、Stage 输出契约均未变化；非输入原因仍为 `execution_failed`；risk 事实快照失败本轮只补日志。
+- 验证：新增分类/映射/日志三组测试，变异验证可复现失败；`go test ./internal/quant/... ./internal/marketdata/... ./internal/server/...` 全绿；`./scripts/check-module-deps.sh --strict` 仍仅报既有 1 处 `researchflow_templates_http.go` 违规（本轮未触碰）；CI 记 `not_run`。
+- 环境复验口径：重新部署后发起一次分析，若仍失败，WebUI 应显示具体 `quant_*_input_*` 码；服务端 `docker logs` 应出现 `Quant Stage execution failed` 及底层 error。若显示 `input_calendar_quality_invalid` 或 `input_coverage_insufficient`，按日历覆盖/行情落库补齐数据，不改代码。

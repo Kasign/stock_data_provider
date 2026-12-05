@@ -114,18 +114,41 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 		return DailyBarsCloseSeriesInput{}, errors.New("daily-bars snapshot identity does not match the requested close series")
 	}
 	if snapshot.TradingCalendarRef == nil || strings.TrimSpace(*snapshot.TradingCalendarRef) == "" {
-		return DailyBarsCloseSeriesInput{}, errors.New("daily-bars close snapshot requires the same-evaluation trading calendar reference")
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputCalendarInvalid,
+			"daily-bars close snapshot requires the same-evaluation trading calendar reference",
+		)
 	}
 	coverage := snapshot.CoverageEvidence
-	if coverage.CalendarQualityStatus != QualityValid || coverage.CoverageBasis != "exchange_calendar" ||
-		!coverage.CoverageSufficient || coverage.ExpectedTradingDays <= 0 || coverage.MinimumRequiredBars <= 0 {
-		return DailyBarsCloseSeriesInput{}, errors.New("daily-bars close snapshot requires valid and sufficient exchange-calendar coverage evidence")
+	if coverage.CalendarQualityStatus != QualityValid || coverage.CoverageBasis != "exchange_calendar" {
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputCalendarInvalid,
+			fmt.Sprintf("calendar quality %q / basis %q is not a valid exchange calendar", coverage.CalendarQualityStatus, coverage.CoverageBasis),
+		)
+	}
+	if coverage.ExpectedTradingDays <= 0 {
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputCalendarInvalid,
+			fmt.Sprintf("calendar reports %d expected trading days", coverage.ExpectedTradingDays),
+		)
+	}
+	if !coverage.CoverageSufficient || coverage.MinimumRequiredBars <= 0 {
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputCoverageInsufficient,
+			fmt.Sprintf("expected trading days %d / minimum required bars %d / sufficient %t", coverage.ExpectedTradingDays, coverage.MinimumRequiredBars, coverage.CoverageSufficient),
+		)
 	}
 	if len(snapshot.Bars) < coverage.MinimumRequiredBars {
-		return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot has %d bars; coverage requires at least %d", len(snapshot.Bars), coverage.MinimumRequiredBars)
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputBarsBelowMinimum,
+			fmt.Sprintf("daily-bars close snapshot has %d bars; coverage requires at least %d", len(snapshot.Bars), coverage.MinimumRequiredBars),
+		)
 	}
 	if snapshot.QualityStatus != QualityValid {
-		return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars snapshot quality %q is not admissible for the first SMA input; valid is required", snapshot.QualityStatus)
+		return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+			CloseSeriesInputQualityInvalid,
+			fmt.Sprintf("daily-bars snapshot quality %q is not admissible for the first SMA input; valid is required", snapshot.QualityStatus),
+		)
 	}
 	payloadWarnings, err := canonicalDailyBarsCloseSeriesStringSet(snapshot.Warnings)
 	if err != nil {
@@ -173,23 +196,41 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot source %q/version %q is not an explicitly supported source interface", bar.Source, bar.SourceVersion)
 		}
 		if bar.QualityStatus != QualityValid {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d quality %q is not admissible for the first SMA input; valid is required", index, bar.QualityStatus)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputQualityInvalid,
+				fmt.Sprintf("daily-bars close snapshot bar %d quality %q is not admissible for the first SMA input; valid is required", index, bar.QualityStatus),
+			)
 		}
 		if strings.TrimSpace(bar.NormalizationVersion) == "" {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d has no normalization version", index)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputQualityInvalid,
+				fmt.Sprintf("daily-bars close snapshot bar %d has no normalization version", index),
+			)
 		}
 		if bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d is missing PIT observation metadata", index)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d is missing PIT observation metadata", index),
+			)
 		}
 		if bar.FetchedAt.After(cutoff) || bar.NormalizedAt.After(cutoff) || bar.SystemObservedAt.After(cutoff) {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d is newer than the PIT cutoff", index)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d is newer than the PIT cutoff", index),
+			)
 		}
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d has no exact Close value/evidence", index)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d has no exact Close value/evidence", index),
+			)
 		}
 		evidence, err := validateEastmoneyCloseEvidence(bar.ExactValues.Close, bar.ExactValues.CloseEvidence)
 		if err != nil {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d: %w", index, err)
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d: %v", index, err),
+			)
 		}
 		qualityReasons, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons)
 		if err != nil {
