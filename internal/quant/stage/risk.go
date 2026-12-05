@@ -69,7 +69,10 @@ func (adapter *RiskAdapter) Execute(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
 	if err != nil {
-		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("create authorized trading-status facts Snapshot: %w", err)
+		// 缺 PIT 交易状态是输入缺口，投影为精确原因；存储故障保持原错误，
+		// 由 Stage 层记 execution_failed 并在日志里保留底层 error。
+		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf(
+			"create authorized trading-status facts Snapshot: %w", tradingFactsInputNotApplicable(err))
 	}
 	orderBookRef, orderBookAuthorizationRef, err := adapter.orderBooks.CreateOrderBookFactsSnapshot(
 		ctx, request.Symbol, request.SystemAsOf, RiskPurposeCode,

@@ -51,7 +51,8 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	}
 	read, err := c.reader.GetDailyBarsV2(ctx, query)
 	if err != nil {
-		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf("read PIT daily bars for Snapshot: %w", err)
+		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf(
+			"read PIT daily bars for Snapshot: %w", classifyDailyBarsReadError(err))
 	}
 	input, err := app.BuildDailyBarsCloseSeriesInput(query, read)
 	if err != nil {
@@ -71,4 +72,19 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	return DailyBarsCloseSeriesSnapshotReferences{
 		SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authorizationRef,
 	}, nil
+}
+
+// classifyDailyBarsReadError 只把"PIT 查不到可用日线"这一个已确认的输入缺口
+// 分类为 CloseSeriesInputError；存储故障、参数错误等保持原错误不动。
+//
+// Detail 保留原始错误文本，服务端日志仍能看到具体是缺数据、还是数据不自洽，
+// 而 Quant 侧只按 Reason 投影稳定 reason code，不解析文本。
+func classifyDailyBarsReadError(err error) error {
+	if err == nil || !errors.Is(err, app.ErrDailyBarsPITNotFound) {
+		return err
+	}
+	return &app.CloseSeriesInputError{
+		Reason: app.CloseSeriesInputPITUnavailable,
+		Detail: err.Error(),
+	}
 }

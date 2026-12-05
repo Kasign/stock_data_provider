@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
@@ -35,6 +36,7 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 		{quantapplication.ReasonInputBarsBelowMinimum, "stage_input_bars_below_minimum"},
 		{quantapplication.ReasonInputCoverageBelowPolicy, "stage_input_coverage_below_policy"},
 		{quantapplication.ReasonInputBarQualityInvalid, "stage_input_bar_quality_invalid"},
+		{quantapplication.ReasonInputTradingFactsUnavailable, "stage_input_trading_facts_unavailable"},
 	}
 	seen := make(map[string]string, len(cases))
 	for _, testCase := range cases {
@@ -106,6 +108,57 @@ func TestQuantSMA20StageExecutorMapsInputInapplicableReason(t *testing.T) {
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_sma20_input_bars_below_minimum"}) {
 		t.Fatalf("ReasonCodes = %v, want quant_sma20_input_bars_below_minimum", result.ReasonCodes)
+	}
+}
+
+// TestQuantRiskStageExecutorMapsTradingFactsInputGap 覆盖现场故障：
+// 交易状态 PIT 没有可用 revision 时，Risk 必须给出精确原因码，
+// 而不是笼统的 quant_risk_execution_failed。
+func TestQuantRiskStageExecutorMapsTradingFactsInputGap(t *testing.T) {
+	adapter := validQuantRiskStageAdapterStub()
+	// 模拟 Stage 层的真实输出：Data 分类错误已被投影为 InputNotApplicableError，
+	// 且原始原因仍在链上。Executor 必须把 risk 前缀映射成稳定 reason code。
+	dataErr := &marketdatacontract.TradingFactsInputError{
+		Reason: marketdatacontract.TradingFactsInputPITUnavailable,
+		Detail: "no usable security-trading-status revision was recorded",
+	}
+	stageErr := fmt.Errorf("%w: %w", &quantapplication.InputNotApplicableError{
+		ReasonCode: quantapplication.ReasonInputTradingFactsUnavailable,
+	}, dataErr)
+	adapter.err = fmt.Errorf("create authorized trading-status facts Snapshot: %w", stageErr)
+	result, err := (quantRiskStageExecutor{adapter: adapter}).ExecuteStage(
+		context.Background(), stageport.StageExecutionRequest{
+			StageCode:  quantstage.RiskStageCode,
+			Parameters: validQuantRiskStageParameters(),
+			SystemAsOf: time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageFailed || result.ProviderResult != nil {
+		t.Fatalf("input gap must fail without an output: %+v", result)
+	}
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_risk_input_trading_facts_unavailable"}) {
+		t.Fatalf("ReasonCodes = %v, want quant_risk_input_trading_facts_unavailable", result.ReasonCodes)
+	}
+}
+
+func TestQuantRiskStageExecutorKeepsStorageFailureAsExecutionFailed(t *testing.T) {
+	adapter := validQuantRiskStageAdapterStub()
+	adapter.err = errors.New("point-in-time storage query failed: connection refused")
+	result, err := (quantRiskStageExecutor{adapter: adapter}).ExecuteStage(
+		context.Background(), stageport.StageExecutionRequest{
+			StageCode:  quantstage.RiskStageCode,
+			Parameters: validQuantRiskStageParameters(),
+			SystemAsOf: time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_risk_execution_failed"}) {
+		t.Fatalf("ReasonCodes = %v, want the frozen execution_failed code", result.ReasonCodes)
 	}
 }
 

@@ -38,3 +38,20 @@ func closeSeriesInputNotApplicable(err error) error {
 	}
 	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reasonCode}, err)
 }
+
+// tradingFactsInputNotApplicable 把 Data 已确认的交易事实输入缺口映射为
+// Risk 的精确输入原因。未分类的存储故障保持原错误，由 Stage 层记 execution_failed。
+func tradingFactsInputNotApplicable(err error) error {
+	var input *marketdatacontract.TradingFactsInputError
+	if !errors.As(err, &input) || input == nil {
+		return err
+	}
+	switch input.Reason {
+	case marketdatacontract.TradingFactsInputPITUnavailable:
+		return fmt.Errorf("%w: %w", &application.InputNotApplicableError{
+			ReasonCode: application.ReasonInputTradingFactsUnavailable,
+		}, err)
+	default:
+		return err
+	}
+}

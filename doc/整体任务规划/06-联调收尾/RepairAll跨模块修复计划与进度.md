@@ -1734,3 +1734,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 边界：fail-closed 门禁、reason code 枚举、Stage 输出契约均未变化；非输入原因仍为 `execution_failed`；risk 事实快照失败本轮只补日志。
 - 验证：新增分类/映射/日志三组测试，变异验证可复现失败；`go test ./internal/quant/... ./internal/marketdata/... ./internal/server/...` 全绿；`./scripts/check-module-deps.sh --strict` 仍仅报既有 1 处 `researchflow_templates_http.go` 违规（本轮未触碰）；CI 记 `not_run`。
 - 环境复验口径：重新部署后发起一次分析，若仍失败，WebUI 应显示具体 `quant_*_input_*` 码；服务端 `docker logs` 应出现 `Quant Stage execution failed` 及底层 error。若显示 `input_calendar_quality_invalid` 或 `input_coverage_insufficient`，按日历覆盖/行情落库补齐数据，不改代码。
+
+
+### 2026-12-05 QNT-FAIL-002：PIT 读取阶段输入缺口分类（已修复，待环境复验）
+
+- 现场证据：QNT-FAIL-001 部署后复测，日志已带出底层 error：sma20/factor/trend 均为 `read PIT daily bars for Snapshot: no coherent daily-bar revisions … stored bars do not contain a source-coherent normalized series`；risk 为 `read PIT trading status for Snapshot: no usable security-trading-status revision …`。同窗口 Provider 报 `netease quote request: destination DNS resolution failed`。
+- 结论：缺口发生在 PIT 读取（早于 Builder），上一轮 Builder 分类未被触达；真实上游原因是行情采集 DNS 失败导致没有任何 PIT revision 落库，fail-closed 行为正确。
+- 修复：`marketdata/app` 下沉 PIT 缺口哨兵（`ErrDailyBarsPITNotFound` / `ErrTradingStatusPITNotFound`），`service` 两个公开哨兵改为别名；`application` 新增日线/交易状态读错误分类，分别产出 `CloseSeriesInputError{pit_unavailable}` 与新增的 `TradingFactsInputError{pit_unavailable}`；Quant 新增 `ReasonInputTradingFactsUnavailable` → `quant_*_input_trading_facts_unavailable`，Risk Stage 与 Risk Executor 接入映射。
+- 边界：存储故障、参数错误、DNS 故障保持 `execution_failed` 并保留日志；order-book / limit-pool 无现场证据不做分类；门禁未放宽。
+- 验证：新增 application 分类、service 哨兵同一性、quant stage 映射、quant bootstrap risk 映射四组测试；两次变异验证均先红后绿；`gofmt`/`go build ./...`/`go vet ./...`/`go test ./internal/...` 全绿；CI 记 `not_run`。
+- 待办（环境）：修复 netease Provider 的 DNS 解析或切换可用 Provider，并重新采集落库；否则分析仍会以 `quant_*_input_pit_unavailable` 失败（这正是期望的精确提示）。

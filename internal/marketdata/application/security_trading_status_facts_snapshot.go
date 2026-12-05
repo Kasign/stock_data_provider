@@ -99,7 +99,10 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if snapshotRef == "" {
 		record, err := c.reader.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, systemAsOf)
 		if err != nil {
-			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("read PIT trading status for Snapshot: %w", err)
+			// 与日线 Snapshot 同一口径：PIT 缺记录属于输入缺口，分类后交给
+			// Quant 投影为精确原因；存储故障保持无分类错误，按执行失败处理。
+			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf(
+				"read PIT trading status for Snapshot: %w", classifyTradingStatusReadError(err))
 		}
 		payload, err := buildTradingStatusFactsPayload(record, symbol, tradeDate)
 		if err != nil {
@@ -241,4 +244,16 @@ func tradingStatusFactsSources(record *model.SecurityTradingStatusSnapshot) []ap
 func validTradingFactsDate(value string) bool {
 	parsed, err := time.Parse("2006-01-02", value)
 	return err == nil && parsed.Format("2006-01-02") == value
+}
+
+// classifyTradingStatusReadError 只把"PIT 查不到可用交易状态"分类为
+// TradingFactsInputError；存储故障与参数错误保持原错误不动。
+func classifyTradingStatusReadError(err error) error {
+	if err == nil || !errors.Is(err, app.ErrTradingStatusPITNotFound) {
+		return err
+	}
+	return &app.TradingFactsInputError{
+		Reason: app.TradingFactsInputPITUnavailable,
+		Detail: err.Error(),
+	}
 }

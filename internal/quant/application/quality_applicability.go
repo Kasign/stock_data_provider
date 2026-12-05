@@ -25,6 +25,10 @@ const (
 	ReasonInputBarsBelowMinimum     = "input_bars_below_minimum"
 	ReasonInputCoverageBelowPolicy  = "input_coverage_below_policy"
 	ReasonInputBarQualityInvalid    = "input_bar_quality_invalid"
+	// ReasonInputTradingFactsUnavailable 表达 Risk 门禁所需交易状态事实在
+	// 请求的 as_of 时点没有可用的 PIT 记录。与 close-series 的 PIT 缺口分开命名，
+	// 因为两者的补救动作不同（补日线 vs 补交易状态采集）。
+	ReasonInputTradingFactsUnavailable = "input_trading_facts_unavailable"
 )
 
 // InputQualityFacts 是 Data Snapshot 已经记录的、用于适用性判定的全部事实。

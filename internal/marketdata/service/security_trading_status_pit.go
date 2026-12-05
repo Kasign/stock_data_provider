@@ -7,13 +7,16 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
 var (
 	ErrSecurityTradingStatusAsOfUnavailable = errors.New("security-trading-status point-in-time storage is not enabled")
-	ErrSecurityTradingStatusAsOfNotFound    = errors.New("no usable security-trading-status revision was recorded by the requested as_of time")
+	// ErrSecurityTradingStatusAsOfNotFound 是输入缺口哨兵，权威定义在 app 包：
+	// Application 层据此把"缺 PIT 交易状态"分类成输入不可用。
+	ErrSecurityTradingStatusAsOfNotFound = app.ErrTradingStatusPITNotFound
 )
 
 // SecurityTradingStatusAsOf only reads the append-only local revision table.

@@ -459,6 +459,9 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 			errors.Is(err, quantapplication.ErrInvalidOrderBookFactsSnapshot):
 			return quantStageFailed(request, "quant_risk_invalid_facts_snapshot", err), nil
 		default:
+			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_risk_", err); ok {
+				return quantStageFailed(request, reasonCode, err), nil
+			}
 			return quantStageFailed(request, "quant_risk_execution_failed", err), nil
 		}
 	}

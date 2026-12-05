@@ -121,3 +121,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 可观测性：四个 Executor 的失败统一经 `quantStageFailed()`，把 `stage_code/reason_code/run_ref/stage_ref/attempt_ref/correlation_id/error` 写入 `slog`；对外 reason code 仍限定在冻结枚举内，不泄漏内部错误文本。
 - 未覆盖：risk 的 trading-status / order-book / limit-pool 快照创建失败仍投 `quant_risk_execution_failed`，本轮只补日志；非输入原因（DB、契约不一致、provider 不支持）保持原错误，不做猜测归类。
 - 验证：新增 Data 分类表测试、Quant 映射测试、Executor 日志与 reason 不泄漏测试；变异绕过映射可使测试全红。`go test ./internal/quant/... ./internal/marketdata/... ./internal/server/...` 通过；CI 记 `not_run`。
+
+## 2026-12-05 QNT-FAIL-002：PIT 读取缺口分类（已修复，待环境复验）
+
+- 现象：QNT-FAIL-001 的日志改造生效后，四个 Stage 仍失败，但底层 error 已可见。日线三 Stage 为 `read PIT daily bars … no coherent daily-bar revisions / stored bars do not contain a source-coherent normalized series`，risk 为 `read PIT trading status … no usable security-trading-status revision`。
+- 归因：错误在 Snapshot Creator 的 PIT 读取阶段产生，上一轮在 `BuildDailyBarsCloseSeriesInput` 的分类未被触达；同时 Provider 日志报 `netease … DNS resolution failed`，说明行情未落库是上游主因。
+- 修复：PIT 缺口哨兵下沉 `marketdata/app`（`ErrDailyBarsPITNotFound` / `ErrTradingStatusPITNotFound`），`service` 哨兵改别名；`application` 分类为 `CloseSeriesInputError` / 新增 `TradingFactsInputError`；Quant 新增 `ReasonInputTradingFactsUnavailable`，Risk Stage 接入，Risk Executor 增加 `quant_risk_` 映射分支。
+- 未覆盖：order-book / limit-pool facts 的 PIT 缺口仍走 `quant_risk_execution_failed`（无现场证据）；DNS/网络/DB 故障不算输入缺口。
+- 验证：`go test ./internal/...` 全绿；变异验证（绕过分类、移除 risk 分支）均先红后绿；CI 记 `not_run`。

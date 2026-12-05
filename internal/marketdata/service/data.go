@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/markettime"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
@@ -4213,8 +4214,11 @@ func absDuration(d time.Duration) time.Duration {
 
 var (
 	ErrDailyBarsAsOfUnavailable = errors.New("daily-bar point-in-time storage is not enabled")
-	ErrDailyBarsAsOfNotFound    = errors.New("no coherent daily-bar revisions were recorded by the requested as_of time")
-	ErrPITStorageFailure        = errors.New("point-in-time revision storage query failed")
+	// ErrDailyBarsAsOfNotFound 是输入缺口哨兵，权威定义在 app 包：
+	// Application 层要用同一个哨兵把"缺 PIT 日线"分类成输入不可用，
+	// 又不能反向依赖 Service 实现包。此处保留别名以兼容既有 errors.Is 调用方。
+	ErrDailyBarsAsOfNotFound = app.ErrDailyBarsPITNotFound
+	ErrPITStorageFailure     = errors.New("point-in-time revision storage query failed")
 )
 
 func wrapPITStorageFailure(err error) error {

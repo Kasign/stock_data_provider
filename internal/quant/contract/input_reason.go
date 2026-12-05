@@ -28,6 +28,8 @@ func InputInapplicableReasonCode(stagePrefix string, err error) (string, bool) {
 		return stagePrefix + "input_coverage_below_policy", true
 	case quantapplication.ReasonInputBarQualityInvalid:
 		return stagePrefix + "input_bar_quality_invalid", true
+	case quantapplication.ReasonInputTradingFactsUnavailable:
+		return stagePrefix + "input_trading_facts_unavailable", true
 	default:
 		return stagePrefix + "input_not_applicable", true
 	}

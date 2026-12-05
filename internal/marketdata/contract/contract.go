@@ -73,6 +73,13 @@ const (
 	CloseSeriesInputBarsBelowMinimum     = marketdataapp.CloseSeriesInputBarsBelowMinimum
 )
 
+// 交易事实输入适用性错误分类：Risk 门禁据此区分"缺 PIT 交易状态"与存储故障。
+type TradingFactsInputError = marketdataapp.TradingFactsInputError
+
+type TradingFactsInputReason = marketdataapp.TradingFactsInputReason
+
+const TradingFactsInputPITUnavailable = marketdataapp.TradingFactsInputPITUnavailable
+
 // 网络层端口别名。
 type (
 	HTTPDoer        = marketdataprovider.HTTPDoer
