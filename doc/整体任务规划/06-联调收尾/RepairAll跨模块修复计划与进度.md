@@ -2,35 +2,22 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 本轮文档治理的提交明细见本节各轮记录；当前分支 HEAD 以 GitHub `repair_all` 分支引用为准，不在主控中复制一个可能立即过期的 SHA。
-- 最近完整自动化验收通过基线：`a7ea5cb65835f56b0732902011ac205481b14fd7`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均 completed/success。
-- 更新日期：2026-12-04
-- 当前源码复核基线：`a7ea5cb65835f56b0732902011ac205481b14fd7`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均已通过。
-- 本文是跨模块当前状态和执行顺序的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
-- `P1-0` 中"模块细节归模块、组合根只做装配"的分组执行细则见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)；本文只保留该项状态，不复制其分组步骤。
+- 更新日期：2026-12-05
+- 当前源码基线：`19e869e8955563deee36c16a2a6b8beaa8da1dfe`；该 SHA 的 Required checks、Go test suite、Integration CI 均 completed/success（run `47308430562` / `47308430549` / `47308430706`）。
+- 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
+- 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 当前执行状态（2026-12-04）
+## 当前执行状态（2026-12-05）
 
-- 当前分支：`repair_all`；本次源码复核基线：`a7ea5cb65835f56b0732902011ac205481b14fd7`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均通过。
-- News→Research 无生产消费者装配已清理：Server 不再构造 Research Repository、Service、Authorizer 或 Importer；真实 MariaDB 集成测试独立验证 News Query → Research Service → Importer。
-- Quant Result Repository 已收回 Quant Bootstrap：Server 不再创建或持有 Quant Repository，ResearchflowCapabilities 内部构造/持有并创建授权结果读取用例。
-- Research News Evidence Importer 已收回 Research Bootstrap：Server MariaDB 集成测试使用 Bootstrap `EvidenceImporter`，不再直接构造或持有 `research/adapters/news.Importer`；Research Contract 不再导出该 Adapter alias。
-- Quant Contract 已移除不被跨模块直接使用的 InputNotApplicableError/ReasonInput* 和 ResultOutputContract 导出，仅保留原因码映射函数。
-- MarketData Contract 已删除无跨模块消费者的 MarketDataReader alias、Module.Application() 与未消费错误 alias；Root 继续通过 Data Module 的稳定领域方法接入。
-- Notification Bootstrap 已将无跨模块分支消费者的 ErrClockUnavailable 改为内部错误，缩小公开错误面。
-- Research Evidence Importer 已收回 Research Bootstrap，使用最小结果 DTO 和模块自有错误，不暴露 Application/Adapter 类型；Server 仍不提前装配无生产消费者的 Research 链。
-- Notification 生产代码链已具备：Bootstrap 的 `NewWorkerRuntime` 在模块内部装配 Fanout、Delivery、Lease Recovery、Unknown Reconciliation；只向 Server 返回不透明 `WorkerLifecycle`。Server 非 API 角色注册 Worker Lifecycle。
-- Notification 已具备 Unknown Delivery 有界游标扫描（MySQL 稳定 ID 游标 + `ReconcilePage` 批量上限 + Worker 游标推进）、ChannelConfig `SecretRef` 的 `env://ENV_KEY` Platform Secret 解析、WeCom 精确配置版本适配器惰性装载、三个内置模板幂等发布/历史版本加载，以及 Owner Session 下 ChannelConfig/Subscription 配置管理入口。
-- Notification 代码实现已通过当前基线自动化验证；目标部署环境配置和真实渠道投递仍未完成。
-- Notification 剩余事项是目标部署环境配置与 L3 真实投递验收：配置 `NOTIFICATION_WECOM_PRIMARY`、创建 ChannelConfig/Subscription、产生真实业务事件、核对 Delivery/Attempt，并验证重启恢复及 Unknown 语义。WeCom 群机器人不支持可靠送达查询/幂等，不能伪造送达确认。
-- AUDIT-002 模块公开契约消费者矩阵已完成核心生产/测试消费者定点记录；Bootstrap 导出函数 AST 检查 0 个未消费函数。导出类型、常量、字段和仓库外消费者仍未全量穷尽，不将函数检查结果夸大为全符号扫描完成。
-- AUDIT-006 Server 生产依赖边界检查为 998 处跨模块 import、违规 0；15 个高风险 Server 集成测试内部依赖已分类为 fixture/Stage/Relay 验证。当前基线 Required Checks、Go Test Suite、Integration CI 均通过。
-- P1-0 全模块职责与契约解耦治理继续作为代码主线；News/Quant/Researchflow/Notification 的关键装配边界已收敛，Data Provider Egress 已归 Data Bootstrap、TCP DNS/IP 策略已归 Platform、Server 只负责通用 Binder 与跨模块连接。Data Provider Probe 已完成 request/jobs/orchestrator 文件拆分及编译/gofmt 修复；剩余重点为 AUDIT-002 全符号消费者补证、Research Context/LLM/完整报告生产闭环。
-- Worker/Storage 本轮代码和自动化验证通过：`stage_parameters_missing` 不可由 Template allowlist 覆盖；RunResult payload 必须与 Run.SystemAsOf 精确绑定；配置了 Projector 却返回 nil 时 Finalizer 拒绝终结。现有 MariaDB 测试覆盖多 Worker 容量竞争、过期租约回收、Deadline/Cancel 竞争和 Finalizer CAS；更广泛的崩溃故障注入仍需补证。
-- Research Context 在真实 Run 中的授权读取/PIT 消费链、LLM 真实 Generate 调用、完整报告 Projector 生产实现、Notification 真实渠道投递、目标部署和 WebUI E2E 仍未闭环。当前 SHA 自动化通过不代表这些生产闭环已完成。
+- 当前分支 `repair_all`，源码基线 `19e869e89`；该 SHA 的 Required checks、Go test suite、Integration CI 均 success。最新两个提交（`a12edb91f`、`19e869e89`）仅新增 Researchflow MariaDB 事务回滚测试：Stage 结果提交失败、Outbox 插入失败时均不落库。
+- 全模块职责与契约解耦治理（原 P1-0）的代码整改已完成主体：Server 不再构造 News/Quant/Research 内部对象或持有 Quant Repository；Research News Evidence Importer、Quant Result Repository 已收回各自 Bootstrap；Server 生产依赖 998 处跨模块 import、违规 0；Bootstrap 导出函数 AST 检查 0 个未消费函数。
+- 不再单列"全符号消费者矩阵、仓库外消费者补证、Platform 包级矩阵、A-05 总矩阵、故障注入矩阵、Data 大文件拆分"为任务；现有 import/AST 门禁负责防回归，发现真实缺陷时定点处理。
+- Worker/Storage 已有针对性测试覆盖多 Worker 竞争、过期租约回收、Cancel/Deadline 竞争、Finalizer CAS 及上述两类事务回滚；不补做穷举式故障注入矩阵。
+- 尚未闭环的生产链：完整报告 Projector 仍在 Runtime 构造时传入 nil；Run 中 Research Context 授权读取/PIT 对齐未接线；LLM Provider 已装配但无真实 Generate 调用；通知真实投递、目标部署和 WebUI E2E 未验收。
+- 自动化通过不等于生产闭环完成；真实 Provider/Gateway/渠道/部署证据按精确 SHA 和真实环境单独记录，无凭据写 `NOT_RUN`。
 
-> 本节为当前执行状态。下方较早日期的内容保留为历史记录，遇到冲突时以本节和当前代码基线为准。
+> 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 
 - **News→Research 未消费装配清理（本轮落实）**：删除无生产消费者的 Server Research News 装配；独立 MariaDB 集成测试保留真实 Query→Research Service→Importer 链路，测试构造不作为生产装配证据。
 
@@ -63,7 +50,7 @@
 
 ## 2. 本轮代码质量审计发现
 
-以下是需要进入后续定点核验/整改的事项，不代表本轮已修改：
+以下为 2026-12-04 的审计发现记录，仅作历史证据；后续处理以第 3 节"唯一任务计划"和"明确不做"为准，表中 P2 文件体量类条目不再作为任务：
 
 | 优先级 | 事项 | 代码位置/证据 | 后续处理 |
 |---|---|---|---|
@@ -76,20 +63,36 @@
 | VERIFIED | Researchflow Stage Executor 公开契约泄漏 Domain | `internal/researchflow/bootstrap/api.go`、`runtime.go`、`internal/server/bootstrap/researchflow_runtime.go` | 已改为 opaque ModuleStageExecutor；Server 身份装饰只消费公开 Stage Port 和能力声明，不再读取 Domain Stage；HEAD a7ea5cb 的完整自动化检查通过 |
 | P2 | Server 组合装配和 Web API 客户端职责偏集中 | `internal/server/bootstrap/**`、`web/src/api.js` | 以变化原因拆分，不为文件行数本身重构 |
 
-## 3. 当前执行顺序
+## 3. 唯一任务计划
 
-| 顺序 | 工作项 | 范围 | 状态 |
+本节是联调收尾阶段唯一权威任务清单。按项目量级只维护一条生产闭环、一次部署验收和一个回归门禁；历史审计编号、阶段权重和百分比快照不再作为任务线。
+
+| 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
-| D0 | 文档体系整理：入口、权威关系、内容冲突、代码一致性、反向引用和失效材料 | 全部 doc | DONE（213 份 doc Markdown 已纳入治理；权威关系、模块状态/规划、架构依赖、项目契约、旧 Analysis 边界和历史材料已复核；全仓相对链接扫描无未修复断链；最终文档 SHA 的 CI 13/13 通过） |
-| P1-0 | 全模块职责与契约解耦治理 | Platform / Server / Data / News / Quant / Research / Researchflow / LLM / Notification / WebUI | IN_PROGRESS（News Repository 不透明句柄已完成但跨仓消费者矩阵待补证；AUDIT-002 Bootstrap 导出 API 全量矩阵待完成；AUDIT-003/007 StageContract 目标消费者矩阵已完成并收窄公开面；ARCH-004 Quant Result Association 代码复审与 MariaDB/Redis L3 Run/PIT 验收通过（d9600fe）；AUDIT-006 Server 全部 55 个生产文件依赖扫描通过，65 个测试文件 import 清单已扫描并分类；Researchflow 身份测试已收敛到 Bootstrap alias，MarketData/Quant 测试候选项待进一步复核；d9600fe 的 Root Go Test/Race/Vet、Required Checks、Go Test Suite、Integration CI 全部通过；完整生产研究闭环仍未完成） |
-| P1 | Researchflow 完整报告输出契约与生产装配 | Researchflow / Server / Web | BLOCKED（先完成真实 Run Context/Evidence/Claim 与 LLM Generate，再装配 Projector） |
-| P1 | Quant Risk 真实事实快照覆盖与 PIT 证据验收 | Quant / Data / Researchflow | READY |
-| P1 | Worker 状态机、Storage 原子提交和并发恢复边界审计 | Researchflow / Platform / Server | AUTOMATED_VERIFIED；剩余故障注入与部署恢复矩阵继续补证 |
-| P1 | Data/News/Research 输入证据与 PIT 语义闭环 | Data / News / Research / Researchflow | PARTIAL |
-| P2 | LLM 生产消费者和真实 Gateway 验收 | LLM / Server / Researchflow | BLOCKED |
-| P2 | Notification 目标部署配置与真实渠道投递验收 | Notification / Server / 部署 | PRODUCTION_PENDING |
-| P2 | Data 大型文件与 Provider Bootstrap 依赖收敛 | Data / Server | READY |
-| P3 | 完整部署、迁移、恢复和 WebUI 端到端验收 | 全模块 | PRODUCTION_PENDING |
+| P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
+| P1 完整报告最小闭环 | ① 模板输出类型门禁：complete-report 必须绑定 Projector，summary-only 不得产出 `result_ref`；② Server Run HTTP DTO 升至 1.1.0 暴露 `result_ref`，授权读取复用已有 `GetRunResult`/Storage；③ Researchflow 实现唯一一个报告 Projector，装配真实 Context/Evidence/Claims/Quant Results，调用已装配 Provider 生成一次非权威 Explanation 并持久化调用身份，失败 fail-closed 且重试不重复计费；④ Research Context 生产接线：Server 注入 Research Service，按可信 CallerRef/Purpose 创建并授权读取，`SystemAsOf` 绑定 Run | 一条真实 MariaDB/Redis 集成 Run 产出完整 RunResult 并授权读回；当前 SHA 的 required-checks 通过 | NEXT（当前主线） |
+| P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
+| P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
+| P4 收尾 | 只保留 AST/import 门禁做回归；按需同步文档，不新增审计编号 | 无新增治理任务 | PENDING |
+
+### 明确不做
+
+- 全符号消费者矩阵、仓库外消费者补证、A-05 全模块依赖/契约矩阵、Platform 包级矩阵。
+- Worker 穷举式故障注入矩阵；现有针对性测试加真实缺陷定点补测已足够。
+- 按文件行数拆分 Data 大文件；只在真实职责变化时按变化原因调整。
+- 通用模板 CRUD/Filter/多租户与 Run 级 HardRiskGate。
+- R3"合格披露来源"不作为 P1 前置：来源时间不可证时保持 `degraded/not_comparable`，不伪造 `available_at`。
+
+### 原任务编号的收口映射
+
+| 原编号 | 收口后处理 |
+|---|---|
+| P1-0 / AUDIT-002 / AUDIT-003 / AUDIT-005 / AUDIT-007 / A-05 | 主体已完成；剩余补证类目标关闭，防回归交给现有 import/AST 门禁，真实缺陷再定点处理 |
+| ARCH-001～007 / AUDIT-006 | 已完成，保留为历史证据，不重新开线 |
+| INTEG-001 LLM / INTEG-002 Notification / RF-BLOCK-007 R4 | 并入 P1 完整报告闭环与 P2 真实依赖验收 |
+| R1 / R2（四项根因计划） | 已完成，保留为历史证据 |
+| R3 合格披露来源 | 不阻塞主线，见"明确不做" |
+| HTTP-TEST-001 | 当前自动化已覆盖 Handler 请求链；浏览器 E2E 并入 P3 |
 
 ## 3.1 文档治理最终验收
 
@@ -793,48 +796,18 @@
 - 本组 Go 测试、Vet、Race 和 CI 尚未执行，验收状态为 `not_run`。
 
 
-## 3.2 全模块职责与契约解耦治理（2026-12-01 起）
+## 3.2 全模块职责与契约解耦治理（历史记录）
 
-本节及 [全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md) 是 P1-0 后续执行的现行口径，替换此前将“Import 违规清零”或“Stage Adapter Factory 已迁入模块”视为主要完成标志的窄口径。
+本节记录 2026-12-01 起的 A/B/C/D 审查设计与过程。**阶段权重、8%/13% 进度快照和 A/B/C/D 子任务表已停用，不再作为当前任务线或完成度口径**；当前任务只按本文第 3 节"唯一任务计划"执行。详见[全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md)中的历史审计证据。
 
-### 总进度
+### 当时已确认的问题（均已完成整改）
 
-- 当前执行基线：`repair_all @ e853be1c4409abcc6c5efc56016b85bbea557712`。
-- 总体进度：**8%（阶段 A 初步审查估算）**。已扩展核验 Data、News、Quant、Research、LLM、Notification、Platform、WebUI 的关键装配入口；尚未完成全目录调用链审查，且未开始生产代码整改。
-- 阶段权重：A 全仓模块边界审查 20%；B 契约与装配边界设计 15%；C 模块自包含实施 45%；D 防回归与最终验收 20%。
-- 当前阶段：A（IN_PROGRESS）。
-- 生产代码修改：本次进度记录提交尚未修改生产代码。
-- Go Build/Test/Race/Vet、required-checks：`not_run`。
-
-### 当前子任务进度
-
-| ID | 子任务 | 状态 | 进展 |
-|---|---|---|---|
-| A-01 | 分支、HEAD、AGENTS、GOV-005 和 D0 状态核对 | DONE | 基线 e853be1；D0 在主控中为 DONE |
-| A-02 | Server / Researchflow 边界核验 | PARTIAL | 已确认 Server 持有具体 Stage 清单、Provider Inventory 合并、Template/Registry/Executor 注册和 Quant 身份分类；Researchflow Bootstrap 的公开 API alias 偏宽；News/Quant 专用 Template 先按公开契约依赖核验，不直接定性越界 |
-| A-03 | Data / News / Quant / Research 边界核验 | PARTIAL | 已抽样确认 Data Provider/Repository、News Stage Adapter、Quant Application/Stage Adapter、Research Context Authorizer 的主要 Owner 方向合理；News/Quant 能力集合仍由 Server 逐项组合；Research 真实 Run 消费链待核验 |
-| A-04 | Platform / LLM / Notification / WebUI 边界核验 | PARTIAL | Platform 公共技术原语、LLM Provider Adapter 和 WebUI 用例契约初步符合边界；LLM 真实消费者未接通；已确认 Research/Server 重复定义 Notification Envelope/Payload 规则；Notification 生产 Worker/RecipientDirectory 未发现 |
-| A-05 | 全模块依赖与契约矩阵 | NOT_STARTED | 等 A-02～A-04 完成后汇总 |
-| B-01 | 最小公开能力契约与 Owner 设计 | NOT_STARTED | 不预设接口形状，不把业务模板机械搬入 Researchflow |
-| C-01 | News / Quant 自包含能力装配 | NOT_STARTED | 等 A/B 阶段完成 |
-| C-02 | Researchflow 通用执行机制收敛 | NOT_STARTED | 等 A/B 阶段完成 |
-| C-03 | Research / Data / LLM / Notification 边界整改 | NOT_STARTED | 等 A/B 阶段完成 |
-| C-04 | Server Root 组合根收敛 | NOT_STARTED | 等生产方公开入口明确后实施 |
-| D-01 | 架构防回归门禁 | NOT_STARTED | 现有 Import 门禁不能证明语义解耦 |
-| D-02 | 全仓测试、CI、集成验收 | NOT_STARTED | 必须绑定最终精确 SHA |
-
-### 本轮已确认的问题
-
-1. `internal/server/bootstrap/researchflow_execution_composition.go` 直接创建并持有 News Search/Feed、Quant SMA20/Factor/Trend/Risk Composition，读取/合并 Provider 清单，分别构建 Template，合并 Output Registry，并按具体 Stage Code 注册 Executor。
-2. `internal/server/bootstrap/researchflow_runtime.go` 按 SMA20/Factor/Trend/Risk Stage Code 判断 Quant 身份要求，Server 维护了生产模块业务分类。
-3. `internal/researchflow/bootstrap/news_search_template.go` 直接引用 News Stage Contract；`quant_risk_template.go` 等 Researchflow Bootstrap 文件包含 Quant 专用 Template 及 Quant Stage Identity。
+1. `internal/server/bootstrap/researchflow_execution_composition.go` 曾直接创建并持有 News Search/Feed、Quant SMA20/Factor/Trend/Risk Composition，读取/合并 Provider 清单，分别构建 Template，合并 Output Registry，并按具体 Stage Code 注册 Executor。
+2. `internal/server/bootstrap/researchflow_runtime.go` 曾按 SMA20/Factor/Trend/Risk Stage Code 判断 Quant 身份要求，Server 维护了生产模块业务分类。
+3. `internal/researchflow/bootstrap/news_search_template.go` 曾直接引用 News Stage Contract；`quant_risk_template.go` 等 Researchflow Bootstrap 文件包含 Quant 专用 Template 及 Quant Stage Identity。
 4. `scripts/check-module-deps.sh` 只检查 import 路径；Import 门禁通过不能证明职责、注册、身份和模板语义已经解耦。
 
-以上问题已作为 P0/P1 进入专项计划；其他模块暂不提前定性，必须以真实调用链核验。
-
-### 下一步
-
-完成 A-03、A-04 和 A-05，形成全模块依赖/职责矩阵；再完成 B-01，确定公开能力契约和业务模板 Owner。阶段 A/B 未完成前，不进行大范围 Stage/Template 搬迁，避免把职责从 Server 转移到 Researchflow 或其他错误模块。
+上述问题现已由模块自包含整改和现有 import/AST 门禁关闭；防回归继续由门禁承担，不再单列 A-05、Platform 包级矩阵或全符号消费者补证任务。
 
 
 ### 首轮模块边界审查补充记录（基线 e853be1）
@@ -884,7 +857,7 @@
 - **Server 组合越界**：`researchflow_execution_composition.go` 逐个创建 News/Quant Stage、读取 News Provider Inventory、合并 Quant Provider Codes、构建各业务 Template/Output Registry；`researchflow_runtime.go` 维护 Quant Stage Code 白名单并据此注入 Quant Principal。Root 对具体 Stage 名称和身份分类的认知属于已确认边界问题。目标是模块级能力集合和公开能力元数据，不是把 Server 代码原样搬入 Researchflow。
 - **正面边界**：Researchflow 对外 HTTP 由 Server 注册；Researchflow 自有 Run/Stage/Attempt 和通用执行机制。Researchflow 模板引用 News/Quant 公开 Stage Contract 是允许的；Root 调用模块自己的 ValidateSchema 也是合法生命周期编排。
 - **审查未完成范围**：Data/News/Quant/Research/Platform/WebUI 全量依赖矩阵、LLM真实调用链、Notification具体 Worker/Recipient Adapter、错误/身份/DTO跨界检查仍待核验。不能将本轮抽样结果称为全仓审查完成。
-- 当前总体进度保持 **8%**；A-02、A-04 仍为 PARTIAL，A-03/A-05 尚未完成。Go Build/Test/Race/Vet/required-checks 均 `not_run`，按 AGENTS.md 不继承其他 SHA 的 CI 结果。
+- 该历史时点的 CI 结论均 `not_run`，不继承其他 SHA 的结果；进度百分比口径已停用。
 
 
 
@@ -910,7 +883,7 @@
 - 复核 `internal/researchflow/bootstrap/api.go`：仍通过 alias 向消费者暴露 Run/Stage/ResultSummary/CreateRunCommand、Registry、ResourcePolicy、WorkflowTemplate、Applicability 和 Outbox 等多类别型。公开面偏宽的判断保持，但必须先完成消费者矩阵，不直接删除。
 - 复核 `internal/researchflow/toolpolicy/llm_adapter.go`：当前文件只做 Tool Call→Intent 转换、Schema 校验和 ToolDefinitions 投影，不调用 Provider.Generate。Server 注入 Provider 不等于生产调用链已接通；LLM 真实消费仍为待核验/未闭环。
 - 复核 `internal/server/relay/researchflow_notification.go`：Server Relay 仍持有 Notification Envelope/Fingerprint 结构和 Researchflow 终态 Payload 规则。后续按 Notification Envelope Owner、Researchflow Payload Owner、Server 传输/交付 Owner 拆分，不将业务 Payload 规则塞入 Notification。
-- A-02/A-03/A-04 仍为 PARTIAL，A-05 未开始；总体进度保持 10%（仅审查进度）。未修改生产代码，Go Build/Test/Race/Vet/required-checks 均为 `not_run`。完整核验清单见[全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md)。
+- 该历史时点未修改生产代码，Go Build/Test/Race/Vet/required-checks 均为 `not_run`；进度百分比口径已停用。完整核验清单见[全模块职责与契约解耦治理计划](./模块自包含与组合根依赖收敛计划.md)。
 
 
 ### 2026-12-01 多项源码审查与消费者矩阵续记（repair_all @ e08d6ca5494ab97de98429ce0a844c21486f6b0f）
