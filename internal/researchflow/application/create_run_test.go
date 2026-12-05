@@ -478,3 +478,44 @@ func TestCreateRunTemplateScopeIgnoresPerStageBindingCheck(t *testing.T) {
 		t.Fatalf("template scope must not apply the per-Stage binding check: %v", err)
 	}
 }
+
+func TestCreateRunRefusesCompleteReportTemplateWithoutProjection(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	value := validTemplate()
+	value.OutputKind = template.OutputKindCompleteReport
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: value}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.CreateRun(context.Background(), command(now))
+	if !errors.Is(err, ErrReportProjectionUnavailable) || !errors.Is(err, domain.ErrInvalidCommand) {
+		t.Fatalf("complete report template must be refused at admission, got %v", err)
+	}
+	if repo.created != nil {
+		t.Fatalf("refused admission must not persist a Run: %+v", repo)
+	}
+
+	service.EnableCompleteReportProjection()
+	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
+		t.Fatalf("complete report template must be admitted once projection is available: %v", err)
+	}
+	if repo.created == nil || repo.created.ResolvedTemplate.OutputKind != template.OutputKindCompleteReport {
+		t.Fatalf("admitted Run must persist the declared output kind: %+v", repo.created)
+	}
+}
+
+func TestCreateRunAdmitsSummaryTemplateWithoutProjection(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
+		t.Fatalf("summary-only template must always be admitted: %v", err)
+	}
+	if repo.created == nil || repo.created.ResolvedTemplate.OutputKind != "" {
+		t.Fatalf("summary-only Run must not carry an output kind: %+v", repo.created)
+	}
+}

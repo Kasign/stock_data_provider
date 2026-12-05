@@ -113,12 +113,6 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		config.HeartbeatInterval >= config.LeaseDuration || strings.TrimSpace(config.SummarySchemaVersion) == "" {
 		return nil, errors.New("Researchflow Runtime dependencies or configuration are invalid")
 	}
-	// A report-bearing template without a projector can only fail at Run
-	// finalization, after every Stage has already executed. Refuse to start
-	// instead: the deployment configuration is wrong, not the Run data.
-	if dependencies.WorkflowSet.RequiresCompleteReportProjector() && dependencies.Projector == nil {
-		return nil, errors.New("WorkflowSet declares output_kind=complete_report but no RunResult projector is assembled")
-	}
 
 	workerID, err := dependencies.IDs.NewRef(ctx, "worker")
 	if err != nil {

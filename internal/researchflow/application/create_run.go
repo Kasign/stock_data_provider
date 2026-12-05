@@ -19,8 +19,12 @@ import (
 var (
 	ErrUnauthenticated         = errors.New("authenticated caller is required")
 	ErrTemplateVersionMismatch = errors.New("template registry returned a different version")
-	ErrIdempotencyConflict     = domain.ErrIdempotencyConflict
-	ErrInvalidCommand          = domain.ErrInvalidCommand
+	// ErrReportProjectionUnavailable means the requested template declares a
+	// complete report but this deployment assembled no RunResult projector.
+	// The Run is refused at admission instead of failing after every Stage ran.
+	ErrReportProjectionUnavailable = errors.New("complete report projection is not available in this deployment")
+	ErrIdempotencyConflict         = domain.ErrIdempotencyConflict
+	ErrInvalidCommand              = domain.ErrInvalidCommand
 )
 
 type RequestIdentity interface {
@@ -90,6 +94,16 @@ type CreateRunService struct {
 	gates            template.HardRiskGateRegistry
 	resourcePolicies ResourcePolicyResolver
 	runs             RunRepository
+	completeReports  bool
+}
+
+// EnableCompleteReportProjection declares that this deployment assembles the
+// RunResult projector. Only then may a Run be created from a template that
+// declares output_kind=complete_report.
+func (s *CreateRunService) EnableCompleteReportProjection() {
+	if s != nil {
+		s.completeReports = true
+	}
 }
 
 func NewCreateRunService(
@@ -154,6 +168,10 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	}
 	if tmpl.Ref != command.TemplateRef || tmpl.Version != command.TemplateVersion {
 		return CreateRunResult{}, ErrTemplateVersionMismatch
+	}
+	if tmpl.ResolvedOutputKind() == template.OutputKindCompleteReport && !s.completeReports {
+		return CreateRunResult{}, fmt.Errorf("%w: %w: template %q version %q", domain.ErrInvalidCommand,
+			ErrReportProjectionUnavailable, command.TemplateRef, command.TemplateVersion)
 	}
 	if err := domain.ValidateCreateRunCommand(command, tmpl.AllowEmptyInputs); err != nil {
 		return CreateRunResult{}, err

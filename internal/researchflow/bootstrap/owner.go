@@ -18,6 +18,11 @@ type OwnerServicesDependencies struct {
 	IDs         IDGenerator
 	WorkflowSet *ModuleWorkflowSet
 	Persistence *Persistence
+	// CompleteReportsAvailable declares that the composition root assembled the
+	// RunResult projector. It gates admission of output_kind=complete_report
+	// templates, so a deployment that cannot produce reports refuses those Runs
+	// up front instead of failing after every Stage executed.
+	CompleteReportsAvailable bool
 }
 
 type CreateRunUseCase interface {
@@ -56,6 +61,9 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 	)
 	if err != nil {
 		return nil, err
+	}
+	if dependencies.CompleteReportsAvailable {
+		createRun.EnableCompleteReportProjection()
 	}
 	getRun, err := application.NewGetRunService(
 		dependencies.Identity, store, store,
