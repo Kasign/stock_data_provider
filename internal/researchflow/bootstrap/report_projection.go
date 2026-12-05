@@ -1,0 +1,163 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/llm"
+	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	application "example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
+	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
+)
+
+// ReportQuantResult is the neutral Quant projection the composition root fills.
+// It deliberately carries no Researchflow-internal type so Server never imports
+// validation or projection packages.
+type ReportQuantResult struct {
+	SchemaVersion        string
+	PayloadSchemaVersion string
+	ResultID             string
+	ResultType           string
+	Scope                string
+	SecurityID           string
+	SystemAsOf           time.Time
+	TradeDate            string
+	Period               string
+	AlgorithmVersion     string
+	ParameterFingerprint string
+	InputSnapshotRefs    []string
+	QualityStatus        string
+	ResultStatus         string
+	AuthorizationRef     string
+	Payload              json.RawMessage
+}
+
+// ReportProjectionInputs are the Run-bound, already-authorized inputs the
+// composition root provides. Implementations must never widen the Run's own
+// Stage outputs.
+type ReportProjectionInputs interface {
+	ReadQuantResults(context.Context, string) ([]ReportQuantResult, error)
+	ReadEvidence(context.Context, string) ([]researchapp.EvidenceRecord, error)
+}
+
+// ReportResearchService is the Research-owned conclusion surface used at Run
+// terminal. Research remains the sole owner of conclusion semantics and storage.
+type ReportResearchService interface {
+	CreateContext(context.Context, researchapp.CreateContextCommand) (researchapp.ResearchContext, error)
+	GetContext(context.Context, researchapp.ContextReadRequest) (researchapp.ResearchContext, error)
+	BuildNewsConclusion(context.Context, researchapp.BuildNewsConclusionCommand) (researchapp.NewsConclusion, error)
+	BuildReportConclusion(context.Context, researchapp.BuildReportConclusionCommand) (researchapp.ReportConclusion, error)
+}
+
+// ReportProjectionConfig carries the trusted composition constants. Model is
+// optional: a nil provider produces explanation_status=unconfigured.
+type ReportProjectionConfig struct {
+	CallerRef       string
+	Purpose         string
+	PITMode         string
+	Model           llm.Provider
+	ModelID         string
+	MaxOutputTokens int
+	IDs             IDGenerator
+}
+
+// ReportProjector is the opaque complete-report producer handed to the Runtime.
+type ReportProjector interface {
+	ProjectRunResult(context.Context, application.RunResultProjectionRequest) (*application.RunResultProjection, error)
+}
+
+// NewReportProjector assembles the single complete-report producer from neutral
+// Run-bound inputs. Every required input is validated here so a misconfigured
+// composition fails at startup rather than after a Run executes.
+func NewReportProjector(
+	inputs ReportProjectionInputs,
+	research ReportResearchService,
+	config ReportProjectionConfig,
+) (ReportProjector, error) {
+	if inputs == nil || research == nil || strings.TrimSpace(config.CallerRef) == "" ||
+		strings.TrimSpace(config.Purpose) == "" || config.IDs == nil {
+		return nil, errors.New("report projector composition requires inputs, Research service and trusted identity")
+	}
+	rules, err := resultvalidation.NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant result registry: %w", err)
+	}
+	var model reportprojector.ModelProvider
+	if config.Model != nil {
+		model = reportProjectionModel{provider: config.Model}
+	}
+	projector, err := reportprojector.NewProjector(reportprojector.Dependencies{
+		QuantResults:     reportQuantResults{inputs: inputs},
+		Evidence:         reportEvidence{inputs: inputs},
+		Context:          research,
+		NewsConclusions:  research,
+		ReportConclusion: research,
+		Model:            model,
+		IDs:              config.IDs,
+		ModelID:          config.ModelID,
+		MaxOutputTokens:  config.MaxOutputTokens,
+		QuantRules:       rules,
+		CallerRef:        config.CallerRef,
+		Purpose:          config.Purpose,
+		PITMode:          config.PITMode,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return projector, nil
+}
+
+type reportProjectionModel struct {
+	provider llm.Provider
+}
+
+func (m reportProjectionModel) Generate(ctx context.Context, request llm.ModelRequest) (llm.ModelResponse, error) {
+	if m.provider == nil {
+		return llm.ModelResponse{}, errors.New("report explanation model is not configured")
+	}
+	return m.provider.Generate(ctx, request)
+}
+
+type reportQuantResults struct {
+	inputs ReportProjectionInputs
+}
+
+func (s reportQuantResults) ReadResultsForRun(ctx context.Context, runRef string) ([]resultvalidation.QuantResultEnvelope, error) {
+	values, err := s.inputs.ReadQuantResults(ctx, runRef)
+	if err != nil {
+		return nil, err
+	}
+	mapped := make([]resultvalidation.QuantResultEnvelope, 0, len(values))
+	for _, value := range values {
+		if !value.SystemAsOf.Equal(value.SystemAsOf.UTC()) || value.SystemAsOf.IsZero() {
+			return nil, errors.New("report Quant result system_as_of must be a non-zero UTC instant")
+		}
+		if len(value.Payload) == 0 || !json.Valid(value.Payload) {
+			return nil, errors.New("report Quant result payload must be valid JSON")
+		}
+		mapped = append(mapped, resultvalidation.QuantResultEnvelope{
+			SchemaVersion: value.SchemaVersion, PayloadSchemaVersion: value.PayloadSchemaVersion,
+			ResultID: value.ResultID, ResultType: value.ResultType, Scope: value.Scope,
+			SecurityID: value.SecurityID, SystemAsOf: value.SystemAsOf, TradeDate: value.TradeDate,
+			Period: value.Period, AlgorithmVersion: value.AlgorithmVersion,
+			ParameterFingerprint: value.ParameterFingerprint,
+			InputSnapshotRefs:    append([]string(nil), value.InputSnapshotRefs...),
+			QualityStatus:        value.QualityStatus, ResultStatus: value.ResultStatus,
+			AuthorizationRef: value.AuthorizationRef, Payload: value.Payload,
+		})
+	}
+	return mapped, nil
+}
+
+type reportEvidence struct {
+	inputs ReportProjectionInputs
+}
+
+func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
+	return s.inputs.ReadEvidence(ctx, runRef)
+}

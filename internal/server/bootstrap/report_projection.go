@@ -8,24 +8,22 @@ import (
 	"sort"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/llm"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 // reportProjectionPurpose is the Research purpose code used for every
 // report-time Evidence read and conclusion. It is a trusted in-process constant,
 // never derived from HTTP input.
-const reportProjectionPurpose = string(researchevidence.PurposeResearchAnalysis)
+// reportProjectionPurpose is the Research purpose code used for every
+// report-time Evidence read and conclusion. It is a trusted in-process constant,
+// never derived from HTTP input, and is validated by the Research owner.
+const reportProjectionPurpose = "research_analysis"
 
 // runEvidenceMaterializer turns the News identities a Run actually produced into
 // Research Evidence, exactly once per (Run, News identity).
@@ -39,12 +37,10 @@ type runEvidenceMaterializer struct {
 	now          func() time.Time
 }
 
-var _ reportprojector.ResearchEvidenceSource = (*runEvidenceMaterializer)(nil)
-
 // ReadEvidenceForRun returns the Research Evidence records bound to this Run.
 // The identity set comes only from the Run's persisted Stage outputs; the ledger
 // keeps a retried finalization from importing duplicate Evidence rows.
-func (m *runEvidenceMaterializer) ReadEvidenceForRun(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
+func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
 	if m == nil || m.identities == nil || m.readEvidence == nil || m.research == nil || m.ledger == nil || ctx == nil {
 		return nil, errors.New("report Evidence materialization is not configured")
 	}
@@ -138,9 +134,7 @@ type runQuantResultSource struct {
 	results quantcontract.GetResultsForRun
 }
 
-var _ reportprojector.QuantResultSource = (*runQuantResultSource)(nil)
-
-func (s *runQuantResultSource) ReadResultsForRun(ctx context.Context, runRef string) ([]resultvalidation.QuantResultEnvelope, error) {
+func (s *runQuantResultSource) ReadQuantResults(ctx context.Context, runRef string) ([]researchflowbootstrap.ReportQuantResult, error) {
 	if s == nil || s.runs == nil || s.results == nil || ctx == nil {
 		return nil, errors.New("report Quant result source is not configured")
 	}
@@ -166,8 +160,22 @@ func (s *runQuantResultSource) ReadResultsForRun(ctx context.Context, runRef str
 	return mapQuantEnvelopes(envelopes)
 }
 
-func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]resultvalidation.QuantResultEnvelope, error) {
-	mapped := make([]resultvalidation.QuantResultEnvelope, 0, len(envelopes))
+// reportProjectionInputs binds the two Run-scoped sources the projector needs.
+type reportProjectionInputs struct {
+	evidence *runEvidenceMaterializer
+	quant    *runQuantResultSource
+}
+
+func (i reportProjectionInputs) ReadEvidence(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
+	return i.evidence.ReadEvidence(ctx, runRef)
+}
+
+func (i reportProjectionInputs) ReadQuantResults(ctx context.Context, runRef string) ([]researchflowbootstrap.ReportQuantResult, error) {
+	return i.quant.ReadQuantResults(ctx, runRef)
+}
+
+func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]researchflowbootstrap.ReportQuantResult, error) {
+	mapped := make([]researchflowbootstrap.ReportQuantResult, 0, len(envelopes))
 	for _, envelope := range envelopes {
 		systemAsOf, err := time.Parse(time.RFC3339Nano, envelope.SystemAsOf)
 		if err != nil {
@@ -177,7 +185,7 @@ func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]resultvalida
 		if err != nil {
 			return nil, err
 		}
-		mapped = append(mapped, resultvalidation.QuantResultEnvelope{
+		mapped = append(mapped, researchflowbootstrap.ReportQuantResult{
 			SchemaVersion: envelope.SchemaVersion, PayloadSchemaVersion: envelope.PayloadSchemaVersion,
 			ResultID: envelope.ResultID, ResultType: envelope.ResultType, Scope: envelope.Scope,
 			SecurityID: envelope.SecurityID, SystemAsOf: systemAsOf.UTC(), TradeDate: envelope.TradeDate,
@@ -191,7 +199,7 @@ func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]resultvalida
 	return mapped, nil
 }
 
-func marshalQuantPayload(payload quantresult.Payload) (json.RawMessage, error) {
+func marshalQuantPayload(payload any) (json.RawMessage, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("encode Quant result payload for report: %w", err)
@@ -219,22 +227,6 @@ func (q researchEvidenceQuery) GetEvidence(ctx context.Context, request newscont
 	}
 	return q.reader.Execute(ctx, request)
 }
-
-// optionalReportModel keeps a nil Provider out of the dependency struct: a
-// non-nil interface holding a nil provider would panic on the first call instead
-// of reporting an unconfigured explanation.
-type optionalReportModel struct {
-	provider llm.Provider
-}
-
-func (m optionalReportModel) Generate(ctx context.Context, request llm.ModelRequest) (llm.ModelResponse, error) {
-	if m.provider == nil {
-		return llm.ModelResponse{}, errors.New("report explanation model is not configured")
-	}
-	return m.provider.Generate(ctx, request)
-}
-
-var _ reportprojector.ModelProvider = optionalReportModel{}
 
 // reportProjectionCallerRef resolves the trusted in-process principal the report
 // reads News and Research under: the declared service identity of the News feed

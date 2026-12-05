@@ -144,7 +144,7 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
 	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
-	records, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	records, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 		t.Fatalf("report Evidence read must resolve the PIT-visible version, got %q", read.requests[0].VersionID)
 	}
 
-	again, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	again, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 		"res_evidence_winner": {EvidenceID: "res_evidence_winner"},
 	}
 	materializer, _ := testMaterializer([]string{"news:1"}, research, ledger)
-	records, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	records, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,12 +187,12 @@ func TestRunEvidenceMaterializerFailsClosed(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
 	materializer, _ := testMaterializer([]string{"news:missing"}, research, ledger)
-	if _, err := materializer.ReadEvidenceForRun(context.Background(), "run:1"); err == nil {
+	if _, err := materializer.ReadEvidence(context.Background(), "run:1"); err == nil {
 		t.Fatal("an unreadable Run identity must fail closed")
 	}
 
 	unconfigured := &runEvidenceMaterializer{}
-	if _, err := unconfigured.ReadEvidenceForRun(context.Background(), "run:1"); err == nil {
+	if _, err := unconfigured.ReadEvidence(context.Background(), "run:1"); err == nil {
 		t.Fatal("an unconfigured materializer must fail closed")
 	}
 }

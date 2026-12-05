@@ -13,10 +13,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	application "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
@@ -45,7 +42,7 @@ type researchflowComposition struct {
 	// projector is the single complete-report producer. It is nil whenever the
 	// deployment cannot serve a complete report; Run admission is then refused
 	// for output_kind=complete_report templates.
-	projector application.RunResultProjector
+	projector researchflowbootstrap.ReportProjector
 }
 
 func newResearchflowComposition(
@@ -202,8 +199,9 @@ func newResearchflowComposition(
 	}
 
 	// 报告投影是唯一一个 "Run 终态 → 完整报告" 生产者。它只在 Quant 结果读取路径
-	// 已装配时构造；否则创建报告型 Run 会在准入阶段被拒绝。
-	var reportProjector application.RunResultProjector
+	// 已装配时构造；否则创建报告型 Run 会在准入阶段被拒绝。投影器本身由
+	// Researchflow Bootstrap 组装，Server 只提供 Run 绑定的中立输入与可信身份。
+	var reportProjector researchflowbootstrap.ReportProjector
 	if quantCapabilities != nil && quantResultsForRun != nil {
 		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)
 		if repoErr != nil {
@@ -215,10 +213,6 @@ func newResearchflowComposition(
 		)
 		if serviceErr != nil {
 			return nil, fmt.Errorf("assemble Research service for report projection: %w", serviceErr)
-		}
-		rules, rulesErr := resultvalidation.NewQuantOwnerPayloadRegistry()
-		if rulesErr != nil {
-			return nil, fmt.Errorf("assemble Quant result registry for report projection: %w", rulesErr)
 		}
 		runReader := persistence.RunReader()
 		materializer := &runEvidenceMaterializer{
@@ -239,23 +233,22 @@ func newResearchflowComposition(
 		if materializer.ledger == nil {
 			return nil, errors.New("Researchflow Run Evidence ledger is unavailable for report projection")
 		}
-		projector, projectorErr := reportprojector.NewProjector(reportprojector.Dependencies{
-			QuantResults:     &runQuantResultSource{runs: runRepository, results: quantResultsForRun},
-			Evidence:         materializer,
-			Context:          researchService,
-			NewsConclusions:  researchService,
-			ReportConclusion: researchService,
-			Model:            optionalReportModel{provider: llmProvider},
-			IDs:              researchflowIDGenerator{},
-			ModelID:          llmModel,
-			MaxOutputTokens:  reportProjectionMaxOutputTokens,
-			QuantRules:       rules,
-			CallerRef:        reportCallerRef,
-			Purpose:          reportProjectionPurpose,
-			// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
-			// Evidence usable while marking the limitation explicitly.
-			PITMode: "degraded",
-		})
+		projector, projectorErr := researchflowbootstrap.NewReportProjector(
+			reportProjectionInputs{
+				evidence: materializer,
+				quant:    &runQuantResultSource{runs: runRepository, results: quantResultsForRun},
+			},
+			researchService,
+			researchflowbootstrap.ReportProjectionConfig{
+				CallerRef: reportCallerRef, Purpose: reportProjectionPurpose,
+				// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
+				// Evidence usable while marking the limitation explicitly.
+				PITMode: "degraded",
+				Model:   llmProvider, ModelID: llmModel,
+				MaxOutputTokens: reportProjectionMaxOutputTokens,
+				IDs:             researchflowIDGenerator{},
+			},
+		)
 		if projectorErr != nil {
 			return nil, fmt.Errorf("assemble complete report projector: %w", projectorErr)
 		}
