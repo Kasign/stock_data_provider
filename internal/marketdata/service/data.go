@@ -4066,7 +4066,12 @@ func (s *DataService) detectStoredDailyBarsBases(
 //
 // 只在最新交易日尚未被 none 覆盖时补采一次：用最新一条 none revision 的
 // trade_date 与本次 forward 序列的最后一根比较，避免每个行情请求都多打一次
-// Provider。伴随采集不属于请求语义，任何失败只记日志，既不改主请求结果，
+// Provider。补采不绑定主采集命中的 Provider —— 主采集只证明 forward 可用，
+// 而只支持 none 的来源在 forward 采集里必然被跳过，恰恰是补采的合适来源。
+// 候选必须真正覆盖到最新交易日才算成功；覆盖不足不落库，否则会写入陈旧序列，
+// 让后续每一轮都重复补采且永远补不上。
+//
+// 伴随采集不属于请求语义，任何失败只记日志，既不改主请求结果，
 // 也不参与熔断计数（它不是在探测 Provider 可用性）。
 func (s *DataService) persistUnadjustedCompanion(
 	ctx context.Context,
@@ -4087,33 +4092,115 @@ func (s *DataService) persistUnadjustedCompanion(
 	if len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate {
 		return
 	}
-	raw, fetchErr := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
-		return p.FetchDailyBars(callCtx, symbol, start, end, limit, model.AdjustmentNone)
-	})
-	if fetchErr != nil {
-		if isUnsupportedDailyBarAdjustmentError(fetchErr) {
-			// 不支持不复权口径是 Provider 静态能力限制，不是故障，不值得每轮告警。
-			s.logger.Debug("daily-bar provider cannot serve unadjusted companion series",
-				"symbol", symbol, "provider", p.Name(), "error", fetchErr)
-			return
-		}
-		s.logger.Warn("fetch unadjusted daily-bar companion failed",
-			"symbol", symbol, "provider", p.Name(), "error", fetchErr)
-		return
-	}
-	accepted, normalizeErr := normalizeUnadjustedDailyBars(p.Name(), symbol, raw, start, end, limit, observedAt)
-	if normalizeErr != nil {
-		s.logger.Warn("discard unadjusted daily-bar companion with contract mismatch",
-			"symbol", symbol, "provider", p.Name(), "error", normalizeErr)
+	candidates := s.unadjustedCompanionCandidates(p)
+	accepted, source, detail := s.selectUnadjustedCompanionSeries(
+		ctx, candidates, symbol, start, end, limit, latestAdjustedTradeDate, observedAt)
+	if accepted == nil {
+		// 没有任何候选给出覆盖到最新交易日的不复权序列：不落库，并把缺口说清楚，
+		// 否则运维只能看到"采集成功"和"Quant 缺数据"两段互相矛盾的日志。
+		s.logger.Warn("unadjusted daily-bar companion series unavailable",
+			"symbol", symbol, "required_last_trade_date", latestAdjustedTradeDate, "attempts", detail)
 		return
 	}
 	if err := s.store.UpsertBars(ctx, accepted); err != nil {
 		s.logger.Warn("persist unadjusted daily-bar companion failed",
-			"symbol", symbol, "provider", p.Name(), "error", err)
+			"symbol", symbol, "provider", source, "error", err)
 		return
 	}
-	s.logger.Debug("persisted unadjusted daily-bar companion series",
-		"symbol", symbol, "provider", p.Name(), "bars", len(accepted))
+	s.logger.Info("persisted unadjusted daily-bar companion series",
+		"symbol", symbol, "provider", source, "bars", len(accepted),
+		"first_trade_date", accepted[0].TradeDate, "last_trade_date", accepted[len(accepted)-1].TradeDate)
+}
+
+// selectUnadjustedCompanionSeries 按候选顺序抓取不复权序列，返回第一个真正覆盖到
+// latestAdjustedTradeDate 的可用序列。
+//
+// 覆盖校验是硬要求：陈旧序列一旦落库，Quant 的 PIT 读依旧落在缺口里，下一轮
+// 还会重复补采且永远补不上 —— 日志却显示"persisted successfully"，比直接失败
+// 更难排查。全部候选都不合格时返回 nil 和第二参数的空值，由调用方决定不落库。
+func (s *DataService) selectUnadjustedCompanionSeries(
+	ctx context.Context,
+	candidates []provider.DailyBarProvider,
+	symbol, start, end string,
+	limit int,
+	latestAdjustedTradeDate string,
+	observedAt time.Time,
+) ([]model.DailyBar, string, string) {
+	if latestAdjustedTradeDate == "" || len(candidates) == 0 {
+		return nil, "", "no unadjusted daily-bar provider candidate"
+	}
+	failures := make([]string, 0, len(candidates))
+	stale := make(map[string]string, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, "", "unadjusted companion capture cancelled"
+		}
+		raw, fetchErr := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
+			return candidate.FetchDailyBars(callCtx, symbol, start, end, limit, model.AdjustmentNone)
+		})
+		if fetchErr != nil {
+			if isUnsupportedDailyBarAdjustmentError(fetchErr) {
+				// 不支持不复权口径是 Provider 静态能力限制，不是故障，不值得每轮告警。
+				s.logger.Debug("daily-bar provider cannot serve unadjusted companion series",
+					"symbol", symbol, "provider", candidate.Name(), "error", fetchErr)
+			}
+			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
+			continue
+		}
+		accepted, normalizeErr := normalizeUnadjustedDailyBars(candidate.Name(), symbol, raw, start, end, limit, observedAt)
+		if normalizeErr != nil {
+			failures = append(failures, candidate.Name()+": "+normalizeErr.Error())
+			continue
+		}
+		if coverage := accepted[len(accepted)-1].TradeDate; coverage < latestAdjustedTradeDate {
+			stale[candidate.Name()] = coverage
+			continue
+		}
+		return accepted, candidate.Name(), ""
+	}
+	details := append([]string(nil), failures...)
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if coverage, ok := stale[candidate.Name()]; ok {
+			details = append(details, fmt.Sprintf(
+				"%s: last unadjusted trade date %s lags required %s", candidate.Name(), coverage, latestAdjustedTradeDate))
+		}
+	}
+	return nil, "", strings.Join(details, "; ")
+}
+
+// unadjustedCompanionCandidates 返回补采不复权序列的 Provider 顺序。
+//
+// 主采集命中的 Provider 只证明"forward 可用"，不代表它也能给出够新的不复权
+// 序列（例如分页式历史源的数据可能滞后），而只支持 none 的来源在 forward 采集
+// 里根本不会被选中。补采是独立语义，不该被主采集的口径选择绑死：主 Provider
+// 优先，其余依次兜底，第一个覆盖到最新交易日的即采用。
+func (s *DataService) unadjustedCompanionCandidates(primary provider.DailyBarProvider) []provider.DailyBarProvider {
+	out := make([]provider.DailyBarProvider, 0, len(s.barProviders)+1)
+	if primary != nil {
+		out = append(out, primary)
+	}
+	for _, candidate := range s.barProviders {
+		if candidate == nil {
+			continue
+		}
+		duplicated := false
+		for _, existing := range out {
+			if existing == candidate || existing.Name() == candidate.Name() {
+				duplicated = true
+				break
+			}
+		}
+		if !duplicated {
+			out = append(out, candidate)
+		}
+	}
+	return out
 }
 
 // normalizeUnadjustedDailyBars 只接受「整批自洽且全部 valid」的不复权序列。

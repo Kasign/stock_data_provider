@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
+	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
 
@@ -184,5 +185,113 @@ func TestPersistUnadjustedCompanionWritesNoneRevision(t *testing.T) {
 		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 120, unadjustedCompanionTestEnd)
 	if len(p.seenBases) != 0 {
 		t.Fatalf("already covered unadjusted series must not fetch again, got %v", p.seenBases)
+	}
+}
+
+// TestSelectUnadjustedCompanionSeriesSkipsStaleProvider 复现线上缺口：主采集
+// 命中的 Provider 只给出落后于最新交易日的 none 序列。这种序列一旦落库，Quant
+// 依旧读不到窗口内的数据，而且下一轮还会重复补采，永远补不上。
+func TestSelectUnadjustedCompanionSeriesSkipsStaleProvider(t *testing.T) {
+	stale := unadjustedTestBars(unadjustedCompanionTestSymbol, "pytdx-stale")[:1]
+	for index := range stale {
+		stale[index].Source = "pytdx"
+	}
+	fresh := unadjustedTestBars(unadjustedCompanionTestSymbol, "sina-fresh")
+	for index := range fresh {
+		fresh[index].Source = "sina"
+	}
+	primary := &basisSwitchBarProvider{name: "pytdx", unadjusted: stale}
+	secondary := &basisSwitchBarProvider{name: "sina", unadjusted: fresh}
+	svc := &DataService{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+
+	accepted, source, detail := svc.selectUnadjustedCompanionSeries(
+		context.Background(), []provider.DailyBarProvider{primary, secondary},
+		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
+		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+	)
+	if detail != "" {
+		t.Fatalf("a fresh fallback exists, selection must not report a gap: %s", detail)
+	}
+	if source != "sina" {
+		t.Fatalf("selected provider = %q, want the fresh fallback", source)
+	}
+	if len(accepted) != 2 {
+		t.Fatalf("selected bars = %d, want the fresh 2-bar series", len(accepted))
+	}
+	if accepted[len(accepted)-1].TradeDate != unadjustedCompanionTestEnd {
+		t.Fatalf("selected last trade date = %s, want %s", accepted[len(accepted)-1].TradeDate, unadjustedCompanionTestEnd)
+	}
+	if len(primary.seenBases) != 1 || len(secondary.seenBases) != 1 {
+		t.Fatalf("attempts = primary %v / fallback %v, want one each", primary.seenBases, secondary.seenBases)
+	}
+}
+
+// TestSelectUnadjustedCompanionSeriesRefusesAllStale 覆盖全部候选都落后于最新
+// 交易日的情形：宁可不落库让 Quant 继续 fail-closed，也不能把陈旧序列写进 PIT。
+func TestSelectUnadjustedCompanionSeriesRefusesAllStale(t *testing.T) {
+	staleBars := func(source string) []model.DailyBar {
+		bars := unadjustedTestBars(unadjustedCompanionTestSymbol, source+"-stale")[:1]
+		for index := range bars {
+			bars[index].Source = source
+		}
+		return bars
+	}
+	primary := &basisSwitchBarProvider{name: "pytdx", unadjusted: staleBars("pytdx")}
+	secondary := &basisSwitchBarProvider{name: "sina", unadjusted: staleBars("sina")}
+	svc := &DataService{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+
+	accepted, source, detail := svc.selectUnadjustedCompanionSeries(
+		context.Background(), []provider.DailyBarProvider{primary, secondary},
+		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
+		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+	)
+	if accepted != nil || source != "" {
+		t.Fatalf("stale-only candidates must not be selected, got %d bar(s) from %q", len(accepted), source)
+	}
+	if !strings.Contains(detail, "lags required") {
+		t.Fatalf("gap detail = %q, want the lagging coverage spelled out", detail)
+	}
+	for _, name := range []string{"pytdx", "sina"} {
+		if !strings.Contains(detail, name) {
+			t.Fatalf("gap detail = %q, want %s reported", detail, name)
+		}
+	}
+}
+
+// TestSelectUnadjustedCompanionSeriesTakesFirstCoveringCandidate 保证候选按顺序
+// 短路：主 Provider 已经覆盖时不得再打后续 Provider，避免每次采集成倍放大请求。
+func TestSelectUnadjustedCompanionSeriesTakesFirstCoveringCandidate(t *testing.T) {
+	fresh := unadjustedTestBars(unadjustedCompanionTestSymbol, "pytdx-fresh")
+	for index := range fresh {
+		fresh[index].Source = "pytdx"
+	}
+	primary := &basisSwitchBarProvider{name: "pytdx", unadjusted: fresh}
+	fallback := &basisSwitchBarProvider{name: "sina", unadjusted: fresh}
+	svc := &DataService{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+
+	_, source, detail := svc.selectUnadjustedCompanionSeries(
+		context.Background(), []provider.DailyBarProvider{primary, fallback},
+		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
+		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+	)
+	if detail != "" || source != "pytdx" {
+		t.Fatalf("selection = %q (%s), want the primary that already covers the window", source, detail)
+	}
+	if len(fallback.seenBases) != 0 {
+		t.Fatalf("fallback must not be queried once the primary covers the window, got %v", fallback.seenBases)
+	}
+}
+
+func TestUnadjustedCompanionCandidatesPrefersPrimaryAndDeduplicates(t *testing.T) {
+	primary := &basisSwitchBarProvider{name: "pytdx"}
+	other := &basisSwitchBarProvider{name: "sina"}
+	sameName := &basisSwitchBarProvider{name: "pytdx"}
+	svc := &DataService{barProviders: []provider.DailyBarProvider{other, sameName, nil}}
+	candidates := svc.unadjustedCompanionCandidates(primary)
+	if len(candidates) != 2 {
+		t.Fatalf("candidates = %d, want primary plus one distinct fallback", len(candidates))
+	}
+	if candidates[0] != primary || candidates[1] != other {
+		t.Fatalf("candidate order = [%s %s], want primary first then sina", candidates[0].Name(), candidates[1].Name())
 	}
 }
