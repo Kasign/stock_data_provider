@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   QUANT_RESEARCH_TEMPLATE,
+  REPORT_RESEARCH_TEMPLATE,
   DEFAULT_FACTOR_CODE,
   buildQuantResearchCommand,
+  buildReportResearchCommand,
+  projectTemplateCatalog,
   projectRunView,
   projectResultsView
 } from "../src/researchflow-flow.js";
@@ -209,4 +212,75 @@ test("projectResultsView 拒绝 indicator/factor/trend 缺 payload（fail-closed
 test("projectResultsView 拒绝 result 身份字段缺失", () => {
   assert.throws(() => projectResultsView(resultsResponse([{ ...factorItem, result_id: "" }])), /result_id/);
   assert.throws(() => projectResultsView(resultsResponse([{ ...factorItem, authorization_ref: "" }])), /authorization_ref/);
+});
+
+// ---- buildReportResearchCommand ----
+
+test("buildReportResearchCommand 在量化四阶段外补 news.collect_feeds 空参数", () => {
+  const command = buildReportResearchCommand({
+    symbol: "600519.SH",
+    idempotencyKey: "report-abc-1",
+    asOfDate: "2026-11-27"
+  });
+  assert.equal(command.template_ref, "report.research");
+  assert.equal(command.template_version, "1.0.0");
+  assert.equal(command.schema_version, "1.1.0");
+  const stageCodes = Object.keys(command.parameters.stages).sort();
+  assert.deepEqual(stageCodes, [
+    "news.collect_feeds", "quant.factor", "quant.risk", "quant.sma20", "quant.trend"
+  ]);
+  assert.deepEqual(command.parameters.stages["news.collect_feeds"], {});
+  assert.equal(command.parameters.stages["quant.sma20"].symbol, "600519.SH");
+});
+
+test("buildReportResearchCommand 与量化命令共用校验：非法标的/幂等键/因子都被拒绝", () => {
+  assert.throws(() => buildReportResearchCommand({ symbol: "600519", idempotencyKey: "k1" }), /标的格式/);
+  assert.throws(() => buildReportResearchCommand({ symbol: "600519.SH", idempotencyKey: "" }), /幂等键/);
+  assert.throws(() => buildReportResearchCommand({
+    symbol: "600519.SH", idempotencyKey: "k1", factorCode: "unsupported"
+  }), /factor_code/);
+});
+
+test("报告模板身份与量化模板身份互不影响", () => {
+  assert.notEqual(REPORT_RESEARCH_TEMPLATE.ref, QUANT_RESEARCH_TEMPLATE.ref);
+  const quant = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k2", asOfDate: "2026-11-27" });
+  assert.equal(Object.keys(quant.parameters.stages).length, 4);
+  assert.equal(quant.template_ref, "quant.research");
+});
+
+// ---- projectTemplateCatalog ----
+
+test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () => {
+  const view = projectTemplateCatalog({
+    schema_version: "1.0.0",
+    templates: [
+      { template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" },
+      { template_ref: "report.research", template_version: "1.0.0", output_kind: "complete_report" }
+    ],
+    complete_report_available: true
+  });
+  assert.equal(view.completeReportAvailable, true);
+  assert.equal(view.blocker, "");
+  assert.equal(view.templates.length, 2);
+  assert.equal(view.templates[1].outputKind, "complete_report");
+});
+
+test("projectTemplateCatalog 保留 blocker 供页面解释不可用原因", () => {
+  const view = projectTemplateCatalog({
+    schema_version: "1.0.0",
+    templates: [{ template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" }],
+    complete_report_available: false,
+    blocker: "news_feed_sources_not_configured"
+  });
+  assert.equal(view.completeReportAvailable, false);
+  assert.equal(view.blocker, "news_feed_sources_not_configured");
+});
+
+test("projectTemplateCatalog 对版本不符或缺字段的响应 fail-closed", () => {
+  assert.throws(() => projectTemplateCatalog({ schema_version: "2.0.0", templates: [] }), /版本/);
+  assert.throws(() => projectTemplateCatalog({ schema_version: "1.0.0" }), /templates/);
+  assert.throws(() => projectTemplateCatalog({
+    schema_version: "1.0.0", templates: [{ template_ref: "", template_version: "1.0.0" }]
+  }), /template_ref/);
+  assert.throws(() => projectTemplateCatalog(null), /响应/);
 });

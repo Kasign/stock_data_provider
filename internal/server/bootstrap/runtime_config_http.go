@@ -8,7 +8,6 @@ import (
 	"time"
 
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 )
@@ -83,49 +82,11 @@ func newRuntimeConfigHTTPHandler(
 	return mux, nil
 }
 
-func (h *runtimeConfigHTTPHandler) authenticate(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if len(r.Header.Values("Authorization")) > 0 {
-		status, code, message := http.StatusUnauthorized, "server.session_unauthenticated", "Owner Session authentication is required"
-		if hasCookie(r, h.cookieName) {
-			status, code, message = http.StatusBadRequest, "server.ambiguous_authentication", "provide Owner Session only"
-		}
-		writePublicError(w, r, status, publicError{Class: "unauthenticated", Code: code, Message: message})
-		return nil, false
-	}
-	authenticated, cookie, err := h.authenticator.Authenticate(r)
-	if err != nil {
-		if !writePlatformFault(w, r, err) {
-			writePublicError(w, r, http.StatusInternalServerError, publicError{
-				Class: "internal", Code: "server.session_authentication_failed", Message: "authentication is unavailable",
-			})
-		}
-		return nil, false
-	}
-	if authenticated == nil {
-		writePublicError(w, r, http.StatusInternalServerError, publicError{
-			Class: "internal", Code: "server.session_authentication_failed", Message: "authentication is unavailable",
-		})
-		return nil, false
-	}
-	principal, ok := platformsecurity.PrincipalFromContextValue(authenticated.Context())
-	if !ok || principal.Kind != platformsecurity.IdentityOwner ||
-		principal.AuthMethod != platformsecurity.AuthMethodOwnerSession || principal.Subject != "owner" {
-		writePublicError(w, r, http.StatusForbidden, publicError{
-			Class: "forbidden", Code: "server.runtime_config_owner_required",
-			Message: "runtime configuration status requires an Owner Session",
-		})
-		return nil, false
-	}
-	if cookie != nil {
-		http.SetCookie(w, cookie)
-	}
-	return authenticated, true
-}
-
 func (h *runtimeConfigHTTPHandler) getRuntimeConfig(w http.ResponseWriter, r *http.Request) {
-	authenticated, ok := h.authenticate(w, r)
+	authenticated, ok := authenticateOwnerSession(
+		w, r, h.authenticator, h.cookieName,
+		"server.runtime_config_owner_required", "runtime configuration status requires an Owner Session",
+	)
 	if !ok {
 		return
 	}

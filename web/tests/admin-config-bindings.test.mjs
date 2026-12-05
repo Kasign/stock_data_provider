@@ -45,7 +45,10 @@ test("设置页提供管理配置查询容器", () => {
     "runtime-llm-models", "runtime-llm-host", "runtime-llm-credential",
     "runtime-llm-capability", "runtime-notification-summary",
     "runtime-notification-channels", "runtime-config-refresh",
-    "runtime-notification-refresh"
+    "runtime-notification-refresh",
+    "runtime-llm-probe", "runtime-llm-probe-status", "runtime-llm-probe-result",
+    "runtime-llm-probe-summary", "runtime-llm-probe-model",
+    "runtime-llm-probe-response", "runtime-llm-probe-time"
   ]) {
     assert.match(index, new RegExp('id="' + id + '"'), "index.html 缺少容器：" + id);
   }
@@ -76,4 +79,13 @@ test("运行配置绑定只消费真实 API，并在进入设置页时读取", (
   assert.match(app, /adminConfig\.refreshRuntimeConfig\(\)/);
   // 不得把未配置写成已启用，也不得在凭据缺失时声称已就绪。
   assert.doesNotMatch(binding, /secret_configured:\s*true/);
+});
+
+test("网关自检绑定只在 Owner 点击时发起，且不伪造通过", () => {
+  assert.match(binding, /probeLLMGateway/);
+  assert.match(binding, /projectLLMProbe/);
+  assert.match(binding, /runLLMProbe/);
+  assert.match(binding, /runtime-llm-probe/);
+  // 自检结果必须来自服务端 pass 字段，不得在绑定层写死通过。
+  assert.doesNotMatch(binding, /pass:\s*true/);
 });

@@ -6,14 +6,15 @@
 // URLs. The caller must configure SERVER_LLM_PROVIDER_JSON and
 // SERVER_LLM_CAPABILITY_JSON plus the referenced secret before running it.
 // No database or Redis connection is opened: this is an isolated Gateway probe.
+//
+// The probe semantics live in internal/server/llmtransport so the Owner Session
+// endpoint and this CLI share exactly one implementation.
 package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/llm"
@@ -23,108 +24,6 @@ import (
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
-
-const (
-	probeReasonIdentityIncomplete = "llm_identity_incomplete"
-	probeReasonStatusNotCompleted = "response_status_not_completed"
-	probeReasonEmptyOutput        = "empty_output"
-	probeReasonCallFailed         = "gateway_call_failed"
-	probeReasonConfigMissing      = "llm_gateway_not_configured"
-	probeRequestID                = "llm-gateway-check"
-	probeCorrelationID            = "llm-gateway-check"
-	probeMaxOutputTokens          = 64
-)
-
-// probeReport is a redacted verification result. It contains no credential,
-// endpoint, raw response body, or upstream error detail.
-type probeReport struct {
-	Pass             bool
-	Status           string
-	ProviderID       string
-	ModelRequested   string
-	ModelActual      string
-	ModelVersion     string
-	ResponseID       string
-	GatewayRequestID string
-	OutputChars      int
-	Reason           string
-}
-
-// buildProbeRequest builds the smallest request that is valid against the
-// configured provider and current capability evidence. It asks for no tools
-// and no structured output, so only the baseline responses_json capability is
-// required.
-func buildProbeRequest(provider llm.ProviderConfig, capabilities llm.CapabilityState, now time.Time) (llm.ModelRequest, error) {
-	if err := provider.Validate(); err != nil {
-		return llm.ModelRequest{}, err
-	}
-	if err := provider.ValidateCapabilityStateAt(capabilities, now); err != nil {
-		return llm.ModelRequest{}, err
-	}
-	maxTokens := probeMaxOutputTokens
-	if capabilities.MaxOutputTokensLimit > 0 && capabilities.MaxOutputTokensLimit < maxTokens {
-		maxTokens = capabilities.MaxOutputTokensLimit
-	}
-	if maxTokens <= 0 {
-		return llm.ModelRequest{}, errors.New("verified max_output_tokens_limit must be positive")
-	}
-	utcNow := now.UTC()
-	return llm.ModelRequest{
-		ProviderID:      provider.ProviderID,
-		RequestID:       probeRequestID,
-		CorrelationID:   probeCorrelationID,
-		PurposeCode:     "gateway.probe",
-		Model:           provider.DefaultModel,
-		Instructions:    "Reply with the single word OK. Do not use tools.",
-		InputText:       "Reply with OK.",
-		MaxOutputTokens: maxTokens,
-		DeadlineAt:      utcNow.Add(time.Duration(provider.RequestTimeoutMS) * time.Millisecond),
-		SystemAsOf:      utcNow,
-	}, nil
-}
-
-// evaluateProbe converts one Generate result into a redacted report. Any
-// missing identity field is fail-closed because ComposeResult rejects the same
-// fields in a complete-report projection. Error detail is reduced to an
-// AdapterError safe message or a fixed reason, never the raw error text.
-func evaluateProbe(response llm.ModelResponse, callErr error) probeReport {
-	report := probeReport{
-		Status:           string(response.Status),
-		ProviderID:       response.ProviderID,
-		ModelRequested:   response.ModelRequested,
-		ModelActual:      response.ModelActual,
-		ModelVersion:     response.ModelVersion,
-		ResponseID:       response.ResponseID,
-		GatewayRequestID: response.GatewayRequestID,
-		OutputChars:      len([]rune(response.OutputText)),
-	}
-	if callErr != nil {
-		var adapterErr *llm.AdapterError
-		if errors.As(callErr, &adapterErr) && adapterErr.Info != nil &&
-			strings.TrimSpace(adapterErr.Info.SafeMessage) != "" {
-			report.Reason = adapterErr.Info.SafeMessage
-		} else {
-			report.Reason = probeReasonCallFailed
-		}
-		return report
-	}
-	if response.Status != llm.ResponseCompleted {
-		report.Reason = probeReasonStatusNotCompleted
-		return report
-	}
-	if strings.TrimSpace(response.ModelActual) == "" ||
-		strings.TrimSpace(response.ModelVersion) == "" ||
-		strings.TrimSpace(response.ResponseID) == "" {
-		report.Reason = probeReasonIdentityIncomplete
-		return report
-	}
-	if strings.TrimSpace(response.OutputText) == "" {
-		report.Reason = probeReasonEmptyOutput
-		return report
-	}
-	report.Pass = true
-	return report
-}
 
 func run() int {
 	if err := platformconfig.LoadDotEnvIfExists(".env"); err != nil {
@@ -138,7 +37,7 @@ func run() int {
 		return 1
 	}
 	if !cfg.Configured {
-		fmt.Fprintln(os.Stderr, "llm-gateway-check:", probeReasonConfigMissing,
+		fmt.Fprintln(os.Stderr, "llm-gateway-check:", llmtransport.ProbeReasonConfigMissing,
 			"— set SERVER_LLM_PROVIDER_JSON and SERVER_LLM_CAPABILITY_JSON plus the referenced secret")
 		return 1
 	}
@@ -161,7 +60,7 @@ func run() int {
 		return 1
 	}
 	now := time.Now().UTC()
-	request, err := buildProbeRequest(cfg.Provider, cfg.Capabilities, now)
+	request, err := llmtransport.BuildProbeRequest(cfg.Provider, cfg.Capabilities, now)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "llm-gateway-check: build probe request:", err)
 		return 1
@@ -169,7 +68,7 @@ func run() int {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.Provider.RequestTimeoutMS)*time.Millisecond)
 	defer cancel()
 	response, callErr := adapter.Generate(ctx, request)
-	report := evaluateProbe(response, callErr)
+	report := llmtransport.EvaluateProbe(response, callErr)
 
 	fmt.Printf("pass=%t status=%s model_requested=%s model_actual=%s model_version=%s response_id=%s gateway_request_id=%s output_chars=%d reason=%s\n",
 		report.Pass, report.Status, report.ModelRequested, report.ModelActual,

@@ -177,3 +177,31 @@ export function projectDataPolicy(response) {
     expiresAt: optionalString(policy.expires_at)
   };
 }
+
+const LLM_PROBE_REASON_TEXT = Object.freeze({
+  llm_gateway_not_configured: "服务端未配置 LLM Gateway",
+  llm_probe_request_invalid: "当前配置或能力证据不可用（可能已过期）",
+  llm_probe_unavailable: "服务端缺少共享 HTTP 资源，无法发起自检",
+  llm_probe_composition_failed: "无法按当前配置装配网关适配器",
+  gateway_call_failed: "网关调用失败（网络、认证或超时）",
+  response_status_not_completed: "网关返回的响应未完成",
+  llm_identity_incomplete: "响应缺少模型、模型版本或响应 ID",
+  empty_output: "网关返回内容为空"
+});
+
+// 自检投影只表达「本次真实调用是否通过」，不把未配置或失败解释为已连通。
+export function projectLLMProbe(response) {
+  const envelope = requireEnvelope(response, "LLM 自检响应");
+  if (typeof envelope.pass !== "boolean") throw new Error("LLM 自检 pass 必须是布尔值。");
+  const reason = optionalString(envelope.reason, "");
+  return {
+    pass: envelope.pass,
+    reason,
+    reasonText: envelope.pass ? "网关真实调用通过" : (LLM_PROBE_REASON_TEXT[reason] || reason || "自检未通过"),
+    modelRequested: optionalString(envelope.model_requested),
+    modelActual: optionalString(envelope.model_actual),
+    modelVersion: optionalString(envelope.model_version),
+    responseId: optionalString(envelope.response_id),
+    checkedAt: optionalString(envelope.checked_at)
+  };
+}

@@ -1716,3 +1716,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 修复（Notification）：`ConfigurationAdmin` 增加有界 `ListLatestChannels` 只读枚举，基于既有 `ListPage` 取每个渠道最高版本，设置版本扫描与渠道数量上限，不新增表、不复制 Storage SQL 到 Server。
 - 修复（WebUI）：设置页「AI 模型与问股」「通知渠道」顶部新增「服务端运行配置」区块，进入设置页时随 Owner Session 自动读取，也可手动重新读取；渠道列表逐条显示启用状态与凭据是否就绪；`.env` 凭据不会自动创建渠道的边界写入页面说明。
 - 验证：`go test ./internal/server/bootstrap/... ./internal/notification/bootstrap/...` 通过（含新增 4 个端点测试）；WebUI `npm test` 666/666、`npm run check` 通过。本机工作区没有 `.env`（仅 `.env.example`），未执行真实部署环境读取；当前 SHA 的 GitHub Actions CI 记为 `not_run`，需在目标环境用 Owner Session 调用该端点补验。
+
+
+### 2026-12-05 LLM 能力可达性：网关自检端点 + 完整报告入口（API-003 / API-004）
+
+- 问题：上一轮 `runtime-config` 只能证明「已装配」。LLM 的两个真实缺口是：① 真实网关调用验证只在 `make llm-gateway-check`，页面无从自检；② 唯一消费 LLM 的 `report.research` 在 WebUI 不可达，且未配置新闻源时该模板根本不注册，页面无法区分「模板未注册」与「LLM 未配置」。
+- 修复（Server）：把 probe 语义提取到 `internal/server/llmtransport/probe.go`（`BuildProbeRequest` / `EvaluateProbe` / 稳定 reason code），`cmd/llm-gateway-check` 与新增端点共用同一实现，删除 CLI 内的重复实现与重复测试。新增 `POST /api/v1/owner/runtime-config/llm-probe`：Owner Session + CSRF，进程内单飞（并发返回 429），只返回 `pass`/模型身份/`reason`/`checked_at`，不回显凭据、endpoint 或原始错误。新增 `GET /api/v1/owner/researchflow/templates`：回显已注册模板 `ref/version/output_kind`、`complete_report_available` 与稳定 blocker（`researchflow_capacity_not_configured` / `news_feed_sources_not_configured` / `complete_report_projector_unavailable`）。三个 Owner 端点统一复用 `owner_session_guard.go` 的认证与错误映射，去掉重复实现。
+- 修复（Researchflow）：`WorkflowTemplateSummary` 增加 `OutputKind`，模板清单来自本进程真实注册结果，不由前端猜测。
+- 修复（WebUI）：设置页新增「执行网关自检」按钮与脱敏结果区（结论/实际模型/响应 ID/时间）；研究任务创建表单新增「输出类型」，按模板清单启用或禁用「完整报告」，不可用时显示具体 blocker 文案；`researchflow-flow.js` 抽出共享参数构造，新增 `buildReportResearchCommand`（补 `news.collect_feeds: {}`）与 `projectTemplateCatalog`。
+- 验证：`go build ./...`、`go vet ./...` 通过；`go test ./internal/...` 全绿（新增 8 个 probe 测试、7 个自检 handler 测试、4 个模板清单 handler 测试）；WebUI `npm test` 678/678、`npm run check` 通过。当前 SHA 的 GitHub Actions CI 记 `not_run`；真实网关自检与完整报告 Run 需在目标环境补验。

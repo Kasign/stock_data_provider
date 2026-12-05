@@ -1,4 +1,4 @@
-import { buildQuantResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+import { buildQuantResearchCommand, buildReportResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
 import { projectReportView } from "./run-report-view.js";
 import { mockResponse } from "./mock/index.js";
 
@@ -611,6 +611,18 @@ export function createQuantResearchRun(settings, input, signalOrOptions, options
   return createResearchflowRun(settings, command, signalOrOptions, options);
 }
 
+// 创建单标的 report.research Run：量化四阶段 + News 采集，终态产出完整报告。
+// News 阶段参数是空对象（契约 schema 已固定），因此只需复用同一份量化参数。
+export function createReportResearchRun(settings, input, signalOrOptions, options = {}) {
+  let command;
+  try {
+    command = buildReportResearchCommand(input || {});
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return createResearchflowRun(settings, command, signalOrOptions, options);
+}
+
 // 查询 Run 并返回投影后的 Run/Stage 状态视图（无事件/Attempt 伪造字段）。
 export function getQuantResearchRunView(settings, runRef, signal) {
   return getResearchflowRun(settings, runRef, signal).then((aggregate) => projectRunView(aggregate));
@@ -694,6 +706,19 @@ export function getQuantResultAccessPolicy(settings, signal) {
 // 运行配置状态只读：回显服务端进程真实装配的 LLM 与通知渠道事实。
 export function getRuntimeConfig(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/runtime-config", { signal });
+}
+
+// LLM 网关自检：真实调用一次网关，返回脱敏身份字段。会消耗额度，因此只在
+// Owner 明确点击时发起，不做自动轮询。
+export function probeLLMGateway(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/runtime-config/llm-probe", {
+    method: "POST", signal, csrf: true
+  });
+}
+
+// 模板清单只读：本进程真实注册的 Workflow Template 与完整报告可用性。
+export function getResearchflowTemplates(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/researchflow/templates", { signal });
 }
 
 export function publishQuantResultAccessPolicy(settings, body, signal) {

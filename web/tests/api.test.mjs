@@ -19,6 +19,8 @@ import {
   getResearchflowRun,
   getResearchflowRunResults,
   getRuntimeConfig,
+  probeLLMGateway,
+  getResearchflowTemplates,
   getDailyBars,
   getChipDistribution,
   getCapitalFlow,
@@ -1251,6 +1253,61 @@ test("运行配置状态走 Owner Session 只读端点，不携带 API Key 或 B
     assert.equal(requests[0].headers["X-API-Key"], undefined);
     assert.equal(requests[0].headers.Authorization, undefined);
     assert.equal(result.schema_version, "1.0.0");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("LLM 网关自检是带 CSRF 的 POST，不携带 API Key 或 Bearer", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const record = { url: String(url), ...init };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ csrf_token: "probe-csrf" });
+    }
+    return jsonResponse({ schema_version: "1.0.0", pass: false, reason: "llm_gateway_not_configured" });
+  };
+  try {
+    const settings = { analysisBase: "/", apiKey: "must-not-leak" };
+    await loginOwnerSession(settings, "test-password");
+    const result = await probeLLMGateway(settings);
+    const probe = requests[1];
+    assert.equal(probe.url, "/api/v1/owner/runtime-config/llm-probe");
+    assert.equal(probe.method, "POST");
+    assert.equal(probe.headers["X-CSRF-Token"], "probe-csrf");
+    assert.equal(probe.headers["X-API-Key"], undefined);
+    assert.equal(probe.headers.Authorization, undefined);
+    assert.equal(probe.credentials, "same-origin");
+    assert.equal(result.pass, false);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("模板清单是只读 GET，不带 CSRF", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({
+      schema_version: "1.0.0",
+      templates: [{ template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" }],
+      complete_report_available: false,
+      blocker: "news_feed_sources_not_configured"
+    });
+  };
+  try {
+    const result = await getResearchflowTemplates({ analysisBase: "/" });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/v1/owner/researchflow/templates");
+    assert.equal(requests[0].method, "GET");
+    assert.equal(requests[0].headers["X-CSRF-Token"], undefined);
+    assert.equal(result.blocker, "news_feed_sources_not_configured");
   } finally {
     globalThis.fetch = originalFetch;
   }

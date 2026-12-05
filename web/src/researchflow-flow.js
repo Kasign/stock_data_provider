@@ -17,6 +17,12 @@ export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   schemaVersion: "1.1.0"
 });
 
+export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
+  ref: "report.research",
+  version: "1.0.0",
+  schemaVersion: "1.1.0"
+});
+
 export const DEFAULT_FACTOR_CODE = "momentum_5d";
 
 const FACTOR_CODES = new Set(["ma20_distance", "momentum_5d", "momentum_20d"]);
@@ -92,29 +98,12 @@ function validateWindow(window) {
 }
 
 /**
- * 构造 quant.research 单标的 CreateRun 命令（create-run-request 1.1.0）。
- * @param {object} input
- * @param {string} input.symbol 六位代码.交易所后缀，如 600519.SH
- * @param {string} input.idempotencyKey 幂等键（只进 body）
- * @param {string} [input.factorCode] 三值 enum，默认 momentum_5d
- * @param {string} [input.asOfDate] 推导默认窗口的基准交易日 YYYY-MM-DD
- * @param {object} [input.window] 显式窗口（各字段经过范围校验）
- * @returns {object} CreateRun 命令对象
+ * 构造量化四阶段的参数子树。quant.research 与 report.research 共用同一份
+ * 约束（report 模板直接 $ref 复用这些 $defs），因此只实现一次。
  */
-export function buildQuantResearchCommand({
-  symbol,
-  idempotencyKey,
-  factorCode = DEFAULT_FACTOR_CODE,
-  asOfDate,
-  window = {}
-} = {}) {
+function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, asOfDate, window = {} }) {
   if (typeof symbol !== "string" || !SYMBOL_PATTERN.test(symbol)) {
     throw fail("标的格式无效，需为六位代码加 .SH/.SZ/.BJ 后缀");
-  }
-  if (typeof idempotencyKey !== "string") throw fail("幂等键必须是字符串");
-  const key = idempotencyKey.trim();
-  if (key.length < MIN_IDEMPOTENCY_KEY_LENGTH || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
-    throw fail("幂等键长度必须为 1–128");
   }
   if (!FACTOR_CODES.has(factorCode)) throw fail("factor_code 不受支持");
 
@@ -128,42 +117,74 @@ export function buildQuantResearchCommand({
   const w = { ...defaultWindow(baseDate), ...window };
   validateWindow(w);
 
-  const parameters = {
-    stages: {
-      "quant.sma20": {
-        symbol,
-        start_date: w.smaStartDate,
-        end_date: w.smaEndDate,
-        limit: w.smaLimit
-      },
-      "quant.factor": {
-        factor_code: factorCode,
-        symbol,
-        start_date: w.factorStartDate,
-        end_date: w.factorEndDate,
-        limit: w.factorLimit
-      },
-      "quant.trend": {
-        symbol,
-        start_date: w.trendStartDate,
-        end_date: w.trendEndDate,
-        limit: w.trendLimit
-      },
-      "quant.risk": {
-        symbol,
-        trade_date: w.riskTradeDate
-      }
+  return {
+    "quant.sma20": {
+      symbol,
+      start_date: w.smaStartDate,
+      end_date: w.smaEndDate,
+      limit: w.smaLimit
+    },
+    "quant.factor": {
+      factor_code: factorCode,
+      symbol,
+      start_date: w.factorStartDate,
+      end_date: w.factorEndDate,
+      limit: w.factorLimit
+    },
+    "quant.trend": {
+      symbol,
+      start_date: w.trendStartDate,
+      end_date: w.trendEndDate,
+      limit: w.trendLimit
+    },
+    "quant.risk": {
+      symbol,
+      trade_date: w.riskTradeDate
     }
   };
+}
 
+// 两个模板共享同一套 CreateRun 命令外壳，只有模板身份与额外 Stage 不同。
+function buildResearchCommand(template, input = {}, extraStages = {}) {
+  const { idempotencyKey } = input;
+  if (typeof idempotencyKey !== "string") throw fail("幂等键必须是字符串");
+  const key = idempotencyKey.trim();
+  if (key.length < MIN_IDEMPOTENCY_KEY_LENGTH || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw fail("幂等键长度必须为 1–128");
+  }
+  const quantStages = buildQuantStageParameters(input);
   return {
-    schema_version: QUANT_RESEARCH_TEMPLATE.schemaVersion,
+    schema_version: template.schemaVersion,
     idempotency_key: key,
-    template_ref: QUANT_RESEARCH_TEMPLATE.ref,
-    template_version: QUANT_RESEARCH_TEMPLATE.version,
+    template_ref: template.ref,
+    template_version: template.version,
     input_snapshot_refs: [],
-    parameters
+    parameters: { stages: { ...extraStages, ...quantStages } }
   };
+}
+
+/**
+ * 构造 quant.research 单标的 CreateRun 命令（create-run-request 1.1.0）。
+ * @param {object} input
+ * @param {string} input.symbol 六位代码.交易所后缀，如 600519.SH
+ * @param {string} input.idempotencyKey 幂等键（只进 body）
+ * @param {string} [input.factorCode] 三值 enum，默认 momentum_5d
+ * @param {string} [input.asOfDate] 推导默认窗口的基准交易日 YYYY-MM-DD
+ * @param {object} [input.window] 显式窗口（各字段经过范围校验）
+ * @returns {object} CreateRun 命令对象
+ */
+export function buildQuantResearchCommand(input = {}) {
+  return buildResearchCommand(QUANT_RESEARCH_TEMPLATE, input);
+}
+
+/**
+ * 构造 report.research 单标的 CreateRun 命令：量化四阶段 + News Feed 采集。
+ * News 采集参数是契约固定的空对象，因此不需要额外用户输入。
+ * @param {object} input 与 buildQuantResearchCommand 相同
+ * @returns {object} CreateRun 命令对象
+ */
+export function buildReportResearchCommand(input = {}) {
+  return buildResearchCommand(REPORT_RESEARCH_TEMPLATE, input, { "news.collect_feeds": {} });
 }
 
 /**
@@ -262,5 +283,36 @@ export function projectResultsView(response) {
     resourceKind: response.resource_kind,
     runRef: response.run_ref,
     items
+  };
+}
+
+/**
+ * 投影服务端模板清单：只回显本进程真实注册的模板与完整报告可用性。
+ * 清单缺失或版本不符一律抛错，由调用方降级为「不可用」而不是乐观放行。
+ */
+export function projectTemplateCatalog(response) {
+  if (!response || typeof response !== "object" || Array.isArray(response)) {
+    throw fail("模板清单响应无效");
+  }
+  if (response.schema_version !== "1.0.0") throw fail("模板清单版本不受支持");
+  if (!Array.isArray(response.templates)) throw fail("模板清单缺少 templates");
+  const templates = response.templates.map((item) => {
+    if (!item || typeof item !== "object") throw fail("模板条目无效");
+    if (typeof item.template_ref !== "string" || !item.template_ref.trim()) {
+      throw fail("模板条目缺少 template_ref");
+    }
+    if (typeof item.template_version !== "string" || !item.template_version.trim()) {
+      throw fail("模板条目缺少 template_version");
+    }
+    return {
+      templateRef: item.template_ref,
+      templateVersion: item.template_version,
+      outputKind: typeof item.output_kind === "string" ? item.output_kind : ""
+    };
+  });
+  return {
+    templates,
+    completeReportAvailable: response.complete_report_available === true,
+    blocker: typeof response.blocker === "string" ? response.blocker : ""
   };
 }

@@ -159,6 +159,13 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配运行配置状态 Handler 失败: %w", err)
 		}
+		// 网关自检是唯一能把「已装配」升级为「已连通」的证据，因此与只读回显分开挂载。
+		ownerSession.llmProbe, err = newLLMProbeHTTPHandler(
+			ownerSession.authenticator, ownerSession.cookie.Name, storageResources, processConfig.LLM, nil,
+		)
+		if err != nil {
+			return fmt.Errorf("装配 LLM 网关自检 Handler 失败: %w", err)
+		}
 		// News Evidence 只读查询（DEC-PLAT-002-082）：单条读取不依赖 cursor 签名密钥，
 		// 总是可装配；分页列表依赖可选 key ring，未配置时保持 nil 以跳过路由注册。
 		ownerSession.newsGetEvidence, err = newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
@@ -212,6 +219,27 @@ func Run(ctx context.Context) (runErr error) {
 			return fmt.Errorf("装配 Researchflow Owner 内部用例失败: %w", err)
 		}
 		slog.Info("Researchflow Owner 内部用例已装配", "http_routes", false)
+	}
+	if ownerSession != nil {
+		// 模板清单必须在本进程真实注册结果上生成：未注册 report.research 时，
+		// 页面要明确告诉 Owner 缺哪个前置条件，而不是让创建请求在准入阶段失败。
+		var templateSummaries []researchflowbootstrap.WorkflowTemplateSummary
+		if researchflowExecution != nil {
+			templateSummaries = researchflowExecution.workflowSet.TemplateSummaries()
+		}
+		blocker := researchflowBlockerProjectorNotAssembled
+		switch {
+		case !processConfig.ResearchflowCapacity.Configured:
+			blocker = researchflowBlockerCapacityNotConfigured
+		case !feedConfigured:
+			blocker = researchflowBlockerNewsFeedNotConfigured
+		}
+		ownerSession.researchflowTemplates, err = newResearchflowTemplatesHTTPHandler(
+			ownerSession.authenticator, ownerSession.cookie.Name, templateSummaries, blocker,
+		)
+		if err != nil {
+			return fmt.Errorf("装配 Researchflow 模板清单 Handler 失败: %w", err)
+		}
 	}
 
 	httpConfig := processConfig.HTTP

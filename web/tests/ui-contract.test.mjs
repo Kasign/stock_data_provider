@@ -484,7 +484,10 @@ test("new task creation responses cannot poison requested symbols or run/status 
   const createEnd = app.indexOf("\nfunction startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
-  assert.match(creator, /const aggregate = await createQuantResearchRun\(requestSettings, \{[\s\S]*?symbol: primarySymbol,[\s\S]*?idempotencyKey: effectiveIdempotencyKey,[\s\S]*?asOfDate: state\.settings\.researchAsOfDate \|\| undefined[\s\S]*?\}\)/);
+  // 创建命令的标的/幂等键/观测日必须来自本次请求输入，而不是回包。
+  assert.match(creator, /const runInput = \{[\s\S]*?symbol: primarySymbol,[\s\S]*?idempotencyKey: effectiveIdempotencyKey,[\s\S]*?asOfDate: state\.settings\.researchAsOfDate \|\| undefined[\s\S]*?\};/);
+  // 输出类型决定模板：完整报告走 report.research，默认走 quant.research。
+  assert.match(creator, /const aggregate = outputKind === "complete_report"[\s\S]*?createReportResearchRun\(requestSettings, runInput\)[\s\S]*?: await createQuantResearchRun\(requestSettings, runInput\)/);
   assert.match(creator, /const run = aggregate\?\.run \|\| \{\}/);
   assert.match(creator, /const responseRunRef = typeof run\.run_ref === "string" \? run\.run_ref\.trim\(\) : ""/);
   assert.match(creator, /task_id: responseRunRef,[\s\S]*?run_id: responseRunRef,[\s\S]*?status: mapRunStatusToTaskStatus\(run\.status\),[\s\S]*?symbols: \[primarySymbol\]/);
@@ -654,7 +657,9 @@ test("analysis tasks can load the browser watchlist and withhold unavailable pos
   assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = watchlistRender.safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
   assert.match(app, /\$\("#load-local-watchlist"\)\.addEventListener\("click", fillTaskSymbolsFromWatchlist\)/);
   assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
-  assert.match(app, /createQuantResearchRun\(requestSettings, \{/);
+  assert.match(app, /createQuantResearchRun\(requestSettings, runInput\)/);
+  assert.match(app, /createReportResearchRun\(requestSettings, runInput\)/);
+  assert.match(html, /id="task-output-kind"[^>]*>[\s\S]*?<option value="complete_report" disabled>/);
   assert.match(researchflowAdapter, /if \(\/\^6\/\.test\(digits\)\) return "SH"/);
   assert.match(app, /当前没有可载入的本地自选股/);
 });

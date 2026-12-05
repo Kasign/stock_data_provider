@@ -86,6 +86,10 @@ type ownerSessionComposition struct {
 	cookie          platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
+	// llmProbe 执行一次受控的网关真实调用，用于区分「已装配」与「已连通」。
+	llmProbe http.Handler
+	// researchflowTemplates 只读回显已注册 Workflow Template 与完整报告可用性。
+	researchflowTemplates http.Handler
 }
 
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。

@@ -481,6 +481,7 @@
                   <p class="field-hint" id="task-symbol-help" role="status" aria-live="polite">任务只分析输入框中的代码；载入本地自选股会替换当前输入内容。</p>
                 </div>
                 <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
+                <label class="field"><span>输出类型</span><select id="task-output-kind"><option value="summary_only">量化摘要（quant.research）</option><option value="complete_report" disabled>完整报告（report.research，含 AI 解释）</option></select><small id="task-output-kind-hint">正在读取服务端模板清单…</small></label>
                 <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
                 <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
                 <button class="button button-primary" id="create-task-button" type="submit">创建并跟踪任务 <span>→</span></button>
@@ -1535,7 +1536,7 @@
               </section>
 
               <section class="settings-section" role="tabpanel" id="settings-ai-section" aria-labelledby="settings-ai-title" data-settings-panel hidden>
-                <div class="settings-section-heading"><div><h2 id="settings-ai-title">AI 模型与问股</h2><p>管理模型 Provider、默认模型、推理策略、上下文与成本预算。</p></div><span class="availability-pill is-readonly">Owner Session 已接入；其他配置待接入</span></div>
+                <div class="settings-section-heading"><div><h2 id="settings-ai-title">AI 模型与问股</h2><p>管理模型 Provider、默认模型、推理策略、上下文与成本预算。</p></div><span class="availability-pill is-readonly">运行配置回显与网关自检已接入；推理/预算等配置待接入</span></div>
                 <div class="panel settings-config-panel">
                   <div class="settings-group-heading"><div><strong>服务端运行配置</strong><p>只读回显 Root Server 进程启动时从 .env 解析到的 LLM 配置；凭据仅显示是否已解析，不回显明文。</p></div><div class="settings-connection-actions"><button class="button button-secondary" id="runtime-config-refresh" type="button">重新读取</button><span id="runtime-config-status" class="settings-inline-status" role="status" aria-live="polite"></span></div></div>
                   <div id="runtime-llm-status" class="settings-config-list">
@@ -1547,7 +1548,14 @@
                     <p><span class="settings-status-label">调用凭据</span><span id="runtime-llm-credential" class="settings-inline-status">—</span></p>
                     <p><span class="settings-status-label">能力证据</span><span id="runtime-llm-capability" class="settings-inline-status">—</span></p>
                   </div>
-                  <p class="settings-boundary-note">「已配置」只代表进程成功解析并装配了 LLM Provider，不代表网关已连通；真实调用验证请执行 <code>make llm-gateway-check</code>。</p>
+                  <div class="settings-connection-actions"><button class="button button-secondary" id="runtime-llm-probe" type="button">执行网关自检</button><span id="runtime-llm-probe-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
+                  <div id="runtime-llm-probe-result" class="settings-config-list" hidden>
+                    <p><span class="settings-status-label">自检结论</span><span id="runtime-llm-probe-summary" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">实际模型</span><span id="runtime-llm-probe-model" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">响应 ID</span><span id="runtime-llm-probe-response" class="settings-inline-status">—</span></p>
+                    <p><span class="settings-status-label">自检时间</span><span id="runtime-llm-probe-time" class="settings-inline-status">—</span></p>
+                  </div>
+                  <p class="settings-boundary-note">「已配置」只代表进程成功解析并装配了 LLM Provider，不代表网关已连通；点「执行网关自检」会真实调用一次网关（产生少量额度），命令行等价操作为 <code>make llm-gateway-check</code>。</p>
                   <div class="settings-divider"></div>
                   <div class="settings-group-heading"><div><strong>模型服务连接</strong><p>模型凭据必须由服务端安全保存，页面只允许脱敏状态回显。</p></div><span class="settings-config-scope">建议配置项</span></div>
                   <div class="settings-field-grid">
@@ -1568,7 +1576,7 @@
                     <label class="field"><span>每日 Token 预算</span><input type="number" disabled placeholder="Token 数" /></label>
                     <label class="field"><span>单用户并发上限</span><input type="number" disabled placeholder="请求数" /></label>
                   </div>
-                  <p class="settings-boundary-note">尚无模型配置 Schema、密钥托管、模型列表和真实连通测试 API；本页字段仅用于明确完整配置范围，不保存任何模型密钥。</p>
+                  <p class="settings-boundary-note">模型配置仍以服务端 <code>.env</code> 为准，页面不保存任何模型密钥；本页下方字段仅用于明确完整配置范围，尚未接入可写 Schema 与密钥托管。</p>
                 </div>
               </section>
 

@@ -3,7 +3,16 @@
 
 import { $, setText } from "../../lib/dom.js";
 import { formatDateTime, isRetryableApiError, normalizeAnalysisSymbol, parseAnalysisSymbols, runStatusLabel, taskStatusLabel } from "../../format.js";
-import { cancelResearchflowRun, createQuantResearchRun, getQuantResearchReportView, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
+import {
+  cancelResearchflowRun,
+  createQuantResearchRun,
+  createReportResearchRun,
+  getResearchflowTemplates,
+  getQuantResearchReportView,
+  getQuantResearchResultsView,
+  getQuantResearchRunView
+} from "../../api.js";
+import { projectTemplateCatalog } from "../../researchflow-flow.js";
 import { buildTaskEventListViewModel } from "../../task-event-list-view-model.js";
 import { buildTaskFlowSummaryViewModel } from "../../task-flow-summary-view-model.js";
 import { buildTaskEventNode } from "../../task-event-node.js";
@@ -35,6 +44,46 @@ const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "fai
  */
 export function createResearchRunView(ctx) {
   const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, persistRecentTaskHistory, setRecentTasksFeedback } = ctx;
+
+// 完整报告是否可创建由服务端模板清单决定，不在前端猜测模板是否注册。
+const TEMPLATE_BLOCKER_TEXT = Object.freeze({
+  researchflow_capacity_not_configured: "服务端未配置 Researchflow Capacity",
+  news_feed_sources_not_configured: "服务端未配置 NEWS_FEED_SOURCES_JSON，完整报告模板未注册",
+  complete_report_projector_unavailable: "服务端未装配完整报告投影器"
+});
+let templateCatalog = { completeReportAvailable: false, blocker: "", loaded: false, failed: false };
+
+function renderOutputKindState() {
+  const select = $("#task-output-kind");
+  const hint = $("#task-output-kind-hint");
+  if (!select) return;
+  const option = select.querySelector('option[value="complete_report"]');
+  if (option) option.disabled = !templateCatalog.completeReportAvailable;
+  if (!templateCatalog.completeReportAvailable && select.value === "complete_report") {
+    select.value = "summary_only";
+  }
+  if (!hint) return;
+  if (!templateCatalog.loaded) {
+    hint.textContent = "正在读取服务端模板清单…";
+  } else if (templateCatalog.completeReportAvailable) {
+    hint.textContent = "完整报告会调用已配置的 LLM 生成非权威解释，并在终态产出报告。";
+  } else if (templateCatalog.failed) {
+    hint.textContent = "模板清单读取失败，已锁定为量化摘要。";
+  } else {
+    hint.textContent = "完整报告当前不可用：" +
+      (TEMPLATE_BLOCKER_TEXT[templateCatalog.blocker] || "服务端未注册完整报告模板");
+  }
+}
+
+async function refreshTemplateCatalog() {
+  try {
+    const response = await getResearchflowTemplates(state.settings);
+    templateCatalog = { ...projectTemplateCatalog(response), loaded: true, failed: false };
+  } catch {
+    templateCatalog = { completeReportAvailable: false, blocker: "", loaded: true, failed: true };
+  }
+  renderOutputKindState();
+}
 
 function renderRunStatus(status = "") {
   renderRunStatusView({
@@ -796,12 +845,24 @@ async function createTask(event) {
     // 幂等键留空时生成一个短随机键（契约层要求 1–128 字符，不能为空）。
     const primarySymbol = researchSymbol(symbols[0]);
     const effectiveIdempotencyKey = idempotencyKey || ("webui-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10));
-    try { globalThis.__ctReq = (globalThis.__ctReq || 0) + 1; } catch {}
-    const aggregate = await createQuantResearchRun(requestSettings, {
+    // 输出类型只能取服务端真实注册的模板：报告模板未注册时不允许发起请求。
+    const outputKind = $("#task-output-kind")?.value === "complete_report" ? "complete_report" : "summary_only";
+    if (outputKind === "complete_report" && !templateCatalog.completeReportAvailable) {
+      // 统一由 finally 恢复提交锁与按钮，这里只给出不可用原因。
+      feedback.hidden = false;
+      feedback.textContent = "完整报告当前不可用：" +
+        (TEMPLATE_BLOCKER_TEXT[templateCatalog.blocker] || "服务端未注册完整报告模板");
+      return;
+    }
+    const runInput = {
       symbol: primarySymbol,
       idempotencyKey: effectiveIdempotencyKey,
       asOfDate: state.settings.researchAsOfDate || undefined
-    });
+    };
+    try { globalThis.__ctReq = (globalThis.__ctReq || 0) + 1; } catch {}
+    const aggregate = outputKind === "complete_report"
+      ? await createReportResearchRun(requestSettings, runInput)
+      : await createQuantResearchRun(requestSettings, runInput);
     const run = aggregate?.run || {};
     const responseRunRef = typeof run.run_ref === "string" ? run.run_ref.trim() : "";
     // 把 Run 聚合适配成页面既有 task 结构，后续代际隔离/历史/渲染逻辑保持不变。
@@ -1018,6 +1079,7 @@ async function createTask(event) {
 
   return {
     createTask,
+    refreshTemplateCatalog,
     cancelTask,
     openRunFlowDrawer,
     renderTask,

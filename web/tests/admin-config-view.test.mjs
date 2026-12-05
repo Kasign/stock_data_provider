@@ -5,6 +5,7 @@ import {
   projectNotificationSubscription,
   projectQuantPolicy,
   projectRuntimeConfig,
+  projectLLMProbe,
   projectDataPolicy,
   NOTIFICATION_EVENT_TYPES
 } from "../src/admin-config-view.js";
@@ -203,4 +204,42 @@ test("运行配置投影拒绝结构不符的响应", () => {
     llm: { configured: true, api_key_configured: true, allowed_models: [] },
     notification: { channels: [{ channel_ref: "c", channel_kind: "k", config_version: 0, enabled: true, secret_configured: true }] }
   }), /config_version/);
+});
+
+test("LLM 自检投影保留通过事实与脱敏身份字段", () => {
+  const view = projectLLMProbe({
+    schema_version: "1.0.0",
+    pass: true,
+    status: "completed",
+    provider_id: "gateway-local",
+    model_requested: "model-local",
+    model_actual: "model-local-v2",
+    model_version: "2026-12",
+    response_id: "resp-1",
+    output_chars: 2,
+    checked_at: "2026-12-05T12:00:00Z"
+  });
+  assert.equal(view.pass, true);
+  assert.equal(view.reasonText, "网关真实调用通过");
+  assert.equal(view.modelActual, "model-local-v2");
+  assert.equal(view.responseId, "resp-1");
+  assert.equal(view.checkedAt, "2026-12-05T12:00:00Z");
+});
+
+test("LLM 自检投影把未通过原因映射为稳定文案，不把未配置写成已连通", () => {
+  const notConfigured = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "llm_gateway_not_configured" });
+  assert.equal(notConfigured.pass, false);
+  assert.match(notConfigured.reasonText, /未配置/);
+  const callFailed = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "gateway_call_failed" });
+  assert.match(callFailed.reasonText, /调用失败/);
+  const unknown = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "custom_reason" });
+  assert.equal(unknown.reasonText, "custom_reason");
+  const noReason = projectLLMProbe({ schema_version: "1.0.0", pass: false });
+  assert.equal(noReason.reasonText, "自检未通过");
+});
+
+test("LLM 自检投影拒绝版本不符或缺 pass 的响应", () => {
+  assert.throws(() => projectLLMProbe({ schema_version: "2.0.0", pass: true }), /版本/);
+  assert.throws(() => projectLLMProbe({ schema_version: "1.0.0" }), /pass/);
+  assert.throws(() => projectLLMProbe(null), /响应/);
 });

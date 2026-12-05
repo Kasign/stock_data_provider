@@ -123,6 +123,12 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 		if ownerSession.runtimeConfig != nil {
 			mux.Handle("/api/v1/owner/runtime-config", ownerSession.runtimeConfig)
 		}
+		if ownerSession.llmProbe != nil {
+			mux.Handle("/api/v1/owner/runtime-config/llm-probe", ownerSession.llmProbe)
+		}
+		if ownerSession.researchflowTemplates != nil {
+			mux.Handle("/api/v1/owner/researchflow/templates", ownerSession.researchflowTemplates)
+		}
 		if ownerSession.newsGetEvidence != nil {
 			newsEvidenceHandler, newsEvidenceErr := newNewsEvidenceHTTPHandler(
 				ownerSession.authenticator, ownerSession.cookie.Name,

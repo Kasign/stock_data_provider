@@ -26,6 +26,7 @@ type ModuleWorkflowSet struct {
 type WorkflowTemplateSummary struct {
 	Ref                   string
 	Version               string
+	OutputKind            string
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 }
@@ -39,6 +40,7 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	for _, workflowTemplate := range s.templates {
 		summaries = append(summaries, WorkflowTemplateSummary{
 			Ref: workflowTemplate.Ref, Version: workflowTemplate.Version,
+			OutputKind:            workflowTemplate.ResolvedOutputKind(),
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
 			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
 		})

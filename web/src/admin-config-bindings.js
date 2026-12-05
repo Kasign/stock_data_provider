@@ -7,6 +7,7 @@ import {
   getNotificationSubscription,
   appendNotificationSubscriptionVersion,
   getRuntimeConfig,
+  probeLLMGateway,
   getQuantResultAccessPolicy,
   publishQuantResultAccessPolicy,
   revokeQuantResultAccessPolicy,
@@ -20,6 +21,7 @@ import {
   projectNotificationSubscription,
   projectQuantPolicy,
   projectRuntimeConfig,
+  projectLLMProbe,
   projectDataPolicy
 } from "./admin-config-view.js";
 
@@ -73,7 +75,9 @@ function fieldValue(doc, selector) {
 
 /** 绑定设置页管理配置查询。settings 与 api.js 使用同一份 Root Server 设置。 */
 export function bindAdminConfig({ document: doc = globalThis.document, settings = {} } = {}) {
-  if (!doc?.querySelector) return { refreshPolicies: async () => {}, refreshRuntimeConfig: async () => {} };
+  if (!doc?.querySelector) {
+    return { refreshPolicies: async () => {}, refreshRuntimeConfig: async () => {}, runLLMProbe: async () => {} };
+  }
   // 乐观锁版本只来自最近一次真实 GET 响应；读取失败时保持 null，禁止写操作。
   let quantVersion = null;
   // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
@@ -284,6 +288,29 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     }
   }
 
+  // 网关自检：只有真实调用通过才显示「已连通」；未通过时展示稳定原因码文案。
+  async function runLLMProbe() {
+    const button = doc.querySelector("#runtime-llm-probe");
+    if (button) button.disabled = true;
+    status(doc, "#runtime-llm-probe-status", "正在调用网关…", false);
+    try {
+      const view = projectLLMProbe(await probeLLMGateway(getSettings()));
+      const result = doc.querySelector("#runtime-llm-probe-result");
+      if (result) result.hidden = false;
+      text(doc, "#runtime-llm-probe-summary", (view.pass ? "通过 · " : "未通过 · ") + view.reasonText);
+      text(doc, "#runtime-llm-probe-model", view.modelActual === "—"
+        ? "—"
+        : `${view.modelActual}（请求 ${view.modelRequested} · 版本 ${view.modelVersion}）`);
+      text(doc, "#runtime-llm-probe-response", view.responseId);
+      text(doc, "#runtime-llm-probe-time", view.checkedAt);
+      status(doc, "#runtime-llm-probe-status", view.pass ? "网关真实调用通过。" : "网关自检未通过。", view.pass);
+    } catch (error) {
+      status(doc, "#runtime-llm-probe-status", "自检失败：" + (error?.message || "未知错误"), false);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function refreshRuntimeConfig() {
     status(doc, "#runtime-config-status", "正在读取…", false);
     try {
@@ -367,6 +394,7 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   doc.querySelector("#admin-policy-quant-publish")?.addEventListener("click", () => { void changeQuantPolicy("publish"); });
   doc.querySelector("#admin-policy-quant-revoke")?.addEventListener("click", () => { void changeQuantPolicy("revoke"); });
   doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
+  doc.querySelector("#runtime-llm-probe")?.addEventListener("click", () => { void runLLMProbe(); });
   doc.querySelector("#runtime-notification-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
-  return { refreshPolicies, refreshRuntimeConfig };
+  return { refreshPolicies, refreshRuntimeConfig, runLLMProbe };
 }

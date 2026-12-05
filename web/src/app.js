@@ -1060,7 +1060,12 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();
     else if (nextView === "watchlist") { watchlistRender.renderWatchlist(); void watchlistRender.ensureWatchlistQuotes(); }
-    else if (nextView === "research") { stockResearch.syncSymbol(); watchlistRender.renderResearchStockList(); }
+    else if (nextView === "research") {
+      stockResearch.syncSymbol();
+      watchlistRender.renderResearchStockList();
+      // 完整报告是否可选由服务端真实注册的模板决定，进入研究页时读取一次。
+      void researchRun.refreshTemplateCatalog();
+    }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }
   if (nextView === "stocks" && state.ownerSessionAuthenticated) stockSectors.loadAll();
@@ -3907,6 +3912,7 @@ function refreshAuthenticatedWorkspace() {
   } else if (state.view === "research") {
     stockResearch.syncSymbol();
     watchlistRender.renderResearchStockList();
+    void researchRun.refreshTemplateCatalog();
   }
 }
 

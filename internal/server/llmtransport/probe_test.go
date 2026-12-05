@@ -1,4 +1,4 @@
-package main
+package llmtransport
 
 import (
 	"errors"
@@ -47,9 +47,9 @@ func TestBuildProbeRequestIsValidAgainstConfiguredProviderAndCapabilities(t *tes
 	provider, capabilities := probeConfig()
 	now := time.Date(2026, 11, 27, 1, 0, 0, 0, time.UTC)
 
-	request, err := buildProbeRequest(provider, capabilities, now)
+	request, err := BuildProbeRequest(provider, capabilities, now)
 	if err != nil {
-		t.Fatalf("buildProbeRequest() error = %v", err)
+		t.Fatalf("BuildProbeRequest() error = %v", err)
 	}
 	if request.ProviderID != provider.ProviderID || request.Model != provider.DefaultModel {
 		t.Fatalf("probe request identity = %s/%s", request.ProviderID, request.Model)
@@ -71,8 +71,16 @@ func TestBuildProbeRequestIsValidAgainstConfiguredProviderAndCapabilities(t *tes
 	}
 }
 
+func TestBuildProbeRequestRejectsExpiredCapabilityEvidence(t *testing.T) {
+	provider, capabilities := probeConfig()
+	now := capabilities.ValidUntil.Add(time.Minute)
+	if _, err := BuildProbeRequest(provider, capabilities, now); err == nil {
+		t.Fatal("expired capability evidence must refuse the probe")
+	}
+}
+
 func TestEvaluateProbePassesCompleteResponse(t *testing.T) {
-	report := evaluateProbe(completeProbeResponse(), nil)
+	report := EvaluateProbe(completeProbeResponse(), nil)
 	if !report.Pass {
 		t.Fatalf("complete probe response must pass: %+v", report)
 	}
@@ -96,12 +104,12 @@ func TestEvaluateProbeRejectsIncompleteIdentity(t *testing.T) {
 		case "response_id":
 			response.ResponseID = ""
 		}
-		report := evaluateProbe(response, nil)
+		report := EvaluateProbe(response, nil)
 		if report.Pass {
 			t.Fatalf("missing %s must fail closed: %+v", field, report)
 		}
-		if report.Reason != probeReasonIdentityIncomplete {
-			t.Fatalf("missing %s reason = %q, want %q", field, report.Reason, probeReasonIdentityIncomplete)
+		if report.Reason != ProbeReasonIdentityIncomplete {
+			t.Fatalf("missing %s reason = %q, want %q", field, report.Reason, ProbeReasonIdentityIncomplete)
 		}
 	}
 }
@@ -109,8 +117,8 @@ func TestEvaluateProbeRejectsIncompleteIdentity(t *testing.T) {
 func TestEvaluateProbeRejectsNonCompletedStatus(t *testing.T) {
 	response := completeProbeResponse()
 	response.Status = llm.ResponseIncomplete
-	report := evaluateProbe(response, nil)
-	if report.Pass || report.Reason != probeReasonStatusNotCompleted {
+	report := EvaluateProbe(response, nil)
+	if report.Pass || report.Reason != ProbeReasonStatusNotCompleted {
 		t.Fatalf("incomplete status must fail: %+v", report)
 	}
 }
@@ -118,8 +126,8 @@ func TestEvaluateProbeRejectsNonCompletedStatus(t *testing.T) {
 func TestEvaluateProbeRejectsEmptyOutput(t *testing.T) {
 	response := completeProbeResponse()
 	response.OutputText = ""
-	report := evaluateProbe(response, nil)
-	if report.Pass || report.Reason != probeReasonEmptyOutput {
+	report := EvaluateProbe(response, nil)
+	if report.Pass || report.Reason != ProbeReasonEmptyOutput {
 		t.Fatalf("empty output must fail: %+v", report)
 	}
 }
@@ -127,7 +135,7 @@ func TestEvaluateProbeRejectsEmptyOutput(t *testing.T) {
 func TestEvaluateProbeCallErrorNeverLeaksSecret(t *testing.T) {
 	const secret = "sk-super-secret-credential-must-never-print"
 	callErr := errors.New("call failed with Bearer " + secret + " to https://llm.internal.example/v1/responses")
-	report := evaluateProbe(llm.ModelResponse{}, callErr)
+	report := EvaluateProbe(llm.ModelResponse{}, callErr)
 	if report.Pass {
 		t.Fatal("call error must fail")
 	}
@@ -135,8 +143,8 @@ func TestEvaluateProbeCallErrorNeverLeaksSecret(t *testing.T) {
 		strings.Contains(report.Reason, "llm.internal.example") {
 		t.Fatalf("call error leaked credential or endpoint into report: %q", report.Reason)
 	}
-	if report.Reason != probeReasonCallFailed {
-		t.Fatalf("call error reason = %q, want %q", report.Reason, probeReasonCallFailed)
+	if report.Reason != ProbeReasonCallFailed {
+		t.Fatalf("call error reason = %q, want %q", report.Reason, ProbeReasonCallFailed)
 	}
 }
 
@@ -145,7 +153,7 @@ func TestEvaluateProbeUsesSanitizedAdapterErrorMessage(t *testing.T) {
 		Kind: llm.ErrorUnauthorized, StableCode: "llm.gateway.unauthorized",
 		SafeMessage: "gateway rejected the caller credential",
 	}}
-	report := evaluateProbe(llm.ModelResponse{}, callErr)
+	report := EvaluateProbe(llm.ModelResponse{}, callErr)
 	if report.Pass || report.Reason != "gateway rejected the caller credential" {
 		t.Fatalf("adapter safe message not used: %+v", report)
 	}
