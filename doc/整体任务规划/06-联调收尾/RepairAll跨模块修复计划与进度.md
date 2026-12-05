@@ -1744,3 +1744,12 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 边界：存储故障、参数错误、DNS 故障保持 `execution_failed` 并保留日志；order-book / limit-pool 无现场证据不做分类；门禁未放宽。
 - 验证：新增 application 分类、service 哨兵同一性、quant stage 映射、quant bootstrap risk 映射四组测试；两次变异验证均先红后绿；`gofmt`/`go build ./...`/`go vet ./...`/`go test ./internal/...` 全绿；CI 记 `not_run`。
 - 待办（环境）：修复 netease Provider 的 DNS 解析或切换可用 Provider，并重新采集落库；否则分析仍会以 `quant_*_input_pit_unavailable` 失败（这正是期望的精确提示）。
+
+
+### 2026-12-05 NOTIF-LOG-001：通知 Worker 失败日志丢失错误内容且每秒刷屏（已修复，待 CI）
+
+- 现场证据：server 日志在 `13:11:00`–`13:12:27` 期间每秒出现一条 `level=WARN msg="Notification Worker 执行失败" worker=delivery error_type=*errors.errorString`，无 error 内容、无退避，与 Quant 失败同窗口，实际淹没了排查信息。
+- 根因：`internal/notification/bootstrap/worker.go` 的 `runAndLog` 只记录 `error_type`（`fmt.Sprintf("%T", err)`），丢弃 `err.Error()`；且每个 tick 失败都无条件 `Warn`，没有节流；`runUnknownPage` 的两处日志同样如此。
+- 修复：失败日志改为记录真实 `error` 文本；按 worker 维护连续失败状态，同一错误在 `workerFailureLogInterval`（1 分钟）内只输出一次并带 `consecutive_failures`，错误内容变化立即输出，恢复成功后清空状态；`unknown_reconciliation` 复用同一路径；`context.Canceled` 仍不计为失败。
+- 边界：只改日志内容与节流，不改 Worker 调度间隔、重试语义、租约与状态机；不吞掉任何非取消错误，首条与错误变化仍然必报。
+- 验证：先写测试复现现场形态（同一错误 5 次 → 5 条 WARN、无 error 文本），修复后：同错误 5 次仅 1 条、超窗口再报并带累计次数、错误变化立即输出、按 worker 独立节流、取消不记录；`go test ./internal/notification/...` 与 `go test ./internal/...` 全绿；CI 记 `not_run`。

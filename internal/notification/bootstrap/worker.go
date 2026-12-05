@@ -13,6 +13,11 @@ import (
 
 var errWorkerFacadeConfiguration = errors.New("notification: worker facade configuration is invalid")
 
+// workerFailureLogInterval 是同一 worker 重复同一错误时重新打日志的最小间隔。
+// 没有它，持续失败（例如上下游 502）会按 tick 每秒刷一条 WARN，把真正需要
+// 排查的信息淹没；错误内容变化时必须立即输出，不受此间隔限制。
+const workerFailureLogInterval = time.Minute
+
 // workerOperations 是 Notification 内部用例的窄适配面；Server 只持有 workerFacade 生命周期。
 type workerOperations struct {
 	Fanout                func(context.Context, string) error
@@ -48,6 +53,19 @@ type workerFacade struct {
 	started bool
 	cancel  context.CancelFunc
 	done    chan struct{}
+
+	// failures 记录每个 worker 当前的连续失败状态，用于节流重复日志。
+	// 与生命周期锁分开，避免日志路径阻塞 Start/Stop。
+	failureMu sync.Mutex
+	failures  map[string]*workerFailureState
+}
+
+// workerFailureState 跟踪同一 worker 的连续失败：只有错误内容变化、
+// 或距上次输出超过 workerFailureLogInterval 时才再次打日志。
+type workerFailureState struct {
+	lastMessage string
+	lastLogged  time.Time
+	consecutive int
 }
 
 func newWorkerFacade(
@@ -190,7 +208,7 @@ func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
 	}
 	now, err := w.now()
 	if err != nil {
-		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error_type", fmt.Sprintf("%T", err))
+		w.logFailure("unknown_reconciliation", err)
 		return
 	}
 	previousCursor := *cursor
@@ -212,7 +230,11 @@ func (w *workerFacade) runUnknownPage(ctx context.Context, cursor *string) {
 		runErr = errors.New("notification: unknown reconciliation cursor did not advance")
 	}
 	if runErr != nil && !errors.Is(runErr, context.Canceled) {
-		w.logger.Warn("Notification Worker 执行失败", "worker", "unknown_reconciliation", "error_type", fmt.Sprintf("%T", runErr))
+		w.logFailure("unknown_reconciliation", runErr)
+		return
+	}
+	if runErr == nil {
+		w.clearFailure("unknown_reconciliation")
 	}
 }
 
@@ -220,8 +242,60 @@ func (w *workerFacade) runAndLog(ctx context.Context, name string, operation fun
 	if ctx.Err() != nil {
 		return
 	}
-	if err := operation(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		w.logger.Warn("Notification Worker 执行失败", "worker", name, "error_type", fmt.Sprintf("%T", err))
+	err := operation(ctx)
+	if err == nil {
+		w.clearFailure(name)
+		return
+	}
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	w.logFailure(name, err)
+}
+
+// logFailure 输出失败日志并做节流：首次失败与错误内容变化立即输出，
+// 同一错误在 workerFailureLogInterval 内只输出一次，并带上累计失败次数。
+func (w *workerFacade) logFailure(worker string, err error) {
+	if err == nil {
+		return
+	}
+	now := w.clock.Now().UTC()
+	message := err.Error()
+
+	w.failureMu.Lock()
+	if w.failures == nil {
+		w.failures = make(map[string]*workerFailureState)
+	}
+	state := w.failures[worker]
+	if state == nil {
+		state = &workerFailureState{}
+		w.failures[worker] = state
+	}
+	if state.lastMessage != message {
+		// 错误内容变化说明是另一个问题，重置计数并立即输出。
+		state.consecutive = 0
+		state.lastLogged = time.Time{}
+	}
+	state.consecutive++
+	if !state.lastLogged.IsZero() && now.Sub(state.lastLogged) < workerFailureLogInterval {
+		w.failureMu.Unlock()
+		return
+	}
+	consecutive := state.consecutive
+	state.lastMessage = message
+	state.lastLogged = now
+	w.failureMu.Unlock()
+
+	w.logger.Warn("Notification Worker 执行失败", "worker", worker,
+		"error", message, "consecutive_failures", consecutive)
+}
+
+// clearFailure 在 worker 恢复成功后清空失败状态，避免下一次失败沿用旧的节流窗口。
+func (w *workerFacade) clearFailure(worker string) {
+	w.failureMu.Lock()
+	defer w.failureMu.Unlock()
+	if w.failures != nil {
+		delete(w.failures, worker)
 	}
 }
 
