@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const api = await readFile(new URL("../src/api.js", import.meta.url), "utf8");
+const runView = await readFile(new URL("../src/views/research/run.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+
+test("完整报告读取走 /result 且 404 视为无报告", () => {
+  assert.match(api, /\/api\/v1\/researchflow\/runs\/" \+ encodeURIComponent\(value\) \+ "\/result"/);
+  assert.match(api, /\.then\(\(response\) => projectReportView\(response\)\)/);
+  assert.match(api, /if \(error && error\.status === 404\) return null;/);
+  assert.match(api, /import \{ projectReportView \} from "\.\/run-report-view\.js";/);
+});
+
+test("Run 视图在完整报告可用时优先渲染报告并在失败时回退降级视图", () => {
+  assert.match(runView, /import \{ renderRunReportView \} from "\.\.\/\.\.\/run-report-view\.js";/);
+  assert.match(runView, /const report = await getQuantResearchReportView\(/);
+  // 报告读取异常不得让已授权的降级结果失效；只有合约错误才终止。
+  assert.match(runView, /if \(error\?\.responseContractError\) throw error;[\s\S]*?reportReadError = errorMessage\(error\);/);
+  assert.match(runView, /renderTaskResult\(result, view === result \? null : view\);/);
+  // 报告与降级结果分开保存，避免既有摘要/诊断读到报告视图模型。
+  assert.match(runView, /state\.runReport = report \|\| null;/);
+});
+
+test("归档与复制不得把完整报告伪装成旧版研究记录", () => {
+  assert.match(app, /runReport: null,/);
+  assert.match(app, /if \(state\.runReport\) \{\s*\$\("#archive-run-report"\)\.textContent = "完整报告暂不支持归档";/);
+  assert.match(app, /JSON\.stringify\(state\.runReport\?\.rawReport \|\| state\.runResult, null, 2\)/);
+  assert.match(app, /"researchflow-report-" \+ state\.runReport\.runRef \+ "\.json"/);
+});

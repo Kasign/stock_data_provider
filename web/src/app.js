@@ -163,6 +163,9 @@ const state = {
   taskStatusErrorRetrying: false,
   isCreatingTask: false,
   runResult: null,
+  // 完整报告视图（含 rawReport）。与 runResult 分开保存：runResult 仍是
+  // 降级/旧版结果，供既有摘要、诊断与归档逻辑使用。
+  runReport: null,
   runResultReadStatus: "",
   runResultReadError: "",
   runResultGeneration: 0,
@@ -3735,7 +3738,13 @@ $("#reload-run-result").addEventListener("click", () => {
   if (state.taskId && state.runId) void loadTaskRunResult(state.runId, state.taskId);
 });
 $("#archive-run-report").addEventListener("click", () => {
-  if (!state.runResult) return;
+  if (!state.runResult && !state.runReport) return;
+  // 完整报告归档需要与旧版研究记录格式对齐，属独立改造；此处显式拒绝，
+  // 不把完整报告伪装成旧版记录写入本地归档。
+  if (state.runReport) {
+    $("#archive-run-report").textContent = "完整报告暂不支持归档";
+    return;
+  }
   // 授权领域结果（SRV-CTR-001 1.1.0）不是完整研究报告，禁止作为报告归档。
   if (state.runResult.isFullReport === false) {
     $("#archive-run-report").textContent = "降级结果不可归档为报告";
@@ -3746,9 +3755,10 @@ $("#archive-run-report").addEventListener("click", () => {
 });
 $("#copy-run-json").addEventListener("click", async (event) => {
   const button = event.currentTarget;
-  if (!state.runResult) return;
+  if (!state.runResult && !state.runReport) return;
   try {
-    await copyText(JSON.stringify(state.runResult, null, 2));
+    // 有完整报告时复制持久化报告正文，而不是页面视图模型。
+    await copyText(JSON.stringify(state.runReport?.rawReport || state.runResult, null, 2));
     button.textContent = "已复制";
   } catch (error) {
     $("#task-result-note").textContent = error.message;
@@ -3807,7 +3817,12 @@ function downloadTextFile(content, filename, mimeType) {
 }
 
 $("#download-run-json").addEventListener("click", () => {
-  if (!state.runResult) return;
+  if (!state.runResult && !state.runReport) return;
+  if (state.runReport) {
+    downloadTextFile(JSON.stringify(state.runReport.rawReport, null, 2),
+      "researchflow-report-" + state.runReport.runRef + ".json", "application/json;charset=utf-8");
+    return;
+  }
   downloadTextFile(JSON.stringify(state.runResult, null, 2), buildRunResultFilename(state.runResult, "json"), "application/json;charset=utf-8");
 });
 $("#download-run-markdown").addEventListener("click", () => {

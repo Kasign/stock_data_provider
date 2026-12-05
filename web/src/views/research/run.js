@@ -3,7 +3,7 @@
 
 import { $, setText } from "../../lib/dom.js";
 import { formatDateTime, isRetryableApiError, normalizeAnalysisSymbol, parseAnalysisSymbols, runStatusLabel, taskStatusLabel } from "../../format.js";
-import { cancelResearchflowRun, createQuantResearchRun, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
+import { cancelResearchflowRun, createQuantResearchRun, getQuantResearchReportView, getQuantResearchResultsView, getQuantResearchRunView } from "../../api.js";
 import { buildTaskEventListViewModel } from "../../task-event-list-view-model.js";
 import { buildTaskFlowSummaryViewModel } from "../../task-flow-summary-view-model.js";
 import { buildTaskEventNode } from "../../task-event-node.js";
@@ -12,6 +12,7 @@ import { renderRunStatusView, renderSelectedTaskEventView } from "../../task-eve
 import { renderTaskResultView } from "../../task-result-view.js";
 import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent } from "../../researchflow-flow-adapters.js";
 import { renderResearchflowResultsView } from "../../researchflow-result-view.js";
+import { renderRunReportView } from "../../run-report-view.js";
 
 // 结果读取失败后的重试退避，只用于 Run 结果加载。
 const RUN_RESULT_RETRY_DELAYS_MS = [1000, 2500, 5000];
@@ -214,17 +215,23 @@ function renderTaskEvents() {
   renderTaskFlowSummary();
 }
 
-function renderTaskResult(result) {
+function renderTaskResult(result, report = null) {
   $("#run-flow-result-empty")?.setAttribute("hidden", "");
   state.runResult = result;
+  state.runReport = report || null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  const isReport = Boolean(report) && report.isFullReport === true;
   const isDowngraded = result && result.isFullReport === false;
-  state.runId = (isDowngraded ? result.runRef : result.run_id) || state.runId;
-  renderRunStatus(isDowngraded ? state.taskStatus : (result.status || ""));
+  state.runId = ((isReport || isDowngraded) ? result.runRef : result.run_id) || state.runId;
+  renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result.status || ""));
   renderTaskFlowSummary();
   persistTaskReference();
-  if (isDowngraded) {
+  if (isReport) {
+    // 完整报告（SRV-CTR-001 run-report-response-1.0.0）：结论、风险与限制均由
+    // 持久化 RunResult 提供，页面不得改写正文。
+    renderRunReportView({ document, view: report, runStatusLabel: taskStatusLabel });
+  } else if (isDowngraded) {
     // 授权领域结果（SRV-CTR-001 1.1.0）：明确非完整研究报告，risk 无 payload。
     renderResearchflowResultsView({ document, view: result, runStatusLabel: taskStatusLabel });
   } else {
@@ -344,9 +351,32 @@ async function loadTaskRunResult(runId, expectedTaskId) {
             ? "Run 结果接口返回了其他 Run 的结果，已忽略。"
             : "Run 结果接口未返回 run_ref，已忽略该响应。");
         }
+        // 优先读取完整报告；没有报告（404）或报告暂时不可读时，保留已授权的
+        // 降级领域结果，绝不把降级结果当成完整报告。
+        let view = result;
+        let reportReadError = "";
+        try {
+          const report = await getQuantResearchReportView(requestSettings, runId, { signal: controller.signal });
+          if (report) {
+            if (report.runRef !== runId) {
+              throw responseIdentityError("完整报告接口返回了其他 Run 的报告，已忽略。");
+            }
+            view = report;
+          }
+        } catch (error) {
+          if (error?.responseContractError) throw error;
+          reportReadError = errorMessage(error);
+        }
+        if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
+            endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||
+            state.settings.analysisBase !== runBase) return;
         state.runId = runId;
         persistTaskReference();
-        renderTaskResult(result);
+        renderTaskResult(result, view === result ? null : view);
+        if (reportReadError) {
+          const note = $("#task-result-note");
+          if (note) note.textContent = (note.textContent ? note.textContent + " " : "") + "完整报告暂时不可读：" + reportReadError;
+        }
         return;
       } catch (error) {
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||

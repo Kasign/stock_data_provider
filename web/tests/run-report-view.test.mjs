@@ -1,0 +1,192 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { projectReportView, renderRunReportView } from "../src/run-report-view.js";
+
+class FakeElement {
+  constructor(tagName) {
+    this.tagName = tagName;
+    this.children = [];
+    this.textContent = "";
+    this.className = "";
+    this.hidden = false;
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+}
+
+class FakeDocument {
+  constructor() {
+    this.elements = new Map();
+    for (const selector of ["#task-result-metrics", "#task-result-structured", "#task-result-note"]) {
+      this.elements.set(selector, new FakeElement("root"));
+    }
+  }
+  querySelector(selector) { return this.elements.get(selector); }
+  createElement(tagName) { return new FakeElement(tagName); }
+}
+
+function validReport(overrides = {}) {
+  const report = {
+    schema_version: "2.0.0",
+    run_ref: "run_report",
+    system_as_of: "2026-12-05T06:00:00Z",
+    sources: {
+      context_id: "ctx_1",
+      context_version: 1,
+      context_source_refs: [],
+      context_evidence_refs: ["ev_1"],
+      quant_result_refs: ["quant_1"],
+      quant_snapshot_refs: [],
+      evidence_refs: ["ev_1"],
+      claim_refs: ["clm_1"]
+    },
+    conclusion: {
+      text: "本次任务覆盖新闻与量化四步，风险结论为通过。",
+      actionability: "actionable",
+      data_status: "complete",
+      degrade_reasons: [],
+      news_conclusion_refs: ["clm_1"],
+      generator_version: "research-report-conclusion/1.0.0"
+    },
+    explanation_status: "complete",
+    explanation: {
+      text: "指标整体平稳。",
+      provider_id: "provider_a",
+      model_requested: "model_a",
+      model_actual: "model_a-2026",
+      model_version: "2026-11",
+      response_id: "resp_1",
+      authority: "non_authoritative_llm"
+    },
+    risk_decision: {
+      decision_id: "risk_1",
+      status: "pass",
+      rule_set_version: "risk-rules/1.0.0",
+      evaluated_at: "2026-12-05T05:59:00Z",
+      system_as_of: "2026-12-05T06:00:00Z",
+      reasons: [{ code: "risk_ok", safe_message: "风险通过" }],
+      input_refs: ["quant_1"]
+    },
+    limitations: [],
+    ...overrides
+  };
+  return report;
+}
+
+function validEnvelope(overrides = {}) {
+  return {
+    schema_version: "1.0.0",
+    run_ref: "run_report",
+    result_ref: "run_result_01",
+    result_schema_version: "2.0.0",
+    report: validReport(),
+    ...overrides
+  };
+}
+
+function expectContractError(fn, label) {
+  assert.throws(fn, (error) => {
+    assert.equal(error.responseContractError, true, label + " 必须标记为契约错误");
+    return true;
+  }, label);
+}
+
+test("projectReportView 投影完整报告字段", () => {
+  const view = projectReportView(validEnvelope());
+  assert.equal(view.isFullReport, true);
+  assert.equal(view.runRef, "run_report");
+  assert.equal(view.resultRef, "run_result_01");
+  assert.equal(view.resultSchemaVersion, "2.0.0");
+  assert.equal(view.conclusion.actionability, "actionable");
+  assert.equal(view.conclusion.dataStatus, "complete");
+  assert.deepEqual(view.conclusion.degradeReasons, []);
+  assert.equal(view.explanation.authority, "non_authoritative_llm");
+  assert.equal(view.risk.status, "pass");
+  assert.deepEqual(view.risk.reasons, [{ code: "risk_ok", safeMessage: "风险通过" }]);
+  assert.deepEqual(view.sources.evidenceRefs, ["ev_1"]);
+  assert.deepEqual(view.limitations, []);
+});
+
+test("projectReportView 接受未配置大模型的降级报告", () => {
+  const view = projectReportView(validEnvelope({
+    report: validReport({
+      conclusion: {
+        ...validReport().conclusion,
+        actionability: "research_only",
+        data_status: "degraded",
+        degrade_reasons: ["news_available_at_unverified"]
+      },
+      explanation_status: "unconfigured",
+      explanation: null
+    })
+  }));
+  assert.equal(view.explanation, null);
+  assert.equal(view.explanationStatus, "unconfigured");
+  assert.deepEqual(view.conclusion.degradeReasons, ["news_available_at_unverified"]);
+});
+
+test("projectReportView 拒绝伪造或自相矛盾的报告", () => {
+  const cases = [
+    ["包络版本非法", () => projectReportView(validEnvelope({ schema_version: "1.1.0" }))],
+    ["缺少 result_ref", () => projectReportView(validEnvelope({ result_ref: "" }))],
+    ["报告版本非法", () => projectReportView(validEnvelope({ report: validReport({ schema_version: "1.0.0" }) }))],
+    ["run_ref 不一致", () => projectReportView(validEnvelope({ report: validReport({ run_ref: "run_other" }) }))],
+    ["缺少结论", () => projectReportView(validEnvelope({ report: validReport({ conclusion: undefined }) }))],
+    ["可执行但数据降级", () => projectReportView(validEnvelope({
+      report: validReport({
+        conclusion: { ...validReport().conclusion, actionability: "actionable", data_status: "degraded", degrade_reasons: ["x"] }
+      })
+    }))],
+    ["完整却带降级原因", () => projectReportView(validEnvelope({
+      report: validReport({ conclusion: { ...validReport().conclusion, degrade_reasons: ["x"] } })
+    }))],
+    ["降级却无原因", () => projectReportView(validEnvelope({
+      report: validReport({
+        conclusion: { ...validReport().conclusion, actionability: "research_only", data_status: "degraded", degrade_reasons: [] }
+      })
+    }))],
+    ["解释完整但正文为空", () => projectReportView(validEnvelope({
+      report: validReport({ explanation: { ...validReport().explanation, text: "" } })
+    }))],
+    ["解释未配置却携带正文", () => projectReportView(validEnvelope({
+      report: validReport({ explanation_status: "unconfigured" })
+    }))],
+    ["解释状态非法", () => projectReportView(validEnvelope({
+      report: validReport({ explanation_status: "partial", explanation: null })
+    }))],
+    ["风险状态非法", () => projectReportView(validEnvelope({
+      report: validReport({ risk_decision: { ...validReport().risk_decision, status: "maybe" } })
+    }))],
+    ["风险原因为空数组元素", () => projectReportView(validEnvelope({
+      report: validReport({ risk_decision: { ...validReport().risk_decision, reasons: [{ code: "" }] } })
+    }))],
+    ["限制清单含空白", () => projectReportView(validEnvelope({ report: validReport({ limitations: ["  "] }) }))]
+  ];
+  for (const [label, run] of cases) expectContractError(run, label);
+});
+
+test("renderRunReportView 渲染结论、风险与限制", () => {
+  const document = new FakeDocument();
+  const view = projectReportView(validEnvelope());
+  renderRunReportView({ document, view, runStatusLabel: (value) => value });
+
+  const metrics = document.querySelector("#task-result-metrics");
+  assert.equal(metrics.children.length, 5);
+  const metricText = metrics.children.map((card) => card.children.map((node) => node.textContent).join("="));
+  assert.ok(metricText.some((text) => text.includes("报告性质=完整研究报告")), metricText.join("|"));
+  assert.ok(metricText.some((text) => text.includes("可执行性=可用于决策")), metricText.join("|"));
+
+  const root = document.querySelector("#task-result-structured");
+  const headings = root.children.map((section) => section.children[0].textContent);
+  assert.deepEqual(headings, ["结论", "解释（非权威）", "风险结论", "来源引用", "限制清单"]);
+  assert.match(document.querySelector("#task-result-note").textContent, /可用于决策/);
+});
+
+test("renderRunReportView 拒绝降级视图混入", () => {
+  const document = new FakeDocument();
+  expectContractError(
+    () => renderRunReportView({ document, view: { isFullReport: false, runRef: "run_report", items: [] } }),
+    "降级视图"
+  );
+  assert.equal(document.querySelector("#task-result-metrics").children.length, 0);
+});

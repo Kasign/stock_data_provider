@@ -1,4 +1,5 @@
 import { buildQuantResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+import { projectReportView } from "./run-report-view.js";
 import { mockResponse } from "./mock/index.js";
 
 export const SETTINGS_KEY = "stock-provider-webui.settings.v1";
@@ -567,6 +568,29 @@ export function getResearchflowRunResults(settings, runRef, signalOrOptions, opt
     signal: requestOptions.signal,
     timeoutMs: requestOptions.timeoutMs ?? 20000
   });
+}
+
+// 读取完整报告：/result 返回持久化 RunResult 原样正文。无报告（404）视为
+// "本次任务未产出完整报告"，由调用方回退到降级结果视图，不当作读取故障。
+export function getResearchflowRunReport(settings, runRef, signalOrOptions, options = {}) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/result", {
+    signal: requestOptions.signal,
+    timeoutMs: requestOptions.timeoutMs ?? 20000
+  });
+}
+
+export function getQuantResearchReportView(settings, runRef, signalOrOptions, options = {}) {
+  return getResearchflowRunReport(settings, runRef, signalOrOptions, options)
+    .then((response) => projectReportView(response))
+    .catch((error) => {
+      if (error && error.status === 404) return null;
+      throw error;
+    });
 }
 
 // ---- WebUI 主流程高阶 helper（契约层入口）----

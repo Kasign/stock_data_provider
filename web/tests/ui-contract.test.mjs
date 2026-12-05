@@ -226,7 +226,7 @@ test("failed Run refresh distinguishes the last verified same-Run result from a 
   assert.ok(loader.includes("const retainedPreviousResult = Boolean(state.runResult && state.runResult.runRef === runId);"));
   assert.ok(loader.includes("页面保留的是此前已成功读取的同一 Run 结果，本次读取尚未确认。"));
   assert.ok(loader.includes("本次读取未成功，不代表结果已更新。"));
-  assert.ok(loader.includes("renderTaskResult(result);"), "只有本次 Run 身份和标的校验通过才替换报告内容");
+  assert.ok(loader.includes("renderTaskResult(result, view === result ? null : view);"), "只有本次 Run 身份和标的校验通过才替换报告内容");
 });
 
 test("Run 结果重读采用单次请求锁并只由当前代际解锁按钮", () => {
@@ -248,7 +248,7 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
   assert.match(watchlistTrackingViewModel, /正在重读，尚未确认/);
   assert.match(watchlistTrackingViewModel, /重试中，尚未确认/);
   assert.match(watchlistTrackingViewModel, /本次读取失败/);
-  const resultStart = app.indexOf("function renderTaskResult(result) {");
+  const resultStart = app.indexOf("function renderTaskResult(result, report = null) {");
   const resultEnd = app.indexOf("\nfunction ", resultStart + 10);
   assert.match(app.slice(resultStart, resultEnd), /state\.runResultReadStatus = "";[\s\S]*?state\.runResultReadError = ""/);
   const loaderStart = app.indexOf("async function loadTaskRunResult(runId, expectedTaskId) {");
@@ -723,7 +723,7 @@ test("watchlist labels task history from a different analysis API address", () =
 
 test("watchlist task and Run summaries refresh when background state changes", () => {
   const taskRenderer = app.match(/function renderTask\(task\) \{[\s\S]*?\n\}/)?.[0] || "";
-  const runRenderer = app.match(/function renderTaskResult\(result\) \{[\s\S]*?\n\}/)?.[0] || "";
+  const runRenderer = app.match(/function renderTaskResult\(result, report = null\) \{[\s\S]*?\n\}/)?.[0] || "";
   assert.match(taskRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Task 状态更新时刷新可见自选卡片");
   assert.match(runRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Run 结果更新时刷新可见自选卡片");
 });
@@ -964,7 +964,7 @@ test("task detail opens an accessible run-flow drawer with separate Task and Run
   assert.match(app, /function renderTask\(task\)[\s\S]*?task\.started_at[\s\S]*?task\.finished_at/);
   assert.match(app, /function renderRunStatus\(status = ""\)[\s\S]*?renderRunStatusView\(/);
   assert.match(taskEventView, /export function renderRunStatusView\([\s\S]*?runStatusLabel\(normalized\)/);
-  assert.match(app, /function renderTaskResult\(result\)[\s\S]*?renderRunStatus\(isDowngraded \? state\.taskStatus : \(result\.status \|\| ""\)\)/);
+  assert.match(app, /function renderTaskResult\(result, report = null\)[\s\S]*?renderRunStatus\(\(isReport \|\| isDowngraded\) \? state\.taskStatus : \(result\.status \|\| ""\)\)/);
   assert.match(app, /close-run-flow-dialog/);
 });
 
@@ -998,7 +998,7 @@ test("Run Flow 字号覆盖由组件级联负责，不依赖全局 important", (
 });
 
 test("Run result DOM adapter owns structured result rendering while app retains task state", () => {
-  const rendererStart = app.indexOf("function renderTaskResult(result) {");
+  const rendererStart = app.indexOf("function renderTaskResult(result, report = null) {");
   const rendererEnd = app.indexOf("\nfunction normalizedTaskSymbolSet(", rendererStart);
   const renderer = rendererStart >= 0 && rendererEnd > rendererStart
     ? app.slice(rendererStart, rendererEnd)
@@ -1006,11 +1006,12 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   assert.ok(renderer.includes("state.runResult = result"));
   assert.ok(renderer.includes('state.runResultReadStatus = ""'));
   assert.ok(renderer.includes("persistTaskReference()"));
-  assert.ok(renderer.includes('renderRunStatus(isDowngraded ? state.taskStatus : (result.status || ""))'));
+  assert.ok(renderer.includes('renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result.status || ""))'));
+  assert.ok(renderer.includes('const isReport = Boolean(report) && report.isFullReport === true;'));
   assert.ok(renderer.includes('const isDowngraded = result && result.isFullReport === false;'));
-  // 降级视图必须在 isDowngraded 真分支内真正调用降级渲染器，旧 RunResult 走 else 分支。
-  assert.match(renderer, /if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
-    "降级视图与非降级视图必须分发到各自渲染器");
+  // 三种视图必须各自分发：完整报告 → 报告渲染器；降级结果 → 降级渲染器；旧 RunResult → 原渲染器。
+  assert.match(renderer, /if \(isReport\) \{[\s\S]*?renderRunReportView\(\{ document, view: report, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
+    "完整报告、降级视图与旧 RunResult 必须分发到各自渲染器");
   assert.ok(renderer.includes("renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId })"));
   assert.ok(renderer.includes('if (state.view === "watchlist") refreshWatchlist()'));
   assert.ok(taskResultView.includes("export function renderTaskResultView("));
@@ -2015,7 +2016,8 @@ test("Run 结果必须与当前任务标的集合一致后才允许渲染", () =
   assert.match(app, /const expectedRaw = Array\.isArray\(state\.taskSymbols\) \? state\.taskSymbols : \[\]/);
   assert.match(app, /Run 结果未返回请求标的列表，无法确认是否属于当前任务，已忽略/);
   assert.match(app, /function sameTaskSymbolSet\(expectedRaw, actualRaw\)[\s\S]*?normalizedTaskSymbolSet\(expectedRaw\)[\s\S]*?normalizedTaskSymbolSet\(actualRaw\)[\s\S]*?JSON\.stringify\(expected\) === JSON\.stringify\(actual\)/);
-  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。[\s\S]*?state\.runId = runId;[\s\S]*?persistTaskReference\(\);[\s\S]*?renderTaskResult\(result\);/);
+  // 身份校验通过后才允许替换视图；完整报告读取只能在这之后发生，且失败不得阻止降级视图渲染。
+  assert.match(app, /if \(result\?\.runRef !== runId\) \{[\s\S]*?Run 结果接口未返回 run_ref，已忽略该响应。[\s\S]*?let view = result;[\s\S]*?state\.runId = runId;[\s\S]*?persistTaskReference\(\);[\s\S]*?renderTaskResult\(result, view === result \? null : view\);/);
   assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
   assert.match(app, /symbol: primarySymbol,/);
   assert.match(app, /state\.taskSymbols = symbols;/);

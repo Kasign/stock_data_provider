@@ -86,7 +86,7 @@
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
-**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）；P1-05 已完成（参数 Schema 支持同 Registry `$ref`、组合 ResourcePolicy、`report.research` 五 Stage 并行模板，提交 `cb5a021e`）；P1-06 已完成（`output_kind` + 准入门禁 + Finalizer 按输出类型投影，提交 `e45495ee`）；P1-07 已完成（DEC-081 降级证据 + Run→Evidence 幂等账本 + 组合根装配 Projector，提交 `2232213e7`/`1b6ab007d`/`529b75669`）；P1-08 已完成（Run DTO 暴露 `result_ref`、`GET /runs/{ref}/result` 与 `run-report-response-1.0.0`，本组提交）。P1-07 的"拆分全局 Worker 与单 Run 并行度配置"未做，单列为后续配置项。
+**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）；P1-05 已完成（参数 Schema 支持同 Registry `$ref`、组合 ResourcePolicy、`report.research` 五 Stage 并行模板，提交 `cb5a021e`）；P1-06 已完成（`output_kind` + 准入门禁 + Finalizer 按输出类型投影，提交 `e45495ee`）；P1-07 已完成（DEC-081 降级证据 + Run→Evidence 幂等账本 + 组合根装配 Projector，提交 `2232213e7`/`1b6ab007d`/`529b75669`）；P1-08 已完成（Run DTO 暴露 `result_ref`、`GET /runs/{ref}/result` 与 `run-report-response-1.0.0`，提交 `bd5209c81`）；P1-09 已完成（WebUI 完整报告视图 + 降级视图保留 fallback，本组提交）。P1-07 的"拆分全局 Worker 与单 Run 并行度配置"未做，单列为后续配置项。
 
 ### 5.1 报告型模板（P1-05 落地）
 
