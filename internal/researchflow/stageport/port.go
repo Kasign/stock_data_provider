@@ -34,6 +34,7 @@ const (
 	StageSucceeded StageStatus = "succeeded"
 	StageDegraded  StageStatus = "degraded"
 	StageFailed    StageStatus = "failed"
+	StageBlocked   StageStatus = "blocked"
 	StageTimedOut  StageStatus = "timed_out"
 	StageCancelled StageStatus = "cancelled"
 )

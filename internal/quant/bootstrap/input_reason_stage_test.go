@@ -73,8 +73,8 @@ func TestQuantTrendStageExecutorMapsInputInapplicableReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageFailed || result.ProviderResult != nil {
-		t.Fatalf("inapplicable input must fail without an output: %+v", result)
+	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageBlocked || result.ProviderResult != nil {
+		t.Fatalf("inapplicable input must block without an output: %+v", result)
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_trend_input_coverage_below_policy"}) {
 		t.Fatalf("ReasonCodes = %v, want the exact applicability reason", result.ReasonCodes)
@@ -94,6 +94,9 @@ func TestQuantFactorStageExecutorMapsInputInapplicableReason(t *testing.T) {
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_factor_input_pit_unavailable"}) {
 		t.Fatalf("ReasonCodes = %v, want quant_factor_input_pit_unavailable", result.ReasonCodes)
 	}
+	if result.StageStatus != stageport.StageBlocked || result.ProviderResult != nil {
+		t.Fatalf("input gap must block without an output: %+v", result)
+	}
 }
 
 func TestQuantSMA20StageExecutorMapsInputInapplicableReason(t *testing.T) {
@@ -108,6 +111,9 @@ func TestQuantSMA20StageExecutorMapsInputInapplicableReason(t *testing.T) {
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_sma20_input_bars_below_minimum"}) {
 		t.Fatalf("ReasonCodes = %v, want quant_sma20_input_bars_below_minimum", result.ReasonCodes)
+	}
+	if result.StageStatus != stageport.StageBlocked || result.ProviderResult != nil {
+		t.Fatalf("input gap must block without an output: %+v", result)
 	}
 }
 
@@ -136,8 +142,8 @@ func TestQuantRiskStageExecutorMapsTradingFactsInputGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageFailed || result.ProviderResult != nil {
-		t.Fatalf("input gap must fail without an output: %+v", result)
+	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageBlocked || result.ProviderResult != nil {
+		t.Fatalf("input gap must block without an output: %+v", result)
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_risk_input_trading_facts_unavailable"}) {
 		t.Fatalf("ReasonCodes = %v, want quant_risk_input_trading_facts_unavailable", result.ReasonCodes)
@@ -159,6 +165,9 @@ func TestQuantRiskStageExecutorKeepsStorageFailureAsExecutionFailed(t *testing.T
 	}
 	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_risk_execution_failed"}) {
 		t.Fatalf("ReasonCodes = %v, want the frozen execution_failed code", result.ReasonCodes)
+	}
+	if result.StageStatus != stageport.StageFailed {
+		t.Fatalf("storage failure must stay a failed Stage, got %+v", result)
 	}
 }
 

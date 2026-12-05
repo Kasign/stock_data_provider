@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   researchSymbol,
   mapRunStatusToTaskStatus,
-  runStageToTaskEvent
+  runStageToTaskEvent,
+  summarizeRunStages
 } from "../src/researchflow-flow-adapters.js";
 
 test("researchSymbol 把六位 A 股代码映射为带交易所后缀的契约格式", () => {
@@ -63,4 +64,57 @@ test("runStageToTaskEvent 对 degraded/failed  Stage 标记警示级别", () => 
 
 test("runStageToTaskEvent 拒绝无 stage_code 的非法 Stage", () => {
   assert.throws(() => runStageToTaskEvent({ status: "succeeded" }, 1), /stage/);
+});
+
+test("多个步骤未完成时不把各步原因拼成单片 failure_code", () => {
+  const stages = [
+    { stageCode: "quant.sma20", status: "failed", reasonCodes: ["quant_sma20_input_pit_unavailable"] },
+    { stageCode: "quant.factor", status: "failed", reasonCodes: ["quant_factor_input_pit_unavailable"] },
+    { stageCode: "quant.trend", status: "failed", reasonCodes: ["quant_trend_input_pit_unavailable"] },
+    { stageCode: "quant.risk", status: "failed", reasonCodes: ["quant_risk_input_trading_facts_unavailable"] }
+  ];
+  const summary = summarizeRunStages(stages, "failed");
+  assert.equal(summary.failureCode, "", "多步失败不应合并成一个错误码串");
+  assert.equal(summary.unfinishedStages, 4);
+  assert.match(summary.errorMessage, /4 个步骤未产出结果/);
+  assert.equal(summary.completedStages, 0);
+});
+
+test("只有一个步骤未完成时保留该步骤自己的原因码", () => {
+  const summary = summarizeRunStages(
+    [
+      { stageCode: "quant.sma20", status: "succeeded", reasonCodes: [] },
+      { stageCode: "quant.risk", status: "blocked", reasonCodes: ["quant_risk_input_trading_facts_unavailable"] }
+    ],
+    "failed"
+  );
+  assert.equal(summary.failureCode, "quant_risk_input_trading_facts_unavailable");
+  assert.equal(summary.errorMessage, "");
+  assert.equal(summary.completedStages, 1);
+});
+
+test("运行中的 Run 不提前给出失败汇总", () => {
+  const summary = summarizeRunStages(
+    [
+      { stageCode: "quant.sma20", status: "running", reasonCodes: [] },
+      { stageCode: "quant.risk", status: "pending", reasonCodes: [] }
+    ],
+    "running"
+  );
+  assert.equal(summary.failureCode, "");
+  assert.equal(summary.errorMessage, "");
+  assert.equal(summary.currentStage, "quant.sma20");
+});
+
+test("completed 统计只认可产出被跳过的步骤，不把 skipped 当失败", () => {
+  const summary = summarizeRunStages(
+    [
+      { stageCode: "quant.sma20", status: "degraded", reasonCodes: [] },
+      { stageCode: "quant.factor", status: "skipped", reasonCodes: [] }
+    ],
+    "partial"
+  );
+  assert.equal(summary.completedStages, 2);
+  assert.equal(summary.unfinishedStages, 0);
+  assert.equal(summary.errorMessage, "");
 });

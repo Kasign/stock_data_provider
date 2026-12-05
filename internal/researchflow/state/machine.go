@@ -78,7 +78,7 @@ func TransitionStage(stage domain.Stage, next domain.StageStatus, now time.Time)
 	case domain.StageReady:
 		allowed = next == domain.StageRunning || next == domain.StageBlocked || next == domain.StageCancelled || next == domain.StageTimedOut
 	case domain.StageRunning:
-		allowed = next == domain.StageRetryWait || next == domain.StageSucceeded || next == domain.StageDegraded || next == domain.StageFailed || next == domain.StageTimedOut || next == domain.StageCancelled
+		allowed = next == domain.StageRetryWait || next == domain.StageSucceeded || next == domain.StageDegraded || next == domain.StageFailed || next == domain.StageBlocked || next == domain.StageTimedOut || next == domain.StageCancelled
 	case domain.StageRetryWait:
 		allowed = next == domain.StageReady || next == domain.StageFailed || next == domain.StageTimedOut || next == domain.StageCancelled
 	}

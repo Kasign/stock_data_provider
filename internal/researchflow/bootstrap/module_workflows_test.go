@@ -275,7 +275,8 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 			stage.Propagation.OnSkipped != domain.PropagateFail ||
 			stage.Propagation.OnFailed != domain.PropagateFail ||
 			stage.Propagation.OnTimedOut != domain.PropagateFail ||
-			stage.Propagation.OnBlocked != domain.PropagateFail {
+			// 聚合模板按 Stage 独立判定：输入不可用只阻断该 Stage，Run 记 partial。
+			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Errorf("quant.research Stage %d violates frozen contract: %+v", index, stage)
 		}
 	}
@@ -779,7 +780,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
 	}
-	propagation := quantResearchPropagation()
+	propagation := quantResearchPartialPropagation()
 	for index, stage := range value.Stages {
 		if stage.Code != wantCodes[index] || !stage.Required || len(stage.Dependencies) != 0 {
 			t.Errorf("quant.research Stage %d shape drifted: %+v", index, stage)
@@ -795,7 +796,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		propagation.OnSkipped != domain.PropagateFail ||
 		propagation.OnFailed != domain.PropagateFail ||
 		propagation.OnTimedOut != domain.PropagateFail ||
-		propagation.OnBlocked != domain.PropagateFail {
+		propagation.OnBlocked != domain.PropagatePartial {
 		t.Fatalf("quant.research propagation policy drifted: %+v", propagation)
 	}
 }

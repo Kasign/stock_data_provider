@@ -46,6 +46,7 @@ func (r *MySQLRunRepository) CommitAttemptResult(ctx context.Context, input Atte
 			input.Stage.Status != domain.StageRetryWait &&
 			input.Stage.Status != domain.StageFailed &&
 			input.Stage.Status != domain.StageTimedOut &&
+			input.Stage.Status != domain.StageBlocked &&
 			input.Stage.Status != domain.StageCancelled) ||
 		(input.AttemptStatus != domain.AttemptSucceeded &&
 			input.AttemptStatus != domain.AttemptDegraded &&
@@ -236,6 +237,9 @@ func validAttemptStageOutcome(attempt domain.AttemptStatus, stage domain.StageSt
 		return attempt == domain.AttemptDegraded
 	case domain.StageRetryWait, domain.StageFailed:
 		return attempt == domain.AttemptFailed || attempt == domain.AttemptTimedOut
+	case domain.StageBlocked:
+		// 输入不可用时 Attempt 已执行且失败，Stage 以 blocked 表示"未产出结果"。
+		return attempt == domain.AttemptFailed
 	case domain.StageTimedOut:
 		return attempt == domain.AttemptTimedOut
 	case domain.StageCancelled:

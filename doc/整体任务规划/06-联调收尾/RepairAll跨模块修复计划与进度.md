@@ -18,6 +18,10 @@
 - 2026-12-05 项目负责人确认完整报告口径改为 v2（见 [09 v2](../../researchflow/09-完整报告Projector接线设计.md)）：LLM 可选、两层结论归 Research、结论→证据单向关联、允许降级报告、News+Quant 同 Run 并行。据此，原 P1 的 ①～④ 需按 09 v2 的 P1-01～P1-11 重新执行；已合入的 `82c8148` Projector 骨架保留 fail-closed 测试，但其"LLM 必选""Claim 终态单层生成"与 v2 冲突，需在 P1-04 修正。
 - 复核 `82c8148` 发现两处实质问题：①`NewProjector` 拒绝 nil Model 且无条件调用 Generate，与"LLM 可选"相反；②Projector 创建的 Claim 只写 `supporting_evidence_refs`，而 Composer 要求 `Evidence.claim_ref` 非空，News 导入器写死 nil，成功路径必然 fail-closed 且无 happy-path 测试。
 - 自动化通过不等于生产闭环完成；真实 Provider/Gateway/渠道/部署证据按精确 SHA 和真实环境单独记录，无凭据写 `NOT_RUN`。
+- 2026-12-05 夜间：完成"Stage 独立结果"两项整改（台账 `QNT-FAIL-003`、`WEB-003`）。量化 Stage 的输入缺口从 `failed` 改为
+  `blocked`（Attempt 仍记 failed，原因码不变），`quant.research` 的 `on_blocked` 改为 partial，Run 可呈现 `partial` 并保留每步
+  自身状态；`report.research` 保持 fail-closed。WebUI 按步骤展示各自状态与原因码，Run 级不再把多步原因拼成单片错误码。
+  同期确认但未修：`DATA-010`（Quant PIT 只认 eastmoney，采集侧其他来源被 allowlist 过滤，日志"persisted"与"读不到"并存）。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 

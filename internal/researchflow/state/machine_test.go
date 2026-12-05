@@ -214,6 +214,62 @@ func TestAggregateProjectsAndDeduplicatesReasonCodes(t *testing.T) {
 	}
 }
 
+func TestAggregateBlockedStagesKeepOwnOutcomeAndAllowPartial(t *testing.T) {
+	now := time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC)
+	stages := []domain.Stage{
+		{Code: "quant.sma20", Required: true, Status: domain.StageBlocked, ReasonCodes: []string{"quant_sma20_input_pit_unavailable"}},
+		{Code: "quant.factor", Required: true, Status: domain.StageBlocked, ReasonCodes: []string{"quant_factor_input_pit_unavailable"}},
+		{Code: "quant.trend", Required: true, Status: domain.StageBlocked, ReasonCodes: []string{"quant_trend_input_pit_unavailable"}},
+		{Code: "quant.risk", Required: true, Status: domain.StageSucceeded},
+	}
+	partialPolicy := template.PropagationPolicy{
+		OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateFail,
+		OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagatePartial,
+	}
+	policies := map[string]template.PropagationPolicy{
+		"quant.sma20": partialPolicy, "quant.factor": partialPolicy,
+		"quant.trend": partialPolicy, "quant.risk": partialPolicy,
+	}
+	partial, err := AggregateRun(domain.Run{Status: domain.RunRunning}, stages, nil, policies, nil, false, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if partial.Status != domain.RunPartial {
+		t.Fatalf("blocked inputs under partial propagation must yield partial Run, got %s", partial.Status)
+	}
+	// 每个 Stage 保留自己的状态：blocked 不会被改写成 failed 或互相传染。
+	if got := partial.ResultSummary.StageOutcomes["quant.sma20"]; got != domain.StageBlocked {
+		t.Fatalf("quant.sma20 outcome = %s, want blocked", got)
+	}
+	if got := partial.ResultSummary.StageOutcomes["quant.risk"]; got != domain.StageSucceeded {
+		t.Fatalf("quant.risk outcome = %s, want succeeded", got)
+	}
+	if len(partial.ResultSummary.BlockedStageCodes) != 3 || len(partial.ResultSummary.MissingStageCodes) != 3 {
+		t.Fatalf("blocked=%v missing=%v", partial.ResultSummary.BlockedStageCodes, partial.ResultSummary.MissingStageCodes)
+	}
+	if partial.ResultSummary.Coverage != 0.25 {
+		t.Fatalf("coverage = %v, want 0.25", partial.ResultSummary.Coverage)
+	}
+
+	failPolicy := partialPolicy
+	failPolicy.OnBlocked = domain.PropagateFail
+	failing := map[string]template.PropagationPolicy{
+		"quant.sma20": failPolicy, "quant.factor": failPolicy,
+		"quant.trend": failPolicy, "quant.risk": failPolicy,
+	}
+	failed, err := AggregateRun(domain.Run{Status: domain.RunRunning}, stages, nil, failing, nil, false, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed.Status != domain.RunFailed {
+		t.Fatalf("blocked inputs under fail propagation must fail the Run, got %s", failed.Status)
+	}
+	// fail-closed 只影响 Run 终态，不影响每步自己的记录。
+	if got := failed.ResultSummary.StageOutcomes["quant.risk"]; got != domain.StageSucceeded {
+		t.Fatalf("quant.risk outcome = %s, want succeeded even when Run fails", got)
+	}
+}
+
 func TestAggregateHardRiskPassDoesNotEvaluateFailedRun(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	stages := []domain.Stage{
@@ -578,11 +634,13 @@ func TestRunAndStageTransitionTables(t *testing.T) {
 		{"pending_to_blocked", domain.StagePending, domain.StageBlocked, false},
 		{"ready_to_running", domain.StageReady, domain.StageRunning, false},
 		{"running_to_retry_wait", domain.StageRunning, domain.StageRetryWait, false},
+		{"running_to_blocked", domain.StageRunning, domain.StageBlocked, false},
 		{"running_to_degraded", domain.StageRunning, domain.StageDegraded, false},
 		{"retry_wait_to_ready", domain.StageRetryWait, domain.StageReady, false},
 		{"pending_to_succeeded", domain.StagePending, domain.StageSucceeded, true},
 		{"running_to_skipped", domain.StageRunning, domain.StageSkipped, true},
 		{"terminal_stage_is_immutable", domain.StageFailed, domain.StageReady, true},
+		{"blocked_stage_is_immutable", domain.StageBlocked, domain.StageReady, true},
 	}
 	for _, tc := range stageCases {
 		t.Run(tc.name, func(t *testing.T) {

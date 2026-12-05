@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -71,6 +72,17 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 	}
 	if !seen[newsstagecontract.CollectFeedsStageCode] {
 		t.Fatalf("report.research must include News Feed, got %v", seen)
+	}
+	// 完整报告要求四个量化输入齐备：单一量化 Stage 输入不可用仍须让 Run 失败，
+	// 不能退化成 partial 报告。quant.research 的 partial 语义不得泄漏到这里。
+	for _, stage := range value.Stages {
+		if stage.Code == newsstagecontract.CollectFeedsStageCode {
+			continue
+		}
+		if stage.Propagation.OnBlocked != domain.PropagateFail {
+			t.Fatalf("report.research Quant stage %q must stay fail-closed on blocked input, got %+v",
+				stage.Code, stage.Propagation)
+		}
 	}
 	for _, stage := range value.Stages {
 		if stage.Code != newsstagecontract.CollectFeedsStageCode {

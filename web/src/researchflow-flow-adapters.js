@@ -66,3 +66,29 @@ export function runStageToTaskEvent(stage, sequence) {
     reason_codes: Array.isArray(stage.reasonCodes) ? stage.reasonCodes : []
   };
 }
+
+// summarizeRunStages 只产出 Run 级汇总，不替代每个 Stage 自己的状态与原因。
+// 多个步骤未完成时不给单片 failure_code —— 把所有步骤的原因拼成一行会让人误以为
+// 它们共享同一个失败原因；逐项原因保留在各自 Stage 节点上。
+export function summarizeRunStages(stages, taskStatus) {
+  const list = Array.isArray(stages) ? stages : [];
+  const unfinished = list.filter(
+    (s) => s && !["succeeded", "degraded", "skipped"].includes(String(s.status ?? ""))
+  );
+  const terminal = taskStatus === "failed" || taskStatus === "partial";
+  const completedStages = list.filter(
+    (s) => s && ["succeeded", "degraded", "skipped"].includes(String(s.status ?? ""))
+  ).length;
+  const running = list.find((s) => s && String(s.status ?? "") === "running");
+  return {
+    currentStage: running && typeof running.stageCode === "string" ? running.stageCode : "",
+    completedStages,
+    unfinishedStages: unfinished.length,
+    failureCode:
+      terminal && unfinished.length === 1 ? (unfinished[0].reasonCodes || []).join(",") : "",
+    errorMessage:
+      terminal && unfinished.length > 1
+        ? unfinished.length + " 个步骤未产出结果，各步骤原因见下方阶段列表"
+        : ""
+  };
+}

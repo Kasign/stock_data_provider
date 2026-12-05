@@ -1,4 +1,4 @@
-import { taskEventDurationLabel } from "./task-event-format.js";
+import { taskEventDurationLabel, taskEventReasonCodes, taskEventStageLabel } from "./task-event-format.js";
 
 export function renderRunStatusView({ target, status = "", runId = "", runStatusLabel }) {
   const normalized = String(status || "").toLowerCase();
@@ -39,9 +39,9 @@ export function renderSelectedTaskEventView({
   panel.hidden = false;
   detailLayout?.classList.add("has-selected-event");
   const sequence = Number(item.sequence);
-  const label = event.stage || event.name || "阶段事件";
+  const label = event.stage || event.name || taskEventStageLabel(event.stage_code) || "阶段事件";
   title.textContent = label + " · #" + (Number.isFinite(sequence) ? sequence : "未报告");
-  message.textContent = event.message || "服务端未提供事件说明。";
+  message.textContent = event.message || "该步骤状态：" + taskEventStatusLabel(event.status, taskEventStatusKey(event.status));
 
   const statusKey = taskEventStatusKey(event.status);
   const statusText = taskEventStatusLabel(event.status, statusKey);
@@ -50,12 +50,14 @@ export function renderSelectedTaskEventView({
   status.title = event.status || "服务端未报告状态";
   status.dataset.eventStatus = statusKey;
 
+  const reasonCodes = taskEventReasonCodes(event);
   const fields = [
     ["服务端序号", Number.isFinite(sequence) ? sequence : null],
-    ["阶段键", event.stage || event.name],
+    ["阶段名称", event.stage || event.name || taskEventStageLabel(event.stage_code)],
+    ["阶段代码", event.stage_code],
     ["事件状态", statusText],
     ["服务端时间", event.at ? formatDateTime(event.at) : null],
-    ["错误代码", event.error_code]
+    ["原因代码", reasonCodes.join("、")]
   ];
   const durationLabel = taskEventDurationLabel(event.duration_ms);
   if (durationLabel) fields.push(["服务端耗时", durationLabel]);

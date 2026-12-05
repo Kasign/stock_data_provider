@@ -78,6 +78,19 @@ func quantResearchPropagation() template.PropagationPolicy {
 	}
 }
 
+// quantResearchPartialPropagation 用于单标的四 Stage 聚合：某个 Stage 的输入
+// 不可用只阻断它自己，Run 记为 partial，其余 Stage 仍按自己的输入独立判定。
+// 四 Stage 的输入窗口互不相同（sma/factor 约 60 天、trend 约 120 天、risk 读
+// 交易状态），共享同一份数据缺口时才会同时 blocked；执行失败仍按 Fail 传播。
+//
+// report.research 继续使用 fail-closed 的 quantResearchPropagation：完整报告
+// 要求四个量化输入齐备，不能用 partial 报告冒充完整报告。
+func quantResearchPartialPropagation() template.PropagationPolicy {
+	propagation := quantResearchPropagation()
+	propagation.OnBlocked = domain.PropagatePartial
+	return propagation
+}
+
 // quantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
 // MaxAttempts=1 与空 retry codes 与单 Stage 模板相同；每个 Stage 的超时
 // 沿用对应单 Stage 模板的冻结值。
@@ -114,7 +127,7 @@ func buildQuantResearchWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, nil, err
 	}
-	propagation := quantResearchPropagation()
+	propagation := quantResearchPartialPropagation()
 	value := template.WorkflowTemplate{
 		Ref:                   quantResearchWorkflowTemplateRef,
 		Version:               quantResearchWorkflowTemplateVersion,

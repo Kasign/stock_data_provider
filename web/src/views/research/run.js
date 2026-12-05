@@ -19,7 +19,7 @@ import { buildTaskEventNode } from "../../task-event-node.js";
 import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from "../../task-event-format.js";
 import { renderRunStatusView, renderSelectedTaskEventView } from "../../task-event-view.js";
 import { renderTaskResultView } from "../../task-result-view.js";
-import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent } from "../../researchflow-flow-adapters.js";
+import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent, summarizeRunStages } from "../../researchflow-flow-adapters.js";
 import { renderResearchflowResultsView } from "../../researchflow-result-view.js";
 import { renderRunReportView } from "../../run-report-view.js";
 
@@ -620,6 +620,9 @@ async function pollTask(generation = state.pollGeneration) {
       }
       renderTaskEvents();
       const taskStatus = mapRunStatusToTaskStatus(view.status);
+      // 每个 Stage 的原因只留在自己的节点上；Run 级最多给一条汇总，不再把所有
+      // Stage 的 reason code 拼成一行冒充"共同失败原因"。
+      const summary = summarizeRunStages(view.stages, taskStatus);
       const task = {
         task_id: runRef,
         run_id: runRef,
@@ -627,10 +630,10 @@ async function pollTask(generation = state.pollGeneration) {
         created_at: state.taskCreatedAt,
         symbols: state.taskSymbols,
         task_type: state.taskType,
-        current_stage: view.stages.find((s) => s.status === "running")?.stageCode || "",
-        completed_stages: view.stages.filter((s) => ["succeeded", "degraded", "skipped"].includes(s.status)).length,
-        failure_code: view.stages.flatMap((s) => s.reasonCodes || []).join(","),
-        error_message: ""
+        current_stage: summary.currentStage,
+        completed_stages: summary.completedStages,
+        failure_code: summary.failureCode,
+        error_message: summary.errorMessage
       };
       state.taskStatus = taskStatus;
       state.taskStatusLoading = false;

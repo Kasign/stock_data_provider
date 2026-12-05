@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { taskEventDurationLabel, taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from "../src/task-event-format.js";
+import { taskEventDurationLabel, taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone, taskEventStageLabel, taskEventReasonCodes, taskEventDiagnosticLines } from "../src/task-event-format.js";
 
 test("任务事件状态映射保持已知状态语义", () => {
   assert.equal(taskEventStatusKey(" SUCCEEDED "), "succeeded");
@@ -31,4 +31,32 @@ test("任务事件无效耗时不生成展示文案", () => {
   for (const value of [undefined, null, "", "invalid", NaN, -1, -0.1]) {
     assert.equal(taskEventDurationLabel(value), "");
   }
+});
+
+test("Stage Code 展示名只映射已登记业务码，未知码原样回显", () => {
+  assert.equal(taskEventStageLabel("quant.sma20"), "SMA20 均线");
+  assert.equal(taskEventStageLabel("quant.risk"), "风险决策");
+  assert.equal(taskEventStageLabel("news.collect_feeds"), "新闻采集");
+  assert.equal(taskEventStageLabel("quant.unknown"), "quant.unknown");
+  assert.equal(taskEventStageLabel(""), "");
+  assert.equal(taskEventStageLabel(undefined), "");
+});
+
+test("每个步骤的原因代码只来自它自己的事件，且去重保序", () => {
+  assert.deepEqual(
+    taskEventReasonCodes({ reason_codes: ["quant_sma20_input_pit_unavailable", "quant_sma20_input_pit_unavailable"] }),
+    ["quant_sma20_input_pit_unavailable"]
+  );
+  assert.deepEqual(taskEventReasonCodes({ error_code: "market_snapshot_failed" }), ["market_snapshot_failed"]);
+  assert.deepEqual(taskEventReasonCodes({}), []);
+  assert.deepEqual(taskEventReasonCodes(null), []);
+});
+
+test("原因代码不会与 error_code 重复，也不会被拼成跨步骤行", () => {
+  const lines = taskEventDiagnosticLines({
+    stage_code: "quant.risk",
+    reason_codes: ["quant_risk_input_trading_facts_unavailable"],
+    error_code: "quant_risk_input_trading_facts_unavailable"
+  });
+  assert.deepEqual(lines, ["原因代码：quant_risk_input_trading_facts_unavailable"]);
 });

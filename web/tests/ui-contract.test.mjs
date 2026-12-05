@@ -1028,8 +1028,9 @@ test("run-flow events expose only server-provided durations and diagnostics", ()
   assert.match(taskEventFormat, /export function taskEventDurationLabel\(value\)/);
   assert.match(taskEventNode, /taskEventDurationLabel\(event\.duration_ms\)/);
   assert.match(taskEventView, /taskEventDurationLabel\(event\.duration_ms\)/);
-  assert.match(taskEventNode, /event\.error_code/);
-  assert.match(taskEventNode, /parts\.join\(" · "\)/);
+  assert.match(taskEventFormat, /event\.error_code/);
+  assert.match(taskEventFormat, /reason_codes/);
+  assert.match(taskEventNode, /metaParts\.join\(" · "\)/);
   assert.match(researchflowAdapter, /export function runStageToTaskEvent\(/);
   assert.doesNotMatch(apiClient, /after_sequence|next_after_sequence/);
   assert.match(taskEventListViewModel, /\.sort\(\(a, b\) => Number\(a\.sequence\) - Number\(b\.sequence\)\)/);
@@ -1332,7 +1333,8 @@ test("Run Flow summary and event diagnostics remain grounded in persisted Task, 
   assert.match(app, /button\[data-task-event-sequence\]/);
   assert.match(app, /state\.taskEventsLoaded/);
   assert.match(taskEventNode, /event\.duration_ms/);
-  assert.match(taskEventNode, /event\.error_code/);
+  assert.match(taskEventFormat, /event\.error_code/);
+  assert.match(taskEventFormat, /reason_codes/);
   assert.match(taskFlowSummaryViewModel, /runResult\?\.quality\?\.core_pass/);
   assert.match(taskFlowSummaryViewModel, /Array\.isArray\(warnings\)/);
   assert.match(stylesheet, /\.run-flow-summary/);
@@ -2367,8 +2369,8 @@ test("run-flow event node builder only constructs DOM and leaves state/event wir
   assert.match(taskEventNode, /node\.setAttribute\("aria-pressed", String\(selected\)\)/);
   assert.match(taskEventNode, /node\.open = selected \|\| expanded/);
   assert.doesNotMatch(taskEventNode, /\bstate\.|localStorage|addEventListener|querySelector|fetch\(/);
-  assert.match(taskEventNode, /textContent = event\.message \|\| "服务端事件未提供描述"/);
-  assert.match(taskEventNode, /diagnostic\.textContent = "错误代码：" \+ String\(event\.error_code\)/);
+  assert.match(taskEventNode, /message: event\.message \|\| "该步骤状态：" \+ statusLabel/);
+  assert.match(taskEventNode, /for \(const line of model\.diagnostics\)/);
 });
 
 

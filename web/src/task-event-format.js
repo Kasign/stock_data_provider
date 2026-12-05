@@ -26,6 +26,44 @@ export function taskEventStatusTone(statusKey) {
 }
 
 
+// Stage Code 只是展示映射；未登记的业务码原样回显，避免把未知阶段伪装成已知阶段。
+const STAGE_DISPLAY_NAMES = Object.freeze({
+  "quant.sma20": "SMA20 均线",
+  "quant.factor": "因子计算",
+  "quant.trend": "趋势判断",
+  "quant.risk": "风险决策",
+  "news.collect_feeds": "新闻采集",
+  "news.search": "新闻检索"
+});
+
+export function taskEventStageLabel(stageCode) {
+  const code = String(stageCode ?? "").trim();
+  if (!code) return "";
+  return STAGE_DISPLAY_NAMES[code] || code;
+}
+
+// 研究流的 Stage 投影只给 reason_codes；旧 Analysis 事件给 error_code。
+// 两者都按"每个步骤自己的原因"呈现，不在此处做跨步骤聚合。
+export function taskEventReasonCodes(event) {
+  if (!event || typeof event !== "object") return [];
+  const codes = [];
+  if (Array.isArray(event.reason_codes)) {
+    for (const code of event.reason_codes) {
+      const value = String(code ?? "").trim();
+      if (value && !codes.includes(value)) codes.push(value);
+    }
+  }
+  if (typeof event.error_code === "string") {
+    const value = event.error_code.trim();
+    if (value && !codes.includes(value)) codes.push(value);
+  }
+  return codes;
+}
+
+export function taskEventDiagnosticLines(event) {
+  return taskEventReasonCodes(event).map((code) => "原因代码：" + code);
+}
+
 export function taskEventDurationLabel(value) {
   if (value === undefined || value === null || value === "") return "";
   const duration = Number(value);

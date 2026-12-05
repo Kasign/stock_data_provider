@@ -45,6 +45,31 @@ func quantStageFailed(
 	}
 }
 
+// quantStageBlocked 表示输入不满足计算前提（PIT 缺口、质量不足、覆盖不足）：
+// Stage 没有产出结果，但这不是执行故障。Run 是否因此失败由模板的 on_blocked
+// 决定；量化链路选择 partial，让其余能独立判定的 Stage 保留自己的结果。
+func quantStageBlocked(
+	request stageport.StageExecutionRequest,
+	reasonCode string,
+	cause error,
+) stageport.StageExecutionResult {
+	slog.Warn("Quant Stage blocked by unavailable input",
+		"stage_code", request.StageCode,
+		"reason_code", reasonCode,
+		"run_ref", request.RunRef,
+		"stage_ref", request.StageRef,
+		"attempt_ref", request.AttemptRef,
+		"correlation_id", request.CorrelationID,
+		"system_as_of", request.SystemAsOf,
+		"error", cause,
+	)
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptFailed,
+		StageStatus:   stageport.StageBlocked,
+		ReasonCodes:   []string{reasonCode},
+	}
+}
+
 const (
 	QuantSMA20StageCode  = quantstage.SMA20StageCode
 	QuantFactorStageCode = quantstage.FactorStageCode
@@ -106,7 +131,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 			return quantStageFailed(request, dataAuthorizationReasonCode(marketdataapp.ClassifyAuthorizationError(err)), err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_sma20_", err); ok {
-				return quantStageFailed(request, reasonCode, err), nil
+				return quantStageBlocked(request, reasonCode, err), nil
 			}
 			return quantStageFailed(request, "quant_sma20_execution_failed", err), nil
 		}
@@ -252,7 +277,7 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 			return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_factor_", err); ok {
-				return quantStageFailed(request, reasonCode, err), nil
+				return quantStageBlocked(request, reasonCode, err), nil
 			}
 			return quantStageFailed(request, "quant_factor_execution_failed", err), nil
 		}
@@ -354,7 +379,7 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 			return quantStageFailed(request, "quant_trend_invalid_parameters", err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_trend_", err); ok {
-				return quantStageFailed(request, reasonCode, err), nil
+				return quantStageBlocked(request, reasonCode, err), nil
 			}
 			return quantStageFailed(request, "quant_trend_execution_failed", err), nil
 		}
@@ -460,7 +485,7 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 			return quantStageFailed(request, "quant_risk_invalid_facts_snapshot", err), nil
 		default:
 			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_risk_", err); ok {
-				return quantStageFailed(request, reasonCode, err), nil
+				return quantStageBlocked(request, reasonCode, err), nil
 			}
 			return quantStageFailed(request, "quant_risk_execution_failed", err), nil
 		}
