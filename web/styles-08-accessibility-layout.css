@@ -277,6 +277,14 @@ body {
   margin-top: 0;
 }
 
+/* 一次 Run 多个 Stage 同时失败时错误码会很长，必须换行显示而不是被裁掉。 */
+.run-flow-dialog #task-error-code {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .run-flow-dialog .task-facts {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;

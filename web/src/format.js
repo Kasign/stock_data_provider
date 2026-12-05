@@ -172,3 +172,12 @@ export function describeApiError(error, fallback = "请求失败") {
   if (requestId) details.push("request_id=" + requestId);
   return details.length ? message + "（" + details.join("；") + "）" : message;
 }
+
+// 错误码是诊断信息，不能被静默截断：只清理控制字符，并用远高于实际枚举数量的上限兜底。
+// 之前的 120 字符上限会把「一个 Run 多个 Stage 同时失败」的码表截成半截
+// （例如只剩到 quant_tr），让用户无法判断到底哪个 Stage 缺什么输入。
+export function sanitizeFailureCode(value, limit = 512) {
+  if (typeof value !== "string") return "";
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return cleaned.length > limit ? cleaned.slice(0, limit) + "…" : cleaned;
+}

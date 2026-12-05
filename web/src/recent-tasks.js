@@ -1,3 +1,5 @@
+import { sanitizeFailureCode } from "./format.js";
+
 export const RECENT_TASKS_KEY = "stock-provider-webui.recent-runs.v1";
 export const MAX_RECENT_TASKS = 10;
 
@@ -13,7 +15,7 @@ function normalizeRecord(record) {
     symbols: Array.isArray(record.symbols) ? [...new Set(record.symbols.map((item) => item.trim()))] : [],
     task_type: typeof record.task_type === "string" ? record.task_type : "post_market_scan",
     status: typeof record.status === "string" ? record.status : "",
-    failure_code: typeof record.failure_code === "string" ? record.failure_code.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) : "",
+    failure_code: sanitizeFailureCode(record.failure_code),
     error_message: typeof record.error_message === "string" ? record.error_message.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 240) : "",
     baseRef: typeof record.baseRef === "string" ? record.baseRef.trim() : "",
     updated_at: typeof record.updated_at === "string" ? record.updated_at : ""

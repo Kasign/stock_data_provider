@@ -59,7 +59,7 @@ export function renderRecentTaskList({
     detail.textContent = recentTaskTypeLabel(record.task_type) + " · " + (record.updated_at ? formatDateTime(record.updated_at) : "时间未记录") + " · " + record.task_id + (isOtherEndpoint ? " · 其他研究服务地址" : "");
     const failure = document.createElement("small");
     failure.className = "recent-runs-failure";
-    failure.textContent = [record.failure_code ? "错误代码：" + record.failure_code : "", record.error_message || ""].filter(Boolean).join(" · ").slice(0, 300);
+    failure.textContent = [record.failure_code ? "错误代码：" + record.failure_code : "", record.error_message || ""].filter(Boolean).join(" · ");
     failure.hidden = !failure.textContent;
     if (failure.textContent) main.append(failure);
     const status = document.createElement("span");
