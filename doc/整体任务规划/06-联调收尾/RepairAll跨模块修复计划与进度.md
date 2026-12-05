@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-05
-- 当前源码基线：`1b6ab007d6c3e8c57885a76b99bee82ae5cf967c`（P1-07 完成）；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47487973696` / `47487973574` / `47487973568`）。前一基线 `e45495ee3`（P1-06）三项 success（`47485821736` / `47485821716` / `47485821674`）。`2232213e7` 的 Required checks 因 Server 直接 import Researchflow 内部包失败一次，已由 `1b6ab007d` 修正并复跑通过，失败记录保留为过程证据。
+- 当前源码基线：`529b756693ebf4574ecb4c33fd9fdd8f874b0f57`（P1-07 + 集成验证）；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47488894041` / `47488894071` / `47488894078`）。集成 CI 在 `PLATFORM_STORAGE_INTEGRATION=1` 下执行 `go test -p 1 ./...`，其中 `ValidateSchema` 已纳入 `researchflow_run_evidence`，迁移 V3 与物理 Schema 一致性由既有 schema 集成测试守住。前一基线 `1b6ab007d` 三项 success（`47487973696` / `47487973574` / `47487973568`）。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
