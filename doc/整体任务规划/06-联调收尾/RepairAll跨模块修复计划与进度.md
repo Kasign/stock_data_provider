@@ -1699,3 +1699,11 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 已识别并按职责分类的跨模块入口：各模块 Bootstrap/Contract/公开错误契约、Researchflow StagePort/PublicDTO、Platform 基础能力、共享 `adapters/storage/mysqlredis`；Server LLM Transport 是 Provider Port 的 Root 适配器。未将这些合法组合依赖误判为业务实现泄漏。
 - 本轮结论仅覆盖 **生产 Go import 方向**，不等同于对所有导出方法调用、结构体字段语义、测试 fixture 或仓库外消费者的完整证明；AUDIT-006 的生产 import 扫描子项完成，完整验收仍需结合依赖门禁与全仓测试。
 - 本轮未修改业务代码；当前 HEAD 的 Required Checks、Go Test Suite、Integration CI 已全部 completed/success（run：47305742741、47305742818、47305742723）。
+
+
+### 2026-12-05 WebUI 就绪依赖键对齐（WEB-001）
+
+- 部署反馈系统状态内 MariaDB / Redis 就绪状态不可读取。源码证据：Root `/api/readyz` 的 `dependencies` 以 Diagnostics Check ID（`server.storage.mariadb`、`server.storage.redis`）为键（`internal/server/health/handler.go`、`internal/server/diagnostics/storage_checks.go`），WebUI 原先读取短名 `mariadb`、`redis`（`web/src/data-center.js`），浏览器 fixture 也使用短名从而掩盖错配。
+- 修复归 WebUI：消费 Root 已注册的 Check ID，不修改 Server 响应形态，也不为 WebUI 增加 Server 私有别名。另一层运行约束是 `/api/readyz` 需要 Owner Session；未登录或 Origin 不匹配时“不可读取”是预期 fail-closed，不是数据库故障证据。
+- 新增单测先复现修复前失败；修复后 WebUI `npm test` 661/661 与 `npm run check` 通过。`data-center-probe-browser.mjs` 的 fixture 和正向断言同步更新，但本地 Playwright 不可用，浏览器脚本与当前 SHA 的 GitHub Actions 均记为 `not_run`。
+- 调用链影响仅限系统状态的数据中心依赖展示；MariaDB/Redis 自身就绪检查、认证策略和错误语义未变化。

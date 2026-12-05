@@ -3,6 +3,18 @@ import { runHealthCheck } from "./health-check.js";
 import { describeApiError, formatDateTime } from "./format.js";
 
 const $ = (selector) => document.querySelector(selector);
+// Root Server 的 /readyz 使用 Diagnostics Check ID 作为 dependencies 键。
+// WebUI 必须消费同一稳定标识，不能臆造 mariadb/redis 短名。
+const READINESS_DEPENDENCY_CHECK_IDS = Object.freeze({
+  mariadb: "server.storage.mariadb",
+  redis: "server.storage.redis"
+});
+export function readinessDependencyValue(dependencies, name) {
+  const checkID = READINESS_DEPENDENCY_CHECK_IDS[name];
+  if (!checkID || !dependencies || typeof dependencies !== "object" ||
+      !Object.prototype.hasOwnProperty.call(dependencies, checkID)) return "";
+  return String(dependencies[checkID]);
+}
 const CAPABILITIES = [
   ["quote_capable", "实时行情"], ["daily_bar_capable", "日 K"],
   ["stock_basic_capable", "证券档案"], ["stock_search_capable", "股票搜索"],
@@ -139,8 +151,7 @@ function renderProviderCapabilities(payload) {
 }
 
 function renderDependency(selector, detailSelector, dependencies, name, analysisReady) {
-  const hasValue = dependencies && Object.prototype.hasOwnProperty.call(dependencies, name);
-  const value = hasValue ? String(dependencies[name]).toLowerCase() : "";
+  const value = readinessDependencyValue(dependencies, name).toLowerCase();
   if (!analysisReady || !value) {
     setBadge(selector, "unknown", "未知");
     setText(detailSelector, analysisReady

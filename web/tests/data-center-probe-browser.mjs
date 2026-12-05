@@ -136,7 +136,10 @@ try {
     if (pathname.endsWith("/api/v1/owner/session") && request.method() === "GET") return json(200, { authenticated: true, expires_at: "2026-11-19T10:00:00Z" });
     if (pathname.endsWith("/api/v1/owner/session/csrf") && request.method() === "POST") return json(200, { authenticated: true, csrf_token: "browser-probe-csrf" });
     if (pathname.endsWith("/healthz")) return json(200, { status: "ok" });
-    if (pathname.endsWith("/readyz")) return json(200, { status: "ready", dependencies: { mariadb: "ok", redis: "ok" } });
+    if (pathname.endsWith("/readyz")) return json(200, {
+      status: "ready",
+      dependencies: { "server.storage.mariadb": "ok", "server.storage.redis": "ok" }
+    });
     if (pathname.endsWith("/api/v1/data-sources/probe/history")) {
       historyRequests += 1;
       if (historyUnavailable) return json(503, { error: { code: "probe_history_unavailable", message: "探测历史存储不可用" } });
@@ -164,6 +167,8 @@ try {
   await page.locator("#data-view").waitFor({ state: "visible" });
   await page.locator("#data-center-check").click();
   await page.waitForFunction(() => document.querySelector("#data-center-probe-history-status")?.textContent.includes("已读取"));
+  assert.equal((await page.locator("#data-service-mariadb-status").textContent()).trim(), "正常");
+  assert.equal((await page.locator("#data-service-redis-status").textContent()).trim(), "正常");
   assert.match(await page.locator("#data-center-probe-history-list").textContent(), /probe-history-old/);
 
   await page.locator("#data-center-probe-scope").selectOption("core");
