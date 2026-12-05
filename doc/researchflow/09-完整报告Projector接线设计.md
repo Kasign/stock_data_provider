@@ -1,62 +1,99 @@
-# 完整报告 Projector 接线设计
+# 完整报告生产闭环设计与实施计划（v2）
 
-- 状态：P1 实施设计；当前基线 `repair_all @ 19e869e8955563deee36c16a2a6b8beaa8da1dfe`。
-- 权威契约：FLOW-CTR-005 `run-result@1.0.0`；DEC-PLAT-002-068～072；SRV-CTR-001 1.0.0 响应冻结。
-- 约束：不新增占位 Stage、不伪造 Evidence/Claim、不放宽校验、不解冻既有契约。
+- 状态：P1 实施设计 v2（2026-12-05）。**替代同日上午 v1 中"LLM 必选、单层结论、Claim 双向闭环"的设计口径。**
+- 决策来源：项目负责人 2026-12-05 确认的十项对齐（LLM 可选、两层结论、结论归 Research、结论→证据单向关联、降级报告、News+Quant 同 Run 并行、放宽新闻超时、拆分并发参数、口径 A：不做新闻内容摘要）。
+- 代码基线：`82c8148aa33204f392cec6aec9a4004e57d1872b`（含 v1 Projector 骨架，尚未装配）。
+- 约束：不新增占位 Stage、不伪造 Evidence/Claim/时间、不放宽授权、LLM 不得参与结论。
 
-## 1. 取证结论
+## 1. 取证结论（2026-12-05 复核）
 
 1. `internal/researchflow/bootstrap/runtime.go:155-161` 构造 `RunFinalizer` 时传入 `nil` Projector；`RunFinalizer.Finalize` 仅在 Projector 非 nil 且终态可出报告时投影 RunResult。
-2. `resultvalidation.ComposeResult` 与 `RunResultFromComposed` 硬性要求：Context、Evidence、Claims、至少一个可用 Quant 结果、权威 Risk Envelope 和带 provider/model/version/response ID 的非权威 LLM Explanation（见 `composer.go:275`、`run_result.go:76`）。
-3. 当前 Run 执行链只有 News 与 Quant Stage：`contextassembly.AssembleResearchContext`、`CreateContext`、`CreateClaim` 在全仓生产代码中无调用者；News Stage 产出 Evidence，Quant Stage 产出 Results，但没有生成 Research Context/Claims。
-4. Research 生产链已具备：`research/bootstrap.Service`（CreateContext/CreateClaim/GetContext/GetEvidence）和 `EvidenceContextAuthorizer`；`GetContext` 校验可信 CallerRef、PurposeCode 与 Evidence 授权。
-5. LLM Provider 已由 Server 构造并存入 `researchflowComposition.llmProvider`，但 `toolpolicy/llm_adapter.go` 只做 ToolCall→Intent 转换，未调用 `Provider.Generate`。
-6. SRV-CTR-001 第 3 节把 GET Run 响应冻结在 1.0.0；`run-1.1.0.schema.json` 与 Golden 已存在但仅为内部 additive Schema，尚未进入 HTTP DTO。
+2. `resultvalidation.ComposeResult` 允许 `LLMResponse == nil`（`composer.go:116-122`），但 `RunResultFromComposed` 的 `persistableExplanation` 拒绝缺失（`run_result.go:218-221`），`run-result-1.0.0` Schema 的 `required` 含 `explanation`。**"LLM 可选"必须改契约，不是改调用。**
+3. `reportprojector` 已创建 Context/Claim，但 `NewProjector` 拒绝 `nil Model`、`ProjectRunResult` 无条件调用 `Generate`；且**无成功路径测试**（`projector_test.go` 8 个用例全部为 fail-closed）。
+4. `composer.validateAuthoritativeClaimRefs` 要求每条 Evidence 的 `ClaimRef` 非空并指回 Claim（`composer.go:289`）；而 News→Research 证据导入器写死 `ClaimRef: nil`（`internal/research/adapters/news/evidence.go:181`）。当前成功路径必然失败。
+5. `composer.validateResearchEvidence` 要求每条 Evidence 的 `available_at` 非空且不晚于其 `system_as_of`，明确无"非严格 PIT"模式（`composer.go:432-437`）；NEWS-CTR-001 规定现阶段 `available_at` 保持 NULL 且不得回填。真实新闻证据一条也进不了组合。
+6. Research Service 已具备 CreateContext/CreateClaim/GetContext/GetClaim 与授权器，但 Server 未注入；`research/bootstrap` 目前只向 Server 导出 Migration 与 Outbox。
+7. LLM Provider 已由 Server 装配进 `researchflowComposition`，全仓唯一 `Generate` 调用点在未装配的 Projector 内。
+8. 当前 5 类模板（News Search/Feed、Quant 四 Stage、Quant Research）均为单领域模板，**不存在 News+Quant 混合模板**；`quant.research` 不含 News Stage。
+9. `publicdto.Run` 无 `result_ref`，Run 聚合为 1.0.0；`/results` 是 Quant 领域结果读取，不是报告。
+10. 数据库防重复执行由行锁、租约+心跳、Fencing 令牌、唯一索引四层保证；并发数参数只做限流（`mysql_attempt_claim.go:328`），与防重复无关。
 
 ## 2. 设计决策
 
-**由唯一的报告 Projector 在终态主导 Context/Claims 的生产与读取，不新增 Stage。** 理由：Context/Claims 是报告投影所需的派生事实，不是独立的调度执行单元；新增 Stage 会引入新能力声明、模板、Output Registry 和输出关联，超出项目量级。Projector 在 Finalizer 的可信进程内边界运行，可使用 Server 注入的 Research Service 与 LLM Provider。
-
-职责边界：
-
-| 行为 | Owner | 说明 |
+| 编号 | 决策 | 说明 |
 |---|---|---|
-| 读取已授权 News Evidence | Researchflow Projector → News Facade | 复用 `researchflowComposition.readNewsEvidenceForRun` 的 Run↔Evidence 关联校验 |
-| 读取已授权 Quant Results | Researchflow Projector → Quant Facade | 复用 `quantResultsForRun`，不得绕过授权 |
-| 创建 Research Context/Claims | Research Service | Projector 以可信 CallerRef 调用 `CreateContext`/`CreateClaim`，`SystemAsOf` 取 Run 快照 |
-| 读取 Research Context/Claims | Research Service | 按 `ContextReadRequest{caller,purpose}` 与 `ClaimRef` 授权读取，校验 PIT 与 Evidence 关联 |
-| 生成 Explanation | LLM Provider | 只生成非权威文本；身份字段来自真实 ModelResponse；失败 fail-closed |
-| 组装与持久化 RunResult | Researchflow Finalizer | `ComposeResult` + `RunResultFromComposed` + Storage 原子写入 |
+| D1 | 两层结论 | 新闻结论只依据单条新闻；报告结论依据全部数据（新闻结论 + Quant + 风险 + 降级原因） |
+| D2 | 结论归 Research | 两层结论的生成规则与落库均归 Research；Researchflow 只收集输入、调用、组装、持久化报告 |
+| D3 | LLM 可选 | 新闻结论与报告结论均为规则生成，不依赖 LLM；`explanation` 为可选附加文字，未配置或失败不阻断报告 |
+| D4 | 结论→证据单向权威 | 新闻结论的 `supporting_evidence_refs` 是唯一权威关联；`Evidence.claim_ref` 降为可选缓存，不再作为完整性要求 |
+| D5 | 降级报告 | 新闻时间不可证、Quant 部分降级、新闻条数少 → 允许出报告并标注；无风险结论 → 不出报告 |
+| D6 | 同 Run 并行 | 报告型模板 = News Feed + 4 个 Quant Stage，无依赖并行；新闻抓取单独放宽超时 |
+| D7 | 报告格式 1.1.0 | `conclusion` 必填、`explanation` 可选、`risk_decision` 保持必填；1.0.0 字节不动 |
+| D8 | 可执行性 | 仅"全部步骤严格通过 + 风险结论为 pass"标 `actionable`；其余 `research_only` |
+| D9 | 并发与超时 | 全局 Worker 数与单 Run 并行度拆成两个配置；新闻 Stage 超时 10–15 分钟；Run 总时限 60–90 分钟 |
+| D10 | 不越界 | LLM 文本不得进入 conclusion/claim/risk；不得伪造 `available_at`；不新增占位 Stage |
 
-## 3. 数据流
+### 2.1 两层结论的边界
 
-1. Finalizer 调用 Projector：`RunResultProjectionRequest{RunRef, SystemAsOf, TemplateRef, TemplateVersion}`。
-2. Projector 按 RunRef 通过 Quant/News Facade 读取可用 Quant Results 与 Evidence，均带 Run↔结果关联校验。
-3. Projector 构造 `CreateContextCommand`：`SystemAsOf = request.SystemAsOf`，SectionRefs 引用已授权 Evidence，IncludedSections 为实际纳入的段落；调用 Research Service `CreateContext` 形成不可变 Context 版本。
-4. Projector 构造 `CreateClaimCommand`：每条 Claim 的 `SystemAsOf` 同 Run，`SupportingEvidenceRefs` 必须来自第 2 步 Evidence；调用 Research Service `CreateClaim`。
-5. Projector 通过 `GetContext`（可信 CallerRef + Purpose）和 `GetClaim` 回读，确认版本/引用/PIT 一致。
-6. Projector 组装 `ComposedModelInput`（contextassembly 纯函数），调用 LLM Provider `Generate` 一次；超时/取消/失败不重试、不产报告。
-7. Projector 调用 `ComposeResult` + `RunResultFromComposed`，输出带 `schema_version=1.0.0`、`run_ref`、`system_as_of` 的 payload。
-8. Finalizer 用新 `run_result` ref 写 RunResult + Run.result_ref + Outbox，Run Version CAS 收尾；任一失败整体回滚。
-9. 授权读取：`GetRunResultService` 先做 Run 资源级授权，再按 Run.result_ref 读取完整报告。
+- **新闻结论**（落 Claim 表，可审计）：输入只有该条证据的新闻字段（来源、时间、标的、类型、质量、限制）。内容为可核实的事实陈述，不含涨跌判断与预测。一条新闻对应一条结论（一对一）。
+- **报告结论**（作为 RunResult 字段，不落 Claim 表）：输入为新闻结论列表、Quant 结果摘要、风险结论、降级原因。输出为一段确定性文本 + 结构化的可执行性/降级原因。属"本次任务的汇总"，生命周期随报告。
+- 报告结论**引用新闻结论**，新闻结论**引用证据**；链路为 `报告结论 → 新闻结论 → 证据`，逐层可反查。
+
+### 2.2 关联方式
+
+关联不依赖数据库外键或关联列：两张表的业务字段都序列化在 `payload` JSON 中。
+
+- 权威方向：新闻结论的 `supporting_evidence_refs` 列出证据 ID；校验时要求每条引用存在、属于本 Run、时点一致。
+- `Evidence.claim_ref` 保留为可选反向缓存，可为空；不再要求"每条证据必须有 claim_ref"。
+- "某条证据被哪些结论引用"通过查询结论侧引用集合得到，不在证据上回填。
+
+## 3. 数据流（终态）
+
+1. Run 进入终态，Finalizer 读取模板 `output_kind`；`summary-only` 直接跳过，`complete-report` 必须已装配 Projector。
+2. Projector 读取本 Run 关联的 Quant 结果、风险结论、已授权证据（含时间缺失标记）。
+3. 对每条证据调用 Research `BuildNewsConclusion`，生成并落库新闻结论，返回 Claim 引用。
+4. 汇总新闻结论、Quant 摘要、风险结论、降级原因，调用 Research `BuildReportConclusion` 得到报告结论文本与可执行性。
+5. 若配置 LLM：调用 `Generate` 一次生成解释；失败/超时/未配置 → 记为 `absent`，不阻断。
+6. `ComposeResult` 组装事实、证据、结论、可选解释、风险与 Limitations。
+7. `RunResultFromComposed` 校验：conclusion 非空且为规则产物、引用闭合、风险结论存在、`system_as_of` 与 Run 一致。
+8. Finalizer 生成 `run_result` ref，原子写入 RunResult + `Run.result_ref` + Outbox，Run Version CAS 收尾。
+9. `GetRunResultService` 先做 Run 资源级授权，再按 `result_ref` 读取完整报告。
+10. 前端读取报告；`/results` 领域结果读取保留为降级视图。
 
 ## 4. Fail-closed 条件
 
-- 无 News Evidence、无 Claims、无可用 Quant Result、Risk Envelope 不可投影、LLM 响应身份不完整 → 不产报告。
-- 任一 Research/Quant/News Facade 返回不可用或授权拒绝 → 不产报告，Run 仍按 ResultSummary 正常终结，不伪造 result_ref。
-- `SystemAsOf` 与 Run 快照不一致、Context/Claim/Evidence 的 `SystemAsOf` 不一致 → 拒绝投影。
-- LLM Generate 失败/超时/取消 → 不产报告；重试不得重复调用或重复计费。
-- 模板不允许报告输出（summary-only）→ 不调用 Projector、不产 result_ref。
+- 无任何证据、无 Quant 结果、无风险结论 → 不出报告（Run 仍按 ResultSummary 终结）。
+- 结论引用了不存在、跨 Run、时点不一致的证据 → 拒绝。
+- 结论文本或风险字段被 LLM 输出污染 → 拒绝。
+- `conclusion` 为空、非规则产物、或 `system_as_of` 与 Run 不一致 → 拒绝。
+- **允许并标注**：`available_at` 缺失（降级）、部分 Quant 降级、新闻条数低于预期、LLM 未配置或失败。
+- 降级报告不得标 `actionable`，必须携带降级原因码。
 
-## 5. 分阶段实施
+## 5. 实施阶段
 
-1. **P1-a 门禁与 DTO**：WorkflowTemplate 增加输出类型字段，complete-report 必须有 Projector；Run DTO 1.1.0 投影 result_ref，先补失败测试。
-2. **P1-b Projector 与注入**：实现唯一 Projector（Context/Claims 生产 + LLM + Compose），接 Research Service、Quant Results、News Evidence；Runtime 注入替代 nil。
-3. **P1-c 读回与验收**：GetRunResult 授权读回测试、针对性测试与 CI；真实 L3 Run 需要 MariaDB/Redis 与 LLM 凭据，无环境写 `NOT_RUN`。
+| 编号 | 工作 | 依赖 | 退出条件 |
+|---|---|---|---|
+| P1-01 | 契约：新增 DEC（两层结论、LLM 可选、结论→证据单向、降级边界）；`run-result` 升 1.1.0，`conclusion` 必填、`explanation` 可选；Schema/Golden 重签；PLAT-002 登记 | — | DEC accepted；Schema/Golden 通过；1.0.0 字节不变 |
+| P1-02 | Research：新增 `BuildNewsConclusion`（单条证据→结论，落 Claim）与 `BuildReportConclusion`（全量→文本+可执行性，纯规则）；可信 CallerRef/Purpose | P1-01 | 单测覆盖：正常、时间缺失、证据不足、引用不存在 |
+| P1-03 | 关联改造：Composer 改为结论→证据单向校验；`Evidence.ClaimRef` 可选；删除"每条证据必须 claim_ref"；同步变异测试 | P1-01 | 断链/跨 Run/时点漂移必须失败 |
+| P1-04 | Projector 改造：Model 可空、无 LLM 跳过解释、调用 Research 两个接口、降级标注；**补成功路径测试** | P1-02,P1-03 | 有 LLM / 无 LLM / 降级三条路径通过；LLM 污染被拒 |
+| P1-05 | 报告型模板：News Feed + 4 Quant 同 Run、无依赖并行；新闻 Stage 超时放宽 | P1-04 | 模板发布成功；模板形状测试 |
+| P1-06 | 模板 `output_kind` 门禁：complete-report 必须绑定 Projector，summary-only 不得产 `result_ref` | P1-05 | 启动期 fail-closed 测试 |
+| P1-07 | Server 装配：注入 Research Service、构造 Projector 替换 `nil`、拆分全局 Worker 与单 Run 并行度配置 | P1-06 | 组合根测试；启动不 panic |
+| P1-08 | HTTP：Run DTO 升 1.1.0 暴露 `result_ref`；注册 `GET /runs/{ref}/result` 走 `GetRunResultService` | P1-07 | 契约测试 + 未授权拒绝 |
+| P1-09 | WebUI：完整报告视图（结论/证据/量化/风险/降级原因）；`/results` 保留 fallback | P1-08 | 前端测试 + 手工路径 |
+| P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
+| P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
 ## 6. 明确不做
 
-- 不新增通用 Stage 类型或模板 CRUD。
-- 不把 Evidence 内容、Quant 原始 payload 或 RiskDecision 原始结构复制到 RunResult。
-- 不伪造 `available_at`、不把 degraded/not_comparable 升级为 available。
-- 不改冻结 Schema/Golden；Run 1.1.0 仅在 additive 范围内投影可选 result_ref。
+- 新闻内容摘要（口径 B）本轮不做；仅在新闻结论中保留"内容层级/质量"字段。
+- 一条新闻对多条结论、跨 Run 证据复用。
+- 通用模板 CRUD、Run 级硬风险门禁。
+- 用 LLM 生成或改写 conclusion、claim、risk。
+- 回填历史 `available_at` 或修改 1.0.0 的 Schema/Golden 字节。
+
+## 7. 待确认项（实施前必须落定）
+
+1. **LLM 失败是否阻断报告**：本设计按 D3 取"不阻断"，并在报告中记录 `explanation_status=absent|failed`；若要求"有 LLM 时失败即不出报告"，需要改回 fail-closed。
+2. **`risk_decision` 是否允许降级**：本设计取"无风险结论不出报告"；若允许"风险未知仍出报告"，需放宽 Schema 与可执行性规则。

@@ -15,6 +15,8 @@
 - 不再单列"全符号消费者矩阵、仓库外消费者补证、Platform 包级矩阵、A-05 总矩阵、故障注入矩阵、Data 大文件拆分"为任务；现有 import/AST 门禁负责防回归，发现真实缺陷时定点处理。
 - Worker/Storage 已有针对性测试覆盖多 Worker 竞争、过期租约回收、Cancel/Deadline 竞争、Finalizer CAS 及上述两类事务回滚；不补做穷举式故障注入矩阵。
 - 尚未闭环的生产链：完整报告 Projector 仍在 Runtime 构造时传入 nil；Run 中 Research Context 授权读取/PIT 对齐未接线；LLM Provider 已装配但无真实 Generate 调用；通知真实投递、目标部署和 WebUI E2E 未验收。
+- 2026-12-05 项目负责人确认完整报告口径改为 v2（见 [09 v2](../../researchflow/09-完整报告Projector接线设计.md)）：LLM 可选、两层结论归 Research、结论→证据单向关联、允许降级报告、News+Quant 同 Run 并行。据此，原 P1 的 ①～④ 需按 09 v2 的 P1-01～P1-11 重新执行；已合入的 `82c8148` Projector 骨架保留 fail-closed 测试，但其"LLM 必选""Claim 终态单层生成"与 v2 冲突，需在 P1-04 修正。
+- 复核 `82c8148` 发现两处实质问题：①`NewProjector` 拒绝 nil Model 且无条件调用 Generate，与"LLM 可选"相反；②Projector 创建的 Claim 只写 `supporting_evidence_refs`，而 Composer 要求 `Evidence.claim_ref` 非空，News 导入器写死 nil，成功路径必然 fail-closed 且无 happy-path 测试。
 - 自动化通过不等于生产闭环完成；真实 Provider/Gateway/渠道/部署证据按精确 SHA 和真实环境单独记录，无凭据写 `NOT_RUN`。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
@@ -70,7 +72,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| P1 完整报告最小闭环 | ① 模板输出类型门禁：complete-report 必须绑定 Projector，summary-only 不得产出 `result_ref`；② Server Run HTTP DTO 升至 1.1.0 暴露 `result_ref`，授权读取复用已有 `GetRunResult`/Storage；③ Researchflow 实现唯一一个报告 Projector，装配真实 Context/Evidence/Claims/Quant Results，调用已装配 Provider 生成一次非权威 Explanation 并持久化调用身份，失败 fail-closed 且重试不重复计费；④ Research Context 生产接线：Server 注入 Research Service，按可信 CallerRef/Purpose 创建并授权读取，`SystemAsOf` 绑定 Run | 一条真实 MariaDB/Redis 集成 Run 产出完整 RunResult 并授权读回；当前 SHA 的 required-checks 通过 | NEXT（当前主线） |
+| P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` 1.1.0（`conclusion` 必填、`explanation` 可选）+ DEC/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01 契约决策待落库） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
 | P4 收尾 | 只保留 AST/import 门禁做回归；按需同步文档，不新增审计编号 | 无新增治理任务 | PENDING |

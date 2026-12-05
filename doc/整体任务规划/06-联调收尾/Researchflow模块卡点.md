@@ -15,7 +15,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
-| P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 定义 Template 输出类型；complete-report 必须绑定 Projector 并在注册/启动时校验 |
+| P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 按 [09 v2](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：契约 1.1.0、结论归 Research、结论→证据单向、LLM 可选、降级报告、News+Quant 同 Run、Projector 装配与读回 |
+| P1 | 已合入的 Projector 骨架与 v2 口径冲突 | Researchflow | 去掉 LLM 硬依赖；改为调用 Research 两层结论接口；补成功路径测试；不得只靠 fail-closed 测试声明"本体已实现" |
 | P1 | Research Context 的可信授权和 PIT 消费未闭环 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致 |
 | P1 | Worker 状态迁移、Storage CAS、Attempt fencing 和终态提交仍需持续审查 | Researchflow / Platform | 对关键竞争路径执行 MariaDB 并发/恢复测试，不修改已验证原子边界 |
 | P2 | 真实 LLM 生产消费者尚未形成 | LLM / Researchflow / Server | 真实 Provider、Gateway 版本/能力证据和 Run Stage 调用链通过 |
