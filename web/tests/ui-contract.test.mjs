@@ -1968,7 +1968,7 @@ test("mobile navigation drawer moves focus inside and traps Tab navigation", () 
 });
 test("移动侧栏打开连接设置时关闭抽屉并进入设置中心", () => {
   assert.match(html, /class="nav-link(?: [^"]*)?"[^>]*data-view="settings"/);
-  assert.match(app, /if \(nextView === "settings" && previousView !== nextView\) openSettings\(\)/);
+  assert.match(app, /if \(nextView === "settings" && previousView !== nextView\) \{\s*openSettings\(\);/);
   assert.match(app, /setView\(button\.dataset\.view\);\s*\/\/ 移动端选择页面入口后关闭导航抽屉。\s*setMobileNavigationOpen\(false, \{ restoreFocus: true \}\);/);
   assert.doesNotMatch(app, /settings-dialog/);
 });
@@ -2332,8 +2332,11 @@ test("设置中心导航、区块和本地配置交互保持一致", () => {
   assert.match(app, /resetPreferences\(\)/, "恢复本地偏好必须调用统一的本地偏好存储模块");
   assert.match(app, /bindNotificationPreferences\(/, "通知本地偏好必须通过独立模块绑定");
   assert.match(html, /保存本地偏好/);
-  assert.match(html, /保存渠道（待接入）/);
-  assert.match(html, /发送测试（待接入）/);
+  // 通知渠道/订阅管理已接入后端真实 API；不再保留"待接入"占位按钮。
+  assert.match(html, /id="admin-channel-query"/);
+  assert.match(html, /id="admin-subscription-create"/);
+  assert.doesNotMatch(html, /保存渠道（待接入）/);
+  assert.doesNotMatch(html, /发送测试（待接入）/);
 });
 
 test("告警草稿与通知偏好跨标签页同步，并在编辑冲突时阻止旧数据覆盖", () => {

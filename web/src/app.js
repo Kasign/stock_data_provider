@@ -61,6 +61,7 @@ import { bindResearchNotes, RESEARCH_NOTES_KEY } from "./research-notes.js";
 import { bindResearchReports, RESEARCH_REPORTS_KEY } from "./research-reports.js";
 import { bindResearchThesis } from "./research-thesis-view.js";
 import { bindNotificationPreferences } from "./notification-preferences.js";
+import { bindAdminConfig } from "./admin-config-bindings.js";
 import { runHealthCheck } from "./health-check.js";
 import { bindMarketActivity } from "./market-activity.js";
 import { bindExistingApiTools } from "./existing-api-tools.js";
@@ -221,6 +222,7 @@ const researchThesis = bindResearchThesis({ root: document.querySelector("#resea
 const researchNotes = bindResearchNotes({ root: document.querySelector("#research-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "", taskId: state.taskId, runId: state.runId }) });
 const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research", { sub: "notes" }); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("research", { sub: "run" }); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, baseRef: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("research", { sub: "run" }); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
 const notificationPreferences = bindNotificationPreferences({ root: document.querySelector("#settings-notification-section") });
+const adminConfig = bindAdminConfig({ document, settings: () => state.settings });
 bindExistingApiTools(() => state.settings);
 const marketActivity = bindMarketActivity(
   () => state.settings,
@@ -1046,7 +1048,11 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
   state.sub = resolveSub({ kind: "tab", tab: nextView, sub: requestedSub });
   syncWatchlistGroupControls();
   syncRefreshButtonContext($("#refresh-button"), state.view);
-  if (nextView === "settings" && previousView !== nextView) openSettings();
+  if (nextView === "settings" && previousView !== nextView) {
+    openSettings();
+    // 授权策略与通知配置是服务端资源；进入设置页时按当前 Owner Session 读取真实状态。
+    if (state.ownerSessionAuthenticated) void adminConfig.refreshPolicies();
+  }
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();

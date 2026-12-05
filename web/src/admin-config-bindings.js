@@ -1,0 +1,185 @@
+// 设置页管理配置绑定：把后端已注册的通知渠道/订阅与授权策略查询接入 UI。
+// 只渲染服务端真实返回的数据；查询失败显示错误，不回退到模拟数据。
+import {
+  getNotificationChannel,
+  createNotificationSubscription,
+  getNotificationSubscription,
+  getQuantResultAccessPolicy,
+  publishQuantResultAccessPolicy,
+  revokeQuantResultAccessPolicy,
+  getDailyBarsAccessPolicy,
+  getSecurityStatusFactsAccessPolicy,
+  getOrderBookFactsAccessPolicy
+} from "./api.js";
+import {
+  NOTIFICATION_EVENT_TYPES,
+  projectNotificationChannel,
+  projectNotificationSubscription,
+  projectQuantPolicy,
+  projectDataPolicy
+} from "./admin-config-view.js";
+
+function text(doc, selector, value) {
+  const node = doc.querySelector(selector);
+  if (node) node.textContent = String(value ?? "");
+}
+
+function status(doc, selector, message, ok) {
+  const node = doc.querySelector(selector);
+  if (!node) return;
+  node.textContent = String(message ?? "");
+  node.dataset.adminStatus = ok ? "ok" : "error";
+}
+
+function displayList(values) {
+  return Array.isArray(values) && values.length ? values.join("、") : "—";
+}
+
+function renderChannel(doc, view) {
+  text(doc, "#admin-channel-summary",
+    `${view.channelRef} · ${view.channelKind} · ${view.enabled ? "已启用" : "已停用"}`);
+  text(doc, "#admin-channel-secret", view.secretRef);
+  text(doc, "#admin-channel-digest", view.digest);
+  text(doc, "#admin-channel-idempotency", view.idempotency);
+  text(doc, "#admin-channel-note",
+    view.hasSecretValue ? "服务端返回了凭据明文（不应发生）" : "凭据只保留引用，明文不回显");
+}
+
+function renderSubscription(doc, view) {
+  text(doc, "#admin-subscription-summary",
+    `${view.subscriptionId} · v${view.version} · ${view.status}`);
+  text(doc, "#admin-subscription-event", view.eventType);
+  text(doc, "#admin-subscription-channel", view.channelRef);
+  text(doc, "#admin-subscription-template", view.templateId);
+  text(doc, "#admin-subscription-effective", view.effectiveAt);
+  text(doc, "#admin-subscription-filters", view.hasFilters ? "存在过滤器（本页不解析）" : "无过滤器");
+}
+
+function renderPolicy(doc, selector, view) {
+  text(doc, selector,
+    `${view.policyRef || "—"} · ${view.policyVersion || "—"} · ${view.status} · ` +
+    `主体 ${displayList(view.allowedSubjects)} · 目的 ${displayList(view.allowedPurposes)} · ` +
+    `范围 ${displayList(view.requiredScopes)} · 生效 ${view.effectiveAt} · 到期 ${view.expiresAt}`);
+}
+
+function fieldValue(doc, selector) {
+  return String(doc.querySelector(selector)?.value ?? "").trim();
+}
+
+/** 绑定设置页管理配置查询。settings 与 api.js 使用同一份 Root Server 设置。 */
+export function bindAdminConfig({ document: doc = globalThis.document, settings = {} } = {}) {
+  if (!doc?.querySelector) return { refreshPolicies: async () => {} };
+  // 乐观锁版本只来自最近一次真实 GET 响应；读取失败时保持 null，禁止写操作。
+  let quantVersion = null;
+
+  doc.querySelector("#admin-channel-query")?.addEventListener("click", async () => {
+    const channelRef = fieldValue(doc, "#admin-channel-ref");
+    if (!channelRef) return status(doc, "#admin-channel-status", "请输入渠道引用。", false);
+    status(doc, "#admin-channel-status", "正在查询…", false);
+    try {
+      const response = await getNotificationChannel(getSettings(), channelRef);
+      renderChannel(doc, projectNotificationChannel(response));
+      status(doc, "#admin-channel-status", "已读取服务端配置。", true);
+    } catch (error) {
+      status(doc, "#admin-channel-status", "查询失败：" + (error?.message || "未知错误"), false);
+    }
+  });
+
+  doc.querySelector("#admin-subscription-query")?.addEventListener("click", async () => {
+    const subscriptionId = fieldValue(doc, "#admin-subscription-id");
+    if (!subscriptionId) return status(doc, "#admin-subscription-status", "请输入订阅 ID。", false);
+    status(doc, "#admin-subscription-status", "正在查询…", false);
+    try {
+      const response = await getNotificationSubscription(getSettings(), subscriptionId);
+      renderSubscription(doc, projectNotificationSubscription(response));
+      status(doc, "#admin-subscription-status", "已读取服务端订阅。", true);
+    } catch (error) {
+      status(doc, "#admin-subscription-status", "查询失败：" + (error?.message || "未知错误"), false);
+    }
+  });
+
+  doc.querySelector("#admin-subscription-create")?.addEventListener("click", async () => {
+    const eventType = fieldValue(doc, "#admin-subscription-event-type");
+    const channelRef = fieldValue(doc, "#admin-subscription-channel-ref");
+    const templateId = fieldValue(doc, "#admin-subscription-template-id");
+    if (!NOTIFICATION_EVENT_TYPES.includes(eventType)) {
+      return status(doc, "#admin-subscription-create-status", "事件类型不在内置白名单。", false);
+    }
+    if (!channelRef || !templateId) {
+      return status(doc, "#admin-subscription-create-status", "请填写渠道引用与模板 ID。", false);
+    }
+    status(doc, "#admin-subscription-create-status", "正在创建…", false);
+    try {
+      const response = await createNotificationSubscription(getSettings(), {
+        schema_version: "1.0.0",
+        expected_current_version: 0,
+        status: "active",
+        event_type: eventType,
+        channel_ref: channelRef,
+        template_id: templateId
+      });
+      const view = projectNotificationSubscription(response);
+      renderSubscription(doc, view);
+      text(doc, "#admin-subscription-id", view.subscriptionId);
+      status(doc, "#admin-subscription-create-status", "已创建订阅 v" + view.version + "。", true);
+    } catch (error) {
+      status(doc, "#admin-subscription-create-status", "创建失败：" + (error?.message || "未知错误"), false);
+    }
+  });
+
+  function getSettings() {
+    try {
+      return typeof settings === "function" ? settings() : settings;
+    } catch {
+      return {};
+    }
+  }
+
+  async function refreshPolicies() {
+    const loaders = [
+      ["#admin-policy-daily", getDailyBarsAccessPolicy],
+      ["#admin-policy-security", getSecurityStatusFactsAccessPolicy],
+      ["#admin-policy-orderbook", getOrderBookFactsAccessPolicy]
+    ];
+    for (const [selector, load] of loaders) {
+      try {
+        const response = await load(getSettings());
+        renderPolicy(doc, selector, projectDataPolicy(response));
+      } catch (error) {
+        text(doc, selector, "读取失败：" + (error?.message || "未知错误"));
+      }
+    }
+    try {
+      const response = await getQuantResultAccessPolicy(getSettings());
+      const view = projectQuantPolicy(response);
+      quantVersion = view.version;
+      text(doc, "#admin-policy-quant",
+        `v${view.version} · ${view.enabled ? "已开启授权读取" : "已撤销授权读取"} · 快照 ${view.snapshotRef}`);
+    } catch (error) {
+      quantVersion = null;
+      text(doc, "#admin-policy-quant", "读取失败：" + (error?.message || "未知错误"));
+    }
+  }
+
+  async function changeQuantPolicy(action) {
+    if (quantVersion === null) {
+      return status(doc, "#admin-policy-quant-status", "请先成功读取当前策略版本后再操作。", false);
+    }
+    const expectedVersion = quantVersion;
+    status(doc, "#admin-policy-quant-status", "正在提交…", false);
+    try {
+      const write = action === "publish" ? publishQuantResultAccessPolicy : revokeQuantResultAccessPolicy;
+      await write(getSettings(), { expected_version: expectedVersion });
+      await refreshPolicies();
+      status(doc, "#admin-policy-quant-status",
+        (action === "publish" ? "已发布" : "已撤销") + "授权读取，策略已刷新。", true);
+    } catch (error) {
+      status(doc, "#admin-policy-quant-status", "操作失败：" + (error?.message || "未知错误"), false);
+    }
+  }
+
+  doc.querySelector("#admin-policy-refresh")?.addEventListener("click", () => { void refreshPolicies(); });
+  doc.querySelector("#admin-policy-quant-publish")?.addEventListener("click", () => { void changeQuantPolicy("publish"); });
+  doc.querySelector("#admin-policy-quant-revoke")?.addEventListener("click", () => { void changeQuantPolicy("revoke"); });
+  return { refreshPolicies };
+}

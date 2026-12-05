@@ -621,3 +621,128 @@ export function getQuantResearchResultsView(settings, runRef, signalOrOptions, o
   return getResearchflowRunResults(settings, runRef, signalOrOptions, options)
     .then((response) => projectResultsView(response));
 }
+
+// ---- 服务端已注册的管理 API（Owner Session）----
+// 这些路由后端已存在但前端此前未消费。写请求必须带 CSRF；身份只来自 HttpOnly Cookie，
+// 不发送 Authorization / API Key。路径参数做严格白名单校验，避免越权或路径注入。
+
+function adminPathSegment(value, fieldName) {
+  const text = String(value ?? "").trim();
+  if (!text || text !== String(value) || text.length > 255 ||
+      !/^[A-Za-z0-9._:-]+$/.test(text) || text.includes("..")) {
+    throw new Error(`${fieldName} 无效。`);
+  }
+  return text;
+}
+
+function adminWriteBody(body, fieldName) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error(`${fieldName} 必须是对象。`);
+  }
+  return body;
+}
+
+export function getNotificationChannel(settings, channelRef, signal) {
+  let ref;
+  try { ref = adminPathSegment(channelRef, "channel_ref"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/channels/" + encodeURIComponent(ref), { signal });
+}
+
+export function publishNotificationChannelVersion(settings, channelRef, body, signal) {
+  let ref, payload;
+  try {
+    ref = adminPathSegment(channelRef, "channel_ref");
+    payload = adminWriteBody(body, "通知渠道配置请求");
+  } catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/channels/" + encodeURIComponent(ref) + "/versions", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+export function getNotificationSubscription(settings, subscriptionId, signal) {
+  let id;
+  try { id = adminPathSegment(subscriptionId, "subscription_id"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions/" + encodeURIComponent(id), { signal });
+}
+
+export function createNotificationSubscription(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "通知订阅请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+export function appendNotificationSubscriptionVersion(settings, subscriptionId, body, signal) {
+  let id, payload;
+  try {
+    id = adminPathSegment(subscriptionId, "subscription_id");
+    payload = adminWriteBody(body, "通知订阅版本请求");
+  } catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions/" + encodeURIComponent(id) + "/versions", {
+    method: "PUT", body: payload, signal, csrf: true
+  });
+}
+
+export function getQuantResultAccessPolicy(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", { signal });
+}
+
+export function publishQuantResultAccessPolicy(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "Quant 策略发布请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", {
+    method: "PUT", body: payload, signal, csrf: true
+  });
+}
+
+export function revokeQuantResultAccessPolicy(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "Quant 策略撤销请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy/revoke", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+const DATA_POLICY_PATHS = Object.freeze({
+  "daily-bars-access-policy": "/api/v1/owner/data/daily-bars-access-policy",
+  "security-status-facts-access-policy": "/api/v1/owner/data/security-status-facts-access-policy",
+  "order-book-facts-access-policy": "/api/v1/owner/data/order-book-facts-access-policy"
+});
+
+function dataPolicyPath(policyRef) {
+  const path = DATA_POLICY_PATHS[String(policyRef ?? "")];
+  if (!path) throw new Error("数据类策略引用无效。");
+  return path;
+}
+
+export function getDailyBarsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["daily-bars-access-policy"], { signal });
+}
+
+export function getSecurityStatusFactsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["security-status-facts-access-policy"], { signal });
+}
+
+export function getOrderBookFactsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["order-book-facts-access-policy"], { signal });
+}
+
+export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
+  let base, payload;
+  try {
+    base = dataPolicyPath(policyRef);
+    payload = adminWriteBody(body, "数据类策略发布请求");
+  } catch (error) { return Promise.reject(error); }
+  // 后端 dataPolicyPublishRequest 要求 schema_version=1.0.0；统一在此补齐，
+  // 不让调用方遗漏必填字段导致无意义的 400。
+  const requestBody = { schema_version: "1.0.0", ...payload };
+  return ownerRequest(settings, base + "/versions", {
+    method: "POST", body: requestBody, signal, csrf: true
+  });
+}

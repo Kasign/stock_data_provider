@@ -1522,6 +1522,20 @@
                     <label class="field"><span>Provider 凭据管理</span><input disabled placeholder="密钥托管与脱敏 API 待接入" /><small>凭据不能写入浏览器 localStorage 或前端导出文件。</small></label>
                   </div>
                   <div class="settings-boundary-note">当前只读接口返回 Provider 注册信息与能力声明，不提供启停、排序、密钥修改或真实探测操作。</div>
+                  <div class="settings-divider"></div>
+                  <div class="settings-group-heading"><div><strong>授权策略读取</strong><p>按数据类读取当前发布的授权策略；不同数据类独立发布，不互相复用。写操作仅在成功读取当前版本后可用，采用乐观锁避免覆盖并发修改。</p></div><button class="button button-secondary" id="admin-policy-refresh" type="button">读取授权策略</button></div>
+                  <div id="admin-policy-result" class="settings-config-list">
+                    <p><span class="settings-status-label">日线数据</span><span id="admin-policy-daily" class="settings-inline-status">尚未读取。</span></p>
+                    <p><span class="settings-status-label">交易状态事实</span><span id="admin-policy-security" class="settings-inline-status">尚未读取。</span></p>
+                    <p><span class="settings-status-label">盘口事实</span><span id="admin-policy-orderbook" class="settings-inline-status">尚未读取。</span></p>
+                    <p><span class="settings-status-label">Quant 结果读取</span><span id="admin-policy-quant" class="settings-inline-status">尚未读取。</span></p>
+                  </div>
+                  <div class="research-note-actions">
+                    <button class="button button-secondary" id="admin-policy-quant-publish" type="button">发布 Quant 结果授权读取</button>
+                    <button class="button button-secondary" id="admin-policy-quant-revoke" type="button">撤销 Quant 结果授权读取</button>
+                    <span id="admin-policy-quant-status" class="settings-inline-status">请先读取当前策略。</span>
+                  </div>
+                  <p class="settings-boundary-note">发布/撤销会真实改变服务端 Quant 结果读取授权；操作以读取到的当前版本为乐观锁，若期间有并发变更，服务端会返回冲突，需重新读取后再试。数据类策略涉及主体、目的与 scope 的完整语义，本页仍只提供只读查看。</p>
                 </div>
               </section>
 
@@ -1552,26 +1566,45 @@
               </section>
 
               <section class="settings-section" role="tabpanel" id="settings-notification-section" aria-labelledby="settings-notification-title" data-settings-panel hidden>
-                <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>服务端尚未提供通知渠道管理、订阅配置和发送测试接口；当前仅可保存浏览器本地偏好。</p></div><span class="availability-pill is-unavailable">服务端配置待接入</span></div>
+                <div class="settings-section-heading"><div><h2 id="settings-notification-title">通知渠道</h2><p>按渠道引用或订阅 ID 读取服务端真实配置；凭据只保存引用，明文不回显。单渠道发送测试与投递记录暂无服务端接口。</p></div><span class="availability-pill is-readonly">服务端配置只读 · 订阅可创建</span></div>
                 <div class="panel settings-config-panel">
-                  <div class="settings-group-heading"><div><strong>渠道连接</strong><p>服务端渠道 CRUD 与凭据加密托管尚未实现；当前表单只展示接入契约，不会保存或发送。</p></div><span class="availability-pill is-unavailable">不可用 · API 待接入</span></div>
+                  <div class="settings-group-heading"><div><strong>渠道配置查询</strong><p>服务端按 channel_ref 返回当前最高版本的配置快照与 Digest。</p></div></div>
                   <div class="settings-field-grid">
-                    <label class="field"><span>通知渠道类型</span><select disabled><option>邮件 / Telegram / Webhook</option></select></label>
-                    <label class="field"><span>渠道名称</span><input disabled placeholder="例如：个人通知" /></label>
-                    <label class="field"><span>接收地址 / Chat ID</span><input disabled placeholder="邮箱、Chat ID 或接收端标识" /></label>
-                    <label class="field"><span>Webhook 地址</span><input disabled placeholder="由服务端白名单与 SSRF 防护校验" /></label>
-                    <label class="field"><span>渠道凭据</span><input type="password" disabled placeholder="服务端加密保存，不回显原文" /></label>
-                    <label class="field"><span>渠道启用状态</span><select disabled><option>启用 / 停用</option></select></label>
+                    <label class="field"><span>渠道引用</span><input id="admin-channel-ref" placeholder="例如：wecom-primary" /></label>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-channel-query" type="button">查询渠道</button><span id="admin-channel-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
+                  </div>
+                  <div id="admin-channel-result">
+                  <p id="admin-channel-summary" class="settings-inline-info">尚未查询。</p>
+                  <div class="settings-field-grid">
+                    <div><span class="settings-status-label">凭据引用</span><p id="admin-channel-secret" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">配置 Digest</span><p id="admin-channel-digest" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">幂等能力</span><p id="admin-channel-idempotency" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">凭据边界</span><p id="admin-channel-note" class="settings-inline-status">—</p></div>
+                  </div>
                   </div>
                   <div class="settings-divider"></div>
-                  <div class="settings-group-heading"><div><strong>通知订阅与投递</strong><p>通知偏好与告警规则分开管理；投递失败应保留可追踪记录。</p></div></div>
+                  <div class="settings-group-heading"><div><strong>订阅查询与创建</strong><p>当前无订阅列表接口，按 ID 查询；创建仅允许文档登记的内置事件类型。</p></div></div>
                   <div class="settings-field-grid">
-                    <label class="field"><span>订阅事件</span><input disabled placeholder="任务完成、任务失败、风险阻断、系统异常" /></label>
-                    <label class="field"><span>免打扰时段</span><input disabled placeholder="开始时间 — 结束时间" /></label>
-                    <label class="field"><span>失败重试次数</span><input type="number" disabled placeholder="由服务端投递策略定义" /></label>
-                    <label class="field"><span>单渠道速率限制</span><input type="number" disabled placeholder="条 / 分钟" /></label>
+                    <label class="field"><span>订阅 ID</span><input id="admin-subscription-id" placeholder="创建成功后自动回填" /></label>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-subscription-query" type="button">查询订阅</button><span id="admin-subscription-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
                   </div>
-                  <div class="research-note-actions"><button class="button button-secondary" type="button" disabled aria-disabled="true">保存渠道（待接入）</button><button class="button button-secondary" type="button" disabled aria-disabled="true">发送测试（待接入）</button><span class="availability-pill is-unavailable">不可用</span></div><p class="settings-boundary-note">通知收件箱、渠道配置、订阅关系、单渠道发送测试与投递记录是不同资源；当前均无对应服务端 API。不得将本地偏好保存结果解释为服务端订阅或发送成功。</p>
+                  <div class="settings-field-grid">
+                    <label class="field"><span>事件类型</span><input id="admin-subscription-event-type" placeholder="researchflow.run.terminal" /></label>
+                    <label class="field"><span>渠道引用</span><input id="admin-subscription-channel-ref" placeholder="wecom-primary" /></label>
+                    <label class="field"><span>模板 ID</span><input id="admin-subscription-template-id" placeholder="researchflow-run-terminal" /></label>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-subscription-create" type="button">创建订阅</button><span id="admin-subscription-create-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
+                  </div>
+                  <div id="admin-subscription-result">
+                  <p id="admin-subscription-summary" class="settings-inline-info">尚未查询。</p>
+                  <div class="settings-field-grid">
+                    <div><span class="settings-status-label">事件类型</span><p id="admin-subscription-event" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">渠道</span><p id="admin-subscription-channel" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">模板</span><p id="admin-subscription-template" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">生效时间</span><p id="admin-subscription-effective" class="settings-inline-status">—</p></div>
+                    <div><span class="settings-status-label">过滤器</span><p id="admin-subscription-filters" class="settings-inline-status">—</p></div>
+                  </div>
+                  </div>
+                  <p class="settings-boundary-note">通知收件箱、单渠道发送测试与投递记录暂无服务端 API；渠道配置与订阅关系来自服务端真实接口，不等同于本地偏好。不得把本地偏好保存结果解释为服务端订阅或发送成功。</p>
                   <section class="notification-preferences-draft" aria-labelledby="notification-preferences-title">
                     <div class="settings-group-heading"><div><strong id="notification-preferences-title">本地通知偏好草稿</strong><p>仅记录个人关注事件与免打扰时段，不代表服务端已订阅，也不会发送通知。</p></div><span class="availability-pill is-local">仅当前浏览器</span></div>
                     <form id="notification-preferences-form">
