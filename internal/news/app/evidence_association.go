@@ -68,16 +68,36 @@ func (verifier *runEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 	runRef string,
 	request GetEvidenceRequest,
 ) error {
-	if verifier == nil || verifier.runs == nil || verifier.outputs == nil || ctx == nil ||
-		!validEvidenceAssociationRef(runRef) || !validEvidenceAssociationRef(request.NewsID) {
+	if verifier == nil || ctx == nil || !validEvidenceAssociationRef(runRef) ||
+		!validEvidenceAssociationRef(request.NewsID) {
 		return ErrEvidenceAssociationUnavailable
 	}
-	if err := ctx.Err(); err != nil {
+	ids, err := verifier.ListEvidenceIdentities(ctx, runRef)
+	if err != nil {
 		return err
+	}
+	for _, id := range ids {
+		if id == request.NewsID {
+			return nil
+		}
+	}
+	return ErrEvidenceAssociationNotFound
+}
+
+// ListEvidenceIdentities returns exactly the News identities the Run's persisted
+// Stage outputs associate with it. It never widens the set: a Run with no
+// Evidence-bearing Stage output yields no identities.
+func (verifier *runEvidenceAssociationVerifier) ListEvidenceIdentities(ctx context.Context, runRef string) ([]string, error) {
+	if verifier == nil || verifier.runs == nil || verifier.outputs == nil || ctx == nil ||
+		!validEvidenceAssociationRef(runRef) {
+		return nil, ErrEvidenceAssociationUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	stages, err := verifier.runs.GetRunEvidenceStages(ctx, runRef)
 	if err != nil {
-		return fmt.Errorf("read Run Stage set for News Evidence association: %w", err)
+		return nil, fmt.Errorf("read Run Stage set for News Evidence association: %w", err)
 	}
 	observed := make(map[string]RunEvidenceStage, len(verifier.contracts))
 	for _, stage := range stages {
@@ -86,11 +106,12 @@ func (verifier *runEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 		}
 		if _, duplicate := observed[stage.Code]; duplicate ||
 			stage.RunRef != runRef || !validEvidenceAssociationRef(stage.Ref) {
-			return ErrEvidenceAssociationIntegrity
+			return nil, ErrEvidenceAssociationIntegrity
 		}
 		observed[stage.Code] = stage
 	}
-	matched := false
+	seen := map[string]struct{}{}
+	ids := make([]string, 0)
 	for _, contract := range verifier.ordered {
 		stage, exists := observed[contract.StageCode]
 		if !exists || (stage.Status != "succeeded" && stage.Status != "degraded") {
@@ -99,7 +120,7 @@ func (verifier *runEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 		if stage.OutputRef == nil || stage.QualitySummaryRef == nil ||
 			!validEvidenceAssociationRef(*stage.OutputRef) ||
 			!validEvidenceAssociationRef(*stage.QualitySummaryRef) {
-			return ErrEvidenceAssociationIntegrity
+			return nil, ErrEvidenceAssociationIntegrity
 		}
 		resource, readErr := verifier.outputs.ReadEvidenceOutput(ctx, runRef, EvidenceOutputExpectation{
 			StageCode: contract.StageCode, OutputType: contract.OutputType,
@@ -111,22 +132,21 @@ func (verifier *runEvidenceAssociationVerifier) VerifyEvidenceAssociation(
 			QualitySummaryValidator:   contract.QualitySummaryValidator,
 		})
 		if readErr != nil {
-			return fmt.Errorf("read %s Stage Output association: %w", contract.StageCode, readErr)
+			return nil, fmt.Errorf("read %s Stage Output association: %w", contract.StageCode, readErr)
 		}
-		ids, decodeErr := contract.ExtractEvidenceIDs(json.RawMessage(resource.Content))
+		stageIDs, decodeErr := contract.ExtractEvidenceIDs(json.RawMessage(resource.Content))
 		if decodeErr != nil {
-			return fmt.Errorf("decode validated %s Stage Output: %w", contract.StageCode, decodeErr)
+			return nil, fmt.Errorf("decode validated %s Stage Output: %w", contract.StageCode, decodeErr)
 		}
-		for _, id := range ids {
-			if id == request.NewsID {
-				matched = true
+		for _, id := range stageIDs {
+			if _, exists := seen[id]; exists {
+				continue
 			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
 		}
 	}
-	if !matched {
-		return ErrEvidenceAssociationNotFound
-	}
-	return nil
+	return ids, nil
 }
 
 func validEvidenceAssociationRef(value string) bool {

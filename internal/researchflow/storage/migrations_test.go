@@ -10,8 +10,11 @@ func TestMigrationsDefineCompleteResearchflowBaseline(t *testing.T) {
 		t.Fatalf("MigrationNamespace = %q", MigrationNamespace)
 	}
 	migrations := Migrations()
-	if len(migrations) != 2 || migrations[0].Version != 1 || migrations[1].Version != 2 {
-		t.Fatalf("migration versions = %v, want V1 baseline followed by V2 RunResult increment", migrations)
+	if len(migrations) != 3 || migrations[0].Version != 1 || migrations[1].Version != 2 || migrations[2].Version != 3 {
+		t.Fatalf("migration versions = %v, want V1 baseline, V2 RunResult, V3 Run Evidence ledger", migrations)
+	}
+	if err := migrations[2].Statements[0]; !strings.Contains(err, "CREATE TABLE researchflow_run_evidence (") {
+		t.Fatalf("V3 must create the Run Evidence ledger: %s", err)
 	}
 	statements := migrations[0].Statements
 	if len(statements) != 10 {
@@ -67,14 +70,16 @@ func TestMigrationsDefineCompleteResearchflowBaseline(t *testing.T) {
 
 func TestMigrationsReturnIndependentStatementSlices(t *testing.T) {
 	first, second := Migrations(), Migrations()
-	if len(first) != 2 || len(second) != 2 ||
+	if len(first) != 3 || len(second) != 3 ||
 		len(first[0].Statements) != len(second[0].Statements) ||
-		len(first[1].Statements) != len(second[1].Statements) {
+		len(first[1].Statements) != len(second[1].Statements) ||
+		len(first[2].Statements) != len(second[2].Statements) {
 		t.Fatal("migration shape changed between calls")
 	}
 	first[0].Statements[0] = "mutated"
 	first[1].Statements[0] = "mutated"
-	if second[0].Statements[0] == "mutated" || second[1].Statements[0] == "mutated" {
+	first[2].Statements[0] = "mutated"
+	if second[0].Statements[0] == "mutated" || second[1].Statements[0] == "mutated" || second[2].Statements[0] == "mutated" {
 		t.Fatal("migration statements must be independently allocated")
 	}
 }

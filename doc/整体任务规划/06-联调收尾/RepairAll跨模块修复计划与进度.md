@@ -72,7 +72,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-06 已完成；P1-07 受阻于 News Evidence `available_at` 硬前置，待决策） |
+| P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-07 已完成；按 DEC-081 以显式降级证据打通投影装配，待 P1-08 读接口） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
 | P4 收尾 | 只保留 AST/import 门禁做回归；按需同步文档，不新增审计编号 | 无新增治理任务 | PENDING |

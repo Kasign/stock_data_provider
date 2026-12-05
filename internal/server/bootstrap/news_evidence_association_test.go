@@ -236,3 +236,33 @@ func TestNewsEvidenceAssociationRejectsInvalidArgumentsAndRunReadFailure(t *test
 		t.Fatalf("Run read failure must propagate: %v", err)
 	}
 }
+
+func TestNewsEvidenceAssociationListsExactRunIdentities(t *testing.T) {
+	payload := newsAssociationFeedPayload(t, "news:0001", newsAssociationTestNewsID)
+	stage := newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsFeedStageCode, "degraded")
+	verifier, _, err := newsAssociationVerifier([]newsapp.RunEvidenceStage{stage}, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := verifier.ListEvidenceIdentities(context.Background(), newsAssociationTestRunRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 2 || ids[0] != "news:0001" || ids[1] != newsAssociationTestNewsID {
+		t.Fatalf("listed identities = %v, want exactly the Run identity set in persisted order", ids)
+	}
+
+	empty, _, err := newsAssociationVerifier([]newsapp.RunEvidenceStage{
+		newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsSearchStageCode, "succeeded"),
+	}, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := empty.ListEvidenceIdentities(context.Background(), newsAssociationTestRunRef); err != nil || len(ids) != 0 {
+		t.Fatalf("a Run with no evidence-bearing Stage must list no identities: %v %v", ids, err)
+	}
+
+	if _, err := empty.ListEvidenceIdentities(context.Background(), ""); !errors.Is(err, newsapp.ErrEvidenceAssociationUnavailable) {
+		t.Fatalf("empty Run ref must fail closed, got %v", err)
+	}
+}

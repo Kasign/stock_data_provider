@@ -32,6 +32,11 @@ const (
 	EvidenceRelationNotProvided = evidence.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidence.EvidenceRelationProvided
 
+	AvailabilityModeStrict   = evidence.AvailabilityModeStrict
+	AvailabilityModeDegraded = evidence.AvailabilityModeDegraded
+	AvailabilityVerified     = evidence.AvailabilityVerified
+	AvailabilityUnverified   = evidence.AvailabilityUnverified
+
 	evidenceSortVersion = "news-evidence-v1"
 	evidenceCursorTTL   = 15 * time.Minute
 )

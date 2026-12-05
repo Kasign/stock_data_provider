@@ -12,7 +12,11 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	application "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
+	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	"example.com/stock-analysis-flow/internal/server/llmtransport"
@@ -38,6 +42,10 @@ type researchflowComposition struct {
 	llmProvider        llm.Provider
 	llmModel           string
 	llmCapabilities    llm.CapabilityState
+	// projector is the single complete-report producer. It is nil whenever the
+	// deployment cannot serve a complete report; Run admission is then refused
+	// for output_kind=complete_report templates.
+	projector application.RunResultProjector
 }
 
 func newResearchflowComposition(
@@ -193,6 +201,67 @@ func newResearchflowComposition(
 		read:     getNewsEvidence,
 	}
 
+	// 报告投影是唯一一个 "Run 终态 → 完整报告" 生产者。它只在 Quant 结果读取路径
+	// 已装配时构造；否则创建报告型 Run 会在准入阶段被拒绝。
+	var reportProjector application.RunResultProjector
+	if quantCapabilities != nil && quantResultsForRun != nil {
+		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)
+		if repoErr != nil {
+			return nil, fmt.Errorf("assemble Research repositories for report projection: %w", repoErr)
+		}
+		reportCallerRef := reportProjectionCallerRef(declarations)
+		researchService, serviceErr := researchbootstrap.NewServiceWithClaims(
+			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
+		)
+		if serviceErr != nil {
+			return nil, fmt.Errorf("assemble Research service for report projection: %w", serviceErr)
+		}
+		rules, rulesErr := resultvalidation.NewQuantOwnerPayloadRegistry()
+		if rulesErr != nil {
+			return nil, fmt.Errorf("assemble Quant result registry for report projection: %w", rulesErr)
+		}
+		runReader := persistence.RunReader()
+		materializer := &runEvidenceMaterializer{
+			identities:   newsEvidenceVerifier,
+			readEvidence: newsEvidenceReader.Read,
+			research:     researchService,
+			ledger:       persistence.RunEvidenceLedger(),
+			callerRef:    reportCallerRef,
+			systemAsOf: func(ctx context.Context, runRef string) (time.Time, error) {
+				run, readErr := runReader.GetRun(ctx, runRef)
+				if readErr != nil {
+					return time.Time{}, readErr
+				}
+				return run.Run.SystemAsOf.UTC(), nil
+			},
+			now: func() time.Time { return time.Now().UTC() },
+		}
+		if materializer.ledger == nil {
+			return nil, errors.New("Researchflow Run Evidence ledger is unavailable for report projection")
+		}
+		projector, projectorErr := reportprojector.NewProjector(reportprojector.Dependencies{
+			QuantResults:     &runQuantResultSource{runs: runRepository, results: quantResultsForRun},
+			Evidence:         materializer,
+			Context:          researchService,
+			NewsConclusions:  researchService,
+			ReportConclusion: researchService,
+			Model:            optionalReportModel{provider: llmProvider},
+			IDs:              researchflowIDGenerator{},
+			ModelID:          llmModel,
+			MaxOutputTokens:  reportProjectionMaxOutputTokens,
+			QuantRules:       rules,
+			CallerRef:        reportCallerRef,
+			Purpose:          reportProjectionPurpose,
+			// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
+			// Evidence usable while marking the limitation explicitly.
+			PITMode: "degraded",
+		})
+		if projectorErr != nil {
+			return nil, fmt.Errorf("assemble complete report projector: %w", projectorErr)
+		}
+		reportProjector = projector
+	}
+
 	return &researchflowComposition{
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
@@ -202,6 +271,7 @@ func newResearchflowComposition(
 		moduleCapabilities: declarations,
 		clock:              clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
+		projector: reportProjector,
 	}, nil
 }
 

@@ -72,8 +72,11 @@ var (
 
 // RunEvidenceAssociationVerifier validates that a Run's persisted outputs explicitly
 // associate the requested News item before News performs its authorized read.
+// It also enumerates those identities so a Run-bound consumer can materialize
+// exactly the Evidence the Run actually produced, never a wider set.
 type RunEvidenceAssociationVerifier interface {
 	VerifyEvidenceAssociation(context.Context, string, GetEvidenceRequest) error
+	ListEvidenceIdentities(context.Context, string) ([]string, error)
 }
 
 type RunEvidenceStage struct {
@@ -143,6 +146,21 @@ type ListEvidenceRequest struct {
 	Cursor                *string               `json:"cursor,omitempty"`
 }
 
+// Availability modes select how News treats Evidence whose source-verified
+// availability time is unknown. The zero value is strict: such Evidence is not
+// served at all. Degraded mode serves it with an explicit unverified marker so
+// downstream consumers can build a degraded result instead of nothing.
+const (
+	AvailabilityModeStrict   = ""
+	AvailabilityModeDegraded = "degraded"
+)
+
+// Availability status values carried on ResearchEvidenceRecord.
+const (
+	AvailabilityVerified   = "verified"
+	AvailabilityUnverified = "unverified"
+)
+
 // GetEvidenceRequest identifies one News Item and an optional immutable
 // version. CallerRef must be injected from trusted in-process context. SystemAsOf
 // is mandatory even when VersionID is supplied.
@@ -153,6 +171,7 @@ type GetEvidenceRequest struct {
 	SystemAsOf            time.Time            `json:"system_as_of"`
 	NewsID                string               `json:"news_id"`
 	VersionID             string               `json:"version_id,omitempty"`
+	AvailabilityMode      string               `json:"availability_mode,omitempty"`
 }
 
 // ResearchEvidenceRecord is the stable, read-only DTO consumed by Research.
@@ -174,6 +193,7 @@ type ResearchEvidenceRecord struct {
 	PublishedAt           *time.Time                    `json:"published_at"`
 	PublishedAtRaw        *string                       `json:"published_at_raw,omitempty"`
 	AvailableAt           *time.Time                    `json:"available_at"`
+	AvailabilityStatus    string                        `json:"availability_status,omitempty"`
 	SystemObservedAt      time.Time                     `json:"system_observed_at"`
 	FetchedAt             *time.Time                    `json:"fetched_at,omitempty"`
 	NormalizedAt          *time.Time                    `json:"normalized_at,omitempty"`
@@ -221,10 +241,17 @@ func (r GetEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceContentLevel(r.RequestedContentLevel) ||
 		!validEvidenceTime(r.SystemAsOf, now) ||
 		!validEvidenceOpaqueRef(r.NewsID) ||
-		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) {
+		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) ||
+		(r.AvailabilityMode != AvailabilityModeStrict && r.AvailabilityMode != AvailabilityModeDegraded) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil
+}
+
+// DegradesAvailability reports whether unknown availability is served instead of
+// refused. Only the explicit degraded mode widens the PIT contract.
+func (r GetEvidenceRequest) DegradesAvailability() bool {
+	return r.AvailabilityMode == AvailabilityModeDegraded
 }
 
 func (r ListEvidenceRequest) Validate(now time.Time) error {

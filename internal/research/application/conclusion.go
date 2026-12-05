@@ -270,3 +270,13 @@ func uniqueNonBlankSorted(values []string) []string {
 	sort.Strings(out)
 	return out
 }
+
+// ConclusionPort is the stable Research-owned conclusion surface consumed by
+// Researchflow. Both methods are deterministic rule generation; no LLM input is
+// accepted and no model text can become a conclusion or a Claim.
+type ConclusionPort interface {
+	BuildNewsConclusion(context.Context, BuildNewsConclusionCommand) (NewsConclusion, error)
+	BuildReportConclusion(context.Context, BuildReportConclusionCommand) (ReportConclusion, error)
+}
+
+var _ ConclusionPort = (*Service)(nil)

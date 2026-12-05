@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	"example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/research/storage"
@@ -22,8 +21,11 @@ type Repositories struct {
 }
 
 // Service 是 Research Bootstrap 向跨模块消费者提供的稳定用例接口。
+// 除 Context/Evidence 用例之外，它还暴露两层规则结论，供 Researchflow 在 Run
+// 终态生成结论；Research 仍然是结论语义与落库的唯一 Owner。
 type Service interface {
 	application.Port
+	application.ConclusionPort
 }
 
 var _ Service = (*application.Service)(nil)
@@ -53,7 +55,7 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 // Principal supplied by the Root; News authorization adaptation remains inside Research.
 func NewServiceWithClaims(
 	repositories *Repositories,
-	newsQuery newscontract.ResearchEvidenceQuery,
+	newsQuery researchnews.EvidenceQuery,
 	callerRef string,
 ) (Service, error) {
 	if repositories == nil || repositories.contexts == nil || repositories.evidence == nil ||

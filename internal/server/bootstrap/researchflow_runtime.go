@@ -45,6 +45,7 @@ func newResearchflowRuntimeComponent(
 		researchflowbootstrap.RuntimeDependencies{
 			Persistence: composition.persistence, WorkflowSet: composition.workflowSet,
 			Clock: composition.clock, IDs: composition.ids, Executor: executor,
+			Projector: composition.projector,
 		},
 		researchflowbootstrap.RuntimeConfig{
 			MaxWorkers: capacity.MaxWorkers, LocalWorkers: localWorkers, MaxReplans: 3,

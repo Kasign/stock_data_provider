@@ -66,6 +66,12 @@ const (
 
 	EvidenceRelationNotProvided = evidencecontract.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidencecontract.EvidenceRelationProvided
+
+	// Availability modes and statuses for degraded Evidence reads.
+	AvailabilityModeStrict   = evidencecontract.AvailabilityModeStrict
+	AvailabilityModeDegraded = evidencecontract.AvailabilityModeDegraded
+	AvailabilityVerified     = evidencecontract.AvailabilityVerified
+	AvailabilityUnverified   = evidencecontract.AvailabilityUnverified
 )
 
 // EvidenceReader is the News-owned authorized single-item read Port.

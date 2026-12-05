@@ -16,7 +16,7 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
 | P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 按 [09 v2](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：P1-01～P1-06 已完成（含 `output_kind` 与准入拒绝）；P1-07 装配受阻，见下一行 |
-| P1 | **Projector 无法装配：Run→Research Evidence 物化链路不存在** | News / Research / Server | News 授权读取（`internal/news/app/get_evidence.go:153`）与 Research 导入器（`mapNewsEvidence`）都要求 `available_at` 非空，而 NEWS-CTR-001 现状为 NULL。需决策：允许降级证据读取/导入（返回 `AvailableAt=nil` + limitation），或先补真实 `available_at` 来源 |
+| P1 | ~~Projector 无法装配：Run→Research Evidence 物化链路不存在~~ | News / Research / Server | **已解决（DEC-PLAT-002-081）**：新增 `availability_mode=degraded` 与 `availability_status` 标记；Researchflow 增 `researchflow_run_evidence` 幂等账本；组合根装配 Projector 并把降级限制传入报告 |
 | P1 | 已合入的 Projector 骨架与 v2 口径冲突 | Researchflow | **P1-04 已修复**：改为调用 Research 两层结论、模型可选、解释三态（complete/absent/failed/unconfigured）、降级不阻断；单测覆盖失败路径与三态，成功路径留 P1-11 L3 |
 | P1 | Research Context 的可信授权和 PIT 消费未闭环 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致 |
 | P1 | Worker 状态迁移、Storage CAS、Attempt fencing 和终态提交仍需持续审查 | Researchflow / Platform | 对关键竞争路径执行 MariaDB 并发/恢复测试，不修改已验证原子边界 |

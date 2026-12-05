@@ -52,6 +52,9 @@ var requiredResearchflowSchemaColumns = map[string][]string{
 		"stage_code", "template_version", "registry_version", "registry_fingerprint",
 		"output_type", "schema_version", "schema_ref", "content", "created_at",
 	},
+	"researchflow_run_evidence": {
+		"run_ref", "news_id", "evidence_ref", "created_at",
+	},
 }
 
 type researchflowSchemaIndexDefinition struct {
@@ -96,6 +99,8 @@ var requiredResearchflowSchemaIndexes = []researchflowSchemaIndexDefinition{
 	{table: "researchflow_stage_output_resources", name: "PRIMARY", unique: true, columns: []string{"resource_ref"}},
 	{table: "researchflow_stage_output_resources", name: "uq_researchflow_stage_output_attempt_kind", unique: true, columns: []string{"attempt_ref", "resource_kind"}},
 	{table: "researchflow_stage_output_resources", name: "idx_researchflow_stage_output_run_stage", columns: []string{"run_ref", "stage_ref"}},
+	{table: "researchflow_run_evidence", name: "PRIMARY", unique: true, columns: []string{"run_ref", "news_id"}},
+	{table: "researchflow_run_evidence", name: "idx_researchflow_run_evidence_run", columns: []string{"run_ref"}},
 }
 
 // ValidateSchema performs a read-only check of the physical Researchflow
@@ -108,7 +113,8 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 
 	const tableNames = "'researchflow_runs', 'researchflow_stages', 'researchflow_attempts', " +
 		"'researchflow_run_idempotency', 'researchflow_result_summaries', 'researchflow_run_results', 'researchflow_outbox', " +
-		"'researchflow_workflow_templates', 'researchflow_capacity_guard', 'researchflow_stage_output_resources'"
+		"'researchflow_workflow_templates', 'researchflow_capacity_guard', 'researchflow_stage_output_resources', " +
+		"'researchflow_run_evidence'"
 	rows, err := db.QueryContext(ctx, "SELECT table_name, column_name\n"+
 		"FROM information_schema.columns\n"+
 		"WHERE table_schema = DATABASE() AND table_name IN ("+tableNames+")\n"+

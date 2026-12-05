@@ -22,6 +22,7 @@ type ownerStore interface {
 type persistenceStore interface {
 	runtimeStore
 	ownerStore
+	RunEvidenceLedger
 	application.StageOutputResourceReader
 	application.AttemptReader
 	application.OutboxStore

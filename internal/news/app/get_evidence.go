@@ -155,7 +155,12 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		pit.AvailableAt.Nanosecond() != 0 ||
 		pit.AvailableAt.After(observation.ObservedAt) ||
 		pit.AvailableAt.After(request.SystemAsOf) {
-		return false
+		// Unknown availability is only servable in the explicit degraded mode.
+		// The record then carries AvailabilityUnverified so no consumer can
+		// mistake it for a PIT-verified observation.
+		if !(request.DegradesAvailability() && pit.AvailableAt == nil) {
+			return false
+		}
 	}
 	if observation.PayloadPurgedAt != nil {
 		if observation.PayloadPurgedAt.IsZero() || !validEvidenceUTC(*observation.PayloadPurgedAt) ||
@@ -186,6 +191,7 @@ func researchEvidenceRecordFromPIT(
 		QualityStatus:         EvidenceQualityUnknown,
 		PublishedAt:           cloneEvidenceTime(pit.Version.PublishedAt),
 		AvailableAt:           cloneEvidenceTime(pit.AvailableAt),
+		AvailabilityStatus:    availabilityStatus(pit.AvailableAt),
 		SystemObservedAt:      pit.Version.ObservedAt.UTC(),
 		ContentLevel:          actualEvidenceContentLevel(layers),
 		AuthorizationRef:      binding.AuthorizationRef.AuthorizationRef,
@@ -278,4 +284,14 @@ func cloneEvidenceTime(value *time.Time) *time.Time {
 	}
 	clone := value.UTC()
 	return &clone
+}
+
+// availabilityStatus marks whether the served Evidence carries a
+// source-verified availability time. Strict requests always end up verified;
+// degraded requests may serve unverified Evidence with a nil AvailableAt.
+func availabilityStatus(value *time.Time) string {
+	if value == nil {
+		return evidence.AvailabilityUnverified
+	}
+	return evidence.AvailabilityVerified
 }

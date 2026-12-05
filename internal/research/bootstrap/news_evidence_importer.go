@@ -6,7 +6,6 @@ import (
 	"errors"
 	"time"
 
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 )
 
@@ -21,7 +20,11 @@ type EvidenceImportRequest struct {
 	RequestedContentLevel string
 	SystemAsOf            time.Time
 	NewsID                string
-	VersionID             string
+	// VersionID is optional; empty means the PIT-visible version at SystemAsOf.
+	VersionID string
+	// AvailabilityMode mirrors the News read mode: empty is strict, "degraded"
+	// imports Evidence whose availability time News cannot verify.
+	AvailabilityMode string
 }
 
 // EvidenceImportResult is the stable, minimal result of importing News evidence.
@@ -44,7 +47,7 @@ type newsEvidenceImporter struct {
 var _ EvidenceImporter = (*newsEvidenceImporter)(nil)
 
 // NewEvidenceImporter 在 Research Bootstrap 内部组合 News Adapter 与 Research Application。
-func NewEvidenceImporter(query newscontract.ResearchEvidenceQuery, research Service) (EvidenceImporter, error) {
+func NewEvidenceImporter(query researchnews.EvidenceQuery, research Service) (EvidenceImporter, error) {
 	if query == nil || research == nil {
 		return nil, ErrInvalidEvidenceImport
 	}
@@ -63,6 +66,7 @@ func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request Evide
 		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
 		RequestedContentLevel: request.RequestedContentLevel, SystemAsOf: request.SystemAsOf,
 		NewsID: request.NewsID, VersionID: request.VersionID,
+		AvailabilityMode: request.AvailabilityMode,
 	})
 	if errors.Is(err, researchnews.ErrInvalidRequest) {
 		return EvidenceImportResult{}, ErrInvalidEvidenceImport

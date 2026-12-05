@@ -1,0 +1,222 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+)
+
+type evidenceIdentityStub struct {
+	ids []string
+	err error
+}
+
+func (s evidenceIdentityStub) VerifyEvidenceAssociation(context.Context, string, newscontract.GetEvidenceRequest) error {
+	return nil
+}
+
+func (s evidenceIdentityStub) ListEvidenceIdentities(context.Context, string) ([]string, error) {
+	return append([]string(nil), s.ids...), s.err
+}
+
+type evidenceReadStub struct {
+	records  map[string]newscontract.ResearchEvidenceRecord
+	requests []newscontract.GetEvidenceRequest
+	err      error
+}
+
+func (s *evidenceReadStub) read(_ context.Context, _ string, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
+	s.requests = append(s.requests, request)
+	if s.err != nil {
+		return newscontract.ResearchEvidenceRecord{}, s.err
+	}
+	record, ok := s.records[request.NewsID]
+	if !ok {
+		return newscontract.ResearchEvidenceRecord{}, errors.New("unknown news id")
+	}
+	return record, nil
+}
+
+type reportServiceStub struct {
+	evidence map[string]researchapp.EvidenceRecord
+	imported int
+	getErr   error
+}
+
+func (s *reportServiceStub) CreateContext(context.Context, researchapp.CreateContextCommand) (researchapp.ResearchContext, error) {
+	return researchapp.ResearchContext{}, errors.New("not used")
+}
+
+func (s *reportServiceStub) AddEvidence(_ context.Context, command researchapp.AddEvidenceCommand) (researchapp.EvidenceRecord, error) {
+	s.imported++
+	record := researchapp.EvidenceRecord{
+		EvidenceDraft: command.Draft,
+	}
+	record.EvidenceID = "res_evidence_" + string(rune('0'+s.imported))
+	if s.evidence == nil {
+		s.evidence = map[string]researchapp.EvidenceRecord{}
+	}
+	s.evidence[record.EvidenceID] = record
+	return record, nil
+}
+
+func (s *reportServiceStub) GetContext(context.Context, researchapp.ContextReadRequest) (researchapp.ResearchContext, error) {
+	return researchapp.ResearchContext{}, errors.New("not used")
+}
+
+func (s *reportServiceStub) GetEvidence(_ context.Context, ref researchapp.EvidenceRef) (researchapp.EvidenceRecord, error) {
+	if s.getErr != nil {
+		return researchapp.EvidenceRecord{}, s.getErr
+	}
+	record, ok := s.evidence[ref.EvidenceID]
+	if !ok {
+		return researchapp.EvidenceRecord{}, errors.New("unknown evidence ref")
+	}
+	return record, nil
+}
+
+func (s *reportServiceStub) BuildNewsConclusion(context.Context, researchapp.BuildNewsConclusionCommand) (researchapp.NewsConclusion, error) {
+	return researchapp.NewsConclusion{}, errors.New("not used")
+}
+
+func (s *reportServiceStub) BuildReportConclusion(context.Context, researchapp.BuildReportConclusionCommand) (researchapp.ReportConclusion, error) {
+	return researchapp.ReportConclusion{}, errors.New("not used")
+}
+
+var _ researchbootstrap.Service = (*reportServiceStub)(nil)
+
+type evidenceLedgerStub struct {
+	refs     map[string]string
+	recorded int
+}
+
+func ledgerKey(runRef, newsID string) string { return runRef + "/" + newsID }
+
+func (s *evidenceLedgerStub) GetRunEvidenceRef(_ context.Context, runRef, newsID string) (string, bool, error) {
+	value, ok := s.refs[ledgerKey(runRef, newsID)]
+	return value, ok, nil
+}
+
+func (s *evidenceLedgerStub) RecordRunEvidenceRef(_ context.Context, runRef, newsID, evidenceRef string, _ time.Time) (string, error) {
+	s.recorded++
+	if s.refs == nil {
+		s.refs = map[string]string{}
+	}
+	key := ledgerKey(runRef, newsID)
+	if existing, ok := s.refs[key]; ok {
+		return existing, nil
+	}
+	s.refs[key] = evidenceRef
+	return evidenceRef, nil
+}
+
+func testMaterializer(identity []string, research *reportServiceStub, ledger *evidenceLedgerStub) (*runEvidenceMaterializer, *evidenceReadStub) {
+	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
+	read := &evidenceReadStub{records: map[string]newscontract.ResearchEvidenceRecord{
+		"news:1": {
+			NewsID: "news:1", VersionID: "version:1", VersionNo: 1, SourceRef: "source:1",
+			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			SystemObservedAt:   asOf.Add(-time.Hour), SystemAsOf: asOf,
+			AuthorizationRef: "auth:1", AuthorizationStatus: "allowed",
+			ContentLevel: newscontract.EvidenceContentSummary, AvailabilityStatus: newscontract.AvailabilityUnverified,
+			QualityStatus: newscontract.EvidenceQualityValid, BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
+		},
+	}}
+	materializer := &runEvidenceMaterializer{
+		identities:   evidenceIdentityStub{ids: identity},
+		readEvidence: read.read,
+		research:     research,
+		ledger:       ledger,
+		callerRef:    "service:researchflow",
+		systemAsOf:   func(context.Context, string) (time.Time, error) { return asOf, nil },
+		now:          func() time.Time { return asOf },
+	}
+	return materializer, read
+}
+
+func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+	records, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || research.imported != 1 || ledger.recorded != 1 {
+		t.Fatalf("first materialization must import exactly once: records=%d imported=%d recorded=%d", len(records), research.imported, ledger.recorded)
+	}
+	if len(read.requests) != 1 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
+		t.Fatalf("report Evidence must be read in degraded mode: %+v", read.requests)
+	}
+	if read.requests[0].VersionID != "" {
+		t.Fatalf("report Evidence read must resolve the PIT-visible version, got %q", read.requests[0].VersionID)
+	}
+
+	again, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if research.imported != 1 || len(again) != 1 || again[0].EvidenceID != records[0].EvidenceID {
+		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again))
+	}
+}
+
+func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{refs: map[string]string{"run:1/news:1": "res_evidence_winner"}}
+	research.evidence = map[string]researchapp.EvidenceRecord{
+		"res_evidence_winner": {EvidenceID: "res_evidence_winner"},
+	}
+	materializer, _ := testMaterializer([]string{"news:1"}, research, ledger)
+	records, err := materializer.ReadEvidenceForRun(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || records[0].EvidenceID != "res_evidence_winner" || research.imported != 0 {
+		t.Fatalf("existing ledger entry must be reused without importing: %+v imported=%d", evidenceIDs(records), research.imported)
+	}
+}
+
+func TestRunEvidenceMaterializerFailsClosed(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, _ := testMaterializer([]string{"news:missing"}, research, ledger)
+	if _, err := materializer.ReadEvidenceForRun(context.Background(), "run:1"); err == nil {
+		t.Fatal("an unreadable Run identity must fail closed")
+	}
+
+	unconfigured := &runEvidenceMaterializer{}
+	if _, err := unconfigured.ReadEvidenceForRun(context.Background(), "run:1"); err == nil {
+		t.Fatal("an unconfigured materializer must fail closed")
+	}
+}
+
+func TestReportProjectionCallerRefUsesDeclaredFeedPrincipal(t *testing.T) {
+	declarations := []stageport.ModuleCapabilities{{
+		ModuleCode: "news",
+		Stages: []stageport.StageCapability{{
+			Registration:    stageport.Registration{StageCode: "news.collect_feeds"},
+			ServiceIdentity: &stageport.ServiceIdentityRequirement{PrincipalRef: "service:news-feed"},
+		}},
+	}}
+	if got := reportProjectionCallerRef(declarations); got != "service:news-feed" {
+		t.Fatalf("caller ref = %q, want the declared feed principal", got)
+	}
+	if got := reportProjectionCallerRef(nil); got != "service:researchflow" {
+		t.Fatalf("fallback caller ref = %q", got)
+	}
+}
+
+func evidenceIDs(records []researchapp.EvidenceRecord) []string {
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		ids = append(ids, record.EvidenceID)
+	}
+	return ids
+}

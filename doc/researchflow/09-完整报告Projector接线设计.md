@@ -80,13 +80,13 @@
 | P1-04 | Projector 改造：Model 可空、无 LLM 跳过解释、调用 Research 两个接口、降级标注；**补成功路径测试** | P1-02,P1-03 | 有 LLM / 无 LLM / 降级三条路径通过；LLM 污染被拒 |
 | P1-05 | 报告型模板：News Feed + 4 Quant 同 Run、无依赖并行；新闻 Stage 超时放宽 | P1-04 | 模板发布成功；模板形状测试 |
 | P1-06 | 模板 `output_kind` 门禁：complete-report 必须绑定 Projector，summary-only 不得产 `result_ref`；门禁落在**创建 Run 准入**而非启动期（启动期会让无法产出报告的部署整体不可启动） | P1-05 | 准入拒绝测试 + Finalizer 语义测试 |
-| P1-07 | Server 装配：注入 Research Service、构造 Projector 替换 `nil`、拆分全局 Worker 与单 Run 并行度配置 | P1-06 | 组合根测试；启动不 panic |
+| P1-07 | Server 装配：注入 Research Service、构造 Projector、Run→Evidence 幂等物化；**并行度配置拆分独立跟进** | P1-06 | 组合根装配测试；物化幂等与矛盾拒绝测试 |
 | P1-08 | HTTP：Run DTO 升 1.1.0 暴露 `result_ref`；注册 `GET /runs/{ref}/result` 走 `GetRunResultService` | P1-07 | 契约测试 + 未授权拒绝 |
 | P1-09 | WebUI：完整报告视图（结论/证据/量化/风险/降级原因）；`/results` 保留 fallback | P1-08 | 前端测试 + 手工路径 |
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
-**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）；P1-05 已完成（参数 Schema 支持同 Registry `$ref`、组合 ResourcePolicy、`report.research` 五 Stage 并行模板，提交 `cb5a021e`）；P1-06 已完成（`output_kind` + 准入门禁 + Finalizer 按输出类型投影，本组提交）。P1-07 **受阻**：Projector 的 Evidence 依赖 Run→Research Evidence 物化路径，而 News 授权读取（`get_evidence.go:153`）与 Research 导入器（`mapNewsEvidence`）都要求 `available_at` 非空；NEWS-CTR-001 现状为 NULL。需先决策是否允许降级证据读取/导入，才能装配可工作的 Projector。
+**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）；P1-05 已完成（参数 Schema 支持同 Registry `$ref`、组合 ResourcePolicy、`report.research` 五 Stage 并行模板，提交 `cb5a021e`）；P1-06 已完成（`output_kind` + 准入门禁 + Finalizer 按输出类型投影，提交 `e45495ee`）；P1-07 已完成（DEC-081 降级证据 + Run→Evidence 幂等账本 + 组合根装配 Projector，本组提交）。P1-07 的"拆分全局 Worker 与单 Run 并行度配置"未做，单列为后续配置项。
 
 ### 5.1 报告型模板（P1-05 落地）
 

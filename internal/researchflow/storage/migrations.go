@@ -32,5 +32,12 @@ func Migrations() []platformstorage.Migration {
 				"CREATE TABLE researchflow_run_results (\n\t\t\t\t\tresult_ref VARCHAR(255) NOT NULL,\n\t\t\t\t\trun_ref VARCHAR(255) NOT NULL,\n\t\t\t\t\tschema_version VARCHAR(32) NOT NULL,\n\t\t\t\t\tpayload LONGTEXT NOT NULL,\n\t\t\t\t\tcreated_at CHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tPRIMARY KEY (result_ref),\n\t\t\t\t\tUNIQUE KEY uq_researchflow_run_result_run (run_ref),\n\t\t\t\t\tCONSTRAINT fk_researchflow_run_results_run FOREIGN KEY (run_ref)\n\t\t\t\t\t\tREFERENCES researchflow_runs (run_ref)\n\t\t\t\t) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
 			},
 		},
+		{
+			Version:     3,
+			Description: "add Run to Research Evidence materialization ledger",
+			Statements: []string{
+				"CREATE TABLE researchflow_run_evidence (\n\t\t\t\t\trun_ref VARCHAR(255) NOT NULL,\n\t\t\t\t\tnews_id VARCHAR(255) NOT NULL,\n\t\t\t\t\tevidence_ref VARCHAR(255) NOT NULL,\n\t\t\t\t\tcreated_at CHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n\t\t\t\t\tPRIMARY KEY (run_ref, news_id),\n\t\t\t\t\tKEY idx_researchflow_run_evidence_run (run_ref),\n\t\t\t\t\tCONSTRAINT fk_researchflow_run_evidence_run FOREIGN KEY (run_ref)\n\t\t\t\t\t\tREFERENCES researchflow_runs (run_ref)\n\t\t\t\t) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+			},
+		},
 	}
 }

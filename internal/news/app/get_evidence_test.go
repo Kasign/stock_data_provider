@@ -517,3 +517,76 @@ func TestEvidenceAuthorizationUnavailableUsesStableContractSentinel(t *testing.T
 		t.Fatal("Application authorization error must preserve the stable News contract sentinel")
 	}
 }
+
+func TestGetEvidenceDegradedModeServesUnverifiedAvailability(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit, binding := validGetEvidenceFixture(now)
+	pit.AvailableAt = nil
+	request.AvailabilityMode = AvailabilityModeDegraded
+	authorizer := &getEvidenceAuthorizerStub{}
+	usecase, err := NewGetEvidence(
+		getEvidencePITRepositoryStub{record: pit},
+		getEvidenceAuthorizationSnapshotStub{binding: binding},
+		authorizer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("degraded mode must serve unverified availability: %v", err)
+	}
+	if result.AvailableAt != nil || result.AvailabilityStatus != AvailabilityUnverified {
+		t.Fatalf("degraded record must stay explicitly unverified: %+v", result)
+	}
+	if result.AuthorizationRef == "" || result.AuthorizationStatus != "allowed" {
+		t.Fatalf("degraded read must keep its authorization provenance: %+v", result)
+	}
+	if authorizer.calls != 1 {
+		t.Fatalf("degraded read must still re-authorize, calls=%d", authorizer.calls)
+	}
+}
+
+func TestGetEvidenceVerifiedAvailabilityIsMarkedVerified(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit, binding := validGetEvidenceFixture(now)
+	usecase, err := NewGetEvidence(
+		getEvidencePITRepositoryStub{record: pit},
+		getGetEvidenceAuthorizationSnapshotStubOr(binding),
+		&getEvidenceAuthorizerStub{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.AvailableAt == nil || result.AvailabilityStatus != AvailabilityVerified {
+		t.Fatalf("strict read must mark availability verified: %+v", result)
+	}
+}
+
+func TestGetEvidenceRejectsUnknownAvailabilityMode(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit, binding := validGetEvidenceFixture(now)
+	request.AvailabilityMode = "best_effort"
+	usecase, err := NewGetEvidence(
+		getEvidencePITRepositoryStub{record: pit},
+		getGetEvidenceAuthorizationSnapshotStubOr(binding),
+		&getEvidenceAuthorizerStub{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) {
+		t.Fatalf("unknown availability mode must be rejected, got %v", err)
+	}
+}
+
+func getGetEvidenceAuthorizationSnapshotStubOr(binding domain.NewsAuthorizationBinding) getEvidenceAuthorizationSnapshotStub {
+	return getEvidenceAuthorizationSnapshotStub{binding: binding}
+}
