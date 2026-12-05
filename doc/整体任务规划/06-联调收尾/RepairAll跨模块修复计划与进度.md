@@ -1712,7 +1712,7 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 ### 2026-12-05 WebUI 运行配置生效状态回显（API-002）
 
 - 问题：`.env` 已配置 `SERVER_LLM_PROVIDER_JSON` / `SERVER_LLM_CAPABILITY_JSON` 与 `NOTIFICATION_WECOM_PRIMARY`，但 WebUI 无任何标识证明配置已生效。源码证据：`settings-ai-section` 全部为 disabled 占位；通知页只有手工输入 `channel_ref` 的查询框，且不展示 SecretRef 是否可解析；Root 没有暴露进程配置事实的只读端点。
-- 修复（Server）：新增 `GET /api/v1/owner/runtime-config`，Owner Session 认证，只读回显 LLM 装配事实与通知渠道最高版本。LLM 仅返回 `provider_id`/`protocol`/`base_url` 主机名/`default_model`/`allowed_models`/`api_key_configured`/能力证据有效期与是否过期；通知返回 `channel_ref`/`channel_kind`/`config_version`/`enabled`/`secret_ref`/`secret_configured`。不返回凭据明文，不把「已配置」写成「已连通」或「已投递」。
+- 修复（Server）：新增 `GET /api/v1/owner/runtime-config`，Owner Session 认证，只读回显 LLM 装配事实与通知渠道最高版本。LLM 仅返回 `provider_id`/`protocol`/`base_url` 主机名/`default_model`/`allowed_models`/`api_key_configured`/能力证据有效期与是否过期；通知返回 `worker_assembled` 与 `channel_ref`/`channel_kind`/`config_version`/`enabled`/`secret_ref`/`secret_configured`，用于区分「渠道存在」「凭据就绪」与「本进程会投递」。不返回凭据明文，不把「已配置」写成「已连通」或「已投递」。
 - 修复（Notification）：`ConfigurationAdmin` 增加有界 `ListLatestChannels` 只读枚举，基于既有 `ListPage` 取每个渠道最高版本，设置版本扫描与渠道数量上限，不新增表、不复制 Storage SQL 到 Server。
 - 修复（WebUI）：设置页「AI 模型与问股」「通知渠道」顶部新增「服务端运行配置」区块，进入设置页时随 Owner Session 自动读取，也可手动重新读取；渠道列表逐条显示启用状态与凭据是否就绪；`.env` 凭据不会自动创建渠道的边界写入页面说明。
 - 验证：`go test ./internal/server/bootstrap/... ./internal/notification/bootstrap/...` 通过（含新增 4 个端点测试）；WebUI `npm test` 666/666、`npm run check` 通过。本机工作区没有 `.env`（仅 `.env.example`），未执行真实部署环境读取；当前 SHA 的 GitHub Actions CI 记为 `not_run`，需在目标环境用 Owner Session 调用该端点补验。

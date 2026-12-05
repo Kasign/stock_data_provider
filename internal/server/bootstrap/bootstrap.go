@@ -150,9 +150,10 @@ func Run(ctx context.Context) (runErr error) {
 		ownerSession.runtimeConfig, err = newRuntimeConfigHTTPHandler(
 			ownerSession.authenticator, ownerSession.cookie.Name,
 			runtimeConfigFacts{
-				LLM:          processConfig.LLM,
-				Notification: ownerSession.notificationAdmin,
-				Secrets:      newNotificationEnvSecretResolver(env),
+				LLM:                processConfig.LLM,
+				Notification:       ownerSession.notificationAdmin,
+				Secrets:            newNotificationEnvSecretResolver(env),
+				NotificationWorker: serverRole != serverconfig.RoleAPI,
 			},
 		)
 		if err != nil {

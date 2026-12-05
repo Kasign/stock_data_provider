@@ -257,9 +257,12 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     }
     const channels = notification.channels;
     const enabledCount = channels.filter((channel) => channel.enabled).length;
-    text(doc, "#runtime-notification-summary", channels.length
+    const summary = channels.length
       ? `${channels.length} 个渠道 · ${enabledCount} 个已启用`
-      : "数据库中没有渠道配置；.env 凭据不会自动创建渠道。");
+      : "数据库中没有渠道配置；.env 凭据不会自动创建渠道。";
+    text(doc, "#runtime-notification-summary", notification.workerAssembled
+      ? summary
+      : summary + " · 当前进程角色未装配投递 Worker");
     if (!container) return;
     for (const channel of channels) {
       const row = doc.createElement("p");

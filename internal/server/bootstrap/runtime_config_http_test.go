@@ -143,7 +143,8 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 		Secrets: runtimeConfigSecretsFake{configured: map[string]bool{
 			"env://NOTIFICATION_WECOM_PRIMARY": true,
 		}},
-		Clock: fixedRuntimeConfigClock{now: time.Date(2026, 12, 5, 19, 0, 0, 0, time.UTC)},
+		Clock:              fixedRuntimeConfigClock{now: time.Date(2026, 12, 5, 19, 0, 0, 0, time.UTC)},
+		NotificationWorker: true,
 	}
 
 	response := httptest.NewRecorder()
@@ -173,7 +174,8 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 	if payload.LLM.CapabilityValidUntil != "2026-12-05T20:00:00Z" {
 		t.Fatalf("能力有效期 = %q", payload.LLM.CapabilityValidUntil)
 	}
-	if !payload.Notification.ConfigurationAvailable || len(payload.Notification.Channels) != 2 {
+	if !payload.Notification.ConfigurationAvailable || !payload.Notification.WorkerAssembled ||
+		len(payload.Notification.Channels) != 2 {
 		t.Fatalf("通知渠道投影不符合事实: %+v", payload.Notification)
 	}
 	first := payload.Notification.Channels[0]

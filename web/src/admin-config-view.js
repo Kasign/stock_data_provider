@@ -152,6 +152,7 @@ export function projectRuntimeConfig(response) {
     },
     notification: {
       configurationAvailable: notification.configuration_available === true,
+      workerAssembled: notification.worker_assembled === true,
       channels
     }
   };

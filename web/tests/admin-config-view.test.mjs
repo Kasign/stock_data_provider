@@ -155,6 +155,7 @@ test("运行配置投影回显 LLM 与渠道生效事实", () => {
     },
     notification: {
       configuration_available: true,
+      worker_assembled: true,
       channels: [{
         channel_ref: "wecom-primary",
         channel_kind: "wecom_group_bot",
@@ -171,6 +172,7 @@ test("运行配置投影回显 LLM 与渠道生效事实", () => {
   assert.equal(view.llm.apiKeyConfigured, true);
   assert.equal(view.llm.capabilityExpired, false);
   assert.equal(view.notification.configurationAvailable, true);
+  assert.equal(view.notification.workerAssembled, true);
   assert.equal(view.notification.channels.length, 1);
   assert.equal(view.notification.channels[0].secretConfigured, true);
 });
@@ -179,12 +181,13 @@ test("运行配置投影对未配置 LLM 与空渠道保持空数组", () => {
   const view = projectRuntimeConfig({
     schema_version: "1.0.0",
     llm: { configured: false, allowed_models: [], api_key_configured: false },
-    notification: { configuration_available: false, channels: [] }
+    notification: { configuration_available: false, worker_assembled: false, channels: [] }
   });
   assert.equal(view.llm.configured, false);
   assert.deepEqual(view.llm.allowedModels, []);
   assert.equal(view.llm.providerId, "—");
   assert.equal(view.notification.configurationAvailable, false);
+  assert.equal(view.notification.workerAssembled, false);
   assert.deepEqual(view.notification.channels, []);
 });
 

@@ -27,6 +27,9 @@ type runtimeConfigFacts struct {
 	Notification notificationbootstrap.ConfigurationAdmin
 	Secrets      notificationbootstrap.SecretResolver
 	Clock        platformtime.Clock
+	// NotificationWorker 表示本进程角色是否装配 Notification 投递 Worker；
+	// API-only 角色不会投递通知，渠道配置存在也不等于会发送。
+	NotificationWorker bool
 }
 
 type runtimeConfigResponse struct {
@@ -50,6 +53,7 @@ type runtimeLLMStatus struct {
 
 type runtimeNotificationStatus struct {
 	ConfigurationAvailable bool                         `json:"configuration_available"`
+	WorkerAssembled        bool                         `json:"worker_assembled"`
 	Channels               []runtimeNotificationChannel `json:"channels"`
 }
 
@@ -163,7 +167,10 @@ func projectRuntimeLLM(llm serverconfig.LLM, now time.Time) runtimeLLMStatus {
 // projectRuntimeNotification 把「渠道是否存在」「是否启用」「凭据是否可解析」分开回显。
 // SecretRef 解析失败只标记未就绪，不把解析错误文本带进响应。
 func (h *runtimeConfigHTTPHandler) projectRuntimeNotification(r *http.Request) runtimeNotificationStatus {
-	status := runtimeNotificationStatus{Channels: []runtimeNotificationChannel{}}
+	status := runtimeNotificationStatus{
+		Channels:        []runtimeNotificationChannel{},
+		WorkerAssembled: h.facts.NotificationWorker,
+	}
 	if h.facts.Notification == nil {
 		return status
 	}
