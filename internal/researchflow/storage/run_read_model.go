@@ -23,6 +23,7 @@ func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.R
 			TemplateFingerprint:  run.TemplateFingerprint,
 			InputSnapshotRefs:    readModelStrings(run.InputSnapshotRefs),
 			ResultSummaryRef:     readModelStringPointer(run.ResultSummaryRef),
+			ResultRef:            readModelStringPointer(run.ResultRef),
 			OriginatingRequestID: readModelStringPointer(run.OriginatingRequestID),
 			CorrelationID:        run.CorrelationID,
 			TerminationReason:    readModelStringPointerFromString(run.TerminationReason),

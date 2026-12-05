@@ -445,3 +445,56 @@ func TestCreateRunRequestMapsToIsolatedApplicationCommand(t *testing.T) {
 		t.Fatalf("CreateRunRequest conversion shares mutable data: %+v", command)
 	}
 }
+
+func TestRunDTOExposesResultRefOnlyOnReportBearingTerminals(t *testing.T) {
+	now := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
+	resultRef := "run_result_01"
+	summaryRef := "summary_01"
+	reporting := RunFromApplication(application.RunSnapshot{
+		SchemaVersion: "1.0.0", RunRef: "run_report", Status: string(domain.RunSucceeded), Version: 3,
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research", TemplateVersion: "1.0.0",
+		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
+		ResultSummaryRef: &summaryRef, ResultRef: &resultRef,
+	})
+	if reporting.SchemaVersion != RunSchemaVersionWithResult || reporting.ResultRef == nil || *reporting.ResultRef != resultRef {
+		t.Fatalf("report-bearing Run must expose result_ref under 1.1.0: %+v", reporting)
+	}
+	assertRunDTOValidatesAgainst(t, "run-1.1.0.schema.json", reporting)
+
+	plain := RunFromApplication(application.RunSnapshot{
+		SchemaVersion: "1.0.0", RunRef: "run_plain", Status: string(domain.RunRunning), Version: 2,
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "quant.research", TemplateVersion: "1.0.0",
+		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		InputSnapshotRefs:   []string{}, CorrelationID: "corr_2", CreatedAt: now,
+	})
+	if plain.SchemaVersion != "1.0.0" || plain.ResultRef != nil {
+		t.Fatalf("Run without a report must stay on its stored contract version: %+v", plain)
+	}
+	raw, err := json.Marshal(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("result_ref")) {
+		t.Fatalf("Run without a report must not emit result_ref: %s", raw)
+	}
+	assertRunDTOValidatesAgainst(t, "run-1.0.0.schema.json", plain)
+}
+
+func assertRunDTOValidatesAgainst(t *testing.T, schemaName string, value Run) {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled := compileResearchflowSchemaForTest(t, schemaName)
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var instance any
+	if err := decoder.Decode(&instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := compiled.Validate(instance); err != nil {
+		t.Fatalf("Run DTO violates %s: %v; json=%s", schemaName, err, raw)
+	}
+}

@@ -173,3 +173,14 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 - **可用性门控**：仅当组合根已装配 Quant 授权结果读取链（Stage Output Reader + GetResult）时注册该路由；未装配时返回 404 `researchflow.result_read_unavailable`，不返回空壳结果。
 - **错误语义**：`401` 未认证、`403` Run 读取授权拒绝、`404` Run 不存在或结果读端点未装配、`5xx` 存储/授权/关联完整性故障。跨 Run、无关联、伪造 RunRef、当前策略撤销期间的读取一律 fail-closed，不得降级为空结果或 200。
 - **兼容性**：本版本是 additive 路由与响应演进，不改变第 1 节的接口清单、第 3～6 节既有路由语义或第 7 节错误码；不升级 SRV-CTR-001 主版本。`doc/server/openapi/researchflow.openapi.yaml` 增加该路径，既有三条路径不变。
+
+### 9.3 完整报告读取：run-report-response-1.0.0（additive 路由与响应）
+
+- `run-report-response-1.0.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-081 决议引入；既有路由与响应 Schema 保持冻结、字节不变。
+- **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/result`。认证矩阵与第 2 节完全一致：仅 Root Owner Session，GET 执行 Session/CredentialVersion/Host/Origin 校验。
+- **与 `/results` 的区别**：`/results` 是受限的已授权领域结果投影，**不是**完整报告；`/result` 返回 Storage 中持久化的 FLOW-CTR-005 RunResult 正文。两者不可互相替代。
+- **语义**：鉴权后由 `GetRunResultService` 先执行 Run 资源级读取授权，再读取该 Run 持久化的 RunResult；`report` 字段是持久化载荷的**原样字节**，不接受任何中间层重新序列化。`result_schema_version` 只能为 `2.0.0`。
+- **无报告行为**：Run 存在但无完整报告时返回 `404 researchflow.run_result_not_found`，**不得**返回空壳报告或降级为空对象。
+- **可用性门控**：仅当组合根装配了报告读取用例时注册该路由；未装配时 `404 researchflow.report_read_unavailable`。
+- **错误语义**：`401` 未认证、`403` Run 读取授权拒绝、`404` Run 不存在/无报告/端点未装配、`5xx` 存储或完整性故障。
+- **兼容性**：additive；不改变既有三条基础路由与 `/results` 语义；Run Aggregate DTO 仅在存在 `result_ref` 时以 `1.1.0` 投影，其余情况保持创建时的契约版本。

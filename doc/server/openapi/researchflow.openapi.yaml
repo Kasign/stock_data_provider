@@ -89,6 +89,31 @@ paths:
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
         '5XX': { $ref: '#/components/responses/PublicError' }
+  /api/v1/researchflow/runs/{run_ref}/result:
+    get:
+      operationId: getResearchflowRunReport
+      summary: Read the persisted complete report of an authorized Run
+      description: >-
+        Returns the stored FLOW-CTR-005 RunResult payload verbatim inside an
+        identity envelope. This IS the complete research report, unlike the
+        restricted /results projection. A Run without a complete report returns
+        404 rather than an empty shell (DEC-PLAT-002-081, SRV-CTR-001 additive).
+      parameters:
+        - name: run_ref
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 255 }
+      responses:
+        '200':
+          description: Persisted complete Run report
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-001/run-report-response-1.0.0.schema.json'
+        '401': { $ref: '#/components/responses/PublicError' }
+        '403': { $ref: '#/components/responses/PublicError' }
+        '404': { $ref: '#/components/responses/PublicError' }
+        '5XX': { $ref: '#/components/responses/PublicError' }
   /api/v1/researchflow/runs/{run_ref}/cancel:
     post:
       operationId: cancelResearchflowRun

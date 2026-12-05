@@ -38,9 +38,10 @@ type CancelRunUseCase interface {
 }
 
 type OwnerServices struct {
-	CreateRun CreateRunUseCase
-	GetRun    GetRunUseCase
-	CancelRun CancelRunUseCase
+	CreateRun    CreateRunUseCase
+	GetRun       GetRunUseCase
+	CancelRun    CancelRunUseCase
+	GetRunResult GetRunResultUseCase
 }
 
 func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, error) {
@@ -77,5 +78,14 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 	if err != nil {
 		return nil, err
 	}
-	return &OwnerServices{CreateRun: createRun, GetRun: getRun, CancelRun: cancelRun}, nil
+	getRunResult, err := application.NewGetRunResultService(
+		dependencies.Identity, store, store, store,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &OwnerServices{
+		CreateRun: createRun, GetRun: getRun, CancelRun: cancelRun,
+		GetRunResult: getRunResultUseCase{service: getRunResult},
+	}, nil
 }

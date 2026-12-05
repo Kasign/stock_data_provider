@@ -24,16 +24,24 @@ type researchflowGetRunUseCase interface {
 	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
 
+// researchflowGetRunResultUseCase is the authorized complete-report read. It is
+// deliberately separate from the domain result read: a Run can have authorized
+// Quant results and still have no complete report.
+type researchflowGetRunResultUseCase interface {
+	GetRunResult(context.Context, string) (researchflowbootstrap.RunResultRecord, error)
+}
+
 type researchflowCancelRunUseCase interface {
 	CancelRun(context.Context, string) (researchflowbootstrap.CancelRunResult, error)
 }
 
 type researchflowOwnerComposition struct {
-	execution *researchflowComposition
-	newsStage *newsmodulebootstrap.ResearchflowCapabilities
-	createRun researchflowCreateRunUseCase
-	getRun    researchflowGetRunUseCase
-	cancelRun researchflowCancelRunUseCase
+	execution    *researchflowComposition
+	newsStage    *newsmodulebootstrap.ResearchflowCapabilities
+	createRun    researchflowCreateRunUseCase
+	getRun       researchflowGetRunUseCase
+	cancelRun    researchflowCancelRunUseCase
+	getRunResult researchflowGetRunResultUseCase
 }
 
 func newResearchflowOwnerComposition(
@@ -72,6 +80,7 @@ func newResearchflowOwnerCompositionFromExecution(
 	return &researchflowOwnerComposition{
 		execution: execution, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, getRun: services.GetRun, cancelRun: services.CancelRun,
+		getRunResult: services.GetRunResult,
 	}, nil
 }
 

@@ -22,6 +22,7 @@ type RunSnapshot struct {
 	TemplateFingerprint  string
 	InputSnapshotRefs    []string
 	ResultSummaryRef     *string
+	ResultRef            *string
 	OriginatingRequestID *string
 	CorrelationID        string
 	TerminationReason    *string

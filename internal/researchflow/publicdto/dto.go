@@ -40,6 +40,7 @@ type Run struct {
 	TemplateFingerprint  string     `json:"template_fingerprint"`
 	InputSnapshotRefs    []string   `json:"input_snapshot_refs"`
 	ResultSummaryRef     *string    `json:"result_summary_ref"`
+	ResultRef            *string    `json:"result_ref,omitempty"`
 	OriginatingRequestID *string    `json:"originating_request_id"`
 	CorrelationID        string     `json:"correlation_id"`
 	TerminationReason    *string    `json:"termination_reason"`
@@ -117,13 +118,24 @@ func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
 	return out
 }
 
+// RunSchemaVersionWithResult is emitted only when the projection actually carries
+// result_ref. Run 1.1.0 is additive over the frozen 1.0.0, and a frozen 1.0.0
+// payload cannot express a report reference at all, so the version follows the
+// payload instead of drifting silently for Runs without a report.
+const RunSchemaVersionWithResult = "1.1.0"
+
 func RunFromApplication(value application.RunSnapshot) Run {
+	schemaVersion := value.SchemaVersion
+	if value.ResultRef != nil {
+		schemaVersion = RunSchemaVersionWithResult
+	}
 	return Run{
-		SchemaVersion: value.SchemaVersion, RunRef: value.RunRef, Status: value.Status,
+		SchemaVersion: schemaVersion, RunRef: value.RunRef, Status: value.Status,
 		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
 		TemplateRef: value.TemplateRef, TemplateVersion: value.TemplateVersion,
 		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
 		ResultSummaryRef:     cloneStringPointer(value.ResultSummaryRef),
+		ResultRef:            cloneStringPointer(value.ResultRef),
 		OriginatingRequestID: cloneStringPointer(value.OriginatingRequestID),
 		CorrelationID:        value.CorrelationID, TerminationReason: cloneStringPointer(value.TerminationReason),
 		CreatedAt: value.CreatedAt.UTC(), StartedAt: cloneTimePointer(value.StartedAt),

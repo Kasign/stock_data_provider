@@ -26,6 +26,8 @@ type persistenceStore interface {
 	application.StageOutputResourceReader
 	application.AttemptReader
 	application.OutboxStore
+	application.DomainRunReader
+	application.RunResultReader
 }
 
 // templatePublisher is the private immutable template read/publish port.

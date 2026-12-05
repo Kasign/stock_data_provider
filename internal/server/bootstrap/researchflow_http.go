@@ -21,6 +21,9 @@ type researchflowHTTPHandler struct {
 	// resultRead 是阶段 2.3 的结果读取窄端口；由 Owner Session 认证后调用。
 	// 生产装配指向 researchflowRunResultReadService，测试可用 stub 验证边界。
 	resultRead researchflowResultReadPort
+	// reportRead 是完整报告读取端口。它与 resultRead 有意分开：一个 Run 可能有
+	// 已授权的领域结果，但仍没有完整报告（摘要型模板或报告投影失败）。
+	reportRead researchflowGetRunResultUseCase
 }
 
 // researchflowResultReadPort 是 HTTP 层对 Server 结果读取用例的窄端口。
@@ -60,6 +63,7 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 		cookieName:    owner.cookie.Name,
 		composition:   owner.researchflow,
 		resultRead:    resultRead,
+		reportRead:    owner.researchflow.getRunResult,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/researchflow/runs", handler.create)
@@ -67,6 +71,9 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 	mux.HandleFunc("POST /api/v1/researchflow/runs/{run_ref}/cancel", handler.cancel)
 	if resultRead != nil {
 		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/results", handler.getResults)
+	}
+	if handler.reportRead != nil {
+		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/result", handler.getReport)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated, ok := handler.authenticate(w, r)
@@ -188,6 +195,47 @@ func (h *researchflowHTTPHandler) getResults(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(response)
 }
 
+// researchflowReportResponse wraps the persisted RunResult verbatim. The report
+// body is never re-serialized from a Go struct: the frozen RunResult schema stays
+// the single authority for its content.
+type researchflowReportResponse struct {
+	SchemaVersion       string          `json:"schema_version"`
+	RunRef              string          `json:"run_ref"`
+	ResultRef           string          `json:"result_ref"`
+	ResultSchemaVersion string          `json:"result_schema_version"`
+	Report              json.RawMessage `json:"report"`
+}
+
+// getReport serves the authorized complete report of one Run. Authorization is
+// decided inside GetRunResult (Run ownership/grant), never by the HTTP layer.
+func (h *researchflowHTTPHandler) getReport(w http.ResponseWriter, r *http.Request) {
+	if h.reportRead == nil {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.report_read_unavailable",
+			Message: "Researchflow report read is not configured",
+		})
+		return
+	}
+	runRef := r.PathValue("run_ref")
+	record, err := h.reportRead.GetRunResult(r.Context(), runRef)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	response := researchflowReportResponse{
+		SchemaVersion:       "1.0.0",
+		RunRef:              record.RunRef,
+		ResultRef:           record.ResultRef,
+		ResultSchemaVersion: record.SchemaVersion,
+		Report:              record.Payload,
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
 func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil {
 		body, err := io.ReadAll(r.Body)
@@ -246,6 +294,11 @@ func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 		writePublicError(w, r, http.StatusConflict, publicError{
 			Class: "conflict", Code: "researchflow.run_state_conflict",
 			Message: "Researchflow Run cannot be changed in its current state",
+		})
+	case errors.Is(err, researchflowbootstrap.ErrRunResultNotFound):
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.run_result_not_found",
+			Message: "Researchflow Run has no complete report",
 		})
 	case errors.Is(err, researchflowbootstrap.ErrRunNotFound):
 		writePublicError(w, r, http.StatusNotFound, publicError{

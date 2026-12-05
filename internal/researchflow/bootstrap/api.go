@@ -46,6 +46,7 @@ var (
 	ErrUnauthenticated            = application.ErrUnauthenticated
 	ErrRunNotFound                = application.ErrRunNotFound
 	ErrRunAccessDenied            = application.ErrRunAccessDenied
+	ErrRunResultNotFound          = application.ErrRunResultNotFound
 	ErrIdempotencyConflict        = application.ErrIdempotencyConflict
 	ErrRunVersionConflict         = application.ErrRunVersionConflict
 	ErrRunCancellationDenied      = application.ErrRunCancellationDenied

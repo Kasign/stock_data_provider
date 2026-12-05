@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:run-report-response:1.0.0",
+  "title": "SRV-CTR-001 Complete Run Report Response 1.0.0",
+  "description": "Authorized read of the persisted Researchflow complete RunResult. report is the stored RunResult payload verbatim and is owned by FLOW-CTR-005; this envelope only carries its identity. A Run without a complete report returns 404 rather than an empty shell.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_ref", "result_ref", "result_schema_version", "report"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "run_ref": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
+    "result_ref": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
+    "result_schema_version": {
+      "type": "string",
+      "enum": ["2.0.0"],
+      "description": "The FLOW-CTR-005 RunResult contract version carried in report.schema_version."
+    },
+    "report": {
+      "type": "object",
+      "description": "The persisted RunResult payload, byte-identical to what Storage holds. Its shape is owned by doc/researchflow/schema/run-result-<version>.schema.json; this envelope deliberately does not restate it."
+    }
+  }
+}
