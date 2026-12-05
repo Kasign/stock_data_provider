@@ -28,7 +28,7 @@
 | D4 | 结论→证据单向权威 | 新闻结论的 `supporting_evidence_refs` 是唯一权威关联；`Evidence.claim_ref` 降为可选缓存，不再作为完整性要求 |
 | D5 | 降级报告 | 新闻时间不可证、Quant 部分降级、新闻条数少 → 允许出报告并标注；无风险结论 → 不出报告 |
 | D6 | 同 Run 并行 | 报告型模板 = News Feed + 4 个 Quant Stage，无依赖并行；新闻抓取单独放宽超时 |
-| D7 | 报告格式 1.1.0 | `conclusion` 必填、`explanation` 可选、`risk_decision` 保持必填；1.0.0 字节不动 |
+| D7 | 报告格式 2.0.0 | `conclusion` 必填、`explanation` 可选且可 null、`explanation_status` 必填、`risk_decision` 保持必填；按 GOV-CTR-004 必填性/类型变化属 MAJOR，故发布 2.0.0（不采用 1.1.0）；1.0.0 字节不动 |
 | D8 | 可执行性 | 仅"全部步骤严格通过 + 风险结论为 pass"标 `actionable`；其余 `research_only` |
 | D9 | 并发与超时 | 全局 Worker 数与单 Run 并行度拆成两个配置；新闻 Stage 超时 10–15 分钟；Run 总时限 60–90 分钟 |
 | D10 | 不越界 | LLM 文本不得进入 conclusion/claim/risk；不得伪造 `available_at`；不新增占位 Stage |
@@ -73,7 +73,7 @@
 
 | 编号 | 工作 | 依赖 | 退出条件 |
 |---|---|---|---|
-| P1-01 | 契约：新增 DEC（两层结论、LLM 可选、结论→证据单向、降级边界）；`run-result` 升 1.1.0，`conclusion` 必填、`explanation` 可选；Schema/Golden 重签；PLAT-002 登记 | — | DEC accepted；Schema/Golden 通过；1.0.0 字节不变 |
+| P1-01 | 契约：新增 DEC-080（两层结论、LLM 可选、结论→证据单向、降级边界）；`run-result` 升 **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选且可 null、`explanation_status` 必填）；Schema/Golden 重签；PLAT-002 登记 | — | DEC accepted；Schema/Golden 通过；1.0.0 字节不变 |
 | P1-02 | Research：新增 `BuildNewsConclusion`（单条证据→结论，落 Claim）与 `BuildReportConclusion`（全量→文本+可执行性，纯规则）；可信 CallerRef/Purpose | P1-01 | 单测覆盖：正常、时间缺失、证据不足、引用不存在 |
 | P1-03 | 关联改造：Composer 改为结论→证据单向校验；`Evidence.ClaimRef` 可选；删除"每条证据必须 claim_ref"；同步变异测试 | P1-01 | 断链/跨 Run/时点漂移必须失败 |
 | P1-04 | Projector 改造：Model 可空、无 LLM 跳过解释、调用 Research 两个接口、降级标注；**补成功路径测试** | P1-02,P1-03 | 有 LLM / 无 LLM / 降级三条路径通过；LLM 污染被拒 |
@@ -93,7 +93,8 @@
 - 用 LLM 生成或改写 conclusion、claim、risk。
 - 回填历史 `available_at` 或修改 1.0.0 的 Schema/Golden 字节。
 
-## 7. 待确认项（实施前必须落定）
+## 7. 已定口径（2026-12-05 落定，见 DEC-PLAT-002-080）
 
-1. **LLM 失败是否阻断报告**：本设计按 D3 取"不阻断"，并在报告中记录 `explanation_status=absent|failed`；若要求"有 LLM 时失败即不出报告"，需要改回 fail-closed。
-2. **`risk_decision` 是否允许降级**：本设计取"无风险结论不出报告"；若允许"风险未知仍出报告"，需放宽 Schema 与可执行性规则。
+1. **LLM 失败不阻断报告**：未配置记 `explanation_status=unconfigured`，调用失败记 `failed`，正常记 `complete`；报告照常生成，不伪造 provider/model/response 身份。
+2. **无风险结论不出报告**：`risk_decision` 保持必填；缺少风险结论时按 fail-closed 处理，Run 仍按 ResultSummary 正常终结。
+3. 其余降级（`available_at` 缺失、部分 Quant 降级、新闻条数少）允许出报告，但 `data_status=degraded` 且 `actionability=research_only`。

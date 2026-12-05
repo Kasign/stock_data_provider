@@ -69,6 +69,7 @@ func TestPublicDTOSchemaGoldens(t *testing.T) {
 		{"attempt-1.0.0.schema.json", "attempt-running-1.0.0.golden.json"},
 		{"attempt-1.0.0.schema.json", "attempt-failed-1.0.0.golden.json"},
 		{"run-result-1.0.0.schema.json", "run-result-1.0.0.golden.json"},
+		{"run-result-2.0.0.schema.json", "run-result-2.0.0.golden.json"},
 		{"run-1.1.0.schema.json", "run-created-1.1.0.golden.json"},
 		{"run-1.1.0.schema.json", "run-partial-with-result-1.1.0.golden.json"},
 		{"run-1.1.0.schema.json", "run-cancelled-1.1.0.golden.json"},
