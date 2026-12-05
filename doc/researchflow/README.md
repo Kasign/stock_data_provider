@@ -34,6 +34,7 @@
 - [FLOW-006 Result Validation](./06-FLOW-006结果综合与校验实施说明.md)
 - [Stage Provider Envelope 与 Output Registry](./07-Stage-Provider-Envelope与Output-Registry实施记录.md)
 - [Stage Output 不可变资源与 Worker 原子提交](./08-Stage-Output不可变资源与Worker原子提交设计.md)
+- [完整报告 Projector 接线设计](./09-完整报告Projector接线设计.md)：P1 Context/Claims 生产与报告投影的现行实施设计。
 - `schema/`、`golden/`：机器契约和固定样例。
 
 ## 历史决策与实现记录
