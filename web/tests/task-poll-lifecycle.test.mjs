@@ -78,7 +78,12 @@ test("lifecycle listeners can be removed", () => {
 });
 
 test("app wires visibility and BFCache lifecycle only to task polling", async () => {
-  const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  // 任务轮询已迁到 views/research/run.js；按原主入口位置拼回，保证函数边界切片有效。
+  const [appSource, researchRunModule] = await Promise.all([
+    readFile(new URL("../src/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/views/research/run.js", import.meta.url), "utf8")
+  ]);
+  const app = appSource.replace("const researchRun = createResearchRunView({", researchRunModule + "const researchRun = createResearchRunView({");
   assert.match(app, /pollPausedForVisibility: false/);
   assert.match(app, /function pauseTaskPollingForHiddenPage\(\)[\s\S]*?state\.pollPausedForVisibility = true;[\s\S]*?stopTaskPolling\(\);/);
   assert.match(app, /function resumeTaskPollingAfterVisiblePage\(\)[\s\S]*?state\.pollPausedForVisibility = false;[\s\S]*?pollTaskSafely\(state\.pollGeneration\)/);

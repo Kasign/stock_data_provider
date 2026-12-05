@@ -1,9 +1,9 @@
-import { readFile } from "node:fs/promises";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
+import { cssBundle } from "./css-bundle.mjs";
 
-const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
-const root = postcss.parse(css, { from: "web/styles.css" });
+const css = cssBundle;
+const root = postcss.parse(css, { from: "web/css-bundle" });
 const rules = [];
 const declarations = [];
 let atRuleCount = 0;
@@ -273,7 +273,7 @@ if (rules.length < 1000 || declarations.length < 2000) {
 }
 
 console.log(JSON.stringify({
-  file: "web/styles.css",
+  file: "web/css-bundle",
   bytes: Buffer.byteLength(css),
   lines: css.split("\n").length,
   rules: rules.length,

@@ -98,7 +98,8 @@ try {
     return route.continue();
   });
 
-  await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  // 关闭进入页自动读取，保持本用例按请求序号编排的确定性时序。
+  await page.goto(baseUrl + "?autoQuotes=0", { waitUntil: "domcontentloaded" });
   await page.locator('.nav-link[data-view="watchlist"]').click();
   const refresh = page.locator("#refresh-watchlist-quotes");
   const status = page.locator("#watchlist-quote-refresh-status");
@@ -116,7 +117,7 @@ try {
   releaseFirst();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("本次响应已丢弃"));
   assert.match(await list.textContent(), /000001\.SZ/);
-  assert.doesNotMatch(await list.textContent(), /批量采集 11\/04 09:01/);
+  assert.doesNotMatch(await list.textContent(), /1,800\.00/, "discarded response must not apply stale quote data");
   assert.match(await status.textContent(), /请按当前清单重新刷新/);
 
   // 恢复原成员集合后，只改变分组：分组不改变行情请求范围，响应应正常应用。
@@ -132,7 +133,7 @@ try {
   })));
   releaseSecond();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("批量行情已返回 1 / 1"));
-  assert.match(await list.textContent(), /批量采集/);
+  assert.match(await list.textContent(), /1,800\.00/, "batch quotes must still apply when only the group assignment changes");
 
   // 第二个标签页修改自选股成员时，当前页应立即同步列表并中止在途批量行情。
   const otherPage = await context.newPage();
@@ -168,7 +169,7 @@ try {
   // 刷新失败保留上次成功快照时，行内状态必须明确标记为旧数据。
   await page.locator("#refresh-watchlist-quotes").click();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("标记为旧数据"));
-  assert.match(await page.locator(".watchlist-tracking-line").first().textContent(), /上次成功快照/);
+  assert.match(await page.locator(".watchlist-quote-alert").first().textContent(), /上次成功快照/);
 
   // 部分成功：成功项正常展示，失败项显示明确错误码。
   await page.evaluate(() => localStorage.setItem("stock-provider-webui.watchlist.v1", JSON.stringify([
@@ -179,8 +180,8 @@ try {
   await page.locator('.nav-link[data-view="watchlist"]').click();
   await page.locator("#refresh-watchlist-quotes").click();
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("批量行情已返回 1 / 2"));
-  assert.match(await page.locator("#watchlist-list .watchlist-item").filter({ hasText: "600519.SH" }).locator(".watchlist-tracking-line").nth(0).textContent(), /行情快照：/);
-  assert.match(await page.locator("#watchlist-list .watchlist-item").filter({ hasText: "000001.SZ" }).locator(".watchlist-tracking-line").nth(0).textContent(), /批量行情不可用：quote_unavailable/);
+  assert.match(await page.locator("#watchlist-list .watchlist-item").filter({ hasText: "600519.SH" }).locator(".watchlist-quote-metrics").textContent(), /最新价/);
+  assert.match(await page.locator("#watchlist-list .watchlist-item").filter({ hasText: "000001.SZ" }).locator(".watchlist-quote-alert").nth(0).textContent(), /批量行情不可用：quote_unavailable/);
   assert.match(await status.textContent(), /失败 1 只/);
 
   // 空 items：所有请求标的均须显示明确失败，不能退化为“未加载”。
@@ -188,7 +189,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#watchlist-quote-refresh-status")?.textContent.includes("批量行情已返回 0 / 2"));
   assert.match(await status.textContent(), /失败 2 只/);
   for (const symbol of ["600519.SH", "000001.SZ"]) {
-    const line = page.locator("#watchlist-list .watchlist-item").filter({ hasText: symbol }).locator(".watchlist-tracking-line").nth(0);
+    const line = page.locator("#watchlist-list .watchlist-item").filter({ hasText: symbol }).locator(".watchlist-quote-alert").nth(0);
     assert.match(await line.textContent(), /批量行情不可用：missing_response_item/);
   }
   assert.deepEqual(pageErrors, []);

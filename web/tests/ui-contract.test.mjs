@@ -1,15 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { cssBundle, cssManifest, cssSources } from "./css-bundle.mjs";
 
-const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView] = await Promise.all([
+const cssVersion = (source) => createHash("sha1").update(source).digest("hex").slice(0, 10);
+
+const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskModule, stylesheet, watchlistModule, apiClient, marketActivity, stockResearch, marketOverview, dataCenter, healthCheck, marketHTTPServer, marketOpenAPI, marketStocksModule, notificationPreferences, taskWorkflow, localAlertDrafts, taskEventFormat, taskEventView, taskEventNode, taskResultView, watchlistItemView, watchlistBulkModule, watchlistActionsModule, watchlistRenderModule, screeningModule, researchRunModule] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
   readFile(new URL("../../doc/server/schema/SRV-CTR-001/create-run-request-1.1.0.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../../doc/server/schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../src/recent-tasks.js", import.meta.url), "utf8"),
-  readFile(new URL("../styles.css", import.meta.url), "utf8"),
+  Promise.resolve(cssBundle),
   readFile(new URL("../src/watchlist.js", import.meta.url), "utf8"),
   readFile(new URL("../src/api.js", import.meta.url), "utf8"),
   readFile(new URL("../src/market-activity.js", import.meta.url), "utf8"),
@@ -27,7 +31,12 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../src/task-event-view.js", import.meta.url), "utf8"),
   readFile(new URL("../src/task-event-node.js", import.meta.url), "utf8"),
   readFile(new URL("../src/task-result-view.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8")
+  readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/watchlist/render.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/research/run.js", import.meta.url), "utf8")
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
@@ -43,7 +52,23 @@ const researchflowResultView = await readFile(new URL("../src/researchflow-resul
 const researchflowResultContract = await readFile(new URL("../../doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json", import.meta.url), "utf8");
 
 // UI 控制器和功能模块分拆后，跨模块契约应检查实际参与运行的源码集合。
-const app = [appSource, recentTaskModule, watchlistModule, marketOverview, marketActivity, stockResearch, dataCenter, healthCheck, marketStocksModule, taskWorkflow, watchlistItemView, watchlistImportPreviewView, watchlistTrackingViewModel, watchlistListViewModel].join("\n");
+// 部分断言按函数边界切片（如 pollTask → createTask），因此模块要按它在主入口中的原位置拼回，
+// 保持与原文件一致的声明顺序；这不是放宽标准，而是让切片仍然切开同一段运行代码。
+function bundleInSourceOrder(base, moduleSource, marker) {
+  const at = base.indexOf(marker);
+  assert.notEqual(at, -1, "bundle marker should exist: " + marker);
+  return base.slice(0, at) + flattenFunctionDeclarations(moduleSource) + base.slice(at);
+}
+
+// 视图模块把函数包在工厂里，声明行缩进两格。只把函数声明行提到顶层缩进，
+// 函数体内部缩进不动：这样 "\nfunction X" 这类边界切片能工作，
+// 而依赖函数体缩进形态的断言不受影响。
+function flattenFunctionDeclarations(source) {
+  return source.replace(/^  (async function |function )/gm, "$1");
+}
+
+const baseApp = [appSource, recentTaskModule, watchlistModule, marketOverview, marketActivity, stockResearch, dataCenter, healthCheck, marketStocksModule, taskWorkflow, watchlistItemView, watchlistImportPreviewView, watchlistTrackingViewModel, watchlistListViewModel].join("\n");
+const app = bundleInSourceOrder(baseApp, researchRunModule, "const researchRun = createResearchRunView({");
 
 function finalCssRuleBody(selector) {
   const start = stylesheet.lastIndexOf(selector);
@@ -93,12 +118,12 @@ test("自选股辅助字段顺序与工作区导入预览契约完整", () => {
   assert.equal([...html.matchAll(/data-watchlist-field-order="/g)].length, 5);
   assert.equal([...html.matchAll(/data-watchlist-field-order-move="(?:up|down)"/g)].length, 10);
   assert.match(app, /watchlistDisplayOrder: \[\.\.\.document\.querySelectorAll\("\[data-watchlist-field-order\]"\)\]/);
-  assert.match(app, /buildWatchlistTrackingFields\(\{/);
+  assert.match(watchlistRenderModule, /buildWatchlistTrackingFields\(\{/);
   assert.match(watchlistTrackingViewModel, /const displayFieldNodes = \{/);
   assert.match(watchlistTrackingViewModel, /updated: \{ className: "watchlist-item-meta"/);
   assert.match(watchlistTrackingViewModel, /\.filter\(\(field\) => Array\.isArray\(displayFields\) && displayFields\.includes\(field\)\)/);
-  assert.match(watchlistItemView, /trackingFields\.forEach\(\(field\)/);
-  assert.match(watchlistItemView, /className = "watchlist-tracking-summary"/);
+  assert.match(watchlistItemView, /trackingFields\.find\(\(field\) =>/);
+  assert.doesNotMatch(watchlistItemView, /className = "watchlist-tracking-summary"/, "卡片不再重复渲染整块状态区");
   assert.match(app, /const BROWSER_DATA_VERSION = 3/);
   assert.match(app, /!\[1, 2, BROWSER_DATA_VERSION\]\.includes\(payload\.version\)/);
   assert.match(html, /<dialog[^>]+id="browser-data-import-dialog"/);
@@ -218,9 +243,8 @@ test("Run 结果重读采用单次请求锁并只由当前代际解锁按钮", (
 test("watchlist marks a retained Run result when re-reading fails and refreshes on recovery", () => {
   assert.ok(app.includes('runResultReadStatus: ""'));
   assert.ok(app.includes('runResultReadError: ""'));
-  const watchlistStart = app.indexOf("function renderWatchlist(");
-  const watchlistEnd = app.indexOf("\nfunction addCurrentSymbolToWatchlist(", watchlistStart);
-  const watchlist = app.slice(watchlistStart, watchlistEnd);
+  // 渲染层已迁到 views/watchlist/render.js，直接对该模块断言。
+  const watchlist = watchlistRenderModule;
   assert.match(watchlistTrackingViewModel, /正在重读，尚未确认/);
   assert.match(watchlistTrackingViewModel, /重试中，尚未确认/);
   assert.match(watchlistTrackingViewModel, /本次读取失败/);
@@ -234,8 +258,8 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：暂时不可读，正在自动重试/);
   assert.match(watchlistTrackingViewModel, /当前 Run 结果：读取失败/);
   assert.match(loader, /state\.runResultReadStatus = "loading"/);
-  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) renderWatchlist\(\)/);
-  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) renderWatchlist\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "retrying"[\s\S]*?if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\)/);
+  assert.match(loader, /state\.runResultReadStatus = "error"[\s\S]*?if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\)/);
 });
 
 test("creation, contract confirmation, and history restoration use distinct task status labels", () => {
@@ -258,9 +282,7 @@ test("task restoration and manual refresh mark cached status as unconfirmed", ()
   assert.match(poller, /const taskStatus = mapRunStatusToTaskStatus\(view\.status\);/);
   assert.match(poller, /state\.taskStatus = taskStatus;\s*state\.taskStatusLoading = false;\s*state\.taskStatusError = "";\s*state\.taskStatusErrorRetrying = false;/);
   assert.match(poller, /if \(taskError\) \{\s*state\.taskStatusLoading = false;/);
-  const watchStart = app.indexOf("function renderWatchlist(");
-  const watchEnd = app.indexOf("\nfunction addCurrentSymbolToWatchlist(", watchStart);
-  const watchlist = app.slice(watchStart, watchEnd);
+  const watchlist = watchlistRenderModule;
   assert.match(watchlistTrackingViewModel, /currentTask\.statusLoading \|\| Boolean\(currentTask\.statusError\)/);
   assert.match(watchlistTrackingViewModel, /正在确认服务端状态（上次状态：/);
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
@@ -393,7 +415,7 @@ test("Run 结果读取准备阶段异常也会复位忙碌锁", () => {
   const loader = start >= 0 && end > start ? app.slice(start, end) : "";
   const outerTry = loader.indexOf("try {");
   const busy = loader.indexOf("setRunResultReloadBusy(true);");
-  const setupRender = loader.indexOf('if (state.view === "watchlist") renderWatchlist();', busy);
+  const setupRender = loader.indexOf('if (state.view === "watchlist") refreshWatchlist();', busy);
   const whileStart = loader.indexOf("while (true)", busy);
   const outerCatch = loader.lastIndexOf("} catch (error) {");
   const outerFinally = loader.lastIndexOf("} finally {");
@@ -428,7 +450,7 @@ test("task polling errors mark last-known status stale and successful refresh cl
   assert.ok(poller.includes("state.taskStatusErrorRetrying = isRetryableApiError(taskError) && !taskError.responseContractError;"), "区分自动重试与永久暂停");
   assert.ok(poller.includes('state.taskStatusError = "";'), "下一次有效 Task 回包清除旧错误");
   assert.ok(poller.includes('setQualityPill($("#task-status-pill"), "unknown", state.taskStatusErrorRetrying ? "状态刷新失败" : "状态读取失败")'), "任务状态徽标不得继续冒充为已确认的 running/succeeded");
-  const watchlistRenderer = app.slice(app.indexOf("function renderWatchlist("), app.indexOf("\nfunction addCurrentSymbolToWatchlist("));
+  const watchlistRenderer = watchlistRenderModule;
   assert.ok(watchlistTrackingViewModel.includes("状态读取异常（上次状态："), "自选卡片应将上次状态标为未验证");
   assert.ok(watchlistTrackingViewModel.includes("自动重试中") && watchlistTrackingViewModel.includes("自动刷新已暂停"), "自选卡片应区分临时错误与永久错误");
   const manualStart = app.indexOf('$("#refresh-task").addEventListener("click"');
@@ -535,7 +557,7 @@ test("最近研究 Run 与自选股文字字号由组件基础规则负责", () 
     [".recent-runs-item-main small", "12px"],
     [".recent-runs-item-status", "12px"],
     [".watchlist-panel .panel-heading p", "13px"],
-    [".watchlist-name-field", "13px"],
+    [".watchlist-name", "14px"],
     [".watchlist-item-meta", "12px"],
     [".watchlist-action", "13px"],
     [".watchlist-feedback", "13px"]
@@ -588,13 +610,13 @@ test("structured analysis results use readable typography and mobile-safe layout
 
 
 test("watchlist list projection is pure and reuses the existing sort domain", () => {
-  assert.match(appSource, /buildWatchlistListViewModel\(\{/);
+  assert.match(watchlistRenderModule, /buildWatchlistListViewModel\(\{/);
   assert.match(watchlistListViewModel, /import \{ sortWatchlistItems \} from "\.\/watchlist-sort\.js"/);
   assert.match(watchlistListViewModel, /export function buildWatchlistListViewModel\(/);
   assert.doesNotMatch(watchlistListViewModel, /\bstate\.|localStorage|document\.|querySelector|addEventListener|fetch\(/);
   assert.match(watchlistListViewModel, /groupAssignments|assignments/);
   assert.match(watchlistListViewModel, /filterCountText/);
-  assert.match(appSource, /syncWatchlistQuoteMembership\(records\)/);
+  assert.match(watchlistRenderModule, /syncWatchlistQuoteMembership\(records\)/);
   assert.match(appSource, /renderResearchStockList\(\)/);
 });
 
@@ -602,21 +624,25 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   for (const id of ["add-to-watchlist-button", "watchlist-count", "watchlist-feedback", "watchlist-list"]) {
     assert.match(html, new RegExp('id="' + id + '"'), "watchlist control must exist: " + id);
   }
-  assert.match(app, /function renderWatchlist\(/);
-  assert.match(app, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
-  assert.match(app, /removeWatchlistSymbol\(symbol, localStorage\)/);
-  assert.match(appSource, /function handleWatchlistNameChange\(aliasInput\)/);
-  assert.match(appSource, /renameWatchlistSymbol\(symbol, aliasInput\.value, localStorage\)/);
-  assert.match(appSource, /input\[data-watchlist-name-symbol\]/);
-  assert.match(appSource, /buildWatchlistItemNode\(/);
+  assert.match(watchlistRenderModule, /function renderWatchlist\(/);
+  assert.match(watchlistActionsModule, /addWatchlistSymbol\(symbol, defaultName, localStorage\)/);
+  assert.match(watchlistActionsModule, /removeWatchlistSymbol\(symbol, localStorage\)/);
+  assert.doesNotMatch(appSource, /handleWatchlistNameChange|renameWatchlistSymbol|data-watchlist-name-symbol/, "自选不应再保留自定义名称入口");
+  assert.match(watchlistItemView, /className = "watchlist-name"/, "卡片应展示只读中文名称");
+  assert.doesNotMatch(watchlistItemView, /watchlist-name-input|watchlistNameSymbol/, "卡片不应再渲染名称输入框");
+  assert.doesNotMatch(watchlistModule, /export function renameWatchlistSymbol/, "数据层不再提供重命名能力");
+  assert.match(watchlistRenderModule, /buildWatchlistItemNode\(/);
   assert.match(watchlistItemView, /export function buildWatchlistItemNode\(/);
   assert.doesNotMatch(watchlistItemView, /state[.]|localStorage|fetch[(]|addEventListener|querySelector/);
   assert.match(app, /function startAnalysisForSymbol\(input\)/);
-  assert.match(app, /function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("tasks"\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
+  assert.match(app, /function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("research", \{ sub: "run" \}\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
   assert.match(watchlistModule, /WATCHLIST_KEY/);
   assert.doesNotMatch(watchlistModule, /apiKey|runResult|report\s*:/i, "watchlist persistence must not include secrets or report payloads");
   assert.match(stylesheet, /\.watchlist-item\s*\{/);
-  assert.match(stylesheet, /@media \(max-width: 800px\)[\s\S]*?\.watchlist-list \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(stylesheet, /\.watchlist-list \{[^}]*flex-direction:\s*column/, "自选列表必须是纵向列表");
+  assert.doesNotMatch(stylesheet, /\.watchlist-list \{[^}]*grid-template-columns:\s*repeat\(2,/, "自选列表不得恢复两列网格");
+  assert.match(watchlistItemView, /watchlist-quote-metrics/, "股票横条必须渲染多项行情指标");
+  assert.match(watchlistTrackingViewModel, /quote: \{[^}]*metrics: quoteMetrics/, "行情字段必须输出结构化指标");
 });
 
 
@@ -625,7 +651,7 @@ test("analysis tasks can load the browser watchlist and withhold unavailable pos
   assert.match(html, /id="task-symbol-help"[^>]*role="status"/);
   assert.match(html, /<option value="watchlist_scan">自选股扫描（使用下方清单）<\/option>/);
   assert.match(html, /<option value="position_review" disabled>持仓复核（持仓账本接入后开放）<\/option>/);
-  assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
+  assert.match(app, /function fillTaskSymbolsFromWatchlist\(\)[\s\S]*?const watchlistState = watchlistRender.safeReadWatchlistState\(\);[\s\S]*?const records = watchlistState\.items;[\s\S]*?if \(!watchlistState\.storageReadable \|\| !watchlistState\.storageValid\)[\s\S]*?parseAnalysisSymbols\(records\.map\(\(record\) => record\.symbol\)\.join\(","\)\)[\s\S]*?\$\("#task-type"\)\.value = "watchlist_scan"/);
   assert.match(app, /\$\("#load-local-watchlist"\)\.addEventListener\("click", fillTaskSymbolsFromWatchlist\)/);
   assert.match(app, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
   assert.match(app, /createQuantResearchRun\(requestSettings, \{/);
@@ -653,13 +679,14 @@ test("individual stock research uses one detail workspace without duplicate chip
     assert.ok(html.includes('id="' + id + '"'), "research field must exist: " + id);
   }
   assert.ok(!html.includes('id="stock-supplemental-panel"'), "old duplicate chip/flow panel must be gone");
-  const researchView = html.match(/<section class="view" id="research-view"[\s\S]*?(?=<section class="view")/)?.[0] || "";
+  // 统一研究工作区现在是股票详情页：行情、指标、财务与档案都在详情页的横向分区里。
+  const detailView = html.match(/<section class="view" id="stock-view"[\s\S]*?(?=<section class="view\b)/)?.[0] || "";
   for (const id of ["daily-chart-panel", "technical-indicators-panel", "historical-bars-panel", "research-detail-profile", "research-detail-fundamentals", "research-detail-valuations", "research-detail-capital-flow", "research-detail-chip", "research-detail-announcements"]) {
-    assert.ok(researchView.includes('id="' + id + '"'), "unified research workspace must contain " + id);
+    assert.ok(detailView.includes('id="' + id + '"'), "stock detail workspace must contain " + id);
   }
-  assert.match(researchView, /data-research-detail-target="daily-chart-panel"/);
-  assert.match(researchView, /data-research-detail-target="technical-indicators-panel"/);
-  assert.match(app, /function openResearchChartView\(\)[\s\S]*?setView\("research"\)[\s\S]*?daily-chart-panel/);
+  assert.match(detailView, /data-research-detail-target="daily-chart-panel"/);
+  assert.match(detailView, /data-research-detail-target="technical-indicators-panel"/);
+  assert.match(app, /function openResearchChartView\(\)[\s\S]*?setView\("stock", \{ symbol, sub: "chart" \}\)[\s\S]*?daily-chart-panel/);
   assert.match(stockResearch, /runSupplementRequest\("#load-fundamentals"/);
   assert.match(stockResearch, /接口请求成功，但没有返回可展示的筹码指标/);
   assert.match(stockResearch, /接口请求成功，但没有返回可展示的资金流指标/);
@@ -697,8 +724,8 @@ test("watchlist labels task history from a different analysis API address", () =
 test("watchlist task and Run summaries refresh when background state changes", () => {
   const taskRenderer = app.match(/function renderTask\(task\) \{[\s\S]*?\n\}/)?.[0] || "";
   const runRenderer = app.match(/function renderTaskResult\(result\) \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) renderWatchlist\(\);/, "Task 状态更新时刷新可见自选卡片");
-  assert.match(runRenderer, /if \(state\.view === "watchlist"\) renderWatchlist\(\);/, "Run 结果更新时刷新可见自选卡片");
+  assert.match(taskRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Task 状态更新时刷新可见自选卡片");
+  assert.match(runRenderer, /if \(state\.view === "watchlist"\) (?:refreshWatchlist|watchlistRender\.renderWatchlist)\(\);/, "Run 结果更新时刷新可见自选卡片");
 });
 
 test("市场总览与活跃度请求的准备阶段和 finally 异常会收敛", () => {
@@ -766,7 +793,7 @@ test("task polling and saved task references are scoped to the analysis API base
   assert.match(app, /const taskRunBase = state\.runBase \|\| state\.settings\.analysisBase;[\s\S]*?baseRef: taskRunBase/);
   assert.match(app, /旧任务不再自动轮询/);
   const baseInvalidation = app.match(/function invalidateActiveTaskForAnalysisBaseChange\([\s\S]*?\n\}/)?.[0] || "";
-  assert.match(baseInvalidation, /safelyUpdateTaskContextUi\("重绘自选股卡片失败：", \(\) => renderWatchlist\(\)\)/, "切换分析地址后应在安全清理步骤中重绘自选卡片");
+  assert.match(baseInvalidation, /safelyUpdateTaskContextUi\("重绘自选股卡片失败：", \(\) => watchlistRender\.renderWatchlist\(\)\)/, "切换分析地址后应在安全清理步骤中重绘自选卡片");
   assert.match(app, /if \(requestedBase !== state\.settings\.analysisBase\)/);
   assert.match(recentTaskModule, /baseRef: typeof record\.baseRef === "string"/);
 });
@@ -823,9 +850,10 @@ test("global typography has a readable baseline and key UI text is not undersize
   assert.match(stylesheet, /line-height:\s*1\.[456]/);
 });
 test("watchlist bulk selection keeps select-all checked and indeterminate state synchronized", () => {
-  assert.match(app, /selectVisible\.checked = inputs\.length > 0 && count === inputs\.length/);
-  assert.match(app, /selectVisible\.indeterminate = count > 0 && count < inputs\.length/);
-  assert.match(app, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?updateWatchlistBulkControls\(\)/);
+  // 批量选择逻辑已迁到 views/watchlist/bulk.js，主入口只保留渲染后的同步调用。
+  assert.match(watchlistBulkModule, /selectVisible\.checked = inputs\.length > 0 && count === inputs\.length/);
+  assert.match(watchlistBulkModule, /selectVisible\.indeterminate = count > 0 && count < inputs\.length/);
+  assert.match(watchlistRenderModule, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?onRendered\(\)/);
 });
 
 test("recent analysis history exposes historical-only task types", () => {
@@ -893,7 +921,7 @@ test("mobile navigation drawer restores readable labels and can close via overla
   assert.match(app, /#mobile-nav-overlay[\s\S]*?setMobileNavigationOpen\(false, \{ restoreFocus: true \}\)/);
 });
 test("global navigation exposes all planned pages with hash routing and accessible active state", () => {
-  const views = ["market", "tasks", "notifications", "chat", "screening", "alerts", "settings"];
+  const views = ["market", "stocks", "watchlist", "research", "screening", "quant", "chat", "learn", "system", "settings"];
   for (const view of views) {
     assert.match(html, new RegExp('data-view="' + view + '"'), "navigation link missing: " + view);
     assert.match(html, new RegExp('id="' + view + '-view"'), "page shell missing: " + view);
@@ -984,7 +1012,7 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   assert.match(renderer, /if \(isDowngraded\) \{[\s\S]*?renderResearchflowResultsView\(\{ document, view: result, runStatusLabel: taskStatusLabel \}\)[\s\S]*?\} else \{[\s\S]*?renderTaskResultView\(\{ document, result, runStatusLabel, fallbackRunId: state\.runId \}\)/,
     "降级视图与非降级视图必须分发到各自渲染器");
   assert.ok(renderer.includes("renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId })"));
-  assert.ok(renderer.includes('if (state.view === "watchlist") renderWatchlist()'));
+  assert.ok(renderer.includes('if (state.view === "watchlist") refreshWatchlist()'));
   assert.ok(taskResultView.includes("export function renderTaskResultView("));
   assert.ok(taskResultView.includes('document.querySelector("#task-result-structured")'));
   assert.doesNotMatch(taskResultView, /\bstate\b|localStorage|fetch\(/);
@@ -1164,14 +1192,14 @@ test("screening workbench distinguishes unavailable capability from disabled and
   const end = html.indexOf('id="alerts-view"', start);
   const screeningView = html.slice(start, end);
   assert.doesNotMatch(screeningView, /600519|贵州茅台|示例候选|模拟分数/);
-  assert.match(app, /function renderScreeningCapability\(snapshot\)[\s\S]*?resolveScreeningCapability\(snapshot\)/);
-  assert.match(app, /function renderScreeningTask\(snapshot\)[\s\S]*?resolveScreeningTaskState\(snapshot\)/);
-  assert.match(app, /function renderScreeningCandidates\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "candidates"\)/);
-  assert.match(app, /function renderScreeningHistory\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "items"\)/);
-  assert.match(app, /renderScreeningCapability\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningTask\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningCandidates\(\{ supported: false \}\)/);
-  assert.match(app, /renderScreeningHistory\(\{ supported: false \}\)/);
+  assert.match(screeningModule, /function renderScreeningCapability\(snapshot\)[\s\S]*?resolveScreeningCapability\(snapshot\)/);
+  assert.match(screeningModule, /function renderScreeningTask\(snapshot\)[\s\S]*?resolveScreeningTaskState\(snapshot\)/);
+  assert.match(screeningModule, /function renderScreeningCandidates\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "candidates"\)/);
+  assert.match(screeningModule, /function renderScreeningHistory\(snapshot\)[\s\S]*?resolveScreeningCollectionState\(snapshot, "items"\)/);
+  assert.match(app, /screeningView\.renderScreeningCapability\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningTask\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningCandidates\(\{ supported: false \}\)/);
+  assert.match(app, /screeningView\.renderScreeningHistory\(\{ supported: false \}\)/);
   assert.match(screeningView, /id="screening-submit" type="button" disabled/);
   assert.match(screeningView, /当前页本地筛选/);
   assert.match(screeningView, /id="screening-ma-capability-hint"/);
@@ -1182,26 +1210,28 @@ test("screening workbench distinguishes unavailable capability from disabled and
   for (const id of ["screening-condition-logic", "screening-condition-field", "screening-condition-operator", "screening-condition-value", "screening-condition-add", "screening-plan-save", "screening-plan-save-as", "screening-saved-plan-list"]) {
     assert.match(screeningView, new RegExp('id="' + id + '"'), "missing local screening control: " + id);
   }
-  assert.match(app, /function loadScreeningPlan\(id\)[\s\S]*?screeningDraftLogic = plan\.logic[\s\S]*?renderScreeningDraftConditions\(\)/);
-  assert.match(app, /saveCurrentScreeningPlan\(true\)/);
-  assert.match(app, /createScreeningCondition\(\$\("#screening-condition-field"\)/);
+  assert.match(screeningModule, /function loadScreeningPlan\(id\)[\s\S]*?screeningDraftLogic = plan\.logic[\s\S]*?renderScreeningDraftConditions\(\)/);
+  assert.match(screeningModule, /saveCurrentScreeningPlan\(true\)/);
+  assert.match(screeningModule, /createScreeningCondition\(\$\("#screening-condition-field"\)/);
   assert.match(app, /researchNotes\.createFromReport\(item\)/);
   assert.match(app, /onCreateNote:/);
-  assert.match(app, /getCurrentPageSnapshot\(\)/);
-  assert.match(app, /evaluateScreeningConditions\(snapshot\.items, screeningDraftConditions, screeningDraftLogic, \{ expectedAdjustment: snapshot\.adjustment \}\)/);
-  assert.match(app, /不代表全市场扫描/);
+  assert.match(screeningModule, /getMarketStocksSnapshot\(\)/);
+  assert.doesNotMatch(screeningModule, /marketStocks\.getCurrentPageSnapshot\(\)/);
+  assert.match(app, /createScreeningView\(\{[\s\S]*?getMarketStocksSnapshot:/);
+  assert.match(screeningModule, /evaluateScreeningConditions\(snapshot\.items, screeningDraftConditions, screeningDraftLogic, \{ expectedAdjustment: snapshot\.adjustment \}\)/);
+  assert.match(screeningModule, /不代表全市场扫描/);
   assert.doesNotMatch(app, /screening.*localStorage/i);
 });
 
 
 test("当前页选股结果 DOM adapter 只构建行节点，分页快照与选择状态仍由 app 协调", async () => {
   const view = await readFile(new URL("../src/screening-result-view.js", import.meta.url), "utf8");
-  assert.match(app, /renderScreeningLocalResultRowsView\(\{[\s\S]*?document, body, rows, filter, snapshot/);
-  assert.match(app, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?generation === snapshot\.generation/);
-  assert.match(app, /screeningSelectedSymbols\.clear\(\);[\s\S]*?renderScreeningLocalResultRowsView/);
-  assert.match(app, /screeningSelectedSymbols\.add\(checkbox\.value\)/);
-  assert.match(app, /buildScreeningCSV\(/);
-  assert.match(app, /addScreeningResultsToWatchlist\(/);
+  assert.match(screeningModule, /renderScreeningLocalResultRowsView\(\{[\s\S]*?document, body, rows, filter, snapshot/);
+  assert.match(screeningModule, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?generation === snapshot\.generation/);
+  assert.match(screeningModule, /screeningSelectedSymbols\.clear\(\);[\s\S]*?renderScreeningLocalResultRowsView/);
+  assert.match(screeningModule, /screeningSelectedSymbols\.add\(checkbox\.value\)/);
+  assert.match(screeningModule, /buildScreeningCSV\(/);
+  assert.match(screeningModule, /addScreeningResultsToWatchlist\(/);
   assert.match(view, /export function renderScreeningLocalResultRowsView\(/);
   assert.match(view, /screeningLocalSelectSymbol/);
   assert.match(view, /screeningLocalSymbol/);
@@ -1225,7 +1255,8 @@ test("alert center separates rule CRUD, evaluation state, trigger history and de
     assert.match(html, new RegExp('data-alert-evaluation-state="' + state + '"'));
   }
   const start = html.indexOf('id="alerts-view"');
-  const end = html.indexOf('id="settings-view"', start);
+  // 告警页面已内联到系统状态的横向面板，切片到下一个面板为止，避免串入数据中心内容。
+  const end = html.indexOf('id="system-panel-data"', start);
   const alertsView = html.slice(start, end);
   assert.match(alertsView, /不会假保存规则/);
   assert.match(alertsView, /不能静默当作未触发/);
@@ -1467,9 +1498,14 @@ test("market overview and activity use readable secondary text and touch-sized c
 
 
 test("侧边栏将全部工作区作为平级一级 Tab 展示", () => {
-  const views = ["market", "stocks", "watchlist", "research", "tasks", "screening", "alerts", "chat", "notifications", "data", "diagnostics", "settings"];
+  const views = ["market", "stocks", "watchlist", "research", "screening", "quant", "chat", "learn", "system", "settings"];
   assert.equal((html.match(/class="nav-link"/g) || []).length, views.length);
-  assert.equal((html.match(/<h1\b/g) || []).length, views.length, "each first-level view must have one page-level h1");
+  // 每个一级 Tab 与股票详情都要有页面级标题；被收进横向 Tab 的旧子页面不参与计数。
+  for (const view of views) {
+    assert.match(html, new RegExp('id="' + view + '-view"[\\s\\S]*?<h1'), "first-level view needs a page-level h1: " + view);
+  }
+  assert.match(html, /id="stock-view"[\s\S]*?<h1/, "stock detail page needs a page-level h1");
+  assert.match(html, /class="nav-group-label"/, "sidebar groups must use divider labels, not nested menus");
   assert.match(html, /id="market-view"[\s\S]*?<h1>市场总览<\/h1>/);
   for (const view of views) {
     assert.match(html, new RegExp('class="nav-link"[^>]*data-view="' + view + '"'));
@@ -1484,10 +1520,9 @@ test("侧边栏将全部工作区作为平级一级 Tab 展示", () => {
 });
 test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   for (const [view, label] of [
-    ["market", "市场总览"], ["stocks", "个股行情"], ["watchlist", "自选与观察"],
-    ["research", "个股深度研究"], ["tasks", "分析任务"], ["screening", "条件选股"],
-    ["alerts", "告警（待接入）"], ["chat", "问股（待接入）"],
-    ["notifications", "通知中心（待接入）"], ["data", "数据中心"], ["settings", "设置中心"]
+    ["market", "市场总览"], ["stocks", "行情"], ["watchlist", "自选股"],
+    ["research", "研究中心"], ["screening", "选股"], ["quant", "策略与回测"],
+    ["chat", "问股"], ["learn", "学习中心"], ["system", "系统状态"], ["settings", "设置"]
   ]) {
     assert.match(html, new RegExp('data-view="' + view + '"[^>]*aria-label="' + label + '"'));
   }
@@ -1496,10 +1531,13 @@ test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   assert.match(stylesheet, /nav-link-state/);
 });
 test("旧 view hash 在应用启动时恢复原页面，未知 hash 回退首页", () => {
-  assert.match(app, /const requestedInitialView = window\.location\.hash\.slice\(1\)/);
-  assert.match(app, /Object\.hasOwn\(VIEW_META, requestedInitialView\)/);
-  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search \+ "#" \+ initialView\)/);
-  assert.match(app, /setView\(initialView, \{ updateHash: false, refreshData: false \}\)/);
+  assert.match(app, /const initialRoute = parseRoute\(window\.location\.hash\)/);
+  assert.match(app, /window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search \+ initialRoute\.hash\)/);
+  assert.match(app, /setView\(initialRoute\.tab, \{ updateHash: false, refreshData: false, sub: initialRoute\.sub \}\)/);
+  // 旧页面已在 index.html 中内联进横向面板，启动时不再搬运节点。
+  assert.doesNotMatch(app, /migrateLegacyPanels/);
+  assert.match(html, /class="subview-body"/);
+  assert.match(app, /installSubviewNavigation\(\)/);
   assert.match(app, /if \(!state\.ownerSessionAuthenticated\) return/);
   assert.match(app, /void initializeOwnerSessionControls\(\)\.then\(\(authenticated\) => \{\s*if \(authenticated\) refreshAuthenticatedWorkspace\(\);\s*\}\)/);
 });
@@ -1543,21 +1581,17 @@ test("辅助说明、任务元信息和输入占位文字统一使用主题感�
 
   assert.match(
     stylesheet,
-    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-runs-search input::placeholder,\s*\.watchlist-name-input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
+    /\.field input::placeholder,\s*\.field textarea::placeholder,\s*\.recent-runs-search input::placeholder\s*\{[^}]*color:\s*var\(--text-dim\)/,
     "form and local-search placeholders should use the shared contrast-safe token"
   );
   assert.match(
     stylesheet,
-    /:root\[data-theme="light"\] \.field input::placeholder,[\s\S]*?\.watchlist-name-input::placeholder\s*\{\s*color:\s*var\(--text-dim\);/,
+    /:root\[data-theme="light"\] \.field input::placeholder,[\s\S]*?\.recent-runs-search input::placeholder\s*\{\s*color:\s*var\(--text-dim\);/,
     "light-theme placeholder overrides must not restore a low-contrast hard-coded color"
   );
   assert.match(stylesheet, /:root\[data-theme="light"\] \.side-label \{ color: var\(--text-dim\); \}/);
   assert.match(stylesheet, /:root\[data-theme="light"\] \.sidebar-footnote \{ color: var\(--text-dim\); \}/);
-  assert.doesNotMatch(
-    stylesheet,
-    /\.watchlist-name-input::placeholder\s*\{\s*color:\s*#[0-9a-fA-F]{3,8}\s*;/,
-    "a later hard-coded watchlist placeholder rule must not override the shared theme token"
-  );
+  assert.doesNotMatch(stylesheet, /\.watchlist-name-input/, "自选卡片不再使用名称输入框，旧样式应移除");
 });
 
 
@@ -1729,13 +1763,14 @@ test("仅板块资金净流入保留能力占位，已接入维度透传真实�
   );
   assert.match(
     marketOverview,
-    /sectorType=button\.dataset\.sectorType==="concept"\?"concept":"industry"[\s\S]*?void load\("sectors"\)/
+    /sectorType=event\.target\.value==="concept"\?"concept":"industry"[\s\S]*?void load\("sectors"\)/
   );
   assert.match(
     marketOverview,
     /sectorMetric=\["change","amount","five-day","flow"\][\s\S]*?void load\("sectors"\)/
   );
-  assert.match(marketOverview, /data-sector-direction/);
+  assert.match(marketOverview, /sectorDirection=event\.target\.value==="down"\?"down":"up"/);
+  assert.match(marketOverview, /function syncSelect\(selector,value\)/);
   assert.match(marketOverview, /sectorLimit=10/);
   assert.match(marketOverview, /sectorLimit=\[10,20,50,100\]\.includes\(value\)\?value:10/);
   assert.match(marketOverview, /sectorLimitControl\?\.addEventListener\("change"/);
@@ -2003,21 +2038,21 @@ test("任务状态轮询不允许更换已建立的 task_id/run_id 关联", () =
  
 test("个股行情、研究摘要与均线匹配时兼容纯六位代码和带交易所后缀代码", () => {
   assert.match(app, /function sameMarketSymbol\(left, right\)/);
-  assert.match(app, /items\.some\(\(item\) => sameMarketSymbol\(item\.symbol, currentSymbol\)\)/);
-  assert.match(app, /technicalSymbol && sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
-  assert.match(app, /!sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
-  assert.match(app, /sameMarketSymbol\(item\.symbol, currentSymbol\) && Boolean\(quote\)/);
+  assert.match(watchlistRenderModule, /items\.some\(\(item\) => sameMarketSymbol\(item\.symbol, currentSymbol\)\)/);
+  assert.match(watchlistRenderModule, /technicalSymbol && sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
+  assert.match(watchlistRenderModule, /!sameMarketSymbol\(technicalSymbol, currentSymbol\)/);
+  assert.match(watchlistRenderModule, /sameMarketSymbol\(item\.symbol, currentSymbol\) && Boolean\(quote\)/);
   assert.match(app, /state\.quote && sameMarketSymbol\(state\.quote\.symbol \|\| "", symbol\)/);
 });
 
  
 test("自选股报价和任务引用的股票代码比较兼容交易所后缀差异", () => {
-  assert.match(app, /function normalizeWatchlistQuoteSymbol\(value\) \{\s*try \{ return comparableMarketSymbol\(value\);/);
-  assert.match(app, /const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol/);
-  assert.match(app, /const quoteMatches = Boolean\(state\.quote\?\.symbol\) && normalizeLocalSymbol\(state\.quote\.symbol\) === itemSymbol/);
+  assert.match(watchlistRenderModule, /function normalizeWatchlistQuoteSymbol\(value\) \{\s*try \{ return comparableMarketSymbol\(value\);/);
+  assert.match(watchlistRenderModule, /const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol/);
+  assert.match(watchlistRenderModule, /const quoteMatches = Boolean\(state\.quote\?\.symbol\) && normalizeLocalSymbol\(state\.quote\.symbol\) === itemSymbol/);
   assert.match(watchlistTrackingViewModel, /task\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
   assert.match(watchlistTrackingViewModel, /currentTask\.symbols\.some\(\(value\) => normalizeSymbol\(value\) === itemSymbol\)/);
-  assert.match(app, /state\.quote\?\.name && state\.quote\?\.symbol && sameMarketSymbol\(state\.quote\.symbol, symbol\)/);
+  assert.match(watchlistActionsModule, /state\.quote\?\.name && state\.quote\?\.symbol && sameMarketSymbol\(state\.quote\.symbol, symbol\)/);
 });
 
  
@@ -2184,14 +2219,27 @@ test("个股行情默认请求复用统一快照；旧服务仅在 404 时回退
 test("自选股批量行情只请求当前本地清单并在连接变更时清除旧快照", () => {
   assert.match(apiClient, /export function getMarketQuotes\(settings, symbols, signal, \{ timeoutMs = 30000 \} = \{\}\)/);
   assert.match(apiClient, /timeoutMs = 30000/);
-  assert.match(app, /function refreshWatchlistQuotes\(\)/);
-  assert.match(app, /getMarketQuotes\(state\.settings, symbols, controller\.signal\)/);
-  assert.match(app, /state\.watchlistQuotes = nextQuotes/);
-  assert.match(app, /state\.watchlistQuoteSymbols = new Set\(requestedSymbols\)/);
-  assert.match(app, /function syncWatchlistQuoteMembership\(records\)/);
-  assert.match(app, /invalidateWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /function refreshWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /getMarketQuotes\(state\.settings, symbols, controller\.signal\)/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuotes = nextQuotes/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuoteSymbols = new Set\(requestedSymbols\)/);
+  assert.match(watchlistRenderModule, /function syncWatchlistQuoteMembership\(records\)/);
+  assert.match(app, /watchlistRender\.invalidateWatchlistQuotes\(\)/);
   assert.match(html, /id="refresh-watchlist-quotes"/);
   assert.match(html, /id="watchlist-quote-refresh-status"/);
+});
+
+test("进入自选股页自动读取批量行情，且只发一次请求", () => {
+  assert.match(watchlistRenderModule, /function ensureWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /state\.watchlistQuoteStatus !== "idle"\) return;/);
+  assert.match(watchlistRenderModule, /void refreshWatchlistQuotes\(\)/);
+  assert.match(watchlistRenderModule, /autoQuotes.*=== "0"/);
+  assert.match(watchlistRenderModule, /ensureWatchlistQuotes,/);
+  assert.match(app, /nextView === "watchlist"\) \{[\s\S]{0,120}?void watchlistRender\.ensureWatchlistQuotes\(\)/);
+  assert.match(app, /state\.view === "watchlist"\) \{[\s\S]{0,120}?void watchlistRender\.ensureWatchlistQuotes\(\)/);
+  assert.doesNotMatch(html, /不会在打开自选股时自动请求/);
+  assert.match(html, /进入自选股时自动读取行情/);
+  assert.doesNotMatch(app, /批量行情按需读取，不会在打开自选股时自动请求/);
 });
 
 
@@ -2208,9 +2256,8 @@ test("运行流采用全屏双栏工作区，节点和质量诊断可折叠", ()
 });
 
 test("个股研究列表复用自选股批量行情并区分失败与旧快照", () => {
-  const start = app.indexOf("function renderResearchStockList() {");
-  const end = app.indexOf("\nfunction safeReadWatchlistState()", start);
-  const renderer = app.slice(start, end);
+  // 研究标的渲染已迁到 views/watchlist/render.js。
+  const renderer = watchlistRenderModule;
   assert.match(renderer, /state\.watchlistQuotes\.get\(normalizeWatchlistQuoteSymbol\(item\.symbol\)\)/);
   assert.match(renderer, /const itemQuote = isCurrent \? quote : batchRecord\?\.quote/);
   assert.match(renderer, /batchQuoteFailed \? "行情失败" : "未加载"/);
@@ -2302,9 +2349,9 @@ test("告警草稿与通知偏好跨标签页同步，并在编辑冲突时阻�
 
 
 test("run-flow event node builder only constructs DOM and leaves state/event wiring to app", () => {
-  assert.match(appSource, /buildTaskEventNode\(\{[\s\S]*?expanded: state\.expandedTaskEventSequences\.has\(sequence\)/);
-  assert.match(appSource, /node\.addEventListener\("toggle"/);
-  assert.match(appSource, /state\.selectedTaskEventSequence = Number\(row\.dataset\.taskEventSequence\)/);
+  assert.match(app, /buildTaskEventNode\(\{[\s\S]*?expanded: state\.expandedTaskEventSequences\.has\(sequence\)/);
+  assert.match(app, /node\.addEventListener\("toggle"/);
+  assert.match(app, /state\.selectedTaskEventSequence = Number\(row\.dataset\.taskEventSequence\)/);
   assert.match(taskEventNode, /export function buildTaskEventNode\(/);
   assert.match(taskEventNode, /node\.dataset\.eventSequence = String\(item\.sequence\)/);
   assert.match(taskEventNode, /node\.setAttribute\("aria-pressed", String\(selected\)\)/);
@@ -2322,6 +2369,64 @@ test("导入偏好规范化由 preferences 领域模块负责，不留在 app �
   assert.doesNotMatch(appSource, /function normalizeImportedPreferences\(/);
 });
 
+test("市场总览 V4.2 按批准的五个模块顺序排布并保留新闻待接入态", () => {
+  const sectionIds = ["market-section-pulse", "market-section-sentiment", "market-section-radar", "market-section-news", "market-section-after-hours"];
+  const positions = sectionIds.map(id => html.indexOf(`id="${id}"`));
+  assert.ok(positions.every(position => position >= 0), "五个 V4.2 分区都必须出现在页面内");
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "分区顺序必须为脉搏→情绪→雷达→新闻→盘后");
+
+  assert.match(html, /id="market-breadth-insight-text"/);
+  assert.match(html, /id="market-v4-adv-dec-ratio"/);
+  assert.match(html, /id="market-v4-sentiment-change"/);
+  assert.match(html, /id="market-v4-five-day"/);
+  assert.match(html, /id="market-v4-flow-latest"/);
+  assert.match(html, /data-radar-dimension="sector"/);
+  assert.match(html, /data-radar-dimension="flow"/);
+  assert.match(html, /data-radar-dimension="pool"/);
+  assert.match(html, /data-radar-dimension="hot"/);
+  assert.match(html, /id="market-radar-focus-title"/);
+  assert.match(html, /id="market-news-panel"/);
+  assert.match(html, /News 查询接口待接入/);
+  assert.match(html, /因果解耦/);
+  assert.match(html, /不生成模拟资讯/);
+  assert.match(html, /<details class="market-v4-tools"/);
+  assert.ok(html.indexOf('class="market-v4-tools"') > positions[4], "数据工具必须折叠在盘后与日历之后");
+  assert.match(html, /market-v4-global-strip/);
+});
+
+test("首页板块排行列表内容左对齐", () => {
+  assert.match(
+    stylesheet,
+    /\[data-radar-panel="sector"\] \.market-overview-table-scroll th,\s*\[data-radar-panel="sector"\] \.market-overview-table-scroll td:not\(\.table-empty\)\s*\{[^}]*text-align:\s*left/,
+    "板块排行表头与数据单元格应左对齐，且不影响其他雷达榜单"
+  );
+});
+
+test("市场总览 V4.2 样式与状态逻辑覆盖对照、环比和雷达切换", () => {
+  for (const selector of [
+    ".market-v4-section-head", ".market-v4-insight", ".market-v4-reference-grid",
+    ".market-v4-radar-toolbar", ".market-v4-radar-body", ".market-v4-focus",
+    ".market-news-causal", ".market-v4-tools", ".market-v4-global-strip"
+  ]) assert.ok(stylesheet.includes(selector), `${selector} 必须存在于样式表`);
+  assert.match(
+    stylesheet,
+    /\.market-v4-radar-list \.market-overview-detail-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    "热点雷达单维度显示时必须收起旧的两列榜单网格，避免左侧半栏与中间空白"
+  );
+
+  assert.match(marketOverview, /export function describeBreadthIndexInsight\(indicesData,breadthData\)/);
+  assert.match(marketOverview, /export function summarizeSentimentReference\(items\)/);
+  assert.match(marketOverview, /export function summarizeFlowReference\(items\)/);
+  assert.match(marketOverview, /latestIndicesData=data;renderBreadthInsight\(\)/);
+  assert.match(marketOverview, /latestBreadthData=data;renderBreadthInsight\(\)/);
+  assert.match(marketOverview, /renderSentimentReference\(items\)/);
+  assert.match(marketOverview, /renderFlowReference\(items\)/);
+  assert.match(marketOverview, /function setRadarDimension\(next,reload=true\)/);
+  assert.match(marketOverview, /document\.querySelectorAll\("\[data-radar-dimension\]"\)/);
+  assert.match(marketOverview, /panel\.hidden=panel\.dataset\.radarPanel!==activePanel/);
+  assert.match(marketOverview, /setRadarFocus\(\{label:"行业资金 · 接口待接入"/);
+});
+
 
 test("偏好控件同步由独立 DOM adapter 管理，持久化仍留在 app 协调层", async () => {
   const preferencesView = await readFile(new URL("../src/settings-preferences-view.js", import.meta.url), "utf8");
@@ -2334,8 +2439,8 @@ test("偏好控件同步由独立 DOM adapter 管理，持久化仍留在 app �
 
 
 test("task event list projection is pure and app retains DOM/state coordination", () => {
-  assert.match(appSource, /buildTaskEventListViewModel\(/);
-  assert.match(appSource, /node\.addEventListener\("toggle"/);
+  assert.match(app, /buildTaskEventListViewModel\(/);
+  assert.match(app, /node\.addEventListener\("toggle"/);
   assert.match(taskEventListViewModel, /export function buildTaskEventListViewModel\(/);
   assert.doesNotMatch(taskEventListViewModel, /\bstate\.|localStorage|document\.|addEventListener|fetch\(/);
 });
@@ -2343,8 +2448,8 @@ test("task event list projection is pure and app retains DOM/state coordination"
 
 test("task flow summary projection is pure and render adapter only applies its output", async () => {
   const summaryViewModel = await readFile(new URL("../src/task-flow-summary-view-model.js", import.meta.url), "utf8");
-  assert.match(appSource, /buildTaskFlowSummaryViewModel\(/);
-  assert.match(appSource, /quality\.className = "run-flow-summary-value " \+ viewModel\.qualityClass/);
+  assert.match(app, /buildTaskFlowSummaryViewModel\(/);
+  assert.match(app, /quality\.className = "run-flow-summary-value " \+ viewModel\.qualityClass/);
   assert.match(summaryViewModel, /export function buildTaskFlowSummaryViewModel\(/);
   assert.doesNotMatch(summaryViewModel, /\bstate\.|localStorage|document\.|addEventListener|fetch\(/);
 });
@@ -2403,12 +2508,55 @@ test("UIR-2 正文与常规控件使用统一的最终计算基线", () => {
   assert.ok(stylesheet.includes(".settings-dialog .field input { min-height: var(--control-height-base); }"));
 });
 
+test("统一下拉框箭头与右侧边框保持间距", () => {
+  const selectRules = [...stylesheet.matchAll(/\.field select\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(
+    selectRules.some((body) => /appearance:\s*none/.test(body)),
+    "统一下拉框应关闭原生箭头，才能控制箭头与边框的间距"
+  );
+  assert.ok(
+    selectRules.some((body) => {
+      const match = body.match(/padding-right:\s*(\d+)px/);
+      return match && Number(match[1]) >= 28;
+    }),
+    "统一下拉框右侧应留出箭头空间"
+  );
+  assert.ok(
+    selectRules.some((body) => {
+      const offsets = [...body.matchAll(/right (\d+)px center/g)].map((match) => Number(match[1]));
+      return offsets.length >= 2 && offsets.every((offset) => offset >= 12);
+    }),
+    "统一下拉框箭头距右边框应至少 12px"
+  );
+  const lightFieldRule = stylesheet.match(/:root\[data-theme="light"\] \.field input,[\s\S]*?\{([^}]*)\}/);
+  assert.ok(lightFieldRule, "浅色主题仍应覆盖统一下拉框颜色");
+  assert.match(
+    lightFieldRule[1],
+    /background-color:\s*var\(--surface-input\)/,
+    "浅色主题不得用 background 简写清掉统一下拉框的自绘箭头"
+  );
+
+  assert.match(stylesheet, /--select-arrow:\s*linear-gradient\(45deg/, "箭头图形应由统一样式变量提供");
+  const compactRules = [...stylesheet.matchAll(/\.market-sector-limit-control select\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(
+    compactRules.some((body) => /appearance:\s*none/.test(body) && /background-image:\s*var\(--select-arrow\)/.test(body)),
+    "首页紧凑下拉应复用统一下拉箭头"
+  );
+  assert.ok(
+    compactRules.some((body) => {
+      const offsets = [...body.matchAll(/right (\d+)px center/g)].map((match) => Number(match[1]));
+      return offsets.length >= 2 && offsets.every((offset) => offset >= 12);
+    }),
+    "首页紧凑下拉箭头也应距右边框至少 12px"
+  );
+});
+
 
 test("UIR-2 shared page frame rules merge only redundant global overrides", () => {
   const newline = String.fromCharCode(10);
   assert.ok(stylesheet.includes(".main-area { min-width: 0; min-height: 100vh; margin-left: var(--layout-sidebar-width); padding: 0 var(--space-page); }"));
   assert.ok(stylesheet.includes(".view { width: 100%; max-width: 1680px; min-width: 0; margin-inline: auto; padding-top: var(--layout-page-top); padding-bottom: var(--layout-page-bottom); }"));
-  assert.ok(stylesheet.includes([".panel {", "   min-width: 0;", "   border: 1px solid var(--border);"].join(newline)));
+  assert.ok(stylesheet.includes([".panel {", "   min-width: 0;", "   padding: 18px 20px 20px;", "   border: 1px solid var(--border);"].join(newline)));
   assert.ok(!stylesheet.includes([".main-area {", "  padding-left: var(--space-page);"].join(newline)));
   assert.ok(!stylesheet.includes([".view {", "  max-width: 1680px;", "  margin-inline: auto;"].join(newline)));
   assert.ok(!stylesheet.includes([".panel {", "  box-shadow: 0 8px 26px rgba(0, 0, 0, .10);"].join(newline)));
@@ -2788,13 +2936,14 @@ test("UIR-2 narrow Run Flow workspace allocates remaining height to independent 
 });
 
 
-test("UIR-2 settings navigation uses a two-column grid on narrow screens", () => {
-  const mobileStart = stylesheet.indexOf("@media (max-width: 600px) {\n  .settings-nav");
-  assert.notEqual(mobileStart, -1);
-  const mobileSettingsNav = stylesheet.slice(mobileStart, mobileStart + 360);
-  assert.match(mobileSettingsNav, /\.settings-nav \{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(stylesheet, /\.settings-nav \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
-  assert.match(html, /<nav class="settings-nav" aria-label="设置分组">[\s\S]*?data-settings-target="settings-security-section"/);
+test("UIR-2 设置导航横向平铺，窄屏不回退为纵向长列表", () => {
+  // 历史断言锁定「600px 两列纵向导航」，已由横向 tab 取代；保留同等强度检查新布局。
+  const settingsCss = cssSources[cssManifest.findIndex((e) => e.file === "styles-17-settings.css")];
+  assert.match(settingsCss, /#settings-view \.settings-nav \{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-link \{[^}]*display:\s*inline-flex;[^}]*white-space:\s*nowrap;/);
+  assert.match(settingsCss, /#settings-view \.settings-section\[hidden\] \{ display: none; \}/);
+  assert.match(settingsCss, /@media \(max-width: 640px\)[\s\S]*?#settings-view \.settings-nav-group-label \{[^}]*width:\s*100%/);
+  assert.match(html, /<nav class="settings-nav" aria-label="设置分组"[^>]*>[\s\S]*?data-settings-target="settings-security-section"/);
 });
 
 
@@ -2910,4 +3059,268 @@ test("WebUI 内部状态不再使用旧 Analysis 命名", () => {
   assert.match(recentTaskModule, /baseRef: typeof record\.baseRef === "string"/);
   assert.match(watchlistTrackingViewModel, /function isOtherRunBase\(task, currentBaseRef\)/);
   assert.match(taskFlowSummaryViewModel, /runResult\?\.quality\?\.core_pass/);
+});
+
+test("系统状态数据诊断包含 News 诊断待接入面板并对齐责任映射", () => {
+  const start = html.indexOf('id="system-panel-data"');
+  assert.notEqual(start, -1, "系统状态数据面板必须存在");
+  const end = html.indexOf('id="diagnostics-view"', start);
+  assert.notEqual(end, -1, "数据面板必须在数据诊断视图前结束");
+  const dataPanel = html.slice(start, end);
+  assert.match(dataPanel, /data-center-news-diagnostics-title/, "数据诊断必须展示 News 诊断域");
+  const newsPanel = dataPanel.slice(dataPanel.indexOf("data-center-news-diagnostics-title"));
+  for (const field of ["抓取状态", "解析状态", "来源", "授权", "采集时间", "失败原因", "reason_code", "Request ID"]) {
+    assert.match(newsPanel, new RegExp(field), "News 诊断必须列出文档定义的字段：" + field);
+  }
+  assert.match(newsPanel, /News 诊断 API 待接入/);
+  assert.match(newsPanel, /不推断新闻真实性/);
+  assert.match(newsPanel, /事件归并/);
+  assert.match(newsPanel, /not_configured/, "必须区分 skipped/not_configured/not_supported 与 pass");
+  assert.doesNotMatch(newsPanel, /<script|fetch\(/, "待接入面板不得发起请求");
+  assert.doesNotMatch(dataCenter, /news/i, "News 诊断路由未注册前不得在数据中心请求 News API");
+});
+
+test("面板标题与说明保持舒适间距，不回退到拥挤的 5px", () => {
+  const headingRules = [
+    /\.section-heading p, \.panel-heading p \{[^}]*margin:\s*12px 0 0;/,
+    /\.watchlist-panel \.panel-heading p \{[^}]*margin:\s*12px 0 0;/,
+    /\.panel-heading p \{[^}]*margin:\s*12px 0 0;/
+  ];
+  for (const rule of headingRules) {
+    assert.match(stylesheet, rule, "标题与说明间距必须留出 12px");
+  }
+  assert.match(stylesheet, /\.panel-subheading h3 \{[^}]*margin:\s*0 0 10px;/);
+  assert.doesNotMatch(stylesheet, /\.(?:section-heading p, )?panel-heading p \{[^}]*margin:\s*5px 0 0;/);
+});
+
+test("面板标题没有状态胶囊时保持左对齐，不被推到右侧", () => {
+  assert.match(stylesheet, /\.panel-heading > :last-child:not\(:first-child\)/);
+  assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{[^}]*margin-left:\s*auto/);
+  assert.doesNotMatch(stylesheet, /\.panel-heading > :last-child \{ margin-left:\s*auto/);
+});
+
+test("样式表引用带内容版本号，且按 index.html 顺序加载", async () => {
+  assert.equal(cssManifest.length, cssSources.length, "样式表清单与内容数量必须一致");
+  for (let index = 0; index < cssManifest.length; index += 1) {
+    const entry = cssManifest[index];
+    const escaped = entry.file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(
+      html,
+      new RegExp(`/${escaped}\\?v=${cssVersion(cssSources[index])}["']`),
+      `${entry.file} 版本号必须等于内容 hash`
+    );
+  }
+  const batchCss = await readFile(new URL("../screening-local-batch.css", import.meta.url), "utf8");
+  assert.match(html, new RegExp(`/screening-local-batch\\.css\\?v=${cssVersion(batchCss)}["']`), "screening-local-batch.css 版本号必须等于内容 hash");
+});
+
+test("数据诊断与研究面板文字与边框保持内边距", () => {
+  assert.match(html, /class="panel data-diagnostics-panel"/, "数据诊断面板必须有专用 class 以承载内边距");
+  assert.match(stylesheet, /\.data-diagnostics-panel \{[^}]*padding:\s*18px 20px 20px/, "数据诊断面板必须有内边距");
+  const paddingRule = stylesheet.match(/#market-stocks-panel,[\s\S]*?\.data-diagnostics-panel \{[^}]*padding:\s*18px 20px 20px/);
+  assert.ok(paddingRule, "研究面板与数据诊断面板必须用匹配真实 DOM 的选择器设置内边距");
+  assert.match(paddingRule[0], /\.research-notes-panel/);
+  assert.match(paddingRule[0], /\.research-reports-panel/);
+  assert.doesNotMatch(stylesheet, /#research-view > \.research-reports-panel/, "研究面板父元素是 subview-panel，不是 research-view");
+});
+
+test("所有面板基础样式都带内边距，避免文字贴边框", () => {
+  const panelBase = stylesheet.match(/\.panel \{\s*min-width: 0;[\s\S]*?\n\}/);
+  assert.ok(panelBase, "必须能定位 .panel 基础规则");
+  assert.match(panelBase[0], /padding:\s*18px 20px 20px;/, "面板基础样式必须留出上/左内边距");
+  assert.doesNotMatch(stylesheet, /\.panel[^{}]*\{[^}]*padding:\s*0(?:;|\s)/, "不得用 padding: 0 覆盖面板内边距");
+});
+
+test("能力提示块与设置分区相邻模块之间保持间距", () => {
+  assert.match(stylesheet, /\.feature-callout \{[^}]*margin-bottom:\s*18px;/, "能力提示块必须与下方模块留出间距");
+  assert.match(stylesheet, /\.settings-section > \.panel \+ \.panel \{[^}]*margin-top:\s*12px;/, "设置分区内相邻面板必须留出间距");
+});
+
+test("行情页 V5 单页平铺：标题左对齐、分析列可切换、板块共享筛选", async () => {
+  const stockSectorsModule = await readFile(new URL("../src/views/stocks/sectors.js", import.meta.url), "utf8");
+  assert.match(html, /<section class="view" id="stocks-view"/);
+  assert.doesNotMatch(html, /data-subview-tabs="stocks"/, "行情页不应保留横向子 Tab");
+  assert.doesNotMatch(html, /id="stocks-tab-(?:all|industry|concept)"/);
+  assert.doesNotMatch(html, /review-note/, "行情页不应保留样式评审说明模块");
+  assert.match(html, /id="enter-stock-detail"/);
+  assert.match(html, /id="toggle-market-stocks-analysis"/);
+  assert.match(html, /class="stocks-v5-analysis-col"/);
+  assert.match(html, /id="sector-shared-sort"/);
+  assert.match(html, /id="sector-shared-dir"/);
+  assert.match(html, /id="sector-shared-limit"/);
+  assert.match(html, /id="sector-shared-reload"/);
+  assert.match(html, /id="sector-industry-body"/);
+  assert.match(html, /id="sector-concept-body"/);
+
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-section-head \{[^}]*flex-direction:\s*column;[^}]*align-items:\s*flex-start;/);
+  assert.match(stylesheet, /body\.stocks-v5-analysis-on #stocks-view \.stocks-v5-analysis-col \{[^}]*display:\s*table-cell;/);
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-board-grid \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+
+  assert.match(marketStocksModule, /change_percent_5d/, "分析列必须只消费服务端字段");
+  assert.match(marketStocksModule, /stocks-v5-analysis-on/);
+  assert.match(stockSectorsModule, /advancing_count/);
+  assert.match(stockSectorsModule, /declining_count/);
+  assert.match(stockSectorsModule, /sector-shared-sort/);
+  assert.match(appSource, /openStockDetailFromQuery/);
+  assert.match(appSource, /stockSectors\.loadAll\(\)/);
+
+  assert.match(html, /class="stocks-v5-locate-controls"/, "快速定位应让输入框与按钮共用独立控制行");
+  assert.match(html, /class="stocks-v5-locate-hint"/, "联想提示应移出输入字段，避免把按钮推离输入框");
+  assert.doesNotMatch(html, /<em>支持代码与名称联想/, "提示文字不应继续留在输入字段内部");
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-locate-controls \{[^}]*grid-template-columns:\s*minmax\(260px,\s*520px\)\s+auto;[^}]*align-items:\s*end;/,
+    "输入框应限制宽度并与按钮按底边对齐"
+  );
+  assert.match(stylesheet, /#stocks-view \.stocks-v5-board-table \{[^}]*table-layout:\s*fixed;/, "并列板块表必须固定列宽，避免横向滚动藏掉末列");
+  assert.doesNotMatch(html, /<th>数据时间<\/th>/, "板块卡片的采集时间已由 meta 展示，不应再占一列");
+  assert.match(stockSectorsModule, /empty\.colSpan\s*=\s*5/);
+  assert.doesNotMatch(stockSectorsModule, /market-touch-time/, "板块表移除数据时间列后不应继续渲染该单元格");
+  assert.match(stockSectorsModule, /market-board-amount/, "成交额应作为不可断词的片段，避免亿元单位孤字换行");
+  assert.match(stylesheet, /\.stocks-v5-board-table \.market-board-amount \{[^}]*white-space:\s*nowrap;/);
+});
+
+test("行情页板块筛选、说明与状态分区排布，文本列左对齐", () => {
+  assert.match(html, /class="stocks-v5-filter-row"/, "筛选控件与刷新按钮应独占一行控制区");
+  assert.match(html, /class="stocks-v5-board-note-row"[\s\S]{0,600}id="sector-industry-status"/, "质量状态应归入说明行，不混排在筛选控件中");
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-filter-row \{[^}]*display:\s*flex;[^}]*justify-content:\s*flex-start;/,
+    "筛选行应左对齐，避免控件被分散到面板两端"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-note-row \{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between;/,
+    "说明文字与质量状态应分居说明行两侧"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-table th:nth-child\(2\),\s*#stocks-view \.stocks-v5-board-table td:nth-child\(2\) \{[^}]*text-align:\s*left;/,
+    "板块名称列应左对齐"
+  );
+  assert.match(
+    stylesheet,
+    /#stocks-view \.stocks-v5-board-table th:nth-child\(4\),\s*#stocks-view \.stocks-v5-board-table td:nth-child\(4\) \{[^}]*text-align:\s*left;/,
+    "领涨股名称列应左对齐"
+  );
+});
+
+test("自选股页 V4：概览先行、视图控制语义明确、批量条仅选中态出现", async () => {
+  const bulkModule = await readFile(new URL("../src/views/watchlist/bulk.js", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /这版改了什么|样式稿说明/, "正式页面不应展示评审说明模块");
+  assert.match(html, /class="watchlist-v4-overview"/, "应保留概览条");
+  assert.match(html, /id="watchlist-count"/, "概览数量仍由原契约节点更新");
+  assert.match(html, /<span>排序方式<\/span>/, "排序标签应说明这是列表显示方式");
+  assert.match(html, /<span>按分组查看<\/span>/, "分组标签应说明这是筛选动作");
+  assert.match(html, /只改变列表的显示方式，不会改动股票或分组/);
+  assert.match(html, /class="[^"]*watchlist-v4-bulk-bar[^"]*"[^>]*hidden/, "批量条默认隐藏");
+  assert.match(html, /id="watchlist-bulk-bar"/, "批量条必须提供 id 供选中态显隐控制");
+  assert.match(html, /id="watchlist-group-chips"/, "分组管理应提供可点击的分组清单");
+  assert.match(stylesheet, /\.watchlist-v4-bulk-bar\[hidden\] \{[^}]*display:\s*none;/);
+  assert.match(bulkModule, /bulkBar\.hidden\s*=\s*count === 0/, "批量条由选中数量控制显隐");
+  assert.ok(html.indexOf('class="watchlist-v4-overview"') < html.indexOf('id="watchlist-list"'), "概览应在列表前");
+  assert.ok(html.indexOf('id="watchlist-group-chips"') > html.indexOf('id="watchlist-list"'), "分组管理应在列表后");
+});
+
+test("自选股卡片 V6：中文名称在前、勾选跨行居中、分组下拉复用统一箭头", () => {
+  assert.doesNotMatch(watchlistItemView, /className = "watchlist-tracking-summary"/, "卡片不应再渲染整块重复状态区");
+  assert.match(watchlistItemView, /className = "watchlist-quote-alert"/, "异常行情仍应显示简短提示");
+  assert.match(watchlistItemView, /watchlist-quote-metrics/, "指标带必须保留");
+  assert.doesNotMatch(watchlistItemView, /watchlist-name-input|watchlistNameSymbol/, "卡片不应再出现名称输入框");
+  assert.ok(
+    watchlistItemView.indexOf('className = "watchlist-name"') < watchlistItemView.indexOf('className = "watchlist-symbol"'),
+    "中文名称应排在证券代码之前"
+  );
+  assert.match(stylesheet, /\.watchlist-item \{[^}]*grid-template-columns:\s*20px\s+minmax\(0,\s*1fr\)\s+auto/, "卡片应为勾选 / 身份 / 操作三列");
+  assert.match(stylesheet, /\.watchlist-select-label \{[^}]*grid-row:\s*1\s*\/\s*3[^}]*align-self:\s*center/, "勾选框应跨身份与指标两行");
+  assert.match(stylesheet, /#watchlist-view \.watchlist-item \.watchlist-select-label \{[^}]*align-self:\s*center/, "勾选框居中应覆盖后续通用标签规则");
+  assert.match(stylesheet, /\.watchlist-item-detail \{[^}]*grid-column:\s*2\s*\/\s*4/, "指标带应从身份列跨到操作列");
+  assert.match(stylesheet, /\.watchlist-quote-metrics \{[^}]*grid-template-columns:\s*repeat\(7,/, "7 项指标应等宽网格铺满");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*appearance:\s*none/, "卡片分组下拉应关闭原生箭头");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*background-image:\s*var\(--select-arrow\)/, "卡片分组下拉应复用统一自绘箭头");
+  assert.match(stylesheet, /\.watchlist-item-group \{[^}]*background-repeat:\s*no-repeat/, "分组下拉箭头不得平铺成网格");
+  assert.doesNotMatch(stylesheet, /\.watchlist-name-input/, "旧名称输入框样式应移除");
+});
+
+test("研究中心观点台账：专家视角分区、本地 ledger、无演示数据", () => {
+  const researchTabs = /<div class="subview-tabs"[^>]*data-subview-tabs="research"[\s\S]*?<\/div>/.exec(html)?.[0] || "";
+  assert.match(researchTabs, /data-subview="thesis"[^>]*aria-selected="true"/, "观点台账应为研究中心默认分区");
+  for (const id of [
+    "research-panel-thesis", "research-thesis-create", "research-thesis-metric-active",
+    "research-thesis-metric-evidence", "research-thesis-metric-catalyst", "research-thesis-list",
+    "research-thesis-detail", "research-thesis-editor", "research-thesis-form",
+    "research-thesis-symbol", "research-thesis-thesis", "research-thesis-evidence",
+    "research-thesis-falsifier", "research-thesis-catalyst-date", "research-thesis-change-log",
+    "research-thesis-rule", "research-thesis-action", "research-thesis-feedback"
+  ]) assert.match(html, new RegExp('id="' + id + '"'), "missing research thesis element: " + id);
+  const thesisPanel = html.slice(html.indexOf('id="research-panel-thesis"'), html.indexOf('id="research-panel-run"'));
+  for (const label of ["变异认知", "支持证据", "反证条件", "催化", "结论变化", "行动规则"]) {
+    assert.match(thesisPanel, new RegExp(label), "判断详情应包含：" + label);
+  }
+  assert.doesNotMatch(thesisPanel, /DEMO|示例标的|mock-provider/, "观点台账不得预置演示标的或伪造数据");
+  assert.match(thesisPanel, /不预置演示数据/, "必须显式声明不预置演示数据");
+  assert.match(appSource, /bindResearchThesis\(\{ root: document\.querySelector\("#research-view"\) \}\)/, "主入口应绑定观点台账");
+  // 原有分区与跳转链完整保留
+  for (const sub of ["run", "report", "notes", "tracking"]) {
+    assert.match(researchTabs, new RegExp('data-subview="' + sub + '"'), "原有分区必须保留：" + sub);
+  }
+});
+
+test("观点台账版式：多头红空头绿遵循 A 股惯例，浅深主题均可读", () => {
+  assert.match(stylesheet, /\.research-thesis-dir\.long \{[^}]*color:\s*var\(--positive\)/, "多头应按涨用红色");
+  assert.match(stylesheet, /\.research-thesis-dir\.short \{[^}]*color:\s*var\(--negative\)/, "空头应按跌用绿色");
+  assert.match(stylesheet, /\.research-thesis-layout \{[^}]*grid-template-columns:[^}]*minmax\(0,\s*1\.06fr\)[^}]*minmax\(0,\s*1fr\)/, "判断清单与详情应双列并排");
+  assert.match(stylesheet, /@media \(max-width: 1080px\) \{[\s\S]*?\.research-thesis-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/, "窄屏应折叠为单列");
+  assert.match(stylesheet, /\.research-thesis-card\.is-selected \{[^}]*border-left-color:\s*var\(--accent\)/, "选中态应有明确视觉反馈");
+});
+
+test("CSS 物理拆分约定：按编号顺序加载，台账样式独立文件", () => {
+  const files = cssManifest.map((entry) => entry.file).filter((file) => /^styles-\d{2}-/.test(file));
+  assert.deepEqual(files, [...files].sort(), "CSS 文件必须按编号顺序加载，顺序即级联");
+  assert.ok(files.length >= 16, "样式表不得继续堆积到单个文件");
+  assert.ok(files.includes("styles-12-research-thesis.css"), "研究观点台账样式必须独立成文件");
+  assert.ok(!files.includes("styles.css"), "不得再引用历史单文件 styles.css");
+});
+
+test("设置页 V2：状态分组导航、独立样式文件、搜索隐藏空分组", () => {
+  assert.match(html, /id="settings-view"[^>]*data-settings-redesign/, "设置页必须启用 V2 结构");
+  assert.equal((html.match(/data-settings-nav-group/g) || []).length, 3, "设置导航应按状态分成三组");
+  for (const state of ["local", "partial", "readonly", "pending"]) {
+    assert.match(html, new RegExp(`data-settings-state="${state}"`), "导航缺少状态标记：" + state);
+  }
+  const index = cssManifest.findIndex((entry) => entry.file === "styles-17-settings.css");
+  assert.ok(index >= 0, "设置页样式必须独立成 styles-17-settings.css");
+  const settingsCss = cssSources[index];
+  assert.match(settingsCss, /#settings-view \.settings-nav-group\[hidden\]/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-link\[data-settings-state="local"\]/);
+  assert.match(settingsCss, /@media \(max-width: 900px\)/);
+  assert.match(settingsNavigation, /group\.hidden = !group\.querySelector\("\.settings-nav-link:not\(\[hidden\]\)"\)/);
+});
+
+test("设置页间距：搜索标签视觉隐藏、工具行左边界对齐、输入内边距对称", () => {
+  const accessibilityCss = cssSources[cssManifest.findIndex((entry) => entry.file === "styles-08-accessibility-layout.css")];
+  const settingsCss = cssSources[cssManifest.findIndex((entry) => entry.file === "styles-17-settings.css")];
+  assert.match(accessibilityCss, /\.sr-only\s*\{[^}]*position:\s*absolute[^}]*clip:\s*rect\(0, 0, 0, 0\)/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-tools \{[^}]*margin:\s*0;/);
+  assert.match(settingsCss, /#settings-view \.settings-nav-search input \{[^}]*padding:\s*0 12px/);
+  assert.doesNotMatch(settingsCss, /#settings-view \.settings-section-heading \{[^}]*padding:\s*0 2px/);
+  assert.match(settingsCss, /@media \(max-width: 640px\) \{[\s\S]*?#settings-view \.settings-section-heading \{[^}]*align-items:\s*flex-start/);
+});
+
+test("设置页 V3 横向 tab：10 个 tab 平铺、一次只显示一个面板、切换逻辑保留", () => {
+  const tabs = [...html.matchAll(/class="settings-nav-link[^"]*"[^>]*data-settings-target="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(tabs.length, 10, "横向 tab 必须保留 10 个设置分组");
+  for (const tab of tabs) {
+    assert.match(html, new RegExp(`role="tab"[^>]*id="settings-tab-[a-z-]+"[^>]*data-settings-target="${tab}"`), "tab 缺少完整语义: " + tab);
+    assert.match(html, new RegExp(`aria-controls="${tab}"`), "tab 必须声明 aria-controls: " + tab);
+  }
+  const panels = [...html.matchAll(/<section class="settings-section" role="tabpanel" id="(settings-[a-z-]+-section)"/g)].map((m) => m[1]);
+  assert.equal(panels.length, 10, "每个 tab 必须有对应 tabpanel");
+  assert.deepEqual([...tabs].sort(), [...panels].sort(), "tab 与面板一一对应");
+  const visiblePanels = [...html.matchAll(/<section class="settings-section" role="tabpanel"[^>]*data-settings-panel(?![^>]*hidden)/g)];
+  assert.equal(visiblePanels.length, 1, "初始只能有一个面板可见");
+  assert.equal((html.match(/data-settings-panel hidden/g) || []).length, 9, "其余 9 个面板初始隐藏");
+  assert.match(settingsNavigation, /section\.hidden = section\.id !== targetId/, "JS 必须按 tab 切换面板可见性");
+  assert.match(settingsNavigation, /link\.setAttribute\("aria-selected", String\(active\)\)/, "切换时同步 aria-selected");
+  assert.match(settingsNavigation, /nav\.addEventListener\("click"[\s\S]*?\}, true\)/, "capture 阶段先切面板，保证焦点落在可见区块");
 });

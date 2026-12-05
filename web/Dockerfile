@@ -3,7 +3,7 @@ FROM nginx:alpine
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY default.conf.template /etc/nginx/templates/default.conf.template
 COPY index.html /usr/share/nginx/html/index.html
-COPY styles.css /usr/share/nginx/html/styles.css
+COPY styles-*.css /usr/share/nginx/html/
 COPY screening-local-batch.css /usr/share/nginx/html/screening-local-batch.css
 COPY src/ /usr/share/nginx/html/src/
 

@@ -85,6 +85,37 @@ try {
   }
 
   await first.locator('.nav-link[data-view="settings"]').click();
+  const settingsSpacing = await first.evaluate(() => {
+    const rect = (selector) => {
+      const element = document.querySelector(`#settings-view ${selector}`);
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, bottom: box.bottom, width: box.width };
+    };
+    const hint = document.querySelector("#settings-view .settings-nav-search .sr-only");
+    const hintStyle = hint ? getComputedStyle(hint) : null;
+    return {
+      title: rect(".page-heading h1"),
+      strip: rect(".settings-overview-strip"),
+      search: rect(".settings-nav-search input"),
+      panelTitle: rect(".settings-section-heading h2"),
+      hintWidth: hint ? hint.getBoundingClientRect().width : null,
+      hintPosition: hintStyle?.position || ""
+    };
+  });
+  assert.ok(settingsSpacing.title && settingsSpacing.strip && settingsSpacing.search && settingsSpacing.panelTitle,
+    "设置页间距测量元素必须存在");
+  assert.equal(settingsSpacing.hintPosition, "absolute", "搜索框的无障碍提示文案必须视觉隐藏");
+  assert.ok(settingsSpacing.hintWidth <= 1, "搜索框提示文案不得占用可见宽度");
+  assert.ok(Math.abs(settingsSpacing.search.left - settingsSpacing.title.left) <= 1,
+    "搜索框左边界必须与页标题对齐");
+  assert.ok(Math.abs(settingsSpacing.panelTitle.left - settingsSpacing.title.left) <= 1,
+    "分区标题左边界必须与页标题对齐");
+  const searchGap = settingsSpacing.search.top - settingsSpacing.strip.bottom;
+  assert.ok(searchGap >= 8 && searchGap <= 20,
+    `搜索框与概览条间距应收敛在 8~20px，实际 ${searchGap.toFixed(1)}px`);
+  // 横向 tab：表单在「连接与服务」面板，先切到该 tab。
+  await first.locator('[data-settings-target="settings-connection-section"]').click();
   await first.locator("#settings-form").waitFor({ state: "visible" });
   assert.equal(await first.locator('[data-theme-value="dark"]').getAttribute("aria-pressed"), "true",
     "settings theme buttons must reflect the persisted theme during initialization");
@@ -181,6 +212,7 @@ try {
       return window.__originalStorageSetItem.call(this, key, value);
     };
   });
+  await first.locator('[data-settings-target="settings-display-section"]').click();
   await first.locator("#settings-price-digits").selectOption("2");
   await first.waitForFunction(() =>
     document.querySelector("#local-preferences-feedback").textContent.includes("偏好保存失败"));

@@ -2,20 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [marketStocks, app, watchlistItemView, browserAcceptance, screeningBrowserAcceptance] = await Promise.all([
+const [marketStocks, app, watchlistItemView, browserAcceptance, screeningBrowserAcceptance, screeningModule] = await Promise.all([
   readFile(new URL("../src/market-stocks.js", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/watchlist-item-view.js", import.meta.url), "utf8"),
   readFile(new URL("./stock-research-browser.mjs", import.meta.url), "utf8"),
-  readFile(new URL("./screening-local-browser.mjs", import.meta.url), "utf8")
+  readFile(new URL("./screening-local-browser.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../src/views/screening/index.js", import.meta.url), "utf8")
 ]);
 
-test("全市场分页行情同时提供行情详情和深度研究入口", () => {
+test("全市场分页行情的行情与深度研究入口统一进入股票详情", () => {
   assert.match(marketStocks, /\["stocks", "查看行情"\]/);
   assert.match(marketStocks, /\["research", "深度研究"\]/);
   assert.match(marketStocks, /button\.dataset\.marketStockAction === "research" \? "research" : "stocks"/);
   assert.match(app, /function selectStockFromMarket\(item, source = "市场榜单", targetView = "stocks"\)/);
-  assert.match(app, /setView\(targetView === "research" \? "research" : "stocks"\)/);
+  // 两个入口都进入统一的股票详情页，由子 Tab 决定落在「概览」还是「研究」。
+  assert.match(app, /setView\("stock", \{ symbol, name, sub: targetView === "research" \? "research" : "overview" \}\)/);
+});
+
+test("进入股票详情保持来源 Tab 高亮，不跳到行情 Tab", () => {
+  assert.match(app, /const activeView = nextView === "stock" \? \(state\.stockReturnView \|\| "stocks"\) : nextView;/);
+  assert.doesNotMatch(app, /const activeView = nextView === "stock" \? "stocks" : nextView/);
 });
 
 test("Chromium 专项覆盖全市场直达研究入口", () => {
@@ -37,10 +44,11 @@ test("市场人气榜、涨跌停池和龙虎榜提供独立深度研究入口",
 });
 
 test("自选股列表提供直达研究入口并同步标的名称", async () => {
-  const appSource = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  const actionsSource = await readFile(new URL("../src/views/watchlist/actions.js", import.meta.url), "utf8");
   assert.match(watchlistItemView, /\["query", "查行情"\], \["research", "研究"\]/);
-  assert.match(appSource, /action === "query" \|\| action === "research"/);
-  assert.match(appSource, /setView\(action === "research" \? "research" : "stocks"\)/);
+  assert.match(actionsSource, /action === "query" \|\| action === "research"/);
+  // 自选股的研究入口与行情列表一致，统一进入股票详情的研究分区。
+  assert.match(actionsSource, /openStock\(symbol, button\.dataset\.name \|\| symbol, action === "research" \? "research" : "overview"\)/);
   assert.match(browserAcceptance, /button\[data-watchlist-action="research"\]/);
 });
 
@@ -70,9 +78,9 @@ test("板块领涨股仅展示名称；API 未提供证券代码时不得伪造�
 
 test("全市场请求刷新期间使旧筛选快照失效", () => {
   assert.match(marketStocks, /hasResult: state\.hasResult, busy: state\.busy, generation: state\.generation/);
-  assert.match(app, /!current\.busy && !snapshot\.busy/);
-  assert.match(app, /current\.generation === snapshot\.generation/);
-  assert.match(app, /全市场行情正在刷新，暂不能应用筛选条件/);
+  assert.match(screeningModule, /!current\.busy && !snapshot\.busy/);
+  assert.match(screeningModule, /current\.generation === snapshot\.generation/);
+  assert.match(screeningModule, /全市场行情正在刷新，暂不能应用筛选条件/);
   assert.match(screeningBrowserAcceptance, /holdSecondMarketStocksResponse/);
   assert.match(screeningBrowserAcceptance, /旧快照不得继续用于筛选、导出或批量加入/);
 });

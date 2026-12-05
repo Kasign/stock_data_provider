@@ -3,6 +3,9 @@ import { describeApiError, finiteNumberOrNull, formatCompact, formatDateTime, fo
 const $ = (s) => document.querySelector(s);
 const KEYS = ["indices", "breadth", "sectors", "pool", "hot"];
 const REFRESH_OUTCOMES = new Set(["received", "unsupported", "provider_unavailable", "auth_failed", "failed", "cancelled"]);
+let latestIndicesData = null;
+let latestBreadthData = null;
+let radarDimension = "sector";
 export function isCurrentSentimentHistoryRequest(sequence, currentSequence, signal) {
  return sequence === currentSequence && signal?.aborted !== true;
 }
@@ -44,6 +47,79 @@ export function formatMarketSentimentCount(value,isLowerBound=false) {
 }
 function signed(v, fmt) { const n=finiteNumberOrNull(v); if(n===null)return "—";return (n>0?"+":"")+fmt(n); }
 function dir(v) { const n=finiteNumberOrNull(v); if(n===null)return "market-data-unknown";return n>0?"market-data-positive":n<0?"market-data-negative":"market-data-flat"; }
+function signedCount(v) { const n=finiteNumberOrNull(v); if(n===null)return "—";return (n>0?"+":"")+count(n); }
+function sortedHistory(items) {
+ return (Array.isArray(items)?items:[]).filter(item=>item&&isValidTradeDate(item.trade_date)).sort((a,b)=>String(a.trade_date).localeCompare(String(b.trade_date)));
+}
+export function describeBreadthIndexInsight(indicesData,breadthData) {
+ const items=Array.isArray(indicesData?.items)?indicesData.items:[];
+ const changes=items.map(item=>finiteNumberOrNull(item?.change_percent)).filter(value=>value!==null);
+ const advancing=finiteNumberOrNull(breadthData?.advancing_count),declining=finiteNumberOrNull(breadthData?.declining_count);
+ if(!changes.length||advancing===null||declining===null)return {ready:false,text:"等待核心指数与市场广度都返回后再做状态对照。"};
+ const up=changes.filter(value=>value>0).length,down=changes.filter(value=>value<0).length;
+ const breadthUp=advancing>declining,breadthDown=declining>advancing;
+ let conclusion;
+ if(up>down&&breadthDown)conclusion="指数多数上涨，但下跌家数更多：权重与个股广度存在背离。";
+ else if(down>up&&breadthUp)conclusion="指数多数下跌，但上涨家数更多：权重指数与个股广度分化。";
+ else if(up>down&&breadthUp)conclusion="指数与涨跌家数同向，市场广度支持指数表现。";
+ else if(down>up&&breadthDown)conclusion="指数与涨跌家数同向，指数与个股广度均偏弱。";
+ else conclusion="指数涨跌分化，需结合涨跌家数继续观察。";
+ const chiNext=items.find(item=>/创业板/.test(String(item?.name||item?.code||item?.symbol||"")));
+ const chiNextChange=chiNext?finiteNumberOrNull(chiNext.change_percent):null;
+ const focus=chiNextChange===null?"":`创业板指 ${formatPercent(chiNextChange)}；`;
+ return {ready:true,text:focus+conclusion};
+}
+export function summarizeSentimentReference(items) {
+ const rows=sortedHistory(items),latest=rows[rows.length-1],previous=rows[rows.length-2];
+ const empty={ratio:"—",ratioNote:"读取历史快照后计算",change:"—",changeNote:"读取历史快照后计算",fiveDay:"—",fiveDayNote:"读取历史快照后计算"};
+ if(!latest)return empty;
+ const latestAdv=finiteNumberOrNull(latest.advancing_count),latestDec=finiteNumberOrNull(latest.declining_count);
+ const ratio=(latestAdv!==null&&latestDec!==null&&latestDec>0)?(latestAdv/latestDec).toFixed(2):"—";
+ const ratioNote=ratio==="—"?"当前快照无法计算比值":`上涨 ${count(latestAdv)} / 下跌 ${count(latestDec)}`;
+ let change="—",changeNote="前一交易日快照不可用";
+ if(previous&&latestAdv!==null&&latestDec!==null){
+  const prevAdv=finiteNumberOrNull(previous.advancing_count),prevDec=finiteNumberOrNull(previous.declining_count);
+  if(prevAdv!==null&&prevDec!==null){change=`上涨 ${signedCount(latestAdv-prevAdv)}`;changeNote=`${latest.trade_date} 较 ${previous.trade_date} · 下跌 ${signedCount(latestDec-prevDec)}`;}
+ }
+ const sample=rows.slice(-5).map(item=>({adv:finiteNumberOrNull(item.advancing_count),dec:finiteNumberOrNull(item.declining_count)})).filter(item=>item.adv!==null&&item.dec!==null);
+ let fiveDay="—",fiveDayNote="已保存快照不足，无法计算";
+ if(sample.length){
+  const advAvg=sample.reduce((sum,item)=>sum+item.adv,0)/sample.length;
+  const decAvg=sample.reduce((sum,item)=>sum+item.dec,0)/sample.length;
+  fiveDay=decAvg>0?(advAvg/decAvg).toFixed(2):"—";
+  fiveDayNote=`上涨均值 ${count(Math.round(advAvg))} / 下跌均值 ${count(Math.round(decAvg))} · ${sample.length} 日样本`;
+ }
+ return {ratio,ratioNote,change,changeNote,fiveDay,fiveDayNote};
+}
+export function summarizeFlowReference(items) {
+ const rows=sortedHistory(items).filter(item=>finiteNumberOrNull(item.net_amount_cny)!==null);
+ const latest=rows[rows.length-1],previous=rows[rows.length-2];
+ if(!latest)return {value:"—",note:"读取资金流历史后显示"};
+ const latestNet=finiteNumberOrNull(latest.net_amount_cny),prevNet=previous?finiteNumberOrNull(previous.net_amount_cny):null;
+ const value=(latestNet>0?"+":"")+formatCompact(latestNet)+" 元";
+ const note=prevNet===null?`${latest.trade_date} · 无可比前一日`:`${latest.trade_date} · 较前一日 ${(latestNet-prevNet>0?"+":"")+formatCompact(latestNet-prevNet)} 元`;
+ return {value,note};
+}
+function setRadarFocus({label="当前维度聚焦",title="等待榜单读取",code="排名与涨跌幅来自服务端回包",value="—",detail="—",time="—"}={}) {
+ const values={label,title,code,value,detail,time};
+ for(const [key,val] of Object.entries(values)){const node=$("#market-radar-focus-"+key);if(node)node.textContent=val;}
+}
+function renderBreadthInsight() {
+ const insight=describeBreadthIndexInsight(latestIndicesData,latestBreadthData);
+ const node=$("#market-breadth-insight-text");
+ if(node)node.textContent=insight.text;
+}
+function renderSentimentReference(items) {
+ const summary=summarizeSentimentReference(items);
+ const values={"adv-dec-ratio":summary.ratio,"adv-dec-note":summary.ratioNote,"sentiment-change":summary.change,"sentiment-change-note":summary.changeNote,"five-day":summary.fiveDay,"five-day-note":summary.fiveDayNote};
+ for(const [key,value] of Object.entries(values)){const node=$("#market-v4-"+key);if(node)node.textContent=value;}
+}
+function renderFlowReference(items) {
+ const summary=summarizeFlowReference(items);
+ const value=$("#market-v4-flow-latest"),note=$("#market-v4-flow-note");
+ if(value)value.textContent=summary.value;
+ if(note)note.textContent=summary.note;
+}
 function badge(id,label,tone="pending",quality="") { const n=$("#"+id);if(!n)return;n.textContent=label;if(tone==="quality"){const q=["valid","degraded","stale","invalid","unknown"].includes(String(quality).toLowerCase())?String(quality).toLowerCase():"unknown";n.className="quality-pill quality-"+q;}else n.className="availability-pill "+(tone==="error"||tone==="warning"?"is-unavailable":tone==="success"?"is-local":"is-readonly"); }
 function meta(id,parts) { const n=$("#"+id);if(n)n.textContent=parts.filter(v=>v!==null&&v!==undefined&&String(v).trim()).join(" · "); }
 export function marketSnapshotEvidence(data,{reportDate=false,providerTime=false}={}) {
@@ -64,16 +140,17 @@ function pending(key,msg,tone="pending") {
  const rids={indices:"market-indices-reasons",breadth:"market-breadth-reasons",sectors:"market-sector-reasons",pool:"market-pool-reasons",hot:"market-hot-stocks-reasons"};
  const label=tone==="error"?"读取失败":tone==="pending"?"加载中":"不可用";
  badge(ids[key],label,tone);meta(mids[key],[]);if(rids[key])qualityReasons(rids[key],[]);
- if(key==="indices")empty($("#market-index-grid"),msg);
+ if(key==="indices"){latestIndicesData=null;renderBreadthInsight();empty($("#market-index-grid"),msg);}
  if(key==="breadth"){
+  latestBreadthData=null;renderBreadthInsight();
   empty($("#market-breadth-values"),msg);
   ["#market-sentiment-advancing","#market-sentiment-declining","#market-sentiment-unchanged","#market-money-turnover"].forEach(id=>{const node=$(id);if(node)node.textContent="—";});
   const note=$("#market-money-turnover-note");if(note)note.textContent="本次市场广度数据不可用";
   const sentimentMeta=$("#market-sentiment-meta");if(sentimentMeta)sentimentMeta.textContent=msg;
  }
- if(key==="sectors")tableMessage($("#market-sector-body"),msg);
- if(key==="pool"){tableMessage($("#market-pool-body"),msg);const node=$("#market-sentiment-pool");if(node)node.textContent="本次数据不可用";}
- if(key==="hot")tableMessage($("#market-hot-stocks-body"),msg);
+ if(key==="sectors"){tableMessage($("#market-sector-body"),msg);if(["sector","flow"].includes(radarDimension))setRadarFocus({label:radarDimension==="flow"?"行业资金 · 待接入":"板块表现 · 加载中",value:"—",detail:msg,time:"—"});}
+ if(key==="pool"){tableMessage($("#market-pool-body"),msg);const node=$("#market-sentiment-pool");if(node)node.textContent="本次数据不可用";if(radarDimension==="pool")setRadarFocus({label:"涨停池 · 加载中",value:"—",detail:msg,time:"—"});}
+ if(key==="hot"){tableMessage($("#market-hot-stocks-body"),msg);if(radarDimension==="hot")setRadarFocus({label:"个股人气 · 加载中",value:"—",detail:msg,time:"—"});}
 }
 export function describeMarketOverviewError(err) {
  return describeApiError(err, "读取市场数据失败。");
@@ -92,6 +169,7 @@ export function defaultMarketCapitalFlowDateRange(now = new Date()) {
 }
 function errorMessage(err) { return describeMarketOverviewError(err); }
 function renderIndices(data) {
+ latestIndicesData=data;renderBreadthInsight();
  const root=$("#market-index-grid"),items=Array.isArray(data?.items)?data.items.filter(v=>v&&typeof v==="object"):[ ];root.replaceChildren();
  if(!items.length){empty(root,"接口已响应，但未返回可展示的指数明细。");badge("market-indices-status",qualityLabel(data?.quality_status),"quality",data?.quality_status);meta("market-indices-meta",marketSnapshotEvidence(data));qualityReasons("market-indices-reasons",data?.quality_reasons);return;}
  items.forEach(item=>{const card=el("article","market-index-card"),head=el("div","market-index-card-heading"),identity=el("div","market-index-identity");
@@ -105,6 +183,7 @@ function renderIndices(data) {
  badge("market-indices-status",qualityLabel(data.quality_status),"quality",data.quality_status);meta("market-indices-meta",marketSnapshotEvidence(data));qualityReasons("market-indices-reasons",data?.quality_reasons);
 }
 function renderBreadth(data) {
+ latestBreadthData=data;renderBreadthInsight();
  const root=$("#market-breadth-values"),fields=[["上涨",data?.advancing_count,"market-data-positive"],["下跌",data?.declining_count,"market-data-negative"],["平盘",data?.unchanged_count,"market-data-flat"],["未分类",data?.unclassified_count,"market-data-unknown"]];
  qualityReasons("market-breadth-reasons",data?.quality_reasons);
  if($("#market-sentiment-advancing"))$("#market-sentiment-advancing").textContent=count(data?.advancing_count);
@@ -140,6 +219,9 @@ function renderSectors(data,metric="change",direction="up",requestedLimit=10) {
  if(!items.length){tableMessage(root,"接口已响应，但没有返回板块记录；这不代表市场不存在相关板块。");badge("market-sector-status",qualityLabel(data?.quality_status),"quality",data?.quality_status);}
  else{items.forEach(item=>{const tr=document.createElement("tr");cell(tr,item.rank===null||item.rank===undefined?"—":count(item.rank),"market-rank-cell");const name=el("td");name.append(el("strong","market-table-primary",item.name||"名称未报告"),el("small","market-table-secondary",item.code||"代码未报告"));tr.append(name);const metricValue=sortBy==="amount"?finiteNumberOrNull(item.amount):sortBy==="change_5d"?item.change_percent_5d:item.change_percent;cell(tr,sectorMetricValue(item,sortBy),sortBy==="amount"?"market-rank-cell":dir(metricValue));cell(tr,item.leading_stock||"—");cell(tr,formatPercent(item.leader_change_percent),dir(item.leader_change_percent));root.append(tr);});badge("market-sector-status",qualityLabel(data.quality_status),"quality",data.quality_status);}
  meta("market-sector-meta",[(data?.category==="concept"?"概念":"行业")+"排行","排序维度 "+sortLabel,directionLabel,"请求上限 "+count(requestedLimit)+" 条","实际返回 "+count(items.length)+" 条","源端总数 "+count(data?.total),...marketSnapshotEvidence(data,{reportDate:true})]);qualityReasons("market-sector-reasons",data?.quality_reasons);
+ if(items.length&&["sector","flow"].includes(radarDimension)){
+  const first=items[0];setRadarFocus({label:"板块表现 · 第 1 名",title:first.name||"名称未报告",code:first.code||"代码未报告",value:sectorMetricValue(first,sortBy),detail:"领涨股 "+(first.leading_stock||"—")+" · 领涨幅 "+formatPercent(first.leader_change_percent),time:formatDateTime(data?.fetched_at)});
+ }
 }
 function renderPool(data,requestedLimit=30) {
  const root=$("#market-pool-body"),items=Array.isArray(data?.items)?data.items.filter(v=>v&&typeof v==="object"):[ ];root.replaceChildren();
@@ -148,6 +230,9 @@ function renderPool(data,requestedLimit=30) {
  const label=data?.type==="down"?"跌停池":data?.type==="broken"?"炸板池":"涨停池";
  if($("#market-sentiment-pool"))$("#market-sentiment-pool").textContent=data?.has_data===false?"数据未确认":label+" · "+count(data?.total)+" 只";
  meta("market-pool-meta",[label,"交易日期 "+(data?.trade_date||poolDate||"中国时区当日（默认）"),"源端数量 "+count(data?.total),"请求上限 "+count(requestedLimit)+" 条","当前返回 "+count(items.length)+" 条",...marketSnapshotEvidence(data,{reportDate:true})]);qualityReasons("market-pool-reasons",data?.quality_reasons);
+ if(items.length&&radarDimension==="pool"){
+  const first=items[0];setRadarFocus({label:label+" · 第 1 名",title:first.name||first.symbol||first.code||"名称未报告",code:first.symbol||first.code||"代码未报告",value:formatPercent(first.change_percent),detail:"连板 "+(first.consecutive_boards===null||first.consecutive_boards===undefined?"—":count(first.consecutive_boards)+" 板")+" · 行业 "+(first.industry||"—"),time:formatDateTime(data?.fetched_at)});
+ }
 }
 function renderHotStocks(data,requestedLimit=20) {
  const root=$("#market-hot-stocks-body"),items=Array.isArray(data?.items)?data.items.filter(item=>item&&typeof item==="object"):[];
@@ -174,6 +259,9 @@ function renderHotStocks(data,requestedLimit=20) {
  }
  meta("market-hot-stocks-meta",[(data?.type==="surge"?"飙升榜":"人气榜"),"请求上限 "+count(requestedLimit)+" 条","实际返回 "+count(items.length)+" 条（非全市场总数）",...marketSnapshotEvidence(data,{providerTime:true}),"源端未提供可独立核验的行情快照时间"]);
  qualityReasons("market-hot-stocks-reasons",data?.quality_reasons);
+ if(items.length&&radarDimension==="hot"){
+  const first=items[0];setRadarFocus({label:(data?.type==="surge"?"飙升榜":"人气榜")+" · 第 1 名",title:first.name||first.symbol||first.code||"名称未报告",code:first.symbol||first.code||"代码未报告",value:formatPercent(first.change_percent),detail:"最新价 "+formatPrice(first.latest_price)+" · 排名变化 "+(first.rank_change===null||first.rank_change===undefined?"—":String(first.rank_change)),time:formatDateTime(data?.provider_time||data?.fetched_at)});
+ }
 }
 function renderMarketCapitalFlow(data) {
  const root=$("#market-capital-flow-body"),items=Array.isArray(data?.items)?data.items.filter(item=>item&&typeof item==="object"):[];
@@ -191,6 +279,7 @@ function renderMarketCapitalFlow(data) {
  badge("market-capital-flow-status",items.length?qualityLabel(data?.quality_status):"暂无历史记录",items.length?"quality":"warning",data?.quality_status);
  meta("market-capital-flow-meta",["请求 "+(data?.start_date||"未报告")+" 至 "+(data?.end_date||"未报告"),"返回 "+count(items.length)+" / "+count(data?.total)+" 条","来源 "+(data?.source||"未报告"),"版本 "+(data?.source_version||"未报告"),"采集时间 "+formatDateTime(data?.fetched_at)]);
  qualityReasons("market-capital-flow-reasons",data?.quality_reasons);
+ renderFlowReference(items);
 }
 export function bindMarketOverview(getSettings,onSelectStock) {
  const controllers={},generation={indices:0,breadth:0,sectors:0,pool:0,hot:0};let sectorType="industry",sectorMetric="change",sectorDirection="up",sectorLimit=10,poolType="up",poolDate="",poolLimit=30,hotType="popular",hotLimit=20,refreshGenerations=Object.create(null);
@@ -201,6 +290,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   badge("market-sector-status","接口待接入","warning");
   meta("market-sector-meta",["维度 资金净流入","当前为能力占位，不代表没有符合条件的板块"]);
   qualityReasons("market-sector-reasons",[]);
+  setRadarFocus({label:"行业资金 · 接口待接入",title:"板块级资金流尚未接入",code:"不会用成交额替代资金净流入",value:"—",detail:"当前为能力占位，不代表没有符合条件的板块",time:"—"});
  }
  function safeOverviewUi(operation){try{operation();return true;}catch{return false;}}
  function safeOverviewError(error){try{return errorMessage(error);}catch{return "未知异常";}}
@@ -251,6 +341,26 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    return [];
   }
  }
+ function syncPressed(selector,datasetKey,value) {
+  document.querySelectorAll(selector).forEach(item=>item.setAttribute("aria-pressed",String(item.dataset[datasetKey]===value)));
+ }
+ function syncSelect(selector,value) {
+  const node=$(selector);
+  if(node&&node.value!==value)node.value=value;
+ }
+ function setRadarDimension(next,reload=true) {
+  radarDimension=["sector","flow","pool","hot"].includes(next)?next:"sector";
+  syncPressed("[data-radar-dimension]","radarDimension",radarDimension);
+  const activePanel=["sector","flow"].includes(radarDimension)?"sector":radarDimension;
+  document.querySelectorAll("[data-radar-panel]").forEach(panel=>{panel.hidden=panel.dataset.radarPanel!==activePanel;});
+  if(!reload)return;
+  if(radarDimension==="sector"||radarDimension==="flow"){
+   sectorType="industry";sectorMetric=radarDimension==="flow"?"flow":"change";
+   syncSelect("#market-sector-type",sectorType);syncSelect("#market-sector-metric",sectorMetric);
+   void load("sectors");
+  }else if(radarDimension==="pool")void load("pool");
+  else void load("hot");
+ }
  function invalidateSentimentHistory(message="查询条件已变化，旧的历史情绪请求已取消；请重新读取。") {
   sentimentHistoryGeneration++;
   try{sentimentHistoryController?.abort();}catch{}
@@ -262,6 +372,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   const body=$("#market-sentiment-history-body");
   if(body){body.replaceChildren();const row=document.createElement("tr"),cell=el("td","table-empty",message);cell.colSpan=9;row.append(cell);body.append(row);}
   meta("market-sentiment-history-meta",[]);
+  renderSentimentReference([]);
  }
  function invalidateCapitalFlow(statusMessage,bodyMessage=statusMessage){
   capitalFlowGeneration++;
@@ -272,7 +383,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    if(status){status.textContent=statusMessage;status.className="availability-pill is-readonly";}
    if(button){button.disabled=false;button.textContent="读取历史资金流";}
    if(body)tableMessage(body,bodyMessage);
-   meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);
+   meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);renderFlowReference([]);
   });
  }
  function invalidateConnection(){
@@ -290,9 +401,14 @@ export function bindMarketOverview(getSettings,onSelectStock) {
 
  $("#refresh-market-overview")?.addEventListener("click",()=>{void refresh(["indices","breadth"],"#market-overview-updated");});
  $("#refresh-market-data")?.addEventListener("click",()=>{void refresh(["sectors","pool","hot"],"#market-data-updated");});
- document.querySelectorAll("[data-sector-type]").forEach(button=>button.addEventListener("click",()=>{sectorType=button.dataset.sectorType==="concept"?"concept":"industry";document.querySelectorAll("[data-sector-type]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
- document.querySelectorAll("[data-sector-metric]").forEach(button=>button.addEventListener("click",()=>{sectorMetric=["change","amount","five-day","flow"].includes(button.dataset.sectorMetric)?button.dataset.sectorMetric:"change";document.querySelectorAll("[data-sector-metric]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
- document.querySelectorAll("[data-sector-direction]").forEach(button=>button.addEventListener("click",()=>{sectorDirection=button.dataset.sectorDirection==="down"?"down":"up";document.querySelectorAll("[data-sector-direction]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("sectors");}));
+ document.querySelectorAll("[data-radar-dimension]").forEach(button=>button.addEventListener("click",()=>setRadarDimension(button.dataset.radarDimension)));
+ setRadarDimension("sector",false);
+ const sectorTypeControl=$("#market-sector-type");
+ sectorTypeControl?.addEventListener("change",event=>{sectorType=event.target.value==="concept"?"concept":"industry";syncSelect("#market-sector-type",sectorType);void load("sectors");});
+ const sectorMetricControl=$("#market-sector-metric");
+ sectorMetricControl?.addEventListener("change",event=>{sectorMetric=["change","amount","five-day","flow"].includes(event.target.value)?event.target.value:"change";syncSelect("#market-sector-metric",sectorMetric);radarDimension=sectorMetric==="flow"?"flow":"sector";syncPressed("[data-radar-dimension]","radarDimension",radarDimension);void load("sectors");});
+ const sectorDirectionControl=$("#market-sector-direction");
+ sectorDirectionControl?.addEventListener("change",event=>{sectorDirection=event.target.value==="down"?"down":"up";syncSelect("#market-sector-direction",sectorDirection);void load("sectors");});
  const sectorLimitControl=$("#market-sector-limit");
  sectorLimitControl?.addEventListener("change",event=>{const value=Number(event.target.value);sectorLimit=[10,20,50,100].includes(value)?value:10;if(sectorLimitControl.value!==String(sectorLimit))sectorLimitControl.value=String(sectorLimit);void load("sectors");});
  document.querySelectorAll("[data-pool-type]").forEach(button=>button.addEventListener("click",()=>{poolType=["up","down","broken"].includes(button.dataset.poolType)?button.dataset.poolType:"up";document.querySelectorAll("[data-pool-type]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));void load("pool");}));
@@ -407,6 +523,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    }
    if(status)status.textContent="已读取 "+items.length+"/"+count(data?.total)+" 条持久化快照";
    meta("market-sentiment-history-meta",["请求 "+(data?.start_date||start)+" 至 "+(data?.end_date||end),"数据条数 "+count(data?.total),"按服务端已保存记录展示"]);
+   renderSentimentReference(items);
   }catch(error){
    if(!isCurrentSentimentHistoryRequest(sequence,sentimentHistoryGeneration,controller.signal))return;
    if(status)status.textContent="读取失败："+safeOverviewError(error);
@@ -429,6 +546,8 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    poolDate=date;const dateInput=$("#market-pool-date");if(dateInput)dateInput.value=date;
    poolType=["up","down","broken"].includes(button.dataset.marketDateType)?button.dataset.marketDateType:"up";
    document.querySelectorAll("[data-pool-type]").forEach(item=>item.setAttribute("aria-pressed",String(item.dataset.poolType===poolType)));
+   // V4.2 涨跌停池在热点雷达内；历史下钻必须同时切换到对应面板，不能只加载隐藏数据。
+   setRadarDimension("pool",false);
    void load("pool");$("#market-lists-panel")?.scrollIntoView({behavior:"smooth",block:"start"});
   }else if(button.dataset.marketDateTarget==="dragon-tiger"){
    window.dispatchEvent(new CustomEvent("market-date-selected",{detail:{date}}));

@@ -98,7 +98,9 @@ try {
     return route.continue();
   });
   await page.goto("http://127.0.0.1:" + addr.port, { waitUntil: "load" });
-  await page.locator('[data-view="tasks"]').click();
+  await page.locator('.nav-link[data-view="research"]').click();
+  await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
+  await page.locator("#tasks-view").waitFor({ state: "visible" });
   // 1. partial：Stage 降级 + 授权领域结果降级渲染。
   await page.locator('[data-open-task-id="run-partial"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();

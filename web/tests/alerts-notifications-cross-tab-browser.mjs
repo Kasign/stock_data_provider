@@ -70,7 +70,9 @@ try {
     await page.locator("#alert-rule-form").waitFor({ state: "attached" });
   }
 
-  await first.locator('.nav-link[data-view="alerts"]').click();
+  await first.locator('.nav-link[data-view="system"]').click();
+  await first.locator('[data-subview-tabs="system"] [data-subview="alerts"]').click();
+  await first.locator("#alerts-view").waitFor({ state: "visible" });
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: alertKey, item: alertDraft() });
   const firstCard = first.locator(".local-alert-draft-card").filter({ hasText: "初始规则" });
   await firstCard.waitFor();

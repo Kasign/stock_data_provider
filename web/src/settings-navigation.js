@@ -38,7 +38,26 @@ export function setupSettingsNavigation(document) {
   nav.prepend(tools);
 
   const links = Array.from(nav.querySelectorAll(".settings-nav-link"));
+  const groups = Array.from(nav.querySelectorAll("[data-settings-nav-group]"));
   const sections = links.map((link) => document.getElementById(link.dataset.settingsTarget)).filter(Boolean);
+  const tabbed = nav.hasAttribute("data-settings-tabs");
+
+  // 横向 tab：一次只显示一个设置区块；section-navigation 仍负责滚动与焦点。
+  const showPanel = (targetId) => {
+    if (!tabbed) return;
+    links.forEach((link) => {
+      const active = link.dataset.settingsTarget === targetId && !link.hidden;
+      link.classList.toggle("is-active", active);
+      link.setAttribute("aria-selected", String(active));
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+      link.tabIndex = active ? 0 : -1;
+    });
+    sections.forEach((section) => {
+      section.hidden = section.id !== targetId;
+    });
+  };
+
   sections.forEach((section) => {
     const heading = section.querySelector(":scope > .settings-section-heading");
     if (!heading || heading.querySelector("[data-settings-section-toggle]")) return;
@@ -67,6 +86,9 @@ export function setupSettingsNavigation(document) {
   };
 
   nav.addEventListener("click", (event) => {
+    // capture 阶段先切换可见面板，随后 section-navigation 的冒泡处理才能聚焦到可见区块。
+    const tab = event.target.closest(".settings-nav-link");
+    if (tab && !tab.hidden) showPanel(tab.dataset.settingsTarget);
     const toggle = event.target.closest("[data-settings-section-toggle]");
     if (toggle) {
       const section = toggle.closest(".settings-section");
@@ -80,7 +102,7 @@ export function setupSettingsNavigation(document) {
     if (event.target.closest("[data-settings-collapse-all]")) {
       sections.forEach((section) => setCollapsed(section, true));
     }
-  });
+  }, true);
 
   const search = tools.querySelector("#settings-section-search");
   const result = tools.querySelector("#settings-nav-result");
@@ -94,6 +116,16 @@ export function setupSettingsNavigation(document) {
       link.hidden = !matched;
       if (matched) visible += 1;
     });
+    groups.forEach((group) => {
+      group.hidden = !group.querySelector(".settings-nav-link:not([hidden])");
+    });
+    if (tabbed) {
+      const active = links.find((link) => link.classList.contains("is-active"));
+      if (!active || active.hidden) {
+        const firstVisible = links.find((link) => !link.hidden);
+        if (firstVisible) showPanel(firstVisible.dataset.settingsTarget);
+      }
+    }
     result.textContent = query ? "找到 " + visible + " 个设置分组" : "共 " + links.length + " 个设置分组";
   });
   result.textContent = "共 " + links.length + " 个设置分组";

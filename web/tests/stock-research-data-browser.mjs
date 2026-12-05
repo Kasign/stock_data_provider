@@ -163,11 +163,16 @@ try {
     return json(503, { error: { message: "unmapped research fixture endpoint" } });
   });
 
+  // V3 后公司资料面板位于股票详情页的「研究」分区，不再挂在 research 一级 Tab 下。
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
   await page.locator('.nav-link[data-view="stocks"]').click();
   await page.locator("#symbol-input").fill("000001.SZ");
-  await page.locator('.nav-link[data-view="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.evaluate(() => { window.location.hash = "#stock/000001.SZ"; });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
+  await page.locator('[data-subview-tabs="stock"] [data-subview="research"]').click();
+  await page.waitForFunction(() =>
+    document.querySelector("#stock-panel-research")?.hidden === false &&
+    document.querySelector("#stock-research-target")?.textContent.includes("000001.SZ"));
 
   await page.locator("#load-stock-research").click();
   await page.waitForFunction(() =>

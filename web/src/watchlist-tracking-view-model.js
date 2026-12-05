@@ -29,6 +29,12 @@ export function buildWatchlistTrackingFields(input) {
     formatDateTime = (value) => String(value || ""),
     formatPrice = (value) => String(value ?? "—"),
     formatPercent = (value) => String(value ?? "—"),
+    formatCompact = (value) => String(value ?? "—"),
+    finiteNumberOrNull = (value) => {
+      if (value === null || value === undefined || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    },
     qualityLabel = (value) => String(value || "未知"),
     taskStatusLabel = (value) => String(value || "未知"),
     runStatusLabel = (value) => String(value || "未知")
@@ -42,11 +48,11 @@ export function buildWatchlistTrackingFields(input) {
     currentQuote?.quote_time ? "行情时间 " + formatDateTime(currentQuote.quote_time) : ""
   ].filter(Boolean).join("；") || "行情质量原因未报告";
 
+  const oldSnapshot = ["error", "loading"].includes(quoteStatus) && Boolean(batchQuote?.quote);
   let quoteText = "";
   if (batchQuote?.errorCode) {
     quoteText = "批量行情不可用：" + batchQuote.errorCode + " · " + qualityLabel(batchQuote.qualityStatus);
   } else if (currentQuote) {
-    const oldSnapshot = ["error", "loading"].includes(quoteStatus) && batchQuote;
     quoteText = (oldSnapshot ? "上次成功快照：" : "行情快照：")
       + formatPrice(currentQuote.current_price) + " · " + formatPercent(currentQuote.change_percent)
       + " · " + (currentQuote.quote_time ? formatDateTime(currentQuote.quote_time) : "时间未报告")
@@ -138,9 +144,21 @@ export function buildWatchlistTrackingFields(input) {
     resultText = recentTask ? "结果详情：尚未载入当前页面" : "分析结果：未知";
   }
 
+  const quoteChange = currentQuote ? finiteNumberOrNull(currentQuote.change_percent) : null;
+  const quoteVolumeRatio = currentQuote ? finiteNumberOrNull(currentQuote.volume_ratio) : null;
+  const quoteMetrics = currentQuote ? [
+    { label: oldSnapshot ? "上次价" : "最新价", value: formatPrice(currentQuote.current_price) },
+    { label: "涨跌幅", value: formatPercent(currentQuote.change_percent), className: quoteChange > 0 ? "positive" : quoteChange < 0 ? "negative" : "" },
+    { label: "成交额", value: formatCompact(currentQuote.amount) },
+    { label: "换手率", value: formatPercent(currentQuote.turnover_rate) },
+    { label: "量比", value: quoteVolumeRatio === null ? "—" : quoteVolumeRatio.toFixed(2) },
+    { label: "行情时间", value: currentQuote.quote_time ? formatDateTime(currentQuote.quote_time) : "时间未报告" },
+    { label: "行情质量", value: qualityLabel(batchQuote?.qualityStatus || currentQuote.quality_status) }
+  ] : [];
+
   const displayFieldNodes = {
     updated: { className: "watchlist-item-meta", text: "添加/更新于 " + (record?.updated_at ? formatDateTime(record.updated_at) : "时间未记录") },
-    quote: { className: "watchlist-tracking-line", text: quoteText, title: quoteTitle },
+    quote: { className: "watchlist-tracking-line", text: quoteText, title: quoteTitle, metrics: quoteMetrics },
     today: { className: "watchlist-tracking-line" + (todayTask ? " is-today" : " is-unknown"), text: todayText },
     task: { className: "watchlist-tracking-line", text: taskText },
     result: { className: "watchlist-tracking-line", text: resultText }
