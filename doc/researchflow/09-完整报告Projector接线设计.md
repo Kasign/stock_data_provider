@@ -85,7 +85,7 @@
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
 
-**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 改为调用 Research 两层结论、模型可选、解释三态，本组提交）。P1-05 起未开始；Projector 仍未在 Server 装配。
+**进度（2026-12-05）**：P1-01 已完成（`run-result-2.0.0` 发布，提交 `e6987134`）；P1-02 已完成（Research 两层规则结论 + 降级 PIT，提交 `7d6afd26`）；P1-03 已完成（`resultvalidation` 升 2.0.0、结论必填/解释可选、结论→证据单向校验，提交 `8ef9f7a6`）；P1-04 已完成（Projector 调用 Research 两层结论、模型可选、解释三态，提交 `a24e933d`；存储层夹具对齐 `46972eb7`）。代码 SHA `46972eb7` 的 Required checks（run 47481961618）、Go test suite（47481961512）、Integration CI（47481961524）均 success。P1-05 起未开始；Projector 仍未在 Server 装配。
 
 ## 8. 已知限制（实施中发现，影响 P1-05/P1-11）
 
