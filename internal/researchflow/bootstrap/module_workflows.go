@@ -46,6 +46,21 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	return summaries
 }
 
+// RequiresCompleteReportProjector reports whether any assembled template
+// declares output_kind=complete_report. Such a template can only be served by a
+// composition root that also assembles the RunResult projector.
+func (s *ModuleWorkflowSet) RequiresCompleteReportProjector() bool {
+	if s == nil {
+		return false
+	}
+	for _, workflowTemplate := range s.templates {
+		if workflowTemplate.ResolvedOutputKind() == template.OutputKindCompleteReport {
+			return true
+		}
+	}
+	return false
+}
+
 // publish persists module-owned templates through the private Bootstrap publisher.
 // The concrete WorkflowTemplate type never crosses the Researchflow Bootstrap boundary.
 func (s *ModuleWorkflowSet) publish(ctx context.Context, publisher templatePublisher) error {

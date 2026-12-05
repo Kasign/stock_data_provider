@@ -52,6 +52,7 @@ func buildReportResearchWorkflowTemplate(
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    reportResearchParameterSchemaRef,
 		ParameterScope:        template.ParameterScopePerStage,
+		OutputKind:            template.OutputKindCompleteReport,
 		OutputRegistryVersion: combined.Version(),
 		ResourcePolicyRef:     resourcepolicy.ReportResearchCompositeRef,
 		Stages: []template.StageDefinition{

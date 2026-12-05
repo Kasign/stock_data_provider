@@ -56,6 +56,13 @@ type RunResultProjector interface {
 	ProjectRunResult(context.Context, RunResultProjectionRequest) (*RunResultProjection, error)
 }
 
+// TemplateOutputKindReader resolves the declared OutputKind of the exact
+// template version a Run was created from. Templates are immutable per version,
+// so the answer is stable for the lifetime of the Run.
+type TemplateOutputKindReader interface {
+	OutputKind(context.Context, string, string) (string, error)
+}
+
 type RunFinalizerConfig struct {
 	SummarySchemaVersion string
 }
@@ -68,18 +75,19 @@ type RunFinalizationResult struct {
 // RunFinalizer aggregates a completed Stage set and delegates the atomic
 // ResultSummary + Outbox + Run transaction to Storage.
 type RunFinalizer struct {
-	store     RunFinalizationSnapshotStore
-	clock     DatabaseClock
-	ids       IDGenerator
-	projector RunResultProjector
-	config    RunFinalizerConfig
+	store       RunFinalizationSnapshotStore
+	clock       DatabaseClock
+	ids         IDGenerator
+	projector   RunResultProjector
+	outputKinds TemplateOutputKindReader
+	config      RunFinalizerConfig
 }
 
-func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, ids IDGenerator, projector RunResultProjector, config RunFinalizerConfig) (*RunFinalizer, error) {
-	if store == nil || clock == nil || ids == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, ids IDGenerator, projector RunResultProjector, outputKinds TemplateOutputKindReader, config RunFinalizerConfig) (*RunFinalizer, error) {
+	if store == nil || clock == nil || ids == nil || outputKinds == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
 		return nil, errors.New("Researchflow run finalizer dependencies or configuration are invalid")
 	}
-	return &RunFinalizer{store: store, clock: clock, ids: ids, projector: projector, config: config}, nil
+	return &RunFinalizer{store: store, clock: clock, ids: ids, projector: projector, outputKinds: outputKinds, config: config}, nil
 }
 
 func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinalizationResult, error) {
@@ -122,24 +130,40 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
 		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
-	if f.projector != nil && reportBearingTerminal(run.Status, run.TerminationReason) {
-		projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
-			RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf,
-			TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
-		})
+	if reportBearingTerminal(run.Status, run.TerminationReason) {
+		// Only a template that explicitly declares a complete report may produce
+		// one. A summary-only template must never emit a RunResult, even when a
+		// projector happens to be assembled.
+		outputKind, err := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef, snapshot.Run.TemplateVersion)
 		if err != nil {
-			return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
+			return RunFinalizationResult{}, fmt.Errorf("read workflow template output kind: %w", err)
 		}
-		if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
-			return RunFinalizationResult{}, err
+		switch outputKind {
+		case "", "summary_only":
+		case "complete_report":
+			if f.projector == nil {
+				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
+			}
+			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
+				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf,
+				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
+			})
+			if err != nil {
+				return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
+			}
+			if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
+				return RunFinalizationResult{}, err
+			}
+			resultRef, err := f.ids.NewRef(ctx, "run_result")
+			if err != nil {
+				return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
+			}
+			record.ResultRef = resultRef
+			record.ResultSchemaVersion = projection.SchemaVersion
+			record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+		default:
+			return RunFinalizationResult{}, fmt.Errorf("workflow template declares unsupported output kind %q", outputKind)
 		}
-		resultRef, err := f.ids.NewRef(ctx, "run_result")
-		if err != nil {
-			return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
-		}
-		record.ResultRef = resultRef
-		record.ResultSchemaVersion = projection.SchemaVersion
-		record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 	}
 	finalized, err := f.store.FinalizeRunResult(ctx, record)
 	if err != nil {

@@ -793,3 +793,49 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		t.Fatalf("quant.research propagation policy drifted: %+v", propagation)
 	}
 }
+
+func TestBuildModuleWorkflowSetDeclaresExactlyOneCompleteReportTemplate(t *testing.T) {
+	declarations := []stageport.ModuleCapabilities{
+		workflowTestNewsCapabilities(true),
+		workflowTestQuantCapabilities(),
+	}
+	policies, err := BuildModuleResourcePolicies(declarations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := BuildModuleWorkflowSet(declarations, policies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !set.RequiresCompleteReportProjector() {
+		t.Fatal("the assembled set contains report.research and must require a RunResult projector at startup")
+	}
+	var complete []string
+	for _, value := range set.templates {
+		if value.ResolvedOutputKind() == template.OutputKindCompleteReport {
+			complete = append(complete, value.Ref+"@"+value.Version)
+		}
+	}
+	if len(complete) != 1 || complete[0] != reportResearchWorkflowTemplateRef+"@"+reportResearchWorkflowTemplateVersion {
+		t.Fatalf("complete_report templates = %v, want only %s", complete, reportResearchWorkflowTemplateRef)
+	}
+}
+
+func TestModuleWorkflowSetWithoutReportTemplateDoesNotRequireProjector(t *testing.T) {
+	news := []stageport.ModuleCapabilities{workflowTestNewsCapabilities(true)}
+	policies, err := BuildModuleResourcePolicies(news...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := BuildModuleWorkflowSet(news, policies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.RequiresCompleteReportProjector() {
+		t.Fatal("a News-only set has no complete_report template and must not require a projector")
+	}
+	var empty *ModuleWorkflowSet
+	if empty.RequiresCompleteReportProjector() {
+		t.Fatal("nil workflow set must not require a projector")
+	}
+}

@@ -35,6 +35,31 @@ type RuntimeDependencies struct {
 	Clock       DatabaseClock
 	IDs         IDGenerator
 	Executor    *ModuleStageExecutor
+	// Projector is optional. It becomes mandatory as soon as any assembled
+	// template declares output_kind=complete_report; NewRuntime fails closed
+	// otherwise so a report-bearing template can never silently produce no
+	// report at runtime.
+	Projector application.RunResultProjector
+}
+
+// templateOutputKindReader reads the declared output kind of the exact
+// immutable template version a Run was created from.
+type templateOutputKindReader struct {
+	templates application.TemplateRegistry
+}
+
+func (r templateOutputKindReader) OutputKind(ctx context.Context, templateRef, templateVersion string) (string, error) {
+	if r.templates == nil {
+		return "", errors.New("Researchflow workflow template registry is not configured")
+	}
+	value, err := r.templates.Get(ctx, templateRef, templateVersion)
+	if err != nil {
+		return "", err
+	}
+	if value.Ref != templateRef || value.Version != templateVersion {
+		return "", errors.New("stored workflow template identity does not match the requested version")
+	}
+	return value.ResolvedOutputKind(), nil
 }
 
 type RuntimeConfig struct {
@@ -87,6 +112,12 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		config.LeaseDuration <= 0 || config.HeartbeatInterval <= 0 ||
 		config.HeartbeatInterval >= config.LeaseDuration || strings.TrimSpace(config.SummarySchemaVersion) == "" {
 		return nil, errors.New("Researchflow Runtime dependencies or configuration are invalid")
+	}
+	// A report-bearing template without a projector can only fail at Run
+	// finalization, after every Stage has already executed. Refuse to start
+	// instead: the deployment configuration is wrong, not the Run data.
+	if dependencies.WorkflowSet.RequiresCompleteReportProjector() && dependencies.Projector == nil {
+		return nil, errors.New("WorkflowSet declares output_kind=complete_report but no RunResult projector is assembled")
 	}
 
 	workerID, err := dependencies.IDs.NewRef(ctx, "worker")
@@ -156,7 +187,8 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
-		nil,
+		dependencies.Projector,
+		templateOutputKindReader{templates: dependencies.Persistence.templates},
 		application.RunFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
 	)
 	if err != nil {

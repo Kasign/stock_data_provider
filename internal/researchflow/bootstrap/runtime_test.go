@@ -2,8 +2,11 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 func TestRuntimeLaunchTaskBoundsAndDeduplicatesWork(t *testing.T) {
@@ -79,5 +82,49 @@ func TestRuntimeLaunchTaskRejectsCancelledContext(t *testing.T) {
 func TestNewRuntimeRejectsIncompleteDependencies(t *testing.T) {
 	if _, err := NewRuntime(context.Background(), RuntimeDependencies{}, RuntimeConfig{}); err == nil {
 		t.Fatal("runtime accepted incomplete dependencies")
+	}
+}
+
+type templateRegistryFake struct {
+	value template.WorkflowTemplate
+	err   error
+}
+
+func (f templateRegistryFake) Get(context.Context, string, string) (template.WorkflowTemplate, error) {
+	return f.value, f.err
+}
+
+func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	reader := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
+		Ref: "report.research", Version: "1.0.0", OutputKind: template.OutputKindCompleteReport,
+	}}}
+	kind, err := reader.OutputKind(ctx, "report.research", "1.0.0")
+	if err != nil || kind != template.OutputKindCompleteReport {
+		t.Fatalf("kind = %q, err = %v", kind, err)
+	}
+
+	legacy := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
+		Ref: "quant.research", Version: "1.0.0",
+	}}}
+	if kind, err := legacy.OutputKind(ctx, "quant.research", "1.0.0"); err != nil || kind != template.OutputKindSummaryOnly {
+		t.Fatalf("legacy template kind = %q, err = %v; the zero value must normalize to summary_only", kind, err)
+	}
+
+	mismatched := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
+		Ref: "quant.research", Version: "2.0.0",
+	}}}
+	if _, err := mismatched.OutputKind(ctx, "quant.research", "1.0.0"); err == nil {
+		t.Fatal("a registry row that does not match the requested version must fail closed")
+	}
+
+	unconfigured := templateOutputKindReader{}
+	if _, err := unconfigured.OutputKind(ctx, "report.research", "1.0.0"); err == nil {
+		t.Fatal("a missing template registry must fail closed")
+	}
+
+	storeErr := templateOutputKindReader{templates: templateRegistryFake{err: errors.New("template not found")}}
+	if _, err := storeErr.OutputKind(ctx, "report.research", "1.0.0"); err == nil {
+		t.Fatal("a template read error must fail closed")
 	}
 }

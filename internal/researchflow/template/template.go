@@ -65,6 +65,19 @@ const (
 	ParameterScopePerStage = "per_stage"
 )
 
+// Output kind values. The zero value means OutputKindSummaryOnly so that every
+// template published before this field existed keeps its exact serialized
+// bytes and therefore its exact fingerprint.
+const (
+	// OutputKindSummaryOnly terminates the Run with a ResultSummary and never
+	// produces a RunResult. This is the historical behaviour.
+	OutputKindSummaryOnly = "summary_only"
+	// OutputKindCompleteReport requires a configured RunResult projector: the
+	// Run must produce a persistable complete report, and startup fails closed
+	// when no projector is assembled.
+	OutputKindCompleteReport = "complete_report"
+)
+
 type WorkflowTemplate struct {
 	Ref                   string            `json:"template_ref"`
 	Version               string            `json:"version"`
@@ -72,11 +85,21 @@ type WorkflowTemplate struct {
 	AllowEmptyInputs      bool              `json:"allow_empty_inputs"`
 	ParameterSchemaRef    string            `json:"parameter_schema_ref"`
 	ParameterScope        string            `json:"parameter_scope,omitempty"`
+	OutputKind            string            `json:"output_kind,omitempty"`
 	OutputRegistryVersion string            `json:"output_registry_version"`
 	ResourcePolicyRef     string            `json:"resource_policy_ref"`
 	Stages                []StageDefinition `json:"stages"`
 	Fingerprint           string            `json:"fingerprint,omitempty"`
 }
+
+// ResolvedOutputKind normalizes the zero value to the historical behaviour.
+func (t WorkflowTemplate) ResolvedOutputKind() string {
+	if t.OutputKind == "" {
+		return OutputKindSummaryOnly
+	}
+	return t.OutputKind
+}
+
 type ApplicabilityEvaluator interface {
 	Evaluate(context.Context, ApplicabilityRule, json.RawMessage) (bool, string, error)
 }
@@ -105,6 +128,7 @@ type ResolvedTemplate struct {
 	RequiresHardRiskGate  bool
 	AllowEmptyInputs      bool
 	ParameterScope        string `json:"parameter_scope,omitempty"`
+	OutputKind            string `json:"output_kind,omitempty"`
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 	ResourcePolicy        resourcepolicy.Snapshot `json:"resource_policy_snapshot"`
@@ -129,6 +153,11 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 	case "", ParameterScopeTemplate, ParameterScopePerStage:
 	default:
 		return fmt.Errorf("%w: unsupported parameter scope %q", ErrInvalidTemplate, t.ParameterScope)
+	}
+	switch t.OutputKind {
+	case "", OutputKindSummaryOnly, OutputKindCompleteReport:
+	default:
+		return fmt.Errorf("%w: unsupported output kind %q", ErrInvalidTemplate, t.OutputKind)
 	}
 	byCode := make(map[string]StageDefinition, len(t.Stages))
 	for _, stage := range t.Stages {
@@ -408,7 +437,7 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	resolved := ResolvedTemplate{
 		Ref: t.Ref, Version: t.Version, TemplateFingerprint: templateFingerprint, Fingerprint: fingerprint,
 		RequiresHardRiskGate: t.RequiresHardRiskGate, AllowEmptyInputs: t.AllowEmptyInputs,
-		ParameterScope:        t.ParameterScope,
+		ParameterScope: t.ParameterScope, OutputKind: t.OutputKind,
 		OutputRegistryVersion: t.OutputRegistryVersion, ResourcePolicyRef: t.ResourcePolicyRef,
 		ParameterSchema: parameterSchema,
 	}

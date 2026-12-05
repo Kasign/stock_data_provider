@@ -202,3 +202,54 @@ func TestStageParametersDoesNotAliasTheEnvelope(t *testing.T) {
 		t.Fatalf("envelope was mutated: %s", got)
 	}
 }
+
+func TestWorkflowTemplateOmitsOutputKindWhenUnset(t *testing.T) {
+	value := baselineTemplate()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("output_kind")) {
+		t.Fatalf("summary-only template must not emit output_kind; got %s", raw)
+	}
+	if value.ResolvedOutputKind() != OutputKindSummaryOnly {
+		t.Fatalf("zero output kind must normalize to %q, got %q", OutputKindSummaryOnly, value.ResolvedOutputKind())
+	}
+}
+
+func TestWorkflowTemplateOutputKindChangesFingerprint(t *testing.T) {
+	plain, err := Fingerprint(baselineTemplate())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := baselineTemplate()
+	report.OutputKind = OutputKindCompleteReport
+	withReport, err := Fingerprint(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withReport == plain {
+		t.Fatal("declaring a complete report must change the template fingerprint: the Run's terminal semantics changed")
+	}
+	if plain != fingerprintBaselineFixture {
+		t.Fatalf("template fingerprint drifted: got %s want %s", plain, fingerprintBaselineFixture)
+	}
+}
+
+func TestValidateRejectsUnsupportedOutputKind(t *testing.T) {
+	for _, kind := range []string{"report", "COMPLETE_REPORT", "complete-report", "full"} {
+		value := baselineTemplate()
+		value.OutputKind = kind
+		err := Validate(value, nil)
+		if !errors.Is(err, ErrInvalidTemplate) || !strings.Contains(err.Error(), "output kind") {
+			t.Fatalf("output kind %q was not rejected with an output kind error: %v", kind, err)
+		}
+	}
+	for _, kind := range []string{"", OutputKindSummaryOnly, OutputKindCompleteReport} {
+		value := baselineTemplate()
+		value.OutputKind = kind
+		if err := Validate(value, nil); err != nil {
+			t.Fatalf("output kind %q must be accepted: %v", kind, err)
+		}
+	}
+}
