@@ -74,9 +74,14 @@ func TestRegistryRejectsUnknownResultTypeAndSchemaWithoutFallback(t *testing.T) 
 		t.Fatal(err)
 	}
 	result := validQuantResult()
-	result.ResultType = "indicator"
+	result.ResultType = "signal"
 	if _, err := registry.Validate(result, ValidationPolicy{}); !errors.Is(err, ErrUnsupportedResultType) {
 		t.Fatalf("result type outside Quant Envelope union should be rejected, got %v", err)
+	}
+	result = validQuantResult()
+	result.ResultType = "indicator"
+	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf}); errors.Is(err, ErrUnsupportedResultType) {
+		t.Fatalf("indicator must be inside the Quant Envelope union, got %v", err)
 	}
 	result = validQuantResult()
 	result.SchemaVersion = "0.9.0"
@@ -213,5 +218,22 @@ func TestRegistryAllowsEmptyInputsOnlyWhenTemplatePolicySaysSo(t *testing.T) {
 	}
 	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf, AllowEmptyInputs: true}); err != nil {
 		t.Fatalf("template-approved pure function should accept empty inputs, got %v", err)
+	}
+}
+
+func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, resultType := range []string{"indicator", "factor"} {
+		result := validQuantResult()
+		result.ResultType = resultType
+		result.PayloadSchemaVersion = "1.0.0"
+		result.Payload = json.RawMessage(`{}`)
+		_, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
+		if errors.Is(err, ErrUnsupportedResultType) || errors.Is(err, ErrUnsupportedSchema) {
+			t.Fatalf("%s/1.0.0 must be registered in the owner Registry, got %v", resultType, err)
+		}
 	}
 }

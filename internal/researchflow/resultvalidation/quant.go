@@ -22,9 +22,10 @@ var (
 var schemaVersionRE = regexp.MustCompile(`^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$`)
 var quantResultIDRE = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
 
-// Quant's frozen Envelope 1.0.0 currently supports only trend and risk payloads.
+// Quant's frozen Envelope 1.0.0 registers indicator, factor, trend and risk
+// payloads. Unknown discriminators still fail closed.
 var supportedResultTypes = map[string]struct{}{
-	"trend": {}, "risk": {},
+	"indicator": {}, "factor": {}, "trend": {}, "risk": {},
 }
 
 // QuantResultEnvelope mirrors the Quant-owned Envelope fields used by Researchflow.

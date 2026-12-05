@@ -32,6 +32,7 @@
 | D8 | 可执行性 | 仅"全部步骤严格通过 + 风险结论为 pass"标 `actionable`；其余 `research_only` |
 | D9 | 并发与超时 | 全局 Worker 数与单 Run 并行度拆成两个配置；新闻 Stage 超时 10–15 分钟；Run 总时限 60–90 分钟 |
 | D10 | 不越界 | LLM 文本不得进入 conclusion/claim/risk；不得伪造 `available_at`；不新增占位 Stage |
+| D11 | 报告量化覆盖 | 报告可组合 `indicator`、`factor`、`trend`、`risk` 四类 Quant 结果：Researchflow 白名单与 Owner Registry 对齐 Quant 已注册的 `indicator/1.0.0`、`factor/1.0.0`、`trend/1.0.0`、`risk/1.0.0|2.0.0`；不修改 QNT-CTR-004 或任何 Schema/Golden |
 
 ### 2.1 两层结论的边界
 
@@ -89,7 +90,7 @@
 
 ## 8. 已知限制（实施中发现，影响 P1-05/P1-11）
 
-1. **报告只能消费 trend 与 risk 两类 Quant 结果**：`resultvalidation.supportedResultTypes` 与 `NewQuantOwnerPayloadRegistry` 仅注册 `trend/1.0.0`、`risk/1.0.0`、`risk/2.0.0`；SMA20（`indicator`）与 Factor 结果进入 Composer 会因 `ErrUnsupportedResultType` 失败。报告型模板即使跑四个量化步骤，报告也只能聚合 trend/risk。若要覆盖均线与因子，必须扩展 Quant Envelope/validator 注册并走契约变更，不能静默放宽。
+1. **报告量化覆盖已扩展到四类（2026-12-05，决策 D11）**：`resultvalidation.supportedResultTypes` 与 `NewQuantOwnerPayloadRegistry` 已对齐 Quant 已注册的 `indicator/1.0.0`、`factor/1.0.0`、`trend/1.0.0`、`risk/1.0.0|2.0.0`；原"仅 trend/risk"限制解除。payload 合法性仍由 Quant `DecodePayload` 判定，Researchflow 不复制解析规则，也不修改任何 Schema/Golden。
 2. **Projector 成功路径无单测**：单测覆盖依赖校验、结论编排、解释三态与全部 fail-closed 分支；完整的 Compose→RunResult 成功路径依赖合法 Quant risk payload 与 MariaDB，放在 P1-11 L3 验收。不得用 fail-closed 测试声明"报告可产出"。
 3. **新闻标的可能为空**：News→Research 证据导入当前写空 `SubjectRefs` 并记 `news_subject_refs_not_provided`；新闻结论文本会写"标的未提供"。这是数据缺口，需在 P1-05 前确认 News 记录是否提供标的。
 
