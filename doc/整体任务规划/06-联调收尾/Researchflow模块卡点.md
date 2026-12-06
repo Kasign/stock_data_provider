@@ -1,6 +1,6 @@
 # Researchflow 模块卡点
 
-- 最后核验：2026-12-01
+- 最后核验：2026-12-06
 - 代码基线：`7da5e46ff65a81deb5cdd49efb8103969d1e9ecc`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
@@ -197,3 +197,11 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 ### 2026-12-02 Terminal Payload 校验归属层级
 - TerminalOutboxPayload 规则实现位于 Researchflow Application；Bootstrap 的 ValidateTerminalOutboxMessage 只做跨模块 DTO 映射。
 - Application 测试覆盖终态状态、身份绑定、SummaryRef、终止原因、时间关系、原始 Payload Fingerprint、未知字段与篡改。
+
+### 2026-12-06 quant.research 模板定义变更未升版本导致启动发布冲突
+- 现场：服务启动在 Migration 完成后立即退出，`publish Researchflow workflow template "quant.research": ... version is immutable: quant.research@1.0.0`。
+- 根因：`68edf53fb` 把四个 Stage 的 `on_blocked` 由 `fail` 改为 `partial`。`template.Fingerprint` 序列化全部执行语义字段，定义变了但 `quantResearchWorkflowTemplateVersion` 仍是 `1.0.0`；`MySQLTemplateRegistry.Publish` 是 insert-only，同 Ref+Version 不同 fingerprint 返回 `ErrWorkflowTemplateConflict`，启动装配 fail-closed。
+- 修复：版本升至 `2.0.0`（Run 终态集合新增 partial，属消费方可见的不兼容变更，升主版本）；前端 `QUANT_RESEARCH_TEMPLATE.version` 与注释、Go/前端测试、SRV-CTR-001、部署预采集清单、组合根收敛计划同步到 2.0.0。`report.research` 仍 fail-closed，不跟随。
+- 防复发：新增 `TestQuantResearchTemplateFingerprintBindsToItsVersion`，把 `quant.research@2.0.0` 的定义指纹冻结在测试里。改模板定义未升版本、或只升版本未更新指纹都会失败；CI 的干净库首次插入必成功，捕捉不到此类冲突，必须靠该测试。
+- 运维口径：`researchflow_workflow_templates` 中的 `quant.research@1.0.0` 旧行可以保留（历史 Run 仍可精确读取），不需要删除；2.0.0 为全新插入。
+- 验证：`gofmt` 干净、`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；`npm test` 693/693、`npm run check` 通过；门禁 `--strict` 违规 0；变异（把 `on_blocked` 改回 fail 而不升版本）令指纹测试先红后绿。

@@ -133,7 +133,7 @@ func validDeps() Dependencies {
 func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
-		TemplateRef: "quant.research", TemplateVersion: "1.0.0",
+		TemplateRef: "quant.research", TemplateVersion: "2.0.0",
 	}
 }
 

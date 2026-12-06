@@ -178,7 +178,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 
 ## 6. 预采集真实 PIT 事实数据（解“没数据”）
 
-`quant.research@1.0.0` 四个 Stage（sma20 / factor / trend / risk）依赖真实 PIT 事实，生产环境**没有自动预采集**（涨跌停 Worker 默认关闭，盘口只有 CLI）。以下在**部署机、能连 MariaDB、加载同一份 `.env`** 的环境执行。
+`quant.research@2.0.0` 四个 Stage（sma20 / factor / trend / risk）依赖真实 PIT 事实，生产环境**没有自动预采集**（涨跌停 Worker 默认关闭，盘口只有 CLI）。以下在**部署机、能连 MariaDB、加载同一份 `.env`** 的环境执行。
 
 前置条件（缺一不可）：
 

@@ -129,7 +129,7 @@ try {
           run: {
             run_ref: "run-created-1", status: "created", version: 1,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.0.0",
+            template_ref: "quant.research", template_version: "2.0.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z"
           },
@@ -148,7 +148,7 @@ try {
           run: {
             run_ref: "run-created-1", status: "succeeded", version: 3,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.0.0",
+            template_ref: "quant.research", template_version: "2.0.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z", finished_at: "2026-11-28T02:01:00Z"
           },

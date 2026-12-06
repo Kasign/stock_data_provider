@@ -464,7 +464,7 @@ func TestRunDTOExposesResultRefOnlyOnReportBearingTerminals(t *testing.T) {
 
 	plain := RunFromApplication(application.RunSnapshot{
 		SchemaVersion: "1.0.0", RunRef: "run_plain", Status: string(domain.RunRunning), Version: 2,
-		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "quant.research", TemplateVersion: "1.0.0",
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "quant.research", TemplateVersion: "2.0.0",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		InputSnapshotRefs:   []string{}, CorrelationID: "corr_2", CreatedAt: now,
 	})

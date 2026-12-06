@@ -1783,3 +1783,22 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 接口影响：无对外契约变化，前端展示仍为 `forward_adjusted`；版本表按 `adjustment_basis` 并存，不覆盖既有 forward 数据。
 - 验证：4 项纯单测 + 1 项 MariaDB 集成测试（首次落 none、已覆盖不重复抓取），并在 `go-test.yml` 的 market-data 集成 job 增加 step；去掉质量门禁的变异使目标用例变红；`gofmt`、`go build ./...`、`go vet ./...`、`go test ./...` 与门禁 `--strict` 全通过；CI 记 `not_run`。
 - 遗留：DATA-008（哨兵一词三义）未修，是后续「Quant 走 forward」演进的前置项；Quant 当前用不复权价，除权日跳空会传导到 SMA/Factor/Trend。
+
+### 2026-12-06 TEMPLATE-001：quant.research 模板升版至 2.0.0（已修复，CI 待验证）
+
+- 触发：部署后服务启动退出，`Researchflow workflow template version is immutable: quant.research@1.0.0`。
+- 结论：上一组把 `on_blocked` 改为 `partial` 属执行语义变更，模板 fingerprint 随之变化，但版本号未升；
+  Registry 的 insert-only 发布语义正确工作了，问题在版本管理，不在 Registry。
+- 改动范围：
+  - `internal/researchflow/bootstrap/quant_research_template.go`：版本常量 `1.0.0` → `2.0.0`，注释写明版本与定义绑定规则与本次升版理由。
+  - `web/src/researchflow-flow.js`：`QUANT_RESEARCH_TEMPLATE.version` 与头部契约说明同步 2.0.0。
+  - 测试同步：`researchflow_templates_http_test.go`、`quant_research_mariadb_redis_integration_test.go`、
+    `runtime_test.go`（原 `2.0.0` 作"不匹配"样本，改为 `2.1.0`）、`publicdto/dto_test.go`、
+    `reportprojector/projector_test.go`、`web/tests/{researchflow-flow,api,researchflow-create-browser}`；
+    `api.test.mjs` 改为引用 `QUANT_RESEARCH_TEMPLATE.version`，避免再次写死。
+  - 新增 `internal/researchflow/bootstrap/quant_research_template_fingerprint_test.go`。
+  - 文档：SRV-CTR-001 模板清单、`Researchflow部署启用与数据预采集操作清单`、`模块自包含与组合根依赖收敛计划`。
+- 验证：`gofmt -l internal/` 无输出；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；
+  `npm test` 693/693、`npm run check` 通过；`./scripts/check-module-deps.sh --strict` 违规 0；
+  变异验证：`on_blocked` 改回 `fail`（等价于旧 1.0.0 定义）而不升版本 → 指纹测试红，恢复后绿。
+- 未解决：CI 状态 `not_run`，需按本组提交 SHA 补验 Required checks 与 Integration CI。

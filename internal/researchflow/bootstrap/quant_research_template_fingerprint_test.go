@@ -1,0 +1,59 @@
+package bootstrap
+
+import (
+	"testing"
+
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
+)
+
+// quantResearchWorkflowTemplateFingerprint 冻结 quant.research 当前版本的
+// 定义摘要（template.Fingerprint 会序列化全部执行语义字段）。
+//
+// MySQLTemplateRegistry.Publish 是 insert-only：同一 Ref+Version 下 fingerprint
+// 不同会返回 ErrWorkflowTemplateConflict，Server 启动装配直接失败。那条约束只在
+// 已有发布行的环境（真实 MariaDB）才会触发，干净库的 CI 捕捉不到。
+//
+// 本测试是那条运行期约束在本地测试中的镜像。修改 quant.research 的任何执行语义
+// （Stage 组合、Retry、Propagation、OutputRegistryVersion、输出类型等）时，必须：
+//  1. 升 quantResearchWorkflowTemplateVersion（不兼容语义变更升主版本）；
+//  2. 把这里冻结的指纹更新为新值。
+//
+// 只改定义不改版本、或只改版本不更新指纹，都会让本测试失败。
+const quantResearchWorkflowTemplateFingerprint = "fe39b8f753e09793bbf09ecfda974002feae72f5c61160a97a06194dd5a6d54c"
+
+func TestQuantResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
+	declaration := workflowTestQuantCapabilities()
+	policies, err := BuildModuleResourcePolicies(declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value *template.WorkflowTemplate
+	for index := range set.templates {
+		if set.templates[index].Ref == quantResearchWorkflowTemplateRef {
+			value = &set.templates[index]
+			break
+		}
+	}
+	if value == nil {
+		t.Fatal("module workflow set is missing quant.research")
+	}
+	if value.Version != quantResearchWorkflowTemplateVersion {
+		t.Fatalf("quant.research version = %q, want %q",
+			value.Version, quantResearchWorkflowTemplateVersion)
+	}
+	fingerprint, err := template.Fingerprint(*value)
+	if err != nil {
+		t.Fatalf("fingerprint quant.research: %v", err)
+	}
+	if fingerprint != quantResearchWorkflowTemplateFingerprint {
+		t.Fatalf("quant.research@%s 的冻结指纹已变化：实际 %q，冻结 %q。"+
+			"模板定义变更必须同时升 quantResearchWorkflowTemplateVersion 并更新该常量，"+
+			"否则已发布该版本的环境会因 fingerprint 不一致拒绝启动",
+			value.Version, fingerprint, quantResearchWorkflowTemplateFingerprint)
+	}
+}

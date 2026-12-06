@@ -105,16 +105,16 @@ func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
 	}
 
 	legacy := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
-		Ref: "quant.research", Version: "1.0.0",
+		Ref: "quant.research", Version: "2.0.0",
 	}}}
-	if kind, err := legacy.OutputKind(ctx, "quant.research", "1.0.0"); err != nil || kind != template.OutputKindSummaryOnly {
+	if kind, err := legacy.OutputKind(ctx, "quant.research", "2.0.0"); err != nil || kind != template.OutputKindSummaryOnly {
 		t.Fatalf("legacy template kind = %q, err = %v; the zero value must normalize to summary_only", kind, err)
 	}
 
 	mismatched := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
-		Ref: "quant.research", Version: "2.0.0",
+		Ref: "quant.research", Version: "2.1.0",
 	}}}
-	if _, err := mismatched.OutputKind(ctx, "quant.research", "1.0.0"); err == nil {
+	if _, err := mismatched.OutputKind(ctx, "quant.research", "2.0.0"); err == nil {
 		t.Fatal("a registry row that does not match the requested version must fail closed")
 	}
 

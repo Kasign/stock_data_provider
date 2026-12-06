@@ -48,6 +48,7 @@ import {
   getQuote,
   searchStocks
 } from "../src/api.js";
+import { QUANT_RESEARCH_TEMPLATE } from "../src/researchflow-flow.js";
 
 function jsonResponse(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -1155,7 +1156,7 @@ test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂�
     assert.equal(body.schema_version, "1.1.0");
     assert.equal(body.idempotency_key, "quant-idem-1");
     assert.equal(body.template_ref, "quant.research");
-    assert.equal(body.template_version, "1.0.0");
+    assert.equal(body.template_version, QUANT_RESEARCH_TEMPLATE.version);
     assert.deepEqual(Object.keys(body.parameters), ["stages"]);
     assert.equal(body.parameters.stages["quant.risk"].symbol, "600519.SH");
   } finally {
@@ -1183,7 +1184,7 @@ test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async 
     if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1") {
       return jsonResponse({
         schema_version: "1.0.0",
-        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "1.0.0" },
+        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "2.0.0" },
         stages: [{ stage_ref: "s1", run_ref: "run:quant:1", stage_code: "quant.sma20", status: "succeeded",
           output_ref: "out-1", reason_codes: [], required: true }],
         result_summary: null
@@ -1296,7 +1297,7 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
     requests.push({ url: String(url), ...init });
     return jsonResponse({
       schema_version: "1.0.0",
-      templates: [{ template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" }],
+      templates: [{ template_ref: "quant.research", template_version: "2.0.0", output_kind: "summary_only" }],
       complete_report_available: false,
       blocker: "news_feed_sources_not_configured"
     });
