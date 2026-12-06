@@ -9,6 +9,8 @@
 
 Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化、字段校验、Provider Probe、PIT 持久化、Freshness 框架、Snapshot 和统一 Migration Definitions。代码实现、自动化测试与真实 Provider 验收分开判断。
 
+- 日线「先读库、增量补齐」读取策略（2026-12-06）：`service.dailyBarsWithCoverageEvidence` 在缓存未命中后先读库，用交易日历精确判定缺失交易日，仅对缺失区间调用 Provider 补齐并合并落库；库内完整覆盖时直接返回、不打网络。相关实现 `incrementalDailyBarGap` / `tryIncrementalDailyBarsFromStore` / `incrementalFetchAndMerge` / `missingTradingDates`，返回标记 `daily_bars_served_from_mariadb_incremental`。库为空、日历不可用或补齐失败时自动回退到原全量路径，行为向后兼容。
+
 ## 当前卡点
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |

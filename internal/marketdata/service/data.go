@@ -3166,6 +3166,11 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	if len(s.barProviders) == 0 {
 		return nil, false, nil, coverageEvidence, errors.New("no enabled daily-bar provider")
 	}
+	// 「先读库、只补缺失」：库内已有 coherent 序列时，只对缺失交易日区间走网络，
+	// 库已完整覆盖时直接返回库数据，完全不查网络。增量路径失败时自动回退到全量路径。
+	if bars, hit, warnings, evidence, served, err := s.tryIncrementalDailyBarsFromStore(ctx, symbol, start, end, limit, basis, coverageEvidence); served {
+		return bars, hit, warnings, evidence, err
+	}
 	// Provider 的日线接口要求显式起点（hithink/tickflow/pytdx 都会直接拒绝空值）。
 	// 派生值只用于 Provider 调用：缓存 key、缓存过滤与覆盖率评估仍按调用方原始
 	// 请求身份计算，避免同一请求因实现细节而改变缓存语义。
@@ -4264,6 +4269,261 @@ func normalizeUnadjustedDailyBars(
 		}
 	}
 	return validated, nil
+}
+
+// incrementalDailyBarGap 计算「库内已有日线相对请求区间仍缺失的交易日」，
+// 并返回可复用的库内 coherent 序列。这是「先读库、只补缺失」读取策略的核心：
+// 库内已有的交易日不再打网络，只有缺失的交易日（以及今天尚未形成的新 K 线）
+// 才需要向 Provider 增量补齐。
+//
+// 返回：
+//   - stored：库内已校验通过的 coherent 序列（升序）。
+//   - gapStart/gapEnd：缺失交易日的最小连续区间；无缺失时两者均为空。
+//   - complete：true 表示库内已完整覆盖请求区间（无需任何网络查询）。
+//   - ok：false 表示库内没有可复用的 coherent 序列，应回退到全量网络路径。
+func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis) (stored []model.DailyBar, gapStart, gapEnd string, complete, ok bool) {
+	if s == nil || s.store == nil || !s.store.Configured() {
+		return nil, "", "", false, false
+	}
+	raw, err := s.store.ListBars(ctx, symbol, start, end, basis, limit)
+	if err != nil || len(raw) == 0 {
+		return nil, "", "", false, false
+	}
+	coherent, coherentReason := coherentStoredSeries(raw, basis)
+	if len(coherent) == 0 {
+		if s.logger != nil {
+			s.logger.Warn("incremental daily-bar read rejected stored series", "symbol", symbol, "adjustment", basis, "reason", coherentReason)
+		}
+		return nil, "", "", false, false
+	}
+	validated, _, storedErr, contractMismatch := normalizeStoredDailyBarSeries(symbol, coherent, start, end, limit, basis)
+	if storedErr != "" || len(validated) == 0 {
+		if s.logger != nil && contractMismatch {
+			s.logger.Warn("incremental daily-bar read rejected stored contract mismatch", "symbol", symbol, "adjustment", basis, "normalization_version", normalize.Version)
+		}
+		return nil, "", "", false, false
+	}
+
+	// 已有交易日集合（升序 validated 已是升序）。
+	have := make(map[string]struct{}, len(validated))
+	for _, bar := range validated {
+		if bar.TradeDate != "" {
+			have[bar.TradeDate] = struct{}{}
+		}
+	}
+
+	// 用交易日历精确判定「应为交易日但库内缺失」的日期；日历不可用时退化为全量网络，
+	// 避免把「日历缺失」误判成「库已完整」从而漏拉数据。
+	if strings.TrimSpace(start) == "" {
+		return nil, "", "", false, false
+	}
+	calendar, _, calErr := s.TradingCalendar(ctx, start, end)
+	if calErr != nil || calendar == nil {
+		return nil, "", "", false, false
+	}
+	missing := missingTradingDates(calendar.Items, have)
+	if len(missing) == 0 {
+		return validated, "", "", true, true
+	}
+
+	// 缺失交易日的最小连续区间：直接取最早与最晚缺失日作为查询窗口，
+	// Provider 会在该窗口内返回所有交易日，与库内已有数据合并后去重即可。
+	// 该窗口可能包含少量库内已有的中间交易日，但远小于原始全量区间，
+	// 符合「只补缺口、不全量重查」的目标。
+	gapStart, gapEnd = missing[0], missing[len(missing)-1]
+	return validated, gapStart, gapEnd, false, true
+}
+
+// missingTradingDates 从交易日历与「库内已有交易日」集合中，算出「应为交易日但缺失」的日期。
+// calendar 按日期升序；have 是库内已有 trade_date 集合。返回的缺失日期保持日历升序。
+func missingTradingDates(calendar []model.TradingCalendarDay, have map[string]struct{}) []string {
+	missing := make([]string, 0)
+	for _, item := range calendar {
+		if !item.IsTradingDay {
+			continue
+		}
+		if _, exists := have[item.Date]; !exists {
+			missing = append(missing, item.Date)
+		}
+	}
+	return missing
+}
+
+// tryIncrementalDailyBarsFromStore 是「先读库、只补缺失」读取策略的入口。
+// 返回 served=true 表示已完整处理本次读取（直接返回结果）；served=false 表示
+// 库内没有可复用的 coherent 序列、增量补齐失败或校验不过，调用方应回退到全量 Provider 路径。
+//
+// 注意：该路径只在库内有 coherent 序列时启用；库为空、日历不可用、Provider 补齐失败
+// 时都返回 served=false，让原有全量路径接管，保证行为向后兼容、不引入新的失败模式。
+func (s *DataService) tryIncrementalDailyBarsFromStore(
+	ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis,
+	coverageEvidence DailyBarCoverageEvidence,
+) (bars []model.DailyBar, hit bool, warnings []string, evidence DailyBarCoverageEvidence, served bool, err error) {
+	stored, gapStart, gapEnd, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
+	if !ok {
+		return nil, false, nil, coverageEvidence, false, nil
+	}
+	if complete {
+		// 库已完整覆盖请求区间，完全不查网络。
+		if s.logger != nil {
+			s.logger.Info("daily-bar request served entirely from MariaDB incremental store", "symbol", symbol, "adjustment", basis, "bars", len(stored))
+		}
+		coverageOK, coverageWarnings, storeEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(stored))
+		applyDailyBarCoverageWarnings(stored, coverageWarnings)
+		if !coverageOK {
+			// 库内日期已完整、但覆盖率仍不足（例如库内数据本身是 partial 落库），
+			// 此时缺口区间为空，无法增量补齐；回退到全量路径重新拉取。
+			if s.logger != nil {
+				s.logger.Warn("daily-bar incremental store has complete dates but insufficient coverage; falling back to full provider fetch", "symbol", symbol, "adjustment", basis, "stored", len(stored))
+			}
+			return nil, false, nil, coverageEvidence, false, nil
+		}
+		warnings := dedupeStrings(append([]string{"daily_bars_served_from_mariadb_incremental"}, coverageWarnings...))
+		return stored, false, warnings, storeEvidence, true, nil
+	}
+	if gapStart == "" || gapEnd == "" {
+		return nil, false, nil, coverageEvidence, false, nil
+	}
+	return s.incrementalFetchAndMerge(ctx, symbol, start, end, gapStart, gapEnd, limit, basis, stored, coverageEvidence)
+}
+
+// incrementalFetchAndMerge 只对缺失交易日区间 [gapStart, gapEnd] 调用 Provider，
+// 将补齐的缺口数据与库内已有数据合并后落库返回。任何一步失败都返回 served=false，
+// 由调用方回退到原有全量 Provider 路径，不引入新的失败模式。
+func (s *DataService) incrementalFetchAndMerge(
+	ctx context.Context, symbol, start, end, gapStart, gapEnd string, limit int,
+	basis model.AdjustmentBasis, stored []model.DailyBar, coverageEvidence DailyBarCoverageEvidence,
+) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, bool, error) {
+	var fetchErrors []string
+	fetchID := newFetchIDAt(s.nowUTC())
+	for i, p := range s.barProviders {
+		if err := ctx.Err(); err != nil {
+			return nil, false, nil, coverageEvidence, false, err
+		}
+		breakerKey := p.Name() + ":daily_bars"
+		if !s.breaker.Allow(breakerKey) {
+			fetchErrors = append(fetchErrors, p.Name()+": daily-bars circuit breaker open")
+			continue
+		}
+		fetched, e := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
+			return p.FetchDailyBars(callCtx, symbol, gapStart, gapEnd, limit, basis)
+		})
+		if ctx.Err() != nil {
+			s.breaker.Abandon(breakerKey)
+			return nil, false, nil, coverageEvidence, false, ctx.Err()
+		}
+		if e != nil {
+			if isUnsupportedDailyBarAdjustmentError(e) {
+				s.breaker.Abandon(breakerKey)
+				_, safeError := providerFailureSummary(e)
+				fetchErrors = append(fetchErrors, p.Name()+": "+safeError)
+				continue
+			}
+			recordProviderCallFailure(s.breaker, breakerKey, e)
+			safeError := s.logProviderFailure(fetchID, "daily_bars", symbol, p.Name(), e)
+			fetchErrors = append(fetchErrors, p.Name()+": "+safeError)
+			continue
+		}
+		receivedAt := s.nowUTC()
+		if len(fetched) == 0 {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": empty daily-bar response without error")
+			continue
+		}
+		// 最小契约校验：来源、symbol、复权口径必须一致，否则不能与库内数据合并。
+		contractOK := true
+		for _, bar := range fetched {
+			source := strings.TrimSpace(bar.Source)
+			if source != "" && source != p.Name() {
+				contractOK = false
+				break
+			}
+			if strings.TrimSpace(bar.Symbol) != "" {
+				ps, serr := normalize.NormalizeSymbol(bar.Symbol)
+				if serr != nil || ps != symbol {
+					contractOK = false
+					break
+				}
+			}
+			if bar.AdjustmentBasis != basis {
+				contractOK = false
+				break
+			}
+			if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
+				contractOK = false
+				break
+			}
+			if !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
+				contractOK = false
+				break
+			}
+		}
+		if !contractOK {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": incremental gap response failed contract validation")
+			continue
+		}
+		for j := range fetched {
+			if strings.TrimSpace(fetched[j].Symbol) == "" {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "provider_symbol_missing_assumed_from_request")
+			}
+			fetched[j].Symbol = symbol
+			if strings.TrimSpace(fetched[j].Source) == "" {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "provider_source_missing_assumed_from_provider_name")
+			}
+			fetched[j].Source = p.Name()
+			fetched[j].SourceVersion = strings.TrimSpace(fetched[j].SourceVersion)
+			fetched[j].RequestID = fetchID
+			fetched[j].FetchedAt = receivedAt
+			if fetched[j].NormalizationVer == "" {
+				fetched[j].NormalizationVer = normalize.Version
+			}
+			if fetched[j].Amount == nil {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "amount_missing_from_provider")
+			}
+			if i > 0 {
+				fetched[j].FallbackFrom = s.barProviders[0].Name()
+				fetched[j].FallbackReason = strings.Join(fetchErrors, "; ")
+			}
+		}
+		// 合并库内已有 + 本次补齐，再整体校验排序去重。
+		merged := append(append([]model.DailyBar(nil), stored...), fetched...)
+		merged, mergedWarnings := normalize.ValidateAndSortBars(symbol, merged, start, end, limit)
+		if len(merged) == 0 {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": merged incremental series failed validation")
+			continue
+		}
+		adjustmentWarnings, adjustmentErr := applyDailyBarAdjustmentMetadataQualityAt(merged, basis, s.nowUTC())
+		if adjustmentErr != nil {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": "+adjustmentErr.Error())
+			continue
+		}
+		mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
+		// 落库补齐的缺口数据（stored 已在库中，只需写 fetched）。
+		if s.store != nil {
+			if werr := s.store.UpsertBars(ctx, fetched); werr != nil {
+				s.logger.Error("persist incremental daily bars failed", "symbol", symbol, "source", p.Name(), "error", werr)
+				mergedWarnings = append(mergedWarnings, "persistence_write_failed")
+			}
+		}
+		_, coverageWarnings, mergedEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(merged))
+		mergedWarnings = append(mergedWarnings, coverageWarnings...)
+		applyDailyBarCoverageWarnings(merged, coverageWarnings)
+		mergedWarnings = dedupeStrings(append(mergedWarnings, "daily_bars_served_from_mariadb_incremental"))
+		s.breaker.Success(breakerKey)
+		return merged, false, dedupeStrings(mergedWarnings), mergedEvidence, true, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, nil, coverageEvidence, false, err
+	}
+	// 增量补齐未成功（无 Provider 返回可用缺口数据），回退到全量路径，
+	// 由原有逻辑决定最终结果，不引入新的失败模式。
+	return nil, false, nil, coverageEvidence, false, nil
 }
 
 // dailyBarsWindowStart 把"只给了 limit 没给起点"的请求归一化为显式起点。
