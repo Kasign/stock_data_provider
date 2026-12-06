@@ -123,7 +123,9 @@ test("projectRunView 投影 Run/Stage 聚合，标识终态与失败原因，不
   assert.equal(view.stages.length, 2);
   assert.deepEqual(view.stages[0], {
     stageRef: "s1", stageCode: "quant.sma20", status: "succeeded",
-    outputRef: "out-1", reasonCodes: [], required: true
+    outputRef: "out-1", reasonCodes: [], required: true,
+    diagnosticRefs: [], createdAt: "2026-11-27T08:00:00Z",
+    startedAt: "2026-11-27T08:00:01Z", finishedAt: "2026-11-27T08:00:03Z"
   });
   assert.deepEqual(view.stages[1].reasonCodes, ["risk_reject"]);
   // 视图不含事件/Attempt 字段。

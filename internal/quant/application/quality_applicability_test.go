@@ -194,6 +194,51 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 	}
 }
 
+// TestValidateAuthorizedCloseSeriesSnapshotCarriesDiagnosticDetails 断言：输入
+// 不适用时，InputNotApplicableError 必须携带全量 InputQualityFacts 作为 Details，
+// 供 Stage 层落库为诊断记录。诊断上下文（日期区间、symbol、system_as_of、日历实际
+// 状态、bar 数）必须原样透出，不能被折叠成只剩一个 reason code。
+func TestValidateAuthorizedCloseSeriesSnapshotCarriesDiagnosticDetails(t *testing.T) {
+	request := validCreateTrendRequest()
+	trustedNow := factorExecutionNow()
+	snapshot := validCreateFactorSnapshot(sequenceCloses(1, 61))
+	snapshot.Coverage.CalendarQualityStatus = "degraded"
+
+	_, err := validateAuthorizedCloseSeriesSnapshot(
+		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes,
+		closeSeriesTestPolicy(t), trustedNow,
+	)
+	var applicability *InputNotApplicableError
+	if !errors.As(err, &applicability) {
+		t.Fatalf("validateAuthorizedCloseSeriesSnapshot() error = %v, want *InputNotApplicableError", err)
+	}
+	if applicability.ReasonCode != ReasonInputCalendarInvalid {
+		t.Fatalf("reason code = %q, want %q", applicability.ReasonCode, ReasonInputCalendarInvalid)
+	}
+	if applicability.Details == nil {
+		t.Fatal("InputNotApplicableError.Details must be populated with the input quality facts")
+	}
+	details := applicability.Details
+	if details.CalendarQuality != "degraded" {
+		t.Fatalf("details.CalendarQuality = %q, want degraded", details.CalendarQuality)
+	}
+	if details.Symbol != snapshot.Symbol || details.SnapshotRef != snapshot.SnapshotRef {
+		t.Fatalf("details identity mismatch: symbol=%q snapshot_ref=%q", details.Symbol, details.SnapshotRef)
+	}
+	if details.StartDate != snapshot.StartDate || details.EndDate != snapshot.EndDate {
+		t.Fatalf("details date range mismatch: start=%q end=%q", details.StartDate, details.EndDate)
+	}
+	if details.SystemAsOf != snapshot.SystemAsOf {
+		t.Fatalf("details.SystemAsOf = %q, want %q", details.SystemAsOf, snapshot.SystemAsOf)
+	}
+	if details.TradingCalendarRef != snapshot.TradingCalendarRef {
+		t.Fatalf("details.TradingCalendarRef = %q, want %q", details.TradingCalendarRef, snapshot.TradingCalendarRef)
+	}
+	if details.ObservedBars != len(snapshot.Bars) || details.MinimumRequiredBars != snapshot.Coverage.MinimumRequiredBars {
+		t.Fatalf("details bar counts mismatch: observed=%d minimum=%d", details.ObservedBars, details.MinimumRequiredBars)
+	}
+}
+
 // TestComputeFacadesPreserveInputReasonCode 是 1.5 的核心不变式：
 // 同一个"输入不适用"事实，在三个用例里必须落到各自的既有错误类型上，
 // 同时错误链里仍能取出同一个原因码，供 Stage 层给出精确 reason code。

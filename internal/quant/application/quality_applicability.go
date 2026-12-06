@@ -34,22 +34,38 @@ const (
 // InputQualityFacts 是 Data Snapshot 已经记录的、用于适用性判定的全部事实。
 // 其中 CoverageAtOrAbovePolicy 由调用方用精确有理数比较后给出，避免在映射表里
 // 引入浮点比较；PITEvidenceAvailable 表达 system_as_of 是否可信且与请求一致。
+//
+// 除用于判定外，这些事实还作为诊断详情（Details）落库，让 Stage 层与前端诊断
+// JSON 能还原"哪一天、哪份快照、为什么没过门禁"，而不只是一个 reason code。
 type InputQualityFacts struct {
-	PITEvidenceAvailable    bool
-	SnapshotQuality         string
-	CalendarQuality         string
-	CoverageSufficient      bool
-	ObservedBars            int
-	MinimumRequiredBars     int
-	CoverageAtOrAbovePolicy bool
-	BarQualities            []string
+	PITEvidenceAvailable    bool     `json:"pit_evidence_available"`
+	SnapshotQuality         string   `json:"snapshot_quality"`
+	CalendarQuality         string   `json:"calendar_quality"`
+	CoverageSufficient      bool     `json:"coverage_sufficient"`
+	ObservedBars            int      `json:"observed_bars"`
+	MinimumRequiredBars     int      `json:"minimum_required_bars"`
+	CoverageAtOrAbovePolicy bool     `json:"coverage_at_or_above_policy"`
+	BarQualities            []string `json:"bar_qualities,omitempty"`
+
+	// 以下为诊断用途的上下文事实，不参与适用性判定顺序，仅随 Details 透出。
+	Symbol             string `json:"symbol,omitempty"`
+	SnapshotRef        string `json:"snapshot_ref,omitempty"`
+	StartDate          string `json:"start_date,omitempty"`
+	EndDate            string `json:"end_date,omitempty"`
+	SystemAsOf         string `json:"system_as_of,omitempty"`
+	TradingCalendarRef string `json:"trading_calendar_ref,omitempty"`
 }
 
 // InputNotApplicableError 表达"输入存在但不允许用于本用例"，并携带唯一原因。
 // 它 unwrap 到 ErrCloseSeriesSnapshotQuality，保持既有错误分类不变，同时让 Stage
 // 层能给出精确 reason code，而不是把质量门禁失败笼统记为 execution_failed。
+//
+// Details 携带判定时使用的事实快照，供 Stage 层落库为诊断记录，使诊断 JSON 能
+// 还原具体上下文（日期区间、system_as_of、日历实际状态、bar 数等），而不仅是 code。
+// Details 为 nil 时表示调用方未提供诊断上下文，不应视为错误。
 type InputNotApplicableError struct {
 	ReasonCode string
+	Details    *InputQualityFacts
 }
 
 func (e *InputNotApplicableError) Error() string {

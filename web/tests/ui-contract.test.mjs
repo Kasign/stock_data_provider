@@ -2087,7 +2087,7 @@ test("Stage 与 Run 的引用必须一致且降级结果按 runRef 校验身份"
 });
 
 test("增量阶段事件不会覆盖已读取的相同或更旧序号", () => {
-  assert.match(app, /state\.taskEvents\.clear\(\);\s*let sequence = 0;\s*for \(const stage of view\.stages\)/);
+  assert.match(app, /state\.taskEvents\.clear\(\);[\s\S]*?let sequence = 0;\s*for \(const stage of view\.stages\)/);
   assert.match(app, /sequence \+= 1;/);
   assert.match(app, /state\.taskEvents\.set\(event\.sequence, event\)/);
   assert.match(app, /state\.taskSequence = Math\.max\(state\.taskSequence, event\.sequence\)/);

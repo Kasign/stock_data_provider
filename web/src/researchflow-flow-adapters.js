@@ -51,11 +51,34 @@ export function mapRunStatusToTaskStatus(status) {
   return RUN_TO_TASK_STATUS[key] ?? "queued";
 }
 
+function parseDiagnosticRefs(refs) {
+  const list = Array.isArray(refs) ? refs : [];
+  const parsed = [];
+  const raw = [];
+  for (const ref of list) {
+    if (typeof ref !== "string" || !ref) continue;
+    // 后端 quantStageBlocked 把 InputQualityFacts 序列化为 JSON 对象字符串塞进
+    // diagnostic_refs；识别出可解析的 JSON 对象就展开为结构化详情，否则保留原文。
+    try {
+      const value = JSON.parse(ref);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        parsed.push(value);
+        continue;
+      }
+    } catch {
+      // 非 JSON 的普通引用保留原文。
+    }
+    raw.push(ref);
+  }
+  return { parsed, raw };
+}
+
 export function runStageToTaskEvent(stage, sequence) {
   if (!stage || typeof stage !== "object" || typeof stage.stageCode !== "string" || !stage.stageCode) {
     throw new Error("Stage 缺少有效 stage_code");
   }
   const status = String(stage.status ?? "");
+  const diagnostic = parseDiagnosticRefs(stage.diagnosticRefs);
   return {
     sequence,
     event: "stage_status",
@@ -63,7 +86,13 @@ export function runStageToTaskEvent(stage, sequence) {
     stage_code: stage.stageCode,
     status,
     level: STAGE_EVENT_LEVEL[status] ?? "info",
-    reason_codes: Array.isArray(stage.reasonCodes) ? stage.reasonCodes : []
+    reason_codes: Array.isArray(stage.reasonCodes) ? stage.reasonCodes : [],
+    required: stage.required === true,
+    created_at: stage.createdAt ?? null,
+    started_at: stage.startedAt ?? null,
+    finished_at: stage.finishedAt ?? null,
+    diagnostic_refs: diagnostic.raw,
+    diagnostic_details: diagnostic.parsed.length ? diagnostic.parsed : null
   };
 }
 

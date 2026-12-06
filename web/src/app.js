@@ -176,6 +176,7 @@ const state = {
   taskEventsLoaded: false,
   taskEventsUnavailable: false,
   taskEventsError: "",
+  runView: null,
   selectedTaskEventSequence: null,
   expandedTaskEventSequences: new Set(),
   taskEventFilter: "all",
@@ -2363,6 +2364,7 @@ function activateTaskReference(record) {
   state.runResult = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  state.runView = null;
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
@@ -2532,6 +2534,7 @@ function invalidateActiveTaskForAnalysisBaseChange(previousBase, nextBase) {
   state.runResult = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  state.runView = null;
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
@@ -3785,6 +3788,7 @@ $("#copy-run-json").addEventListener("click", async (event) => {
 $("#copy-task-diagnostic").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   const result = state.runResult || {};
+  const runView = state.runView || {};
   const diagnostic = {
     captured_at_client: new Date().toISOString(),
     task_id: state.taskId || null,
@@ -3797,6 +3801,12 @@ $("#copy-task-diagnostic").addEventListener("click", async (event) => {
     symbols: state.taskSymbols,
     task_type: state.taskType,
     as_of: result.request?.as_of || null,
+    system_as_of: runView.systemAsOf || null,
+    run_created_at: runView.createdAt || null,
+    run_started_at: runView.startedAt || null,
+    run_finished_at: runView.finishedAt || null,
+    input_snapshot_refs: Array.isArray(runView.inputSnapshotRefs) ? runView.inputSnapshotRefs : [],
+    result_summary_ref: runView.resultSummaryRef || null,
     quality: result.quality || null,
     failure: result.failure || null,
     warnings: result.warnings || [],

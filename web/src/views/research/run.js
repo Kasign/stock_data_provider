@@ -638,6 +638,7 @@ async function pollTask(generation = state.pollGeneration) {
       state.taskEventsLoaded = true;
       state.taskEventsError = "";
       state.taskEvents.clear();
+      state.runView = view;
       let sequence = 0;
       for (const stage of view.stages) {
         sequence += 1;
@@ -856,6 +857,7 @@ async function createTask(event) {
   state.runResult = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  state.runView = null;
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();

@@ -209,3 +209,54 @@ func TestQuantStageExecutionFailureIsLoggedWithoutLeakingInternals(t *testing.T)
 		}
 	}
 }
+
+// TestQuantStageBlockedPersistsDiagnosticDetails 锁定诊断落库路径：输入不适用时，
+// quantStageBlocked 必须把 InputNotApplicableError 携带的 Details 序列化进
+// DiagnosticRefs，使诊断 JSON 能还原日期区间、system_as_of、日历实际状态等上下文，
+// 而不是只剩一个 reason code。
+func TestQuantStageBlockedPersistsDiagnosticDetails(t *testing.T) {
+	details := &quantapplication.InputQualityFacts{
+		PITEvidenceAvailable:    true,
+		SnapshotQuality:         "valid",
+		CalendarQuality:         "degraded",
+		CoverageSufficient:      true,
+		ObservedBars:            21,
+		MinimumRequiredBars:     21,
+		CoverageAtOrAbovePolicy: true,
+		BarQualities:            []string{"valid"},
+		Symbol:                  "600150.SH",
+		SnapshotRef:             "snapshot:diag",
+		StartDate:               "2026-11-01",
+		EndDate:                 "2026-12-04",
+		SystemAsOf:              "2026-12-06T03:57:25Z",
+		TradingCalendarRef:      "calendar:diag",
+	}
+	cause := fmt.Errorf("%w: %w", quantapplication.ErrTrendSnapshotQuality,
+		&quantapplication.InputNotApplicableError{
+			ReasonCode: quantapplication.ReasonInputCalendarInvalid,
+			Details:    details,
+		})
+
+	result := quantStageBlocked(stageport.StageExecutionRequest{StageCode: quantstage.TrendStageCode},
+		"quant_trend_input_calendar_quality_invalid", cause)
+
+	if result.StageStatus != stageport.StageBlocked {
+		t.Fatalf("StageStatus = %v, want blocked", result.StageStatus)
+	}
+	if len(result.DiagnosticRefs) != 1 {
+		t.Fatalf("DiagnosticRefs = %v, want exactly one diagnostic detail entry", result.DiagnosticRefs)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(result.DiagnosticRefs[0]), &decoded); err != nil {
+		t.Fatalf("diagnostic ref must be a JSON object: %v (raw=%s)", err, result.DiagnosticRefs[0])
+	}
+	for _, key := range []string{"calendar_quality", "symbol", "start_date", "end_date", "system_as_of", "observed_bars", "minimum_required_bars"} {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("diagnostic details missing key %q: %s", key, result.DiagnosticRefs[0])
+		}
+	}
+	if decoded["calendar_quality"] != "degraded" || decoded["symbol"] != "600150.SH" ||
+		decoded["start_date"] != "2026-11-01" || decoded["end_date"] != "2026-12-04" {
+		t.Fatalf("diagnostic details carry wrong values: %s", result.DiagnosticRefs[0])
+	}
+}

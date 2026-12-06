@@ -87,9 +87,15 @@ func validateAuthorizedCloseSeriesSnapshot(
 		MinimumRequiredBars:     snapshot.Coverage.MinimumRequiredBars,
 		CoverageAtOrAbovePolicy: coverageAtOrAbovePolicy,
 		BarQualities:            barQualities,
+		Symbol:                  snapshot.Symbol,
+		SnapshotRef:             snapshot.SnapshotRef,
+		StartDate:               snapshot.StartDate,
+		EndDate:                 snapshot.EndDate,
+		SystemAsOf:              snapshot.SystemAsOf,
+		TradingCalendarRef:      snapshot.TradingCalendarRef,
 	}
 	if applicable, reasonCode := EvaluateInputApplicability(facts); !applicable {
-		return time.Time{}, &InputNotApplicableError{ReasonCode: reasonCode}
+		return time.Time{}, &InputNotApplicableError{ReasonCode: reasonCode, Details: &facts}
 	}
 	return systemAsOf, nil
 }

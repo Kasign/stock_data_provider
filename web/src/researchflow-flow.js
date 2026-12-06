@@ -210,13 +210,18 @@ export function projectRunView(aggregate) {
     if (stage.run_ref !== run.run_ref) throw fail("Stage 的 run_ref 与 Run 不一致");
     if (!STAGE_STATUSES.has(stage.status)) throw fail("Stage 状态不受支持");
     const reasonCodes = Array.isArray(stage.reason_codes) ? stage.reason_codes : [];
+    const diagnosticRefs = Array.isArray(stage.diagnostic_refs) ? stage.diagnostic_refs : [];
     return {
       stageRef: stage.stage_ref,
       stageCode: stage.stage_code,
       status: stage.status,
       outputRef: typeof stage.output_ref === "string" ? stage.output_ref : null,
       reasonCodes,
-      required: stage.required === true
+      required: stage.required === true,
+      diagnosticRefs,
+      createdAt: typeof stage.created_at === "string" ? stage.created_at : null,
+      startedAt: typeof stage.started_at === "string" ? stage.started_at : null,
+      finishedAt: typeof stage.finished_at === "string" ? stage.finished_at : null
     };
   });
 
@@ -226,6 +231,12 @@ export function projectRunView(aggregate) {
     terminal: TERMINAL_RUN_STATUSES.has(run.status),
     templateRef: run.template_ref,
     templateVersion: run.template_version,
+    systemAsOf: typeof run.system_as_of === "string" ? run.system_as_of : null,
+    createdAt: typeof run.created_at === "string" ? run.created_at : null,
+    startedAt: typeof run.started_at === "string" ? run.started_at : null,
+    finishedAt: typeof run.finished_at === "string" ? run.finished_at : null,
+    inputSnapshotRefs: Array.isArray(run.input_snapshot_refs) ? run.input_snapshot_refs : [],
+    resultSummaryRef: typeof run.result_summary_ref === "string" ? run.result_summary_ref : null,
     stages
   };
 }

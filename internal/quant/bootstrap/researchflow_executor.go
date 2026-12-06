@@ -48,6 +48,11 @@ func quantStageFailed(
 // quantStageBlocked 表示输入不满足计算前提（PIT 缺口、质量不足、覆盖不足）：
 // Stage 没有产出结果，但这不是执行故障。Run 是否因此失败由模板的 on_blocked
 // 决定；量化链路选择 partial，让其余能独立判定的 Stage 保留自己的结果。
+//
+// 除 reason code 外，它把 InputNotApplicableError 携带的 Details（输入质量事实快照：
+// 日期区间、system_as_of、日历实际状态、bar 数等）序列化进 DiagnosticRefs 落库，
+// 使诊断 JSON 能还原具体上下文，而不是只有一个干巴巴的 code。序列化失败不影响
+// Stage 结果（诊断信息属 best-effort，缺失仅意味着诊断降级）。
 func quantStageBlocked(
 	request stageport.StageExecutionRequest,
 	reasonCode string,
@@ -63,11 +68,28 @@ func quantStageBlocked(
 		"system_as_of", request.SystemAsOf,
 		"error", cause,
 	)
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptFailed,
-		StageStatus:   stageport.StageBlocked,
-		ReasonCodes:   []string{reasonCode},
+	diagnosticRefs := []string{}
+	if details := inputApplicabilityDetails(cause); details != nil {
+		if encoded, err := json.Marshal(details); err == nil {
+			diagnosticRefs = append(diagnosticRefs, string(encoded))
+		}
 	}
+	return stageport.StageExecutionResult{
+		AttemptStatus:  stageport.AttemptFailed,
+		StageStatus:    stageport.StageBlocked,
+		ReasonCodes:    []string{reasonCode},
+		DiagnosticRefs: diagnosticRefs,
+	}
+}
+
+// inputApplicabilityDetails 从错误链中提取 InputNotApplicableError 的 Details。
+// 仅当错误确属"输入存在但不适用"且调用方填充了 Details 时返回非 nil。
+func inputApplicabilityDetails(err error) *quantapplication.InputQualityFacts {
+	var applicability *quantapplication.InputNotApplicableError
+	if !errors.As(err, &applicability) {
+		return nil
+	}
+	return applicability.Details
 }
 
 const (
