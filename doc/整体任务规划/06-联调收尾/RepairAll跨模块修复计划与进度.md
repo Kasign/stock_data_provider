@@ -1784,7 +1784,7 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 验证：4 项纯单测 + 1 项 MariaDB 集成测试（首次落 none、已覆盖不重复抓取），并在 `go-test.yml` 的 market-data 集成 job 增加 step；去掉质量门禁的变异使目标用例变红；`gofmt`、`go build ./...`、`go vet ./...`、`go test ./...` 与门禁 `--strict` 全通过；CI 记 `not_run`。
 - 遗留：DATA-008（哨兵一词三义）未修，是后续「Quant 走 forward」演进的前置项；Quant 当前用不复权价，除权日跳空会传导到 SMA/Factor/Trend。
 
-### 2026-12-06 TEMPLATE-001：quant.research 模板升版至 2.0.0（已修复，CI 待验证）
+### 2026-12-06 TEMPLATE-001：quant.research 模板升版至 2.0.0（已验证）
 
 - 触发：部署后服务启动退出，`Researchflow workflow template version is immutable: quant.research@1.0.0`。
 - 结论：上一组把 `on_blocked` 改为 `partial` 属执行语义变更，模板 fingerprint 随之变化，但版本号未升；
@@ -1801,4 +1801,10 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 验证：`gofmt -l internal/` 无输出；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；
   `npm test` 693/693、`npm run check` 通过；`./scripts/check-module-deps.sh --strict` 违规 0；
   变异验证：`on_blocked` 改回 `fail`（等价于旧 1.0.0 定义）而不升版本 → 指纹测试红，恢复后绿。
-- 未解决：CI 状态 `not_run`，需按本组提交 SHA 补验 Required checks 与 Integration CI。
+- 集成测试漏改与补丁：`74a0a84e6` 的 Integration CI 在 `TestQuantResearchMariaDBRedisL3` 失败
+  （第二次 CreateRun 仍请求 1.0.0）；该项是跨行写法的 `TemplateVersion`，上一提交只替换了同行形式。
+  `6cdb95b14` 补齐后 Integration CI success。
+- CI 证据：`6cdb95b14` 的 Required checks、Go test suite、Integration CI 全 success；
+  `WebUI browser smoke` 未触发（无 Web 改动）。`74a0a84e6` 上 browser smoke 的失败是 12-03 起既有
+  screening CSSOM 基线（`selected-count` 70.2344→71.5781px），与本项无关。
+- 遗留：无新增代码遗留；DATA-011（交易状态 PIT 无常规采集）与 `asOfDate` 取 UTC 当天仍按既有台账跟踪。

@@ -205,3 +205,4 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 防复发：新增 `TestQuantResearchTemplateFingerprintBindsToItsVersion`，把 `quant.research@2.0.0` 的定义指纹冻结在测试里。改模板定义未升版本、或只升版本未更新指纹都会失败；CI 的干净库首次插入必成功，捕捉不到此类冲突，必须靠该测试。
 - 运维口径：`researchflow_workflow_templates` 中的 `quant.research@1.0.0` 旧行可以保留（历史 Run 仍可精确读取），不需要删除；2.0.0 为全新插入。
 - 验证：`gofmt` 干净、`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；`npm test` 693/693、`npm run check` 通过；门禁 `--strict` 违规 0；变异（把 `on_blocked` 改回 fail 而不升版本）令指纹测试先红后绿。
+- CI 证据：`74a0a84e6` 的 Required checks / WebUI checks / Go test suite 通过，Integration CI 因集成测试仍用 1.0.0 失败；`6cdb95b14` 补齐跨行写法的 `TemplateVersion` 后 Required checks / Go test suite / Integration CI 全 success。browser smoke 未在该 SHA 触发（无 Web 改动）。
