@@ -326,3 +326,22 @@ func TestExemptHistoricalCalendarTimestampOnlyGapRejectsFuture(t *testing.T) {
 		t.Fatalf("future calendar must not be exempted, got %q", evidence.CalendarQualityStatus)
 	}
 }
+
+// 修复回归：coverage 证据里的"降级 warning"判断，必须与 exemptHistoricalCalendarTimestampOnlyGap
+// 的豁免判断使用同一个边界语义（都允许今天）。若这里误用严格版，今天的"仅缺发布时间戳"日历会被
+// 加上 daily_bar_coverage_uses_degraded_trading_calendar，导致 reader 层看到该 warning 后再次把
+// 日历降级回 degraded，豁免彻底失效（这正是 calendar_quality_invalid 复发的原因）。
+func TestHistoricalCalendarTimestampOnlyDegradationIncludingTodayAllowsToday(t *testing.T) {
+	today := time.Now().In(marketLocation()).Format("2006-01-02")
+	calendar := &model.TradingCalendarSnapshot{
+		StartDate: today, EndDate: today,
+		QualityStatus:  model.QualityDegraded,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
+	}
+	if !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
+		t.Fatalf("today's timestamp-only calendar must satisfy the IncludingToday boundary used by both warning and exemption")
+	}
+	if historicalCalendarTimestampOnlyDegradation(calendar) {
+		t.Fatalf("strict boundary must still reject today, so the two boundaries stay distinct")
+	}
+}

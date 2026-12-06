@@ -3702,7 +3702,7 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 	}
 	evidence.MinimumRequiredBars = minimumDailyBarCoverage(calendar.TradingDays, requested)
 	evidence.CoverageSufficient = returned >= evidence.MinimumRequiredBars
-	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradation(calendar) {
+	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_uses_degraded_trading_calendar")
 	}
 	if strings.TrimSpace(calendar.CalendarRef) == "" {
@@ -3761,7 +3761,7 @@ func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end s
 	}
 	evidence.MinimumRequiredBars = minimumDailyBarCoverage(calendar.TradingDays, requested)
 	evidence.CoverageSufficient = returned >= evidence.MinimumRequiredBars
-	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradation(calendar) {
+	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_uses_degraded_trading_calendar")
 	}
 	if strings.TrimSpace(calendar.CalendarRef) == "" {
