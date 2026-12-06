@@ -1065,6 +1065,8 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
       watchlistRender.renderResearchStockList();
       // 完整报告是否可选由服务端真实注册的模板决定，进入研究页时读取一次。
       void researchRun.refreshTemplateCatalog();
+      // 分析时点默认值取后端最近交易日，进入研究页时读取一次。
+      void researchRun.loadLatestTradingDay();
     }
     else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
   }

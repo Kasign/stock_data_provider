@@ -485,7 +485,7 @@ test("new task creation responses cannot poison requested symbols or run/status 
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
   // 创建命令的标的/幂等键/观测日必须来自本次请求输入，而不是回包。
-  assert.match(creator, /const runInput = \{[\s\S]*?symbol: primarySymbol,[\s\S]*?idempotencyKey: effectiveIdempotencyKey,[\s\S]*?asOfDate: state\.settings\.researchAsOfDate \|\| undefined[\s\S]*?\};/);
+  assert.match(creator, /const runInput = \{[\s\S]*?symbol: primarySymbol,[\s\S]*?idempotencyKey: effectiveIdempotencyKey,[\s\S]*?asOfDate: asOfDateValue \|\| latestTradingDay \|\| undefined[\s\S]*?\};/);
   // 输出类型决定模板：完整报告走 report.research，默认走 quant.research。
   assert.match(creator, /const aggregate = outputKind === "complete_report"[\s\S]*?createReportResearchRun\(requestSettings, runInput\)[\s\S]*?: await createQuantResearchRun\(requestSettings, runInput\)/);
   assert.match(creator, /const run = aggregate\?\.run \|\| \{\}/);

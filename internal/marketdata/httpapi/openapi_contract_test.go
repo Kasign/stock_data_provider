@@ -56,6 +56,7 @@ func TestOpenAPIContainsOnlyDataRoutesAndNoRetiredDataAuthentication(t *testing.
 		"/api/v1/market/limit-pools":                   {"get": true},
 		"/api/v1/market/dragon-tiger":                  {"get": true},
 		"/api/v1/market/trading-calendar":              {"get": true},
+		"/api/v1/market/latest-trading-day":            {"get": true},
 		"/api/v1/market/session":                       {"get": true},
 		"/api/v1/stocks/search":                        {"get": true},
 		"/api/v1/stocks/{symbol}/trading-status":       {"get": true},

@@ -200,6 +200,7 @@ func (s *Server) routes() *http.ServeMux {
 	register("GET /api/v1/market/limit-pools", http.HandlerFunc(s.limitPool))
 	register("GET /api/v1/market/dragon-tiger", http.HandlerFunc(s.dragonTiger))
 	register("GET /api/v1/market/trading-calendar", http.HandlerFunc(s.tradingCalendar))
+	register("GET /api/v1/market/latest-trading-day", http.HandlerFunc(s.latestTradingDay))
 	register("GET /api/v1/market/session", http.HandlerFunc(s.marketSession))
 	register("GET /api/v1/stocks/search", http.HandlerFunc(s.searchStocks))
 	register("GET /api/v1/stocks/{symbol}/trading-status", http.HandlerFunc(s.securityTradingStatus))

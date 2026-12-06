@@ -271,6 +271,102 @@ func TestTradingCalendarMarksConflictingSourcesDegraded(t *testing.T) {
 	t.Fatalf("conflict reason is missing: %v", got.QualityReasons)
 }
 
+// rangeTradingCalendarProvider 按请求的日期范围动态生成覆盖每一自然日的日历，
+// 周末标记为非交易日。用于 LatestTradingDay 的确定性测试。
+type rangeTradingCalendarProvider struct {
+	name string
+	now  time.Time
+}
+
+func (p *rangeTradingCalendarProvider) Name() string {
+	if p.name != "" {
+		return p.name
+	}
+	return "range-calendar"
+}
+
+func (p *rangeTradingCalendarProvider) FetchTradingCalendar(_ context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error) {
+	start, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return nil, err
+	}
+	end, err := time.Parse("2006-01-02", endDate)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.TradingCalendarDay, 0)
+	tradingDays := 0
+	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
+		isTrading := day.Weekday() != time.Saturday && day.Weekday() != time.Sunday
+		if isTrading {
+			tradingDays++
+		}
+		items = append(items, model.TradingCalendarDay{Date: day.Format("2006-01-02"), IsTradingDay: isTrading})
+	}
+	return &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: startDate, EndDate: endDate,
+		TotalDays: len(items), TradingDays: tradingDays, Items: items,
+		Source: "range-calendar", SourceVersion: "fixture-v1", FetchedAt: p.now.UTC(),
+		QualityStatus: model.QualityValid,
+	}, nil
+}
+
+type fixedClock struct{ at time.Time }
+
+func (c fixedClock) Now() time.Time { return c.at }
+
+func TestLatestTradingDayRollsBackToMostRecentTradingDay(t *testing.T) {
+	// 注入的"今天"是周日 2026-12-06，最近交易日应为周五 2026-12-04。
+	clock := fixedClock{at: time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-04" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-04 (Friday before Sunday)", got)
+	}
+}
+
+func TestLatestTradingDayReturnsTodayWhenTodayIsTradingDay(t *testing.T) {
+	// 注入的"今天"是周五 2026-12-04 18:00 北京时间（已收盘），本身就是交易日。
+	clock := fixedClock{at: time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-04" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-04 (today is a trading day)", got)
+	}
+}
+
+func TestLatestTradingDayRollsBackWhenTodayHasNotClosed(t *testing.T) {
+	// 周五 2026-12-04 10:00 上海时间（盘中，未到 15:00 收盘），
+	// 最近已收盘交易日应为周四 2026-12-03。
+	clock := fixedClock{at: time.Date(2026, 12, 4, 2, 0, 0, 0, time.UTC)} // 10:00 北京时间
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-03" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-03 (Thursday before intraday Friday)", got)
+	}
+}
+
 func TestTradingCalendarRejectsMismatchedProviderSourceAndContinues(t *testing.T) {
 	mismatchedSnapshot := validTestTradingCalendar()
 	mismatchedSnapshot.Source = "spoofed-source"

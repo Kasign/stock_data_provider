@@ -11,6 +11,8 @@
 // - results 是 authorized_domain_results 受限投影，不是完整研究报告；risk 项禁止携带
 //   payload。任何违背该边界的响应一律 fail-closed 拒绝。
 
+import { shanghaiDate } from "./shanghai-date.js";
+
 export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.research",
   version: "2.0.0",
@@ -109,8 +111,9 @@ function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, a
 
   let baseDate = asOfDate;
   if (baseDate === undefined) {
-    // 无基准日期时取 UTC 当天；调用方（主流程）应传入 Run 观测交易日。
-    baseDate = new Date().toISOString().slice(0, 10);
+    // 无基准日期时取上海日历日（不是 UTC 当天，UTC 会在凌晨差一天）。
+    // 调用方（主流程）应传入后端"最近交易日"；此处仅为兜底，非交易日仍可能被 PIT 门禁拒绝。
+    baseDate = shanghaiDate();
   }
   if (!DATE_PATTERN.test(baseDate)) throw fail("日期格式无效：asOfDate");
 

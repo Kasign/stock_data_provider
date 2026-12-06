@@ -482,6 +482,7 @@
                 </div>
                 <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
                 <label class="field"><span>输出类型</span><select id="task-output-kind"><option value="summary_only">量化摘要（quant.research）</option><option value="complete_report" disabled>完整报告（report.research，含 AI 解释）</option></select><small id="task-output-kind-hint">正在读取服务端模板清单…</small></label>
+                <label class="field"><span>分析时点（asOfDate）</span><input type="date" id="task-asof-date" /><small id="task-asof-date-hint">默认取最近一个已收盘交易日；只能选择交易日。</small></label>
                 <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
                 <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
                 <button class="button button-primary" id="create-task-button" type="submit">创建并跟踪任务 <span>→</span></button>

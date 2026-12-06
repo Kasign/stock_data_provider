@@ -361,6 +361,8 @@ export function getMarketLimitPool(settings, { type = "up", limit = 30, date = "
 export function getMarketDragonTiger(settings,{date="",page=1,pageSize=50,signal}={}){const query=new URLSearchParams({page:String(page),page_size:String(pageSize)});if(date)query.set("date",date);return request("/api/v1/market/dragon-tiger?"+query.toString(),{signal});}
 export function getTradingCalendar(settings,{start,end,signal}={}){if(!isValidISODate(start)||!isValidISODate(end))return Promise.reject(new Error("交易日历需要有效的开始和结束日期。"));if(start>end)return Promise.reject(new Error("交易日历开始日期不能晚于结束日期。"));const query=new URLSearchParams({start:String(start),end:String(end)});return request("/api/v1/market/trading-calendar?"+query.toString(),{signal});}
 
+export function getLatestTradingDay(settings,{signal,timeoutMs=30000}={}){return request("/api/v1/market/latest-trading-day",{signal,timeoutMs});}
+
 export function getStockProfile(settings, symbol, signal, { timeoutMs = 30000 } = {}) { return request("/api/v1/stocks/" + encodeURIComponent(symbol) + "/profile", { signal, timeoutMs }); }
 export function getStockBoards(settings, symbol, signal, { timeoutMs = 30000 } = {}) { return request("/api/v1/stocks/" + encodeURIComponent(symbol) + "/boards", { signal, timeoutMs }); }
 export function getStockFundamentals(settings, symbol, { year, quarter, signal, timeoutMs = 30000 } = {}) { const query=new URLSearchParams({year:String(year),quarter:String(quarter)});return request("/api/v1/stocks/" + encodeURIComponent(symbol) + "/fundamentals?" + query.toString(), { signal, timeoutMs }); }

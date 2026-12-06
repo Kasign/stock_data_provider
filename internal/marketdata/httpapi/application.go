@@ -61,6 +61,7 @@ type TradingApplication interface {
 	SecurityTradingStatus(context.Context, string, string) (*model.SecurityTradingStatusSnapshot, error)
 	SecurityTradingStatusAsOf(context.Context, string, string, time.Time) (*model.SecurityTradingStatusSnapshot, error)
 	TradingCalendar(context.Context, string, string) (*model.TradingCalendarSnapshot, bool, error)
+	LatestTradingDay(context.Context) (string, error)
 }
 
 // DiagnosticsApplication 承载就绪、Provider 运行诊断和探测历史用例。

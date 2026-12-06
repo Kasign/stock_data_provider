@@ -2161,6 +2161,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/market/latest-trading-day:
+    get:
+      summary: Get the most recent A-share trading day on or before today (Asia/Shanghai)
+      description: Resolves the latest trading day from the provider-backed calendar, rolling back over weekends and holidays. Intended as the default asOfDate for quant research Runs; analysis windows must not end on a non-trading day or PIT gating rejects them.
+      responses:
+        '200':
+          description: The latest trading day as YYYY-MM-DD
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trading_day]
+                properties:
+                  trading_day: {type: string, format: date}
+        '401':
+          description: "API key required"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: "Calendar provider failed or returned incomplete data"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: "No trading-calendar provider enabled"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/market/session:
     get:
       summary: Get the scheduled A-share market session for a timestamp
