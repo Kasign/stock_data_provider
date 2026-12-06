@@ -194,18 +194,21 @@ func TestLLMProbeRejectsConcurrentProbe(t *testing.T) {
 	}
 }
 
-func TestLLMProbeRejectsExpiredCapabilityEvidence(t *testing.T) {
+func TestLLMProbeAcceptsExpiredCapabilityEvidence(t *testing.T) {
 	config := llmProbeTestConfig(t)
 	handler := &llmProbeHTTPHandler{
 		authenticator: runtimeConfigAuthenticatorFake{principal: llmProbeOwnerPrincipal()},
 		cookieName:    "owner_session", llm: config,
 		clock: fixedRuntimeConfigClock{now: config.Capabilities.ValidUntil.Add(time.Hour)},
+		adapterFactory: func() (llm.Provider, error) {
+			return llmProbeProviderFake{response: llmProbeCompleteResponse()}, nil
+		},
 	}
 	response := httptest.NewRecorder()
 	llmProbeMux(handler).ServeHTTP(response, probeRequest())
 	payload := decodeLLMProbe(t, response)
-	if payload.Pass || payload.Reason != "llm_probe_request_invalid" {
-		t.Fatalf("能力证据过期必须拒绝: %+v", payload)
+	if !payload.Pass || payload.Reason == "llm_probe_request_invalid" {
+		t.Fatalf("能力证据过期不得再拒绝自检: %+v", payload)
 	}
 }
 

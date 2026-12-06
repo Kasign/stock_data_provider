@@ -26,7 +26,7 @@
 | allowed_models | string[] | 是 | 服务端 Provider 允许使用的模型白名单，调用方不可扩大 |
 | api_key_secret_ref | opaque string | 是 | Secret 引用，不存明文 Key |
 | request_timeout_ms | integer milliseconds | 是 | 正数总时限，配置序列化固定毫秒单位，并受调用方 deadline 约束 |
-| capability_ttl_ms | integer milliseconds | 是 | 正数能力证据有效期上限；CapabilityState.valid_until 不得晚于 verified_at + TTL |
+| capability_ttl_ms | integer milliseconds | 是 | 正数能力证据有效期上限（契约字段保留，不再参与可用性判定） |
 | max_request_bytes | integer | 是 | LLM 自身更小的请求上限 |
 | max_response_bytes | integer | 是 | 非流式响应上限；首批 LLM 上限不超过 8 MiB，且不得超过 Platform 上限 |
 | stream_enabled | bool | 是 | 当前部署本地上游 E2E 通过后才可设为 true |
@@ -39,11 +39,11 @@
 
 ## 3. CapabilityState
 
-使用 supported / unsupported / unknown 三态，默认 unknown。`values` 中未出现的能力键（包括整个 `values` 缺失）均按 unknown 处理；只有显式记录且证据有效的 supported 才能放行。
+使用 supported / unsupported / unknown 三态，默认 unknown。`values` 中未出现的能力键（包括整个 `values` 缺失）均按 unknown 处理；只有显式记录且证据结构有效的 supported 才能放行（不做时间有效期判定）。
 
 首批能力键：responses_json、responses_stream、structured_output_json_schema、structured_output_advanced_constraints、function_tool_calls、reasoning_effort、sampling_parameters、usage_details。temperature/top_p 仅在 sampling_parameters=supported 时发送；发送上游 Schema/Function Tool 参数 Schema 使用高级约束时，还必须有当前版本的 structured_output_advanced_constraints=supported 证据。
 
-能力状态必须绑定 provider_id、model_id、protocol、Gateway 版本、verified_at、valid_until 和 evidence_ref；还需记录当前模型已验证的 max_output_tokens_limit。缺少证据引用、有效期或模型上限时不得用于放行请求。Gateway 升级或模型更换后，历史结果不能自动沿用为 supported。路由存在只证明协议路径可达，不证明上游模型完整支持该能力。
+能力状态必须绑定 provider_id、model_id、protocol、Gateway 版本和 evidence_ref；还需记录当前模型已验证的 max_output_tokens_limit。缺少证据引用或模型上限时不得用于放行请求。verified_at/valid_until 仅作审计元数据，不参与可用性判定。Gateway 升级或模型更换后，历史结果不能自动沿用为 supported。路由存在只证明协议路径可达，不证明上游模型完整支持该能力。
 
 ## 4. ModelRequest
 
@@ -268,12 +268,12 @@ DTO、Port、Fixture 和 parser 单元测试不依赖 Researchflow/Platform 生�
 
 
 
-### 10.4 Capability 有效期与请求资源边界
+### 10.4 Capability 状态与请求资源边界
 
-Capability 记录唯一键为 `(provider_id, model_id, protocol, gateway_version, capability_key)`，至少保存 status、verified_at、验证方式和 evidence_ref。状态有效期由 ProviderConfig 显式配置；超过有效期、Gateway 版本变化或模型 ID 变化后，状态一律视为 unknown，不能沿用历史 supported。
+Capability 记录唯一键为 `(provider_id, model_id, protocol, gateway_version, capability_key)`，至少保存 status、verified_at、验证方式和 evidence_ref。能力状态不做时间有效期判定（verified_at/valid_until 仅作审计元数据）；Gateway 版本变化或模型 ID 变化后，历史结果不能沿用为 supported。
 
-- unsupported 必须有可复现的失败证据；unknown 表示未验证、证据过期或运行环境发生变化。
-- 可选能力只有 status=supported 且证据仍在有效期内才可使用；unknown/unsupported 不发送对应字段或能力。
+- unsupported 必须有可复现的失败证据；unknown 表示未验证或运行环境发生变化。
+- 可选能力只有 status=supported 才可使用；unknown/unsupported 不发送对应字段或能力。
 - ProviderConfig 的 request_timeout_ms、max_request_bytes、max_response_bytes 必须为正数并显式配置；不得依赖 HTTP Client 隐式默认值，且不得超过 PLAT-CTR-005 的全局安全上限。
 - ModelRequest.max_output_tokens 必须大于 0，并不超过当前模型已验证的输出上限；instructions、input_text、Schema、Tool 数量及序列化后的总请求字节必须在发请求前校验。
 - JSON Schema Draft 2020-12 是本地校验基线。上游 strict 子集不支持的关键字必须明确拒绝，或按调用方显式选择的 local_validation_only 模式处理；不得静默删除关键字后继续发送。
@@ -304,7 +304,7 @@ ModelResponse.status=incomplete/failed 是协议响应结果，不自动等同�
 
 ## 12. Responses HTTP Adapter 接入约束
 
-ResponsesAdapter 只依赖窄 HTTPDoer，并且构造时必须注入 `Clock`。生产组合根必须注入 `internal/platform/httpclient.Client.Bind(...)` 创建的 `BoundDoer`，并为 Provider 配置固定目的地址策略；不得注入未绑定目的地址策略的通用 HTTP Client。Gateway caller key 由组合根通过 `config.Secret` 注入，LLM 不读取环境变量。Adapter 只负责请求/响应体和 Provider 级限制，不替代 Platform 的 DNS/SSRF/TLS/重定向/全局响应体策略。调用有效 deadline 取 `ModelRequest.deadline_at`、Context deadline、Provider timeout 的最早值；不得因为 request deadline 晚于 Context deadline 而拒绝，若最早 deadline 已到期则不得派发请求。Clock 用于能力有效期、时间校验、调用时间戳和 Retry-After 日期解析，生产组合根注入 SystemClock，测试注入固定/可推进 Clock。Generate 使用缓冲式 BoundDoer.Do；Stream 使用 BoundDoer.OpenStream。LLM 通过 HTTPStreamDoer 窄接口接收响应头与 io.ReadCloser，组合根负责将 Platform 的 *httpclient.StreamResponse 包装为 LLM HTTPStreamResponse；LLM 不创建 HTTP Client、不接收 DestinationPolicy，也不绕过 BoundDoer。
+ResponsesAdapter 只依赖窄 HTTPDoer，并且构造时必须注入 `Clock`。生产组合根必须注入 `internal/platform/httpclient.Client.Bind(...)` 创建的 `BoundDoer`，并为 Provider 配置固定目的地址策略；不得注入未绑定目的地址策略的通用 HTTP Client。Gateway caller key 由组合根通过 `config.Secret` 注入，LLM 不读取环境变量。Adapter 只负责请求/响应体和 Provider 级限制，不替代 Platform 的 DNS/SSRF/TLS/重定向/全局响应体策略。调用有效 deadline 取 `ModelRequest.deadline_at`、Context deadline、Provider timeout 的最早值；不得因为 request deadline 晚于 Context deadline 而拒绝，若最早 deadline 已到期则不得派发请求。Clock 用于时间校验、调用时间戳和 Retry-After 日期解析，生产组合根注入 SystemClock，测试注入固定/可推进 Clock。Generate 使用缓冲式 BoundDoer.Do；Stream 使用 BoundDoer.OpenStream。LLM 通过 HTTPStreamDoer 窄接口接收响应头与 io.ReadCloser，组合根负责将 Platform 的 *httpclient.StreamResponse 包装为 LLM HTTPStreamResponse；LLM 不创建 HTTP Client、不接收 DestinationPolicy，也不绕过 BoundDoer。
 
 
 ### 12.1 Clock 与 Deadline 注入

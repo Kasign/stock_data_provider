@@ -71,11 +71,11 @@ func TestBuildProbeRequestIsValidAgainstConfiguredProviderAndCapabilities(t *tes
 	}
 }
 
-func TestBuildProbeRequestRejectsExpiredCapabilityEvidence(t *testing.T) {
+func TestBuildProbeRequestAcceptsExpiredCapabilityEvidence(t *testing.T) {
 	provider, capabilities := probeConfig()
 	now := capabilities.ValidUntil.Add(time.Minute)
-	if _, err := BuildProbeRequest(provider, capabilities, now); err == nil {
-		t.Fatal("expired capability evidence must refuse the probe")
+	if _, err := BuildProbeRequest(provider, capabilities, now); err != nil {
+		t.Fatalf("expired capability evidence must not refuse the probe once time expiry is removed: %v", err)
 	}
 }
 

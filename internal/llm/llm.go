@@ -60,17 +60,12 @@ func (s CapabilityState) Supports(key Capability) bool {
 }
 
 func (s CapabilityState) SupportsAt(key Capability, now time.Time) bool {
-	now = now.UTC()
-	if s.VerifiedAt == nil || s.ValidUntil == nil {
-		return false
-	}
-	_, verifiedOffset := s.VerifiedAt.Zone()
-	_, validUntilOffset := s.ValidUntil.Zone()
+	// 能力证据不做时间有效期判定：只要身份与结构完整、且该能力值为 supported，即视为可用。
+	// verified_at/valid_until 仅作为审计元数据保留，不参与可用性判断。
+	_ = now
 	return s.ProviderID != "" && s.ModelID != "" && s.Protocol == ProtocolOpenAIResponses &&
 		s.GatewayVersion != "" && strings.TrimSpace(s.VerificationMethod) != "" && len(s.VerificationMethod) <= 64 && s.EvidenceRef != "" &&
-		!s.VerifiedAt.IsZero() && verifiedOffset == 0 && !s.VerifiedAt.After(now) &&
-		validUntilOffset == 0 && s.ValidUntil.After(*s.VerifiedAt) &&
-		now.Before(*s.ValidUntil) && s.Status(key) == CapabilitySupported
+		s.Status(key) == CapabilitySupported
 }
 
 // ProviderConfig 仅保存 Secret 引用，不保存凭据明文。
@@ -261,15 +256,11 @@ func (c ProviderConfig) ValidateCapabilityStateAt(state CapabilityState, now tim
 	if strings.TrimSpace(state.VerificationMethod) == "" || len(state.VerificationMethod) > 64 {
 		return errors.New("capability evidence verification_method is required")
 	}
-	if state.VerifiedAt == nil || state.ValidUntil == nil ||
-		state.ValidUntil.After(state.VerifiedAt.Add(time.Duration(c.CapabilityTTLMS)*time.Millisecond)) {
-		return errors.New("capability evidence validity exceeds provider capability_ttl_ms")
-	}
 	if !state.SupportsAt(CapabilityResponsesJSON, now) {
-		return errors.New("responses_json capability is not currently supported")
+		return errors.New("responses_json capability is not supported")
 	}
 	if c.StreamEnabled && !state.SupportsAt(CapabilityResponsesStream, now) {
-		return errors.New("stream_enabled requires current responses_stream evidence")
+		return errors.New("stream_enabled requires responses_stream evidence")
 	}
 	return nil
 }
@@ -295,11 +286,9 @@ func (r ModelRequest) ValidateCapabilities(s CapabilityState) error {
 }
 
 func (r ModelRequest) ValidateCapabilitiesAt(s CapabilityState, now time.Time) error {
-	now = now.UTC()
 	if s.ModelID != r.Model || s.ProviderID != r.ProviderID || s.Protocol != ProtocolOpenAIResponses ||
-		s.GatewayVersion == "" || s.EvidenceRef == "" || s.VerifiedAt == nil || s.VerifiedAt.IsZero() ||
-		s.VerifiedAt.After(now) || s.ValidUntil == nil || !now.Before(*s.ValidUntil) {
-		return errors.New("capability evidence does not match a current verified provider/model/protocol/gateway version")
+		s.GatewayVersion == "" || s.EvidenceRef == "" {
+		return errors.New("capability evidence does not match the provider/model/protocol/gateway version")
 	}
 	if s.MaxOutputTokensLimit <= 0 || r.MaxOutputTokens > s.MaxOutputTokensLimit {
 		return errors.New("max_output_tokens exceeds the verified model capability limit")

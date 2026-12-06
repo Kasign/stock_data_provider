@@ -57,8 +57,8 @@ func TestModelRequestAndCapabilityValidationUseInjectedClock(t *testing.T) {
 		t.Fatalf("capability valid at injected clock was rejected: %v", err)
 	}
 	expiredClock := fixedLLMTestClock{now: validUntil}
-	if err := request.ValidateCapabilitiesAt(state, expiredClock.Now()); err == nil {
-		t.Fatal("capability at valid_until must be expired")
+	if err := request.ValidateCapabilitiesAt(state, expiredClock.Now()); err != nil {
+		t.Fatalf("capability at valid_until must remain valid once time expiry is removed: %v", err)
 	}
 }
 
@@ -96,12 +96,12 @@ func TestModelRequestRequiresUTCOffsetTimestamps(t *testing.T) {
 	}
 }
 
-func TestCapabilityEvidenceRequiresUTCOffsetTimestamps(t *testing.T) {
+func TestCapabilityEvidenceIgnoresTimestampOffset(t *testing.T) {
 	config := testProviderConfig()
 	now := time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
-	zeroOffsetZone := time.FixedZone("UTC+0", 0)
-	verifiedAt := now.Add(-time.Minute).In(zeroOffsetZone)
-	validUntil := now.Add(time.Minute).In(zeroOffsetZone)
+	nonUTCZone := time.FixedZone("UTC+8", 8*60*60)
+	verifiedAt := now.Add(-time.Minute).In(nonUTCZone)
+	validUntil := now.Add(time.Minute).In(nonUTCZone)
 	state := CapabilityState{
 		ProviderID: config.ProviderID, ModelID: config.DefaultModel,
 		Protocol: config.Protocol, GatewayVersion: "gateway-v1",
@@ -111,24 +111,10 @@ func TestCapabilityEvidenceRequiresUTCOffsetTimestamps(t *testing.T) {
 		Values:               map[Capability]CapabilityStatus{CapabilityResponsesJSON: CapabilitySupported},
 	}
 	if !state.SupportsAt(CapabilityResponsesJSON, now) {
-		t.Fatal("zero-offset capability timestamps that serialize with Z should be supported")
+		t.Fatal("timestamp offset must not affect capability support once time expiry is removed")
 	}
 	if err := config.ValidateCapabilityStateAt(state, now); err != nil {
-		t.Fatalf("zero-offset capability timestamps should pass provider validation: %v", err)
-	}
-
-	nonUTCZone := time.FixedZone("UTC+8", 8*60*60)
-	verifiedAtNonUTC := verifiedAt.In(nonUTCZone)
-	state.VerifiedAt = &verifiedAtNonUTC
-	if state.SupportsAt(CapabilityResponsesJSON, now) {
-		t.Fatal("verified_at with a non-zero UTC offset must not enable capability")
-	}
-
-	state.VerifiedAt = &verifiedAt
-	validUntilNonUTC := validUntil.In(nonUTCZone)
-	state.ValidUntil = &validUntilNonUTC
-	if state.SupportsAt(CapabilityResponsesJSON, now) {
-		t.Fatal("valid_until with a non-zero UTC offset must not enable capability")
+		t.Fatalf("timestamp offset must not affect provider validation: %v", err)
 	}
 }
 
@@ -172,8 +158,8 @@ func TestCapabilityUnknownByDefaultAndRequiresVersionedEvidence(t *testing.T) {
 	futureVerifiedAt := time.Now().UTC().Add(time.Minute)
 	futureValidUntil := futureVerifiedAt.Add(time.Hour)
 	s.VerifiedAt, s.ValidUntil = &futureVerifiedAt, &futureValidUntil
-	if s.Supports(CapabilityResponsesJSON) {
-		t.Fatal("future verification evidence must not enable capability")
+	if !s.Supports(CapabilityResponsesJSON) {
+		t.Fatal("future verification timestamps must not disable capability once time expiry is removed")
 	}
 }
 
@@ -196,8 +182,8 @@ func TestCapabilityEvidenceRequiresMethodAndProviderTTL(t *testing.T) {
 	tooLong := state
 	tooLongValidUntil := validUntil.Add(time.Nanosecond)
 	tooLong.ValidUntil = &tooLongValidUntil
-	if err := config.ValidateCapabilityStateAt(tooLong, now); err == nil {
-		t.Fatal("evidence validity beyond ProviderConfig capability_ttl_ms must be rejected")
+	if err := config.ValidateCapabilityStateAt(tooLong, now); err != nil {
+		t.Fatalf("evidence validity beyond provider capability_ttl_ms must not be rejected once time expiry is removed: %v", err)
 	}
 	missingMethod := state
 	missingMethod.VerificationMethod = ""

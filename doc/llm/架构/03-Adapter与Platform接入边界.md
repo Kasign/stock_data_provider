@@ -15,7 +15,7 @@ Researchflow 决定调用时机、调用预算和业务重试；LLM 负责一次
 
 ProviderConfig 是服务端受控配置，不是调用方请求参数。首批固定 provider_id、protocol=openai_responses、base_url、default_model、allowed_models、api_key_secret_ref、request_timeout_ms、max_request_bytes、max_response_bytes、stream_enabled、capability_ttl_ms。
 
-base_url 必须是服务端配置的 HTTPS Gateway 根地址并规范化为 /v1 结尾；请求方不得覆盖 URL、Provider、Header 或 Secret。Adapter 固定 POST {base_url}/responses，不得重复拼接 /v1。API Key 只通过 SecretRef 在调用时读取，禁止写入 DTO、日志、错误、Fixture 或持久化请求快照。CapabilityState 必须携带非空 verification_method；valid_until 不得超过 verified_at + capability_ttl_ms，Adapter 构造时和每次派发前均校验证据有效期。
+base_url 必须是服务端配置的 HTTPS Gateway 根地址并规范化为 /v1 结尾；请求方不得覆盖 URL、Provider、Header 或 Secret。Adapter 固定 POST {base_url}/responses，不得重复拼接 /v1。API Key 只通过 SecretRef 在调用时读取，禁止写入 DTO、日志、错误、Fixture 或持久化请求快照。CapabilityState 必须携带非空 verification_method；能力证据不做时间有效期判定，verified_at/valid_until 仅作审计元数据。
 
 request_timeout_ms、capability_ttl_ms、max_request_bytes、max_response_bytes 必须为正数并显式配置；max_response_bytes 首批不超过 8 MiB；配置序列化时间单位固定为 integer milliseconds，不得把 Go duration 纳秒整数直接暴露为 JSON。所有限制不得超过 PLAT-CTR-005 公共上限。HTTP 重定向、代理、DNS/SSRF、TLS 和连接资源策略交给 Platform HTTP Client。
 
@@ -68,7 +68,7 @@ request_id 是调用方单次模型调用身份；correlation_id 是 Run 链路�
 
 ## 9. 最小自动化验收
 
-ProviderConfig/SecretRef/URL/超时和字节上限；DTO required/nullable 和 ID；JSON request/response/Usage；Draft 2020-12 和 strict 子集；SSE terminal/EOF/sequence/callback/backpressure；错误映射；能力状态有效期；无透明重试；Secret 脱敏。
+ProviderConfig/SecretRef/URL/超时和字节上限；DTO required/nullable 和 ID；JSON request/response/Usage；Draft 2020-12 和 strict 子集；SSE terminal/EOF/sequence/callback/backpressure；错误映射；能力状态；无透明重试；Secret 脱敏。
 
 JSON/SSE Fixture 全通过只证明 Adapter 协议解析达到模块级要求，不代表本地 llama.cpp/Qwen 的真实能力 supported。真实 Gateway E2E、响应头 ID 映射和模型能力测试单独记录 L3。
 

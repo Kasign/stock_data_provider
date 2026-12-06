@@ -61,35 +61,39 @@ func adapterTestConfig() (ProviderConfig, config.Secret, CapabilityState, Clock)
 	return provider, secret, capabilities, clock
 }
 
-func TestResponsesAdapterRejectsCapabilityEvidenceBeyondProviderTTL(t *testing.T) {
+func TestResponsesAdapterAcceptsCapabilityEvidenceBeyondProviderTTL(t *testing.T) {
 	provider, secret, capabilities, clock := adapterTestConfig()
 	validUntil := capabilities.VerifiedAt.Add(time.Duration(provider.CapabilityTTLMS)*time.Millisecond + time.Nanosecond)
 	capabilities.ValidUntil = &validUntil
 	if _, err := NewResponsesAdapter(provider, secret, doerFunc(func(*http.Request) (*http.Response, error) {
 		return nil, errors.New("must not be called")
-	}), capabilities, clock); err == nil {
-		t.Fatal("adapter must reject capability evidence exceeding configured Provider TTL")
+	}), capabilities, clock); err != nil {
+		t.Fatalf("adapter must accept capability evidence exceeding configured Provider TTL once time expiry is removed: %v", err)
 	}
 }
 
-func TestResponsesAdapterRechecksCapabilityExpiryBeforeDispatch(t *testing.T) {
+func TestResponsesAdapterDoesNotBlockOnCapabilityExpiry(t *testing.T) {
 	provider, secret, capabilities, _ := adapterTestConfig()
 	base := time.Now().UTC().Add(time.Second)
 	clock := &steppingTestClock{now: base, step: 2 * time.Hour}
 	var dispatched bool
 	adapter, err := NewResponsesAdapter(provider, secret, doerFunc(func(*http.Request) (*http.Response, error) {
 		dispatched = true
-		return nil, errors.New("must not dispatch with expired capability evidence")
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(`{"id":"resp-1","object":"response","model":"qwen-local","status":"completed","output":[{"id":"msg-1","type":"message","content":[{"type":"output_text","text":"OK"}]}]}`)),
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+		}, nil
 	}), capabilities, clock)
 	if err != nil {
 		t.Fatalf("adapter should accept evidence valid at construction: %v", err)
 	}
 	request := validResponsesRequest()
 	request.ProviderID = provider.ProviderID
+	request.DeadlineAt = base.Add(24 * time.Hour)
 	_, err = adapter.Generate(context.Background(), request)
-	var adapterErr *AdapterError
-	if !errors.As(err, &adapterErr) || adapterErr.Info.Kind != ErrorUnsupportedCapability || dispatched {
-		t.Fatalf("expired evidence must block dispatch: err=%v dispatched=%v", err, dispatched)
+	if err != nil || !dispatched {
+		t.Fatalf("expired evidence must not block dispatch once time expiry is removed: err=%v dispatched=%v", err, dispatched)
 	}
 }
 

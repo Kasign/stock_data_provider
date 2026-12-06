@@ -18,7 +18,7 @@
 1. **协议**：仅 `openai_responses`，对应 `POST {base_url}/responses`。`base_url` 必须是 HTTPS、以 `/v1` 结尾、无 query/fragment、无 userinfo。
 2. **TLS**：生产由 OpenResty 终止证书。本服务使用系统根证书校验 HTTPS，**禁止 HTTP、禁止自签证书、禁止重定向**。若 OpenResty 使用私有 CA，须将 CA 装入运行环境信任库，不得关闭校验。
 3. **出口绑定**：Server 从 `base_url` 派生固定 DestinationPolicy（单一 host、非 443 端口须显式允许、禁 HTTP、禁重定向、禁 transport 重试）。请求只能发往该绑定目标，运行期不可替换。
-4. **能力证据**：Provider 与 Capability 必须成对配置。`responses_json` 必须为 `supported`；只有开启 `stream_enabled` 才要求 `responses_stream` 为 `supported`。证据有有效期，过期即 fail-closed。
+4. **能力证据**：Provider 与 Capability 必须成对配置。`responses_json` 必须为 `supported`；只有开启 `stream_enabled` 才要求 `responses_stream` 为 `supported`。证据不做时间有效期判定，`verified_at`/`valid_until` 仅作审计元数据。
 5. **凭据**：Provider 只保存 `api_key_secret_ref`（环境变量名），明文由独立环境变量提供；Secret 在所有日志、错误、JSON 输出中被强制脱敏。
 
 ## 3. 配置步骤
@@ -26,10 +26,10 @@
 在 `.env`（或部署环境变量）中填写，模板见仓库根 `.env.example` 的 “LLM Gateway 配置” 段：
 
 1. `SERVER_LLM_PROVIDER_JSON`：单行严格 JSON，字段含义见模板注释。`base_url`、`default_model`、`allowed_models`、`api_key_secret_ref` 必须按真实网关填写。
-2. `SERVER_LLM_CAPABILITY_JSON`：单行严格 JSON。`provider_id`/`model_id`/`protocol` 必须与 Provider 一致；`verified_at`/`valid_until` 用真实验收时间重写（RFC3339，Z 结尾，`valid_until - verified_at <= capability_ttl_ms`，且必须覆盖运行时刻）；`evidence_ref` 填可审计证据引用。
+2. `SERVER_LLM_CAPABILITY_JSON`：单行严格 JSON。`provider_id`/`model_id`/`protocol` 必须与 Provider 一致；`verified_at`/`valid_until` 仅作审计元数据（RFC3339，Z 结尾，不参与可用性判定）；`evidence_ref` 填可审计证据引用。
 3. `<api_key_secret_ref>` 指向的环境变量（示例为 `SERVER_LLM_API_KEY`）：填真实网关调用凭据，不提交。
 
-配置校验发生在 Server 启动阶段（`config.LoadLLM`）：只配一个 JSON、JSON 非法、字段越界、能力与 Provider 不匹配、凭据缺失或证据过期，均导致启动失败，不会静默降级。
+配置校验发生在 Server 启动阶段（`config.LoadLLM`）：只配一个 JSON、JSON 非法、字段越界、能力与 Provider 不匹配、凭据缺失，均导致启动失败，不会静默降级。能力证据不做时间有效期校验。
 
 ## 4. 真实验收
 
