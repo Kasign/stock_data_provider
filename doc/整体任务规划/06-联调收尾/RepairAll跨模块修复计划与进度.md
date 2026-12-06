@@ -28,7 +28,8 @@
   `protocol_fixed_scale` 两种类型，Manifest 按实际来源聚合且与 Payload 互相覆盖。模板 preflight 的
   `quantStageTemplateIdentity` 改为完整 `ProviderCodes`。新增 Data 跨来源、Quant 单/混合来源、capabilities 跟随
   inventory 用例，四组变异先红后绿。`report.research` 仍 fail-closed；交易状态 PIT 无常规采集、`asOfDate` 兜底取
-  UTC 当天两项遗留仍未修（见 `DATA-009` 条目"遗留"）。
+  UTC 当天两项遗留仍未修（见 `DATA-009` 条目"遗留"）。CI（`98f6a0dc6`）：Required checks、Go test suite、
+  Integration CI、Quant module validation、Live provider probe 全部 success。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 
