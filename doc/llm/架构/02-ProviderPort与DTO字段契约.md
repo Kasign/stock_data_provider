@@ -26,7 +26,6 @@
 | allowed_models | string[] | 是 | 服务端 Provider 允许使用的模型白名单，调用方不可扩大 |
 | api_key_secret_ref | opaque string | 是 | Secret 引用，不存明文 Key |
 | request_timeout_ms | integer milliseconds | 是 | 正数总时限，配置序列化固定毫秒单位，并受调用方 deadline 约束 |
-| capability_ttl_ms | integer milliseconds | 是 | 正数能力证据有效期上限（契约字段保留，不再参与可用性判定） |
 | max_request_bytes | integer | 是 | LLM 自身更小的请求上限 |
 | max_response_bytes | integer | 是 | 非流式响应上限；首批 LLM 上限不超过 8 MiB，且不得超过 Platform 上限 |
 | stream_enabled | bool | 是 | 当前部署本地上游 E2E 通过后才可设为 true |

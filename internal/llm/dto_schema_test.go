@@ -36,7 +36,7 @@ func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 	provider := ProviderConfig{
 		ProviderID: "provider-test", Protocol: ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example/v1", DefaultModel: "qwen-local",
-		APIKeySecretRef: "secret://llm/provider-test", RequestTimeoutMS: 30000, CapabilityTTLMS: 24 * 60 * 60 * 1000,
+		APIKeySecretRef: "secret://llm/provider-test", RequestTimeoutMS: 30000,
 		AllowedModels: []string{"qwen-local"}, MaxRequestBytes: 1 << 20,
 		MaxResponseBytes: MaxPayloadBytes, StreamEnabled: true,
 	}

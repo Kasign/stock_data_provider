@@ -15,7 +15,7 @@ func testProviderConfig() ProviderConfig {
 	return ProviderConfig{
 		ProviderID: "local-gateway", Protocol: ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example.com:8443/v1", DefaultModel: "qwen-local",
-		APIKeySecretRef: "secret://llm/gateway", RequestTimeoutMS: 30000, CapabilityTTLMS: 24 * 60 * 60 * 1000, AllowedModels: []string{"qwen-local"},
+		APIKeySecretRef: "secret://llm/gateway", RequestTimeoutMS: 30000, AllowedModels: []string{"qwen-local"},
 		MaxRequestBytes: 1 << 20, MaxResponseBytes: 2 << 20,
 	}
 }
@@ -163,11 +163,11 @@ func TestCapabilityUnknownByDefaultAndRequiresVersionedEvidence(t *testing.T) {
 	}
 }
 
-func TestCapabilityEvidenceRequiresMethodAndProviderTTL(t *testing.T) {
+func TestCapabilityEvidenceRequiresMethod(t *testing.T) {
 	config := testProviderConfig()
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	verifiedAt := now.Add(-time.Minute)
-	validUntil := verifiedAt.Add(time.Duration(config.CapabilityTTLMS) * time.Millisecond)
+	validUntil := verifiedAt.Add(time.Hour)
 	state := CapabilityState{
 		ProviderID: config.ProviderID, ModelID: config.DefaultModel,
 		Protocol: config.Protocol, GatewayVersion: "gateway-v1",
@@ -177,13 +177,7 @@ func TestCapabilityEvidenceRequiresMethodAndProviderTTL(t *testing.T) {
 		Values:               map[Capability]CapabilityStatus{CapabilityResponsesJSON: CapabilitySupported},
 	}
 	if err := config.ValidateCapabilityStateAt(state, now); err != nil {
-		t.Fatalf("evidence within configured TTL rejected: %v", err)
-	}
-	tooLong := state
-	tooLongValidUntil := validUntil.Add(time.Nanosecond)
-	tooLong.ValidUntil = &tooLongValidUntil
-	if err := config.ValidateCapabilityStateAt(tooLong, now); err != nil {
-		t.Fatalf("evidence validity beyond provider capability_ttl_ms must not be rejected once time expiry is removed: %v", err)
+		t.Fatalf("evidence with valid structure rejected: %v", err)
 	}
 	missingMethod := state
 	missingMethod.VerificationMethod = ""
@@ -192,10 +186,6 @@ func TestCapabilityEvidenceRequiresMethodAndProviderTTL(t *testing.T) {
 	}
 	if err := config.ValidateCapabilityStateAt(missingMethod, now); err == nil {
 		t.Fatal("provider validation must reject missing verification method")
-	}
-	config.CapabilityTTLMS = 0
-	if err := config.Validate(); err == nil {
-		t.Fatal("provider capability TTL must be explicitly positive")
 	}
 }
 

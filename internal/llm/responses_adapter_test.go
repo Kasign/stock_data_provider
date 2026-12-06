@@ -61,17 +61,6 @@ func adapterTestConfig() (ProviderConfig, config.Secret, CapabilityState, Clock)
 	return provider, secret, capabilities, clock
 }
 
-func TestResponsesAdapterAcceptsCapabilityEvidenceBeyondProviderTTL(t *testing.T) {
-	provider, secret, capabilities, clock := adapterTestConfig()
-	validUntil := capabilities.VerifiedAt.Add(time.Duration(provider.CapabilityTTLMS)*time.Millisecond + time.Nanosecond)
-	capabilities.ValidUntil = &validUntil
-	if _, err := NewResponsesAdapter(provider, secret, doerFunc(func(*http.Request) (*http.Response, error) {
-		return nil, errors.New("must not be called")
-	}), capabilities, clock); err != nil {
-		t.Fatalf("adapter must accept capability evidence exceeding configured Provider TTL once time expiry is removed: %v", err)
-	}
-}
-
 func TestResponsesAdapterDoesNotBlockOnCapabilityExpiry(t *testing.T) {
 	provider, secret, capabilities, _ := adapterTestConfig()
 	base := time.Now().UTC().Add(time.Second)

@@ -48,7 +48,6 @@ func llmProbeTestConfig(t *testing.T) serverconfig.LLM {
 			ProviderID: "gateway-local", Protocol: llm.ProtocolOpenAIResponses,
 			BaseURL: "https://llm.internal.example/v1", DefaultModel: "model-local",
 			APIKeySecretRef: "SERVER_LLM_API_KEY", RequestTimeoutMS: 30000,
-			CapabilityTTLMS: int64(24 * time.Hour / time.Millisecond),
 			AllowedModels:   []string{"model-local"},
 			MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
 		},

@@ -76,7 +76,6 @@ type ProviderConfig struct {
 	DefaultModel     string   `json:"default_model"`
 	APIKeySecretRef  string   `json:"api_key_secret_ref"`
 	RequestTimeoutMS int64    `json:"request_timeout_ms"`
-	CapabilityTTLMS  int64    `json:"capability_ttl_ms"`
 	AllowedModels    []string `json:"allowed_models"`
 	MaxRequestBytes  int64    `json:"max_request_bytes"`
 	MaxResponseBytes int64    `json:"max_response_bytes"`
@@ -100,9 +99,6 @@ func (c ProviderConfig) Validate() error {
 	}
 	if c.RequestTimeoutMS <= 0 {
 		return errors.New("request_timeout_ms must be positive")
-	}
-	if c.CapabilityTTLMS <= 0 || c.CapabilityTTLMS > int64(^uint64(0)>>1)/int64(time.Millisecond) {
-		return errors.New("capability_ttl_ms must be positive and representable")
 	}
 	if len(c.AllowedModels) == 0 {
 		return errors.New("allowed_models must not be empty")
