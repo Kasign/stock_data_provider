@@ -12,7 +12,7 @@ const (
 const productionSMA20ParametersSchema = "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:kasign:quant:sma:1.0.0\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"window\"],\"properties\":{\"window\":{\"type\":\"integer\",\"const\":20}}}"
 
 // NewProductionRegistry 返回当前可执行的 Quant 指标 Registry。
-// SMA20 使用 Eastmoney 原始 Close Token 做精确 Decimal 运算；不舍入，结果精度上限由输入 Token 长度推导。
+// SMA20 使用 Data 下发的来源 Close Token 做精确 Decimal 运算；不舍入，结果精度上限由输入 Token 长度推导。
 func NewProductionRegistry() (*Registry, error) {
 	registry := New()
 	entry := Entry{

@@ -73,7 +73,7 @@ type DailyBarsCloseSeriesBar struct {
 }
 
 // DailyBarsCloseSeriesSource 是 Manifest 中的来源条目。
-// SourceVersion 只表示 Provider 数据版本；当前 Eastmoney 不提供逐条数据版本，因此保持 nil。
+// SourceVersion 只表示 Provider 数据版本；当前各 Provider 均不提供逐条数据版本，因此保持 nil。
 type DailyBarsCloseSeriesSource struct {
 	SourceRef                string  `json:"source_ref"`
 	SourceVersion            *string `json:"source_version"`
