@@ -62,7 +62,7 @@ func validTrendStageRequest() TrendRequest {
 		Symbol: "600000.SH", StartDate: "2026-06-01", EndDate: "2026-11-23",
 		Limit:                61,
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
-		AllowedProviderCodes: []string{QuantProviderCode},
+		AllowedProviderCodes: []string{"eastmoney"},
 	}
 }
 
@@ -207,7 +207,7 @@ func TestTrendAdapterRejectsInvalidRequestsBeforeCreatingSnapshot(t *testing.T) 
 	}{
 		{"limit below trend minimum", func(r *TrendRequest) { r.Limit = 60 }},
 		{"unsorted provider codes", func(r *TrendRequest) { r.AllowedProviderCodes = []string{"eastmoney", "baostock"} }},
-		{"missing provider code", func(r *TrendRequest) { r.AllowedProviderCodes = []string{"baostock"} }},
+		{"empty provider set", func(r *TrendRequest) { r.AllowedProviderCodes = nil }},
 		{"non UTC system as of", func(r *TrendRequest) { r.SystemAsOf = r.SystemAsOf.In(time.FixedZone("CST", 8*3600)) }},
 		{"malformed symbol", func(r *TrendRequest) { r.Symbol = "600000" }},
 		{"inverted date range", func(r *TrendRequest) { r.StartDate, r.EndDate = r.EndDate, r.StartDate }},

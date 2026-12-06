@@ -205,3 +205,61 @@ func validCreateSMARequest() CreateSMARequest {
 		AllowedProviderCodes: []string{"eastmoney"},
 	}
 }
+
+// TestCreateSMAServiceAcceptsAnyAnnouncedProvider 约束来源不再固定为单一 Provider：
+// 只要快照声明的来源在调用方 allowlist 内且接口版本可追溯，就必须能算出结果。
+func TestCreateSMAServiceAcceptsAnyAnnouncedProvider(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	snapshot.Sources = []CloseSeriesSource{{SourceRef: "pytdx", ProviderInterfaceVersion: "pytdx-injoyai-v0.0.86"}}
+	reader := &createSMASnapshotReader{snapshot: snapshot}
+	repository := &createSMARecordingRepository{inner: result.NewMemoryRepository()}
+	service := newTestCreateSMAService(t, reader, repository, now)
+	request := validCreateSMARequest()
+	request.AllowedProviderCodes = []string{"pytdx"}
+
+	if _, err := service.Execute(context.Background(), request); err != nil {
+		t.Fatalf("Execute() error = %v, want an announced provider accepted", err)
+	}
+}
+
+// TestCreateSMAServiceAcceptsMixedProviderSnapshot 约束混合来源快照：
+// 一个序列由多个 Provider 组成时，Manifest 逐条声明来源，Quant 逐条对照 allowlist。
+func TestCreateSMAServiceAcceptsMixedProviderSnapshot(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	snapshot.Sources = []CloseSeriesSource{
+		{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"},
+		{SourceRef: "pytdx", ProviderInterfaceVersion: "pytdx-injoyai-v0.0.86"},
+	}
+	reader := &createSMASnapshotReader{snapshot: snapshot}
+	repository := &createSMARecordingRepository{inner: result.NewMemoryRepository()}
+	service := newTestCreateSMAService(t, reader, repository, now)
+	request := validCreateSMARequest()
+	request.AllowedProviderCodes = []string{"eastmoney", "pytdx"}
+
+	if _, err := service.Execute(context.Background(), request); err != nil {
+		t.Fatalf("Execute() error = %v, want a mixed-provider snapshot accepted", err)
+	}
+}
+
+// TestCreateSMAServiceRejectsSnapshotSourceOutsideAllowlist 保留反向约束：
+// 放开来源不等于放弃来源约束，allowlist 之外的来源仍必须拒绝。
+func TestCreateSMAServiceRejectsSnapshotSourceOutsideAllowlist(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	snapshot.Sources = []CloseSeriesSource{
+		{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"},
+		{SourceRef: "pytdx", ProviderInterfaceVersion: "pytdx-injoyai-v0.0.86"},
+	}
+	reader := &createSMASnapshotReader{snapshot: snapshot}
+	repository := &createSMARecordingRepository{inner: result.NewMemoryRepository()}
+	service := newTestCreateSMAService(t, reader, repository, now)
+	request := validCreateSMARequest()
+	request.AllowedProviderCodes = []string{"eastmoney"}
+
+	_, err := service.Execute(context.Background(), request)
+	if !errors.Is(err, ErrInvalidSMASnapshot) {
+		t.Fatalf("Execute() error = %v, want ErrInvalidSMASnapshot", err)
+	}
+}

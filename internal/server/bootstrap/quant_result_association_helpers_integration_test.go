@@ -44,7 +44,7 @@ func quantStageAssociationSpecs() []quantStageAssociationSpec {
 		LimitPoolSnapshotCreator: ports, LimitPoolFactsReader: ports,
 		RiskDecisionIDs: ports, DB: &sql.DB{},
 		Now:                    func() time.Time { return time.Unix(1, 0).UTC() },
-		DailyBarsProviderCodes: []string{quantbootstrap.QuantProviderCode},
+		DailyBarsProviderCodes: []string{"eastmoney"},
 	})
 	if err != nil {
 		panic(err)

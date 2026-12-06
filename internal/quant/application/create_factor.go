@@ -118,7 +118,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
 		len(request.Parameters) == 0 || len(request.Parameters) > factorMaxParamsBytes ||
-		!json.Valid(request.Parameters) || !containsSortedUnique(request.AllowedProviderCodes, "eastmoney") {
+		!json.Valid(request.Parameters) || !canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return FactorExecutionResult{}, ErrInvalidCreateFactorRequest
 	}
 	compute, ok := decimalFactorComputationFor(request.FactorCode)
@@ -154,7 +154,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		return FactorExecutionResult{}, fmt.Errorf("read authorized Data Snapshot: %w", err)
 	}
 	trustedNow := service.now()
-	policy, err := closeSeriesValidationPolicyFromEntry(entry, factorPurposeCode, "eastmoney", "eastmoney-stock-api-v1")
+	policy, err := closeSeriesValidationPolicyFromEntry(entry, factorPurposeCode)
 	if err != nil {
 		return FactorExecutionResult{}, ErrInvalidFactorSnapshot
 	}

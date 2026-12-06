@@ -38,7 +38,7 @@ func validQuantTrendStagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
-		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
+		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
 	}
 }
 
@@ -122,7 +122,7 @@ func TestQuantTrendStageExecutorPersistsOutputContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	if adapter.calls != 1 || adapter.request.Symbol != "600036.SH" || adapter.request.Limit != 61 ||
-		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{quantstage.QuantProviderCode}) {
+		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{"eastmoney", "pytdx"}) {
 		t.Fatalf("Trend adapter did not receive the frozen Stage inputs: %+v", adapter)
 	}
 	if result.AttemptStatus != stageport.AttemptSucceeded ||
@@ -179,7 +179,8 @@ func TestQuantTrendStageExecutorMapsUnknownDirectionToDegraded(t *testing.T) {
 
 func TestQuantTrendStageExecutorRejectsWrongProviderPolicyAndParameters(t *testing.T) {
 	policy := validQuantTrendStagePolicy()
-	policy.AllowedProviderCodes = []string{"baostock"}
+	// 空集合才是真正的非法策略；具体 Provider 已不再被 Quant 固定。
+	policy.AllowedProviderCodes = nil
 	adapter := &quantTrendStageAdapterStub{}
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{

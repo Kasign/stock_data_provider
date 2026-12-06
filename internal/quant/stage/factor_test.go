@@ -76,7 +76,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           QuantPurposeCode,
 		Sources: []application.CloseSeriesSource{{
-			SourceRef: QuantProviderCode, ProviderInterfaceVersion: "eastmoney-stock-api-v1",
+			SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1",
 		}},
 		Symbol:             "600000.SH",
 		StartDate:          bars[0].TradeDate,
@@ -134,7 +134,7 @@ func validFactorStageRequest(code string) FactorRequest {
 		StartDate: "2026-10-01", EndDate: "2026-11-23",
 		Limit:                1000,
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
-		AllowedProviderCodes: []string{QuantProviderCode},
+		AllowedProviderCodes: []string{"eastmoney"},
 	}
 }
 
@@ -236,7 +236,7 @@ func TestFactorAdapterRejectsInvalidRequestsBeforeCreatingSnapshot(t *testing.T)
 		{"unknown factor code", func(r *FactorRequest) { r.FactorCode = "volatility_20d" }},
 		{"limit below factor minimum", func(r *FactorRequest) { r.FactorCode = registry.ProductionMomentum20Code; r.Limit = 20 }},
 		{"unsorted provider codes", func(r *FactorRequest) { r.AllowedProviderCodes = []string{"eastmoney", "baostock"} }},
-		{"missing provider code", func(r *FactorRequest) { r.AllowedProviderCodes = []string{"baostock"} }},
+		{"empty provider set", func(r *FactorRequest) { r.AllowedProviderCodes = nil }},
 		{"non UTC system as of", func(r *FactorRequest) {
 			r.SystemAsOf = r.SystemAsOf.In(time.FixedZone("CST", 8*3600))
 		}},

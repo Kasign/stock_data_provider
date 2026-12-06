@@ -32,7 +32,7 @@ func validQuantSMA20StagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
-		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
+		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
 	}
 }
 
@@ -64,7 +64,7 @@ func TestQuantSMA20StageExecutorUsesImmutableProviderPolicyAndPersistsOutputCont
 		t.Fatal(err)
 	}
 	if adapter.calls != 1 || adapter.request.Symbol != "600036.SH" ||
-		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{"eastmoney"}) {
+		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{"eastmoney", "pytdx"}) {
 		t.Fatalf("Quant adapter did not receive the frozen Stage inputs: %+v", adapter)
 	}
 	if result.AttemptStatus != stageport.AttemptSucceeded ||
@@ -81,7 +81,8 @@ func TestQuantSMA20StageExecutorUsesImmutableProviderPolicyAndPersistsOutputCont
 
 func TestQuantSMA20StageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
 	policy := validQuantSMA20StagePolicy()
-	policy.AllowedProviderCodes = []string{"baostock"}
+	// 空集合才是真正的非法策略；具体 Provider 已不再被 Quant 固定。
+	policy.AllowedProviderCodes = nil
 	adapter := &quantSMA20StageAdapterStub{}
 	result, err := (quantSMA20StageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{

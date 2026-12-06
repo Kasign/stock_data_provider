@@ -18,12 +18,11 @@ var (
 )
 
 // closeSeriesValidationPolicy 是调用方用例对同一份 Snapshot 的差异化期望。
-// purpose/source 由 Server 装配按 Data 授权与 Provider inventory 固定注入，不接受请求自报。
+// purpose 与覆盖率口径由用例装配固定注入；来源不在这里固定，改由请求 allowlist
+// 与 Snapshot 自己声明的来源逐条比对。
 type closeSeriesValidationPolicy struct {
-	purposeCode        string
-	sourceRef          string
-	providerAPIVersion string
-	minimumCoverage    float64
+	purposeCode     string
+	minimumCoverage float64
 }
 
 // validateAuthorizedCloseSeriesSnapshot 校验 Data 已授权 Snapshot 的身份、Provider 绑定、
@@ -43,7 +42,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.0.0" ||
 		snapshot.PayloadKind != "daily_bars_close_series" || strings.TrimSpace(snapshot.CallerRef) == "" ||
 		snapshot.PurposeCode != policy.purposeCode ||
-		!validCloseSeriesProviderSources(snapshot.Sources, allowedProviderCodes, policy.sourceRef, policy.providerAPIVersion) ||
+		!validCloseSeriesProviderSources(snapshot.Sources, allowedProviderCodes) ||
 		strings.TrimSpace(snapshot.Symbol) == "" ||
 		!validCloseSeriesISODate(snapshot.StartDate) || !validCloseSeriesISODate(snapshot.EndDate) ||
 		snapshot.StartDate > snapshot.EndDate ||
@@ -96,8 +95,8 @@ func validateAuthorizedCloseSeriesSnapshot(
 }
 
 // closeSeriesValidationPolicyFromEntry 从活动 Registry Entry 读取覆盖率门禁与输入要求，
-// 避免 Facade 自行硬编码质量策略；purpose/source 仍由用例装配固定注入。
-func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode, sourceRef, providerAPIVersion string) (closeSeriesValidationPolicy, error) {
+// 避免 Facade 自行硬编码质量策略；purpose 仍由用例装配固定注入。
+func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode string) (closeSeriesValidationPolicy, error) {
 	if len(entry.InputRequirements) != 1 {
 		return closeSeriesValidationPolicy{}, ErrInvalidCloseSeriesSnapshot
 	}
@@ -111,10 +110,8 @@ func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode, sou
 		return closeSeriesValidationPolicy{}, ErrInvalidCloseSeriesSnapshot
 	}
 	return closeSeriesValidationPolicy{
-		purposeCode:        purposeCode,
-		sourceRef:          sourceRef,
-		providerAPIVersion: providerAPIVersion,
-		minimumCoverage:    entry.QualityPolicy.MinimumCoverage,
+		purposeCode:     purposeCode,
+		minimumCoverage: entry.QualityPolicy.MinimumCoverage,
 	}, nil
 }
 
@@ -134,11 +131,39 @@ func validCloseSeriesISODate(value string) bool {
 	return err == nil && parsed.Format("2006-01-02") == value
 }
 
-func validCloseSeriesProviderSources(sources []CloseSeriesSource, allowedProviderCodes []string, sourceRef, providerAPIVersion string) bool {
-	if len(sources) != 1 || !containsSortedUnique(allowedProviderCodes, sourceRef) {
+// validCloseSeriesProviderSources 要求 Snapshot 声明的每个来源都在请求 allowlist 内，
+// 并带可追溯的 Provider 接口版本；来源数量不设上限，混合来源序列同样合法。
+func validCloseSeriesProviderSources(sources []CloseSeriesSource, allowedProviderCodes []string) bool {
+	if len(sources) == 0 || len(allowedProviderCodes) == 0 {
 		return false
 	}
-	source := sources[0]
-	return source.SourceRef == sourceRef && source.SourceVersion == nil &&
-		source.ProviderInterfaceVersion == providerAPIVersion
+	seen := make(map[string]struct{}, len(sources))
+	for _, source := range sources {
+		if _, duplicate := seen[source.SourceRef]; duplicate {
+			return false
+		}
+		seen[source.SourceRef] = struct{}{}
+		if strings.TrimSpace(source.SourceRef) == "" ||
+			strings.TrimSpace(source.ProviderInterfaceVersion) == "" ||
+			source.SourceVersion != nil ||
+			!containsSortedUnique(allowedProviderCodes, source.SourceRef) {
+			return false
+		}
+	}
+	return true
+}
+
+// canonicalProviderCodeSet 要求 allowlist 非空、无空白且严格升序。
+// 具体包含哪些 Provider 由 Data inventory 与 ResourcePolicy 决定，Facade 不固定来源。
+func canonicalProviderCodeSet(values []string) bool {
+	if len(values) == 0 {
+		return false
+	}
+	for index, value := range values {
+		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) ||
+			(index > 0 && values[index-1] >= value) {
+			return false
+		}
+	}
+	return true
 }

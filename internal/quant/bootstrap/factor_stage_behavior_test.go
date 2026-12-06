@@ -71,7 +71,7 @@ func validQuantFactorStagePolicy() stageport.ResourcePolicySnapshot {
 	return stageport.ResourcePolicySnapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
-		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
+		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
 	}
 }
 
@@ -79,7 +79,7 @@ func validQuantFactorResearchflowPolicy() resourcepolicy.Snapshot {
 	return resourcepolicy.Snapshot{
 		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
 		PolicyFingerprint:    strings.Repeat("a", 64),
-		AllowedProviderCodes: []string{quantstage.SMA20ProviderCode},
+		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
 	}
 }
 
@@ -102,7 +102,7 @@ func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *te
 	}
 	if adapter.calls != 1 || adapter.request.FactorCode != "ma20_distance" ||
 		adapter.request.Symbol != "600036.SH" || adapter.request.Limit != 20 ||
-		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{quantstage.QuantProviderCode}) {
+		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{"eastmoney", "pytdx"}) {
 		t.Fatalf("Factor adapter did not receive the frozen Stage inputs: %+v", adapter)
 	}
 	if result.AttemptStatus != stageport.AttemptSucceeded ||
@@ -159,9 +159,10 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
 	policy := stageport.ResourcePolicySnapshot{
-		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
-		PolicyFingerprint:    strings.Repeat("c", 64),
-		AllowedProviderCodes: []string{"baostock"},
+		PolicyRef:         stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint: strings.Repeat("c", 64),
+		// 空集合才是真正的非法策略；具体 Provider 已不再被 Quant 固定。
+		AllowedProviderCodes: nil,
 	}
 	adapter := &quantFactorStageAdapterStub{}
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(

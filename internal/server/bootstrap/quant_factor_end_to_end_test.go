@@ -298,7 +298,7 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 		request: quantstage.FactorRequest{
 			FactorCode: quantregistry.ProductionMADistanceCode, Symbol: quantFactorEndToEndSymbol,
 			StartDate: dates[0], EndDate: dates[bars-1], Limit: bars,
-			SystemAsOf: cutoff, AllowedProviderCodes: []string{quantstage.QuantProviderCode},
+			SystemAsOf: cutoff, AllowedProviderCodes: []string{"eastmoney"},
 		},
 	}
 }

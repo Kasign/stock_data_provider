@@ -32,8 +32,6 @@ const (
 	trendPurposeCode     = factorPurposeCode
 	trendSchemaVersion   = result.EnvelopeSchemaVersion
 	trendPayloadVersion  = "1.0.0"
-	trendSnapshotSource  = "eastmoney"
-	trendProviderAPI     = "eastmoney-stock-api-v1"
 	trendMaxParamsBytes  = factorMaxParamsBytes
 	trendInputResultType = "trend"
 )
@@ -100,7 +98,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
 		len(request.Parameters) == 0 || len(request.Parameters) > trendMaxParamsBytes ||
-		!json.Valid(request.Parameters) || !containsSortedUnique(request.AllowedProviderCodes, trendSnapshotSource) {
+		!json.Valid(request.Parameters) || !canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return TrendExecutionResult{}, ErrInvalidCreateTrendRequest
 	}
 	if err := ctx.Err(); err != nil {
@@ -133,7 +131,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		return TrendExecutionResult{}, fmt.Errorf("read authorized Data Snapshot: %w", err)
 	}
 	trustedNow := service.now()
-	policy, err := closeSeriesValidationPolicyFromEntry(longEntry, trendPurposeCode, trendSnapshotSource, trendProviderAPI)
+	policy, err := closeSeriesValidationPolicyFromEntry(longEntry, trendPurposeCode)
 	if err != nil {
 		return TrendExecutionResult{}, ErrInvalidTrendSnapshot
 	}

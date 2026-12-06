@@ -22,13 +22,10 @@ const (
 	SMA20QualitySchema = "1.0.0"
 	SMA20Window        = 20
 
-	// QuantPurposeCode 与 QuantProviderCode 是 Quant 消费 Data Close Series 的
-	// 通用审计用途码与 Provider 码，SMA 与 Factor Stage 共用同一份取值；
-	// SMA20 专用常量保留为别名，避免既有调用方与契约断言漂移。
-	QuantPurposeCode  = quantcontract.QuantPurposeCode
-	QuantProviderCode = quantcontract.QuantProviderCode
-	SMA20PurposeCode  = quantcontract.SMA20PurposeCode
-	SMA20ProviderCode = quantcontract.SMA20ProviderCode
+	// QuantPurposeCode 与 SMA20PurposeCode 是 Quant 消费 Data Close Series 的审计用途码；
+	// 这里不再声明 Provider 码：可消费来源由 Data inventory 决定，Stage 只校验 allowlist 规范。
+	QuantPurposeCode = quantcontract.QuantPurposeCode
+	SMA20PurposeCode = quantcontract.SMA20PurposeCode
 )
 
 var (
@@ -97,7 +94,7 @@ func (adapter *SMA20Adapter) Execute(ctx context.Context, request SMA20Request) 
 		!validISODate(request.StartDate) || !validISODate(request.EndDate) || request.StartDate > request.EndDate ||
 		request.Limit < SMA20Window || request.Limit > 1000 ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
-		!sortedUniqueContains(request.AllowedProviderCodes, SMA20ProviderCode) {
+		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return SMA20Output{}, SMA20QualitySummary{}, ErrInvalidSMA20StageRequest
 	}
 	if err := ctx.Err(); err != nil {
@@ -240,19 +237,17 @@ func validCanonicalUTC(value string) bool {
 		parsed.UTC().Format(time.RFC3339Nano) == value
 }
 
-func sortedUniqueContains(values []string, expected string) bool {
+// canonicalProviderCodeSet 要求 allowlist 非空、无空白且严格升序。
+// 具体包含哪些 Provider 由 Data inventory 与 ResourcePolicy 决定，Stage 不固定来源。
+func canonicalProviderCodeSet(values []string) bool {
 	if len(values) == 0 {
 		return false
 	}
-	found := false
 	for index, value := range values {
 		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) ||
 			(index > 0 && values[index-1] >= value) {
 			return false
 		}
-		if value == expected {
-			found = true
-		}
 	}
-	return found
+	return true
 }

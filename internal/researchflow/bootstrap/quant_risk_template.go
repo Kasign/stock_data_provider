@@ -37,7 +37,7 @@ func buildQuantRiskWorkflowTemplate(
 	}
 	// 交易事实来自 Data PIT，不消费 Provider；这里仍解析同一份资源策略，
 	// 只是为了让模板的 ResourcePolicyRef 可解析，执行期不再校验 Provider 清单。
-	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{identity.ProviderCode}); err != nil {
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
 	parameters := json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-11-25"}`)

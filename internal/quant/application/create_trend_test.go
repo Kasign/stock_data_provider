@@ -143,7 +143,8 @@ func TestCreateTrendServiceRejectsInvalidRequests(t *testing.T) {
 		{"missing snapshot ref", func(r *CreateTrendRequest) { r.SnapshotRef = " " }},
 		{"missing authorization ref", func(r *CreateTrendRequest) { r.AuthorizationRef = "" }},
 		{"non UTC system as of", func(r *CreateTrendRequest) { r.SystemAsOf = r.SystemAsOf.In(time.FixedZone("CST", 8*3600)) }},
-		{"missing provider code", func(r *CreateTrendRequest) { r.AllowedProviderCodes = []string{"baostock"} }},
+		{"empty provider set", func(r *CreateTrendRequest) { r.AllowedProviderCodes = nil }},
+		{"unsorted provider set", func(r *CreateTrendRequest) { r.AllowedProviderCodes = []string{"pytdx", "eastmoney"} }},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

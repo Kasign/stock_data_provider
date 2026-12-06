@@ -63,7 +63,7 @@ func (adapter *FactorAdapter) Execute(
 		request.StartDate > request.EndDate ||
 		request.Limit < minimumBars || request.Limit > 1000 ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
-		!sortedUniqueContains(request.AllowedProviderCodes, QuantProviderCode) {
+		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return FactorOutput{}, FactorQualitySummary{}, ErrInvalidFactorStageRequest
 	}
 	if err := ctx.Err(); err != nil {

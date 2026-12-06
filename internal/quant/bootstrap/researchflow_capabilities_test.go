@@ -60,7 +60,7 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
 		resultRepository:            quantCapabilityRepository{},
 		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		DailyBarsProviderCodes:      []string{QuantProviderCode},
+		DailyBarsProviderCodes:      []string{"eastmoney", "pytdx"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,8 +86,9 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 	}
 	if len(declaration.OutputRegistries) != 4 || len(declaration.ResourceInventories) != 1 ||
 		declaration.ResourceInventories[0].PolicyRef != QuantDailyBarsProvidersRef ||
-		len(declaration.ResourceInventories[0].Values) != 1 ||
-		declaration.ResourceInventories[0].Values[0] != QuantProviderCode {
+		len(declaration.ResourceInventories[0].Values) != 2 ||
+		declaration.ResourceInventories[0].Values[0] != "eastmoney" ||
+		declaration.ResourceInventories[0].Values[1] != "pytdx" {
 		t.Fatalf("Quant output/resource declarations are incomplete: %+v", declaration)
 	}
 
@@ -97,20 +98,53 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 	fresh := capabilities.Declaration()
 	if fresh.Stages[0].ServiceIdentity.RequiredScopes[0] != QuantDataReadScope ||
 		fresh.OutputRegistries[0].Entries[0].StageCode == "mutated" ||
-		fresh.ResourceInventories[0].Values[0] != QuantProviderCode {
+		fresh.ResourceInventories[0].Values[0] != "eastmoney" {
 		t.Fatalf("mutating a returned declaration changed Quant capability state: %+v", fresh)
 	}
 }
 
 func TestNewResearchflowCapabilitiesRejectsInvalidProviderAndMissingPorts(t *testing.T) {
 	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
-		DailyBarsProviderCodes: []string{QuantProviderCode, QuantProviderCode},
+		DailyBarsProviderCodes: []string{"eastmoney", "eastmoney"},
 	}); err == nil {
 		t.Fatal("duplicate supported Quant provider code was accepted")
 	}
 	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
-		DailyBarsProviderCodes: []string{QuantProviderCode},
+		DailyBarsProviderCodes: []string{"eastmoney"},
 	}); err == nil {
 		t.Fatal("missing Stage ports and repository were accepted")
+	}
+}
+
+// TestNewResearchflowCapabilitiesFollowsTheDataInventory 约束 Quant 不再固定来源：
+// Data inventory 只声明非默认 Provider 时，Quant 仍然必须声明能力并原样暴露该清单。
+func TestNewResearchflowCapabilitiesFollowsTheDataInventory(t *testing.T) {
+	dailyBars := quantCapabilityDailyBarsPorts{}
+	riskPorts := quantCapabilityRiskPorts{}
+	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		DailyBarsSnapshotCreator:    dailyBars,
+		CloseSeriesSnapshotReader:   dailyBars,
+		TradingFactsSnapshotCreator: riskPorts,
+		TradingFactsReader:          riskPorts,
+		OrderBookSnapshotCreator:    riskPorts,
+		OrderBookFactsReader:        riskPorts,
+		LimitPoolSnapshotCreator:    riskPorts,
+		LimitPoolFactsReader:        riskPorts,
+		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
+		resultRepository:            quantCapabilityRepository{},
+		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		DailyBarsProviderCodes:      []string{"pytdx"},
+	})
+	if err != nil {
+		t.Fatalf("NewResearchflowCapabilities() error = %v, want a non-default inventory declared", err)
+	}
+	if capabilities == nil {
+		t.Fatal("Quant declared no Researchflow capabilities for a supported non-default provider")
+	}
+	declaration := capabilities.Declaration()
+	if len(declaration.ResourceInventories) != 1 ||
+		len(declaration.ResourceInventories[0].Values) != 1 ||
+		declaration.ResourceInventories[0].Values[0] != "pytdx" {
+		t.Fatalf("Quant provider inventory = %+v, want the Data inventory verbatim", declaration.ResourceInventories)
 	}
 }

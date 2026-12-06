@@ -120,8 +120,8 @@ var _ quantcontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAda
 var _ quantcontract.CloseSeriesSnapshotReader = (*quantDataSnapshotAdapter)(nil)
 
 // dailyBarsProviderCodes returns the complete Data-owned DailyBars provider inventory.
-// Quant Bootstrap decides which of these providers it supports; Server does not
-// duplicate Quant's provider allowlist.
+// Quant Bootstrap exposes this inventory verbatim as its ResourcePolicy values; there is
+// no Quant-side allowlist to merge or filter, so any provider enabled in Data is consumable.
 func dailyBarsProviderCodes(dataModule *marketdatabootstrap.Module) []string {
 	if dataModule == nil {
 		return nil
@@ -129,22 +129,4 @@ func dailyBarsProviderCodes(dataModule *marketdatabootstrap.Module) []string {
 	providers := append([]string(nil), dataModule.ProviderSummary().DailyBars...)
 	sort.Strings(providers)
 	return providers
-}
-
-// mergeQuantProviderCodes 合并多个 Quant Stage 的 Provider 清单，
-// 保持去重与升序，满足 ResourcePolicy 对固定 inventory 的不可变约束。
-func mergeQuantProviderCodes(lists ...[]string) []string {
-	seen := make(map[string]struct{})
-	merged := make([]string, 0, len(lists))
-	for _, list := range lists {
-		for _, code := range list {
-			if _, exists := seen[code]; exists {
-				continue
-			}
-			seen[code] = struct{}{}
-			merged = append(merged, code)
-		}
-	}
-	sort.Strings(merged)
-	return merged
 }

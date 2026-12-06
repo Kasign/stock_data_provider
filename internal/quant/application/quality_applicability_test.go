@@ -137,7 +137,7 @@ func closeSeriesTestPolicy(t *testing.T) closeSeriesValidationPolicy {
 	if err != nil {
 		t.Fatalf("lookup momentum_60d entry: %v", err)
 	}
-	policy, err := closeSeriesValidationPolicyFromEntry(entry, factorPurposeCode, "eastmoney", "eastmoney-stock-api-v1")
+	policy, err := closeSeriesValidationPolicyFromEntry(entry, factorPurposeCode)
 	if err != nil {
 		t.Fatalf("build validation policy: %v", err)
 	}

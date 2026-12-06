@@ -65,7 +65,7 @@ func validQuantFactorStagePolicy(t *testing.T) resourcepolicy.Snapshot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{quantstage.QuantProviderCode})
+	policy, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, []string{"eastmoney"})
 	if err != nil {
 		t.Fatal(err)
 	}

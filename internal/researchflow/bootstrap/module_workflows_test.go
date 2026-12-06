@@ -438,7 +438,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := quantStageTemplateIdentity{RegistryVersion: registry.Version(), ProviderCode: quantbootstrap.QuantProviderCode}
+	identity := quantStageTemplateIdentity{RegistryVersion: registry.Version(), ProviderCodes: []string{"eastmoney"}}
 	switch stageCode {
 	case quantstagecontract.SMA20StageCode:
 		identity.StageCode = quantbootstrap.QuantSMA20StageCode
@@ -446,7 +446,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 		identity.SchemaVersion = quantbootstrap.SMA20SchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.SMA20PayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.SMA20QualitySchemaRef
-		identity.ProviderCode = quantbootstrap.SMA20ProviderCode
+		identity.ProviderCodes = []string{"eastmoney"}
 	case quantstagecontract.FactorStageCode:
 		identity.StageCode = quantbootstrap.QuantFactorStageCode
 		identity.OutputType = quantbootstrap.FactorOutputType

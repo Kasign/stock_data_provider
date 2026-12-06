@@ -197,7 +197,8 @@ func TestCreateFactorServiceRejectsInvalidRequests(t *testing.T) {
 		{"bad parameters", func(request *CreateFactorRequest) { request.Parameters = json.RawMessage(`{"window":20}`) }, ErrInvalidCreateFactorRequest},
 		{"null parameters", func(request *CreateFactorRequest) { request.Parameters = json.RawMessage(`null`) }, ErrInvalidCreateFactorRequest},
 		{"trailing parameters", func(request *CreateFactorRequest) { request.Parameters = json.RawMessage(`{} {}`) }, ErrInvalidCreateFactorRequest},
-		{"unapproved provider", func(request *CreateFactorRequest) { request.AllowedProviderCodes = []string{"other"} }, ErrInvalidCreateFactorRequest},
+		{"empty provider set", func(request *CreateFactorRequest) { request.AllowedProviderCodes = nil }, ErrInvalidCreateFactorRequest},
+		{"unsorted provider set", func(request *CreateFactorRequest) { request.AllowedProviderCodes = []string{"pytdx", "eastmoney"} }, ErrInvalidCreateFactorRequest},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -415,7 +416,7 @@ func TestCreateFactorServiceDoesNotPersistOnInvalidInput(t *testing.T) {
 	repository := &createFactorRecordingRepository{inner: result.NewMemoryRepository()}
 	service := newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
 	request := validCreateFactorRequest(registry.ProductionMADistanceCode)
-	request.AllowedProviderCodes = []string{"unapproved"}
+	request.AllowedProviderCodes = nil
 	if _, err := service.Execute(context.Background(), request); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorRequest", err)
 	}

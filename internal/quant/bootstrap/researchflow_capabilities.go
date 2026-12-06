@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -44,21 +45,26 @@ type ResearchflowCapabilities struct {
 	repository  resultRepository
 }
 
-// NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when the
-// supported Quant DailyBars provider is present. With no supported provider,
+// NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
+// announces at least one DailyBars provider. Quant does not keep its own provider
+// allowlist: the Data inventory is exposed verbatim, so a provider enabled in Data
+// is consumable without a Quant-side code change. With no announced provider,
 // Quant declares no Researchflow capabilities and no partial Risk-only setup.
 func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*ResearchflowCapabilities, error) {
 	providerCodes := make([]string, 0, len(dependencies.DailyBarsProviderCodes))
+	seenProviders := make(map[string]struct{}, len(dependencies.DailyBarsProviderCodes))
 	for _, code := range dependencies.DailyBarsProviderCodes {
-		if code == QuantProviderCode {
-			providerCodes = append(providerCodes, code)
+		if strings.TrimSpace(code) == "" || code != strings.TrimSpace(code) {
+			return nil, fmt.Errorf("Quant DailyBars provider inventory contains an invalid Provider Code %q", code)
 		}
+		if _, duplicate := seenProviders[code]; duplicate {
+			return nil, fmt.Errorf("Quant DailyBars provider inventory contains duplicate Provider Code %q", code)
+		}
+		seenProviders[code] = struct{}{}
+		providerCodes = append(providerCodes, code)
 	}
 	if len(providerCodes) == 0 {
 		return nil, nil
-	}
-	if len(providerCodes) != 1 {
-		return nil, fmt.Errorf("Quant DailyBars provider inventory contains duplicate supported Provider Code %q", QuantProviderCode)
 	}
 	if dependencies.DailyBarsSnapshotCreator == nil || dependencies.CloseSeriesSnapshotReader == nil ||
 		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||

@@ -27,8 +27,6 @@ const (
 	smaUnit                = "CNY/share"
 	smaWindow              = 20
 	smaMaximumDigits       = 128
-	smaSourceRef           = "eastmoney"
-	smaProviderAPIVersion  = "eastmoney-stock-api-v1"
 )
 
 var (
@@ -134,7 +132,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		ctx == nil || strings.TrimSpace(request.SnapshotRef) == "" ||
 		strings.TrimSpace(request.AuthorizationRef) == "" || request.SystemAsOf.IsZero() ||
 		request.SystemAsOf.Location() != time.UTC || len(request.Parameters) == 0 || !json.Valid(request.Parameters) ||
-		!containsSortedUnique(request.AllowedProviderCodes, smaSourceRef) {
+		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return SMAExecutionResult{}, ErrInvalidCreateSMARequest
 	}
 	if err := ctx.Err(); err != nil {
@@ -265,7 +263,7 @@ func validateExactSMRegistryEntry(entry registry.Entry) error {
 // validateExactSMASnapshot 复用 Close Series 通用门禁，并保留 SMA 用例的错误类型语义。
 // Snapshot 身份、PIT/质量/覆盖率证据与 SMA/Factor 共用同一实现，避免两处漂移。
 func validateExactSMASnapshot(snapshot CloseSeriesSnapshot, request CreateSMARequest, entry registry.Entry, trustedNow time.Time) (time.Time, error) {
-	policy, err := closeSeriesValidationPolicyFromEntry(entry, smaPurposeCode, smaSourceRef, smaProviderAPIVersion)
+	policy, err := closeSeriesValidationPolicyFromEntry(entry, smaPurposeCode)
 	if err != nil {
 		return time.Time{}, ErrInvalidSMASnapshot
 	}

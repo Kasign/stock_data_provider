@@ -216,7 +216,7 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 			return fmt.Errorf("daily-bars close series payload bar %d trade_date is invalid or unsorted", index)
 		}
 		previousDate = bar.TradeDate
-		if bar.SourceRef != dailyBarsCloseSeriesSourceEastmoney || !validDailyBarsCloseSeriesNonBlank(bar.NormalizationVersion) {
+		if !validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.NormalizationVersion) {
 			return fmt.Errorf("daily-bars close series payload bar %d source or normalization version is invalid", index)
 		}
 		if bar.QualityStatus != QualityValid ||
@@ -237,7 +237,7 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 			ProtocolScale:        bar.CloseEvidence.ProtocolScale,
 			UnitConversionFactor: bar.CloseEvidence.UnitConversionFactor,
 		}
-		if _, err := validateEastmoneyCloseEvidence(bar.Close, &evidence); err != nil {
+		if _, err := validateCloseSeriesCloseEvidence(bar.SourceRef, bar.Close, &evidence); err != nil {
 			return fmt.Errorf("daily-bars close series payload bar %d: %w", index, err)
 		}
 	}
@@ -288,14 +288,30 @@ func canonicalDailyBarsCloseSeriesSources(values []DailyBarsCloseSeriesSource) (
 	return sources, nil
 }
 
+// validateDailyBarsCloseSeriesSourceBinding 要求 Payload 与 Manifest 的来源互相覆盖：
+// 每条 bar 的来源必须在 Manifest 声明，Manifest 声明的每条来源也必须被至少一条 bar 使用。
+// 这样既不允许未声明来源，也不允许写入没有被数据引用的来源条目。
 func validateDailyBarsCloseSeriesSourceBinding(payload DailyBarsCloseSeriesPayload, sources []DailyBarsCloseSeriesSource) error {
-	if len(sources) != 1 || sources[0].SourceRef != dailyBarsCloseSeriesSourceEastmoney ||
-		sources[0].ProviderInterfaceVersion != dailyBarsCloseSeriesEastmoneyAPIVersion || sources[0].SourceVersion != nil {
-		return errors.New("first daily-bars close series snapshot requires the verified Eastmoney interface and explicit missing Provider data version")
+	declared := make(map[string]struct{}, len(sources))
+	for index, source := range sources {
+		if source.ProviderInterfaceVersion == "" {
+			return fmt.Errorf("daily-bars close series manifest source %d has no provider interface version", index)
+		}
+		if source.SourceVersion != nil {
+			return errors.New("daily-bars close series manifest sources must not claim a Provider data version")
+		}
+		declared[source.SourceRef] = struct{}{}
 	}
+	used := make(map[string]struct{}, len(declared))
 	for index, bar := range payload.Bars {
-		if bar.SourceRef != sources[0].SourceRef {
+		if _, ok := declared[bar.SourceRef]; !ok {
 			return fmt.Errorf("daily-bars close series payload bar %d source_ref is not bound by Manifest", index)
+		}
+		used[bar.SourceRef] = struct{}{}
+	}
+	for _, source := range sources {
+		if _, ok := used[source.SourceRef]; !ok {
+			return fmt.Errorf("daily-bars close series manifest declares unused source %q", source.SourceRef)
 		}
 	}
 	return nil

@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 		t.Fatalf("Close evidence JSON keys do not match the contract: %s", encoded)
 	}
 	if len(got.Sources) != 1 || got.Sources[0].SourceVersion != nil ||
-		got.Sources[0].ProviderInterfaceVersion != dailyBarsCloseSeriesEastmoneyAPIVersion {
+		got.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" {
 		t.Fatalf("provider data version was fabricated or interface version was lost: %+v", got.Sources)
 	}
 	if !got.SystemAsOf.Equal(cutoff) {
@@ -112,7 +113,10 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
 		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
-		{name: "source version is not mapped", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "eastmoney-stock-api-v2" }},
+		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
+		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
+		{name: "source name is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},
+		{name: "source is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "eastmoney " }},
 		{name: "source token differs from exact close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) {
 			s.Bars[0].ExactValues.CloseEvidence.SourceToken = "43.50"
 		}},
@@ -146,7 +150,7 @@ func closeSeriesTestBar(tradeDate, closeValue, sourceToken string, fractionDigit
 	return DailyBar{
 		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d",
 		AdjustmentBasis: AdjustmentNone,
-		Source:          dailyBarsCloseSeriesSourceEastmoney, SourceVersion: dailyBarsCloseSeriesEastmoneyAPIVersion,
+		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: QualityValid,
@@ -181,5 +185,129 @@ func TestBuildDailyBarsCloseSeriesInputRejectsMalformedDecimalEvidence(t *testin
 	_, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
 	if err == nil || !strings.Contains(err.Error(), "source fraction digits") {
 		t.Fatalf("error = %v, want malformed source decimal rejection", err)
+	}
+}
+
+// closeSeriesProviderBar 构造指定来源的日线，用于验证快照不再把来源固定成单一 Provider。
+func closeSeriesProviderBar(
+	tradeDate, closeValue, source, sourceVersion string,
+	evidence *DailyBarDecimalEvidence,
+	cutoff, observed time.Time,
+) DailyBar {
+	return DailyBar{
+		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d",
+		AdjustmentBasis: AdjustmentNone,
+		Source:          source, SourceVersion: sourceVersion,
+		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
+		SystemObservedAt: &observed, NormalizationVersion: "4",
+		QualityStatus: QualityValid,
+		ExactValues:   &DailyBarExactValues{Close: closeValue, CloseEvidence: evidence},
+	}
+}
+
+func closeSeriesProtocolFixedScaleEvidence(rawToken int64, scale int) *DailyBarDecimalEvidence {
+	return &DailyBarDecimalEvidence{
+		EvidenceKind:  "protocol_fixed_scale",
+		SourceToken:   strconv.FormatInt(rawToken, 10),
+		ProtocolScale: &scale,
+	}
+}
+
+func TestBuildDailyBarsCloseSeriesInputAcceptsEveryAnnouncedProvider(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	observed := cutoff.Add(-time.Minute)
+	fraction := 4
+	query := DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
+		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
+	}
+	snapshot := DailyBarsV2Snapshot{
+		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
+		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
+		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+		CoverageEvidence: DailyBarCoverageEvidence{
+			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 2, MinimumRequiredBars: 2,
+			CoverageBasis: "exchange_calendar", CoverageSufficient: true,
+		},
+		Bars: []DailyBar{
+			closeSeriesProviderBar("2026-11-17", "43.49", "eastmoney", "eastmoney-stock-api-v1",
+				&DailyBarDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "43.4900", SourceFractionDigits: &fraction},
+				cutoff, observed),
+			closeSeriesProviderBar("2026-11-18", "43.12", "pytdx", "pytdx-injoyai-v0.0.86",
+				closeSeriesProtocolFixedScaleEvidence(43120, 3), cutoff, observed),
+		},
+	}
+
+	got, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v, want both announced providers accepted", err)
+	}
+	if len(got.Sources) != 2 ||
+		got.Sources[0].SourceRef != "eastmoney" || got.Sources[1].SourceRef != "pytdx" {
+		t.Fatalf("Sources = %+v, want one entry per used provider", got.Sources)
+	}
+	if got.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" ||
+		got.Sources[1].ProviderInterfaceVersion != "pytdx-injoyai-v0.0.86" {
+		t.Fatalf("provider interface versions were lost: %+v", got.Sources)
+	}
+	if got.Payload.Bars[1].SourceRef != "pytdx" || got.Payload.Bars[1].Close != "43.12" {
+		t.Fatalf("second bar did not keep its own source and exact Close: %+v", got.Payload.Bars[1])
+	}
+	if got.Payload.Bars[1].CloseEvidence.ProtocolScale == nil || *got.Payload.Bars[1].CloseEvidence.ProtocolScale != 3 {
+		t.Fatalf("protocol fixed scale evidence was not preserved: %+v", got.Payload.Bars[1].CloseEvidence)
+	}
+}
+
+func TestBuildDailyBarsCloseSeriesInputRejectsProviderOutsideAllowlist(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	observed := cutoff.Add(-time.Minute)
+	query := DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-17",
+		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	snapshot := DailyBarsV2Snapshot{
+		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
+		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
+		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),
+		CoverageEvidence: DailyBarCoverageEvidence{
+			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 1, MinimumRequiredBars: 1,
+			CoverageBasis: "exchange_calendar", CoverageSufficient: true,
+		},
+		Bars: []DailyBar{
+			closeSeriesProviderBar("2026-11-17", "43.12", "pytdx", "pytdx-injoyai-v0.0.86",
+				closeSeriesProtocolFixedScaleEvidence(43120, 3), cutoff, observed),
+		},
+	}
+
+	if _, err := BuildDailyBarsCloseSeriesInput(query, snapshot); err == nil {
+		t.Fatal("BuildDailyBarsCloseSeriesInput() error = nil, want rejection for a provider outside the allowlist")
+	}
+}
+
+func TestBuildDailyBarsCloseSeriesInputRejectsProviderWithoutInterfaceVersion(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	observed := cutoff.Add(-time.Minute)
+	query := DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-17",
+		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+	}
+	snapshot := DailyBarsV2Snapshot{
+		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
+		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
+		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),
+		CoverageEvidence: DailyBarCoverageEvidence{
+			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 1, MinimumRequiredBars: 1,
+			CoverageBasis: "exchange_calendar", CoverageSufficient: true,
+		},
+		Bars: []DailyBar{
+			closeSeriesProviderBar("2026-11-17", "43.12", "pytdx", "",
+				closeSeriesProtocolFixedScaleEvidence(43120, 3), cutoff, observed),
+		},
+	}
+
+	if _, err := BuildDailyBarsCloseSeriesInput(query, snapshot); err == nil {
+		t.Fatal("BuildDailyBarsCloseSeriesInput() error = nil, want rejection for a source without an interface version")
 	}
 }

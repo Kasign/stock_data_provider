@@ -159,7 +159,6 @@ func BuildModuleWorkflowSet(
 		if !ok || len(providerCodes) == 0 {
 			return nil, errors.New("Quant Stages are declared without a configured DailyBars Provider inventory")
 		}
-		providerCode := providerCodes[0]
 		quantEntries := make(map[string]stageport.OutputEntry, 4)
 		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 4)
 		for _, descriptor := range quantDeclaration.OutputRegistries {
@@ -184,7 +183,7 @@ func BuildModuleWorkflowSet(
 				RegistryVersion: registry.Version(), StageCode: entry.StageCode,
 				OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-				ProviderCode: providerCode,
+				ProviderCodes: append([]string(nil), providerCodes...),
 			}
 			value, buildErr := build(registry, identity)
 			if buildErr != nil {

@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -13,8 +14,6 @@ import (
 const (
 	DailyBarsCloseSeriesPayloadSchemaVersion = "1.0.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
-	dailyBarsCloseSeriesSourceEastmoney      = "eastmoney"
-	dailyBarsCloseSeriesEastmoneyAPIVersion  = "eastmoney-stock-api-v1"
 )
 
 var (
@@ -89,7 +88,9 @@ type DailyBarsCloseSeriesInput struct {
 }
 
 // BuildDailyBarsCloseSeriesInput 将 Data V2 Reader 的同次读取结果转换为 DATA-CTR-007 首批 Payload。
-// 该首批实现刻意只接受 Eastmoney 未复权日线，避免把不同 Provider 的 SourceVersion 误标为同一种接口版本。
+// 来源不固定到某个 Provider：每个 bar 只要带来源与可验证的精确 Close 证据即可入样；
+// 调用方给了 allowlist 时还要求 bar 来源在其内。同一序列允许混合来源，Manifest 按实际
+// 使用的来源逐条记录，避免把不同 Provider 的接口版本混标成同一种。
 func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Snapshot) (DailyBarsCloseSeriesInput, error) {
 	if strings.TrimSpace(query.Symbol) == "" || query.Symbol != strings.TrimSpace(query.Symbol) {
 		return DailyBarsCloseSeriesInput{}, errors.New("daily-bars close snapshot symbol is required and must be canonical")
@@ -192,8 +193,19 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 		if bar.Symbol != snapshot.Symbol || bar.Period != "1d" || bar.AdjustmentBasis != AdjustmentNone {
 			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d identity or adjustment basis mismatch", index)
 		}
-		if bar.Source != dailyBarsCloseSeriesSourceEastmoney || bar.SourceVersion != dailyBarsCloseSeriesEastmoneyAPIVersion {
-			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot source %q/version %q is not an explicitly supported source interface", bar.Source, bar.SourceVersion)
+		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) {
+			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d has no canonical source", index)
+		}
+		if strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) {
+			return DailyBarsCloseSeriesInput{}, fmt.Errorf(
+				"daily-bars close snapshot bar %d source %q has no provider interface version", index, bar.Source,
+			)
+		}
+		if len(query.AllowedProviderCodes) > 0 && !containsCloseSeriesProvider(query.AllowedProviderCodes, bar.Source) {
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d source %q is outside the requested provider allowlist", index, bar.Source),
+			)
 		}
 		if bar.QualityStatus != QualityValid {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
@@ -225,7 +237,7 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d has no exact Close value/evidence", index),
 			)
 		}
-		evidence, err := validateEastmoneyCloseEvidence(bar.ExactValues.Close, bar.ExactValues.CloseEvidence)
+		evidence, err := validateCloseSeriesCloseEvidence(bar.Source, bar.ExactValues.Close, bar.ExactValues.CloseEvidence)
 		if err != nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,
@@ -250,53 +262,103 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			QualityReasons:       qualityReasons,
 		})
 	}
-	source := DailyBarsCloseSeriesSource{
-		SourceRef:                dailyBarsCloseSeriesSourceEastmoney,
-		SourceVersion:            nil,
-		ProviderInterfaceVersion: dailyBarsCloseSeriesEastmoneyAPIVersion,
+	// Manifest 按 bar 的实际来源逐条记录；同一 source_ref 必须只有一个接口版本，
+	// 否则说明两个不同协议的数据被混进同一序列，无法用单一来源条目表达。
+	sources := make([]DailyBarsCloseSeriesSource, 0, len(snapshot.Bars))
+	interfaceVersionBySource := make(map[string]string, len(snapshot.Bars))
+	for _, bar := range snapshot.Bars {
+		version, recorded := interfaceVersionBySource[bar.Source]
+		if !recorded {
+			interfaceVersionBySource[bar.Source] = bar.SourceVersion
+			sources = append(sources, DailyBarsCloseSeriesSource{
+				SourceRef:                bar.Source,
+				SourceVersion:            nil,
+				ProviderInterfaceVersion: bar.SourceVersion,
+			})
+			continue
+		}
+		if version != bar.SourceVersion {
+			return DailyBarsCloseSeriesInput{}, fmt.Errorf(
+				"daily-bars close snapshot source %q appears with interface versions %q and %q",
+				bar.Source, version, bar.SourceVersion,
+			)
+		}
 	}
+	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
 	return DailyBarsCloseSeriesInput{
 		Payload:    payload,
-		Sources:    []DailyBarsCloseSeriesSource{source},
+		Sources:    sources,
 		SystemAsOf: cutoff,
 	}, nil
 }
 
-func validateEastmoneyCloseEvidence(closeValue string, evidence *DailyBarDecimalEvidence) (DailyBarsCloseSeriesDecimalEvidence, error) {
-	if !dailyBarsCloseSeriesDecimalRE.MatchString(closeValue) || !dailyBarsCloseSeriesSourceTokenRE.MatchString(evidence.SourceToken) {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close and observed source token must be decimal strings")
-	}
-	if evidence.EvidenceKind != "observed_token" || evidence.SourceFractionDigits == nil || *evidence.SourceFractionDigits < 0 {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("Eastmoney Close requires observed-token precision evidence")
-	}
-	fractionDigits := 0
-	if dot := strings.IndexByte(evidence.SourceToken, '.'); dot >= 0 {
-		fractionDigits = len(evidence.SourceToken) - dot - 1
-	}
-	if fractionDigits != *evidence.SourceFractionDigits {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("Close source fraction digits do not match the observed token")
+// validateCloseSeriesCloseEvidence 校验 Close 的精确证据，并按证据类型重建来源 token。
+// 它不绑定具体 Provider：observed_token 用于直接给出十进制 token 的接口，
+// protocol_fixed_scale 用于只给整数与固定小数的协议；两者都要求能从 token 精确还原 Close。
+func validateCloseSeriesCloseEvidence(source, closeValue string, evidence *DailyBarDecimalEvidence) (DailyBarsCloseSeriesDecimalEvidence, error) {
+	if evidence == nil || !dailyBarsCloseSeriesDecimalRE.MatchString(closeValue) ||
+		!dailyBarsCloseSeriesSourceTokenRE.MatchString(evidence.SourceToken) {
+		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close and source token must be decimal strings")
 	}
 	closeRat, ok := new(big.Rat).SetString(closeValue)
 	if !ok || closeRat.Sign() <= 0 {
 		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close must be a positive decimal")
 	}
-	sourceRat, ok := new(big.Rat).SetString(evidence.SourceToken)
-	if !ok || sourceRat.Cmp(closeRat) != 0 {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close does not equal its original source token")
-	}
-	if evidence.ProtocolScale != nil {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("observed-token Close must not also claim protocol fixed scale")
-	}
 	if strings.TrimSpace(evidence.UnitConversionFactor) != "" && evidence.UnitConversionFactor != "1" {
-		return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("Eastmoney price Close must not apply a unit conversion factor")
+		return DailyBarsCloseSeriesDecimalEvidence{}, fmt.Errorf("source %q applies an unsupported unit conversion factor", source)
 	}
-	return DailyBarsCloseSeriesDecimalEvidence{
+	result := DailyBarsCloseSeriesDecimalEvidence{
 		EvidenceKind:         evidence.EvidenceKind,
 		SourceToken:          evidence.SourceToken,
-		SourceFractionDigits: cloneDailyBarsCloseSeriesInt(evidence.SourceFractionDigits),
-		ProtocolScale:        nil,
 		UnitConversionFactor: evidence.UnitConversionFactor,
-	}, nil
+	}
+	switch evidence.EvidenceKind {
+	case "observed_token":
+		if evidence.SourceFractionDigits == nil || *evidence.SourceFractionDigits < 0 || evidence.ProtocolScale != nil {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("observed-token Close requires token precision evidence and no protocol scale")
+		}
+		fractionDigits := 0
+		if dot := strings.IndexByte(evidence.SourceToken, '.'); dot >= 0 {
+			fractionDigits = len(evidence.SourceToken) - dot - 1
+		}
+		if fractionDigits != *evidence.SourceFractionDigits {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("Close source fraction digits do not match the observed token")
+		}
+		tokenRat, ok := new(big.Rat).SetString(evidence.SourceToken)
+		if !ok || tokenRat.Cmp(closeRat) != 0 {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close does not equal its original source token")
+		}
+		digits := *evidence.SourceFractionDigits
+		result.SourceFractionDigits = &digits
+		return result, nil
+	case "protocol_fixed_scale":
+		if evidence.ProtocolScale == nil || *evidence.ProtocolScale < 0 || evidence.SourceFractionDigits != nil {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("protocol fixed scale Close requires a scale and no observed token precision")
+		}
+		raw, err := strconv.ParseInt(evidence.SourceToken, 10, 64)
+		if err != nil {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("protocol fixed scale Close requires an integer source token")
+		}
+		scale := *evidence.ProtocolScale
+		scaled := new(big.Rat).SetFrac(big.NewInt(raw), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil))
+		if scaled.Cmp(closeRat) != 0 {
+			return DailyBarsCloseSeriesDecimalEvidence{}, errors.New("exact Close does not equal its protocol fixed scale token")
+		}
+		result.ProtocolScale = &scale
+		return result, nil
+	default:
+		return DailyBarsCloseSeriesDecimalEvidence{}, fmt.Errorf("Close evidence kind %q is not supported", evidence.EvidenceKind)
+	}
+}
+
+// containsCloseSeriesProvider 判断来源是否在调用方给定的 allowlist 内。
+func containsCloseSeriesProvider(values []string, expected string) bool {
+	for _, value := range values {
+		if value == expected {
+			return true
+		}
+	}
+	return false
 }
 
 func validCloseSeriesDate(value string) bool {

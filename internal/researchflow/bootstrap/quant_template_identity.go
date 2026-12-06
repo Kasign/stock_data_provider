@@ -10,5 +10,5 @@ type quantStageTemplateIdentity struct {
 	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
-	ProviderCode            string
+	ProviderCodes           []string
 }
