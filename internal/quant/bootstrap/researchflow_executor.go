@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
@@ -45,14 +46,24 @@ func quantStageFailed(
 	}
 }
 
+// stageBlockDiagnostic 是 Stage 因输入不适用而 blocked 时落库的结构化诊断。
+// 它把"请求了什么"（请求参数，含日期区间）与"为什么失败"（reason code + 输入
+// 质量事实）合并为一份 JSON，供前端诊断直接还原上下文，而不是只剩一个 code。
+type stageBlockDiagnostic struct {
+	ReasonCode     string                              `json:"reason_code"`
+	SystemAsOf     string                              `json:"system_as_of"`
+	Parameters     json.RawMessage                     `json:"parameters,omitempty"`
+	InputQuality   *quantapplication.InputQualityFacts `json:"input_quality,omitempty"`
+}
+
 // quantStageBlocked 表示输入不满足计算前提（PIT 缺口、质量不足、覆盖不足）：
 // Stage 没有产出结果，但这不是执行故障。Run 是否因此失败由模板的 on_blocked
 // 决定；量化链路选择 partial，让其余能独立判定的 Stage 保留自己的结果。
 //
-// 除 reason code 外，它把 InputNotApplicableError 携带的 Details（输入质量事实快照：
-// 日期区间、system_as_of、日历实际状态、bar 数等）序列化进 DiagnosticRefs 落库，
-// 使诊断 JSON 能还原具体上下文，而不是只有一个干巴巴的 code。序列化失败不影响
-// Stage 结果（诊断信息属 best-effort，缺失仅意味着诊断降级）。
+// 除 reason code 外，它把"请求参数（含日期区间）+ system_as_of + 输入质量事实"
+// 序列化为一份 stageBlockDiagnostic 落进 DiagnosticRefs，使诊断 JSON 能看到
+// 每个 Stage 请求了哪天数据、系统按哪天算、日历/覆盖率实际是什么状态。序列化
+// 失败不影响 Stage 结果（诊断属 best-effort，缺失仅意味着诊断降级）。
 func quantStageBlocked(
 	request stageport.StageExecutionRequest,
 	reasonCode string,
@@ -68,11 +79,15 @@ func quantStageBlocked(
 		"system_as_of", request.SystemAsOf,
 		"error", cause,
 	)
+	diagnostic := stageBlockDiagnostic{
+		ReasonCode:   reasonCode,
+		SystemAsOf:   formatStageSystemAsOf(request.SystemAsOf),
+		Parameters:   request.Parameters,
+		InputQuality: inputApplicabilityDetails(cause),
+	}
 	diagnosticRefs := []string{}
-	if details := inputApplicabilityDetails(cause); details != nil {
-		if encoded, err := json.Marshal(details); err == nil {
-			diagnosticRefs = append(diagnosticRefs, string(encoded))
-		}
+	if encoded, err := json.Marshal(diagnostic); err == nil {
+		diagnosticRefs = append(diagnosticRefs, string(encoded))
 	}
 	return stageport.StageExecutionResult{
 		AttemptStatus:  stageport.AttemptFailed,
@@ -80,6 +95,14 @@ func quantStageBlocked(
 		ReasonCodes:    []string{reasonCode},
 		DiagnosticRefs: diagnosticRefs,
 	}
+}
+
+// formatStageSystemAsOf 把 system_as_of 规范化为 RFC3339 UTC 字符串，零值时留空。
+func formatStageSystemAsOf(value time.Time) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.UTC().Format(time.RFC3339Nano)
 }
 
 // inputApplicabilityDetails 从错误链中提取 InputNotApplicableError 的 Details。
