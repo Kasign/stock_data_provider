@@ -3714,10 +3714,11 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 	return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
 }
 
-// exemptHistoricalCalendarTimestampOnlyGap 在历史日历仅缺上游发布时间戳、且快照已有不可变
-// 内容引用时，把覆盖证据里的日历质量视为可信：交易日日期是稳定事实，发布时间缺口不应阻塞
-// 同一评估日历引用的 Close Series 准入。该缺口仍作为上下文 warning 显式保留，不伪造
-// Provider 时间戳，也不放宽日期覆盖校验；无引用或存在其他降级原因时维持 degraded。
+// exemptHistoricalCalendarTimestampOnlyGap 在日历仅缺上游发布时间戳、且快照已有不可变内容引用时，
+// 把覆盖证据里的日历质量视为可信：交易日日期是稳定事实（含今天——今天是否交易日早已排定，
+// 不是当天临时决定），发布时间缺口不应阻塞同一评估日历引用的 Close Series 准入。
+// 该缺口仍作为上下文 warning 显式保留，不伪造 Provider 时间戳，也不放宽日期覆盖校验；
+// 无引用或存在其他降级原因时维持 degraded。未来日历（end_date 严格大于今天）仍不豁免。
 func exemptHistoricalCalendarTimestampOnlyGap(evidence *DailyBarCoverageEvidence, calendar *model.TradingCalendarSnapshot) {
 	if evidence == nil || calendar == nil {
 		return
@@ -3728,7 +3729,7 @@ func exemptHistoricalCalendarTimestampOnlyGap(evidence *DailyBarCoverageEvidence
 	if strings.TrimSpace(calendar.CalendarRef) == "" {
 		return
 	}
-	if !historicalCalendarTimestampOnlyDegradation(calendar) {
+	if !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
 		return
 	}
 	evidence.CalendarQualityStatus = model.QualityValid

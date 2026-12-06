@@ -293,3 +293,36 @@ func TestAssessDailyBarTradingContextMarksBudgetExhaustionNotComparable(t *testi
 		t.Fatalf("budget exhaustion must remain explicit and not-comparable: %+v", result)
 	}
 }
+
+func TestExemptHistoricalCalendarTimestampOnlyGapAllowsToday(t *testing.T) {
+	today := time.Now().In(marketLocation()).Format("2006-01-02")
+	calendar := &model.TradingCalendarSnapshot{
+		StartDate: today, EndDate: today,
+		QualityStatus:  model.QualityDegraded,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
+		CalendarRef:    "tc_ref",
+	}
+	evidence := &DailyBarCoverageEvidence{CalendarQualityStatus: model.QualityDegraded}
+	exemptHistoricalCalendarTimestampOnlyGap(evidence, calendar)
+	if evidence.CalendarQualityStatus != model.QualityValid {
+		t.Fatalf("today's timestamp-only calendar gap must be exempted in Close Series gating, got %q", evidence.CalendarQualityStatus)
+	}
+	if !hasDailyBarContextReason(evidence.Warnings, "daily_bar_coverage_calendar_snapshot_time_unverified") {
+		t.Fatalf("exemption must retain the unverified-time warning, got %v", evidence.Warnings)
+	}
+}
+
+func TestExemptHistoricalCalendarTimestampOnlyGapRejectsFuture(t *testing.T) {
+	tomorrow := time.Now().In(marketLocation()).AddDate(0, 0, 1).Format("2006-01-02")
+	calendar := &model.TradingCalendarSnapshot{
+		StartDate: tomorrow, EndDate: tomorrow,
+		QualityStatus:  model.QualityDegraded,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
+		CalendarRef:    "tc_ref",
+	}
+	evidence := &DailyBarCoverageEvidence{CalendarQualityStatus: model.QualityDegraded}
+	exemptHistoricalCalendarTimestampOnlyGap(evidence, calendar)
+	if evidence.CalendarQualityStatus != model.QualityDegraded {
+		t.Fatalf("future calendar must not be exempted, got %q", evidence.CalendarQualityStatus)
+	}
+}

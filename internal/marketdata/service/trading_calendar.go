@@ -178,6 +178,10 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	if err != nil {
 		return nil, err
 	}
+	// Repository 按"区间包含"语义读回快照，落库窗口可能宽于请求区间。这里裁剪到请求
+	// 区间，保证下游拿到的是精确匹配请求的日历：身份校验、交易日计数、覆盖率分母都不
+	// 受落库窗口宽度影响。
+	snapshot = trimTradingCalendarSnapshotToRange(snapshot, startDate, endDate)
 	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, asOf); err != nil {
 		return nil, fmt.Errorf("historical trading-calendar snapshot is invalid: %w", err)
 	}
@@ -217,6 +221,41 @@ func sameTradingCalendarDays(left, right *model.TradingCalendarSnapshot) bool {
 		}
 	}
 	return true
+}
+
+// trimTradingCalendarSnapshotToRange 把按"区间包含"读回的宽日历裁剪到 [startDate, endDate]。
+// Items 按日期升序存储（落库时已校验），截取边界内的连续段并重算 StartDate/EndDate/
+// TotalDays/TradingDays，其余元数据（来源、质量、CalendarRef、SystemObservedAt）原样保留。
+// 若请求区间完全落在快照窗口之外则返回 nil，由下游校验报错。
+func trimTradingCalendarSnapshotToRange(snapshot *model.TradingCalendarSnapshot, startDate, endDate string) *model.TradingCalendarSnapshot {
+	if snapshot == nil {
+		return nil
+	}
+	trimmed := &model.TradingCalendarSnapshot{
+		Market:           snapshot.Market,
+		StartDate:        startDate,
+		EndDate:          endDate,
+		Source:           snapshot.Source,
+		SourceVersion:    snapshot.SourceVersion,
+		FetchedAt:        snapshot.FetchedAt,
+		QualityStatus:    snapshot.QualityStatus,
+		QualityReasons:   append([]string(nil), snapshot.QualityReasons...),
+		CalendarRef:      snapshot.CalendarRef,
+		SystemObservedAt: snapshot.SystemObservedAt,
+	}
+	tradingDays := 0
+	for _, item := range snapshot.Items {
+		if item.Date < startDate || item.Date > endDate {
+			continue
+		}
+		trimmed.Items = append(trimmed.Items, item)
+		if item.IsTradingDay {
+			tradingDays++
+		}
+	}
+	trimmed.TotalDays = len(trimmed.Items)
+	trimmed.TradingDays = tradingDays
+	return trimmed
 }
 
 func appendTradingCalendarReason(reasons []string, reason string) []string {

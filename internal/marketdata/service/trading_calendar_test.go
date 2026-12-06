@@ -386,3 +386,39 @@ func TestTradingCalendarRejectsMismatchedProviderSourceAndContinues(t *testing.T
 		t.Fatalf("expected both configured providers to be queried, calls=%d/%d", preferred.calls, fallback.calls)
 	}
 }
+
+func TestTrimTradingCalendarSnapshotToRange(t *testing.T) {
+	wide := &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: "2026-11-07", EndDate: "2026-12-06",
+		TotalDays: 30, TradingDays: 21,
+		Source: "baostock", SourceVersion: "baostock-query-trade-dates-v1",
+		FetchedAt:      time.Date(2026, 12, 6, 3, 51, 41, 0, time.UTC),
+		QualityStatus:  model.QualityDegraded,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
+		CalendarRef:    "tc_ref",
+		Items: []model.TradingCalendarDay{
+			{Date: "2026-11-07", IsTradingDay: false},
+			{Date: "2026-11-08", IsTradingDay: false},
+			{Date: "2026-11-09", IsTradingDay: true},
+			{Date: "2026-11-10", IsTradingDay: true},
+			{Date: "2026-11-11", IsTradingDay: true},
+		},
+	}
+	got := trimTradingCalendarSnapshotToRange(wide, "2026-11-09", "2026-11-10")
+	if got == nil {
+		t.Fatal("trimTradingCalendarSnapshotToRange returned nil")
+	}
+	if got.StartDate != "2026-11-09" || got.EndDate != "2026-11-10" {
+		t.Fatalf("trimmed range = %s..%s, want 2026-11-09..2026-11-10", got.StartDate, got.EndDate)
+	}
+	if got.TotalDays != 2 || got.TradingDays != 2 || len(got.Items) != 2 {
+		t.Fatalf("trimmed counts = total %d / trading %d / items %d, want 2/2/2", got.TotalDays, got.TradingDays, len(got.Items))
+	}
+	if got.Items[0].Date != "2026-11-09" || got.Items[1].Date != "2026-11-10" {
+		t.Fatalf("trimmed items dates = %v", got.Items)
+	}
+	if got.Market != "cn_a_share" || got.Source != "baostock" || got.CalendarRef != "tc_ref" ||
+		got.QualityStatus != model.QualityDegraded || len(got.QualityReasons) != 1 {
+		t.Fatalf("trimming must preserve metadata: %+v", got)
+	}
+}

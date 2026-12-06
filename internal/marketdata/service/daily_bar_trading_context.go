@@ -117,14 +117,42 @@ func historicalCalendarTimestampOnlyDegradation(calendar *model.TradingCalendarS
 	return historicalCalendarTimestampOnlyDegradationAt(calendar, platformtime.SystemClock{}.Now())
 }
 
+// historicalCalendarTimestampOnlyDegradationIncludingToday 与 historicalCalendarTimestampOnlyDegradation
+// 相同，但额外允许 end_date == 今天的日历也豁免。
+//
+// 场景差异："今天是不是交易日"是交易所早已排定的稳定事实，与"历史某天是不是交易日"
+// 一样可信，缺的只是 Provider 发布时间这个元数据。因此 Quant close-series 门禁（场景 B）
+// 在判断日历能否入样时，不应因为 end_date 恰好落在今天而拒绝；真正的边界只该拒绝
+// end_date 严格位于未来的日历（未来节假日安排仍可能调整）。
+// 该变体只用于 Close Series 准入，不用于日线上下文缺 bar 判定（后者仍用严格版本）。
+func historicalCalendarTimestampOnlyDegradationIncludingToday(calendar *model.TradingCalendarSnapshot) bool {
+	return historicalCalendarTimestampOnlyDegradationAtBoundary(calendar, platformtime.SystemClock{}.Now(), true)
+}
+
 func historicalCalendarTimestampOnlyDegradationAt(calendar *model.TradingCalendarSnapshot, now time.Time) bool {
+	return historicalCalendarTimestampOnlyDegradationAtBoundary(calendar, now, false)
+}
+
+// historicalCalendarTimestampOnlyDegradationAtBoundary 是两类豁免判定共享的核心。
+// allowToday=false 时 end_date >= today 不豁免（历史日历才豁免，场景 A）；
+// allowToday=true 时 end_date > today 不豁免（今天及历史都豁免，场景 B）。
+func historicalCalendarTimestampOnlyDegradationAtBoundary(calendar *model.TradingCalendarSnapshot, now time.Time, allowToday bool) bool {
 	if calendar == nil || calendar.QualityStatus != model.QualityDegraded || calendar.EndDate == "" {
 		return false
 	}
 	endDate, err := time.ParseInLocation("2006-01-02", calendar.EndDate, marketLocation())
 	today := now.In(marketLocation()).Format("2006-01-02")
-	if err != nil || endDate.Format("2006-01-02") >= today {
+	if err != nil {
 		return false
+	}
+	if allowToday {
+		if endDate.Format("2006-01-02") > today {
+			return false
+		}
+	} else {
+		if endDate.Format("2006-01-02") >= today {
+			return false
+		}
 	}
 	if len(calendar.QualityReasons) == 0 {
 		return false
