@@ -38,7 +38,8 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 
 - Quant Bootstrap 已新增统一 Researchflow 能力集合工厂，内部组装 SMA20、Factor、Trend、Risk 四类 Stage Adapter/Executor，并声明输出描述符、DailyBars Provider 资源清单及统一 `quant` / `data:read` 身份要求。
 - Root 仍负责创建 Data→Quant 的 Snapshot/Facts DTO 桥、提供共享 Result Repository、时钟和 Risk Decision ID Generator；Quant Bootstrap 不直接依赖 Data Bootstrap 或 Platform Principal 类型。
-- 无受支持 DailyBars Provider 时不返回 Quant 能力集合，维持原先四类 Stage 一起启用/一起不启用的行为。
+- 无 Data 声明的 DailyBars Provider 时不返回 Quant 能力集合，维持原先四类 Stage 一起启用/一起不启用的行为。
+- Quant 不维护自己的 Provider 支持清单（2026-12-06，DATA-010）：Data inventory 原样作为 ResourcePolicy 值暴露，任何在 Data 启用的 DailyBars Provider 都无需改 Quant 代码即可消费。
 - 当前 Server 尚未切换消费该能力集合；四类 Stage 生产装配和 Runtime 身份 allowlist 仍在 Server，不能视为模块自包含已完成。能力集合测试尚未运行。
 
 ### Server 消费能力集合（2026-12-01 第二轮）
@@ -77,7 +78,7 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 ### 2026-12-01 Stage 生产装配归属收敛
 
 - Server 生产路径不再逐个创建 Quant Stage composition/Executor wrapper；Quant Adapter/Executor 仍由 Quant Bootstrap 能力工厂内部组装。
-- Server 提供完整 Data DailyBars Provider inventory，由 Quant Bootstrap 自行筛选支持的 Provider，避免 Root 复制 Quant allowlist。
+- Server 提供完整 Data DailyBars Provider inventory，Quant Bootstrap 原样暴露为 ResourcePolicy 值（2026-12-06 起不再筛选"支持的 Provider"），避免 Root 与 Quant 各自维护一份 allowlist。
 - 原 Server Stage 文件现仅保留为测试辅助文件；Quant Stage 行为测试尚未整体迁入 Quant Bootstrap，仍需迁移并验证。
 - Data Snapshot/Facts Port 与 Root DTO bridge 保留，属于合法跨模块连接，不列为实现泄漏。
 

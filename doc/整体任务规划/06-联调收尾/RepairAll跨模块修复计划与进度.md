@@ -22,6 +22,13 @@
   `blocked`（Attempt 仍记 failed，原因码不变），`quant.research` 的 `on_blocked` 改为 partial，Run 可呈现 `partial` 并保留每步
   自身状态；`report.research` 保持 fail-closed。WebUI 按步骤展示各自状态与原因码，Run 级不再把多步原因拼成单片错误码。
   同期确认但未修：`DATA-010`（Quant PIT 只认 eastmoney，采集侧其他来源被 allowlist 过滤，日志"persisted"与"读不到"并存）。
+- 2026-12-06：完成 `DATA-010`（台账同名条目）。两端同时放开：Quant 删除 `QuantProviderCode` 及全部"必须含 eastmoney"
+  断言，capabilities 原样暴露 Data DailyBars inventory，Stage/Facade 只校验 allowlist 非空且 canonical；
+  Data `BuildDailyBarsCloseSeriesInput` 按 bar 实际来源与 query allowlist 校验，证据校验支持 `observed_token` 与
+  `protocol_fixed_scale` 两种类型，Manifest 按实际来源聚合且与 Payload 互相覆盖。模板 preflight 的
+  `quantStageTemplateIdentity` 改为完整 `ProviderCodes`。新增 Data 跨来源、Quant 单/混合来源、capabilities 跟随
+  inventory 用例，四组变异先红后绿。`report.research` 仍 fail-closed；交易状态 PIT 无常规采集、`asOfDate` 兜底取
+  UTC 当天两项遗留仍未修（见 `DATA-009` 条目"遗留"）。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 
