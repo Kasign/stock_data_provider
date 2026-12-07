@@ -279,3 +279,28 @@ type runFinalizerOutputKindsFake struct {
 func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, templateVersion string) (string, error) {
 	return f.kind, f.err
 }
+
+
+func TestRunFinalizerPersistsSummaryWhenCompleteReportIsUnavailable(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("unavailable report must not block Run finalization: %v", err)
+	}
+	if !got.Finalized || got.Run.ResultSummaryRef == nil || got.Run.ResultRef != nil {
+		t.Fatalf("Run should finalize with summary and without a report reference: %+v", got.Run)
+	}
+	if store.record.RunRef != "run-normal" || store.record.ResultRef != "" ||
+		store.record.ResultSchemaVersion != "" || len(store.record.ResultPayload) != 0 {
+		t.Fatalf("unavailable report must persist only the ResultSummary: %+v", store.record)
+	}
+}

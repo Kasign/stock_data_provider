@@ -13,6 +13,11 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/state"
 )
 
+// ErrRunResultNotAvailable means a complete-report template has no sufficient
+// authoritative inputs for a report. Finalization must still persist ResultSummary.
+var ErrRunResultNotAvailable = errors.New("complete report is not available")
+
+
 type RunFinalizationSnapshotStore interface {
 	LoadRunFinalizationSnapshot(context.Context, string) (DeadlineFinalizationSnapshot, error)
 	FinalizeRunResult(context.Context, RunFinalizationRecord) (bool, error)
@@ -148,6 +153,10 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf,
 				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
 			})
+			if errors.Is(err, ErrRunResultNotAvailable) {
+				// 报告缺少必要事实时只是不生成 RunResult；Run 的 ResultSummary 和终态仍须落库。
+				break
+			}
 			if err != nil {
 				return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
 			}

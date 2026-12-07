@@ -22,7 +22,7 @@ var (
 	// ErrReportNotAvailable means a complete report cannot be produced from the
 	// current authoritative inputs. It is the fail-closed signal; the Run still
 	// finalizes with its ResultSummary and must not expose a result_ref.
-	ErrReportNotAvailable = errors.New("complete report is not available")
+	ErrReportNotAvailable = application.ErrRunResultNotAvailable
 	ErrProjectorConfig    = errors.New("complete report projector configuration is invalid")
 )
 
@@ -269,8 +269,8 @@ func (p *Projector) produceResearchContext(
 	createdContext, err := p.deps.Context.CreateContext(ctx, researchapp.CreateContextCommand{
 		ResearchQuestion: contextQuestion, Scope: contextScope,
 		SubjectRefs: []string{runRef}, SystemAsOf: systemAsOf,
-		SectionRefs: []researchapp.ContextSectionRef{section},
-		QualitySummary: qualitySummary,
+		SectionRefs:      []researchapp.ContextSectionRef{section},
+		QualitySummary:   qualitySummary,
 		IncludedSections: includedSections, OmittedSections: omittedSections,
 		BuilderVersion: contextBuilderVer,
 	})
