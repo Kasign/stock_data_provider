@@ -145,20 +145,21 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 	}
 }
 
-// 能力依赖失败时，错误信息必须点名具体的环境变量；否则运维只能看到
-// "requires stock_basic" 却不知道该改哪一项，排障成本高。
-func TestNewNamesExactEnvVarWhenSecurityTradingStatusLacksDependencies(t *testing.T) {
+// 复合交易状态能力可以从其他已启用的 StockBasicProvider 获取上市日期，
+// 不要求上市日期、交易日历与交易状态必须由同一个 Provider 提供。
+func TestNewAllowsSecurityTradingStatusWithoutSameProviderDependencies(t *testing.T) {
 	cfg := testConfig()
 	cfg.ProviderPriority = []string{"eastmoney", "tushare"}
 	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true}
 	cfg.TushareToken = "test-token"
 
-	_, err := new(cfg, testDependencies())
-	if err == nil {
-		t.Fatal("new() must reject security_trading_status without stock_basic/trading_calendar")
+	module, err := new(cfg, testDependencies())
+	if err != nil {
+		t.Fatalf("security-trading-status must not require same-provider stock-basic/calendar flags: %v", err)
 	}
-	if !strings.Contains(err.Error(), "MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED") {
-		t.Fatalf("error must name MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED, got: %v", err)
+	defer module.Close(context.Background())
+	if module.Diagnostics() == nil || module.InProcessHandler() == nil {
+		t.Fatal("module diagnostics and HTTP handler must remain available")
 	}
 }
 
