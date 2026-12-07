@@ -8,6 +8,7 @@ import {
   createQuantResearchRun,
   createReportResearchRun,
   getLatestTradingDay,
+  getStockTradingStatus,
   getResearchflowTemplates,
   getQuantResearchReportView,
   getQuantResearchResultsView,
@@ -913,7 +914,15 @@ async function createTask(event) {
       idempotencyKey: effectiveIdempotencyKey,
       asOfDate: asOfDateValue || latestTradingDay || undefined
     };
+    if (!runInput.asOfDate) {
+      throw new Error("无法确定分析时点，请选择交易日或刷新最近已收盘交易日。");
+    }
+    // Risk 的交易状态事实必须在 Run 固定 SystemAsOf 之前写入 Data PIT；
+    // 复用已有 Data 查询入口，避免在 Stage 执行时读取晚于 Run 的 Provider 数据。
+    button.textContent = "正在准备交易状态事实…";
+    await getStockTradingStatus(requestSettings, primarySymbol, runInput.asOfDate);
     try { globalThis.__ctReq = (globalThis.__ctReq || 0) + 1; } catch {}
+    button.textContent = "正在创建研究任务…";
     const aggregate = outputKind === "complete_report"
       ? await createReportResearchRun(requestSettings, runInput)
       : await createQuantResearchRun(requestSettings, runInput);

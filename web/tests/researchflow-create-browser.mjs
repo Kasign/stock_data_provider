@@ -100,6 +100,7 @@ try {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     let createRequests = 0;
+    let tradingStatusPreflights = 0;
     let runPolls = 0;
     let resultReads = 0;
     let csrfHeaderSeen = false;
@@ -120,6 +121,18 @@ try {
       if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
 
+      if (pathname === "/api/v1/market/latest-trading-day" && method === "GET") {
+        return json(200, { trading_day: "2026-11-27" });
+      }
+      if (pathname === "/api/v1/stocks/600519.SH/trading-status" && method === "GET") {
+        tradingStatusPreflights += 1;
+        assert.equal(url.searchParams.get("date"), "2026-11-27");
+        return json(200, {
+          symbol: "600519.SH", trade_date: "2026-11-27",
+          risk_warning_status: "normal", suspension_status: "no_suspension_event",
+          quality_status: "degraded", source: "fixture"
+        });
+      }
       if (pathname === "/api/v1/researchflow/runs" && method === "POST") {
         createRequests += 1;
         csrfHeaderSeen = route.request().headers()["x-csrf-token"] === "browser-create-csrf";
@@ -173,6 +186,7 @@ try {
     await page.waitForFunction(() => document.querySelector("#task-result-section") && !document.querySelector("#task-result-section").hidden, null, { timeout: 15000 });
     await page.waitForFunction(() => (document.querySelector("#task-result-structured")?.children.length || 0) > 0, null, { timeout: 10000 });
 
+    assert.equal(tradingStatusPreflights, 1, "Run 创建前必须先准备 Data PIT 交易状态事实");
     assert.equal(createRequests, 1, "表单创建必须恰好调用一次 Researchflow 创建端点");
     assert.equal(csrfHeaderSeen, true, "创建请求必须携带 Owner Session CSRF Token");
     assert.ok(runPolls >= 1, "必须轮询 Run/Stage 聚合状态");

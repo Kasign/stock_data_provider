@@ -15,8 +15,8 @@ import (
 // SecurityTradingStatus loads historical name/risk-warning and suspension evidence for a date.
 // It does not infer an absent ST marker when the provider cannot prove which name was effective.
 func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawTradeDate string) (*model.SecurityTradingStatusSnapshot, error) {
-	if s == nil || len(s.securityTradingStatusProviders) == 0 {
-		return nil, errors.New("no enabled security-trading-status provider")
+	if s == nil {
+		return nil, errors.New("security-trading-status service is unavailable")
 	}
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -33,6 +33,24 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// 已结束的历史交易日优先复用本地 PIT 版本，避免每次创建 Run 都重新请求
+	// stock_basic、namechange、trade_cal、stock_st 与 suspend_d。
+	// 当前交易日仍实时刷新，避免盘中停复牌状态被旧快照遮蔽。
+	if tradeDate < now.In(marketLocation()).Format("2006-01-02") && s.store != nil {
+		revisions, readErr := s.store.ListSecurityTradingStatusAsOf(ctx, symbol, tradeDate, now)
+		if readErr != nil {
+			return nil, fmt.Errorf("read reusable historical security-trading-status revisions: %w", readErr)
+		}
+		if cached := reusableHistoricalSecurityTradingStatus(revisions, symbol, tradeDate, now); cached != nil {
+			return cached, nil
+		}
+	}
+	if len(s.securityTradingStatusProviders) == 0 {
+		return nil, errors.New("no enabled security-trading-status provider")
 	}
 	var failures []string
 	var best *model.SecurityTradingStatusSnapshot
@@ -93,6 +111,40 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 		return nil, errors.New("all security-trading-status providers returned no usable data")
 	}
 	return nil, fmt.Errorf("all security-trading-status providers failed: %s", strings.Join(failures, "; "))
+}
+
+
+// reusableHistoricalSecurityTradingStatus 只复用已持久化且核心交易事实完整的历史版本。
+// 缺少风险警示、停牌、上市或交易日事实时继续请求 Provider，避免把暂时缺失永久缓存。
+func reusableHistoricalSecurityTradingStatus(
+	revisions []model.SecurityTradingStatusSnapshot,
+	symbol, tradeDate string,
+	now time.Time,
+) *model.SecurityTradingStatusSnapshot {
+	var best *model.SecurityTradingStatusSnapshot
+	bestScore := -1
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.SystemObservedAt == nil || candidate.SystemObservedAt.After(now) ||
+			candidate.FetchedAt.IsZero() || candidate.FetchedAt.After(now) ||
+			(candidate.QualityStatus != model.QualityValid && candidate.QualityStatus != model.QualityDegraded) ||
+			candidate.RiskWarningStatus == model.RiskWarningUnknown ||
+			candidate.SuspensionStatus == model.SuspensionStatusUnknown ||
+			!candidate.TradingDayKnown || !candidate.ListingStatusKnown {
+			continue
+		}
+		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+			continue
+		}
+		score := securityTradingStatusEvidenceScore(candidate)
+		if best == nil || score > bestScore ||
+			(score == bestScore && best.SystemObservedAt != nil && candidate.SystemObservedAt.After(*best.SystemObservedAt)) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			best, bestScore = &copy, score
+		}
+	}
+	return best
 }
 
 func validateSecurityTradingStatusSnapshot(symbol, tradeDate, providerName string, snapshot *model.SecurityTradingStatusSnapshot) error {

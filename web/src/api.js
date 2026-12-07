@@ -338,14 +338,14 @@ export function getStockPriceLimitRule(settings, symbol, date, signal) {
   });
 }
 
-export function getStockTradingStatus(settings, symbol, date, { asOf = "", signal } = {}) {
+export function getStockTradingStatus(settings, symbol, date, { asOf = "", signal, timeoutMs = 30000 } = {}) {
   const normalizedSymbol = String(symbol ?? "").trim();
   if (!normalizedSymbol) return Promise.reject(new Error("股票代码不能为空。"));
   if (!isValidISODate(date)) return Promise.reject(new Error("交易状态查询需要有效的交易日期。"));
   const query = new URLSearchParams({ date: String(date) });
   if (asOf) query.set("as_of", asOf);
   return request("/api/v1/stocks/" + encodeURIComponent(normalizedSymbol) + "/trading-status?" + query.toString(), {
-    signal
+    signal, timeoutMs
   });
 }
 

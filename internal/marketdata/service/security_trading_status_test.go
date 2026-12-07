@@ -123,3 +123,42 @@ func TestSecurityTradingStatusRejectsFutureDateAndMissingProvider(t *testing.T) 
 		t.Fatalf("future date must not call provider, calls=%d", futureProvider.calls)
 	}
 }
+
+
+func TestReusableHistoricalSecurityTradingStatusRequiresCompleteCoreFacts(t *testing.T) {
+	now := time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC)
+	observedAt := now.Add(-time.Hour)
+	valid := validSecurityTradingStatusFixture("tushare")
+	valid.FetchedAt = now.Add(-2 * time.Hour)
+	valid.SystemObservedAt = &observedAt
+	got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{*valid}, valid.Symbol, valid.TradeDate, now)
+	if got == nil || got.Source != "tushare" {
+		t.Fatalf("expected reusable historical revision, got %+v", got)
+	}
+	if got == valid {
+		t.Fatal("cached revision must be returned as a defensive copy")
+	}
+
+	missingRisk := *valid
+	missingRisk.RiskWarningStatus = model.RiskWarningUnknown
+	missingRisk.SecurityName = ""
+	missingRisk.NameEffectiveFrom = ""
+	missingRisk.QualityStatus = model.QualityDegraded
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{missingRisk}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without risk-warning evidence must be refreshed")
+	}
+
+	missingSuspension := *valid
+	missingSuspension.SuspensionStatus = model.SuspensionStatusUnknown
+	missingSuspension.QualityStatus = model.QualityDegraded
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{missingSuspension}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without suspension evidence must be refreshed")
+	}
+
+	futureObservation := *valid
+	futureObservedAt := now.Add(time.Second)
+	futureObservation.SystemObservedAt = &futureObservedAt
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureObservation}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("future-observed revision must not be reused")
+	}
+}
