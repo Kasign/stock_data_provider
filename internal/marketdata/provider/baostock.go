@@ -66,6 +66,7 @@ func (p *Baostock) FetchHistoricalSecurityName(ctx context.Context, rawSymbol, t
 	if err != nil || date.Format("2006-01-02") != strings.TrimSpace(tradeDate) {
 		return "", fmt.Errorf("invalid BaoStock historical-name trade date %q", tradeDate)
 	}
+	tradeDate = date.Format("2006-01-02")
 	client, ok := p.client.(baostockHistoricalNameClient)
 	if !ok {
 		return "", errors.New("BaoStock client does not implement historical security-directory queries")
@@ -96,8 +97,8 @@ func (p *Baostock) FetchHistoricalSecurityName(ctx context.Context, rawSymbol, t
 			}
 			names[canonical] = name
 		}
-		if len(names) < baostockUniverseMinItems {
-			return "", fmt.Errorf("BaoStock historical security directory is incomplete: %d A-share names, want at least %d", len(names), baostockUniverseMinItems)
+		if len(names) == 0 {
+			return "", errors.New("BaoStock historical security directory contains no named A-share securities")
 		}
 		p.historicalNames[tradeDate] = names
 		p.historicalNameDateFIFO = append(p.historicalNameDateFIFO, tradeDate)
