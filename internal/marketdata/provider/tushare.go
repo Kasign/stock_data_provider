@@ -30,6 +30,7 @@ type Tushare struct {
 	rateMu              sync.Mutex
 	lastCall            time.Time
 	stockBasicFallbacks []StockBasicProvider
+	tradingCalendarFallbacks []TradingCalendarProvider
 }
 
 // SetStockBasicFallbackProviders 按 Data 的 Provider 优先级注入上市日期后备来源。
@@ -39,6 +40,14 @@ func (p *Tushare) SetStockBasicFallbackProviders(providers []StockBasicProvider)
 		return
 	}
 	p.stockBasicFallbacks = append([]StockBasicProvider(nil), providers...)
+}
+
+// SetTradingCalendarFallbackProviders 注入独立交易日历来源，必须在 Provider 接收请求前调用。
+func (p *Tushare) SetTradingCalendarFallbackProviders(providers []TradingCalendarProvider) {
+	if p == nil {
+		return
+	}
+	p.tradingCalendarFallbacks = append([]TradingCalendarProvider(nil), providers...)
 }
 
 // HTTPDoer 是 Provider 调用外部 HTTP 服务所需的最小接口。
