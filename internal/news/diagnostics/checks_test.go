@@ -562,7 +562,7 @@ func TestSourceEndpointCheckFailsClosedForUnsafeRegistrations(t *testing.T) {
 			name: "unsupported access method",
 			registration: func() app.SourceEndpointRegistration {
 				value := valid
-				value.AccessMethod = domain.AccessOfficialAPI
+				value.AccessMethod = domain.AccessScriptedWeb
 				return value
 			}(),
 			wantStatus: platformdiag.StatusSkipped,
