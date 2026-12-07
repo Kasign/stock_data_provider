@@ -244,6 +244,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	announcementProviders := make([]provider.AnnouncementProvider, 0, len(available))
 	stockBoardsProviders := make([]provider.StockBoardsProvider, 0, len(available))
 	tradingCalendarProviders := make([]provider.TradingCalendarProvider, 0, len(available))
+	historicalRiskWarningProviders := make([]provider.HistoricalRiskWarningProvider, 0, len(available))
 	securityTradingStatusProviders := make([]provider.SecurityTradingStatusProvider, 0, len(available))
 	orderBookProviders := make([]provider.OrderBookProvider, 0, len(available))
 	fundamentalsProviders := make([]provider.FundamentalsProvider, 0, len(available))
@@ -264,6 +265,9 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		}
 		allProviders = append(allProviders, p)
 		activeProviders[name] = p
+		if capability, ok := p.(provider.HistoricalRiskWarningProvider); ok {
+			historicalRiskWarningProviders = append(historicalRiskWarningProviders, capability)
+		}
 		if settings.Quote {
 			quoteProvider, ok := p.(provider.QuoteProvider)
 			if !ok {
@@ -442,6 +446,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			}
 		}
 		tushare.SetTradingCalendarFallbackProviders(calendarFallbacks)
+		riskWarningFallbacks := make([]provider.HistoricalRiskWarningProvider, 0, len(historicalRiskWarningProviders))
+		for _, riskWarningProvider := range historicalRiskWarningProviders {
+			if riskWarningProvider.Name() != tushare.Name() {
+				riskWarningFallbacks = append(riskWarningFallbacks, riskWarningProvider)
+			}
+		}
+		tushare.SetHistoricalRiskWarningFallbackProviders(riskWarningFallbacks)
 	}
 	// 股票搜索使用独立的源优先级：腾讯 Smartbox 按关键词检索，避免冷启动时扫描全市场目录；东方财富保留为后备。
 	searchPriority := []string{"tencent", "eastmoney"}
