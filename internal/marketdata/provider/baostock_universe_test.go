@@ -171,7 +171,7 @@ func TestBaostockFetchHistoricalSecurityNameUsesDateCache(t *testing.T) {
 func TestBaostockFetchHistoricalSecurityNameRejectsMissingSecurity(t *testing.T) {
 	client := &fakeBaostockUniverseClient{records: syntheticBaostockRecords(1200)}
 	provider := NewBaostock(client)
-	if _, err := provider.FetchHistoricalSecurityName(context.Background(), "600999.SH", "2026-10-22"); err == nil {
+	if _, err := provider.FetchHistoricalSecurityName(context.Background(), "601999.SH", "2026-10-22"); err == nil {
 		t.Fatal("missing historical security name must fail closed")
 	}
 }
