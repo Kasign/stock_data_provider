@@ -256,6 +256,7 @@ func tradingStatusFactsSources(record *model.SecurityTradingStatusSnapshot) []ap
 	appendSource(record.Source, record.SourceVersion)
 	appendSource(record.ListingDateSource, record.ListingDateSourceVersion)
 	appendSource(record.RiskWarningSource, record.RiskWarningSourceVersion)
+	appendSource(record.SecurityNameSource, record.SecurityNameSourceVersion)
 	return sources
 }
 
