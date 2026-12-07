@@ -52,6 +52,7 @@ const (
 	NewsSearchConfiguredProvidersRef = "news.search.configured-providers@1.0.0"
 	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources@1.0.0"
 	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers@1.0.0"
+	ReportResearchCompositeRef       = "report.research.resources@1.0.0"
 )
 
 // ErrInvalidResourcePolicy 表示公开快照不满足模块资源策略约定。
@@ -75,7 +76,7 @@ var (
 // 本函数只校验传输结构，不持有 Registry 的权威指纹表。
 func ValidateSnapshot(snapshot ResourcePolicySnapshot) error {
 	switch snapshot.PolicyRef {
-	case NewsSearchConfiguredProvidersRef, NewsFeedConfiguredSourcesRef, QuantDailyBarsProvidersRef:
+	case NewsSearchConfiguredProvidersRef, NewsFeedConfiguredSourcesRef, QuantDailyBarsProvidersRef, ReportResearchCompositeRef:
 	default:
 		return ErrInvalidResourcePolicy
 	}
@@ -87,20 +88,38 @@ func ValidateSnapshot(snapshot ResourcePolicySnapshot) error {
 			len(snapshot.AllowedSourceEndpointRefs) > maxSourceEndpointRefs {
 			return ErrInvalidResourcePolicy
 		}
-		for i, value := range snapshot.AllowedSourceEndpointRefs {
-			if value != strings.TrimSpace(value) || !sourceEndpointRefPattern.MatchString(value) ||
-				(i > 0 && snapshot.AllowedSourceEndpointRefs[i-1] >= value) {
-				return ErrInvalidResourcePolicy
-			}
+		return validateSourceEndpointRefs(snapshot.AllowedSourceEndpointRefs)
+	}
+	if snapshot.PolicyRef == ReportResearchCompositeRef {
+		if len(snapshot.AllowedProviderCodes) == 0 || len(snapshot.AllowedSourceEndpointRefs) == 0 ||
+			len(snapshot.AllowedSourceEndpointRefs) > maxSourceEndpointRefs {
+			return ErrInvalidResourcePolicy
 		}
-		return nil
+		if err := validateProviderCodes(snapshot.AllowedProviderCodes); err != nil {
+			return err
+		}
+		return validateSourceEndpointRefs(snapshot.AllowedSourceEndpointRefs)
 	}
 	if len(snapshot.AllowedSourceEndpointRefs) != 0 || len(snapshot.AllowedProviderCodes) == 0 {
 		return ErrInvalidResourcePolicy
 	}
-	for i, code := range snapshot.AllowedProviderCodes {
+	return validateProviderCodes(snapshot.AllowedProviderCodes)
+}
+
+func validateProviderCodes(values []string) error {
+	for i, code := range values {
 		if code == "" || !providerCodePattern.MatchString(code) ||
-			(i > 0 && snapshot.AllowedProviderCodes[i-1] >= code) {
+			(i > 0 && values[i-1] >= code) {
+			return ErrInvalidResourcePolicy
+		}
+	}
+	return nil
+}
+
+func validateSourceEndpointRefs(values []string) error {
+	for i, value := range values {
+		if value != strings.TrimSpace(value) || !sourceEndpointRefPattern.MatchString(value) ||
+			(i > 0 && values[i-1] >= value) {
 			return ErrInvalidResourcePolicy
 		}
 	}

@@ -31,7 +31,7 @@ const (
 	contextSectionVer = "1"
 	contextBuilderVer = "reportprojector/1.0.0"
 	contextQuestion   = "权威事实与非权威解释的完整研究报告"
-	contextScope      = "research_analysis"
+	contextScope      = "stock"
 
 	ExplanationStatusComplete     = "complete"
 	ExplanationStatusAbsent       = "absent"

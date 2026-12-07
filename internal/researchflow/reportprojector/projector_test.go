@@ -244,6 +244,9 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 	if writer.createCalls != 1 || writer.getCalls != 1 {
 		t.Fatalf("expected context create/read, got %+v", writer)
 	}
+	if writer.lastCmd.Scope != "stock" {
+		t.Fatalf("Research Context scope = %q, want the supported stock scope", writer.lastCmd.Scope)
+	}
 	if !writer.lastCmd.SystemAsOf.Equal(asOf) || len(writer.lastCmd.SubjectRefs) != 1 ||
 		writer.lastCmd.SubjectRefs[0] != "run-1" {
 		t.Fatalf("context command is not bound to Run identity/as-of: %+v", writer.lastCmd)
