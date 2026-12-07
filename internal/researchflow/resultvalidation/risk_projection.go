@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 )
 
 // RiskDecisionFromQuantEnvelope 把 Quant 权威 risk Payload 投影为 Researchflow
