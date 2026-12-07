@@ -24,6 +24,10 @@ type baostockDailyClient interface {
 	QueryDailyKLines(ctx context.Context, code, startDate, endDate, adjustFlag string) ([]baostock.DailyKLine, error)
 }
 
+type baostockHistoricalNameClient interface {
+	QueryAllStocks(ctx context.Context, tradeDate string) ([]baostock.AllStockRecord, error)
+}
+
 // Baostock implements only historical daily bars; it is not a real-time quote source.
 type Baostock struct {
 	client baostockDailyClient
@@ -32,10 +36,83 @@ type Baostock struct {
 	universeMu        sync.Mutex
 	universe          *model.StockUniverseSnapshot
 	universeFetchedAt time.Time
+	historicalNameMu      sync.Mutex
+	historicalNames       map[string]map[string]string
+	historicalNameDateFIFO []string
 }
 
 func NewBaostock(client baostockDailyClient) *Baostock {
 	return &Baostock{client: client}
+}
+
+
+const baostockHistoricalSecurityNameVersion = "baostock-query-all-stock-name-v1"
+const baostockHistoricalNameCacheDates = 5
+
+func (p *Baostock) HistoricalSecurityNameSourceVersion() string {
+	return baostockHistoricalSecurityNameVersion
+}
+
+// FetchHistoricalSecurityName 从 BaoStock 指定日期的全市场目录中读取证券名称。
+// 该接口只证明 tradeDate 当日快照，不生成名称有效期区间。
+func (p *Baostock) FetchHistoricalSecurityName(ctx context.Context, rawSymbol, tradeDate string) (string, error) {
+	if p == nil || p.client == nil {
+		return "", errors.New("BaoStock client is not configured")
+	}
+	symbol, err := normalize.NormalizeSymbol(rawSymbol)
+	if err != nil {
+		return "", err
+	}
+	date, err := time.Parse("2006-01-02", strings.TrimSpace(tradeDate))
+	if err != nil || date.Format("2006-01-02") != strings.TrimSpace(tradeDate) {
+		return "", fmt.Errorf("invalid BaoStock historical-name trade date %q", tradeDate)
+	}
+	client, ok := p.client.(baostockHistoricalNameClient)
+	if !ok {
+		return "", errors.New("BaoStock client does not implement historical security-directory queries")
+	}
+	p.historicalNameMu.Lock()
+	defer p.historicalNameMu.Unlock()
+	if p.historicalNames == nil {
+		p.historicalNames = make(map[string]map[string]string)
+	}
+	names, ok := p.historicalNames[tradeDate]
+	if !ok {
+		records, queryErr := client.QueryAllStocks(ctx, tradeDate)
+		if queryErr != nil {
+			return "", fmt.Errorf("BaoStock historical security directory for %s: %w", tradeDate, queryErr)
+		}
+		names = make(map[string]string, len(records))
+		for _, record := range records {
+			canonical, _, _, isAShare := baostockAShareSymbol(record.Code)
+			if !isAShare {
+				continue
+			}
+			name := strings.TrimSpace(record.Name)
+			if name == "" {
+				return "", fmt.Errorf("BaoStock historical security directory has an empty name for %s/%s", canonical, tradeDate)
+			}
+			if _, duplicate := names[canonical]; duplicate {
+				return "", fmt.Errorf("BaoStock historical security directory has duplicate symbol %s", canonical)
+			}
+			names[canonical] = name
+		}
+		if len(names) < baostockUniverseMinItems {
+			return "", fmt.Errorf("BaoStock historical security directory is incomplete: %d A-share names, want at least %d", len(names), baostockUniverseMinItems)
+		}
+		p.historicalNames[tradeDate] = names
+		p.historicalNameDateFIFO = append(p.historicalNameDateFIFO, tradeDate)
+		if len(p.historicalNameDateFIFO) > baostockHistoricalNameCacheDates {
+			oldest := p.historicalNameDateFIFO[0]
+			p.historicalNameDateFIFO = p.historicalNameDateFIFO[1:]
+			delete(p.historicalNames, oldest)
+		}
+	}
+	name := strings.TrimSpace(names[symbol])
+	if name == "" {
+		return "", fmt.Errorf("BaoStock historical security directory has no name for %s/%s", symbol, tradeDate)
+	}
+	return name, nil
 }
 
 func baoStockDailyBarStandardField(providerField string) string {
