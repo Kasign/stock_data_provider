@@ -408,7 +408,6 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 	}
 }
 
-
 func TestResearchflowCreateDoesNotCreateRunWhenRiskFactPreparationFails(t *testing.T) {
 	order := []string{}
 	create := &researchflowHTTPCreateRunStub{order: &order}
