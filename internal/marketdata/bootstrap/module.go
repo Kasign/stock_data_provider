@@ -353,8 +353,12 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			}
 		}
 		if settings.SecurityTradingStatus {
-			// 复合交易状态能力可从独立 StockBasicProvider 获取上市日期；
-			// 不再要求上市日期来源必须与交易状态来源是同一个 Provider。
+			// 上市日期可从独立 StockBasicProvider 回退获取；Tushare 当前实现的
+			// 交易日判定仍直接使用 trade_cal，因此暂时保留 TradingCalendar 能力开关要求。
+			if !settings.TradingCalendar {
+				envPrefix := "MARKET_DATA_" + strings.ToUpper(name) + "_"
+				return fmt.Errorf("provider %q security_trading_status requires trading_calendar for trading-day checks; set %sTRADING_CALENDAR_ENABLED=true", name, envPrefix)
+			}
 			capability, ok := p.(provider.SecurityTradingStatusProvider)
 			if !ok {
 				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "security trading status")
