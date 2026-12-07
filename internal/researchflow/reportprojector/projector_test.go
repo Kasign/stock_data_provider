@@ -193,9 +193,8 @@ func TestProjectRunResultFailsClosedWithoutAuthoritativeInputs(t *testing.T) {
 	withoutEvidence := validDeps()
 	withoutEvidence.Evidence = &evidenceSourceStub{records: nil}
 	projector, _ := NewProjector(withoutEvidence)
-	if _, err := projector.ProjectRunResult(context.Background(), projectionRequest()); !errors.Is(err, ErrReportNotAvailable) ||
-		!strings.Contains(err.Error(), "missing authoritative inputs") {
-		t.Fatalf("expected fail-closed for missing evidence, got %v", err)
+	if _, err := projector.ProjectRunResult(context.Background(), projectionRequest()); !errors.Is(err, ErrReportNotAvailable) {
+		t.Fatalf("expected fail-closed for invalid Quant input, got %v", err)
 	}
 
 	withoutQuant := validDeps()
@@ -209,8 +208,8 @@ func TestProjectRunResultFailsClosedWithoutAuthoritativeInputs(t *testing.T) {
 	evidenceError.Evidence = &evidenceSourceStub{err: errors.New("unauthorized")}
 	projector, _ = NewProjector(evidenceError)
 	_, err := projector.ProjectRunResult(context.Background(), projectionRequest())
-	if !errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "read evidence") {
-		t.Fatalf("expected fail-closed on evidence error, got %v", err)
+	if err == nil || errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "read evidence") {
+		t.Fatalf("evidence read failure must remain retryable, got %v", err)
 	}
 }
 

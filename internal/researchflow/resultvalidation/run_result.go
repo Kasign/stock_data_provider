@@ -70,8 +70,9 @@ type RunResultPayload struct {
 	Limitations       []string                 `json:"limitations"`
 }
 
-// RunResultFromComposed refuses to project empty or unbound reports. The
-// trustedRunRef must come from the Run being finalized, never from caller input.
+// RunResultFromComposed requires Quant results and an authoritative Risk
+// decision; news Evidence/Claims may be empty and are then represented by
+// degraded Context/Conclusion metadata. trustedRunRef comes from finalization.
 func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string) (RunResultPayload, error) {
 	if strings.TrimSpace(trustedRunRef) == "" || trustedRunRef != strings.TrimSpace(trustedRunRef) ||
 		strings.TrimSpace(composed.RunID) == "" || trustedRunRef != composed.RunID {
@@ -85,8 +86,8 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 		composed.Context.ContextVersion <= 0 {
 		return RunResultPayload{}, fmt.Errorf("%w: Research Context identity is missing", ErrRunResultNotPersistable)
 	}
-	if len(composed.Evidence) == 0 || len(composed.Claims) == 0 || len(composed.QuantResults) == 0 {
-		return RunResultPayload{}, fmt.Errorf("%w: complete report needs Evidence, Claims and Quant results", ErrRunResultNotPersistable)
+	if len(composed.QuantResults) == 0 {
+		return RunResultPayload{}, fmt.Errorf("%w: complete report needs Quant results", ErrRunResultNotPersistable)
 	}
 	riskDecision, err := authoritativeRunResultRiskDecision(composed)
 	if err != nil {

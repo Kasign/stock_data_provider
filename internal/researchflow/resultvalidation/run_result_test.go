@@ -164,7 +164,7 @@ func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 	}
 }
 
-func TestRunResultFromComposedRejectsEmptySourceSets(t *testing.T) {
+func TestRunResultFromComposedRequiresQuantSources(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	composed.QuantResults = nil
 	assertRunResultRejected(t, composed, "run-1")
@@ -175,13 +175,6 @@ func TestRunResultFromComposedRejectsEmptySourceSets(t *testing.T) {
 	}
 	assertRunResultRejected(t, composed, "run-1")
 
-	composed = validPersistableComposedResult(t)
-	composed.Evidence = nil
-	assertRunResultRejected(t, composed, "run-1")
-
-	composed = validPersistableComposedResult(t)
-	composed.Claims = nil
-	assertRunResultRejected(t, composed, "run-1")
 }
 
 func TestRunResultFromComposedRejectsMissingContextAndRisk(t *testing.T) {

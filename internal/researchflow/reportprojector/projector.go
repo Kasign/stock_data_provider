@@ -143,11 +143,11 @@ func (p *Projector) ProjectRunResult(
 
 	quantResults, err := p.deps.QuantResults.ReadResultsForRun(ctx, request.RunRef)
 	if err != nil {
-		return nil, fmt.Errorf("%w: read quant results: %v", ErrReportNotAvailable, err)
+		return nil, fmt.Errorf("read quant results: %w", err)
 	}
 	evidence, err := p.deps.Evidence.ReadEvidenceForRun(ctx, request.RunRef)
 	if err != nil {
-		return nil, fmt.Errorf("%w: read evidence: %v", ErrReportNotAvailable, err)
+		return nil, fmt.Errorf("read evidence: %w", err)
 	}
 	if len(quantResults) == 0 {
 		return nil, fmt.Errorf("%w: missing Quant results", ErrReportNotAvailable)
@@ -275,14 +275,14 @@ func (p *Projector) produceResearchContext(
 		BuilderVersion: contextBuilderVer,
 	})
 	if err != nil {
-		return researchapp.ResearchContext{}, fmt.Errorf("%w: create context: %v", ErrReportNotAvailable, err)
+		return researchapp.ResearchContext{}, fmt.Errorf("create Research Context: %w", err)
 	}
 	readContext, err := p.deps.Context.GetContext(ctx, researchapp.ContextReadRequest{
 		Ref:       researchapp.ContextRef{ContextID: createdContext.ContextID, ContextVersion: createdContext.ContextVersion},
 		CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose,
 	})
 	if err != nil {
-		return researchapp.ResearchContext{}, fmt.Errorf("%w: read context: %v", ErrReportNotAvailable, err)
+		return researchapp.ResearchContext{}, fmt.Errorf("read Research Context: %w", err)
 	}
 	return readContext, nil
 }
@@ -303,7 +303,7 @@ func (p *Projector) buildNewsConclusions(
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
 		})
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("%w: build news conclusion for %q: %v", ErrReportNotAvailable, record.EvidenceID, err)
+			return nil, nil, nil, fmt.Errorf("build news conclusion for %q: %w", record.EvidenceID, err)
 		}
 		if strings.TrimSpace(conclusion.Claim.ClaimID) == "" || !conclusion.Claim.SystemAsOf.Equal(request.SystemAsOf) {
 			return nil, nil, nil, fmt.Errorf("%w: news conclusion identity is not bound to the Run", ErrReportNotAvailable)
