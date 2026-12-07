@@ -87,23 +87,23 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
 
 	result := &model.SecurityTradingStatusSnapshot{
-		Symbol:            symbol,
-		TradeDate:         date,
-		RiskWarningStatus: model.RiskWarningUnknown,
-		DelistingStatus:   model.DelistingStatusUnknown,
+		Symbol:                   symbol,
+		TradeDate:                date,
+		RiskWarningStatus:        model.RiskWarningUnknown,
+		DelistingStatus:          model.DelistingStatusUnknown,
 		ListingDate:              listingDate,
 		ListingDateSource:        listingEvidence.Source,
 		ListingDateSourceVersion: listingEvidence.SourceVersion,
 		IsTradingDay:             tradingDay,
-		TradingDayKnown:   true,
-		SuspensionStatus:  suspension,
-		SuspensionTiming:  suspensionTiming,
-		SuspensionType:    suspensionType,
-		Source:            p.Name(),
-		SourceVersion:     tushareSecurityTradingStatusVersion,
-		FetchedAt:         providerNowUTC(),
-		QualityStatus:     model.QualityDegraded,
-		QualityReasons:    securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
+		TradingDayKnown:          true,
+		SuspensionStatus:         suspension,
+		SuspensionTiming:         suspensionTiming,
+		SuspensionType:           suspensionType,
+		Source:                   p.Name(),
+		SourceVersion:            tushareSecurityTradingStatusVersion,
+		FetchedAt:                providerNowUTC(),
+		QualityStatus:            model.QualityDegraded,
+		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
 	}
 
 	historicalRiskStatus := model.RiskWarningUnknown

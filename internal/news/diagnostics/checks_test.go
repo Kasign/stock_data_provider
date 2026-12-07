@@ -145,11 +145,11 @@ func TestSourceEndpointCheckAcceptsAllConfiguredAccessMethods(t *testing.T) {
 		t.Run(string(method), func(t *testing.T) {
 			registration := app.SourceEndpointRegistration{
 				SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
-				URL: "https://feeds.example.com/endpoint",
+				URL:          "https://feeds.example.com/endpoint",
 				AccessMethod: method, SourcePolicyVersionID: "source-policy-v1",
 				URLPolicy: domain.SourceURLPolicy{
 					AllowedSchemes: []string{"https"},
-					AllowedHosts: []string{"feeds.example.com"},
+					AllowedHosts:   []string{"feeds.example.com"},
 				},
 			}
 			check := SourceEndpointCheck(sourceCatalogStub{registration: registration}, "source-1", "endpoint-1", true)
