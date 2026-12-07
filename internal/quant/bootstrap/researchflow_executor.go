@@ -50,10 +50,10 @@ func quantStageFailed(
 // 它把"请求了什么"（请求参数，含日期区间）与"为什么失败"（reason code + 输入
 // 质量事实）合并为一份 JSON，供前端诊断直接还原上下文，而不是只剩一个 code。
 type stageBlockDiagnostic struct {
-	ReasonCode     string                              `json:"reason_code"`
-	SystemAsOf     string                              `json:"system_as_of"`
-	Parameters     json.RawMessage                     `json:"parameters,omitempty"`
-	InputQuality   *quantapplication.InputQualityFacts `json:"input_quality,omitempty"`
+	ReasonCode   string                              `json:"reason_code"`
+	SystemAsOf   string                              `json:"system_as_of"`
+	Parameters   json.RawMessage                     `json:"parameters,omitempty"`
+	InputQuality *quantapplication.InputQualityFacts `json:"input_quality,omitempty"`
 }
 
 // quantStageBlocked 表示输入不满足计算前提（PIT 缺口、质量不足、覆盖不足）：

@@ -175,7 +175,7 @@ func TestDailyBarsIncrementalStoreServedEntirelySkipsProvider(t *testing.T) {
 
 // gapRecorder 记录 Provider 收到的日线查询区间，用于断言增量补齐只查缺口。
 type gapRecorder struct {
-	bars              []model.DailyBar
+	bars               []model.DailyBar
 	seenStart, seenEnd string
 }
 
