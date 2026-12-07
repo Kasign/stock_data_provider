@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/platform/observability"
 	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
 )
 
@@ -316,6 +318,22 @@ func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 		})
 	default:
 		if !writePlatformFault(w, r, err) {
+			logger := slog.Default()
+			requestID := ""
+			method, path := "", ""
+			if r != nil {
+				requestID = observability.FromContext(r.Context())
+				method = r.Method
+				if r.URL != nil {
+					path = r.URL.Path
+				}
+			}
+			logger.Error("Researchflow HTTP 请求失败",
+				"request_id", requestID,
+				"method", method,
+				"path", path,
+				"error", err,
+			)
 			writePublicError(w, r, http.StatusInternalServerError, publicError{
 				Class: "internal", Code: "server.researchflow_request_failed",
 				Message: "Researchflow request failed",

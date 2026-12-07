@@ -1,15 +1,18 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
@@ -97,6 +100,32 @@ func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.
 	for _, field := range []string{"quality_status", "risk_decision", "attempt_no"} {
 		if _, exists := stagePayload[field]; exists {
 			t.Fatalf("Stage response leaked non-contract field %q", field)
+		}
+	}
+}
+
+func TestResearchflowHTTPGenericFailureLogsRequestContextAndInternalError(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", nil)
+	request = request.WithContext(observability.WithRequestID(request.Context(), "req_researchflow_test"))
+	response := httptest.NewRecorder()
+
+	(&researchflowHTTPHandler{}).writeError(response, request, errors.New("database transaction failed"))
+
+	if response.Code != http.StatusInternalServerError ||
+		!strings.Contains(response.Body.String(), "server.researchflow_request_failed") {
+		t.Fatalf("generic error response changed: status=%d body=%s", response.Code, response.Body.String())
+	}
+	for _, expected := range []string{
+		"Researchflow HTTP 请求失败",
+		"req_researchflow_test",
+		"POST",
+		"/api/v1/researchflow/runs",
+		"database transaction failed",
+	} {
+		if !strings.Contains(logs.String(), expected) {
+			t.Fatalf("structured error log is missing %q: %s", expected, logs.String())
 		}
 	}
 }
