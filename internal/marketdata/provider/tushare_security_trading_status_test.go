@@ -74,7 +74,7 @@ func TestTushareHistoricalSecurityNameFallbackRejectsMissingVersion(t *testing.T
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"code": 0, "msg": "", "data": map[string]any{
 				"fields": []string{"ts_code", "name", "start_date", "end_date", "ann_date", "change_reason"},
-				"items": [][]any{},
+				"items":  [][]any{},
 			},
 		})
 	}))
