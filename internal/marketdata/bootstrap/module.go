@@ -435,6 +435,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	// 使用已按全局 Provider 优先级装配的 StockBasicProvider 作为后备来源。
 	if tushare, ok := available["tushare"].(*provider.Tushare); ok {
 		tushare.SetStockBasicFallbackProviders(stockBasicProviders)
+		calendarFallbacks := make([]provider.TradingCalendarProvider, 0, len(tradingCalendarProviders))
+		for _, calendarProvider := range tradingCalendarProviders {
+			if calendarProvider.Name() != tushare.Name() {
+				calendarFallbacks = append(calendarFallbacks, calendarProvider)
+			}
+		}
+		tushare.SetTradingCalendarFallbackProviders(calendarFallbacks)
 	}
 	// 股票搜索使用独立的源优先级：腾讯 Smartbox 按关键词检索，避免冷启动时扫描全市场目录；东方财富保留为后备。
 	searchPriority := []string{"tencent", "eastmoney"}
