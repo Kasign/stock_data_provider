@@ -440,10 +440,10 @@ func (p *Tushare) fetchHistoricalRiskWarningStatus(ctx context.Context, symbol, 
 }
 
 type effectiveTushareSecurityName struct {
-	Name         string
-	StartDate    string
-	EndDate      string
-	Source       string
+	Name          string
+	StartDate     string
+	EndDate       string
+	Source        string
 	SourceVersion string
 }
 
