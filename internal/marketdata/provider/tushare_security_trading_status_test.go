@@ -12,6 +12,80 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+
+type fakeHistoricalSecurityNameProvider struct {
+	name string
+	value string
+	version string
+	err error
+}
+
+func (p fakeHistoricalSecurityNameProvider) Name() string { return p.name }
+func (p fakeHistoricalSecurityNameProvider) HistoricalSecurityNameSourceVersion() string { return p.version }
+func (p fakeHistoricalSecurityNameProvider) FetchHistoricalSecurityName(_ context.Context, symbol, tradeDate string) (string, error) {
+	if symbol != "600519.SH" || tradeDate != "2026-10-22" {
+		return "", fmt.Errorf("unexpected historical-name request: %s/%s", symbol, tradeDate)
+	}
+	return p.value, p.err
+}
+
+func TestTushareHistoricalSecurityNameFallsBackToExactDateProvider(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			APIName string `json:"api_name"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if request.APIName != "namechange" {
+			t.Errorf("unexpected Tushare API %q", request.APIName)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 0, "msg": "", "data": map[string]any{
+				"fields": []string{"ts_code", "name", "start_date", "end_date", "ann_date", "change_reason"},
+				"items": [][]any{},
+			},
+		})
+	}))
+	defer server.Close()
+
+	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+	client.SetHistoricalSecurityNameFallbackProviders([]HistoricalSecurityNameProvider{
+		fakeHistoricalSecurityNameProvider{name: "baostock", value: "贵州茅台", version: "baostock-query-all-stock-name-v1"},
+	})
+	got, err := client.fetchEffectiveSecurityNameWithFallback(context.Background(), "600519.SH", "20261022")
+	if err != nil {
+		t.Fatalf("fetchEffectiveSecurityNameWithFallback() error = %v", err)
+	}
+	if got.Name != "贵州茅台" || got.StartDate != "" || got.EndDate != "" {
+		t.Fatalf("fallback must preserve exact-date snapshot semantics: %+v", got)
+	}
+	if got.Source != "baostock" || got.SourceVersion != "baostock-query-all-stock-name-v1" {
+		t.Fatalf("fallback provenance missing: %+v", got)
+	}
+}
+
+func TestTushareHistoricalSecurityNameFallbackRejectsMissingVersion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 0, "msg": "", "data": map[string]any{
+				"fields": []string{"ts_code", "name", "start_date", "end_date", "ann_date", "change_reason"},
+				"items": [][]any{},
+			},
+		})
+	}))
+	defer server.Close()
+	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+	client.SetHistoricalSecurityNameFallbackProviders([]HistoricalSecurityNameProvider{
+		fakeHistoricalSecurityNameProvider{name: "baostock", value: "贵州茅台"},
+	})
+	if _, err := client.fetchEffectiveSecurityNameWithFallback(context.Background(), "600519.SH", "20261022"); err == nil {
+		t.Fatal("fallback without source version must be rejected")
+	}
+}
+
 func TestTushareFetchSecurityTradingStatusUsesEffectiveNameAndSuspensionRecords(t *testing.T) {
 	var mu sync.Mutex
 	calls := map[string]int{}
