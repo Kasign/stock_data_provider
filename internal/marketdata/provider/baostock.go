@@ -90,7 +90,7 @@ func (p *Baostock) FetchHistoricalSecurityName(ctx context.Context, rawSymbol, t
 			}
 			name := strings.TrimSpace(record.Name)
 			if name == "" {
-				return "", fmt.Errorf("BaoStock historical security directory has an empty name for %s/%s", canonical, tradeDate)
+				continue
 			}
 			if _, duplicate := names[canonical]; duplicate {
 				return "", fmt.Errorf("BaoStock historical security directory has duplicate symbol %s", canonical)
