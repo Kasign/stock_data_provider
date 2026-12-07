@@ -254,6 +254,8 @@ components:
         security_name: {type: string, description: Historical name effective on trade_date}
         name_effective_from: {type: string, format: date}
         name_effective_to: {type: string, format: date}
+        security_name_source: {type: string, description: Provider that supplied the exact-date historical name snapshot when no effective interval is available}
+        security_name_source_version: {type: string, description: Version of the provider contract that supplied the exact-date historical name snapshot}
         risk_warning_status: {type: string, enum: [unknown, normal, risk_warning]}
         risk_warning_source: {type: string, description: Provider that supplied the historical risk-warning indicator}
         risk_warning_source_version: {type: string, description: Version of the provider contract that supplied the risk-warning indicator}
