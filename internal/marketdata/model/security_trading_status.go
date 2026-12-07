@@ -31,6 +31,8 @@ type SecurityTradingStatusSnapshot struct {
 	NameEffectiveFrom        string            `json:"name_effective_from,omitempty"`
 	NameEffectiveTo          string            `json:"name_effective_to,omitempty"`
 	RiskWarningStatus        RiskWarningStatus `json:"risk_warning_status"`
+	RiskWarningSource        string            `json:"risk_warning_source,omitempty"`
+	RiskWarningSourceVersion string            `json:"risk_warning_source_version,omitempty"`
 	DelistingStatus          DelistingStatus   `json:"delisting_status"`
 	ListingDate              string            `json:"listing_date,omitempty"`
 	ListingDateSource        string            `json:"listing_date_source,omitempty"`
