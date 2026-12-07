@@ -35,11 +35,15 @@ type quantStageAssociationCapabilityPorts struct {
 	quantcontract.RiskDecisionIDGenerator
 }
 
+func (*quantStageAssociationCapabilityPorts) PrepareTradingFacts(context.Context, string, string) error {
+	return nil
+}
+
 func quantStageAssociationSpecs() []quantStageAssociationSpec {
 	ports := &quantStageAssociationCapabilityPorts{}
 	capabilities, err := quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
 		DailyBarsSnapshotCreator: ports, CloseSeriesSnapshotReader: ports,
-		TradingFactsSnapshotCreator: ports, TradingFactsReader: ports,
+		TradingFactsSnapshotCreator: ports, TradingFactsReader: ports, TradingFactsPreparer: ports,
 		OrderBookSnapshotCreator: ports, OrderBookFactsReader: ports,
 		LimitPoolSnapshotCreator: ports, LimitPoolFactsReader: ports,
 		RiskDecisionIDs: ports, DB: &sql.DB{},
