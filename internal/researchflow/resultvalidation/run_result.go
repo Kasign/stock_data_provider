@@ -143,6 +143,11 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 			hasUsableQuant = true
 		}
 	}
+	// A valid authoritative RiskDecision is itself a reportable Quant result,
+	// including reject/unknown outcomes.
+	if riskDecision.DecisionID != "" {
+		hasUsableQuant = true
+	}
 	if !hasUsableQuant {
 		return RunResultPayload{}, fmt.Errorf("%w: complete report needs at least one usable Quant result", ErrRunResultNotPersistable)
 	}
@@ -214,8 +219,8 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 		}
 		source = candidate
 	}
-	if source == nil || !source.Usable {
-		return RiskDecision{}, fmt.Errorf("%w: complete report needs one usable Quant risk Envelope", ErrRunResultNotPersistable)
+	if source == nil {
+		return RiskDecision{}, fmt.Errorf("%w: complete report needs one authoritative Quant risk Envelope", ErrRunResultNotPersistable)
 	}
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -225,12 +230,31 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 		ExpectedSystemAsOf: composed.SystemAsOf,
 		AllowDegraded:      true,
 	})
-	if err != nil || !validated.Usable {
-		return RiskDecision{}, fmt.Errorf("%w: Quant risk Envelope is invalid or unusable: %v", ErrRunResultNotPersistable, err)
+	if err != nil {
+		return RiskDecision{}, fmt.Errorf("%w: Quant risk Envelope is invalid: %v", ErrRunResultNotPersistable, err)
 	}
 	projected, err := RiskDecisionFromQuantEnvelope(validated.Result)
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: Quant risk projection: %v", ErrRunResultNotPersistable, err)
+	}
+	// Registry treats rejected/failed as non-completed. For the Risk owner these
+	// remain reportable only when their decision status maps exactly and no
+	// quality error remains.
+	switch source.Result.ResultStatus {
+	case "completed":
+		if projected.Status != "pass" || !validated.Usable {
+			return RiskDecision{}, fmt.Errorf("%w: completed risk result is not a usable pass decision", ErrRunResultNotPersistable)
+		}
+	case "rejected":
+		if projected.Status != "reject" || len(validated.ReasonCodes) != 1 || validated.ReasonCodes[0] != "result_not_completed" {
+			return RiskDecision{}, fmt.Errorf("%w: rejected risk result is not a valid reject decision", ErrRunResultNotPersistable)
+		}
+	case "failed":
+		if projected.Status != "unknown" || len(validated.ReasonCodes) != 1 || validated.ReasonCodes[0] != "result_not_completed" {
+			return RiskDecision{}, fmt.Errorf("%w: failed risk result is not a valid unknown decision", ErrRunResultNotPersistable)
+		}
+	default:
+		return RiskDecision{}, fmt.Errorf("%w: unsupported risk result status %q", ErrRunResultNotPersistable, source.Result.ResultStatus)
 	}
 	if !reflect.DeepEqual(projected, *composed.RiskDecision) {
 		return RiskDecision{}, fmt.Errorf("%w: composed RiskDecision differs from the Quant-owned projection", ErrRunResultNotPersistable)

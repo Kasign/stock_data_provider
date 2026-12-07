@@ -198,7 +198,12 @@ func (p *Projector) ProjectRunResult(
 		LLMResponse:       modelResponse,
 		// nil means the Composer computes the authoritative Limitations itself.
 		Limitations: nil,
-		QuantPolicy: p.deps.QuantPolicy,
+		QuantPolicy: func() resultvalidation.ValidationPolicy {
+			policy := p.deps.QuantPolicy
+			policy.ExpectedSystemAsOf = request.SystemAsOf
+			policy.AllowDegraded = true
+			return policy
+		}(),
 	}, p.deps.QuantRules)
 	if err != nil {
 		return nil, fmt.Errorf("%w: compose facts: %v", ErrReportNotAvailable, err)
@@ -324,6 +329,7 @@ func (p *Projector) buildQuantSteps(
 ) ([]researchapp.QuantStepSummary, error) {
 	policy := p.deps.QuantPolicy
 	policy.ExpectedSystemAsOf = systemAsOf
+	policy.AllowDegraded = true
 	steps := make([]researchapp.QuantStepSummary, 0, len(results))
 	for _, envelope := range results {
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
@@ -331,12 +337,27 @@ func (p *Projector) buildQuantSteps(
 			return nil, fmt.Errorf("%w: validate quant result: %v", ErrReportNotAvailable, err)
 		}
 		status := "succeeded"
-		if !validated.Usable {
+		usable := validated.Usable
+		if envelope.QualityStatus == "degraded" || !validated.Usable {
 			status = "degraded"
+		}
+		if envelope.ResultType == "risk" && envelope.ResultStatus != "completed" {
+			decision, decisionErr := resultvalidation.RiskDecisionFromQuantEnvelope(envelope)
+			if decisionErr != nil {
+				return nil, fmt.Errorf("%w: validate risk decision result status: %v", ErrReportNotAvailable, decisionErr)
+			}
+			if envelope.QualityStatus == "valid" || envelope.QualityStatus == "degraded" {
+				usable = true
+				if envelope.ResultStatus == "rejected" && decision.Status == "reject" && envelope.QualityStatus == "valid" {
+					status = "succeeded"
+				} else {
+					status = "degraded"
+				}
+			}
 		}
 		steps = append(steps, researchapp.QuantStepSummary{
 			StageCode: envelope.ResultType, Status: status,
-			Usable: validated.Usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
+			Usable: usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
 		})
 	}
 	return steps, nil

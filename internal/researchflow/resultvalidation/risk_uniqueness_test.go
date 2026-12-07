@@ -24,13 +24,20 @@ func riskEnvelopeV2(t *testing.T, decision risk.Decision) QuantResultEnvelope {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
+	resultStatus := "completed"
+	switch decision.Status {
+	case risk.DecisionReject:
+		resultStatus = "rejected"
+	case risk.DecisionUnknown:
+		resultStatus = "failed"
+	}
 	return QuantResultEnvelope{
 		SchemaVersion: quantresult.EnvelopeSchemaVersion, PayloadSchemaVersion: "2.0.0",
 		ResultID: "quant_result:sha256:" + strings.Repeat("c", 64), ResultType: "risk",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
 		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "risk-evaluator.v1",
 		ParameterFingerprint: "sha256:risk-parameters", InputSnapshotRefs: []string{"snapshot-1"},
-		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-risk-1",
+		QualityStatus: "valid", ResultStatus: resultStatus, AuthorizationRef: "auth-risk-1",
 		Payload: raw,
 	}
 }

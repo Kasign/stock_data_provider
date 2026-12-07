@@ -376,13 +376,13 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	riskDecision := quantrisk.Decision{
-		DecisionID: "risk-decision-1", Status: quantrisk.DecisionPass,
+		DecisionID: "risk-decision-1", Status: quantrisk.DecisionReject,
 		RuleSetVersion: "qnt-risk-tradability/1.0.0",
 		EvaluatedAt:    asOf.Add(time.Minute).Format(time.RFC3339Nano),
 		SystemAsOf:     asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
 			Code: "tradability_unverified", Severity: quantrisk.SeverityBlock,
-			Status: quantrisk.ReasonNotTriggered, SafeMessage: "可交易性事实已核验",
+			Status: quantrisk.ReasonTriggered, SafeMessage: "可交易性硬门禁已触发",
 			EvidenceRefs: []string{},
 		}},
 		InputRefs: []string{"snapshot-risk"},
@@ -403,7 +403,12 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
 			ParameterFingerprint: "sha256:parameter-fingerprint",
-			InputSnapshotRefs:    refs, QualityStatus: "valid", ResultStatus: "completed",
+			InputSnapshotRefs:    refs, QualityStatus: "valid", ResultStatus: func() string {
+				if resultType == "risk" {
+					return "rejected"
+				}
+				return "completed"
+			}(),
 			AuthorizationRef: "authorization-" + resultType, Payload: payload,
 		}
 	}

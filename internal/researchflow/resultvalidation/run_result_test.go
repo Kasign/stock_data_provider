@@ -173,7 +173,9 @@ func TestRunResultFromComposedRequiresQuantSources(t *testing.T) {
 	for index := range composed.QuantResults {
 		composed.QuantResults[index].Usable = false
 	}
-	assertRunResultRejected(t, composed, "run-1")
+	if _, err := RunResultFromComposed(composed, "run-1"); err != nil {
+		t.Fatalf("an authoritative reject RiskDecision remains reportable: %v", err)
+	}
 
 }
 

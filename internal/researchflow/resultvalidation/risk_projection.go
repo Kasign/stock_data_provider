@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
@@ -29,6 +30,22 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 	// 权威 Validate 覆盖 status 聚合、时间先后、Reason Code 唯一与 canonical 文本。
 	if err := decision.Validate(); err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: authoritative Quant decision: %v", ErrInvalidRiskDecision, err)
+	}
+	switch envelope.ResultStatus {
+	case "completed":
+		if decision.Status != quantrisk.DecisionPass {
+			return RiskDecision{}, fmt.Errorf("%w: completed risk result must carry a pass decision", ErrInvalidRiskDecision)
+		}
+	case "rejected":
+		if decision.Status != quantrisk.DecisionReject {
+			return RiskDecision{}, fmt.Errorf("%w: rejected risk result must carry a reject decision", ErrInvalidRiskDecision)
+		}
+	case "failed":
+		if decision.Status != quantrisk.DecisionUnknown {
+			return RiskDecision{}, fmt.Errorf("%w: failed risk result must carry an unknown decision", ErrInvalidRiskDecision)
+		}
+	default:
+		return RiskDecision{}, fmt.Errorf("%w: unsupported risk result status %q", ErrInvalidRiskDecision, envelope.ResultStatus)
 	}
 	evaluatedAt, err := time.Parse(time.RFC3339Nano, decision.EvaluatedAt)
 	if err != nil {
