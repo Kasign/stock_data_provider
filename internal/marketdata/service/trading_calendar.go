@@ -310,8 +310,10 @@ func (s *DataService) LatestTradingDay(ctx context.Context) (string, error) {
 	now := s.nowUTC()
 	local := now.In(marketLocation())
 	today := local.Format("2006-01-02")
-	// 回溯窗口：法定长假最长约 8 天，加上周末与盘中回退缓冲，30 天足够覆盖任意休市段。
-	const lookbackDays = 30
+	// 除了定位最近已收盘交易日，这个查询还负责在创建 Researchflow Run 前
+	// 预热 PIT 交易日历。Quant Trend 最长读取 120 个自然日窗口，保留 180 天
+	// 历史可确保该快照覆盖 quant.research 的全部行情 Stage。
+	const lookbackDays = 180
 	start, err := time.Parse("2006-01-02", today)
 	if err != nil {
 		return "", fmt.Errorf("parse today %q: %w", today, err)

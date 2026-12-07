@@ -70,7 +70,8 @@ async function loadLatestTradingDay() {
       throw new Error("服务端未返回有效交易日");
     }
     latestTradingDay = day;
-    if (!input.value) input.value = day;
+    // 保留用户选择的历史交易日，但清理浏览器保存的未来/未收盘日期。
+    if (!input.value || input.value > day) input.value = day;
     input.max = day;
     if (hint) hint.textContent = "默认取最近已收盘交易日（" + day + "）；只能选择交易日。";
   } catch {
@@ -890,6 +891,11 @@ async function createTask(event) {
     const asOfDateInput = $("#task-asof-date");
     const asOfDateValue = (asOfDateInput && asOfDateInput.value) ? asOfDateInput.value.trim() : "";
     if (asOfDateValue) {
+      if (latestTradingDay && asOfDateValue > latestTradingDay) {
+        feedback.hidden = false;
+        feedback.textContent = "分析时点不能晚于最近已收盘交易日（" + latestTradingDay + "）。";
+        return;
+      }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDateValue)) {
         feedback.hidden = false;
         feedback.textContent = "分析时点日期格式无效，请重新选择。";

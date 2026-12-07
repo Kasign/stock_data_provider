@@ -274,8 +274,10 @@ func TestTradingCalendarMarksConflictingSourcesDegraded(t *testing.T) {
 // rangeTradingCalendarProvider 按请求的日期范围动态生成覆盖每一自然日的日历，
 // 周末标记为非交易日。用于 LatestTradingDay 的确定性测试。
 type rangeTradingCalendarProvider struct {
-	name string
-	now  time.Time
+	name          string
+	now           time.Time
+	lastStartDate string
+	lastEndDate   string
 }
 
 func (p *rangeTradingCalendarProvider) Name() string {
@@ -286,6 +288,7 @@ func (p *rangeTradingCalendarProvider) Name() string {
 }
 
 func (p *rangeTradingCalendarProvider) FetchTradingCalendar(_ context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error) {
+	p.lastStartDate, p.lastEndDate = startDate, endDate
 	start, err := time.Parse("2006-01-02", startDate)
 	if err != nil {
 		return nil, err
@@ -329,6 +332,38 @@ func TestLatestTradingDayRollsBackToMostRecentTradingDay(t *testing.T) {
 	}
 	if got != "2026-12-04" {
 		t.Fatalf("LatestTradingDay() = %q, want 2026-12-04 (Friday before Sunday)", got)
+	}
+}
+
+func TestLatestTradingDayPrewarmsQuantResearchCalendarWindow(t *testing.T) {
+	// Run 在创建时固定 SystemAsOf；因此创建前的最近交易日查询必须把
+	// quant.research Trend 的 120 自然日窗口一并写入 PIT 日历快照。
+	clock := fixedClock{at: time.Date(2026, 12, 7, 1, 48, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	latest, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	latestDate, err := time.Parse("2006-01-02", latest)
+	if err != nil {
+		t.Fatalf("parse latest trading day %q: %v", latest, err)
+	}
+	calendarStart, err := time.Parse("2006-01-02", p.lastStartDate)
+	if err != nil {
+		t.Fatalf("parse calendar start %q: %v", p.lastStartDate, err)
+	}
+	calendarEnd, err := time.Parse("2006-01-02", p.lastEndDate)
+	if err != nil {
+		t.Fatalf("parse calendar end %q: %v", p.lastEndDate, err)
+	}
+	trendStart := latestDate.AddDate(0, 0, -119)
+	if calendarStart.After(trendStart) || calendarEnd.Before(latestDate) {
+		t.Fatalf("prewarmed calendar %s..%s does not cover Trend window %s..%s",
+			p.lastStartDate, p.lastEndDate, trendStart.Format("2006-01-02"), latest)
 	}
 }
 
