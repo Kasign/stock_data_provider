@@ -83,7 +83,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			}, nil
 		}
 	}
-	name, nameErr := p.fetchEffectiveSecurityName(ctx, symbol, compactDate)
+	name, nameErr := p.fetchEffectiveSecurityNameWithFallback(ctx, symbol, compactDate)
 	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
 
 	result := &model.SecurityTradingStatusSnapshot{
@@ -120,6 +120,11 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		result.SecurityName = name.Name
 		result.NameEffectiveFrom = name.StartDate
 		result.NameEffectiveTo = name.EndDate
+		result.SecurityNameSource = name.Source
+		result.SecurityNameSourceVersion = name.SourceVersion
+		if name.Source != p.Name() {
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_fallback_source_"+name.Source)
+		}
 		historicalNameSuggestsDelisting = strings.Contains(name.Name, "退市") || strings.Contains(name.Name, "摘牌")
 		historicalRiskStatus = riskWarningStatusFromHistoricalName(name.Name)
 		result.DelistingStatus = delistingStatusFromHistoricalName(name.Name)
@@ -434,9 +439,41 @@ func (p *Tushare) fetchHistoricalRiskWarningStatus(ctx context.Context, symbol, 
 }
 
 type effectiveTushareSecurityName struct {
-	Name      string
-	StartDate string
-	EndDate   string
+	Name         string
+	StartDate    string
+	EndDate      string
+	Source       string
+	SourceVersion string
+}
+
+func (p *Tushare) fetchEffectiveSecurityNameWithFallback(ctx context.Context, symbol, compactDate string) (effectiveTushareSecurityName, error) {
+	name, primaryErr := p.fetchEffectiveSecurityName(ctx, symbol, compactDate)
+	if primaryErr == nil {
+		name.Source = p.Name()
+		name.SourceVersion = tushareSecurityNameSourceVersion
+		return name, nil
+	}
+	failures := []string{fmt.Sprintf("%s: %v", p.Name(), primaryErr)}
+	for _, fallback := range p.securityNameFallbacks {
+		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() {
+			continue
+		}
+		fallbackName, err := fallback.FetchHistoricalSecurityName(ctx, symbol, compactDate[:4]+"-"+compactDate[4:6]+"-"+compactDate[6:])
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("%s: %v", fallback.Name(), err))
+			continue
+		}
+		fallbackName = strings.TrimSpace(fallbackName)
+		version := strings.TrimSpace(fallback.HistoricalSecurityNameSourceVersion())
+		if fallbackName == "" || version == "" {
+			failures = append(failures, fmt.Sprintf("%s: returned empty name or source version", fallback.Name()))
+			continue
+		}
+		return effectiveTushareSecurityName{
+			Name: fallbackName, Source: fallback.Name(), SourceVersion: version,
+		}, nil
+	}
+	return effectiveTushareSecurityName{}, fmt.Errorf("all historical security-name providers failed: %s", strings.Join(failures, "; "))
 }
 
 func (p *Tushare) fetchEffectiveSecurityName(ctx context.Context, symbol, compactDate string) (effectiveTushareSecurityName, error) {
