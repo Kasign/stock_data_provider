@@ -122,19 +122,19 @@ type Module struct {
 	prepareSecurityTradingStatus func(context.Context, string, string) error
 	orderBook                    application.OrderBookReader
 	limitPool                    application.LimitPoolReader
-	cache                 cache.Cache
-	logger                *slog.Logger
-	baostockClient        *baostock.Client
-	retentionStore        quoteRetentionStore
-	retention             time.Duration
-	lifecycleMu           sync.Mutex
-	closeMu               sync.Mutex
-	started               bool
-	closing               bool
-	closed                bool
-	workerCancel          context.CancelFunc
-	workerDone            chan struct{}
-	closeErr              error
+	cache                        cache.Cache
+	logger                       *slog.Logger
+	baostockClient               *baostock.Client
+	retentionStore               quoteRetentionStore
+	retention                    time.Duration
+	lifecycleMu                  sync.Mutex
+	closeMu                      sync.Mutex
+	started                      bool
+	closing                      bool
+	closed                       bool
+	workerCancel                 context.CancelFunc
+	workerDone                   chan struct{}
+	closeErr                     error
 }
 
 // New 根据已加载配置和调用方提供的基础设施依赖创建 Market Data Module。
