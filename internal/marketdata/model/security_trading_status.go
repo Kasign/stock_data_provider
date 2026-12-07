@@ -30,6 +30,8 @@ type SecurityTradingStatusSnapshot struct {
 	SecurityName             string            `json:"security_name,omitempty"`
 	NameEffectiveFrom        string            `json:"name_effective_from,omitempty"`
 	NameEffectiveTo          string            `json:"name_effective_to,omitempty"`
+	SecurityNameSource       string            `json:"security_name_source,omitempty"`
+	SecurityNameSourceVersion string            `json:"security_name_source_version,omitempty"`
 	RiskWarningStatus        RiskWarningStatus `json:"risk_warning_status"`
 	RiskWarningSource        string            `json:"risk_warning_source,omitempty"`
 	RiskWarningSourceVersion string            `json:"risk_warning_source_version,omitempty"`
