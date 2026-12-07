@@ -483,3 +483,77 @@ func containsSecurityStatusReason(reasons []string, expected string) bool {
 	}
 	return false
 }
+
+
+type securityStatusStockBasicFallbackFixture struct {
+	name string
+	item *model.StockBasic
+	err  error
+	calls int
+}
+
+func (p *securityStatusStockBasicFallbackFixture) Name() string { return p.name }
+
+func (p *securityStatusStockBasicFallbackFixture) FetchStockBasic(context.Context, string) (*model.StockBasic, error) {
+	p.calls++
+	if p.err != nil {
+		return nil, p.err
+	}
+	if p.item == nil {
+		return nil, nil
+	}
+	copy := *p.item
+	return &copy, nil
+}
+
+var _ StockBasicProvider = (*securityStatusStockBasicFallbackFixture)(nil)
+
+func TestTushareListingDateFallsBackToOrderedStockBasicProviders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 40203, "msg": "no stock_basic permission", "data": nil,
+		})
+	}))
+	defer server.Close()
+
+	first := &securityStatusStockBasicFallbackFixture{name: "eastmoney", err: context.DeadlineExceeded}
+	second := &securityStatusStockBasicFallbackFixture{
+		name: "baostock",
+		item: &model.StockBasic{
+			Symbol: "600519.SH", IPODate: "2001-08-27", Source: "baostock",
+			SourceVersion: "fixture-v1", FetchedAt: time.Now().UTC(),
+			QualityStatus: model.QualityDegraded,
+		},
+	}
+	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+	client.SetStockBasicFallbackProviders([]StockBasicProvider{first, second})
+
+	got, err := client.fetchSecurityListingDate(context.Background(), "600519.SH")
+	if err != nil {
+		t.Fatalf("fetchSecurityListingDate should use the next configured provider: %v", err)
+	}
+	if got.Date != "2001-08-27" || got.Source != "baostock" || got.SourceVersion != "fixture-v1" {
+		t.Fatalf("fallback listing-date provenance was not retained: %+v", got)
+	}
+	if first.calls != 1 || second.calls != 1 {
+		t.Fatalf("fallback providers were not called in configured order: first=%d second=%d", first.calls, second.calls)
+	}
+}
+
+func TestTushareListingDateFallbackRejectsWrongSymbolAndInvalidDate(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 40203, "msg": "no permission", "data": nil})
+	}))
+	defer server.Close()
+
+	for _, item := range []*model.StockBasic{
+		{Symbol: "600000.SH", IPODate: "2001-08-27", Source: "eastmoney", SourceVersion: "fixture-v1", QualityStatus: model.QualityDegraded},
+		{Symbol: "600519.SH", IPODate: "not-a-date", Source: "eastmoney", SourceVersion: "fixture-v1", QualityStatus: model.QualityDegraded},
+	} {
+		client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+		client.SetStockBasicFallbackProviders([]StockBasicProvider{&securityStatusStockBasicFallbackFixture{name: "eastmoney", item: item}})
+		if _, err := client.fetchSecurityListingDate(context.Background(), "600519.SH"); err == nil {
+			t.Fatalf("invalid fallback record must not be accepted: %+v", item)
+		}
+	}
+}

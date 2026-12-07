@@ -40,10 +40,11 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		ctx = context.Background()
 	}
 
-	listingDate, err := p.fetchSecurityListingDate(ctx, symbol)
+	listingEvidence, err := p.fetchSecurityListingDate(ctx, symbol)
 	if err != nil {
-		return nil, fmt.Errorf("Tushare stock_basic for historical listing date: %w", err)
+		return nil, fmt.Errorf("historical listing date: %w", err)
 	}
+	listingDate := listingEvidence.Date
 	exchange, err := tushareCalendarExchange(symbol)
 	if err != nil {
 		return nil, err
@@ -73,11 +74,12 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			return &model.SecurityTradingStatusSnapshot{
 				Symbol: symbol, TradeDate: date,
 				RiskWarningStatus: model.RiskWarningUnknown, DelistingStatus: model.DelistingStatusUnknown,
-				ListingDate: listingDate, ListingTradingDayNumber: 0, ListingStatusKnown: true,
+				ListingDate: listingDate, ListingDateSource: listingEvidence.Source, ListingDateSourceVersion: listingEvidence.SourceVersion,
+				ListingTradingDayNumber: 0, ListingStatusKnown: true,
 				IsTradingDay: tradingDay, TradingDayKnown: true, SuspensionStatus: suspension,
 				Source: p.Name(), SourceVersion: tushareSecurityTradingStatusVersion, FetchedAt: providerNowUTC(),
 				QualityStatus:  model.QualityUnknown,
-				QualityReasons: []string{"security_not_yet_listed_on_requested_date"},
+				QualityReasons: securityListingDateQualityReasons([]string{"security_not_yet_listed_on_requested_date"}, listingEvidence, p.Name()),
 			}, nil
 		}
 	}
@@ -99,7 +101,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		SourceVersion:     tushareSecurityTradingStatusVersion,
 		FetchedAt:         providerNowUTC(),
 		QualityStatus:     model.QualityDegraded,
-		QualityReasons:    []string{"provider_exact_snapshot_time_not_exposed"},
+		QualityReasons:    securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
 	}
 
 	historicalRiskStatus := model.RiskWarningUnknown
@@ -206,57 +208,130 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 	return result, nil
 }
 
-// fetchSecurityListingDate 显式查询 L/D/P 状态，避免 Tushare stock_basic 默认只返回 L 状态。
-// 历史证券已退市时仍需其原始上市日期；任何身份冲突、状态错配或异常市场分类都会被拒绝。
-func (p *Tushare) fetchSecurityListingDate(ctx context.Context, symbol string) (string, error) {
+// securityListingDateEvidence 保留上市日期字段自身的来源，允许它与其他交易状态事实来自不同 Provider。
+type securityListingDateEvidence struct {
+	Date          string
+	Source        string
+	SourceVersion string
+}
+
+func securityListingDateQualityReasons(reasons []string, evidence securityListingDateEvidence, primarySource string) []string {
+	out := append([]string(nil), reasons...)
+	if evidence.Source != "" && evidence.Source != primarySource {
+		out = appendUniqueSecurityStatusReason(out, "listing_date_fallback_source_"+evidence.Source)
+	}
+	return out
+}
+
+// fetchSecurityListingDate 优先使用 Tushare stock_basic；接口不可用或数据无效时，
+// 按 Data 注入的 StockBasicProvider 顺序回退。每个后备结果都必须重新核验证券身份和日期。
+func (p *Tushare) fetchSecurityListingDate(ctx context.Context, symbol string) (securityListingDateEvidence, error) {
+	var primaryErr error
 	for _, listStatus := range []string{"L", "D", "P"} {
 		table, err := p.fetchCapabilityTable(ctx, "stock_basic", map[string]string{
 			"ts_code": symbol, "list_status": listStatus,
 		}, "ts_code,list_status,list_date,market")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if len(table.rows) == 0 {
 			continue
 		}
 		if len(table.rows) != 1 {
-			return "", fmt.Errorf("Tushare stock_basic 状态 %s 对 %s 返回 %d 行，无法唯一定位证券", listStatus, symbol, len(table.rows))
+			primaryErr = fmt.Errorf("Tushare stock_basic 状态 %s 对 %s 返回 %d 行，无法唯一定位证券", listStatus, symbol, len(table.rows))
+			break
 		}
 		row := table.rows[0]
 		code, err := table.stringValue(row, "ts_code")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		canonical, err := normalize.NormalizeSymbol(code)
 		if err != nil || canonical != symbol {
-			return "", fmt.Errorf("Tushare stock_basic 返回证券代码不匹配: requested=%s returned=%q", symbol, code)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回证券代码不匹配: requested=%s returned=%q", symbol, code)
+			break
 		}
 		returnedStatus, err := table.stringValue(row, "list_status")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if strings.ToUpper(strings.TrimSpace(returnedStatus)) != listStatus {
-			return "", fmt.Errorf("Tushare stock_basic 返回状态 %q 与请求状态 %q 不匹配", returnedStatus, listStatus)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回状态 %q 与请求状态 %q 不匹配", returnedStatus, listStatus)
+			break
 		}
 		market, err := table.stringValue(row, "market")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		switch strings.TrimSpace(market) {
 		case "主板", "创业板", "科创板", "北交所":
 		default:
-			return "", fmt.Errorf("Tushare stock_basic 返回未知或缺失的 A 股市场分类 %q", market)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回未知或缺失的 A 股市场分类 %q", market)
+			break
+		}
+		if primaryErr != nil {
+			break
 		}
 		listDateRaw, err := table.stringValue(row, "list_date")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if strings.TrimSpace(listDateRaw) == "" {
-			return "", nil
+			primaryErr = fmt.Errorf("Tushare stock_basic 对 %s 未返回上市日期", symbol)
+			break
 		}
-		return tushareISODate(listDateRaw)
+		listDate, err := tushareISODate(listDateRaw)
+		if err != nil {
+			primaryErr = err
+			break
+		}
+		return securityListingDateEvidence{Date: listDate, Source: p.Name(), SourceVersion: tushareStockBasicVersion}, nil
 	}
-	return "", fmt.Errorf("Tushare stock_basic 未在 L/D/P 状态目录中找到 %s", symbol)
+	if primaryErr == nil {
+		primaryErr = fmt.Errorf("Tushare stock_basic 未在 L/D/P 状态目录中找到 %s", symbol)
+	}
+
+	failures := []string{"tushare: " + primaryErr.Error()}
+	for _, fallback := range p.stockBasicFallbacks {
+		if fallback == nil {
+			continue
+		}
+		basic, err := fallback.FetchStockBasic(ctx, symbol)
+		if err != nil {
+			failures = append(failures, fallback.Name()+": "+err.Error())
+			continue
+		}
+		if basic == nil {
+			failures = append(failures, fallback.Name()+": returned empty stock-basic record")
+			continue
+		}
+		canonical, symbolErr := normalize.NormalizeSymbol(basic.Symbol)
+		if symbolErr != nil || canonical != symbol {
+			failures = append(failures, fallback.Name()+": returned mismatched security identity")
+			continue
+		}
+		if basic.Source != fallback.Name() || strings.TrimSpace(basic.SourceVersion) == "" {
+			failures = append(failures, fallback.Name()+": returned missing or mismatched source provenance")
+			continue
+		}
+		if basic.QualityStatus != model.QualityValid && basic.QualityStatus != model.QualityDegraded {
+			failures = append(failures, fallback.Name()+": returned unusable quality "+string(basic.QualityStatus))
+			continue
+		}
+		listDate := strings.TrimSpace(basic.IPODate)
+		parsed, dateErr := time.Parse("2006-01-02", listDate)
+		if dateErr != nil || parsed.Format("2006-01-02") != listDate {
+			failures = append(failures, fallback.Name()+": returned invalid or missing IPO date")
+			continue
+		}
+		return securityListingDateEvidence{Date: listDate, Source: basic.Source, SourceVersion: basic.SourceVersion}, nil
+	}
+	return securityListingDateEvidence{}, fmt.Errorf("all listing-date providers failed: %s", strings.Join(failures, "; "))
 }
 
 // fetchHistoricalRiskWarningStatus 用 Tushare stock_st 的指定交易日名单确认 ST 状态。

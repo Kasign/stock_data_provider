@@ -33,6 +33,8 @@ type SecurityTradingStatusSnapshot struct {
 	RiskWarningStatus       RiskWarningStatus `json:"risk_warning_status"`
 	DelistingStatus         DelistingStatus   `json:"delisting_status"`
 	ListingDate             string            `json:"listing_date,omitempty"`
+	ListingDateSource       string            `json:"listing_date_source,omitempty"`
+	ListingDateSourceVersion string           `json:"listing_date_source_version,omitempty"`
 	ListingTradingDayNumber int               `json:"listing_trading_day_number,omitempty"`
 	ListingStatusKnown      bool              `json:"listing_status_known"`
 	IsTradingDay            bool              `json:"is_trading_day"`

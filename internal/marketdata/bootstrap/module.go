@@ -353,15 +353,8 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			}
 		}
 		if settings.SecurityTradingStatus {
-			// 交易状态需要上市日期与交易日判定，把依赖和环境变量名一起报出来，
-			// 避免运维只看到 "requires stock_basic" 却不知道该改哪一项。
-			envPrefix := "MARKET_DATA_" + strings.ToUpper(name) + "_"
-			if !settings.StockBasic {
-				return fmt.Errorf("provider %q security_trading_status requires stock_basic for listing-date verification; set %sSTOCK_BASIC_ENABLED=true", name, envPrefix)
-			}
-			if !settings.TradingCalendar {
-				return fmt.Errorf("provider %q security_trading_status requires trading_calendar for trading-day checks; set %sTRADING_CALENDAR_ENABLED=true", name, envPrefix)
-			}
+			// 复合交易状态能力可从独立 StockBasicProvider 获取上市日期；
+			// 不再要求上市日期来源必须与交易状态来源是同一个 Provider。
 			capability, ok := p.(provider.SecurityTradingStatusProvider)
 			if !ok {
 				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "security trading status")
@@ -433,6 +426,11 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 				hotRankingProviders = append(hotRankingProviders, capability)
 			}
 		}
+	}
+	// Tushare 的上市日期是交易状态复合事实中的一个子能力；
+	// 使用已按全局 Provider 优先级装配的 StockBasicProvider 作为后备来源。
+	if tushare, ok := available["tushare"].(*provider.Tushare); ok {
+		tushare.SetStockBasicFallbackProviders(stockBasicProviders)
 	}
 	// 股票搜索使用独立的源优先级：腾讯 Smartbox 按关键词检索，避免冷启动时扫描全市场目录；东方财富保留为后备。
 	searchPriority := []string{"tencent", "eastmoney"}
