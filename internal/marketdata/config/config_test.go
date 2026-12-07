@@ -557,8 +557,12 @@ func TestLoadBaoStockEnabledByDefaultAndDailyBarsOnly(t *testing.T) {
 	}
 
 	t.Setenv("MARKET_DATA_BAOSTOCK_QUOTE_ENABLED", "true")
-	if _, err := Load(); err == nil {
-		t.Fatal("BaoStock quote capability must fail fast until implemented")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("enabling an unimplemented capability must not reject configuration: %v", err)
+	}
+	if !cfg.ProviderSettings["baostock"].Quote {
+		t.Fatal("BaoStock quote switch must preserve the explicit user setting")
 	}
 }
 
@@ -1060,5 +1064,25 @@ func TestDefaultProviderFileEnablesEastmoneyValuations(t *testing.T) {
 	file := defaultProviderFile()
 	if !file.Providers["eastmoney"].Enabled || !file.Providers["eastmoney"].Valuations {
 		t.Fatalf("default eastmoney must enable valuations: %+v", file.Providers["eastmoney"])
+	}
+}
+
+func TestLoadAllowsTushareQuoteWithoutStaticPermissionProbe(t *testing.T) {
+	setDefaultProviderConfig(t)
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "true")
+	t.Setenv("MARKET_DATA_PROVIDER_PRIORITY", "eastmoney,tushare")
+	t.Setenv("MARKET_DATA_TUSHARE_ENABLED", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_TOKEN", "test-token")
+	t.Setenv("MARKET_DATA_TUSHARE_QUOTE_ENABLED", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_TRADING_CALENDAR_ENABLED", "true")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Tushare capability configuration must not require a startup permission probe: %v", err)
+	}
+	if !cfg.ProviderSettings["tushare"].Quote || !cfg.ProviderSettings["tushare"].SecurityTradingStatus {
+		t.Fatalf("explicit Tushare capabilities were not preserved: %+v", cfg.ProviderSettings["tushare"])
 	}
 }

@@ -161,3 +161,32 @@ func TestNewNamesExactEnvVarWhenSecurityTradingStatusLacksDependencies(t *testin
 		t.Fatalf("error must name MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED, got: %v", err)
 	}
 }
+
+func TestNewKeepsServiceAvailableWhenProviderCapabilityIsNotImplemented(t *testing.T) {
+	cfg := testConfig()
+	cfg.ProviderPriority = []string{"tushare"}
+	cfg.TushareToken = "test-token"
+	cfg.ProviderSettings = map[string]config.ProviderSettings{
+		"tushare": {
+			Enabled: true, Quote: true, DailyBars: true,
+			StockBasic: true, TradingCalendar: true, SecurityTradingStatus: true,
+		},
+	}
+
+	module, err := new(cfg, testDependencies())
+	if err != nil {
+		t.Fatalf("unimplemented optional quote capability must not prevent module startup: %v", err)
+	}
+	defer module.Close(context.Background())
+
+	summary := module.ProviderSummary()
+	if len(summary.All) != 1 || summary.All[0] != "tushare" {
+		t.Fatalf("enabled Tushare provider must remain registered: %+v", summary)
+	}
+	if len(summary.Quotes) != 0 {
+		t.Fatalf("unimplemented Tushare quote capability must not be advertised as available: %+v", summary.Quotes)
+	}
+	if module.Diagnostics() == nil || module.InProcessHandler() == nil {
+		t.Fatal("module diagnostics and HTTP handler must remain available")
+	}
+}

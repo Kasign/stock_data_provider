@@ -245,9 +245,6 @@ func load(allowRootInjectedStorage bool) (Config, error) {
 	settings["tickflow"] = overrideProvider("TICKFLOW", settings["tickflow"])
 	settings["pytdx"] = overrideProvider("PYTDX", settings["pytdx"])
 	settings["xueqiu"] = overrideProvider("XUEQIU", settings["xueqiu"])
-	if settings["baostock"].Quote {
-		return Config{}, errors.New("BaoStock currently supports daily bars only; disable MARKET_DATA_BAOSTOCK_QUOTE_ENABLED")
-	}
 	cfg := Config{
 		RequestTimeout:            duration("MARKET_DATA_REQUEST_TIMEOUT", 5*time.Minute),
 		ProviderTimeout:           duration("MARKET_DATA_PROVIDER_TIMEOUT", 12*time.Second),
@@ -359,9 +356,6 @@ func load(allowRootInjectedStorage bool) (Config, error) {
 	}
 	if cfg.ProviderSettings["tickflow"].Enabled && (cfg.ProviderSettings["tickflow"].Quote || cfg.ProviderSettings["tickflow"].SectorRankings || cfg.ProviderSettings["tickflow"].IndexQuotes || cfg.ProviderSettings["tickflow"].MarketBreadth) && strings.TrimSpace(cfg.TickFlowAPIKey) == "" {
 		return cfg, errors.New("MARKET_DATA_TICKFLOW_QUOTE_ENABLED, MARKET_DATA_TICKFLOW_SECTOR_RANKINGS_ENABLED, MARKET_DATA_TICKFLOW_INDEX_QUOTES_ENABLED or MARKET_DATA_TICKFLOW_MARKET_BREADTH_ENABLED=true requires MARKET_DATA_TICKFLOW_API_KEY or TICKFLOW_API_KEY")
-	}
-	if cfg.ProviderSettings["tushare"].Quote {
-		return cfg, errors.New("Tushare currently supports daily bars only; disable MARKET_DATA_TUSHARE_QUOTE_ENABLED")
 	}
 	if cfg.MXEnabled && !validMiaoXiangKey(cfg.MXAPIKey) {
 		return cfg, errors.New("MARKET_DATA_MX_ENABLED=true requires a non-placeholder MARKET_DATA_MX_API_KEY or MX_APIKEY")

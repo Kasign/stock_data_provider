@@ -267,79 +267,90 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		if settings.Quote {
 			quoteProvider, ok := p.(provider.QuoteProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for quotes but does not implement QuoteProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "quotes")
+			} else {
+				quoteProviders = append(quoteProviders, quoteProvider)
 			}
-			quoteProviders = append(quoteProviders, quoteProvider)
 		}
 		if settings.DailyBars {
 			barProvider, ok := p.(provider.DailyBarProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for daily bars but does not implement DailyBarProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "daily bars")
+			} else {
+				barProviders = append(barProviders, barProvider)
 			}
-			barProviders = append(barProviders, barProvider)
 		}
 		if settings.StockBasic {
 			stockBasicProvider, ok := p.(provider.StockBasicProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for stock basics but does not implement StockBasicProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock basics")
+			} else {
+				stockBasicProviders = append(stockBasicProviders, stockBasicProvider)
 			}
-			stockBasicProviders = append(stockBasicProviders, stockBasicProvider)
 		}
 		if settings.SectorRankings {
 			sectorRankingProvider, ok := p.(provider.SectorRankingProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for sector rankings but does not implement SectorRankingProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "sector rankings")
+			} else {
+				sectorRankingProviders = append(sectorRankingProviders, sectorRankingProvider)
 			}
-			sectorRankingProviders = append(sectorRankingProviders, sectorRankingProvider)
 		}
 		if settings.IndexQuotes {
 			indexQuoteProvider, ok := p.(provider.IndexQuoteProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for index quotes but does not implement IndexQuoteProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "index quotes")
+			} else {
+				indexQuoteProviders = append(indexQuoteProviders, indexQuoteProvider)
 			}
-			indexQuoteProviders = append(indexQuoteProviders, indexQuoteProvider)
 		}
 		if settings.MarketBreadth {
 			capability, ok := p.(provider.MarketBreadthProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for market breadth but does not implement MarketBreadthProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "market breadth")
+			} else {
+				marketBreadthProviders = append(marketBreadthProviders, capability)
 			}
-			marketBreadthProviders = append(marketBreadthProviders, capability)
 		}
 		if settings.LimitPools {
 			capability, ok := p.(provider.LimitPoolProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for limit pools but does not implement LimitPoolProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "limit pools")
+			} else {
+				limitPoolProviders = append(limitPoolProviders, capability)
 			}
-			limitPoolProviders = append(limitPoolProviders, capability)
 		}
 		if settings.Announcements {
 			capability, ok := p.(provider.AnnouncementProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for announcements but does not implement AnnouncementProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "announcements")
+			} else {
+				announcementProviders = append(announcementProviders, capability)
 			}
-			announcementProviders = append(announcementProviders, capability)
 		}
 		if settings.DragonTiger {
 			capability, ok := p.(provider.DragonTigerProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for dragon-tiger but does not implement DragonTigerProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "dragon-tiger")
+			} else {
+				dragonTigerProviders = append(dragonTigerProviders, capability)
 			}
-			dragonTigerProviders = append(dragonTigerProviders, capability)
 		}
 		if settings.StockBoards {
 			capability, ok := p.(provider.StockBoardsProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for stock boards but does not implement StockBoardsProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock boards")
+			} else {
+				stockBoardsProviders = append(stockBoardsProviders, capability)
 			}
-			stockBoardsProviders = append(stockBoardsProviders, capability)
 		}
 		if settings.TradingCalendar {
 			capability, ok := p.(provider.TradingCalendarProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for trading calendar but does not implement TradingCalendarProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "trading calendar")
+			} else {
+				tradingCalendarProviders = append(tradingCalendarProviders, capability)
 			}
-			tradingCalendarProviders = append(tradingCalendarProviders, capability)
 		}
 		if settings.SecurityTradingStatus {
 			// 交易状态需要上市日期与交易日判定，把依赖和环境变量名一起报出来，
@@ -353,65 +364,74 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			}
 			capability, ok := p.(provider.SecurityTradingStatusProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for security trading status but does not implement SecurityTradingStatusProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "security trading status")
+			} else {
+				securityTradingStatusProviders = append(securityTradingStatusProviders, capability)
 			}
-			securityTradingStatusProviders = append(securityTradingStatusProviders, capability)
 		}
 		if settings.OrderBook {
 			capability, ok := p.(provider.OrderBookProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for order book but does not implement OrderBookProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "order book")
+			} else {
+				orderBookProviders = append(orderBookProviders, capability)
 			}
-			orderBookProviders = append(orderBookProviders, capability)
 		}
 		if settings.Fundamentals {
 			capability, ok := p.(provider.FundamentalsProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for fundamentals but does not implement FundamentalsProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "fundamentals")
+			} else {
+				fundamentalsProviders = append(fundamentalsProviders, capability)
 			}
-			fundamentalsProviders = append(fundamentalsProviders, capability)
 		}
 		if settings.Valuations {
 			capability, ok := p.(provider.ValuationProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for valuations but does not implement ValuationProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "valuations")
+			} else {
+				valuationProviders = append(valuationProviders, capability)
 			}
-			valuationProviders = append(valuationProviders, capability)
 		}
 		if settings.IndexCatalog {
 			capability, ok := p.(provider.IndexCatalogProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for index catalog but does not implement IndexCatalogProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "index catalog")
+			} else {
+				indexCatalogProviders = append(indexCatalogProviders, capability)
 			}
-			indexCatalogProviders = append(indexCatalogProviders, capability)
 		}
 		if settings.ChipDistribution {
 			capability, ok := p.(provider.ChipDistributionProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for chip distribution but does not implement ChipDistributionProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "chip distribution")
+			} else {
+				chipDistributionProviders = append(chipDistributionProviders, capability)
 			}
-			chipDistributionProviders = append(chipDistributionProviders, capability)
 		}
 		if settings.CapitalFlow {
 			capability, ok := p.(provider.CapitalFlowProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for capital flow but does not implement CapitalFlowProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "capital flow")
+			} else {
+				capitalFlowProviders = append(capitalFlowProviders, capability)
 			}
-			capitalFlowProviders = append(capitalFlowProviders, capability)
 		}
 		if settings.MarketCapitalFlow {
 			capability, ok := p.(provider.MarketCapitalFlowProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for market capital flow but does not implement MarketCapitalFlowProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "market capital flow")
+			} else {
+				marketCapitalFlowProviders = append(marketCapitalFlowProviders, capability)
 			}
-			marketCapitalFlowProviders = append(marketCapitalFlowProviders, capability)
 		}
 		if settings.HotRankings {
 			capability, ok := p.(provider.HotRankingProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for hot rankings but does not implement HotRankingProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "hot rankings")
+			} else {
+				hotRankingProviders = append(hotRankingProviders, capability)
 			}
-			hotRankingProviders = append(hotRankingProviders, capability)
 		}
 	}
 	// 股票搜索使用独立的源优先级：腾讯 Smartbox 按关键词检索，避免冷启动时扫描全市场目录；东方财富保留为后备。
@@ -432,9 +452,10 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		}
 		searchProvider, ok := p.(provider.StockSearchProvider)
 		if !ok {
-			return fmt.Errorf("provider %q is configured for stock search but does not implement StockSearchProvider", name)
+			logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock search")
+		} else {
+			stockSearchProviders = append(stockSearchProviders, searchProvider)
 		}
-		stockSearchProviders = append(stockSearchProviders, searchProvider)
 	}
 	if len(allProviders) == 0 {
 		return errors.New("provider priority has no enabled providers")
