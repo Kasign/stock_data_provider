@@ -901,7 +901,7 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("unexpected persisted report L3 content: %+v", payload)
 	}
 	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
-		!containsString(payload.Conclusion.DegradeReasons, "news_evidence_unavailable") {
+		!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") {
 		t.Fatalf("empty News input must produce a degraded non-actionable report, got %+v", payload.Conclusion)
 	}
 	if !containsString(payload.Limitations, "本次 Run 未收集到可用新闻证据") {
