@@ -195,6 +195,28 @@ func NewFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.E
 	return newsFeedStageExecutor{adapter: adapter}, nil
 }
 
+func resolveNewsFeedSourceEndpoints(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
+	switch snapshot.PolicyRef {
+	case stageport.NewsFeedConfiguredSourcesRef:
+		if len(snapshot.AllowedProviderCodes) != 0 {
+			return nil, stageport.ErrInvalidResourcePolicy
+		}
+	case stageport.ReportResearchCompositeRef:
+		if len(snapshot.AllowedProviderCodes) == 0 {
+			return nil, stageport.ErrInvalidResourcePolicy
+		}
+	default:
+		return nil, fmt.Errorf("unexpected News Feed ResourcePolicy ref %q", snapshot.PolicyRef)
+	}
+	if err := stageport.ValidateSnapshot(snapshot); err != nil {
+		return nil, fmt.Errorf("News Feed ResourcePolicy snapshot is invalid: %w", err)
+	}
+	if len(snapshot.AllowedSourceEndpointRefs) == 0 {
+		return nil, stageport.ErrInvalidResourcePolicy
+	}
+	return append([]string(nil), snapshot.AllowedSourceEndpointRefs...), nil
+}
+
 func (e newsFeedStageExecutor) ExecuteStage(
 	ctx context.Context,
 	request stageport.StageExecutionRequest,
@@ -202,14 +224,11 @@ func (e newsFeedStageExecutor) ExecuteStage(
 	if request.StageCode != newsstage.CollectFeedsStageCode {
 		return stageport.StageExecutionResult{}, fmt.Errorf("News Feed Stage Executor does not support stage code %q", request.StageCode)
 	}
-	if e.adapter == nil ||
-		request.ResourcePolicy.PolicyRef != stageport.NewsFeedConfiguredSourcesRef ||
-		len(request.ResourcePolicy.AllowedProviderCodes) != 0 ||
-		len(request.ResourcePolicy.AllowedSourceEndpointRefs) == 0 ||
-		stageport.ValidateSnapshot(request.ResourcePolicy) != nil {
+	sourceEndpointRefs, policyErr := resolveNewsFeedSourceEndpoints(request.ResourcePolicy)
+	if e.adapter == nil || policyErr != nil {
 		return failedNewsFeedStage("news_feed_resource_policy_invalid"), nil
 	}
-	output, err := e.adapter.Execute(ctx, request.RunRef, request.StageCode, request.ResourcePolicy.AllowedSourceEndpointRefs)
+	output, err := e.adapter.Execute(ctx, request.RunRef, request.StageCode, sourceEndpointRefs)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return stageport.StageExecutionResult{}, ctxErr

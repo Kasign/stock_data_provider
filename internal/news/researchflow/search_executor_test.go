@@ -240,6 +240,45 @@ func TestNewsSearchStageExecutorPropagatesRequestCancellation(t *testing.T) {
 	}
 }
 
+func TestResolveNewsFeedSourceEndpointsAcceptsReportCompositePolicy(t *testing.T) {
+	snapshot := stageport.ResourcePolicySnapshot{
+		PolicyRef:                 stageport.ReportResearchCompositeRef,
+		PolicyFingerprint:         strings.Repeat("a", 64),
+		AllowedProviderCodes:      []string{"eastmoney"},
+		AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("b", 64)},
+	}
+	got, err := resolveNewsFeedSourceEndpoints(snapshot)
+	if err != nil {
+		t.Fatalf("News Feed must consume Source/Endpoint refs from the report composite policy: %v", err)
+	}
+	if len(got) != 1 || got[0] != snapshot.AllowedSourceEndpointRefs[0] {
+		t.Fatalf("Feed Source/Endpoint refs = %v, want %v", got, snapshot.AllowedSourceEndpointRefs)
+	}
+}
+
+func TestResolveNewsFeedSourceEndpointsRejectsQuantOnlyPolicy(t *testing.T) {
+	snapshot := stageport.ResourcePolicySnapshot{
+		PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	if _, err := resolveNewsFeedSourceEndpoints(snapshot); err == nil {
+		t.Fatal("News Feed must not treat a Quant-only policy as a Feed Source allowlist")
+	}
+}
+
+func TestResolveNewsFeedSourceEndpointsAcceptsStandaloneFeedPolicy(t *testing.T) {
+	snapshot := stageport.ResourcePolicySnapshot{
+		PolicyRef:                 stageport.NewsFeedConfiguredSourcesRef,
+		PolicyFingerprint:         strings.Repeat("a", 64),
+		AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("b", 64)},
+	}
+	got, err := resolveNewsFeedSourceEndpoints(snapshot)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("standalone Feed policy should remain supported: refs=%v err=%v", got, err)
+	}
+}
+
 func TestNewsSearchStageExecutorRejectsUnsupportedStageCode(t *testing.T) {
 	executor := newNewsSearchExecutor(t, newsapp.StaticProviderSet{})
 	_, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
