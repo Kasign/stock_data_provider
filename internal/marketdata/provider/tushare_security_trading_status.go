@@ -12,6 +12,7 @@ import (
 )
 
 const tushareSecurityTradingStatusVersion = "tushare-stock-st-namechange-suspend-d-trade-cal-v2"
+const tushareSecurityNameSourceVersion = "tushare-namechange-effective-interval-v1"
 
 // FetchSecurityTradingStatus reconstructs date-effective security status using source records.
 // It intentionally does not substitute the current stock name for a missing historical name row.
