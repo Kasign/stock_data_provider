@@ -547,7 +547,11 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// News Feed Stage 使用明确的空结果测试执行器：本项只验证无新闻时的降级报告，
 	// 不把测试数据冒充真实新闻源；真实 Feed 源另属 P1-11 第二档。
 	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
-		runReportResearchMariaDBRedisL3(t, ctx, shared, db, redisClient, l3DataStore, dataModule, capacity, principalCtx)
+		runReportResearchMariaDBRedisL3(
+			t, ctx, shared, db, dataModule, capacity, principalCtx,
+			precollectedOrderBookRef, precollectedOrderBookAsOf,
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
+		)
 	})
 
 	// 2) 跨 Run fail-closed：第二个真实持久化的 Run + Run A 的合法 result_id。
@@ -717,11 +721,13 @@ func runReportResearchMariaDBRedisL3(
 	ctx context.Context,
 	shared *serverresources.Resources,
 	db *sql.DB,
-	redisClient *redis.Client,
-	l3DataStore *marketdatarepository.Store,
 	dataModule *marketdatabootstrap.Module,
 	capacity serverconfig.ResearchflowCapacity,
 	principalCtx context.Context,
+	precollectedOrderBookRef string,
+	precollectedOrderBookAsOf time.Time,
+	precollectedLimitPoolRef string,
+	precollectedLimitPoolAsOf time.Time,
 ) {
 	t.Helper()
 	sourceID := fmt.Sprintf("report-l3-empty-feed-%d", time.Now().UTC().UnixNano())
@@ -802,19 +808,15 @@ func runReportResearchMariaDBRedisL3(
 	if len(created.Stages) != 5 {
 		t.Fatalf("report.research created %d Stages, want 5", len(created.Stages))
 	}
-	orderBookRef, orderBookAsOf := seedQuantResearchL3OrderBook(
-		t, ctx, l3DataStore, l3SeedRiskTradeDate, created.Run.SystemAsOf,
-	)
-	if orderBookRef == "" || !orderBookAsOf.Before(created.Run.SystemAsOf) {
-		t.Fatalf("report L3 order-book snapshot is not PIT-bound: ref=%q as_of=%s run_as_of=%s",
-			orderBookRef, orderBookAsOf, created.Run.SystemAsOf)
+	// 复用前一个 Run 已持久化且早于当前 Run.SystemAsOf 的 PIT 快照。
+	// 不为同一证券/交易日重复采集或伪造第二份相同事实。
+	if precollectedOrderBookRef == "" || !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 order-book snapshot is not reusable PIT evidence: ref=%q as_of=%s run_as_of=%s",
+			precollectedOrderBookRef, precollectedOrderBookAsOf, created.Run.SystemAsOf)
 	}
-	limitPoolRef, limitPoolAsOf := seedQuantResearchL3LimitPool(
-		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, created.Run.SystemAsOf,
-	)
-	if limitPoolRef == "" || !limitPoolAsOf.Before(created.Run.SystemAsOf) {
-		t.Fatalf("report L3 limit-pool snapshot is not PIT-bound: ref=%q as_of=%s run_as_of=%s",
-			limitPoolRef, limitPoolAsOf, created.Run.SystemAsOf)
+	if precollectedLimitPoolRef == "" || !precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 limit-pool snapshot is not reusable PIT evidence: ref=%q as_of=%s run_as_of=%s",
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf, created.Run.SystemAsOf)
 	}
 
 	quantPrincipal := &platformsecurity.Principal{
@@ -861,6 +863,33 @@ func runReportResearchMariaDBRedisL3(
 		if !researchflowdomain.StageStatus(stage.Status).Terminal() || stage.OutputRef == nil {
 			t.Fatalf("report L3 Stage %s did not persist a terminal output: %+v", stage.StageCode, stage)
 		}
+	}
+
+	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	var riskStage *researchflowapplication.StageSnapshot
+	for index := range loaded.Stages {
+		if loaded.Stages[index].StageCode == "quant.risk" {
+			riskStage = &loaded.Stages[index]
+			break
+		}
+	}
+	if riskStage == nil || riskStage.OutputRef == nil {
+		t.Fatal("report L3 Run has no persisted quant.risk output")
+	}
+	riskResource, err := stageOutputResources.GetStageOutputResource(ctx, *riskStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read report L3 risk Stage output: %v", err)
+	}
+	var riskPayload quantstage.RiskOutput
+	if err := json.Unmarshal(riskResource.Content, &riskPayload); err != nil {
+		t.Fatalf("decode report L3 risk Stage output: %v", err)
+	}
+	if riskPayload.Status != "pass" || riskPayload.ResultStatus != "completed" ||
+		len(riskPayload.InputRefs) != 6 ||
+		riskPayload.InputRefs[2] != precollectedOrderBookRef ||
+		riskPayload.InputRefs[4] != precollectedLimitPoolRef {
+		t.Fatalf("report L3 risk did not reuse the authorized PIT snapshots: %+v", riskPayload)
 	}
 
 	record, err := owner.getRunResult.GetRunResult(principalCtx, created.Run.RunRef)
