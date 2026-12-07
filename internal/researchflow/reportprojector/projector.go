@@ -149,8 +149,8 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: read evidence: %v", ErrReportNotAvailable, err)
 	}
-	if len(quantResults) == 0 || len(evidence) == 0 {
-		return nil, fmt.Errorf("%w: missing authoritative inputs", ErrReportNotAvailable)
+	if len(quantResults) == 0 {
+		return nil, fmt.Errorf("%w: missing Quant results", ErrReportNotAvailable)
 	}
 
 	contextValue, err := p.produceResearchContext(ctx, request.RunRef, request.SystemAsOf, evidence)
@@ -242,14 +242,36 @@ func (p *Projector) produceResearchContext(
 		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: "degraded",
 		Required: true, Included: true, AssembledAt: systemAsOf, SystemAsOf: systemAsOf,
 	}
+	includedSections := []string{contextSectionID}
+	omittedSections := []researchapp.ContextOmittedSection{}
+	qualitySummary := researchapp.ContextQualitySummary{
+		Status: "degraded", ReasonCodes: []string{"derived_from_authorized_news_evidence"},
+	}
+	if len(evidence) == 0 {
+		// 新闻源本次没有产出可用证据，不应阻断已有 Quant + Risk 的研究报告。
+		// 用 Research 自身拥有的可选缺失 section 表达数据缺口，不创建空 Evidence/Claim。
+		section.SourceOwner = "research"
+		section.SourceRefs = []string{}
+		section.EvidenceRefs = []string{}
+		section.Required = false
+		section.Included = false
+		includedSections = []string{}
+		omittedSections = []researchapp.ContextOmittedSection{{
+			SectionID: contextSectionID, SourceOwner: "research", ReasonCode: "unavailable",
+			Required: false, SourceRefs: []string{},
+			SafeMessage: "本次 Run 未收集到可用新闻证据", Retryable: false,
+		}}
+		qualitySummary = researchapp.ContextQualitySummary{
+			Status: "degraded", MissingOptionalCount: 1,
+			ReasonCodes: []string{"news_evidence_unavailable"},
+		}
+	}
 	createdContext, err := p.deps.Context.CreateContext(ctx, researchapp.CreateContextCommand{
 		ResearchQuestion: contextQuestion, Scope: contextScope,
 		SubjectRefs: []string{runRef}, SystemAsOf: systemAsOf,
 		SectionRefs: []researchapp.ContextSectionRef{section},
-		QualitySummary: researchapp.ContextQualitySummary{
-			Status: "degraded", ReasonCodes: []string{"derived_from_authorized_news_evidence"},
-		},
-		IncludedSections: []string{contextSectionID}, OmittedSections: []researchapp.ContextOmittedSection{},
+		QualitySummary: qualitySummary,
+		IncludedSections: includedSections, OmittedSections: omittedSections,
 		BuilderVersion: contextBuilderVer,
 	})
 	if err != nil {

@@ -3,11 +3,14 @@ package reportprojector
 import (
 	"context"
 	"errors"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/llm"
+	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
@@ -46,6 +49,18 @@ type contextWriterStub struct {
 func (s *contextWriterStub) CreateContext(_ context.Context, command researchapp.CreateContextCommand) (researchapp.ResearchContext, error) {
 	s.createCalls++
 	s.lastCmd = command
+	if s.value.ContextID == "" {
+		s.value = researchapp.ResearchContext{
+			SchemaVersion: "1.0.0", ContextID: "ctx-1", ContextVersion: 1,
+			ResearchQuestion: command.ResearchQuestion, Scope: command.Scope,
+			SubjectRefs: append([]string{}, command.SubjectRefs...), SystemAsOf: command.SystemAsOf,
+			SectionRefs: append([]researchapp.ContextSectionRef{}, command.SectionRefs...),
+			QualitySummary: command.QualitySummary,
+			IncludedSections: append([]string{}, command.IncludedSections...),
+			OmittedSections: append([]researchapp.ContextOmittedSection{}, command.OmittedSections...),
+			BuilderVersion: command.BuilderVersion, CreatedAt: command.SystemAsOf,
+		}
+	}
 	return s.value, nil
 }
 
@@ -356,5 +371,79 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 		Payload:              []byte(`{}`),
 	}}); !errors.Is(err, ErrReportNotAvailable) {
 		t.Fatalf("invalid risk payload must fail closed, got %v", err)
+	}
+}
+
+
+func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) {
+	asOf := projectionRequest().SystemAsOf
+	riskDecision := quantrisk.Decision{
+		DecisionID: "risk-decision-1", Status: quantrisk.DecisionPass,
+		RuleSetVersion: "qnt-risk-tradability/1.0.0",
+		EvaluatedAt: asOf.Add(time.Minute).Format(time.RFC3339Nano),
+		SystemAsOf: asOf.Format(time.RFC3339Nano),
+		Reasons: []quantrisk.Reason{{
+			Code: "tradability_unverified", Severity: quantrisk.SeverityBlock,
+			Status: quantrisk.ReasonNotTriggered, SafeMessage: "可交易性事实已核验",
+			EvidenceRefs: []string{},
+		}},
+		InputRefs: []string{"snapshot-risk"},
+	}
+	riskPayload, err := quantresult.NewRiskPayload(riskDecision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	riskRaw, err := json.Marshal(riskPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z","algorithm_version":"trend-algorithm.v1"}`)
+	envelope := func(resultType, resultID, payloadVersion, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
+		return resultvalidation.QuantResultEnvelope{
+			SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+			PayloadSchemaVersion: payloadVersion, ResultID: resultID, ResultType: resultType,
+			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
+			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
+			ParameterFingerprint: "sha256:parameter-fingerprint",
+			InputSnapshotRefs: refs, QualityStatus: "valid", ResultStatus: "completed",
+			AuthorizationRef: "authorization-" + resultType, Payload: payload,
+		}
+	}
+	quantRegistry, err := resultvalidation.NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := validDeps()
+	deps.QuantResults = &quantSourceStub{results: []resultvalidation.QuantResultEnvelope{
+		envelope("trend", "quant_result:sha256:"+strings.Repeat("a", 64), "1.0.0", "20d", []string{"snapshot-trend"}, trendRaw),
+		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{"snapshot-risk"}, riskRaw),
+	}}
+	deps.QuantRules = quantRegistry
+	deps.Evidence = &evidenceSourceStub{records: []researchapp.EvidenceRecord{}}
+	deps.Context = &contextWriterStub{}
+	deps.ReportConclusion = &reportConclusionStub{value: researchapp.ReportConclusion{
+		Text: "量化结果可用，暂无新闻证据。", Actionability: "research_only",
+		DataStatus: "degraded", DegradeReasons: []string{"news_conclusions_missing"},
+		NewsConclusionRefs: []string{}, GeneratorVersion: researchapp.ReportConclusionRuleSet,
+	}}
+	projector, err := NewProjector(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	projection, err := projector.ProjectRunResult(context.Background(), projectionRequest())
+	if err != nil {
+		t.Fatalf("Quant + Risk should still produce a degraded report without news: %v", err)
+	}
+	if projection == nil || projection.ResultRef != "run-1" {
+		t.Fatalf("expected a persisted report projection, got %+v", projection)
+	}
+	if deps.Context.(*contextWriterStub).lastCmd.QualitySummary.MissingOptionalCount != 1 ||
+		len(deps.Context.(*contextWriterStub).lastCmd.IncludedSections) != 0 ||
+		len(deps.Context.(*contextWriterStub).lastCmd.OmittedSections) != 1 {
+		t.Fatalf("missing news must be represented as an omitted optional context section: %+v", deps.Context.(*contextWriterStub).lastCmd)
+	}
+	if deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs == nil ||
+		len(deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs) != 0 {
+		t.Fatalf("report conclusion must receive an empty, non-null news reference list: %+v", deps.ReportConclusion.(*reportConclusionStub).lastCmd)
 	}
 }
