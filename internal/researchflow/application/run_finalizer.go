@@ -17,7 +17,6 @@ import (
 // authoritative inputs for a report. Finalization must still persist ResultSummary.
 var ErrRunResultNotAvailable = errors.New("complete report is not available")
 
-
 type RunFinalizationSnapshotStore interface {
 	LoadRunFinalizationSnapshot(context.Context, string) (DeadlineFinalizationSnapshot, error)
 	FinalizeRunResult(context.Context, RunFinalizationRecord) (bool, error)

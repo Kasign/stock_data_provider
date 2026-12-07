@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/llm"
-	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
@@ -54,11 +54,11 @@ func (s *contextWriterStub) CreateContext(_ context.Context, command researchapp
 			SchemaVersion: "1.0.0", ContextID: "ctx-1", ContextVersion: 1,
 			ResearchQuestion: command.ResearchQuestion, Scope: command.Scope,
 			SubjectRefs: append([]string{}, command.SubjectRefs...), SystemAsOf: command.SystemAsOf,
-			SectionRefs: append([]researchapp.ContextSectionRef{}, command.SectionRefs...),
-			QualitySummary: command.QualitySummary,
+			SectionRefs:      append([]researchapp.ContextSectionRef{}, command.SectionRefs...),
+			QualitySummary:   command.QualitySummary,
 			IncludedSections: append([]string{}, command.IncludedSections...),
-			OmittedSections: append([]researchapp.ContextOmittedSection{}, command.OmittedSections...),
-			BuilderVersion: command.BuilderVersion, CreatedAt: command.SystemAsOf,
+			OmittedSections:  append([]researchapp.ContextOmittedSection{}, command.OmittedSections...),
+			BuilderVersion:   command.BuilderVersion, CreatedAt: command.SystemAsOf,
 		}
 	}
 	return s.value, nil
@@ -374,14 +374,13 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 	}
 }
 
-
 func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	riskDecision := quantrisk.Decision{
 		DecisionID: "risk-decision-1", Status: quantrisk.DecisionPass,
 		RuleSetVersion: "qnt-risk-tradability/1.0.0",
-		EvaluatedAt: asOf.Add(time.Minute).Format(time.RFC3339Nano),
-		SystemAsOf: asOf.Format(time.RFC3339Nano),
+		EvaluatedAt:    asOf.Add(time.Minute).Format(time.RFC3339Nano),
+		SystemAsOf:     asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
 			Code: "tradability_unverified", Severity: quantrisk.SeverityBlock,
 			Status: quantrisk.ReasonNotTriggered, SafeMessage: "可交易性事实已核验",
@@ -400,12 +399,12 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z","algorithm_version":"trend-algorithm.v1"}`)
 	envelope := func(resultType, resultID, payloadVersion, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
 		return resultvalidation.QuantResultEnvelope{
-			SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+			SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 			PayloadSchemaVersion: payloadVersion, ResultID: resultID, ResultType: resultType,
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
 			ParameterFingerprint: "sha256:parameter-fingerprint",
-			InputSnapshotRefs: refs, QualityStatus: "valid", ResultStatus: "completed",
+			InputSnapshotRefs:    refs, QualityStatus: "valid", ResultStatus: "completed",
 			AuthorizationRef: "authorization-" + resultType, Payload: payload,
 		}
 	}

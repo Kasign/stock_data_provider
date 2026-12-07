@@ -280,7 +280,6 @@ func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, 
 	return f.kind, f.err
 }
 
-
 func TestRunFinalizerPersistsSummaryWhenCompleteReportIsUnavailable(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
