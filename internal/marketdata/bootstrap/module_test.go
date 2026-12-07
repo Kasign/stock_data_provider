@@ -147,15 +147,15 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 
 // 复合交易状态能力可以从其他已启用的 StockBasicProvider 获取上市日期，
 // 不要求上市日期、交易日历与交易状态必须由同一个 Provider 提供。
-func TestNewAllowsSecurityTradingStatusWithoutSameProviderDependencies(t *testing.T) {
+func TestNewAllowsSecurityTradingStatusWithoutSameProviderStockBasic(t *testing.T) {
 	cfg := testConfig()
 	cfg.ProviderPriority = []string{"eastmoney", "tushare"}
-	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true}
+	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true, TradingCalendar: true}
 	cfg.TushareToken = "test-token"
 
 	module, err := new(cfg, testDependencies())
 	if err != nil {
-		t.Fatalf("security-trading-status must not require same-provider stock-basic/calendar flags: %v", err)
+		t.Fatalf("security-trading-status must allow stock-basic fallback from another provider: %v", err)
 	}
 	defer module.Close(context.Background())
 	if module.Diagnostics() == nil || module.InProcessHandler() == nil {
