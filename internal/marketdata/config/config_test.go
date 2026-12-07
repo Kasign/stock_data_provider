@@ -190,6 +190,16 @@ func TestLoadRejectsInvalidBooleanForProviderCapability(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsInvalidSecurityTradingStatusCapabilityBoolean(t *testing.T) {
+	setDefaultProviderConfig(t)
+	t.Setenv("MARKET_DATA_ALLOW_NO_STORAGE", "true")
+	t.Setenv("MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED", "sometimes")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid security-trading-status capability boolean must fail instead of silently using the default")
+	}
+}
+
 func TestLoadRejectsPlaceholderSecrets(t *testing.T) {
 	setDefaultProviderConfig(t)
 	if _, err := Load(); err == nil {
