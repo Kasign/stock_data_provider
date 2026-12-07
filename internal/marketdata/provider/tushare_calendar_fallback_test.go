@@ -64,7 +64,7 @@ func TestTushareTradingCalendarRejectsIncompleteFallback(t *testing.T) {
 		TotalDays: 2, TradingDays: 1,
 		Items:  []model.TradingCalendarDay{{Date: "2026-12-04", IsTradingDay: true}},
 		Source: "baostock", SourceVersion: "baostock-calendar-test-v1",
-		FetchedAt: time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC),
+		FetchedAt:     time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC),
 		QualityStatus: model.QualityDegraded,
 	}
 	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
