@@ -2,6 +2,7 @@ package template
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -134,7 +135,6 @@ func TestSplitPerStageParametersRejectsMalformedEnvelopes(t *testing.T) {
 		"extra root key":        `{"stages":{"a":{"x":1}},"symbol":"600036.SH"}`,
 		"stages not object":     `{"stages":[]}`,
 		"stages null":           `{"stages":null}`,
-		"empty subtree":         `{"stages":{"a":{}}}`,
 		"scalar subtree":        `{"stages":{"a":1}}`,
 		"array subtree":         `{"stages":{"a":[1]}}`,
 		"null subtree":          `{"stages":{"a":null}}`,
@@ -147,6 +147,47 @@ func TestSplitPerStageParametersRejectsMalformedEnvelopes(t *testing.T) {
 	}
 }
 
+type parameterScopeSchemaStub struct {
+	ref string
+}
+
+func (s parameterScopeSchemaStub) Validate(ctx context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
+	return ParameterSchemaSnapshot{Ref: ref, Version: "1.0.0", Fingerprint: strings.Repeat("a", 64)}, nil
+}
+
+type parameterScopeApplicabilityCapture struct {
+	values []json.RawMessage
+}
+
+func (e *parameterScopeApplicabilityCapture) Evaluate(_ context.Context, _ ApplicabilityRule, parameters json.RawMessage) (bool, string, error) {
+	e.values = append(e.values, append(json.RawMessage(nil), parameters...))
+	return true, "", nil
+}
+
+func TestSplitPerStageParametersAcceptsEmptyObjectSubtree(t *testing.T) {
+	split, err := SplitPerStageParameters(json.RawMessage(`{"stages":{"news.collect_feeds":{}}}`))
+	if err != nil {
+		t.Fatalf("an empty object is valid when the Stage Schema declares no parameters: %v", err)
+	}
+	if got := string(split["news.collect_feeds"]); got != "{}" {
+		t.Fatalf("empty Feed subtree = %q, want {}", got)
+	}
+}
+
+func TestResolveEvaluatesPerStageApplicabilityWithStageSubtree(t *testing.T) {
+	value := baselineTemplate()
+	value.ParameterScope = ParameterScopePerStage
+	value.Stages[0].Code = "news.collect_feeds"
+	parameters := json.RawMessage(`{"stages":{"news.collect_feeds":{}}}`)
+	evaluator := &parameterScopeApplicabilityCapture{}
+	_, err := Resolve(context.Background(), value, parameters, parameterScopeSchemaStub{ref: value.ParameterSchemaRef}, evaluator, nil)
+	if err != nil {
+		t.Fatalf("resolve per-Stage template: %v", err)
+	}
+	if len(evaluator.values) != 1 || string(evaluator.values[0]) != "{}" {
+		t.Fatalf("applicability received %#v, want only the Stage subtree {}", evaluator.values)
+	}
+}
 func TestSplitPerStageParametersAcceptsEmptyStageSet(t *testing.T) {
 	// An empty stage set is structurally valid; the caller reports the missing
 	// executable Stage codes, which produces a far better error than a parse
