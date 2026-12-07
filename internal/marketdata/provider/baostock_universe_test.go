@@ -141,7 +141,6 @@ func (f *fakeBaostockUniverseClient) QueryAllStocks(_ context.Context, tradeDate
 	return f.records, nil
 }
 
-
 func TestBaostockFetchHistoricalSecurityNameUsesDateCache(t *testing.T) {
 	client := &fakeBaostockUniverseClient{records: syntheticBaostockRecords(1200)}
 	provider := NewBaostock(client)
