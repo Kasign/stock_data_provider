@@ -1,7 +1,7 @@
 # Researchflow 模块卡点
 
-- 最后核验：2026-12-06
-- 代码基线：`7da5e46ff65a81deb5cdd49efb8103969d1e9ecc`
+- 最后核验：2026-12-07
+- 代码基线：`038e06810688ec5d0088fc5bd3de2058bc9d772c`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
@@ -15,13 +15,12 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
-| P1 | 完整报告型 RunResult 尚未由生产 Finalizer 自动生成 | Researchflow / Server / Web | 按 [09 v2](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：P1-01～P1-06 已完成（含 `output_kind` 与准入拒绝）；P1-07 装配受阻，见下一行 |
-| P1 | ~~Projector 无法装配：Run→Research Evidence 物化链路不存在~~ | News / Research / Server | **已解决（DEC-PLAT-002-081）**：新增 `availability_mode=degraded` 与 `availability_status` 标记；Researchflow 增 `researchflow_run_evidence` 幂等账本；组合根装配 Projector 并把降级限制传入报告 |
-| P1 | 已合入的 Projector 骨架与 v2 口径冲突 | Researchflow | **P1-04 已修复**：改为调用 Research 两层结论、模型可选、解释三态（complete/absent/failed/unconfigured）、降级不阻断；单测覆盖失败路径与三态，成功路径留 P1-11 L3 |
-| P1 | Research Context 的可信授权和 PIT 消费未闭环 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致 |
+| P1 | 完整报告真实 Run 尚未通过 | Researchflow / Server / Data / Quant | Projector 已生产装配；仍需目标环境启用 Tushare、准备盘口/涨跌停池 PIT 数据，完成真实 Run、完整 RunResult 生成与授权回读 |
+| P1 | Risk 交易状态事实依赖未完成生产配置 | Data / Server | Run 创建前已接入交易状态预采集与历史 PIT 复用；部署环境需启用 Tushare 的 stock_basic、trading_calendar、security_trading_status 并配置 Token |
+| P1 | Research Context 的可信授权和 PIT 消费需以真实 Run 验证 | Research / Researchflow / Server | CallerRef/Purpose 来自可信身份；Context.SystemAsOf 与 Run.SystemAsOf 一致，并保留可追溯证据 |
 | P1 | Worker 状态迁移、Storage CAS、Attempt fencing 和终态提交仍需持续审查 | Researchflow / Platform | 对关键竞争路径执行 MariaDB 并发/恢复测试，不修改已验证原子边界 |
-| P2 | 真实 LLM 生产消费者尚未形成 | LLM / Researchflow / Server | 真实 Provider、Gateway 版本/能力证据和 Run Stage 调用链通过 |
-| P2 | 完整真实 Run E2E 未完成 | 全模块 | Data/News 输入、Quant/Research 消费、Result 持久化、WebUI 回读在目标环境验证 |
+| P2 | 真实 LLM Provider 生产调用尚未验收 | LLM / Researchflow / Server | 若启用 LLM，取得真实 Provider/Gateway 响应与能力证据；无 LLM 路径仍须独立通过 |
+| P2 | 完整真实 Run E2E 未完成 | 全模块 | Data/News 输入、Quant/Research 消费、Result 持久化、Projector 生成及 WebUI 授权回读在目标环境验证 |
 
 ## 不可突破的规则
 

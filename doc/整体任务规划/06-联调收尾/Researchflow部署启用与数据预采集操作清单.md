@@ -2,7 +2,7 @@
 
 > 适用环境：部署机 `192.168.3.101` 上的 Root Server 单入口（docker-compose，web:8093 → server:8092）。
 > 责任边界：本文所有步骤由**用户在部署机执行**；代码侧旧 Analysis 删除与 WebUI Researchflow 迁移已完成并通过 CI，无需再改代码。
-> 更新日期：2026-11-30。部署地址和容器名按当前目标环境确认；配置项以当前分支的 `.env.example`、Compose 文件和 Server Config Loader 为准。
+> 更新日期：2026-12-07。部署地址和容器名按当前目标环境确认；配置项以当前分支的 `.env.example`、Compose 文件和 Server Config Loader 为准。
 > 关键提醒：预采集和 Run 必须使用目标市场最近一个**已收盘交易日**。不要固定沿用本文示例日期；执行前先从当前交易日历/数据源确认日期。
 
 ## 0. 先确认四个地址/路径
@@ -176,37 +176,45 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 - **HTTP 访问必须改 Cookie 配置**：见第 3.2 节末尾的 `OWNER_SESSION_COOKIE_SECURE` / `OWNER_SESSION_COOKIE_NAME`；默认的 `__Secure-owner_session` + Secure=true 在 HTTP 下会被浏览器拒绝，表现为“登录成功但一刷新就掉线”。
 - 若设了 `OWNER_SESSION_RESET_REQUIRED=true`，会强制重置密码，按页面提示重设。
 
-## 6. 预采集真实 PIT 事实数据（解“没数据”）
+## 6. 准备真实 PIT 事实数据
 
-`quant.research@2.0.0` 四个 Stage（sma20 / factor / trend / risk）依赖真实 PIT 事实，生产环境**没有自动预采集**（涨跌停 Worker 默认关闭，盘口只有 CLI）。以下在**部署机、能连 MariaDB、加载同一份 `.env`** 的环境执行。
+当前代码已把两类关键事实准备收进 Run 创建链路，避免依赖用户手工先点某个数据查询页面：
 
-前置条件（缺一不可）：
+### 6.1 交易日历与日线
 
-- 第 2 步的 server 已启动并完成 Migration（采集器直接写 MariaDB，表不存在会报错）。
-- `.env` 中 `DB_DSN` / `DB_NAME` 指向实际库（默认库名 `stock_analysis_server`）。
-- **不需要 Redis，也不需要 Provider API Key**；采集器只用 `DB_DSN` + eastmoney provider 默认配置。
+- WebUI 加载最近已收盘交易日时，Data 会查询覆盖最近 180 个自然日的交易日历，并将不可变 PIT 版本写入 MariaDB。180 天覆盖 `quant.research` Trend 最长 120 自然日窗口。
+- Data 日线读取采用「先读 MariaDB、只补缺失交易日」：库内完整覆盖时不请求 Provider；部分覆盖时只请求缺失交易日区间并合并落库。库内数据不自洽、日历不可用或增量补齐失败时，才回退原 Provider 全量读取路径。
+- Run 的 `SystemAsOf` 必须晚于本次日历版本的 `SystemObservedAt`；PIT 读取不会改用实时日历补洞。若数据库未配置、迁移未完成或不可变日历写入失败，Quant Stage 会按 PIT 缺失/质量门禁阻断，不会用工作日估算伪造有效交易日历。
 
-以标的 `600519.SH` 为例。先确认最近已收盘交易日，再设置日期变量（以下日期仅为格式占位，不可原样执行）：
+### 6.2 Risk 交易状态事实
 
-```bash
-TRADE_DATE="YYYY-MM-DD"  # 替换为最近已收盘交易日
+- 创建包含 `quant.risk` 的 Run 时，Server 在调用 Researchflow CreateRun、固定 `SystemAsOf` 之前，调用 Quant Bootstrap 的 Run 输入预采集 Port；由 Data 采集并持久化交易状态事实。
+- 已结束的历史交易日优先复用 MariaDB 中已持久化、核心事实完整且 `SystemObservedAt` 不晚于当前时点的 PIT 版本；不完整版本不会被当作完整缓存，才继续请求 Provider。
+- 当前仓库只有 Tushare 实现完整的 `SecurityTradingStatusProvider`（历史简称、ST、停复牌、上市/退市和交易日事实）。默认 Provider 配置关闭 Tushare；要启用 Risk 事实预采集，部署环境必须配置 Tushare Token，并开启以下能力：
+
+```dotenv
+MARKET_DATA_TUSHARE_ENABLED=true
+MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED=true
+MARKET_DATA_TUSHARE_TRADING_CALENDAR_ENABLED=true
+MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED=true
+MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 ```
 
+- 不要把 Token 写入仓库或提交到 Git。缺少 Token、未启用能力或 Provider 返回不完整事实时，Run 创建预采集会明确失败；不会伪造正常状态，也不会创建一个注定因 Risk 事实缺失而 partial 的 Run。
+- Tushare 同时提供完整日期覆盖的交易日历。若只启用默认 BaoStock 日历，BaoStock 日历虽覆盖完整自然日，但质量仍带有上游时间戳未暴露的降级证据；在没有可用 Tushare 日历时，不能据此保证 Quant 的严格日历质量门禁通过。
+
+### 6.3 仍需手工准备的 Risk 输入
+
+涨跌停池与五档盘口仍需确认目标日期/实时窗口有真实数据。当前相关 Worker 默认关闭，部署验收仍按 CLI 采集：
+
 ```bash
+TRADE_DATE="YYYY-MM-DD"  # 最近已收盘交易日
 cd <SRC_DIR>
-# 涨跌停池事实（只落库，不签发授权）；-trade-date 必填且须为已收盘交易日
 make limit-pool-collect ARGS="-symbol 600519.SH -trade-date $TRADE_DATE"
-# 真实五档盘口事实（只落库）
 make order-book-collect ARGS="-symbol 600519.SH"
 ```
 
-其余依赖说明：
-
-- **交易状态事实**：由 Risk Stage 读取时从 PIT 表构建；PIT 无数据时 Risk Stage 明确拒绝（fail-closed），不会降级成实时抓取。
-- **日线收盘序列 / 交易日历**：SMA20/factor/trend Stage 经 `DailyBarsCloseSeriesSnapshot` 读取 PIT 版本表（`market_data_daily_bar_versions`）与日历快照，由 Data provider 读取路径回写。库中尚无 PIT 数据时三个 Stage 会 degrade/fail。
-- **provider**：`configs/marketdata/providers.json` 已启用 eastmoney（quote/daily_bars/order_book/limit_pools 均为 true），确认部署机可访问其数据源。
-
-**关键提醒**：L3 测试里的种子数据全部位于 `internal/server/bootstrap/quant_research_l3_seed_test.go`（`_test.go`），部署时不会执行。若 Stage 因缺数据 degrade/fail，这是独立的数据补录项，不是代码缺陷。
+执行前确认 Server Migration 已完成、`DB_DSN` 指向目标 MariaDB，且 Eastmoney/BaoStock 等相应 Provider 能正常访问。命令只采集真实数据，不生成授权快照；Risk Stage 仍通过 Data Snapshot Creator 和授权 PIT Reader 消费数据。
 
 ## 7. 端到端验收（按顺序，问题会逐层暴露）
 
@@ -259,6 +267,6 @@ GROUP BY namespace;
 
 ## 9. 已知边界（非阻塞，但需知悉）
 
-- **结果区是降级渲染**：`/results` 返回 `authorized_domain_results`（Quant 指标/因子/趋势 + risk 状态，risk 无 payload），不是完整研究报告。完整报告唯一 Owner（RF-BLOCK-007，需真实 LLM projector）仍 OPEN，生产 projector 注入 nil。按本轮用户决策，页面明确标注“非完整研究报告”即可。
+- **完整报告 Projector**：已由 Server 生产组合装配，LLM Provider 可选；无 LLM 路径也必须能产出规则结论与解释状态。代码装配完成不等于真实 Run 验收通过；仍需用目标环境的真实 PIT 数据完成完整报告生成与授权回读。
 - **交易日语义**：契约层未传 `asOfDate` 时取 UTC 当天；周末/节假日跑 Run，risk 的 `trade_date` 会落在非交易日并被 Stage 门禁拒绝。页面应传入最近已收盘交易日。
 - **数据可重建**：按仓库规则 16，表和数据可手动清空重建，无需保留历史逻辑数据。
