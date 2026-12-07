@@ -114,6 +114,13 @@ type TradingCalendarProvider interface {
 }
 
 // HistoricalRiskWarningProvider returns the exact-date ST indicator for one A-share.
+// HistoricalSecurityNameProvider 返回指定交易日的证券名称快照；不声明跨日期有效区间。
+type HistoricalSecurityNameProvider interface {
+	NamedProvider
+	FetchHistoricalSecurityName(ctx context.Context, symbol, tradeDate string) (string, error)
+	HistoricalSecurityNameSourceVersion() string
+}
+
 type HistoricalRiskWarningProvider interface {
 	NamedProvider
 	FetchHistoricalRiskWarningStatus(ctx context.Context, symbol, tradeDate string) (model.RiskWarningStatus, error)
