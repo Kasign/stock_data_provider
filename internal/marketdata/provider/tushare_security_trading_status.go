@@ -374,7 +374,12 @@ func (p *Tushare) fetchHistoricalRiskWarningStatusWithFallback(ctx context.Conte
 			failures = append(failures, fallback.Name()+": returned unknown or unsupported risk-warning status")
 			continue
 		}
-		return candidate, fallback.Name(), fallback.HistoricalRiskWarningSourceVersion(), nil
+		version := strings.TrimSpace(fallback.HistoricalRiskWarningSourceVersion())
+		if version == "" {
+			failures = append(failures, fallback.Name()+": source version is missing")
+			continue
+		}
+		return candidate, fallback.Name(), version, nil
 	}
 	return model.RiskWarningUnknown, "", "", fmt.Errorf("all historical risk-warning providers failed: %s", strings.Join(failures, "; "))
 }
