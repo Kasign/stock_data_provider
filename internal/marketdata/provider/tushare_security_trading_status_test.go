@@ -13,16 +13,17 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
-
 type fakeHistoricalSecurityNameProvider struct {
-	name string
-	value string
+	name    string
+	value   string
 	version string
-	err error
+	err     error
 }
 
 func (p fakeHistoricalSecurityNameProvider) Name() string { return p.name }
-func (p fakeHistoricalSecurityNameProvider) HistoricalSecurityNameSourceVersion() string { return p.version }
+func (p fakeHistoricalSecurityNameProvider) HistoricalSecurityNameSourceVersion() string {
+	return p.version
+}
 func (p fakeHistoricalSecurityNameProvider) FetchHistoricalSecurityName(_ context.Context, symbol, tradeDate string) (string, error) {
 	if symbol != "600519.SH" || tradeDate != "2026-10-22" {
 		return "", fmt.Errorf("unexpected historical-name request: %s/%s", symbol, tradeDate)
@@ -46,7 +47,7 @@ func TestTushareHistoricalSecurityNameFallsBackToExactDateProvider(t *testing.T)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"code": 0, "msg": "", "data": map[string]any{
 				"fields": []string{"ts_code", "name", "start_date", "end_date", "ann_date", "change_reason"},
-				"items": [][]any{},
+				"items":  [][]any{},
 			},
 		})
 	}))
