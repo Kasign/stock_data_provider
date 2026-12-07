@@ -216,8 +216,8 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 }
 
-// resolveQuantDailyBarsProviders 从 ResourcePolicy 快照取 Data 声明的 DailyBars 来源集合。
-// Quant 不固定具体 Provider：只要快照已通过策略校验、集合非空，就按原样下传给 Data 读取。
+// resolveQuantDailyBarsProviders 从独立 Quant 策略或报告组合策略中提取 Data 的 DailyBars 来源集合。
+// 组合策略还包含 Feed 引用；Quant 只消费其中已校验的 DailyBars Provider 白名单。
 func resolveQuantDailyBarsProviders(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
 	if snapshot.PolicyRef != stageport.QuantDailyBarsProvidersRef &&
 		snapshot.PolicyRef != stageport.ReportResearchCompositeRef {
