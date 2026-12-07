@@ -33,18 +33,17 @@ type Baostock struct {
 	client baostockDailyClient
 
 	// universeMu 保护证券目录缓存；目录请求是低频操作，网络查询在锁内完成以避免重复抓取。
-	universeMu        sync.Mutex
-	universe          *model.StockUniverseSnapshot
-	universeFetchedAt time.Time
-	historicalNameMu      sync.Mutex
-	historicalNames       map[string]map[string]string
+	universeMu             sync.Mutex
+	universe               *model.StockUniverseSnapshot
+	universeFetchedAt      time.Time
+	historicalNameMu       sync.Mutex
+	historicalNames        map[string]map[string]string
 	historicalNameDateFIFO []string
 }
 
 func NewBaostock(client baostockDailyClient) *Baostock {
 	return &Baostock{client: client}
 }
-
 
 const baostockHistoricalSecurityNameVersion = "baostock-query-all-stock-name-v1"
 const baostockHistoricalNameCacheDates = 5
