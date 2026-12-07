@@ -27,21 +27,21 @@ import (
 func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurrent, evidenceRef string) newsconfig.Config {
 	return newsFeedStartupConfigAt(
 		t, sourceID, policyVersion, expectedCurrent, evidenceRef,
-		"https://feed.example.test/rss.xml", "feed.example.test", "feed.example.test",
+		"https://feed.example.test/rss.xml", "feed.example.test", "Feed Integration Publisher", "feed.example.test",
 	)
 }
 
 func newsFeedStartupConfigAt(
 	t *testing.T,
 	sourceID, policyVersion, expectedCurrent, evidenceRef string,
-	endpointURL, endpointHost, publisherDomain string,
+	endpointURL, endpointHost, publisherName, publisherDomain string,
 ) newsconfig.Config {
 	t.Helper()
 	entry := map[string]any{
 		"source_id":                sourceID,
 		"endpoint_id":              "primary",
 		"url":                      endpointURL,
-		"publisher_name":           "Feed Integration Publisher",
+		"publisher_name":           publisherName,
 		"publisher_domain":         publisherDomain,
 		"access_method":            "rss",
 		"source_policy_version_id": policyVersion,
