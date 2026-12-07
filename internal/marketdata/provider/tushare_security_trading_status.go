@@ -55,9 +55,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 	if exchange == "BSE" {
 		calendarExchange = "SSE"
 	}
-	tradingDay, err := p.fetchSecurityTradingDay(ctx, calendarExchange, compactDate)
+	tradingDay, calendarSource, err := p.fetchSecurityTradingDay(ctx, calendarExchange, compactDate)
 	if err != nil {
-		return nil, fmt.Errorf("Tushare trade_cal for %s: %w", date, err)
+		return nil, fmt.Errorf("trading calendar for %s: %w", date, err)
 	}
 	// 上市前的交易日不是“上市状态未知”：上市日期本身是可验证事实，
 	// 交易日序号为 0。无需再用 namechange/stock_st/suspend_d 推断尚未上市证券的状态。
@@ -104,6 +104,11 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		FetchedAt:                providerNowUTC(),
 		QualityStatus:            model.QualityDegraded,
 		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
+		
+	}
+
+	if calendarSource != p.Name() {
+		result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "trading_calendar_fallback_source_"+calendarSource)
 	}
 
 	historicalRiskStatus := model.RiskWarningUnknown
@@ -183,7 +188,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			result.QualityStatus = model.QualityUnknown
 			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "listing_trading_day_number_not_verified_for_beijing_exchange")
 		} else {
-			count, countErr := p.countListingTradingDays(ctx, exchange, listingDateValue, tradeDate)
+			count, listingCalendarSource, countErr := p.countListingTradingDays(ctx, exchange, listingDateValue, tradeDate)
 			if countErr != nil || count < 1 {
 				result.ListingStatusKnown = false
 				result.QualityStatus = model.QualityUnknown
@@ -191,6 +196,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			} else {
 				result.ListingTradingDayNumber = count
 				result.ListingStatusKnown = true
+				if listingCalendarSource != p.Name() {
+					result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "listing_calendar_fallback_source_"+listingCalendarSource)
+				}
 			}
 		}
 	}
@@ -478,104 +486,45 @@ func delistingStatusFromHistoricalName(name string) model.DelistingStatus {
 	return model.DelistingStatusUnknown
 }
 
-func (p *Tushare) fetchSecurityTradingDay(ctx context.Context, exchange, compactDate string) (bool, error) {
-	table, err := p.fetchCapabilityTable(ctx, "trade_cal", map[string]string{
-		"exchange": exchange, "start_date": compactDate, "end_date": compactDate,
-	}, "exchange,cal_date,is_open")
+func (p *Tushare) fetchSecurityTradingDay(ctx context.Context, exchange, compactDate string) (bool, string, error) {
+	flags, source, err := p.fetchTradingCalendarFlags(ctx, exchange, compactDate, compactDate)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
-	if len(table.rows) != 1 {
-		return false, fmt.Errorf("expected one calendar row for %s/%s, received %d", exchange, compactDate, len(table.rows))
+	flag, ok := flags[compactDate]
+	if !ok {
+		return false, "", fmt.Errorf("calendar is missing requested date %s", compactDate)
 	}
-	exchangeValue, err := table.stringValue(table.rows[0], "exchange")
-	if err != nil || !strings.EqualFold(strings.TrimSpace(exchangeValue), exchange) {
-		return false, fmt.Errorf("calendar exchange does not match requested exchange %s", exchange)
-	}
-	date, err := table.stringValue(table.rows[0], "cal_date")
-	if err != nil {
-		return false, err
-	}
-	normalizedDate, err := tushareCompactDate(date)
-	if err != nil || normalizedDate != compactDate {
-		return false, fmt.Errorf("calendar row date does not match requested date %s", compactDate)
-	}
-	open, err := table.stringValue(table.rows[0], "is_open")
-	if err != nil {
-		return false, err
-	}
-	switch strings.TrimSpace(open) {
-	case "0":
-		return false, nil
-	case "1":
-		return true, nil
-	default:
-		return false, fmt.Errorf("calendar is_open has invalid value %q", open)
-	}
+	return flag, source, nil
 }
 
-func (p *Tushare) countListingTradingDays(ctx context.Context, exchange string, listingDate, tradeDate time.Time) (int, error) {
+func (p *Tushare) countListingTradingDays(ctx context.Context, exchange string, listingDate, tradeDate time.Time) (int, string, error) {
 	if listingDate.After(tradeDate) {
-		return 0, errors.New("listing date is after requested trade date")
+		return 0, "", errors.New("listing date is after requested trade date")
 	}
 	const chunkDays = 3500
 	count := 0
+	source := p.Name()
 	for start := listingDate; !start.After(tradeDate); {
 		end := start.AddDate(0, 0, chunkDays-1)
 		if end.After(tradeDate) {
 			end = tradeDate
 		}
-		startCompact := start.Format("20060102")
-		endCompact := end.Format("20060102")
-		table, err := p.fetchCapabilityTable(ctx, "trade_cal", map[string]string{
-			"exchange": exchange, "start_date": startCompact, "end_date": endCompact,
-		}, "exchange,cal_date,is_open")
+		flags, chunkSource, err := p.fetchTradingCalendarFlags(ctx, exchange, start.Format("20060102"), end.Format("20060102"))
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
-		expectedDays := int(end.Sub(start)/(24*time.Hour)) + 1
-		if len(table.rows) != expectedDays {
-			return 0, fmt.Errorf("listing calendar coverage mismatch for %s..%s: expected %d dates, received %d", startCompact, endCompact, expectedDays, len(table.rows))
+		if chunkSource != p.Name() {
+			source = chunkSource
 		}
-		seen := make(map[string]struct{}, len(table.rows))
-		for index, row := range table.rows {
-			exchangeValue, err := table.stringValue(row, "exchange")
-			if err != nil || !strings.EqualFold(strings.TrimSpace(exchangeValue), exchange) {
-				return 0, fmt.Errorf("listing calendar row %d has mismatched exchange %q", index, exchangeValue)
-			}
-			dateRaw, err := table.stringValue(row, "cal_date")
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %d: %w", index, err)
-			}
-			date, err := tushareISODate(dateRaw)
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %d: %w", index, err)
-			}
-			if date < start.Format("2006-01-02") || date > end.Format("2006-01-02") {
-				return 0, fmt.Errorf("listing calendar returned out-of-range date %s", date)
-			}
-			if _, duplicate := seen[date]; duplicate {
-				return 0, fmt.Errorf("listing calendar returned duplicate date %s", date)
-			}
-			seen[date] = struct{}{}
-			open, err := table.stringValue(row, "is_open")
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %s has no is_open value", date)
-			}
-			switch strings.TrimSpace(open) {
-			case "1":
+		for _, isTradingDay := range flags {
+			if isTradingDay {
 				count++
-			case "0":
-			default:
-				return 0, fmt.Errorf("listing calendar row %s has invalid is_open value %q", date, open)
 			}
-		}
-		if len(seen) != expectedDays {
-			return 0, fmt.Errorf("listing calendar has incomplete date coverage for %s..%s", startCompact, endCompact)
 		}
 		start = end.AddDate(0, 0, 1)
 	}
-	return count, nil
+	return count, source, nil
 }
 
 func tushareCalendarExchange(symbol string) (string, error) {
