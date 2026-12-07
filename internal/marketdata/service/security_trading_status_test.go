@@ -48,7 +48,6 @@ func validSecurityTradingStatusFixture(source string) *model.SecurityTradingStat
 	}
 }
 
-
 func TestSecurityTradingStatusAcceptsExactDateNameOnlyWithProvenance(t *testing.T) {
 	snapshot := validSecurityTradingStatusFixture("baostock")
 	snapshot.NameEffectiveFrom = ""
