@@ -124,7 +124,6 @@ func TestSecurityTradingStatusRejectsFutureDateAndMissingProvider(t *testing.T) 
 	}
 }
 
-
 func TestReusableHistoricalSecurityTradingStatusRequiresCompleteCoreFacts(t *testing.T) {
 	now := time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC)
 	observedAt := now.Add(-time.Hour)

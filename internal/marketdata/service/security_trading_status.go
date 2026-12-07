@@ -113,7 +113,6 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 	return nil, fmt.Errorf("all security-trading-status providers failed: %s", strings.Join(failures, "; "))
 }
 
-
 // reusableHistoricalSecurityTradingStatus 只复用已持久化且核心交易事实完整的历史版本。
 // 缺少风险警示、停牌、上市或交易日事实时继续请求 Provider，避免把暂时缺失永久缓存。
 func reusableHistoricalSecurityTradingStatus(
