@@ -104,7 +104,6 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		FetchedAt:                providerNowUTC(),
 		QualityStatus:            model.QualityDegraded,
 		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
-		
 	}
 
 	if calendarSource != p.Name() {
