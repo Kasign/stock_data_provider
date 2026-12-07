@@ -26,10 +26,13 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -540,6 +543,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 停掉 Worker，避免它认领下面创建的第二个 Run 并引入非确定性输出。
 	child.stop(t)
 
+	// 先用真实 MariaDB/Redis、真实 Quant Stage 和真实 Finalizer 跑通完整报告。
+	// News Feed Stage 使用明确的空结果测试执行器：本项只验证无新闻时的降级报告，
+	// 不把测试数据冒充真实新闻源；真实 Feed 源另属 P1-11 第二档。
+	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
+		runReportResearchMariaDBRedisL3(t, ctx, shared, db, redisClient, l3DataStore, dataModule, capacity, principalCtx)
+	})
+
 	// 2) 跨 Run fail-closed：第二个真实持久化的 Run + Run A 的合法 result_id。
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
@@ -653,5 +663,249 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		if _, err := owner.execution.readNewsEvidenceForRun(ctx, forged, newsRequest); err == nil {
 			t.Fatalf("伪造 News RunRef %q 必须 fail-closed", forged)
 		}
+	}
+}
+
+
+type reportL3EmptyFeedExecutor struct {
+	sourceID string
+}
+
+func (e reportL3EmptyFeedExecutor) ExecuteStage(
+	ctx context.Context,
+	request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if err := ctx.Err(); err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	if request.StageCode != newsstage.CollectFeedsStageCode || e.sourceID == "" {
+		return stageport.StageExecutionResult{}, errors.New("unexpected News Feed Stage request")
+	}
+	payload, err := json.Marshal(newsstage.FeedCollectionOutput{
+		Status: "empty", FailureCode: "", SourceCount: 1,
+		SuccessSourceCount: 0, EmptySourceCount: 1, SkippedSourceCount: 0,
+		FailedSourceCount: 0, CollectedEntryCount: 0, IngestedCount: 0,
+		Sources: []newsstage.FeedSourceOutcome{{
+			SourceID: e.sourceID, EndpointID: "primary", Status: "empty",
+			CollectedCount: 0, IngestedCount: 0, NewsIDs: []string{},
+			ErrorCode: "", Retryable: false,
+		}},
+	})
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	quality, err := json.Marshal(newsstage.FeedCollectionQualitySummary{
+		Status: "empty", SourceCount: 1, SuccessSourceCount: 0,
+		EmptySourceCount: 1, SkippedSourceCount: 0, FailedSourceCount: 0,
+		CollectedEntryCount: 0, IngestedCount: 0,
+	})
+	if err != nil {
+		return stageport.StageExecutionResult{}, err
+	}
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptSucceeded,
+		StageStatus:   stageport.StageSucceeded,
+		ProviderResult: &stageport.ProviderResult{
+			OutputType: newsstage.CollectFeedsOutputType,
+			SchemaVersion: newsstage.CollectFeedsSchemaVersion,
+			Payload: payload, QualitySummary: quality, DiagnosticRefs: []string{},
+		},
+	}, nil
+}
+
+func runReportResearchMariaDBRedisL3(
+	t *testing.T,
+	ctx context.Context,
+	shared *serverresources.Resources,
+	db *sql.DB,
+	redisClient *redis.Client,
+	l3DataStore *marketdatarepository.Store,
+	dataModule *marketdatabootstrap.Module,
+	capacity serverconfig.ResearchflowCapacity,
+	principalCtx context.Context,
+) {
+	t.Helper()
+	sourceID := fmt.Sprintf("report-l3-empty-feed-%d", time.Now().UTC().UnixNano())
+	feedConfig := newsFeedStartupConfig(
+		t, sourceID, "source-policy-v1", "", "operator-authorization:"+sourceID+":v1",
+	)
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("create report L3 News Repository: %v", err)
+	}
+	owner, err := newResearchflowOwnerComposition(
+		ctx, shared, newsRepository, feedConfig, capacity, 90*time.Second, dataModule,
+	)
+	if err != nil {
+		t.Fatalf("create report L3 Owner composition: %v", err)
+	}
+	if owner.execution.projector == nil {
+		t.Fatal("report.research composition has no production Report Projector")
+	}
+	if err := owner.publishWorkflowTemplate(ctx); err != nil {
+		t.Fatalf("publish report L3 workflow templates: %v", err)
+	}
+	reportTemplateFound := false
+	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
+		if summary.Ref == "report.research" && summary.Version == "1.0.0" &&
+			summary.OutputKind == "complete_report" {
+			reportTemplateFound = true
+			break
+		}
+	}
+	if !reportTemplateFound {
+		t.Fatal("production WorkflowSet does not expose report.research@1.0.0 as complete_report")
+	}
+
+	// Replace only the News Feed executor for this L3 test with a deterministic
+	// empty result. The real News Output Registry, ResourcePolicy, Quant stages,
+	// Research Service, Projector, Runtime, Finalizer and MariaDB writes remain active.
+	feedExecutorFound := false
+	for moduleIndex := range owner.execution.moduleCapabilities {
+		for stageIndex := range owner.execution.moduleCapabilities[moduleIndex].Stages {
+			capability := &owner.execution.moduleCapabilities[moduleIndex].Stages[stageIndex]
+			if capability.Registration.StageCode == newsstage.CollectFeedsStageCode {
+				capability.Registration.Executor = reportL3EmptyFeedExecutor{sourceID: sourceID}
+				feedExecutorFound = true
+			}
+		}
+	}
+	if !feedExecutorFound {
+		t.Fatal("News capability declaration omitted the Feed Stage executor")
+	}
+
+	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	if err != nil {
+		t.Fatalf("read report L3 Quant parameters: %v", err)
+	}
+	var parameterDocument struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if err := json.Unmarshal(parameters, &parameterDocument); err != nil {
+		t.Fatalf("decode report L3 Quant parameters: %v", err)
+	}
+	if parameterDocument.Stages == nil {
+		t.Fatal("report L3 Quant parameter golden has no stages object")
+	}
+	parameterDocument.Stages[newsstage.CollectFeedsStageCode] = json.RawMessage(`{}`)
+	parameters, err = json.Marshal(parameterDocument)
+	if err != nil {
+		t.Fatalf("encode report L3 parameters: %v", err)
+	}
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "report.research", TemplateVersion: "1.0.0",
+		InputSnapshotRefs: []string{}, Parameters: parameters,
+	})
+	if err != nil {
+		t.Fatalf("create report.research Run: %v", err)
+	}
+	if len(created.Stages) != 5 {
+		t.Fatalf("report.research created %d Stages, want 5", len(created.Stages))
+	}
+	orderBookRef, orderBookAsOf := seedQuantResearchL3OrderBook(
+		t, ctx, l3DataStore, l3SeedRiskTradeDate, created.Run.SystemAsOf,
+	)
+	if orderBookRef == "" || !orderBookAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 order-book snapshot is not PIT-bound: ref=%q as_of=%s run_as_of=%s",
+			orderBookRef, orderBookAsOf, created.Run.SystemAsOf)
+	}
+	limitPoolRef, limitPoolAsOf := seedQuantResearchL3LimitPool(
+		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, created.Run.SystemAsOf,
+	)
+	if limitPoolRef == "" || !limitPoolAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 limit-pool snapshot is not PIT-bound: ref=%q as_of=%s run_as_of=%s",
+			limitPoolRef, limitPoolAsOf, created.Run.SystemAsOf)
+	}
+
+	quantPrincipal := &platformsecurity.Principal{
+		Kind: platformsecurity.IdentityService, AuthMethod: platformsecurity.AuthMethodServiceBearer,
+		Subject: quantbootstrap.QuantServicePrincipalRef, Scopes: []string{quantbootstrap.QuantDataReadScope},
+	}
+	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, quantPrincipal)
+	if err != nil {
+		t.Fatalf("create in-process report L3 Worker Runtime: %v", err)
+	}
+	if err := component.Start(ctx); err != nil {
+		t.Fatalf("start report L3 Worker Runtime: %v", err)
+	}
+	t.Cleanup(func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stopCancel()
+		if err := component.Stop(stopCtx); err != nil {
+			t.Errorf("stop report L3 Worker Runtime: %v", err)
+		}
+	})
+
+	deadline := time.Now().Add(45 * time.Second)
+	var loaded researchflowbootstrap.CreateRunResult
+	for {
+		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll report L3 Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("report L3 Run did not finalize; status=%s", loaded.Run.Status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
+		t.Fatalf("report L3 Run status=%s, want succeeded; stages=%+v", loaded.Run.Status, loaded.Stages)
+	}
+	if len(loaded.Stages) != 5 {
+		t.Fatalf("terminal report L3 Run has %d Stages, want 5", len(loaded.Stages))
+	}
+	for _, stage := range loaded.Stages {
+		if !researchflowdomain.StageStatus(stage.Status).Terminal() || stage.OutputRef == nil {
+			t.Fatalf("report L3 Stage %s did not persist a terminal output: %+v", stage.StageCode, stage)
+		}
+	}
+
+	record, err := owner.getRunResult.GetRunResult(principalCtx, created.Run.RunRef)
+	if err != nil {
+		t.Fatalf("authorized report L3 read-back: %v", err)
+	}
+	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.0.0" {
+		t.Fatalf("persisted report identity = %+v", record)
+	}
+	var payload struct {
+		SchemaVersion string `json:"schema_version"`
+		RunRef string `json:"run_ref"`
+		Sources struct {
+			QuantResultRefs []string `json:"quant_result_refs"`
+			EvidenceRefs []string `json:"evidence_refs"`
+			ClaimRefs []string `json:"claim_refs"`
+		} `json:"sources"`
+		Conclusion struct {
+			Actionability string `json:"actionability"`
+			DataStatus string `json:"data_status"`
+			DegradeReasons []string `json:"degrade_reasons"`
+			NewsConclusionRefs []string `json:"news_conclusion_refs"`
+		} `json:"conclusion"`
+		ExplanationStatus string `json:"explanation_status"`
+		RiskDecision struct {
+			Status string `json:"status"`
+		} `json:"risk_decision"`
+		Limitations []string `json:"limitations"`
+	}
+	if err := json.Unmarshal(record.Payload, &payload); err != nil {
+		t.Fatalf("decode persisted report L3 payload: %v", err)
+	}
+	if payload.SchemaVersion != "2.0.0" || payload.RunRef != created.Run.RunRef ||
+		len(payload.Sources.QuantResultRefs) != 4 ||
+		len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
+		len(payload.Conclusion.NewsConclusionRefs) != 0 ||
+		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
+		t.Fatalf("unexpected persisted report L3 content: %+v", payload)
+	}
+	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
+		!containsString(payload.Conclusion.DegradeReasons, "news_evidence_unavailable") {
+		t.Fatalf("empty News input must produce a degraded non-actionable report, got %+v", payload.Conclusion)
+	}
+	if !containsString(payload.Limitations, "本次 Run 未收集到可用新闻证据") {
+		t.Fatalf("report limitations omit the missing-News disclosure: %v", payload.Limitations)
 	}
 }
