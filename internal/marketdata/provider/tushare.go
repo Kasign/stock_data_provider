@@ -32,6 +32,7 @@ type Tushare struct {
 	stockBasicFallbacks      []StockBasicProvider
 	tradingCalendarFallbacks []TradingCalendarProvider
 	riskWarningFallbacks     []HistoricalRiskWarningProvider
+	securityNameFallbacks    []HistoricalSecurityNameProvider
 }
 
 // SetStockBasicFallbackProviders 按 Data 的 Provider 优先级注入上市日期后备来源。
@@ -57,6 +58,14 @@ func (p *Tushare) SetHistoricalRiskWarningFallbackProviders(providers []Historic
 		return
 	}
 	p.riskWarningFallbacks = append([]HistoricalRiskWarningProvider(nil), providers...)
+}
+
+// SetHistoricalSecurityNameFallbackProviders 注入按优先级排列的历史日期名称快照来源。
+func (p *Tushare) SetHistoricalSecurityNameFallbackProviders(providers []HistoricalSecurityNameProvider) {
+	if p == nil {
+		return
+	}
+	p.securityNameFallbacks = append([]HistoricalSecurityNameProvider(nil), providers...)
 }
 
 // HTTPDoer 是 Provider 调用外部 HTTP 服务所需的最小接口。
