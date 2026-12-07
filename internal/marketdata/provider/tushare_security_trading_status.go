@@ -131,12 +131,13 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 
 	// stock_st 是按交易日提供的风险警示板名单；名称前缀只作为一致性校验，不作为权威状态回退。
 	authoritativeRiskStatus := model.RiskWarningUnknown
+	var riskStatusSource, riskStatusSourceVersion string
 	var riskStatusErr error
 	if !tradingDay {
 		// stock_st 是交易日名单；无交易日的空响应不能证明该证券属于普通状态。
 		riskStatusErr = errors.New("Tushare stock_st 只能确认交易日的风险警示状态")
 	} else {
-		authoritativeRiskStatus, riskStatusErr = p.fetchHistoricalRiskWarningStatus(ctx, symbol, compactDate)
+		authoritativeRiskStatus, riskStatusSource, riskStatusSourceVersion, riskStatusErr = p.fetchHistoricalRiskWarningStatusWithFallback(ctx, symbol, compactDate)
 	}
 	if riskStatusErr != nil {
 		result.RiskWarningStatus = model.RiskWarningUnknown
@@ -163,6 +164,8 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_name_and_authoritative_st_list_conflict")
 	} else {
 		result.RiskWarningStatus = authoritativeRiskStatus
+		result.RiskWarningSource = riskStatusSource
+		result.RiskWarningSourceVersion = riskStatusSourceVersion
 	}
 	if strings.TrimSpace(listingDate) == "" {
 		result.ListingStatusKnown = false
@@ -345,6 +348,34 @@ func (p *Tushare) fetchSecurityListingDate(ctx context.Context, symbol string) (
 
 // fetchHistoricalRiskWarningStatus 用 Tushare stock_st 的指定交易日名单确认 ST 状态。
 // 该接口历史数据从 2000-01-01 开始；历史范围外或请求失败时返回错误而不是推断为正常。
+func (p *Tushare) fetchHistoricalRiskWarningStatusWithFallback(ctx context.Context, symbol, compactDate string) (model.RiskWarningStatus, string, string, error) {
+	status, err := p.fetchHistoricalRiskWarningStatus(ctx, symbol, compactDate)
+	if err == nil {
+		return status, p.Name(), "tushare-stock-st-v1", nil
+	}
+	failures := []string{p.Name() + ": " + err.Error()}
+	tradeDate, dateErr := time.Parse("20060102", compactDate)
+	if dateErr != nil {
+		return model.RiskWarningUnknown, "", "", dateErr
+	}
+	for _, fallback := range p.riskWarningFallbacks {
+		if fallback == nil || fallback.Name() == p.Name() {
+			continue
+		}
+		candidate, fallbackErr := fallback.FetchHistoricalRiskWarningStatus(ctx, symbol, tradeDate.Format("2006-01-02"))
+		if fallbackErr != nil {
+			failures = append(failures, fallback.Name()+": "+fallbackErr.Error())
+			continue
+		}
+		if candidate != model.RiskWarningNormal && candidate != model.RiskWarningApplied {
+			failures = append(failures, fallback.Name()+": returned unknown or unsupported risk-warning status")
+			continue
+		}
+		return candidate, fallback.Name(), "baostock-daily-isST-v1", nil
+	}
+	return model.RiskWarningUnknown, "", "", fmt.Errorf("all historical risk-warning providers failed: %s", strings.Join(failures, "; "))
+}
+
 func (p *Tushare) fetchHistoricalRiskWarningStatus(ctx context.Context, symbol, compactDate string) (model.RiskWarningStatus, error) {
 	if compactDate < "20000101" {
 		return model.RiskWarningUnknown, errors.New("Tushare stock_st 历史数据从 20000101 开始")
