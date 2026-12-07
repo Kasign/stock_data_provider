@@ -151,18 +151,23 @@ func TestTradingStatusFactsSourcesIncludeIndependentListingDateProvider(t *testi
 	record.ListingDateSourceVersion = "eastmoney-stock-basic-v1"
 	record.RiskWarningSource = "baostock"
 	record.RiskWarningSourceVersion = "baostock-daily-isST-v1"
+	record.SecurityNameSource = "baostock"
+	record.SecurityNameSourceVersion = "baostock-query-all-stock-name-v1"
 
 	sources := tradingStatusFactsSources(record)
-	if len(sources) != 3 {
-		t.Fatalf("sources = %+v, want trading-status, listing-date and risk-warning providers", sources)
+	if len(sources) != 4 {
+		t.Fatalf("sources = %+v, want trading-status, listing-date, risk-warning and security-name providers", sources)
 	}
-	if sources[0].SourceRef != "tushare" || sources[1].SourceRef != "eastmoney" || sources[2].SourceRef != "baostock" {
-		t.Fatalf("source order = %+v, want tushare, eastmoney, baostock", sources)
+	if sources[0].SourceRef != "tushare" || sources[1].SourceRef != "eastmoney" || sources[2].SourceRef != "baostock" || sources[3].SourceRef != "baostock" {
+		t.Fatalf("source order = %+v, want tushare, eastmoney, baostock, baostock", sources)
 	}
 	if sources[1].SourceVersion == nil || *sources[1].SourceVersion != "eastmoney-stock-basic-v1" {
 		t.Fatalf("listing-date provider version was not retained: %+v", sources[1])
 	}
 	if sources[2].SourceVersion == nil || *sources[2].SourceVersion != "baostock-daily-isST-v1" {
 		t.Fatalf("risk-warning provider version was not retained: %+v", sources[2])
+	}
+	if sources[3].SourceVersion == nil || *sources[3].SourceVersion != "baostock-query-all-stock-name-v1" {
+		t.Fatalf("security-name provider version was not retained: %+v", sources[3])
 	}
 }
