@@ -48,6 +48,22 @@ func validSecurityTradingStatusFixture(source string) *model.SecurityTradingStat
 	}
 }
 
+
+func TestSecurityTradingStatusAcceptsExactDateNameOnlyWithProvenance(t *testing.T) {
+	snapshot := validSecurityTradingStatusFixture("baostock")
+	snapshot.NameEffectiveFrom = ""
+	snapshot.NameEffectiveTo = ""
+	snapshot.SecurityNameSource = "baostock"
+	snapshot.SecurityNameSourceVersion = "baostock-query-all-stock-name-v1"
+	if err := validateSecurityTradingStatusSnapshot(snapshot.Symbol, snapshot.TradeDate, snapshot.Source, snapshot); err != nil {
+		t.Fatalf("dated name snapshot with source provenance should be accepted: %v", err)
+	}
+	snapshot.SecurityNameSourceVersion = ""
+	if err := validateSecurityTradingStatusSnapshot(snapshot.Symbol, snapshot.TradeDate, snapshot.Source, snapshot); err == nil {
+		t.Fatal("dated name snapshot without source version must be rejected")
+	}
+}
+
 func TestSecurityTradingStatusAcceptsVerifiedPreListingDate(t *testing.T) {
 	snapshot := &model.SecurityTradingStatusSnapshot{
 		Symbol: "600519.SH", TradeDate: "2026-10-19",
