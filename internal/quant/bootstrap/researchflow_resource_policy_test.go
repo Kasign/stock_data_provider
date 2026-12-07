@@ -9,9 +9,9 @@ import (
 
 func TestResolveQuantDailyBarsProvidersAcceptsReportCompositeSnapshot(t *testing.T) {
 	snapshot := stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.ReportResearchCompositeRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
-		AllowedProviderCodes: []string{"eastmoney", "sina"},
+		PolicyRef:                 stageport.ReportResearchCompositeRef,
+		PolicyFingerprint:         strings.Repeat("a", 64),
+		AllowedProviderCodes:      []string{"eastmoney", "sina"},
 		AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("b", 64)},
 	}
 	got, err := resolveQuantDailyBarsProviders(snapshot)
@@ -25,8 +25,8 @@ func TestResolveQuantDailyBarsProvidersAcceptsReportCompositeSnapshot(t *testing
 
 func TestResolveQuantDailyBarsProvidersRejectsNewsOnlyPolicy(t *testing.T) {
 	snapshot := stageport.ResourcePolicySnapshot{
-		PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
-		PolicyFingerprint: strings.Repeat("a", 64),
+		PolicyRef:            stageport.NewsSearchConfiguredProvidersRef,
+		PolicyFingerprint:    strings.Repeat("a", 64),
 		AllowedProviderCodes: []string{"tavily"},
 	}
 	if _, err := resolveQuantDailyBarsProviders(snapshot); err == nil {
