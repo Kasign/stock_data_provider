@@ -18,7 +18,9 @@ type fixedHistoricalRiskWarningProvider struct {
 }
 
 func (p fixedHistoricalRiskWarningProvider) Name() string { return p.name }
-func (p fixedHistoricalRiskWarningProvider) HistoricalRiskWarningSourceVersion() string { return "fixture-risk-warning-v1" }
+func (p fixedHistoricalRiskWarningProvider) HistoricalRiskWarningSourceVersion() string {
+	return "fixture-risk-warning-v1"
+}
 func (p fixedHistoricalRiskWarningProvider) FetchHistoricalRiskWarningStatus(context.Context, string, string) (model.RiskWarningStatus, error) {
 	return p.status, p.err
 }
