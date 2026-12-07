@@ -88,8 +88,9 @@ func TestValidateSnapshotMatchesInternalInventoryRules(t *testing.T) {
 		{
 			name: "report composite policy valid",
 			snapshot: ResourcePolicySnapshot{
-				PolicyRef: ReportResearchCompositeRef, PolicyFingerprint: valid64Hex,
-				AllowedProviderCodes: []string{"eastmoney"},
+				PolicyRef:                 ReportResearchCompositeRef,
+				PolicyFingerprint:         valid64Hex,
+				AllowedProviderCodes:      []string{"eastmoney"},
 				AllowedSourceEndpointRefs: []string{"source/feed@" + valid64Hex},
 			},
 			wantValid: true,
@@ -97,7 +98,8 @@ func TestValidateSnapshotMatchesInternalInventoryRules(t *testing.T) {
 		{
 			name: "report composite policy missing feed endpoints rejected",
 			snapshot: ResourcePolicySnapshot{
-				PolicyRef: ReportResearchCompositeRef, PolicyFingerprint: valid64Hex,
+				PolicyRef:            ReportResearchCompositeRef,
+				PolicyFingerprint:    valid64Hex,
 				AllowedProviderCodes: []string{"eastmoney"},
 			},
 			wantValid: false,
@@ -105,7 +107,8 @@ func TestValidateSnapshotMatchesInternalInventoryRules(t *testing.T) {
 		{
 			name: "report composite policy missing DailyBars providers rejected",
 			snapshot: ResourcePolicySnapshot{
-				PolicyRef: ReportResearchCompositeRef, PolicyFingerprint: valid64Hex,
+				PolicyRef:                 ReportResearchCompositeRef,
+				PolicyFingerprint:         valid64Hex,
 				AllowedSourceEndpointRefs: []string{"source/feed@" + valid64Hex},
 			},
 			wantValid: false,
@@ -113,8 +116,9 @@ func TestValidateSnapshotMatchesInternalInventoryRules(t *testing.T) {
 		{
 			name: "report composite policy rejects unsorted source refs",
 			snapshot: ResourcePolicySnapshot{
-				PolicyRef: ReportResearchCompositeRef, PolicyFingerprint: valid64Hex,
-				AllowedProviderCodes: []string{"eastmoney"},
+				PolicyRef:                 ReportResearchCompositeRef,
+				PolicyFingerprint:         valid64Hex,
+				AllowedProviderCodes:      []string{"eastmoney"},
 				AllowedSourceEndpointRefs: []string{"source/z@" + valid64Hex, "source/a@" + valid64Hex},
 			},
 			wantValid: false,
