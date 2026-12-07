@@ -107,6 +107,9 @@ func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.
 func TestResearchflowHTTPGenericFailureLogsRequestContextAndInternalError(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	previousLogger := slog.Default()
+	slog.SetDefault(logger)
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", nil)
 	request = request.WithContext(observability.WithRequestID(request.Context(), "req_researchflow_test"))
 	response := httptest.NewRecorder()
