@@ -1,7 +1,7 @@
 # Researchflow 模块卡点
 
 - 最后核验：2026-12-07
-- 代码基线：`038e06810688ec5d0088fc5bd3de2058bc9d772c`
+- 代码基线：`83e551dd1225fdf95d37878eb1094038c36370c6`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
 
@@ -12,6 +12,8 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 7 份 WorkflowTemplate（News Search/Feed、Quant SMA20/Factor/Trend/Risk、Quant Research）的构建与 fail-closed preflight 已归本模块 `researchflow/bootstrap` 所有，Server 只保留薄转发；迁移前后经字节级等价验证（reflect.DeepEqual + JSON 字节比对）确认功能不变。`researchflow/bootstrap/api.go` 以 alias 暴露端口类型、错误哨兵、domain DTO 与 Stage Port 适配入口，Server 不再 import 本模块内部包。跨模块依赖严格门禁已生效，详见[模块自包含与组合根依赖收敛计划](./模块自包含与组合根依赖收敛计划.md)。
 
 ## 当前卡点
+
+- 当前基线 `83e551d` 的 Required checks、Go test suite、Integration CI 均 success（`47776107371` / `47776107385` / `47776107415`）。该结果仅代表自动化验收通过，完整报告 L3 仍未执行。
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|

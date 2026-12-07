@@ -2,34 +2,23 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 更新日期：2026-12-05
-- 当前源码基线：`bd5209c813a41dcaa169b5abb2fe12a853f19a2d`（P1-08 完成）；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47490054970` / `47490054891` / `47490054899`）。前一基线 `529b75669`（P1-07 + 集成验证）三项 success（`47488894041` / `47488894071` / `47488894078`）。
+- 更新日期：2026-12-07
+- 当前源码基线：`83e551dd1225fdf95d37878eb1094038c36370c6`；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47776107371` / `47776107385` / `47776107415`）。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 当前执行状态（2026-12-05）
+## 当前执行状态（2026-12-07）
 
-- 当前分支 `repair_all`，源码基线 `19e869e89`；该 SHA 的 Required checks、Go test suite、Integration CI 均 success。最新两个提交（`a12edb91f`、`19e869e89`）仅新增 Researchflow MariaDB 事务回滚测试：Stage 结果提交失败、Outbox 插入失败时均不落库。
-- 全模块职责与契约解耦治理（原 P1-0）的代码整改已完成主体：Server 不再构造 News/Quant/Research 内部对象或持有 Quant Repository；Research News Evidence Importer、Quant Result Repository 已收回各自 Bootstrap；Server 生产依赖 998 处跨模块 import、违规 0；Bootstrap 导出函数 AST 检查 0 个未消费函数。
-- 不再单列"全符号消费者矩阵、仓库外消费者补证、Platform 包级矩阵、A-05 总矩阵、故障注入矩阵、Data 大文件拆分"为任务；现有 import/AST 门禁负责防回归，发现真实缺陷时定点处理。
-- Worker/Storage 已有针对性测试覆盖多 Worker 竞争、过期租约回收、Cancel/Deadline 竞争、Finalizer CAS 及上述两类事务回滚；不补做穷举式故障注入矩阵。
-- 尚未闭环的生产链：完整报告 Projector 仍在 Runtime 构造时传入 nil；Run 中 Research Context 授权读取/PIT 对齐未接线；LLM Provider 已装配但无真实 Generate 调用；通知真实投递、目标部署和 WebUI E2E 未验收。
-- 2026-12-05 项目负责人确认完整报告口径改为 v2（见 [09 v2](../../researchflow/09-完整报告Projector接线设计.md)）：LLM 可选、两层结论归 Research、结论→证据单向关联、允许降级报告、News+Quant 同 Run 并行。据此，原 P1 的 ①～④ 需按 09 v2 的 P1-01～P1-11 重新执行；已合入的 `82c8148` Projector 骨架保留 fail-closed 测试，但其"LLM 必选""Claim 终态单层生成"与 v2 冲突，需在 P1-04 修正。
-- 复核 `82c8148` 发现两处实质问题：①`NewProjector` 拒绝 nil Model 且无条件调用 Generate，与"LLM 可选"相反；②Projector 创建的 Claim 只写 `supporting_evidence_refs`，而 Composer 要求 `Evidence.claim_ref` 非空，News 导入器写死 nil，成功路径必然 fail-closed 且无 happy-path 测试。
-- 自动化通过不等于生产闭环完成；真实 Provider/Gateway/渠道/部署证据按精确 SHA 和真实环境单独记录，无凭据写 `NOT_RUN`。
-- 2026-12-05 夜间：完成"Stage 独立结果"两项整改（台账 `QNT-FAIL-003`、`WEB-003`）。量化 Stage 的输入缺口从 `failed` 改为
-  `blocked`（Attempt 仍记 failed，原因码不变），`quant.research` 的 `on_blocked` 改为 partial，Run 可呈现 `partial` 并保留每步
-  自身状态；`report.research` 保持 fail-closed。WebUI 按步骤展示各自状态与原因码，Run 级不再把多步原因拼成单片错误码。
-  同期确认但未修：`DATA-010`（Quant PIT 只认 eastmoney，采集侧其他来源被 allowlist 过滤，日志"persisted"与"读不到"并存）。
-- 2026-12-06：完成 `DATA-010`（台账同名条目）。两端同时放开：Quant 删除 `QuantProviderCode` 及全部"必须含 eastmoney"
-  断言，capabilities 原样暴露 Data DailyBars inventory，Stage/Facade 只校验 allowlist 非空且 canonical；
-  Data `BuildDailyBarsCloseSeriesInput` 按 bar 实际来源与 query allowlist 校验，证据校验支持 `observed_token` 与
-  `protocol_fixed_scale` 两种类型，Manifest 按实际来源聚合且与 Payload 互相覆盖。模板 preflight 的
-  `quantStageTemplateIdentity` 改为完整 `ProviderCodes`。新增 Data 跨来源、Quant 单/混合来源、capabilities 跟随
-  inventory 用例，四组变异先红后绿。`report.research` 仍 fail-closed；交易状态 PIT 无常规采集、`asOfDate` 兜底取
-  UTC 当天两项遗留仍未修（见 `DATA-009` 条目"遗留"）。CI（`98f6a0dc6`）：Required checks、Go test suite、
-  Integration CI、Quant module validation、Live provider probe 全部 success。
+- 当前分支 `repair_all`，源码基线 `83e551dd1225fdf95d37878eb1094038c36370c6`；Required checks、Go test suite（含 Race/Vet）和 Integration CI 均 success，分别为 run `47776107371`、`47776107385`、`47776107415`。
+- 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
+- Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
+- Research Context 的创建/读取、CallerRef/Purpose 可信身份和 Run.SystemAsOf 对齐已接入 Projector；真实完整报告 Run 的授权读取与 PIT 端到端仍待 L3 证明。
+- 本轮修正了风险结果语义：有效 `completed/pass`、`rejected/reject`、`failed/unknown` 必须一一对应；有效 reject/unknown 是可报告的风险结论，不等同于 Projector 执行失败。新闻证据缺失、部分 Quant 降级与 LLM 不可用按 v2 规则形成降级报告；无风险结论、无效引用和授权失败仍阻断报告。
+- 仍未取得 `report.research` 的真实 L3 完整链证据：真实 Run 经 Worker 执行后生成并持久化 RunResult，再通过 Owner 授权读回。现有 `quant.research` MariaDB/Redis L3 只证明 Quant Run，不等于完整报告 L3。
+- P1-11 三档验收状态：①完整报告 L3 Run/持久化/授权读回：`NOT_RUN`；②真实 News Feed 源：`NOT_RUN`；③真实 LLM Gateway 调用：`NOT_RUN`。无 LLM 路径已有单元测试覆盖；不能把它等同于真实 LLM 验收。
+- 目标 NAS 部署、WebUI 从创建报告型 Run 到完整报告展示的真实 E2E，以及页面创建报告型任务的独立决策仍未完成。
+- 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 
@@ -50,13 +39,13 @@
 | 范围 | 当前代码状态 | 尚未闭环的事项 |
 |---|---|---|
 | Platform | 公共 Fault、Request ID、认证、配置/Secret、HTTP Client、Storage、Diagnostics 等基础能力已形成统一承载 | 逐模块核实实际使用情况；目标环境和生产运行证据按具体消费者验收 |
-| Server | Root Bootstrap、模块装配、统一 HTTP 入口、Researchflow Run API 和 Worker 运行时已接入；Data 三类策略管理路由均已挂入 Root `/api/v1/owner/data/` 路由域 | 完整报告输出装配、目标部署环境迁移/恢复和完整 E2E |
+| Server | Root Bootstrap、模块装配、统一 HTTP 入口、Researchflow Run API、Worker 运行时、Research Service 与 Report Projector 已接入 | `report.research` 真实 L3、目标部署环境迁移/恢复和完整 E2E |
 | Data | 多 Provider、日线及多数据域、PIT/质量/诊断和真实请求探测机制已实现；BaoStock 补充证券目录来源 | Provider 权限/网络/数据源覆盖和真实 PIT/Freshness 证据仍有缺口；同花顺行业/概念排行需要目标环境验证 |
 | News | 新闻模型、正式入库、RSS/Atom Feed 采集及 Researchflow Feed Stage 已接入 | 生产配置下的真实 Feed Run、持续采集和完整 PIT 证据闭环 |
 | Quant | SMA20、Factor、Trend、Risk Stage 已进入 Researchflow 生产装配 | Risk 所需真实交易状态/可交易事实及完整规则证据；未注册的 Indicator 能力仍不可当作生产能力 |
-| Research | Context、Evidence、Event、Claim、Scenario 等领域模型和存储能力存在 | Research Context 在真实 Run 中的授权读取、PIT 对齐和下游消费尚未形成完整生产闭环 |
-| Researchflow | Run/Stage/Attempt、Worker、Lease/Fencing、Retry/Cancel、Stage Output 和 API 已接入 | 完整报告型 Workflow 的 Projector/输出契约装配；Research Context 在真实 Run 中的授权消费和生产环境持续运行验收 |
-| LLM | Provider/Capability 配置校验、Secret 注入、固定 DestinationPolicy 和 ResponsesAdapter 已由 Server 装配并保存到 Researchflow Execution Composition | Researchflow 真实 ModelRequest/Generate 调用点、Run 上下文/Deadline/取消传播，以及真实 Gateway/模型能力证据 |
+| Research | Context、Evidence、Event、Claim、Scenario 与两层规则结论服务已由 Server Projector 组合调用 | 完整报告真实 Run 中的授权读取、PIT 对齐和结论持久化仍待 L3 验证 |
+| Researchflow | Run/Stage/Attempt、Worker、Lease/Fencing、Retry/Cancel、Stage Output、Report Projector 与 RunResult 读写契约已接入 | `report.research` 真实 L3 完整报告生成/授权读回、目标环境持续运行验收 |
+| LLM | Provider/Capability 配置校验、Secret 注入、固定 DestinationPolicy、ResponsesAdapter 与可选 Report Projector Generate 调用点已接通 | 真实 Gateway/模型调用证据及 Run Deadline/取消传播验收；未配置/失败路径不阻断报告 |
 | Notification | Outbox/Inbox/Relay、单 Owner ChannelRef、Bootstrap Worker Facade、Fanout/Delivery/Recovery、WeCom Secret/Adapter、模板装载和 Owner 配置入口已实现 | 本次 SHA 自动化验证、目标部署配置和真实渠道端到端投递验收 |
 | WebUI | 主流程已迁移到 Researchflow Run API；旧 Analysis API 调用已清理 | 完整报告展示、服务端 Run 历史列表和真实 E2E 回归 |
 
@@ -68,7 +57,7 @@
 
 | 优先级 | 事项 | 代码位置/证据 | 后续处理 |
 |---|---|---|---|
-| P1 | 完整报告 Projector 未在生产 Runtime 装配 | `internal/server/bootstrap/researchflow_runtime.go` 构造 Finalizer 时传入 nil；Finalizer 仅在 Projector 非 nil 时生成完整 RunResult | 定义 Template 输出类型；报告型 Template 必须要求 Projector，summary-only 不强制 |
+| 已完成（代码）/待 L3 | 完整报告 Projector 生产装配 | `internal/server/bootstrap/researchflow_execution_composition.go` 在 News Feed + Quant 能力就绪时构造 Research Service、Evidence Materializer 和 Projector；`researchflow_runtime.go` 将其注入 Runtime | 以 `report.research` 真实 Worker Run 生成 RunResult 并授权读回；见 P1-11 |
 | VERIFIED | Quant Risk Decision 评估时点绑定 | `internal/server/bootstrap/quant_risk_stage.go` 将 Run.SystemAsOf 传入 Stage；`internal/quant/application/create_risk.go` 将同一 request.SystemAsOf 同时传给 evaluated_at 与 system_as_of | 已确认不使用墙钟生成 RiskDecision 评估时点；真实 Data 快照的 PIT/覆盖率验收仍按 Quant/Data 卡点单独跟进 |
 | P1 | Data Service / Provider Probe 内部职责审查 | `internal/marketdata/service/data.go`、`provider_probe.go`、`provider_probe_jobs.go` | Probe 已拆分请求归一化/任务构建/执行编排；剩余大函数仅按真实变化职责继续拆，不机械拆文件 |
 | P2 | Provider 文件体量过大 | `internal/marketdata/provider/eastmoney.go`、`hithink.go` | 按能力拆分同 Package 文件，避免重写 Adapter |
@@ -84,7 +73,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 已完成；待 P1-11 三档验收与"页面创建报告型任务"的独立决策） |
+| P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
 | P4 收尾 | 只保留 AST/import 门禁做回归；按需同步文档，不新增审计编号 | 无新增治理任务 | PENDING |
