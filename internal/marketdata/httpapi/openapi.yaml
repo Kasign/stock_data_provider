@@ -257,6 +257,8 @@ components:
         risk_warning_status: {type: string, enum: [unknown, normal, risk_warning]}
         delisting_status: {type: string, enum: [unknown, normal, delisting_risk, delisting_period], description: Conservative historical-name classification; unknown does not imply normal}
         listing_date: {type: string, format: date}
+        listing_date_source: {type: string, description: Provider that supplied the listing date when different from the primary trading-status source}
+        listing_date_source_version: {type: string, description: Version of the provider contract that supplied the listing date}
         listing_trading_day_number: {type: integer, minimum: 0, description: One-based number of exchange trading sessions since listing when verifiable}
         listing_status_known: {type: boolean}
         is_trading_day: {type: boolean}
