@@ -144,3 +144,21 @@ func TestTradingStatusFactsSourcesKeepOnlyRecordedSource(t *testing.T) {
 		t.Fatalf("sources = %+v, want source ref without invented version", sources)
 	}
 }
+
+
+func TestTradingStatusFactsSourcesIncludeIndependentListingDateProvider(t *testing.T) {
+	record := validTradingStatusRecord()
+	record.ListingDateSource = "eastmoney"
+	record.ListingDateSourceVersion = "eastmoney-stock-basic-v1"
+
+	sources := tradingStatusFactsSources(record)
+	if len(sources) != 2 {
+		t.Fatalf("sources = %+v, want both trading-status and listing-date providers", sources)
+	}
+	if sources[0].SourceRef != "tushare" || sources[1].SourceRef != "eastmoney" {
+		t.Fatalf("source order = %+v, want tushare then eastmoney", sources)
+	}
+	if sources[1].SourceVersion == nil || *sources[1].SourceVersion != "eastmoney-stock-basic-v1" {
+		t.Fatalf("listing-date provider version was not retained: %+v", sources[1])
+	}
+}
