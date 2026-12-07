@@ -56,7 +56,6 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		TradingFactsSnapshotCreator: riskPorts,
 		TradingFactsReader:          riskPorts,
 		TradingFactsPreparer:        riskPorts,
-		TradingFactsPreparer:        riskPorts,
 		OrderBookSnapshotCreator:    riskPorts,
 		OrderBookFactsReader:        riskPorts,
 		LimitPoolSnapshotCreator:    riskPorts,
@@ -130,6 +129,7 @@ func TestNewResearchflowCapabilitiesFollowsTheDataInventory(t *testing.T) {
 		CloseSeriesSnapshotReader:   dailyBars,
 		TradingFactsSnapshotCreator: riskPorts,
 		TradingFactsReader:          riskPorts,
+		TradingFactsPreparer:        riskPorts,
 		OrderBookSnapshotCreator:    riskPorts,
 		OrderBookFactsReader:        riskPorts,
 		LimitPoolSnapshotCreator:    riskPorts,
@@ -152,10 +152,10 @@ func TestNewResearchflowCapabilitiesFollowsTheDataInventory(t *testing.T) {
 		t.Fatalf("Quant provider inventory = %+v, want the Data inventory verbatim", declaration.ResourceInventories)
 	}
 }
- 
+
 type quantCapabilityTradingFactsPreparer struct {
-	calls int
-	symbol string
+	calls     int
+	symbol    string
 	tradeDate string
 }
 

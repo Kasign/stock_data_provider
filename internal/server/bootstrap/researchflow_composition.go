@@ -43,9 +43,9 @@ type researchflowCancelRunUseCase interface {
 type researchflowOwnerComposition struct {
 	execution    *researchflowComposition
 	newsStage    *newsmodulebootstrap.ResearchflowCapabilities
-	createRun    researchflowCreateRunUseCase
+	createRun       researchflowCreateRunUseCase
 	prepareRunInputs researchflowRunInputPreparer
-	getRun       researchflowGetRunUseCase
+	getRun          researchflowGetRunUseCase
 	cancelRun    researchflowCancelRunUseCase
 	getRunResult researchflowGetRunResultUseCase
 }

@@ -118,10 +118,10 @@ type Module struct {
 	store            *repository.Store
 	// securityTradingStatus 是快照 Creator 的 PIT 交易状态来源。
 	// 它必须来自 Data 自己的 Service（只读本地 append-only 版本表），不得由调用方注入。
-	securityTradingStatus application.SecurityTradingStatusPITReader
+	securityTradingStatus        application.SecurityTradingStatusPITReader
 	prepareSecurityTradingStatus func(context.Context, string, string) error
-	orderBook             application.OrderBookReader
-	limitPool             application.LimitPoolReader
+	orderBook                    application.OrderBookReader
+	limitPool                    application.LimitPoolReader
 	cache                 cache.Cache
 	logger                *slog.Logger
 	baostockClient        *baostock.Client

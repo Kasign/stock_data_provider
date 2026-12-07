@@ -369,7 +369,6 @@ func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
 	}
 }
 
-
 type researchflowHTTPRunInputPreparerStub struct {
 	calls int
 	order *[]string
