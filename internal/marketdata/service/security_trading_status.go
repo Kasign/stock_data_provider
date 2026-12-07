@@ -179,16 +179,19 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 		}
 	case model.RiskWarningNormal, model.RiskWarningApplied:
 		if strings.TrimSpace(snapshot.SecurityName) == "" {
-			return errors.New("known risk-warning status requires the effective historical security name")
-		}
-		start, parseErr := time.Parse("2006-01-02", snapshot.NameEffectiveFrom)
-		if parseErr != nil || start.Format("2006-01-02") != snapshot.NameEffectiveFrom || snapshot.NameEffectiveFrom > tradeDate {
-			return errors.New("effective historical name does not prove its start date")
-		}
-		if snapshot.NameEffectiveTo != "" {
-			end, endErr := time.Parse("2006-01-02", snapshot.NameEffectiveTo)
-			if endErr != nil || end.Format("2006-01-02") != snapshot.NameEffectiveTo || snapshot.NameEffectiveTo < tradeDate {
-				return errors.New("effective historical name does not cover requested date")
+			if strings.TrimSpace(snapshot.RiskWarningSource) == "" || !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion) {
+				return errors.New("known risk-warning status requires either an effective historical name or independent dated source provenance")
+			}
+		} else {
+			start, parseErr := time.Parse("2006-01-02", snapshot.NameEffectiveFrom)
+			if parseErr != nil || start.Format("2006-01-02") != snapshot.NameEffectiveFrom || snapshot.NameEffectiveFrom > tradeDate {
+				return errors.New("effective historical name does not prove its start date")
+			}
+			if snapshot.NameEffectiveTo != "" {
+				end, endErr := time.Parse("2006-01-02", snapshot.NameEffectiveTo)
+				if endErr != nil || end.Format("2006-01-02") != snapshot.NameEffectiveTo || snapshot.NameEffectiveTo < tradeDate {
+					return errors.New("effective historical name does not cover requested date")
+				}
 			}
 		}
 	default:
