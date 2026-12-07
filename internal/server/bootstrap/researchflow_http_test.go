@@ -372,6 +372,7 @@ func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
 type researchflowHTTPRunInputPreparerStub struct {
 	calls int
 	order *[]string
+	err   error
 }
 
 func (s *researchflowHTTPRunInputPreparerStub) PrepareRunInputs(_ context.Context, _ json.RawMessage) error {
@@ -379,7 +380,7 @@ func (s *researchflowHTTPRunInputPreparerStub) PrepareRunInputs(_ context.Contex
 	if s.order != nil {
 		*s.order = append(*s.order, "prepare")
 	}
-	return nil
+	return s.err
 }
 
 func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
@@ -404,5 +405,33 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 	}
 	if strings.Join(order, ",") != "prepare,create" {
 		t.Fatalf("CreateRun order = %v, want prepare before create", order)
+	}
+}
+
+
+func TestResearchflowCreateDoesNotCreateRunWhenRiskFactPreparationFails(t *testing.T) {
+	order := []string{}
+	create := &researchflowHTTPCreateRunStub{order: &order}
+	preparer := &researchflowHTTPRunInputPreparerStub{
+		order: &order, err: errors.New("Data Provider unavailable"),
+	}
+	handler := &researchflowHTTPHandler{
+		composition: &researchflowOwnerComposition{
+			createRun: create, prepareRunInputs: preparer,
+		},
+	}
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"2.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.create(response, request)
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("preparation failure status = %d, want %d; body=%s", response.Code, http.StatusInternalServerError, response.Body.String())
+	}
+	if preparer.calls != 1 || create.calls != 0 {
+		t.Fatalf("preparer/create calls = %d/%d, want 1/0", preparer.calls, create.calls)
+	}
+	if strings.Join(order, ",") != "prepare" {
+		t.Fatalf("CreateRun was called despite preflight failure: order=%v", order)
 	}
 }
