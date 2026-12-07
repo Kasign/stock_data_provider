@@ -12,6 +12,8 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
+func (p *Baostock) HistoricalRiskWarningSourceVersion() string { return "baostock-daily-isST-v1" }
+
 // FetchHistoricalRiskWarningStatus 使用 BaoStock 日线 isST 字段获取指定日期的风险警示标记。
 // 该字段仅证明该交易日的 ST 指示，不推导退市状态或盘中停牌状态。
 func (p *Baostock) FetchHistoricalRiskWarningStatus(ctx context.Context, rawSymbol, tradeDate string) (model.RiskWarningStatus, error) {
