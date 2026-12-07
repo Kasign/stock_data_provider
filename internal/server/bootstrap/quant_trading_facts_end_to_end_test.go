@@ -504,6 +504,12 @@ type quantTradingFactsDataPort struct {
 	authorized *marketdataapplication.AuthorizedSecurityTradingStatusFactsSnapshotReader
 }
 
+func (port *quantTradingFactsDataPort) PrepareSecurityTradingStatus(
+	_ context.Context, _ string, _ string,
+) error {
+	return nil
+}
+
 func (port *quantTradingFactsDataPort) CreateSecurityTradingStatusFactsSnapshot(
 	ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
 ) (marketdataapplication.SecurityTradingStatusFactsSnapshotReferences, error) {
