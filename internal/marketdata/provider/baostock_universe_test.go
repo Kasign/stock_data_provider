@@ -141,6 +141,42 @@ func (f *fakeBaostockUniverseClient) QueryAllStocks(_ context.Context, tradeDate
 	return f.records, nil
 }
 
+
+func TestBaostockFetchHistoricalSecurityNameUsesDateCache(t *testing.T) {
+	client := &fakeBaostockUniverseClient{records: syntheticBaostockRecords(1200)}
+	provider := NewBaostock(client)
+	name, err := provider.FetchHistoricalSecurityName(context.Background(), "600000.SH", "2026-10-22")
+	if err != nil {
+		t.Fatalf("FetchHistoricalSecurityName() error = %v", err)
+	}
+	if name != "沪市样本0000" {
+		t.Fatalf("name = %q, want historical directory name", name)
+	}
+	if provider.HistoricalSecurityNameSourceVersion() != baostockHistoricalSecurityNameVersion {
+		t.Fatalf("unexpected source version %q", provider.HistoricalSecurityNameSourceVersion())
+	}
+	if _, err := provider.FetchHistoricalSecurityName(context.Background(), "600000.SH", "2026-10-22"); err != nil {
+		t.Fatalf("cached FetchHistoricalSecurityName() error = %v", err)
+	}
+	if client.allStockCalls != 1 {
+		t.Fatalf("query_all_stock calls = %d, want one call for a reused date", client.allStockCalls)
+	}
+	if _, err := provider.FetchHistoricalSecurityName(context.Background(), "600001.SH", "2026-10-22"); err != nil {
+		t.Fatalf("second security lookup from cached date failed: %v", err)
+	}
+	if client.allStockCalls != 1 {
+		t.Fatalf("same-date second security lookup caused another query: %d", client.allStockCalls)
+	}
+}
+
+func TestBaostockFetchHistoricalSecurityNameRejectsMissingSecurity(t *testing.T) {
+	client := &fakeBaostockUniverseClient{records: syntheticBaostockRecords(1200)}
+	provider := NewBaostock(client)
+	if _, err := provider.FetchHistoricalSecurityName(context.Background(), "600999.SH", "2026-10-22"); err == nil {
+		t.Fatal("missing historical security name must fail closed")
+	}
+}
+
 func TestBaostockListStockUniverseUsesLatestTradingDayAndCaches(t *testing.T) {
 	client := &fakeBaostockUniverseClient{records: syntheticBaostockRecords(1200)}
 	provider := NewBaostock(client)
