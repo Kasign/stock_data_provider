@@ -687,7 +687,7 @@ func runReportResearchMariaDBRedisL3(
 	// 使用真实 BBC RSS 源，保留 News Bootstrap 的真实 Feed Executor、采集、解析和入库链路。
 	feedConfig := newsFeedStartupConfigAt(
 		t, sourceID, "source-policy-v1", "", "operator-authorization:"+sourceID+":v1",
-		"https://feeds.bbci.co.uk/news/rss.xml", "feeds.bbci.co.uk", "bbc.co.uk",
+		"https://feeds.bbci.co.uk/news/rss.xml", "feeds.bbci.co.uk", "BBC News", "bbc.co.uk",
 	)
 	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
