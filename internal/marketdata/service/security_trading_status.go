@@ -167,6 +167,14 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 		(snapshot.RiskWarningSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion)) {
 		return errors.New("risk-warning source and source version must be provided together")
 	}
+	if (strings.TrimSpace(snapshot.SecurityNameSource) == "") != (strings.TrimSpace(snapshot.SecurityNameSourceVersion) == "") ||
+		(snapshot.SecurityNameSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion)) {
+		return errors.New("security-name source and source version must be provided together")
+	}
+	if strings.TrimSpace(snapshot.SecurityName) != "" && snapshot.NameEffectiveFrom == "" &&
+		(snapshot.SecurityNameSource == "" || !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion)) {
+		return errors.New("exact-date security name requires independent source provenance")
+	}
 	switch snapshot.DelistingStatus {
 	case model.DelistingStatusUnknown:
 		if snapshot.QualityStatus == model.QualityValid {
@@ -186,7 +194,7 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 			if strings.TrimSpace(snapshot.RiskWarningSource) == "" || !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion) {
 				return errors.New("known risk-warning status requires either an effective historical name or independent dated source provenance")
 			}
-		} else {
+		} else if snapshot.NameEffectiveFrom != "" {
 			start, parseErr := time.Parse("2006-01-02", snapshot.NameEffectiveFrom)
 			if parseErr != nil || start.Format("2006-01-02") != snapshot.NameEffectiveFrom || snapshot.NameEffectiveFrom > tradeDate {
 				return errors.New("effective historical name does not prove its start date")
@@ -197,6 +205,8 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 					return errors.New("effective historical name does not cover requested date")
 				}
 			}
+		} else if snapshot.SecurityNameSource == "" || !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion) {
+			return errors.New("exact-date historical name requires source provenance")
 		}
 	default:
 		return fmt.Errorf("unsupported risk-warning status %q", snapshot.RiskWarningStatus)
