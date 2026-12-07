@@ -670,52 +670,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 }
 
-type reportL3EmptyFeedExecutor struct {
-	sourceID string
-}
-
-func (e reportL3EmptyFeedExecutor) ExecuteStage(
-	ctx context.Context,
-	request stageport.StageExecutionRequest,
-) (stageport.StageExecutionResult, error) {
-	if err := ctx.Err(); err != nil {
-		return stageport.StageExecutionResult{}, err
-	}
-	if request.StageCode != newsstage.CollectFeedsStageCode || e.sourceID == "" {
-		return stageport.StageExecutionResult{}, errors.New("unexpected News Feed Stage request")
-	}
-	payload, err := json.Marshal(newsstage.FeedCollectionOutput{
-		Status: "empty", FailureCode: "", SourceCount: 1,
-		SuccessSourceCount: 0, EmptySourceCount: 1, SkippedSourceCount: 0,
-		FailedSourceCount: 0, CollectedEntryCount: 0, IngestedCount: 0,
-		Sources: []newsstage.FeedSourceOutcome{{
-			SourceID: e.sourceID, EndpointID: "primary", Status: "empty",
-			CollectedCount: 0, IngestedCount: 0, NewsIDs: []string{},
-			ErrorCode: "", Retryable: false,
-		}},
-	})
-	if err != nil {
-		return stageport.StageExecutionResult{}, err
-	}
-	quality, err := json.Marshal(newsstage.FeedCollectionQualitySummary{
-		Status: "empty", SourceCount: 1, SuccessSourceCount: 0,
-		EmptySourceCount: 1, SkippedSourceCount: 0, FailedSourceCount: 0,
-		CollectedEntryCount: 0, IngestedCount: 0,
-	})
-	if err != nil {
-		return stageport.StageExecutionResult{}, err
-	}
-	return stageport.StageExecutionResult{
-		AttemptStatus: stageport.AttemptSucceeded,
-		StageStatus:   stageport.StageSucceeded,
-		ProviderResult: &stageport.ProviderResult{
-			OutputType:    newsstage.CollectFeedsOutputType,
-			SchemaVersion: newsstage.CollectFeedsSchemaVersion,
-			Payload:       payload, QualitySummary: quality, DiagnosticRefs: []string{},
-		},
-	}, nil
-}
-
 func runReportResearchMariaDBRedisL3(
 	t *testing.T,
 	ctx context.Context,
@@ -730,9 +684,11 @@ func runReportResearchMariaDBRedisL3(
 	precollectedLimitPoolAsOf time.Time,
 ) {
 	t.Helper()
-	sourceID := fmt.Sprintf("report-l3-empty-feed-%d", time.Now().UTC().UnixNano())
-	feedConfig := newsFeedStartupConfig(
+	sourceID := fmt.Sprintf("report-l3-bbc-feed-%d", time.Now().UTC().UnixNano())
+	// 使用真实 BBC RSS 源，保留 News Bootstrap 的真实 Feed Executor、采集、解析和入库链路。
+	feedConfig := newsFeedStartupConfigAt(
 		t, sourceID, "source-policy-v1", "", "operator-authorization:"+sourceID+":v1",
+		"https://feeds.bbci.co.uk/news/rss.xml", "feeds.bbci.co.uk", "bbc.co.uk",
 	)
 	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
@@ -762,23 +718,7 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatal("production WorkflowSet does not expose report.research@1.0.0 as complete_report")
 	}
 
-	// Replace only the News Feed executor for this L3 test with a deterministic
-	// empty result. The real News Output Registry, ResourcePolicy, Quant stages,
-	// Research Service, Projector, Runtime, Finalizer and MariaDB writes remain active.
-	feedExecutorFound := false
-	for moduleIndex := range owner.execution.moduleCapabilities {
-		for stageIndex := range owner.execution.moduleCapabilities[moduleIndex].Stages {
-			capability := &owner.execution.moduleCapabilities[moduleIndex].Stages[stageIndex]
-			if capability.Registration.StageCode == newsstage.CollectFeedsStageCode {
-				capability.Registration.Executor = reportL3EmptyFeedExecutor{sourceID: sourceID}
-				feedExecutorFound = true
-			}
-		}
-	}
-	if !feedExecutorFound {
-		t.Fatal("News capability declaration omitted the Feed Stage executor")
-	}
-
+	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatalf("read report L3 Quant parameters: %v", err)
@@ -865,8 +805,30 @@ func runReportResearchMariaDBRedisL3(
 		}
 	}
 
-	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
 	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	var feedStage *researchflowapplication.StageSnapshot
+	for index := range loaded.Stages {
+		if loaded.Stages[index].StageCode == newsstage.CollectFeedsStageCode {
+			feedStage = &loaded.Stages[index]
+			break
+		}
+	}
+	if feedStage == nil || feedStage.OutputRef == nil {
+		t.Fatal("report L3 Run has no persisted News Feed Stage output")
+	}
+	feedResource, err := stageOutputResources.GetStageOutputResource(ctx, *feedStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read report L3 News Feed Stage output: %v", err)
+	}
+	var feedPayload newsstage.FeedCollectionOutput
+	if err := json.Unmarshal(feedResource.Content, &feedPayload); err != nil {
+		t.Fatalf("decode report L3 News Feed Stage output: %v", err)
+	}
+	if feedPayload.SuccessSourceCount == 0 || feedPayload.CollectedEntryCount == 0 || feedPayload.IngestedCount == 0 {
+		t.Fatalf("real News Feed Stage did not collect and ingest entries: %+v", feedPayload)
+	}
+
+	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
 	var riskStage *researchflowapplication.StageSnapshot
 	for index := range loaded.Stages {
 		if loaded.Stages[index].StageCode == "quant.risk" {
@@ -924,16 +886,14 @@ func runReportResearchMariaDBRedisL3(
 	}
 	if payload.SchemaVersion != "2.0.0" || payload.RunRef != created.Run.RunRef ||
 		len(payload.Sources.QuantResultRefs) != 4 ||
-		len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
-		len(payload.Conclusion.NewsConclusionRefs) != 0 ||
+		len(payload.Sources.EvidenceRefs) == 0 ||
+		len(payload.Sources.ClaimRefs) != len(payload.Sources.EvidenceRefs) ||
+		len(payload.Conclusion.NewsConclusionRefs) != len(payload.Sources.ClaimRefs) ||
 		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
 		t.Fatalf("unexpected persisted report L3 content: %+v", payload)
 	}
 	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
-		!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") {
-		t.Fatalf("empty News input must produce a degraded non-actionable report, got %+v", payload.Conclusion)
-	}
-	if !containsString(payload.Limitations, "本次 Run 未收集到可用新闻证据") {
-		t.Fatalf("report limitations omit the missing-News disclosure: %v", payload.Limitations)
+		len(payload.Conclusion.DegradeReasons) == 0 {
+		t.Fatalf("real News time/availability limits must be disclosed without blocking the report: %+v", payload.Conclusion)
 	}
 }

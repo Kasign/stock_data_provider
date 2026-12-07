@@ -25,13 +25,24 @@ import (
 )
 
 func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurrent, evidenceRef string) newsconfig.Config {
+	return newsFeedStartupConfigAt(
+		t, sourceID, policyVersion, expectedCurrent, evidenceRef,
+		"https://feed.example.test/rss.xml", "feed.example.test", "feed.example.test",
+	)
+}
+
+func newsFeedStartupConfigAt(
+	t *testing.T,
+	sourceID, policyVersion, expectedCurrent, evidenceRef string,
+	endpointURL, endpointHost, publisherDomain string,
+) newsconfig.Config {
 	t.Helper()
 	entry := map[string]any{
 		"source_id":                sourceID,
 		"endpoint_id":              "primary",
-		"url":                      "https://feed.example.test/rss.xml",
+		"url":                      endpointURL,
 		"publisher_name":           "Feed Integration Publisher",
-		"publisher_domain":         "feed.example.test",
+		"publisher_domain":         publisherDomain,
 		"access_method":            "rss",
 		"source_policy_version_id": policyVersion,
 		"source_policy": map[string]any{
@@ -47,7 +58,7 @@ func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurren
 		},
 		"url_policy": map[string]any{
 			"allowed_schemes": []string{"https"},
-			"allowed_hosts":   []string{"feed.example.test"},
+			"allowed_hosts":   []string{endpointHost},
 			"allowed_ports":   []int{443},
 		},
 		"max_response_bytes": 1048576,
