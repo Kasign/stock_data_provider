@@ -149,15 +149,20 @@ func TestTradingStatusFactsSourcesIncludeIndependentListingDateProvider(t *testi
 	record := validTradingStatusRecord()
 	record.ListingDateSource = "eastmoney"
 	record.ListingDateSourceVersion = "eastmoney-stock-basic-v1"
+	record.RiskWarningSource = "baostock"
+	record.RiskWarningSourceVersion = "baostock-daily-isST-v1"
 
 	sources := tradingStatusFactsSources(record)
-	if len(sources) != 2 {
-		t.Fatalf("sources = %+v, want both trading-status and listing-date providers", sources)
+	if len(sources) != 3 {
+		t.Fatalf("sources = %+v, want trading-status, listing-date and risk-warning providers", sources)
 	}
-	if sources[0].SourceRef != "tushare" || sources[1].SourceRef != "eastmoney" {
-		t.Fatalf("source order = %+v, want tushare then eastmoney", sources)
+	if sources[0].SourceRef != "tushare" || sources[1].SourceRef != "eastmoney" || sources[2].SourceRef != "baostock" {
+		t.Fatalf("source order = %+v, want tushare, eastmoney, baostock", sources)
 	}
 	if sources[1].SourceVersion == nil || *sources[1].SourceVersion != "eastmoney-stock-basic-v1" {
 		t.Fatalf("listing-date provider version was not retained: %+v", sources[1])
+	}
+	if sources[2].SourceVersion == nil || *sources[2].SourceVersion != "baostock-daily-isST-v1" {
+		t.Fatalf("risk-warning provider version was not retained: %+v", sources[2])
 	}
 }
