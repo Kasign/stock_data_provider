@@ -138,6 +138,34 @@ func TestSourceEndpointCheckSkipsUnregisteredEndpoint(t *testing.T) {
 	}
 }
 
+func TestSourceEndpointCheckAcceptsAllConfiguredAccessMethods(t *testing.T) {
+	for _, method := range []domain.AccessMethod{
+		domain.AccessRSS, domain.AccessLicensedFeed, domain.AccessOfficialAPI,
+	} {
+		t.Run(string(method), func(t *testing.T) {
+			registration := app.SourceEndpointRegistration{
+				SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
+				URL: "https://feeds.example.com/endpoint",
+				AccessMethod: method, SourcePolicyVersionID: "source-policy-v1",
+				URLPolicy: domain.SourceURLPolicy{
+					AllowedSchemes: []string{"https"},
+					AllowedHosts: []string{"feeds.example.com"},
+				},
+			}
+			check := SourceEndpointCheck(sourceCatalogStub{registration: registration}, "source-1", "endpoint-1", true)
+			report, err := (platformdiag.Runner{}).Run(context.Background(), []platformdiag.Check{check})
+			if err != nil {
+				t.Fatal(err)
+			}
+			observation := report.Results[0].Observation
+			if observation.Status != platformdiag.StatusHealthy ||
+				observation.Attributes["access_method"] != string(method) {
+				t.Fatalf("observation=%+v, want healthy access method %q", observation, method)
+			}
+		})
+	}
+}
+
 func TestSourceEndpointCheckDoesNotExposeCatalogErrors(t *testing.T) {
 	check := SourceEndpointCheck(sourceCatalogStub{err: errors.New("private catalog connection details")}, "source-1", "endpoint-1", true)
 	report, err := (platformdiag.Runner{}).Run(context.Background(), []platformdiag.Check{check})

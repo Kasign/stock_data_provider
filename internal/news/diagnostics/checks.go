@@ -225,10 +225,13 @@ func SourceEndpointCheck(catalog app.SourceCatalog, sourceID, endpointID string,
 					SafeMessage: "Source endpoint is disabled", CheckedAt: time.Now().UTC(),
 				}, nil
 			}
-			if registration.AccessMethod != domain.AccessRSS && registration.AccessMethod != domain.AccessLicensedFeed {
+			if registration.AccessMethod != domain.AccessRSS &&
+				registration.AccessMethod != domain.AccessLicensedFeed &&
+				registration.AccessMethod != domain.AccessOfficialAPI {
 				return platformdiag.Observation{
 					Status: platformdiag.StatusSkipped, ReasonCode: "news.source.access_method_unsupported",
 					SafeMessage: "Source endpoint access method is not supported", CheckedAt: time.Now().UTC(),
+					Attributes: map[string]string{"access_method": string(registration.AccessMethod)},
 				}, nil
 			}
 			if registration.SourcePolicyVersionID == "" ||
