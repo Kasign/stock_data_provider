@@ -285,15 +285,15 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 	}
 }
 
-func TestBuildNewsConclusionsFailsClosed(t *testing.T) {
+func TestBuildNewsConclusionsPropagatesFailure(t *testing.T) {
 	deps := validDeps()
 	news := deps.NewsConclusions.(*newsConclusionStub)
 	news.err = errors.New("strict PIT rejected")
 	projector, _ := NewProjector(deps)
 	_, _, _, err := projector.buildNewsConclusions(context.Background(), projectionRequest(),
 		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:1"}}})
-	if !errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "build news conclusion") {
-		t.Fatalf("expected fail-closed on news conclusion error, got %v", err)
+	if err == nil || errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "build news conclusion") {
+		t.Fatalf("news conclusion service failure must remain retryable, got %v", err)
 	}
 }
 
