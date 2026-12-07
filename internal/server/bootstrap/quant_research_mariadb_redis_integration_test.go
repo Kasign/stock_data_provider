@@ -22,6 +22,7 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
@@ -30,10 +31,9 @@ import (
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
-	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -666,7 +666,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 }
 
-
 type reportL3EmptyFeedExecutor struct {
 	sourceID string
 }
@@ -706,9 +705,9 @@ func (e reportL3EmptyFeedExecutor) ExecuteStage(
 		AttemptStatus: stageport.AttemptSucceeded,
 		StageStatus:   stageport.StageSucceeded,
 		ProviderResult: &stageport.ProviderResult{
-			OutputType: newsstage.CollectFeedsOutputType,
+			OutputType:    newsstage.CollectFeedsOutputType,
 			SchemaVersion: newsstage.CollectFeedsSchemaVersion,
-			Payload: payload, QualitySummary: quality, DiagnosticRefs: []string{},
+			Payload:       payload, QualitySummary: quality, DiagnosticRefs: []string{},
 		},
 	}, nil
 }
@@ -873,20 +872,20 @@ func runReportResearchMariaDBRedisL3(
 	}
 	var payload struct {
 		SchemaVersion string `json:"schema_version"`
-		RunRef string `json:"run_ref"`
-		Sources struct {
+		RunRef        string `json:"run_ref"`
+		Sources       struct {
 			QuantResultRefs []string `json:"quant_result_refs"`
-			EvidenceRefs []string `json:"evidence_refs"`
-			ClaimRefs []string `json:"claim_refs"`
+			EvidenceRefs    []string `json:"evidence_refs"`
+			ClaimRefs       []string `json:"claim_refs"`
 		} `json:"sources"`
 		Conclusion struct {
-			Actionability string `json:"actionability"`
-			DataStatus string `json:"data_status"`
-			DegradeReasons []string `json:"degrade_reasons"`
+			Actionability      string   `json:"actionability"`
+			DataStatus         string   `json:"data_status"`
+			DegradeReasons     []string `json:"degrade_reasons"`
 			NewsConclusionRefs []string `json:"news_conclusion_refs"`
 		} `json:"conclusion"`
 		ExplanationStatus string `json:"explanation_status"`
-		RiskDecision struct {
+		RiskDecision      struct {
 			Status string `json:"status"`
 		} `json:"risk_decision"`
 		Limitations []string `json:"limitations"`
