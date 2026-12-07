@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -138,6 +139,14 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 			Message: "Researchflow CreateRun request is invalid",
 		})
 		return
+	}
+	// Quant owns the Risk Stage input contract and prepares its Data PIT facts
+	// before CreateRun samples the database SystemAsOf. Other templates are a no-op.
+	if h.composition.prepareRunInputs != nil {
+		if err := h.composition.prepareRunInputs.PrepareRunInputs(r.Context(), request.Parameters); err != nil {
+			h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", err))
+			return
+		}
 	}
 	result, err := h.composition.createRun.CreateRun(r.Context(), request.ToApplicationCommand())
 	if err != nil {

@@ -134,10 +134,14 @@ type researchflowHTTPCreateRunStub struct {
 	err     error
 	calls   int
 	command researchflowbootstrap.CreateRunCommand
+	order   *[]string
 }
 
 func (s *researchflowHTTPCreateRunStub) CreateRun(_ context.Context, command researchflowbootstrap.CreateRunCommand) (researchflowbootstrap.CreateRunResult, error) {
 	s.calls++
+	if s.order != nil {
+		*s.order = append(*s.order, "create")
+	}
 	s.command = command
 	return s.result, s.err
 }
@@ -362,5 +366,44 @@ func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
 	}
 	if cancel.calls != 0 {
 		t.Fatalf("CancelRun use case must not run when a request body is supplied; calls=%d", cancel.calls)
+	}
+}
+
+
+type researchflowHTTPRunInputPreparerStub struct {
+	calls int
+	order *[]string
+}
+
+func (s *researchflowHTTPRunInputPreparerStub) PrepareRunInputs(_ context.Context, _ json.RawMessage) error {
+	s.calls++
+	if s.order != nil {
+		*s.order = append(*s.order, "prepare")
+	}
+	return nil
+}
+
+func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
+	order := []string{}
+	create := &researchflowHTTPCreateRunStub{order: &order}
+	preparer := &researchflowHTTPRunInputPreparerStub{order: &order}
+	handler := &researchflowHTTPHandler{
+		composition: &researchflowOwnerComposition{
+			createRun: create, prepareRunInputs: preparer,
+		},
+	}
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"2.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.create(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("CreateRun status = %d, body=%s", response.Code, response.Body.String())
+	}
+	if preparer.calls != 1 || create.calls != 1 {
+		t.Fatalf("preparer/create calls = %d/%d, want 1/1", preparer.calls, create.calls)
+	}
+	if strings.Join(order, ",") != "prepare,create" {
+		t.Fatalf("CreateRun order = %v, want prepare before create", order)
 	}
 }

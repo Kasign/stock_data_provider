@@ -50,6 +50,18 @@ func (m *Module) ReadAuthorizedDailyBarsCloseSeriesSnapshot(
 	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
 }
 
+// PrepareSecurityTradingStatus 在 Researchflow 固定 Run.SystemAsOf 之前采集并持久化交易状态事实。
+// 该入口只调用 Data 自己的 Provider/Service；下游 Stage 仍只能走 PIT 读取器。
+func (m *Module) PrepareSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) error {
+	if m == nil || m.prepareSecurityTradingStatus == nil {
+		return errors.New("Market Data trading-status preparation is unavailable")
+	}
+	if ctx == nil {
+		return errors.New("Market Data trading-status preparation context is required")
+	}
+	return m.prepareSecurityTradingStatus(ctx, symbol, tradeDate)
+}
+
 // CreateSecurityTradingStatusFactsSnapshot 创建并授权一个不可变的交易状态事实快照。
 // PIT 来源缺失或持久化未配置时明确失败，不会降级成实时抓取或内存快照。
 func (m *Module) CreateSecurityTradingStatusFactsSnapshot(

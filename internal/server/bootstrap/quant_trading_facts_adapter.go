@@ -13,6 +13,7 @@ import (
 // quantTradingFactsPort 是 Data 侧交易事实快照的窄边界。
 // 具体实现是 marketdata/bootstrap.Module；此处只依赖两个方法，避免 Quant 认识 Data 内部类型。
 type quantTradingFactsPort interface {
+	PrepareSecurityTradingStatus(context.Context, string, string) error
 	CreateSecurityTradingStatusFactsSnapshot(
 		context.Context, string, string, time.Time, string,
 	) (marketdatacontract.SecurityTradingStatusFactsSnapshotReferences, error)
@@ -35,6 +36,16 @@ func newQuantTradingFactsAdapter(data quantTradingFactsPort) (*quantTradingFacts
 		return nil, errors.New("Quant trading-status facts adapter requires the Data Module")
 	}
 	return &quantTradingFactsAdapter{data: data}, nil
+}
+
+// PrepareTradingFacts 在 Run 固定 SystemAsOf 之前准备交易状态事实。
+func (adapter *quantTradingFactsAdapter) PrepareTradingFacts(
+	ctx context.Context, symbol, tradeDate string,
+) error {
+	if adapter == nil || adapter.data == nil || ctx == nil {
+		return errors.New("Quant trading-facts preparer is unavailable")
+	}
+	return adapter.data.PrepareSecurityTradingStatus(ctx, symbol, tradeDate)
 }
 
 // CreateTradingFactsSnapshot 创建并授权一个交易事实快照，返回可被授权读取的两个引用。

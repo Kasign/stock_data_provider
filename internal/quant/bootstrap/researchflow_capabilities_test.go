@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ type quantCapabilityDailyBarsPorts struct {
 type quantCapabilityRiskPorts struct {
 	quantcontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
+	quantcontract.TradingFactsPreparer
 	quantcontract.OrderBookSnapshotCreator
 	quantcontract.OrderBookFactsReader
 	quantcontract.LimitPoolSnapshotCreator
@@ -53,6 +55,8 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		CloseSeriesSnapshotReader:   dailyBars,
 		TradingFactsSnapshotCreator: riskPorts,
 		TradingFactsReader:          riskPorts,
+		TradingFactsPreparer:        riskPorts,
+		TradingFactsPreparer:        riskPorts,
 		OrderBookSnapshotCreator:    riskPorts,
 		OrderBookFactsReader:        riskPorts,
 		LimitPoolSnapshotCreator:    riskPorts,
@@ -146,5 +150,36 @@ func TestNewResearchflowCapabilitiesFollowsTheDataInventory(t *testing.T) {
 		len(declaration.ResourceInventories[0].Values) != 1 ||
 		declaration.ResourceInventories[0].Values[0] != "pytdx" {
 		t.Fatalf("Quant provider inventory = %+v, want the Data inventory verbatim", declaration.ResourceInventories)
+	}
+}
+ 
+type quantCapabilityTradingFactsPreparer struct {
+	calls int
+	symbol string
+	tradeDate string
+}
+
+func (p *quantCapabilityTradingFactsPreparer) PrepareTradingFacts(_ context.Context, symbol, tradeDate string) error {
+	p.calls++
+	p.symbol = symbol
+	p.tradeDate = tradeDate
+	return nil
+}
+
+func TestPrepareRunInputsPreparesQuantRiskFactsBeforeCreateRun(t *testing.T) {
+	preparer := &quantCapabilityTradingFactsPreparer{}
+	capabilities := &ResearchflowCapabilities{tradingFactsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("PrepareRunInputs: %v", err)
+	}
+	if preparer.calls != 1 || preparer.symbol != "600519.SH" || preparer.tradeDate != "2026-12-04" {
+		t.Fatalf("Risk facts were not prepared from the Quant-owned Stage parameters: %+v", preparer)
+	}
+	if err := capabilities.PrepareRunInputs(context.Background(), json.RawMessage(`{"stages":{"quant.sma20":{}}}`)); err != nil {
+		t.Fatalf("non-Risk template parameters should not require trading facts: %v", err)
+	}
+	if preparer.calls != 1 {
+		t.Fatalf("non-Risk template unexpectedly prepared trading facts: calls=%d", preparer.calls)
 	}
 }

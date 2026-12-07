@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -27,6 +28,10 @@ type researchflowGetRunUseCase interface {
 // researchflowGetRunResultUseCase is the authorized complete-report read. It is
 // deliberately separate from the domain result read: a Run can have authorized
 // Quant results and still have no complete report.
+type researchflowRunInputPreparer interface {
+	PrepareRunInputs(context.Context, json.RawMessage) error
+}
+
 type researchflowGetRunResultUseCase interface {
 	GetRunResult(context.Context, string) (researchflowbootstrap.RunResultRecord, error)
 }
@@ -39,6 +44,7 @@ type researchflowOwnerComposition struct {
 	execution    *researchflowComposition
 	newsStage    *newsmodulebootstrap.ResearchflowCapabilities
 	createRun    researchflowCreateRunUseCase
+	prepareRunInputs researchflowRunInputPreparer
 	getRun       researchflowGetRunUseCase
 	cancelRun    researchflowCancelRunUseCase
 	getRunResult researchflowGetRunResultUseCase
@@ -77,9 +83,14 @@ func newResearchflowOwnerCompositionFromExecution(
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
 	}
+	var prepareRunInputs researchflowRunInputPreparer
+	if execution.quantCapabilities != nil {
+		prepareRunInputs = execution.quantCapabilities
+	}
 	return &researchflowOwnerComposition{
 		execution: execution, newsStage: execution.newsCapabilities,
-		createRun: services.CreateRun, getRun: services.GetRun, cancelRun: services.CancelRun,
+		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
+		getRun: services.GetRun, cancelRun: services.CancelRun,
 		getRunResult: services.GetRunResult,
 	}, nil
 }

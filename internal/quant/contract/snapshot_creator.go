@@ -39,6 +39,11 @@ type TradingFactsSnapshotCreator interface {
 	CreateTradingFactsSnapshot(context.Context, string, string, time.Time, string) (string, string, error)
 }
 
+// TradingFactsPreparer 在 Run.SystemAsOf 固定前准备 Risk 所需的 Data PIT 事实。
+type TradingFactsPreparer interface {
+	PrepareTradingFacts(context.Context, string, string) error
+}
+
 type OrderBookSnapshotCreator interface {
 	CreateOrderBookFactsSnapshot(context.Context, string, time.Time, string) (string, string, error)
 }

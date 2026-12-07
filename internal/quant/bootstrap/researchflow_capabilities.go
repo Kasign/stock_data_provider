@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -29,6 +31,7 @@ type ResearchflowDependencies struct {
 	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
 	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
+	TradingFactsPreparer        quantcontract.TradingFactsPreparer
 	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
 	OrderBookFactsReader        quantcontract.OrderBookFactsReader
 	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
@@ -43,6 +46,7 @@ type ResearchflowCapabilities struct {
 	declaration stageport.ModuleCapabilities
 	db          *sql.DB
 	repository  resultRepository
+	tradingFactsPreparer quantcontract.TradingFactsPreparer
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
@@ -68,7 +72,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	if dependencies.DailyBarsSnapshotCreator == nil || dependencies.CloseSeriesSnapshotReader == nil ||
 		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||
-		dependencies.OrderBookSnapshotCreator == nil || dependencies.OrderBookFactsReader == nil ||
+		dependencies.TradingFactsPreparer == nil || dependencies.OrderBookSnapshotCreator == nil || dependencies.OrderBookFactsReader == nil ||
 		dependencies.LimitPoolSnapshotCreator == nil || dependencies.LimitPoolFactsReader == nil ||
 		dependencies.RiskDecisionIDs == nil || dependencies.Now == nil ||
 		(dependencies.DB == nil && dependencies.resultRepository == nil) {
@@ -159,7 +163,44 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	if err := declaration.Validate(); err != nil {
 		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
 	}
-	return &ResearchflowCapabilities{declaration: declaration, db: dependencies.DB, repository: repository}, nil
+	return &ResearchflowCapabilities{
+		declaration: declaration, db: dependencies.DB, repository: repository,
+		tradingFactsPreparer: dependencies.TradingFactsPreparer,
+	}, nil
+}
+
+// PrepareRunInputs extracts the Quant-owned Risk input and prepares its Data PIT
+// revision before the Researchflow CreateRun service samples SystemAsOf.
+// Invalid or incomplete parameter envelopes are left to the template Schema validator.
+func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, parameters json.RawMessage) error {
+	if c == nil || c.tradingFactsPreparer == nil {
+		return errors.New("Quant trading-facts pre-run preparation is unavailable")
+	}
+	if ctx == nil {
+		return errors.New("Quant trading-facts pre-run preparation context is required")
+	}
+	var envelope struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if len(parameters) == 0 || json.Unmarshal(parameters, &envelope) != nil {
+		return nil
+	}
+	rawRisk, ok := envelope.Stages[QuantRiskStageCode]
+	if !ok {
+		return nil
+	}
+	var input struct {
+		Symbol    string `json:"symbol"`
+		TradeDate string `json:"trade_date"`
+	}
+	if json.Unmarshal(rawRisk, &input) != nil ||
+		strings.TrimSpace(input.Symbol) == "" || strings.TrimSpace(input.TradeDate) == "" {
+		return nil
+	}
+	if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, input.Symbol, input.TradeDate); err != nil {
+		return fmt.Errorf("prepare Quant Risk trading facts for %s/%s: %w", input.Symbol, input.TradeDate, err)
+	}
+	return nil
 }
 
 // Declaration returns a defensive copy of the module-owned capability contract.
