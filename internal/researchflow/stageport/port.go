@@ -47,7 +47,7 @@ type ResourcePolicySnapshot struct {
 	AllowedSourceEndpointRefs []string `json:"allowed_source_endpoint_refs,omitempty"`
 }
 
-// 公开 Policy Ref，值必须与内部 resourcepolicy 常量一致。
+// 公开 Policy Ref，值必须与内部 resourcepolicy 常量一致。报告组合策略同时携带 Feed 与 DailyBars inventory。
 const (
 	NewsSearchConfiguredProvidersRef = "news.search.configured-providers@1.0.0"
 	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources@1.0.0"
