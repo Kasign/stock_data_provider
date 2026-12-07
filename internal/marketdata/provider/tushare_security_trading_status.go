@@ -166,6 +166,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		result.RiskWarningStatus = authoritativeRiskStatus
 		result.RiskWarningSource = riskStatusSource
 		result.RiskWarningSourceVersion = riskStatusSourceVersion
+		if riskStatusSource != p.Name() {
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "risk_warning_fallback_source_"+riskStatusSource)
+		}
 	}
 	if strings.TrimSpace(listingDate) == "" {
 		result.ListingStatusKnown = false
