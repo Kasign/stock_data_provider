@@ -58,7 +58,7 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 			SafeMessage:     source.SafeMessage,
 			EvidenceRefs:    append([]string{}, source.EvidenceRefs...),
 			RuleRef:         cloneStringPtr(source.RuleRef),
-			ObservedValue:   append(json.RawMessage{}, source.ObservedValue...),
+			ObservedValue:   append(json.RawMessage(nil), source.ObservedValue...),
 			ExpectedRange:   cloneStringPtr(source.ExpectedRange),
 			RemediationCode: cloneStringPtr(source.RemediationCode),
 		}
