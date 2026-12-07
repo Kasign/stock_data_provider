@@ -233,7 +233,7 @@ func tradingDayValue(isTradingDay bool) string {
 // tradingStatusFactsSources 只使用记录里真实存在的来源信息。
 // SourceVersion 为空时保持 nil，不能填接口版本或空串冒称数据版本。
 func tradingStatusFactsSources(record *model.SecurityTradingStatusSnapshot) []app.DailyBarsCloseSeriesSource {
-	sources := make([]app.DailyBarsCloseSeriesSource, 0, 2)
+	sources := make([]app.DailyBarsCloseSeriesSource, 0, 3)
 	appendSource := func(sourceRef, sourceVersion string) {
 		sourceRef = strings.TrimSpace(sourceRef)
 		if sourceRef == "" {
@@ -255,6 +255,7 @@ func tradingStatusFactsSources(record *model.SecurityTradingStatusSnapshot) []ap
 	}
 	appendSource(record.Source, record.SourceVersion)
 	appendSource(record.ListingDateSource, record.ListingDateSourceVersion)
+	appendSource(record.RiskWarningSource, record.RiskWarningSourceVersion)
 	return sources
 }
 
