@@ -120,6 +120,7 @@ type TradingCalendarProvider interface {
 type HistoricalRiskWarningProvider interface {
 	NamedProvider
 	FetchHistoricalRiskWarningStatus(ctx context.Context, symbol, tradeDate string) (model.RiskWarningStatus, error)
+	HistoricalRiskWarningSourceVersion() string
 }
 
 type SecurityTradingStatusProvider interface {
