@@ -113,9 +113,6 @@ type TradingCalendarProvider interface {
 	FetchTradingCalendar(ctx context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error)
 }
 
-// SecurityTradingStatusProvider returns dated trading-day, effective-name and suspension evidence
-// for one A-share. A missing/ambiguous effective record must be represented as unknown or an error,
-// never silently treated as normal status.
 // HistoricalRiskWarningProvider returns the exact-date ST indicator for one A-share.
 type HistoricalRiskWarningProvider interface {
 	NamedProvider
@@ -123,6 +120,9 @@ type HistoricalRiskWarningProvider interface {
 	HistoricalRiskWarningSourceVersion() string
 }
 
+// SecurityTradingStatusProvider returns dated trading-day, effective-name and suspension evidence
+// for one A-share. A missing/ambiguous effective record must be represented as unknown or an error,
+// never silently treated as normal status.
 type SecurityTradingStatusProvider interface {
 	NamedProvider
 	FetchSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) (*model.SecurityTradingStatusSnapshot, error)
