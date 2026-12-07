@@ -792,9 +792,6 @@ func runReportResearchMariaDBRedisL3(
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
-		t.Fatalf("report L3 Run status=%s, want succeeded; stages=%+v", loaded.Run.Status, loaded.Stages)
-	}
 	if len(loaded.Stages) != 5 {
 		t.Fatalf("terminal report L3 Run has %d Stages, want 5", len(loaded.Stages))
 	}
@@ -822,6 +819,10 @@ func runReportResearchMariaDBRedisL3(
 	var feedPayload newsstage.FeedCollectionOutput
 	if err := json.Unmarshal(feedResource.Content, &feedPayload); err != nil {
 		t.Fatalf("decode report L3 News Feed Stage output: %v", err)
+	}
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
+		t.Fatalf("report L3 Run status=%s, want succeeded; News Feed output=%+v; stages=%+v",
+			loaded.Run.Status, feedPayload, loaded.Stages)
 	}
 	if feedPayload.SuccessSourceCount == 0 || feedPayload.CollectedEntryCount == 0 || feedPayload.IngestedCount == 0 {
 		t.Fatalf("real News Feed Stage did not collect and ingest entries: %+v", feedPayload)
