@@ -6,7 +6,6 @@ import (
 	"time"
 
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
-	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 )
 
 // RiskDecisionFromQuantEnvelope 把 Quant 权威 risk Payload 投影为 Researchflow
@@ -33,15 +32,15 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 	}
 	switch envelope.ResultStatus {
 	case "completed":
-		if decision.Status != quantrisk.DecisionPass {
+		if string(decision.Status) != "pass" {
 			return RiskDecision{}, fmt.Errorf("%w: completed risk result must carry a pass decision", ErrInvalidRiskDecision)
 		}
 	case "rejected":
-		if decision.Status != quantrisk.DecisionReject {
+		if string(decision.Status) != "reject" {
 			return RiskDecision{}, fmt.Errorf("%w: rejected risk result must carry a reject decision", ErrInvalidRiskDecision)
 		}
 	case "failed":
-		if decision.Status != quantrisk.DecisionUnknown {
+		if string(decision.Status) != "unknown" {
 			return RiskDecision{}, fmt.Errorf("%w: failed risk result must carry an unknown decision", ErrInvalidRiskDecision)
 		}
 	default:

@@ -431,7 +431,14 @@ func authoritativeLimitations(input ResultCompositionInput, quantResults []Quant
 		if quantResult.Usable {
 			continue
 		}
-		values = append(values, quantResult.ReasonCodes...)
+		// A rejected/failed risk envelope is a valid decision outcome, not a
+		// generic execution-quality limitation. Its authoritative SafeMessage
+		// values are projected from RiskDecision below.
+		isRiskDecisionOutcome := quantResult.Result.ResultType == "risk" &&
+			(quantResult.Result.ResultStatus == "rejected" || quantResult.Result.ResultStatus == "failed")
+		if !isRiskDecisionOutcome {
+			values = append(values, quantResult.ReasonCodes...)
+		}
 	}
 	if risk != nil {
 		for _, reason := range risk.Reasons {
