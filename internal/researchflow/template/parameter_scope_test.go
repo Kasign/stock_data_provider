@@ -147,11 +147,9 @@ func TestSplitPerStageParametersRejectsMalformedEnvelopes(t *testing.T) {
 	}
 }
 
-type parameterScopeSchemaStub struct {
-	ref string
-}
+type parameterScopeSchemaStub struct{}
 
-func (s parameterScopeSchemaStub) Validate(ctx context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
+func (parameterScopeSchemaStub) Validate(ctx context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
 	return ParameterSchemaSnapshot{Ref: ref, Version: "1.0.0", Fingerprint: strings.Repeat("a", 64)}, nil
 }
 
@@ -180,7 +178,7 @@ func TestResolveEvaluatesPerStageApplicabilityWithStageSubtree(t *testing.T) {
 	value.Stages[0].Code = "news.collect_feeds"
 	parameters := json.RawMessage(`{"stages":{"news.collect_feeds":{}}}`)
 	evaluator := &parameterScopeApplicabilityCapture{}
-	_, err := Resolve(context.Background(), value, parameters, parameterScopeSchemaStub{ref: value.ParameterSchemaRef}, evaluator, nil)
+	_, err := Resolve(context.Background(), value, parameters, parameterScopeSchemaStub{}, evaluator, nil)
 	if err != nil {
 		t.Fatalf("resolve per-Stage template: %v", err)
 	}

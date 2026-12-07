@@ -363,11 +363,11 @@ func SplitPerStageParameters(parameters json.RawMessage) (map[string]json.RawMes
 			return nil, fmt.Errorf("%w: stage codes must be non-empty without surrounding whitespace", ErrStageParameters)
 		}
 		trimmed := bytes.TrimSpace(raw)
-		// A non-empty object is required: an empty subtree is indistinguishable
-		// from a caller that forgot to fill it in, and per-Stage dispatch has no
-		// other signal to tell those apart.
-		if len(trimmed) == 0 || trimmed[0] != '{' || bytes.Equal(trimmed, []byte("{}")) {
-			return nil, fmt.Errorf("%w: stage %q parameters must be a non-empty JSON object", ErrStageParameters, code)
+		// Empty objects are valid when the Stage Schema declares no parameters
+		// (for example, News Feed collection). Missing Stage keys remain distinct
+		// and are rejected for executable Stages by CreateRun's binding validation.
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			return nil, fmt.Errorf("%w: stage %q parameters must be a JSON object", ErrStageParameters, code)
 		}
 		split[code] = json.RawMessage(append([]byte(nil), trimmed...))
 	}
@@ -441,6 +441,13 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 		OutputRegistryVersion: t.OutputRegistryVersion, ResourcePolicyRef: t.ResourcePolicyRef,
 		ParameterSchema: parameterSchema,
 	}
+	var perStageParameters map[string]json.RawMessage
+	if t.ParameterScope == ParameterScopePerStage {
+		perStageParameters, err = SplitPerStageParameters(parameterSnapshot)
+		if err != nil {
+			return ResolvedTemplate{}, fmt.Errorf("split per-Stage parameters for applicability: %w", err)
+		}
+	}
 	included := map[string]bool{}
 	definitions := map[string]StageDefinition{}
 	optionalSkipped := make(map[string]ResolvedStage)
@@ -449,7 +456,14 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 		// caller-owned slice backing arrays from the mutable registry object.
 		stage = cloneStageDefinition(stage)
 		definitions[stage.Code] = stage
-		ok, reason, evalErr := evaluator.Evaluate(ctx, stage.Applicability, append(json.RawMessage(nil), parameterSnapshot...))
+		stageParameters := parameterSnapshot
+		if t.ParameterScope == ParameterScopePerStage {
+			stageParameters = json.RawMessage(`{}`)
+			if subtree, exists := perStageParameters[stage.Code]; exists {
+				stageParameters = subtree
+			}
+		}
+		ok, reason, evalErr := evaluator.Evaluate(ctx, stage.Applicability, append(json.RawMessage(nil), stageParameters...))
 		if evalErr != nil {
 			return ResolvedTemplate{}, fmt.Errorf("evaluate applicability for %s: %w", stage.Code, evalErr)
 		}
