@@ -145,7 +145,6 @@ func TestTradingStatusFactsSourcesKeepOnlyRecordedSource(t *testing.T) {
 	}
 }
 
-
 func TestTradingStatusFactsSourcesIncludeIndependentListingDateProvider(t *testing.T) {
 	record := validTradingStatusRecord()
 	record.ListingDateSource = "eastmoney"
