@@ -484,11 +484,10 @@ func containsSecurityStatusReason(reasons []string, expected string) bool {
 	return false
 }
 
-
 type securityStatusStockBasicFallbackFixture struct {
-	name string
-	item *model.StockBasic
-	err  error
+	name  string
+	item  *model.StockBasic
+	err   error
 	calls int
 }
 
