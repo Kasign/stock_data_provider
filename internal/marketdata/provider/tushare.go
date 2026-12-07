@@ -24,12 +24,12 @@ const tushareVersion = "tushare-pro-daily-v2-adjustment-factor"
 // Tushare 通过 HTTP JSON 接口读取 A 股日 K。需要用户自己的 Token，默认关闭。
 // daily 接口返回原始 OHLC；前/后复权通过 adj_factor 明确换算，因子不完整时拒绝结果。
 type Tushare struct {
-	client              HTTPDoer
-	endpoint            string
-	token               string
-	rateMu              sync.Mutex
-	lastCall            time.Time
-	stockBasicFallbacks []StockBasicProvider
+	client                   HTTPDoer
+	endpoint                 string
+	token                    string
+	rateMu                   sync.Mutex
+	lastCall                 time.Time
+	stockBasicFallbacks      []StockBasicProvider
 	tradingCalendarFallbacks []TradingCalendarProvider
 }
 
