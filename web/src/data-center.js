@@ -15,6 +15,23 @@ export function readinessDependencyValue(dependencies, name) {
       !Object.prototype.hasOwnProperty.call(dependencies, checkID)) return "";
   return String(dependencies[checkID]);
 }
+
+/**
+ * Storage state is read from /diagnostics, which remains available when /readyz
+ * returns 503. Readiness and per-dependency health are separate observations.
+ */
+export function diagnosticDependencyValues(report) {
+  const results = report?.diagnostics?.results;
+  if (!Array.isArray(results)) return {};
+  const values = {};
+  for (const result of results) {
+    const id = String(result?.check_id || "");
+    if (!Object.values(READINESS_DEPENDENCY_CHECK_IDS).includes(id)) continue;
+    const status = String(result?.observation?.status || "").toLowerCase();
+    if (status) values[id] = status;
+  }
+  return values;
+}
 const CAPABILITIES = [
   ["quote_capable", "实时行情"], ["daily_bar_capable", "日 K"],
   ["stock_basic_capable", "证券档案"], ["stock_search_capable", "股票搜索"],
@@ -167,8 +184,13 @@ function renderDependency(selector, detailSelector, dependencies, name, analysis
   }
   if (["failed", "unhealthy", "error", "disconnected", "unavailable"].includes(value)) {
     setBadge(selector, "unhealthy", "异常");
-    setText(detailSelector, "分析服务就绪接口报告：" + value);
+    setText(detailSelector, "Root Server 独立依赖检查报告：" + value);
     return "failed";
+  }
+  if (value === "degraded") {
+    setBadge(selector, "degraded", "降级");
+    setText(detailSelector, "Root Server 独立依赖检查报告：degraded");
+    return "degraded";
   }
 
   setBadge(selector, "unknown", "未知：" + value);
@@ -977,10 +999,13 @@ export function bindDataCenter(getSettings) {
         "就绪 " + (analysisReady.ok ? analysisReady.durationMs + " ms" : safeError(analysisReady.error))
       ]);
 
-      const dependencies = analysisReady.ok && analysisReady.data && typeof analysisReady.data.dependencies === "object"
-        ? analysisReady.data.dependencies : null;
-      const mariadb = renderDependency("#data-service-mariadb-status", "#data-service-mariadb-detail", dependencies, "mariadb", analysisReady.ok);
-      const redis = renderDependency("#data-service-redis-status", "#data-service-redis-detail", dependencies, "redis", analysisReady.ok);
+      const readinessDependencies = analysisReady.ok && analysisReady.data && typeof analysisReady.data.dependencies === "object"
+        ? analysisReady.data.dependencies : {};
+      const storageDiagnostics = serverDiagnostics.ok ? diagnosticDependencyValues(serverDiagnostics.data) : {};
+      const dependencies = { ...readinessDependencies, ...storageDiagnostics };
+      const dependencyEvidenceAvailable = Object.keys(dependencies).length > 0;
+      const mariadb = renderDependency("#data-service-mariadb-status", "#data-service-mariadb-detail", dependencies, "mariadb", dependencyEvidenceAvailable);
+      const redis = renderDependency("#data-service-redis-status", "#data-service-redis-detail", dependencies, "redis", dependencyEvidenceAvailable);
 
       if (sources.ok) {
         renderProviderCapabilities(sources.data);
