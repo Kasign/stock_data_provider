@@ -163,6 +163,10 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 		!serviceTimestampIsSane(snapshot.FetchedAt, now.UTC()) {
 		return errors.New("security-trading-status source, version or fetched_at is missing/invalid")
 	}
+	if (strings.TrimSpace(snapshot.RiskWarningSource) == "") != (strings.TrimSpace(snapshot.RiskWarningSourceVersion) == "") ||
+		(snapshot.RiskWarningSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion)) {
+		return errors.New("risk-warning source and source version must be provided together")
+	}
 	switch snapshot.DelistingStatus {
 	case model.DelistingStatusUnknown:
 		if snapshot.QualityStatus == model.QualityValid {
