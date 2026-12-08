@@ -411,25 +411,47 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 }
 
 func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
-	projector, err := NewProjector(validDeps())
+	deps := validDeps()
+	rules := resultvalidation.NewRegistry()
+	if err := rules.Register("trend", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	deps.QuantRules = rules
+	projector, err := NewProjector(deps)
 	if err != nil {
 		t.Fatal(err)
 	}
+	asOf := projectionRequest().SystemAsOf
 	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
 	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
-	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{diagnostic},
-		projectionRequest().SystemAsOf,
+	validTrend := resultvalidation.QuantResultEnvelope{
+		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
+		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
+		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
+		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
+		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage("{}"),
+	}
+	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{diagnostic, validTrend},
+		asOf,
 		map[string]string{
 			"quant.sma20": "failed", "quant.factor": "failed",
-			"quant.trend": "succeeded", "quant.risk": "succeeded",
+			"quant.trend": "succeeded", "quant.risk": "failed",
 		}, nil)
 	if err != nil {
 		t.Fatalf("failed Stage diagnostic data must not block independent results: %v", err)
 	}
+	foundTrend, foundFailedSMA := false, false
 	for _, step := range steps {
-		if step.StageCode == "indicator" && (step.Status != "failed" || step.Usable) {
-			t.Fatalf("failed Stage diagnostic data was treated as authoritative: %+v", step)
+		switch step.StageCode {
+		case "trend":
+			foundTrend = step.Status == "succeeded" && step.Usable
+		case "indicator":
+			foundFailedSMA = step.Status == "failed" && !step.Usable
 		}
+	}
+	if !foundTrend || !foundFailedSMA {
+		t.Fatalf("independent successful result or failed-stage status was lost: %+v", steps)
 	}
 }
 
