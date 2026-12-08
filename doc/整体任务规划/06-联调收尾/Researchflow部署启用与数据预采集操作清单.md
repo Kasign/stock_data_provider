@@ -178,6 +178,8 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 
 ## 6. 准备真实 PIT 事实数据
 
+Data Migration V3 在首次建库时会写入四类 Quant 内部数据访问基础策略（日线、交易状态、盘口、涨跌停池），无需再通过 Owner 页面手工发布。基础策略仅允许 `quant` 服务主体且要求 `data:read`；日线用途为 `quant_analysis` / `risk_review`，其余三类仅允许 `risk_review`。后续 Owner 发布的新版本或撤销状态不会被服务重启覆盖；只有清空数据库并重新执行完整 Migration 时才会重新建立初始基线。
+
 当前代码已把两类关键事实准备收进 Run 创建链路，避免依赖用户手工先点某个数据查询页面：
 
 ### 6.1 交易日历与日线
