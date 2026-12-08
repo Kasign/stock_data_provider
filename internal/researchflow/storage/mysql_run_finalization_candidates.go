@@ -23,7 +23,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 		FROM researchflow_runs r
 		WHERE HEX(r.run_ref) > HEX(?)
 			AND (
-				(r.status = 'running' AND (r.termination_reason IS NULL OR r.termination_reason = '') AND r.deadline_at > UTC_TIMESTAMP(6))
+				(r.status = 'running' AND (r.termination_reason IS NULL OR r.termination_reason = '') AND r.deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z'))
 				OR (r.termination_reason = 'deadline_exceeded' AND r.status IN ('created', 'queued', 'running'))
 				OR (r.status = 'cancelling' AND r.termination_reason = 'user_cancelled')
 			)
