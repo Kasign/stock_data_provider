@@ -53,7 +53,7 @@ type Resolver interface {
 }
 
 type Config struct {
-	Timeout                time.Duration
+	Timeout                time.Duration // 无调用方 Deadline 时的总时限兜底。
 	DialTimeout            time.Duration
 	TLSHandshakeTimeout    time.Duration
 	MaxResponseHeaderBytes int64 // 共享 Transport 的响应头字节上限。
