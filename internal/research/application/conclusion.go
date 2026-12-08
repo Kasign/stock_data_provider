@@ -177,7 +177,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 		if strings.TrimSpace(step.StageCode) == "" {
 			return ReportConclusion{}, validationFault("invalid_report_conclusion_quant_step", "Quant step stage_code is required", nil)
 		}
-		if step.Usable {
+		if step.Usable && (step.Status == "succeeded" || step.Status == "degraded") {
 			usableCount++
 		}
 		if step.Status == "succeeded" && step.Usable {
