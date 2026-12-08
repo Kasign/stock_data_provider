@@ -195,9 +195,10 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 	migrations := MigrationDefinitions()
 	// V1 是已部署库的历史基线，修改任一语句都会改变 checksum 并让启动校验失败；
 	// 后续结构变更只能追加版本。V2 为共享快照表增加 payload_kind 分流列。
-	if len(migrations) != 2 || migrations[0].Version != 1 || len(migrations[0].Statements) != 17 ||
-		migrations[1].Version != 2 || len(migrations[1].Statements) != 1 {
-		t.Fatalf("migration baseline = %#v, want V1 with seventeen tables plus V2 with one statement", migrations)
+	if len(migrations) != 3 || migrations[0].Version != 1 || len(migrations[0].Statements) != 17 ||
+		migrations[1].Version != 2 || len(migrations[1].Statements) != 1 ||
+		migrations[2].Version != 3 || len(migrations[2].Statements) != 12 {
+		t.Fatalf("migration baseline = %#v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", migrations)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{
@@ -226,6 +227,17 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 	} {
 		if !strings.Contains(schema, fragment) {
 			t.Errorf("baseline is missing final schema fragment %q", fragment)
+		}
+	}
+	seed := strings.Join(migrations[2].Statements, "\n")
+	for _, policyRef := range []string{"dailybars-v2-access", "security-status-facts-access", "order-book-facts-access", "limit-pool-facts-access"} {
+		if !strings.Contains(seed, policyRef) {
+			t.Errorf("built-in policy seed is missing %s", policyRef)
+		}
+	}
+	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "market-data-bootstrap-v1"} {
+		if !strings.Contains(seed, fragment) {
+			t.Errorf("built-in policy seed is missing %q", fragment)
 		}
 	}
 	for _, forbidden := range []string{"IF NOT EXISTS", "ALTER TABLE", "UPDATE market_data_", "uq_market_bar_revision_content", "uq_market_fundamental_revision_content"} {
