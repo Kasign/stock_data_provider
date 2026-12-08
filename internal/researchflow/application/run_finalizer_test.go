@@ -297,8 +297,30 @@ func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, 
 	return f.kind, f.err
 }
 
-func TestRunFinalizerPersistsSummaryWhenCompleteReportIsUnavailable(t *testing.T) {
-	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Stages = []domain.Stage{
+		{Ref: "stage-news", RunRef: "run-normal", Code: "news.collect_feeds", Status: domain.StageSucceeded},
+		{Ref: "stage-sma", RunRef: "run-normal", Code: "quant.sma20", Status: domain.StageSucceeded},
+		{Ref: "stage-factor", RunRef: "run-normal", Code: "quant.factor", Status: domain.StageFailed},
+		{Ref: "stage-trend", RunRef: "run-normal", Code: "quant.trend", Status: domain.StageSucceeded},
+		{Ref: "stage-risk", RunRef: "run-normal", Code: "quant.risk", Required: true, Status: domain.StageFailed},
+	}
+	snapshot.Attempts = []domain.Attempt{
+		{Ref: "attempt-news", StageRef: "stage-news", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-sma", StageRef: "stage-sma", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-factor", StageRef: "stage-factor", Number: 1, Status: domain.AttemptFailed},
+		{Ref: "attempt-trend", StageRef: "stage-trend", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-risk", StageRef: "stage-risk", Number: 1, Status: domain.AttemptFailed},
+	}
+	snapshot.PropagationPolicies = map[string]template.PropagationPolicy{
+		"news.collect_feeds": {OnFailed: domain.PropagatePartial},
+		"quant.sma20":        {OnFailed: domain.PropagatePartial},
+		"quant.factor":       {OnFailed: domain.PropagatePartial},
+		"quant.trend":        {OnFailed: domain.PropagatePartial},
+		"quant.risk":         {OnFailed: domain.PropagatePartial, OnSkipped: domain.PropagateFail},
+	}
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
@@ -312,8 +334,12 @@ func TestRunFinalizerPersistsSummaryWhenCompleteReportIsUnavailable(t *testing.T
 	if err != nil {
 		t.Fatalf("unavailable report must not block Run finalization: %v", err)
 	}
-	if !got.Finalized || got.Run.ResultSummaryRef == nil || got.Run.ResultRef != nil {
-		t.Fatalf("Run should finalize with summary and without a report reference: %+v", got.Run)
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummaryRef == nil || got.Run.ResultRef != nil {
+		t.Fatalf("Run should retain a partial summary without a complete report: %+v", got.Run)
+	}
+	if got.Run.ResultSummary.StageOutcomes["quant.trend"] != domain.StageSucceeded ||
+		got.Run.ResultSummary.StageOutcomes["quant.risk"] != domain.StageFailed {
+		t.Fatalf("independent successful Stage and unavailable Risk outcome were not preserved: %+v", got.Run.ResultSummary.StageOutcomes)
 	}
 	if store.record.RunRef != "run-normal" || store.record.ResultRef != "" ||
 		store.record.ResultSchemaVersion != "" || len(store.record.ResultPayload) != 0 {
