@@ -140,6 +140,10 @@ func validDeps() Dependencies {
 		}},
 		IDs:        idStub{},
 		QuantRules: resultvalidation.NewRegistry(),
+		QuantStageResultTypes: map[string]string{
+			"quant.sma20": "indicator", "quant.factor": "factor",
+			"quant.trend": "trend", "quant.risk": "risk",
+		},
 		CallerRef:  "service:researchflow",
 		Purpose:    "research_analysis",
 	}

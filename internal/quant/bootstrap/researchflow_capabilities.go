@@ -203,6 +203,21 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	return nil
 }
 
+// ReportStageResultTypes exposes the Quant-owned StageCode -> Envelope ResultType
+// binding consumed by the complete-report projector. The mapping is derived from
+// Quant's Stage constants and is returned as a defensive copy.
+func (c *ResearchflowCapabilities) ReportStageResultTypes() map[string]string {
+	if c == nil {
+		return map[string]string{}
+	}
+	return map[string]string{
+		quantstage.SMA20StageCode:  "indicator",
+		quantstage.FactorStageCode: "factor",
+		quantstage.TrendStageCode:  "trend",
+		quantstage.RiskStageCode:   "risk",
+	}
+}
+
 // Declaration returns a defensive copy of the module-owned capability contract.
 func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
 	if c == nil {

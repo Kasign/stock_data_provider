@@ -248,6 +248,7 @@ func newResearchflowComposition(
 				Model:   llmProvider, ModelID: llmModel,
 				MaxOutputTokens: reportProjectionMaxOutputTokens,
 				IDs:             researchflowIDGenerator{},
+				QuantStageResultTypes: quantCapabilities.ReportStageResultTypes(),
 			},
 		)
 		if projectorErr != nil {

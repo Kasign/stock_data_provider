@@ -64,6 +64,7 @@ type ReportProjectionConfig struct {
 	ModelID         string
 	MaxOutputTokens int
 	IDs             IDGenerator
+	QuantStageResultTypes map[string]string
 }
 
 // ReportProjector is the opaque complete-report producer handed to the Runtime.
@@ -102,6 +103,7 @@ func NewReportProjector(
 		ModelID:          config.ModelID,
 		MaxOutputTokens:  config.MaxOutputTokens,
 		QuantRules:       rules,
+		QuantStageResultTypes: config.QuantStageResultTypes,
 		CallerRef:        config.CallerRef,
 		Purpose:          config.Purpose,
 		PITMode:          config.PITMode,

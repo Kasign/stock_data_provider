@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -95,6 +96,8 @@ type Dependencies struct {
 
 	QuantPolicy resultvalidation.ValidationPolicy
 	QuantRules  *resultvalidation.Registry
+	// QuantStageResultTypes is the Quant-owned StageCode -> Envelope ResultType contract.
+	QuantStageResultTypes map[string]string
 	// CallerRef is the trusted service principal under which the Run executes.
 	CallerRef string
 	Purpose   string
@@ -115,7 +118,7 @@ var _ application.RunResultProjector = (*Projector)(nil)
 func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.QuantResults == nil || deps.Evidence == nil || deps.Context == nil ||
 		deps.NewsConclusions == nil || deps.ReportConclusion == nil ||
-		deps.IDs == nil || deps.QuantRules == nil ||
+		deps.IDs == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
 		return nil, ErrProjectorConfig
 	}
@@ -126,6 +129,7 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.Model != nil && (strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0) {
 		return nil, ErrProjectorConfig
 	}
+	deps.QuantStageResultTypes = cloneQuantStageResultTypes(deps.QuantStageResultTypes)
 	return &Projector{deps: deps}, nil
 }
 
@@ -156,9 +160,10 @@ func (p *Projector) ProjectRunResult(
 	if len(quantResults) == 0 {
 		return nil, fmt.Errorf("%w: missing Quant results", ErrReportNotAvailable)
 	}
-	riskStageStatus, riskStagePresent := request.StageOutcomes["quant.risk"]
+	riskStageCode := p.stageCodeForResultType("risk")
+	riskStageStatus, riskStagePresent := request.StageOutcomes[riskStageCode]
 	for _, code := range request.ExcludedStageCodes {
-		if code == "quant.risk" {
+		if code == riskStageCode {
 			riskStageStatus, riskStagePresent = "excluded", true
 		}
 	}
@@ -235,6 +240,45 @@ func (p *Projector) ProjectRunResult(
 		SchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
 		Payload:       raw,
 	}, nil
+}
+
+func validQuantStageResultTypes(values map[string]string) bool {
+	if len(values) != 4 {
+		return false
+	}
+	seen := make(map[string]struct{}, len(values))
+	riskCount := 0
+	for stageCode, resultType := range values {
+		if strings.TrimSpace(stageCode) == "" || stageCode != strings.TrimSpace(stageCode) ||
+			strings.TrimSpace(resultType) == "" || resultType != strings.TrimSpace(resultType) {
+			return false
+		}
+		if _, duplicate := seen[resultType]; duplicate {
+			return false
+		}
+		seen[resultType] = struct{}{}
+		if resultType == "risk" {
+			riskCount++
+		}
+	}
+	return riskCount == 1
+}
+
+func cloneQuantStageResultTypes(values map[string]string) map[string]string {
+	out := make(map[string]string, len(values))
+	for stageCode, resultType := range values {
+		out[stageCode] = resultType
+	}
+	return out
+}
+
+func (p *Projector) stageCodeForResultType(resultType string) string {
+	for stageCode, value := range p.deps.QuantStageResultTypes {
+		if value == resultType {
+			return stageCode
+		}
+	}
+	return ""
 }
 
 // produceResearchContext persists an immutable Research Context whose single
@@ -348,7 +392,10 @@ func (p *Projector) buildQuantSteps(
 	policy.AllowDegraded = true
 	steps := make([]researchapp.QuantStepSummary, 0, len(results)+4)
 	seenTypes := make(map[string]struct{}, len(results))
-	stageByResultType := map[string]string{"sma20":"quant.sma20", "factor":"quant.factor", "trend":"quant.trend", "risk":"quant.risk"}
+	stageByResultType := make(map[string]string, len(p.deps.QuantStageResultTypes))
+	for stageCode, resultType := range p.deps.QuantStageResultTypes {
+		stageByResultType[resultType] = stageCode
+	}
 	excluded := make(map[string]struct{}, len(excludedStageCodes))
 	for _, code := range excludedStageCodes {
 		excluded[code] = struct{}{}
@@ -395,8 +442,13 @@ func (p *Projector) buildQuantSteps(
 	}
 	// Missing Quant outputs are represented from the terminal Run Stage snapshot.
 	// They are not fabricated Quant results and cannot silently disappear from conclusion.
-	stageTypes := map[string]string{"quant.sma20":"sma20", "quant.factor":"factor", "quant.trend":"trend", "quant.risk":"risk"}
-	for stageCode, resultType := range stageTypes {
+	stageCodes := make([]string, 0, len(p.deps.QuantStageResultTypes))
+	for stageCode := range p.deps.QuantStageResultTypes {
+		stageCodes = append(stageCodes, stageCode)
+	}
+	sort.Strings(stageCodes)
+	for _, stageCode := range stageCodes {
+		resultType := p.deps.QuantStageResultTypes[stageCode]
 		status, exists := stageOutcomes[stageCode]
 		if _, isExcluded := excluded[stageCode]; isExcluded {
 			status, exists = "excluded", true
@@ -404,7 +456,9 @@ func (p *Projector) buildQuantSteps(
 		if !exists {
 			return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode)
 		}
-		if _, hasResult := seenTypes[resultType]; hasResult { continue }
+		if _, hasResult := seenTypes[resultType]; hasResult {
+			continue
+		}
 		if status == "succeeded" || status == "degraded" {
 			return nil, fmt.Errorf("%w: Quant Stage %s is %s but its result Envelope is missing", ErrReportNotAvailable, stageCode, status)
 		}
