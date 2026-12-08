@@ -42,6 +42,7 @@ type RunFinalizationRecord struct {
 type RunResultProjectionRequest struct {
 	RunRef             string
 	SystemAsOf         time.Time
+	DeadlineAt         time.Time
 	TemplateRef        string
 	TemplateVersion    string
 	StageOutcomes      map[string]string
@@ -153,6 +154,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
 				RunRef:             runRef,
 				SystemAsOf:         snapshot.Run.SystemAsOf,
+				DeadlineAt:         snapshot.Run.DeadlineAt,
 				TemplateRef:        snapshot.Run.TemplateRef,
 				TemplateVersion:    snapshot.Run.TemplateVersion,
 				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
