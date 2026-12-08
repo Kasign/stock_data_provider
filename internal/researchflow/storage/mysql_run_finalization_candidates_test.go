@@ -53,17 +53,17 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	refs := []string{
 		prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted",
-		prefix + "A2", prefix + "a1", prefix + "zexpired",
+		prefix + "A2", prefix + "a1", prefix + "zcompleted", prefix + "zexpired",
 	}
 	stageStatuses := []domain.StageStatus{
 		domain.StageRunning, domain.StageCancelled, domain.StageTimedOut,
-		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
+		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
 	}
 	runStatuses := []domain.RunStatus{
 		domain.RunRunning, domain.RunCancelling, domain.RunCreated,
-		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning, domain.RunRunning,
+		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning, domain.RunRunning, domain.RunRunning,
 	}
-	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", "", ""}
+	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", "", "", ""}
 	for index, runRef := range refs {
 		stageRef := fmt.Sprintf("finalize-candidate-stage-%d-%s", index, suffix)
 		record := application.CreateRunRecord{
@@ -94,7 +94,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 		if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
 			t.Fatalf("create candidate fixture %q: %v", runRef, err)
 		}
-		if runRef == prefix+"zexpired" {
+		if runRef == prefix+"zexpired" || runRef == prefix+"zcompleted" {
 			if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET deadline_at = ? WHERE run_ref = ?",
 				formatResearchflowTimeValue(now.Add(-time.Second)), runRef); err != nil {
 				t.Fatalf("expire unmarked candidate fixture %q: %v", runRef, err)
@@ -104,7 +104,12 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 			string(runStatuses[index]), nullableText(reasons[index]), runRef); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ? WHERE run_ref = ?",
+		if runRef == prefix+"zcompleted" {
+			if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ?, finished_at = ? WHERE run_ref = ?",
+				string(stageStatuses[index]), formatResearchflowTimeValue(now.Add(-time.Minute)), runRef); err != nil {
+				t.Fatal(err)
+			}
+		} else if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ? WHERE run_ref = ?",
 			string(stageStatuses[index]), runRef); err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +142,14 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(fourth) != 0 {
-		t.Fatalf("expired Run without a deadline termination marker must not be a normal finalization candidate: %v", fourth)
+	if len(fourth) != 1 || fourth[0] != prefix+"zcompleted" {
+		t.Fatalf("expired Run completed before its deadline should remain a normal candidate: %v", fourth)
+	}
+	fifth, err := repository.ListFinalizableRunRefs(ctx, fourth[0], 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fifth) != 0 {
+		t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fifth)
 	}
 }
