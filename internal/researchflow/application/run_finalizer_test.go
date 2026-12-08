@@ -86,7 +86,7 @@ func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	}
 }
 
-func TestRunFinalizerDefersExpiredRunToDeadlineFinalizer(t *testing.T) {
+func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	now := snapshot.Run.DeadlineAt
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
@@ -101,13 +101,13 @@ func TestRunFinalizerDefersExpiredRunToDeadlineFinalizer(t *testing.T) {
 	}
 	got, err := f.Finalize(context.Background(), "run-normal")
 	if err != nil {
-		t.Fatalf("expired Run should be deferred to deadline finalization: %v", err)
+		t.Fatalf("completed work should reach atomic storage arbitration after deadline: %v", err)
 	}
-	if got.Finalized || got.Run.Status != domain.RunRunning {
-		t.Fatalf("normal finalizer must not terminalize an expired Run: %+v", got)
+	if !got.Finalized || got.Run.Status != domain.RunSucceeded {
+		t.Fatalf("completed work was not finalized normally: %+v", got)
 	}
-	if store.record.RunRef != "" || projector.request.RunRef != "" {
-		t.Fatalf("expired Run must not be projected or persisted by normal finalization: record=%+v request=%+v", store.record, projector.request)
+	if store.record.RunRef != "run-normal" || projector.request.RunRef != "run-normal" {
+		t.Fatalf("completed work was not projected and persisted: record=%+v request=%+v", store.record, projector.request)
 	}
 }
 
