@@ -187,7 +187,6 @@ func TestLoadResearchflowCapacityRejectsPartialOrInvalidValues(t *testing.T) {
 	}
 }
 
-
 func TestLoadResearchflowRunDeadlineDefaultsToTwoHours(t *testing.T) {
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		if key == "RESEARCHFLOW_MAX_QUEUED_RUNS" {
