@@ -33,7 +33,7 @@ func TestValidateProviderPolicyRequiresExactHTTPSDestination(t *testing.T) {
 	provider := llm.ProviderConfig{
 		ProviderID: "gateway", Protocol: llm.ProtocolOpenAIResponses,
 		BaseURL: "https://ai.example.com/v1", DefaultModel: "model",
-		APIKeySecretRef: "LLM_API_KEY", AllowedModels:   []string{"model"},
+		APIKeySecretRef: "LLM_API_KEY", AllowedModels: []string{"model"},
 		MaxRequestBytes: 1024, MaxResponseBytes: 1024,
 	}
 	valid := platformhttpclient.DestinationPolicy{
