@@ -158,7 +158,6 @@ func TestLoadLLMRejectsCapabilityProviderMismatch(t *testing.T) {
 		BaseURL:          "https://gateway.example.test/v1",
 		DefaultModel:     "model-test",
 		APIKeySecretRef:  "TEST_LLM_API_KEY_SECRET_REF",
-		RequestTimeoutMS: 15000,
 		AllowedModels:    []string{"model-test"},
 		MaxRequestBytes:  1 << 20,
 		MaxResponseBytes: 1 << 20,
