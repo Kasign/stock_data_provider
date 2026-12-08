@@ -324,7 +324,7 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 		return run, fmt.Errorf("cannot aggregate run: %w", err)
 	}
 	summary := domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{}, RiskGateDecisions: map[string]string{}, ExcludedStages: cloneExcludedStages(run.ExcludedStages), MissingStageCodes: []string{}, DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{}, QualityStatus: "valid", ActionabilityStatus: "not_evaluated"}
-	fail, partial, completed := false, false, 0
+	fail, partial, completed := false, len(run.ExcludedStages) > 0, 0
 	gateCount, gatePassed, gateExecutionFailed := 0, true, false
 	for _, s := range stages {
 		summary.StageOutcomes[s.Code] = s.Status

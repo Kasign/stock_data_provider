@@ -176,6 +176,19 @@ func TestAggregateHardRiskActionabilityDistinguishesExecutionFailureFromDecision
 	}
 }
 
+func TestAggregateMarksExcludedRequiredStageAsPartial(t *testing.T) {
+	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
+	run := domain.Run{Status: domain.RunRunning, ExcludedStages: []domain.ExcludedStage{{
+		StageCode: "quant.risk", RuleVersion: "v1", ReasonCode: "risk_not_applicable",
+	}}}
+	stages := []domain.Stage{{Code: "quant.sma20", Required: false, Status: domain.StageSucceeded}}
+	policies := map[string]template.PropagationPolicy{"quant.sma20": {OnFailed: domain.PropagatePartial}}
+	got, err := AggregateRun(run, stages, nil, policies, nil, false, now)
+	if err != nil { t.Fatal(err) }
+	if got.Status != domain.RunPartial { t.Fatalf("Run status = %s, want partial when a required Stage is excluded", got.Status) }
+	if len(got.ResultSummary.ExcludedStages) != 1 { t.Fatalf("excluded Stage evidence was lost: %+v", got.ResultSummary) }
+}
+
 func TestAggregateOptionalSkippedAndRequiredSkipped(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	policy := template.PropagationPolicy{OnSkipped: domain.PropagateNoImpact}
