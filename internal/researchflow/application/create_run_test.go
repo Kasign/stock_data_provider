@@ -136,7 +136,7 @@ func (s *repositoryStub) CreateRunAtomic(_ context.Context, record CreateRunReco
 }
 
 func validTemplate() template.WorkflowTemplate {
-	retry := template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100}, AttemptTimeoutMS: 1000}
+	retry := template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100}}
 	propagation := template.PropagationPolicy{OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
 	return template.WorkflowTemplate{Ref: "daily", Version: "1.0.0", ParameterSchemaRef: "daily-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []template.StageDefinition{
 		{Code: "quote", Required: true, Applicability: template.ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: retry, Propagation: propagation},
