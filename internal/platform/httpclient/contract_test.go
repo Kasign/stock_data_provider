@@ -30,6 +30,9 @@ func TestNewAppliesPLATCTR005Defaults(t *testing.T) {
 	if client.transport.Proxy != nil {
 		t.Fatal("environment proxy must remain disabled")
 	}
+	if client.transport.ResponseHeaderTimeout != 0 {
+		t.Fatalf("response header timeout must defer to caller Deadline, got %s", client.transport.ResponseHeaderTimeout)
+	}
 	if client.transport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatalf("TLS minimum version = %d, want TLS 1.2", client.transport.TLSClientConfig.MinVersion)
 	}
