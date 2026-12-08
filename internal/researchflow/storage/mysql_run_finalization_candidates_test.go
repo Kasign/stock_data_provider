@@ -51,16 +51,19 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	now := time.Now().UTC()
 	fingerprint := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	refs := []string{prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted"}
+	refs := []string{
+		prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted",
+		prefix + "A2", prefix + "a1",
+	}
 	stageStatuses := []domain.StageStatus{
 		domain.StageRunning, domain.StageCancelled, domain.StageTimedOut,
-		domain.StageSucceeded, domain.StageSucceeded,
+		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
 	}
 	runStatuses := []domain.RunStatus{
 		domain.RunRunning, domain.RunCancelling, domain.RunCreated,
-		domain.RunRunning, domain.RunQueued,
+		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning,
 	}
-	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", ""}
+	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", ""}
 	for index, runRef := range refs {
 		stageRef := fmt.Sprintf("finalize-candidate-stage-%d-%s", index, suffix)
 		record := application.CreateRunRecord{
@@ -105,7 +108,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantFirst := refs[1:3]
+	wantFirst := []string{prefix + "A2", prefix + "a1"}
 	if len(first) != len(wantFirst) || first[0] != wantFirst[0] || first[1] != wantFirst[1] {
 		t.Fatalf("first finalizable page=%v, want %v", first, wantFirst)
 	}
@@ -113,7 +116,15 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second) != 1 || second[0] != refs[3] {
-		t.Fatalf("second finalizable page=%v, want only %q", second, refs[3])
+	wantSecond := []string{refs[1], refs[2]}
+	if len(second) != len(wantSecond) || second[0] != wantSecond[0] || second[1] != wantSecond[1] {
+		t.Fatalf("second finalizable page=%v, want %v", second, wantSecond)
+	}
+	third, err := repository.ListFinalizableRunRefs(ctx, second[len(second)-1], 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(third) != 1 || third[0] != refs[3] {
+		t.Fatalf("third finalizable page=%v, want only %q", third, refs[3])
 	}
 }
