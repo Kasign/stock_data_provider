@@ -139,6 +139,30 @@ func TestComposeResultRejectsRiskPayloadSchemaMismatch(t *testing.T) {
 
 // riskDecisionWithStatus 构造指定 status/reason status 的权威决策，
 // 用于四类 fail-closed 契约测试。
+func TestComposeResultAcceptsDataAuthorizationAuditRefsFromQuantRisk(t *testing.T) {
+	decision := authoritativeRiskDecision()
+	decision.InputRefs = []string{
+		"data_authorization:AV00NVFwXCUL7du7Qy_Cm07hJYgrVBIH",
+		"quant_result:sha256:" + strings.Repeat("a", 64),
+		"snapshot-1",
+	}
+	input := validCompositionInput()
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := ComposeResult(input, registry)
+	if err != nil {
+		t.Fatalf("typed Data authorization audit ref from Quant must be preserved: %v", err)
+	}
+	if result.RiskDecision == nil || !containsExactValue(result.RiskDecision.InputRefs,
+		"data_authorization:AV00NVFwXCUL7du7Qy_Cm07hJYgrVBIH") {
+		t.Fatalf("Data authorization audit provenance was dropped: %+v", result.RiskDecision)
+	}
+}
+
 func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) {
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -153,6 +177,15 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 			prepare: func(input *ResultCompositionInput) {
 				decision := authoritativeRiskDecision()
 				decision.InputRefs = []string{"missing-quant-input"}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.Limitations = append(input.Limitations, "硬门禁已触发")
+			},
+		},
+		{
+			name: "malformed Data authorization reference",
+			prepare: func(input *ResultCompositionInput) {
+				decision := authoritativeRiskDecision()
+				decision.InputRefs = []string{"data_authorization:"}
 				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
 				input.Limitations = append(input.Limitations, "硬门禁已触发")
 			},

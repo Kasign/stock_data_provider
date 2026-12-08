@@ -487,6 +487,16 @@ func equalStringSlices(left, right []string) bool {
 	return true
 }
 
+func validDataAuthorizationInputRef(value string) bool {
+	const prefix = "data_authorization:"
+	if !strings.HasPrefix(value, prefix) {
+		return false
+	}
+	ref := strings.TrimPrefix(value, prefix)
+	return ref != "" && len(ref) <= 256 && strings.TrimSpace(ref) == ref &&
+		!strings.ContainsAny(ref, "\r\n\t")
+}
+
 func validateRiskReferences(value RiskDecision, quantResultRefs, quantSnapshotRefs, unusableQuantRefs, sourceRefs, evidenceIDs map[string]struct{}) error {
 	for _, ref := range value.InputRefs {
 		if _, unusable := unusableQuantRefs[ref]; unusable && value.Status == "pass" {
@@ -499,6 +509,12 @@ func validateRiskReferences(value RiskDecision, quantResultRefs, quantSnapshotRe
 			continue
 		}
 		if _, sourceExists := sourceRefs[ref]; sourceExists {
+			continue
+		}
+		// Quant RiskDecision may carry Data-owned access-audit references.
+		// They are accepted only in this exact typed form because the RiskDecision
+		// itself comes from a validated Quant Envelope, not from the LLM or caller.
+		if validDataAuthorizationInputRef(ref) {
 			continue
 		}
 		return fmt.Errorf("%w: RiskDecision references unknown input %q", ErrInvalidResultComposition, ref)
