@@ -190,3 +190,115 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 		t.Fatalf("persisted summaries=%d events=%d, want 1/1", summaries, events)
 	}
 }
+
+
+// TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline protects the
+// storage-side linearization point when the deadline scanner has not yet written
+// termination_reason=deadline_exceeded.
+func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T) {
+	if os.Getenv("PLATFORM_STORAGE_INTEGRATION") != "1" {
+		t.Skip("set PLATFORM_STORAGE_INTEGRATION=1 to run Researchflow MariaDB integration tests")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?parseTime=true",
+		os.Getenv("PLATFORM_MARIADB_USER"), os.Getenv("PLATFORM_MARIADB_PASSWORD"),
+		os.Getenv("PLATFORM_MARIADB_ADDR"), os.Getenv("PLATFORM_MARIADB_DATABASE"))
+	config, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector, err := mysql.NewConnector(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := platformstorage.OpenSQL(ctx, connector, platformstorage.DefaultSQLConfig())
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
+	defer db.Close()
+	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
+		t.Fatalf("apply Researchflow migrations: %v", err)
+	}
+	repository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	now := time.Now().UTC()
+	runRef := "expired-normal-finalization-run-" + suffix
+	stageRef := "expired-normal-finalization-stage-" + suffix
+	templateFingerprint := "abababababababababababababababababababababababababababababababab"
+	record := application.CreateRunRecord{
+		Scope: application.IdempotencyScope{
+			CallerRef: "researchflow-expired-normal-finalization", Operation: "CreateRun", Key: "expired-normal-finalization-" + suffix,
+		},
+		Fingerprint: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+		Run: domain.Run{
+			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Minute),
+			TemplateRef: "expired-normal-finalization-template", TemplateVersion: "v1",
+			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
+			CorrelationID: "expired-normal-finalization-" + suffix,
+		},
+		Stages: []domain.Stage{{
+			Ref: stageRef, RunRef: runRef, Code: "context", Status: domain.StagePending,
+			Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1",
+			DiagnosticRefs: []string{}, ReasonCodes: []string{},
+		}},
+		ResolvedTemplate: template.ResolvedTemplate{
+			Ref: "expired-normal-finalization-template", Version: "v1", Fingerprint: templateFingerprint,
+			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
+		},
+		Parameters: json.RawMessage("{}"),
+	}
+	if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
+		t.Fatalf("CreateRunAtomic: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET status=?, version=version+1, deadline_at=? WHERE run_ref=?",
+		string(domain.RunRunning), formatResearchflowTimeValue(now.Add(-time.Minute)), runRef); err != nil {
+		t.Fatalf("prepare expired but unmarked Run: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status=?, version=version+1 WHERE stage_ref=?",
+		string(domain.StageSucceeded), stageRef); err != nil {
+		t.Fatalf("prepare terminal Stage: %v", err)
+	}
+
+	input := RunFinalization{
+		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "expired-normal-summary-" + suffix,
+		SummarySchemaVersion: "summary-v1", OutboxRef: "expired-normal-outbox-" + suffix,
+		TerminalStatus: domain.RunSucceeded,
+		Summary: domain.ResultSummary{
+			StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
+			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
+			DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
+			RiskGateDecisions: map[string]string{}, Coverage: 1, QualityStatus: "valid",
+			ActionabilityStatus: "not_evaluated",
+		},
+	}
+	if finalized, err := repository.FinalizeRun(ctx, input); err == nil || finalized {
+		t.Fatalf("normal finalization after the persisted Deadline must not commit: finalized=%v err=%v", finalized, err)
+	}
+
+	var status string
+	var summaryRef sql.NullString
+	if err := db.QueryRowContext(ctx, "SELECT status, result_summary_ref FROM researchflow_runs WHERE run_ref=?", runRef).
+		Scan(&status, &summaryRef); err != nil {
+		t.Fatal(err)
+	}
+	if domain.RunStatus(status) != domain.RunRunning || summaryRef.Valid {
+		t.Fatalf("expired Run was incorrectly terminalized: status=%s summary_ref=%v", status, summaryRef)
+	}
+	var summaries, events int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE run_ref=?", runRef).Scan(&summaries); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref=? AND event_type=?",
+		runRef, runFinalizedEventType).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+	if summaries != 0 || events != 0 {
+		t.Fatalf("rejected normal finalization left partial writes: summaries=%d events=%d", summaries, events)
+	}
+}
