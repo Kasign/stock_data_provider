@@ -299,7 +299,13 @@ func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, 
 }
 
 func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *testing.T) {
-	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	 snapshot := validRunFinalizationSnapshot()
+	snapshot.Stages[0].Code = "risk"
+	snapshot.Stages[0].RiskDecision = "pass"
+	snapshot.PropagationPolicies = map[string]template.PropagationPolicy{"risk": {}}
+	snapshot.HardRiskStageCodes = map[string]bool{"risk": true}
+	snapshot.RequiresHardRiskGate = true
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
@@ -316,7 +322,7 @@ func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *t
 	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultRef != nil {
 		t.Fatalf("Run without its declared complete report must not remain succeeded: %+v", got.Run)
 	}
-	if got.Run.ResultSummary.QualityStatus != "degraded" || store.record.TerminalStatus != domain.RunPartial {
+	if got.Run.ResultSummary.QualityStatus != "degraded" || got.Run.ResultSummary.ActionabilityStatus != "blocked" || store.record.TerminalStatus != domain.RunPartial {
 		t.Fatalf("unavailable report was not reflected in the persisted Run summary: run=%+v record=%+v", got.Run, store.record)
 	}
 	found := false
