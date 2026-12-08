@@ -541,6 +541,7 @@ func TestCreateRunPersistsOnlyRemainingRequestDeadlineBudget(t *testing.T) {
 	}
 	ctx, cancel := context.WithDeadline(context.Background(), requestDeadline)
 	defer cancel()
+	ctx = WithRunDeadline(ctx, requestDeadline)
 	got, err := service.CreateRun(ctx, command(databaseNow))
 	if err != nil {
 		t.Fatal(err)
@@ -549,5 +550,23 @@ func TestCreateRunPersistsOnlyRemainingRequestDeadlineBudget(t *testing.T) {
 	want := databaseNow.Add(remaining)
 	if delta := got.Run.DeadlineAt.Sub(want); delta < -time.Second || delta > time.Second {
 		t.Fatalf("persisted Run Deadline = %s, want remaining request budget %s (delta %s)", got.Run.DeadlineAt, want, delta)
+	}
+}
+
+func TestCreateRunIgnoresUnrelatedContextDeadline(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(90*time.Second))
+	defer cancel()
+	got, err := service.CreateRun(ctx, command(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := now.Add(120 * time.Minute); !got.Run.DeadlineAt.Equal(want) {
+		t.Fatalf("unrelated context deadline changed Run budget: got %s, want %s", got.Run.DeadlineAt, want)
 	}
 }

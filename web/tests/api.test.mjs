@@ -836,7 +836,7 @@ test("creates Researchflow runs through Root Server with body idempotency and CS
       schema_version: "1.1.0",
       idempotency_key: "idem-1",
       template_ref: "quant.research",
-      template_version: "1.0.0",
+      template_version: "3.0.0",
       input_snapshot_refs: [],
       parameters: {}
     };
@@ -855,7 +855,7 @@ test("creates Researchflow runs through Root Server with body idempotency and CS
     assert.equal(request.headers.Authorization, undefined);
     assert.equal(request.credentials, "same-origin");
     assert.notEqual(request.signal, controller.signal,
-      "a bounded create timeout wraps the caller signal so it can abort the underlying fetch");
+      "the create request composes its Run budget with caller cancellation");
     assert.equal(request.signal.aborted, false);
     assert.deepEqual(JSON.parse(request.body), command);
   } finally {
@@ -1184,7 +1184,7 @@ test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async 
     if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1") {
       return jsonResponse({
         schema_version: "1.0.0",
-        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "2.0.0" },
+        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "3.0.0" },
         stages: [{ stage_ref: "s1", run_ref: "run:quant:1", stage_code: "quant.sma20", status: "succeeded",
           output_ref: "out-1", reason_codes: [], required: true }],
         result_summary: null

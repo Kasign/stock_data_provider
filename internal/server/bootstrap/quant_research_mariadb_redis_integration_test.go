@@ -707,14 +707,14 @@ func runReportResearchMariaDBRedisL3(
 	}
 	reportTemplateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "report.research" && summary.Version == "1.0.0" &&
+		if summary.Ref == "report.research" && summary.Version == "2.0.0" &&
 			summary.OutputKind == "complete_report" {
 			reportTemplateFound = true
 			break
 		}
 	}
 	if !reportTemplateFound {
-		t.Fatal("production WorkflowSet does not expose report.research@1.0.0 as complete_report")
+		t.Fatal("production WorkflowSet does not expose report.research@2.0.0 as complete_report")
 	}
 
 	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
@@ -738,7 +738,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research", TemplateVersion: "1.0.0",
+		TemplateRef: "report.research", TemplateVersion: "2.0.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {

@@ -83,6 +83,19 @@ type RunRepository interface {
 	CreateRunAtomic(context.Context, CreateRunRecord) (CreateRunResult, error)
 }
 
+type runDeadlineContextKey struct{}
+
+// WithRunDeadline 标记创建请求应持久化到 Run 的统一绝对 Deadline。
+// 普通调用级 context timeout 不应意外缩短 Run 的业务总预算。
+func WithRunDeadline(ctx context.Context, deadline time.Time) context.Context {
+	return context.WithValue(ctx, runDeadlineContextKey{}, deadline)
+}
+
+func runDeadlineFromContext(ctx context.Context) (time.Time, bool) {
+	deadline, ok := ctx.Value(runDeadlineContextKey{}).(time.Time)
+	return deadline, ok && !deadline.IsZero()
+}
+
 type CreateRunService struct {
 	identity         RequestIdentity
 	clock            DatabaseClock
@@ -219,8 +232,8 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	deadlineBudget := s.runDeadline
 	// HTTP 创建请求从进入 Handler 起就开始消耗同一份预算。
 	// CreateRun 在输入准备完成后调用，因此必须扣除准备阶段已耗时长。
-	if contextDeadline, ok := ctx.Deadline(); ok {
-		remaining := time.Until(contextDeadline)
+	if requestDeadline, ok := runDeadlineFromContext(ctx); ok {
+		remaining := time.Until(requestDeadline)
 		if remaining <= 0 {
 			return CreateRunResult{}, context.DeadlineExceeded
 		}
