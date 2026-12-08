@@ -43,8 +43,8 @@ type RunResultProjectionRequest struct {
 	RunRef          string
 	SystemAsOf      time.Time
 	TemplateRef     string
-	TemplateVersion string
-	StageOutcomes map[string]string
+	TemplateVersion    string
+	StageOutcomes      map[string]string
 	ExcludedStageCodes []string
 }
 
@@ -193,13 +193,17 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 
 func stageOutcomeStrings(values map[string]domain.StageStatus) map[string]string {
 	out := make(map[string]string, len(values))
-	for code, status := range values { out[code] = string(status) }
+	for code, status := range values {
+		out[code] = string(status)
+	}
 	return out
 }
 
 func excludedStageCodes(values []domain.ExcludedStage) []string {
 	out := make([]string, 0, len(values))
-	for _, value := range values { out = append(out, value.StageCode) }
+	for _, value := range values {
+		out = append(out, value.StageCode)
+	}
 	return out
 }
 

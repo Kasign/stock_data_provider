@@ -156,6 +156,13 @@ func (p *Projector) ProjectRunResult(
 	if len(quantResults) == 0 {
 		return nil, fmt.Errorf("%w: missing Quant results", ErrReportNotAvailable)
 	}
+	riskStageStatus, riskStagePresent := request.StageOutcomes["quant.risk"]
+	for _, code := range request.ExcludedStageCodes {
+		if code == "quant.risk" { riskStageStatus, riskStagePresent = "excluded", true }
+	}
+	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
+		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)
+	}
 
 	contextValue, err := p.produceResearchContext(ctx, request.RunRef, request.SystemAsOf, evidence)
 	if err != nil {
@@ -339,6 +346,9 @@ func (p *Projector) buildQuantSteps(
 	policy.AllowDegraded = true
 	steps := make([]researchapp.QuantStepSummary, 0, len(results)+4)
 	seenTypes := make(map[string]struct{}, len(results))
+	stageByResultType := map[string]string{"sma20":"quant.sma20", "factor":"quant.factor", "trend":"quant.trend", "risk":"quant.risk"}
+	excluded := make(map[string]struct{}, len(excludedStageCodes))
+	for _, code := range excludedStageCodes { excluded[code] = struct{}{} }
 	for _, envelope := range results {
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
 		if err != nil {
@@ -363,6 +373,14 @@ func (p *Projector) buildQuantSteps(
 				}
 			}
 		}
+		if stageCode, ok := stageByResultType[envelope.ResultType]; ok {
+			if _, isExcluded := excluded[stageCode]; isExcluded {
+				status, usable = "excluded", false
+			} else if outcome, exists := stageOutcomes[stageCode]; exists && outcome != "succeeded" {
+				status = outcome
+				if outcome != "degraded" { usable = false }
+			}
+		}
 		steps = append(steps, researchapp.QuantStepSummary{
 			StageCode: envelope.ResultType, Status: status,
 			Usable: usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
@@ -372,8 +390,6 @@ func (p *Projector) buildQuantSteps(
 	// Missing Quant outputs are represented from the terminal Run Stage snapshot.
 	// They are not fabricated Quant results and cannot silently disappear from conclusion.
 	stageTypes := map[string]string{"quant.sma20":"sma20", "quant.factor":"factor", "quant.trend":"trend", "quant.risk":"risk"}
-	excluded := make(map[string]struct{}, len(excludedStageCodes))
-	for _, code := range excludedStageCodes { excluded[code] = struct{}{} }
 	for stageCode, resultType := range stageTypes {
 		status, exists := stageOutcomes[stageCode]
 		if _, isExcluded := excluded[stageCode]; isExcluded { status, exists = "excluded", true }
