@@ -65,9 +65,8 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		if len(stage.Dependencies) != 0 {
 			t.Fatalf("stage %q must be independent (parallel), got %v", stage.Code, stage.Dependencies)
 		}
-		expectedRequired := stage.Code == "quant.risk"
-		if stage.Required != expectedRequired {
-			t.Fatalf("stage %q Required = %v, want %v", stage.Code, stage.Required, expectedRequired)
+		if stage.Required {
+			t.Fatalf("stage %q must not fail the independent Run when unavailable", stage.Code)
 		}
 		if stage.Propagation.OnDegraded != domain.PropagatePartial ||
 			stage.Propagation.OnFailed != domain.PropagatePartial ||
@@ -75,11 +74,8 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Fatalf("stage %q must propagate independently as partial, got %+v", stage.Code, stage.Propagation)
 		}
-		if expectedRequired && stage.Propagation.OnSkipped != domain.PropagateFail {
-			t.Fatalf("mandatory Risk cannot silently skip: %+v", stage.Propagation)
-		}
-		if !expectedRequired && stage.Propagation.OnSkipped != domain.PropagatePartial {
-			t.Fatalf("optional stage skip must produce partial Run: %+v", stage.Propagation)
+		if stage.Propagation.OnSkipped != domain.PropagatePartial {
+			t.Fatalf("an unavailable independent Stage must produce a partial Run, got %+v", stage.Propagation)
 		}
 		seen[stage.Code] = true
 	}
