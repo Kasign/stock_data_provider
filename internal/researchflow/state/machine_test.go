@@ -184,9 +184,15 @@ func TestAggregateMarksExcludedRequiredStageAsPartial(t *testing.T) {
 	stages := []domain.Stage{{Code: "quant.sma20", Required: false, Status: domain.StageSucceeded}}
 	policies := map[string]template.PropagationPolicy{"quant.sma20": {OnFailed: domain.PropagatePartial}}
 	got, err := AggregateRun(run, stages, nil, policies, nil, false, now)
-	if err != nil { t.Fatal(err) }
-	if got.Status != domain.RunPartial { t.Fatalf("Run status = %s, want partial when a required Stage is excluded", got.Status) }
-	if len(got.ResultSummary.ExcludedStages) != 1 { t.Fatalf("excluded Stage evidence was lost: %+v", got.ResultSummary) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.RunPartial {
+		t.Fatalf("Run status = %s, want partial when a required Stage is excluded", got.Status)
+	}
+	if len(got.ResultSummary.ExcludedStages) != 1 {
+		t.Fatalf("excluded Stage evidence was lost: %+v", got.ResultSummary)
+	}
 }
 
 func TestAggregateFailsWhenNoStageProducesUsableOutput(t *testing.T) {
