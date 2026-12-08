@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -167,7 +168,10 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
 			if errors.Is(err, ErrRunResultNotAvailable) {
-				// 报告缺少必要事实时只是不生成 RunResult；Run 的 ResultSummary 和终态仍须落库。
+				// 完整报告不可用时，Stage 结果仍保留；不能把没有完整报告的 Run 标记为 succeeded。
+				run = markCompleteReportUnavailable(run)
+				record.TerminalStatus = run.Status
+				record.Summary = *run.ResultSummary
 				break
 			}
 			if err != nil {
@@ -199,6 +203,30 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		}
 	}
 	return RunFinalizationResult{Run: run, Finalized: finalized}, nil
+}
+
+func markCompleteReportUnavailable(run domain.Run) domain.Run {
+	if run.ResultSummary == nil {
+		return run
+	}
+	if run.Status == domain.RunSucceeded {
+		run.Status = domain.RunPartial
+	}
+	summary := *run.ResultSummary
+	summary.QualityStatus = "degraded"
+	found := false
+	for _, reason := range summary.ReasonCodes {
+		if reason == "complete_report_unavailable" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		summary.ReasonCodes = append(append([]string(nil), summary.ReasonCodes...), "complete_report_unavailable")
+		sort.Strings(summary.ReasonCodes)
+	}
+	run.ResultSummary = &summary
+	return run
 }
 
 func stageOutcomeStrings(values map[string]domain.StageStatus) map[string]string {
