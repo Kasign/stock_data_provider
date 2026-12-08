@@ -245,7 +245,11 @@ func l3SeedPublishPolicy(
 		ActorRef: "principal:owner", RequestID: "l3-seed-policy-" + policyVersion,
 		OccurredAt: effectiveAt.UTC(),
 	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, "", version, audit); err != nil {
+	current, err := store.ResolveCurrentDataAuthorizationPolicyByRef(ctx, policyRef)
+	if err != nil {
+		t.Fatalf("resolve migration-provided L3 authorization policy %s: %v", policyRef, err)
+	}
+	if err := store.PublishDataAuthorizationPolicyVersion(ctx, current.Version.PolicyVersion, version, audit); err != nil {
 		t.Fatalf("seed L3 authorization policy %s: %v", policyRef, err)
 	}
 }
