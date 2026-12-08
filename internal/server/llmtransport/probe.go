@@ -19,6 +19,7 @@ const (
 	ProbeRequestID                = "llm-gateway-check"
 	ProbeCorrelationID            = "llm-gateway-check"
 	ProbeMaxOutputTokens          = 64
+	ProbeTimeout                  = 30 * time.Second
 )
 
 // ProbeReport 是脱敏的自检结果：不含凭据、endpoint、原始响应体或上游错误详情。
@@ -65,7 +66,7 @@ func BuildProbeRequest(
 		Instructions:    "Reply with the single word OK. Do not use tools.",
 		InputText:       "Reply with OK.",
 		MaxOutputTokens: maxTokens,
-		DeadlineAt:      utcNow.Add(time.Duration(provider.RequestTimeoutMS) * time.Millisecond),
+		DeadlineAt:      utcNow.Add(ProbeTimeout),
 		SystemAsOf:      utcNow,
 	}, nil
 }
