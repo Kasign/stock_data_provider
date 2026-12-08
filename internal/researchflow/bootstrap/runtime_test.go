@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -92,6 +93,31 @@ type templateRegistryFake struct {
 
 func (f templateRegistryFake) Get(context.Context, string, string) (template.WorkflowTemplate, error) {
 	return f.value, f.err
+}
+
+type runtimeProjectorTestFake struct{}
+
+func (runtimeProjectorTestFake) ProjectRunResult(context.Context, application.RunResultProjectionRequest) (*application.RunResultProjection, error) {
+	return nil, nil
+}
+
+func TestValidateRuntimeProjectorRequiresProjectorForCompleteReportTemplates(t *testing.T) {
+	completeReportSet := &ModuleWorkflowSet{templates: []template.WorkflowTemplate{{
+		Ref: "report.research", Version: "1.0.0", OutputKind: template.OutputKindCompleteReport,
+	}}}
+	if err := validateRuntimeProjector(completeReportSet, nil); err == nil {
+		t.Fatal("complete-report template must not start without a RunResult projector")
+	}
+	if err := validateRuntimeProjector(completeReportSet, runtimeProjectorTestFake{}); err != nil {
+		t.Fatalf("configured complete-report projector was rejected: %v", err)
+	}
+
+	summaryOnlySet := &ModuleWorkflowSet{templates: []template.WorkflowTemplate{{
+		Ref: "quant.research", Version: "3.0.0", OutputKind: template.OutputKindSummaryOnly,
+	}}}
+	if err := validateRuntimeProjector(summaryOnlySet, nil); err != nil {
+		t.Fatalf("summary-only templates must not require a RunResult projector: %v", err)
+	}
 }
 
 func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
