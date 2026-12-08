@@ -26,7 +26,7 @@ const fingerprintBaselineFixture = "33dc4a034357dce11d52ab0cb5e04f14b60f0aa470f0
 func baselineTemplate() WorkflowTemplate {
 	retry := RetryPolicy{
 		Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff:          BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100},
+		Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100},
 	}
 	propagation := PropagationPolicy{
 		OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,
