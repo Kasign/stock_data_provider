@@ -42,9 +42,7 @@ func run() int {
 		return 1
 	}
 
-	client, err := platformhttpclient.New(platformhttpclient.Config{
-		Timeout: time.Duration(cfg.Provider.RequestTimeoutMS) * time.Millisecond,
-	})
+	client, err := platformhttpclient.New(platformhttpclient.Config{})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "llm-gateway-check: construct Platform HTTP client:", err)
 		return 1
