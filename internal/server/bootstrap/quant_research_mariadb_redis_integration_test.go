@@ -687,7 +687,11 @@ func precollectReportResearchNewsEvidence(
 	if err != nil {
 		t.Fatalf("create preflight News Feed Run: %v", err)
 	}
-	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, nil)
+	quantPrincipal := &platformsecurity.Principal{
+		Kind: platformsecurity.IdentityService, AuthMethod: platformsecurity.AuthMethodServiceBearer,
+		Subject: quantbootstrap.QuantServicePrincipalRef, Scopes: []string{quantbootstrap.QuantDataReadScope},
+	}
+	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, quantPrincipal)
 	if err != nil {
 		t.Fatalf("create preflight News Feed Worker Runtime: %v", err)
 	}
