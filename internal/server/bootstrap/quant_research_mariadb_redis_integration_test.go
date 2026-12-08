@@ -899,14 +899,14 @@ func runReportResearchMariaDBRedisL3(
 	}
 	reportTemplateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "report.research" && summary.Version == "2.0.0" &&
+		if summary.Ref == "report.research" && summary.Version == reportResearchWorkflowTemplateVersion &&
 			summary.OutputKind == "complete_report" {
 			reportTemplateFound = true
 			break
 		}
 	}
 	if !reportTemplateFound {
-		t.Fatal("production WorkflowSet does not expose report.research@2.0.0 as complete_report")
+		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
 	}
 
 	// 先通过公开的 News Feed Researchflow 工作流完成真实采集，
@@ -934,7 +934,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research", TemplateVersion: "2.0.0",
+		TemplateRef: "report.research", TemplateVersion: reportResearchWorkflowTemplateVersion,
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -1020,8 +1020,8 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(feedResource.Content, &feedPayload); err != nil {
 		t.Fatalf("decode report L3 News Feed Stage output: %v", err)
 	}
-	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
-		t.Fatalf("report L3 Run status=%s, want succeeded; News Feed output=%+v; stages=%+v",
+	if loaded.Run.Status != string(researchflowdomain.RunPartial) {
+		t.Fatalf("report L3 Run status=%s, want partial because SMA20 is degraded under the current independent-stage policy; News Feed output=%+v; stages=%+v",
 			loaded.Run.Status, feedPayload, loaded.Stages)
 	}
 	if feedPayload.SuccessSourceCount == 0 || feedPayload.CollectedEntryCount == 0 || feedPayload.IngestedCount == 0 {
