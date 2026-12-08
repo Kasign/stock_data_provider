@@ -233,6 +233,34 @@ func TestAggregateNoImpactSkipDoesNotCountAsUsableAnalysis(t *testing.T) {
 	}
 }
 
+func TestAggregateSkippedRiskPreservesIndependentOutputsAsPartial(t *testing.T) {
+	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	stages := []domain.Stage{
+		{Code: "quant.sma20", Status: domain.StageSucceeded},
+		{Code: "quant.factor", Status: domain.StageFailed},
+		{Code: "quant.trend", Status: domain.StageSucceeded},
+		{Code: "quant.risk", Status: domain.StageSkipped},
+	}
+	policies := map[string]template.PropagationPolicy{
+		"quant.sma20":  {},
+		"quant.factor": {OnFailed: domain.PropagatePartial},
+		"quant.trend":  {},
+		"quant.risk":   {OnSkipped: domain.PropagatePartial},
+	}
+	got, err := AggregateRun(domain.Run{Status: domain.RunRunning}, stages, nil, policies, nil, false, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.RunPartial {
+		t.Fatalf("missing Risk must not fail other independent outputs; Run status=%s", got.Status)
+	}
+	if got.ResultSummary.StageOutcomes["quant.sma20"] != domain.StageSucceeded ||
+		got.ResultSummary.StageOutcomes["quant.trend"] != domain.StageSucceeded ||
+		got.ResultSummary.StageOutcomes["quant.risk"] != domain.StageSkipped {
+		t.Fatalf("independent Stage outcomes were not preserved: %+v", got.ResultSummary.StageOutcomes)
+	}
+}
+
 func TestAggregateOptionalSkippedAndRequiredSkipped(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	policy := template.PropagationPolicy{OnSkipped: domain.PropagateNoImpact}
