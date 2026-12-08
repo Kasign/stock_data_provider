@@ -169,13 +169,19 @@ func TestNewProjectorRequiresAuthoritativePorts(t *testing.T) {
 		"news conclusions":  func(d *Dependencies) { d.NewsConclusions = nil },
 		"report conclusion": func(d *Dependencies) { d.ReportConclusion = nil },
 		"quant rules":       func(d *Dependencies) { d.QuantRules = nil },
+		"Quant stage result mapping": func(d *Dependencies) {
+			d.QuantStageResultTypes = map[string]string{
+				"quant.sma20": "indicator", "quant.factor": "factor",
+				"quant.trend": "trend", "quant.risk": "trend",
+			}
+		},
 		"caller":            func(d *Dependencies) { d.CallerRef = "" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			deps := validDeps()
 			mutate(&deps)
 			if _, err := NewProjector(deps); !errors.Is(err, ErrProjectorConfig) {
-				t.Fatalf("expected ErrProjectorConfig for missing %s, got %v", name, err)
+				t.Fatalf("expected ErrProjectorConfig for invalid %s, got %v", name, err)
 			}
 		})
 	}

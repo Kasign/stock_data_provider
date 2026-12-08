@@ -429,7 +429,7 @@ func (p *Projector) buildQuantSteps(
 				status, usable = "excluded", false
 			} else if outcome, exists := stageOutcomes[stageCode]; exists && outcome != "succeeded" {
 				status = outcome
-					if outcome != "degraded" {
+				if outcome != "degraded" {
 					usable = false
 				}
 			}
