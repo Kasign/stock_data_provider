@@ -229,6 +229,48 @@ func TestBuildReportConclusionCountsUsableDegradedQuantStepInCoverage(t *testing
 	}
 }
 
+func TestBuildReportConclusionNormalizesNewsRefsAndRejectsInvalidQuantSteps(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+	base := BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now,
+		NewsConclusionRefs: []string{"clm-1", "clm-1", " "},
+		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		Risk: RiskSummary{Present: true, Status: "pass"},
+	}
+	got, err := service.BuildReportConclusion(context.Background(), base)
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if len(got.NewsConclusionRefs) != 1 || got.NewsConclusionRefs[0] != "clm-1" ||
+		!strings.Contains(got.Text, "生成 1 条新闻结论") {
+		t.Fatalf("news conclusion count must match unique persisted refs: %+v text=%q", got, got.Text)
+	}
+
+	missingNews := base
+	missingNews.NewsConclusionRefs = []string{"", " "}
+	got, err = service.BuildReportConclusion(context.Background(), missingNews)
+	if err != nil {
+		t.Fatalf("empty news refs should produce a degraded report, not a false complete report: %v", err)
+	}
+	if got.DataStatus != "degraded" || got.Actionability != "research_only" ||
+		len(got.NewsConclusionRefs) != 0 || !slices.Contains(got.DegradeReasons, newsConclusionsMissingCode) {
+		t.Fatalf("empty news refs must be treated as missing: %+v", got)
+	}
+
+	duplicateStage := base
+	duplicateStage.QuantSteps = append(append([]QuantStepSummary{}, base.QuantSteps...), base.QuantSteps[0])
+	if _, err := service.BuildReportConclusion(context.Background(), duplicateStage); err == nil {
+		t.Fatal("duplicate Quant Stage codes must be rejected to prevent inflated coverage")
+	}
+
+	invalidStageStatus := base
+	invalidStageStatus.QuantSteps = []QuantStepSummary{{StageCode: "quant.risk", Status: "running", Usable: true}}
+	if _, err := service.BuildReportConclusion(context.Background(), invalidStageStatus); err == nil {
+		t.Fatal("non-terminal Quant Stage status must be rejected")
+	}
+}
+
 func TestBuildReportConclusionRejectIsNotActionable(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
