@@ -117,6 +117,11 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	if err != nil {
 		return RunFinalizationResult{}, fmt.Errorf("read database UTC time for Run finalization: %w", err)
 	}
+	if !snapshot.Run.DeadlineAt.IsZero() && !now.Before(snapshot.Run.DeadlineAt) {
+		// The deadline scanner owns deadline termination. A normal finalizer
+		// must not win the race and mark an expired Run as successfully completed.
+		return RunFinalizationResult{Run: snapshot.Run}, nil
+	}
 	run, err := state.AggregateRun(snapshot.Run, snapshot.Stages, snapshot.Attempts,
 		snapshot.PropagationPolicies, snapshot.HardRiskStageCodes, snapshot.RequiresHardRiskGate, now.UTC())
 	if err != nil {
