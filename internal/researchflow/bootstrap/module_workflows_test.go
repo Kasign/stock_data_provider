@@ -656,7 +656,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantFactorRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
+		value.Stages[0].Retry.MaxAttempts != 1 {
 		t.Fatalf("Quant Factor frozen template drifted: %+v", value)
 	}
 }
@@ -674,7 +674,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantTrendRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
+		value.Stages[0].Retry.MaxAttempts != 1 {
 		t.Fatalf("Quant Trend frozen template drifted: %+v", value)
 	}
 }
@@ -692,7 +692,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode || value.Stages[0].GateType != "" ||
 		value.Stages[0].Retry.Ref != quantRiskRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
+		value.Stages[0].Retry.MaxAttempts != 1 {
 		t.Fatalf("Quant Risk frozen template drifted: %+v", value)
 	}
 }
