@@ -582,8 +582,9 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 		if draft.AvailableAt == nil {
 			// Degraded PIT is explicit and source-marked. Never infer available_at
 			// from system_observed_at or silently turn unknown availability into proof.
-			if !allowUnverifiedAvailability || !containsExactValue(draft.Limitations, "news_available_at_unverified") {
-				return nil, fmt.Errorf("%w: Evidence %q has unknown available_at without an explicit degraded PIT source marker",
+			if !allowUnverifiedAvailability || draft.SourceOwner != "news" ||
+				!containsExactValue(draft.Limitations, "news_available_at_unverified") {
+				return nil, fmt.Errorf("%w: Evidence %q has unknown available_at without an explicit degraded News source marker",
 					ErrInvalidResultComposition, value.EvidenceID)
 			}
 		} else if draft.AvailableAt.IsZero() || !isUTC(*draft.AvailableAt) ||

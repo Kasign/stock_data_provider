@@ -262,6 +262,7 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *testing.T) {
 	input := validCompositionInput()
 	draft := &input.Evidence[0].EvidenceDraft
+	draft.SourceOwner = "news"
 	draft.AvailableAt = nil
 	draft.Limitations = append(draft.Limitations, "news_available_at_unverified")
 	input.EvidencePITMode = researchapp.ReportPITModeDegraded
@@ -281,17 +282,22 @@ func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *
 
 func TestComposeResultRejectsUnverifiedAvailabilityWithoutDegradedModeOrSourceMarker(t *testing.T) {
 	tests := []struct {
-		name   string
-		mode   string
-		marker bool
+		name        string
+		mode        string
+		marker      bool
+		sourceOwner string
 	}{
 		{name: "strict mode with source marker", mode: researchapp.ReportPITModeStrict, marker: true},
 		{name: "degraded mode without source marker", mode: researchapp.ReportPITModeDegraded},
+		{name: "non-News source with marker", mode: researchapp.ReportPITModeDegraded, marker: true, sourceOwner: "data"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			input := validCompositionInput()
 			input.Evidence[0].EvidenceDraft.AvailableAt = nil
+			if test.sourceOwner != "" {
+				input.Evidence[0].EvidenceDraft.SourceOwner = test.sourceOwner
+			}
 			input.EvidencePITMode = test.mode
 			if test.marker {
 				input.Evidence[0].EvidenceDraft.Limitations = append(
