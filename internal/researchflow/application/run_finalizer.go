@@ -44,6 +44,8 @@ type RunResultProjectionRequest struct {
 	SystemAsOf      time.Time
 	TemplateRef     string
 	TemplateVersion string
+	StageOutcomes map[string]string
+	ExcludedStageCodes []string
 }
 
 // RunResultProjection is an already validated, persistable complete report.
@@ -151,6 +153,8 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
 				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf,
 				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
+				StageOutcomes: stageOutcomeStrings(run.ResultSummary.StageOutcomes),
+				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
 			if errors.Is(err, ErrRunResultNotAvailable) {
 				// 报告缺少必要事实时只是不生成 RunResult；Run 的 ResultSummary 和终态仍须落库。
@@ -185,6 +189,18 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		}
 	}
 	return RunFinalizationResult{Run: run, Finalized: finalized}, nil
+}
+
+func stageOutcomeStrings(values map[string]domain.StageStatus) map[string]string {
+	out := make(map[string]string, len(values))
+	for code, status := range values { out[code] = string(status) }
+	return out
+}
+
+func excludedStageCodes(values []domain.ExcludedStage) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values { out = append(out, value.StageCode) }
+	return out
 }
 
 func reportBearingTerminal(status domain.RunStatus, terminationReason string) bool {

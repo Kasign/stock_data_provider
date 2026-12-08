@@ -16,10 +16,20 @@ import (
 
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
-	reportResearchWorkflowTemplateVersion       = "2.0.0"
+	reportResearchWorkflowTemplateVersion       = "3.0.0"
 	reportResearchCombinedOutputRegistryVersion = "2.0.0"
 	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@2.0.0"
 )
+
+// reportResearchPropagation separates optional analysis failures from the mandatory Risk decision.
+func reportResearchPropagation(required bool) template.PropagationPolicy {
+	onSkipped := domain.PropagatePartial
+	if required { onSkipped = domain.PropagateFail }
+	return template.PropagationPolicy{
+		OnDegraded: domain.PropagatePartial, OnSkipped: onSkipped,
+		OnFailed: domain.PropagatePartial, OnTimedOut: domain.PropagatePartial, OnBlocked: domain.PropagatePartial,
+	}
+}
 
 // buildReportResearchWorkflowTemplate builds the only report-bearing workflow:
 // News Feed collection plus the four Quant stages, all independent (parallel).
@@ -55,7 +65,7 @@ func buildReportResearchWorkflowTemplate(
 		Stages: []template.StageDefinition{
 			{
 				Code:         newsstagecontract.CollectFeedsStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion,
@@ -66,43 +76,37 @@ func buildReportResearchWorkflowTemplate(
 					RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
 					Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},
 				},
-				Propagation: template.PropagationPolicy{
-					OnDegraded: domain.PropagatePartial,
-					OnSkipped:  domain.PropagateFail,
-					OnFailed:   domain.PropagateFail,
-					OnTimedOut: domain.PropagateFail,
-					OnBlocked:  domain.PropagateFail,
-				},
+				Propagation: reportResearchPropagation(false),
 			},
 			{
 				Code:         contract.SMAStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
-				Propagation: quantResearchPropagation(),
+				Propagation: reportResearchPropagation(false),
 			},
 			{
 				Code:         contract.FactorStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
-				Propagation: quantResearchPropagation(),
+				Propagation: reportResearchPropagation(false),
 			},
 			{
 				Code:         contract.TrendStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
-				Propagation: quantResearchPropagation(),
+				Propagation: reportResearchPropagation(false),
 			},
 			{
 				Code:         contract.RiskStageCode,
@@ -112,7 +116,7 @@ func buildReportResearchWorkflowTemplate(
 					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
-				Propagation: quantResearchPropagation(),
+				Propagation: reportResearchPropagation(true),
 			},
 		},
 	}

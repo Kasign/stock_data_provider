@@ -165,7 +165,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, err
 	}
-	quantSteps, err := p.buildQuantSteps(ctx, quantResults, request.SystemAsOf)
+	quantSteps, err := p.buildQuantSteps(ctx, quantResults, request.SystemAsOf, request.StageOutcomes, request.ExcludedStageCodes)
 	if err != nil {
 		return nil, err
 	}
@@ -331,11 +331,14 @@ func (p *Projector) buildQuantSteps(
 	ctx context.Context,
 	results []resultvalidation.QuantResultEnvelope,
 	systemAsOf time.Time,
+	stageOutcomes map[string]string,
+	excludedStageCodes []string,
 ) ([]researchapp.QuantStepSummary, error) {
 	policy := p.deps.QuantPolicy
 	policy.ExpectedSystemAsOf = systemAsOf
 	policy.AllowDegraded = true
-	steps := make([]researchapp.QuantStepSummary, 0, len(results))
+	steps := make([]researchapp.QuantStepSummary, 0, len(results)+4)
+	seenTypes := make(map[string]struct{}, len(results))
 	for _, envelope := range results {
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
 		if err != nil {
@@ -364,6 +367,22 @@ func (p *Projector) buildQuantSteps(
 			StageCode: envelope.ResultType, Status: status,
 			Usable: usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
 		})
+		seenTypes[envelope.ResultType] = struct{}{}
+	}
+	// Missing Quant outputs are represented from the terminal Run Stage snapshot.
+	// They are not fabricated Quant results and cannot silently disappear from conclusion.
+	stageTypes := map[string]string{"quant.sma20":"sma20", "quant.factor":"factor", "quant.trend":"trend", "quant.risk":"risk"}
+	excluded := make(map[string]struct{}, len(excludedStageCodes))
+	for _, code := range excludedStageCodes { excluded[code] = struct{}{} }
+	for stageCode, resultType := range stageTypes {
+		status, exists := stageOutcomes[stageCode]
+		if _, isExcluded := excluded[stageCode]; isExcluded { status, exists = "excluded", true }
+		if !exists { return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode) }
+		if _, hasResult := seenTypes[resultType]; hasResult { continue }
+		if status == "succeeded" || status == "degraded" {
+			return nil, fmt.Errorf("%w: Quant Stage %s is %s but its result Envelope is missing", ErrReportNotAvailable, stageCode, status)
+		}
+		steps = append(steps, researchapp.QuantStepSummary{StageCode: resultType, Status: status, Usable: false, ReasonCodes: []string{"stage_output_unavailable"}})
 	}
 	return steps, nil
 }

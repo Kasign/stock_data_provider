@@ -65,25 +65,19 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		if len(stage.Dependencies) != 0 {
 			t.Fatalf("stage %q must be independent (parallel), got %v", stage.Code, stage.Dependencies)
 		}
-		if !stage.Required {
-			t.Fatalf("stage %q must be required", stage.Code)
-		}
-		seen[stage.Code] = true
+        expectedRequired := stage.Code == "quant.risk"
+        if stage.Required != expectedRequired { t.Fatalf("stage %q Required = %v, want %v", stage.Code, stage.Required, expectedRequired) }
+        if stage.Propagation.OnDegraded != domain.PropagatePartial || stage.Propagation.OnFailed != domain.PropagatePartial || stage.Propagation.OnTimedOut != domain.PropagatePartial || stage.Propagation.OnBlocked != domain.PropagatePartial { t.Fatalf("stage %q must propagate independently as partial, got %+v", stage.Code, stage.Propagation) }
+        if expectedRequired && stage.Propagation.OnSkipped != domain.PropagateFail { t.Fatalf("mandatory Risk cannot silently skip: %+v", stage.Propagation) }
+        if !expectedRequired && stage.Propagation.OnSkipped != domain.PropagatePartial { t.Fatalf("optional stage skip must produce partial Run: %+v", stage.Propagation) }
+        seen[stage.Code] = true
 	}
 	if !seen[newsstagecontract.CollectFeedsStageCode] {
 		t.Fatalf("report.research must include News Feed, got %v", seen)
 	}
-	// 完整报告要求四个量化输入齐备：单一量化 Stage 输入不可用仍须让 Run 失败，
-	// 不能退化成 partial 报告。quant.research 的 partial 语义不得泄漏到这里。
-	for _, stage := range value.Stages {
-		if stage.Code == newsstagecontract.CollectFeedsStageCode {
-			continue
-		}
-		if stage.Propagation.OnBlocked != domain.PropagateFail {
-			t.Fatalf("report.research Quant stage %q must stay fail-closed on blocked input, got %+v",
-				stage.Code, stage.Propagation)
-		}
-	}
+	// News、SMA、Factor、Trend 相互独立；任一缺失只降级 Run，不阻止其他 Stage。
+	// Risk 必须执行并产出权威决策；reject 是成功的业务结论，不是 Stage 失败。
+
 	for _, stage := range value.Stages {
 		if stage.Code != newsstagecontract.CollectFeedsStageCode {
 			continue
