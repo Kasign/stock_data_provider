@@ -836,7 +836,6 @@ func waitForReportNewsDatabaseClock(
 	}
 }
 
-
 type capturingReportProjector struct {
 	delegate researchflowbootstrap.ReportProjector
 	mu       sync.Mutex
