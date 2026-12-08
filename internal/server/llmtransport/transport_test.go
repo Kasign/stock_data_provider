@@ -75,7 +75,7 @@ func TestValidateProviderPolicyRequiresExplicitNonStandardPort(t *testing.T) {
 	provider := llm.ProviderConfig{
 		ProviderID: "gateway", Protocol: llm.ProtocolOpenAIResponses,
 		BaseURL: "https://ai.example.com:8443/v1", DefaultModel: "model",
-		APIKeySecretRef: "LLM_API_KEY", AllowedModels:   []string{"model"},
+		APIKeySecretRef: "LLM_API_KEY", AllowedModels: []string{"model"},
 		MaxRequestBytes: 1024, MaxResponseBytes: 1024,
 	}
 	policy := platformhttpclient.DestinationPolicy{Dependency: "llm.gateway", AllowedHosts: []string{"ai.example.com"}}
@@ -211,7 +211,7 @@ func TestNewResponsesAdapterRejectsProviderPolicyMismatch(t *testing.T) {
 	provider := llm.ProviderConfig{
 		ProviderID: "gateway", Protocol: llm.ProtocolOpenAIResponses,
 		BaseURL: "https://ai.example.com/v1", DefaultModel: "model",
-		APIKeySecretRef: "LLM_API_KEY", AllowedModels:   []string{"model"},
+		APIKeySecretRef: "LLM_API_KEY", AllowedModels: []string{"model"},
 		MaxRequestBytes: 1024, MaxResponseBytes: 1024,
 	}
 	_, err := NewResponsesAdapter(
