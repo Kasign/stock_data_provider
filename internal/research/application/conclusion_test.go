@@ -210,7 +210,7 @@ func TestBuildReportConclusionCountsUsableDegradedQuantStepInCoverage(t *testing
 		QuantSteps: []QuantStepSummary{
 			{StageCode: "quant.sma20", Status: "succeeded", Usable: true},
 			{StageCode: "quant.factor", Status: "degraded", Usable: true, ReasonCodes: []string{"source_quality_degraded"}},
-			{StageCode: "quant.trend", Status: "failed", Usable: false, ReasonCodes: []string{"stage_output_unavailable"}},
+			{StageCode: "quant.trend", Status: "failed", Usable: true, ReasonCodes: []string{"stage_output_unavailable"}},
 		},
 		Risk: RiskSummary{Present: true, Status: "pass"},
 	})
