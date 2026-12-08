@@ -186,13 +186,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	templateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
 		if summary.Ref == "quant.research" &&
-			summary.Version == "2.0.0" {
+			summary.Version == "3.0.0" {
 			templateFound = true
 			break
 		}
 	}
 	if !templateFound {
-		t.Fatal("production WorkflowSet does not contain quant.research@2.0.0")
+		t.Fatal("production WorkflowSet does not contain quant.research@3.0.0")
 	}
 
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
@@ -216,7 +216,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.research", TemplateVersion: "2.0.0",
+		TemplateRef:    "quant.research", TemplateVersion: "3.0.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -558,7 +558,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:       "quant.research",
-		TemplateVersion:   "2.0.0",
+		TemplateVersion:   "3.0.0",
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
