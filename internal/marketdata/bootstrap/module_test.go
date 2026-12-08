@@ -79,12 +79,13 @@ func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
 
 func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 	definitions := MigrationDefinitions()
-	// V1 是完整基线，任何修改都会改变历史 checksum 并让已部署库拒绝启动，
-	// 因此后续结构变更只能追加新版本；V2 为共享快照表增加 payload_kind 分流列。
-	if len(definitions) != 2 ||
+	// V1 是完整基线；后续结构和初始化变更只能追加新版本。
+// V2 为共享快照表增加 payload_kind，V3 仅为缺失的 Quant 内部策略建立首次基线。
+	if len(definitions) != 3 ||
 		definitions[0].Version != 1 || len(definitions[0].Statements) != 17 ||
-		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 {
-		t.Fatalf("MigrationDefinitions() = %+v, want V1 with 17 statements plus V2 with 1 statement", definitions)
+		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 ||
+		definitions[2].Version != 3 || len(definitions[2].Statements) != 8 {
+		t.Fatalf("MigrationDefinitions() = %+v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", definitions)
 	}
 	if statement := definitions[1].Statements[0]; !strings.Contains(statement, "payload_kind") ||
 		!strings.Contains(statement, "market_data_daily_bars_close_series_snapshots") {
