@@ -836,6 +836,30 @@ func waitForReportNewsDatabaseClock(
 	}
 }
 
+
+type capturingReportProjector struct {
+	delegate researchflowbootstrap.ReportProjector
+	mu       sync.Mutex
+	err      error
+}
+
+func (p *capturingReportProjector) ProjectRunResult(
+	ctx context.Context,
+	request researchflowapplication.RunResultProjectionRequest,
+) (*researchflowapplication.RunResultProjection, error) {
+	result, err := p.delegate.ProjectRunResult(ctx, request)
+	p.mu.Lock()
+	p.err = err
+	p.mu.Unlock()
+	return result, err
+}
+
+func (p *capturingReportProjector) lastError() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.err
+}
+
 func runReportResearchMariaDBRedisL3(
 	t *testing.T,
 	ctx context.Context,
@@ -869,6 +893,8 @@ func runReportResearchMariaDBRedisL3(
 	if owner.execution.projector == nil {
 		t.Fatal("report.research composition has no production Report Projector")
 	}
+	projectorCapture := &capturingReportProjector{delegate: owner.execution.projector}
+	owner.execution.projector = projectorCapture
 	if err := owner.publishWorkflowTemplate(ctx); err != nil {
 		t.Fatalf("publish report L3 workflow templates: %v", err)
 	}
@@ -1038,7 +1064,8 @@ func runReportResearchMariaDBRedisL3(
 
 	record, err := owner.getRunResult.GetRunResult(principalCtx, created.Run.RunRef)
 	if err != nil {
-		t.Fatalf("authorized report L3 read-back: %v", err)
+		t.Fatalf("authorized report L3 read-back: %v; result_ref=%v; projection_error=%v",
+			err, loaded.Run.ResultRef, projectorCapture.lastError())
 	}
 	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.0.0" {
 		t.Fatalf("persisted report identity = %+v", record)
