@@ -149,7 +149,8 @@ func (p *Projector) ProjectRunResult(
 	if p == nil || ctx == nil ||
 		request.TemplateRef != p.deps.TemplateRef || request.TemplateVersion != p.deps.TemplateVersion ||
 		strings.TrimSpace(request.RunRef) == "" || request.SystemAsOf.IsZero() ||
-		request.SystemAsOf.Location() != time.UTC {
+		request.SystemAsOf.Location() != time.UTC || request.DeadlineAt.IsZero() ||
+		request.DeadlineAt.Location() != time.UTC {
 		return nil, fmt.Errorf("%w: invalid projection request", ErrReportNotAvailable)
 	}
 	if err := ctx.Err(); err != nil {
@@ -608,7 +609,7 @@ func (p *Projector) generateExplanation(
 	if err != nil {
 		return nil, ExplanationStatusFailed
 	}
-	deadline := time.Now().UTC().Add(2 * time.Minute)
+	deadline := request.DeadlineAt
 	if remaining, ok := ctx.Deadline(); ok && remaining.Before(deadline) {
 		deadline = remaining.UTC()
 	}
