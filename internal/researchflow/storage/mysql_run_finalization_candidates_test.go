@@ -91,11 +91,14 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 			},
 			Parameters: json.RawMessage("{}"),
 		}
-		if runRef == prefix+"zexpired" {
-			record.Run.DeadlineAt = now.Add(-time.Second)
-		}
 		if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
 			t.Fatalf("create candidate fixture %q: %v", runRef, err)
+		}
+		if runRef == prefix+"zexpired" {
+			if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET deadline_at = ? WHERE run_ref = ?",
+				formatResearchflowTimeValue(now.Add(-time.Second)), runRef); err != nil {
+				t.Fatalf("expire unmarked candidate fixture %q: %v", runRef, err)
+			}
 		}
 		if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET status = ?, termination_reason = ? WHERE run_ref = ?",
 			string(runStatuses[index]), nullableText(reasons[index]), runRef); err != nil {
