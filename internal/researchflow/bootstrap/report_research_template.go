@@ -22,14 +22,10 @@ const (
 )
 
 // reportResearchPropagation separates optional analysis failures from the mandatory Risk decision.
-func reportResearchPropagation(required bool) template.PropagationPolicy {
-	onSkipped := domain.PropagatePartial
-	if required {
-		onSkipped = domain.PropagateFail
-	}
+func reportResearchPropagation() template.PropagationPolicy {
 	return template.PropagationPolicy{
 		OnDegraded: domain.PropagatePartial,
-		OnSkipped:  onSkipped,
+		OnSkipped:  domain.PropagatePartial,
 		OnFailed:   domain.PropagatePartial,
 		OnTimedOut: domain.PropagatePartial,
 		OnBlocked:  domain.PropagatePartial,
@@ -81,7 +77,7 @@ func buildReportResearchWorkflowTemplate(
 					RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
 					Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},
 				},
-				Propagation: reportResearchPropagation(false),
+				Propagation: reportResearchPropagation(),
 			},
 			{
 				Code:         contract.SMAStageCode,
@@ -115,13 +111,13 @@ func buildReportResearchWorkflowTemplate(
 			},
 			{
 				Code:         contract.RiskStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
-				Propagation: reportResearchPropagation(true),
+				Propagation: reportResearchPropagation(),
 			},
 		},
 	}
