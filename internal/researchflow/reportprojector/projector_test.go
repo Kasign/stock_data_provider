@@ -608,10 +608,19 @@ func TestProjectRunResultRequiresRiskStageForCompleteReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, outcome := range []string{"failed", "skipped", "blocked", "timed_out", "cancelled"} {
+		t.Run(outcome, func(t *testing.T) {
+			request := projectionRequest()
+			request.StageOutcomes["quant.risk"] = outcome
+			if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
+				t.Fatalf("Risk Stage outcome %q must not produce a complete report, got %v", outcome, err)
+			}
+		})
+	}
 	request := projectionRequest()
-	request.StageOutcomes["quant.risk"] = "failed"
+	request.ExcludedStageCodes = []string{"quant.risk"}
 	if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
-		t.Fatalf("a failed Risk Stage must not produce a complete report, got %v", err)
+		t.Fatalf("excluded Risk Stage must not produce a complete report, got %v", err)
 	}
 }
 
