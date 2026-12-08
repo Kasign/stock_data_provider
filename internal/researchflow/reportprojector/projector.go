@@ -162,9 +162,6 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("read evidence: %w", err)
 	}
-	if len(quantResults) == 0 {
-		return nil, fmt.Errorf("%w: missing Quant results", ErrReportNotAvailable)
-	}
 	riskStageCode := p.stageCodeForResultType("risk")
 	riskStageStatus, riskStagePresent := request.StageOutcomes[riskStageCode]
 	for _, code := range request.ExcludedStageCodes {
@@ -174,6 +171,13 @@ func (p *Projector) ProjectRunResult(
 	}
 	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
 		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)
+	}
+	quantResults, err = p.authoritativeQuantResults(quantResults, request.StageOutcomes, request.ExcludedStageCodes)
+	if err != nil {
+		return nil, err
+	}
+	if len(quantResults) == 0 {
+		return nil, fmt.Errorf("%w: no Quant result belongs to a successful or degraded Stage", ErrReportNotAvailable)
 	}
 
 	contextValue, err := p.produceResearchContext(ctx, request.RunRef, request.SystemAsOf, evidence)
@@ -245,6 +249,48 @@ func (p *Projector) ProjectRunResult(
 		SchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
 		Payload:       raw,
 	}, nil
+}
+
+// authoritativeQuantResults removes data associated with non-successful or excluded
+// Stages before any downstream consumer (conclusion, LLM, Composer or source refs)
+// can observe it. Unknown and duplicate result types are contract violations.
+func (p *Projector) authoritativeQuantResults(
+	results []resultvalidation.QuantResultEnvelope,
+	stageOutcomes map[string]string,
+	excludedStageCodes []string,
+) ([]resultvalidation.QuantResultEnvelope, error) {
+	stageByResultType := make(map[string]string, len(p.deps.QuantStageResultTypes))
+	for stageCode, resultType := range p.deps.QuantStageResultTypes {
+		stageByResultType[resultType] = stageCode
+	}
+	excluded := make(map[string]struct{}, len(excludedStageCodes))
+	for _, code := range excludedStageCodes {
+		excluded[code] = struct{}{}
+	}
+	seen := make(map[string]struct{}, len(results))
+	filtered := make([]resultvalidation.QuantResultEnvelope, 0, len(results))
+	for _, result := range results {
+		stageCode, mapped := stageByResultType[result.ResultType]
+		if !mapped {
+			return nil, fmt.Errorf("%w: Quant result type %q has no Stage mapping", ErrReportNotAvailable, result.ResultType)
+		}
+		if _, duplicate := seen[result.ResultType]; duplicate {
+			return nil, fmt.Errorf("%w: duplicate Quant result type %q for Run", ErrReportNotAvailable, result.ResultType)
+		}
+		seen[result.ResultType] = struct{}{}
+		outcome, exists := stageOutcomes[stageCode]
+		if _, isExcluded := excluded[stageCode]; isExcluded {
+			outcome, exists = "excluded", true
+		}
+		if !exists {
+			return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode)
+		}
+		if outcome != "succeeded" && outcome != "degraded" {
+			continue
+		}
+		filtered = append(filtered, result)
+	}
+	return filtered, nil
 }
 
 func validQuantStageResultTypes(values map[string]string) bool {
