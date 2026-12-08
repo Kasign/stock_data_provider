@@ -44,11 +44,11 @@ func (f *runFinalizerIDsFake) NewRef(_ context.Context, kind string) (string, er
 }
 
 type runFinalizerProjectorFake struct {
-	projection *RunResultProjection
-	err        error
-	request             RunResultProjectionRequest
-	contextDeadline     time.Time
-	hasContextDeadline  bool
+	projection         *RunResultProjection
+	err                error
+	request            RunResultProjectionRequest
+	contextDeadline    time.Time
+	hasContextDeadline bool
 }
 
 func (f *runFinalizerProjectorFake) ProjectRunResult(ctx context.Context, request RunResultProjectionRequest) (*RunResultProjection, error) {
