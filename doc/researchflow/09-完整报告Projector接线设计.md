@@ -4,10 +4,11 @@
 >
 > - `report.research` 发布为 `3.0.0`；旧版本不原地修改，Output Registry 仍为 `2.0.0`。
 > - News、SMA、Factor、Trend 是相互独立的分析阶段。各自 degraded/skipped/failed/timed_out/blocked 均按 `partial` 传播；某个阶段失败不取消同批其他阶段，也不直接判定整个 Run 失败。
-> - Risk 是报告必需输入：跳过按 fail 处理；失败/超时/阻塞会使 Run 降级为 partial，但 Projector 不得生成完整报告。Risk Stage 必须有成功或降级终态，且必须读到唯一、可验证的 Quant Risk Envelope。
+> - Risk 是报告必需输入：跳过按 fail 处理；失败/超时/阻塞时，若其他阶段已有可用输出则 Run 为 partial，否则 Run 为 failed；Projector 不得生成完整报告。Risk Stage 必须有成功或降级终态，且必须读到唯一、可验证的 Quant Risk Envelope。
 > - Run 至少有一个 succeeded/degraded 阶段才可为 partial；所有阶段均未产出可用结果时 Run 为 failed。必需阶段被适用性规则排除时 Run 为 partial，并保留 excluded 记录。
 > - Finalizer 将 StageOutcomes/ExcludedStages 交给 Projector。缺失 Quant 结果以不可用阶段摘要进入 Research 报告结论；阶段显示 succeeded/degraded 却缺少对应 Envelope 时 fail-closed。失败阶段即使留下诊断 Envelope，也不能被投影成成功阶段。
-> - 任一 Quant 缺失或降级都会使报告 `data_status=degraded`、`actionability=research_only`。Risk reject 是有效业务结论，不是执行失败；它不能被其他指标或评分覆盖。
+> - SMA20/Factor/Trend 任一缺失或降级，在 Risk 有效且至少有一项 Quant 结果时仍可生成降级报告，标记 `data_status=degraded`、`actionability=research_only`；Risk 缺失则不生成报告。Risk reject 是有效业务结论，不是执行失败；它不能被其他指标或评分覆盖。
+> - Stage Code → Quant Envelope ResultType 映射由 Quant Bootstrap 发布（SMA20 → `indicator`）；Researchflow 只消费映射，不自行推断或复制 Quant 的结果身份。
 >
 > 这次更新只改变 `report.research` 的执行与报告完整性规则，不放宽 Evidence PIT、Owner 授权、Quant Envelope 校验或 RiskDecision 来源校验。
 
