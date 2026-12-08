@@ -63,7 +63,7 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "llm-gateway-check: build probe request:", err)
 		return 1
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.Provider.RequestTimeoutMS)*time.Millisecond)
+	ctx, cancel := context.WithDeadline(context.Background(), request.DeadlineAt)
 	defer cancel()
 	response, callErr := adapter.Generate(ctx, request)
 	report := llmtransport.EvaluateProbe(response, callErr)
