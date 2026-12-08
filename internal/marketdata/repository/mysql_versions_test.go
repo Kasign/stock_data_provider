@@ -197,7 +197,7 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 	// 后续结构变更只能追加版本。V2 为共享快照表增加 payload_kind 分流列。
 	if len(migrations) != 3 || migrations[0].Version != 1 || len(migrations[0].Statements) != 17 ||
 		migrations[1].Version != 2 || len(migrations[1].Statements) != 1 ||
-		migrations[2].Version != 3 || len(migrations[2].Statements) != 12 {
+		migrations[2].Version != 3 || len(migrations[2].Statements) != 8 {
 		t.Fatalf("migration baseline = %#v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", migrations)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
