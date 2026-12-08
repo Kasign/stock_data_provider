@@ -231,6 +231,30 @@ func TestProjectRunResultFailsClosedWithoutAuthoritativeInputs(t *testing.T) {
 	}
 }
 
+func TestGenerateExplanationUsesRunDeadline(t *testing.T) {
+	deps := validDeps()
+	model := &modelStub{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, ProviderID: "provider-1",
+		ModelRequested: "model-1", ModelActual: "model-1", ModelVersion: "v1",
+		ResponseID: "response-1", OutputText: "非权威解释",
+	}}
+	deps.Model = model
+	deps.ModelID = "model-1"
+	deps.MaxOutputTokens = 1024
+	projector, err := NewProjector(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := projectionRequest()
+	_, status := projector.generateExplanation(context.Background(), request, researchapp.ResearchContext{ContextID: "ctx-1"}, nil, nil)
+	if status != ExplanationStatusComplete {
+		t.Fatalf("explanation status = %s, want complete", status)
+	}
+	if !model.lastReq.DeadlineAt.Equal(request.DeadlineAt) {
+		t.Fatalf("model deadline = %s, want Run deadline %s", model.lastReq.DeadlineAt, request.DeadlineAt)
+	}
+}
+
 func TestNewsStageDegradeReasonPreservesRunOutcome(t *testing.T) {
 	projector, err := NewProjector(validDeps())
 	if err != nil {
