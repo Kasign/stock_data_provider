@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/llm"
+	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	application "example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
-	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 

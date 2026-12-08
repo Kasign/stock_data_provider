@@ -154,7 +154,7 @@ func validDeps() Dependencies {
 func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
-		DeadlineAt: time.Now().UTC().Add(120 * time.Minute),
+		DeadlineAt: time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		StageOutcomes: map[string]string{
 			"news.collect_feeds": "succeeded",
