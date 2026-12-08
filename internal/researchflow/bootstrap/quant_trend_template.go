@@ -16,8 +16,8 @@ import (
 // Quant Trend 模板的冻结身份常量由本模块拥有。
 const (
 	quantTrendWorkflowTemplateRef     = "quant.trend"
-	quantTrendWorkflowTemplateVersion = "1.0.0"
-	quantTrendRetryPolicyRef          = "quant.trend.retry@1.0.0"
+	quantTrendWorkflowTemplateVersion = "2.0.0"
+	quantTrendRetryPolicyRef          = "quant.trend.retry@2.0.0"
 )
 
 // buildQuantTrendWorkflowTemplate 构建并校验 Quant Trend 冻结工作流模板。

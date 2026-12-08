@@ -146,7 +146,7 @@ func validTemplate() template.WorkflowTemplate {
 
 func newService(t *testing.T, repo *repositoryStub, ids *idsStub, templateReader *templatesStub, now time.Time) (*CreateRunService, error) {
 	t.Helper()
-	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 30*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
+	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 120*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
 }
 func command(now time.Time) CreateRunCommand {
 	return CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}

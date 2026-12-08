@@ -16,8 +16,8 @@ import (
 // Quant SMA20 模板的冻结身份常量由本模块拥有。
 const (
 	quantSMA20WorkflowTemplateRef     = "quant.sma20"
-	quantSMA20WorkflowTemplateVersion = "1.0.0"
-	quantSMA20RetryPolicyRef          = "quant.sma20.retry@1.0.0"
+	quantSMA20WorkflowTemplateVersion = "2.0.0"
+	quantSMA20RetryPolicyRef          = "quant.sma20.retry@2.0.0"
 )
 
 // buildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。

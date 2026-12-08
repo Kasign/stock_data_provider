@@ -220,12 +220,11 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		registryVersion      string
 		applicabilityRef     string
 		applicabilityVersion string
-		timeoutMS            int64
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 120000},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 120000},
-		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 120000},
-		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 60000},
+		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion},
+		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion},
+		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
@@ -243,7 +242,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		if stage.Code != tc.stageCode || !stage.Required ||
 			stage.Applicability.RuleRef != tc.applicabilityRef ||
 			stage.Applicability.RuleVersion != tc.applicabilityVersion ||
-			stage.Retry.MaxAttempts != 1 || stage.Retry.AttemptTimeoutMS != tc.timeoutMS {
+			stage.Retry.MaxAttempts != 1 {
 			t.Errorf("%s has unexpected Stage contract: %+v", tc.ref, stage)
 		}
 		if stage.Propagation.OnDegraded != domain.PropagateAccept ||
@@ -314,7 +313,6 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		searchStage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
 		searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
 		searchStage.Retry.MaxAttempts != 2 ||
-		searchStage.Retry.AttemptTimeoutMS != 30000 ||
 		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		searchStage.Retry.Backoff.BaseDelayMS != 100 ||
 		searchStage.Retry.Backoff.MaxDelayMS != 1000 ||
@@ -344,7 +342,6 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		feedStage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
 		feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
 		feedStage.Retry.MaxAttempts != 3 ||
-		feedStage.Retry.AttemptTimeoutMS != 60000 ||
 		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		feedStage.Retry.Backoff.BaseDelayMS != 1000 ||
 		feedStage.Retry.Backoff.MaxDelayMS != 30000 ||
@@ -362,12 +359,11 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 
 	quantCases := []struct {
 		ref, version, schemaRef, stageCode, registryVersion, retryRef string
-		timeoutMS                                                     int64
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef, 120000},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorRetryPolicyRef, 120000},
-		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef, 120000},
-		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskRetryPolicyRef, 60000},
+		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorRetryPolicyRef},
+		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef},
+		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "1.9.0", quantRiskRetryPolicyRef},
 	}
 	for _, tc := range quantCases {
 		value, ok := byRef[tc.ref]
@@ -384,8 +380,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
 			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 1 ||
-			stage.Retry.AttemptTimeoutMS != tc.timeoutMS ||
-			len(stage.Retry.RetryableReasonCodes) != 0 {
+				len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
 		}
 		if stage.Propagation.OnDegraded != domain.PropagateAccept ||
@@ -503,7 +498,6 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
 		stage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
 		stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
-		stage.Retry.AttemptTimeoutMS != 30000 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -599,7 +593,6 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
 		stage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
 		stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
-		stage.Retry.AttemptTimeoutMS != 60000 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -645,7 +638,7 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantSMA20RetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
+		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
 		t.Fatalf("Quant SMA20 frozen template drifted: %+v", value)
 	}
 }
@@ -663,7 +656,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantFactorRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
+		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
 		t.Fatalf("Quant Factor frozen template drifted: %+v", value)
 	}
 }
@@ -681,7 +674,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantTrendRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 120000 {
+		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
 		t.Fatalf("Quant Trend frozen template drifted: %+v", value)
 	}
 }
@@ -699,7 +692,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode || value.Stages[0].GateType != "" ||
 		value.Stages[0].Retry.Ref != quantRiskRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 60000 {
+		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
 		t.Fatalf("Quant Risk frozen template drifted: %+v", value)
 	}
 }
@@ -788,7 +781,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		if stage.Propagation != propagation {
 			t.Errorf("quant.research Stage %s propagation = %+v, want %+v", stage.Code, stage.Propagation, propagation)
 		}
-		if stage.Retry.MaxAttempts != 1 || stage.Retry.AttemptTimeoutMS <= 0 {
+		if stage.Retry.MaxAttempts != 1 || stage.Retry.AttemptTimeoutMS != 0 {
 			t.Errorf("quant.research Stage %s retry policy is not bounded: %+v", stage.Code, stage.Retry)
 		}
 	}

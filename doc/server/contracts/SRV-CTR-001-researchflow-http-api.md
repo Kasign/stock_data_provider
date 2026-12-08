@@ -141,7 +141,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
   - `news.search_candidates@1.0.0`；当 News Search 与 Feed 共用组合 Output Registry 时使用 `news.search_candidates@1.2.0`。
   - `news.feed_collection@1.0.0`：仅在 Feed 来源配置有效时装配。
   - `quant.sma20@1.0.0`、`quant.factor@1.0.0`、`quant.trend@1.0.0`、`quant.risk@1.0.0`：分别按对应 Quant Stage 的 Data 前置条件装配。
-  - `quant.research@2.0.0`：仅在四个 Quant Stage 均已装配时，额外注册四 Stage 组合模板。2.0.0 起四个 Stage 的 `on_blocked` 为 `partial`：输入不可用只阻断该 Stage，Run 可终态 `partial`；1.0.0 为 fail-closed 语义且不再发布。
+  - `quant.research@3.0.0`：仅在四个 Quant Stage 均已装配时，额外注册四 Stage 组合模板。3.0.0 起四个 Stage 的 `on_blocked` 为 `partial`：输入不可用只阻断该 Stage，Run 可终态 `partial`；1.0.0 为 fail-closed 语义且不再发布。
 - 模板发布由 Server Composition 在启动装配阶段完成；部署环境不能假设上述模板全部可用。缺少前置条件时不注册相应模板，不伪造空 Stage 或默认 Provider。
 - Run API 负责 Run 创建、查询、取消及条件注册的受限结果读取；模板可用不代表完整 A 股研究分析、Research Context/Evidence、LLM 生成、Run 级硬风险门禁或完整研究报告已经完成。
 - Provider 数据质量、算法正确性、证据 PIT 和领域规则仍归各自模块；不改变本 HTTP 契约。
@@ -184,3 +184,10 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 - **可用性门控**：仅当组合根装配了报告读取用例时注册该路由；未装配时 `404 researchflow.report_read_unavailable`。
 - **错误语义**：`401` 未认证、`403` Run 读取授权拒绝、`404` Run 不存在/无报告/端点未装配、`5xx` 存储或完整性故障。
 - **兼容性**：additive；不改变既有三条基础路由与 `/results` 语义；Run Aggregate DTO 仅在存在 `result_ref` 时以 `1.1.0` 投影，其余情况保持创建时的契约版本。
+
+
+### 2026-12-08 执行预算补充
+
+- `quant.research` 当前版本为 `3.0.0`，`report.research` 当前版本为 `2.0.0`。
+- Run 默认总 Deadline 为 120 分钟，可由 Server 配置覆盖；创建请求从输入准备入口开始计时，输入准备、排队、重试与全部 Stage 共用该预算。
+- Stage/Attempt 不再设置独立业务超时；Worker 执行只受 Run Deadline 约束。

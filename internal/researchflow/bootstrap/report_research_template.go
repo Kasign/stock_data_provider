@@ -16,9 +16,9 @@ import (
 
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
-	reportResearchWorkflowTemplateVersion       = "1.0.0"
+	reportResearchWorkflowTemplateVersion       = "2.0.0"
 	reportResearchCombinedOutputRegistryVersion = "2.0.0"
-	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@1.0.0"
+	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@2.0.0"
 )
 
 // buildReportResearchWorkflowTemplate builds the only report-bearing workflow:

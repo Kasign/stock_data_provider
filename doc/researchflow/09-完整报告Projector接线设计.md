@@ -115,3 +115,8 @@
 1. **LLM 失败不阻断报告**：未配置记 `explanation_status=unconfigured`，调用失败记 `failed`，正常记 `complete`；报告照常生成，不伪造 provider/model/response 身份。
 2. **无风险结论不出报告**：`risk_decision` 保持必填；缺少风险结论时按 fail-closed 处理，Run 仍按 ResultSummary 正常终结。
 3. 其余降级（`available_at` 缺失、部分 Quant 降级、新闻条数少）允许出报告，但 `data_status=degraded` 且 `actionability=research_only`。
+
+
+### 2026-12-08 超时策略更新
+
+此前报告模板记录的 News/Quant Attempt 超时已移除。当前 `report.research@2.0.0` 与 `quant.research@3.0.0` 共用 Run 级绝对 Deadline，默认 120 分钟；输入准备耗时计入总预算，不能在 Run 创建时重置。旧的 P1-05 超时数值仅作为历史记录，不再代表当前执行策略。
