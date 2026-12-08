@@ -198,7 +198,7 @@ func MigrationDefinitions() []platformstorage.Migration {
 			"ALTER TABLE market_data_daily_bars_close_series_snapshots ADD COLUMN payload_kind VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'daily_bars_close_series' AFTER snapshot_ref",
 		},
 	}, {
-		Version: 3,
+		Version:     3,
 		Description: "seed immutable built-in access policies for Quant data snapshots",
 		Statements: []string{
 			"INSERT INTO market_data_authorization_policy_versions (policy_type, policy_ref, policy_version, payload_json, payload_hash, created_at) VALUES ('data_access', 'dailybars-v2-access', 'builtin-v1', '{\"schema_version\":\"1.0.0\",\"status\":\"approved\",\"allowed_subjects\":[\"principal:service:quant\"],\"allowed_purposes\":[\"quant_analysis\",\"risk_review\"],\"required_scopes\":[\"data:read\"],\"effective_at\":\"2020-01-01T00:00:00Z\",\"expires_at\":null}', '5facca8086e7e3427da944002242c4ac7c8b8cf951b8a715a63bdb7b0250d268', '2020-01-01 00:00:00.000000')",
