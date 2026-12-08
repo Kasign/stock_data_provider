@@ -244,10 +244,11 @@ func newResearchflowComposition(
 				CallerRef: reportCallerRef, Purpose: reportProjectionPurpose,
 				// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
 				// Evidence usable while marking the limitation explicitly.
-				PITMode: "degraded",
-				Model:   llmProvider, ModelID: llmModel,
-				MaxOutputTokens: reportProjectionMaxOutputTokens,
-				IDs:             researchflowIDGenerator{},
+				PITMode:               "degraded",
+				Model:                 llmProvider,
+				ModelID:               llmModel,
+				MaxOutputTokens:       reportProjectionMaxOutputTokens,
+				IDs:                   researchflowIDGenerator{},
 				QuantStageResultTypes: quantCapabilities.ResearchflowStageResultTypes(),
 			},
 		)

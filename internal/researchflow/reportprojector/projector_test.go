@@ -377,20 +377,33 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 		t.Fatalf("missing independent Quant outcomes = %d, want 4: %+v", len(steps), steps)
 	}
 	for _, step := range steps {
-		if step.Usable || step.Status == "succeeded" { t.Fatalf("missing Stage was presented as usable: %+v", step) }
+		if step.Usable || step.Status == "succeeded" {
+			t.Fatalf("missing Stage was presented as usable: %+v", step)
+		}
 	}
 	_, err = projector.buildQuantSteps(context.Background(), nil, projectionRequest().SystemAsOf,
-		map[string]string{"quant.sma20":"succeeded", "quant.factor":"failed", "quant.trend":"failed", "quant.risk":"failed"}, nil)
-	if !errors.Is(err, ErrReportNotAvailable) { t.Fatalf("succeeded Stage without its Envelope must fail closed, got %v", err) }
+		map[string]string{
+			"quant.sma20": "succeeded", "quant.factor": "failed",
+			"quant.trend": "failed", "quant.risk": "failed",
+		}, nil)
+	if !errors.Is(err, ErrReportNotAvailable) {
+		t.Fatalf("succeeded Stage without its Envelope must fail closed, got %v", err)
+	}
 }
 
 func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	deps := validDeps()
 	rules := resultvalidation.NewRegistry()
-	if err := rules.Register("indicator", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil { t.Fatal(err) }
+	if err := rules.Register("indicator", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
 	deps.QuantRules = rules
 	projector, err := NewProjector(deps)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
 		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
@@ -408,7 +421,9 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	for _, step := range steps {
 		if step.StageCode == "indicator" {
-			if step.Status != "failed" || step.Usable { t.Fatalf("Quant-owned indicator result inherited a successful status from its Envelope: %+v", step) }
+			if step.Status != "failed" || step.Usable {
+				t.Fatalf("Quant-owned indicator result inherited a successful status from its Envelope: %+v", step)
+			}
 			return
 		}
 	}

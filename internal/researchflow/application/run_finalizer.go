@@ -40,12 +40,12 @@ type RunFinalizationRecord struct {
 // projector. The projector must obtain protected source content through its
 // Owner Facades; it never receives caller-controlled Run identity.
 type RunResultProjectionRequest struct {
-	RunRef          string
-	SystemAsOf      time.Time
-	TemplateRef     string
-	TemplateVersion    string
-	StageOutcomes      map[string]string
-	ExcludedStageCodes []string
+	RunRef              string
+	SystemAsOf          time.Time
+	TemplateRef         string
+	TemplateVersion     string
+	StageOutcomes       map[string]string
+	ExcludedStageCodes  []string
 }
 
 // RunResultProjection is an already validated, persistable complete report.
@@ -151,10 +151,12 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
 			}
 			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
-				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf,
-				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
-				StageOutcomes: stageOutcomeStrings(run.ResultSummary.StageOutcomes),
-				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
+				RunRef:              runRef,
+				SystemAsOf:          snapshot.Run.SystemAsOf,
+				TemplateRef:         snapshot.Run.TemplateRef,
+				TemplateVersion:     snapshot.Run.TemplateVersion,
+				StageOutcomes:       stageOutcomeStrings(run.ResultSummary.StageOutcomes),
+				ExcludedStageCodes:  excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
 			if errors.Is(err, ErrRunResultNotAvailable) {
 				// 报告缺少必要事实时只是不生成 RunResult；Run 的 ResultSummary 和终态仍须落库。

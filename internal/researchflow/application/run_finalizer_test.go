@@ -137,6 +137,9 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
 	}
+	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
+		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
+	}
 }
 
 func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {

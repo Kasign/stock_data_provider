@@ -57,12 +57,12 @@ type ReportResearchService interface {
 // ReportProjectionConfig carries the trusted composition constants. Model is
 // optional: a nil provider produces explanation_status=unconfigured.
 type ReportProjectionConfig struct {
-	CallerRef       string
-	Purpose         string
-	PITMode         string
-	Model           llm.Provider
-	ModelID         string
-	MaxOutputTokens int
+	CallerRef             string
+	Purpose               string
+	PITMode               string
+	Model                 llm.Provider
+	ModelID               string
+	MaxOutputTokens       int
 	IDs                   IDGenerator
 	QuantStageResultTypes map[string]string
 }
@@ -93,18 +93,18 @@ func NewReportProjector(
 		model = reportProjectionModel{provider: config.Model}
 	}
 	projector, err := reportprojector.NewProjector(reportprojector.Dependencies{
-		QuantResults:     reportQuantResults{inputs: inputs},
-		Evidence:         reportEvidence{inputs: inputs},
-		Context:          research,
-		NewsConclusions:  research,
-		ReportConclusion: research,
-		Model:            model,
-		IDs:              config.IDs,
-		ModelID:          config.ModelID,
-		MaxOutputTokens:  config.MaxOutputTokens,
-		QuantRules:       rules,
+		QuantResults:          reportQuantResults{inputs: inputs},
+		Evidence:              reportEvidence{inputs: inputs},
+		Context:               research,
+		NewsConclusions:       research,
+		ReportConclusion:      research,
+		Model:                 model,
+		IDs:                   config.IDs,
+		ModelID:               config.ModelID,
+		MaxOutputTokens:       config.MaxOutputTokens,
+		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
-		CallerRef:        config.CallerRef,
+		CallerRef:             config.CallerRef,
 		Purpose:          config.Purpose,
 		PITMode:          config.PITMode,
 	})
