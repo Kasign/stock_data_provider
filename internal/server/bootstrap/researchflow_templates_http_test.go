@@ -23,8 +23,8 @@ func TestResearchflowTemplatesReportsCompleteReportAvailable(t *testing.T) {
 	handler, err := newResearchflowTemplatesHTTPHandler(
 		runtimeConfigAuthenticatorFake{principal: llmProbeOwnerPrincipal()}, "owner_session",
 		[]researchflowbootstrap.WorkflowTemplateSummary{
-			{Ref: "quant.research", Version: "2.0.0", OutputKind: "summary_only"},
-			{Ref: "report.research", Version: "1.0.0", OutputKind: "complete_report", CompleteReport: true},
+			{Ref: "quant.research", Version: "3.0.0", OutputKind: "summary_only"},
+			{Ref: "report.research", Version: "2.0.0", OutputKind: "complete_report", CompleteReport: true},
 		},
 		researchflowBlockerNewsFeedNotConfigured,
 	)

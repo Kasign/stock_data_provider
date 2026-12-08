@@ -1297,7 +1297,7 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
     requests.push({ url: String(url), ...init });
     return jsonResponse({
       schema_version: "1.0.0",
-      templates: [{ template_ref: "quant.research", template_version: "2.0.0", output_kind: "summary_only" }],
+      templates: [{ template_ref: "quant.research", template_version: "3.0.0", output_kind: "summary_only" }],
       complete_report_available: false,
       blocker: "news_feed_sources_not_configured"
     });

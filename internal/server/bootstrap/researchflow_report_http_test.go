@@ -35,7 +35,7 @@ func newReportRouteTestHandler(t *testing.T, stub *researchflowReportReadStub) (
 		return researchflowbootstrap.RunSnapshot{
 			SchemaVersion: "1.0.0", RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research",
-			TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
+			TemplateVersion: "2.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_report", CreatedAt: now,
 		}
 	}

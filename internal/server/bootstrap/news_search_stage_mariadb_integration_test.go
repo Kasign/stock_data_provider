@@ -282,8 +282,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 Researchflow Run 失败: %v", err)
 	}
 	deadlineBudget := created.Run.DeadlineAt.Sub(created.Run.SystemAsOf)
-	if created.Run.SystemAsOf.IsZero() || deadlineBudget <= 0 || deadlineBudget > 2*time.Minute {
-		t.Fatalf("Run PIT/Deadline must share one database instant and stay within the remaining Run budget: system_as_of=%s deadline_at=%s budget=%s", created.Run.SystemAsOf, created.Run.DeadlineAt, deadlineBudget)
+	if created.Run.SystemAsOf.IsZero() || deadlineBudget != 2*time.Minute {
+		t.Fatalf("Run PIT/Deadline must be server-generated from one database instant: system_as_of=%s deadline_at=%s budget=%s", created.Run.SystemAsOf, created.Run.DeadlineAt, deadlineBudget)
 	}
 	deadlineCreateRun, err := researchflowapplication.NewCreateRunService(
 		newsSearchIntegrationIdentity{}, clock, time.Second, ids, templateRegistry, parameterValidator,
