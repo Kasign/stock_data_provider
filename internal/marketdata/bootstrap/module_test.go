@@ -80,7 +80,7 @@ func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
 func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 	definitions := MigrationDefinitions()
 	// V1 是完整基线；后续结构和初始化变更只能追加新版本。
-// V2 为共享快照表增加 payload_kind，V3 仅为缺失的 Quant 内部策略建立首次基线。
+	// V2 为共享快照表增加 payload_kind，V3 仅为缺失的 Quant 内部策略建立首次基线。
 	if len(definitions) != 3 ||
 		definitions[0].Version != 1 || len(definitions[0].Statements) != 17 ||
 		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 ||
