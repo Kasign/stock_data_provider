@@ -36,11 +36,11 @@ func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 	provider := ProviderConfig{
 		ProviderID: "provider-test", Protocol: ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example/v1", DefaultModel: "qwen-local",
-		APIKeySecretRef: "secret://llm/provider-test", RequestTimeoutMS: 30000,
+		APIKeySecretRef: "secret://llm/provider-test",
 		AllowedModels: []string{"qwen-local"}, MaxRequestBytes: 1 << 20,
 		MaxResponseBytes: MaxPayloadBytes, StreamEnabled: true,
 	}
-	assertLLMContractSchema(t, "provider-config-1.0.0.schema.json", provider)
+	assertLLMContractSchema(t, "provider-config-2.0.0.schema.json", provider)
 
 	verifiedAt := time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
 	validUntil := verifiedAt.Add(time.Hour)
