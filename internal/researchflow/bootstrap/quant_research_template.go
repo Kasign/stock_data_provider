@@ -22,7 +22,7 @@ import (
 // 2.0.0 -> 3.0.0：删除 Stage/Attempt 独立超时，统一使用 Run Deadline。
 const (
 	quantResearchWorkflowTemplateRef     = "quant.research"
-	quantResearchWorkflowTemplateVersion = "3.0.0"
+	quantResearchWorkflowTemplateVersion = "4.0.0"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
@@ -85,15 +85,14 @@ func quantResearchPropagation() template.PropagationPolicy {
 	}
 }
 
-// quantResearchPartialPropagation 用于单标的四 Stage 聚合：某个 Stage 的输入
-// 不可用只阻断它自己，Run 记为 partial，其余 Stage 仍按自己的输入独立判定。
-// 四 Stage 的输入窗口互不相同（sma/factor 约 60 天、trend 约 120 天、risk 读
-// 交易状态），共享同一份数据缺口时才会同时 blocked；执行失败仍按 Fail 传播。
-//
-// report.research 继续使用 fail-closed 的 quantResearchPropagation：完整报告
-// 要求四个量化输入齐备，不能用 partial 报告冒充完整报告。
+// quantResearchPartialPropagation 用于四个互相独立的 Quant Stage：任一 Stage
+// 失败、跳过、超时或阻塞只影响自身，Run 记为 partial，其余 Stage 继续产出结果。
+// degraded 结果仍是可用输出，按现有规则接受；全部 Stage 都没有可用输出时 Run failed。
 func quantResearchPartialPropagation() template.PropagationPolicy {
 	propagation := quantResearchPropagation()
+	propagation.OnSkipped = domain.PropagatePartial
+	propagation.OnFailed = domain.PropagatePartial
+	propagation.OnTimedOut = domain.PropagatePartial
 	propagation.OnBlocked = domain.PropagatePartial
 	return propagation
 }
@@ -145,7 +144,7 @@ func buildQuantResearchWorkflowTemplate(
 		Stages: []template.StageDefinition{
 			{
 				Code:         contract.SMAStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
@@ -155,7 +154,7 @@ func buildQuantResearchWorkflowTemplate(
 			},
 			{
 				Code:         contract.FactorStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
@@ -165,7 +164,7 @@ func buildQuantResearchWorkflowTemplate(
 			},
 			{
 				Code:         contract.TrendStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
@@ -175,7 +174,7 @@ func buildQuantResearchWorkflowTemplate(
 			},
 			{
 				Code:         contract.RiskStageCode,
-				Required:     true,
+				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
