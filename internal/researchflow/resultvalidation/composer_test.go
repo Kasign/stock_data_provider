@@ -259,6 +259,57 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 	}
 }
 
+func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *testing.T) {
+	input := validCompositionInput()
+	draft := &input.Evidence[0].EvidenceDraft
+	draft.AvailableAt = nil
+	draft.Limitations = append(draft.Limitations, "news_available_at_unverified")
+	input.EvidencePITMode = researchapp.ReportPITModeDegraded
+	input.Conclusion.DataStatus = "degraded"
+	input.Conclusion.Actionability = "research_only"
+	input.Conclusion.DegradeReasons = []string{"available_at_unverified"}
+	input.Limitations = append(input.Limitations, "news_available_at_unverified")
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := ComposeResult(input, registry)
+	if err != nil {
+		t.Fatalf("explicitly degraded, source-marked Evidence should remain usable with its limitation: %v", err)
+	}
+	if result.Conclusion.DataStatus != "degraded" || result.Conclusion.Actionability != "research_only" ||
+		!containsExactValue(result.Limitations, "news_available_at_unverified") {
+		t.Fatalf("unverified availability was not preserved as a report limitation: %+v", result)
+	}
+}
+
+func TestComposeResultRejectsUnverifiedAvailabilityWithoutDegradedModeOrSourceMarker(t *testing.T) {
+	tests := []struct {
+		name string
+		mode string
+		marker bool
+	}{
+		{name: "strict mode with source marker", mode: researchapp.ReportPITModeStrict, marker: true},
+		{name: "degraded mode without source marker", mode: researchapp.ReportPITModeDegraded},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			input := validCompositionInput()
+			input.Evidence[0].EvidenceDraft.AvailableAt = nil
+			input.EvidencePITMode = test.mode
+			if test.marker {
+				input.Evidence[0].EvidenceDraft.Limitations = append(
+					input.Evidence[0].EvidenceDraft.Limitations, "news_available_at_unverified",
+				)
+			}
+			if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
+				t.Fatalf("unverified availability must fail without both explicit degraded mode and source marker, got %v", err)
+			}
+		})
+	}
+}
+
 func timePointer(value time.Time) *time.Time {
 	return &value
 }

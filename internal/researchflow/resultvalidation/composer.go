@@ -25,8 +25,9 @@ type ResultCompositionInput struct {
 	SystemAsOf   time.Time
 	Context      researchapp.ResearchContext
 	QuantResults []QuantResultEnvelope
-	Evidence     []researchapp.EvidenceRecord
-	Claims       []researchapp.Claim
+	Evidence        []researchapp.EvidenceRecord
+	EvidencePITMode string
+	Claims          []researchapp.Claim
 	// Conclusion is the deterministic Research-owned Run-level conclusion.
 	// The LLM never produces or modifies it.
 	Conclusion ReportConclusionInput
@@ -98,9 +99,23 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err := validateResearchContext(input.Context, input.SystemAsOf); err != nil {
 		return ComposedResearchResult{}, err
 	}
-	evidenceIDs, err := validateResearchEvidence(input.Evidence, input.SystemAsOf)
+	allowUnverifiedEvidence := false
+	switch input.EvidencePITMode {
+	case "", researchapp.ReportPITModeStrict:
+	case researchapp.ReportPITModeDegraded:
+		allowUnverifiedEvidence = true
+	default:
+		return ComposedResearchResult{}, fmt.Errorf("%w: evidence PIT mode is invalid", ErrInvalidResultComposition)
+	}
+	evidenceIDs, err := validateResearchEvidence(input.Evidence, input.SystemAsOf, allowUnverifiedEvidence)
 	if err != nil {
 		return ComposedResearchResult{}, err
+	}
+	if hasUnverifiedEvidenceAvailability(input.Evidence) &&
+		(input.Conclusion.DataStatus != "degraded" ||
+			input.Conclusion.Actionability != "research_only" ||
+			!containsExactValue(input.Conclusion.DegradeReasons, "available_at_unverified")) {
+		return ComposedResearchResult{}, fmt.Errorf("%w: unverified Evidence availability requires a degraded research-only conclusion", ErrInvalidResultComposition)
 	}
 	contextSourceRefs, _, err := validateContextReferences(input.Context, evidenceIDs)
 	if err != nil {
@@ -522,7 +537,7 @@ func validateResearchContext(value researchapp.ResearchContext, expectedSystemAs
 	return nil
 }
 
-func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSystemAsOf time.Time) (map[string]struct{}, error) {
+func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSystemAsOf time.Time, allowUnverifiedAvailability bool) (map[string]struct{}, error) {
 	ids := make(map[string]struct{}, len(values))
 	for _, value := range values {
 		draft := value.EvidenceDraft
@@ -538,13 +553,16 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 			(draft.ClaimRef != nil && (strings.TrimSpace(*draft.ClaimRef) == "" || *draft.ClaimRef != strings.TrimSpace(*draft.ClaimRef))) {
 			return nil, fmt.Errorf("%w: invalid Research Evidence %q", ErrInvalidResultComposition, value.EvidenceID)
 		}
-		// ResultComposition has no non-strict PIT mode: every Evidence entering
-		// a composed research result must have a source-proven available_at at
-		// its own knowledge cutoff. An unknown value is not inferred from
-		// system_observed_at and cannot be silently downgraded.
-		if draft.AvailableAt == nil || draft.AvailableAt.IsZero() ||
-			!isUTC(*draft.AvailableAt) || draft.AvailableAt.After(draft.SystemAsOf) {
-			return nil, fmt.Errorf("%w: Evidence %q is not strict-PIT eligible (available_at must be known by evidence system_as_of)",
+		if draft.AvailableAt == nil {
+			// Degraded PIT is explicit and source-marked. Never infer available_at
+			// from system_observed_at or silently turn unknown availability into proof.
+			if !allowUnverifiedAvailability || !containsExactValue(draft.Limitations, "news_available_at_unverified") {
+				return nil, fmt.Errorf("%w: Evidence %q has unknown available_at without an explicit degraded PIT source marker",
+					ErrInvalidResultComposition, value.EvidenceID)
+			}
+		} else if draft.AvailableAt.IsZero() || !isUTC(*draft.AvailableAt) ||
+			draft.AvailableAt.After(draft.SystemAsOf) {
+			return nil, fmt.Errorf("%w: Evidence %q has an invalid available_at for its system_as_of",
 				ErrInvalidResultComposition, value.EvidenceID)
 		}
 		if _, exists := ids[value.EvidenceID]; exists {
@@ -563,6 +581,24 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 		return nil, fmt.Errorf("%w: Research Evidence derivation contains a cycle", ErrInvalidResultComposition)
 	}
 	return ids, nil
+}
+
+func containsExactValue(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+func hasUnverifiedEvidenceAvailability(values []researchapp.EvidenceRecord) bool {
+	for _, value := range values {
+		if value.EvidenceDraft.AvailableAt == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func validateResearchClaims(values []researchapp.Claim, evidenceIDs map[string]struct{}, expectedSystemAsOf time.Time) (map[string]struct{}, error) {

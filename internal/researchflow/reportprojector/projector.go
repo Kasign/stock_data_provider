@@ -119,6 +119,10 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
 		return nil, ErrProjectorConfig
 	}
+	if deps.PITMode != "" && deps.PITMode != researchapp.ReportPITModeStrict &&
+		deps.PITMode != researchapp.ReportPITModeDegraded {
+		return nil, ErrProjectorConfig
+	}
 	if deps.Model != nil && (strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0) {
 		return nil, ErrProjectorConfig
 	}
@@ -187,8 +191,9 @@ func (p *Projector) ProjectRunResult(
 		SystemAsOf:   request.SystemAsOf,
 		Context:      contextValue,
 		QuantResults: quantResults,
-		Evidence:     evidence,
-		Claims:       claims,
+		Evidence:        evidence,
+		EvidencePITMode: p.deps.PITMode,
+		Claims:          claims,
 		Conclusion: resultvalidation.ReportConclusionInput{
 			Text: conclusion.Text, Actionability: conclusion.Actionability,
 			DataStatus: conclusion.DataStatus, DegradeReasons: conclusion.DegradeReasons,
