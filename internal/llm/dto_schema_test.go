@@ -37,7 +37,7 @@ func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 		ProviderID: "provider-test", Protocol: ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example/v1", DefaultModel: "qwen-local",
 		APIKeySecretRef: "secret://llm/provider-test",
-		AllowedModels: []string{"qwen-local"}, MaxRequestBytes: 1 << 20,
+		AllowedModels:   []string{"qwen-local"}, MaxRequestBytes: 1 << 20,
 		MaxResponseBytes: MaxPayloadBytes, StreamEnabled: true,
 	}
 	assertLLMContractSchema(t, "provider-config-2.0.0.schema.json", provider)
