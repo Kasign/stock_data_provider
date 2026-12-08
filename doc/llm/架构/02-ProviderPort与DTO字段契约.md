@@ -25,7 +25,7 @@
 | default_model | string | 是 | Gateway 可识别的模型 ID，必须属于 allowed_models |
 | allowed_models | string[] | 是 | 服务端 Provider 允许使用的模型白名单，调用方不可扩大 |
 | api_key_secret_ref | opaque string | 是 | Secret 引用，不存明文 Key |
-| request_timeout_ms | integer milliseconds | 是 | 正数总时限，配置序列化固定毫秒单位，并受调用方 deadline 约束 |
+| Provider 本地超时 | — | — | 不配置；HTTP 请求只受 ModelRequest.DeadlineAt 与调用方 Context Deadline 约束 |
 | max_request_bytes | integer | 是 | LLM 自身更小的请求上限 |
 | max_response_bytes | integer | 是 | 非流式响应上限；首批 LLM 上限不超过 8 MiB，且不得超过 Platform 上限 |
 | stream_enabled | bool | 是 | 当前部署本地上游 E2E 通过后才可设为 true |
@@ -273,7 +273,7 @@ Capability 记录唯一键为 `(provider_id, model_id, protocol, gateway_version
 
 - unsupported 必须有可复现的失败证据；unknown 表示未验证或运行环境发生变化。
 - 可选能力只有 status=supported 才可使用；unknown/unsupported 不发送对应字段或能力。
-- ProviderConfig 的 request_timeout_ms、max_request_bytes、max_response_bytes 必须为正数并显式配置；不得依赖 HTTP Client 隐式默认值，且不得超过 PLAT-CTR-005 的全局安全上限。
+- ProviderConfig 不再配置 request_timeout_ms；LLM 请求只使用调用方传入的绝对 Deadline，Researchflow 报告调用直接继承 Run.DeadlineAt。max_request_bytes、max_response_bytes 仍须正数并显式配置。
 - ModelRequest.max_output_tokens 必须大于 0，并不超过当前模型已验证的输出上限；instructions、input_text、Schema、Tool 数量及序列化后的总请求字节必须在发请求前校验。
 - JSON Schema Draft 2020-12 是本地校验基线。上游 strict 子集不支持的关键字必须明确拒绝，或按调用方显式选择的 local_validation_only 模式处理；不得静默删除关键字后继续发送。
 - 未知 SSE 事件保留 type、顺序和有界安全元数据；原始 Prompt、Response 和 SSE 默认不持久化。
