@@ -27,7 +27,6 @@ func baselineTemplate() WorkflowTemplate {
 	retry := RetryPolicy{
 		Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"},
 		Backoff:          BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100},
-		AttemptTimeoutMS: 1000,
 	}
 	propagation := PropagationPolicy{
 		OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,
