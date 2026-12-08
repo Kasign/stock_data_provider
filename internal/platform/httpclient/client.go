@@ -23,7 +23,6 @@ import (
 const (
 	defaultTimeout                = 15 * time.Second
 	defaultDialTimeout            = 5 * time.Second
-	defaultResponseHeaderTimeout  = 8 * time.Second
 	defaultMaxResponseHeaderBytes = int64(1 << 20)
 	maxResponseHeaderBytesLimit   = int64(4 << 20)
 	defaultMaxResponseBytes       = int64(2 << 20)
@@ -57,7 +56,6 @@ type Config struct {
 	Timeout                time.Duration
 	DialTimeout            time.Duration
 	TLSHandshakeTimeout    time.Duration
-	ResponseHeaderTimeout  time.Duration
 	MaxResponseHeaderBytes int64 // 共享 Transport 的响应头字节上限。
 	MaxResponseBytes       int64
 	MaxRetries             int
@@ -108,9 +106,6 @@ func New(config Config) (*Client, error) {
 	}
 	if config.TLSHandshakeTimeout <= 0 {
 		config.TLSHandshakeTimeout = 5 * time.Second
-	}
-	if config.ResponseHeaderTimeout <= 0 {
-		config.ResponseHeaderTimeout = defaultResponseHeaderTimeout
 	}
 	if config.MaxResponseHeaderBytes <= 0 {
 		config.MaxResponseHeaderBytes = defaultMaxResponseHeaderBytes
@@ -212,7 +207,6 @@ func New(config Config) (*Client, error) {
 		DialContext:            client.dialContext,
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:    config.TLSHandshakeTimeout,
-		ResponseHeaderTimeout:  config.ResponseHeaderTimeout,
 		MaxResponseHeaderBytes: config.MaxResponseHeaderBytes,
 		IdleConnTimeout:        90 * time.Second,
 		MaxIdleConns:           64,
@@ -257,7 +251,11 @@ func (c *Client) Do(ctx context.Context, request *http.Request, policy Destinati
 		return nil, c.faultFor(err, policy.Dependency)
 	}
 
-	requestCtx, cancel := context.WithTimeout(ctx, c.config.Timeout)
+	requestCtx := ctx
+	cancel := func() {}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		requestCtx, cancel = context.WithTimeout(ctx, c.config.Timeout)
+	}
 	defer cancel()
 	requestCtx = context.WithValue(requestCtx, policyContextKey{}, policy)
 
