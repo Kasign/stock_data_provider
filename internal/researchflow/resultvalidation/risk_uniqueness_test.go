@@ -146,6 +146,10 @@ func TestComposeResultAcceptsDataAuthorizationAuditRefsFromQuantRisk(t *testing.
 		"quant_result:sha256:" + strings.Repeat("a", 64),
 		"snapshot-1",
 	}
+	decision.Reasons[0].EvidenceRefs = []string{
+		"data_authorization:AV00NVFwXCUL7du7Qy_Cm07hJYgrVBIH",
+		"snapshot-1",
+	}
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")

@@ -521,9 +521,19 @@ func validateRiskReferences(value RiskDecision, quantResultRefs, quantSnapshotRe
 	}
 	for _, reason := range value.Reasons {
 		for _, ref := range reason.EvidenceRefs {
-			if _, exists := evidenceIDs[ref]; !exists {
-				return fmt.Errorf("%w: RiskDecision reason %q references missing Evidence %q", ErrInvalidResultComposition, reason.Code, ref)
+			if _, exists := evidenceIDs[ref]; exists {
+				continue
 			}
+			if _, exists := quantSnapshotRefs[ref]; exists {
+				continue
+			}
+			if _, exists := sourceRefs[ref]; exists {
+				continue
+			}
+			if validDataAuthorizationInputRef(ref) {
+				continue
+			}
+			return fmt.Errorf("%w: RiskDecision reason %q references missing Evidence or input %q", ErrInvalidResultComposition, reason.Code, ref)
 		}
 	}
 	return nil
