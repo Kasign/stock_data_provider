@@ -717,6 +717,34 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatal("production WorkflowSet does not expose report.research@2.0.0 as complete_report")
 	}
 
+	// News Evidence 的 system_observed_at 必须不晚于 Run.SystemAsOf。
+	// 先通过 News 正式 Feed Adapter 完成一次真实采集，再创建报告 Run；
+	// 报告 Run 中的 Feed Stage 仍执行生产链路，其 NewsID 由 PIT 查询回溯到
+	// Run 创建前已观察到的版本。不能把 Run 创建后的新观察伪装成历史证据。
+	preflightFeed, err := newFeedStage(ctx, feedConfig, shared.HTTPClient, newsRepository, newsFeedIngestID)
+	if err != nil {
+		t.Fatalf("create report L3 News PIT preflight Feed Stage: %v", err)
+	}
+	preflightResult, err := preflightFeed.Adapter.Execute(
+		ctx,
+		fmt.Sprintf("report-l3-pit-preflight-%d", time.Now().UTC().UnixNano()),
+		newsstage.CollectFeedsStageCode,
+		preflightFeed.ResourceRefs,
+	)
+	if err != nil {
+		t.Fatalf("precollect report L3 News Evidence before Run creation: %v", err)
+	}
+	var preflightPayload newsstage.FeedCollectionOutput
+	if err := json.Unmarshal(preflightResult.Payload, &preflightPayload); err != nil {
+		t.Fatalf("decode report L3 News PIT preflight output: %v", err)
+	}
+	if preflightPayload.IngestedCount == 0 {
+		t.Fatalf("report L3 News PIT preflight produced no persisted Evidence: %+v", preflightPayload)
+	}
+	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟；
+	// 留出明确间隔，避免两台时钟的微小偏差破坏 PIT 顺序。
+	time.Sleep(2 * time.Second)
+
 	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
