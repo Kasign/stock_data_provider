@@ -15,8 +15,7 @@ func probeConfig() (llm.ProviderConfig, llm.CapabilityState) {
 	provider := llm.ProviderConfig{
 		ProviderID: "openresty-gateway", Protocol: llm.ProtocolOpenAIResponses,
 		BaseURL: "https://llm.internal.example/v1", DefaultModel: "qwen-local",
-		APIKeySecretRef: "SERVER_LLM_API_KEY", RequestTimeoutMS: 30000,
-		AllowedModels:   []string{"qwen-local"},
+		APIKeySecretRef: "SERVER_LLM_API_KEY", AllowedModels:   []string{"qwen-local"},
 		MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
 	}
 	capabilities := llm.CapabilityState{
