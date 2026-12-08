@@ -299,7 +299,7 @@ func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, 
 }
 
 func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *testing.T) {
-	 snapshot := validRunFinalizationSnapshot()
+	snapshot := validRunFinalizationSnapshot()
 	snapshot.Stages[0].Code = "risk"
 	snapshot.Stages[0].RiskDecision = "pass"
 	snapshot.PropagationPolicies = map[string]template.PropagationPolicy{"risk": {}}
