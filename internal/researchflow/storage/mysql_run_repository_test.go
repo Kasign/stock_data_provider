@@ -494,7 +494,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 				Definition: template.StageDefinition{
 					Code: "quant",
 					Retry: template.RetryPolicy{
-						Ref: "retry-v1", MaxAttempts: 3, AttemptTimeoutMS: 60000,
+						Ref: "retry-v1", MaxAttempts: 3,
 						RetryableReasonCodes: []string{"provider_unavailable"},
 						Backoff: template.BackoffPolicy{
 							Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000,
@@ -555,7 +555,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
 		len(snapshot.InputSnapshotRefs) != 1 || snapshot.InputSnapshotRefs[0] != "input-snapshot-"+suffix ||
 		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 ||
-		snapshot.RetryPolicy.AttemptTimeoutMS != 0 || snapshot.OutputRegistryVersion != "1.0.0" {
+		snapshot.OutputRegistryVersion != "1.0.0" {
 		t.Fatalf("unexpected Worker execution snapshot: %+v", snapshot)
 	}
 

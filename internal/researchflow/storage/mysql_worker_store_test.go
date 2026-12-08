@@ -81,7 +81,7 @@ func TestResolveWorkerRetryPolicyUsesPersistedStageSnapshot(t *testing.T) {
 		Definition: template.StageDefinition{
 			Code: "quant",
 			Retry: template.RetryPolicy{
-				Ref: "retry-v1", MaxAttempts: 3, AttemptTimeoutMS: 60000,
+				Ref: "retry-v1", MaxAttempts: 3,
 				RetryableReasonCodes: []string{"provider_unavailable"},
 			},
 		},
@@ -100,12 +100,12 @@ func TestResolveWorkerRetryPolicyUsesPersistedStageSnapshot(t *testing.T) {
 func TestResolveWorkerRetryPolicyRejectsMismatchedOrDuplicateStage(t *testing.T) {
 	stage := domain.Stage{Code: "quant", RetryPolicyRef: "retry-v1"}
 	base := template.ResolvedStage{Definition: template.StageDefinition{
-		Code: "quant", Retry: template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, AttemptTimeoutMS: 1000},
+		Code: "quant", Retry: template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2},
 	}}
 	for name, resolved := range map[string]template.ResolvedTemplate{
 		"missing": {},
 		"mismatched reference": {Stages: []template.ResolvedStage{{Definition: template.StageDefinition{
-			Code: "quant", Retry: template.RetryPolicy{Ref: "retry-v2", MaxAttempts: 2, AttemptTimeoutMS: 1000},
+			Code: "quant", Retry: template.RetryPolicy{Ref: "retry-v2", MaxAttempts: 2},
 		}}}},
 		"duplicate": {Stages: []template.ResolvedStage{base, base}},
 	} {
