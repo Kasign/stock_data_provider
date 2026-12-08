@@ -56,7 +56,7 @@ func (f *runFinalizerProjectorFake) ProjectRunResult(_ context.Context, request 
 
 func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 	return DeadlineFinalizationSnapshot{
-		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4, SystemAsOf: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)},
+		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4, SystemAsOf: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC), DeadlineAt: time.Now().UTC().Add(time.Hour)},
 		Stages:              []domain.Stage{{Ref: "stage-1", RunRef: "run-normal", Code: "required", Required: true, Status: domain.StageSucceeded}},
 		Attempts:            []domain.Attempt{{Ref: "attempt-1", StageRef: "stage-1", Number: 1, Status: domain.AttemptSucceeded}},
 		PropagationPolicies: map[string]template.PropagationPolicy{"required": {}},
@@ -135,6 +135,9 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	}
 	if projector.request.RunRef != "run-normal" {
 		t.Fatalf("projector request identity = %+v", projector.request)
+	}
+	if !projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("projector did not receive the Run-wide Deadline: got %s want %s", projector.request.DeadlineAt, snapshot.Run.DeadlineAt)
 	}
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
