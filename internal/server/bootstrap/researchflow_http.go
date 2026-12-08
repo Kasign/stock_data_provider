@@ -16,7 +16,6 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
 )
@@ -147,7 +146,7 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 	_ = http.NewResponseController(w).SetWriteDeadline(deadline)
 	ctx, cancel := context.WithDeadline(r.Context(), deadline)
 	defer cancel()
-	ctx = researchflowapplication.WithRunDeadline(ctx, deadline)
+	ctx = researchflowbootstrap.WithRunDeadline(ctx, deadline)
 	r = r.WithContext(ctx)
 
 	var request publicdto.CreateRunRequest

@@ -3,6 +3,9 @@
 package bootstrap
 
 import (
+	"context"
+	"time"
+
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 )
 
@@ -55,3 +58,9 @@ var (
 	ErrStageOutputIntegrity       = application.ErrStageOutputIntegrity
 	ErrInvalidCommand             = application.ErrInvalidCommand
 )
+
+
+// WithRunDeadline 将 HTTP 创建入口确定的统一绝对 Deadline 传递给 CreateRun。
+func WithRunDeadline(ctx context.Context, deadline time.Time) context.Context {
+	return application.WithRunDeadline(ctx, deadline)
+}
