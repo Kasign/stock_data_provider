@@ -269,12 +269,11 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
 	}
 	for index, stage := range combined.Stages {
-		if stage.Code != wantCombinedStages[index] || !stage.Required ||
+		if stage.Code != wantCombinedStages[index] || stage.Required ||
 			stage.Propagation.OnDegraded != domain.PropagateAccept ||
-			stage.Propagation.OnSkipped != domain.PropagateFail ||
-			stage.Propagation.OnFailed != domain.PropagateFail ||
-			stage.Propagation.OnTimedOut != domain.PropagateFail ||
-			// 聚合模板按 Stage 独立判定：输入不可用只阻断该 Stage，Run 记 partial。
+			stage.Propagation.OnSkipped != domain.PropagatePartial ||
+			stage.Propagation.OnFailed != domain.PropagatePartial ||
+			stage.Propagation.OnTimedOut != domain.PropagatePartial ||
 			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Errorf("quant.research Stage %d violates frozen contract: %+v", index, stage)
 		}
