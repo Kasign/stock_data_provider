@@ -745,6 +745,34 @@ func TestDialContextRequiresRequestPolicyContext(t *testing.T) {
 	}
 }
 
+func TestClientHonorsCallerDeadlineInsteadOfDefaultTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(100 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client, err := New(Config{
+		Resolver: staticResolver{addresses: []netip.Addr{netip.MustParseAddr("8.8.8.8")}},
+		Timeout:  20 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+	}
+	t.Cleanup(client.CloseIdleConnections)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	response, err := client.Do(ctx, localRequest(t, server, "/caller-deadline"), localPolicy(server))
+	if err != nil {
+		t.Fatalf("caller Deadline must not be shortened by the Client fallback timeout: %v", err)
+	}
+	_ = response.Body.Close()
+}
+
 func TestClientReturnsTimeoutWhenRetryBackoffExceedsDeadline(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
