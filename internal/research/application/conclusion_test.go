@@ -201,6 +201,34 @@ func TestBuildReportConclusionDegradesForUnusableStep(t *testing.T) {
 	}
 }
 
+func TestBuildReportConclusionCountsUsableDegradedQuantStepInCoverage(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
+		QuantSteps: []QuantStepSummary{
+			{StageCode: "quant.sma20", Status: "succeeded", Usable: true},
+			{StageCode: "quant.factor", Status: "degraded", Usable: true, ReasonCodes: []string{"source_quality_degraded"}},
+			{StageCode: "quant.trend", Status: "failed", Usable: false, ReasonCodes: []string{"stage_output_unavailable"}},
+		},
+		Risk: RiskSummary{Present: true, Status: "pass"},
+	})
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if got.DataStatus != "degraded" || got.Actionability != "research_only" {
+		t.Fatalf("partial Quant results must remain degraded and non-actionable: %+v", got)
+	}
+	if !strings.Contains(got.Text, "覆盖 3 个量化步骤，其中 2 个可用") {
+		t.Fatalf("coverage must count usable degraded results without treating them as successful: %q", got.Text)
+	}
+	if !slices.Contains(got.DegradeReasons, "quant_step_not_succeeded:quant.factor") ||
+		!slices.Contains(got.DegradeReasons, "quant_step_not_succeeded:quant.trend") {
+		t.Fatalf("degraded and failed stages must both remain visible as degradation reasons: %+v", got.DegradeReasons)
+	}
+}
+
 func TestBuildReportConclusionRejectIsNotActionable(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
