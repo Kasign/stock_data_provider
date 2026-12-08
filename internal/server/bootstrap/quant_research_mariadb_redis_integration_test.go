@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,7 +24,10 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
@@ -769,6 +774,10 @@ func precollectReportResearchNewsEvidence(
 	// 直接等待 MariaDB UTC 时钟越过所有预采集版本/观察时间，不能假设固定 sleep 足以覆盖时钟偏差。
 	latestObservedAt := latestReportNewsObservationAt(t, ctx, db, newsIDs)
 	waitForReportNewsDatabaseClock(t, ctx, db, latestObservedAt.Add(time.Second))
+	systemAsOf := time.Now().UTC()
+	seedReportResearchNewsAuthorizationSnapshots(
+		t, ctx, db, reportProjectionCallerRef(owner.execution.moduleCapabilities), newsIDs, systemAsOf,
+	)
 	return newsIDs, latestObservedAt
 }
 
@@ -1068,5 +1077,111 @@ func runReportResearchMariaDBRedisL3(
 	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
 		len(payload.Conclusion.DegradeReasons) == 0 {
 		t.Fatalf("real News time/availability limits must be disclosed without blocking the report: %+v", payload.Conclusion)
+	}
+}
+
+func seedReportResearchNewsAuthorizationSnapshots(
+	t *testing.T,
+	ctx context.Context,
+	db *sql.DB,
+	callerRef string,
+	newsIDs map[string]struct{},
+	systemAsOf time.Time,
+) {
+	t.Helper()
+	repository, err := newsstorage.NewMySQLRepository(db)
+	if err != nil {
+		t.Fatalf("create News repository for report authorization fixtures: %v", err)
+	}
+	newsIDList := make([]string, 0, len(newsIDs))
+	for newsID := range newsIDs {
+		newsIDList = append(newsIDList, newsID)
+	}
+	sort.Strings(newsIDList)
+
+	golden := loadNewsResearchGoldenBinding(t)
+	for _, newsID := range newsIDList {
+		pit, err := repository.GetEvidenceVersionAt(ctx, newsapp.GetEvidenceRequest{
+			CallerRef: callerRef, PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
+			RequestedContentLevel: newsapp.EvidenceContentSummary, SystemAsOf: systemAsOf,
+			NewsID: newsID, AvailabilityMode: newsapp.AvailabilityModeDegraded,
+		})
+		if err != nil {
+			t.Fatalf("read precollected News PIT record for authorization fixture %s: %v", newsID, err)
+		}
+		resourceRef, err := newsdomain.NewsEvidenceResourceRef(pit.Version.NewsID, pit.Version.VersionNo)
+		if err != nil {
+			t.Fatalf("build News evidence resource ref for %s: %v", newsID, err)
+		}
+
+		binding := makeAllowedBinding(t, golden)
+		binding.CallerRef = callerRef
+		binding.ResourceRef = resourceRef
+		binding.PurposeCode = reportProjectionPurpose
+		binding.RequestedContentLevel = newsdomain.AuthorizationContentSummary
+		binding.SourceRef = pit.Observation.SourceID
+		binding.ProviderRef = newsdomain.NullableOpaqueRef{Present: true}
+		if value := pit.Observation.ProviderOutputPolicyRef; value != "" {
+			binding.ProviderRef.Value = &value
+		}
+		binding.EndpointRef = newsdomain.NullableOpaqueRef{Present: true}
+		if value := pit.Observation.EndpointID; value != "" {
+			binding.EndpointRef.Value = &value
+		}
+
+		snapshotRef := "policy-snapshot:news:report-l3:v1"
+		binding.PolicySnapshot = newsdomain.AuthorizationPolicySnapshot{
+			SnapshotRef: snapshotRef, SchemaVersion: "1.0.0",
+			Policies: make([]newsdomain.AuthorizationPolicyVersion, 0, 3),
+		}
+		if binding.EndpointRef.Value != nil {
+			binding.PolicySnapshot.Policies = append(binding.PolicySnapshot.Policies, newsdomain.AuthorizationPolicyVersion{
+				PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: pit.Observation.EndpointID,
+				PolicyVersion: pit.Observation.EndpointPolicyVersionID,
+			})
+		}
+		if binding.ProviderRef.Value != nil {
+			binding.PolicySnapshot.Policies = append(binding.PolicySnapshot.Policies, newsdomain.AuthorizationPolicyVersion{
+				PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: pit.Observation.ProviderOutputPolicyRef,
+				PolicyVersion: pit.Observation.ProviderOutputPolicyVersionID,
+			})
+		}
+		binding.PolicySnapshot.Policies = append(binding.PolicySnapshot.Policies, newsdomain.AuthorizationPolicyVersion{
+			PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: pit.Observation.SourceID,
+			PolicyVersion: pit.Observation.SourcePolicyVersionID,
+		})
+
+		ref := &binding.AuthorizationRef
+		ref.AuthorizationRef = "auth_report_" + newsID + "_v" + strconv.Itoa(pit.Version.VersionNo)
+		ref.PolicyVersion = snapshotRef
+		ref.Decision = newsdomain.AuthorizationDecisionAllowed
+		ref.PurposeCode = reportProjectionPurpose
+		ref.ContentLevel = newsdomain.AuthorizationContentSummary
+		ref.SubjectRef = callerRef
+		ref.ResourceRef = resourceRef
+		ref.DecidedAt = time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)
+		expiresAt := time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339Nano)
+		ref.ExpiresAt = newsdomain.NullableDateTime{Present: true, Value: &expiresAt}
+		ref.Conditions = []string{}
+
+		refJSON, err := json.Marshal(binding.AuthorizationRef)
+		if err != nil {
+			t.Fatalf("marshal News authorization ref for %s: %v", newsID, err)
+		}
+		snapshotJSON, err := json.Marshal(binding.PolicySnapshot)
+		if err != nil {
+			t.Fatalf("marshal News policy snapshot for %s: %v", newsID, err)
+		}
+		fingerprint, err := platformauth.Fingerprint(refJSON, snapshotJSON)
+		if err != nil {
+			t.Fatalf("fingerprint News authorization snapshot for %s: %v", newsID, err)
+		}
+		ref.DecisionFingerprint = fingerprint
+		if err := newsdomain.ValidateNewsAuthorizationBindingForEvidence(binding, pit.Observation, pit.Version); err != nil {
+			t.Fatalf("validate News authorization fixture for %s: %v", newsID, err)
+		}
+		if err := repository.AppendAuthorizationSnapshot(ctx, binding, pit.Observation, pit.Version); err != nil {
+			t.Fatalf("persist News authorization snapshot for %s: %v", newsID, err)
+		}
 	}
 }
