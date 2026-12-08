@@ -1,5 +1,17 @@
 # 完整报告生产闭环设计与实施计划（v2）
 
+> **2026-12-08 执行语义更新（以当前代码为准，覆盖本文早期 fail-closed 模板描述）**
+>
+> - `report.research` 发布为 `3.0.0`；旧版本不原地修改，Output Registry 仍为 `2.0.0`。
+> - News、SMA、Factor、Trend 是相互独立的分析阶段。各自 degraded/skipped/failed/timed_out/blocked 均按 `partial` 传播；某个阶段失败不取消同批其他阶段，也不直接判定整个 Run 失败。
+> - Risk 是报告必需输入：跳过按 fail 处理；失败/超时/阻塞会使 Run 降级为 partial，但 Projector 不得生成完整报告。Risk Stage 必须有成功或降级终态，且必须读到唯一、可验证的 Quant Risk Envelope。
+> - Run 至少有一个 succeeded/degraded 阶段才可为 partial；所有阶段均未产出可用结果时 Run 为 failed。必需阶段被适用性规则排除时 Run 为 partial，并保留 excluded 记录。
+> - Finalizer 将 StageOutcomes/ExcludedStages 交给 Projector。缺失 Quant 结果以不可用阶段摘要进入 Research 报告结论；阶段显示 succeeded/degraded 却缺少对应 Envelope 时 fail-closed。失败阶段即使留下诊断 Envelope，也不能被投影成成功阶段。
+> - 任一 Quant 缺失或降级都会使报告 `data_status=degraded`、`actionability=research_only`。Risk reject 是有效业务结论，不是执行失败；它不能被其他指标或评分覆盖。
+>
+> 这次更新只改变 `report.research` 的执行与报告完整性规则，不放宽 Evidence PIT、Owner 授权、Quant Envelope 校验或 RiskDecision 来源校验。
+
+
 - 状态：P1 实施设计 v2（2026-12-05）。**替代同日上午 v1 中"LLM 必选、单层结论、Claim 双向闭环"的设计口径。**
 - 决策来源：项目负责人 2026-12-05 确认的十项对齐（LLM 可选、两层结论、结论归 Research、结论→证据单向关联、降级报告、News+Quant 同 Run 并行、放宽新闻超时、拆分并发参数、口径 A：不做新闻内容摘要）。
 - 代码基线：`82c8148aa33204f392cec6aec9a4004e57d1872b`（含 v1 Projector 骨架，尚未装配）。
@@ -63,11 +75,11 @@
 
 ## 4. Fail-closed 条件
 
-- 无任何证据、无 Quant 结果、无风险结论 → 不出报告（Run 仍按 ResultSummary 终结）。
+- 无任何 Quant 结果或无有效 RiskDecision → 不出完整报告（Run 仍按 ResultSummary 终结）；News 缺失不阻断有 Quant+Risk 的报告。
 - 结论引用了不存在、跨 Run、时点不一致的证据 → 拒绝。
 - 结论文本或风险字段被 LLM 输出污染 → 拒绝。
 - `conclusion` 为空、非规则产物、或 `system_as_of` 与 Run 不一致 → 拒绝。
-- **允许并标注**：`available_at` 缺失（降级）、部分 Quant 降级、新闻条数低于预期、LLM 未配置或失败。
+- **允许并标注**：`available_at` 缺失（降级）、单项 Quant 缺失/失败/降级（前提是至少有一项 Quant 结果且 Risk 有效）、新闻缺失或条数低于预期、LLM 未配置或失败。
 - 降级报告不得标 `actionable`，必须携带降级原因码。
 
 ## 5. 实施阶段
@@ -90,7 +102,7 @@
 
 ### 5.1 报告型模板（P1-05 落地）
 
-- 模板 `report.research@1.0.0`：News Feed 采集 + 四个 Quant Stage，共 5 个无依赖 Stage（并行）；News 采集超时 900000ms，Quant 沿用 120000/60000ms；News 降级传播为 `partial`，Quant 降级为 `accept`。
+- 模板 `report.research@3.0.0`：News Feed 采集 + 四个 Quant Stage，共 5 个无依赖 Stage（并行）；News/SMA/Factor/Trend 独立降级，Risk 是报告必需输入；所有阶段统一受 Run Deadline 约束。degraded/failed/timed_out/blocked 传播为 `partial`，Risk skipped 仍 fail。
 - 参数 Schema `report-research-parameters-1.0.0`：只声明 per-Stage 信封与 Stage Code 集合，各子树通过同 Registry 的 `$ref` 引用 `news-feed-collection-parameters-1.0.0` 与 `quant-research-parameters-1.0.0#/$defs/*`，不复制字段定义。
 - 参数校验器只允许 `https://researchflow.invalid/parameter-schemas/<ref>` 命名空间，其他外部 URL 一律拒绝；递归 `$ref` 可编译且不联网。
 - 组合资源策略 `report.research.resources@1.0.0` 同时携带 Feed Source/Endpoint 清单与 DailyBars Provider 清单；仅当两类模块清单都实际装配时才存在，缺一时 Run 创建会因 `ErrPolicyNotFound` fail-closed。

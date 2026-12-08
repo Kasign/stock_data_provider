@@ -404,6 +404,12 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	sort.Strings(summary.BlockedStageCodes)
 	summary.ReasonCodes = uniqueSorted(summary.ReasonCodes)
 	summary.Coverage = float64(completed) / float64(len(stages))
+	// A Run with no succeeded/degraded Stage has no usable analysis output.
+	// Partial propagation is for preserving independent successful results, not
+	// for turning an entirely unsuccessful execution into a successful Run.
+	if completed == 0 {
+		fail = true
+	}
 	if requiresHardRiskGate && gateCount == 0 {
 		fail = true
 	}

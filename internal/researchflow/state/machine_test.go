@@ -189,6 +189,25 @@ func TestAggregateMarksExcludedRequiredStageAsPartial(t *testing.T) {
 	if len(got.ResultSummary.ExcludedStages) != 1 { t.Fatalf("excluded Stage evidence was lost: %+v", got.ResultSummary) }
 }
 
+func TestAggregateFailsWhenNoStageProducesUsableOutput(t *testing.T) {
+	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
+	run := domain.Run{Status: domain.RunRunning}
+	stages := []domain.Stage{
+		{Code: "news.feed", Status: domain.StageFailed},
+		{Code: "quant.sma20", Status: domain.StageBlocked},
+		{Code: "quant.risk", Status: domain.StageTimedOut, Required: true},
+	}
+	policies := map[string]template.PropagationPolicy{
+		"news.feed": {OnFailed: domain.PropagatePartial},
+		"quant.sma20": {OnBlocked: domain.PropagatePartial},
+		"quant.risk": {OnTimedOut: domain.PropagatePartial},
+	}
+	got, err := AggregateRun(run, stages, nil, policies, nil, false, now)
+	if err != nil { t.Fatal(err) }
+	if got.Status != domain.RunFailed { t.Fatalf("Run status = %s, want failed when no Stage produced usable output", got.Status) }
+	if got.ResultSummary.Coverage != 0 { t.Fatalf("coverage = %v, want 0", got.ResultSummary.Coverage) }
+}
+
 func TestAggregateOptionalSkippedAndRequiredSkipped(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	policy := template.PropagationPolicy{OnSkipped: domain.PropagateNoImpact}
