@@ -235,7 +235,7 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 			t.Errorf("built-in policy seed is missing %s", policyRef)
 		}
 	}
-	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "market-data-bootstrap-v1"} {
+	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "WHERE NOT EXISTS", "market_data_current_authorization_policy_versions"} {
 		if !strings.Contains(seed, fragment) {
 			t.Errorf("built-in policy seed is missing %q", fragment)
 		}
