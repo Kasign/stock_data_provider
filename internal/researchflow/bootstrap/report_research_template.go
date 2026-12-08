@@ -21,7 +21,7 @@ const (
 	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@2.0.0"
 )
 
-// reportResearchPropagation separates optional analysis failures from the mandatory Risk decision.
+// reportResearchPropagation keeps independent Stage failures local to the Run's partial status; the Projector enforces Risk for complete reports.
 func reportResearchPropagation() template.PropagationPolicy {
 	return template.PropagationPolicy{
 		OnDegraded: domain.PropagatePartial,
