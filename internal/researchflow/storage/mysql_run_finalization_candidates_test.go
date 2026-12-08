@@ -53,17 +53,17 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	refs := []string{
 		prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted",
-		prefix + "A2", prefix + "a1",
+		prefix + "A2", prefix + "a1", prefix + "zexpired",
 	}
 	stageStatuses := []domain.StageStatus{
 		domain.StageRunning, domain.StageCancelled, domain.StageTimedOut,
-		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
+		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
 	}
 	runStatuses := []domain.RunStatus{
 		domain.RunRunning, domain.RunCancelling, domain.RunCreated,
-		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning,
+		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning, domain.RunRunning,
 	}
-	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", ""}
+	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", "", ""}
 	for index, runRef := range refs {
 		stageRef := fmt.Sprintf("finalize-candidate-stage-%d-%s", index, suffix)
 		record := application.CreateRunRecord{
@@ -90,6 +90,9 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 				Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 			},
 			Parameters: json.RawMessage("{}"),
+		}
+		if runRef == prefix+"zexpired" {
+			record.Run.DeadlineAt = now.Add(-time.Minute)
 		}
 		if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
 			t.Fatalf("create candidate fixture %q: %v", runRef, err)
@@ -126,5 +129,12 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	}
 	if len(third) != 1 || third[0] != refs[3] {
 		t.Fatalf("third finalizable page=%v, want only %q", third, refs[3])
+	}
+	fourth, err := repository.ListFinalizableRunRefs(ctx, third[len(third)-1], 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fourth) != 0 {
+		t.Fatalf("expired Run without a deadline termination marker must not be a normal finalization candidate: %v", fourth)
 	}
 }
