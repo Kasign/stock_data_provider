@@ -676,7 +676,7 @@ func precollectReportResearchNewsEvidence(
 	capacity serverconfig.ResearchflowCapacity,
 	principalCtx context.Context,
 	db *sql.DB,
-) map[string]struct{} {
+) (map[string]struct{}, time.Time) {
 	t.Helper()
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
@@ -765,10 +765,66 @@ func precollectReportResearchNewsEvidence(
 	}
 	stopCancel()
 	stopped = true
-	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟；
-	// 留出明确间隔，避免两台时钟的微小偏差破坏 PIT 顺序。
-	time.Sleep(2 * time.Second)
-	return newsIDs
+	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟。
+	// 直接等待 MariaDB UTC 时钟越过所有预采集版本/观察时间，不能假设固定 sleep 足以覆盖时钟偏差。
+	latestObservedAt := latestReportNewsObservationAt(t, ctx, db, newsIDs)
+	waitForReportNewsDatabaseClock(t, ctx, db, latestObservedAt.Add(time.Second))
+	return newsIDs, latestObservedAt
+}
+
+func latestReportNewsObservationAt(
+	t *testing.T,
+	ctx context.Context,
+	db *sql.DB,
+	newsIDs map[string]struct{},
+) time.Time {
+	t.Helper()
+	var latest time.Time
+	for newsID := range newsIDs {
+		var observedAt sql.NullTime
+		err := db.QueryRowContext(ctx, `SELECT MAX(GREATEST(v.observed_at, o.observed_at))
+			FROM news_item_versions v
+			INNER JOIN news_observations o
+				ON o.observation_id = v.observation_id AND o.news_id = v.news_id
+			WHERE v.news_id = ?`, newsID).Scan(&observedAt)
+		if err != nil {
+			t.Fatalf("read preflight News PIT observation time for %s: %v", newsID, err)
+		}
+		if !observedAt.Valid {
+			t.Fatalf("preflight News ID %s has no persisted PIT observation time", newsID)
+		}
+		if observedAt.Time.After(latest) {
+			latest = observedAt.Time.UTC()
+		}
+	}
+	if latest.IsZero() {
+		t.Fatal("preflight News Evidence has no persisted PIT observation timestamp")
+	}
+	return latest
+}
+
+func waitForReportNewsDatabaseClock(
+	t *testing.T,
+	ctx context.Context,
+	db *sql.DB,
+	boundary time.Time,
+) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var databaseNow time.Time
+		if err := db.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&databaseNow); err != nil {
+			t.Fatalf("read MariaDB UTC clock before report Run: %v", err)
+		}
+		if databaseNow.UTC().After(boundary.UTC()) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("MariaDB UTC clock did not pass preflight News PIT boundary: database_now=%s boundary=%s",
+				databaseNow.UTC(), boundary.UTC())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func runReportResearchMariaDBRedisL3(
@@ -821,7 +877,7 @@ func runReportResearchMariaDBRedisL3(
 
 	// 先通过公开的 News Feed Researchflow 工作流完成真实采集，
 	// 确保报告 Run 创建前已有可供 PIT 读取的 News Observation。
-	preflightNewsIDs := precollectReportResearchNewsEvidence(t, ctx, owner, capacity, principalCtx, db)
+	preflightNewsIDs, preflightNewsObservedAt := precollectReportResearchNewsEvidence(t, ctx, owner, capacity, principalCtx, db)
 
 	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
@@ -849,6 +905,10 @@ func runReportResearchMariaDBRedisL3(
 	})
 	if err != nil {
 		t.Fatalf("create report.research Run: %v", err)
+	}
+	if !created.Run.SystemAsOf.After(preflightNewsObservedAt) {
+		t.Fatalf("preflight News Evidence is not visible at report Run SystemAsOf: latest_observed_at=%s run_system_as_of=%s",
+			preflightNewsObservedAt, created.Run.SystemAsOf)
 	}
 	if len(created.Stages) != 5 {
 		t.Fatalf("report.research created %d Stages, want 5", len(created.Stages))
