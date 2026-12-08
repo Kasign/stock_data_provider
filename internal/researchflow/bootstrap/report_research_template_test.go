@@ -81,7 +81,7 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		if !expectedRequired && stage.Propagation.OnSkipped != domain.PropagatePartial {
 			t.Fatalf("optional stage skip must produce partial Run: %+v", stage.Propagation)
 		}
-        seen[stage.Code] = true
+		seen[stage.Code] = true
 	}
 	if !seen[newsstagecontract.CollectFeedsStageCode] {
 		t.Fatalf("report.research must include News Feed, got %v", seen)

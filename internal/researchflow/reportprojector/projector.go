@@ -348,7 +348,9 @@ func (p *Projector) buildQuantSteps(
 	seenTypes := make(map[string]struct{}, len(results))
 	stageByResultType := map[string]string{"sma20":"quant.sma20", "factor":"quant.factor", "trend":"quant.trend", "risk":"quant.risk"}
 	excluded := make(map[string]struct{}, len(excludedStageCodes))
-	for _, code := range excludedStageCodes { excluded[code] = struct{}{} }
+	for _, code := range excludedStageCodes {
+		excluded[code] = struct{}{}
+	}
 	for _, envelope := range results {
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
 		if err != nil {
@@ -378,7 +380,9 @@ func (p *Projector) buildQuantSteps(
 				status, usable = "excluded", false
 			} else if outcome, exists := stageOutcomes[stageCode]; exists && outcome != "succeeded" {
 				status = outcome
-				if outcome != "degraded" { usable = false }
+					if outcome != "degraded" {
+					usable = false
+				}
 			}
 		}
 		steps = append(steps, researchapp.QuantStepSummary{
@@ -392,13 +396,20 @@ func (p *Projector) buildQuantSteps(
 	stageTypes := map[string]string{"quant.sma20":"sma20", "quant.factor":"factor", "quant.trend":"trend", "quant.risk":"risk"}
 	for stageCode, resultType := range stageTypes {
 		status, exists := stageOutcomes[stageCode]
-		if _, isExcluded := excluded[stageCode]; isExcluded { status, exists = "excluded", true }
-		if !exists { return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode) }
+		if _, isExcluded := excluded[stageCode]; isExcluded {
+			status, exists = "excluded", true
+		}
+		if !exists {
+			return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode)
+		}
 		if _, hasResult := seenTypes[resultType]; hasResult { continue }
 		if status == "succeeded" || status == "degraded" {
 			return nil, fmt.Errorf("%w: Quant Stage %s is %s but its result Envelope is missing", ErrReportNotAvailable, stageCode, status)
 		}
-		steps = append(steps, researchapp.QuantStepSummary{StageCode: resultType, Status: status, Usable: false, ReasonCodes: []string{"stage_output_unavailable"}})
+		steps = append(steps, researchapp.QuantStepSummary{
+			StageCode: resultType, Status: status, Usable: false,
+			ReasonCodes: []string{"stage_output_unavailable"},
+		})
 	}
 	return steps, nil
 }
