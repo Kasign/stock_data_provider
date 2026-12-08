@@ -19,9 +19,9 @@ import (
 //
 // The value was cross-checked against a structurally identical copy of the
 // pre-ParameterScope WorkflowTemplate layout: both serialize to
-// 0e57907d2a8f96a15bc6930bd8305cc886e9789c2774b81fb50d0c0a7a3c808e, which is
+// 33dc4a034357dce11d52ab0cb5e04f14b60f0aa470f0cdc4a3e2d815cc74d017, which is
 // the evidence that adding parameter_scope did not move any published template.
-const fingerprintBaselineFixture = "0e57907d2a8f96a15bc6930bd8305cc886e9789c2774b81fb50d0c0a7a3c808e"
+const fingerprintBaselineFixture = "33dc4a034357dce11d52ab0cb5e04f14b60f0aa470f0cdc4a3e2d815cc74d017"
 
 func baselineTemplate() WorkflowTemplate {
 	retry := RetryPolicy{

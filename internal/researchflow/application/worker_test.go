@@ -73,6 +73,20 @@ type workerExecutorFake struct {
 	captured *StageExecutionRequest
 }
 
+type delayedWorkerExecutor struct {
+	delay    time.Duration
+	result   StageExecutionResult
+	captured *StageExecutionRequest
+}
+
+func (e delayedWorkerExecutor) ExecuteStage(_ context.Context, request StageExecutionRequest) (StageExecutionResult, error) {
+	if e.captured != nil {
+		*e.captured = request
+	}
+	time.Sleep(e.delay)
+	return e.result, nil
+}
+
 type blockingWorkerExecutor struct {
 	started chan struct{}
 	once    sync.Once
@@ -144,6 +158,10 @@ func (f workerClockFake) NowUTC(context.Context) (time.Time, error) {
 }
 
 func newWorker(t *testing.T, store *workerStoreFake, result StageExecutionResult) *Worker {
+	return newWorkerWithExecutor(t, store, workerExecutorFake{result: result})
+}
+
+func newWorkerWithExecutor(t *testing.T, store *workerStoreFake, executor StageExecutor) *Worker {
 	t.Helper()
 	registry, err := stageoutput.NewRegistry("1.0.0", []stageoutput.Entry{{
 		StageCode: "quant", OutputType: "trend", SchemaVersion: "1.0.0",
@@ -154,7 +172,7 @@ func newWorker(t *testing.T, store *workerStoreFake, result StageExecutionResult
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := NewWorkerWithStageOutputRegistry(store, workerExecutorFake{result: result}, workerClockFake{}, WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2}, registry)
+	w, err := NewWorkerWithStageOutputRegistry(store, executor, workerClockFake{}, WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2}, registry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,12 +508,7 @@ func TestWorkerIgnoresLegacyAttemptTimeoutAndUsesRunDeadline(t *testing.T) {
 	store, result := newWorkerFixture()
 	store.snapshot.RetryPolicy.AttemptTimeoutMS = 1
 	var captured StageExecutionRequest
-	worker, err := NewWorker(store, workerExecutorFake{result: result, captured: &captured}, workerClockFake{now: store.snapshot.Run.SystemAsOf}, WorkerConfig{
-		WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	worker := newWorkerWithExecutor(t, store, delayedWorkerExecutor{delay: 20 * time.Millisecond, result: result, captured: &captured})
 	got, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new")
 	if err != nil {
 		t.Fatal(err)
