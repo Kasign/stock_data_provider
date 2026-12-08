@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"sync/atomic"
@@ -113,10 +112,7 @@ func (h *llmProbeHTTPHandler) writeProbeResult(w http.ResponseWriter, r *http.Re
 		writeJSONOK(w, response)
 		return
 	}
-	timeout := time.Duration(h.llm.Provider.RequestTimeoutMS) * time.Millisecond
-	ctx, cancel := context.WithTimeout(r.Context(), timeout)
-	defer cancel()
-	modelResponse, callErr := provider.Generate(ctx, request)
+	modelResponse, callErr := provider.Generate(r.Context(), request)
 	report := llmtransport.EvaluateProbe(modelResponse, callErr)
 	response.Pass = report.Pass
 	response.Status = report.Status
