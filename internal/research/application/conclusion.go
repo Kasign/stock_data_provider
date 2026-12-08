@@ -172,13 +172,15 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	}
 
 	reasons := append([]string{}, command.DegradeReasons...)
-	succeeded := 0
+	usableCount := 0
 	for _, step := range command.QuantSteps {
 		if strings.TrimSpace(step.StageCode) == "" {
 			return ReportConclusion{}, validationFault("invalid_report_conclusion_quant_step", "Quant step stage_code is required", nil)
 		}
+		if step.Usable {
+			usableCount++
+		}
 		if step.Status == "succeeded" && step.Usable {
-			succeeded++
 			continue
 		}
 		reasons = append(reasons, fmt.Sprintf(quantStepNotSucceededFmt, step.StageCode))
@@ -200,7 +202,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 
 	text := fmt.Sprintf(
 		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条新闻结论；风险结论为 %s；数据状态为 %s。",
-		len(command.QuantSteps), succeeded, len(command.NewsConclusionRefs), command.Risk.Status, dataStatus,
+		len(command.QuantSteps), usableCount, len(command.NewsConclusionRefs), command.Risk.Status, dataStatus,
 	)
 	if dataStatus == "degraded" {
 		text += "降级原因：" + strings.Join(reasons, "、") + "。"
