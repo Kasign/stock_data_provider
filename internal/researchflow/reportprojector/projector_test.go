@@ -366,7 +366,9 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 			"quant.sma20": "failed", "quant.factor": "blocked",
 			"quant.trend": "timed_out", "quant.risk": "failed",
 		}, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(steps) != 4 {
 		t.Fatalf("missing independent Quant outcomes = %d, want 4: %+v", len(steps), steps)
 	}

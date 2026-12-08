@@ -158,7 +158,9 @@ func (p *Projector) ProjectRunResult(
 	}
 	riskStageStatus, riskStagePresent := request.StageOutcomes["quant.risk"]
 	for _, code := range request.ExcludedStageCodes {
-		if code == "quant.risk" { riskStageStatus, riskStagePresent = "excluded", true }
+		if code == "quant.risk" {
+			riskStageStatus, riskStagePresent = "excluded", true
+		}
 	}
 	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
 		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)

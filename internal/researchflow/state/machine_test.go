@@ -203,7 +203,9 @@ func TestAggregateFailsWhenNoStageProducesUsableOutput(t *testing.T) {
 		"quant.risk": {OnTimedOut: domain.PropagatePartial},
 	}
 	got, err := AggregateRun(run, stages, nil, policies, nil, false, now)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Status != domain.RunFailed { t.Fatalf("Run status = %s, want failed when no Stage produced usable output", got.Status) }
 	if got.ResultSummary.Coverage != 0 { t.Fatalf("coverage = %v, want 0", got.ResultSummary.Coverage) }
 }
