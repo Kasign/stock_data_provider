@@ -210,6 +210,15 @@ func TestAggregateFailsWhenNoStageProducesUsableOutput(t *testing.T) {
 	if got.ResultSummary.Coverage != 0 { t.Fatalf("coverage = %v, want 0", got.ResultSummary.Coverage) }
 }
 
+func TestAggregateNoImpactSkipDoesNotCountAsUsableAnalysis(t *testing.T) {
+	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
+	stages := []domain.Stage{{Code: "optional_news", Status: domain.StageSkipped, Required: false}}
+	policies := map[string]template.PropagationPolicy{"optional_news": {OnSkipped: domain.PropagateNoImpact}}
+	got, err := AggregateRun(domain.Run{Status: domain.RunRunning}, stages, nil, policies, nil, false, now)
+	if err != nil { t.Fatal(err) }
+	if got.Status != domain.RunFailed { t.Fatalf("Run status = %s, want failed with no usable analysis output", got.Status) }
+}
+
 func TestAggregateOptionalSkippedAndRequiredSkipped(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	policy := template.PropagationPolicy{OnSkipped: domain.PropagateNoImpact}
