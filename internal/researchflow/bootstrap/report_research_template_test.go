@@ -83,7 +83,7 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		t.Fatalf("report.research must include News Feed, got %v", seen)
 	}
 	// News、SMA、Factor、Trend 相互独立；任一缺失只降级 Run，不阻止其他 Stage。
-	// Risk 必须执行并产出权威决策；reject 是成功的业务结论，不是 Stage 失败。
+	// Risk 只对完整报告必需：Projector 强制校验 Risk Stage 与 Risk Envelope；reject 是成功的业务结论，不是 Stage 失败。
 
 	for _, stage := range value.Stages {
 		if stage.Code != newsstagecontract.CollectFeedsStageCode {
