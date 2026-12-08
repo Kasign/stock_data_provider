@@ -37,7 +37,13 @@ func (reportResearchStub) BuildReportConclusion(context.Context, researchapp.Bui
 }
 
 func TestNewReportProjectorRequiresTrustedComposition(t *testing.T) {
-	config := ReportProjectionConfig{CallerRef: "service:researchflow", Purpose: "research_analysis", IDs: researchflowTestIDs{}}
+	config := ReportProjectionConfig{
+		CallerRef: "service:researchflow", Purpose: "research_analysis", IDs: researchflowTestIDs{},
+		QuantStageResultTypes: map[string]string{
+			"quant.sma20": "indicator", "quant.factor": "factor",
+			"quant.trend": "trend", "quant.risk": "risk",
+		},
+	}
 	if _, err := NewReportProjector(nil, reportResearchStub{}, config); err == nil {
 		t.Fatal("missing inputs must be rejected")
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/quant/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )

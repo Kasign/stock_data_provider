@@ -384,6 +384,37 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 	if !errors.Is(err, ErrReportNotAvailable) { t.Fatalf("succeeded Stage without its Envelope must fail closed, got %v", err) }
 }
 
+func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
+	deps := validDeps()
+	rules := resultvalidation.NewRegistry()
+	if err := rules.Register("indicator", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil { t.Fatal(err) }
+	deps.QuantRules = rules
+	projector, err := NewProjector(deps)
+	if err != nil { t.Fatal(err) }
+	asOf := projectionRequest().SystemAsOf
+	result := resultvalidation.QuantResultEnvelope{
+		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:"+strings.Repeat("a", 64),
+		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
+		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
+		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
+		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage(`{}),
+	}
+	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,
+		map[string]string{
+			"quant.sma20": "failed", "quant.factor": "failed",
+			"quant.trend": "failed", "quant.risk": "failed",
+		}, nil)
+	if err != nil { t.Fatal(err) }
+	for _, step := range steps {
+		if step.StageCode == "indicator" {
+			if step.Status != "failed" || step.Usable { t.Fatalf("Quant-owned indicator result inherited a successful status from its Envelope: %+v", step) }
+			return
+		}
+	}
+	t.Fatalf("SMA20 Stage mapping to Quant indicator result type was not consumed: %+v", steps)
+}
+
 func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.T) {
 	summary, err := buildRiskSummary([]resultvalidation.QuantResultEnvelope{{ResultType: "trend"}})
 	if err != nil {
