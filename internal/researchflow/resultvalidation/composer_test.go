@@ -286,8 +286,8 @@ func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *
 
 func TestComposeResultRejectsUnverifiedAvailabilityWithoutDegradedModeOrSourceMarker(t *testing.T) {
 	tests := []struct {
-		name string
-		mode string
+		name   string
+		mode   string
 		marker bool
 	}{
 		{name: "strict mode with source marker", mode: researchapp.ReportPITModeStrict, marker: true},

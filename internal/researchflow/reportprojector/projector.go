@@ -187,10 +187,10 @@ func (p *Projector) ProjectRunResult(
 	modelResponse, explanationStatus := p.generateExplanation(ctx, request, contextValue, evidence, quantResults)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{
-		RunID:        request.RunRef,
-		SystemAsOf:   request.SystemAsOf,
-		Context:      contextValue,
-		QuantResults: quantResults,
+		RunID:           request.RunRef,
+		SystemAsOf:      request.SystemAsOf,
+		Context:         contextValue,
+		QuantResults:    quantResults,
 		Evidence:        evidence,
 		EvidencePITMode: p.deps.PITMode,
 		Claims:          claims,
