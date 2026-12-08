@@ -154,6 +154,7 @@ func validDeps() Dependencies {
 func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+		DeadlineAt: time.Now().UTC().Add(120 * time.Minute),
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		StageOutcomes: map[string]string{
 			"news.collect_feeds": "succeeded",
@@ -405,7 +406,8 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 		t.Fatalf("complete model must produce an explanation, got %v/%s", response, status)
 	}
 	if model.calls != 1 || model.lastReq.CorrelationID != request.RunRef ||
-		!model.lastReq.SystemAsOf.Equal(request.SystemAsOf) || model.lastReq.RequestID != "req_model_request" {
+		!model.lastReq.SystemAsOf.Equal(request.SystemAsOf) || model.lastReq.RequestID != "req_model_request" ||
+		!model.lastReq.DeadlineAt.Equal(request.DeadlineAt) {
 		t.Fatalf("model call is not bound to the Run or repeated: %+v", model.lastReq)
 	}
 }
