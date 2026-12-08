@@ -114,6 +114,10 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, errors.New("Researchflow Runtime dependencies or configuration are invalid")
 	}
 
+	if dependencies.WorkflowSet.RequiresCompleteReportProjector() && dependencies.Projector == nil {
+		return nil, errors.New("Researchflow Runtime requires a RunResult projector for complete-report templates")
+	}
+
 	workerID, err := dependencies.IDs.NewRef(ctx, "worker")
 	if err != nil {
 		return nil, fmt.Errorf("generate process-unique Researchflow Worker ID: %w", err)
