@@ -23,6 +23,8 @@ type FeedFormat string
 const (
 	FeedRSS  FeedFormat = "rss"
 	FeedAtom FeedFormat = "atom"
+	// FeedXML 表示通用 XML 媒体类型；具体 RSS/Atom 格式必须由 ParseFeed 校验根元素。
+	FeedXML FeedFormat = "xml"
 )
 
 // FeedDocument 是离线解析后的 Feed 快照，不代表来源已获授权或内容可留存。
@@ -127,8 +129,7 @@ type atomEntry struct {
 	} `xml:"author"`
 }
 
-// parseRootName 同时验证 XML 只有一个根元素，避免 xml.Unmarshal 忽略尾随的第二份文档。
-func parseRootName(data []byte) (xml.Name, error) {
+// parseRootName 同时验证 XML 只有一个根元素，避免 xml.Unmarshal 忽略尾随的第二份文档。func parseRootName(data []byte) (xml.Name, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	var root struct {
 		XMLName xml.Name
@@ -257,8 +258,7 @@ func normalizeAtomContent(content atomContent) (string, domain.ContentFormat) {
 		return strings.TrimSpace(content.InnerXML), domain.ContentFormatHTMLFragment
 	default:
 		mediaType, _, err := mime.ParseMediaType(typeValue)
-		if err == nil && mediaType == "text/html" {
-			return strings.TrimSpace(content.Text), domain.ContentFormatHTMLFragment
+		if err == nil && mediaType == "text/html" {			return strings.TrimSpace(content.Text), domain.ContentFormatHTMLFragment
 		}
 		if err == nil && mediaType == "text/plain" {
 			return strings.TrimSpace(content.Text), domain.ContentFormatPlainText

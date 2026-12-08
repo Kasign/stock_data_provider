@@ -157,8 +157,7 @@ func TestCollectSourceUsesCurrentPolicyBeforeNetwork(t *testing.T) {
 
 func TestCollectSourceFailsClosedWhenCurrentPolicyCannotBeResolved(t *testing.T) {
 	registration := approvedSourceRegistration()
-	resolver := &sourceCollectionPolicyResolverStub{err: ErrSourceCollectionPolicyUnavailable}
-	transport := &sourceTransportStub{}
+	resolver := &sourceCollectionPolicyResolverStub{err: ErrSourceCollectionPolicyUnavailable}	transport := &sourceTransportStub{}
 	useCase, err := NewCollectSourceWithPolicyResolver(
 		sourceCatalogStub{registration: registration}, transport, resolver,
 	)
@@ -274,7 +273,7 @@ func TestCollectSourceRejectsContentTypeAndFormatMismatch(t *testing.T) {
 		contentType string
 		code        string
 	}{
-		{"text/xml", "source_content_type_unsupported"},
+		{"text/html", "source_content_type_unsupported"},
 		{"application/atom+xml", "source_feed_format_mismatch"},
 	} {
 		transport := &sourceTransportStub{response: feedResponse(body, testCase.contentType, http.StatusOK)}
@@ -283,6 +282,41 @@ func TestCollectSourceRejectsContentTypeAndFormatMismatch(t *testing.T) {
 		if SourceCollectionErrorCode(err) != testCase.code {
 			t.Errorf("content type %q: error=%v", testCase.contentType, err)
 		}
+	}
+}
+
+func TestCollectSourceAcceptsGenericXMLContentTypeAndValidatesFeedRoot(t *testing.T) {
+	testCases := []struct {
+		name        string
+		contentType string
+		body        string
+		wantFormat  string
+	}{
+		{
+			name: "RSS served as text/xml",
+			contentType: "text/xml; charset=utf-8",
+			body: `<?xml version="1.0"?><rss version="2.0"><channel><title>RSS</title></channel></rss>`,
+			wantFormat: "rss",
+		},
+		{
+			name: "Atom served as application/xml",
+			contentType: "application/xml",
+			body: `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title></feed>`,
+			wantFormat: "atom",
+		},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			transport := &sourceTransportStub{response: feedResponse(testCase.body, testCase.contentType, http.StatusOK)}
+			useCase := NewCollectSource(sourceCatalogStub{registration: approvedSourceRegistration()}, transport)
+			result, err := useCase.Execute(context.Background(), validCollectRequest())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(result.FeedFormat) != testCase.wantFormat {
+				t.Fatalf("feed format=%q, want %q", result.FeedFormat, testCase.wantFormat)
+			}
+		})
 	}
 }
 
@@ -317,8 +351,7 @@ func TestCollectSourceSkipsCatalogFailure(t *testing.T) {
 	useCase := NewCollectSource(sourceCatalogStub{err: ErrSourceEndpointNotFound}, transport)
 
 	_, err := useCase.Execute(context.Background(), validCollectRequest())
-	var collectionErr *SourceCollectionError
-	if !errors.As(err, &collectionErr) || !collectionErr.Skipped || transport.calls != 0 {
+	var collectionErr *SourceCollectionError	if !errors.As(err, &collectionErr) || !collectionErr.Skipped || transport.calls != 0 {
 		t.Fatalf("error=%v calls=%d", err, transport.calls)
 	}
 }
