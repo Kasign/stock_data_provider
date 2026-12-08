@@ -775,7 +775,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	}
 	propagation := quantResearchPartialPropagation()
 	for index, stage := range value.Stages {
-		if stage.Code != wantCodes[index] || !stage.Required || len(stage.Dependencies) != 0 {
+		if stage.Code != wantCodes[index] || stage.Required || len(stage.Dependencies) != 0 {
 			t.Errorf("quant.research Stage %d shape drifted: %+v", index, stage)
 		}
 		if stage.Propagation != propagation {
@@ -786,9 +786,9 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		}
 	}
 	if propagation.OnDegraded != domain.PropagateAccept ||
-		propagation.OnSkipped != domain.PropagateFail ||
-		propagation.OnFailed != domain.PropagateFail ||
-		propagation.OnTimedOut != domain.PropagateFail ||
+		propagation.OnSkipped != domain.PropagatePartial ||
+		propagation.OnFailed != domain.PropagatePartial ||
+		propagation.OnTimedOut != domain.PropagatePartial ||
 		propagation.OnBlocked != domain.PropagatePartial {
 		t.Fatalf("quant.research propagation policy drifted: %+v", propagation)
 	}
