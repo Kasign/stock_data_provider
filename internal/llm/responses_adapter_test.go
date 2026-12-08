@@ -179,7 +179,7 @@ func TestResponsesAdapterDoesNotExposeTransportError(t *testing.T) {
 	}
 }
 
-func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testing.T) {
+func TestResponsesAdapterUsesEarliestRequestAndContextDeadline(t *testing.T) {
 	provider, secret, capabilities, clock := adapterTestConfig()
 	request := validResponsesRequest()
 	request.ProviderID = provider.ProviderID
@@ -213,8 +213,7 @@ func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testin
 		t.Fatalf("Context deadline did not win: got %s", observedDeadline)
 	}
 
-	provider.RequestTimeoutMS = 500
-	request.DeadlineAt = clock.Now().Add(20 * time.Second)
+	request.DeadlineAt = clock.Now().Add(20 * time.Minute)
 	adapter, err = NewResponsesAdapter(provider, secret, doerFunc(func(req *http.Request) (*http.Response, error) {
 		var ok bool
 		observedDeadline, ok = req.Context().Deadline()
@@ -222,17 +221,17 @@ func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testin
 			t.Fatal("request context must have a deadline")
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{
-			"id":"resp-provider-deadline","object":"response","model":"qwen-local","status":"completed","output":[]
+			"id":"resp-run-deadline","object":"response","model":"qwen-local","status":"completed","output":[]
 		}`))}, nil
 	}), capabilities, clock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := adapter.Generate(context.Background(), request); err != nil {
-		t.Fatalf("Provider timeout should bound request: %v", err)
+		t.Fatalf("Run deadline should bound request without a provider-local timeout: %v", err)
 	}
-	if !observedDeadline.Equal(clock.Now().Add(500 * time.Millisecond)) {
-		t.Fatalf("Provider timeout did not win: got %s", observedDeadline)
+	if !observedDeadline.Equal(request.DeadlineAt) {
+		t.Fatalf("provider configuration shortened the Run deadline: got %s want %s", observedDeadline, request.DeadlineAt)
 	}
 }
 
