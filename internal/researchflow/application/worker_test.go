@@ -486,17 +486,11 @@ func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 	}
 }
 
-func TestWorkerConvertsAttemptDeadlineIntoPolicyControlledTimeout(t *testing.T) {
-	store, _ := newWorkerFixture()
-	// AttemptTimeoutMS=1 必须在可控数据库时钟下验证：若 Attempt.StartedAt 与
-	// 首次时钟读取都取真实 time.Now()，CI 加载快照超过 1ms 时会在 executor
-	// 之前走 ErrWorkerDeadline，掩盖本用例真正要验证的 attempt_timeout 转换。
-	databaseNow := time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC)
-	store.attempt.StartedAt = databaseNow
-	store.snapshot.Run.DeadlineAt = databaseNow.Add(time.Hour)
+func TestWorkerIgnoresLegacyAttemptTimeoutAndUsesRunDeadline(t *testing.T) {
+	store, result := newWorkerFixture()
 	store.snapshot.RetryPolicy.AttemptTimeoutMS = 1
-	store.snapshot.RetryPolicy.RetryableReasonCodes = []string{"attempt_timeout"}
-	worker, err := NewWorker(store, timeoutWorkerExecutor{}, workerClockFake{now: databaseNow}, WorkerConfig{
+	var captured StageExecutionRequest
+	worker, err := NewWorker(store, workerExecutorFake{result: result, captured: &captured}, workerClockFake{now: store.snapshot.Run.SystemAsOf}, WorkerConfig{
 		WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2,
 	})
 	if err != nil {
@@ -506,9 +500,11 @@ func TestWorkerConvertsAttemptDeadlineIntoPolicyControlledTimeout(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Committed || store.commit.AttemptStatus != domain.AttemptTimedOut ||
-		store.commit.Stage.Status != domain.StageRetryWait || store.commit.Stage.RetryAt == nil {
-		t.Fatalf("attempt timeout should follow the retry policy: %+v", store.commit)
+	if !got.Committed || store.commit.AttemptStatus != domain.AttemptSucceeded {
+		t.Fatalf("legacy Attempt timeout must not interrupt execution: %+v", store.commit)
+	}
+	if !captured.AttemptDeadlineAt.Equal(store.snapshot.Run.DeadlineAt) {
+		t.Fatalf("AttemptDeadlineAt = %s, want Run DeadlineAt %s", captured.AttemptDeadlineAt, store.snapshot.Run.DeadlineAt)
 	}
 }
 

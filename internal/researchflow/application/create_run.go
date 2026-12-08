@@ -216,7 +216,19 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		return CreateRunResult{}, fmt.Errorf("read database UTC clock: %w", err)
 	}
 	now = now.UTC()
-	deadlineAt := now.Add(s.runDeadline)
+	deadlineBudget := s.runDeadline
+	// HTTP 创建请求从进入 Handler 起就开始消耗同一份预算。
+	// CreateRun 在输入准备完成后调用，因此必须扣除准备阶段已耗时长。
+	if contextDeadline, ok := ctx.Deadline(); ok {
+		remaining := time.Until(contextDeadline)
+		if remaining <= 0 {
+			return CreateRunResult{}, context.DeadlineExceeded
+		}
+		if remaining < deadlineBudget {
+			deadlineBudget = remaining
+		}
+	}
+	deadlineAt := now.Add(deadlineBudget)
 	if !deadlineAt.After(now) || deadlineAt.Year() > 9999 {
 		return CreateRunResult{}, fmt.Errorf("%w: configured Run Deadline is outside the supported database time range", domain.ErrInvalidCommand)
 	}

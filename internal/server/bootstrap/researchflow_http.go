@@ -9,6 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
+
+	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
@@ -134,6 +137,17 @@ func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Re
 }
 
 func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
+	// 创建入口、输入准备与后续 Run 共用一个绝对预算，避免准备阶段耗时被重置。
+	budget := h.composition.runDeadline
+	if budget <= 0 {
+		budget = serverconfig.DefaultResearchflowRunDeadline
+	}
+	deadline := time.Now().Add(budget)
+	_ = http.NewResponseController(w).SetWriteDeadline(deadline)
+	ctx, cancel := context.WithDeadline(r.Context(), deadline)
+	defer cancel()
+	r = r.WithContext(ctx)
+
 	var request publicdto.CreateRunRequest
 	if err := decodeOwnerJSON(r, &request); err != nil {
 		writePublicError(w, r, http.StatusBadRequest, publicError{

@@ -91,7 +91,6 @@ func buildQuantSMA20WorkflowTemplate(
 				MaxAttempts:          1,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-				AttemptTimeoutMS:     120000,
 			},
 			Propagation: propagation,
 		}},

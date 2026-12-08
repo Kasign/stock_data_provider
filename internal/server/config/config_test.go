@@ -186,3 +186,36 @@ func TestLoadResearchflowCapacityRejectsPartialOrInvalidValues(t *testing.T) {
 		})
 	}
 }
+
+
+func TestLoadResearchflowRunDeadlineDefaultsToTwoHours(t *testing.T) {
+	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == "RESEARCHFLOW_MAX_QUEUED_RUNS" {
+			return "20", true
+		}
+		if key == "RESEARCHFLOW_MAX_WORKERS" {
+			return "2", true
+		}
+		return "", false
+	})
+	got, err := LoadResearchflowRunDeadline(env, true)
+	if err != nil {
+		t.Fatalf("LoadResearchflowRunDeadline() error = %v", err)
+	}
+	if got != 120*time.Minute {
+		t.Fatalf("Run deadline = %s, want 120m", got)
+	}
+}
+
+func TestLoadResearchflowRunDeadlineAcceptsExplicitOverride(t *testing.T) {
+	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == "RESEARCHFLOW_RUN_DEADLINE" {
+			return "90m", true
+		}
+		return "", false
+	})
+	got, err := LoadResearchflowRunDeadline(env, true)
+	if err != nil || got != 90*time.Minute {
+		t.Fatalf("LoadResearchflowRunDeadline() = %s, %v; want 90m", got, err)
+	}
+}

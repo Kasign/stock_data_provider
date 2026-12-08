@@ -35,7 +35,8 @@ type RetryPolicy struct {
 	MaxAttempts          int           `json:"max_attempts"`
 	RetryableReasonCodes []string      `json:"retryable_reason_codes"`
 	Backoff              BackoffPolicy `json:"backoff_policy"`
-	AttemptTimeoutMS     int64         `json:"attempt_timeout_ms"`
+	// AttemptTimeoutMS 仅为旧源码调用方保留，不参与模板契约、指纹或执行。
+	AttemptTimeoutMS int64 `json:"-"`
 }
 type ApplicabilityRule struct {
 	RuleVersion string `json:"rule_version"`
@@ -223,10 +224,10 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 }
 
 func validateRetry(p RetryPolicy) error {
-	if p.MaxAttempts < 1 || p.AttemptTimeoutMS <= 0 || p.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+	if p.MaxAttempts < 1 || p.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		p.Backoff.BaseDelayMS <= 0 || p.Backoff.MaxDelayMS < p.Backoff.BaseDelayMS ||
-		p.Backoff.MaxDelayMS > maxRetryDelayMS || p.AttemptTimeoutMS > maxRetryDelayMS {
-		return errors.New("retry policy must declare bounded attempts, positive timeout and exponential_full_jitter_v1 backoff")
+		p.Backoff.MaxDelayMS > maxRetryDelayMS {
+		return errors.New("retry policy must declare bounded attempts and exponential_full_jitter_v1 backoff")
 	}
 	seen := map[string]struct{}{}
 	for _, code := range p.RetryableReasonCodes {

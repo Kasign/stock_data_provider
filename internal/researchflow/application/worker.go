@@ -210,7 +210,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	if snapshot.Run.Ref != runRef || snapshot.Stage.Ref != stageRef ||
 		snapshot.Stage.RunRef != runRef || snapshot.Stage.Status != domain.StageRunning ||
 		snapshot.Stage.AttemptNo != attempt.Number || snapshot.Run.Status != domain.RunRunning ||
-		snapshot.Run.DeadlineAt.IsZero() || snapshot.RetryPolicy.AttemptTimeoutMS <= 0 ||
+		snapshot.Run.DeadlineAt.IsZero() ||
 		snapshot.OutputRegistryVersion != policySnapshot.OutputRegistryVersion ||
 		snapshot.AuthenticatedCallerRef != policySnapshot.AuthenticatedCallerRef ||
 		strings.TrimSpace(snapshot.AuthenticatedCallerRef) == "" ||
@@ -232,25 +232,10 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 
 	runCtx, cancelRun := context.WithTimeout(ctx, runRemaining)
 	defer cancelRun()
-	if attempt.StartedAt.IsZero() {
-		return WorkerExecution{Attempt: attempt}, errors.New("Researchflow Attempt start time is missing")
-	}
-	attemptTimeout := time.Duration(snapshot.RetryPolicy.AttemptTimeoutMS) * time.Millisecond
-	if attemptTimeout <= 0 || int64(attemptTimeout/time.Millisecond) != snapshot.RetryPolicy.AttemptTimeoutMS {
-		return WorkerExecution{Attempt: attempt}, errors.New("Researchflow Attempt timeout is outside supported duration")
-	}
-	attemptDeadline := attempt.StartedAt.Add(attemptTimeout)
-	if attemptDeadline.After(snapshot.Run.DeadlineAt) {
-		attemptDeadline = snapshot.Run.DeadlineAt
-	}
-	attemptRemaining := attemptDeadline.Sub(databaseNow.UTC())
-	if attemptRemaining <= 0 {
-		return WorkerExecution{Attempt: attempt}, ErrWorkerDeadline
-	}
 	baseExecCtx, cancelExecutionCause := context.WithCancelCause(runCtx)
 	defer cancelExecutionCause(nil)
-	execCtx, cancelAttemptDeadline := context.WithTimeout(baseExecCtx, attemptRemaining)
-	defer cancelAttemptDeadline()
+	// Stage/Attempt 不设独立业务超时；所有执行统一受 Run 的绝对 Deadline 约束。
+	execCtx := baseExecCtx
 	unregisterCancellation := w.cancellations.register(runRef, attempt.Ref, cancelExecutionCause)
 	defer unregisterCancellation()
 	stopHeartbeat := make(chan struct{})
@@ -279,7 +264,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			InputSnapshotRefs:      append([]string(nil), snapshot.InputSnapshotRefs...),
 			SystemAsOf:             snapshot.Run.SystemAsOf,
 			DeadlineAt:             snapshot.Run.DeadlineAt,
-			AttemptDeadlineAt:      attemptDeadline,
+			AttemptDeadlineAt:      snapshot.Run.DeadlineAt,
 			CorrelationID:          snapshot.Run.CorrelationID,
 			ResourcePolicy:         cloneResourcePolicySnapshot(snapshot.ResourcePolicy),
 		}
@@ -320,14 +305,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 		return WorkerExecution{Attempt: attempt}, nil
 	}
-	attemptTimedOut := errors.Is(execCtx.Err(), context.DeadlineExceeded) && runCtx.Err() == nil
-	if attemptTimedOut {
-		result = StageExecutionResult{
-			AttemptStatus: domain.AttemptTimedOut,
-			StageStatus:   domain.StageRetryWait,
-			ReasonCodes:   []string{"attempt_timeout"},
-		}
-	} else if executeErr != nil {
+	if executeErr != nil {
 		if execCtx.Err() != nil {
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("Researchflow Stage execution context ended: %w", execCtx.Err())
 		}

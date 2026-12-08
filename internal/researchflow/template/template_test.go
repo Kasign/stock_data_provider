@@ -76,11 +76,11 @@ func TestValidateRejectsRetryDelayExceedingTimeDurationRange(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsAttemptTimeoutExceedingTimeDurationRange(t *testing.T) {
+func TestValidateIgnoresLegacyAttemptTimeout(t *testing.T) {
 	tmpl := testTemplate()
 	tmpl.Stages[0].Retry.AttemptTimeoutMS = maxRetryDelayMS + 1
-	if err := Validate(tmpl, nil); err == nil {
-		t.Fatal("attempt timeout exceeding time.Duration range was accepted")
+	if err := Validate(tmpl, nil); err != nil {
+		t.Fatalf("legacy AttemptTimeoutMS must not affect template validation: %v", err)
 	}
 }
 

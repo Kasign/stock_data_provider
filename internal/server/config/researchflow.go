@@ -43,8 +43,10 @@ func LoadResearchflowCapacity(env platformconfig.Env) (ResearchflowCapacity, err
 	}, nil
 }
 
-// LoadResearchflowRunDeadline reads the Server-owned absolute Run budget.
-// It has no default: enabling Researchflow requires an explicit positive duration.
+// DefaultResearchflowRunDeadline 是单个 Run 的统一总预算，覆盖输入准备、排队、重试和全部 Stage。
+const DefaultResearchflowRunDeadline = 120 * time.Minute
+
+// LoadResearchflowRunDeadline 读取 Run 总预算；未配置时使用 120 分钟默认值。
 func LoadResearchflowRunDeadline(env platformconfig.Env, runtimeConfigured bool) (time.Duration, error) {
 	raw := strings.TrimSpace(env.String("RESEARCHFLOW_RUN_DEADLINE", ""))
 	if !runtimeConfigured {
@@ -54,11 +56,11 @@ func LoadResearchflowRunDeadline(env platformconfig.Env, runtimeConfigured bool)
 		return 0, nil
 	}
 	if raw == "" {
-		return 0, fmt.Errorf("RESEARCHFLOW_RUN_DEADLINE must be explicitly configured when Researchflow is enabled")
+		return DefaultResearchflowRunDeadline, nil
 	}
 	deadline, err := time.ParseDuration(raw)
 	if err != nil || deadline <= 0 {
-		return 0, fmt.Errorf("RESEARCHFLOW_RUN_DEADLINE must be a positive Go duration such as 30m or 2h")
+		return 0, fmt.Errorf("RESEARCHFLOW_RUN_DEADLINE must be a positive Go duration such as 120m or 2h")
 	}
 	return deadline, nil
 }

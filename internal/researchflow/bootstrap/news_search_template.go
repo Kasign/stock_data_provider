@@ -105,7 +105,6 @@ func buildNewsSearchWorkflowTemplate(
 				MaxAttempts:          2,
 				RetryableReasonCodes: []string{"news_provider_retryable_failure"},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-				AttemptTimeoutMS:     30000,
 			},
 			Propagation: propagation,
 		}},

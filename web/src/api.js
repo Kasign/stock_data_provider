@@ -527,7 +527,7 @@ export function createResearchflowRun(settings, command, signalOrOptions, option
     return Promise.reject(new Error("Researchflow 创建请求必须是对象。"));
   }
   const requestOptions = researchflowRequestOptions(signalOrOptions, options);
-  const timeoutMs = requestOptions.timeoutMs ?? 30000;
+  const timeoutMs = requestOptions.timeoutMs ?? 120 * 60 * 1000;
   return request("/api/v1/researchflow/runs", {
     method: "POST", body: command, signal: requestOptions.signal, timeoutMs, csrf: true
   }).catch((error) => {

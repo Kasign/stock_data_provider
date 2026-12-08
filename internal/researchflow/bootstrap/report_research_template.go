@@ -19,9 +19,6 @@ const (
 	reportResearchWorkflowTemplateVersion       = "1.0.0"
 	reportResearchCombinedOutputRegistryVersion = "2.0.0"
 	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@1.0.0"
-	// News collection is minutes-scale. Its attempt timeout is deliberately much
-	// larger than the Quant stages so a slow source cannot starve the Run.
-	reportResearchNewsFeedAttemptTimeoutMS = 900000
 )
 
 // buildReportResearchWorkflowTemplate builds the only report-bearing workflow:
@@ -68,7 +65,6 @@ func buildReportResearchWorkflowTemplate(
 					MaxAttempts:          3,
 					RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
 					Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},
-					AttemptTimeoutMS:     reportResearchNewsFeedAttemptTimeoutMS,
 				},
 				Propagation: template.PropagationPolicy{
 					OnDegraded: domain.PropagatePartial,

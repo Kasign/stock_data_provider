@@ -100,15 +100,13 @@ func quantResearchPartialPropagation() template.PropagationPolicy {
 }
 
 // quantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
-// MaxAttempts=1 与空 retry codes 与单 Stage 模板相同；每个 Stage 的超时
-// 沿用对应单 Stage 模板的冻结值。
-func quantResearchRetry(ref string, attemptTimeoutMS int64) template.RetryPolicy {
+// MaxAttempts=1 与空 retry codes 与单 Stage 模板相同；执行时只受 Run Deadline 约束。
+func quantResearchRetry(ref string) template.RetryPolicy {
 	return template.RetryPolicy{
 		Ref:                  ref,
 		MaxAttempts:          1,
 		RetryableReasonCodes: []string{},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
-		AttemptTimeoutMS:     attemptTimeoutMS,
 	}
 }
 
@@ -153,7 +151,7 @@ func buildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
 				Propagation: propagation,
 			},
 			{
@@ -163,7 +161,7 @@ func buildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantFactorRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
 				Propagation: propagation,
 			},
 			{
@@ -173,7 +171,7 @@ func buildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantTrendRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
 				Propagation: propagation,
 			},
 			{
@@ -183,7 +181,7 @@ func buildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantRiskRetryPolicyRef, 60000),
+				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
 				Propagation: propagation,
 			},
 		},

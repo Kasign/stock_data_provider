@@ -396,7 +396,7 @@ func TestCreateRunGeneratesCurrentPITAndAbsoluteDeadlineFromDatabaseClock(t *tes
 	if !got.Run.SystemAsOf.Equal(now) {
 		t.Fatalf("system_as_of = %s, want %s", got.Run.SystemAsOf, now)
 	}
-	wantDeadline := now.Add(30 * time.Minute)
+	wantDeadline := now.Add(120 * time.Minute)
 	if !got.Run.DeadlineAt.Equal(wantDeadline) {
 		t.Fatalf("deadline_at = %s, want %s", got.Run.DeadlineAt, wantDeadline)
 	}

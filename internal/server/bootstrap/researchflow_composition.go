@@ -42,6 +42,7 @@ type researchflowCancelRunUseCase interface {
 
 type researchflowOwnerComposition struct {
 	execution        *researchflowComposition
+	runDeadline      time.Duration
 	newsStage        *newsmodulebootstrap.ResearchflowCapabilities
 	createRun        researchflowCreateRunUseCase
 	prepareRunInputs researchflowRunInputPreparer
@@ -88,7 +89,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		prepareRunInputs = execution.quantCapabilities
 	}
 	return &researchflowOwnerComposition{
-		execution: execution, newsStage: execution.newsCapabilities,
+		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
 		getRun: services.GetRun, cancelRun: services.CancelRun,
 		getRunResult: services.GetRunResult,

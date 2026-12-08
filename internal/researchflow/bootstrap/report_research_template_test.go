@@ -88,8 +88,8 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		if stage.Code != newsstagecontract.CollectFeedsStageCode {
 			continue
 		}
-		if stage.Retry.AttemptTimeoutMS != reportResearchNewsFeedAttemptTimeoutMS {
-			t.Fatalf("News Feed timeout = %d, want %d", stage.Retry.AttemptTimeoutMS, reportResearchNewsFeedAttemptTimeoutMS)
+		if stage.Retry.AttemptTimeoutMS != 0 {
+			t.Fatalf("News Feed must not declare a per-Stage timeout: %d", stage.Retry.AttemptTimeoutMS)
 		}
 		if stage.Retry.MaxAttempts != 3 || len(stage.Retry.RetryableReasonCodes) != 1 {
 			t.Fatalf("News Feed retry contract changed: %+v", stage.Retry)
