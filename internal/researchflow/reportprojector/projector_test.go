@@ -410,6 +410,32 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 	}
 }
 
+func TestAuthoritativeQuantResultsExcludesNonSuccessfulStages(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := []resultvalidation.QuantResultEnvelope{
+		{ResultType: "indicator", Payload: json.RawMessage("{")},
+		{ResultType: "factor", Payload: json.RawMessage("{}")},
+		{ResultType: "trend", Payload: json.RawMessage("{}")},
+		{ResultType: "risk", Payload: json.RawMessage("{}")},
+	}
+	filtered, err := projector.authoritativeQuantResults(results, map[string]string{
+		"quant.sma20": "failed", "quant.factor": "blocked",
+		"quant.trend": "succeeded", "quant.risk": "degraded",
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered) != 2 || filtered[0].ResultType != "trend" || filtered[1].ResultType != "risk" {
+		t.Fatalf("non-successful Stage results leaked into report consumers: %+v", filtered)
+	}
+	if _, err := projector.authoritativeQuantResults(results[:1], map[string]string{"quant.sma20": "succeeded"}, nil); err != nil {
+		t.Fatalf("successful Stage result should remain available for strict Envelope validation: %v", err)
+	}
+}
+
 func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	deps := validDeps()
 	rules := resultvalidation.NewRegistry()
