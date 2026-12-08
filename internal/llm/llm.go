@@ -75,7 +75,6 @@ type ProviderConfig struct {
 	BaseURL          string   `json:"base_url"`
 	DefaultModel     string   `json:"default_model"`
 	APIKeySecretRef  string   `json:"api_key_secret_ref"`
-	RequestTimeoutMS int64    `json:"request_timeout_ms"`
 	AllowedModels    []string `json:"allowed_models"`
 	MaxRequestBytes  int64    `json:"max_request_bytes"`
 	MaxResponseBytes int64    `json:"max_response_bytes"`
@@ -96,9 +95,6 @@ func (c ProviderConfig) Validate() error {
 	}
 	if strings.TrimSpace(c.DefaultModel) == "" || strings.TrimSpace(c.APIKeySecretRef) == "" {
 		return errors.New("default_model and api_key_secret_ref are required")
-	}
-	if c.RequestTimeoutMS <= 0 {
-		return errors.New("request_timeout_ms must be positive")
 	}
 	if len(c.AllowedModels) == 0 {
 		return errors.New("allowed_models must not be empty")
