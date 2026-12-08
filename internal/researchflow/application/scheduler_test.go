@@ -381,14 +381,22 @@ func TestSchedulerStopsAfterBoundedCASConflicts(t *testing.T) {
 }
 
 type schedulerConcurrentPoolDispatcher struct {
-	started chan string
-	release chan struct{}
+	started      chan string
+	release      chan struct{}
+	finished     chan string
+	failStageRef string
 }
 
 func (d *schedulerConcurrentPoolDispatcher) Execute(ctx context.Context, runRef, stageRef, attemptRef string) (WorkerExecution, error) {
 	d.started <- stageRef
 	select {
 	case <-d.release:
+		if stageRef == d.failStageRef {
+			return WorkerExecution{}, errors.New("simulated independent Stage dispatch failure")
+		}
+		if d.finished != nil {
+			d.finished <- stageRef
+		}
 		return WorkerExecution{Attempt: domain.Attempt{Ref: attemptRef, StageRef: stageRef}}, nil
 	case <-ctx.Done():
 		return WorkerExecution{}, ctx.Err()
@@ -464,6 +472,66 @@ func TestSchedulerDispatchesIndependentStagesConcurrentlyThroughWorkerPool(t *te
 // currently wires nil, so a template that declares dependencies would fail at
 // scheduling time with downstream Stages never dispatched. quant.research v1
 // therefore declares no dependencies at all.
+func TestSchedulerDispatchFailureDoesNotCancelIndependentStage(t *testing.T) {
+	run, now := schedulerFixture()
+	run.Status = domain.RunCreated
+	stages := []domain.Stage{
+		{Ref: "stage-a", RunRef: run.Ref, Code: "quant.factor", Status: domain.StagePending, Version: 1},
+		{Ref: "stage-b", RunRef: run.Ref, Code: "quant.trend", Status: domain.StagePending, Version: 1},
+	}
+	reader := &schedulerRunReaderFake{results: []DomainRunAggregate{{Run: run, Stages: stages}}}
+	store := &schedulerReplanStoreFake{}
+	ids := &schedulerIDGeneratorFake{refs: []string{"attempt-a", "attempt-b"}}
+	executor := &schedulerConcurrentPoolDispatcher{
+		started: make(chan string, 2), release: make(chan struct{}, 2),
+		finished: make(chan string, 2), failStageRef: "stage-a",
+	}
+	pool, err := NewWorkerPool(executor, WorkerPoolConfig{Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := pool.Shutdown(context.Background()); err != nil {
+			t.Errorf("shutdown Worker Pool: %v", err)
+		}
+	}()
+	scheduler, err := NewScheduler(reader, store, schedulerClockFake{now: now}, ids, nil, pool,
+		SchedulerConfig{MaxParallel: 2, MaxReplans: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, scheduleErr := scheduler.ScheduleRun(context.Background(), run.Ref)
+		done <- scheduleErr
+	}()
+	started := map[string]bool{}
+	for len(started) < 2 {
+		select {
+		case ref := <-executor.started:
+			started[ref] = true
+		case <-time.After(time.Second):
+			t.Fatalf("independent Stages were not both dispatched: %v", started)
+		}
+	}
+	executor.release <- struct{}{}
+	executor.release <- struct{}{}
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "simulated independent Stage dispatch failure") {
+		t.Fatalf("Scheduler must report the failed dispatch after waiting for all independent Stages, got %v", err)
+	}
+	select {
+	case ref := <-executor.finished:
+		if ref != "stage-b" {
+			t.Fatalf("unexpected successful independent Stage: %s", ref)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("failure of stage-a cancelled or prevented independent stage-b from completing")
+	}
+}
+
 func TestBuildSchedulePlanRequiresValidatorWhenDependencySucceeds(t *testing.T) {
 	run, now := schedulerFixture()
 	output := "stageoutput:upstream"
