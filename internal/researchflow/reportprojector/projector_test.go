@@ -145,7 +145,7 @@ func validDeps() Dependencies {
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
 		NewsStageCode: "news.collect_feeds",
-		TemplateRef:   "report.research", TemplateVersion: "3.0.0",
+		TemplateRef:   "report.research", TemplateVersion: "4.0.0",
 		CallerRef: "service:researchflow",
 		Purpose:   "research_analysis",
 	}
@@ -155,7 +155,7 @@ func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
 		DeadlineAt:  time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
-		TemplateRef: "report.research", TemplateVersion: "3.0.0",
+		TemplateRef: "report.research", TemplateVersion: "4.0.0",
 		StageOutcomes: map[string]string{
 			"news.collect_feeds": "succeeded",
 			"quant.sma20":        "failed", "quant.factor": "failed",
@@ -290,7 +290,7 @@ func TestProjectRunResultRejectsOldReportTemplateVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := projectionRequest()
-	request.TemplateVersion = "2.0.0"
+	request.TemplateVersion = "3.0.0"
 	if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
 		t.Fatalf("old report template version must not be projected, got %v", err)
 	}
