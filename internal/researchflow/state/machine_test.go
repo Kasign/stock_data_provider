@@ -236,14 +236,20 @@ func TestAggregateNoImpactSkipDoesNotCountAsUsableAnalysis(t *testing.T) {
 func TestAggregateOptionalSkippedAndRequiredSkipped(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	policy := template.PropagationPolicy{OnSkipped: domain.PropagateNoImpact}
-	optional, err := AggregateRun(domain.Run{Status: domain.RunRunning}, []domain.Stage{{Code: "optional", Status: domain.StageSkipped}}, nil, map[string]template.PropagationPolicy{"optional": policy}, nil, false, now)
+	optional, err := AggregateRun(domain.Run{Status: domain.RunRunning}, []domain.Stage{
+		{Code: "optional", Status: domain.StageSkipped},
+		{Code: "analysis", Status: domain.StageSucceeded},
+	}, nil, map[string]template.PropagationPolicy{"optional": policy, "analysis": {}}, nil, false, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if optional.Status != domain.RunSucceeded {
-		t.Fatalf("optional no-impact skip should succeed, got %s", optional.Status)
+		t.Fatalf("optional no-impact skip must not degrade an otherwise successful Run, got %s", optional.Status)
 	}
-	required, err := AggregateRun(domain.Run{Status: domain.RunRunning}, []domain.Stage{{Code: "required", Required: true, Status: domain.StageSkipped}}, nil, map[string]template.PropagationPolicy{"required": policy}, nil, false, now)
+	required, err := AggregateRun(domain.Run{Status: domain.RunRunning}, []domain.Stage{
+		{Code: "required", Required: true, Status: domain.StageSkipped},
+		{Code: "analysis", Status: domain.StageSucceeded},
+	}, nil, map[string]template.PropagationPolicy{"required": policy, "analysis": {}}, nil, false, now)
 	if err != nil {
 		t.Fatal(err)
 	}
