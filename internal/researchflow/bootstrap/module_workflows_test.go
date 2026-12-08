@@ -380,7 +380,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
 			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 1 ||
-				len(stage.Retry.RetryableReasonCodes) != 0 {
+			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
 		}
 		if stage.Propagation.OnDegraded != domain.PropagateAccept ||

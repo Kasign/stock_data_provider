@@ -265,7 +265,7 @@ func resolveWorkerRetryPolicy(resolved template.ResolvedTemplate, stage domain.S
 		policy.RetryableReasonCodes = append([]string(nil), policy.RetryableReasonCodes...)
 		found = &policy
 	}
-	if found == nil || found.MaxAttempts <= 0 || found.AttemptTimeoutMS <= 0 {
+	if found == nil || found.MaxAttempts <= 0 {
 		return template.RetryPolicy{}, errors.New("Researchflow Stage retry policy is missing or invalid in resolved template")
 	}
 	return *found, nil

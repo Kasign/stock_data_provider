@@ -519,3 +519,36 @@ func TestCreateRunAdmitsSummaryTemplateWithoutProjection(t *testing.T) {
 		t.Fatalf("summary-only Run must not carry an output kind: %+v", repo.created)
 	}
 }
+
+
+func TestCreateRunPersistsOnlyRemainingRequestDeadlineBudget(t *testing.T) {
+	requestDeadline := time.Now().Add(10 * time.Minute)
+	databaseNow := time.Now().UTC()
+	repo := &repositoryStub{}
+	service, err := NewCreateRunService(
+		identityStub{caller: "caller_1"},
+		clockStub{databaseNow},
+		120*time.Minute,
+		&idsStub{},
+		&templatesStub{value: validTemplate()},
+		schemasStub{},
+		applicabilityStub{},
+		nil,
+		&resourcePoliciesStub{},
+		repo,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), requestDeadline)
+	defer cancel()
+	got, err := service.CreateRun(ctx, command(databaseNow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	remaining := time.Until(requestDeadline)
+	want := databaseNow.Add(remaining)
+	if delta := got.Run.DeadlineAt.Sub(want); delta < -time.Second || delta > time.Second {
+		t.Fatalf("persisted Run Deadline = %s, want remaining request budget %s (delta %s)", got.Run.DeadlineAt, want, delta)
+	}
+}

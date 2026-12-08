@@ -81,7 +81,7 @@ func buildReportResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
 				Propagation: quantResearchPropagation(),
 			},
 			{
@@ -91,7 +91,7 @@ func buildReportResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantFactorRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
 				Propagation: quantResearchPropagation(),
 			},
 			{
@@ -101,7 +101,7 @@ func buildReportResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantTrendRetryPolicyRef, 120000),
+				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
 				Propagation: quantResearchPropagation(),
 			},
 			{
@@ -111,7 +111,7 @@ func buildReportResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
 				},
-				Retry:       quantResearchRetry(quantRiskRetryPolicyRef, 60000),
+				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
 				Propagation: quantResearchPropagation(),
 			},
 		},

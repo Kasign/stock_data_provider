@@ -225,7 +225,7 @@ test("buildReportResearchCommand 在量化四阶段外补 news.collect_feeds 空
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.0.0");
+  assert.equal(command.template_version, "2.0.0");
   assert.equal(command.schema_version, "1.1.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, [
@@ -257,7 +257,7 @@ test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () 
     schema_version: "1.0.0",
     templates: [
       { template_ref: "quant.research", template_version: "3.0.0", output_kind: "summary_only" },
-      { template_ref: "report.research", template_version: "1.0.0", output_kind: "complete_report" }
+      { template_ref: "report.research", template_version: "2.0.0", output_kind: "complete_report" }
     ],
     complete_report_available: true
   });
