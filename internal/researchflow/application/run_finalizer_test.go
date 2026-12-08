@@ -111,7 +111,9 @@ func TestRunFinalizerPropagatesStorageError(t *testing.T) {
 }
 
 func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
-	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Run.ExcludedStages = []domain.ExcludedStage{{StageCode: "optional", RuleVersion: "v1", ReasonCode: "not_applicable"}}
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
 		SchemaVersion: "2.0.0",
@@ -136,6 +138,9 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	}
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
+	}
+	if len(projector.request.ExcludedStageCodes) != 1 || projector.request.ExcludedStageCodes[0] != "optional" {
+		t.Fatalf("projector did not receive excluded Stage evidence: %+v", projector.request.ExcludedStageCodes)
 	}
 }
 

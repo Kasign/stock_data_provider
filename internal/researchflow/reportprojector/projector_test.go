@@ -407,7 +407,7 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
 		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:"+strings.Repeat("a", 64),
+		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},

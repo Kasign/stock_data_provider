@@ -94,8 +94,8 @@ type Dependencies struct {
 	ModelID         string
 	MaxOutputTokens int
 
-	QuantPolicy resultvalidation.ValidationPolicy
-	QuantRules  *resultvalidation.Registry
+	QuantPolicy           resultvalidation.ValidationPolicy
+	QuantRules            *resultvalidation.Registry
 	// QuantStageResultTypes is the Quant-owned StageCode -> Envelope ResultType contract.
 	QuantStageResultTypes map[string]string
 	// CallerRef is the trusted service principal under which the Run executes.
