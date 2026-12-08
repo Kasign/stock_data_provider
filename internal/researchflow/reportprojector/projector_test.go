@@ -425,7 +425,7 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
 	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
 	validTrend := resultvalidation.QuantResultEnvelope{
-		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
