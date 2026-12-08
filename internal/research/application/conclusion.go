@@ -172,10 +172,21 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	}
 
 	reasons := append([]string{}, command.DegradeReasons...)
+	newsConclusionRefs := uniqueNonBlankSorted(command.NewsConclusionRefs)
 	usableCount := 0
+	seenStageCodes := make(map[string]struct{}, len(command.QuantSteps))
 	for _, step := range command.QuantSteps {
-		if strings.TrimSpace(step.StageCode) == "" {
-			return ReportConclusion{}, validationFault("invalid_report_conclusion_quant_step", "Quant step stage_code is required", nil)
+		if strings.TrimSpace(step.StageCode) == "" || strings.TrimSpace(step.StageCode) != step.StageCode {
+			return ReportConclusion{}, validationFault("invalid_report_conclusion_quant_step", "Quant step stage_code is required and must be trimmed", nil)
+		}
+		if _, exists := seenStageCodes[step.StageCode]; exists {
+			return ReportConclusion{}, validationFault("duplicate_report_conclusion_quant_step", "Quant step stage_code must be unique", nil)
+		}
+		seenStageCodes[step.StageCode] = struct{}{}
+		switch step.Status {
+		case "succeeded", "degraded", "failed", "blocked", "timed_out", "skipped", "cancelled", "excluded":
+		default:
+			return ReportConclusion{}, validationFault("invalid_report_conclusion_quant_step_status", "Quant step status must be terminal", nil)
 		}
 		if step.Usable && (step.Status == "succeeded" || step.Status == "degraded") {
 			usableCount++
@@ -186,7 +197,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 		reasons = append(reasons, fmt.Sprintf(quantStepNotSucceededFmt, step.StageCode))
 		reasons = append(reasons, step.ReasonCodes...)
 	}
-	if len(command.NewsConclusionRefs) == 0 {
+	if len(newsConclusionRefs) == 0 {
 		reasons = append(reasons, newsConclusionsMissingCode)
 	}
 	reasons = uniqueNonBlankSorted(reasons)
@@ -202,7 +213,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 
 	text := fmt.Sprintf(
 		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条新闻结论；风险结论为 %s；数据状态为 %s。",
-		len(command.QuantSteps), usableCount, len(command.NewsConclusionRefs), command.Risk.Status, dataStatus,
+		len(command.QuantSteps), usableCount, len(newsConclusionRefs), command.Risk.Status, dataStatus,
 	)
 	if dataStatus == "degraded" {
 		text += "降级原因：" + strings.Join(reasons, "、") + "。"
@@ -214,7 +225,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	}
 	return ReportConclusion{
 		Text: text, Actionability: actionability, DataStatus: dataStatus,
-		DegradeReasons: reasons, NewsConclusionRefs: uniqueNonBlankSorted(command.NewsConclusionRefs),
+		DegradeReasons: reasons, NewsConclusionRefs: newsConclusionRefs,
 		GeneratorVersion: ReportConclusionRuleSet,
 	}, nil
 }
