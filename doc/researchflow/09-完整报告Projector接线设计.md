@@ -2,7 +2,7 @@
 
 > **2026-12-08 执行语义更新（以当前代码为准，覆盖本文早期 fail-closed 模板描述）**
 >
-> - `report.research` 发布为 `3.0.0`；旧版本不原地修改，Output Registry 仍为 `2.0.0`。
+> - `report.research` 发布为 `3.0.0`；旧版本不原地修改，Projector 只接受 `report.research@3.0.0`，Output Registry 仍为 `2.0.0`。
 > - News、SMA、Factor、Trend 是相互独立的分析阶段。各自 degraded/skipped/failed/timed_out/blocked 均按 `partial` 传播；某个阶段失败不取消同批其他阶段，也不直接判定整个 Run 失败。
 > - Risk 是报告必需输入：跳过按 fail 处理；失败/超时/阻塞时，若其他阶段已有可用输出则 Run 为 partial，否则 Run 为 failed；Projector 不得生成完整报告。Risk Stage 必须有成功或降级终态，且必须读到唯一、可验证的 Quant Risk Envelope。
 > - Run 至少有一个 succeeded/degraded 阶段才可为 partial；所有阶段均未产出可用结果时 Run 为 failed。必需阶段被适用性规则排除时 Run 为 partial，并保留 excluded 记录。

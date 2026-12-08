@@ -104,6 +104,8 @@ func NewReportProjector(
 		MaxOutputTokens:       config.MaxOutputTokens,
 		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
+		TemplateRef:           reportResearchWorkflowTemplateRef,
+		TemplateVersion:       reportResearchWorkflowTemplateVersion,
 		CallerRef:             config.CallerRef,
 		Purpose:               config.Purpose,
 		PITMode:               config.PITMode,

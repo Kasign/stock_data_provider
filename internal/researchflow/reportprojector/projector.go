@@ -98,6 +98,8 @@ type Dependencies struct {
 	QuantRules            *resultvalidation.Registry
 	// QuantStageResultTypes is the Quant-owned StageCode -> Envelope ResultType contract.
 	QuantStageResultTypes map[string]string
+	TemplateRef           string
+	TemplateVersion       string
 	// CallerRef is the trusted service principal under which the Run executes.
 	CallerRef string
 	Purpose   string
@@ -119,6 +121,8 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.QuantResults == nil || deps.Evidence == nil || deps.Context == nil ||
 		deps.NewsConclusions == nil || deps.ReportConclusion == nil ||
 		deps.IDs == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
+		strings.TrimSpace(deps.TemplateRef) == "" || deps.TemplateRef != strings.TrimSpace(deps.TemplateRef) ||
+		strings.TrimSpace(deps.TemplateVersion) == "" || deps.TemplateVersion != strings.TrimSpace(deps.TemplateVersion) ||
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
 		return nil, ErrProjectorConfig
 	}
@@ -141,6 +145,7 @@ func (p *Projector) ProjectRunResult(
 	request application.RunResultProjectionRequest,
 ) (*application.RunResultProjection, error) {
 	if p == nil || ctx == nil ||
+		request.TemplateRef != p.deps.TemplateRef || request.TemplateVersion != p.deps.TemplateVersion ||
 		strings.TrimSpace(request.RunRef) == "" || request.SystemAsOf.IsZero() ||
 		request.SystemAsOf.Location() != time.UTC {
 		return nil, fmt.Errorf("%w: invalid projection request", ErrReportNotAvailable)

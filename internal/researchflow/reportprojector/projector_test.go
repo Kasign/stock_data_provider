@@ -144,6 +144,7 @@ func validDeps() Dependencies {
 			"quant.sma20": "indicator", "quant.factor": "factor",
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
+		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		CallerRef:  "service:researchflow",
 		Purpose:    "research_analysis",
 	}
@@ -224,6 +225,18 @@ func TestProjectRunResultFailsClosedWithoutAuthoritativeInputs(t *testing.T) {
 	_, err := projector.ProjectRunResult(context.Background(), projectionRequest())
 	if err == nil || errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "read evidence") {
 		t.Fatalf("evidence read failure must remain retryable, got %v", err)
+	}
+}
+
+func TestProjectRunResultRejectsOldReportTemplateVersion(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := projectionRequest()
+	request.TemplateVersion = "2.0.0"
+	if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
+		t.Fatalf("old report template version must not be projected, got %v", err)
 	}
 }
 
