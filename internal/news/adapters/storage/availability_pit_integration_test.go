@@ -99,6 +99,17 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		}
 	}
 
+	degradedRecord, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
+		NewsID: newsID, VersionID: versionID, SystemAsOf: now.UTC(),
+		AvailabilityMode: app.AvailabilityModeDegraded,
+	})
+	if err != nil {
+		t.Fatalf("degraded GetEvidenceVersionAt must return unknown-availability records: %v", err)
+	}
+	if degradedRecord.AvailableAt != nil {
+		t.Fatalf("degraded GetEvidenceVersionAt AvailableAt = %v, want nil", degradedRecord.AvailableAt)
+	}
+
 	assertListCount := func(asOf time.Time, want int) {
 		t.Helper()
 		records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{

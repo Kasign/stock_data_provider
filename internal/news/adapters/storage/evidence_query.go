@@ -12,9 +12,9 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// GetEvidenceVersionAt returns a version only when both it and its owning
-// Observation were known by system_as_of. Missing and future versions share
-// one result to avoid leaking whether a News ID exists.
+// GetEvidenceVersionAt returns a version visible at system_as_of. Strict
+// reads also require verified source availability; degraded reads may return
+// an explicitly unverified version when available_at is unknown.
 func (r *MySQLRepository) GetEvidenceVersionAt(
 	ctx context.Context,
 	request app.GetEvidenceRequest,
@@ -34,9 +34,11 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
 	}
-	// available_at is nullable in the DTO model, but this Query contract is strict PIT:
-	// records without a verified source-availability time are not query-visible.
-	query += " HAVING available_at IS NOT NULL"
+	// Strict PIT excludes records without verified source availability.
+	// Degraded mode keeps them visible so the Application can mark them unverified.
+	if !request.DegradesAvailability() {
+		query += " HAVING available_at IS NOT NULL"
+	}
 	if request.VersionID == "" {
 		query += " ORDER BY v.observed_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
 	}
