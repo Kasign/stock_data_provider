@@ -198,9 +198,9 @@ func TestAggregateFailsWhenNoStageProducesUsableOutput(t *testing.T) {
 		{Code: "quant.risk", Status: domain.StageTimedOut, Required: true},
 	}
 	policies := map[string]template.PropagationPolicy{
-		"news.feed": {OnFailed: domain.PropagatePartial},
+		"news.feed":   {OnFailed: domain.PropagatePartial},
 		"quant.sma20": {OnBlocked: domain.PropagatePartial},
-		"quant.risk": {OnTimedOut: domain.PropagatePartial},
+		"quant.risk":  {OnTimedOut: domain.PropagatePartial},
 	}
 	got, err := AggregateRun(run, stages, nil, policies, nil, false, now)
 	if err != nil {

@@ -145,8 +145,8 @@ func validDeps() Dependencies {
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
-		CallerRef:  "service:researchflow",
-		Purpose:    "research_analysis",
+		CallerRef: "service:researchflow",
+		Purpose:   "research_analysis",
 	}
 }
 
@@ -176,7 +176,7 @@ func TestNewProjectorRequiresAuthoritativePorts(t *testing.T) {
 				"quant.trend": "trend", "quant.risk": "trend",
 			}
 		},
-		"caller":            func(d *Dependencies) { d.CallerRef = "" },
+		"caller": func(d *Dependencies) { d.CallerRef = "" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			deps := validDeps()
@@ -425,7 +425,7 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
