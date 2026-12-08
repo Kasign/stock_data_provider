@@ -352,6 +352,24 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	}
 }
 
+func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil { t.Fatal(err) }
+	steps, err := projector.buildQuantSteps(context.Background(), nil, projectionRequest().SystemAsOf,
+		map[string]string{
+			"quant.sma20": "failed", "quant.factor": "blocked",
+			"quant.trend": "timed_out", "quant.risk": "failed",
+		}, nil)
+	if err != nil { t.Fatal(err) }
+	if len(steps) != 4 { t.Fatalf("missing independent Quant outcomes = %d, want 4: %+v", len(steps), steps) }
+	for _, step := range steps {
+		if step.Usable || step.Status == "succeeded" { t.Fatalf("missing Stage was presented as usable: %+v", step) }
+	}
+	_, err = projector.buildQuantSteps(context.Background(), nil, projectionRequest().SystemAsOf,
+		map[string]string{"quant.sma20":"succeeded", "quant.factor":"failed", "quant.trend":"failed", "quant.risk":"failed"}, nil)
+	if !errors.Is(err, ErrReportNotAvailable) { t.Fatalf("succeeded Stage without its Envelope must fail closed, got %v", err) }
+}
+
 func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.T) {
 	summary, err := buildRiskSummary([]resultvalidation.QuantResultEnvelope{{ResultType: "trend"}})
 	if err != nil {
