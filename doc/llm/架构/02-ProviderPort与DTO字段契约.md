@@ -274,6 +274,7 @@ Capability 记录唯一键为 `(provider_id, model_id, protocol, gateway_version
 - unsupported 必须有可复现的失败证据；unknown 表示未验证或运行环境发生变化。
 - 可选能力只有 status=supported 才可使用；unknown/unsupported 不发送对应字段或能力。
 - ProviderConfig 不再配置 request_timeout_ms；LLM 请求只使用调用方传入的绝对 Deadline，Researchflow 报告调用直接继承 Run.DeadlineAt。max_request_bytes、max_response_bytes 仍须正数并显式配置。
+- 独立 Gateway Probe 不属于 Researchflow Run，使用单独固定的 30 秒诊断预算；该预算不参与分析 Run，也不会覆盖 Run Deadline。
 - ModelRequest.max_output_tokens 必须大于 0，并不超过当前模型已验证的输出上限；instructions、input_text、Schema、Tool 数量及序列化后的总请求字节必须在发请求前校验。
 - JSON Schema Draft 2020-12 是本地校验基线。上游 strict 子集不支持的关键字必须明确拒绝，或按调用方显式选择的 local_validation_only 模式处理；不得静默删除关键字后继续发送。
 - 未知 SSE 事件保留 type、顺序和有界安全元数据；原始 Prompt、Response 和 SSE 默认不持久化。
