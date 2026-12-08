@@ -270,7 +270,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		SummarySchemaVersion: "summary-v1", OutboxRef: "expired-normal-outbox-" + suffix,
 		TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
-			StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
+			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
 			DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
 			RiskGateDecisions: map[string]string{}, Coverage: 1, QualityStatus: "valid",
