@@ -87,7 +87,7 @@ func buildReportResearchWorkflowTemplate(
 					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
-				Propagation: reportResearchPropagation(false),
+				Propagation: reportResearchPropagation(),
 			},
 			{
 				Code:         contract.FactorStageCode,
@@ -97,7 +97,7 @@ func buildReportResearchWorkflowTemplate(
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
-				Propagation: reportResearchPropagation(false),
+				Propagation: reportResearchPropagation(),
 			},
 			{
 				Code:         contract.TrendStageCode,
@@ -107,7 +107,7 @@ func buildReportResearchWorkflowTemplate(
 					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
-				Propagation: reportResearchPropagation(false),
+				Propagation: reportResearchPropagation(),
 			},
 			{
 				Code:         contract.RiskStageCode,
