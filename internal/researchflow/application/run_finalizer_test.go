@@ -297,6 +297,38 @@ func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, 
 	return f.kind, f.err
 }
 
+func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("unavailable complete report must not prevent summary finalization: %v", err)
+	}
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultRef != nil {
+		t.Fatalf("Run without its declared complete report must not remain succeeded: %+v", got.Run)
+	}
+	if got.Run.ResultSummary.QualityStatus != "degraded" || store.record.TerminalStatus != domain.RunPartial {
+		t.Fatalf("unavailable report was not reflected in the persisted Run summary: run=%+v record=%+v", got.Run, store.record)
+	}
+	found := false
+	for _, reason := range got.Run.ResultSummary.ReasonCodes {
+		if reason == "complete_report_unavailable" {
+			found = true
+		}
+	}
+	if !found || !reflect.DeepEqual(store.record.Summary.ReasonCodes, got.Run.ResultSummary.ReasonCodes) {
+		t.Fatalf("stable report-unavailable reason was not persisted: run=%v record=%v", got.Run.ResultSummary.ReasonCodes, store.record.Summary.ReasonCodes)
+	}
+}
+
 func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	snapshot.Stages = []domain.Stage{
