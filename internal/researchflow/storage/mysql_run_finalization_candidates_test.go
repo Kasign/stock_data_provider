@@ -92,7 +92,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 			Parameters: json.RawMessage("{}"),
 		}
 		if runRef == prefix+"zexpired" {
-			record.Run.DeadlineAt = now.Add(-time.Minute)
+			record.Run.DeadlineAt = now.Add(-time.Second)
 		}
 		if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
 			t.Fatalf("create candidate fixture %q: %v", runRef, err)
