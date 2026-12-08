@@ -305,7 +305,7 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		status = ?, version = version + 1, result_summary_ref = ?, result_ref = ?,
 		termination_reason = ?, finished_at = ?
 		WHERE run_ref = ? AND version = ? AND status = ?
-			AND (? <> '' OR deadline_at > UTC_TIMESTAMP(6))`,
+			AND (? <> '' OR deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z'))`,
 		string(input.TerminalStatus), input.ResultSummaryRef, nullableString(runResultRefValue),
 		nullableText(input.TerminationReason), finishedAt,
 		input.RunRef, input.ExpectedVersion, runStatus, input.TerminationReason)
