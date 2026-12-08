@@ -318,7 +318,7 @@ func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 		"quant.sma20":        {OnFailed: domain.PropagatePartial},
 		"quant.factor":       {OnFailed: domain.PropagatePartial},
 		"quant.trend":        {OnFailed: domain.PropagatePartial},
-		"quant.risk":         {OnFailed: domain.PropagatePartial, OnSkipped: domain.PropagateFail},
+		"quant.risk":         {OnFailed: domain.PropagatePartial, OnSkipped: domain.PropagatePartial},
 	}
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
