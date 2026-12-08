@@ -86,6 +86,31 @@ func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	}
 }
 
+func TestRunFinalizerDefersExpiredRunToDeadlineFinalizer(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	now := snapshot.Run.DeadlineAt
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("expired Run should be deferred to deadline finalization: %v", err)
+	}
+	if got.Finalized || got.Run.Status != domain.RunRunning {
+		t.Fatalf("normal finalizer must not terminalize an expired Run: %+v", got)
+	}
+	if store.record.RunRef != "" || projector.request.RunRef != "" {
+		t.Fatalf("expired Run must not be projected or persisted by normal finalization: record=%+v request=%+v", store.record, projector.request)
+	}
+}
+
 func TestRunFinalizerRejectsDeadlineAndIncompleteStages(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot()}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1"})
