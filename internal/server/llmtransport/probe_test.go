@@ -64,6 +64,9 @@ func TestBuildProbeRequestIsValidAgainstConfiguredProviderAndCapabilities(t *tes
 	if request.MaxOutputTokens > capabilities.MaxOutputTokensLimit {
 		t.Fatal("probe request exceeds verified capability limit")
 	}
+	if !request.DeadlineAt.Equal(request.SystemAsOf.Add(ProbeTimeout)) {
+		t.Fatalf("probe must use its dedicated diagnostic budget: deadline=%s", request.DeadlineAt)
+	}
 	if request.SystemAsOf.Location() != time.UTC || request.DeadlineAt.Location() != time.UTC {
 		t.Fatal("probe request times must be UTC")
 	}
