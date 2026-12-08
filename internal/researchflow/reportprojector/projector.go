@@ -98,6 +98,7 @@ type Dependencies struct {
 	QuantRules  *resultvalidation.Registry
 	// QuantStageResultTypes is the Quant-owned StageCode -> Envelope ResultType contract.
 	QuantStageResultTypes map[string]string
+	NewsStageCode         string
 	TemplateRef           string
 	TemplateVersion       string
 	// CallerRef is the trusted service principal under which the Run executes.
@@ -121,6 +122,7 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.QuantResults == nil || deps.Evidence == nil || deps.Context == nil ||
 		deps.NewsConclusions == nil || deps.ReportConclusion == nil ||
 		deps.IDs == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
+		strings.TrimSpace(deps.NewsStageCode) == "" || deps.NewsStageCode != strings.TrimSpace(deps.NewsStageCode) ||
 		strings.TrimSpace(deps.TemplateRef) == "" || deps.TemplateRef != strings.TrimSpace(deps.TemplateRef) ||
 		strings.TrimSpace(deps.TemplateVersion) == "" || deps.TemplateVersion != strings.TrimSpace(deps.TemplateVersion) ||
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
@@ -187,6 +189,13 @@ func (p *Projector) ProjectRunResult(
 	claims, newsConclusionRefs, newsDegradeReasons, err := p.buildNewsConclusions(ctx, request, evidence)
 	if err != nil {
 		return nil, err
+	}
+	newsStageReason, err := p.newsStageDegradeReason(request)
+	if err != nil {
+		return nil, err
+	}
+	if newsStageReason != "" {
+		newsDegradeReasons = append(newsDegradeReasons, newsStageReason)
 	}
 	quantSteps, err := p.buildQuantSteps(ctx, quantResults, request.SystemAsOf, request.StageOutcomes, request.ExcludedStageCodes)
 	if err != nil {
@@ -291,6 +300,27 @@ func (p *Projector) authoritativeQuantResults(
 		filtered = append(filtered, result)
 	}
 	return filtered, nil
+}
+
+func (p *Projector) newsStageDegradeReason(request application.RunResultProjectionRequest) (string, error) {
+	status, exists := request.StageOutcomes[p.deps.NewsStageCode]
+	for _, code := range request.ExcludedStageCodes {
+		if code == p.deps.NewsStageCode {
+			status, exists = "excluded", true
+			break
+		}
+	}
+	if !exists {
+		return "", fmt.Errorf("%w: missing terminal outcome for News Stage %s", ErrReportNotAvailable, p.deps.NewsStageCode)
+	}
+	switch status {
+	case "succeeded":
+		return "", nil
+	case "degraded", "failed", "blocked", "timed_out", "skipped", "cancelled", "excluded":
+		return "news_stage_" + status, nil
+	default:
+		return "", fmt.Errorf("%w: unknown terminal outcome %q for News Stage %s", ErrReportNotAvailable, status, p.deps.NewsStageCode)
+	}
 }
 
 func validQuantStageResultTypes(values map[string]string) bool {

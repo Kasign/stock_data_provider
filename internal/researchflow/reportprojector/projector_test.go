@@ -144,6 +144,7 @@ func validDeps() Dependencies {
 			"quant.sma20": "indicator", "quant.factor": "factor",
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
+		NewsStageCode: "news.collect_feeds",
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		CallerRef: "service:researchflow",
 		Purpose:   "research_analysis",
@@ -155,6 +156,7 @@ func projectionRequest() application.RunResultProjectionRequest {
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		StageOutcomes: map[string]string{
+			"news.collect_feeds": "succeeded",
 			"quant.sma20": "failed", "quant.factor": "failed",
 			"quant.trend": "succeeded", "quant.risk": "succeeded",
 		},
@@ -225,6 +227,35 @@ func TestProjectRunResultFailsClosedWithoutAuthoritativeInputs(t *testing.T) {
 	_, err := projector.ProjectRunResult(context.Background(), projectionRequest())
 	if err == nil || errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "read evidence") {
 		t.Fatalf("evidence read failure must remain retryable, got %v", err)
+	}
+}
+
+func TestNewsStageDegradeReasonPreservesRunOutcome(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct { status, want string }{
+		{status: "succeeded", want: ""},
+		{status: "degraded", want: "news_stage_degraded"},
+		{status: "failed", want: "news_stage_failed"},
+		{status: "blocked", want: "news_stage_blocked"},
+		{status: "timed_out", want: "news_stage_timed_out"},
+		{status: "skipped", want: "news_stage_skipped"},
+	}
+	for _, tc := range cases {
+		request := projectionRequest()
+		request.StageOutcomes["news.collect_feeds"] = tc.status
+		got, err := projector.newsStageDegradeReason(request)
+		if err != nil || got != tc.want {
+			t.Fatalf("status %q => reason %q, err %v; want %q", tc.status, got, err, tc.want)
+		}
+	}
+	request := projectionRequest()
+	delete(request.StageOutcomes, "news.collect_feeds")
+	request.ExcludedStageCodes = append(request.ExcludedStageCodes, "news.collect_feeds")
+	if got, err := projector.newsStageDegradeReason(request); err != nil || got != "news_stage_excluded" {
+		t.Fatalf("excluded News Stage => reason %q, err %v", got, err)
 	}
 }
 

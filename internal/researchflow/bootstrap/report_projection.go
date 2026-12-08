@@ -12,6 +12,7 @@ import (
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	application "example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/reportprojector"
+	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
@@ -104,6 +105,7 @@ func NewReportProjector(
 		MaxOutputTokens:       config.MaxOutputTokens,
 		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
+		NewsStageCode:         newsstagecontract.CollectFeedsStageCode,
 		TemplateRef:           reportResearchWorkflowTemplateRef,
 		TemplateVersion:       reportResearchWorkflowTemplateVersion,
 		CallerRef:             config.CallerRef,
