@@ -336,6 +336,26 @@ func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *t
 	}
 }
 
+func TestRunFinalizerPropagatesUnexpectedProjectorErrorWithoutPersisting(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projectorErr := errors.New("quant result storage unavailable")
+	projector := &runFinalizerProjectorFake{err: projectorErr}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); !errors.Is(err, projectorErr) {
+		t.Fatalf("unexpected projector infrastructure error must propagate, got %v", err)
+	}
+	if store.record.RunRef != "" {
+		t.Fatalf("unexpected projector error must not be converted into report-unavailable finalization: %+v", store.record)
+	}
+}
+
 func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	snapshot.Stages = []domain.Stage{
