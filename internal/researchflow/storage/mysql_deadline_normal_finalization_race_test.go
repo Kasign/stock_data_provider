@@ -192,7 +192,6 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 	}
 }
 
-
 // TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline protects the
 // storage-side linearization point when the deadline scanner has not yet written
 // termination_reason=deadline_exceeded.
