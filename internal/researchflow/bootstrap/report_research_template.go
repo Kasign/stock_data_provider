@@ -24,10 +24,15 @@ const (
 // reportResearchPropagation separates optional analysis failures from the mandatory Risk decision.
 func reportResearchPropagation(required bool) template.PropagationPolicy {
 	onSkipped := domain.PropagatePartial
-	if required { onSkipped = domain.PropagateFail }
+	if required {
+		onSkipped = domain.PropagateFail
+	}
 	return template.PropagationPolicy{
-		OnDegraded: domain.PropagatePartial, OnSkipped: onSkipped,
-		OnFailed: domain.PropagatePartial, OnTimedOut: domain.PropagatePartial, OnBlocked: domain.PropagatePartial,
+		OnDegraded: domain.PropagatePartial,
+		OnSkipped:  onSkipped,
+		OnFailed:   domain.PropagatePartial,
+		OnTimedOut: domain.PropagatePartial,
+		OnBlocked:  domain.PropagatePartial,
 	}
 }
 

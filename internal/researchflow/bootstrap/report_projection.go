@@ -105,8 +105,8 @@ func NewReportProjector(
 		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
 		CallerRef:             config.CallerRef,
-		Purpose:          config.Purpose,
-		PITMode:          config.PITMode,
+		Purpose:               config.Purpose,
+		PITMode:               config.PITMode,
 	})
 	if err != nil {
 		return nil, err

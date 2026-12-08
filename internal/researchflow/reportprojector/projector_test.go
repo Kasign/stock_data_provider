@@ -411,14 +411,16 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
-		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage(`{}),
+		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage(`{}`),
 	}
 	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,
 		map[string]string{
 			"quant.sma20": "failed", "quant.factor": "failed",
 			"quant.trend": "failed", "quant.risk": "failed",
 		}, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, step := range steps {
 		if step.StageCode == "indicator" {
 			if step.Status != "failed" || step.Usable {
