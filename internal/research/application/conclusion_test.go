@@ -235,8 +235,8 @@ func TestBuildReportConclusionNormalizesNewsRefsAndRejectsInvalidQuantSteps(t *t
 	base := BuildReportConclusionCommand{
 		RunRef: "run-1", SystemAsOf: now,
 		NewsConclusionRefs: []string{"clm-1", "clm-1", " "},
-		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
-		Risk: RiskSummary{Present: true, Status: "pass"},
+		QuantSteps:         []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		Risk:               RiskSummary{Present: true, Status: "pass"},
 	}
 	got, err := service.BuildReportConclusion(context.Background(), base)
 	if err != nil {
