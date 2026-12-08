@@ -638,7 +638,7 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantSMA20RetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 || value.Stages[0].Retry.AttemptTimeoutMS != 0 {
+		value.Stages[0].Retry.MaxAttempts != 1 {
 		t.Fatalf("Quant SMA20 frozen template drifted: %+v", value)
 	}
 }
@@ -781,7 +781,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		if stage.Propagation != propagation {
 			t.Errorf("quant.research Stage %s propagation = %+v, want %+v", stage.Code, stage.Propagation, propagation)
 		}
-		if stage.Retry.MaxAttempts != 1 || stage.Retry.AttemptTimeoutMS != 0 {
+		if stage.Retry.MaxAttempts != 1 {
 			t.Errorf("quant.research Stage %s retry policy is not bounded: %+v", stage.Code, stage.Retry)
 		}
 	}

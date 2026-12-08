@@ -35,8 +35,6 @@ type RetryPolicy struct {
 	MaxAttempts          int           `json:"max_attempts"`
 	RetryableReasonCodes []string      `json:"retryable_reason_codes"`
 	Backoff              BackoffPolicy `json:"backoff_policy"`
-	// AttemptTimeoutMS 仅为旧源码调用方保留，不参与模板契约、指纹或执行。
-	AttemptTimeoutMS int64 `json:"-"`
 }
 type ApplicabilityRule struct {
 	RuleVersion string `json:"rule_version"`

@@ -968,7 +968,7 @@ test("marks a timed-out Researchflow creation as an unknown outcome without retr
       schema_version: "1.1.0",
       idempotency_key: "idem-researchflow-timeout",
       template_ref: "quant.research",
-      template_version: "1.0.0",
+      template_version: "3.0.0",
       input_snapshot_refs: [],
       parameters: {}
     };

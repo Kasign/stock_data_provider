@@ -50,7 +50,6 @@ func toPortRequest(request StageExecutionRequest) stageport.StageExecutionReques
 		InputSnapshotRefs:      append([]string(nil), request.InputSnapshotRefs...),
 		SystemAsOf:             request.SystemAsOf,
 		DeadlineAt:             request.DeadlineAt,
-		AttemptDeadlineAt:      request.AttemptDeadlineAt,
 		CorrelationID:          request.CorrelationID,
 		ResourcePolicy: stageport.ResourcePolicySnapshot{
 			PolicyRef:                 request.ResourcePolicy.PolicyRef,

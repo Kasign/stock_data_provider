@@ -235,7 +235,6 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		Backoff: researchflowtemplate.BackoffPolicy{
 			Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000,
 		},
-		AttemptTimeoutMS: 30000,
 	}
 	propagation := researchflowtemplate.PropagationPolicy{
 		OnDegraded: researchflowdomain.PropagateAccept,

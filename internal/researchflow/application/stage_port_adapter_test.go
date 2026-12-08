@@ -42,7 +42,6 @@ func TestStagePortAdapterPreservesRequestFields(t *testing.T) {
 		InputSnapshotRefs:      []string{"snap-1", "snap-2"},
 		SystemAsOf:             now,
 		DeadlineAt:             now.Add(time.Minute),
-		AttemptDeadlineAt:      now.Add(30 * time.Second),
 		CorrelationID:          "corr-1",
 		ResourcePolicy: resourcepolicy.Snapshot{
 			PolicyRef:            "news.search.configured-providers@1.0.0",

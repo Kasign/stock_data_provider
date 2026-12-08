@@ -135,7 +135,6 @@ func newWorkerFixture() (*workerStoreFake, StageExecutionResult) {
 				Ref: "retry-v1", MaxAttempts: 3,
 				RetryableReasonCodes: []string{"provider_unavailable"},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-				AttemptTimeoutMS:     60000,
 			},
 		},
 	}
@@ -464,7 +463,6 @@ func TestWorkerAppliesRetryPolicyInsteadOfProviderRetryAt(t *testing.T) {
 		Ref: "retry-v1", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-		AttemptTimeoutMS:     60000,
 	}
 	store.snapshot.Stage.AttemptNo = 1
 	store.attempt.Number = 1
@@ -488,7 +486,6 @@ func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 		Ref: "retry-v1", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-		AttemptTimeoutMS:     60000,
 	}
 	result := StageExecutionResult{
 		AttemptStatus: domain.AttemptFailed,
@@ -504,9 +501,8 @@ func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 	}
 }
 
-func TestWorkerIgnoresLegacyAttemptTimeoutAndUsesRunDeadline(t *testing.T) {
+func TestWorkerExecutionUsesOnlyRunDeadline(t *testing.T) {
 	store, result := newWorkerFixture()
-	store.snapshot.RetryPolicy.AttemptTimeoutMS = 1
 	var captured StageExecutionRequest
 	worker := newWorkerWithExecutor(t, store, delayedWorkerExecutor{delay: 20 * time.Millisecond, result: result, captured: &captured})
 	got, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new")
@@ -516,8 +512,8 @@ func TestWorkerIgnoresLegacyAttemptTimeoutAndUsesRunDeadline(t *testing.T) {
 	if !got.Committed || store.commit.AttemptStatus != domain.AttemptSucceeded {
 		t.Fatalf("legacy Attempt timeout must not interrupt execution: %+v", store.commit)
 	}
-	if !captured.AttemptDeadlineAt.Equal(store.snapshot.Run.DeadlineAt) {
-		t.Fatalf("AttemptDeadlineAt = %s, want Run DeadlineAt %s", captured.AttemptDeadlineAt, store.snapshot.Run.DeadlineAt)
+	if !captured.DeadlineAt.Equal(store.snapshot.Run.DeadlineAt) {
+		t.Fatalf("DeadlineAt = %s, want Run DeadlineAt %s", captured.DeadlineAt, store.snapshot.Run.DeadlineAt)
 	}
 }
 

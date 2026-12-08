@@ -264,7 +264,6 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			InputSnapshotRefs:      append([]string(nil), snapshot.InputSnapshotRefs...),
 			SystemAsOf:             snapshot.Run.SystemAsOf,
 			DeadlineAt:             snapshot.Run.DeadlineAt,
-			AttemptDeadlineAt:      snapshot.Run.DeadlineAt,
 			CorrelationID:          snapshot.Run.CorrelationID,
 			ResourcePolicy:         cloneResourcePolicySnapshot(snapshot.ResourcePolicy),
 		}

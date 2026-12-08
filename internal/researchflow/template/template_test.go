@@ -34,7 +34,7 @@ func testPolicy() PropagationPolicy {
 	return PropagationPolicy{OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
 }
 func testRetry() RetryPolicy {
-	return RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000}, AttemptTimeoutMS: 5000}
+	return RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000}}
 }
 func testTemplate() WorkflowTemplate {
 	return WorkflowTemplate{Ref: "stock_research", Version: "1", ParameterSchemaRef: "stock-research-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
@@ -76,11 +76,13 @@ func TestValidateRejectsRetryDelayExceedingTimeDurationRange(t *testing.T) {
 	}
 }
 
-func TestValidateIgnoresLegacyAttemptTimeout(t *testing.T) {
-	tmpl := testTemplate()
-	tmpl.Stages[0].Retry.AttemptTimeoutMS = maxRetryDelayMS + 1
-	if err := Validate(tmpl, nil); err != nil {
-		t.Fatalf("legacy AttemptTimeoutMS must not affect template validation: %v", err)
+func TestRetryPolicyDoesNotExposePerStageTimeout(t *testing.T) {
+	encoded, err := json.Marshal(testRetry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "attempt_timeout_ms") {
+		t.Fatalf("RetryPolicy must not expose a per-Stage timeout: %s", encoded)
 	}
 }
 
