@@ -15,7 +15,7 @@ func testProviderConfig() ProviderConfig {
 	return ProviderConfig{
 		ProviderID: "local-gateway", Protocol: ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example.com:8443/v1", DefaultModel: "qwen-local",
-		APIKeySecretRef: "secret://llm/gateway", RequestTimeoutMS: 30000, AllowedModels: []string{"qwen-local"},
+		APIKeySecretRef: "secret://llm/gateway", AllowedModels: []string{"qwen-local"},
 		MaxRequestBytes: 1 << 20, MaxResponseBytes: 2 << 20,
 	}
 }
