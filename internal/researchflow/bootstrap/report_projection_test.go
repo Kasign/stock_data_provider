@@ -73,7 +73,10 @@ func TestNewReportProjectorAssemblesWithoutModel(t *testing.T) {
 		ReportProjectionConfig{
 			CallerRef: "service:researchflow", Purpose: "research_analysis",
 			PITMode: "degraded", IDs: researchflowTestIDs{},
-			QuantStageResultTypes: map[string]string{"quant.sma20":"indicator","quant.factor":"factor","quant.trend":"trend","quant.risk":"risk"},
+			QuantStageResultTypes: map[string]string{
+				"quant.sma20": "indicator", "quant.factor": "factor",
+				"quant.trend": "trend", "quant.risk": "risk",
+			},
 		},
 	)
 	if err != nil {

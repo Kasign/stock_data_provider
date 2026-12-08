@@ -63,7 +63,7 @@ type ReportProjectionConfig struct {
 	Model           llm.Provider
 	ModelID         string
 	MaxOutputTokens int
-	IDs             IDGenerator
+	IDs                   IDGenerator
 	QuantStageResultTypes map[string]string
 }
 

@@ -204,10 +204,10 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	return nil
 }
 
-// ReportStageResultTypes exposes the Quant-owned StageCode -> Envelope ResultType
-// binding consumed by the complete-report projector. The mapping is derived from
+// ResearchflowStageResultTypes exposes the Quant-owned StageCode -> Envelope ResultType
+// binding consumed by the Researchflow consumers. The mapping is derived from
 // Quant's Stage constants and is returned as a defensive copy.
-func (c *ResearchflowCapabilities) ReportStageResultTypes() map[string]string {
+func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]string {
 	if c == nil {
 		return map[string]string{}
 	}
