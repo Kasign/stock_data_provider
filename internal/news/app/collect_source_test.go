@@ -294,16 +294,16 @@ func TestCollectSourceAcceptsGenericXMLContentTypeAndValidatesFeedRoot(t *testin
 		wantFormat  string
 	}{
 		{
-			name: "RSS served as text/xml",
+			name:        "RSS served as text/xml",
 			contentType: "text/xml; charset=utf-8",
-			body: `<?xml version="1.0"?><rss version="2.0"><channel><title>RSS</title></channel></rss>`,
-			wantFormat: "rss",
+			body:        `<?xml version="1.0"?><rss version="2.0"><channel><title>RSS</title></channel></rss>`,
+			wantFormat:  "rss",
 		},
 		{
-			name: "Atom served as application/xml",
+			name:        "Atom served as application/xml",
 			contentType: "application/xml",
-			body: `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title></feed>`,
-			wantFormat: "atom",
+			body:        `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title></feed>`,
+			wantFormat:  "atom",
 		},
 	}
 	for _, testCase := range testCases {
