@@ -157,7 +157,8 @@ func TestCollectSourceUsesCurrentPolicyBeforeNetwork(t *testing.T) {
 
 func TestCollectSourceFailsClosedWhenCurrentPolicyCannotBeResolved(t *testing.T) {
 	registration := approvedSourceRegistration()
-	resolver := &sourceCollectionPolicyResolverStub{err: ErrSourceCollectionPolicyUnavailable}	transport := &sourceTransportStub{}
+	resolver := &sourceCollectionPolicyResolverStub{err: ErrSourceCollectionPolicyUnavailable}
+	transport := &sourceTransportStub{}
 	useCase, err := NewCollectSourceWithPolicyResolver(
 		sourceCatalogStub{registration: registration}, transport, resolver,
 	)
@@ -351,7 +352,8 @@ func TestCollectSourceSkipsCatalogFailure(t *testing.T) {
 	useCase := NewCollectSource(sourceCatalogStub{err: ErrSourceEndpointNotFound}, transport)
 
 	_, err := useCase.Execute(context.Background(), validCollectRequest())
-	var collectionErr *SourceCollectionError	if !errors.As(err, &collectionErr) || !collectionErr.Skipped || transport.calls != 0 {
+	var collectionErr *SourceCollectionError
+	if !errors.As(err, &collectionErr) || !collectionErr.Skipped || transport.calls != 0 {
 		t.Fatalf("error=%v calls=%d", err, transport.calls)
 	}
 }

@@ -177,7 +177,8 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	}
 	request.SourceID = strings.TrimSpace(request.SourceID)
 	request.EndpointID = strings.TrimSpace(request.EndpointID)
-	request.QueryDimension = strings.TrimSpace(request.QueryDimension)	if request.SourceID == "" || request.EndpointID == "" ||
+	request.QueryDimension = strings.TrimSpace(request.QueryDimension)
+	if request.SourceID == "" || request.EndpointID == "" ||
 		request.Purpose == "" || request.ContentKind == "" ||
 		request.StorageMode != domain.StorageTransient || request.Retention <= 0 ||
 		request.MaxEntries < 0 || request.MaxEntries > maximumSourceEntryLimit {
@@ -356,7 +357,8 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 		if err := ctx.Err(); err != nil {
 			return CollectSourceResult{}, err
 		}
-		if len(result.Entries) >= request.MaxEntries {			break
+		if len(result.Entries) >= request.MaxEntries {
+			break
 		}
 		candidate := domain.NormalizeCandidate(entry.ToCandidate(registration.PublisherName, registration.PublisherDomain), fetchedAt, request.QueryDimension)
 		if candidate.RawURL != "" {
