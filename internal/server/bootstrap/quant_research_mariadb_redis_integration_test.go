@@ -669,6 +669,104 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 }
 
+func precollectReportResearchNewsEvidence(
+	t *testing.T,
+	ctx context.Context,
+	owner *researchflowOwnerComposition,
+	capacity serverconfig.ResearchflowCapacity,
+	principalCtx context.Context,
+	db *sql.DB,
+) map[string]struct{} {
+	t.Helper()
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0",
+		IdempotencyKey: fmt.Sprintf("report-research-news-pit-preflight-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "news.feed_collection", TemplateVersion: "2.0.0",
+		InputSnapshotRefs: []string{}, Parameters: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatalf("create preflight News Feed Run: %v", err)
+	}
+	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, nil)
+	if err != nil {
+		t.Fatalf("create preflight News Feed Worker Runtime: %v", err)
+	}
+	if err := component.Start(ctx); err != nil {
+		t.Fatalf("start preflight News Feed Worker Runtime: %v", err)
+	}
+	stopped := false
+	defer func() {
+		if stopped {
+			return
+		}
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stopCancel()
+		if err := component.Stop(stopCtx); err != nil {
+			t.Errorf("stop preflight News Feed Worker Runtime: %v", err)
+		}
+	}()
+	deadline := time.Now().Add(45 * time.Second)
+	var loaded researchflowbootstrap.CreateRunResult
+	for {
+		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll preflight News Feed Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("preflight News Feed Run did not finalize; status=%s", loaded.Run.Status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
+		t.Fatalf("preflight News Feed Run status=%s, want succeeded; stages=%+v", loaded.Run.Status, loaded.Stages)
+	}
+	var feedStage *researchflowapplication.StageSnapshot
+	for index := range loaded.Stages {
+		if loaded.Stages[index].StageCode == newsstage.CollectFeedsStageCode {
+			feedStage = &loaded.Stages[index]
+			break
+		}
+	}
+	if feedStage == nil || feedStage.OutputRef == nil {
+		t.Fatal("preflight News Feed Run has no persisted Feed Stage output")
+	}
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	resource, err := stageOutputResources.GetStageOutputResource(ctx, *feedStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read preflight News Feed Stage output: %v", err)
+	}
+	var payload newsstage.FeedCollectionOutput
+	if err := json.Unmarshal(resource.Content, &payload); err != nil {
+		t.Fatalf("decode preflight News Feed Stage output: %v", err)
+	}
+	if payload.IngestedCount == 0 {
+		t.Fatalf("preflight News Feed Run ingested no Evidence: %+v", payload)
+	}
+	newsIDs := make(map[string]struct{})
+	for _, source := range payload.Sources {
+		for _, newsID := range source.NewsIDs {
+			newsIDs[newsID] = struct{}{}
+		}
+	}
+	if len(newsIDs) == 0 {
+		t.Fatalf("preflight News Feed Run produced no News IDs: %+v", payload)
+	}
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	if err := component.Stop(stopCtx); err != nil {
+		stopCancel()
+		t.Fatalf("stop preflight News Feed Worker Runtime: %v", err)
+	}
+	stopCancel()
+	stopped = true
+	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟；
+	// 留出明确间隔，避免两台时钟的微小偏差破坏 PIT 顺序。
+	time.Sleep(2 * time.Second)
+	return newsIDs
+}
+
 func runReportResearchMariaDBRedisL3(
 	t *testing.T,
 	ctx context.Context,
@@ -717,33 +815,9 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatal("production WorkflowSet does not expose report.research@2.0.0 as complete_report")
 	}
 
-	// News Evidence 的 system_observed_at 必须不晚于 Run.SystemAsOf。
-	// 先通过 News 正式 Feed Adapter 完成一次真实采集，再创建报告 Run；
-	// 报告 Run 中的 Feed Stage 仍执行生产链路，其 NewsID 由 PIT 查询回溯到
-	// Run 创建前已观察到的版本。不能把 Run 创建后的新观察伪装成历史证据。
-	preflightFeed, err := newFeedStage(ctx, feedConfig, shared.HTTPClient, newsRepository, newsFeedIngestID)
-	if err != nil {
-		t.Fatalf("create report L3 News PIT preflight Feed Stage: %v", err)
-	}
-	preflightResult, err := preflightFeed.Adapter.Execute(
-		ctx,
-		fmt.Sprintf("report-l3-pit-preflight-%d", time.Now().UTC().UnixNano()),
-		newsstage.CollectFeedsStageCode,
-		preflightFeed.ResourceRefs,
-	)
-	if err != nil {
-		t.Fatalf("precollect report L3 News Evidence before Run creation: %v", err)
-	}
-	var preflightPayload newsstage.FeedCollectionOutput
-	if err := json.Unmarshal(preflightResult.Payload, &preflightPayload); err != nil {
-		t.Fatalf("decode report L3 News PIT preflight output: %v", err)
-	}
-	if preflightPayload.IngestedCount == 0 {
-		t.Fatalf("report L3 News PIT preflight produced no persisted Evidence: %+v", preflightPayload)
-	}
-	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟；
-	// 留出明确间隔，避免两台时钟的微小偏差破坏 PIT 顺序。
-	time.Sleep(2 * time.Second)
+	// 先通过公开的 News Feed Researchflow 工作流完成真实采集，
+	// 确保报告 Run 创建前已有可供 PIT 读取的 News Observation。
+	preflightNewsIDs := precollectReportResearchNewsEvidence(t, ctx, owner, capacity, principalCtx, db)
 
 	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
@@ -854,6 +928,13 @@ func runReportResearchMariaDBRedisL3(
 	}
 	if feedPayload.SuccessSourceCount == 0 || feedPayload.CollectedEntryCount == 0 || feedPayload.IngestedCount == 0 {
 		t.Fatalf("real News Feed Stage did not collect and ingest entries: %+v", feedPayload)
+	}
+	for _, source := range feedPayload.Sources {
+		for _, newsID := range source.NewsIDs {
+			if _, exists := preflightNewsIDs[newsID]; !exists {
+				t.Fatalf("report L3 Feed produced NewsID %s without a pre-Run PIT observation", newsID)
+			}
+		}
 	}
 
 	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
