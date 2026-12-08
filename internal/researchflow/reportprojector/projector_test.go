@@ -648,6 +648,10 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	}
 	deps := validDeps()
 	deps.QuantResults = &quantSourceStub{results: []resultvalidation.QuantResultEnvelope{
+		// Failed optional stages may leave malformed diagnostic Envelopes. They
+		// must be filtered before validation and never reach report consumers.
+		{ResultType: "indicator", Payload: json.RawMessage("{")},
+		{ResultType: "factor", Payload: json.RawMessage("{")},
 		envelope("trend", "quant_result:sha256:"+strings.Repeat("a", 64), "1.0.0", "20d", []string{"snapshot-trend"}, trendRaw),
 		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{"snapshot-risk"}, riskRaw),
 	}}
@@ -678,5 +682,14 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	if deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs == nil ||
 		len(deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs) != 0 {
 		t.Fatalf("report conclusion must receive an empty, non-null news reference list: %+v", deps.ReportConclusion.(*reportConclusionStub).lastCmd)
+	}
+	quantSteps := deps.ReportConclusion.(*reportConclusionStub).lastCmd.QuantSteps
+	if len(quantSteps) != 4 {
+		t.Fatalf("report conclusion must receive all independent Quant outcomes, got %+v", quantSteps)
+	}
+	for _, step := range quantSteps {
+		if (step.StageCode == "indicator" || step.StageCode == "factor") && (step.Status != "failed" || step.Usable) {
+			t.Fatalf("failed optional diagnostic result leaked as usable: %+v", step)
+		}
 	}
 }
