@@ -46,11 +46,14 @@ func (f *runFinalizerIDsFake) NewRef(_ context.Context, kind string) (string, er
 type runFinalizerProjectorFake struct {
 	projection *RunResultProjection
 	err        error
-	request    RunResultProjectionRequest
+	request             RunResultProjectionRequest
+	contextDeadline     time.Time
+	hasContextDeadline  bool
 }
 
-func (f *runFinalizerProjectorFake) ProjectRunResult(_ context.Context, request RunResultProjectionRequest) (*RunResultProjection, error) {
+func (f *runFinalizerProjectorFake) ProjectRunResult(ctx context.Context, request RunResultProjectionRequest) (*RunResultProjection, error) {
 	f.request = request
+	f.contextDeadline, f.hasContextDeadline = ctx.Deadline()
 	return f.projection, f.err
 }
 
@@ -138,6 +141,9 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	}
 	if !projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
 		t.Fatalf("projector did not receive the Run-wide Deadline: got %s want %s", projector.request.DeadlineAt, snapshot.Run.DeadlineAt)
+	}
+	if !projector.hasContextDeadline || !projector.contextDeadline.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("projector Context is not bounded by the Run Deadline: got %s present=%v want %s", projector.contextDeadline, projector.hasContextDeadline, snapshot.Run.DeadlineAt)
 	}
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
