@@ -21,7 +21,7 @@ const (
 	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@2.0.0"
 )
 
-// reportResearchPropagation keeps independent Stage failures local to the Run's partial status; the Projector enforces Risk for complete reports.
+// reportResearchPropagation 将独立 Stage 的非成功状态限定为 Run partial；完整报告的 Risk 必要性由 Projector 单独校验。
 func reportResearchPropagation() template.PropagationPolicy {
 	return template.PropagationPolicy{
 		OnDegraded: domain.PropagatePartial,
