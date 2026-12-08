@@ -406,6 +406,18 @@ func (p *Projector) buildQuantSteps(
 		excluded[code] = struct{}{}
 	}
 	for _, envelope := range results {
+		// A failed/blocked/timed-out/excluded Stage may leave diagnostic data, but
+		// that data is not an authoritative Quant result. Ignore it before payload
+		// validation so one failed independent Stage cannot poison other results.
+		if stageCode, mapped := stageByResultType[envelope.ResultType]; mapped {
+			outcome, exists := stageOutcomes[stageCode]
+			if !exists {
+				return nil, fmt.Errorf("%w: missing terminal outcome for Quant Stage %s", ErrReportNotAvailable, stageCode)
+			}
+			if _, isExcluded := excluded[stageCode]; isExcluded || (outcome != "succeeded" && outcome != "degraded") {
+				continue
+			}
+		}
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
 		if err != nil {
 			return nil, fmt.Errorf("%w: validate quant result: %v", ErrReportNotAvailable, err)

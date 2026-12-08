@@ -410,6 +410,29 @@ func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 	}
 }
 
+func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
+	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
+	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{diagnostic},
+		projectionRequest().SystemAsOf,
+		map[string]string{
+			"quant.sma20": "failed", "quant.factor": "failed",
+			"quant.trend": "succeeded", "quant.risk": "succeeded",
+		}, nil)
+	if err != nil {
+		t.Fatalf("failed Stage diagnostic data must not block independent results: %v", err)
+	}
+	for _, step := range steps {
+		if step.StageCode == "indicator" && (step.Status != "failed" || step.Usable) {
+			t.Fatalf("failed Stage diagnostic data was treated as authoritative: %+v", step)
+		}
+	}
+}
+
 func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	deps := validDeps()
 	rules := resultvalidation.NewRegistry()
