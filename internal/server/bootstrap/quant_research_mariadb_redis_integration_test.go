@@ -899,7 +899,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	reportTemplateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "report.research" && summary.Version == "3.0.0" &&
+		if summary.Ref == "report.research" && summary.Version == "4.0.0" &&
 			summary.OutputKind == "complete_report" {
 			reportTemplateFound = true
 			break
@@ -934,7 +934,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research", TemplateVersion: "3.0.0",
+		TemplateRef: "report.research", TemplateVersion: "4.0.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
