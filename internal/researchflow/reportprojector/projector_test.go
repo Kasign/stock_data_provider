@@ -145,7 +145,7 @@ func validDeps() Dependencies {
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
 		NewsStageCode: "news.collect_feeds",
-		TemplateRef: "report.research", TemplateVersion: "3.0.0",
+		TemplateRef:   "report.research", TemplateVersion: "3.0.0",
 		CallerRef: "service:researchflow",
 		Purpose:   "research_analysis",
 	}
@@ -154,11 +154,11 @@ func validDeps() Dependencies {
 func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
-		DeadlineAt: time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
+		DeadlineAt:  time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
 		TemplateRef: "report.research", TemplateVersion: "3.0.0",
 		StageOutcomes: map[string]string{
 			"news.collect_feeds": "succeeded",
-			"quant.sma20": "failed", "quant.factor": "failed",
+			"quant.sma20":        "failed", "quant.factor": "failed",
 			"quant.trend": "succeeded", "quant.risk": "succeeded",
 		},
 	}
@@ -260,7 +260,7 @@ func TestNewsStageDegradeReasonPreservesRunOutcome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct { status, want string }{
+	cases := []struct{ status, want string }{
 		{status: "succeeded", want: ""},
 		{status: "degraded", want: "news_stage_degraded"},
 		{status: "failed", want: "news_stage_failed"},
