@@ -102,6 +102,13 @@ type Runtime struct {
 	finalizerCursor    string
 }
 
+func validateRuntimeProjector(workflowSet *ModuleWorkflowSet, projector application.RunResultProjector) error {
+	if workflowSet != nil && workflowSet.RequiresCompleteReportProjector() && projector == nil {
+		return errors.New("Researchflow Runtime requires a RunResult projector for complete-report templates")
+	}
+	return nil
+}
+
 func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config RuntimeConfig) (*Runtime, error) {
 	if ctx == nil || dependencies.Persistence == nil || dependencies.Persistence.runs == nil ||
 		dependencies.WorkflowSet == nil || dependencies.WorkflowSet.outputRegistries == nil ||
@@ -114,8 +121,8 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		return nil, errors.New("Researchflow Runtime dependencies or configuration are invalid")
 	}
 
-	if dependencies.WorkflowSet.RequiresCompleteReportProjector() && dependencies.Projector == nil {
-		return nil, errors.New("Researchflow Runtime requires a RunResult projector for complete-report templates")
+	if err := validateRuntimeProjector(dependencies.WorkflowSet, dependencies.Projector); err != nil {
+		return nil, err
 	}
 
 	workerID, err := dependencies.IDs.NewRef(ctx, "worker")
