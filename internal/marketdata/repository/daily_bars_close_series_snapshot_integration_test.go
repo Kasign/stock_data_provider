@@ -249,7 +249,7 @@ WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, autho
 	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrentVersion, value, policyPublicationAudit(now, version)); err != nil {
 		t.Fatalf("publish policy version: %v", err)
 	}
-	current, err := store.ResolveCurrentDataAuthorizationPolicy(ctx)
+	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
 	if err != nil {
 		t.Fatalf("resolve current policy: %v", err)
 	}
