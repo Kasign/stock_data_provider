@@ -679,9 +679,9 @@ func precollectReportResearchNewsEvidence(
 ) map[string]struct{} {
 	t.Helper()
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion: "1.0.0",
+		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("report-research-news-pit-preflight-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "news.feed_collection", TemplateVersion: "2.0.0",
+		TemplateRef:    "news.feed_collection", TemplateVersion: "2.0.0",
 		InputSnapshotRefs: []string{}, Parameters: json.RawMessage(`{}`),
 	})
 	if err != nil {
