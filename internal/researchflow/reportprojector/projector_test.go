@@ -603,6 +603,18 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 	}
 }
 
+func TestProjectRunResultRequiresRiskStageForCompleteReport(t *testing.T) {
+	projector, err := NewProjector(validDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := projectionRequest()
+	request.StageOutcomes["quant.risk"] = "failed"
+	if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
+		t.Fatalf("a failed Risk Stage must not produce a complete report, got %v", err)
+	}
+}
+
 func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	riskDecision := quantrisk.Decision{
