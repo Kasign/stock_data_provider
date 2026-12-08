@@ -72,29 +72,18 @@ func buildQuantResearchOutputRegistry(
 	return registry, nil
 }
 
-// quantResearchPropagation 与四个单 Stage Quant 模板及决策 D5 保持一致：
-// degraded 被接受，其余非成功态一律 Fail。risk 的 reject 是携带
-// decision_status=reject 的成功 Stage，不会走 degraded 路径。
-func quantResearchPropagation() template.PropagationPolicy {
-	return template.PropagationPolicy{
-		OnDegraded: domain.PropagateAccept,
-		OnSkipped:  domain.PropagateFail,
-		OnFailed:   domain.PropagateFail,
-		OnTimedOut: domain.PropagateFail,
-		OnBlocked:  domain.PropagateFail,
-	}
-}
-
 // quantResearchPartialPropagation 用于四个互相独立的 Quant Stage：任一 Stage
 // 失败、跳过、超时或阻塞只影响自身，Run 记为 partial，其余 Stage 继续产出结果。
 // degraded 结果仍是可用输出，按现有规则接受；全部 Stage 都没有可用输出时 Run failed。
+// risk 的 reject 是携带 decision_status=reject 的成功 Stage，不会改变执行传播状态。
 func quantResearchPartialPropagation() template.PropagationPolicy {
-	propagation := quantResearchPropagation()
-	propagation.OnSkipped = domain.PropagatePartial
-	propagation.OnFailed = domain.PropagatePartial
-	propagation.OnTimedOut = domain.PropagatePartial
-	propagation.OnBlocked = domain.PropagatePartial
-	return propagation
+	return template.PropagationPolicy{
+		OnDegraded: domain.PropagateAccept,
+		OnSkipped:  domain.PropagatePartial,
+		OnFailed:   domain.PropagatePartial,
+		OnTimedOut: domain.PropagatePartial,
+		OnBlocked:  domain.PropagatePartial,
+	}
 }
 
 // quantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
