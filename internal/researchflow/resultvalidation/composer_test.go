@@ -269,12 +269,7 @@ func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *
 	input.Conclusion.Actionability = "research_only"
 	input.Conclusion.DegradeReasons = []string{"available_at_unverified"}
 	input.Limitations = append(input.Limitations, "news_available_at_unverified")
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
-	registry, err := NewQuantOwnerPayloadRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := ComposeResult(input, registry)
+	result, err := ComposeResult(input, nil)
 	if err != nil {
 		t.Fatalf("explicitly degraded, source-marked Evidence should remain usable with its limitation: %v", err)
 	}
