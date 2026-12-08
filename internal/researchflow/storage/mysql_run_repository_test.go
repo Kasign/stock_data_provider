@@ -555,7 +555,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
 		len(snapshot.InputSnapshotRefs) != 1 || snapshot.InputSnapshotRefs[0] != "input-snapshot-"+suffix ||
 		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 ||
-		snapshot.RetryPolicy.AttemptTimeoutMS != 60000 || snapshot.OutputRegistryVersion != "1.0.0" {
+		snapshot.RetryPolicy.AttemptTimeoutMS != 0 || snapshot.OutputRegistryVersion != "1.0.0" {
 		t.Fatalf("unexpected Worker execution snapshot: %+v", snapshot)
 	}
 

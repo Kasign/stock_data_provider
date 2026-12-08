@@ -18,7 +18,7 @@ import (
 const (
 	newsSearchWorkflowTemplateRef             = "news.search_candidates"
 	newsSearchWorkflowTemplateVersion         = "2.0.0"
-	newsSearchWorkflowTemplateWithFeedVersion = "2.0.0"
+	newsSearchWorkflowTemplateWithFeedVersion = "2.1.0"
 	newsSearchRetryPolicyRef                  = "news.search_candidates.retry@2.0.0"
 )
 

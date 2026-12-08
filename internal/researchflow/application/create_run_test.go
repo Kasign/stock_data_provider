@@ -520,7 +520,6 @@ func TestCreateRunAdmitsSummaryTemplateWithoutProjection(t *testing.T) {
 	}
 }
 
-
 func TestCreateRunPersistsOnlyRemainingRequestDeadlineBudget(t *testing.T) {
 	requestDeadline := time.Now().Add(10 * time.Minute)
 	databaseNow := time.Now().UTC()
