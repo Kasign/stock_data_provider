@@ -304,10 +304,11 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	result, err := tx.ExecContext(ctx, `UPDATE researchflow_runs SET
 		status = ?, version = version + 1, result_summary_ref = ?, result_ref = ?,
 		termination_reason = ?, finished_at = ?
-		WHERE run_ref = ? AND version = ? AND status = ?`,
+		WHERE run_ref = ? AND version = ? AND status = ?
+			AND (? <> '' OR deadline_at > UTC_TIMESTAMP(6))`,
 		string(input.TerminalStatus), input.ResultSummaryRef, nullableString(runResultRefValue),
 		nullableText(input.TerminationReason), finishedAt,
-		input.RunRef, input.ExpectedVersion, runStatus)
+		input.RunRef, input.ExpectedVersion, runStatus, input.TerminationReason)
 	if err != nil {
 		return false, fmt.Errorf("finalize Researchflow Run: %w", err)
 	}
