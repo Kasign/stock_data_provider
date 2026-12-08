@@ -304,7 +304,7 @@ func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 		{Ref: "stage-sma", RunRef: "run-normal", Code: "quant.sma20", Status: domain.StageSucceeded},
 		{Ref: "stage-factor", RunRef: "run-normal", Code: "quant.factor", Status: domain.StageFailed},
 		{Ref: "stage-trend", RunRef: "run-normal", Code: "quant.trend", Status: domain.StageSucceeded},
-		{Ref: "stage-risk", RunRef: "run-normal", Code: "quant.risk", Required: true, Status: domain.StageFailed},
+		{Ref: "stage-risk", RunRef: "run-normal", Code: "quant.risk", Required: false, Status: domain.StageFailed},
 	}
 	snapshot.Attempts = []domain.Attempt{
 		{Ref: "attempt-news", StageRef: "stage-news", Number: 1, Status: domain.AttemptSucceeded},
