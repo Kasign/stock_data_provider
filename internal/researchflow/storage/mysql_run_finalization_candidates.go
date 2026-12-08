@@ -21,7 +21,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT r.run_ref
 		FROM researchflow_runs r
-		WHERE BINARY r.run_ref > BINARY ?
+		WHERE HEX(r.run_ref) > HEX(?)
 			AND (
 				(r.status = 'running' AND (r.termination_reason IS NULL OR r.termination_reason = ''))
 				OR (r.termination_reason = 'deadline_exceeded' AND r.status IN ('created', 'queued', 'running'))
@@ -39,7 +39,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 				SELECT 1 FROM researchflow_attempts a
 				WHERE a.run_ref = r.run_ref AND a.status = 'running'
 			)
-		ORDER BY BINARY r.run_ref LIMIT ?`, afterRunRef, limit)
+		ORDER BY HEX(r.run_ref) LIMIT ?`, afterRunRef, limit)
 	if err != nil {
 		return nil, fmt.Errorf("query finalizable Researchflow Runs: %w", err)
 	}
@@ -52,7 +52,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 			return nil, fmt.Errorf("scan finalizable Researchflow Run: %w", err)
 		}
 		if strings.TrimSpace(runRef) == "" || runRef <= previous {
-			return nil, errors.New("finalizable Researchflow Run query returned an invalid or unordered reference")
+			return nil, fmt.Errorf("finalizable Researchflow Run query returned an invalid or unordered reference: current=%q previous=%q current_hex=%x previous_hex=%x", runRef, previous, []byte(runRef), []byte(previous))
 		}
 		refs = append(refs, runRef)
 		previous = runRef
