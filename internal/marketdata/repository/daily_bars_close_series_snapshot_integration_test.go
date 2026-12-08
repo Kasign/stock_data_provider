@@ -209,8 +209,18 @@ func TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent(t *testing
 		t.Fatalf("validate Data schema: %v", err)
 	}
 
-	if _, err := store.ResolveCurrentDataAuthorizationPolicy(ctx); !errors.Is(err, app.ErrDataAuthorizationPolicyNotPublished) {
-		t.Fatalf("missing current policy must be reported as not-published, got %v", err)
+	current, err := store.ResolveCurrentDataAuthorizationPolicy(ctx)
+	if err != nil {
+		t.Fatalf("resolve migration-provided current policy: %v", err)
+	}
+	if current.Version.PolicyRef != authorization.DailyBarsV2PolicyRef {
+		t.Fatalf("migration-provided current policy ref = %q, want %q", current.Version.PolicyRef, authorization.DailyBarsV2PolicyRef)
+	}
+	expectedCurrentVersion := current.Version.PolicyVersion
+	var initialPublicationAuditCount int
+	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_publications
+WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsV2PolicyRef).Scan(&initialPublicationAuditCount); err != nil {
+		t.Fatalf("count initial policy publication audit: %v", err)
 	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -236,7 +246,7 @@ func TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent(t *testing
 		PayloadHash:   hex.EncodeToString(sum[:]),
 		CreatedAt:     now,
 	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, "", value, policyPublicationAudit(now, version)); err != nil {
+	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrentVersion, value, policyPublicationAudit(now, version)); err != nil {
 		t.Fatalf("publish policy version: %v", err)
 	}
 	current, err := store.ResolveCurrentDataAuthorizationPolicy(ctx)
@@ -314,8 +324,8 @@ WHERE policy_type=? AND policy_ref=? AND policy_version=?`,
 WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsV2PolicyRef).Scan(&publicationAuditCount); err != nil {
 		t.Fatalf("count policy publication audit: %v", err)
 	}
-	if publicationAuditCount != 2 {
-		t.Fatalf("successful publications should have exactly two audit rows, got %d", publicationAuditCount)
+	if publicationAuditCount != initialPublicationAuditCount+2 {
+		t.Fatalf("successful publications should add exactly two audit rows: before=%d after=%d", initialPublicationAuditCount, publicationAuditCount)
 	}
 
 }
