@@ -214,6 +214,9 @@ func markCompleteReportUnavailable(run domain.Run) domain.Run {
 	}
 	summary := *run.ResultSummary
 	summary.QualityStatus = "degraded"
+	if summary.ActionabilityStatus == "actionable" {
+		summary.ActionabilityStatus = "blocked"
+	}
 	found := false
 	for _, reason := range summary.ReasonCodes {
 		if reason == "complete_report_unavailable" {
