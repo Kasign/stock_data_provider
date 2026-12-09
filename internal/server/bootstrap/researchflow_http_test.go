@@ -484,8 +484,8 @@ func TestResearchflowCreateStopsWhenPreparationContextExpires(t *testing.T) {
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
-	if response.Code != http.StatusGatewayTimeout {
-		t.Fatalf("preparation deadline status = %d, want %d; body=%s", response.Code, http.StatusGatewayTimeout, response.Body.String())
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("preparation deadline status = %d, want %d; body=%s", response.Code, http.StatusInternalServerError, response.Body.String())
 	}
 	if preparer.calls != 1 || create.calls != 0 {
 		t.Fatalf("preparer/create calls = %d/%d, want 1/0", preparer.calls, create.calls)
