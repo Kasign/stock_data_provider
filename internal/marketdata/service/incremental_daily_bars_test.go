@@ -302,7 +302,7 @@ func TestDailyBarsIncrementalStoreRejectsPartialGapWithoutFullFallback(t *testin
 			Symbol: "600521.SH", TradeDate: date, Period: "1d",
 			Open: 10, High: 11, Low: 9, Close: 10.5,
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
-			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-partial",
+			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
 			SourceVersion: "incremental-partial-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
 			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
 		}
