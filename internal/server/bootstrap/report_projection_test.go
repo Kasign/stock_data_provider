@@ -44,9 +44,12 @@ func (s *evidenceReadStub) read(_ context.Context, _ string, request newscontrac
 }
 
 type reportServiceStub struct {
-	evidence map[string]researchapp.EvidenceRecord
-	imported int
-	getErr   error
+	evidence       map[string]researchapp.EvidenceRecord
+	evidenceByKey  map[string]researchapp.EvidenceRecord
+	importCommands []researchapp.AddEvidenceCommand
+	imported       int
+	stored         int
+	getErr         error
 }
 
 func (s *reportServiceStub) CreateContext(context.Context, researchapp.CreateContextCommand) (researchapp.ResearchContext, error) {
@@ -55,14 +58,25 @@ func (s *reportServiceStub) CreateContext(context.Context, researchapp.CreateCon
 
 func (s *reportServiceStub) AddEvidence(_ context.Context, command researchapp.AddEvidenceCommand) (researchapp.EvidenceRecord, error) {
 	s.imported++
-	record := researchapp.EvidenceRecord{
-		EvidenceDraft: command.Draft,
+	s.importCommands = append(s.importCommands, command)
+	if command.IdempotencyKey != "" {
+		if existing, ok := s.evidenceByKey[command.IdempotencyKey]; ok {
+			return existing, nil
+		}
 	}
-	record.EvidenceID = "res_evidence_" + string(rune('0'+s.imported))
+	record := researchapp.EvidenceRecord{EvidenceDraft: command.Draft}
+	record.EvidenceID = "res_evidence_" + string(rune('0'+s.stored+1))
 	if s.evidence == nil {
 		s.evidence = map[string]researchapp.EvidenceRecord{}
 	}
 	s.evidence[record.EvidenceID] = record
+	if command.IdempotencyKey != "" {
+		if s.evidenceByKey == nil {
+			s.evidenceByKey = map[string]researchapp.EvidenceRecord{}
+		}
+		s.evidenceByKey[command.IdempotencyKey] = record
+	}
+	s.stored++
 	return record, nil
 }
 
@@ -92,8 +106,9 @@ func (s *reportServiceStub) BuildReportConclusion(context.Context, researchapp.B
 var _ researchbootstrap.Service = (*reportServiceStub)(nil)
 
 type evidenceLedgerStub struct {
-	refs     map[string]string
-	recorded int
+	refs      map[string]string
+	recorded  int
+	recordErr error
 }
 
 func ledgerKey(runRef, newsID string) string { return runRef + "/" + newsID }
@@ -105,6 +120,9 @@ func (s *evidenceLedgerStub) GetRunEvidenceRef(_ context.Context, runRef, newsID
 
 func (s *evidenceLedgerStub) RecordRunEvidenceRef(_ context.Context, runRef, newsID, evidenceRef string, _ time.Time) (string, error) {
 	s.recorded++
+	if s.recordErr != nil {
+		return "", s.recordErr
+	}
 	if s.refs == nil {
 		s.refs = map[string]string{}
 	}
@@ -154,6 +172,10 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	if len(read.requests) != 1 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
 		t.Fatalf("report Evidence must be read in degraded mode: %+v", read.requests)
 	}
+	if len(research.importCommands) != 1 ||
+		research.importCommands[0].IdempotencyKey != "researchflow:run-evidence:\"run:1\":\"news:1\":\"2026-12-05T06:00:00Z\":\"summary\":\"degraded\"" {
+		t.Fatalf("Run Evidence import must carry a stable Run/News identity: %+v", research.importCommands)
+	}
 	if read.requests[0].VersionID != "" {
 		t.Fatalf("report Evidence read must resolve the PIT-visible version, got %q", read.requests[0].VersionID)
 	}
@@ -164,6 +186,35 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	}
 	if research.imported != 1 || len(again) != 1 || again[0].EvidenceID != records[0].EvidenceID {
 		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again))
+	}
+}
+
+
+func TestRunEvidenceMaterializerRetriesLedgerFailureWithoutDuplicatingResearchEvidence(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{recordErr: errors.New("ledger write unavailable")}
+	materializer, _ := testMaterializer([]string{"news:1"}, research, ledger)
+
+	if _, err := materializer.ReadEvidence(context.Background(), "run:1"); err == nil {
+		t.Fatal("first materialization must surface the ledger write failure")
+	}
+	if research.imported != 1 || research.stored != 1 {
+		t.Fatalf("first attempt did not create exactly one Research Evidence: imported=%d stored=%d", research.imported, research.stored)
+	}
+
+	ledger.recordErr = nil
+	records, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatalf("retry after ledger failure failed: %v", err)
+	}
+	if len(records) != 1 || research.imported != 2 || research.stored != 1 ||
+		records[0].EvidenceID != research.importCommands[0].Draft.SourceRef && records[0].EvidenceID == "" {
+		t.Fatalf("retry duplicated Research Evidence or lost its identity: records=%+v imported=%d stored=%d", records, research.imported, research.stored)
+	}
+	if len(research.importCommands) != 2 ||
+		research.importCommands[0].IdempotencyKey == "" ||
+		research.importCommands[0].IdempotencyKey != research.importCommands[1].IdempotencyKey {
+		t.Fatalf("retry did not reuse the same Research Evidence idempotency key: %+v", research.importCommands)
 	}
 }
 
