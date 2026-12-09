@@ -438,9 +438,12 @@ func (c *Runtime) scanFinalizableRuns(ctx context.Context) {
 			return
 		}
 		for _, runRef := range page.RunRefs {
-			if _, finalizeErr := c.finalizer.Finalize(ctx, runRef); finalizeErr != nil && ctx.Err() == nil {
-				c.logger.Error("Researchflow Run Finalization 失败", "run_ref", runRef, "error", finalizeErr)
-			}
+			runRef := runRef
+			c.launchTask(ctx, "finalize:"+runRef, func() {
+				if _, finalizeErr := c.finalizer.Finalize(ctx, runRef); finalizeErr != nil && ctx.Err() == nil {
+					c.logger.Error("Researchflow Run Finalization 失败", "run_ref", runRef, "error", finalizeErr)
+				}
+			})
 		}
 		if !page.HasMore {
 			c.finalizerCursor = ""
