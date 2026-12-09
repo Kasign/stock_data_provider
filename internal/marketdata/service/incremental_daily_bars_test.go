@@ -51,6 +51,37 @@ func TestMissingTradingDatesComplete(t *testing.T) {
 	}
 }
 
+
+func TestMissingTradingDateRangesSplitAroundStoredTradingDays(t *testing.T) {
+	calendar := []model.TradingCalendarDay{
+		{Date: "2026-11-30", IsTradingDay: true},
+		{Date: "2026-12-01", IsTradingDay: true},
+		{Date: "2026-12-02", IsTradingDay: false},
+		{Date: "2026-12-03", IsTradingDay: true},
+		{Date: "2026-12-04", IsTradingDay: true},
+		{Date: "2026-12-05", IsTradingDay: false},
+		{Date: "2026-12-08", IsTradingDay: true},
+	}
+	have := map[string]struct{}{
+		"2026-12-01": {},
+		"2026-12-08": {},
+	}
+	got := missingTradingDateRanges(calendar, have)
+	want := []dailyBarDateRange{
+		{start: "2026-11-30", end: "2026-11-30"},
+		{start: "2026-12-03", end: "2026-12-04"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("ranges = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("ranges[%d] = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+
 // TestDailyBarsIncrementalStoreFetchesOnlyMissingGap 验证核心目标：
 // 库内已有部分日线时，Provider 只收到缺失区间（而非原始全量区间）。
 func TestDailyBarsIncrementalStoreFetchesOnlyMissingGap(t *testing.T) {
