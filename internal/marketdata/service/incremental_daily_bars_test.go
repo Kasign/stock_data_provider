@@ -202,10 +202,80 @@ func TestDailyBarsIncrementalStoreServedEntirelySkipsProvider(t *testing.T) {
 	}
 }
 
+// TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately 验证多个不连续缺口
+// 会分别请求，不会把中间已有交易日重新交给 Provider。
+func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	fetchedAt := time.Now().UTC()
+	volume := int64(1000)
+	amount := 10000.0
+	mkBar := func(date string) model.DailyBar {
+		return model.DailyBar{
+			Symbol: "600519.SH", TradeDate: date, Period: "1d",
+			Open: 10, High: 11, Low: 9, Close: 10.5,
+			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
+			SourceVersion: "incremental-test-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
+			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		}
+	}
+	// 1990-01-02、01-04、01-08 已有；01-03 和 01-05 是两个独立缺口。
+	if err := store.UpsertBars(ctx, []model.DailyBar{
+		mkBar("1990-01-02"), mkBar("1990-01-04"), mkBar("1990-01-08"),
+	}); err != nil {
+		t.Fatalf("seed stored bars: %v", err)
+	}
+
+	rec := &gapRecorder{bars: []model.DailyBar{mkBar("1990-01-03"), mkBar("1990-01-05")}}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{rec}, nil, []provider.DailyBarProvider{rec},
+		cache.NewDisabled(), store,
+		time.Second, time.Minute, 10, 100,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
+		nil,
+	)
+
+	bars, fromCache, _, err := svc.DailyBars(ctx, "600519.SH", "1990-01-02", "1990-01-08", 10, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("incremental daily bars failed: %v", err)
+	}
+	if fromCache {
+		t.Fatal("incremental store serve must not be reported as a cache hit")
+	}
+	if len(bars) != 5 {
+		t.Fatalf("expected 5 merged bars, got %d: %+v", len(bars), bars)
+	}
+	want := []dailyBarDateRange{
+		{start: "1990-01-03", end: "1990-01-03"},
+		{start: "1990-01-05", end: "1990-01-05"},
+	}
+	if len(rec.seenRanges) != len(want) {
+		t.Fatalf("provider ranges = %+v, want %+v", rec.seenRanges, want)
+	}
+	for i := range want {
+		if rec.seenRanges[i] != want[i] {
+			t.Fatalf("provider range[%d] = %+v, want %+v", i, rec.seenRanges[i], want[i])
+		}
+	}
+}
+
 // gapRecorder 记录 Provider 收到的日线查询区间，用于断言增量补齐只查缺口。
 type gapRecorder struct {
 	bars               []model.DailyBar
 	seenStart, seenEnd string
+	seenRanges         []dailyBarDateRange
 }
 
 func (g *gapRecorder) Name() string { return "incremental-test" }
@@ -214,5 +284,12 @@ func (g *gapRecorder) FetchQuote(context.Context, string) (*model.Quote, error) 
 }
 func (g *gapRecorder) FetchDailyBars(_ context.Context, _ string, start, end string, _ int, _ model.AdjustmentBasis) ([]model.DailyBar, error) {
 	g.seenStart, g.seenEnd = start, end
-	return g.bars, nil
+	g.seenRanges = append(g.seenRanges, dailyBarDateRange{start: start, end: end})
+	var result []model.DailyBar
+	for _, bar := range g.bars {
+		if bar.TradeDate >= start && bar.TradeDate <= end {
+			result = append(result, bar)
+		}
+	}
+	return result, nil
 }
