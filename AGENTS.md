@@ -51,7 +51,7 @@
 - [ ] 再次核对当前分支、HEAD SHA 与 `origin/repair_all`；确认未切换分支、未合并、未 rebase、未强推、未重置历史。
 - [ ] 执行 `git diff --check` 与本组针对性测试；记录命令、范围和结果。
 - [ ] 按完整逻辑工作组提交，提交信息使用中文 Conventional Commits，写清问题与修复。
-- [ ] 提交前检查 diff，提交后核对实际变更文件和新 HEAD SHA。
+- [ ] 提交前检查 gofmt 和 diff，提交后核对实际变更文件和新 HEAD SHA。
 - [ ] 记录修改范围、调用链影响、测试结果、CI 结果和未解决事项。CI 未通过或未执行时，状态写 `not_run` 或 `failed`，不得标记为完整验收。
 
 ## 三、CI 口径
