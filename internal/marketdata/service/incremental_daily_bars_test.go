@@ -227,7 +227,7 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 	amount := 10000.0
 	mkBar := func(date string) model.DailyBar {
 		return model.DailyBar{
-			Symbol: "600519.SH", TradeDate: date, Period: "1d",
+			Symbol: "600520.SH", TradeDate: date, Period: "1d",
 			Open: 10, High: 11, Low: 9, Close: 10.5,
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
@@ -254,7 +254,7 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-08")}
 	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 
-	bars, fromCache, _, err := svc.DailyBars(ctx, "600519.SH", "1990-01-02", "1990-01-08", 10, model.AdjustmentNone)
+	bars, fromCache, _, err := svc.DailyBars(ctx, "600520.SH", "1990-01-02", "1990-01-08", 10, model.AdjustmentNone)
 	if err != nil {
 		t.Fatalf("incremental daily bars failed: %v", err)
 	}
