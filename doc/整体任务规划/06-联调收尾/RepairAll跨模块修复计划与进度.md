@@ -3,12 +3,12 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-09
-- 当前源码基线：`83e551dd1225fdf95d37878eb1094038c36370c6`；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47776107371` / `47776107385` / `47776107415`）。
+- 当前源码基线：`1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`；该 SHA 的 gofmt、目标测试及完整 CI 尚待执行，真实环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 当前执行状态（2026-12-07）
+## 当前执行状态（2026-12-09）
 
 - 当前分支 `repair_all`，最新 HEAD 为 `ab184191c64db5b5e5ea2fade0b770ed60d719a6`；最近业务代码提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。此前 SHA 的 CI 成功记录不继承到本轮提交；本轮完整 CI 尚未运行。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
