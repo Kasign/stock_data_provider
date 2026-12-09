@@ -169,7 +169,7 @@ func validSMA20Snapshot(snapshotRef string) application.CloseSeriesSnapshot {
 	}
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           snapshotRef,
-		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.0.0",
+		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.1.0",
 		PayloadKind: "daily_bars_close_series",
 		CallerRef:   "principal:service:researchflow", PurposeCode: SMA20PurposeCode,
 		Sources: []application.CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
@@ -178,7 +178,7 @@ func validSMA20Snapshot(snapshotRef string) application.CloseSeriesSnapshot {
 		TradingCalendarRef: "trading_calendar:sha256:" + strings.Repeat("c", 64),
 		QualityStatus:      "valid",
 		Coverage: application.CloseSeriesCoverageEvidence{
-			CalendarQualityStatus: "valid", ExpectedTradingDays: 20,
+			CalendarQualityStatus: "valid", ExpectedTradingDays: 20, RequestedLimit: 20,
 			MinimumRequiredBars: 20, CoverageSufficient: true,
 		},
 		Bars: bars,

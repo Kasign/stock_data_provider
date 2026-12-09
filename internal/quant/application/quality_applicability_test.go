@@ -168,8 +168,9 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 			snapshot.Coverage.MinimumRequiredBars = 62
 		}, ReasonInputBarsBelowMinimum},
 		{"coverage below registry policy", func(snapshot *CloseSeriesSnapshot) {
-			// 61/70 = 0.871 < momentum_60d Entry 的 minimum_coverage，但 Data 侧仍标记为充分。
+			// 请求 70 根、实际 61 根：Data 的 65% 覆盖检查通过，但 Quant 的 100% 请求样本门槛不通过。
 			snapshot.Coverage.ExpectedTradingDays = 70
+			snapshot.Coverage.RequestedLimit = 70
 		}, ReasonInputCoverageBelowPolicy},
 		{"bar quality invalid", func(snapshot *CloseSeriesSnapshot) {
 			snapshot.Bars[0].QualityStatus = "suspect"

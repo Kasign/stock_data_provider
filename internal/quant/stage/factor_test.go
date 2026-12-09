@@ -71,7 +71,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           factorStageSnapshotRef,
 		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.0.0",
+		PayloadSchemaVersion:  "1.1.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           QuantPurposeCode,
@@ -89,6 +89,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 		Coverage: application.CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: "valid",
 			ExpectedTradingDays:   len(bars),
+			RequestedLimit:        len(bars),
 			MinimumRequiredBars:   minimumRequired,
 			CoverageSufficient:    true,
 		},
