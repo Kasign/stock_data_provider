@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
+	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
@@ -161,7 +163,7 @@ func TestPersistUnadjustedCompanionWritesNoneRevision(t *testing.T) {
 
 	// 首次：PIT 里没有 none revision，必须发起一次 none 抓取并落库。
 	svc.persistUnadjustedCompanion(ctx, p, unadjustedCompanionTestSymbol,
-		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 120, unadjustedCompanionTestEnd)
+		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 2, unadjustedCompanionTestEnd)
 	if len(p.seenBases) != 1 || p.seenBases[0] != model.AdjustmentNone {
 		t.Fatalf("provider calls = %v, want exactly one unadjusted fetch", p.seenBases)
 	}
@@ -182,7 +184,7 @@ func TestPersistUnadjustedCompanionWritesNoneRevision(t *testing.T) {
 	// 第二次：none 已覆盖到最新交易日，不得再打一次 Provider。
 	p.seenBases = nil
 	svc.persistUnadjustedCompanion(ctx, p, unadjustedCompanionTestSymbol,
-		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 120, unadjustedCompanionTestEnd)
+		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 2, unadjustedCompanionTestEnd)
 	if len(p.seenBases) != 0 {
 		t.Fatalf("already covered unadjusted series must not fetch again, got %v", p.seenBases)
 	}
@@ -207,7 +209,7 @@ func TestSelectUnadjustedCompanionSeriesSkipsStaleProvider(t *testing.T) {
 	accepted, source, detail := svc.selectUnadjustedCompanionSeries(
 		context.Background(), []provider.DailyBarProvider{primary, secondary},
 		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
-		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+		2, unadjustedCompanionTestEnd, time.Now().UTC(),
 	)
 	if detail != "" {
 		t.Fatalf("a fresh fallback exists, selection must not report a gap: %s", detail)
@@ -243,7 +245,7 @@ func TestSelectUnadjustedCompanionSeriesRefusesAllStale(t *testing.T) {
 	accepted, source, detail := svc.selectUnadjustedCompanionSeries(
 		context.Background(), []provider.DailyBarProvider{primary, secondary},
 		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
-		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+		2, unadjustedCompanionTestEnd, time.Now().UTC(),
 	)
 	if accepted != nil || source != "" {
 		t.Fatalf("stale-only candidates must not be selected, got %d bar(s) from %q", len(accepted), source)
@@ -272,7 +274,7 @@ func TestSelectUnadjustedCompanionSeriesTakesFirstCoveringCandidate(t *testing.T
 	_, source, detail := svc.selectUnadjustedCompanionSeries(
 		context.Background(), []provider.DailyBarProvider{primary, fallback},
 		unadjustedCompanionTestSymbol, unadjustedCompanionTestStart, unadjustedCompanionTestEnd,
-		120, unadjustedCompanionTestEnd, time.Now().UTC(),
+		2, unadjustedCompanionTestEnd, time.Now().UTC(),
 	)
 	if detail != "" || source != "pytdx" {
 		t.Fatalf("selection = %q (%s), want the primary that already covers the window", source, detail)
@@ -293,5 +295,80 @@ func TestUnadjustedCompanionCandidatesPrefersPrimaryAndDeduplicates(t *testing.T
 	}
 	if candidates[0] != primary || candidates[1] != other {
 		t.Fatalf("candidate order = [%s %s], want primary first then sina", candidates[0].Name(), candidates[1].Name())
+	}
+}
+
+
+// TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision 验证：
+// 即使展示侧直接从 MariaDB 读到复权行情，也必须补齐 Quant 使用的不复权 PIT revision。
+func TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	const symbol = "603998.SH"
+	cleanup := func() {
+		if _, err := db.ExecContext(context.Background(), `DELETE FROM market_data_daily_bar_versions WHERE symbol=?`, symbol); err != nil {
+			t.Logf("cleanup revisions: %v", err)
+		}
+		if _, err := db.ExecContext(context.Background(), `DELETE FROM market_data_daily_bars WHERE symbol=?`, symbol); err != nil {
+			t.Logf("cleanup bars: %v", err)
+		}
+	}
+	cleanup()
+	defer cleanup()
+
+	observedAt := time.Now().UTC().Add(-time.Minute)
+	adjusted := unadjustedTestBars(symbol, "eastmoney-test-adjusted")
+	for index := range adjusted {
+		adjusted[index].AdjustmentBasis = model.AdjustmentForward
+		adjusted[index].AdjustmentMethod = "eastmoney_fqt_1"
+		adjusted[index].AdjustmentRefDate = unadjustedCompanionTestEnd
+		adjusted[index].FetchedAt = observedAt
+		adjusted[index].NormalizedAt = observedAt
+		adjusted[index].NormalizationVer = normalize.Version
+	}
+	if err := store.UpsertBars(ctx, adjusted); err != nil {
+		t.Fatalf("seed adjusted daily bars: %v", err)
+	}
+
+	barProvider := &basisSwitchBarProvider{
+		name:       "eastmoney",
+		unadjusted: unadjustedTestBars(symbol, "eastmoney-test-unadjusted"),
+	}
+	svc := NewWithCapabilities(
+		nil, nil, []provider.DailyBarProvider{barProvider},
+		cache.NewDisabled(), store,
+		time.Second, time.Minute, 10, 100,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
+		nil,
+	)
+
+	bars, _, _, err := svc.DailyBars(ctx, symbol, unadjustedCompanionTestStart,
+		unadjustedCompanionTestEnd, 2, model.AdjustmentForward)
+	if err != nil {
+		t.Fatalf("read adjusted daily bars: %v", err)
+	}
+	if len(bars) != 2 {
+		t.Fatalf("adjusted daily bars = %d, want 2", len(bars))
+	}
+	if len(barProvider.seenBases) == 0 || barProvider.seenBases[len(barProvider.seenBases)-1] != model.AdjustmentNone {
+		t.Fatalf("provider bases = %v, want unadjusted companion capture", barProvider.seenBases)
+	}
+	stored, err := store.ListBarsAsOf(ctx, symbol, unadjustedCompanionTestStart,
+		unadjustedCompanionTestEnd, model.AdjustmentNone, time.Now().UTC(), 2)
+	if err != nil {
+		t.Fatalf("read unadjusted PIT revisions: %v", err)
+	}
+	if len(stored) != 2 {
+		t.Fatalf("unadjusted PIT revisions = %d, want 2", len(stored))
 	}
 }

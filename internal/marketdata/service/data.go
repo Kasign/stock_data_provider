@@ -3141,6 +3141,9 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						mergedWarnings := append(append([]string(nil), v.Warnings...), warnings...)
 						mergedWarnings = append(mergedWarnings, coverageWarnings...)
 						mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
+						if basis != model.AdjustmentNone {
+							s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, validated)
+						}
 						return validated, true, dedupeStrings(mergedWarnings), cacheCoverageEvidence, nil
 					} else {
 						s.logger.Warn("daily-bar cache coverage is insufficient; refreshing providers", "symbol", symbol, "requested", limit, "returned", len(validated))
@@ -3169,6 +3172,9 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	// 「先读库、只补缺失」：库内已有 coherent 序列时，只对缺失交易日区间走网络，
 	// 库已完整覆盖时直接返回库数据，完全不查网络。增量路径失败时自动回退到全量路径。
 	if bars, hit, warnings, evidence, served, err := s.tryIncrementalDailyBarsFromStore(ctx, symbol, start, end, limit, basis, coverageEvidence); served {
+		if err == nil && basis != model.AdjustmentNone {
+			s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, bars)
+		}
 		return bars, hit, warnings, evidence, err
 	}
 	// Provider 的日线接口要求显式起点（hithink/tickflow/pytdx 都会直接拒绝空值）。
@@ -3391,7 +3397,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 		}
 		// 展示侧默认 forward，Quant 的 Close Series 契约冻结在 none 且只读 PIT。
 		// 两个口径都必须落库，否则量化阶段永远读不到可用 revision。
-		s.persistUnadjustedCompanion(ctx, p, symbol, providerStart, end, limit, bars[len(bars)-1].TradeDate)
+		s.persistUnadjustedCompanion(ctx, p, symbol, providerStart, end, len(bars), bars[len(bars)-1].TradeDate)
 		if encoded, e := json.Marshal(struct {
 			Bars     []model.DailyBar `json:"bars"`
 			Warnings []string         `json:"warnings"`
@@ -3435,7 +3441,10 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						fallbackWarnings := []string{"provider_unavailable_served_from_mariadb", "mariadb_bars_use_one_coherent_source_and_adjustment_reference"}
 						fallbackWarnings = append(fallbackWarnings, storedWarnings...)
 						_, _, fallbackCoverageEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(cached))
-						return cached, false, dedupeStrings(fallbackWarnings), fallbackCoverageEvidence, nil
+						if basis != model.AdjustmentNone {
+						s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, cached)
+					}
+					return cached, false, dedupeStrings(fallbackWarnings), fallbackCoverageEvidence, nil
 					}
 				}
 			}
@@ -4079,6 +4088,35 @@ func (s *DataService) detectStoredDailyBarsBases(
 //
 // 伴随采集不属于请求语义，任何失败只记日志，既不改主请求结果，
 // 也不参与熔断计数（它不是在探测 Provider 可用性）。
+// persistUnadjustedCompanionForSeries 在展示侧成功返回一组复权行情后，确保同一窗口的不复权 PIT 序列也已准备。
+//
+// 缓存命中和 MariaDB 增量命中同样属于成功的行情读取，不能因为跳过 Provider 主采集
+// 就跳过 Quant 所需的不复权 revision 补采。
+func (s *DataService) persistUnadjustedCompanionForSeries(
+	ctx context.Context, symbol, start, end string, adjusted []model.DailyBar,
+) {
+	if len(adjusted) == 0 || adjusted[0].AdjustmentBasis == model.AdjustmentNone {
+		return
+	}
+	providerStart := start
+	if providerStart == "" {
+		var err error
+		providerStart, err = dailyBarsWindowStart(end, len(adjusted))
+		if err != nil {
+			s.logger.Warn("derive unadjusted companion window failed", "symbol", symbol, "error", err)
+			return
+		}
+	}
+	var primary provider.DailyBarProvider
+	for _, candidate := range s.barProviders {
+		if candidate != nil && candidate.Name() == adjusted[0].Source {
+			primary = candidate
+			break
+		}
+	}
+	s.persistUnadjustedCompanion(ctx, primary, symbol, providerStart, end, len(adjusted), adjusted[len(adjusted)-1].TradeDate)
+}
+
 func (s *DataService) persistUnadjustedCompanion(
 	ctx context.Context,
 	p provider.DailyBarProvider,
@@ -4090,12 +4128,22 @@ func (s *DataService) persistUnadjustedCompanion(
 		return
 	}
 	observedAt := s.nowUTC()
-	stored, err := s.store.ListBarsAsOf(ctx, symbol, start, end, model.AdjustmentNone, observedAt, 1)
+	stored, err := s.store.ListBarsAsOf(ctx, symbol, start, end, model.AdjustmentNone, observedAt, limit)
 	if err != nil {
 		s.logger.Warn("read stored unadjusted daily bars failed", "symbol", symbol, "error", err)
 		return
 	}
-	if len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate {
+	storedComplete := len(stored) >= limit && len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate
+	if storedComplete {
+		for _, bar := range stored {
+			if bar.QualityStatus != model.QualityValid || bar.ExactValues == nil ||
+				strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
+					storedComplete = false
+					break
+				}
+			}
+	}
+	if storedComplete {
 		return
 	}
 	candidates := s.unadjustedCompanionCandidates(p)
@@ -4163,6 +4211,10 @@ func (s *DataService) selectUnadjustedCompanionSeries(
 		}
 		if coverage := accepted[len(accepted)-1].TradeDate; coverage < latestAdjustedTradeDate {
 			stale[candidate.Name()] = coverage
+			continue
+		}
+		if len(accepted) < limit {
+			failures = append(failures, fmt.Sprintf("%s: returned %d unadjusted bars, need at least %d", candidate.Name(), len(accepted), limit))
 			continue
 		}
 		return accepted, candidate.Name(), ""
