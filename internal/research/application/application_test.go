@@ -383,6 +383,13 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 	if replayed.EvidenceID != got.EvidenceID || repo.storedRecords != 1 || repo.appendCalls != 2 || auth.calls != 2 {
 		t.Fatalf("Evidence replay created a duplicate or skipped authorization: first=%+v replay=%+v repo=%+v auth_calls=%d", got, replayed, repo, auth.calls)
 	}
+	refreshedAuthorization := command
+	refreshedAuthorization.Draft.AuthorizationRef = "auth:2"
+	replayedAfterAuthorizationRefresh, err := service.AddEvidence(context.Background(), refreshedAuthorization)
+	if err != nil || replayedAfterAuthorizationRefresh.EvidenceID != got.EvidenceID ||
+		replayedAfterAuthorizationRefresh.AuthorizationRef != "auth:1" || repo.storedRecords != 1 {
+		t.Fatalf("authorization snapshot refresh duplicated Evidence or replaced original provenance: record=%+v err=%v stored=%d", replayedAfterAuthorizationRefresh, err, repo.storedRecords)
+	}
 	conflicting := command
 	conflicting.Draft.SourceRef = "data:fact:changed"
 	if _, err := service.AddEvidence(context.Background(), conflicting); !errors.Is(err, researcherrors.ErrConflict) {
