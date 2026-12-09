@@ -122,6 +122,12 @@ jobs:
         # 根模块的 MariaDB 集成测试共用 CI 数据库；串行执行包，避免跨包并发迁移/锁竞争导致伪超时。
         run: go test -p 1 ./...
 
+      - name: Run Data unadjusted PIT failure fallback MariaDB integration
+        env:
+          MARKET_DATA_TEST_MYSQL_DSN: "root:root@tcp(127.0.0.1:3306)/integration_relay_test?parseTime=true&loc=UTC"
+        run: go test ./internal/marketdata/service -run TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision -count=1 -v
+
+
       - name: Run Quant MariaDB result and access-audit persistence tests
         id: test-quant-storage
         continue-on-error: true
