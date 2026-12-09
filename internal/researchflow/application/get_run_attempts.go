@@ -20,18 +20,18 @@ type AuthorizedRunReader interface {
 
 type AttemptSnapshot struct {
 	AttemptRef string
-	RunRef string
-	StageRef string
-	AttemptNo int
-	Status string
-	StartedAt time.Time
+	RunRef     string
+	StageRef   string
+	AttemptNo  int
+	Status     string
+	StartedAt  time.Time
 	FinishedAt *time.Time
-	FaultRef *string
-	OutputRef *string
+	FaultRef   *string
+	OutputRef  *string
 }
 
 type GetRunAttemptsService struct {
-	runs AuthorizedRunReader
+	runs     AuthorizedRunReader
 	attempts AttemptHistoryReader
 }
 
@@ -106,7 +106,9 @@ func validAttemptStatus(status string) bool {
 }
 
 func cloneAttemptTime(value *time.Time) *time.Time {
-	if value == nil { return nil }
+	if value == nil {
+		return nil
+	}
 	copy := value.UTC()
 	return &copy
 }

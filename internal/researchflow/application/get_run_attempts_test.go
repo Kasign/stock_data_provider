@@ -11,9 +11,9 @@ import (
 
 type attemptHistoryReaderStub struct {
 	attempts []domain.Attempt
-	err error
-	runRef string
-	calls int
+	err      error
+	runRef   string
+	calls    int
 }
 
 func (s *attemptHistoryReaderStub) ListAttemptsForRun(_ context.Context, runRef string) ([]domain.Attempt, error) {
@@ -34,7 +34,9 @@ func TestGetRunAttemptsReturnsAuthorizedStageBoundHistory(t *testing.T) {
 	runReader := &runReaderStub{result: validReadResult()}
 	authorizedRunReader := newGetRunService(t, runReader, &getRunAuthorizerStub{})
 	service, err := NewGetRunAttemptsService(authorizedRunReader, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := service.GetRunAttempts(context.Background(), "run-1")
 	if err != nil { t.Fatal(err) }
 	if reader.calls != 1 || reader.runRef != "run-1" || len(got) != 2 {
@@ -70,7 +72,9 @@ func TestGetRunAttemptsDoesNotReadHistoryWhenRunAuthorizationFails(t *testing.T)
 	if _, err := service.GetRunAttempts(context.Background(), "run-1"); !errors.Is(err, ErrRunAccessDenied) {
 		t.Fatalf("error = %v, want Run access denied", err)
 	}
-	if history.calls != 0 { t.Fatal("unauthorized Run reached Attempt history storage") }
+	if history.calls != 0 {
+		t.Fatal("unauthorized Run reached Attempt history storage")
+	}
 }
 
 func TestGetRunAttemptsRejectsInvalidRunReferenceBeforeRead(t *testing.T) {
@@ -80,5 +84,7 @@ func TestGetRunAttemptsRejectsInvalidRunReferenceBeforeRead(t *testing.T) {
 	if _, err := service.GetRunAttempts(context.Background(), " run-1"); !errors.Is(err, domain.ErrInvalidCommand) {
 		t.Fatalf("error = %v, want invalid command", err)
 	}
-	if history.calls != 0 { t.Fatal("invalid Run reference reached Attempt history storage") }
+	if history.calls != 0 {
+		t.Fatal("invalid Run reference reached Attempt history storage")
+	}
 }

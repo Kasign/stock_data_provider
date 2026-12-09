@@ -42,10 +42,10 @@ type CancelRunUseCase interface {
 }
 
 type OwnerServices struct {
-	CreateRun    CreateRunUseCase
-	GetRun       GetRunUseCase
-	CancelRun    CancelRunUseCase
-	GetRunResult GetRunResultUseCase
+	CreateRun      CreateRunUseCase
+	GetRun         GetRunUseCase
+	CancelRun      CancelRunUseCase
+	GetRunResult   GetRunResultUseCase
 	GetRunAttempts GetRunAttemptsUseCase
 }
 
