@@ -458,7 +458,7 @@ func TestAddEvidenceUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 
 func TestAddEvidenceReconcilesConcurrentIdempotentAppend(t *testing.T) {
 	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
-	repo := &evidenceRepoFake{appendErr: researcherrors.ErrConflict}
+	repo := &evidenceRepoFake{values: map[string]researchevidence.Evidence{}}
 	service, err := NewService(&contextRepoFake{}, repo, &authorizerFake{}, func() time.Time { return now }, &fixedIDs{})
 	if err != nil {
 		t.Fatal(err)
@@ -474,6 +474,18 @@ func TestAddEvidenceReconcilesConcurrentIdempotentAppend(t *testing.T) {
 			AuthorizationRef: "authorization:1", Limitations: []string{"news_available_at_unverified"},
 		},
 	}
+	existing := toDomainEvidence(command.Draft)
+	existing.EvidenceID = deterministicResearchID(EvidenceIDPrefix, command.IdempotencyKey)
+	existing.AuthorizationRef = "authorization:previous"
+	fingerprint, err := existing.ComputeContentFingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing.ContentFingerprint = fingerprint
+	if err := existing.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	repo.values[existing.EvidenceID] = existing
 	got, err := service.AddEvidence(context.Background(), command)
 	if err != nil {
 		t.Fatalf("concurrent Evidence append was not reconciled: %v", err)
