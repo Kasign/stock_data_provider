@@ -152,8 +152,6 @@ func TestDailyBarsMariaDBStaleFallbackDoesNotOverrideDegradedProvider(t *testing
 	}
 }
 
-
-
 // preloadedDailyBarsCache 用于验证 Redis 命中路径，不依赖外部 Redis 服务。
 type preloadedDailyBarsCache struct {
 	key  string
@@ -168,7 +166,7 @@ func (c preloadedDailyBarsCache) Get(_ context.Context, key string) ([]byte, boo
 }
 
 func (preloadedDailyBarsCache) Set(context.Context, string, []byte, time.Duration) error { return nil }
-func (preloadedDailyBarsCache) Ping(context.Context) error { return nil }
+func (preloadedDailyBarsCache) Ping(context.Context) error                               { return nil }
 
 func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
@@ -196,8 +194,8 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
 	}
 	payload, err := json.Marshal(struct {
-		Bars []model.DailyBar `json:"bars"`
-		Warnings []string `json:"warnings"`
+		Bars     []model.DailyBar `json:"bars"`
+		Warnings []string         `json:"warnings"`
 	}{Bars: []model.DailyBar{bar}, Warnings: []string{}})
 	if err != nil {
 		t.Fatalf("marshal cached daily bars: %v", err)
