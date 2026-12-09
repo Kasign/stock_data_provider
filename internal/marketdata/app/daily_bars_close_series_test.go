@@ -33,7 +33,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if err != nil {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
-	if got.Payload.SchemaVersion != "1.0.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
+	if got.Payload.SchemaVersion != "1.1.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
 		t.Fatalf("unexpected payload identity: %+v", got.Payload)
 	}
 	if got.Payload.Bars[0].Close != "43.49" || got.Payload.Bars[0].CloseEvidence.SourceToken != "43.4900" {
@@ -54,7 +54,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 		t.Fatalf("json.Unmarshal(payload) error = %v", err)
 	}
 	coverage, ok := document["coverage_evidence"].(map[string]any)
-	if !ok || coverage["calendar_quality_status"] != "valid" {
+	if !ok || coverage["calendar_quality_status"] != "valid" || coverage["requested_limit"] != float64(2) {
 		t.Fatalf("coverage evidence JSON keys do not match the contract: %s", encoded)
 	}
 	bars, ok := document["bars"].([]any)

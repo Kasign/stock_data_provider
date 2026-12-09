@@ -62,7 +62,7 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 	return CloseSeriesSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
 		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.0.0",
+		PayloadSchemaVersion:  "1.1.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           "quant_analysis",
@@ -78,6 +78,7 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 		Coverage: CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: "valid",
 			ExpectedTradingDays:   len(bars),
+			RequestedLimit:        len(bars),
 			MinimumRequiredBars:   len(bars),
 			CoverageSufficient:    true,
 		},

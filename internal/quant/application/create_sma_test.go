@@ -181,7 +181,7 @@ func validCreateSMASnapshot() CloseSeriesSnapshot {
 	}
 	return CloseSeriesSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.0.0", PayloadKind: "daily_bars_close_series",
+		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.1.0", PayloadKind: "daily_bars_close_series",
 		CallerRef: "principal:service:researchflow", PurposeCode: "quant_analysis",
 		Sources: []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
 		Symbol:  "600000.SH", StartDate: "2026-10-01", EndDate: "2026-10-20",
@@ -189,7 +189,7 @@ func validCreateSMASnapshot() CloseSeriesSnapshot {
 		TradingCalendarRef: "trading_calendar:sha256:" + strings.Repeat("b", 64),
 		QualityStatus:      "valid",
 		Coverage: CloseSeriesCoverageEvidence{
-			CalendarQualityStatus: "valid", ExpectedTradingDays: 20,
+			CalendarQualityStatus: "valid", ExpectedTradingDays: 20, RequestedLimit: 20,
 			MinimumRequiredBars: 20, CoverageSufficient: true,
 		},
 		Bars: bars,
