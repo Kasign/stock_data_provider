@@ -60,3 +60,32 @@ test("原因代码不会与 error_code 重复，也不会被拼成跨步骤行",
   });
   assert.deepEqual(lines, ["原因代码：quant_risk_input_trading_facts_unavailable"]);
 });
+
+
+test("结构化 Stage 诊断展示参数、PIT 质量与覆盖率策略，不展开大数组", () => {
+  const lines = taskEventDiagnosticLines({
+    reason_codes: ["quant_factor_input_coverage_below_policy"],
+    diagnostic_details: [{
+      reason_code: "quant_factor_input_coverage_below_policy",
+      system_as_of: "2026-12-09T10:14:15.607633Z",
+      parameters: { symbol: "000158.SZ", start_date: "2026-10-10", end_date: "2026-12-08", limit: 6, factor_code: "momentum_5d" },
+      input_quality: {
+        pit_evidence_available: true,
+        snapshot_quality: "valid",
+        calendar_quality: "valid",
+        coverage_sufficient: true,
+        observed_bars: 6,
+        minimum_required_bars: 4,
+        coverage_at_or_above_policy: false,
+        bar_qualities: ["valid", "valid", "valid"]
+      }
+    }]
+  });
+  assert.ok(lines.includes("证券：000158.SZ"));
+  assert.ok(lines.includes("实际样本数：6"));
+  assert.ok(lines.includes("最低样本数：4"));
+  assert.ok(lines.includes("Data 覆盖检查：是"));
+  assert.ok(lines.includes("Quant 覆盖率策略：否"));
+  assert.ok(lines.includes("SystemAsOf：2026-12-09T10:14:15.607633Z"));
+  assert.equal(lines.some((line) => line.includes("bar_qualities")), false);
+});

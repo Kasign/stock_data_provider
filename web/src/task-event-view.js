@@ -1,4 +1,4 @@
-import { taskEventDurationLabel, taskEventReasonCodes, taskEventStageLabel } from "./task-event-format.js";
+import { taskEventDurationLabel, taskEventReasonCodes, taskEventStageLabel, taskEventDiagnosticLines } from "./task-event-format.js";
 
 export function renderRunStatusView({ target, status = "", runId = "", runStatusLabel }) {
   const normalized = String(status || "").toLowerCase();
@@ -59,8 +59,19 @@ export function renderSelectedTaskEventView({
     ["服务端时间", event.at ? formatDateTime(event.at) : null],
     ["原因代码", reasonCodes.join("、")]
   ];
-  const durationLabel = taskEventDurationLabel(event.duration_ms);
+  if (typeof event.started_at === "string" && event.started_at) fields.push(["开始时间", formatDateTime(event.started_at)]);
+  if (typeof event.finished_at === "string" && event.finished_at) fields.push(["结束时间", formatDateTime(event.finished_at)]);
+  let duration = event.duration_ms;
+  if ((duration === undefined || duration === null || duration === "") && event.started_at && event.finished_at) {
+    const started = Date.parse(event.started_at);
+    const finished = Date.parse(event.finished_at);
+    if (Number.isFinite(started) && Number.isFinite(finished) && finished >= started) duration = finished - started;
+  }
+  const durationLabel = taskEventDurationLabel(duration);
   if (durationLabel) fields.push(["服务端耗时", durationLabel]);
+
+  const diagnosticLines = taskEventDiagnosticLines(event);
+  if (diagnosticLines.length) fields.push(["诊断详情", diagnosticLines.join("\n")]);
 
   const document = fieldsRoot.ownerDocument;
   fieldsRoot.replaceChildren();
