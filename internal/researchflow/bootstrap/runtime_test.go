@@ -156,7 +156,6 @@ func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
 	}
 }
 
-
 type runtimeFinalizationRouterStoreFake struct {
 	snapshot application.DeadlineFinalizationSnapshot
 }
