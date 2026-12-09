@@ -3390,13 +3390,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 		if s.store != nil {
 			if e := s.store.UpsertBars(ctx, bars); e != nil {
 				s.logger.Error("persist daily bars failed", "symbol", symbol, "source", p.Name(), "error", e)
-				warnings = append(warnings, "persistence_write_failed")
-				for j := range bars {
-					appendReasonOnce(&bars[j].QualityReasons, "persistence_write_failed")
-					if bars[j].QualityStatus == model.QualityValid {
-						degradeQualityStatus(&bars[j].QualityStatus)
-					}
-				}
+				return nil, false, nil, candidateCoverageEvidence, fmt.Errorf("persist daily bars: %w", e)
 			}
 		}
 		// 展示侧默认 forward，Quant 的 Close Series 契约冻结在 none 且只读 PIT。
