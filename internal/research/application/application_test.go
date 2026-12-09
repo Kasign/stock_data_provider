@@ -56,20 +56,33 @@ func (f *contextRepoFake) GetVersion(_ context.Context, id string, version int64
 }
 
 type evidenceRepoFake struct {
-	value     researchevidence.Evidence
-	values    map[string]researchevidence.Evidence
-	appended  bool
-	appendErr error
+	value          researchevidence.Evidence
+	values         map[string]researchevidence.Evidence
+	appended       bool
+	appendErr      error
+	appendCalls    int
+	storedRecords  int
 }
 
 func (f *evidenceRepoFake) Append(_ context.Context, value researchevidence.Evidence) error {
-	f.value = value
+	f.appendCalls++
+	if f.appendErr != nil {
+		return f.appendErr
+	}
 	if f.values == nil {
 		f.values = make(map[string]researchevidence.Evidence)
 	}
+	if existing, ok := f.values[value.EvidenceID]; ok {
+		if reflect.DeepEqual(existing, value) {
+			return nil
+		}
+		return researcherrors.ErrConflict
+	}
+	f.value = value
 	f.values[value.EvidenceID] = value
 	f.appended = true
-	return f.appendErr
+	f.storedRecords++
+	return nil
 }
 func (f *evidenceRepoFake) Get(_ context.Context, id string) (researchevidence.Evidence, error) {
 	if value, ok := f.values[id]; ok {
@@ -345,12 +358,38 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
 		ContentLevel: researchevidence.ContentMetadata, AuthorizationRef: "auth:1", Limitations: []string{},
 	}
-	got, err := service.AddEvidence(context.Background(), AddEvidenceCommand{CallerRef: "researchflow:worker-1", Draft: EvidenceDraft{EvidenceType: string(draft.EvidenceType), SourceOwner: string(draft.SourceOwner), SourceRef: draft.SourceRef, DerivedFromRefs: draft.DerivedFromRefs, SubjectRefs: draft.SubjectRefs, SystemObservedAt: draft.SystemObservedAt, SystemAsOf: draft.SystemAsOf, Stance: string(draft.Stance), QualityStatus: string(draft.QualityStatus), ContentLevel: string(draft.ContentLevel), AuthorizationRef: draft.AuthorizationRef, Limitations: draft.Limitations}})
+	command := AddEvidenceCommand{
+		CallerRef: "researchflow:worker-1", IdempotencyKey: "researchflow:run-evidence:run-1:news-1",
+		Draft: EvidenceDraft{
+			EvidenceType: string(draft.EvidenceType), SourceOwner: string(draft.SourceOwner), SourceRef: draft.SourceRef,
+			DerivedFromRefs: draft.DerivedFromRefs, SubjectRefs: draft.SubjectRefs,
+			SystemObservedAt: draft.SystemObservedAt, SystemAsOf: draft.SystemAsOf,
+			Stance: string(draft.Stance), QualityStatus: string(draft.QualityStatus),
+			ContentLevel: string(draft.ContentLevel), AuthorizationRef: draft.AuthorizationRef, Limitations: draft.Limitations,
+		},
+	}
+	got, err := service.AddEvidence(context.Background(), command)
 	if err != nil {
 		t.Fatalf("AddEvidence() error = %v, cause = %v", err, errors.Unwrap(err))
 	}
-	if got.EvidenceID != "ev_test-1" || got.ContentFingerprint == "" || !repo.appended || auth.calls != 1 {
+	if got.EvidenceID != deterministicResearchID(EvidenceIDPrefix, command.IdempotencyKey) ||
+		got.ContentFingerprint == "" || !repo.appended || auth.calls != 1 {
 		t.Fatalf("Evidence application flow incomplete: %+v", got)
+	}
+	replayed, err := service.AddEvidence(context.Background(), command)
+	if err != nil {
+		t.Fatalf("idempotent Evidence replay failed: %v", err)
+	}
+	if replayed.EvidenceID != got.EvidenceID || repo.storedRecords != 1 || repo.appendCalls != 2 || auth.calls != 2 {
+		t.Fatalf("Evidence replay created a duplicate or skipped authorization: first=%+v replay=%+v repo=%+v auth_calls=%d", got, replayed, repo, auth.calls)
+	}
+	conflicting := command
+	conflicting.Draft.SourceRef = "data:fact:changed"
+	if _, err := service.AddEvidence(context.Background(), conflicting); !errors.Is(err, researcherrors.ErrConflict) {
+		t.Fatalf("conflicting Evidence replay error=%v, want ErrConflict", err)
+	}
+	if repo.storedRecords != 1 {
+		t.Fatalf("conflicting Evidence replay persisted another row: %d", repo.storedRecords)
 	}
 	if _, err := service.GetEvidence(context.Background(), EvidenceRef{EvidenceID: got.EvidenceID, CallerRef: "researchflow:worker-1"}); err != nil {
 		t.Fatalf("authorized Evidence read failed: %v", err)
@@ -360,7 +399,7 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 		t.Fatal("revoked Evidence must not be returned")
 	}
 	repo.appended = false
-	if _, err := service.AddEvidence(context.Background(), AddEvidenceCommand{CallerRef: "researchflow:worker-1", Draft: EvidenceDraft{EvidenceType: string(draft.EvidenceType), SourceOwner: string(draft.SourceOwner), SourceRef: draft.SourceRef, DerivedFromRefs: draft.DerivedFromRefs, SubjectRefs: draft.SubjectRefs, SystemObservedAt: draft.SystemObservedAt, SystemAsOf: draft.SystemAsOf, Stance: string(draft.Stance), QualityStatus: string(draft.QualityStatus), ContentLevel: string(draft.ContentLevel), AuthorizationRef: draft.AuthorizationRef, Limitations: draft.Limitations}}); err == nil {
+	if _, err := service.AddEvidence(context.Background(), command); err == nil {
 		t.Fatal("revoked Evidence authorization must be rejected")
 	}
 	if repo.appended {
