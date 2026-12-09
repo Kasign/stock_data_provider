@@ -254,7 +254,7 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 			sort.Strings(symbols)
 			for _, symbol := range symbols {
 				window := windows[symbol]
-				_, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
+				snapshot, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
 					Symbol: symbol, StartDate: window.start, EndDate: window.end, Limit: window.limit,
 					AdjustmentBasis: marketdataapp.AdjustmentNone,
 					SystemObservedAtCutoff: nil,
