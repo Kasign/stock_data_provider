@@ -300,7 +300,6 @@ func TestUnadjustedCompanionCandidatesPrefersPrimaryAndDeduplicates(t *testing.T
 	}
 }
 
-
 // TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision 验证：
 // 即使展示侧直接从 MariaDB 读到复权行情，也必须补齐 Quant 使用的不复权 PIT revision。
 func TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision(t *testing.T) {

@@ -4072,22 +4072,6 @@ func (s *DataService) detectStoredDailyBarsBases(
 	return found
 }
 
-// persistUnadjustedCompanion 在 forward/backward 采集成功后补落一份不复权 revision。
-//
-// 存在理由：展示侧默认 forward，而 Quant 的 Close Series 契约冻结在
-// adjustment=none，并且只读 PIT、从不触发抓取。若版本表里只有 forward，
-// 量化阶段会永久 fail-closed，运维侧看到的却是「数据明明采到了」。
-// 版本表主键含 adjustment_basis，两个口径并存不冲突，也不会互相覆盖。
-//
-// 只在最新交易日尚未被 none 覆盖时补采一次：用最新一条 none revision 的
-// trade_date 与本次 forward 序列的最后一根比较，避免每个行情请求都多打一次
-// Provider。补采不绑定主采集命中的 Provider —— 主采集只证明 forward 可用，
-// 而只支持 none 的来源在 forward 采集里必然被跳过，恰恰是补采的合适来源。
-// 候选必须真正覆盖到最新交易日才算成功；覆盖不足不落库，否则会写入陈旧序列，
-// 让后续每一轮都重复补采且永远补不上。
-//
-// 伴随采集不属于请求语义，任何失败只记日志，既不改主请求结果，
-// 也不参与熔断计数（它不是在探测 Provider 可用性）。
 // persistUnadjustedCompanionForSeries 在展示侧成功返回一组复权行情后，确保同一窗口的不复权 PIT 序列也已准备。
 //
 // 缓存命中和 MariaDB 增量命中同样属于成功的行情读取，不能因为跳过 Provider 主采集
@@ -4130,6 +4114,15 @@ func dailyBarsHaveExactCloseEvidence(bars []model.DailyBar) bool {
 	return true
 }
 
+// persistUnadjustedCompanion 在 forward/backward 采集成功后补落一份不复权 revision。
+//
+// 展示侧默认 forward，而 Quant 的 Close Series 契约冻结在 adjustment=none，
+// 并且只读 PIT、从不触发抓取。若版本表里只有 forward，量化阶段会 fail-closed。
+// 版本表主键含 adjustment_basis，两个口径并存不冲突，也不会互相覆盖。
+//
+// 只在不复权序列未覆盖本次复权序列的日期数量或最新交易日时补采。
+// 候选必须覆盖相同数量且到达最新交易日，并提供精确 Close 证据；
+// 不完整或无法验证的序列不落库。伴随采集失败只记日志，不改变主行情请求结果。
 func (s *DataService) persistUnadjustedCompanion(
 	ctx context.Context,
 	p provider.DailyBarProvider,
@@ -4137,7 +4130,7 @@ func (s *DataService) persistUnadjustedCompanion(
 	limit int,
 	latestAdjustedTradeDate string,
 ) {
-	if s.store == nil || p == nil || latestAdjustedTradeDate == "" {
+	if s.store == nil || p == nil || limit <= 0 || latestAdjustedTradeDate == "" {
 		return
 	}
 	observedAt := s.nowUTC()
@@ -4149,12 +4142,14 @@ func (s *DataService) persistUnadjustedCompanion(
 	storedComplete := len(stored) >= limit && len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate
 	if storedComplete {
 		for _, bar := range stored {
-			if bar.QualityStatus != model.QualityValid || bar.ExactValues == nil ||
-				strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
-					storedComplete = false
-					break
-				}
+			if bar.QualityStatus != model.QualityValid {
+				storedComplete = false
+				break
 			}
+		}
+		if !dailyBarsHaveExactCloseEvidence(stored) {
+			storedComplete = false
+		}
 	}
 	if storedComplete {
 		return
