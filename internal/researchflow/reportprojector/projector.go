@@ -451,7 +451,7 @@ func (p *Projector) buildNewsConclusions(
 		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
-				IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
+			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
 				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano),
 				researchapp.NewsConclusionRuleSet, p.deps.PITMode),
 		})
