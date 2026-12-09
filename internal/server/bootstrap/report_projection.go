@@ -92,6 +92,9 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		// report-bearing Run must still see its Evidence, explicitly marked
 		// unverified rather than silently dropped.
 		AvailabilityMode: newscontract.AvailabilityModeDegraded,
+		IdempotencyKey: fmt.Sprintf("researchflow:run-evidence:%s:%s:%s:%s:%s",
+			runRef, newsID, systemAsOf.UTC().Format(time.RFC3339Nano),
+			string(newscontract.EvidenceContentSummary), newscontract.AvailabilityModeDegraded),
 	})
 	if err != nil {
 		return researchapp.EvidenceRecord{}, fmt.Errorf("import Run News evidence %s: %w", newsID, err)
