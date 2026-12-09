@@ -406,6 +406,76 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 		t.Fatal("unauthorized Evidence must not be persisted")
 	}
 }
+
+func TestAddEvidenceUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
+	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
+	repo := &evidenceRepoFake{}
+	auth := &authorizerFake{}
+	service, err := NewService(&contextRepoFake{}, repo, auth, func() time.Time { return now }, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := AddEvidenceCommand{
+		CallerRef: "researchflow:worker-1", IdempotencyKey: "reportprojector:evidence:run-1:news-1:version-1",
+		Draft: EvidenceDraft{
+			EvidenceType: string(researchevidence.TypeReportedFact), SourceOwner: string(researchevidence.SourceNews),
+			SourceRef: "news:source:1", SourceVersion: stringPointer("version-1"), SourceLocator: stringPointer("news-1"),
+			DerivedFromRefs: []string{}, SubjectRefs: []string{}, SystemObservedAt: now.Add(-time.Minute),
+			SystemAsOf: now, Stance: string(researchevidence.StanceNeutral),
+			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary),
+			AuthorizationRef: "authorization:1", Limitations: []string{"news_available_at_unverified"},
+		},
+	}
+	first, err := service.AddEvidence(context.Background(), command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command.Draft.AuthorizationRef = "authorization:refreshed"
+	second, err := service.AddEvidence(context.Background(), command)
+	if err != nil {
+		t.Fatalf("idempotent Evidence replay failed: %v", err)
+	}
+	if first.EvidenceID != second.EvidenceID || first.ContentFingerprint != second.ContentFingerprint ||
+		repo.appendCalls != 1 || auth.calls != 2 {
+		t.Fatalf("Evidence replay did not reuse immutable record or recheck authorization: first=%+v second=%+v appends=%d auth=%d",
+			first, second, repo.appendCalls, auth.calls)
+	}
+	command.Draft.SourceRef = "news:source:changed"
+	if _, err := service.AddEvidence(context.Background(), command); !errors.Is(err, researcherrors.ErrConflict) {
+		t.Fatalf("conflicting Evidence replay error=%v, want ErrConflict", err)
+	}
+	if repo.appendCalls != 1 {
+		t.Fatalf("conflicting Evidence replay appended another record: %d", repo.appendCalls)
+	}
+}
+
+func TestAddEvidenceReconcilesConcurrentIdempotentAppend(t *testing.T) {
+	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
+	repo := &evidenceRepoFake{appendErr: researcherrors.ErrConflict}
+	service, err := NewService(&contextRepoFake{}, repo, &authorizerFake{}, func() time.Time { return now }, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := AddEvidenceCommand{
+		CallerRef: "researchflow:worker-1", IdempotencyKey: "reportprojector:evidence:run-race:news-1:version-1",
+		Draft: EvidenceDraft{
+			EvidenceType: string(researchevidence.TypeReportedFact), SourceOwner: string(researchevidence.SourceNews),
+			SourceRef: "news:source:1", SourceVersion: stringPointer("version-1"), SourceLocator: stringPointer("news-1"),
+			DerivedFromRefs: []string{}, SubjectRefs: []string{}, SystemObservedAt: now.Add(-time.Minute),
+			SystemAsOf: now, Stance: string(researchevidence.StanceNeutral),
+			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary),
+			AuthorizationRef: "authorization:1", Limitations: []string{"news_available_at_unverified"},
+		},
+	}
+	got, err := service.AddEvidence(context.Background(), command)
+	if err != nil {
+		t.Fatalf("concurrent Evidence append was not reconciled: %v", err)
+	}
+	if got.EvidenceID != deterministicResearchID(EvidenceIDPrefix, command.IdempotencyKey) || repo.appendCalls != 1 {
+		t.Fatalf("concurrent Evidence append did not reuse stable identity: evidence=%+v appends=%d", got, repo.appendCalls)
+	}
+}
+
 func TestNewServiceRequiresSourceOwnerAuthorizationAdapter(t *testing.T) {
 	_, err := NewService(&contextRepoFake{}, &evidenceRepoFake{}, nil, nil, nil)
 	if err == nil {
