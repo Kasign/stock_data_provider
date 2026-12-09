@@ -406,12 +406,12 @@ func TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision(t *t
 	cleanup()
 	defer cleanup()
 
-	noneBars := unadjustedTestBars(symbol, "sina-test-unadjusted")
+	noneBars := unadjustedTestBars(symbol, "netease-test-unadjusted")
 	for index := range noneBars {
-		noneBars[index].Source = "sina"
+		noneBars[index].Source = "netease"
 	}
 	barProvider := &basisSwitchBarProvider{
-		name:       "sina",
+		name:       "netease",
 		unadjusted: noneBars,
 		forwardErr: errors.New("forward adjustment unavailable"),
 	}
@@ -442,7 +442,7 @@ func TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision(t *t
 		t.Fatalf("unadjusted PIT revisions = %d, want 2", len(stored))
 	}
 	for _, bar := range stored {
-		if bar.Source != "sina" || bar.AdjustmentBasis != model.AdjustmentNone {
+		if bar.Source != "netease" || bar.AdjustmentBasis != model.AdjustmentNone {
 			t.Fatalf("stored unadjusted revision has wrong identity: source=%q basis=%q", bar.Source, bar.AdjustmentBasis)
 		}
 	}
