@@ -25,7 +25,7 @@ func (f *fixedIDs) NewID(prefix string) (string, error) {
 
 type contextRepoFake struct {
 	value       researchcontext.Context
-	appendErr  error
+	appendErr   error
 	appendCalls int
 }
 
@@ -139,7 +139,7 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 			SectionID: "financials", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerData),
 			SourceRefs: []string{"data:snapshot:1"}, EvidenceRefs: []string{}, QualityStatus: string(researchcontext.QualityValid),
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
-		}}, QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		}}, QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}, BuilderVersion: "1.0.0",
 	}
 	got, err := service.CreateContext(context.Background(), command)
@@ -153,7 +153,6 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 		t.Fatal("Context was not persisted")
 	}
 }
-
 
 func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	createdAt := []time.Time{
@@ -606,7 +605,6 @@ func TestCreateAndGetHypothesisUseApplicationDTO(t *testing.T) {
 		t.Fatalf("unexpected Claim DTO: %+v", read)
 	}
 }
-
 
 func TestCreateClaimUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
