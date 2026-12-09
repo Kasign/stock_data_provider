@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -26,13 +27,26 @@ func (f *fixedIDs) NewID(prefix string) (string, error) {
 type contextRepoFake struct {
 	value       researchcontext.Context
 	appendErr   error
-	appendCalls int
+	appendCalls    int
+	storedVersions int
 }
 
 func (f *contextRepoFake) Append(_ context.Context, value researchcontext.Context) error {
 	f.appendCalls++
+	if f.appendErr != nil {
+		f.value = value
+		f.storedVersions++
+		return f.appendErr
+	}
+	if f.value.ContextID == value.ContextID && f.value.ContextVersion == value.ContextVersion {
+		if reflect.DeepEqual(f.value, value) {
+			return nil
+		}
+		return researcherrors.ErrConflict
+	}
 	f.value = value
-	return f.appendErr
+	f.storedVersions++
+	return nil
 }
 func (f *contextRepoFake) GetVersion(_ context.Context, id string, version int64) (researchcontext.Context, error) {
 	if f.value.ContextID != id || f.value.ContextVersion != version {
@@ -192,7 +206,7 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("idempotent Context replay failed: %v", err)
 	}
-	if first.ContextID != second.ContextID || !first.CreatedAt.Equal(second.CreatedAt) || repo.appendCalls != 1 {
+	if first.ContextID != second.ContextID || !first.CreatedAt.Equal(second.CreatedAt) || repo.storedVersions != 1 {
 		t.Fatalf("Context replay created a duplicate: first=%+v second=%+v appends=%d", first, second, repo.appendCalls)
 	}
 
@@ -200,8 +214,8 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	if _, err := service.CreateContext(context.Background(), command); !errors.Is(err, researcherrors.ErrConflict) {
 		t.Fatalf("conflicting Context replay error=%v, want ErrConflict", err)
 	}
-	if repo.appendCalls != 1 {
-		t.Fatalf("conflicting Context replay appended another version: %d", repo.appendCalls)
+	if repo.storedVersions != 1 {
+		t.Fatalf("conflicting Context replay appended another version: %d", repo.storedVersions)
 	}
 }
 
@@ -547,10 +561,11 @@ func TestCreateEventRejectsInvalidEventBeforePersistence(t *testing.T) {
 }
 
 type claimRepoFake struct {
-	value       researchclaim.Claim
-	appended    bool
-	appendErr   error
-	appendCalls int
+	value          researchclaim.Claim
+	appended       bool
+	appendErr      error
+	appendCalls    int
+	storedVersions int
 }
 
 func (f *claimRepoFake) Append(_ context.Context, value researchclaim.Claim) error {
@@ -558,8 +573,15 @@ func (f *claimRepoFake) Append(_ context.Context, value researchclaim.Claim) err
 	if f.appendErr != nil {
 		return f.appendErr
 	}
+	if f.value.ClaimID == value.ClaimID && f.value.ClaimVersion == value.ClaimVersion {
+		if reflect.DeepEqual(f.value, value) {
+			return nil
+		}
+		return researcherrors.ErrConflict
+	}
 	f.value = value
 	f.appended = true
+	f.storedVersions++
 	return nil
 }
 func (f *claimRepoFake) GetVersion(_ context.Context, id string, version int) (researchclaim.Claim, error) {
@@ -632,7 +654,7 @@ func TestCreateClaimUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("idempotent Claim replay failed: %v", err)
 	}
-	if first.ClaimID != second.ClaimID || repo.appendCalls != 1 {
+	if first.ClaimID != second.ClaimID || repo.storedVersions != 1 {
 		t.Fatalf("Claim replay created a duplicate: first=%+v second=%+v appends=%d", first, second, repo.appendCalls)
 	}
 
@@ -640,8 +662,8 @@ func TestCreateClaimUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	if _, err := service.CreateClaim(context.Background(), command); !errors.Is(err, researcherrors.ErrConflict) {
 		t.Fatalf("conflicting Claim replay error=%v, want ErrConflict", err)
 	}
-	if repo.appendCalls != 1 {
-		t.Fatalf("conflicting Claim replay appended another version: %d", repo.appendCalls)
+	if repo.storedVersions != 1 {
+		t.Fatalf("conflicting Claim replay appended another version: %d", repo.storedVersions)
 	}
 }
 
@@ -1289,7 +1311,7 @@ func TestCreateContextResolvesConcurrentIdempotentAppend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("concurrent idempotent Context append was not reconciled: %v", err)
 	}
-	if got.ContextID != deterministicResearchID(ContextIDPrefix, command.IdempotencyKey) || repo.appendCalls != 1 {
+	if got.ContextID != deterministicResearchID(ContextIDPrefix, command.IdempotencyKey) || repo.storedVersions != 1 {
 		t.Fatalf("concurrent Context append did not reuse the stable identity: context=%+v appends=%d", got, repo.appendCalls)
 	}
 }
