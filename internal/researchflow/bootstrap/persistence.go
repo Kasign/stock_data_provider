@@ -25,6 +25,7 @@ type persistenceStore interface {
 	RunEvidenceLedger
 	application.StageOutputResourceReader
 	application.AttemptReader
+	application.AttemptHistoryReader
 	application.OutboxStore
 	application.DomainRunReader
 	application.RunResultReader

@@ -32,6 +32,10 @@ type researchflowRunInputPreparer interface {
 	PrepareRunInputs(context.Context, json.RawMessage) error
 }
 
+type researchflowGetRunAttemptsUseCase interface {
+	GetRunAttempts(context.Context, string) ([]researchflowbootstrap.AttemptSnapshot, error)
+}
+
 type researchflowGetRunResultUseCase interface {
 	GetRunResult(context.Context, string) (researchflowbootstrap.RunResultRecord, error)
 }
@@ -49,6 +53,7 @@ type researchflowOwnerComposition struct {
 	getRun           researchflowGetRunUseCase
 	cancelRun        researchflowCancelRunUseCase
 	getRunResult     researchflowGetRunResultUseCase
+	getRunAttempts researchflowGetRunAttemptsUseCase
 }
 
 func newResearchflowOwnerComposition(
@@ -92,6 +97,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
 		getRun: services.GetRun, cancelRun: services.CancelRun,
+		getRunAttempts: services.GetRunAttempts,
 		getRunResult: services.GetRunResult,
 	}, nil
 }

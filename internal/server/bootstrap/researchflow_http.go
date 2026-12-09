@@ -78,6 +78,9 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 	if resultRead != nil {
 		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/results", handler.getResults)
 	}
+	if owner.researchflow.getRunAttempts != nil {
+		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/attempts", handler.getAttempts)
+	}
 	if handler.reportRead != nil {
 		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/result", handler.getReport)
 	}
@@ -186,6 +189,29 @@ func (h *researchflowHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeAggregate(w, http.StatusOK, researchflowbootstrap.RunReadModel{Run: result.Run, Stages: result.Stages, ResultSummary: result.ResultSummary})
+}
+
+// getAttempts 返回指定 Run 的持久化 Attempt 历史。Run 资源级授权由 Researchflow Application 用例完成。
+func (h *researchflowHTTPHandler) getAttempts(w http.ResponseWriter, r *http.Request) {
+	if h.composition == nil || h.composition.getRunAttempts == nil {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.attempt_history_unavailable",
+			Message: "Researchflow Attempt history read is not configured",
+		})
+		return
+	}
+	runRef := r.PathValue("run_ref")
+	attempts, err := h.composition.getRunAttempts.GetRunAttempts(r.Context(), runRef)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	response := publicdto.RunAttemptsFromApplication(runRef, attempts)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // getResults 实现阶段 2.3 的正式结果读取路径。

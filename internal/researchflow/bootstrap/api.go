@@ -18,6 +18,7 @@ type (
 	RunSnapshot           = application.RunSnapshot
 	StageSnapshot         = application.StageSnapshot
 	ResultSummarySnapshot = application.ResultSummarySnapshot
+	AttemptSnapshot = application.AttemptSnapshot
 )
 
 // Run/Stage status values are part of the stable Bootstrap read contract.

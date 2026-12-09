@@ -70,6 +70,41 @@ type Stage struct {
 	FinishedAt        *time.Time `json:"finished_at"`
 }
 
+// RunAttempt 是面向 WebUI 的 Attempt 历史投影，不包含 Worker 租约和 fencing 内部字段。
+type RunAttempt struct {
+	SchemaVersion string `json:"schema_version"`
+	AttemptRef string `json:"attempt_ref"`
+	RunRef string `json:"run_ref"`
+	StageRef string `json:"stage_ref"`
+	AttemptNo int `json:"attempt_no"`
+	Status string `json:"status"`
+	StartedAt time.Time `json:"started_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+	FaultRef *string `json:"fault_ref"`
+	OutputRef *string `json:"output_ref"`
+}
+
+type RunAttemptsResponse struct {
+	SchemaVersion string `json:"schema_version"`
+	RunRef string `json:"run_ref"`
+	Attempts []RunAttempt `json:"attempts"`
+}
+
+const RunAttemptsSchemaVersion = "1.0.0"
+
+func RunAttemptsFromApplication(runRef string, values []application.AttemptSnapshot) RunAttemptsResponse {
+	out := RunAttemptsResponse{SchemaVersion: RunAttemptsSchemaVersion, RunRef: runRef, Attempts: make([]RunAttempt, 0, len(values))}
+	for _, value := range values {
+		out.Attempts = append(out.Attempts, RunAttempt{
+			SchemaVersion: RunAttemptsSchemaVersion, AttemptRef: value.AttemptRef, RunRef: value.RunRef,
+			StageRef: value.StageRef, AttemptNo: value.AttemptNo, Status: value.Status,
+			StartedAt: value.StartedAt.UTC(), FinishedAt: cloneTimePointer(value.FinishedAt),
+			FaultRef: cloneStringPointer(value.FaultRef), OutputRef: cloneStringPointer(value.OutputRef),
+		})
+	}
+	return out
+}
+
 // CreateRunRequest is the versioned HTTP input contract. It is deliberately
 // independent from the Researchflow Domain command type.
 type CreateRunRequest struct {
