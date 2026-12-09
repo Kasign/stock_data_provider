@@ -33,7 +33,7 @@ const (
 
 // InputQualityFacts 是 Data Snapshot 已经记录的、用于适用性判定的全部事实。
 // 其中 CoverageAtOrAbovePolicy 由调用方用精确有理数比较后给出，避免在映射表里
-// 引入浮点比较；PITEvidenceAvailable 表达 system_as_of 是否可信且与请求一致。
+// 引入浮点比较；ExpectedSampleBars 是 min(ExpectedTradingDays, RequestedLimit)，用于解释 Quant 实际门槛分母。
 //
 // 除用于判定外，这些事实还作为诊断详情（Details）落库，让 Stage 层与前端诊断
 // JSON 能还原"哪一天、哪份快照、为什么没过门禁"，而不只是一个 reason code。

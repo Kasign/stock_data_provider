@@ -26,7 +26,8 @@ type closeSeriesValidationPolicy struct {
 }
 
 // validateAuthorizedCloseSeriesSnapshot 校验 Data 已授权 Snapshot 的身份、Provider 绑定、
-// PIT/日历/逐 bar 质量证据、覆盖率与可信时点边界。授权判定仍由 Data Owner Reader 完成，
+// PIT/日历/逐 bar 质量证据、覆盖率与可信时点边界。覆盖率分母是 min(整个区间交易日数, 请求样本上限)，
+// 因为 Limit 表示最多取多少根最近样本，不代表要求覆盖整个自然日期窗口。授权判定仍由 Data Owner Reader 完成，
 // 本函数只校验返回投影与调用请求的绑定关系，不重新判定授权。
 func validateAuthorizedCloseSeriesSnapshot(
 	snapshot CloseSeriesSnapshot,
