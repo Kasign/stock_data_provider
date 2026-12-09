@@ -562,6 +562,48 @@ func (r *MySQLRunRepository) GetAttempt(ctx context.Context, attemptRef string) 
 	return attempt, nil
 }
 
+// ListAttemptsForRun loads the immutable execution history for one Run.
+// Worker lease ownership and fencing fields are intentionally excluded.
+func (r *MySQLRunRepository) ListAttemptsForRun(ctx context.Context, runRef string) ([]domain.Attempt, error) {
+	if err := r.validateRunRef(runRef); err != nil {
+		return nil, err
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT
+		a.attempt_ref, a.stage_ref, a.attempt_no, a.status, a.started_at,
+		a.finished_at, a.fault_ref, a.output_ref
+		FROM researchflow_attempts a
+		INNER JOIN researchflow_stages s ON s.stage_ref = a.stage_ref
+		WHERE s.run_ref = ?
+		ORDER BY s.created_at ASC, s.stage_code ASC, a.attempt_no ASC, a.started_at ASC, a.attempt_ref ASC`, runRef)
+	if err != nil {
+		return nil, fmt.Errorf("query Researchflow Attempt history for Run %q: %w", runRef, err)
+	}
+	defer rows.Close()
+	attempts := make([]domain.Attempt, 0)
+	for rows.Next() {
+		var attempt domain.Attempt
+		var status, startedAt string
+		var finishedAt, faultRef, outputRef sql.NullString
+		if err := rows.Scan(&attempt.Ref, &attempt.StageRef, &attempt.Number, &status, &startedAt, &finishedAt, &faultRef, &outputRef); err != nil {
+			return nil, fmt.Errorf("scan Researchflow Attempt history: %w", err)
+		}
+		attempt.Status = domain.AttemptStatus(status)
+		if attempt.StartedAt, err = parseResearchflowTime(startedAt); err != nil {
+			return nil, fmt.Errorf("decode Researchflow Attempt start time: %w", err)
+		}
+		if attempt.FinishedAt, err = parseNullableResearchflowTime(finishedAt); err != nil {
+			return nil, fmt.Errorf("decode Researchflow Attempt finish time: %w", err)
+		}
+		attempt.FaultRef = stringPointer(faultRef)
+		attempt.OutputRef = stringPointer(outputRef)
+		attempts = append(attempts, attempt)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate Researchflow Attempt history: %w", err)
+	}
+	return attempts, nil
+}
+
 func (r *MySQLRunRepository) validateRunRef(ref string) error {
 	if r == nil || r.db == nil {
 		return errors.New("researchflow SQL database is not configured")
