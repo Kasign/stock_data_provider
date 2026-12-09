@@ -118,3 +118,16 @@ test("completed 统计只认可产出被跳过的步骤，不把 skipped 当失�
   assert.equal(summary.unfinishedStages, 0);
   assert.equal(summary.errorMessage, "");
 });
+
+\ntest("runStageToTaskEvent 只挂载与当前 Stage 关联的真实 Attempt 历史", () => {
+  const attempt = {
+    attempt_ref: "attempt-1", run_ref: "run-1", stage_ref: "stage-1",
+    attempt_no: 2, status: "failed", started_at: "2026-12-09T08:00:00Z"
+  };
+  const event = runStageToTaskEvent({
+    stageRef: "stage-1", stageCode: "quant.sma20", status: "failed", reasonCodes: []
+  }, 1, { attempts: [attempt], loaded: true });
+  assert.deepEqual(event.attempts, [attempt]);
+  assert.equal(event.attempt_history_loaded, true);
+  assert.equal(event.attempt_history_error, "");
+});

@@ -24,7 +24,18 @@ export function buildTaskEventNodeModel({
     title,
     meta: metaParts.join(" · "),
     message: event.message || "该步骤状态：" + statusLabel,
-    diagnostics: taskEventDiagnosticLines(event)
+    diagnostics: taskEventDiagnosticLines(event),
+    attempts: Array.isArray(event.attempts) ? event.attempts : [],
+    attemptHistoryLoaded: event.attempt_history_loaded === true,
+    attemptHistoryError: typeof event.attempt_history_error === "string" ? event.attempt_history_error : "",
+    attemptLines: (Array.isArray(event.attempts) ? event.attempts : []).map((attempt) => {
+      const parts = ["Attempt #" + attempt.attempt_no, String(attempt.status || "状态未报告")];
+      if (attempt.started_at) parts.push("开始 " + formatDateTime(attempt.started_at));
+      if (attempt.finished_at) parts.push("结束 " + formatDateTime(attempt.finished_at));
+      if (attempt.fault_ref) parts.push("Fault " + attempt.fault_ref);
+      if (attempt.output_ref) parts.push("Output " + attempt.output_ref);
+      return parts.join(" · ");
+    })
   };
 }
 
@@ -85,6 +96,23 @@ export function buildTaskEventNode({
     diagnostic.className = "event-diagnostic";
     diagnostic.textContent = line;
     content.append(diagnostic);
+  }
+  if (model.attemptHistoryError) {
+    const line = document.createElement("span");
+    line.className = "event-diagnostic";
+    line.textContent = "Attempt 历史读取失败：" + model.attemptHistoryError;
+    content.append(line);
+  } else if (model.attemptHistoryLoaded && model.attempts.length === 0) {
+    const line = document.createElement("span");
+    line.className = "event-diagnostic";
+    line.textContent = "暂无 Attempt 记录";
+    content.append(line);
+  }
+  for (const line of model.attemptLines) {
+    const attempt = document.createElement("span");
+    attempt.className = "event-diagnostic event-attempt";
+    attempt.textContent = line;
+    content.append(attempt);
   }
   const select = document.createElement("button");
   select.type = "button";

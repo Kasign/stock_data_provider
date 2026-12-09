@@ -73,7 +73,7 @@ function parseDiagnosticRefs(refs) {
   return { parsed, raw };
 }
 
-export function runStageToTaskEvent(stage, sequence) {
+export function runStageToTaskEvent(stage, sequence, attemptHistory = {}) {
   if (!stage || typeof stage !== "object" || typeof stage.stageCode !== "string" || !stage.stageCode) {
     throw new Error("Stage 缺少有效 stage_code");
   }
@@ -92,7 +92,10 @@ export function runStageToTaskEvent(stage, sequence) {
     started_at: stage.startedAt ?? null,
     finished_at: stage.finishedAt ?? null,
     diagnostic_refs: diagnostic.raw,
-    diagnostic_details: diagnostic.parsed.length ? diagnostic.parsed : null
+    diagnostic_details: diagnostic.parsed.length ? diagnostic.parsed : null,
+    attempts: Array.isArray(attemptHistory.attempts) ? attemptHistory.attempts : [],
+    attempt_history_loaded: attemptHistory.loaded === true,
+    attempt_history_error: typeof attemptHistory.error === "string" ? attemptHistory.error : ""
   };
 }
 

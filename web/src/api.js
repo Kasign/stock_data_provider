@@ -548,6 +548,17 @@ export function getResearchflowRun(settings, runRef, signal) {
   return request("/api/v1/researchflow/runs/" + encodeURIComponent(value), { signal });
 }
 
+export function getResearchflowRunAttempts(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/attempts", {
+    signal,
+    timeoutMs: 20000
+  });
+}
+
 export function cancelResearchflowRun(settings, runRef, signal) {
   const value = String(runRef ?? "").trim();
   if (!value || value !== String(runRef) || value.length > 255) {

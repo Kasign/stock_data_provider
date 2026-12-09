@@ -101,3 +101,23 @@ test("Stage 节点展示服务端开始结束时间和真实诊断详情", () =>
   assert.ok(view.diagnostics.includes("证券：000158.SZ"));
   assert.ok(view.diagnostics.includes("Quant 覆盖率策略：否"));
 });
+
+\ntest("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时", () => {
+  const view = model({
+    sequence: 1,
+    event: {
+      event: "stage_status", stage_code: "quant.sma20", status: "failed",
+      attempt_history_loaded: true,
+      attempts: [{
+        attempt_no: 2, status: "failed",
+        started_at: "2026-12-09T08:00:00Z",
+        finished_at: "2026-12-09T08:00:02Z",
+        fault_ref: "fault-2", output_ref: "output-2"
+      }]
+    }
+  });
+  assert.equal(view.attemptHistoryLoaded, true);
+  assert.deepEqual(view.attemptLines, [
+    "Attempt #2 · failed · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2"
+  ]);
+});

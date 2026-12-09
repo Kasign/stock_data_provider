@@ -11,7 +11,8 @@ import {
   getResearchflowTemplates,
   getQuantResearchReportView,
   getQuantResearchResultsView,
-  getQuantResearchRunView
+  getQuantResearchRunView,
+  getResearchflowRunAttempts
 } from "../../api.js";
 import { projectTemplateCatalog } from "../../researchflow-flow.js";
 import { buildTaskEventListViewModel } from "../../task-event-list-view-model.js";
@@ -221,10 +222,11 @@ function renderTask(task) {
 function renderTaskEvents() {
   const readStatus = $("#task-events-read-status");
   if (readStatus) {
-    readStatus.hidden = !state.taskEventsError;
-    readStatus.textContent = state.taskEventsError
-      ? "阶段事件读取提示：" + state.taskEventsError + "。已保留当前可用事件；任务状态可独立刷新。"
-      : "";
+    const messages = [];
+    if (state.taskEventsError) messages.push("阶段状态读取提示：" + state.taskEventsError);
+    if (state.runAttemptsError) messages.push("Attempt 历史读取提示：" + state.runAttemptsError);
+    readStatus.hidden = messages.length === 0;
+    readStatus.textContent = messages.length ? messages.join("；") + "。Run 状态仍可独立刷新。" : "";
   }
   const list = $("#task-events");
   list.replaceChildren();
@@ -618,12 +620,20 @@ async function pollTask(generation = state.pollGeneration) {
   const controller = new AbortController();
   state.pollController = controller;
   let viewResult;
+  let attemptsResult;
   try {
-    // SRV-CTR-001：Run/Stage 聚合一次取全，无事件分页、无 attempt 明细。
     const view = await getQuantResearchRunView(requestSettings, runRef, controller.signal);
     viewResult = { status: "fulfilled", value: view };
   } catch (error) {
     viewResult = { status: "rejected", reason: error };
+  }
+  if (viewResult.status === "fulfilled") {
+    try {
+      const history = await getResearchflowRunAttempts(requestSettings, runRef, controller.signal);
+      attemptsResult = { status: "fulfilled", value: history };
+    } catch (error) {
+      attemptsResult = { status: "rejected", reason: error };
+    }
   }
   if (state.pollController === controller) state.pollController = null;
   if (generation !== state.pollGeneration || runRef !== state.taskId || endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase || state.settings.analysisBase !== runBase) return;
@@ -640,10 +650,40 @@ async function pollTask(generation = state.pollGeneration) {
       state.taskEventsError = "";
       state.taskEvents.clear();
       state.runView = view;
+      const attemptsByStage = new Map();
+      let attemptHistoryError = "";
+      let attemptHistoryLoaded = false;
+      if (attemptsResult?.status === "fulfilled") {
+        const history = attemptsResult.value;
+        const stageRefs = new Set(view.stages.map((stage) => stage.stageRef));
+        if (history?.run_ref !== runRef || !Array.isArray(history.attempts) || history.attempts.some((attempt) =>
+          !attempt || attempt.run_ref !== runRef || !stageRefs.has(attempt.stage_ref) ||
+          typeof attempt.attempt_ref !== "string" || !attempt.attempt_ref ||
+          !Number.isInteger(attempt.attempt_no) || attempt.attempt_no < 1 ||
+          typeof attempt.status !== "string" || typeof attempt.started_at !== "string"
+        )) {
+          attemptHistoryError = "服务端 Attempt 历史响应结构或 Run/Stage 身份不一致";
+        } else {
+          attemptHistoryLoaded = true;
+          for (const attempt of history.attempts) {
+            const list = attemptsByStage.get(attempt.stage_ref) || [];
+            list.push(attempt);
+            attemptsByStage.set(attempt.stage_ref, list);
+          }
+        }
+      } else if (attemptsResult?.status === "rejected") {
+        attemptHistoryError = errorMessage(attemptsResult.reason);
+      }
+      state.runAttemptsLoaded = attemptHistoryLoaded;
+      state.runAttemptsError = attemptHistoryError;
       let sequence = 0;
       for (const stage of view.stages) {
         sequence += 1;
-        const event = runStageToTaskEvent(stage, sequence);
+        const event = runStageToTaskEvent(stage, sequence, {
+          attempts: attemptsByStage.get(stage.stageRef) || [],
+          loaded: attemptHistoryLoaded,
+          error: attemptHistoryError
+        });
         state.taskEvents.set(event.sequence, event);
         state.taskSequence = Math.max(state.taskSequence, event.sequence);
       }
@@ -859,6 +899,8 @@ async function createTask(event) {
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   state.runView = null;
+  state.runAttemptsLoaded = false;
+  state.runAttemptsError = "";
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
