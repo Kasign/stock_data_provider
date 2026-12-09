@@ -395,8 +395,8 @@ func validateResearchIdempotencyKey(key string) error {
 	if key == "" {
 		return nil
 	}
-	if strings.TrimSpace(key) != key || len(key) > 512 {
-		return errors.New("idempotency key must be trimmed and at most 512 bytes")
+	if strings.TrimSpace(key) != key || len(key) > 1024 {
+		return errors.New("idempotency key must be trimmed and at most 1024 bytes")
 	}
 	return nil
 }
