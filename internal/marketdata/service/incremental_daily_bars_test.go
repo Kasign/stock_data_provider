@@ -124,6 +124,10 @@ func TestDailyBarsIncrementalStoreFetchesOnlyMissingGap(t *testing.T) {
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
 		nil,
 	)
+	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-08")}
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-04")}
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 
 	bars, fromCache, _, err := svc.DailyBars(ctx, "600519.SH", "1990-01-02", "1990-01-04", 10, model.AdjustmentNone)
 	if err != nil {
@@ -183,6 +187,8 @@ func TestDailyBarsIncrementalStoreServedEntirelySkipsProvider(t *testing.T) {
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
 		nil,
 	)
+	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-02-01", "1990-02-02")}
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 
 	bars, _, warnings, err := svc.DailyBars(ctx, "600519.SH", "1990-02-01", "1990-02-02", 10, model.AdjustmentNone)
 	if err != nil {
@@ -269,6 +275,34 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 			t.Fatalf("provider range[%d] = %+v, want %+v", i, rec.seenRanges[i], want[i])
 		}
 	}
+}
+
+func incrementalTestCalendar(start, end string) *model.TradingCalendarSnapshot {
+	startDate, err := time.Parse("2006-01-02", start)
+	if err != nil {
+		panic(err)
+	}
+	endDate, err := time.Parse("2006-01-02", end)
+	if err != nil {
+		panic(err)
+	}
+	snapshot := &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: start, EndDate: end,
+		Source: "calendar-test", SourceVersion: "calendar-test-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
+	}
+	for date := startDate; !date.After(endDate); date = date.AddDate(0, 0, 1) {
+		weekday := date.Weekday()
+		isTradingDay := weekday != time.Saturday && weekday != time.Sunday
+		snapshot.Items = append(snapshot.Items, model.TradingCalendarDay{
+			Date: date.Format("2006-01-02"), IsTradingDay: isTradingDay,
+		})
+		if isTradingDay {
+			snapshot.TradingDays++
+		}
+	}
+	snapshot.TotalDays = len(snapshot.Items)
+	return snapshot
 }
 
 // gapRecorder 记录 Provider 收到的日线查询区间，用于断言增量补齐只查缺口。
