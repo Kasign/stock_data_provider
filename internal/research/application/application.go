@@ -368,18 +368,6 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 	if err := value.Validate(); err != nil {
 		return ResearchContext{}, validationFault("invalid_research_context", "Research Context is invalid", err)
 	}
-	if idempotencyKey != "" {
-		existing, readErr := s.contexts.GetVersion(ctx, id, 1)
-		if readErr == nil {
-			if sameResearchContextContent(existing, value) {
-				return fromDomainContext(existing), nil
-			}
-			return ResearchContext{}, mapRepositoryError(researcherrors.ErrConflict)
-		}
-		if !errors.Is(readErr, researcherrors.ErrNotFound) {
-			return ResearchContext{}, mapRepositoryError(readErr)
-		}
-	}
 	if err := s.contexts.Append(ctx, value); err != nil {
 		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
 			existing, readErr := s.contexts.GetVersion(ctx, id, 1)
@@ -861,31 +849,7 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf, command.PITMode); err != nil {
 		return Claim{}, err
 	}
-	if idempotencyKey != "" {
-		existing, readErr := s.claims.GetVersion(ctx, id, 1)
-		if readErr == nil {
-			if reflect.DeepEqual(existing, value) {
-				return fromDomainClaim(existing), nil
-			}
-			return Claim{}, mapRepositoryError(researcherrors.ErrConflict)
-		}
-		if !errors.Is(readErr, researcherrors.ErrNotFound) {
-			return Claim{}, mapRepositoryError(readErr)
-		}
-	}
 	if err := s.claims.Append(ctx, value); err != nil {
-		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
-			existing, readErr := s.claims.GetVersion(ctx, id, 1)
-			if readErr == nil {
-				if reflect.DeepEqual(existing, value) {
-					return fromDomainClaim(existing), nil
-				}
-				return Claim{}, mapRepositoryError(researcherrors.ErrConflict)
-			}
-			if !errors.Is(readErr, researcherrors.ErrNotFound) {
-				return Claim{}, mapRepositoryError(readErr)
-			}
-		}
 		return Claim{}, mapRepositoryError(err)
 	}
 	return fromDomainClaim(value), nil
