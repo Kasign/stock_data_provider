@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -153,4 +154,108 @@ func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
 	if _, err := storeErr.OutputKind(ctx, "report.research", "1.0.0"); err == nil {
 		t.Fatal("a template read error must fail closed")
 	}
+}
+
+
+type runtimeFinalizationRouterStoreFake struct {
+	snapshot application.DeadlineFinalizationSnapshot
+}
+
+func (f runtimeFinalizationRouterStoreFake) LoadRunFinalizationSnapshot(context.Context, string) (application.DeadlineFinalizationSnapshot, error) {
+	return f.snapshot, nil
+}
+
+type runtimeBlockingNormalFinalizerFake struct {
+	started chan struct{}
+	release chan struct{}
+	run     domain.Run
+}
+
+func (f *runtimeBlockingNormalFinalizerFake) Finalize(context.Context, string) (application.RunFinalizationResult, error) {
+	f.started <- struct{}{}
+	<-f.release
+	return application.RunFinalizationResult{Run: f.run}, nil
+}
+
+type runtimeDeadlineFinalizerFake struct{}
+
+func (runtimeDeadlineFinalizerFake) Finalize(context.Context, string) (application.DeadlineFinalizationResult, error) {
+	return application.DeadlineFinalizationResult{}, nil
+}
+
+type runtimeCancellationFinalizerFake struct{}
+
+func (runtimeCancellationFinalizerFake) Finalize(context.Context, string) (application.CancellationFinalizationResult, error) {
+	return application.CancellationFinalizationResult{}, nil
+}
+
+type runtimeFinalizableReaderFake struct{}
+
+func (runtimeFinalizableReaderFake) ListFinalizableRunRefs(_ context.Context, after string, _ int) ([]string, error) {
+	if after != "" {
+		return nil, nil
+	}
+	return []string{"run-finalize"}, nil
+}
+
+func TestRuntimeFinalizationDoesNotBlockScanLoopAndDeduplicates(t *testing.T) {
+	run := domain.Run{Ref: "run-finalize", Version: 1, Status: domain.RunRunning}
+	normal := &runtimeBlockingNormalFinalizerFake{
+		started: make(chan struct{}, 2),
+		release: make(chan struct{}, 2),
+		run:     run,
+	}
+	coordinator, err := application.NewRunFinalizationCoordinator(
+		runtimeFinalizationRouterStoreFake{snapshot: application.DeadlineFinalizationSnapshot{Run: run}},
+		normal, runtimeDeadlineFinalizerFake{}, runtimeCancellationFinalizerFake{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates, err := application.NewRunFinalizationCandidateScanner(runtimeFinalizableReaderFake{}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	component := &Runtime{
+		finalizationCandidates: candidates,
+		finalizer:              coordinator,
+		taskSlots:              make(chan struct{}, 2),
+		inFlight:               make(map[string]struct{}),
+	}
+	ctx := context.Background()
+
+	scanDone := make(chan struct{})
+	go func() {
+		component.scanFinalizableRuns(ctx)
+		close(scanDone)
+	}()
+	select {
+	case <-scanDone:
+	case <-time.After(time.Second):
+		t.Fatal("slow Run finalization blocked the Runtime scan loop")
+	}
+	select {
+	case <-normal.started:
+	case <-time.After(time.Second):
+		t.Fatal("Run finalization was not launched as a background task")
+	}
+
+	component.scanFinalizableRuns(ctx)
+	select {
+	case <-normal.started:
+		t.Fatal("the same Run finalization was launched twice while in flight")
+	default:
+	}
+
+	normal.release <- struct{}{}
+	component.tasks.Wait()
+
+	component.scanFinalizableRuns(ctx)
+	select {
+	case <-normal.started:
+	case <-time.After(time.Second):
+		t.Fatal("a still-finalizable Run was not retried on a later scan")
+	}
+	normal.release <- struct{}{}
+	component.tasks.Wait()
 }
