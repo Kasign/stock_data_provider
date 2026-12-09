@@ -1797,4 +1797,4 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - CI 证据：`6cdb95b14` 的 Required checks、Go test suite、Integration CI 全 success；
   `WebUI browser smoke` 未触发（无 Web 改动）。`74a0a84e6` 上 browser smoke 的失败是 12-03 起既有
   screening CSSOM 基线（`selected-count` 70.2344→71.5781px），与本项无关。
-- 遗留：无新增代码遗留；DATA-011（交易状态 PIT 无常规采集）与 `asOfDate` 取 UTC 当天仍按既有台账跟踪。
+- 遗留：无新增代码遗留；交易状态 PIT 常规采集缺口（导致 Risk 交易事实质量为 unknown）与 `asOfDate` 取 UTC 当天属于独立事项，按各自台账跟踪。
