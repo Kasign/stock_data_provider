@@ -34,7 +34,8 @@ type BuildNewsConclusionCommand struct {
 	PurposeCode string
 	// PITMode is strict (default) or degraded. Degraded allows an unknown
 	// available_at and records the limitation on the Claim.
-	PITMode string
+	PITMode        string
+	IdempotencyKey string
 }
 
 // NewsConclusion is the persisted Claim plus the deterministic text and the
@@ -140,6 +141,7 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 		Status:                    "proposed",
 		Limitations:               limitations,
 		PITMode:                   mode,
+		IdempotencyKey:            command.IdempotencyKey,
 	})
 	if err != nil {
 		return NewsConclusion{}, err
