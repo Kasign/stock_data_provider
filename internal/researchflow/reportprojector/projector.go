@@ -135,6 +135,9 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.Model != nil && (strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0) {
 		return nil, ErrProjectorConfig
 	}
+	if deps.PITMode == "" {
+		deps.PITMode = researchapp.ReportPITModeStrict
+	}
 	deps.QuantStageResultTypes = cloneQuantStageResultTypes(deps.QuantStageResultTypes)
 	return &Projector{deps: deps}, nil
 }
@@ -448,8 +451,9 @@ func (p *Projector) buildNewsConclusions(
 		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
-			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s",
-				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano), p.deps.PITMode),
+				IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
+				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano),
+				researchapp.NewsConclusionRuleSet, p.deps.PITMode),
 		})
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("build news conclusion for %q: %w", record.EvidenceID, err)
