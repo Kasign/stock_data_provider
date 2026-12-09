@@ -468,7 +468,7 @@ func TestResearchflowCreateContinuesWhenRiskFactPreparationFails(t *testing.T) {
 	}
 }
 
-func TestResearchflowCreateStopsWhenPreparationContextExpires(t *testing.T) {
+func TestResearchflowCreateContinuesWhenProviderPreparationDeadlineIsLocal(t *testing.T) {
 	order := []string{}
 	create := &researchflowHTTPCreateRunStub{order: &order}
 	preparer := &researchflowHTTPRunInputPreparerStub{
@@ -479,13 +479,39 @@ func TestResearchflowCreateStopsWhenPreparationContextExpires(t *testing.T) {
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_provider_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("provider-local deadline must not block Run creation: status=%d body=%s", response.Code, response.Body.String())
+	}
+	if preparer.calls != 1 || create.calls != 1 {
+		t.Fatalf("preparer/create calls = %d/%d, want 1/1", preparer.calls, create.calls)
+	}
+}
+
+func TestResearchflowCreateStopsWhenRunContextIsCancelled(t *testing.T) {
+	order := []string{}
+	create := &researchflowHTTPCreateRunStub{order: &order}
+	preparer := &researchflowHTTPRunInputPreparerStub{
+		order: &order, err: context.Canceled,
+	}
+	handler := &researchflowHTTPHandler{
+		composition: &researchflowOwnerComposition{
+			createRun: create, prepareRunInputs: preparer,
+		},
+	}
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_cancelled","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body)).WithContext(ctx)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.create(response, request)
 	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("preparation deadline status = %d, want %d; body=%s", response.Code, http.StatusInternalServerError, response.Body.String())
+		t.Fatalf("cancelled Run context status = %d, want %d; body=%s", response.Code, http.StatusInternalServerError, response.Body.String())
 	}
 	if preparer.calls != 1 || create.calls != 0 {
 		t.Fatalf("preparer/create calls = %d/%d, want 1/0", preparer.calls, create.calls)

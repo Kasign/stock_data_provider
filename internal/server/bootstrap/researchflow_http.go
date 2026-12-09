@@ -167,10 +167,6 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 				h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", ctxErr))
 				return
 			}
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", err))
-				return
-			}
 			slog.Warn("Researchflow Run input pre-preparation failed; continuing Run creation",
 				"template_ref", request.TemplateRef, "error", err)
 		}

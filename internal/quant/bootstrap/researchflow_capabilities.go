@@ -263,9 +263,6 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					if ctxErr := ctx.Err(); ctxErr != nil {
 						return ctxErr
 					}
-					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-						return err
-					}
 					slog.Warn("Quant DailyBars pre-run preparation failed; continuing Run creation",
 						"symbol", symbol, "start_date", window.start, "end_date", window.end,
 						"stage_codes", window.stages, "adjustment_basis", marketdataapp.AdjustmentNone, "error", err)
@@ -297,9 +294,6 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 			if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate); err != nil {
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return ctxErr
-				}
-				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-					return err
 				}
 				slog.Warn("Quant Risk pre-run trading-facts preparation failed; continuing Run creation",
 					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol,

@@ -278,12 +278,29 @@ func TestPrepareRunInputsContinuesOtherSymbolsAfterOnePreparationFailure(t *test
 	}
 }
 
-func TestPrepareRunInputsPropagatesDailyBarsPreparationCancellation(t *testing.T) {
+func TestPrepareRunInputsTreatsProviderDeadlineAsStageLocalFailure(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{err: context.DeadlineExceeded}
 	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
 	parameters := json.RawMessage(`{"stages":{"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}}}`)
-	if err := capabilities.PrepareRunInputs(context.Background(), parameters); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("deadline error = %v, want context deadline exceeded", err)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("provider-local deadline must not block Run creation: %v", err)
+	}
+	if len(preparer.queries) != 1 {
+		t.Fatalf("daily-bars preparation calls = %d, want 1", len(preparer.queries))
+	}
+}
+
+func TestPrepareRunInputsPropagatesRunContextCancellation(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}}}`)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := capabilities.PrepareRunInputs(ctx, parameters); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run context error = %v, want context canceled", err)
+	}
+	if len(preparer.queries) != 0 {
+		t.Fatalf("cancelled Run context unexpectedly prepared data: %+v", preparer.queries)
 	}
 }
 
