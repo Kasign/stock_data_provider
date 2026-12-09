@@ -33,6 +33,8 @@ type ImportRequest struct {
 	// whose availability time cannot be verified is refused. "degraded" imports
 	// it with an explicit unverified limitation instead.
 	AvailabilityMode string
+	// IdempotencyKey 用于同一 Run/News 身份的导入重试复用 Evidence。
+	IdempotencyKey string
 }
 
 // EvidenceQuery is the single-item News read the Research adapter needs. It is
@@ -86,9 +88,8 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 		return researchapp.EvidenceRecord{}, err
 	}
 	return i.research.AddEvidence(ctx, researchapp.AddEvidenceCommand{
-		CallerRef:   request.CallerRef,
-		PurposeCode: request.PurposeCode,
-		Draft:       draft,
+		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
+		IdempotencyKey: request.IdempotencyKey, Draft: draft,
 	})
 }
 
