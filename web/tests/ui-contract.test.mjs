@@ -2101,7 +2101,7 @@ test("终态 Run 一次性投影 Stage 聚合后直接读取降级领域结果",
   const pollEnd = app.indexOf("\nasync function createTask(", pollStart);
   const poller = pollStart >= 0 && pollEnd > pollStart ? app.slice(pollStart, pollEnd) : "";
   assert.match(poller, /const view = await getQuantResearchRunView\(requestSettings, runRef, controller\.signal\)/);
-  assert.match(poller, /state\.taskEvents\.clear\(\);[\s\S]*?for \(const stage of view\.stages\) \{[\s\S]*?const event = runStageToTaskEvent\(stage, sequence, \{[\\s\\S]*?[\s\S]*?state\.taskEvents\.set\(event\.sequence, event\)/);
+  assert.match(poller, /state\.taskEvents\.clear\(\);[\s\S]*?for \(const stage of view\.stages\) \{[\s\S]*?const event = runStageToTaskEvent\(stage, sequence, \{[\s\S]*?attempts:[\s\S]*?state\.taskEvents\.set\(event\.sequence, event\)/);
   assert.match(researchflowFlow, /terminal: TERMINAL_RUN_STATUSES\.has\(run\.status\)/);
   assert.match(poller, /if \(view\.terminal\) \{\s*stopTaskPolling\(\);\s*void loadTaskRunResult\(runRef, runRef\);\s*return;\s*\}/);
   assert.doesNotMatch(poller, /getAnalysisTaskEvents\(|next_after_sequence|nextAfterSequence|eventPage/, "Researchflow 聚合读取不依赖服务端事件分页");
