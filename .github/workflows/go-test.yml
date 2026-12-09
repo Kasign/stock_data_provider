@@ -155,8 +155,6 @@ jobs:
         run: go test ./internal/marketdata/service -run TestDailyBarsMariaDBFallbackPreservesNormalizationWarnings -count=1 -v
       - name: Run unadjusted daily-bar companion capture integration
         env:
-      - name: Run unadjusted daily-bar companion capture integration
-        env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
         run: go test ./internal/marketdata/service -run TestPersistUnadjustedCompanionWritesNoneRevision -count=1 -v
       - name: Run adjusted-request failure unadjusted PIT integration
@@ -167,7 +165,6 @@ jobs:
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
         run: go test ./internal/marketdata/service -run TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision -count=1 -v
-          go test ./internal/marketdata/service -run TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision -count=1 -v
       - name: Run DataService PIT revision fallback integration
         env:
           MARKET_DATA_TEST_MYSQL_DSN: "root:market-data-ci@tcp(127.0.0.1:3306)/market_data_test?parseTime=true&loc=UTC"
