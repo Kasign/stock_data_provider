@@ -200,12 +200,16 @@ func TestPrepareRunInputsPreparesQuantRiskFactsBeforeCreateRun(t *testing.T) {
 }
 
 type quantCapabilityDailyBarsPreparer struct {
-	queries []marketdataapp.DailyBarsQuery
-	err     error
+	queries        []marketdataapp.DailyBarsQuery
+	err            error
+	errorsBySymbol map[string]error
 }
 
 func (p *quantCapabilityDailyBarsPreparer) GetDailyBarsV2(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
 	p.queries = append(p.queries, query)
+	if err := p.errorsBySymbol[query.Symbol]; err != nil {
+		return marketdataapp.DailyBarsV2Snapshot{}, err
+	}
 	return marketdataapp.DailyBarsV2Snapshot{}, p.err
 }
 
@@ -251,6 +255,26 @@ func TestPrepareRunInputsDailyBarsFailureDoesNotBlockRun(t *testing.T) {
 	}
 	if len(preparer.queries) != 1 {
 		t.Fatalf("daily-bars preparation calls = %d, want 1", len(preparer.queries))
+	}
+}
+
+func TestPrepareRunInputsContinuesOtherSymbolsAfterOnePreparationFailure(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{
+		errorsBySymbol: map[string]error{"600519.SH": errors.New("provider unavailable")},
+	}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20},
+		"quant.trend":{"symbol":"000158.SZ","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}
+	}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("one symbol preparation failure must not block other symbols or Run creation: %v", err)
+	}
+	if len(preparer.queries) != 2 {
+		t.Fatalf("daily-bars preparation calls = %d, want both symbols attempted", len(preparer.queries))
+	}
+	if preparer.queries[0].Symbol != "000158.SZ" || preparer.queries[1].Symbol != "600519.SH" {
+		t.Fatalf("daily-bars preparation order/results = %+v", preparer.queries)
 	}
 }
 
