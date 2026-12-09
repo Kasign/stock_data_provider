@@ -25,8 +25,8 @@ func (f *fixedIDs) NewID(prefix string) (string, error) {
 }
 
 type contextRepoFake struct {
-	value       researchcontext.Context
-	appendErr   error
+	value          researchcontext.Context
+	appendErr      error
 	appendCalls    int
 	storedVersions int
 }
