@@ -211,7 +211,7 @@ func TestRunEvidenceMaterializerRetriesLedgerFailureWithoutDuplicatingResearchEv
 		t.Fatalf("retry after ledger failure failed: %v", err)
 	}
 	if len(records) != 1 || research.imported != 2 || research.stored != 1 ||
-		records[0].EvidenceID != research.importCommands[0].Draft.SourceRef && records[0].EvidenceID == "" {
+		records[0].EvidenceID != "res_evidence_1" {
 		t.Fatalf("retry duplicated Research Evidence or lost its identity: records=%+v imported=%d stored=%d", records, research.imported, research.stored)
 	}
 	if len(research.importCommands) != 2 ||
