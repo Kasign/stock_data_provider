@@ -5,10 +5,12 @@ package application
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -212,6 +214,8 @@ type CreateClaimCommand struct {
 	// PITMode selects strict (default) or degraded Evidence PIT validation.
 	// Empty keeps the historical strict behaviour for existing callers.
 	PITMode string
+	// IdempotencyKey is an internal stable identity for replayable derived Claims.
+	IdempotencyKey string
 }
 type ClaimRef struct {
 	ClaimID      string
@@ -242,6 +246,8 @@ type CreateContextCommand struct {
 	IncludedSections []string
 	OmittedSections  []ContextOmittedSection
 	BuilderVersion   string
+	// IdempotencyKey makes Run-scoped Context creation replay-safe.
+	IdempotencyKey string
 }
 
 // ContextRef only identifies an immutable Context version; it is not an access grant.
@@ -333,9 +339,19 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 	if ctx == nil {
 		return ResearchContext{}, validationFault("request_context_required", "request context is required", nil)
 	}
-	id, err := s.ids.NewID(ContextIDPrefix)
-	if err != nil {
-		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return ResearchContext{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(ContextIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(ContextIDPrefix)
+		if err != nil {
+			return ResearchContext{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	now := s.clock().UTC()
 	if now.IsZero() {
@@ -352,10 +368,48 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 	if err := value.Validate(); err != nil {
 		return ResearchContext{}, validationFault("invalid_research_context", "Research Context is invalid", err)
 	}
+	if idempotencyKey != "" {
+		existing, readErr := s.contexts.GetVersion(ctx, id, 1)
+		if readErr == nil {
+			if sameResearchContextContent(existing, value) {
+				return fromDomainContext(existing), nil
+			}
+			return ResearchContext{}, mapRepositoryError(researcherrors.ErrConflict)
+		}
+		if !errors.Is(readErr, researcherrors.ErrNotFound) {
+			return ResearchContext{}, mapRepositoryError(readErr)
+		}
+	}
 	if err := s.contexts.Append(ctx, value); err != nil {
+		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
+			if existing, readErr := s.contexts.GetVersion(ctx, id, 1); readErr == nil && sameResearchContextContent(existing, value) {
+				return fromDomainContext(existing), nil
+			}
+		}
 		return ResearchContext{}, mapRepositoryError(err)
 	}
 	return fromDomainContext(value), nil
+}
+
+func validateResearchIdempotencyKey(key string) error {
+	if key == "" {
+		return nil
+	}
+	if strings.TrimSpace(key) != key || len(key) > 512 {
+		return errors.New("idempotency key must be trimmed and at most 512 bytes")
+	}
+	return nil
+}
+
+func deterministicResearchID(prefix, key string) string {
+	digest := sha256.Sum256([]byte(prefix + "\x00" + key))
+	return prefix + hex.EncodeToString(digest[:])
+}
+
+func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
+	existing.CreatedAt = time.Time{}
+	candidate.CreatedAt = time.Time{}
+	return reflect.DeepEqual(existing, candidate)
 }
 
 func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (EvidenceRecord, error) {
@@ -769,9 +823,19 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if ctx == nil {
 		return Claim{}, validationFault("request_context_required", "request context is required", nil)
 	}
-	id, err := s.ids.NewID(ClaimIDPrefix)
-	if err != nil {
-		return Claim{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return Claim{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(ClaimIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(ClaimIDPrefix)
+		if err != nil {
+			return Claim{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	value := researchclaim.Claim{
 		ClaimID: id, ClaimVersion: 1, SupersedesVersion: cloneInt(command.SupersedesVersion), Statement: command.Statement,
@@ -790,7 +854,24 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf, command.PITMode); err != nil {
 		return Claim{}, err
 	}
+	if idempotencyKey != "" {
+		existing, readErr := s.claims.GetVersion(ctx, id, 1)
+		if readErr == nil {
+			if reflect.DeepEqual(existing, value) {
+				return fromDomainClaim(existing), nil
+			}
+			return Claim{}, mapRepositoryError(researcherrors.ErrConflict)
+		}
+		if !errors.Is(readErr, researcherrors.ErrNotFound) {
+			return Claim{}, mapRepositoryError(readErr)
+		}
+	}
 	if err := s.claims.Append(ctx, value); err != nil {
+		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
+			if existing, readErr := s.claims.GetVersion(ctx, id, 1); readErr == nil && reflect.DeepEqual(existing, value) {
+				return fromDomainClaim(existing), nil
+			}
+		}
 		return Claim{}, mapRepositoryError(err)
 	}
 	return fromDomainClaim(value), nil
