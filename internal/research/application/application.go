@@ -465,7 +465,7 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
 			existing, readErr := s.evidence.Get(ctx, id)
 			if readErr == nil {
-				if sameResearchEvidenceContent(existing, value) {
+				if existing.EvidenceID == id && existing.Validate() == nil && sameResearchEvidenceContent(existing, value) {
 					return fromDomainEvidence(existing), nil
 				}
 				return EvidenceRecord{}, mapRepositoryError(researcherrors.ErrConflict)
