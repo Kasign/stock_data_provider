@@ -4367,13 +4367,18 @@ func normalizeUnadjustedDailyBars(
 //   - gapStart/gapEnd：缺失交易日的最小连续区间；无缺失时两者均为空。
 //   - complete：true 表示库内已完整覆盖请求区间（无需任何网络查询）。
 //   - ok：false 表示库内没有可复用的 coherent 序列，应回退到全量网络路径。
-func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis) (stored []model.DailyBar, gapStart, gapEnd string, complete, ok bool) {
+type dailyBarDateRange struct {
+	start string
+	end   string
+}
+
+func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis) (stored []model.DailyBar, gaps []dailyBarDateRange, complete, ok bool) {
 	if s == nil || s.store == nil || !s.store.Configured() {
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
 	raw, err := s.store.ListBars(ctx, symbol, start, end, basis, limit)
 	if err != nil || len(raw) == 0 {
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
 	coherent, coherentReason := coherentStoredSeries(raw, basis)
 	if len(coherent) == 0 {
@@ -4409,15 +4414,12 @@ func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start,
 	}
 	missing := missingTradingDates(calendar.Items, have)
 	if len(missing) == 0 {
-		return validated, "", "", true, true
+		return validated, nil, true, true
 	}
 
-	// 缺失交易日的最小连续区间：直接取最早与最晚缺失日作为查询窗口，
-	// Provider 会在该窗口内返回所有交易日，与库内已有数据合并后去重即可。
-	// 该窗口可能包含少量库内已有的中间交易日，但远小于原始全量区间，
-	// 符合「只补缺口、不全量重查」的目标。
-	gapStart, gapEnd = missing[0], missing[len(missing)-1]
-	return validated, gapStart, gapEnd, false, true
+	// 将缺失交易日按已有交易日分段，避免把中间已有数据也包含在 Provider 请求中。
+	gaps = missingTradingDateRanges(calendar.Items, have)
+	return validated, gaps, false, len(gaps) > 0
 }
 
 // missingTradingDates 从交易日历与「库内已有交易日」集合中，算出「应为交易日但缺失」的日期。
@@ -4435,6 +4437,35 @@ func missingTradingDates(calendar []model.TradingCalendarDay, have map[string]st
 	return missing
 }
 
+
+// missingTradingDateRanges 将连续缺失的交易日合并为最小请求窗口。
+// 已有交易日会切断区间，非交易日不切断区间。
+func missingTradingDateRanges(calendar []model.TradingCalendarDay, have map[string]struct{}) []dailyBarDateRange {
+	var ranges []dailyBarDateRange
+	var current *dailyBarDateRange
+	for _, item := range calendar {
+		if !item.IsTradingDay {
+			continue
+		}
+		if _, exists := have[item.Date]; exists {
+			if current != nil {
+				ranges = append(ranges, *current)
+				current = nil
+			}
+			continue
+		}
+		if current == nil {
+			current = &dailyBarDateRange{start: item.Date, end: item.Date}
+		} else {
+			current.end = item.Date
+		}
+	}
+	if current != nil {
+		ranges = append(ranges, *current)
+	}
+	return ranges
+}
+
 // tryIncrementalDailyBarsFromStore 是「先读库、只补缺失」读取策略的入口。
 // 返回 served=true 表示已完整处理本次读取（直接返回结果）；served=false 表示
 // 库内没有可复用的 coherent 序列、增量补齐失败或校验不过，调用方应回退到全量 Provider 路径。
@@ -4445,7 +4476,7 @@ func (s *DataService) tryIncrementalDailyBarsFromStore(
 	ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis,
 	coverageEvidence DailyBarCoverageEvidence,
 ) (bars []model.DailyBar, hit bool, warnings []string, evidence DailyBarCoverageEvidence, served bool, err error) {
-	stored, gapStart, gapEnd, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
+	stored, gaps, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
 	if !ok {
 		return nil, false, nil, coverageEvidence, false, nil
 	}
@@ -4467,16 +4498,39 @@ func (s *DataService) tryIncrementalDailyBarsFromStore(
 		warnings := dedupeStrings(append([]string{"daily_bars_served_from_mariadb_incremental"}, coverageWarnings...))
 		return stored, false, warnings, storeEvidence, true, nil
 	}
-	if gapStart == "" || gapEnd == "" {
+	if len(gaps) == 0 {
 		return nil, false, nil, coverageEvidence, false, nil
 	}
-	return s.incrementalFetchAndMerge(ctx, symbol, start, end, gapStart, gapEnd, limit, basis, stored, coverageEvidence)
+	return s.incrementalFetchAndMerge(ctx, symbol, start, end, gaps, limit, basis, stored, coverageEvidence)
 }
 
-// incrementalFetchAndMerge 只对缺失交易日区间 [gapStart, gapEnd] 调用 Provider，
+// incrementalFetchAndMerge 逐个缺失区间调用 Provider，并合并已补齐的数据。
 // 将补齐的缺口数据与库内已有数据合并后落库返回。任何一步失败都返回 served=false，
 // 由调用方回退到原有全量 Provider 路径，不引入新的失败模式。
 func (s *DataService) incrementalFetchAndMerge(
+	ctx context.Context, symbol, start, end string, gaps []dailyBarDateRange, limit int,
+	basis model.AdjustmentBasis, stored []model.DailyBar, coverageEvidence DailyBarCoverageEvidence,
+) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, bool, error) {
+	merged := append([]model.DailyBar(nil), stored...)
+	var allWarnings []string
+	var finalEvidence = coverageEvidence
+	for _, gap := range gaps {
+		bars, hit, warnings, evidence, served, err := s.incrementalFetchAndMergeGap(
+			ctx, symbol, start, end, gap.start, gap.end, limit, basis, merged, coverageEvidence,
+		)
+		if err != nil {
+			return nil, false, nil, coverageEvidence, false, err
+		}
+		if !served {
+			return nil, false, nil, coverageEvidence, false, nil
+		}
+		merged, allWarnings, finalEvidence = bars, append(allWarnings, warnings...), evidence
+		_ = hit
+	}
+	return merged, false, dedupeStrings(allWarnings), finalEvidence, true, nil
+}
+
+func (s *DataService) incrementalFetchAndMergeGap(
 	ctx context.Context, symbol, start, end, gapStart, gapEnd string, limit int,
 	basis model.AdjustmentBasis, stored []model.DailyBar, coverageEvidence DailyBarCoverageEvidence,
 ) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, bool, error) {
