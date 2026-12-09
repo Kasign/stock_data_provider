@@ -1810,3 +1810,15 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
   `WebUI browser smoke` 未触发（无 Web 改动）。`74a0a84e6` 上 browser smoke 的失败是 12-03 起既有
   screening CSSOM 基线（`selected-count` 70.2344→71.5781px），与本项无关。
 - 遗留：无新增代码遗留；交易状态 PIT 常规采集缺口（导致 Risk 交易事实质量为 unknown）与 `asOfDate` 取 UTC 当天属于独立事项，按各自台账跟踪。
+
+
+### 2026-12-09 WEB-005 / Researchflow Attempt 历史可观测性（实施中）
+
+- 已核实现有持久化事实：Researchflow 已有 `researchflow_attempts`、`GetAttempt` 和 Stage Output 完整性校验；缺口是按 Run 读取全部 Attempt 的只读查询、Application 授权用例、Server 路由与 WebUI 展示，不需要新增 Attempt 状态模型。
+- Storage 新增 `ListAttemptsForRun`，通过 `researchflow_stages.run_ref` 限定 Run，按 Stage/Attempt 顺序读取。查询不选择 lease_owner、lease_expires_at、fencing_token。
+- Application 新增 `GetRunAttemptsService`，复用已授权的 `GetRun` 用例，校验 Attempt 必须属于该 Run 的 Stage；拒绝重复引用、非法状态和时间倒置。
+- Server 新增 Owner Session 保护的 `GET /api/v1/researchflow/runs/{run_ref}/attempts`；公开 DTO 仅含 Attempt/Run/Stage 引用、编号、状态、开始结束时间、Fault 与 Output 引用。
+- WebUI 在 Run 轮询中独立读取 Attempt 历史，并按 Stage 展示；Attempt 查询失败不会阻断 Run/Stage 状态刷新。空数组展示“暂无 Attempt 记录”，读取失败单独提示。
+- 已增加 Application 授权/Stage 归属测试、公开 DTO 内部字段隔离测试、HTTP 路由测试和 MariaDB 生命周期集成断言。
+- 当前代码提交：`cf3be39`、`ff96ae4`、`a0202ea`、`e995490`、`e886140`、`d0f7d9c`、`62f3a14`。前序 CI 已暴露 WebUI 源码契约测试未同步与 Go 文件 gofmt 问题；修复提交已推送，最新 SHA 的 Required Checks、WebUI checks、Integration CI 尚待结论。不得将本项标记为已验证。
+- 下一步：先完成当前 SHA 的 CI 修复和验证，再确认前端浏览器实际显示；随后回到总纲，补 Run 创建前 Data 预准备的持久化诊断与授权读取。
