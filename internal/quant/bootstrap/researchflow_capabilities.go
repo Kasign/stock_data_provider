@@ -171,7 +171,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository,
 		tradingFactsPreparer: dependencies.TradingFactsPreparer,
-		dailyBarsPreparer: dependencies.DailyBarsPreparer,
+		dailyBarsPreparer:    dependencies.DailyBarsPreparer,
 	}, nil
 }
 
@@ -256,7 +256,7 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 				window := windows[symbol]
 				snapshot, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
 					Symbol: symbol, StartDate: window.start, EndDate: window.end, Limit: window.limit,
-					AdjustmentBasis: marketdataapp.AdjustmentNone,
+					AdjustmentBasis:        marketdataapp.AdjustmentNone,
 					SystemObservedAtCutoff: nil,
 				})
 				if err != nil {
