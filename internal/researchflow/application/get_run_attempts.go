@@ -114,7 +114,9 @@ func cloneAttemptTime(value *time.Time) *time.Time {
 }
 
 func cloneAttemptString(value *string) *string {
-	if value == nil { return nil }
+	if value == nil {
+		return nil
+	}
 	copy := *value
 	return &copy
 }

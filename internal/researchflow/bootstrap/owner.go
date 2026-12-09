@@ -95,7 +95,7 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 	}
 	return &OwnerServices{
 		CreateRun: createRun, GetRun: getRun, CancelRun: cancelRun,
-		GetRunResult: getRunResultUseCase{service: getRunResult},
+		GetRunResult:   getRunResultUseCase{service: getRunResult},
 		GetRunAttempts: getRunAttempts,
 	}, nil
 }

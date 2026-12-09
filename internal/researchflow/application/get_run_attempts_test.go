@@ -38,7 +38,9 @@ func TestGetRunAttemptsReturnsAuthorizedStageBoundHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := service.GetRunAttempts(context.Background(), "run-1")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if reader.calls != 1 || reader.runRef != "run-1" || len(got) != 2 {
 		t.Fatalf("unexpected Attempt history: calls=%d run=%q attempts=%+v", reader.calls, reader.runRef, got)
 	}
@@ -55,7 +57,9 @@ func TestGetRunAttemptsRejectsAttemptOutsideAuthorizedRun(t *testing.T) {
 		Status: domain.AttemptRunning, StartedAt: time.Now().UTC(),
 	}}}
 	service, err := NewGetRunAttemptsService(newGetRunService(t, &runReaderStub{result: validReadResult()}, &getRunAuthorizerStub{}), reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := service.GetRunAttempts(context.Background(), "run-1"); err == nil {
 		t.Fatal("Attempt from a Stage outside the authorized Run was accepted")
 	}
@@ -65,10 +69,14 @@ func TestGetRunAttemptsDoesNotReadHistoryWhenRunAuthorizationFails(t *testing.T)
 	denied := &getRunAuthorizerStub{err: ErrRunAccessDenied}
 	runReader := &runReaderStub{result: validReadResult()}
 	authorizedRunReader, err := NewGetRunService(getRunIdentityStub{caller: "owner"}, denied, runReader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	history := &attemptHistoryReaderStub{}
 	service, err := NewGetRunAttemptsService(authorizedRunReader, history)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := service.GetRunAttempts(context.Background(), "run-1"); !errors.Is(err, ErrRunAccessDenied) {
 		t.Fatalf("error = %v, want Run access denied", err)
 	}
@@ -80,7 +88,9 @@ func TestGetRunAttemptsDoesNotReadHistoryWhenRunAuthorizationFails(t *testing.T)
 func TestGetRunAttemptsRejectsInvalidRunReferenceBeforeRead(t *testing.T) {
 	history := &attemptHistoryReaderStub{}
 	service, err := NewGetRunAttemptsService(newGetRunService(t, &runReaderStub{result: validReadResult()}, &getRunAuthorizerStub{}), history)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := service.GetRunAttempts(context.Background(), " run-1"); !errors.Is(err, domain.ErrInvalidCommand) {
 		t.Fatalf("error = %v, want invalid command", err)
 	}
