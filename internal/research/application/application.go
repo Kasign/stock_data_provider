@@ -270,6 +270,8 @@ type ContextAuthorizer interface {
 type AddEvidenceCommand struct {
 	CallerRef   string
 	PurposeCode string
+	// IdempotencyKey 用于同一 Run/News 证据导入重试时复用 Evidence。
+	IdempotencyKey string
 	// EvidenceID 与 ContentFingerprint 不接受调用方指定，由 Research 生成。
 	Draft EvidenceDraft
 }
@@ -423,9 +425,19 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 		purpose = researchevidence.PurposeResearchAnalysis
 	}
 	value := toDomainEvidence(command.Draft)
-	id, err := s.ids.NewID(EvidenceIDPrefix)
-	if err != nil {
-		return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return EvidenceRecord{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(EvidenceIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(EvidenceIDPrefix)
+		if err != nil {
+			return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	value.EvidenceID = id
 	fingerprint, err := value.ComputeContentFingerprint()
