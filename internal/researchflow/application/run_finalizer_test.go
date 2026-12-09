@@ -172,8 +172,8 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if !projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
 		t.Fatalf("projector did not receive the Run-wide Deadline: got %s want %s", projector.request.DeadlineAt, snapshot.Run.DeadlineAt)
 	}
-	if projector.hasContextDeadline {
-		t.Fatalf("post-Stage report projection must not inherit an already-expired Run Deadline context: got %s", projector.contextDeadline)
+	if !projector.hasContextDeadline || !projector.contextDeadline.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("report projection must share the remaining Run Deadline: got %s present=%v want %s", projector.contextDeadline, projector.hasContextDeadline, snapshot.Run.DeadlineAt)
 	}
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
