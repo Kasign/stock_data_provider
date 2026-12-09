@@ -157,13 +157,26 @@ type quantCapabilityTradingFactsPreparer struct {
 	calls     int
 	symbol    string
 	tradeDate string
+	err       error
 }
 
 func (p *quantCapabilityTradingFactsPreparer) PrepareTradingFacts(_ context.Context, symbol, tradeDate string) error {
 	p.calls++
 	p.symbol = symbol
 	p.tradeDate = tradeDate
-	return nil
+	return p.err
+}
+
+func TestPrepareRunInputsDoesNotBlockRunWhenRiskPreparationFails(t *testing.T) {
+	preparer := &quantCapabilityTradingFactsPreparer{err: errors.New("source temporarily unavailable")}
+	capabilities := &ResearchflowCapabilities{tradingFactsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("Risk pre-run preparation failure must not block independent Stages: %v", err)
+	}
+	if preparer.calls != 1 {
+		t.Fatalf("Risk preparation calls = %d, want 1", preparer.calls)
+	}
 }
 
 func TestPrepareRunInputsPreparesQuantRiskFactsBeforeCreateRun(t *testing.T) {
