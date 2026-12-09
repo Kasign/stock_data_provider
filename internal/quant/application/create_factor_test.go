@@ -109,6 +109,22 @@ func factorExecutionNow() time.Time {
 	return time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 }
 
+func TestCreateFactorServiceCoverageUsesRequestedLimitAsDenominator(t *testing.T) {
+	snapshot := validCreateFactorSnapshot(sequenceCloses(1, 6))
+	snapshot.Coverage.ExpectedTradingDays = 42
+	snapshot.Coverage.RequestedLimit = 6
+	snapshot.Coverage.MinimumRequiredBars = 4
+	reader := &createFactorSnapshotReader{snapshot: snapshot}
+	service := newTestCreateFactorService(t, reader, factorExecutionNow())
+	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
+	if err != nil {
+		t.Fatalf("complete 6-bar Factor request must pass a wider date-range denominator: %v", err)
+	}
+	if execution.ObservedBars != 6 {
+		t.Fatalf("ObservedBars = %d, want 6", execution.ObservedBars)
+	}
+}
+
 func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 	cases := []struct {
 		code      string

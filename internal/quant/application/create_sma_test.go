@@ -87,6 +87,39 @@ func TestCreateSMAServicePersistsExactSnapshotBoundResult(t *testing.T) {
 	}
 }
 
+func TestCreateSMAServiceCoverageUsesRequestedLimitAsDenominator(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	snapshot.Coverage.ExpectedTradingDays = 42
+	snapshot.Coverage.RequestedLimit = 20
+	snapshot.Coverage.MinimumRequiredBars = 13
+	reader := &createSMASnapshotReader{snapshot: snapshot}
+	service := newTestCreateSMAService(t, reader, result.NewMemoryRepository(), now)
+	execution, err := service.Execute(context.Background(), validCreateSMARequest())
+	if err != nil {
+		t.Fatalf("complete 20-bar request must pass a wider date-range denominator: %v", err)
+	}
+	if execution.ObservedBars != 20 {
+		t.Fatalf("ObservedBars = %d, want 20", execution.ObservedBars)
+	}
+}
+
+func TestCreateSMAServiceRejectsMissingBarsWithinRequestedLimit(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	snapshot.Bars = snapshot.Bars[:19]
+	snapshot.Coverage.ExpectedTradingDays = 42
+	snapshot.Coverage.RequestedLimit = 20
+	snapshot.Coverage.MinimumRequiredBars = 13
+	reader := &createSMASnapshotReader{snapshot: snapshot}
+	service := newTestCreateSMAService(t, reader, result.NewMemoryRepository(), now)
+	_, err := service.Execute(context.Background(), validCreateSMARequest())
+	if !errors.Is(err, ErrSMASnapshotQuality) {
+		t.Fatalf("19 of 20 requested bars error = %v, want coverage policy rejection", err)
+	}
+	assertOptionalReasonCode(t, err, ReasonInputCoverageBelowPolicy)
+}
+
 func TestCreateSMAServiceUsesLastObservedTradingDateWhenQueryEndsOnNonTradingDay(t *testing.T) {
 	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	snapshot := validCreateSMASnapshot()
