@@ -14,8 +14,8 @@ import (
 
 type researchflowHTTPGetAttemptsStub struct {
 	attempts []researchflowbootstrap.AttemptSnapshot
-	runRef string
-	calls int
+	runRef   string
+	calls    int
 }
 
 func (s *researchflowHTTPGetAttemptsStub) GetRunAttempts(_ context.Context, runRef string) ([]researchflowbootstrap.AttemptSnapshot, error) {
@@ -33,27 +33,39 @@ func TestResearchflowHTTPAttemptsRouteReturnsPersistedHistoryProjection(t *testi
 	}}}
 	owner := &ownerSessionComposition{
 		authenticator: fakeSessionRequestAuthenticator{cookie: cookie},
-		cookie: platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
+		cookie:        platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
 		researchflow: &researchflowOwnerComposition{
 			createRun: &researchflowHTTPCreateRunStub{}, getRun: &researchflowHTTPGetRunStub{}, cancelRun: &researchflowHTTPCancelRunStub{},
 			getRunAttempts: attempts,
 		},
 	}
 	handler, err := newResearchflowHTTPHandler(owner)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/attempts", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK { t.Fatalf("status=%d body=%s", response.Code, response.Body.String()) }
-	if attempts.calls != 1 || attempts.runRef != "run-1" { t.Fatalf("unexpected query: %+v", attempts) }
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if attempts.calls != 1 || attempts.runRef != "run-1" {
+		t.Fatalf("unexpected query: %+v", attempts)
+	}
 	var payload map[string]any
-	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
 	items, ok := payload["attempts"].([]any)
-	if !ok || len(items) != 1 { t.Fatalf("unexpected attempts payload: %#v", payload) }
+	if !ok || len(items) != 1 {
+		t.Fatalf("unexpected attempts payload: %#v", payload)
+	}
 	item := items[0].(map[string]any)
 	if item["attempt_ref"] != "attempt-1" || item["stage_ref"] != "stage-1" || item["status"] != "failed" {
 		t.Fatalf("Attempt response does not match persisted history: %#v", item)
 	}
-	if _, exists := item["fencing_token"]; exists { t.Fatal("HTTP response leaked fencing_token") }
+	if _, exists := item["fencing_token"]; exists {
+		t.Fatal("HTTP response leaked fencing_token")
+	}
 }

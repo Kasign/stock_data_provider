@@ -53,7 +53,7 @@ type researchflowOwnerComposition struct {
 	getRun           researchflowGetRunUseCase
 	cancelRun        researchflowCancelRunUseCase
 	getRunResult     researchflowGetRunResultUseCase
-	getRunAttempts researchflowGetRunAttemptsUseCase
+	getRunAttempts   researchflowGetRunAttemptsUseCase
 }
 
 func newResearchflowOwnerComposition(
@@ -98,7 +98,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
 		getRun: services.GetRun, cancelRun: services.CancelRun,
 		getRunAttempts: services.GetRunAttempts,
-		getRunResult: services.GetRunResult,
+		getRunResult:   services.GetRunResult,
 	}, nil
 }
 
