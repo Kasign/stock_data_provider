@@ -196,6 +196,8 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 		payload.CoverageEvidence.CoverageBasis != "exchange_calendar" ||
 		!payload.CoverageEvidence.CoverageSufficient ||
 		payload.CoverageEvidence.ExpectedTradingDays <= 0 ||
+		payload.CoverageEvidence.RequestedLimit <= 0 || payload.CoverageEvidence.RequestedLimit > 1000 ||
+		len(payload.Bars) > payload.CoverageEvidence.RequestedLimit ||
 		payload.CoverageEvidence.MinimumRequiredBars <= 0 ||
 		len(payload.Bars) < payload.CoverageEvidence.MinimumRequiredBars {
 		return errors.New("daily-bars close series payload lacks valid calendar coverage")

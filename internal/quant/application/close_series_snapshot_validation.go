@@ -49,7 +49,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 		snapshot.StartDate > snapshot.EndDate ||
 		snapshot.AdjustmentBasis != "none" || snapshot.Interval != "1d" ||
 		strings.TrimSpace(snapshot.TradingCalendarRef) == "" || len(snapshot.Bars) == 0 ||
-		snapshot.Coverage.ExpectedTradingDays <= 0 || snapshot.Coverage.RequestedLimit <= 0 ||
+		snapshot.Coverage.ExpectedTradingDays <= 0 || snapshot.Coverage.RequestedLimit <= 0 || snapshot.Coverage.RequestedLimit > 1000 ||
 		len(snapshot.Bars) > snapshot.Coverage.RequestedLimit {
 		return time.Time{}, ErrInvalidCloseSeriesSnapshot
 	}
