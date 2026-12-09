@@ -119,7 +119,8 @@ test("completed 统计只认可产出被跳过的步骤，不把 skipped 当失�
   assert.equal(summary.errorMessage, "");
 });
 
-\ntest("runStageToTaskEvent 只挂载与当前 Stage 关联的真实 Attempt 历史", () => {
+
+test("runStageToTaskEvent 只挂载与当前 Stage 关联的真实 Attempt 历史", () => {
   const attempt = {
     attempt_ref: "attempt-1", run_ref: "run-1", stage_ref: "stage-1",
     attempt_no: 2, status: "failed", started_at: "2026-12-09T08:00:00Z"

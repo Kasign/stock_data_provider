@@ -2072,7 +2072,7 @@ test("阶段状态由 Stage 聚合投影为有序事件项且不伪造执行明�
   assert.match(researchflowAdapter, /throw new Error\("Stage 缺少有效 stage_code"\)/);
   assert.match(researchflowAdapter, /sequence,\s*event: "stage_status",/);
   assert.match(app, /let sequence = 0;\s*for \(const stage of view\.stages\) \{\s*sequence \+= 1;/);
-  assert.match(app, /const event = runStageToTaskEvent\(stage, sequence\)/);
+  assert.match(app, /const event = runStageToTaskEvent\(stage, sequence, \{/);
   assert.match(app, /state\.taskEvents\.set\(event\.sequence, event\)/);
   assert.doesNotMatch(appSource, /getAnalysisTaskEvents\(|nextAfterSequence/, "Researchflow 主流程不得复活服务端事件分页");
 });

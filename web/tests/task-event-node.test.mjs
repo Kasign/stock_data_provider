@@ -102,7 +102,8 @@ test("Stage 节点展示服务端开始结束时间和真实诊断详情", () =>
   assert.ok(view.diagnostics.includes("Quant 覆盖率策略：否"));
 });
 
-\ntest("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时", () => {
+
+test("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时", () => {
   const view = model({
     sequence: 1,
     event: {

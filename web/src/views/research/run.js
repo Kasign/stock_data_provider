@@ -226,7 +226,7 @@ function renderTaskEvents() {
     if (state.taskEventsError) messages.push("阶段状态读取提示：" + state.taskEventsError);
     if (state.runAttemptsError) messages.push("Attempt 历史读取提示：" + state.runAttemptsError);
     readStatus.hidden = messages.length === 0;
-    readStatus.textContent = messages.length ? messages.join("；") + "。Run 状态仍可独立刷新。" : "";
+    readStatus.textContent = messages.length ? messages.join("；") + "。已保留当前可用事件；Run 状态仍可独立刷新。" : "";
   }
   const list = $("#task-events");
   list.replaceChildren();
