@@ -152,11 +152,16 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			if f.projector == nil {
 				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
 			}
-			// Stage execution is bounded by the Run Deadline, but finalization may
-			// happen after that instant when every Stage completed before it.
-			// Do not give report projection an already-expired context; retain the
-			// immutable DeadlineAt as evidence in the projection request.
-			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
+			// Stage execution and an in-time report projection share the Run Deadline.
+			// If every Stage completed before the Deadline but finalization was delayed,
+			// do not pass an already-expired context to the report projector.
+			projectionCtx := ctx
+			var cancelProjection context.CancelFunc
+			if !snapshot.Run.DeadlineAt.IsZero() && now.Before(snapshot.Run.DeadlineAt) {
+				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
+				defer cancelProjection()
+			}
+			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
 				RunRef:             runRef,
 				SystemAsOf:         snapshot.Run.SystemAsOf,
 				DeadlineAt:         snapshot.Run.DeadlineAt,
