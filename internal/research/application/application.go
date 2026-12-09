@@ -214,7 +214,7 @@ type CreateClaimCommand struct {
 	// PITMode selects strict (default) or degraded Evidence PIT validation.
 	// Empty keeps the historical strict behaviour for existing callers.
 	PITMode string
-	// IdempotencyKey is an internal stable identity for replayable derived Claims.
+	// IdempotencyKey 用于派生 Claim 的重试复用，不直接作为 ClaimID。
 	IdempotencyKey string
 }
 type ClaimRef struct {
@@ -246,7 +246,7 @@ type CreateContextCommand struct {
 	IncludedSections []string
 	OmittedSections  []ContextOmittedSection
 	BuilderVersion   string
-	// IdempotencyKey makes Run-scoped Context creation replay-safe.
+	// IdempotencyKey 用于同一 Run 的 Context 重试复用。
 	IdempotencyKey string
 }
 
