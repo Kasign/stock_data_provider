@@ -3,14 +3,14 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-09
-- 当前源码基线：`1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`；该 SHA 的 gofmt、目标测试及完整 CI 尚待执行，真实环境 Run 尚未复验。
+- 当前源码基线：`d9f53769030a9e13b11a4105e0d3485c98de4f95`；该 SHA 的 Required Checks、Go test suite、Integration CI 均通过。真实环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-09）
 
-- 当前分支 `repair_all`，最新 HEAD 为 `7d42445c7d1d781582b5be448ea8f1c164545043`；最近业务代码提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。本轮 Required checks、Go test suite 和 Integration CI 正在运行；此前 SHA 的 CI 成功记录不继承到本轮提交。
+- 当前分支 `repair_all`，最新 HEAD 为 `d9f53769030a9e13b11a4105e0d3485c98de4f95`；DATA-011 业务修复提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。该 HEAD 的 Required Checks（run `48236915964`）、Go test suite（`48236916172`）、Integration CI（`48236916006`）均 completed/success。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
 - Research Context 的创建/读取、CallerRef/Purpose 可信身份和 Run.SystemAsOf 对齐已接入 Projector；真实完整报告 Run 的授权读取与 PIT 端到端仍待 L3 证明。
@@ -18,7 +18,7 @@
 - 仍未取得 `report.research` 的真实 L3 完整链证据：真实 Run 经 Worker 执行后生成并持久化 RunResult，再通过 Owner 授权读回。现有 `quant.research` MariaDB/Redis L3 只证明 Quant Run，不等于完整报告 L3。
 - P1-11 三档验收状态：①完整报告 L3 Run/持久化/授权读回：`NOT_RUN`；②真实 News Feed 源：`NOT_RUN`；③真实 LLM Gateway 调用：`NOT_RUN`。无 LLM 路径已有单元测试覆盖；不能把它等同于真实 LLM 验收。
 - 目标 NAS 部署、WebUI 从创建报告型 Run 到完整报告展示的真实 E2E，以及页面创建报告型任务的独立决策仍未完成。
-- 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，不会进入既有不复权伴随采集；代码已在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径与 MariaDB 回归测试，最终 HEAD 的 gofmt/测试/CI 和真实 Run 仍待验证。
+- 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，原逻辑没有独立执行不复权采集。修复在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径；`TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision` 已在 MariaDB/Redis Integration CI 通过，MarketData gofmt/Test/Race/Vet、根模块 Test/Race/Vet、Required Checks、Go test suite、Integration CI 均通过。真实部署后产生 none revision 并由 Quant SMA20 成功读取仍待验证。
 - 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
