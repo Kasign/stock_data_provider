@@ -3442,9 +3442,9 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						fallbackWarnings = append(fallbackWarnings, storedWarnings...)
 						_, _, fallbackCoverageEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(cached))
 						if basis != model.AdjustmentNone {
-						s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, cached)
-					}
-					return cached, false, dedupeStrings(fallbackWarnings), fallbackCoverageEvidence, nil
+							s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, cached)
+						}
+						return cached, false, dedupeStrings(fallbackWarnings), fallbackCoverageEvidence, nil
 					}
 				}
 			}
