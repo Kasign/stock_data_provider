@@ -34,10 +34,12 @@ func unadjustedTestBars(symbol, version string) []model.DailyBar {
 	return []model.DailyBar{
 		{Symbol: symbol, TradeDate: unadjustedCompanionTestStart, Period: "1d", Open: 10, High: 10, Low: 10, Close: 10,
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
-			Source: "eastmoney", SourceVersion: version, AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+			Source: "eastmoney", SourceVersion: version, AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid,
+			ExactValues: &model.DailyBarExactValues{Close: "10", CloseEvidence: &model.DailyBarDecimalEvidence{EvidenceKind: model.DailyBarPrecisionEvidenceObservedToken, SourceToken: "10"}}},
 		{Symbol: symbol, TradeDate: unadjustedCompanionTestEnd, Period: "1d", Open: 11, High: 11, Low: 11, Close: 11,
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
-			Source: "eastmoney", SourceVersion: version, AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+			Source: "eastmoney", SourceVersion: version, AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid,
+			ExactValues: &model.DailyBarExactValues{Close: "11", CloseEvidence: &model.DailyBarDecimalEvidence{EvidenceKind: model.DailyBarPrecisionEvidenceObservedToken, SourceToken: "11"}}},
 	}
 }
 

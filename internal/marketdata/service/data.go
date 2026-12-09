@@ -4117,6 +4117,19 @@ func (s *DataService) persistUnadjustedCompanionForSeries(
 	s.persistUnadjustedCompanion(ctx, primary, symbol, providerStart, end, len(adjusted), adjusted[len(adjusted)-1].TradeDate)
 }
 
+func dailyBarsHaveExactCloseEvidence(bars []model.DailyBar) bool {
+	if len(bars) == 0 {
+		return false
+	}
+	for _, bar := range bars {
+		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" ||
+			bar.ExactValues.CloseEvidence == nil {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *DataService) persistUnadjustedCompanion(
 	ctx context.Context,
 	p provider.DailyBarProvider,
@@ -4215,6 +4228,10 @@ func (s *DataService) selectUnadjustedCompanionSeries(
 		}
 		if len(accepted) < limit {
 			failures = append(failures, fmt.Sprintf("%s: returned %d unadjusted bars, need at least %d", candidate.Name(), len(accepted), limit))
+			continue
+		}
+		if !dailyBarsHaveExactCloseEvidence(accepted) {
+			failures = append(failures, candidate.Name()+": unadjusted series is missing exact Close value evidence")
 			continue
 		}
 		return accepted, candidate.Name(), ""
