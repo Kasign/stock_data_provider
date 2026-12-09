@@ -46,7 +46,7 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 	if err != nil {
 		t.Fatalf("BuildNewsConclusion() replay error = %v", err)
 	}
-	if replayed.Claim.ClaimID != got.Claim.ClaimID || claimRepo.appendCalls != 1 {
+	if replayed.Claim.ClaimID != got.Claim.ClaimID || claimRepo.storedVersions != 1 {
 		t.Fatalf("news conclusion replay created a duplicate Claim: first=%+v replay=%+v appends=%d", got.Claim, replayed.Claim, claimRepo.appendCalls)
 	}
 	if !slices.Equal(got.Claim.SupportingEvidenceRefs, []string{"ev_news_1"}) {
