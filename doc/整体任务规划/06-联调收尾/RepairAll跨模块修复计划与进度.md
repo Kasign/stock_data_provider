@@ -3,14 +3,14 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-09
-- 当前源码基线：`d9f53769030a9e13b11a4105e0d3485c98de4f95`；该 SHA 的 Required Checks、Go test suite、Integration CI 均通过。真实环境 Run 尚未复验。
+- 当前源码基线：`4c38252a941d1d97df4e0a773aa6515bdfdeeef9`；本 SHA 的 WebUI/Required Checks/Integration CI 尚待完成，不能继承前一 SHA 的 CI 结论。真实环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-09）
 
-- 当前分支 `repair_all`，最新 HEAD 为 `d9f53769030a9e13b11a4105e0d3485c98de4f95`；DATA-011 业务修复提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。该 HEAD 的 Required Checks（run `48236915964`）、Go test suite（`48236916172`）、Integration CI（`48236916006`）均 completed/success。
+- 当前分支 `repair_all`，本轮开始前 HEAD 为 `333b4de39b21ea3adccddacdd0b14ce4444a4199`，WebUI 诊断展示提交后 HEAD 为 `4c38252a941d1d97df4e0a773aa6515bdfdeeef9`。前一基线 `333b4de` 的 Required Checks、Go test suite、Integration CI 均 completed/success；新 SHA 的 CI 待验证。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
 - Research Context 的创建/读取、CallerRef/Purpose 可信身份和 Run.SystemAsOf 对齐已接入 Projector；真实完整报告 Run 的授权读取与 PIT 端到端仍待 L3 证明。
@@ -20,6 +20,18 @@
 - 目标 NAS 部署、WebUI 从创建报告型 Run 到完整报告展示的真实 E2E，以及页面创建报告型任务的独立决策仍未完成。
 - 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，原逻辑没有独立执行不复权采集。修复在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径；`TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision` 已在 MariaDB/Redis Integration CI 通过，MarketData gofmt/Test/Race/Vet、根模块 Test/Race/Vet、Required Checks、Go test suite、Integration CI 均通过。真实部署后产生 none revision 并由 Quant SMA20 成功读取仍待验证。
 - 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
+
+## 2026-12-09 研究 Run 可观测性（并入既有生产闭环）
+
+本专项对应用户既定三组任务，不另立独立工程：
+
+1. **确认当前断点**：最新真实 Run `run_2fbbe129a94bdced5c0ad01a57d6ee48` 显示 Factor/SMA20/Trend 的 PIT 证据均可用、样本数分别为 6/20/61 且 bar quality 全 valid；阻断原因为 `*_input_coverage_below_policy`。诊断同时出现 Data `coverage_sufficient=true` 与 Quant `coverage_at_or_above_policy=false`，但尚未提供预期交易日分母和 MinimumCoverage 实际值，覆盖率策略根因仍待代码级确认。Risk 只有 `quant_risk_execution_failed`，底层错误未暴露。
+2. **数据准备改造**：Stage 参数提取、Run 创建前准备、Data 现有缓存/本地数据/Provider fallback、缺失日期增量补齐和 SystemAsOf 时序已有代码及自动化覆盖；生产 Provider 请求与 PIT 写入仍需真实 Run 复验。本轮不重复实现 Data 路径。
+3. **可观测性完善**：WEB-003 已修正 Stage 独立状态与原因展示；本轮 WEB-004 增强每个 Stage 节点的结构化诊断、参数、PIT/质量/覆盖率字段和服务端开始/结束时间展示。当前 WebUI 仍通过 GetRun 聚合生成 Stage 节点，尚未读取完整 Attempt 历史或 Run 创建前 Data 准备事件；这些是后续按现有 Researchflow/Server 职责补齐的步骤，不得在前端伪造。
+
+本轮 WEB-004 代码提交：`4a9935c`（结构化诊断字段展示）、`4c38252`（遵守“仅展示服务端提供的 duration_ms”，不自行推算耗时）。针对性单测已新增；首个 SHA 的 WebUI CI 暴露既有 UI 契约测试要求不得推算耗时，已按契约修正。最终验收以修正后 SHA 的 CI 为准。
+
+**当前退出条件**：Stage 诊断详情在 WebUI 可读且不串步骤；Attempt 及 Data 预准备步骤必须来自后端真实持久化/查询记录；真实 Run 至少一个日线 Stage 成功仍是第一组最终退出条件。WebUI 展示完成不代表分析链路成功。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。
 
