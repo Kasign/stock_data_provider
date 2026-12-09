@@ -2,7 +2,7 @@
 
 > **2026-12-08 执行语义更新（以当前代码为准，覆盖本文早期 fail-closed 模板描述）**
 >
-> - `report.research` 发布为 `3.0.0`；旧版本不原地修改，Projector 只接受 `report.research@3.0.0`，Output Registry 仍为 `2.0.0`。
+> - `report.research` 当前正式基线为 `1.0.0`；开发期间的中间版本不作为生产兼容版本，Projector 只接受当前正式基线 `report.research@1.0.0`，Output Registry 仍为 `2.0.0`。
 > - News、SMA、Factor、Trend 是相互独立的分析阶段。各自 degraded/skipped/failed/timed_out/blocked 均按 `partial` 传播；某个阶段失败不取消同批其他阶段，也不直接判定整个 Run 失败。
 > - Risk 是报告必需输入：跳过按 fail 处理；失败/超时/阻塞时，若其他阶段已有可用输出则 Run 为 partial，否则 Run 为 failed；Projector 不得生成完整报告。Risk Stage 必须有成功或降级终态，且必须读到唯一、可验证的 Quant Risk Envelope。
 > - Run 至少有一个 succeeded/degraded 阶段才可为 partial；所有阶段均未产出可用结果时 Run 为 failed。必需阶段被适用性规则排除时 Run 为 partial，并保留 excluded 记录。
@@ -103,7 +103,7 @@
 
 ### 5.1 报告型模板（P1-05 落地）
 
-- 模板 `report.research@3.0.0`：News Feed 采集 + 四个 Quant Stage，共 5 个无依赖 Stage（并行）；News/SMA/Factor/Trend 独立降级，Risk 是报告必需输入；所有阶段统一受 Run Deadline 约束。degraded/failed/timed_out/blocked 传播为 `partial`，Risk skipped 仍 fail。
+- 模板 `report.research@1.0.0`：News Feed 采集 + 四个 Quant Stage，共 5 个无依赖 Stage（并行）；News/SMA/Factor/Trend 独立降级，Risk 是报告必需输入；所有阶段统一受 Run Deadline 约束。degraded/failed/timed_out/blocked 传播为 `partial`，Risk skipped 仍 fail。
 - 参数 Schema `report-research-parameters-1.0.0`：只声明 per-Stage 信封与 Stage Code 集合，各子树通过同 Registry 的 `$ref` 引用 `news-feed-collection-parameters-1.0.0` 与 `quant-research-parameters-1.0.0#/$defs/*`，不复制字段定义。
 - 参数校验器只允许 `https://researchflow.invalid/parameter-schemas/<ref>` 命名空间，其他外部 URL 一律拒绝；递归 `$ref` 可编译且不联网。
 - 组合资源策略 `report.research.resources@1.0.0` 同时携带 Feed Source/Endpoint 清单与 DailyBars Provider 清单；仅当两类模块清单都实际装配时才存在，缺一时 Run 创建会因 `ErrPolicyNotFound` fail-closed。
@@ -132,4 +132,4 @@
 
 ### 2026-12-08 超时策略更新
 
-此前报告模板记录的 News/Quant Attempt 超时已移除。当前 `report.research@2.0.0` 与 `quant.research@3.0.0` 共用 Run 级绝对 Deadline，默认 120 分钟；输入准备耗时计入总预算，不能在 Run 创建时重置。旧的 P1-05 超时数值仅作为历史记录，不再代表当前执行策略。
+此前报告模板记录的 News/Quant Attempt 超时已移除。当前正式基线 `report.research@1.0.0` 与 `quant.research@1.0.0` 共用 Run 级绝对 Deadline，默认 120 分钟；输入准备耗时计入总预算，不能在 Run 创建时重置。旧的 P1-05 超时数值仅作为历史记录，不再代表当前执行策略。

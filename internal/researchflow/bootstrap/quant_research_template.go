@@ -18,11 +18,11 @@ import (
 // 同一 Ref+Version 下 fingerprint 不同会返回 ErrWorkflowTemplateConflict，启动
 // 装配直接失败。因此任何执行语义变更都必须升版本，不能原地改同一版本。
 //
-// 1.0.0 -> 2.0.0：四个 Stage 的 on_blocked 由 fail 改为 partial。
-// 2.0.0 -> 3.0.0：删除 Stage/Attempt 独立超时，统一使用 Run Deadline。
+// 当前正式基线已包含四个 Stage 独立传播与 Run 级 Deadline 规则。
+// 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
 	quantResearchWorkflowTemplateRef     = "quant.research"
-	quantResearchWorkflowTemplateVersion = "4.0.0"
+	quantResearchWorkflowTemplateVersion = "1.0.0"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的

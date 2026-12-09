@@ -4,8 +4,8 @@ import platformstorage "example.com/stock-analysis-flow/internal/platform/storag
 
 const MigrationNamespace = "researchflow"
 
-// Migrations 返回 Researchflow 当前完整 Schema 基线。
-// 新数据库只执行一个 V1；未来正式发布后新增 Schema 变更从 V2 开始。
+// Migrations 返回 Researchflow 完整 Schema 迁移链。新数据库按 V1 至当前最高版本顺序执行。
+// 数据库 Schema 版本与 Workflow Template 版本独立演进；模板基线重置不改变迁移历史。
 func Migrations() []platformstorage.Migration {
 	return []platformstorage.Migration{
 		{

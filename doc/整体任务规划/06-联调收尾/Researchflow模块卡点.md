@@ -204,6 +204,6 @@ Researchflow 已具备 Run/Stage/Attempt 状态机、Worker、Scheduler、Lease/
 - 根因：`68edf53fb` 把四个 Stage 的 `on_blocked` 由 `fail` 改为 `partial`。`template.Fingerprint` 序列化全部执行语义字段，定义变了但 `quantResearchWorkflowTemplateVersion` 仍是 `1.0.0`；`MySQLTemplateRegistry.Publish` 是 insert-only，同 Ref+Version 不同 fingerprint 返回 `ErrWorkflowTemplateConflict`，启动装配 fail-closed。
 - 修复：版本升至 `2.0.0`（Run 终态集合新增 partial，属消费方可见的不兼容变更，升主版本）；前端 `QUANT_RESEARCH_TEMPLATE.version` 与注释、Go/前端测试、SRV-CTR-001、部署预采集清单、组合根收敛计划同步到 2.0.0。`report.research` 仍 fail-closed，不跟随。
 - 防复发：新增 `TestQuantResearchTemplateFingerprintBindsToItsVersion`，把 `quant.research@2.0.0` 的定义指纹冻结在测试里。改模板定义未升版本、或只升版本未更新指纹都会失败；CI 的干净库首次插入必成功，捕捉不到此类冲突，必须靠该测试。
-- 运维口径：`researchflow_workflow_templates` 中的 `quant.research@1.0.0` 旧行可以保留（历史 Run 仍可精确读取），不需要删除；2.0.0 为全新插入。
+- 当时运维口径：保留 `quant.research@1.0.0` 旧行、发布 2.0.0。该建议仅适用于当时需要保留历史 Run 的阶段，现已被 2026-12-09 的正式基线重置决议取代。\n- **当前口径（2026-12-09）：** 不兼容旧模板/旧 Run；部署前按[模板版本基线重置](../../../researchflow/模板版本基线重置.md)清理 Researchflow 业务数据表，再以 `quant.research@1.0.0`、`report.research@1.0.0` 作为唯一正式模板基线。保留 Migration 记录与 `researchflow_capacity_guard` 单例行，不清空其他模块数据。
 - 验证：`gofmt` 干净、`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；`npm test` 693/693、`npm run check` 通过；门禁 `--strict` 违规 0；变异（把 `on_blocked` 改回 fail 而不升版本）令指纹测试先红后绿。
 - CI 证据：`74a0a84e6` 的 Required checks / WebUI checks / Go test suite 通过，Integration CI 因集成测试仍用 1.0.0 失败；`6cdb95b14` 补齐跨行写法的 `TemplateVersion` 后 Required checks / Go test suite / Integration CI 全 success。browser smoke 未在该 SHA 触发（无 Web 改动）。

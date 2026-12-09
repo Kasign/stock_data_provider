@@ -425,7 +425,7 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"3.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -452,7 +452,7 @@ func TestResearchflowCreateDoesNotCreateRunWhenRiskFactPreparationFails(t *testi
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"3.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
