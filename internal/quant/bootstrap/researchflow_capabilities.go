@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -199,7 +200,20 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 		return nil
 	}
 	if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, input.Symbol, input.TradeDate); err != nil {
-		return fmt.Errorf("prepare Quant Risk trading facts for %s/%s: %w", input.Symbol, input.TradeDate, err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		// Risk 的预准备失败不能阻止独立 Stage 创建 Run。Risk Stage 随后会
+		// 使用固定的 SystemAsOf 自行读取 PIT，并把失败状态/ReasonCode 持久化。
+		slog.Warn("Quant Risk pre-run trading-facts preparation failed; continuing Run creation",
+			"stage_code", QuantRiskStageCode,
+			"symbol", input.Symbol,
+			"trade_date", input.TradeDate,
+			"error", err,
+		)
 	}
 	return nil
 }
