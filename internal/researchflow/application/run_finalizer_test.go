@@ -90,7 +90,11 @@ func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *te
 	snapshot := validRunFinalizationSnapshot()
 	now := snapshot.Run.DeadlineAt
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
-	projector := &runFinalizerProjectorFake{}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.0.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
 		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
@@ -168,8 +172,8 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if !projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
 		t.Fatalf("projector did not receive the Run-wide Deadline: got %s want %s", projector.request.DeadlineAt, snapshot.Run.DeadlineAt)
 	}
-	if !projector.hasContextDeadline || !projector.contextDeadline.Equal(snapshot.Run.DeadlineAt) {
-		t.Fatalf("projector Context is not bounded by the Run Deadline: got %s present=%v want %s", projector.contextDeadline, projector.hasContextDeadline, snapshot.Run.DeadlineAt)
+	if projector.hasContextDeadline {
+		t.Fatalf("post-Stage report projection must not inherit an already-expired Run Deadline context: got %s", projector.contextDeadline)
 	}
 	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
 		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
