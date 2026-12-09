@@ -135,21 +135,15 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(third) != 1 || third[0] != refs[3] {
-		t.Fatalf("third finalizable page=%v, want only %q", third, refs[3])
+	wantThird := []string{refs[3], prefix + "zcompleted"}
+	if len(third) != len(wantThird) || third[0] != wantThird[0] || third[1] != wantThird[1] {
+		t.Fatalf("third finalizable page=%v, want %v", third, wantThird)
 	}
 	fourth, err := repository.ListFinalizableRunRefs(ctx, third[len(third)-1], 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(fourth) != 1 || fourth[0] != prefix+"zcompleted" {
-		t.Fatalf("expired Run completed before its deadline should remain a normal candidate: %v", fourth)
-	}
-	fifth, err := repository.ListFinalizableRunRefs(ctx, fourth[0], 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(fifth) != 0 {
-		t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fifth)
+	if len(fourth) != 0 {
+		t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fourth)
 	}
 }
