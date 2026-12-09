@@ -56,12 +56,12 @@ func (f *contextRepoFake) GetVersion(_ context.Context, id string, version int64
 }
 
 type evidenceRepoFake struct {
-	value          researchevidence.Evidence
-	values         map[string]researchevidence.Evidence
-	appended       bool
-	appendErr      error
-	appendCalls    int
-	storedRecords  int
+	value         researchevidence.Evidence
+	values        map[string]researchevidence.Evidence
+	appended      bool
+	appendErr     error
+	appendCalls   int
+	storedRecords int
 }
 
 func (f *evidenceRepoFake) Append(_ context.Context, value researchevidence.Evidence) error {
