@@ -51,7 +51,6 @@ func TestMissingTradingDatesComplete(t *testing.T) {
 	}
 }
 
-
 func TestMissingTradingDateRangesSplitAroundStoredTradingDays(t *testing.T) {
 	calendar := []model.TradingCalendarDay{
 		{Date: "2026-11-30", IsTradingDay: true},
@@ -80,7 +79,6 @@ func TestMissingTradingDateRangesSplitAroundStoredTradingDays(t *testing.T) {
 		}
 	}
 }
-
 
 // TestDailyBarsIncrementalStoreFetchesOnlyMissingGap 验证核心目标：
 // 库内已有部分日线时，Provider 只收到缺失区间（而非原始全量区间）。
