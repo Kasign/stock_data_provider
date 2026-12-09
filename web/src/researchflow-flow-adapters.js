@@ -4,8 +4,7 @@
 // - researchSymbol：把用户输入的六位 A 股代码补成契约层要求的 .SH/.SZ/.BJ 后缀。
 // - mapRunStatusToTaskStatus：把 Researchflow Run 状态映射到页面既有任务状态集，
 //   让 state/render/watchlist 骨架无需感知新枚举。
-// - runStageToTaskEvent：把 projectRunView 的 Stage 投影成页面事件项；序号由调用方
-//   按 Stage 顺序提供，只表达"Stage 状态"，不伪造 attempt/时间戳/执行明细。
+// - runStageToTaskEvent：把 Stage 与单独授权读取的 Attempt 历史合并为展示模型；序号只用于页面排序，不伪造执行记录。
 
 const SYMBOL_PATTERN = /^[0-9]{6}\.(SH|SZ|BJ)$/;
 const DIGITS_PATTERN = /^[0-9]{6}$/;

@@ -8,6 +8,7 @@ import (
 
 var _ CreateRunUseCase = (*application.CreateRunService)(nil)
 var _ GetRunUseCase = (*application.GetRunService)(nil)
+var _ GetRunAttemptsUseCase = (*application.GetRunAttemptsService)(nil)
 var _ CancelRunUseCase = (*application.CancelRunService)(nil)
 
 func TestNewOwnerServicesRequiresCompleteDependencies(t *testing.T) {
