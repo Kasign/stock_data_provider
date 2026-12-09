@@ -74,6 +74,7 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
 		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 		RequestedContentLevel: "full", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
+		IdempotencyKey: "researchflow:run-evidence:run-1:news_001",
 	})
 	if err != nil {
 		t.Fatalf("ImportEvidence() error = %v", err)
@@ -91,6 +92,9 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	}
 	if research.command.CallerRef != "service:researchflow" || research.command.PurposeCode != "research_analysis" {
 		t.Fatalf("trusted caller/purpose not propagated: %+v", research.command)
+	}
+	if research.command.IdempotencyKey != "researchflow:run-evidence:run-1:news_001" {
+		t.Fatalf("Evidence idempotency identity not propagated: %q", research.command.IdempotencyKey)
 	}
 }
 
