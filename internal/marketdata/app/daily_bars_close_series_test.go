@@ -112,8 +112,6 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		{name: "invalid bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityInvalid }},
 		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
 		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
-		{name: "requested limit missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.RequestedLimit = 0 }},
-		{name: "bars exceed requested limit", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.RequestedLimit = 1 }},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
 		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
 		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},

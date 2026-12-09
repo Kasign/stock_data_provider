@@ -95,7 +95,7 @@ func TestQuantDataSnapshotAdapterMapsOnlyVerifiedAuthorizedSnapshot(t *testing.T
 		got.Interval != "1d" || got.QualityStatus != "valid" ||
 		len(got.Sources) != 1 || got.Sources[0].SourceRef != "eastmoney" ||
 		got.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" || len(got.Bars) != 20 ||
-		got.Bars[0].Close == "" || got.Coverage.MinimumRequiredBars != 20 || !got.Coverage.CoverageSufficient {
+		got.Bars[0].Close == "" || got.Coverage.MinimumRequiredBars != 20 || got.Coverage.RequestedLimit != 20 || !got.Coverage.CoverageSufficient {
 		t.Fatalf("Data Snapshot evidence was not mapped to Quant DTO: %+v", got)
 	}
 }
@@ -149,7 +149,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 		QualityStatus: marketdataapp.QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: &calendarRef,
 		CoverageEvidence: marketdataapp.DailyBarCoverageEvidence{
-			CalendarQualityStatus: marketdataapp.QualityValid, ExpectedTradingDays: 20, RequestedLimit: 20,
+			CalendarQualityStatus: marketdataapp.QualityValid, ExpectedTradingDays: 20,
 			MinimumRequiredBars: 20, CoverageBasis: "exchange_calendar", CoverageSufficient: true,
 		},
 		Bars: bars,
