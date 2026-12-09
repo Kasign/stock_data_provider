@@ -1266,3 +1266,32 @@ func TestContextPortConsumerForwardsAllSupportedPurposes(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateContextResolvesConcurrentIdempotentAppend(t *testing.T) {
+	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
+	repo := &contextRepoFake{appendErr: researcherrors.ErrConflict}
+	service, err := NewService(repo, &evidenceRepoFake{}, &authorizerFake{}, func() time.Time { return now }, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := CreateContextCommand{
+		ResearchQuestion: "并发重试复用同一 Context", Scope: string(researchcontext.ScopeStock),
+		SubjectRefs: []string{"run:run-race"}, SystemAsOf: now,
+		SectionRefs: []ContextSectionRef{{
+			SectionID: "news_evidence", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerNews),
+			SourceRefs: []string{"news:source:1"}, EvidenceRefs: []string{"ev:1"},
+			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
+			AssembledAt: now, SystemAsOf: now,
+		}},
+		QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
+		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-race",
+	}
+	got, err := service.CreateContext(context.Background(), command)
+	if err != nil {
+		t.Fatalf("concurrent idempotent Context append was not reconciled: %v", err)
+	}
+	if got.ContextID != deterministicResearchID(ContextIDPrefix, command.IdempotencyKey) || repo.appendCalls != 1 {
+		t.Fatalf("concurrent Context append did not reuse the stable identity: context=%+v appends=%d", got, repo.appendCalls)
+	}
+}
