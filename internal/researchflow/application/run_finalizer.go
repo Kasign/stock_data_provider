@@ -152,9 +152,9 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			if f.projector == nil {
 				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
 			}
-			// Stage execution and an in-time report projection share the Run Deadline.
-			// If every Stage completed before the Deadline but finalization was delayed,
-			// do not pass an already-expired context to the report projector.
+			// Stage 执行与 Deadline 前开始的报告投影共享 Run Deadline。
+			// 若所有 Stage 均在 Deadline 前完成，但 Finalizer 延迟运行，
+			// 则不能向报告投影传入已经过期的 Context Deadline。
 			projectionCtx := ctx
 			var cancelProjection context.CancelFunc
 			if !snapshot.Run.DeadlineAt.IsZero() && now.Before(snapshot.Run.DeadlineAt) {
