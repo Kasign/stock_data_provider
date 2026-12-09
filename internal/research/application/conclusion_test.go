@@ -28,17 +28,26 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 	}}
 	service, claimRepo, authorizer := newsConclusionService(t, now, evidence)
 
-	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+	command := BuildNewsConclusionCommand{
 		RunRef: "run-1", EvidenceRef: "ev_news_1", SystemAsOf: now, CallerRef: "researchflow:worker",
-	})
+		IdempotencyKey: "reportprojector:news-conclusion:run-1:ev_news_1",
+	}
+	got, err := service.BuildNewsConclusion(context.Background(), command)
 	if err != nil {
 		t.Fatalf("BuildNewsConclusion() error = %v", err)
 	}
 	if !claimRepo.appended {
 		t.Fatal("news conclusion must persist a Claim")
 	}
-	if got.Claim.ClaimID == "" || got.Claim.ClaimVersion != 1 {
-		t.Fatalf("unexpected Claim identity: %+v", got.Claim)
+	if got.Claim.ClaimID != deterministicResearchID(ClaimIDPrefix, command.IdempotencyKey) || got.Claim.ClaimVersion != 1 {
+		t.Fatalf("unexpected idempotent Claim identity: %+v", got.Claim)
+	}
+	replayed, err := service.BuildNewsConclusion(context.Background(), command)
+	if err != nil {
+		t.Fatalf("BuildNewsConclusion() replay error = %v", err)
+	}
+	if replayed.Claim.ClaimID != got.Claim.ClaimID || claimRepo.appendCalls != 1 {
+		t.Fatalf("news conclusion replay created a duplicate Claim: first=%+v replay=%+v appends=%d", got.Claim, replayed.Claim, claimRepo.appendCalls)
 	}
 	if !slices.Equal(got.Claim.SupportingEvidenceRefs, []string{"ev_news_1"}) {
 		t.Fatalf("Claim must reference the exact Evidence, got %+v", got.Claim.SupportingEvidenceRefs)
@@ -55,8 +64,8 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 	if len(got.DegradeReasons) != 0 {
 		t.Fatalf("available Evidence must not degrade, got %+v", got.DegradeReasons)
 	}
-	if authorizer.calls != 1 {
-		t.Fatalf("Evidence authorization must run once, got %d", authorizer.calls)
+	if authorizer.calls != 2 {
+		t.Fatalf("Evidence authorization must run on every replay, got %d", authorizer.calls)
 	}
 }
 
