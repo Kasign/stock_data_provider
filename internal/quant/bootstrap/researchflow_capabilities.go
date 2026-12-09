@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/quant/storage"
@@ -34,6 +35,7 @@ type ResearchflowDependencies struct {
 	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
 	TradingFactsPreparer        quantcontract.TradingFactsPreparer
+	DailyBarsPreparer           marketdataapp.DailyBarsV2Reader
 	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
 	OrderBookFactsReader        quantcontract.OrderBookFactsReader
 	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
@@ -49,6 +51,7 @@ type ResearchflowCapabilities struct {
 	db                   *sql.DB
 	repository           resultRepository
 	tradingFactsPreparer quantcontract.TradingFactsPreparer
+	dailyBarsPreparer    marketdataapp.DailyBarsV2Reader
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
@@ -168,18 +171,31 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository,
 		tradingFactsPreparer: dependencies.TradingFactsPreparer,
+		dailyBarsPreparer: dependencies.DailyBarsPreparer,
 	}, nil
 }
 
-// PrepareRunInputs extracts the Quant-owned Risk input and prepares its Data PIT
-// revision before the Researchflow CreateRun service samples SystemAsOf.
-// Invalid or incomplete parameter envelopes are left to the template Schema validator.
+// dailyBarsPreparationWindow 合并同一证券多个独立 Stage 的当前视图预准备区间。
+type dailyBarsPreparationWindow struct {
+	symbol string
+	start  string
+	end    string
+	stages []string
+	limit  int
+}
+
+// PrepareRunInputs 在 CreateRun 采样 SystemAsOf 前，先通过 Data 当前视图读取准备
+// Quant 日线。Data 自己负责缓存命中、数据库缺口识别和 Provider fallback；
+// Worker 后续仍使用固定 SystemAsOf 执行 PIT 读取，不会把当前视图当作 PIT 结果。
 func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, parameters json.RawMessage) error {
-	if c == nil || c.tradingFactsPreparer == nil {
-		return errors.New("Quant trading-facts pre-run preparation is unavailable")
+	if c == nil {
+		return errors.New("Quant pre-run preparation is unavailable")
 	}
 	if ctx == nil {
-		return errors.New("Quant trading-facts pre-run preparation context is required")
+		return errors.New("Quant pre-run preparation context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	var envelope struct {
 		Stages map[string]json.RawMessage `json:"stages"`
@@ -187,35 +203,117 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	if len(parameters) == 0 || json.Unmarshal(parameters, &envelope) != nil {
 		return nil
 	}
-	rawRisk, ok := envelope.Stages[QuantRiskStageCode]
-	if !ok {
-		return nil
-	}
-	var input struct {
-		Symbol    string `json:"symbol"`
-		TradeDate string `json:"trade_date"`
-	}
-	if json.Unmarshal(rawRisk, &input) != nil ||
-		strings.TrimSpace(input.Symbol) == "" || strings.TrimSpace(input.TradeDate) == "" {
-		return nil
-	}
-	if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, input.Symbol, input.TradeDate); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+
+	windows := make(map[string]*dailyBarsPreparationWindow)
+	addWindow := func(stageCode string, raw json.RawMessage) {
+		var input struct {
+			Symbol    string `json:"symbol"`
+			StartDate string `json:"start_date"`
+			EndDate   string `json:"end_date"`
+			Limit     int    `json:"limit"`
 		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return err
+		if len(raw) == 0 || json.Unmarshal(raw, &input) != nil {
+			return
 		}
-		// Risk 的预准备失败不能阻止独立 Stage 创建 Run。Risk Stage 随后会
-		// 使用固定的 SystemAsOf 自行读取 PIT，并把失败状态/ReasonCode 持久化。
-		slog.Warn("Quant Risk pre-run trading-facts preparation failed; continuing Run creation",
-			"stage_code", QuantRiskStageCode,
-			"symbol", input.Symbol,
-			"trade_date", input.TradeDate,
-			"error", err,
-		)
+		input.Symbol = strings.TrimSpace(input.Symbol)
+		input.StartDate = strings.TrimSpace(input.StartDate)
+		input.EndDate = strings.TrimSpace(input.EndDate)
+		if input.Symbol == "" || !validPreparationDateRange(input.StartDate, input.EndDate) {
+			return
+		}
+		window := windows[input.Symbol]
+		if window == nil {
+			window = &dailyBarsPreparationWindow{symbol: input.Symbol, start: input.StartDate, end: input.EndDate}
+			windows[input.Symbol] = window
+		} else {
+			if input.StartDate < window.start {
+				window.start = input.StartDate
+			}
+			if input.EndDate > window.end {
+				window.end = input.EndDate
+			}
+		}
+		window.stages = append(window.stages, stageCode)
+		if input.Limit > 0 {
+			window.limit += input.Limit
+		}
+	}
+	addWindow(QuantSMA20StageCode, envelope.Stages[QuantSMA20StageCode])
+	addWindow(QuantFactorStageCode, envelope.Stages[QuantFactorStageCode])
+	addWindow(QuantTrendStageCode, envelope.Stages[QuantTrendStageCode])
+
+	if len(windows) > 0 {
+		if c.dailyBarsPreparer == nil {
+			slog.Warn("Quant DailyBars pre-run preparation is unavailable; continuing Run creation",
+				"stage_codes", []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode})
+		} else {
+			symbols := make([]string, 0, len(windows))
+			for symbol := range windows {
+				symbols = append(symbols, symbol)
+			}
+			sort.Strings(symbols)
+			for _, symbol := range symbols {
+				window := windows[symbol]
+				_, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
+					Symbol: symbol, StartDate: window.start, EndDate: window.end, Limit: window.limit,
+					AdjustmentBasis: marketdataapp.AdjustmentNone,
+					SystemObservedAtCutoff: nil,
+				})
+				if err != nil {
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return ctxErr
+					}
+					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+						return err
+					}
+					slog.Warn("Quant DailyBars pre-run preparation failed; continuing Run creation",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"stage_codes", window.stages, "adjustment_basis", marketdataapp.AdjustmentNone, "error", err)
+				} else if len(snapshot.Bars) == 0 {
+					slog.Warn("Quant DailyBars pre-run preparation returned no bars",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"stage_codes", window.stages, "quality_status", snapshot.QualityStatus,
+						"warnings", snapshot.Warnings)
+				} else {
+					slog.Info("Quant DailyBars pre-run preparation completed",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"stage_codes", window.stages, "bar_count", len(snapshot.Bars),
+						"quality_status", snapshot.QualityStatus, "warnings", snapshot.Warnings,
+						"adjustment_basis", marketdataapp.AdjustmentNone)
+				}
+			}
+		}
+	}
+
+	// Risk 交易事实独立准备；失败只影响 Risk 自身后续 PIT Stage，不阻断其他 Stage。
+	if c.tradingFactsPreparer != nil {
+		var riskInput struct {
+			Symbol    string `json:"symbol"`
+			TradeDate string `json:"trade_date"`
+		}
+		if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 &&
+			json.Unmarshal(rawRisk, &riskInput) == nil &&
+			strings.TrimSpace(riskInput.Symbol) != "" && strings.TrimSpace(riskInput.TradeDate) != "" {
+			if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate); err != nil {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return ctxErr
+				}
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					return err
+				}
+				slog.Warn("Quant Risk pre-run trading-facts preparation failed; continuing Run creation",
+					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol,
+					"trade_date", riskInput.TradeDate, "error", err)
+			}
+		}
 	}
 	return nil
+}
+
+func validPreparationDateRange(start, end string) bool {
+	startDate, startErr := time.Parse("2006-01-02", start)
+	endDate, endErr := time.Parse("2006-01-02", end)
+	return startErr == nil && endErr == nil && !startDate.After(endDate)
 }
 
 // ResearchflowStageResultTypes exposes the Quant-owned StageCode -> Envelope ResultType

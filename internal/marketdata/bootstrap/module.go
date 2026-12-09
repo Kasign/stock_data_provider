@@ -113,6 +113,7 @@ type ProviderSummary struct {
 type Module struct {
 	inProcessHandler http.Handler
 	application      marketdataapp.MarketDataReader
+	dailyBarsV2      marketdataapp.DailyBarsV2Reader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
@@ -180,6 +181,15 @@ func (m *Module) InProcessHandler() http.Handler {
 		return nil
 	}
 	return m.inProcessHandler
+}
+
+// GetDailyBarsV2 通过 Data 自有 Application Port 读取当前视图或 PIT 日线。
+// SystemObservedAtCutoff=nil 时复用 Data 的缓存、数据库和 Provider 缺口补齐流程。
+func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
+	if m == nil || m.dailyBarsV2 == nil {
+		return marketdataapp.DailyBarsV2Snapshot{}, errors.New("Market Data DailyBarsV2 Application Port is unavailable")
+	}
+	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
 }
 
 // Diagnostics 返回模块就绪与 Provider 诊断能力。
@@ -569,6 +579,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		return err
 	}
 	m.application = reader
+	m.dailyBarsV2 = reader
 	m.inProcessHandler = handler.InProcessHandler()
 	m.summary = ProviderSummary{
 		All:       providerNames(allProviders),

@@ -1,7 +1,7 @@
 # Data 模块卡点
 
 - 最后核验：2026-12-09
-- 代码基线：`d9f53769030a9e13b11a4105e0d3485c98de4f95`
+- 代码基线：`1cc7642b8c0f251983a8f62720f57cc9a7e640ba`
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -10,6 +10,12 @@
 Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化、字段校验、Provider Probe、PIT 持久化、Freshness 框架、Snapshot 和统一 Migration Definitions。代码实现、自动化测试与真实 Provider 验收分开判断。
 
 - 日线「先读库、增量补齐」读取策略（2026-12-06）：`service.dailyBarsWithCoverageEvidence` 在缓存未命中后先读库，用交易日历精确判定缺失交易日，仅对缺失区间调用 Provider 补齐并合并落库；库内完整覆盖时直接返回、不打网络。相关实现 `incrementalDailyBarGap` / `tryIncrementalDailyBarsFromStore` / `incrementalFetchAndMerge` / `missingTradingDates`，返回标记 `daily_bars_served_from_mariadb_incremental`。库为空、日历不可用或补齐失败时自动回退到原全量路径，行为向后兼容。
+
+## 2026-12-09 Researchflow 日线预准备接线（待验证）
+
+- Data Module 通过 `GetDailyBarsV2` 暴露 Data-owned Application Port，Root/Quant 只调用该窄接口。
+- 当前视图请求不带 PIT cutoff，委托既有 Reader/DataService，复用缓存、MariaDB 增量缺口检查和 Data Provider fallback；PIT Stage 仍走历史版本读取，不由该预准备入口替代。
+- 本组代码尚未完成 gofmt、Go Test、Race、Vet、CI 和真实 Run 验收；不能把接口接线视为 DATA-011 真实消费已完成。
 
 ## 当前卡点
 

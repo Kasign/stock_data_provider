@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
@@ -195,5 +196,87 @@ func TestPrepareRunInputsPreparesQuantRiskFactsBeforeCreateRun(t *testing.T) {
 	}
 	if preparer.calls != 1 {
 		t.Fatalf("non-Risk template unexpectedly prepared trading facts: calls=%d", preparer.calls)
+	}
+}
+
+type quantCapabilityDailyBarsPreparer struct {
+	queries []marketdataapp.DailyBarsQuery
+	err     error
+}
+
+func (p *quantCapabilityDailyBarsPreparer) GetDailyBarsV2(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
+	p.queries = append(p.queries, query)
+	return marketdataapp.DailyBarsV2Snapshot{}, p.err
+}
+
+func TestPrepareRunInputsMergesDailyBarsWindowsBySymbol(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20},
+		"quant.factor":{"factor_code":"momentum_5d","symbol":"600519.SH","start_date":"2026-10-15","end_date":"2026-12-08","limit":40},
+		"quant.trend":{"symbol":"000158.SZ","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}
+	}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("PrepareRunInputs() error = %v", err)
+	}
+	if len(preparer.queries) != 2 {
+		t.Fatalf("daily-bars preparation calls = %d, want 2 (one per symbol)", len(preparer.queries))
+	}
+	got := map[string]marketdataapp.DailyBarsQuery{}
+	for _, query := range preparer.queries {
+		got[query.Symbol] = query
+	}
+	first, ok := got["600519.SH"]
+	if !ok || first.StartDate != "2026-10-10" || first.EndDate != "2026-12-08" || first.Limit != 60 {
+		t.Fatalf("merged 600519.SH query = %+v", first)
+	}
+	second, ok := got["000158.SZ"]
+	if !ok || second.StartDate != "2026-08-11" || second.EndDate != "2026-12-08" || second.Limit != 61 {
+		t.Fatalf("000158.SZ query = %+v", second)
+	}
+	for _, query := range preparer.queries {
+		if query.AdjustmentBasis != marketdataapp.AdjustmentNone || query.SystemObservedAtCutoff != nil {
+			t.Fatalf("preparation must use unadjusted current view, got %+v", query)
+		}
+	}
+}
+
+func TestPrepareRunInputsDailyBarsFailureDoesNotBlockRun(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{err: errors.New("provider unavailable")}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("ordinary Data preparation failure must not block Run creation: %v", err)
+	}
+	if len(preparer.queries) != 1 {
+		t.Fatalf("daily-bars preparation calls = %d, want 1", len(preparer.queries))
+	}
+}
+
+func TestPrepareRunInputsPropagatesDailyBarsPreparationCancellation(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{err: context.DeadlineExceeded}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("deadline error = %v, want context deadline exceeded", err)
+	}
+}
+
+func TestPrepareRunInputsSkipsInvalidOrAbsentDailyBarsParameters(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage(`{"stages":{"quant.sma20":{"symbol":"600519.SH","start_date":"bad","end_date":"2026-12-08","limit":20}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("invalid stage parameters are validated by the Stage executor, not Run preparation: %v", err)
+	}
+	if len(preparer.queries) != 0 {
+		t.Fatalf("invalid date range triggered preparation: %+v", preparer.queries)
+	}
+	if err := capabilities.PrepareRunInputs(context.Background(), json.RawMessage(`{"stages":{}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(preparer.queries) != 0 {
+		t.Fatalf("empty Stage set triggered preparation: %+v", preparer.queries)
 	}
 }

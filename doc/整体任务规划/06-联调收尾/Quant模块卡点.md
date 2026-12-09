@@ -1,13 +1,20 @@
 # Quant 模块卡点
 
-- 最后核验：2026-11-30
-- 代码基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+- 最后核验：2026-12-09
+- 代码基线：`1cc7642b8c0f251983a8f62720f57cc9a7e640ba`
 - 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
 - 模块任务范围：[Quant 模块总规划](../../quant/模块总任务规划和进度.md)
 
 ## 已形成的代码能力
 
 SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合装配。SMA20 与首批 Close-only Factor 复用已授权 Close Series Snapshot。RiskDecision 是独立领域风险判断，不等于 Run 状态；当前 `quant.risk` 尚未注册为 `gate_type=hard_risk`，Run 级硬门禁执行仍未启用。未来启用时不得被评分、LLM 或 UI 覆盖。
+
+## 2026-12-09 分析任务日线准备缺口（代码已接线，待验证）
+
+- 根因链路：Run 创建前原先只准备 Risk 交易事实；SMA20/Factor/Trend Worker 使用固定 `SystemAsOf` 做 PIT 读取，而 PIT Reader 不会触发 Provider 采集。行情页面当前 K 线不能证明对应历史版本已在 Run 的 `SystemAsOf` 前持久化。
+- 当前修复：`PrepareRunInputs` 在 `CreateRun` 采样 `SystemAsOf` 前，按 Stage 参数合并同证券日线窗口，调用 Data 当前视图 Application Port 准备未复权日线；Risk 准备独立执行。普通准备失败不阻断 Run，最终由各 Stage PIT/质量/覆盖率检查给出自己的结果。
+- 已增加针对窗口合并、不同证券、普通错误、超时及无效参数的测试；尚未执行 gofmt、Go Test、Race、Vet、CI 或真实 Run。
+- 真实验收目标仍是：至少一个独立 Quant Stage 成功产出可读结果；不能以 Run 创建成功、预准备请求成功或某个 CI 通过替代。
 
 ## 当前卡点
 
