@@ -172,6 +172,9 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	if len(read.requests) != 1 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
 		t.Fatalf("report Evidence must be read in degraded mode: %+v", read.requests)
 	}
+	if read.requests[0].IdempotencyKey != "researchflow:run-evidence:run:1:news:1:"+asOf.UTC().Format(time.RFC3339Nano)+":summary:degraded" {
+		t.Fatalf("report Evidence import must use stable Run/News/AsOf identity: %+v", read.requests[0])
+	}
 	if len(research.importCommands) != 1 ||
 		research.importCommands[0].IdempotencyKey != "researchflow:run-evidence:\"run:1\":\"news:1\":\"2026-12-05T06:00:00Z\":\"summary\":\"degraded\"" {
 		t.Fatalf("Run Evidence import must carry a stable Run/News identity: %+v", research.importCommands)
