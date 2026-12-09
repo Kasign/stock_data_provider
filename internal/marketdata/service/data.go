@@ -4385,14 +4385,14 @@ func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start,
 		if s.logger != nil {
 			s.logger.Warn("incremental daily-bar read rejected stored series", "symbol", symbol, "adjustment", basis, "reason", coherentReason)
 		}
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
 	validated, _, storedErr, contractMismatch := normalizeStoredDailyBarSeries(symbol, coherent, start, end, limit, basis)
 	if storedErr != "" || len(validated) == 0 {
 		if s.logger != nil && contractMismatch {
 			s.logger.Warn("incremental daily-bar read rejected stored contract mismatch", "symbol", symbol, "adjustment", basis, "normalization_version", normalize.Version)
 		}
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
 
 	// 已有交易日集合（升序 validated 已是升序）。
@@ -4406,20 +4406,18 @@ func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start,
 	// 用交易日历精确判定「应为交易日但库内缺失」的日期；日历不可用时退化为全量网络，
 	// 避免把「日历缺失」误判成「库已完整」从而漏拉数据。
 	if strings.TrimSpace(start) == "" {
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
 	calendar, _, calErr := s.TradingCalendar(ctx, start, end)
 	if calErr != nil || calendar == nil {
-		return nil, "", "", false, false
+		return nil, nil, false, false
 	}
-	missing := missingTradingDates(calendar.Items, have)
-	if len(missing) == 0 {
-		return validated, nil, true, true
-	}
-
 	// 将缺失交易日按已有交易日分段，避免把中间已有数据也包含在 Provider 请求中。
 	gaps = missingTradingDateRanges(calendar.Items, have)
-	return validated, gaps, false, len(gaps) > 0
+	if len(gaps) == 0 {
+		return validated, nil, true, true
+	}
+	return validated, gaps, false, true
 }
 
 // missingTradingDates 从交易日历与「库内已有交易日」集合中，算出「应为交易日但缺失」的日期。
