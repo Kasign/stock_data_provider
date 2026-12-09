@@ -168,6 +168,28 @@ export function mockResponse(path, { method = "GET", body } = {}) {
     runStates.set(runRef, { ...runStates.get(runRef), canceled: true });
     return mockDelay({ run_ref: runRef, status: "cancelling" });
   }
+  const attemptsMatch = clean.match(/^\/api\/v1\/researchflow\/runs\/([^/]+)\/attempts$/);
+  if (attemptsMatch && verb === "GET") {
+    const runRef = decodeURIComponent(attemptsMatch[1]);
+    const aggregate = mockRunAggregate(runRef, statusForRun(runRef));
+    const attempts = aggregate.stages.flatMap((stage, index) => {
+      if (["pending", "blocked"].includes(stage.status)) return [];
+      const failed = stage.status === "failed";
+      return [{
+        schema_version: "1.0.0",
+        attempt_ref: runRef + "-attempt-" + (index + 1),
+        run_ref: runRef,
+        stage_ref: stage.stage_ref,
+        attempt_no: 1,
+        status: stage.status === "running" ? "running" : failed ? "failed" : stage.status,
+        started_at: stage.started_at,
+        finished_at: stage.status === "running" ? null : stage.finished_at,
+        fault_ref: failed ? "mock://fault/" + (index + 1) : null,
+        output_ref: stage.status === "succeeded" ? stage.output_ref : null
+      }];
+    });
+    return mockDelay({ schema_version: "1.0.0", run_ref: runRef, attempts });
+  }
   const runMatch = clean.match(/^\/api\/v1\/researchflow\/runs\/([^/]+)(\/results)?$/);
   if (runMatch) {
     const runRef = decodeURIComponent(runMatch[1]);
