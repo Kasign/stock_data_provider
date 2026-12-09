@@ -88,7 +88,7 @@ func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 
 func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
-	now := snapshot.Run.DeadlineAt
+	now := snapshot.Run.DeadlineAt.Add(time.Minute)
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
