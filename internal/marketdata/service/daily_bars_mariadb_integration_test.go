@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"testing"
@@ -148,5 +149,84 @@ func TestDailyBarsMariaDBStaleFallbackDoesNotOverrideDegradedProvider(t *testing
 	}
 	if len(bars) != 1 || bars[0].Source != "degraded-provider" || bars[0].QualityStatus != model.QualityDegraded || bars[0].Close != degraded.Close {
 		t.Fatalf("stale MariaDB fallback must not override degraded provider data: bars=%+v", bars)
+	}
+}
+
+
+
+// preloadedDailyBarsCache 用于验证 Redis 命中路径，不依赖外部 Redis 服务。
+type preloadedDailyBarsCache struct {
+	key  string
+	data []byte
+}
+
+func (c preloadedDailyBarsCache) Get(_ context.Context, key string) ([]byte, bool, error) {
+	if key != c.key {
+		return nil, false, nil
+	}
+	return append([]byte(nil), c.data...), true, nil
+}
+
+func (preloadedDailyBarsCache) Set(context.Context, string, []byte, time.Duration) error { return nil }
+func (preloadedDailyBarsCache) Ping(context.Context) error { return nil }
+
+func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	fetchedAt := time.Now().UTC().Add(-time.Minute)
+	volume := int64(1000)
+	amount := 10000.0
+	bar := model.DailyBar{
+		Symbol: "600522.SH", TradeDate: "1990-04-02", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5,
+		Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+		AdjustmentBasis: model.AdjustmentNone, Source: "redis-cache-integration",
+		SourceVersion: "redis-cache-integration-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
+		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+	}
+	payload, err := json.Marshal(struct {
+		Bars []model.DailyBar `json:"bars"`
+		Warnings []string `json:"warnings"`
+	}{Bars: []model.DailyBar{bar}, Warnings: []string{}})
+	if err != nil {
+		t.Fatalf("marshal cached daily bars: %v", err)
+	}
+	cacheKey := "md:v5:bars:600522.SH:1990-04-02:1990-04-02:none:1"
+	preloaded := preloadedDailyBarsCache{key: cacheKey, data: payload}
+	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("unexpected provider call")}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{providerStub}, nil, []provider.DailyBarProvider{providerStub},
+		preloaded, store, time.Second, time.Minute, 1, 10,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil,
+	)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{
+		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-04-02", "1990-04-02")},
+	})
+
+	bars, fromCache, _, err := svc.DailyBars(ctx, "600522.SH", "1990-04-02", "1990-04-02", 1, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("read cached daily bars: %v", err)
+	}
+	if !fromCache || len(bars) != 1 {
+		t.Fatalf("expected one Redis cache hit, fromCache=%v bars=%+v", fromCache, bars)
+	}
+	asOf := time.Now().UTC().Add(time.Second)
+	revisions, err := store.ListBarsAsOf(ctx, "600522.SH", "1990-04-02", "1990-04-02", model.AdjustmentNone, asOf, 1)
+	if err != nil {
+		t.Fatalf("read PIT revisions after Redis hit: %v", err)
+	}
+	if len(revisions) != 1 || revisions[0].SystemObservedAt == nil {
+		t.Fatalf("Redis cache hit was not persisted as a PIT revision: %+v", revisions)
 	}
 }

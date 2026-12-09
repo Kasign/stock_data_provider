@@ -3141,6 +3141,13 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						mergedWarnings := append(append([]string(nil), v.Warnings...), warnings...)
 						mergedWarnings = append(mergedWarnings, coverageWarnings...)
 						mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
+						// Redis 可能保留旧版本中已缓存、但尚未写入 MariaDB 的日线。
+						// Quant 后续只读 PIT 历史版本，因此缓存命中也必须确保历史版本落库。
+						if s.store != nil {
+							if persistErr := s.store.UpsertBars(ctx, validated); persistErr != nil {
+								return nil, false, nil, cacheCoverageEvidence, fmt.Errorf("persist cached daily bars: %w", persistErr)
+							}
+						}
 						if basis != model.AdjustmentNone {
 							s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, validated)
 						}
