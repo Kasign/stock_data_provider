@@ -110,8 +110,12 @@ func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *te
 	if !got.Finalized || got.Run.Status != domain.RunSucceeded {
 		t.Fatalf("completed work was not finalized normally: %+v", got)
 	}
-	if store.record.RunRef != "run-normal" || projector.request.RunRef != "run-normal" {
-		t.Fatalf("completed work was not projected and persisted: record=%+v request=%+v", store.record, projector.request)
+	if store.record.RunRef != "run-normal" || projector.request.RunRef != "run-normal" ||
+		!projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("completed work was not projected with its immutable Deadline and persisted: record=%+v request=%+v", store.record, projector.request)
+	}
+	if projector.hasContextDeadline {
+		t.Fatalf("post-Deadline finalization must not inherit an already-expired Run context: got %s", projector.contextDeadline)
 	}
 }
 
