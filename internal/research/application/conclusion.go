@@ -34,7 +34,8 @@ type BuildNewsConclusionCommand struct {
 	PurposeCode string
 	// PITMode is strict (default) or degraded. Degraded allows an unknown
 	// available_at and records the limitation on the Claim.
-	PITMode        string
+	PITMode string
+	// IdempotencyKey 用于同一 Run/Evidence 的新闻结论重试复用 Claim。
 	IdempotencyKey string
 }
 
