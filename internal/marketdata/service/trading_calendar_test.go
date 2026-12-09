@@ -457,3 +457,22 @@ func TestTrimTradingCalendarSnapshotToRange(t *testing.T) {
 		t.Fatalf("trimming must preserve metadata: %+v", got)
 	}
 }
+
+
+// latestTradingDayOnOrBefore 必须把周末/节假日上界收敛到最近交易日，
+// 不得要求不复权 Provider 返回非交易日 K 线。
+func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
+	clock := fixedClock{at: time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)}
+	calendarProvider := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+
+	got, err := svc.latestTradingDayOnOrBefore(context.Background(), "2026-12-06")
+	if err != nil {
+		t.Fatalf("latestTradingDayOnOrBefore() error = %v", err)
+	}
+	if got != "2026-12-04" {
+		t.Fatalf("latestTradingDayOnOrBefore() = %q, want 2026-12-04", got)
+	}
+}

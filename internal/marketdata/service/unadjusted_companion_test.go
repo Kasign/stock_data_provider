@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -111,6 +112,7 @@ type basisSwitchBarProvider struct {
 	name       string
 	unadjusted []model.DailyBar
 	adjusted   []model.DailyBar
+	forwardErr error
 	seenBases  []model.AdjustmentBasis
 }
 
@@ -122,6 +124,9 @@ func (p *basisSwitchBarProvider) FetchDailyBars(
 	p.seenBases = append(p.seenBases, basis)
 	if basis == model.AdjustmentNone {
 		return p.unadjusted, nil
+	}
+	if p.forwardErr != nil {
+		return nil, p.forwardErr
 	}
 	return p.adjusted, nil
 }
@@ -371,5 +376,75 @@ func TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision(t *testing.T) {
 	}
 	if len(stored) != 2 {
 		t.Fatalf("unadjusted PIT revisions = %d, want 2", len(stored))
+	}
+}
+
+
+// 当所有 Provider 都无法提供展示侧 forward 数据时，Data 仍必须独立尝试 none
+// 采集；否则行情请求失败会连带让 Quant 永远没有 PIT 输入。
+func TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	const symbol = "603997.SH"
+	cleanup := func() {
+		if _, err := db.ExecContext(context.Background(), `DELETE FROM market_data_daily_bar_versions WHERE symbol=?`, symbol); err != nil {
+			t.Logf("cleanup revisions: %v", err)
+		}
+		if _, err := db.ExecContext(context.Background(), `DELETE FROM market_data_daily_bars WHERE symbol=?`, symbol); err != nil {
+			t.Logf("cleanup bars: %v", err)
+		}
+	}
+	cleanup()
+	defer cleanup()
+
+	noneBars := unadjustedTestBars(symbol, "sina-test-unadjusted")
+	for index := range noneBars {
+		noneBars[index].Source = "sina"
+	}
+	barProvider := &basisSwitchBarProvider{
+		name:       "sina",
+		unadjusted: noneBars,
+		forwardErr: errors.New("forward adjustment unavailable"),
+	}
+	clock := fixedClock{at: time.Now().UTC()}
+	calendarProvider := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, []provider.DailyBarProvider{barProvider},
+		cache.NewDisabled(), store, time.Second, time.Minute, 10, 100,
+		ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+
+	_, _, _, requestErr := svc.DailyBars(ctx, symbol,
+		unadjustedCompanionTestStart, unadjustedCompanionTestEnd, 2, model.AdjustmentForward)
+	if requestErr == nil {
+		t.Fatal("forward request must retain its provider failure")
+	}
+	if len(barProvider.seenBases) != 2 ||
+		barProvider.seenBases[0] != model.AdjustmentForward ||
+		barProvider.seenBases[1] != model.AdjustmentNone {
+		t.Fatalf("provider adjustment calls = %v, want forward failure followed by independent none capture", barProvider.seenBases)
+	}
+
+	stored, err := store.ListBarsAsOf(ctx, symbol, unadjustedCompanionTestStart,
+		unadjustedCompanionTestEnd, model.AdjustmentNone, time.Now().UTC(), 2)
+	if err != nil {
+		t.Fatalf("read unadjusted PIT revisions: %v", err)
+	}
+	if len(stored) != 2 {
+		t.Fatalf("unadjusted PIT revisions = %d, want 2", len(stored))
+	}
+	for _, bar := range stored {
+		if bar.Source != "sina" || bar.AdjustmentBasis != model.AdjustmentNone {
+			t.Fatalf("stored unadjusted revision has wrong identity: source=%q basis=%q", bar.Source, bar.AdjustmentBasis)
+		}
 	}
 }

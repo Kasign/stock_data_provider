@@ -3455,6 +3455,23 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	if err := ctx.Err(); err != nil {
 		return nil, false, nil, coverageEvidence, err
 	}
+	// 展示侧请求的复权 Provider 全部不可用时，仍独立尝试准备 Quant 所需的不复权 PIT 序列。
+	// 不复用复权请求的成功结果或来源；候选集合包含只支持 none 的 Provider。
+	if basis != model.AdjustmentNone && s.store != nil {
+		latestTradeDate, calendarErr := s.latestTradingDayOnOrBefore(ctx, end)
+		if calendarErr != nil {
+			if s.logger != nil {
+				s.logger.Warn("resolve latest trading day for unadjusted companion failed",
+					"symbol", symbol, "end_date", end, "error", calendarErr)
+			}
+		} else {
+			if s.logger != nil {
+				s.logger.Info("preparing unadjusted daily-bar companion after adjusted series was unavailable",
+					"symbol", symbol, "required_last_trade_date", latestTradeDate)
+			}
+			s.persistUnadjustedCompanion(ctx, nil, symbol, providerStart, end, limit, latestTradeDate)
+		}
+	}
 	if len(bestDegraded) > 0 {
 		return bestDegraded, false, dedupeStrings(bestDegradedWarnings), bestDegradedCoverageEvidence, nil
 	}
@@ -4130,7 +4147,7 @@ func (s *DataService) persistUnadjustedCompanion(
 	limit int,
 	latestAdjustedTradeDate string,
 ) {
-	if s.store == nil || p == nil || limit <= 0 || latestAdjustedTradeDate == "" {
+	if s.store == nil || limit <= 0 || latestAdjustedTradeDate == "" {
 		return
 	}
 	observedAt := s.nowUTC()

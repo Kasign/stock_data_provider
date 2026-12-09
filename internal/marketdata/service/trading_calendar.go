@@ -289,6 +289,27 @@ func (s *DataService) persistTradingCalendarSnapshot(ctx context.Context, snapsh
 	snapshot.SystemObservedAt = &systemObservedAt
 }
 
+// latestTradingDayOnOrBefore 返回指定日期及之前最近一个交易日。
+// 使用有限的历史日历窗口，避免 end 落在周末/节假日时把非交易日当作必需行情日期。
+func (s *DataService) latestTradingDayOnOrBefore(ctx context.Context, endDate string) (string, error) {
+	end, err := time.Parse("2006-01-02", endDate)
+	if err != nil || end.Format("2006-01-02") != endDate {
+		return "", fmt.Errorf("invalid trading-day lookup end date %q", endDate)
+	}
+	const lookbackDays = 30
+	start := end.AddDate(0, 0, -lookbackDays)
+	snapshot, _, err := s.TradingCalendar(ctx, start.Format("2006-01-02"), endDate)
+	if err != nil {
+		return "", fmt.Errorf("read trading calendar for %s: %w", endDate, err)
+	}
+	for index := len(snapshot.Items) - 1; index >= 0; index-- {
+		if snapshot.Items[index].IsTradingDay {
+			return snapshot.Items[index].Date, nil
+		}
+	}
+	return "", fmt.Errorf("no trading day found on or before %s within %d days", endDate, lookbackDays)
+}
+
 // LatestTradingDay 返回最近一个已收盘的 A 股交易日（YYYY-MM-DD）。
 // 它用于前端量化分析 asOfDate 的默认值：周末/节假日发起的分析必须回退到
 // 最近已收盘交易日，否则 PIT 门禁会因窗口上界落在非交易日而拒绝。
