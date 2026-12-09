@@ -16,6 +16,7 @@ export function buildTaskEventNodeModel({
   if (typeof event.at === "string" && event.at.trim()) metaParts.push(formatDateTime(event.at));
   if (typeof event.started_at === "string" && event.started_at.trim()) metaParts.push("开始 " + formatDateTime(event.started_at));
   if (typeof event.finished_at === "string" && event.finished_at.trim()) metaParts.push("结束 " + formatDateTime(event.finished_at));
+  if (event.attempt_history_loaded === true) metaParts.push("尝试 " + (Array.isArray(event.attempts) ? event.attempts.length : 0) + " 次");
   const durationLabel = taskEventDurationLabel(event.duration_ms);
   if (durationLabel) metaParts.push(durationLabel);
   return {
@@ -29,7 +30,7 @@ export function buildTaskEventNodeModel({
     attemptHistoryLoaded: event.attempt_history_loaded === true,
     attemptHistoryError: typeof event.attempt_history_error === "string" ? event.attempt_history_error : "",
     attemptLines: (Array.isArray(event.attempts) ? event.attempts : []).map((attempt) => {
-      const parts = ["Attempt #" + attempt.attempt_no, String(attempt.status || "状态未报告")];
+      const parts = ["尝试 #" + attempt.attempt_no, taskEventStatusLabel(attempt.status, taskEventStatusKey(attempt.status))];
       if (attempt.started_at) parts.push("开始 " + formatDateTime(attempt.started_at));
       if (attempt.finished_at) parts.push("结束 " + formatDateTime(attempt.finished_at));
       if (attempt.fault_ref) parts.push("Fault " + attempt.fault_ref);

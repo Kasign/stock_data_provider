@@ -2365,6 +2365,8 @@ function activateTaskReference(record) {
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   state.runView = null;
+  state.runAttemptsLoaded = false;
+  state.runAttemptsError = "";
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
@@ -2535,6 +2537,8 @@ function invalidateActiveTaskForAnalysisBaseChange(previousBase, nextBase) {
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   state.runView = null;
+  state.runAttemptsLoaded = false;
+  state.runAttemptsError = "";
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();

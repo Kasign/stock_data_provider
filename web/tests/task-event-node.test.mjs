@@ -119,6 +119,6 @@ test("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时",
   });
   assert.equal(view.attemptHistoryLoaded, true);
   assert.deepEqual(view.attemptLines, [
-    "Attempt #2 · failed · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2"
+    "尝试 #2 · 失败 · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2"
   ]);
 });
