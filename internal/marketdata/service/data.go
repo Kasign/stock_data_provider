@@ -3171,11 +3171,15 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	}
 	// 「先读库、只补缺失」：库内已有 coherent 序列时，只对缺失交易日区间走网络，
 	// 库已完整覆盖时直接返回库数据，完全不查网络。增量路径失败时自动回退到全量路径。
-	if bars, hit, warnings, evidence, served, err := s.tryIncrementalDailyBarsFromStore(ctx, symbol, start, end, limit, basis, coverageEvidence); served {
-		if err == nil && basis != model.AdjustmentNone {
+	bars, hit, warnings, evidence, served, incrementalErr := s.tryIncrementalDailyBarsFromStore(ctx, symbol, start, end, limit, basis, coverageEvidence)
+	if incrementalErr != nil {
+		return nil, false, nil, coverageEvidence, incrementalErr
+	}
+	if served {
+		if basis != model.AdjustmentNone {
 			s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, bars)
 		}
-		return bars, hit, warnings, evidence, err
+		return bars, hit, warnings, evidence, nil
 	}
 	// Provider 的日线接口要求显式起点（hithink/tickflow/pytdx 都会直接拒绝空值）。
 	// 派生值只用于 Provider 调用：缓存 key、缓存过滤与覆盖率评估仍按调用方原始
@@ -4587,11 +4591,14 @@ func (s *DataService) incrementalFetchAndMerge(
 		}
 		mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
 		// 落库补齐的缺口数据（stored 已在库中，只需写 fetched）。
-		if s.store != nil {
-			if werr := s.store.UpsertBars(ctx, fetched); werr != nil {
+		if s.store == nil {
+			return nil, false, nil, coverageEvidence, false, errors.New("persist incremental daily bars: store is unavailable")
+		}
+		if werr := s.store.UpsertBars(ctx, fetched); werr != nil {
+			if s.logger != nil {
 				s.logger.Error("persist incremental daily bars failed", "symbol", symbol, "source", p.Name(), "error", werr)
-				mergedWarnings = append(mergedWarnings, "persistence_write_failed")
 			}
+			return nil, false, nil, coverageEvidence, false, fmt.Errorf("persist incremental daily bars: %w", werr)
 		}
 		_, coverageWarnings, mergedEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(merged))
 		mergedWarnings = append(mergedWarnings, coverageWarnings...)
