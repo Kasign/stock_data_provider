@@ -10,7 +10,7 @@
 
 ## 当前执行状态（2026-12-09）
 
-- 当前分支 `repair_all`，最新 HEAD 为 `ab184191c64db5b5e5ea2fade0b770ed60d719a6`；最近业务代码提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。此前 SHA 的 CI 成功记录不继承到本轮提交；本轮完整 CI 尚未运行。
+- 当前分支 `repair_all`，最新 HEAD 为 `7d42445c7d1d781582b5be448ea8f1c164545043`；最近业务代码提交为 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59`。本轮 Required checks、Go test suite 和 Integration CI 正在运行；此前 SHA 的 CI 成功记录不继承到本轮提交。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
 - Research Context 的创建/读取、CallerRef/Purpose 可信身份和 Run.SystemAsOf 对齐已接入 Projector；真实完整报告 Run 的授权读取与 PIT 端到端仍待 L3 证明。

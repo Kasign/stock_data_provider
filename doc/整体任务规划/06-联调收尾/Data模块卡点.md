@@ -15,7 +15,6 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
-|---|---|---|---|
 | P1 | 复权行情 Provider 全部失败时，独立不复权 PIT 采集路径已实现，尚待目标测试、CI 和真实 Run 验证（DATA-011） | Data / 部署 | 目标 MariaDB 集成测试、当前 SHA CI 通过；真实请求产生 none revision，Quant SMA20 成功读取 |
 | P1 | Provider 权限、限流、网络/WAF 与数据覆盖仍依赖目标环境 | Data / 部署 | 按 Provider×Capability 执行真实请求，保留响应、时间、质量和失败原因 |
 | P1 | Fundamentals 的首次可用时间/披露时间证据不足 | Data / News 来源 | 取得可核验源端时间语义；不能用抓取时间代替 available_at |
