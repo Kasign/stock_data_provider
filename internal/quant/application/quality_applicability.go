@@ -44,6 +44,11 @@ type InputQualityFacts struct {
 	CoverageSufficient      bool     `json:"coverage_sufficient"`
 	ObservedBars            int      `json:"observed_bars"`
 	MinimumRequiredBars     int      `json:"minimum_required_bars"`
+	ExpectedTradingDays     int      `json:"expected_trading_days"`
+	RequestedLimit          int      `json:"requested_limit"`
+	ExpectedSampleBars      int      `json:"expected_sample_bars"`
+	ActualCoverage          float64  `json:"actual_coverage"`
+	MinimumCoverage         float64  `json:"minimum_coverage"`
 	CoverageAtOrAbovePolicy bool     `json:"coverage_at_or_above_policy"`
 	BarQualities            []string `json:"bar_qualities,omitempty"`
 
