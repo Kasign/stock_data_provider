@@ -441,7 +441,7 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 	}
 }
 
-func TestResearchflowCreateDoesNotCreateRunWhenRiskFactPreparationFails(t *testing.T) {
+func TestResearchflowCreateContinuesWhenRiskFactPreparationFails(t *testing.T) {
 	order := []string{}
 	create := &researchflowHTTPCreateRunStub{order: &order}
 	preparer := &researchflowHTTPRunInputPreparerStub{
@@ -457,13 +457,37 @@ func TestResearchflowCreateDoesNotCreateRunWhenRiskFactPreparationFails(t *testi
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
-	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("preparation failure status = %d, want %d; body=%s", response.Code, http.StatusInternalServerError, response.Body.String())
+	if response.Code != http.StatusOK {
+		t.Fatalf("ordinary preparation failure must not block Run creation: status=%d body=%s", response.Code, response.Body.String())
+	}
+	if preparer.calls != 1 || create.calls != 1 {
+		t.Fatalf("preparer/create calls = %d/%d, want 1/1", preparer.calls, create.calls)
+	}
+	if strings.Join(order, ",") != "prepare,create" {
+		t.Fatalf("Run creation order = %v, want preparation before create", order)
+	}
+}
+
+func TestResearchflowCreateStopsWhenPreparationContextExpires(t *testing.T) {
+	order := []string{}
+	create := &researchflowHTTPCreateRunStub{order: &order}
+	preparer := &researchflowHTTPRunInputPreparerStub{
+		order: &order, err: context.DeadlineExceeded,
+	}
+	handler := &researchflowHTTPHandler{
+		composition: &researchflowOwnerComposition{
+			createRun: create, prepareRunInputs: preparer,
+		},
+	}
+	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.create(response, request)
+	if response.Code != http.StatusGatewayTimeout {
+		t.Fatalf("preparation deadline status = %d, want %d; body=%s", response.Code, http.StatusGatewayTimeout, response.Body.String())
 	}
 	if preparer.calls != 1 || create.calls != 0 {
 		t.Fatalf("preparer/create calls = %d/%d, want 1/0", preparer.calls, create.calls)
-	}
-	if strings.Join(order, ",") != "prepare" {
-		t.Fatalf("CreateRun was called despite preflight failure: order=%v", order)
 	}
 }

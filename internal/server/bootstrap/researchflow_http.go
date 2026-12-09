@@ -157,12 +157,22 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
-	// Quant owns the Risk Stage input contract and prepares its Data PIT facts
-	// before CreateRun samples the database SystemAsOf. Other templates are a no-op.
+	// Quant prepares Stage inputs before CreateRun samples the database SystemAsOf.
+	// Ordinary preparation failures are isolated to the affected Stage: the Worker
+	// performs the authoritative PIT read and persists its Stage diagnostic. Only
+	// request cancellation/deadline prevents Run creation.
 	if h.composition.prepareRunInputs != nil {
 		if err := h.composition.prepareRunInputs.PrepareRunInputs(r.Context(), request.Parameters); err != nil {
-			h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", err))
-			return
+			if ctxErr := r.Context().Err(); ctxErr != nil {
+				h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", ctxErr))
+				return
+			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", err))
+				return
+			}
+			slog.Warn("Researchflow Run input pre-preparation failed; continuing Run creation",
+				"template_ref", request.TemplateRef, "error", err)
 		}
 	}
 	result, err := h.composition.createRun.CreateRun(r.Context(), request.ToApplicationCommand())
