@@ -180,7 +180,7 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
 			AssembledAt: now, SystemAsOf: now,
 		}},
-		QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
 		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-idempotent",
 	}
@@ -1281,7 +1281,7 @@ func TestCreateContextResolvesConcurrentIdempotentAppend(t *testing.T) {
 			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
 			AssembledAt: now, SystemAsOf: now,
 		}},
-		QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
 		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-race",
 	}
