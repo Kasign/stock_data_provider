@@ -404,6 +404,13 @@ func deterministicResearchID(prefix, key string) string {
 }
 
 // Context 重试时 CreatedAt 会变化，其余不可变内容必须完全一致。
+// Evidence 重试允许授权快照引用更新，但其余证据语义必须完全一致。
+func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) bool {
+	existing.AuthorizationRef = ""
+	candidate.AuthorizationRef = ""
+	return reflect.DeepEqual(existing, candidate)
+}
+
 func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
 	existing.CreatedAt = time.Time{}
 	candidate.CreatedAt = time.Time{}
@@ -455,6 +462,18 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 		return EvidenceRecord{}, mapAuthorizationError(err)
 	}
 	if err := s.evidence.Append(ctx, cloneDomainEvidence(value)); err != nil {
+		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
+			existing, readErr := s.evidence.Get(ctx, id)
+			if readErr == nil {
+				if sameResearchEvidenceContent(existing, value) {
+					return fromDomainEvidence(existing), nil
+				}
+				return EvidenceRecord{}, mapRepositoryError(researcherrors.ErrConflict)
+			}
+			if !errors.Is(readErr, researcherrors.ErrNotFound) {
+				return EvidenceRecord{}, mapRepositoryError(readErr)
+			}
+		}
 		return EvidenceRecord{}, mapRepositoryError(err)
 	}
 	return fromDomainEvidence(value), nil
