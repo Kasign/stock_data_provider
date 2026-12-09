@@ -401,6 +401,7 @@ func deterministicResearchID(prefix, key string) string {
 	return prefix + hex.EncodeToString(digest[:])
 }
 
+// Context 重试时 CreatedAt 会变化，其余不可变内容必须完全一致。
 func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
 	existing.CreatedAt = time.Time{}
 	candidate.CreatedAt = time.Time{}
