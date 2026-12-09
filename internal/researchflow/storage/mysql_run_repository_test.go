@@ -544,6 +544,11 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if err != nil || replayed {
 		t.Fatalf("ClaimAttempt replayed=%v err=%v", replayed, err)
 	}
+	history, err := repository.ListAttemptsForRun(ctx, runRef)
+	if err != nil || len(history) != 1 || history[0].Ref != attempt.Ref || history[0].StageRef != stageRef ||
+		history[0].Status != domain.AttemptRunning || history[0].LeaseOwner != "" || history[0].FencingToken != 0 {
+		t.Fatalf("ListAttemptsForRun returned unexpected public history: attempts=%+v err=%v", history, err)
+	}
 	snapshot, err := repository.LoadStageExecutionSnapshot(ctx, runRef, stageRef)
 	if err != nil {
 		t.Fatalf("LoadStageExecutionSnapshot: %v", err)
