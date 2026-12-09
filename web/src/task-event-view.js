@@ -61,13 +61,7 @@ export function renderSelectedTaskEventView({
   ];
   if (typeof event.started_at === "string" && event.started_at) fields.push(["开始时间", formatDateTime(event.started_at)]);
   if (typeof event.finished_at === "string" && event.finished_at) fields.push(["结束时间", formatDateTime(event.finished_at)]);
-  let duration = event.duration_ms;
-  if ((duration === undefined || duration === null || duration === "") && event.started_at && event.finished_at) {
-    const started = Date.parse(event.started_at);
-    const finished = Date.parse(event.finished_at);
-    if (Number.isFinite(started) && Number.isFinite(finished) && finished >= started) duration = finished - started;
-  }
-  const durationLabel = taskEventDurationLabel(duration);
+  const durationLabel = taskEventDurationLabel(event.duration_ms);
   if (durationLabel) fields.push(["服务端耗时", durationLabel]);
 
   const diagnosticLines = taskEventDiagnosticLines(event);

@@ -16,13 +16,7 @@ export function buildTaskEventNodeModel({
   if (typeof event.at === "string" && event.at.trim()) metaParts.push(formatDateTime(event.at));
   if (typeof event.started_at === "string" && event.started_at.trim()) metaParts.push("开始 " + formatDateTime(event.started_at));
   if (typeof event.finished_at === "string" && event.finished_at.trim()) metaParts.push("结束 " + formatDateTime(event.finished_at));
-  let duration = event.duration_ms;
-  if ((duration === undefined || duration === null || duration === "") && event.started_at && event.finished_at) {
-    const started = Date.parse(event.started_at);
-    const finished = Date.parse(event.finished_at);
-    if (Number.isFinite(started) && Number.isFinite(finished) && finished >= started) duration = finished - started;
-  }
-  const durationLabel = taskEventDurationLabel(duration);
+  const durationLabel = taskEventDurationLabel(event.duration_ms);
   if (durationLabel) metaParts.push(durationLabel);
   return {
     statusKey,

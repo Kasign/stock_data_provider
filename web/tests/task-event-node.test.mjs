@@ -97,7 +97,7 @@ test("Stage 节点展示服务端开始结束时间和真实诊断详情", () =>
   });
   assert.match(view.meta, /开始 T\(2026-12-09T10:14:16.162106Z\)/);
   assert.match(view.meta, /结束 T\(2026-12-09T10:14:16.188879Z\)/);
-  assert.match(view.meta, /毫秒/);
+  assert.doesNotMatch(view.meta, /毫秒/, "没有服务端 duration_ms 时不推算耗时");
   assert.ok(view.diagnostics.includes("证券：000158.SZ"));
   assert.ok(view.diagnostics.includes("Quant 覆盖率策略：否"));
 });
