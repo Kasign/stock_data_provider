@@ -418,6 +418,8 @@ func (p *Projector) produceResearchContext(
 		QualitySummary:   qualitySummary,
 		IncludedSections: includedSections, OmittedSections: omittedSections,
 		BuilderVersion: contextBuilderVer,
+		IdempotencyKey: fmt.Sprintf("reportprojector:context:%s:%s:%s",
+			runRef, systemAsOf.UTC().Format(time.RFC3339Nano), contextBuilderVer),
 	})
 	if err != nil {
 		return researchapp.ResearchContext{}, fmt.Errorf("create Research Context: %w", err)
@@ -446,6 +448,8 @@ func (p *Projector) buildNewsConclusions(
 		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
+			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s",
+				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano), p.deps.PITMode),
 		})
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("build news conclusion for %q: %w", record.EvidenceID, err)
