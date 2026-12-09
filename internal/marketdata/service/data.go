@@ -4512,18 +4512,38 @@ func (s *DataService) incrementalFetchAndMerge(
 	var allWarnings []string
 	var finalEvidence = coverageEvidence
 	for _, gap := range gaps {
-		bars, hit, warnings, evidence, served, err := s.incrementalFetchAndMergeGap(
-			ctx, symbol, start, end, gap.start, gap.end, limit, basis, merged, coverageEvidence,
+		bars, _, warnings, evidence, served, err := s.incrementalFetchAndMergeGap(
+			ctx, symbol, start, end, gap.start, gap.end, limit, basis, merged, finalEvidence,
 		)
 		if err != nil {
 			return nil, false, nil, coverageEvidence, false, err
 		}
 		if !served {
-			return nil, false, nil, coverageEvidence, false, nil
+			return nil, false, nil, coverageEvidence, false, fmt.Errorf(
+				"incremental daily bars: failed to fill missing range [%s, %s]", gap.start, gap.end,
+			)
 		}
 		merged, allWarnings, finalEvidence = bars, append(allWarnings, warnings...), evidence
-		_ = hit
 	}
+
+	// Provider 可能只返回缺口中的部分日期；重新读库确认所有交易日都已补齐，
+	// 避免把部分结果误报为成功，也避免失败后重新请求整个区间。
+	_, remainingGaps, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
+	if !ok {
+		return nil, false, nil, coverageEvidence, false, errors.New("incremental daily bars: unable to verify persisted coverage")
+	}
+	if !complete {
+		return nil, false, nil, coverageEvidence, false, fmt.Errorf(
+			"incremental daily bars: missing trading dates remain after fetch: %+v", remainingGaps,
+		)
+	}
+	coverageOK, coverageWarnings, verifiedEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(merged))
+	if !coverageOK {
+		return nil, false, nil, coverageEvidence, false, errors.New("incremental daily bars: persisted coverage is insufficient")
+	}
+	applyDailyBarCoverageWarnings(merged, coverageWarnings)
+	allWarnings = append(allWarnings, coverageWarnings...)
+	finalEvidence = verifiedEvidence
 	return merged, false, dedupeStrings(allWarnings), finalEvidence, true, nil
 }
 

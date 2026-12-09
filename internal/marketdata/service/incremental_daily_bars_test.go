@@ -278,6 +278,64 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 	}
 }
 
+// TestDailyBarsIncrementalStoreRejectsPartialGapWithoutFullFallback 验证 Provider
+// 只返回缺口中的部分日期时，增量读取失败且不会重新请求整个区间。
+func TestDailyBarsIncrementalStoreRejectsPartialGapWithoutFullFallback(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	fetchedAt := time.Now().UTC()
+	volume := int64(1000)
+	amount := 10000.0
+	mkBar := func(date string) model.DailyBar {
+		return model.DailyBar{
+			Symbol: "600521.SH", TradeDate: date, Period: "1d",
+			Open: 10, High: 11, Low: 9, Close: 10.5,
+			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-partial",
+			SourceVersion: "incremental-partial-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
+			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		}
+	}
+	if err := store.UpsertBars(ctx, []model.DailyBar{mkBar("1990-03-01")}); err != nil {
+		t.Fatalf("seed stored bar: %v", err)
+	}
+
+	// 缺少 03-02、03-05 两个连续交易日；Provider 只返回 03-02。
+	rec := &gapRecorder{bars: []model.DailyBar{mkBar("1990-03-02")}}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{rec}, nil, []provider.DailyBarProvider{rec},
+		cache.NewDisabled(), store,
+		time.Second, time.Minute, 10, 100,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
+		nil,
+	)
+	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-03-01", "1990-03-05")}
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+
+	_, _, _, err = svc.DailyBars(ctx, "600521.SH", "1990-03-01", "1990-03-05", 10, model.AdjustmentNone)
+	if err == nil {
+		t.Fatal("expected incomplete incremental gap to fail")
+	}
+	want := []dailyBarDateRange{{start: "1990-03-02", end: "1990-03-05"}}
+	if len(rec.seenRanges) != len(want) {
+		t.Fatalf("provider ranges = %+v, want only missing gap %+v", rec.seenRanges, want)
+	}
+	if rec.seenRanges[0] != want[0] {
+		t.Fatalf("provider range = %+v, want %+v", rec.seenRanges[0], want[0])
+	}
+}
+
 func incrementalTestCalendar(start, end string) *model.TradingCalendarSnapshot {
 	startDate, err := time.Parse("2006-01-02", start)
 	if err != nil {
