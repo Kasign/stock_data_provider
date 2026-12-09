@@ -334,6 +334,9 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 		writer.lastCmd.SubjectRefs[0] != "run-1" {
 		t.Fatalf("context command is not bound to Run identity/as-of: %+v", writer.lastCmd)
 	}
+	if writer.lastCmd.IdempotencyKey != "reportprojector:context:run-1:2026-12-05T00:00:00Z:reportprojector/1.0.0" {
+		t.Fatalf("Context idempotency identity is not stable and Run-scoped: %q", writer.lastCmd.IdempotencyKey)
+	}
 	section := writer.lastCmd.SectionRefs[0]
 	if len(section.EvidenceRefs) != 1 || section.EvidenceRefs[0] != "ev-1" {
 		t.Fatalf("context section does not reference the authorized evidence set: %+v", section)
@@ -365,6 +368,9 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 	if news.lastCmd.RunRef != "run-1" || news.lastCmd.CallerRef != "service:researchflow" ||
 		!news.lastCmd.SystemAsOf.Equal(projectionRequest().SystemAsOf) {
 		t.Fatalf("conclusion command is not bound to the Run: %+v", news.lastCmd)
+	}
+	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.0.0:strict" {
+		t.Fatalf("news Claim idempotency identity is not stable and Run-scoped: %q", news.lastCmd.IdempotencyKey)
 	}
 	if len(reasons) != 1 || reasons[0] != "available_at_unverified" {
 		t.Fatalf("degrade reasons must be merged and deduplicated: %+v", reasons)
