@@ -4435,7 +4435,6 @@ func missingTradingDates(calendar []model.TradingCalendarDay, have map[string]st
 	return missing
 }
 
-
 // missingTradingDateRanges 将连续缺失的交易日合并为最小请求窗口。
 // 已有交易日会切断区间，非交易日不切断区间。
 func missingTradingDateRanges(calendar []model.TradingCalendarDay, have map[string]struct{}) []dailyBarDateRange {
