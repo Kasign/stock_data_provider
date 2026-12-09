@@ -24,11 +24,13 @@ func (f *fixedIDs) NewID(prefix string) (string, error) {
 }
 
 type contextRepoFake struct {
-	value     researchcontext.Context
-	appendErr error
+	value       researchcontext.Context
+	appendErr  error
+	appendCalls int
 }
 
 func (f *contextRepoFake) Append(_ context.Context, value researchcontext.Context) error {
+	f.appendCalls++
 	f.value = value
 	return f.appendErr
 }
@@ -149,6 +151,58 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 	}
 	if repo.value.ContextID != got.ContextID {
 		t.Fatal("Context was not persisted")
+	}
+}
+
+
+func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
+	createdAt := []time.Time{
+		time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC),
+		time.Date(2026, 11, 9, 1, 5, 0, 0, time.UTC),
+		time.Date(2026, 11, 9, 1, 10, 0, 0, time.UTC),
+	}
+	clockIndex := 0
+	repo := &contextRepoFake{}
+	service, err := NewService(repo, &evidenceRepoFake{}, &authorizerFake{}, func() time.Time {
+		value := createdAt[clockIndex]
+		clockIndex++
+		return value
+	}, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := createdAt[0]
+	command := CreateContextCommand{
+		ResearchQuestion: "Run 级上下文幂等性", Scope: string(researchcontext.ScopeStock),
+		SubjectRefs: []string{"run:run-idempotent"}, SystemAsOf: now,
+		SectionRefs: []ContextSectionRef{{
+			SectionID: "news_evidence", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerNews),
+			SourceRefs: []string{"news:source:1"}, EvidenceRefs: []string{"ev:1"},
+			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
+			AssembledAt: now, SystemAsOf: now,
+		}},
+		QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
+		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-idempotent",
+	}
+	first, err := service.CreateContext(context.Background(), command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.CreateContext(context.Background(), command)
+	if err != nil {
+		t.Fatalf("idempotent Context replay failed: %v", err)
+	}
+	if first.ContextID != second.ContextID || !first.CreatedAt.Equal(second.CreatedAt) || repo.appendCalls != 1 {
+		t.Fatalf("Context replay created a duplicate: first=%+v second=%+v appends=%d", first, second, repo.appendCalls)
+	}
+
+	command.ResearchQuestion = "conflicting retry payload"
+	if _, err := service.CreateContext(context.Background(), command); !errors.Is(err, researcherrors.ErrConflict) {
+		t.Fatalf("conflicting Context replay error=%v, want ErrConflict", err)
+	}
+	if repo.appendCalls != 1 {
+		t.Fatalf("conflicting Context replay appended another version: %d", repo.appendCalls)
 	}
 }
 
@@ -494,12 +548,14 @@ func TestCreateEventRejectsInvalidEventBeforePersistence(t *testing.T) {
 }
 
 type claimRepoFake struct {
-	value     researchclaim.Claim
-	appended  bool
-	appendErr error
+	value       researchclaim.Claim
+	appended    bool
+	appendErr  error
+	appendCalls int
 }
 
 func (f *claimRepoFake) Append(_ context.Context, value researchclaim.Claim) error {
+	f.appendCalls++
 	if f.appendErr != nil {
 		return f.appendErr
 	}
@@ -548,6 +604,46 @@ func TestCreateAndGetHypothesisUseApplicationDTO(t *testing.T) {
 	}
 	if read.Statement != command.Statement || read.EpistemicType != command.EpistemicType {
 		t.Fatalf("unexpected Claim DTO: %+v", read)
+	}
+}
+
+
+func TestCreateClaimUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
+	now := time.Date(2026, 11, 9, 1, 0, 0, 0, time.UTC)
+	repo := &claimRepoFake{}
+	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
+		"ev_report_idempotent": evidenceFixture(t, "ev_report_idempotent", now),
+	}}
+	service, err := NewServiceWithClaims(&contextRepoFake{}, evidence, repo, &authorizerFake{}, nil, &fixedIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := CreateClaimCommand{
+		Statement: "基于同一 Evidence 的新闻结论", EpistemicType: string(researchclaim.EpistemicReportedFact),
+		ScopeRefs: []string{"run:run-idempotent", "security:600000"}, SystemAsOf: now,
+		SupportingEvidenceRefs: []string{"ev_report_idempotent"}, ContradictingEvidenceRefs: []string{},
+		RequiredDataRefs: []string{}, InvalidationConditions: []string{},
+		Status: string(researchclaim.StatusProposed), Limitations: []string{},
+		IdempotencyKey: "reportprojector:news-conclusion:run-idempotent:ev_report_idempotent",
+	}
+	first, err := service.CreateClaim(context.Background(), command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.CreateClaim(context.Background(), command)
+	if err != nil {
+		t.Fatalf("idempotent Claim replay failed: %v", err)
+	}
+	if first.ClaimID != second.ClaimID || repo.appendCalls != 1 {
+		t.Fatalf("Claim replay created a duplicate: first=%+v second=%+v appends=%d", first, second, repo.appendCalls)
+	}
+
+	command.Statement = "conflicting retry payload"
+	if _, err := service.CreateClaim(context.Background(), command); !errors.Is(err, researcherrors.ErrConflict) {
+		t.Fatalf("conflicting Claim replay error=%v, want ErrConflict", err)
+	}
+	if repo.appendCalls != 1 {
+		t.Fatalf("conflicting Claim replay appended another version: %d", repo.appendCalls)
 	}
 }
 
