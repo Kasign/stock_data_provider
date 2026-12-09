@@ -4131,7 +4131,8 @@ func dailyBarsHaveExactCloseEvidence(bars []model.DailyBar) bool {
 	return true
 }
 
-// persistUnadjustedCompanion 在 forward/backward 采集成功后补落一份不复权 revision。
+// persistUnadjustedCompanion 独立补落不复权 revision；主复权 Provider 可为空，
+// 以支持展示侧复权采集失败后仍从只支持 none 的 Provider 准备 Quant PIT 输入。
 //
 // 展示侧默认 forward，而 Quant 的 Close Series 契约冻结在 adjustment=none，
 // 并且只读 PIT、从不触发抓取。若版本表里只有 forward，量化阶段会 fail-closed。

@@ -296,6 +296,14 @@ func (s *DataService) latestTradingDayOnOrBefore(ctx context.Context, endDate st
 	if err != nil || end.Format("2006-01-02") != endDate {
 		return "", fmt.Errorf("invalid trading-day lookup end date %q", endDate)
 	}
+	today := s.nowUTC().In(marketLocation()).Format("2006-01-02")
+	if endDate > today {
+		return "", fmt.Errorf("trading-day lookup end date %s is after today %s", endDate, today)
+	}
+	// 当前交易日尚未收盘时，不能把盘中日期当作必需的完整日线日期。
+	if endDate == today {
+		return s.LatestTradingDay(ctx)
+	}
 	const lookbackDays = 30
 	start := end.AddDate(0, 0, -lookbackDays)
 	snapshot, _, err := s.TradingCalendar(ctx, start.Format("2006-01-02"), endDate)

@@ -379,7 +379,6 @@ func TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision(t *testing.T) {
 	}
 }
 
-
 // 当所有 Provider 都无法提供展示侧 forward 数据时，Data 仍必须独立尝试 none
 // 采集；否则行情请求失败会连带让 Quant 永远没有 PIT 输入。
 func TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision(t *testing.T) {

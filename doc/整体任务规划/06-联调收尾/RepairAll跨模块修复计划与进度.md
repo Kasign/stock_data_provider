@@ -2,7 +2,7 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 更新日期：2026-12-07
+- 更新日期：2026-12-09
 - 当前源码基线：`83e551dd1225fdf95d37878eb1094038c36370c6`；该 SHA 的 Required checks、Go test suite、Integration CI 均 success（run `47776107371` / `47776107385` / `47776107415`）。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
@@ -18,6 +18,7 @@
 - 仍未取得 `report.research` 的真实 L3 完整链证据：真实 Run 经 Worker 执行后生成并持久化 RunResult，再通过 Owner 授权读回。现有 `quant.research` MariaDB/Redis L3 只证明 Quant Run，不等于完整报告 L3。
 - P1-11 三档验收状态：①完整报告 L3 Run/持久化/授权读回：`NOT_RUN`；②真实 News Feed 源：`NOT_RUN`；③真实 LLM Gateway 调用：`NOT_RUN`。无 LLM 路径已有单元测试覆盖；不能把它等同于真实 LLM 验收。
 - 目标 NAS 部署、WebUI 从创建报告型 Run 到完整报告展示的真实 E2E，以及页面创建报告型任务的独立决策仍未完成。
+- 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，不会进入既有不复权伴随采集；代码已在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径与 MariaDB 回归测试，最终 HEAD 的 gofmt/测试/CI 和真实 Run 仍待验证。
 - 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
 
 > 本节为当前唯一权威状态。下方较早日期的内容保留为审计历史，遇到冲突时以本节和当前源码基线为准。

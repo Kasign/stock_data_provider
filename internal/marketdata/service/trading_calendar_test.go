@@ -458,7 +458,6 @@ func TestTrimTradingCalendarSnapshotToRange(t *testing.T) {
 	}
 }
 
-
 // latestTradingDayOnOrBefore 必须把周末/节假日上界收敛到最近交易日，
 // 不得要求不复权 Provider 返回非交易日 K 线。
 func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
