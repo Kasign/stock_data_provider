@@ -124,8 +124,6 @@ func TestDailyBarsIncrementalStoreFetchesOnlyMissingGap(t *testing.T) {
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
 		nil,
 	)
-	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-08")}
-	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-04")}
 	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 
@@ -252,6 +250,9 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second},
 		nil,
 	)
+
+	calendarProvider := &testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-01-02", "1990-01-08")}
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
 
 	bars, fromCache, _, err := svc.DailyBars(ctx, "600519.SH", "1990-01-02", "1990-01-08", 10, model.AdjustmentNone)
 	if err != nil {
