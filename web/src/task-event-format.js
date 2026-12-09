@@ -75,6 +75,8 @@ const DIAGNOSTIC_FIELD_LABELS = Object.freeze({
   observed_bars: "实际样本数",
   minimum_required_bars: "最低样本数",
   expected_trading_days: "预期交易日数",
+  requested_limit: "请求样本上限",
+  expected_sample_bars: "预期样本数",
   actual_coverage: "实际覆盖率",
   minimum_coverage: "覆盖率门槛",
   coverage_at_or_above_policy: "Quant 覆盖率策略",

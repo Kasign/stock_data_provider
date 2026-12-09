@@ -89,3 +89,23 @@ test("结构化 Stage 诊断展示参数、PIT 质量与覆盖率策略，不展
   assert.ok(lines.includes("SystemAsOf：2026-12-09T10:14:15.607633Z"));
   assert.equal(lines.some((line) => line.includes("bar_qualities")), false);
 });
+
+test("结构化诊断展示请求样本上限和Quant覆盖率实际分母", () => {
+  const lines = taskEventDiagnosticLines({
+    diagnostic_details: [{
+      input_quality: {
+        expected_trading_days: 42,
+        requested_limit: 20,
+        expected_sample_bars: 20,
+        observed_bars: 20,
+        actual_coverage: 1,
+        minimum_coverage: 1,
+        coverage_at_or_above_policy: true
+      }
+    }]
+  });
+  assert.ok(lines.includes("预期交易日数：42"));
+  assert.ok(lines.includes("请求样本上限：20"));
+  assert.ok(lines.includes("预期样本数：20"));
+  assert.ok(lines.includes("实际覆盖率：1"));
+});
