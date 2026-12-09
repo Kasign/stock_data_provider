@@ -139,7 +139,7 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 			SectionID: "financials", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerData),
 			SourceRefs: []string{"data:snapshot:1"}, EvidenceRefs: []string{}, QualityStatus: string(researchcontext.QualityValid),
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
-		}}, QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
+		}}, QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}, BuilderVersion: "1.0.0",
 	}
 	got, err := service.CreateContext(context.Background(), command)
@@ -549,7 +549,7 @@ func TestCreateEventRejectsInvalidEventBeforePersistence(t *testing.T) {
 type claimRepoFake struct {
 	value       researchclaim.Claim
 	appended    bool
-	appendErr  error
+	appendErr   error
 	appendCalls int
 }
 
