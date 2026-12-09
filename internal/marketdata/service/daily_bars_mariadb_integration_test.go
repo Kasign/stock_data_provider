@@ -182,7 +182,7 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 	}
 	defer db.Close()
 
-	fetchedAt := time.Now().UTC().Add(-time.Minute)
+	fetchedAt := time.Now().UTC().Add(-10 * time.Second)
 	volume := int64(1000)
 	amount := 10000.0
 	bar := model.DailyBar{
