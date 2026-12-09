@@ -39,7 +39,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	// 第一段只做身份/结构完整性：任何一项不成立说明 Snapshot 本身不自洽，
 	// 与"输入质量不达标"是两类问题，不能合并成同一个错误。
 	if snapshot.SnapshotRef != requestSnapshotRef ||
-		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.0.0" ||
+		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.1.0" ||
 		snapshot.PayloadKind != "daily_bars_close_series" || strings.TrimSpace(snapshot.CallerRef) == "" ||
 		snapshot.PurposeCode != policy.purposeCode ||
 		!validCloseSeriesProviderSources(snapshot.Sources, allowedProviderCodes) ||
@@ -47,7 +47,9 @@ func validateAuthorizedCloseSeriesSnapshot(
 		!validCloseSeriesISODate(snapshot.StartDate) || !validCloseSeriesISODate(snapshot.EndDate) ||
 		snapshot.StartDate > snapshot.EndDate ||
 		snapshot.AdjustmentBasis != "none" || snapshot.Interval != "1d" ||
-		strings.TrimSpace(snapshot.TradingCalendarRef) == "" || len(snapshot.Bars) == 0 {
+		strings.TrimSpace(snapshot.TradingCalendarRef) == "" || len(snapshot.Bars) == 0 ||
+		snapshot.Coverage.ExpectedTradingDays <= 0 || snapshot.Coverage.RequestedLimit <= 0 ||
+		len(snapshot.Bars) > snapshot.Coverage.RequestedLimit {
 		return time.Time{}, ErrInvalidCloseSeriesSnapshot
 	}
 	barQualities := make([]string, 0, len(snapshot.Bars))
@@ -68,12 +70,18 @@ func validateAuthorizedCloseSeriesSnapshot(
 	trustedNowValid := !trustedNow.IsZero() && trustedNow.Location() == time.UTC
 	pitAvailable := systemAsOfErr == nil && trustedNowValid && systemAsOf.Equal(requestSystemAsOf) &&
 		!trustedNow.Before(systemAsOf)
+	expectedSampleBars := snapshot.Coverage.ExpectedTradingDays
+	if snapshot.Coverage.RequestedLimit < expectedSampleBars {
+		expectedSampleBars = snapshot.Coverage.RequestedLimit
+	}
 	coverageAtOrAbovePolicy := false
-	if snapshot.Coverage.ExpectedTradingDays > 0 {
+	actualCoverage := float64(0)
+	if expectedSampleBars > 0 {
 		coverage := new(big.Rat).SetFrac(
 			big.NewInt(int64(len(snapshot.Bars))),
-			big.NewInt(int64(snapshot.Coverage.ExpectedTradingDays)),
+			big.NewInt(int64(expectedSampleBars)),
 		)
+		actualCoverage, _ = coverage.Float64()
 		if minimumCoverage := new(big.Rat).SetFloat64(policy.minimumCoverage); minimumCoverage != nil {
 			coverageAtOrAbovePolicy = coverage.Cmp(minimumCoverage) >= 0
 		}
@@ -85,6 +93,11 @@ func validateAuthorizedCloseSeriesSnapshot(
 		CoverageSufficient:      snapshot.Coverage.CoverageSufficient,
 		ObservedBars:            len(snapshot.Bars),
 		MinimumRequiredBars:     snapshot.Coverage.MinimumRequiredBars,
+		ExpectedTradingDays:     snapshot.Coverage.ExpectedTradingDays,
+		RequestedLimit:          snapshot.Coverage.RequestedLimit,
+		ExpectedSampleBars:      expectedSampleBars,
+		ActualCoverage:          actualCoverage,
+		MinimumCoverage:         policy.minimumCoverage,
 		CoverageAtOrAbovePolicy: coverageAtOrAbovePolicy,
 		BarQualities:            barQualities,
 		Symbol:                  snapshot.Symbol,

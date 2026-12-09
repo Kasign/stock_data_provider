@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.0.0"
+	DailyBarsCloseSeriesPayloadSchemaVersion = "1.1.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -51,6 +51,7 @@ type DailyBarsCloseSeriesDecimalEvidence struct {
 type DailyBarsCloseSeriesCoverageEvidence struct {
 	CalendarQualityStatus QualityStatus `json:"calendar_quality_status"`
 	ExpectedTradingDays   int           `json:"expected_trading_days"`
+	RequestedLimit        int           `json:"requested_limit"`
 	MinimumRequiredBars   int           `json:"minimum_required_bars"`
 	CoverageBasis         string        `json:"coverage_basis"`
 	CoverageSufficient    bool          `json:"coverage_sufficient"`
@@ -174,6 +175,7 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 		CoverageEvidence: DailyBarsCloseSeriesCoverageEvidence{
 			CalendarQualityStatus: coverage.CalendarQualityStatus,
 			ExpectedTradingDays:   coverage.ExpectedTradingDays,
+			RequestedLimit:        query.Limit,
 			MinimumRequiredBars:   coverage.MinimumRequiredBars,
 			CoverageBasis:         coverage.CoverageBasis,
 			CoverageSufficient:    coverage.CoverageSufficient,

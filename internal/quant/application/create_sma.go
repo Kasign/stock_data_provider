@@ -51,6 +51,7 @@ type CloseSeriesSource struct {
 type CloseSeriesCoverageEvidence struct {
 	CalendarQualityStatus string
 	ExpectedTradingDays   int
+	RequestedLimit        int
 	MinimumRequiredBars   int
 	CoverageSufficient    bool
 }

@@ -109,6 +109,7 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 		Coverage: quantcontract.CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: string(payload.CoverageEvidence.CalendarQualityStatus),
 			ExpectedTradingDays:   payload.CoverageEvidence.ExpectedTradingDays,
+			RequestedLimit:        payload.CoverageEvidence.RequestedLimit,
 			MinimumRequiredBars:   payload.CoverageEvidence.MinimumRequiredBars,
 			CoverageSufficient:    payload.CoverageEvidence.CoverageSufficient,
 		},
