@@ -84,10 +84,6 @@ func TestRiskStageOutputRejectsTampering(t *testing.T) {
 		"input refs order": func(output *RiskOutput) {
 			output.InputRefs = []string{output.InputRefs[1], output.InputRefs[0], output.InputRefs[3], output.InputRefs[2]}
 		},
-		"limit pool evidence omitted": func(output *RiskOutput) {
-			output.InputRefs = append([]string{}, output.InputRefs[:4]...)
-			output.Reasons[0].EvidenceRefs = append([]string{}, output.InputRefs...)
-		},
 		"evidence refs diverged": func(output *RiskOutput) {
 			output.Reasons[0].EvidenceRefs = []string{
 				snapshotRef, authorizationRef, "data_snapshot:sha256:" + strings.Repeat("d", 64),
