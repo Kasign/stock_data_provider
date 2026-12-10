@@ -1,7 +1,7 @@
 # Data 模块卡点
 
 - 最后核验：2026-12-10
-- 代码基线：`5c1b7ff9e337fc10dad8fac122f22c356aa32146`
+- 代码基线：`6356f082f65081fa1a22ce5b4b3a12abdc3456bd`
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -19,17 +19,11 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 
 ## 2026-12-10 Risk 事实来源与快照消费边界
 
-- BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=no_suspension_event` 事实。
-- DATA-014 已接入字段级停牌后备：Tushare `suspend_d` 失败后调用 BaoStock；`tradestatus=0` 只确认全天停牌，`tradestatus=1` 仍为 unknown。来源与版本写入快照，Risk 四项硬门禁不变。
-- 真实 Run `run_9428925b072513bee1fcd84044dc1276`：Tushare 40203 权限不足，BaoStock 返回 `tradestatus=1`；`risk_warning_status=normal`、上市日期和交易日已知，停牌/退市 unknown。Data Creator 拒绝整体 quality unknown，导致 Quant 没有拿到包含已知事实及 unavailable 项的授权 Payload。
-- 修复方向：整体 quality unknown 但存在明确 unavailable 事实时，构建 quality degraded Payload，逐项保留可用事实；Risk 仍把停牌 unavailable 作为缺失事实阻断。若整体 unknown 却无任何 unavailable 项可解释，继续拒绝。不得将 `tradestatus=1` 当作无停牌。
-- BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
-
-
-
-- BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=normal` 事实。
-- DATA-014 接入字段级停牌后备：Tushare `suspend_d` 失败后调用 BaoStock；`tradestatus=0` 只确认全天停牌，`tradestatus=1` 仍为 unknown，不得映射为无盘中停牌。来源与版本写入快照，Risk 继续 fail-closed。
-- BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
+- BaoStock 日线 `tradestatus=0/1` 只有交易日粒度：0 可确认全天停牌；1 只说明当日发生过交易，不能证明盘中没有临停，因此不得映射成无停牌。
+- Tushare `suspend_d` 优先；失败后按 Data Provider 优先级回退 BaoStock。退市 unknown 保留为 unavailable，不推断 normal；它不是普通行情分析或 Risk 四项必需门禁事实。
+- DATA-014 允许整体 unknown 且存在 unavailable 事实的源记录生成 degraded Payload，逐项保留已知事实；invalid 继续拒绝，非 valid 但事实全部 available 仍拒绝，避免质量升级。
+- 交易状态快照 Manifest 现纳入 `SuspensionSource`/`SuspensionSourceVersion`。同一 Provider 的不同能力接口版本可以分别记录，重复的相同 Provider/版本仍拒绝。修复 SHA `6356f082f65081fa1a22ce5b4b3a12abdc3456bd` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 全部 success。
+- 普通日线分析不依赖停牌/退市状态；这些事实仅供 Quant Risk 的可交易性判断使用。Risk 仍要求停牌事实才能确认可交易性，未知不能判 normal，但不会阻断 SMA20、Factor、Trend 的独立执行。
 
 ## 2026-12-10 日线 Provider 覆盖补齐（DATA-012，自动化验证通过，待真实 Run）
 

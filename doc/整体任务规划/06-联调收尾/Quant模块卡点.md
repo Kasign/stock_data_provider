@@ -28,10 +28,11 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 
 ## 2026-12-10 覆盖率与 Risk 事实口径复核
 
-- Data 日线准备门槛为 `ceil(min(ExpectedTradingDays, RequestedLimit) × 65%)`；Quant SMA20/Factor Registry 的 `MinimumCoverage=1.0`，要求完整覆盖 `min(ExpectedTradingDays, RequestedLimit)`。Data 通过但 Quant 阻断是当前两层门槛的预期差异，不应通过降低 Quant 门槛解决。
-- Quant blocked diagnostic 已携带 `observed_bars`、`expected_trading_days`、`requested_limit`、`expected_sample_bars`、`actual_coverage` 和 `minimum_coverage`。真实 Run 的算法 `sample_count` 不等于输入覆盖率中的 `observed_bars`；下一步必须读取 `diagnostic_details.input_quality`，确认每个 Stage 的实际分母与比例后再修请求窗口或采集路径。
-- Risk 保持严格口径：BaoStock 日线 `tradestatus=0` 可表示全天停牌，`tradestatus=1` 只表示当日发生过交易，不能证明盘中没有停牌。当前不把 `tradestatus=1` 直接当作完整的“正常/无停牌”事实，不新增猜测式 fallback，不放宽 Risk 门禁。
-- Risk 底层失败仍需按 Run/Stage/Attempt/Correlation ID 查服务端日志；缺少可信交易状态、涨跌停或可成交量事实时继续 fail-closed。
+- Data 日线准备门槛为 `ceil(min(ExpectedTradingDays, RequestedLimit) × 65%)`；Quant SMA20/Factor Registry 的 `MinimumCoverage=1.0`，要求完整覆盖 `min(ExpectedTradingDays, RequestedLimit)`。两者职责不同，不通过降低 Quant 门槛解决。
+- `quant.risk` 当前实现的是**可交易性判断**，不是综合投资风险分析。普通 SMA20、Factor、Trend 只消费日线输入，不依赖停牌或退市状态；`quant.research` 中 Risk 是独立可选 Stage，失败/降级只影响自身结果，不阻止其他 Stage。
+- 可交易性门禁的四项必需事实是风险警示、停牌、涨跌停和可成交量。停牌 unknown 不能判定为无停牌，也不能得到可交易 pass；它只影响 RiskDecision。退市 unknown 不是四项必需事实，不单独阻断；只有明确 `delisting_risk`/`delisting_period` 才进入 BlockingFacts。
+- `report.research` 当前仍要求存在 Risk 结论，但接受 degraded Risk Stage 输出，因此交易状态事实不完整时可以明确输出降级/拒绝结论，而不是把 Data 输入缺口伪装成执行故障。盘口和涨跌停池仍需单独验证其真实来源与可用性。
+- BaoStock 日线 `tradestatus=0` 可确认全天停牌；`tradestatus=1` 只表示当日发生过交易，不能证明盘中没有停牌。DATA-014 保持该语义，不猜测补值。
 
 ## 当前卡点
 
