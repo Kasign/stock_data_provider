@@ -26,7 +26,7 @@ const (
 	TrendOutputType                 = quantstage.TrendOutputType
 	TrendSchemaVersion              = quantstage.TrendSchemaVersion
 
-	RiskStageOutputRegistryVersion = "2.0.0"
+	RiskStageOutputRegistryVersion = "2.0.1"
 	RiskPayloadSchemaRef           = "doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json"
 	RiskQualitySchemaRef           = "doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json"
 	RiskOutputType                 = quantstage.RiskOutputType
