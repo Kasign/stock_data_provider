@@ -1,17 +1,18 @@
 # Quant 模块卡点
 
 - 最后核验：2026-12-10
-- 代码基线：`3fa7397a122ec7c75f95ce55115b8486eb8622b7`（本轮修改前）
+- 代码基线：`f4fb657d2174cc741c00e36894b49ca100dbea12`
 - 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
 - 模块任务范围：[Quant 模块总规划](../../quant/模块总任务规划和进度.md)
 
-## 2026-12-10 Quant Result 读取链路简化（实施中）
+## 2026-12-10 Quant Result 读取链路简化（已完成）
 
 - Quant Result 策略版本、策略快照、Owner 发布/撤销接口及策略管理审计已取消。
 - Researchflow 先通过 Owner GetRun 完成 Run 资源归属检查，再由 Quant 校验该 Run 的 Stage Output 是否明确引用目标 result_id。
 - Quant 读取并校验不可变结果记录的 Manifest、Fingerprint 和 Payload；不再查询策略表或生成策略授权证明。
 - 保留精简的读取诊断；Risk 事实质量门禁不变。
 - Quant 数据库按新 V1 基线清空重建，不兼容旧策略表。
+- SHA `f4fb657d2174cc741c00e36894b49ca100dbea12` 的 Quant module validation、Required checks、Go test suite、Integration CI 全部 success；L3 真库 Run 关联结果读取通过。
 
 
 ## 已形成的代码能力
