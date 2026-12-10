@@ -11,7 +11,7 @@ func TestMigrationsDefineCompleteQuantBaseline(t *testing.T) {
 	}
 	migrations := Migrations()
 	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 6 {
-		t.Fatalf("migration baseline = %#v, want one V1 with five tables and one seed", migrations)
+		t.Fatalf("migration baseline = %#v, want one V1 with two tables", migrations)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{

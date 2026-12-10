@@ -44,7 +44,7 @@ func (r *fixedReader) ReadForRun(_ context.Context, runRef, resultID string) (re
 
 func getResultFixture(t *testing.T, now time.Time) result.Record {
 	t.Helper()
-	payload := json.RawMessage(`{"decision_id":"risk-decision-001","status":"unknown","rule_set_version":"1.0.0","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"INPUT_QUALITY_UNKNOWN","severity":"block","status":"unknown","safe_message":"输入质量无法确认","evidence_refs":["evidence:quality:001"]}],"input_refs":["quant_result:001"]}`)
+	payload := json.RawMessage(`{"decision_id":"risk-decision-001","status":"unknown","rule_set_version":"1.0.0","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T01:00:00Z","reasons":[{"code":"INPUT_QUALITY_UNKNOWN","severity":"block","status":"unknown","safe_message":"输入质量无法确认","evidence_refs":["evidence:quality:001"]}],"input_refs":["quant_result:001"]}`)
 	stored, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "risk", Scope: "stock", SecurityID: "600000.SH", Period: "1d",
 		QualityStatus: "unknown", ResultStatus: "insufficient_data", SchemaVersion: "1.0.0",

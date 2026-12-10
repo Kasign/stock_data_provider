@@ -31,11 +31,9 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -408,30 +406,12 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			riskPayload.InputRefs[4], precollectedLimitPoolRef)
 	}
 
-	// ---- 阶段 2.2 C 组：生产授权读取链端到端贯通 ----
-	// 组合根早已装配 quantResultReader（researchflow_execution_composition.go），但此前
-	// 没有任何生产消费者。以下经唯一领域入口 readQuantResultForRun，在真实 MariaDB 上
-	// 贯通 GetResult → Run/Stage 关联校验 → 当前策略 FOR UPDATE 护栏 → 不可变结果读取。
-	// 不新增 HTTP 端点、不绕过 Worker 可信身份、不放宽任何门禁。
+	// ---- 阶段 2.2 C 组：Run 关联结果读取端到端贯通 ----
+	// Researchflow 已通过 Owner GetRun 验证 Run 资源归属；Quant 只校验 Run/Stage
+	// Output 与 result_id 的关联，再读取并验证不可变结果，不再依赖策略发布或版本。
 	if owner.execution.quantResultReader == nil {
 		t.Fatal("生产组合根未装配 quantResultReader")
 	}
-	resultPolicyStore, err := quantstorage.NewMySQLResultAccessPolicyStore(db)
-	if err != nil {
-		t.Fatalf("create Quant result access policy store: %v", err)
-	}
-	resultPolicyManager, err := quantapplication.NewResultAccessPolicyManager(resultPolicyStore)
-	if err != nil {
-		t.Fatalf("create Quant result access policy manager: %v", err)
-	}
-	policyState, err := resultPolicyManager.Current(ctx)
-	if err != nil {
-		t.Fatalf("read current Quant result access policy: %v", err)
-	}
-	if policyState.Enabled || policyState.Version != 0 {
-		t.Fatalf("L3 隔离库应为 fail-closed 引导态: %+v", policyState)
-	}
-
 	readResult := func(runRef, resultID string) (quantresult.Envelope, error) {
 		return owner.execution.readQuantResultForRun(ctx, runRef, resultID)
 	}
@@ -439,7 +419,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Helper()
 		envelope, readErr := readResult(runRef, resultID)
 		if readErr == nil || envelope.ResultID != "" || envelope.AuthorizationRef != "" {
-			t.Fatalf("%s: 期望 fail-closed，实际 envelope=%+v err=%v", label, envelope, readErr)
+			t.Fatalf("%s: 期望拒绝无关联结果，实际 envelope=%+v err=%v", label, envelope, readErr)
 		}
 	}
 
@@ -464,24 +444,11 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("expected 4 Quant result_ids, got %d", len(resultIDs))
 	}
 
-	// 修复前失败证据：策略未发布时读取必须在当前策略门禁处 fail-closed。
-	probeID := resultIDs["quant.risk"]
-	assertDenied("策略未发布", created.Run.RunRef, probeID)
-
-	// 由可信 Owner 用例启用既有门禁（不是放宽门禁）。
-	policyState, err = resultPolicyManager.Publish(ctx, "owner", policyState.Version)
-	if err != nil {
-		t.Fatalf("publish Quant result access policy: %v", err)
-	}
-	if !policyState.Enabled || policyState.Snapshot == nil {
-		t.Fatalf("published policy is not enabled with a snapshot: %+v", policyState)
-	}
-
-	// 1) 同 Run 关联可读：四 Stage 的 result_id 均返回完整 Envelope 与 allowed 审计。
+	// 同 Run 的四类结果都应可读；诊断仅记录结果读取事实，不再记录策略版本。
 	for code, id := range resultIDs {
 		envelope, readErr := readResult(created.Run.RunRef, id)
 		if readErr != nil {
-			t.Fatalf("同 Run 授权读取 %s(%s) 失败: %v", code, id, readErr)
+			t.Fatalf("同 Run 读取 %s(%s) 失败: %v", code, id, readErr)
 		}
 		if envelope.ResultID != id || envelope.AuthorizationRef == "" || envelope.Payload == nil {
 			t.Fatalf("同 Run %s Envelope 不完整: %+v", code, envelope)
@@ -490,15 +457,15 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		if err := db.QueryRowContext(ctx,
 			`SELECT decision, reason_code FROM quant_access_audit WHERE run_ref = ? AND resource_ref = ? ORDER BY audit_id DESC LIMIT 1`,
 			created.Run.RunRef, id).Scan(&decision, &reason); err != nil {
-			t.Fatalf("read allowed audit for %s: %v", code, err)
+			t.Fatalf("read result audit for %s: %v", code, err)
 		}
-		if decision != "allowed" || reason != "result_released" {
-			t.Fatalf("%s audit = %s/%s, want allowed/result_released", code, decision, reason)
+		if decision != "allowed" || reason != "result_read" {
+			t.Fatalf("%s audit = %s/%s, want allowed/result_read", code, decision, reason)
 		}
 	}
 
 	// ---- 阶段 2.3：Server 结果读取链在真实组合根 + 真库上贯通 ----
-	// 复用 2.2 已装配的 Stage Output Reader 与 GetResult，经 Run 的已授权 Stage
+	// 复用已装配的 Stage Output Reader 与 GetResult，经 Run 的已授权 Stage
 	// 集合发现 result_id，再读取受限投影；HTTP 层只做 DTO 投影，不访问 Repository。
 	if owner.execution.stageOutputReader == nil || owner.execution.quantResultsForRun == nil {
 		t.Fatal("生产组合根未装配 Quant Run 结果发现用例")
@@ -558,7 +525,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		)
 	})
 
-	// 2) 跨 Run fail-closed：第二个真实持久化的 Run + Run A 的合法 result_id。
+	// 跨 Run：第二个真实持久化 Run 不得读取 Run A 的 result_id。
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
@@ -570,9 +537,10 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create second real Run: %v", err)
 	}
+	probeID := resultIDs["quant.risk"]
 	assertDenied("跨 Run", createdB.Run.RunRef, probeID)
 
-	// 3) 无关联 fail-closed：格式合法但不属于任何 Stage 的 result_id，且底层结果零读取。
+	// 无关联：格式合法但不属于任何 Stage 的 result_id 必须拒绝。
 	unrelatedID := "quant_result:sha256:" + strings.Repeat("0", 64)
 	assertDenied("无关联", created.Run.RunRef, unrelatedID)
 	var released int
@@ -585,74 +553,10 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("unrelated result was released %d times", released)
 	}
 
-	// 4) 伪造 RunRef fail-closed：空、空白、改写聚合 Ref、合法字符集但不存在。
+	// 伪造 RunRef：空、空白、改写聚合 Ref、合法字符集但不存在。
 	for _, forged := range []string{"", "  ", created.Run.RunRef + "-tampered", "run:researchflow:forged-0001"} {
 		assertDenied("伪造 RunRef="+forged, forged, probeID)
 	}
-
-	// 5) 撤销竞态 fail-closed：读护栏持有 policy head 行锁期间 revoke 无法插入；
-	// 释放后策略已 Disabled，后续读取不得返回 Envelope。只证明阻塞，不断言调度时序。
-	var guard quantapplication.ResultAccessPolicyReadGuard = resultPolicyStore
-	locked := make(chan struct{})
-	release := make(chan struct{})
-	var releaseOnce sync.Once
-	releaseRead := func() { releaseOnce.Do(func() { close(release) }) }
-	defer releaseRead()
-	readDone := make(chan error, 1)
-	go func() {
-		readDone <- guard.WithCurrentResultAccessPolicy(ctx, func(state quantapplication.ResultAccessPolicyState) error {
-			if !state.Enabled || state.Version != policyState.Version {
-				return errors.New("policy drifted inside the active read guard")
-			}
-			close(locked)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-locked:
-	case <-time.After(5 * time.Second):
-		t.Fatal("read guard did not enter its callback")
-	}
-	revokeDone := make(chan error, 1)
-	go func() {
-		_, revokeErr := resultPolicyManager.Revoke(ctx, "owner", policyState.Version)
-		revokeDone <- revokeErr
-	}()
-	select {
-	case revokeErr := <-revokeDone:
-		t.Fatalf("revoke linearized inside an active read guard: %v", revokeErr)
-	case <-time.After(300 * time.Millisecond):
-	}
-	// 释放前用不加锁的裸读复核：护栏仍活跃时 revoke 不得提交新版本或审计行。
-	// 只依赖 FOR UPDATE 的线性化语义，不依赖"revoke 跑得慢"这种时序假象——移除
-	// guard 行锁的变异会在这里观测到已提交的 revoke，从而让测试失败。
-	var headVersion uint64
-	if err := db.QueryRowContext(ctx,
-		`SELECT current_version FROM quant_result_access_policy_head WHERE policy_type = 'quant_result_access' AND policy_ref = 'quant-result-access'`,
-	).Scan(&headVersion); err != nil {
-		t.Fatalf("read policy head while read guard active: %v", err)
-	}
-	if headVersion != policyState.Version {
-		t.Fatalf("revoke committed policy version %d while the read guard was active (want %d)", headVersion, policyState.Version)
-	}
-	var revokeAudits int
-	if err := db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM quant_policy_admin_audit WHERE action = 'revoke'`,
-	).Scan(&revokeAudits); err != nil {
-		t.Fatalf("read policy admin audit while read guard active: %v", err)
-	}
-	if revokeAudits != 0 {
-		t.Fatalf("revoke wrote %d admin audit rows while the read guard was active", revokeAudits)
-	}
-	releaseRead()
-	if err := <-readDone; err != nil {
-		t.Fatalf("read guard: %v", err)
-	}
-	if err := <-revokeDone; err != nil {
-		t.Fatalf("revoke: %v", err)
-	}
-	assertDenied("撤销后读取", created.Run.RunRef, probeID)
 
 	// ---- 阶段 2.2 D 组：News Evidence 关联门禁在真实组合根 + 真库上 fail-closed ----
 	// quant.research Run 不含 News Evidence Stage，因此任何 Evidence 读取都必须先被

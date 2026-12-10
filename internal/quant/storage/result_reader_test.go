@@ -42,7 +42,7 @@ func resultReaderFixture(t *testing.T) result.Record {
 	payload := json.RawMessage(`{"direction":"up","strength":0.7}`)
 	stored, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "1d",
-		QualityStatus: "valid", ResultStatus: "available", SchemaVersion: "1.0.0",
+		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
 		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "1.0.0",
 		ParameterFingerprint: "sha256:parameters", SystemAsOf: now.Add(-time.Minute),
 		InputSnapshotRefs: []string{"snapshot:001"},
