@@ -9,6 +9,7 @@
 
 
 ## 当前执行状态（2026-12-10）
+- **DATA-013 Risk 交易状态失败诊断（实施中）**：Tushare 历史名称与停牌查询失败时，原实现只保留稳定质量原因，丢弃 Provider 详细错误。现增加快照 `quality_diagnostics`，复用现有 PIT metadata 保存有界、脱敏后的失败详情，且参与 revision hash；HTTP 不暴露诊断文本。未改变 Provider fallback、`quality_reasons`、`quality_status` 或 Risk fail-closed。Provider/Repository/HTTP 回归测试已补；本轮 gofmt/Test/Race/Vet/CI 均 `NOT_RUN`，真实 Run 待部署复验。
 
 - `00a17cad905e6730048d375d0d3ad8a88f3097be` 的自动化验收：Required Checks `48468614745`、Go Test Suite `48468614723`、Integration CI `48468614479`、Live Provider Probe `48468614603` 均 completed/success。Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/Redis 集成、WebUI 单测、Docker 镜像构建均通过。Live Provider Probe 仅证明探测请求成功，不等于真实 Run 数据覆盖或 PIT 消费验收。
 
