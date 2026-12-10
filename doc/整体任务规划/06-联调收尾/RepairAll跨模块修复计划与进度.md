@@ -3,13 +3,13 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-10
-- 当前代码基线：`00a17cad905e6730048d375d0d3ad8a88f3097be`。DATA-012 在该 SHA 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 四组工作流均 completed/success；Market Data gofmt/Test/Race/Vet、MariaDB/PIT 集成、根模块 Test/Race/Vet、WebUI 单测和 Docker 构建均通过。真实部署环境 Run 尚未复验。
+- 当前代码基线：`7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`。DATA-013 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 四组工作流均 completed/success；Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/PIT 集成、WebUI 单测和 Docker 构建均通过。真实部署环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-10）
-- **DATA-013 Risk 交易状态失败诊断（实施中）**：Tushare 历史名称与停牌查询失败时，原实现只保留稳定质量原因，丢弃 Provider 详细错误。现增加快照 `quality_diagnostics`，复用现有 PIT metadata 保存有界、脱敏后的失败详情，且参与 revision hash；HTTP 不暴露诊断文本。未改变 Provider fallback、`quality_reasons`、`quality_status` 或 Risk fail-closed。Provider/Repository/HTTP 回归测试已补；本轮 gofmt/Test/Race/Vet/CI 均 `NOT_RUN`，真实 Run 待部署复验。
+- **DATA-013 Risk 交易状态失败诊断（代码完成，自动化验证通过）**：Tushare 历史名称与停牌查询失败时，原实现只保留稳定质量原因，丢弃 Provider 详细错误。现增加快照 `quality_diagnostics`，复用现有 PIT metadata 保存有界、脱敏后的失败详情，且参与 revision hash；模型字段使用 `json:"-"`，Repository metadata wrapper 单独持久化，普通 JSON/OpenAPI/HTTP 契约不变。未改变 Provider fallback、`quality_reasons`、`quality_status` 或 Risk fail-closed。Provider/Repository/HTTP 回归测试、gofmt/Test/Race/Vet/CI 均通过（代码 SHA `7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`）；真实 Run 待部署复验。
 
 - `00a17cad905e6730048d375d0d3ad8a88f3097be` 的自动化验收：Required Checks `48468614745`、Go Test Suite `48468614723`、Integration CI `48468614479`、Live Provider Probe `48468614603` 均 completed/success。Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/Redis 集成、WebUI 单测、Docker 镜像构建均通过。Live Provider Probe 仅证明探测请求成功，不等于真实 Run 数据覆盖或 PIT 消费验收。
 
