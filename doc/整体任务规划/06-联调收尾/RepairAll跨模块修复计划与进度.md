@@ -3,14 +3,16 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-10
-- 代码修改提交：`abc38ca10877c2f7b7104ba729ebee4ebb8138e4`；该 SHA 的首次 CI 因 `data_test.go` 多余空行导致 gofmt 检查失败，已在后续提交修正；最终 SHA 的完整 CI 待补验。真实部署环境 Run 尚未复验。
+- 当前代码基线：`00a17cad905e6730048d375d0d3ad8a88f3097be`。DATA-012 在该 SHA 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 四组工作流均 completed/success；Market Data gofmt/Test/Race/Vet、MariaDB/PIT 集成、根模块 Test/Race/Vet、WebUI 单测和 Docker 构建均通过。真实部署环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-10）
 
-- **DATA-012 日线多 Provider 覆盖补齐（代码已修改，待 CI）**：`dailyBarsWithCoverageEvidence` 原先在 Data 65% 覆盖底线通过且 bar quality 为 valid 时直接返回，导致后续 Provider 没有机会补齐请求窗口。现改为按 `min(ExpectedTradingDays, RequestedLimit)` 判断完整窗口；覆盖达标但窗口不完整时保留候选并继续 fallback，完整有效候选优先返回；所有来源均不完整时按既有单来源候选比较规则返回最佳候选，不混合来源。新增 7/10→10/10 与 7/10→8/10 两项回归测试。未调整 Data 65% 门槛、Quant 100% 策略或 Risk 门禁。该修改尚未取得新 SHA 的 CI 结论，不能标记已验证。
+- `00a17cad905e6730048d375d0d3ad8a88f3097be` 的自动化验收：Required Checks `48468614745`、Go Test Suite `48468614723`、Integration CI `48468614479`、Live Provider Probe `48468614603` 均 completed/success。Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/Redis 集成、WebUI 单测、Docker 镜像构建均通过。Live Provider Probe 仅证明探测请求成功，不等于真实 Run 数据覆盖或 PIT 消费验收。
+
+- **DATA-012 日线多 Provider 覆盖补齐（自动化验证已通过，待真实 Run）**：`dailyBarsWithCoverageEvidence` 原先在 Data 65% 覆盖底线通过且 bar quality 为 valid 时直接返回，导致后续 Provider 没有机会补齐请求窗口。现改为按 `min(ExpectedTradingDays, RequestedLimit)` 判断完整窗口；覆盖达标但窗口不完整时保留候选并继续 fallback，完整有效候选优先返回；所有来源均不完整时按既有单来源候选比较规则返回最佳候选，不混合来源。新增 7/10→10/10 与 7/10→8/10 两项回归测试。未调整 Data 65% 门槛、Quant 100% 策略或 Risk 门禁。SHA `00a17cad905e6730048d375d0d3ad8a88f3097be` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过；自动化验证已完成，真实部署 Run 尚未验证。
 
 - 当前分支 `repair_all`，本轮代码修改基线为 `abc38ca10877c2f7b7104ba729ebee4ebb8138e4`。个人使用按最新逻辑设计，数据库可清空重建，不做旧逻辑兼容。该代码 SHA 的首次 CI 因新增测试文件 gofmt 空行检查失败；二次提交已修正格式并等待最终 SHA 统一验收。
 - **Quant Result 读取简化（2026-12-10，已完成）**：移除 Quant Result 独立策略版本、策略快照、Owner 发布/撤销 API 和策略管理审计表。Researchflow 仍先完成 Owner GetRun 的 Run 资源归属检查；Quant 读取前验证 Run→Stage Output→result_id 关联，再验证 Manifest/Fingerprint/Payload。保留精简读取诊断，不改 Risk Gate 和 Risk 事实质量门禁。Quant Migration V1 改为最新基线，已有数据库需清空后重建。SHA `f4fb657d2174cc741c00e36894b49ca100dbea12` 的 Quant L3 MariaDB/Redis 结果读取验证通过。
