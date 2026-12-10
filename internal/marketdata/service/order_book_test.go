@@ -64,7 +64,9 @@ func TestDataServiceFetchOrderBookFailsClosedWithoutProviders(t *testing.T) {
 		t.Fatal("missing order-book provider must fail closed")
 	} else {
 		var input *app.OrderBookFactsInputError
-		if !errors.As(err, &input) || input.Reason != app.OrderBookFactsInputSourceUnavailable { t.Fatalf("error = %v, want source_unavailable", err) }
+		if !errors.As(err, &input) || input.Reason != app.OrderBookFactsInputSourceUnavailable {
+			t.Fatalf("error = %v, want source_unavailable", err)
+		}
 	}
 }
 

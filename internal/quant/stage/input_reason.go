@@ -80,6 +80,7 @@ func limitPoolFactsInputNotApplicable(err error) error {
  }
  return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reason}, err)
 }
+ 
 // orderBookFactsInputNotApplicable maps only Data's explicit exhausted-source classifications.
 // Authorization, persistence, PIT binding and payload-validation failures remain execution errors.
 func orderBookFactsInputNotApplicable(err error) error {

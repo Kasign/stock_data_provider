@@ -67,9 +67,13 @@ func (s *DataService) FetchFullLimitPool(
 		return snapshot, nil
 	}
 	reason := app.LimitPoolFactsInputSourceUnavailable
-	if incomplete { reason = app.LimitPoolFactsInputSourceIncomplete }
+	if incomplete {
+		reason = app.LimitPoolFactsInputSourceIncomplete
+	}
 	detail := strings.Join(failures, "; ")
-	if detail == "" { detail = "all limit-pool providers returned no usable data" }
+	if detail == "" {
+		detail = "all limit-pool providers returned no usable data"
+	}
 	return nil, &app.LimitPoolFactsInputError{Reason: reason, Detail: detail}
 }
 
