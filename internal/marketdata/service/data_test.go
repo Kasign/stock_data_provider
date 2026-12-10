@@ -4054,13 +4054,21 @@ func dailyBarsForCoverageFallbackTest(sourceVersion string, tradeDates []string)
 }
 
 func newDailyBarsCoverageFallbackService(primary, fallback *countedDailyBarsProvider, tradeDates []string) *DataService {
-	calendarDays := make([]model.TradingCalendarDay, 0, len(tradeDates))
+	tradingDateSet := make(map[string]struct{}, len(tradeDates))
 	for _, tradeDate := range tradeDates {
-		calendarDays = append(calendarDays, model.TradingCalendarDay{Date: tradeDate, IsTradingDay: true})
+		tradingDateSet[tradeDate] = struct{}{}
+	}
+	startDate, _ := time.Parse("2006-01-02", tradeDates[0])
+	endDate, _ := time.Parse("2006-01-02", tradeDates[len(tradeDates)-1])
+	calendarDays := make([]model.TradingCalendarDay, 0, int(endDate.Sub(startDate).Hours()/24)+1)
+	for day := startDate; !day.After(endDate); day = day.AddDate(0, 0, 1) {
+		date := day.Format("2006-01-02")
+		_, isTradingDay := tradingDateSet[date]
+		calendarDays = append(calendarDays, model.TradingCalendarDay{Date: date, IsTradingDay: isTradingDay})
 	}
 	calendar := &testTradingCalendarProvider{snapshot: &model.TradingCalendarSnapshot{
 		Market: "cn_a_share", StartDate: tradeDates[0], EndDate: tradeDates[len(tradeDates)-1],
-		TotalDays: len(tradeDates), TradingDays: len(tradeDates), Items: calendarDays,
+		TotalDays: len(calendarDays), TradingDays: len(tradeDates), Items: calendarDays,
 		Source: "calendar-test", SourceVersion: "fixture-v1", CalendarRef: "calendar:coverage-fallback-test",
 		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
 	}}
@@ -4087,6 +4095,9 @@ func TestDailyBarsContinuesAfterCoverageThresholdUntilCompleteProvider(t *testin
 	if len(got) != 10 || got[0].Source != "tencent" || got[len(got)-1].Source != "tencent" {
 		t.Fatalf("complete fallback series must be returned without mixing providers: %+v", got)
 	}
+	if containsTestWarning(warnings, "daily_bar_coverage_uses_weekday_estimate_calendar_unavailable") {
+		t.Fatalf("test must exercise the validated exchange calendar: %v", warnings)
+	}
 	if !containsTestWarning(warnings, "daily_bar_provider_fallback_used") {
 		t.Fatalf("fallback usage must be visible in response warnings: %v", warnings)
 	}
@@ -4104,6 +4115,9 @@ func TestDailyBarsReturnsBestCoveredPartialWhenNoProviderCompletesWindow(t *test
 	}
 	if primary.calls != 1 || fallback.calls != 1 || len(got) != 8 || got[0].Source != "tencent" {
 		t.Fatalf("best single-provider partial candidate should be returned: primary=%d fallback=%d bars=%+v", primary.calls, fallback.calls, got)
+	}
+	if containsTestWarning(warnings, "daily_bar_coverage_uses_weekday_estimate_calendar_unavailable") {
+		t.Fatalf("test must exercise the validated exchange calendar: %v", warnings)
 	}
 	if !containsTestWarning(warnings, "daily_bar_provider_incomplete_window_retained_while_searching_for_complete_provider") {
 		t.Fatalf("incomplete-window selection must be diagnosed: %v", warnings)
