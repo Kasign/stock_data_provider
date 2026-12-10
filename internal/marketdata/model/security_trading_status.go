@@ -58,5 +58,5 @@ type SecurityTradingStatusSnapshot struct {
 	SystemObservedAt          *time.Time                               `json:"system_observed_at,omitempty"`
 	QualityStatus             QualityStatus                            `json:"quality_status"`
 	QualityReasons            []string                                 `json:"quality_reasons,omitempty"`
-	QualityDiagnostics        []SecurityTradingStatusQualityDiagnostic `json:"quality_diagnostics,omitempty"`
+	QualityDiagnostics        []SecurityTradingStatusQualityDiagnostic `json:"-"`
 }
