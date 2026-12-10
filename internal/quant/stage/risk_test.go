@@ -239,7 +239,6 @@ func TestRiskAdapterStopsBeforeCreatorsWhenDeadlineExpired(t *testing.T) {
 	}
 }
 
-
 func TestRiskAdapterStopsWhenCreatorReturnsContextError(t *testing.T) {
 	for _, creatorErr := range []error{context.Canceled, context.DeadlineExceeded} {
 		t.Run(creatorErr.Error(), func(t *testing.T) {

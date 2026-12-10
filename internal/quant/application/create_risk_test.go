@@ -518,7 +518,6 @@ func TestCreateRiskServiceDegradesQualityForUnavailableFactInsideSnapshot(t *tes
 	}
 }
 
-
 func TestCreateRiskServiceDoesNotTreatAuthorizedReadFailureAsMissingFacts(t *testing.T) {
 	snapshot := validTradingFactsSnapshot()
 	orderBook := validOrderBookFactsSnapshot()
