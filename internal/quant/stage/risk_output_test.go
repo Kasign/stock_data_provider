@@ -166,3 +166,25 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 		})
 	}
 }
+
+
+func TestRiskStageOutputAcceptsOnlyRealReferencePairs(t *testing.T) {
+	for _, count := range []int{0, 2, 4, 6} {
+		output := validRiskStageOutput()
+		output.InputRefs = append([]string{}, output.InputRefs[:count]...)
+		output.Reasons[0].EvidenceRefs = append([]string{}, output.InputRefs...)
+		payload, err := json.Marshal(output)
+		if err != nil { t.Fatal(err) }
+		if err := ValidateRiskStageOutputJSON(payload); err != nil {
+			t.Fatalf("valid %d-reference output rejected: %v", count, err)
+		}
+	}
+	output := validRiskStageOutput()
+	output.InputRefs = output.InputRefs[:5]
+	output.Reasons[0].EvidenceRefs = append([]string{}, output.InputRefs...)
+	payload, err := json.Marshal(output)
+	if err != nil { t.Fatal(err) }
+	if err := ValidateRiskStageOutputJSON(payload); err == nil {
+		t.Fatal("output with an unmatched snapshot/authorization reference was accepted")
+	}
+}

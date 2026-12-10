@@ -21,7 +21,7 @@ import (
 const (
 	RiskStageCode            = "quant.risk"
 	RiskOutputType           = "quant.risk_result"
-	RiskSchemaVersion        = "3.0.0"
+	RiskSchemaVersion        = "4.0.0"
 	RiskQualitySchemaVersion = "1.0.1"
 
 	// RiskPurposeCode 是风险门禁读取交易事实的用途，必须与 Data 侧允许用途一致。
@@ -98,11 +98,14 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 	if output.EvaluatedAt != output.SystemAsOf {
 		return ErrInvalidRiskStageOutput
 	}
-	if len(output.InputRefs) != 6 || !riskStageSnapshotPattern.MatchString(output.InputRefs[0]) ||
-		!factorStageOpaqueRef(output.InputRefs[1]) || !riskStageSnapshotPattern.MatchString(output.InputRefs[2]) ||
-		!factorStageOpaqueRef(output.InputRefs[3]) || !riskStageSnapshotPattern.MatchString(output.InputRefs[4]) ||
-		!factorStageOpaqueRef(output.InputRefs[5]) {
+	if len(output.InputRefs)%2 != 0 || len(output.InputRefs) > 6 {
 		return ErrInvalidRiskStageOutput
+	}
+	for index := 0; index < len(output.InputRefs); index += 2 {
+		if !riskStageSnapshotPattern.MatchString(output.InputRefs[index]) ||
+			!factorStageOpaqueRef(output.InputRefs[index+1]) {
+			return ErrInvalidRiskStageOutput
+		}
 	}
 	if len(output.Reasons) != 1 {
 		return ErrInvalidRiskStageOutput
