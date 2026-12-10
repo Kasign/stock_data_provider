@@ -136,8 +136,8 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 //  1. 只有 Data 真正记录过的值才是 available；枚举里的 unknown 一律表达为 unavailable，
 //     不能因为"字段有默认值"就当成已核验。
 //  2. 涨跌停状态与可成交量不属于本 Payload：Provider 从未提供，写入等于把推导伪装成事实。
-//  3. 源记录自身为 invalid/unknown 时直接拒绝；源记录为 degraded 而五项事实恰好齐全时也拒绝，
-//     否则会把 Data 的降级结论升级成 valid，等于替 Data 改判。
+//  3. 源记录自身为 invalid 时直接拒绝；unknown/degraded 只有在至少一项事实明确 unavailable
+//     时才可生成 degraded Payload。这样保留已核验事实，同时不会把不完整记录升级为 valid。
 func buildTradingStatusFactsPayload(
 	record *model.SecurityTradingStatusSnapshot,
 	symbol, tradeDate string,
@@ -149,7 +149,7 @@ func buildTradingStatusFactsPayload(
 		return app.SecurityTradingStatusFactsPayload{}, errors.New("trading-status facts source record identity does not match the request")
 	}
 	switch record.QualityStatus {
-	case model.QualityValid, model.QualityDegraded:
+	case model.QualityValid, model.QualityDegraded, model.QualityUnknown:
 	default:
 		return app.SecurityTradingStatusFactsPayload{}, fmt.Errorf(
 			"trading-status facts source record quality %q is not usable evidence", record.QualityStatus)
@@ -195,9 +195,9 @@ func buildTradingStatusFactsPayload(
 			break
 		}
 	}
-	if record.QualityStatus == model.QualityDegraded && quality == app.QualityValid {
-		return app.SecurityTradingStatusFactsPayload{}, errors.New(
-			"degraded trading-status record has no representable degradation in the facts payload")
+	if record.QualityStatus != model.QualityValid && quality == app.QualityValid {
+		return app.SecurityTradingStatusFactsPayload{}, fmt.Errorf(
+			"%s trading-status record has no unavailable fact to represent its quality", record.QualityStatus)
 	}
 	if strings.TrimSpace(record.Source) == "" {
 		return app.SecurityTradingStatusFactsPayload{}, errors.New("trading-status facts source record has no source")

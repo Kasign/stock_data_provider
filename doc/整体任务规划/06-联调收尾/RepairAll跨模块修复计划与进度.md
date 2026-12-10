@@ -9,6 +9,9 @@
 
 
 ## 当前执行状态（2026-12-10）
+
+- **DATA-014 真实 Run 复验与后续修复（调查已确认，代码修复实施中）**：Run `run_9428925b072513bee1fcd84044dc1276` 中 Factor/SMA20/Trend 成功，Risk Stage 失败。MariaDB 交易状态版本记录显示风险警示 `normal`（BaoStock）、上市日期与交易日已知，退市 `unknown`，停牌 `unknown`；诊断明确 Tushare `suspend_d` 权限错误 40203，BaoStock `tradestatus=1` 只能证明当日有交易，不能排除盘中临停。服务端失败点为 Data Creator 拒绝整体 `quality_status=unknown`。源码同时显示 Payload 已支持逐项 available/unavailable，且任一 unavailable 应形成 degraded Payload；因此整体 unknown 不应抹掉已核验事实。修复方向：允许 unknown 源记录在至少一项事实明确 unavailable 时生成 degraded Payload；停牌仍 unavailable，Quant Risk 应产出可审计的门禁阻断结果，而不是 Stage execution_failed。若 unknown 记录的事实项全部 available，仍拒绝，防止质量升级。Risk 四项硬门禁不变；不把 BaoStock tradestatus=1 映射为无停牌，不把退市 unknown 改为 normal。当前代码基线仍为 `4ba3b0bd716c42745359d80dcd6409c88eb6a137`，修复提交与 CI 尚未完成。
+
 - **DATA-013 Risk 交易状态失败诊断（代码完成，自动化验证通过）**：Tushare 历史名称与停牌查询失败时，原实现只保留稳定质量原因，丢弃 Provider 详细错误。现增加快照 `quality_diagnostics`，复用现有 PIT metadata 保存有界、脱敏后的失败详情，且参与 revision hash；模型字段使用 `json:"-"`，Repository metadata wrapper 单独持久化，普通 JSON/OpenAPI/HTTP 契约不变。未改变 Provider fallback、`quality_reasons`、`quality_status` 或 Risk fail-closed。Provider/Repository/HTTP 回归测试、gofmt/Test/Race/Vet/CI 均通过（代码 SHA `7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`）；真实 Run 待部署复验。
 - **DATA-013 真实 Run 复验（2026-12-10）**：部署后 Run `run_af6c83f3b1812636edeab1a0cf4aa8a5` 状态为 `partial`；`quant.factor`、`quant.sma20`、`quant.trend` 成功，只有 `quant.risk` 失败。MariaDB 记录 `market_data_security_trading_status_versions.id=3` 的 `quality_diagnostics[0]` 已明确给出 Tushare `suspend_d` 错误码 `40203`（接口权限不足）；`risk_warning_status=normal`，`suspension_status=unknown`，`delisting_status=unknown`。当前源码的 `delistingStatusFromHistoricalName` 明确保持 `unknown`，单测也要求不能仅凭普通名称、`*ST` 或“退市整理”名称推断退市状态；因此本轮不把历史名称强行映射为 `normal`，也不修改 Risk fail-closed。后续需找到可按目标交易日及可用时间证明的退市事件来源，或确认 Risk 对该字段的真实必需语义后再定点修改。
 

@@ -95,9 +95,8 @@ func TestBuildTradingStatusFactsPayloadKeepsNonTradingDayAvailable(t *testing.T)
 
 func TestBuildTradingStatusFactsPayloadRejectsUnusableRecords(t *testing.T) {
 	for name, mutate := range map[string]func(*model.SecurityTradingStatusSnapshot){
-		"invalid quality":     func(record *model.SecurityTradingStatusSnapshot) { record.QualityStatus = model.QualityInvalid },
-		"unknown quality":     func(record *model.SecurityTradingStatusSnapshot) { record.QualityStatus = model.QualityUnknown },
-		"missing source":      func(record *model.SecurityTradingStatusSnapshot) { record.Source = "" },
+		"invalid quality": func(record *model.SecurityTradingStatusSnapshot) { record.QualityStatus = model.QualityInvalid },
+		"missing source":  func(record *model.SecurityTradingStatusSnapshot) { record.Source = "" },
 		"symbol mismatch":     func(record *model.SecurityTradingStatusSnapshot) { record.Symbol = "000001.SZ" },
 		"trade date mismatch": func(record *model.SecurityTradingStatusSnapshot) { record.TradeDate = "2026-11-24" },
 	} {
@@ -114,13 +113,49 @@ func TestBuildTradingStatusFactsPayloadRejectsUnusableRecords(t *testing.T) {
 	}
 }
 
-// Data 判定为 degraded、但五项事实恰好齐全时不得输出 valid：
-// 那等于把 Data 的降级结论替它改判成可用。
-func TestBuildTradingStatusFactsPayloadRejectsDegradedRecordWithCompleteFacts(t *testing.T) {
+func TestBuildTradingStatusFactsPayloadPreservesKnownFactsFromUnknownRecord(t *testing.T) {
 	record := validTradingStatusRecord()
-	record.QualityStatus = model.QualityDegraded
-	if _, err := buildTradingStatusFactsPayload(record, "600519.SH", "2026-11-25"); err == nil {
-		t.Fatal("degraded record with complete facts was upgraded to a valid payload")
+	record.QualityStatus = model.QualityUnknown
+	record.SuspensionStatus = model.SuspensionStatusUnknown
+	record.DelistingStatus = model.DelistingStatusUnknown
+
+	payload, err := buildTradingStatusFactsPayload(record, "600519.SH", "2026-11-25")
+	if err != nil {
+		t.Fatalf("buildTradingStatusFactsPayload() error = %v", err)
+	}
+	if payload.QualityStatus != app.QualityDegraded {
+		t.Fatalf("quality_status = %q, want degraded", payload.QualityStatus)
+	}
+	if payload.Facts[0].Availability != app.TradingFactAvailable || payload.Facts[0].Value != "normal" {
+		t.Fatalf("risk-warning fact lost despite known source value: %+v", payload.Facts[0])
+	}
+	if payload.Facts[1].Availability != app.TradingFactUnavailable ||
+		payload.Facts[1].UnavailableReason != "suspension_status_unknown" {
+		t.Fatalf("suspension fact = %+v, want unavailable", payload.Facts[1])
+	}
+	if payload.Facts[2].Availability != app.TradingFactUnavailable ||
+		payload.Facts[2].UnavailableReason != "delisting_status_unknown" {
+		t.Fatalf("delisting fact = %+v, want unavailable", payload.Facts[2])
+	}
+	if payload.Facts[3].Availability != app.TradingFactAvailable ||
+		payload.Facts[4].Availability != app.TradingFactAvailable {
+		t.Fatalf("known listing/trading-day facts were not preserved: %+v", payload.Facts[3:])
+	}
+	if err := payload.Validate(); err != nil {
+		t.Fatalf("derived payload must satisfy its own validator: %v", err)
+	}
+}
+
+// Data 判定为 degraded/unknown、但五项事实恰好齐全时不得输出 valid。
+func TestBuildTradingStatusFactsPayloadRejectsNonValidRecordWithCompleteFacts(t *testing.T) {
+	for _, quality := range []model.QualityStatus{model.QualityDegraded, model.QualityUnknown} {
+		t.Run(string(quality), func(t *testing.T) {
+			record := validTradingStatusRecord()
+			record.QualityStatus = quality
+			if _, err := buildTradingStatusFactsPayload(record, "600519.SH", "2026-11-25"); err == nil {
+				t.Fatalf("%s record with complete facts was upgraded to a valid payload", quality)
+			}
+		})
 	}
 }
 

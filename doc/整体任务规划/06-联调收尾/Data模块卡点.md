@@ -17,7 +17,15 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 当前视图请求不带 PIT cutoff，委托既有 Reader/DataService，复用缓存、MariaDB 增量缺口检查和 Data Provider fallback；PIT Stage 仍走历史版本读取，不由该预准备入口替代。
 - 本组代码尚未完成 gofmt、Go Test、Race、Vet、CI 和真实 Run 验收；不能把接口接线视为 DATA-011 真实消费已完成。
 
-## 2026-12-10 Risk 事实来源边界
+## 2026-12-10 Risk 事实来源与快照消费边界
+
+- BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=no_suspension_event` 事实。
+- DATA-014 已接入字段级停牌后备：Tushare `suspend_d` 失败后调用 BaoStock；`tradestatus=0` 只确认全天停牌，`tradestatus=1` 仍为 unknown。来源与版本写入快照，Risk 四项硬门禁不变。
+- 真实 Run `run_9428925b072513bee1fcd84044dc1276`：Tushare 40203 权限不足，BaoStock 返回 `tradestatus=1`；`risk_warning_status=normal`、上市日期和交易日已知，停牌/退市 unknown。Data Creator 拒绝整体 quality unknown，导致 Quant 没有拿到包含已知事实及 unavailable 项的授权 Payload。
+- 修复方向：整体 quality unknown 但存在明确 unavailable 事实时，构建 quality degraded Payload，逐项保留可用事实；Risk 仍把停牌 unavailable 作为缺失事实阻断。若整体 unknown 却无任何 unavailable 项可解释，继续拒绝。不得将 `tradestatus=1` 当作无停牌。
+- BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
+
+
 
 - BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=normal` 事实。
 - DATA-014 接入字段级停牌后备：Tushare `suspend_d` 失败后调用 BaoStock；`tradestatus=0` 只确认全天停牌，`tradestatus=1` 仍为 unknown，不得映射为无盘中停牌。来源与版本写入快照，Risk 继续 fail-closed。
