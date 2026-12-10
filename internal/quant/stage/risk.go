@@ -71,6 +71,15 @@ func (adapter *RiskAdapter) Execute(
 	var creationFailures []error
 	var missingFactReasons []string
 
+	contextFailure := func(err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		return nil
+	}
 	recordCreation := func(label string, err error, mapInput func(error) error) {
 		if err == nil {
 			return
@@ -101,6 +110,9 @@ func (adapter *RiskAdapter) Execute(
 	snapshotRef, authorizationRef, err = adapter.facts.CreateTradingFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
+	if contextErr := contextFailure(err); contextErr != nil {
+		return RiskOutput{}, RiskQualitySummary{}, contextErr
+	}
 	recordCreation("create authorized trading-status facts Snapshot", err, tradingFactsInputNotApplicable)
 	if err != nil && (snapshotRef != "" || authorizationRef != "") {
 		creationFailures = append(creationFailures, errors.New("trading-status creator returned references with an error"))
@@ -115,6 +127,9 @@ func (adapter *RiskAdapter) Execute(
 	orderBookRef, orderBookAuthorizationRef, err = adapter.orderBooks.CreateOrderBookFactsSnapshot(
 		ctx, request.Symbol, request.SystemAsOf, RiskPurposeCode,
 	)
+	if contextErr := contextFailure(err); contextErr != nil {
+		return RiskOutput{}, RiskQualitySummary{}, contextErr
+	}
 	recordCreation("create authorized order-book facts Snapshot", err, orderBookFactsInputNotApplicable)
 	if err != nil && (orderBookRef != "" || orderBookAuthorizationRef != "") {
 		creationFailures = append(creationFailures, errors.New("order-book creator returned references with an error"))
@@ -129,6 +144,9 @@ func (adapter *RiskAdapter) Execute(
 	limitPoolRef, limitPoolAuthorizationRef, err = adapter.limitPools.CreateLimitPoolFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
+	if contextErr := contextFailure(err); contextErr != nil {
+		return RiskOutput{}, RiskQualitySummary{}, contextErr
+	}
 	recordCreation("create authorized limit-pool facts Snapshot", err, limitPoolFactsInputNotApplicable)
 	if err != nil && (limitPoolRef != "" || limitPoolAuthorizationRef != "") {
 		creationFailures = append(creationFailures, errors.New("limit-pool creator returned references with an error"))
