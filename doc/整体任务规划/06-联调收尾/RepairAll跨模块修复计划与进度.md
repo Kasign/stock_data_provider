@@ -10,7 +10,7 @@
 
 ## 当前执行状态（2026-12-10）
 
-- 当前分支 `repair_all`，本轮开始前 HEAD 为 `3fa7397a122ec7c75f95ce55115b8486eb8622b7`。新规约明确个人使用、数据库可清空重建，不做旧逻辑兼容；本轮所有代码和文档变更完成后统一执行测试与 CI。
+- 当前分支 `repair_all`，本轮开始前 HEAD 为 `3fa7397a122ec7c75f95ce55115b8486eb8622b7`。新规约明确个人使用、数据库可清空重建，不做旧逻辑兼容；本轮代码和文档修改已完成，测试与 CI 已按最终代码 SHA 统一执行并通过。
 - **Quant Result 读取简化（2026-12-10，已完成）**：移除 Quant Result 独立策略版本、策略快照、Owner 发布/撤销 API 和策略管理审计表。Researchflow 仍先完成 Owner GetRun 的 Run 资源归属检查；Quant 读取前验证 Run→Stage Output→result_id 关联，再验证 Manifest/Fingerprint/Payload。保留精简读取诊断，不改 Risk Gate 和 Risk 事实质量门禁。Quant Migration V1 改为最新基线，已有数据库需清空后重建。SHA `f4fb657d2174cc741c00e36894b49ca100dbea12` 的 Quant L3 MariaDB/Redis 结果读取验证通过。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
