@@ -14,7 +14,7 @@
 
 - **DATA-012 日线多 Provider 覆盖补齐（自动化验证已通过，待真实 Run）**：`dailyBarsWithCoverageEvidence` 原先在 Data 65% 覆盖底线通过且 bar quality 为 valid 时直接返回，导致后续 Provider 没有机会补齐请求窗口。现改为按 `min(ExpectedTradingDays, RequestedLimit)` 判断完整窗口；覆盖达标但窗口不完整时保留候选并继续 fallback，完整有效候选优先返回；所有来源均不完整时按既有单来源候选比较规则返回最佳候选，不混合来源。新增 7/10→10/10 与 7/10→8/10 两项回归测试。未调整 Data 65% 门槛、Quant 100% 策略或 Risk 门禁。SHA `00a17cad905e6730048d375d0d3ad8a88f3097be` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过；自动化验证已完成，真实部署 Run 尚未验证。
 
-- 当前分支 `repair_all`，本轮代码修改基线为 `abc38ca10877c2f7b7104ba729ebee4ebb8138e4`。个人使用按最新逻辑设计，数据库可清空重建，不做旧逻辑兼容。该代码 SHA 的首次 CI 因新增测试文件 gofmt 空行检查失败；二次提交已修正格式并等待最终 SHA 统一验收。
+- 当前分支 `repair_all`，DATA-012 代码修改基线为 `00a17cad905e6730048d375d0d3ad8a88f3097be`，文档状态更新提交为 `31fd6133d50babcbf780de19abd859c6b246ed7c`。个人使用按最新逻辑设计，数据库可清空重建，不做旧逻辑兼容。首次提交的 gofmt 问题已修正，最终代码 SHA 的四组自动化工作流全部通过。
 - **Quant Result 读取简化（2026-12-10，已完成）**：移除 Quant Result 独立策略版本、策略快照、Owner 发布/撤销 API 和策略管理审计表。Researchflow 仍先完成 Owner GetRun 的 Run 资源归属检查；Quant 读取前验证 Run→Stage Output→result_id 关联，再验证 Manifest/Fingerprint/Payload。保留精简读取诊断，不改 Risk Gate 和 Risk 事实质量门禁。Quant Migration V1 改为最新基线，已有数据库需清空后重建。SHA `f4fb657d2174cc741c00e36894b49ca100dbea12` 的 Quant L3 MariaDB/Redis 结果读取验证通过。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
