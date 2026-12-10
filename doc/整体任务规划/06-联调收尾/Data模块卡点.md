@@ -36,7 +36,10 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 源码已确认 Tushare 历史名称 fallback 汇总了主 Provider 与 fallback Provider 的错误，但 `FetchSecurityTradingStatus` 没有保留 `nameErr` / `suspensionErr` 详情，导致持久化记录只有稳定质量原因，无法区分权限、空结果、网络或数据校验失败。
 - 本次修复只增加内部 `quality_diagnostics`：模型字段使用 `json:"-"`，Repository metadata wrapper 写入现有 PIT metadata 并参与 revision hash；错误文本脱敏并限长。普通模型 JSON、OpenAPI 和 HTTP 契约均不暴露诊断详情。未增加表、Provider fallback 或新诊断框架。
 - `unknown` 继续不可用；不将 BaoStock `tradestatus=1` 推断成无盘中停牌，不放宽 Risk 门禁。
-- 自动化验证通过（代码 SHA `7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`）：Required Checks、Go Test Suite、Integration CI、Live Provider Probe 全部 success；Market Data 与根模块 Test/Race/Vet 通过。仍需部署后重新执行 `600396.SH` 的 Risk Stage，并查询 `metadata.quality_diagnostics` 确认真实 Provider 原因。
+- 自动化验证通过（代码 SHA `7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`）：Required Checks、Go Test Suite、Integration CI、Live Provider Probe 全部 success；Market Data 与根模块 Test/Race/Vet 通过。
+- 真实 Run 复验：`run_af6c83f3b1812636edeab1a0cf4aa8a5` 为 `partial`，Factor/SMA20/Trend 成功，Risk 失败。MariaDB 记录 id=3 的诊断确认 Tushare `suspend_d` 返回错误码 `40203`（权限不足）；风险警示状态为 normal，停牌与退市状态为 unknown。
+- 退市状态当前 unknown 是源码的保守设计：`delistingStatusFromHistoricalName` 固定返回 unknown，现有单测明确禁止仅凭名称推断退市事件。本轮不将普通名称映射为 normal，不放宽 Risk 门禁。Tushare `stock_basic` 的 list_status/delist_date 是当前证券目录字段，不能直接替代目标历史时点可用的退市事件证据。
+- 当前实际阻塞：停牌事实受 `suspend_d` 权限限制；退市状态缺少已接入且满足 PIT 的事件证据。两者是不同问题。
 
 ## 当前卡点
 
