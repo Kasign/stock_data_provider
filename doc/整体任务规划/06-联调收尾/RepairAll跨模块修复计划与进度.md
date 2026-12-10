@@ -2,15 +2,16 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 更新日期：2026-12-09
-- 当前源码基线：`4c38252a941d1d97df4e0a773aa6515bdfdeeef9`；本 SHA 的 WebUI/Required Checks/Integration CI 尚待完成，不能继承前一 SHA 的 CI 结论。真实环境 Run 尚未复验。
+- 更新日期：2026-12-10
+- 当前源码基线：`3fa7397a122ec7c75f95ce55115b8486eb8622b7`（本轮 Quant Result 读取简化前）；本轮提交后的 Required Checks/Go Test Suite/Integration CI 必须绑定新 SHA，不能继承旧结论。真实环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 当前执行状态（2026-12-09）
+## 当前执行状态（2026-12-10）
 
-- 当前分支 `repair_all`，本轮开始前 HEAD 为 `333b4de39b21ea3adccddacdd0b14ce4444a4199`，WebUI 诊断展示提交后 HEAD 为 `4c38252a941d1d97df4e0a773aa6515bdfdeeef9`。前一基线 `333b4de` 的 Required Checks、Go test suite、Integration CI 均 completed/success；新 SHA 的 CI 待验证。
+- 当前分支 `repair_all`，本轮开始前 HEAD 为 `3fa7397a122ec7c75f95ce55115b8486eb8622b7`。新规约明确个人使用、数据库可清空重建，不做旧逻辑兼容；本轮所有代码和文档变更完成后统一执行测试与 CI。
+- **Quant Result 读取简化（2026-12-10，本轮实施中）**：移除 Quant Result 独立策略版本、策略快照、Owner 发布/撤销 API 和策略管理审计表。Researchflow 仍先完成 Owner GetRun 的 Run 资源归属检查；Quant 读取前验证 Run→Stage Output→result_id 关联，再验证 Manifest/Fingerprint/Payload。保留精简读取诊断，不改 Risk Gate 和 Risk 事实质量门禁。Quant Migration V1 改为最新基线，已有数据库需清空后重建。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
 - Research Context 的创建/读取、CallerRef/Purpose 可信身份和 Run.SystemAsOf 对齐已接入 Projector；真实完整报告 Run 的授权读取与 PIT 端到端仍待 L3 证明。
@@ -198,7 +199,7 @@
 - README 修正：
   - Server README 将模块总规划与当前状态文档职责分开，移除重复的 SRV-008 索引，并明确联调阶段分支规则以根目录 AGENTS.md 为准。
   - Researchflow README 移除“模块总规划是唯一总体任务状态权威”的冲突表述，明确当前状态文件是实现状态唯一入口。
-- 契约修正：SRV-CTR-001 原第 1 节只列三条基础 Run 路由，未把第 9.2 节新增的结果读取路由纳入整体描述；现明确基础三条与条件注册的 additive 结果读取路由关系。请求 Schema 1.1.0 和模板参数 Schema 的适用范围同步澄清；结果读取只描述当前代码实际装配的 Quant 授权读取链，不再把 News GetEvidence 写成已装配能力。
+- 契约修正：SRV-CTR-001 原第 1 节只列三条基础 Run 路由，未把第 9.2 节新增的结果读取路由纳入整体描述；现明确基础三条与条件注册的 additive 结果读取路由关系。请求 Schema 1.1.0 和模板参数 Schema 的适用范围同步澄清；结果读取只描述当前代码实际装配的 Quant Run 关联读取链，不再把旧策略版本管理写成读取前置，也不把 News GetEvidence 写成已装配能力。
 - 直接删除确认过期/重复文件：
   - Server、Researchflow 各两份 2026-11-30 当前状态/模块规划历史快照；这些快照记录旧时间、旧 SHA 和旧状态，与现行唯一状态文件重复。
   - 已被正式 SRV-CTR-001 契约取代的早期最小 HTTP API 提案。
@@ -567,7 +568,7 @@
 ### Quant Repository 与授权读取装配边界收敛
 
 - Quant Bootstrap 新增 ResultRepository Port/Factory，统一创建一个 MySQL Result Repository，四个 Quant Stage 共用该实例。
-- Quant Bootstrap 负责装配 Result Access Policy Store、Access Auditor、Authorized Result Reader 和 GetResult Application Service。
+- Quant Bootstrap 负责装配精简 Result Reader、必要的 Access Auditor 和 GetResult Application Service；不再装配 Result Access Policy Store。
 - Server 只传入 Researchflow Run↔Result Association Verifier、可信 Worker Principal Resolver 和共享 DB；不再直接创建 Quant Storage Adapter。
 - 本次不改变 Quant 授权、审计、结果内容寻址和 Stage Output 语义；Quant Stage Adapter、Registry、Template 与 Data Snapshot 适配仍在 Server 组合，后续继续收敛。
 - 本组测试和 CI 状态按最终提交 SHA 记录。
@@ -916,7 +917,7 @@
 
 - 本轮开始核对分支最新 HEAD：`b44d429a0369ab316342c3c2bb861f84a5f8a165`；确认仍在 `repair_all`。重新读取根目录 `AGENTS.md` 与 06-联调收尾唯一入口 README。本轮仅审计并更新治理文档，未修改生产代码。
 - **AUDIT-008 已排除**：检查 Researchflow Storage 全部生产 Go 文件及 Migration，未发现幂等归属记录的 DELETE/TRUNCATE、清理 Worker、TTL 或保留期删除。V1 Migration 的归属外键没有级联删除，且 Run Repository 没有 Run 删除操作。当前应用不存在自动清理导致 Run 仍在但 Owner 关联消失的路径；无需增加额外授权表或复杂 ACL。
-- **HTTP 资源入口已枚举**：Researchflow 只注册 CreateRun、GetRun、CancelRun、Run Results 四类路由；没有独立 Stage/Attempt/Stage Output/RunResult HTTP 读取接口。全部路由先经 Owner Session 认证；Get/Cancel 走 Researchflow Application 授权；Results 先 GetRun 授权，再执行 Quant 领域授权读取。
+- **HTTP 资源入口已枚举**：Researchflow 只注册 CreateRun、GetRun、CancelRun、Run Results 四类路由；没有独立 Stage/Attempt/Stage Output/RunResult HTTP 读取接口。全部路由先经 Owner Session 认证；Get/Cancel 走 Researchflow Application 授权；Results 先 GetRun 完成 Run 资源归属检查，再由 Quant 验证 Run/Stage Output 关联并读取结果。
 - 内部 `GetStageOutputForRunStage`、`AttemptReader`、`StageOutputResourceReader` 属于模块内部查询能力，不是 HTTP 入口。不能将内部 Storage Reader 误判为可绕过授权的对外接口。
 - 额外发现：Researchflow `GetRunResultService` 是内部完整 RunResult 查询用例，但当前 Server 路由未暴露它；当前 `/results` 实际是 Quant 领域结果读取。该用例的预期消费者需在 A-02 消费者矩阵继续核实，暂不删除，也不视为授权漏洞。
 - 本轮没有生产代码变更。Go Build/Test/Race/Vet/required-checks 均 `not_run`。总体进度维持 **12%（仅审查进度）**；A-02 的 HTTP 路由授权入口核验有进展，但 Bootstrap alias 全量消费者矩阵仍未完成。
@@ -985,7 +986,7 @@
 
 ### 2026-12-01 Server HTTP Router 与 Data Policy 路由挂载审查（repair_all @ fc1e359150aa6bfdec95b461a253ff2bf0d3d072）
 
-- 枚举 Server 对外 HTTP 入口：Health/Readiness/Diagnostics、Market Data、Owner Session、Quant Result Access Policy、Data Authorization Policy、Researchflow Run API。旧 Analysis 路由已退役，router_test.go 对 /api/v1/analysis/runs 和 /api/v1/analysis/runs/{id} 均断言 404；根路径 legacyHandler 是 Platform Router 的 Data/Health 路由集合，不是旧 Analysis Handler。
+- 枚举 Server 对外 HTTP 入口：Health/Readiness/Diagnostics、Market Data、Owner Session、Data Authorization Policy、Researchflow Run API。旧 Analysis 路由已退役，router_test.go 对 /api/v1/analysis/runs 和 /api/v1/analysis/runs/{id} 均断言 404；根路径 legacyHandler 是 Platform Router 的 Data/Health 路由集合，不是旧 Analysis Handler。
 - 确认 API-001：data_policy_http.go 的 newDataPolicyHTTPHandlerWithDependencies 注册了 daily-bars、security-status-facts、order-book-facts 三组策略接口；但 router.go 只将 /api/v1/owner/data/daily-bars-access-policy 及其子路径挂载到该 Handler。security-status-facts-access-policy 和 order-book-facts-access-policy 是 sibling 路径，不匹配 daily-bars 前缀，Root Router 没有其它挂载点。
 - data_policy_http_test.go 已直接测试 security-status-facts 和 order-book-facts Handler 路由，但这些测试绕过 newHTTPHandler；router_test.go 没有 Owner Session 已启用时的 Data Policy sibling 路由集成覆盖。因此 Handler 单测通过不能证明生产 HTTP 入口可达。
 - 影响：Owner Session 已启用时，交易状态事实和盘口事实授权策略接口会在 Root Router 返回 404，无法通过预期 API 管理这些数据类的独立授权策略。当前属于 Server 路由装配缺陷，不是 Data/Quant 授权业务规则缺陷。
@@ -1084,7 +1085,7 @@
 ### 2026-12-01 Quant Server 消费路径迁移第二轮
 
 - Server Researchflow composition 已开始消费 Quant Bootstrap 的 `ResearchflowCapabilities`：通过 Root 持有的 Data→Quant DTO 桥、Quant Result Repository、时钟和 Decision ID Generator 注入依赖；Dispatcher 的 Quant Executor registrations 改为读取模块能力声明，不再由 Server 逐个指定 Stage Executor。
-- Quant DailyBars Provider ResourceInventory 改为读取 Quant 能力声明；Quant Result 授权读取改为复用 Root 已创建的同一个 Result Repository。
+- Quant DailyBars Provider ResourceInventory 改为读取 Quant 能力声明；Quant Result 读取由 Quant Bootstrap 直接使用其私有 Result Repository，并在读取前验证 Run/Stage Output 关联。
 - Runtime 的服务身份处理改为读取 `StageCapability.ServiceIdentity`，按声明的 PrincipalRef/RequiredScopes 做启动前校验和执行时可信 Principal 注入。已移除 Runtime 中按 Quant Stage Code 判断的身份白名单函数。
 - 仍未完成：Server 目前仍调用四个 `newQuant*StageComposition` 来重复构造 Adapter/Executor，并使用它们持有的 Output Registry/模板元数据；下一步必须删除这套重复生产装配，只保留 Data DTO 桥和模板所需描述符/Registry。需同时核对 Risk Stage 是否误用 DailyBars inventory 作为依赖约束。
 - 本轮仅完成代码修改与文档记录；未运行 gofmt、Build、Test、Race、Vet 或 CI。ARCH-002/005 不关闭。
@@ -1122,7 +1123,7 @@
 - Quant Bootstrap 新增 `ResultAssociationOutputEntries` 与 `ExtractResultID`：四类 Quant Stage 的输出契约和 ResultID 解码由 Quant 自身声明/解析。
 - News Bootstrap 新增 `EvidenceAssociationOutputEntries` 与 `ExtractEvidenceIDs`：只有 `news.collect_feeds` 被声明为 Evidence-bearing Stage，且只从成功 Source Outcome 提取 NewsID。
 - Server Association 不再维护四类 Quant Stage 的 Schema/Validator/DTO 解码函数，也不再维护 News Feed 的 Stage 输出契约和 Payload 解码；改为消费模块 Bootstrap 的输出声明和解析入口。Server 仍负责 Run↔Stage 关联证明与跨模块读取编排。
-- Run Owner 授权先行顺序未改变：Quant GetResult / News GetEvidence 既有授权读取用例仍在关联验证后按原链路执行；本次未将关联证明当成授权，也未放宽 PIT/当前策略复核。
+- Run Owner 授权先行顺序未改变：Quant GetResult 在 Owner GetRun 之后验证 Run/Stage Output 关联并读取结果；不再存在独立 Quant 策略版本复核。News GetEvidence 保持其自身模块读取规则。
 - 新增模块侧 Parser/Descriptor 测试并迁移 Server 关联规格测试。未运行 gofmt、Build、Test、Race、Vet 或 CI。
 
 ### 2026-12-01 Researchflow Workflow Set 收敛实施

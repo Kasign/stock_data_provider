@@ -23,7 +23,7 @@ func TestMigrationsDefineCompleteQuantBaseline(t *testing.T) {
 		}
 	}
 	for _, fragment := range []string{
-		"run_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL",
+		"run_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
 		"idx_quant_access_audit_run_id",
 		"content_level VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'full'",
 		"authorization_snapshot_json LONGTEXT",

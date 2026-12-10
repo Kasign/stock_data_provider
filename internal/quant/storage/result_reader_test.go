@@ -7,36 +7,18 @@ import (
 	"testing"
 	"time"
 
-	platformauthorization "example.com/stock-analysis-flow/internal/platform/authorization"
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-type authorizedPolicyGuardStub struct {
-	state quantapplication.ResultAccessPolicyState
-	err   error
-	calls int
-}
-
-func (stub *authorizedPolicyGuardStub) WithCurrentResultAccessPolicy(
-	_ context.Context,
-	read func(quantapplication.ResultAccessPolicyState) error,
-) error {
-	stub.calls++
-	if stub.err != nil {
-		return stub.err
-	}
-	return read(stub.state)
-}
-
-type authorizedRecordReaderStub struct {
+type resultRecordReaderStub struct {
 	record result.Record
 	err    error
 	calls  int
 }
 
-func (stub *authorizedRecordReaderStub) GetRecord(_ context.Context, _ string) (result.Record, error) {
+func (stub *resultRecordReaderStub) GetRecord(_ context.Context, _ string) (result.Record, error) {
 	stub.calls++
 	return stub.record, stub.err
 }
@@ -54,138 +36,84 @@ func (stub *resultAssociationVerifierStub) VerifyResultAssociation(_ context.Con
 	return stub.err
 }
 
-func authorizedResultFixture(t *testing.T) (result.Record, quantapplication.PolicySnapshot, quantapplication.ReadRequest) {
+func resultReaderFixture(t *testing.T) result.Record {
 	t.Helper()
-	payload := json.RawMessage(`{"decision_id":"risk-decision-001","status":"unknown","rule_set_version":"1.0.0","evaluated_at":"2026-11-25T00:00:00Z","system_as_of":"2026-11-24T23:59:00Z","reasons":[{"code":"INPUT_QUALITY_UNKNOWN","severity":"block","status":"unknown","safe_message":"输入质量无法确认","evidence_refs":["evidence:quality:001"]}],"input_refs":["quant_result:001"]}`)
 	now := time.Date(2026, 11, 25, 1, 0, 0, 0, time.UTC)
+	payload := json.RawMessage(`{"direction":"up","strength":0.7}`)
 	stored, err := manifest.BuildWithPayload(manifest.Input{
-		ResultType: "risk", Scope: "stock", SecurityID: "600000.SH", Period: "1d",
-		QualityStatus: "unknown", ResultStatus: "insufficient_data", SchemaVersion: "1.0.0",
+		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "1d",
+		QualityStatus: "valid", ResultStatus: "available", SchemaVersion: "1.0.0",
 		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "1.0.0",
-		ParameterFingerprint: "sha256:parameters", SystemAsOf: now.Add(-time.Hour),
+		ParameterFingerprint: "sha256:parameters", SystemAsOf: now.Add(-time.Minute),
 		InputSnapshotRefs: []string{"snapshot:001"},
 	}, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := quantapplication.PolicySnapshot{
-		SchemaVersion: "1.0.0", SnapshotRef: "policy-snapshot:quant:result-access:1",
-		Policies: []quantapplication.PolicyVersion{{
-			PolicyType: "quant_result_access", PolicyRef: "quant-result-access", PolicyVersion: "1",
-		}},
-	}
-	request := quantapplication.ReadRequest{
-		RunRef: "run:researchflow:001", SubjectRef: "service:researchflow",
-		ResourceRef: stored.ResultID, PurposeCode: "quant_analysis", ContentLevel: "full", At: now,
-	}
-	return result.Record{Manifest: stored, Payload: payload}, policy, request
+	return result.Record{Manifest: stored, Payload: payload}
 }
 
-func TestMySQLAuthorizedResultReaderReturnsCurrentRunBoundAuthorization(t *testing.T) {
-	record, policy, request := authorizedResultFixture(t)
-	guard := &authorizedPolicyGuardStub{state: quantapplication.ResultAccessPolicyState{Version: 1, Enabled: true, Snapshot: &policy}}
-	records := &authorizedRecordReaderStub{record: record}
+func TestMySQLResultReaderReadsOnlyTheRequestedRunAssociation(t *testing.T) {
+	record := resultReaderFixture(t)
+	records := &resultRecordReaderStub{record: record}
 	association := &resultAssociationVerifierStub{}
-	reader, err := NewMySQLAuthorizedResultReader(guard, records, association)
+	reader, err := NewMySQLResultReader(records, association)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := reader.ReadAuthorized(context.Background(), request)
+	got, err := reader.ReadForRun(context.Background(), "run:researchflow:001", record.Manifest.ResultID)
 	if err != nil {
-		t.Fatalf("ReadAuthorized() error = %v", err)
+		t.Fatalf("ReadForRun() error = %v", err)
 	}
-	if got.Record.Manifest.ResultID != request.ResourceRef ||
-		got.AuthorizationRef.SubjectRef != request.SubjectRef ||
-		got.AuthorizationRef.ResourceRef != request.ResourceRef ||
-		got.AuthorizationRef.PolicyVersion != policy.SnapshotRef ||
-		got.AuthorizationRef.DecidedAt != request.At.Format(time.RFC3339Nano) ||
-		!got.AuthorizationRef.ExpiresAtPresent || got.AuthorizationRef.ExpiresAt != nil ||
-		guard.calls != 1 || association.calls != 1 || records.calls != 1 ||
-		association.runRef != request.RunRef || association.resultID != request.ResourceRef {
-		t.Fatalf("authorized read did not bind the current policy, Run and result: %+v", got)
-	}
-	refJSON, err := json.Marshal(got.AuthorizationRef)
-	if err != nil {
-		t.Fatal(err)
-	}
-	policyJSON, err := json.Marshal(got.PolicySnapshot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := platformauthorization.VerifyFingerprint(refJSON, policyJSON); err != nil {
-		t.Fatalf("generated authorization fingerprint is invalid: %v", err)
+	if got.Manifest.ResultID != record.Manifest.ResultID || association.calls != 1 ||
+		association.runRef != "run:researchflow:001" || association.resultID != record.Manifest.ResultID ||
+		records.calls != 1 {
+		t.Fatalf("result read was not bound to its Run association: %+v", got)
 	}
 }
 
-func TestMySQLAuthorizedResultReaderRejectsDisabledPolicyAndMissingRunAssociation(t *testing.T) {
-	record, policy, request := authorizedResultFixture(t)
-	for _, test := range []struct {
-		name           string
-		state          quantapplication.ResultAccessPolicyState
-		associationErr error
-	}{
-		{name: "disabled", state: quantapplication.ResultAccessPolicyState{Version: 1, Enabled: false, Snapshot: &policy}},
-		{name: "missing association", state: quantapplication.ResultAccessPolicyState{Version: 1, Enabled: true, Snapshot: &policy}, associationErr: quantapplication.ErrResultAssociationNotFound},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			guard := &authorizedPolicyGuardStub{state: test.state}
-			records := &authorizedRecordReaderStub{record: record}
-			association := &resultAssociationVerifierStub{err: test.associationErr}
-			reader, err := NewMySQLAuthorizedResultReader(guard, records, association)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := reader.ReadAuthorized(context.Background(), request); !errors.Is(err, quantapplication.ErrAccessDenied) {
-				t.Fatalf("ReadAuthorized() error = %v, want access denied", err)
-			}
-			if records.calls != 0 {
-				t.Fatalf("Quant record was read after access denial: %d", records.calls)
-			}
-		})
+func TestMySQLResultReaderRejectsMissingAssociationBeforeReadingRecord(t *testing.T) {
+	record := resultReaderFixture(t)
+	records := &resultRecordReaderStub{record: record}
+	association := &resultAssociationVerifierStub{err: quantapplication.ErrResultAssociationNotFound}
+	reader, err := NewMySQLResultReader(records, association)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.ReadForRun(context.Background(), "run:researchflow:other", record.Manifest.ResultID); !errors.Is(err, quantapplication.ErrResultAssociationNotFound) {
+		t.Fatalf("unassociated result error = %v", err)
+	}
+	if records.calls != 0 {
+		t.Fatalf("Quant result was read before Run association passed: %d", records.calls)
 	}
 }
 
-func TestMySQLAuthorizedResultReaderFailsClosedForInvalidAssociationAndRecord(t *testing.T) {
-	record, policy, request := authorizedResultFixture(t)
-	for _, test := range []struct {
+func TestMySQLResultReaderPreservesAssociationAndRecordFailures(t *testing.T) {
+	record := resultReaderFixture(t)
+	for _, tc := range []struct {
 		name           string
 		associationErr error
+		recordErr      error
 		mutateRecord   bool
-		want           error
+		want            error
 	}{
-		{name: "association backend unavailable", associationErr: errors.New("Researchflow storage unavailable"), want: quantapplication.ErrAuthorizationUnavailable},
-		{name: "corrupt stored record", mutateRecord: true, want: quantapplication.ErrInvalidStoredRecord},
+		{name: "association storage unavailable", associationErr: errors.New("Researchflow storage unavailable"), want: quantapplication.ErrAuthorizationUnavailable},
+		{name: "result storage unavailable", recordErr: errors.New("MariaDB unavailable"), want: quantapplication.ErrAuthorizationUnavailable},
+		{name: "corrupt result payload", mutateRecord: true, want: quantapplication.ErrInvalidStoredRecord},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			guard := &authorizedPolicyGuardStub{state: quantapplication.ResultAccessPolicyState{Version: 1, Enabled: true, Snapshot: &policy}}
-			if test.mutateRecord {
-				record.Payload = json.RawMessage(`{"tampered":true}`)
+		t.Run(tc.name, func(t *testing.T) {
+			value := record
+			if tc.mutateRecord {
+				value.Payload = json.RawMessage(`{"tampered":true}`)
 			}
-			records := &authorizedRecordReaderStub{record: record}
-			association := &resultAssociationVerifierStub{err: test.associationErr}
-			reader, err := NewMySQLAuthorizedResultReader(guard, records, association)
+			records := &resultRecordReaderStub{record: value, err: tc.recordErr}
+			reader, err := NewMySQLResultReader(records, &resultAssociationVerifierStub{err: tc.associationErr})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := reader.ReadAuthorized(context.Background(), request); !errors.Is(err, test.want) {
-				t.Fatalf("ReadAuthorized() error = %v, want %v", err, test.want)
+			if _, err := reader.ReadForRun(context.Background(), "run:researchflow:001", record.Manifest.ResultID); !errors.Is(err, tc.want) {
+				t.Fatalf("ReadForRun() error = %v, want %v", err, tc.want)
 			}
 		})
-	}
-}
-
-func TestMySQLAuthorizedResultReaderRejectsInvalidRequestBeforePolicyRead(t *testing.T) {
-	record, policy, request := authorizedResultFixture(t)
-	guard := &authorizedPolicyGuardStub{state: quantapplication.ResultAccessPolicyState{Version: 1, Enabled: true, Snapshot: &policy}}
-	reader, err := NewMySQLAuthorizedResultReader(guard, &authorizedRecordReaderStub{record: record}, &resultAssociationVerifierStub{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.SubjectRef = "owner"
-	if _, err := reader.ReadAuthorized(context.Background(), request); !errors.Is(err, quantapplication.ErrInvalidGetResultRequest) {
-		t.Fatalf("invalid principal request error = %v", err)
-	}
-	if guard.calls != 0 {
-		t.Fatalf("policy was read for an invalid request: %d", guard.calls)
 	}
 }

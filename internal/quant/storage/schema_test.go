@@ -44,9 +44,9 @@ func TestValidateQuantSchemaColumnsRejectsMissingTableAndColumn(t *testing.T) {
 	}
 
 	missingColumn := completeQuantSchemaColumns()
-	delete(missingColumn["quant_access_audit"], "authorization_snapshot_json")
+	delete(missingColumn["quant_access_audit"], "reason_code")
 	if err := validateQuantSchemaColumns(missingColumn); err == nil ||
-		!strings.Contains(err.Error(), "authorization_snapshot_json") {
+		!strings.Contains(err.Error(), "reason_code") {
 		t.Fatalf("missing column error = %v", err)
 	}
 }
@@ -60,10 +60,10 @@ func TestValidateQuantSchemaIndexesRejectsMissingAndDriftedIndexes(t *testing.T)
 	}
 
 	drifted := completeQuantSchemaIndexes()
-	drifted["quant_policy_admin_audit"]["idx_quant_policy_admin_audit_policy"] =
-		quantSchemaIndexState{columns: []string{"policy_ref", "policy_type", "audit_id"}}
+	drifted["quant_access_audit"]["idx_quant_access_audit_run_id"] =
+		quantSchemaIndexState{columns: []string{"audit_id", "run_ref"}}
 	if err := validateQuantSchemaIndexes(drifted); err == nil ||
-		!strings.Contains(err.Error(), "idx_quant_policy_admin_audit_policy") {
+		!strings.Contains(err.Error(), "idx_quant_access_audit_run_id") {
 		t.Fatalf("drifted index error = %v", err)
 	}
 }

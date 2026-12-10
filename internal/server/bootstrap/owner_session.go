@@ -9,8 +9,6 @@ import (
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
@@ -74,7 +72,6 @@ type ownerSessionComposition struct {
 	resetState        *ownerSessionResetState
 	researchflow      *researchflowOwnerComposition
 	authenticator     ownerSessionRequestAuthenticator
-	policyManager     quantcontract.ResultAccessPolicyManager
 	dataPolicyManager dataAuthorizationPolicyManager
 	notificationAdmin notificationbootstrap.ConfigurationAdmin
 	// newsEvidence is the News-owned read-only Evidence query Port (DEC-PLAT-002-082).
@@ -156,12 +153,8 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Authenticator 失败: %w", err)
 	}
-	policyManager, err := quantbootstrap.NewResultAccessPolicyManager(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Quant Result Access Policy Manager 失败: %w", err)
-	}
 	return &ownerSessionComposition{
 		lifecycle: lifecycle, credentials: credentials, resetState: resetState,
-		authenticator: authenticator, policyManager: policyManager, cookie: cfg.Cookie,
+		authenticator: authenticator, cookie: cfg.Cookie,
 	}, nil
 }

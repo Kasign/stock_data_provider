@@ -93,14 +93,6 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			rewriteURLPath(health, "/diagnostics"),
 		)
 		mux.Handle("/api/diagnostics", diagnosticsHandler)
-		if ownerSession.policyManager != nil {
-			policyHandler, policyErr := newQuantPolicyHTTPHandler(ownerSession)
-			if policyErr != nil {
-				return nil, policyErr
-			}
-			mux.Handle("/api/v1/owner/quant/result-access-policy", policyHandler)
-			mux.Handle("/api/v1/owner/quant/result-access-policy/", policyHandler)
-		}
 		if ownerSession.dataPolicyManager == nil {
 			return nil, errors.New("Owner Session is enabled but Data authorization policy Application is not assembled")
 		}

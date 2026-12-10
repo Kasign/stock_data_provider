@@ -14,20 +14,8 @@ var requiredQuantSchemaColumns = map[string][]string{
 		"manifest_json", "payload_json", "created_at",
 	},
 	"quant_access_audit": {
-		"audit_id", "subject_ref", "run_ref", "resource_ref", "purpose_code",
-		"content_level", "decision", "reason_code", "authorization_ref",
-		"authorization_snapshot_json", "policy_snapshot_ref", "policy_snapshot_json",
-		"decision_fingerprint", "occurred_at",
-	},
-	"quant_result_access_policy_versions": {
-		"policy_version", "enabled", "snapshot_ref", "policy_snapshot_json", "created_at",
-	},
-	"quant_result_access_policy_head": {
-		"policy_type", "policy_ref", "current_version", "updated_at",
-	},
-	"quant_policy_admin_audit": {
-		"audit_id", "actor_ref", "policy_type", "policy_ref", "action",
-		"previous_version", "new_version", "occurred_at",
+		"audit_id", "subject_ref", "run_ref", "resource_ref",
+		"decision", "reason_code", "authorization_ref", "occurred_at",
 	},
 }
 
@@ -47,11 +35,6 @@ var requiredQuantSchemaIndexes = []quantSchemaIndexDefinition{
 	{table: "quant_results", name: "PRIMARY", unique: true, columns: []string{"result_id"}},
 	{table: "quant_access_audit", name: "PRIMARY", unique: true, columns: []string{"audit_id"}},
 	{table: "quant_access_audit", name: "idx_quant_access_audit_run_id", columns: []string{"run_ref", "audit_id"}},
-	{table: "quant_result_access_policy_versions", name: "PRIMARY", unique: true, columns: []string{"policy_version"}},
-	{table: "quant_result_access_policy_versions", name: "uq_quant_result_access_policy_snapshot", unique: true, columns: []string{"snapshot_ref"}},
-	{table: "quant_result_access_policy_head", name: "PRIMARY", unique: true, columns: []string{"policy_type", "policy_ref"}},
-	{table: "quant_policy_admin_audit", name: "PRIMARY", unique: true, columns: []string{"audit_id"}},
-	{table: "quant_policy_admin_audit", name: "idx_quant_policy_admin_audit_policy", columns: []string{"policy_type", "policy_ref", "audit_id"}},
 }
 
 // ValidateSchema performs a read-only check of the physical Quant tables,
@@ -62,9 +45,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("Quant schema validation requires context and MariaDB")
 	}
 
-	const tableNames = "'quant_results', 'quant_access_audit', " +
-		"'quant_result_access_policy_versions', 'quant_result_access_policy_head', " +
-		"'quant_policy_admin_audit'"
+	const tableNames = "'quant_results', 'quant_access_audit'"
 	rows, err := db.QueryContext(ctx, "SELECT table_name, column_name\n"+
 		"FROM information_schema.columns\n"+
 		"WHERE table_schema = DATABASE() AND table_name IN ("+tableNames+")\n"+

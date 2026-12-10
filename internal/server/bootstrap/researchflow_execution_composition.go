@@ -162,12 +162,12 @@ func newResearchflowComposition(
 		if associationErr != nil {
 			return nil, fmt.Errorf("create Quant Result Association verifier: %w", associationErr)
 		}
-		getQuantResult, getResultErr := quantCapabilities.NewAuthorizedResultReader(
+		getQuantResult, getResultErr := quantCapabilities.NewGetResult(
 			associationVerifier, researchflowWorkerPrincipalResolver{},
 			func() time.Time { return time.Now().UTC() },
 		)
 		if getResultErr != nil {
-			return nil, fmt.Errorf("create Quant authorized GetResult Application Service: %w", getResultErr)
+			return nil, fmt.Errorf("create Quant GetResult Application Service: %w", getResultErr)
 		}
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
 		quantResultsForRun, err = quantbootstrap.NewGetResultsForRun(
@@ -276,7 +276,7 @@ func newResearchflowComposition(
 // "result read-back verification". It goes exclusively through
 // researchflowQuantResultReader.Read so the trusted in-process Worker identity
 // is injected at that boundary only: HTTP input cannot construct the marker and
-// cannot bypass the Run/Stage association check or the current-policy guard.
+// cannot bypass the Run/Stage association check or the Run association check.
 func (composition *researchflowComposition) readQuantResultForRun(
 	ctx context.Context,
 	runRef, resultID string,
