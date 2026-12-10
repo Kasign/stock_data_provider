@@ -30,10 +30,19 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 回归测试：首 Provider 7/10、后续 Provider 10/10 时应返回后者；所有来源不完整时应返回较完整的单一 Provider 候选。
 - Data 65% 最低覆盖、Quant 100% 策略和 Risk fail-closed 均保持不变。SHA `00a17cad905e6730048d375d0d3ad8a88f3097be` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 全部通过；Market Data Test/Race/Vet 与 MariaDB/PIT 集成通过。真实 Run 仍待验证。
 
+## 2026-12-10 Risk 交易状态诊断补全（DATA-013，实施中）
+
+- 真实 Run `run_77751f1211ed06fd559ec4a08aca139f` 的 Risk 失败已定位到交易状态事实来源记录 `quality_status=unknown`；其中历史名称和停牌状态均不可用。
+- 源码已确认 Tushare 历史名称 fallback 汇总了主 Provider 与 fallback Provider 的错误，但 `FetchSecurityTradingStatus` 没有保留 `nameErr` / `suspensionErr` 详情，导致持久化记录只有稳定质量原因，无法区分权限、空结果、网络或数据校验失败。
+- 本次修复只增加内部 `quality_diagnostics`：写入现有 PIT metadata、参与 revision hash、错误文本脱敏并限长；HTTP 接口不返回诊断详情。未增加表、Provider fallback 或新诊断框架。
+- `unknown` 继续不可用；不将 BaoStock `tradestatus=1` 推断成无盘中停牌，不放宽 Risk 门禁。
+- 自动化验证：`NOT_RUN`；完成后需部署当前 SHA，重新执行 `600396.SH` 的 Risk Stage，并查询 `metadata.quality_diagnostics` 确认真实 Provider 原因。
+
 ## 当前卡点
 
 | 优先级 | 卡点 | 责任方 | 解锁条件 |
 |---|---|---|---|
+| P1 | DATA-013：Risk 交易状态历史名称/停牌查询失败详情已补入内部快照，待针对性测试、CI 和真实 Run 复验 | Data / 部署 | 自动化通过；部署后从 PIT metadata 读出真实 Provider 失败原因，并据此决定是否修复来源 |
 | P1 | 复权行情 Provider 全部失败时，独立不复权 PIT 采集路径已实现；MariaDB 回归与当前 SHA CI 已通过，待真实 Run 验证（DATA-011） | Data / 部署 | 部署当前版本后真实请求产生 none revision，随后 Quant SMA20 成功读取 |
 | P1 | Provider 权限、限流、网络/WAF 与数据覆盖仍依赖目标环境 | Data / 部署 | 按 Provider×Capability 执行真实请求，保留响应、时间、质量和失败原因 |
 | P1 | Fundamentals 的首次可用时间/披露时间证据不足 | Data / News 来源 | 取得可核验源端时间语义；不能用抓取时间代替 available_at |
