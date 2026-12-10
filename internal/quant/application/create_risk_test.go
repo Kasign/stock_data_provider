@@ -448,3 +448,45 @@ func TestExecuteRejectsStaleIntradayOrderBook(t *testing.T) {
 		t.Fatalf("error = %v, want ErrInvalidRiskSnapshot", err)
 	}
 }
+
+
+// All three fact classes may be unavailable as data inputs. This is a completed,
+// fail-closed assessment, not an execution failure; no fabricated references are emitted.
+func TestCreateRiskServiceAssessesWhenAllFactSnapshotsAreMissing(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	orderBook := validOrderBookFactsSnapshot()
+	service, facts, books, repository := newCreateRiskTestService(t, snapshot, orderBook)
+	pools := &riskLimitPoolReaderFake{snapshot: validLimitPoolFactsSnapshot()}
+	service.limitPools = pools
+
+	request := CreateRiskRequest{
+		SystemAsOf: mustRiskTime(t, snapshot.SystemAsOf),
+		Parameters: riskTestParameters(snapshot),
+	}
+	execution, err := service.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Execute() with missing fact snapshots error = %v", err)
+	}
+	if facts.calls != 0 || books.calls != 0 || pools.calls != 0 {
+		t.Fatalf("missing snapshots unexpectedly triggered reads: trading=%d order_book=%d limit_pool=%d",
+			facts.calls, books.calls, pools.calls)
+	}
+	if execution.Decision.Status != risk.DecisionReject {
+		t.Fatalf("decision status = %q, want reject", execution.Decision.Status)
+	}
+	if execution.Manifest.QualityStatus != "degraded" {
+		t.Fatalf("quality_status = %q, want degraded", execution.Manifest.QualityStatus)
+	}
+	if len(execution.MissingFacts) != 4 {
+		t.Fatalf("missing facts = %v, want all four required facts", execution.MissingFacts)
+	}
+	if len(execution.Manifest.InputSnapshotRefs) != 0 {
+		t.Fatalf("manifest contains fabricated snapshot refs: %v", execution.Manifest.InputSnapshotRefs)
+	}
+	if len(execution.Decision.InputRefs) != 0 {
+		t.Fatalf("decision contains fabricated input refs: %v", execution.Decision.InputRefs)
+	}
+	if repository.Records() != 1 {
+		t.Fatalf("persisted records = %d, want 1", repository.Records())
+	}
+}
