@@ -57,5 +57,8 @@ func (s *Server) securityTradingStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, snapshot)
+	// Provider failure details are retained in Data's internal PIT metadata, not exposed by the public endpoint.
+	response := *snapshot
+	response.QualityDiagnostics = nil
+	writeJSON(w, http.StatusOK, &response)
 }
