@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
@@ -106,6 +108,8 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		QualityStatus:            model.QualityDegraded,
 		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
 	}
+	appendSecurityTradingStatusQualityDiagnostic(result, "historical_security_name", nameErr)
+	appendSecurityTradingStatusQualityDiagnostic(result, "historical_suspension_status", suspensionErr)
 
 	if calendarSource != p.Name() {
 		result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "trading_calendar_fallback_source_"+calendarSource)
@@ -731,4 +735,37 @@ func dedupeSecurityStatusReasons(reasons []string) []string {
 		out = appendUniqueSecurityStatusReason(out, reason)
 	}
 	return out
+}
+
+var (
+	securityStatusDiagnosticURLPattern = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
+	securityStatusDiagnosticSecretPattern = regexp.MustCompile(`(?i)["']?(token|access_token|api[_-]?key|authorization|secret|password)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;}&]+)`)
+)
+
+const maxSecurityStatusDiagnosticRunes = 512
+
+// appendSecurityTradingStatusQualityDiagnostic stores a bounded explanation only.
+// It never changes quality status/reasons and never turns a diagnostic into evidence.
+func appendSecurityTradingStatusQualityDiagnostic(snapshot *model.SecurityTradingStatusSnapshot, fact string, err error) {
+	if snapshot == nil || err == nil {
+		return
+	}
+	detail := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, err.Error())
+	detail = securityStatusDiagnosticURLPattern.ReplaceAllString(detail, "[url]")
+	detail = securityStatusDiagnosticSecretPattern.ReplaceAllString(detail, "$1=[redacted]")
+	detail = strings.Join(strings.Fields(detail), " ")
+	if detail == "" {
+		detail = "provider request failed without a diagnostic message"
+	}
+	if runes := []rune(detail); len(runes) > maxSecurityStatusDiagnosticRunes {
+		detail = string(runes[:maxSecurityStatusDiagnosticRunes-3]) + "..."
+	}
+	snapshot.QualityDiagnostics = append(snapshot.QualityDiagnostics, model.SecurityTradingStatusQualityDiagnostic{
+		Fact: fact, Detail: detail,
+	})
 }
