@@ -2,6 +2,7 @@ package stage
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -201,4 +202,60 @@ func TestRiskStageOutputValidatesStableMissingFactReasons(t *testing.T) {
 	payload, err = json.Marshal(output)
 	if err != nil { t.Fatal(err) }
 	if err := ValidateRiskStageOutputJSON(payload); err == nil { t.Fatal("provider detail was accepted as a stable reason code") }
+}
+
+
+// The published JSON Schemas must agree with the runtime DTO versions and accepted facts.
+func TestRiskJSONSchemasMatchRuntimeContract(t *testing.T) {
+	type schemaProperty struct {
+		Const string `json:"const"`
+		Items struct {
+			Enum []string `json:"enum"`
+		} `json:"items"`
+	}
+	type schemaDocument struct {
+		Properties map[string]schemaProperty `json:"properties"`
+	}
+	tests := []struct {
+		path           string
+		versionField   string
+		wantVersion    string
+		wantBlocking   bool
+	}{
+		{
+			path: "../../../doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
+			versionField: "schema_version", wantVersion: RiskSchemaVersion, wantBlocking: true,
+		},
+		{
+			path: "../../../doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
+			versionField: "schema_version", wantVersion: RiskQualitySchemaVersion, wantBlocking: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			raw, err := os.ReadFile(test.path)
+			if err != nil {
+				t.Fatalf("read schema: %v", err)
+			}
+			var schema schemaDocument
+			if err := json.Unmarshal(raw, &schema); err != nil {
+				t.Fatalf("decode schema: %v", err)
+			}
+			if got := schema.Properties[test.versionField].Const; got != test.wantVersion {
+				t.Fatalf("schema version const = %q, want %q", got, test.wantVersion)
+			}
+			if test.wantBlocking {
+				found := false
+				for _, value := range schema.Properties["blocking_facts"].Items.Enum {
+					if value == "price_limit" {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Fatal("blocking_facts schema does not allow price_limit")
+				}
+			}
+		})
+	}
 }
