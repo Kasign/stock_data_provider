@@ -21,7 +21,7 @@ type securityTradingStatusRevisionMetadata struct {
 func marshalSecurityTradingStatusRevisionMetadata(snapshot model.SecurityTradingStatusSnapshot) ([]byte, error) {
 	return json.Marshal(securityTradingStatusRevisionMetadata{
 		SecurityTradingStatusSnapshot: snapshot,
-		QualityDiagnostics: append([]model.SecurityTradingStatusQualityDiagnostic(nil), snapshot.QualityDiagnostics...),
+		QualityDiagnostics:            append([]model.SecurityTradingStatusQualityDiagnostic(nil), snapshot.QualityDiagnostics...),
 	})
 }
 
