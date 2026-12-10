@@ -4027,3 +4027,85 @@ func TestDailyBarsAsOfWithCoverageEvidenceFromSourcesRejectsInactiveProvider(t *
 		t.Fatalf("inactive Data Provider must be rejected, got %v", err)
 	}
 }
+
+
+type countedDailyBarsProvider struct {
+	name  string
+	bars  []model.DailyBar
+	calls int
+}
+
+func (p *countedDailyBarsProvider) Name() string { return p.name }
+
+func (p *countedDailyBarsProvider) FetchDailyBars(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, error) {
+	p.calls++
+	return append([]model.DailyBar(nil), p.bars...), nil
+}
+
+func dailyBarsForCoverageFallbackTest(sourceVersion string, tradeDates []string) []model.DailyBar {
+	bars := make([]model.DailyBar, 0, len(tradeDates))
+	for _, tradeDate := range tradeDates {
+		bar := dailyBarForVersionContractTest(sourceVersion, tradeDate)
+		bar.AdjustmentBasis = model.AdjustmentNone
+		bar.QualityStatus = model.QualityValid
+		bars = append(bars, bar)
+	}
+	return bars
+}
+
+func newDailyBarsCoverageFallbackService(primary, fallback *countedDailyBarsProvider, tradeDates []string) *DataService {
+	calendarDays := make([]model.TradingCalendarDay, 0, len(tradeDates))
+	for _, tradeDate := range tradeDates {
+		calendarDays = append(calendarDays, model.TradingCalendarDay{Date: tradeDate, IsTradingDay: true})
+	}
+	calendar := &testTradingCalendarProvider{snapshot: &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: tradeDates[0], EndDate: tradeDates[len(tradeDates)-1],
+		TotalDays: len(tradeDates), TradingDays: len(tradeDates), Items: calendarDays,
+		Source: "calendar-test", SourceVersion: "fixture-v1", CalendarRef: "calendar:coverage-fallback-test",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
+	}}
+	svc := NewWithCapabilities([]provider.NamedProvider{primary, fallback}, nil,
+		[]provider.DailyBarProvider{primary, fallback}, nil, nil, time.Second, time.Minute, 1, 20,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Minute}, nil)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendar})
+	return svc
+}
+
+func TestDailyBarsContinuesAfterCoverageThresholdUntilCompleteProvider(t *testing.T) {
+	tradeDates := []string{"2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14"}
+	primary := &countedDailyBarsProvider{name: "eastmoney", bars: dailyBarsForCoverageFallbackTest("eastmoney-daily-bars-v1", tradeDates[:7])}
+	fallback := &countedDailyBarsProvider{name: "tencent", bars: dailyBarsForCoverageFallbackTest("tencent-daily-bars-v1", tradeDates)}
+	svc := newDailyBarsCoverageFallbackService(primary, fallback, tradeDates)
+
+	got, hit, warnings, err := svc.DailyBars(context.Background(), "600519.SH", tradeDates[0], tradeDates[len(tradeDates)-1], 10, model.AdjustmentNone)
+	if err != nil || hit {
+		t.Fatalf("DailyBars returned hit=%v err=%v", hit, err)
+	}
+	if primary.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("both providers must be tried after a 7/10 covered-but-incomplete response: primary=%d fallback=%d", primary.calls, fallback.calls)
+	}
+	if len(got) != 10 || got[0].Source != "tencent" || got[len(got)-1].Source != "tencent" {
+		t.Fatalf("complete fallback series must be returned without mixing providers: %+v", got)
+	}
+	if !containsTestWarning(warnings, "daily_bar_provider_fallback_used") {
+		t.Fatalf("fallback usage must be visible in response warnings: %v", warnings)
+	}
+}
+
+func TestDailyBarsReturnsBestCoveredPartialWhenNoProviderCompletesWindow(t *testing.T) {
+	tradeDates := []string{"2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14"}
+	primary := &countedDailyBarsProvider{name: "eastmoney", bars: dailyBarsForCoverageFallbackTest("eastmoney-daily-bars-v1", tradeDates[:7])}
+	fallback := &countedDailyBarsProvider{name: "tencent", bars: dailyBarsForCoverageFallbackTest("tencent-daily-bars-v1", tradeDates[:8])}
+	svc := newDailyBarsCoverageFallbackService(primary, fallback, tradeDates)
+
+	got, hit, warnings, err := svc.DailyBars(context.Background(), "600519.SH", tradeDates[0], tradeDates[len(tradeDates)-1], 10, model.AdjustmentNone)
+	if err != nil || hit {
+		t.Fatalf("DailyBars returned hit=%v err=%v", hit, err)
+	}
+	if primary.calls != 1 || fallback.calls != 1 || len(got) != 8 || got[0].Source != "tencent" {
+		t.Fatalf("best single-provider partial candidate should be returned: primary=%d fallback=%d bars=%+v", primary.calls, fallback.calls, got)
+	}
+	if !containsTestWarning(warnings, "daily_bar_provider_incomplete_window_retained_while_searching_for_complete_provider") {
+		t.Fatalf("incomplete-window selection must be diagnosed: %v", warnings)
+	}
+}

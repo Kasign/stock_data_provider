@@ -3383,6 +3383,35 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 			errs = append(errs, warning)
 			continue
 		}
+		// Data 的 65% 是最低可用门槛，不代表已满足调用方请求的完整窗口。
+		// 对覆盖达标但仍缺少交易日样本的来源继续尝试后续 Provider，避免
+		// 首个来源的短序列提前返回，导致 Quant 的完整窗口策略无法通过。
+		requiredBars := candidateCoverageEvidence.ExpectedTradingDays
+		if requiredBars <= 0 && start != "" {
+			startDate, startErr := time.Parse("2006-01-02", start)
+			endDate, endErr := time.Parse("2006-01-02", end)
+			if startErr == nil && endErr == nil && !startDate.After(endDate) {
+				requiredBars = estimatedWeekdays(startDate, endDate)
+			}
+		}
+		if requiredBars <= 0 {
+			requiredBars = limit
+		}
+		if limit > 0 && requiredBars > limit {
+			requiredBars = limit
+		}
+		if len(bars) < requiredBars {
+			s.breaker.QualityDegraded(breakerKey)
+			warning := fmt.Sprintf("%s returned incomplete daily-bar window: requested %d bars, expected %d, validated %d; trying fallback providers", p.Name(), limit, requiredBars, len(bars))
+			warnings = append(warnings, "daily_bar_provider_incomplete_window_retained_while_searching_for_complete_provider", warning)
+			if preferPartialBars(bars, bestDegraded) {
+				bestDegraded = append([]model.DailyBar(nil), bars...)
+				bestDegradedWarnings = append([]string(nil), warnings...)
+				bestDegradedCoverageEvidence = candidateCoverageEvidence
+			}
+			errs = append(errs, warning)
+			continue
+		}
 		if dailyBarsContainDegradedQuality(bars) {
 			s.breaker.QualityDegraded(breakerKey)
 			warnings = append(warnings, "daily_bar_degraded_candidate_retained_while_searching_for_valid_provider")

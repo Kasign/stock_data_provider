@@ -1,7 +1,7 @@
 # Data 模块卡点
 
-- 最后核验：2026-12-09
-- 代码基线：`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`
+- 最后核验：2026-12-10
+- 代码基线：`05563942a3b817ff01d6be5f1c0da0189001bbd8`
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -22,6 +22,13 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=normal` 事实。
 - 在没有可核验的历史盘中停牌来源前，Data 不把 BaoStock `tradestatus=1` 当作“无停牌”兜底事实；缺失仍明确返回 unavailable/unknown。Risk 继续 fail-closed。
 - BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
+
+## 2026-12-10 日线 Provider 覆盖补齐（DATA-012，待 CI）
+
+- 代码证据：`dailyBarsWithCoverageEvidence` 原先把 `coverageOK`（Data 65% 最低覆盖）且 bar quality valid 当作可立即返回条件，没有再判断是否满足请求窗口。
+- 修改方向：完整窗口目标按 `min(ExpectedTradingDays, RequestedLimit)` 计算；覆盖底线通过但窗口未完整时继续尝试后续 Provider，保留最佳候选；完整有效 Provider 结果优先返回。禁止跨 Provider 拼接。
+- 回归测试：首 Provider 7/10、后续 Provider 10/10 时应返回后者；所有来源不完整时应返回较完整的单一 Provider 候选。
+- Data 65% 最低覆盖、Quant 100% 策略和 Risk fail-closed 均保持不变。新提交 CI 尚未运行/完成，真实 Run 仍待验证。
 
 ## 当前卡点
 
