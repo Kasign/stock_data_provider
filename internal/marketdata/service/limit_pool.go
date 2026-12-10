@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
@@ -31,10 +32,7 @@ func (s *DataService) FetchFullLimitPool(
 	ctx context.Context, poolType, tradeDate string,
 ) (*model.LimitPoolSnapshot, error) {
 	if s == nil || len(s.limitPoolProviders) == 0 {
-		return nil, &app.LimitPoolFactsInputError{
-			Reason: app.LimitPoolFactsInputSourceUnavailable,
-			Detail: "no enabled limit-pool provider",
-		}
+		return nil, &app.LimitPoolFactsInputError{Reason: app.LimitPoolFactsInputSourceUnavailable, Detail: "no enabled limit-pool provider"}
 	}
 	poolType = strings.ToLower(strings.TrimSpace(poolType))
 	if poolType != "up" && poolType != "down" {
@@ -56,9 +54,7 @@ func (s *DataService) FetchFullLimitPool(
 		}
 		snapshot, fetchErr := full.FetchFullLimitPool(ctx, poolType, tradeDate)
 		if fetchErr != nil {
-			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
-				return nil, fetchErr
-			}
+			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) { return nil, fetchErr }
 			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
 			continue
 		}
