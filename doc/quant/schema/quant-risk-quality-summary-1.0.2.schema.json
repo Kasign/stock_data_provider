@@ -67,7 +67,8 @@
           "risk_warning_status",
           "suspension_status",
           "delisting_status",
-          "is_trading_day"
+          "is_trading_day",
+          "price_limit"
         ]
       }
     },
