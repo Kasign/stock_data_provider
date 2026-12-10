@@ -132,7 +132,7 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
 		SchemaVersion: RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
-		QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+		QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
 	payload, err := json.Marshal(valid)
@@ -144,6 +144,7 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 	}
 	for name, mutate := range map[string]func(*RiskQualitySummary){
 		"quality status":   func(summary *RiskQualitySummary) { summary.QualityStatus = "unknown" },
+		"missing facts with valid quality": func(summary *RiskQualitySummary) { summary.QualityStatus = "valid" },
 		"rule set version": func(summary *RiskQualitySummary) { summary.RuleSetVersion = "other/1.0.0" },
 		"result status":    func(summary *RiskQualitySummary) { summary.ResultStatus = "completed" },
 		"pass with missing facts": func(summary *RiskQualitySummary) {
