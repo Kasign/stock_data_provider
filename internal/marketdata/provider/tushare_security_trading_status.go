@@ -738,7 +738,7 @@ func dedupeSecurityStatusReasons(reasons []string) []string {
 }
 
 var (
-	securityStatusDiagnosticURLPattern = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
+	securityStatusDiagnosticURLPattern    = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
 	securityStatusDiagnosticSecretPattern = regexp.MustCompile(`(?i)["']?(token|access_token|api[_-]?key|authorization|secret|password)["']?\s*[:=]\s*("[^"]*"|'[^']*'|(bearer\s+)?[^\s,;}&]+)`)
 )
 
