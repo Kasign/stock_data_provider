@@ -65,31 +65,59 @@ func (adapter *RiskAdapter) Execute(
 	if err := ctx.Err(); err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
-	snapshotRef, authorizationRef, err := adapter.facts.CreateTradingFactsSnapshot(
+	var snapshotRef, authorizationRef string
+	var orderBookRef, orderBookAuthorizationRef string
+	var limitPoolRef, limitPoolAuthorizationRef string
+	var creationFailures []error
+
+	recordCreation := func(label string, err error, mapInput func(error) error) {
+		if err == nil { return }
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			creationFailures = append(creationFailures, ctxErr)
+			return
+		}
+		mapped := mapInput(err)
+		var notApplicable *application.InputNotApplicableError
+		if errors.As(mapped, &notApplicable) {
+			return
+		}
+		creationFailures = append(creationFailures, fmt.Errorf("%s: %w", label, mapped))
+	}
+	validPair := func(snapshot, authorization string) bool {
+		return strings.TrimSpace(snapshot) == snapshot && strings.TrimSpace(authorization) == authorization &&
+			((snapshot == "" && authorization == "") || (snapshot != "" && authorization != ""))
+	}
+
+	if err := ctx.Err(); err != nil { return RiskOutput{}, RiskQualitySummary{}, err }
+	var err error
+	snapshotRef, authorizationRef, err = adapter.facts.CreateTradingFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
-	if err != nil {
-		// 缺 PIT 交易状态是输入缺口，投影为精确原因；存储故障保持原错误，
-		// 由 Stage 层记 execution_failed 并在日志里保留底层 error。
-		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf(
-			"create authorized trading-status facts Snapshot: %w", tradingFactsInputNotApplicable(err))
+	recordCreation("create authorized trading-status facts Snapshot", err, tradingFactsInputNotApplicable)
+	if err == nil && !validPair(snapshotRef, authorizationRef) {
+		creationFailures = append(creationFailures, errors.New("trading-status snapshot returned an invalid reference pair"))
 	}
-	orderBookRef, orderBookAuthorizationRef, err := adapter.orderBooks.CreateOrderBookFactsSnapshot(
+
+	if ctxErr := ctx.Err(); ctxErr != nil { return RiskOutput{}, RiskQualitySummary{}, ctxErr }
+	orderBookRef, orderBookAuthorizationRef, err = adapter.orderBooks.CreateOrderBookFactsSnapshot(
 		ctx, request.Symbol, request.SystemAsOf, RiskPurposeCode,
 	)
-	if err != nil {
-		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("create authorized order-book facts Snapshot: %w", err)
+	recordCreation("create authorized order-book facts Snapshot", err, orderBookFactsInputNotApplicable)
+	if err == nil && !validPair(orderBookRef, orderBookAuthorizationRef) {
+		creationFailures = append(creationFailures, errors.New("order-book snapshot returned an invalid reference pair"))
 	}
-	limitPoolRef, limitPoolAuthorizationRef, err := adapter.limitPools.CreateLimitPoolFactsSnapshot(
+
+	if ctxErr := ctx.Err(); ctxErr != nil { return RiskOutput{}, RiskQualitySummary{}, ctxErr }
+	limitPoolRef, limitPoolAuthorizationRef, err = adapter.limitPools.CreateLimitPoolFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
-	if err != nil {
-		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("create authorized limit-pool facts Snapshot: %w", err)
+	recordCreation("create authorized limit-pool facts Snapshot", err, limitPoolFactsInputNotApplicable)
+	if err == nil && !validPair(limitPoolRef, limitPoolAuthorizationRef) {
+		creationFailures = append(creationFailures, errors.New("limit-pool snapshot returned an invalid reference pair"))
 	}
-	if strings.TrimSpace(snapshotRef) == "" || strings.TrimSpace(authorizationRef) == "" ||
-		strings.TrimSpace(orderBookRef) == "" || strings.TrimSpace(orderBookAuthorizationRef) == "" ||
-		strings.TrimSpace(limitPoolRef) == "" || strings.TrimSpace(limitPoolAuthorizationRef) == "" {
-		return RiskOutput{}, RiskQualitySummary{}, ErrInvalidRiskStageRequest
+	if err := ctx.Err(); err != nil { return RiskOutput{}, RiskQualitySummary{}, err }
+	if len(creationFailures) > 0 {
+		return RiskOutput{}, RiskQualitySummary{}, errors.Join(creationFailures...)
 	}
 	parameters, err := json.Marshal(struct {
 		Symbol    string `json:"symbol"`
