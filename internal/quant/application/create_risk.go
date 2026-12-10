@@ -175,6 +175,9 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 	}
 
 	qualityStatus := riskInputQualityStatus(snapshot, orderBook, limitPool)
+	if len(assessment.Facts.MissingFacts) > 0 {
+		qualityStatus = "degraded"
+	}
 	inputSnapshotRefs := make([]string, 0, 3)
 	if snapshot.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, snapshot.SnapshotRef) }
 	if orderBook.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, orderBook.SnapshotRef) }
