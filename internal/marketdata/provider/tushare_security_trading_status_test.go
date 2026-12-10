@@ -637,7 +637,7 @@ func TestTushareListingDateFallbackRejectsWrongSymbolAndInvalidDate(t *testing.T
 
 func TestSecurityTradingStatusQualityDiagnosticsPreserveFailuresWithoutChangingQuality(t *testing.T) {
 	snapshot := &model.SecurityTradingStatusSnapshot{
-		QualityStatus: model.QualityUnknown,
+		QualityStatus:  model.QualityUnknown,
 		QualityReasons: []string{"historical_security_name_unavailable", "historical_suspension_status_unavailable"},
 	}
 	appendSecurityTradingStatusQualityDiagnostic(snapshot, "historical_security_name",
