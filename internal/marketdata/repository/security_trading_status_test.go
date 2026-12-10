@@ -2,6 +2,7 @@ package repository
 
 import (
 	"testing"
+	"encoding/json"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
@@ -40,5 +41,26 @@ func TestSecurityTradingStatusRevisionHashIgnoresObservationTimestamps(t *testin
 	}
 	if first == third {
 		t.Fatal("changed suspension evidence must create a new content revision")
+	}
+	snapshot.QualityDiagnostics = []model.SecurityTradingStatusQualityDiagnostic{{
+		Fact: "historical_security_name", Detail: "tushare permission denied; baostock timeout",
+	}}
+	fourth, err := securityTradingStatusRevisionHash(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third == fourth {
+		t.Fatal("changed provider failure diagnostics must create a new content revision")
+	}
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded model.SecurityTradingStatusSnapshot
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.QualityDiagnostics) != 1 || decoded.QualityDiagnostics[0].Detail != snapshot.QualityDiagnostics[0].Detail {
+		t.Fatalf("quality diagnostics were not retained by metadata JSON: %+v", decoded.QualityDiagnostics)
 	}
 }
