@@ -49,8 +49,9 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			SchemaVersion: quantstage.RiskSchemaVersion,
 			ResultID:      quantRiskTestResultID,
 			ResultStatus:  "rejected",
-			MissingFacts:  []string{"price_limit"},
-			BlockingFacts: []string{},
+			MissingFacts:       []string{"price_limit"},
+			MissingFactReasons: []string{},
+			BlockingFacts:      []string{},
 			Decision: risk.Decision{
 				DecisionID:     "risk_decision_1",
 				Status:         risk.DecisionReject,
