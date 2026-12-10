@@ -49,9 +49,9 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			SchemaVersion:      quantstage.RiskSchemaVersion,
 			ResultID:           quantRiskTestResultID,
 			ResultStatus:       "rejected",
-			MissingFacts:       []string{"price_limit"},
+			MissingFacts:       []string{},
 			MissingFactReasons: []string{},
-			BlockingFacts:      []string{},
+			BlockingFacts:      []string{"risk_warning_status"},
 			Decision: risk.Decision{
 				DecisionID:     "risk_decision_1",
 				Status:         risk.DecisionReject,
@@ -60,7 +60,7 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 				SystemAsOf:     "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
 					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
-					SafeMessage:  "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
+					SafeMessage:  "已核验的风险警示事实触发不可交易门禁",
 					EvidenceRefs: append([]string{}, quantRiskTestRefs...),
 				}},
 				InputRefs: append([]string{}, quantRiskTestRefs...),
@@ -68,8 +68,8 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 		},
 		quality: quantstage.RiskQualitySummary{
 			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
-			QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
-			MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			MissingFacts: []string{}, MissingFactReasons: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}
 }
@@ -114,7 +114,7 @@ func TestQuantRiskStageExecutorProducesTraceableRejection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload.Status != risk.DecisionReject || payload.DecisionID != "risk_decision_1" ||
-		len(payload.MissingFacts) != 1 || payload.MissingFacts[0] != "price_limit" ||
+		len(payload.MissingFacts) != 0 || len(payload.BlockingFacts) != 1 || payload.BlockingFacts[0] != "risk_warning_status" ||
 		payload.ResultStatus != "rejected" {
 		t.Fatalf("Risk Stage payload lost its decision: %+v", payload)
 	}
