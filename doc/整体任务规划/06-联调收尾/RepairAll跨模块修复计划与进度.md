@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-10
-- 当前代码基线：`7bc713e6f9356837d615ec9ffb4b29a2bfb5275a`。DATA-013 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 四组工作流均 completed/success；Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/PIT 集成、WebUI 单测和 Docker 构建均通过。真实部署环境 Run 尚未复验。
+- 当前代码基线：`5c1b7ff9e337fc10dad8fac122f22c356aa32146`。DATA-013 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 四组工作流均 completed/success；Market Data gofmt/Test/Race/Vet、根模块 Test/Race/Vet、MariaDB/PIT 集成、WebUI 单测和 Docker 构建均通过。真实部署环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 

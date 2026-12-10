@@ -176,7 +176,7 @@ func TestTushareFetchSecurityTradingStatusUsesEffectiveNameAndSuspensionRecords(
 	}
 	if got.DelistingStatus != model.DelistingStatusUnknown || got.QualityStatus != model.QualityDegraded {
 		t.Fatalf("unknown delisting status alone must not make otherwise usable trading facts unknown: %+v", got)
-}
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if calls["stock_basic"] != 1 || calls["namechange"] != 1 || calls["suspend_d"] != 1 || calls["trade_cal"] != 2 || calls["stock_st"] != 1 {
@@ -684,16 +684,17 @@ func TestSecurityTradingStatusQualityDiagnosticRedactsAndBoundsDetail(t *testing
 	}
 }
 
-
 type fakeHistoricalSuspensionProvider struct {
-	name string
-	status model.SuspensionStatus
+	name    string
+	status  model.SuspensionStatus
 	version string
-	err error
+	err     error
 }
 
 func (p fakeHistoricalSuspensionProvider) Name() string { return p.name }
-func (p fakeHistoricalSuspensionProvider) HistoricalSuspensionSourceVersion() string { return p.version }
+func (p fakeHistoricalSuspensionProvider) HistoricalSuspensionSourceVersion() string {
+	return p.version
+}
 func (p fakeHistoricalSuspensionProvider) FetchHistoricalSuspension(_ context.Context, symbol, tradeDate string) (model.SuspensionStatus, error) {
 	if symbol != "600519.SH" || tradeDate != "2026-10-22" {
 		return model.SuspensionStatusUnknown, fmt.Errorf("unexpected suspension request: %s/%s", symbol, tradeDate)

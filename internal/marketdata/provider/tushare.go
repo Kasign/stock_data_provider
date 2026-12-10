@@ -33,7 +33,7 @@ type Tushare struct {
 	tradingCalendarFallbacks []TradingCalendarProvider
 	riskWarningFallbacks     []HistoricalRiskWarningProvider
 	securityNameFallbacks    []HistoricalSecurityNameProvider
-	suspensionFallbacks     []HistoricalSuspensionProvider
+	suspensionFallbacks      []HistoricalSuspensionProvider
 }
 
 // SetStockBasicFallbackProviders 按 Data 的 Provider 优先级注入上市日期后备来源。

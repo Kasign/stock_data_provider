@@ -681,38 +681,81 @@ func (p *Tushare) fetchSuspensionOnDate(ctx context.Context, symbol, compactDate
 		"ts_code": symbol, "trade_date": compactDate,
 	}, "ts_code,trade_date,suspend_timing,suspend_type")
 	if primaryErr == nil {
-		rows := make([]struct { status, timing string }, 0, len(table.rows))
+		for _, field := range []string{"ts_code", "trade_date", "suspend_timing", "suspend_type"} {
+			if _, ok := table.positions[field]; !ok {
+				primaryErr = fmt.Errorf("Tushare suspend_d response is missing required field %q", field)
+				break
+			}
+		}
+	}
+	if primaryErr == nil {
+		rows := make([]struct {
+			status string
+			timing string
+		}, 0, len(table.rows))
 		for index, row := range table.rows {
 			code, err := table.stringValue(row, "ts_code")
-			if err != nil { primaryErr = err; break }
+			if err != nil {
+				primaryErr = err
+				break
+			}
 			canonical, err := normalize.NormalizeSymbol(code)
-			if err != nil || canonical != symbol { primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code); break }
+			if err != nil || canonical != symbol {
+				primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code)
+				break
+			}
 			dateRaw, err := table.stringValue(row, "trade_date")
-			if err != nil { primaryErr = err; break }
+			if err != nil {
+				primaryErr = err
+				break
+			}
 			date, err := tushareCompactDate(dateRaw)
-			if err != nil || date != compactDate { primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw); break }
+			if err != nil || date != compactDate {
+				primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw)
+				break
+			}
 			status, err := table.stringValue(row, "suspend_type")
-			if err != nil { primaryErr = err; break }
+			if err != nil {
+				primaryErr = err
+				break
+			}
 			timing, err := table.stringValue(row, "suspend_timing")
-			if err != nil { primaryErr = err; break }
-			rows = append(rows, struct { status, timing string }{status: status, timing: timing})
+			if err != nil {
+				primaryErr = err
+				break
+			}
+			rows = append(rows, struct {
+				status string
+				timing string
+			}{status: status, timing: timing})
 		}
 		if primaryErr == nil {
 			status, timing, suspendType, stateErr := suspensionStatusFromTushareRows(true, rows)
-			if stateErr == nil { return status, timing, suspendType, nil, p.Name(), "tushare-suspend-d-v1", nil }
+			if stateErr == nil {
+				return status, timing, suspendType, nil, p.Name(), "tushare-suspend-d-v1", nil
+			}
 			primaryErr = stateErr
 		}
 	}
 	failures := []string{p.Name() + ": " + primaryErr.Error()}
 	for _, fallback := range p.suspensionFallbacks {
-		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() { continue }
+		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() {
+			continue
+		}
 		candidate, fallbackErr := fallback.FetchHistoricalSuspension(ctx, symbol, compactDate[:4]+"-"+compactDate[4:6]+"-"+compactDate[6:])
-		if fallbackErr != nil { failures = append(failures, fallback.Name()+": "+fallbackErr.Error()); continue }
+		if fallbackErr != nil {
+			failures = append(failures, fallback.Name()+": "+fallbackErr.Error())
+			continue
+		}
 		if candidate != model.SuspensionStatusSuspended {
-			failures = append(failures, fallback.Name()+": returned non-conclusive suspension status "+string(candidate)); continue
+			failures = append(failures, fallback.Name()+": returned non-conclusive suspension status "+string(candidate))
+			continue
 		}
 		version := strings.TrimSpace(fallback.HistoricalSuspensionSourceVersion())
-		if version == "" { failures = append(failures, fallback.Name()+": source version is missing"); continue }
+		if version == "" {
+			failures = append(failures, fallback.Name()+": source version is missing")
+			continue
+		}
 		return candidate, "", "S", []string{"suspension_fallback_source_" + fallback.Name()}, fallback.Name(), version, nil
 	}
 	return model.SuspensionStatusUnknown, "", "", []string{"suspension_state_not_proven_by_provider_response"},
