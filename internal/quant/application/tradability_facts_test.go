@@ -196,3 +196,60 @@ func TestEvaluateTradabilityDecisionRejectsNonUTCAndInvertedTimes(t *testing.T) 
 		t.Fatal("evaluated_at before system_as_of was accepted")
 	}
 }
+
+
+// Every single- and double-class absence must map only to the corresponding gate facts.
+func TestAssessTradabilityFactsMapsEveryMissingSnapshotCombination(t *testing.T) {
+	tests := []struct {
+		name          string
+		missingTrading bool
+		missingBook    bool
+		missingPool    bool
+		want           []risk.TradabilityFact
+		wantRefs       int
+	}{
+		{name: "none", want: []risk.TradabilityFact{}, wantRefs: 6},
+		{name: "trading", missingTrading: true, want: []risk.TradabilityFact{risk.TradabilityFactRiskWarning, risk.TradabilityFactSuspension}, wantRefs: 4},
+		{name: "order book", missingBook: true, want: []risk.TradabilityFact{risk.TradabilityFactTradableVolume}, wantRefs: 4},
+		{name: "limit pool", missingPool: true, want: []risk.TradabilityFact{risk.TradabilityFactPriceLimit}, wantRefs: 4},
+		{name: "trading and order book", missingTrading: true, missingBook: true, want: []risk.TradabilityFact{risk.TradabilityFactRiskWarning, risk.TradabilityFactSuspension, risk.TradabilityFactTradableVolume}, wantRefs: 2},
+		{name: "trading and limit pool", missingTrading: true, missingPool: true, want: []risk.TradabilityFact{risk.TradabilityFactRiskWarning, risk.TradabilityFactSuspension, risk.TradabilityFactPriceLimit}, wantRefs: 2},
+		{name: "order book and limit pool", missingBook: true, missingPool: true, want: []risk.TradabilityFact{risk.TradabilityFactTradableVolume, risk.TradabilityFactPriceLimit}, wantRefs: 2},
+		{name: "all", missingTrading: true, missingBook: true, missingPool: true, want: []risk.TradabilityFact{risk.TradabilityFactRiskWarning, risk.TradabilityFactSuspension, risk.TradabilityFactTradableVolume, risk.TradabilityFactPriceLimit}, wantRefs: 0},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			evidence := validTradabilityEvidence()
+			evidence.LimitPoolFacts = limitPoolWithStatus(evidence.LimitPoolFacts, LimitPoolStatusNone, true)
+			if test.missingTrading {
+				evidence.TradingFacts = TradingFactsSnapshot{}
+			}
+			if test.missingBook {
+				evidence.OrderBookFacts = OrderBookFactsSnapshot{}
+			}
+			if test.missingPool {
+				evidence.LimitPoolFacts = LimitPoolFactsSnapshot{}
+			}
+
+			assessment, err := AssessTradabilityFacts(evidence)
+			if err != nil {
+				t.Fatalf("AssessTradabilityFacts() error = %v", err)
+			}
+			if len(assessment.Facts.MissingFacts) != len(test.want) {
+				t.Fatalf("MissingFacts = %v, want %v", assessment.Facts.MissingFacts, test.want)
+			}
+			for index, want := range test.want {
+				if assessment.Facts.MissingFacts[index] != want {
+					t.Fatalf("MissingFacts[%d] = %q, want %q", index, assessment.Facts.MissingFacts[index], want)
+				}
+			}
+			if len(assessment.Facts.EvidenceRefs) != test.wantRefs {
+				t.Fatalf("EvidenceRefs count = %d, want %d: %v", len(assessment.Facts.EvidenceRefs), test.wantRefs, assessment.Facts.EvidenceRefs)
+			}
+			if assessment.Facts.Verified != (len(test.want) == 0) {
+				t.Fatalf("Verified = %v, want %v", assessment.Facts.Verified, len(test.want) == 0)
+			}
+		})
+	}
+}
