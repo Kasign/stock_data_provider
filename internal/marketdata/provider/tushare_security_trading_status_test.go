@@ -632,3 +632,49 @@ func TestTushareListingDateFallbackRejectsWrongSymbolAndInvalidDate(t *testing.T
 		}
 	}
 }
+
+func TestSecurityTradingStatusQualityDiagnosticsPreserveFailuresWithoutChangingQuality(t *testing.T) {
+	snapshot := &model.SecurityTradingStatusSnapshot{
+		QualityStatus: model.QualityUnknown,
+		QualityReasons: []string{"historical_security_name_unavailable", "historical_suspension_status_unavailable"},
+	}
+	appendSecurityTradingStatusQualityDiagnostic(snapshot, "historical_security_name",
+		fmt.Errorf("all historical security-name providers failed: tushare: permission denied; baostock: %w", context.DeadlineExceeded))
+	appendSecurityTradingStatusQualityDiagnostic(snapshot, "historical_suspension_status",
+		fmt.Errorf("Tushare suspend_d provider error code=40203: no permission"))
+
+	if len(snapshot.QualityDiagnostics) != 2 {
+		t.Fatalf("diagnostics count=%d, want 2: %+v", len(snapshot.QualityDiagnostics), snapshot.QualityDiagnostics)
+	}
+	if snapshot.QualityDiagnostics[0].Fact != "historical_security_name" ||
+		!strings.Contains(snapshot.QualityDiagnostics[0].Detail, "tushare: permission denied") ||
+		!strings.Contains(snapshot.QualityDiagnostics[0].Detail, "baostock: context deadline exceeded") {
+		t.Fatalf("historical-name provider failures were not retained: %+v", snapshot.QualityDiagnostics[0])
+	}
+	if snapshot.QualityDiagnostics[1].Fact != "historical_suspension_status" ||
+		!strings.Contains(snapshot.QualityDiagnostics[1].Detail, "40203") {
+		t.Fatalf("suspension failure was not retained: %+v", snapshot.QualityDiagnostics[1])
+	}
+	if snapshot.QualityStatus != model.QualityUnknown ||
+		!containsSecurityStatusReason(snapshot.QualityReasons, "historical_security_name_unavailable") ||
+		!containsSecurityStatusReason(snapshot.QualityReasons, "historical_suspension_status_unavailable") {
+		t.Fatalf("diagnostics must not change quality decision or stable reasons: %+v", snapshot)
+	}
+}
+
+func TestSecurityTradingStatusQualityDiagnosticRedactsAndBoundsDetail(t *testing.T) {
+	snapshot := &model.SecurityTradingStatusSnapshot{}
+	message := `request https://provider.example/api?token=abc "token":"secret-value" ` + strings.Repeat("x", 700)
+	appendSecurityTradingStatusQualityDiagnostic(snapshot, "historical_security_name", errors.New(message))
+	if len(snapshot.QualityDiagnostics) != 1 {
+		t.Fatalf("expected one diagnostic, got %+v", snapshot.QualityDiagnostics)
+	}
+	detail := snapshot.QualityDiagnostics[0].Detail
+	if strings.Contains(detail, "provider.example") || strings.Contains(detail, "abc") ||
+		strings.Contains(detail, "secret-value") {
+		t.Fatalf("diagnostic contains a URL or credential: %q", detail)
+	}
+	if got := len([]rune(detail)); got > maxSecurityStatusDiagnosticRunes {
+		t.Fatalf("diagnostic length=%d, maximum=%d", got, maxSecurityStatusDiagnosticRunes)
+	}
+}
