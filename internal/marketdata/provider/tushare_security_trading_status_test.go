@@ -666,14 +666,14 @@ func TestSecurityTradingStatusQualityDiagnosticsPreserveFailuresWithoutChangingQ
 
 func TestSecurityTradingStatusQualityDiagnosticRedactsAndBoundsDetail(t *testing.T) {
 	snapshot := &model.SecurityTradingStatusSnapshot{}
-	message := `request https://provider.example/api?token=abc "token":"secret-value" ` + strings.Repeat("x", 700)
+	message := `request https://provider.example/api?token=abc "token":"secret-value" Authorization: Bearer private-token ` + strings.Repeat("x", 700)
 	appendSecurityTradingStatusQualityDiagnostic(snapshot, "historical_security_name", errors.New(message))
 	if len(snapshot.QualityDiagnostics) != 1 {
 		t.Fatalf("expected one diagnostic, got %+v", snapshot.QualityDiagnostics)
 	}
 	detail := snapshot.QualityDiagnostics[0].Detail
 	if strings.Contains(detail, "provider.example") || strings.Contains(detail, "abc") ||
-		strings.Contains(detail, "secret-value") {
+		strings.Contains(detail, "secret-value") || strings.Contains(detail, "private-token") {
 		t.Fatalf("diagnostic contains a URL or credential: %q", detail)
 	}
 	if got := len([]rune(detail)); got > maxSecurityStatusDiagnosticRunes {
