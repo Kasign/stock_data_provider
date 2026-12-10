@@ -13,11 +13,34 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+type securityTradingStatusRevisionMetadata struct {
+	model.SecurityTradingStatusSnapshot
+	QualityDiagnostics []model.SecurityTradingStatusQualityDiagnostic `json:"quality_diagnostics,omitempty"`
+}
+
+func marshalSecurityTradingStatusRevisionMetadata(snapshot model.SecurityTradingStatusSnapshot) ([]byte, error) {
+	return json.Marshal(securityTradingStatusRevisionMetadata{
+		SecurityTradingStatusSnapshot: snapshot,
+		QualityDiagnostics: append([]model.SecurityTradingStatusQualityDiagnostic(nil), snapshot.QualityDiagnostics...),
+	})
+}
+
+func unmarshalSecurityTradingStatusRevisionMetadata(payload []byte) (model.SecurityTradingStatusSnapshot, error) {
+	var metadata securityTradingStatusRevisionMetadata
+	if err := json.Unmarshal(payload, &metadata); err != nil {
+		return model.SecurityTradingStatusSnapshot{}, err
+	}
+	metadata.SecurityTradingStatusSnapshot.QualityDiagnostics = append(
+		[]model.SecurityTradingStatusQualityDiagnostic(nil), metadata.QualityDiagnostics...,
+	)
+	return metadata.SecurityTradingStatusSnapshot, nil
+}
+
 func securityTradingStatusRevisionHash(snapshot model.SecurityTradingStatusSnapshot) (string, error) {
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
-	payload, err := json.Marshal(fingerprint)
+	payload, err := marshalSecurityTradingStatusRevisionMetadata(fingerprint)
 	if err != nil {
 		return "", err
 	}
@@ -43,7 +66,7 @@ func (s *Store) SaveSecurityTradingStatus(ctx context.Context, snapshot *model.S
 	}
 	stored := *snapshot
 	stored.SystemObservedAt = nil
-	metadata, err := json.Marshal(&stored)
+	metadata, err := marshalSecurityTradingStatusRevisionMetadata(stored)
 	if err != nil {
 		return err
 	}
@@ -112,8 +135,8 @@ ORDER BY v.recorded_at DESC, v.source ASC`, symbol, tradeDate, asOfText, asOfTex
 		if err := rows.Scan(&metadata, &recordedAtText); err != nil {
 			return nil, err
 		}
-		var snapshot model.SecurityTradingStatusSnapshot
-		if err := json.Unmarshal(metadata, &snapshot); err != nil {
+		snapshot, err := unmarshalSecurityTradingStatusRevisionMetadata(metadata)
+		if err != nil {
 			continue
 		}
 		recordedAt, err := time.ParseInLocation("2006-01-02 15:04:05.000000", recordedAtText, time.UTC)
