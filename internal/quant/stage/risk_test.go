@@ -11,47 +11,74 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-type riskTradingCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
+type riskTradingCreatorFake struct {
+	calls int
+	err   error
+	fn    func(context.Context) (string, string, error)
+}
+
 func (fake *riskTradingCreatorFake) CreateTradingFactsSnapshot(ctx context.Context, _ string, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
-	if fake.fn != nil { return fake.fn(ctx) }
+	if fake.fn != nil {
+		return fake.fn(ctx)
+	}
 	return "", "", fake.err
 }
 
-type riskOrderBookCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
+type riskOrderBookCreatorFake struct {
+	calls int
+	err   error
+	fn    func(context.Context) (string, string, error)
+}
+
 func (fake *riskOrderBookCreatorFake) CreateOrderBookFactsSnapshot(ctx context.Context, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
-	if fake.fn != nil { return fake.fn(ctx) }
+	if fake.fn != nil {
+		return fake.fn(ctx)
+	}
 	return "", "", fake.err
 }
 
-type riskLimitPoolCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
+type riskLimitPoolCreatorFake struct {
+	calls int
+	err   error
+	fn    func(context.Context) (string, string, error)
+}
+
 func (fake *riskLimitPoolCreatorFake) CreateLimitPoolFactsSnapshot(ctx context.Context, _ string, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
-	if fake.fn != nil { return fake.fn(ctx) }
+	if fake.fn != nil {
+		return fake.fn(ctx)
+	}
 	return "", "", fake.err
 }
 
-type riskTradingReaderFake struct { calls int }
+type riskTradingReaderFake struct{ calls int }
+
 func (fake *riskTradingReaderFake) ReadTradingFactsSnapshot(context.Context, string, string, string) (application.TradingFactsSnapshot, error) {
 	fake.calls++
 	return application.TradingFactsSnapshot{}, nil
 }
 
-type riskOrderBookReaderFake struct { calls int }
+type riskOrderBookReaderFake struct{ calls int }
+
 func (fake *riskOrderBookReaderFake) ReadOrderBookFactsSnapshot(context.Context, string, string, string) (application.OrderBookFactsSnapshot, error) {
 	fake.calls++
 	return application.OrderBookFactsSnapshot{}, nil
 }
 
-type riskLimitPoolReaderFake struct { calls int }
+type riskLimitPoolReaderFake struct{ calls int }
+
 func (fake *riskLimitPoolReaderFake) ReadLimitPoolFactsSnapshot(context.Context, string, string, string) (application.LimitPoolFactsSnapshot, error) {
 	fake.calls++
 	return application.LimitPoolFactsSnapshot{}, nil
 }
 
 type riskDecisionIDFake struct{}
-func (riskDecisionIDFake) NewDecisionID(context.Context) (string, error) { return "risk-decision-missing-facts", nil }
+
+func (riskDecisionIDFake) NewDecisionID(context.Context) (string, error) {
+	return "risk-decision-missing-facts", nil
+}
 
 func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testing.T) {
 	tradingCreator := &riskTradingCreatorFake{
@@ -71,14 +98,20 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 		tradingReader, orderBookReader, limitPoolReader, riskDecisionIDFake{},
 		result.NewMemoryRepository(), func() time.Time { return now },
 	)
-	if err != nil { t.Fatalf("NewCreateRiskService() error = %v", err) }
+	if err != nil {
+		t.Fatalf("NewCreateRiskService() error = %v", err)
+	}
 	adapter, err := NewRiskAdapter(tradingCreator, orderBookCreator, limitPoolCreator, service)
-	if err != nil { t.Fatalf("NewRiskAdapter() error = %v", err) }
+	if err != nil {
+		t.Fatalf("NewRiskAdapter() error = %v", err)
+	}
 
 	output, quality, err := adapter.Execute(context.Background(), RiskRequest{
 		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
 	})
-	if err != nil { t.Fatalf("Execute() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
 	if tradingCreator.calls != 1 || orderBookCreator.calls != 1 || limitPoolCreator.calls != 1 {
 		t.Fatalf("creator calls = %d/%d/%d, want 1/1/1", tradingCreator.calls, orderBookCreator.calls, limitPoolCreator.calls)
 	}
@@ -109,7 +142,6 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 	}
 }
 
-
 // A non-input error must not prevent attempts to collect the remaining fact classes.
 func TestRiskAdapterAttemptsRemainingCreatorsAfterExecutionError(t *testing.T) {
 	tradingErr := errors.New("trading snapshot storage failed")
@@ -124,9 +156,13 @@ func TestRiskAdapterAttemptsRemainingCreatorsAfterExecutionError(t *testing.T) {
 		&riskTradingReaderFake{}, &riskOrderBookReaderFake{}, &riskLimitPoolReaderFake{},
 		riskDecisionIDFake{}, result.NewMemoryRepository(), func() time.Time { return now },
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapter, err := NewRiskAdapter(trading, orderBook, limitPool, service)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	_, _, err = adapter.Execute(context.Background(), RiskRequest{
 		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
@@ -153,14 +189,20 @@ func TestRiskAdapterStopsImmediatelyWhenContextIsCanceled(t *testing.T) {
 		&riskTradingReaderFake{}, &riskOrderBookReaderFake{}, &riskLimitPoolReaderFake{},
 		riskDecisionIDFake{}, result.NewMemoryRepository(), func() time.Time { return now },
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapter, err := NewRiskAdapter(trading, orderBook, limitPool, service)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	_, _, err = adapter.Execute(ctx, RiskRequest{
 		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
 	})
-	if !errors.Is(err, context.Canceled) { t.Fatalf("Execute() error = %v, want context.Canceled", err) }
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() error = %v, want context.Canceled", err)
+	}
 	if trading.calls != 1 || orderBook.calls != 0 || limitPool.calls != 0 {
 		t.Fatalf("creator calls = %d/%d/%d, want 1/0/0", trading.calls, orderBook.calls, limitPool.calls)
 	}
@@ -178,14 +220,20 @@ func TestRiskAdapterStopsBeforeCreatorsWhenDeadlineExpired(t *testing.T) {
 		&riskTradingReaderFake{}, &riskOrderBookReaderFake{}, &riskLimitPoolReaderFake{},
 		riskDecisionIDFake{}, result.NewMemoryRepository(), func() time.Time { return now },
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapter, err := NewRiskAdapter(trading, orderBook, limitPool, service)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	_, _, err = adapter.Execute(ctx, RiskRequest{
 		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
 	})
-	if !errors.Is(err, context.DeadlineExceeded) { t.Fatalf("Execute() error = %v, want context.DeadlineExceeded", err) }
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Execute() error = %v, want context.DeadlineExceeded", err)
+	}
 	if trading.calls != 0 || orderBook.calls != 0 || limitPool.calls != 0 {
 		t.Fatalf("creator calls = %d/%d/%d, want 0/0/0", trading.calls, orderBook.calls, limitPool.calls)
 	}

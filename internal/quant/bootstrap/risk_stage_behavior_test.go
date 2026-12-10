@@ -46,9 +46,9 @@ func (stub *quantRiskStageAdapterStub) Execute(_ context.Context, request quants
 func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 	return &quantRiskStageAdapterStub{
 		output: quantstage.RiskOutput{
-			SchemaVersion: quantstage.RiskSchemaVersion,
-			ResultID:      quantRiskTestResultID,
-			ResultStatus:  "rejected",
+			SchemaVersion:      quantstage.RiskSchemaVersion,
+			ResultID:           quantRiskTestResultID,
+			ResultStatus:       "rejected",
 			MissingFacts:       []string{"price_limit"},
 			MissingFactReasons: []string{},
 			BlockingFacts:      []string{},

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
-	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
@@ -54,7 +53,9 @@ func (s *DataService) FetchFullLimitPool(
 		}
 		snapshot, fetchErr := full.FetchFullLimitPool(ctx, poolType, tradeDate)
 		if fetchErr != nil {
-			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) { return nil, fetchErr }
+			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
+				return nil, fetchErr
+			}
 			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
 			continue
 		}

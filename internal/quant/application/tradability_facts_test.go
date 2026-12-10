@@ -197,11 +197,10 @@ func TestEvaluateTradabilityDecisionRejectsNonUTCAndInvertedTimes(t *testing.T) 
 	}
 }
 
-
 // Every single- and double-class absence must map only to the corresponding gate facts.
 func TestAssessTradabilityFactsMapsEveryMissingSnapshotCombination(t *testing.T) {
 	tests := []struct {
-		name          string
+		name           string
 		missingTrading bool
 		missingBook    bool
 		missingPool    bool

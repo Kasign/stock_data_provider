@@ -6,8 +6,8 @@ import (
 	"errors"
 	"regexp"
 
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 )
 
@@ -55,9 +55,9 @@ var riskBlockingFactOrder = map[string]struct{}{
 // 内嵌 risk.Decision 使 payload 与 QNT-CTR-004 RiskDecision 字段语义完全一致，
 // 额外只补 Stage 层必需的结果身份与机器可读的缺项清单。
 type RiskOutput struct {
-	SchemaVersion string   `json:"schema_version"`
-	ResultID      string   `json:"result_id"`
-	ResultStatus  string   `json:"result_status"`
+	SchemaVersion      string   `json:"schema_version"`
+	ResultID           string   `json:"result_id"`
+	ResultStatus       string   `json:"result_status"`
 	MissingFacts       []string `json:"missing_facts"`
 	MissingFactReasons []string `json:"missing_fact_reasons"`
 	BlockingFacts      []string `json:"blocking_facts"`
@@ -69,11 +69,11 @@ type RiskOutput struct {
 // quality_status 是输入事实的质量，decision_status 是结论；两者分开表达，
 // 避免"输入降级"被读成"结论不确定"，也避免"结论拒绝"被读成"输入有问题"。
 type RiskQualitySummary struct {
-	SchemaVersion  string   `json:"schema_version"`
-	RuleSetVersion string   `json:"rule_set_version"`
-	QualityStatus  string   `json:"quality_status"`
-	DecisionStatus string   `json:"decision_status"`
-	ResultStatus   string   `json:"result_status"`
+	SchemaVersion      string   `json:"schema_version"`
+	RuleSetVersion     string   `json:"rule_set_version"`
+	QualityStatus      string   `json:"quality_status"`
+	DecisionStatus     string   `json:"decision_status"`
+	ResultStatus       string   `json:"result_status"`
 	MissingFacts       []string `json:"missing_facts"`
 	MissingFactReasons []string `json:"missing_fact_reasons"`
 	BlockingFacts      []string `json:"blocking_facts"`
@@ -121,8 +121,12 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 			return ErrInvalidRiskStageOutput
 		}
 	}
-	if err := validateRiskFactLists(output.MissingFacts, output.BlockingFacts); err != nil { return err }
-	if err := validateRiskMissingFactReasons(output.MissingFactReasons); err != nil { return err }
+	if err := validateRiskFactLists(output.MissingFacts, output.BlockingFacts); err != nil {
+		return err
+	}
+	if err := validateRiskMissingFactReasons(output.MissingFactReasons); err != nil {
+		return err
+	}
 	return validateRiskDecisionConsistency(output)
 }
 
@@ -192,11 +196,15 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 		(summary.QualityStatus != "valid" && summary.QualityStatus != "degraded") {
 		return ErrInvalidRiskStageOutput
 	}
-	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil { return err }
+	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil {
+		return err
+	}
 	if len(summary.MissingFacts) > 0 && summary.QualityStatus != "degraded" {
 		return ErrInvalidRiskStageOutput
 	}
-	if err := validateRiskMissingFactReasons(summary.MissingFactReasons); err != nil { return err }
+	if err := validateRiskMissingFactReasons(summary.MissingFactReasons); err != nil {
+		return err
+	}
 	switch summary.DecisionStatus {
 	case string(risk.DecisionPass):
 		if summary.ResultStatus != "completed" ||
@@ -221,16 +229,22 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 func validateRiskMissingFactReasons(reasons []string) error {
 	allowed := map[string]struct{}{
 		application.ReasonInputTradingFactsUnavailable: {},
-		application.ReasonInputOrderBookUnavailable: {},
-		application.ReasonInputOrderBookIncomplete: {},
-		application.ReasonInputLimitPoolUnavailable: {},
-		application.ReasonInputLimitPoolIncomplete: {},
+		application.ReasonInputOrderBookUnavailable:    {},
+		application.ReasonInputOrderBookIncomplete:     {},
+		application.ReasonInputLimitPoolUnavailable:    {},
+		application.ReasonInputLimitPoolIncomplete:     {},
 	}
-	if reasons == nil { return ErrInvalidRiskStageOutput }
+	if reasons == nil {
+		return ErrInvalidRiskStageOutput
+	}
 	seen := make(map[string]struct{}, len(reasons))
 	for _, reason := range reasons {
-		if _, ok := allowed[reason]; !ok { return ErrInvalidRiskStageOutput }
-		if _, ok := seen[reason]; ok { return ErrInvalidRiskStageOutput }
+		if _, ok := allowed[reason]; !ok {
+			return ErrInvalidRiskStageOutput
+		}
+		if _, ok := seen[reason]; ok {
+			return ErrInvalidRiskStageOutput
+		}
 		seen[reason] = struct{}{}
 	}
 	return nil

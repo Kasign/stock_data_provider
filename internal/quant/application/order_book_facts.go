@@ -94,16 +94,24 @@ func (evidence TradabilityEvidence) Validate() error {
 	hasOrderBook := evidence.OrderBookFacts.SnapshotRef != ""
 	hasLimitPool := evidence.LimitPoolFacts.SnapshotRef != ""
 	if hasTrading {
-		if err := evidence.TradingFacts.Validate(); err != nil { return err }
+		if err := evidence.TradingFacts.Validate(); err != nil {
+			return err
+		}
 	}
 	if hasOrderBook {
-		if err := evidence.OrderBookFacts.Validate(); err != nil { return err }
+		if err := evidence.OrderBookFacts.Validate(); err != nil {
+			return err
+		}
 	}
 	if hasLimitPool {
-		if err := evidence.LimitPoolFacts.Validate(); err != nil { return err }
+		if err := evidence.LimitPoolFacts.Validate(); err != nil {
+			return err
+		}
 	}
 	symbol, tradeDate := "", ""
-	if hasTrading { symbol, tradeDate = evidence.TradingFacts.Symbol, evidence.TradingFacts.TradeDate }
+	if hasTrading {
+		symbol, tradeDate = evidence.TradingFacts.Symbol, evidence.TradingFacts.TradeDate
+	}
 	if hasOrderBook {
 		if symbol != "" && symbol != evidence.OrderBookFacts.Symbol {
 			return fmt.Errorf("%w: order-book symbol does not match other facts", ErrInvalidOrderBookFactsSnapshot)

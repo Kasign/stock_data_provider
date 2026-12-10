@@ -56,7 +56,6 @@ func tradingFactsInputNotApplicable(err error) error {
 	}
 }
 
-
 // orderBookFactsInputNotApplicable maps only Data's explicit exhausted-source classifications.
 // Authorization, persistence, PIT binding and payload-validation failures remain execution errors.
 func orderBookFactsInputNotApplicable(err error) error {

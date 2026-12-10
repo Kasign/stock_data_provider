@@ -156,17 +156,23 @@ func AssessTradabilityFacts(evidence TradabilityEvidence) (TradabilityAssessment
 	}
 	byKey := make(map[string]TradingFact, len(evidence.TradingFacts.Facts))
 	if evidence.TradingFacts.SnapshotRef != "" {
-		for _, fact := range evidence.TradingFacts.Facts { byKey[fact.Key] = fact }
+		for _, fact := range evidence.TradingFacts.Facts {
+			byKey[fact.Key] = fact
+		}
 	}
 	missing := make([]risk.TradabilityFact, 0, 4)
 	blocking := make([]string, 0, 4)
 	assess := func(key string, gateFact risk.TradabilityFact, blockingValues ...string) {
 		fact, present := byKey[key]
 		if !present || fact.Availability != tradingFactAvailable {
-			missing = append(missing, gateFact); return
+			missing = append(missing, gateFact)
+			return
 		}
 		for _, value := range blockingValues {
-			if fact.Value == value { blocking = append(blocking, key); return }
+			if fact.Value == value {
+				blocking = append(blocking, key)
+				return
+			}
 		}
 	}
 	assess(tradingFactKeyRiskWarning, risk.TradabilityFactRiskWarning, tradingFactRiskWarningApplied)

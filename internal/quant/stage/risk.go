@@ -72,7 +72,9 @@ func (adapter *RiskAdapter) Execute(
 	var missingFactReasons []string
 
 	recordCreation := func(label string, err error, mapInput func(error) error) {
-		if err == nil { return }
+		if err == nil {
+			return
+		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			creationFailures = append(creationFailures, ctxErr)
 			return
@@ -80,7 +82,9 @@ func (adapter *RiskAdapter) Execute(
 		mapped := mapInput(err)
 		var notApplicable *application.InputNotApplicableError
 		if errors.As(mapped, &notApplicable) {
-			if notApplicable.ReasonCode != "" { missingFactReasons = append(missingFactReasons, notApplicable.ReasonCode) }
+			if notApplicable.ReasonCode != "" {
+				missingFactReasons = append(missingFactReasons, notApplicable.ReasonCode)
+			}
 			return
 		}
 		creationFailures = append(creationFailures, fmt.Errorf("%s: %w", label, mapped))
@@ -90,7 +94,9 @@ func (adapter *RiskAdapter) Execute(
 			strings.TrimSpace(snapshot) == snapshot && strings.TrimSpace(authorization) == authorization
 	}
 
-	if err := ctx.Err(); err != nil { return RiskOutput{}, RiskQualitySummary{}, err }
+	if err := ctx.Err(); err != nil {
+		return RiskOutput{}, RiskQualitySummary{}, err
+	}
 	var err error
 	snapshotRef, authorizationRef, err = adapter.facts.CreateTradingFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
@@ -103,7 +109,9 @@ func (adapter *RiskAdapter) Execute(
 		creationFailures = append(creationFailures, errors.New("trading-status snapshot returned an invalid reference pair"))
 	}
 
-	if ctxErr := ctx.Err(); ctxErr != nil { return RiskOutput{}, RiskQualitySummary{}, ctxErr }
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return RiskOutput{}, RiskQualitySummary{}, ctxErr
+	}
 	orderBookRef, orderBookAuthorizationRef, err = adapter.orderBooks.CreateOrderBookFactsSnapshot(
 		ctx, request.Symbol, request.SystemAsOf, RiskPurposeCode,
 	)
@@ -115,7 +123,9 @@ func (adapter *RiskAdapter) Execute(
 		creationFailures = append(creationFailures, errors.New("order-book snapshot returned an invalid reference pair"))
 	}
 
-	if ctxErr := ctx.Err(); ctxErr != nil { return RiskOutput{}, RiskQualitySummary{}, ctxErr }
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return RiskOutput{}, RiskQualitySummary{}, ctxErr
+	}
 	limitPoolRef, limitPoolAuthorizationRef, err = adapter.limitPools.CreateLimitPoolFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
@@ -126,7 +136,9 @@ func (adapter *RiskAdapter) Execute(
 	if err == nil && !validPair(limitPoolRef, limitPoolAuthorizationRef) {
 		creationFailures = append(creationFailures, errors.New("limit-pool snapshot returned an invalid reference pair"))
 	}
-	if err := ctx.Err(); err != nil { return RiskOutput{}, RiskQualitySummary{}, err }
+	if err := ctx.Err(); err != nil {
+		return RiskOutput{}, RiskQualitySummary{}, err
+	}
 	if len(creationFailures) > 0 {
 		return RiskOutput{}, RiskQualitySummary{}, errors.Join(creationFailures...)
 	}
@@ -148,13 +160,13 @@ func (adapter *RiskAdapter) Execute(
 		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("produce authorized Risk decision: %w", err)
 	}
 	output := RiskOutput{
-		SchemaVersion: RiskSchemaVersion,
-		ResultID:      execution.Manifest.ResultID,
-		ResultStatus:  execution.Manifest.ResultStatus,
+		SchemaVersion:      RiskSchemaVersion,
+		ResultID:           execution.Manifest.ResultID,
+		ResultStatus:       execution.Manifest.ResultStatus,
 		MissingFacts:       riskFactNames(execution.MissingFacts),
 		MissingFactReasons: append([]string{}, execution.MissingFactReasons...),
 		BlockingFacts:      append([]string{}, execution.BlockingFacts...),
-		Decision:      execution.Decision,
+		Decision:           execution.Decision,
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
@@ -164,11 +176,11 @@ func (adapter *RiskAdapter) Execute(
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
 	quality := RiskQualitySummary{
-		SchemaVersion:  RiskQualitySchemaVersion,
-		RuleSetVersion: execution.RuleSetVersion,
-		QualityStatus:  execution.Manifest.QualityStatus,
-		DecisionStatus: string(execution.Decision.Status),
-		ResultStatus:   execution.Manifest.ResultStatus,
+		SchemaVersion:      RiskQualitySchemaVersion,
+		RuleSetVersion:     execution.RuleSetVersion,
+		QualityStatus:      execution.Manifest.QualityStatus,
+		DecisionStatus:     string(execution.Decision.Status),
+		ResultStatus:       execution.Manifest.ResultStatus,
 		MissingFacts:       append([]string{}, output.MissingFacts...),
 		MissingFactReasons: append([]string{}, output.MissingFactReasons...),
 		BlockingFacts:      append([]string{}, output.BlockingFacts...),

@@ -449,7 +449,6 @@ func TestExecuteRejectsStaleIntradayOrderBook(t *testing.T) {
 	}
 }
 
-
 // All three fact classes may be unavailable as data inputs. This is a completed,
 // fail-closed assessment, not an execution failure; no fabricated references are emitted.
 func TestCreateRiskServiceAssessesWhenAllFactSnapshotsAreMissing(t *testing.T) {
@@ -490,7 +489,6 @@ func TestCreateRiskServiceAssessesWhenAllFactSnapshotsAreMissing(t *testing.T) {
 		t.Fatalf("persisted records = %d, want 1", repository.Records())
 	}
 }
-
 
 // A present snapshot can still contain unavailable facts; that must degrade input quality.
 func TestCreateRiskServiceDegradesQualityForUnavailableFactInsideSnapshot(t *testing.T) {

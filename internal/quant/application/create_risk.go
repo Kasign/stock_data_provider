@@ -54,7 +54,7 @@ type RiskDecisionIDGenerator interface {
 }
 
 type CreateRiskRequest struct {
-	MissingFactReasons       []string
+	MissingFactReasons        []string
 	SnapshotRef               string
 	AuthorizationRef          string
 	OrderBookSnapshotRef      string
@@ -145,20 +145,32 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 	var snapshot TradingFactsSnapshot
 	if request.SnapshotRef != "" {
 		snapshot, err = service.facts.ReadTradingFactsSnapshot(ctx, request.SnapshotRef, request.AuthorizationRef, riskPurposeCode)
-		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized trading-status facts Snapshot: %w", err) }
-		if err := validateRiskSnapshotBinding(snapshot, request, parameters, service.now()); err != nil { return RiskExecutionResult{}, err }
+		if err != nil {
+			return RiskExecutionResult{}, fmt.Errorf("read authorized trading-status facts Snapshot: %w", err)
+		}
+		if err := validateRiskSnapshotBinding(snapshot, request, parameters, service.now()); err != nil {
+			return RiskExecutionResult{}, err
+		}
 	}
 	var orderBook OrderBookFactsSnapshot
 	if request.OrderBookSnapshotRef != "" {
 		orderBook, err = service.orderBooks.ReadOrderBookFactsSnapshot(ctx, request.OrderBookSnapshotRef, request.OrderBookAuthorizationRef, riskPurposeCode)
-		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized order-book facts Snapshot: %w", err) }
-		if err := validateRiskOrderBookBinding(orderBook, request, parameters, snapshot); err != nil { return RiskExecutionResult{}, err }
+		if err != nil {
+			return RiskExecutionResult{}, fmt.Errorf("read authorized order-book facts Snapshot: %w", err)
+		}
+		if err := validateRiskOrderBookBinding(orderBook, request, parameters, snapshot); err != nil {
+			return RiskExecutionResult{}, err
+		}
 	}
 	var limitPool LimitPoolFactsSnapshot
 	if request.LimitPoolSnapshotRef != "" {
 		limitPool, err = service.limitPools.ReadLimitPoolFactsSnapshot(ctx, request.LimitPoolSnapshotRef, request.LimitPoolAuthorizationRef, riskPurposeCode)
-		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized limit-pool facts Snapshot: %w", err) }
-		if err := validateRiskLimitPoolBinding(limitPool, request, parameters, snapshot); err != nil { return RiskExecutionResult{}, err }
+		if err != nil {
+			return RiskExecutionResult{}, fmt.Errorf("read authorized limit-pool facts Snapshot: %w", err)
+		}
+		if err := validateRiskLimitPoolBinding(limitPool, request, parameters, snapshot); err != nil {
+			return RiskExecutionResult{}, err
+		}
 	}
 	evidence := TradabilityEvidence{TradingFacts: snapshot, OrderBookFacts: orderBook, LimitPoolFacts: limitPool}
 	decisionID, err := service.decisions.NewDecisionID(ctx)
@@ -179,9 +191,15 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		qualityStatus = "degraded"
 	}
 	inputSnapshotRefs := make([]string, 0, 3)
-	if snapshot.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, snapshot.SnapshotRef) }
-	if orderBook.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, orderBook.SnapshotRef) }
-	if limitPool.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, limitPool.SnapshotRef) }
+	if snapshot.SnapshotRef != "" {
+		inputSnapshotRefs = append(inputSnapshotRefs, snapshot.SnapshotRef)
+	}
+	if orderBook.SnapshotRef != "" {
+		inputSnapshotRefs = append(inputSnapshotRefs, orderBook.SnapshotRef)
+	}
+	if limitPool.SnapshotRef != "" {
+		inputSnapshotRefs = append(inputSnapshotRefs, limitPool.SnapshotRef)
+	}
 	input := manifest.Input{
 		ResultType: riskInputResultType, Scope: "stock", SecurityID: parameters.Symbol,
 		TradeDate: parameters.TradeDate, Period: riskPeriod,
@@ -341,7 +359,9 @@ func riskInputQualityStatus(trading TradingFactsSnapshot, orderBook OrderBookFac
 }
 
 func validRiskReferencePair(snapshotRef, authorizationRef string) bool {
-	if snapshotRef == "" || authorizationRef == "" { return snapshotRef == "" && authorizationRef == "" }
+	if snapshotRef == "" || authorizationRef == "" {
+		return snapshotRef == "" && authorizationRef == ""
+	}
 	return strings.TrimSpace(snapshotRef) == snapshotRef && strings.TrimSpace(authorizationRef) == authorizationRef
 }
 

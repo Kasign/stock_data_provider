@@ -21,12 +21,12 @@ func validRiskStageOutput() RiskOutput {
 		limitPoolRef, limitPoolAuthorizationRef,
 	}
 	return RiskOutput{
-		SchemaVersion: RiskSchemaVersion,
-		ResultID:      "quant_result:sha256:" + strings.Repeat("b", 64),
-		ResultStatus:  "rejected",
-		MissingFacts: []string{"price_limit"},
+		SchemaVersion:      RiskSchemaVersion,
+		ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
+		ResultStatus:       "rejected",
+		MissingFacts:       []string{"price_limit"},
 		MissingFactReasons: []string{},
-		BlockingFacts: []string{},
+		BlockingFacts:      []string{},
 		Decision: risk.Decision{
 			DecisionID:     "risk_decision_1",
 			Status:         risk.DecisionReject,
@@ -143,10 +143,10 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 		t.Fatalf("valid quality summary rejected: %v", err)
 	}
 	for name, mutate := range map[string]func(*RiskQualitySummary){
-		"quality status":   func(summary *RiskQualitySummary) { summary.QualityStatus = "unknown" },
+		"quality status":                   func(summary *RiskQualitySummary) { summary.QualityStatus = "unknown" },
 		"missing facts with valid quality": func(summary *RiskQualitySummary) { summary.QualityStatus = "valid" },
-		"rule set version": func(summary *RiskQualitySummary) { summary.RuleSetVersion = "other/1.0.0" },
-		"result status":    func(summary *RiskQualitySummary) { summary.ResultStatus = "completed" },
+		"rule set version":                 func(summary *RiskQualitySummary) { summary.RuleSetVersion = "other/1.0.0" },
+		"result status":                    func(summary *RiskQualitySummary) { summary.ResultStatus = "completed" },
 		"pass with missing facts": func(summary *RiskQualitySummary) {
 			summary.DecisionStatus = "pass"
 			summary.ResultStatus = "completed"
@@ -170,14 +170,15 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 	}
 }
 
-
 func TestRiskStageOutputAcceptsOnlyRealReferencePairs(t *testing.T) {
 	for _, count := range []int{0, 2, 4, 6} {
 		output := validRiskStageOutput()
 		output.InputRefs = append([]string{}, output.InputRefs[:count]...)
 		output.Reasons[0].EvidenceRefs = append([]string{}, output.InputRefs...)
 		payload, err := json.Marshal(output)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if err := ValidateRiskStageOutputJSON(payload); err != nil {
 			t.Fatalf("valid %d-reference output rejected: %v", count, err)
 		}
@@ -186,25 +187,33 @@ func TestRiskStageOutputAcceptsOnlyRealReferencePairs(t *testing.T) {
 	output.InputRefs = output.InputRefs[:5]
 	output.Reasons[0].EvidenceRefs = append([]string{}, output.InputRefs...)
 	payload, err := json.Marshal(output)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := ValidateRiskStageOutputJSON(payload); err == nil {
 		t.Fatal("output with an unmatched snapshot/authorization reference was accepted")
 	}
 }
 
-
 func TestRiskStageOutputValidatesStableMissingFactReasons(t *testing.T) {
 	output := validRiskStageOutput()
 	output.MissingFactReasons = []string{"input_order_book_incomplete"}
 	payload, err := json.Marshal(output)
-	if err != nil { t.Fatal(err) }
-	if err := ValidateRiskStageOutputJSON(payload); err != nil { t.Fatalf("stable missing fact reason rejected: %v", err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateRiskStageOutputJSON(payload); err != nil {
+		t.Fatalf("stable missing fact reason rejected: %v", err)
+	}
 	output.MissingFactReasons = []string{"provider returned HTTP 500"}
 	payload, err = json.Marshal(output)
-	if err != nil { t.Fatal(err) }
-	if err := ValidateRiskStageOutputJSON(payload); err == nil { t.Fatal("provider detail was accepted as a stable reason code") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateRiskStageOutputJSON(payload); err == nil {
+		t.Fatal("provider detail was accepted as a stable reason code")
+	}
 }
-
 
 // The published JSON Schemas must agree with the runtime DTO versions and accepted facts.
 func TestRiskJSONSchemasMatchRuntimeContract(t *testing.T) {
@@ -218,17 +227,17 @@ func TestRiskJSONSchemasMatchRuntimeContract(t *testing.T) {
 		Properties map[string]schemaProperty `json:"properties"`
 	}
 	tests := []struct {
-		path           string
-		versionField   string
-		wantVersion    string
-		wantBlocking   bool
+		path         string
+		versionField string
+		wantVersion  string
+		wantBlocking bool
 	}{
 		{
-			path: "../../../doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
+			path:         "../../../doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
 			versionField: "schema_version", wantVersion: RiskSchemaVersion, wantBlocking: true,
 		},
 		{
-			path: "../../../doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
+			path:         "../../../doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
 			versionField: "schema_version", wantVersion: RiskQualitySchemaVersion, wantBlocking: true,
 		},
 	}

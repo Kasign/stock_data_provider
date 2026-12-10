@@ -89,7 +89,6 @@ func TestTradingFactsInputNotApplicableLeavesOtherErrorsUntouched(t *testing.T) 
 	}
 }
 
-
 func TestOrderBookAndLimitPoolInputNotApplicableMapDataReasons(t *testing.T) {
 	tests := []struct {
 		name   string

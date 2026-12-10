@@ -70,7 +70,6 @@ func TestDataServiceFetchOrderBookFailsClosedWithoutProviders(t *testing.T) {
 	}
 }
 
-
 func TestDataServiceFetchOrderBookClassifiesExhaustedSources(t *testing.T) {
 	tests := []struct {
 		name string
