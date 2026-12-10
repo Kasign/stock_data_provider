@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "quant-risk-quality-summary-1.0.2",
   "title": "Quant Risk Quality Summary 1.0.2",
-  "description": "可交易性硬门禁的 quality_summary。quality_status 描述输入事实（Data 授权快照）的质量，取交易状态与盘口两份证据中较差者，不是决策结论；结论由 decision_status 表达，两者不得互相覆盖。missing_facts 列出事实缺失导致的门禁缺项；真实盘口授权快照已接入后 tradable_volume 不再恒缺失，当前 price_limit 仍无合格来源而恒列入缺失。blocking_facts 列出已核验且结论为不可交易的事实项。1.0.0 的描述口径保持冻结不变。",
+  "description": "可交易性硬门禁的 quality_summary。quality_status 描述交易状态、盘口和涨跌停池三类输入事实的整体质量，不是决策结论；结论由 decision_status 表达，两者不得互相覆盖。missing_facts 列出缺失事实导致的门禁缺项；blocking_facts 列出已核验且结论为不可交易的事实项。missing_fact_reasons 记录 Data 明确分类的输入不可用或不完整原因。缺失任一类事实时输入质量至少为 degraded，Risk 仍按 fail-closed 规则完成拒绝评估。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.1"
+      "const": "1.0.2"
     },
     "rule_set_version": {
       "const": "qnt-risk-tradability/1.0.0"
