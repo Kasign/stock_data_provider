@@ -71,6 +71,7 @@ func (adapter *RiskAdapter) Execute(
 	var creationFailures []error
 	var missingFactReasons []string
 
+	// Creator 返回的取消/超时同样是终止信号，即使父 Context 尚未反映该状态。
 	contextFailure := func(err error) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
