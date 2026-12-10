@@ -140,6 +140,7 @@ func reusableHistoricalSecurityTradingStatus(
 			(score == bestScore && best.SystemObservedAt != nil && candidate.SystemObservedAt.After(*best.SystemObservedAt)) {
 			copy := *candidate
 			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
 			best, bestScore = &copy, score
 		}
 	}
