@@ -174,6 +174,9 @@ func TestTushareFetchSecurityTradingStatusUsesEffectiveNameAndSuspensionRecords(
 	if got.SuspensionStatus != model.SuspensionStatusIntraday || got.SuspensionTiming != "09:30-10:00" {
 		t.Fatalf("intraday suspension timing was lost: %+v", got)
 	}
+	if got.DelistingStatus != model.DelistingStatusUnknown || got.QualityStatus != model.QualityDegraded {
+		t.Fatalf("unknown delisting status alone must not make otherwise usable trading facts unknown: %+v", got)
+}
 	mu.Lock()
 	defer mu.Unlock()
 	if calls["stock_basic"] != 1 || calls["namechange"] != 1 || calls["suspend_d"] != 1 || calls["trade_cal"] != 2 || calls["stock_st"] != 1 {
@@ -678,5 +681,57 @@ func TestSecurityTradingStatusQualityDiagnosticRedactsAndBoundsDetail(t *testing
 	}
 	if got := len([]rune(detail)); got > maxSecurityStatusDiagnosticRunes {
 		t.Fatalf("diagnostic length=%d, maximum=%d", got, maxSecurityStatusDiagnosticRunes)
+	}
+}
+
+
+type fakeHistoricalSuspensionProvider struct {
+	name string
+	status model.SuspensionStatus
+	version string
+	err error
+}
+
+func (p fakeHistoricalSuspensionProvider) Name() string { return p.name }
+func (p fakeHistoricalSuspensionProvider) HistoricalSuspensionSourceVersion() string { return p.version }
+func (p fakeHistoricalSuspensionProvider) FetchHistoricalSuspension(_ context.Context, symbol, tradeDate string) (model.SuspensionStatus, error) {
+	if symbol != "600519.SH" || tradeDate != "2026-10-22" {
+		return model.SuspensionStatusUnknown, fmt.Errorf("unexpected suspension request: %s/%s", symbol, tradeDate)
+	}
+	return p.status, p.err
+}
+
+func TestTushareSuspensionPermissionFailureUsesPositiveFullDayEvidence(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 40203, "msg": "no suspend_d permission", "data": nil})
+	}))
+	defer server.Close()
+	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+	client.SetHistoricalSuspensionFallbackProviders([]HistoricalSuspensionProvider{
+		fakeHistoricalSuspensionProvider{name: "baostock", status: model.SuspensionStatusSuspended, version: "baostock-daily-tradestatus-v1"},
+	})
+	status, timing, kind, reasons, source, version, err := client.fetchSuspensionOnDate(context.Background(), "600519.SH", "20261022", true)
+	if err != nil {
+		t.Fatalf("full-day suspension fallback failed: %v", err)
+	}
+	if status != model.SuspensionStatusSuspended || timing != "" || kind != "S" ||
+		source != "baostock" || version != "baostock-daily-tradestatus-v1" ||
+		len(reasons) != 1 || reasons[0] != "suspension_fallback_source_baostock" {
+		t.Fatalf("fallback provenance mismatch: status=%s timing=%q kind=%q reasons=%v source=%s version=%s", status, timing, kind, reasons, source, version)
+	}
+}
+
+func TestTushareSuspensionFallbackRejectsNonConclusiveStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 40203, "msg": "no suspend_d permission", "data": nil})
+	}))
+	defer server.Close()
+	client := NewTushareConfigured(2*time.Second, server.URL, "fixture-token")
+	client.SetHistoricalSuspensionFallbackProviders([]HistoricalSuspensionProvider{
+		fakeHistoricalSuspensionProvider{name: "baostock", status: model.SuspensionStatusNoEvent, version: "baostock-daily-tradestatus-v1"},
+	})
+	status, _, _, _, source, _, err := client.fetchSuspensionOnDate(context.Background(), "600519.SH", "20261022", true)
+	if err == nil || status != model.SuspensionStatusUnknown || source != "" {
+		t.Fatalf("non-conclusive fallback must remain unknown: status=%s source=%q err=%v", status, source, err)
 	}
 }

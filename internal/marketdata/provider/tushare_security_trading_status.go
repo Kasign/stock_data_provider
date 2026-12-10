@@ -87,7 +87,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		}
 	}
 	name, nameErr := p.fetchEffectiveSecurityNameWithFallback(ctx, symbol, compactDate)
-	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
+	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionSource, suspensionSourceVersion, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
 
 	result := &model.SecurityTradingStatusSnapshot{
 		Symbol:                   symbol,
@@ -100,6 +100,8 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		IsTradingDay:             tradingDay,
 		TradingDayKnown:          true,
 		SuspensionStatus:         suspension,
+		SuspensionSource:         suspensionSource,
+		SuspensionSourceVersion:  suspensionSourceVersion,
 		SuspensionTiming:         suspensionTiming,
 		SuspensionType:           suspensionType,
 		Source:                   p.Name(),
@@ -133,9 +135,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		historicalNameSuggestsDelisting = strings.Contains(name.Name, "退市") || strings.Contains(name.Name, "摘牌")
 		historicalRiskStatus = riskWarningStatusFromHistoricalName(name.Name)
 		result.DelistingStatus = delistingStatusFromHistoricalName(name.Name)
-		if historicalRiskStatus == model.RiskWarningUnknown || result.DelistingStatus == model.DelistingStatusUnknown {
+		if historicalRiskStatus == model.RiskWarningUnknown {
 			result.QualityStatus = model.QualityUnknown
-			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_does_not_prove_risk_warning_or_delisting_status")
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_does_not_prove_risk_warning_status")
 		}
 	}
 
@@ -671,53 +673,50 @@ func suspensionStatusFromTushareRows(tradingDay bool, rows []struct {
 	return model.SuspensionStatusUnknown, "", "", errors.New("Tushare suspend_d rows did not describe a known state")
 }
 
-func (p *Tushare) fetchSuspensionOnDate(ctx context.Context, symbol, compactDate string, tradingDay bool) (model.SuspensionStatus, string, string, []string, error) {
-	table, err := p.fetchCapabilityTable(ctx, "suspend_d", map[string]string{
+func (p *Tushare) fetchSuspensionOnDate(ctx context.Context, symbol, compactDate string, tradingDay bool) (model.SuspensionStatus, string, string, []string, string, string, error) {
+	if !tradingDay {
+		return model.SuspensionStatusNotTradingDay, "", "", nil, p.Name(), "tushare-trade-cal-v1", nil
+	}
+	table, primaryErr := p.fetchCapabilityTable(ctx, "suspend_d", map[string]string{
 		"ts_code": symbol, "trade_date": compactDate,
 	}, "ts_code,trade_date,suspend_timing,suspend_type")
-	if err != nil {
-		return model.SuspensionStatusUnknown, "", "", nil, err
+	if primaryErr == nil {
+		rows := make([]struct { status, timing string }, 0, len(table.rows))
+		for index, row := range table.rows {
+			code, err := table.stringValue(row, "ts_code")
+			if err != nil { primaryErr = err; break }
+			canonical, err := normalize.NormalizeSymbol(code)
+			if err != nil || canonical != symbol { primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code); break }
+			dateRaw, err := table.stringValue(row, "trade_date")
+			if err != nil { primaryErr = err; break }
+			date, err := tushareCompactDate(dateRaw)
+			if err != nil || date != compactDate { primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw); break }
+			status, err := table.stringValue(row, "suspend_type")
+			if err != nil { primaryErr = err; break }
+			timing, err := table.stringValue(row, "suspend_timing")
+			if err != nil { primaryErr = err; break }
+			rows = append(rows, struct { status, timing string }{status: status, timing: timing})
+		}
+		if primaryErr == nil {
+			status, timing, suspendType, stateErr := suspensionStatusFromTushareRows(true, rows)
+			if stateErr == nil { return status, timing, suspendType, nil, p.Name(), "tushare-suspend-d-v1", nil }
+			primaryErr = stateErr
+		}
 	}
-	rows := make([]struct {
-		status string
-		timing string
-	}, 0, len(table.rows))
-	for index, row := range table.rows {
-		code, err := table.stringValue(row, "ts_code")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
+	failures := []string{p.Name() + ": " + primaryErr.Error()}
+	for _, fallback := range p.suspensionFallbacks {
+		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() { continue }
+		candidate, fallbackErr := fallback.FetchHistoricalSuspension(ctx, symbol, compactDate[:4]+"-"+compactDate[4:6]+"-"+compactDate[6:])
+		if fallbackErr != nil { failures = append(failures, fallback.Name()+": "+fallbackErr.Error()); continue }
+		if candidate != model.SuspensionStatusSuspended {
+			failures = append(failures, fallback.Name()+": returned non-conclusive suspension status "+string(candidate)); continue
 		}
-		canonical, err := normalize.NormalizeSymbol(code)
-		if err != nil || canonical != symbol {
-			return model.SuspensionStatusUnknown, "", "", nil, fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code)
-		}
-		dateRaw, err := table.stringValue(row, "trade_date")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		date, err := tushareCompactDate(dateRaw)
-		if err != nil || date != compactDate {
-			return model.SuspensionStatusUnknown, "", "", nil, fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw)
-		}
-		status, err := table.stringValue(row, "suspend_type")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		timing, err := table.stringValue(row, "suspend_timing")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		rows = append(rows, struct {
-			status string
-			timing string
-		}{status: status, timing: timing})
+		version := strings.TrimSpace(fallback.HistoricalSuspensionSourceVersion())
+		if version == "" { failures = append(failures, fallback.Name()+": source version is missing"); continue }
+		return candidate, "", "S", []string{"suspension_fallback_source_" + fallback.Name()}, fallback.Name(), version, nil
 	}
-	status, timing, suspendType, stateErr := suspensionStatusFromTushareRows(tradingDay, rows)
-	reasons := []string{}
-	if stateErr != nil {
-		reasons = append(reasons, "suspension_state_not_proven_by_provider_response")
-	}
-	return status, timing, suspendType, reasons, stateErr
+	return model.SuspensionStatusUnknown, "", "", []string{"suspension_state_not_proven_by_provider_response"},
+		"", "", fmt.Errorf("all historical suspension providers failed: %s", strings.Join(failures, "; "))
 }
 
 func appendUniqueSecurityStatusReason(reasons []string, reason string) []string {

@@ -249,6 +249,14 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 	default:
 		return fmt.Errorf("unsupported security-trading-status quality %q", snapshot.QualityStatus)
 	}
+	if (strings.TrimSpace(snapshot.SuspensionSource) != "" && strings.TrimSpace(snapshot.SuspensionSourceVersion) == "") ||
+		(strings.TrimSpace(snapshot.SuspensionSource) == "" && strings.TrimSpace(snapshot.SuspensionSourceVersion) != "") {
+		return errors.New("suspension source and source version must be provided together")
+	}
+	if snapshot.SuspensionStatus != model.SuspensionStatusUnknown &&
+		snapshot.SuspensionSource != "" && !hasIdentifiableSourceVersion(snapshot.SuspensionSourceVersion) {
+		return errors.New("known suspension status has an invalid source version")
+	}
 	if snapshot.RiskWarningStatus == model.RiskWarningUnknown ||
 		snapshot.DelistingStatus == model.DelistingStatusUnknown ||
 		!snapshot.TradingDayKnown || snapshot.SuspensionStatus == model.SuspensionStatusUnknown ||

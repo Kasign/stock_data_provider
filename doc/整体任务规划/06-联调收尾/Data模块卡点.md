@@ -20,7 +20,7 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 ## 2026-12-10 Risk 事实来源边界
 
 - BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=normal` 事实。
-- 在没有可核验的历史盘中停牌来源前，Data 不把 BaoStock `tradestatus=1` 当作“无停牌”兜底事实；缺失仍明确返回 unavailable/unknown。Risk 继续 fail-closed。
+- DATA-014 接入字段级停牌后备：Tushare `suspend_d` 失败后调用 BaoStock；`tradestatus=0` 只确认全天停牌，`tradestatus=1` 仍为 unknown，不得映射为无盘中停牌。来源与版本写入快照，Risk 继续 fail-closed。
 - BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
 
 ## 2026-12-10 日线 Provider 覆盖补齐（DATA-012，自动化验证通过，待真实 Run）
@@ -40,6 +40,14 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 真实 Run 复验：`run_af6c83f3b1812636edeab1a0cf4aa8a5` 为 `partial`，Factor/SMA20/Trend 成功，Risk 失败。MariaDB 记录 id=3 的诊断确认 Tushare `suspend_d` 返回错误码 `40203`（权限不足）；风险警示状态为 normal，停牌与退市状态为 unknown。
 - 退市状态当前 unknown 是源码的保守设计：`delistingStatusFromHistoricalName` 固定返回 unknown，现有单测明确禁止仅凭名称推断退市事件。本轮不将普通名称映射为 normal，不放宽 Risk 门禁。Tushare `stock_basic` 的 list_status/delist_date 是当前证券目录字段，不能直接替代目标历史时点可用的退市事件证据。
 - 当前实际阻塞：停牌事实受 `suspend_d` 权限限制；退市状态缺少已接入且满足 PIT 的事件证据。两者是不同问题。
+
+## 2026-12-10 DATA-014：退市质量语义与 BaoStock 停牌后备（实施中）
+
+- 退市状态 unknown 仍然保留，不推断为 normal；但它不是 Quant 四项必需交易门禁事实，不能单独把整体快照设为 quality unknown。快照质量仍由风险警示、停牌、交易日和上市状态等实际需要的事实决定；明确退市风险/退市整理事实仍可进入 BlockingFacts。
+- 新增字段级 `HistoricalSuspensionProvider`，不重写整份 SecurityTradingStatusProvider。Tushare `suspend_d` 优先；请求失败或数据不合格时按已启用 Provider 优先级回退。
+- BaoStock 只用精确证券/日期的日线 `tradestatus=0` 确认全天停牌；`tradestatus=1`、空行、缺失字段或身份/日期不匹配均返回错误，不能作为 `no_suspension_event`。
+- 快照保存停牌事实来源与版本；fallback 来源标记为 `baostock`。Risk 门禁四项必需事实不变，不降低任何门槛。
+- 已新增 BaoStock 正负语义测试、Tushare 权限错误回退测试和退市 unknown 不单独降级质量的回归断言。当前待提交/CI/真实 Run 验收。
 
 ## 当前卡点
 

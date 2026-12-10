@@ -127,6 +127,14 @@ type HistoricalRiskWarningProvider interface {
 	HistoricalRiskWarningSourceVersion() string
 }
 
+// HistoricalSuspensionProvider 只返回有明确证据支持的指定日期停牌状态。
+// 不支持证明“无盘中临停”的来源必须返回错误，不能返回 no_suspension_event。
+type HistoricalSuspensionProvider interface {
+	NamedProvider
+	FetchHistoricalSuspension(ctx context.Context, symbol, tradeDate string) (model.SuspensionStatus, error)
+	HistoricalSuspensionSourceVersion() string
+}
+
 // SecurityTradingStatusProvider returns dated trading-day, effective-name and suspension evidence
 // for one A-share. A missing/ambiguous effective record must be represented as unknown or an error,
 // never silently treated as normal status.

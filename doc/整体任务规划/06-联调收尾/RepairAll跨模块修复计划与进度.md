@@ -28,7 +28,7 @@
 - 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，原逻辑没有独立执行不复权采集。修复在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径；`TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision` 已在 MariaDB/Redis Integration CI 通过，MarketData gofmt/Test/Race/Vet、根模块 Test/Race/Vet、Required Checks、Go test suite、Integration CI 均通过。真实部署后产生 none revision 并由 Quant SMA20 成功读取仍待验证。
 - 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
 - **QNT-DIAG-001 复核（2026-12-10）**：源码已确认 Data 与 Quant 的覆盖率门槛不同，不是同一指标的计算冲突。Data 使用 `ceil(min(ExpectedTradingDays, RequestedLimit) × 65%)` 作为最低 bars 数；Quant 从 SMA20/Factor Registry 读取 `MinimumCoverage=1.0`，并用 `min(ExpectedTradingDays, RequestedLimit)` 作分母进行精确比例比较。Data 通过而 Quant 报 `input_coverage_below_policy`，表示样本达到 Data 的准备底线、但未达到 Quant 完整窗口要求；不能据此降低 Quant 门槛。Run 输出中的算法 `sample_count`（如 6/20/61）不等同于输入诊断中的 `observed_bars`，必须以每个 Stage 的 `diagnostic_details.input_quality` 为准。
-- **Risk 事实口径（2026-12-10，方案已确定）**：继续 fail-closed。BaoStock 日线 `tradestatus=0/1` 只区分全天停牌/当天发生过交易；`tradestatus=1` 不能证明盘中从未停牌。现阶段不把它作为“无停牌”完整事实，不增加会把未知改成正常的 Provider fallback，也不放宽 Risk 门禁。真实来源未能证明所需时间粒度时，保持 unavailable/unknown。
+- **DATA-014 Risk 交易状态质量与停牌来源修复（实施中）**：退市状态 unknown 继续保留，但不再单独把整份交易状态快照降为 quality unknown；整体质量由风险警示、停牌、交易日和上市日期等实际分析必需事实决定。BaoStock `tradestatus=0` 作为 Tushare `suspend_d` 权限失败后的字段级后备，只确认全天停牌，并记录来源与版本；`tradestatus=1` 仍返回 unknown，不映射为无停牌。Risk 四项硬门禁保持不变，退市风险只有在存在明确事实时才进入阻断事实。
 - 下一步以真实 Run 补证：逐 Stage 保存 `observed_bars`、`expected_trading_days`、`requested_limit`、`expected_sample_bars`、`actual_coverage`、`minimum_coverage`、`coverage_sufficient` 和 `coverage_at_or_above_policy`；Risk 则按 Run/Stage/Attempt/Correlation ID 查服务端底层日志。拿到证据后只修复实际请求窗口、采集或数据源问题，不修改质量门槛。
 
 ## 2026-12-09 研究 Run 可观测性（并入既有生产闭环）

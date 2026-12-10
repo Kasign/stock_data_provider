@@ -50,6 +50,8 @@ type SecurityTradingStatusSnapshot struct {
 	IsTradingDay              bool                                     `json:"is_trading_day"`
 	TradingDayKnown           bool                                     `json:"trading_day_known"`
 	SuspensionStatus          SuspensionStatus                         `json:"suspension_status"`
+	SuspensionSource          string                                   `json:"suspension_source,omitempty"`
+	SuspensionSourceVersion   string                                   `json:"suspension_source_version,omitempty"`
 	SuspensionTiming          string                                   `json:"suspension_timing,omitempty"`
 	SuspensionType            string                                   `json:"suspension_type,omitempty"`
 	Source                    string                                   `json:"source"`

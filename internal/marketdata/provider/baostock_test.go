@@ -325,3 +325,24 @@ func TestBaostockDailyBarsReportsMissingOptionalAmount(t *testing.T) {
 		t.Fatalf("expected optional amount issue at row 0, got %+v", reporter.Snapshot().Issues)
 	}
 }
+
+
+func TestBaostockHistoricalSuspensionOnlyConfirmsFullDaySuspension(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tradeStatus string
+		want model.SuspensionStatus
+		wantErr bool
+	}{
+		{name: "full-day suspension", tradeStatus: "0", want: model.SuspensionStatusSuspended},
+		{name: "trading occurred but intraday status unknown", tradeStatus: "1", want: model.SuspensionStatusUnknown, wantErr: true},
+		{name: "missing status", tradeStatus: "", want: model.SuspensionStatusUnknown, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &fakeBaostockClient{rows: []baostock.DailyKLine{{Date: "2026-10-21", Code: "sh.600519", TradeStatus: tc.tradeStatus}}}
+			got, err := NewBaostock(client).FetchHistoricalSuspension(context.Background(), "600519.SH", "2026-10-21")
+			if (err != nil) != tc.wantErr || got != tc.want { t.Fatalf("status=%q err=%v want=%q wantErr=%v", got, err, tc.want, tc.wantErr) }
+			if client.gotAdjust != "3" || client.gotCode != "sh.600519" { t.Fatalf("unexpected BaoStock query: %+v", client) }
+		})
+	}
+}
