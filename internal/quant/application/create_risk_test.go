@@ -517,3 +517,45 @@ func TestCreateRiskServiceDegradesQualityForUnavailableFactInsideSnapshot(t *tes
 		t.Fatalf("manifest input refs = %v, want all three real snapshots", execution.Manifest.InputSnapshotRefs)
 	}
 }
+
+
+func TestCreateRiskServiceDoesNotTreatAuthorizedReadFailureAsMissingFacts(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	orderBook := validOrderBookFactsSnapshot()
+	limitPool := limitPoolWithStatus(validLimitPoolFactsSnapshot(), LimitPoolStatusNone, true)
+	service, facts, books, repository := newCreateRiskTestServiceWithLimitPool(t, snapshot, orderBook, limitPool)
+	readErr := errors.New("Data authorization denied")
+	facts.err = readErr
+
+	_, err := service.Execute(context.Background(), riskTestRequest(
+		snapshot, orderBook, limitPool, mustRiskTime(t, snapshot.SystemAsOf), riskTestParameters(snapshot),
+	))
+	if !errors.Is(err, readErr) {
+		t.Fatalf("Execute() error = %v, want authorization read error", err)
+	}
+	if books.calls != 0 {
+		t.Fatalf("order-book reader calls = %d, want 0 after trading snapshot authorization failure", books.calls)
+	}
+	if repository.Records() != 0 {
+		t.Fatalf("persisted records = %d, want 0 after authorization failure", repository.Records())
+	}
+}
+
+func TestCreateRiskServiceDoesNotHideResultPersistenceFailure(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	orderBook := validOrderBookFactsSnapshot()
+	limitPool := limitPoolWithStatus(validLimitPoolFactsSnapshot(), LimitPoolStatusNone, true)
+	service, _, _, repository := newCreateRiskTestServiceWithLimitPool(t, snapshot, orderBook, limitPool)
+	saveErr := errors.New("Quant result storage unavailable")
+	repository.saveErr = saveErr
+
+	_, err := service.Execute(context.Background(), riskTestRequest(
+		snapshot, orderBook, limitPool, mustRiskTime(t, snapshot.SystemAsOf), riskTestParameters(snapshot),
+	))
+	if !errors.Is(err, saveErr) {
+		t.Fatalf("Execute() error = %v, want persistence error", err)
+	}
+	if repository.Records() != 0 {
+		t.Fatalf("persisted records = %d, want 0 after persistence failure", repository.Records())
+	}
+}
