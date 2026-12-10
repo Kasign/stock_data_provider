@@ -1822,3 +1822,13 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - 已增加 Application 授权/Stage 归属测试、公开 DTO 内部字段隔离测试、HTTP 路由测试和 MariaDB 生命周期集成断言。
 - 当前代码提交：`cf3be39`、`ff96ae4`、`a0202ea`、`e995490`、`e886140`、`d0f7d9c`、`62f3a14`。前序 CI 已暴露 WebUI 源码契约测试未同步与 Go 文件 gofmt 问题；修复提交已推送，最新 SHA 的 Required Checks、WebUI checks、Integration CI 尚待结论。不得将本项标记为已验证。
 - 下一步：先完成当前 SHA 的 CI 修复和验证，再确认前端浏览器实际显示；随后回到总纲，补 Run 创建前 Data 预准备的持久化诊断与授权读取。
+
+
+### 2026-12-10 Quant 覆盖率与 Risk 失败诊断复核（调查中）
+
+- 复核基线：`repair_all` HEAD `e2e199180d2cb71669981b1e4f400613c3886f23`。
+- 最新用户 Run `run_2fbbe129a94bdced5c0ad01a57d6ee48` 中，SMA20、Factor、Trend 均已具备 PIT evidence、valid Snapshot、valid Calendar 和 valid bar；Data 的 `coverage_sufficient=true`，但 Quant 的 `coverage_at_or_above_policy=false`。不能把两者视为同一个门槛。
+- 源码确认：`internal/quant/registry/production.go` 与 `production_factor.go` 的生产 `MinimumCoverage` 均为 1；`close_series_snapshot_validation.go` 用 `min(ExpectedTradingDays, RequestedLimit)` 作为 Quant 覆盖率分母，再以精确有理数比较。此规则暂不调整，不能通过降低阈值制造 Stage 成功。
+- `InputQualityFacts` 已记录 `requested_limit`、`expected_sample_bars`、`actual_coverage`、`minimum_coverage`；WebUI 的 `task-event-format.js` 已支持展示这些字段。当前用户提供的 Run 摘要未包含这些字段的实际值，因此还不能确认请求上限是否与 Stage limit 一致，也不能判断覆盖率 false 的直接原因。下一步需要该 Run 完整的 `diagnostic_details[].input_quality`。
+- Risk 的 `quant_risk_execution_failed` 是未知底层错误的通用投影。Quant Executor 的 `quantStageFailed` 已将原始 error 写入服务端结构化日志，包含 run_ref、stage_ref、attempt_ref、correlation_id；当前 Stage DiagnosticRefs 不包含内部错误文本。应先用上述关联字段核对同一 Run 的服务端日志，再决定是否需要额外面向 Owner 的安全诊断字段，不直接把原始数据库/网络错误暴露给 WebUI。
+- 本轮仅完成源码核查与结论记录；未修改门禁、未伪造 Stage 成功、未运行测试或 CI。状态：调查中。
