@@ -4028,7 +4028,6 @@ func TestDailyBarsAsOfWithCoverageEvidenceFromSourcesRejectsInactiveProvider(t *
 	}
 }
 
-
 type countedDailyBarsProvider struct {
 	name  string
 	bars  []model.DailyBar
