@@ -99,10 +99,11 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
+| ARCH-008 架构、协议与重复逻辑收敛 | 按[ARCH-008专项计划](./架构与协议重复逻辑收敛计划.md)执行：复用现有模块边界和冻结契约；统一五类协议族的使用方式；优先修复 Risk 多事实提前终止，再收敛日线快照重复创建、涨跌停池 Provider 调度及事实快照 Adapter 公共步骤；核实 Run 预准备规则；清理旧路径 | 同类交互不再平行实现；相同兼容数据请求不重复执行；缺失事实有明确业务结论；现有 PIT、质量和 Risk 门禁不变 | IN_PROGRESS（阶段 0/1 已复核；AR-01～04 有源码证据，AR-05 待核实；尚未修改生产代码） |
 | P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
-| P4 收尾 | 只保留 AST/import 门禁做回归；按需同步文档，不新增审计编号 | 无新增治理任务 | PENDING |
+| P4 收尾 | ARCH-008 完成后只保留 AST/import/契约门禁做回归；按需同步文档，不重复开启已完成架构审计 | 无双轨实现，主控与模块文档一致 | PENDING |
 
 ### 明确不做
 
@@ -117,7 +118,7 @@
 | 原编号 | 收口后处理 |
 |---|---|
 | P1-0 / AUDIT-002 / AUDIT-003 / AUDIT-005 / AUDIT-007 / A-05 | 主体已完成；剩余补证类目标关闭，防回归交给现有 import/AST 门禁，真实缺陷再定点处理 |
-| ARCH-001～007 / AUDIT-006 | 已完成，保留为历史证据，不重新开线 |
+| ARCH-001～007 / AUDIT-006 | 已完成，保留为历史证据，不重新开线；新一轮重复逻辑与协议收敛仅按 ARCH-008 执行 |
 | INTEG-001 LLM / INTEG-002 Notification / RF-BLOCK-007 R4 | 并入 P1 完整报告闭环与 P2 真实依赖验收 |
 | R1 / R2（四项根因计划） | 已完成，保留为历史证据 |
 | R3 合格披露来源 | 不阻塞主线，见"明确不做" |
