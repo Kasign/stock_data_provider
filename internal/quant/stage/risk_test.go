@@ -12,21 +12,21 @@ import (
 )
 
 type riskTradingCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
-func (fake *riskTradingCreatorFake) CreateTradingFactsSnapshot(context.Context, string, string, time.Time, string) (string, string, error) {
+func (fake *riskTradingCreatorFake) CreateTradingFactsSnapshot(ctx context.Context, _ string, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
 	if fake.fn != nil { return fake.fn(ctx) }
 	return "", "", fake.err
 }
 
 type riskOrderBookCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
-func (fake *riskOrderBookCreatorFake) CreateOrderBookFactsSnapshot(context.Context, string, time.Time, string) (string, string, error) {
+func (fake *riskOrderBookCreatorFake) CreateOrderBookFactsSnapshot(ctx context.Context, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
 	if fake.fn != nil { return fake.fn(ctx) }
 	return "", "", fake.err
 }
 
 type riskLimitPoolCreatorFake struct { calls int; err error; fn func(context.Context) (string, string, error) }
-func (fake *riskLimitPoolCreatorFake) CreateLimitPoolFactsSnapshot(context.Context, string, string, time.Time, string) (string, string, error) {
+func (fake *riskLimitPoolCreatorFake) CreateLimitPoolFactsSnapshot(ctx context.Context, _ string, _ string, _ time.Time, _ string) (string, string, error) {
 	fake.calls++
 	if fake.fn != nil { return fake.fn(ctx) }
 	return "", "", fake.err
