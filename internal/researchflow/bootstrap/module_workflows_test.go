@@ -100,7 +100,7 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
 	}
-	versions := []string{"1.1.0", "1.3.0", "1.4.0", "2.0.0"}
+	versions := []string{"1.1.0", "1.3.0", "1.4.0", "2.0.1"}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
@@ -170,7 +170,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "1.9.0", quantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
