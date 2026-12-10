@@ -154,38 +154,31 @@ func AssessTradabilityFacts(evidence TradabilityEvidence) (TradabilityAssessment
 	if err := evidence.Validate(); err != nil {
 		return TradabilityAssessment{}, err
 	}
-	snapshot := evidence.TradingFacts
-	byKey := make(map[string]TradingFact, len(snapshot.Facts))
-	for _, fact := range snapshot.Facts {
-		byKey[fact.Key] = fact
+	byKey := make(map[string]TradingFact, len(evidence.TradingFacts.Facts))
+	if evidence.TradingFacts.SnapshotRef != "" {
+		for _, fact := range evidence.TradingFacts.Facts { byKey[fact.Key] = fact }
 	}
 	missing := make([]risk.TradabilityFact, 0, 4)
 	blocking := make([]string, 0, 4)
-
 	assess := func(key string, gateFact risk.TradabilityFact, blockingValues ...string) {
 		fact, present := byKey[key]
 		if !present || fact.Availability != tradingFactAvailable {
-			missing = append(missing, gateFact)
-			return
+			missing = append(missing, gateFact); return
 		}
 		for _, value := range blockingValues {
-			if fact.Value == value {
-				blocking = append(blocking, key)
-				return
-			}
+			if fact.Value == value { blocking = append(blocking, key); return }
 		}
 	}
-
 	assess(tradingFactKeyRiskWarning, risk.TradabilityFactRiskWarning, tradingFactRiskWarningApplied)
 	assess(tradingFactKeySuspension, risk.TradabilityFactSuspension, tradingFactSuspended, tradingFactIntradaySuspended)
-
-	// price_limit 由独立 limit_pool 授权快照支撑：
-	//   none            → 已核验且当日未涨跌停；
-	//   limit_up/down   → 已核验且不可交易（进入 BlockingFacts，不能当成可交易）；
-	//   unknown         → 池不完整，只能记缺失，绝不当成可交易。
-	switch evidence.LimitPoolFacts.LimitStatus {
-	case LimitPoolStatusNone:
-	case LimitPoolStatusUp, LimitPoolStatusDown:
+	if evidence.OrderBookFacts.SnapshotRef == "" {
+		missing = append(missing, risk.TradabilityFactTradableVolume)
+	}
+	switch {
+	case evidence.LimitPoolFacts.SnapshotRef == "":
+		missing = append(missing, risk.TradabilityFactPriceLimit)
+	case evidence.LimitPoolFacts.LimitStatus == LimitPoolStatusNone:
+	case evidence.LimitPoolFacts.LimitStatus == LimitPoolStatusUp, evidence.LimitPoolFacts.LimitStatus == LimitPoolStatusDown:
 		blocking = append(blocking, limitPoolFactKeyPriceLimit)
 	default:
 		missing = append(missing, risk.TradabilityFactPriceLimit)

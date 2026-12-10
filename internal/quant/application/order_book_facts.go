@@ -90,25 +90,33 @@ type TradabilityEvidence struct {
 
 // Validate 校验两份证据本身及它们之间的绑定关系。
 func (evidence TradabilityEvidence) Validate() error {
-	if err := evidence.TradingFacts.Validate(); err != nil {
-		return err
+	hasTrading := evidence.TradingFacts.SnapshotRef != ""
+	hasOrderBook := evidence.OrderBookFacts.SnapshotRef != ""
+	hasLimitPool := evidence.LimitPoolFacts.SnapshotRef != ""
+	if hasTrading {
+		if err := evidence.TradingFacts.Validate(); err != nil { return err }
 	}
-	if err := evidence.OrderBookFacts.Validate(); err != nil {
-		return err
+	if hasOrderBook {
+		if err := evidence.OrderBookFacts.Validate(); err != nil { return err }
 	}
-	if evidence.TradingFacts.Symbol != evidence.OrderBookFacts.Symbol {
-		return fmt.Errorf("%w: order-book symbol does not match trading-status facts", ErrInvalidOrderBookFactsSnapshot)
+	if hasLimitPool {
+		if err := evidence.LimitPoolFacts.Validate(); err != nil { return err }
 	}
-	// 不再要求跨数据类 system_as_of 相等：盘口与交易状态各有独立 as-of 与新鲜度契约，
-	// 它们与评估时点的关系由各自的绑定校验裁决（见 validateRiskOrderBookBinding）。
-	if err := evidence.LimitPoolFacts.Validate(); err != nil {
-		return err
+	symbol, tradeDate := "", ""
+	if hasTrading { symbol, tradeDate = evidence.TradingFacts.Symbol, evidence.TradingFacts.TradeDate }
+	if hasOrderBook {
+		if symbol != "" && symbol != evidence.OrderBookFacts.Symbol {
+			return fmt.Errorf("%w: order-book symbol does not match other facts", ErrInvalidOrderBookFactsSnapshot)
+		}
+		symbol = evidence.OrderBookFacts.Symbol
 	}
-	if evidence.TradingFacts.Symbol != evidence.LimitPoolFacts.Symbol {
-		return fmt.Errorf("%w: limit-pool symbol does not match trading-status facts", ErrInvalidLimitPoolFactsSnapshot)
-	}
-	if evidence.TradingFacts.TradeDate != evidence.LimitPoolFacts.TradeDate {
-		return fmt.Errorf("%w: limit-pool trade_date does not match trading-status facts", ErrInvalidLimitPoolFactsSnapshot)
+	if hasLimitPool {
+		if symbol != "" && symbol != evidence.LimitPoolFacts.Symbol {
+			return fmt.Errorf("%w: limit-pool symbol does not match other facts", ErrInvalidLimitPoolFactsSnapshot)
+		}
+		if tradeDate != "" && tradeDate != evidence.LimitPoolFacts.TradeDate {
+			return fmt.Errorf("%w: limit-pool trade_date does not match other facts", ErrInvalidLimitPoolFactsSnapshot)
+		}
 	}
 	return nil
 }
@@ -116,12 +124,15 @@ func (evidence TradabilityEvidence) Validate() error {
 // evidenceRefs 固定输出顺序：交易状态快照、交易状态授权、盘口快照、盘口授权、
 // 涨跌停池快照、涨跌停池授权。
 func (evidence TradabilityEvidence) evidenceRefs() []string {
-	return []string{
-		evidence.TradingFacts.SnapshotRef,
-		evidence.TradingFacts.AuthorizationRef,
-		evidence.OrderBookFacts.SnapshotRef,
-		evidence.OrderBookFacts.AuthorizationRef,
-		evidence.LimitPoolFacts.SnapshotRef,
-		evidence.LimitPoolFacts.AuthorizationRef,
+	refs := make([]string, 0, 6)
+	if evidence.TradingFacts.SnapshotRef != "" {
+		refs = append(refs, evidence.TradingFacts.SnapshotRef, evidence.TradingFacts.AuthorizationRef)
 	}
+	if evidence.OrderBookFacts.SnapshotRef != "" {
+		refs = append(refs, evidence.OrderBookFacts.SnapshotRef, evidence.OrderBookFacts.AuthorizationRef)
+	}
+	if evidence.LimitPoolFacts.SnapshotRef != "" {
+		refs = append(refs, evidence.LimitPoolFacts.SnapshotRef, evidence.LimitPoolFacts.AuthorizationRef)
+	}
+	return refs
 }

@@ -119,13 +119,10 @@ type riskParameters struct {
 // 决策为 reject 不是错误：返回已持久化的结果，由调用方读 decision.Status。
 func (service *CreateRiskService) Execute(ctx context.Context, request CreateRiskRequest) (RiskExecutionResult, error) {
 	if service == nil || service.facts == nil || service.orderBooks == nil || service.limitPools == nil ||
-		service.decisions == nil ||
-		service.persister == nil || service.now == nil || ctx == nil ||
-		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
-		strings.TrimSpace(request.OrderBookSnapshotRef) == "" ||
-		strings.TrimSpace(request.OrderBookAuthorizationRef) == "" ||
-		strings.TrimSpace(request.LimitPoolSnapshotRef) == "" ||
-		strings.TrimSpace(request.LimitPoolAuthorizationRef) == "" ||
+		service.decisions == nil || service.persister == nil || service.now == nil || ctx == nil ||
+		!validRiskReferencePair(request.SnapshotRef, request.AuthorizationRef) ||
+		!validRiskReferencePair(request.OrderBookSnapshotRef, request.OrderBookAuthorizationRef) ||
+		!validRiskReferencePair(request.LimitPoolSnapshotRef, request.LimitPoolAuthorizationRef) ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
 		len(request.Parameters) == 0 || len(request.Parameters) > riskMaxParamsBytes ||
 		!json.Valid(request.Parameters) {
@@ -143,38 +140,25 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		return RiskExecutionResult{}, fmt.Errorf("%w: parameter fingerprint: %v", ErrInvalidCreateRiskRequest, err)
 	}
 
-	snapshot, err := service.facts.ReadTradingFactsSnapshot(
-		ctx, request.SnapshotRef, request.AuthorizationRef, riskPurposeCode,
-	)
-	if err != nil {
-		return RiskExecutionResult{}, fmt.Errorf("read authorized trading-status facts Snapshot: %w", err)
+	var snapshot TradingFactsSnapshot
+	if request.SnapshotRef != "" {
+		snapshot, err = service.facts.ReadTradingFactsSnapshot(ctx, request.SnapshotRef, request.AuthorizationRef, riskPurposeCode)
+		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized trading-status facts Snapshot: %w", err) }
+		if err := validateRiskSnapshotBinding(snapshot, request, parameters, service.now()); err != nil { return RiskExecutionResult{}, err }
 	}
-	if err := validateRiskSnapshotBinding(snapshot, request, parameters, service.now()); err != nil {
-		return RiskExecutionResult{}, err
+	var orderBook OrderBookFactsSnapshot
+	if request.OrderBookSnapshotRef != "" {
+		orderBook, err = service.orderBooks.ReadOrderBookFactsSnapshot(ctx, request.OrderBookSnapshotRef, request.OrderBookAuthorizationRef, riskPurposeCode)
+		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized order-book facts Snapshot: %w", err) }
+		if err := validateRiskOrderBookBinding(orderBook, request, parameters, snapshot); err != nil { return RiskExecutionResult{}, err }
 	}
-	orderBook, err := service.orderBooks.ReadOrderBookFactsSnapshot(
-		ctx, request.OrderBookSnapshotRef, request.OrderBookAuthorizationRef, riskPurposeCode,
-	)
-	if err != nil {
-		return RiskExecutionResult{}, fmt.Errorf("read authorized order-book facts Snapshot: %w", err)
+	var limitPool LimitPoolFactsSnapshot
+	if request.LimitPoolSnapshotRef != "" {
+		limitPool, err = service.limitPools.ReadLimitPoolFactsSnapshot(ctx, request.LimitPoolSnapshotRef, request.LimitPoolAuthorizationRef, riskPurposeCode)
+		if err != nil { return RiskExecutionResult{}, fmt.Errorf("read authorized limit-pool facts Snapshot: %w", err) }
+		if err := validateRiskLimitPoolBinding(limitPool, request, parameters, snapshot); err != nil { return RiskExecutionResult{}, err }
 	}
-	if err := validateRiskOrderBookBinding(orderBook, request, parameters, snapshot); err != nil {
-		return RiskExecutionResult{}, err
-	}
-
-	limitPool, err := service.limitPools.ReadLimitPoolFactsSnapshot(
-		ctx, request.LimitPoolSnapshotRef, request.LimitPoolAuthorizationRef, riskPurposeCode,
-	)
-	if err != nil {
-		return RiskExecutionResult{}, fmt.Errorf("read authorized limit-pool facts Snapshot: %w", err)
-	}
-	if err := validateRiskLimitPoolBinding(limitPool, request, parameters, snapshot); err != nil {
-		return RiskExecutionResult{}, err
-	}
-
-	evidence := TradabilityEvidence{
-		TradingFacts: snapshot, OrderBookFacts: orderBook, LimitPoolFacts: limitPool,
-	}
+	evidence := TradabilityEvidence{TradingFacts: snapshot, OrderBookFacts: orderBook, LimitPoolFacts: limitPool}
 	decisionID, err := service.decisions.NewDecisionID(ctx)
 	if err != nil {
 		return RiskExecutionResult{}, fmt.Errorf("generate risk decision identity: %w", err)
@@ -188,10 +172,14 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		return RiskExecutionResult{}, fmt.Errorf("evaluate tradability gate: %w", err)
 	}
 
-	qualityStatus := riskInputQualityStatus(snapshot.QualityStatus, orderBook.QualityStatus, limitPool.QualityStatus)
+	qualityStatus := riskInputQualityStatus(snapshot, orderBook, limitPool)
+	inputSnapshotRefs := make([]string, 0, 3)
+	if snapshot.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, snapshot.SnapshotRef) }
+	if orderBook.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, orderBook.SnapshotRef) }
+	if limitPool.SnapshotRef != "" { inputSnapshotRefs = append(inputSnapshotRefs, limitPool.SnapshotRef) }
 	input := manifest.Input{
-		ResultType: riskInputResultType, Scope: "stock", SecurityID: snapshot.Symbol,
-		TradeDate: snapshot.TradeDate, Period: riskPeriod,
+		ResultType: riskInputResultType, Scope: "stock", SecurityID: parameters.Symbol,
+		TradeDate: parameters.TradeDate, Period: riskPeriod,
 		// quality_status 描述证据质量（两份快照中较差者），不是结论；结论在 decision.Status。
 		QualityStatus:        qualityStatus,
 		ResultStatus:         riskResultStatus(decision.Status),
@@ -199,7 +187,7 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		PayloadSchemaVersion: riskPayloadVersion,
 		AlgorithmVersion:     riskAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:        request.SystemAsOf,
-		InputSnapshotRefs: []string{snapshot.SnapshotRef, orderBook.SnapshotRef, limitPool.SnapshotRef},
+		InputSnapshotRefs: inputSnapshotRefs,
 	}
 	payload, err := result.NewRiskPayload(decision)
 	if err != nil {
@@ -274,8 +262,8 @@ func validateRiskOrderBookBinding(
 	if orderBook.SnapshotRef != request.OrderBookSnapshotRef || orderBook.PurposeCode != riskPurposeCode {
 		return fmt.Errorf("%w: order-book Snapshot identity or purpose does not match the request", ErrInvalidRiskSnapshot)
 	}
-	if orderBook.Symbol != parameters.Symbol || orderBook.Symbol != trading.Symbol {
-		return fmt.Errorf("%w: order-book Snapshot does not describe the authorized security", ErrInvalidRiskSnapshot)
+	if orderBook.Symbol != parameters.Symbol || (trading.SnapshotRef != "" && orderBook.Symbol != trading.Symbol) {
+		return fmt.Errorf("%w: order-book Snapshot does not describe the requested security", ErrInvalidRiskSnapshot)
 	}
 	orderBookAsOf, parseErr := time.Parse(time.RFC3339Nano, orderBook.SystemAsOf)
 	if parseErr != nil || orderBookAsOf.After(request.SystemAsOf.UTC()) {
@@ -321,10 +309,10 @@ func validateRiskLimitPoolBinding(
 	if limitPool.SnapshotRef != request.LimitPoolSnapshotRef || limitPool.PurposeCode != riskPurposeCode {
 		return fmt.Errorf("%w: limit-pool Snapshot identity or purpose does not match the request", ErrInvalidRiskSnapshot)
 	}
-	if limitPool.Symbol != parameters.Symbol || limitPool.Symbol != trading.Symbol {
-		return fmt.Errorf("%w: limit-pool Snapshot does not describe the authorized security", ErrInvalidRiskSnapshot)
+	if limitPool.Symbol != parameters.Symbol || (trading.SnapshotRef != "" && limitPool.Symbol != trading.Symbol) {
+		return fmt.Errorf("%w: limit-pool Snapshot does not describe the requested security", ErrInvalidRiskSnapshot)
 	}
-	if limitPool.TradeDate != parameters.TradeDate || limitPool.TradeDate != trading.TradeDate {
+	if limitPool.TradeDate != parameters.TradeDate || (trading.SnapshotRef != "" && limitPool.TradeDate != trading.TradeDate) {
 		return fmt.Errorf("%w: limit-pool trade_date differs from the request", ErrInvalidRiskSnapshot)
 	}
 	// as-of 语义：涨跌停池按交易日收盘后固化，允许复用更早发布的快照，但绝不能使用
@@ -337,12 +325,18 @@ func validateRiskLimitPoolBinding(
 	return nil
 }
 
-// riskInputQualityStatus 取三份证据中较差的质量；degraded 不会被升级为 valid。
-func riskInputQualityStatus(tradingQuality, orderBookQuality, limitPoolQuality string) string {
-	if tradingQuality == "degraded" || orderBookQuality == "degraded" || limitPoolQuality == "degraded" {
+// 缺少任一类事实或任一快照降级，整体输入质量至少 degraded。
+func riskInputQualityStatus(trading TradingFactsSnapshot, orderBook OrderBookFactsSnapshot, limitPool LimitPoolFactsSnapshot) string {
+	if trading.SnapshotRef == "" || orderBook.SnapshotRef == "" || limitPool.SnapshotRef == "" ||
+		trading.QualityStatus == "degraded" || orderBook.QualityStatus == "degraded" || limitPool.QualityStatus == "degraded" {
 		return "degraded"
 	}
 	return "valid"
+}
+
+func validRiskReferencePair(snapshotRef, authorizationRef string) bool {
+	if snapshotRef == "" || authorizationRef == "" { return snapshotRef == "" && authorizationRef == "" }
+	return strings.TrimSpace(snapshotRef) == snapshotRef && strings.TrimSpace(authorizationRef) == authorizationRef
 }
 
 func decodeRiskParameters(raw json.RawMessage) (riskParameters, error) {
