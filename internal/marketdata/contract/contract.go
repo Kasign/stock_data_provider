@@ -80,6 +80,17 @@ type TradingFactsInputReason = marketdataapp.TradingFactsInputReason
 
 const TradingFactsInputPITUnavailable = marketdataapp.TradingFactsInputPITUnavailable
 
+type OrderBookFactsInputError = marketdataapp.OrderBookFactsInputError
+type OrderBookFactsInputReason = marketdataapp.OrderBookFactsInputReason
+type LimitPoolFactsInputError = marketdataapp.LimitPoolFactsInputError
+type LimitPoolFactsInputReason = marketdataapp.LimitPoolFactsInputReason
+const (
+ OrderBookFactsInputSourceUnavailable = marketdataapp.OrderBookFactsInputSourceUnavailable
+ OrderBookFactsInputSourceIncomplete = marketdataapp.OrderBookFactsInputSourceIncomplete
+ LimitPoolFactsInputSourceUnavailable = marketdataapp.LimitPoolFactsInputSourceUnavailable
+ LimitPoolFactsInputSourceIncomplete = marketdataapp.LimitPoolFactsInputSourceIncomplete
+)
+
 // 网络层端口别名。
 type (
 	HTTPDoer        = marketdataprovider.HTTPDoer

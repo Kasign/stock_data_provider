@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
@@ -61,5 +62,35 @@ func TestDataServiceFetchOrderBookFailsClosedWithoutProviders(t *testing.T) {
 	service := NewWithCapabilities(nil, nil, nil, nil, nil, 0, 0, 120, 1000, ResilienceConfig{}, nil)
 	if _, err := service.FetchOrderBook(context.Background(), "600519.SH"); err == nil {
 		t.Fatal("missing order-book provider must fail closed")
+	} else {
+		var input *app.OrderBookFactsInputError
+		if !errors.As(err, &input) || input.Reason != app.OrderBookFactsInputSourceUnavailable { t.Fatalf("error = %v, want source_unavailable", err) }
 	}
+}
+
+
+func TestDataServiceFetchOrderBookClassifiesExhaustedSources(t *testing.T) {
+ cases := []struct { name string; stub orderBookProviderStub; want app.OrderBookFactsInputReason }{
+  {"source unavailable", orderBookProviderStub{name:"eastmoney",err:errors.New("connection reset")}, app.OrderBookFactsInputSourceUnavailable},
+  {"source incomplete", orderBookProviderStub{name:"eastmoney",book:&model.OrderBook{Symbol:"600519.SH",Source:"eastmoney"}}, app.OrderBookFactsInputSourceIncomplete},
+ }
+ for _, tc := range cases {
+  t.Run(tc.name,func(t *testing.T) {
+   svc:=NewWithCapabilities(nil,nil,nil,nil,nil,0,0,120,1000,ResilienceConfig{},nil)
+   svc.SetOrderBookProviders([]provider.OrderBookProvider{tc.stub})
+   _,err:=svc.FetchOrderBook(context.Background(),"600519.SH")
+   var input *app.OrderBookFactsInputError
+   if !errors.As(err,&input)||input.Reason!=tc.want { t.Fatalf("error=%v want=%q",err,tc.want) }
+  })
+ }
+}
+
+func TestDataServiceFetchOrderBookCancellationIsNotInputGap(t *testing.T) {
+ ctx,cancel:=context.WithCancel(context.Background()); cancel()
+ svc:=NewWithCapabilities(nil,nil,nil,nil,nil,0,0,120,1000,ResilienceConfig{},nil)
+ svc.SetOrderBookProviders([]provider.OrderBookProvider{orderBookProviderStub{name:"eastmoney"}})
+ _,err:=svc.FetchOrderBook(ctx,"600519.SH")
+ if !errors.Is(err,context.Canceled) { t.Fatalf("error=%v want context.Canceled",err) }
+ var input *app.OrderBookFactsInputError
+ if errors.As(err,&input) { t.Fatal("cancellation was classified as missing facts") }
 }

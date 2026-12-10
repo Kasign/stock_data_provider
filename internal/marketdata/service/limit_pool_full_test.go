@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
@@ -78,6 +79,9 @@ func TestFetchFullLimitPoolRejectsPartialPool(t *testing.T) {
 		t.Fatal("partial pool must be rejected")
 	} else if !errors.Is(err, ErrLimitPoolSourceIncomplete) {
 		t.Fatalf("partial pool error = %v, want ErrLimitPoolSourceIncomplete", err)
+	} else {
+		var input *app.LimitPoolFactsInputError
+		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceIncomplete { t.Fatalf("error=%v want source_incomplete", err) }
 	}
 }
 
@@ -94,6 +98,9 @@ func TestFetchFullLimitPoolClassifiesUnavailableSource(t *testing.T) {
 		t.Fatal("unavailable source must return an error")
 	} else if !errors.Is(err, ErrLimitPoolSourceUnavailable) {
 		t.Fatalf("unavailable source error = %v, want ErrLimitPoolSourceUnavailable", err)
+	} else {
+		var input *app.LimitPoolFactsInputError
+		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable { t.Fatalf("error=%v want source_unavailable", err) }
 	}
 }
 

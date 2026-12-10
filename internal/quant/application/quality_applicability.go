@@ -29,6 +29,10 @@ const (
 	// 请求的 as_of 时点没有可用的 PIT 记录。与 close-series 的 PIT 缺口分开命名，
 	// 因为两者的补救动作不同（补日线 vs 补交易状态采集）。
 	ReasonInputTradingFactsUnavailable = "input_trading_facts_unavailable"
+	ReasonInputOrderBookUnavailable = "input_order_book_unavailable"
+	ReasonInputOrderBookIncomplete = "input_order_book_incomplete"
+	ReasonInputLimitPoolUnavailable = "input_limit_pool_unavailable"
+	ReasonInputLimitPoolIncomplete = "input_limit_pool_incomplete"
 )
 
 // InputQualityFacts 是 Data Snapshot 已经记录的、用于适用性判定的全部事实。

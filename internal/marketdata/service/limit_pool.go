@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
@@ -15,8 +16,8 @@ import (
 // 区分这两类不是措辞问题：源不可用（网络/协议/超时）重试可能成功，
 // 源返回不自洽的池（部分行、下界总量）重试没有意义。上层诊断与告警需要据此分流。
 var (
-	ErrLimitPoolSourceUnavailable = errors.New("limit-pool source unavailable")
-	ErrLimitPoolSourceIncomplete  = errors.New("limit-pool source returned an incomplete or inconsistent pool")
+	ErrLimitPoolSourceUnavailable = app.ErrLimitPoolFactsSourceUnavailable
+	ErrLimitPoolSourceIncomplete  = app.ErrLimitPoolFactsSourceIncomplete
 )
 
 // FetchFullLimitPool 按配置的 Provider 顺序读取指定交易日的**全量**涨跌停池。
@@ -30,7 +31,7 @@ func (s *DataService) FetchFullLimitPool(
 	ctx context.Context, poolType, tradeDate string,
 ) (*model.LimitPoolSnapshot, error) {
 	if s == nil || len(s.limitPoolProviders) == 0 {
-		return nil, fmt.Errorf("%w: no enabled limit-pool provider", ErrLimitPoolSourceUnavailable)
+		return nil, &app.LimitPoolFactsInputError{Reason: app.LimitPoolFactsInputSourceUnavailable, Detail: "no enabled limit-pool provider"}
 	}
 	poolType = strings.ToLower(strings.TrimSpace(poolType))
 	if poolType != "up" && poolType != "down" {
@@ -52,6 +53,7 @@ func (s *DataService) FetchFullLimitPool(
 		}
 		snapshot, fetchErr := full.FetchFullLimitPool(ctx, poolType, tradeDate)
 		if fetchErr != nil {
+			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) { return nil, fetchErr }
 			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
 			continue
 		}
@@ -63,14 +65,11 @@ func (s *DataService) FetchFullLimitPool(
 		// 零事件池是合法结果：是否可用由载荷层结合同日兄弟池判定，这里原样返回。
 		return snapshot, nil
 	}
-	sentinel := ErrLimitPoolSourceUnavailable
-	if incomplete {
-		sentinel = ErrLimitPoolSourceIncomplete
-	}
-	if len(failures) == 0 {
-		return nil, fmt.Errorf("%w: all limit-pool providers returned no usable data", sentinel)
-	}
-	return nil, fmt.Errorf("%w: %s", sentinel, strings.Join(failures, "; "))
+	reason := app.LimitPoolFactsInputSourceUnavailable
+	if incomplete { reason = app.LimitPoolFactsInputSourceIncomplete }
+	detail := strings.Join(failures, "; ")
+	if detail == "" { detail = "all limit-pool providers returned no usable data" }
+	return nil, &app.LimitPoolFactsInputError{Reason: reason, Detail: detail}
 }
 
 func validateFullLimitPool(poolType, tradeDate, providerName string, snapshot *model.LimitPoolSnapshot) error {
