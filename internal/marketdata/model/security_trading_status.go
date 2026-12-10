@@ -22,6 +22,12 @@ const (
 	SuspensionStatusResumed       SuspensionStatus = "resumed"
 )
 
+// SecurityTradingStatusQualityDiagnostic preserves the reason a required historical fact could not be verified.
+type SecurityTradingStatusQualityDiagnostic struct {
+	Fact   string `json:"fact"`
+	Detail string `json:"detail"`
+}
+
 // SecurityTradingStatusSnapshot records exchange-calendar, effective-name and suspension evidence
 // for a specific symbol/date. Unknown fields are deliberately separate from normal status.
 type SecurityTradingStatusSnapshot struct {
@@ -52,4 +58,5 @@ type SecurityTradingStatusSnapshot struct {
 	SystemObservedAt          *time.Time        `json:"system_observed_at,omitempty"`
 	QualityStatus             QualityStatus     `json:"quality_status"`
 	QualityReasons            []string          `json:"quality_reasons,omitempty"`
+	QualityDiagnostics        []SecurityTradingStatusQualityDiagnostic `json:"quality_diagnostics,omitempty"`
 }
