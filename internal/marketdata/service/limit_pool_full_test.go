@@ -81,7 +81,9 @@ func TestFetchFullLimitPoolRejectsPartialPool(t *testing.T) {
 		t.Fatalf("partial pool error = %v, want ErrLimitPoolSourceIncomplete", err)
 	} else {
 		var input *app.LimitPoolFactsInputError
-		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceIncomplete { t.Fatalf("error=%v want source_incomplete", err) }
+		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceIncomplete {
+			t.Fatalf("error = %v, want source_incomplete", err)
+		}
 	}
 }
 
@@ -100,7 +102,9 @@ func TestFetchFullLimitPoolClassifiesUnavailableSource(t *testing.T) {
 		t.Fatalf("unavailable source error = %v, want ErrLimitPoolSourceUnavailable", err)
 	} else {
 		var input *app.LimitPoolFactsInputError
-		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable { t.Fatalf("error=%v want source_unavailable", err) }
+		if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
+			t.Fatalf("error = %v, want source_unavailable", err)
+		}
 	}
 }
 

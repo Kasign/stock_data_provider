@@ -91,24 +91,61 @@ func TestTradingFactsInputNotApplicableLeavesOtherErrorsUntouched(t *testing.T) 
 
 
 func TestOrderBookAndLimitPoolInputNotApplicableMapDataReasons(t *testing.T) {
- cases := []struct { name string; err error; mapper func(error) error; want string }{
-  {"order book unavailable", &marketdatacontract.OrderBookFactsInputError{Reason: marketdatacontract.OrderBookFactsInputSourceUnavailable}, orderBookFactsInputNotApplicable, application.ReasonInputOrderBookUnavailable},
-  {"order book incomplete", &marketdatacontract.OrderBookFactsInputError{Reason: marketdatacontract.OrderBookFactsInputSourceIncomplete}, orderBookFactsInputNotApplicable, application.ReasonInputOrderBookIncomplete},
-  {"limit pool unavailable", &marketdatacontract.LimitPoolFactsInputError{Reason: marketdatacontract.LimitPoolFactsInputSourceUnavailable}, limitPoolFactsInputNotApplicable, application.ReasonInputLimitPoolUnavailable},
-  {"limit pool incomplete", &marketdatacontract.LimitPoolFactsInputError{Reason: marketdatacontract.LimitPoolFactsInputSourceIncomplete}, limitPoolFactsInputNotApplicable, application.ReasonInputLimitPoolIncomplete},
- }
- for _, tc := range cases {
-  t.Run(tc.name, func(t *testing.T) {
-   mapped := tc.mapper(fmt.Errorf("create facts: %w", tc.err))
-   var applicability *application.InputNotApplicableError
-   if !errors.As(mapped, &applicability) || applicability.ReasonCode != tc.want { t.Fatalf("mapped = %v, want %q", mapped, tc.want) }
-  })
- }
+	tests := []struct {
+		name   string
+		err    error
+		mapper func(error) error
+		want   string
+	}{
+		{
+			name: "order book unavailable",
+			err: &marketdatacontract.OrderBookFactsInputError{
+				Reason: marketdatacontract.OrderBookFactsInputSourceUnavailable,
+			},
+			mapper: orderBookFactsInputNotApplicable,
+			want:   application.ReasonInputOrderBookUnavailable,
+		},
+		{
+			name: "order book incomplete",
+			err: &marketdatacontract.OrderBookFactsInputError{
+				Reason: marketdatacontract.OrderBookFactsInputSourceIncomplete,
+			},
+			mapper: orderBookFactsInputNotApplicable,
+			want:   application.ReasonInputOrderBookIncomplete,
+		},
+		{
+			name: "limit pool unavailable",
+			err: &marketdatacontract.LimitPoolFactsInputError{
+				Reason: marketdatacontract.LimitPoolFactsInputSourceUnavailable,
+			},
+			mapper: limitPoolFactsInputNotApplicable,
+			want:   application.ReasonInputLimitPoolUnavailable,
+		},
+		{
+			name: "limit pool incomplete",
+			err: &marketdatacontract.LimitPoolFactsInputError{
+				Reason: marketdatacontract.LimitPoolFactsInputSourceIncomplete,
+			},
+			mapper: limitPoolFactsInputNotApplicable,
+			want:   application.ReasonInputLimitPoolIncomplete,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mapped := tc.mapper(fmt.Errorf("create facts: %w", tc.err))
+			var applicability *application.InputNotApplicableError
+			if !errors.As(mapped, &applicability) || applicability.ReasonCode != tc.want {
+				t.Fatalf("mapped = %v, want reason %q", mapped, tc.want)
+			}
+		})
+	}
 }
 
 func TestOrderBookAndLimitPoolInputNotApplicableDoNotHideInfrastructureErrors(t *testing.T) {
- original := errors.New("snapshot storage failed")
- for _, mapper := range []func(error) error{orderBookFactsInputNotApplicable, limitPoolFactsInputNotApplicable} {
-  if got := mapper(original); got != original { t.Fatalf("infrastructure error was rewritten: %v", got) }
- }
+	original := errors.New("snapshot storage failed")
+	for _, mapper := range []func(error) error{orderBookFactsInputNotApplicable, limitPoolFactsInputNotApplicable} {
+		if got := mapper(original); got != original {
+			t.Fatalf("infrastructure error was rewritten: %v", got)
+		}
+	}
 }

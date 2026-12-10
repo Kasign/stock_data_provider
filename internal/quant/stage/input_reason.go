@@ -80,3 +80,38 @@ func limitPoolFactsInputNotApplicable(err error) error {
  }
  return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reason}, err)
 }
+// orderBookFactsInputNotApplicable maps only Data's explicit exhausted-source classifications.
+// Authorization, persistence, PIT binding and payload-validation failures remain execution errors.
+func orderBookFactsInputNotApplicable(err error) error {
+	var input *marketdatacontract.OrderBookFactsInputError
+	if !errors.As(err, &input) || input == nil {
+		return err
+	}
+	var reason string
+	switch input.Reason {
+	case marketdatacontract.OrderBookFactsInputSourceUnavailable:
+		reason = application.ReasonInputOrderBookUnavailable
+	case marketdatacontract.OrderBookFactsInputSourceIncomplete:
+		reason = application.ReasonInputOrderBookIncomplete
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reason}, err)
+}
+
+func limitPoolFactsInputNotApplicable(err error) error {
+	var input *marketdatacontract.LimitPoolFactsInputError
+	if !errors.As(err, &input) || input == nil {
+		return err
+	}
+	var reason string
+	switch input.Reason {
+	case marketdatacontract.LimitPoolFactsInputSourceUnavailable:
+		reason = application.ReasonInputLimitPoolUnavailable
+	case marketdatacontract.LimitPoolFactsInputSourceIncomplete:
+		reason = application.ReasonInputLimitPoolIncomplete
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reason}, err)
+}
