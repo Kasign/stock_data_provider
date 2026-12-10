@@ -95,7 +95,7 @@ func TestMySQLResultReaderPreservesAssociationAndRecordFailures(t *testing.T) {
 		associationErr error
 		recordErr      error
 		mutateRecord   bool
-		want            error
+		want           error
 	}{
 		{name: "association storage unavailable", associationErr: errors.New("Researchflow storage unavailable"), want: quantapplication.ErrAuthorizationUnavailable},
 		{name: "result storage unavailable", recordErr: errors.New("MariaDB unavailable"), want: quantapplication.ErrAuthorizationUnavailable},

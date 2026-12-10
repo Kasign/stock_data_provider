@@ -19,13 +19,13 @@ func TestMySQLAccessAuditorAppendsCompactReadDiagnostic(t *testing.T) {
 		t.Fatal(err)
 	}
 	event := application.AccessAuditEvent{
-		RunRef: "run_0123456789abcdef0123456789abcdef",
-		SubjectRef: "service:researchflow",
-		ResourceRef: "quant_result:sha256:" + strings.Repeat("a", 64),
-		Decision: "allowed",
-		ReasonCode: "result_read",
+		RunRef:           "run_0123456789abcdef0123456789abcdef",
+		SubjectRef:       "service:researchflow",
+		ResourceRef:      "quant_result:sha256:" + strings.Repeat("a", 64),
+		Decision:         "allowed",
+		ReasonCode:       "result_read",
 		AuthorizationRef: "researchflow:run_0123456789abcdef0123456789abcdef",
-		OccurredAt: time.Date(2026, 11, 20, 3, 0, 0, 123456789, time.UTC),
+		OccurredAt:       time.Date(2026, 11, 20, 3, 0, 0, 123456789, time.UTC),
 	}
 	if err := auditor.RecordResultAccess(ctx, event); err != nil {
 		t.Fatalf("RecordResultAccess: %v", err)
@@ -53,12 +53,12 @@ func TestMySQLAccessAuditorRejectsInvalidEventAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	valid := application.AccessAuditEvent{
-		RunRef: "run_abcdef0123456789abcdef0123456789",
-		SubjectRef: "service:researchflow",
+		RunRef:      "run_abcdef0123456789abcdef0123456789",
+		SubjectRef:  "service:researchflow",
 		ResourceRef: "quant_result:sha256:" + strings.Repeat("b", 64),
-		Decision: "denied",
-		ReasonCode: "result_not_associated_with_run",
-		OccurredAt: time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC),
+		Decision:    "denied",
+		ReasonCode:  "result_not_associated_with_run",
+		OccurredAt:  time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC),
 	}
 	missingRun := valid
 	missingRun.RunRef = ""
