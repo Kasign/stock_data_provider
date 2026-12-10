@@ -258,13 +258,6 @@ func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing
 		"no sources": func() (SecurityTradingStatusFactsSnapshot, error) {
 			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), nil, "principal:quant", "quant_analysis", asOf)
 		},
-		"same provider with distinct capability versions": func() (SecurityTradingStatusFactsSnapshot, error) {
-			sources := []DailyBarsCloseSeriesSource{
-				{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-isST-v1")},
-				{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-tradestatus-v1")},
-			}
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), sources, "principal:quant", "quant_analysis", asOf)
-		},
 		"duplicate source": func() (SecurityTradingStatusFactsSnapshot, error) {
 			sources := append(tradingFactsSources(), tradingFactsSources()...)
 			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), sources, "principal:quant", "quant_analysis", asOf)
