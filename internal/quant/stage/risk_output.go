@@ -193,6 +193,9 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 		return ErrInvalidRiskStageOutput
 	}
 	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil { return err }
+	if len(summary.MissingFacts) > 0 && summary.QualityStatus != "degraded" {
+		return ErrInvalidRiskStageOutput
+	}
 	if err := validateRiskMissingFactReasons(summary.MissingFactReasons); err != nil { return err }
 	switch summary.DecisionStatus {
 	case string(risk.DecisionPass):
