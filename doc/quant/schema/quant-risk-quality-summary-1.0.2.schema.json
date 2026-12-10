@@ -91,6 +91,25 @@
     {
       "if": {
         "properties": {
+          "missing_facts": {
+            "minItems": 1
+          }
+        },
+        "required": [
+          "missing_facts"
+        ]
+      },
+      "then": {
+        "properties": {
+          "quality_status": {
+            "const": "degraded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
           "decision_status": {
             "const": "pass"
           }
