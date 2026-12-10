@@ -99,7 +99,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 归属裁决完成；Data 输入错误分类已实现；Quant Application 支持三类快照成对可选和全部缺失时 fail-closed 评估；Risk Stage 三类 Creator 全部尝试并透出稳定缺失原因码；Risk Stage Output 4.0.0、QualitySummary 1.0.2 已发布，引用按真实快照/授权成对输出 | 单类/多类缺失、普通错误、授权/PIT/存储错误、取消/Deadline 等测试完整；Schema/Bootstrap/消费端一致；Test/Race/Vet/CI 和真实 Run 验收 | IN_PROGRESS（已新增全缺失场景测试，尚未运行；仍需补异常路径测试与消费端复核；AR-01/03/04 待实施，AR-05 待核实） |
+| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 归属裁决完成；AR-02 主体代码、部分事实质量语义和新 Schema 修复已实施；单/双/全缺失及异常路径测试已补 | 最新 SHA 的 Test/Race/Vet/CI、Schema/Golden 门禁和真实 Run 验收；随后继续 AR-01/03/04，AR-05 待核实 | IN_PROGRESS（测试已补但尚未取得最新 SHA 验证结论；真实 Run 未验收） |
 | P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
