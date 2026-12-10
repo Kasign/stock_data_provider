@@ -95,8 +95,8 @@ func TestBuildTradingStatusFactsPayloadKeepsNonTradingDayAvailable(t *testing.T)
 
 func TestBuildTradingStatusFactsPayloadRejectsUnusableRecords(t *testing.T) {
 	for name, mutate := range map[string]func(*model.SecurityTradingStatusSnapshot){
-		"invalid quality": func(record *model.SecurityTradingStatusSnapshot) { record.QualityStatus = model.QualityInvalid },
-		"missing source":  func(record *model.SecurityTradingStatusSnapshot) { record.Source = "" },
+		"invalid quality":     func(record *model.SecurityTradingStatusSnapshot) { record.QualityStatus = model.QualityInvalid },
+		"missing source":      func(record *model.SecurityTradingStatusSnapshot) { record.Source = "" },
 		"symbol mismatch":     func(record *model.SecurityTradingStatusSnapshot) { record.Symbol = "000001.SZ" },
 		"trade date mismatch": func(record *model.SecurityTradingStatusSnapshot) { record.TradeDate = "2026-11-24" },
 	} {
