@@ -3,14 +3,14 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-10
-- 当前源码基线：`f4fb657d2174cc741c00e36894b49ca100dbea12`；该 SHA 的 Required Checks、Go Test Suite、Integration CI、Quant module validation 全部 completed/success。真实部署环境 Run 尚未复验。
+- 当前源码基线：`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`；该 SHA 的 Required Checks、Go Test Suite、Integration CI 均 completed/success。该 SHA 未触发 Quant module validation；上一代码基线 `f4fb657d2174cc741c00e36894b49ca100dbea12` 的四组工作流均 success。真实部署环境 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-10）
 
-- 当前分支 `repair_all`，本轮开始前 HEAD 为 `3fa7397a122ec7c75f95ce55115b8486eb8622b7`。新规约明确个人使用、数据库可清空重建，不做旧逻辑兼容；本轮代码和文档修改已完成，测试与 CI 已按最终代码 SHA 统一执行并通过。
+- 当前分支 `repair_all`，本轮核对 HEAD 为 `6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`。个人使用按最新逻辑设计，数据库可清空重建，不做旧逻辑兼容。`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605` 的 Required Checks、Go Test Suite、Integration CI 均已通过；此前 `97dd49d` 的对应工作流因后续提交触发而取消，不作为失败。
 - **Quant Result 读取简化（2026-12-10，已完成）**：移除 Quant Result 独立策略版本、策略快照、Owner 发布/撤销 API 和策略管理审计表。Researchflow 仍先完成 Owner GetRun 的 Run 资源归属检查；Quant 读取前验证 Run→Stage Output→result_id 关联，再验证 Manifest/Fingerprint/Payload。保留精简读取诊断，不改 Risk Gate 和 Risk 事实质量门禁。Quant Migration V1 改为最新基线，已有数据库需清空后重建。SHA `f4fb657d2174cc741c00e36894b49ca100dbea12` 的 Quant L3 MariaDB/Redis 结果读取验证通过。
 - 完整报告 v2 的 P1-01～P1-09 代码与 WebUI 接线已完成：`run-result-2.0.0`、Research 两层规则结论、结论→证据单向引用、LLM 可选、降级报告、News Feed + 四个 Quant Stage 并行模板、`output_kind` 准入门禁、Server Projector/Research Service 装配、RunResult 授权读取路由和 WebUI 报告视图均已存在。
 - Server 生产组合现在会在 News Feed 与 Quant 能力均已装配时创建 Research Service、Run Evidence Materializer 和 Report Projector，并把 Projector 交给 Researchflow Runtime；不再是 Runtime 传入 nil。未配置 News Feed 时，完整报告模板不会注册，Owner 模板清单会返回不可用原因。
@@ -21,6 +21,9 @@
 - 目标 NAS 部署、WebUI 从创建报告型 Run 到完整报告展示的真实 E2E，以及页面创建报告型任务的独立决策仍未完成。
 - 2026-12-09 生产复验确认 DATA-011：复权行情请求的 Provider 全部失败时，原逻辑没有独立执行不复权采集。修复在 `1fe0ae46499e9e5a31aefb1c7e14d7806b9efd59` 增加独立 none 采集路径；`TestAdjustedDailyBarsProviderFailureStillPreparesUnadjustedPITRevision` 已在 MariaDB/Redis Integration CI 通过，MarketData gofmt/Test/Race/Vet、根模块 Test/Race/Vet、Required Checks、Go test suite、Integration CI 均通过。真实部署后产生 none revision 并由 Quant SMA20 成功读取仍待验证。
 - 本轮之前的 DATA-010 多 Provider PIT 修复与历史风险事实多源 fallback 是独立工作；本轮不把它们扩展成新任务线。
+- **QNT-DIAG-001 复核（2026-12-10）**：源码已确认 Data 与 Quant 的覆盖率门槛不同，不是同一指标的计算冲突。Data 使用 `ceil(min(ExpectedTradingDays, RequestedLimit) × 65%)` 作为最低 bars 数；Quant 从 SMA20/Factor Registry 读取 `MinimumCoverage=1.0`，并用 `min(ExpectedTradingDays, RequestedLimit)` 作分母进行精确比例比较。Data 通过而 Quant 报 `input_coverage_below_policy`，表示样本达到 Data 的准备底线、但未达到 Quant 完整窗口要求；不能据此降低 Quant 门槛。Run 输出中的算法 `sample_count`（如 6/20/61）不等同于输入诊断中的 `observed_bars`，必须以每个 Stage 的 `diagnostic_details.input_quality` 为准。
+- **Risk 事实口径（2026-12-10，方案已确定）**：继续 fail-closed。BaoStock 日线 `tradestatus=0/1` 只区分全天停牌/当天发生过交易；`tradestatus=1` 不能证明盘中从未停牌。现阶段不把它作为“无停牌”完整事实，不增加会把未知改成正常的 Provider fallback，也不放宽 Risk 门禁。真实来源未能证明所需时间粒度时，保持 unavailable/unknown。
+- 下一步以真实 Run 补证：逐 Stage 保存 `observed_bars`、`expected_trading_days`、`requested_limit`、`expected_sample_bars`、`actual_coverage`、`minimum_coverage`、`coverage_sufficient` 和 `coverage_at_or_above_policy`；Risk 则按 Run/Stage/Attempt/Correlation ID 查服务端底层日志。拿到证据后只修复实际请求窗口、采集或数据源问题，不修改质量门槛。
 
 ## 2026-12-09 研究 Run 可观测性（并入既有生产闭环）
 

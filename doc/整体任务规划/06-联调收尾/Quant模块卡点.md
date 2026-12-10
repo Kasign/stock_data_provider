@@ -1,7 +1,7 @@
 # Quant 模块卡点
 
 - 最后核验：2026-12-10
-- 代码基线：`f4fb657d2174cc741c00e36894b49ca100dbea12`
+- 代码基线：`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`
 - 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
 - 模块任务范围：[Quant 模块总规划](../../quant/模块总任务规划和进度.md)
 
@@ -25,6 +25,13 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 当前修复：`PrepareRunInputs` 在 `CreateRun` 采样 `SystemAsOf` 前，按 Stage 参数合并同证券日线窗口，调用 Data 当前视图 Application Port 准备未复权日线；Risk 准备独立执行。普通准备失败不阻断 Run，最终由各 Stage PIT/质量/覆盖率检查给出自己的结果。
 - 已增加针对窗口合并、不同证券、普通错误、超时及无效参数的测试；尚未执行 gofmt、Go Test、Race、Vet、CI 或真实 Run。
 - 真实验收目标仍是：至少一个独立 Quant Stage 成功产出可读结果；不能以 Run 创建成功、预准备请求成功或某个 CI 通过替代。
+
+## 2026-12-10 覆盖率与 Risk 事实口径复核
+
+- Data 日线准备门槛为 `ceil(min(ExpectedTradingDays, RequestedLimit) × 65%)`；Quant SMA20/Factor Registry 的 `MinimumCoverage=1.0`，要求完整覆盖 `min(ExpectedTradingDays, RequestedLimit)`。Data 通过但 Quant 阻断是当前两层门槛的预期差异，不应通过降低 Quant 门槛解决。
+- Quant blocked diagnostic 已携带 `observed_bars`、`expected_trading_days`、`requested_limit`、`expected_sample_bars`、`actual_coverage` 和 `minimum_coverage`。真实 Run 的算法 `sample_count` 不等于输入覆盖率中的 `observed_bars`；下一步必须读取 `diagnostic_details.input_quality`，确认每个 Stage 的实际分母与比例后再修请求窗口或采集路径。
+- Risk 保持严格口径：BaoStock 日线 `tradestatus=0` 可表示全天停牌，`tradestatus=1` 只表示当日发生过交易，不能证明盘中没有停牌。当前不把 `tradestatus=1` 直接当作完整的“正常/无停牌”事实，不新增猜测式 fallback，不放宽 Risk 门禁。
+- Risk 底层失败仍需按 Run/Stage/Attempt/Correlation ID 查服务端日志；缺少可信交易状态、涨跌停或可成交量事实时继续 fail-closed。
 
 ## 当前卡点
 

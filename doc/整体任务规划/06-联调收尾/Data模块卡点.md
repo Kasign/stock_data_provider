@@ -1,7 +1,7 @@
 # Data 模块卡点
 
 - 最后核验：2026-12-09
-- 代码基线：`cf0fa4d7419a4d09446abfdee7256639877ce2b8`
+- 代码基线：`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -16,6 +16,12 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - Data Module 通过 `GetDailyBarsV2` 暴露 Data-owned Application Port，Root/Quant 只调用该窄接口。
 - 当前视图请求不带 PIT cutoff，委托既有 Reader/DataService，复用缓存、MariaDB 增量缺口检查和 Data Provider fallback；PIT Stage 仍走历史版本读取，不由该预准备入口替代。
 - 本组代码尚未完成 gofmt、Go Test、Race、Vet、CI 和真实 Run 验收；不能把接口接线视为 DATA-011 真实消费已完成。
+
+## 2026-12-10 Risk 事实来源边界
+
+- BaoStock 日线 `tradestatus=0/1` 的粒度是交易日：0 表示全天停牌，1 表示当日发生过交易。1 不能证明当日盘中从未停牌，因此不能直接将它作为完整的 `suspension_status=normal` 事实。
+- 在没有可核验的历史盘中停牌来源前，Data 不把 BaoStock `tradestatus=1` 当作“无停牌”兜底事实；缺失仍明确返回 unavailable/unknown。Risk 继续 fail-closed。
+- BaoStock `isST` 是独立的历史风险警示能力，不等于停牌状态能力；不得因已有 ST fallback 而推断停牌事实也已覆盖。
 
 ## 当前卡点
 
