@@ -238,3 +238,40 @@ func TestRiskAdapterStopsBeforeCreatorsWhenDeadlineExpired(t *testing.T) {
 		t.Fatalf("creator calls = %d/%d/%d, want 0/0/0", trading.calls, orderBook.calls, limitPool.calls)
 	}
 }
+
+
+func TestRiskAdapterStopsWhenCreatorReturnsContextError(t *testing.T) {
+	for _, creatorErr := range []error{context.Canceled, context.DeadlineExceeded} {
+		t.Run(creatorErr.Error(), func(t *testing.T) {
+			trading := &riskTradingCreatorFake{
+				fn: func(context.Context) (string, string, error) {
+					return "", "", creatorErr
+				},
+			}
+			orderBook := &riskOrderBookCreatorFake{}
+			limitPool := &riskLimitPoolCreatorFake{}
+			now := time.Date(2026, 11, 25, 16, 0, 0, 0, time.UTC)
+			service, err := application.NewCreateRiskService(
+				&riskTradingReaderFake{}, &riskOrderBookReaderFake{}, &riskLimitPoolReaderFake{},
+				riskDecisionIDFake{}, result.NewMemoryRepository(), func() time.Time { return now },
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			adapter, err := NewRiskAdapter(trading, orderBook, limitPool, service)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, _, err = adapter.Execute(context.Background(), RiskRequest{
+				Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
+			})
+			if !errors.Is(err, creatorErr) {
+				t.Fatalf("Execute() error = %v, want %v", err, creatorErr)
+			}
+			if trading.calls != 1 || orderBook.calls != 0 || limitPool.calls != 0 {
+				t.Fatalf("creator calls = %d/%d/%d, want 1/0/0", trading.calls, orderBook.calls, limitPool.calls)
+			}
+		})
+	}
+}
