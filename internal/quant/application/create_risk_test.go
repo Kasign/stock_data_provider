@@ -172,8 +172,8 @@ func TestCreateRiskServiceProducesTraceableRejection(t *testing.T) {
 		execution.Manifest.SecurityID != snapshot.Symbol || execution.Manifest.TradeDate != snapshot.TradeDate {
 		t.Fatalf("unexpected manifest identity: %+v", execution.Manifest)
 	}
-	if execution.Manifest.QualityStatus != "valid" {
-		t.Fatalf("manifest quality_status = %q, want valid", execution.Manifest.QualityStatus)
+	if execution.Manifest.QualityStatus != "degraded" {
+		t.Fatalf("manifest quality_status = %q, want degraded because price_limit is missing", execution.Manifest.QualityStatus)
 	}
 	if execution.RuleSetVersion != risk.TradabilityRuleSetVersion {
 		t.Fatalf("rule set version = %q", execution.RuleSetVersion)
@@ -488,5 +488,34 @@ func TestCreateRiskServiceAssessesWhenAllFactSnapshotsAreMissing(t *testing.T) {
 	}
 	if repository.Records() != 1 {
 		t.Fatalf("persisted records = %d, want 1", repository.Records())
+	}
+}
+
+
+// A present snapshot can still contain unavailable facts; that must degrade input quality.
+func TestCreateRiskServiceDegradesQualityForUnavailableFactInsideSnapshot(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	snapshot.Facts[1] = TradingFact{
+		Key: "suspension_status", Availability: tradingFactUnavailable,
+		UnavailableReason: "suspension_status_unknown",
+	}
+	orderBook := validOrderBookFactsSnapshot()
+	limitPool := limitPoolWithStatus(validLimitPoolFactsSnapshot(), LimitPoolStatusNone, true)
+	service, _, _, _ := newCreateRiskTestServiceWithLimitPool(t, snapshot, orderBook, limitPool)
+
+	execution, err := service.Execute(context.Background(), riskTestRequest(
+		snapshot, orderBook, limitPool, mustRiskTime(t, snapshot.SystemAsOf), riskTestParameters(snapshot),
+	))
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if execution.Manifest.QualityStatus != "degraded" {
+		t.Fatalf("quality_status = %q, want degraded", execution.Manifest.QualityStatus)
+	}
+	if len(execution.MissingFacts) != 1 || execution.MissingFacts[0] != risk.TradabilityFactSuspension {
+		t.Fatalf("missing facts = %v, want only suspension_status", execution.MissingFacts)
+	}
+	if len(execution.Manifest.InputSnapshotRefs) != 3 {
+		t.Fatalf("manifest input refs = %v, want all three real snapshots", execution.Manifest.InputSnapshotRefs)
 	}
 }
