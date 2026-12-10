@@ -92,15 +92,15 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-risk-stage-output-3.0.0.schema.json",
+		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
 	}
 	qualityRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-risk-quality-summary-1.0.1.schema.json",
+		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
 	}
-	versions := []string{"1.1.0", "1.3.0", "1.4.0", "1.9.0"}
+	versions := []string{"1.1.0", "1.3.0", "1.4.0", "2.0.0"}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
