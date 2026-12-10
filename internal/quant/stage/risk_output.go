@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/application"
 	"example.com/stock-analysis-flow/internal/quant/risk"
 )
 
@@ -20,7 +21,7 @@ const (
 	RiskStageCode            = "quant.risk"
 	RiskOutputType           = "quant.risk_result"
 	RiskSchemaVersion        = "4.0.0"
-	RiskQualitySchemaVersion = "1.0.1"
+	RiskQualitySchemaVersion = "1.0.2"
 
 	// RiskPurposeCode 是风险门禁读取交易事实的用途，必须与 Data 侧允许用途一致。
 	RiskPurposeCode = quantcontract.RiskPurposeCode
@@ -57,8 +58,9 @@ type RiskOutput struct {
 	SchemaVersion string   `json:"schema_version"`
 	ResultID      string   `json:"result_id"`
 	ResultStatus  string   `json:"result_status"`
-	MissingFacts  []string `json:"missing_facts"`
-	BlockingFacts []string `json:"blocking_facts"`
+	MissingFacts       []string `json:"missing_facts"`
+	MissingFactReasons []string `json:"missing_fact_reasons"`
+	BlockingFacts      []string `json:"blocking_facts"`
 	risk.Decision
 }
 
@@ -72,8 +74,9 @@ type RiskQualitySummary struct {
 	QualityStatus  string   `json:"quality_status"`
 	DecisionStatus string   `json:"decision_status"`
 	ResultStatus   string   `json:"result_status"`
-	MissingFacts   []string `json:"missing_facts"`
-	BlockingFacts  []string `json:"blocking_facts"`
+	MissingFacts       []string `json:"missing_facts"`
+	MissingFactReasons []string `json:"missing_fact_reasons"`
+	BlockingFacts      []string `json:"blocking_facts"`
 }
 
 func ValidateRiskStageOutputJSON(payload []byte) error {
@@ -118,9 +121,8 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 			return ErrInvalidRiskStageOutput
 		}
 	}
-	if err := validateRiskFactLists(output.MissingFacts, output.BlockingFacts); err != nil {
-		return err
-	}
+	if err := validateRiskFactLists(output.MissingFacts, output.BlockingFacts); err != nil { return err }
+	if err := validateRiskMissingFactReasons(output.MissingFactReasons); err != nil { return err }
 	return validateRiskDecisionConsistency(output)
 }
 
@@ -190,9 +192,8 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 		(summary.QualityStatus != "valid" && summary.QualityStatus != "degraded") {
 		return ErrInvalidRiskStageOutput
 	}
-	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil {
-		return err
-	}
+	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil { return err }
+	if err := validateRiskMissingFactReasons(summary.MissingFactReasons); err != nil { return err }
 	switch summary.DecisionStatus {
 	case string(risk.DecisionPass):
 		if summary.ResultStatus != "completed" ||
@@ -210,6 +211,24 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 		}
 	default:
 		return ErrInvalidRiskStageOutput
+	}
+	return nil
+}
+
+func validateRiskMissingFactReasons(reasons []string) error {
+	allowed := map[string]struct{}{
+		application.ReasonInputTradingFactsUnavailable: {},
+		application.ReasonInputOrderBookUnavailable: {},
+		application.ReasonInputOrderBookIncomplete: {},
+		application.ReasonInputLimitPoolUnavailable: {},
+		application.ReasonInputLimitPoolIncomplete: {},
+	}
+	if reasons == nil { return ErrInvalidRiskStageOutput }
+	seen := make(map[string]struct{}, len(reasons))
+	for _, reason := range reasons {
+		if _, ok := allowed[reason]; !ok { return ErrInvalidRiskStageOutput }
+		if _, ok := seen[reason]; ok { return ErrInvalidRiskStageOutput }
+		seen[reason] = struct{}{}
 	}
 	return nil
 }

@@ -17,7 +17,8 @@
     "reasons",
     "input_refs",
     "missing_facts",
-    "blocking_facts"
+    "blocking_facts",
+    "missing_fact_reasons"
   ],
   "properties": {
     "schema_version": {
@@ -141,6 +142,20 @@
           "suspension_status",
           "delisting_status",
           "is_trading_day"
+        ]
+      }
+    },
+    "missing_fact_reasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "input_trading_facts_unavailable",
+          "input_order_book_unavailable",
+          "input_order_book_incomplete",
+          "input_limit_pool_unavailable",
+          "input_limit_pool_incomplete"
         ]
       }
     }

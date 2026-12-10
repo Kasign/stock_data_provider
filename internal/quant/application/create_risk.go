@@ -54,6 +54,7 @@ type RiskDecisionIDGenerator interface {
 }
 
 type CreateRiskRequest struct {
+	MissingFactReasons       []string
 	SnapshotRef               string
 	AuthorizationRef          string
 	OrderBookSnapshotRef      string
@@ -68,6 +69,7 @@ type CreateRiskRequest struct {
 // MissingFacts / BlockingFacts 直接来自事实转换，供 Stage 层写 Quality Summary，
 // 使"为什么拒绝"在 Stage Output 之外也有机器可读出口。
 type RiskExecutionResult struct {
+	MissingFactReasons []string
 	Manifest           manifest.Manifest
 	Decision           risk.Decision
 	SnapshotRef        string
@@ -205,6 +207,7 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		BlockingFacts:      append([]string{}, assessment.BlockingFacts...),
 		RuleSetVersion:     decision.RuleSetVersion,
 		InputQualityStatus: qualityStatus,
+		MissingFactReasons: append([]string{}, request.MissingFactReasons...),
 	}, nil
 }
 

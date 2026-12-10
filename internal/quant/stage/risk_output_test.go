@@ -23,7 +23,8 @@ func validRiskStageOutput() RiskOutput {
 		SchemaVersion: RiskSchemaVersion,
 		ResultID:      "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultStatus:  "rejected",
-		MissingFacts:  []string{"price_limit"},
+		MissingFacts: []string{"price_limit"},
+		MissingFactReasons: []string{},
 		BlockingFacts: []string{},
 		Decision: risk.Decision{
 			DecisionID:     "risk_decision_1",
@@ -131,7 +132,7 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
 		SchemaVersion: RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
 		QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
-		MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
 	payload, err := json.Marshal(valid)
 	if err != nil {
@@ -187,4 +188,17 @@ func TestRiskStageOutputAcceptsOnlyRealReferencePairs(t *testing.T) {
 	if err := ValidateRiskStageOutputJSON(payload); err == nil {
 		t.Fatal("output with an unmatched snapshot/authorization reference was accepted")
 	}
+}
+
+
+func TestRiskStageOutputValidatesStableMissingFactReasons(t *testing.T) {
+	output := validRiskStageOutput()
+	output.MissingFactReasons = []string{"input_order_book_incomplete"}
+	payload, err := json.Marshal(output)
+	if err != nil { t.Fatal(err) }
+	if err := ValidateRiskStageOutputJSON(payload); err != nil { t.Fatalf("stable missing fact reason rejected: %v", err) }
+	output.MissingFactReasons = []string{"provider returned HTTP 500"}
+	payload, err = json.Marshal(output)
+	if err != nil { t.Fatal(err) }
+	if err := ValidateRiskStageOutputJSON(payload); err == nil { t.Fatal("provider detail was accepted as a stable reason code") }
 }

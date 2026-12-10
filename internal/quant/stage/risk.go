@@ -69,6 +69,7 @@ func (adapter *RiskAdapter) Execute(
 	var orderBookRef, orderBookAuthorizationRef string
 	var limitPoolRef, limitPoolAuthorizationRef string
 	var creationFailures []error
+	var missingFactReasons []string
 
 	recordCreation := func(label string, err error, mapInput func(error) error) {
 		if err == nil { return }
@@ -79,6 +80,7 @@ func (adapter *RiskAdapter) Execute(
 		mapped := mapInput(err)
 		var notApplicable *application.InputNotApplicableError
 		if errors.As(mapped, &notApplicable) {
+			if notApplicable.ReasonCode != "" { missingFactReasons = append(missingFactReasons, notApplicable.ReasonCode) }
 			return
 		}
 		creationFailures = append(creationFailures, fmt.Errorf("%s: %w", label, mapped))
@@ -140,6 +142,7 @@ func (adapter *RiskAdapter) Execute(
 		OrderBookSnapshotRef: orderBookRef, OrderBookAuthorizationRef: orderBookAuthorizationRef,
 		LimitPoolSnapshotRef: limitPoolRef, LimitPoolAuthorizationRef: limitPoolAuthorizationRef,
 		SystemAsOf: request.SystemAsOf, Parameters: parameters,
+		MissingFactReasons: missingFactReasons,
 	})
 	if err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("produce authorized Risk decision: %w", err)
@@ -148,8 +151,9 @@ func (adapter *RiskAdapter) Execute(
 		SchemaVersion: RiskSchemaVersion,
 		ResultID:      execution.Manifest.ResultID,
 		ResultStatus:  execution.Manifest.ResultStatus,
-		MissingFacts:  riskFactNames(execution.MissingFacts),
-		BlockingFacts: append([]string{}, execution.BlockingFacts...),
+		MissingFacts:       riskFactNames(execution.MissingFacts),
+		MissingFactReasons: append([]string{}, execution.MissingFactReasons...),
+		BlockingFacts:      append([]string{}, execution.BlockingFacts...),
 		Decision:      execution.Decision,
 	}
 	payload, err := json.Marshal(output)
@@ -165,8 +169,9 @@ func (adapter *RiskAdapter) Execute(
 		QualityStatus:  execution.Manifest.QualityStatus,
 		DecisionStatus: string(execution.Decision.Status),
 		ResultStatus:   execution.Manifest.ResultStatus,
-		MissingFacts:   append([]string{}, output.MissingFacts...),
-		BlockingFacts:  append([]string{}, output.BlockingFacts...),
+		MissingFacts:       append([]string{}, output.MissingFacts...),
+		MissingFactReasons: append([]string{}, output.MissingFactReasons...),
+		BlockingFacts:      append([]string{}, output.BlockingFacts...),
 	}
 	qualityJSON, err := json.Marshal(quality)
 	if err != nil {

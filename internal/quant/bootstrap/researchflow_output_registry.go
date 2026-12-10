@@ -28,7 +28,7 @@ const (
 
 	RiskStageOutputRegistryVersion = "2.0.0"
 	RiskPayloadSchemaRef           = "doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json"
-	RiskQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-risk-quality-summary-1.0.1.schema.json"
+	RiskQualitySchemaRef           = "doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json"
 	RiskOutputType                 = quantstage.RiskOutputType
 	RiskSchemaVersion              = quantstage.RiskSchemaVersion
 )
