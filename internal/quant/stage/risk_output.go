@@ -12,12 +12,10 @@ import (
 
 // Risk Stage Output 的强类型 DTO 与运行时 Validator。
 //
-// 这份 Schema 属于 QNT-CTR-003（deferred）的 L2 机器契约，只约束可交易性硬门禁切片。
-// 它刻意只允许一条 Reason：规则集 qnt-risk-tradability/1.0.0 只有一条 block 规则；
-// 将来扩充规则必须发新的 Stage Output Schema 版本，不能靠"多塞几条理由"静默扩展。
-// 2.0.0 将输入证据从 2 项扩为 4 项（交易状态 + 盘口）；3.0.0 再接入 price_limit，
-// 扩为 6 项（再加涨跌停池快照与授权）。旧 1.0.0/2.0.0 均保留冻结。
-// Quality Summary 1.0.1 只修正描述口径，字段结构不变。
+// 该 Payload 是 Quant 模块拥有的 Stage Output 业务结构，由 Researchflow FLOW-CTR-004
+// Output Registry 注册；它不是 QuantResult，也不归 QNT-CTR-003/004。
+// 规则集 qnt-risk-tradability/1.0.0 仍只有一条 block 规则。4.0.0 允许只输出真实创建成功的
+// 快照/授权引用，引用按成对顺序排列；旧 1.0.0/2.0.0/3.0.0 保持冻结。
 const (
 	RiskStageCode            = "quant.risk"
 	RiskOutputType           = "quant.risk_result"
