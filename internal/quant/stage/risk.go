@@ -84,8 +84,8 @@ func (adapter *RiskAdapter) Execute(
 		creationFailures = append(creationFailures, fmt.Errorf("%s: %w", label, mapped))
 	}
 	validPair := func(snapshot, authorization string) bool {
-		return strings.TrimSpace(snapshot) == snapshot && strings.TrimSpace(authorization) == authorization &&
-			((snapshot == "" && authorization == "") || (snapshot != "" && authorization != ""))
+		return snapshot != "" && authorization != "" &&
+			strings.TrimSpace(snapshot) == snapshot && strings.TrimSpace(authorization) == authorization
 	}
 
 	if err := ctx.Err(); err != nil { return RiskOutput{}, RiskQualitySummary{}, err }
@@ -94,6 +94,9 @@ func (adapter *RiskAdapter) Execute(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
 	recordCreation("create authorized trading-status facts Snapshot", err, tradingFactsInputNotApplicable)
+	if err != nil && (snapshotRef != "" || authorizationRef != "") {
+		creationFailures = append(creationFailures, errors.New("trading-status creator returned references with an error"))
+	}
 	if err == nil && !validPair(snapshotRef, authorizationRef) {
 		creationFailures = append(creationFailures, errors.New("trading-status snapshot returned an invalid reference pair"))
 	}
@@ -103,6 +106,9 @@ func (adapter *RiskAdapter) Execute(
 		ctx, request.Symbol, request.SystemAsOf, RiskPurposeCode,
 	)
 	recordCreation("create authorized order-book facts Snapshot", err, orderBookFactsInputNotApplicable)
+	if err != nil && (orderBookRef != "" || orderBookAuthorizationRef != "") {
+		creationFailures = append(creationFailures, errors.New("order-book creator returned references with an error"))
+	}
 	if err == nil && !validPair(orderBookRef, orderBookAuthorizationRef) {
 		creationFailures = append(creationFailures, errors.New("order-book snapshot returned an invalid reference pair"))
 	}
@@ -112,6 +118,9 @@ func (adapter *RiskAdapter) Execute(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
 	recordCreation("create authorized limit-pool facts Snapshot", err, limitPoolFactsInputNotApplicable)
+	if err != nil && (limitPoolRef != "" || limitPoolAuthorizationRef != "") {
+		creationFailures = append(creationFailures, errors.New("limit-pool creator returned references with an error"))
+	}
 	if err == nil && !validPair(limitPoolRef, limitPoolAuthorizationRef) {
 		creationFailures = append(creationFailures, errors.New("limit-pool snapshot returned an invalid reference pair"))
 	}
