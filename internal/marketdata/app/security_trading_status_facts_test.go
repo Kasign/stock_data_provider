@@ -222,6 +222,26 @@ func TestSecurityTradingStatusFactsSchemaRejectsUnknownField(t *testing.T) {
 	}
 }
 
+func TestBuildSecurityTradingStatusFactsSnapshotAllowsSameProviderWithDistinctCapabilityVersions(t *testing.T) {
+	asOf := time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)
+	snapshot, err := BuildSecurityTradingStatusFactsSnapshot(
+		validTradingFactsPayload(),
+		[]DailyBarsCloseSeriesSource{
+			{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-isST-v1")},
+			{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-tradestatus-v1")},
+		},
+		"principal:quant", "quant_analysis", asOf,
+	)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	if err := snapshot.Verify(); err != nil {
+		t.Fatalf("Verify() error = %v", err)
+	}
+}
+
+func stringPointer(value string) *string { return &value }
+
 func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing.T) {
 	asOf := time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)
 	cases := map[string]func() (SecurityTradingStatusFactsSnapshot, error){
@@ -237,6 +257,13 @@ func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing
 		},
 		"no sources": func() (SecurityTradingStatusFactsSnapshot, error) {
 			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), nil, "principal:quant", "quant_analysis", asOf)
+		},
+		"same provider with distinct capability versions": func() (SecurityTradingStatusFactsSnapshot, error) {
+			sources := []DailyBarsCloseSeriesSource{
+				{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-isST-v1")},
+				{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-tradestatus-v1")},
+			}
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), sources, "principal:quant", "quant_analysis", asOf)
 		},
 		"duplicate source": func() (SecurityTradingStatusFactsSnapshot, error) {
 			sources := append(tradingFactsSources(), tradingFactsSources()...)

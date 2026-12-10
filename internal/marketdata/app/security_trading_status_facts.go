@@ -316,7 +316,11 @@ func canonicalTradingStatusFactsSources(sources []DailyBarsCloseSeriesSource) ([
 	if len(sources) == 0 {
 		return nil, errors.New("trading-status facts snapshot requires at least one source")
 	}
-	seen := make(map[string]struct{}, len(sources))
+	type sourceIdentity struct {
+		ref     string
+		version string
+	}
+	seen := make(map[sourceIdentity]struct{}, len(sources))
 	out := make([]DailyBarsCloseSeriesSource, 0, len(sources))
 	for _, source := range sources {
 		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) {
@@ -325,10 +329,14 @@ func canonicalTradingStatusFactsSources(sources []DailyBarsCloseSeriesSource) ([
 		if source.SourceVersion != nil && !validDailyBarsCloseSeriesNonBlank(*source.SourceVersion) {
 			return nil, errors.New("trading-status facts snapshot source_version must be non-blank when present")
 		}
-		if _, exists := seen[source.SourceRef]; exists {
-			return nil, fmt.Errorf("duplicate trading-status facts source %q", source.SourceRef)
+		identity := sourceIdentity{ref: source.SourceRef}
+		if source.SourceVersion != nil {
+			identity.version = *source.SourceVersion
 		}
-		seen[source.SourceRef] = struct{}{}
+		if _, exists := seen[identity]; exists {
+			return nil, fmt.Errorf("duplicate trading-status facts source %q version %q", identity.ref, identity.version)
+		}
+		seen[identity] = struct{}{}
 		out = append(out, source)
 	}
 	return out, nil
