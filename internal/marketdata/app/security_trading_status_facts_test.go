@@ -227,8 +227,8 @@ func TestBuildSecurityTradingStatusFactsSnapshotAllowsSameProviderWithDistinctCa
 	snapshot, err := BuildSecurityTradingStatusFactsSnapshot(
 		validTradingFactsPayload(),
 		[]DailyBarsCloseSeriesSource{
-			{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-isST-v1")},
-			{SourceRef: "baostock", SourceVersion: stringPointer("baostock-daily-tradestatus-v1")},
+			{SourceRef: "baostock", SourceVersion: tradingFactsStringPointer("baostock-daily-isST-v1")},
+			{SourceRef: "baostock", SourceVersion: tradingFactsStringPointer("baostock-daily-tradestatus-v1")},
 		},
 		"principal:quant", "quant_analysis", asOf,
 	)
@@ -240,7 +240,7 @@ func TestBuildSecurityTradingStatusFactsSnapshotAllowsSameProviderWithDistinctCa
 	}
 }
 
-func stringPointer(value string) *string { return &value }
+func tradingFactsStringPointer(value string) *string { return &value }
 
 func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing.T) {
 	asOf := time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)
