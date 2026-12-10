@@ -40,14 +40,14 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 	return &quantRiskContractAdapterStub{
 		output: quantstage.RiskOutput{
 			SchemaVersion: quantstage.RiskSchemaVersion, ResultID: quantRiskTestResultID,
-			ResultStatus: "rejected", MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+			ResultStatus: "rejected", MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 			Decision: risk.Decision{
 				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
 				RuleSetVersion: risk.TradabilityRuleSetVersion,
 				EvaluatedAt:    "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
 					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
-					SafeMessage:  "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
+					SafeMessage:  "已核验的风险警示事实触发不可交易门禁",
 					EvidenceRefs: append([]string{}, quantRiskTestRefs...),
 				}},
 				InputRefs: append([]string{}, quantRiskTestRefs...),
@@ -55,8 +55,8 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 		},
 		quality: quantstage.RiskQualitySummary{
 			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
-			QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
-			MissingFacts: []string{"price_limit"}, BlockingFacts: []string{},
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}
 }
