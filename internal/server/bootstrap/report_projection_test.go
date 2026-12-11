@@ -26,7 +26,7 @@ func (s evidenceIdentityStub) ListEvidenceIdentities(context.Context, string) ([
 }
 
 type evidenceReadStub struct {
-	records   map[string]newscontract.ResearchEvidenceRecord
+	records       map[string]newscontract.ResearchEvidenceRecord
 	byNewsErr     map[string]error
 	byNewsCallErr map[string]map[int]error
 	readCounts    map[string]int
