@@ -110,6 +110,23 @@ func ingestIntegrationFeed(
 	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, "integration-source-v1", policyPayload); err != nil {
 		return domain.Observation{}, fmt.Errorf("publish integration source policy: %w", err)
 	}
+	endpointRetention := retention
+	endpointPolicy := &domain.EndpointPolicy{
+		Status: domain.AuthorizationApproved,
+		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
+		AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
+		MaxRetention: &endpointRetention,
+		EvidenceRef: "integration-endpoint-evidence",
+	}
+	endpointPayload, err := json.Marshal(endpointPolicy)
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, "rss-main", "integration-endpoint-v1", endpointPayload); err != nil {
+		return domain.Observation{}, fmt.Errorf("publish integration endpoint policy: %w", err)
+	}
 
 	allowedSchemes := append([]string(nil), urlPolicy.AllowedSchemes...)
 	if len(allowedSchemes) == 0 {
@@ -122,6 +139,7 @@ func ingestIntegrationFeed(
 		URL: "https://feed.example/rss", PublisherName: candidate.PublisherName,
 		PublisherDomain: candidate.PublisherDomain, AccessMethod: domain.AccessRSS,
 		SourcePolicy: sourcePolicy, SourcePolicyVersionID: "integration-source-v1",
+		EndpointPolicy: endpointPolicy, EndpointPolicyVersionID: "integration-endpoint-v1",
 		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: allowedSchemes, AllowedHosts: allowedHosts},
 	}
 	if registration.PublisherName == "" {
@@ -1389,7 +1407,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("missing current policy pointer error = %v, want current policy unavailable", missingPointerErr)
 	}
 
-	// Binding 的资源引用不匹配时，不得进入策略读取或正文读取事务。
+	// 缺少用途时，不得进入策略读取或正文读取事务。
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
 		ctx, revokedObservation, "", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
