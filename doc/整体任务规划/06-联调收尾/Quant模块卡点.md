@@ -1,5 +1,13 @@
 # Quant 模块卡点
 
+## 2026-12-11 Risk 三类事实 Run 前预准备（代码已提交，待自动验证）
+
+- 真实 Run 中三个日线 Stage 成功，Risk 因涨跌停池采集发生在 Run `SystemAsOf` 之后约 0.97 秒而失败。
+- 原因：`PrepareRunInputs` 只预准备交易状态，盘口和涨跌停池仍由 Worker 在 Stage 内首次采集。
+- 现将订单簿和涨跌停池预准备 Port 接入 Quant Bootstrap；Server 的 Data Adapter 调用 Data 已有的 `PersistOrderBookFactsSnapshot` / `PersistLimitPoolFactsSnapshot`，只固化事实、不提前签发授权。Run 创建后，Stage Creator 按固定 `SystemAsOf` 复用快照并签发授权。
+- 盘口是日内数据，Run 前预准备每次重新抓取；涨跌停池是交易日事实，按证券/交易日复用。普通来源错误只影响对应 Risk 事实，继续创建 Run。
+- SHA `a2f95a082699830ab2b1625265c3b19b823711fd`；自动化验证和真实部署 Run 均待完成。
+
 - 最后核验：2026-12-11
 - 代码基线：`1e6da9e4a738e8441d5b756fab5e9c1ab254ae66`
 - 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
