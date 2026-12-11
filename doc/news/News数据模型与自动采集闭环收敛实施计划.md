@@ -13,14 +13,15 @@
 
 最终结果：
 
-1. `news_items` 保存当前完整新闻内容。
-2. 完全相同的规范 URL 全局只对应一个新闻主体。
-3. 来源原生文章 ID 只在来源范围内唯一；多个来源身份可以指向同一主体。
-4. RSS/Atom 和被研究流程选中的 Provider 候选共用一个正式入库用例。
-5. 主体、来源身份、Observation 和必要版本在一个 MariaDB 事务中完成。
-6. 内容未变化不增加版本；内容变化才追加不可变历史版本。
-7. Server 真实装配 Feed 采集路径，执行机制复用 Researchflow。
-8. 删除不再需要的关系/身份历史表、双阶段写入路径和相关文档。
+1. `news_items`
+2. `news_identifiers`
+3. `news_observations`
+4. `news_item_versions`
+5. `news_evidence_snapshots`
+6. `news_policy_versions`
+7. `news_current_policy_versions`
+8. `news_version_availability_evidence`
+9. `news_version_availability_decisions`
 
 不做旧数据迁移、旧逻辑兼容、双写或兼容视图。用户在最终 Schema 验收后手动清理旧 News 数据；本任务不远程清库。
 
