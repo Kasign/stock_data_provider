@@ -473,6 +473,7 @@ func (a *FeedCollectionAdapter) Execute(
 					return FeedCollectionResult{}, ctxErr
 				}
 				setAvailabilityWarning(&outcome, "availability_evidence_record_failed", recordErr, "news_feed_availability_record_failed")
+				qualifiedAvailability = nil
 			}
 			if recordErr == nil && a.availabilityReviewer != nil && len(recordedEvidence) > 0 {
 				if _, reviewErr := a.availabilityReviewer.Execute(ctx, app.ReviewCollectedAvailabilityRequest{
