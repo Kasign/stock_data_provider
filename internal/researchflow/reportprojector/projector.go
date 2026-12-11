@@ -53,6 +53,9 @@ type EvidenceContent struct {
 	NewsID                 string
 	VersionID              string
 	SourceRef              string
+	Title                  string
+	PublisherName          string
+	PublisherDomain        string
 	NewsContentFingerprint string
 	NewsQualityStatus      string
 	ContentLevel           string
@@ -686,8 +689,8 @@ func explanationInput(
 ) (string, error) {
 	contentByEvidence := make(map[string]EvidenceContent, len(evidenceContents))
 	for _, content := range evidenceContents {
-		if content.EvidenceID == "" || strings.TrimSpace(content.ContentExcerpt) == "" {
-			return "", errors.New("report Evidence content is incomplete")
+		if content.EvidenceID == "" {
+			return "", errors.New("report Evidence identity is incomplete")
 		}
 		if _, exists := contentByEvidence[content.EvidenceID]; exists {
 			return "", errors.New("duplicate report Evidence content")
@@ -700,6 +703,9 @@ func explanationInput(
 		SourceVersion          *string    `json:"source_version"`
 		NewsID                 *string    `json:"news_id"`
 		ContentFingerprint     string     `json:"research_content_fingerprint"`
+		Title                  string     `json:"title,omitempty"`
+		PublisherName          string     `json:"publisher_name,omitempty"`
+		PublisherDomain        string     `json:"publisher_domain,omitempty"`
 		NewsContentFingerprint string     `json:"news_content_fingerprint"`
 		NewsQualityStatus      string     `json:"news_quality_status"`
 		ContentLevel           string     `json:"content_level"`
@@ -779,8 +785,13 @@ func explanationInput(
 				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
 				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
 			}
-			excerpt := content.ContentExcerpt
-			item.ContentExcerpt = &excerpt
+			item.Title = content.Title
+			item.PublisherName = content.PublisherName
+			item.PublisherDomain = content.PublisherDomain
+			if strings.TrimSpace(content.ContentExcerpt) != "" {
+				excerpt := content.ContentExcerpt
+				item.ContentExcerpt = &excerpt
+			}
 			item.NewsContentFingerprint = content.NewsContentFingerprint
 			item.NewsQualityStatus = content.QualityStatus
 			item.AvailabilityStatus = content.AvailabilityStatus
