@@ -413,12 +413,10 @@ func (a *FeedCollectionAdapter) Execute(
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return FeedCollectionResult{}, ctxErr
 				}
-				outcome.Status = "failed"
-				outcome.ErrorCode = "availability_qualification_failed"
-				output.FailedSourceCount++
-				reasonSet["news_feed_source_failed"] = struct{}{}
-				output.Sources = append(output.Sources, outcome)
-				continue
+				// Availability qualification is optional enrichment. If it fails,
+				// continue with the collected News instead of blocking ingestion.
+				setAvailabilityWarning(&outcome, "availability_qualification_failed", err, "news_feed_availability_qualification_failed")
+				qualifiedAvailability = nil
 			}
 		}
 		ingestRequest := app.IngestCollectedSourceRequest{

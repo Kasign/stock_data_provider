@@ -249,7 +249,7 @@ func TestFeedCollectionAdapterRunsAvailabilityQualifierBeforeIngest(t *testing.T
 	}
 }
 
-func TestFeedCollectionAdapterFailsSourceWhenAvailabilityQualificationFails(t *testing.T) {
+func TestFeedCollectionAdapterKeepsNewsWhenAvailabilityQualificationFails(t *testing.T) {
 	registration := feedRegistration("cninfo", "announcements")
 	collector := &feedCollectorStub{entries: map[string][]app.CollectedSourceEntry{
 		"cninfo/announcements": {{Candidate: domain.Candidate{PublishedAtRaw: "1793376000000"}}},
@@ -272,11 +272,17 @@ func TestFeedCollectionAdapterFailsSourceWhenAvailabilityQualificationFails(t *t
 	if err := json.Unmarshal(result.Payload, &output); err != nil {
 		t.Fatal(err)
 	}
-	if output.FailedSourceCount != 1 || output.IngestedCount != 0 || len(ingester.calls) != 0 {
-		t.Fatalf("qualification failure did not fail closed: output=%+v ingest_calls=%d", output, len(ingester.calls))
+	if output.FailedSourceCount != 0 || output.SuccessSourceCount != 1 ||
+		output.IngestedCount != 1 || len(ingester.calls) != 1 {
+		t.Fatalf("qualification failure blocked usable News: output=%+v ingest_calls=%d", output, len(ingester.calls))
 	}
-	if len(output.Sources) != 1 || output.Sources[0].ErrorCode != "availability_qualification_failed" {
-		t.Fatalf("source outcome=%+v", output.Sources)
+	if len(output.Sources) != 1 ||
+		output.Sources[0].WarningCode != "availability_qualification_failed" ||
+		output.Sources[0].WarningDetail == "" || output.Sources[0].IngestedCount != 1 {
+		t.Fatalf("source warning=%+v", output.Sources)
+	}
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"news_feed_availability_qualification_failed"}) {
+		t.Fatalf("warning reason codes=%v", result.ReasonCodes)
 	}
 }
 

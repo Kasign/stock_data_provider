@@ -1872,5 +1872,5 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 
 - **状态：代码修改完成，针对性测试待执行；责任：News。**
 - Run `run_81604679d8d228649b2ae053d534fd73` 的 News Feed 已采集 9 条中证网公告，失败码为 `availability_evidence_record_failed`。根因处理不是放宽 PIT，而是修正 News Stage 对入库后附加证据失败的处理：旧逻辑清空已入库计数和 News IDs，造成结果与实际持久化可能不一致。
-- 新逻辑保留成功入库的 News，Evidence/Review 失败记录为 Warning（包含错误码和原始错误详情），不阻断 News 供后续研究使用。可用性时间证据缺失仍不生成 available_at，也不改变 PIT 规则。
+- 新逻辑保留成功入库的 News，Availability 资格识别、Evidence 记录或 Review 失败均记录为 Warning（包含错误码和原始错误详情），不阻断 News 入库及后续研究使用。可用性时间证据缺失仍不生成 available_at，也不改变 PIT 规则。
 - 本轮自动化与真实部署验收状态待补充。
