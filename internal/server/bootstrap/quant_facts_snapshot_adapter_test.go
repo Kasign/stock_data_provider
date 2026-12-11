@@ -9,7 +9,7 @@ import (
 func TestValidateQuantFactsSnapshotReferencesRequiresBothRefs(t *testing.T) {
 	for _, tc := range []struct {
 		name, snapshotRef, authorizationRef string
-		wantErr bool
+		wantErr                             bool
 	}{
 		{name: "both refs", snapshotRef: "snapshot", authorizationRef: "authorization"},
 		{name: "missing snapshot", authorizationRef: "authorization", wantErr: true},
