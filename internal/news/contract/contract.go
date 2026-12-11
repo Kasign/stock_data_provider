@@ -93,7 +93,7 @@ var (
 	ErrInvalidEvidenceQuery                  = evidencecontract.ErrInvalidEvidenceQuery
 	ErrEvidencePITNotFound                   = evidencecontract.ErrEvidencePITNotFound
 	ErrEvidenceAuthorizationUnavailable      = evidencecontract.ErrEvidenceAuthorizationUnavailable
-	ErrEvidenceAuthorizationSnapshotNotFound = evidencecontract.ErrEvidenceAuthorizationSnapshotNotFound
+	ErrEvidenceAuthorizationDenied          = evidencecontract.ErrEvidenceAuthorizationDenied
 	ErrEvidenceAssociationNotFound           = evidencecontract.ErrEvidenceAssociationNotFound
 	ErrEvidenceAssociationUnavailable        = evidencecontract.ErrEvidenceAssociationUnavailable
 	ErrEvidenceAssociationIntegrity          = evidencecontract.ErrEvidenceAssociationIntegrity
