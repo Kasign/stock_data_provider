@@ -17,7 +17,7 @@ import (
 const (
 	quantRiskWorkflowTemplateRef     = "quant.risk"
 	quantRiskWorkflowTemplateVersion = "2.0.1"
-	quantRiskRetryPolicyRef          = "quant.risk.retry@2.0.1"
+	quantRiskRetryPolicyRef          = "quant.risk.retry@2.0.0"
 )
 
 // buildQuantRiskWorkflowTemplate 构建并校验 Quant Risk 冻结工作流模板。
