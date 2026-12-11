@@ -172,7 +172,7 @@ func TestEventAndClaimChecksValidateSnapshots(t *testing.T) {
 		ScopeRefs:     []string{}, SystemAsOf: cutoff,
 		SupportingEvidenceRefs: []string{}, ContradictingEvidenceRefs: []string{},
 		RequiredDataRefs: []string{}, Status: researchclaim.StatusProposed,
-		Limitations: []string{},
+		Limitations:  []string{},
 	}
 	claimCheck, err := NewClaimCheck("research.claim.snapshot", "Claim 快照", true, claim, cutoff)
 	if err != nil {
@@ -260,7 +260,7 @@ func validEvidenceSnapshot(t *testing.T, quality researchevidence.QualityStatus)
 		SystemObservedAt: available.Add(time.Minute), SystemAsOf: available.Add(time.Hour),
 		Stance: researchevidence.StanceSupports, QualityStatus: quality,
 		ContentLevel: researchevidence.ContentSnippet,
-		Limitations: []string{"snippet_only"},
+		Limitations:  []string{"snippet_only"},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
