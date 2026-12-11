@@ -57,6 +57,12 @@ func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 		return err
 	}
 	now := u.now().UTC()
+	// 在授权快照完全退出读取链路前，仍保留其决策/有效期检查；
+	// 指纹校验已移除，当前策略版本仍由 Observation 独立核对。
+	snapshotDecision := domain.EvaluateNewsAuthorizationUse(binding, now)
+	if !snapshotDecision.Allowed {
+		return errors.Join(ErrNewsCurrentPolicyDenied, errors.New(snapshotDecision.ReasonCode))
+	}
 	decision := domain.EvaluateNewsObservationCurrentPolicies(observation, current, now)
 	if !decision.Allowed {
 		return errors.Join(ErrNewsCurrentPolicyDenied, errors.New(decision.ReasonCode))
@@ -81,6 +87,9 @@ func (u *EvaluateNewsEvidenceReadAuthorization) Execute(
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if !domain.EvaluateNewsAuthorizationUse(binding, u.now().UTC()).Allowed {
+		return ErrNewsCurrentPolicyDenied
 	}
 	current, err := u.policies.ResolveCurrentNewsAuthorizationPolicies(ctx, binding)
 	if err != nil {
