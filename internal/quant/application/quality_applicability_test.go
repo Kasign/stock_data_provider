@@ -37,7 +37,6 @@ func TestEvaluateInputApplicabilityMapsEachReason(t *testing.T) {
 		{"data-side coverage insufficient", func(facts *InputQualityFacts) { facts.CoverageSufficient = false }, ReasonInputCoverageInsufficient},
 		{"observed bars below minimum", func(facts *InputQualityFacts) { facts.ObservedBars = 60 }, ReasonInputBarsBelowMinimum},
 		{"minimum required bars is not positive", func(facts *InputQualityFacts) { facts.MinimumRequiredBars = 0 }, ReasonInputBarsBelowMinimum},
-		{"coverage below registry policy", func(facts *InputQualityFacts) { facts.CoverageAtOrAbovePolicy = false }, ReasonInputCoverageBelowPolicy},
 		{"bar quality invalid", func(facts *InputQualityFacts) { facts.BarQualities = []string{"valid", "suspect"} }, ReasonInputBarQualityInvalid},
 	}
 	for _, testCase := range cases {
@@ -65,6 +64,17 @@ func TestEvaluateInputApplicabilityAllowsPartialCoverageForAlgorithmResult(t *te
 	applicable, reason := EvaluateInputApplicability(facts)
 	if !applicable || reason != "" {
 		t.Fatalf("partial but usable coverage = (%v, %q), want applicable so algorithm can return its own insufficient_data result", applicable, reason)
+	}
+}
+
+func TestEvaluateInputApplicabilityAllowsPartialCoverageForAlgorithmResult(t *testing.T) {
+	facts := validInputQualityFacts()
+	facts.ObservedBars = 19
+	facts.MinimumRequiredBars = 13
+	facts.CoverageAtOrAbovePolicy = false
+	applicable, reason := EvaluateInputApplicability(facts)
+	if !applicable || reason != "" {
+		t.Fatalf("partial but usable coverage = (%v, %q), want applicable", applicable, reason)
 	}
 }
 
@@ -178,12 +188,7 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 		{"bars below minimum", func(snapshot *CloseSeriesSnapshot) {
 			snapshot.Coverage.MinimumRequiredBars = 62
 		}, ReasonInputBarsBelowMinimum},
-		{"coverage below registry policy", func(snapshot *CloseSeriesSnapshot) {
-			// 请求 70 根、实际 61 根：Data 的 65% 覆盖检查通过，但 Quant 的 100% 请求样本门槛不通过。
-			snapshot.Coverage.ExpectedTradingDays = 70
-			snapshot.Coverage.RequestedLimit = 70
-		}, ReasonInputCoverageBelowPolicy},
-		{"bar quality invalid", func(snapshot *CloseSeriesSnapshot) {
+				{"bar quality invalid", func(snapshot *CloseSeriesSnapshot) {
 			snapshot.Bars[0].QualityStatus = "suspect"
 		}, ReasonInputBarQualityInvalid},
 	}

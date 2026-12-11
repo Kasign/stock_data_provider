@@ -13,8 +13,9 @@ import (
 // 输入只有 Data 已记录的 Snapshot 质量事实，输出只有"可计算 / 不可计算 + 唯一
 // reason code"，不掺入算法窗口、策略偏好或综合评分。
 //
-// 与算法样本性的分界：本表只判断"这份输入是否可用于本用例"，不判断"算出来的值
-// 是否可用"。后者由各用例的 Metric 状态（available/insufficient_data）表达。
+// 与算法样本性的分界：本表只拦截无法识别或明显无效的输入。覆盖率和样本不足
+// 不再作为全局阻断条件，由各算法返回 available/insufficient_data；这样一个缺失日
+// 不会让整个 Stage 失去结果。
 
 // 不可计算原因的封闭取值。新增原因必须同时更新此处、表格与测试。
 const (
@@ -23,7 +24,6 @@ const (
 	ReasonInputCalendarInvalid      = "input_calendar_quality_invalid"
 	ReasonInputCoverageInsufficient = "input_coverage_insufficient"
 	ReasonInputBarsBelowMinimum     = "input_bars_below_minimum"
-	ReasonInputCoverageBelowPolicy  = "input_coverage_below_policy"
 	ReasonInputBarQualityInvalid    = "input_bar_quality_invalid"
 	// ReasonInputTradingFactsUnavailable 表达 Risk 门禁所需交易状态事实在
 	// 请求的 as_of 时点没有可用的 PIT 记录。与 close-series 的 PIT 缺口分开命名，
@@ -36,8 +36,8 @@ const (
 )
 
 // InputQualityFacts 是 Data Snapshot 已经记录的、用于适用性判定的全部事实。
-// 其中 CoverageAtOrAbovePolicy 由调用方用精确有理数比较后给出，避免在映射表里
-// 引入浮点比较；ExpectedSampleBars 是 min(ExpectedTradingDays, RequestedLimit)，用于解释 Quant 实际门槛分母。
+// 其中 CoverageAtOrAbovePolicy 由调用方用精确有理数比较后给出，仅作质量诊断；
+// ExpectedSampleBars 是 min(ExpectedTradingDays, RequestedLimit)，用于解释覆盖率分母。
 //
 // 除用于判定外，这些事实还作为诊断详情（Details）落库，让 Stage 层与前端诊断
 // JSON 能还原"哪一天、哪份快照、为什么没过门禁"，而不只是一个 reason code。
@@ -96,14 +96,10 @@ func EvaluateInputApplicability(facts InputQualityFacts) (bool, string) {
 		return false, ReasonInputQualityInvalid
 	case facts.CalendarQuality != "valid":
 		return false, ReasonInputCalendarInvalid
-	case !facts.CoverageSufficient:
-		return false, ReasonInputCoverageInsufficient
 	case facts.ObservedBars < 1 || facts.MinimumRequiredBars < 1:
 		return false, ReasonInputBarsBelowMinimum
 	case facts.ObservedBars < facts.MinimumRequiredBars:
 		return false, ReasonInputBarsBelowMinimum
-	case !facts.CoverageAtOrAbovePolicy:
-		return false, ReasonInputCoverageBelowPolicy
 	}
 	for _, quality := range facts.BarQualities {
 		if quality != "valid" {

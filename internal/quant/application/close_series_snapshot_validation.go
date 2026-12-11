@@ -18,15 +18,15 @@ var (
 )
 
 // closeSeriesValidationPolicy 是调用方用例对同一份 Snapshot 的差异化期望。
-// purpose 与覆盖率口径由用例装配固定注入；来源不在这里固定，改由请求 allowlist
-// 与 Snapshot 自己声明的来源逐条比对。
+// purpose 与覆盖率诊断阈值由用例装配固定注入；来源不在这里固定，改由请求 allowlist
+// 与 Snapshot 自己声明的来源逐条比对。覆盖率阈值不再作为 Stage 的阻断条件。
 type closeSeriesValidationPolicy struct {
 	purposeCode     string
 	minimumCoverage float64
 }
 
 // validateAuthorizedCloseSeriesSnapshot 校验 Data 已授权 Snapshot 的身份、Provider 绑定、
-// PIT/日历/逐 bar 质量证据、覆盖率与可信时点边界。覆盖率分母是 min(整个区间交易日数, 请求样本上限)，
+// PIT 与必要结构。覆盖率分母是 min(整个区间交易日数, 请求样本上限)，只用于质量诊断，
 // 因为 Limit 表示最多取多少根最近样本，不代表要求覆盖整个自然日期窗口。授权判定仍由 Data Owner Reader 完成，
 // 本函数只校验返回投影与调用请求的绑定关系，不重新判定授权。
 func validateAuthorizedCloseSeriesSnapshot(
@@ -114,7 +114,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	return systemAsOf, nil
 }
 
-// closeSeriesValidationPolicyFromEntry 从活动 Registry Entry 读取覆盖率门禁与输入要求，
+// closeSeriesValidationPolicyFromEntry 从活动 Registry Entry 读取覆盖率诊断阈值与输入要求，
 // 避免 Facade 自行硬编码质量策略；purpose 仍由用例装配固定注入。
 func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode string) (closeSeriesValidationPolicy, error) {
 	if len(entry.InputRequirements) != 1 {
