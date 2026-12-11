@@ -12,9 +12,9 @@ import (
 )
 
 type getEvidencePITRepositoryStub struct {
-	record EvidencePITRecord
-	err error
-	afterRead func()
+	record           EvidencePITRecord
+	err              error
+	afterRead        func()
 	afterContentRead func()
 }
 
@@ -49,13 +49,14 @@ func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization
 }
 
 type getEvidenceAuthorizerStub struct {
-	err error
-	calls int
-	observation domain.Observation
-	purpose string
-	level domain.AuthorizationContentLevel
+	err          error
+	calls        int
+	observation  domain.Observation
+	purpose      string
+	level        domain.AuthorizationContentLevel
 	afterExecute func()
 }
+
 func (s *getEvidenceAuthorizerStub) ExecuteWithCurrentPolicies(_ context.Context, observation domain.Observation, purpose string, level domain.AuthorizationContentLevel, _ domain.CurrentAuthorizationPolicySet) error {
 	s.calls++
 	s.observation, s.purpose, s.level = observation, purpose, level
@@ -80,7 +81,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		ObservedAt: observedAt, ObservationID: observation.ID,
 		Content: domain.ContentLayers{
 			SourceSummary: "source summary",
-			Body: &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText, Kind: domain.ContentFullText, Text: "full article body"},
+			Body:          &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText, Kind: domain.ContentFullText, Text: "full article body"},
 		},
 	}
 	request := GetEvidenceRequest{
@@ -103,7 +104,9 @@ func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) 
 	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead || result.Title == nil || *result.Title != "headline" {
 		t.Fatalf("unexpected authorized evidence result: %+v calls=%d", result, authorizer.calls)
 	}
@@ -122,7 +125,9 @@ func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	pit.Version.ObservedAt = request.SystemAsOf.Add(time.Second)
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if !errors.Is(err, ErrInvalidEvidenceQuery) || authorizer.calls != 0 || result.Title != nil {
@@ -136,8 +141,10 @@ func TestGetEvidenceReturnsNoDTOWhenCurrentAuthorizationDenies(t *testing.T) {
 	denied := errors.New("current policy revoked")
 	authorizer := &getEvidenceAuthorizerStub{err: denied}
 	contentRead := false
-	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func(){contentRead=true}}, authorizer)
-	if err != nil { t.Fatal(err) }
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }}, authorizer)
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if !errors.Is(err, denied) || result.Title != nil || result.ContentExcerpt != nil || contentRead {
@@ -153,7 +160,9 @@ func TestGetEvidenceMapsCurrentPolicyStorageFailureToStableUnavailable(t *testin
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{
 		record: pit, afterContentRead: func() { contentRead = true },
 	}, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if !errors.Is(err, ErrEvidenceAuthorizationUnavailable) || result.Title != nil || contentRead {
@@ -169,10 +178,14 @@ func TestGetEvidencePreservesObservationTombstone(t *testing.T) {
 	pit.Observation.Candidate = domain.Candidate{}
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if authorizer.calls != 1 || !reflect.DeepEqual(authorizer.observation.Candidate, domain.Candidate{}) ||
 		authorizer.observation.PayloadPurgedAt == nil || result.PublishedAtRaw != nil || result.FetchedAt != nil {
 		t.Fatalf("purged observation metadata was disclosed: %+v", result)
@@ -186,10 +199,14 @@ func TestGetEvidenceDegradedModeKeepsUnknownAvailabilityExplicit(t *testing.T) {
 	request.AvailabilityMode = AvailabilityModeDegraded
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.AvailableAt != nil || result.AvailabilityStatus != AvailabilityUnverified || authorizer.calls != 1 {
 		t.Fatalf("degraded read did not preserve unknown availability: %+v", result)
 	}
@@ -203,7 +220,9 @@ func TestGetEvidenceStopsAfterContextCancellation(t *testing.T) {
 	repository := getEvidencePITRepositoryStub{record: pit, afterRead: cancel}
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(repository, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	if _, err := usecase.Execute(ctx, request); !errors.Is(err, context.Canceled) || authorizer.calls != 0 {
 		t.Fatalf("canceled request reached authorization: err=%v calls=%d", err, authorizer.calls)
