@@ -21,7 +21,6 @@
     "confidence",
     "quality_status",
     "content_level",
-    "authorization_ref",
     "limitations",
     "content_fingerprint"
   ],
