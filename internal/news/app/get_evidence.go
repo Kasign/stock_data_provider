@@ -82,17 +82,6 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 	if err := ctx.Err(); err != nil {
 		return ResearchEvidenceRecord{}, err
 	}
-	if binding.CallerRef != request.CallerRef ||
-		binding.ResourceRef != resourceRef ||
-		binding.PurposeCode != string(request.PurposeCode) ||
-		binding.RequestedContentLevel != contentLevel ||
-		binding.SourceRef != pit.Observation.SourceID ||
-		domain.ValidateNewsAuthorizationBindingForEvidence(binding, pit.Observation, pit.Version) != nil {
-		return ResearchEvidenceRecord{}, ErrInvalidAuthorizationSnapshot
-	}
-	if err := ctx.Err(); err != nil {
-		return ResearchEvidenceRecord{}, err
-	}
 	// 当前策略锁定、授权复核和正文读取必须共享一个 MariaDB 事务。
 	content, currentObservation, err := u.atomicContent.GetEvidenceContentWithCurrentAuthorization(
 		ctx, pit.Observation, string(request.PurposeCode), contentLevel, pit.Version, request.SystemAsOf,
