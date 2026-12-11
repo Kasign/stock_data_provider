@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/news/domain"
+	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 )
 
 var (
@@ -54,7 +55,7 @@ func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 	now := u.now().UTC()
 	decision := domain.EvaluateNewsObservationCurrentPolicies(observation, current, now)
 	if !decision.Allowed {
-		return errors.Join(ErrNewsCurrentPolicyDenied, errors.New(decision.ReasonCode))
+		return errors.Join(ErrNewsCurrentPolicyDenied, evidencecontract.ErrEvidenceAuthorizationDenied, errors.New(decision.ReasonCode))
 	}
 	return nil
 }
