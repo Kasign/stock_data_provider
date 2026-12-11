@@ -1304,17 +1304,17 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err := <-publishDone; err != nil {
 		t.Fatalf("publish revocation after read commit: %v", err)
 	}
-	staleBindingCallbackCalled := false
-	_, _, staleBindingErr := repository.GetEvidenceContentWithCurrentAuthorization(
+	stalePolicyCallbackCalled := false
+	_, _, stalePolicyErr := repository.GetEvidenceContentWithCurrentAuthorization(
 		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			stalePolicyCallbackCalled = true
 			return nil
 		},
 	)
-	if !errors.Is(staleBindingErr, app.ErrNewsCurrentPolicyUnavailable) || staleBindingCallbackCalled {
-		t.Fatalf("stale Binding after policy replacement error=%v authorization_callback_called=%t, want fail closed before authorization",
-			staleBindingErr, staleBindingCallbackCalled)
+	if !errors.Is(stalePolicyErr, app.ErrNewsCurrentPolicyUnavailable) || stalePolicyCallbackCalled {
+		t.Fatalf("stale Observation policy version after policy replacement error=%v authorization_callback_called=%t, want fail closed before authorization",
+			stalePolicyErr, stalePolicyCallbackCalled)
 	}
 
 	// 撤销已经提交后，匹配新策略版本的读取也必须由领域授权规则拒绝。
@@ -1390,15 +1390,13 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 
 	// Binding 的资源引用不匹配时，不得进入策略读取或正文读取事务。
-	invalidResourceBinding := revokedBinding
-	invalidResourceBinding.ResourceRef = "news-evidence-wrong-resource"
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
 		ctx, revokedObservation, "", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
 	); !errors.Is(err, app.ErrInvalidEvidenceQuery) {
-		t.Fatalf("mismatched resource binding error = %v, want invalid evidence query", err)
+		t.Fatalf("empty purpose code error = %v, want invalid evidence query", err)
 	}
 
 	// 授权回调期间取消上下文时，事务必须回滚且不能返回正文。
@@ -1430,7 +1428,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 	authorizationCallbackCalled := false
 	_, _, changedVersionErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			authorizationCallbackCalled = true
 			return nil
