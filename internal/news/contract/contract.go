@@ -90,11 +90,11 @@ type (
 )
 
 var (
-	ErrInvalidEvidenceQuery                  = evidencecontract.ErrInvalidEvidenceQuery
-	ErrEvidencePITNotFound                   = evidencecontract.ErrEvidencePITNotFound
-	ErrEvidenceAuthorizationUnavailable      = evidencecontract.ErrEvidenceAuthorizationUnavailable
+	ErrInvalidEvidenceQuery             = evidencecontract.ErrInvalidEvidenceQuery
+	ErrEvidencePITNotFound              = evidencecontract.ErrEvidencePITNotFound
+	ErrEvidenceAuthorizationUnavailable = evidencecontract.ErrEvidenceAuthorizationUnavailable
 	ErrEvidenceAuthorizationDenied          = evidencecontract.ErrEvidenceAuthorizationDenied
-	ErrEvidenceAssociationNotFound           = evidencecontract.ErrEvidenceAssociationNotFound
-	ErrEvidenceAssociationUnavailable        = evidencecontract.ErrEvidenceAssociationUnavailable
-	ErrEvidenceAssociationIntegrity          = evidencecontract.ErrEvidenceAssociationIntegrity
+	ErrEvidenceAssociationNotFound      = evidencecontract.ErrEvidenceAssociationNotFound
+	ErrEvidenceAssociationUnavailable   = evidencecontract.ErrEvidenceAssociationUnavailable
+	ErrEvidenceAssociationIntegrity     = evidencecontract.ErrEvidenceAssociationIntegrity
 )
