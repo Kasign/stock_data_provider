@@ -14,8 +14,8 @@ func (reportInputsStub) ReadQuantResults(context.Context, string) ([]ReportQuant
 	return nil, nil
 }
 
-func (reportInputsStub) ReadEvidence(context.Context, string) ([]researchapp.EvidenceRecord, error) {
-	return nil, nil
+func (reportInputsStub) ReadEvidence(context.Context, string) (ReportEvidenceInput, error) {
+	return ReportEvidenceInput{}, nil
 }
 
 type reportResearchStub struct{}

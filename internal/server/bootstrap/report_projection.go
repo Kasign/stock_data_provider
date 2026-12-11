@@ -40,24 +40,34 @@ type runEvidenceMaterializer struct {
 // ReadEvidenceForRun returns the Research Evidence records bound to this Run.
 // The identity set comes only from the Run's persisted Stage outputs; the ledger
 // keeps a retried finalization from importing duplicate Evidence rows.
-func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
+func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef string) (researchflowbootstrap.ReportEvidenceInput, error) {
 	if m == nil || m.identities == nil || m.readEvidence == nil || m.research == nil || m.ledger == nil || ctx == nil {
-		return nil, errors.New("report Evidence materialization is not configured")
+		return researchflowbootstrap.ReportEvidenceInput{}, errors.New("report Evidence materialization is not configured")
 	}
 	newsIDs, err := m.identities.ListEvidenceIdentities(ctx, runRef)
 	if err != nil {
-		return nil, fmt.Errorf("list Run News evidence identities: %w", err)
+		return researchflowbootstrap.ReportEvidenceInput{}, fmt.Errorf("list Run News evidence identities: %w", err)
 	}
-	records := make([]researchapp.EvidenceRecord, 0, len(newsIDs))
+	input := researchflowbootstrap.ReportEvidenceInput{
+		Records:        make([]researchapp.EvidenceRecord, 0, len(newsIDs)),
+		DegradeReasons: make([]string, 0),
+	}
 	for _, newsID := range newsIDs {
 		record, err := m.evidenceFor(ctx, runRef, newsID)
-		if err != nil {
-			return nil, err
+		if errors.Is(err, newscontract.ErrEvidencePITNotFound) {
+			// News Feed runs after Run.SystemAsOf is fixed. Newly observed items
+			// are not historical facts at that cutoff; omit only this item and
+			// let the complete report continue with an explicit degradation.
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_not_pit_visible")
+			continue
 		}
-		records = append(records, record)
+		if err != nil {
+			return researchflowbootstrap.ReportEvidenceInput{}, err
+		}
+		input.Records = append(input.Records, record)
 	}
-	sort.Slice(records, func(i, j int) bool { return records[i].EvidenceID < records[j].EvidenceID })
-	return records, nil
+	sort.Slice(input.Records, func(i, j int) bool { return input.Records[i].EvidenceID < input.Records[j].EvidenceID })
+	return input, nil
 }
 
 func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsID string) (researchapp.EvidenceRecord, error) {
@@ -169,7 +179,7 @@ type reportProjectionInputs struct {
 	quant    *runQuantResultSource
 }
 
-func (i reportProjectionInputs) ReadEvidence(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
+func (i reportProjectionInputs) ReadEvidence(ctx context.Context, runRef string) (researchflowbootstrap.ReportEvidenceInput, error) {
 	return i.evidence.ReadEvidence(ctx, runRef)
 }
 

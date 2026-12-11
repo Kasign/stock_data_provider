@@ -26,13 +26,17 @@ func (s evidenceIdentityStub) ListEvidenceIdentities(context.Context, string) ([
 }
 
 type evidenceReadStub struct {
-	records  map[string]newscontract.ResearchEvidenceRecord
-	requests []newscontract.GetEvidenceRequest
-	err      error
+	records   map[string]newscontract.ResearchEvidenceRecord
+	byNewsErr map[string]error
+	requests  []newscontract.GetEvidenceRequest
+	err       error
 }
 
 func (s *evidenceReadStub) read(_ context.Context, _ string, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	s.requests = append(s.requests, request)
+	if err := s.byNewsErr[request.NewsID]; err != nil {
+		return newscontract.ResearchEvidenceRecord{}, err
+	}
 	if s.err != nil {
 		return newscontract.ResearchEvidenceRecord{}, s.err
 	}
@@ -162,12 +166,12 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
 	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
-	records, err := materializer.ReadEvidence(context.Background(), "run:1")
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(records) != 1 || research.imported != 1 || ledger.recorded != 1 {
-		t.Fatalf("first materialization must import exactly once: records=%d imported=%d recorded=%d", len(records), research.imported, ledger.recorded)
+	if len(result.Records) != 1 || research.imported != 1 || ledger.recorded != 1 {
+		t.Fatalf("first materialization must import exactly once: records=%d imported=%d recorded=%d", len(result.Records), research.imported, ledger.recorded)
 	}
 	if len(read.requests) != 1 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
 		t.Fatalf("report Evidence must be read in degraded mode: %+v", read.requests)
@@ -184,8 +188,8 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if research.imported != 1 || len(again) != 1 || again[0].EvidenceID != records[0].EvidenceID {
-		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again))
+	if research.imported != 1 || len(again.Records) != 1 || again.Records[0].EvidenceID != result.Records[0].EvidenceID {
+		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again.Records))
 	}
 }
 
@@ -202,13 +206,13 @@ func TestRunEvidenceMaterializerRetriesLedgerFailureWithoutDuplicatingResearchEv
 	}
 
 	ledger.recordErr = nil
-	records, err := materializer.ReadEvidence(context.Background(), "run:1")
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatalf("retry after ledger failure failed: %v", err)
 	}
-	if len(records) != 1 || research.imported != 2 || research.stored != 1 ||
-		records[0].EvidenceID != "res_evidence_1" {
-		t.Fatalf("retry duplicated Research Evidence or lost its identity: records=%+v imported=%d stored=%d", records, research.imported, research.stored)
+	if len(result.Records) != 1 || research.imported != 2 || research.stored != 1 ||
+		result.Records[0].EvidenceID != "res_evidence_1" {
+		t.Fatalf("retry duplicated Research Evidence or lost its identity: records=%+v imported=%d stored=%d", result.Records, research.imported, research.stored)
 	}
 	if len(research.importCommands) != 2 ||
 		research.importCommands[0].IdempotencyKey == "" ||
@@ -224,21 +228,44 @@ func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 		"res_evidence_winner": {EvidenceID: "res_evidence_winner"},
 	}
 	materializer, _ := testMaterializer([]string{"news:1"}, research, ledger)
-	records, err := materializer.ReadEvidence(context.Background(), "run:1")
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(records) != 1 || records[0].EvidenceID != "res_evidence_winner" || research.imported != 0 {
-		t.Fatalf("existing ledger entry must be reused without importing: %+v imported=%d", evidenceIDs(records), research.imported)
+	if len(result.Records) != 1 || result.Records[0].EvidenceID != "res_evidence_winner" || research.imported != 0 {
+		t.Fatalf("existing ledger entry must be reused without importing: %+v imported=%d", evidenceIDs(result.Records), research.imported)
 	}
 }
 
-func TestRunEvidenceMaterializerFailsClosed(t *testing.T) {
+func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
-	materializer, _ := testMaterializer([]string{"news:missing"}, research, ledger)
+	materializer, read := testMaterializer([]string{"news:1", "news:2"}, research, ledger)
+	read.byNewsErr = map[string]error{"news:2": newscontract.ErrEvidencePITNotFound}
+
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatalf("PIT-invisible optional News must not block report materialization: %v", err)
+	}
+	if len(result.Records) != 1 || result.Records[0].EvidenceID == "" ||
+		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" {
+		t.Fatalf("PIT-invisible News must be omitted and explicitly reported: %+v", result)
+	}
+	if research.imported != 1 || ledger.recorded != 1 {
+		t.Fatalf("only PIT-visible News may be imported and recorded: imported=%d ledger=%d", research.imported, ledger.recorded)
+	}
+	if len(read.requests) != 2 {
+		t.Fatalf("expected both Run-associated identities to be checked, got %d", len(read.requests))
+	}
+}
+
+func TestRunEvidenceMaterializerStillFailsClosedForOtherReadErrors(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:missing"}, research, ledger)
+	read.byNewsErr = map[string]error{"news:missing": errors.New("authorization unavailable")}
 	if _, err := materializer.ReadEvidence(context.Background(), "run:1"); err == nil {
-		t.Fatal("an unreadable Run identity must fail closed")
+		t.Fatal("authorization and infrastructure failures must remain errors")
 	}
 
 	unconfigured := &runEvidenceMaterializer{}

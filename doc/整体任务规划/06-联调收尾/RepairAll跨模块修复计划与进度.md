@@ -3,10 +3,18 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`328c18356db6372d25b38a0c2a730fb5797e9693`。本 SHA 包含 Risk 盘口/涨跌停池 Run 前预准备及 Notification 状态迁移诊断增强。Risk 修复验证：Required Checks `48712828774`、Go Test Suite `48712828174`、Quant Module Validation `48712828324`、Integration CI `48713455057` 均 success。Notification 诊断改动验证：Required Checks `48714518961`、Go Test Suite `48714518896`、Integration CI `48714518876` 均 success。上一基线 `753b302c6726626087e952cff45acd35628db04b` 的 Required Checks、Go Test Suite、Integration CI 全部 success。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 保持简单实现。AR-02 真实 Run 待新代码部署复验。
+- 当前代码基线：`90a1699ac89e7b3bc4ec232c315f8eab0723c138`（本组修复开始前核对的 `repair_all` HEAD）。本 SHA 包含 Risk 盘口/涨跌停池 Run 前预准备及 Notification 状态迁移诊断增强。Risk 修复验证：Required Checks `48712828774`、Go Test Suite `48712828174`、Quant Module Validation `48712828324`、Integration CI `48713455057` 均 success。Notification 诊断改动验证：Required Checks `48714518961`、Go Test Suite `48714518896`、Integration CI `48714518876` 均 success。上一基线 `753b302c6726626087e952cff45acd35628db04b` 的 Required Checks、Go Test Suite、Integration CI 全部 success。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 保持简单实现。AR-02 真实 Run 待新代码部署复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
+
+## 2026-12-11 完整报告因 News PIT 不可见而卡住
+
+- **状态：实施中；针对性测试已补充，当前 SHA 的 CI 待执行。责任：Server + Researchflow；News PIT 读取规则保持不变。**
+- 真实 Run `run_6eec8803991d4d43aae63fbb9c5c0949` 的 5 个 Stage/Attempt 均已终态，但 Run 保持 running。日志显示 Projector 导入 Run News Evidence 时返回 `news.evidence.pit_not_found`。
+- 根因：`news.collect_feeds` 在 Run 创建后采集，News Observation 的 `observed_at` 晚于 Run 固定的 `system_as_of`；News PIT 查询正确排除了这些未来于 Run cutoff 的观察。原 Report Materializer 把可选 News Evidence 的 PIT 缺失当成整个投影失败，与“News 缺失允许降级报告”的既定规则冲突。
+- 修复：仅对 `ErrEvidencePITNotFound` 跳过对应 News ID，保留其他可见 News；把 `news_evidence_not_pit_visible` 传给 ReportConclusion，明确降级。授权失败、关联完整性错误和基础设施错误仍返回错误。绝不回拨观察时间或放宽 PIT。
+- 预期结果：本次 Run 应能在 Quant+Risk 可用的前提下生成降级 RunResult，并正常结束；真实部署复验仍需确认。
 
 ## 2026-12-11 启动阻塞修复：Risk Registry 与 Researchflow 模板身份定点对齐
 

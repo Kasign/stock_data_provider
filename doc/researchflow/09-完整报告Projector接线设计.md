@@ -10,6 +10,8 @@
 > - SMA20/Factor/Trend 任一缺失或降级，在 Risk 有效且至少有一项 Quant 结果时仍可生成降级报告，标记 `data_status=degraded`、`actionability=research_only`；Risk 缺失则不生成报告。Risk reject 是有效业务结论，不是执行失败；它不能被其他指标或评分覆盖。
 > - Stage Code → Quant Envelope ResultType 映射由 Quant Bootstrap 发布（SMA20 → `indicator`）；Researchflow 只消费映射，不自行推断或复制 Quant 的结果身份。
 >
+> 2026-12-11 News Feed PIT 边界补充：`news.collect_feeds` 在 Run 创建后执行，而 Run 的 `system_as_of` 已固定。Feed 本轮新观察到的新闻不能因此被回填成 Run 截止时已知的事实。报告只导入在该 Run cutoff 下真实 PIT 可见的 News Evidence；单条 News 返回 `news.evidence.pit_not_found` 时，跳过该条并增加 `news_evidence_not_pit_visible` 降级原因，其他可见新闻继续使用。News 缺失仍允许 Quant+Risk 生成降级报告；授权失败、存储故障和其他非 PIT 错误仍阻断投影。不得放宽 `system_observed_at <= system_as_of` 或伪造观察时间。
+>
 > 这次更新只改变 `report.research` 的执行与报告完整性规则，不放宽 Evidence PIT、Owner 授权、Quant Envelope 校验或 RiskDecision 来源校验。
 
 

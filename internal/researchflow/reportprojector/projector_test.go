@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,14 +29,18 @@ func (s *quantSourceStub) ReadResultsForRun(context.Context, string) ([]resultva
 }
 
 type evidenceSourceStub struct {
-	records   []researchapp.EvidenceRecord
-	err       error
-	readCalls int
+	records        []researchapp.EvidenceRecord
+	degradeReasons []string
+	err            error
+	readCalls      int
 }
 
-func (s *evidenceSourceStub) ReadEvidenceForRun(context.Context, string) ([]researchapp.EvidenceRecord, error) {
+func (s *evidenceSourceStub) ReadEvidenceForRun(context.Context, string) (EvidenceReadResult, error) {
 	s.readCalls++
-	return s.records, s.err
+	return EvidenceReadResult{
+		Records:        append([]researchapp.EvidenceRecord(nil), s.records...),
+		DegradeReasons: append([]string(nil), s.degradeReasons...),
+	}, s.err
 }
 
 type contextWriterStub struct {
@@ -683,7 +688,10 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{"snapshot-risk"}, riskRaw),
 	}}
 	deps.QuantRules = quantRegistry
-	deps.Evidence = &evidenceSourceStub{records: []researchapp.EvidenceRecord{}}
+	deps.Evidence = &evidenceSourceStub{
+		records:        []researchapp.EvidenceRecord{},
+		degradeReasons: []string{"news_evidence_not_pit_visible"},
+	}
 	deps.Context = &contextWriterStub{}
 	deps.ReportConclusion = &reportConclusionStub{value: researchapp.ReportConclusion{
 		Text: "量化结果可用，暂无新闻证据。", Actionability: "research_only",
@@ -709,6 +717,9 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	if deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs == nil ||
 		len(deps.ReportConclusion.(*reportConclusionStub).lastCmd.NewsConclusionRefs) != 0 {
 		t.Fatalf("report conclusion must receive an empty, non-null news reference list: %+v", deps.ReportConclusion.(*reportConclusionStub).lastCmd)
+	}
+	if !slices.Contains(deps.ReportConclusion.(*reportConclusionStub).lastCmd.DegradeReasons, "news_evidence_not_pit_visible") {
+		t.Fatalf("PIT-invisible News must be recorded as an explicit report degradation: %+v", deps.ReportConclusion.(*reportConclusionStub).lastCmd.DegradeReasons)
 	}
 	quantSteps := deps.ReportConclusion.(*reportConclusionStub).lastCmd.QuantSteps
 	if len(quantSteps) != 4 {

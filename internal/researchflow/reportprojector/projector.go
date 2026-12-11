@@ -47,8 +47,13 @@ type QuantResultSource interface {
 
 // ResearchEvidenceSource provides Run-associated, already-authorized Research
 // Evidence records (News imported through Research and PIT-checked).
+type EvidenceReadResult struct {
+	Records        []researchapp.EvidenceRecord
+	DegradeReasons []string
+}
+
 type ResearchEvidenceSource interface {
-	ReadEvidenceForRun(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error)
+	ReadEvidenceForRun(ctx context.Context, runRef string) (EvidenceReadResult, error)
 }
 
 // ContextWriter creates and reads back the immutable Research Context that
@@ -164,10 +169,11 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("read quant results: %w", err)
 	}
-	evidence, err := p.deps.Evidence.ReadEvidenceForRun(ctx, request.RunRef)
+	evidenceRead, err := p.deps.Evidence.ReadEvidenceForRun(ctx, request.RunRef)
 	if err != nil {
 		return nil, fmt.Errorf("read evidence: %w", err)
 	}
+	evidence := evidenceRead.Records
 	riskStageCode := p.stageCodeForResultType("risk")
 	riskStageStatus, riskStagePresent := request.StageOutcomes[riskStageCode]
 	for _, code := range request.ExcludedStageCodes {
@@ -194,6 +200,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, err
 	}
+	newsDegradeReasons = append(newsDegradeReasons, evidenceRead.DegradeReasons...)
 	newsStageReason, err := p.newsStageDegradeReason(request)
 	if err != nil {
 		return nil, err

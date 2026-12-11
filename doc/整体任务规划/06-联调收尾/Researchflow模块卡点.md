@@ -1,9 +1,16 @@
 # Researchflow 模块卡点
 
-- 最后核验：2026-12-07
-- 代码基线：`83e551dd1225fdf95d37878eb1094038c36370c6`
+- 最后核验：2026-12-11
+- 代码基线：`90a1699ac89e7b3bc4ec232c315f8eab0723c138`
 - 模块当前状态：[Researchflow 当前任务状态](../../researchflow/当前任务状态和进度.md)
 - 模块任务范围：[Researchflow 模块总规划](../../researchflow/模块总任务规划和进度.md)
+
+## 2026-12-11 完整报告 News PIT 缺失处理
+
+- **状态：实施中；针对性测试已补充，CI 待当前修复 SHA 验证。**
+- News Feed Stage 在 Run 创建后执行，Run `system_as_of` 已固定。该 Stage 本轮新采集的 News Observation 晚于 cutoff，不能作为该 Run 的 PIT Evidence。
+- Researchflow/Server 报告物化只将 `news.evidence.pit_not_found` 作为可选 News 缺失处理，跳过该条并传递 `news_evidence_not_pit_visible` 降级原因；其他错误仍失败。News 模块原有 PIT 规则不变。
+- 保留可见 News、Quant 和 Risk 的真实结果；不伪造时间、不放宽 PIT。完整报告应按既定规则降级生成。
 
 ## 已形成的代码能力
 

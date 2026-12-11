@@ -41,9 +41,14 @@ type ReportQuantResult struct {
 // ReportProjectionInputs are the Run-bound, already-authorized inputs the
 // composition root provides. Implementations must never widen the Run's own
 // Stage outputs.
+type ReportEvidenceInput struct {
+	Records        []researchapp.EvidenceRecord
+	DegradeReasons []string
+}
+
 type ReportProjectionInputs interface {
 	ReadQuantResults(context.Context, string) ([]ReportQuantResult, error)
-	ReadEvidence(context.Context, string) ([]researchapp.EvidenceRecord, error)
+	ReadEvidence(context.Context, string) (ReportEvidenceInput, error)
 }
 
 // ReportResearchService is the Research-owned conclusion surface used at Run
@@ -164,6 +169,13 @@ type reportEvidence struct {
 	inputs ReportProjectionInputs
 }
 
-func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) ([]researchapp.EvidenceRecord, error) {
-	return s.inputs.ReadEvidence(ctx, runRef)
+func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (reportprojector.EvidenceReadResult, error) {
+	input, err := s.inputs.ReadEvidence(ctx, runRef)
+	if err != nil {
+		return reportprojector.EvidenceReadResult{}, err
+	}
+	return reportprojector.EvidenceReadResult{
+		Records:        append([]researchapp.EvidenceRecord(nil), input.Records...),
+		DegradeReasons: append([]string(nil), input.DegradeReasons...),
+	}, nil
 }
