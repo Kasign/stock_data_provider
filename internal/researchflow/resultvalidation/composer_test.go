@@ -36,7 +36,7 @@ func validCompositionInput() ResultCompositionInput {
 				SubjectRefs: []string{"600000.SH"}, PublishedAt: nil, AvailableAt: timePointer(now.Add(-time.Minute)),
 				SystemObservedAt: now, ValidTimeStart: nil, ValidTimeEnd: nil, SystemAsOf: now,
 				Stance: "supports", QualityStatus: "valid", ContentLevel: "summary",
-				Limitations: []string{},
+				Limitations: []string{"仅覆盖本次读取的输入"},
 			},
 			EvidenceID:         "ev-1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
