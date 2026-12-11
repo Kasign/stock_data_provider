@@ -81,7 +81,7 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 		t.Fatalf("risk projection was dropped: %+v", payload.RiskDecision)
 	}
 	if len(payload.Limitations) != 2 ||
-		payload.Limitations[0] != "仅覆盖已授权的输入快照" ||
+		payload.Limitations[0] != "仅覆盖本次读取的输入" ||
 		payload.Limitations[1] != "硬门禁已触发" {
 		t.Fatalf("limitations = %v", payload.Limitations)
 	}
