@@ -160,7 +160,7 @@ func newsResearchPolicyPayloads() map[string]any {
 			Status: newsdomain.AuthorizationApproved, AllowedPurposes: purposes,
 			AllowedContentKinds: kinds, EvidenceRef: "integration-source-evidence",
 		},
-		newsdomain.NewsPolicyTypeEndpoint: newsdomain.EndpointPolicy{},
+		newsdomain.NewsPolicyTypeEndpoint: newsdomain.EndpointPolicy{Status: newsdomain.AuthorizationApproved},
 		newsdomain.NewsPolicyTypeProviderOutput: newsdomain.ProviderOutputPolicy{
 			Status: newsdomain.AuthorizationApproved, AllowedPurposes: purposes,
 			AllowedContentKinds: kinds, AllowRequestProcessing: true,
