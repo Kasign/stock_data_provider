@@ -32,24 +32,22 @@ func TestAuthorizationPurposeForCode(t *testing.T) {
 }
 
 func TestRiskReviewRequiresExplicitPurposeCodeAndBusinessPolicy(t *testing.T) {
-	binding := domain.NewsAuthorizationBinding{
-		PurposeCode:           "risk_review",
-		RequestedContentLevel: domain.AuthorizationContentMetadata,
-	}
+	purposeCode := "risk_review"
+	contentLevel := domain.AuthorizationContentMetadata
 	businessPolicy := []domain.Purpose{domain.PurposeInternalBusiness}
 	researchPolicy := []domain.Purpose{domain.PurposeInternalPersonalResearch}
 	contentKinds := []domain.ContentKind{domain.ContentMetadata}
 
-	if !policyAllowsPurposeAndContent(businessPolicy, contentKinds, binding.PurposeCode, binding.RequestedContentLevel) {
+	if !policyAllowsPurposeAndContent(businessPolicy, contentKinds, purposeCode, contentLevel) {
 		t.Fatal("explicit risk_review must be evaluated against internal_business policy")
 	}
 
-	binding.PurposeCode = "research_analysis"
+	purposeCode = "research_analysis"
 	if policyAllowsPurposeAndContent(businessPolicy, contentKinds, binding) {
 		t.Fatal("research_analysis must not be inferred from an internal_business-only policy")
 	}
 
-	binding.PurposeCode = "risk_review"
+	purposeCode = "risk_review"
 	if policyAllowsPurposeAndContent(researchPolicy, contentKinds, binding.PurposeCode, binding.RequestedContentLevel) {
 		t.Fatal("risk_review must not be inferred from an internal_personal_research-only policy")
 	}
@@ -69,7 +67,7 @@ func TestEndpointRiskReviewUsesExplicitPurposeMapping(t *testing.T) {
 	}
 
 	binding.PurposeCode = "research_analysis"
-	if endpointAllowsPurposeAndContent(policy, binding) {
+	if endpointAllowsPurposeAndContent(policy, purposeCode, contentLevel) {
 		t.Fatal("research_analysis must not inherit endpoint internal_business permission")
 	}
 }
