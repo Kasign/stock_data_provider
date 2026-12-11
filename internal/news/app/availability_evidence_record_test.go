@@ -154,6 +154,26 @@ func TestRecordCollectedAvailabilityRejectsWrongEntryBinding(t *testing.T) {
 	}
 }
 
+func TestRecordCollectedAvailabilityAllowsMissingSourceItemIDWhenBindingsMatch(t *testing.T) {
+	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
+	_, repository, recorder, qualified, ingested := g4RecordFixture(t, now)
+	qualified[0].SourceItemID = ""
+	ingested[0].Observation.Candidate.SourceItemID = ""
+	usecase, err := NewRecordCollectedAvailability(recorder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := usecase.Execute(context.Background(), RecordCollectedAvailabilityRequest{
+		Qualified: qualified, Ingest: ingested,
+	})
+	if err != nil {
+		t.Fatalf("missing source-native ID must not block a persisted News version: %v", err)
+	}
+	if len(evidence) != 1 || len(repository.availabilityEvidence) != 1 {
+		t.Fatalf("evidence=%d stored=%d", len(evidence), len(repository.availabilityEvidence))
+	}
+}
+
 func TestRecordCollectedAvailabilityRejectsWrongSourceItemBinding(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	_, repository, recorder, qualified, ingested := g4RecordFixture(t, now)

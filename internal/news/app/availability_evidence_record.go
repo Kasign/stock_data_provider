@@ -103,7 +103,7 @@ func validateRecordedAvailabilityBinding(
 		version.NewsID != observation.NewsID ||
 		version.ObservationID != observation.ID ||
 		!version.ObservedAt.Equal(observation.ObservedAt) {
-		return ErrAvailabilityRecordInput
+		return errors.Join(ErrAvailabilityRecordInput, errors.New("persisted Observation and News version do not match"))
 	}
 	if observation.SourceID != binding.SourceID || observation.EndpointID != binding.EndpointID ||
 		observation.SourcePolicyVersionID != binding.SourcePolicyVersionID ||
@@ -111,14 +111,16 @@ func validateRecordedAvailabilityBinding(
 		observation.ProviderCode != binding.ProviderCode ||
 		observation.ProviderOutputPolicyRef != binding.ProviderOutputPolicyRef ||
 		observation.ProviderOutputPolicyVersionID != binding.ProviderOutputPolicyVersionID {
-		return ErrAvailabilityRecordInput
+		return errors.Join(ErrAvailabilityRecordInput, errors.New("source or policy binding does not match the persisted Observation"))
 	}
-	if strings.TrimSpace(qualified.SourceItemID) == "" ||
-		observation.Candidate.SourceItemID != qualified.SourceItemID {
-		return ErrAvailabilityRecordInput
+	// SourceItemID is optional for sources whose identity is resolved by URL or
+	// other credentials. The entry index and persisted News/Version binding are
+	// authoritative; when a source-native ID exists, it must still match.
+	if observation.Candidate.SourceItemID != qualified.SourceItemID {
+		return errors.Join(ErrAvailabilityRecordInput, errors.New("source item identity does not match the persisted Observation"))
 	}
 	if binding.EvidenceID != "" {
-		return ErrAvailabilityRecordInput
+		return errors.Join(ErrAvailabilityRecordInput, errors.New("qualified source binding unexpectedly contains an evidence ID"))
 	}
 	return nil
 }
