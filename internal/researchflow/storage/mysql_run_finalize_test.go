@@ -324,7 +324,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		t.Fatalf("finish fixture Stage: %v", err)
 	}
 
-	payload := json.RawMessage(`{"schema_version":"2.0.0","run_ref":"` + runRef + `"}`)
+	payload := json.RawMessage(`{"schema_version":"2.1.0","run_ref":"` + runRef + `"}`)
 	input := completeFinalizationForTest()
 	input.RunRef = runRef
 	// The fixture above moves the Run from created version 1 to running version 2.
@@ -332,7 +332,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input.ResultSummaryRef = "result-summary-" + suffix
 	input.OutboxRef = "result-outbox-" + suffix
 	input.ResultRef = "result-result-" + suffix
-	input.ResultSchemaVersion = "2.0.0"
+	input.ResultSchemaVersion = "2.1.0"
 	input.ResultPayload = payload
 	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
 	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
@@ -399,7 +399,7 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
-		"wrong_run":     json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-2"}`),
+		"wrong_run":     json.RawMessage(`{"schema_version":"2.1.0","run_ref":"run-2"}`),
 		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","run_ref":"run-1"}`),
 		"not_an_object": json.RawMessage(`[]`),
 		"invalid_json":  json.RawMessage(`{"schema_version":`),
@@ -407,7 +407,7 @@ func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			input := completeFinalizationForTest()
 			input.ResultRef = "result-1"
-			input.ResultSchemaVersion = "2.0.0"
+			input.ResultSchemaVersion = "2.1.0"
 			input.ResultPayload = payload
 			_, err := repository.FinalizeRun(context.Background(), input)
 			if err == nil || errors.Is(err, sql.ErrConnDone) {
@@ -642,8 +642,8 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 	}
 	input.ResultRef = "rollback-result-" + suffix
-	input.ResultSchemaVersion = "2.0.0"
-	input.ResultPayload = json.RawMessage(`{"schema_version":"2.0.0","run_ref":"` + runRef + `"}`)
+	input.ResultSchemaVersion = "2.1.0"
+	input.ResultPayload = json.RawMessage(`{"schema_version":"2.1.0","run_ref":"` + runRef + `"}`)
 	if updated, err := repository.FinalizeRun(ctx, input); err == nil || updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v, want failed transaction", updated, err)
 	}
