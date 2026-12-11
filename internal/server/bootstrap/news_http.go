@@ -221,6 +221,11 @@ func (h *newsEvidenceHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 			Class: "unavailable", Code: "news.evidence_authorization_unavailable",
 			Message: "News Evidence authorization is temporarily unavailable",
 		})
+	case errors.Is(err, newscontract.ErrEvidenceAuthorizationDenied):
+		writePublicError(w, r, http.StatusForbidden, publicError{
+			Class: "forbidden", Code: "news.evidence_access_denied",
+			Message: "News Evidence is not currently authorized for this request",
+		})
 	case errors.Is(err, newscontract.ErrEvidenceAssociationUnavailable),
 		errors.Is(err, newscontract.ErrEvidenceAssociationNotFound),
 		errors.Is(err, newscontract.ErrEvidenceAssociationIntegrity):
