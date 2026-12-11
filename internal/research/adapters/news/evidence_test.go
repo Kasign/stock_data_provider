@@ -58,8 +58,8 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 		SourceRef:          "source_001", QualityStatus: newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		AvailableAt:           &available, SystemObservedAt: observed,
-		ContentLevel: newscontract.EvidenceContentSummary, AuthorizationRef: "auth_001",
-		AuthorizationStatus: "allowed", SystemAsOf: asOf,
+		ContentLevel: newscontract.EvidenceContentSummary,
+		SystemAsOf: asOf,
 		RelationStatus: newscontract.EvidenceRelationNotProvided, RelationRefs: []string{},
 	}
 }
@@ -86,7 +86,7 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	if got.EvidenceType != "reported_fact" || got.SourceOwner != "news" ||
 		got.SourceRef != "source_001" || got.SourceLocator == nil || *got.SourceLocator != "news_001" ||
 		got.SourceVersion == nil || *got.SourceVersion != "version_001" ||
-		got.AvailableAt == nil || got.SystemAsOf != asOf || got.AuthorizationRef != "auth_001" ||
+		got.AvailableAt == nil || got.SystemAsOf != asOf ||
 		got.SubjectRefs == nil || len(got.SubjectRefs) != 0 || got.DerivedFromRefs == nil || len(got.DerivedFromRefs) != 0 {
 		t.Fatalf("unexpected Research Evidence mapping: %+v", got)
 	}
@@ -115,7 +115,6 @@ func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t 
 			value := r.SystemObservedAt.Add(time.Second)
 			r.AvailableAt = &value
 		}, ErrEvidenceNotPITSafe},
-		{"denied", func(r *newscontract.ResearchEvidenceRecord) { r.AuthorizationStatus = "denied" }, ErrEvidenceNotAuthorized},
 		{"wrong cutoff", func(r *newscontract.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }, ErrEvidenceNotPITSafe},
 	}
 	for _, tt := range tests {
@@ -152,7 +151,7 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 		EvidenceID: "ev_001", SourceOwner: researchevidence.SourceNews, SourceRef: "source_001",
 		SourceVersion: &version, SourceLocator: &newsID, AvailableAt: &available,
 		SystemObservedAt: asOf.Add(-30 * time.Minute), SystemAsOf: asOf,
-		ContentLevel: researchevidence.ContentSummary, AuthorizationRef: "auth_historical",
+		ContentLevel: researchevidence.ContentSummary,
 	}
 	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, value); err != nil {
 		t.Fatalf("valid current authorization rejected: %v", err)
@@ -161,7 +160,7 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 		query.requests[0].VersionID != version || query.requests[0].CallerRef != "service:researchflow" {
 		t.Fatalf("authorization query not bound to trusted scope: %+v", query.requests)
 	}
-	query.record.AuthorizationStatus = "denied"
+	query.err = newscontract.ErrEvidenceAuthorizationDenied
 	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, value); err == nil {
 		t.Fatal("denied current authorization must fail closed")
 	}
@@ -263,7 +262,7 @@ func TestAuthorizerReauthorizesDegradedEvidenceWithExplicitUnverifiedMarker(t *t
 		AvailableAt:      nil,
 		SystemObservedAt: record.SystemObservedAt, SystemAsOf: asOf,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
-		ContentLevel: researchevidence.ContentSummary, AuthorizationRef: record.AuthorizationRef,
+		ContentLevel: researchevidence.ContentSummary,
 	}
 	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, stored); err != nil {
 		t.Fatalf("degraded evidence with an explicit unverified marker must re-authorize: %v", err)
