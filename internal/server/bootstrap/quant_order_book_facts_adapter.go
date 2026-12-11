@@ -44,8 +44,8 @@ func (adapter *quantOrderBookFactsAdapter) CreateOrderBookFactsSnapshot(
 	if err != nil {
 		return "", "", fmt.Errorf("Data CreateOrderBookFactsSnapshot: %w", err)
 	}
-	if refs.SnapshotRef == "" || refs.AuthorizationRef == "" {
-		return "", "", errors.New("Data returned empty order-book facts references")
+	if err := validateQuantFactsSnapshotReferences(refs.SnapshotRef, refs.AuthorizationRef, "order-book facts"); err != nil {
+		return "", "", err
 	}
 	return refs.SnapshotRef, refs.AuthorizationRef, nil
 }
@@ -61,18 +61,16 @@ func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 		return quantcontract.OrderBookFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedOrderBookFactsSnapshot: %w", err)
 	}
 	// Data 已复核过双指纹，这里仍独立复核一次，避免传输层替换 Payload。
-	if err := snapshot.Verify(); err != nil {
-		return quantcontract.OrderBookFactsSnapshot{}, fmt.Errorf("Data returned an invalid order-book facts Snapshot: %w", err)
+	if err := verifyQuantFactsSnapshot("order-book facts", snapshot.Verify); err != nil {
+		return quantcontract.OrderBookFactsSnapshot{}, err
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
-	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purpose {
-		return quantcontract.OrderBookFactsSnapshot{},
-			errors.New("Data authorized order-book Snapshot identity does not match the requested reference and purpose")
-	}
-	if payload.PayloadKind != quantcontract.OrderBookFactsPayloadKind {
-		return quantcontract.OrderBookFactsSnapshot{},
-			errors.New("Data authorized Snapshot payload kind is not order-book facts")
+	if err := validateQuantFactsSnapshotIdentity(
+		snapshotRef, purpose, manifest.SnapshotRef, manifest.PurposeCode,
+		payload.PayloadKind, quantcontract.OrderBookFactsPayloadKind, "order-book facts",
+	); err != nil {
+		return quantcontract.OrderBookFactsSnapshot{}, err
 	}
 	return quantcontract.OrderBookFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,

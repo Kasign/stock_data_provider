@@ -59,8 +59,8 @@ func (adapter *quantTradingFactsAdapter) CreateTradingFactsSnapshot(
 	if err != nil {
 		return "", "", fmt.Errorf("Data CreateSecurityTradingStatusFactsSnapshot: %w", err)
 	}
-	if refs.SnapshotRef == "" || refs.AuthorizationRef == "" {
-		return "", "", errors.New("Data returned empty trading-status facts references")
+	if err := validateQuantFactsSnapshotReferences(refs.SnapshotRef, refs.AuthorizationRef, "trading-status facts"); err != nil {
+		return "", "", err
 	}
 	return refs.SnapshotRef, refs.AuthorizationRef, nil
 }
@@ -77,16 +77,16 @@ func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 	if err != nil {
 		return quantcontract.TradingFactsSnapshot{}, fmt.Errorf("Data ReadAuthorizedSecurityTradingStatusFactsSnapshot: %w", err)
 	}
-	if err := snapshot.Verify(); err != nil {
-		return quantcontract.TradingFactsSnapshot{}, fmt.Errorf("Data returned an invalid trading-status facts Snapshot: %w", err)
+	if err := verifyQuantFactsSnapshot("trading-status facts", snapshot.Verify); err != nil {
+		return quantcontract.TradingFactsSnapshot{}, err
 	}
 	manifest := snapshot.Manifest
 	payload := snapshot.Payload
-	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purpose {
-		return quantcontract.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
-	}
-	if payload.PayloadKind != quantcontract.TradingFactsPayloadKind {
-		return quantcontract.TradingFactsSnapshot{}, errors.New("Data authorized Snapshot payload kind is not trading-status facts")
+	if err := validateQuantFactsSnapshotIdentity(
+		snapshotRef, purpose, manifest.SnapshotRef, manifest.PurposeCode,
+		payload.PayloadKind, quantcontract.TradingFactsPayloadKind, "trading-status facts",
+	); err != nil {
+		return quantcontract.TradingFactsSnapshot{}, err
 	}
 	facts := make([]quantcontract.TradingFact, len(payload.Facts))
 	for index, fact := range payload.Facts {
