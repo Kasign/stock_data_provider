@@ -1,85 +1,112 @@
-# RepairAll 当前主控
+# RepairAll 项目整体任务进度
 
 - 仓库：`Kasign/stock_data_provider`
-- 工作分支：`repair_all`
-- 用途：个人 A 股研究工具。按根目录 `AGENTS.md` 的个人使用标准执行。
-- 最近已知业务代码基线：`d23c550b756a425dd890ac8374e90c4704986baa`；本轮后续提交均为文档整理，没有改变业务代码。
-- 本文只维护当前真实分析闭环的阻塞和下一步，不重复记录模块历史、Owner 矩阵或每次 CI 结果。
+- 分支：`repair_all`
+- 用途：个人 A 股研究工具，按根目录 `AGENTS.md` 执行。
+- 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
+- 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
 
-## 当前目标
+## 一、项目整体结论
 
-让真实 Run 至少完成一个日线分析 Stage，并能正常结束、保存结果、由 WebUI 读取。可选 News 或非关键 Stage 缺失不能拖垮无关分析；Risk 必要事实缺失必须明确诊断，不能绕过 Risk 门槛。
+项目处于跨模块联调收尾阶段，尚未达到可验收、稳定可用状态。
 
-## 已完成的治理整理
+目前已有大量模块代码、接口、自动化测试和局部集成能力；但不能将模块测试通过等同于真实 Run 可用。当前最主要的缺口不是继续增加模块或抽象，而是把现有生产能力接到同一条 Run 链路，并在真实部署中验证。
 
-1. 重写根目录 `AGENTS.md`：已按个人使用规模明确规则。
-2. 联调收尾文档：README 已移除强制阅读顺序和重复状态同步要求；主控已收缩为当前阻塞和真实 Run 目标。
-3. GOV-005：
-   - 删除过期的《GOV-005分支PR与集成治理方案》，其中 `feat/*`、`integration`、PR、Owner 和聚合 CI 规则不再适用。
-   - 将《GOV-005模块独立开发与集成治理规范》改为模块职责与协作约定，保留有用的职责边界，移除强制目录门禁、L1/L2/L3 状态、形式化验收和多文档同步要求。
-4. 文档治理规范已简化，不再要求为每个问题建立 Owner、状态编号或独立验收文件。
+当前三个最高优先级问题：
 
-## 模块审查进度
+1. **Run 完整闭环**：至少一个日线分析 Stage 独立成功，Run 正常终态，报告保存且 WebUI 可读。
+2. **Research / LLM 生产接线**：Research Context 尚未证明由真实 Run 创建并完成 PIT/授权读取；LLM Provider 已有，但 Researchflow 报告生产路径尚未证明实际调用 Generate。
+3. **当前代码收尾与真实验收**：News 授权快照退役的上下游清理及 CI 修复完成后，部署最新代码做真实 Run，而不是继续用旧 CI 或单测代替验收。
 
-### Platform
+## 二、整体任务状态
 
-<text>结论：以保留为主，认证和治理流程有待按真实消费者简化。</text>
+| 主线 | 当前状态 | 说明 |
+|---|---|---|
+| 1. 个人使用规则与治理简化 | 主要完成 | `AGENTS.md` 已明确个人使用标准；避免企业级权限、审批、兼容和重复文档流程。 |
+| 2. 架构与模块职责收敛 | 部分完成 | 已完成多轮 Bootstrap、Port、Adapter、Stage 能力边界调整；仍有 Server 对模板/Stage 组合的部分认知及公开接口收窄工作。 |
+| 3. Data 行情数据链路 | 部分完成 | 本地/缓存复用、缺失日线准备、PIT 快照和 Provider 处理已有实现；真实数据缺口补齐、覆盖率和部署后读取仍需 Run 验证。 |
+| 4. News 采集与 Evidence | 整改中 | 可用性证据失败不再清空已入库新闻；授权快照正在退役，最新 CI 曾暴露旧测试字段和表清单残留，已开始修复。 |
+| 5. Quant 指标与 Risk | 部分完成 | SMA20/Factor/Trend 的独立执行和日线快照复用已有代码及自动化覆盖；Risk 三类事实预准备已补，仍需真实 Run 验证结果和缺失原因。 |
+| 6. Research Evidence / Context | 部分完成 | Evidence、授权复核和 Context 能力存在；尚未证明真实 Run 完成 Context 创建、PIT 读取并交给报告消费者。 |
+| 7. Researchflow Run / Stage / Worker | 部分完成 | Run 生命周期、独立 Stage、诊断、结果投影已有实现；完整 Projector 生产装配、Context 消费、LLM 报告路径和真实 Worker 故障场景仍需验收。 |
+| 8. LLM 报告生成 | 未闭环 | Provider/协议适配存在；当前没有证据证明报告生产链实际调用 `Provider.Generate`，响应、Usage、取消/Deadline、恢复和持久化也未闭环。 |
+| 9. 报告持久化与 WebUI 回读 | 部分完成 | DTO、投影和页面展示已有实现；必须通过真实 Run 验证报告落库、查询 API 和页面读取一致。 |
+| 10. Notification | 非主链，部分完成 | Outbox Relay/接收能力已有；Fanout/Delivery Worker 与 RecipientDirectory 生产装配未闭环，不应阻断分析报告。 |
+| 11. 部署与整体验收 | 未完成 | 最新代码的 Test/Race/Vet/CI 需统一通过；MariaDB、Redis、真实 Provider、部署和 WebUI E2E 需分别验收。 |
 
-- 保留 Fault/Request ID、Config/Secret、受控 HTTP/TCP 出站、DB/Redis 基础能力、Diagnostics、时间基础能力，以及 WebUI 必需的登录、Session 和基础 CSRF 保护。
-- 简化：逐条核对 Bearer 身份、Service Scope 和安全审计是否有真实消费者；不建设动态凭据平台或企业级审计流程。
-- 删除/不建设：无消费者的 Metrics 平台、通用业务队列、万能 Repository 和预留插件体系。
-- 目前没有确认 Platform 公共原语直接阻断真实分析的问题，暂不改 Platform 业务代码。
+## 三、当前主链任务拆解
 
-### 其他模块
+### A. 数据准备与 Quant Stage
 
-尚未完成源码级审查。按真实 Run 阻塞优先，后续逐个模块审查，不为完成表格而强行改造。
+- Run 创建前按各 Stage 参数准备日线数据，优先复用本地和缓存，只补缺失区间。
+- 预准备错误只影响对应 Stage；取消和 Deadline 正常传播。
+- 每个 Stage 按自身 PIT、日期范围和 Limit 创建/读取快照；仅完全相同的请求允许复用，不用宽窗口快照冒充窄窗口算法输入。
+- SMA20 优先作为第一个真实成功 Stage；随后确认 Factor、Trend。
+- Risk 单独准备交易状态、盘口、涨跌停池事实；必要事实缺失必须形成明确 MissingFacts / reject，不伪造事实，也不阻断无关日线 Stage。
 
-## 当前真实分析问题
+**状态：代码有进展，真实 Run 尚未完成验收。**
 
-### 已有代码修复，等待真实环境确认
+### B. News 采集与授权读取
 
-1. **Run Finalization 对可选 News 缺失降级**
-   - News PIT 不可见时跳过对应 News Evidence，保留其他可见证据，并在报告中记录降级原因。
-   - News 授权快照缺失时也跳过对应 News Evidence，避免整个 Run 卡在 Finalization。
-   - 其他授权、关联完整性和基础设施错误仍按原规则返回错误。
-   - 这只保证报告可降级生成，不代表缺失授权快照的新闻已经能被 Research 正常引用。
+- 采集成功入库后，即使可用性证据写入失败，也必须保留真实入库结果和诊断，不能把已写入记录清零。
+- 授权依据统一使用 Observation 记录的 Source、Endpoint、Provider 策略版本。
+- Evidence 读取在事务内锁定当前策略、核对 Observation 策略版本并复核用途/内容级别，再读取正文。
+- 移除授权快照 DAO、写入/读取入口、Research 授权引用字段及对应表；保留策略版本表和分页用 `news_evidence_snapshots`。
 
-2. **Availability Evidence 输入校验**
-   - 允许新闻没有原生 SourceItemID，只要 Observation 与 Qualified Candidate 的绑定一致。
-   - 保留 News/Version/Observation/Source/Policy 等实际关联检查。
-   - 校验失败会保留具体原因，便于从诊断定位。
-   - 尚未通过部署后的真实 Run 确认原始 warning 已消失。
+**状态：主体代码已迁移，最新 CI 暴露的残留测试/Schema 检查正在修复；不能标记完成。**
 
-3. **Risk Run 前事实准备**
-   - 盘口和涨跌停池准备已接入 Run 创建前流程，避免事实观测时间晚于 Run 的 SystemAsOf。
-   - 单类事实准备失败不阻断其他事实准备和无关 Stage。
-   - 仍需真实部署确认 Risk 能否读取这些事实并形成预期结果。
+### C. Research 与报告生成
 
-### 当前明确未闭环
+- Researchflow Run 应创建本次研究 Context，并绑定 Run 的 `SystemAsOf`。
+- Research 消费 News Evidence 时重新执行 PIT 和当前授权校验。
+- 将 Quant 结果、可用 News Evidence、正反向证据和限制条件交给报告综合层。
+- LLM 只负责解释和文字综合，不得成为行情事实、指标计算、数据质量或 Risk 的权威来源。
+- 报告投影必须由生产 Runtime 装配；失败时保留可诊断状态，不能伪造完整报告。
 
-1. **News Evidence 生产读取仍受授权快照硬依赖影响**
-   - 生产采集链没有接入对应授权快照写入端，但 Evidence Reader 仍要求读取授权快照。
-   - 当前 Finalization 已能降级跳过，不等于 News 已可正常引用。
-   - 不新增复杂 writer 补齐形式化流程。需要先确认当前授权绑定、策略读取和原子内容读取的实际职责，再用更简单的当前来源策略完成 News Evidence 读取。
+**状态：模块能力和部分投影实现存在，生产 Run 接线未闭环。**
 
-2. **真实 Run 复验**
-   - 部署当前代码后，确认 Run 能结束并生成可读取结果。
-   - 检查 News Evidence 降级原因是否符合预期。
-   - 检查 Availability warning 是否消失；若仍存在，依据新增的具体子错误修复。
-   - 确认至少一个日线 Stage 独立成功，非关键 Stage 失败不影响无关 Stage。
-   - 确认 Risk 缺失事实有清晰原因，且不影响无关分析。
+### D. 报告与 WebUI
 
-## 下一步执行顺序
+- Run 正常结束后持久化完整报告及来源引用。
+- Server 查询接口返回持久化结果，不从前端推导或补造结果。
+- WebUI 显示真实 Run、Stage、诊断、Risk、报告正文和限制说明。
+- 验证刷新页面、重新查询后结果仍一致。
 
-1. 完成 News Evidence 授权快照硬依赖的调用链审查，确认可安全删除/简化的部分，再改代码和测试。
-2. 复验 News、Availability、Run Finalization 和日线 Stage。
-3. 按模块审查 Server、Data、Quant、Research、Researchflow、LLM、Notification、WebUI；每项只给“保留、简化、删除”结论和源码依据。
-4. 优先处理阻断真实分析的问题，其他模块按需逐步简化。
-5. 整组代码修改完成后统一执行相关 Test、Race、Vet、CI，再部署做真实 Run 验证。
+**状态：有自动化和页面能力，真实部署 E2E 未完成。**
 
-## 验收口径
+## 四、架构与重复逻辑收敛
 
-- 代码修改、相关测试通过、CI 通过、部署成功、真实 Run 成功是不同事实，分别记录。
-- 旧 SHA 的 CI 结果只作历史参考，不代表当前代码通过。
-- 不为完成文档流程而增加 Owner、审批、重复状态、重复验收表或新抽象。
-- 不通过清库、吞错或降低真实数据/Risk 门槛掩盖代码问题。
+按实际消费者和故障点定点处理，不再进行无目标的全仓抽象重构。
+
+- AR-01：Quant 日线快照仅对完全相同请求复用，自动化已补，真实 Run 待验证。
+- AR-02：Risk 事实采集失败不提前终止其他事实准备；缺失事实进入明确 Risk 结果，代码已调整，真实 Run 待验证。
+- AR-03：普通涨跌停池与 Risk 全量事实池共享 Provider 遍历/诊断步骤，同时保留普通查询与全量事实的校验差异；代码已调整，待当前 SHA 验证。
+- AR-04：Data→Quant 事实快照 Adapter 仅抽取真正相同的公共步骤，Payload 映射保持显式；代码已调整，待当前 SHA 验证。
+- AR-05：Run 预准备按证券合并日期范围并累加正数 Limit，当前未发现值得增加复杂算法的缺陷，保持现状。
+- Server/Researchflow/News/Quant 的模块能力和 Bootstrap 边界继续按真实消费者收敛；不为零依赖而复制 DTO 或引入第二套 Registry。
+
+## 五、当前执行顺序
+
+1. 收尾当前 News 授权快照退役：清理所有残留引用、Schema/测试和文档，确保策略读取及正文读取链路一致。
+2. 对当前分支最新 SHA 统一执行 Go Test、Race、Vet、Required Checks 和 Integration CI；失败按实际错误修复，不放宽测试。
+3. 以 SMA20 为第一目标执行真实 Run，检查本地/缓存/网络数据准备、PIT、Stage 输出、诊断和独立失败隔离。
+4. 验证 Risk 三类事实读取、MissingFacts 和 Decision；不得绕过 Risk 门禁。
+5. 接通并验证 Research Context 的真实 Run 创建、授权 Evidence 读取和 PIT 绑定。
+6. 完成报告型 Run 的 Projector、LLM Generate 生产接线和报告持久化。
+7. 验证 Server 报告查询和 WebUI 回读；完成真实部署 E2E。
+8. Notification 作为独立可选支线处理，不阻断主分析链。
+
+## 六、验收口径
+
+- 代码已修改：只说明实现变更已提交。
+- 自动化测试/CI 通过：只说明对应自动化范围通过。
+- 部署成功：只说明服务可启动和基础依赖可用。
+- 真实 Run 成功：必须看到实际 Provider 数据、Stage 结果、Risk 结果和 Run 终态。
+- 报告验收：必须从持久化查询接口读取，并在 WebUI 展示；不能用测试夹具或前端模拟数据代替。
+- 未实际执行的测试、部署、Provider 请求和 Run，一律标记未验证。
+
+## 七、当前基线
+
+- 本次整体进度核对基线：`054d1e53ed388ea316591e5e6121552451fe1018`。
+- 随后已针对该基线 CI 暴露的问题修正 Server 测试旧字段、News 缺失表清单和两个测试断言；修正提交后的最新 SHA 与 CI 结果以 GitHub 分支最新记录为准。
+- 真实部署与真实 Run：尚未验收。
