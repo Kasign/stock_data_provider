@@ -12,7 +12,6 @@ type repositoryPorts interface {
 	newsapp.IdentityRepository
 	newsapp.EvidencePITRepository
 	newsapp.EvidenceAtomicContentRepository
-	newsapp.CurrentNewsAuthorizationPolicyResolver
 	newsapp.CurrentSourceCollectionPolicyResolver
 	newsapp.AvailabilityDecisionStore
 	newsapp.AvailabilityEvidenceBindingResolver
