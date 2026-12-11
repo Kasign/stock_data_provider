@@ -62,7 +62,7 @@ var (
 	ErrInvalidEvidenceQuery             = errors.New("news.evidence.invalid_query")
 	ErrEvidencePITNotFound              = errors.New("news.evidence.pit_not_found")
 	ErrEvidenceAuthorizationUnavailable = errors.New("news.evidence.authorization_unavailable")
-	ErrEvidenceAuthorizationDenied          = errors.New("news.evidence.authorization_denied")
+	ErrEvidenceAuthorizationDenied      = errors.New("news.evidence.authorization_denied")
 )
 
 var (
