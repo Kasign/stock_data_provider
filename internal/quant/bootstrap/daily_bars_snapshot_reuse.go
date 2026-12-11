@@ -34,8 +34,8 @@ type quantRunSnapshotCache struct {
 	snapshots []cachedDailyBarsSnapshot
 }
 
-// runScopedDailyBarsSnapshotCreator 只在同一 Researchflow Run 内复用已创建的 PIT 快照。
-// 它不跨 Run 共享授权引用，也不把较窄快照用于覆盖更大的请求。
+// runScopedDailyBarsSnapshotCreator 只在同一 Researchflow Run 内复用请求完全相同的 PIT 快照。
+// Quant Application 直接消费快照中的全部 Bars；日期范围或 Limit 不同就不能共享，否则会改变算法输入。
 type runScopedDailyBarsSnapshotCreator struct {
 	base quantcontract.DailyBarsCloseSeriesSnapshotCreator
 
@@ -81,7 +81,7 @@ func (creator *runScopedDailyBarsSnapshotCreator) CreateDailyBarsCloseSeriesSnap
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	for _, item := range cache.snapshots {
-		if dailyBarsSnapshotRequestCovers(item.request, request) {
+		if dailyBarsSnapshotRequestsEqual(item.request, request) {
 			return item.refs, nil
 		}
 	}
@@ -122,15 +122,15 @@ func (creator *runScopedDailyBarsSnapshotCreator) cacheForRun(
 	return cache
 }
 
-func dailyBarsSnapshotRequestCovers(
+func dailyBarsSnapshotRequestsEqual(
 	cached quantcontract.SnapshotCreateRequest,
 	requested quantcontract.SnapshotCreateRequest,
 ) bool {
 	if cached.Symbol != requested.Symbol ||
+		cached.StartDate != requested.StartDate ||
+		cached.EndDate != requested.EndDate ||
+		cached.Limit != requested.Limit ||
 		!cached.SystemAsOf.Equal(requested.SystemAsOf) ||
-		cached.StartDate > requested.StartDate ||
-		cached.EndDate < requested.EndDate ||
-		cached.Limit < requested.Limit ||
 		len(cached.AllowedProviderCodes) != len(requested.AllowedProviderCodes) {
 		return false
 	}

@@ -29,7 +29,7 @@ func (stub *dailyBarsSnapshotCreatorStub) CreateDailyBarsCloseSeriesSnapshot(
 	}, nil
 }
 
-func TestRunScopedDailyBarsSnapshotCreatorReusesCompatibleSnapshotWithinRun(t *testing.T) {
+func TestRunScopedDailyBarsSnapshotCreatorReusesIdenticalSnapshotWithinRun(t *testing.T) {
 	base := &dailyBarsSnapshotCreatorStub{}
 	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
 		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
@@ -48,12 +48,42 @@ func TestRunScopedDailyBarsSnapshotCreatorReusesCompatibleSnapshotWithinRun(t *t
 	if err != nil {
 		t.Fatalf("create wide snapshot: %v", err)
 	}
-	second, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), narrow)
+	second, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), wide)
 	if err != nil {
-		t.Fatalf("reuse narrow snapshot: %v", err)
+		t.Fatalf("reuse identical snapshot: %v", err)
 	}
 	if base.calls != 1 || first != second {
-		t.Fatalf("compatible requests in one Run must reuse the same authorized references: calls=%d first=%+v second=%+v", base.calls, first, second)
+		t.Fatalf("identical requests in one Run must reuse the same authorized references: calls=%d first=%+v second=%+v", base.calls, first, second)
+	}
+}
+}
+
+
+func TestRunScopedDailyBarsSnapshotCreatorDoesNotReuseWiderWindowForNarrowStage(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
+		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	})
+	systemAsOf := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	wide := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-09-01", EndDate: "2026-12-10",
+		Limit: 1000, SystemAsOf: systemAsOf, AllowedProviderCodes: []string{"eastmoney", "tushare"},
+	}
+	narrow := wide
+	narrow.StartDate = "2026-10-01"
+	narrow.EndDate = "2026-11-30"
+	narrow.Limit = 61
+
+	first, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-window"), wide)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-window"), narrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base.calls != 2 || first == second {
+		t.Fatalf("different Stage windows must keep distinct PIT snapshots: calls=%d first=%+v second=%+v", base.calls, first, second)
 	}
 }
 
