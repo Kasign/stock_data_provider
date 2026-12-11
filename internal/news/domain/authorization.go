@@ -44,4 +44,3 @@ func AuthorizationContentLevelForKind(kind ContentKind) (AuthorizationContentLev
 func canonicalOpaqueRef(value string) bool {
 	return value != "" && len(value) <= 256 && value == strings.TrimSpace(value) && strings.IndexFunc(value, unicode.IsControl) < 0
 }
-
