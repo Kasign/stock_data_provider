@@ -1,9 +1,7 @@
 package domain
 
 import (
-	"errors"
 	"strings"
-	"time"
 )
 
 type AuthorizationContentLevel string
@@ -42,20 +40,7 @@ func AuthorizationContentLevelForKind(kind ContentKind) (AuthorizationContentLev
 	}
 }
 
-func validAuthorizationContentLevel(value AuthorizationContentLevel) bool {
-	switch value {
-	case AuthorizationContentMetadata, AuthorizationContentSummary, AuthorizationContentSnippet, AuthorizationContentFull:
-		return true
-	default:
-		return false
-	}
-}
-
 func canonicalOpaqueRef(value string) bool {
 	return value != "" && value == strings.TrimSpace(value)
 }
 
-var ErrAuthorizationBindingInvalid = errors.New("news.authorization.binding_invalid")
-
-// 保留当前策略判定的时间字段语义；策略版本必须来自 Observation。
-var _ = time.Time{}
