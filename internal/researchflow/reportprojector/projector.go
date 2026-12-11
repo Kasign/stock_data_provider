@@ -47,8 +47,25 @@ type QuantResultSource interface {
 
 // ResearchEvidenceSource provides Run-associated, already-authorized Research
 // Evidence records (News imported through Research and PIT-checked).
+type EvidenceContent struct {
+	EvidenceID         string
+	NewsID             string
+	VersionID          string
+	SourceRef          string
+	ContentFingerprint string
+	ContentLevel       string
+	ContentExcerpt     string
+	PublishedAt        *time.Time
+	AvailableAt        *time.Time
+	SystemObservedAt   time.Time
+	SystemAsOf         time.Time
+	QualityStatus      string
+	AvailabilityStatus string
+}
+
 type EvidenceReadResult struct {
 	Records        []researchapp.EvidenceRecord
+	Contents       []EvidenceContent
 	DegradeReasons []string
 }
 
@@ -174,6 +191,7 @@ func (p *Projector) ProjectRunResult(
 		return nil, fmt.Errorf("read evidence: %w", err)
 	}
 	evidence := evidenceRead.Records
+	evidenceContents := evidenceRead.Contents
 	riskStageCode := p.stageCodeForResultType("risk")
 	riskStageStatus, riskStagePresent := request.StageOutcomes[riskStageCode]
 	for _, code := range request.ExcludedStageCodes {
@@ -227,7 +245,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: build report conclusion: %v", ErrReportNotAvailable, err)
 	}
-	modelResponse, explanationStatus := p.generateExplanation(ctx, request, contextValue, evidence, quantResults)
+	modelResponse, explanationStatus := p.generateExplanation(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{
 		RunID:           request.RunRef,
@@ -615,10 +633,17 @@ func (p *Projector) generateExplanation(
 	request application.RunResultProjectionRequest,
 	contextValue researchapp.ResearchContext,
 	evidence []researchapp.EvidenceRecord,
+	evidenceContents []EvidenceContent,
 	quantResults []resultvalidation.QuantResultEnvelope,
+	claims []researchapp.Claim,
+	conclusion researchapp.ReportConclusion,
 ) (*llm.ModelResponse, string) {
 	if p.deps.Model == nil {
 		return nil, ExplanationStatusUnconfigured
+	}
+	input, err := explanationInput(request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
+	if err != nil || strings.TrimSpace(input) == "" || len(input) > llm.MaxPayloadBytes {
+		return nil, ExplanationStatusFailed
 	}
 	requestID, err := p.deps.IDs.NewRef(ctx, "model_request")
 	if err != nil {
@@ -630,10 +655,10 @@ func (p *Projector) generateExplanation(
 	}
 	response, err := p.deps.Model.Generate(ctx, llm.ModelRequest{
 		ProviderID: "researchflow", RequestID: requestID, PurposeCode: p.deps.Purpose,
-		Model: p.deps.ModelID, Instructions: "仅依据输入事实生成非权威解释，不得引入新事实。",
-		InputText:       explanationInput(contextValue, evidence, quantResults),
-		MaxOutputTokens: p.deps.MaxOutputTokens,
-		DeadlineAt:      deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
+		Model: p.deps.ModelID,
+		Instructions: "你是研究报告解释器。只能依据输入中的事实、证据摘录、指标 Payload 和规则结论进行综合；明确区分已证实事实、规则推断和不确定性。不得引入输入之外的新闻、行情、时间或风险判断。规则结论和 Risk 是权威结果，不得改写、覆盖或弱化；证据缺失、内容不可用和质量限制必须如实说明。",
+		InputText: input, MaxOutputTokens: p.deps.MaxOutputTokens,
+		DeadlineAt: deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
 	})
 	if err != nil {
 		return nil, ExplanationStatusFailed
@@ -648,24 +673,118 @@ func (p *Projector) generateExplanation(
 }
 
 func explanationInput(
+	request application.RunResultProjectionRequest,
 	contextValue researchapp.ResearchContext,
 	evidence []researchapp.EvidenceRecord,
+	evidenceContents []EvidenceContent,
 	quantResults []resultvalidation.QuantResultEnvelope,
-) string {
-	var b strings.Builder
-	b.WriteString("context: ")
-	b.WriteString(contextValue.ContextID)
-	b.WriteString("\nevidence_refs:")
+	claims []researchapp.Claim,
+	conclusion researchapp.ReportConclusion,
+) (string, error) {
+	contentByEvidence := make(map[string]EvidenceContent, len(evidenceContents))
+	for _, content := range evidenceContents {
+		if content.EvidenceID == "" || strings.TrimSpace(content.ContentExcerpt) == "" {
+			return "", errors.New("report Evidence content is incomplete")
+		}
+		if _, exists := contentByEvidence[content.EvidenceID]; exists {
+			return "", errors.New("duplicate report Evidence content")
+		}
+		contentByEvidence[content.EvidenceID] = content
+	}
+	type evidenceInput struct {
+		EvidenceID         string     `json:"evidence_id"`
+		SourceRef          string     `json:"source_ref"`
+		SourceVersion      *string    `json:"source_version"`
+		NewsID             *string    `json:"news_id"`
+		ContentFingerprint string     `json:"content_fingerprint"`
+		ContentLevel       string     `json:"content_level"`
+		ContentExcerpt     *string    `json:"content_excerpt,omitempty"`
+		PublishedAt        *time.Time `json:"published_at,omitempty"`
+		AvailableAt        *time.Time `json:"available_at,omitempty"`
+		SystemObservedAt   time.Time  `json:"system_observed_at"`
+		SystemAsOf         time.Time  `json:"system_as_of"`
+		QualityStatus      string     `json:"quality_status"`
+		Limitations        []string   `json:"limitations"`
+	}
+	type quantInput struct {
+		ResultID          string          `json:"result_id"`
+		ResultType        string          `json:"result_type"`
+		Scope             string          `json:"scope"`
+		SecurityID        string          `json:"security_id"`
+		SystemAsOf        time.Time       `json:"system_as_of"`
+		TradeDate         string          `json:"trade_date"`
+		Period            string          `json:"period"`
+		AlgorithmVersion  string          `json:"algorithm_version"`
+		QualityStatus     string          `json:"quality_status"`
+		ResultStatus      string          `json:"result_status"`
+		InputSnapshotRefs []string        `json:"input_snapshot_refs"`
+		Payload           json.RawMessage `json:"payload"`
+	}
+	type conclusionInput struct {
+		Text               string   `json:"text"`
+		Actionability      string   `json:"actionability"`
+		DataStatus         string   `json:"data_status"`
+		DegradeReasons     []string `json:"degrade_reasons"`
+		NewsConclusionRefs []string `json:"news_conclusion_refs"`
+		GeneratorVersion   string   `json:"generator_version"`
+	}
+	payload := struct {
+		SchemaVersion string           `json:"schema_version"`
+		RunRef        string           `json:"run_ref"`
+		SystemAsOf    time.Time        `json:"system_as_of"`
+		ContextRef    string           `json:"context_ref"`
+		Evidence      []evidenceInput  `json:"evidence"`
+		QuantResults  []quantInput     `json:"quant_results"`
+		Claims        []researchapp.Claim `json:"claims"`
+		Conclusion    conclusionInput `json:"deterministic_conclusion"`
+	}{
+		SchemaVersion: "researchflow.report-input.v1", RunRef: request.RunRef,
+		SystemAsOf: request.SystemAsOf, ContextRef: contextValue.ContextID,
+		Evidence: make([]evidenceInput, 0, len(evidence)),
+		QuantResults: make([]quantInput, 0, len(quantResults)),
+		Claims: append([]researchapp.Claim(nil), claims...),
+		Conclusion: conclusionInput{
+			Text: conclusion.Text, Actionability: conclusion.Actionability, DataStatus: conclusion.DataStatus,
+			DegradeReasons: append([]string(nil), conclusion.DegradeReasons...),
+			NewsConclusionRefs: append([]string(nil), conclusion.NewsConclusionRefs...), GeneratorVersion: conclusion.GeneratorVersion,
+		},
+	}
 	for _, record := range evidence {
-		b.WriteString(" ")
-		b.WriteString(record.EvidenceID)
+		item := evidenceInput{
+			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
+			SourceVersion: record.SourceVersion, NewsID: record.SourceLocator,
+			ContentFingerprint: record.ContentFingerprint, ContentLevel: record.ContentLevel,
+			PublishedAt: record.PublishedAt, AvailableAt: record.AvailableAt,
+			SystemObservedAt: record.SystemObservedAt, SystemAsOf: record.SystemAsOf,
+			QualityStatus: record.QualityStatus, Limitations: append([]string(nil), record.Limitations...),
+		}
+		if content, ok := contentByEvidence[record.EvidenceID]; ok {
+			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
+				content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
+				content.SourceRef != record.SourceRef || content.ContentFingerprint != record.ContentFingerprint ||
+				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
+				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
+				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
+			}
+			excerpt := content.ContentExcerpt
+			item.ContentExcerpt = &excerpt
+		}
+		payload.Evidence = append(payload.Evidence, item)
 	}
-	b.WriteString("\nquant_result_refs:")
 	for _, result := range quantResults {
-		b.WriteString(" ")
-		b.WriteString(result.ResultID)
+		payload.QuantResults = append(payload.QuantResults, quantInput{
+			ResultID: result.ResultID, ResultType: result.ResultType, Scope: result.Scope,
+			SecurityID: result.SecurityID, SystemAsOf: result.SystemAsOf, TradeDate: result.TradeDate,
+			Period: result.Period, AlgorithmVersion: result.AlgorithmVersion,
+			QualityStatus: result.QualityStatus, ResultStatus: result.ResultStatus,
+			InputSnapshotRefs: append([]string(nil), result.InputSnapshotRefs...), Payload: append(json.RawMessage(nil), result.Payload...),
+		})
 	}
-	return b.String()
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("encode report model input: %w", err)
+	}
+	return string(encoded), nil
 }
 
 func uniqueSorted(values []string) []string {

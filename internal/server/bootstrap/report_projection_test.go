@@ -115,6 +115,8 @@ type evidenceLedgerStub struct {
 	recordErr error
 }
 
+func stringPointer(value string) *string { return &value }
+
 func ledgerKey(runRef, newsID string) string { return runRef + "/" + newsID }
 
 func (s *evidenceLedgerStub) GetRunEvidenceRef(_ context.Context, runRef, newsID string) (string, bool, error) {
@@ -144,6 +146,7 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 		"news:1": {
 			NewsID: "news:1", VersionID: "version:1", VersionNo: 1, SourceRef: "source:1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			ContentExcerpt:     stringPointer("公司披露了最新经营数据，收入同比增长。"),
 			SystemObservedAt:   asOf.Add(-time.Hour), SystemAsOf: asOf,
 			ContentLevel: newscontract.EvidenceContentSummary, AvailabilityStatus: newscontract.AvailabilityUnverified,
 			QualityStatus: newscontract.EvidenceQualityValid, BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
@@ -172,15 +175,21 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	if len(result.Records) != 1 || research.imported != 1 || ledger.recorded != 1 {
 		t.Fatalf("first materialization must import exactly once: records=%d imported=%d recorded=%d", len(result.Records), research.imported, ledger.recorded)
 	}
-	if len(read.requests) != 1 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
-		t.Fatalf("report Evidence must be read in degraded mode: %+v", read.requests)
+	if len(read.requests) != 2 || read.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded ||
+		read.requests[1].AvailabilityMode != newscontract.AvailabilityModeDegraded ||
+		read.requests[1].VersionID != "version:1" {
+		t.Fatalf("import and report-content reads must both be authorized and the latter version-bound: %+v", read.requests)
+	}
+	if len(result.Contents) != 1 || result.Contents[0].EvidenceID != result.Records[0].EvidenceID ||
+		result.Contents[0].ContentExcerpt != "公司披露了最新经营数据，收入同比增长。" {
+		t.Fatalf("authorized report content was not retained as transient input: %+v", result.Contents)
 	}
 	if len(research.importCommands) != 1 ||
 		research.importCommands[0].IdempotencyKey != "researchflow:run-evidence:\"run:1\":\"news:1\":\"2026-12-05T06:00:00Z\":\"summary\":\"degraded\"" {
 		t.Fatalf("Run Evidence import must carry a stable Run/News identity: %+v", research.importCommands)
 	}
 	if read.requests[0].VersionID != "" {
-		t.Fatalf("report Evidence read must resolve the PIT-visible version, got %q", read.requests[0].VersionID)
+		t.Fatalf("report Evidence import must resolve the PIT-visible version, got %q", read.requests[0].VersionID)
 	}
 
 	again, err := materializer.ReadEvidence(context.Background(), "run:1")

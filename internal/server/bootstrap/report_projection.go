@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
@@ -50,6 +51,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 	}
 	input := researchflowbootstrap.ReportEvidenceInput{
 		Records:        make([]researchapp.EvidenceRecord, 0, len(newsIDs)),
+		Contents:       make([]researchflowbootstrap.ReportEvidenceContent, 0, len(newsIDs)),
 		DegradeReasons: make([]string, 0),
 	}
 	for _, newsID := range newsIDs {
@@ -70,8 +72,33 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			return researchflowbootstrap.ReportEvidenceInput{}, err
 		}
 		input.Records = append(input.Records, record)
+		content, contentErr := m.readReportContent(ctx, runRef, newsID, record)
+		if errors.Is(contentErr, newscontract.ErrEvidencePITNotFound) {
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_not_pit_visible")
+			continue
+		}
+		if errors.Is(contentErr, newscontract.ErrEvidenceAuthorizationDenied) {
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_not_authorized")
+			continue
+		}
+		if contentErr != nil {
+			return researchflowbootstrap.ReportEvidenceInput{}, contentErr
+		}
+		if content.ContentExcerpt == nil || strings.TrimSpace(*content.ContentExcerpt) == "" {
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_unavailable")
+			continue
+		}
+		input.Contents = append(input.Contents, researchflowbootstrap.ReportEvidenceContent{
+			EvidenceID: record.EvidenceID, NewsID: content.NewsID, VersionID: content.VersionID,
+			SourceRef: content.SourceRef, ContentFingerprint: content.ContentFingerprint,
+			ContentLevel: string(content.ContentLevel), ContentExcerpt: *content.ContentExcerpt,
+			PublishedAt: cloneReportProjectionTime(content.PublishedAt), AvailableAt: cloneReportProjectionTime(content.AvailableAt),
+			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
+			QualityStatus: string(content.QualityStatus), AvailabilityStatus: content.AvailabilityStatus,
+		})
 	}
 	sort.Slice(input.Records, func(i, j int) bool { return input.Records[i].EvidenceID < input.Records[j].EvidenceID })
+	sort.Slice(input.Contents, func(i, j int) bool { return input.Contents[i].EvidenceID < input.Contents[j].EvidenceID })
 	return input, nil
 }
 
@@ -128,6 +155,40 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 	return m.research.GetEvidence(ctx, researchapp.EvidenceRef{
 		EvidenceID: recorded, CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 	})
+}
+
+func (m *runEvidenceMaterializer) readReportContent(
+	ctx context.Context, runRef, newsID string, record researchapp.EvidenceRecord,
+) (newscontract.ResearchEvidenceRecord, error) {
+	if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
+		*record.SourceLocator != newsID || record.SystemAsOf.IsZero() {
+		return newscontract.ResearchEvidenceRecord{}, errors.New("Research Evidence cannot be bound to its News source")
+	}
+	value, err := m.readEvidence(ctx, runRef, newscontract.GetEvidenceRequest{
+		CallerRef: m.callerRef, PurposeCode: newscontract.EvidencePurposeCode(reportProjectionPurpose),
+		RequestedContentLevel: newscontract.EvidenceContentSummary, SystemAsOf: record.SystemAsOf,
+		NewsID: newsID, VersionID: *record.SourceVersion,
+		AvailabilityMode: newscontract.AvailabilityModeDegraded,
+	})
+	if err != nil {
+		return newscontract.ResearchEvidenceRecord{}, err
+	}
+	if value.NewsID != newsID || value.VersionID != *record.SourceVersion ||
+		value.SourceRef != record.SourceRef || value.ContentFingerprint != record.ContentFingerprint ||
+		string(value.ContentLevel) != record.ContentLevel ||
+		!value.SystemAsOf.Equal(record.SystemAsOf) ||
+		!value.SystemObservedAt.Equal(record.SystemObservedAt) {
+		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
+	}
+	return value, nil
+}
+
+func cloneReportProjectionTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := value.UTC()
+	return &copy
 }
 
 // runBoundEvidenceQuery binds the materializer's Run to the News read port so an

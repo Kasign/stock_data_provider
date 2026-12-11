@@ -41,8 +41,25 @@ type ReportQuantResult struct {
 // ReportProjectionInputs are the Run-bound, already-authorized inputs the
 // composition root provides. Implementations must never widen the Run's own
 // Stage outputs.
+type ReportEvidenceContent struct {
+	EvidenceID         string
+	NewsID             string
+	VersionID          string
+	SourceRef          string
+	ContentFingerprint string
+	ContentLevel       string
+	ContentExcerpt     string
+	PublishedAt        *time.Time
+	AvailableAt        *time.Time
+	SystemObservedAt   time.Time
+	SystemAsOf         time.Time
+	QualityStatus      string
+	AvailabilityStatus string
+}
+
 type ReportEvidenceInput struct {
 	Records        []researchapp.EvidenceRecord
+	Contents       []ReportEvidenceContent
 	DegradeReasons []string
 }
 
@@ -165,6 +182,14 @@ func (s reportQuantResults) ReadResultsForRun(ctx context.Context, runRef string
 	return mapped, nil
 }
 
+func cloneReportEvidenceTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := value.UTC()
+	return &copy
+}
+
 type reportEvidence struct {
 	inputs ReportProjectionInputs
 }
@@ -174,8 +199,19 @@ func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (
 	if err != nil {
 		return reportprojector.EvidenceReadResult{}, err
 	}
+	contents := make([]reportprojector.EvidenceContent, 0, len(input.Contents))
+	for _, item := range input.Contents {
+		contents = append(contents, reportprojector.EvidenceContent{
+			EvidenceID: item.EvidenceID, NewsID: item.NewsID, VersionID: item.VersionID,
+			SourceRef: item.SourceRef, ContentFingerprint: item.ContentFingerprint,
+			ContentLevel: item.ContentLevel, ContentExcerpt: item.ContentExcerpt,
+			PublishedAt: cloneReportEvidenceTime(item.PublishedAt), AvailableAt: cloneReportEvidenceTime(item.AvailableAt),
+			SystemObservedAt: item.SystemObservedAt, SystemAsOf: item.SystemAsOf,
+			QualityStatus: item.QualityStatus, AvailabilityStatus: item.AvailabilityStatus,
+		})
+	}
 	return reportprojector.EvidenceReadResult{
-		Records:        append([]researchapp.EvidenceRecord(nil), input.Records...),
-		DegradeReasons: append([]string(nil), input.DegradeReasons...),
+		Records: append([]researchapp.EvidenceRecord(nil), input.Records...),
+		Contents: contents, DegradeReasons: append([]string(nil), input.DegradeReasons...),
 	}, nil
 }
