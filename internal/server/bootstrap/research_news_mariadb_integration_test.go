@@ -377,7 +377,9 @@ func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
 	loaded := make(map[string]newsdomain.NewsPolicyVersion, len(policies))
 	for _, policy := range policies {
 		payload, err := json.Marshal(payloads[policy.PolicyType])
-		if err != nil { t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err) }
+		if err != nil {
+			t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err)
+		}
 		sum := sha256.Sum256(payload)
 		value := newsdomain.NewsPolicyVersion{
 			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PolicyVersion: policy.PolicyVersion,
@@ -389,7 +391,9 @@ func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
 		loaded[policy.PolicyType+"\x00"+policy.PolicyRef] = value
 	}
 	current, err := buildCurrentNewsAuthorizationPolicySetForIntegration(observation, loaded)
-	if err != nil { t.Fatalf("构造当前策略集合失败: %v", err) }
+	if err != nil {
+		t.Fatalf("构造当前策略集合失败: %v", err)
+	}
 	if decision := newsdomain.EvaluateNewsObservationCurrentPolicies(observation, current, current.EvaluatedAt); !decision.Allowed {
 		t.Fatalf("Observation 当前策略应允许 research_analysis/snippet: %+v", decision)
 	}
@@ -402,7 +406,9 @@ func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain
 		switch policy.PolicyType {
 		case newsdomain.NewsPolicyTypeSource:
 			var value newsdomain.SourcePolicy
-			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			if err := json.Unmarshal(policy.Payload, &value); err != nil {
+				return newsdomain.CurrentAuthorizationPolicySet{}, err
+			}
 			status = value.Status
 		case newsdomain.NewsPolicyTypeEndpoint:
 			var value newsdomain.EndpointPolicy
