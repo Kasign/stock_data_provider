@@ -54,8 +54,6 @@ func TestEvaluateInputApplicabilityMapsEachReason(t *testing.T) {
 	}
 }
 
-// TestEvaluateInputApplicabilityIsOrdered 固定优先级：同一份输入同时违反多条时，
-// 结论只能由表格中的先后顺序决定，不能随调用点或 map 迭代顺序变化。
 func TestEvaluateInputApplicabilityAllowsPartialCoverageForAlgorithmResult(t *testing.T) {
 	facts := validInputQualityFacts()
 	facts.ObservedBars = 19
@@ -67,17 +65,8 @@ func TestEvaluateInputApplicabilityAllowsPartialCoverageForAlgorithmResult(t *te
 	}
 }
 
-func TestEvaluateInputApplicabilityAllowsPartialCoverageForAlgorithmResult(t *testing.T) {
-	facts := validInputQualityFacts()
-	facts.ObservedBars = 19
-	facts.MinimumRequiredBars = 13
-	facts.CoverageAtOrAbovePolicy = false
-	applicable, reason := EvaluateInputApplicability(facts)
-	if !applicable || reason != "" {
-		t.Fatalf("partial but usable coverage = (%v, %q), want applicable", applicable, reason)
-	}
-}
-
+// TestEvaluateInputApplicabilityIsOrdered 固定优先级：同一份输入同时违反多条时，
+// 结论只能由表格中的先后顺序决定，不能随调用点或 map 迭代顺序变化。
 func TestEvaluateInputApplicabilityIsOrdered(t *testing.T) {
 	facts := validInputQualityFacts()
 	facts.PITEvidenceAvailable = false
