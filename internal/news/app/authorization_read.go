@@ -46,7 +46,7 @@ func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 ) error {
 	if u == nil || u.now == nil || ctx == nil ||
 		observation.ID == "" || purposeCode == "" || contentLevel == "" {
-		return ErrInvalidAuthorizationSnapshot
+		return ErrInvalidEvidenceQuery
 	}
 	if err := ctx.Err(); err != nil {
 		return err
