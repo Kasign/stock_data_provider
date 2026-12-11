@@ -14,13 +14,13 @@ import (
 // 不同会返回 ErrWorkflowTemplateConflict，Server 启动装配直接失败。那条约束只在
 // 已有发布行的环境（真实 MariaDB）才会触发，干净库的 CI 捕捉不到。
 //
-// 当前正式基线为 quant.research@1.0.0；冻结指纹绑定该正式初始定义。本测试是运行期约束在本地测试中的镜像。修改 quant.research 的任何执行语义
+// 当前正式版本为 quant.research@1.0.1；Risk Output Registry 升至 2.0.1 后，模板绑定身份同步升级。本测试是运行期约束在本地测试中的镜像。修改 quant.research 的任何执行语义
 // （Stage 组合、Retry、Propagation、OutputRegistryVersion、输出类型等）时，必须：
 //  1. 升 quantResearchWorkflowTemplateVersion（不兼容语义变更升主版本）；
 //  2. 把这里冻结的指纹更新为新值。
 //
 // 只改定义不改版本、或只改版本不更新指纹，都会让本测试失败。
-const quantResearchWorkflowTemplateFingerprint = "034ebe24f035b1ac132fc4fceef9d749f5f149156f40795392b73e15e77b5280"
+const quantResearchWorkflowTemplateFingerprint = "bd5e0ba504bcce882ee349ff1faf2f129d549547df0d30a7bdb86214874b2921"
 
 func TestQuantResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
