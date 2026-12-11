@@ -8,12 +8,12 @@
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 2026-12-11 启动阻塞修复：quant.risk 模板版本未同步
+## 2026-12-11 启动阻塞修复：Risk Registry 与三个 Researchflow 模板版本同步
 
 - 真实部署启动日志显示：所有模块迁移成功，启动退出发生在发布 `quant.risk@2.0.0` 时，数据库返回同 Ref+Version 模板不可变冲突；Tushare `quotes` 警告与退出无关。
 - 根因：Quant 提交 `043d920d` 将 Risk Output Registry 从 `2.0.0` 升至 `2.0.1`，Researchflow 模板仍声明 `quant.risk@2.0.0`。模板内容绑定 Output Registry 版本，导致同版本指纹变化。
-- 修复：`0770e44c` 将 Risk Workflow Template 与 RetryPolicy 引用升至 `2.0.1`；`cf53f7da` 同步 SRV-CTR-001 模板清单。保留不可变版本规则，不覆盖、不删除数据库中的旧 `2.0.0` 记录。
-- 当前分支 HEAD：`cf53f7da06132325719fdf76acf43b4f8b085090`。`0770e44c` 的 Go Test Suite / Integration CI 与 `cf53f7da` 的 Required Checks 正在执行；自动化验收待定。服务重启及真实 Run 尚未复验。
+- 修复：`0770e44c` 将 `quant.risk` Workflow Template 与 RetryPolicy 引用升至 `2.0.1`。Risk RetryPolicy 同时嵌入 `quant.research`、`report.research`，两者的 Fingerprint 随之变化，因此组合模板同步升至 `1.0.1`；冻结指纹为 `c1108c73...`、`90383aa2...`。Go/Server/WebUI 请求版本与 SRV-CTR-001 已同步。保留不可变版本规则，不覆盖旧记录。
+- 首轮 CI 暴露两项冻结指纹未同步与一处 WebUI 旧版本断言，已按 CI 实际输出修正。当前最新 SHA 与 CI 状态以 GitHub Actions 实时查询为准；服务重启及真实 Run 尚未复验。
 
 ## 当前执行状态（2026-12-11）
 
