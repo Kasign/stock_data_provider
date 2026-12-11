@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`a2f95a082699830ab2b1625265c3b19b823711fd`。本 SHA 新增 Risk 盘口/涨跌停池 Run 前预准备；自动化验证尚未运行。上一基线 `753b302c6726626087e952cff45acd35628db04b` 的 Required Checks、Go Test Suite、Integration CI 全部 success。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 保持简单实现。AR-02 真实 Run 待新代码部署复验。
+- 当前代码基线：`9c3a1a97573838003a5fe3978656785a784d306a`。本 SHA 新增 Risk 盘口/涨跌停池 Run 前预准备；Required Checks `48712828774`、Go Test Suite `48712828174`、Quant Module Validation `48712828324` 均 success。Integration CI 未在当前 SHA 完成。上一基线 `753b302c6726626087e952cff45acd35628db04b` 的 Required Checks、Go Test Suite、Integration CI 全部 success。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 保持简单实现。AR-02 真实 Run 待新代码部署复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
@@ -17,7 +17,7 @@
 
 ## 当前执行状态（2026-12-11）
 
-- **ARCH-008 AR-02 Risk Run 前事实准备补齐（代码已提交，自动验证待执行）**：真实 Run `run_9b7aa9fa539ce2a84166e9a89e984440` 中三个日线 Stage 成功，Risk 因涨跌停池观测时间比 Run `SystemAsOf` 晚约 0.97 秒而失败。源码核对发现 Run 前只准备了交易状态，盘口和涨跌停池仍在 Worker 内采集。现将两类事实预准备接入 `PrepareRunInputs`，在 `CreateRun` 固定 `SystemAsOf` 前持久化；Worker 后续复用快照并按自身身份签发授权。盘口 Run 前准备强制重新获取，避免复用过期盘口；单类准备失败只记录并继续，不阻断 Run。提交 SHA `a2f95a082699830ab2b1625265c3b19b823711fd`，待统一自动化验证与真实 Run 复验。
+- **ARCH-008 AR-02 Risk Run 前事实准备补齐（代码已提交，自动验证待执行）**：真实 Run `run_9b7aa9fa539ce2a84166e9a89e984440` 中三个日线 Stage 成功，Risk 因涨跌停池观测时间比 Run `SystemAsOf` 晚约 0.97 秒而失败。源码核对发现 Run 前只准备了交易状态，盘口和涨跌停池仍在 Worker 内采集。现将两类事实预准备接入 `PrepareRunInputs`，在 `CreateRun` 固定 `SystemAsOf` 前持久化；Worker 后续复用快照并按自身身份签发授权。盘口 Run 前准备强制重新获取，避免复用过期盘口；单类准备失败只记录并继续，不阻断 Run。提交 SHA `9c3a1a97573838003a5fe3978656785a784d306a`，待统一自动化验证与真实 Run 复验。
 
 - **ARCH-008 AR-01 快照复用安全修正（代码完成，自动化验证基本通过）**：源码核验发现 SMA20/Factor/Trend Quant Application 都直接消费 Data Snapshot 的全部 Bars，且 CoverageEvidence 属于创建该 Snapshot 时的查询窗口；宽窗口快照即使覆盖窄请求，也会改变算法样本、TradeDate 和覆盖率。因此 Creator 仅允许同一 Run 内完全相同的证券、StartDate、EndDate、Limit、SystemAsOf、Provider 集合复用；不同窗口保留独立 PIT Snapshot。宽窗口预规划不再作为当前阻塞项，只有真实诊断证明存在重复 Provider 请求且先实现窗口过滤/覆盖重算等价测试，才重新评估。
 
