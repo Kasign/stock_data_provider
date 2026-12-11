@@ -169,3 +169,18 @@ func TestLimitPoolReturnsUnknownWhenAllProvidersExhaustWithoutConfirmedData(t *t
 		t.Fatal("unknown result must preserve the source that returned the unknown empty snapshot")
 	}
 }
+
+func TestLimitPoolStopsFallbackWhenProviderReturnsContextCancellation(t *testing.T) {
+	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
+	cancelled := &limitPoolFallbackTestProvider{name: "eastmoney", err: context.Canceled}
+	fallback := &limitPoolFallbackTestProvider{name: "hithink", snapshot: dataLimitPoolForTest("hithink", tradeDate)}
+	svc := newLimitPoolFallbackService(cancelled, fallback)
+
+	_, _, err := svc.LimitPool(context.Background(), "up", tradeDate, 100)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("LimitPool error = %v, want context cancellation", err)
+	}
+	if cancelled.calls != 1 || fallback.calls != 0 {
+		t.Fatalf("provider calls cancelled=%d fallback=%d, want 1/0", cancelled.calls, fallback.calls)
+	}
+}

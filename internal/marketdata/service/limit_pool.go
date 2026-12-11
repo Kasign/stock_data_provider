@@ -53,9 +53,6 @@ func (s *DataService) FetchFullLimitPool(
 		},
 		func(candidate provider.LimitPoolProvider, snapshot *model.LimitPoolSnapshot, fetchErr error) (bool, error) {
 			if fetchErr != nil {
-				if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
-					return false, fetchErr
-				}
 				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), fetchErr))
 				return false, nil
 			}
@@ -107,6 +104,9 @@ func (s *DataService) walkLimitPoolProviders(
 			return err
 		}
 		snapshot, fetchErr := fetch(candidate)
+		if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
+			return fetchErr
+		}
 		stop, visitErr := visit(candidate, snapshot, fetchErr)
 		if visitErr != nil {
 			return visitErr
