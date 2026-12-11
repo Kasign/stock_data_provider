@@ -6,9 +6,9 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-// reportResearchWorkflowTemplateFingerprint 冻结 report.research 当前正式基线的定义摘要。
+// reportResearchWorkflowTemplateFingerprint 冻结 report.research@1.0.1 当前正式版本的定义摘要。
 // 同一 Ref+Version 不允许发布不同 Fingerprint；修改报告模板执行语义时必须升级正式版本并更新本常量。
-const reportResearchWorkflowTemplateFingerprint = "9bbc4b075d7d1fa54810fd2c58f85a316fc0067564de9224e5b51034982cbf34"
+const reportResearchWorkflowTemplateFingerprint = "e75a39cda1d6da9185b7da87e0900b39d32efa1ba726febba693084d8c24e2b7"
 
 func TestReportResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	value := reportResearchTemplate(t, buildReportResearchSet(t))
