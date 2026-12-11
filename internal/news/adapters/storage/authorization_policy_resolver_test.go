@@ -73,3 +73,36 @@ func TestEndpointRiskReviewUsesExplicitPurposeMapping(t *testing.T) {
 		t.Fatal("research_analysis must not inherit endpoint internal_business permission")
 	}
 }
+
+func TestObservationPolicyVersionsUsesObservationAsSourceOfTruth(t *testing.T) {
+	observation := domain.Observation{
+		SourceID: "source-a", SourcePolicyVersionID: "source-v2",
+		EndpointID: "endpoint-a", EndpointPolicyVersionID: "endpoint-v3",
+		ProviderOutputPolicyRef: "provider-a", ProviderOutputPolicyVersionID: "provider-v4",
+	}
+	got := observationPolicyVersions(observation)
+	want := []domain.AuthorizationPolicyVersion{
+		{PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: "endpoint-a", PolicyVersion: "endpoint-v3"},
+		{PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: "provider-a", PolicyVersion: "provider-v4"},
+		{PolicyType: domain.NewsPolicyTypeSource, PolicyRef: "source-a", PolicyVersion: "source-v2"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("policy version count=%d, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("policy version[%d]=%+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestObservationPolicyVersionsRejectsPartialOptionalPolicyReference(t *testing.T) {
+	observation := domain.Observation{
+		SourceID: "source-a", SourcePolicyVersionID: "source-v2",
+		EndpointID: "endpoint-a",
+	}
+	got := observationPolicyVersions(observation)
+	if len(got) != 2 || got[1].PolicyRef != "endpoint-a" || got[1].PolicyVersion != "" {
+		t.Fatalf("partial endpoint policy reference was silently omitted: %+v", got)
+	}
+}
