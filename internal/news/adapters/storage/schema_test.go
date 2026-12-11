@@ -52,8 +52,8 @@ func TestValidateNewsSchemaTableSetRejectsObsoleteTables(t *testing.T) {
 }
 
 func TestValidateNewsSchemaColumnsAcceptsMigrationBaseline(t *testing.T) {
-	if len(requiredNewsSchemaColumns) != 10 {
-		t.Fatalf("News schema table count = %d, want 10", len(requiredNewsSchemaColumns))
+	if len(requiredNewsSchemaColumns) != 9 {
+		t.Fatalf("News schema table count = %d, want 9", len(requiredNewsSchemaColumns))
 	}
 	if err := validateNewsSchemaColumns(completeNewsSchemaColumns()); err != nil {
 		t.Fatalf("complete News schema rejected: %v", err)
