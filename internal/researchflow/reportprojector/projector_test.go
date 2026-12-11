@@ -205,6 +205,7 @@ func TestNewProjectorTreatsModelAsOptionalButConsistent(t *testing.T) {
 	if _, err := NewProjector(deps); !errors.Is(err, ErrProjectorConfig) {
 		t.Fatalf("configured model without model id must fail, got %v", err)
 	}
+	deps.ModelProviderID = "provider-1"
 	deps.ModelID = "model-1"
 	deps.MaxOutputTokens = 256
 	if _, err := NewProjector(deps); err != nil {
