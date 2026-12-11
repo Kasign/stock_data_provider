@@ -85,14 +85,20 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			return researchflowbootstrap.ReportEvidenceInput{}, contentErr
 		}
 		input.Records = append(input.Records, record)
-		if content.ContentExcerpt == nil || strings.TrimSpace(*content.ContentExcerpt) == "" {
+		excerpt := ""
+		if content.ContentExcerpt != nil {
+			excerpt = strings.TrimSpace(*content.ContentExcerpt)
+		}
+		if excerpt == "" {
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_unavailable")
-			continue
 		}
 		input.Contents = append(input.Contents, researchflowbootstrap.ReportEvidenceContent{
 			EvidenceID: record.EvidenceID, NewsID: content.NewsID, VersionID: content.VersionID,
-			SourceRef: content.SourceRef, NewsContentFingerprint: content.ContentFingerprint,
-			ContentLevel: string(content.ContentLevel), ContentExcerpt: *content.ContentExcerpt,
+			SourceRef: content.SourceRef,
+			Title: pointerReportText(content.Title), PublisherName: pointerReportText(content.PublisherName),
+			PublisherDomain: pointerReportText(content.PublisherDomain),
+			NewsContentFingerprint: content.ContentFingerprint,
+			ContentLevel: string(content.ContentLevel), ContentExcerpt: excerpt,
 			PublishedAt: cloneReportProjectionTime(content.PublishedAt), AvailableAt: cloneReportProjectionTime(content.AvailableAt),
 			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
 			QualityStatus: string(content.QualityStatus), AvailabilityStatus: content.AvailabilityStatus,
@@ -341,4 +347,9 @@ func reportProjectionCallerRef(declarations []stageport.ModuleCapabilities) stri
 		}
 	}
 	return "service:researchflow"
+}
+
+func pointerReportText(value *string) string {
+	if value == nil { return "" }
+	return strings.TrimSpace(*value)
 }
