@@ -112,13 +112,13 @@ func ingestIntegrationFeed(
 	}
 	endpointRetention := retention
 	endpointPolicy := &domain.EndpointPolicy{
-		Status: domain.AuthorizationApproved,
+		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
-		AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-		AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
-		AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
-		MaxRetention: &endpointRetention,
-		EvidenceRef: "integration-endpoint-evidence",
+		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
+		MaxRetention:         &endpointRetention,
+		EvidenceRef:          "integration-endpoint-evidence",
 	}
 	endpointPayload, err := json.Marshal(endpointPolicy)
 	if err != nil {
