@@ -49,7 +49,16 @@ func loadCurrentNewsPolicyVersions(
 	observation domain.Observation,
 	lockPointers bool,
 ) (map[string]domain.NewsPolicyVersion, error) {
-	expected := observationPolicyVersions(observation)
+	return loadNewsPolicyVersions(ctx, tx, observationPolicyVersions(observation), lockPointers)
+}
+
+// loadNewsPolicyVersions 按稳定顺序读取指定策略版本，并可锁定当前策略指针。
+func loadNewsPolicyVersions(
+	ctx context.Context,
+	tx *sql.Tx,
+	expected []domain.AuthorizationPolicyVersion,
+	lockPointers bool,
+) (map[string]domain.NewsPolicyVersion, error) {
 	loaded := make(map[string]domain.NewsPolicyVersion, len(expected))
 	for _, item := range expected {
 		if item.PolicyRef == "" || item.PolicyVersion == "" {
