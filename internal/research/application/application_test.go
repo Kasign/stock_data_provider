@@ -115,7 +115,7 @@ func evidenceFixture(t *testing.T, id string, systemAsOf time.Time) researchevid
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
 		AvailableAt: &availableAt, SystemObservedAt: systemAsOf.Add(-30 * time.Minute),
 		SystemAsOf: systemAsOf, Stance: researchevidence.StanceNeutral,
-		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, + id, Limitations: []string{},
+		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, Limitations: []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
