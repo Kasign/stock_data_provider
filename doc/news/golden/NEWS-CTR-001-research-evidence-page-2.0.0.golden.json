@@ -19,8 +19,6 @@
       "available_at": "2026-11-06T08:32:00Z",
       "system_observed_at": "2026-11-06T08:35:00Z",
       "content_level": "summary",
-      "authorization_ref": "authorization-example-002",
-      "authorization_status": "allowed",
       "system_as_of": "2026-11-06T09:00:00Z",
       "relation_refs": [],
       "relation_status": "not_provided"
