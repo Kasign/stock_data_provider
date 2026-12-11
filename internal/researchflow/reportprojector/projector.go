@@ -49,19 +49,19 @@ type QuantResultSource interface {
 // ResearchEvidenceSource provides Run-associated, already-authorized Research
 // Evidence records (News imported through Research and PIT-checked).
 type EvidenceContent struct {
-	EvidenceID         string
-	NewsID             string
-	VersionID          string
-	SourceRef          string
+	EvidenceID             string
+	NewsID                 string
+	VersionID              string
+	SourceRef              string
 	NewsContentFingerprint string
 	ContentLevel           string
 	ContentExcerpt         string
-	PublishedAt        *time.Time
-	AvailableAt        *time.Time
-	SystemObservedAt   time.Time
-	SystemAsOf         time.Time
-	QualityStatus      string
-	AvailabilityStatus string
+	PublishedAt            *time.Time
+	AvailableAt            *time.Time
+	SystemObservedAt       time.Time
+	SystemAsOf             time.Time
+	QualityStatus          string
+	AvailabilityStatus     string
 }
 
 type EvidenceReadResult struct {
@@ -656,9 +656,9 @@ func (p *Projector) generateExplanation(
 	}
 	response, err := p.deps.Model.Generate(ctx, llm.ModelRequest{
 		ProviderID: "researchflow", RequestID: requestID, PurposeCode: p.deps.Purpose,
-		Model: p.deps.ModelID,
+		Model:        p.deps.ModelID,
 		Instructions: "你是研究报告解释器。只能依据输入中的事实、证据摘录、指标 Payload 和规则结论进行综合；明确区分已证实事实、规则推断和不确定性。不得引入输入之外的新闻、行情、时间或风险判断。规则结论和 Risk 是权威结果，不得改写、覆盖或弱化；证据缺失、内容不可用和质量限制必须如实说明。",
-		InputText: input, MaxOutputTokens: p.deps.MaxOutputTokens,
+		InputText:    input, MaxOutputTokens: p.deps.MaxOutputTokens,
 		DeadlineAt: deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
 	})
 	if err != nil {
@@ -693,21 +693,21 @@ func explanationInput(
 		contentByEvidence[content.EvidenceID] = content
 	}
 	type evidenceInput struct {
-		EvidenceID         string     `json:"evidence_id"`
-		SourceRef          string     `json:"source_ref"`
-		SourceVersion      *string    `json:"source_version"`
-		NewsID             *string    `json:"news_id"`
+		EvidenceID             string     `json:"evidence_id"`
+		SourceRef              string     `json:"source_ref"`
+		SourceVersion          *string    `json:"source_version"`
+		NewsID                 *string    `json:"news_id"`
 		ContentFingerprint     string     `json:"research_content_fingerprint"`
 		NewsContentFingerprint string     `json:"news_content_fingerprint"`
 		ContentLevel           string     `json:"content_level"`
-		ContentExcerpt     *string    `json:"content_excerpt,omitempty"`
-		PublishedAt        *time.Time `json:"published_at,omitempty"`
-		AvailableAt        *time.Time `json:"available_at,omitempty"`
-		SystemObservedAt   time.Time  `json:"system_observed_at"`
-		SystemAsOf         time.Time  `json:"system_as_of"`
-		QualityStatus      string     `json:"quality_status"`
-		AvailabilityStatus string     `json:"availability_status"`
-		Limitations        []string   `json:"limitations"`
+		ContentExcerpt         *string    `json:"content_excerpt,omitempty"`
+		PublishedAt            *time.Time `json:"published_at,omitempty"`
+		AvailableAt            *time.Time `json:"available_at,omitempty"`
+		SystemObservedAt       time.Time  `json:"system_observed_at"`
+		SystemAsOf             time.Time  `json:"system_as_of"`
+		QualityStatus          string     `json:"quality_status"`
+		AvailabilityStatus     string     `json:"availability_status"`
+		Limitations            []string   `json:"limitations"`
 	}
 	type quantInput struct {
 		ResultID          string          `json:"result_id"`
@@ -732,23 +732,23 @@ func explanationInput(
 		GeneratorVersion   string   `json:"generator_version"`
 	}
 	payload := struct {
-		SchemaVersion string           `json:"schema_version"`
-		RunRef        string           `json:"run_ref"`
-		SystemAsOf    time.Time        `json:"system_as_of"`
-		ContextRef    string           `json:"context_ref"`
-		Evidence      []evidenceInput  `json:"evidence"`
-		QuantResults  []quantInput     `json:"quant_results"`
+		SchemaVersion string              `json:"schema_version"`
+		RunRef        string              `json:"run_ref"`
+		SystemAsOf    time.Time           `json:"system_as_of"`
+		ContextRef    string              `json:"context_ref"`
+		Evidence      []evidenceInput     `json:"evidence"`
+		QuantResults  []quantInput        `json:"quant_results"`
 		Claims        []researchapp.Claim `json:"claims"`
-		Conclusion    conclusionInput `json:"deterministic_conclusion"`
+		Conclusion    conclusionInput     `json:"deterministic_conclusion"`
 	}{
 		SchemaVersion: "researchflow.report-input.v1", RunRef: request.RunRef,
 		SystemAsOf: request.SystemAsOf, ContextRef: contextValue.ContextID,
-		Evidence: make([]evidenceInput, 0, len(evidence)),
+		Evidence:     make([]evidenceInput, 0, len(evidence)),
 		QuantResults: make([]quantInput, 0, len(quantResults)),
-		Claims: append([]researchapp.Claim(nil), claims...),
+		Claims:       append([]researchapp.Claim(nil), claims...),
 		Conclusion: conclusionInput{
 			Text: conclusion.Text, Actionability: conclusion.Actionability, DataStatus: conclusion.DataStatus,
-			DegradeReasons: append([]string(nil), conclusion.DegradeReasons...),
+			DegradeReasons:     append([]string(nil), conclusion.DegradeReasons...),
 			NewsConclusionRefs: append([]string(nil), conclusion.NewsConclusionRefs...), GeneratorVersion: conclusion.GeneratorVersion,
 		},
 	}
@@ -761,7 +761,9 @@ func explanationInput(
 			SystemObservedAt: record.SystemObservedAt, SystemAsOf: record.SystemAsOf,
 			QualityStatus: record.QualityStatus, Limitations: append([]string(nil), record.Limitations...),
 			AvailabilityStatus: func() string {
-				if record.AvailableAt == nil { return "unverified" }
+				if record.AvailableAt == nil {
+					return "unverified"
+				}
 				return "verified"
 			}(),
 		}

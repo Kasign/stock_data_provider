@@ -403,7 +403,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source:1", SourceVersion: &sourceVersion,
 			SourceLocator: &sourceLocator,
-			ContentLevel: "summary", SystemAsOf: asOf,
+			ContentLevel:  "summary", SystemAsOf: asOf,
 			SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
 			Limitations: []string{"news_available_at_unverified"},
 		},
@@ -426,9 +426,9 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		SystemAsOf: asOf, SupportingEvidenceRefs: []string{"ev-1"},
 	}}
 	conclusion := researchapp.ReportConclusion{
-		Text: "规则结论：风险可控，但数据可用性存在限制。",
+		Text:          "规则结论：风险可控，但数据可用性存在限制。",
 		Actionability: "research_only", DataStatus: "degraded",
-		DegradeReasons: []string{"news_available_at_unverified"},
+		DegradeReasons:     []string{"news_available_at_unverified"},
 		NewsConclusionRefs: []string{"claim-1"}, GeneratorVersion: "rules/1",
 	}
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},

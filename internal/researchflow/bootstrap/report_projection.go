@@ -42,19 +42,19 @@ type ReportQuantResult struct {
 // composition root provides. Implementations must never widen the Run's own
 // Stage outputs.
 type ReportEvidenceContent struct {
-	EvidenceID         string
-	NewsID             string
-	VersionID          string
-	SourceRef          string
+	EvidenceID             string
+	NewsID                 string
+	VersionID              string
+	SourceRef              string
 	NewsContentFingerprint string
 	ContentLevel           string
 	ContentExcerpt         string
-	PublishedAt        *time.Time
-	AvailableAt        *time.Time
-	SystemObservedAt   time.Time
-	SystemAsOf         time.Time
-	QualityStatus      string
-	AvailabilityStatus string
+	PublishedAt            *time.Time
+	AvailableAt            *time.Time
+	SystemObservedAt       time.Time
+	SystemAsOf             time.Time
+	QualityStatus          string
+	AvailabilityStatus     string
 }
 
 type ReportEvidenceInput struct {
@@ -211,7 +211,7 @@ func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (
 		})
 	}
 	return reportprojector.EvidenceReadResult{
-		Records: append([]researchapp.EvidenceRecord(nil), input.Records...),
+		Records:  append([]researchapp.EvidenceRecord(nil), input.Records...),
 		Contents: contents, DegradeReasons: append([]string(nil), input.DegradeReasons...),
 	}, nil
 }
