@@ -187,8 +187,8 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository,
-		tradingFactsPreparer: dependencies.TradingFactsPreparer,
-		dailyBarsPreparer: dependencies.DailyBarsPreparer,
+		tradingFactsPreparer:     dependencies.TradingFactsPreparer,
+		dailyBarsPreparer:        dependencies.DailyBarsPreparer,
 		dailyBarsSnapshotCreator: dailyBarsSnapshotCreator,
 	}, nil
 }

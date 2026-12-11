@@ -326,7 +326,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 					resolvedStage.Definition.Code, parameterErr)
 			}
 			preparationStages = append(preparationStages, RunSnapshotStage{
-				StageCode: resolvedStage.Definition.Code,
+				StageCode:  resolvedStage.Definition.Code,
 				Parameters: append(json.RawMessage(nil), stageParameters...),
 			})
 		}
@@ -334,7 +334,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 			preparationErr := s.snapshotPreparer.PrepareRunSnapshots(ctx, RunSnapshotPreparation{
 				RunRef: run.Ref, SystemAsOf: run.SystemAsOf,
 				AllowedProviderCodes: append([]string(nil), resolved.ResourcePolicy.AllowedProviderCodes...),
-				Stages: preparationStages,
+				Stages:               preparationStages,
 			})
 			if preparationErr != nil {
 				if contextErr := ctx.Err(); contextErr != nil {

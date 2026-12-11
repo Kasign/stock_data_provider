@@ -139,7 +139,7 @@ func (p quantRunSnapshotPreparer) PrepareRunSnapshots(
 	return p.capabilities.PrepareRunSnapshots(trustedContext, quantbootstrap.RunSnapshotPreparation{
 		RunRef: request.RunRef, SystemAsOf: request.SystemAsOf,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
-		Stages: stages,
+		Stages:               stages,
 	})
 }
 
