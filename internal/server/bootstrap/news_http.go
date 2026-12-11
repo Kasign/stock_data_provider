@@ -257,8 +257,7 @@ type newsEvidencePageResponse struct {
 }
 
 // newsEvidenceItem is the restricted public view of one News Evidence record.
-// It exposes only fields safe for owner display; authorization_ref and opaque
-// identifiers are carried for auditability but no body content is included.
+// It exposes only the News identity, quality and PIT fields needed for owner display.
 type newsEvidenceItem struct {
 	NewsID                string     `json:"news_id"`
 	ObservationID         string     `json:"observation_id"`
@@ -275,7 +274,6 @@ type newsEvidenceItem struct {
 	SystemObservedAt      time.Time  `json:"system_observed_at"`
 	ContentLevel          string     `json:"content_level"`
 	ContentExcerpt        *string    `json:"content_excerpt,omitempty"`
-	AuthorizationStatus   string     `json:"authorization_status"`
 	SystemAsOf            time.Time  `json:"system_as_of"`
 	RelationStatus        string     `json:"relation_status"`
 }
@@ -297,7 +295,6 @@ func projectNewsEvidenceItem(record newscontract.ResearchEvidenceRecord) newsEvi
 		SystemObservedAt:      record.SystemObservedAt,
 		ContentLevel:          string(record.ContentLevel),
 		ContentExcerpt:        record.ContentExcerpt,
-		AuthorizationStatus:   record.AuthorizationStatus,
 		SystemAsOf:            record.SystemAsOf,
 		RelationStatus:        string(record.RelationStatus),
 	}
