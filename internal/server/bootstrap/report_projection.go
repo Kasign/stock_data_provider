@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,6 +177,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 	if value.NewsID != newsID || value.VersionID != *record.SourceVersion ||
 		value.SourceRef != record.SourceRef ||
 		len(value.ContentFingerprint) != 64 || strings.ToLower(value.ContentFingerprint) != value.ContentFingerprint ||
+		!validReportNewsFingerprint(value.ContentFingerprint) ||
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
 		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||
@@ -186,6 +188,11 @@ func (m *runEvidenceMaterializer) readReportContent(
 		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
 	}
 	return value, nil
+}
+
+func validReportNewsFingerprint(value string) bool {
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == 32
 }
 
 func sameReportProjectionTime(left, right *time.Time) bool {
