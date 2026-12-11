@@ -11,7 +11,6 @@ import (
 type repositoryPorts interface {
 	newsapp.IdentityRepository
 	newsapp.EvidencePITRepository
-	newsapp.AuthorizationSnapshotRepository
 	newsapp.EvidenceAtomicContentRepository
 	newsapp.CurrentNewsAuthorizationPolicyResolver
 	newsapp.CurrentSourceCollectionPolicyResolver
