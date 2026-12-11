@@ -39,10 +39,6 @@ func TestRunScopedDailyBarsSnapshotCreatorReusesIdenticalSnapshotWithinRun(t *te
 		Symbol: "600000.SH", StartDate: "2026-09-01", EndDate: "2026-12-10",
 		Limit: 1000, SystemAsOf: systemAsOf, AllowedProviderCodes: []string{"eastmoney", "tushare"},
 	}
-	narrow := wide
-	narrow.StartDate = "2026-10-01"
-	narrow.EndDate = "2026-11-30"
-	narrow.Limit = 61
 
 	first, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), wide)
 	if err != nil {
@@ -56,8 +52,6 @@ func TestRunScopedDailyBarsSnapshotCreatorReusesIdenticalSnapshotWithinRun(t *te
 		t.Fatalf("identical requests in one Run must reuse the same authorized references: calls=%d first=%+v second=%+v", base.calls, first, second)
 	}
 }
-}
-
 
 func TestRunScopedDailyBarsSnapshotCreatorDoesNotReuseWiderWindowForNarrowStage(t *testing.T) {
 	base := &dailyBarsSnapshotCreatorStub{}
@@ -69,10 +63,6 @@ func TestRunScopedDailyBarsSnapshotCreatorDoesNotReuseWiderWindowForNarrowStage(
 		Symbol: "600000.SH", StartDate: "2026-09-01", EndDate: "2026-12-10",
 		Limit: 1000, SystemAsOf: systemAsOf, AllowedProviderCodes: []string{"eastmoney", "tushare"},
 	}
-	narrow := wide
-	narrow.StartDate = "2026-10-01"
-	narrow.EndDate = "2026-11-30"
-	narrow.Limit = 61
 
 	first, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-window"), wide)
 	if err != nil {
