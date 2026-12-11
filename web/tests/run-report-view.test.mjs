@@ -27,7 +27,7 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.0.0",
+    schema_version: "2.1.0",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
     sources: {
@@ -67,6 +67,22 @@ function validReport(overrides = {}) {
       reasons: [{ code: "risk_ok", safe_message: "风险通过" }],
       input_refs: ["quant_1"]
     },
+    news_items: [{
+      evidence_id: "ev_1", news_id: "news_1", source_ref: "source_1",
+      title: "示例新闻", publisher_name: "示例来源", publisher_domain: "example.com",
+      published_at: "2026-12-05T05:00:00Z", available_at: "2026-12-05T05:01:00Z",
+      content_level: "summary", content_excerpt: "", quality_status: "valid",
+      availability_status: "verified", limitations: []
+    }],
+    news_claims: [{
+      claim_id: "clm_1", statement: "新闻陈述", epistemic_type: "reported_fact",
+      supporting_evidence_refs: ["ev_1"], contradicting_evidence_refs: [], limitations: []
+    }],
+    quant_details: [{
+      result_id: "quant_1", result_type: "sma20", trade_date: "2026-12-04",
+      quality_status: "valid", result_status: "completed", payload: { value: 12.5 },
+      input_snapshot_refs: []
+    }],
     limitations: [],
     ...overrides
   };
@@ -78,7 +94,7 @@ function validEnvelope(overrides = {}) {
     schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.0.0",
+    result_schema_version: "2.1.0",
     report: validReport(),
     ...overrides
   };
@@ -96,7 +112,7 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.0.0");
+  assert.equal(view.resultSchemaVersion, "2.1.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
@@ -105,6 +121,9 @@ test("projectReportView 投影完整报告字段", () => {
   assert.deepEqual(view.risk.reasons, [{ code: "risk_ok", safeMessage: "风险通过" }]);
   assert.deepEqual(view.sources.evidenceRefs, ["ev_1"]);
   assert.deepEqual(view.limitations, []);
+  assert.equal(view.newsItems[0].title, "示例新闻");
+  assert.equal(view.newsClaims[0].statement, "新闻陈述");
+  assert.equal(view.quantDetails[0].payload.value, 12.5);
 });
 
 test("projectReportView 接受未配置大模型的降级报告", () => {
@@ -178,7 +197,7 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
 
   const root = document.querySelector("#task-result-structured");
   const headings = root.children.map((section) => section.children[0].textContent);
-  assert.deepEqual(headings, ["结论", "解释（非权威）", "风险结论", "来源引用", "限制清单"]);
+  assert.deepEqual(headings, ["结论", "解释（非权威）", "风险结论", "新闻事实", "新闻结论", "量化结果", "来源引用", "限制清单"]);
   assert.match(document.querySelector("#task-result-note").textContent, /可用于决策/);
 });
 
