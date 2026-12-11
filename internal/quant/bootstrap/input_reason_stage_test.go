@@ -34,7 +34,6 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 		{quantapplication.ReasonInputCalendarInvalid, "stage_input_calendar_quality_invalid"},
 		{quantapplication.ReasonInputCoverageInsufficient, "stage_input_coverage_insufficient"},
 		{quantapplication.ReasonInputBarsBelowMinimum, "stage_input_bars_below_minimum"},
-		{quantapplication.ReasonInputCoverageBelowPolicy, "stage_input_coverage_below_policy"},
 		{quantapplication.ReasonInputBarQualityInvalid, "stage_input_bar_quality_invalid"},
 		{quantapplication.ReasonInputTradingFactsUnavailable, "stage_input_trading_facts_unavailable"},
 	}
@@ -65,7 +64,7 @@ func TestQuantInputInapplicableReasonCodeMapping(t *testing.T) {
 
 func TestQuantTrendStageExecutorMapsInputInapplicableReason(t *testing.T) {
 	adapter := validQuantTrendStageAdapterStub(t)
-	adapter.err = wrappedQuantInputInapplicable(quantapplication.ReasonInputCoverageBelowPolicy)
+	adapter.err = wrappedQuantInputInapplicable(quantapplication.ReasonInputCoverageInsufficient)
 	result, err := (quantTrendStageExecutor{adapter: adapter}).ExecuteStage(context.Background(), stageport.StageExecutionRequest{
 		StageCode: quantstage.TrendStageCode, Parameters: validQuantTrendStageParameters(),
 		SystemAsOf: time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC), ResourcePolicy: validQuantTrendStagePolicy(),
