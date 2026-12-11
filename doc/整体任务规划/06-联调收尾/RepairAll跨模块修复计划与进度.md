@@ -3,18 +3,17 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`c184d1b5685d7231d3723c46f0d02543e72122e9`。该 SHA 的 Required Checks `48704759057`、Go Test Suite `48704759066`、Integration CI `48704759069` 正在执行；WebUI checks `48704348010` 已通过。ARCH-008 AR-01 安全复用完成；AR-03/04 代码完成；AR-05 已核实保持现有简单规则。AR-02 真实部署 Run 尚未复验。
+- 当前代码基线：`753b302c6726626087e952cff45acd35628db04b`。该 SHA 的 Required Checks `48707842693`、Go Test Suite `48707842757`、Integration CI `48707842699` 全部 success。ARCH-008 AR-01 安全复用完成；AR-03/04 代码完成；AR-05 已核实保持现有简单规则。AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 2026-12-11 启动阻塞修复：Risk Registry 与三个 Researchflow 模板版本同步
+## 2026-12-11 启动阻塞修复：Risk Registry 与 Researchflow 模板身份定点对齐
 
 - 真实部署启动日志显示：所有模块迁移成功，启动退出发生在发布 `quant.risk@2.0.0` 时，数据库返回同 Ref+Version 模板不可变冲突；Tushare `quotes` 警告与退出无关。
 - 根因：Quant 提交 `043d920d` 将 Risk Output Registry 从 `2.0.0` 升至 `2.0.1`，Researchflow 模板仍声明 `quant.risk@2.0.0`。模板内容绑定 Output Registry 版本，导致同版本指纹变化。
 - 定点修正：仅将 `quant.risk` Workflow Template 从 `2.0.0` 升至 `2.0.1`，使其绑定 Quant 已升级的 Risk Output Registry `2.0.1`；RetryPolicy 的执行规则未变化，引用保持 `quant.risk.retry@2.0.0`。`quant.research` 与 `report.research` 分别仍绑定合并 Output Registry `1.8.0` 与 `2.0.0`，其模板定义指纹没有变化，因此保留正式版本 `1.0.0` 和原冻结指纹。保留同 Ref+Version 不可变规则，不覆盖旧记录，也不清理 Run 历史。
-- 首轮 CI 暴露两项冻结指纹未同步与一处 WebUI 旧版本断言，已按 CI 实际输出修正。当前最新 SHA 与 CI 状态以 GitHub Actions 实时查询为准；服务重启及真实 Run 尚未复验。
-- 当前 `repair_all` HEAD：`c184d1b5685d7231d3723c46f0d02543e72122e9`；该 SHA 的 Required Checks / Go Test Suite / Integration CI 均在运行中，尚无最终通过结论。
+- 验收结果：`753b302c6726626087e952cff45acd35628db04b` 的 Required Checks、Go Test Suite、Integration CI 全部通过；其中 quant.research MariaDB/Redis L3、跨模块测试、WebUI 单测和容器构建均成功。真实部署启动和真实 Run 仍待用户环境复验。
 
 ## 当前执行状态（2026-12-11）
 
