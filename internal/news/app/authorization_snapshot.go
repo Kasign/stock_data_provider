@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"example.com/stock-analysis-flow/internal/news/domain"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
+	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
 var (
