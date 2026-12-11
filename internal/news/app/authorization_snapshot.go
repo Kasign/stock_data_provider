@@ -5,12 +5,13 @@ import (
 	"errors"
 
 	"example.com/stock-analysis-flow/internal/news/domain"
+	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
 )
 
 var (
 	ErrInvalidAuthorizationSnapshot  = errors.New("news.authorization.snapshot_invalid")
 	ErrAuthorizationSnapshotConflict = errors.New("news.authorization.snapshot_conflict")
-	ErrAuthorizationSnapshotNotFound = errors.New("news.authorization.snapshot_not_found")
+	ErrAuthorizationSnapshotNotFound = evidencecontract.ErrEvidenceAuthorizationSnapshotNotFound
 )
 
 // AuthorizationSnapshotRepository is an append-only store for immutable

@@ -240,22 +240,26 @@ func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
-	materializer, read := testMaterializer([]string{"news:1", "news:2"}, research, ledger)
-	read.byNewsErr = map[string]error{"news:2": newscontract.ErrEvidencePITNotFound}
+	materializer, read := testMaterializer([]string{"news:1", "news:2", "news:3"}, research, ledger)
+	read.byNewsErr = map[string]error{
+		"news:2": newscontract.ErrEvidencePITNotFound,
+		"news:3": newscontract.ErrEvidenceAuthorizationSnapshotNotFound,
+	}
 
 	result, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatalf("PIT-invisible optional News must not block report materialization: %v", err)
 	}
 	if len(result.Records) != 1 || result.Records[0].EvidenceID == "" ||
-		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" {
+		len(result.DegradeReasons) != 2 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" ||
+		result.DegradeReasons[1] != "news_evidence_authorization_snapshot_missing" {
 		t.Fatalf("PIT-invisible News must be omitted and explicitly reported: %+v", result)
 	}
 	if research.imported != 1 || ledger.recorded != 1 {
 		t.Fatalf("only PIT-visible News may be imported and recorded: imported=%d ledger=%d", research.imported, ledger.recorded)
 	}
-	if len(read.requests) != 2 {
-		t.Fatalf("expected both Run-associated identities to be checked, got %d", len(read.requests))
+	if len(read.requests) != 3 {
+		t.Fatalf("expected all Run-associated identities to be checked, got %d", len(read.requests))
 	}
 }
 

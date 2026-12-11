@@ -56,9 +56,15 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		record, err := m.evidenceFor(ctx, runRef, newsID)
 		if errors.Is(err, newscontract.ErrEvidencePITNotFound) {
 			// News Feed runs after Run.SystemAsOf is fixed. Newly observed items
-			// are not historical facts at that cutoff; omit only this item and
-			// let the complete report continue with an explicit degradation.
+			// are not historical facts at that cutoff; omit only this item.
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_not_pit_visible")
+			continue
+		}
+		if errors.Is(err, newscontract.ErrEvidenceAuthorizationSnapshotNotFound) {
+			// Personal deployments may have News records from before the
+			// authorization-snapshot writer was removed or never wired. News is
+			// optional report input: omit this item, but keep the Run finalizable.
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_authorization_snapshot_missing")
 			continue
 		}
 		if err != nil {
