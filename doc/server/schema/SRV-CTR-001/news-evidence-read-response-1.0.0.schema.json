@@ -15,7 +15,7 @@
       "required": [
         "news_id", "observation_id", "version_id", "source_ref",
         "business_quality_status", "quality_status", "system_observed_at",
-        "content_level", "authorization_status", "system_as_of", "relation_status"
+        "content_level", "system_as_of", "relation_status"
       ],
       "properties": {
         "news_id": { "type": "string", "minLength": 1, "maxLength": 256 },
@@ -42,7 +42,6 @@
           "enum": ["metadata", "summary", "snippet", "full"]
         },
         "content_excerpt": { "type": "string", "maxLength": 4096 },
-        "authorization_status": { "type": "string", "minLength": 1, "maxLength": 64 },
         "system_as_of": { "type": "string", "format": "date-time", "pattern": "Z$" },
         "relation_status": { "type": "string", "enum": ["not_provided", "provided"] }
       }
