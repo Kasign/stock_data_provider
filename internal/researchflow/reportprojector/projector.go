@@ -53,9 +53,9 @@ type EvidenceContent struct {
 	NewsID             string
 	VersionID          string
 	SourceRef          string
-	ContentFingerprint string
-	ContentLevel       string
-	ContentExcerpt     string
+	NewsContentFingerprint string
+	ContentLevel           string
+	ContentExcerpt         string
 	PublishedAt        *time.Time
 	AvailableAt        *time.Time
 	SystemObservedAt   time.Time
@@ -697,8 +697,9 @@ func explanationInput(
 		SourceRef          string     `json:"source_ref"`
 		SourceVersion      *string    `json:"source_version"`
 		NewsID             *string    `json:"news_id"`
-		ContentFingerprint string     `json:"content_fingerprint"`
-		ContentLevel       string     `json:"content_level"`
+		ContentFingerprint     string     `json:"research_content_fingerprint"`
+		NewsContentFingerprint string     `json:"news_content_fingerprint"`
+		ContentLevel           string     `json:"content_level"`
 		ContentExcerpt     *string    `json:"content_excerpt,omitempty"`
 		PublishedAt        *time.Time `json:"published_at,omitempty"`
 		AvailableAt        *time.Time `json:"available_at,omitempty"`
@@ -767,13 +768,15 @@ func explanationInput(
 		if content, ok := contentByEvidence[record.EvidenceID]; ok {
 			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 				content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
-				content.SourceRef != record.SourceRef || content.ContentFingerprint != record.ContentFingerprint ||
+				content.SourceRef != record.SourceRef || len(content.NewsContentFingerprint) != 64 ||
+				content.NewsContentFingerprint != strings.ToLower(content.NewsContentFingerprint) ||
 				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
 				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
 				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
 			}
 			excerpt := content.ContentExcerpt
 			item.ContentExcerpt = &excerpt
+			item.NewsContentFingerprint = content.NewsContentFingerprint
 			item.AvailabilityStatus = content.AvailabilityStatus
 			delete(contentByEvidence, record.EvidenceID)
 		}

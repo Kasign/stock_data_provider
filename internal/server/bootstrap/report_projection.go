@@ -90,7 +90,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		}
 		input.Contents = append(input.Contents, researchflowbootstrap.ReportEvidenceContent{
 			EvidenceID: record.EvidenceID, NewsID: content.NewsID, VersionID: content.VersionID,
-			SourceRef: content.SourceRef, ContentFingerprint: content.ContentFingerprint,
+			SourceRef: content.SourceRef, NewsContentFingerprint: content.ContentFingerprint,
 			ContentLevel: string(content.ContentLevel), ContentExcerpt: *content.ContentExcerpt,
 			PublishedAt: cloneReportProjectionTime(content.PublishedAt), AvailableAt: cloneReportProjectionTime(content.AvailableAt),
 			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
@@ -174,7 +174,8 @@ func (m *runEvidenceMaterializer) readReportContent(
 		return newscontract.ResearchEvidenceRecord{}, err
 	}
 	if value.NewsID != newsID || value.VersionID != *record.SourceVersion ||
-		value.SourceRef != record.SourceRef || value.ContentFingerprint != record.ContentFingerprint ||
+		value.SourceRef != record.SourceRef ||
+		len(value.ContentFingerprint) != 64 || strings.ToLower(value.ContentFingerprint) != value.ContentFingerprint ||
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
 		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||

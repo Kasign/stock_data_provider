@@ -402,7 +402,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		EvidenceID: "ev-1",
 		EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source:1", SourceVersion: &sourceVersion,
-			SourceLocator: &sourceLocator, ContentFingerprint: "",
+			SourceLocator: &sourceLocator,
 			ContentLevel: "summary", SystemAsOf: asOf,
 			SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
 			Limitations: []string{"news_available_at_unverified"},
@@ -411,7 +411,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
 	contents := []EvidenceContent{{
 		EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1",
-		SourceRef: "source:1", ContentFingerprint: evidence[0].ContentFingerprint,
+		SourceRef: "source:1", NewsContentFingerprint: evidence[0].ContentFingerprint,
 		ContentLevel: "summary", ContentExcerpt: excerpt,
 		SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf,
 		QualityStatus: "valid", AvailabilityStatus: "unverified",
@@ -438,7 +438,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	}
 	for _, expected := range []string{
 		excerpt, "quant-1", `"sma20":123.45`, "claim-1", "经营数据出现改善",
-		"news_available_at_unverified", "source:1", "version:1",
+		"news_available_at_unverified", "source:1", "version:1", "news_content_fingerprint",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
@@ -446,7 +446,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	}
 	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},
 		evidence, []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:other", VersionID: "version:1",
-			SourceRef: "source:1", ContentFingerprint: evidence[0].ContentFingerprint,
+			SourceRef: "source:1", NewsContentFingerprint: evidence[0].ContentFingerprint,
 			ContentLevel: "summary", ContentExcerpt: excerpt, SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf}},
 		quant, claims, conclusion); err == nil {
 		t.Fatal("content from a different News identity must not be sent to the model")
