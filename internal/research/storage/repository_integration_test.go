@@ -710,7 +710,7 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 		ScopeRefs:     []string{}, SystemAsOf: cutoff,
 		SupportingEvidenceRefs: []string{}, ContradictingEvidenceRefs: []string{},
 		RequiredDataRefs: []string{}, Status: researchclaim.StatusProposed,
-		Limitations: []string{},
+		Limitations:  []string{},
 	}
 	if err := claimRepo.Append(ctx, claimV1); err != nil {
 		t.Fatalf("append Claim v1: %v", err)
