@@ -62,7 +62,6 @@ var (
 	ErrInvalidEvidenceQuery                  = errors.New("news.evidence.invalid_query")
 	ErrEvidencePITNotFound                   = errors.New("news.evidence.pit_not_found")
 	ErrEvidenceAuthorizationUnavailable      = errors.New("news.evidence.authorization_unavailable")
-	ErrEvidenceAuthorizationSnapshotNotFound = errors.New("news.authorization.snapshot_not_found")
 )
 
 var (
@@ -201,8 +200,6 @@ type ResearchEvidenceRecord struct {
 	ContentLevel          EvidenceContentLevel          `json:"content_level"`
 	ContentRef            *string                       `json:"content_ref,omitempty"`
 	ContentExcerpt        *string                       `json:"content_excerpt,omitempty"`
-	AuthorizationRef      string                        `json:"authorization_ref"`
-	AuthorizationStatus   string                        `json:"authorization_status"`
 	SystemAsOf            time.Time                     `json:"system_as_of"`
 	RelationStatus        EvidenceRelationStatus        `json:"relation_status"`
 	RelationRefs          []string                      `json:"relation_refs"`
