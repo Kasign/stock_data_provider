@@ -705,6 +705,7 @@ func explanationInput(
 		SystemObservedAt   time.Time  `json:"system_observed_at"`
 		SystemAsOf         time.Time  `json:"system_as_of"`
 		QualityStatus      string     `json:"quality_status"`
+		AvailabilityStatus string     `json:"availability_status"`
 		Limitations        []string   `json:"limitations"`
 	}
 	type quantInput struct {
@@ -758,6 +759,10 @@ func explanationInput(
 			PublishedAt: record.PublishedAt, AvailableAt: record.AvailableAt,
 			SystemObservedAt: record.SystemObservedAt, SystemAsOf: record.SystemAsOf,
 			QualityStatus: record.QualityStatus, Limitations: append([]string(nil), record.Limitations...),
+			AvailabilityStatus: func() string {
+				if record.AvailableAt == nil { return "unverified" }
+				return "verified"
+			}(),
 		}
 		if content, ok := contentByEvidence[record.EvidenceID]; ok {
 			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
@@ -769,8 +774,13 @@ func explanationInput(
 			}
 			excerpt := content.ContentExcerpt
 			item.ContentExcerpt = &excerpt
+			item.AvailabilityStatus = content.AvailabilityStatus
+			delete(contentByEvidence, record.EvidenceID)
 		}
 		payload.Evidence = append(payload.Evidence, item)
+	}
+	if len(contentByEvidence) != 0 {
+		return "", errors.New("report contains content without a matching Evidence record")
 	}
 	for _, result := range quantResults {
 		payload.QuantResults = append(payload.QuantResults, quantInput{

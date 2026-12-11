@@ -177,10 +177,21 @@ func (m *runEvidenceMaterializer) readReportContent(
 		value.SourceRef != record.SourceRef || value.ContentFingerprint != record.ContentFingerprint ||
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
-		!value.SystemObservedAt.Equal(record.SystemObservedAt) {
+		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||
+		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) ||
+		!sameReportProjectionTime(value.AvailableAt, record.AvailableAt) ||
+		(record.AvailableAt == nil && value.AvailabilityStatus != newscontract.AvailabilityUnverified) ||
+		(record.AvailableAt != nil && value.AvailabilityStatus == newscontract.AvailabilityUnverified) {
 		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
 	}
 	return value, nil
+}
+
+func sameReportProjectionTime(left, right *time.Time) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Equal(*right)
 }
 
 func cloneReportProjectionTime(value *time.Time) *time.Time {
