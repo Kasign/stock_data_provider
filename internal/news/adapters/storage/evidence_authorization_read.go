@@ -17,15 +17,16 @@ var _ app.EvidenceAtomicContentRepository = (*MySQLRepository)(nil)
 // 重新读取并校验 Observation，再执行授权回调和精确正文读取。事务提交成功后才返回正文。
 func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	ctx context.Context,
-	binding domain.NewsAuthorizationBinding,
 	observation domain.Observation,
+	purposeCode string,
+	contentLevel domain.AuthorizationContentLevel,
 	version domain.NewsItemVersion,
 	systemAsOf time.Time,
 	authorize func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
 	expectedAvailableAt ...*time.Time,
 ) (domain.ContentLayers, domain.Observation, error) {
 	if r == nil || r.db == nil || ctx == nil || authorize == nil ||
-		domain.ValidateNewsAuthorizationBindingForEvidence(binding, observation, version) != nil ||
+		observation.ID == "" || purposeCode == "" || contentLevel == "" ||
 		systemAsOf.IsZero() || !isEvidenceUTC(systemAsOf) || systemAsOf.After(time.Now().UTC()) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
@@ -43,13 +44,12 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		}
 	}()
 
-	// Binding 的策略 tuple 已在 Domain 校验中按 (policy_type, policy_ref) 严格排序。
-	// 锁住当前指针行后，发布/撤销事务更新同一行必须等待本次读取提交。
+	// 按 Observation 中的策略版本锁定当前指针行；发布/撤销事务必须等待本次读取提交。
 	loaded, err := loadCurrentNewsPolicyVersions(ctx, tx, observation, true)
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
-	current, err := buildCurrentNewsAuthorizationPolicySet(observation, binding.PurposeCode, binding.RequestedContentLevel, loaded, time.Now().UTC())
+	current, err := buildCurrentNewsAuthorizationPolicySet(observation, purposeCode, contentLevel, loaded, time.Now().UTC())
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
@@ -81,8 +81,7 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		currentVersion.VersionNo != version.VersionNo ||
 		currentVersion.ObservationID != version.ObservationID ||
 		currentVersion.Fingerprint != version.Fingerprint ||
-		!currentVersion.ObservedAt.Equal(version.ObservedAt) ||
-		domain.ValidateNewsAuthorizationBindingForEvidence(binding, currentObservation, currentVersion) != nil {
+		!currentVersion.ObservedAt.Equal(version.ObservedAt) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
 
