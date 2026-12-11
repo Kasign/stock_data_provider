@@ -241,7 +241,8 @@ func (d DeliveryRecord) Transition(change DeliveryTransition) (DeliveryRecord, D
 // rules as DeliveryRecord.Transition, without exposing the domain's internal rule helpers.
 func ValidateDeliveryStateEvent(previous DeliveryStatus, event DeliveryStateEvent) error {
 	if !validOpaqueRef(event.DeliveryID) || event.Version < 2 {
-		return ErrInvalidDeliveryChange
+		return fmt.Errorf("%w: invalid state event identity/version (from=%s to=%s version=%d)",
+			ErrInvalidDeliveryChange, event.From, event.To, event.Version)
 	}
 	change := DeliveryTransition{
 		To:                    event.To,
@@ -274,7 +275,9 @@ func ValidateDeliveryStateEvent(previous DeliveryStatus, event DeliveryStateEven
 				strings.ContainsAny(*event.ActorReason, "\r\n\x00"))) ||
 		((event.From != DeliveryFailed || event.To != DeliveryQueued) &&
 			(event.ActorRef != nil || event.RequestID != nil || event.ActorReason != nil)) {
-		return ErrInvalidDeliveryChange
+		return fmt.Errorf("%w: invalid state event (from=%s to=%s version=%d changed_at=%s)",
+			ErrInvalidDeliveryChange, event.From, event.To, event.Version,
+			event.ChangedAt.UTC().Format(time.RFC3339Nano))
 	}
 	return nil
 }
