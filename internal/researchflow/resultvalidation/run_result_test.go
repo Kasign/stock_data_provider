@@ -80,6 +80,9 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	if payload.RiskDecision == nil || payload.RiskDecision.DecisionID != composed.RiskDecision.DecisionID {
 		t.Fatalf("risk projection was dropped: %+v", payload.RiskDecision)
 	}
+	if payload.NewsItems == nil || payload.NewsClaims == nil || payload.QuantDetails == nil {
+		t.Fatalf("report detail arrays must be present: news=%v claims=%v quant=%v", payload.NewsItems, payload.NewsClaims, payload.QuantDetails)
+	}
 	if len(payload.Limitations) != 2 ||
 		payload.Limitations[0] != "仅覆盖本次读取的输入" ||
 		payload.Limitations[1] != "硬门禁已触发" {
