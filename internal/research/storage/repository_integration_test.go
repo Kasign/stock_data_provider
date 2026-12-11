@@ -758,7 +758,7 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 		DerivedFromRefs: []string{}, SubjectRefs: []string{},
 		SystemObservedAt: cutoff, SystemAsOf: cutoff, AvailableAt: &availableAt,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
-		ContentLevel: researchevidence.ContentMetadata, AuthorizationRef: "auth-integration-v1",
+		ContentLevel: researchevidence.ContentMetadata,
 		Limitations: []string{},
 	}
 	evidenceV1.ContentFingerprint, err = evidenceV1.ComputeContentFingerprint()
@@ -769,8 +769,8 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 		t.Fatalf("append Evidence: %v", err)
 	}
 
-	// Two writers with different immutable authorization snapshots must not
-	// overwrite each other when they race to create the same Evidence ID.
+	// Two writers with different immutable Evidence content must not overwrite
+	// each other when they race to create the same Evidence ID.
 	concurrentEvidence := evidenceV1
 	concurrentEvidence.EvidenceID = concurrentEvidenceID
 	concurrentEvidence.ContentFingerprint, err = concurrentEvidence.ComputeContentFingerprint()
@@ -778,7 +778,11 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 		t.Fatalf("compute concurrent Evidence fingerprint: %v", err)
 	}
 	competingEvidence := concurrentEvidence
-	competingEvidence.AuthorizationRef = "auth-integration-competing"
+	competingEvidence.Stance = researchevidence.StanceSupports
+	competingEvidence.ContentFingerprint, err = competingEvidence.ComputeContentFingerprint()
+	if err != nil {
+		t.Fatalf("compute competing Evidence fingerprint: %v", err)
+	}
 	writeErrors := make(chan error, 2)
 	var writers sync.WaitGroup
 	writers.Add(2)
@@ -810,9 +814,9 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read winning concurrent Evidence: %v", err)
 	}
-	if storedConcurrent.AuthorizationRef != concurrentEvidence.AuthorizationRef &&
-		storedConcurrent.AuthorizationRef != competingEvidence.AuthorizationRef {
-		t.Fatalf("stored concurrent authorization_ref = %q, not either submitted snapshot", storedConcurrent.AuthorizationRef)
+	if storedConcurrent.ContentFingerprint != concurrentEvidence.ContentFingerprint &&
+		storedConcurrent.ContentFingerprint != competingEvidence.ContentFingerprint {
+		t.Fatalf("stored concurrent Evidence fingerprint = %q, not either submitted record", storedConcurrent.ContentFingerprint)
 	}
 
 	assertResearchPITColumn(t, ctx, db, "SELECT system_as_of FROM research_evidence_records WHERE evidence_id=?", []any{evidenceID}, cutoff)
@@ -821,13 +825,17 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 	if err := evidenceRepo.Append(ctx, evidenceV1); err != nil {
 		t.Fatalf("replay Evidence: %v", err)
 	}
-	if got, err := evidenceRepo.Get(ctx, evidenceID); err != nil || got.AuthorizationRef != evidenceV1.AuthorizationRef {
-		t.Fatalf("get Evidence authorization_ref = %q, error %v", got.AuthorizationRef, err)
+	if got, err := evidenceRepo.Get(ctx, evidenceID); err != nil || got.EvidenceID != evidenceID {
+		t.Fatalf("get Evidence = %+v, error %v", got, err)
 	}
 	evidenceRenewed := evidenceV1
-	evidenceRenewed.AuthorizationRef = "auth-integration-v2"
+	evidenceRenewed.Stance = researchevidence.StanceSupports
+	evidenceRenewed.ContentFingerprint, err = evidenceRenewed.ComputeContentFingerprint()
+	if err != nil {
+		t.Fatalf("compute revised Evidence fingerprint: %v", err)
+	}
 	if err := evidenceRepo.Append(ctx, evidenceRenewed); !errors.Is(err, ErrConflict) {
-		t.Fatalf("Evidence authorization snapshot replacement error = %v, want ErrConflict", err)
+		t.Fatalf("Evidence content replacement error = %v, want ErrConflict", err)
 	}
 	if _, err := db.ExecContext(ctx, "UPDATE research_evidence_records SET payload=CONCAT(payload, ' ') WHERE evidence_id=?", evidenceID); err != nil {
 		t.Fatalf("tamper stored Evidence payload: %v", err)
