@@ -244,6 +244,7 @@ func TestGenerateExplanationUsesRunDeadline(t *testing.T) {
 		ResponseID: "response-1", OutputText: "非权威解释",
 	}}
 	deps.Model = model
+	deps.ModelProviderID = "provider-1"
 	deps.ModelID = "model-1"
 	deps.MaxOutputTokens = 1024
 	projector, err := NewProjector(deps)
@@ -468,6 +469,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 
 	failing := validDeps()
 	failing.Model = &modelStub{err: errors.New("gateway down")}
+	failing.ModelProviderID = "provider-1"
 	failing.ModelID = "model-1"
 	failing.MaxOutputTokens = 128
 	projector, _ = NewProjector(failing)
@@ -478,6 +480,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 
 	incomplete := validDeps()
 	incomplete.Model = &modelStub{response: llm.ModelResponse{Status: llm.ResponseCompleted, OutputText: "text"}}
+	incomplete.ModelProviderID = "provider-1"
 	incomplete.ModelID = "model-1"
 	incomplete.MaxOutputTokens = 128
 	projector, _ = NewProjector(incomplete)
@@ -492,6 +495,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 		ModelRequested: "m", ModelActual: "m", ModelVersion: "v1", ResponseID: "resp-1",
 	}}
 	complete.Model = model
+	complete.ModelProviderID = "provider-1"
 	complete.ModelID = "model-1"
 	complete.MaxOutputTokens = 256
 	projector, _ = NewProjector(complete)
@@ -499,7 +503,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	if status != ExplanationStatusComplete || response == nil {
 		t.Fatalf("complete model must produce an explanation, got %v/%s", response, status)
 	}
-	if model.calls != 1 || model.lastReq.CorrelationID != request.RunRef ||
+	if model.calls != 1 || model.lastReq.ProviderID != "provider-1" || model.lastReq.CorrelationID != request.RunRef ||
 		!model.lastReq.SystemAsOf.Equal(request.SystemAsOf) || model.lastReq.RequestID != "req_model_request" ||
 		!model.lastReq.DeadlineAt.Equal(request.DeadlineAt) {
 		t.Fatalf("model call is not bound to the Run or repeated: %+v", model.lastReq)
