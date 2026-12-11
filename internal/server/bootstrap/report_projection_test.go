@@ -145,7 +145,6 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 			NewsID: "news:1", VersionID: "version:1", VersionNo: 1, SourceRef: "source:1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			SystemObservedAt:   asOf.Add(-time.Hour), SystemAsOf: asOf,
-			AuthorizationRef: "auth:1", AuthorizationStatus: "allowed",
 			ContentLevel: newscontract.EvidenceContentSummary, AvailabilityStatus: newscontract.AvailabilityUnverified,
 			QualityStatus: newscontract.EvidenceQualityValid, BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		},
