@@ -844,7 +844,9 @@ func uniqueSorted(values []string) []string {
 
 func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceContent) []resultvalidation.PersistedNewsItem {
 	contentByID := make(map[string]EvidenceContent, len(contents))
-	for _, item := range contents { contentByID[item.EvidenceID] = item }
+	for _, item := range contents {
+		contentByID[item.EvidenceID] = item
+	}
 	items := make([]resultvalidation.PersistedNewsItem, 0, len(records))
 	for _, record := range records {
 		if record.SourceOwner != "news" {
@@ -857,8 +859,12 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 			Limitations:        append([]string{}, record.Limitations...),
 			AvailabilityStatus: "verified",
 		}
-		if record.SourceLocator != nil { item.NewsID = *record.SourceLocator }
-		if record.AvailableAt == nil { item.AvailabilityStatus = "unverified" }
+		if record.SourceLocator != nil {
+			item.NewsID = *record.SourceLocator
+		}
+		if record.AvailableAt == nil {
+			item.AvailabilityStatus = "unverified"
+		}
 		if content, ok := contentByID[record.EvidenceID]; ok {
 			item.Title, item.PublisherName, item.PublisherDomain = content.Title, content.PublisherName, content.PublisherDomain
 			item.ContentExcerpt = content.ContentExcerpt
