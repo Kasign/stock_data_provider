@@ -45,11 +45,11 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 
 	// Binding 的策略 tuple 已在 Domain 校验中按 (policy_type, policy_ref) 严格排序。
 	// 锁住当前指针行后，发布/撤销事务更新同一行必须等待本次读取提交。
-	loaded, err := loadCurrentNewsPolicyVersions(ctx, tx, binding, true)
+	loaded, err := loadCurrentNewsPolicyVersions(ctx, tx, observation, true)
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
-	current, err := buildCurrentNewsAuthorizationPolicySet(binding, loaded, time.Now().UTC())
+	current, err := buildCurrentNewsAuthorizationPolicySet(observation, binding.PurposeCode, binding.RequestedContentLevel, loaded, time.Now().UTC())
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
