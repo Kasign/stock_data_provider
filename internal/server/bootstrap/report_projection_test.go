@@ -266,8 +266,8 @@ func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t
 	if research.imported != 1 || ledger.recorded != 1 {
 		t.Fatalf("only PIT-visible News may be imported and recorded: imported=%d ledger=%d", research.imported, ledger.recorded)
 	}
-	if len(read.requests) != 3 {
-		t.Fatalf("expected all Run-associated identities to be checked, got %d", len(read.requests))
+	if len(read.requests) != 4 {
+		t.Fatalf("expected one initial read per Run identity plus one version-bound content read for the authorized item, got %d", len(read.requests))
 	}
 }
 
