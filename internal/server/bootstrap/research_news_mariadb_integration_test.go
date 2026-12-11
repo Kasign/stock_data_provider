@@ -30,8 +30,8 @@ import (
 
 // 本文件是 News→Research 跨模块 MariaDB 联调验收（交接文档第 3 节第 3 项的 A 组）。
 // 与 research_news_test.go 的空壳 &sql.DB{} 构造测试不同，这里所有依赖都是真实实例：
-// 真实 MariaDB、真实双 namespace Migration、News Query、Research Bootstrap Service/Adapter 和冻结 Golden。
-// B 组（Research Evidence 成功持久化）先验证无来源时间证据时严格 PIT fail-closed，
+// 真实 MariaDB、双 namespace Migration、News Query、Research Bootstrap Service/Adapter 和当前策略版本。
+// 成功持久化链路先验证无来源时间证据时严格 PIT fail-closed，
 // 再通过测试专用 verified Evidence/Decision 夹具验证真实 Facade → Importer →
 // research_evidence_records 成功链路。夹具只证明门禁通过后的跨模块行为，不代表
 // 生产来源已准入；本文件不回填 published_at/observed_at，不使用 Mock Facade。
@@ -698,8 +698,8 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 	})
 
-	// Current-policy resolution is also tested against the real MariaDB repository,
-	// without requiring an available_at record to pass the earlier strict PIT gate.
+	// 当前策略版本变化在真实 MariaDB 读取链路中必须拒绝；测试先准备来源时间证据，
+	// 确保请求能通过严格 PIT 门禁并进入策略复核。
 	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
