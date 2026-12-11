@@ -120,7 +120,7 @@ func TestBuildEvidenceCheckRechecksOwnerAuthorization(t *testing.T) {
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
 		AvailableAt: &now, SystemObservedAt: now, SystemAsOf: now,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
-		ContentLevel: researchevidence.ContentMetadata, AuthorizationRef: "auth:current",
+		ContentLevel: researchevidence.ContentMetadata,
 		Limitations: []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
