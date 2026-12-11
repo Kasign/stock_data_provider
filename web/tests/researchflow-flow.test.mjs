@@ -225,7 +225,7 @@ test("buildReportResearchCommand 在量化四阶段外补 news.collect_feeds 空
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.0.0");
+  assert.equal(command.template_version, "1.0.1");
   assert.equal(command.schema_version, "1.1.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, [
