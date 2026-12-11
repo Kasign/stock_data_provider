@@ -73,7 +73,6 @@ type Evidence struct {
 	ConfidenceMethodVersion *string       `json:"confidence_method_version"`
 	QualityStatus           QualityStatus `json:"quality_status"`
 	ContentLevel            ContentLevel  `json:"content_level"`
-	AuthorizationRef        string        `json:"authorization_ref"`
 	Limitations             []string      `json:"limitations"`
 	ContentFingerprint      string        `json:"content_fingerprint"`
 }
