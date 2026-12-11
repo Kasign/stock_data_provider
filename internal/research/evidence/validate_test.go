@@ -40,7 +40,6 @@ func goldenEvidence(t *testing.T) Evidence {
 		ConfidenceMethodVersion: nil,
 		QualityStatus:           QualityValid,
 		ContentLevel:            ContentSnippet,
-		AuthorizationRef:        "auth_news_001",
 		Limitations:             []string{"source_attribution_required", "snippet_only"},
 		ContentFingerprint:      goldenFingerprint,
 	}
@@ -92,7 +91,6 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 		{"nil derived refs", func(e *Evidence) { e.DerivedFromRefs = nil }, "non-null arrays"},
 		{"duplicate subject refs", func(e *Evidence) { e.SubjectRefs = []string{"600000.SH", "600000.SH"} }, "duplicate"},
 		{"inference without lineage", func(e *Evidence) { e.EvidenceType = TypeInference }, "requires derived_from_refs"},
-		{"missing authorization", func(e *Evidence) { e.AuthorizationRef = "" }, "authorization_ref"},
 		{"invalid confidence", func(e *Evidence) { v := 1.1; e.Confidence = &v }, "within [0,1]"},
 		{"confidence without method", func(e *Evidence) { v := 0.8; e.Confidence = &v }, "confidence_method is required"},
 		{"confidence without method version", func(e *Evidence) { v := 0.8; m := "method"; e.Confidence = &v; e.ConfidenceMethod = &m }, "confidence_method_version is required"},
@@ -178,20 +176,19 @@ func TestEvidenceJSONRoundTripKeepsNullableAndRequiredFields(t *testing.T) {
 	}
 }
 
-func TestFingerprintExcludesIdentityAndAuthorizationButTracksSemantics(t *testing.T) {
+func TestFingerprintExcludesIdentityButTracksSemantics(t *testing.T) {
 	value := goldenEvidence(t)
 	baseline, err := value.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.EvidenceID = "evidence:research:0002"
-	value.AuthorizationRef = "auth_rotated"
 	unchanged, err := value.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if unchanged != baseline {
-		t.Fatal("identity and authorization references must not affect content fingerprint")
+		t.Fatal("identity must not affect content fingerprint")
 	}
 	value.Stance = StanceContradicts
 	changed, err := value.ComputeContentFingerprint()
