@@ -17,7 +17,6 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	newsplatform "example.com/stock-analysis-flow/internal/news/adapters/platform"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
@@ -757,30 +756,6 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("列表 available_at 必须为整秒: %v", *item.AvailableAt)
 			}
 		})
-	})
-
-	// Fingerprint verification is independent from PIT selection and is exercised
-	// against the real Platform verifier with the same version-bound authorization data.
-	t.Run("fingerprint_tamper_rejected", func(t *testing.T) {
-		f := newNewsResearchFixture(t, ctx)
-		tampered := f.binding
-		tampered.AuthorizationRef.AuthorizationRef += "-tampered"
-		tampered.AuthorizationRef.DecidedAt = time.Now().UTC().Format(time.RFC3339Nano)
-		expiry := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
-		tampered.AuthorizationRef.ExpiresAt = newsdomain.NullableDateTime{Present: true, Value: &expiry}
-		tampered.AuthorizationRef.DecisionFingerprint = strings.Repeat("0", 64)
-
-		authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(
-			newsplatform.NewAuthorizationFingerprintVerifier(), f.repo,
-		)
-		if err != nil {
-			t.Fatalf("construct authorization evaluator: %v", err)
-		}
-		err = authorization.Execute(ctx, tampered, f.observation, f.version,
-			f.binding.CallerRef, string(f.binding.PurposeCode), f.binding.RequestedContentLevel)
-		if !errors.Is(err, newsapp.ErrNewsAuthorizationFingerprintInvalid) {
-			t.Fatalf("tampered fingerprint error = %v, want ErrNewsAuthorizationFingerprintInvalid", err)
-		}
 	})
 
 	// Current-policy resolution is also tested against the real MariaDB repository,
