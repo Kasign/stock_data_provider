@@ -16,7 +16,7 @@ type currentAuthorizationPolicyResolverStub struct {
 	afterResolve func()
 }
 
-func (s *currentAuthorizationPolicyResolverStub) ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.NewsAuthorizationBinding) (domain.CurrentAuthorizationPolicySet, error) {
+func (s *currentAuthorizationPolicyResolverStub) ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel) (domain.CurrentAuthorizationPolicySet, error) {
 	s.calls++
 	if s.afterResolve != nil {
 		s.afterResolve()
