@@ -65,6 +65,7 @@ func newResearchflowComposition(
 	}
 	var (
 		llmProvider     llm.Provider
+		llmProviderID  string
 		llmModel        string
 		llmCapabilities llm.CapabilityState
 	)
@@ -77,6 +78,7 @@ func newResearchflowComposition(
 			return nil, fmt.Errorf("compose LLM Provider: %w", err)
 		}
 		llmProvider = provider
+		llmProviderID = llmConfigs[0].Provider.ProviderID
 		llmModel = llmConfigs[0].Provider.DefaultModel
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
@@ -249,7 +251,7 @@ func newResearchflowComposition(
 				// Evidence usable while marking the limitation explicitly.
 				PITMode:               "degraded",
 				Model:                 llmProvider,
-				ModelProviderID:       llmConfigs[0].Provider.ProviderID,
+				ModelProviderID:       llmProviderID,
 				ModelID:               llmModel,
 				MaxOutputTokens:       reportProjectionMaxOutputTokens,
 				IDs:                   researchflowIDGenerator{},
