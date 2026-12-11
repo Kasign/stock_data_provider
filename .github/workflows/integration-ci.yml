@@ -139,7 +139,7 @@ jobs:
             echo "::error::Quant MariaDB 测试退出码 $status"
             exit 1
           fi
-          for test_name in TestMySQLRepositorySaveIsImmutableAndIdempotent TestMySQLRepositoryConcurrentIdempotentSave TestMySQLRepositoryRejectsCorruptExistingRow TestMySQLRepositoryHonorsCancellation TestMySQLAccessAuditorAppendsDecisionWithoutPayload TestMySQLAccessAuditorRejectsInvalidEventAndCancellation; do
+          for test_name in TestMySQLRepositorySaveIsImmutableAndIdempotent TestMySQLRepositoryConcurrentIdempotentSave TestMySQLRepositoryRejectsCorruptExistingRow TestMySQLRepositoryHonorsCancellation TestMySQLAccessAuditorAppendsCompactReadDiagnostic TestMySQLAccessAuditorRejectsInvalidEventAndCancellation; do
             if ! grep -Eq "^[[:space:]]*--- PASS: ${test_name} \\(" /tmp/quant_storage_verbose.log; then
               echo "::error::Quant MariaDB 测试 ${test_name} 缺少精确 PASS 记录"
               exit 1
