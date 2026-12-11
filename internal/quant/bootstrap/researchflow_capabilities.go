@@ -266,16 +266,16 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 						return ctxErr
 					}
 					slog.Warn("Quant DailyBars pre-run preparation failed; continuing Run creation",
-						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
 						"stage_codes", window.stages, "adjustment_basis", marketdataapp.AdjustmentNone, "error", err)
 				} else if len(snapshot.Bars) == 0 {
 					slog.Warn("Quant DailyBars pre-run preparation returned no bars",
-						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
 						"stage_codes", window.stages, "quality_status", snapshot.QualityStatus,
 						"warnings", snapshot.Warnings)
 				} else {
 					slog.Info("Quant DailyBars pre-run preparation completed",
-						"symbol", symbol, "start_date", window.start, "end_date", window.end,
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
 						"stage_codes", window.stages, "bar_count", len(snapshot.Bars),
 						"quality_status", snapshot.QualityStatus, "warnings", snapshot.Warnings,
 						"adjustment_basis", marketdataapp.AdjustmentNone)
