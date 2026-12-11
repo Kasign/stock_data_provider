@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"time"
@@ -91,6 +92,9 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 		pit.AvailableAt,
 	)
 	if err != nil {
+		if errors.Is(err, ErrNewsCurrentPolicyUnavailable) {
+			return ResearchEvidenceRecord{}, errors.Join(ErrEvidenceAuthorizationUnavailable, err)
+		}
 		return ResearchEvidenceRecord{}, err
 	}
 	if err := ctx.Err(); err != nil {
