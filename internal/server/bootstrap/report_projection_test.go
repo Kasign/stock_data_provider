@@ -243,7 +243,7 @@ func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t
 	materializer, read := testMaterializer([]string{"news:1", "news:2", "news:3"}, research, ledger)
 	read.byNewsErr = map[string]error{
 		"news:2": newscontract.ErrEvidencePITNotFound,
-		"news:3": newscontract.ErrEvidenceAuthorizationSnapshotNotFound,
+		"news:3": newscontract.ErrEvidenceAuthorizationDenied,
 	}
 
 	result, err := materializer.ReadEvidence(context.Background(), "run:1")
@@ -252,7 +252,7 @@ func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t
 	}
 	if len(result.Records) != 1 || result.Records[0].EvidenceID == "" ||
 		len(result.DegradeReasons) != 2 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" ||
-		result.DegradeReasons[1] != "news_evidence_authorization_snapshot_missing" {
+		result.DegradeReasons[1] != "news_evidence_not_authorized" {
 		t.Fatalf("PIT-invisible News must be omitted and explicitly reported: %+v", result)
 	}
 	if research.imported != 1 || ledger.recorded != 1 {
