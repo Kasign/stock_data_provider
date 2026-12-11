@@ -45,7 +45,7 @@ func TestDiagnosticsApplicationBuildsChecksFromExactVersions(t *testing.T) {
 		EpistemicType: researchclaim.EpistemicReportedFact, ScopeRefs: []string{"security:600000"},
 		SystemAsOf: now, SupportingEvidenceRefs: []string{"ev_source_1"},
 		ContradictingEvidenceRefs: []string{}, RequiredDataRefs: []string{},
-		Status: researchclaim.StatusProposed, Limitations:  []string{},
+		Status: researchclaim.StatusProposed, Limitations: []string{},
 	}}
 	service, err := NewServiceWithClaims(contextRepo, &evidenceRepoFake{}, claimRepo, &authorizerFake{}, nil, nil)
 	if err != nil {
@@ -121,7 +121,7 @@ func TestBuildEvidenceCheckRechecksOwnerAuthorization(t *testing.T) {
 		AvailableAt: &now, SystemObservedAt: now, SystemAsOf: now,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
 		ContentLevel: researchevidence.ContentMetadata,
-		Limitations: []string{},
+		Limitations:  []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
