@@ -14,30 +14,16 @@ var (
 	ErrNewsCurrentPolicyDenied      = errors.New("news.authorization.current_policy_denied")
 )
 
-// CurrentNewsAuthorizationPolicyResolver 从 News 策略表读取当前策略，
-// 并针对本次请求的用途和内容级别计算每项 Allows。
-type CurrentNewsAuthorizationPolicyResolver interface {
-	ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel) (domain.CurrentAuthorizationPolicySet, error)
-}
-
 // EvaluateNewsEvidenceReadAuthorization 在披露内容前复核当前策略。
 // 最终正文读取必须在同一事务内再次执行当前策略检查。
-type EvaluateNewsEvidenceReadAuthorization struct {
-	policies CurrentNewsAuthorizationPolicyResolver
-	now      func() time.Time
-}
+type EvaluateNewsEvidenceReadAuthorization struct { now func() time.Time }
 
-func NewEvaluateNewsEvidenceReadAuthorization(
-	policies CurrentNewsAuthorizationPolicyResolver,
-) (*EvaluateNewsEvidenceReadAuthorization, error) {
-	if policies == nil {
-		return nil, ErrNewsCurrentPolicyUnavailable
-	}
-	return &EvaluateNewsEvidenceReadAuthorization{policies: policies, now: time.Now}, nil
+func NewEvaluateNewsEvidenceReadAuthorization() (*EvaluateNewsEvidenceReadAuthorization, error) {
+	return &EvaluateNewsEvidenceReadAuthorization{now: time.Now}, nil
 }
 
 // ExecuteWithCurrentPolicies 使用原子读取事务锁定的当前策略集合判定。
-// 授权快照指纹不再作为第二套校验；实际读取权限由当前 Source、Endpoint、Provider 策略决定。
+// 读取权限由当前 Source、Endpoint、Provider 策略决定。
 func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 	ctx context.Context,
 	observation domain.Observation,
@@ -60,28 +46,3 @@ func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 	return nil
 }
 
-func (u *EvaluateNewsEvidenceReadAuthorization) Execute(
-	ctx context.Context,
-	observation domain.Observation,
-	purposeCode string,
-	contentLevel domain.AuthorizationContentLevel,
-) error {
-	if u == nil || u.policies == nil || u.now == nil || ctx == nil || observation.ID == "" || purposeCode == "" || contentLevel == "" {
-		return ErrInvalidEvidenceQuery
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	current, err := u.policies.ResolveCurrentNewsAuthorizationPolicies(ctx, observation, purposeCode, contentLevel)
-	if err != nil {
-		return ErrNewsCurrentPolicyUnavailable
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	decision := domain.EvaluateNewsObservationCurrentPolicies(observation, current, u.now().UTC())
-	if !decision.Allowed {
-		return errors.Join(ErrNewsCurrentPolicyDenied, errors.New(decision.ReasonCode))
-	}
-	return nil
-}
