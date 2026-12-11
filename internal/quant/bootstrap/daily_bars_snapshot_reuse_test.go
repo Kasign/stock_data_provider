@@ -127,3 +127,50 @@ func TestRunScopedDailyBarsSnapshotCreatorExpiresOldRunEntries(t *testing.T) {
 		t.Fatalf("expired Run cache must not be reused, calls=%d want=2", base.calls)
 	}
 }
+
+func TestRunScopedDailyBarsSnapshotCreatorSerializesConcurrentCompatibleRequests(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
+		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	})
+	request := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-12-10",
+		Limit: 1000, SystemAsOf: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	const callers = 12
+	var wait sync.WaitGroup
+	errors := make(chan error, callers)
+	results := make(chan quantcontract.SnapshotReferences, callers)
+	for i := 0; i < callers; i++ {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			refs, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-concurrent"), request)
+			if err != nil {
+				errors <- err
+				return
+			}
+			results <- refs
+		}()
+	}
+	wait.Wait()
+	close(errors)
+	close(results)
+	for err := range errors {
+		t.Errorf("CreateDailyBarsCloseSeriesSnapshot() error = %v", err)
+	}
+	var first quantcontract.SnapshotReferences
+	for refs := range results {
+		if first.SnapshotRef == "" {
+			first = refs
+			continue
+		}
+		if refs != first {
+			t.Fatalf("concurrent compatible requests received different references: first=%+v got=%+v", first, refs)
+		}
+	}
+	if base.calls != 1 {
+		t.Fatalf("concurrent compatible requests must create one Data Snapshot, calls=%d want=1", base.calls)
+	}
+}
