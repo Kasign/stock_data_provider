@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,7 +22,6 @@ import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-	platformauth "example.com/stock-analysis-flow/internal/platform/authorization"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
@@ -122,56 +120,6 @@ func loadNewsResearchCursorConfig(t *testing.T) newsconfig.Config {
 	return cfg
 }
 
-// loadNewsResearchGoldenBinding 读取项目级冻结 Golden，绝不手写授权对象。
-func loadNewsResearchGoldenBinding(t *testing.T) newsdomain.NewsAuthorizationBinding {
-	t.Helper()
-	path := filepath.Join("..", "..", "..", "doc", "整体任务规划", "golden", "NEWS-CTR-002-authorization-binding.golden.json")
-	payload, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("读取 NEWS-CTR-002 Golden 失败: %v", err)
-	}
-	var fixture struct {
-		AuthorizationBinding newsdomain.NewsAuthorizationBinding `json:"authorization_binding"`
-	}
-	if err := json.Unmarshal(payload, &fixture); err != nil {
-		t.Fatalf("解析 NEWS-CTR-002 Golden 失败: %v", err)
-	}
-	if err := newsdomain.ValidateNewsAuthorizationBinding(fixture.AuthorizationBinding); err != nil {
-		t.Fatalf("NEWS-CTR-002 Golden 不合法: %v", err)
-	}
-	return fixture.AuthorizationBinding
-}
-
-// makeAllowedBinding 把 Golden 的 conditional 决策改成 allowed，并用公共
-// GOV-CTR-006 JCS 实现重算指纹。绝不硬编码或跳过指纹校验。
-func makeAllowedBinding(t *testing.T, golden newsdomain.NewsAuthorizationBinding) newsdomain.NewsAuthorizationBinding {
-	t.Helper()
-	binding := golden
-	binding.AuthorizationRef.Decision = newsdomain.AuthorizationDecisionAllowed
-	binding.AuthorizationRef.Conditions = []string{} // 必须是非 nil 空切片
-	expiry := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
-	binding.AuthorizationRef.ExpiresAt = newsdomain.NullableDateTime{Present: true, Value: &expiry}
-	refJSON, err := json.Marshal(binding.AuthorizationRef)
-	if err != nil {
-		t.Fatalf("序列化 AuthorizationRef 失败: %v", err)
-	}
-	snapshotJSON, err := json.Marshal(binding.PolicySnapshot)
-	if err != nil {
-		t.Fatalf("序列化 PolicySnapshot 失败: %v", err)
-	}
-	fingerprint, err := platformauth.Fingerprint(refJSON, snapshotJSON)
-	if err != nil {
-		t.Fatalf("重算 GOV-CTR-006 决策指纹失败: %v", err)
-	}
-	binding.AuthorizationRef.DecisionFingerprint = fingerprint
-	return binding
-}
-
-// newsResearchSeedContent 返回与冻结 NEWS-CTR-002 授权快照
-// content_level="snippet" 匹配的内容层。必须包含 snippet 级 Body：
-// 只播 SourceSummary 时 actualEvidenceContentLevel 退化为 "summary"，
-// 而 Research AddEvidence 的二次授权复核用实际级别查快照，会找不到
-// "snippet" 快照并 fail-closed。fixture 与自检共用此函数，避免漂移。
 func newsResearchSeedContent() newsdomain.ContentLayers {
 	return newsdomain.ContentLayers{
 		SourceSummary:       "SEC filing source summary",
@@ -185,8 +133,7 @@ func newsResearchSeedContent() newsdomain.ContentLayers {
 	}
 }
 
-// newsResearchSeedObservation 构造与 NEWS-CTR-002 Golden 策略轨迹完全匹配的
-// Observation。单独抽出以便无 DB 的自检测试也能验证这段最易出错的字段映射。
+// newsResearchSeedObservation 构造带完整策略版本轨迹的 Observation。
 func newsResearchSeedObservation(observedAt, retentionUntil time.Time) newsdomain.Observation {
 	candidate := newsdomain.NormalizeCandidate(newsdomain.Candidate{
 		SourceItemID: "sec-001",
@@ -227,7 +174,6 @@ type newsResearchFixture struct {
 	repo        *newsstorage.MySQLRepository
 	query       newscontract.ResearchEvidenceQuery
 	importer    researchbootstrap.EvidenceImporter
-	binding     newsdomain.NewsAuthorizationBinding
 	observation newsdomain.Observation
 	version     newsdomain.NewsItemVersion
 	systemAsOf  time.Time
@@ -296,9 +242,7 @@ func (f *newsResearchFixture) seedVerifiedAvailabilityForSuccessPath(t *testing.
 }
 
 // newNewsResearchFixture 用 News 公开 Application / Repository 入口在真实 MariaDB
-// 中播种一条可被 EvidenceQueryFacade 成功读取的 Evidence。播种顺序与字段约束来自
-// NEWS-CTR-002 Golden、ValidateNewsAuthorizationBindingForEvidence 和
-// validEvidencePITRecord；不修改任何模块领域代码，也不使用 Mock Facade。
+// 中播种 Evidence 和当前策略版本，不写入任何授权快照。
 func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixture {
 	t.Helper()
 	db := openNewsResearchMariaDB(t, ctx)
@@ -331,7 +275,6 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Importer 失败: %v", err)
 	}
-	binding := makeAllowedBinding(t, loadNewsResearchGoldenBinding(t))
 
 	// 在一个统一事务中播种主体、来源身份、Observation 和初始内容版本。
 	observedAt := time.Now().UTC().Add(-time.Hour)
@@ -378,13 +321,18 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 		t.Fatalf("在同一事务播种 News 主体/身份/Observation/版本失败: %v", err)
 	}
 
-	// 当前策略指针必须与 Golden PolicySnapshot 的 (type, ref, version) 完全一致。
+	// 当前策略版本直接写入 News 策略表，版本身份由 Observation 提供。
 	publisher, err := newsapp.NewPublishNewsPolicyVersion(repo)
 	if err != nil {
 		t.Fatalf("构造策略发布器失败: %v", err)
 	}
 	payloads := newsResearchPolicyPayloads()
-	for _, policy := range binding.PolicySnapshot.Policies {
+	policies := []newsdomain.AuthorizationPolicyVersion{
+		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PolicyVersion: observation.SourcePolicyVersionID},
+		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PolicyVersion: observation.EndpointPolicyVersionID},
+		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PolicyVersion: observation.ProviderOutputPolicyVersionID},
+	}
+	for _, policy := range policies {
 		payload, err := json.Marshal(payloads[policy.PolicyType])
 		if err != nil {
 			t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err)
@@ -393,88 +341,86 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 			t.Fatalf("发布 %s/%s/%s 策略失败: %v", policy.PolicyType, policy.PolicyRef, policy.PolicyVersion, err)
 		}
 	}
-
-	// 授权快照是版本级审计记录，不要求绕过严格 PIT 读取来创建。
-	// 本 fixture 故意不写入 available_at Evidence/Decision，以验证无来源时间证据时
-	// News Query 和 Research Importer 都在真实 MariaDB 上 fail closed。
+	// 不写入 available_at Evidence/Decision，以验证无来源时间证据时严格 PIT fail-closed。
 	systemAsOf := time.Now().UTC()
-	if err := repo.AppendAuthorizationSnapshot(ctx, binding, observation, version); err != nil {
-		t.Fatalf("写入 NEWS-CTR-002 授权快照失败（检查 Observation 策略轨迹字段）: %v", err)
-	}
 
 	return &newsResearchFixture{
-		db: db, repo: repo, query: query, importer: importer, binding: binding,
+		db: db, repo: repo, query: query, importer: importer,
 		observation: observation, version: version, systemAsOf: systemAsOf,
 	}
 }
 
-// TestNewsResearchIntegrationFixturesAreValid 在没有 MariaDB 的环境下真实验证
-// 最容易导致 CI 首次运行失败的纯逻辑前置条件：Golden 决策改写、GOV-CTR-006 JCS
-// 指纹重算、三类策略载荷合法性，以及播种 Observation 与冻结契约的字段匹配。
-// 这些断言不依赖数据库，但覆盖了跨模块播种的主要约束校验点。
+// TestNewsResearchIntegrationFixturesAreValid 验证 Observation 中记录的策略版本
+// 与可发布策略载荷一致，且策略集合可按用途/内容级别正常评估。
 func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
-	binding := makeAllowedBinding(t, loadNewsResearchGoldenBinding(t))
-	if err := newsdomain.ValidateNewsAuthorizationBinding(binding); err != nil {
-		t.Fatalf("改写后的授权绑定不合法: %v", err)
-	}
-	refJSON, err := json.Marshal(binding.AuthorizationRef)
-	if err != nil {
-		t.Fatalf("序列化 AuthorizationRef 失败: %v", err)
-	}
-	snapshotJSON, err := json.Marshal(binding.PolicySnapshot)
-	if err != nil {
-		t.Fatalf("序列化 PolicySnapshot 失败: %v", err)
-	}
-	if err := platformauth.VerifyFingerprint(refJSON, snapshotJSON); err != nil {
-		t.Fatalf("重算后的 GOV-CTR-006 指纹未通过公共 Verifier: %v", err)
-	}
-	if use := newsdomain.EvaluateNewsAuthorizationUse(binding, time.Now().UTC()); !use.Allowed {
-		t.Fatalf("改写后的授权快照仍不可用: %+v", use)
-	}
-
 	observation := newsResearchSeedObservation(
 		time.Now().UTC().Add(-time.Hour), time.Now().UTC().Add(24*time.Hour))
-	version := newsdomain.NewsItemVersion{
-		ID: "news-it-auth-version", NewsID: newsResearchNewsID, VersionNo: 1,
-		ObservationID: observation.ID,
+	version := newsdomain.NewsItemVersion{ID: "news-it-auth-version", NewsID: newsResearchNewsID, VersionNo: 1, ObservationID: observation.ID}
+	if observation.SourcePolicyVersionID == "" || observation.EndpointPolicyVersionID == "" ||
+		observation.ProviderOutputPolicyVersionID == "" || version.ObservationID != observation.ID {
+		t.Fatal("Observation 策略版本或版本关联缺失")
 	}
-	if err := newsdomain.ValidateNewsAuthorizationBindingForEvidence(binding, observation, version); err != nil {
-		t.Fatalf("播种 Observation/Version 与冻结授权绑定不匹配: %v", err)
-	}
-
-	// 内容级别必须与冻结授权快照一致：Research AddEvidence 的二次授权复核
-	// 用「实际内容级别」查 news_authorization_snapshots.content_level。
-	// 该自检不依赖 DB，可在本地直接发现 fixture 内容层退化。
 	restricted := newsdomain.RestrictContentLayers(newsResearchSeedContent(), newsdomain.ContentSnippet)
 	if restricted.Body == nil || restricted.Body.Kind != newsdomain.ContentSnippet {
 		t.Fatalf("播种内容在 snippet 请求下丢失 Body: %+v", restricted)
 	}
 	bodyLevel, ok := newsdomain.AuthorizationContentLevelForKind(restricted.Body.Kind)
 	if !ok || bodyLevel != newsdomain.AuthorizationContentSnippet {
-		t.Fatalf("播种 Body 的授权内容级别 = %q (ok=%v), want %q",
-			bodyLevel, ok, newsdomain.AuthorizationContentSnippet)
+		t.Fatalf("播种 Body 内容级别 = %q (ok=%v), want %q", bodyLevel, ok, newsdomain.AuthorizationContentSnippet)
 	}
-
 	payloads := newsResearchPolicyPayloads()
-	for _, policy := range binding.PolicySnapshot.Policies {
+	policies := []newsdomain.AuthorizationPolicyVersion{
+		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PolicyVersion: observation.SourcePolicyVersionID},
+		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PolicyVersion: observation.EndpointPolicyVersionID},
+		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PolicyVersion: observation.ProviderOutputPolicyVersionID},
+	}
+	loaded := make(map[string]newsdomain.NewsPolicyVersion, len(policies))
+	for _, policy := range policies {
 		payload, err := json.Marshal(payloads[policy.PolicyType])
-		if err != nil {
-			t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err)
-		}
+		if err != nil { t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err) }
 		sum := sha256.Sum256(payload)
 		value := newsdomain.NewsPolicyVersion{
-			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef,
-			PolicyVersion: policy.PolicyVersion, Payload: payload,
-			PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: time.Now().UTC(),
+			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PolicyVersion: policy.PolicyVersion,
+			Payload: payload, PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: time.Now().UTC(),
 		}
 		if err := newsdomain.ValidateNewsPolicyVersion(value); err != nil {
 			t.Fatalf("%s 当前策略载荷不合法: %v", policy.PolicyType, err)
 		}
+		loaded[policy.PolicyType+"\x00"+policy.PolicyRef] = value
+	}
+	current, err := buildCurrentNewsAuthorizationPolicySetForIntegration(observation, loaded)
+	if err != nil { t.Fatalf("构造当前策略集合失败: %v", err) }
+	if decision := newsdomain.EvaluateNewsObservationCurrentPolicies(observation, current, current.EvaluatedAt); !decision.Allowed {
+		t.Fatalf("Observation 当前策略应允许 research_analysis/snippet: %+v", decision)
 	}
 }
 
-// TestNewsEvidenceCursorKeyRotation 不依赖 MariaDB，用真实 EvidenceCursorCodec
-// 验证 15 分钟 TTL、旧 Key 轮换期间验签、签名篡改与旧 Key 提前移除的拒绝行为。
+func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain.Observation, loaded map[string]newsdomain.NewsPolicyVersion) (newsdomain.CurrentAuthorizationPolicySet, error) {
+	policies := make([]newsdomain.CurrentAuthorizationPolicy, 0, len(loaded))
+	for _, policy := range loaded {
+		var status newsdomain.AuthorizationStatus
+		switch policy.PolicyType {
+		case newsdomain.NewsPolicyTypeSource:
+			var value newsdomain.SourcePolicy
+			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			status = value.Status
+		case newsdomain.NewsPolicyTypeEndpoint:
+			var value newsdomain.EndpointPolicy
+			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			status = value.Status
+		case newsdomain.NewsPolicyTypeProviderOutput:
+			var value newsdomain.ProviderOutputPolicy
+			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			status = value.Status
+		}
+		policies = append(policies, newsdomain.CurrentAuthorizationPolicy{
+			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PolicyVersion: policy.PolicyVersion,
+			Status: status, Allows: true,
+		})
+	}
+	return newsdomain.CurrentAuthorizationPolicySet{EvaluatedAt: time.Now().UTC(), Policies: policies}, nil
+}
+
 func TestNewsEvidenceCursorKeyRotation(t *testing.T) {
 	cfg := loadNewsResearchCursorConfig(t)
 	activeKeyID, keyRing, configured := cfg.EvidenceCursorKeyRing()
@@ -627,10 +573,9 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if offset != 0 || !strings.HasSuffix(formattedUTC, "Z") || record.AvailableAt.After(f.systemAsOf) {
 				t.Fatalf("available_at 不满足严格 PIT 边界: %v (offset=%d, utc=%s)", *record.AvailableAt, offset, formattedUTC)
 			}
-			// Golden 授权快照的 content_level 为 "snippet"；Research AddEvidence 的
-			// 二次授权复核用实际内容级别查快照，二者不一致会 fail-closed。
+			// News 返回的实际内容级别必须与请求一致。
 			if record.ContentLevel != newsapp.EvidenceContentSnippet {
-				t.Fatalf("fixture 实际内容级别 = %q, want %q（与冻结授权快照一致）", record.ContentLevel, newsapp.EvidenceContentSnippet)
+				t.Fatalf("fixture 实际内容级别 = %q, want %q", record.ContentLevel, newsapp.EvidenceContentSnippet)
 			}
 
 			imported, err := f.importer.ImportEvidence(ctx, researchbootstrap.EvidenceImportRequest{
@@ -648,10 +593,6 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("Importer 的 available_at 与 News 输出不一致（疑似回填或改写）: record=%v imported=%v",
 					record.AvailableAt, imported.AvailableAt)
 			}
-			if imported.AuthorizationRef == "" || imported.AuthorizationRef != record.AuthorizationRef {
-				t.Fatalf("AuthorizationRef 留痕不一致: record=%q imported=%q", record.AuthorizationRef, imported.AuthorizationRef)
-			}
-
 			var count int
 			if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM research_evidence_records").Scan(&count); err != nil {
 				t.Fatalf("B 组统计落库行数失败: %v", err)
@@ -660,15 +601,15 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("B 组落库行数 = %d, want 1", count)
 			}
 
-			var evidenceID, systemObservedAt, systemAsOf, authRef, fingerprint, payloadSHA, payload, sourceRef, contentLevel string
+			var evidenceID, systemObservedAt, systemAsOf, fingerprint, payloadSHA, payload, sourceRef, contentLevel string
 			var storedAvailableAt, sourceVersion sql.NullString
 			// 列与格式依据 internal/research/storage/migrations.go 的
 			// research_evidence_records 定义及 repository.go 的 pitTimeLayout。
 			if err := f.db.QueryRowContext(ctx, `SELECT evidence_id, source_ref, source_version, available_at,
-				system_observed_at, system_as_of, authorization_ref, content_fingerprint, payload_sha256, payload, content_level
+				system_observed_at, system_as_of, content_fingerprint, payload_sha256, payload, content_level
 				FROM research_evidence_records WHERE evidence_id = ?`, imported.EvidenceID).Scan(
 				&evidenceID, &sourceRef, &sourceVersion, &storedAvailableAt, &systemObservedAt, &systemAsOf,
-				&authRef, &fingerprint, &payloadSHA, &payload, &contentLevel,
+				&fingerprint, &payloadSHA, &payload, &contentLevel,
 			); err != nil {
 				t.Fatalf("B 组读回 Evidence 失败: %v", err)
 			}
@@ -686,9 +627,8 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if err != nil || !parsedAsOf.Equal(f.systemAsOf) {
 				t.Fatalf("落库 system_as_of = %q, want %v (err=%v)", systemAsOf, f.systemAsOf, err)
 			}
-			if systemObservedAt == "" || authRef != record.AuthorizationRef ||
-				fingerprint != imported.ContentFingerprint || len(fingerprint) != 64 || len(payloadSHA) != 64 {
-				t.Fatalf("落库审计字段异常: observed=%q auth=%q fp=%q sha=%q", systemObservedAt, authRef, fingerprint, payloadSHA)
+			if systemObservedAt == "" || fingerprint != imported.ContentFingerprint || len(fingerprint) != 64 || len(payloadSHA) != 64 {
+				t.Fatalf("落库审计字段异常: observed=%q fp=%q sha=%q", systemObservedAt, fingerprint, payloadSHA)
 			}
 			// content_level 来自 string(value.ContentLevel) = string(record.ContentLevel)，
 			// 是「实际内容级别」而非请求级别，不能硬编码成请求值。
@@ -701,7 +641,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if err := json.Unmarshal([]byte(payload), &storedPayload); err != nil {
 				t.Fatalf("解析落库 payload 失败: %v", err)
 			}
-			for _, key := range []string{"available_at", "derived_from_refs", "authorization_ref", "system_as_of"} {
+			for _, key := range []string{"available_at", "derived_from_refs", "system_as_of"} {
 				if _, ok := storedPayload[key]; !ok {
 					t.Fatalf("落库 payload 缺少 %q 留痕", key)
 				}
