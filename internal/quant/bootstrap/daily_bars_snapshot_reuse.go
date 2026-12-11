@@ -106,7 +106,7 @@ func (creator *runScopedDailyBarsSnapshotCreator) cacheForRun(
 	defer creator.mu.Unlock()
 
 	for key, cache := range creator.runs {
-		if now.Sub(cache.lastUsed) > quantRunSnapshotCacheTTL {
+		if now.Sub(cache.lastUsed) >= quantRunSnapshotCacheTTL {
 			delete(creator.runs, key)
 		}
 	}
