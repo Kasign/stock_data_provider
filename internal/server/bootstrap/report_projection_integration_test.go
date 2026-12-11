@@ -74,13 +74,14 @@ func TestMariaDBRunEvidenceMaterializerReusesPersistedLedger(t *testing.T) {
 	research := &reportServiceStub{}
 	materializer, _ := testMaterializer([]string{"news:1"}, research, nil)
 	materializer.ledger = ledger
-	records, err := materializer.ReadEvidence(ctx, runRef)
+	result, err := materializer.ReadEvidence(ctx, runRef)
 	if err != nil {
 		t.Fatalf("first materialization: %v", err)
 	}
-	if len(records) != 1 || research.imported != 1 {
-		t.Fatalf("first materialization must import once: records=%d imported=%d", len(records), research.imported)
+	if len(result.Records) != 1 || research.imported != 1 {
+		t.Fatalf("first materialization must import once: records=%d imported=%d", len(result.Records), research.imported)
 	}
+	records := result.Records
 
 	// A restarted process builds a new Persistence over the same database.
 	restarted, err := researchflowbootstrap.NewPersistence(db, researchflowbootstrap.PersistenceConfig{
@@ -101,7 +102,7 @@ func TestMariaDBRunEvidenceMaterializerReusesPersistedLedger(t *testing.T) {
 	if secondResearch.imported != 0 {
 		t.Fatalf("restart re-imported Evidence: imported=%d", secondResearch.imported)
 	}
-	if len(reused) != 1 || reused[0].EvidenceID != records[0].EvidenceID {
-		t.Fatalf("restart must reuse the persisted Evidence reference: %v vs %v", evidenceIDs(reused), evidenceIDs(records))
+	if len(reused.Records) != 1 || reused.Records[0].EvidenceID != records[0].EvidenceID {
+		t.Fatalf("restart must reuse the persisted Evidence reference: %v vs %v", evidenceIDs(reused.Records), evidenceIDs(records))
 	}
 }
