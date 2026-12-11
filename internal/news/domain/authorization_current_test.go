@@ -64,7 +64,6 @@ func TestEvaluateNewsAuthorizationAgainstCurrentPoliciesRejectsIncompleteSnapsho
 	}
 }
 
-
 func TestEvaluateNewsObservationCurrentPoliciesUsesObservationVersions(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	observation := Observation{
