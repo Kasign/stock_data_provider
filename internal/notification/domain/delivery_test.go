@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,6 +75,25 @@ func TestDeliveryTransitionRejectsUnsafeSkippedAndTerminalChanges(t *testing.T) 
 		To: DeliveryQueued, At: sent.UpdatedAt.Add(time.Second),
 	}); !errors.Is(err, ErrInvalidDeliveryChange) {
 		t.Fatalf("sent must be terminal, got %v", err)
+	}
+}
+
+func TestDeliveryTransitionErrorIncludesStateContext(t *testing.T) {
+	sent := validDeliveryRecord()
+	sent.Status = DeliverySent
+	sent.ReasonCode = nil
+	if err := sent.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := sent.Transition(DeliveryTransition{
+		To: DeliveryQueued, At: sent.UpdatedAt.Add(time.Second),
+	})
+	if !errors.Is(err, ErrInvalidDeliveryChange) {
+		t.Fatalf("Transition() error = %v, want ErrInvalidDeliveryChange", err)
+	}
+	if !strings.Contains(err.Error(), "from=sent to=queued") ||
+		!strings.Contains(err.Error(), "transition is not allowed by delivery state") {
+		t.Fatalf("Transition() error lacks actionable state context: %v", err)
 	}
 }
 

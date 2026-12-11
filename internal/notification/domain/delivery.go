@@ -134,35 +134,47 @@ func (d DeliveryRecord) Transition(change DeliveryTransition) (DeliveryRecord, D
 	if err := d.Validate(); err != nil {
 		return DeliveryRecord{}, DeliveryStateEvent{}, err
 	}
+	invalidTransition := func(reason string) (DeliveryRecord, DeliveryStateEvent, error) {
+		nextAttemptAt := "none"
+		if change.NextAttemptAt != nil {
+			nextAttemptAt = change.NextAttemptAt.UTC().Format(time.RFC3339Nano)
+		}
+		return DeliveryRecord{}, DeliveryStateEvent{}, fmt.Errorf(
+			"%w: %s (from=%s to=%s at=%s updated_at=%s deadline_at=%s attempt_count=%d/%d next_attempt_at=%s)",
+			ErrInvalidDeliveryChange, reason, d.Status, change.To,
+			change.At.UTC().Format(time.RFC3339Nano), d.UpdatedAt.UTC().Format(time.RFC3339Nano),
+			d.DeadlineAt.UTC().Format(time.RFC3339Nano), d.AttemptCount, d.MaxAttempts, nextAttemptAt,
+		)
+	}
 	if !isUTCTime(change.At) || change.At.Before(d.UpdatedAt) || !validDeliveryStatus(change.To) ||
 		((change.To == DeliverySending || change.To == DeliveryQueued) && !change.At.Before(d.DeadlineAt)) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("invalid transition time or target status")
 	}
 	if change.ReasonCode != "" && !validDeliveryCode(change.ReasonCode) ||
 		change.ErrorCode != "" && !validDeliveryCode(change.ErrorCode) ||
 		change.EvidenceRef != "" && !validOpaqueRef(change.EvidenceRef) ||
 		change.ProviderMessageRef != "" && !validOpaqueRef(change.ProviderMessageRef) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("invalid transition reason, error, evidence, or provider reference")
 	}
 	if d.Status == DeliveryRetryWait && change.To == DeliverySending && change.At.Before(*d.NextAttemptAt) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("retry attempted before next_attempt_at")
 	}
 	if change.RequestNotSent && (change.To != DeliverySkipped || change.EvidenceRef == "") {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("request_not_sent requires skipped target and evidence")
 	}
 	if d.Status == DeliverySending && change.To == DeliverySkipped && (!change.RequestNotSent || change.EvidenceRef == "") {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("sending to skipped requires proof that request was not sent")
 	}
 	if !deliveryTransitionAllowed(d.Status, change.To, change) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("transition is not allowed by delivery state")
 	}
 	if change.ManualRetryReason != "" && (len(change.ManualRetryReason) > 512 || strings.TrimSpace(change.ManualRetryReason) != change.ManualRetryReason || strings.ContainsAny(change.ManualRetryReason, "\r\n\x00")) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("invalid manual retry reason")
 	}
 	manualRetry := d.Status == DeliveryFailed && change.To == DeliveryQueued
 	hasManualAudit := change.ActorRef != "" || change.RequestID != "" || change.ManualRetryReason != ""
 	if (change.AuthorizedManualRetry || hasManualAudit) && !manualRetry {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("manual retry audit is only valid for failed to queued")
 	}
 	if manualRetry && (!change.AuthorizedManualRetry ||
 		d.AttemptCount >= d.MaxAttempts ||
@@ -170,27 +182,27 @@ func (d DeliveryRecord) Transition(change DeliveryTransition) (DeliveryRecord, D
 		strings.TrimSpace(change.ManualRetryReason) == "" ||
 		len(change.ManualRetryReason) > 512 ||
 		strings.ContainsAny(change.ManualRetryReason, "\r\n\x00")) {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("manual retry requires authorization, audit fields, and remaining budget")
 	}
 	if deliveryRequiresReason(change.To) && change.ReasonCode == "" {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("target status requires reason_code")
 	}
 	if change.To == DeliveryRetryWait {
 		if change.NextAttemptAt == nil || !isUTCTime(*change.NextAttemptAt) ||
 			!change.NextAttemptAt.After(change.At) || !change.NextAttemptAt.Before(d.DeadlineAt) {
-			return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+			return invalidTransition("retry_wait requires next_attempt_at after transition time and before deadline")
 		}
 	} else if change.NextAttemptAt != nil {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("next_attempt_at is only valid for retry_wait")
 	}
 	if d.Status == DeliveryUnknown && change.EvidenceRef == "" {
-		return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+		return invalidTransition("unknown status requires reconciliation evidence")
 	}
 	if change.To == DeliveryQueued && d.Status == DeliveryFailed {
 		if !change.AuthorizedManualRetry || !validOpaqueRef(change.ActorRef) ||
 			!validOpaqueRef(change.RequestID) || strings.TrimSpace(change.ManualRetryReason) == "" ||
 			len(change.ManualRetryReason) > 512 {
-			return DeliveryRecord{}, DeliveryStateEvent{}, ErrInvalidDeliveryChange
+			return invalidTransition("manual retry requires audited authorization")
 		}
 	}
 
