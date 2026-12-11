@@ -1,0 +1,129 @@
+package bootstrap
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+)
+
+type dailyBarsSnapshotCreatorStub struct {
+	mu       sync.Mutex
+	calls    int
+	requests []quantcontract.SnapshotCreateRequest
+}
+
+func (stub *dailyBarsSnapshotCreatorStub) CreateDailyBarsCloseSeriesSnapshot(
+	_ context.Context,
+	request quantcontract.SnapshotCreateRequest,
+) (quantcontract.SnapshotReferences, error) {
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	stub.calls++
+	stub.requests = append(stub.requests, request)
+	return quantcontract.SnapshotReferences{
+		SnapshotRef:      "snapshot:" + string(rune('0'+stub.calls)),
+		AuthorizationRef: "authorization:" + string(rune('0'+stub.calls)),
+	}, nil
+}
+
+func TestRunScopedDailyBarsSnapshotCreatorReusesCompatibleSnapshotWithinRun(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
+		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	})
+	systemAsOf := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	wide := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-09-01", EndDate: "2026-12-10",
+		Limit: 1000, SystemAsOf: systemAsOf, AllowedProviderCodes: []string{"eastmoney", "tushare"},
+	}
+	narrow := wide
+	narrow.StartDate = "2026-10-01"
+	narrow.EndDate = "2026-11-30"
+	narrow.Limit = 61
+
+	first, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), wide)
+	if err != nil {
+		t.Fatalf("create wide snapshot: %v", err)
+	}
+	second, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), narrow)
+	if err != nil {
+		t.Fatalf("reuse narrow snapshot: %v", err)
+	}
+	if base.calls != 1 || first != second {
+		t.Fatalf("compatible requests in one Run must reuse the same authorized references: calls=%d first=%+v second=%+v", base.calls, first, second)
+	}
+}
+
+func TestRunScopedDailyBarsSnapshotCreatorDoesNotReuseAcrossRunsOrIncompatiblePIT(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
+		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	})
+	request := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-12-10",
+		Limit: 61, SystemAsOf: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), request); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-b"), request); err != nil {
+		t.Fatal(err)
+	}
+	otherPIT := request
+	otherPIT.SystemAsOf = otherPIT.SystemAsOf.Add(24 * time.Hour)
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), otherPIT); err != nil {
+		t.Fatal(err)
+	}
+	if base.calls != 3 {
+		t.Fatalf("different Run or SystemAsOf must not share a snapshot, calls=%d want=3", base.calls)
+	}
+}
+
+func TestRunScopedDailyBarsSnapshotCreatorDoesNotReuseSnapshotThatCannotCoverRequest(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time {
+		return time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	})
+	request := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-30",
+		Limit: 61, SystemAsOf: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), request); err != nil {
+		t.Fatal(err)
+	}
+	needsMore := request
+	needsMore.StartDate = "2026-09-01"
+	needsMore.Limit = 100
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), needsMore); err != nil {
+		t.Fatal(err)
+	}
+	if base.calls != 2 {
+		t.Fatalf("a cached snapshot that does not cover the requested window must not be reused, calls=%d want=2", base.calls)
+	}
+}
+
+func TestRunScopedDailyBarsSnapshotCreatorExpiresOldRunEntries(t *testing.T) {
+	base := &dailyBarsSnapshotCreatorStub{}
+	now := time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time { return now })
+	request := quantcontract.SnapshotCreateRequest{
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-12-10",
+		Limit: 61, SystemAsOf: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	}
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), request); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(3 * time.Hour)
+	if _, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), "run-a"), request); err != nil {
+		t.Fatal(err)
+	}
+	if base.calls != 2 {
+		t.Fatalf("expired Run cache must not be reused, calls=%d want=2", base.calls)
+	}
+}
