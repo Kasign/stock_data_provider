@@ -702,6 +702,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 	// without requiring an available_at record to pass the earlier strict PIT gate.
 	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
+		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
 		publisher, err := newsapp.NewPublishNewsPolicyVersion(f.repo)
 		if err != nil {
 			t.Fatalf("construct policy publisher: %v", err)
