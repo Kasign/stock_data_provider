@@ -284,6 +284,9 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: project run result: %v", ErrReportNotAvailable, err)
 	}
+	payload.NewsItems = projectNewsItems(evidence, evidenceContents)
+	payload.NewsClaims = projectNewsClaims(claims)
+	payload.QuantDetails = projectQuantDetails(quantResults)
 	raw, err := marshalRunResultPayload(payload)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode run result: %v", ErrReportNotAvailable, err)
@@ -837,4 +840,54 @@ func uniqueSorted(values []string) []string {
 	}
 	sortStrings(out)
 	return out
+}
+
+func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceContent) []resultvalidation.PersistedNewsItem {
+	contentByID := make(map[string]EvidenceContent, len(contents))
+	for _, item := range contents { contentByID[item.EvidenceID] = item }
+	items := make([]resultvalidation.PersistedNewsItem, 0, len(records))
+	for _, record := range records {
+		if record.SourceOwner != "news" { continue }
+		item := resultvalidation.PersistedNewsItem{
+			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
+			ContentLevel: record.ContentLevel, QualityStatus: record.QualityStatus,
+			PublishedAt: record.PublishedAt, AvailableAt: record.AvailableAt,
+			Limitations: append([]string{}, record.Limitations...),
+			AvailabilityStatus: "verified",
+		}
+		if record.SourceLocator != nil { item.NewsID = *record.SourceLocator }
+		if record.AvailableAt == nil { item.AvailabilityStatus = "unverified" }
+		if content, ok := contentByID[record.EvidenceID]; ok {
+			item.Title, item.PublisherName, item.PublisherDomain = content.Title, content.PublisherName, content.PublisherDomain
+			item.ContentExcerpt = content.ContentExcerpt
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
+func projectNewsClaims(claims []researchapp.Claim) []resultvalidation.PersistedNewsClaim {
+	items := make([]resultvalidation.PersistedNewsClaim, 0, len(claims))
+	for _, claim := range claims {
+		items = append(items, resultvalidation.PersistedNewsClaim{
+			ClaimID: claim.ClaimID, Statement: claim.Statement, EpistemicType: claim.EpistemicType,
+			SupportingEvidenceRefs: append([]string{}, claim.SupportingEvidenceRefs...),
+			ContradictingEvidenceRefs: append([]string{}, claim.ContradictingEvidenceRefs...),
+			Limitations: append([]string{}, claim.Limitations...),
+		})
+	}
+	return items
+}
+
+func projectQuantDetails(results []resultvalidation.QuantResultEnvelope) []resultvalidation.PersistedQuantDetail {
+	items := make([]resultvalidation.PersistedQuantDetail, 0, len(results))
+	for _, result := range results {
+		items = append(items, resultvalidation.PersistedQuantDetail{
+			ResultID: result.ResultID, ResultType: result.ResultType, TradeDate: result.TradeDate,
+			QualityStatus: result.QualityStatus, ResultStatus: result.ResultStatus,
+			Payload: append(json.RawMessage(nil), result.Payload...),
+			InputSnapshotRefs: append([]string{}, result.InputSnapshotRefs...),
+		})
+	}
+	return items
 }
