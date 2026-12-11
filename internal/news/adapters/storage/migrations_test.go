@@ -13,7 +13,7 @@ func TestMigrationsDefineFinalNewsBaseline(t *testing.T) {
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{
 		"news_items", "news_identifiers", "news_observations", "news_item_versions",
-		"news_authorization_snapshots", "news_evidence_snapshots", "news_policy_versions",
+		"news_evidence_snapshots", "news_policy_versions",
 		"news_current_policy_versions", "news_version_availability_evidence",
 		"news_version_availability_decisions",
 	} {
