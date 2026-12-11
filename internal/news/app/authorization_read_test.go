@@ -28,8 +28,7 @@ func allowedCurrentPolicySet(observation domain.Observation, now time.Time) doma
 func TestEvaluateNewsEvidenceReadAuthorizationUsesTransactionBoundCurrentPolicies(t *testing.T) {
 	observation := authorizationObservation()
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
-	usecase, err := NewEvaluateNewsEvidenceReadAuthorization()
-	if err != nil { t.Fatal(err) }
+	usecase := NewEvaluateNewsEvidenceReadAuthorization()
 	usecase.now = func() time.Time { return now }
 	current := allowedCurrentPolicySet(observation, now)
 	if err := usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current); err != nil {
