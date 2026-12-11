@@ -101,7 +101,6 @@ type EvidenceDraft struct {
 	ConfidenceMethodVersion *string    `json:"confidence_method_version"`
 	QualityStatus           string     `json:"quality_status"`
 	ContentLevel            string     `json:"content_level"`
-	AuthorizationRef        string     `json:"authorization_ref"`
 	Limitations             []string   `json:"limitations"`
 }
 type EvidenceRecord struct {
@@ -406,8 +405,6 @@ func deterministicResearchID(prefix, key string) string {
 // Context 重试时 CreatedAt 会变化，其余不可变内容必须完全一致。
 // Evidence 重试允许授权快照引用更新，但其余证据语义必须完全一致。
 func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) bool {
-	existing.AuthorizationRef = ""
-	candidate.AuthorizationRef = ""
 	return reflect.DeepEqual(existing, candidate)
 }
 
@@ -589,7 +586,7 @@ func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 		SystemAsOf: v.SystemAsOf, Stance: researchevidence.Stance(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
 		QualityStatus: researchevidence.QualityStatus(v.QualityStatus), ContentLevel: researchevidence.ContentLevel(v.ContentLevel),
-		AuthorizationRef: v.AuthorizationRef, Limitations: cloneStrings(v.Limitations),
+		Limitations: cloneStrings(v.Limitations),
 	}
 }
 
@@ -603,7 +600,7 @@ func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 		SystemAsOf: v.SystemAsOf, Stance: string(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
 		QualityStatus: string(v.QualityStatus), ContentLevel: string(v.ContentLevel),
-		AuthorizationRef: v.AuthorizationRef, Limitations: cloneStrings(v.Limitations),
+		Limitations: cloneStrings(v.Limitations),
 	}, EvidenceID: v.EvidenceID, ContentFingerprint: v.ContentFingerprint}
 }
 
