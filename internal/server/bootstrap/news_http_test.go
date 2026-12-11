@@ -67,7 +67,6 @@ func newsEvidenceRecord() newscontract.ResearchEvidenceRecord {
 		AvailabilityStatus:    newscontract.AvailabilityVerified,
 		SystemObservedAt:      now,
 		ContentLevel:          newscontract.EvidenceContentSummary,
-		AuthorizationStatus:   "authorized",
 		SystemAsOf:            now,
 		RelationStatus:        newscontract.EvidenceRelationNotProvided,
 	}
