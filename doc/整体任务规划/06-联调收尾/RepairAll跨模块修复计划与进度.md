@@ -2,13 +2,16 @@
 
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
-- 更新日期：2026-12-10
-- 当前代码基线：`6356f082f65081fa1a22ce5b4b3a12abdc3456bd`。DATA-014 代码与来源追踪修复的 Required Checks `48496779456`、Go Test Suite `48496779699`、Integration CI `48496779508`、Live Provider Probe `48496779566` 均 completed/success；Market Data/根模块 gofmt、Test、Race、Vet，MariaDB/PIT、Researchflow/Quant 集成、WebUI 单测和 Docker 构建均通过。DATA-014 真实部署 Run 尚未复验。
+- 更新日期：2026-12-11
+- 当前代码基线：`1e6da9e4a738e8441d5b756fab5e9c1ab254ae66`。本 SHA 的 Required Checks `48691591294`、Go Test Suite `48691591213`、Integration CI `48691591200`、Quant Module Validation `48691592439` 均 completed/success；Root/Market Data/Researchflow/Quant Test、Race、Vet、MariaDB/Redis 集成、Quant Research L3、WebUI 测试和 Docker/Compose 检查通过。AR-01 第一阶段 Run 内快照复用已自动验证，但最大窗口预规划仍未完成；AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
-## 当前执行状态（2026-12-10）
+## 当前执行状态（2026-12-11）
+
+- **ARCH-008 AR-01 第一阶段（已实现，自动化验证通过，仍在实施）**：Quant Bootstrap 的 SMA20/Factor/Trend 共用 Run-scoped DailyBars Snapshot Creator；只在同一 Run、证券、SystemAsOf、Provider 集合一致且缓存快照的日期范围/Limit 覆盖新请求时复用。并发同 Run 请求串行创建，跨 Run 不共享授权引用；缓存 3 小时过期、最多 256 个 Run。Quant Module Validation、Required Checks、Go Test Suite、Integration CI 在 SHA `1e6da9e4` 全部通过。当前仍有顺序依赖：若窄请求先于宽请求创建，后续宽请求会安全地另建快照；尚未形成 Run 执行前汇总全部 Stage 参数并一次创建最大窗口的规划流程，因此 AR-01 不标记完成。
+
 
 - **DATA-014 Risk 交易状态事实质量与来源追踪（代码完成，自动化验收通过，待真实 Run）**：真实 Run `run_9428925b072513bee1fcd84044dc1276` 中 Factor/SMA20/Trend 成功，Risk Stage 在 Data Creator 拒绝整体 `quality_status=unknown` 处失败。Tushare `suspend_d` 返回 40203 权限不足；BaoStock `tradestatus=1` 只能证明当日发生过交易，不能排除盘中临停。修复允许整体 `unknown` 且至少一项事实明确 unavailable 的记录生成 `degraded` Payload，保留已核验的风险警示、上市日期和交易日；若非 valid 源记录的事实全部 available，仍拒绝，防止质量升级。Risk 仍不把 `tradestatus=1` 推断为无停牌。来源追踪同时补入 `SuspensionSource`/`SuspensionSourceVersion`；同一 Provider 的不同能力版本可分别记录，完全相同的来源/版本仍拒绝重复。普通 SMA20、Factor、Trend 只消费日线输入，不依赖停牌或退市事实；`quant.research` 中 Risk 是独立可选 Stage，异常只影响自身结果。Risk 当前是可交易性判断，不是综合投资风险：四项必需事实仍为风险警示、停牌、涨跌停和可成交量；停牌未知只影响可交易性结论，不影响其他分析 Stage；退市 unknown 不属于四项必需事实，只有明确退市风险/退市整理事实才进入阻断。`report.research` 仍要求有 Risk 结论，但接受 degraded Risk Stage 输出。代码 SHA `6356f082f65081fa1a22ce5b4b3a12abdc3456bd` 的四组工作流全部 success；真实 Run 尚待部署复验，后续还需确认盘口与涨跌停池事实是否可用。
 
@@ -99,7 +102,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 归属裁决完成；AR-02 实现、Schema/消费端同步及异常路径测试完成；Risk Registry 2.0.1 避免 Registry Set 版本冲突 | 真实部署 Run 验收；之后继续 AR-01/03/04，AR-05 待核实 | IN_PROGRESS（SHA e980bc43 的 Required Checks、Go Test Suite、Integration CI 通过；Quant Module Validation 在 043d920d 通过；真实 Run 未验收） |
+| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 完成；AR-02 实现与自动验证完成、真实 Run 待验收；AR-01 第一阶段 Run 内兼容快照复用已实现，最大窗口预规划仍待设计 | AR-01 完成 Run 级输入预规划与单快照验证；AR-02 真实 Run 验收；之后 AR-03/04，AR-05 待核实 | IN_PROGRESS（SHA 1e6da9e4 的 Required Checks、Go Test Suite、Integration CI、Quant Module Validation 全部通过；真实 Run 未验收） |
 | P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
