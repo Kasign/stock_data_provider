@@ -14,7 +14,7 @@ var ErrEvidenceAuthorizationUnavailable = evidence.ErrEvidenceAuthorizationUnava
 
 // EvidenceReadAuthorizer 根据 Observation 记录的策略版本复核当前 Source、Endpoint 和 Provider 策略。
 type EvidenceReadAuthorizer interface {
-	ExecuteWithCurrentPolicies(context.Context, domain.NewsAuthorizationBinding, domain.Observation, domain.NewsItemVersion, string, string, domain.AuthorizationContentLevel, domain.CurrentAuthorizationPolicySet) error
+	ExecuteWithCurrentPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel, domain.CurrentAuthorizationPolicySet) error
 }
 
 // EvidenceAtomicContentRepository 在当前策略指针行锁保护下完成授权回调和精确正文读取。
@@ -22,8 +22,9 @@ type EvidenceReadAuthorizer interface {
 type EvidenceAtomicContentRepository interface {
 	GetEvidenceContentWithCurrentAuthorization(
 		context.Context,
-		domain.NewsAuthorizationBinding,
 		domain.Observation,
+		string,
+		domain.AuthorizationContentLevel,
 		domain.NewsItemVersion,
 		time.Time,
 		func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
@@ -36,7 +37,6 @@ type EvidenceAtomicContentRepository interface {
 type GetEvidence struct {
 	repository    EvidencePITRepository
 	atomicContent EvidenceAtomicContentRepository
-	snapshots     AuthorizationSnapshotRepository
 	authorizer    EvidenceReadAuthorizer
 	now           func() time.Time
 }
@@ -44,22 +44,21 @@ type GetEvidence struct {
 // NewGetEvidence 创建单条 Evidence 查询 Facade。
 func NewGetEvidence(
 	repository EvidencePITRepository,
-	snapshots AuthorizationSnapshotRepository,
 	authorizer EvidenceReadAuthorizer,
 ) (*GetEvidence, error) {
-	if repository == nil || snapshots == nil || authorizer == nil {
+	if repository == nil || authorizer == nil {
 		return nil, ErrEvidenceAuthorizationUnavailable
 	}
 	atomicContent, ok := repository.(EvidenceAtomicContentRepository)
 	if !ok {
 		return nil, ErrEvidenceAuthorizationUnavailable
 	}
-	return &GetEvidence{repository: repository, atomicContent: atomicContent, snapshots: snapshots, authorizer: authorizer, now: time.Now}, nil
+	return &GetEvidence{repository: repository, atomicContent: atomicContent, authorizer: authorizer, now: time.Now}, nil
 }
 
 // Execute 只返回 PIT 可见且当前授权仍有效的证据；授权失败时返回空 DTO。
 func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (ResearchEvidenceRecord, error) {
-	if u == nil || u.repository == nil || u.atomicContent == nil || u.snapshots == nil || u.authorizer == nil || u.now == nil || ctx == nil {
+	if u == nil || u.repository == nil || u.atomicContent == nil || u.authorizer == nil || u.now == nil || ctx == nil {
 		return ResearchEvidenceRecord{}, ErrInvalidEvidenceQuery
 	}
 	if err := ctx.Err(); err != nil {
@@ -79,17 +78,7 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 	if !validEvidencePITRecord(pit, request) {
 		return ResearchEvidenceRecord{}, ErrInvalidEvidenceQuery
 	}
-	resourceRef, err := domain.NewsEvidenceResourceRef(pit.Version.NewsID, pit.Version.VersionNo)
-	if err != nil {
-		return ResearchEvidenceRecord{}, ErrInvalidAuthorizationSnapshot
-	}
 	contentLevel := domain.AuthorizationContentLevel(request.RequestedContentLevel)
-	binding, err := u.snapshots.GetLatestAuthorizationSnapshotForEvidence(
-		ctx, request.CallerRef, resourceRef, string(request.PurposeCode), contentLevel,
-	)
-	if err != nil {
-		return ResearchEvidenceRecord{}, err
-	}
 	if err := ctx.Err(); err != nil {
 		return ResearchEvidenceRecord{}, err
 	}
@@ -106,12 +95,9 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 	}
 	// 当前策略锁定、授权复核和正文读取必须共享一个 MariaDB 事务。
 	content, currentObservation, err := u.atomicContent.GetEvidenceContentWithCurrentAuthorization(
-		ctx, binding, pit.Observation, pit.Version, request.SystemAsOf,
+		ctx, pit.Observation, string(request.PurposeCode), contentLevel, pit.Version, request.SystemAsOf,
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
-			return u.authorizer.ExecuteWithCurrentPolicies(
-				readCtx, binding, observation, pit.Version, request.CallerRef,
-				string(request.PurposeCode), contentLevel, current,
-			)
+			return u.authorizer.ExecuteWithCurrentPolicies(readCtx, observation, string(request.PurposeCode), contentLevel, current)
 		},
 		pit.AvailableAt,
 	)
@@ -129,7 +115,7 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 		pit.Observation.Candidate = domain.Candidate{}
 	}
 	pit.Version.Content = content
-	return researchEvidenceRecordFromPIT(pit, binding, request), nil
+	return researchEvidenceRecordFromPIT(pit, request), nil
 }
 
 func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) bool {
@@ -173,7 +159,6 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 
 func researchEvidenceRecordFromPIT(
 	pit EvidencePITRecord,
-	binding domain.NewsAuthorizationBinding,
 	request GetEvidenceRequest,
 ) ResearchEvidenceRecord {
 	kind := evidenceContentKind(request.RequestedContentLevel)
@@ -193,8 +178,6 @@ func researchEvidenceRecordFromPIT(
 		AvailabilityStatus:    availabilityStatus(pit.AvailableAt),
 		SystemObservedAt:      pit.Version.ObservedAt.UTC(),
 		ContentLevel:          actualEvidenceContentLevel(layers),
-		AuthorizationRef:      binding.AuthorizationRef.AuthorizationRef,
-		AuthorizationStatus:   string(binding.AuthorizationRef.Decision),
 		SystemAsOf:            request.SystemAsOf.UTC(),
 		RelationStatus:        EvidenceRelationNotProvided,
 		RelationRefs:          []string{},
