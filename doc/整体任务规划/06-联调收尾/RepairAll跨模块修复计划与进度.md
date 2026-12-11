@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`f5b48ff67f5ecfb75f57d12108861589e5e62e0a`。该 SHA 的 Required Checks `48701696040`、Go Test Suite `48701696030`、Integration CI `48701696053`、Quant Module Validation `48701696155` 正在执行；前一 SHA `60d59a8` 的 Live Provider Probe `48700685124` 已通过。gofmt 问题已在 `f37d71a` 修正。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 已核实保持现有简单规则。AR-02 真实部署 Run 尚未复验。
+- 当前代码基线：`c184d1b5685d7231d3723c46f0d02543e72122e9`。该 SHA 的 Required Checks `48704759057`、Go Test Suite `48704759066`、Integration CI `48704759069` 正在执行；WebUI checks `48704348010` 已通过。ARCH-008 AR-01 安全复用完成；AR-03/04 代码完成；AR-05 已核实保持现有简单规则。AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
@@ -14,6 +14,7 @@
 - 根因：Quant 提交 `043d920d` 将 Risk Output Registry 从 `2.0.0` 升至 `2.0.1`，Researchflow 模板仍声明 `quant.risk@2.0.0`。模板内容绑定 Output Registry 版本，导致同版本指纹变化。
 - 修复：`0770e44c` 将 `quant.risk` Workflow Template 与 RetryPolicy 引用升至 `2.0.1`。Risk RetryPolicy 同时嵌入 `quant.research`、`report.research`，两者的 Fingerprint 随之变化，因此组合模板同步升至 `1.0.1`；冻结指纹为 `c1108c73...`、`90383aa2...`。Go/Server/WebUI 请求版本与 SRV-CTR-001 已同步。保留不可变版本规则，不覆盖旧记录。
 - 首轮 CI 暴露两项冻结指纹未同步与一处 WebUI 旧版本断言，已按 CI 实际输出修正。当前最新 SHA 与 CI 状态以 GitHub Actions 实时查询为准；服务重启及真实 Run 尚未复验。
+- 当前 `repair_all` HEAD：`c184d1b5685d7231d3723c46f0d02543e72122e9`；该 SHA 的 Required Checks / Go Test Suite / Integration CI 均在运行中，尚无最终通过结论。
 
 ## 当前执行状态（2026-12-11）
 
