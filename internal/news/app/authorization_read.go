@@ -16,7 +16,7 @@ var (
 // CurrentNewsAuthorizationPolicyResolver 从 News 策略表读取当前策略，
 // 并针对本次请求的用途和内容级别计算每项 Allows。
 type CurrentNewsAuthorizationPolicyResolver interface {
-	ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.NewsAuthorizationBinding) (domain.CurrentAuthorizationPolicySet, error)
+	ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel) (domain.CurrentAuthorizationPolicySet, error)
 }
 
 // EvaluateNewsEvidenceReadAuthorization 在披露内容前复核当前策略。
@@ -91,7 +91,7 @@ func (u *EvaluateNewsEvidenceReadAuthorization) Execute(
 	if !domain.EvaluateNewsAuthorizationUse(binding, u.now().UTC()).Allowed {
 		return ErrNewsCurrentPolicyDenied
 	}
-	current, err := u.policies.ResolveCurrentNewsAuthorizationPolicies(ctx, binding)
+	current, err := u.policies.ResolveCurrentNewsAuthorizationPolicies(ctx, observation, purposeCode, contentLevel)
 	if err != nil {
 		return ErrNewsCurrentPolicyUnavailable
 	}
