@@ -181,7 +181,11 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 }
 
 func TestCreateFactorServiceReturnsInsufficientDataAsNullMetric(t *testing.T) {
-	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(95, 5))}
+	snapshot := validCreateFactorSnapshot(sequenceCloses(95, 5))
+	snapshot.Coverage.ExpectedTradingDays = 6
+	snapshot.Coverage.RequestedLimit = 6
+	snapshot.Coverage.MinimumRequiredBars = 4
+	reader := &createFactorSnapshotReader{snapshot: snapshot}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
 	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
 	if err != nil {

@@ -104,7 +104,7 @@ func TestCreateSMAServiceCoverageUsesRequestedLimitAsDenominator(t *testing.T) {
 	}
 }
 
-func TestCreateSMAServiceRejectsMissingBarsWithinRequestedLimit(t *testing.T) {
+func TestCreateSMAServicePersistsInsufficientDataForMissingBarsWithinRequestedLimit(t *testing.T) {
 	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	snapshot := validCreateSMASnapshot()
 	snapshot.Bars = snapshot.Bars[:19]
@@ -112,12 +112,18 @@ func TestCreateSMAServiceRejectsMissingBarsWithinRequestedLimit(t *testing.T) {
 	snapshot.Coverage.RequestedLimit = 20
 	snapshot.Coverage.MinimumRequiredBars = 13
 	reader := &createSMASnapshotReader{snapshot: snapshot}
-	service := newTestCreateSMAService(t, reader, result.NewMemoryRepository(), now)
-	_, err := service.Execute(context.Background(), validCreateSMARequest())
-	if !errors.Is(err, ErrSMASnapshotQuality) {
-		t.Fatalf("19 of 20 requested bars error = %v, want coverage policy rejection", err)
+	repository := &createSMARecordingRepository{inner: result.NewMemoryRepository()}
+	service := newTestCreateSMAService(t, reader, repository, now)
+	execution, err := service.Execute(context.Background(), validCreateSMARequest())
+	if err != nil {
+		t.Fatalf("19 of 20 requested bars should produce an insufficient_data result, not block the Stage: %v", err)
 	}
-	assertOptionalReasonCode(t, err, ReasonInputCoverageBelowPolicy)
+	if execution.Metric.MetricStatus != metric.StatusInsufficientData ||
+		execution.Manifest.ResultStatus != "insufficient_data" ||
+		execution.ObservedBars != 19 || len(repository.records) != 1 {
+		t.Fatalf("partial coverage result = %+v persisted=%d, want insufficient_data with 19 bars and one persisted result",
+			execution, len(repository.records))
+	}
 }
 
 func TestCreateSMAServiceUsesLastObservedTradingDateWhenQueryEndsOnNonTradingDay(t *testing.T) {
