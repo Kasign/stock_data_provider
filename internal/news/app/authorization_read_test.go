@@ -267,6 +267,14 @@ func TestEvaluateNewsEvidenceReadAuthorizationUsesObservationPolicyVersions(t *t
 	observation, version := appAuthorizationEvidence()
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	current := currentAuthorizationPolicySet(binding, now)
+	// The Observation and its captured policy tuple agree, but the current
+	// transaction-bound policy set still points at the previous version.
+	for i := range binding.PolicySnapshot.Policies {
+		if binding.PolicySnapshot.Policies[i].PolicyType == domain.NewsPolicyTypeEndpoint {
+			binding.PolicySnapshot.Policies[i].PolicyVersion = "endpoint-policy-v2"
+		}
+	}
+	observation.EndpointPolicyVersionID = "endpoint-policy-v2"
 	verifier := &authorizationFingerprintVerifierStub{}
 	resolver := &currentAuthorizationPolicyResolverStub{}
 	usecase, err := NewEvaluateNewsEvidenceReadAuthorization(verifier, resolver)
@@ -275,11 +283,10 @@ func TestEvaluateNewsEvidenceReadAuthorizationUsesObservationPolicyVersions(t *t
 	}
 	usecase.now = func() time.Time { return now }
 
-	observation.EndpointPolicyVersionID = "endpoint-policy-changed"
 	err = usecase.ExecuteWithCurrentPolicies(context.Background(), binding, observation, version,
 		binding.CallerRef, binding.PurposeCode, binding.RequestedContentLevel, current)
 	if !errors.Is(err, ErrNewsCurrentPolicyDenied) {
-		t.Fatalf("changed Observation policy version was accepted: %v", err)
+		t.Fatalf("current policy version mismatch was accepted: %v", err)
 	}
 	if verifier.calls != 1 || resolver.calls != 0 {
 		t.Fatalf("unexpected external checks: verifier=%d resolver=%d", verifier.calls, resolver.calls)
