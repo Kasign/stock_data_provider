@@ -131,9 +131,12 @@ export function projectReportView(response) {
   const risk = projectRisk(report.risk_decision);
   const sources = projectSources(report.sources);
   const limitations = stringList(report.limitations, "report.limitations");
-  const newsItems = Array.isArray(report.news_items) ? report.news_items : [];
-  const newsClaims = Array.isArray(report.news_claims) ? report.news_claims : [];
-  const quantDetails = Array.isArray(report.quant_details) ? report.quant_details : [];
+  const newsItems = report.news_items;
+  const newsClaims = report.news_claims;
+  const quantDetails = report.quant_details;
+  if (!Array.isArray(newsItems) || !Array.isArray(newsClaims) || !Array.isArray(quantDetails)) {
+    throw fail("报告新闻、结论和量化详情必须是数组");
+  }
   return {
     isFullReport: true,
     // rawReport 保留已校验的原始载荷，供复制/下载使用；页面渲染只读视图字段。
