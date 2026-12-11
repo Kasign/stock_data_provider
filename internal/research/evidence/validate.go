@@ -102,9 +102,6 @@ func (e Evidence) Validate() error {
 	if err := validateContentLevel(e.ContentLevel); err != nil {
 		return err
 	}
-	if e.AuthorizationRef == "" || e.AuthorizationRef != strings.TrimSpace(e.AuthorizationRef) {
-		return fmt.Errorf("authorization_ref is required without surrounding whitespace")
-	}
 	if len(e.ContentFingerprint) != 64 {
 		return fmt.Errorf("content_fingerprint must be a 64-character lowercase SHA-256 hex string")
 	}
@@ -160,8 +157,7 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool
 }
 
 // ComputeContentFingerprint applies the RSC-CTR-001 fingerprint input rules:
-// JCS over all semantic fields except evidence_id, authorization_ref and
-// content_fingerprint, followed by SHA-256.
+// JCS over all semantic fields except evidence_id and content_fingerprint, followed by SHA-256.
 func (e Evidence) ComputeContentFingerprint() (string, error) {
 	fields := map[string]any{
 		"available_at":              nullableTime(e.AvailableAt),
