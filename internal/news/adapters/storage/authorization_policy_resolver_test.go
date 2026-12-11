@@ -40,7 +40,7 @@ func TestRiskReviewRequiresExplicitPurposeCodeAndBusinessPolicy(t *testing.T) {
 	researchPolicy := []domain.Purpose{domain.PurposeInternalPersonalResearch}
 	contentKinds := []domain.ContentKind{domain.ContentMetadata}
 
-	if !policyAllowsPurposeAndContent(businessPolicy, contentKinds, binding) {
+	if !policyAllowsPurposeAndContent(businessPolicy, contentKinds, binding.PurposeCode, binding.RequestedContentLevel) {
 		t.Fatal("explicit risk_review must be evaluated against internal_business policy")
 	}
 
@@ -50,7 +50,7 @@ func TestRiskReviewRequiresExplicitPurposeCodeAndBusinessPolicy(t *testing.T) {
 	}
 
 	binding.PurposeCode = "risk_review"
-	if policyAllowsPurposeAndContent(researchPolicy, contentKinds, binding) {
+	if policyAllowsPurposeAndContent(researchPolicy, contentKinds, binding.PurposeCode, binding.RequestedContentLevel) {
 		t.Fatal("risk_review must not be inferred from an internal_personal_research-only policy")
 	}
 }
@@ -64,7 +64,7 @@ func TestEndpointRiskReviewUsesExplicitPurposeMapping(t *testing.T) {
 		AllowedPurposes:     []domain.Purpose{domain.PurposeInternalBusiness},
 		AllowedContentKinds: []domain.ContentKind{domain.ContentMetadata},
 	}
-	if !endpointAllowsPurposeAndContent(policy, binding) {
+	if !endpointAllowsPurposeAndContent(policy, binding.PurposeCode, binding.RequestedContentLevel) {
 		t.Fatal("endpoint internal_business policy must allow an explicitly requested risk_review")
 	}
 
