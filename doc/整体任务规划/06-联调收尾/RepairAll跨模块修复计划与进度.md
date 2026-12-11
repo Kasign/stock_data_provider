@@ -8,6 +8,13 @@
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
+## 2026-12-11 启动阻塞修复：quant.risk 模板版本未同步
+
+- 真实部署启动日志显示：所有模块迁移成功，启动退出发生在发布 `quant.risk@2.0.0` 时，数据库返回同 Ref+Version 模板不可变冲突；Tushare `quotes` 警告与退出无关。
+- 根因：Quant 提交 `043d920d` 将 Risk Output Registry 从 `2.0.0` 升至 `2.0.1`，Researchflow 模板仍声明 `quant.risk@2.0.0`。模板内容绑定 Output Registry 版本，导致同版本指纹变化。
+- 修复：`0770e44c` 将 Risk Workflow Template 与 RetryPolicy 引用升至 `2.0.1`；`cf53f7da` 同步 SRV-CTR-001 模板清单。保留不可变版本规则，不覆盖、不删除数据库中的旧 `2.0.0` 记录。
+- 当前分支 HEAD：`cf53f7da06132325719fdf76acf43b4f8b085090`。`0770e44c` 的 Go Test Suite / Integration CI 与 `cf53f7da` 的 Required Checks 正在执行；自动化验收待定。服务重启及真实 Run 尚未复验。
+
 ## 当前执行状态（2026-12-11）
 
 - **ARCH-008 AR-01 快照复用安全修正（代码完成，自动化验证基本通过）**：源码核验发现 SMA20/Factor/Trend Quant Application 都直接消费 Data Snapshot 的全部 Bars，且 CoverageEvidence 属于创建该 Snapshot 时的查询窗口；宽窗口快照即使覆盖窄请求，也会改变算法样本、TradeDate 和覆盖率。因此 Creator 仅允许同一 Run 内完全相同的证券、StartDate、EndDate、Limit、SystemAsOf、Provider 集合复用；不同窗口保留独立 PIT Snapshot。宽窗口预规划不再作为当前阻塞项，只有真实诊断证明存在重复 Provider 请求且先实现窗口过滤/覆盖重算等价测试，才重新评估。
