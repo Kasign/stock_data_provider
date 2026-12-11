@@ -56,9 +56,7 @@ func (t *mysqlNewsTransaction) LockCurrentIngestPolicies(
 		return expected[i].PolicyRef < expected[j].PolicyRef
 	})
 
-	loaded, err := loadCurrentNewsPolicyVersions(ctx, t.tx, domain.NewsAuthorizationBinding{
-		PolicySnapshot: domain.AuthorizationPolicySnapshot{Policies: expected},
-	}, true)
+	loaded, err := loadNewsPolicyVersions(ctx, t.tx, expected, true)
 	if err != nil {
 		return domain.SourcePolicy{}, nil, nil, err
 	}
