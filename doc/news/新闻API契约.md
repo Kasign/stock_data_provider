@@ -78,7 +78,6 @@
 - 新闻元数据：可选 title、publisher_name、publisher_domain、published_at、published_at_raw；
 - 时间：available_at、system_observed_at、可选 fetched_at/normalized_at；
 - 内容：content_level、可选 content_ref/content_excerpt；
-- 授权：authorization_ref、authorization_status；
 - PIT：system_as_of；
 - 关系占位：relation_status 固定为 not_provided，relation_refs 固定为空数组。
 
@@ -101,27 +100,27 @@ system_observed_at DESC, news_id ASC, version_id ASC。
 
 首屏按 system_as_of 创建不可变结果集 Snapshot；后续页必须沿用同一 Snapshot，不重跑 PIT 查询、不使用 OFFSET、不在 Snapshot 丢失时重建。
 
-## 5. AuthorizationRef 与读取一致性
+## 5. 当前策略与读取一致性
 
-AuthorizationRef 是不可变授权审计快照，不是访问令牌。其绑定至少包含：
+News 不向 Evidence DTO 返回授权快照引用或授权状态。Research 不保存 News 授权凭据；每次读取 News Evidence 都重新调用 News 查询入口。
 
-- authorization_ref；
-- policy_owner（News 内容为 news）；
-- policy_version（本次完整不可变策略快照引用）；
-- decision（allowed/denied/conditional/unknown）；
-- purpose_code、content_level、subject_ref、resource_ref；
-- decided_at、expires_at、conditions、decision_fingerprint。
+授权依据是 Observation 记录的策略版本：
 
-读取时必须同时满足：
+- Source：`source_id + source_policy_version_id`；
+- Endpoint：`endpoint_id + endpoint_policy_version_id`，仅在 Observation 记录时参与；
+- Provider Output：`provider_output_policy_ref + provider_output_policy_version_id`，仅在 Observation 记录时参与。
 
-1. subject_ref 与可信 caller_ref 一致；
-2. resource_ref 精确绑定 news_id + version_no；
-3. AuthorizationRef 指纹通过 GOV-CTR-006 公共验证；
-4. 授权快照未过期、未撤销，purpose/content level 与请求一致；
-5. 当前 Source/Endpoint/Provider 策略仍允许；
-6. 当前策略锁、授权复核和正文读取位于同一 MariaDB 事务一致性边界内。
+读取时在同一 MariaDB 事务内完成：
 
-历史 allowed 快照不等于当前仍可访问。授权失败、当前策略不可用或事务无法维持一致性时 fail-closed，不返回部分正文。
+1. 按稳定顺序锁定 Observation 对应的当前策略指针；
+2. 重新读取 Observation 和 News Item Version，确认身份、版本、观察时间及可用时间未变化；
+3. 比较 Observation 记录的策略版本与当前策略版本；
+4. 根据本次 purpose/content level 计算当前策略是否允许；
+5. 授权通过后读取正文、裁剪内容级别并提交事务。
+
+策略版本变化、策略撤销、未生效、过期、当前用途或内容级别不允许时拒绝读取。当前策略数据不可用时返回授权不可用错误。任何授权失败都不得返回部分正文。
+
+News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅用于分页结果固定，不承载授权信息。
 
 ## 6. Cursor 与 Snapshot
 
@@ -146,9 +145,8 @@ AuthorizationRef 是不可变授权审计快照，不是访问令牌。其绑定
 | news.evidence.snapshot_conflict | 同一 Snapshot 引用被不同内容重复绑定 |
 | news.evidence.snapshot_unavailable | 固定 Snapshot 不可用 |
 | news.evidence.snapshot_page_unavailable | 分页位置、引用顺序或页内记录与固定 Snapshot 不一致 |
-| news.authorization.fingerprint_invalid | AuthorizationRef 指纹校验失败 |
-| news.authorization.current_policy_unavailable | 当前策略读取/验证依赖不可用 |
-| news.authorization.current_policy_denied | 当前策略拒绝本次读取 |
+| news.evidence.authorization_unavailable | 当前策略读取依赖不可用 |
+| news.evidence.authorization_denied | 当前策略拒绝本次读取 |
 
 底层 MariaDB/Redis/Platform 故障必须保留依赖错误语义，不映射为空 items 或业务质量 degraded。
 
@@ -168,7 +166,7 @@ NEWS-CTR-001 当前已发布：
 - 固定 Snapshot Store 和稳定排序分页；
 - PIT 版本/Observation 可见性检查；
 - available_at 严格过滤；
-- AuthorizationRef 快照绑定、当前策略复核和正文读取原子边界；
+- Observation 策略版本复核和正文读取原子边界；
 - NewsEvidenceQuery 同进程 Facade。
 
 尚未完成：
