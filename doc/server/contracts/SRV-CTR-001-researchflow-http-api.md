@@ -140,7 +140,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 - 当前 Server Composition 可装配以下模板；实际可用集合取决于 Data Provider、News Feed 来源配置和相应 Stage 前置条件：
   - `news.search_candidates@1.0.0`；当 News Search 与 Feed 共用组合 Output Registry 时使用 `news.search_candidates@1.2.0`。
   - `news.feed_collection@1.0.0`：仅在 Feed 来源配置有效时装配。
-  - `quant.sma20@1.0.0`、`quant.factor@1.0.0`、`quant.trend@1.0.0`、`quant.risk@1.0.0`：分别按对应 Quant Stage 的 Data 前置条件装配。
+  - `quant.sma20@2.0.0`、`quant.factor@2.0.0`、`quant.trend@2.0.0`、`quant.risk@2.0.1`：分别按对应 Quant Stage 的 Data 前置条件装配；Risk 模板版本随其绑定的 Output Registry 版本变化，当前绑定 `2.0.1`。
   - `quant.research@1.0.0`：仅在四个 Quant Stage 均已装配时，额外注册四 Stage 组合模板。四个 Stage 独立执行；单项输入不可用只阻断该 Stage，Run 可终态 `partial`。当前 1.0.0 是包含该规则的正式初始基线。
 - 模板发布由 Server Composition 在启动装配阶段完成；部署环境不能假设上述模板全部可用。缺少前置条件时不注册相应模板，不伪造空 Stage 或默认 Provider。
 - Run API 负责 Run 创建、查询、取消及条件注册的受限结果读取；模板可用不代表完整 A 股研究分析、Research Context/Evidence、LLM 生成、Run 级硬风险门禁或完整研究报告已经完成。
