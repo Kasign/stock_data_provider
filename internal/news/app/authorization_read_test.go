@@ -14,10 +14,16 @@ type currentAuthorizationPolicyResolverStub struct {
 	err          error
 	calls        int
 	afterResolve func()
+	observation  domain.Observation
+	purposeCode  string
+	contentLevel domain.AuthorizationContentLevel
 }
 
-func (s *currentAuthorizationPolicyResolverStub) ResolveCurrentNewsAuthorizationPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel) (domain.CurrentAuthorizationPolicySet, error) {
+func (s *currentAuthorizationPolicyResolverStub) ResolveCurrentNewsAuthorizationPolicies(_ context.Context, observation domain.Observation, purposeCode string, contentLevel domain.AuthorizationContentLevel) (domain.CurrentAuthorizationPolicySet, error) {
 	s.calls++
+	s.observation = observation
+	s.purposeCode = purposeCode
+	s.contentLevel = contentLevel
 	if s.afterResolve != nil {
 		s.afterResolve()
 	}
@@ -120,6 +126,11 @@ func TestEvaluateNewsEvidenceReadAuthorizationResolvesCurrentPoliciesForPrefligh
 	}
 	if resolver.calls != 1 {
 		t.Fatalf("current policy resolver calls=%d, want 1", resolver.calls)
+	}
+	if resolver.observation.ID != observation.ID || resolver.purposeCode != binding.PurposeCode ||
+		resolver.contentLevel != binding.RequestedContentLevel {
+		t.Fatalf("resolver inputs were not derived from the Evidence request: observation=%+v purpose=%q level=%q",
+			resolver.observation, resolver.purposeCode, resolver.contentLevel)
 	}
 }
 
