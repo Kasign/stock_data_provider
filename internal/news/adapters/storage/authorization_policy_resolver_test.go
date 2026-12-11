@@ -98,7 +98,7 @@ func TestObservationPolicyVersionsRejectsPartialOptionalPolicyReference(t *testi
 		EndpointID: "endpoint-a",
 	}
 	got := observationPolicyVersions(observation)
-	if len(got) != 2 || got[1].PolicyRef != "endpoint-a" || got[1].PolicyVersion != "" {
+	if len(got) != 2 || got[0].PolicyRef != "endpoint-a" || got[0].PolicyVersion != "" {
 		t.Fatalf("partial endpoint policy reference was silently omitted: %+v", got)
 	}
 }
