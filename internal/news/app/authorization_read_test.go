@@ -261,3 +261,27 @@ func TestEvaluateNewsEvidenceReadAuthorizationStopsAfterContextCancellation(t *t
 		})
 	}
 }
+
+func TestEvaluateNewsEvidenceReadAuthorizationUsesObservationPolicyVersions(t *testing.T) {
+	binding := allowedAuthorizationBinding(t)
+	observation, version := appAuthorizationEvidence()
+	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
+	current := currentAuthorizationPolicySet(binding, now)
+	verifier := &authorizationFingerprintVerifierStub{}
+	resolver := &currentAuthorizationPolicyResolverStub{}
+	usecase, err := NewEvaluateNewsEvidenceReadAuthorization(verifier, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+
+	observation.EndpointPolicyVersionID = "endpoint-policy-changed"
+	err = usecase.ExecuteWithCurrentPolicies(context.Background(), binding, observation, version,
+		binding.CallerRef, binding.PurposeCode, binding.RequestedContentLevel, current)
+	if !errors.Is(err, ErrNewsCurrentPolicyDenied) {
+		t.Fatalf("changed Observation policy version was accepted: %v", err)
+	}
+	if verifier.calls != 1 || resolver.calls != 0 {
+		t.Fatalf("unexpected external checks: verifier=%d resolver=%d", verifier.calls, resolver.calls)
+	}
+}
