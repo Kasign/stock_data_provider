@@ -50,9 +50,9 @@ type FeedSourceOutcome struct {
 	IngestedCount  int      `json:"ingested_count"`
 	NewsIDs        []string `json:"news_ids"`
 	ErrorCode      string   `json:"error_code"`
-	Retryable      bool   `json:"retryable"`
-	WarningCode    string `json:"warning_code,omitempty"`
-	WarningDetail  string `json:"warning_detail,omitempty"`
+	Retryable      bool     `json:"retryable"`
+	WarningCode    string   `json:"warning_code,omitempty"`
+	WarningDetail  string   `json:"warning_detail,omitempty"`
 }
 
 type FeedCollectionQualitySummary struct {
