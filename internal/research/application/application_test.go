@@ -115,8 +115,7 @@ func evidenceFixture(t *testing.T, id string, systemAsOf time.Time) researchevid
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
 		AvailableAt: &availableAt, SystemObservedAt: systemAsOf.Add(-30 * time.Minute),
 		SystemAsOf: systemAsOf, Stance: researchevidence.StanceNeutral,
-		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata,
-		AuthorizationRef: "auth:" + id, Limitations: []string{},
+		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, + id, Limitations: []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
@@ -356,7 +355,7 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 		EvidenceType: researchevidence.TypeFact, SourceOwner: researchevidence.SourceData, SourceRef: "data:fact:1",
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"}, SystemObservedAt: now, SystemAsOf: now,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
-		ContentLevel: researchevidence.ContentMetadata, AuthorizationRef: "auth:1", Limitations: []string{},
+		ContentLevel: researchevidence.ContentMetadata, Limitations: []string{},
 	}
 	command := AddEvidenceCommand{
 		CallerRef: "researchflow:worker-1", IdempotencyKey: "researchflow:run-evidence:run-1:news-1",
@@ -365,7 +364,7 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 			DerivedFromRefs: draft.DerivedFromRefs, SubjectRefs: draft.SubjectRefs,
 			SystemObservedAt: draft.SystemObservedAt, SystemAsOf: draft.SystemAsOf,
 			Stance: string(draft.Stance), QualityStatus: string(draft.QualityStatus),
-			ContentLevel: string(draft.ContentLevel), AuthorizationRef: draft.AuthorizationRef, Limitations: draft.Limitations,
+			ContentLevel: string(draft.ContentLevel), Limitations: draft.Limitations,
 		},
 	}
 	got, err := service.AddEvidence(context.Background(), command)
@@ -382,13 +381,6 @@ func TestAddEvidenceGeneratesIdentityFingerprintAndRequiresCurrentAuthorization(
 	}
 	if replayed.EvidenceID != got.EvidenceID || repo.storedRecords != 1 || repo.appendCalls != 2 || auth.calls != 2 {
 		t.Fatalf("Evidence replay created a duplicate or skipped authorization: first=%+v replay=%+v repo=%+v auth_calls=%d", got, replayed, repo, auth.calls)
-	}
-	refreshedAuthorization := command
-	refreshedAuthorization.Draft.AuthorizationRef = "auth:2"
-	replayedAfterAuthorizationRefresh, err := service.AddEvidence(context.Background(), refreshedAuthorization)
-	if err != nil || replayedAfterAuthorizationRefresh.EvidenceID != got.EvidenceID ||
-		replayedAfterAuthorizationRefresh.AuthorizationRef != "auth:1" || repo.storedRecords != 1 {
-		t.Fatalf("authorization snapshot refresh duplicated Evidence or replaced original provenance: record=%+v err=%v stored=%d", replayedAfterAuthorizationRefresh, err, repo.storedRecords)
 	}
 	conflicting := command
 	conflicting.Draft.SourceRef = "data:fact:changed"
@@ -428,13 +420,11 @@ func TestAddEvidenceReconcilesConcurrentIdempotentAppend(t *testing.T) {
 			SourceRef: "news:source:1", SourceVersion: stringPointer("version-1"), SourceLocator: stringPointer("news-1"),
 			DerivedFromRefs: []string{}, SubjectRefs: []string{}, SystemObservedAt: now.Add(-time.Minute),
 			SystemAsOf: now, Stance: string(researchevidence.StanceNeutral),
-			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary),
-			AuthorizationRef: "authorization:1", Limitations: []string{"news_available_at_unverified"},
+			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary), Limitations: []string{"news_available_at_unverified"},
 		},
 	}
 	existing := toDomainEvidence(command.Draft)
 	existing.EvidenceID = deterministicResearchID(EvidenceIDPrefix, command.IdempotencyKey)
-	existing.AuthorizationRef = "authorization:previous"
 	fingerprint, err := existing.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatal(err)
@@ -1012,8 +1002,7 @@ func TestEvidenceApplicationDeepCopiesDTOAndAdapterBoundaries(t *testing.T) {
 		SystemObservedAt: now, ValidTimeStart: &validStart, ValidTimeEnd: &validEnd, SystemAsOf: now,
 		Stance: string(researchevidence.StanceNeutral), Confidence: &confidence,
 		ConfidenceMethod: &method, ConfidenceMethodVersion: &methodVersion,
-		QualityStatus: string(researchevidence.QualityValid), ContentLevel: string(researchevidence.ContentMetadata),
-		AuthorizationRef: "auth:deep-copy", Limitations: []string{"limited"},
+		QualityStatus: string(researchevidence.QualityValid), ContentLevel: string(researchevidence.ContentMetadata), Limitations: []string{"limited"},
 	}
 	repo := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
 		"ev_parent": evidenceFixture(t, "ev_parent", now),
@@ -1067,8 +1056,7 @@ func TestGetEvidenceRejectsRepositoryIdentityMismatch(t *testing.T) {
 		SourceOwner: researchevidence.SourceData, SourceRef: "data:fact:1",
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
 		SystemObservedAt: now, SystemAsOf: now, Stance: researchevidence.StanceNeutral,
-		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata,
-		AuthorizationRef: "auth:1", Limitations: []string{},
+		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, Limitations: []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
