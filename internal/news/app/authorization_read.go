@@ -18,8 +18,8 @@ var (
 // 最终正文读取必须在同一事务内再次执行当前策略检查。
 type EvaluateNewsEvidenceReadAuthorization struct { now func() time.Time }
 
-func NewEvaluateNewsEvidenceReadAuthorization() (*EvaluateNewsEvidenceReadAuthorization, error) {
-	return &EvaluateNewsEvidenceReadAuthorization{now: time.Now}, nil
+func NewEvaluateNewsEvidenceReadAuthorization() *EvaluateNewsEvidenceReadAuthorization {
+	return &EvaluateNewsEvidenceReadAuthorization{now: time.Now}
 }
 
 // ExecuteWithCurrentPolicies 使用原子读取事务锁定的当前策略集合判定。
