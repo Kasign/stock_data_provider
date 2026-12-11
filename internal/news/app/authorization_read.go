@@ -83,7 +83,9 @@ func (u *EvaluateNewsEvidenceReadAuthorization) ExecuteWithCurrentPolicies(
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(binding, current, now)
+	// Observation 保存的是采集时实际使用的策略版本；最终读取必须直接核对
+	// 这些版本与事务内锁定的当前策略，而不是再次依赖授权快照中的策略列表。
+	decision := domain.EvaluateNewsObservationCurrentPolicies(observation, current, now)
 	if !decision.Allowed {
 		return errors.Join(ErrNewsCurrentPolicyDenied, errors.New(decision.ReasonCode))
 	}
