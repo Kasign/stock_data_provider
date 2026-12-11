@@ -403,7 +403,7 @@ func deterministicResearchID(prefix, key string) string {
 }
 
 // Context 重试时 CreatedAt 会变化，其余不可变内容必须完全一致。
-// Evidence 重试允许授权快照引用更新，但其余证据语义必须完全一致。
+// Evidence 重试要求证据语义完全一致。
 func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) bool {
 	return reflect.DeepEqual(existing, candidate)
 }
