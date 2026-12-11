@@ -10,6 +10,8 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -75,15 +77,23 @@ func newResearchflowOwnerComposition(
 func newResearchflowOwnerCompositionFromExecution(
 	execution *researchflowComposition,
 	runDeadline time.Duration,
+	quantPrincipal *platformsecurity.Principal,
 ) (*researchflowOwnerComposition, error) {
 	if execution == nil || runDeadline <= 0 {
 		return nil, errors.New("Researchflow Owner composition requires execution dependencies and a positive Run Deadline")
 	}
 	identity := ownerSessionResearchflowIdentity{}
+	var runSnapshotPreparer researchflowbootstrap.RunSnapshotPreparer
+	if execution.quantCapabilities != nil && quantPrincipal != nil {
+		runSnapshotPreparer = quantRunSnapshotPreparer{
+			capabilities: execution.quantCapabilities,
+			principal:    *quantPrincipal,
+		}
+	}
 	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
 		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
 		IDs: execution.ids, WorkflowSet: execution.workflowSet,
-		Persistence:              execution.persistence,
+		Persistence: execution.persistence, RunSnapshotPreparer: runSnapshotPreparer,
 		CompleteReportsAvailable: execution.projector != nil,
 	})
 	if err != nil {
@@ -100,6 +110,37 @@ func newResearchflowOwnerCompositionFromExecution(
 		getRunAttempts: services.GetRunAttempts,
 		getRunResult:   services.GetRunResult,
 	}, nil
+}
+
+// quantRunSnapshotPreparer attaches the same trusted service identity used by Quant Stage execution
+// and translates the Researchflow-owned Run preparation DTO into Quant's module-owned request.
+type quantRunSnapshotPreparer struct {
+	capabilities *quantbootstrap.ResearchflowCapabilities
+	principal    platformsecurity.Principal
+}
+
+func (p quantRunSnapshotPreparer) PrepareRunSnapshots(
+	ctx context.Context,
+	request researchflowbootstrap.RunSnapshotPreparation,
+) error {
+	if p.capabilities == nil {
+		return errors.New("Quant Run snapshot preparation capability is unavailable")
+	}
+	trustedContext, err := platformsecurity.WithPrincipal(ctx, p.principal)
+	if err != nil {
+		return fmt.Errorf("attach Quant service identity for Run snapshot preparation: %w", err)
+	}
+	stages := make([]quantbootstrap.RunSnapshotStage, 0, len(request.Stages))
+	for _, stage := range request.Stages {
+		stages = append(stages, quantbootstrap.RunSnapshotStage{
+			StageCode: stage.StageCode, Parameters: append(json.RawMessage(nil), stage.Parameters...),
+		})
+	}
+	return p.capabilities.PrepareRunSnapshots(trustedContext, quantbootstrap.RunSnapshotPreparation{
+		RunRef: request.RunRef, SystemAsOf: request.SystemAsOf,
+		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
+		Stages: stages,
+	})
 }
 
 // publishWorkflowTemplate remains an Owner composition convenience for existing

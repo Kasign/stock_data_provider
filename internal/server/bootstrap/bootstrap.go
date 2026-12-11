@@ -211,9 +211,16 @@ func Run(ctx context.Context) (runErr error) {
 				"resource_policy_ref", summary.ResourcePolicyRef)
 		}
 	}
+	var quantPrincipal *platformsecurity.Principal
+	if researchflowExecution != nil && (ownerSession != nil || serverRole != serverconfig.RoleAPI) {
+		quantPrincipal, err = quantServicePrincipal(processConfig.Security.ServiceCredentials)
+		if err != nil {
+			return fmt.Errorf("解析 Quant 服务身份失败: %w", err)
+		}
+	}
 	if ownerSession != nil && researchflowExecution != nil {
 		ownerSession.researchflow, err = newResearchflowOwnerCompositionFromExecution(
-			researchflowExecution, processConfig.ResearchflowRunDeadline,
+			researchflowExecution, processConfig.ResearchflowRunDeadline, quantPrincipal,
 		)
 		if err != nil {
 			return fmt.Errorf("装配 Researchflow Owner 内部用例失败: %w", err)
@@ -361,10 +368,6 @@ func Run(ctx context.Context) (runErr error) {
 	if serverRole != serverconfig.RoleAPI && processConfig.ResearchflowCapacity.Configured {
 		if researchflowExecution == nil {
 			return errors.New("Researchflow Worker Runtime requires an execution composition")
-		}
-		quantPrincipal, identityErr := quantServicePrincipal(processConfig.Security.ServiceCredentials)
-		if identityErr != nil {
-			return fmt.Errorf("解析 Quant 服务身份失败: %w", identityErr)
 		}
 		researchflowRuntime, runtimeErr := newResearchflowRuntimeComponent(
 			ctx, researchflowExecution, processConfig.ResearchflowCapacity, processConfig.ResearchflowLocalWorkers,

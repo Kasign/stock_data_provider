@@ -570,3 +570,95 @@ func TestCreateRunIgnoresUnrelatedContextDeadline(t *testing.T) {
 		t.Fatalf("unrelated context deadline changed Run budget: got %s, want %s", got.Run.DeadlineAt, want)
 	}
 }
+
+type runSnapshotPreparerStub struct {
+	request           RunSnapshotPreparation
+	calls             int
+	repo              *repositoryStub
+	beforePersistence bool
+	err               error
+	cancel            context.CancelFunc
+}
+
+func (s *runSnapshotPreparerStub) PrepareRunSnapshots(_ context.Context, request RunSnapshotPreparation) error {
+	s.calls++
+	s.request = request
+	s.beforePersistence = s.repo == nil || s.repo.created == nil
+	if s.cancel != nil {
+		s.cancel()
+	}
+	return s.err
+}
+
+func TestCreateRunPreparesPITSnapshotsBeforePersistingRun(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	preparer := &runSnapshotPreparerStub{repo: repo}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.snapshotPreparer = preparer
+
+	got, err := service.CreateRun(context.Background(), command(now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preparer.calls != 1 || !preparer.beforePersistence {
+		t.Fatalf("Run snapshot preparation calls=%d before_persistence=%t", preparer.calls, preparer.beforePersistence)
+	}
+	if preparer.request.RunRef != got.Run.RunRef || !preparer.request.SystemAsOf.Equal(got.Run.SystemAsOf) {
+		t.Fatalf("preparation identity = %+v, Run = %+v", preparer.request, got.Run)
+	}
+	if len(preparer.request.Stages) != 2 ||
+		preparer.request.Stages[0].StageCode != "quote" ||
+		string(preparer.request.Stages[0].Parameters) != "{}" ||
+		preparer.request.Stages[1].StageCode != "research" ||
+		string(preparer.request.Stages[1].Parameters) != "{}" {
+		t.Fatalf("preparation did not receive the resolved executable Stage parameters: %+v", preparer.request.Stages)
+	}
+	if len(preparer.request.AllowedProviderCodes) != 2 ||
+		preparer.request.AllowedProviderCodes[0] != "bocha" ||
+		preparer.request.AllowedProviderCodes[1] != "tavily" {
+		t.Fatalf("preparation provider inventory = %v", preparer.request.AllowedProviderCodes)
+	}
+	if repo.created == nil {
+		t.Fatal("Run was not persisted after successful snapshot preparation")
+	}
+}
+
+func TestCreateRunContinuesWhenPITSnapshotPreparationFails(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	preparer := &runSnapshotPreparerStub{repo: repo, err: errors.New("provider unavailable")}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.snapshotPreparer = preparer
+	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
+		t.Fatalf("ordinary snapshot preparation failure must not block Run creation: %v", err)
+	}
+	if preparer.calls != 1 || repo.created == nil {
+		t.Fatalf("preparation failure incorrectly blocked Run persistence: calls=%d record=%+v", preparer.calls, repo.created)
+	}
+}
+
+func TestCreateRunStopsWhenPITSnapshotPreparationIsCancelled(t *testing.T) {
+	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	preparer := &runSnapshotPreparerStub{repo: repo, err: context.Canceled, cancel: cancel}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: validTemplate()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.snapshotPreparer = preparer
+	if _, err := service.CreateRun(ctx, command(now)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled snapshot preparation error = %v, want context canceled", err)
+	}
+	if repo.created != nil {
+		t.Fatal("cancelled preparation must not persist the Run")
+	}
+}

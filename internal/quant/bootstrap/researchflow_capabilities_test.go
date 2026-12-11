@@ -321,3 +321,80 @@ func TestPrepareRunInputsSkipsInvalidOrAbsentDailyBarsParameters(t *testing.T) {
 		t.Fatalf("empty Stage set triggered preparation: %+v", preparer.queries)
 	}
 }
+
+type quantCapabilityDailyBarsSnapshotCreator struct {
+	requests []quantcontract.SnapshotCreateRequest
+	err      error
+}
+
+func (c *quantCapabilityDailyBarsSnapshotCreator) CreateDailyBarsCloseSeriesSnapshot(
+	_ context.Context,
+	request quantcontract.SnapshotCreateRequest,
+) (quantcontract.SnapshotReferences, error) {
+	c.requests = append(c.requests, request)
+	if c.err != nil {
+		return quantcontract.SnapshotReferences{}, c.err
+	}
+	return quantcontract.SnapshotReferences{SnapshotRef: "snapshot_ref", AuthorizationRef: "authorization_ref"}, nil
+}
+
+func TestPrepareRunSnapshotsCreatesOneMaximumWindowAndStageRequestsReuseIt(t *testing.T) {
+	now := time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)
+	base := &quantCapabilityDailyBarsSnapshotCreator{}
+	creator := newRunScopedDailyBarsSnapshotCreator(base, func() time.Time { return now })
+	capabilities := &ResearchflowCapabilities{dailyBarsSnapshotCreator: creator}
+	request := RunSnapshotPreparation{
+		RunRef: "run_1", SystemAsOf: now,
+		AllowedProviderCodes: []string{"baostock", "tushare"},
+		Stages: []RunSnapshotStage{
+			{StageCode: QuantSMA20StageCode, Parameters: json.RawMessage(`{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}`)},
+			{StageCode: QuantFactorStageCode, Parameters: json.RawMessage(`{"symbol":"600519.SH","start_date":"2026-10-15","end_date":"2026-12-08","limit":40,"factor_code":"momentum_5d"}`)},
+			{StageCode: QuantTrendStageCode, Parameters: json.RawMessage(`{"symbol":"600519.SH","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}`)},
+			{StageCode: QuantRiskStageCode, Parameters: json.RawMessage(`{"symbol":"600519.SH","trade_date":"2026-12-08"}`)},
+		},
+	}
+	if err := capabilities.PrepareRunSnapshots(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if len(base.requests) != 1 {
+		t.Fatalf("pre-created PIT snapshots = %d, want one per symbol", len(base.requests))
+	}
+	got := base.requests[0]
+	if got.Symbol != "600519.SH" || got.StartDate != "2026-08-11" || got.EndDate != "2026-12-08" ||
+		got.Limit != 121 || !got.SystemAsOf.Equal(now) ||
+		len(got.AllowedProviderCodes) != 2 || got.AllowedProviderCodes[0] != "baostock" || got.AllowedProviderCodes[1] != "tushare" {
+		t.Fatalf("pre-created maximum-window request = %+v", got)
+	}
+	_, err := creator.CreateDailyBarsCloseSeriesSnapshot(withQuantRunRef(context.Background(), request.RunRef),
+		quantcontract.SnapshotCreateRequest{
+			Symbol: "600519.SH", StartDate: "2026-10-10", EndDate: "2026-12-08", Limit: 20,
+			SystemAsOf: now, AllowedProviderCodes: []string{"baostock", "tushare"},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(base.requests) != 1 {
+		t.Fatalf("Stage request did not reuse pre-created PIT snapshot: base calls=%d", len(base.requests))
+	}
+}
+
+func TestPrepareRunSnapshotsContinuesAfterOneSymbolFails(t *testing.T) {
+	base := &quantCapabilityDailyBarsSnapshotCreator{err: errors.New("provider unavailable")}
+	capabilities := &ResearchflowCapabilities{
+		dailyBarsSnapshotCreator: newRunScopedDailyBarsSnapshotCreator(base, time.Now),
+	}
+	request := RunSnapshotPreparation{
+		RunRef: "run_2", SystemAsOf: time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"baostock"},
+		Stages: []RunSnapshotStage{
+			{StageCode: QuantSMA20StageCode, Parameters: json.RawMessage(`{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20}`)},
+			{StageCode: QuantTrendStageCode, Parameters: json.RawMessage(`{"symbol":"000158.SZ","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}`)},
+		},
+	}
+	if err := capabilities.PrepareRunSnapshots(context.Background(), request); err != nil {
+		t.Fatalf("one symbol failure must not block other Stage preparation or Run creation: %v", err)
+	}
+	if len(base.requests) != 2 {
+		t.Fatalf("preparation calls = %d, want both symbols attempted", len(base.requests))
+	}
+}

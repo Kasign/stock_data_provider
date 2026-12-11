@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -71,6 +72,27 @@ type CreateRunRecord struct {
 	Parameters       json.RawMessage
 }
 
+// RunSnapshotStage carries one executable Stage's already-resolved parameter subtree
+// to a module-owned Run snapshot preparer. Researchflow does not interpret its fields.
+type RunSnapshotStage struct {
+	StageCode  string
+	Parameters json.RawMessage
+}
+
+// RunSnapshotPreparation is the immutable Run context available before persistence.
+type RunSnapshotPreparation struct {
+	RunRef               string
+	SystemAsOf           time.Time
+	AllowedProviderCodes []string
+	Stages               []RunSnapshotStage
+}
+
+// RunSnapshotPreparer lets an assembled module pre-create reusable PIT snapshots
+// before the Run becomes visible to the scheduler.
+type RunSnapshotPreparer interface {
+	PrepareRunSnapshots(context.Context, RunSnapshotPreparation) error
+}
+
 // RunRepository must enforce the idempotency unique key and persist the complete
 // Run, Stage set, resolved-template snapshot, parameters and idempotency record
 // in one transaction. It must recheck deadline_at against database UTC time at commit.
@@ -107,6 +129,7 @@ type CreateRunService struct {
 	gates            template.HardRiskGateRegistry
 	resourcePolicies ResourcePolicyResolver
 	runs             RunRepository
+	snapshotPreparer RunSnapshotPreparer
 	completeReports  bool
 }
 
@@ -130,15 +153,20 @@ func NewCreateRunService(
 	gates template.HardRiskGateRegistry,
 	resourcePolicies ResourcePolicyResolver,
 	runs RunRepository,
+	snapshotPreparers ...RunSnapshotPreparer,
 ) (*CreateRunService, error) {
 	if identity == nil || clock == nil || runDeadline <= 0 || ids == nil || templates == nil || schemas == nil ||
-		applicability == nil || resourcePolicies == nil || runs == nil {
+		applicability == nil || resourcePolicies == nil || runs == nil || len(snapshotPreparers) > 1 {
 		return nil, errors.New("create run service dependencies are incomplete")
+	}
+	var snapshotPreparer RunSnapshotPreparer
+	if len(snapshotPreparers) == 1 {
+		snapshotPreparer = snapshotPreparers[0]
 	}
 	return &CreateRunService{
 		identity: identity, clock: clock, runDeadline: runDeadline, ids: ids, templates: templates,
 		schemas: schemas, applicability: applicability, gates: gates,
-		resourcePolicies: resourcePolicies, runs: runs,
+		resourcePolicies: resourcePolicies, runs: runs, snapshotPreparer: snapshotPreparer,
 	}, nil
 }
 
@@ -283,6 +311,39 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	record := CreateRunRecord{
 		Scope: scope, Fingerprint: fingerprint, Run: run, Stages: stages,
 		ResolvedTemplate: resolved, Parameters: append(json.RawMessage(nil), canonicalParameters...),
+	}
+	if s.snapshotPreparer != nil {
+		preparationStages := make([]RunSnapshotStage, 0, len(resolved.Stages))
+		for _, resolvedStage := range resolved.Stages {
+			if resolvedStage.InitialStatus != domain.StagePending {
+				continue
+			}
+			stageParameters, parameterErr := template.StageParameters(
+				resolved.ParameterScope, canonicalParameters, resolvedStage.Definition.Code,
+			)
+			if parameterErr != nil {
+				return CreateRunResult{}, fmt.Errorf("resolve snapshot preparation parameters for Stage %q: %w",
+					resolvedStage.Definition.Code, parameterErr)
+			}
+			preparationStages = append(preparationStages, RunSnapshotStage{
+				StageCode: resolvedStage.Definition.Code,
+				Parameters: append(json.RawMessage(nil), stageParameters...),
+			})
+		}
+		if len(preparationStages) > 0 {
+			preparationErr := s.snapshotPreparer.PrepareRunSnapshots(ctx, RunSnapshotPreparation{
+				RunRef: run.Ref, SystemAsOf: run.SystemAsOf,
+				AllowedProviderCodes: append([]string(nil), resolved.ResourcePolicy.AllowedProviderCodes...),
+				Stages: preparationStages,
+			})
+			if preparationErr != nil {
+				if contextErr := ctx.Err(); contextErr != nil {
+					return CreateRunResult{}, contextErr
+				}
+				slog.Warn("Researchflow Run PIT snapshot preparation failed; continuing Stage execution",
+					"run_ref", run.Ref, "system_as_of", run.SystemAsOf, "error", preparationErr)
+			}
+		}
 	}
 	result, err := s.runs.CreateRunAtomic(ctx, record)
 	if err != nil {
