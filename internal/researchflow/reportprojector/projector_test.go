@@ -251,7 +251,7 @@ func TestGenerateExplanationUsesRunDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := projectionRequest()
-	_, status := projector.generateExplanation(context.Background(), request, researchapp.ResearchContext{ContextID: "ctx-1"}, nil, nil)
+	_, status := projector.generateExplanation(context.Background(), request, researchapp.ResearchContext{ContextID: "ctx-1"}, nil, nil, nil, nil, researchapp.ReportConclusion{})
 	if status != ExplanationStatusComplete {
 		t.Fatalf("explanation status = %s, want complete", status)
 	}
@@ -394,6 +394,65 @@ func TestBuildNewsConclusionsPropagatesFailure(t *testing.T) {
 	}
 }
 
+func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusion(t *testing.T) {
+	asOf := projectionRequest().SystemAsOf
+	sourceVersion, sourceLocator := "version:1", "news:1"
+	excerpt := "公司披露了最新经营数据，收入同比增长。"
+	evidence := []researchapp.EvidenceRecord{{
+		EvidenceID: "ev-1",
+		EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: "source:1", SourceVersion: &sourceVersion,
+			SourceLocator: &sourceLocator, ContentFingerprint: "",
+			ContentLevel: "summary", SystemAsOf: asOf,
+			SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
+			Limitations: []string{"news_available_at_unverified"},
+		},
+	}}
+	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
+	contents := []EvidenceContent{{
+		EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1",
+		SourceRef: "source:1", ContentFingerprint: evidence[0].ContentFingerprint,
+		ContentLevel: "summary", ContentExcerpt: excerpt,
+		SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf,
+		QualityStatus: "valid", AvailabilityStatus: "unverified",
+	}}
+	quant := []resultvalidation.QuantResultEnvelope{{
+		ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
+		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
+		QualityStatus: "valid", ResultStatus: "completed", Payload: json.RawMessage(`{"sma20":123.45}`),
+	}}
+	claims := []researchapp.Claim{{
+		ClaimID: "claim-1", Statement: "经营数据出现改善", EpistemicType: "reported_fact",
+		SystemAsOf: asOf, SupportingEvidenceRefs: []string{"ev-1"},
+	}}
+	conclusion := researchapp.ReportConclusion{
+		Text: "规则结论：风险可控，但数据可用性存在限制。",
+		Actionability: "research_only", DataStatus: "degraded",
+		DegradeReasons: []string{"news_available_at_unverified"},
+		NewsConclusionRefs: []string{"claim-1"}, GeneratorVersion: "rules/1",
+	}
+	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},
+		evidence, contents, quant, claims, conclusion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{
+		excerpt, "quant-1", `"sma20":123.45`, "claim-1", "经营数据出现改善",
+		"news_available_at_unverified", "source:1", "version:1",
+	} {
+		if !strings.Contains(input, expected) {
+			t.Fatalf("model input missing %q: %s", expected, input)
+		}
+	}
+	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},
+		evidence, []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:other", VersionID: "version:1",
+			SourceRef: "source:1", ContentFingerprint: evidence[0].ContentFingerprint,
+			ContentLevel: "summary", ContentExcerpt: excerpt, SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf}},
+		quant, claims, conclusion); err == nil {
+		t.Fatal("content from a different News identity must not be sent to the model")
+	}
+}
+
 func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	ctx := context.Background()
 	request := projectionRequest()
@@ -402,7 +461,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	researchContext := researchapp.ResearchContext{ContextID: "ctx-1"}
 
 	projector, _ := NewProjector(validDeps())
-	if response, status := projector.generateExplanation(ctx, request, researchContext, base, quant); response != nil ||
+	if response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{}); response != nil ||
 		status != ExplanationStatusUnconfigured {
 		t.Fatalf("model-less projector must report unconfigured, got %v/%s", response, status)
 	}
@@ -412,7 +471,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	failing.ModelID = "model-1"
 	failing.MaxOutputTokens = 128
 	projector, _ = NewProjector(failing)
-	if response, status := projector.generateExplanation(ctx, request, researchContext, base, quant); response != nil ||
+	if response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{}); response != nil ||
 		status != ExplanationStatusFailed {
 		t.Fatalf("failed model must be recorded without blocking, got %v/%s", response, status)
 	}
@@ -422,7 +481,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	incomplete.ModelID = "model-1"
 	incomplete.MaxOutputTokens = 128
 	projector, _ = NewProjector(incomplete)
-	if response, status := projector.generateExplanation(ctx, request, researchContext, base, quant); response != nil ||
+	if response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{}); response != nil ||
 		status != ExplanationStatusFailed {
 		t.Fatalf("incomplete model identity must be recorded as failed, got %v/%s", response, status)
 	}
@@ -436,7 +495,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	complete.ModelID = "model-1"
 	complete.MaxOutputTokens = 256
 	projector, _ = NewProjector(complete)
-	response, status := projector.generateExplanation(ctx, request, researchContext, base, quant)
+	response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{})
 	if status != ExplanationStatusComplete || response == nil {
 		t.Fatalf("complete model must produce an explanation, got %v/%s", response, status)
 	}
