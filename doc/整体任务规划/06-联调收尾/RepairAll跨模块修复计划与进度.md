@@ -3,14 +3,14 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`48f3ea18188bdcf2ec36027194f549c8fea657e6`。本 SHA 的 Required Checks `48698520199`、Go Test Suite `48698520247`、Quant Module Validation `48698520181` 均 completed/success；gofmt、依赖边界、Vet、Go Test、Quant Module Validation 通过。Integration CI `48698520241` 当时仍在执行，完成后补记最终结论。AR-01 已修正为仅完全相同请求复用；宽窗口共享因会改变 Stage 计算输入而暂缓。AR-02 真实部署 Run 尚未复验。
+- 当前代码基线：`60d59a8f5ce0fca3af3f41f49b43e9ad73f5fcff`。当前 SHA 的 Required Checks `48700685130`、Go Test Suite `48700685138`、Integration CI `48700685111`、Live Provider Probe `48700685124` 正在执行；未取得最终结论前不标记自动验收通过。AR-01 保留完全相同请求复用；宽窗口共享暂缓。AR-03/04 已完成代码改动，等待当前 SHA 自动验收。AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
 
 ## 当前执行状态（2026-12-11）
 
-- **ARCH-008 AR-01 快照复用安全修正（代码完成，自动化验证基本通过）**：源码核验发现 SMA20/Factor/Trend Quant Application 都直接消费 Data Snapshot 的全部 Bars，且 CoverageEvidence 属于创建该 Snapshot 时的查询窗口；宽窗口快照即使覆盖窄请求，也会改变算法样本、TradeDate 和覆盖率。因此 Creator 已收紧为仅同一 Run 内完全相同的证券、StartDate、EndDate、Limit、SystemAsOf、Provider 集合复用；不同窗口保留独立 PIT Snapshot。新增回归测试验证宽窗口不得被窄 Stage 复用、完全相同请求仍可复用。SHA `48f3ea18` 的 Required Checks、Go Test Suite、Quant Module Validation 已通过，Integration CI `48698520241` 当时仍在执行。最大窗口预规划不再作为当前阻塞项；只有先实现 Stage 窗口过滤和窗口级 Coverage 重算，并证明计算结果等价，才考虑重新设计。
+- **ARCH-008 AR-01 快照复用安全修正（代码完成，自动化验证基本通过）**：源码核验发现 SMA20/Factor/Trend Quant Application 都直接消费 Data Snapshot 的全部 Bars，且 CoverageEvidence 属于创建该 Snapshot 时的查询窗口；宽窗口快照即使覆盖窄请求，也会改变算法样本、TradeDate 和覆盖率。因此 Creator 仅允许同一 Run 内完全相同的证券、StartDate、EndDate、Limit、SystemAsOf、Provider 集合复用；不同窗口保留独立 PIT Snapshot。宽窗口预规划不再作为当前阻塞项，只有真实诊断证明存在重复 Provider 请求且先实现窗口过滤/覆盖重算等价测试，才重新评估。
 
 
 - **DATA-014 Risk 交易状态事实质量与来源追踪（代码完成，自动化验收通过，待真实 Run）**：真实 Run `run_9428925b072513bee1fcd84044dc1276` 中 Factor/SMA20/Trend 成功，Risk Stage 在 Data Creator 拒绝整体 `quality_status=unknown` 处失败。Tushare `suspend_d` 返回 40203 权限不足；BaoStock `tradestatus=1` 只能证明当日发生过交易，不能排除盘中临停。修复允许整体 `unknown` 且至少一项事实明确 unavailable 的记录生成 `degraded` Payload，保留已核验的风险警示、上市日期和交易日；若非 valid 源记录的事实全部 available，仍拒绝，防止质量升级。Risk 仍不把 `tradestatus=1` 推断为无停牌。来源追踪同时补入 `SuspensionSource`/`SuspensionSourceVersion`；同一 Provider 的不同能力版本可分别记录，完全相同的来源/版本仍拒绝重复。普通 SMA20、Factor、Trend 只消费日线输入，不依赖停牌或退市事实；`quant.research` 中 Risk 是独立可选 Stage，异常只影响自身结果。Risk 当前是可交易性判断，不是综合投资风险：四项必需事实仍为风险警示、停牌、涨跌停和可成交量；停牌未知只影响可交易性结论，不影响其他分析 Stage；退市 unknown 不属于四项必需事实，只有明确退市风险/退市整理事实才进入阻断。`report.research` 仍要求有 Risk 结论，但接受 degraded Risk Stage 输出。代码 SHA `6356f082f65081fa1a22ce5b4b3a12abdc3456bd` 的四组工作流全部 success；真实 Run 尚待部署复验，后续还需确认盘口与涨跌停池事实是否可用。
@@ -102,7 +102,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 完成；AR-01 仅完全相同请求复用已实现，最大窗口共享暂缓；AR-02 真实 Run 待验收；AR-03/04 未开始，AR-05 待核实 | 完成 AR-03/04 重复逻辑收敛；AR-02 真实 Run 验收；AR-05 核实后决定是否处理 | IN_PROGRESS（SHA 48f3ea18 的 Required Checks、Go Test Suite、Quant Module Validation 通过；Integration CI 待完成；真实 Run 未验收） |
+| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 完成；AR-01 安全复用已实现；AR-02 真实 Run 待验收；AR-03/04 代码已完成、当前 SHA 自动验收中；AR-05 待核实 | AR-03/04 当前 SHA 自动验收通过；AR-02 真实 Run 验收；AR-05 核实后决定是否处理 | IN_PROGRESS（当前 SHA 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均 pending/in_progress；真实 Run 未验收） |
 | P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
