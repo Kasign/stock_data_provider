@@ -7,6 +7,7 @@ package reportprojector
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
