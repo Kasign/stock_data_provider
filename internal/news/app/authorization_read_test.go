@@ -158,7 +158,7 @@ func TestEvaluateNewsEvidenceReadAuthorizationStopsAfterContextCancellation(t *t
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	resolver := &currentAuthorizationPolicyResolverStub{
-		set: currentAuthorizationPolicySet(binding, now),
+		set:          currentAuthorizationPolicySet(binding, now),
 		afterResolve: cancel,
 	}
 	usecase, err := NewEvaluateNewsEvidenceReadAuthorization(resolver)
