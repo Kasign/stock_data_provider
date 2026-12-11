@@ -15,44 +15,6 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-var _ app.CurrentNewsAuthorizationPolicyResolver = (*MySQLRepository)(nil)
-
-// ResolveCurrentNewsAuthorizationPolicies 按 Observation 记录的策略版本读取当前策略。
-// 最终正文读取仍须在同一事务中锁定策略指针并再次检查。
-func (r *MySQLRepository) ResolveCurrentNewsAuthorizationPolicies(
-	ctx context.Context,
-	observation domain.Observation,
-	purposeCode string,
-	contentLevel domain.AuthorizationContentLevel,
-) (domain.CurrentAuthorizationPolicySet, error) {
-	if r == nil || r.db == nil || ctx == nil || observation.ID == "" ||
-		observation.SourceID == "" || observation.SourcePolicyVersionID == "" ||
-		purposeCode == "" || contentLevel == "" {
-		return domain.CurrentAuthorizationPolicySet{}, app.ErrNewsCurrentPolicyUnavailable
-	}
-	if err := ctx.Err(); err != nil {
-		return domain.CurrentAuthorizationPolicySet{}, err
-	}
-	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return domain.CurrentAuthorizationPolicySet{}, errors.Join(app.ErrNewsCurrentPolicyUnavailable, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	loaded, err := loadCurrentNewsPolicyVersions(ctx, tx, observation, false)
-	if err != nil {
-		return domain.CurrentAuthorizationPolicySet{}, err
-	}
-	result, err := buildCurrentNewsAuthorizationPolicySet(observation, purposeCode, contentLevel, loaded, time.Now().UTC())
-	if err != nil {
-		return domain.CurrentAuthorizationPolicySet{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return domain.CurrentAuthorizationPolicySet{}, errors.Join(app.ErrNewsCurrentPolicyUnavailable, err)
-	}
-	return result, nil
-}
-
 func observationPolicyVersions(observation domain.Observation) []domain.AuthorizationPolicyVersion {
 	expected := []domain.AuthorizationPolicyVersion{{
 		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
