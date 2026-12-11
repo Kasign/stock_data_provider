@@ -60,11 +60,10 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_not_pit_visible")
 			continue
 		}
-		if errors.Is(err, newscontract.ErrEvidenceAuthorizationSnapshotNotFound) {
-			// Personal deployments may have News records from before the
-			// authorization-snapshot writer was removed or never wired. News is
-			// optional report input: omit this item, but keep the Run finalizable.
-			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_authorization_snapshot_missing")
+		if errors.Is(err, newscontract.ErrEvidenceAuthorizationDenied) {
+			// Current News policy may deny this optional report input. Keep the
+			// Run usable, but record that the News item was not authorized.
+			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_not_authorized")
 			continue
 		}
 		if err != nil {
