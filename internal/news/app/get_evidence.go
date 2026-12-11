@@ -12,8 +12,7 @@ import (
 
 var ErrEvidenceAuthorizationUnavailable = evidence.ErrEvidenceAuthorizationUnavailable
 
-// EvidenceReadAuthorizer 必须执行 NEWS-CTR-002 快照指纹验证及当前策略复核。
-// 实际组合根应注入委托公共 GOV-CTR-006 Verifier 的实现；News 不复制 JCS。
+// EvidenceReadAuthorizer 根据 Observation 记录的策略版本复核当前 Source、Endpoint 和 Provider 策略。
 type EvidenceReadAuthorizer interface {
 	ExecuteWithCurrentPolicies(context.Context, domain.NewsAuthorizationBinding, domain.Observation, domain.NewsItemVersion, string, string, domain.AuthorizationContentLevel, domain.CurrentAuthorizationPolicySet) error
 }
@@ -32,7 +31,7 @@ type EvidenceAtomicContentRepository interface {
 	) (domain.ContentLayers, domain.Observation, error)
 }
 
-// GetEvidence 组合单版本 PIT、最新授权快照、当前授权复核和内容级别裁剪。
+// GetEvidence 组合单版本 PIT、当前策略复核和内容级别裁剪。
 // 在授权通过前，不构造任何可向跨模块返回的内容 DTO。
 type GetEvidence struct {
 	repository    EvidencePITRepository
