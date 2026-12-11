@@ -135,6 +135,22 @@ func TestGetEvidenceReturnsNoDTOWhenCurrentAuthorizationDenies(t *testing.T) {
 	}
 }
 
+func TestGetEvidenceMapsCurrentPolicyStorageFailureToStableUnavailable(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	contentRead := false
+	authorizer := &getEvidenceAuthorizerStub{err: ErrNewsCurrentPolicyUnavailable}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{
+		record: pit, afterContentRead: func() { contentRead = true },
+	}, authorizer)
+	if err != nil { t.Fatal(err) }
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if !errors.Is(err, ErrEvidenceAuthorizationUnavailable) || result.Title != nil || contentRead {
+		t.Fatalf("policy storage failure was not mapped to unavailable before disclosure: result=%+v err=%v content_read=%v", result, err, contentRead)
+	}
+}
+
 func TestGetEvidencePreservesObservationTombstone(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
