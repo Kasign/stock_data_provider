@@ -154,6 +154,7 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	if err != nil {
 		return quantStageFailed(request, "quant_sma20_invalid_parameters", err), nil
 	}
+	ctx = withQuantRunRef(ctx, request.RunRef)
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.SMA20Request{
 		Symbol: parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
 		Limit: parameters.Limit, SystemAsOf: request.SystemAsOf, AllowedProviderCodes: providers,
@@ -300,6 +301,7 @@ func (executor quantFactorStageExecutor) ExecuteStage(
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 	}
+	ctx = withQuantRunRef(ctx, request.RunRef)
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.FactorRequest{
 		FactorCode: parameters.FactorCode,
 		Symbol:     parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
@@ -402,6 +404,7 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	if err != nil {
 		return quantStageFailed(request, "quant_trend_invalid_parameters", err), nil
 	}
+	ctx = withQuantRunRef(ctx, request.RunRef)
 	output, quality, err := executor.adapter.Execute(ctx, quantstage.TrendRequest{
 		Symbol:    parameters.Symbol,
 		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
