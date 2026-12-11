@@ -249,6 +249,7 @@ func newResearchflowComposition(
 				// Evidence usable while marking the limitation explicitly.
 				PITMode:               "degraded",
 				Model:                 llmProvider,
+				ModelProviderID:       llmConfigs[0].Provider.ProviderID,
 				ModelID:               llmModel,
 				MaxOutputTokens:       reportProjectionMaxOutputTokens,
 				IDs:                   researchflowIDGenerator{},
