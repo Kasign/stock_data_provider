@@ -73,6 +73,14 @@ func TestEvaluateNewsEvidenceReadAuthorizationUsesTransactionBoundCurrentPolicie
 	if !errors.Is(err, ErrNewsCurrentPolicyDenied) {
 		t.Fatalf("denied current policy was accepted: %v", err)
 	}
+
+	deniedBinding := binding
+	deniedBinding.AuthorizationRef.Decision = domain.AuthorizationDecisionDenied
+	err = usecase.ExecuteWithCurrentPolicies(context.Background(), deniedBinding, observation, version,
+		deniedBinding.CallerRef, deniedBinding.PurposeCode, deniedBinding.RequestedContentLevel, current)
+	if !errors.Is(err, ErrNewsCurrentPolicyDenied) {
+		t.Fatalf("denied snapshot decision was accepted during transition: %v", err)
+	}
 }
 
 func TestEvaluateNewsEvidenceReadAuthorizationChecksObservationPolicyVersions(t *testing.T) {
