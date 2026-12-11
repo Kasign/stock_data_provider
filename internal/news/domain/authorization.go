@@ -44,3 +44,18 @@ func AuthorizationContentLevelForKind(kind ContentKind) (AuthorizationContentLev
 func canonicalOpaqueRef(value string) bool {
 	return value != "" && len(value) <= 256 && value == strings.TrimSpace(value) && strings.IndexFunc(value, unicode.IsControl) < 0
 }
+
+func authorizationContentRank(level AuthorizationContentLevel) int {
+	switch level {
+	case AuthorizationContentMetadata:
+		return 1
+	case AuthorizationContentSummary:
+		return 2
+	case AuthorizationContentSnippet:
+		return 3
+	case AuthorizationContentFull:
+		return 4
+	default:
+		return 0
+	}
+}
