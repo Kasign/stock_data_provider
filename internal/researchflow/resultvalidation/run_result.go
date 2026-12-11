@@ -32,8 +32,8 @@ type PersistedLLMExplanation struct {
 	Authority      string `json:"authority"`
 }
 
-// RunResultSourceRefs carries only identities of source resources. It never
-// copies Quant Payload, Research Evidence content, Claims or Context bodies.
+// RunResultSourceRefs carries identities of source resources. Displayable, Run-bound
+// Quant payloads, Research Claims and authorized News excerpts are projected separately.
 type RunResultSourceRefs struct {
 	ContextID           string   `json:"context_id"`
 	ContextVersion      int64    `json:"context_version"`
