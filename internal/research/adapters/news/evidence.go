@@ -93,8 +93,7 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 	})
 }
 
-// Authorizer rechecks current News authorization for every Research Evidence read/write.
-// The stored AuthorizationRef is provenance, not a bearer token.
+// Authorizer rechecks current News policy authorization for every Research Evidence read/write.
 type Authorizer struct {
 	query EvidenceQuery
 }
@@ -143,7 +142,6 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 		}
 	}
 	if record.NewsID != *value.SourceLocator || record.SourceRef != value.SourceRef || record.VersionID != *value.SourceVersion ||
-		record.AuthorizationStatus != "allowed" || record.AuthorizationRef == "" ||
 		record.SystemAsOf.IsZero() || !record.SystemAsOf.Equal(value.SystemAsOf) ||
 		record.SystemObservedAt.IsZero() || !record.SystemObservedAt.Equal(value.SystemObservedAt) ||
 		string(record.ContentLevel) != string(value.ContentLevel) {
@@ -174,9 +172,6 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 	}
 	if _, err := hex.DecodeString(record.ContentFingerprint); err != nil {
 		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
-	}
-	if record.AuthorizationStatus != "allowed" || record.AuthorizationRef == "" {
-		return researchapp.EvidenceDraft{}, ErrEvidenceNotAuthorized
 	}
 	if record.SystemAsOf.IsZero() || !isUTC(record.SystemAsOf) ||
 		!record.SystemAsOf.Equal(request.SystemAsOf) ||
@@ -231,7 +226,6 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		Stance:           string(researchevidence.StanceNeutral),
 		QualityStatus:    string(quality),
 		ContentLevel:     string(record.ContentLevel),
-		AuthorizationRef: record.AuthorizationRef,
 		Limitations:      limitations,
 	}, nil
 }
