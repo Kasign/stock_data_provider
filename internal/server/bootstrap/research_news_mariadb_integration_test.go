@@ -412,11 +412,15 @@ func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain
 			status = value.Status
 		case newsdomain.NewsPolicyTypeEndpoint:
 			var value newsdomain.EndpointPolicy
-			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			if err := json.Unmarshal(policy.Payload, &value); err != nil {
+				return newsdomain.CurrentAuthorizationPolicySet{}, err
+			}
 			status = value.Status
 		case newsdomain.NewsPolicyTypeProviderOutput:
 			var value newsdomain.ProviderOutputPolicy
-			if err := json.Unmarshal(policy.Payload, &value); err != nil { return newsdomain.CurrentAuthorizationPolicySet{}, err }
+			if err := json.Unmarshal(policy.Payload, &value); err != nil {
+				return newsdomain.CurrentAuthorizationPolicySet{}, err
+			}
 			status = value.Status
 		}
 		policies = append(policies, newsdomain.CurrentAuthorizationPolicy{
