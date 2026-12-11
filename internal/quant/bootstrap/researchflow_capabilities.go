@@ -93,22 +93,24 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 			return nil, fmt.Errorf("create Quant-owned Result Repository: %w", err)
 		}
 	}
+	// 三个日线 Stage 共享同一个 Run-scoped Creator；只复用请求覆盖范围足够的真实 PIT 快照。
+	dailyBarsSnapshotCreator := newRunScopedDailyBarsSnapshotCreator(dependencies.DailyBarsSnapshotCreator, time.Now)
 	smaAdapter, err := newSMA20StageAdapter(
-		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant SMA20 Stage adapter: %w", err)
 	}
 	factorAdapter, err := newFactorStageAdapter(
-		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Factor Stage adapter: %w", err)
 	}
 	trendAdapter, err := newTrendStageAdapter(
-		dependencies.DailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
 		repository, dependencies.Now,
 	)
 	if err != nil {
