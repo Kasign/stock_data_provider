@@ -719,14 +719,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			t.Fatalf("publish replacement current source policy: %v", err)
 		}
 
-		authorization, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization(
-			newsplatform.NewAuthorizationFingerprintVerifier(), f.repo,
-		)
-		if err != nil {
-			t.Fatalf("construct authorization evaluator: %v", err)
-		}
-		err = authorization.Execute(ctx, f.binding, f.observation, f.version,
-			f.binding.CallerRef, string(f.binding.PurposeCode), f.binding.RequestedContentLevel)
+		_, err = f.query.GetEvidence(ctx, f.getRequest())
 		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnavailable) {
 			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnavailable", err)
 		}
