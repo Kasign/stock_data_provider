@@ -46,7 +46,7 @@ func TestEvaluateNewsEvidenceReadAuthorizationChecksObservationPolicyVersions(t 
 	usecase := NewEvaluateNewsEvidenceReadAuthorization()
 	usecase.now = func() time.Time { return now }
 	observation.EndpointPolicyVersionID = "endpoint-v2"
-	err = usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current)
+	err := usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current)
 	if !errors.Is(err, ErrNewsCurrentPolicyDenied) { t.Fatalf("changed Observation policy version was not rejected: %v", err) }
 }
 
@@ -55,9 +55,8 @@ func TestEvaluateNewsEvidenceReadAuthorizationStopsAfterContextCancellation(t *t
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	usecase, err := NewEvaluateNewsEvidenceReadAuthorization()
-	if err != nil { t.Fatal(err) }
+	usecase := NewEvaluateNewsEvidenceReadAuthorization()
 	usecase.now = func() time.Time { return now }
-	err = usecase.ExecuteWithCurrentPolicies(ctx, observation, "research_analysis", domain.AuthorizationContentSummary, allowedCurrentPolicySet(observation, now))
+	err := usecase.ExecuteWithCurrentPolicies(ctx, observation, "research_analysis", domain.AuthorizationContentSummary, allowedCurrentPolicySet(observation, now))
 	if !errors.Is(err, context.Canceled) { t.Fatalf("expected canceled context, got %v", err) }
 }
