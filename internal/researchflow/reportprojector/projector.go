@@ -847,12 +847,14 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 	for _, item := range contents { contentByID[item.EvidenceID] = item }
 	items := make([]resultvalidation.PersistedNewsItem, 0, len(records))
 	for _, record := range records {
-		if record.SourceOwner != "news" { continue }
+		if record.SourceOwner != "news" {
+			continue
+		}
 		item := resultvalidation.PersistedNewsItem{
 			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
 			ContentLevel: record.ContentLevel, QualityStatus: record.QualityStatus,
 			PublishedAt: record.PublishedAt, AvailableAt: record.AvailableAt,
-			Limitations: append([]string{}, record.Limitations...),
+			Limitations:        append([]string{}, record.Limitations...),
 			AvailabilityStatus: "verified",
 		}
 		if record.SourceLocator != nil { item.NewsID = *record.SourceLocator }
@@ -871,9 +873,9 @@ func projectNewsClaims(claims []researchapp.Claim) []resultvalidation.PersistedN
 	for _, claim := range claims {
 		items = append(items, resultvalidation.PersistedNewsClaim{
 			ClaimID: claim.ClaimID, Statement: claim.Statement, EpistemicType: claim.EpistemicType,
-			SupportingEvidenceRefs: append([]string{}, claim.SupportingEvidenceRefs...),
+			SupportingEvidenceRefs:    append([]string{}, claim.SupportingEvidenceRefs...),
 			ContradictingEvidenceRefs: append([]string{}, claim.ContradictingEvidenceRefs...),
-			Limitations: append([]string{}, claim.Limitations...),
+			Limitations:               append([]string{}, claim.Limitations...),
 		})
 	}
 	return items
@@ -885,7 +887,7 @@ func projectQuantDetails(results []resultvalidation.QuantResultEnvelope) []resul
 		items = append(items, resultvalidation.PersistedQuantDetail{
 			ResultID: result.ResultID, ResultType: result.ResultType, TradeDate: result.TradeDate,
 			QualityStatus: result.QualityStatus, ResultStatus: result.ResultStatus,
-			Payload: append(json.RawMessage(nil), result.Payload...),
+			Payload:           append(json.RawMessage(nil), result.Payload...),
 			InputSnapshotRefs: append([]string{}, result.InputSnapshotRefs...),
 		})
 	}
