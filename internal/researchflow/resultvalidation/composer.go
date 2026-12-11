@@ -573,7 +573,6 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 			draft.DerivedFromRefs == nil || draft.SubjectRefs == nil || draft.Limitations == nil ||
 			!isUTC(draft.SystemObservedAt) || !isUTC(draft.SystemAsOf) ||
 			draft.SystemAsOf.After(expectedSystemAsOf) || draft.SystemObservedAt.After(draft.SystemAsOf) ||
-			strings.TrimSpace(draft.AuthorizationRef) == "" ||
 			hasDuplicateOrInvalidRefs(draft.DerivedFromRefs) || hasDuplicateOrInvalidRefs(draft.SubjectRefs) ||
 			hasDuplicateOrInvalidRefs(draft.Limitations) ||
 			(draft.ClaimRef != nil && (strings.TrimSpace(*draft.ClaimRef) == "" || *draft.ClaimRef != strings.TrimSpace(*draft.ClaimRef))) {
