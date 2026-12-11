@@ -23,9 +23,6 @@ var requiredNewsSchemaColumns = map[string][]string{
 	"news_item_versions": {
 		"version_id", "news_id", "version_no", "fingerprint", "title", "publisher_name", "publisher_domain", "author", "published_at", "content_json", "observed_at", "observation_id",
 	},
-	"news_authorization_snapshots": {
-		"authorization_ref", "subject_ref", "resource_ref", "decision", "purpose_code", "content_level", "decided_at", "expires_at", "decision_fingerprint", "payload_json", "payload_hash",
-	},
 	"news_evidence_snapshots": {
 		"snapshot_ref", "caller_ref", "filters_fingerprint", "page_size", "system_as_of", "sort_version", "created_at", "expires_at", "item_count", "payload_json", "payload_hash",
 	},
@@ -72,10 +69,6 @@ var requiredNewsSchemaIndexes = []newsSchemaIndexDefinition{
 	{table: "news_item_versions", name: "uk_news_versions_id_news", unique: true, columns: []string{"version_id", "news_id"}},
 	{table: "news_item_versions", name: "idx_news_versions_fingerprint", unique: false, columns: []string{"news_id", "fingerprint"}},
 	{table: "news_item_versions", name: "idx_news_versions_observed", unique: false, columns: []string{"news_id", "observed_at", "version_no"}},
-	{table: "news_authorization_snapshots", name: "PRIMARY", unique: true, columns: []string{"authorization_ref"}},
-	{table: "news_authorization_snapshots", name: "idx_news_auth_subject_time", unique: false, columns: []string{"subject_ref", "decided_at"}},
-	{table: "news_authorization_snapshots", name: "idx_news_auth_resource_time", unique: false, columns: []string{"resource_ref", "decided_at"}},
-	{table: "news_authorization_snapshots", name: "idx_news_auth_expiry", unique: false, columns: []string{"expires_at"}},
 	{table: "news_evidence_snapshots", name: "PRIMARY", unique: true, columns: []string{"snapshot_ref"}},
 	{table: "news_evidence_snapshots", name: "idx_news_snapshot_caller_expiry", unique: false, columns: []string{"caller_ref", "expires_at"}},
 	{table: "news_evidence_snapshots", name: "idx_news_snapshot_expiry", unique: false, columns: []string{"expires_at"}},
