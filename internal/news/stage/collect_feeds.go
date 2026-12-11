@@ -473,9 +473,8 @@ func (a *FeedCollectionAdapter) Execute(
 					return FeedCollectionResult{}, ctxErr
 				}
 				setAvailabilityWarning(&outcome, "availability_evidence_record_failed", recordErr, "news_feed_availability_record_failed")
-				continue
 			}
-			if a.availabilityReviewer != nil && len(recordedEvidence) > 0 {
+			if recordErr == nil && a.availabilityReviewer != nil && len(recordedEvidence) > 0 {
 				if _, reviewErr := a.availabilityReviewer.Execute(ctx, app.ReviewCollectedAvailabilityRequest{
 					Evidence: recordedEvidence,
 				}); reviewErr != nil {
@@ -483,7 +482,7 @@ func (a *FeedCollectionAdapter) Execute(
 						return FeedCollectionResult{}, ctxErr
 					}
 					setAvailabilityWarning(&outcome, "availability_decision_review_failed", reviewErr, "news_feed_availability_review_failed")
-					continue
+					qualifiedAvailability = nil
 				}
 			}
 		}
