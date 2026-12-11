@@ -43,13 +43,12 @@ P0-1 全量依赖审计已完成；本计划后续只对具体字段、SQL 和�
 
 ## 3. 最终 Schema
 
-### 3.1 保留表（10 张）
+### 3.1 保留表（9 张）
 
 1. `news_items`
 2. `news_identifiers`
 3. `news_observations`
 4. `news_item_versions`
-5. `news_authorization_snapshots`
 6. `news_evidence_snapshots`
 7. `news_policy_versions`
 8. `news_current_policy_versions`
