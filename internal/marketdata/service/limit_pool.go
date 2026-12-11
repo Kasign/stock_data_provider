@@ -42,30 +42,38 @@ func (s *DataService) FetchFullLimitPool(
 	}
 	var failures []string
 	incomplete := false
-	for _, candidate := range s.limitPoolProviders {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		full, ok := candidate.(provider.FullLimitPoolProvider)
-		if !ok {
-			failures = append(failures, candidate.Name()+": provider cannot return a full limit pool")
-			continue
-		}
-		snapshot, fetchErr := full.FetchFullLimitPool(ctx, poolType, tradeDate)
-		if fetchErr != nil {
-			if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
-				return nil, fetchErr
+	var accepted *model.LimitPoolSnapshot
+	walkErr := s.walkLimitPoolProviders(ctx,
+		func(candidate provider.LimitPoolProvider) (*model.LimitPoolSnapshot, error) {
+			full, ok := candidate.(provider.FullLimitPoolProvider)
+			if !ok {
+				return nil, errors.New("provider cannot return a full limit pool")
 			}
-			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
-			continue
-		}
-		if err := validateFullLimitPool(poolType, tradeDate, candidate.Name(), snapshot); err != nil {
-			incomplete = true
-			failures = append(failures, candidate.Name()+": "+err.Error())
-			continue
-		}
-		// 零事件池是合法结果：是否可用由载荷层结合同日兄弟池判定，这里原样返回。
-		return snapshot, nil
+			return full.FetchFullLimitPool(ctx, poolType, tradeDate)
+		},
+		func(candidate provider.LimitPoolProvider, snapshot *model.LimitPoolSnapshot, fetchErr error) (bool, error) {
+			if fetchErr != nil {
+				if errors.Is(fetchErr, context.Canceled) || errors.Is(fetchErr, context.DeadlineExceeded) {
+					return false, fetchErr
+				}
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), fetchErr))
+				return false, nil
+			}
+			if err := validateFullLimitPool(poolType, tradeDate, candidate.Name(), snapshot); err != nil {
+				incomplete = true
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), err))
+				return false, nil
+			}
+			// 零事件池是合法结果：是否可用由载荷层结合同日兄弟池判定，这里原样返回。
+			accepted = snapshot
+			return true, nil
+		},
+	)
+	if walkErr != nil {
+		return nil, walkErr
+	}
+	if accepted != nil {
+		return accepted, nil
 	}
 	reason := app.LimitPoolFactsInputSourceUnavailable
 	if incomplete {
@@ -76,6 +84,45 @@ func (s *DataService) FetchFullLimitPool(
 		detail = "all limit-pool providers returned no usable data"
 	}
 	return nil, &app.LimitPoolFactsInputError{Reason: reason, Detail: detail}
+}
+
+type limitPoolProviderFetch func(provider.LimitPoolProvider) (*model.LimitPoolSnapshot, error)
+type limitPoolProviderVisit func(provider.LimitPoolProvider, *model.LimitPoolSnapshot, error) (bool, error)
+
+// walkLimitPoolProviders 统一两种涨跌停池查询的 Provider 顺序、Context 检查和 fallback 停止机制。
+// 查询模式自己的完整性、质量、缓存和错误分类仍由调用方处理。
+func (s *DataService) walkLimitPoolProviders(
+	ctx context.Context,
+	fetch limitPoolProviderFetch,
+	visit limitPoolProviderVisit,
+) error {
+	if s == nil || fetch == nil || visit == nil {
+		return errors.New("limit-pool Provider traversal is unavailable")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	for _, candidate := range s.limitPoolProviders {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		snapshot, fetchErr := fetch(candidate)
+		stop, visitErr := visit(candidate, snapshot, fetchErr)
+		if visitErr != nil {
+			return visitErr
+		}
+		if stop {
+			return nil
+		}
+	}
+	return nil
+}
+
+func formatLimitPoolProviderFailure(providerName string, err error) string {
+	if err == nil {
+		return providerName
+	}
+	return providerName + ": " + err.Error()
 }
 
 func validateFullLimitPool(poolType, tradeDate, providerName string, snapshot *model.LimitPoolSnapshot) error {

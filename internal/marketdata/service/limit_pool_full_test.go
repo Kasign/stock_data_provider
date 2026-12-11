@@ -122,3 +122,47 @@ func TestFetchFullLimitPoolRequiresFullProvider(t *testing.T) {
 		t.Fatalf("capped-only error = %v, want ErrLimitPoolSourceUnavailable", err)
 	}
 }
+
+func TestFetchFullLimitPoolSkipsCappedProviderAndFallsBackToFullProvider(t *testing.T) {
+	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
+	capped := &limitPoolFallbackTestProvider{
+		name: "capped-only", snapshot: dataLimitPoolForTest("capped-only", tradeDate),
+	}
+	full := &fullLimitPoolTestProvider{
+		name: "eastmoney", snapshot: dataLimitPoolForTest("eastmoney", tradeDate),
+	}
+	svc := newLimitPoolFallbackService(capped, full)
+
+	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
+	if err != nil {
+		t.Fatalf("FetchFullLimitPool returned error: %v", err)
+	}
+	if got == nil || got.Source != "eastmoney" {
+		t.Fatalf("expected the full provider result after skipping capped provider, got %+v", got)
+	}
+	if capped.calls != 0 || full.calls != 1 {
+		t.Fatalf("provider calls capped=%d full=%d, want 0/1", capped.calls, full.calls)
+	}
+}
+
+func TestFetchFullLimitPoolFallsBackAfterIncompleteProvider(t *testing.T) {
+	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
+	partial := dataLimitPoolForTest("partial", tradeDate)
+	partial.Total = 2
+	first := &fullLimitPoolTestProvider{name: "partial", snapshot: partial}
+	fallback := &fullLimitPoolTestProvider{
+		name: "complete", snapshot: dataLimitPoolForTest("complete", tradeDate),
+	}
+	svc := newLimitPoolFallbackService(first, fallback)
+
+	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
+	if err != nil {
+		t.Fatalf("FetchFullLimitPool should fall back after an incomplete pool: %v", err)
+	}
+	if got == nil || got.Source != "complete" {
+		t.Fatalf("expected complete fallback snapshot, got %+v", got)
+	}
+	if first.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("provider calls partial=%d complete=%d, want 1/1", first.calls, fallback.calls)
+	}
+}

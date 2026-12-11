@@ -944,47 +944,57 @@ func (s *DataService) LimitPool(ctx context.Context, rawType, rawDate string, li
 	}
 	var failures []string
 	var unknownCandidate *model.LimitPoolSnapshot
-	for _, p := range s.limitPoolProviders {
-		if err := ctx.Err(); err != nil {
-			return nil, false, err
-		}
-		snapshot, fetchErr := p.FetchLimitPool(ctx, poolType, date, limit)
-		if fetchErr != nil {
-			failures = append(failures, p.Name()+": "+fetchErr.Error())
-			continue
-		}
-		if snapshot != nil && strings.TrimSpace(snapshot.Source) != "" && snapshot.Source != p.Name() {
-			failures = append(failures, p.Name()+": limit-pool source does not match Provider.Name()")
-			continue
-		}
-		if err := validateLimitPoolSnapshotAt(poolType, date, limit, snapshot, s.nowUTC()); err != nil {
-			failures = append(failures, p.Name()+": "+err.Error())
-			continue
-		}
-		if snapshot.HasData && snapshot.Total > len(snapshot.Items) {
-			// unknown 质量不能代替具体的覆盖率原因；只附加截断标记，不提升质量状态。
-			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "provider_limit_pool_response_truncated")
-		}
-		if !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
-			// 空池或有条目但父快照质量未知，都不能阻断后续 Provider。
-			if betterUnknownLimitPoolSnapshot(snapshot, unknownCandidate) {
-				unknownCandidate = snapshot
+	var accepted *model.LimitPoolSnapshot
+	walkErr := s.walkLimitPoolProviders(ctx,
+		func(candidate provider.LimitPoolProvider) (*model.LimitPoolSnapshot, error) {
+			return candidate.FetchLimitPool(ctx, poolType, date, limit)
+		},
+		func(candidate provider.LimitPoolProvider, snapshot *model.LimitPoolSnapshot, fetchErr error) (bool, error) {
+			if fetchErr != nil {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), fetchErr))
+				return false, nil
 			}
-			if !snapshot.HasData {
-				failures = append(failures, p.Name()+": empty pool is unknown, not confirmed zero")
-			} else {
-				failures = append(failures, p.Name()+": limit-pool rows are present but snapshot quality is unknown")
+			if snapshot != nil && strings.TrimSpace(snapshot.Source) != "" && snapshot.Source != candidate.Name() {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(),
+					errors.New("limit-pool source does not match Provider.Name()")))
+				return false, nil
 			}
-			continue
-		}
-		// total 是供应商报告总量；当前接口没有分页游标，未返回完整条数时显式降级。
-		markLimitPoolTruncated(snapshot)
-		if data, err := json.Marshal(snapshot); err == nil {
-			if cacheErr := s.cache.Set(ctx, key, data, ttl); cacheErr != nil {
-				s.logger.Warn("limit pool cache write failed", "type", poolType, "date", date, "error", cacheErr)
+			if err := validateLimitPoolSnapshotAt(poolType, date, limit, snapshot, s.nowUTC()); err != nil {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), err))
+				return false, nil
 			}
-		}
-		return snapshot, false, nil
+			if snapshot.HasData && snapshot.Total > len(snapshot.Items) {
+				// unknown 质量不能代替具体的覆盖率原因；只附加截断标记，不提升质量状态。
+				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "provider_limit_pool_response_truncated")
+			}
+			if !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
+				// 空池或有条目但父快照质量未知，都不能阻断后续 Provider。
+				if betterUnknownLimitPoolSnapshot(snapshot, unknownCandidate) {
+					unknownCandidate = snapshot
+				}
+				if !snapshot.HasData {
+					failures = append(failures, candidate.Name()+": empty pool is unknown, not confirmed zero")
+				} else {
+					failures = append(failures, candidate.Name()+": limit-pool rows are present but snapshot quality is unknown")
+				}
+				return false, nil
+			}
+			// total 是供应商报告总量；当前接口没有分页游标，未返回完整条数时显式降级。
+			markLimitPoolTruncated(snapshot)
+			if data, err := json.Marshal(snapshot); err == nil {
+				if cacheErr := s.cache.Set(ctx, key, data, ttl); cacheErr != nil {
+					s.logger.Warn("limit pool cache write failed", "type", poolType, "date", date, "error", cacheErr)
+				}
+			}
+			accepted = snapshot
+			return true, nil
+		},
+	)
+	if walkErr != nil {
+		return nil, false, walkErr
+	}
+	if accepted != nil {
+		return accepted, false, nil
 	}
 	if unknownCandidate != nil {
 		reason := "limit_pool_fallback_exhausted_without_usable_quality"
