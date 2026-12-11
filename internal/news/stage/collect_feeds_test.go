@@ -330,7 +330,7 @@ func TestFeedCollectionAdapterRecordsQualifiedAvailability(t *testing.T) {
 	}
 }
 
-func TestFeedCollectionAdapterFailsSourceWhenAvailabilityRecordFails(t *testing.T) {
+func TestFeedCollectionAdapterKeepsNewsWhenAvailabilityRecordFails(t *testing.T) {
 	registration := feedRegistration("cninfo", "announcements")
 	collector := &feedCollectorStub{entries: map[string][]app.CollectedSourceEntry{
 		"cninfo/announcements": {{Candidate: domain.Candidate{SourceItemID: "1225649440", PublishedAtRaw: "1793376000000"}}},
@@ -358,14 +358,19 @@ func TestFeedCollectionAdapterFailsSourceWhenAvailabilityRecordFails(t *testing.
 	if err := json.Unmarshal(result.Payload, &output); err != nil {
 		t.Fatal(err)
 	}
-	if output.FailedSourceCount != 1 || len(recorder.requests) != 1 {
-		t.Fatalf("record failure did not fail closed: output=%+v calls=%d", output, len(recorder.requests))
+	if output.FailedSourceCount != 0 || output.SuccessSourceCount != 1 || len(recorder.requests) != 1 {
+		t.Fatalf("availability evidence failure blocked usable News: output=%+v calls=%d", output, len(recorder.requests))
 	}
-	if len(output.Sources) != 1 || output.Sources[0].ErrorCode != "availability_evidence_record_failed" {
-		t.Fatalf("source outcome=%+v", output.Sources)
+	if len(output.Sources) != 1 ||
+		output.Sources[0].WarningCode != "availability_evidence_record_failed" ||
+		output.Sources[0].WarningDetail == "" || output.Sources[0].ErrorCode != "" {
+		t.Fatalf("source warning=%+v", output.Sources)
 	}
-	if output.IngestedCount != 0 || len(output.Sources[0].NewsIDs) != 0 || output.Sources[0].IngestedCount != 0 {
-		t.Fatalf("failed source still carries ingest projection: %+v", output)
+	if output.IngestedCount != 1 || len(output.Sources[0].NewsIDs) != 1 || output.Sources[0].IngestedCount != 1 {
+		t.Fatalf("successful ingest was hidden after evidence failure: %+v", output)
+	}
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"news_feed_availability_record_failed"}) {
+		t.Fatalf("warning reason codes=%v", result.ReasonCodes)
 	}
 	if err := ValidateFeedCollectionPayload(result.Payload); err != nil {
 		t.Fatalf("invalid Feed payload after record failure: %v", err)
@@ -419,7 +424,7 @@ func TestFeedCollectionAdapterReviewsRecordedAvailability(t *testing.T) {
 	}
 }
 
-func TestFeedCollectionAdapterFailsSourceWhenAvailabilityReviewFails(t *testing.T) {
+func TestFeedCollectionAdapterKeepsNewsWhenAvailabilityReviewFails(t *testing.T) {
 	registration := feedRegistration("cninfo", "announcements")
 	collector := &feedCollectorStub{entries: map[string][]app.CollectedSourceEntry{
 		"cninfo/announcements": {{Candidate: domain.Candidate{SourceItemID: "1225649440", PublishedAtRaw: "1793376000000"}}},
@@ -448,11 +453,13 @@ func TestFeedCollectionAdapterFailsSourceWhenAvailabilityReviewFails(t *testing.
 	if err := json.Unmarshal(result.Payload, &output); err != nil {
 		t.Fatal(err)
 	}
-	if output.FailedSourceCount != 1 || len(reviewer.requests) != 1 {
-		t.Fatalf("review failure did not fail closed: output=%+v calls=%d", output, len(reviewer.requests))
+	if output.FailedSourceCount != 0 || output.SuccessSourceCount != 1 || len(reviewer.requests) != 1 {
+		t.Fatalf("availability review failure blocked usable News: output=%+v calls=%d", output, len(reviewer.requests))
 	}
-	if len(output.Sources) != 1 || output.Sources[0].ErrorCode != "availability_decision_review_failed" {
-		t.Fatalf("source outcome=%+v", output.Sources)
+	if len(output.Sources) != 1 ||
+		output.Sources[0].WarningCode != "availability_decision_review_failed" ||
+		output.Sources[0].WarningDetail == "" || output.IngestedCount != 1 {
+		t.Fatalf("review warning lost successful ingest: %+v", output)
 	}
 	if len(result.QualifiedAvailability) != 0 {
 		t.Fatalf("failed review leaked in-process qualified candidates: %+v", result.QualifiedAvailability)

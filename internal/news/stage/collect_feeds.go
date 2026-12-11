@@ -50,7 +50,9 @@ type FeedSourceOutcome struct {
 	IngestedCount  int      `json:"ingested_count"`
 	NewsIDs        []string `json:"news_ids"`
 	ErrorCode      string   `json:"error_code"`
-	Retryable      bool     `json:"retryable"`
+	Retryable      bool   `json:"retryable"`
+	WarningCode    string `json:"warning_code,omitempty"`
+	WarningDetail  string `json:"warning_detail,omitempty"`
 }
 
 type FeedCollectionQualitySummary struct {
@@ -330,19 +332,15 @@ func (a *FeedCollectionAdapter) Execute(
 	reasonSet := make(map[string]struct{})
 	retryableFailureCount := 0
 	allQualifiedAvailability := make([]app.QualifiedCollectedAvailability, 0)
-	// A failed source must not carry persisted News IDs or ingest counters: the
-	// frozen payload schema rejects that combination. Availability post-processing
-	// runs after ingest, so its failure branches must undo the ingest projection
-	// while the idempotency prefix still prevents duplicate content ingest on retry.
-	failAfterIngest := func(outcome *FeedSourceOutcome, errorCode, reason string) {
-		output.IngestedCount -= outcome.IngestedCount
-		outcome.IngestedCount = 0
-		outcome.NewsIDs = []string{}
-		outcome.Status = "failed"
-		outcome.ErrorCode = errorCode
-		output.FailedSourceCount++
+	// Availability evidence/review enriches News records but is not required for
+	// the records themselves to be useful. Keep a successful ingest successful;
+	// expose enrichment failures as warnings instead of hiding persisted News IDs.
+	setAvailabilityWarning := func(outcome *FeedSourceOutcome, warningCode string, cause error, reason string) {
+		outcome.WarningCode = warningCode
+		if cause != nil {
+			outcome.WarningDetail = cause.Error()
+		}
 		reasonSet[reason] = struct{}{}
-		output.Sources = append(output.Sources, *outcome)
 	}
 	for _, resourceRef := range resourceRefs {
 		if err := ctx.Err(); err != nil {
@@ -476,7 +474,7 @@ func (a *FeedCollectionAdapter) Execute(
 				if ctxErr := ctx.Err(); ctxErr != nil {
 					return FeedCollectionResult{}, ctxErr
 				}
-				failAfterIngest(&outcome, "availability_evidence_record_failed", "news_feed_availability_record_failed")
+				setAvailabilityWarning(&outcome, "availability_evidence_record_failed", recordErr, "news_feed_availability_record_failed")
 				continue
 			}
 			if a.availabilityReviewer != nil && len(recordedEvidence) > 0 {
@@ -486,7 +484,7 @@ func (a *FeedCollectionAdapter) Execute(
 					if ctxErr := ctx.Err(); ctxErr != nil {
 						return FeedCollectionResult{}, ctxErr
 					}
-					failAfterIngest(&outcome, "availability_decision_review_failed", "news_feed_availability_review_failed")
+					setAvailabilityWarning(&outcome, "availability_decision_review_failed", reviewErr, "news_feed_availability_review_failed")
 					continue
 				}
 			}

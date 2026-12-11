@@ -26,7 +26,9 @@
           "ingested_count": {"type": "integer", "minimum": 0},
           "news_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
           "error_code": {"type": "string"},
-          "retryable": {"type": "boolean"}
+          "retryable": {"type": "boolean"},
+          "warning_code": {"type": "string"},
+          "warning_detail": {"type": "string"}
         },
         "required": ["source_id", "endpoint_id", "status", "collected_count", "ingested_count", "news_ids", "error_code", "retryable"],
         "additionalProperties": false

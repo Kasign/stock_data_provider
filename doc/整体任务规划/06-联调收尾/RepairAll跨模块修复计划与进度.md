@@ -1866,3 +1866,11 @@ News 诊断能力已由 News Bootstrap 对外提供，Server 不再直接消费 
 - `InputQualityFacts` 已记录 `requested_limit`、`expected_sample_bars`、`actual_coverage`、`minimum_coverage`；WebUI 的 `task-event-format.js` 已支持展示这些字段。当前用户提供的 Run 摘要未包含这些字段的实际值，因此还不能确认请求上限是否与 Stage limit 一致，也不能判断覆盖率 false 的直接原因。下一步需要该 Run 完整的 `diagnostic_details[].input_quality`。
 - Risk 的 `quant_risk_execution_failed` 是未知底层错误的通用投影。Quant Executor 的 `quantStageFailed` 已将原始 error 写入服务端结构化日志，包含 run_ref、stage_ref、attempt_ref、correlation_id；当前 Stage DiagnosticRefs 不包含内部错误文本。应先用上述关联字段核对同一 Run 的服务端日志，再决定是否需要额外面向 Owner 的安全诊断字段，不直接把原始数据库/网络错误暴露给 WebUI。
 - 本轮仅完成源码核查与结论记录；未修改门禁、未伪造 Stage 成功、未运行测试或 CI。状态：调查中。
+
+
+## 2026-12-11 News 入库成功但 Availability Evidence 失败
+
+- **状态：代码修改完成，针对性测试待执行；责任：News。**
+- Run `run_81604679d8d228649b2ae053d534fd73` 的 News Feed 已采集 9 条中证网公告，失败码为 `availability_evidence_record_failed`。根因处理不是放宽 PIT，而是修正 News Stage 对入库后附加证据失败的处理：旧逻辑清空已入库计数和 News IDs，造成结果与实际持久化可能不一致。
+- 新逻辑保留成功入库的 News，Evidence/Review 失败记录为 Warning（包含错误码和原始错误详情），不阻断 News 供后续研究使用。可用性时间证据缺失仍不生成 available_at，也不改变 PIT 规则。
+- 本轮自动化与真实部署验收状态待补充。
