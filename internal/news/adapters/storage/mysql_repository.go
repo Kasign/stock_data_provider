@@ -1078,7 +1078,6 @@ var requiredNewsSchemaTables = []string{
 	"news_identifiers",
 	"news_observations",
 	"news_item_versions",
-	"news_authorization_snapshots",
 	"news_evidence_snapshots",
 	"news_policy_versions",
 	"news_current_policy_versions",
