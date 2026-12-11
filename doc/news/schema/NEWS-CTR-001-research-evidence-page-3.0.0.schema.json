@@ -68,8 +68,6 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "authorization_ref",
-        "authorization_status",
         "available_at",
         "business_quality_status",
         "content_fingerprint",
