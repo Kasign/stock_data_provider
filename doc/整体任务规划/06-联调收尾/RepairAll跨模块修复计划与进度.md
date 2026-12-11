@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`f37d71aefb63abd679d2c401db8f72c4a249429c`。该 SHA 的 Required Checks `48700999561`、Go Test Suite `48700999402`、Integration CI `48700999512` 正在执行；未取得最终结论前不标记自动验收通过。上一代码 SHA `60d59a8` 的 Live Provider Probe `48700685124` 已通过，gofmt 检查曾失败，已在 `f37d71a` 修正并重新触发 Required Checks。AR-01 保留完全相同请求复用；宽窗口共享暂缓。AR-03/04 已完成代码改动，等待当前 SHA 自动验收。AR-02 真实部署 Run 尚未复验。
+- 当前代码基线：`f5b48ff67f5ecfb75f57d12108861589e5e62e0a`。该 SHA 的 Required Checks `48701696040`、Go Test Suite `48701696030`、Integration CI `48701696053`、Quant Module Validation `48701696155` 正在执行；前一 SHA `60d59a8` 的 Live Provider Probe `48700685124` 已通过。gofmt 问题已在 `f37d71a` 修正。AR-01 安全复用完成；AR-03/04 代码完成；AR-05 已核实保持现有简单规则。AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
@@ -102,7 +102,7 @@
 | 包 | 工作内容 | 退出条件 | 状态 |
 |---|---|---|---|
 | P0 基线归位 | 以当前 HEAD 回填 CI 证据；合并四项根因计划；关闭无源码证据的 AUDIT ID；删除阶段权重/8% 快照口径 | 单一权威任务清单，文档基线 = 当前 HEAD | DONE（本组收口） |
-| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 完成；AR-01 安全复用已实现；AR-02 真实 Run 待验收；AR-03/04 代码已完成、当前 SHA 自动验收中；AR-05 待核实 | AR-03/04 当前 SHA 自动验收通过；AR-02 真实 Run 验收；AR-05 核实后决定是否处理 | IN_PROGRESS（当前 SHA 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均 pending/in_progress；真实 Run 未验收） |
+| ARCH-008 架构、协议与重复逻辑收敛 | 五类协议盘点和 DEC-083 完成；AR-01 安全复用已实现；AR-02 真实 Run 待验收；AR-03/04 代码完成、自动验收中；AR-05 已核实保持现有简单规则 | AR-03/04 当前 SHA 自动验收通过；AR-02 真实 Run 验收 | IN_PROGRESS（当前 SHA 的 Required Checks、Go Test Suite、Integration CI、Quant Module Validation 均 in_progress；Live Provider Probe 前一 SHA 已通过；真实 Run 未验收） |
 | P1 完整报告闭环（v2） | 按 [09 v2 实施阶段](../../researchflow/09-完整报告Projector接线设计.md) P1-01～P1-11 执行：①契约 `run-result` **2.0.0**（MAJOR：`conclusion` 必填、`explanation` 可选、`explanation_status` 必填）+ DEC-080/PLAT-002 登记；②Research 提供"新闻结论（依单条新闻、规则、落 Claim）"与"报告结论（依全量、纯规则）"两个接口；③Researchflow 改为结论→证据单向校验、Projector 调用 Research 且 LLM 可空、降级报告、News+Quant 同 Run 并行、模板 `output_kind` 门禁；④Server/Web 装配 Research Service 与 Projector、Run DTO 1.1.0 + 报告读路由、页面展示 | 一条真实 Run 产出含 `conclusion` 的 RunResult 并授权读回；**无 LLM 路径必须通过**；L3 / 真实新闻源 / 真实 LLM 三档验收分别记录，缺档写 `NOT_RUN` | IN_PROGRESS（P1-01～P1-09 代码完成；P1-11 三档均 NOT_RUN，先完成 report.research L3，再做真实 News/LLM 验收；页面创建报告型任务仍待独立决策） |
 | P2 真实依赖验收 | LLM Gateway 真实调用；Provider/News Feed 真实 PIT 数据；Notification 部署 smoke（配置 Secret、建渠道/订阅、产生事件、核对 Delivery/Attempt、重启恢复、Unknown 语义） | 每项有真实证据或明确 `NOT_RUN`；无凭据不模拟 | PRODUCTION_PENDING |
 | P3 部署与 E2E | 旧 Analysis 表/迁移记录清理、部署冒烟、WebUI 完整报告展示与服务端 Run 历史列表、浏览器端到端 | 退役清单 4 项未勾选项全部闭环 | PRODUCTION_PENDING |
