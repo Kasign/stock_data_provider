@@ -188,7 +188,7 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 		{"bars below minimum", func(snapshot *CloseSeriesSnapshot) {
 			snapshot.Coverage.MinimumRequiredBars = 62
 		}, ReasonInputBarsBelowMinimum},
-				{"bar quality invalid", func(snapshot *CloseSeriesSnapshot) {
+		{"bar quality invalid", func(snapshot *CloseSeriesSnapshot) {
 			snapshot.Bars[0].QualityStatus = "suspect"
 		}, ReasonInputBarQualityInvalid},
 	}
