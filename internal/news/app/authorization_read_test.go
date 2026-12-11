@@ -35,7 +35,7 @@ func TestEvaluateNewsEvidenceReadAuthorizationUsesTransactionBoundCurrentPolicie
 		t.Fatalf("matching current policies rejected: %v", err)
 	}
 	current.Policies[0].Allows = false
-	err = usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current)
+	err := usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current)
 	if !errors.Is(err, ErrNewsCurrentPolicyDenied) { t.Fatalf("denied current policy was accepted: %v", err) }
 }
 
@@ -43,8 +43,7 @@ func TestEvaluateNewsEvidenceReadAuthorizationChecksObservationPolicyVersions(t 
 	observation := authorizationObservation()
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	current := allowedCurrentPolicySet(observation, now)
-	usecase, err := NewEvaluateNewsEvidenceReadAuthorization()
-	if err != nil { t.Fatal(err) }
+	usecase := NewEvaluateNewsEvidenceReadAuthorization()
 	usecase.now = func() time.Time { return now }
 	observation.EndpointPolicyVersionID = "endpoint-v2"
 	err = usecase.ExecuteWithCurrentPolicies(context.Background(), observation, "research_analysis", domain.AuthorizationContentSummary, current)
