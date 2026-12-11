@@ -1,7 +1,7 @@
 # Quant 模块卡点
 
-- 最后核验：2026-12-10
-- 代码基线：`6c5e967efd96f7f4dd6b1d89dba00b51b3ac2605`
+- 最后核验：2026-12-11
+- 代码基线：`1e6da9e4a738e8441d5b756fab5e9c1ab254ae66`
 - 模块当前状态：[Quant 当前任务状态](../../quant/当前任务状态和进度.md)
 - 模块任务范围：[Quant 模块总规划](../../quant/模块总任务规划和进度.md)
 
@@ -19,12 +19,19 @@
 
 SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合装配。SMA20 与首批 Close-only Factor 复用已授权 Close Series Snapshot。RiskDecision 是独立领域风险判断，不等于 Run 状态；当前 `quant.risk` 尚未注册为 `gate_type=hard_risk`，Run 级硬门禁执行仍未启用。未来启用时不得被评分、LLM 或 UI 覆盖。
 
-## 2026-12-09 分析任务日线准备缺口（代码已接线，待验证）
+## 2026-12-09 分析任务日线准备缺口（代码与自动验证完成，真实 Run 待验证）
 
 - 根因链路：Run 创建前原先只准备 Risk 交易事实；SMA20/Factor/Trend Worker 使用固定 `SystemAsOf` 做 PIT 读取，而 PIT Reader 不会触发 Provider 采集。行情页面当前 K 线不能证明对应历史版本已在 Run 的 `SystemAsOf` 前持久化。
 - 当前修复：`PrepareRunInputs` 在 `CreateRun` 采样 `SystemAsOf` 前，按 Stage 参数合并同证券日线窗口，调用 Data 当前视图 Application Port 准备未复权日线；Risk 准备独立执行。普通准备失败不阻断 Run，最终由各 Stage PIT/质量/覆盖率检查给出自己的结果。
-- 已增加针对窗口合并、不同证券、普通错误、超时及无效参数的测试；尚未执行 gofmt、Go Test、Race、Vet、CI 或真实 Run。
+- 已增加针对窗口合并、不同证券、普通错误、超时及无效参数的测试；SHA `1e6da9e4` 的 Required Checks、Go Test Suite、Integration CI、Quant Module Validation 全部通过。真实 Run 仍未提供，不能把自动验证当作生产数据验收。
 - 真实验收目标仍是：至少一个独立 Quant Stage 成功产出可读结果；不能以 Run 创建成功、预准备请求成功或某个 CI 通过替代。
+
+## 2026-12-11 ARCH-008 AR-01：Run 内日线快照复用（第一阶段）
+
+- SMA20、Factor、Trend 已通过同一个 Quant Bootstrap Run-scoped Creator 创建/复用 Close Series Snapshot；Stage Executor 将 `RunRef` 注入 Context。
+- 同 Run、证券、SystemAsOf、Provider 集合相同，且已有快照的日期范围和 Limit 覆盖新请求时复用；不跨 Run 共享授权引用。并发兼容请求去重，缓存 3 小时过期、最多 256 个 Run。
+- 测试覆盖覆盖范围复用、跨 Run/PIT 隔离、请求超范围、TTL 过期和并发去重；SHA `1e6da9e4` Quant Module Validation、Required Checks、Go Test Suite、Integration CI 全部通过。
+- 当前仍未完成最大窗口预规划：窄请求先创建、宽请求后到仍会另建快照。后续需在 RunRef、SystemAsOf 和全部 Stage 参数同时可用的 Researchflow/Quant Run 边界增加窄化准备入口；不能以错误复用小窗口快照换取去重。
 
 ## 2026-12-10 覆盖率与 Risk 事实口径复核
 
