@@ -172,7 +172,7 @@ func TestEventAndClaimChecksValidateSnapshots(t *testing.T) {
 		ScopeRefs:     []string{}, SystemAsOf: cutoff,
 		SupportingEvidenceRefs: []string{}, ContradictingEvidenceRefs: []string{},
 		RequiredDataRefs: []string{}, Status: researchclaim.StatusProposed,
-		Limitations:  []string{},
+		Limitations: []string{},
 	}
 	claimCheck, err := NewClaimCheck("research.claim.snapshot", "Claim 快照", true, claim, cutoff)
 	if err != nil {
