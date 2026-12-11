@@ -83,7 +83,6 @@ func TestNewsEvidenceReadSchemaRejectsInternalFields(t *testing.T) {
 			"quality_status":          "valid",
 			"system_observed_at":      "2026-12-05T09:00:00Z",
 			"content_level":           "summary",
-			"authorization_status":    "authorized",
 			"system_as_of":            "2026-12-05T09:00:00Z",
 			"relation_status":         "not_provided",
 			"authorization_ref":       "news_auth:sha256:aaa",
