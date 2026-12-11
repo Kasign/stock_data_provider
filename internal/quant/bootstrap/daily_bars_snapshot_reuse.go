@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -62,7 +63,7 @@ func (creator *runScopedDailyBarsSnapshotCreator) CreateDailyBarsCloseSeriesSnap
 	request quantcontract.SnapshotCreateRequest,
 ) (quantcontract.SnapshotReferences, error) {
 	if creator == nil || creator.base == nil || ctx == nil {
-		return quantcontract.SnapshotReferences{}, context.Canceled
+		return quantcontract.SnapshotReferences{}, errors.New("Quant Run-scoped DailyBars Snapshot Creator is unavailable")
 	}
 	runRef, _ := ctx.Value(quantRunRefContextKey{}).(string)
 	if runRef == "" {
@@ -79,7 +80,6 @@ func (creator *runScopedDailyBarsSnapshotCreator) CreateDailyBarsCloseSeriesSnap
 	// 不同 Run 使用不同锁，不互相阻塞。
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	cache.lastUsed = now
 	for _, item := range cache.snapshots {
 		if dailyBarsSnapshotRequestCovers(item.request, request) {
 			return item.refs, nil
