@@ -75,7 +75,7 @@ func TestQuantTrendStageExecutorMapsInputInapplicableReason(t *testing.T) {
 	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageBlocked || result.ProviderResult != nil {
 		t.Fatalf("inapplicable input must block without an output: %+v", result)
 	}
-	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_trend_input_coverage_below_policy"}) {
+	if !reflect.DeepEqual(result.ReasonCodes, []string{"quant_trend_input_coverage_insufficient"}) {
 		t.Fatalf("ReasonCodes = %v, want the exact applicability reason", result.ReasonCodes)
 	}
 }
