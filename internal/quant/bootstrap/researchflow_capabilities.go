@@ -319,29 +319,26 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					"symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
 				return nil
 			}
-			if err := prepareRiskFact("trading_status", func() error {
-				if c.tradingFactsPreparer == nil {
-					return nil
+			if c.tradingFactsPreparer != nil {
+				if err := prepareRiskFact("trading_status", func() error {
+					return c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+				}); err != nil {
+					return err
 				}
-				return c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
-			}); err != nil {
-				return err
 			}
-			if err := prepareRiskFact("order_book", func() error {
-				if c.orderBookFactsPreparer == nil {
-					return nil
+			if c.orderBookFactsPreparer != nil {
+				if err := prepareRiskFact("order_book", func() error {
+					return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
+				}); err != nil {
+					return err
 				}
-				return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
-			}); err != nil {
-				return err
 			}
-			if err := prepareRiskFact("limit_pool", func() error {
-				if c.limitPoolFactsPreparer == nil {
-					return nil
+			if c.limitPoolFactsPreparer != nil {
+				if err := prepareRiskFact("limit_pool", func() error {
+					return c.limitPoolFactsPreparer.PrepareLimitPoolFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+				}); err != nil {
+					return err
 				}
-				return c.limitPoolFactsPreparer.PrepareLimitPoolFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
-			}); err != nil {
-				return err
 			}
 		}
 	}
