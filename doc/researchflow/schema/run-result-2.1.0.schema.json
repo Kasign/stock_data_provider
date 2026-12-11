@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://researchflow.invalid/schema/run-result-2.1.0",
   "title": "Researchflow RunResult",
-  "description": "Researchflow-owned complete report projection 2.1.0. A deterministic rule-generated conclusion is mandatory; the non-authoritative LLM explanation is optional and its status is always recorded. Source bodies are never copied. Schema cannot express cross-field rules: explanation_status=complete iff explanation is non-null, and actionability=actionable implies data_status=complete with risk_decision.status=pass.",
+  "description": "Researchflow-owned complete report projection 2.1.0. A deterministic rule-generated conclusion is mandatory; the non-authoritative LLM explanation is optional and its status is always recorded. The report carries authorized News metadata and excerpts when available, Research Claim statements, and validated Run-associated Quant payloads; it never copies unrestricted full source bodies. Schema cannot express cross-field rules: explanation_status=complete iff explanation is non-null, and actionability=actionable implies data_status=complete with risk_decision.status=pass.",
   "type": "object",
   "additionalProperties": false,
   "required": [
