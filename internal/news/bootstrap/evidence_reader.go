@@ -13,9 +13,6 @@ func NewResearchEvidenceReader(repository *Repository) (newscontract.EvidenceRea
 	if repository == nil || repository.ports == nil {
 		return nil, errors.New("News Evidence reader requires the News Repository")
 	}
-	authorizer, err := newsapp.NewEvaluateNewsEvidenceReadAuthorization()
-	if err != nil {
-		return nil, err
-	}
+	authorizer := newsapp.NewEvaluateNewsEvidenceReadAuthorization()
 	return newsapp.NewGetEvidence(repository.ports, authorizer)
 }
