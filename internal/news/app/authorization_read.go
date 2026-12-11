@@ -65,11 +65,8 @@ func (u *EvaluateNewsEvidenceReadAuthorization) Execute(
 	purposeCode string,
 	contentLevel domain.AuthorizationContentLevel,
 ) error {
-	if u == nil || u.policies == nil || u.now == nil || ctx == nil ||
-		domain.ValidateNewsAuthorizationBindingForEvidence(binding, observation, version) != nil ||
-		binding.CallerRef != callerRef || binding.PurposeCode != purposeCode ||
-		binding.RequestedContentLevel != contentLevel {
-		return ErrInvalidAuthorizationSnapshot
+	if u == nil || u.policies == nil || u.now == nil || ctx == nil || observation.ID == "" || purposeCode == "" || contentLevel == "" {
+		return ErrInvalidEvidenceQuery
 	}
 	if err := ctx.Err(); err != nil {
 		return err
