@@ -36,7 +36,7 @@ func validCompositionInput() ResultCompositionInput {
 				SubjectRefs: []string{"600000.SH"}, PublishedAt: nil, AvailableAt: timePointer(now.Add(-time.Minute)),
 				SystemObservedAt: now, ValidTimeStart: nil, ValidTimeEnd: nil, SystemAsOf: now,
 				Stance: "supports", QualityStatus: "valid", ContentLevel: "summary",
-				AuthorizationRef: "auth-ev-1", Limitations: []string{"仅覆盖已授权的输入快照"},
+				Limitations: []string{},
 			},
 			EvidenceID:         "ev-1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -62,7 +62,7 @@ func validCompositionInput() ResultCompositionInput {
 			ModelRequested: "model-a", ModelActual: "model-a", ModelVersion: "v1",
 			StartedAt: now, FinishedAt: now, DurationMS: 1,
 		},
-		Limitations: []string{"仅覆盖已授权的输入快照"},
+		Limitations: []string{"仅覆盖本次读取的输入"},
 	}
 }
 
