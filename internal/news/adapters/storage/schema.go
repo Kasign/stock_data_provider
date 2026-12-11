@@ -125,7 +125,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("News schema validation requires context and MariaDB")
 	}
 
-	const tableNames = "'news_items', 'news_identifiers', 'news_observations', 'news_item_versions', 'news_authorization_snapshots', 'news_evidence_snapshots', 'news_policy_versions', 'news_current_policy_versions', 'news_version_availability_evidence', 'news_version_availability_decisions'"
+	const tableNames = "'news_items', 'news_identifiers', 'news_observations', 'news_item_versions', 'news_evidence_snapshots', 'news_policy_versions', 'news_current_policy_versions', 'news_version_availability_evidence', 'news_version_availability_decisions'"
 	tableRows, err := db.QueryContext(ctx, "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND LEFT(table_name, 5) = 'news_' ORDER BY table_name")
 	if err != nil {
 		return fmt.Errorf("inspect News schema tables: %w", err)
