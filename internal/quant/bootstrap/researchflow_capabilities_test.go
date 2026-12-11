@@ -21,6 +21,8 @@ type quantCapabilityRiskPorts struct {
 	quantcontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
 	quantcontract.TradingFactsPreparer
+	quantcontract.OrderBookFactsPreparer
+	quantcontract.LimitPoolFactsPreparer
 	quantcontract.OrderBookSnapshotCreator
 	quantcontract.OrderBookFactsReader
 	quantcontract.LimitPoolSnapshotCreator
@@ -169,6 +171,32 @@ func (p *quantCapabilityTradingFactsPreparer) PrepareTradingFacts(_ context.Cont
 	return p.err
 }
 
+type quantCapabilityOrderBookFactsPreparer struct {
+	calls  int
+	symbol string
+	err    error
+}
+
+func (p *quantCapabilityOrderBookFactsPreparer) PrepareOrderBookFacts(_ context.Context, symbol string) error {
+	p.calls++
+	p.symbol = symbol
+	return p.err
+}
+
+type quantCapabilityLimitPoolFactsPreparer struct {
+	calls     int
+	symbol    string
+	tradeDate string
+	err       error
+}
+
+func (p *quantCapabilityLimitPoolFactsPreparer) PrepareLimitPoolFacts(_ context.Context, symbol, tradeDate string) error {
+	p.calls++
+	p.symbol = symbol
+	p.tradeDate = tradeDate
+	return p.err
+}
+
 func TestPrepareRunInputsDoesNotBlockRunWhenRiskPreparationFails(t *testing.T) {
 	preparer := &quantCapabilityTradingFactsPreparer{err: errors.New("source temporarily unavailable")}
 	capabilities := &ResearchflowCapabilities{tradingFactsPreparer: preparer}
@@ -211,6 +239,28 @@ func (p *quantCapabilityDailyBarsPreparer) GetDailyBarsV2(_ context.Context, que
 		return marketdataapp.DailyBarsV2Snapshot{}, err
 	}
 	return marketdataapp.DailyBarsV2Snapshot{}, p.err
+}
+
+func TestPrepareRunInputsPreparesAllRiskFactsBeforeCreateRun(t *testing.T) {
+	trading := &quantCapabilityTradingFactsPreparer{}
+	orderBook := &quantCapabilityOrderBookFactsPreparer{err: errors.New("order-book source temporarily unavailable")}
+	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
+	capabilities := &ResearchflowCapabilities{
+		tradingFactsPreparer: trading, orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+	}
+	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("one unavailable Risk fact must not block Run creation: %v", err)
+	}
+	if trading.calls != 1 || trading.symbol != "600519.SH" || trading.tradeDate != "2026-12-04" {
+		t.Fatalf("trading-status facts were not prepared: %+v", trading)
+	}
+	if orderBook.calls != 1 || orderBook.symbol != "600519.SH" {
+		t.Fatalf("order-book facts were not attempted: %+v", orderBook)
+	}
+	if limitPool.calls != 1 || limitPool.symbol != "600519.SH" || limitPool.tradeDate != "2026-12-04" {
+		t.Fatalf("limit-pool facts were not prepared: %+v", limitPool)
+	}
 }
 
 func TestPrepareRunInputsMergesDailyBarsWindowsBySymbol(t *testing.T) {

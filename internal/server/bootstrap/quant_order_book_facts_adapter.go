@@ -34,6 +34,26 @@ func newQuantOrderBookFactsAdapter(data quantOrderBookFactsPort) (*quantOrderBoo
 	return &quantOrderBookFactsAdapter{data: data}, nil
 }
 
+type quantOrderBookFactsPreparationPort interface {
+	PersistOrderBookFactsSnapshot(context.Context, string, time.Time, string) (string, error)
+}
+
+// PrepareOrderBookFacts 在 Run 固定 SystemAsOf 前采集最新盘口快照，不提前签发授权。
+// Risk Stage 后续创建授权时会复用这份已持久化快照。
+func (adapter *quantOrderBookFactsAdapter) PrepareOrderBookFacts(ctx context.Context, symbol string) error {
+	if adapter == nil || adapter.data == nil || ctx == nil {
+		return errors.New("Quant order-book facts preparer is unavailable")
+	}
+	preparer, ok := adapter.data.(quantOrderBookFactsPreparationPort)
+	if !ok {
+		return errors.New("Data order-book facts pre-run preparation is unavailable")
+	}
+	if _, err := preparer.PersistOrderBookFactsSnapshot(ctx, symbol, time.Time{}, quantcontract.RiskPurposeCode); err != nil {
+		return fmt.Errorf("Data PersistOrderBookFactsSnapshot: %w", err)
+	}
+	return nil
+}
+
 func (adapter *quantOrderBookFactsAdapter) CreateOrderBookFactsSnapshot(
 	ctx context.Context, symbol string, systemAsOf time.Time, purpose string,
 ) (string, string, error) {
@@ -93,3 +113,4 @@ func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 
 var _ quantcontract.OrderBookSnapshotCreator = (*quantOrderBookFactsAdapter)(nil)
 var _ quantcontract.OrderBookFactsReader = (*quantOrderBookFactsAdapter)(nil)
+var _ quantcontract.OrderBookFactsPreparer = (*quantOrderBookFactsAdapter)(nil)

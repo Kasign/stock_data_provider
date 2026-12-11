@@ -33,6 +33,30 @@ func newQuantLimitPoolFactsAdapter(data quantLimitPoolFactsPort) (*quantLimitPoo
 	return &quantLimitPoolFactsAdapter{data: data}, nil
 }
 
+type quantLimitPoolFactsPreparationPort interface {
+	PersistLimitPoolFactsSnapshot(context.Context, string, string, time.Time, string) (string, error)
+}
+
+// PrepareLimitPoolFacts 在 Run 固定 SystemAsOf 前采集并持久化当日全量涨跌停池。
+// 该入口不签发授权；Risk Stage 后续会按 Run 身份签发并读取授权。
+func (adapter *quantLimitPoolFactsAdapter) PrepareLimitPoolFacts(
+	ctx context.Context, symbol, tradeDate string,
+) error {
+	if adapter == nil || adapter.data == nil || ctx == nil {
+		return errors.New("Quant limit-pool facts preparer is unavailable")
+	}
+	preparer, ok := adapter.data.(quantLimitPoolFactsPreparationPort)
+	if !ok {
+		return errors.New("Data limit-pool facts pre-run preparation is unavailable")
+	}
+	if _, err := preparer.PersistLimitPoolFactsSnapshot(
+		ctx, symbol, tradeDate, time.Time{}, quantcontract.RiskPurposeCode,
+	); err != nil {
+		return fmt.Errorf("Data PersistLimitPoolFactsSnapshot: %w", err)
+	}
+	return nil
+}
+
 func (adapter *quantLimitPoolFactsAdapter) CreateLimitPoolFactsSnapshot(
 	ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
 ) (string, string, error) {
@@ -94,3 +118,4 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 
 var _ quantcontract.LimitPoolSnapshotCreator = (*quantLimitPoolFactsAdapter)(nil)
 var _ quantcontract.LimitPoolFactsReader = (*quantLimitPoolFactsAdapter)(nil)
+var _ quantcontract.LimitPoolFactsPreparer = (*quantLimitPoolFactsAdapter)(nil)

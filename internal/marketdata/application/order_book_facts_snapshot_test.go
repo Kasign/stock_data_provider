@@ -196,6 +196,23 @@ func TestOrderBookFactsSnapshotCollectorPersistsWithoutAuthorization(t *testing.
 	}
 }
 
+func TestOrderBookFactsSnapshotCollectorRefreshesDuringPreRunPreparation(t *testing.T) {
+	snapshot, book := orderBookApplicationSnapshot(t)
+	repository := &orderBookSnapshotRepositoryStub{reusable: snapshot}
+	collector, err := NewOrderBookFactsSnapshotCollector(orderBookReaderStub{book: book}, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600519.SH", time.Time{}, "risk_review")
+	if err != nil {
+		t.Fatalf("pre-run Persist() error = %v", err)
+	}
+	if ref == "" || !repository.saved || repository.lookupCalls != 0 {
+		t.Fatalf("pre-run preparation must fetch and persist a fresh book: ref=%q saved=%v lookups=%d",
+			ref, repository.saved, repository.lookupCalls)
+	}
+}
+
 func TestOrderBookFactsSnapshotCollectorReusesAsOfSnapshotWithoutProvider(t *testing.T) {
 	snapshot, _ := orderBookApplicationSnapshot(t)
 	publishedAt, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)

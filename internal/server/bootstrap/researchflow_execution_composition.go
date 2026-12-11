@@ -113,6 +113,8 @@ func newResearchflowComposition(
 				DailyBarsSnapshotCreator: dailyBarsAdapter, CloseSeriesSnapshotReader: dailyBarsAdapter,
 				TradingFactsSnapshotCreator: tradingFactsAdapter, TradingFactsReader: tradingFactsAdapter,
 				TradingFactsPreparer:     tradingFactsAdapter,
+				OrderBookFactsPreparer:   orderBookAdapter,
+				LimitPoolFactsPreparer:   limitPoolAdapter,
 				DailyBarsPreparer:        dataModule,
 				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
 				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,

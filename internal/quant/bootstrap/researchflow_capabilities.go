@@ -35,6 +35,8 @@ type ResearchflowDependencies struct {
 	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
 	TradingFactsPreparer        quantcontract.TradingFactsPreparer
+	OrderBookFactsPreparer      quantcontract.OrderBookFactsPreparer
+	LimitPoolFactsPreparer      quantcontract.LimitPoolFactsPreparer
 	DailyBarsPreparer           marketdataapp.DailyBarsV2Reader
 	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
 	OrderBookFactsReader        quantcontract.OrderBookFactsReader
@@ -50,8 +52,10 @@ type ResearchflowCapabilities struct {
 	declaration          stageport.ModuleCapabilities
 	db                   *sql.DB
 	repository           resultRepository
-	tradingFactsPreparer quantcontract.TradingFactsPreparer
-	dailyBarsPreparer    marketdataapp.DailyBarsV2Reader
+	tradingFactsPreparer   quantcontract.TradingFactsPreparer
+	orderBookFactsPreparer quantcontract.OrderBookFactsPreparer
+	limitPoolFactsPreparer  quantcontract.LimitPoolFactsPreparer
+	dailyBarsPreparer      marketdataapp.DailyBarsV2Reader
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
@@ -172,8 +176,10 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository,
-		tradingFactsPreparer: dependencies.TradingFactsPreparer,
-		dailyBarsPreparer:    dependencies.DailyBarsPreparer,
+		tradingFactsPreparer:   dependencies.TradingFactsPreparer,
+		orderBookFactsPreparer: dependencies.OrderBookFactsPreparer,
+		limitPoolFactsPreparer: dependencies.LimitPoolFactsPreparer,
+		dailyBarsPreparer:      dependencies.DailyBarsPreparer,
 	}, nil
 }
 
@@ -186,9 +192,9 @@ type dailyBarsPreparationWindow struct {
 	limit  int
 }
 
-// PrepareRunInputs 在 CreateRun 采样 SystemAsOf 前，先通过 Data 当前视图读取准备
-// Quant 日线。Data 自己负责缓存命中、数据库缺口识别和 Provider fallback；
-// Worker 后续仍使用固定 SystemAsOf 执行 PIT 读取，不会把当前视图当作 PIT 结果。
+// PrepareRunInputs 在 CreateRun 采样 SystemAsOf 前准备本次 Run 的 Quant 输入。
+// 日线由 Data 负责本地复用、缺口补齐和 Provider fallback；Risk 的交易状态、盘口和
+// 涨跌停池分别提前固化为事实快照。Worker 后续仍按固定 SystemAsOf 读取授权快照。
 func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, parameters json.RawMessage) error {
 	if c == nil {
 		return errors.New("Quant pre-run preparation is unavailable")
@@ -284,22 +290,58 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 		}
 	}
 
-	// Risk 交易事实独立准备；失败只影响 Risk 自身后续 PIT Stage，不阻断其他 Stage。
-	if c.tradingFactsPreparer != nil {
-		var riskInput struct {
-			Symbol    string `json:"symbol"`
-			TradeDate string `json:"trade_date"`
-		}
-		if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 &&
-			json.Unmarshal(rawRisk, &riskInput) == nil &&
-			strings.TrimSpace(riskInput.Symbol) != "" && strings.TrimSpace(riskInput.TradeDate) != "" {
-			if err := c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate); err != nil {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return ctxErr
+	// Risk 的三类事实都在 Run.SystemAsOf 固定前准备。每类独立尝试，单一来源失败
+	// 只影响 Risk 对应事实，不阻断 Run 或其他 Stage；Stage 执行时复用已持久化快照。
+	var riskInput struct {
+		Symbol    string `json:"symbol"`
+		TradeDate string `json:"trade_date"`
+	}
+	if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 &&
+		json.Unmarshal(rawRisk, &riskInput) == nil {
+		riskInput.Symbol = strings.TrimSpace(riskInput.Symbol)
+		riskInput.TradeDate = strings.TrimSpace(riskInput.TradeDate)
+		if riskInput.Symbol != "" && validPreparationDateRange(riskInput.TradeDate, riskInput.TradeDate) {
+			prepareRiskFact := func(kind string, prepare func() error) error {
+				if prepare == nil {
+					return nil
 				}
-				slog.Warn("Quant Risk pre-run trading-facts preparation failed; continuing Run creation",
-					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol,
-					"trade_date", riskInput.TradeDate, "error", err)
+				if err := prepare(); err != nil {
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return ctxErr
+					}
+					slog.Warn("Quant Risk pre-run fact preparation failed; continuing Run creation",
+						"stage_code", QuantRiskStageCode, "fact_kind", kind,
+						"symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate, "error", err)
+					return nil
+				}
+				slog.Info("Quant Risk pre-run fact preparation completed",
+					"stage_code", QuantRiskStageCode, "fact_kind", kind,
+					"symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
+				return nil
+			}
+			if err := prepareRiskFact("trading_status", func() error {
+				if c.tradingFactsPreparer == nil {
+					return nil
+				}
+				return c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+			}); err != nil {
+				return err
+			}
+			if err := prepareRiskFact("order_book", func() error {
+				if c.orderBookFactsPreparer == nil {
+					return nil
+				}
+				return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
+			}); err != nil {
+				return err
+			}
+			if err := prepareRiskFact("limit_pool", func() error {
+				if c.limitPoolFactsPreparer == nil {
+					return nil
+				}
+				return c.limitPoolFactsPreparer.PrepareLimitPoolFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+			}); err != nil {
+				return err
 			}
 		}
 	}

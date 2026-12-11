@@ -39,9 +39,21 @@ type TradingFactsSnapshotCreator interface {
 	CreateTradingFactsSnapshot(context.Context, string, string, time.Time, string) (string, string, error)
 }
 
-// TradingFactsPreparer 在 Run.SystemAsOf 固定前准备 Risk 所需的 Data PIT 事实。
+// TradingFactsPreparer 在 Run.SystemAsOf 固定前准备交易状态 PIT 事实。
 type TradingFactsPreparer interface {
 	PrepareTradingFacts(context.Context, string, string) error
+}
+
+// OrderBookFactsPreparer 在 Run.SystemAsOf 固定前采集并持久化最新盘口事实。
+// 这里只预置事实，不签发授权；Risk Stage 执行时再按 Run 身份签发授权。
+type OrderBookFactsPreparer interface {
+	PrepareOrderBookFacts(context.Context, string) error
+}
+
+// LimitPoolFactsPreparer 在 Run.SystemAsOf 固定前采集并持久化当日全量涨跌停池。
+// 这里只预置事实，不签发授权；Risk Stage 执行时再按 Run 身份签发授权。
+type LimitPoolFactsPreparer interface {
+	PrepareLimitPoolFacts(context.Context, string, string) error
 }
 
 type OrderBookSnapshotCreator interface {

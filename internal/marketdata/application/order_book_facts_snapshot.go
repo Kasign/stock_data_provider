@@ -52,12 +52,12 @@ func NewOrderBookFactsSnapshotCollector(
 	return &OrderBookFactsSnapshotCollector{reader: reader, repository: repository}, nil
 }
 
-// Persist 幂等地产出快照并返回其引用：已有「不晚于 system_as_of」的快照时直接复用。
-// 它只做事实固化，不产生任何授权决策。
+// Persist 产出并持久化盘口事实快照，不产生任何授权决策。
+// 指定 systemAsOf 时复用不晚于该时点的快照；零值用于 Run 前准备，必须重新读取盘口，
+// 避免把上一次 Run 的旧盘口当成当前可成交量。
 //
-// systemAsOf 为零值时表示「以实际系统观测时刻作为快照时点」。这是采集工具在 Run
-// 之前预置事实的正确语义；调用方若先取「现在」再采集，观测必然晚于该时点，PIT 会
-// （正确地）拒绝。
+// systemAsOf 为零值时，快照时点使用 Provider 返回的实际系统观测时刻。Run 创建后，
+// Stage Creator 会按 Run.SystemAsOf 复用这份更早发布的快照并签发授权。
 func (c *OrderBookFactsSnapshotCollector) Persist(
 	ctx context.Context, symbol string, systemAsOf time.Time, purpose string,
 ) (string, error) {
@@ -75,11 +75,6 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 	if strings.TrimSpace(purpose) == "" {
 		return "", errors.New("order-book facts snapshot purpose is required")
 	}
-	reuseAsOf := systemAsOf
-	if asOfFromObservation {
-		// 还没有确定的时点：用「现在」作为复用上界，找到的旧快照一定早于即将产生的观测。
-		reuseAsOf = time.Now().UTC()
-	}
 	_, callerRef, _, err := trustedDataPrincipal(ctx)
 	if err != nil {
 		return "", err
@@ -90,21 +85,23 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 
 	// 优先复用「不晚于评估时点」的最新盘口事实；旧事实能否使用由 Quant 绑定层
 	// 按新鲜度裁决，这里只保证 PIT 上界。没有可复用快照才读取实时 Provider。
-	existing, err := c.repository.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, symbol, purpose, reuseAsOf)
-	switch {
-	case err == nil:
-		if existing.Manifest.Symbol != symbol || existing.Manifest.PurposeCode != purpose {
-			return "", errors.New("reused order-book facts snapshot binding does not match the request")
+	if !asOfFromObservation {
+		existing, err := c.repository.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, symbol, purpose, systemAsOf)
+		switch {
+		case err == nil:
+			if existing.Manifest.Symbol != symbol || existing.Manifest.PurposeCode != purpose {
+				return "", errors.New("reused order-book facts snapshot binding does not match the request")
+			}
+			reusedAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
+			if parseErr != nil || reusedAsOf.After(systemAsOf) {
+				return "", errors.New("reused order-book facts snapshot was published after the requested system_as_of")
+			}
+			return existing.Manifest.SnapshotRef, nil
+		case errors.Is(err, snapshotport.ErrOrderBookFactsSnapshotNotFound):
+			// 继续走真实 Provider。
+		default:
+			return "", fmt.Errorf("lookup reusable order-book facts Snapshot: %w", err)
 		}
-		reusedAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
-		if parseErr != nil || reusedAsOf.After(reuseAsOf) {
-			return "", errors.New("reused order-book facts snapshot was published after the requested system_as_of")
-		}
-		return existing.Manifest.SnapshotRef, nil
-	case errors.Is(err, snapshotport.ErrOrderBookFactsSnapshotNotFound):
-		// 继续走真实 Provider。
-	default:
-		return "", fmt.Errorf("lookup reusable order-book facts Snapshot: %w", err)
 	}
 
 	book, err := c.reader.FetchOrderBook(ctx, symbol)
