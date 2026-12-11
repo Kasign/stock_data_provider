@@ -58,7 +58,6 @@ func TestQuantResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	}
 }
 
-
 func TestQuantRiskTemplateVersionTracksItsOutputRegistryOnly(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
 	policies, err := BuildModuleResourcePolicies(declaration)
