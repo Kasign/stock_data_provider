@@ -80,7 +80,7 @@ type PersistedNewsClaim struct {
 	EpistemicType             string   `json:"epistemic_type"`
 	SupportingEvidenceRefs    []string `json:"supporting_evidence_refs"`
 	ContradictingEvidenceRefs []string `json:"contradicting_evidence_refs"`
-	Limitations []string `json:"limitations"`
+	Limitations               []string `json:"limitations"`
 }
 
 // PersistedQuantDetail carries the validated Run-associated Quant payload for display.
