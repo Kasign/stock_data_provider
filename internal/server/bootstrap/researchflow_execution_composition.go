@@ -65,7 +65,7 @@ func newResearchflowComposition(
 	}
 	var (
 		llmProvider     llm.Provider
-		llmProviderID  string
+		llmProviderID   string
 		llmModel        string
 		llmCapabilities llm.CapabilityState
 	)
