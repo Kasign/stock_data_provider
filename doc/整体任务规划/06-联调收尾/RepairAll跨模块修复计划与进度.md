@@ -3,7 +3,7 @@
 - 仓库：`Kasign/stock_data_provider`
 - 当前执行分支：`repair_all`
 - 更新日期：2026-12-11
-- 当前代码基线：`60d59a8f5ce0fca3af3f41f49b43e9ad73f5fcff`。当前 SHA 的 Required Checks `48700685130`、Go Test Suite `48700685138`、Integration CI `48700685111`、Live Provider Probe `48700685124` 正在执行；未取得最终结论前不标记自动验收通过。AR-01 保留完全相同请求复用；宽窗口共享暂缓。AR-03/04 已完成代码改动，等待当前 SHA 自动验收。AR-02 真实部署 Run 尚未复验。
+- 当前代码基线：`f37d71aefb63abd679d2c401db8f72c4a249429c`。该 SHA 的 Required Checks `48700999561`、Go Test Suite `48700999402`、Integration CI `48700999512` 正在执行；未取得最终结论前不标记自动验收通过。上一代码 SHA `60d59a8` 的 Live Provider Probe `48700685124` 已通过，gofmt 检查曾失败，已在 `f37d71a` 修正并重新触发 Required Checks。AR-01 保留完全相同请求复用；宽窗口共享暂缓。AR-03/04 已完成代码改动，等待当前 SHA 自动验收。AR-02 真实部署 Run 尚未复验。
 - 本文是跨模块当前状态、执行顺序和验收要求的唯一权威来源；不复制模块内部任务表、Schema 或契约定义。
 - 任务口径按项目量级收口为"一条生产闭环 + 一次部署验收 + 一个回归门禁"；下方按日期排列的内容为审计历史，不另立任务线或阶段权重。
 
