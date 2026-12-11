@@ -27,13 +27,22 @@ func (s evidenceIdentityStub) ListEvidenceIdentities(context.Context, string) ([
 
 type evidenceReadStub struct {
 	records   map[string]newscontract.ResearchEvidenceRecord
-	byNewsErr map[string]error
-	requests  []newscontract.GetEvidenceRequest
-	err       error
+	byNewsErr     map[string]error
+	byNewsCallErr map[string]map[int]error
+	readCounts    map[string]int
+	requests      []newscontract.GetEvidenceRequest
+	err           error
 }
 
 func (s *evidenceReadStub) read(_ context.Context, _ string, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	s.requests = append(s.requests, request)
+	if s.readCounts == nil {
+		s.readCounts = map[string]int{}
+	}
+	s.readCounts[request.NewsID]++
+	if err := s.byNewsCallErr[request.NewsID][s.readCounts[request.NewsID]]; err != nil {
+		return newscontract.ResearchEvidenceRecord{}, err
+	}
 	if err := s.byNewsErr[request.NewsID]; err != nil {
 		return newscontract.ResearchEvidenceRecord{}, err
 	}
@@ -277,6 +286,23 @@ func TestRunEvidenceMaterializerSkipsOnlyPITInvisibleNewsAndReportsDegradation(t
 	}
 	if len(read.requests) != 4 {
 		t.Fatalf("expected one initial read per Run identity plus one version-bound content read for the authorized item, got %d", len(read.requests))
+	}
+}
+
+func TestRunEvidenceMaterializerOmitsEvidenceWhenContentReauthorizationIsDenied(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+	read.byNewsCallErr = map[string]map[int]error{
+		"news:1": {2: newscontract.ErrEvidenceAuthorizationDenied},
+	}
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Records) != 0 || len(result.Contents) != 0 ||
+		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_content_not_authorized" {
+		t.Fatalf("Evidence denied on the content re-read must not enter the report Context: %+v", result)
 	}
 }
 

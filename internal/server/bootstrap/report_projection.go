@@ -71,7 +71,6 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		if err != nil {
 			return researchflowbootstrap.ReportEvidenceInput{}, err
 		}
-		input.Records = append(input.Records, record)
 		content, contentErr := m.readReportContent(ctx, runRef, newsID, record)
 		if errors.Is(contentErr, newscontract.ErrEvidencePITNotFound) {
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_not_pit_visible")
@@ -84,6 +83,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		if contentErr != nil {
 			return researchflowbootstrap.ReportEvidenceInput{}, contentErr
 		}
+		input.Records = append(input.Records, record)
 		if content.ContentExcerpt == nil || strings.TrimSpace(*content.ContentExcerpt) == "" {
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_unavailable")
 			continue
