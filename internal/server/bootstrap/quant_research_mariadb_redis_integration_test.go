@@ -1000,4 +1000,3 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("real News time/availability limits must be disclosed without blocking the report: %+v", payload.Conclusion)
 	}
 }
-
