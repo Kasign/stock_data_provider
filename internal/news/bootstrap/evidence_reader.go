@@ -17,5 +17,5 @@ func NewResearchEvidenceReader(repository *Repository) (newscontract.EvidenceRea
 	if err != nil {
 		return nil, err
 	}
-	return newsapp.NewGetEvidence(repository.ports, repository.ports, authorizer)
+	return newsapp.NewGetEvidence(repository.ports, authorizer)
 }
