@@ -12,7 +12,7 @@
 
 - 真实部署启动日志显示：所有模块迁移成功，启动退出发生在发布 `quant.risk@2.0.0` 时，数据库返回同 Ref+Version 模板不可变冲突；Tushare `quotes` 警告与退出无关。
 - 根因：Quant 提交 `043d920d` 将 Risk Output Registry 从 `2.0.0` 升至 `2.0.1`，Researchflow 模板仍声明 `quant.risk@2.0.0`。模板内容绑定 Output Registry 版本，导致同版本指纹变化。
-- 定点修正：仅将 `quant.risk` Workflow Template 从 `2.0.0` 升至 `2.0.1`，使其绑定 Quant 已升级的 Risk Output Registry `2.0.1`；RetryPolicy 的执行规则未变化，引用保持 `quant.risk.retry@2.0.0`。`quant.research` 与 `report.research` 仍绑定合并 Output Registry `2.0.0`，其模板定义指纹没有变化，因此保留正式版本 `1.0.0` 和原冻结指纹。保留同 Ref+Version 不可变规则，不覆盖旧记录，也不清理 Run 历史。
+- 定点修正：仅将 `quant.risk` Workflow Template 从 `2.0.0` 升至 `2.0.1`，使其绑定 Quant 已升级的 Risk Output Registry `2.0.1`；RetryPolicy 的执行规则未变化，引用保持 `quant.risk.retry@2.0.0`。`quant.research` 与 `report.research` 分别仍绑定合并 Output Registry `1.8.0` 与 `2.0.0`，其模板定义指纹没有变化，因此保留正式版本 `1.0.0` 和原冻结指纹。保留同 Ref+Version 不可变规则，不覆盖旧记录，也不清理 Run 历史。
 - 首轮 CI 暴露两项冻结指纹未同步与一处 WebUI 旧版本断言，已按 CI 实际输出修正。当前最新 SHA 与 CI 状态以 GitHub Actions 实时查询为准；服务重启及真实 Run 尚未复验。
 - 当前 `repair_all` HEAD：`c184d1b5685d7231d3723c46f0d02543e72122e9`；该 SHA 的 Required Checks / Go Test Suite / Integration CI 均在运行中，尚无最终通过结论。
 

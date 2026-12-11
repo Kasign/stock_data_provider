@@ -188,6 +188,6 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ### 2026-12-08 执行预算补充
 
-- `quant.research` 与 `report.research` 当前版本均为 `1.0.0`，绑定合并 Output Registry `2.0.0`；`quant.risk` 单 Stage 模板为 `2.0.1`，绑定 Risk Output Registry `2.0.1`。
+- `quant.research` 与 `report.research` 当前版本均为 `1.0.0`，分别绑定合并 Output Registry `1.8.0` 与 `2.0.0`；`quant.risk` 单 Stage 模板为 `2.0.1`，绑定 Risk Output Registry `2.0.1`。
 - Run 默认总 Deadline 为 120 分钟，可由 Server 配置覆盖；创建请求从输入准备入口开始计时，输入准备、排队、重试与全部 Stage 共用该预算。
 - Stage/Attempt 不再设置独立业务超时；Worker 执行只受 Run Deadline 约束。

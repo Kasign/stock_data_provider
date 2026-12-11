@@ -14,7 +14,7 @@ import (
 // 不同会返回 ErrWorkflowTemplateConflict，Server 启动装配直接失败。那条约束只在
 // 已有发布行的环境（真实 MariaDB）才会触发，干净库的 CI 捕捉不到。
 //
-// 当前正式版本仍为 quant.research@1.0.0；Risk 单 Stage Output Registry 的版本变化不改变组合模板绑定的合并 Registry 2.0.0。本测试是运行期约束在本地测试中的镜像。修改 quant.research 的任何执行语义
+// 当前正式版本仍为 quant.research@1.0.0；Risk 单 Stage Output Registry 的版本变化不改变组合模板绑定的合并 Registry 1.8.0。本测试是运行期约束在本地测试中的镜像。修改 quant.research 的任何执行语义
 // （Stage 组合、Retry、Propagation、OutputRegistryVersion、输出类型等）时，必须：
 //  1. 升 quantResearchWorkflowTemplateVersion（不兼容语义变更升主版本）；
 //  2. 把这里冻结的指纹更新为新值。
@@ -88,7 +88,7 @@ func TestQuantRiskTemplateVersionTracksItsOutputRegistryOnly(t *testing.T) {
 	if len(risk.Stages) != 1 || risk.Stages[0].Retry.Ref != "quant.risk.retry@2.0.0" {
 		t.Fatalf("Risk RetryPolicy identity changed without a policy behavior change: %+v", risk.Stages)
 	}
-	if combined.Version != "1.0.0" || combined.OutputRegistryVersion != "2.0.0" {
+	if combined.Version != "1.0.0" || combined.OutputRegistryVersion != "1.8.0" {
 		t.Fatalf("combined Quant template was unnecessarily versioned with the single-Stage Registry: %s/%s",
 			combined.Version, combined.OutputRegistryVersion)
 	}
