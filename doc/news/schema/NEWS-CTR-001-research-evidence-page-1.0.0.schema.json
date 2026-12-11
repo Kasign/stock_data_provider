@@ -185,20 +185,6 @@
         "content_excerpt": {
           "type": "string"
         },
-        "authorization_ref": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
-        "authorization_status": {
-          "type": "string",
-          "enum": [
-            "allowed",
-            "denied",
-            "conditional",
-            "unknown"
-          ]
-        },
         "system_as_of": {
           "type": "string",
           "format": "date-time",
