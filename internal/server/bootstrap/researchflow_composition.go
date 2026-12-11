@@ -71,7 +71,7 @@ func newResearchflowOwnerComposition(
 	if err != nil {
 		return nil, err
 	}
-	return newResearchflowOwnerCompositionFromExecution(execution, runDeadline)
+	return newResearchflowOwnerCompositionFromExecution(execution, runDeadline, nil)
 }
 
 func newResearchflowOwnerCompositionFromExecution(
