@@ -13,9 +13,9 @@ import (
 // 输入只有 Data 已记录的 Snapshot 质量事实，输出只有"可计算 / 不可计算 + 唯一
 // reason code"，不掺入算法窗口、策略偏好或综合评分。
 //
-// 与算法样本性的分界：本表只拦截无法识别或明显无效的输入。覆盖率和样本不足
-// 不再作为全局阻断条件，由各算法返回 available/insufficient_data；这样一个缺失日
-// 不会让整个 Stage 失去结果。
+// 与算法样本性的分界：Registry 的 100% 覆盖率阈值只作诊断，不再阻断。
+// Data 自己的 coverage_sufficient 与 minimum_required_bars 仍表达最低输入完整度；
+// 当输入满足该最低要求、但算法窗口仍不足时，由算法返回 insufficient_data。
 
 // 不可计算原因的封闭取值。新增原因必须同时更新此处、表格与测试。
 const (
