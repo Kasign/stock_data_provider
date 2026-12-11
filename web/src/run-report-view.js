@@ -1,7 +1,7 @@
-// 完整报告视图（SRV-CTR-001 run-report-response-1.0.0 + FLOW-CTR-005 run-result-2.0.0）。
+// 完整报告视图（SRV-CTR-001 run-report-response-1.0.0 + FLOW-CTR-005 run-result-2.1.0）。
 //
 // 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须是
-// 2.0.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
+// 2.1.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
 // 受限领域结果，完整报告视图才渲染结论、风险与限制。任何结构不合约的响应一律
 // fail-closed 拒绝，不做“尽力渲染”。
 
@@ -121,9 +121,9 @@ export function projectReportView(response) {
   if (envelope.schema_version !== "1.0.0") throw fail("完整报告包络版本必须是 1.0.0");
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
-  if (envelope.result_schema_version !== "2.0.0") throw fail("仅支持 run-result 2.0.0");
+  if (envelope.result_schema_version !== "2.1.0") throw fail("仅支持 run-result 2.1.0");
   const report = requireObject(envelope.report, "report");
-  if (report.schema_version !== "2.0.0") throw fail("report.schema_version 必须是 2.0.0");
+  if (report.schema_version !== "2.1.0") throw fail("report.schema_version 必须是 2.1.0");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
@@ -131,6 +131,9 @@ export function projectReportView(response) {
   const risk = projectRisk(report.risk_decision);
   const sources = projectSources(report.sources);
   const limitations = stringList(report.limitations, "report.limitations");
+  const newsItems = Array.isArray(report.news_items) ? report.news_items : [];
+  const newsClaims = Array.isArray(report.news_claims) ? report.news_claims : [];
+  const quantDetails = Array.isArray(report.quant_details) ? report.quant_details : [];
   return {
     isFullReport: true,
     // rawReport 保留已校验的原始载荷，供复制/下载使用；页面渲染只读视图字段。
@@ -144,6 +147,9 @@ export function projectReportView(response) {
     explanationStatus: report.explanation_status,
     risk,
     sources,
+    newsItems,
+    newsClaims,
+    quantDetails,
     limitations
   };
 }
@@ -224,6 +230,29 @@ export function renderRunReportView({ document, view, runStatusLabel }) {
     riskLines.push(["原因", view.risk.reasons.map((reason) => reason.code + (reason.safeMessage ? "（" + reason.safeMessage + "）" : "")).join("、")]);
   }
   appendSection(document, root, "风险结论", riskLines);
+  if (view.newsItems.length) {
+    const lines = [];
+    for (const item of view.newsItems) {
+      lines.push(["新闻", display(item.title) + "｜" + display(item.publisher_name) + "｜" + display(item.published_at)]);
+      lines.push(["证据", item.evidence_id + "｜内容级别：" + display(item.content_level) + "｜质量：" + display(item.quality_status)]);
+      lines.push(["内容", item.content_excerpt || "来源未提供可用摘要或正文；当前仅展示授权元数据。"]);
+    }
+    appendSection(document, root, "新闻事实", lines);
+  }
+  if (view.newsClaims.length) {
+    appendSection(document, root, "新闻结论", view.newsClaims.map((claim) => [
+      claim.claim_id + " · " + display(claim.epistemic_type),
+      claim.statement + "（支持证据：" + display(claim.supporting_evidence_refs) + "；反向证据：" + display(claim.contradicting_evidence_refs) + "）"
+    ]));
+  }
+  if (view.quantDetails.length) {
+    const lines = [];
+    for (const item of view.quantDetails) {
+      lines.push([item.result_type + " · " + item.result_id, "日期：" + display(item.trade_date) + "｜状态：" + display(item.result_status) + "｜质量：" + display(item.quality_status)]);
+      lines.push(["指标数据", JSON.stringify(item.payload, null, 2)]);
+    }
+    appendSection(document, root, "量化结果", lines);
+  }
   appendSection(document, root, "来源引用", [
     ["新闻结论", String(view.conclusion.newsConclusionRefs.length) + " 条"],
     ["证据", String(view.sources.evidenceRefs.length) + " 条"],
