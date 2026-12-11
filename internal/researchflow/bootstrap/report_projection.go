@@ -84,6 +84,7 @@ type ReportProjectionConfig struct {
 	Purpose               string
 	PITMode               string
 	Model                 llm.Provider
+	ModelProviderID       string
 	ModelID               string
 	MaxOutputTokens       int
 	IDs                   IDGenerator
@@ -122,6 +123,7 @@ func NewReportProjector(
 		NewsConclusions:       research,
 		ReportConclusion:      research,
 		Model:                 model,
+		ModelProviderID:       config.ModelProviderID,
 		IDs:                   config.IDs,
 		ModelID:               config.ModelID,
 		MaxOutputTokens:       config.MaxOutputTokens,
