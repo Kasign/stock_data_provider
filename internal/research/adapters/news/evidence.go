@@ -135,7 +135,7 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
 		case errors.Is(err, context.Canceled), errors.Is(err, newscontract.ErrEvidenceAuthorizationUnavailable):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationUnavailable, err)
-		case errors.Is(err, newscontract.ErrEvidencePITNotFound):
+		case errors.Is(err, newscontract.ErrEvidencePITNotFound), errors.Is(err, newscontract.ErrEvidenceAuthorizationDenied):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, err)
 		default:
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationInternal, err)
