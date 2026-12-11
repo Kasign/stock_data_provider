@@ -13,7 +13,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -184,20 +183,11 @@ func loadPersistedObservationTime(t *testing.T, ctx context.Context, db *sql.DB,
 	return observedAt
 }
 
-func mustMarshalAuthorizationBinding(t *testing.T, binding domain.NewsAuthorizationBinding) []byte {
-	t.Helper()
-	payload, err := json.Marshal(binding)
-	if err != nil {
-		t.Fatalf("marshal authorization binding: %v", err)
-	}
-	return payload
-}
-
 func applyNewsBaselineAndVerifySchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	migrations := Migrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 10 {
-		t.Fatalf("News migration baseline = %#v, want one V1 with ten tables", migrations)
+	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 9 {
+		t.Fatalf("News migration baseline = %#v, want one V1 with nine tables", migrations)
 	}
 	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, migrations); err != nil {
 		t.Fatalf("apply News baseline: %v", err)
@@ -261,154 +251,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("News schema missing tables: %v", missingTables)
 	}
 
-	binding := loadIntegrationAuthorizationBinding(t)
-	binding.AuthorizationRef.Decision = domain.AuthorizationDecisionAllowed
-	binding.AuthorizationRef.Conditions = []string{}
-	currentExpiry := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
-	binding.AuthorizationRef.ExpiresAt.Value = &currentExpiry
 	publisher, err := app.NewPublishNewsPolicyVersion(repository)
 	if err != nil {
 		t.Fatal(err)
-	}
-	purpose := []domain.Purpose{domain.PurposeInternalPersonalResearch}
-	contentKinds := []domain.ContentKind{domain.ContentSnippet}
-	currentPolicyPayloads := map[string]any{
-		domain.NewsPolicyTypeSource: domain.SourcePolicy{
-			Status: domain.AuthorizationApproved, AllowedPurposes: purpose,
-			AllowedContentKinds: contentKinds, EvidenceRef: "integration-source-evidence",
-		},
-		domain.NewsPolicyTypeEndpoint: domain.EndpointPolicy{},
-		domain.NewsPolicyTypeProviderOutput: domain.ProviderOutputPolicy{
-			Status: domain.AuthorizationApproved, AllowedPurposes: purpose,
-			AllowedContentKinds: contentKinds, AllowRequestProcessing: true,
-			EvidenceRef: "integration-provider-evidence",
-		},
-	}
-	for _, expected := range binding.PolicySnapshot.Policies {
-		payload, err := json.Marshal(currentPolicyPayloads[expected.PolicyType])
-		if err != nil {
-			t.Fatalf("marshal %s policy: %v", expected.PolicyType, err)
-		}
-		if err := publisher.Execute(ctx, expected.PolicyType, expected.PolicyRef, expected.PolicyVersion, payload); err != nil {
-			t.Fatalf("publish %s policy %s: %v", expected.PolicyType, expected.PolicyRef, err)
-		}
-	}
-	currentPolicies, err := repository.ResolveCurrentNewsAuthorizationPolicies(ctx, binding)
-	if err != nil {
-		t.Fatalf("resolve current authorization policies: %v", err)
-	}
-	if len(currentPolicies.Policies) != len(binding.PolicySnapshot.Policies) {
-		t.Fatalf("resolved policy count = %d, want %d", len(currentPolicies.Policies), len(binding.PolicySnapshot.Policies))
-	}
-	currentDecision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(binding, currentPolicies, time.Now().UTC())
-	if !currentDecision.Allowed {
-		t.Fatalf("matching current policies rejected: %+v", currentDecision)
-	}
-	authorizationObservation, authorizationVersion := integrationAuthorizationEvidence()
-	if err := repository.AppendAuthorizationSnapshot(ctx, binding, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("append authorization snapshot: %v", err)
-	}
-	if err := repository.AppendAuthorizationSnapshot(ctx, binding, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("idempotent authorization snapshot append: %v", err)
-	}
-	loadedBinding, err := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if err != nil {
-		t.Fatalf("get authorization snapshot: %v", err)
-	}
-	if loadedBinding.AuthorizationRef.DecisionFingerprint != binding.AuthorizationRef.DecisionFingerprint ||
-		loadedBinding.PolicySnapshot.SnapshotRef != binding.PolicySnapshot.SnapshotRef {
-		t.Fatalf("authorization snapshot changed during persistence: %+v", loadedBinding)
-	}
-	// A later deny is authoritative: latest lookup must not fall back to this allow.
-	latestDeny := binding
-	latestDeny.AuthorizationRef.AuthorizationRef = fmt.Sprintf("%s-latest-deny-%d", latestDeny.AuthorizationRef.AuthorizationRef, time.Now().UnixNano())
-	latestDeny.AuthorizationRef.Decision = domain.AuthorizationDecisionDenied
-	latestDenyDecidedAt := time.Now().UTC()
-	latestDenyExpiry := latestDenyDecidedAt.Add(time.Hour).Format(time.RFC3339Nano)
-	latestDeny.AuthorizationRef.DecidedAt = latestDenyDecidedAt.Format(time.RFC3339Nano)
-	latestDeny.AuthorizationRef.ExpiresAt = domain.NullableDateTime{Present: true, Value: &latestDenyExpiry}
-	latestDeny.AuthorizationRef.DecisionFingerprint = strings.Repeat("b", 64)
-	if err := repository.AppendAuthorizationSnapshot(ctx, latestDeny, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("append latest deny authorization snapshot: %v", err)
-	}
-	latestBinding, err := repository.GetLatestAuthorizationSnapshotForEvidence(ctx,
-		binding.AuthorizationRef.SubjectRef, binding.AuthorizationRef.ResourceRef,
-		binding.AuthorizationRef.PurposeCode, binding.AuthorizationRef.ContentLevel)
-	if err != nil {
-		t.Fatalf("get latest authorization snapshot: %v", err)
-	}
-	if latestBinding.AuthorizationRef.Decision != domain.AuthorizationDecisionDenied ||
-		latestBinding.AuthorizationRef.AuthorizationRef != latestDeny.AuthorizationRef.AuthorizationRef {
-		t.Fatalf("latest authorization fell back from deny: %+v", latestBinding.AuthorizationRef)
-	}
-	conflictingBinding := binding
-	conflictingBinding.AuthorizationRef.DecisionFingerprint = strings.Repeat("f", 64)
-	if err := repository.AppendAuthorizationSnapshot(ctx, conflictingBinding, authorizationObservation, authorizationVersion); !errors.Is(err, app.ErrAuthorizationSnapshotConflict) {
-		t.Fatalf("conflicting authorization snapshot append error = %v", err)
-	}
-	if _, err := repository.GetAuthorizationSnapshot(ctx, "authorization-not-found"); !errors.Is(err, app.ErrAuthorizationSnapshotNotFound) {
-		t.Fatalf("missing authorization snapshot error = %v", err)
-	}
-
-	var storedAuthorizationHash string
-	if err := db.QueryRowContext(ctx,
-		"SELECT payload_hash FROM news_authorization_snapshots WHERE authorization_ref = ?",
-		binding.AuthorizationRef.AuthorizationRef,
-	).Scan(&storedAuthorizationHash); err != nil {
-		t.Fatalf("read authorization payload hash: %v", err)
-	}
-	tamperedAuthorizationHash := strings.Repeat("0", 64)
-	if storedAuthorizationHash == tamperedAuthorizationHash {
-		tamperedAuthorizationHash = strings.Repeat("1", 64)
-	}
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_hash = ? WHERE authorization_ref = ?",
-		tamperedAuthorizationHash, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("tamper authorization payload hash: %v", err)
-	}
-	_, authorizationTamperErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_hash = ? WHERE authorization_ref = ?",
-		storedAuthorizationHash, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization payload hash: %v", err)
-	}
-	if !errors.Is(authorizationTamperErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("tampered authorization snapshot error = %v, want invalid snapshot", authorizationTamperErr)
-	}
-	// Lookup columns are an immutable envelope and must match the verified payload.
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET decision = ? WHERE authorization_ref = ?",
-		string(domain.AuthorizationDecisionDenied), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("tamper authorization envelope: %v", err)
-	}
-	_, authorizationMetadataErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET decision = ? WHERE authorization_ref = ?",
-		string(binding.AuthorizationRef.Decision), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization envelope: %v", err)
-	}
-	if !errors.Is(authorizationMetadataErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("tampered authorization envelope error = %v, want invalid snapshot", authorizationMetadataErr)
-	}
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_json = JSON_OBJECT('oversized', REPEAT('x', ?)) WHERE authorization_ref = ?",
-		maximumAuthorizationSnapshotBytes, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("write oversized authorization payload: %v", err)
-	}
-	_, authorizationOversizeErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_json = ? WHERE authorization_ref = ?",
-		mustMarshalAuthorizationBinding(t, binding), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization payload: %v", err)
-	}
-	if !errors.Is(authorizationOversizeErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("oversized authorization payload error = %v, want invalid snapshot", authorizationOversizeErr)
 	}
 
 	snapshotCreatedAt := time.Now().UTC()
@@ -1070,33 +915,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 	secondObservation = atomicPIT.Observation
 	secondVersion.Version = atomicPIT.Version
-	atomicResourceRef, err := domain.NewsEvidenceResourceRef(secondVersion.Version.NewsID, secondVersion.Version.VersionNo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	atomicBinding := domain.NewsAuthorizationBinding{
-		CallerRef: "service:research", ResourceRef: atomicResourceRef,
-		PurposeCode: "research_analysis", RequestedContentLevel: domain.AuthorizationContentSummary,
-		ProviderRef: domain.NullableOpaqueRef{Present: true},
-		EndpointRef: domain.NullableOpaqueRef{Present: true},
-		SourceRef:   secondObservation.SourceID,
-		AuthorizationRef: domain.NewsAuthorizationRef{
-			AuthorizationRef: fmt.Sprintf("news-it-atomic-auth-%d", time.Now().UnixNano()),
-			PolicyOwner:      "news", PolicyVersion: "news-it-atomic-snapshot",
-			Decision: domain.AuthorizationDecisionAllowed, PurposeCode: "research_analysis",
-			ContentLevel: domain.AuthorizationContentSummary, SubjectRef: "service:research",
-			ResourceRef: atomicResourceRef, DecidedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano),
-			ExpiresAt: domain.NullableDateTime{Present: true}, Conditions: []string{},
-			DecisionFingerprint: strings.Repeat("a", 64), SchemaVersion: "1.0.0",
-		},
-		PolicySnapshot: domain.AuthorizationPolicySnapshot{
-			SnapshotRef: "news-it-atomic-snapshot", SchemaVersion: "1.0.0",
-			Policies: []domain.AuthorizationPolicyVersion{{
-				PolicyType: domain.NewsPolicyTypeSource, PolicyRef: secondObservation.SourceID,
-				PolicyVersion: atomicPolicyVersion,
-			}},
-		},
-	}
 	atomicPayload, err := json.Marshal(domain.SourcePolicy{
 		Status:              domain.AuthorizationApproved,
 		AllowedPurposes:     []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -1112,6 +930,10 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, atomicPolicyVersion, atomicPayload); err != nil {
 		t.Fatalf("publish atomic read source policy: %v", err)
+	}
+	authorizer := app.NewEvaluateNewsEvidenceReadAuthorization()
+	authorizeCurrent := func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
+		return authorizer.ExecuteWithCurrentPolicies(readCtx, observation, "research_analysis", domain.AuthorizationContentSummary, current)
 	}
 
 	// Source Observation 写入事务也必须锁定同一当前策略指针，避免授权后、持久化前被撤销。
@@ -1397,16 +1219,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 
 	atomicContent, atomicReadObservation, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-			if err := readCtx.Err(); err != nil {
-				return err
-			}
-			decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(atomicBinding, current, time.Now().UTC())
-			if !decision.Allowed {
-				return fmt.Errorf("atomic read authorization denied: %s", decision.ReasonCode)
-			}
-			return nil
+			return authorizeCurrent(readCtx, current, currentObservation)
 		},
 	)
 	if err != nil {
@@ -1421,7 +1236,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, secondVersion.Version.ObservedAt.Add(-time.Second),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, secondVersion.Version.ObservedAt.Add(-time.Second),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1445,11 +1260,10 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	readDone := make(chan error, 1)
 	go func() {
 		_, _, readErr := repository.GetEvidenceContentWithCurrentAuthorization(
-			ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+			ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 			func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-				decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(atomicBinding, current, time.Now().UTC())
-				if !decision.Allowed {
-					return fmt.Errorf("read-first authorization denied: %s", decision.ReasonCode)
+				if err := authorizeCurrent(readCtx, current, currentObservation); err != nil {
+					return err
 				}
 				close(locked)
 				select {
@@ -1492,9 +1306,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 	staleBindingCallbackCalled := false
 	_, _, staleBindingErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
-			staleBindingCallbackCalled = true
+			stalePolicyCallbackCalled = true
 			return nil
 		},
 	)
@@ -1504,9 +1318,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 
 	// 撤销已经提交后，匹配新策略版本的读取也必须由领域授权规则拒绝。
-	revokedBinding := atomicBinding
-	revokedBinding.PolicySnapshot.Policies = append([]domain.AuthorizationPolicyVersion(nil), atomicBinding.PolicySnapshot.Policies...)
-	revokedBinding.PolicySnapshot.Policies[0].PolicyVersion = revokedPolicyVersion
 	revokedObservation := secondObservation
 	revokedObservation.SourcePolicyVersionID = revokedPolicyVersion
 	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET source_policy_version_id = ? WHERE observation_id = ?",
@@ -1514,13 +1325,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("set revoked policy trace: %v", err)
 	}
 	_, _, revokedReadErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-			decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(revokedBinding, current, time.Now().UTC())
-			if !decision.Allowed {
-				return app.ErrNewsCurrentPolicyDenied
-			}
-			return nil
+			return authorizeCurrent(readCtx, current, currentObservation)
 		},
 	)
 	if !errors.Is(revokedReadErr, app.ErrNewsCurrentPolicyDenied) {
@@ -1546,7 +1353,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("tamper source policy hash: %v", err)
 	}
 	_, _, tamperedPolicyErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1567,7 +1374,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("delete current source policy pointer: %v", err)
 	}
 	_, _, missingPointerErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1586,7 +1393,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	invalidResourceBinding := revokedBinding
 	invalidResourceBinding.ResourceRef = "news-evidence-wrong-resource"
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, invalidResourceBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1597,7 +1404,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	// 授权回调期间取消上下文时，事务必须回滚且不能返回正文。
 	cancelCtx, cancelRead := context.WithCancel(ctx)
 	_, _, canceledReadErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		cancelCtx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		cancelCtx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			cancelRead()
 			return nil
@@ -1790,43 +1597,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 
 }
 
-func loadIntegrationAuthorizationBinding(t *testing.T) domain.NewsAuthorizationBinding {
-	t.Helper()
-	path := filepath.Join("..", "..", "..", "..", "doc", "整体任务规划", "golden", "NEWS-CTR-002-authorization-binding.golden.json")
-	payload, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		AuthorizationBinding domain.NewsAuthorizationBinding `json:"authorization_binding"`
-	}
-	if err := json.Unmarshal(payload, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	if err := domain.ValidateNewsAuthorizationBinding(fixture.AuthorizationBinding); err != nil {
-		t.Fatalf("invalid NEWS-CTR-002 integration golden: %v", err)
-	}
-	return fixture.AuthorizationBinding
-}
-
-func integrationAuthorizationEvidence() (domain.Observation, domain.NewsItemVersion) {
-	observation := domain.Observation{
-		ID: "news-it-auth-observation", NewsID: "news_001", SourceID: "sec-edgar",
-		ProviderCode: "tavily", SourcePolicyVersionID: "2.1.0",
-		EndpointID: "sec-edgar-filings", EndpointPolicyVersionID: "1.0.0",
-		ProviderOutputPolicyRef: "tavily-output", ProviderOutputPolicyVersionID: "3.0.0",
-	}
-	version := domain.NewsItemVersion{
-		ID: "news-it-auth-version", NewsID: "news_001", VersionNo: 1,
-		ObservationID: observation.ID,
-	}
-	return observation, version
-}
-
-// TestObservationRetentionPurgeIntegration covers MariaDB retention writes,
-// idempotent purge, and the no-resurrection rule for an expired payload.
-// TestNewsCurrentPolicyResolverMariaDBIntegration verifies that the existing
-// authorization resolver port reads the exact current immutable policy versions.
 func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
