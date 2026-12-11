@@ -47,26 +47,11 @@ type ResearchflowDependencies struct {
 
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
 type ResearchflowCapabilities struct {
-	declaration              stageport.ModuleCapabilities
-	db                       *sql.DB
-	repository               resultRepository
-	tradingFactsPreparer     quantcontract.TradingFactsPreparer
-	dailyBarsPreparer        marketdataapp.DailyBarsV2Reader
-	dailyBarsSnapshotCreator quantcontract.DailyBarsCloseSeriesSnapshotCreator
-}
-
-// RunSnapshotStage is the Quant-owned projection of one resolved Researchflow Stage.
-type RunSnapshotStage struct {
-	StageCode  string
-	Parameters json.RawMessage
-}
-
-// RunSnapshotPreparation contains the fixed PIT identity and all executable Stage inputs.
-type RunSnapshotPreparation struct {
-	RunRef               string
-	SystemAsOf           time.Time
-	AllowedProviderCodes []string
-	Stages               []RunSnapshotStage
+	declaration          stageport.ModuleCapabilities
+	db                   *sql.DB
+	repository           resultRepository
+	tradingFactsPreparer quantcontract.TradingFactsPreparer
+	dailyBarsPreparer    marketdataapp.DailyBarsV2Reader
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
@@ -187,9 +172,8 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository,
-		tradingFactsPreparer:     dependencies.TradingFactsPreparer,
-		dailyBarsPreparer:        dependencies.DailyBarsPreparer,
-		dailyBarsSnapshotCreator: dailyBarsSnapshotCreator,
+		tradingFactsPreparer: dependencies.TradingFactsPreparer,
+		dailyBarsPreparer:    dependencies.DailyBarsPreparer,
 	}, nil
 }
 
@@ -318,115 +302,6 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					"trade_date", riskInput.TradeDate, "error", err)
 			}
 		}
-	}
-	return nil
-}
-
-// PrepareRunSnapshots creates one maximum-window PIT Close Series snapshot per
-// symbol before the Run is persisted. The same Run-scoped Creator is used later
-// by Stage adapters, so narrower Stage requests reuse the pre-created references.
-func (c *ResearchflowCapabilities) PrepareRunSnapshots(
-	ctx context.Context,
-	request RunSnapshotPreparation,
-) error {
-	if c == nil || c.dailyBarsSnapshotCreator == nil {
-		return errors.New("Quant Run PIT snapshot preparation is unavailable")
-	}
-	if ctx == nil {
-		return errors.New("Quant Run PIT snapshot preparation context is required")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if strings.TrimSpace(request.RunRef) == "" || request.RunRef != strings.TrimSpace(request.RunRef) ||
-		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC {
-		return errors.New("Quant Run PIT snapshot preparation identity is invalid")
-	}
-
-	windows := make(map[string]*dailyBarsPreparationWindow)
-	addWindow := func(stageCode string, raw json.RawMessage) {
-		switch stageCode {
-		case QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode:
-		default:
-			return
-		}
-		var input struct {
-			Symbol    string `json:"symbol"`
-			StartDate string `json:"start_date"`
-			EndDate   string `json:"end_date"`
-			Limit     int    `json:"limit"`
-		}
-		if len(raw) == 0 || json.Unmarshal(raw, &input) != nil {
-			return
-		}
-		input.Symbol = strings.TrimSpace(input.Symbol)
-		input.StartDate = strings.TrimSpace(input.StartDate)
-		input.EndDate = strings.TrimSpace(input.EndDate)
-		if input.Symbol == "" || !validPreparationDateRange(input.StartDate, input.EndDate) || input.Limit <= 0 {
-			return
-		}
-		window := windows[input.Symbol]
-		if window == nil {
-			window = &dailyBarsPreparationWindow{symbol: input.Symbol, start: input.StartDate, end: input.EndDate}
-			windows[input.Symbol] = window
-		} else {
-			if input.StartDate < window.start {
-				window.start = input.StartDate
-			}
-			if input.EndDate > window.end {
-				window.end = input.EndDate
-			}
-		}
-		window.stages = append(window.stages, stageCode)
-		window.limit += input.Limit
-	}
-	for _, stage := range request.Stages {
-		addWindow(stage.StageCode, stage.Parameters)
-	}
-	if len(windows) == 0 {
-		return nil
-	}
-	if len(request.AllowedProviderCodes) == 0 {
-		return errors.New("Quant Run PIT snapshot preparation requires the Run's DailyBars Provider inventory")
-	}
-	for index, code := range request.AllowedProviderCodes {
-		if strings.TrimSpace(code) == "" || code != strings.TrimSpace(code) ||
-			(index > 0 && request.AllowedProviderCodes[index-1] >= code) {
-			return errors.New("Quant Run PIT snapshot preparation Provider inventory is not canonical")
-		}
-	}
-
-	ctx = withQuantRunRef(ctx, request.RunRef)
-	symbols := make([]string, 0, len(windows))
-	for symbol := range windows {
-		symbols = append(symbols, symbol)
-	}
-	sort.Strings(symbols)
-	for _, symbol := range symbols {
-		window := windows[symbol]
-		refs, err := c.dailyBarsSnapshotCreator.CreateDailyBarsCloseSeriesSnapshot(ctx, quantcontract.SnapshotCreateRequest{
-			Symbol: symbol, StartDate: window.start, EndDate: window.end,
-			Limit: window.limit, SystemAsOf: request.SystemAsOf.UTC(),
-			AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
-		})
-		if err != nil {
-			if contextErr := ctx.Err(); contextErr != nil {
-				return contextErr
-			}
-			slog.Warn("Quant Run PIT snapshot pre-creation failed; Stage will use its normal Creator",
-				"run_ref", request.RunRef, "symbol", symbol, "start_date", window.start,
-				"end_date", window.end, "limit", window.limit, "stage_codes", window.stages, "error", err)
-			continue
-		}
-		if refs.SnapshotRef == "" || refs.AuthorizationRef == "" {
-			slog.Warn("Quant Run PIT snapshot pre-creation returned incomplete references; Stage will use its normal Creator",
-				"run_ref", request.RunRef, "symbol", symbol, "start_date", window.start,
-				"end_date", window.end, "stage_codes", window.stages)
-			continue
-		}
-		slog.Info("Quant Run PIT snapshot pre-created",
-			"run_ref", request.RunRef, "symbol", symbol, "start_date", window.start,
-			"end_date", window.end, "limit", window.limit, "stage_codes", window.stages)
 	}
 	return nil
 }

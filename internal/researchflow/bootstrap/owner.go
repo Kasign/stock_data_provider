@@ -12,13 +12,12 @@ import (
 // Researchflow's authenticated Run use cases. The concrete Application Services
 // remain owned by Researchflow Bootstrap.
 type OwnerServicesDependencies struct {
-	Identity            RequestIdentity
-	Clock               DatabaseClock
-	RunDeadline         time.Duration
-	IDs                 IDGenerator
-	WorkflowSet         *ModuleWorkflowSet
-	Persistence         *Persistence
-	RunSnapshotPreparer RunSnapshotPreparer
+	Identity    RequestIdentity
+	Clock       DatabaseClock
+	RunDeadline time.Duration
+	IDs         IDGenerator
+	WorkflowSet *ModuleWorkflowSet
+	Persistence *Persistence
 	// CompleteReportsAvailable declares that the composition root assembled the
 	// RunResult projector. It gates admission of output_kind=complete_report
 	// templates, so a deployment that cannot produce reports refuses those Runs
@@ -65,7 +64,6 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 		dependencies.Identity, dependencies.Clock, dependencies.RunDeadline,
 		dependencies.IDs, dependencies.Persistence.templates, dependencies.WorkflowSet.parameterSchemas,
 		dependencies.WorkflowSet.applicability, nil, dependencies.WorkflowSet.resourcePolicies, store,
-		dependencies.RunSnapshotPreparer,
 	)
 	if err != nil {
 		return nil, err
