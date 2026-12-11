@@ -1,6 +1,7 @@
 package resultvalidation
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -17,7 +18,7 @@ var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persi
 // RunResultPayloadSchemaVersion is the immutable schema version of the
 // persisted RunResult payload. It is separate from Run Schema versions and
 // from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "2.0.0"
+const RunResultPayloadSchemaVersion = "2.1.0"
 
 // PersistedLLMExplanation keeps the model explanation explicitly
 // non-authoritative and records which response produced it.
@@ -55,6 +56,44 @@ type PersistedConclusion struct {
 	GeneratorVersion   string   `json:"generator_version"`
 }
 
+// PersistedNewsItem is the authorized News metadata and optional source excerpt shown in the report.
+type PersistedNewsItem struct {
+	EvidenceID string `json:"evidence_id"`
+	NewsID string `json:"news_id"`
+	SourceRef string `json:"source_ref"`
+	Title string `json:"title"`
+	PublisherName string `json:"publisher_name"`
+	PublisherDomain string `json:"publisher_domain"`
+	PublishedAt *time.Time `json:"published_at"`
+	AvailableAt *time.Time `json:"available_at"`
+	ContentLevel string `json:"content_level"`
+	ContentExcerpt string `json:"content_excerpt"`
+	QualityStatus string `json:"quality_status"`
+	AvailabilityStatus string `json:"availability_status"`
+	Limitations []string `json:"limitations"`
+}
+
+// PersistedNewsClaim is the Research-owned rule conclusion tied to Evidence.
+type PersistedNewsClaim struct {
+	ClaimID string `json:"claim_id"`
+	Statement string `json:"statement"`
+	EpistemicType string `json:"epistemic_type"`
+	SupportingEvidenceRefs []string `json:"supporting_evidence_refs"`
+	ContradictingEvidenceRefs []string `json:"contradicting_evidence_refs"`
+	Limitations []string `json:"limitations"`
+}
+
+// PersistedQuantDetail carries the validated Run-associated Quant payload for display.
+type PersistedQuantDetail struct {
+	ResultID string `json:"result_id"`
+	ResultType string `json:"result_type"`
+	TradeDate string `json:"trade_date"`
+	QualityStatus string `json:"quality_status"`
+	ResultStatus string `json:"result_status"`
+	Payload json.RawMessage `json:"payload"`
+	InputSnapshotRefs []string `json:"input_snapshot_refs"`
+}
+
 // RunResultPayload is the only persistable projection of a complete report.
 // RiskDecision is an authoritative projection from the Quant risk Envelope,
 // not a copied Quant resource.
@@ -67,6 +106,9 @@ type RunResultPayload struct {
 	Explanation       *PersistedLLMExplanation `json:"explanation,omitempty"`
 	ExplanationStatus string                   `json:"explanation_status"`
 	RiskDecision      *RiskDecision            `json:"risk_decision,omitempty"`
+	NewsItems         []PersistedNewsItem       `json:"news_items"`
+	NewsClaims        []PersistedNewsClaim      `json:"news_claims"`
+	QuantDetails      []PersistedQuantDetail    `json:"quant_details"`
 	Limitations       []string                 `json:"limitations"`
 }
 
@@ -193,6 +235,9 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 		Explanation:       explanation,
 		ExplanationStatus: composed.ExplanationStatus,
 		RiskDecision:      &riskDecision,
+		NewsItems:         []PersistedNewsItem{},
+		NewsClaims:        []PersistedNewsClaim{},
+		QuantDetails:      []PersistedQuantDetail{},
 		Limitations:       limitations,
 	}
 	isolated, err := cloneJSON(payload)
