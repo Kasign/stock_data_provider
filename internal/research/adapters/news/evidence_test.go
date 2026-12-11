@@ -58,8 +58,8 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 		SourceRef:          "source_001", QualityStatus: newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		AvailableAt:           &available, SystemObservedAt: observed,
-		ContentLevel: newscontract.EvidenceContentSummary,
-		SystemAsOf: asOf,
+		ContentLevel:   newscontract.EvidenceContentSummary,
+		SystemAsOf:     asOf,
 		RelationStatus: newscontract.EvidenceRelationNotProvided, RelationRefs: []string{},
 	}
 }
