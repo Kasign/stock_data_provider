@@ -96,6 +96,8 @@ func EvaluateInputApplicability(facts InputQualityFacts) (bool, string) {
 		return false, ReasonInputQualityInvalid
 	case facts.CalendarQuality != "valid":
 		return false, ReasonInputCalendarInvalid
+	case !facts.CoverageSufficient:
+		return false, ReasonInputCoverageInsufficient
 	case facts.ObservedBars < 1 || facts.MinimumRequiredBars < 1:
 		return false, ReasonInputBarsBelowMinimum
 	case facts.ObservedBars < facts.MinimumRequiredBars:
