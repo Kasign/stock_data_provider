@@ -80,7 +80,6 @@ func EvaluateNewsAuthorizationAgainstCurrentPolicies(
 	return AuthorizationUseDecision{Allowed: true}
 }
 
-
 // EvaluateNewsObservationCurrentPolicies checks the policy versions captured by
 // an Observation against the policy set read for the current request. It does
 // not require or reconstruct an authorization snapshot.
@@ -97,8 +96,8 @@ func EvaluateNewsObservationCurrentPolicies(
 	}
 
 	expected := []AuthorizationPolicyVersion{{
-		PolicyType: NewsPolicyTypeSource,
-		PolicyRef: observation.SourceID,
+		PolicyType:    NewsPolicyTypeSource,
+		PolicyRef:     observation.SourceID,
 		PolicyVersion: observation.SourcePolicyVersionID,
 	}}
 	if observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" {
@@ -107,8 +106,8 @@ func EvaluateNewsObservationCurrentPolicies(
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.observation_policy_invalid"}
 		}
 		expected = append(expected, AuthorizationPolicyVersion{
-			PolicyType: NewsPolicyTypeEndpoint,
-			PolicyRef: observation.EndpointID,
+			PolicyType:    NewsPolicyTypeEndpoint,
+			PolicyRef:     observation.EndpointID,
 			PolicyVersion: observation.EndpointPolicyVersionID,
 		})
 	}
@@ -118,8 +117,8 @@ func EvaluateNewsObservationCurrentPolicies(
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.observation_policy_invalid"}
 		}
 		expected = append(expected, AuthorizationPolicyVersion{
-			PolicyType: NewsPolicyTypeProviderOutput,
-			PolicyRef: observation.ProviderOutputPolicyRef,
+			PolicyType:    NewsPolicyTypeProviderOutput,
+			PolicyRef:     observation.ProviderOutputPolicyRef,
 			PolicyVersion: observation.ProviderOutputPolicyVersionID,
 		})
 	}
