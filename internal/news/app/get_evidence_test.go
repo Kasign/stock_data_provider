@@ -19,7 +19,9 @@ type getEvidencePITRepositoryStub struct {
 }
 
 func (s getEvidencePITRepositoryStub) GetEvidenceVersionAt(context.Context, GetEvidenceRequest) (EvidencePITRecord, error) {
-	if s.afterRead != nil { s.afterRead() }
+	if s.afterRead != nil {
+		s.afterRead()
+	}
 	record := s.record
 	record.Version.Content = domain.ContentLayers{}
 	return record, s.err
@@ -37,8 +39,12 @@ func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization
 		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
 		PolicyVersion: observation.SourcePolicyVersionID, Status: domain.AuthorizationApproved, Allows: true,
 	}}}
-	if err := authorize(ctx, current, observation); err != nil { return domain.ContentLayers{}, domain.Observation{}, err }
-	if s.afterContentRead != nil { s.afterContentRead() }
+	if err := authorize(ctx, current, observation); err != nil {
+		return domain.ContentLayers{}, domain.Observation{}, err
+	}
+	if s.afterContentRead != nil {
+		s.afterContentRead()
+	}
 	return s.record.Version.Content, s.record.Observation, s.err
 }
 
@@ -53,12 +59,14 @@ type getEvidenceAuthorizerStub struct {
 func (s *getEvidenceAuthorizerStub) ExecuteWithCurrentPolicies(_ context.Context, observation domain.Observation, purpose string, level domain.AuthorizationContentLevel, _ domain.CurrentAuthorizationPolicySet) error {
 	s.calls++
 	s.observation, s.purpose, s.level = observation, purpose, level
-	if s.afterExecute != nil { s.afterExecute() }
+	if s.afterExecute != nil {
+		s.afterExecute()
+	}
 	return s.err
 }
 
 func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITRecord) {
-	observedAt := now.Add(-2*time.Hour).UTC()
+	observedAt := now.Add(-2 * time.Hour).UTC()
 	observation := domain.Observation{
 		ID: "observation-evidence-1", NewsID: "news-evidence-1", SourceID: "source-evidence-1",
 		SourcePolicyVersionID: "source-policy-v1", IdentityStatus: domain.ObservationMatched,
@@ -89,8 +97,10 @@ func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) 
 	request, pit := validGetEvidenceFixture(now)
 	contentRead, authorizationBeforeContent := false, false
 	authorizer := &getEvidenceAuthorizerStub{afterExecute: func() { authorizationBeforeContent = !contentRead }}
-	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func(){contentRead=true}}, authorizer)
-	if err != nil { t.Fatal(err) }
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }}, authorizer)
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if err != nil { t.Fatal(err) }
