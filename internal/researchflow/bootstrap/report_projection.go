@@ -46,6 +46,9 @@ type ReportEvidenceContent struct {
 	NewsID                 string
 	VersionID              string
 	SourceRef              string
+	Title                  string
+	PublisherName          string
+	PublisherDomain        string
 	NewsContentFingerprint string
 	ContentLevel           string
 	ContentExcerpt         string
