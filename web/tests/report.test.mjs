@@ -166,7 +166,7 @@ test("exports Researchflow 2.1.0 full reports with conclusion, evidence, claims,
   const markdown = buildRunResultMarkdown(report);
   for (const value of [
     "run\\_report\\_1", "新闻披露的经营数据改善", "经营情况公告",
-    "公司披露营业收入同比增长", "123.45", "tradability_unverified",
+    "公司披露营业收入同比增长", "123.45", "tradability\\_unverified",
     "缺少停牌状态和可成交量", "新闻正文不可用"
   ]) assert.ok(markdown.includes(value), "markdown should include " + value);
 });
