@@ -515,6 +515,21 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 }
 
 
+func TestCompactQuantPayloadRemovesInternalReferences(t *testing.T) {
+	raw := json.RawMessage(`{"schema_version":"4.0.0","result_id":"result-1","decision_id":"decision-1","status":"reject","input_refs":["snapshot-1"],"reasons":[{"code":"tradability_unverified","evidence_refs":["snapshot-1"],"safe_message":"缺少可交易性事实"}],"missing_facts":["suspension_status"]}`)
+	compact := string(compactQuantPayload(raw))
+	for _, forbidden := range []string{"schema_version", "result_id", "decision_id", "input_refs", "evidence_refs"} {
+		if strings.Contains(compact, forbidden) {
+			t.Fatalf("internal Quant field %q was not removed: %s", forbidden, compact)
+		}
+	}
+	for _, required := range []string{"reject", "tradability_unverified", "safe_message", "缺少可交易性事实", "suspension_status"} {
+		if !strings.Contains(compact, required) {
+			t.Fatalf("useful risk fact %q was removed: %s", required, compact)
+		}
+	}
+}
+
 func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
 	deps := validDeps()
 	model := &modelStub{response: llm.ModelResponse{

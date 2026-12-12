@@ -41,14 +41,14 @@ type LLM struct {
 // evidence must be configured together; a secret reference is resolved only to
 // an opaque platformconfig.Secret and is never logged or copied into errors.
 func LoadLLM(env platformconfig.Env) (LLM, error) {
-	requestTimeout, err := env.Duration(llmRequestTimeoutEnv, defaultLLMRequestTimeout)
-	if err != nil || requestTimeout <= 0 {
-		return LLM{}, fmt.Errorf("%s must be a positive duration such as 60m", llmRequestTimeoutEnv)
-	}
 	providerRaw := strings.TrimSpace(env.String(llmProviderJSONEnv, ""))
 	capabilityRaw := strings.TrimSpace(env.String(llmCapabilityJSONEnv, ""))
 	if providerRaw == "" && capabilityRaw == "" {
 		return LLM{}, nil
+	}
+	requestTimeout, err := env.Duration(llmRequestTimeoutEnv, defaultLLMRequestTimeout)
+	if err != nil || requestTimeout <= 0 {
+		return LLM{}, fmt.Errorf("%s must be a positive duration such as 60m", llmRequestTimeoutEnv)
 	}
 	if providerRaw == "" || capabilityRaw == "" {
 		return LLM{}, errors.New("LLM 配置无效: provider 与 capability 证据必须同时配置")

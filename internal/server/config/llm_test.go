@@ -95,6 +95,22 @@ func TestLoadLLMValidatesConfiguredProviderAndCapabilityEvidence(t *testing.T) {
 	}
 }
 
+func TestLoadLLMTimeoutDoesNotAffectDisabledProvider(t *testing.T) {
+	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == "SERVER_LLM_REQUEST_TIMEOUT" {
+			return "not-a-duration", true
+		}
+		return "", false
+	})
+	cfg, err := LoadLLM(env)
+	if err != nil {
+		t.Fatalf("disabled LLM should ignore its unused timeout setting: %v", err)
+	}
+	if cfg.Configured {
+		t.Fatal("LLM must remain disabled without provider configuration")
+	}
+}
+
 func TestLoadLLMUsesConfiguredRequestTimeout(t *testing.T) {
 	now := time.Now().UTC()
 	provider := llm.ProviderConfig{
