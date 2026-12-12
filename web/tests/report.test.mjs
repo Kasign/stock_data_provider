@@ -165,7 +165,7 @@ test("exports Researchflow 2.1.0 full reports with conclusion, evidence, claims,
   };
   const markdown = buildRunResultMarkdown(report);
   for (const value of [
-    "run_report_1", "新闻披露的经营数据改善", "经营情况公告",
+    "run\\_report\\_1", "新闻披露的经营数据改善", "经营情况公告",
     "公司披露营业收入同比增长", "123.45", "tradability_unverified",
     "缺少停牌状态和可成交量", "新闻正文不可用"
   ]) assert.ok(markdown.includes(value), "markdown should include " + value);
@@ -182,8 +182,8 @@ test("exports authorized Researchflow result views instead of legacy empty field
     }]
   };
   const markdown = buildRunResultMarkdown(view);
-  assert.match(markdown, /run_domain_1/);
-  assert.match(markdown, /authorized_domain_results/);
+  assert.match(markdown, /run\\_domain\\_1/);
+  assert.match(markdown, /authorized\\_domain\\_results/);
   assert.match(markdown, /123\.45/);
   assert.doesNotMatch(markdown, /Run ID：未报告/);
 });
