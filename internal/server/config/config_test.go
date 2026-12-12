@@ -187,7 +187,7 @@ func TestLoadResearchflowCapacityRejectsPartialOrInvalidValues(t *testing.T) {
 	}
 }
 
-func TestLoadResearchflowRunDeadlineDefaultsToTwoHours(t *testing.T) {
+func TestLoadResearchflowRunDeadlineDefaultsToThreeHours(t *testing.T) {
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		if key == "RESEARCHFLOW_MAX_QUEUED_RUNS" {
 			return "20", true
@@ -201,8 +201,8 @@ func TestLoadResearchflowRunDeadlineDefaultsToTwoHours(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadResearchflowRunDeadline() error = %v", err)
 	}
-	if got != 120*time.Minute {
-		t.Fatalf("Run deadline = %s, want 120m", got)
+	if got != 180*time.Minute {
+		t.Fatalf("Run deadline = %s, want 180m", got)
 	}
 }
 
