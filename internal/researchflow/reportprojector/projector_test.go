@@ -542,7 +542,9 @@ func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
 	deps.MaxOutputTokens = 128
 	deps.ModelTimeout = 30 * time.Minute
 	projector, err := NewProjector(deps)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := projectionRequest()
 	request.DeadlineAt = time.Now().UTC().Add(2 * time.Hour)
 	started := time.Now().UTC()

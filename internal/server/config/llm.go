@@ -29,10 +29,10 @@ const (
 // stays false when no provider is present; Server must never synthesize a
 // default provider, capability evidence or credential.
 type LLM struct {
-	Provider     llm.ProviderConfig
-	Capabilities llm.CapabilityState
-	APIKey       platformconfig.Secret
-	Policy       platformhttpclient.DestinationPolicy
+	Provider       llm.ProviderConfig
+	Capabilities   llm.CapabilityState
+	APIKey         platformconfig.Secret
+	Policy         platformhttpclient.DestinationPolicy
 	Configured     bool
 	RequestTimeout time.Duration
 }

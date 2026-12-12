@@ -702,45 +702,49 @@ func explanationInput(
 ) (string, error) {
 	contentByEvidence := make(map[string]EvidenceContent, len(evidenceContents))
 	for _, content := range evidenceContents {
-		if content.EvidenceID == "" { return "", errors.New("report Evidence identity is incomplete") }
-		if _, exists := contentByEvidence[content.EvidenceID]; exists { return "", errors.New("duplicate report Evidence content") }
+		if content.EvidenceID == "" {
+			return "", errors.New("report Evidence identity is incomplete")
+		}
+		if _, exists := contentByEvidence[content.EvidenceID]; exists {
+			return "", errors.New("duplicate report Evidence content")
+		}
 		contentByEvidence[content.EvidenceID] = content
 	}
 	type newsInput struct {
-		Title string `json:"标题,omitempty"`
-		Publisher string `json:"来源,omitempty"`
-		PublishedAt *time.Time `json:"发布时间,omitempty"`
-		ContentLevel string `json:"内容级别,omitempty"`
-		Excerpt string `json:"内容摘录,omitempty"`
-		Quality string `json:"质量状态,omitempty"`
-		Availability string `json:"时间可验证性,omitempty"`
-		Limitations []string `json:"限制,omitempty"`
-		ContentUnavailable bool `json:"正文不可用,omitempty"`
+		Title              string     `json:"标题,omitempty"`
+		Publisher          string     `json:"来源,omitempty"`
+		PublishedAt        *time.Time `json:"发布时间,omitempty"`
+		ContentLevel       string     `json:"内容级别,omitempty"`
+		Excerpt            string     `json:"内容摘录,omitempty"`
+		Quality            string     `json:"质量状态,omitempty"`
+		Availability       string     `json:"时间可验证性,omitempty"`
+		Limitations        []string   `json:"限制,omitempty"`
+		ContentUnavailable bool       `json:"正文不可用,omitempty"`
 	}
 	type claimInput struct {
-		Statement string `json:"陈述"`
-		Type string `json:"性质,omitempty"`
-		Evidence []string `json:"依据新闻"`
+		Statement   string   `json:"陈述"`
+		Type        string   `json:"性质,omitempty"`
+		Evidence    []string `json:"依据新闻"`
 		Limitations []string `json:"限制,omitempty"`
 	}
 	type quantInput struct {
-		Type string `json:"类型"`
-		Security string `json:"证券,omitempty"`
-		TradeDate string `json:"交易日期,omitempty"`
-		Period string `json:"周期,omitempty"`
-		Quality string `json:"质量状态,omitempty"`
-		Status string `json:"结果状态,omitempty"`
-		Metrics json.RawMessage `json:"指标结果"`
+		Type      string          `json:"类型"`
+		Security  string          `json:"证券,omitempty"`
+		TradeDate string          `json:"交易日期,omitempty"`
+		Period    string          `json:"周期,omitempty"`
+		Quality   string          `json:"质量状态,omitempty"`
+		Status    string          `json:"结果状态,omitempty"`
+		Metrics   json.RawMessage `json:"指标结果"`
 	}
 	type modelInput struct {
-		AsOf time.Time `json:"分析截止时间"`
-		News []newsInput `json:"新闻事实"`
-		Claims []claimInput `json:"新闻结论"`
-		Quant []quantInput `json:"量化结果"`
-		Conclusion string `json:"规则结论"`
-		Actionability string `json:"可操作性"`
-		DataStatus string `json:"数据状态"`
-		Limitations []string `json:"数据限制,omitempty"`
+		AsOf          time.Time    `json:"分析截止时间"`
+		News          []newsInput  `json:"新闻事实"`
+		Claims        []claimInput `json:"新闻结论"`
+		Quant         []quantInput `json:"量化结果"`
+		Conclusion    string       `json:"规则结论"`
+		Actionability string       `json:"可操作性"`
+		DataStatus    string       `json:"数据状态"`
+		Limitations   []string     `json:"数据限制,omitempty"`
 	}
 	payload := modelInput{
 		AsOf: request.SystemAsOf, News: make([]newsInput, 0, len(evidence)),
@@ -756,7 +760,9 @@ func explanationInput(
 			Availability: "未验证", Limitations: append([]string(nil), record.Limitations...),
 			ContentUnavailable: true,
 		}
-		if record.AvailableAt != nil { item.Availability = "已验证" }
+		if record.AvailableAt != nil {
+			item.Availability = "已验证"
+		}
 		if content, ok := contentByEvidence[record.EvidenceID]; ok {
 			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 				content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
@@ -776,20 +782,26 @@ func explanationInput(
 		}
 		payload.News = append(payload.News, item)
 	}
-	if len(contentByEvidence) != 0 { return "", errors.New("report contains content without a matching Evidence record") }
+	if len(contentByEvidence) != 0 {
+		return "", errors.New("report contains content without a matching Evidence record")
+	}
 	for _, claim := range claims {
 		item := claimInput{
 			Statement: claim.Statement, Type: claim.EpistemicType,
-			Evidence: make([]string, 0, len(claim.SupportingEvidenceRefs)),
+			Evidence:    make([]string, 0, len(claim.SupportingEvidenceRefs)),
 			Limitations: append([]string(nil), claim.Limitations...),
 		}
 		for _, evidenceRef := range claim.SupportingEvidenceRefs {
-			if label, ok := newsNumberByEvidence[evidenceRef]; ok { item.Evidence = append(item.Evidence, label) }
+			if label, ok := newsNumberByEvidence[evidenceRef]; ok {
+				item.Evidence = append(item.Evidence, label)
+			}
 		}
 		payload.Claims = append(payload.Claims, item)
 	}
 	for _, result := range quantResults {
-		if len(result.Payload) == 0 || !json.Valid(result.Payload) { return "", fmt.Errorf("Quant %s payload is invalid", result.ResultType) }
+		if len(result.Payload) == 0 || !json.Valid(result.Payload) {
+			return "", fmt.Errorf("Quant %s payload is invalid", result.ResultType)
+		}
 		payload.Quant = append(payload.Quant, quantInput{
 			Type: result.ResultType, Security: result.SecurityID, TradeDate: result.TradeDate,
 			Period: result.Period, Quality: result.QualityStatus, Status: result.ResultStatus,
@@ -797,10 +809,11 @@ func explanationInput(
 		})
 	}
 	encoded, err := json.Marshal(payload)
-	if err != nil { return "", fmt.Errorf("encode concise report model input: %w", err) }
+	if err != nil {
+		return "", fmt.Errorf("encode concise report model input: %w", err)
+	}
 	return string(encoded), nil
 }
-
 
 var modelInputOmittedQuantFields = map[string]struct{}{
 	"schema_version": {}, "result_id": {}, "decision_id": {}, "rule_set_version": {},

@@ -117,7 +117,7 @@ func TestLoadLLMUsesConfiguredRequestTimeout(t *testing.T) {
 		ProviderID: "provider-test", Protocol: llm.ProtocolOpenAIResponses,
 		BaseURL: "https://gateway.example.test/v1", DefaultModel: "model-test",
 		APIKeySecretRef: "TEST_LLM_API_KEY_SECRET_REF",
-		AllowedModels: []string{"model-test"}, MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
+		AllowedModels:   []string{"model-test"}, MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
 	}
 	capabilities := llm.CapabilityState{
 		ProviderID: provider.ProviderID, ModelID: provider.DefaultModel, Protocol: provider.Protocol,
@@ -142,7 +142,9 @@ func TestLoadLLMUsesConfiguredRequestTimeout(t *testing.T) {
 		}
 	})
 	cfg, err := LoadLLM(env)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cfg.RequestTimeout != 90*time.Minute {
 		t.Fatalf("configured LLM request timeout = %s, want 90m", cfg.RequestTimeout)
 	}

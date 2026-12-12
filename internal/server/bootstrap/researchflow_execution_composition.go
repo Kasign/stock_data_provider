@@ -64,11 +64,11 @@ func newResearchflowComposition(
 		return nil, errors.New("Researchflow composition accepts at most one LLM configuration")
 	}
 	var (
-		llmProvider     llm.Provider
-		llmProviderID   string
-		llmModel        string
+		llmProvider       llm.Provider
+		llmProviderID     string
+		llmModel          string
 		llmRequestTimeout time.Duration
-		llmCapabilities llm.CapabilityState
+		llmCapabilities   llm.CapabilityState
 	)
 	if len(llmConfigs) == 1 && llmConfigs[0].Configured {
 		provider, err := llmtransport.NewResponsesAdapter(
