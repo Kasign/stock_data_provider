@@ -79,10 +79,10 @@ func LoadLLM(env platformconfig.Env) (LLM, error) {
 		return LLM{}, fmt.Errorf("LLM 配置无效: %w", err)
 	}
 	return LLM{
-		Provider:     provider,
-		Capabilities: capabilities,
-		APIKey:       apiKey,
-		Policy:       policy,
+		Provider:       provider,
+		Capabilities:   capabilities,
+		APIKey:         apiKey,
+		Policy:         policy,
 		Configured:     true,
 		RequestTimeout: requestTimeout,
 	}, nil

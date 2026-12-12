@@ -514,7 +514,6 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	}
 }
 
-
 func TestCompactQuantPayloadRemovesInternalReferences(t *testing.T) {
 	raw := json.RawMessage(`{"schema_version":"4.0.0","result_id":"result-1","decision_id":"decision-1","status":"reject","input_refs":["snapshot-1"],"reasons":[{"code":"tradability_unverified","evidence_refs":["snapshot-1"],"safe_message":"缺少可交易性事实"}],"missing_facts":["suspension_status"]}`)
 	compact := string(compactQuantPayload(raw))
