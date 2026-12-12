@@ -559,7 +559,7 @@ func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
 	}
 }
 
-func TestGenerateExplanationKeepsConfiguredTimeoutAfterRunDeadline(t *testing.T) {
+func TestGenerateExplanationIsBoundedByRemainingRunDeadline(t *testing.T) {
 	deps := validDeps()
 	model := &modelStub{response: llm.ModelResponse{
 		Status: llm.ResponseCompleted, OutputText: "非权威解释", ProviderID: "p",
@@ -575,7 +575,7 @@ func TestGenerateExplanationKeepsConfiguredTimeoutAfterRunDeadline(t *testing.T)
 		t.Fatal(err)
 	}
 	request := projectionRequest()
-	request.DeadlineAt = time.Now().UTC().Add(-time.Minute)
+	request.DeadlineAt = time.Now().UTC().Add(10 * time.Minute)
 	started := time.Now().UTC()
 	_, status := projector.generateExplanation(context.Background(), request,
 		researchapp.ResearchContext{}, nil, nil, nil, nil, researchapp.ReportConclusion{})
@@ -583,8 +583,8 @@ func TestGenerateExplanationKeepsConfiguredTimeoutAfterRunDeadline(t *testing.T)
 		t.Fatalf("explanation status = %s, want complete", status)
 	}
 	remaining := model.lastReq.DeadlineAt.Sub(started)
-	if remaining > 60*time.Minute+time.Second || remaining < 59*time.Minute {
-		t.Fatalf("model deadline remaining = %s, want approximately 60m despite expired Run deadline", remaining)
+	if remaining > 10*time.Minute+time.Second || remaining < 9*time.Minute {
+		t.Fatalf("model deadline remaining = %s, want approximately 10m from remaining Run budget", remaining)
 	}
 }
 

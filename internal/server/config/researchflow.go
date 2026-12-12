@@ -44,9 +44,9 @@ func LoadResearchflowCapacity(env platformconfig.Env) (ResearchflowCapacity, err
 }
 
 // DefaultResearchflowRunDeadline 是单个 Run 的统一总预算，覆盖输入准备、排队、重试和全部 Stage。
-const DefaultResearchflowRunDeadline = 120 * time.Minute
+const DefaultResearchflowRunDeadline = 180 * time.Minute
 
-// LoadResearchflowRunDeadline 读取 Run 总预算；未配置时使用 120 分钟默认值。
+// LoadResearchflowRunDeadline 读取 Run 总预算；未配置时使用 180 分钟默认值。
 func LoadResearchflowRunDeadline(env platformconfig.Env, runtimeConfigured bool) (time.Duration, error) {
 	raw := strings.TrimSpace(env.String("RESEARCHFLOW_RUN_DEADLINE", ""))
 	if !runtimeConfigured {
