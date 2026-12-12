@@ -559,6 +559,35 @@ func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
 	}
 }
 
+func TestGenerateExplanationKeepsConfiguredTimeoutAfterRunDeadline(t *testing.T) {
+	deps := validDeps()
+	model := &modelStub{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, OutputText: "非权威解释", ProviderID: "p",
+		ModelRequested: "m", ModelActual: "m", ModelVersion: "v1", ResponseID: "resp-1",
+	}}
+	deps.Model = model
+	deps.ModelProviderID = "provider-1"
+	deps.ModelID = "model-1"
+	deps.MaxOutputTokens = 128
+	deps.ModelTimeout = 60 * time.Minute
+	projector, err := NewProjector(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := projectionRequest()
+	request.DeadlineAt = time.Now().UTC().Add(-time.Minute)
+	started := time.Now().UTC()
+	_, status := projector.generateExplanation(context.Background(), request,
+		researchapp.ResearchContext{}, nil, nil, nil, nil, researchapp.ReportConclusion{})
+	if status != ExplanationStatusComplete {
+		t.Fatalf("explanation status = %s, want complete", status)
+	}
+	remaining := model.lastReq.DeadlineAt.Sub(started)
+	if remaining > 60*time.Minute+time.Second || remaining < 59*time.Minute {
+		t.Fatalf("model deadline remaining = %s, want approximately 60m despite expired Run deadline", remaining)
+	}
+}
+
 func TestBuildQuantStepsIncludesIndependentMissingStageOutcomes(t *testing.T) {
 	projector, err := NewProjector(validDeps())
 	if err != nil {

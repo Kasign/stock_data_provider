@@ -662,11 +662,10 @@ func (p *Projector) generateExplanation(
 	if err != nil {
 		return nil, ExplanationStatusFailed
 	}
-	deadline := request.DeadlineAt
-	modelDeadline := time.Now().UTC().Add(p.deps.ModelTimeout)
-	if modelDeadline.Before(deadline) {
-		deadline = modelDeadline
-	}
+	// 报告解释在 Run 的 Stage 已结束后生成，使用独立的模型预算。
+	// Run Deadline 不应把剩余时间（甚至已过期的 Deadline）传递给可选解释；
+	// 仍尊重 Finalizer/进程级父 Context 的取消与 Deadline。
+	deadline := time.Now().UTC().Add(p.deps.ModelTimeout)
 	if remaining, ok := ctx.Deadline(); ok && remaining.Before(deadline) {
 		deadline = remaining.UTC()
 	}

@@ -29,3 +29,8 @@ test("归档与复制不得把完整报告伪装成旧版研究记录", () => {
   assert.match(app, /JSON\.stringify\(state\.runReport\?\.rawReport \|\| state\.runResult, null, 2\)/);
   assert.match(app, /"researchflow-report-" \+ state\.runReport\.runRef \+ "\.json"/);
 });
+
+test("Markdown export prefers the persisted full report over the legacy RunResult DTO", () => {
+  assert.match(app, /const markdownSource = state\.runReport\?\.rawReport \|\| state\.runResult;/);
+  assert.match(app, /buildRunResultMarkdown\(markdownSource\)/);
+});

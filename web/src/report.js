@@ -57,7 +57,127 @@ function pushCollection(lines, title, values, fields, getTitle) {
   });
 }
 
+function pushResearchflowCollection(lines, title, values, fields, getTitle) {
+  lines.push("", "## " + title, "");
+  if (!Array.isArray(values)) {
+    lines.push("服务端未返回有效集合。");
+    return;
+  }
+  if (!values.length) {
+    lines.push("本次 Run 明确返回空集合。");
+    return;
+  }
+  values.forEach((item, index) => {
+    const itemTitle = typeof getTitle === "function" ? getTitle(item, index) : title + " " + (index + 1);
+    lines.push("### " + valueText(itemTitle));
+    pushFields(lines, item, fields);
+    lines.push("");
+  });
+}
+
+function buildResearchflowReportMarkdown(report) {
+  const conclusion = report.conclusion || {};
+  const risk = report.risk_decision || {};
+  const explanation = report.explanation || {};
+  const sources = report.sources || {};
+  const lines = [
+    "# A 股研究报告", "",
+    "- Run ID：" + valueText(report.run_ref),
+    "- 分析时点：" + valueText(report.system_as_of),
+    "- 报告版本：" + valueText(report.schema_version),
+    "- 解释状态：" + valueText(report.explanation_status),
+    "",
+    "> 本报告根据服务端持久化的 Researchflow 结构化报告生成。LLM 解释为非权威内容；Risk 与规则结论以服务端确定性结果为准。本报告不构成交易建议。",
+    "", "## 核心结论", "",
+    "- 结论：" + valueText(conclusion.text),
+    "- 可操作性：" + valueText(conclusion.actionability),
+    "- 数据状态：" + valueText(conclusion.data_status),
+    "- 生成规则：" + valueText(conclusion.generator_version),
+    "- 降级原因：" + valueText(conclusion.degrade_reasons),
+    "", "## 大模型综合解释", ""
+  ];
+  if (report.explanation_status === "complete" && explanation.text) {
+    lines.push(valueText(explanation.text));
+    lines.push("", "- Provider：" + valueText(explanation.provider_id));
+    lines.push("- 请求模型：" + valueText(explanation.model_requested));
+    lines.push("- 实际模型：" + valueText(explanation.model_actual));
+    lines.push("- 模型版本：" + valueText(explanation.model_version));
+  } else {
+    lines.push("本次没有可用的模型解释正文。状态：" + valueText(report.explanation_status) + "。");
+  }
+  lines.push("", "## 风险结论", "");
+  lines.push("- 决策：" + valueText(risk.status));
+  lines.push("- 决策 ID：" + valueText(risk.decision_id));
+  pushResearchflowCollection(lines, "风险原因", risk.reasons, [
+    ["原因代码", "code"], ["严重程度", "severity"], ["说明", "safe_message"],
+    ["缺失事实", "missing_facts"], ["证据引用", "evidence_refs"]
+  ], (item, index) => item.code || ("风险原因 " + (index + 1)));
+  pushResearchflowCollection(lines, "新闻事实与证据", report.news_items, [
+    ["Evidence ID", "evidence_id"], ["标题", "title"], ["来源", "publisher_name"],
+    ["来源域名", "publisher_domain"], ["发布时间", "published_at"], ["可见时间", "available_at"],
+    ["内容级别", "content_level"], ["摘要/正文摘录", "content_excerpt"],
+    ["质量状态", "quality_status"], ["时间可验证性", "availability_status"],
+    ["限制", "limitations"]
+  ], (item, index) => item.title || ("新闻 " + (index + 1)));
+  pushResearchflowCollection(lines, "新闻分析结论", report.news_claims, [
+    ["Claim ID", "claim_id"], ["结论性质", "epistemic_type"], ["事实陈述", "statement"],
+    ["支持证据", "supporting_evidence_refs"], ["反向证据", "contradicting_evidence_refs"],
+    ["限制", "limitations"]
+  ], (item, index) => item.claim_id || ("新闻结论 " + (index + 1)));
+  pushResearchflowCollection(lines, "量化分析结果", report.quant_details, [
+    ["结果类型", "result_type"], ["证券", "security_id"], ["交易日期", "trade_date"],
+    ["周期", "period"], ["质量状态", "quality_status"], ["结果状态", "result_status"],
+    ["指标与数值", "payload"]
+  ], (item, index) => item.result_type || ("量化结果 " + (index + 1)));
+  lines.push("", "## 数据来源与引用", "");
+  pushFields(lines, sources, [
+    ["上下文 ID", "context_id"], ["新闻来源", "context_source_refs"],
+    ["新闻 Evidence 引用", "context_evidence_refs"], ["Evidence 引用", "evidence_refs"],
+    ["Claim 引用", "claim_refs"], ["Quant 结果引用", "quant_result_refs"],
+    ["Quant 快照引用", "quant_snapshot_refs"]
+  ]);
+  lines.push("", "## 数据限制", "");
+  if (Array.isArray(report.limitations) && report.limitations.length) {
+    report.limitations.forEach((item) => lines.push("- " + valueText(item)));
+  } else {
+    lines.push("服务端未报告额外限制。");
+  }
+  return lines.join("\n") + "\n";
+}
+
+function buildResearchflowResultsMarkdown(view) {
+  const lines = [
+    "# A 股分析结果（授权领域结果）", "",
+    "- Run ID：" + valueText(view.runRef),
+    "- 运行状态：" + valueText(view.runStatus),
+    "- 资源类型：" + valueText(view.resourceKind),
+    "",
+    "> 当前内容是已授权的量化领域结果，不是完整研究报告。Risk 明细不会在此视图中展开。",
+    "", "## 量化结果", ""
+  ];
+  if (!Array.isArray(view.items) || !view.items.length) {
+    lines.push("本次 Run 没有返回已授权的领域结果。");
+  } else {
+    view.items.forEach((item, index) => {
+      lines.push("### " + valueText(item.resultType) + " · " + (index + 1));
+      pushFields(lines, item, [
+        ["结果 ID", "resultId"], ["结果状态", "resultStatus"],
+        ["质量状态", "qualityStatus"], ["分析时点", "systemAsOf"],
+        ["授权引用", "authorizationRef"], ["指标结果", "payload"]
+      ]);
+      lines.push("");
+    });
+  }
+  return lines.join("\n") + "\n";
+}
+
 export function buildRunResultMarkdown(result = {}) {
+  if (result && result.schema_version === "2.1.0" && result.run_ref) {
+    return buildResearchflowReportMarkdown(result);
+  }
+  if (result && result.isFullReport === false && Array.isArray(result.items)) {
+    return buildResearchflowResultsMarkdown(result);
+  }
   const request = result.request || {};
   const quality = result.quality || {};
   const market = result.market_state || {};
@@ -139,6 +259,14 @@ export function buildRunResultMarkdown(result = {}) {
 }
 
 export function buildRunResultFilename(result = {}, extension = "json", now = new Date()) {
+  const runRef = result.run_ref || result.runRef || "";
+  if (runRef) {
+    const timeValue = result.system_as_of || result.systemAsOf || now.toISOString();
+    const compactTime = String(timeValue).slice(0, 19).replace(/[^0-9A-Za-z]/g, "-");
+    const safeRunRef = String(runRef).replace(/[^0-9A-Za-z.-]+/g, "_").slice(0, 80);
+    const suffix = String(extension).replace(/^\.+/, "").replace(/[^a-zA-Z0-9]/g, "") || "txt";
+    return "researchflow-" + safeRunRef + "-" + compactTime + "." + suffix;
+  }
   const symbols = Array.isArray(result.request?.symbols) ? result.request.symbols : [];
   const label = (symbols.join("-") || "analysis").replace(/[^0-9A-Za-z.-]+/g, "_").slice(0, 80);
   const timeValue = result.request?.as_of || result.started_at || now.toISOString();

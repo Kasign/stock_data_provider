@@ -3856,8 +3856,9 @@ $("#download-run-json").addEventListener("click", () => {
   downloadTextFile(JSON.stringify(state.runResult, null, 2), buildRunResultFilename(state.runResult, "json"), "application/json;charset=utf-8");
 });
 $("#download-run-markdown").addEventListener("click", () => {
-  if (!state.runResult) return;
-  downloadTextFile(buildRunResultMarkdown(state.runResult), buildRunResultFilename(state.runResult, "md"), "text/markdown;charset=utf-8");
+  const markdownSource = state.runReport?.rawReport || state.runResult;
+  if (!markdownSource) return;
+  downloadTextFile(buildRunResultMarkdown(markdownSource), buildRunResultFilename(markdownSource, "md"), "text/markdown;charset=utf-8");
 });
 $("#copy-task-id").addEventListener("click", async () => {
   if (!state.taskId) return;

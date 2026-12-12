@@ -152,16 +152,10 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			if f.projector == nil {
 				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
 			}
-			// Stage 执行与 Deadline 前开始的报告投影共享 Run Deadline。
-			// 若所有 Stage 均在 Deadline 前完成，但 Finalizer 延迟运行，
-			// 则不能向报告投影传入已经过期的 Context Deadline。
-			projectionCtx := ctx
-			var cancelProjection context.CancelFunc
-			if !snapshot.Run.DeadlineAt.IsZero() && now.Before(snapshot.Run.DeadlineAt) {
-				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
-				defer cancelProjection()
-			}
-			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
+			// Run Deadline 约束输入准备与 Stage 执行。Stage 终态后生成报告解释
+			// 使用 LLM 自己的超时配置，不能被 Run 剩余时间（或已过期 Deadline）截断。
+			// Finalizer 的父 Context 仍负责进程关闭和显式取消。
+			projection, err := f.projector.ProjectRunResult(ctx, RunResultProjectionRequest{
 				RunRef:             runRef,
 				SystemAsOf:         snapshot.Run.SystemAsOf,
 				DeadlineAt:         snapshot.Run.DeadlineAt,
