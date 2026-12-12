@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/llm"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
@@ -16,6 +17,8 @@ import (
 )
 
 const (
+	llmRequestTimeoutEnv     = "SERVER_LLM_REQUEST_TIMEOUT"
+	defaultLLMRequestTimeout = 60 * time.Minute
 	llmProviderJSONEnv       = "SERVER_LLM_PROVIDER_JSON"
 	llmCapabilityJSONEnv     = "SERVER_LLM_CAPABILITY_JSON"
 	llmDestinationDependency = "llm.provider"
@@ -30,13 +33,18 @@ type LLM struct {
 	Capabilities llm.CapabilityState
 	APIKey       platformconfig.Secret
 	Policy       platformhttpclient.DestinationPolicy
-	Configured   bool
+	Configured     bool
+	RequestTimeout time.Duration
 }
 
 // LoadLLM reads optional LLM Gateway configuration. Provider and capability
 // evidence must be configured together; a secret reference is resolved only to
 // an opaque platformconfig.Secret and is never logged or copied into errors.
 func LoadLLM(env platformconfig.Env) (LLM, error) {
+	requestTimeout, err := env.Duration(llmRequestTimeoutEnv, defaultLLMRequestTimeout)
+	if err != nil || requestTimeout <= 0 {
+		return LLM{}, fmt.Errorf("%s must be a positive duration such as 60m", llmRequestTimeoutEnv)
+	}
 	providerRaw := strings.TrimSpace(env.String(llmProviderJSONEnv, ""))
 	capabilityRaw := strings.TrimSpace(env.String(llmCapabilityJSONEnv, ""))
 	if providerRaw == "" && capabilityRaw == "" {
@@ -75,7 +83,8 @@ func LoadLLM(env platformconfig.Env) (LLM, error) {
 		Capabilities: capabilities,
 		APIKey:       apiKey,
 		Policy:       policy,
-		Configured:   true,
+		Configured:     true,
+		RequestTimeout: requestTimeout,
 	}, nil
 }
 

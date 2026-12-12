@@ -84,11 +84,51 @@ func TestLoadLLMValidatesConfiguredProviderAndCapabilityEvidence(t *testing.T) {
 	if !cfg.APIKey.Configured() {
 		t.Fatal("LLM API key secret reference was not resolved")
 	}
+	if cfg.RequestTimeout != 60*time.Minute {
+		t.Fatalf("default LLM request timeout = %s, want 60m", cfg.RequestTimeout)
+	}
 	if cfg.Policy.Dependency != "llm.provider" || len(cfg.Policy.AllowedHosts) != 1 ||
 		cfg.Policy.AllowedHosts[0] != "gateway.example.test" ||
 		len(cfg.Policy.AllowedPorts) != 0 || cfg.Policy.AllowHTTP || cfg.Policy.AllowRedirects ||
 		cfg.Policy.MaxRedirects != 0 || cfg.Policy.Idempotent {
 		t.Fatalf("unexpected LLM destination policy: %+v", cfg.Policy)
+	}
+}
+
+func TestLoadLLMUsesConfiguredRequestTimeout(t *testing.T) {
+	now := time.Now().UTC()
+	provider := llm.ProviderConfig{
+		ProviderID: "provider-test", Protocol: llm.ProtocolOpenAIResponses,
+		BaseURL: "https://gateway.example.test/v1", DefaultModel: "model-test",
+		APIKeySecretRef: "TEST_LLM_API_KEY_SECRET_REF",
+		AllowedModels: []string{"model-test"}, MaxRequestBytes: 1 << 20, MaxResponseBytes: 1 << 20,
+	}
+	capabilities := llm.CapabilityState{
+		ProviderID: provider.ProviderID, ModelID: provider.DefaultModel, Protocol: provider.Protocol,
+		GatewayVersion: "gateway-v1", VerifiedAt: &now, VerificationMethod: "probe",
+		EvidenceRef: "evidence://llm/provider-test/model-test", MaxOutputTokensLimit: 2048,
+		Values: map[llm.Capability]llm.CapabilityStatus{llm.CapabilityResponsesJSON: llm.CapabilitySupported},
+	}
+	providerJSON, _ := json.Marshal(provider)
+	capabilityJSON, _ := json.Marshal(capabilities)
+	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		switch key {
+		case "SERVER_LLM_PROVIDER_JSON":
+			return string(providerJSON), true
+		case "SERVER_LLM_CAPABILITY_JSON":
+			return string(capabilityJSON), true
+		case "SERVER_LLM_REQUEST_TIMEOUT":
+			return "90m", true
+		case provider.APIKeySecretRef:
+			return "test-only-credential", true
+		default:
+			return "", false
+		}
+	})
+	cfg, err := LoadLLM(env)
+	if err != nil { t.Fatal(err) }
+	if cfg.RequestTimeout != 90*time.Minute {
+		t.Fatalf("configured LLM request timeout = %s, want 90m", cfg.RequestTimeout)
 	}
 }
 

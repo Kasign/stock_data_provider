@@ -90,6 +90,7 @@ type ReportProjectionConfig struct {
 	ModelProviderID       string
 	ModelID               string
 	MaxOutputTokens       int
+	ModelTimeout          time.Duration
 	IDs                   IDGenerator
 	QuantStageResultTypes map[string]string
 }
@@ -130,6 +131,7 @@ func NewReportProjector(
 		IDs:                   config.IDs,
 		ModelID:               config.ModelID,
 		MaxOutputTokens:       config.MaxOutputTokens,
+		ModelTimeout:          config.ModelTimeout,
 		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
 		NewsStageCode:         newsstagecontract.CollectFeedsStageCode,

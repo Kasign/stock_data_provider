@@ -67,6 +67,7 @@ func newResearchflowComposition(
 		llmProvider     llm.Provider
 		llmProviderID   string
 		llmModel        string
+		llmRequestTimeout time.Duration
 		llmCapabilities llm.CapabilityState
 	)
 	if len(llmConfigs) == 1 && llmConfigs[0].Configured {
@@ -80,6 +81,7 @@ func newResearchflowComposition(
 		llmProvider = provider
 		llmProviderID = llmConfigs[0].Provider.ProviderID
 		llmModel = llmConfigs[0].Provider.DefaultModel
+		llmRequestTimeout = llmConfigs[0].RequestTimeout
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
@@ -254,6 +256,7 @@ func newResearchflowComposition(
 				ModelProviderID:       llmProviderID,
 				ModelID:               llmModel,
 				MaxOutputTokens:       reportProjectionMaxOutputTokens,
+				ModelTimeout:          llmRequestTimeout,
 				IDs:                   researchflowIDGenerator{},
 				QuantStageResultTypes: quantCapabilities.ResearchflowStageResultTypes(),
 			},

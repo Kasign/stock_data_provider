@@ -440,11 +440,14 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	}
 	for _, expected := range []string{
 		excerpt, "quant-1", `"sma20":123.45`, "claim-1", "经营数据出现改善",
-		"news_available_at_unverified", "source:1", "version:1", "news_content_fingerprint",
+		"news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
 		}
+	}
+	if strings.Contains(input, "research_content_fingerprint") || strings.Contains(input, "system_observed_at") || strings.Contains(input, "input_snapshot_refs") || strings.Contains(input, "generator_version") {
+		t.Fatalf("internal provenance fields should not be sent to the model: %s", input)
 	}
 	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},
 		evidence, []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:other", VersionID: "version:1",
