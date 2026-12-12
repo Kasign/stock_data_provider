@@ -793,12 +793,54 @@ func explanationInput(
 		payload.Quant = append(payload.Quant, quantInput{
 			Type: result.ResultType, Security: result.SecurityID, TradeDate: result.TradeDate,
 			Period: result.Period, Quality: result.QualityStatus, Status: result.ResultStatus,
-			Metrics: append(json.RawMessage(nil), result.Payload...),
+			Metrics: compactQuantPayload(result.Payload),
 		})
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil { return "", fmt.Errorf("encode concise report model input: %w", err) }
 	return string(encoded), nil
+}
+
+
+var modelInputOmittedQuantFields = map[string]struct{}{
+	"schema_version": {}, "result_id": {}, "decision_id": {}, "rule_set_version": {},
+	"evaluated_at": {}, "system_as_of": {}, "algorithm_version": {}, "calculation_version": {},
+	"input_refs": {}, "evidence_refs": {}, "input_snapshot_refs": {}, "conflict_refs": {},
+	"authorization_ref": {}, "authorization_refs": {}, "snapshot_refs": {},
+}
+
+func compactQuantPayload(raw json.RawMessage) json.RawMessage {
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return append(json.RawMessage(nil), raw...)
+	}
+	var compact func(any) any
+	compact = func(current any) any {
+		switch item := current.(type) {
+		case map[string]any:
+			out := make(map[string]any, len(item))
+			for key, child := range item {
+				if _, omitted := modelInputOmittedQuantFields[key]; omitted {
+					continue
+				}
+				out[key] = compact(child)
+			}
+			return out
+		case []any:
+			out := make([]any, len(item))
+			for index, child := range item {
+				out[index] = compact(child)
+			}
+			return out
+		default:
+			return current
+		}
+	}
+	encoded, err := json.Marshal(compact(value))
+	if err != nil {
+		return append(json.RawMessage(nil), raw...)
+	}
+	return encoded
 }
 
 func uniqueSorted(values []string) []string {

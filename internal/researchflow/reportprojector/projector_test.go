@@ -439,14 +439,14 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		excerpt, "quant-1", `"sma20":123.45`, "claim-1", "经营数据出现改善",
+		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善",
 		"news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
 		}
 	}
-	if strings.Contains(input, "research_content_fingerprint") || strings.Contains(input, "system_observed_at") || strings.Contains(input, "input_snapshot_refs") || strings.Contains(input, "generator_version") {
+	if strings.Contains(input, "research_content_fingerprint") || strings.Contains(input, "system_observed_at") || strings.Contains(input, "input_snapshot_refs") || strings.Contains(input, "generator_version") || strings.Contains(input, "quant-1") || strings.Contains(input, "claim-1") {
 		t.Fatalf("internal provenance fields should not be sent to the model: %s", input)
 	}
 	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"},
@@ -511,6 +511,34 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 		!model.lastReq.SystemAsOf.Equal(request.SystemAsOf) || model.lastReq.RequestID != "req_model_request" ||
 		!model.lastReq.DeadlineAt.Equal(request.DeadlineAt) {
 		t.Fatalf("model call is not bound to the Run or repeated: %+v", model.lastReq)
+	}
+}
+
+
+func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
+	deps := validDeps()
+	model := &modelStub{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, OutputText: "非权威解释", ProviderID: "p",
+		ModelRequested: "m", ModelActual: "m", ModelVersion: "v1", ResponseID: "resp-1",
+	}}
+	deps.Model = model
+	deps.ModelProviderID = "provider-1"
+	deps.ModelID = "model-1"
+	deps.MaxOutputTokens = 128
+	deps.ModelTimeout = 30 * time.Minute
+	projector, err := NewProjector(deps)
+	if err != nil { t.Fatal(err) }
+	request := projectionRequest()
+	request.DeadlineAt = time.Now().UTC().Add(2 * time.Hour)
+	started := time.Now().UTC()
+	_, status := projector.generateExplanation(context.Background(), request,
+		researchapp.ResearchContext{}, nil, nil, nil, nil, researchapp.ReportConclusion{})
+	if status != ExplanationStatusComplete {
+		t.Fatalf("explanation status = %s, want complete", status)
+	}
+	remaining := model.lastReq.DeadlineAt.Sub(started)
+	if remaining > 30*time.Minute || remaining < 29*time.Minute {
+		t.Fatalf("model deadline remaining = %s, want approximately 30m", remaining)
 	}
 }
 
