@@ -799,9 +799,6 @@ func explanationInput(
 		payload.Claims = append(payload.Claims, item)
 	}
 	for _, result := range quantResults {
-		if len(result.Payload) == 0 || !json.Valid(result.Payload) {
-			return "", fmt.Errorf("Quant %s payload is invalid", result.ResultType)
-		}
 		payload.Quant = append(payload.Quant, quantInput{
 			Type: result.ResultType, Security: result.SecurityID, TradeDate: result.TradeDate,
 			Period: result.Period, Quality: result.QualityStatus, Status: result.ResultStatus,

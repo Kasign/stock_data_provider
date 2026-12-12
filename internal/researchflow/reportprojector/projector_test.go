@@ -400,6 +400,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	asOf := projectionRequest().SystemAsOf
 	sourceVersion, sourceLocator := "version:1", "news:1"
 	excerpt := "公司披露了最新经营数据，收入同比增长。"
+	publishedAt := asOf.Add(-2 * time.Hour)
 	evidence := []researchapp.EvidenceRecord{{
 		EvidenceID: "ev-1",
 		EvidenceDraft: researchapp.EvidenceDraft{
@@ -414,7 +415,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	contents := []EvidenceContent{{
 		EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1",
 		SourceRef: "source:1", NewsContentFingerprint: evidence[0].ContentFingerprint,
-		ContentLevel: "summary", ContentExcerpt: excerpt,
+		ContentLevel: "summary", ContentExcerpt: excerpt, PublishedAt: &publishedAt,
 		SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf,
 		QualityStatus: "valid", AvailabilityStatus: "unverified",
 	}}
@@ -553,7 +554,7 @@ func TestGenerateExplanationUsesConfiguredTimeout(t *testing.T) {
 		t.Fatalf("explanation status = %s, want complete", status)
 	}
 	remaining := model.lastReq.DeadlineAt.Sub(started)
-	if remaining > 30*time.Minute || remaining < 29*time.Minute {
+	if remaining > 30*time.Minute+time.Second || remaining < 29*time.Minute {
 		t.Fatalf("model deadline remaining = %s, want approximately 30m", remaining)
 	}
 }

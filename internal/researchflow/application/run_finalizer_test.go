@@ -92,8 +92,8 @@ func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *te
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.1.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.1.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
@@ -153,8 +153,8 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.1.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.1.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -164,7 +164,7 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.0.0" || len(store.record.ResultPayload) == 0 {
+	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.1.0" || len(store.record.ResultPayload) == 0 {
 		t.Fatalf("RunResult projection was not persisted: %+v", store.record)
 	}
 	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
@@ -191,8 +191,8 @@ func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.1.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.1.0","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -210,8 +210,8 @@ func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
+		SchemaVersion: "2.1.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.1.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -253,8 +253,8 @@ func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.0.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.1.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.1.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		projector, &runFinalizerOutputKindSpy{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
