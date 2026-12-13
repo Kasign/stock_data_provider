@@ -165,8 +165,15 @@ func (u *candidateIngest) executeCoreWithVersion(
 	observedAt := u.now().UTC()
 	candidate = domain.NormalizeCandidate(candidate, observedAt, candidate.QueryDimension)
 	content = domain.NormalizeContentLayers(content)
+	canonicalURL := strings.TrimSpace(candidate.CanonicalURL)
 	candidate.CanonicalURL = ""
-	if candidate.RawURL != "" {
+	if canonicalURL != "" {
+		decision := domain.EvaluateSourceURL(canonicalURL, policy)
+		if decision.Allowed {
+			candidate.CanonicalURL = decision.CanonicalURL
+		}
+	}
+	if candidate.CanonicalURL == "" && candidate.RawURL != "" {
 		decision := domain.EvaluateSourceURL(candidate.RawURL, policy)
 		if decision.Allowed {
 			candidate.CanonicalURL = decision.CanonicalURL

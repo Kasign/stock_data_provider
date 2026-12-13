@@ -215,7 +215,7 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 		}
 		candidate := entry.Candidate
 		candidate.ProviderCode = providerCode
-		// Observation 只保存候选元数据；来源摘要按授权层级保存，未识别正文不升级为全文。
+		// Observation 保存候选元数据；获准的来源摘要写入 NewsItemVersion，不把未识别正文升级为全文。
 		candidate.ProviderSummary = ""
 		content := domain.RestrictContentLayers(entry.Content, policyRequest.ContentKind)
 		contentFingerprint := domain.BuildVersionFingerprint(candidate, content)
@@ -225,6 +225,7 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 				candidate.RawURL, sourceItemBaseURL(registration), registration.URLPolicy,
 			); allowed {
 				canonicalURL = resolvedURL
+				candidate.CanonicalURL = resolvedURL
 			}
 		}
 		identityDigest := sha256.Sum256([]byte(
