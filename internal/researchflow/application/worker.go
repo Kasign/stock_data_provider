@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -56,8 +57,13 @@ type WorkerResultCommit struct {
 // WorkerStore is the Application boundary. Its persistence adapter must map
 // CommitWorkerResult to the atomic storage CommitAttemptResult transaction.
 type ExecutionFault struct {
-	FaultRef   string
-	ReasonCode string
+	FaultRef    string
+	ReasonCode  string
+	Class       string
+	Code        string
+	SafeMessage string
+	Dependency  string
+	Retryable   bool
 }
 
 // ExecutionFaultNormalizer maps provider/adapter errors to a persisted Fault
@@ -153,6 +159,27 @@ func NewWorkerWithStageOutputRegistryResolver(store WorkerStore, executor StageE
 		return nil, err
 	}
 	worker.outputRegistryResolver = resolver
+	return worker, nil
+}
+
+// NewWorkerWithStageOutputRegistryResolverAndFaultNormalizer enables both
+// persisted Output validation and safe normalization of executor errors.
+func NewWorkerWithStageOutputRegistryResolverAndFaultNormalizer(
+	store WorkerStore,
+	executor StageExecutor,
+	clock DatabaseClock,
+	config WorkerConfig,
+	resolver StageOutputRegistryResolver,
+	normalizer ExecutionFaultNormalizer,
+) (*Worker, error) {
+	if normalizer == nil {
+		return nil, errors.New("Researchflow execution fault normalizer is required")
+	}
+	worker, err := NewWorkerWithStageOutputRegistryResolver(store, executor, clock, config, resolver)
+	if err != nil {
+		return nil, err
+	}
+	worker.faultNormalizer = normalizer
 	return worker, nil
 }
 
@@ -315,15 +342,35 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		if normalizeErr != nil {
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("normalize Researchflow execution fault: %w", normalizeErr)
 		}
-		if strings.TrimSpace(fault.FaultRef) == "" || strings.TrimSpace(fault.ReasonCode) == "" {
+		if strings.TrimSpace(fault.FaultRef) == "" || strings.TrimSpace(fault.ReasonCode) == "" ||
+			strings.TrimSpace(fault.Class) == "" || strings.TrimSpace(fault.Code) == "" ||
+			strings.TrimSpace(fault.SafeMessage) == "" {
 			return WorkerExecution{Attempt: attempt}, errors.New("Researchflow execution fault normalizer returned incomplete evidence")
 		}
 		faultRef := fault.FaultRef
+		diagnostic, marshalErr := json.Marshal(struct {
+			Kind          string `json:"kind"`
+			FaultRef      string `json:"fault_ref"`
+			ReasonCode    string `json:"reason_code"`
+			Class         string `json:"class"`
+			Code          string `json:"code"`
+			SafeMessage   string `json:"safe_message"`
+			Dependency    string `json:"dependency,omitempty"`
+			RetryableHint bool   `json:"retryable_hint"`
+		}{
+			Kind: "execution_fault", FaultRef: fault.FaultRef, ReasonCode: fault.ReasonCode,
+			Class: fault.Class, Code: fault.Code, SafeMessage: fault.SafeMessage,
+			Dependency: fault.Dependency, RetryableHint: fault.Retryable,
+		})
+		if marshalErr != nil {
+			return WorkerExecution{Attempt: attempt}, fmt.Errorf("encode Researchflow execution fault diagnostic: %w", marshalErr)
+		}
 		result = StageExecutionResult{
-			AttemptStatus: domain.AttemptFailed,
-			StageStatus:   domain.StageRetryWait,
-			FaultRef:      &faultRef,
-			ReasonCodes:   []string{fault.ReasonCode},
+			AttemptStatus:  domain.AttemptFailed,
+			StageStatus:    domain.StageRetryWait,
+			FaultRef:       &faultRef,
+			ReasonCodes:    []string{fault.ReasonCode},
+			DiagnosticRefs: []string{string(diagnostic)},
 		}
 	}
 	if err := ValidateStageExecutionResult(result); err != nil {

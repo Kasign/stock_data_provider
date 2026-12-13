@@ -127,3 +127,36 @@ test("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时",
     "尝试 #2 · 失败 · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2 · 原因 provider_timeout · 诊断 证券：600519.SH；开始日期：2026-12-01；实际样本数：12；最低样本数：20；诊断引用 diagnostic://provider"
   ]);
 });
+
+
+test("Attempt 将 FaultRef 对应的安全故障详情展示为可读诊断", () => {
+  const fault = {
+    kind: "execution_fault",
+    fault_ref: "fault-9",
+    reason_code: "provider_unavailable",
+    class: "unavailable",
+    code: "news.provider.unavailable",
+    safe_message: "新闻服务暂时不可用",
+    dependency: "news.provider.tavily",
+    retryable_hint: true
+  };
+  const view = model({
+    sequence: 9,
+    event: {
+      event: "stage_status", stage_code: "news.search", status: "failed",
+      attempt_history_loaded: true,
+      attempts: [{
+        attempt_no: 1, status: "failed", fault_ref: "fault-9",
+        reason_codes: ["provider_unavailable"],
+        diagnostic_refs: [JSON.stringify(fault)]
+      }]
+    }
+  });
+  assert.equal(view.attemptLines.length, 1);
+  assert.match(view.attemptLines[0], /Fault fault-9/);
+  assert.match(view.attemptLines[0], /故障类别：unavailable/);
+  assert.match(view.attemptLines[0], /故障代码：news\.provider\.unavailable/);
+  assert.match(view.attemptLines[0], /故障摘要：新闻服务暂时不可用/);
+  assert.match(view.attemptLines[0], /依赖：news\.provider\.tavily/);
+  assert.match(view.attemptLines[0], /实际重试仍由模板策略决定/);
+});

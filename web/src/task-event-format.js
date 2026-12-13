@@ -100,6 +100,19 @@ export function taskEventDiagnosticLines(event) {
       : [];
   details.forEach((detail) => {
     if (!detail || typeof detail !== "object" || Array.isArray(detail)) return;
+    if (detail.kind === "execution_fault") {
+      const faultClass = diagnosticValue(detail.class);
+      const faultCode = diagnosticValue(detail.code);
+      const safeMessage = diagnosticValue(detail.safe_message);
+      const dependency = diagnosticValue(detail.dependency);
+      if (faultClass) lines.push("故障类别：" + faultClass);
+      if (faultCode) lines.push("故障代码：" + faultCode);
+      if (safeMessage) lines.push("故障摘要：" + safeMessage);
+      if (dependency) lines.push("依赖：" + dependency);
+      if (typeof detail.retryable_hint === "boolean") {
+        lines.push("Fault 重试提示：" + (detail.retryable_hint ? "是" : "否") + "（实际重试仍由模板策略决定）");
+      }
+    }
     const reason = diagnosticValue(detail.reason_code);
     if (reason && !taskEventReasonCodes(event).includes(reason)) lines.push("诊断原因：" + reason);
     const groups = [

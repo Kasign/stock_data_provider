@@ -129,7 +129,11 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 	if err != nil {
 		return nil, fmt.Errorf("generate process-unique Researchflow Worker ID: %w", err)
 	}
-	worker, err := application.NewWorkerWithStageOutputRegistryResolver(
+	faultNormalizer, err := newExecutionFaultNormalizer(dependencies.IDs)
+	if err != nil {
+		return nil, fmt.Errorf("create Researchflow execution fault normalizer: %w", err)
+	}
+	worker, err := application.NewWorkerWithStageOutputRegistryResolverAndFaultNormalizer(
 		dependencies.Persistence.runs,
 		dependencies.Executor.executor,
 		dependencies.Clock,
@@ -140,6 +144,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 			MaxParallel:       config.MaxWorkers,
 		},
 		dependencies.WorkflowSet.outputRegistries,
+		faultNormalizer,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Worker: %w", err)

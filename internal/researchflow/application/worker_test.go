@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -618,7 +619,11 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	worker, err := NewWorkerWithFaultNormalizer(store,
 		workerExecutorFake{err: errors.New("upstream unavailable")}, workerClockFake{},
 		WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2},
-		workerFaultNormalizerFake{fault: ExecutionFault{FaultRef: "fault://provider-1", ReasonCode: "provider_unavailable"}},
+		workerFaultNormalizerFake{fault: ExecutionFault{
+			FaultRef: "fault://provider-1", ReasonCode: "provider_unavailable",
+			Class: "unavailable", Code: "news.provider.unavailable",
+			SafeMessage: "新闻服务暂时不可用", Dependency: "news.provider.tavily", Retryable: true,
+		}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -629,7 +634,10 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	}
 	if !got.Committed || store.commit.AttemptStatus != domain.AttemptFailed ||
 		store.commit.Stage.Status != domain.StageRetryWait || store.commit.FaultRef == nil ||
-		*store.commit.FaultRef != "fault://provider-1" || store.commit.Stage.RetryAt == nil {
+		*store.commit.FaultRef != "fault://provider-1" || store.commit.Stage.RetryAt == nil ||
+		len(store.commit.Stage.DiagnosticRefs) != 1 ||
+		!strings.Contains(store.commit.Stage.DiagnosticRefs[0], `"safe_message":"新闻服务暂时不可用"`) ||
+		strings.Contains(store.commit.Stage.DiagnosticRefs[0], "upstream unavailable") {
 		t.Fatalf("expected normalized, policy-approved retry: %+v", store.commit)
 	}
 }
