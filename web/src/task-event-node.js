@@ -1,5 +1,30 @@
 import { taskEventDurationLabel, taskEventDiagnosticLines, taskEventStageLabel } from "./task-event-format.js";
 
+function attemptDiagnosticLines(attempt) {
+  const details = [];
+  const rawRefs = [];
+  for (const ref of Array.isArray(attempt?.diagnostic_refs) ? attempt.diagnostic_refs : []) {
+    if (typeof ref !== "string" || !ref.trim()) continue;
+    try {
+      const value = JSON.parse(ref);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        const copy = { ...value };
+        if (attempt.reason_codes?.includes(copy.reason_code)) delete copy.reason_code;
+        details.push(copy);
+        continue;
+      }
+    } catch {
+      // 非 JSON 诊断引用保留原值，供日志或资源定位。
+    }
+    rawRefs.push(ref);
+  }
+  const lines = taskEventDiagnosticLines({ diagnostic_details: details });
+  for (const detail of details) {
+    if (lines.length === 0) rawRefs.push(JSON.stringify(detail));
+  }
+  return [...lines, ...rawRefs.map((ref) => "诊断引用 " + ref)];
+}
+
 // 把节点要展示的内容与 DOM 构造分开：内容只来自事件本身，缺字段就不展示，
 // 不为 Stage 投影补造时间戳、耗时或描述。
 export function buildTaskEventNodeModel({
@@ -36,7 +61,8 @@ export function buildTaskEventNodeModel({
       if (attempt.fault_ref) parts.push("Fault " + attempt.fault_ref);
       if (attempt.output_ref) parts.push("Output " + attempt.output_ref);
       if (Array.isArray(attempt.reason_codes) && attempt.reason_codes.length) parts.push("原因 " + attempt.reason_codes.join(", "));
-      if (Array.isArray(attempt.diagnostic_refs) && attempt.diagnostic_refs.length) parts.push("诊断 " + attempt.diagnostic_refs.join("；"));
+      const diagnosticLines = attemptDiagnosticLines(attempt);
+      if (diagnosticLines.length) parts.push("诊断 " + diagnosticLines.join("；"));
       return parts.join(" · ");
     })
   };
