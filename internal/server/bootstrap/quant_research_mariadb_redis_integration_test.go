@@ -961,7 +961,7 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("authorized report L3 read-back: %v; result_ref=%v; projection_error=%v",
 			err, loaded.Run.ResultRef, projectorCapture.lastError())
 	}
-	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.2.0" {
+	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.3.0" {
 		t.Fatalf("persisted report identity = %+v", record)
 	}
 	var payload struct {
@@ -987,7 +987,7 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(record.Payload, &payload); err != nil {
 		t.Fatalf("decode persisted report L3 payload: %v", err)
 	}
-	if payload.SchemaVersion != "2.2.0" || payload.RunRef != created.Run.RunRef ||
+	if payload.SchemaVersion != "2.3.0" || payload.RunRef != created.Run.RunRef ||
 		len(payload.Sources.QuantResultRefs) != 4 ||
 		len(payload.Sources.EvidenceRefs) == 0 ||
 		len(payload.Sources.ClaimRefs) > len(payload.Sources.EvidenceRefs) ||
