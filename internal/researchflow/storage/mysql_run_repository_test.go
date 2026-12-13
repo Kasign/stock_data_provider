@@ -635,10 +635,10 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		len(persistedAttempt.DiagnosticRefs) != 1 || persistedAttempt.DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt = %+v err=%v", persistedAttempt, err)
 	}
-	history, err := repository.ListAttemptsForRun(ctx, runRef)
-	if err != nil || len(history) != 1 || len(history[0].ReasonCodes) != 1 || history[0].ReasonCodes[0] != "test_quality_degraded" ||
-		len(history[0].DiagnosticRefs) != 1 || history[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
-		t.Fatalf("persisted Attempt history = %+v err=%v", history, err)
+	attemptHistory, err := repository.ListAttemptsForRun(ctx, runRef)
+	if err != nil || len(attemptHistory) != 1 || len(attemptHistory[0].ReasonCodes) != 1 || attemptHistory[0].ReasonCodes[0] != "test_quality_degraded" ||
+		len(attemptHistory[0].DiagnosticRefs) != 1 || attemptHistory[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
+		t.Fatalf("persisted Attempt history = %+v err=%v", attemptHistory, err)
 	}
 	persistedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil || persistedStage.Status != domain.StageDegraded ||
