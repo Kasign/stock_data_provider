@@ -551,12 +551,18 @@ func sourceItemBaseURL(registration SourceEndpointRegistration) string {
 
 func resolveRegisteredSourceURL(rawURL, baseURL string, policy domain.SourceURLPolicy) (string, bool) {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil { return "", false }
+	if err != nil {
+		return "", false
+	}
 	base, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil { return "", false }
+	if err != nil {
+		return "", false
+	}
 	resolved := base.ResolveReference(parsed)
 	decision := domain.EvaluateSourceURL(resolved.String(), policy)
-	if !decision.Allowed { return "", false }
+	if !decision.Allowed {
+		return "", false
+	}
 	return decision.CanonicalURL, true
 }
 
@@ -566,15 +572,23 @@ func isPDFSourceURL(rawURL string) bool {
 }
 
 func appendMissingCandidateField(fields []string, value string) []string {
-	for _, field := range fields { if field == value { return fields } }
+	for _, field := range fields {
+		if field == value {
+			return fields
+		}
+	}
 	return append(fields, value)
 }
 
 func truncatePDFExcerpt(value string, maxBytes int) string {
 	value = strings.TrimSpace(value)
-	if len(value) <= maxBytes { return value }
+	if len(value) <= maxBytes {
+		return value
+	}
 	value = value[:maxBytes]
-	for len(value) > 0 && !utf8.ValidString(value) { value = value[:len(value)-1] }
+	for len(value) > 0 && !utf8.ValidString(value) {
+		value = value[:len(value)-1]
+	}
 	return strings.TrimSpace(value)
 }
 

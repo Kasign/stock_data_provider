@@ -573,9 +573,9 @@ func cninfoPDFRegistration(includeStaticHost bool) SourceEndpointRegistration {
 	expires := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	return SourceEndpointRegistration{
 		SourceID: "cninfo", EndpointID: "announcements", Enabled: true,
-		URL: "https://www.cninfo.com.cn/new/hisAnnouncement/query",
+		URL:           "https://www.cninfo.com.cn/new/hisAnnouncement/query",
 		PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
-		AccessMethod: domain.AccessOfficialAPI,
+		AccessMethod:          domain.AccessOfficialAPI,
 		SourcePolicyVersionID: "cninfo-source-policy-v1",
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
