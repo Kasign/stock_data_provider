@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func minimalTextPDF(text string) []byte {
@@ -58,5 +59,16 @@ func TestNormalizePDFExtractedTextPreservesParagraphs(t *testing.T) {
 	got := normalizePDFExtractedText("  第一段   内容  \r\n\r\n 第二段\t内容 ")
 	if got != "第一段 内容\n第二段 内容" {
 		t.Fatalf("normalized text = %q", got)
+	}
+}
+
+func TestValidPDFUTF8PrefixTrimsIncompleteTrailingRune(t *testing.T) {
+	got := validPDFUTF8Prefix("公告正文中")
+	if got != "公告正文中" {
+		t.Fatalf("valid prefix = %q", got)
+	}
+	got = validPDFUTF8Prefix("公告正文中"[:len("公告正文中")-1])
+	if !utf8.ValidString(got) || got != "公告正文" {
+		t.Fatalf("trimmed prefix = %q", got)
 	}
 }
