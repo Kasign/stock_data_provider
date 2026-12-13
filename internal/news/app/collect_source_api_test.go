@@ -100,7 +100,7 @@ func TestCollectOfficialAPIIssuesFixedPOSTWithParams(t *testing.T) {
 	if transport.accept != "application/json" {
 		t.Fatalf("accept=%q want application/json", transport.accept)
 	}
-	if transport.contentType != "application/x-www-form-urlencoded" {
+	if transport.contentType != "application/x-www-form-urlencoded; charset=UTF-8" {
 		t.Fatalf("content_type=%q", transport.contentType)
 	}
 	// 请求体必须来自启动时锁定的固定模板，排序后稳定编码。
