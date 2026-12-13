@@ -17,7 +17,7 @@ const (
 	ReportPITModeStrict        = "strict"
 	ReportPITModeDegraded      = "degraded"
 	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.1.0"
-	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.1.0"
+	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.2.0"
 	newsConclusionDerivedFrom  = "derived_from_news_evidence"
 	availableAtUnverifiedCode  = "available_at_unverified"
 	newsConclusionsMissingCode = "news_conclusions_missing"
@@ -248,7 +248,7 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 		actionability = "actionable"
 	}
 	text := fmt.Sprintf(
-		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条有正文依据的新闻结论；风险门禁为 %s；数据状态为 %s。",
+		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条有授权内容摘录依据的新闻事实记录；风险门禁为 %s；数据状态为 %s。",
 		len(command.QuantSteps), usableCount, len(newsConclusionRefs), command.Risk.Status, dataStatus,
 	)
 	if len(securityIDs) == 1 {

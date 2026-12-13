@@ -40,13 +40,12 @@ func (w *pdfPrefixBuffer) Write(value []byte) (int, error) {
 		}
 		_, _ = w.buffer.Write(value[:remaining])
 	}
-	// Continue draining pdftotext output after retaining the bounded prefix.
+	// 保留有界前缀后继续读取，避免 pdftotext 因写入端提前关闭而失败。
 	return len(value), nil
 }
 
-// ExtractPDFText extracts selectable PDF text through Poppler's pdftotext.
-// The caller owns download limits and source authorization; this function only
-// accepts bounded bytes and never writes the PDF to disk.
+// ExtractPDFText 使用 Poppler 的 pdftotext 提取 PDF 中可选择的文本。
+// 下载大小和来源授权由调用方控制；本函数只接收有界字节，不将 PDF 写入磁盘。
 func ExtractPDFText(ctx context.Context, payload []byte) (string, error) {
 	if ctx == nil {
 		return "", ErrInvalidPDF

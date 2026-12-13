@@ -76,7 +76,7 @@ type SourceTransport interface {
 	Do(context.Context, string, string, *http.Request) (*http.Response, error)
 }
 
-// SourceStreamResponse is the bounded Platform streaming response used for larger attachments.
+// SourceStreamResponse 是较大附件的受控流式响应，Body 由调用方负责关闭。
 type SourceStreamResponse struct {
 	StatusCode    int
 	Header        http.Header

@@ -297,7 +297,7 @@ func TestBuildReportConclusionNormalizesNewsRefsAndRejectsInvalidQuantSteps(t *t
 		t.Fatalf("BuildReportConclusion() error = %v", err)
 	}
 	if len(got.NewsConclusionRefs) != 1 || got.NewsConclusionRefs[0] != "clm-1" ||
-		!strings.Contains(got.Text, "生成 1 条有正文依据的新闻结论") {
+		!strings.Contains(got.Text, "生成 1 条有授权内容摘录依据的新闻事实记录") {
 		t.Fatalf("news conclusion count must match unique persisted refs: %+v text=%q", got, got.Text)
 	}
 
