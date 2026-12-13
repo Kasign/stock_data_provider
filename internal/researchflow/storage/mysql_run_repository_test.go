@@ -574,7 +574,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	envelope := stageoutput.Envelope{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref, StageCode: "quant",
 		TemplateVersion: "v1", OutputType: "trend", SchemaVersion: "1.0.0",
-		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
+		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"degraded"}`),
 		DiagnosticRefs: []string{`{"source":"test","detail":"fallback used"}`}, CompletedAt: attempt.StartedAt.UTC(),
 	}
 	commitInput := application.WorkerResultCommit{
@@ -647,7 +647,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		t.Fatalf("persisted Payload resource = %+v err=%v", payload, err)
 	}
 	quality, err := repository.GetStageOutputResource(ctx, *persistedStage.QualitySummaryRef)
-	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"valid"}` ||
+	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"degraded"}` ||
 		quality.SchemaRef != "schema://quality/trend/1.0.0" {
 		t.Fatalf("persisted QualitySummary resource = %+v err=%v", quality, err)
 	}
