@@ -559,6 +559,14 @@ func (s *cninfoPDFTransportStub) Do(_ context.Context, sourceID, endpointID stri
 	if request.URL.Host != wantHost || request.Method != wantMethod {
 		return nil, errors.New("unexpected CNINFO request destination")
 	}
+	if s.calls == 0 && (request.Header.Get("Origin") != "https://www.cninfo.com.cn" ||
+		request.Header.Get("X-Requested-With") != "XMLHttpRequest" ||
+		request.Header.Get("Referer") == "") {
+		return nil, errors.New("CNINFO API browser headers are missing")
+	}
+	if s.calls == 1 && request.Header.Get("Referer") != "https://www.cninfo.com.cn/" {
+		return nil, errors.New("CNINFO PDF referer is missing")
+	}
 	s.hosts = append(s.hosts, request.URL.Host)
 	response := s.responses[s.calls]
 	s.calls++

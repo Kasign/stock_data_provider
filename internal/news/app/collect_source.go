@@ -295,7 +295,12 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	}
 	if officialAPI {
 		httpRequest.Header.Set("Accept", "application/json")
-		httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		httpRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+		if isCNINFOPublisherDomain(registration.PublisherDomain) {
+			httpRequest.Header.Set("Origin", "https://www.cninfo.com.cn")
+			httpRequest.Header.Set("Referer", "https://www.cninfo.com.cn/new/commonUrl/pageOfSearch?url=disclosure/list/search")
+			httpRequest.Header.Set("X-Requested-With", "XMLHttpRequest")
+		}
 	} else {
 		httpRequest.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
 	}
@@ -446,6 +451,9 @@ func (u *CollectSource) extractPDFExcerpt(
 		return "", "pdf_attachment_url_invalid"
 	}
 	request.Header.Set("Accept", "application/pdf")
+	if isCNINFOPublisherDomain(registration.PublisherDomain) {
+		request.Header.Set("Referer", "https://www.cninfo.com.cn/")
+	}
 	response, err := u.openSourceStream(downloadCtx, registration.SourceID, registration.EndpointID, request)
 	if ctx.Err() != nil {
 		if response != nil && response.Body != nil {
@@ -539,10 +547,15 @@ func (u *CollectSource) openSourceStream(
 	}, nil
 }
 
+func isCNINFOPublisherDomain(value string) bool {
+	host := strings.ToLower(strings.TrimSpace(value))
+	return host == "cninfo.com.cn" || host == "www.cninfo.com.cn"
+}
+
 func sourceItemBaseURL(registration SourceEndpointRegistration) string {
 	// CNINFO adjunctUrl 是相对路径，官方 PDF 固定由 static.cninfo.com.cn 提供。
 	if registration.AccessMethod == domain.AccessOfficialAPI &&
-		strings.EqualFold(strings.TrimSpace(registration.PublisherDomain), "cninfo.com.cn") {
+		isCNINFOPublisherDomain(registration.PublisherDomain) {
 		return "https://static.cninfo.com.cn/"
 	}
 	return registration.URL

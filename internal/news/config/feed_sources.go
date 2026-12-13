@@ -273,7 +273,7 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 	}
 	// CNINFO 的 adjunctUrl 是相对路径，PDF 文件由其静态域名提供。
 	// 仅对已登记的 CNINFO 官方 API 来源追加这个精确主机，不开放通配子域名。
-	if officialAPI && strings.EqualFold(value.PublisherDomain, "cninfo.com.cn") {
+	if officialAPI && isCNINFOPublisherDomain(value.PublisherDomain) {
 		value.URLPolicy.AllowedHosts = appendUniqueSourceHost(value.URLPolicy.AllowedHosts, "static.cninfo.com.cn")
 	}
 	if !domain.EvaluateSourceURL(value.URL, value.URLPolicy).Allowed {
@@ -323,6 +323,11 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 		}
 	}
 	return value, nil
+}
+
+func isCNINFOPublisherDomain(value string) bool {
+	host := strings.ToLower(strings.TrimSpace(value))
+	return host == "cninfo.com.cn" || host == "www.cninfo.com.cn"
 }
 
 func appendUniqueSourceHost(hosts []string, host string) []string {
