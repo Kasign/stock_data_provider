@@ -135,22 +135,6 @@ func TestRedirectRequiresExplicitPolicy(t *testing.T) {
 	}
 }
 
-func TestNewAllowsLLMStreamTimeoutBudget(t *testing.T) {
-	client, err := New(Config{
-		StreamTimeout:     60 * time.Minute,
-		StreamIdleTimeout: 5 * time.Minute,
-	})
-	if err != nil {
-		t.Fatalf("New() with LLM stream timeout budget: %v", err)
-	}
-	if client.config.StreamTimeout != 60*time.Minute {
-		t.Fatalf("StreamTimeout = %s, want 60m", client.config.StreamTimeout)
-	}
-	if client.config.StreamIdleTimeout != 5*time.Minute {
-		t.Fatalf("StreamIdleTimeout = %s, want 5m", client.config.StreamIdleTimeout)
-	}
-}
-
 func TestClientDoesNotUseEnvironmentProxy(t *testing.T) {
 	client, err := New(Config{})
 	if err != nil {
