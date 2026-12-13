@@ -172,11 +172,19 @@ function buildResearchflowResultsMarkdown(view) {
 }
 
 export function buildRunResultMarkdown(result = {}) {
-  if (result && (result.schema_version === "2.1.0" || result.schema_version === "2.2.0") && result.run_ref) {
-    return buildResearchflowReportMarkdown(result);
-  }
   if (result && result.isFullReport === false && Array.isArray(result.items)) {
     return buildResearchflowResultsMarkdown(result);
+  }
+  if (result && result.run_ref && result.schema_version) {
+    if (result.schema_version === "2.2.0") {
+      return buildResearchflowReportMarkdown(result);
+    }
+    return [
+      "# 不支持的报告版本", "",
+      "- 当前版本：" + valueText(result.schema_version),
+      "- 支持版本：2.2.0", "",
+      "> 当前版本不兼容旧版 Researchflow 报告数据，请使用当前版本重新生成 Run 报告。"
+    ].join("\n") + "\n";
   }
   const request = result.request || {};
   const quality = result.quality || {};
