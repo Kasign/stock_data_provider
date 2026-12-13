@@ -89,7 +89,6 @@ func ExtractPDFText(ctx context.Context, payload []byte) (string, error) {
 	return text, nil
 }
 
-
 func validPDFUTF8Prefix(value string) string {
 	for len(value) > 0 && !utf8.ValidString(value) {
 		value = value[:len(value)-1]
