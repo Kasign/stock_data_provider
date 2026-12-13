@@ -296,55 +296,32 @@ function renderTaskEvents() {
 
 function renderTaskResult(result, report = null) {
   $("#run-flow-result-empty")?.setAttribute("hidden", "");
-  state.runResult = result;
+  state.runResult = result || null;
   state.runReport = report || null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   const isReport = Boolean(report) && report.isFullReport === true;
   const isDowngraded = result && result.isFullReport === false;
-  state.runId = ((isReport || isDowngraded) ? result.runRef : result.run_id) || state.runId;
-  renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result.status || ""));
+  const resolvedRunRef = isReport ? report.runRef : isDowngraded ? result.runRef : result?.run_id;
+  state.runId = resolvedRunRef || state.runId;
+  renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result?.status || ""));
   renderTaskFlowSummary();
   persistTaskReference();
   if (isReport) {
     // 完整报告（SRV-CTR-001 run-report-response-1.0.0）：结论、风险与限制均由
     // 持久化 RunResult 提供，页面不得改写正文。
-    renderRunReportView({ document, view: report, runStatusLabel: taskStatusLabel });
+    renderRunReportView({ document, view: report, runStatusLabel: taskStatusLabel, runSummary: state.runView?.resultSummary || null });
   } else if (isDowngraded) {
     // 授权领域结果（SRV-CTR-001 1.1.0）：明确非完整研究报告，risk 无 payload。
-    renderResearchflowResultsView({ document, view: result, runStatusLabel: taskStatusLabel });
+    renderResearchflowResultsView({
+      document, view: result, runStatusLabel: taskStatusLabel,
+      runStatus: state.taskStatus, runSummary: state.runView?.resultSummary || null
+    });
   } else {
     renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId });
   }
   // Run 结果可能在用户停留自选股页面时到达，刷新卡片中的结果摘要。
   if (state.view === "watchlist") refreshWatchlist();
-}
-
-function normalizedTaskSymbolSet(symbols) {
-  return [...new Set(symbols.map(normalizeAnalysisSymbol))].sort();
-}
-
-function sameTaskSymbolSet(expectedRaw, actualRaw) {
-  if (!Array.isArray(expectedRaw) || !Array.isArray(actualRaw)) return false;
-  try {
-    const expected = normalizedTaskSymbolSet(expectedRaw);
-    const actual = normalizedTaskSymbolSet(actualRaw);
-    return expected.length > 0 && JSON.stringify(expected) === JSON.stringify(actual);
-  } catch {
-    return false;
-  }
-}
-
-function runResultSymbolMismatch(result) {
-  const expectedRaw = Array.isArray(state.taskSymbols) ? state.taskSymbols : [];
-  if (!expectedRaw.length) return "";
-  const actualRaw = result?.request?.symbols;
-  if (!Array.isArray(actualRaw)) {
-    return "Run 结果未返回请求标的列表，无法确认是否属于当前任务，已忽略。";
-  }
-  return sameTaskSymbolSet(expectedRaw, actualRaw)
-    ? ""
-    : "Run 结果中的标的列表与当前任务不一致，已忽略。";
 }
 
 function setTaskRefreshBusy(busy) {
@@ -421,42 +398,77 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           state.settings.analysisBase !== runBase) return;
 
       try {
-        const result = await getQuantResearchResultsView(requestSettings, runId, { signal: controller.signal });
+        const [resultOutcome, reportOutcome] = await Promise.allSettled([
+          getQuantResearchResultsView(requestSettings, runId, { signal: controller.signal }),
+          getQuantResearchReportView(requestSettings, runId, { signal: controller.signal })
+        ]);
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
             endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||
             state.settings.analysisBase !== runBase) return;
-        if (result?.runRef !== runId) {
-          throw responseIdentityError(result?.runRef
-            ? "Run 结果接口返回了其他 Run 的结果，已忽略。"
-            : "Run 结果接口未返回 run_ref，已忽略该响应。");
-        }
-        // 优先读取完整报告；没有报告（404）或报告暂时不可读时，保留已授权的
-        // 降级领域结果，绝不把降级结果当成完整报告。
-        let view = result;
-        let reportReadError = "";
-        try {
-          const report = await getQuantResearchReportView(requestSettings, runId, { signal: controller.signal });
-          if (report) {
-            if (report.runRef !== runId) {
-              throw responseIdentityError("完整报告接口返回了其他 Run 的报告，已忽略。");
-            }
-            view = report;
+
+        let result = null;
+        let resultReadError = "";
+        if (resultOutcome.status === "fulfilled") {
+          if (resultOutcome.value?.runRef === runId) {
+            result = resultOutcome.value;
+          } else {
+            resultReadError = responseIdentityError(resultOutcome.value?.runRef
+              ? "Run 结果接口返回了其他 Run 的结果，已忽略。"
+              : "Run 结果接口未返回 run_ref，已忽略该响应。");
           }
-        } catch (error) {
-          if (error?.responseContractError) throw error;
-          reportReadError = errorMessage(error);
+        } else {
+          resultReadError = errorMessage(resultOutcome.reason);
         }
-        if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
-            endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||
-            state.settings.analysisBase !== runBase) return;
-        state.runId = runId;
-        persistTaskReference();
-        renderTaskResult(result, view === result ? null : view);
-        if (reportReadError) {
-          const note = $("#task-result-note");
-          if (note) note.textContent = (note.textContent ? note.textContent + " " : "") + "完整报告暂时不可读：" + reportReadError;
+
+        let report = null;
+        let reportReadError = "";
+        if (reportOutcome.status === "fulfilled") {
+          report = reportOutcome.value;
+          if (report && report.runRef !== runId) {
+            reportReadError = responseIdentityError("完整报告接口返回了其他 Run 的报告，已忽略。");
+            report = null;
+          }
+        } else {
+          reportReadError = errorMessage(reportOutcome.reason);
         }
-        return;
+
+        // 两个读取入口互相独立：完整报告可用时不依赖授权领域结果接口；
+        // 完整报告缺失/异常时，仍展示已成功读取的授权领域结果。
+        if (report) {
+          state.runId = runId;
+          persistTaskReference();
+          renderTaskResult(result, report);
+          if (resultReadError) {
+            const note = $("#task-result-note");
+            if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
+              "授权领域结果接口暂不可用：" + resultReadError;
+          }
+          return;
+        }
+        if (result) {
+          state.runId = runId;
+          persistTaskReference();
+          renderTaskResult(result, null);
+          if (reportReadError) {
+            const note = $("#task-result-note");
+            if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
+              "完整报告暂时不可读：" + reportReadError;
+          }
+          return;
+        }
+        let error;
+        if (resultOutcome.status === "rejected" && isRetryableApiError(resultOutcome.reason)) {
+          error = resultOutcome.reason;
+        } else if (reportOutcome.status === "rejected" && isRetryableApiError(reportOutcome.reason)) {
+          error = reportOutcome.reason;
+        } else if (resultOutcome.status === "rejected") {
+          error = resultOutcome.reason;
+        } else {
+          error = new Error(resultReadError || reportReadError || "Run 结果与完整报告均不可用");
+        }
+        if (resultReadError) error.message = resultReadError;
+        if (reportReadError) error.message += "；完整报告：" + reportReadError;
+        throw error;
       } catch (error) {
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
             endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||

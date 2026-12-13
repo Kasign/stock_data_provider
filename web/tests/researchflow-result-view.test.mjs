@@ -77,9 +77,9 @@ function sampleView(overrides = {}) {
   };
 }
 
-function render(view, runStatus = "succeeded") {
+function render(view, runStatus = "succeeded", runSummary = null) {
   const document = new FakeDocument();
-  renderResearchflowResultsView({ document, view, runStatusLabel: () => runStatus });
+  renderResearchflowResultsView({ document, view, runStatusLabel: () => runStatus, runStatus, runSummary });
   return document;
 }
 
@@ -131,4 +131,19 @@ test("降级结果渲染器对 item payload 结构异常 fail-closed", () => {
   const view = sampleView();
   view.items[0].payload = "not-an-object";
   assert.throws(() => render(view), /payload/);
+});
+
+test("降级结果仍展示 Run 状态和服务端质量摘要", () => {
+  const doc = render(sampleView(), "partial", {
+    coverage: 0.5, qualityStatus: "degraded", actionabilityStatus: "blocked",
+    missingStageCodes: ["quant.factor"], degradedStageCodes: [], blockedStageCodes: ["quant.risk"],
+    riskGateDecisions: { "quant.risk": "unknown" }, reasonCodes: ["risk_unknown"]
+  });
+  const metrics = descendants(doc.querySelector("#task-result-metrics")).map(n => n.textContent).join("");
+  assert.match(metrics, /partial/);
+  const content = allText(doc);
+  assert.match(content, /Run 执行覆盖与质量摘要/);
+  assert.match(content, /50.0%/);
+  assert.match(content, /quant.factor/);
+  assert.match(content, /quant.risk=unknown/);
 });

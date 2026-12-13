@@ -225,6 +225,55 @@ export function projectRunView(aggregate) {
     };
   });
 
+  const summary = aggregate.result_summary;
+  let resultSummary = null;
+  if (summary !== null && summary !== undefined) {
+    if (typeof summary !== "object" || Array.isArray(summary) ||
+        !Number.isFinite(summary.coverage) || summary.coverage < 0 || summary.coverage > 1 ||
+        typeof summary.quality_status !== "string" ||
+        typeof summary.actionability_status !== "string" ||
+        !summary.stage_outcomes || typeof summary.stage_outcomes !== "object" || Array.isArray(summary.stage_outcomes)) {
+      throw fail("Run result_summary 结构无效");
+    }
+    const stringArray = (value, label) => {
+      if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item.trim())) {
+        throw fail("Run result_summary." + label + " 必须是字符串数组");
+      }
+      return value.slice();
+    };
+    if (!["not_evaluated", "blocked", "actionable"].includes(summary.actionability_status)) {
+      throw fail("Run result_summary.actionability_status 不受支持");
+    }
+    const excludedStages = summary.excluded_stages;
+    if (!Array.isArray(excludedStages) || excludedStages.some(item =>
+      !item || typeof item !== "object" || !item.stage_code || !item.rule_version || !item.reason_code)) {
+      throw fail("Run result_summary.excluded_stages 结构无效");
+    }
+    const stageOutcomes = { ...summary.stage_outcomes };
+    for (const status of Object.values(stageOutcomes)) {
+      if (!STAGE_STATUSES.has(status)) throw fail("Run result_summary.stage_outcomes 含未知状态");
+    }
+    const riskGateDecisions = summary.risk_gate_decisions;
+    if (!riskGateDecisions || typeof riskGateDecisions !== "object" || Array.isArray(riskGateDecisions) ||
+        Object.values(riskGateDecisions).some(value => !["pass", "reject", "unknown"].includes(value))) {
+      throw fail("Run result_summary.risk_gate_decisions 结构无效");
+    }
+    resultSummary = {
+      stageOutcomes,
+      excludedStages: excludedStages.map(item => ({
+        stageCode: item.stage_code, ruleVersion: item.rule_version, reasonCode: item.reason_code
+      })),
+      missingStageCodes: stringArray(summary.missing_stage_codes, "missing_stage_codes"),
+      degradedStageCodes: stringArray(summary.degraded_stage_codes, "degraded_stage_codes"),
+      blockedStageCodes: stringArray(summary.blocked_stage_codes, "blocked_stage_codes"),
+      reasonCodes: stringArray(summary.reason_codes, "reason_codes"),
+      coverage: summary.coverage,
+      qualityStatus: summary.quality_status,
+      riskGateDecisions: { ...riskGateDecisions },
+      actionabilityStatus: summary.actionability_status
+    };
+  }
+
   return {
     runRef: run.run_ref,
     status: run.status,
@@ -237,6 +286,7 @@ export function projectRunView(aggregate) {
     finishedAt: typeof run.finished_at === "string" ? run.finished_at : null,
     inputSnapshotRefs: Array.isArray(run.input_snapshot_refs) ? run.input_snapshot_refs : [],
     resultSummaryRef: typeof run.result_summary_ref === "string" ? run.result_summary_ref : null,
+    resultSummary,
     stages
   };
 }

@@ -89,7 +89,7 @@ function appendCard(document, parent, item) {
   parent.append(card);
 }
 
-export function renderResearchflowResultsView({ document, view, runStatusLabel }) {
+export function renderResearchflowResultsView({ document, view, runStatusLabel, runStatus = "", runSummary = null }) {
   validateView(view);
 
   const metricRoot = document.querySelector("#task-result-metrics");
@@ -103,7 +103,7 @@ export function renderResearchflowResultsView({ document, view, runStatusLabel }
   }
 
   const metrics = [
-    ["运行状态", typeof runStatusLabel === "function" ? runStatusLabel(view.runStatus) : displayValue(view.runStatus)],
+    ["运行状态", typeof runStatusLabel === "function" ? runStatusLabel(runStatus) : displayValue(runStatus)],
     ["结果项数", String(view.items.length)],
     ["资源类型", view.resourceKind],
     ["报告性质", "非完整研究报告"]
@@ -140,4 +140,27 @@ export function renderResearchflowResultsView({ document, view, runStatusLabel }
     for (const item of view.items) appendCard(document, grid, item);
   }
   root.append(overview);
+  if (runSummary) {
+    const summary = document.createElement("section");
+    summary.className = "analysis-result-block";
+    const summaryHeading = document.createElement("h3");
+    summaryHeading.textContent = "Run 执行覆盖与质量摘要";
+    summary.append(summaryHeading);
+    const lines = [
+      ["模板 Stage 覆盖率", (runSummary.coverage * 100).toFixed(1) + "%"],
+      ["质量状态", displayValue(runSummary.qualityStatus)],
+      ["可操作性状态", displayValue(runSummary.actionabilityStatus)],
+      ["缺失 Stage", displayValue(runSummary.missingStageCodes)],
+      ["降级 Stage", displayValue(runSummary.degradedStageCodes)],
+      ["阻断 Stage", displayValue(runSummary.blockedStageCodes)],
+      ["风险门禁", displayValue(Object.entries(runSummary.riskGateDecisions || {}).map(([key, value]) => key + "=" + value))],
+      ["汇总原因", displayValue(runSummary.reasonCodes)]
+    ];
+    for (const [label, value] of lines) {
+      const line = document.createElement("p");
+      line.textContent = label + "：" + value;
+      summary.append(line);
+    }
+    root.append(summary);
+  }
 }

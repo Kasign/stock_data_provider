@@ -15,12 +15,15 @@ test("完整报告读取走 /result 且 404 视为无报告", () => {
 
 test("Run 视图在完整报告可用时优先渲染报告并在失败时回退降级视图", () => {
   assert.match(runView, /import \{ renderRunReportView \} from "\.\.\/\.\.\/run-report-view\.js";/);
-  assert.match(runView, /const report = await getQuantResearchReportView\(/);
-  // 报告读取异常不得让已授权的降级结果失效；只有合约错误才终止。
-  assert.match(runView, /if \(error\?\.responseContractError\) throw error;[\s\S]*?reportReadError = errorMessage\(error\);/);
-  assert.match(runView, /renderTaskResult\(result, view === result \? null : view\);/);
+  assert.match(runView, /Promise\.allSettled\(\[[\s\S]*getQuantResearchResultsView\(requestSettings, runId[\s\S]*getQuantResearchReportView\(requestSettings, runId/);
+  // 完整报告读取或契约异常不得让已授权的降级结果失效。
+  assert.match(runView, /if \(reportOutcome\.status === "fulfilled"\)[\s\S]*?else \{[\s\S]*?reportReadError = errorMessage\(reportOutcome\.reason\);/);
+  assert.match(runView, /renderTaskResult\(result, report\);/);
+  assert.match(runView, /renderTaskResult\(result, null\);/);
   // 报告与降级结果分开保存，避免既有摘要/诊断读到报告视图模型。
   assert.match(runView, /state\.runReport = report \|\| null;/);
+  // 完整报告可以独立于授权领域结果读取成功。
+  assert.match(runView, /if \(report\) \{[\s\S]*?renderTaskResult\(result, report\);/);
 });
 
 test("归档与复制不得把完整报告伪装成旧版研究记录", () => {

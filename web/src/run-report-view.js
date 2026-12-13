@@ -1,11 +1,11 @@
-// 完整报告视图（SRV-CTR-001 run-report-response-1.0.0 + FLOW-CTR-005 run-result-2.1.0）。
+// 完整报告视图（SRV-CTR-001 run-report-response-1.0.0 + FLOW-CTR-005 run-result-2.2.0）。
 //
 // 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须是
-// 2.1.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
+// 2.2.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
 // 受限领域结果，完整报告视图才渲染结论、风险与限制。任何结构不合约的响应一律
 // fail-closed 拒绝，不做“尽力渲染”。
 
-const ACTIONABILITY = Object.freeze({ actionable: "可用于决策", research_only: "仅供研究参考" });
+const ACTIONABILITY = Object.freeze({ actionable: "当前模板门禁通过", research_only: "仅供研究参考" });
 const DATA_STATUS = Object.freeze({ complete: "完整", degraded: "降级" });
 const RISK_STATUS = Object.freeze({ pass: "通过", reject: "拒绝", unknown: "未知" });
 const EXPLANATION_STATUS = Object.freeze({
@@ -80,12 +80,17 @@ function projectExplanation(status, value) {
   if (status === "complete") {
     const explanation = requireObject(value, "explanation");
     if (!nonEmptyString(explanation.text)) throw fail("explanation.text 必须是非空文本");
-    if (!nonEmptyString(explanation.authority)) throw fail("explanation.authority 必须非空");
+    for (const field of ["provider_id", "model_requested", "model_actual", "model_version", "response_id"]) {
+      if (!nonEmptyString(explanation[field])) throw fail("explanation." + field + " 必须非空");
+    }
+    if (explanation.authority !== "non_authoritative") throw fail("explanation.authority 必须是 non_authoritative");
     return {
       text: explanation.text,
       providerId: explanation.provider_id,
       modelRequested: explanation.model_requested,
       modelActual: explanation.model_actual,
+      modelVersion: explanation.model_version,
+      responseId: explanation.response_id,
       authority: explanation.authority
     };
   }
@@ -98,13 +103,30 @@ function projectRisk(value) {
   if (!(risk.status in RISK_STATUS)) throw fail("risk_decision.status 不受支持");
   if (!nonEmptyString(risk.decision_id)) throw fail("risk_decision.decision_id 必须非空");
   parseISO(risk.system_as_of, "risk_decision.system_as_of");
-  const reasons = Array.isArray(risk.reasons) ? risk.reasons : [];
+  if (!nonEmptyString(risk.rule_set_version)) throw fail("risk_decision.rule_set_version 必须非空");
+  parseISO(risk.evaluated_at, "risk_decision.evaluated_at");
+  const reasons = risk.reasons;
+  if (!Array.isArray(reasons) || reasons.length === 0) throw fail("risk_decision.reasons 必须是非空数组");
   const mappedReasons = reasons.map((reason) => {
     const item = requireObject(reason, "risk_decision.reasons[]");
     if (!nonEmptyString(item.code)) throw fail("风险原因缺少 code");
-    return { code: item.code, safeMessage: nonEmptyString(item.safe_message) ? item.safe_message : "" };
+    if (!["block", "warn", "info"].includes(item.severity)) throw fail("风险原因 severity 不受支持");
+    if (!["triggered", "not_triggered", "unknown"].includes(item.status)) throw fail("风险原因 status 不受支持");
+    if (!nonEmptyString(item.safe_message)) throw fail("风险原因缺少 safe_message");
+    return {
+      code: item.code, severity: item.severity, status: item.status, safeMessage: item.safe_message,
+      ruleRef: nonEmptyString(item.rule_ref) ? item.rule_ref : "",
+      evidenceRefs: stringList(item.evidence_refs, "risk_decision.reasons[].evidence_refs"),
+      observedValue: Object.prototype.hasOwnProperty.call(item, "observed_value") ? item.observed_value : null,
+      expectedRange: nonEmptyString(item.expected_range) ? item.expected_range : "",
+      remediationCode: nonEmptyString(item.remediation_code) ? item.remediation_code : ""
+    };
   });
-  return { status: risk.status, decisionId: risk.decision_id, reasons: mappedReasons };
+  return {
+    status: risk.status, decisionId: risk.decision_id, ruleSetVersion: risk.rule_set_version,
+    evaluatedAt: risk.evaluated_at, systemAsOf: risk.system_as_of,
+    inputRefs: stringList(risk.input_refs, "risk_decision.input_refs"), reasons: mappedReasons
+  };
 }
 
 function projectSources(value) {
@@ -121,14 +143,17 @@ export function projectReportView(response) {
   if (envelope.schema_version !== "1.0.0") throw fail("完整报告包络版本必须是 1.0.0");
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
-  if (envelope.result_schema_version !== "2.1.0") throw fail("仅支持 run-result 2.1.0");
+  if (envelope.result_schema_version !== "2.2.0") throw fail("仅支持 run-result 2.2.0");
   const report = requireObject(envelope.report, "report");
-  if (report.schema_version !== "2.1.0") throw fail("report.schema_version 必须是 2.1.0");
+  if (report.schema_version !== "2.2.0") throw fail("report.schema_version 必须是 2.2.0");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
   const explanation = projectExplanation(report.explanation_status, report.explanation);
   const risk = projectRisk(report.risk_decision);
+  if (conclusion.actionability === "actionable" && risk.status !== "pass") {
+    throw fail("actionable 报告必须有 RiskDecision pass");
+  }
   const sources = projectSources(report.sources);
   const limitations = stringList(report.limitations, "report.limitations");
   const newsItems = report.news_items;
@@ -136,6 +161,39 @@ export function projectReportView(response) {
   const quantDetails = report.quant_details;
   if (!Array.isArray(newsItems) || !Array.isArray(newsClaims) || !Array.isArray(quantDetails)) {
     throw fail("报告新闻、结论和量化详情必须是数组");
+  }
+  for (const item of newsItems) {
+    requireObject(item, "news_items[]");
+    for (const field of ["evidence_id", "news_id", "source_ref", "content_level", "quality_status"]) {
+      if (!nonEmptyString(item[field])) throw fail("新闻缺少有效字段：" + field);
+    }
+    if (typeof item.title !== "string" || typeof item.publisher_name !== "string" ||
+        typeof item.publisher_domain !== "string" || typeof item.content_excerpt !== "string") {
+      throw fail("新闻文本字段类型无效");
+    }
+    if (item.published_at !== null) parseISO(item.published_at, "news_items[].published_at");
+    if (item.available_at !== null) parseISO(item.available_at, "news_items[].available_at");
+    if (!["verified", "unverified"].includes(item.availability_status)) throw fail("新闻可见时间状态不受支持");
+    stringList(item.limitations, "news_items[].limitations");
+  }
+  for (const item of newsClaims) {
+    requireObject(item, "news_claims[]");
+    for (const field of ["claim_id", "statement", "epistemic_type"]) {
+      if (!nonEmptyString(item[field])) throw fail("新闻 Claim 缺少有效字段：" + field);
+    }
+    stringList(item.supporting_evidence_refs, "news_claims[].supporting_evidence_refs");
+    stringList(item.contradicting_evidence_refs, "news_claims[].contradicting_evidence_refs");
+    stringList(item.limitations, "news_claims[].limitations");
+  }
+  for (const item of quantDetails) {
+    requireObject(item, "quant_details[]");
+    if (!nonEmptyString(item.result_id) || !nonEmptyString(item.result_type) ||
+        typeof item.security_id !== "string" || typeof item.trade_date !== "string" ||
+        typeof item.period !== "string" || !nonEmptyString(item.quality_status) ||
+        !nonEmptyString(item.result_status) || !item.payload || typeof item.payload !== "object" || Array.isArray(item.payload)) {
+      throw fail("量化详情缺少证券、周期、质量或有效 Payload");
+    }
+    stringList(item.input_snapshot_refs, "quant_details[].input_snapshot_refs");
   }
   return {
     isFullReport: true,
@@ -166,7 +224,7 @@ function display(value) {
 function appendMetrics(document, parent, view) {
   const metrics = [
     ["报告性质", "完整研究报告"],
-    ["可执行性", ACTIONABILITY[view.conclusion.actionability]],
+    ["模板门禁状态", ACTIONABILITY[view.conclusion.actionability]],
     ["数据状态", DATA_STATUS[view.conclusion.dataStatus]],
     ["风险结论", RISK_STATUS[view.risk.status]],
     ["解释状态", EXPLANATION_STATUS[view.explanationStatus]]
@@ -183,6 +241,39 @@ function appendMetrics(document, parent, view) {
   }
 }
 
+function quantPayloadLines(payload) {
+  const lines = [];
+  const fields = [
+    ["指标代码", "metric_code"], ["指标类型", "indicator_code"], ["因子代码", "factor_code"],
+    ["趋势代码", "trend_code"], ["趋势方向", "direction"], ["趋势阶段", "phase"],
+    ["趋势强度", "strength"], ["冲突引用", "conflict_refs"], ["下界", "lower_bound"], ["上界", "upper_bound"], ["数值", "value"], ["单位", "unit"],
+    ["计算周期", "period"], ["指标状态", "metric_status"], ["样本数", "sample_count"],
+    ["数据时点", "system_as_of"], ["质量状态", "quality_status"],
+    ["算法版本", "algorithm_version"], ["计算版本", "calculation_version"]
+  ];
+  for (const [label, key] of fields) {
+    if (Object.prototype.hasOwnProperty.call(payload, key)) {
+      lines.push([label, payload[key] === null ? "null" : display(payload[key])]);
+    }
+  }
+  for (const key of ["metrics", "evidence_metrics"]) {
+    if (Array.isArray(payload[key])) {
+      for (const metric of payload[key]) {
+        if (!metric || typeof metric !== "object" || Array.isArray(metric)) continue;
+        const label = key === "metrics" ? "量化指标" : "趋势依据指标";
+        lines.push([label, [
+          display(metric.metric_code), "数值：" + display(metric.value),
+          "单位：" + display(metric.unit), "周期：" + display(metric.period),
+          "状态：" + display(metric.metric_status), "质量：" + display(metric.quality_status),
+          "样本数：" + display(metric.sample_count), "计算版本：" + display(metric.calculation_version),
+          "下界：" + display(metric.lower_bound), "上界：" + display(metric.upper_bound)
+        ].join("｜")]);
+      }
+    }
+  }
+  return lines.length ? lines : [["原始 Payload", JSON.stringify(payload, null, 2)]];
+}
+
 function appendSection(document, root, title, lines) {
   const section = document.createElement("section");
   section.className = "analysis-result-block";
@@ -197,7 +288,7 @@ function appendSection(document, root, title, lines) {
   root.append(section);
 }
 
-export function renderRunReportView({ document, view, runStatusLabel }) {
+export function renderRunReportView({ document, view, runStatusLabel, runSummary = null }) {
   if (!view || view.isFullReport !== true) throw fail("拒绝渲染非完整报告视图");
   const metricRoot = document.querySelector("#task-result-metrics");
   const root = document.querySelector("#task-result-structured");
@@ -206,8 +297,8 @@ export function renderRunReportView({ document, view, runStatusLabel }) {
   root.replaceChildren();
   if (note) {
     note.textContent = view.conclusion.actionability === "actionable"
-      ? "完整研究报告：数据完整且风险结论通过，可用于决策。"
-      : "完整研究报告：仅供研究参考，不得作为交易信号。";
+      ? "当前模板覆盖的数据完整，且风险门禁通过；这不代表已完成全面投资研究，也不是交易建议。"
+      : "当前报告仅供研究参考；请查看数据降级原因、风险门禁和限制清单。";
   }
   appendMetrics(document, metricRoot, view);
 
@@ -215,29 +306,57 @@ export function renderRunReportView({ document, view, runStatusLabel }) {
     ["", view.conclusion.text],
     ["生成规则", view.conclusion.generatorVersion]
   ]);
+  if (runSummary) {
+    const stageLines = Object.entries(runSummary.stageOutcomes || {}).map(([code, status]) => [code, status]);
+    appendSection(document, root, "Run 执行覆盖与质量摘要", [
+      ["模板 Stage 覆盖率", (runSummary.coverage * 100).toFixed(1) + "%"],
+      ["质量状态", display(runSummary.qualityStatus)],
+      ["可操作性状态", display(runSummary.actionabilityStatus)],
+      ["缺失 Stage", display(runSummary.missingStageCodes)],
+      ["降级 Stage", display(runSummary.degradedStageCodes)],
+      ["阻断 Stage", display(runSummary.blockedStageCodes)],
+      ["排除 Stage", display((runSummary.excludedStages || []).map(item =>
+        item.stageCode + "（" + item.reasonCode + "）"))],
+      ["风险门禁", display(Object.entries(runSummary.riskGateDecisions || {}).map(([key, value]) => key + "=" + value))],
+      ["汇总原因", display(runSummary.reasonCodes)]
+    ].concat(stageLines));
+  }
   if (view.conclusion.degradeReasons.length) {
     appendSection(document, root, "降级原因", view.conclusion.degradeReasons.map((item) => ["", item]));
   }
   if (view.explanation) {
     appendSection(document, root, "解释（非权威）", [
       ["", view.explanation.text],
-      ["模型", display(view.explanation.modelActual || view.explanation.modelRequested) + " · " + display(view.explanation.providerId)]
+      ["模型", display(view.explanation.modelActual || view.explanation.modelRequested) + " · " + display(view.explanation.providerId)],
+      ["模型版本", display(view.explanation.modelVersion)],
+      ["响应引用", display(view.explanation.responseId)]
     ]);
   } else {
     appendSection(document, root, "解释（非权威）", [
       ["", "本次未生成解释：" + EXPLANATION_STATUS[view.explanationStatus]]
     ]);
   }
-  const riskLines = [["结论", RISK_STATUS[view.risk.status]]];
-  if (view.risk.reasons.length) {
-    riskLines.push(["原因", view.risk.reasons.map((reason) => reason.code + (reason.safeMessage ? "（" + reason.safeMessage + "）" : "")).join("、")]);
+  const riskLines = [
+    ["结论", RISK_STATUS[view.risk.status]], ["规则集", view.risk.ruleSetVersion],
+    ["评估时间", view.risk.evaluatedAt], ["分析时点", view.risk.systemAsOf],
+    ["输入引用", display(view.risk.inputRefs)]
+  ];
+  for (const reason of view.risk.reasons) {
+    riskLines.push([
+      reason.code + " · " + reason.severity + " · " + reason.status,
+      reason.safeMessage + "；观测值：" + display(reason.observedValue) +
+        "；预期范围：" + display(reason.expectedRange) + "；规则引用：" + display(reason.ruleRef) +
+        "；证据引用：" + display(reason.evidenceRefs) + "；处理建议：" + display(reason.remediationCode)
+    ]);
   }
-  appendSection(document, root, "风险结论", riskLines);
+  appendSection(document, root, "风险结论与触发依据", riskLines);
   if (view.newsItems.length) {
     const lines = [];
     for (const item of view.newsItems) {
-      lines.push(["新闻", display(item.title) + "｜" + display(item.publisher_name) + "｜" + display(item.published_at)]);
-      lines.push(["证据", item.evidence_id + "｜内容级别：" + display(item.content_level) + "｜质量：" + display(item.quality_status)]);
+      lines.push(["新闻", display(item.title) + "｜" + display(item.publisher_name) + "｜" + display(item.publisher_domain)]);
+      lines.push(["证据", item.evidence_id + "｜来源：" + display(item.source_ref) + "｜新闻：" + display(item.news_id)]);
+      lines.push(["时间", "发布时间：" + display(item.published_at) + "｜可见时间 available_at：" + display(item.available_at) + "｜可见性：" + display(item.availability_status)]);
+      lines.push(["质量", "内容级别：" + display(item.content_level) + "｜质量：" + display(item.quality_status) + "｜限制：" + display(item.limitations)]);
       lines.push(["内容", item.content_excerpt || "来源未提供可用摘要或正文；当前仅展示授权元数据。"]);
     }
     appendSection(document, root, "新闻事实", lines);
@@ -245,14 +364,18 @@ export function renderRunReportView({ document, view, runStatusLabel }) {
   if (view.newsClaims.length) {
     appendSection(document, root, "新闻结论", view.newsClaims.map((claim) => [
       claim.claim_id + " · " + display(claim.epistemic_type),
-      claim.statement + "（支持证据：" + display(claim.supporting_evidence_refs) + "；反向证据：" + display(claim.contradicting_evidence_refs) + "）"
+      claim.statement + "（支持证据：" + display(claim.supporting_evidence_refs) + "；反向证据：" + display(claim.contradicting_evidence_refs) + "；限制：" + display(claim.limitations) + "）"
     ]));
   }
   if (view.quantDetails.length) {
     const lines = [];
     for (const item of view.quantDetails) {
-      lines.push([item.result_type + " · " + item.result_id, "日期：" + display(item.trade_date) + "｜状态：" + display(item.result_status) + "｜质量：" + display(item.quality_status)]);
-      lines.push(["指标数据", JSON.stringify(item.payload, null, 2)]);
+      lines.push([item.result_type + " · " + item.result_id,
+        "证券：" + display(item.security_id) + "｜日期：" + display(item.trade_date) +
+        "｜周期：" + display(item.period) + "｜状态：" + display(item.result_status) +
+        "｜质量：" + display(item.quality_status)]);
+      lines.push(["输入快照", display(item.input_snapshot_refs)]);
+      lines.push(...quantPayloadLines(item.payload));
     }
     appendSection(document, root, "量化结果", lines);
   }

@@ -27,7 +27,7 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.1.0",
+    schema_version: "2.2.0",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
     sources: {
@@ -56,7 +56,7 @@ function validReport(overrides = {}) {
       model_actual: "model_a-2026",
       model_version: "2026-11",
       response_id: "resp_1",
-      authority: "non_authoritative_llm"
+      authority: "non_authoritative"
     },
     risk_decision: {
       decision_id: "risk_1",
@@ -64,7 +64,7 @@ function validReport(overrides = {}) {
       rule_set_version: "risk-rules/1.0.0",
       evaluated_at: "2026-12-05T05:59:00Z",
       system_as_of: "2026-12-05T06:00:00Z",
-      reasons: [{ code: "risk_ok", safe_message: "风险通过" }],
+      reasons: [{ code: "risk_ok", severity: "info", status: "not_triggered", safe_message: "风险通过", evidence_refs: ["ev_1"], observed_value: 12.5, expected_range: "0-20" }],
       input_refs: ["quant_1"]
     },
     news_items: [{
@@ -79,7 +79,7 @@ function validReport(overrides = {}) {
       supporting_evidence_refs: ["ev_1"], contradicting_evidence_refs: [], limitations: []
     }],
     quant_details: [{
-      result_id: "quant_1", result_type: "sma20", trade_date: "2026-12-04",
+      result_id: "quant_1", result_type: "sma20", security_id: "600519.SH", trade_date: "2026-12-04", period: "20d",
       quality_status: "valid", result_status: "completed", payload: { value: 12.5 },
       input_snapshot_refs: []
     }],
@@ -94,7 +94,7 @@ function validEnvelope(overrides = {}) {
     schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.1.0",
+    result_schema_version: "2.2.0",
     report: validReport(),
     ...overrides
   };
@@ -112,13 +112,13 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.1.0");
+  assert.equal(view.resultSchemaVersion, "2.2.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
-  assert.equal(view.explanation.authority, "non_authoritative_llm");
+  assert.equal(view.explanation.authority, "non_authoritative");
   assert.equal(view.risk.status, "pass");
-  assert.deepEqual(view.risk.reasons, [{ code: "risk_ok", safeMessage: "风险通过" }]);
+  assert.deepEqual(view.risk.reasons, [{ code: "risk_ok", severity: "info", status: "not_triggered", safeMessage: "风险通过", ruleRef: "", evidenceRefs: ["ev_1"], observedValue: 12.5, expectedRange: "0-20", remediationCode: "" }]);
   assert.deepEqual(view.sources.evidenceRefs, ["ev_1"]);
   assert.deepEqual(view.limitations, []);
   assert.equal(view.newsItems[0].title, "示例新闻");
@@ -187,18 +187,33 @@ test("projectReportView 拒绝伪造或自相矛盾的报告", () => {
 test("renderRunReportView 渲染结论、风险与限制", () => {
   const document = new FakeDocument();
   const view = projectReportView(validEnvelope());
-  renderRunReportView({ document, view, runStatusLabel: (value) => value });
+  renderRunReportView({
+    document, view, runStatusLabel: (value) => value,
+    runSummary: {
+      coverage: 1, qualityStatus: "complete", actionabilityStatus: "research_only",
+      missingStageCodes: [], degradedStageCodes: [], blockedStageCodes: [],
+      excludedStages: [], reasonCodes: [], stageOutcomes: { "quant.sma20": "succeeded" },
+      riskGateDecisions: { "quant.risk": "pass" }
+    }
+  });
 
   const metrics = document.querySelector("#task-result-metrics");
   assert.equal(metrics.children.length, 5);
   const metricText = metrics.children.map((card) => card.children.map((node) => node.textContent).join("="));
   assert.ok(metricText.some((text) => text.includes("报告性质=完整研究报告")), metricText.join("|"));
-  assert.ok(metricText.some((text) => text.includes("可执行性=可用于决策")), metricText.join("|"));
+  assert.ok(metricText.some((text) => text.includes("模板门禁状态=当前模板门禁通过")), metricText.join("|"));
 
   const root = document.querySelector("#task-result-structured");
   const headings = root.children.map((section) => section.children[0].textContent);
-  assert.deepEqual(headings, ["结论", "解释（非权威）", "风险结论", "新闻事实", "新闻结论", "量化结果", "来源引用", "限制清单"]);
-  assert.match(document.querySelector("#task-result-note").textContent, /可用于决策/);
+  assert.deepEqual(headings, ["结论", "Run 执行覆盖与质量摘要", "解释（非权威）", "风险结论与触发依据", "新闻事实", "新闻结论", "量化结果", "来源引用", "限制清单"]);
+  assert.match(document.querySelector("#task-result-note").textContent, /不代表已完成全面投资研究/);
+  const rendered = root.children.flatMap(section => section.children).map(node => node.textContent).join("\\n");
+  assert.match(rendered, /观测值：12.5/);
+  assert.match(rendered, /证据引用：ev_1/);
+  assert.match(rendered, /available_at/);
+  assert.match(rendered, /证券：600519.SH/);
+  assert.match(rendered, /周期：20d/);
+  assert.match(rendered, /数值：12.5/);
 });
 
 test("renderRunReportView 拒绝降级视图混入", () => {

@@ -133,6 +133,29 @@ test("projectRunView 投影 Run/Stage 聚合，标识终态与失败原因，不
   assert.equal(view.taskEventCursor, undefined);
 });
 
+test("projectRunView 保留服务端 Run 质量、覆盖和风险门禁摘要", () => {
+  const view = projectRunView(aggregate({
+    result_summary: {
+      stage_outcomes: { "quant.sma20": "succeeded", "quant.risk": "blocked" },
+      excluded_stages: [{ stage_code: "news.collect_feeds", rule_version: "1.0.0", reason_code: "not_enabled" }],
+      missing_stage_codes: ["quant.factor"],
+      degraded_stage_codes: [],
+      blocked_stage_codes: ["quant.risk"],
+      reason_codes: ["quant_factor_missing"],
+      coverage: 0.75,
+      quality_status: "degraded",
+      risk_gate_decisions: { "quant.risk": "unknown" },
+      actionability_status: "blocked"
+    }
+  }));
+  assert.equal(view.resultSummary.coverage, 0.75);
+  assert.equal(view.resultSummary.qualityStatus, "degraded");
+  assert.deepEqual(view.resultSummary.missingStageCodes, ["quant.factor"]);
+  assert.deepEqual(view.resultSummary.blockedStageCodes, ["quant.risk"]);
+  assert.deepEqual(view.resultSummary.riskGateDecisions, { "quant.risk": "unknown" });
+  assert.equal(view.resultSummary.excludedStages[0].reasonCode, "not_enabled");
+});
+
 test("projectRunView 识别 succeeded/partial/failed/cancelled 为终态", () => {
   for (const status of ["succeeded", "partial", "failed", "cancelled"]) {
     const view = projectRunView(aggregate({ run: { ...aggregate().run, status } }));
