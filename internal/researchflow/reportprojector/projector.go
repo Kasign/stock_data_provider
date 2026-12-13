@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"sort"
 	"strings"
@@ -792,6 +793,8 @@ func (p *Projector) generateExplanation(
 	}
 	modelCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
+	modelStartedAt := time.Now().UTC()
+	timeoutBudget := deadline.Sub(modelStartedAt)
 	response, err := p.deps.Model.Generate(modelCtx, llm.ModelRequest{
 		ProviderID: p.deps.ModelProviderID, RequestID: requestID, PurposeCode: p.deps.Purpose,
 		Model:        p.deps.ModelID,
@@ -800,15 +803,48 @@ func (p *Projector) generateExplanation(
 		DeadlineAt: deadline, CorrelationID: request.RunRef, SystemAsOf: request.SystemAsOf,
 	})
 	if err != nil {
+		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "generate_error")
 		return nil, ExplanationStatusFailed
 	}
 	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" ||
 		strings.TrimSpace(response.ProviderID) == "" || strings.TrimSpace(response.ModelRequested) == "" ||
 		strings.TrimSpace(response.ModelActual) == "" || strings.TrimSpace(response.ModelVersion) == "" ||
 		strings.TrimSpace(response.ResponseID) == "" || response.Error != nil {
+		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "incomplete_response")
 		return nil, ExplanationStatusFailed
 	}
 	return &response, ExplanationStatusComplete
+}
+
+
+func logExplanationFailure(
+	runRef, requestID string,
+	timeoutBudget time.Duration,
+	startedAt time.Time,
+	ctx context.Context,
+	response llm.ModelResponse,
+	reason string,
+) {
+	attrs := []any{
+		"run_ref", runRef,
+		"request_id", requestID,
+		"reason", reason,
+		"response_status", string(response.Status),
+		"duration_ms", time.Since(startedAt).Milliseconds(),
+		"timeout_budget_ms", timeoutBudget.Milliseconds(),
+	}
+	if ctx != nil && ctx.Err() != nil {
+		attrs = append(attrs, "context_error", ctx.Err().Error())
+	}
+	if response.Error != nil {
+		attrs = append(attrs,
+			"error_kind", string(response.Error.Kind),
+			"error_code", response.Error.StableCode,
+			"error_http_status", response.Error.HTTPStatus,
+			"error_retryable", response.Error.Retryable,
+		)
+	}
+	slog.Warn("Researchflow LLM report explanation failed", attrs...)
 }
 
 func explanationInput(
