@@ -181,12 +181,17 @@ jobs:
             fi
           done
           # 当前策略指针变更在跨模块用例中验证；News Version fingerprint 篡改
-          # 已由真实 News MariaDB Repository 集成测试覆盖，不再假设它属于本测试组的子用例。
+          # 由真实 News MariaDB Repository 集成测试覆盖。
           if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsResearchMariaDBIntegration/current_policy_version_change_rejected \\(" /tmp/news_research_verbose.log; then
             echo "::error::授权子测试 current_policy_version_change_rejected 缺少精确 PASS 记录"
             exit 1
           fi
-          go test ./internal/news/adapters/storage -run '^TestNewsMariaDBApplicationIntegration          # B 组必须明确 PASS；SKIP 或缺席都按失败处理。测试夹具只验证跨模块成功链路。
+          go test ./internal/news/adapters/storage -run '^TestNewsMariaDBApplicationIntegration$' -count=1 -v 2>&1 | tee /tmp/news_storage_verbose.log
+          if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsMariaDBApplicationIntegration \\(" /tmp/news_storage_verbose.log; then
+            echo "::error::News MariaDB Repository 集成测试缺少 PASS 记录（包含 Version fingerprint 篡改拒绝验证）"
+            exit 1
+          fi
+          # B 组必须明确 PASS；SKIP 或缺席都按失败处理。测试夹具只验证跨模块成功链路。
           b_case='TestNewsResearchMariaDBIntegration/read_chain_and_fail_closed_import/successful_import_with_verified_available_at'
           if grep -Eq "^[[:space:]]*--- PASS: ${b_case} \\(" /tmp/news_research_verbose.log; then
             echo "- B 组 successful_import_with_verified_available_at: PASS" >> "$GITHUB_STEP_SUMMARY"
