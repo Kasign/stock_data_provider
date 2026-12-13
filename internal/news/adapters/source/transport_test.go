@@ -128,7 +128,6 @@ func TestEndpointTransportRejectsInvalidBindings(t *testing.T) {
 	}
 }
 
-
 type streamingDoerFunc struct {
 	doerFunc
 	open func(context.Context, *http.Request) (*app.SourceStreamResponse, error)
@@ -149,8 +148,8 @@ func TestEndpointTransportOpenStreamUsesExactSourceEndpointBinding(t *testing.T)
 				calls[key]++
 				return &app.SourceStreamResponse{
 					StatusCode: http.StatusOK,
-					Header: http.Header{"Content-Type": []string{"application/pdf"}},
-					Body: io.NopCloser(strings.NewReader("%PDF-1.4")),
+					Header:     http.Header{"Content-Type": []string{"application/pdf"}},
+					Body:       io.NopCloser(strings.NewReader("%PDF-1.4")),
 				}, nil
 			},
 		}
