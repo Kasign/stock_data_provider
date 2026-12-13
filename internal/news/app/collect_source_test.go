@@ -540,7 +540,6 @@ func TestCollectSourceStopsAfterCancellationDuringNormalization(t *testing.T) {
 	}
 }
 
-
 type cninfoPDFTransportStub struct {
 	calls     int
 	responses []*http.Response
@@ -579,20 +578,20 @@ func cninfoPDFRegistration(includeStaticHost bool) SourceEndpointRegistration {
 		AccessMethod: domain.AccessOfficialAPI,
 		SourcePolicyVersionID: "cninfo-source-policy-v1",
 		SourcePolicy: domain.SourcePolicy{
-			Status: domain.AuthorizationApproved,
+			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
-			AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-			AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
-			AllowedStorageModes: []domain.StorageMode{domain.StorageTransient},
-			MaxRetention: time.Hour,
-			EffectiveAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-			ExpiresAt: &expires, EvidenceRef: "personal-use:cninfo",
+			AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+			AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient},
+			MaxRetention:         time.Hour,
+			EffectiveAt:          time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+			ExpiresAt:            &expires, EvidenceRef: "personal-use:cninfo",
 		},
 		URLPolicy: domain.SourceURLPolicy{
 			AllowedSchemes: []string{"https"}, AllowedHosts: hosts, AllowedPorts: []uint16{443},
 		},
 		MaxResponseBytes: 1 << 20,
-		RequestParams: map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"},
+		RequestParams:    map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"},
 	}
 }
 

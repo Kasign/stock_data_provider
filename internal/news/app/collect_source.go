@@ -413,42 +413,123 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 }
 
 
-func (u *CollectSource) extractPDFExcerpt(ctx context.Context, registration SourceEndpointRegistration, rawURL string, limit int64) (string, string) {
+func (u *CollectSource) extractPDFExcerpt(
+	ctx context.Context,
+	registration SourceEndpointRegistration,
+	rawURL string,
+	limit int64,
+) (string, string) {
 	resolvedURL, allowed := resolveRegisteredSourceURL(rawURL, sourceItemBaseURL(registration), registration.URLPolicy)
-	if !allowed { return "", "pdf_attachment_url_not_allowed" }
+	if !allowed {
+		return "", "pdf_attachment_url_not_allowed"
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolvedURL, nil)
-	if err != nil { return "", "pdf_attachment_url_invalid" }
+	if err != nil {
+		return "", "pdf_attachment_url_invalid"
+	}
 	request.Header.Set("Accept", "application/pdf")
 	response, err := u.transport.Do(ctx, registration.SourceID, registration.EndpointID, request)
 	if ctx.Err() != nil {
-		if response != nil && response.Body != nil { _ = response.Body.Close() }
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
 		return "", "pdf_attachment_fetch_cancelled"
 	}
-	if err != nil { return "", "pdf_attachment_fetch_failed" }
-	if response == nil || response.Body == nil { return "", "pdf_attachment_response_invalid" }
+	if err != nil {
+		return "", "pdf_attachment_fetch_failed"
+	}
+	if response == nil || response.Body == nil {
+		return "", "pdf_attachment_response_invalid"
+	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK { return "", "pdf_attachment_http_status" }
-	if response.ContentLength > limit { return "", "pdf_attachment_too_large" }
+	if response.StatusCode != http.StatusOK {
+		return "", "pdf_attachment_http_status"
+	}
+	if response.ContentLength > limit {
+		return "", "pdf_attachment_too_large"
+	}
 	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if ctx.Err() != nil { return "", "pdf_attachment_fetch_cancelled" }
-	if err != nil { return "", "pdf_attachment_read_failed" }
-	if int64(len(payload)) > limit { return "", "pdf_attachment_too_large" }
+	if ctx.Err() != nil {
+		return "", "pdf_attachment_fetch_cancelled"
+	}
+	if err != nil {
+		return "", "pdf_attachment_read_failed"
+	}
+	if int64(len(payload)) > limit {
+		return "", "pdf_attachment_too_large"
+	}
 	mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if mediaType != "application/pdf" && !bytes.HasPrefix(payload, []byte("%PDF-")) { return "", "pdf_attachment_not_pdf" }
-	if !bytes.HasPrefix(payload, []byte("%PDF-")) { return "", "pdf_attachment_invalid" }
-	if u.pdfTextExtractor == nil { return "", "pdf_text_extractor_unavailable" }
+	if mediaType != "application/pdf" && !bytes.HasPrefix(payload, []byte("%PDF-")) {
+		return "", "pdf_attachment_not_pdf"
+	}
+	if !bytes.HasPrefix(payload, []byte("%PDF-")) {
+		return "", "pdf_attachment_invalid"
+	}
+	if u.pdfTextExtractor == nil {
+		return "", "pdf_text_extractor_unavailable"
+	}
 	text, err := u.pdfTextExtractor(ctx, payload)
-	if ctx.Err() != nil { return "", "pdf_text_extraction_cancelled" }
+	if ctx.Err() != nil {
+		return "", "pdf_text_extraction_cancelled"
+	}
 	if err != nil {
 		switch {
-		case errors.Is(err, parser.ErrPDFTextExtractionUnavailable): return "", "pdf_text_extractor_unavailable"
-		case errors.Is(err, parser.ErrPDFTextExtractionEmpty): return "", "pdf_text_empty"
-		default: return "", "pdf_text_extraction_failed"
+		case errors.Is(err, parser.ErrPDFTextExtractionUnavailable):
+			return "", "pdf_text_extractor_unavailable"
+		case errors.Is(err, parser.ErrPDFTextExtractionEmpty):
+			return "", "pdf_text_empty"
+		default:
+			return "", "pdf_text_extraction_failed"
 		}
 	}
 	excerpt := truncatePDFExcerpt(text, 4000)
-	if excerpt == "" { return "", "pdf_text_empty" }
+	if excerpt == "" {
+		return "", "pdf_text_empty"
+	}
 	return excerpt, ""
+}
+
+func resolveRegisteredSourceURL(rawURL, baseURL string, policy domain.SourceURLPolicy) (string, bool) {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return "", false
+	}
+	base, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return "", false
+	}
+	resolved := base.ResolveReference(parsed)
+	decision := domain.EvaluateSourceURL(resolved.String(), policy)
+	if !decision.Allowed {
+		return "", false
+	}
+	return decision.CanonicalURL, true
+}
+
+func isPDFSourceURL(rawURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	return err == nil && strings.EqualFold(path.Ext(parsed.Path), ".pdf")
+}
+
+func appendMissingCandidateField(fields []string, value string) []string {
+	for _, field := range fields {
+		if field == value {
+			return fields
+		}
+	}
+	return append(fields, value)
+}
+
+func truncatePDFExcerpt(value string, maxBytes int) string {
+	value = strings.TrimSpace(value)
+	if len(value) <= maxBytes {
+		return value
+	}
+	value = value[:maxBytes]
+	for len(value) > 0 && !utf8.ValidString(value) {
+		value = value[:len(value)-1]
+	}
+	return strings.TrimSpace(value)
 }
 
 func sourceItemBaseURL(registration SourceEndpointRegistration) string {

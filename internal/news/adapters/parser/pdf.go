@@ -19,9 +19,9 @@ const (
 
 var (
 	ErrPDFTextExtractionUnavailable = errors.New("news: PDF text extractor unavailable")
-	ErrPDFTextExtractionFailed     = errors.New("news: PDF text extraction failed")
-	ErrPDFTextExtractionEmpty      = errors.New("news: PDF contains no extractable text")
-	ErrInvalidPDF                  = errors.New("news: invalid PDF payload")
+	ErrPDFTextExtractionFailed      = errors.New("news: PDF text extraction failed")
+	ErrPDFTextExtractionEmpty       = errors.New("news: PDF contains no extractable text")
+	ErrInvalidPDF                   = errors.New("news: invalid PDF payload")
 )
 
 type pdfPrefixBuffer struct {

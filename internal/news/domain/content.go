@@ -6,10 +6,10 @@ import "strings"
 type ContentOrigin string
 
 const (
-	ContentOriginFeedSummary ContentOrigin = "feed_summary"
-	ContentOriginFeedBody    ContentOrigin = "feed_body"
-	ContentOriginHTMLMeta    ContentOrigin = "html_meta"
-	ContentOriginHTMLArticle ContentOrigin = "html_article"
+	ContentOriginFeedSummary    ContentOrigin = "feed_summary"
+	ContentOriginFeedBody       ContentOrigin = "feed_body"
+	ContentOriginHTMLMeta       ContentOrigin = "html_meta"
+	ContentOriginHTMLArticle    ContentOrigin = "html_article"
 	ContentOriginPDFTextExcerpt ContentOrigin = "pdf_text_excerpt"
 )
 
