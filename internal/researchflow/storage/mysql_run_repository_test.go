@@ -412,6 +412,11 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if updated, err = repository.CompareAndSwapStage(ctx, nextStage.Version, terminalStage); err == nil || updated {
 		t.Fatalf("Stage CAS accepted ready -> succeeded; Worker result transaction must own completion")
 	}
+	history, err := repository.ListAttemptsForRun(ctx, runRef)
+	if err != nil || len(history) != 1 || len(history[0].ReasonCodes) != 1 || history[0].ReasonCodes[0] != "test_quality_degraded" ||
+		len(history[0].DiagnosticRefs) != 1 || history[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
+		t.Fatalf("persisted Attempt history = %+v err=%v", history, err)
+	}
 	persistedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("reload Stage after rejected completion CAS: %v", err)
