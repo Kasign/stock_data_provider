@@ -72,18 +72,18 @@ type Stage struct {
 
 // RunAttempt 是面向 WebUI 的 Attempt 历史投影，不包含 Worker 租约和 fencing 内部字段。
 type RunAttempt struct {
-	SchemaVersion string     `json:"schema_version"`
-	AttemptRef    string     `json:"attempt_ref"`
-	RunRef        string     `json:"run_ref"`
-	StageRef      string     `json:"stage_ref"`
-	AttemptNo     int        `json:"attempt_no"`
-	Status        string     `json:"status"`
-	StartedAt     time.Time  `json:"started_at"`
-	FinishedAt    *time.Time `json:"finished_at"`
-	FaultRef      *string    `json:"fault_ref"`
-	OutputRef     *string    `json:"output_ref"`
-	ReasonCodes   []string   `json:"reason_codes"`
-	DiagnosticRefs []string  `json:"diagnostic_refs"`
+	SchemaVersion  string     `json:"schema_version"`
+	AttemptRef     string     `json:"attempt_ref"`
+	RunRef         string     `json:"run_ref"`
+	StageRef       string     `json:"stage_ref"`
+	AttemptNo      int        `json:"attempt_no"`
+	Status         string     `json:"status"`
+	StartedAt      time.Time  `json:"started_at"`
+	FinishedAt     *time.Time `json:"finished_at"`
+	FaultRef       *string    `json:"fault_ref"`
+	OutputRef      *string    `json:"output_ref"`
+	ReasonCodes    []string   `json:"reason_codes"`
+	DiagnosticRefs []string   `json:"diagnostic_refs"`
 }
 
 type RunAttemptsResponse struct {
