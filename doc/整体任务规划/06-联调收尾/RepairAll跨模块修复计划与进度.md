@@ -6,6 +6,14 @@
 - 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
 - 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
 
+## 2026-12-13 跨模块续修进展
+
+- **News**：CNINFO 公告 PDF 正文摘录链已接入，包含相对附件 URL 解析、精确静态域名白名单、受控流式下载、Poppler 提取、授权摘要入库和规范 URL 身份修复。原 API 只允许 HTTP/80 的配置也会为静态附件域名追加 HTTPS/443。真实 CNINFO 网络采集和新 Run 仍未验收。
+- **LLM**：报告调用为非流式 `Generate`，Server 默认单次超时 60 分钟；Gateway 仓库部署配置为 3600 秒。未发现通用超时 Header 契约，不添加猜测 Header；失败日志已增加安全错误分类。真实 Gateway 请求和部署环境覆盖值仍待验证。
+- **自动化**：代码基线 `e5d94b0143cd88e6a244f34b5ca0870d5d509569` 的 Required checks、Go test suite、Integration CI 均 completed/success；News、Researchflow、Market Data PIT、Notification Lifecycle、Compose/Docker 等专项集成检查通过。
+- **WebUI 独立状态**：代码基线 `4299a5e97454cb80106a416beb41b5f2a648e01d` 的 WebUI checks 通过；Chromium CSSOM browser smoke 因 `selected-count` 与 `add-watchlist-button` 的宽度基线变化失败，未涉及本轮 News/LLM 代码，本轮未修改这两个控件。
+- **未完成验收**：尚未部署该代码基线、未执行新的真实 Researchflow Run、未核对新 Markdown 报告，也未读取实际运行容器中的 LLM 超时环境变量。自动化通过不等于真实数据闭环。
+
 ## 一、项目整体结论
 
 项目处于跨模块联调收尾阶段，尚未达到可验收、稳定可用状态。
@@ -15,7 +23,7 @@
 当前三个最高优先级问题：
 
 1. **Run 完整闭环**：至少一个日线分析 Stage 独立成功，Run 正常终态，报告保存且 WebUI 可读。
-2. **Research / LLM 内容闭环**：已完成一轮代码修复：Run 关联的 News Evidence 会再次按精确 VersionID 做当前授权/PIT 读取，摘录只在内存中传入报告 Projector，不写入 Research 长期存储；模型输入现包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。仍需完成精确 Tokenizer 预算、LLM 调用恢复/响应复用及真实 Gateway 验收。
+2. **Research / LLM 内容闭环**：已完成一轮代码修复：Run 关联的 News Evidence 会再次按精确 VersionID 做当前授权/PIT 读取，摘录只在内存中传入报告 Projector，不写入 Research 长期存储；模型输入现包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。Tokenizer/精确 Token 预算明确不做；LLM 调用恢复/响应复用暂缓，真实 Gateway 验收仍未完成。
 3. **当前代码收尾与真实验收**：News 授权快照退役的上下游清理及 CI 修复完成后，部署最新代码做真实 Run，而不是继续用旧 CI 或单测代替验收。
 
 ## 二、整体任务状态
@@ -25,11 +33,11 @@
 | 1. 个人使用规则与治理简化 | 主要完成 | `AGENTS.md` 已明确个人使用标准；避免企业级权限、审批、兼容和重复文档流程。 |
 | 2. 架构与模块职责收敛 | 部分完成 | 已完成多轮 Bootstrap、Port、Adapter、Stage 能力边界调整；仍有 Server 对模板/Stage 组合的部分认知及公开接口收窄工作。 |
 | 3. Data 行情数据链路 | 部分完成 | 本地/缓存复用、缺失日线准备、PIT 快照和 Provider 处理已有实现；真实数据缺口补齐、覆盖率和部署后读取仍需 Run 验证。 |
-| 4. News 采集与 Evidence | 整改中 | 可用性证据失败不再清空已入库新闻；授权快照正在退役，最新 CI 曾暴露旧测试字段和表清单残留，已开始修复。 |
+| 4. News 采集与 Evidence | 代码已补，待真实 Run | CNINFO PDF 正文摘录、授权摘要入库和规范 URL 身份已接入；真实公告采集与 Evidence 读取待验证。 |
 | 5. Quant 指标与 Risk | 部分完成 | SMA20/Factor/Trend 的独立执行和日线快照复用已有代码及自动化覆盖；Risk 三类事实预准备已补，仍需真实 Run 验证结果和缺失原因。 |
 | 6. Research Evidence / Context | 代码已补齐，待验证 | 报告投影阶段按 Run 关联和精确版本再次读取 News 摘录，复核授权/PIT/来源/时间/指纹；内容只作为临时输入，不落 Research 存储。 |
 | 7. Researchflow Run / Stage / Worker | 部分完成 | Run 生命周期、独立 Stage、诊断和完整报告 Projector 已生产装配；仍需验证恢复/重试幂等、内容输入和真实 Worker 故障场景。 |
-| 8. LLM 报告生成 | 输入代码已补齐，待验证 | 已发送授权 News 摘录、Quant Payload、Claim 和规则结论；请求体有 8 MiB 上限。精确 Tokenizer 预算、调用恢复/响应复用、真实 Gateway 仍未完成。 |
+| 8. LLM 报告生成 | 超时链已核验，真实调用待验证 | 非流式 Generate 使用 60 分钟 Context Deadline；Gateway 仓库配置为 3600 秒；失败日志已补。真实 Gateway 和部署环境覆盖值仍待验证。 |
 | 9. 报告持久化与 WebUI 回读 | 部分完成 | DTO、投影和页面展示已有实现；必须通过真实 Run 验证报告落库、查询 API 和页面读取一致。 |
 | 10. Notification | 非主链，部分完成 | Outbox Relay/接收能力已有；Fanout/Delivery Worker 与 RecipientDirectory 生产装配未闭环，不应阻断分析报告。 |
 | 11. 部署与整体验收 | 未完成 | 最新代码的 Test/Race/Vet/CI 需统一通过；MariaDB、Redis、真实 Provider、部署和 WebUI E2E 需分别验收。 |
@@ -92,7 +100,7 @@
 3. 以 SMA20 为第一目标执行真实 Run，检查本地/缓存/缺失区间补齐、PIT、Stage 输出、诊断和独立失败隔离；随后复验 Factor/Trend。
 4. 验证 Risk 三类事实读取、MissingFacts 和 Decision；不得绕过 Risk 必要事实和风险门槛。
 5. **已提交代码，待验证**：报告投影阶段重新读取 Run 关联的 News 摘录，使用精确 VersionID 和当前授权/PIT，校验来源、指纹、内容级别、SystemAsOf、观察/发布时间和可用时间；摘录只在内存中传递，不写 Research 存储。
-6. **部分完成**：LLM 输入已改为结构化 JSON，包含 News 摘录及元数据、Quant 实际 Payload、Research Claim、确定性结论和 Run/PIT 身份；输入字节数限制为 8 MiB。精确 Tokenizer 预算尚未接入（当前没有可用的生产 Tokenizer 实例），Finalizer 重试时的 LLM 请求/响应复用仍需单独处理。
+6. **部分完成**：LLM 输入已改为结构化 JSON，包含 News 摘录及元数据、Quant 实际 Payload、Research Claim、确定性结论和 Run/PIT 身份；输入字节数限制为 8 MiB。Tokenizer/精确 Token 预算明确不做；Finalizer 重试时的 LLM 请求/响应复用暂缓。
 7. 真实 Gateway 验证后，完成报告持久化、Server 查询和 WebUI 回读；刷新/重查仍能读取同一 RunResult。
 8. 完成旧 Analysis 数据库对象清理、部署冒烟和浏览器无旧 API 请求验收。
 9. Notification Worker/RecipientDirectory 生产投递作为独立可选支线，不能阻断分析主链。
