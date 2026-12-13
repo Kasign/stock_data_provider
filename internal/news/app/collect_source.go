@@ -367,7 +367,7 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 		}
 		candidate := domain.NormalizeCandidate(entry.ToCandidate(registration.PublisherName, registration.PublisherDomain), fetchedAt, request.QueryDimension)
 		if candidate.RawURL != "" {
-			itemURL, allowed := resolveRegisteredSourceURL(candidate.RawURL, registration.URL, registration.URLPolicy)
+			itemURL, allowed := resolveRegisteredSourceURL(candidate.RawURL, sourceItemBaseURL(registration), registration.URLPolicy)
 			if allowed {
 				candidate.CanonicalURL = itemURL
 			}
@@ -414,7 +414,7 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 
 
 func (u *CollectSource) extractPDFExcerpt(ctx context.Context, registration SourceEndpointRegistration, rawURL string, limit int64) (string, string) {
-	resolvedURL, allowed := resolveRegisteredSourceURL(rawURL, registration.URL, registration.URLPolicy)
+	resolvedURL, allowed := resolveRegisteredSourceURL(rawURL, sourceItemBaseURL(registration), registration.URLPolicy)
 	if !allowed { return "", "pdf_attachment_url_not_allowed" }
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolvedURL, nil)
 	if err != nil { return "", "pdf_attachment_url_invalid" }
@@ -449,6 +449,15 @@ func (u *CollectSource) extractPDFExcerpt(ctx context.Context, registration Sour
 	excerpt := truncatePDFExcerpt(text, 4000)
 	if excerpt == "" { return "", "pdf_text_empty" }
 	return excerpt, ""
+}
+
+func sourceItemBaseURL(registration SourceEndpointRegistration) string {
+	// CNINFO adjunctUrl 是相对路径，官方 PDF 固定由 static.cninfo.com.cn 提供。
+	if registration.AccessMethod == domain.AccessOfficialAPI &&
+		strings.EqualFold(strings.TrimSpace(registration.PublisherDomain), "cninfo.com.cn") {
+		return "https://static.cninfo.com.cn/"
+	}
+	return registration.URL
 }
 
 func resolveRegisteredSourceURL(rawURL, baseURL string, policy domain.SourceURLPolicy) (string, bool) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"example.com/stock-analysis-flow/internal/news/app"
+	"example.com/stock-analysis-flow/internal/news/domain"
 	"example.com/stock-analysis-flow/internal/platform/fault"
 	"example.com/stock-analysis-flow/internal/platform/httpclient"
 )

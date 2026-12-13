@@ -58,6 +58,9 @@ func TestLoadFeedSourcesAcceptsOfficialAPIWithFixedParams(t *testing.T) {
 	if got.RequestParams["stock"] != "600036,gssh0600036" || got.RequestParams["seDate"] != "2026-10-01~2026-11-27" {
 		t.Fatalf("request_params=%v", got.RequestParams)
 	}
+	if !containsString(got.URLPolicy.AllowedHosts, "static.cninfo.com.cn") {
+		t.Fatalf("CNINFO PDF host missing from allowlist: %v", got.URLPolicy.AllowedHosts)
+	}
 	// defensive copy：调用方改动不得影响内部快照。
 	got.RequestParams["stock"] = "injected"
 	if again := cfg.FeedSources(); again[0].RequestParams["stock"] != "600036,gssh0600036" {

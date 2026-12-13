@@ -271,6 +271,11 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 		AllowedHosts:   append([]string(nil), entry.URLPolicy.AllowedHosts...),
 		AllowedPorts:   append([]uint16(nil), entry.URLPolicy.AllowedPorts...),
 	}
+	// CNINFO 的 adjunctUrl 是相对路径，PDF 文件由其静态域名提供。
+	// 仅对已登记的 CNINFO 官方 API 来源追加这个精确主机，不开放通配子域名。
+	if officialAPI && strings.EqualFold(value.PublisherDomain, "cninfo.com.cn") {
+		value.URLPolicy.AllowedHosts = appendUniqueSourceHost(value.URLPolicy.AllowedHosts, "static.cninfo.com.cn")
+	}
 	if !domain.EvaluateSourceURL(value.URL, value.URLPolicy).Allowed {
 		return FeedSource{}, errors.New("Feed endpoint URL is outside its allowlist")
 	}
@@ -318,6 +323,15 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 		}
 	}
 	return value, nil
+}
+
+func appendUniqueSourceHost(hosts []string, host string) []string {
+	for _, existing := range hosts {
+		if strings.EqualFold(strings.TrimSpace(existing), host) {
+			return hosts
+		}
+	}
+	return append(hosts, host)
 }
 
 func cloneFeedSource(value FeedSource) FeedSource {
