@@ -925,7 +925,6 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	}
 }
 
-
 func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
 	newsID := "news-1"
 	records := []researchapp.EvidenceRecord{{
