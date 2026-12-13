@@ -816,7 +816,6 @@ func (p *Projector) generateExplanation(
 	return &response, ExplanationStatusComplete
 }
 
-
 func logExplanationFailure(
 	runRef, requestID string,
 	timeoutBudget time.Duration,
