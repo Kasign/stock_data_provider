@@ -18,7 +18,27 @@ var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persi
 // RunResultPayloadSchemaVersion is the immutable schema version of the
 // persisted RunResult payload. It is separate from Run Schema versions and
 // from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "2.3.0"
+const RunResultPayloadSchemaVersion = "2.4.0"
+
+// PersistedLLMFailure contains safe, structured diagnostics for a failed model explanation.
+type PersistedLLMFailure struct {
+	ReasonCode        string `json:"reason_code"`
+	SafeMessage       string `json:"safe_message"`
+	ProviderID        string `json:"provider_id,omitempty"`
+	ModelID           string `json:"model_id,omitempty"`
+	RequestID         string `json:"request_id,omitempty"`
+	GatewayRequestID  string `json:"gateway_request_id,omitempty"`
+	UpstreamRequestID string `json:"upstream_request_id,omitempty"`
+	ResponseStatus    string `json:"response_status,omitempty"`
+	ErrorKind         string `json:"error_kind,omitempty"`
+	ErrorCode         string `json:"error_code,omitempty"`
+	HTTPStatus        *int   `json:"http_status,omitempty"`
+	Retryable         *bool  `json:"retryable,omitempty"`
+	RetryAfterSeconds *int64 `json:"retry_after_seconds,omitempty"`
+	ContextStatus     string `json:"context_status,omitempty"`
+	DurationMS        int64  `json:"duration_ms"`
+	TimeoutBudgetMS   int64  `json:"timeout_budget_ms"`
+}
 
 // PersistedLLMExplanation keeps the model explanation explicitly
 // non-authoritative and records which response produced it.
@@ -106,8 +126,9 @@ type RunResultPayload struct {
 	SystemAsOf        string                   `json:"system_as_of"`
 	Sources           RunResultSourceRefs      `json:"sources"`
 	Conclusion        PersistedConclusion      `json:"conclusion"`
-	Explanation       *PersistedLLMExplanation `json:"explanation,omitempty"`
-	ExplanationStatus string                   `json:"explanation_status"`
+	Explanation        *PersistedLLMExplanation `json:"explanation,omitempty"`
+	ExplanationStatus  string                   `json:"explanation_status"`
+	ExplanationFailure *PersistedLLMFailure    `json:"explanation_failure,omitempty"`
 	RiskDecision      *RiskDecision            `json:"risk_decision,omitempty"`
 	NewsItems         []PersistedNewsItem      `json:"news_items"`
 	NewsClaims        []PersistedNewsClaim     `json:"news_claims"`
@@ -139,6 +160,10 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 		return RunResultPayload{}, err
 	}
 	explanation, err := persistableExplanation(composed.Explanation, composed.ExplanationStatus)
+	if err != nil {
+		return RunResultPayload{}, err
+	}
+	explanationFailure, err := persistableExplanationFailure(composed.ExplanationFailure, composed.ExplanationStatus)
 	if err != nil {
 		return RunResultPayload{}, err
 	}
@@ -235,8 +260,9 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 			ClaimRefs:           sortedUniqueRunResultRefs(claimRefs),
 		},
 		Conclusion:        conclusion,
-		Explanation:       explanation,
-		ExplanationStatus: composed.ExplanationStatus,
+		Explanation:        explanation,
+		ExplanationStatus:  composed.ExplanationStatus,
+		ExplanationFailure: explanationFailure,
 		RiskDecision:      &riskDecision,
 		NewsItems:         []PersistedNewsItem{},
 		NewsClaims:        []PersistedNewsClaim{},
@@ -355,6 +381,32 @@ func persistableConclusion(value ReportConclusion) (PersistedConclusion, error) 
 		NewsConclusionRefs: sortedUniqueRunResultRefs(value.NewsConclusionRefs),
 		GeneratorVersion:   value.GeneratorVersion,
 	}, nil
+}
+
+func persistableExplanationFailure(value *PersistedLLMFailure, status string) (*PersistedLLMFailure, error) {
+	if status != "failed" {
+		if value != nil {
+			return nil, fmt.Errorf("%w: explanation failure details require explanation_status=failed", ErrRunResultNotPersistable)
+		}
+		return nil, nil
+	}
+	if value == nil {
+		value = &PersistedLLMFailure{ReasonCode: "explanation_failed", SafeMessage: "模型解释生成失败；可结合请求标识查看服务端日志"}
+	}
+	if strings.TrimSpace(value.ReasonCode) == "" || strings.TrimSpace(value.SafeMessage) == "" || value.DurationMS < 0 || value.TimeoutBudgetMS < 0 {
+		return nil, fmt.Errorf("%w: explanation failure diagnostics are invalid", ErrRunResultNotPersistable)
+	}
+	if value.HTTPStatus != nil && (*value.HTTPStatus < 100 || *value.HTTPStatus > 599) {
+		return nil, fmt.Errorf("%w: explanation failure HTTP status is invalid", ErrRunResultNotPersistable)
+	}
+	if value.RetryAfterSeconds != nil && *value.RetryAfterSeconds < 0 {
+		return nil, fmt.Errorf("%w: explanation failure retry-after is invalid", ErrRunResultNotPersistable)
+	}
+	copy := *value
+	if value.HTTPStatus != nil { status := *value.HTTPStatus; copy.HTTPStatus = &status }
+	if value.Retryable != nil { retryable := *value.Retryable; copy.Retryable = &retryable }
+	if value.RetryAfterSeconds != nil { seconds := *value.RetryAfterSeconds; copy.RetryAfterSeconds = &seconds }
+	return &copy, nil
 }
 
 func persistableExplanation(value *LLMExplanation, status string) (*PersistedLLMExplanation, error) {

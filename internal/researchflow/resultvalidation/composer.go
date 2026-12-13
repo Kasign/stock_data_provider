@@ -80,9 +80,10 @@ type ComposedResearchResult struct {
 	Evidence          []researchapp.EvidenceRecord
 	Claims            []researchapp.Claim
 	Conclusion        ReportConclusion
-	Explanation       *LLMExplanation
-	ExplanationStatus string
-	RiskDecision      *RiskDecision
+	Explanation        *LLMExplanation
+	ExplanationStatus  string
+	ExplanationFailure *PersistedLLMFailure
+	RiskDecision       *RiskDecision
 	Limitations       []string
 }
 

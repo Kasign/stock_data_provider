@@ -27,7 +27,7 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.3.0",
+    schema_version: "2.4.0",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
     sources: {
@@ -94,7 +94,7 @@ function validEnvelope(overrides = {}) {
     schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.3.0",
+    result_schema_version: "2.4.0",
     report: validReport(),
     ...overrides
   };
@@ -112,11 +112,12 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.3.0");
+  assert.equal(view.resultSchemaVersion, "2.4.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
   assert.equal(view.explanation.authority, "non_authoritative");
+  assert.equal(view.explanationFailure, null);
   assert.equal(view.risk.status, "pass");
   assert.deepEqual(view.risk.reasons, [{ code: "risk_ok", severity: "info", status: "not_triggered", safeMessage: "风险通过", ruleRef: "", evidenceRefs: ["ev_1"], observedValue: 12.5, expectedRange: "0-20", remediationCode: "" }]);
   assert.deepEqual(view.sources.evidenceRefs, ["ev_1"]);
@@ -231,3 +232,28 @@ test("renderRunReportView 拒绝降级视图混入", () => {
   );
   assert.equal(document.querySelector("#task-result-metrics").children.length, 0);
 });
+
+test("projectReportView 展示安全的 LLM 失败诊断", () => {
+  const failure = {
+    reason_code: "model_request_timeout", safe_message: "模型请求超过本次允许的等待时间",
+    provider_id: "provider_a", model_id: "model_a", request_id: "req_1",
+    gateway_request_id: "gw_1", upstream_request_id: "up_1",
+    response_status: "failed", error_kind: "timeout", error_code: "upstream_timeout",
+    http_status: 504, retryable: true, retry_after_seconds: 5,
+    context_status: "deadline_exceeded", duration_ms: 60001, timeout_budget_ms: 60000
+  };
+  const view = projectReportView(validEnvelope({report: validReport({
+    explanation_status: "failed", explanation: null, explanation_failure: failure
+  })}));
+  assert.equal(view.explanation, null);
+  assert.equal(view.explanationFailure.reasonCode, "model_request_timeout");
+  assert.equal(view.explanationFailure.httpStatus, 504);
+  const document = new FakeDocument();
+  const root = document.querySelector("#task-result-structured");
+  renderRunReportView({document, view, runStatusLabel: "已完成"});
+  const section = root.children.find(item => item.children[0].textContent === "LLM 解释失败诊断");
+  assert.ok(section);
+  assert.ok(section.children.some(item => item.textContent.includes("模型请求超过本次允许的等待时间")));
+  assert.ok(section.children.some(item => item.textContent.includes("60000 ms")));
+});
+

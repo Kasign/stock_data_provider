@@ -258,7 +258,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: build report conclusion: %v", ErrReportNotAvailable, err)
 	}
-	modelResponse, explanationStatus := p.generateExplanation(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
+	modelResponse, explanationStatus, explanationFailure := p.generateExplanationDetailed(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{
 		RunID:           request.RunRef,
@@ -287,6 +287,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: compose facts: %v", ErrReportNotAvailable, err)
 	}
+	composed.ExplanationFailure = explanationFailure
 	payload, err := resultvalidation.RunResultFromComposed(composed, request.RunRef)
 	if err != nil {
 		return nil, fmt.Errorf("%w: project run result: %v", ErrReportNotAvailable, err)
@@ -773,16 +774,30 @@ func (p *Projector) generateExplanation(
 	claims []researchapp.Claim,
 	conclusion researchapp.ReportConclusion,
 ) (*llm.ModelResponse, string) {
+	response, status, _ := p.generateExplanationDetailed(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
+	return response, status
+}
+
+func (p *Projector) generateExplanationDetailed(
+	ctx context.Context,
+	request application.RunResultProjectionRequest,
+	contextValue researchapp.ResearchContext,
+	evidence []researchapp.EvidenceRecord,
+	evidenceContents []EvidenceContent,
+	quantResults []resultvalidation.QuantResultEnvelope,
+	claims []researchapp.Claim,
+	conclusion researchapp.ReportConclusion,
+) (*llm.ModelResponse, string, *resultvalidation.PersistedLLMFailure) {
 	if p.deps.Model == nil {
-		return nil, ExplanationStatusUnconfigured
+		return nil, ExplanationStatusUnconfigured, nil
 	}
 	input, err := explanationInput(request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 	if err != nil || strings.TrimSpace(input) == "" || len(input) > llm.MaxPayloadBytes {
-		return nil, ExplanationStatusFailed
+		return nil, ExplanationStatusFailed, buildExplanationFailure(ctx, "explanation_input_invalid", p.deps.ModelProviderID, p.deps.ModelID, "", 0, time.Time{}, llm.ModelResponse{})
 	}
 	requestID, err := p.deps.IDs.NewRef(ctx, "model_request")
 	if err != nil {
-		return nil, ExplanationStatusFailed
+		return nil, ExplanationStatusFailed, buildExplanationFailure(ctx, "request_id_generation_failed", p.deps.ModelProviderID, p.deps.ModelID, "", 0, time.Time{}, llm.ModelResponse{})
 	}
 	deadline := request.DeadlineAt
 	modelDeadline := time.Now().UTC().Add(p.deps.ModelTimeout)
@@ -805,16 +820,48 @@ func (p *Projector) generateExplanation(
 	})
 	if err != nil {
 		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "generate_error")
-		return nil, ExplanationStatusFailed
+		return nil, ExplanationStatusFailed, buildExplanationFailure(modelCtx, "model_generate_failed", p.deps.ModelProviderID, p.deps.ModelID, requestID, timeoutBudget, modelStartedAt, response)
 	}
 	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" ||
 		strings.TrimSpace(response.ProviderID) == "" || strings.TrimSpace(response.ModelRequested) == "" ||
 		strings.TrimSpace(response.ModelActual) == "" || strings.TrimSpace(response.ModelVersion) == "" ||
 		strings.TrimSpace(response.ResponseID) == "" || response.Error != nil {
 		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "incomplete_response")
-		return nil, ExplanationStatusFailed
+		return nil, ExplanationStatusFailed, buildExplanationFailure(modelCtx, "model_response_incomplete", p.deps.ModelProviderID, p.deps.ModelID, requestID, timeoutBudget, modelStartedAt, response)
 	}
-	return &response, ExplanationStatusComplete
+	return &response, ExplanationStatusComplete, nil
+}
+
+func buildExplanationFailure(
+	ctx context.Context, reasonCode, providerID, modelID, requestID string,
+	timeoutBudget time.Duration, startedAt time.Time, response llm.ModelResponse,
+) *resultvalidation.PersistedLLMFailure {
+	failure := &resultvalidation.PersistedLLMFailure{
+		ReasonCode: reasonCode, SafeMessage: "模型请求失败；可结合请求标识查看服务端日志",
+		ProviderID: providerID, ModelID: modelID, RequestID: requestID,
+		GatewayRequestID: response.GatewayRequestID, UpstreamRequestID: response.UpstreamRequestID,
+		ResponseStatus: string(response.Status), DurationMS: response.DurationMS, TimeoutBudgetMS: timeoutBudget.Milliseconds(),
+	}
+	if failure.DurationMS <= 0 && !startedAt.IsZero() { failure.DurationMS = time.Since(startedAt).Milliseconds() }
+	if failure.DurationMS < 0 { failure.DurationMS = 0 }
+	if failure.TimeoutBudgetMS < 0 { failure.TimeoutBudgetMS = 0 }
+	if ctx != nil {
+		switch {
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			failure.ReasonCode, failure.ContextStatus, failure.SafeMessage = "model_request_timeout", "deadline_exceeded", "模型请求超过本次允许的等待时间"
+		case errors.Is(ctx.Err(), context.Canceled):
+			failure.ReasonCode, failure.ContextStatus, failure.SafeMessage = "model_request_cancelled", "cancelled", "模型请求被取消"
+		}
+	}
+	if response.Error != nil {
+		if message := strings.TrimSpace(response.Error.SafeMessage); message != "" { failure.SafeMessage = message }
+		failure.ErrorKind, failure.ErrorCode = string(response.Error.Kind), response.Error.StableCode
+		if response.Error.HTTPStatus != nil { value := *response.Error.HTTPStatus; failure.HTTPStatus = &value }
+		retryable := response.Error.Retryable
+		failure.Retryable = &retryable
+		if response.Error.RetryAfterSeconds != nil { value := *response.Error.RetryAfterSeconds; failure.RetryAfterSeconds = &value }
+	}
+	return failure
 }
 
 func logExplanationFailure(

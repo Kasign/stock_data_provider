@@ -98,6 +98,36 @@ function projectExplanation(status, value) {
   return null;
 }
 
+function projectExplanationFailure(status, value) {
+  const present = value !== undefined && value !== null;
+  if (status !== "failed") {
+    if (present) throw fail("非失败解释状态不得携带 explanation_failure");
+    return null;
+  }
+  const failure = requireObject(value, "explanation_failure");
+  for (const field of ["reason_code", "safe_message"]) {
+    if (!nonEmptyString(failure[field])) throw fail("explanation_failure." + field + " 必须非空");
+  }
+  for (const field of ["duration_ms", "timeout_budget_ms"]) {
+    if (!Number.isInteger(failure[field]) || failure[field] < 0) throw fail("explanation_failure." + field + " 必须是非负整数");
+  }
+  for (const field of ["provider_id", "model_id", "request_id", "gateway_request_id", "upstream_request_id", "response_status", "error_kind", "error_code", "context_status"]) {
+    if (failure[field] !== undefined && failure[field] !== null && typeof failure[field] !== "string") throw fail("explanation_failure." + field + " 类型无效");
+  }
+  if (failure.http_status !== undefined && (!Number.isInteger(failure.http_status) || failure.http_status < 100 || failure.http_status > 599)) throw fail("explanation_failure.http_status 无效");
+  if (failure.retryable !== undefined && typeof failure.retryable !== "boolean") throw fail("explanation_failure.retryable 类型无效");
+  if (failure.retry_after_seconds !== undefined && (!Number.isInteger(failure.retry_after_seconds) || failure.retry_after_seconds < 0)) throw fail("explanation_failure.retry_after_seconds 无效");
+  return {
+    reasonCode: failure.reason_code, safeMessage: failure.safe_message,
+    providerId: failure.provider_id || "", modelId: failure.model_id || "", requestId: failure.request_id || "",
+    gatewayRequestId: failure.gateway_request_id || "", upstreamRequestId: failure.upstream_request_id || "",
+    responseStatus: failure.response_status || "", errorKind: failure.error_kind || "", errorCode: failure.error_code || "",
+    httpStatus: failure.http_status ?? null, retryable: failure.retryable ?? null,
+    retryAfterSeconds: failure.retry_after_seconds ?? null, contextStatus: failure.context_status || "",
+    durationMs: failure.duration_ms, timeoutBudgetMs: failure.timeout_budget_ms
+  };
+}
+
 function projectRisk(value) {
   const risk = requireObject(value, "risk_decision");
   if (!(risk.status in RISK_STATUS)) throw fail("risk_decision.status 不受支持");
@@ -143,13 +173,14 @@ export function projectReportView(response) {
   if (envelope.schema_version !== "1.0.0") throw fail("完整报告包络版本必须是 1.0.0");
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
-  if (envelope.result_schema_version !== "2.3.0") throw fail("仅支持 run-result 2.3.0");
+  if (envelope.result_schema_version !== "2.4.0") throw fail("仅支持 run-result 2.4.0");
   const report = requireObject(envelope.report, "report");
-  if (report.schema_version !== "2.3.0") throw fail("report.schema_version 必须是 2.3.0");
+  if (report.schema_version !== "2.4.0") throw fail("report.schema_version 必须是 2.4.0");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
   const explanation = projectExplanation(report.explanation_status, report.explanation);
+  const explanationFailure = projectExplanationFailure(report.explanation_status, report.explanation_failure);
   const risk = projectRisk(report.risk_decision);
   if (conclusion.actionability === "actionable" && risk.status !== "pass") {
     throw fail("actionable 报告必须有 RiskDecision pass");
@@ -217,6 +248,7 @@ export function projectReportView(response) {
     conclusion,
     explanation,
     explanationStatus: report.explanation_status,
+    explanationFailure,
     risk,
     sources,
     newsItems,
@@ -347,6 +379,19 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
     appendSection(document, root, "解释（非权威）", [
       ["", "本次未生成解释：" + EXPLANATION_STATUS[view.explanationStatus]]
     ]);
+  }
+  if (view.explanationFailure) {
+    const failure = view.explanationFailure;
+    const failureLines = [["原因代码", failure.reasonCode], ["说明", failure.safeMessage],
+      ["Provider / Model", [failure.providerId, failure.modelId].filter(Boolean).join(" / ")],
+      ["请求 ID", failure.requestId], ["响应状态", failure.responseStatus],
+      ["耗时", failure.durationMs + " ms"], ["超时预算", failure.timeoutBudgetMs + " ms"]];
+    for (const [label, value] of [["Gateway Request ID", failure.gatewayRequestId], ["Upstream Request ID", failure.upstreamRequestId],
+      ["错误类型", failure.errorKind], ["错误代码", failure.errorCode], ["HTTP 状态", failure.httpStatus],
+      ["可重试", failure.retryable], ["Retry-After", failure.retryAfterSeconds], ["上下文状态", failure.contextStatus]]) {
+      if (value !== "" && value !== null) failureLines.push([label, display(value)]);
+    }
+    appendSection(document, root, "LLM 解释失败诊断", failureLines);
   }
   const riskLines = [
     ["结论", RISK_STATUS[view.risk.status]], ["规则集", view.risk.ruleSetVersion],

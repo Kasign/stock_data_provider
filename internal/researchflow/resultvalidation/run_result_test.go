@@ -204,7 +204,7 @@ func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
 
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.3.0.schema.json"))
+	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.4.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
