@@ -73,18 +73,18 @@ type LLMExplanation struct {
 // ComposedResearchResult preserves source facts in independent fields. It
 // deliberately does not calculate a score or aggregate an actionable status.
 type ComposedResearchResult struct {
-	RunID             string
-	SystemAsOf        time.Time
-	Context           researchapp.ResearchContext
-	QuantResults      []QuantValidation
-	Evidence          []researchapp.EvidenceRecord
-	Claims            []researchapp.Claim
-	Conclusion        ReportConclusion
+	RunID              string
+	SystemAsOf         time.Time
+	Context            researchapp.ResearchContext
+	QuantResults       []QuantValidation
+	Evidence           []researchapp.EvidenceRecord
+	Claims             []researchapp.Claim
+	Conclusion         ReportConclusion
 	Explanation        *LLMExplanation
 	ExplanationStatus  string
 	ExplanationFailure *PersistedLLMFailure
 	RiskDecision       *RiskDecision
-	Limitations       []string
+	Limitations        []string
 }
 
 // ComposeResult validates each source layer and returns a separated result.

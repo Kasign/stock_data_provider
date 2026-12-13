@@ -842,9 +842,15 @@ func buildExplanationFailure(
 		GatewayRequestID: response.GatewayRequestID, UpstreamRequestID: response.UpstreamRequestID,
 		ResponseStatus: string(response.Status), DurationMS: response.DurationMS, TimeoutBudgetMS: timeoutBudget.Milliseconds(),
 	}
-	if failure.DurationMS <= 0 && !startedAt.IsZero() { failure.DurationMS = time.Since(startedAt).Milliseconds() }
-	if failure.DurationMS < 0 { failure.DurationMS = 0 }
-	if failure.TimeoutBudgetMS < 0 { failure.TimeoutBudgetMS = 0 }
+	if failure.DurationMS <= 0 && !startedAt.IsZero() {
+		failure.DurationMS = time.Since(startedAt).Milliseconds()
+	}
+	if failure.DurationMS < 0 {
+		failure.DurationMS = 0
+	}
+	if failure.TimeoutBudgetMS < 0 {
+		failure.TimeoutBudgetMS = 0
+	}
 	if ctx != nil {
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
@@ -854,12 +860,20 @@ func buildExplanationFailure(
 		}
 	}
 	if response.Error != nil {
-		if message := strings.TrimSpace(response.Error.SafeMessage); message != "" { failure.SafeMessage = message }
+		if message := strings.TrimSpace(response.Error.SafeMessage); message != "" {
+			failure.SafeMessage = message
+		}
 		failure.ErrorKind, failure.ErrorCode = string(response.Error.Kind), response.Error.StableCode
-		if response.Error.HTTPStatus != nil { value := *response.Error.HTTPStatus; failure.HTTPStatus = &value }
+		if response.Error.HTTPStatus != nil {
+			value := *response.Error.HTTPStatus
+			failure.HTTPStatus = &value
+		}
 		retryable := response.Error.Retryable
 		failure.Retryable = &retryable
-		if response.Error.RetryAfterSeconds != nil { value := *response.Error.RetryAfterSeconds; failure.RetryAfterSeconds = &value }
+		if response.Error.RetryAfterSeconds != nil {
+			value := *response.Error.RetryAfterSeconds
+			failure.RetryAfterSeconds = &value
+		}
 	}
 	return failure
 }

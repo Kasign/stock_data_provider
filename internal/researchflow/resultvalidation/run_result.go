@@ -121,19 +121,19 @@ type PersistedQuantDetail struct {
 // RiskDecision is an authoritative projection from the Quant risk Envelope,
 // not a copied Quant resource.
 type RunResultPayload struct {
-	SchemaVersion     string                   `json:"schema_version"`
-	RunRef            string                   `json:"run_ref"`
-	SystemAsOf        string                   `json:"system_as_of"`
-	Sources           RunResultSourceRefs      `json:"sources"`
-	Conclusion        PersistedConclusion      `json:"conclusion"`
+	SchemaVersion      string                   `json:"schema_version"`
+	RunRef             string                   `json:"run_ref"`
+	SystemAsOf         string                   `json:"system_as_of"`
+	Sources            RunResultSourceRefs      `json:"sources"`
+	Conclusion         PersistedConclusion      `json:"conclusion"`
 	Explanation        *PersistedLLMExplanation `json:"explanation,omitempty"`
 	ExplanationStatus  string                   `json:"explanation_status"`
-	ExplanationFailure *PersistedLLMFailure    `json:"explanation_failure,omitempty"`
-	RiskDecision      *RiskDecision            `json:"risk_decision,omitempty"`
-	NewsItems         []PersistedNewsItem      `json:"news_items"`
-	NewsClaims        []PersistedNewsClaim     `json:"news_claims"`
-	QuantDetails      []PersistedQuantDetail   `json:"quant_details"`
-	Limitations       []string                 `json:"limitations"`
+	ExplanationFailure *PersistedLLMFailure     `json:"explanation_failure,omitempty"`
+	RiskDecision       *RiskDecision            `json:"risk_decision,omitempty"`
+	NewsItems          []PersistedNewsItem      `json:"news_items"`
+	NewsClaims         []PersistedNewsClaim     `json:"news_claims"`
+	QuantDetails       []PersistedQuantDetail   `json:"quant_details"`
+	Limitations        []string                 `json:"limitations"`
 }
 
 // RunResultFromComposed requires Quant results and an authoritative Risk
@@ -259,15 +259,15 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 			EvidenceRefs:        sortedUniqueRunResultRefs(evidenceRefs),
 			ClaimRefs:           sortedUniqueRunResultRefs(claimRefs),
 		},
-		Conclusion:        conclusion,
+		Conclusion:         conclusion,
 		Explanation:        explanation,
 		ExplanationStatus:  composed.ExplanationStatus,
 		ExplanationFailure: explanationFailure,
-		RiskDecision:      &riskDecision,
-		NewsItems:         []PersistedNewsItem{},
-		NewsClaims:        []PersistedNewsClaim{},
-		QuantDetails:      []PersistedQuantDetail{},
-		Limitations:       limitations,
+		RiskDecision:       &riskDecision,
+		NewsItems:          []PersistedNewsItem{},
+		NewsClaims:         []PersistedNewsClaim{},
+		QuantDetails:       []PersistedQuantDetail{},
+		Limitations:        limitations,
 	}
 	isolated, err := cloneJSON(payload)
 	if err != nil {
@@ -403,9 +403,18 @@ func persistableExplanationFailure(value *PersistedLLMFailure, status string) (*
 		return nil, fmt.Errorf("%w: explanation failure retry-after is invalid", ErrRunResultNotPersistable)
 	}
 	copy := *value
-	if value.HTTPStatus != nil { status := *value.HTTPStatus; copy.HTTPStatus = &status }
-	if value.Retryable != nil { retryable := *value.Retryable; copy.Retryable = &retryable }
-	if value.RetryAfterSeconds != nil { seconds := *value.RetryAfterSeconds; copy.RetryAfterSeconds = &seconds }
+	if value.HTTPStatus != nil {
+		status := *value.HTTPStatus
+		copy.HTTPStatus = &status
+	}
+	if value.Retryable != nil {
+		retryable := *value.Retryable
+		copy.Retryable = &retryable
+	}
+	if value.RetryAfterSeconds != nil {
+		seconds := *value.RetryAfterSeconds
+		copy.RetryAfterSeconds = &seconds
+	}
 	return &copy, nil
 }
 

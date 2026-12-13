@@ -298,7 +298,6 @@ func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
 	assertRunResultRejected(t, composed, "run-1")
 }
 
-
 func TestRunResultProjectionPersistsLLMFailureDiagnostics(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	composed.Explanation = nil
@@ -330,4 +329,3 @@ func TestRunResultProjectionPersistsLLMFailureDiagnostics(t *testing.T) {
 		t.Fatalf("RunResult with LLM failure diagnostics violates published schema: %v; json=%s", err, encoded)
 	}
 }
-
