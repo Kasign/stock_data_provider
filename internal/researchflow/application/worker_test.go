@@ -642,6 +642,32 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	}
 }
 
+
+func TestWorkerPreservesTimeoutSemanticsWhenNormalizingFault(t *testing.T) {
+	store, _ := newWorkerFixture()
+	store.snapshot.RetryPolicy.RetryableReasonCodes = []string{"provider_timeout"}
+	worker, err := NewWorkerWithFaultNormalizer(store,
+		workerExecutorFake{err: errors.New("upstream timeout")}, workerClockFake{},
+		WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2},
+		workerFaultNormalizerFake{fault: ExecutionFault{
+			FaultRef: "fault://provider-timeout", ReasonCode: "provider_timeout",
+			Class: "timeout", Code: "news.provider.timeout",
+			SafeMessage: "新闻服务请求超时", Dependency: "news.provider.tavily", Retryable: true,
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Committed || store.commit.AttemptStatus != domain.AttemptTimedOut ||
+		store.commit.Stage.Status != domain.StageRetryWait || store.commit.Stage.RetryAt == nil {
+		t.Fatalf("normalized timeout must preserve timed_out Attempt semantics and policy retry: %+v", store.commit)
+	}
+}
+
 func TestWorkerFailsClosedForUnmappedOrIncompleteExecutionFault(t *testing.T) {
 	store, _ := newWorkerFixture()
 	worker, err := NewWorkerWithFaultNormalizer(store,

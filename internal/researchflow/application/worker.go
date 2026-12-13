@@ -348,6 +348,10 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			return WorkerExecution{Attempt: attempt}, errors.New("Researchflow execution fault normalizer returned incomplete evidence")
 		}
 		faultRef := fault.FaultRef
+		attemptStatus := domain.AttemptFailed
+		if fault.Class == "timeout" {
+			attemptStatus = domain.AttemptTimedOut
+		}
 		diagnostic, marshalErr := json.Marshal(struct {
 			Kind          string `json:"kind"`
 			FaultRef      string `json:"fault_ref"`
@@ -366,7 +370,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("encode Researchflow execution fault diagnostic: %w", marshalErr)
 		}
 		result = StageExecutionResult{
-			AttemptStatus:  domain.AttemptFailed,
+			AttemptStatus:  attemptStatus,
 			StageStatus:    domain.StageRetryWait,
 			FaultRef:       &faultRef,
 			ReasonCodes:    []string{fault.ReasonCode},
