@@ -24,12 +24,12 @@ import (
 )
 
 const (
-	defaultSourceResponseLimit int64 = 2 << 20
-	maximumSourceResponseLimit int64 = 16 << 20
+	defaultSourceResponseLimit   int64 = 2 << 20
+	maximumSourceResponseLimit   int64 = 16 << 20
 	defaultSourceAttachmentLimit int64 = 8 << 20
-	pdfAttachmentDownloadTimeout = 30 * time.Second
-	defaultSourceEntryLimit          = 200
-	maximumSourceEntryLimit          = 1000
+	pdfAttachmentDownloadTimeout       = 30 * time.Second
+	defaultSourceEntryLimit            = 200
+	maximumSourceEntryLimit            = 1000
 )
 
 var (
@@ -429,7 +429,6 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	}
 	return result, nil
 }
-
 
 func (u *CollectSource) extractPDFExcerpt(
 	ctx context.Context,

@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrInvalidEndpointBinding    = errors.New("news: invalid source endpoint transport binding")
-	ErrEndpointTransportNotBound = errors.New("news: source endpoint transport not bound")
+	ErrInvalidEndpointBinding             = errors.New("news: invalid source endpoint transport binding")
+	ErrEndpointTransportNotBound          = errors.New("news: source endpoint transport not bound")
 	ErrEndpointTransportStreamUnsupported = errors.New("news: source endpoint streaming transport unsupported")
 )
 

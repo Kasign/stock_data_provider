@@ -124,7 +124,6 @@ func validSourceDependency(value string) bool {
 	return true
 }
 
-
 func (d *platformHTTPDoer) OpenStream(ctx context.Context, request *http.Request) (*app.SourceStreamResponse, error) {
 	if d == nil || d.bound == nil || ctx == nil || request == nil || request.URL == nil {
 		return nil, app.ErrProviderConfig
@@ -138,8 +137,8 @@ func (d *platformHTTPDoer) OpenStream(ctx context.Context, request *http.Request
 	}
 	return &app.SourceStreamResponse{
 		StatusCode: response.StatusCode,
-		Header: response.Header,
-		Body: response.Body,
+		Header:     response.Header,
+		Body:       response.Body,
 	}, nil
 }
 
