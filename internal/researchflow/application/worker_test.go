@@ -642,7 +642,6 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	}
 }
 
-
 func TestWorkerPreservesTimeoutSemanticsWhenNormalizingFault(t *testing.T) {
 	store, _ := newWorkerFixture()
 	store.snapshot.RetryPolicy.RetryableReasonCodes = []string{"provider_timeout"}
