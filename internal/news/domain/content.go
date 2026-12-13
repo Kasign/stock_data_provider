@@ -10,6 +10,7 @@ const (
 	ContentOriginFeedBody    ContentOrigin = "feed_body"
 	ContentOriginHTMLMeta    ContentOrigin = "html_meta"
 	ContentOriginHTMLArticle ContentOrigin = "html_article"
+	ContentOriginPDFTextExcerpt ContentOrigin = "pdf_text_excerpt"
 )
 
 // ContentFormat 描述载荷的实际编码形式。

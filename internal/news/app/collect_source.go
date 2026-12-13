@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +10,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"path"
+	"mime"
+	"unicode/utf8"
 	"net/url"
 	"sort"
 	"strconv"
@@ -124,18 +129,19 @@ func (e *SourceCollectionError) Error() string {
 	return "news: source " + e.Code
 }
 
-// CollectSource 仅采集已登记且授权通过的 RSS/Atom Endpoint。
-// 本用例只在当前请求内处理内容，不写入 DB/Redis，不下载附件或 Atom 外部正文。
+// CollectSource 仅采集已登记且授权通过的来源。官方 API 的 PDF 附件
+// 只在来源 URL allowlist 命中且请求摘要级内容时下载，并提取受限正文摘录。
 type CollectSource struct {
-	catalog        SourceCatalog
-	transport      SourceTransport
-	policyResolver CurrentSourceCollectionPolicyResolver
-	now            func() time.Time
+	catalog          SourceCatalog
+	transport        SourceTransport
+	policyResolver   CurrentSourceCollectionPolicyResolver
+	pdfTextExtractor func(context.Context, []byte) (string, error)
+	now              func() time.Time
 }
 
 func NewCollectSource(catalog SourceCatalog, transport SourceTransport) *CollectSource {
 	resolver, _ := catalog.(CurrentSourceCollectionPolicyResolver)
-	return &CollectSource{catalog: catalog, transport: transport, policyResolver: resolver, now: time.Now}
+	return &CollectSource{catalog: catalog, transport: transport, policyResolver: resolver, pdfTextExtractor: parser.ExtractPDFText, now: time.Now}
 }
 
 // NewCollectSourceWithPolicyResolver 创建生产采集用例；没有当前策略解析器时不得用于生产装配。
@@ -143,7 +149,7 @@ func NewCollectSourceWithPolicyResolver(catalog SourceCatalog, transport SourceT
 	if catalog == nil || transport == nil || resolver == nil {
 		return nil, ErrSourceCollectionPolicyUnavailable
 	}
-	return &CollectSource{catalog: catalog, transport: transport, policyResolver: resolver, now: time.Now}, nil
+	return &CollectSource{catalog: catalog, transport: transport, policyResolver: resolver, pdfTextExtractor: parser.ExtractPDFText, now: time.Now}, nil
 }
 
 // encodeRequestParams 将启动锁定的参数表编码为稳定的表单串：按键排序后逐项 url 编码。
@@ -362,14 +368,24 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 		}
 		candidate := domain.NormalizeCandidate(entry.ToCandidate(registration.PublisherName, registration.PublisherDomain), fetchedAt, request.QueryDimension)
 		if candidate.RawURL != "" {
-			itemURL := domain.EvaluateSourceURL(candidate.RawURL, registration.URLPolicy)
-			if itemURL.Allowed {
-				candidate.CanonicalURL = itemURL.CanonicalURL
+			itemURL, allowed := resolveRegisteredSourceURL(candidate.RawURL, registration.URL, registration.URLPolicy)
+			if allowed {
+				candidate.CanonicalURL = itemURL
+			}
+		}
+		content := entry.ContentLayers("")
+		if officialAPI && request.ContentKind == domain.ContentAbstract && isPDFSourceURL(candidate.RawURL) {
+			excerpt, issueCode := u.extractPDFExcerpt(ctx, registration, candidate.RawURL, limit)
+			if issueCode != "" {
+				candidate.MissingFields = appendMissingCandidateField(candidate.MissingFields, issueCode)
+			} else {
+				content.SourceSummary = excerpt
+				content.SourceSummaryOrigin = domain.ContentOriginPDFTextExcerpt
 			}
 		}
 		result.Entries = append(result.Entries, CollectedSourceEntry{
 			Candidate: candidate,
-			Content:   domain.RestrictContentLayers(entry.ContentLayers(""), request.ContentKind),
+			Content:   domain.RestrictContentLayers(content, request.ContentKind),
 		})
 	}
 	normalizedAt := u.now().UTC()
@@ -395,6 +411,74 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 		return CollectSourceResult{}, err
 	}
 	return result, nil
+}
+
+
+func (u *CollectSource) extractPDFExcerpt(ctx context.Context, registration SourceEndpointRegistration, rawURL string, limit int64) (string, string) {
+	resolvedURL, allowed := resolveRegisteredSourceURL(rawURL, registration.URL, registration.URLPolicy)
+	if !allowed { return "", "pdf_attachment_url_not_allowed" }
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolvedURL, nil)
+	if err != nil { return "", "pdf_attachment_url_invalid" }
+	request.Header.Set("Accept", "application/pdf")
+	response, err := u.transport.Do(ctx, registration.SourceID, registration.EndpointID, request)
+	if ctx.Err() != nil {
+		if response != nil && response.Body != nil { _ = response.Body.Close() }
+		return "", "pdf_attachment_fetch_cancelled"
+	}
+	if err != nil { return "", "pdf_attachment_fetch_failed" }
+	if response == nil || response.Body == nil { return "", "pdf_attachment_response_invalid" }
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK { return "", "pdf_attachment_http_status" }
+	if response.ContentLength > limit { return "", "pdf_attachment_too_large" }
+	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if ctx.Err() != nil { return "", "pdf_attachment_fetch_cancelled" }
+	if err != nil { return "", "pdf_attachment_read_failed" }
+	if int64(len(payload)) > limit { return "", "pdf_attachment_too_large" }
+	mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if mediaType != "application/pdf" && !bytes.HasPrefix(payload, []byte("%PDF-")) { return "", "pdf_attachment_not_pdf" }
+	if !bytes.HasPrefix(payload, []byte("%PDF-")) { return "", "pdf_attachment_invalid" }
+	if u.pdfTextExtractor == nil { return "", "pdf_text_extractor_unavailable" }
+	text, err := u.pdfTextExtractor(ctx, payload)
+	if ctx.Err() != nil { return "", "pdf_text_extraction_cancelled" }
+	if err != nil {
+		switch {
+		case errors.Is(err, parser.ErrPDFTextExtractionUnavailable): return "", "pdf_text_extractor_unavailable"
+		case errors.Is(err, parser.ErrPDFTextExtractionEmpty): return "", "pdf_text_empty"
+		default: return "", "pdf_text_extraction_failed"
+		}
+	}
+	excerpt := truncatePDFExcerpt(text, 4000)
+	if excerpt == "" { return "", "pdf_text_empty" }
+	return excerpt, ""
+}
+
+func resolveRegisteredSourceURL(rawURL, baseURL string, policy domain.SourceURLPolicy) (string, bool) {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil { return "", false }
+	base, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil { return "", false }
+	resolved := base.ResolveReference(parsed)
+	decision := domain.EvaluateSourceURL(resolved.String(), policy)
+	if !decision.Allowed { return "", false }
+	return decision.CanonicalURL, true
+}
+
+func isPDFSourceURL(rawURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	return err == nil && strings.EqualFold(path.Ext(parsed.Path), ".pdf")
+}
+
+func appendMissingCandidateField(fields []string, value string) []string {
+	for _, field := range fields { if field == value { return fields } }
+	return append(fields, value)
+}
+
+func truncatePDFExcerpt(value string, maxBytes int) string {
+	value = strings.TrimSpace(value)
+	if len(value) <= maxBytes { return value }
+	value = value[:maxBytes]
+	for len(value) > 0 && !utf8.ValidString(value) { value = value[:len(value)-1] }
+	return strings.TrimSpace(value)
 }
 
 // sealCollectSourceResult binds all exported result fields into an unexported digest.
