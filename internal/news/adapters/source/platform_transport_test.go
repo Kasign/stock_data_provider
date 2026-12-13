@@ -67,7 +67,6 @@ func TestNewPlatformEndpointTransportRejectsDuplicateAndInvalidBindings(t *testi
 		SourceID: "source-a", EndpointID: "rss", Enabled: true,
 		URL: "https://feeds.example.com/rss", AccessMethod: domain.AccessRSS,
 		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
-		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
 	}
 	if _, err := NewPlatformEndpointTransport(client, []app.SourceEndpointRegistration{duplicate, duplicate}); err == nil {
 		t.Fatal("duplicate endpoint binding must fail")
