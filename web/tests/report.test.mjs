@@ -122,6 +122,20 @@ test("creates safe, deterministic filenames from symbols and timestamps", () => 
   assert.equal(buildRunResultFilename({}, "???", new Date("2026-01-02T03:04:05Z")), "analysis-2026-01-02T03-04-05.txt");
 });
 
+
+test("exports Researchflow 2.2.0 reports with security and period metadata", () => {
+  const markdown = buildRunResultMarkdown({
+    schema_version: "2.2.0", run_ref: "run-2", system_as_of: "2026-12-13T00:00:00Z",
+    conclusion: { text: "研究标的：600519.SH。量化观察：趋势偏弱（20d）。", actionability: "research_only", data_status: "degraded" },
+    explanation_status: "failed", risk_decision: { status: "reject", reasons: [] },
+    news_items: [], news_claims: [],
+    quant_details: [{ result_id: "q1", result_type: "trend", security_id: "600519.SH", trade_date: "2026-12-12", period: "20d", payload: { direction: "bearish" } }],
+    sources: {}, limitations: []
+  });
+  assert.match(markdown, /600519\.SH/);
+  assert.match(markdown, /20d/);
+});
+
 test("exports Researchflow 2.1.0 full reports with conclusion, evidence, claims, Quant and Risk details", () => {
   const report = {
     schema_version: "2.1.0",

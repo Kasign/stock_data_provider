@@ -30,6 +30,7 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 
 	command := BuildNewsConclusionCommand{
 		RunRef: "run-1", EvidenceRef: "ev_news_1", SystemAsOf: now, CallerRef: "researchflow:worker",
+		ContentTitle: "经营情况公告", ContentExcerpt: "公司营业收入同比增长。", ContentLevel: "summary",
 		IdempotencyKey: "reportprojector:news-conclusion:run-1:ev_news_1",
 	}
 	got, err := service.BuildNewsConclusion(context.Background(), command)
@@ -58,7 +59,7 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 	if !slices.Contains(got.Claim.Limitations, newsConclusionDerivedFrom) {
 		t.Fatalf("Claim must record the derived limitation, got %+v", got.Claim.Limitations)
 	}
-	if !strings.Contains(got.Text, "data:ev_news_1") || !strings.HasPrefix(got.Text, "新闻结论：") {
+	if !strings.Contains(got.Text, "data:ev_news_1") || !strings.Contains(got.Text, "公司营业收入同比增长") || !strings.HasPrefix(got.Text, "来源公告《经营情况公告》") {
 		t.Fatalf("unexpected deterministic text: %q", got.Text)
 	}
 	if len(got.DegradeReasons) != 0 {
@@ -110,6 +111,7 @@ func TestBuildNewsConclusionDegradedRecordsUnverifiedAvailability(t *testing.T) 
 
 	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
 		RunRef: "run-1", EvidenceRef: "ev_news_3", SystemAsOf: now, CallerRef: "researchflow:worker",
+		ContentTitle: "经营情况公告", ContentExcerpt: "公司营业收入同比增长。", ContentLevel: "summary",
 		PITMode: ReportPITModeDegraded,
 	})
 	if err != nil {
@@ -124,7 +126,7 @@ func TestBuildNewsConclusionDegradedRecordsUnverifiedAvailability(t *testing.T) 
 	if !slices.Contains(got.DegradeReasons, availableAtUnverifiedCode) {
 		t.Fatalf("degradation must be reported, got %+v", got.DegradeReasons)
 	}
-	if !strings.Contains(got.Text, "公开可见时间未证实") {
+	if !strings.Contains(got.Text, "公开可见时间：公开可见时间未证实") || !strings.Contains(got.Text, "公司营业收入同比增长") {
 		t.Fatalf("text must state unverified availability, got %q", got.Text)
 	}
 }
@@ -151,6 +153,50 @@ func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.
 	}
 }
 
+
+func TestBuildNewsConclusionDoesNotCreateClaimWithoutAuthorizedExcerpt(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
+		"ev_news_no_body": evidenceFixtureWithStance(t, "ev_news_no_body", now, researchevidence.StanceNeutral),
+	}}
+	service, claimRepo, _ := newsConclusionService(t, now, evidence)
+	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
+		RunRef: "run-1", EvidenceRef: "ev_news_no_body", SystemAsOf: now, CallerRef: "researchflow:worker",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Claim.ClaimID != "" || claimRepo.appended {
+		t.Fatalf("metadata-only Evidence must not persist a Claim: %+v", got)
+	}
+	if !slices.Contains(got.DegradeReasons, "news_evidence_content_unavailable") {
+		t.Fatalf("missing source excerpt must be explicit: %+v", got.DegradeReasons)
+	}
+}
+
+func TestBuildReportConclusionIncludesSecurityQuantHighlightsAndRiskDetails(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"claim-1"},
+		QuantSteps: []QuantStepSummary{
+			{StageCode: "quant.trend", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03", Highlights: []string{"趋势偏弱（20d）", "20日动量 -15.11%"}},
+			{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
+		},
+		Risk: RiskSummary{Present: true, Status: "reject", Details: []string{"缺少可交易性事实"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"研究标的：600519.SH", "量化交易日：2026-12-03", "趋势偏弱（20d）", "20日动量 -15.11%", "缺少可交易性事实", "仅供研究参考"} {
+		if !strings.Contains(got.Text, want) {
+			t.Fatalf("report conclusion missing %q: %s", want, got.Text)
+		}
+	}
+	if got.Actionability != "research_only" {
+		t.Fatalf("Risk reject must remain non-actionable: %+v", got)
+	}
+}
 func TestBuildReportConclusionActionableOnlyWhenCompleteAndPass(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
@@ -159,10 +205,10 @@ func TestBuildReportConclusionActionableOnlyWhenCompleteAndPass(t *testing.T) {
 		RunRef: "run-1", SystemAsOf: now,
 		NewsConclusionRefs: []string{"clm-1", "clm-2"},
 		QuantSteps: []QuantStepSummary{
-			{StageCode: "quant.sma20", Status: "succeeded", Usable: true},
-			{StageCode: "quant.factor", Status: "succeeded", Usable: true},
-			{StageCode: "quant.trend", Status: "succeeded", Usable: true},
-			{StageCode: "quant.risk", Status: "succeeded", Usable: true},
+			{StageCode: "quant.sma20", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
+			{StageCode: "quant.factor", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
+			{StageCode: "quant.trend", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
+			{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
 		},
 		Risk: RiskSummary{Present: true, Status: "pass"},
 	})
@@ -189,7 +235,7 @@ func TestBuildReportConclusionDegradesForUnusableStep(t *testing.T) {
 		NewsConclusionRefs: []string{"clm-1"},
 		QuantSteps: []QuantStepSummary{
 			{StageCode: "quant.sma20", Status: "degraded", Usable: false, ReasonCodes: []string{"quant_sma20_insufficient_data"}},
-			{StageCode: "quant.risk", Status: "succeeded", Usable: true},
+			{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
 		},
 		Risk:           RiskSummary{Present: true, Status: "pass"},
 		DegradeReasons: []string{availableAtUnverifiedCode},
@@ -217,8 +263,8 @@ func TestBuildReportConclusionCountsUsableDegradedQuantStepInCoverage(t *testing
 	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
 		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
 		QuantSteps: []QuantStepSummary{
-			{StageCode: "quant.sma20", Status: "succeeded", Usable: true},
-			{StageCode: "quant.factor", Status: "degraded", Usable: true, ReasonCodes: []string{"source_quality_degraded"}},
+			{StageCode: "quant.sma20", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
+			{StageCode: "quant.factor", Status: "degraded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03", ReasonCodes: []string{"source_quality_degraded"}},
 			{StageCode: "quant.trend", Status: "failed", Usable: true, ReasonCodes: []string{"stage_output_unavailable"}},
 		},
 		Risk: RiskSummary{Present: true, Status: "pass"},
@@ -244,7 +290,7 @@ func TestBuildReportConclusionNormalizesNewsRefsAndRejectsInvalidQuantSteps(t *t
 	base := BuildReportConclusionCommand{
 		RunRef: "run-1", SystemAsOf: now,
 		NewsConclusionRefs: []string{"clm-1", "clm-1", " "},
-		QuantSteps:         []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		QuantSteps:         []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"}},
 		Risk:               RiskSummary{Present: true, Status: "pass"},
 	}
 	got, err := service.BuildReportConclusion(context.Background(), base)
@@ -286,7 +332,7 @@ func TestBuildReportConclusionRejectIsNotActionable(t *testing.T) {
 
 	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
 		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
-		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"}},
 		Risk:       RiskSummary{Present: true, Status: "reject"},
 	})
 	if err != nil {
@@ -306,7 +352,7 @@ func TestBuildReportConclusionFailsClosedWithoutRiskOrQuant(t *testing.T) {
 
 	base := BuildReportConclusionCommand{
 		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
-		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true}},
+		QuantSteps: []QuantStepSummary{{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"}},
 		Risk:       RiskSummary{Present: true, Status: "pass"},
 	}
 	missingRisk := base

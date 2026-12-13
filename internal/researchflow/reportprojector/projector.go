@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"sort"
 	"strings"
 	"time"
@@ -224,7 +225,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, err
 	}
-	claims, newsConclusionRefs, newsDegradeReasons, err := p.buildNewsConclusions(ctx, request, evidence)
+	claims, newsConclusionRefs, newsDegradeReasons, err := p.buildNewsConclusions(ctx, request, evidence, evidenceContents)
 	if err != nil {
 		return nil, err
 	}
@@ -481,14 +482,39 @@ func (p *Projector) buildNewsConclusions(
 	ctx context.Context,
 	request application.RunResultProjectionRequest,
 	evidence []researchapp.EvidenceRecord,
+	evidenceContents []EvidenceContent,
 ) ([]researchapp.Claim, []string, []string, error) {
+	contentByEvidence := make(map[string]EvidenceContent, len(evidenceContents))
+	for _, content := range evidenceContents {
+		if content.EvidenceID == "" {
+			return nil, nil, nil, fmt.Errorf("%w: report Evidence content identity is missing", ErrReportNotAvailable)
+		}
+		if _, exists := contentByEvidence[content.EvidenceID]; exists {
+			return nil, nil, nil, fmt.Errorf("%w: duplicate report Evidence content", ErrReportNotAvailable)
+		}
+		contentByEvidence[content.EvidenceID] = content
+	}
 	claims := make([]researchapp.Claim, 0, len(evidence))
 	refs := make([]string, 0, len(evidence))
 	reasons := make([]string, 0)
 	for _, record := range evidence {
+		content, ok := contentByEvidence[record.EvidenceID]
+		excerpt := strings.TrimSpace(content.ContentExcerpt)
+		if !ok || excerpt == "" {
+			reasons = append(reasons, "news_evidence_content_unavailable")
+			continue
+		}
+		if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
+			content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
+			content.SourceRef != record.SourceRef || content.ContentLevel != record.ContentLevel ||
+			!content.SystemAsOf.Equal(record.SystemAsOf) || !content.SystemObservedAt.Equal(record.SystemObservedAt) ||
+			!record.SystemAsOf.Equal(request.SystemAsOf) {
+			return nil, nil, nil, fmt.Errorf("%w: news Claim content is not bound to Evidence %q", ErrReportNotAvailable, record.EvidenceID)
+		}
 		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
+			ContentTitle: content.Title, ContentExcerpt: excerpt, ContentLevel: content.ContentLevel,
 			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
 				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano),
 				researchapp.NewsConclusionRuleSet, p.deps.PITMode),
@@ -496,7 +522,11 @@ func (p *Projector) buildNewsConclusions(
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("build news conclusion for %q: %w", record.EvidenceID, err)
 		}
-		if strings.TrimSpace(conclusion.Claim.ClaimID) == "" || !conclusion.Claim.SystemAsOf.Equal(request.SystemAsOf) {
+		if strings.TrimSpace(conclusion.Claim.ClaimID) == "" {
+			reasons = append(reasons, conclusion.DegradeReasons...)
+			continue
+		}
+		if !conclusion.Claim.SystemAsOf.Equal(request.SystemAsOf) {
 			return nil, nil, nil, fmt.Errorf("%w: news conclusion identity is not bound to the Run", ErrReportNotAvailable)
 		}
 		claims = append(claims, conclusion.Claim)
@@ -577,6 +607,8 @@ func (p *Projector) buildQuantSteps(
 		steps = append(steps, researchapp.QuantStepSummary{
 			StageCode: envelope.ResultType, Status: status,
 			Usable: usable, ReasonCodes: append([]string{}, validated.ReasonCodes...),
+			SecurityID: envelope.SecurityID, TradeDate: envelope.TradeDate,
+			Highlights: quantHighlights(envelope),
 		})
 		seenTypes[envelope.ResultType] = struct{}{}
 	}
@@ -610,6 +642,85 @@ func (p *Projector) buildQuantSteps(
 	return steps, nil
 }
 
+// quantHighlights converts validated Quant payload fields into concise factual observations.
+func quantHighlights(envelope resultvalidation.QuantResultEnvelope) []string {
+	type metricValue struct {
+		MetricCode   string          `json:"metric_code"`
+		Value        json.RawMessage `json:"value"`
+		Unit         string          `json:"unit"`
+		Period       string          `json:"period"`
+		MetricStatus string          `json:"metric_status"`
+	}
+	var payload struct {
+		Direction    string          `json:"direction"`
+		Period       string          `json:"period"`
+		MetricCode   string          `json:"metric_code"`
+		Value        json.RawMessage `json:"value"`
+		Unit         string          `json:"unit"`
+		MetricStatus string          `json:"metric_status"`
+		Metrics      []metricValue   `json:"metrics"`
+		Evidence     []metricValue   `json:"evidence_metrics"`
+	}
+	if json.Unmarshal(envelope.Payload, &payload) != nil {
+		return []string{}
+	}
+	out := make([]string, 0, 5)
+	if envelope.ResultType == "trend" && payload.Direction != "" {
+		direction := map[string]string{
+			"bullish": "偏强", "bearish": "偏弱", "sideways": "震荡", "unknown": "无法判断",
+		}[payload.Direction]
+		if direction == "" {
+			direction = payload.Direction
+		}
+		out = append(out, "趋势"+direction+"（"+payload.Period+"）")
+	}
+	values := payload.Metrics
+	if len(values) == 0 && len(payload.Evidence) > 0 {
+		values = payload.Evidence
+	}
+	if len(values) == 0 && payload.MetricCode != "" {
+		values = []metricValue{{
+			MetricCode: payload.MetricCode, Value: payload.Value, Unit: payload.Unit,
+			Period: payload.Period, MetricStatus: payload.MetricStatus,
+		}}
+	}
+	labels := map[string]string{
+		"ma20_distance": "20日均线偏离", "momentum_5d": "5日动量", "momentum_20d": "20日动量",
+		"momentum_60d": "60日动量", "sma": "简单移动均线", "rsi": "RSI", "ema": "指数移动均线",
+		"return": "收益率", "volatility": "波动率", "atr": "ATR", "macd_dif": "MACD DIF",
+		"macd_dea": "MACD DEA", "macd_histogram": "MACD 柱", "bollinger_middle": "布林中轨",
+		"bollinger_upper": "布林上轨", "bollinger_lower": "布林下轨",
+	}
+	for _, value := range values {
+		if value.MetricStatus != "" && value.MetricStatus != "available" {
+			continue
+		}
+		if len(value.Value) == 0 || string(value.Value) == "null" {
+			continue
+		}
+		label := labels[value.MetricCode]
+		if label == "" {
+			label = value.MetricCode
+		}
+		display := strings.TrimSpace(string(value.Value))
+		var stringValue string
+		if json.Unmarshal(value.Value, &stringValue) == nil {
+			display = stringValue
+		}
+		if value.Unit == "ratio" {
+			if ratio, ok := new(big.Rat).SetString(display); ok {
+				ratio.Mul(ratio, big.NewRat(100, 1))
+				display = strings.TrimRight(strings.TrimRight(ratio.FloatString(2), "0"), ".") + "%"
+			}
+		}
+		if value.Period != "" {
+			label += "（" + value.Period + "）"
+		}
+		out = append(out, label+" "+display)
+	}
+	return uniqueSorted(out)
+}
+
 // buildRiskSummary projects the single authoritative risk Envelope.
 func buildRiskSummary(results []resultvalidation.QuantResultEnvelope) (researchapp.RiskSummary, error) {
 	var source *resultvalidation.QuantResultEnvelope
@@ -636,7 +747,16 @@ func buildRiskSummary(results []resultvalidation.QuantResultEnvelope) (researcha
 		}
 		reasons = append(reasons, reason.Code)
 	}
-	return researchapp.RiskSummary{Present: true, Status: decision.Status, ReasonCodes: uniqueSorted(reasons)}, nil
+	details := make([]string, 0, len(decision.Reasons))
+	for _, reason := range decision.Reasons {
+		if reason.Status != "not_triggered" && strings.TrimSpace(reason.SafeMessage) != "" {
+			details = append(details, reason.SafeMessage)
+		}
+	}
+	return researchapp.RiskSummary{
+		Present: true, Status: decision.Status, ReasonCodes: uniqueSorted(reasons),
+		Details: uniqueSorted(details),
+	}, nil
 }
 
 // generateExplanation calls the model at most once. An unconfigured or failed
@@ -923,7 +1043,8 @@ func projectQuantDetails(results []resultvalidation.QuantResultEnvelope) []resul
 	items := make([]resultvalidation.PersistedQuantDetail, 0, len(results))
 	for _, result := range results {
 		items = append(items, resultvalidation.PersistedQuantDetail{
-			ResultID: result.ResultID, ResultType: result.ResultType, TradeDate: result.TradeDate,
+			ResultID: result.ResultID, ResultType: result.ResultType, SecurityID: result.SecurityID,
+			TradeDate: result.TradeDate, Period: result.Period,
 			QualityStatus: result.QualityStatus, ResultStatus: result.ResultStatus,
 			Payload:           append(json.RawMessage(nil), result.Payload...),
 			InputSnapshotRefs: append([]string{}, result.InputSnapshotRefs...),

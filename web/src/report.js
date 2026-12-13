@@ -172,7 +172,7 @@ function buildResearchflowResultsMarkdown(view) {
 }
 
 export function buildRunResultMarkdown(result = {}) {
-  if (result && result.schema_version === "2.1.0" && result.run_ref) {
+  if (result && (result.schema_version === "2.1.0" || result.schema_version === "2.2.0") && result.run_ref) {
     return buildResearchflowReportMarkdown(result);
   }
   if (result && result.isFullReport === false && Array.isArray(result.items)) {

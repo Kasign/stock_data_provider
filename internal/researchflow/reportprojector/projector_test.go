@@ -361,11 +361,18 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 		DegradeReasons: []string{"available_at_unverified"},
 	}
 	projector, _ := NewProjector(deps)
+	version1, locator1 := "version-1", "news-1"
+	version2, locator2 := "version-2", "news-2"
+	asOf := projectionRequest().SystemAsOf
 	evidence := []researchapp.EvidenceRecord{
-		{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:1"}},
-		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:2"}},
+		{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:1", SourceVersion: &version1, SourceLocator: &locator1, ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}},
+		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:2", SourceVersion: &version2, SourceLocator: &locator2, ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}},
 	}
-	claims, refs, reasons, err := projector.buildNewsConclusions(context.Background(), projectionRequest(), evidence)
+	contents := []EvidenceContent{
+		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", Title: "公告一", ContentLevel: "summary", ContentExcerpt: "营业收入同比增长。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "version-2", SourceRef: "news:2", Title: "公告二", ContentLevel: "summary", ContentExcerpt: "净利润同比下降。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+	}
+	claims, refs, reasons, err := projector.buildNewsConclusions(context.Background(), projectionRequest(), evidence, contents)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,10 +380,11 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 		t.Fatalf("expected one conclusion per evidence, got calls=%d claims=%d refs=%d", news.calls, len(claims), len(refs))
 	}
 	if news.lastCmd.RunRef != "run-1" || news.lastCmd.CallerRef != "service:researchflow" ||
-		!news.lastCmd.SystemAsOf.Equal(projectionRequest().SystemAsOf) {
+		!news.lastCmd.SystemAsOf.Equal(projectionRequest().SystemAsOf) ||
+		news.lastCmd.ContentExcerpt != "净利润同比下降。" || news.lastCmd.ContentTitle != "公告二" {
 		t.Fatalf("conclusion command is not bound to the Run: %+v", news.lastCmd)
 	}
-	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.0.0:strict" {
+	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.1.0:strict" {
 		t.Fatalf("news Claim idempotency identity is not stable and Run-scoped: %q", news.lastCmd.IdempotencyKey)
 	}
 	if len(reasons) != 1 || reasons[0] != "available_at_unverified" {
@@ -389,8 +397,11 @@ func TestBuildNewsConclusionsPropagatesFailure(t *testing.T) {
 	news := deps.NewsConclusions.(*newsConclusionStub)
 	news.err = errors.New("strict PIT rejected")
 	projector, _ := NewProjector(deps)
+	version, locator := "version-1", "news-1"
+	asOf := projectionRequest().SystemAsOf
 	_, _, _, err := projector.buildNewsConclusions(context.Background(), projectionRequest(),
-		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:1"}}})
+		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:1", SourceVersion: &version, SourceLocator: &locator, ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}}},
+		[]EvidenceContent{{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", ContentLevel: "summary", ContentExcerpt: "有效摘要", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}})
 	if err == nil || errors.Is(err, ErrReportNotAvailable) || !strings.Contains(err.Error(), "build news conclusion") {
 		t.Fatalf("news conclusion service failure must remain retryable, got %v", err)
 	}
@@ -585,6 +596,48 @@ func TestGenerateExplanationIsBoundedByRemainingRunDeadline(t *testing.T) {
 	remaining := model.lastReq.DeadlineAt.Sub(started)
 	if remaining > 10*time.Minute+time.Second || remaining < 9*time.Minute {
 		t.Fatalf("model deadline remaining = %s, want approximately 10m from remaining Run budget", remaining)
+	}
+}
+
+
+func TestBuildNewsConclusionsSkipsEvidenceWithoutSourceContent(t *testing.T) {
+	deps := validDeps()
+	projector, _ := NewProjector(deps)
+	claims, refs, reasons, err := projector.buildNewsConclusions(context.Background(), projectionRequest(),
+		[]researchapp.EvidenceRecord{{EvidenceID: "ev-meta", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:meta"}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claims) != 0 || len(refs) != 0 || deps.NewsConclusions.(*newsConclusionStub).calls != 0 {
+		t.Fatalf("metadata-only Evidence must not become a Claim: claims=%v refs=%v", claims, refs)
+	}
+	if !slices.Contains(reasons, "news_evidence_content_unavailable") {
+		t.Fatalf("missing content must be visible: %v", reasons)
+	}
+}
+
+func TestQuantHighlightsExplainsTrendMetrics(t *testing.T) {
+	payload := json.RawMessage(`{"direction":"bearish","period":"20d","evidence_metrics":[
+		{"metric_code":"ma20_distance","value":"-0.1511","unit":"ratio","period":"20d","metric_status":"available"},
+		{"metric_code":"momentum_5d","value":"-0.0499","unit":"ratio","period":"5d","metric_status":"available"},
+		{"metric_code":"momentum_20d","value":"-0.1511","unit":"ratio","period":"20d","metric_status":"available"},
+		{"metric_code":"momentum_60d","value":"-0.4325","unit":"ratio","period":"60d","metric_status":"available"}
+	]}`)
+	got := strings.Join(quantHighlights(resultvalidation.QuantResultEnvelope{ResultType: "trend", Payload: payload}), "；")
+	for _, want := range []string{"趋势偏弱（20d）", "20日均线偏离（20d） -15.11%", "5日动量（5d） -4.99%", "60日动量（60d） -43.25%"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %s", want, got)
+		}
+	}
+}
+
+func TestProjectQuantDetailsKeepsSecurityAndPeriod(t *testing.T) {
+	items := projectQuantDetails([]resultvalidation.QuantResultEnvelope{{
+		ResultID: "quant-1", ResultType: "trend", SecurityID: "600519.SH",
+		TradeDate: "2026-12-03", Period: "20d", Payload: json.RawMessage(`{}`),
+	}})
+	if len(items) != 1 || items[0].SecurityID != "600519.SH" || items[0].Period != "20d" {
+		t.Fatalf("quant identity and period were lost: %+v", items)
 	}
 }
 

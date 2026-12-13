@@ -16,8 +16,8 @@ import (
 const (
 	ReportPITModeStrict        = "strict"
 	ReportPITModeDegraded      = "degraded"
-	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.0.0"
-	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.0.0"
+	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.1.0"
+	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.1.0"
 	newsConclusionDerivedFrom  = "derived_from_news_evidence"
 	availableAtUnverifiedCode  = "available_at_unverified"
 	newsConclusionsMissingCode = "news_conclusions_missing"
@@ -27,11 +27,14 @@ const (
 // BuildNewsConclusionCommand derives one news conclusion from exactly one
 // authorized Evidence record. It never accepts a caller-supplied statement.
 type BuildNewsConclusionCommand struct {
-	RunRef      string
-	EvidenceRef string
-	SystemAsOf  time.Time
-	CallerRef   string
-	PurposeCode string
+	RunRef         string
+	EvidenceRef    string
+	SystemAsOf     time.Time
+	CallerRef      string
+	PurposeCode    string
+	ContentTitle   string
+	ContentExcerpt string
+	ContentLevel   string
 	// PITMode is strict (default) or degraded. Degraded allows an unknown
 	// available_at and records the limitation on the Claim.
 	PITMode string
@@ -55,6 +58,9 @@ type QuantStepSummary struct {
 	Status      string
 	Usable      bool
 	ReasonCodes []string
+	SecurityID  string
+	TradeDate   string
+	Highlights  []string
 }
 
 // RiskSummary is a neutral view of the authoritative risk conclusion.
@@ -62,6 +68,7 @@ type RiskSummary struct {
 	Present     bool
 	Status      string
 	ReasonCodes []string
+	Details     []string
 }
 
 // BuildReportConclusionCommand aggregates all Run-level inputs into one
@@ -117,10 +124,21 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if mode == ReportPITModeStrict && record.AvailableAt == nil {
 		return NewsConclusion{}, validationFault("news_conclusion_strict_pit_required", "strict news conclusion requires a source-proven available_at", nil)
 	}
-
-	text := newsConclusionText(record)
+	// Evidence metadata is not a news conclusion. Without an authorized source
+	// excerpt, keep the Evidence but do not persist a metadata-only reported_fact Claim.
+	excerpt := strings.TrimSpace(command.ContentExcerpt)
+	if excerpt == "" {
+		return NewsConclusion{DegradeReasons: []string{"news_evidence_content_unavailable"}}, nil
+	}
+	if len(excerpt) > 4000 {
+		return NewsConclusion{}, validationFault("news_conclusion_content_too_large", "news conclusion excerpt exceeds 4000 bytes", nil)
+	}
+	text := newsConclusionText(record, command.ContentTitle, excerpt)
 	limitations := append([]string{}, record.Limitations...)
 	limitations = append(limitations, newsConclusionDerivedFrom)
+	if command.ContentLevel == "summary" {
+		limitations = append(limitations, "news_source_summary_only")
+	}
 	degradeReasons := []string{}
 	if record.AvailableAt == nil {
 		limitations = append(limitations, availableAtUnverifiedCode)
@@ -205,6 +223,22 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	}
 	reasons = uniqueNonBlankSorted(reasons)
 
+	securityIDs, tradeDates, highlights := make([]string, 0), make([]string, 0), make([]string, 0)
+	for _, step := range command.QuantSteps {
+		if !step.Usable || (step.Status != "succeeded" && step.Status != "degraded") {
+			continue
+		}
+		securityIDs = append(securityIDs, step.SecurityID)
+		tradeDates = append(tradeDates, step.TradeDate)
+		highlights = append(highlights, step.Highlights...)
+	}
+	securityIDs = uniqueNonBlankSorted(securityIDs)
+	tradeDates = uniqueNonBlankSorted(tradeDates)
+	highlights = uniqueNonBlankSorted(highlights)
+	if len(securityIDs) == 0 {
+		reasons = append(reasons, "quant_security_identity_missing")
+	}
+	reasons = uniqueNonBlankSorted(reasons)
 	dataStatus := "complete"
 	if len(reasons) > 0 {
 		dataStatus = "degraded"
@@ -213,11 +247,27 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	if dataStatus == "complete" && command.Risk.Status == "pass" {
 		actionability = "actionable"
 	}
-
 	text := fmt.Sprintf(
-		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条新闻结论；风险结论为 %s；数据状态为 %s。",
+		"本次任务覆盖 %d 个量化步骤，其中 %d 个可用；生成 %d 条有正文依据的新闻结论；风险门禁为 %s；数据状态为 %s。",
 		len(command.QuantSteps), usableCount, len(newsConclusionRefs), command.Risk.Status, dataStatus,
 	)
+	if len(securityIDs) == 1 {
+		text += "研究标的：" + securityIDs[0] + "。"
+	} else if len(securityIDs) > 1 {
+		text += "本次量化结果涉及多个标的：" + strings.Join(securityIDs, "、") + "。"
+	} else {
+		text += "量化结果未提供证券代码，标的身份无法确认。"
+	}
+	if len(tradeDates) == 1 {
+		text += "量化交易日：" + tradeDates[0] + "。"
+	}
+	if len(highlights) > 0 {
+		text += "量化观察：" + strings.Join(highlights, "；") + "。"
+	}
+	riskDetails := uniqueNonBlankSorted(command.Risk.Details)
+	if len(riskDetails) > 0 {
+		text += "风险门禁说明：" + strings.Join(riskDetails, "；") + "。"
+	}
 	if dataStatus == "degraded" {
 		text += "降级原因：" + strings.Join(reasons, "、") + "。"
 	}
@@ -246,7 +296,7 @@ func reportPITMode(value string) (string, bool) {
 
 // newsConclusionText is the fixed rule-generated statement. It contains only
 // fields of the Evidence record and never predicts price direction.
-func newsConclusionText(record EvidenceRecord) string {
+func newsConclusionText(record EvidenceRecord, title, excerpt string) string {
 	published := "发布时间未提供"
 	if record.PublishedAt != nil {
 		published = record.PublishedAt.UTC().Format(time.RFC3339)
@@ -259,9 +309,13 @@ func newsConclusionText(record EvidenceRecord) string {
 	if len(record.SubjectRefs) > 0 {
 		subjects = strings.Join(uniqueNonBlankSorted(record.SubjectRefs), ",")
 	}
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = "未提供标题"
+	}
 	return fmt.Sprintf(
-		"新闻结论：%s 来源的 %s 类证据（%s）于 %s 发布，%s；涉及 %s；质量状态 %s，内容层级 %s。",
-		record.SourceOwner, record.EvidenceType, record.SourceRef, published, available,
+		"来源公告《%s》的授权内容摘录记载：%s。来源：%s（%s）；发布时间：%s；公开可见时间：%s；涉及标的：%s；证据质量：%s，内容级别：%s。",
+		title, excerpt, record.SourceRef, record.SourceOwner, published, available,
 		subjects, record.QualityStatus, record.ContentLevel,
 	)
 }
