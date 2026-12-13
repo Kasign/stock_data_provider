@@ -42,8 +42,9 @@ await new Promise((ok, fail) => { server.once("error", fail); server.listen(0, "
 const addr = server.address();
 assert.ok(addr && typeof addr === "object");
 
-let browser, releaseA, startA;
+let browser, releaseA, startA, releasePartialAttempts, startPartialAttempts;
 const startedA = new Promise(resolve => startA = resolve);
+const partialAttemptsStarted = new Promise(resolve => startPartialAttempts = resolve);
 let aggregateAttempts = 0;
 const resultReads = [];
 try {
@@ -58,6 +59,15 @@ try {
   await page.route("**/*", async route => {
     const p = new URL(route.request().url()).pathname;
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const attemptsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
+    if (attemptsMatch) {
+      const runRef = attemptsMatch[1];
+      if (runRef === "run-partial") {
+        startPartialAttempts();
+        await new Promise(resolve => releasePartialAttempts = resolve);
+      }
+      return json(200, { schema_version: "1.1.0", run_ref: runRef, attempts: [] });
+    }
     const aggregateMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)$/);
     if (aggregateMatch) {
       const runRef = aggregateMatch[1];
@@ -105,6 +115,12 @@ try {
   await page.locator('[data-open-task-id="run-partial"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await page.waitForFunction(() => document.querySelector("#task-run-status-pill")?.dataset.runStatus === "partial");
+  const attemptsStartedBeforeAggregateWait = await Promise.race([
+    partialAttemptsStarted.then(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 3000))
+  ]);
+  assert.equal(attemptsStartedBeforeAggregateWait, true, "Attempt history request must start without waiting for the Run aggregate");
+  assert.equal(await page.locator("#task-events .run-flow-node").count(), 4, "Run/Stage flow must render while Attempt history is still pending");
   assert.match(await page.locator("#task-status-pill").textContent(), /部分完成/);
   assert.match(await page.locator("#task-run-status-pill").textContent(), /部分结果/);
   assert.equal(await page.locator("#task-events .run-flow-node").count(), 4);
@@ -114,6 +130,7 @@ try {
   assert.match(await page.locator("#task-event-json").textContent(), /factor_quality_degraded/);
   assert.match(await page.locator("#task-result-note").textContent(), /非完整研究报告/);
   assert.ok(resultReads.includes("run-partial"));
+  releasePartialAttempts?.();
   await page.locator("#close-run-flow-dialog").click();
   await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
   // 2. failed：失败状态由 Stage reason_codes 驱动，不伪造事件详情。
