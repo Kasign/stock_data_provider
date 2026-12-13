@@ -132,6 +132,10 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	if got.Candidate.CanonicalURL != "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF" {
 		t.Fatalf("relative CNINFO attachment URL was not resolved for persistence: %+v", got.Candidate)
 	}
+	if len(repository.newsItems) != 1 ||
+		repository.newsItems[0].CanonicalURL != "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF" {
+		t.Fatalf("canonical CNINFO attachment URL was not used as News identity: %+v", repository.newsItems)
+	}
 }
 
 func TestIngestCollectedSourceRejectsProviderBindingMismatch(t *testing.T) {

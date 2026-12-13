@@ -27,7 +27,7 @@ var (
 	ErrSourcePersistencePolicyDenied      = errors.New("news: source persistence policy denied")
 )
 
-// IngestCollectedSourceRequest 将一次已完成的 Feed 采集结果转为 Observation 元数据。
+// IngestCollectedSourceRequest 将一次已完成的 Feed 采集结果转为 Observation 与 NewsItemVersion。
 // Observation 仅保存候选元数据；Feed 正文/摘要不在本用例中持久化。
 type IngestCollectedSourceRequest struct {
 	Collection        CollectSourceResult
