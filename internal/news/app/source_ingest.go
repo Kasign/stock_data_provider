@@ -221,8 +221,10 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 		contentFingerprint := domain.BuildVersionFingerprint(candidate, content)
 		canonicalURL := ""
 		if candidate.RawURL != "" {
-			if decision := domain.EvaluateSourceURL(candidate.RawURL, registration.URLPolicy); decision.Allowed {
-				canonicalURL = decision.CanonicalURL
+			if resolvedURL, allowed := resolveRegisteredSourceURL(
+				candidate.RawURL, sourceItemBaseURL(registration), registration.URLPolicy,
+			); allowed {
+				canonicalURL = resolvedURL
 			}
 		}
 		identityDigest := sha256.Sum256([]byte(

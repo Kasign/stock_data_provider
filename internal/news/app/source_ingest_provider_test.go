@@ -77,6 +77,12 @@ func sourceIngestProviderBinding() ProviderOutputPolicyBinding {
 
 func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	registration := sourceIngestProviderRegistration()
+	registration.URL = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+	registration.PublisherDomain = "cninfo.com.cn"
+	registration.URLPolicy = domain.SourceURLPolicy{
+		AllowedSchemes: []string{"https"},
+		AllowedHosts:   []string{"www.cninfo.com.cn", "static.cninfo.com.cn"},
+	}
 	repository := newSourcePersistenceMemoryRepository(registration)
 	repository.providerOutputPolicy = sourceIngestProviderPolicy()
 	repository.providerOutputPolicyRef = registration.ProviderOutputPolicyRef
@@ -96,7 +102,11 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	result.EndpointID = registration.EndpointID
 	result.EndpointPolicyVersionID = registration.EndpointPolicyVersionID
 	result.Entries = []CollectedSourceEntry{{
-		Candidate: domain.Candidate{SourceItemID: "announcement-1", Title: "授权摘要"},
+		Candidate: domain.Candidate{
+			SourceItemID: "announcement-1", Title: "授权摘要",
+			RawURL: "finalpage/2026-11-27/announcement-1.PDF",
+			CanonicalURL: "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF",
+		},
 	}}
 	if err := sealCollectSourceResult(&result); err != nil {
 		t.Fatal(err)
@@ -118,6 +128,9 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	}
 	if got.EndpointPolicyVersionID != registration.EndpointPolicyVersionID {
 		t.Fatalf("endpoint binding not persisted: %+v", got)
+	}
+	if got.Candidate.CanonicalURL != "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF" {
+		t.Fatalf("relative CNINFO attachment URL was not resolved for persistence: %+v", got.Candidate)
 	}
 }
 
