@@ -297,3 +297,37 @@ func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
 	composed.QuantResults = composed.QuantResults[:1]
 	assertRunResultRejected(t, composed, "run-1")
 }
+
+
+func TestRunResultProjectionPersistsLLMFailureDiagnostics(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	composed.Explanation = nil
+	composed.ExplanationStatus = "failed"
+	httpStatus := 504
+	retryable := true
+	retryAfter := int64(5)
+	composed.ExplanationFailure = &PersistedLLMFailure{
+		ReasonCode: "model_request_timeout", SafeMessage: "模型请求超过本次允许的等待时间",
+		ProviderID: "provider-a", ModelID: "model-a", RequestID: "request-1",
+		ResponseStatus: "failed", ErrorKind: "timeout", ErrorCode: "upstream_timeout",
+		HTTPStatus: &httpStatus, Retryable: &retryable, RetryAfterSeconds: &retryAfter,
+		ContextStatus: "deadline_exceeded", DurationMS: 60001, TimeoutBudgetMS: 60000,
+	}
+	payload, err := RunResultFromComposed(composed, "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload.ExplanationFailure == nil || payload.ExplanationFailure.ReasonCode != "model_request_timeout" ||
+		payload.ExplanationFailure.HTTPStatus == nil || *payload.ExplanationFailure.HTTPStatus != 504 ||
+		payload.ExplanationFailure.TimeoutBudgetMS != 60000 {
+		t.Fatalf("LLM failure diagnostics were not persisted: %+v", payload.ExplanationFailure)
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
+		t.Fatalf("RunResult with LLM failure diagnostics violates published schema: %v; json=%s", err, encoded)
+	}
+}
+
