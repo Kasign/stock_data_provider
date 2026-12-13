@@ -1,7 +1,7 @@
 import { taskEventDurationLabel, taskEventDiagnosticLines, taskEventStageLabel } from "./task-event-format.js";
 
 function attemptDiagnosticLines(attempt) {
-  const details = [];
+  const lines = [];
   const rawRefs = [];
   for (const ref of Array.isArray(attempt?.diagnostic_refs) ? attempt.diagnostic_refs : []) {
     if (typeof ref !== "string" || !ref.trim()) continue;
@@ -10,17 +10,15 @@ function attemptDiagnosticLines(attempt) {
       if (value && typeof value === "object" && !Array.isArray(value)) {
         const copy = { ...value };
         if (attempt.reason_codes?.includes(copy.reason_code)) delete copy.reason_code;
-        details.push(copy);
+        const detailLines = taskEventDiagnosticLines({ diagnostic_details: [copy] });
+        if (detailLines.length) lines.push(...detailLines);
+        else rawRefs.push(ref);
         continue;
       }
     } catch {
       // 非 JSON 诊断引用保留原值，供日志或资源定位。
     }
     rawRefs.push(ref);
-  }
-  const lines = taskEventDiagnosticLines({ diagnostic_details: details });
-  for (const detail of details) {
-    if (lines.length === 0) rawRefs.push(JSON.stringify(detail));
   }
   return [...lines, ...rawRefs.map((ref) => "诊断引用 " + ref)];
 }
