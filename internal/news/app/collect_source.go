@@ -26,6 +26,8 @@ import (
 const (
 	defaultSourceResponseLimit int64 = 2 << 20
 	maximumSourceResponseLimit int64 = 16 << 20
+	defaultSourceAttachmentLimit int64 = 8 << 20
+	pdfAttachmentDownloadTimeout = 30 * time.Second
 	defaultSourceEntryLimit          = 200
 	maximumSourceEntryLimit          = 1000
 )
@@ -72,6 +74,22 @@ type SourceCatalog interface {
 // 生产实现应为每个 endpoint 注入独立 DestinationPolicy 适配器；不得回退到裸 http.Client。
 type SourceTransport interface {
 	Do(context.Context, string, string, *http.Request) (*http.Response, error)
+}
+
+// SourceStreamResponse is the bounded Platform streaming response used for larger attachments.
+type SourceStreamResponse struct {
+	StatusCode    int
+	Header        http.Header
+	ContentLength int64
+	Body          io.ReadCloser
+}
+
+type SourceStreamingTransport interface {
+	OpenStream(context.Context, string, string, *http.Request) (*SourceStreamResponse, error)
+}
+
+type SourceStreamingHTTPDoer interface {
+	OpenStream(context.Context, *http.Request) (*SourceStreamResponse, error)
 }
 
 // CollectSourceRequest 描述一次受控 Feed 采集。URL 和授权策略均从 SourceCatalog 解析。
@@ -374,7 +392,7 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 		}
 		content := entry.ContentLayers("")
 		if officialAPI && request.ContentKind == domain.ContentAbstract && isPDFSourceURL(candidate.RawURL) {
-			excerpt, issueCode := u.extractPDFExcerpt(ctx, registration, candidate.RawURL, limit)
+			excerpt, issueCode := u.extractPDFExcerpt(ctx, registration, candidate.RawURL)
 			if issueCode != "" {
 				candidate.MissingFields = appendMissingCandidateField(candidate.MissingFields, issueCode)
 			} else {
@@ -417,23 +435,30 @@ func (u *CollectSource) extractPDFExcerpt(
 	ctx context.Context,
 	registration SourceEndpointRegistration,
 	rawURL string,
-	limit int64,
 ) (string, string) {
 	resolvedURL, allowed := resolveRegisteredSourceURL(rawURL, sourceItemBaseURL(registration), registration.URLPolicy)
 	if !allowed {
 		return "", "pdf_attachment_url_not_allowed"
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolvedURL, nil)
+	downloadCtx, cancel := context.WithTimeout(ctx, pdfAttachmentDownloadTimeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(downloadCtx, http.MethodGet, resolvedURL, nil)
 	if err != nil {
 		return "", "pdf_attachment_url_invalid"
 	}
 	request.Header.Set("Accept", "application/pdf")
-	response, err := u.transport.Do(ctx, registration.SourceID, registration.EndpointID, request)
+	response, err := u.openSourceStream(downloadCtx, registration.SourceID, registration.EndpointID, request)
 	if ctx.Err() != nil {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
 		}
 		return "", "pdf_attachment_fetch_cancelled"
+	}
+	if errors.Is(downloadCtx.Err(), context.DeadlineExceeded) {
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
+		return "", "pdf_attachment_timeout"
 	}
 	if err != nil {
 		return "", "pdf_attachment_fetch_failed"
@@ -445,17 +470,20 @@ func (u *CollectSource) extractPDFExcerpt(
 	if response.StatusCode != http.StatusOK {
 		return "", "pdf_attachment_http_status"
 	}
-	if response.ContentLength > limit {
+	if response.ContentLength > defaultSourceAttachmentLimit {
 		return "", "pdf_attachment_too_large"
 	}
-	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	payload, err := io.ReadAll(io.LimitReader(response.Body, defaultSourceAttachmentLimit+1))
 	if ctx.Err() != nil {
 		return "", "pdf_attachment_fetch_cancelled"
+	}
+	if errors.Is(downloadCtx.Err(), context.DeadlineExceeded) {
+		return "", "pdf_attachment_timeout"
 	}
 	if err != nil {
 		return "", "pdf_attachment_read_failed"
 	}
-	if int64(len(payload)) > limit {
+	if int64(len(payload)) > defaultSourceAttachmentLimit {
 		return "", "pdf_attachment_too_large"
 	}
 	mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
@@ -478,6 +506,8 @@ func (u *CollectSource) extractPDFExcerpt(
 			return "", "pdf_text_extractor_unavailable"
 		case errors.Is(err, parser.ErrPDFTextExtractionEmpty):
 			return "", "pdf_text_empty"
+		case errors.Is(err, context.DeadlineExceeded):
+			return "", "pdf_text_extraction_timeout"
 		default:
 			return "", "pdf_text_extraction_failed"
 		}
@@ -489,47 +519,25 @@ func (u *CollectSource) extractPDFExcerpt(
 	return excerpt, ""
 }
 
-func resolveRegisteredSourceURL(rawURL, baseURL string, policy domain.SourceURLPolicy) (string, bool) {
-	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+func (u *CollectSource) openSourceStream(
+	ctx context.Context,
+	sourceID, endpointID string,
+	request *http.Request,
+) (*SourceStreamResponse, error) {
+	if streaming, ok := u.transport.(SourceStreamingTransport); ok {
+		return streaming.OpenStream(ctx, sourceID, endpointID, request)
+	}
+	response, err := u.transport.Do(ctx, sourceID, endpointID, request)
 	if err != nil {
-		return "", false
+		return nil, err
 	}
-	base, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil {
-		return "", false
+	if response == nil {
+		return nil, nil
 	}
-	resolved := base.ResolveReference(parsed)
-	decision := domain.EvaluateSourceURL(resolved.String(), policy)
-	if !decision.Allowed {
-		return "", false
-	}
-	return decision.CanonicalURL, true
-}
-
-func isPDFSourceURL(rawURL string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(rawURL))
-	return err == nil && strings.EqualFold(path.Ext(parsed.Path), ".pdf")
-}
-
-func appendMissingCandidateField(fields []string, value string) []string {
-	for _, field := range fields {
-		if field == value {
-			return fields
-		}
-	}
-	return append(fields, value)
-}
-
-func truncatePDFExcerpt(value string, maxBytes int) string {
-	value = strings.TrimSpace(value)
-	if len(value) <= maxBytes {
-		return value
-	}
-	value = value[:maxBytes]
-	for len(value) > 0 && !utf8.ValidString(value) {
-		value = value[:len(value)-1]
-	}
-	return strings.TrimSpace(value)
+	return &SourceStreamResponse{
+		StatusCode: response.StatusCode, Header: response.Header,
+		ContentLength: response.ContentLength, Body: response.Body,
+	}, nil
 }
 
 func sourceItemBaseURL(registration SourceEndpointRegistration) string {

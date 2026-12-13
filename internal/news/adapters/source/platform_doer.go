@@ -1,6 +1,7 @@
 package source
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -121,6 +122,25 @@ func validSourceDependency(value string) bool {
 		return false
 	}
 	return true
+}
+
+
+func (d *platformHTTPDoer) OpenStream(ctx context.Context, request *http.Request) (*app.SourceStreamResponse, error) {
+	if d == nil || d.bound == nil || ctx == nil || request == nil || request.URL == nil {
+		return nil, app.ErrProviderConfig
+	}
+	response, err := d.bound.OpenStream(ctx, request)
+	if err != nil {
+		return nil, sourceTransportErrorFromPlatform(err)
+	}
+	if response == nil {
+		return nil, app.ErrProviderConfig
+	}
+	return &app.SourceStreamResponse{
+		StatusCode: response.StatusCode,
+		Header: response.Header,
+		Body: response.Body,
+	}, nil
 }
 
 func (d *platformHTTPDoer) Do(request *http.Request) (*http.Response, error) {

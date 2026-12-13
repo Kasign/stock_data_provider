@@ -12,6 +12,7 @@ import (
 var (
 	ErrInvalidEndpointBinding    = errors.New("news: invalid source endpoint transport binding")
 	ErrEndpointTransportNotBound = errors.New("news: source endpoint transport not bound")
+	ErrEndpointTransportStreamUnsupported = errors.New("news: source endpoint streaming transport unsupported")
 )
 
 // EndpointKey 是 Source/Endpoint 传输策略的唯一选择键。
@@ -44,6 +45,23 @@ func NewEndpointTransport(bindings map[EndpointKey]app.HTTPDoer) (*EndpointTrans
 }
 
 // Do 只调用精确匹配的 endpoint 绑定；缺失时失败关闭，不回退到默认 Client。
+func (t *EndpointTransport) OpenStream(ctx context.Context, sourceID, endpointID string, request *http.Request) (*app.SourceStreamResponse, error) {
+	if t == nil || ctx == nil || request == nil || request.URL == nil ||
+		strings.TrimSpace(sourceID) == "" || strings.TrimSpace(endpointID) == "" {
+		return nil, ErrInvalidEndpointBinding
+	}
+	key := EndpointKey{SourceID: sourceID, EndpointID: endpointID}
+	doer, exists := t.doers[key]
+	if !exists || doer == nil {
+		return nil, ErrEndpointTransportNotBound
+	}
+	streamer, ok := doer.(app.SourceStreamingHTTPDoer)
+	if !ok {
+		return nil, ErrEndpointTransportStreamUnsupported
+	}
+	return streamer.OpenStream(ctx, request.Clone(ctx))
+}
+
 func (t *EndpointTransport) Do(ctx context.Context, sourceID, endpointID string, request *http.Request) (*http.Response, error) {
 	if t == nil || ctx == nil || request == nil || request.URL == nil ||
 		strings.TrimSpace(sourceID) == "" || strings.TrimSpace(endpointID) == "" {
