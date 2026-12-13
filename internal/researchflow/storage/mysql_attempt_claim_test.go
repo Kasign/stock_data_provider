@@ -446,8 +446,8 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO researchflow_attempts (
 		attempt_ref, run_ref, stage_ref, attempt_no, status, lease_owner,
-		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref
-	) VALUES (?, ?, ?, 1, ?, ?, ?, 1, ?, NULL, NULL, NULL)`,
+		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref, reason_codes, diagnostic_refs
+	) VALUES (?, ?, ?, 1, ?, ?, ?, 1, ?, NULL, NULL, NULL, '[]', '[]')`,
 		expiredOtherAttemptRef, runRef, secondStageRef, string(domain.AttemptRunning),
 		"worker-expired", formatResearchflowTimeValue(time.Now().UTC().Add(-time.Minute)),
 		peerStartedAt); err != nil {

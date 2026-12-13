@@ -381,8 +381,8 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	leaseExpiresAt := formatResearchflowTimeValue(now.Add(time.Minute))
 	if _, err := db.ExecContext(ctx, `INSERT INTO researchflow_attempts (
 		attempt_ref, run_ref, stage_ref, attempt_no, status, lease_owner,
-		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref, reason_codes, diagnostic_refs
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]')`,
 		attemptRef, winningRunRef, stageRef, 1, string(domain.AttemptRunning),
 		"researchflow-test-worker", leaseExpiresAt, 1, startedAt, nil, nil, nil,
 	); err != nil {
