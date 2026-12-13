@@ -19,10 +19,12 @@ func TestNewPlatformEndpointTransportBindsEachEnabledFeedEndpoint(t *testing.T) 
 		{
 			SourceID: "source-a", EndpointID: "rss-main", Enabled: true,
 			URL: "https://feeds-a.example.com/rss?channel=market", AccessMethod: domain.AccessRSS,
+			URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds-a.example.com"}},
 		},
 		{
 			SourceID: "source-a", EndpointID: "rss-secondary", Enabled: true,
 			URL: "https://feeds-b.example.com/rss", AccessMethod: domain.AccessLicensedFeed,
+			URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds-b.example.com"}},
 		},
 		{
 			SourceID: "source-a", EndpointID: "disabled", Enabled: false,
@@ -31,6 +33,7 @@ func TestNewPlatformEndpointTransportBindsEachEnabledFeedEndpoint(t *testing.T) 
 		{
 			SourceID: "source-a", EndpointID: "official-api", Enabled: true,
 			URL: "https://api.example.com/news", AccessMethod: domain.AccessOfficialAPI,
+			URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"api.example.com", "static.example.com"}},
 		},
 	})
 	if err != nil {
@@ -63,6 +66,8 @@ func TestNewPlatformEndpointTransportRejectsDuplicateAndInvalidBindings(t *testi
 	duplicate := app.SourceEndpointRegistration{
 		SourceID: "source-a", EndpointID: "rss", Enabled: true,
 		URL: "https://feeds.example.com/rss", AccessMethod: domain.AccessRSS,
+		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
+		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
 	}
 	if _, err := NewPlatformEndpointTransport(client, []app.SourceEndpointRegistration{duplicate, duplicate}); err == nil {
 		t.Fatal("duplicate endpoint binding must fail")
@@ -70,6 +75,7 @@ func TestNewPlatformEndpointTransportRejectsDuplicateAndInvalidBindings(t *testi
 	if _, err := NewPlatformEndpointTransport(client, []app.SourceEndpointRegistration{{
 		SourceID: "source-a", EndpointID: "bad", Enabled: true,
 		URL: "file:///etc/passwd", AccessMethod: domain.AccessRSS,
+		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
 	}}); err == nil {
 		t.Fatal("unsafe endpoint URL must fail")
 	}

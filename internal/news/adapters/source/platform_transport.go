@@ -35,7 +35,7 @@ func NewPlatformEndpointTransport(
 			return nil, ErrInvalidEndpointBinding
 		}
 		dependency := sourceDependency(registration.SourceID, registration.EndpointID)
-		doer, err := NewPlatformHTTPDoer(client, registration.URL, dependency)
+		doer, err := NewPlatformHTTPDoer(client, registration.URL, dependency, registration.URLPolicy)
 		if err != nil {
 			return nil, err
 		}
