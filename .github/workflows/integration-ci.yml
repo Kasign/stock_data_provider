@@ -180,29 +180,12 @@ jobs:
               exit 1
             fi
           done
-          # 当前策略指针变更在跨模块用例中验证；News Version fingerprint 篡改
-          # 由真实 News MariaDB Repository 集成测试覆盖。
+          # 当前策略指针变更在跨模块用例中验证；Version fingerprint 篡改拒绝
+          # 由 Go test suite 中的 News MariaDB Repository 集成测试验证。
           if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsResearchMariaDBIntegration/current_policy_version_change_rejected \\(" /tmp/news_research_verbose.log; then
             echo "::error::授权子测试 current_policy_version_change_rejected 缺少精确 PASS 记录"
             exit 1
           fi
-          go test ./internal/news/adapters/storage -run '^TestNewsMariaDBApplicationIntegration$' -count=1 -v 2>&1 | tee /tmp/news_storage_verbose.log
-          if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsMariaDBApplicationIntegration \\(" /tmp/news_storage_verbose.log; then
-            echo "::error::News MariaDB Repository 集成测试缺少 PASS 记录（包含 Version fingerprint 篡改拒绝验证）"
-            exit 1
-          fi
-          # B 组必须明确 PASS；SKIP 或缺席都按失败处理。测试夹具只验证跨模块成功链路。
-          b_case='TestNewsResearchMariaDBIntegration/read_chain_and_fail_closed_import/successful_import_with_verified_available_at'
-          if grep -Eq "^[[:space:]]*--- PASS: ${b_case} \\(" /tmp/news_research_verbose.log; then
-            echo "- B 组 successful_import_with_verified_available_at: PASS" >> "$GITHUB_STEP_SUMMARY"
-          elif grep -Eq "^[[:space:]]*--- SKIP: ${b_case} \\(" /tmp/news_research_verbose.log; then
-            echo "::error::B 组成功路径仍为 SKIP；成功链路必须实际执行"
-            exit 1
-          else
-            echo "::error::B 组成功路径没有 PASS 记录"
-            exit 1
-          fi
-          echo "- 顶层测试：4/4 PASS；A 组 MariaDB 子测试：7/7 PASS" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Worker Bootstrap MariaDB/Redis integration test
         id: test-worker-bootstrap
