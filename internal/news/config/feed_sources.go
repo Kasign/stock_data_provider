@@ -275,6 +275,8 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 	// 仅对已登记的 CNINFO 官方 API 来源追加这个精确主机，不开放通配子域名。
 	if officialAPI && isCNINFOPublisherDomain(value.PublisherDomain) {
 		value.URLPolicy.AllowedHosts = appendUniqueSourceHost(value.URLPolicy.AllowedHosts, "static.cninfo.com.cn")
+		value.URLPolicy.AllowedSchemes = appendUniqueSourceScheme(value.URLPolicy.AllowedSchemes, "https")
+		value.URLPolicy.AllowedPorts = appendUniqueSourcePort(value.URLPolicy.AllowedPorts, 443)
 	}
 	if !domain.EvaluateSourceURL(value.URL, value.URLPolicy).Allowed {
 		return FeedSource{}, errors.New("Feed endpoint URL is outside its allowlist")
@@ -337,6 +339,24 @@ func appendUniqueSourceHost(hosts []string, host string) []string {
 		}
 	}
 	return append(hosts, host)
+}
+
+func appendUniqueSourceScheme(schemes []string, scheme string) []string {
+	for _, existing := range schemes {
+		if strings.EqualFold(strings.TrimSpace(existing), scheme) {
+			return schemes
+		}
+	}
+	return append(schemes, scheme)
+}
+
+func appendUniqueSourcePort(ports []uint16, port uint16) []uint16 {
+	for _, existing := range ports {
+		if existing == port {
+			return ports
+		}
+	}
+	return append(ports, port)
 }
 
 func cloneFeedSource(value FeedSource) FeedSource {

@@ -12,7 +12,7 @@ func validOfficialAPISourceJSON() string {
 		{
 			"source_id": "cninfo",
 			"endpoint_id": "announcements",
-			"url": "https://www.cninfo.com.cn/new/hisAnnouncement/query",
+			"url": "http://www.cninfo.com.cn/new/hisAnnouncement/query",
 			"publisher_name": "巨潮资讯网",
 			"publisher_domain": "cninfo.com.cn",
 			"access_method": "official_api",
@@ -33,9 +33,9 @@ func validOfficialAPISourceJSON() string {
 				"evidence_ref": "personal-use:cninfo"
 			},
 			"url_policy": {
-				"allowed_schemes": ["https"],
+				"allowed_schemes": ["http"],
 				"allowed_hosts": ["www.cninfo.com.cn"],
-				"allowed_ports": [443]
+				"allowed_ports": [80]
 			},
 			"max_response_bytes": 1048576
 		}
@@ -67,6 +67,19 @@ func TestLoadFeedSourcesAcceptsOfficialAPIWithFixedParams(t *testing.T) {
 	}
 	if !hasStaticHost {
 		t.Fatalf("CNINFO PDF host missing from allowlist: %v", got.URLPolicy.AllowedHosts)
+	}
+	if len(got.URLPolicy.AllowedSchemes) != 2 ||
+		got.URLPolicy.AllowedSchemes[0] != "http" || got.URLPolicy.AllowedSchemes[1] != "https" {
+		t.Fatalf("CNINFO schemes = %v, want http and https", got.URLPolicy.AllowedSchemes)
+	}
+	if len(got.URLPolicy.AllowedPorts) != 2 ||
+		got.URLPolicy.AllowedPorts[0] != 80 || got.URLPolicy.AllowedPorts[1] != 443 {
+		t.Fatalf("CNINFO ports = %v, want 80 and 443", got.URLPolicy.AllowedPorts)
+	}
+	if decision := domain.EvaluateSourceURL(
+		"https://static.cninfo.com.cn/finalpage/sample.pdf", got.URLPolicy,
+	); !decision.Allowed {
+		t.Fatalf("CNINFO PDF URL rejected by generated policy: %+v", decision)
 	}
 	// defensive copy：调用方改动不得影响内部快照。
 	got.RequestParams["stock"] = "injected"
