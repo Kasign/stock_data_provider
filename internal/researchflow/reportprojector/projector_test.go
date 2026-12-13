@@ -599,7 +599,6 @@ func TestGenerateExplanationIsBoundedByRemainingRunDeadline(t *testing.T) {
 	}
 }
 
-
 func TestBuildNewsConclusionsSkipsEvidenceWithoutSourceContent(t *testing.T) {
 	deps := validDeps()
 	projector, _ := NewProjector(deps)

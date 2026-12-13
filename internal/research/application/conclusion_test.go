@@ -153,7 +153,6 @@ func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.
 	}
 }
 
-
 func TestBuildNewsConclusionDoesNotCreateClaimWithoutAuthorizedExcerpt(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
