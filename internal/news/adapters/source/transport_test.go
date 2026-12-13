@@ -3,7 +3,9 @@ package source
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/news/app"
@@ -123,5 +125,50 @@ func TestEndpointTransportRejectsInvalidBindings(t *testing.T) {
 		if _, err := NewEndpointTransport(bindings); !errors.Is(err, ErrInvalidEndpointBinding) {
 			t.Errorf("bindings=%v error=%v", bindings, err)
 		}
+	}
+}
+
+
+type streamingDoerFunc struct {
+	doerFunc
+	open func(context.Context, *http.Request) (*app.SourceStreamResponse, error)
+}
+
+func (f streamingDoerFunc) OpenStream(ctx context.Context, request *http.Request) (*app.SourceStreamResponse, error) {
+	return f.open(ctx, request)
+}
+
+func TestEndpointTransportOpenStreamUsesExactSourceEndpointBinding(t *testing.T) {
+	calls := map[string]int{}
+	newStreamDoer := func(key string) streamingDoerFunc {
+		return streamingDoerFunc{
+			doerFunc: func(*http.Request) (*http.Response, error) {
+				return nil, errors.New("buffered Do must not be used")
+			},
+			open: func(_ context.Context, request *http.Request) (*app.SourceStreamResponse, error) {
+				calls[key]++
+				return &app.SourceStreamResponse{
+					StatusCode: http.StatusOK,
+					Header: http.Header{"Content-Type": []string{"application/pdf"}},
+					Body: io.NopCloser(strings.NewReader("%PDF-1.4")),
+				}, nil
+			},
+		}
+	}
+	transport, err := NewEndpointTransport(map[EndpointKey]app.HTTPDoer{
+		{SourceID: "source-a", EndpointID: "pdf"}: newStreamDoer("source-a/pdf"),
+		{SourceID: "source-b", EndpointID: "pdf"}: newStreamDoer("source-b/pdf"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, _ := http.NewRequest(http.MethodGet, "https://static.example.com/file.pdf", nil)
+	response, err := transport.OpenStream(context.Background(), "source-b", "pdf", request)
+	if err != nil {
+		t.Fatalf("OpenStream() error = %v", err)
+	}
+	defer response.Body.Close()
+	if calls["source-a/pdf"] != 0 || calls["source-b/pdf"] != 1 {
+		t.Fatalf("unexpected stream dispatch: %+v", calls)
 	}
 }
