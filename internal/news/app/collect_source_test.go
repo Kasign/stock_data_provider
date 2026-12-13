@@ -539,3 +539,135 @@ func TestCollectSourceStopsAfterCancellationDuringNormalization(t *testing.T) {
 		t.Fatalf("clock calls=%d, want cancellation at normalization boundary", clockCalls)
 	}
 }
+
+
+type cninfoPDFTransportStub struct {
+	calls     int
+	responses []*http.Response
+	hosts     []string
+}
+
+func (s *cninfoPDFTransportStub) Do(_ context.Context, sourceID, endpointID string, request *http.Request) (*http.Response, error) {
+	if sourceID != "cninfo" || endpointID != "announcements" || s.calls >= len(s.responses) {
+		return nil, errors.New("unexpected CNINFO transport request")
+	}
+	wantHost := "www.cninfo.com.cn"
+	wantMethod := http.MethodPost
+	if s.calls == 1 {
+		wantHost = "static.cninfo.com.cn"
+		wantMethod = http.MethodGet
+	}
+	if request.URL.Host != wantHost || request.Method != wantMethod {
+		return nil, errors.New("unexpected CNINFO request destination")
+	}
+	s.hosts = append(s.hosts, request.URL.Host)
+	response := s.responses[s.calls]
+	s.calls++
+	return response, nil
+}
+
+func cninfoPDFRegistration(includeStaticHost bool) SourceEndpointRegistration {
+	hosts := []string{"www.cninfo.com.cn"}
+	if includeStaticHost {
+		hosts = append(hosts, "static.cninfo.com.cn")
+	}
+	expires := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	return SourceEndpointRegistration{
+		SourceID: "cninfo", EndpointID: "announcements", Enabled: true,
+		URL: "https://www.cninfo.com.cn/new/hisAnnouncement/query",
+		PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
+		AccessMethod: domain.AccessOfficialAPI,
+		SourcePolicyVersionID: "cninfo-source-policy-v1",
+		SourcePolicy: domain.SourcePolicy{
+			Status: domain.AuthorizationApproved,
+			AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
+			AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
+			AllowedStorageModes: []domain.StorageMode{domain.StorageTransient},
+			MaxRetention: time.Hour,
+			EffectiveAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+			ExpiresAt: &expires, EvidenceRef: "personal-use:cninfo",
+		},
+		URLPolicy: domain.SourceURLPolicy{
+			AllowedSchemes: []string{"https"}, AllowedHosts: hosts, AllowedPorts: []uint16{443},
+		},
+		MaxResponseBytes: 1 << 20,
+		RequestParams: map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"},
+	}
+}
+
+func cninfoAPIResponse() *http.Response {
+	body := `{"announcements":[{"announcementId":"1225649239","announcementTitle":"招商银行股份有限公司2026年第三季度报告","announcementTime":1793376000000,"adjunctUrl":"finalpage/2026-10-31/1225649239.PDF","orgId":"gssh0600036"}]}`
+	return feedResponse(body, "application/json", http.StatusOK)
+}
+
+func cninfoPDFResponse() *http.Response {
+	body := "%PDF-1.4\n%fixture"
+	return feedResponse(body, "application/pdf", http.StatusOK)
+}
+
+func TestCollectSourceExtractsCNINFOPDFOnlyThroughRegisteredStaticHost(t *testing.T) {
+	transport := &cninfoPDFTransportStub{responses: []*http.Response{cninfoAPIResponse(), cninfoPDFResponse()}}
+	registration := cninfoPDFRegistration(true)
+	useCase := NewCollectSource(sourceCatalogStub{registration: registration}, transport)
+	useCase.pdfTextExtractor = func(_ context.Context, payload []byte) (string, error) {
+		if !strings.HasPrefix(string(payload), "%PDF-") {
+			t.Fatalf("extractor payload is not a PDF: %q", payload)
+		}
+		return "招商银行2026年第三季度报告\n营业收入同比增长，归属于股东的净利润有所变化。", nil
+	}
+	request := CollectSourceRequest{
+		SourceID: "cninfo", EndpointID: "announcements",
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StorageTransient, Retention: time.Minute, MaxEntries: 10,
+	}
+	result, err := useCase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if transport.calls != 2 || len(transport.hosts) != 2 ||
+		transport.hosts[0] != "www.cninfo.com.cn" || transport.hosts[1] != "static.cninfo.com.cn" {
+		t.Fatalf("transport calls=%d hosts=%v, want API then static PDF host", transport.calls, transport.hosts)
+	}
+	if len(result.Entries) != 1 {
+		t.Fatalf("entries=%d, want 1", len(result.Entries))
+	}
+	entry := result.Entries[0]
+	if entry.Candidate.CanonicalURL != "https://static.cninfo.com.cn/finalpage/2026-10-31/1225649239.PDF" {
+		t.Fatalf("canonical PDF URL = %q", entry.Candidate.CanonicalURL)
+	}
+	if entry.Content.SourceSummaryOrigin != domain.ContentOriginPDFTextExcerpt ||
+		!strings.Contains(entry.Content.SourceSummary, "营业收入同比增长") {
+		t.Fatalf("PDF excerpt was not attached to the authorized summary layer: %+v", entry.Content)
+	}
+}
+
+func TestCollectSourceDoesNotFetchCNINFOPDFOutsideAllowlist(t *testing.T) {
+	transport := &cninfoPDFTransportStub{responses: []*http.Response{cninfoAPIResponse()}}
+	registration := cninfoPDFRegistration(false)
+	useCase := NewCollectSource(sourceCatalogStub{registration: registration}, transport)
+	request := CollectSourceRequest{
+		SourceID: "cninfo", EndpointID: "announcements",
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StorageTransient, Retention: time.Minute, MaxEntries: 10,
+	}
+	result, err := useCase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if transport.calls != 1 {
+		t.Fatalf("transport calls=%d, want API only; disallowed attachment host must not be contacted", transport.calls)
+	}
+	if len(result.Entries) != 1 || result.Entries[0].Content.SourceSummary != "" {
+		t.Fatalf("disallowed PDF content was returned: %+v", result.Entries)
+	}
+	foundIssue := false
+	for _, field := range result.Entries[0].Candidate.MissingFields {
+		if field == "pdf_attachment_url_not_allowed" {
+			foundIssue = true
+		}
+	}
+	if !foundIssue {
+		t.Fatalf("missing-field diagnostics do not identify the rejected attachment URL: %v", result.Entries[0].Candidate.MissingFields)
+	}
+}
