@@ -104,7 +104,7 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	result.Entries = []CollectedSourceEntry{{
 		Candidate: domain.Candidate{
 			SourceItemID: "announcement-1", Title: "授权摘要",
-			RawURL: "finalpage/2026-11-27/announcement-1.PDF",
+			RawURL:       "finalpage/2026-11-27/announcement-1.PDF",
 			CanonicalURL: "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF",
 		},
 	}}
