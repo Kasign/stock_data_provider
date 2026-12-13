@@ -19,13 +19,13 @@ type AuthorizedRunReader interface {
 }
 
 type AttemptSnapshot struct {
-	AttemptRef string
-	RunRef     string
-	StageRef   string
-	AttemptNo  int
-	Status     string
-	StartedAt  time.Time
-	FinishedAt *time.Time
+	AttemptRef     string
+	RunRef         string
+	StageRef       string
+	AttemptNo      int
+	Status         string
+	StartedAt      time.Time
+	FinishedAt     *time.Time
 	FaultRef       *string
 	OutputRef      *string
 	ReasonCodes    []string
