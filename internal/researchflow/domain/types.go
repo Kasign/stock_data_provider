@@ -111,6 +111,8 @@ type Attempt struct {
 	FinishedAt     *time.Time    `json:"finished_at,omitempty"`
 	FaultRef       *string       `json:"fault_ref"`
 	OutputRef      *string       `json:"output_ref"`
+	ReasonCodes    []string      `json:"reason_codes"`
+	DiagnosticRefs []string      `json:"diagnostic_refs"`
 }
 
 type ExcludedStage struct {

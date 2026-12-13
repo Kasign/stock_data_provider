@@ -113,12 +113,13 @@ test("Stage 节点模型展示真实 Attempt 时间和引用，不推算耗时",
         attempt_no: 2, status: "failed",
         started_at: "2026-12-09T08:00:00Z",
         finished_at: "2026-12-09T08:00:02Z",
-        fault_ref: "fault-2", output_ref: "output-2"
+        fault_ref: "fault-2", output_ref: "output-2",
+        reason_codes: ["provider_timeout"], diagnostic_refs: [`{"provider":"quote","timeout_ms":3000}`]
       }]
     }
   });
   assert.equal(view.attemptHistoryLoaded, true);
   assert.deepEqual(view.attemptLines, [
-    "尝试 #2 · 失败 · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2"
+    "尝试 #2 · 失败 · 开始 T(2026-12-09T08:00:00Z) · 结束 T(2026-12-09T08:00:02Z) · Fault fault-2 · Output output-2 · 原因 provider_timeout · 诊断 {"provider":"quote","timeout_ms":3000}"
   ]);
 });

@@ -25,6 +25,7 @@ var requiredResearchflowSchemaColumns = map[string][]string{
 	"researchflow_attempts": {
 		"attempt_ref", "run_ref", "stage_ref", "attempt_no", "status", "lease_owner",
 		"lease_expires_at", "fencing_token", "started_at", "finished_at", "fault_ref", "output_ref",
+		"reason_codes", "diagnostic_refs",
 	},
 	"researchflow_run_idempotency": {
 		"caller_ref", "operation", "idempotency_key", "request_fingerprint", "run_ref", "created_at",

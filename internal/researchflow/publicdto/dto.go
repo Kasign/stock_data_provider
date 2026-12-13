@@ -82,6 +82,8 @@ type RunAttempt struct {
 	FinishedAt    *time.Time `json:"finished_at"`
 	FaultRef      *string    `json:"fault_ref"`
 	OutputRef     *string    `json:"output_ref"`
+	ReasonCodes   []string   `json:"reason_codes"`
+	DiagnosticRefs []string  `json:"diagnostic_refs"`
 }
 
 type RunAttemptsResponse struct {
@@ -90,7 +92,7 @@ type RunAttemptsResponse struct {
 	Attempts      []RunAttempt `json:"attempts"`
 }
 
-const RunAttemptsSchemaVersion = "1.0.0"
+const RunAttemptsSchemaVersion = "1.1.0"
 
 func RunAttemptsFromApplication(runRef string, values []application.AttemptSnapshot) RunAttemptsResponse {
 	out := RunAttemptsResponse{SchemaVersion: RunAttemptsSchemaVersion, RunRef: runRef, Attempts: make([]RunAttempt, 0, len(values))}
@@ -100,6 +102,7 @@ func RunAttemptsFromApplication(runRef string, values []application.AttemptSnaps
 			StageRef: value.StageRef, AttemptNo: value.AttemptNo, Status: value.Status,
 			StartedAt: value.StartedAt.UTC(), FinishedAt: cloneTimePointer(value.FinishedAt),
 			FaultRef: cloneStringPointer(value.FaultRef), OutputRef: cloneStringPointer(value.OutputRef),
+			ReasonCodes: cloneStrings(value.ReasonCodes), DiagnosticRefs: cloneStrings(value.DiagnosticRefs),
 		})
 	}
 	return out

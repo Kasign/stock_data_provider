@@ -668,8 +668,10 @@ async function pollTask(generation = state.pollGeneration) {
       if (attemptsResult?.status === "fulfilled") {
         const history = attemptsResult.value;
         const stageRefs = new Set(view.stages.map((stage) => stage.stageRef));
-        if (history?.run_ref !== runRef || !Array.isArray(history.attempts) || history.attempts.some((attempt) =>
-          !attempt || attempt.run_ref !== runRef || !stageRefs.has(attempt.stage_ref) ||
+        if (history?.schema_version !== "1.1.0" || history?.run_ref !== runRef || !Array.isArray(history.attempts) || history.attempts.some((attempt) =>
+          !attempt || attempt.schema_version !== "1.1.0" || attempt.run_ref !== runRef || !stageRefs.has(attempt.stage_ref) ||
+          !Array.isArray(attempt.reason_codes) || attempt.reason_codes.some(value => typeof value !== "string" || !value.trim()) ||
+          !Array.isArray(attempt.diagnostic_refs) || attempt.diagnostic_refs.some(value => typeof value !== "string" || !value.trim()) ||
           typeof attempt.attempt_ref !== "string" || !attempt.attempt_ref ||
           !Number.isInteger(attempt.attempt_no) || attempt.attempt_no < 1 ||
           typeof attempt.status !== "string" || typeof attempt.started_at !== "string"

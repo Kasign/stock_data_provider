@@ -34,6 +34,8 @@ func TestMigrationsDefineCompleteResearchflowBaseline(t *testing.T) {
 	for _, fragment := range []string{
 		"lease_owner VARCHAR(128) NULL",
 		"lease_expires_at CHAR(30)",
+		"reason_codes LONGTEXT NOT NULL",
+		"diagnostic_refs LONGTEXT NOT NULL",
 		"lease_generation BIGINT UNSIGNED NOT NULL DEFAULT 0",
 		"next_attempt_at CHAR(30)",
 		"idx_researchflow_outbox_claim",

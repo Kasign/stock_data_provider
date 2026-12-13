@@ -208,6 +208,7 @@ func (r *MySQLRunRepository) ClaimAttempt(
 			}
 			result, updateErr := tx.ExecContext(ctx, `UPDATE researchflow_attempts SET
 				status = ?, finished_at = ?, fencing_token = fencing_token + 1,
+				reason_codes = '["attempt_lease_expired"]', diagnostic_refs = '[]',
 				lease_owner = NULL, lease_expires_at = NULL
 				WHERE attempt_ref = ? AND status = ? AND fencing_token = ?`,
 				string(domain.AttemptTimedOut), formatResearchflowTimeValue(now),
@@ -370,8 +371,9 @@ func (r *MySQLRunRepository) ClaimAttempt(
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_attempts (
 		attempt_ref, run_ref, stage_ref, attempt_no, status, lease_owner,
-		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)`,
+		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref,
+		reason_codes, diagnostic_refs
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, '[]', '[]')`,
 		attemptRef, runRef, stageRef, attemptNo, string(domain.AttemptRunning),
 		workerID, formatResearchflowTimeValue(expiresAt), token, formatResearchflowTimeValue(now))
 	if err != nil {
@@ -431,11 +433,13 @@ func (r *MySQLRunRepository) getAttemptTx(ctx context.Context, tx *sql.Tx, attem
 	var status string
 	var owner, expires, finished, fault, output sql.NullString
 	var started string
+	var reasonJSON, diagnosticJSON []byte
 	err := tx.QueryRowContext(ctx, `SELECT attempt_ref, stage_ref, attempt_no, status,
-		lease_owner, lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref
+		lease_owner, lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref,
+		reason_codes, diagnostic_refs
 		FROM researchflow_attempts WHERE attempt_ref = ?`, attemptRef,
 	).Scan(&attempt.Ref, &attempt.StageRef, &attempt.Number, &status, &owner,
-		&expires, &attempt.FencingToken, &started, &finished, &fault, &output)
+		&expires, &attempt.FencingToken, &started, &finished, &fault, &output, &reasonJSON, &diagnosticJSON)
 	if err != nil {
 		return domain.Attempt{}, fmt.Errorf("load claimed Researchflow attempt %q: %w", attemptRef, err)
 	}
@@ -455,5 +459,8 @@ func (r *MySQLRunRepository) getAttemptTx(ctx context.Context, tx *sql.Tx, attem
 	}
 	attempt.FaultRef = stringPointer(fault)
 	attempt.OutputRef = stringPointer(output)
+	if attempt.ReasonCodes, attempt.DiagnosticRefs, err = decodeAttemptDiagnostics(reasonJSON, diagnosticJSON); err != nil {
+		return domain.Attempt{}, err
+	}
 	return attempt, nil
 }

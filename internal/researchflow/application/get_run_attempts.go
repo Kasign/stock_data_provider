@@ -26,8 +26,10 @@ type AttemptSnapshot struct {
 	Status     string
 	StartedAt  time.Time
 	FinishedAt *time.Time
-	FaultRef   *string
-	OutputRef  *string
+	FaultRef       *string
+	OutputRef      *string
+	ReasonCodes    []string
+	DiagnosticRefs []string
 }
 
 type GetRunAttemptsService struct {
@@ -83,6 +85,11 @@ func (s *GetRunAttemptsService) GetRunAttempts(ctx context.Context, runRef strin
 		if !validAttemptStatus(string(attempt.Status)) {
 			return nil, errors.New("Researchflow Attempt reader returned an invalid Attempt status")
 		}
+		for _, detail := range append(append([]string(nil), attempt.ReasonCodes...), attempt.DiagnosticRefs...) {
+			if strings.TrimSpace(detail) == "" {
+				return nil, errors.New("Researchflow Attempt reader returned an empty diagnostic value")
+			}
+		}
 		if attempt.FinishedAt != nil && attempt.FinishedAt.Before(attempt.StartedAt) {
 			return nil, errors.New("Researchflow Attempt reader returned a finish time before its start time")
 		}
@@ -90,7 +97,8 @@ func (s *GetRunAttemptsService) GetRunAttempts(ctx context.Context, runRef strin
 			AttemptRef: attempt.Ref, RunRef: runRef, StageRef: attempt.StageRef,
 			AttemptNo: attempt.Number, Status: string(attempt.Status), StartedAt: attempt.StartedAt.UTC(),
 			FinishedAt: cloneAttemptTime(attempt.FinishedAt), FaultRef: cloneAttemptString(attempt.FaultRef),
-			OutputRef: cloneAttemptString(attempt.OutputRef),
+			OutputRef: cloneAttemptString(attempt.OutputRef), ReasonCodes: cloneAttemptStrings(attempt.ReasonCodes),
+			DiagnosticRefs: cloneAttemptStrings(attempt.DiagnosticRefs),
 		})
 	}
 	return result, nil
@@ -103,6 +111,13 @@ func validAttemptStatus(status string) bool {
 	default:
 		return false
 	}
+}
+
+func cloneAttemptStrings(values []string) []string {
+	if len(values) == 0 {
+		return []string{}
+	}
+	return append([]string(nil), values...)
 }
 
 func cloneAttemptTime(value *time.Time) *time.Time {

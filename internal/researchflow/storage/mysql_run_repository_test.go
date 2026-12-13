@@ -566,18 +566,21 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 
 	resultStage := snapshot.Stage
 	resultStage.Version++
-	resultStage.Status = domain.StageSucceeded
+	resultStage.Status = domain.StageDegraded
+	resultStage.QualityStatus = "degraded"
+	resultStage.ReasonCodes = []string{"test_quality_degraded"}
+	resultStage.DiagnosticRefs = []string{`{"source":"test","detail":"fallback used"}`}
 	resultStage.FinishedAt = nil // Storage assigns the authoritative database timestamp.
 	envelope := stageoutput.Envelope{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref, StageCode: "quant",
 		TemplateVersion: "v1", OutputType: "trend", SchemaVersion: "1.0.0",
 		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
-		DiagnosticRefs: []string{}, CompletedAt: attempt.StartedAt.UTC(),
+		DiagnosticRefs: []string{`{"source":"test","detail":"fallback used"}`}, CompletedAt: attempt.StartedAt.UTC(),
 	}
 	commitInput := application.WorkerResultCommit{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref,
 		WorkerID: "worker-integration", FencingToken: attempt.FencingToken,
-		AttemptStatus: domain.AttemptSucceeded, Stage: resultStage,
+		AttemptStatus: domain.AttemptDegraded, Stage: resultStage,
 		StageOutput: &application.StageOutputCommit{
 			Envelope: envelope, RegistryVersion: "1.0.0",
 			RegistryFingerprint:     "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -626,12 +629,14 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		t.Fatalf("CommitWorkerResult after removing failure injection: %v", err)
 	}
 	persistedAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
-	if err != nil || persistedAttempt.Status != domain.AttemptSucceeded ||
-		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil {
+	if err != nil || persistedAttempt.Status != domain.AttemptDegraded ||
+		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil ||
+		len(persistedAttempt.ReasonCodes) != 1 || persistedAttempt.ReasonCodes[0] != "test_quality_degraded" ||
+		len(persistedAttempt.DiagnosticRefs) != 1 || persistedAttempt.DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt = %+v err=%v", persistedAttempt, err)
 	}
 	persistedStage, err := repository.GetStage(ctx, stageRef)
-	if err != nil || persistedStage.Status != domain.StageSucceeded ||
+	if err != nil || persistedStage.Status != domain.StageDegraded ||
 		persistedStage.OutputRef == nil || persistedStage.QualitySummaryRef == nil ||
 		*persistedStage.OutputRef == *persistedStage.QualitySummaryRef {
 		t.Fatalf("persisted Stage = %+v err=%v", persistedStage, err)

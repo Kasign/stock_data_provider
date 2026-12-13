@@ -28,7 +28,7 @@ func TestGetRunAttemptsReturnsAuthorizedStageBoundHistory(t *testing.T) {
 	faultRef := "fault_attempt"
 	outputRef := "output_attempt"
 	reader := &attemptHistoryReaderStub{attempts: []domain.Attempt{
-		{Ref: "attempt-1", StageRef: "stage-1", Number: 1, Status: domain.AttemptFailed, StartedAt: now, FinishedAt: &finished, FaultRef: &faultRef},
+		{Ref: "attempt-1", StageRef: "stage-1", Number: 1, Status: domain.AttemptFailed, StartedAt: now, FinishedAt: &finished, FaultRef: &faultRef, ReasonCodes: []string{"provider_timeout"}, DiagnosticRefs: []string{`{"provider":"quote","timeout_ms":3000}`}},
 		{Ref: "attempt-2", StageRef: "stage-1", Number: 2, Status: domain.AttemptSucceeded, StartedAt: finished, OutputRef: &outputRef},
 	}}
 	runReader := &runReaderStub{result: validReadResult()}
@@ -46,6 +46,8 @@ func TestGetRunAttemptsReturnsAuthorizedStageBoundHistory(t *testing.T) {
 	}
 	if got[0].RunRef != "run-1" || got[0].StageRef != "stage-1" || got[0].Status != string(domain.AttemptFailed) ||
 		got[0].FinishedAt == nil || got[0].FaultRef == nil || *got[0].FaultRef != faultRef ||
+		len(got[0].ReasonCodes) != 1 || got[0].ReasonCodes[0] != "provider_timeout" ||
+		len(got[0].DiagnosticRefs) != 1 || got[0].DiagnosticRefs[0] != `{"provider":"quote","timeout_ms":3000}` ||
 		got[1].OutputRef == nil || *got[1].OutputRef != outputRef {
 		t.Fatalf("Attempt projection lost persisted fields: %+v", got)
 	}

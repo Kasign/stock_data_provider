@@ -35,6 +35,8 @@ export function buildTaskEventNodeModel({
       if (attempt.finished_at) parts.push("结束 " + formatDateTime(attempt.finished_at));
       if (attempt.fault_ref) parts.push("Fault " + attempt.fault_ref);
       if (attempt.output_ref) parts.push("Output " + attempt.output_ref);
+      if (Array.isArray(attempt.reason_codes) && attempt.reason_codes.length) parts.push("原因 " + attempt.reason_codes.join(", "));
+      if (Array.isArray(attempt.diagnostic_refs) && attempt.diagnostic_refs.length) parts.push("诊断 " + attempt.diagnostic_refs.join("；"));
       return parts.join(" · ");
     })
   };

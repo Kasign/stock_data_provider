@@ -531,15 +531,16 @@ func (r *MySQLRunRepository) GetAttempt(ctx context.Context, attemptRef string) 
 	var attempt domain.Attempt
 	var status string
 	var leaseOwner, leaseExpiresAt, finishedAt, faultRef, outputRef sql.NullString
+	var reasonJSON, diagnosticJSON []byte
 	var startedAt string
 	err := r.db.QueryRowContext(ctx, `SELECT
 		attempt_ref, stage_ref, attempt_no, status, lease_owner, lease_expires_at,
-		fencing_token, started_at, finished_at, fault_ref, output_ref
+		fencing_token, started_at, finished_at, fault_ref, output_ref, reason_codes, diagnostic_refs
 		FROM researchflow_attempts WHERE attempt_ref = ?`, attemptRef,
 	).Scan(
 		&attempt.Ref, &attempt.StageRef, &attempt.Number, &status, &leaseOwner,
 		&leaseExpiresAt, &attempt.FencingToken, &startedAt, &finishedAt,
-		&faultRef, &outputRef,
+		&faultRef, &outputRef, &reasonJSON, &diagnosticJSON,
 	)
 	if err != nil {
 		return domain.Attempt{}, fmt.Errorf("load Researchflow attempt %q: %w", attemptRef, err)
@@ -559,6 +560,9 @@ func (r *MySQLRunRepository) GetAttempt(ctx context.Context, attemptRef string) 
 	}
 	attempt.FaultRef = stringPointer(faultRef)
 	attempt.OutputRef = stringPointer(outputRef)
+	if attempt.ReasonCodes, attempt.DiagnosticRefs, err = decodeAttemptDiagnostics(reasonJSON, diagnosticJSON); err != nil {
+		return domain.Attempt{}, err
+	}
 	return attempt, nil
 }
 
@@ -570,7 +574,7 @@ func (r *MySQLRunRepository) ListAttemptsForRun(ctx context.Context, runRef stri
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT
 		a.attempt_ref, a.stage_ref, a.attempt_no, a.status, a.started_at,
-		a.finished_at, a.fault_ref, a.output_ref
+		a.finished_at, a.fault_ref, a.output_ref, a.reason_codes, a.diagnostic_refs
 		FROM researchflow_attempts a
 		INNER JOIN researchflow_stages s ON s.stage_ref = a.stage_ref
 		WHERE s.run_ref = ?
@@ -584,7 +588,8 @@ func (r *MySQLRunRepository) ListAttemptsForRun(ctx context.Context, runRef stri
 		var attempt domain.Attempt
 		var status, startedAt string
 		var finishedAt, faultRef, outputRef sql.NullString
-		if err := rows.Scan(&attempt.Ref, &attempt.StageRef, &attempt.Number, &status, &startedAt, &finishedAt, &faultRef, &outputRef); err != nil {
+		var reasonJSON, diagnosticJSON []byte
+		if err := rows.Scan(&attempt.Ref, &attempt.StageRef, &attempt.Number, &status, &startedAt, &finishedAt, &faultRef, &outputRef, &reasonJSON, &diagnosticJSON); err != nil {
 			return nil, fmt.Errorf("scan Researchflow Attempt history: %w", err)
 		}
 		attempt.Status = domain.AttemptStatus(status)
@@ -596,6 +601,9 @@ func (r *MySQLRunRepository) ListAttemptsForRun(ctx context.Context, runRef stri
 		}
 		attempt.FaultRef = stringPointer(faultRef)
 		attempt.OutputRef = stringPointer(outputRef)
+		if attempt.ReasonCodes, attempt.DiagnosticRefs, err = decodeAttemptDiagnostics(reasonJSON, diagnosticJSON); err != nil {
+			return nil, err
+		}
 		attempts = append(attempts, attempt)
 	}
 	if err := rows.Err(); err != nil {
