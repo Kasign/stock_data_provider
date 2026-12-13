@@ -622,6 +622,50 @@ function stopTaskPolling() {
   }
 }
 
+function applyRunAttemptHistory(view, runRef, attemptsResult) {
+  const attemptsByStage = new Map();
+  let attemptHistoryError = "";
+  let attemptHistoryLoaded = false;
+  if (attemptsResult?.status === "fulfilled") {
+    const history = attemptsResult.value;
+    const stageRefs = new Set(view.stages.map((stage) => stage.stageRef));
+    if (history?.schema_version !== "1.1.0" || history?.run_ref !== runRef || !Array.isArray(history.attempts) || history.attempts.some((attempt) =>
+      !attempt || attempt.schema_version !== "1.1.0" || attempt.run_ref !== runRef || !stageRefs.has(attempt.stage_ref) ||
+      !Array.isArray(attempt.reason_codes) || attempt.reason_codes.some(value => typeof value !== "string" || !value.trim()) ||
+      !Array.isArray(attempt.diagnostic_refs) || attempt.diagnostic_refs.some(value => typeof value !== "string" || !value.trim()) ||
+      typeof attempt.attempt_ref !== "string" || !attempt.attempt_ref ||
+      !Number.isInteger(attempt.attempt_no) || attempt.attempt_no < 1 ||
+      typeof attempt.status !== "string" || typeof attempt.started_at !== "string"
+    )) {
+      attemptHistoryError = "服务端 Attempt 历史响应结构或 Run/Stage 身份不一致";
+    } else {
+      attemptHistoryLoaded = true;
+      for (const attempt of history.attempts) {
+        const list = attemptsByStage.get(attempt.stage_ref) || [];
+        list.push(attempt);
+        attemptsByStage.set(attempt.stage_ref, list);
+      }
+    }
+  } else if (attemptsResult?.status === "rejected") {
+    attemptHistoryError = errorMessage(attemptsResult.reason);
+  }
+  state.runAttemptsLoaded = attemptHistoryLoaded;
+  state.runAttemptsError = attemptHistoryError;
+  state.taskEvents.clear();
+  let sequence = 0;
+  for (const stage of view.stages) {
+    sequence += 1;
+    const event = runStageToTaskEvent(stage, sequence, {
+      attempts: attemptsByStage.get(stage.stageRef) || [],
+      loaded: attemptHistoryLoaded,
+      error: attemptHistoryError
+    });
+    state.taskEvents.set(event.sequence, event);
+    state.taskSequence = Math.max(state.taskSequence, event.sequence);
+  }
+  renderTaskEvents();
+}
+
 async function pollTask(generation = state.pollGeneration) {
   if (!state.taskId || generation !== state.pollGeneration) return;
   const runRef = state.taskId;
@@ -629,23 +673,36 @@ async function pollTask(generation = state.pollGeneration) {
   if (runBase !== state.settings.analysisBase) return;
   const requestSettings = { ...state.settings, analysisBase: runBase };
   const endpointGeneration = state.analysisConnectionGeneration;
+
+  // Attempt 是补充历史，不得阻塞 Run/Stage 状态刷新。每个 Run 同时只保留一个
+  // Attempt 请求；请求完成后缓存结果并更新当前 Run 的节点，下一轮轮询再刷新。
+  if (state.runAttemptsRequestRunRef !== runRef || !state.runAttemptsPromise) {
+    const attemptRequest = getResearchflowRunAttempts(requestSettings, runRef)
+      .then((value) => ({ status: "fulfilled", value }))
+      .catch((reason) => ({ status: "rejected", reason }));
+    state.runAttemptsRequestRunRef = runRef;
+    state.runAttemptsPromise = attemptRequest;
+    attemptRequest.then((result) => {
+      if (state.runAttemptsPromise !== attemptRequest) return;
+      state.runAttemptsPromise = null;
+      if (state.taskId !== runRef || state.runBase !== runBase ||
+          state.settings.analysisBase !== runBase ||
+          state.analysisConnectionGeneration !== endpointGeneration) return;
+      state.runAttemptsResult = { runRef, result };
+      if (state.runView?.runRef === runRef) {
+        applyRunAttemptHistory(state.runView, runRef, result);
+      }
+    });
+  }
+
   const controller = new AbortController();
   state.pollController = controller;
   let viewResult;
-  let attemptsResult;
   try {
     const view = await getQuantResearchRunView(requestSettings, runRef, controller.signal);
     viewResult = { status: "fulfilled", value: view };
   } catch (error) {
     viewResult = { status: "rejected", reason: error };
-  }
-  if (viewResult.status === "fulfilled") {
-    try {
-      const history = await getResearchflowRunAttempts(requestSettings, runRef, controller.signal);
-      attemptsResult = { status: "fulfilled", value: history };
-    } catch (error) {
-      attemptsResult = { status: "rejected", reason: error };
-    }
   }
   if (state.pollController === controller) state.pollController = null;
   if (generation !== state.pollGeneration || runRef !== state.taskId || endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase || state.settings.analysisBase !== runBase) return;
@@ -660,48 +717,11 @@ async function pollTask(generation = state.pollGeneration) {
       // 用 Stage 投影替换事件流；序号按聚合顺序生成，不伪造时间戳或 attempt。
       state.taskEventsLoaded = true;
       state.taskEventsError = "";
-      state.taskEvents.clear();
       state.runView = view;
-      const attemptsByStage = new Map();
-      let attemptHistoryError = "";
-      let attemptHistoryLoaded = false;
-      if (attemptsResult?.status === "fulfilled") {
-        const history = attemptsResult.value;
-        const stageRefs = new Set(view.stages.map((stage) => stage.stageRef));
-        if (history?.schema_version !== "1.1.0" || history?.run_ref !== runRef || !Array.isArray(history.attempts) || history.attempts.some((attempt) =>
-          !attempt || attempt.schema_version !== "1.1.0" || attempt.run_ref !== runRef || !stageRefs.has(attempt.stage_ref) ||
-          !Array.isArray(attempt.reason_codes) || attempt.reason_codes.some(value => typeof value !== "string" || !value.trim()) ||
-          !Array.isArray(attempt.diagnostic_refs) || attempt.diagnostic_refs.some(value => typeof value !== "string" || !value.trim()) ||
-          typeof attempt.attempt_ref !== "string" || !attempt.attempt_ref ||
-          !Number.isInteger(attempt.attempt_no) || attempt.attempt_no < 1 ||
-          typeof attempt.status !== "string" || typeof attempt.started_at !== "string"
-        )) {
-          attemptHistoryError = "服务端 Attempt 历史响应结构或 Run/Stage 身份不一致";
-        } else {
-          attemptHistoryLoaded = true;
-          for (const attempt of history.attempts) {
-            const list = attemptsByStage.get(attempt.stage_ref) || [];
-            list.push(attempt);
-            attemptsByStage.set(attempt.stage_ref, list);
-          }
-        }
-      } else if (attemptsResult?.status === "rejected") {
-        attemptHistoryError = errorMessage(attemptsResult.reason);
-      }
-      state.runAttemptsLoaded = attemptHistoryLoaded;
-      state.runAttemptsError = attemptHistoryError;
-      let sequence = 0;
-      for (const stage of view.stages) {
-        sequence += 1;
-        const event = runStageToTaskEvent(stage, sequence, {
-          attempts: attemptsByStage.get(stage.stageRef) || [],
-          loaded: attemptHistoryLoaded,
-          error: attemptHistoryError
-        });
-        state.taskEvents.set(event.sequence, event);
-        state.taskSequence = Math.max(state.taskSequence, event.sequence);
-      }
-      renderTaskEvents();
+      const cachedAttempts = state.runAttemptsResult?.runRef === runRef
+        ? state.runAttemptsResult.result
+        : null;
+      applyRunAttemptHistory(view, runRef, cachedAttempts);
       const taskStatus = mapRunStatusToTaskStatus(view.status);
       // 每个 Stage 的原因只留在自己的节点上；Run 级最多给一条汇总，不再把所有
       // Stage 的 reason code 拼成一行冒充"共同失败原因"。
@@ -915,6 +935,9 @@ async function createTask(event) {
   state.runView = null;
   state.runAttemptsLoaded = false;
   state.runAttemptsError = "";
+  state.runAttemptsPromise = null;
+  state.runAttemptsRequestRunRef = "";
+  state.runAttemptsResult = null;
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
