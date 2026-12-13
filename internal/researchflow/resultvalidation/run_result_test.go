@@ -204,7 +204,7 @@ func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
 
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.2.0.schema.json"))
+	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.3.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,6 +238,12 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	payload.NewsItems = []PersistedNewsItem{{
+		EvidenceID: "ev-1", NewsID: "news-1", SourceRef: "source-1", CanonicalURL: "https://publisher.example/article/1",
+		Title: "新闻标题", PublisherName: "发布方", PublisherDomain: "publisher.example",
+		ContentLevel: "summary", ContentExcerpt: "新闻摘要", QualityStatus: "valid",
+		AvailabilityStatus: "verified", Limitations: []string{},
+	}}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)

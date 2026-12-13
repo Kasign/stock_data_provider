@@ -90,7 +90,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		NewsID: version.NewsID, VersionID: version.ID,
 	}
 	availableAt := observedAt.Add(-time.Minute)
-	return request, EvidencePITRecord{SourceRef: observation.SourceID, Observation: observation, Version: version, AvailableAt: &availableAt}
+	return request, EvidencePITRecord{SourceRef: observation.SourceID, CanonicalURL: "https://publisher.example/article/1", Observation: observation, Version: version, AvailableAt: &availableAt}
 }
 
 func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) {
@@ -107,7 +107,7 @@ func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead || result.Title == nil || *result.Title != "headline" {
+	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead || result.Title == nil || *result.Title != "headline" || result.CanonicalURL != "https://publisher.example/article/1" {
 		t.Fatalf("unexpected authorized evidence result: %+v calls=%d", result, authorizer.calls)
 	}
 	if result.ContentLevel != EvidenceContentSummary || result.AvailableAt == nil || result.ContentExcerpt == nil ||

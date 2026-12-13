@@ -46,6 +46,7 @@ type ReportEvidenceContent struct {
 	NewsID                 string
 	VersionID              string
 	SourceRef              string
+	CanonicalURL           string
 	Title                  string
 	PublisherName          string
 	PublisherDomain        string
@@ -210,7 +211,7 @@ func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (
 	for _, item := range input.Contents {
 		contents = append(contents, reportprojector.EvidenceContent{
 			EvidenceID: item.EvidenceID, NewsID: item.NewsID, VersionID: item.VersionID,
-			SourceRef: item.SourceRef, Title: item.Title, PublisherName: item.PublisherName,
+			SourceRef: item.SourceRef, CanonicalURL: item.CanonicalURL, Title: item.Title, PublisherName: item.PublisherName,
 			PublisherDomain: item.PublisherDomain, NewsContentFingerprint: item.NewsContentFingerprint,
 			ContentLevel: item.ContentLevel, ContentExcerpt: item.ContentExcerpt,
 			PublishedAt: cloneReportEvidenceTime(item.PublishedAt), AvailableAt: cloneReportEvidenceTime(item.AvailableAt),

@@ -18,7 +18,7 @@ var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persi
 // RunResultPayloadSchemaVersion is the immutable schema version of the
 // persisted RunResult payload. It is separate from Run Schema versions and
 // from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "2.2.0"
+const RunResultPayloadSchemaVersion = "2.3.0"
 
 // PersistedLLMExplanation keeps the model explanation explicitly
 // non-authoritative and records which response produced it.
@@ -61,6 +61,7 @@ type PersistedNewsItem struct {
 	EvidenceID         string     `json:"evidence_id"`
 	NewsID             string     `json:"news_id"`
 	SourceRef          string     `json:"source_ref"`
+	CanonicalURL       string     `json:"canonical_url,omitempty"`
 	Title              string     `json:"title"`
 	PublisherName      string     `json:"publisher_name"`
 	PublisherDomain    string     `json:"publisher_domain"`

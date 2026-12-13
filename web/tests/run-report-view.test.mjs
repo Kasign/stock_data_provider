@@ -27,7 +27,7 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.2.0",
+    schema_version: "2.3.0",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
     sources: {
@@ -68,7 +68,7 @@ function validReport(overrides = {}) {
       input_refs: ["quant_1"]
     },
     news_items: [{
-      evidence_id: "ev_1", news_id: "news_1", source_ref: "source_1",
+      evidence_id: "ev_1", news_id: "news_1", source_ref: "source_1", canonical_url: "https://publisher.example/article/1",
       title: "示例新闻", publisher_name: "示例来源", publisher_domain: "example.com",
       published_at: "2026-12-05T05:00:00Z", available_at: "2026-12-05T05:01:00Z",
       content_level: "summary", content_excerpt: "", quality_status: "valid",
@@ -94,7 +94,7 @@ function validEnvelope(overrides = {}) {
     schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.2.0",
+    result_schema_version: "2.3.0",
     report: validReport(),
     ...overrides
   };
@@ -112,7 +112,7 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.2.0");
+  assert.equal(view.resultSchemaVersion, "2.3.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
@@ -122,6 +122,7 @@ test("projectReportView 投影完整报告字段", () => {
   assert.deepEqual(view.sources.evidenceRefs, ["ev_1"]);
   assert.deepEqual(view.limitations, []);
   assert.equal(view.newsItems[0].title, "示例新闻");
+  assert.equal(view.newsItems[0].canonical_url, "https://publisher.example/article/1");
   assert.equal(view.newsClaims[0].statement, "新闻陈述");
   assert.equal(view.quantDetails[0].payload.value, 12.5);
 });
@@ -211,6 +212,12 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
   assert.match(rendered, /观测值：12.5/);
   assert.match(rendered, /证据引用：ev_1/);
   assert.match(rendered, /available_at/);
+  const newsSection = root.children.find(section => section.children[0].textContent === "新闻事实");
+  const sourceLink = newsSection.children.find(child => child.tagName === "a");
+  assert.ok(sourceLink, "新闻原文链接应展示为可点击链接");
+  assert.equal(sourceLink.href, "https://publisher.example/article/1");
+  assert.equal(sourceLink.target, "_blank");
+  assert.equal(sourceLink.rel, "noopener noreferrer");
   assert.match(rendered, /证券：600519.SH/);
   assert.match(rendered, /周期：20d/);
   assert.match(rendered, /数值：12.5/);

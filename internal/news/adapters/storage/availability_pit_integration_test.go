@@ -61,6 +61,10 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	if err := insertIntegrationNewsItem(ctx, db, newsID); err != nil {
 		t.Fatalf("insert News item: %v", err)
 	}
+	canonicalURL := "https://publisher.example/articles/" + suffix
+	if _, err := db.ExecContext(ctx, `UPDATE news_items SET canonical_url = ?, canonical_url_hash = ? WHERE news_id = ?`, canonicalURL, canonicalHashForIntegration(canonicalURL), newsID); err != nil {
+		t.Fatalf("set News canonical URL: %v", err)
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
 		(observation_id, idempotency_key, source_id, provider_code, candidate_json,
 		 observed_at, identity_status, news_id, retention_until)
@@ -108,6 +112,9 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	}
 	if degradedRecord.AvailableAt != nil {
 		t.Fatalf("degraded GetEvidenceVersionAt AvailableAt = %v, want nil", degradedRecord.AvailableAt)
+	}
+	if degradedRecord.CanonicalURL != canonicalURL {
+		t.Fatalf("GetEvidenceVersionAt CanonicalURL = %q, want %q", degradedRecord.CanonicalURL, canonicalURL)
 	}
 
 	assertListCount := func(asOf time.Time, want int) {

@@ -143,9 +143,9 @@ export function projectReportView(response) {
   if (envelope.schema_version !== "1.0.0") throw fail("完整报告包络版本必须是 1.0.0");
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
-  if (envelope.result_schema_version !== "2.2.0") throw fail("仅支持 run-result 2.2.0");
+  if (envelope.result_schema_version !== "2.3.0") throw fail("仅支持 run-result 2.3.0");
   const report = requireObject(envelope.report, "report");
-  if (report.schema_version !== "2.2.0") throw fail("report.schema_version 必须是 2.2.0");
+  if (report.schema_version !== "2.3.0") throw fail("report.schema_version 必须是 2.3.0");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
@@ -156,7 +156,7 @@ export function projectReportView(response) {
   }
   const sources = projectSources(report.sources);
   const limitations = stringList(report.limitations, "report.limitations");
-  const newsItems = report.news_items;
+  const newsItems = report.news_items.map(item => ({ ...item }));
   const newsClaims = report.news_claims;
   const quantDetails = report.quant_details;
   if (!Array.isArray(newsItems) || !Array.isArray(newsClaims) || !Array.isArray(quantDetails)) {
@@ -170,6 +170,17 @@ export function projectReportView(response) {
     if (typeof item.title !== "string" || typeof item.publisher_name !== "string" ||
         typeof item.publisher_domain !== "string" || typeof item.content_excerpt !== "string") {
       throw fail("新闻文本字段类型无效");
+    }
+    const rawCanonicalURL = item.canonical_url;
+    item.canonical_url = "";
+    if (rawCanonicalURL !== undefined && rawCanonicalURL !== null && rawCanonicalURL !== "") {
+      if (typeof rawCanonicalURL !== "string") throw fail("新闻原文地址类型无效");
+      let parsedURL;
+      try { parsedURL = new URL(rawCanonicalURL); } catch { throw fail("新闻原文地址格式无效"); }
+      if (!["http:", "https:"].includes(parsedURL.protocol) || !parsedURL.hostname || parsedURL.username || parsedURL.password) {
+        throw fail("新闻原文地址协议或主机无效");
+      }
+      item.canonical_url = parsedURL.href;
     }
     if (item.published_at !== null) parseISO(item.published_at, "news_items[].published_at");
     if (item.available_at !== null) parseISO(item.available_at, "news_items[].available_at");
@@ -286,6 +297,7 @@ function appendSection(document, root, title, lines) {
     section.append(paragraph);
   }
   root.append(section);
+  return section;
 }
 
 export function renderRunReportView({ document, view, runStatusLabel, runSummary = null }) {
@@ -359,7 +371,16 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
       lines.push(["质量", "内容级别：" + display(item.content_level) + "｜质量：" + display(item.quality_status) + "｜限制：" + display(item.limitations)]);
       lines.push(["内容", item.content_excerpt || "来源未提供可用摘要或正文；当前仅展示授权元数据。"]);
     }
-    appendSection(document, root, "新闻事实", lines);
+    const newsSection = appendSection(document, root, "新闻事实", lines);
+    for (const item of view.newsItems) {
+      if (!item.canonical_url) continue;
+      const link = document.createElement("a");
+      link.href = item.canonical_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "打开新闻原文：" + (item.title || item.news_id);
+      newsSection.append(link);
+    }
   }
   if (view.newsClaims.length) {
     appendSection(document, root, "新闻结论", view.newsClaims.map((claim) => [

@@ -49,8 +49,8 @@ func validRunResultReadRecord() RunResultReadRecord {
 	return RunResultReadRecord{
 		ResultRef:     "result-1",
 		RunRef:        "run-1",
-		SchemaVersion: "2.2.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.2.0","run_ref":"run-1"}`),
+		SchemaVersion: "2.3.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.3.0","run_ref":"run-1"}`),
 	}
 }
 

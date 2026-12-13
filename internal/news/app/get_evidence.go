@@ -163,6 +163,7 @@ func researchEvidenceRecordFromPIT(
 		VersionNo:             pit.Version.VersionNo,
 		ContentFingerprint:    pit.Version.Fingerprint,
 		SourceRef:             pit.Observation.SourceID,
+		CanonicalURL:          pit.CanonicalURL,
 		IdentityStatus:        string(pit.Observation.IdentityStatus),
 		BusinessQualityStatus: EvidenceBusinessQualityUnknown,
 		QualityStatus:         EvidenceQualityUnknown,

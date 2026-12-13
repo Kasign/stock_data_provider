@@ -55,6 +55,7 @@ type EvidenceContent struct {
 	NewsID                 string
 	VersionID              string
 	SourceRef              string
+	CanonicalURL           string
 	Title                  string
 	PublisherName          string
 	PublisherDomain        string
@@ -1054,6 +1055,7 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 		}
 		if content, ok := contentByID[record.EvidenceID]; ok {
 			item.Title, item.PublisherName, item.PublisherDomain = content.Title, content.PublisherName, content.PublisherDomain
+			item.CanonicalURL = content.CanonicalURL
 			item.ContentExcerpt = content.ContentExcerpt
 		}
 		items = append(items, item)

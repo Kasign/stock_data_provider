@@ -184,6 +184,7 @@ type ResearchEvidenceRecord struct {
 	VersionNo             int                           `json:"version_no"`
 	ContentFingerprint    string                        `json:"content_fingerprint"`
 	SourceRef             string                        `json:"source_ref"`
+	CanonicalURL          string                        `json:"canonical_url,omitempty"`
 	ProviderRef           *string                       `json:"provider_ref,omitempty"`
 	IdentityStatus        string                        `json:"identity_status"`
 	BusinessQualityStatus EvidenceBusinessQualityStatus `json:"business_quality_status"`

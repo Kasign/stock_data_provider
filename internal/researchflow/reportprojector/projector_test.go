@@ -924,3 +924,24 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		}
 	}
 }
+
+
+func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
+	newsID := "news-1"
+	records := []researchapp.EvidenceRecord{{
+		EvidenceID: "ev-1",
+		EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: "source-1", SourceLocator: &newsID,
+			ContentLevel: "summary",
+		},
+	}}
+	contents := []EvidenceContent{{
+		EvidenceID: "ev-1", CanonicalURL: "https://publisher.example/article/1",
+		Title: "公告一", PublisherName: "示例来源", PublisherDomain: "publisher.example",
+		ContentExcerpt: "公告摘要",
+	}}
+	items := projectNewsItems(records, contents)
+	if len(items) != 1 || items[0].CanonicalURL != "https://publisher.example/article/1" {
+		t.Fatalf("authorized canonical URL was not projected: %+v", items)
+	}
+}

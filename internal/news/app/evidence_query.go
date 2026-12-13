@@ -65,11 +65,12 @@ type (
 // EvidencePITRecord is an internal repository result. It must pass authorization
 // before any title, summary, or content is disclosed to a cross-module caller.
 type EvidencePITRecord struct {
-	SourceRef   string
-	ProviderRef string
-	AvailableAt *time.Time
-	Observation domain.Observation
-	Version     domain.NewsItemVersion
+	SourceRef    string
+	CanonicalURL string
+	ProviderRef  string
+	AvailableAt  *time.Time
+	Observation  domain.Observation
+	Version      domain.NewsItemVersion
 }
 
 // EvidencePITRepository is the storage port used only by the News query Facade.

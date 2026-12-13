@@ -209,17 +209,19 @@ const evidencePITSelect = `SELECT
 			AND availability_evidence.candidate_available_at_utc <= o.observed_at
 			AND availability_evidence.candidate_available_at_utc <= ?
 		LIMIT 1
-	) AS available_at
+	) AS available_at,
+	i.canonical_url
 	FROM news_item_versions v
 	INNER JOIN news_observations o
-		ON o.observation_id = v.observation_id AND o.news_id = v.news_id`
+		ON o.observation_id = v.observation_id AND o.news_id = v.news_id
+	INNER JOIN news_items i ON i.news_id = v.news_id`
 
 func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	var result app.EvidencePITRecord
 	var observation domain.Observation
 	var version domain.NewsItemVersion
 	var policyAt, retentionUntil, payloadPurgedAt, publishedAt, availableAt sql.NullTime
-	var newsID sql.NullString
+	var newsID, canonicalURL sql.NullString
 	var candidateJSON []byte
 	var identityStatus string
 
@@ -232,7 +234,7 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 		&newsID, &observation.ReasonCode,
 		&version.ID, &version.NewsID, &version.VersionNo, &version.Fingerprint,
 		&version.Title, &version.PublisherName, &version.PublisherDomain, &version.Author,
-		&publishedAt, &version.ObservedAt, &version.ObservationID, &availableAt,
+		&publishedAt, &version.ObservedAt, &version.ObservationID, &availableAt, &canonicalURL,
 	)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
@@ -253,6 +255,9 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	if availableAt.Valid {
 		value := availableAt.Time.UTC()
 		result.AvailableAt = &value
+	}
+	if canonicalURL.Valid {
+		result.CanonicalURL = canonicalURL.String
 	}
 	observation.IdentityStatus = domain.ObservationStatus(identityStatus)
 	observation.ObservedAt = observation.ObservedAt.UTC()

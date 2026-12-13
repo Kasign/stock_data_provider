@@ -95,6 +95,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		input.Contents = append(input.Contents, researchflowbootstrap.ReportEvidenceContent{
 			EvidenceID: record.EvidenceID, NewsID: content.NewsID, VersionID: content.VersionID,
 			SourceRef:              content.SourceRef,
+			CanonicalURL:           content.CanonicalURL,
 			Title:                  pointerReportText(content.Title),
 			PublisherName:          pointerReportText(content.PublisherName),
 			PublisherDomain:        pointerReportText(content.PublisherDomain),
