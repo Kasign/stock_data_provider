@@ -104,7 +104,12 @@ func OpenApplicationResources(ctx context.Context, cfg mysqlredis.Config, db *sq
 	if err != nil {
 		return nil, fmt.Errorf("open Redis through Platform: %w", err)
 	}
-	httpClient, err := platformhttpclient.New(platformhttpclient.Config{})
+	// LLM 首 token 生成可能需要较长预填充时间；流总时限与 Run 的 60 分钟模型预算对齐，
+	// 空闲等待放宽到 5 分钟，避免模型尚未输出首个 token 时被默认 30 秒误杀。
+	httpClient, err := platformhttpclient.New(platformhttpclient.Config{
+		StreamTimeout:     60 * time.Minute,
+		StreamIdleTimeout: 5 * time.Minute,
+	})
 	if err != nil {
 		return nil, closePartialResources(fmt.Errorf("create shared Platform HTTP Client: %w", err), redisClient.Close)
 	}

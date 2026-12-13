@@ -30,7 +30,7 @@ const (
 	defaultMaxStreamBytes         = int64(16 << 20)
 	maxStreamBytesLimit           = int64(64 << 20)
 	defaultStreamTimeout          = 10 * time.Minute
-	maxStreamTimeout              = 30 * time.Minute
+	maxStreamTimeout              = 60 * time.Minute
 	defaultStreamIdleTimeout      = 30 * time.Second
 	maxStreamIdleTimeout          = 5 * time.Minute
 	defaultMaxConcurrentStreams   = 2
