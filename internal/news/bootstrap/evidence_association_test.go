@@ -38,3 +38,17 @@ func TestExtractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing
 		t.Fatal("malformed prepared evidence payload was accepted")
 	}
 }
+
+func TestExtractEvidenceIDsStillSupportsIndependentFeedWorkflow(t *testing.T) {
+	raw := json.RawMessage(`{"sources":[
+		{"source_id":"feed-a","status":"success","news_ids":["news:feed-1"]},
+		{"source_id":"feed-b","status":"failed","news_ids":["news:feed-2"]}
+	]}`)
+	ids, err := extractEvidenceIDs(NewsFeedStageCode, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"news:feed-1"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("Feed workflow evidence IDs = %v, want %v", ids, want)
+	}
+}
