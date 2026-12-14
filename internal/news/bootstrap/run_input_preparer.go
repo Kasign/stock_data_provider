@@ -118,7 +118,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	prepared.SearchCandidateCount = len(candidates)
 	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
 	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
-	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
+	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
 	prepared.SearchIngestFailedCount = ingest.Failed
 	ingestByProvider := make(map[string]SearchProviderIngestResult, len(ingest.ProviderRuns))

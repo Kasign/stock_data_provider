@@ -190,11 +190,11 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 func (c *ResearchflowCapabilities) IngestSearchCandidates(
 	ctx context.Context,
 	runKey string,
-	targetSymbol, targetName string,
+	targetSymbol string,
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	if c == nil || c.searchIngestor == nil {
 		return SearchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
 	}
-	return c.searchIngestor.Ingest(ctx, runKey, targetSymbol, targetName, candidates)
+	return c.searchIngestor.Ingest(ctx, runKey, targetSymbol, candidates)
 }

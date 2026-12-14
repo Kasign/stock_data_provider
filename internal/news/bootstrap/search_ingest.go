@@ -136,7 +136,7 @@ func newSearchCandidateIngestor(
 func (i *SearchCandidateIngestor) Ingest(
 	ctx context.Context,
 	runKey string,
-	targetSymbol, targetName string,
+	targetSymbol string,
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
