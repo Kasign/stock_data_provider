@@ -9,6 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/llm"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -54,6 +55,19 @@ func newResearchflowComposition(
 	dataModule *marketdatabootstrap.Module,
 	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
+	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmConfigs...)
+}
+
+func newResearchflowCompositionWithSearchProviderSet(
+	ctx context.Context,
+	shared *serverresources.Resources,
+	newsRepository *newsmodulebootstrap.Repository,
+	newsConfig newscontract.Config,
+	capacity serverconfig.ResearchflowCapacity,
+	dataModule *marketdatabootstrap.Module,
+	searchProviders newsapp.ProviderSet,
+	llmConfigs ...serverconfig.LLM,
+) (*researchflowComposition, error) {
 	if ctx == nil || shared == nil || shared.DB == nil || shared.HTTPClient == nil || newsRepository == nil {
 		return nil, errors.New("Researchflow composition requires shared MariaDB and Platform HTTP Client resources")
 	}
@@ -89,9 +103,16 @@ func newResearchflowComposition(
 	if dataModule != nil {
 		securityNameResolver = dataModule
 	}
-	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
-		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
-	)
+	var newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+	if searchProviders == nil {
+		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilities(
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
+		)
+	} else {
+		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilitiesWithProviderSet(
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, searchProviders, securityNameResolver,
+		)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)
 	}
