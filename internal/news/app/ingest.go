@@ -449,9 +449,6 @@ func preserveExistingNewsVersion(
 		publishedAt := current.PublishedAt.UTC()
 		candidate.PublishedAt = &publishedAt
 	}
-	if current.Content.ProviderSummary != "" {
-		content.ProviderSummary = current.Content.ProviderSummary
-	}
 	if current.Content.SourceSummary != "" {
 		content.SourceSummary = current.Content.SourceSummary
 		content.SourceSummaryOrigin = current.Content.SourceSummaryOrigin
