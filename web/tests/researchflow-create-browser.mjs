@@ -168,6 +168,8 @@ try {
     await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
     assert.deepEqual(pageErrors, [], "应用启动时不应有未捕获异常: " + pageErrors.join(" | "));
     await page.locator('.nav-link[data-view="research"]').click();
+    assert.equal(await page.evaluate(() => window.location.hash), "#research",
+      "研究中心导航点击必须切换到研究路由");
     await page.locator("#research-view").waitFor({ state: "visible" });
     await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
     await page.locator("#research-panel-run").waitFor({ state: "visible" });
