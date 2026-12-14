@@ -292,14 +292,14 @@ export function projectRunView(aggregate) {
 }
 
 /**
- * 把 results 响应投影为降级结果视图。严格校验 resource_kind 与 schema_version，
+ * 把 results 响应投影为降级结果视图。校验 resource_kind 与实际数据结构，
+ * schema_version 仅作服务端元数据，不作为 WebUI 接收门槛。
  * risk 项禁止携带 payload，indicator/factor/trend 必须有 payload。
  */
 export function projectResultsView(response) {
   if (!response || typeof response !== "object" || Array.isArray(response)) {
     throw fail("结果读取响应无效");
   }
-  if (response.schema_version !== "1.1.0") throw fail("结果读取响应 schema_version 不受支持");
   if (response.resource_kind !== "authorized_domain_results") {
     throw fail("结果读取响应 resource_kind 必须是 authorized_domain_results");
   }
@@ -352,13 +352,12 @@ export function projectResultsView(response) {
 
 /**
  * 投影服务端模板清单：只回显本进程真实注册的模板与完整报告可用性。
- * 清单缺失或版本不符一律抛错，由调用方降级为「不可用」而不是乐观放行。
+ * 校验清单结构和模板身份；不依赖 schema_version 判断服务端是否可用。
  */
 export function projectTemplateCatalog(response) {
   if (!response || typeof response !== "object" || Array.isArray(response)) {
     throw fail("模板清单响应无效");
   }
-  if (response.schema_version !== "1.0.0") throw fail("模板清单版本不受支持");
   if (!Array.isArray(response.templates)) throw fail("模板清单缺少 templates");
   const templates = response.templates.map((item) => {
     if (!item || typeof item !== "object") throw fail("模板条目无效");

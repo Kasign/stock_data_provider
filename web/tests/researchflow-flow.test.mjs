@@ -220,7 +220,10 @@ test("projectResultsView 投影授权领域结果并明确标注非完整报告"
 
 test("projectResultsView 拒绝非授权领域结果（resource_kind fail-closed）", () => {
   assert.throws(() => projectResultsView({ ...resultsResponse([]), resource_kind: "full_report" }), /resource_kind/);
-  assert.throws(() => projectResultsView({ ...resultsResponse([]), schema_version: "2.0.0" }), /schema_version/);
+  assert.equal(projectResultsView({ ...resultsResponse([]), schema_version: "9.8.7" }).items.length, 0);
+  const withoutVersion = resultsResponse([]);
+  delete withoutVersion.schema_version;
+  assert.equal(projectResultsView(withoutVersion).items.length, 0);
   assert.throws(() => projectResultsView(null), /响应/);
 });
 
@@ -300,8 +303,9 @@ test("projectTemplateCatalog 保留 blocker 供页面解释不可用原因", () 
   assert.equal(view.blocker, "complete_report_projector_unavailable");
 });
 
-test("projectTemplateCatalog 对版本不符或缺字段的响应 fail-closed", () => {
-  assert.throws(() => projectTemplateCatalog({ schema_version: "2.0.0", templates: [] }), /版本/);
+test("projectTemplateCatalog 不按 schema_version 拒绝有效清单，但继续校验结构", () => {
+  assert.equal(projectTemplateCatalog({ schema_version: "2.0.0", templates: [] }).templates.length, 0);
+  assert.equal(projectTemplateCatalog({ templates: [] }).templates.length, 0);
   assert.throws(() => projectTemplateCatalog({ schema_version: "1.0.0" }), /templates/);
   assert.throws(() => projectTemplateCatalog({
     schema_version: "1.0.0", templates: [{ template_ref: "", template_version: "1.0.0" }]
