@@ -6,10 +6,8 @@ import (
 	"fmt"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
-
-	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
-
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
