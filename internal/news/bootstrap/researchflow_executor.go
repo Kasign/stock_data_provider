@@ -6,8 +6,8 @@ import (
 )
 
 const (
-	NewsSearchStageOutputRegistryVersion = "1.1.0"
-	NewsFeedStageOutputRegistryVersion   = "1.3.0"
+	NewsSearchStageOutputRegistryVersion = "4.0.0"
+	NewsFeedStageOutputRegistryVersion   = "4.1.0"
 	NewsPrepareEvidenceStageCode         = newsstage.PrepareEvidenceStageCode
 	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
 	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode

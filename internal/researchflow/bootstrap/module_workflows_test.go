@@ -70,9 +70,9 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 			Values: []string{"source/endpoint@" + strings.Repeat("a", 64)},
 		})
 	}
-	version := "1.1.0"
+	version := "4.0.0"
 	if withFeed {
-		version = "1.3.0"
+		version = "4.1.0"
 	}
 	return stageport.ModuleCapabilities{
 		ModuleCode: "news", Stages: stages,
@@ -176,7 +176,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"1.3.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"4.1.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
@@ -307,7 +307,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	search := byRef[newsSearchWorkflowTemplateRef]
 	if search.Version != newsSearchWorkflowTemplateWithFeedVersion ||
 		search.ParameterSchemaRef != newsSearchParameterSchemaRef ||
-		search.OutputRegistryVersion != "1.3.0" ||
+		search.OutputRegistryVersion != "4.1.0" ||
 		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
 		!search.AllowEmptyInputs || search.RequiresHardRiskGate || len(search.Stages) != 1 {
 		t.Fatalf("News Search frozen template drifted: %+v", search)
@@ -336,7 +336,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	feed := byRef[newsFeedWorkflowTemplateRef]
 	if feed.Version != newsFeedWorkflowTemplateVersion ||
 		feed.ParameterSchemaRef != newsFeedParameterSchemaRef ||
-		feed.OutputRegistryVersion != "1.3.0" ||
+		feed.OutputRegistryVersion != "4.1.0" ||
 		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!feed.AllowEmptyInputs || feed.RequiresHardRiskGate || len(feed.Stages) != 1 {
 		t.Fatalf("News Feed frozen template drifted: %+v", feed)
