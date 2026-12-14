@@ -509,9 +509,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 停掉 Worker，避免它认领下面创建的第二个 Run 并引入非确定性输出。
 	child.stop(t)
 
-	// 先用真实 MariaDB/Redis、真实 Quant Stage 和真实 Finalizer 跑通完整报告。
-	// News Feed Stage 使用明确的空结果测试执行器：本项只验证无新闻时的降级报告，
-	// 不把测试数据冒充真实新闻源；真实 Feed 源另属 P1-11 第二档。
+	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
+	// 本项明确验证无目标标的新闻时的降级报告；不把无关 RSS 新闻冒充目标标的证据。
 	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
@@ -573,174 +572,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 }
 
-func precollectReportResearchNewsEvidence(
-	t *testing.T,
-	ctx context.Context,
-	owner *researchflowOwnerComposition,
-	capacity serverconfig.ResearchflowCapacity,
-	principalCtx context.Context,
-	db *sql.DB,
-) (map[string]struct{}, time.Time) {
-	t.Helper()
-	feedTemplateVersion := ""
-	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "news.feed_collection" {
-			feedTemplateVersion = summary.Version
-			break
-		}
-	}
-	if feedTemplateVersion == "" {
-		t.Fatal("production WorkflowSet has no News Feed collection template")
-	}
-	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion:  "1.0.0",
-		IdempotencyKey: fmt.Sprintf("report-research-news-pit-preflight-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "news.feed_collection", TemplateVersion: feedTemplateVersion,
-		InputSnapshotRefs: []string{}, Parameters: json.RawMessage(`{}`),
-	})
-	if err != nil {
-		t.Fatalf("create preflight News Feed Run: %v", err)
-	}
-	quantPrincipal := &platformsecurity.Principal{
-		Kind: platformsecurity.IdentityService, AuthMethod: platformsecurity.AuthMethodServiceBearer,
-		Subject: quantbootstrap.QuantServicePrincipalRef, Scopes: []string{quantbootstrap.QuantDataReadScope},
-	}
-	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, quantPrincipal)
-	if err != nil {
-		t.Fatalf("create preflight News Feed Worker Runtime: %v", err)
-	}
-	if err := component.Start(ctx); err != nil {
-		t.Fatalf("start preflight News Feed Worker Runtime: %v", err)
-	}
-	stopped := false
-	defer func() {
-		if stopped {
-			return
-		}
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer stopCancel()
-		if err := component.Stop(stopCtx); err != nil {
-			t.Errorf("stop preflight News Feed Worker Runtime: %v", err)
-		}
-	}()
-	deadline := time.Now().Add(45 * time.Second)
-	var loaded researchflowbootstrap.CreateRunResult
-	for {
-		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
-		if err != nil {
-			t.Fatalf("poll preflight News Feed Run: %v", err)
-		}
-		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("preflight News Feed Run did not finalize; status=%s", loaded.Run.Status)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
-		t.Fatalf("preflight News Feed Run status=%s, want succeeded; stages=%+v", loaded.Run.Status, loaded.Stages)
-	}
-	var feedStage *researchflowapplication.StageSnapshot
-	for index := range loaded.Stages {
-		if loaded.Stages[index].StageCode == newsstage.CollectFeedsStageCode {
-			feedStage = &loaded.Stages[index]
-			break
-		}
-	}
-	if feedStage == nil || feedStage.OutputRef == nil {
-		t.Fatal("preflight News Feed Run has no persisted Feed Stage output")
-	}
-	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
-	resource, err := stageOutputResources.GetStageOutputResource(ctx, *feedStage.OutputRef)
-	if err != nil {
-		t.Fatalf("read preflight News Feed Stage output: %v", err)
-	}
-	var payload newsstage.FeedCollectionOutput
-	if err := json.Unmarshal(resource.Content, &payload); err != nil {
-		t.Fatalf("decode preflight News Feed Stage output: %v", err)
-	}
-	if payload.IngestedCount == 0 {
-		t.Fatalf("preflight News Feed Run ingested no Evidence: %+v", payload)
-	}
-	newsIDs := make(map[string]struct{})
-	for _, source := range payload.Sources {
-		for _, newsID := range source.NewsIDs {
-			newsIDs[newsID] = struct{}{}
-		}
-	}
-	if len(newsIDs) == 0 {
-		t.Fatalf("preflight News Feed Run produced no News IDs: %+v", payload)
-	}
-	stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	if err := component.Stop(stopCtx); err != nil {
-		stopCancel()
-		t.Fatalf("stop preflight News Feed Worker Runtime: %v", err)
-	}
-	stopCancel()
-	stopped = true
-	// Feed Observation 使用应用时钟，Run.SystemAsOf 使用数据库时钟。
-	// 直接等待 MariaDB UTC 时钟越过所有预采集版本/观察时间，不能假设固定 sleep 足以覆盖时钟偏差。
-	latestObservedAt := latestReportNewsObservationAt(t, ctx, db, newsIDs)
-	waitForReportNewsDatabaseClock(t, ctx, db, latestObservedAt.Add(time.Second))
-	return newsIDs, latestObservedAt
-}
-
-func latestReportNewsObservationAt(
-	t *testing.T,
-	ctx context.Context,
-	db *sql.DB,
-	newsIDs map[string]struct{},
-) time.Time {
-	t.Helper()
-	var latest time.Time
-	for newsID := range newsIDs {
-		var observedAt sql.NullTime
-		err := db.QueryRowContext(ctx, `SELECT MAX(GREATEST(v.observed_at, o.observed_at))
-			FROM news_item_versions v
-			INNER JOIN news_observations o
-				ON o.observation_id = v.observation_id AND o.news_id = v.news_id
-			WHERE v.news_id = ?`, newsID).Scan(&observedAt)
-		if err != nil {
-			t.Fatalf("read preflight News PIT observation time for %s: %v", newsID, err)
-		}
-		if !observedAt.Valid {
-			t.Fatalf("preflight News ID %s has no persisted PIT observation time", newsID)
-		}
-		if observedAt.Time.After(latest) {
-			latest = observedAt.Time.UTC()
-		}
-	}
-	if latest.IsZero() {
-		t.Fatal("preflight News Evidence has no persisted PIT observation timestamp")
-	}
-	return latest
-}
-
-func waitForReportNewsDatabaseClock(
-	t *testing.T,
-	ctx context.Context,
-	db *sql.DB,
-	boundary time.Time,
-) {
-	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		var databaseNow time.Time
-		if err := db.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&databaseNow); err != nil {
-			t.Fatalf("read MariaDB UTC clock before report Run: %v", err)
-		}
-		if databaseNow.UTC().After(boundary.UTC()) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("MariaDB UTC clock did not pass preflight News PIT boundary: database_now=%s boundary=%s",
-				databaseNow.UTC(), boundary.UTC())
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-}
-
 type capturingReportProjector struct {
 	delegate researchflowbootstrap.ReportProjector
 	mu       sync.Mutex
@@ -789,7 +620,7 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("create report L3 News Repository: %v", err)
 	}
 	owner, err := newResearchflowOwnerComposition(
-		ctx, shared, newsRepository, feedConfig, capacity, 90*time.Second, dataModule,
+		ctx, shared, newsRepository, newsconfig.Config{}, capacity, 90*time.Second, dataModule,
 	)
 	if err != nil {
 		t.Fatalf("create report L3 Owner composition: %v", err)
@@ -813,11 +644,8 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
 	}
 
-	// 先通过公开的 News Feed Researchflow 工作流完成真实采集，
-	// 确保报告 Run 创建前已有可供 PIT 读取的 News Observation。
-	preflightNewsIDs, preflightNewsObservedAt := precollectReportResearchNewsEvidence(t, ctx, owner, capacity, principalCtx, db)
-
-	// Feed 已在独立的预刷新 Run 中完成；报告 Run 只消费创建前准备并冻结的 NewsID。
+	// 无 Feed/Search Provider 配置时，CreateRun 参数预处理会冻结明确的空新闻输入；
+	// 报告 Run 不会在 Stage 执行期间临时补搜，也不会伪造 News Evidence。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatalf("read report L3 Quant parameters: %v", err)
@@ -829,10 +657,6 @@ func runReportResearchMariaDBRedisL3(
 	})
 	if err != nil {
 		t.Fatalf("create report.research Run: %v", err)
-	}
-	if !created.Run.SystemAsOf.After(preflightNewsObservedAt) {
-		t.Fatalf("preflight News Evidence is not visible at report Run SystemAsOf: latest_observed_at=%s run_system_as_of=%s",
-			preflightNewsObservedAt, created.Run.SystemAsOf)
 	}
 	if len(created.Stages) != 5 {
 		t.Fatalf("report.research created %d Stages, want 5", len(created.Stages))
@@ -886,6 +710,8 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("terminal report L3 Run has %d Stages, want 5", len(loaded.Stages))
 	}
 	for _, stage := range loaded.Stages {
+		t.Logf("report L3 Stage: code=%s status=%s reasons=%v output_ref=%v",
+			stage.StageCode, stage.Status, stage.ReasonCodes, stage.OutputRef)
 		if !researchflowdomain.StageStatus(stage.Status).Terminal() || stage.OutputRef == nil {
 			t.Fatalf("report L3 Stage %s did not persist a terminal output: %+v", stage.StageCode, stage)
 		}
@@ -912,16 +738,13 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(preparedResource.Content, &preparedEvidence); err != nil {
 		t.Fatalf("decode report L3 prepared News Evidence output: %v", err)
 	}
-	if preparedEvidence.FeedNewsCount != len(preparedEvidence.NewsIDs) {
-		t.Fatalf("prepared Feed News count=%d, NewsID count=%d", preparedEvidence.FeedNewsCount, len(preparedEvidence.NewsIDs))
-	}
-	for _, newsID := range preparedEvidence.NewsIDs {
-		if _, exists := preflightNewsIDs[newsID]; !exists {
-			t.Fatalf("report L3 prepared NewsID %s was not present in pre-Run Feed observations", newsID)
-		}
+	if preparedEvidence.Status != "partial" || preparedEvidence.FeedNewsCount != 0 ||
+		len(preparedEvidence.NewsIDs) != 0 ||
+		!containsString(preparedEvidence.Diagnostics, "news_online_search_skipped") {
+		t.Fatalf("report L3 should freeze an explicit no-news input without fabricating evidence: %+v", preparedEvidence)
 	}
 	if loaded.Run.Status != string(researchflowdomain.RunPartial) {
-		t.Fatalf("report L3 Run status=%s, want partial because SMA20 is degraded under the current independent-stage policy; prepared News Evidence=%+v; stages=%+v",
+		t.Fatalf("report L3 Run status=%s, want partial because Quant inputs are incomplete under the independent-stage policy; prepared News Evidence=%+v; stages=%+v",
 			loaded.Run.Status, preparedEvidence, loaded.Stages)
 	}
 
@@ -984,14 +807,17 @@ func runReportResearchMariaDBRedisL3(
 	}
 	if payload.SchemaVersion != "2.4.0" || payload.RunRef != created.Run.RunRef ||
 		len(payload.Sources.QuantResultRefs) != 4 ||
-		len(payload.Sources.EvidenceRefs) == 0 ||
-		len(payload.Sources.ClaimRefs) > len(payload.Sources.EvidenceRefs) ||
-		len(payload.Conclusion.NewsConclusionRefs) != len(payload.Sources.ClaimRefs) ||
+		len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
+		len(payload.Conclusion.NewsConclusionRefs) != 0 ||
 		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
-		t.Fatalf("unexpected persisted report L3 content: %+v", payload)
+		t.Fatalf("unexpected persisted no-news report L3 content: %+v", payload)
 	}
 	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
-		len(payload.Conclusion.DegradeReasons) == 0 {
-		t.Fatalf("real News time/availability limits must be disclosed without blocking the report: %+v", payload.Conclusion)
+		!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") ||
+		!containsString(payload.Conclusion.DegradeReasons, "news_stage_degraded") ||
+		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:indicator") ||
+		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:trend") ||
+		!containsString(payload.Conclusion.DegradeReasons, "result_not_completed") {
+		t.Fatalf("no-news and incomplete Quant inputs must be disclosed without blocking report persistence: %+v", payload.Conclusion)
 	}
 }
