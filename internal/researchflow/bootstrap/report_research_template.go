@@ -17,7 +17,7 @@ import (
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
 	reportResearchWorkflowTemplateVersion       = "1.2.0"
-	reportResearchCombinedOutputRegistryVersion = "3.0.0"
+	reportResearchCombinedOutputRegistryVersion = "3.1.0"
 	reportResearchPrepareEvidenceRetryPolicyRef = "report.research.news_prepare_evidence.retry@1.0.0"
 )
 
