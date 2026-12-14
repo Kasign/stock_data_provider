@@ -584,3 +584,28 @@ func canonicalHashForTest(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
 }
+
+
+func TestMemoryIdentityTransactionLocksProviderOnlyPolicy(t *testing.T) {
+	repository := &memoryIdentityRepository{
+		providerOutputPolicy: domain.ProviderOutputPolicy{Status: domain.AuthorizationApproved},
+		providerOutputPolicyRef: "provider-ref",
+		providerOutputPolicyVersionID: "provider-v1",
+	}
+	err := repository.WithinIdentityTransaction(context.Background(), func(tx IdentityTransaction) error {
+		policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
+		if !ok {
+			t.Fatal("identity transaction does not expose policy locking")
+		}
+		_, endpoint, provider, lockErr := policyTx.LockCurrentIngestPolicies(
+			context.Background(), "", "", "", "", "provider-ref", "provider-v1",
+		)
+		if lockErr != nil || endpoint != nil || provider == nil || provider.Status != domain.AuthorizationApproved {
+			t.Fatalf("provider-only policy lock failed: endpoint=%+v provider=%+v err=%v", endpoint, provider, lockErr)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

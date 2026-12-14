@@ -1,7 +1,9 @@
 package storage
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
@@ -100,5 +102,53 @@ func TestObservationPolicyVersionsRejectsPartialOptionalPolicyReference(t *testi
 	got := observationPolicyVersions(observation)
 	if len(got) != 2 || got[0].PolicyRef != "endpoint-a" || got[0].PolicyVersion != "" {
 		t.Fatalf("partial endpoint policy reference was silently omitted: %+v", got)
+	}
+}
+
+
+func TestObservationPolicyVersionsSupportsProviderOnlySearchObservation(t *testing.T) {
+	observation := domain.Observation{
+		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
+		ProviderOutputPolicyVersionID: "provider-v1",
+	}
+	got := observationPolicyVersions(observation)
+	want := []domain.AuthorizationPolicyVersion{{
+		PolicyType: domain.NewsPolicyTypeProviderOutput,
+		PolicyRef: "brave-output", PolicyVersion: "provider-v1",
+	}}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("provider-only policy versions=%+v, want %+v", got, want)
+	}
+}
+
+func TestBuildCurrentNewsAuthorizationPolicySetSupportsProviderOnlySearchObservation(t *testing.T) {
+	observation := domain.Observation{
+		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
+		ProviderOutputPolicyVersionID: "provider-v1",
+	}
+	payload, err := json.Marshal(domain.ProviderOutputPolicy{
+		Status: domain.AuthorizationApproved,
+		AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
+		AllowRequestProcessing: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := domain.NewsPolicyVersion{
+		PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: "brave-output",
+		PolicyVersion: "provider-v1", Payload: payload,
+	}
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	got, err := buildCurrentNewsAuthorizationPolicySet(
+		observation, "research_analysis", domain.AuthorizationContentSummary,
+		map[string]domain.NewsPolicyVersion{domain.NewsPolicyTypeProviderOutput+"\x00brave-output": version}, now,
+	)
+	if err != nil {
+		t.Fatalf("buildCurrentNewsAuthorizationPolicySet() error = %v", err)
+	}
+	if len(got.Policies) != 1 || got.Policies[0].PolicyType != domain.NewsPolicyTypeProviderOutput ||
+		!got.Policies[0].Allows || got.Policies[0].PolicyVersion != "provider-v1" {
+		t.Fatalf("provider-only current policy set=%+v", got)
 	}
 }

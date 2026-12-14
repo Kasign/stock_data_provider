@@ -54,6 +54,9 @@ func newSearchCandidateIngestor(
 		policyByCode[policy.ProviderCode] = policy
 	}
 	bindings := providerPolicyBindings(policies)
+	if len(bindings) == 0 {
+		return &SearchCandidateIngestor{policies: policyByCode}, nil
+	}
 	policyCatalog, err := newsprovider.NewStaticOutputPolicyCatalog(bindings)
 	if err != nil {
 		return nil, err
