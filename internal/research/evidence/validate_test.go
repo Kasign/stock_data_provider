@@ -87,6 +87,9 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 		{"invalid source owner", func(e *Evidence) { e.SourceOwner = "platform" }, "source_owner"},
 		{"news evidence without source version", func(e *Evidence) { e.SourceVersion = nil }, "source_version is required"},
 		{"missing source ref", func(e *Evidence) { e.SourceRef = " " }, "source_ref"},
+		{"blank discovery provider", func(e *Evidence) { value := " "; e.DiscoveryProvider = &value; setFingerprint(t, e) }, "discovery_provider"},
+		{"blank publisher name", func(e *Evidence) { value := ""; e.PublisherName = &value; setFingerprint(t, e) }, "publisher_name"},
+		{"padded publisher domain", func(e *Evidence) { value := " publisher.example "; e.PublisherDomain = &value; setFingerprint(t, e) }, "publisher_domain"},
 		{"padded source ref", func(e *Evidence) { e.SourceRef = " news_ref" }, "surrounding whitespace"},
 		{"nil derived refs", func(e *Evidence) { e.DerivedFromRefs = nil }, "non-null arrays"},
 		{"duplicate subject refs", func(e *Evidence) { e.SubjectRefs = []string{"600000.SH", "600000.SH"} }, "duplicate"},
@@ -197,6 +200,24 @@ func TestFingerprintExcludesIdentityButTracksSemantics(t *testing.T) {
 	}
 	if changed == baseline {
 		t.Fatal("semantic changes must change content fingerprint")
+	}
+	for _, tc := range []struct {
+		name string
+		mutate func(*Evidence)
+	}{
+		{"discovery provider", func(e *Evidence) { value := "brave"; e.DiscoveryProvider = &value }},
+		{"publisher name", func(e *Evidence) { value := "示例发布者"; e.PublisherName = &value }},
+		{"publisher domain", func(e *Evidence) { value := "publisher.example"; e.PublisherDomain = &value }},
+	} {
+		candidate := goldenEvidence(t)
+		tc.mutate(&candidate)
+		fingerprint, fingerprintErr := candidate.ComputeContentFingerprint()
+		if fingerprintErr != nil {
+			t.Fatalf("%s fingerprint: %v", tc.name, fingerprintErr)
+		}
+		if fingerprint == goldenFingerprint {
+			t.Errorf("%s must affect the Evidence content fingerprint", tc.name)
+		}
 	}
 }
 
