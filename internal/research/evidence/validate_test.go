@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const goldenFingerprint = "56ddf6b7f4c1964ebaa0489dc26e3f34a8a37950080d9e31dd687bddcd7af3cd"
+const goldenFingerprint = "c75cba198bcdbf549860d76c95c5e91a624fd654b5c7b031f25462b929d77959"
 
 func goldenEvidence(t *testing.T) Evidence {
 	t.Helper()
