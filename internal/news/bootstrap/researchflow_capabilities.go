@@ -7,6 +7,7 @@ import (
 
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -17,6 +18,8 @@ type ResearchflowCapabilities struct {
 	declaration      stageport.ModuleCapabilities
 	feedSources      []newsconfig.FeedSource
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
+	feedAdapter      *newsstage.FeedCollectionAdapter
+	feedResourceRefs []string
 }
 
 // NewResearchflowCapabilities assembles News Search and optional Feed execution
@@ -98,6 +101,8 @@ func NewResearchflowCapabilities(
 	if feed != nil {
 		result.feedSources = append([]newsconfig.FeedSource(nil), feed.SourcePolicies...)
 		result.providerPolicies = append([]newsconfig.ProviderOutputPolicyRegistration(nil), feed.ProviderPolicies...)
+		result.feedAdapter = feed.Adapter
+		result.feedResourceRefs = append([]string(nil), feed.ResourceRefs...)
 	}
 	return result, nil
 }

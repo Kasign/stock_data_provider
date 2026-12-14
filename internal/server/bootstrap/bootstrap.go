@@ -251,6 +251,17 @@ func Run(ctx context.Context) (runErr error) {
 	if err := lifecycle.Register(marketDataComponent{module: marketDataModule}); err != nil {
 		return fmt.Errorf("注册 Data Module 生命周期失败: %w", err)
 	}
+	if serverRole != serverconfig.RoleAPI && researchflowExecution != nil && researchflowExecution.newsCapabilities != nil {
+		feedWorker, workerErr := researchflowExecution.newsCapabilities.NewFeedRefreshWorker(slog.Default())
+		if workerErr != nil {
+			return fmt.Errorf("创建 News Feed 独立刷新 Worker 失败: %w", workerErr)
+		}
+		if feedWorker != nil {
+			if err := lifecycle.Register(feedWorker); err != nil {
+				return fmt.Errorf("注册 News Feed 独立刷新 Worker 生命周期失败: %w", err)
+			}
+		}
+	}
 	if serverRole != serverconfig.RoleAPI {
 		newsRetention, retentionErr := newsmodulebootstrap.NewRetentionWorker(newsRepository, newsmodulebootstrap.RetentionConfig{
 			Interval: processConfig.NewsRetention.Interval, BatchSize: processConfig.NewsRetention.BatchSize,
