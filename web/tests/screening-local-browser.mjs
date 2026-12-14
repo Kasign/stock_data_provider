@@ -136,11 +136,13 @@ try {
   await page.locator("#screening-local-result-filter").selectOption("matched");
   await page.locator("#screening-local-results-body input[data-screening-local-select-symbol]").check();
   assert.equal(await page.locator("#screening-local-select-count").textContent(), "已选择 1 只");
-  await page.locator("#screening-local-add-watchlist").click();
+  const addWatchlistButton = page.locator("#screening-local-add-watchlist");
+  assert.equal(await addWatchlistButton.isEnabled(), true, "selecting a matched result must enable batch add");
+  await addWatchlistButton.click();
   let watchlist = await page.evaluate(() => JSON.parse(localStorage.getItem("stock-provider-webui.watchlist.v1") || "[]"));
   assert.equal(watchlist.length, 1);
   assert.equal(watchlist[0].symbol, "600001.SH");
-  assert.match(await page.locator("#screening-local-batch-feedback").textContent(), /新增 1 只/);
+  assert.match(await page.locator("#screening-local-batch-feedback").textContent(), /新增 1 只/, "batch add did not complete; pageErrors=" + pageErrors.join("\n"));
   await page.evaluate(() => localStorage.setItem("stock-provider-webui.watchlist-groups.v1", JSON.stringify({
     groups: ["未分组", "重点观察"], assignments: {}
   })));
