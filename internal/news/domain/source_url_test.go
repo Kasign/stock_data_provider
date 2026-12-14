@@ -112,7 +112,6 @@ func TestEvaluateSourceURLAllowsUnregisteredArticleHostsForSearchResults(t *test
 	}
 }
 
-
 func TestEvaluateSearchResultURLAllowsArbitraryPublisherHostButRejectsUnsafeTargets(t *testing.T) {
 	decision := EvaluateSearchResultURL("https://publisher.example/news/1#section")
 	if !decision.Allowed || decision.CanonicalURL != "https://publisher.example/news/1" {

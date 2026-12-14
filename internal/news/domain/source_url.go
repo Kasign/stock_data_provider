@@ -142,7 +142,6 @@ func validSourceHost(host string) bool {
 	return true
 }
 
-
 // EvaluateSearchResultURL validates an externally discovered article URL without
 // authorizing an outbound request. Search results may point to any public host,
 // but never to local, private, link-local, or otherwise non-public IP addresses.

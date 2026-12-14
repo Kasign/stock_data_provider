@@ -160,7 +160,6 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 	)
 }
 
-
 // IngestSearchProviderCandidate 将搜索 Provider 发现的文章候选写入 News。
 // 搜索 Provider 仅是发现渠道，不伪装成 Publisher Source 或文章 Endpoint。
 type IngestSearchProviderCandidate struct {
@@ -226,9 +225,9 @@ func (u *IngestSearchProviderCandidate) Execute(
 		CrossRequestCache: request.CrossRequestCache,
 	}
 	trace := ObservationPolicyTrace{
-		ProviderOutputPolicyRef: strings.TrimSpace(binding.PolicyRef),
+		ProviderOutputPolicyRef:       strings.TrimSpace(binding.PolicyRef),
 		ProviderOutputPolicyVersionID: strings.TrimSpace(binding.PolicyVersion),
-		PolicyEvaluatedAt: evaluatedAt, Retention: request.Retention,
+		PolicyEvaluatedAt:             evaluatedAt, Retention: request.Retention,
 		PreserveExistingContent: true,
 	}
 	return u.ingest.executeWithPolicyTraceAndCheck(

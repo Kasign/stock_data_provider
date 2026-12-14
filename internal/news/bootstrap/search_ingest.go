@@ -32,7 +32,7 @@ type SearchProviderIngestResult struct {
 }
 
 type SearchCandidateIngestor struct {
-	useCase   *newsapp.IngestSearchProviderCandidate
+	useCase  *newsapp.IngestSearchProviderCandidate
 	policies map[string]newsconfig.ProviderOutputPolicyRegistration
 }
 

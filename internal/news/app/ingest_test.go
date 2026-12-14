@@ -585,11 +585,10 @@ func canonicalHashForTest(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-
 func TestMemoryIdentityTransactionLocksProviderOnlyPolicy(t *testing.T) {
 	repository := &memoryIdentityRepository{
-		providerOutputPolicy: domain.ProviderOutputPolicy{Status: domain.AuthorizationApproved},
-		providerOutputPolicyRef: "provider-ref",
+		providerOutputPolicy:          domain.ProviderOutputPolicy{Status: domain.AuthorizationApproved},
+		providerOutputPolicyRef:       "provider-ref",
 		providerOutputPolicyVersionID: "provider-v1",
 	}
 	err := repository.WithinIdentityTransaction(context.Background(), func(tx IdentityTransaction) error {

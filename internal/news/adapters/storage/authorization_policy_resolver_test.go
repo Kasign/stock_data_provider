@@ -105,7 +105,6 @@ func TestObservationPolicyVersionsRejectsPartialOptionalPolicyReference(t *testi
 	}
 }
 
-
 func TestObservationPolicyVersionsSupportsProviderOnlySearchObservation(t *testing.T) {
 	observation := domain.Observation{
 		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
@@ -114,7 +113,7 @@ func TestObservationPolicyVersionsSupportsProviderOnlySearchObservation(t *testi
 	got := observationPolicyVersions(observation)
 	want := []domain.AuthorizationPolicyVersion{{
 		PolicyType: domain.NewsPolicyTypeProviderOutput,
-		PolicyRef: "brave-output", PolicyVersion: "provider-v1",
+		PolicyRef:  "brave-output", PolicyVersion: "provider-v1",
 	}}
 	if len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("provider-only policy versions=%+v, want %+v", got, want)
@@ -127,9 +126,9 @@ func TestBuildCurrentNewsAuthorizationPolicySetSupportsProviderOnlySearchObserva
 		ProviderOutputPolicyVersionID: "provider-v1",
 	}
 	payload, err := json.Marshal(domain.ProviderOutputPolicy{
-		Status: domain.AuthorizationApproved,
-		AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-		AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
+		Status:                 domain.AuthorizationApproved,
+		AllowedPurposes:        []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds:    []domain.ContentKind{domain.ContentAbstract},
 		AllowRequestProcessing: true,
 	})
 	if err != nil {
@@ -142,7 +141,7 @@ func TestBuildCurrentNewsAuthorizationPolicySetSupportsProviderOnlySearchObserva
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	got, err := buildCurrentNewsAuthorizationPolicySet(
 		observation, "research_analysis", domain.AuthorizationContentSummary,
-		map[string]domain.NewsPolicyVersion{domain.NewsPolicyTypeProviderOutput+"\x00brave-output": version}, now,
+		map[string]domain.NewsPolicyVersion{domain.NewsPolicyTypeProviderOutput + "\x00brave-output": version}, now,
 	)
 	if err != nil {
 		t.Fatalf("buildCurrentNewsAuthorizationPolicySet() error = %v", err)

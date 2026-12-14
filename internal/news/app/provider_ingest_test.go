@@ -294,7 +294,6 @@ func TestIngestProviderCandidateStopsAfterContextCancellationAtPolicyBoundaries(
 	}
 }
 
-
 func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 	registration := validProviderIngestRegistration()
 	binding := validProviderIngestPolicy()
@@ -318,7 +317,7 @@ func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 			RawURL: "https://publisher.example/article/1", Title: "publisher headline",
 			ProviderSummary: "provider excerpt",
 		},
-		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		Purpose:   domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
 		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Hour,
 	})
 	if err != nil {

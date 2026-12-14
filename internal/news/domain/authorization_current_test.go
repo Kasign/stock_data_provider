@@ -53,7 +53,6 @@ func TestEvaluateNewsObservationCurrentPoliciesAllowsOnlyConfiguredPolicies(t *t
 	}
 }
 
-
 func TestEvaluateNewsObservationCurrentPoliciesAllowsProviderOnlyObservation(t *testing.T) {
 	now := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
 	observation := Observation{
