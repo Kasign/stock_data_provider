@@ -174,7 +174,10 @@ func researchEvidenceRecordFromPIT(
 		ContentLevel:          actualEvidenceContentLevel(layers),
 		SystemAsOf:            request.SystemAsOf.UTC(),
 		RelationStatus:        EvidenceRelationNotProvided,
-		RelationRefs:          []string{},
+		RelationRefs:          append([]string{}, pit.Observation.Candidate.SubjectRefs...),
+	}
+	if len(record.RelationRefs) > 0 {
+		record.RelationStatus = EvidenceRelationProvided
 	}
 	if pit.ProviderRef != "" {
 		provider := pit.ProviderRef

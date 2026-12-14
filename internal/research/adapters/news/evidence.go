@@ -202,7 +202,10 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 
 	version := record.VersionID
 	locator := record.NewsID
-	limitations := []string{"news_subject_refs_not_provided"}
+	limitations := []string{}
+	if len(record.RelationRefs) == 0 {
+		limitations = append(limitations, "news_subject_refs_not_provided")
+	}
 	if record.AvailableAt == nil {
 		limitations = append(limitations, "news_available_at_unverified")
 	}
@@ -218,7 +221,7 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		SourceLocator:    &locator,
 		DerivedFromRefs:  []string{},
 		ClaimRef:         nil,
-		SubjectRefs:      []string{},
+		SubjectRefs:      append([]string{}, record.RelationRefs...),
 		PublishedAt:      cloneTime(record.PublishedAt),
 		AvailableAt:      cloneTime(record.AvailableAt),
 		SystemObservedAt: record.SystemObservedAt.UTC(),

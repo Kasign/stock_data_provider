@@ -42,6 +42,7 @@ type Candidate struct {
 	PublisherDomain string     `json:"publisher_domain"`
 	Title           string     `json:"title"`
 	ProviderSummary string     `json:"provider_summary"`
+	SubjectRefs     []string   `json:"subject_refs"`
 	RawURL          string     `json:"raw_url"`
 	CanonicalURL    string     `json:"canonical_url"`
 	PublishedAtRaw  string     `json:"published_at_raw"`
@@ -165,6 +166,7 @@ func marshalSearchCandidates(result domain.SearchResult) (json.RawMessage, error
 			SourceItemID: candidate.SourceItemID, PublisherName: candidate.PublisherName,
 			Author: candidate.Author, PublisherDomain: candidate.PublisherDomain,
 			Title: candidate.Title, ProviderSummary: candidate.ProviderSummary,
+			SubjectRefs: append([]string{}, candidate.SubjectRefs...),
 			RawURL: candidate.RawURL, CanonicalURL: candidate.CanonicalURL,
 			PublishedAtRaw: candidate.PublishedAtRaw, PublishedAt: toUTC(candidate.PublishedAt),
 			FetchedAt: toUTC(candidate.FetchedAt), NormalizedAt: toUTC(candidate.NormalizedAt),
