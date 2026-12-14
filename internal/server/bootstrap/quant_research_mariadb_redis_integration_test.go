@@ -609,12 +609,6 @@ func runReportResearchMariaDBRedisL3(
 	precollectedLimitPoolAsOf time.Time,
 ) {
 	t.Helper()
-	sourceID := fmt.Sprintf("report-l3-bbc-feed-%d", time.Now().UTC().UnixNano())
-	// 使用真实 BBC RSS 源，保留 News Bootstrap 的真实 Feed Executor、采集、解析和入库链路。
-	feedConfig := newsFeedStartupConfigAt(
-		t, sourceID, "source-policy-v1", "", "operator-authorization:"+sourceID+":v1",
-		"https://feeds.bbci.co.uk/news/rss.xml", "feeds.bbci.co.uk", "BBC News", "bbc.co.uk",
-	)
 	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
 		t.Fatalf("create report L3 News Repository: %v", err)
