@@ -478,9 +478,7 @@ try {
     body: JSON.stringify({ error: { message: "not configured" } })
   }));
   await noCredentialPage.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-  await openStocksView(noCredentialPage);
-  await noCredentialPage.locator("#symbol-input").fill("600519.SH");
-  await noCredentialPage.locator('.nav-link[data-view="research"]').click();
+  await openStockFinancialPanel(noCredentialPage, "600519.SH");
   await noCredentialPage.locator("#load-valuations").click();
   await noCredentialPage.waitForFunction(() => document.querySelector("#valuations-error")?.textContent.includes("Root Server 的 Provider 配置"));
   for (const selector of [
