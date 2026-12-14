@@ -50,6 +50,14 @@ const openStocksView = async targetPage => {
   }
   await stocksLink.click();
 };
+const openStockFinancialPanel = async (targetPage, symbol) => {
+  await openStocksView(targetPage);
+  await targetPage.locator("#symbol-input").fill(symbol);
+  await targetPage.evaluate(value => { window.location.hash = "#stock/" + value; }, symbol);
+  await targetPage.locator("#stock-view").waitFor({ state: "visible" });
+  await targetPage.locator('[data-subview-tabs="stock"] [data-subview="financial"]').click();
+  await targetPage.locator("#stock-panel-financial").waitFor({ state: "visible" });
+};
 function waitWithTimeout(promise, timeoutMs, message) {
   let timer;
   return Promise.race([
@@ -369,16 +377,12 @@ try {
   await researchSettingsSyncPage.close();
 
   // 跨标签页场景使用 000001.SZ；恢复到旧标的后再执行原有的迟到财务响应测试。
-  await openStocksView(page);
-  await page.locator("#symbol-input").fill("600519.SH");
-  await page.locator('.nav-link[data-view="research"]').click();
+  await openStockFinancialPanel(page, "600519.SH");
   await page.locator("#load-fundamentals").click();
   await waitWithTimeout(oldRequestStarted, 10000, "等待旧标的财务请求启动超时");
 
   // 切换标的后必须中止旧请求，并恢复所有请求按钮，包括财务指标按钮。
-  await openStocksView(page);
-  await page.locator("#symbol-input").fill("000001.SZ");
-  await page.locator('.nav-link[data-view="research"]').click();
+  await openStockFinancialPanel(page, "000001.SZ");
   await page.waitForFunction(() => {
     const button = document.querySelector("#load-fundamentals");
     return button && !button.disabled && button.textContent.includes("读取财务指标");
