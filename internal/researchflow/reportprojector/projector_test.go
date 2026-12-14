@@ -163,7 +163,7 @@ func projectionRequest() application.RunResultProjectionRequest {
 		TemplateRef: "report.research", TemplateVersion: "1.0.0",
 		StageOutcomes: map[string]string{
 			"news.prepare_evidence": "succeeded",
-			"quant.sma20":        "failed", "quant.factor": "failed",
+			"quant.sma20":           "failed", "quant.factor": "failed",
 			"quant.trend": "succeeded", "quant.risk": "succeeded",
 		},
 	}

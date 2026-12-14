@@ -845,7 +845,6 @@ func TestModuleWorkflowSetWithoutReportTemplateDoesNotRequireProjector(t *testin
 	}
 }
 
-
 func TestBuildModuleWorkflowSetDeclaresCompleteReportWithoutFeedSources(t *testing.T) {
 	declarations := []stageport.ModuleCapabilities{
 		workflowTestNewsCapabilities(false),
