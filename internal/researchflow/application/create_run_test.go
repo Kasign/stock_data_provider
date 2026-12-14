@@ -22,6 +22,17 @@ func (s identityStub) AuthenticatedCallerRef(context.Context) (string, error) { 
 func (s identityStub) OriginatingRequestID(context.Context) *string           { return s.requestID }
 func (s identityStub) CorrelationID(context.Context) string                   { return s.correlation }
 
+type inputPreparerStub struct {
+	calls int
+	output json.RawMessage
+	err error
+}
+
+func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
+	s.calls++
+	return append(json.RawMessage(nil), s.output...), s.err
+}
+
 type clockStub struct{ now time.Time }
 
 func (s clockStub) NowUTC(context.Context) (time.Time, error) { return s.now, nil }
@@ -214,12 +225,34 @@ func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	preparer := &inputPreparerStub{output: json.RawMessage(`{"prepared":true}`)}
+	service.SetInputPreparer(preparer)
 	got, err := service.CreateRun(context.Background(), cmd)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Replayed || got.Run.RunRef != "run_existing" || reader.calls != 0 || ids.next != 0 || clock.calls != 0 {
-		t.Fatalf("expected replay before template lookup, ID allocation or clock read: %#v, template_calls=%d, ids=%d, clock_calls=%d", got, reader.calls, ids.next, clock.calls)
+	if !got.Replayed || got.Run.RunRef != "run_existing" || reader.calls != 0 || ids.next != 0 || clock.calls != 0 || preparer.calls != 0 {
+		t.Fatalf("expected replay before template lookup, ID allocation or clock read: %#v, template_calls=%d, ids=%d, clock_calls=%d preparer_calls=%d", got, reader.calls, ids.next, clock.calls, preparer.calls)
+	}
+}
+
+
+func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T) {
+	now := time.Date(2026, 12, 14, 4, 0, 0, 0, time.UTC)
+	repo := &repositoryStub{}
+	clock := &countingClockStub{now: now}
+	preparer := &inputPreparerStub{output: json.RawMessage(`{"prepared_news_ids":["news_1"]}`)}
+	service, err := NewCreateRunService(
+		identityStub{caller: "caller_1"}, clock, 30*time.Minute, &idsStub{},
+		&templatesStub{value: validTemplate()}, schemasStub{}, applicabilityStub{}, nil,
+		&resourcePoliciesStub{}, repo,
+	)
+	if err != nil { t.Fatal(err) }
+	service.SetInputPreparer(preparer)
+	if _, err := service.CreateRun(context.Background(), command(now)); err != nil { t.Fatal(err) }
+	if preparer.calls != 1 || clock.calls != 1 { t.Fatalf("preparer/clock calls = %d/%d, want 1/1", preparer.calls, clock.calls) }
+	if repo.created == nil || string(repo.created.Parameters) != `{"prepared_news_ids":["news_1"]}` {
+		t.Fatalf("prepared parameters were not frozen into Run: %#v", repo.created)
 	}
 }
 

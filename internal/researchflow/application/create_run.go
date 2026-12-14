@@ -96,7 +96,12 @@ func runDeadlineFromContext(ctx context.Context) (time.Time, bool) {
 	return deadline, ok && !deadline.IsZero()
 }
 
+type CreateRunInputPreparer interface {
+	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
+}
+
 type CreateRunService struct {
+	inputPreparer    CreateRunInputPreparer
 	identity         RequestIdentity
 	clock            DatabaseClock
 	runDeadline      time.Duration
@@ -113,6 +118,12 @@ type CreateRunService struct {
 // EnableCompleteReportProjection declares that this deployment assembles the
 // RunResult projector. Only then may a Run be created from a template that
 // declares output_kind=complete_report.
+func (s *CreateRunService) SetInputPreparer(preparer CreateRunInputPreparer) {
+	if s != nil {
+		s.inputPreparer = preparer
+	}
+}
+
 func (s *CreateRunService) EnableCompleteReportProjection() {
 	if s != nil {
 		s.completeReports = true
@@ -167,6 +178,18 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		}
 		existing.Replayed = true
 		return existing, nil
+	}
+	// Prepare optional external inputs only after idempotency replay has been ruled out.
+	// The original request fingerprint remains the idempotency identity; prepared
+	// parameters are frozen into this Run and are never re-fetched on replay.
+	if s.inputPreparer != nil {
+		prepared, prepareErr := s.inputPreparer.PrepareCreateRunParameters(
+			ctx, command.TemplateRef, command.TemplateVersion, append(json.RawMessage(nil), command.Parameters...),
+		)
+		if prepareErr != nil {
+			return CreateRunResult{}, fmt.Errorf("prepare CreateRun inputs: %w", prepareErr)
+		}
+		command.Parameters = append(json.RawMessage(nil), prepared...)
 	}
 	if correlationID == "" {
 		correlationID, err = s.ids.NewRef(ctx, "correlation")
