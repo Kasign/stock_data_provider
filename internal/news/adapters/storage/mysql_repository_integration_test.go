@@ -2354,3 +2354,99 @@ func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
 		t.Fatalf("current policy version = %q, want source-policy-v2", currentVersion)
 	}
 }
+
+
+func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIntegration(t *testing.T) {
+	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set NEWS_MARIADB_TEST_DSN to run Provider-only Search policy integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(4)
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+		t.Fatal(err)
+	}
+	repository, err := NewMySQLRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	providerRef := "search-provider-policy-" + suffix
+	providerV1, providerV2 := "provider-v1-"+suffix, "provider-v2-"+suffix
+	defer func() {
+		_, _ = db.ExecContext(context.Background(),
+			"DELETE FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			domain.NewsPolicyTypeProviderOutput, providerRef,
+		)
+		_, _ = db.ExecContext(context.Background(),
+			"DELETE FROM news_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			domain.NewsPolicyTypeProviderOutput, providerRef,
+		)
+	}()
+	makeProviderPolicy := func() []byte {
+		payload, marshalErr := json.Marshal(domain.ProviderOutputPolicy{
+			Status: domain.AuthorizationApproved,
+			AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
+			AllowRequestProcessing: true,
+			AllowedStorageModes: []domain.StorageMode{domain.StoragePersistentExcerpt},
+			MaxPersistenceRetention: time.Hour,
+			EffectiveAt: time.Now().UTC().Add(-time.Minute),
+			EvidenceRef: "integration-search-provider-output-evidence",
+		})
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		return payload
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV1, makeProviderPolicy()); err != nil {
+		t.Fatalf("publish Provider output policy v1: %v", err)
+	}
+	lock := func(version string) (*domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
+		var endpoint *domain.EndpointPolicy
+		var provider *domain.ProviderOutputPolicy
+		err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+			policyTx, ok := tx.(app.CurrentIngestPolicyIdentityTransaction)
+			if !ok {
+				return errors.New("identity transaction does not expose current policy locking")
+			}
+			_, endpointValue, providerValue, lockErr := policyTx.LockCurrentIngestPolicies(
+				ctx, "", "", "", "", providerRef, version,
+			)
+			if lockErr != nil {
+				return lockErr
+			}
+			endpoint, provider = endpointValue, providerValue
+			return nil
+		})
+		return endpoint, provider, err
+	}
+	endpoint, provider, err := lock(providerV1)
+	if err != nil || endpoint != nil || provider == nil ||
+		provider.Status != domain.AuthorizationApproved || provider.EvidenceRef != "integration-search-provider-output-evidence" {
+		t.Fatalf("Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV2, makeProviderPolicy()); err != nil {
+		t.Fatalf("publish Provider output policy v2: %v", err)
+	}
+	if _, _, err := lock(providerV1); !errors.Is(err, app.ErrNewsCurrentPolicyUnavailable) {
+		t.Fatalf("stale Provider-only policy version error=%v, want unavailable", err)
+	}
+	endpoint, provider, err = lock(providerV2)
+	if err != nil || endpoint != nil || provider == nil || provider.Status != domain.AuthorizationApproved {
+		t.Fatalf("current Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
+	}
+}
