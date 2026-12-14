@@ -70,10 +70,11 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 		t.Fatal(err)
 	}
 	declaration := capabilities.Declaration()
-	if len(declaration.Stages) != 1 ||
+	if len(declaration.Stages) != 2 ||
 		declaration.Stages[0].Registration.StageCode != newsbootstrap.NewsSearchStageCode ||
+		declaration.Stages[1].Registration.StageCode != newsbootstrap.NewsPrepareEvidenceStageCode ||
 		len(declaration.OutputRegistries) != 1 {
-		t.Fatalf("unconfigured Feed must expose one Search capability and its output contract: %+v", declaration)
+		t.Fatalf("unconfigured Feed must expose Search and Prepare Evidence capabilities with their output contract: %+v", declaration)
 	}
 
 	adapter, err := newsstage.NewSearchCandidatesAdapter(newsapp.NewSearchCandidates(

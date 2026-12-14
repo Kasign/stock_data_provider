@@ -36,15 +36,21 @@ func workflowTestEntry(stageCode, outputType, schemaVersion, payloadRef, quality
 }
 
 func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
-	stages := []stageport.StageCapability{{
-		Registration:       stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
-		ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
-	}}
-	entries := []stageport.OutputEntry{workflowTestEntry(
-		newsstagecontract.SearchCandidatesStageCode, newsstagecontract.SearchCandidatesOutputType,
-		newsstagecontract.SearchCandidatesSchemaVersion, newsstagecontract.SearchCandidatesPayloadSchemaRef,
-		newsstagecontract.SearchCandidatesQualitySummarySchemaRef,
-	)}
+	stages := []stageport.StageCapability{
+		{
+			Registration: stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
+			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
+		},
+		{Registration: stageport.Registration{StageCode: newsstagecontract.PrepareEvidenceStageCode, Executor: workflowTestStageExecutor{}}},
+	}
+	entries := []stageport.OutputEntry{
+		workflowTestEntry(newsstagecontract.SearchCandidatesStageCode, newsstagecontract.SearchCandidatesOutputType,
+			newsstagecontract.SearchCandidatesSchemaVersion, newsstagecontract.SearchCandidatesPayloadSchemaRef,
+			newsstagecontract.SearchCandidatesQualitySummarySchemaRef),
+		workflowTestEntry(newsstagecontract.PrepareEvidenceStageCode, newsstagecontract.PrepareEvidenceOutputType,
+			newsstagecontract.PrepareEvidenceSchemaVersion, newsstagecontract.PrepareEvidencePayloadSchemaRef,
+			newsstagecontract.PrepareEvidenceQualitySummarySchemaRef),
+	}
 	inventories := []stageport.ResourceInventory{{
 		PolicyRef: stageport.NewsSearchConfiguredProvidersRef, Kind: stageport.ResourceInventoryProviderCodes,
 		Values: []string{},
@@ -64,9 +70,9 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 			Values: []string{"source/endpoint@" + strings.Repeat("a", 64)},
 		})
 	}
-	version := "1.0.0"
+	version := "1.1.0"
 	if withFeed {
-		version = "1.2.0"
+		version = "1.3.0"
 	}
 	return stageport.ModuleCapabilities{
 		ModuleCode: "news", Stages: stages,
@@ -170,7 +176,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"1.2.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.3.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}

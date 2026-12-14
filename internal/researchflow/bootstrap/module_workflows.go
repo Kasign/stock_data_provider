@@ -126,7 +126,7 @@ func BuildModuleWorkflowSet(
 			return nil, errors.New("News capabilities have no Search Candidates Output Registry")
 		}
 		hasFeed := hasDeclaredStage(newsDeclaration, newsstagecontract.CollectFeedsStageCode)
-		newsPrepareDeclared := hasDeclaredStage(newsDeclaration, newsstagecontract.PrepareEvidenceStageCode)
+		newsPrepareDeclared = hasDeclaredStage(newsDeclaration, newsstagecontract.PrepareEvidenceStageCode)
 		searchVersion, feedVersion := newsRegistry.Version(), ""
 		if hasFeed {
 			searchVersion, feedVersion = "", newsRegistry.Version()

@@ -39,6 +39,8 @@ const (
 	quantResearchParameterSchemaVersion  = "1.0.0"
 	reportResearchParameterSchemaRef     = "doc/researchflow/schema/report-research-parameters-1.1.0.schema.json"
 	reportResearchParameterSchemaVersion = "1.1.0"
+	newsPrepareEvidenceParameterSchemaRef = "doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json"
+	newsPrepareEvidenceParameterSchemaVersion = "1.0.0"
 )
 
 var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
@@ -65,6 +67,27 @@ const newsSearchParameterSchemaDocument = `{
   },
   "required": ["query", "limit"],
   "additionalProperties": false
+}`
+
+const newsPrepareEvidenceParameterSchemaDocument = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:researchflow:news-prepare-evidence-parameters:1.0.0",
+  "title": "News Prepare Evidence Parameters",
+  "type": "object",
+  "properties": {
+    "status": {"type":"string","enum":["success","partial","empty","failed","skipped"]},
+    "news_ids": {"type":"array","items":{"type":"string","minLength":1},"uniqueItems":true},
+    "feed_news_count": {"type":"integer","minimum":0},
+    "search_status": {"type":"string"},
+    "search_failure_code": {"type":"string"},
+    "search_outcomes": {"type":"array","items":{"type":"object","properties":{"provider_code":{"type":"string","minLength":1},"status":{"type":"string","minLength":1},"candidate_count":{"type":"integer","minimum":0},"error_code":{"type":"string"},"retryable":{"type":"boolean"},"duration_ns":{"type":"integer","minimum":0},"observed_at":{"type":"string","format":"date-time"}},"required":["provider_code","status","candidate_count","error_code","retryable","duration_ns","observed_at"],"additionalProperties":false}},
+    "search_candidate_count": {"type":"integer","minimum":0},
+    "search_ingested_count": {"type":"integer","minimum":0},
+    "search_ingest_failed_count": {"type":"integer","minimum":0},
+    "diagnostics": {"type":"array","items":{"type":"string","minLength":1}}
+  },
+  "required":["status","news_ids","feed_news_count","search_status","search_failure_code","search_outcomes","search_candidate_count","search_ingested_count","search_ingest_failed_count","diagnostics"],
+  "additionalProperties":false
 }`
 
 const newsFeedParameterSchemaDocument = `{
@@ -322,6 +345,8 @@ func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 	switch ref {
 	case newsSearchParameterSchemaRef:
 		return newsSearchParameterSchemaRegistry{}.Get(ctx, ref)
+	case newsPrepareEvidenceParameterSchemaRef:
+		return parameterschema.Definition{Ref: newsPrepareEvidenceParameterSchemaRef, Version: newsPrepareEvidenceParameterSchemaVersion, Document: json.RawMessage(newsPrepareEvidenceParameterSchemaDocument)}, nil
 	case newsFeedParameterSchemaRef:
 		return parameterschema.Definition{
 			Ref: newsFeedParameterSchemaRef, Version: newsFeedParameterSchemaVersion,

@@ -47,14 +47,14 @@ func reportResearchTemplate(t *testing.T, set *ModuleWorkflowSet) template.Workf
 func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 	value := reportResearchTemplate(t, buildReportResearchSet(t))
 
-	if value.Version != reportResearchWorkflowTemplateVersion || value.OutputRegistryVersion != "2.0.0" {
+	if value.Version != reportResearchWorkflowTemplateVersion || value.OutputRegistryVersion != "3.0.0" {
 		t.Fatalf("unexpected identity: %+v", value)
 	}
 	if value.ParameterScope != template.ParameterScopePerStage ||
 		value.ParameterSchemaRef != reportResearchParameterSchemaRef {
 		t.Fatalf("unexpected parameter binding: %+v", value)
 	}
-	if value.ResourcePolicyRef != resourcepolicy.ReportResearchCompositeRef {
+	if value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef {
 		t.Fatalf("report.research must use the composite resource policy, got %q", value.ResourcePolicyRef)
 	}
 	if len(value.Stages) != 5 {
@@ -79,18 +79,16 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 		}
 		seen[stage.Code] = true
 	}
-	if !seen[newsstagecontract.CollectFeedsStageCode] {
-		t.Fatalf("report.research must include News Feed, got %v", seen)
+	if !seen[newsstagecontract.PrepareEvidenceStageCode] {
+		t.Fatalf("report.research must include prepared News Evidence, got %v", seen)
 	}
 	// News、SMA、Factor、Trend 相互独立；任一缺失只降级 Run，不阻止其他 Stage。
 	// Risk 只对完整报告必需：Projector 强制校验 Risk Stage 与 Risk Envelope；reject 是成功的业务结论，不是 Stage 失败。
 
 	for _, stage := range value.Stages {
-		if stage.Code != newsstagecontract.CollectFeedsStageCode {
-			continue
-		}
-		if stage.Retry.MaxAttempts != 3 || len(stage.Retry.RetryableReasonCodes) != 1 {
-			t.Fatalf("News Feed retry contract changed: %+v", stage.Retry)
+		if stage.Code != newsstagecontract.PrepareEvidenceStageCode { continue }
+		if stage.Retry.MaxAttempts != 1 || len(stage.Retry.RetryableReasonCodes) != 0 {
+			t.Fatalf("News Prepare Evidence must not retry provider collection: %+v", stage.Retry)
 		}
 	}
 }
@@ -112,7 +110,11 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 	if !ok {
 		t.Fatal("golden has no stages envelope")
 	}
-	stages[newsstagecontract.CollectFeedsStageCode] = map[string]any{}
+	stages[newsstagecontract.PrepareEvidenceStageCode] = map[string]any{
+		"status":"empty", "news_ids":[]any{}, "feed_news_count":0, "search_status":"empty",
+		"search_failure_code":"", "search_outcomes":[]any{}, "search_candidate_count":0,
+		"search_ingested_count":0, "search_ingest_failed_count":0, "diagnostics":[]any{},
+	}
 	valid, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +123,7 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 		t.Fatalf("News + Quant parameters must validate: %v", err)
 	}
 
-	delete(stages, newsstagecontract.CollectFeedsStageCode)
+	delete(stages, newsstagecontract.PrepareEvidenceStageCode)
 	missingNews, err := json.Marshal(document)
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +134,7 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 }
 
 func TestReportResearchParameterSchemaDocumentMatchesFile(t *testing.T) {
-	documented, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "report-research-parameters-1.0.0.schema.json"))
+	documented, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "report-research-parameters-1.1.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

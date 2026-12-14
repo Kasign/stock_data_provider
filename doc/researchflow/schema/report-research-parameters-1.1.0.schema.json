@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:researchflow:report-research-parameters:1.1.0",
+  "title": "Report Research Parameters",
+  "description": "Per-Stage envelope for a report Run. News Evidence is prepared before Run creation; the workflow only reads the frozen News IDs and executes four Quant stages.",
+  "type": "object",
+  "properties": {
+    "stages": {
+      "type": "object",
+      "properties": {
+        "news.prepare_evidence": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json"
+        },
+        "quant.sma20": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantSMA20"
+        },
+        "quant.factor": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantFactor"
+        },
+        "quant.trend": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantTrend"
+        },
+        "quant.risk": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantRisk"
+        }
+      },
+      "required": ["news.prepare_evidence","quant.sma20","quant.factor","quant.trend","quant.risk"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["stages"],
+  "additionalProperties": false
+}
