@@ -91,3 +91,23 @@ func TestEvaluateSourceURLRejectsEmptyAllowlist(t *testing.T) {
 		t.Fatalf("decision=%+v", decision)
 	}
 }
+
+func TestEvaluateSourceURLAllowsUnregisteredArticleHostsForSearchResults(t *testing.T) {
+	policy := SourceURLPolicy{
+		AllowedSchemes: []string{"https", "http"},
+		AllowAnyHost: true,
+	}
+	decision := EvaluateSourceURL("https://publisher.example/news/123?from=search#top", policy)
+	if !decision.Allowed || decision.CanonicalURL != "https://publisher.example/news/123?from=search" {
+		t.Fatalf("decision=%+v", decision)
+	}
+	if decision := EvaluateSourceURL("javascript:alert(1)", policy); decision.Allowed {
+		t.Fatalf("unsafe scheme was allowed: %+v", decision)
+	}
+	if decision := EvaluateSourceURL("https://user:pass@publisher.example/news", policy); decision.Allowed {
+		t.Fatalf("userinfo URL was allowed: %+v", decision)
+	}
+	if decision := EvaluateSourceURL("https://publisher.example:9443/news", policy); !decision.Allowed {
+		t.Fatalf("search result URL with explicit port should be stored without fetching: %+v", decision)
+	}
+}

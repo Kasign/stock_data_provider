@@ -100,7 +100,7 @@ func validateSourceRegistration(registration app.SourceEndpointRegistration) err
 		registration.URL != strings.TrimSpace(registration.URL) ||
 		registration.AccessMethod == "" ||
 		len(registration.URLPolicy.AllowedSchemes) == 0 ||
-		len(registration.URLPolicy.AllowedHosts) == 0 {
+		(len(registration.URLPolicy.AllowedHosts) == 0 && !registration.URLPolicy.AllowAnyHost) {
 		return ErrInvalidSourceCatalog
 	}
 	if decision := domain.EvaluateSourceURL(registration.URL, registration.URLPolicy); !decision.Allowed {

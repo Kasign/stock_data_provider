@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -20,6 +23,7 @@ type ResearchflowCapabilities struct {
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
 	feedAdapter      *newsstage.FeedCollectionAdapter
 	feedResourceRefs []string
+	searchIngestor   *SearchCandidateIngestor
 }
 
 // NewResearchflowCapabilities assembles News Search and optional Feed execution
@@ -101,6 +105,10 @@ func NewResearchflowCapabilities(
 		declaration:      declaration,
 		providerPolicies: cfg.ProviderOutputPolicies(),
 	}
+	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
+	if err != nil {
+		return nil, fmt.Errorf("assemble News Search candidate ingestor: %w", err)
+	}
 	if feed != nil {
 		result.feedSources = append([]newsconfig.FeedSource(nil), feed.SourcePolicies...)
 		result.feedAdapter = feed.Adapter
@@ -144,5 +152,22 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 	if repository == nil || repository.ports == nil {
 		return errors.New("News Feed policy publication requires the News Repository")
 	}
-	return publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports)
+	if err := publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports); err != nil {
+		return err
+	}
+	return publishSearchSourcePolicies(ctx, c.searchIngestor, repository.ports)
+}
+
+
+// IngestSearchCandidates persists active-search results as News observations.
+// Provider identity remains separate from the article publisher metadata.
+func (c *ResearchflowCapabilities) IngestSearchCandidates(
+	ctx context.Context,
+	runKey string,
+	candidates []newsdomain.Candidate,
+) SearchCandidateIngestResult {
+	if c == nil || c.searchIngestor == nil {
+		return SearchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
+	}
+	return c.searchIngestor.Ingest(ctx, runKey, candidates)
 }
