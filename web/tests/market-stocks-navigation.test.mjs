@@ -78,8 +78,9 @@ test("板块领涨股仅展示名称；API 未提供证券代码时不得伪造�
 
 test("全市场请求刷新期间使旧筛选快照失效", () => {
   assert.match(marketStocks, /hasResult: state\.hasResult, busy: state\.busy, generation: state\.generation/);
-  assert.match(screeningModule, /!current\.busy && !snapshot\.busy/);
-  assert.match(screeningModule, /current\.generation === snapshot\.generation/);
+  assert.match(screeningModule, /function screeningSnapshotMismatch\(snapshot\)/);
+  assert.match(screeningModule, /current\.busy \|\| snapshot\.busy/);
+  assert.match(screeningModule, /current\.generation !== snapshot\.generation/);
   assert.match(screeningModule, /全市场行情正在刷新，暂不能应用筛选条件/);
   assert.match(screeningBrowserAcceptance, /holdSecondMarketStocksResponse/);
   assert.match(screeningBrowserAcceptance, /旧快照不得继续用于筛选、导出或批量加入/);
