@@ -59,7 +59,7 @@ func NewResearchflowCapabilities(
 	if len(securityNameResolvers) == 1 {
 		securityNameResolver = securityNameResolvers[0]
 	}
-	return NewResearchflowCapabilitiesWithProviderSet(ctx, cfg, repository, ingestID, providers, securityNameResolver)
+	return NewResearchflowCapabilitiesWithProviderSet(ctx, cfg, client, repository, ingestID, providers, securityNameResolver)
 }
 
 // NewResearchflowCapabilitiesWithProviderSet composes the same production News
@@ -69,6 +69,7 @@ func NewResearchflowCapabilities(
 func NewResearchflowCapabilitiesWithProviderSet(
 	ctx context.Context,
 	cfg newsconfig.Config,
+	client *platformhttpclient.Client,
 	repository *Repository,
 	ingestID func() string,
 	providers newsapp.ProviderSet,
@@ -108,7 +109,7 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		Values:    append([]string(nil), providerCodes...),
 	}}
 
-	feed, err := newFeedStage(ctx, cfg, nil, repository, ingestID)
+	feed, err := newFeedStage(ctx, cfg, client, repository, ingestID)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Feed stage: %w", err)
 	}
