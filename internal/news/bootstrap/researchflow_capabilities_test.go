@@ -22,9 +22,10 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 		t.Fatal(err)
 	}
 	declaration := capabilities.Declaration()
-	if declaration.ModuleCode != "news" || len(declaration.Stages) != 1 ||
-		declaration.Stages[0].Registration.StageCode != NewsSearchStageCode {
-		t.Fatalf("unconfigured Feed must expose only Search capability: %+v", declaration)
+	if declaration.ModuleCode != "news" || len(declaration.Stages) != 2 ||
+		declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
+		declaration.Stages[1].Registration.StageCode != NewsPrepareEvidenceStageCode {
+		t.Fatalf("unconfigured Feed must expose Search and Prepare Evidence capabilities: %+v", declaration)
 	}
 	if len(declaration.OutputRegistries) != 1 ||
 		declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
@@ -45,9 +46,10 @@ func TestResearchflowCapabilitiesDeclareFeedAndReturnDefensiveCopies(t *testing.
 		t.Fatal(err)
 	}
 	declaration := capabilities.Declaration()
-	if len(declaration.Stages) != 2 ||
+	if len(declaration.Stages) != 3 ||
 		declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
-		declaration.Stages[1].Registration.StageCode != NewsFeedStageCode {
+		declaration.Stages[1].Registration.StageCode != NewsPrepareEvidenceStageCode ||
+		declaration.Stages[2].Registration.StageCode != NewsFeedStageCode {
 		t.Fatalf("Feed-enabled capability registrations = %+v", declaration.Stages)
 	}
 	if len(declaration.OutputRegistries) != 1 ||
@@ -116,7 +118,8 @@ func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvi
 		t.Fatalf("configured Search providers with shared HTTP Client: %v", err)
 	}
 	declaration := capabilities.Declaration()
-	if len(declaration.Stages) != 1 || declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
+	if len(declaration.Stages) != 2 || declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
+		declaration.Stages[1].Registration.StageCode != NewsPrepareEvidenceStageCode ||
 		len(declaration.OutputRegistries) != 1 || declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
 		t.Fatalf("configured Search capabilities lost the exact News contract: %+v", declaration)
 	}

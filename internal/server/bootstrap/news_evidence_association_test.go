@@ -17,7 +17,7 @@ const (
 	newsAssociationUnrelatedNewsID  = "news:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	newsAssociationTestOutputRef    = "stage_output:sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	newsAssociationTestQualityRef   = "stage_output:sha256:2222222222222222222222222222222222222222222222222222222222222222"
-	newsAssociationTestFeedStageRef = "stage:news.collect_feeds"
+	newsAssociationTestPrepareEvidenceStageRef = "stage:news.prepare_evidence"
 )
 
 type newsAssociationRunReaderStub struct {
@@ -65,22 +65,20 @@ func newsAssociationStage(runRef, code, status string) newsapp.RunEvidenceStage 
 	}
 }
 
-func newsAssociationFeedPayload(t *testing.T, newsIDs ...string) json.RawMessage {
+func newsAssociationPreparedEvidencePayload(t *testing.T, newsIDs ...string) json.RawMessage {
 	t.Helper()
-	output := newsstage.FeedCollectionOutput{
-		Status: "success", SourceCount: 1, SuccessSourceCount: 1,
-		CollectedEntryCount: len(newsIDs), IngestedCount: len(newsIDs),
-		Sources: []newsstage.FeedSourceOutcome{{
-			SourceID: "source-1", EndpointID: "endpoint-1", Status: "success",
-			CollectedCount: len(newsIDs), IngestedCount: len(newsIDs), NewsIDs: newsIDs,
-		}},
+	output := newsstage.PreparedEvidenceOutput{
+		Status: "success", NewsIDs: newsIDs, FeedNewsCount: 0, SearchStatus: "success",
+		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{},
+		SearchCandidateCount: len(newsIDs), SearchIngestedCount: len(newsIDs),
+		SearchIngestFailedCount: 0, Diagnostics: []string{},
 	}
 	payload, err := json.Marshal(output)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := newsstage.ValidateFeedCollectionPayload(payload); err != nil {
-		t.Fatalf("News Feed fixture does not pass the production Validator: %v", err)
+	if err := newsstage.ValidatePreparedEvidencePayload(payload); err != nil {
+		t.Fatalf("News Prepare Evidence fixture does not pass the production Validator: %v", err)
 	}
 	return payload
 }
@@ -98,7 +96,7 @@ func newsAssociationVerifier(
 
 func TestNewsEvidenceAssociationMatchesFeedOutput(t *testing.T) {
 	payload := newsAssociationFeedPayload(t, "news:0001", newsAssociationTestNewsID)
-	stage := newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsFeedStageCode, "succeeded")
+	stage := newsAssociationStage(newsAssociationTestRunRef, newsmodulebootstrap.NewsPrepareEvidenceStageCode, "succeeded")
 	verifier, outputs, err := newsAssociationVerifier([]newsapp.RunEvidenceStage{stage}, payload)
 	if err != nil {
 		t.Fatal(err)
@@ -111,10 +109,10 @@ func TestNewsEvidenceAssociationMatchesFeedOutput(t *testing.T) {
 	}
 	expectation := outputs.expectations[0]
 	if expectation.StageCode != newsmodulebootstrap.NewsFeedStageCode ||
-		expectation.OutputType != newsstage.CollectFeedsOutputType ||
-		expectation.SchemaVersion != newsstage.CollectFeedsSchemaVersion ||
-		expectation.PayloadSchemaRef != newsstage.CollectFeedsPayloadSchemaRef ||
-		expectation.QualitySummarySchemaRef != newsstage.CollectFeedsQualitySummarySchemaRef ||
+		expectation.OutputType != newsstage.PrepareEvidenceOutputType ||
+		expectation.SchemaVersion != newsstage.PrepareEvidenceSchemaVersion ||
+		expectation.PayloadSchemaRef != newsstage.PrepareEvidencePayloadSchemaRef ||
+		expectation.QualitySummarySchemaRef != newsstage.PrepareEvidenceQualitySummarySchemaRef ||
 		expectation.ExpectedStageRef != newsAssociationTestFeedStageRef ||
 		expectation.ExpectedOutputRef != newsAssociationTestOutputRef ||
 		expectation.ExpectedQualitySummaryRef != newsAssociationTestQualityRef {

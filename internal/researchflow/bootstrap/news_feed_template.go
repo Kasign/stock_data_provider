@@ -17,7 +17,7 @@ import (
 // News Feed 模板的冻结身份常量由本模块拥有。
 const (
 	newsFeedWorkflowTemplateRef     = "news.feed_collection"
-	newsFeedWorkflowTemplateVersion = "2.0.0"
+	newsFeedWorkflowTemplateVersion = "2.1.0"
 	newsFeedRetryPolicyRef          = "news.feed_collection.retry@2.0.0"
 )
 

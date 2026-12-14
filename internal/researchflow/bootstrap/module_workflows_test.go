@@ -307,7 +307,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	search := byRef[newsSearchWorkflowTemplateRef]
 	if search.Version != newsSearchWorkflowTemplateWithFeedVersion ||
 		search.ParameterSchemaRef != newsSearchParameterSchemaRef ||
-		search.OutputRegistryVersion != "1.2.0" ||
+		search.OutputRegistryVersion != "1.3.0" ||
 		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
 		!search.AllowEmptyInputs || search.RequiresHardRiskGate || len(search.Stages) != 1 {
 		t.Fatalf("News Search frozen template drifted: %+v", search)
@@ -336,7 +336,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	feed := byRef[newsFeedWorkflowTemplateRef]
 	if feed.Version != newsFeedWorkflowTemplateVersion ||
 		feed.ParameterSchemaRef != newsFeedParameterSchemaRef ||
-		feed.OutputRegistryVersion != "1.2.0" ||
+		feed.OutputRegistryVersion != "1.3.0" ||
 		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!feed.AllowEmptyInputs || feed.RequiresHardRiskGate || len(feed.Stages) != 1 {
 		t.Fatalf("News Feed frozen template drifted: %+v", feed)

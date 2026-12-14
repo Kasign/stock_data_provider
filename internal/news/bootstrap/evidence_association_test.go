@@ -6,26 +6,22 @@ import (
 	"testing"
 )
 
-func TestEvidenceAssociationOutputEntriesOnlyExposeFeedEvidenceIdentity(t *testing.T) {
+func TestEvidenceAssociationOutputEntriesExposePreparedEvidenceIdentity(t *testing.T) {
 	entries := evidenceAssociationOutputEntries()
 	if len(entries) != 1 {
 		t.Fatalf("Evidence association output entries = %d, want 1", len(entries))
 	}
 	entry := entries[0]
-	if entry.StageCode != NewsFeedStageCode || entry.OutputType == "" || entry.SchemaVersion == "" ||
+	if entry.StageCode != NewsPrepareEvidenceStageCode || entry.OutputType == "" || entry.SchemaVersion == "" ||
 		entry.PayloadSchemaRef == "" || entry.QualitySummarySchemaRef == "" ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-		t.Fatalf("News Feed association output contract is incomplete: %+v", entry)
+		t.Fatalf("News Prepare Evidence association output contract is incomplete: %+v", entry)
 	}
 }
 
-func TestExtractEvidenceIDsUsesOnlySuccessfulFeedSources(t *testing.T) {
-	raw := json.RawMessage(`{"sources":[
-		{"source_id":"a","status":"success","news_ids":["news:0001","news:0002"]},
-		{"source_id":"b","status":"failed","news_ids":["news:0003"]},
-		{"source_id":"c","status":"empty","news_ids":[]}
-	]}`)
-	ids, err := extractEvidenceIDs(NewsFeedStageCode, raw)
+func TestExtractEvidenceIDsUsesPreparedNewsIDs(t *testing.T) {
+	raw := json.RawMessage(`{"status":"success","news_ids":["news:0001","news:0002"],"feed_news_count":1,"search_status":"success","search_failure_code":"","search_outcomes":[],"search_candidate_count":2,"search_ingested_count":2,"search_ingest_failed_count":0,"diagnostics":[]}`)
+	ids, err := extractEvidenceIDs(NewsPrepareEvidenceStageCode, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +34,7 @@ func TestExtractEvidenceIDsRejectsUnsupportedStageAndMalformedPayload(t *testing
 	if _, err := extractEvidenceIDs(NewsSearchStageCode, json.RawMessage(`{"sources":[]}`)); err == nil {
 		t.Fatal("News Search was accepted as an Evidence-bearing Stage")
 	}
-	if _, err := extractEvidenceIDs(NewsFeedStageCode, json.RawMessage(`{`)); err == nil {
-		t.Fatal("malformed Feed payload was accepted")
+	if _, err := extractEvidenceIDs(NewsPrepareEvidenceStageCode, json.RawMessage(`{`)); err == nil {
+		t.Fatal("malformed prepared evidence payload was accepted")
 	}
 }
