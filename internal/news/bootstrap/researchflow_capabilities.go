@@ -26,6 +26,7 @@ type ResearchflowCapabilities struct {
 	declaration          stageport.ModuleCapabilities
 	feedSources          []newsconfig.FeedSource
 	providerPolicies     []newsconfig.ProviderOutputPolicyRegistration
+	searchProviderCodes  []string
 	feedAdapter          *newsstage.FeedCollectionAdapter
 	feedResourceRefs     []string
 	searchIngestor       *SearchCandidateIngestor
@@ -126,6 +127,7 @@ func NewResearchflowCapabilities(
 	result := &ResearchflowCapabilities{
 		declaration:          declaration,
 		providerPolicies:     cfg.ProviderOutputPolicies(),
+		searchProviderCodes:  append([]string(nil), providerCodes...),
 		searchCandidates:     newsapp.NewSearchCandidates(providers),
 		securityNameResolver: securityNameResolver,
 		repository:           repository,

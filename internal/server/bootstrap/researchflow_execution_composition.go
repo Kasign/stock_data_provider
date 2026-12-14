@@ -85,8 +85,12 @@ func newResearchflowComposition(
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
+	var securityNameResolver newsmodulebootstrap.SecurityNameResolver
+	if dataModule != nil {
+		securityNameResolver = dataModule
+	}
 	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
-		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, dataModule,
+		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)

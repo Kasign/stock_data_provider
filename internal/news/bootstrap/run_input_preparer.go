@@ -60,7 +60,10 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	}
 
 	targetName := ""
-	if c.securityNameResolver == nil {
+	needSecurityName := len(c.feedSources) > 0 || len(c.searchProviderCodes) > 0
+	if !needSecurityName {
+		// 没有可查询的 Feed 或 Search Provider，不额外触发行情 Quote 请求。
+	} else if c.securityNameResolver == nil {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_security_name_resolver_unavailable")
 	} else {
 		nameCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
