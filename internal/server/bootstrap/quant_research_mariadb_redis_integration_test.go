@@ -522,6 +522,17 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		)
 	})
 
+	t.Run("report.research 正向 News Evidence 完整报告生成与授权读回", func(t *testing.T) {
+		newsConfig := reportResearchIntegrationNewsConfig(t)
+		providers := newsapp.StaticProviderSet{Providers: []newsapp.Provider{reportResearchIntegrationProvider{}}}
+		runReportResearchMariaDBRedisL3(
+			t, ctx, shared, db, dataModule, capacity, principalCtx,
+			precollectedOrderBookRef, precollectedOrderBookAsOf,
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
+			newsConfig, providers, true,
+		)
+	})
+
 	// 跨 Run：第二个真实持久化 Run 不得读取 Run A 的 result_id。
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:     "1.0.0",
