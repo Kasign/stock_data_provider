@@ -649,7 +649,7 @@ func reportResearchIntegrationNewsConfig(t *testing.T) newsconfig.Config {
 			"allow_cross_request_cache":false,
 			"max_request_retention_seconds":3600,
 			"max_cache_retention_seconds":0,
-			"allowed_storage_modes":["persistent_excerpt"],
+			"allowed_storage_modes":["transient","persistent_excerpt"],
 			"allowed_metadata_fields":[],
 			"max_persistence_retention_seconds":86400,
 			"effective_at":"2026-01-01T00:00:00Z",
