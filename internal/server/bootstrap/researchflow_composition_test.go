@@ -54,7 +54,7 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	feedTemplateRegistered := false
 	for _, summary := range composition.execution.workflowSet.TemplateSummaries() {
 		switch summary.Ref {
-		case "news.search":
+		case "news.search_candidates":
 			searchTemplateRegistered = true
 		case "news.feed":
 			feedTemplateRegistered = true

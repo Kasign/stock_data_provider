@@ -440,10 +440,11 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 News 公开 Researchflow 能力声明失败: %v", err)
 	}
 	declaration := newsCapabilities.Declaration()
-	if len(declaration.Stages) != 1 || len(declaration.OutputRegistries) != 1 ||
-		len(declaration.ResourceInventories) != 1 ||
-		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode {
-		t.Fatalf("未配置 Feed 时应仅发布 News Search 能力：%+v", declaration)
+	if len(declaration.Stages) != 2 || len(declaration.OutputRegistries) != 1 ||
+		len(declaration.OutputRegistries[0].Entries) != 2 || len(declaration.ResourceInventories) != 1 ||
+		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode ||
+		declaration.Stages[1].Registration.StageCode != newsmodulebootstrap.NewsPrepareEvidenceStageCode {
+		t.Fatalf("未配置 Feed 时应发布 Search 与 Prepare Evidence 能力，但不发布 Feed：%+v", declaration)
 	}
 	searchExecutor, err := newsresearchflow.NewSearchStageExecutor(
 		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
