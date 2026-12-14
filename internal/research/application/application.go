@@ -611,6 +611,9 @@ func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 }
 
 func cloneDomainEvidence(v researchevidence.Evidence) researchevidence.Evidence {
+	v.DiscoveryProvider = cloneString(v.DiscoveryProvider)
+	v.PublisherName = cloneString(v.PublisherName)
+	v.PublisherDomain = cloneString(v.PublisherDomain)
 	v.SourceVersion = cloneString(v.SourceVersion)
 	v.SourceLocator = cloneString(v.SourceLocator)
 	v.DerivedFromRefs = cloneStrings(v.DerivedFromRefs)
