@@ -241,7 +241,7 @@ func (u *IngestSearchProviderCandidate) Execute(
 		PreserveExistingContent: true,
 	}
 	return u.ingest.executeWithPolicyTraceAndCheck(
-		ctx, request.SourceID, request.IdempotencyKey, request.Candidate,
+		ctx, "search-"+request.Candidate.ProviderCode, request.IdempotencyKey, request.Candidate,
 		domain.SourceURLPolicy{}, trace,
 		func(tx IdentityTransaction) error {
 			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
