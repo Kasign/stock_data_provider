@@ -95,7 +95,7 @@ func TestEvaluateSourceURLRejectsEmptyAllowlist(t *testing.T) {
 func TestEvaluateSourceURLAllowsUnregisteredArticleHostsForSearchResults(t *testing.T) {
 	policy := SourceURLPolicy{
 		AllowedSchemes: []string{"https", "http"},
-		AllowAnyHost: true,
+		AllowAnyHost:   true,
 	}
 	decision := EvaluateSourceURL("https://publisher.example/news/123?from=search#top", policy)
 	if !decision.Allowed || decision.CanonicalURL != "https://publisher.example/news/123?from=search" {

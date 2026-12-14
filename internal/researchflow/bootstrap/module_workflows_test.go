@@ -38,7 +38,7 @@ func workflowTestEntry(stageCode, outputType, schemaVersion, payloadRef, quality
 func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 	stages := []stageport.StageCapability{
 		{
-			Registration: stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
+			Registration:       stageport.Registration{StageCode: newsstagecontract.SearchCandidatesStageCode, Executor: workflowTestStageExecutor{}},
 			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
 		},
 		{Registration: stageport.Registration{StageCode: newsstagecontract.PrepareEvidenceStageCode, Executor: workflowTestStageExecutor{}}},

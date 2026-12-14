@@ -86,7 +86,9 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 	// Risk 只对完整报告必需：Projector 强制校验 Risk Stage 与 Risk Envelope；reject 是成功的业务结论，不是 Stage 失败。
 
 	for _, stage := range value.Stages {
-		if stage.Code != newsstagecontract.PrepareEvidenceStageCode { continue }
+		if stage.Code != newsstagecontract.PrepareEvidenceStageCode {
+			continue
+		}
 		if stage.Retry.MaxAttempts != 1 || len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Fatalf("News Prepare Evidence must not retry provider collection: %+v", stage.Retry)
 		}
@@ -111,9 +113,9 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 		t.Fatal("golden has no stages envelope")
 	}
 	stages[newsstagecontract.PrepareEvidenceStageCode] = map[string]any{
-		"status":"empty", "news_ids":[]any{}, "feed_news_count":0, "search_status":"empty",
-		"search_failure_code":"", "search_outcomes":[]any{}, "search_candidate_count":0,
-		"search_ingested_count":0, "search_ingest_failed_count":0, "diagnostics":[]any{},
+		"status": "empty", "news_ids": []any{}, "feed_news_count": 0, "search_status": "empty",
+		"search_failure_code": "", "search_outcomes": []any{}, "search_candidate_count": 0,
+		"search_ingested_count": 0, "search_ingest_failed_count": 0, "diagnostics": []any{},
 	}
 	valid, err := json.Marshal(document)
 	if err != nil {

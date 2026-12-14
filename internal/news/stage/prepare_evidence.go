@@ -12,57 +12,57 @@ import (
 )
 
 const (
-	PrepareEvidenceStageCode = "news.prepare_evidence"
-	PrepareEvidenceOutputType = "news.prepare_evidence"
-	PrepareEvidenceSchemaVersion = "1.0.0"
-	PrepareEvidencePayloadSchemaRef = "doc/news/schema/NEWS-STAGE-prepare-evidence-payload-1.0.0.schema.json"
+	PrepareEvidenceStageCode               = "news.prepare_evidence"
+	PrepareEvidenceOutputType              = "news.prepare_evidence"
+	PrepareEvidenceSchemaVersion           = "1.0.0"
+	PrepareEvidencePayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-prepare-evidence-payload-1.0.0.schema.json"
 	PrepareEvidenceQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-prepare-evidence-quality-summary-1.0.0.schema.json"
 )
 
 type PreparedProviderOutcome struct {
-	ProviderCode string `json:"provider_code"`
-	Status string `json:"status"`
-	CandidateCount int `json:"candidate_count"`
-	ErrorCode string `json:"error_code"`
-	Retryable bool `json:"retryable"`
-	DurationNS int64 `json:"duration_ns"`
-	ObservedAt time.Time `json:"observed_at"`
-	IngestStatus string `json:"ingest_status"`
-	IngestedCount int `json:"ingested_count"`
-	IngestFailedCount int `json:"ingest_failed_count"`
-	IngestFailureCode string `json:"ingest_failure_code"`
+	ProviderCode      string    `json:"provider_code"`
+	Status            string    `json:"status"`
+	CandidateCount    int       `json:"candidate_count"`
+	ErrorCode         string    `json:"error_code"`
+	Retryable         bool      `json:"retryable"`
+	DurationNS        int64     `json:"duration_ns"`
+	ObservedAt        time.Time `json:"observed_at"`
+	IngestStatus      string    `json:"ingest_status"`
+	IngestedCount     int       `json:"ingested_count"`
+	IngestFailedCount int       `json:"ingest_failed_count"`
+	IngestFailureCode string    `json:"ingest_failure_code"`
 }
 
 type PreparedEvidenceParameters struct {
-	Status string `json:"status"`
-	NewsIDs []string `json:"news_ids"`
-	FeedNewsCount int `json:"feed_news_count"`
-	SearchStatus string `json:"search_status"`
-	SearchFailureCode string `json:"search_failure_code"`
-	SearchOutcomes []PreparedProviderOutcome `json:"search_outcomes"`
-	SearchCandidateCount int `json:"search_candidate_count"`
-	SearchIngestedCount int `json:"search_ingested_count"`
-	SearchIngestFailedCount int `json:"search_ingest_failed_count"`
-	Diagnostics []string `json:"diagnostics"`
+	Status                  string                    `json:"status"`
+	NewsIDs                 []string                  `json:"news_ids"`
+	FeedNewsCount           int                       `json:"feed_news_count"`
+	SearchStatus            string                    `json:"search_status"`
+	SearchFailureCode       string                    `json:"search_failure_code"`
+	SearchOutcomes          []PreparedProviderOutcome `json:"search_outcomes"`
+	SearchCandidateCount    int                       `json:"search_candidate_count"`
+	SearchIngestedCount     int                       `json:"search_ingested_count"`
+	SearchIngestFailedCount int                       `json:"search_ingest_failed_count"`
+	Diagnostics             []string                  `json:"diagnostics"`
 }
 
 type PreparedEvidenceOutput = PreparedEvidenceParameters
 
 type PreparedEvidenceQualitySummary struct {
-	Status string `json:"status"`
-	NewsCount int `json:"news_count"`
-	FeedNewsCount int `json:"feed_news_count"`
-	SearchCandidateCount int `json:"search_candidate_count"`
-	SearchIngestedCount int `json:"search_ingested_count"`
-	SearchIngestFailedCount int `json:"search_ingest_failed_count"`
-	ProviderCount int `json:"provider_count"`
-	DiagnosticCount int `json:"diagnostic_count"`
+	Status                  string `json:"status"`
+	NewsCount               int    `json:"news_count"`
+	FeedNewsCount           int    `json:"feed_news_count"`
+	SearchCandidateCount    int    `json:"search_candidate_count"`
+	SearchIngestedCount     int    `json:"search_ingested_count"`
+	SearchIngestFailedCount int    `json:"search_ingest_failed_count"`
+	ProviderCount           int    `json:"provider_count"`
+	DiagnosticCount         int    `json:"diagnostic_count"`
 }
 
 type PreparedEvidenceResult struct {
-	OutputType string
-	SchemaVersion string
-	Payload json.RawMessage
+	OutputType     string
+	SchemaVersion  string
+	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 }
 
@@ -94,24 +94,34 @@ func (a *PrepareEvidenceAdapter) ExecuteParameters(ctx context.Context, raw json
 	if a == nil || ctx == nil {
 		return PreparedEvidenceResult{}, errors.New("news stage: prepared evidence adapter is unavailable")
 	}
-	if err := ctx.Err(); err != nil { return PreparedEvidenceResult{}, err }
+	if err := ctx.Err(); err != nil {
+		return PreparedEvidenceResult{}, err
+	}
 	value, err := DecodePreparedEvidenceParameters(raw)
-	if err != nil { return PreparedEvidenceResult{}, err }
+	if err != nil {
+		return PreparedEvidenceResult{}, err
+	}
 	payload, err := json.Marshal(PreparedEvidenceOutput(value))
-	if err != nil { return PreparedEvidenceResult{}, err }
+	if err != nil {
+		return PreparedEvidenceResult{}, err
+	}
 	summary, err := json.Marshal(PreparedEvidenceQualitySummary{
 		Status: value.Status, NewsCount: len(value.NewsIDs), FeedNewsCount: value.FeedNewsCount,
 		SearchCandidateCount: value.SearchCandidateCount, SearchIngestedCount: value.SearchIngestedCount,
 		SearchIngestFailedCount: value.SearchIngestFailedCount, ProviderCount: len(value.SearchOutcomes),
 		DiagnosticCount: len(value.Diagnostics),
 	})
-	if err != nil { return PreparedEvidenceResult{}, err }
+	if err != nil {
+		return PreparedEvidenceResult{}, err
+	}
 	return PreparedEvidenceResult{OutputType: PrepareEvidenceOutputType, SchemaVersion: PrepareEvidenceSchemaVersion, Payload: payload, QualitySummary: summary}, nil
 }
 
 func ValidatePreparedEvidencePayload(raw json.RawMessage) error {
 	value, err := DecodePreparedEvidenceParameters(raw)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if value.NewsIDs == nil || value.SearchOutcomes == nil || value.Diagnostics == nil {
 		return errors.New("news stage: prepared evidence arrays must not be nil")
 	}
@@ -122,8 +132,12 @@ func ValidatePreparedEvidenceQualitySummary(raw json.RawMessage) error {
 	var value PreparedEvidenceQualitySummary
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil { return err }
-	if err := decoder.Decode(new(any)); err != io.EOF { return errors.New("news stage: prepared evidence quality summary contains trailing JSON") }
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return errors.New("news stage: prepared evidence quality summary contains trailing JSON")
+	}
 	if value.Status == "" || value.NewsCount < 0 || value.FeedNewsCount < 0 ||
 		value.SearchCandidateCount < 0 || value.SearchIngestedCount < 0 ||
 		value.SearchIngestFailedCount < 0 || value.ProviderCount < 0 || value.DiagnosticCount < 0 {
@@ -149,7 +163,9 @@ func validatePreparedEvidence(value PreparedEvidenceParameters) error {
 		if id == "" || strings.TrimSpace(id) != id {
 			return errors.New("news stage: prepared evidence contains an invalid News ID")
 		}
-		if _, ok := seen[id]; ok { return errors.New("news stage: prepared evidence contains duplicate News IDs") }
+		if _, ok := seen[id]; ok {
+			return errors.New("news stage: prepared evidence contains duplicate News IDs")
+		}
 		seen[id] = struct{}{}
 	}
 	for _, outcome := range value.SearchOutcomes {
@@ -165,10 +181,12 @@ func validatePreparedEvidence(value PreparedEvidenceParameters) error {
 		if outcome.IngestFailureCode == "" && outcome.IngestStatus == "failed" {
 			return errors.New("news stage: failed provider ingest must include a failure code")
 		}
-		
+
 	}
 	for _, diagnostic := range value.Diagnostics {
-		if strings.TrimSpace(diagnostic) == "" { return errors.New("news stage: empty diagnostic is invalid") }
+		if strings.TrimSpace(diagnostic) == "" {
+			return errors.New("news stage: empty diagnostic is invalid")
+		}
 	}
 	return nil
 }

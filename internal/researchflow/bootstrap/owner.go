@@ -23,7 +23,7 @@ type OwnerServicesDependencies struct {
 	// templates, so a deployment that cannot produce reports refuses those Runs
 	// up front instead of failing after every Stage executed.
 	CompleteReportsAvailable bool
-	CreateRunInputPreparer    application.CreateRunInputPreparer
+	CreateRunInputPreparer   application.CreateRunInputPreparer
 }
 
 type CreateRunUseCase interface {

@@ -117,7 +117,7 @@ func NewResearchflowCapabilities(
 		declaration:      declaration,
 		providerPolicies: cfg.ProviderOutputPolicies(),
 		searchCandidates: newsapp.NewSearchCandidates(providers),
-		repository: repository,
+		repository:       repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {
@@ -171,7 +171,6 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 	}
 	return publishSearchSourcePolicies(ctx, c.searchIngestor, repository.ports)
 }
-
 
 // IngestSearchCandidates persists active-search results as News observations.
 // Provider identity remains separate from the article publisher metadata.

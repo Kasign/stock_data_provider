@@ -22,13 +22,13 @@ type feedRefreshExecutor interface {
 
 // FeedRefreshWorker refreshes configured feeds independently from Researchflow Runs.
 type FeedRefreshWorker struct {
-	executor  feedRefreshExecutor
+	executor     feedRefreshExecutor
 	resourceRefs []string
-	interval  time.Duration
-	logger    *slog.Logger
-	cancel    context.CancelFunc
-	done      chan struct{}
-	sequence  atomic.Uint64
+	interval     time.Duration
+	logger       *slog.Logger
+	cancel       context.CancelFunc
+	done         chan struct{}
+	sequence     atomic.Uint64
 }
 
 func (c *ResearchflowCapabilities) NewFeedRefreshWorker(logger *slog.Logger) (*FeedRefreshWorker, error) {

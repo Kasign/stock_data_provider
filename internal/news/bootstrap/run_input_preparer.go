@@ -21,7 +21,7 @@ type reportResearchInputEnvelope struct {
 }
 
 type reportResearchQuantTarget struct {
-	Symbol string `json:"symbol"`
+	Symbol    string `json:"symbol"`
 	TradeDate string `json:"trade_date"`
 }
 
@@ -176,7 +176,9 @@ func validResearchSecuritySymbol(value string) bool {
 		return false
 	}
 	for _, char := range value[:6] {
-		if char < '0' || char > '9' { return false }
+		if char < '0' || char > '9' {
+			return false
+		}
 	}
 	return value[7:] == "SH" || value[7:] == "SZ" || value[7:] == "BJ"
 }
@@ -246,10 +248,10 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		sourceRefs = sourceRefs[:50]
 	}
 	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, newsapp.ListEvidenceRequest{
-		CallerRef: "service:researchflow",
-		PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
+		CallerRef:             "service:researchflow",
+		PurposeCode:           newsapp.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: newsapp.EvidenceContentMetadata,
-		SystemAsOf: systemAsOf.UTC(),
+		SystemAsOf:            systemAsOf.UTC(),
 		Filters: &newsapp.EvidenceQueryFilters{
 			SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to,
 		},
@@ -288,7 +290,9 @@ var _ interface {
 
 func containsDiagnostic(values []string, target string) bool {
 	for _, value := range values {
-		if value == target { return true }
+		if value == target {
+			return true
+		}
 	}
 	return false
 }

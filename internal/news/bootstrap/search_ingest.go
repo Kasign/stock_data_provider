@@ -58,9 +58,9 @@ func newSearchCandidateIngestor(
 		policyByCode[policy.ProviderCode] = policy
 	}
 	endpoints := map[string]string{
-		"bocha": cfg.Bocha().Endpoint(),
-		"tavily": cfg.Tavily().Endpoint(),
-		"brave": cfg.Brave().Endpoint(),
+		"bocha":   cfg.Bocha().Endpoint(),
+		"tavily":  cfg.Tavily().Endpoint(),
+		"brave":   cfg.Brave().Endpoint(),
 		"searxng": cfg.SearXNG().Endpoint(),
 	}
 	registrations := make([]newsapp.SourceEndpointRegistration, 0, len(providerCodes))
@@ -83,30 +83,30 @@ func newSearchCandidateIngestor(
 		sum := sha256.Sum256(payload)
 		sourceVersion := "search-" + hex.EncodeToString(sum[:8])
 		registration := newsapp.SourceEndpointRegistration{
-			SourceID: sourceID,
-			EndpointID: "search-api",
-			Enabled: true,
-			URL: endpoint,
+			SourceID:     sourceID,
+			EndpointID:   "search-api",
+			Enabled:      true,
+			URL:          endpoint,
 			AccessMethod: newsdomain.AccessOfficialAPI,
 			SourcePolicy: newsdomain.SourcePolicy{
-				Status: policy.Policy.Status,
+				Status:               policy.Policy.Status,
 				AllowedAccessMethods: []newsdomain.AccessMethod{newsdomain.AccessOfficialAPI},
-				AllowedPurposes: append([]newsdomain.Purpose(nil), policy.Policy.AllowedPurposes...),
-				AllowedContentKinds: append([]newsdomain.ContentKind(nil), policy.Policy.AllowedContentKinds...),
-				AllowedStorageModes: append([]newsdomain.StorageMode(nil), policy.Policy.AllowedStorageModes...),
-				MaxRetention: policy.Policy.MaxPersistenceRetention,
-				EffectiveAt: policy.Policy.EffectiveAt,
-				ExpiresAt: policy.Policy.ExpiresAt,
-				EvidenceRef: policy.Policy.EvidenceRef,
+				AllowedPurposes:      append([]newsdomain.Purpose(nil), policy.Policy.AllowedPurposes...),
+				AllowedContentKinds:  append([]newsdomain.ContentKind(nil), policy.Policy.AllowedContentKinds...),
+				AllowedStorageModes:  append([]newsdomain.StorageMode(nil), policy.Policy.AllowedStorageModes...),
+				MaxRetention:         policy.Policy.MaxPersistenceRetention,
+				EffectiveAt:          policy.Policy.EffectiveAt,
+				ExpiresAt:            policy.Policy.ExpiresAt,
+				EvidenceRef:          policy.Policy.EvidenceRef,
 			},
-			SourcePolicyVersionID: sourceVersion,
-			ProviderCode: code,
-			ProviderOutputPolicyRef: policy.PolicyRef,
+			SourcePolicyVersionID:         sourceVersion,
+			ProviderCode:                  code,
+			ProviderOutputPolicyRef:       policy.PolicyRef,
 			ProviderOutputPolicyVersionID: policy.PolicyVersion,
 			URLPolicy: newsdomain.SourceURLPolicy{
 				AllowedSchemes: []string{"http", "https"},
-				AllowedHosts: []string{strings.ToLower(parsed.Hostname())},
-				AllowAnyHost: true,
+				AllowedHosts:   []string{strings.ToLower(parsed.Hostname())},
+				AllowAnyHost:   true,
 			},
 		}
 		registrations = append(registrations, registration)
@@ -188,14 +188,14 @@ func (i *SearchCandidateIngestor) Ingest(
 		digest := sha256.Sum256([]byte(runKey + "\x00" + code + "\x00" + identity))
 		idempotencyKey := "search-" + hex.EncodeToString(digest[:])
 		observation, err := i.useCase.Execute(ctx, newsapp.IngestProviderCandidateRequest{
-			SourceID: registration.SourceID,
-			EndpointID: registration.EndpointID,
+			SourceID:       registration.SourceID,
+			EndpointID:     registration.EndpointID,
 			IdempotencyKey: idempotencyKey,
-			Candidate: candidate,
-			Purpose: newsdomain.PurposeInternalPersonalResearch,
-			ContentKind: newsdomain.ContentAbstract,
-			StorageMode: newsdomain.StoragePersistentExcerpt,
-			Retention: policy.Policy.MaxPersistenceRetention,
+			Candidate:      candidate,
+			Purpose:        newsdomain.PurposeInternalPersonalResearch,
+			ContentKind:    newsdomain.ContentAbstract,
+			StorageMode:    newsdomain.StoragePersistentExcerpt,
+			Retention:      policy.Policy.MaxPersistenceRetention,
 		})
 		if err != nil || observation.NewsID == "" {
 			providerResult.Failed++
@@ -272,7 +272,6 @@ func publishSearchSourcePolicies(
 	}
 	return nil
 }
-
 
 func containsSearchSecurityReference(symbol, text string) bool {
 	symbol = strings.ToUpper(strings.TrimSpace(symbol))

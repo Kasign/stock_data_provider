@@ -148,7 +148,7 @@ func buildReportResearchOutputRegistry(
 		StageCode: prepareEntry.StageCode, OutputType: prepareEntry.OutputType,
 		SchemaVersion: prepareEntry.SchemaVersion, PayloadSchemaRef: prepareEntry.PayloadSchemaRef,
 		QualitySummarySchemaRef: prepareEntry.QualitySummarySchemaRef,
-		PayloadValidator: func(raw json.RawMessage) error { return prepareEntry.PayloadValidator.ValidateJSON(raw) },
+		PayloadValidator:        func(raw json.RawMessage) error { return prepareEntry.PayloadValidator.ValidateJSON(raw) },
 		QualitySummaryValidator: func(raw json.RawMessage) error { return prepareEntry.QualitySummaryValidator.ValidateJSON(raw) },
 	})
 	for _, descriptor := range contract.StageDescriptors {

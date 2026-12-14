@@ -28,10 +28,10 @@ func TestResearchNewsWindowDerivesFromSelectedTradeDate(t *testing.T) {
 
 func TestResolveReportResearchTargetChecksAllQuantSymbols(t *testing.T) {
 	stages := map[string]json.RawMessage{
-		"quant.sma20": json.RawMessage(`{"symbol":"000001.SZ"}`),
+		"quant.sma20":  json.RawMessage(`{"symbol":"000001.SZ"}`),
 		"quant.factor": json.RawMessage(`{"symbol":"000001.SZ"}`),
-		"quant.trend": json.RawMessage(`{"symbol":"000001.SZ"}`),
-		"quant.risk": json.RawMessage(`{"symbol":"000001.SZ","trade_date":"2026-12-14"}`),
+		"quant.trend":  json.RawMessage(`{"symbol":"000001.SZ"}`),
+		"quant.risk":   json.RawMessage(`{"symbol":"000001.SZ","trade_date":"2026-12-14"}`),
 	}
 	target, diagnostics := resolveReportResearchTarget(stages)
 	if target.Symbol != "000001.SZ" || target.TradeDate != "2026-12-14" || len(diagnostics) != 0 {
@@ -82,13 +82,15 @@ func TestPrepareCreateRunParametersFreezesSearchDiagnosticsBeforeRun(t *testing.
 
 func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T) {
 	from, to, err := researchNewsWindow("2026-12-14")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	inside := from.Add(time.Hour)
 	outside := from.Add(-time.Hour)
 	candidates := []newsdomain.Candidate{
-		{Title:"inside", PublishedAt:&inside},
-		{Title:"outside", PublishedAt:&outside},
-		{Title:"unknown"},
+		{Title: "inside", PublishedAt: &inside},
+		{Title: "outside", PublishedAt: &outside},
+		{Title: "unknown"},
 	}
 	diagnostics := []string{}
 	filtered := filterCandidatesToTradeDate(candidates, from, to, &diagnostics)
@@ -101,7 +103,10 @@ func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T
 }
 
 func TestContainsSearchSecurityReferenceRequiresExplicitTickerMention(t *testing.T) {
-	for _, value := range []struct{symbol, text string; want bool}{
+	for _, value := range []struct {
+		symbol, text string
+		want         bool
+	}{
 		{"000001.SZ", "平安银行（000001.SZ）发布公告", true},
 		{"000001.SZ", "代码000001出现", true},
 		{"000001.SZ", "1000001不是目标代码", false},
@@ -122,11 +127,17 @@ func TestPrepareCreateRunParametersSkipsSearchWhenQuantSymbolsDisagree(t *testin
 		"quant.risk":{"symbol":"000001.SZ","trade_date":"2026-12-14"}
 	}}`)
 	prepared, err := capabilities.PrepareCreateRunParameters(context.Background(), reportResearchTemplateRef, "1.1.0", input)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var envelope reportResearchInputEnvelope
-	if err := json.Unmarshal(prepared, &envelope); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
 	value, err := newsstage.DecodePreparedEvidenceParameters(envelope.Stages[newsstage.PrepareEvidenceStageCode])
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if value.Status != "skipped" || !containsDiagnostic(value.Diagnostics, "news_quant_target_symbol_mismatch") {
 		t.Fatalf("mismatched quant target should skip active News search: %+v", value)
 	}

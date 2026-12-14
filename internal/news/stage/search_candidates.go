@@ -167,7 +167,7 @@ func marshalSearchCandidates(result domain.SearchResult) (json.RawMessage, error
 			Author: candidate.Author, PublisherDomain: candidate.PublisherDomain,
 			Title: candidate.Title, ProviderSummary: candidate.ProviderSummary,
 			SubjectRefs: append([]string{}, candidate.SubjectRefs...),
-			RawURL: candidate.RawURL, CanonicalURL: candidate.CanonicalURL,
+			RawURL:      candidate.RawURL, CanonicalURL: candidate.CanonicalURL,
 			PublishedAtRaw: candidate.PublishedAtRaw, PublishedAt: toUTC(candidate.PublishedAt),
 			FetchedAt: toUTC(candidate.FetchedAt), NormalizedAt: toUTC(candidate.NormalizedAt),
 			ObservedAt: candidate.ObservedAt.UTC(), QueryDimension: candidate.QueryDimension,

@@ -27,10 +27,10 @@ func newsStageOutputDescriptor(version string, includeFeed bool) stageport.Outpu
 	}}
 	entries = append(entries, stageport.OutputEntry{
 		StageCode: newsstage.PrepareEvidenceStageCode, OutputType: newsstage.PrepareEvidenceOutputType,
-		SchemaVersion: newsstage.PrepareEvidenceSchemaVersion,
-		PayloadSchemaRef: newsstage.PrepareEvidencePayloadSchemaRef,
+		SchemaVersion:           newsstage.PrepareEvidenceSchemaVersion,
+		PayloadSchemaRef:        newsstage.PrepareEvidencePayloadSchemaRef,
 		QualitySummarySchemaRef: newsstage.PrepareEvidenceQualitySummarySchemaRef,
-		PayloadValidator: stageport.PayloadValidator(newsstage.ValidatePreparedEvidencePayload),
+		PayloadValidator:        stageport.PayloadValidator(newsstage.ValidatePreparedEvidencePayload),
 		QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidatePreparedEvidenceQualitySummary),
 	})
 	if includeFeed {

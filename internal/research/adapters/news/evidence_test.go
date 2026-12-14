@@ -287,13 +287,17 @@ func TestImporterMapsNewsSubjectReferencesIntoResearchEvidence(t *testing.T) {
 	record.RelationRefs = []string{"000001.SZ"}
 	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
 	importer, err := NewImporter(query, research)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
 		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
 		IdempotencyKey: "run-news-subject-ref",
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(research.command.Draft.SubjectRefs) != 1 || research.command.Draft.SubjectRefs[0] != "000001.SZ" {
 		t.Fatalf("News subject references were not preserved: %+v", research.command.Draft)
 	}

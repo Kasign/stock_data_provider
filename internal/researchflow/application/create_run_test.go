@@ -23,9 +23,9 @@ func (s identityStub) OriginatingRequestID(context.Context) *string           { 
 func (s identityStub) CorrelationID(context.Context) string                   { return s.correlation }
 
 type inputPreparerStub struct {
-	calls int
+	calls  int
 	output json.RawMessage
-	err error
+	err    error
 }
 
 func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
@@ -236,7 +236,6 @@ func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	}
 }
 
-
 func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T) {
 	now := time.Date(2026, 12, 14, 4, 0, 0, 0, time.UTC)
 	repo := &repositoryStub{}
@@ -247,10 +246,16 @@ func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T
 		&templatesStub{value: validTemplate()}, schemasStub{}, applicabilityStub{}, nil,
 		&resourcePoliciesStub{}, repo,
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	service.SetInputPreparer(preparer)
-	if _, err := service.CreateRun(context.Background(), command(now)); err != nil { t.Fatal(err) }
-	if preparer.calls != 1 || clock.calls != 1 { t.Fatalf("preparer/clock calls = %d/%d, want 1/1", preparer.calls, clock.calls) }
+	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
+		t.Fatal(err)
+	}
+	if preparer.calls != 1 || clock.calls != 1 {
+		t.Fatalf("preparer/clock calls = %d/%d, want 1/1", preparer.calls, clock.calls)
+	}
 	if repo.created == nil || string(repo.created.Parameters) != `{"prepared_news_ids":["news_1"]}` {
 		t.Fatalf("prepared parameters were not frozen into Run: %#v", repo.created)
 	}

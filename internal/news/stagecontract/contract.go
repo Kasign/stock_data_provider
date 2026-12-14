@@ -10,11 +10,11 @@ const (
 	SearchCandidatesSchemaVersion           = newsstage.SearchCandidatesSchemaVersion
 	SearchCandidatesPayloadSchemaRef        = newsstage.SearchCandidatesPayloadSchemaRef
 	SearchCandidatesQualitySummarySchemaRef = newsstage.SearchCandidatesQualitySummarySchemaRef
-	PrepareEvidenceStageCode               = newsstage.PrepareEvidenceStageCode
-	PrepareEvidenceOutputType              = newsstage.PrepareEvidenceOutputType
-	PrepareEvidenceSchemaVersion           = newsstage.PrepareEvidenceSchemaVersion
-	PrepareEvidencePayloadSchemaRef        = newsstage.PrepareEvidencePayloadSchemaRef
-	PrepareEvidenceQualitySummarySchemaRef = newsstage.PrepareEvidenceQualitySummarySchemaRef
+	PrepareEvidenceStageCode                = newsstage.PrepareEvidenceStageCode
+	PrepareEvidenceOutputType               = newsstage.PrepareEvidenceOutputType
+	PrepareEvidenceSchemaVersion            = newsstage.PrepareEvidenceSchemaVersion
+	PrepareEvidencePayloadSchemaRef         = newsstage.PrepareEvidencePayloadSchemaRef
+	PrepareEvidenceQualitySummarySchemaRef  = newsstage.PrepareEvidenceQualitySummarySchemaRef
 	CollectFeedsStageCode                   = newsstage.CollectFeedsStageCode
 	CollectFeedsOutputType                  = newsstage.CollectFeedsOutputType
 	CollectFeedsSchemaVersion               = newsstage.CollectFeedsSchemaVersion

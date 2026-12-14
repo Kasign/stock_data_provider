@@ -12,9 +12,9 @@ import (
 )
 
 type feedRefreshExecutorStub struct {
-	mu    sync.Mutex
-	calls int
-	err   error
+	mu     sync.Mutex
+	calls  int
+	err    error
 	called chan struct{}
 }
 
