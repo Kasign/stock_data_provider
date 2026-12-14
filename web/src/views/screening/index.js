@@ -275,8 +275,13 @@ function updateScreeningBatchControls() {
   syncScreeningBatchGroupOptions();
 }
 function addSelectedScreeningResultsToWatchlist() {
-  if (!screeningLocalEvaluation || !isCurrentScreeningSnapshot(screeningLocalEvaluation.snapshot)) {
-    invalidateScreeningLocalResults("行情分页已变化，请重新筛选后再加入自选股。"); return;
+  if (!screeningLocalEvaluation) {
+    setText("#screening-local-batch-feedback", "当前没有可用的筛选结果，请重新应用条件。"); return;
+  }
+  const mismatch = screeningSnapshotMismatch(screeningLocalEvaluation.snapshot);
+  if (mismatch) {
+    setText("#screening-local-batch-feedback", mismatch + " 未执行批量添加。");
+    invalidateScreeningLocalResults(mismatch + " 请重新应用条件。"); return;
   }
   const filter = $("#screening-local-result-filter")?.value || "matched";
   const rows = selectScreeningResultRows(screeningLocalEvaluation.result, filter), selected = new Set(screeningSelectedSymbols);
@@ -285,7 +290,9 @@ function addSelectedScreeningResultsToWatchlist() {
     return { symbol: String(item?.symbol || item?.code || quote.symbol || "").trim().toUpperCase(),
       name: String(item?.name || quote.name || item?.symbol || item?.code || "未报告").trim() };
   }).filter((record) => selected.has(record.symbol));
-  if (!records.length) return;
+  if (!records.length) {
+    setText("#screening-local-batch-feedback", "当前结果范围内没有可添加的已选股票；请重新选择后重试。"); return;
+  }
   const group = $("#screening-local-group")?.value || "preserve";
   let storage;
   try { storage = window.localStorage; } catch { setText("#screening-local-batch-feedback", "浏览器本地存储不可用，未执行批量添加。"); return; }
