@@ -21,7 +21,7 @@ import { resolveScreeningCapability, resolveScreeningCollectionState, resolveScr
 
 const SCREENING_PLANS_KEY = "stock-provider-webui.screening-plans.v1";
 
-export function createScreeningView({ state, openStock, getMarketStocksSnapshot }) {
+export function createScreeningView({ state, openStock, getMarketStocksSnapshot, renderWatchlist }) {
 
 const screeningDraftConditions = [];
 let screeningDraftLogic = "and";
@@ -304,7 +304,7 @@ function addSelectedScreeningResultsToWatchlist() {
       : "批量添加未能确认保存；已尝试回滚，请检查浏览器存储状态。");
     return;
   }
-  watchlistRender.renderWatchlist(result.items, true, true);
+  renderWatchlist(result.items, true, true);
   setText("#screening-local-batch-feedback", "新增 " + result.added.length + " 只，重复跳过 " + result.duplicates.length +
     " 只，无效 " + result.invalid.length + " 只，容量不足跳过 " + result.capacitySkipped + " 只" +
     (result.assignedCount ? "；调整分组 " + result.assignedCount + " 只" : "") + "。");
