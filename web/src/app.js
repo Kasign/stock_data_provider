@@ -2313,7 +2313,7 @@ const {
   pauseTaskPollingForHiddenPage, resumeTaskPollingAfterVisiblePage
 } = researchRun;
 
-function startAnalysisForSymbol(input) {
+async function startAnalysisForSymbol(input) {
   let symbol;
   try {
     symbol = normalizeAnalysisSymbol(input);
@@ -2324,6 +2324,9 @@ function startAnalysisForSymbol(input) {
   $("#task-symbols").value = symbol;
   $("#task-type").value = "post_market_scan";
   setView("research", { sub: "run" });
+  // 直接从股票详情发起时，setView 会异步读取最近交易日；必须等日期就绪再提交。
+  // loadPreviousTradingDay 保留用户已选的历史日期，读取失败时由表单给出手动选择提示。
+  await researchRun.loadPreviousTradingDay();
   $("#task-form").requestSubmit();
 }
 
