@@ -718,8 +718,8 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
 	}
 
-	// 无 Feed/Search Provider 配置时，CreateRun 参数预处理会冻结明确的空新闻输入；
-	// 报告 Run 不会在 Stage 执行期间临时补搜，也不会伪造 News Evidence。
+	// CreateRun 参数预处理在 Run 创建前冻结 News 输入；无 Provider 时为空，
+	// 正向夹具则执行一次确定性在线检索并持久化候选。报告 Stage 只消费冻结的 NewsIDs，不临时补搜。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatalf("read report L3 Quant parameters: %v", err)
