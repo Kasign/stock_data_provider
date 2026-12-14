@@ -941,7 +941,7 @@ func explanationInput(
 		Title              string     `json:"标题,omitempty"`
 		Publisher          string     `json:"来源,omitempty"`
 		PublisherDomain    string     `json:"发布域名,omitempty"`
-		DiscoveryProvider string     `json:"发现渠道,omitempty"`
+		DiscoveryProvider  string     `json:"发现渠道,omitempty"`
 		PublishedAt        *time.Time `json:"发布时间,omitempty"`
 		ContentLevel       string     `json:"内容级别,omitempty"`
 		Excerpt            string     `json:"内容摘录,omitempty"`

@@ -428,7 +428,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1",
 		SourceRef: "source:1", DiscoveryProvider: "brave", PublisherName: "贵州茅台", PublisherDomain: "www.sse.com.cn",
 		NewsContentFingerprint: evidence[0].ContentFingerprint,
-		ContentLevel: "summary", ContentExcerpt: excerpt, PublishedAt: &publishedAt,
+		ContentLevel:           "summary", ContentExcerpt: excerpt, PublishedAt: &publishedAt,
 		SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf,
 		QualityStatus: "valid", AvailabilityStatus: "unverified",
 	}}
@@ -948,6 +948,5 @@ func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
 		t.Fatalf("authorized canonical URL was not projected: %+v", items)
 	}
 }
-
 
 func stringPtr(value string) *string { return &value }
