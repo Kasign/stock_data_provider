@@ -23,12 +23,12 @@ type SecurityNameResolver interface {
 }
 
 type ResearchflowCapabilities struct {
-	declaration      stageport.ModuleCapabilities
-	feedSources      []newsconfig.FeedSource
-	providerPolicies []newsconfig.ProviderOutputPolicyRegistration
-	feedAdapter      *newsstage.FeedCollectionAdapter
-	feedResourceRefs []string
-	searchIngestor   *SearchCandidateIngestor
+	declaration          stageport.ModuleCapabilities
+	feedSources          []newsconfig.FeedSource
+	providerPolicies     []newsconfig.ProviderOutputPolicyRegistration
+	feedAdapter          *newsstage.FeedCollectionAdapter
+	feedResourceRefs     []string
+	searchIngestor       *SearchCandidateIngestor
 	searchCandidates     *newsapp.SearchCandidates
 	securityNameResolver SecurityNameResolver
 	repository           *Repository

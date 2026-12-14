@@ -3,9 +3,9 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
-	"strings"
 
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
