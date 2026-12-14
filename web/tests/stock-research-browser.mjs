@@ -438,6 +438,8 @@ try {
   // 仍可从当前 Run 上下文创建关联研究记录。
   await page.locator('.nav-link[data-view="research"]').click();
   await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.locator('[data-subview-tabs="research"] [data-subview="notes"]').click();
+  await page.locator("#research-panel-notes").waitFor({ state: "visible" });
   await page.locator("#research-note-create").click();
   await page.waitForFunction(() =>
     document.querySelector("#research-note-task")?.value === "run-research-archive" &&
