@@ -881,7 +881,7 @@ const screeningView = createScreeningView({
   state,
   openStock: (item, source) => selectStockFromMarket(item, source, "stocks"),
   getMarketStocksSnapshot: () => marketStocks.getCurrentPageSnapshot(),
-  renderWatchlist: (...args) => watchlistRender.renderWatchlist(...args)
+  renderWatchlistItems: (...args) => watchlistRender.renderWatchlist(...args)
 });
 
 function renderAlertCapability(snapshot) {
