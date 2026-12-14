@@ -135,6 +135,7 @@ func newSearchCandidateIngestor(
 func (i *SearchCandidateIngestor) Ingest(
 	ctx context.Context,
 	runKey string,
+	targetSymbol string,
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
@@ -151,6 +152,11 @@ func (i *SearchCandidateIngestor) Ingest(
 			break
 		}
 		candidate := original
+		if symbol := strings.TrimSpace(targetSymbol); symbol != "" && containsSearchSecurityReference(
+			symbol, candidate.Title+" "+candidate.ProviderSummary,
+		) {
+			candidate.SubjectRefs = append(candidate.SubjectRefs, symbol)
+		}
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
 		if providerResult == nil {
@@ -258,3 +264,34 @@ func publishSearchSourcePolicies(
 	return nil
 }
 
+
+func containsSearchSecurityReference(symbol, text string) bool {
+	symbol = strings.ToUpper(strings.TrimSpace(symbol))
+	text = strings.ToUpper(text)
+	if symbol == "" || text == "" {
+		return false
+	}
+	if strings.Contains(text, symbol) {
+		return true
+	}
+	code := strings.SplitN(symbol, ".", 2)[0]
+	if len(code) != 6 {
+		return false
+	}
+	for index := 0; index+len(code) <= len(text); index++ {
+		if text[index:index+len(code)] != code {
+			continue
+		}
+		leftOK := index == 0 || !isASCIIDigit(text[index-1])
+		right := index + len(code)
+		rightOK := right == len(text) || !isASCIIDigit(text[right])
+		if leftOK && rightOK {
+			return true
+		}
+	}
+	return false
+}
+
+func isASCIIDigit(value byte) bool {
+	return value >= '0' && value <= '9'
+}

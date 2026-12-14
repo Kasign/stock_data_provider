@@ -258,3 +258,22 @@ func TestGetEvidenceStopsAfterContextCancellation(t *testing.T) {
 		t.Fatalf("canceled request reached authorization: err=%v calls=%d", err, authorizer.calls)
 	}
 }
+
+func TestGetEvidenceExposesCandidateSubjectReferences(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	pit.Observation.Candidate.SubjectRefs = []string{"000001.SZ"}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RelationStatus != EvidenceRelationProvided || len(result.RelationRefs) != 1 ||
+		result.RelationRefs[0] != "000001.SZ" {
+		t.Fatalf("subject relation was not exposed: %+v", result)
+	}
+}

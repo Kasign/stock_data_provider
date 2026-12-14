@@ -24,6 +24,7 @@
         "publisher_domain": {"type": "string"},
         "title": {"type": "string"},
         "provider_summary": {"type": "string"},
+        "subject_refs": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "raw_url": {"type": "string"},
         "canonical_url": {"type": "string"},
         "published_at_raw": {"type": "string"},
@@ -34,7 +35,7 @@
         "query_dimension": {"type": "string"},
         "missing_fields": {"type": "array", "items": {"type": "string", "enum": ["title", "url", "published_at", "publisher"]}, "uniqueItems": true}
       },
-      "required": ["provider_code", "provider_item_id", "source_item_id", "publisher_name", "author", "publisher_domain", "title", "provider_summary", "raw_url", "canonical_url", "published_at_raw", "published_at", "fetched_at", "normalized_at", "observed_at", "query_dimension", "missing_fields"],
+      "required": ["provider_code", "provider_item_id", "source_item_id", "publisher_name", "author", "publisher_domain", "title", "provider_summary", "subject_refs", "raw_url", "canonical_url", "published_at_raw", "published_at", "fetched_at", "normalized_at", "observed_at", "query_dimension", "missing_fields"],
       "additionalProperties": false
     },
     "provider_outcome": {
