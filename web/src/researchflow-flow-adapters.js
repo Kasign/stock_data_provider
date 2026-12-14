@@ -117,9 +117,7 @@ export function summarizeRunStages(stages, taskStatus) {
     unfinishedStages: unfinished.length,
     failureCode:
       terminal && unfinished.length === 1 ? (unfinished[0].reasonCodes || []).join(",") : "",
-    errorMessage:
-      terminal && unfinished.length > 1
-        ? unfinished.length + " 个步骤未产出结果，各步骤原因见下方阶段列表"
-        : ""
+    // Run 聚合没有通用错误消息字段；不能把未完成 Stage 数量包装成失败详情。
+    errorMessage: ""
   };
 }
