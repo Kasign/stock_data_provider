@@ -50,14 +50,19 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 		len(composition.execution.workflowSet.TemplateSummaries()) == 0 {
 		t.Fatal("Researchflow execution composition must expose an opaque, preflighted WorkflowSet")
 	}
-	completeReportRegistered := false
+	searchTemplateRegistered := false
+	feedTemplateRegistered := false
 	for _, summary := range composition.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "report.research" && summary.OutputKind == "complete_report" && summary.CompleteReport {
-			completeReportRegistered = true
+		switch summary.Ref {
+		case "news.search":
+			searchTemplateRegistered = true
+		case "news.feed":
+			feedTemplateRegistered = true
 		}
 	}
-	if !completeReportRegistered {
-		t.Fatal("complete report template must remain available without Feed sources; News is a degradable input")
+	if !searchTemplateRegistered || feedTemplateRegistered {
+		t.Fatalf("without Feed sources the Search template must remain available and Feed template must be omitted: %+v",
+			composition.execution.workflowSet.TemplateSummaries())
 	}
 }
 

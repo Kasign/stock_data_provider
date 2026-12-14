@@ -844,3 +844,37 @@ func TestModuleWorkflowSetWithoutReportTemplateDoesNotRequireProjector(t *testin
 		t.Fatal("nil workflow set must not require a projector")
 	}
 }
+
+
+func TestBuildModuleWorkflowSetDeclaresCompleteReportWithoutFeedSources(t *testing.T) {
+	declarations := []stageport.ModuleCapabilities{
+		workflowTestNewsCapabilities(false),
+		workflowTestQuantCapabilities(),
+	}
+	policies, err := BuildModuleResourcePolicies(declarations...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := BuildModuleWorkflowSet(declarations, policies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report *template.WorkflowTemplate
+	for index := range set.templates {
+		if set.templates[index].Ref == reportResearchWorkflowTemplateRef {
+			report = &set.templates[index]
+			break
+		}
+	}
+	if report == nil {
+		t.Fatal("report.research must remain available when News Feed sources are not configured")
+	}
+	if !set.RequiresCompleteReportProjector() {
+		t.Fatal("report.research must still require its complete-report projector")
+	}
+	for _, stage := range report.Stages {
+		if stage.Code == newsstagecontract.CollectFeedsStageCode {
+			t.Fatal("report.research must not depend on the Feed collection Stage")
+		}
+	}
+}
