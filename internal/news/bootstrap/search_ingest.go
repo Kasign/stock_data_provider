@@ -157,10 +157,6 @@ func (i *SearchCandidateIngestor) Ingest(
 			symbol, candidate.Title+" "+candidate.ProviderSummary,
 		) {
 			candidate.SubjectRefs = append(candidate.SubjectRefs, symbol)
-		} else if name := strings.TrimSpace(targetName); name != "" && containsSearchCompanyNameReference(
-			name, candidate.Title+" "+candidate.ProviderSummary,
-		) {
-			candidate.SubjectRefs = append(candidate.SubjectRefs, strings.TrimSpace(targetSymbol))
 		}
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
