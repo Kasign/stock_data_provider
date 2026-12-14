@@ -26,9 +26,9 @@
       "error_code":{"type":"string"},
       "retryable":{"type":"boolean"},
       "duration_ns":{"type":"integer","minimum":0},
-      "observed_at":{"type":"string","format":"date-time"}
+      "observed_at":{"type":"string","format":"date-time"},"ingest_status":{"type":"string"},"ingested_count":{"type":"integer","minimum":0},"ingest_failed_count":{"type":"integer","minimum":0},"ingest_failure_code":{"type":"string"}
     },
-    "required":["provider_code","status","candidate_count","error_code","retryable","duration_ns","observed_at"],
+    "required":["provider_code","status","candidate_count","error_code","retryable","duration_ns","observed_at","ingest_status","ingested_count","ingest_failed_count","ingest_failure_code"],
     "additionalProperties":false
   }}
 }

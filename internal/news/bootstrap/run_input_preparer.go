@@ -85,7 +85,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 			ProviderCode: outcome.ProviderCode, Status: string(outcome.Status),
 			CandidateCount: outcome.CandidateCount, ErrorCode: outcome.ErrorCode,
 			Retryable: outcome.Retryable, DurationNS: outcome.Duration.Nanoseconds(),
-			ObservedAt: outcome.ObservedAt.UTC(),
+			ObservedAt: outcome.ObservedAt.UTC(), IngestStatus: "not_run",
 		})
 	}
 	if searchResult.Status == newsdomain.SearchFailed || searchResult.Status == newsdomain.SearchPartial {
@@ -101,6 +101,18 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
 	prepared.SearchIngestFailedCount = ingest.Failed
+	ingestByProvider := make(map[string]SearchProviderIngestResult, len(ingest.ProviderRuns))
+	for _, outcome := range ingest.ProviderRuns {
+		ingestByProvider[outcome.ProviderCode] = outcome
+	}
+	for index := range prepared.SearchOutcomes {
+		if outcome, exists := ingestByProvider[prepared.SearchOutcomes[index].ProviderCode]; exists {
+			prepared.SearchOutcomes[index].IngestStatus = outcome.Status
+			prepared.SearchOutcomes[index].IngestedCount = outcome.Ingested
+			prepared.SearchOutcomes[index].IngestFailedCount = outcome.Failed
+			prepared.SearchOutcomes[index].IngestFailureCode = outcome.FailureCode
+		}
+	}
 	if ingest.Failed > 0 {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_ingest_partial")
 	}

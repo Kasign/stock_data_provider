@@ -28,6 +28,7 @@ type SearchCandidateIngestResult struct {
 
 type SearchProviderIngestResult struct {
 	ProviderCode string
+	Status       string
 	Ingested     int
 	Failed       int
 	FailureCode  string
@@ -210,6 +211,14 @@ func (i *SearchCandidateIngestor) Ingest(
 		}
 	}
 	for _, value := range providerResults {
+		switch {
+		case value.Failed > 0 && value.Ingested > 0:
+			value.Status = "partial"
+		case value.Failed > 0:
+			value.Status = "failed"
+		default:
+			value.Status = "success"
+		}
 		result.ProviderRuns = append(result.ProviderRuns, *value)
 	}
 	sort.Slice(result.ProviderRuns, func(a, b int) bool {

@@ -27,6 +27,10 @@ type PreparedProviderOutcome struct {
 	Retryable bool `json:"retryable"`
 	DurationNS int64 `json:"duration_ns"`
 	ObservedAt time.Time `json:"observed_at"`
+	IngestStatus string `json:"ingest_status"`
+	IngestedCount int `json:"ingested_count"`
+	IngestFailedCount int `json:"ingest_failed_count"`
+	IngestFailureCode string `json:"ingest_failure_code"`
 }
 
 type PreparedEvidenceParameters struct {
@@ -148,7 +152,7 @@ func validatePreparedEvidence(value PreparedEvidenceParameters) error {
 	}
 	for _, outcome := range value.SearchOutcomes {
 		if outcome.ProviderCode == "" || outcome.Status == "" || outcome.CandidateCount < 0 ||
-			outcome.DurationNS < 0 || outcome.ObservedAt.IsZero() {
+			outcome.DurationNS < 0 || outcome.ObservedAt.IsZero() || outcome.IngestedCount < 0 || outcome.IngestFailedCount < 0 {
 			return errors.New("news stage: prepared provider outcome is invalid")
 		}
 	}
