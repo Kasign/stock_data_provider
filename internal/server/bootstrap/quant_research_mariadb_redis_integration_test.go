@@ -609,6 +609,65 @@ func (p *capturingReportProjector) lastError() error {
 	return p.err
 }
 
+type reportResearchIntegrationProvider struct{}
+
+func (reportResearchIntegrationProvider) Code() string { return "integration_fixture" }
+
+func (reportResearchIntegrationProvider) Search(
+	ctx context.Context,
+	request newsdomain.SearchRequest,
+) ([]newsdomain.Candidate, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !strings.Contains(request.Query, "600036.SH") {
+		return nil, fmt.Errorf("unexpected report research query %q", request.Query)
+	}
+	publishedAt := time.Date(2026, 11, 24, 10, 30, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60))
+	return []newsdomain.Candidate{{
+		SourceItemID:   "report-research-news-001",
+		Title:          "招商银行 600036.SH 发布经营情况公告",
+		ProviderSummary: "招商银行（600036.SH）披露经营情况，公告包含本次研究标的的直接信息。",
+		RawURL:         "https://example.com/finance/600036-report-research-news-001",
+		PublisherName:  "集成测试财经",
+		PublishedAt:    &publishedAt,
+		PublishedAtRaw: publishedAt.Format(time.RFC3339),
+	}}, nil
+}
+
+func reportResearchIntegrationNewsConfig(t *testing.T) newsconfig.Config {
+	t.Helper()
+	policy := `[{
+		"provider_code":"integration_fixture",
+		"policy_ref":"integration-fixture-provider-output",
+		"policy_version":"v1",
+		"policy":{
+			"status":"approved",
+			"allowed_purposes":["internal_personal_research"],
+			"allowed_content_kinds":["abstract"],
+			"allow_request_processing":true,
+			"allow_cross_request_cache":false,
+			"max_request_retention_seconds":3600,
+			"max_cache_retention_seconds":0,
+			"allowed_storage_modes":["persistent_excerpt"],
+			"allowed_metadata_fields":[],
+			"max_persistence_retention_seconds":86400,
+			"effective_at":"2026-01-01T00:00:00Z",
+			"evidence_ref":"integration-fixture:provider-output-approved"
+		}
+	}]`
+	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == newsconfig.ProviderOutputPoliciesEnv {
+			return policy, true
+		}
+		return "", false
+	}))
+	if err != nil {
+		t.Fatalf("load deterministic report News Provider policy: %v", err)
+	}
+	return cfg
+}
+
 func runReportResearchMariaDBRedisL3(
 	t *testing.T,
 	ctx context.Context,
