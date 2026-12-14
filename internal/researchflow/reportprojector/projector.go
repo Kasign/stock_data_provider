@@ -824,7 +824,6 @@ func (p *Projector) generateExplanationDetailed(
 	}
 	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" ||
 		strings.TrimSpace(response.ProviderID) == "" || strings.TrimSpace(response.ModelRequested) == "" ||
-		strings.TrimSpace(response.ModelActual) == "" || strings.TrimSpace(response.ModelVersion) == "" ||
 		strings.TrimSpace(response.ResponseID) == "" || response.Error != nil {
 		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "incomplete_response")
 		return nil, ExplanationStatusFailed, buildExplanationFailure(modelCtx, "model_response_incomplete", p.deps.ModelProviderID, p.deps.ModelID, requestID, timeoutBudget, modelStartedAt, response)

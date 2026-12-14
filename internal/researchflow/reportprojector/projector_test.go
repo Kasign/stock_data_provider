@@ -506,9 +506,11 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	}
 
 	complete := validDeps()
+	// model_actual and model_version are optional in ModelResponse; a completed
+	// response with valid required identity and text remains a successful explanation.
 	model := &modelStub{response: llm.ModelResponse{
 		Status: llm.ResponseCompleted, OutputText: "非权威解释", ProviderID: "p",
-		ModelRequested: "m", ModelActual: "m", ModelVersion: "v1", ResponseID: "resp-1",
+		ModelRequested: "m", ResponseID: "resp-1",
 	}}
 	complete.Model = model
 	complete.ModelProviderID = "provider-1"
