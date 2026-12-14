@@ -76,7 +76,7 @@ test("多个步骤未完成时不把各步原因拼成单片 failure_code", () =
   const summary = summarizeRunStages(stages, "failed");
   assert.equal(summary.failureCode, "", "多步失败不应合并成一个错误码串");
   assert.equal(summary.unfinishedStages, 4);
-  assert.match(summary.errorMessage, /4 个步骤未产出结果/);
+  assert.equal(summary.errorMessage, "", "Run 聚合没有通用错误消息，不得从未完成 Stage 数量合成详情");
   assert.equal(summary.completedStages, 0);
 });
 
