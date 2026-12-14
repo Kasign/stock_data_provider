@@ -335,6 +335,22 @@ func TestLatestTradingDayRollsBackToMostRecentTradingDay(t *testing.T) {
 	}
 }
 
+func TestLatestTradingDayAfterCloseStillReturnsPreviousTradingDay(t *testing.T) {
+	// 上海时间 18:00 已过收盘，但日常分析仍默认取前一个交易日。
+	clock := fixedClock{at: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-07" {
+		t.Fatalf("LatestTradingDay() = %q, want previous trading day 2026-12-07", got)
+	}
+}
+
 func TestLatestTradingDayPrewarmsQuantResearchCalendarWindow(t *testing.T) {
 	// Run 在创建时固定 SystemAsOf；因此创建前的最近交易日查询必须把
 	// quant.research Trend 的 120 自然日窗口一并写入 PIT 日历快照。

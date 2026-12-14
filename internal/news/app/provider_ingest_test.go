@@ -88,7 +88,7 @@ func TestIngestProviderCandidateEvaluatesTrustedPolicyBeforePersistence(t *testi
 
 	observation, err := usecase.Execute(context.Background(), IngestProviderCandidateRequest{
 		SourceID: "source-1", EndpointID: "endpoint-1", IdempotencyKey: "run-1/item-1",
-		Candidate: domain.Candidate{ProviderCode: "brave", SourceItemID: "native-1", Title: "headline"},
+		Candidate: domain.Candidate{ProviderCode: "brave", SourceItemID: "native-1", Title: "headline", ProviderSummary: "search excerpt"},
 		Purpose:   domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentSnippet,
 		StorageMode: domain.StorageTransient, Retention: 5 * time.Minute,
 	})
@@ -107,6 +107,10 @@ func TestIngestProviderCandidateEvaluatesTrustedPolicyBeforePersistence(t *testi
 	if len(repository.observations) != 1 || repository.observations[0].ID != observation.ID {
 		t.Fatalf("observation was not persisted: %+v", repository)
 	}
+	if observation.Candidate.ProviderSummary != "search excerpt" {
+		t.Fatalf("Provider Summary was not retained in Observation candidate metadata: %+v", observation.Candidate)
+	}
+
 }
 
 func TestIngestProviderCandidateRejectsNonPositiveRetentionBeforePolicyLookup(t *testing.T) {

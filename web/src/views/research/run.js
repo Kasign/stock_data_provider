@@ -55,12 +55,12 @@ const TEMPLATE_BLOCKER_TEXT = Object.freeze({
 });
 let templateCatalog = { completeReportAvailable: false, blocker: "", loaded: false, failed: false };
 
-// 分析时点默认值：后端返回的最近一个已收盘 A 股交易日。
+// 分析时点默认值：后端返回的上一个 A 股交易日。
 // 周末/节假日发起的分析必须回退到最近交易日，否则 PIT 门禁会因窗口上界落在非交易日而拒绝。
-let latestTradingDay = "";
-let latestTradingDayLoaded = false;
+let previousTradingDay = "";
+let previousTradingDayLoaded = false;
 
-async function loadLatestTradingDay() {
+async function loadPreviousTradingDay() {
   const input = $("#task-asof-date");
   if (!input) return;
   const hint = $("#task-asof-date-hint");
@@ -70,16 +70,16 @@ async function loadLatestTradingDay() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
       throw new Error("服务端未返回有效交易日");
     }
-    latestTradingDay = day;
-    // 保留用户选择的历史交易日，但清理浏览器保存的未来/未收盘日期。
+    previousTradingDay = day;
+    // 保留用户选择的历史交易日，但清理浏览器保存的未来日期。
     if (!input.value || input.value > day) input.value = day;
     input.max = day;
-    if (hint) hint.textContent = "默认取最近已收盘交易日（" + day + "）；只能选择交易日。";
+    if (hint) hint.textContent = "默认分析上一个交易日（" + day + "）；可选择更早的交易日。";
   } catch {
-    latestTradingDay = "";
-    if (hint) hint.textContent = "最近交易日暂不可用，请手动选择分析时点（交易日）。";
+    previousTradingDay = "";
+    if (hint) hint.textContent = "上一个交易日暂不可用，请手动选择分析时点（交易日）。";
   }
-  latestTradingDayLoaded = true;
+  previousTradingDayLoaded = true;
 }
 
 function renderOutputKindState() {
@@ -970,9 +970,9 @@ async function createTask(event) {
     const asOfDateInput = $("#task-asof-date");
     const asOfDateValue = (asOfDateInput && asOfDateInput.value) ? asOfDateInput.value.trim() : "";
     if (asOfDateValue) {
-      if (latestTradingDay && asOfDateValue > latestTradingDay) {
+      if (previousTradingDay && asOfDateValue > previousTradingDay) {
         feedback.hidden = false;
-        feedback.textContent = "分析时点不能晚于最近已收盘交易日（" + latestTradingDay + "）。";
+        feedback.textContent = "分析日期不能晚于上一个交易日（" + previousTradingDay + "）。";
         return;
       }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDateValue)) {
@@ -983,17 +983,17 @@ async function createTask(event) {
       const weekday = new Date(asOfDateValue + "T00:00:00Z").getUTCDay();
       if (weekday === 0 || weekday === 6) {
         feedback.hidden = false;
-        feedback.textContent = "分析时点落在周末（非交易日），请选择最近一个交易日（" + (latestTradingDay || "见提示") + "）。";
+        feedback.textContent = "分析时点落在周末（非交易日），请选择上一个交易日（" + (previousTradingDay || "见提示") + "）。";
         return;
       }
     }
     const runInput = {
       symbol: primarySymbol,
       idempotencyKey: effectiveIdempotencyKey,
-      asOfDate: asOfDateValue || latestTradingDay || undefined
+      asOfDate: asOfDateValue || previousTradingDay || undefined
     };
     if (!runInput.asOfDate) {
-      throw new Error("无法确定分析时点，请选择交易日或刷新最近已收盘交易日。");
+      throw new Error("无法确定分析日期，请选择交易日或刷新上一个交易日。");
     }
     try { globalThis.__ctReq = (globalThis.__ctReq || 0) + 1; } catch {}
     button.textContent = "正在创建研究任务…";
@@ -1217,7 +1217,7 @@ async function createTask(event) {
   return {
     createTask,
     refreshTemplateCatalog,
-    loadLatestTradingDay,
+    loadPreviousTradingDay,
     cancelTask,
     openRunFlowDrawer,
     renderTask,

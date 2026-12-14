@@ -23,7 +23,7 @@ Provider 负责返回搜索候选，不负责创建新闻主体，也不负责 F
 3. SearchCandidates 默认写入 Researchflow StageOutput，不自动写入正式 News。
 4. 研究流程明确选中/确认候选后，调用 `IngestProviderCandidate`。
 5. Provider 候选与 RSS/Atom 采集结果共用同一个正式入库事务。
-6. Provider Summary 保留为候选来源信息，不冒充发布者 SourceSummary；正式新闻正文以可信 Source/Feed 内容层为准。
+6. Provider Summary 保留为 Observation 候选来源信息，不冒充发布者 SourceSummary；正式新闻正文以可信 Source/Feed 内容层为准。
 
 ## 3. Adapter 与 Platform 复用
 

@@ -318,11 +318,8 @@ func (s *DataService) latestTradingDayOnOrBefore(ctx context.Context, endDate st
 	return "", fmt.Errorf("no trading day found on or before %s within %d days", endDate, lookbackDays)
 }
 
-// LatestTradingDay 返回最近一个已收盘的 A 股交易日（YYYY-MM-DD）。
-// 它用于前端量化分析 asOfDate 的默认值：周末/节假日发起的分析必须回退到
-// 最近已收盘交易日，否则 PIT 门禁会因窗口上界落在非交易日而拒绝。
-// 当天是交易日但上海时间尚未收盘（15:00 前）时，回退到前一个交易日，
-// 避免把"当天未收盘"作为分析时点，导致 PIT 日线不完整。
+// LatestTradingDay 返回今天之前最近一个 A 股交易日（YYYY-MM-DD），作为日常分析默认 TradeDate。
+// 日常操作约定为今天分析上一个交易日，因此即使今天已经收盘，也必须跳过今天。
 // 该路径走实时日历（顺带把日历 PIT 快照落库），而非 asOf 不可变读取，
 // 因为默认值本就是要给"当前"发起的 Run 用的最新已知交易日。
 func (s *DataService) LatestTradingDay(ctx context.Context) (string, error) {
@@ -352,20 +349,13 @@ func (s *DataService) LatestTradingDay(ctx context.Context) (string, error) {
 
 	snapshot, _, err := s.TradingCalendar(ctx, startDate, today)
 	if err != nil {
-		return "", fmt.Errorf("resolve latest trading day: %w", err)
+		return "", fmt.Errorf("resolve previous trading day: %w", err)
 	}
-	// 收盘判定：上海时间 15:00 前，当天视为未收盘，即使它是交易日也要回退。
-	// closingAuction 结束于 15:00（scheduledMarketSession 的 15*60 边界）。
-	const closeMinute = 15 * 60
-	todayClosed := local.Hour()*60+local.Minute() >= closeMinute
-
+	// 日常研究默认分析上一个交易日：无论今天是否已经收盘，都跳过今天。
+	// 这样收盘后发起的分析不会意外把今天作为 TradeDate。
 	for i := len(snapshot.Items) - 1; i >= 0; i-- {
 		item := snapshot.Items[i]
-		if !item.IsTradingDay {
-			continue
-		}
-		if item.Date == today && !todayClosed {
-			// 当天是交易日但尚未收盘，跳过，继续向前找已收盘交易日。
+		if !item.IsTradingDay || item.Date >= today {
 			continue
 		}
 		return item.Date, nil
