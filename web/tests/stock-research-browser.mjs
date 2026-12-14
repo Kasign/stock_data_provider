@@ -335,8 +335,9 @@ try {
   await page.locator("#symbol-input").fill("000001.SZ");
   await page.evaluate(() => { window.location.hash = "#stock/000001.SZ"; });
   await page.locator("#stock-view").waitFor({ state: "visible" });
-  await page.locator('[data-subview-tabs="stock"] [data-subview="research"]').click();
-  await page.locator("#stock-panel-research").waitFor({ state: "visible" });
+  // 公司资料按钮属于股票详情的“概览”面板，不属于“研究”子面板。
+  // 保持概览面板可见，避免测试在隐藏 DOM 中点击按钮。
+  await page.locator("#stock-panel-overview").waitFor({ state: "visible" });
   await page.locator("#load-stock-research").click();
   await waitWithTimeout(crossTabResearchRequestStarted, 10000, "等待跨标签页研究档案请求启动超时");
   const researchSettingsSyncPage = await context.newPage();
