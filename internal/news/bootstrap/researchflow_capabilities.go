@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
@@ -23,6 +25,8 @@ type ResearchflowCapabilities struct {
 	feedAdapter      *newsstage.FeedCollectionAdapter
 	feedResourceRefs []string
 	searchIngestor   *SearchCandidateIngestor
+	searchCandidates *newsapp.SearchCandidates
+	repository       *Repository
 }
 
 // NewResearchflowCapabilities assembles News Search and optional Feed execution
@@ -54,10 +58,19 @@ func NewResearchflowCapabilities(
 		return nil, fmt.Errorf("assemble News Search executor: %w", err)
 	}
 
-	stages := []stageport.StageCapability{{
-		Registration:       stageport.Registration{StageCode: NewsSearchStageCode, Executor: searchExecutor},
-		ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
-	}}
+	prepareExecutor, err := newsresearchflow.NewPrepareEvidenceStageExecutor()
+	if err != nil {
+		return nil, fmt.Errorf("assemble News Prepare Evidence executor: %w", err)
+	}
+	stages := []stageport.StageCapability{
+		{
+			Registration:       stageport.Registration{StageCode: NewsSearchStageCode, Executor: searchExecutor},
+			ResourcePolicyRefs: []string{stageport.NewsSearchConfiguredProvidersRef},
+		},
+		{
+			Registration: stageport.Registration{StageCode: newsstage.PrepareEvidenceStageCode, Executor: prepareExecutor},
+		},
+	}
 	inventories := []stageport.ResourceInventory{{
 		PolicyRef: stageport.NewsSearchConfiguredProvidersRef,
 		Kind:      stageport.ResourceInventoryProviderCodes,
@@ -103,6 +116,8 @@ func NewResearchflowCapabilities(
 	result := &ResearchflowCapabilities{
 		declaration:      declaration,
 		providerPolicies: cfg.ProviderOutputPolicies(),
+		searchCandidates: newsapp.NewSearchCandidates(providers),
+		repository: repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {

@@ -6,8 +6,9 @@ import (
 )
 
 const (
-	NewsSearchStageOutputRegistryVersion = "1.0.0"
-	NewsFeedStageOutputRegistryVersion   = "1.2.0"
+	NewsSearchStageOutputRegistryVersion = "1.1.0"
+	NewsFeedStageOutputRegistryVersion   = "1.3.0"
+	NewsPrepareEvidenceStageCode         = newsstage.PrepareEvidenceStageCode
 	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
 	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode
 	NewsFeedConfiguredSourcesRef         = stageport.NewsFeedConfiguredSourcesRef
@@ -24,6 +25,14 @@ func newsStageOutputDescriptor(version string, includeFeed bool) stageport.Outpu
 		PayloadValidator:        stageport.PayloadValidator(newsstage.ValidatePayloadJSON),
 		QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidateQualitySummaryJSON),
 	}}
+	entries = append(entries, stageport.OutputEntry{
+		StageCode: newsstage.PrepareEvidenceStageCode, OutputType: newsstage.PrepareEvidenceOutputType,
+		SchemaVersion: newsstage.PrepareEvidenceSchemaVersion,
+		PayloadSchemaRef: newsstage.PrepareEvidencePayloadSchemaRef,
+		QualitySummarySchemaRef: newsstage.PrepareEvidenceQualitySummarySchemaRef,
+		PayloadValidator: stageport.PayloadValidator(newsstage.ValidatePreparedEvidencePayload),
+		QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidatePreparedEvidenceQualitySummary),
+	})
 	if includeFeed {
 		entries = append(entries, stageport.OutputEntry{
 			StageCode: newsstage.CollectFeedsStageCode, OutputType: newsstage.CollectFeedsOutputType,

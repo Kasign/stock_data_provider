@@ -1,0 +1,18 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"urn:kasign:stock_data_provider:news:stage:prepare_evidence:quality:1.0.0",
+  "title":"News Prepared Evidence Quality Summary",
+  "type":"object",
+  "properties":{
+    "status":{"type":"string","enum":["success","partial","empty","failed","skipped"]},
+    "news_count":{"type":"integer","minimum":0},
+    "feed_news_count":{"type":"integer","minimum":0},
+    "search_candidate_count":{"type":"integer","minimum":0},
+    "search_ingested_count":{"type":"integer","minimum":0},
+    "search_ingest_failed_count":{"type":"integer","minimum":0},
+    "provider_count":{"type":"integer","minimum":0},
+    "diagnostic_count":{"type":"integer","minimum":0}
+  },
+  "required":["status","news_count","feed_news_count","search_candidate_count","search_ingested_count","search_ingest_failed_count","provider_count","diagnostic_count"],
+  "additionalProperties":false
+}
