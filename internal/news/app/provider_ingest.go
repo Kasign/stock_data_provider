@@ -134,7 +134,7 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		trace.EndpointPolicyVersionID = registration.EndpointPolicyVersionID
 	}
 	return u.ingest.executeWithPolicyTraceAndCheck(
-		ctx, request.SourceID, request.IdempotencyKey, request.Candidate, registration.URLPolicy, trace,
+		ctx, "search-"+request.Candidate.ProviderCode, request.IdempotencyKey, request.Candidate, registration.URLPolicy, trace,
 		func(tx IdentityTransaction) error {
 			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 			if !ok {
@@ -160,6 +160,17 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 	)
 }
 
+// IngestSearchProviderCandidateRequest 只描述搜索候选和持久化意图；发现渠道 ID 从 ProviderCode 内部生成。
+type IngestSearchProviderCandidateRequest struct {
+	IdempotencyKey string
+	Candidate domain.Candidate
+	Purpose domain.Purpose
+	ContentKind domain.ContentKind
+	StorageMode domain.StorageMode
+	Retention time.Duration
+	CrossRequestCache bool
+}
+
 // IngestSearchProviderCandidate 将搜索 Provider 发现的文章候选写入 News。
 // 搜索 Provider 仅是发现渠道，不伪装成 Publisher Source 或文章 Endpoint。
 type IngestSearchProviderCandidate struct {
@@ -183,15 +194,14 @@ func NewIngestSearchProviderCandidate(
 
 func (u *IngestSearchProviderCandidate) Execute(
 	ctx context.Context,
-	request IngestProviderCandidateRequest,
+	request IngestSearchProviderCandidateRequest,
 ) (domain.Observation, error) {
 	if u == nil || u.ingest == nil || u.policies == nil || ctx == nil {
 		return domain.Observation{}, ErrInvalidRequest
 	}
-	request.SourceID = strings.TrimSpace(request.SourceID)
 	request.IdempotencyKey = strings.TrimSpace(request.IdempotencyKey)
 	request.Candidate.ProviderCode = strings.TrimSpace(request.Candidate.ProviderCode)
-	if request.SourceID == "" || request.IdempotencyKey == "" ||
+	if request.IdempotencyKey == "" ||
 		request.Candidate.ProviderCode == "" || request.Purpose == "" ||
 		request.ContentKind == "" || request.StorageMode == "" || request.Retention <= 0 {
 		return domain.Observation{}, ErrInvalidRequest

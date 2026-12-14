@@ -310,8 +310,8 @@ func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
 	useCase.now = func() time.Time { return now }
-	observation, err := useCase.Execute(context.Background(), IngestProviderCandidateRequest{
-		SourceID: "search-brave", IdempotencyKey: "run-1/search-item-1",
+	observation, err := useCase.Execute(context.Background(), IngestSearchProviderCandidateRequest{
+		IdempotencyKey: "run-1/search-item-1",
 		Candidate: domain.Candidate{
 			ProviderCode: "brave", ProviderItemID: "item-1", SourceItemID: "item-1",
 			RawURL: "https://publisher.example/article/1", Title: "publisher headline",
@@ -342,8 +342,8 @@ func TestIngestSearchProviderCandidateRejectsUnsafeArticleURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = useCase.Execute(context.Background(), IngestProviderCandidateRequest{
-		SourceID: "search-brave", IdempotencyKey: "unsafe-url",
+	_, err = useCase.Execute(context.Background(), IngestSearchProviderCandidateRequest{
+		IdempotencyKey: "unsafe-url",
 		Candidate: domain.Candidate{ProviderCode: "brave", SourceItemID: "unsafe", RawURL: "http://127.0.0.1/admin"},
 		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
 		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Minute,

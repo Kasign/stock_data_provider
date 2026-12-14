@@ -116,8 +116,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		}
 		digest := sha256.Sum256([]byte(runKey + "\x00" + code + "\x00" + identity))
 		idempotencyKey := "search-" + hex.EncodeToString(digest[:])
-		observation, err := i.useCase.Execute(ctx, newsapp.IngestProviderCandidateRequest{
-			SourceID:       "search-" + code,
+		observation, err := i.useCase.Execute(ctx, newsapp.IngestSearchProviderCandidateRequest{
 			IdempotencyKey: idempotencyKey,
 			Candidate:      candidate,
 			Purpose:        newsdomain.PurposeInternalPersonalResearch,
