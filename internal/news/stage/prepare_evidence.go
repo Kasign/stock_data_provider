@@ -123,6 +123,7 @@ func ValidatePreparedEvidenceQualitySummary(raw json.RawMessage) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil { return err }
+	if err := decoder.Decode(new(any)); err != io.EOF { return errors.New("news stage: prepared evidence quality summary contains trailing JSON") }
 	if value.Status == "" || value.NewsCount < 0 || value.FeedNewsCount < 0 ||
 		value.SearchCandidateCount < 0 || value.SearchIngestedCount < 0 ||
 		value.SearchIngestFailedCount < 0 || value.ProviderCount < 0 || value.DiagnosticCount < 0 {
@@ -138,8 +139,9 @@ func validatePreparedEvidence(value PreparedEvidenceParameters) error {
 		return errors.New("news stage: prepared evidence status is invalid")
 	}
 	if value.NewsIDs == nil || value.SearchOutcomes == nil || value.Diagnostics == nil ||
-		value.FeedNewsCount < 0 || value.SearchCandidateCount < 0 ||
-		value.SearchIngestedCount < 0 || value.SearchIngestFailedCount < 0 {
+		value.SearchStatus == "" || value.FeedNewsCount < 0 || value.SearchCandidateCount < 0 ||
+		value.SearchIngestedCount < 0 || value.SearchIngestFailedCount < 0 ||
+		value.SearchIngestedCount+value.SearchIngestFailedCount > value.SearchCandidateCount {
 		return errors.New("news stage: prepared evidence fields are invalid")
 	}
 	seen := make(map[string]struct{}, len(value.NewsIDs))

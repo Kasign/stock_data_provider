@@ -188,7 +188,7 @@ func researchNewsWindow(tradeDate string) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, fmt.Errorf("invalid TradeDate %q", tradeDate)
 	}
 	from := day.AddDate(0, 0, -3)
-	to := day.AddDate(0, 0, 1).Add(24*time.Hour - time.Second)
+	to := day.AddDate(0, 0, 2).Add(-time.Nanosecond)
 	return from.UTC(), to.UTC(), nil
 }
 
