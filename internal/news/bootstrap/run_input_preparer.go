@@ -47,7 +47,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{},
 		Diagnostics: append([]string{}, diagnostics...),
 	}
-	if target.Symbol == "" || target.TradeDate == "" {
+	if target.Symbol == "" || target.TradeDate == "" || containsDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
 		prepared.Status = "skipped"
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_target_security_or_trade_date_unavailable")
 		return injectPreparedEvidence(envelope, prepared)
@@ -80,7 +80,6 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	}
 	prepared.SearchStatus = string(searchResult.Status)
 	prepared.SearchFailureCode = searchResult.FailureCode
-	prepared.SearchCandidateCount = len(searchResult.Candidates)
 	for _, outcome := range searchResult.Outcomes {
 		prepared.SearchOutcomes = append(prepared.SearchOutcomes, newsstage.PreparedProviderOutcome{
 			ProviderCode: outcome.ProviderCode, Status: string(outcome.Status),
@@ -96,6 +95,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	}
 
 	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
+	prepared.SearchCandidateCount = len(candidates)
 	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
 	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, candidates)
@@ -103,6 +103,9 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	prepared.SearchIngestFailedCount = ingest.Failed
 	if ingest.Failed > 0 {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_ingest_partial")
+	}
+	if ingest.Status == "skipped" && len(candidates) > 0 {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_persistence_unavailable")
 	}
 
 	ids := make([]string, 0, len(feedIDs)+len(ingest.NewsIDs))
@@ -260,3 +263,10 @@ func injectPreparedEvidence(
 var _ interface {
 	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
 } = (*ResearchflowCapabilities)(nil)
+
+func containsDiagnostic(values []string, target string) bool {
+	for _, value := range values {
+		if value == target { return true }
+	}
+	return false
+}

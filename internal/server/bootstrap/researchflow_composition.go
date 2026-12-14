@@ -85,6 +85,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		IDs: execution.ids, WorkflowSet: execution.workflowSet,
 		Persistence:              execution.persistence,
 		CompleteReportsAvailable: execution.projector != nil,
+		CreateRunInputPreparer:   execution.newsCapabilities,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
