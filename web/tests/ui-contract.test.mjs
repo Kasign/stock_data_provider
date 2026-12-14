@@ -265,7 +265,7 @@ test("watchlist marks a retained Run result when re-reading fails and refreshes 
 
 test("creation, contract confirmation, and history restoration use distinct task status labels", () => {
   const createStart = app.indexOf("async function createTask(event) {");
-  const createEnd = app.indexOf("\nfunction startAnalysisForSymbol(", createStart);
+  const createEnd = app.indexOf("\nasync function startAnalysisForSymbol(", createStart);
   const creator = app.slice(createStart, createEnd);
   assert.ok(creator.includes('setQualityPill($("#task-status-pill"), "unknown", "正在创建");'));
   assert.ok(creator.includes('setQualityPill($("#task-status-pill"), "unknown", "正在确认");'));
@@ -463,7 +463,7 @@ test("task polling errors mark last-known status stale and successful refresh cl
 
 test("创建任务的前置 UI 异常也会释放提交锁和按钮", () => {
   const start = app.indexOf("async function createTask(event) {");
-  const end = app.indexOf("\nfunction startAnalysisForSymbol(", start);
+  const end = app.indexOf("\nasync function startAnalysisForSymbol(", start);
   const creator = start >= 0 && end > start ? app.slice(start, end) : "";
   const declarations = creator.indexOf("let button = null;");
   const protectedTry = creator.indexOf("try {", declarations);
@@ -482,7 +482,7 @@ test("创建任务的前置 UI 异常也会释放提交锁和按钮", () => {
 
 test("new task creation responses cannot poison requested symbols or run/status identity", () => {
   const createStart = app.indexOf("async function createTask(event) {");
-  const createEnd = app.indexOf("\nfunction startAnalysisForSymbol(", createStart);
+  const createEnd = app.indexOf("\nasync function startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /const primarySymbol = researchSymbol\(symbols\[0\]\)/);
   // 创建命令的标的/幂等键/观测日必须来自本次请求输入，而不是回包。
@@ -504,7 +504,7 @@ test("new task creation responses cannot poison requested symbols or run/status 
 test("late task creation responses cannot replace the task selected while submission is pending", () => {
   assert.ok(app.includes("taskContextGeneration: 0"), "task selection context has its own generation");
   const createStart = app.indexOf("async function createTask(event) {");
-  const createEnd = app.indexOf("\nfunction startAnalysisForSymbol(", createStart);
+  const createEnd = app.indexOf("\nasync function startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /state\.taskContextGeneration \+= 1;\s*creationContextGeneration = state\.taskContextGeneration;/);
   assert.match(creator, /if \(creationContextGeneration !== state\.taskContextGeneration\) \{[\s\S]*?persistRecentTaskHistory\(endpointRecord\)[\s\S]*?当前选中的任务不会被覆盖/);
