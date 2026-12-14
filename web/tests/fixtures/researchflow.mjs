@@ -23,8 +23,24 @@ export function makeRunAggregate({
   runStatus = "succeeded",
   stageStatuses = {},
   reasonCodes = {},
-  resultSummary = { total: 4, quality: "valid" }
+  resultSummary
 } = {}) {
+  const stageOutcomes = Object.fromEntries(QUANT_STAGE_CODES.map((stageCode) => [
+    stageCode,
+    stageStatuses[stageCode] || (runStatus === "succeeded" ? "succeeded" : "pending")
+  ]));
+  const normalizedResultSummary = resultSummary ?? {
+    coverage: 1,
+    quality_status: "valid",
+    actionability_status: "not_evaluated",
+    stage_outcomes: stageOutcomes,
+    excluded_stages: [],
+    missing_stage_codes: [],
+    degraded_stage_codes: [],
+    blocked_stage_codes: [],
+    reason_codes: [],
+    risk_gate_decisions: {}
+  };
   return {
     schema_version: "1.1.0",
     run: {
@@ -46,7 +62,7 @@ export function makeRunAggregate({
       reason_codes: Array.isArray(reasonCodes[stageCode]) ? reasonCodes[stageCode] : [],
       output_ref: "output-" + runRef + "-" + stageCode
     })),
-    result_summary: resultSummary
+    result_summary: normalizedResultSummary
   };
 }
 
