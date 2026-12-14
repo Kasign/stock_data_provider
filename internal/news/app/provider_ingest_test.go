@@ -317,7 +317,7 @@ func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 			RawURL: "https://publisher.example/article/1", Title: "publisher headline",
 			ProviderSummary: "provider excerpt",
 		},
-		Purpose:   domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
 		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Hour,
 	})
 	if err != nil {
@@ -344,8 +344,8 @@ func TestIngestSearchProviderCandidateRejectsUnsafeArticleURL(t *testing.T) {
 	}
 	_, err = useCase.Execute(context.Background(), IngestSearchProviderCandidateRequest{
 		IdempotencyKey: "unsafe-url",
-		Candidate: domain.Candidate{ProviderCode: "brave", SourceItemID: "unsafe", RawURL: "http://127.0.0.1/admin"},
-		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		Candidate:      domain.Candidate{ProviderCode: "brave", SourceItemID: "unsafe", RawURL: "http://127.0.0.1/admin"},
+		Purpose:        domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
 		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Minute,
 	})
 	if err == nil || len(repository.observations) != 0 {

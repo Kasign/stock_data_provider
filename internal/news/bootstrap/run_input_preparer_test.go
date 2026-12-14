@@ -164,7 +164,6 @@ func TestContainsSearchCompanyNameReferenceRequiresFullCompanyName(t *testing.T)
 	}
 }
 
-
 func TestAssociateSearchCandidateUsesExplicitTickerOrFullCompanyName(t *testing.T) {
 	base := newsdomain.Candidate{Title: "贵州茅台发布年度报告", ProviderSummary: "公司公告"}
 	byName := associateSearchCandidate(base, "600519.SH", "贵州茅台")

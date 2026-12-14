@@ -57,7 +57,7 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 		ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		SourceRef:          "source_001", ProviderRef: stringPointer("brave"),
 		PublisherName: stringPointer("贵州茅台"), PublisherDomain: stringPointer("www.sse.com.cn"),
-		QualityStatus: newscontract.EvidenceQualityValid,
+		QualityStatus:         newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		AvailableAt:           &available, SystemObservedAt: observed,
 		ContentLevel:   newscontract.EvidenceContentSummary,
@@ -264,7 +264,7 @@ func TestAuthorizerReauthorizesDegradedEvidenceWithExplicitUnverifiedMarker(t *t
 		SourceOwner:  researchevidence.SourceNews, SourceRef: record.SourceRef,
 		DiscoveryProvider: stringPointer("brave"), PublisherName: stringPointer("贵州茅台"),
 		PublisherDomain: stringPointer("www.sse.com.cn"),
-		SourceVersion: &version, SourceLocator: &locator,
+		SourceVersion:   &version, SourceLocator: &locator,
 		DerivedFromRefs: []string{}, SubjectRefs: []string{}, Limitations: []string{"news_available_at_unverified"},
 		AvailableAt:      nil,
 		SystemObservedAt: record.SystemObservedAt, SystemAsOf: asOf,
@@ -314,6 +314,5 @@ func TestImporterMapsNewsSubjectReferencesIntoResearchEvidence(t *testing.T) {
 		}
 	}
 }
-
 
 func stringPointer(value string) *string { return &value }

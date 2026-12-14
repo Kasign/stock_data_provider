@@ -162,12 +162,12 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 
 // IngestSearchProviderCandidateRequest 只描述搜索候选和持久化意图；发现渠道 ID 从 ProviderCode 内部生成。
 type IngestSearchProviderCandidateRequest struct {
-	IdempotencyKey string
-	Candidate domain.Candidate
-	Purpose domain.Purpose
-	ContentKind domain.ContentKind
-	StorageMode domain.StorageMode
-	Retention time.Duration
+	IdempotencyKey    string
+	Candidate         domain.Candidate
+	Purpose           domain.Purpose
+	ContentKind       domain.ContentKind
+	StorageMode       domain.StorageMode
+	Retention         time.Duration
 	CrossRequestCache bool
 }
 

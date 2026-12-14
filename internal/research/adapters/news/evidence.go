@@ -217,25 +217,25 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		limitations = append(limitations, "news_source_quality_degraded_or_stale")
 	}
 	return researchapp.EvidenceDraft{
-		EvidenceType:     string(researchevidence.TypeReportedFact),
-		SourceOwner:      string(researchevidence.SourceNews),
-		SourceRef:        record.SourceRef,
+		EvidenceType:      string(researchevidence.TypeReportedFact),
+		SourceOwner:       string(researchevidence.SourceNews),
+		SourceRef:         record.SourceRef,
 		DiscoveryProvider: cloneOptionalNewsString(record.ProviderRef),
-		PublisherName: cloneOptionalNewsString(record.PublisherName),
-		PublisherDomain: cloneOptionalNewsString(record.PublisherDomain),
-		SourceVersion:    &version,
-		SourceLocator:    &locator,
-		DerivedFromRefs:  []string{},
-		ClaimRef:         nil,
-		SubjectRefs:      append([]string{}, record.RelationRefs...),
-		PublishedAt:      cloneTime(record.PublishedAt),
-		AvailableAt:      cloneTime(record.AvailableAt),
-		SystemObservedAt: record.SystemObservedAt.UTC(),
-		SystemAsOf:       request.SystemAsOf.UTC(),
-		Stance:           string(researchevidence.StanceNeutral),
-		QualityStatus:    string(quality),
-		ContentLevel:     string(record.ContentLevel),
-		Limitations:      limitations,
+		PublisherName:     cloneOptionalNewsString(record.PublisherName),
+		PublisherDomain:   cloneOptionalNewsString(record.PublisherDomain),
+		SourceVersion:     &version,
+		SourceLocator:     &locator,
+		DerivedFromRefs:   []string{},
+		ClaimRef:          nil,
+		SubjectRefs:       append([]string{}, record.RelationRefs...),
+		PublishedAt:       cloneTime(record.PublishedAt),
+		AvailableAt:       cloneTime(record.AvailableAt),
+		SystemObservedAt:  record.SystemObservedAt.UTC(),
+		SystemAsOf:        request.SystemAsOf.UTC(),
+		Stance:            string(researchevidence.StanceNeutral),
+		QualityStatus:     string(quality),
+		ContentLevel:      string(record.ContentLevel),
+		Limitations:       limitations,
 	}, nil
 }
 
@@ -303,7 +303,6 @@ func cloneTime(value *time.Time) *time.Time {
 }
 
 var _ researchapp.EvidenceAuthorizer = (*Authorizer)(nil)
-
 
 func cloneOptionalNewsString(value *string) *string {
 	if value == nil {

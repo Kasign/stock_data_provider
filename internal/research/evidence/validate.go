@@ -30,7 +30,10 @@ func (e Evidence) Validate() error {
 	if e.SourceRef == "" || e.SourceRef != strings.TrimSpace(e.SourceRef) {
 		return fmt.Errorf("source_ref is required without surrounding whitespace")
 	}
-	for _, item := range []struct { name string; value *string }{
+	for _, item := range []struct {
+		name  string
+		value *string
+	}{
 		{name: "discovery_provider", value: e.DiscoveryProvider},
 		{name: "publisher_name", value: e.PublisherName},
 		{name: "publisher_domain", value: e.PublisherDomain},
