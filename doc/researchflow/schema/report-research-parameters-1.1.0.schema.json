@@ -24,10 +24,18 @@
           "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantRisk"
         }
       },
-      "required": ["news.prepare_evidence","quant.sma20","quant.factor","quant.trend","quant.risk"],
+      "required": [
+        "news.prepare_evidence",
+        "quant.sma20",
+        "quant.factor",
+        "quant.trend",
+        "quant.risk"
+      ],
       "additionalProperties": false
     }
   },
-  "required": ["stages"],
+  "required": [
+    "stages"
+  ],
   "additionalProperties": false
 }
