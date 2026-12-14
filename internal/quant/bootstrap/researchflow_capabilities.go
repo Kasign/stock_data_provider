@@ -24,6 +24,8 @@ const (
 	QuantDataReadScope         = "data:read"
 )
 
+var ErrMixedRunTargetSecurity = errors.New("quant.researchflow.mixed_run_target_security")
+
 // ResearchflowDependencies are the stable cross-module ports and shared resources
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
@@ -211,6 +213,9 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	if len(parameters) == 0 || json.Unmarshal(parameters, &envelope) != nil {
 		return nil
 	}
+	if err := validateRunTargetSecurity(envelope.Stages); err != nil {
+		return err
+	}
 
 	windows := make(map[string]*dailyBarsPreparationWindow)
 	addWindow := func(stageCode string, raw json.RawMessage) {
@@ -340,6 +345,37 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					return err
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// validateRunTargetSecurity prevents one Run from combining facts for different securities.
+// Stage parameters remain the source of the symbol; this check only enforces their shared target.
+func validateRunTargetSecurity(stages map[string]json.RawMessage) error {
+	stageCodes := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode}
+	target, targetStage := "", ""
+	for _, stageCode := range stageCodes {
+		raw := stages[stageCode]
+		if len(raw) == 0 {
+			continue
+		}
+		var input struct {
+			Symbol string `json:"symbol"`
+		}
+		if json.Unmarshal(raw, &input) != nil {
+			continue // The owning Stage reports malformed parameters during execution.
+		}
+		symbol := strings.TrimSpace(input.Symbol)
+		if symbol == "" {
+			continue
+		}
+		if target == "" {
+			target, targetStage = symbol, stageCode
+			continue
+		}
+		if symbol != target {
+			return fmt.Errorf("%w: %s=%s, %s=%s", ErrMixedRunTargetSecurity, targetStage, target, stageCode, symbol)
 		}
 	}
 	return nil
