@@ -111,3 +111,23 @@ func TestEvaluateSourceURLAllowsUnregisteredArticleHostsForSearchResults(t *test
 		t.Fatalf("search result URL with explicit port should be stored without fetching: %+v", decision)
 	}
 }
+
+
+func TestEvaluateSearchResultURLAllowsArbitraryPublisherHostButRejectsUnsafeTargets(t *testing.T) {
+	decision := EvaluateSearchResultURL("https://publisher.example/news/1#section")
+	if !decision.Allowed || decision.CanonicalURL != "https://publisher.example/news/1" {
+		t.Fatalf("public publisher URL was rejected: %+v", decision)
+	}
+	for _, raw := range []string{
+		"http://127.0.0.1/admin",
+		"http://10.0.0.8/internal",
+		"http://[::1]/admin",
+		"https://user:pass@publisher.example/news",
+		"file:///etc/passwd",
+		"javascript:alert(1)",
+	} {
+		if got := EvaluateSearchResultURL(raw); got.Allowed {
+			t.Fatalf("unsafe search URL %q was allowed: %+v", raw, got)
+		}
+	}
+}

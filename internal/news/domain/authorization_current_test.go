@@ -52,3 +52,27 @@ func TestEvaluateNewsObservationCurrentPoliciesAllowsOnlyConfiguredPolicies(t *t
 		t.Fatalf("unexpected policy was not rejected: %+v", decision)
 	}
 }
+
+
+func TestEvaluateNewsObservationCurrentPoliciesAllowsProviderOnlyObservation(t *testing.T) {
+	now := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
+	observation := Observation{
+		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
+		ProviderOutputPolicyVersionID: "provider-v1",
+	}
+	current := CurrentAuthorizationPolicySet{
+		EvaluatedAt: now,
+		Policies: []CurrentAuthorizationPolicy{{
+			PolicyType: NewsPolicyTypeProviderOutput, PolicyRef: "brave-output",
+			PolicyVersion: "provider-v1", Status: AuthorizationApproved, Allows: true,
+		}},
+	}
+	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); !decision.Allowed {
+		t.Fatalf("Provider-only observation was rejected: %+v", decision)
+	}
+	current.Policies[0].PolicyVersion = "provider-v2"
+	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); decision.Allowed ||
+		decision.ReasonCode != "news.authorization.policy_version_changed" {
+		t.Fatalf("Provider-only version change was not rejected: %+v", decision)
+	}
+}

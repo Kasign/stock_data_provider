@@ -293,3 +293,63 @@ func TestIngestProviderCandidateStopsAfterContextCancellationAtPolicyBoundaries(
 		})
 	}
 }
+
+
+func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
+	registration := validProviderIngestRegistration()
+	binding := validProviderIngestPolicy()
+	binding.Policy.AllowedContentKinds = []domain.ContentKind{domain.ContentAbstract}
+	binding.Policy.AllowedStorageModes = []domain.StorageMode{domain.StoragePersistentExcerpt}
+	binding.Policy.MaxPersistenceRetention = 2 * time.Hour
+	repository := newProviderPersistenceMemoryRepository(registration, binding)
+	ingest := newCandidateIngest(repository, func() string { return "search-observation-provider-only" })
+	useCase, err := NewIngestSearchProviderCandidate(
+		ingest.repository, ingest.newID, providerIngestPolicyStub{binding: binding},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
+	useCase.now = func() time.Time { return now }
+	observation, err := useCase.Execute(context.Background(), IngestProviderCandidateRequest{
+		SourceID: "search-brave", IdempotencyKey: "run-1/search-item-1",
+		Candidate: domain.Candidate{
+			ProviderCode: "brave", ProviderItemID: "item-1", SourceItemID: "item-1",
+			RawURL: "https://publisher.example/article/1", Title: "publisher headline",
+			ProviderSummary: "provider excerpt",
+		},
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if observation.SourceID != "search-brave" || observation.SourcePolicyVersionID != "" ||
+		observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" ||
+		observation.ProviderOutputPolicyRef != binding.PolicyRef ||
+		observation.ProviderOutputPolicyVersionID != binding.PolicyVersion {
+		t.Fatalf("search observation did not capture Provider-only policy: %+v", observation)
+	}
+	if observation.NewsID == "" || observation.Candidate.CanonicalURL != "https://publisher.example/article/1" {
+		t.Fatalf("search candidate identity was not persisted: %+v", observation)
+	}
+}
+
+func TestIngestSearchProviderCandidateRejectsUnsafeArticleURL(t *testing.T) {
+	binding := validProviderIngestPolicy()
+	repository := newProviderPersistenceMemoryRepository(validProviderIngestRegistration(), binding)
+	ingest := newCandidateIngest(repository, func() string { return "must-not-persist-unsafe-url" })
+	useCase, err := NewIngestSearchProviderCandidate(ingest.repository, ingest.newID, providerIngestPolicyStub{binding: binding})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = useCase.Execute(context.Background(), IngestProviderCandidateRequest{
+		SourceID: "search-brave", IdempotencyKey: "unsafe-url",
+		Candidate: domain.Candidate{ProviderCode: "brave", SourceItemID: "unsafe", RawURL: "http://127.0.0.1/admin"},
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Minute,
+	})
+	if err == nil || len(repository.observations) != 0 {
+		t.Fatalf("unsafe search URL was persisted: err=%v observations=%+v", err, repository.observations)
+	}
+}

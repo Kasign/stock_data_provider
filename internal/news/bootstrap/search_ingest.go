@@ -2,12 +2,14 @@ package bootstrap
 
 import (
 	"context"
-		"errors"
-		"sort"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"sort"
 	"strings"
 
 	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
-		newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
@@ -31,7 +33,7 @@ type SearchProviderIngestResult struct {
 
 type SearchCandidateIngestor struct {
 	useCase   *newsapp.IngestSearchProviderCandidate
-	policies  map[string]newsconfig.ProviderOutputPolicyRegistration
+	policies map[string]newsconfig.ProviderOutputPolicyRegistration
 }
 
 func newSearchCandidateIngestor(
@@ -160,10 +162,6 @@ func (i *SearchCandidateIngestor) Ingest(
 		result.Status = "empty"
 	}
 	return result
-}
-
-func publishSearchSourcePolicies(context.Context, *SearchCandidateIngestor, interface { newsapp.NewsPolicyVersionWriter }) error {
-	return nil
 }
 
 func containsSearchCompanyNameReference(companyName, text string) bool {

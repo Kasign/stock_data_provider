@@ -182,7 +182,7 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 	if err := publishFeedPolicies(ctx, c.feedSources, c.providerPolicies, repository.ports); err != nil {
 		return err
 	}
-	return publishSearchSourcePolicies(ctx, c.searchIngestor, repository.ports)
+	return nil
 }
 
 // IngestSearchCandidates persists active-search results as News observations.

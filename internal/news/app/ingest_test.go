@@ -54,8 +54,9 @@ func (tx memoryIdentityTransaction) LockCurrentIngestPolicies(
 	_ context.Context, sourceID, sourceVersionID, endpointID, endpointVersionID, providerRef, providerVersion string,
 ) (domain.SourcePolicy, *domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
 	r := tx.repository
-	if r == nil || sourceID == "" || endpointID == "" ||
-		r.sourcePolicyVersionID != sourceVersionID || r.endpointPolicyVersionID != endpointVersionID ||
+	providerOnly := sourceID == "" && sourceVersionID == "" && endpointID == "" && endpointVersionID == "" && providerRef != "" && providerVersion != ""
+	if r == nil || (!providerOnly && (sourceID == "" || endpointID == "")) ||
+		(!providerOnly && (r.sourcePolicyVersionID != sourceVersionID || r.endpointPolicyVersionID != endpointVersionID)) ||
 		r.providerOutputPolicyRef != providerRef || r.providerOutputPolicyVersionID != providerVersion {
 		return domain.SourcePolicy{}, nil, nil, ErrSourcePersistencePolicyUnavailable
 	}
@@ -63,6 +64,9 @@ func (tx memoryIdentityTransaction) LockCurrentIngestPolicies(
 		return r.sourcePolicy, r.endpointPolicy, nil, nil
 	}
 	p := r.providerOutputPolicy
+	if providerOnly {
+		return domain.SourcePolicy{}, nil, &p, nil
+	}
 	return r.sourcePolicy, r.endpointPolicy, &p, nil
 }
 
