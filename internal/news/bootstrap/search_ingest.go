@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"sort"
 	"strings"
-	"time"
 
 	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
 	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
@@ -206,6 +206,9 @@ func (i *SearchCandidateIngestor) Ingest(
 	for _, value := range providerResults {
 		result.ProviderRuns = append(result.ProviderRuns, *value)
 	}
+	sort.Slice(result.ProviderRuns, func(a, b int) bool {
+		return result.ProviderRuns[a].ProviderCode < result.ProviderRuns[b].ProviderCode
+	})
 	if result.Failed > 0 && result.Ingested > 0 {
 		result.Status = "partial"
 	} else if result.Failed > 0 {
@@ -249,4 +252,3 @@ func publishSearchSourcePolicies(
 	return nil
 }
 
-var _ = time.Second
