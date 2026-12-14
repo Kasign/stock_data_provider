@@ -340,7 +340,7 @@ test("任务切换与分析 API 切换不会被按钮解锁异常中断", () => 
   assert.ok(stop.includes("const timer = state.pollTimer;") && stop.includes("state.pollTimer = null"));
 
   const contexts = [
-    ["创建任务", "async function createTask(event) {", "function startAnalysisForSymbol("],
+    ["创建任务", "async function createTask(event) {", "async function startAnalysisForSymbol("],
     ["恢复最近任务", "function activateTaskReference(record) {", "function restoreLastTask("],
     ["研究 API 地址切换", "function invalidateActiveTaskForAnalysisBaseChange(", "function applySettings("]
   ];
@@ -638,8 +638,8 @@ test("browser-local watchlist is wired to existing query/analysis flows and stor
   assert.match(watchlistRenderModule, /buildWatchlistItemNode\(/);
   assert.match(watchlistItemView, /export function buildWatchlistItemNode\(/);
   assert.doesNotMatch(watchlistItemView, /state[.]|localStorage|fetch[(]|addEventListener|querySelector/);
-  assert.match(app, /function startAnalysisForSymbol\(input\)/);
-  assert.match(app, /function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("research", \{ sub: "run" \}\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
+  assert.match(app, /async function startAnalysisForSymbol\(input\)/);
+  assert.match(app, /async function startAnalysisForSymbol\(input\) \{[\s\S]*?symbol = normalizeAnalysisSymbol\(input\);[\s\S]*?\$\("#task-symbols"\)\.value = symbol;[\s\S]*?setView\("research", \{ sub: "run" \}\);[\s\S]*?await researchRun\.loadPreviousTradingDay\(\);[\s\S]*?\$\("#task-form"\)\.requestSubmit\(\);/);
   assert.match(watchlistModule, /WATCHLIST_KEY/);
   assert.doesNotMatch(watchlistModule, /apiKey|runResult|report\s*:/i, "watchlist persistence must not include secrets or report payloads");
   assert.match(stylesheet, /\.watchlist-item\s*\{/);
@@ -2124,7 +2124,7 @@ test("终态 Run 一次性投影 Stage 聚合后直接读取降级领域结果",
 
 test("任务切换和分析连接切换会重置事件游标并隔离迟到轮询", () => {
   const contexts = [
-    ["new task creation", "async function createTask(event) {", "function startAnalysisForSymbol("],
+    ["new task creation", "async function createTask(event) {", "async function startAnalysisForSymbol("],
     ["recent task restoration", "function activateTaskReference(record) {", "function restoreLastTask("],
     ["analysis API change", "function invalidateActiveTaskForAnalysisBaseChange(", "function applySettings("]
   ];
@@ -2151,7 +2151,7 @@ test("任务创建的标的上下文保留在 Run 关联任务中", () => {
 test("switching task context or analysis API endpoint resets the stage-event filter", () => {
   const contexts = [
     ["recent task activation", "function activateTaskReference(record) {", "function restoreLastTask("],
-    ["task creation", "async function createTask(event) {", "function startAnalysisForSymbol("],
+    ["task creation", "async function createTask(event) {", "async function startAnalysisForSymbol("],
     ["analysis API endpoint change", "function invalidateActiveTaskForAnalysisBaseChange(", "function applySettings("]
   ];
   for (const [label, startMarker, endMarker] of contexts) {
@@ -2184,7 +2184,7 @@ test("工作区导入与自选股存储使用同一规则识别带后缀的重�
 test("清空或导入本地任务历史会隔离在途创建请求的晚到响应", () => {
   assert.match(app, /taskHistoryGeneration: 0/);
   const createStart = app.indexOf("async function createTask(event) {");
-  const createEnd = app.indexOf("function startAnalysisForSymbol(", createStart + 1);
+  const createEnd = app.indexOf("async function startAnalysisForSymbol(", createStart + 1);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.ok(creator, "任务创建方法必须存在");
   assert.match(creator, /creationHistoryGeneration = state\.taskHistoryGeneration;/);
