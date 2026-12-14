@@ -26,7 +26,7 @@ func TestResearchflowTemplatesReportsCompleteReportAvailable(t *testing.T) {
 			{Ref: "quant.research", Version: "1.0.0", OutputKind: "summary_only"},
 			{Ref: "report.research", Version: "1.0.0", OutputKind: "complete_report", CompleteReport: true},
 		},
-		researchflowBlockerNewsFeedNotConfigured,
+		researchflowBlockerProjectorNotAssembled,
 	)
 	if err != nil {
 		t.Fatalf("构造 Handler 失败: %v", err)
@@ -56,7 +56,7 @@ func TestResearchflowTemplatesReportsBlockerWhenReportMissing(t *testing.T) {
 		[]researchflowbootstrap.WorkflowTemplateSummary{
 			{Ref: "quant.research", Version: "1.0.0", OutputKind: "summary_only"},
 		},
-		researchflowBlockerNewsFeedNotConfigured,
+		researchflowBlockerProjectorNotAssembled,
 	)
 	if err != nil {
 		t.Fatalf("构造 Handler 失败: %v", err)
@@ -69,8 +69,8 @@ func TestResearchflowTemplatesReportsBlockerWhenReportMissing(t *testing.T) {
 	if payload.CompleteReportAvailable {
 		t.Fatalf("未注册完整报告模板时不得报告可用: %+v", payload)
 	}
-	if payload.Blocker != researchflowBlockerNewsFeedNotConfigured {
-		t.Fatalf("blocker = %q，期望 %q", payload.Blocker, researchflowBlockerNewsFeedNotConfigured)
+	if payload.Blocker != researchflowBlockerProjectorNotAssembled {
+		t.Fatalf("blocker = %q，期望 %q", payload.Blocker, researchflowBlockerProjectorNotAssembled)
 	}
 }
 

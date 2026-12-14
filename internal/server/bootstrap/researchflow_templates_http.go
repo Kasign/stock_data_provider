@@ -33,7 +33,6 @@ type researchflowTemplateEntry struct {
 // 完整报告不可用的稳定原因码。前端只做文案映射，不解析自由文本。
 const (
 	researchflowBlockerCapacityNotConfigured = "researchflow_capacity_not_configured"
-	researchflowBlockerNewsFeedNotConfigured = "news_feed_sources_not_configured"
 	researchflowBlockerProjectorNotAssembled = "complete_report_projector_unavailable"
 )
 

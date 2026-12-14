@@ -222,7 +222,7 @@ func Run(ctx context.Context) (runErr error) {
 	}
 	if ownerSession != nil {
 		// 模板清单必须在本进程真实注册结果上生成：未注册 report.research 时，
-		// 页面要明确告诉 Owner 缺哪个前置条件，而不是让创建请求在准入阶段失败。
+		// 页面要明确告诉 Owner 缺少真正的运行前置条件；Feed/Search 均为可降级新闻输入。
 		var templateSummaries []researchflowbootstrap.WorkflowTemplateSummary
 		if researchflowExecution != nil {
 			templateSummaries = researchflowExecution.workflowSet.TemplateSummaries()
@@ -231,8 +231,6 @@ func Run(ctx context.Context) (runErr error) {
 		switch {
 		case !processConfig.ResearchflowCapacity.Configured:
 			blocker = researchflowBlockerCapacityNotConfigured
-		case !feedConfigured:
-			blocker = researchflowBlockerNewsFeedNotConfigured
 		}
 		ownerSession.researchflowTemplates, err = newResearchflowTemplatesHTTPHandler(
 			ownerSession.authenticator, ownerSession.cookie.Name, templateSummaries, blocker,
