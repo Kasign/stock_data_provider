@@ -2,17 +2,12 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"net/url"
-	"sort"
+		"errors"
+		"sort"
 	"strings"
 
 	newsprovider "example.com/stock-analysis-flow/internal/news/adapters/provider"
-	newssource "example.com/stock-analysis-flow/internal/news/adapters/source"
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
+		newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
@@ -35,9 +30,8 @@ type SearchProviderIngestResult struct {
 }
 
 type SearchCandidateIngestor struct {
-	useCase       *newsapp.IngestProviderCandidate
-	registrations map[string]newsapp.SourceEndpointRegistration
-	policies      map[string]newsconfig.ProviderOutputPolicyRegistration
+	useCase   *newsapp.IngestSearchProviderCandidate
+	policies  map[string]newsconfig.ProviderOutputPolicyRegistration
 }
 
 func newSearchCandidateIngestor(
@@ -57,80 +51,16 @@ func newSearchCandidateIngestor(
 	for _, policy := range policies {
 		policyByCode[policy.ProviderCode] = policy
 	}
-	endpoints := map[string]string{
-		"bocha":   cfg.Bocha().Endpoint(),
-		"tavily":  cfg.Tavily().Endpoint(),
-		"brave":   cfg.Brave().Endpoint(),
-		"searxng": cfg.SearXNG().Endpoint(),
-	}
-	registrations := make([]newsapp.SourceEndpointRegistration, 0, len(providerCodes))
-	registrationByCode := make(map[string]newsapp.SourceEndpointRegistration, len(providerCodes))
-	for _, code := range providerCodes {
-		policy, exists := policyByCode[code]
-		if !exists {
-			continue
-		}
-		endpoint := strings.TrimSpace(endpoints[code])
-		parsed, err := url.Parse(endpoint)
-		if err != nil || !parsed.IsAbs() || parsed.Hostname() == "" {
-			continue
-		}
-		sourceID := "search-" + code
-		payload, err := json.Marshal(policy.Policy)
-		if err != nil {
-			return nil, err
-		}
-		sum := sha256.Sum256(payload)
-		sourceVersion := "search-" + hex.EncodeToString(sum[:8])
-		registration := newsapp.SourceEndpointRegistration{
-			SourceID:     sourceID,
-			EndpointID:   "search-api",
-			Enabled:      true,
-			URL:          endpoint,
-			AccessMethod: newsdomain.AccessOfficialAPI,
-			SourcePolicy: newsdomain.SourcePolicy{
-				Status:               policy.Policy.Status,
-				AllowedAccessMethods: []newsdomain.AccessMethod{newsdomain.AccessOfficialAPI},
-				AllowedPurposes:      append([]newsdomain.Purpose(nil), policy.Policy.AllowedPurposes...),
-				AllowedContentKinds:  append([]newsdomain.ContentKind(nil), policy.Policy.AllowedContentKinds...),
-				AllowedStorageModes:  append([]newsdomain.StorageMode(nil), policy.Policy.AllowedStorageModes...),
-				MaxRetention:         policy.Policy.MaxPersistenceRetention,
-				EffectiveAt:          policy.Policy.EffectiveAt,
-				ExpiresAt:            policy.Policy.ExpiresAt,
-				EvidenceRef:          policy.Policy.EvidenceRef,
-			},
-			SourcePolicyVersionID:         sourceVersion,
-			ProviderCode:                  code,
-			ProviderOutputPolicyRef:       policy.PolicyRef,
-			ProviderOutputPolicyVersionID: policy.PolicyVersion,
-			URLPolicy: newsdomain.SourceURLPolicy{
-				AllowedSchemes: []string{"http", "https"},
-				AllowedHosts:   []string{strings.ToLower(parsed.Hostname())},
-				AllowAnyHost:   true,
-			},
-		}
-		registrations = append(registrations, registration)
-		registrationByCode[code] = registration
-	}
-	if len(registrations) == 0 {
-		return &SearchCandidateIngestor{registrations: registrationByCode, policies: policyByCode}, nil
-	}
-	catalog, err := newssource.NewStaticSourceCatalog(registrations)
-	if err != nil {
-		return nil, err
-	}
 	bindings := providerPolicyBindings(policies)
 	policyCatalog, err := newsprovider.NewStaticOutputPolicyCatalog(bindings)
 	if err != nil {
 		return nil, err
 	}
-	useCase, err := newsapp.NewIngestProviderCandidate(repository.ports, newID, catalog, policyCatalog)
+	useCase, err := newsapp.NewIngestSearchProviderCandidate(repository.ports, newID, policyCatalog)
 	if err != nil {
 		return nil, err
 	}
-	return &SearchCandidateIngestor{
-		useCase: useCase, registrations: registrationByCode, policies: policyByCode,
-	}, nil
+	return &SearchCandidateIngestor{useCase: useCase, policies: policyByCode}, nil
 }
 
 func (i *SearchCandidateIngestor) Ingest(
@@ -164,9 +94,8 @@ func (i *SearchCandidateIngestor) Ingest(
 			providerResult = &SearchProviderIngestResult{ProviderCode: code}
 			providerResults[code] = providerResult
 		}
-		registration, exists := i.registrations[code]
 		policy, policyExists := i.policies[code]
-		if !exists || !policyExists || policy.Policy.MaxPersistenceRetention <= 0 {
+		if !policyExists || policy.Policy.MaxPersistenceRetention <= 0 {
 			providerResult.Failed++
 			providerResult.FailureCode = "provider_persistence_not_allowed"
 			result.Failed++
@@ -188,8 +117,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		digest := sha256.Sum256([]byte(runKey + "\x00" + code + "\x00" + identity))
 		idempotencyKey := "search-" + hex.EncodeToString(digest[:])
 		observation, err := i.useCase.Execute(ctx, newsapp.IngestProviderCandidateRequest{
-			SourceID:       registration.SourceID,
-			EndpointID:     registration.EndpointID,
+			SourceID:       "search-" + code,
 			IdempotencyKey: idempotencyKey,
 			Candidate:      candidate,
 			Purpose:        newsdomain.PurposeInternalPersonalResearch,
@@ -234,42 +162,7 @@ func (i *SearchCandidateIngestor) Ingest(
 	return result
 }
 
-func publishSearchSourcePolicies(
-	ctx context.Context,
-	ingestor *SearchCandidateIngestor,
-	repository interface {
-		newsapp.NewsPolicyVersionWriter
-	},
-) error {
-	if ingestor == nil || len(ingestor.registrations) == 0 {
-		return nil
-	}
-	if ctx == nil || repository == nil {
-		return errors.New("News Search policy publication dependencies are unavailable")
-	}
-	publisher, err := newsapp.NewPublishNewsPolicyVersion(repository)
-	if err != nil {
-		return err
-	}
-	codes := make([]string, 0, len(ingestor.registrations))
-	for code := range ingestor.registrations {
-		codes = append(codes, code)
-	}
-	sort.Strings(codes)
-	for _, code := range codes {
-		registration := ingestor.registrations[code]
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		payload, err := json.Marshal(registration.SourcePolicy)
-		if err != nil {
-			return err
-		}
-		if err := publisher.Execute(ctx, newsdomain.NewsPolicyTypeSource, registration.SourceID,
-			registration.SourcePolicyVersionID, payload); err != nil {
-			return err
-		}
-	}
+func publishSearchSourcePolicies(context.Context, *SearchCandidateIngestor, interface { newsapp.NewsPolicyVersionWriter }) error {
 	return nil
 }
 

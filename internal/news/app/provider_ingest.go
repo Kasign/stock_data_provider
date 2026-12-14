@@ -159,3 +159,97 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		},
 	)
 }
+
+
+// IngestSearchProviderCandidate 将搜索 Provider 发现的文章候选写入 News。
+// 搜索 Provider 仅是发现渠道，不伪装成 Publisher Source 或文章 Endpoint。
+type IngestSearchProviderCandidate struct {
+	ingest   *candidateIngest
+	policies ProviderOutputPolicyResolver
+	now      func() time.Time
+}
+
+func NewIngestSearchProviderCandidate(
+	repository IdentityRepository,
+	newID func() string,
+	policies ProviderOutputPolicyResolver,
+) (*IngestSearchProviderCandidate, error) {
+	if repository == nil || newID == nil || policies == nil {
+		return nil, ErrProviderOutputPolicyUnavailable
+	}
+	return &IngestSearchProviderCandidate{
+		ingest: newCandidateIngest(repository, newID), policies: policies, now: time.Now,
+	}, nil
+}
+
+func (u *IngestSearchProviderCandidate) Execute(
+	ctx context.Context,
+	request IngestProviderCandidateRequest,
+) (domain.Observation, error) {
+	if u == nil || u.ingest == nil || u.policies == nil || ctx == nil {
+		return domain.Observation{}, ErrInvalidRequest
+	}
+	request.SourceID = strings.TrimSpace(request.SourceID)
+	request.IdempotencyKey = strings.TrimSpace(request.IdempotencyKey)
+	request.Candidate.ProviderCode = strings.TrimSpace(request.Candidate.ProviderCode)
+	if request.SourceID == "" || request.IdempotencyKey == "" ||
+		request.Candidate.ProviderCode == "" || request.Purpose == "" ||
+		request.ContentKind == "" || request.StorageMode == "" || request.Retention <= 0 {
+		return domain.Observation{}, ErrInvalidRequest
+	}
+	rawURL := strings.TrimSpace(request.Candidate.CanonicalURL)
+	if rawURL == "" {
+		rawURL = strings.TrimSpace(request.Candidate.RawURL)
+	}
+	if rawURL == "" {
+		return domain.Observation{}, ErrInvalidRequest
+	}
+	urlDecision := domain.EvaluateSearchResultURL(rawURL)
+	if !urlDecision.Allowed {
+		return domain.Observation{}, errors.New(urlDecision.ReasonCode)
+	}
+	request.Candidate.CanonicalURL = urlDecision.CanonicalURL
+	request.Candidate.RawURL = urlDecision.CanonicalURL
+
+	binding, err := u.policies.ResolveProviderOutputPolicy(ctx, request.Candidate.ProviderCode)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return domain.Observation{}, ctxErr
+	}
+	if err != nil || strings.TrimSpace(binding.ProviderCode) != request.Candidate.ProviderCode ||
+		strings.TrimSpace(binding.PolicyRef) == "" || strings.TrimSpace(binding.PolicyVersion) == "" {
+		return domain.Observation{}, ErrProviderOutputPolicyUnavailable
+	}
+	evaluatedAt := u.now().UTC()
+	policyRequest := domain.CollectionPolicyRequest{
+		Purpose: request.Purpose, ContentKind: request.ContentKind,
+		StorageMode: request.StorageMode, Retention: request.Retention,
+		CrossRequestCache: request.CrossRequestCache,
+	}
+	trace := ObservationPolicyTrace{
+		ProviderOutputPolicyRef: strings.TrimSpace(binding.PolicyRef),
+		ProviderOutputPolicyVersionID: strings.TrimSpace(binding.PolicyVersion),
+		PolicyEvaluatedAt: evaluatedAt, Retention: request.Retention,
+		PreserveExistingContent: true,
+	}
+	return u.ingest.executeWithPolicyTraceAndCheck(
+		ctx, request.SourceID, request.IdempotencyKey, request.Candidate,
+		domain.SourceURLPolicy{}, trace,
+		func(tx IdentityTransaction) error {
+			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
+			if !ok {
+				return ErrProviderOutputPolicyUnavailable
+			}
+			_, _, currentProvider, lockErr := policyTx.LockCurrentIngestPolicies(
+				ctx, "", "", "", "", binding.PolicyRef, binding.PolicyVersion,
+			)
+			if lockErr != nil || currentProvider == nil {
+				return errors.Join(ErrProviderOutputPolicyUnavailable, lockErr)
+			}
+			decision := domain.EvaluateProviderOutputPolicy(*currentProvider, policyRequest, u.now().UTC())
+			if !decision.Allowed {
+				return errors.Join(ErrProviderOutputPolicyDenied, errors.New(decision.ReasonCode))
+			}
+			return nil
+		},
+	)
+}

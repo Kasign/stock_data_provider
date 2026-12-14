@@ -18,7 +18,9 @@ func (t *mysqlNewsTransaction) LockCurrentIngestPolicies(
 	ctx context.Context,
 	sourceRef, sourceVersion, endpointRef, endpointVersion, providerRef, providerVersion string,
 ) (domain.SourcePolicy, *domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
-	if t == nil || t.tx == nil || ctx == nil || sourceRef == "" || sourceVersion == "" || endpointRef == "" ||
+	providerOnly := sourceRef == "" && sourceVersion == "" && endpointRef == "" && endpointVersion == "" && providerRef != "" && providerVersion != ""
+	if t == nil || t.tx == nil || ctx == nil ||
+		(!providerOnly && (sourceRef == "" || sourceVersion == "" || endpointRef == "")) ||
 		(providerRef == "") != (providerVersion == "") {
 		return domain.SourcePolicy{}, nil, nil, app.ErrNewsCurrentPolicyUnavailable
 	}
@@ -28,7 +30,7 @@ func (t *mysqlNewsTransaction) LockCurrentIngestPolicies(
 		expected = append(expected, domain.AuthorizationPolicyVersion{
 			PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: endpointRef, PolicyVersion: endpointVersion,
 		})
-	} else {
+	} else if !providerOnly {
 		// Endpoint 当前没有策略时也必须确认该指针不存在；否则旧目录快照不能绕过新策略。
 		var currentVersion string
 		err := t.tx.QueryRowContext(ctx, "SELECT policy_version FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ? FOR UPDATE",
@@ -46,9 +48,11 @@ func (t *mysqlNewsTransaction) LockCurrentIngestPolicies(
 			PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: providerRef, PolicyVersion: providerVersion,
 		})
 	}
-	expected = append(expected, domain.AuthorizationPolicyVersion{
-		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: sourceRef, PolicyVersion: sourceVersion,
-	})
+	if !providerOnly {
+		expected = append(expected, domain.AuthorizationPolicyVersion{
+			PolicyType: domain.NewsPolicyTypeSource, PolicyRef: sourceRef, PolicyVersion: sourceVersion,
+		})
+	}
 	sort.Slice(expected, func(i, j int) bool {
 		if expected[i].PolicyType != expected[j].PolicyType {
 			return expected[i].PolicyType < expected[j].PolicyType
@@ -60,13 +64,12 @@ func (t *mysqlNewsTransaction) LockCurrentIngestPolicies(
 	if err != nil {
 		return domain.SourcePolicy{}, nil, nil, err
 	}
-	sourceVersionValue, ok := loaded[domain.NewsPolicyTypeSource+"\x00"+sourceRef]
-	if !ok {
-		return domain.SourcePolicy{}, nil, nil, app.ErrNewsCurrentPolicyUnavailable
-	}
 	var sourcePolicy domain.SourcePolicy
-	if decodeCurrentPolicy(sourceVersionValue.Payload, &sourcePolicy) != nil {
-		return domain.SourcePolicy{}, nil, nil, app.ErrNewsCurrentPolicyUnavailable
+	if !providerOnly {
+		sourceVersionValue, ok := loaded[domain.NewsPolicyTypeSource+"\x00"+sourceRef]
+		if !ok || decodeCurrentPolicy(sourceVersionValue.Payload, &sourcePolicy) != nil {
+			return domain.SourcePolicy{}, nil, nil, app.ErrNewsCurrentPolicyUnavailable
+		}
 	}
 
 	var endpointPolicy *domain.EndpointPolicy

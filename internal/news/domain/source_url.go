@@ -141,3 +141,58 @@ func validSourceHost(host string) bool {
 	}
 	return true
 }
+
+
+// EvaluateSearchResultURL validates an externally discovered article URL without
+// authorizing an outbound request. Search results may point to any public host,
+// but never to local, private, link-local, or otherwise non-public IP addresses.
+func EvaluateSearchResultURL(rawURL string) SourceURLDecision {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || !parsed.IsAbs() || parsed.Opaque != "" || parsed.Host == "" || parsed.User != nil {
+		return sourceURLDenied("news.search_url.invalid")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return sourceURLDenied("news.search_url.scheme_denied")
+	}
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	if host == "" || strings.Contains(host, "%") || !validSourceHost(host) {
+		return sourceURLDenied("news.search_url.host_invalid")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+			return sourceURLDenied("news.search_url.non_public_host")
+		}
+		host = ip.String()
+	}
+	portText := parsed.Port()
+	if strings.HasSuffix(parsed.Host, ":") {
+		return sourceURLDenied("news.search_url.port_invalid")
+	}
+	if portText != "" {
+		value, parseErr := strconv.Atoi(portText)
+		if parseErr != nil || value < 1 || value > 65535 {
+			return sourceURLDenied("news.search_url.port_invalid")
+		}
+	}
+	defaultPort := "443"
+	if scheme == "http" {
+		defaultPort = "80"
+	}
+	if parsed.Path == "" {
+		parsed.Path = "/"
+	}
+	parsed.Scheme = scheme
+	parsed.Fragment = ""
+	parsed.RawFragment = ""
+	if portText == defaultPort {
+		parsed.Host = host
+	} else if portText != "" {
+		parsed.Host = net.JoinHostPort(host, portText)
+	} else if strings.Contains(host, ":") {
+		parsed.Host = "[" + host + "]"
+	} else {
+		parsed.Host = host
+	}
+	return SourceURLDecision{Allowed: true, CanonicalURL: parsed.String(), Host: host}
+}

@@ -31,15 +31,18 @@ func EvaluateNewsObservationCurrentPolicies(
 	if now.IsZero() || current.EvaluatedAt.IsZero() ||
 		current.EvaluatedAt.After(now) || current.Policies == nil ||
 		!canonicalOpaqueRef(observation.SourceID) ||
-		!canonicalOpaqueRef(observation.SourcePolicyVersionID) {
+		(observation.SourcePolicyVersionID == "" && observation.ProviderOutputPolicyRef == "") ||
+		(observation.SourcePolicyVersionID != "" && !canonicalOpaqueRef(observation.SourcePolicyVersionID)) {
 		return AuthorizationUseDecision{ReasonCode: "news.authorization.current_policy_unavailable"}
 	}
 
-	expected := []AuthorizationPolicyVersion{{
-		PolicyType:    NewsPolicyTypeSource,
-		PolicyRef:     observation.SourceID,
-		PolicyVersion: observation.SourcePolicyVersionID,
-	}}
+	expected := make([]AuthorizationPolicyVersion, 0, 3)
+	if observation.SourcePolicyVersionID != "" {
+		expected = append(expected, AuthorizationPolicyVersion{
+			PolicyType: NewsPolicyTypeSource, PolicyRef: observation.SourceID,
+			PolicyVersion: observation.SourcePolicyVersionID,
+		})
+	}
 	if observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" {
 		if !canonicalOpaqueRef(observation.EndpointID) ||
 			!canonicalOpaqueRef(observation.EndpointPolicyVersionID) {

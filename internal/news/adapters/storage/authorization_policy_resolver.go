@@ -16,10 +16,13 @@ import (
 )
 
 func observationPolicyVersions(observation domain.Observation) []domain.AuthorizationPolicyVersion {
-	expected := []domain.AuthorizationPolicyVersion{{
-		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
-		PolicyVersion: observation.SourcePolicyVersionID,
-	}}
+	expected := make([]domain.AuthorizationPolicyVersion, 0, 3)
+	if observation.SourcePolicyVersionID != "" {
+		expected = append(expected, domain.AuthorizationPolicyVersion{
+			PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
+			PolicyVersion: observation.SourcePolicyVersionID,
+		})
+	}
 	if observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" {
 		expected = append(expected, domain.AuthorizationPolicyVersion{
 			PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID,
@@ -116,10 +119,12 @@ func buildCurrentNewsAuthorizationPolicySet(
 		EvaluatedAt: evaluatedAt.UTC(),
 		Policies:    make([]domain.CurrentAuthorizationPolicy, 0, len(expected)),
 	}
-	sourceValue, ok := loaded[domain.NewsPolicyTypeSource+"\x00"+observation.SourceID]
 	var source domain.SourcePolicy
-	if !ok || decodeCurrentPolicy(sourceValue.Payload, &source) != nil {
-		return domain.CurrentAuthorizationPolicySet{}, app.ErrNewsCurrentPolicyUnavailable
+	if observation.SourcePolicyVersionID != "" {
+		sourceValue, ok := loaded[domain.NewsPolicyTypeSource+"\x00"+observation.SourceID]
+		if !ok || decodeCurrentPolicy(sourceValue.Payload, &source) != nil {
+			return domain.CurrentAuthorizationPolicySet{}, app.ErrNewsCurrentPolicyUnavailable
+		}
 	}
 	var endpoint *domain.EndpointPolicy
 	if observation.EndpointID != "" {

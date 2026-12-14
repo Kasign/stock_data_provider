@@ -118,7 +118,8 @@ func (u *candidateIngest) executeWithPolicyTraceAndCheckAndContentWithVersion(
 	trace.EndpointPolicyVersionID = strings.TrimSpace(trace.EndpointPolicyVersionID)
 	trace.ProviderOutputPolicyRef = strings.TrimSpace(trace.ProviderOutputPolicyRef)
 	trace.ProviderOutputPolicyVersionID = strings.TrimSpace(trace.ProviderOutputPolicyVersionID)
-	if trace.SourcePolicyVersionID == "" || trace.PolicyEvaluatedAt.IsZero() || trace.Retention <= 0 {
+	providerOnly := trace.SourcePolicyVersionID == "" && trace.ProviderOutputPolicyRef != "" && trace.ProviderOutputPolicyVersionID != "" && trace.EndpointID == "" && trace.EndpointPolicyVersionID == ""
+	if (!providerOnly && trace.SourcePolicyVersionID == "") || trace.PolicyEvaluatedAt.IsZero() || trace.Retention <= 0 {
 		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
 	}
 	if (strings.TrimSpace(candidate.ProviderCode) != "" ||
@@ -172,6 +173,9 @@ func (u *candidateIngest) executeCoreWithVersion(
 	candidate.CanonicalURL = ""
 	if canonicalURL != "" {
 		decision := domain.EvaluateSourceURL(canonicalURL, policy)
+		if trace.SourcePolicyVersionID == "" && trace.ProviderOutputPolicyRef != "" {
+			decision = domain.EvaluateSearchResultURL(canonicalURL)
+		}
 		if decision.Allowed {
 			candidate.CanonicalURL = decision.CanonicalURL
 		}
