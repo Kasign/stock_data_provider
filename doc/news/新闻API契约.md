@@ -11,14 +11,15 @@
 - Research/Researchflow 等内部调用方通过同进程 Application Port 调用 News，不经过内部 HTTP。
 - 不注册 /api/v1/news* 路由，不建设独立 News API 服务或外部 Token。
 - Researchflow 负责 Run/Stage/Worker 和 StageOutput 生命周期；News 不建设独立 Scheduler、Queue、Worker 或 Orchestrator。
-- Provider SearchCandidates 默认只产生 Researchflow StageOutput；明确选中后才调用 IngestProviderCandidate 进入正式 News。
+- Run 创建前由 News Input Preparer 主动调用 SearchCandidates；搜索结果通过 IngestSearchProviderCandidate 按 Provider-only 策略写入 News。Feed Worker 仍独立刷新，不参与单只股票 Run。
 
 ## 2. 当前 Application 用例
 
 | 用例 | 入口 | 职责 |
 |---|---|---|
 | IngestCollectedSource | Server Feed 采集装配 | RSS/Atom 结果进入统一正式入库事务 |
-| IngestProviderCandidate | Researchflow 选中候选后的内部调用 | 被明确选中的 Provider 候选进入统一正式入库事务 |
+| IngestProviderCandidate | 已登记 Source/Endpoint 的 Provider 入口 | 按 Provider ∩ Source ∩ Endpoint 策略入库，供登记型官方 API 等来源复用 |
+| IngestSearchProviderCandidate | Run 创建前 News Input Preparer | 搜索候选只按 Provider Output Policy 授权，不伪造 Publisher Source/Endpoint |
 | NewsEvidenceQuery.GetEvidence | Research Adapter | 按 NewsID/VersionID 查询 PIT 证据并执行当前授权复核 |
 | NewsEvidenceQuery.ListEvidence | Research Adapter | 创建/续读固定 PIT Snapshot，逐条复核当前授权 |
 
@@ -74,14 +75,14 @@
 每个 ResearchEvidenceRecord 当前返回：
 
 - 身份与版本：news_id、observation_id、version_id、version_no、content_fingerprint；
-- 来源：source_ref、可选 provider_ref；
+- 来源：source_ref、可选 provider_ref（ProviderCode，即发现 Provider）；
 - 新闻元数据：可选 title、publisher_name、publisher_domain、published_at、published_at_raw；
 - 时间：available_at、system_observed_at、可选 fetched_at/normalized_at；
 - 内容：content_level、可选 content_ref/content_excerpt；
 - PIT：system_as_of；
-- 关系占位：relation_status 固定为 not_provided，relation_refs 固定为空数组。
+- 关系：relation_status 根据 Observation.Candidate.SubjectRefs 是否为空返回 provided/not_provided；relation_refs 返回已明确建立的证券主体引用。
 
-News 当前不拥有新闻与证券/行业关系或转载关系。relation_status/relation_refs 是 NEWS-CTR-001 当前冻结 DTO 中明确表示“未提供”的字段，不表示后台存在关系表或关系推断能力。
+News 不拥有独立证券关系表。Run 创建前的关联只在标题或 Provider 摘要中出现精确证券代码或完整公司名称时写入目标证券 SubjectRefs；模糊部分词命中不建立关系。relation_refs 是本次候选关联结果，不代表新闻转载关系。
 
 当前 GetEvidence 映射将 business_quality_status 和 quality_status 设为 unknown；不能将 unknown 解释为 valid，也不能用这两个字段过滤查询结果。
 
@@ -110,9 +111,11 @@ News 不向 Evidence DTO 返回授权快照引用或授权状态。Research 不�
 - Endpoint：`endpoint_id + endpoint_policy_version_id`，仅在 Observation 记录时参与；
 - Provider Output：`provider_output_policy_ref + provider_output_policy_version_id`，仅在 Observation 记录时参与。
 
+Search Observation 使用 `source_id=search-<provider_code>` 作为发现渠道身份，但不记录 Source/Endpoint 策略版本；其授权组合只有 Provider Output Policy。该 source_id 不是文章发布者，也不要求在 Feed Source Catalog 注册。ProviderCode 在 Evidence DTO 中作为 discovery provider 暴露；PublisherName/PublisherDomain 仍来自文章候选/版本。
+
 读取时在同一 MariaDB 事务内完成：
 
-1. 按稳定顺序锁定 Observation 对应的当前策略指针；
+1. 按稳定顺序锁定 Observation 对应的当前策略指针；Search Observation 只锁 Provider Output Policy 指针，Feed Observation 仍按其实际记录的 Source/Endpoint/Provider 策略锁定；
 2. 重新读取 Observation 和 News Item Version，确认身份、版本、观察时间及可用时间未变化；
 3. 比较 Observation 记录的策略版本与当前策略版本；
 4. 根据本次 purpose/content level 计算当前策略是否允许；

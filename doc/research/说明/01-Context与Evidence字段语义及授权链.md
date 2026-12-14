@@ -15,7 +15,9 @@
 | `evidence_id` | Research 内部不可变身份 |
 | `evidence_type` | fact、reported_fact、inference、hypothesis 或 unknown |
 | `source_owner` | 来源模块：data、news、quant 或 research |
-| `source_ref` | 来源身份 |
+| `source_ref` | News Observation 来源身份；搜索记录中表示发现渠道，不代表文章发布者 |
+| `discovery_provider` | News ProviderCode | 可选，表示由哪个搜索 Provider 发现新闻 |
+| `publisher_name` / `publisher_domain` | News Item Version | 可选，表示实际文章发布者名称和域名；不能用搜索 Provider 替代 |
 | `source_version` | 上游资源版本；来源可版本化时必须提供 |
 | `source_locator` | 来源内定位信息 |
 | `derived_from_refs` | 直接上游 Evidence 引用 |
