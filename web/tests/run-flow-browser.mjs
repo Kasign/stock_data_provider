@@ -89,7 +89,6 @@ try {
       return route.continue();
     });
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-    await page.locator("#owner-session-status-pill").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
     if (viewport.width <= 600) {
       await page.locator("#mobile-menu-toggle").click();

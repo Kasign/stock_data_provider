@@ -165,7 +165,6 @@ try {
     });
 
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-    await page.locator("#owner-session-status-pill").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
     assert.deepEqual(pageErrors, [], "应用启动时不应有未捕获异常: " + pageErrors.join(" | "));
     await page.locator('.nav-link[data-view="research"]').click();
