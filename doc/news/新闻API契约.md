@@ -1,6 +1,6 @@
 # News 内部 API 契约
 
-更新时间：2026-11-30
+更新时间：2026-12-14
 适用范围：News 同进程 Application Port；不是独立 HTTP API。
 
 本文描述当前 News Evidence Query 的实际请求、响应、授权、PIT、分页和运行边界。跨模块机器契约的冻结版本以项目级 PLAT-002 登记簿及 NEWS-CTR-001 Schema/Golden 为准。
