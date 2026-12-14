@@ -812,8 +812,16 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(preparedResource.Content, &preparedEvidence); err != nil {
 		t.Fatalf("decode report L3 prepared News Evidence output: %v", err)
 	}
-	if preparedEvidence.Status != "partial" || preparedEvidence.FeedNewsCount != 0 ||
-		len(preparedEvidence.NewsIDs) != 0 ||
+	if preparedEvidence.FeedNewsCount != 0 {
+		t.Fatalf("report L3 unexpected Feed News count: %+v", preparedEvidence)
+	}
+	if expectNewsEvidence {
+		if len(preparedEvidence.NewsIDs) == 0 || preparedEvidence.SearchStatus != string(newsdomain.SearchSuccess) ||
+			preparedEvidence.SearchCandidateCount == 0 || preparedEvidence.SearchIngestedCount == 0 ||
+			preparedEvidence.SearchIngestFailedCount != 0 {
+			t.Fatalf("positive report L3 must freeze and persist deterministic Search Evidence: %+v", preparedEvidence)
+		}
+	} else if preparedEvidence.Status != "partial" || len(preparedEvidence.NewsIDs) != 0 ||
 		!containsString(preparedEvidence.Diagnostics, "news_online_search_skipped") {
 		t.Fatalf("report L3 should freeze an explicit no-news input without fabricating evidence: %+v", preparedEvidence)
 	}
@@ -881,17 +889,28 @@ func runReportResearchMariaDBRedisL3(
 	}
 	if payload.SchemaVersion != "2.4.0" || payload.RunRef != created.Run.RunRef ||
 		len(payload.Sources.QuantResultRefs) != 4 ||
-		len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
-		len(payload.Conclusion.NewsConclusionRefs) != 0 ||
 		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
-		t.Fatalf("unexpected persisted no-news report L3 content: %+v", payload)
+		t.Fatalf("unexpected persisted report L3 identity or Quant/Risk content: %+v", payload)
+	}
+	if expectNewsEvidence {
+		if len(payload.Sources.EvidenceRefs) == 0 {
+			t.Fatalf("positive report L3 did not materialize News Evidence into the complete report: prepared=%+v payload=%+v", preparedEvidence, payload)
+		}
+		t.Logf("positive report L3 News Evidence persisted: news_ids=%v evidence_refs=%v claim_refs=%v news_conclusion_refs=%v",
+			preparedEvidence.NewsIDs, payload.Sources.EvidenceRefs, payload.Sources.ClaimRefs, payload.Conclusion.NewsConclusionRefs)
+	} else if len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
+		len(payload.Conclusion.NewsConclusionRefs) != 0 {
+		t.Fatalf("no-news report L3 must not fabricate Evidence, Claim or News Conclusion refs: %+v", payload.Sources)
 	}
 	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
-		!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") ||
-		!containsString(payload.Conclusion.DegradeReasons, "news_stage_degraded") ||
 		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:indicator") ||
 		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:trend") ||
 		!containsString(payload.Conclusion.DegradeReasons, "result_not_completed") {
-		t.Fatalf("no-news and incomplete Quant inputs must be disclosed without blocking report persistence: %+v", payload.Conclusion)
+		t.Fatalf("incomplete Quant inputs must be disclosed without blocking report persistence: %+v", payload.Conclusion)
+	}
+	if !expectNewsEvidence &&
+		(!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") ||
+			!containsString(payload.Conclusion.DegradeReasons, "news_stage_degraded")) {
+		t.Fatalf("no-news report L3 must disclose missing News conclusions and degraded News Stage: %+v", payload.Conclusion)
 	}
 }
