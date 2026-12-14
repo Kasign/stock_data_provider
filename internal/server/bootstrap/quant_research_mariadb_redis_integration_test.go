@@ -625,13 +625,13 @@ func (reportResearchIntegrationProvider) Search(
 	}
 	publishedAt := time.Date(2026, 11, 24, 10, 30, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60))
 	return []newsdomain.Candidate{{
-		SourceItemID:   "report-research-news-001",
-		Title:          "招商银行 600036.SH 发布经营情况公告",
+		SourceItemID:    "report-research-news-001",
+		Title:           "招商银行 600036.SH 发布经营情况公告",
 		ProviderSummary: "招商银行（600036.SH）披露经营情况，公告包含本次研究标的的直接信息。",
-		RawURL:         "https://example.com/finance/600036-report-research-news-001",
-		PublisherName:  "集成测试财经",
-		PublishedAt:    &publishedAt,
-		PublishedAtRaw: publishedAt.Format(time.RFC3339),
+		RawURL:          "https://example.com/finance/600036-report-research-news-001",
+		PublisherName:   "集成测试财经",
+		PublishedAt:     &publishedAt,
+		PublishedAtRaw:  publishedAt.Format(time.RFC3339),
 	}}, nil
 }
 
