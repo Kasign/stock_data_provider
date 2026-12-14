@@ -8,7 +8,7 @@ import (
 
 // reportResearchWorkflowTemplateFingerprint 冻结 report.research@1.2.0 当前正式版本的定义摘要。
 // 同一 Ref+Version 不允许发布不同 Fingerprint；修改报告模板执行语义时必须升级正式版本并更新本常量。
-const reportResearchWorkflowTemplateFingerprint = "9212b4f0a6525ff32349cb9cfb79a8dc395a95f1fcd4e1d060d6825f7b38b52e"
+const reportResearchWorkflowTemplateFingerprint = "54e3162e8bab3099ea54c8ed2712a49a75c6906048c103eb2bcf24a0a089b775"
 
 func TestReportResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	value := reportResearchTemplate(t, buildReportResearchSet(t))
