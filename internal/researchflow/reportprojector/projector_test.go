@@ -415,7 +415,8 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	evidence := []researchapp.EvidenceRecord{{
 		EvidenceID: "ev-1",
 		EvidenceDraft: researchapp.EvidenceDraft{
-			SourceOwner: "news", SourceRef: "source:1", SourceVersion: &sourceVersion,
+			SourceOwner: "news", SourceRef: "source:1", DiscoveryProvider: stringPtr("brave"),
+			PublisherName: stringPtr("贵州茅台"), PublisherDomain: stringPtr("www.sse.com.cn"), SourceVersion: &sourceVersion,
 			SourceLocator: &sourceLocator,
 			ContentLevel:  "summary", SystemAsOf: asOf,
 			SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
@@ -425,7 +426,8 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
 	contents := []EvidenceContent{{
 		EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1",
-		SourceRef: "source:1", NewsContentFingerprint: evidence[0].ContentFingerprint,
+		SourceRef: "source:1", DiscoveryProvider: "brave", PublisherName: "贵州茅台", PublisherDomain: "www.sse.com.cn",
+		NewsContentFingerprint: evidence[0].ContentFingerprint,
 		ContentLevel: "summary", ContentExcerpt: excerpt, PublishedAt: &publishedAt,
 		SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf,
 		QualityStatus: "valid", AvailabilityStatus: "unverified",
@@ -451,8 +453,8 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 		t.Fatal(err)
 	}
 	for _, expected := range []string{
-		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善",
-		"news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
+		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善", "brave", "贵州茅台", "www.sse.com.cn",
+		"发现渠道", "发布域名", "news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
@@ -946,3 +948,6 @@ func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
 		t.Fatalf("authorized canonical URL was not projected: %+v", items)
 	}
 }
+
+
+func stringPtr(value string) *string { return &value }

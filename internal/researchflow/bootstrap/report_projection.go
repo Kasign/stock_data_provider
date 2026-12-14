@@ -45,6 +45,7 @@ type ReportEvidenceContent struct {
 	EvidenceID             string
 	NewsID                 string
 	VersionID              string
+	DiscoveryProvider      string
 	SourceRef              string
 	CanonicalURL           string
 	Title                  string

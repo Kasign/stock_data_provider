@@ -54,6 +54,7 @@ type EvidenceContent struct {
 	EvidenceID             string
 	NewsID                 string
 	VersionID              string
+	DiscoveryProvider      string
 	SourceRef              string
 	CanonicalURL           string
 	Title                  string
@@ -369,6 +370,13 @@ func (p *Projector) newsStageDegradeReason(request application.RunResultProjecti
 	}
 }
 
+func optionalEvidenceText(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(*value)
+}
+
 func validQuantStageResultTypes(values map[string]string) bool {
 	if len(values) != 4 {
 		return false
@@ -510,6 +518,9 @@ func (p *Projector) buildNewsConclusions(
 		if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 			content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
 			content.SourceRef != record.SourceRef || content.ContentLevel != record.ContentLevel ||
+			optionalEvidenceText(record.DiscoveryProvider) != content.DiscoveryProvider ||
+			optionalEvidenceText(record.PublisherName) != content.PublisherName ||
+			optionalEvidenceText(record.PublisherDomain) != content.PublisherDomain ||
 			!content.SystemAsOf.Equal(record.SystemAsOf) || !content.SystemObservedAt.Equal(record.SystemObservedAt) ||
 			!record.SystemAsOf.Equal(request.SystemAsOf) {
 			return nil, nil, nil, fmt.Errorf("%w: news Claim content is not bound to Evidence %q", ErrReportNotAvailable, record.EvidenceID)
@@ -929,6 +940,8 @@ func explanationInput(
 	type newsInput struct {
 		Title              string     `json:"标题,omitempty"`
 		Publisher          string     `json:"来源,omitempty"`
+		PublisherDomain    string     `json:"发布域名,omitempty"`
+		DiscoveryProvider string     `json:"发现渠道,omitempty"`
 		PublishedAt        *time.Time `json:"发布时间,omitempty"`
 		ContentLevel       string     `json:"内容级别,omitempty"`
 		Excerpt            string     `json:"内容摘录,omitempty"`
@@ -982,13 +995,19 @@ func explanationInput(
 		if content, ok := contentByEvidence[record.EvidenceID]; ok {
 			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 				content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
-				content.SourceRef != record.SourceRef || len(content.NewsContentFingerprint) != 64 ||
+				content.SourceRef != record.SourceRef ||
+				optionalEvidenceText(record.DiscoveryProvider) != content.DiscoveryProvider ||
+				optionalEvidenceText(record.PublisherName) != content.PublisherName ||
+				optionalEvidenceText(record.PublisherDomain) != content.PublisherDomain ||
+				len(content.NewsContentFingerprint) != 64 ||
 				content.NewsContentFingerprint != strings.ToLower(content.NewsContentFingerprint) ||
 				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
 				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
 				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
 			}
-			item.Title, item.Publisher, item.PublishedAt = content.Title, content.PublisherName, content.PublishedAt
+			item.Title, item.Publisher, item.PublisherDomain = content.Title, content.PublisherName, content.PublisherDomain
+			item.DiscoveryProvider = optionalEvidenceText(record.DiscoveryProvider)
+			item.PublishedAt = content.PublishedAt
 			item.Quality, item.Availability = content.QualityStatus, content.AvailabilityStatus
 			if strings.TrimSpace(content.ContentExcerpt) != "" {
 				item.Excerpt = strings.TrimSpace(content.ContentExcerpt)

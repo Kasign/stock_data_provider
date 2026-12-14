@@ -97,6 +97,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			SourceRef:              content.SourceRef,
 			CanonicalURL:           content.CanonicalURL,
 			Title:                  pointerReportText(content.Title),
+			DiscoveryProvider:      pointerReportText(content.ProviderRef),
 			PublisherName:          pointerReportText(content.PublisherName),
 			PublisherDomain:        pointerReportText(content.PublisherDomain),
 			NewsContentFingerprint: content.ContentFingerprint,
