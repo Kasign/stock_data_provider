@@ -236,7 +236,13 @@ func publishSearchSourcePolicies(
 	if err != nil {
 		return err
 	}
-	for _, registration := range ingestor.registrations {
+	codes := make([]string, 0, len(ingestor.registrations))
+	for code := range ingestor.registrations {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		registration := ingestor.registrations[code]
 		if err := ctx.Err(); err != nil {
 			return err
 		}
