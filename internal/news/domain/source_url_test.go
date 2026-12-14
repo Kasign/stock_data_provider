@@ -122,6 +122,9 @@ func TestEvaluateSearchResultURLAllowsArbitraryPublisherHostButRejectsUnsafeTarg
 		"http://10.0.0.8/internal",
 		"http://[::1]/admin",
 		"https://user:pass@publisher.example/news",
+		"http://localhost/admin",
+		"http://nas.local/admin",
+		"https://service.internal/private",
 		"file:///etc/passwd",
 		"javascript:alert(1)",
 	} {

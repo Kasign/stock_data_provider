@@ -158,6 +158,10 @@ func EvaluateSearchResultURL(rawURL string) SourceURLDecision {
 	if host == "" || strings.Contains(host, "%") || !validSourceHost(host) {
 		return sourceURLDenied("news.search_url.host_invalid")
 	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
+		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return sourceURLDenied("news.search_url.non_public_host")
+	}
 	if ip := net.ParseIP(host); ip != nil {
 		if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
 			return sourceURLDenied("news.search_url.non_public_host")
