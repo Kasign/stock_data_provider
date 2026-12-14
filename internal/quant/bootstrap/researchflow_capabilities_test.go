@@ -294,7 +294,6 @@ func TestPrepareRunInputsRejectsMixedRunTargetSecurities(t *testing.T) {
 	}
 }
 
-
 func TestPrepareRunInputsDailyBarsFailureDoesNotBlockRun(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{err: errors.New("provider unavailable")}
 	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
