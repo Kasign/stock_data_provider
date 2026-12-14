@@ -104,7 +104,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		securityNameResolver = dataModule
 	}
 	var (
-		err             error
+		err              error
 		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
 	)
 	if searchProviders == nil {
