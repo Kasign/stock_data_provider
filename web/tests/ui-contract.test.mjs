@@ -1238,7 +1238,8 @@ test("screening workbench distinguishes unavailable capability from disabled and
 test("当前页选股结果 DOM adapter 只构建行节点，分页快照与选择状态仍由 app 协调", async () => {
   const view = await readFile(new URL("../src/screening-result-view.js", import.meta.url), "utf8");
   assert.match(screeningModule, /renderScreeningLocalResultRowsView\(\{[\s\S]*?document, body, rows, filter, snapshot/);
-  assert.match(screeningModule, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?generation === snapshot\.generation/);
+  assert.match(screeningModule, /function screeningSnapshotMismatch\(snapshot\)[\s\S]*?current\.generation !== snapshot\.generation/);
+  assert.match(screeningModule, /function isCurrentScreeningSnapshot\(snapshot\)[\s\S]*?screeningSnapshotMismatch\(snapshot\)/);
   assert.match(screeningModule, /screeningSelectedSymbols\.clear\(\);[\s\S]*?renderScreeningLocalResultRowsView/);
   assert.match(screeningModule, /screeningSelectedSymbols\.add\(checkbox\.value\)/);
   assert.match(screeningModule, /buildScreeningCSV\(/);
