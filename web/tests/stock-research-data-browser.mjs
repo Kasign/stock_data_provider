@@ -46,7 +46,8 @@ let markAnnouncementPage2Started;
 const announcementPage2Started = new Promise(resolve => { markAnnouncementPage2Started = resolve; });
 try {
   browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  // A 股时间字段按上海时区验收，避免 CI 默认 UTC 与用户本地时区不同造成误判。
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", timezoneId: "Asia/Shanghai" });
   await context.addInitScript(() => {
     localStorage.setItem("stock-provider-webui.settings.v1", JSON.stringify({
       marketBase: "/", analysisBase: "/"
