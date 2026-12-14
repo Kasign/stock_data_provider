@@ -166,7 +166,9 @@ try {
 
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     await page.locator('.nav-link[data-view="research"]').click();
+    await page.locator("#research-view").waitFor({ state: "visible" });
     await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
+    await page.locator("#research-panel-run").waitFor({ state: "visible" });
     await page.locator("#tasks-view").waitFor({ state: "visible" });
     await page.locator("#task-symbols").fill("600519");
     await page.locator("#idempotency-key").fill("browser-create-key");
