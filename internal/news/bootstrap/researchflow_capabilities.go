@@ -51,10 +51,34 @@ func NewResearchflowCapabilities(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-
 	providers, err := newSearchProviderSet(cfg, client)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search providers: %w", err)
+	}
+	var securityNameResolver SecurityNameResolver
+	if len(securityNameResolvers) == 1 {
+		securityNameResolver = securityNameResolvers[0]
+	}
+	return NewResearchflowCapabilitiesWithProviderSet(ctx, cfg, repository, ingestID, providers, securityNameResolver)
+}
+
+// NewResearchflowCapabilitiesWithProviderSet composes the same production News
+// capabilities with an explicitly supplied Provider inventory. Server normally
+// uses NewResearchflowCapabilities; this entry point also supports deterministic
+// in-process Provider implementations for integration acceptance.
+func NewResearchflowCapabilitiesWithProviderSet(
+	ctx context.Context,
+	cfg newsconfig.Config,
+	repository *Repository,
+	ingestID func() string,
+	providers newsapp.ProviderSet,
+	securityNameResolver SecurityNameResolver,
+) (*ResearchflowCapabilities, error) {
+	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil || providers == nil {
+		return nil, errors.New("News Researchflow Bootstrap requires context, Repository, ingest ID and ProviderSet")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	providerCodes, err := searchProviderCodes(providers)
 	if err != nil {
@@ -84,7 +108,7 @@ func NewResearchflowCapabilities(
 		Values:    append([]string(nil), providerCodes...),
 	}}
 
-	feed, err := newFeedStage(ctx, cfg, client, repository, ingestID)
+	feed, err := newFeedStage(ctx, cfg, nil, repository, ingestID)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Feed stage: %w", err)
 	}
@@ -120,10 +144,6 @@ func NewResearchflowCapabilities(
 		return nil, fmt.Errorf("validate News Researchflow capabilities: %w", err)
 	}
 
-	var securityNameResolver SecurityNameResolver
-	if len(securityNameResolvers) == 1 {
-		securityNameResolver = securityNameResolvers[0]
-	}
 	result := &ResearchflowCapabilities{
 		declaration:          declaration,
 		providerPolicies:     cfg.ProviderOutputPolicies(),
