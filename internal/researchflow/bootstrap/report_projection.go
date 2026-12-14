@@ -136,7 +136,7 @@ func NewReportProjector(
 		ModelTimeout:          config.ModelTimeout,
 		QuantRules:            rules,
 		QuantStageResultTypes: config.QuantStageResultTypes,
-		NewsStageCode:         newsstagecontract.CollectFeedsStageCode,
+		NewsStageCode:         newsstagecontract.PrepareEvidenceStageCode,
 		TemplateRef:           reportResearchWorkflowTemplateRef,
 		TemplateVersion:       reportResearchWorkflowTemplateVersion,
 		CallerRef:             config.CallerRef,
