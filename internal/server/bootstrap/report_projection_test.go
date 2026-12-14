@@ -321,11 +321,11 @@ func TestRunEvidenceMaterializerStillFailsClosedForOtherReadErrors(t *testing.T)
 	}
 }
 
-func TestReportProjectionCallerRefUsesDeclaredFeedPrincipal(t *testing.T) {
+func TestReportProjectionCallerRefUsesDeclaredPrepareEvidencePrincipal(t *testing.T) {
 	declarations := []stageport.ModuleCapabilities{{
 		ModuleCode: "news",
 		Stages: []stageport.StageCapability{{
-			Registration:    stageport.Registration{StageCode: "news.collect_feeds"},
+			Registration:    stageport.Registration{StageCode: "news.prepare_evidence"},
 			ServiceIdentity: &stageport.ServiceIdentityRequirement{PrincipalRef: "service:news-feed"},
 		}},
 	}}

@@ -340,7 +340,7 @@ func (q researchEvidenceQuery) GetEvidence(ctx context.Context, request newscont
 func reportProjectionCallerRef(declarations []stageport.ModuleCapabilities) string {
 	for _, declaration := range declarations {
 		for _, capability := range declaration.Stages {
-			if capability.Registration.StageCode != newsstagecontract.CollectFeedsStageCode {
+			if capability.Registration.StageCode != newsstagecontract.PrepareEvidenceStageCode {
 				continue
 			}
 			if capability.ServiceIdentity != nil && capability.ServiceIdentity.PrincipalRef != "" {

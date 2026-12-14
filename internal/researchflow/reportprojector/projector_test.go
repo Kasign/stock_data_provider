@@ -149,7 +149,7 @@ func validDeps() Dependencies {
 			"quant.sma20": "indicator", "quant.factor": "factor",
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
-		NewsStageCode: "news.collect_feeds",
+		NewsStageCode: "news.prepare_evidence",
 		TemplateRef:   "report.research", TemplateVersion: "1.0.0",
 		CallerRef: "service:researchflow",
 		Purpose:   "research_analysis",
@@ -162,7 +162,7 @@ func projectionRequest() application.RunResultProjectionRequest {
 		DeadlineAt:  time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
 		TemplateRef: "report.research", TemplateVersion: "1.0.0",
 		StageOutcomes: map[string]string{
-			"news.collect_feeds": "succeeded",
+			"news.prepare_evidence": "succeeded",
 			"quant.sma20":        "failed", "quant.factor": "failed",
 			"quant.trend": "succeeded", "quant.risk": "succeeded",
 		},
@@ -277,15 +277,15 @@ func TestNewsStageDegradeReasonPreservesRunOutcome(t *testing.T) {
 	}
 	for _, tc := range cases {
 		request := projectionRequest()
-		request.StageOutcomes["news.collect_feeds"] = tc.status
+		request.StageOutcomes["news.prepare_evidence"] = tc.status
 		got, err := projector.newsStageDegradeReason(request)
 		if err != nil || got != tc.want {
 			t.Fatalf("status %q => reason %q, err %v; want %q", tc.status, got, err, tc.want)
 		}
 	}
 	request := projectionRequest()
-	delete(request.StageOutcomes, "news.collect_feeds")
-	request.ExcludedStageCodes = append(request.ExcludedStageCodes, "news.collect_feeds")
+	delete(request.StageOutcomes, "news.prepare_evidence")
+	request.ExcludedStageCodes = append(request.ExcludedStageCodes, "news.prepare_evidence")
 	if got, err := projector.newsStageDegradeReason(request); err != nil || got != "news_stage_excluded" {
 		t.Fatalf("excluded News Stage => reason %q, err %v", got, err)
 	}
