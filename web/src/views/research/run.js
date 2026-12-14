@@ -50,7 +50,6 @@ export function createResearchRunView(ctx) {
 // 完整报告是否可创建由服务端模板清单决定，不在前端猜测模板是否注册。
 const TEMPLATE_BLOCKER_TEXT = Object.freeze({
   researchflow_capacity_not_configured: "服务端未配置 Researchflow Capacity",
-  news_feed_sources_not_configured: "服务端未配置 NEWS_FEED_SOURCES_JSON，完整报告模板未注册",
   complete_report_projector_unavailable: "服务端未装配完整报告投影器"
 });
 let templateCatalog = { completeReportAvailable: false, blocker: "", loaded: false, failed: false };

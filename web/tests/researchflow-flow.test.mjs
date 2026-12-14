@@ -137,7 +137,7 @@ test("projectRunView 保留服务端 Run 质量、覆盖和风险门禁摘要", 
   const view = projectRunView(aggregate({
     result_summary: {
       stage_outcomes: { "quant.sma20": "succeeded", "quant.risk": "blocked" },
-      excluded_stages: [{ stage_code: "news.collect_feeds", rule_version: "1.0.0", reason_code: "not_enabled" }],
+      excluded_stages: [{ stage_code: "optional.metrics", rule_version: "1.0.0", reason_code: "not_enabled" }],
       missing_stage_codes: ["quant.factor"],
       degraded_stage_codes: [],
       blocked_stage_codes: ["quant.risk"],
@@ -241,20 +241,19 @@ test("projectResultsView 拒绝 result 身份字段缺失", () => {
 
 // ---- buildReportResearchCommand ----
 
-test("buildReportResearchCommand 在量化四阶段外补 news.collect_feeds 空参数", () => {
+test("buildReportResearchCommand 只提交量化参数，News 由服务端在 Run 创建前准备", () => {
   const command = buildReportResearchCommand({
     symbol: "600519.SH",
     idempotencyKey: "report-abc-1",
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.0.0");
+  assert.equal(command.template_version, "1.2.0");
   assert.equal(command.schema_version, "1.1.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
-  assert.deepEqual(stageCodes, [
-    "news.collect_feeds", "quant.factor", "quant.risk", "quant.sma20", "quant.trend"
-  ]);
-  assert.deepEqual(command.parameters.stages["news.collect_feeds"], {});
+  assert.deepEqual(stageCodes, ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
+  assert.equal(command.parameters.stages["news.collect_feeds"], undefined);
+  assert.equal(command.parameters.stages["news.prepare_evidence"], undefined);
   assert.equal(command.parameters.stages["quant.sma20"].symbol, "600519.SH");
 });
 
@@ -280,7 +279,7 @@ test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () 
     schema_version: "1.0.0",
     templates: [
       { template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" },
-      { template_ref: "report.research", template_version: "1.0.0", output_kind: "complete_report" }
+      { template_ref: "report.research", template_version: "1.2.0", output_kind: "complete_report" }
     ],
     complete_report_available: true
   });
@@ -295,10 +294,10 @@ test("projectTemplateCatalog 保留 blocker 供页面解释不可用原因", () 
     schema_version: "1.0.0",
     templates: [{ template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" }],
     complete_report_available: false,
-    blocker: "news_feed_sources_not_configured"
+    blocker: "complete_report_projector_unavailable"
   });
   assert.equal(view.completeReportAvailable, false);
-  assert.equal(view.blocker, "news_feed_sources_not_configured");
+  assert.equal(view.blocker, "complete_report_projector_unavailable");
 });
 
 test("projectTemplateCatalog 对版本不符或缺字段的响应 fail-closed", () => {

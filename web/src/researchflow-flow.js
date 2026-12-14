@@ -21,7 +21,7 @@ export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
 
 export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "report.research",
-  version: "1.0.0",
+  version: "1.2.0",
   schemaVersion: "1.1.0"
 });
 
@@ -181,13 +181,13 @@ export function buildQuantResearchCommand(input = {}) {
 }
 
 /**
- * 构造 report.research 单标的 CreateRun 命令：量化四阶段 + News Feed 采集。
- * News 采集参数是契约固定的空对象，因此不需要额外用户输入。
+ * 构造 report.research 单标的 CreateRun 命令：只提交量化四阶段参数。
+ * News Feed 查询和主动 Search 由 Server 在 CreateRun 前准备并冻结，浏览器不构造 News Stage 输入。
  * @param {object} input 与 buildQuantResearchCommand 相同
  * @returns {object} CreateRun 命令对象
  */
 export function buildReportResearchCommand(input = {}) {
-  return buildResearchCommand(REPORT_RESEARCH_TEMPLATE, input, { "news.collect_feeds": {} });
+  return buildResearchCommand(REPORT_RESEARCH_TEMPLATE, input);
 }
 
 /**
