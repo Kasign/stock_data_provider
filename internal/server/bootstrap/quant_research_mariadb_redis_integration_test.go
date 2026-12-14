@@ -808,24 +808,10 @@ func runReportResearchMariaDBRedisL3(
 	// 确保报告 Run 创建前已有可供 PIT 读取的 News Observation。
 	preflightNewsIDs, preflightNewsObservedAt := precollectReportResearchNewsEvidence(t, ctx, owner, capacity, principalCtx, db)
 
-	// 不替换模块 Executor：本 Run 直接执行 News Bootstrap 注册的生产 Feed Stage。
+	// Feed 已在独立的预刷新 Run 中完成；报告 Run 只消费创建前准备并冻结的 NewsID。
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatalf("read report L3 Quant parameters: %v", err)
-	}
-	var parameterDocument struct {
-		Stages map[string]json.RawMessage `json:"stages"`
-	}
-	if err := json.Unmarshal(parameters, &parameterDocument); err != nil {
-		t.Fatalf("decode report L3 Quant parameters: %v", err)
-	}
-	if parameterDocument.Stages == nil {
-		t.Fatal("report L3 Quant parameter golden has no stages object")
-	}
-	parameterDocument.Stages[newsstage.CollectFeedsStageCode] = json.RawMessage(`{}`)
-	parameters, err = json.Marshal(parameterDocument)
-	if err != nil {
-		t.Fatalf("encode report L3 parameters: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
@@ -897,37 +883,37 @@ func runReportResearchMariaDBRedisL3(
 	}
 
 	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
-	var feedStage *researchflowapplication.StageSnapshot
+	var prepareEvidenceStage *researchflowapplication.StageSnapshot
 	for index := range loaded.Stages {
-		if loaded.Stages[index].StageCode == newsstage.CollectFeedsStageCode {
-			feedStage = &loaded.Stages[index]
-			break
+		switch loaded.Stages[index].StageCode {
+		case newsstage.PrepareEvidenceStageCode:
+			prepareEvidenceStage = &loaded.Stages[index]
+		case newsstage.CollectFeedsStageCode:
+			t.Fatal("report.research must not execute the Feed collection Stage")
 		}
 	}
-	if feedStage == nil || feedStage.OutputRef == nil {
-		t.Fatal("report L3 Run has no persisted News Feed Stage output")
+	if prepareEvidenceStage == nil || prepareEvidenceStage.OutputRef == nil {
+		t.Fatal("report L3 Run has no persisted News Prepare Evidence Stage output")
 	}
-	feedResource, err := stageOutputResources.GetStageOutputResource(ctx, *feedStage.OutputRef)
+	preparedResource, err := stageOutputResources.GetStageOutputResource(ctx, *prepareEvidenceStage.OutputRef)
 	if err != nil {
-		t.Fatalf("read report L3 News Feed Stage output: %v", err)
+		t.Fatalf("read report L3 prepared News Evidence output: %v", err)
 	}
-	var feedPayload newsstage.FeedCollectionOutput
-	if err := json.Unmarshal(feedResource.Content, &feedPayload); err != nil {
-		t.Fatalf("decode report L3 News Feed Stage output: %v", err)
+	var preparedEvidence newsstage.PreparedEvidenceOutput
+	if err := json.Unmarshal(preparedResource.Content, &preparedEvidence); err != nil {
+		t.Fatalf("decode report L3 prepared News Evidence output: %v", err)
+	}
+	if preparedEvidence.FeedNewsCount != len(preparedEvidence.NewsIDs) {
+		t.Fatalf("prepared Feed News count=%d, NewsID count=%d", preparedEvidence.FeedNewsCount, len(preparedEvidence.NewsIDs))
+	}
+	for _, newsID := range preparedEvidence.NewsIDs {
+		if _, exists := preflightNewsIDs[newsID]; !exists {
+			t.Fatalf("report L3 prepared NewsID %s was not present in pre-Run Feed observations", newsID)
+		}
 	}
 	if loaded.Run.Status != string(researchflowdomain.RunPartial) {
-		t.Fatalf("report L3 Run status=%s, want partial because SMA20 is degraded under the current independent-stage policy; News Feed output=%+v; stages=%+v",
-			loaded.Run.Status, feedPayload, loaded.Stages)
-	}
-	if feedPayload.SuccessSourceCount == 0 || feedPayload.CollectedEntryCount == 0 || feedPayload.IngestedCount == 0 {
-		t.Fatalf("real News Feed Stage did not collect and ingest entries: %+v", feedPayload)
-	}
-	for _, source := range feedPayload.Sources {
-		for _, newsID := range source.NewsIDs {
-			if _, exists := preflightNewsIDs[newsID]; !exists {
-				t.Fatalf("report L3 Feed produced NewsID %s without a pre-Run PIT observation", newsID)
-			}
-		}
+		t.Fatalf("report L3 Run status=%s, want partial because SMA20 is degraded under the current independent-stage policy; prepared News Evidence=%+v; stages=%+v",
+			loaded.Run.Status, preparedEvidence, loaded.Stages)
 	}
 
 	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
