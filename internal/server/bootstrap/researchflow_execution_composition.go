@@ -103,7 +103,10 @@ func newResearchflowCompositionWithSearchProviderSet(
 	if dataModule != nil {
 		securityNameResolver = dataModule
 	}
-	var newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+	var (
+		err             error
+		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+	)
 	if searchProviders == nil {
 		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilities(
 			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
