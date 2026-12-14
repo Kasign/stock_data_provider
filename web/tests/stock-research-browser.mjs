@@ -413,6 +413,8 @@ try {
   assert.equal(await page.locator("#load-stock-research").isEnabled(), true);
 
   // 从研究页创建 Researchflow Run，轮询聚合状态并读取授权领域结果（非完整报告）。
+  await page.locator('.nav-link[data-view="research"]').click();
+  await page.locator("#research-view").waitFor({ state: "visible" });
   await page.locator("#research-start-analysis").click();
   await page.locator("#task-detail").waitFor({ state: "visible" });
   await page.waitForFunction(() => !document.querySelector("#task-result-section")?.hidden, null, { timeout: 15000 });
