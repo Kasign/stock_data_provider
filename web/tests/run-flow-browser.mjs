@@ -149,8 +149,8 @@ try {
     assert.equal(await inspector.evaluate(n => n.open), false, "inspector can be collapsed manually");
     await page.locator('[data-task-event-filter="all"]').click();
     assert.equal(await inspector.evaluate(n => n.open), false, "poll/list rerender preserves manual collapse for the same stage");
-    // Stage 投影不伪造事件详情：标题只有阶段占位文案与序号，JSON 中保留真实 stage_code/status。
-    assert.match(await page.locator("#task-event-detail-title").textContent(), /阶段事件 · #2/, "selected stage title uses projected stage sequence");
+    // Stage 投影不伪造事件时间或描述；标题使用 stage_code 的已知展示名，JSON 保留真实 stage_code/status。
+    assert.equal(await page.locator("#task-event-detail-title").textContent(), "因子计算 · #2", "selected stage title uses the stage display name and projected sequence");
     assert.match(await page.locator("#task-event-json").textContent(), /"stage_code": "quant.factor"/, "inspector exposes the selected stage_code");
     assert.match(await page.locator("#task-event-json").textContent(), /"status": "succeeded"/, "inspector exposes the projected stage status");
     await page.locator("#close-run-flow-dialog").click();
