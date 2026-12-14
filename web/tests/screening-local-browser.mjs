@@ -107,7 +107,8 @@ try {
   assert.match(await summary.textContent(), /无法判断 1 条/);
   assert.match(await summary.textContent(), /第 1 页 \/ 每页 50 条/);
   assert.equal(await page.locator("#screening-local-results-body tr").count(), 1);
-  assert.match(await page.locator("#screening-local-results-body").textContent(), /测试命中/);
+  const resultBodyText = await page.locator("#screening-local-results-body").textContent();
+  assert.match(resultBodyText, /测试命中/, "当前页筛选结果未渲染；summary=" + await summary.textContent() + "；pageErrors=" + pageErrors.join("\n"));
 
   await page.locator("#screening-local-result-filter").selectOption("unknown");
   assert.match(await page.locator("#screening-local-results-body").textContent(), /测试待判断/);
