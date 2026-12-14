@@ -22,7 +22,9 @@ import (
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
@@ -516,6 +518,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
 			precollectedOrderBookRef, precollectedOrderBookAsOf,
 			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
+			newsconfig.Config{}, nil, false,
 		)
 	})
 
@@ -607,15 +610,22 @@ func runReportResearchMariaDBRedisL3(
 	precollectedOrderBookAsOf time.Time,
 	precollectedLimitPoolRef string,
 	precollectedLimitPoolAsOf time.Time,
+	newsConfig newsconfig.Config,
+	searchProviders newsapp.ProviderSet,
+	expectNewsEvidence bool,
 ) {
 	t.Helper()
 	newsRepository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
 		t.Fatalf("create report L3 News Repository: %v", err)
 	}
-	owner, err := newResearchflowOwnerComposition(
-		ctx, shared, newsRepository, newsconfig.Config{}, capacity, 90*time.Second, dataModule,
+	execution, err := newResearchflowCompositionWithSearchProviderSet(
+		ctx, shared, newsRepository, newsConfig, capacity, dataModule, searchProviders,
 	)
+	if err != nil {
+		t.Fatalf("create report L3 Researchflow execution composition: %v", err)
+	}
+	owner, err := newResearchflowOwnerCompositionFromExecution(execution, 90*time.Second)
 	if err != nil {
 		t.Fatalf("create report L3 Owner composition: %v", err)
 	}
