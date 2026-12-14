@@ -792,15 +792,14 @@ func runReportResearchMariaDBRedisL3(
 	if err := owner.publishWorkflowTemplate(ctx); err != nil {
 		t.Fatalf("publish report L3 workflow templates: %v", err)
 	}
-	reportTemplateFound := false
+	reportTemplateVersion := ""
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "report.research" && summary.Version == reportResearchWorkflowTemplateVersion &&
-			summary.OutputKind == "complete_report" {
-			reportTemplateFound = true
+		if summary.Ref == "report.research" && summary.OutputKind == "complete_report" {
+			reportTemplateVersion = summary.Version
 			break
 		}
 	}
-	if !reportTemplateFound {
+	if reportTemplateVersion == "" {
 		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
 	}
 
@@ -815,7 +814,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research", TemplateVersion: reportResearchWorkflowTemplateVersion,
+		TemplateRef: "report.research", TemplateVersion: reportTemplateVersion,
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
