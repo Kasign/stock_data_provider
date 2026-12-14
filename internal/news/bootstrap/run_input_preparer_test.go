@@ -112,3 +112,22 @@ func TestContainsSearchSecurityReferenceRequiresExplicitTickerMention(t *testing
 		}
 	}
 }
+
+func TestPrepareCreateRunParametersSkipsSearchWhenQuantSymbolsDisagree(t *testing.T) {
+	capabilities := &ResearchflowCapabilities{}
+	input := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"000001.SZ"},
+		"quant.factor":{"symbol":"600000.SH"},
+		"quant.trend":{"symbol":"000001.SZ"},
+		"quant.risk":{"symbol":"000001.SZ","trade_date":"2026-12-14"}
+	}}`)
+	prepared, err := capabilities.PrepareCreateRunParameters(context.Background(), reportResearchTemplateRef, "1.1.0", input)
+	if err != nil { t.Fatal(err) }
+	var envelope reportResearchInputEnvelope
+	if err := json.Unmarshal(prepared, &envelope); err != nil { t.Fatal(err) }
+	value, err := newsstage.DecodePreparedEvidenceParameters(envelope.Stages[newsstage.PrepareEvidenceStageCode])
+	if err != nil { t.Fatal(err) }
+	if value.Status != "skipped" || !containsDiagnostic(value.Diagnostics, "news_quant_target_symbol_mismatch") {
+		t.Fatalf("mismatched quant target should skip active News search: %+v", value)
+	}
+}

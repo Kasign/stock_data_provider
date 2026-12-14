@@ -155,6 +155,15 @@ func validatePreparedEvidence(value PreparedEvidenceParameters) error {
 			outcome.DurationNS < 0 || outcome.ObservedAt.IsZero() || outcome.IngestedCount < 0 || outcome.IngestFailedCount < 0 {
 			return errors.New("news stage: prepared provider outcome is invalid")
 		}
+		switch outcome.IngestStatus {
+		case "not_run", "success", "partial", "failed":
+		default:
+			return errors.New("news stage: prepared provider ingest status is invalid")
+		}
+		if outcome.IngestFailureCode == "" && outcome.IngestStatus == "failed" {
+			return errors.New("news stage: failed provider ingest must include a failure code")
+		}
+		
 	}
 	for _, diagnostic := range value.Diagnostics {
 		if strings.TrimSpace(diagnostic) == "" { return errors.New("news stage: empty diagnostic is invalid") }

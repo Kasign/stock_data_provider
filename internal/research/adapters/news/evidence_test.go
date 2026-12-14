@@ -279,3 +279,27 @@ func TestAuthorizerReauthorizesDegradedEvidenceWithExplicitUnverifiedMarker(t *t
 		t.Fatalf("contradicting availability must be denied, got %v", err)
 	}
 }
+
+func TestImporterMapsNewsSubjectReferencesIntoResearchEvidence(t *testing.T) {
+	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
+	record := validNewsRecord(asOf)
+	record.RelationStatus = newscontract.EvidenceRelationProvided
+	record.RelationRefs = []string{"000001.SZ"}
+	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
+	importer, err := NewImporter(query, research)
+	if err != nil { t.Fatal(err) }
+	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
+		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
+		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
+		IdempotencyKey: "run-news-subject-ref",
+	})
+	if err != nil { t.Fatal(err) }
+	if len(research.command.Draft.SubjectRefs) != 1 || research.command.Draft.SubjectRefs[0] != "000001.SZ" {
+		t.Fatalf("News subject references were not preserved: %+v", research.command.Draft)
+	}
+	for _, limitation := range research.command.Draft.Limitations {
+		if limitation == "news_subject_refs_not_provided" {
+			t.Fatalf("provided subject relation was incorrectly marked missing: %v", research.command.Draft.Limitations)
+		}
+	}
+}
