@@ -582,10 +582,20 @@ func precollectReportResearchNewsEvidence(
 	db *sql.DB,
 ) (map[string]struct{}, time.Time) {
 	t.Helper()
+	feedTemplateVersion := ""
+	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
+		if summary.Ref == "news.feed_collection" {
+			feedTemplateVersion = summary.Version
+			break
+		}
+	}
+	if feedTemplateVersion == "" {
+		t.Fatal("production WorkflowSet has no News Feed collection template")
+	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("report-research-news-pit-preflight-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "news.feed_collection", TemplateVersion: "2.0.0",
+		TemplateRef:    "news.feed_collection", TemplateVersion: feedTemplateVersion,
 		InputSnapshotRefs: []string{}, Parameters: json.RawMessage(`{}`),
 	})
 	if err != nil {
