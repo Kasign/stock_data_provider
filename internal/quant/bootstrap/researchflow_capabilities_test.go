@@ -263,38 +263,37 @@ func TestPrepareRunInputsPreparesAllRiskFactsBeforeCreateRun(t *testing.T) {
 	}
 }
 
-func TestPrepareRunInputsMergesDailyBarsWindowsBySymbol(t *testing.T) {
+func TestPrepareRunInputsMergesDailyBarsWindowsForOneRunTarget(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{}
 	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
-	parameters := json.RawMessage(`{"stages":{
-		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20},
-		"quant.factor":{"factor_code":"momentum_5d","symbol":"600519.SH","start_date":"2026-10-15","end_date":"2026-12-08","limit":40},
-		"quant.trend":{"symbol":"000158.SZ","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}
-	}}`)
+	parameters := json.RawMessage("{\"stages\":{\"quant.sma20\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-10\",\"end_date\":\"2026-12-08\",\"limit\":20},\"quant.factor\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-15\",\"end_date\":\"2026-12-08\",\"limit\":40},\"quant.trend\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-08-11\",\"end_date\":\"2026-12-08\",\"limit\":61},\"quant.risk\":{\"symbol\":\"600519.SH\",\"trade_date\":\"2026-12-08\"}}}")
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
 		t.Fatalf("PrepareRunInputs() error = %v", err)
 	}
-	if len(preparer.queries) != 2 {
-		t.Fatalf("daily-bars preparation calls = %d, want 2 (one per symbol)", len(preparer.queries))
+	if len(preparer.queries) != 1 {
+		t.Fatalf("daily-bars preparation calls = %d, want one query for the Run target", len(preparer.queries))
 	}
-	got := map[string]marketdataapp.DailyBarsQuery{}
-	for _, query := range preparer.queries {
-		got[query.Symbol] = query
+	query := preparer.queries[0]
+	if query.Symbol != "600519.SH" || query.StartDate != "2026-08-11" || query.EndDate != "2026-12-08" || query.Limit != 121 {
+		t.Fatalf("merged Run target query = %+v", query)
 	}
-	first, ok := got["600519.SH"]
-	if !ok || first.StartDate != "2026-10-10" || first.EndDate != "2026-12-08" || first.Limit != 60 {
-		t.Fatalf("merged 600519.SH query = %+v", first)
-	}
-	second, ok := got["000158.SZ"]
-	if !ok || second.StartDate != "2026-08-11" || second.EndDate != "2026-12-08" || second.Limit != 61 {
-		t.Fatalf("000158.SZ query = %+v", second)
-	}
-	for _, query := range preparer.queries {
-		if query.AdjustmentBasis != marketdataapp.AdjustmentNone || query.SystemObservedAtCutoff != nil {
-			t.Fatalf("preparation must use unadjusted current view, got %+v", query)
-		}
+	if query.AdjustmentBasis != marketdataapp.AdjustmentNone || query.SystemObservedAtCutoff != nil {
+		t.Fatalf("preparation must use unadjusted current view, got %+v", query)
 	}
 }
+
+func TestPrepareRunInputsRejectsMixedRunTargetSecurities(t *testing.T) {
+	preparer := &quantCapabilityDailyBarsPreparer{}
+	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
+	parameters := json.RawMessage("{\"stages\":{\"quant.sma20\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-10\",\"end_date\":\"2026-12-08\",\"limit\":20},\"quant.factor\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-15\",\"end_date\":\"2026-12-08\",\"limit\":40},\"quant.trend\":{\"symbol\":\"000158.SZ\",\"start_date\":\"2026-08-11\",\"end_date\":\"2026-12-08\",\"limit\":61},\"quant.risk\":{\"symbol\":\"600519.SH\",\"trade_date\":\"2026-12-08\"}}}")
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); !errors.Is(err, ErrMixedRunTargetSecurity) {
+		t.Fatalf("mixed Run securities must be rejected, got %v", err)
+	}
+	if len(preparer.queries) != 0 {
+		t.Fatalf("mixed-security Run must not prepare ambiguous market data: %+v", preparer.queries)
+	}
+}
+
 
 func TestPrepareRunInputsDailyBarsFailureDoesNotBlockRun(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{err: errors.New("provider unavailable")}
