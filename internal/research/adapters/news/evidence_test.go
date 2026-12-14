@@ -153,7 +153,8 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 	newsID := "news_001"
 	value := researchevidence.Evidence{
 		EvidenceID: "ev_001", SourceOwner: researchevidence.SourceNews, SourceRef: "source_001",
-		SourceVersion: &version, SourceLocator: &newsID, AvailableAt: &available,
+		DiscoveryProvider: stringPointer("brave"), PublisherName: stringPointer("贵州茅台"),
+		PublisherDomain: stringPointer("www.sse.com.cn"), SourceVersion: &version, SourceLocator: &newsID, AvailableAt: &available,
 		SystemObservedAt: asOf.Add(-30 * time.Minute), SystemAsOf: asOf,
 		ContentLevel: researchevidence.ContentSummary,
 	}
@@ -261,6 +262,8 @@ func TestAuthorizerReauthorizesDegradedEvidenceWithExplicitUnverifiedMarker(t *t
 	stored := researchevidence.Evidence{
 		EvidenceType: researchevidence.TypeReportedFact,
 		SourceOwner:  researchevidence.SourceNews, SourceRef: record.SourceRef,
+		DiscoveryProvider: stringPointer("brave"), PublisherName: stringPointer("贵州茅台"),
+		PublisherDomain: stringPointer("www.sse.com.cn"),
 		SourceVersion: &version, SourceLocator: &locator,
 		DerivedFromRefs: []string{}, SubjectRefs: []string{}, Limitations: []string{"news_available_at_unverified"},
 		AvailableAt:      nil,
