@@ -1,0 +1,262 @@
+package bootstrap
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+)
+
+const reportResearchTemplateRef = "report.research"
+
+type reportResearchInputEnvelope struct {
+	Stages map[string]json.RawMessage `json:"stages"`
+}
+
+type reportResearchQuantTarget struct {
+	Symbol string `json:"symbol"`
+	TradeDate string `json:"trade_date"`
+}
+
+func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
+	ctx context.Context,
+	templateRef string,
+	templateVersion string,
+	parameters json.RawMessage,
+) (json.RawMessage, error) {
+	if c == nil || ctx == nil || templateRef != reportResearchTemplateRef {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var envelope reportResearchInputEnvelope
+	if err := json.Unmarshal(parameters, &envelope); err != nil || envelope.Stages == nil {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	target, diagnostics := resolveReportResearchTarget(envelope.Stages)
+	prepared := newsstage.PreparedEvidenceParameters{
+		Status: "empty", NewsIDs: []string{}, SearchStatus: "skipped",
+		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{},
+		Diagnostics: append([]string{}, diagnostics...),
+	}
+	if target.Symbol == "" || target.TradeDate == "" {
+		prepared.Status = "skipped"
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_target_security_or_trade_date_unavailable")
+		return injectPreparedEvidence(envelope, prepared)
+	}
+	from, to, err := researchNewsWindow(target.TradeDate)
+	if err != nil {
+		prepared.Status = "skipped"
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_trade_date_invalid")
+		return injectPreparedEvidence(envelope, prepared)
+	}
+
+	now := time.Now().UTC()
+	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, from, to, now)
+	if feedErr != nil {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_lookup_failed")
+	}
+	prepared.FeedNewsCount = len(feedIDs)
+
+	searchResult := newsdomain.SearchResult{Status: newsdomain.SearchSkipped, FailureCode: "provider_set_not_configured"}
+	if c.searchCandidates != nil {
+		query := fmt.Sprintf("%s A股新闻 %s 至 %s", target.Symbol, from.In(shanghaiLocation()).Format("2006-01-02"), to.In(shanghaiLocation()).Format("2006-01-02"))
+		searchCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		searchResult = c.searchCandidates.Execute(searchCtx, newsdomain.SearchRequest{
+			Query: query, QueryDimension: "target_security", Limit: 30,
+		})
+		cancel()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	prepared.SearchStatus = string(searchResult.Status)
+	prepared.SearchFailureCode = searchResult.FailureCode
+	prepared.SearchCandidateCount = len(searchResult.Candidates)
+	for _, outcome := range searchResult.Outcomes {
+		prepared.SearchOutcomes = append(prepared.SearchOutcomes, newsstage.PreparedProviderOutcome{
+			ProviderCode: outcome.ProviderCode, Status: string(outcome.Status),
+			CandidateCount: outcome.CandidateCount, ErrorCode: outcome.ErrorCode,
+			Retryable: outcome.Retryable, DurationNS: outcome.Duration.Nanoseconds(),
+			ObservedAt: outcome.ObservedAt.UTC(),
+		})
+	}
+	if searchResult.Status == newsdomain.SearchFailed || searchResult.Status == newsdomain.SearchPartial {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_degraded")
+	} else if searchResult.Status == newsdomain.SearchSkipped {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_skipped")
+	}
+
+	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
+	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
+	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
+	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, candidates)
+	prepared.SearchIngestedCount = ingest.Ingested
+	prepared.SearchIngestFailedCount = ingest.Failed
+	if ingest.Failed > 0 {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_ingest_partial")
+	}
+
+	ids := make([]string, 0, len(feedIDs)+len(ingest.NewsIDs))
+	seen := make(map[string]struct{}, len(feedIDs)+len(ingest.NewsIDs))
+	for _, id := range append(feedIDs, ingest.NewsIDs...) {
+		if id == "" {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	prepared.NewsIDs = ids
+	switch {
+	case len(ids) == 0 && len(prepared.Diagnostics) > 0:
+		prepared.Status = "partial"
+	case len(ids) == 0:
+		prepared.Status = "empty"
+	case len(prepared.Diagnostics) > 0:
+		prepared.Status = "partial"
+	default:
+		prepared.Status = "success"
+	}
+	return injectPreparedEvidence(envelope, prepared)
+}
+
+func resolveReportResearchTarget(stages map[string]json.RawMessage) (reportResearchQuantTarget, []string) {
+	var target reportResearchQuantTarget
+	diagnostics := []string{}
+	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
+		raw := stages[code]
+		if len(raw) == 0 {
+			continue
+		}
+		var value reportResearchQuantTarget
+		if err := json.Unmarshal(raw, &value); err != nil {
+			diagnostics = append(diagnostics, "news_quant_target_parameters_invalid")
+			continue
+		}
+		if target.Symbol == "" {
+			target.Symbol = strings.TrimSpace(value.Symbol)
+		} else if value.Symbol != "" && target.Symbol != strings.TrimSpace(value.Symbol) {
+			diagnostics = append(diagnostics, "news_quant_target_symbol_mismatch")
+		}
+		if code == "quant.risk" {
+			target.TradeDate = strings.TrimSpace(value.TradeDate)
+		}
+	}
+	return target, diagnostics
+}
+
+func researchNewsWindow(tradeDate string) (time.Time, time.Time, error) {
+	location := shanghaiLocation()
+	day, err := time.ParseInLocation("2006-01-02", tradeDate, location)
+	if err != nil || day.Format("2006-01-02") != tradeDate {
+		return time.Time{}, time.Time{}, fmt.Errorf("invalid TradeDate %q", tradeDate)
+	}
+	from := day.AddDate(0, 0, -3)
+	to := day.AddDate(0, 0, 1).Add(24*time.Hour - time.Second)
+	return from.UTC(), to.UTC(), nil
+}
+
+func shanghaiLocation() *time.Location {
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	return location
+}
+
+func filterCandidatesToTradeDate(
+	candidates []newsdomain.Candidate,
+	from, to time.Time,
+	diagnostics *[]string,
+) []newsdomain.Candidate {
+	result := make([]newsdomain.Candidate, 0, len(candidates))
+	unknownPublishedAt := false
+	for _, candidate := range candidates {
+		if candidate.PublishedAt == nil {
+			unknownPublishedAt = true
+			result = append(result, candidate)
+			continue
+		}
+		publishedAt := candidate.PublishedAt.UTC()
+		if publishedAt.Before(from) || publishedAt.After(to) {
+			continue
+		}
+		result = append(result, candidate)
+	}
+	if unknownPublishedAt {
+		*diagnostics = append(*diagnostics, "news_search_publication_time_unknown")
+	}
+	return result
+}
+
+func (c *ResearchflowCapabilities) findPreparedFeedNews(
+	ctx context.Context,
+	targetSymbol string,
+	from, to, systemAsOf time.Time,
+) ([]string, error) {
+	if c == nil || c.repository == nil || c.repository.ports == nil || len(c.feedSources) == 0 {
+		return []string{}, nil
+	}
+	sourceRefs := make([]string, 0, len(c.feedSources))
+	seenSources := make(map[string]struct{}, len(c.feedSources))
+	for _, source := range c.feedSources {
+		if _, exists := seenSources[source.SourceID]; exists {
+			continue
+		}
+		seenSources[source.SourceID] = struct{}{}
+		sourceRefs = append(sourceRefs, source.SourceID)
+	}
+	if len(sourceRefs) > 50 {
+		sourceRefs = sourceRefs[:50]
+	}
+	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, newsapp.ListEvidenceRequest{
+		CallerRef: "service:researchflow",
+		PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: newsapp.EvidenceContentMetadata,
+		SystemAsOf: systemAsOf.UTC(),
+		Filters: &newsapp.EvidenceQueryFilters{
+			SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to,
+		},
+		PageSize: 100,
+	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		if record.Version.NewsID == "" {
+			continue
+		}
+		if containsSearchSecurityReference(targetSymbol, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) {
+			ids = append(ids, record.Version.NewsID)
+		}
+	}
+	return ids, nil
+}
+
+func injectPreparedEvidence(
+	envelope reportResearchInputEnvelope,
+	prepared newsstage.PreparedEvidenceParameters,
+) (json.RawMessage, error) {
+	raw, err := json.Marshal(prepared)
+	if err != nil {
+		return nil, err
+	}
+	envelope.Stages[newsstage.PrepareEvidenceStageCode] = raw
+	return json.Marshal(envelope)
+}
+
+var _ interface {
+	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
+} = (*ResearchflowCapabilities)(nil)
