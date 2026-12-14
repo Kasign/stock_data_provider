@@ -6,6 +6,18 @@
 - 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
 - 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
 
+
+## 2026-12-14 跨模块续修进展
+
+- **WebUI 分析入口**：股票详情页直接发起分析时，先等待研究页的默认交易日读取完成再提交；保留用户已选的历史分析日期，不把交易日写死。浏览器验收覆盖了股票详情研究入口。
+- **Run / Stage 展示**：Run 汇总不再根据多个 Stage reason code 拼接不存在的错误详情；失败原因仍由真实 Stage 及其 reason code 展示。失败 Run 的浏览器夹具同步为终态 Stage，避免 Run 已终态但 Stage 仍 pending 的矛盾数据。
+- **选股页**：修复本地筛选结果缺少格式化函数依赖的问题；批量加入自选所需的自选股渲染能力通过组合根注入，不再跨模块裸引用。快照失效和批量添加失败均提供具体原因。
+- **浏览器验收**：修复测试中的旧分区导航和股票资料入口路径。当前 Chromium smoke 已通过 Run Flow、股票研究、数据质量、选股交互、行情分页生命周期及跨标签页验收。
+- **自动化基线**：HEAD `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859` 的 WebUI checks、WebUI browser smoke、Integration CI、Required checks 均 completed/success；包含 gofmt、go vet、Go tests、News/Research/Researchflow 跨模块测试、Worker Bootstrap MariaDB/Redis 集成、Quant/Research L3 集成及 WebUI 构建。
+- **报告边界**：真实 MariaDB/Redis 的 `report.research` 无新闻降级报告已验证 Stage 输出、Report Projector、持久化和授权读回；它只证明无目标新闻时不伪造 Evidence 并明确降级。正向 News Evidence 被完整报告 Run 消费的真库闭环仍未验收。
+- **未完成验收**：尚未将当前 HEAD 部署到目标 NAS，尚未用真实 Provider 执行新的完整股票 Run，也未核对真实 LLM 生成的 Markdown 报告。自动化通过不等于部署和真实数据闭环。
+
+
 ## 2026-12-13 跨模块续修进展
 
 - **News**：CNINFO 公告 PDF 正文摘录链已接入，包含相对附件 URL 解析、精确静态域名白名单、受控流式下载、Poppler 提取、授权摘要入库和规范 URL 身份修复。原 API 只允许 HTTP/80 的配置也会为静态附件域名追加 HTTPS/443。真实 CNINFO 网络采集和新 Run 仍未验收。
@@ -118,5 +130,5 @@
 
 - 本次整体进度核对起点：`054d1e53ed388ea316591e5e6121552451fe1018`；随后修复 CI 暴露的 Server 旧测试字段、News 缺失表清单和两个测试断言。
 - 本轮 Research Evidence/LLM 输入修复提交：`346ce65c`、`e620a063`、`151dd9b7`、`73da0144`、`f038c36b`、`c4fda8a0`。修复内容仅在报告投影阶段临时传递已授权 News 摘录，不改变 Research Evidence 持久化模型。
-- 最新代码基线：以 `repair_all` 当前 HEAD 为准；本轮 Actions 已针对新 SHA 触发，结果尚待完成。
+- 最新代码基线：`repair_all` HEAD 为 `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859`；WebUI checks、WebUI browser smoke、Integration CI、Required checks 均通过。
 - 真实 Gateway、部署和真实 Run：尚未验收。
