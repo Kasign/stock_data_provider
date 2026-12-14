@@ -880,7 +880,8 @@ function syncChatStockContextFromMarket() {
 const screeningView = createScreeningView({
   state,
   openStock: (item, source) => selectStockFromMarket(item, source, "stocks"),
-  getMarketStocksSnapshot: () => marketStocks.getCurrentPageSnapshot()
+  getMarketStocksSnapshot: () => marketStocks.getCurrentPageSnapshot(),
+  renderWatchlist: (...args) => watchlistRender.renderWatchlist(...args)
 });
 
 function renderAlertCapability(snapshot) {
