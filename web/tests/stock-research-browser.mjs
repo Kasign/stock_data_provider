@@ -218,6 +218,9 @@ try {
       const json = (status, body) => route.fulfill({
         status, contentType: "application/json", body: JSON.stringify(body)
       });
+      if (url.pathname.includes("/api/v1/market/latest-trading-day")) {
+        return json(200, { trading_day: "2026-11-03" });
+      }
       // 创建走 Owner Session：幂等键在 body，CSRF 由内存 token 通过 header 发送。
       if (url.pathname === "/api/v1/researchflow/runs" && route.request().method() === "POST") {
         const payload = route.request().postDataJSON();
