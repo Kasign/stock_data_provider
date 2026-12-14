@@ -1,0 +1,114 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+)
+
+func TestResearchNewsWindowDerivesFromSelectedTradeDate(t *testing.T) {
+	from, to, err := researchNewsWindow("2026-12-14")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := from.Format(time.RFC3339), "2026-12-10T16:00:00Z"; got != want {
+		t.Fatalf("window start = %s, want %s", got, want)
+	}
+	if got, want := to.Format(time.RFC3339), "2026-12-15T15:59:59Z"; got != want {
+		t.Fatalf("window end = %s, want %s", got, want)
+	}
+	if _, _, err := researchNewsWindow("2026-02-30"); err == nil {
+		t.Fatal("invalid TradeDate was accepted")
+	}
+}
+
+func TestResolveReportResearchTargetChecksAllQuantSymbols(t *testing.T) {
+	stages := map[string]json.RawMessage{
+		"quant.sma20": json.RawMessage(`{"symbol":"000001.SZ"}`),
+		"quant.factor": json.RawMessage(`{"symbol":"000001.SZ"}`),
+		"quant.trend": json.RawMessage(`{"symbol":"000001.SZ"}`),
+		"quant.risk": json.RawMessage(`{"symbol":"000001.SZ","trade_date":"2026-12-14"}`),
+	}
+	target, diagnostics := resolveReportResearchTarget(stages)
+	if target.Symbol != "000001.SZ" || target.TradeDate != "2026-12-14" || len(diagnostics) != 0 {
+		t.Fatalf("target=%+v diagnostics=%v", target, diagnostics)
+	}
+	stages["quant.factor"] = json.RawMessage(`{"symbol":"600000.SH"}`)
+	_, diagnostics = resolveReportResearchTarget(stages)
+	if !containsDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
+		t.Fatalf("symbol mismatch was not diagnosed: %v", diagnostics)
+	}
+}
+
+func TestPrepareCreateRunParametersFreezesSearchDiagnosticsBeforeRun(t *testing.T) {
+	capabilities := &ResearchflowCapabilities{}
+	input := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"000001.SZ"},
+		"quant.factor":{"symbol":"000001.SZ"},
+		"quant.trend":{"symbol":"000001.SZ"},
+		"quant.risk":{"symbol":"000001.SZ","trade_date":"2026-12-14"}
+	}}`)
+	prepared, err := capabilities.PrepareCreateRunParameters(
+		context.Background(), reportResearchTemplateRef, "1.1.0", input,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope reportResearchInputEnvelope
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	raw := envelope.Stages[newsstage.PrepareEvidenceStageCode]
+	value, err := newsstage.DecodePreparedEvidenceParameters(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Status != "partial" || value.SearchStatus != string(newsdomain.SearchSkipped) ||
+		len(value.NewsIDs) != 0 || !containsDiagnostic(value.Diagnostics, "news_online_search_skipped") {
+		t.Fatalf("prepared News inputs = %+v", value)
+	}
+	unchanged, err := capabilities.PrepareCreateRunParameters(context.Background(), "news.search_candidates", "2.1.0", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(unchanged) != string(input) {
+		t.Fatalf("non-report workflow parameters changed: %s", unchanged)
+	}
+}
+
+func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T) {
+	from, to, err := researchNewsWindow("2026-12-14")
+	if err != nil { t.Fatal(err) }
+	inside := from.Add(time.Hour)
+	outside := from.Add(-time.Hour)
+	candidates := []newsdomain.Candidate{
+		{Title:"inside", PublishedAt:&inside},
+		{Title:"outside", PublishedAt:&outside},
+		{Title:"unknown"},
+	}
+	diagnostics := []string{}
+	filtered := filterCandidatesToTradeDate(candidates, from, to, &diagnostics)
+	if len(filtered) != 2 || filtered[0].Title != "inside" || filtered[1].Title != "unknown" {
+		t.Fatalf("filtered candidates = %+v", filtered)
+	}
+	if !containsDiagnostic(diagnostics, "news_search_publication_time_unknown") {
+		t.Fatalf("unknown publication time was not diagnosed: %v", diagnostics)
+	}
+}
+
+func TestContainsSearchSecurityReferenceRequiresExplicitTickerMention(t *testing.T) {
+	for _, value := range []struct{symbol, text string; want bool}{
+		{"000001.SZ", "平安银行（000001.SZ）发布公告", true},
+		{"000001.SZ", "代码000001出现", true},
+		{"000001.SZ", "1000001不是目标代码", false},
+		{"600000.SH", "浦发银行经营情况", false},
+	} {
+		if got := containsSearchSecurityReference(value.symbol, value.text); got != value.want {
+			t.Fatalf("containsSearchSecurityReference(%q, %q) = %t, want %t", value.symbol, value.text, got, value.want)
+		}
+	}
+}
