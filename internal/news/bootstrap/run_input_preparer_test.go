@@ -163,3 +163,24 @@ func TestContainsSearchCompanyNameReferenceRequiresFullCompanyName(t *testing.T)
 		t.Fatal("partial company-name mention was accepted")
 	}
 }
+
+
+func TestAssociateSearchCandidateUsesExplicitTickerOrFullCompanyName(t *testing.T) {
+	base := newsdomain.Candidate{Title: "贵州茅台发布年度报告", ProviderSummary: "公司公告"}
+	byName := associateSearchCandidate(base, "600519.SH", "贵州茅台")
+	if len(byName.SubjectRefs) != 1 || byName.SubjectRefs[0] != "600519.SH" {
+		t.Fatalf("full company-name match did not associate target: %+v", byName.SubjectRefs)
+	}
+	partialName := associateSearchCandidate(
+		newsdomain.Candidate{Title: "茅台行业市场变化"}, "600519.SH", "贵州茅台",
+	)
+	if len(partialName.SubjectRefs) != 0 {
+		t.Fatalf("partial company-name match was associated: %+v", partialName.SubjectRefs)
+	}
+	byTicker := associateSearchCandidate(
+		newsdomain.Candidate{Title: "证券代码 600519.SH"}, "600519.SH", "贵州茅台",
+	)
+	if len(byTicker.SubjectRefs) != 1 || byTicker.SubjectRefs[0] != "600519.SH" {
+		t.Fatalf("explicit ticker match did not associate target: %+v", byTicker.SubjectRefs)
+	}
+}

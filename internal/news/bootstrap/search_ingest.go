@@ -71,7 +71,7 @@ func newSearchCandidateIngestor(
 func (i *SearchCandidateIngestor) Ingest(
 	ctx context.Context,
 	runKey string,
-	targetSymbol string,
+	targetSymbol, targetName string,
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
@@ -87,12 +87,7 @@ func (i *SearchCandidateIngestor) Ingest(
 			result.Failed++
 			break
 		}
-		candidate := original
-		if symbol := strings.TrimSpace(targetSymbol); symbol != "" && containsSearchSecurityReference(
-			symbol, candidate.Title+" "+candidate.ProviderSummary,
-		) {
-			candidate.SubjectRefs = append(candidate.SubjectRefs, symbol)
-		}
+		candidate := associateSearchCandidate(original, targetSymbol, targetName)
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
 		if providerResult == nil {
@@ -165,6 +160,25 @@ func (i *SearchCandidateIngestor) Ingest(
 		result.Status = "empty"
 	}
 	return result
+}
+
+func associateSearchCandidate(candidate newsdomain.Candidate, targetSymbol, targetName string) newsdomain.Candidate {
+	text := candidate.Title + " " + candidate.ProviderSummary
+	symbol := strings.TrimSpace(targetSymbol)
+	matched := symbol != "" && containsSearchSecurityReference(symbol, text)
+	if !matched {
+		matched = containsSearchCompanyNameReference(targetName, text)
+	}
+	if !matched || symbol == "" {
+		return candidate
+	}
+	for _, ref := range candidate.SubjectRefs {
+		if ref == symbol {
+			return candidate
+		}
+	}
+	candidate.SubjectRefs = append(candidate.SubjectRefs, symbol)
+	return candidate
 }
 
 func containsSearchCompanyNameReference(companyName, text string) bool {
