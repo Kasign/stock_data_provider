@@ -2,7 +2,7 @@
 // 仅消费已加载的行情分页，不声称全市场扫描；跨页跳转与全局状态由主入口注入。
 
 import { $, setText } from "../../lib/dom.js";
-import { formatDateTime } from "../../format.js";
+import { finiteNumberOrNull, formatCompact, formatDateTime, formatPercent, formatPrice, qualityLabel } from "../../format.js";
 import { addScreeningResultsToWatchlist } from "../../watchlist-batch.js";
 import { buildScreeningCSV } from "../../screening-export.js";
 import {
