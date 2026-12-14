@@ -142,6 +142,9 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 		}
 	}
 	if record.NewsID != *value.SourceLocator || record.SourceRef != value.SourceRef || record.VersionID != *value.SourceVersion ||
+		!sameOptionalNewsString(record.ProviderRef, value.DiscoveryProvider) ||
+		!sameOptionalNewsString(record.PublisherName, value.PublisherName) ||
+		!sameOptionalNewsString(record.PublisherDomain, value.PublisherDomain) ||
 		record.SystemAsOf.IsZero() || !record.SystemAsOf.Equal(value.SystemAsOf) ||
 		record.SystemObservedAt.IsZero() || !record.SystemObservedAt.Equal(value.SystemObservedAt) ||
 		string(record.ContentLevel) != string(value.ContentLevel) {
@@ -217,6 +220,9 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		EvidenceType:     string(researchevidence.TypeReportedFact),
 		SourceOwner:      string(researchevidence.SourceNews),
 		SourceRef:        record.SourceRef,
+		DiscoveryProvider: cloneOptionalNewsString(record.ProviderRef),
+		PublisherName: cloneOptionalNewsString(record.PublisherName),
+		PublisherDomain: cloneOptionalNewsString(record.PublisherDomain),
 		SourceVersion:    &version,
 		SourceLocator:    &locator,
 		DerivedFromRefs:  []string{},
@@ -297,3 +303,19 @@ func cloneTime(value *time.Time) *time.Time {
 }
 
 var _ researchapp.EvidenceAuthorizer = (*Authorizer)(nil)
+
+
+func cloneOptionalNewsString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	return &cloned
+}
+
+func sameOptionalNewsString(left, right *string) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
+}

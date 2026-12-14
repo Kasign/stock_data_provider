@@ -55,7 +55,9 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 	return newscontract.ResearchEvidenceRecord{
 		NewsID: "news_001", ObservationID: "obs_001", VersionID: "version_001", VersionNo: 1,
 		ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		SourceRef:          "source_001", QualityStatus: newscontract.EvidenceQualityValid,
+		SourceRef:          "source_001", ProviderRef: stringPointer("brave"),
+		PublisherName: stringPointer("贵州茅台"), PublisherDomain: stringPointer("www.sse.com.cn"),
+		QualityStatus: newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		AvailableAt:           &available, SystemObservedAt: observed,
 		ContentLevel:   newscontract.EvidenceContentSummary,
@@ -84,7 +86,9 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	}
 	got := research.command.Draft
 	if got.EvidenceType != "reported_fact" || got.SourceOwner != "news" ||
-		got.SourceRef != "source_001" || got.SourceLocator == nil || *got.SourceLocator != "news_001" ||
+		got.SourceRef != "source_001" || got.DiscoveryProvider == nil || *got.DiscoveryProvider != "brave" ||
+		got.PublisherName == nil || *got.PublisherName != "贵州茅台" ||
+		got.PublisherDomain == nil || *got.PublisherDomain != "www.sse.com.cn" || got.SourceLocator == nil || *got.SourceLocator != "news_001" ||
 		got.SourceVersion == nil || *got.SourceVersion != "version_001" ||
 		got.AvailableAt == nil || got.SystemAsOf != asOf ||
 		got.SubjectRefs == nil || len(got.SubjectRefs) != 0 || got.DerivedFromRefs == nil || len(got.DerivedFromRefs) != 0 {
@@ -307,3 +311,6 @@ func TestImporterMapsNewsSubjectReferencesIntoResearchEvidence(t *testing.T) {
 		}
 	}
 }
+
+
+func stringPointer(value string) *string { return &value }

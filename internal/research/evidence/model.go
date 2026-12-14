@@ -56,6 +56,9 @@ type Evidence struct {
 	EvidenceType            EvidenceType  `json:"evidence_type"`
 	SourceOwner             SourceOwner   `json:"source_owner"`
 	SourceRef               string        `json:"source_ref"`
+	DiscoveryProvider       *string       `json:"discovery_provider"`
+	PublisherName           *string       `json:"publisher_name"`
+	PublisherDomain         *string       `json:"publisher_domain"`
 	SourceVersion           *string       `json:"source_version"`
 	SourceLocator           *string       `json:"source_locator"`
 	DerivedFromRefs         []string      `json:"derived_from_refs"`

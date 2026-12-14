@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -28,6 +29,15 @@ func (e Evidence) Validate() error {
 	}
 	if e.SourceRef == "" || e.SourceRef != strings.TrimSpace(e.SourceRef) {
 		return fmt.Errorf("source_ref is required without surrounding whitespace")
+	}
+	for _, item := range []struct { name string; value *string }{
+		{name: "discovery_provider", value: e.DiscoveryProvider},
+		{name: "publisher_name", value: e.PublisherName},
+		{name: "publisher_domain", value: e.PublisherDomain},
+	} {
+		if item.value != nil && (*item.value == "" || *item.value != strings.TrimSpace(*item.value) || strings.IndexFunc(*item.value, unicode.IsControl) >= 0) {
+			return fmt.Errorf("%s cannot be empty, whitespace-padded or contain control characters when provided", item.name)
+		}
 	}
 	if e.SourceVersion != nil && (*e.SourceVersion == "" || *e.SourceVersion != strings.TrimSpace(*e.SourceVersion)) {
 		return fmt.Errorf("source_version cannot be empty or whitespace-padded when provided")
@@ -174,6 +184,9 @@ func (e Evidence) ComputeContentFingerprint() (string, error) {
 		"source_locator":            nullableString(e.SourceLocator),
 		"source_owner":              string(e.SourceOwner),
 		"source_ref":                e.SourceRef,
+		"discovery_provider":        nullableString(e.DiscoveryProvider),
+		"publisher_name":            nullableString(e.PublisherName),
+		"publisher_domain":          nullableString(e.PublisherDomain),
 		"source_version":            nullableString(e.SourceVersion),
 		"stance":                    string(e.Stance),
 		"subject_refs":              e.SubjectRefs,

@@ -84,6 +84,9 @@ type EvidenceDraft struct {
 	EvidenceType            string     `json:"evidence_type"`
 	SourceOwner             string     `json:"source_owner"`
 	SourceRef               string     `json:"source_ref"`
+	DiscoveryProvider       *string    `json:"discovery_provider"`
+	PublisherName           *string    `json:"publisher_name"`
+	PublisherDomain         *string    `json:"publisher_domain"`
 	SourceVersion           *string    `json:"source_version"`
 	SourceLocator           *string    `json:"source_locator"`
 	DerivedFromRefs         []string   `json:"derived_from_refs"`
@@ -579,7 +582,9 @@ func toDomainQuality(v ContextQualitySummary) researchcontext.QualitySummary {
 func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 	return researchevidence.Evidence{
 		EvidenceType: researchevidence.EvidenceType(v.EvidenceType), SourceOwner: researchevidence.SourceOwner(v.SourceOwner),
-		SourceRef: v.SourceRef, SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
+		SourceRef: v.SourceRef, DiscoveryProvider: cloneString(v.DiscoveryProvider),
+		PublisherName: cloneString(v.PublisherName), PublisherDomain: cloneString(v.PublisherDomain),
+		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef), SubjectRefs: cloneStrings(v.SubjectRefs),
 		PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
@@ -593,7 +598,8 @@ func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 	return EvidenceRecord{EvidenceDraft: EvidenceDraft{
 		EvidenceType: string(v.EvidenceType), SourceOwner: string(v.SourceOwner), SourceRef: v.SourceRef,
-		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
+		DiscoveryProvider: cloneString(v.DiscoveryProvider), PublisherName: cloneString(v.PublisherName),
+		PublisherDomain: cloneString(v.PublisherDomain), SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef),
 		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
