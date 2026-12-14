@@ -86,7 +86,7 @@ func newResearchflowComposition(
 	}
 
 	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
-		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID,
+		ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, dataModule,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)

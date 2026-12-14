@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"strings"
 
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -140,5 +141,25 @@ func TestPrepareCreateRunParametersSkipsSearchWhenQuantSymbolsDisagree(t *testin
 	}
 	if value.Status != "skipped" || !containsDiagnostic(value.Diagnostics, "news_quant_target_symbol_mismatch") {
 		t.Fatalf("mismatched quant target should skip active News search: %+v", value)
+	}
+}
+
+func TestBuildResearchNewsQueryIncludesSymbolCompanyNameAndTradeDateWindow(t *testing.T) {
+	from := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 12, 15, 15, 59, 59, 0, time.UTC)
+	query := buildResearchNewsQuery("600519.SH", "贵州茅台", from, to)
+	for _, expected := range []string{"600519.SH", "贵州茅台", "A股新闻", "2026-12-10", "2026-12-15"} {
+		if !strings.Contains(query, expected) {
+			t.Fatalf("news query %q does not include %q", query, expected)
+		}
+	}
+}
+
+func TestContainsSearchCompanyNameReferenceRequiresFullCompanyName(t *testing.T) {
+	if !containsSearchCompanyNameReference("贵州茅台", "贵州茅台发布年度报告") {
+		t.Fatal("exact company-name mention was not recognized")
+	}
+	if containsSearchCompanyNameReference("贵州茅台", "茅台行业市场变化") {
+		t.Fatal("partial company-name mention was accepted")
 	}
 }

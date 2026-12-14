@@ -18,6 +18,10 @@ import (
 
 // ResearchflowCapabilities is the complete News-owned Researchflow integration.
 // Concrete News adapters and provider/source configuration never escape this package.
+type SecurityNameResolver interface {
+	ResolveSecurityName(context.Context, string) (string, error)
+}
+
 type ResearchflowCapabilities struct {
 	declaration      stageport.ModuleCapabilities
 	feedSources      []newsconfig.FeedSource
@@ -25,8 +29,9 @@ type ResearchflowCapabilities struct {
 	feedAdapter      *newsstage.FeedCollectionAdapter
 	feedResourceRefs []string
 	searchIngestor   *SearchCandidateIngestor
-	searchCandidates *newsapp.SearchCandidates
-	repository       *Repository
+	searchCandidates     *newsapp.SearchCandidates
+	securityNameResolver SecurityNameResolver
+	repository           *Repository
 }
 
 // NewResearchflowCapabilities assembles News Search and optional Feed execution
@@ -37,8 +42,9 @@ func NewResearchflowCapabilities(
 	client *platformhttpclient.Client,
 	repository *Repository,
 	ingestID func() string,
+	securityNameResolvers ...SecurityNameResolver,
 ) (*ResearchflowCapabilities, error) {
-	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil {
+	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil || len(securityNameResolvers) > 1 {
 		return nil, errors.New("News Researchflow Bootstrap requires context, News Repository and ingest ID generator")
 	}
 	if err := ctx.Err(); err != nil {
@@ -113,11 +119,16 @@ func NewResearchflowCapabilities(
 		return nil, fmt.Errorf("validate News Researchflow capabilities: %w", err)
 	}
 
+	var securityNameResolver SecurityNameResolver
+	if len(securityNameResolvers) == 1 {
+		securityNameResolver = securityNameResolvers[0]
+	}
 	result := &ResearchflowCapabilities{
-		declaration:      declaration,
-		providerPolicies: cfg.ProviderOutputPolicies(),
-		searchCandidates: newsapp.NewSearchCandidates(providers),
-		repository:       repository,
+		declaration:          declaration,
+		providerPolicies:     cfg.ProviderOutputPolicies(),
+		searchCandidates:     newsapp.NewSearchCandidates(providers),
+		securityNameResolver: securityNameResolver,
+		repository:           repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {

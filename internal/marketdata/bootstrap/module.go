@@ -192,6 +192,22 @@ func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBa
 	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
 }
 
+// ResolveSecurityName 通过 Data 的 Quote Application Port 读取证券名称；失败时由调用方降级。
+func (m *Module) ResolveSecurityName(ctx context.Context, symbol string) (string, error) {
+	if m == nil || m.application == nil || ctx == nil || strings.TrimSpace(symbol) == "" {
+		return "", errors.New("Market Data security-name reader is unavailable")
+	}
+	quote, err := m.application.GetQuote(ctx, strings.TrimSpace(symbol))
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(quote.Name)
+	if name == "" {
+		return "", errors.New("Market Data Quote returned no security name")
+	}
+	return name, nil
+}
+
 // Diagnostics 返回模块就绪与 Provider 诊断能力。
 func (m *Module) Diagnostics() Diagnostics {
 	if m == nil {

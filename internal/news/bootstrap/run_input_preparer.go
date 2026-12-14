@@ -59,8 +59,25 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 		return injectPreparedEvidence(envelope, prepared)
 	}
 
+	targetName := ""
+	if c.securityNameResolver == nil {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_security_name_resolver_unavailable")
+	} else {
+		nameCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		name, nameErr := c.securityNameResolver.ResolveSecurityName(nameCtx, target.Symbol)
+		cancel()
+		if nameErr != nil {
+			prepared.Diagnostics = append(prepared.Diagnostics, "news_security_name_lookup_failed")
+		} else {
+			targetName = strings.TrimSpace(name)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+
 	now := time.Now().UTC()
-	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, from, to, now)
+	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, now)
 	if feedErr != nil {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_lookup_failed")
 	}
@@ -68,7 +85,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 
 	searchResult := newsdomain.SearchResult{Status: newsdomain.SearchSkipped, FailureCode: "provider_set_not_configured"}
 	if c.searchCandidates != nil {
-		query := fmt.Sprintf("%s A股新闻 %s 至 %s", target.Symbol, from.In(shanghaiLocation()).Format("2006-01-02"), to.In(shanghaiLocation()).Format("2006-01-02"))
+		query := buildResearchNewsQuery(target.Symbol, targetName, from, to)
 		searchCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		searchResult = c.searchCandidates.Execute(searchCtx, newsdomain.SearchRequest{
 			Query: query, QueryDimension: "target_security", Limit: 30,
@@ -98,7 +115,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	prepared.SearchCandidateCount = len(candidates)
 	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
 	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
-	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, candidates)
+	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
 	prepared.SearchIngestFailedCount = ingest.Failed
 	ingestByProvider := make(map[string]SearchProviderIngestResult, len(ingest.ProviderRuns))
@@ -144,6 +161,15 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 		prepared.Status = "success"
 	}
 	return injectPreparedEvidence(envelope, prepared)
+}
+
+func buildResearchNewsQuery(symbol, companyName string, from, to time.Time) string {
+	parts := []string{strings.TrimSpace(symbol)}
+	if companyName = strings.TrimSpace(companyName); companyName != "" && companyName != strings.TrimSpace(symbol) {
+		parts = append(parts, companyName)
+	}
+	parts = append(parts, "A股新闻", from.In(shanghaiLocation()).Format("2006-01-02"), "至", to.In(shanghaiLocation()).Format("2006-01-02"))
+	return strings.Join(parts, " ")
 }
 
 func resolveReportResearchTarget(stages map[string]json.RawMessage) (reportResearchQuantTarget, []string) {
@@ -229,7 +255,7 @@ func filterCandidatesToTradeDate(
 
 func (c *ResearchflowCapabilities) findPreparedFeedNews(
 	ctx context.Context,
-	targetSymbol string,
+	targetSymbol, targetName string,
 	from, to, systemAsOf time.Time,
 ) ([]string, error) {
 	if c == nil || c.repository == nil || c.repository.ports == nil || len(c.feedSources) == 0 {
@@ -265,7 +291,8 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		if record.Version.NewsID == "" {
 			continue
 		}
-		if containsSearchSecurityReference(targetSymbol, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) {
+		if containsSearchSecurityReference(targetSymbol, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) ||
+			containsSearchCompanyNameReference(targetName, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) {
 			ids = append(ids, record.Version.NewsID)
 		}
 	}

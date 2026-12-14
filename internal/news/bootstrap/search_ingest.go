@@ -136,7 +136,7 @@ func newSearchCandidateIngestor(
 func (i *SearchCandidateIngestor) Ingest(
 	ctx context.Context,
 	runKey string,
-	targetSymbol string,
+	targetSymbol, targetName string,
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
@@ -157,6 +157,10 @@ func (i *SearchCandidateIngestor) Ingest(
 			symbol, candidate.Title+" "+candidate.ProviderSummary,
 		) {
 			candidate.SubjectRefs = append(candidate.SubjectRefs, symbol)
+		} else if name := strings.TrimSpace(targetName); name != "" && containsSearchCompanyNameReference(
+			name, candidate.Title+" "+candidate.ProviderSummary,
+		) {
+			candidate.SubjectRefs = append(candidate.SubjectRefs, strings.TrimSpace(targetSymbol))
 		}
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
@@ -271,6 +275,15 @@ func publishSearchSourcePolicies(
 		}
 	}
 	return nil
+}
+
+func containsSearchCompanyNameReference(companyName, text string) bool {
+	companyName = strings.ToLower(strings.Join(strings.Fields(companyName), " "))
+	if len([]rune(companyName)) < 3 || companyName == "" {
+		return false
+	}
+	text = strings.ToLower(strings.Join(strings.Fields(text), " "))
+	return strings.Contains(text, companyName)
 }
 
 func containsSearchSecurityReference(symbol, text string) bool {
