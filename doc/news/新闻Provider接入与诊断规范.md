@@ -1,66 +1,79 @@
 # News Provider 接入与诊断规范
 
-更新时间：2026-11-25  
+更新时间：2026-12-14
 适用分支：`repair_all`
-
-本文是当前 Provider 接入规则。旧版 N1/N2/N3 评审、历史迁移方案和已废弃协议草案不再作为实施依据。
 
 ## 1. Provider 边界
 
-当前 Provider Adapter 集合：
+当前 Search Provider Adapter：
 
 - Bocha
 - Tavily
 - Brave
 - SearXNG（显式配置时启用）
 
-Provider 负责返回搜索候选，不负责创建新闻主体，也不负责 Feed 来源正文采集。
+Provider 负责按查询返回搜索候选、Provider 摘要和发现来源元数据。Provider 不是文章 Publisher，也不直接创建 News 主体。
 
-## 2. 调用链
+Feed Source（RSS/Atom、Licensed Feed、Official API）是另一类来源配置，由 Feed Worker 独立刷新。
 
-1. Research/Researchflow 调用 News Search Facade。
-2. Facade 按固定 Provider 顺序执行已配置 Adapter，汇总每个 Provider 的独立 Outcome。
-3. SearchCandidates 默认写入 Researchflow StageOutput，不自动写入正式 News。
-4. 研究流程明确选中/确认候选后，调用 `IngestProviderCandidate`。
-5. Provider 候选与 RSS/Atom 采集结果共用同一个正式入库事务。
-6. Provider Summary 保留为 Observation 候选来源信息，不冒充发布者 SourceSummary；正式新闻正文以可信 Source/Feed 内容层为准。
+## 2. 当前 Search 调用链
 
-## 3. Adapter 与 Platform 复用
+1. 用户创建 `report.research` Run。
+2. CreateRun 输入准备器从 Quant 参数读取唯一目标证券和用户选择的 `TradeDate`。
+3. Data Quote 提供证券名称；查询词包含证券代码、名称和动态日期窗口。
+4. 每个已配置 Search Provider 执行一次搜索，保留独立 Outcome。
+5. 本地按 `TradeDate` 窗口过滤候选；发布时间未知的候选保留并记录诊断。
+6. 允许持久化的候选进入 Search 专用入库适配器，使用现有 News 全局 URL 身份和来源原生身份。
+7. Feed 与 Search 结果合并为 NewsID 列表，冻结进 Run 参数。
+8. `news.prepare_evidence` 只输出准备结果；不在 Run 内重复调用 Search Provider。
 
-- Provider Adapter 只依赖注入的 HTTPDoer，不创建裸 HTTP Client、连接池或通用重试器。
-- 生产 HTTP 请求使用 Platform HTTP Client 适配器。
-- 每个 Provider Endpoint 独立绑定 DestinationPolicy，不跨 Endpoint 共享授权范围。
-- Provider 自身的 API Key、请求参数、响应解析、分页和业务错误映射由 Provider Adapter 负责。
-- TLS、DNS/IP 校验、拨号、总 Deadline、响应体大小和通用传输 Fault 由 Platform 提供。
-- 不新增 Provider 专属 Scheduler、Queue、Worker、Orchestrator 或跨请求缓存。
+## 3. 搜索 Provider 与文章 Publisher 必须区分
 
-## 4. 统一结果与错误语义
+- `ProviderCode`：Brave/Tavily/Bocha/SearXNG，表示谁发现候选。
+- `SourceID`：内部发现渠道身份，例如 `search-brave`，不代表文章发布者。
+- `PublisherName` / `PublisherDomain`：候选实际文章发布者；未知时保持空，不根据 Provider 名称伪造。
+- `ProviderSummary`：Provider 返回的搜索摘要，只保留在 Observation Candidate 元数据。
+- `SourceSummary` / 正文：只能来自可信 Publisher/Feed 内容，不得把 ProviderSummary 提升为发布者内容。
+
+Provider 候选命中已有 Feed News 时，必须保留原有发布者正文、摘要和元数据；搜索结果不能用空内容覆盖已有内容。
+
+## 4. 策略与 URL
+
+- Provider Output Policy 控制是否允许请求处理、允许用途、内容类型、持久化方式和最大保留期限。
+- 搜索发现渠道的内部 Source Policy 由 Provider Output Policy 派生；不要求每个 Publisher Host 单独登记 Source/Endpoint。
+- Feed Source 仍按 Feed 配置和对应授权策略执行。
+- Search 候选 URL 只允许 HTTP(S)，进行基础校验和规范化。
+- Search 入库不会主动请求候选 URL，也不会为了读取文章内容而访问任意发布者网站。
+- 搜索 URL 的宽 Host 接受仅用于保存用户可追溯的文章地址，不是任意外部请求许可。
+- 不允许把 Provider 的搜索摘要伪装成授权全文，也不扩大 Provider Policy 允许的内容范围。
+
+## 5. 统一结果与错误语义
 
 每个 Provider Outcome 至少区分：
 
 - `success`：成功返回候选。
 - `empty`：请求成功但没有候选。
-- `partial`：部分结果可用，存在可定位的部分失败。
+- `partial`：有可用候选，同时存在部分失败。
 - `skipped`：未配置、未启用或缺少凭证。
-- `failed`：真实请求或响应处理失败。
+- `failed`：请求或响应处理失败。
 
-稳定错误分类包括认证失败、限流、超时、上游不可用、响应结构无效和配置错误。错误不得包含 API Key、Authorization Header、Cookie、DSN、原始响应正文或带凭证 URL。
+入库 Outcome 另行记录 `not_run`、`success`、`partial`、`failed`，不能把搜索成功等同于入库成功。
 
-技术可重试性与业务是否应该重试分离；不得因 `retryable=true` 无限重试。
+稳定错误分类应能区分认证失败、限流、超时、上游不可用、响应结构无效、策略不允许持久化和候选身份冲突。错误不得包含 API Key、Authorization Header、Cookie、DSN、原始响应正文或带凭证 URL。
 
-## 5. 诊断要求
+## 6. 诊断要求
 
-- Provider 缺少凭证或未启用：`skipped`，不是失败。
-- 已配置 Provider 的 DNS/TLS/HTTP/超时/响应解析问题：`failed`，并保留稳定 reason_code。
-- 成功但无候选：`empty`，不是数据质量通过。
-- 没有真实样本或无法比较：`not_comparable`。
-- 诊断记录必须能定位 Provider、Endpoint、配置版本、请求阶段和稳定错误类别。
-- 不记录 Secret、完整请求头、原始响应正文或模型上下文。
+- 每个 Provider 保留 ProviderCode、搜索状态、候选数、耗时、观察时间和错误码。
+- 每个 Provider 保留入库状态、成功/失败数量和失败原因。
+- 未知发布时间、窗口外候选、无结果、策略不允许持久化和主体关联不足均需显式诊断。
+- 搜索失败不能导致 Feed 结果丢弃；没有新闻不能伪装成成功证据。
+- 诊断只记录定位所需信息，不记录 Secret、完整请求头、原始响应正文或模型上下文。
 
-## 6. 配置与测试
+## 7. Platform 复用与测试
 
-- 配置由 News Config 加载为不可变快照；加载配置不触发网络请求。
-- 未配置的 Provider 不阻断其他 Provider 启动。
-- 单元测试使用 Fake HTTPDoer，覆盖请求构造、响应解析、错误映射、分页和部分失败。
+- Provider Adapter 只依赖注入的 Platform HTTPDoer，不创建裸 HTTP Client、连接池或通用重试器。
+- TLS、DNS/IP 校验、拨号、总 Deadline、响应体大小和通用传输 Fault 由 Platform 提供。
+- Provider 自身的 API Key、请求参数、响应解析、分页和业务错误映射由 Provider Adapter 负责。
+- 单测使用 Fake HTTPDoer，覆盖请求构造、响应解析、错误映射、分页和部分失败。
 - 真实在线探测必须显式启用并使用真实凭证；默认 CI 不依赖外部 Provider 在线可用性。
-- Live Probe 结果与离线测试分开报告，不把 skipped 解释为通过。
+- Live Probe 与离线测试分开报告；skipped 不等于通过。
