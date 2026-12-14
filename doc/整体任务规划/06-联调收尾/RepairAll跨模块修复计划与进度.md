@@ -18,13 +18,14 @@
 - **未完成验收**：尚未将当前 HEAD 部署到目标 NAS，尚未用真实 Provider 执行新的完整股票 Run，也未核对真实 LLM 生成的 Markdown 报告。自动化通过不等于部署和真实数据闭环。
 
 
-## 2026-12-13 跨模块续修进展
+## 2026-12-14 跨模块续修进展
 
-- **News**：CNINFO 公告 PDF 正文摘录链已接入，包含相对附件 URL 解析、精确静态域名白名单、受控流式下载、Poppler 提取、授权摘要入库和规范 URL 身份修复。原 API 只允许 HTTP/80 的配置也会为静态附件域名追加 HTTPS/443。真实 CNINFO 网络采集和新 Run 仍未验收。
+- **当前代码基线**：分支 `repair_all`，HEAD `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859`。当前 SHA 的 WebUI checks、WebUI browser smoke、Integration CI、Required checks 均 completed/success。
+- **Researchflow / Report**：真实 MariaDB/Redis L3 集成已验证 `report.research` 无新闻场景：CreateRun 冻结空 News 输入；不伪造 Evidence/Claim；Run 明确降级；报告完成持久化并通过授权读回。该结果只证明“无新闻时正确降级”，不代表正向 News Evidence 已进入完整报告。
+- **Run 汇总与诊断**：Run 汇总不再合成 API 未提供的失败详情；各 Stage 的真实状态和 reason codes 保留。终态 Run 的浏览器测试夹具已修正为所有 Stage 都处于终态。
+- **WebUI 浏览器验收**：Run Flow 交互、失败/降级/恢复、Stock Research 交互和资料数据质量、Data Center Provider 探测、本地选股筛选/CSV/批量加入自选股、全市场分页生命周期均通过。验收期间修复了股票详情直接发起分析时的交易日异步竞态，以及选股模块缺失的格式化和自选股渲染依赖。
 - **LLM**：报告调用为非流式 `Generate`，Server 默认单次超时 60 分钟；Gateway 仓库部署配置为 3600 秒。未发现通用超时 Header 契约，不添加猜测 Header；失败日志已增加安全错误分类。真实 Gateway 请求和部署环境覆盖值仍待验证。
-- **自动化**：代码基线 `e5d94b0143cd88e6a244f34b5ca0870d5d509569` 的 Required checks、Go test suite、Integration CI 均 completed/success；News、Researchflow、Market Data PIT、Notification Lifecycle、Compose/Docker 等专项集成检查通过。
-- **WebUI 独立状态**：代码基线 `4299a5e97454cb80106a416beb41b5f2a648e01d` 的 WebUI checks 通过；Chromium CSSOM browser smoke 因 `selected-count` 与 `add-watchlist-button` 的宽度基线变化失败，未涉及本轮 News/LLM 代码，本轮未修改这两个控件。
-- **未完成验收**：尚未部署该代码基线、未执行新的真实 Researchflow Run、未核对新 Markdown 报告，也未读取实际运行容器中的 LLM 超时环境变量。自动化通过不等于真实数据闭环。
+- **未完成验收**：正向 News Evidence → Report 的 MariaDB/Redis L3 闭环、最新 Server 部署后的真实 Run、真实 Provider 数据、LLM Gateway 实际请求和 Markdown 报告价值仍未验收。自动化通过不等于真实部署可用。
 
 ## 一、项目整体结论
 
@@ -35,8 +36,8 @@
 当前三个最高优先级问题：
 
 1. **Run 完整闭环**：至少一个日线分析 Stage 独立成功，Run 正常终态，报告保存且 WebUI 可读。
-2. **Research / LLM 内容闭环**：已完成一轮代码修复：Run 关联的 News Evidence 会再次按精确 VersionID 做当前授权/PIT 读取，摘录只在内存中传入报告 Projector，不写入 Research 长期存储；模型输入现包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。Tokenizer/精确 Token 预算明确不做；LLM 调用恢复/响应复用暂缓，真实 Gateway 验收仍未完成。
-3. **当前代码收尾与真实验收**：News 授权快照退役的上下游清理及 CI 修复完成后，部署最新代码做真实 Run，而不是继续用旧 CI 或单测代替验收。
+2. **Research / LLM 内容闭环**：报告 Projector 已按 Run 关联的 News Evidence 做精确 VersionID、当前授权和 PIT 复核；摘录只在内存中传入，不写入 Research 长期存储。模型输入包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。无新闻报告 L3 已通过；正向 News Evidence 报告 L3 和真实 Gateway 验收仍未完成。Tokenizer/精确 Token 预算明确不做；LLM 调用恢复/响应复用暂缓。
+3. **正向证据与真实验收**：补齐正向 News Evidence 完整报告 L3，再部署最新代码执行真实 Run；不能把无新闻降级报告测试或 CI 通过当成正向证据闭环。
 
 ## 二、整体任务状态
 
@@ -45,14 +46,14 @@
 | 1. 个人使用规则与治理简化 | 主要完成 | `AGENTS.md` 已明确个人使用标准；避免企业级权限、审批、兼容和重复文档流程。 |
 | 2. 架构与模块职责收敛 | 部分完成 | 已完成多轮 Bootstrap、Port、Adapter、Stage 能力边界调整；仍有 Server 对模板/Stage 组合的部分认知及公开接口收窄工作。 |
 | 3. Data 行情数据链路 | 部分完成 | 本地/缓存复用、缺失日线准备、PIT 快照和 Provider 处理已有实现；真实数据缺口补齐、覆盖率和部署后读取仍需 Run 验证。 |
-| 4. News 采集与 Evidence | 代码已补，待真实 Run | CNINFO PDF 正文摘录、授权摘要入库和规范 URL 身份已接入；真实公告采集与 Evidence 读取待验证。 |
+| 4. News 采集与 Evidence | 部分完成 | CNINFO PDF 正文摘录、授权摘要入库和规范 URL 身份已接入；无新闻时的降级报告已通过 L3，正向 News Evidence 报告闭环待验证。 |
 | 5. Quant 指标与 Risk | 部分完成 | SMA20/Factor/Trend 的独立执行和日线快照复用已有代码及自动化覆盖；Risk 三类事实预准备已补，仍需真实 Run 验证结果和缺失原因。 |
 | 6. Research Evidence / Context | 代码已补齐，待验证 | 报告投影阶段按 Run 关联和精确版本再次读取 News 摘录，复核授权/PIT/来源/时间/指纹；内容只作为临时输入，不落 Research 存储。 |
-| 7. Researchflow Run / Stage / Worker | 部分完成 | Run 生命周期、独立 Stage、诊断和完整报告 Projector 已生产装配；仍需验证恢复/重试幂等、内容输入和真实 Worker 故障场景。 |
+| 7. Researchflow Run / Stage / Worker | 部分完成 | Run 生命周期、独立 Stage、诊断和完整报告 Projector 已生产装配；无新闻报告 L3 已通过，正向 News Evidence 报告、真实部署和故障恢复仍待验证。 |
 | 8. LLM 报告生成 | 超时链已核验，真实调用待验证 | 非流式 Generate 使用 60 分钟 Context Deadline；Gateway 仓库配置为 3600 秒；失败日志已补。真实 Gateway 和部署环境覆盖值仍待验证。 |
-| 9. 报告持久化与 WebUI 回读 | 部分完成 | DTO、投影和页面展示已有实现；必须通过真实 Run 验证报告落库、查询 API 和页面读取一致。 |
+| 9. 报告持久化与 WebUI 回读 | 部分完成 | 无新闻降级报告已通过 MariaDB/Redis 持久化和授权读回；正向新闻证据报告及部署后 WebUI 真实读取仍待验证。 |
 | 10. Notification | 非主链，部分完成 | Outbox Relay/接收能力已有；Fanout/Delivery Worker 与 RecipientDirectory 生产装配未闭环，不应阻断分析报告。 |
-| 11. 部署与整体验收 | 未完成 | 最新代码的 Test/Race/Vet/CI 需统一通过；MariaDB、Redis、真实 Provider、部署和 WebUI E2E 需分别验收。 |
+| 11. 部署与整体验收 | CI 已通过，部署未验收 | 当前 SHA 的 WebUI checks、browser smoke、Integration CI、Required checks 均通过；真实 Provider、生产部署、LLM Gateway 和真实 Run 仍需验收。 |
 
 ## 三、当前主链任务拆解
 
@@ -73,7 +74,7 @@
 - Evidence 读取在事务内锁定当前策略、核对 Observation 策略版本并复核用途/内容级别，再读取正文。
 - 移除授权快照 DAO、写入/读取入口、Research 授权引用字段及对应表；保留策略版本表和分页用 `news_evidence_snapshots`。
 
-**状态：主体代码已迁移，最新 CI 暴露的残留测试/Schema 检查正在修复；不能标记完成。**
+**状态：授权快照退役后的主体代码迁移已通过当前 CI；无新闻降级报告 L3 已通过。正向 News Evidence 报告 L3 仍未完成。**
 
 ### C. Research 与报告生成
 
@@ -83,7 +84,7 @@
 - LLM 只负责解释和文字综合，不得成为行情事实、指标计算、数据质量或 Risk 的权威来源。
 - 报告投影必须由生产 Runtime 装配；失败时保留可诊断状态，不能伪造完整报告。
 
-**状态：Run 终态 Projector 已装配；News 摘录临时传递、Quant Payload/Claim/规则结论进入模型输入的代码已提交，待自动化和真实运行验证。**
+**状态：Run 终态 Projector 已装配；无新闻报告已通过 MariaDB/Redis L3 持久化和授权读回。正向 News Evidence 报告内容链和真实部署仍待验证。**
 
 ### D. 报告与 WebUI
 
@@ -92,7 +93,7 @@
 - WebUI 显示真实 Run、Stage、诊断、Risk、报告正文和限制说明。
 - 验证刷新页面、重新查询后结果仍一致。
 
-**状态：有自动化和页面能力，真实部署 E2E 未完成。**
+**状态：浏览器 Smoke 已通过；无新闻报告 L3 的持久化/授权读回已通过。真实部署后的正向报告和 WebUI 回读仍未完成。**
 
 ## 四、架构与重复逻辑收敛
 
@@ -107,13 +108,13 @@
 
 ## 五、当前执行顺序
 
-1. 收尾 News 授权快照退役：清理剩余生产代码/测试/Schema/文档引用，确认当前 CI 全绿；不得恢复已退役快照机制。
+1. 补齐正向 News Evidence 完整报告 L3：使用确定性本地搜索 Provider fixture，验证新闻关联、Evidence/Claim/NewsConclusion 引用和报告持久化；保留当前无新闻降级 L3。
 2. 完成已同意的架构收敛剩余项：AUDIT-002 公开 API/alias 的实际消费者核验、Server 组合根对领域 Stage 细节的认知收敛、Notification Envelope 单一契约归属；只处理有源码证据的重复/越界项，不做全仓形式化扫描。
 3. 以 SMA20 为第一目标执行真实 Run，检查本地/缓存/缺失区间补齐、PIT、Stage 输出、诊断和独立失败隔离；随后复验 Factor/Trend。
 4. 验证 Risk 三类事实读取、MissingFacts 和 Decision；不得绕过 Risk 必要事实和风险门槛。
 5. **已提交代码，待验证**：报告投影阶段重新读取 Run 关联的 News 摘录，使用精确 VersionID 和当前授权/PIT，校验来源、指纹、内容级别、SystemAsOf、观察/发布时间和可用时间；摘录只在内存中传递，不写 Research 存储。
 6. **部分完成**：LLM 输入已改为结构化 JSON，包含 News 摘录及元数据、Quant 实际 Payload、Research Claim、确定性结论和 Run/PIT 身份；输入字节数限制为 8 MiB。Tokenizer/精确 Token 预算明确不做；Finalizer 重试时的 LLM 请求/响应复用暂缓。
-7. 真实 Gateway 验证后，完成报告持久化、Server 查询和 WebUI 回读；刷新/重查仍能读取同一 RunResult。
+7. 无新闻报告的持久化和授权读回已通过 L3；正向 News Evidence 报告 L3 通过后，再做真实 Gateway、Server 查询和部署后 WebUI 回读。
 8. 完成旧 Analysis 数据库对象清理、部署冒烟和浏览器无旧 API 请求验收。
 9. Notification Worker/RecipientDirectory 生产投递作为独立可选支线，不能阻断分析主链。
 
