@@ -47,7 +47,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{},
 		Diagnostics: append([]string{}, diagnostics...),
 	}
-	if target.Symbol == "" || target.TradeDate == "" || containsDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
+	if target.Symbol == "" || !validResearchSecuritySymbol(target.Symbol) || target.TradeDate == "" || containsDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
 		prepared.Status = "skipped"
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_target_security_or_trade_date_unavailable")
 		return injectPreparedEvidence(envelope, prepared)
@@ -157,6 +157,16 @@ func resolveReportResearchTarget(stages map[string]json.RawMessage) (reportResea
 		}
 	}
 	return target, diagnostics
+}
+
+func validResearchSecuritySymbol(value string) bool {
+	if len(value) != 9 || value[6] != '.' {
+		return false
+	}
+	for _, char := range value[:6] {
+		if char < '0' || char > '9' { return false }
+	}
+	return value[7:] == "SH" || value[7:] == "SZ" || value[7:] == "BJ"
 }
 
 func researchNewsWindow(tradeDate string) (time.Time, time.Time, error) {

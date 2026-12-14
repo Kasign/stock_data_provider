@@ -13,8 +13,8 @@ type SourceURLPolicy struct {
 	AllowedSchemes []string
 	AllowedHosts   []string
 	AllowedPorts   []uint16
-	// AllowAnyHost is only for storing externally discovered article links; it never authorizes fetching them.
-	AllowAnyHost bool
+	// AllowAnyHost is an internal-only mode for storing externally discovered article links; it never authorizes fetching them.
+	AllowAnyHost bool `json:"-"`
 }
 
 // SourceURLDecision 返回 URL 规范化结果和稳定的业务拒绝原因。
