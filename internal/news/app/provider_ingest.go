@@ -127,6 +127,7 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		ProviderOutputPolicyVersionID: strings.TrimSpace(providerBinding.PolicyVersion),
 		PolicyEvaluatedAt:             evaluatedAt,
 		Retention:                     request.Retention,
+		PreserveExistingContent:       true,
 	}
 	if registration.EndpointPolicy != nil {
 		trace.EndpointID = registration.EndpointID

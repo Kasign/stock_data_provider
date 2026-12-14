@@ -268,6 +268,55 @@ func TestIngestCandidateReusesGlobalURLAcrossSources(t *testing.T) {
 	}
 }
 
+func TestSearchProviderObservationPreservesExistingPublisherContent(t *testing.T) {
+	repository := &memoryIdentityRepository{}
+	usecase := newCandidateIngest(repository, func() string { return "feed-observation" })
+	publishedAt := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
+	_, _, err := usecase.executeCoreWithVersion(
+		context.Background(), "feed-source", "feed-item-key",
+		domain.Candidate{
+			SourceItemID: "feed-item", RawURL: "https://news.example/story",
+			Title: "publisher headline", PublisherName: "publisher", PublisherDomain: "news.example",
+			PublishedAt: &publishedAt,
+		},
+		domain.ContentLayers{
+			SourceSummary: "publisher summary",
+			Body: &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText,
+				Kind: domain.ContentFullText, Text: "publisher article body"},
+		}, identityURLPolicy(), identityTrace(), nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	searchTrace := ObservationPolicyTrace{
+		ProviderOutputPolicyRef: "brave-output", ProviderOutputPolicyVersionID: "policy-v1",
+		PolicyEvaluatedAt: publishedAt.Add(time.Hour), Retention: time.Hour,
+		PreserveExistingContent: true,
+	}
+	searchObservation, _, err := newCandidateIngest(repository, func() string { return "search-observation" }).executeCoreWithVersion(
+		context.Background(), "search-brave", "search-item-key",
+		domain.Candidate{
+			ProviderCode: "brave", SourceItemID: "search-item", RawURL: "https://news.example/story",
+			Title: "provider headline", ProviderSummary: "search provider excerpt",
+		}, domain.ContentLayers{},
+		domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowAnyHost: true}, searchTrace, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if searchObservation.NewsID == "" || searchObservation.IdentityStatus != domain.ObservationMatched ||
+		searchObservation.Candidate.ProviderSummary != "search provider excerpt" {
+		t.Fatalf("search observation did not reuse the publisher News identity: %+v", searchObservation)
+	}
+	if len(repository.versions) != 1 || repository.newsItems[0].Title != "publisher headline" ||
+		repository.newsItems[0].PublisherName != "publisher" ||
+		repository.newsItems[0].Content.SourceSummary != "publisher summary" ||
+		repository.newsItems[0].Content.Body == nil || repository.newsItems[0].Content.Body.Text != "publisher article body" {
+		t.Fatalf("search observation overwrote publisher content: items=%+v versions=%+v", repository.newsItems, repository.versions)
+	}
+}
+
 func TestIngestCandidateRejectsDifferentURLForExistingNativeID(t *testing.T) {
 	repository := &memoryIdentityRepository{}
 	usecase := newCandidateIngest(repository, func() string { return "first" })
