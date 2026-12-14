@@ -80,7 +80,7 @@ const newsPrepareEvidenceParameterSchemaDocument = `{
     "feed_news_count": {"type":"integer","minimum":0},
     "search_status": {"type":"string"},
     "search_failure_code": {"type":"string"},
-    "search_outcomes": {"type":"array","items":{"type":"object","properties":{"provider_code":{"type":"string","minLength":1},"status":{"type":"string","minLength":1},"candidate_count":{"type":"integer","minimum":0},"error_code":{"type":"string"},"retryable":{"type":"boolean"},"duration_ns":{"type":"integer","minimum":0},"observed_at":{"type":"string","format":"date-time"}},"required":["provider_code","status","candidate_count","error_code","retryable","duration_ns","observed_at"],"additionalProperties":false}},
+    "search_outcomes": {"type":"array","items":{"type":"object","properties":{"provider_code":{"type":"string","minLength":1},"status":{"type":"string","minLength":1},"candidate_count":{"type":"integer","minimum":0},"error_code":{"type":"string"},"retryable":{"type":"boolean"},"duration_ns":{"type":"integer","minimum":0},"observed_at":{"type":"string","format":"date-time"},"ingest_status":{"type":"string"},"ingested_count":{"type":"integer","minimum":0},"ingest_failed_count":{"type":"integer","minimum":0},"ingest_failure_code":{"type":"string"}},"required":["provider_code","status","candidate_count","error_code","retryable","duration_ns","observed_at","ingest_status","ingested_count","ingest_failed_count","ingest_failure_code"],"additionalProperties":false}},
     "search_candidate_count": {"type":"integer","minimum":0},
     "search_ingested_count": {"type":"integer","minimum":0},
     "search_ingest_failed_count": {"type":"integer","minimum":0},
