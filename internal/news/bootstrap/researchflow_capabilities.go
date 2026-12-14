@@ -97,10 +97,12 @@ func NewResearchflowCapabilities(
 		return nil, fmt.Errorf("validate News Researchflow capabilities: %w", err)
 	}
 
-	result := &ResearchflowCapabilities{declaration: declaration}
+	result := &ResearchflowCapabilities{
+		declaration:      declaration,
+		providerPolicies: cfg.ProviderOutputPolicies(),
+	}
 	if feed != nil {
 		result.feedSources = append([]newsconfig.FeedSource(nil), feed.SourcePolicies...)
-		result.providerPolicies = append([]newsconfig.ProviderOutputPolicyRegistration(nil), feed.ProviderPolicies...)
 		result.feedAdapter = feed.Adapter
 		result.feedResourceRefs = append([]string(nil), feed.ResourceRefs...)
 	}
@@ -133,8 +135,8 @@ func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
 	return declaration
 }
 
-// PublishPolicies persists the trusted Feed policy versions assembled by News.
-// Server invokes this only after the complete Researchflow composition passes preflight.
+// PublishPolicies persists trusted Provider output policies and Feed source policies.
+// Provider policies are independent of Feed configuration; Server invokes this only after preflight.
 func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, repository *Repository) error {
 	if c == nil {
 		return errors.New("News Researchflow capabilities are unavailable")

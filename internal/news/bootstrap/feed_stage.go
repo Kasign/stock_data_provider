@@ -53,9 +53,10 @@ func newFeedStage(
 	providerPolicies := cfg.ProviderOutputPolicies()
 	qualifications := cfg.AvailabilityQualifications()
 	if len(feedSources) == 0 {
-		if len(providerPolicies) > 0 || len(qualifications) > 0 {
-			return nil, errors.New("News G1 qualifications/provider policies require explicit trusted Feed source registrations")
+		if len(qualifications) > 0 {
+			return nil, errors.New("News availability qualifications require explicit trusted Feed source registrations")
 		}
+		// Provider 输出策略属于搜索 Provider 自身，不要求同时配置 Feed 来源。
 		return nil, nil
 	}
 	if ctx == nil || client == nil || repository == nil || repository.ports == nil || ingestID == nil {

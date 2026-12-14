@@ -45,3 +45,18 @@ func TestFeedPolicyPublicationsRejectConflictingVersionsForSamePolicy(t *testing
 		t.Fatal("conflicting source policy versions were accepted")
 	}
 }
+
+func TestProviderPoliciesCanBePublishedWithoutFeedSources(t *testing.T) {
+	provider := newsconfig.ProviderOutputPolicyRegistration{
+		ProviderCode: "brave", PolicyRef: "brave-output", PolicyVersion: "brave-output-v1",
+		Policy: newsdomain.ProviderOutputPolicy{},
+	}
+	publications, err := feedPolicyPublications(nil, []newsconfig.ProviderOutputPolicyRegistration{provider})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(publications) != 1 || publications[0].PolicyType != newsdomain.NewsPolicyTypeProviderOutput ||
+		publications[0].PolicyRef != provider.PolicyRef {
+		t.Fatalf("Provider policy publication without Feed sources = %+v", publications)
+	}
+}
