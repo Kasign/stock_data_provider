@@ -58,6 +58,13 @@ const openStockFinancialPanel = async (targetPage, symbol) => {
   await targetPage.locator('[data-subview-tabs="stock"] [data-subview="financial"]').click();
   await targetPage.locator("#stock-panel-financial").waitFor({ state: "visible" });
 };
+const openStockOverviewPanel = async (targetPage, symbol) => {
+  await openStocksView(targetPage);
+  await targetPage.locator("#symbol-input").fill(symbol);
+  await targetPage.evaluate(value => { window.location.hash = "#stock/" + value; }, symbol);
+  await targetPage.locator("#stock-view").waitFor({ state: "visible" });
+  await targetPage.locator("#stock-panel-overview").waitFor({ state: "visible" });
+};
 function waitWithTimeout(promise, timeoutMs, message) {
   let timer;
   return Promise.race([
@@ -412,9 +419,8 @@ try {
   assert.equal(await page.locator("#stock-profile-symbol").textContent(), "000001.SZ");
   assert.equal(await page.locator("#load-stock-research").isEnabled(), true);
 
-  // 从研究页创建 Researchflow Run，轮询聚合状态并读取授权领域结果（非完整报告）。
-  await page.locator('.nav-link[data-view="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  // 从股票详情的研究入口创建 Researchflow Run，轮询聚合状态并读取授权领域结果（非完整报告）。
+  await openStockOverviewPanel(page, "000001.SZ");
   await page.locator("#research-start-analysis").click();
   await page.locator("#task-detail").waitFor({ state: "visible" });
   await page.waitForFunction(() => !document.querySelector("#task-result-section")?.hidden, null, { timeout: 15000 });
