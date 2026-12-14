@@ -81,7 +81,12 @@ try {
         return json(200, makeRunAggregate({
           runRef,
           runStatus: "partial",
-          stageStatuses: { "quant.factor": "degraded" },
+          stageStatuses: {
+            "quant.sma20": "succeeded",
+            "quant.factor": "degraded",
+            "quant.trend": "succeeded",
+            "quant.risk": "succeeded"
+          },
           reasonCodes: { "quant.factor": ["factor_quality_degraded"] }
         }));
       }
@@ -89,7 +94,12 @@ try {
         return json(200, makeRunAggregate({
           runRef,
           runStatus: "failed",
-          stageStatuses: { "quant.sma20": "failed" },
+          stageStatuses: {
+            "quant.sma20": "failed",
+            "quant.factor": "succeeded",
+            "quant.trend": "succeeded",
+            "quant.risk": "succeeded"
+          },
           reasonCodes: { "quant.sma20": ["market_snapshot_failed"] }
         }));
       }
