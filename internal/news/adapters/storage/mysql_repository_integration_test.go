@@ -2355,7 +2355,6 @@ func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
 	}
 }
 
-
 func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
@@ -2398,14 +2397,14 @@ func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIn
 	}()
 	makeProviderPolicy := func() []byte {
 		payload, marshalErr := json.Marshal(domain.ProviderOutputPolicy{
-			Status: domain.AuthorizationApproved,
-			AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-			AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract},
-			AllowRequestProcessing: true,
-			AllowedStorageModes: []domain.StorageMode{domain.StoragePersistentExcerpt},
+			Status:                  domain.AuthorizationApproved,
+			AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds:     []domain.ContentKind{domain.ContentAbstract},
+			AllowRequestProcessing:  true,
+			AllowedStorageModes:     []domain.StorageMode{domain.StoragePersistentExcerpt},
 			MaxPersistenceRetention: time.Hour,
-			EffectiveAt: time.Now().UTC().Add(-time.Minute),
-			EvidenceRef: "integration-search-provider-output-evidence",
+			EffectiveAt:             time.Now().UTC().Add(-time.Minute),
+			EvidenceRef:             "integration-search-provider-output-evidence",
 		})
 		if marshalErr != nil {
 			t.Fatal(marshalErr)

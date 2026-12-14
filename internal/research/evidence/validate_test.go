@@ -202,7 +202,7 @@ func TestFingerprintExcludesIdentityButTracksSemantics(t *testing.T) {
 		t.Fatal("semantic changes must change content fingerprint")
 	}
 	for _, tc := range []struct {
-		name string
+		name   string
 		mutate func(*Evidence)
 	}{
 		{"discovery provider", func(e *Evidence) { value := "brave"; e.DiscoveryProvider = &value }},
