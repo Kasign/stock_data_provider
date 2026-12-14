@@ -12,12 +12,12 @@ import (
 )
 
 const (
-	newsAssociationTestRunRef                    = "run:researchflow:news-001"
-	newsAssociationTestNewsID                    = "news:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	newsAssociationUnrelatedNewsID               = "news:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	newsAssociationTestOutputRef                 = "stage_output:sha256:1111111111111111111111111111111111111111111111111111111111111111"
-	newsAssociationTestQualityRef                = "stage_output:sha256:2222222222222222222222222222222222222222222222222222222222222222"
-	newsAssociationTestPrepareEvidenceStageRef    = "stage:news.prepare_evidence"
+	newsAssociationTestRunRef                  = "run:researchflow:news-001"
+	newsAssociationTestNewsID                  = "news:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	newsAssociationUnrelatedNewsID             = "news:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	newsAssociationTestOutputRef               = "stage_output:sha256:1111111111111111111111111111111111111111111111111111111111111111"
+	newsAssociationTestQualityRef              = "stage_output:sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	newsAssociationTestPrepareEvidenceStageRef = "stage:news.prepare_evidence"
 )
 
 type newsAssociationRunReaderStub struct {

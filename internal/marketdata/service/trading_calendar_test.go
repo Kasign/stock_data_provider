@@ -383,8 +383,8 @@ func TestLatestTradingDayPrewarmsQuantResearchCalendarWindow(t *testing.T) {
 	}
 }
 
-func TestLatestTradingDayReturnsTodayWhenTodayIsTradingDay(t *testing.T) {
-	// 注入的"今天"是周五 2026-12-04 18:00 北京时间（已收盘），本身就是交易日。
+func TestLatestTradingDayUsesPreviousTradingDayWhenTodayIsTradingDay(t *testing.T) {
+	// 注入的"今天"是周五 2026-12-04 18:00 北京时间（已收盘）；日常分析仍默认使用上一个交易日。
 	clock := fixedClock{at: time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)}
 	p := &rangeTradingCalendarProvider{now: clock.at}
 	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
@@ -395,8 +395,8 @@ func TestLatestTradingDayReturnsTodayWhenTodayIsTradingDay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LatestTradingDay() error = %v", err)
 	}
-	if got != "2026-12-04" {
-		t.Fatalf("LatestTradingDay() = %q, want 2026-12-04 (today is a trading day)", got)
+	if got != "2026-12-03" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-03 (previous trading day)", got)
 	}
 }
 
