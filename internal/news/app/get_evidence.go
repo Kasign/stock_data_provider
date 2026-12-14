@@ -198,7 +198,14 @@ func researchEvidenceRecordFromPIT(
 	}
 	record.FetchedAt = cloneEvidenceTime(pit.Observation.Candidate.FetchedAt)
 	record.NormalizedAt = cloneEvidenceTime(pit.Observation.Candidate.NormalizedAt)
-	if excerpt := evidenceExcerpt(layers); excerpt != "" {
+	providerSummary := ""
+	if request.RequestedContentLevel != EvidenceContentMetadata {
+		providerSummary = strings.TrimSpace(pit.Observation.Candidate.ProviderSummary)
+		if providerSummary != "" && record.ContentLevel == EvidenceContentMetadata {
+			record.ContentLevel = EvidenceContentSummary
+		}
+	}
+	if excerpt := evidenceExcerpt(layers, providerSummary, pit.ProviderRef); excerpt != "" {
 		record.ContentExcerpt = &excerpt
 	}
 	// available_at requires independent, source-backed provenance; observed_at is
@@ -241,8 +248,15 @@ func actualEvidenceContentLevel(layers domain.ContentLayers) EvidenceContentLeve
 	return level
 }
 
-func evidenceExcerpt(layers domain.ContentLayers) string {
-	parts := make([]string, 0, 2)
+func evidenceExcerpt(layers domain.ContentLayers, providerSummary, providerRef string) string {
+	parts := make([]string, 0, 3)
+	if providerSummary = strings.TrimSpace(providerSummary); providerSummary != "" {
+		label := "搜索 Provider 摘要"
+		if providerRef = strings.TrimSpace(providerRef); providerRef != "" {
+			label += "（" + providerRef + "）"
+		}
+		parts = append(parts, label+"："+providerSummary)
+	}
 	if value := strings.TrimSpace(layers.SourceSummary); value != "" {
 		parts = append(parts, value)
 	}

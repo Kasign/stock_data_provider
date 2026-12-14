@@ -119,6 +119,36 @@ func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) 
 	}
 }
 
+func TestGetEvidenceExposesProviderSummaryWithExplicitOrigin(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	pit.ProviderRef = "brave"
+	pit.Observation.Candidate.ProviderSummary = "search provider excerpt"
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ContentExcerpt == nil ||
+		!strings.Contains(*result.ContentExcerpt, "搜索 Provider 摘要（brave）：search provider excerpt") ||
+		!strings.Contains(*result.ContentExcerpt, "source summary") {
+		t.Fatalf("Provider and publisher summaries were not distinguished: %+v", result)
+	}
+
+	request.RequestedContentLevel = EvidenceContentMetadata
+	metadata, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metadata.ContentExcerpt != nil {
+		t.Fatalf("metadata-only read exposed Provider summary: %+v", metadata)
+	}
+}
+
 func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
