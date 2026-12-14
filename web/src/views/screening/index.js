@@ -153,21 +153,28 @@ $("#screening-saved-plan-list").addEventListener("click", (event) => {
 });
 renderScreeningDraftConditions(); renderScreeningPlans();
 
-function isCurrentScreeningSnapshot(snapshot) {
+function screeningSnapshotMismatch(snapshot) {
   const current = getMarketStocksSnapshot();
-  return current.hasResult && snapshot.hasResult && !current.busy && !snapshot.busy &&
-    current.generation === snapshot.generation && current.page === snapshot.page &&
-    current.pageSize === snapshot.pageSize && current.adjustment === snapshot.adjustment &&
-    current.items.length === snapshot.items.length &&
-    current.items.every((item, index) => item === snapshot.items[index]);
+  if (!current.hasResult || !snapshot.hasResult) return "行情快照已失效：当前没有成功加载的分页数据。";
+  if (current.busy || snapshot.busy) return "行情快照已失效：分页行情正在刷新。";
+  if (current.generation !== snapshot.generation) return "行情快照已失效：行情请求已更新（generation 不一致）。";
+  if (current.page !== snapshot.page || current.pageSize !== snapshot.pageSize) return "行情快照已失效：当前页码或每页条数已变化。";
+  if (current.adjustment !== snapshot.adjustment) return "行情快照已失效：复权方式已变化。";
+  if (current.items.length !== snapshot.items.length) return "行情快照已失效：当前页数据条数已变化。";
+  if (!current.items.every((item, index) => item === snapshot.items[index])) return "行情快照已失效：当前页数据已被替换。";
+  return "";
+}
+function isCurrentScreeningSnapshot(snapshot) {
+  return !screeningSnapshotMismatch(snapshot);
 }
 
 function renderScreeningLocalResultRows() {
   const body = $("#screening-local-results-body"), summary = $("#screening-local-results-summary");
   if (!body || !summary || !screeningLocalEvaluation) return;
   const { snapshot, result } = screeningLocalEvaluation;
-  if (!isCurrentScreeningSnapshot(snapshot)) {
-    invalidateScreeningLocalResults("全市场行情分页已变化或重新加载，请重新应用条件，避免查看旧页结果。");
+  const mismatch = screeningSnapshotMismatch(snapshot);
+  if (mismatch) {
+    invalidateScreeningLocalResults(mismatch + " 请重新应用条件，避免查看旧页结果。");
     return;
   }
   const filter = $("#screening-local-result-filter")?.value || "matched";
