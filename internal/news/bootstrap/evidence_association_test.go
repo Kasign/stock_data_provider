@@ -8,14 +8,24 @@ import (
 
 func TestEvidenceAssociationOutputEntriesExposePreparedEvidenceIdentity(t *testing.T) {
 	entries := evidenceAssociationOutputEntries()
-	if len(entries) != 1 {
-		t.Fatalf("Evidence association output entries = %d, want 1", len(entries))
+	if len(entries) != 2 {
+		t.Fatalf("Evidence association output entries = %d, want prepared evidence and independent Feed", len(entries))
 	}
-	entry := entries[0]
-	if entry.StageCode != NewsPrepareEvidenceStageCode || entry.OutputType == "" || entry.SchemaVersion == "" ||
-		entry.PayloadSchemaRef == "" || entry.QualitySummarySchemaRef == "" ||
-		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-		t.Fatalf("News Prepare Evidence association output contract is incomplete: %+v", entry)
+	foundPrepared, foundFeed := false, false
+	for _, entry := range entries {
+		if entry.OutputType == "" || entry.SchemaVersion == "" || entry.PayloadSchemaRef == "" ||
+			entry.QualitySummarySchemaRef == "" || entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
+			t.Fatalf("News evidence association output contract is incomplete: %+v", entry)
+		}
+		switch entry.StageCode {
+		case NewsPrepareEvidenceStageCode:
+			foundPrepared = true
+		case NewsFeedStageCode:
+			foundFeed = true
+		}
+	}
+	if !foundPrepared || !foundFeed {
+		t.Fatalf("prepared evidence and independent Feed outputs must both be associated: %+v", entries)
 	}
 }
 

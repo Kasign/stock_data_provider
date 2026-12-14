@@ -123,6 +123,7 @@ func TestGetEvidenceExposesProviderSummaryWithExplicitOrigin(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
 	pit.ProviderRef = "brave"
+	pit.Observation.ProviderCode = "brave"
 	pit.Observation.Candidate.ProviderSummary = "search provider excerpt"
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
 	if err != nil {

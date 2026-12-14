@@ -306,7 +306,7 @@ func TestPrepareRunInputsDailyBarsFailureDoesNotBlockRun(t *testing.T) {
 	}
 }
 
-func TestPrepareRunInputsContinuesOtherSymbolsAfterOnePreparationFailure(t *testing.T) {
+func TestPrepareRunInputsRejectsMixedRunTargetSecurity(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{
 		errorsBySymbol: map[string]error{"600519.SH": errors.New("provider unavailable")},
 	}
@@ -315,14 +315,11 @@ func TestPrepareRunInputsContinuesOtherSymbolsAfterOnePreparationFailure(t *test
 		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-08","limit":20},
 		"quant.trend":{"symbol":"000158.SZ","start_date":"2026-08-11","end_date":"2026-12-08","limit":61}
 	}}`)
-	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
-		t.Fatalf("one symbol preparation failure must not block other symbols or Run creation: %v", err)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); !errors.Is(err, ErrMixedRunTargetSecurity) {
+		t.Fatalf("mixed-symbol Run must be rejected before preparing data, got %v", err)
 	}
-	if len(preparer.queries) != 2 {
-		t.Fatalf("daily-bars preparation calls = %d, want both symbols attempted", len(preparer.queries))
-	}
-	if preparer.queries[0].Symbol != "000158.SZ" || preparer.queries[1].Symbol != "600519.SH" {
-		t.Fatalf("daily-bars preparation order/results = %+v", preparer.queries)
+	if len(preparer.queries) != 0 {
+		t.Fatalf("mixed-symbol Run unexpectedly triggered daily-bars preparation: %+v", preparer.queries)
 	}
 }
 

@@ -20,6 +20,7 @@
         "normalized_at": null,
         "observed_at": "2026-11-16T08:01:00Z",
         "query_dimension": "market",
+        "subject_refs": [],
         "missing_fields": ["publisher"]
       }
     ],

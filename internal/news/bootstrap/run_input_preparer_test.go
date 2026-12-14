@@ -18,7 +18,7 @@ func TestResearchNewsWindowDerivesFromSelectedTradeDate(t *testing.T) {
 	if got, want := from.Format(time.RFC3339), "2026-12-10T16:00:00Z"; got != want {
 		t.Fatalf("window start = %s, want %s", got, want)
 	}
-	if got, want := to.Format(time.RFC3339), "2026-12-15T15:59:59.999999999Z"; got != want {
+	if got, want := to.Format(time.RFC3339Nano), "2026-12-15T15:59:59.999999999Z"; got != want {
 		t.Fatalf("window end = %s, want %s", got, want)
 	}
 	if _, _, err := researchNewsWindow("2026-02-30"); err == nil {
