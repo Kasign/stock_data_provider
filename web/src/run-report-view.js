@@ -170,12 +170,10 @@ function projectSources(value) {
 
 export function projectReportView(response) {
   const envelope = requireObject(response, "完整报告响应");
-  if (envelope.schema_version !== "1.0.0") throw fail("完整报告包络版本必须是 1.0.0");
+  // WebUI 只连接当前部署的一个 Server；版本号作为元数据保留，不作为接收门槛。
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
-  if (envelope.result_schema_version !== "2.4.0") throw fail("仅支持 run-result 2.4.0");
   const report = requireObject(envelope.report, "report");
-  if (report.schema_version !== "2.4.0") throw fail("report.schema_version 必须是 2.4.0");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
@@ -187,12 +185,12 @@ export function projectReportView(response) {
   }
   const sources = projectSources(report.sources);
   const limitations = stringList(report.limitations, "report.limitations");
-  const newsItems = report.news_items.map(item => ({ ...item }));
-  const newsClaims = report.news_claims;
-  const quantDetails = report.quant_details;
-  if (!Array.isArray(newsItems) || !Array.isArray(newsClaims) || !Array.isArray(quantDetails)) {
+  if (!Array.isArray(report.news_items) || !Array.isArray(report.news_claims) || !Array.isArray(report.quant_details)) {
     throw fail("报告新闻、结论和量化详情必须是数组");
   }
+  const newsItems = report.news_items.map(item => ({ ...requireObject(item, "news_items[]") }));
+  const newsClaims = report.news_claims;
+  const quantDetails = report.quant_details;
   for (const item of newsItems) {
     requireObject(item, "news_items[]");
     for (const field of ["evidence_id", "news_id", "source_ref", "content_level", "quality_status"]) {
@@ -243,7 +241,7 @@ export function projectReportView(response) {
     rawReport: report,
     runRef: envelope.run_ref,
     resultRef: envelope.result_ref,
-    resultSchemaVersion: envelope.result_schema_version,
+    resultSchemaVersion: envelope.result_schema_version ?? report.schema_version ?? null,
     systemAsOf: report.system_as_of,
     conclusion,
     explanation,

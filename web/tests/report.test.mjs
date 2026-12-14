@@ -136,18 +136,19 @@ test("exports Researchflow 2.2.0 reports with security and period metadata", () 
   assert.match(markdown, /20d/);
 });
 
-test("rejects legacy Researchflow 2.1.0 full reports instead of exporting incomplete data", () => {
-  const markdown = buildRunResultMarkdown({
-    schema_version: "2.1.0",
-    run_ref: "run_report_legacy",
-    conclusion: { text: "旧版结论不应被导出。" },
-    news_items: [{ title: "旧版新闻" }]
-  });
-  assert.match(markdown, /不支持的报告版本/);
-  assert.match(markdown, /2\.1\.0/);
-  assert.match(markdown, /2\.2\.0/);
-  assert.doesNotMatch(markdown, /旧版结论不应被导出/);
-  assert.doesNotMatch(markdown, /旧版新闻/);
+test("exports Researchflow reports without using schema version as a rejection gate", () => {
+  for (const schemaVersion of ["2.1.0", "2.2.0", "9.8.7", undefined]) {
+    const report = {
+      run_ref: "run_report_" + (schemaVersion || "missing"),
+      conclusion: { text: "服务端返回的结论。" },
+      news_items: [{ title: "服务端返回的新闻" }]
+    };
+    if (schemaVersion !== undefined) report.schema_version = schemaVersion;
+    const markdown = buildRunResultMarkdown(report);
+    assert.match(markdown, /服务端返回的结论/);
+    assert.match(markdown, /服务端返回的新闻/);
+    assert.doesNotMatch(markdown, /不支持的报告版本/);
+  }
 });
 test("exports authorized Researchflow result views instead of legacy empty fields", () => {
   const view = {

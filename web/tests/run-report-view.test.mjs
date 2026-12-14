@@ -128,6 +128,24 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.quantDetails[0].payload.value, 12.5);
 });
 
+test("projectReportView 不按包络、结果或报告版本号拒绝结构有效的报告", () => {
+  const futureVersion = projectReportView(validEnvelope({
+    schema_version: "9.8.7",
+    result_schema_version: "12.0.0",
+    report: validReport({ schema_version: "2036.1.0" })
+  }));
+  assert.equal(futureVersion.isFullReport, true);
+  assert.equal(futureVersion.resultSchemaVersion, "12.0.0");
+
+  const withoutVersions = validEnvelope({ report: validReport() });
+  delete withoutVersions.schema_version;
+  delete withoutVersions.result_schema_version;
+  delete withoutVersions.report.schema_version;
+  const versionless = projectReportView(withoutVersions);
+  assert.equal(versionless.isFullReport, true);
+  assert.equal(versionless.resultSchemaVersion, null);
+});
+
 test("projectReportView 接受未配置大模型的降级报告", () => {
   const view = projectReportView(validEnvelope({
     report: validReport({
@@ -148,9 +166,7 @@ test("projectReportView 接受未配置大模型的降级报告", () => {
 
 test("projectReportView 拒绝伪造或自相矛盾的报告", () => {
   const cases = [
-    ["包络版本非法", () => projectReportView(validEnvelope({ schema_version: "1.1.0" }))],
     ["缺少 result_ref", () => projectReportView(validEnvelope({ result_ref: "" }))],
-    ["报告版本非法", () => projectReportView(validEnvelope({ report: validReport({ schema_version: "1.0.0" }) }))],
     ["run_ref 不一致", () => projectReportView(validEnvelope({ report: validReport({ run_ref: "run_other" }) }))],
     ["缺少结论", () => projectReportView(validEnvelope({ report: validReport({ conclusion: undefined }) }))],
     ["可执行但数据降级", () => projectReportView(validEnvelope({
