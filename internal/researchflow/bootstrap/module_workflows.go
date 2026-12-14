@@ -119,14 +119,14 @@ func BuildModuleWorkflowSet(
 	registries := outputs.all()
 
 	newsDeclaration, hasNews := moduleDeclaration(declarations, "news")
-	newsFeedDeclared := false
+	newsPrepareDeclared := false
 	if hasNews {
 		newsRegistry, ok := outputs.forStage(newsstagecontract.SearchCandidatesStageCode)
 		if !ok {
 			return nil, errors.New("News capabilities have no Search Candidates Output Registry")
 		}
 		hasFeed := hasDeclaredStage(newsDeclaration, newsstagecontract.CollectFeedsStageCode)
-		newsFeedDeclared = hasFeed
+		newsPrepareDeclared := hasDeclaredStage(newsDeclaration, newsstagecontract.PrepareEvidenceStageCode)
 		searchVersion, feedVersion := newsRegistry.Version(), ""
 		if hasFeed {
 			searchVersion, feedVersion = "", newsRegistry.Version()
@@ -257,13 +257,13 @@ func BuildModuleWorkflowSet(
 			templates = append(templates, researchTemplate)
 			registries = append(registries, combined)
 
-			if newsFeedDeclared {
-				feedRegistry, found := outputs.forStage(newsstagecontract.CollectFeedsStageCode)
+			if newsPrepareDeclared {
+				prepareRegistry, found := outputs.forStage(newsstagecontract.PrepareEvidenceStageCode)
 				if !found {
-					return nil, errors.New("News Feed capability has no Output Registry for report.research")
+					return nil, errors.New("News Prepare Evidence capability has no Output Registry for report.research")
 				}
 				reportTemplate, reportCombined, buildErr := buildReportResearchWorkflowTemplate(
-					feedRegistry,
+					prepareRegistry,
 					[4]*stageoutput.Registry{sma, factor, trend, risk},
 					policyRegistry, contract,
 				)

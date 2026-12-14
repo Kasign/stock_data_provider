@@ -37,8 +37,8 @@ const (
 	quantRiskApplicabilityVersion        = "1.0.0"
 	quantResearchParameterSchemaRef      = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
 	quantResearchParameterSchemaVersion  = "1.0.0"
-	reportResearchParameterSchemaRef     = "doc/researchflow/schema/report-research-parameters-1.0.0.schema.json"
-	reportResearchParameterSchemaVersion = "1.0.0"
+	reportResearchParameterSchemaRef     = "doc/researchflow/schema/report-research-parameters-1.1.0.schema.json"
+	reportResearchParameterSchemaVersion = "1.1.0"
 )
 
 var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
@@ -270,16 +270,16 @@ const quantResearchParameterSchemaDocument = `{
 // 本文件不复制任何字段定义。
 const reportResearchParameterSchemaDocument = `{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:kasign:researchflow:report-research-parameters:1.0.0",
+  "$id": "urn:kasign:researchflow:report-research-parameters:1.1.0",
   "title": "Report Research Parameters",
-  "description": "Per-Stage envelope for one report-bearing Run that collects News Feeds and computes four Quant Stages. Stage subtrees are references to their owning frozen schemas; no field definition is copied here.",
+  "description": "Per-Stage envelope for a report Run. News Evidence is prepared before Run creation; the workflow only reads the frozen News IDs and executes four Quant stages.",
   "type": "object",
   "properties": {
     "stages": {
       "type": "object",
       "properties": {
-        "news.collect_feeds": {
-          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
+        "news.prepare_evidence": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json"
         },
         "quant.sma20": {
           "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantSMA20"
@@ -295,7 +295,7 @@ const reportResearchParameterSchemaDocument = `{
         }
       },
       "required": [
-        "news.collect_feeds",
+        "news.prepare_evidence",
         "quant.sma20",
         "quant.factor",
         "quant.trend",

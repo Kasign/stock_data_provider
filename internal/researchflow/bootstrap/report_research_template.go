@@ -16,9 +16,9 @@ import (
 
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
-	reportResearchWorkflowTemplateVersion       = "1.0.0"
-	reportResearchCombinedOutputRegistryVersion = "2.0.0"
-	reportResearchNewsFeedRetryPolicyRef        = "report.research.news_feed.retry@2.0.0"
+	reportResearchWorkflowTemplateVersion       = "1.1.0"
+	reportResearchCombinedOutputRegistryVersion = "3.0.0"
+	reportResearchPrepareEvidenceRetryPolicyRef = "report.research.news_prepare_evidence.retry@1.0.0"
 )
 
 // reportResearchPropagation 将独立 Stage 的非成功状态限定为 Run partial；完整报告的 Risk 必要性由 Projector 单独校验。
@@ -32,15 +32,14 @@ func reportResearchPropagation() template.PropagationPolicy {
 	}
 }
 
-// buildReportResearchWorkflowTemplate builds the only report-bearing workflow:
-// News Feed collection plus the four Quant stages, all independent (parallel).
+// buildReportResearchWorkflowTemplate builds the report workflow from frozen News Evidence inputs plus four independent Quant stages.
 func buildReportResearchWorkflowTemplate(
-	newsFeed *stageoutput.Registry,
+	newsPrepare *stageoutput.Registry,
 	quantRegistries [4]*stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	contract quantResearchTemplateContract,
 ) (template.WorkflowTemplate, *stageoutput.Registry, error) {
-	if newsFeed == nil || policies == nil {
+	if newsPrepare == nil || policies == nil {
 		return template.WorkflowTemplate{}, nil, errors.New("report.research template prerequisites are incomplete")
 	}
 	for _, registry := range quantRegistries {
@@ -48,7 +47,7 @@ func buildReportResearchWorkflowTemplate(
 			return template.WorkflowTemplate{}, nil, errors.New("report.research Quant Output Registry is missing")
 		}
 	}
-	combined, err := buildReportResearchOutputRegistry(newsFeed, quantRegistries, contract)
+	combined, err := buildReportResearchOutputRegistry(newsPrepare, quantRegistries, contract)
 	if err != nil {
 		return template.WorkflowTemplate{}, nil, err
 	}
@@ -62,20 +61,20 @@ func buildReportResearchWorkflowTemplate(
 		ParameterScope:        template.ParameterScopePerStage,
 		OutputKind:            template.OutputKindCompleteReport,
 		OutputRegistryVersion: combined.Version(),
-		ResourcePolicyRef:     resourcepolicy.ReportResearchCompositeRef,
+		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{
-				Code:         newsstagecontract.CollectFeedsStageCode,
+				Code:         newsstagecontract.PrepareEvidenceStageCode,
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion,
+					RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
 				},
 				Retry: template.RetryPolicy{
-					Ref:                  reportResearchNewsFeedRetryPolicyRef,
-					MaxAttempts:          3,
-					RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
-					Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},
+					Ref:                  reportResearchPrepareEvidenceRetryPolicyRef,
+					MaxAttempts:          1,
+					RetryableReasonCodes: []string{},
+					Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 				},
 				Propagation: reportResearchPropagation(),
 			},
@@ -127,33 +126,30 @@ func buildReportResearchWorkflowTemplate(
 	return value, combined, nil
 }
 
-// buildReportResearchOutputRegistry combines the News Feed entry with the four
-// Quant entries. Every entry comes from its owning Registry; none is retyped.
+// buildReportResearchOutputRegistry combines the prepared News Evidence entry with four Quant entries.
 func buildReportResearchOutputRegistry(
-	newsFeed *stageoutput.Registry,
+	newsPrepare *stageoutput.Registry,
 	quantRegistries [4]*stageoutput.Registry,
 	contract quantResearchTemplateContract,
 ) (*stageoutput.Registry, error) {
-	feedEntry, ok := newsFeed.Entry(
-		newsstagecontract.CollectFeedsStageCode,
-		newsstagecontract.CollectFeedsOutputType,
-		newsstagecontract.CollectFeedsSchemaVersion,
+	prepareEntry, ok := newsPrepare.Entry(
+		newsstagecontract.PrepareEvidenceStageCode,
+		newsstagecontract.PrepareEvidenceOutputType,
+		newsstagecontract.PrepareEvidenceSchemaVersion,
 	)
 	if !ok {
-		return nil, errors.New("report.research News Feed Output Registry entry is missing")
+		return nil, errors.New("report.research News Prepare Evidence Output Registry entry is missing")
 	}
 	if len(contract.StageDescriptors) != 4 {
 		return nil, fmt.Errorf("report.research needs four Quant descriptors, got %d", len(contract.StageDescriptors))
 	}
 	entries := make([]stageport.OutputEntry, 0, 5)
 	entries = append(entries, stageport.OutputEntry{
-		StageCode:               feedEntry.StageCode,
-		OutputType:              feedEntry.OutputType,
-		SchemaVersion:           feedEntry.SchemaVersion,
-		PayloadSchemaRef:        feedEntry.PayloadSchemaRef,
-		QualitySummarySchemaRef: feedEntry.QualitySummarySchemaRef,
-		PayloadValidator:        func(raw json.RawMessage) error { return feedEntry.PayloadValidator.ValidateJSON(raw) },
-		QualitySummaryValidator: func(raw json.RawMessage) error { return feedEntry.QualitySummaryValidator.ValidateJSON(raw) },
+		StageCode: prepareEntry.StageCode, OutputType: prepareEntry.OutputType,
+		SchemaVersion: prepareEntry.SchemaVersion, PayloadSchemaRef: prepareEntry.PayloadSchemaRef,
+		QualitySummarySchemaRef: prepareEntry.QualitySummarySchemaRef,
+		PayloadValidator: func(raw json.RawMessage) error { return prepareEntry.PayloadValidator.ValidateJSON(raw) },
+		QualitySummaryValidator: func(raw json.RawMessage) error { return prepareEntry.QualitySummaryValidator.ValidateJSON(raw) },
 	})
 	for _, descriptor := range contract.StageDescriptors {
 		if len(descriptor.Entries) != 1 {

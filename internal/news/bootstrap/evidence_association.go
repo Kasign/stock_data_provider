@@ -16,32 +16,27 @@ import (
 func evidenceAssociationOutputEntries() []stageport.OutputEntry {
 	descriptor := newsStageOutputDescriptor(NewsFeedStageOutputRegistryVersion, true)
 	for _, entry := range descriptor.Entries {
-		if entry.StageCode == NewsFeedStageCode {
+		if entry.StageCode == NewsPrepareEvidenceStageCode {
 			return []stageport.OutputEntry{entry}
 		}
 	}
 	return nil
 }
 
-// extractEvidenceIDs extracts News IDs only from successful Feed source outcomes.
+// extractEvidenceIDs extracts the frozen News IDs prepared before Run creation.
 // The caller must first validate the payload with the returned OutputEntry validator.
 func extractEvidenceIDs(stageCode string, raw json.RawMessage) ([]string, error) {
-	if stageCode != NewsFeedStageCode {
+	if stageCode != NewsPrepareEvidenceStageCode {
 		return nil, fmt.Errorf("News Stage %q does not carry Evidence identities", stageCode)
 	}
-	var output newsstage.FeedCollectionOutput
+	var output newsstage.PreparedEvidenceOutput
 	if err := json.Unmarshal(raw, &output); err != nil {
-		return nil, fmt.Errorf("decode News Feed association output: %w", err)
+		return nil, fmt.Errorf("decode News Prepare Evidence association output: %w", err)
 	}
 	ids := make([]string, 0)
-	for _, source := range output.Sources {
-		if source.Status != "success" {
-			continue
-		}
-		ids = append(ids, source.NewsIDs...)
-	}
+	ids = append(ids, output.NewsIDs...)
 	if ids == nil {
-		return nil, errors.New("News Feed association output produced an invalid nil identity list")
+		return nil, errors.New("News Prepare Evidence output produced an invalid nil identity list")
 	}
 	return ids, nil
 }
