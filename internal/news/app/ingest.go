@@ -59,6 +59,9 @@ type ObservationPolicyTrace struct {
 	ProviderOutputPolicyVersionID string
 	PolicyEvaluatedAt             time.Time
 	Retention                     time.Duration
+	// PreserveExistingContent prevents a search-provider observation from
+	// replacing publisher content already attached to the same News identity.
+	PreserveExistingContent bool
 }
 
 func (u *candidateIngest) executeUnscoped(ctx context.Context, sourceID, idempotencyKey string, candidate domain.Candidate, policy domain.SourceURLPolicy) (domain.Observation, error) {
@@ -330,16 +333,14 @@ func (u *candidateIngest) executeCoreWithVersion(
 		// 首次主体创建必须先于 Observation，以满足 Observation.news_id 外键。
 		if newItem {
 			item.CreatedAt = observedAt
-		}
-		item.Title = candidate.Title
-		item.PublisherName = candidate.PublisherName
-		item.PublisherDomain = candidate.PublisherDomain
-		item.Author = candidate.Author
-		item.PublishedAt = candidate.PublishedAt
-		item.Content = content
-		item.ContentFingerprint = fingerprint
-		item.UpdatedAt = observedAt
-		if newItem {
+			item.Title = candidate.Title
+			item.PublisherName = candidate.PublisherName
+			item.PublisherDomain = candidate.PublisherDomain
+			item.Author = candidate.Author
+			item.PublishedAt = candidate.PublishedAt
+			item.Content = content
+			item.ContentFingerprint = fingerprint
+			item.UpdatedAt = observedAt
 			if err := tx.CreateNewsItem(ctx, item); err != nil {
 				return err
 			}
@@ -373,6 +374,20 @@ func (u *candidateIngest) executeCoreWithVersion(
 			return nil
 		}
 
+		versionCandidate, versionContent := candidate, content
+		if exists && trace.PreserveExistingContent {
+			versionCandidate, versionContent = preserveExistingNewsVersion(candidate, content, current)
+		}
+		fingerprint = domain.BuildVersionFingerprint(versionCandidate, versionContent)
+		item.Title = versionCandidate.Title
+		item.PublisherName = versionCandidate.PublisherName
+		item.PublisherDomain = versionCandidate.PublisherDomain
+		item.Author = versionCandidate.Author
+		item.PublishedAt = versionCandidate.PublishedAt
+		item.Content = versionContent
+		item.ContentFingerprint = fingerprint
+		item.UpdatedAt = observedAt
+
 		contentChanged := !exists || current.Fingerprint != fingerprint
 		if contentChanged {
 			versionID := strings.TrimSpace(u.newID()) + "-version"
@@ -385,10 +400,10 @@ func (u *candidateIngest) executeCoreWithVersion(
 			}
 			version := domain.NewsItemVersion{
 				ID: versionID, NewsID: item.ID, VersionNo: versionNo,
-				Fingerprint: fingerprint, Title: candidate.Title,
-				PublisherName: candidate.PublisherName, PublisherDomain: candidate.PublisherDomain,
-				Author: candidate.Author, PublishedAt: candidate.PublishedAt,
-				Content: content, ObservedAt: observedAt, ObservationID: observation.ID,
+				Fingerprint: fingerprint, Title: versionCandidate.Title,
+				PublisherName: versionCandidate.PublisherName, PublisherDomain: versionCandidate.PublisherDomain,
+				Author: versionCandidate.Author, PublishedAt: versionCandidate.PublishedAt,
+				Content: versionContent, ObservedAt: observedAt, ObservationID: observation.ID,
 			}
 			if err := tx.AppendNewsItemVersion(ctx, version); err != nil {
 				return err
@@ -410,6 +425,51 @@ func (u *candidateIngest) executeCoreWithVersion(
 		return domain.Observation{}, domain.NewsItemVersion{}, errors.Join(ErrIdentityTransaction, err)
 	}
 	return persisted, persistedVersion, nil
+}
+
+func preserveExistingNewsVersion(
+	candidate domain.Candidate,
+	content domain.ContentLayers,
+	current domain.NewsItemVersion,
+) (domain.Candidate, domain.ContentLayers) {
+	// 搜索 Provider 只负责发现新闻；已存在的发布者元数据和正文优先保留。
+	if current.Title != "" {
+		candidate.Title = current.Title
+	}
+	if current.PublisherName != "" {
+		candidate.PublisherName = current.PublisherName
+	}
+	if current.PublisherDomain != "" {
+		candidate.PublisherDomain = current.PublisherDomain
+	}
+	if current.Author != "" {
+		candidate.Author = current.Author
+	}
+	if current.PublishedAt != nil {
+		publishedAt := current.PublishedAt.UTC()
+		candidate.PublishedAt = &publishedAt
+	}
+	if current.Content.ProviderSummary != "" {
+		content.ProviderSummary = current.Content.ProviderSummary
+	}
+	if current.Content.SourceSummary != "" {
+		content.SourceSummary = current.Content.SourceSummary
+		content.SourceSummaryOrigin = current.Content.SourceSummaryOrigin
+	}
+	if current.Content.Body != nil {
+		body := *current.Content.Body
+		content.Body = &body
+	}
+	if current.Content.BodyDeclaredTypeRaw != "" {
+		content.BodyDeclaredTypeRaw = current.Content.BodyDeclaredTypeRaw
+	}
+	if current.Content.ExternalBodyReference != "" {
+		content.ExternalBodyReference = current.Content.ExternalBodyReference
+	}
+	if len(current.Content.Attachments) > 0 {
+		content.Attachments = append([]domain.ContentAttachmentMetadata(nil), current.Content.Attachments...)
+	}
+	return candidate, domain.NormalizeContentLayers(content)
 }
 
 func credentialsNotYetStored(candidates, existing []domain.IdentityCredential) []domain.IdentityCredential {
