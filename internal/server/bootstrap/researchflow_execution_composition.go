@@ -8,8 +8,8 @@ import (
 
 	"example.com/stock-analysis-flow/internal/llm"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
