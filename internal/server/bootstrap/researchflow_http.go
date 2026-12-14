@@ -16,6 +16,7 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
 )
@@ -166,6 +167,13 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 	// request cancellation/deadline prevents Run creation.
 	if h.composition.prepareRunInputs != nil {
 		if err := h.composition.prepareRunInputs.PrepareRunInputs(r.Context(), request.Parameters); err != nil {
+			if errors.Is(err, quantbootstrap.ErrMixedRunTargetSecurity) {
+				writePublicError(w, r, http.StatusBadRequest, publicError{
+					Class: "validation", Code: "researchflow.mixed_target_security",
+					Message: "all Quant stages in one Run must target the same security",
+				})
+				return
+			}
 			if ctxErr := r.Context().Err(); ctxErr != nil {
 				h.writeError(w, r, fmt.Errorf("prepare Researchflow Run inputs: %w", ctxErr))
 				return
