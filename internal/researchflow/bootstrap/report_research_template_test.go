@@ -144,3 +144,48 @@ func TestReportResearchParameterSchemaDocumentMatchesFile(t *testing.T) {
 		t.Fatal("report.research parameter Schema document and the embedded constant must match byte for byte")
 	}
 }
+
+
+func TestNewsPrepareEvidenceParameterSchemaMatchesDocumentAndAcceptsFailureReasons(t *testing.T) {
+	documented, err := os.ReadFile("../../../doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(documented) != newsPrepareEvidenceParameterSchemaDocument+"\\n" {
+		t.Fatal("documented News Prepare Evidence parameter Schema drifted from the Researchflow registry")
+	}
+
+	validator, err := newParameterSchemaValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parameters := json.RawMessage(`{
+		"status":"partial",
+		"news_ids":["news-1"],
+		"feed_news_count":1,
+		"search_status":"partial",
+		"search_failure_code":"provider_partial_failure",
+		"search_outcomes":[{
+			"provider_code":"eastmoney",
+			"status":"success",
+			"candidate_count":2,
+			"error_code":"",
+			"retryable":false,
+			"duration_ns":100,
+			"observed_at":"2026-12-15T05:00:00Z",
+			"ingest_status":"partial",
+			"ingested_count":1,
+			"ingest_failed_count":1,
+			"ingest_failure_code":"candidate_ingest_failed",
+			"ingest_failure_reasons":{"candidate_ingest_failed":1}
+		}],
+		"search_candidate_count":2,
+		"search_ingested_count":1,
+		"search_ingest_failed_count":1,
+		"search_ingest_failure_reasons":{"candidate_ingest_failed":1},
+		"diagnostics":[]
+	}`)
+	if _, err := validator.Validate(context.Background(), newsPrepareEvidenceParameterSchemaRef, parameters); err != nil {
+		t.Fatalf("News Prepare Evidence parameters with per-provider failure reasons must validate: %v", err)
+	}
+}
