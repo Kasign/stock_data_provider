@@ -1145,22 +1145,12 @@ func explanationInput(
 	input.WriteString("\n量化观察\n")
 	var observations []string
 	for _, result := range quantResults {
-		highlights := quantHighlights(result)
-		if len(highlights) == 0 {
-			continue
-		}
-		label := map[string]string{"indicator": "均线与指标", "factor": "因子表现", "trend": "趋势表现"}[result.ResultType]
-		if label == "" {
-			label = result.ResultType
-		}
-		observations = append(observations, label+"："+strings.Join(highlights, "；"))
+		observations = append(observations, quantHighlights(result)...)
 	}
 	if values := uniqueSorted(observations); len(values) > 0 {
-		for _, value := range values {
-			input.WriteString("- ")
-			input.WriteString(value)
-			input.WriteString("。\n")
-		}
+		input.WriteString("- ")
+		input.WriteString(strings.Join(values, "；"))
+		input.WriteString("。\n")
 	} else {
 		input.WriteString("当前没有可转换为简明文字的量化指标摘要。\n")
 	}
