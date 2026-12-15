@@ -471,6 +471,71 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	}
 }
 
+
+func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
+	asOf := projectionRequest().SystemAsOf
+	decision := quantrisk.Decision{
+		DecisionID: "risk-decision-1",
+		Status: quantrisk.DecisionReject,
+		RuleSetVersion: "qnt-risk-tradability/1.0.0",
+		EvaluatedAt: asOf.Add(time.Minute).Format(time.RFC3339Nano),
+		SystemAsOf: asOf.Format(time.RFC3339Nano),
+		Reasons: []quantrisk.Reason{{
+			Code: "tradability_unverified",
+			Severity: quantrisk.SeverityBlock,
+			Status: quantrisk.ReasonTriggered,
+			SafeMessage: "可交易性硬门禁已触发",
+			EvidenceRefs: []string{},
+		}},
+		InputRefs: []string{"snapshot-risk"},
+	}
+	payload, err := quantresult.NewRiskPayload(decision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	risk := resultvalidation.QuantResultEnvelope{
+		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0",
+		ResultID: "quant_result:sha256:" + strings.Repeat("c", 64),
+		ResultType: "risk",
+		Scope: "stock",
+		SecurityID: "600519.SH",
+		SystemAsOf: asOf,
+		TradeDate: "2026-12-03",
+		Period: "1d",
+		AlgorithmVersion: "risk.v1",
+		ParameterFingerprint: "sha256:risk-parameters",
+		InputSnapshotRefs: []string{"snapshot-risk"},
+		QualityStatus: "valid",
+		ResultStatus: "rejected",
+		AuthorizationRef: "authorization-risk",
+		Payload: raw,
+	}
+	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, nil, nil,
+		[]resultvalidation.QuantResultEnvelope{risk}, nil, researchapp.ReportConclusion{
+			Actionability: "research_only",
+			DataStatus: "degraded",
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{
+		"拒绝（Reject）",
+		"可交易性硬门禁已触发",
+		"tradability_unverified",
+		"该风险结论具有约束性",
+		"不得给出可操作交易结论",
+	} {
+		if !strings.Contains(input, expected) {
+			t.Fatalf("Risk reject constraint missing %q: %s", expected, input)
+		}
+	}
+}
+
 func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	makeEvidence := func(id, newsID, version, source string) researchapp.EvidenceRecord {
