@@ -50,7 +50,7 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 		policyRef := code + "-provider-output-policy"
 		policyVersion := code + "-provider-output-policy-v1"
 		allowedKinds := []domain.ContentKind{domain.ContentAbstract}
-		storageModes := []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt}
+		storageModes := []domain.StorageMode{domain.StoragePersistentExcerpt}
 		metadataFields := []string(nil)
 		if code == "cninfo" {
 			policyRef = "cninfo-provider-output-policy"
