@@ -108,6 +108,10 @@ func TestMariaDBListSchedulableRunRefsUsesKeysetAndSkipsInactiveRuns(t *testing.
 		string(domain.StageSucceeded), refs[5]); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ? WHERE run_ref = ?",
+		string(domain.StageSucceeded), refs[6]); err != nil {
+		t.Fatal(err)
+	}
 
 	first, err := repository.ListSchedulableRunRefs(ctx, prefix[:len(prefix)-1], 2)
 	if err != nil {
