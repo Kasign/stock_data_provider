@@ -103,7 +103,6 @@ func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T
 	}
 }
 
-
 func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T) {
 	candidates := []newsdomain.Candidate{
 		{Title: "华电辽能发布公告", ProviderSummary: "证券代码600396.SH"},

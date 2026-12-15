@@ -597,13 +597,12 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	}
 }
 
-
 func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	makeEvidence := func(id, newsID, fingerprint string) researchapp.EvidenceRecord {
 		version, locator := "version-"+id, newsID
 		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
-			SourceOwner: "news", SourceRef: "source-"+id, SourceVersion: &version, SourceLocator: &locator,
+			SourceOwner: "news", SourceRef: "source-" + id, SourceVersion: &version, SourceLocator: &locator,
 			ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "unknown",
 		}}
 		record.ContentFingerprint = fingerprint

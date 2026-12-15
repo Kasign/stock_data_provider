@@ -254,7 +254,6 @@ func shanghaiLocation() *time.Location {
 	return location
 }
 
-
 // filterCandidatesRelatedToTarget prevents broad provider results from becoming
 // Run evidence unless the candidate explicitly identifies the target security.
 // Industry/background material without a verified target relation is not
