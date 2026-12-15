@@ -11,10 +11,13 @@ import (
 
 func TestNewPlatformProviderSetBindsConfiguredProviders(t *testing.T) {
 	values := map[string]string{
+		newsconfig.BochaEnabledEnv:    "true",
 		newsconfig.BochaEndpointEnv:   "https://bocha.example.com/v1/search",
 		newsconfig.BochaAPIKeyEnv:     "bocha-secret",
+		newsconfig.TavilyEnabledEnv:   "true",
 		newsconfig.TavilyEndpointEnv:  "https://api.tavily.example/search",
 		newsconfig.TavilyAPIKeyEnv:    "tavily-secret",
+		newsconfig.SearXNGEnabledEnv:  "true",
 		newsconfig.SearXNGEndpointEnv: "https://search.example.com",
 	}
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
@@ -75,6 +78,8 @@ func TestNewPlatformProviderSetAllowsNoOptionalProviders(t *testing.T) {
 func TestNewPlatformProviderSetRejectsConfiguredProviderWithoutClient(t *testing.T) {
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
+		case newsconfig.BochaEnabledEnv:
+			return "true", true
 		case newsconfig.BochaEndpointEnv:
 			return "https://bocha.example.com/search", true
 		case newsconfig.BochaAPIKeyEnv:

@@ -38,12 +38,16 @@ func TestLoadCredentialProvidersAsPairedSettings(t *testing.T) {
 	const apiKey = "secret-provider-key"
 
 	got, err := Load(env(map[string]string{
+		BochaEnabledEnv:    "true",
 		BochaEndpointEnv:   "https://bocha.example.com/v1/search",
 		BochaAPIKeyEnv:     apiKey,
+		TavilyEnabledEnv:   "true",
 		TavilyEndpointEnv:  "https://api.tavily.example/search",
 		TavilyAPIKeyEnv:    "tavily-secret",
+		BraveEnabledEnv:    "true",
 		BraveEndpointEnv:   "https://api.brave.example/news",
 		BraveAPIKeyEnv:     "brave-secret",
+		SearXNGEnabledEnv:  "true",
 		SearXNGEndpointEnv: "http://search.internal.example",
 	}))
 	if err != nil {
@@ -74,15 +78,16 @@ func TestLoadRejectsIncompleteCredentialPairsWithoutLeakingValues(t *testing.T) 
 	}{
 		{
 			name:   "endpoint without key",
-			values: map[string]string{BochaEndpointEnv: "https://provider.example/path"},
+			values: map[string]string{BochaEnabledEnv: "true"},
 		},
 		{
 			name:   "key without endpoint",
-			values: map[string]string{BochaAPIKeyEnv: "do-not-leak-this-secret"},
+			values: map[string]string{BochaEnabledEnv: "true", BochaAPIKeyEnv: "do-not-leak-this-secret"},
 		},
 		{
 			name: "whitespace key",
 			values: map[string]string{
+				BochaEnabledEnv:  "true",
 				BochaEndpointEnv: "https://provider.example/path",
 				BochaAPIKeyEnv:   "   ",
 			},
@@ -123,7 +128,7 @@ func TestLoadRejectsUnsafeOrMalformedEndpoints(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := Load(env(map[string]string{SearXNGEndpointEnv: test.endpoint}))
+			_, err := Load(env(map[string]string{SearXNGEnabledEnv: "true", SearXNGEndpointEnv: test.endpoint}))
 			if err == nil {
 				t.Fatal("Load() error = nil, want endpoint validation error")
 			}
@@ -136,6 +141,7 @@ func TestLoadRejectsUnsafeOrMalformedEndpoints(t *testing.T) {
 
 func TestProviderSecretFormattingAndJSONAreRedacted(t *testing.T) {
 	got, err := Load(env(map[string]string{
+		BochaEnabledEnv:  "true",
 		BochaEndpointEnv: "https://bocha.example.com/search",
 		BochaAPIKeyEnv:   "sensitive-value",
 	}))
@@ -210,6 +216,47 @@ func TestLoadEvidenceCursorKeyRingRejectsInvalidConfigurationWithoutLeakingSecre
 				t.Fatalf("error leaked cursor key material: %v", err)
 			}
 		})
+	}
+}
+ 
+func TestLoadProviderEnableFlagsControlInventory(t *testing.T) {
+	got, err := Load(env(map[string]string{
+		BochaAPIKeyEnv: "unused-bocha-key",
+		BraveAPIKeyEnv: "unused-brave-key",
+		TavilyEnabledEnv: "true",
+		TavilyAPIKeyEnv: "tavily-key",
+		SearXNGEnabledEnv: "true",
+		SearXNGEndpointEnv: "https://search.example.com/search",
+	}))
+	if err != nil { t.Fatalf("Load() error = %v", err) }
+	if got.Bocha().Configured() || got.Brave().Configured() {
+		t.Fatal("providers without enabled=true must remain disabled even when credentials exist")
+	}
+	if !got.Tavily().Configured() || got.Tavily().Endpoint() != defaultTavilyEndpoint {
+		t.Fatalf("Tavily default endpoint/configuration = %+v", got.Tavily())
+	}
+	if !got.SearXNG().Configured() {
+		t.Fatal("SearXNG should be enabled by its explicit flag")
+	}
+}
+
+func TestLoadCanEnableBraveWhenCredentialsAreAdded(t *testing.T) {
+	got, err := Load(env(map[string]string{
+		BraveEnabledEnv: "true",
+		BraveAPIKeyEnv: "brave-key",
+	}))
+	if err != nil { t.Fatalf("Load() error = %v", err) }
+	if !got.Brave().Configured() || got.Brave().Endpoint() != defaultBraveEndpoint {
+		t.Fatalf("Brave should be enabled with key and default endpoint: %+v", got.Brave())
+	}
+}
+
+func TestLoadRejectsEnabledProviderWithoutRequiredCredentials(t *testing.T) {
+	if _, err := Load(env(map[string]string{BraveEnabledEnv: "true"})); err == nil {
+		t.Fatal("enabled Brave without API key must fail configuration")
+	}
+	if _, err := Load(env(map[string]string{SearXNGEnabledEnv: "true"})); err == nil {
+		t.Fatal("enabled SearXNG without endpoint must fail configuration")
 	}
 }
 
