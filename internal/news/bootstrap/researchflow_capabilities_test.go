@@ -143,7 +143,9 @@ func TestResearchflowCapabilitiesKeepProviderPoliciesWithoutFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	client, err := platformhttpclient.New(platformhttpclient.Config{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer client.CloseIdleConnections()
 	capabilities, err := NewResearchflowCapabilities(
 		context.Background(), cfg, client, newRepositoryForTest(&newsstorage.MySQLRepository{}),
