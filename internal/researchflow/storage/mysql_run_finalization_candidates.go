@@ -21,7 +21,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT r.run_ref
 		FROM researchflow_runs r
-		WHERE HEX(r.run_ref) > HEX(?)
+		WHERE BINARY r.run_ref > BINARY ?
 			AND (
 				(r.status = 'running' AND (r.termination_reason IS NULL OR r.termination_reason = '') AND (
 					r.deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
@@ -46,7 +46,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 				SELECT 1 FROM researchflow_attempts a
 				WHERE a.run_ref = r.run_ref AND a.status = 'running'
 			)
-		ORDER BY HEX(r.run_ref) LIMIT ?`, afterRunRef, limit)
+		ORDER BY BINARY r.run_ref LIMIT ?`, afterRunRef, limit)
 	if err != nil {
 		return nil, fmt.Errorf("query finalizable Researchflow Runs: %w", err)
 	}
