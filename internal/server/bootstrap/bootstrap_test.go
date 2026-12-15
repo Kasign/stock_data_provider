@@ -165,6 +165,8 @@ func TestStopConsumersThenCloseResourcesHandlesMissingLifecycle(t *testing.T) {
 func TestNewDiagnosticsServiceRegistersNewsParserAndProviderConfigChecks(t *testing.T) {
 	newsConfig, err := newscontract.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
+		case newscontract.BochaEnabledEnv:
+			return "true", true
 		case newscontract.BochaEndpointEnv:
 			return "https://bocha.example/v1/search", true
 		case newscontract.BochaAPIKeyEnv:
