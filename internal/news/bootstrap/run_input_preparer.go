@@ -127,14 +127,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 
 	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
 	prepared.SearchCandidateCount = len(candidates)
-	idempotencyIdentity := strings.TrimSpace(idempotencyKey)
-	if idempotencyIdentity == "" {
-		fallbackInput := append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...)
-		fallback := sha256.Sum256(fallbackInput)
-		idempotencyIdentity = hex.EncodeToString(fallback[:])
-	}
-	runKeyBytes := sha256.Sum256([]byte("news-search-ingest\x00" + idempotencyIdentity + "\x00" + templateRef + "\x00" + templateVersion))
-	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
+	runKey := searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters)
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
 	prepared.SearchIngestFailedCount = ingest.Failed
@@ -353,4 +346,16 @@ func containsDiagnostic(values []string, target string) bool {
 		}
 	}
 	return false
+}
+
+
+func searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage) string {
+	identity := strings.TrimSpace(idempotencyKey)
+	if identity == "" {
+		fallbackInput := append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...)
+		fallback := sha256.Sum256(fallbackInput)
+		identity = hex.EncodeToString(fallback[:])
+	}
+	digest := sha256.Sum256([]byte("news-search-ingest\x00" + identity + "\x00" + templateRef + "\x00" + templateVersion))
+	return "prepare-" + hex.EncodeToString(digest[:])
 }

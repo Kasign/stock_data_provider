@@ -1,6 +1,6 @@
 # News Provider 接入与诊断规范
 
-更新时间：2026-12-14
+更新时间：2026-12-15
 适用分支：`repair_all`
 
 ## 1. Provider 边界

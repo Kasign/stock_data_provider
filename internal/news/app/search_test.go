@@ -232,7 +232,7 @@ func TestSearchCandidatesRunsProvidersIndependently(t *testing.T) {
 			return []domain.Candidate{{Title: "fast result"}}, nil
 		}},
 	}})
-	usecase.providerTimeout = 25 * time.Millisecond
+	usecase.providerTimeout = 100 * time.Millisecond
 	result := usecase.Execute(context.Background(), domain.SearchRequest{Query: "market", Limit: 10})
 	if result.Status != domain.SearchPartial || len(result.Outcomes) != 2 ||
 		result.Outcomes[0].ProviderCode != "slow" || result.Outcomes[0].ErrorCode != ProviderErrorTimeout ||

@@ -183,3 +183,18 @@ func TestAssociateSearchCandidateUsesExplicitTickerOrFullCompanyName(t *testing.
 		t.Fatalf("explicit ticker match did not associate target: %+v", byTicker.SubjectRefs)
 	}
 }
+
+func TestSearchCandidateIngestRunKeyIsStableAcrossRetries(t *testing.T) {
+	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}}}`)
+	first := searchCandidateIngestRunKey("create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters)
+	retry := searchCandidateIngestRunKey("create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters)
+	otherRequest := searchCandidateIngestRunKey("create-run-idem-2", reportResearchTemplateRef, "1.1.0", parameters)
+	if first == "" || first != retry || first == otherRequest {
+		t.Fatalf("CreateRun ingest key is not stable/scoped: first=%q retry=%q other=%q", first, retry, otherRequest)
+	}
+	fallbackFirst := searchCandidateIngestRunKey("", reportResearchTemplateRef, "1.1.0", parameters)
+	fallbackRetry := searchCandidateIngestRunKey("", reportResearchTemplateRef, "1.1.0", parameters)
+	if fallbackFirst != fallbackRetry {
+		t.Fatalf("fallback ingest key depends on preparation time: %q != %q", fallbackFirst, fallbackRetry)
+	}
+}
