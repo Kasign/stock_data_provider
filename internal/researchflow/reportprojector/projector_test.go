@@ -439,9 +439,9 @@ func TestClassifyNewsTimePositionPrefersVerifiedAvailabilityTime(t *testing.T) {
 		t.Fatalf("verified post-close availability must be distinguished, got %q", got)
 	}
 
-	availableAt = nil
+	var noAvailableAt *time.Time
 	publishedAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC)
-	got = classifyNewsTimePosition(&publishedAt, availableAt, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(&publishedAt, noAvailableAt, tradeDates, systemAsOf)
 	if !strings.Contains(got, "来源发布时间显示为目标交易日收盘后") || strings.Contains(got, "已验证") {
 		t.Fatalf("unverified publication time must be described as source-declared, got %q", got)
 	}
