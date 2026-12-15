@@ -245,8 +245,8 @@ jobs:
           NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
         run: |
           set -o pipefail
-          go test ./internal/server/bootstrap -run '^TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions$' -count=1 -v 2>&1 | tee /tmp/news_feed_composition.log
-          grep -Fq -- '--- PASS: TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions (' /tmp/news_feed_composition.log
+          go test ./internal/server/bootstrap -run '^TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies$' -count=1 -v 2>&1 | tee /tmp/news_feed_composition.log
+          grep -Fq -- '--- PASS: TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies (' /tmp/news_feed_composition.log
   research-module-validation:
     name: Research module format, tests, race and vet
     runs-on: ubuntu-latest
