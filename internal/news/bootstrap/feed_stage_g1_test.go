@@ -14,10 +14,10 @@ import (
 
 func g1BootstrapValues() map[string]string {
 	return map[string]string{
-		newsconfig.CNINFOEnabledEnv: "true",
-		newsconfig.CNINFOPageSizeEnv: "30",
+		newsconfig.CNINFOEnabledEnv:      "true",
+		newsconfig.CNINFOPageSizeEnv:     "30",
 		newsconfig.CNINFOLookbackDaysEnv: "30",
-		newsconfig.CNINFOMarketsEnv: "sse,szse",
+		newsconfig.CNINFOMarketsEnv:      "sse,szse",
 	}
 }
 

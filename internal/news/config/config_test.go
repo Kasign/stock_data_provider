@@ -1,11 +1,11 @@
 package config
 
 import (
-	"time"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
@@ -82,7 +82,7 @@ func TestLoadRejectsIncompleteCredentialPairsWithoutLeakingValues(t *testing.T) 
 			values: map[string]string{BochaEnabledEnv: "true"},
 		},
 		{
-			name: "enabled with whitespace key",
+			name:   "enabled with whitespace key",
 			values: map[string]string{BochaEnabledEnv: "true", BochaAPIKeyEnv: "   "},
 		},
 		{
@@ -219,17 +219,19 @@ func TestLoadEvidenceCursorKeyRingRejectsInvalidConfigurationWithoutLeakingSecre
 		})
 	}
 }
- 
+
 func TestLoadProviderEnableFlagsControlInventory(t *testing.T) {
 	got, err := Load(env(map[string]string{
-		BochaAPIKeyEnv: "unused-bocha-key",
-		BraveAPIKeyEnv: "unused-brave-key",
-		TavilyEnabledEnv: "true",
-		TavilyAPIKeyEnv: "tavily-key",
-		SearXNGEnabledEnv: "true",
+		BochaAPIKeyEnv:     "unused-bocha-key",
+		BraveAPIKeyEnv:     "unused-brave-key",
+		TavilyEnabledEnv:   "true",
+		TavilyAPIKeyEnv:    "tavily-key",
+		SearXNGEnabledEnv:  "true",
 		SearXNGEndpointEnv: "https://search.example.com/search",
 	}))
-	if err != nil { t.Fatalf("Load() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
 	if got.Bocha().Configured() || got.Brave().Configured() {
 		t.Fatal("providers without enabled=true must remain disabled even when credentials exist")
 	}
@@ -244,7 +246,7 @@ func TestLoadProviderEnableFlagsControlInventory(t *testing.T) {
 func TestLoadCanEnableBraveWhenCredentialsAreAdded(t *testing.T) {
 	got, err := Load(env(map[string]string{
 		BraveEnabledEnv: "true",
-		BraveAPIKeyEnv: "brave-key",
+		BraveAPIKeyEnv:  "brave-key",
 	}))
 	if err != nil { t.Fatalf("Load() error = %v", err) }
 	if !got.Brave().Configured() || got.Brave().Endpoint() != defaultBraveEndpoint {
@@ -260,7 +262,7 @@ func TestLoadRejectsEnabledProviderWithoutRequiredCredentials(t *testing.T) {
 		t.Fatal("enabled SearXNG without endpoint must fail configuration")
 	}
 }
- 
+
 func TestLoadBuildsProviderOutputPoliciesFromEnabledProviders(t *testing.T) {
 	got, err := Load(env(map[string]string{
 		BochaEnabledEnv: "true", BochaAPIKeyEnv: "bocha-key",
@@ -283,9 +285,13 @@ func TestLoadBuildsProviderOutputPoliciesFromEnabledProviders(t *testing.T) {
 		}
 	}
 	for _, code := range []string{"bocha", "tavily", "searxng"} {
-		if !codes[code] { t.Errorf("missing built-in policy for enabled provider %s", code) }
+		if !codes[code] {
+			t.Errorf("missing built-in policy for enabled provider %s", code)
+		}
 	}
-	if codes["brave_news"] { t.Fatal("disabled Brave must not receive an active provider policy") }
+	if codes["brave_news"] {
+		t.Fatal("disabled Brave must not receive an active provider policy")
+	}
 }
 
 func mustLoad(t *testing.T, values map[string]string) Config {

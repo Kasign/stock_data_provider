@@ -115,10 +115,12 @@ func TestResolveRequestParamsBuildsShanghaiDateRangeAtExecutionTime(t *testing.T
 	at := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC) // 14:00 in Shanghai
 	got, ok := resolveRequestParams(map[string]string{
 		"pageSize": "30",
-		"seDate": "{{date_range:30}}",
-		"column": "sse",
+		"seDate":   "{{date_range:30}}",
+		"column":   "sse",
 	}, at)
-	if !ok { t.Fatal("valid date-range token was rejected") }
+	if !ok {
+		t.Fatal("valid date-range token was rejected")
+	}
 	if got["seDate"] != "2026-11-15~2026-12-15" {
 		t.Fatalf("date range=%q, want 2026-11-15~2026-12-15", got["seDate"])
 	}

@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	CNINFOEnabledEnv            = "NEWS_CNINFO_ENABLED"
-	CNINFOPageSizeEnv           = "NEWS_CNINFO_PAGE_SIZE"
-	CNINFOLookbackDaysEnv       = "NEWS_CNINFO_LOOKBACK_DAYS"
-	CNINFOMarketsEnv            = "NEWS_CNINFO_MARKETS"
+	CNINFOEnabledEnv           = "NEWS_CNINFO_ENABLED"
+	CNINFOPageSizeEnv          = "NEWS_CNINFO_PAGE_SIZE"
+	CNINFOLookbackDaysEnv      = "NEWS_CNINFO_LOOKBACK_DAYS"
+	CNINFOMarketsEnv           = "NEWS_CNINFO_MARKETS"
 	maximumFeedSources         = 32
 	defaultFeedIngestRetention = 24 * time.Hour
 )
@@ -157,47 +157,47 @@ func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
 		effectiveAt := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC)
 		entry := feedSourceJSON{
 			SourceID: "cninfo", EndpointID: endpointID,
-			URL: "http://www.cninfo.com.cn/new/hisAnnouncement/query",
+			URL:           "http://www.cninfo.com.cn/new/hisAnnouncement/query",
 			PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
-			AccessMethod: domain.AccessOfficialAPI,
-			SourcePolicyVersionID: "cninfo-source-policy-v1",
-			EndpointPolicyVersionID: endpointPolicyVersion,
-			ProviderCode: "cninfo",
-			ProviderOutputPolicyRef: "cninfo-provider-output-policy",
+			AccessMethod:                  domain.AccessOfficialAPI,
+			SourcePolicyVersionID:         "cninfo-source-policy-v1",
+			EndpointPolicyVersionID:       endpointPolicyVersion,
+			ProviderCode:                  "cninfo",
+			ProviderOutputPolicyRef:       "cninfo-provider-output-policy",
 			ProviderOutputPolicyVersionID: "cninfo-provider-output-policy-v1",
 			RequestParams: map[string]string{
-				"pageNum": "1",
-				"pageSize": strconv.Itoa(pageSize),
-				"column": market,
-				"tabName": "fulltext",
-				"seDate": "{{date_range:" + strconv.Itoa(lookbackDays) + "}}",
+				"pageNum":   "1",
+				"pageSize":  strconv.Itoa(pageSize),
+				"column":    market,
+				"tabName":   "fulltext",
+				"seDate":    "{{date_range:" + strconv.Itoa(lookbackDays) + "}}",
 				"isHLtitle": "true",
 			},
 			SourcePolicy: feedSourcePolicyJSON{
-				Status: domain.AuthorizationApproved,
-				AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
-				AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-				AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
-				AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
+				Status:                domain.AuthorizationApproved,
+				AllowedAccessMethods:  []domain.AccessMethod{domain.AccessOfficialAPI},
+				AllowedPurposes:       []domain.Purpose{domain.PurposeInternalPersonalResearch},
+				AllowedContentKinds:   []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
+				AllowedStorageModes:   []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
 				AllowedMetadataFields: []string{"announcements.announcementTime"},
-				MaxRetentionSeconds: int64((24 * time.Hour).Seconds()),
-				EffectiveAt: effectiveAt,
-				EvidenceRef: "personal-use:cninfo",
+				MaxRetentionSeconds:   int64((24 * time.Hour).Seconds()),
+				EffectiveAt:           effectiveAt,
+				EvidenceRef:           "personal-use:cninfo",
 			},
 			EndpointPolicy: &feedEndpointPolicyJSON{
-				Status: domain.AuthorizationApproved,
-				AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
-				AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-				AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
-				AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
+				Status:                domain.AuthorizationApproved,
+				AllowedAccessMethods:  []domain.AccessMethod{domain.AccessOfficialAPI},
+				AllowedPurposes:       []domain.Purpose{domain.PurposeInternalPersonalResearch},
+				AllowedContentKinds:   []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
+				AllowedStorageModes:   []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
 				AllowedMetadataFields: []string{"announcements.announcementTime"},
-				EffectiveAt: effectiveAt,
-				EvidenceRef: "personal-use:" + endpointID,
+				EffectiveAt:           effectiveAt,
+				EvidenceRef:           "personal-use:" + endpointID,
 			},
 			URLPolicy: feedURLPolicyJSON{
 				AllowedSchemes: []string{"http"},
-				AllowedHosts: []string{"www.cninfo.com.cn"},
-				AllowedPorts: []uint16{80},
+				AllowedHosts:   []string{"www.cninfo.com.cn"},
+				AllowedPorts:   []uint16{80},
 			},
 			MaxResponseBytes: 1 << 20,
 		}

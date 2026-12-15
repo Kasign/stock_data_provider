@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	cninfoDisclosureSampleHash = "ecd135102d8d1b2726c6348835df76fa4b90f0b1cdaf9e1f56765bbce9c30d01"
+	cninfoDisclosureSampleHash  = "ecd135102d8d1b2726c6348835df76fa4b90f0b1cdaf9e1f56765bbce9c30d01"
 	cninfoDisclosureEffectiveAt = "2026-11-27T00:00:00Z"
 )
 
@@ -32,26 +32,26 @@ func defaultAvailabilityQualifications(sources []FeedSource) ([]app.Availability
 			continue
 		}
 		qualification := app.AvailabilitySourceQualification{
-			QualificationRef: "availability-qualification-" + source.EndpointID + "-v1",
-			SourceID: source.SourceID,
-			EndpointID: source.EndpointID,
-			ProviderCode: source.ProviderCode,
-			SourcePolicyVersionID: source.SourcePolicyVersionID,
-			EndpointPolicyVersionID: source.EndpointPolicyVersionID,
-			ProviderOutputPolicyRef: source.ProviderOutputPolicyRef,
+			QualificationRef:               "availability-qualification-" + source.EndpointID + "-v1",
+			SourceID:                       source.SourceID,
+			EndpointID:                     source.EndpointID,
+			ProviderCode:                   source.ProviderCode,
+			SourcePolicyVersionID:          source.SourcePolicyVersionID,
+			EndpointPolicyVersionID:        source.EndpointPolicyVersionID,
+			ProviderOutputPolicyRef:        source.ProviderOutputPolicyRef,
 			ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
-			FieldPath: "announcements.announcementTime",
-			ParserVersion: "cninfo-disclosure-date-conservative-v1",
-			ReviewRuleVersion: "cninfo-disclosure-review-v1",
-			DeclaredTimezoneOrOffset: "+08:00",
-			AllowedPrecisions: []domain.AvailabilityTimePrecision{domain.AvailabilityTimePrecisionDisclosureBoundary},
-			OfficialSemanticsRef: "CSRC指定法定披露渠道：announcementTime为披露日",
-			DateBoundarySemanticsRef: "DEC-PLAT-002-073:disclosure-date-end-of-day-v1",
-			EndpointAuthorizationRef: "personal-use:cninfo-official-api",
-			VersionBindingRef: "NEWS-CTR-001 1.19.1 sample " + cninfoDisclosureSampleHash,
-			RawResponseSampleHash: cninfoDisclosureSampleHash,
-			Status: app.AvailabilitySourceQualificationQualified,
-			EffectiveAt: effectiveAt.UTC(),
+			FieldPath:                      "announcements.announcementTime",
+			ParserVersion:                  "cninfo-disclosure-date-conservative-v1",
+			ReviewRuleVersion:              "cninfo-disclosure-review-v1",
+			DeclaredTimezoneOrOffset:       "+08:00",
+			AllowedPrecisions:              []domain.AvailabilityTimePrecision{domain.AvailabilityTimePrecisionDisclosureBoundary},
+			OfficialSemanticsRef:           "CSRC指定法定披露渠道：announcementTime为披露日",
+			DateBoundarySemanticsRef:       "DEC-PLAT-002-073:disclosure-date-end-of-day-v1",
+			EndpointAuthorizationRef:       "personal-use:cninfo-official-api",
+			VersionBindingRef:              "NEWS-CTR-001 1.19.1 sample " + cninfoDisclosureSampleHash,
+			RawResponseSampleHash:          cninfoDisclosureSampleHash,
+			Status:                         app.AvailabilitySourceQualificationQualified,
+			EffectiveAt:                    effectiveAt.UTC(),
 		}
 		if err := qualification.Validate(); err != nil {
 			return nil, fmt.Errorf("invalid built-in CNINFO availability qualification %q: %w", qualification.QualificationRef, err)
@@ -106,7 +106,9 @@ func validateQualificationBindings(
 
 func containsMetadataField(values []string, target string) bool {
 	for _, value := range values {
-		if value == target { return true }
+		if value == target {
+			return true
+		}
 	}
 	return false
 }

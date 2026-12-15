@@ -139,7 +139,9 @@ func TestResearchflowCapabilitiesKeepProviderPoliciesWithoutFeed(t *testing.T) {
 			return "", false
 		}
 	}))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	client, err := platformhttpclient.New(platformhttpclient.Config{})
 	if err != nil { t.Fatal(err) }
 	defer client.CloseIdleConnections()
