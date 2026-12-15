@@ -473,7 +473,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	for _, expected := range []string{
 		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善", "brave", "贵州茅台", "www.sse.com.cn",
 		"发现渠道", "发布域名", "news_available_at_unverified", "新闻事实", "来源摘录陈述", "量化结果", "发布时间",
-		"研究标的", "量化交易日", "600519.SH", "直接涉及本次研究标的", "目标交易日之后发布",
+		"研究标的", "量化交易日", "600519.SH", "主体引用匹配研究标的代码（候选关联，尚未核实）", "目标交易日之后发布",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)

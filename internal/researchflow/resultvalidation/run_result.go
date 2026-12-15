@@ -311,16 +311,15 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: Quant risk projection: %v", ErrRunResultNotPersistable, err)
 	}
-	// Registry treats rejected/failed as non-completed. For the Risk owner these
-	// remain reportable only when their decision status maps exactly and no
-	// quality error remains.
+	// A rejected Risk result is a valid terminal decision. A failed result remains
+	// non-usable and is reportable only as an authoritative unknown decision.
 	switch source.Result.ResultStatus {
 	case "completed":
 		if projected.Status != "pass" || !validated.Usable {
 			return RiskDecision{}, fmt.Errorf("%w: completed risk result is not a usable pass decision", ErrRunResultNotPersistable)
 		}
 	case "rejected":
-		if projected.Status != "reject" || len(validated.ReasonCodes) != 1 || validated.ReasonCodes[0] != "result_not_completed" {
+		if projected.Status != "reject" || !validated.Usable || len(validated.ReasonCodes) != 0 {
 			return RiskDecision{}, fmt.Errorf("%w: rejected risk result is not a valid reject decision", ErrRunResultNotPersistable)
 		}
 	case "failed":
