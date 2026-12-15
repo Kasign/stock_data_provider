@@ -51,7 +51,7 @@ func TestMariaDBListSchedulableRunRefsUsesKeysetAndSkipsInactiveRuns(t *testing.
 	now := time.Now().UTC()
 	fingerprint := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	refs := []string{prefix + "a", prefix + "b", prefix + "c", prefix + "d", prefix + "e", prefix + "f"}
+	refs := []string{prefix + "A", prefix + "a", prefix + "b", prefix + "c", prefix + "d", prefix + "e", prefix + "f"}
 	for index, runRef := range refs {
 		stageRef := "scheduler-candidate-stage-" + fmt.Sprintf("%d", index) + "-" + suffix
 		record := application.CreateRunRecord{
