@@ -532,7 +532,7 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 	for _, expected := range []string{
 		"拒绝（Reject）",
 		"可交易性硬门禁已触发",
-		"tradability_unverified",
+		"可交易性尚未验证",
 		"该风险结论具有约束性",
 		"不得给出可操作交易结论",
 	} {
