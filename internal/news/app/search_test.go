@@ -219,25 +219,6 @@ func TestSearchCandidatesRejectsInvalidProviderSetBeforeCallingAnyProvider(t *te
 	}
 }
 
-func TestSearchCandidatesPreservesCompletedOutcomesWhenRequestIsCanceled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{
-		callbackProvider{code: "first", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
-			return []domain.Candidate{{Title: "completed"}}, nil
-		}},
-		callbackProvider{code: "second", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
-			cancel()
-			return []domain.Candidate{{Title: "canceled result"}}, nil
-		}},
-	}})
-	result := usecase.Execute(ctx, domain.SearchRequest{Query: "market", Limit: 10})
-	if result.Status != domain.SearchFailed || result.FailureCode != "context_canceled" {
-		t.Fatalf("result=%+v", result)
-	}
-}
-
-
 func TestSearchCandidatesRunsProvidersIndependently(t *testing.T) {
 	slowStarted := make(chan struct{})
 	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{

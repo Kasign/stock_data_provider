@@ -116,7 +116,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 			ProviderCode: outcome.ProviderCode, Status: string(outcome.Status),
 			CandidateCount: outcome.CandidateCount, ErrorCode: outcome.ErrorCode,
 			Retryable: outcome.Retryable, DurationNS: outcome.Duration.Nanoseconds(),
-			ObservedAt: outcome.ObservedAt.UTC(), IngestStatus: "not_run",
+			ObservedAt: outcome.ObservedAt.UTC(), IngestStatus: "not_run", IngestFailureReasons: map[string]int{},
 		})
 	}
 	if searchResult.Status == newsdomain.SearchFailed || searchResult.Status == newsdomain.SearchPartial {
