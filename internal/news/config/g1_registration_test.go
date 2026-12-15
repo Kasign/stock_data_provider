@@ -108,8 +108,7 @@ const g1QualificationsJSON = `[
 func g1Env() map[string]string {
 	return map[string]string{
 		FeedSourcesEnv:                g1FeedSourcesJSON,
-		ProviderOutputPoliciesEnv:     g1ProviderPoliciesJSON,
-		AvailabilityQualificationsEnv: g1QualificationsJSON,
+			AvailabilityQualificationsEnv: g1QualificationsJSON,
 	}
 }
 
@@ -133,8 +132,9 @@ func TestLoadG1RegistrationsFromTrustedConfig(t *testing.T) {
 		t.Fatalf("provider policy binding missing: %+v", source)
 	}
 	policies := cfg.ProviderOutputPolicies()
-	if len(policies) != 1 || policies[0].PolicyRef != "cninfo-provider-output-policy" {
-		t.Fatalf("provider policies=%+v", policies)
+	if len(policies) != 1 || policies[0].PolicyRef != "cninfo-provider-output-policy" ||
+		policies[0].PolicyVersion != "cninfo-provider-output-policy-v1" {
+		t.Fatalf("built-in provider policies=%+v", policies)
 	}
 	qualifications := cfg.AvailabilityQualifications()
 	if len(qualifications) != 1 || qualifications[0].QualificationRef != "availability-qualification-cninfo-disclosure-v1" {
@@ -155,14 +155,16 @@ func TestLoadG1RejectsQualificationWithoutMatchingSource(t *testing.T) {
 	}
 }
 
-func TestLoadG1RejectsProviderPolicyBindingMismatch(t *testing.T) {
+func TestLoadG1ProviderPolicyIsNotEnvironmentConfigured(t *testing.T) {
 	values := g1Env()
-	values[ProviderOutputPoliciesEnv] = strings.Replace(
-		g1ProviderPoliciesJSON, `"policy_version": "cninfo-provider-output-policy-v1"`,
-		`"policy_version": "cninfo-provider-output-policy-v2"`, 1,
-	)
-	if _, err := Load(env(values)); err == nil {
-		t.Fatal("provider policy version mismatch must be rejected")
+	values["NEWS_PROVIDER_OUTPUT_POLICIES_JSON"] = "not-json"
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatalf("obsolete provider policy JSON must be ignored after removal: %v", err)
+	}
+	policies := cfg.ProviderOutputPolicies()
+	if len(policies) != 1 || policies[0].ProviderCode != "cninfo" {
+		t.Fatalf("built-in provider policies=%+v", policies)
 	}
 }
 

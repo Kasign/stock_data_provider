@@ -137,7 +137,25 @@ func Load(env platformconfig.Env) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	providerPolicies, err := loadProviderOutputPolicies(env)
+	providerCodes := make([]string, 0, 5)
+	if bocha.Configured() {
+		providerCodes = append(providerCodes, "bocha")
+	}
+	if tavily.Configured() {
+		providerCodes = append(providerCodes, "tavily")
+	}
+	if brave.Configured() {
+		providerCodes = append(providerCodes, "brave_news")
+	}
+	if searxng.Configured() {
+		providerCodes = append(providerCodes, "searxng")
+	}
+	for _, source := range feedSources {
+		if source.ProviderCode != "" {
+			providerCodes = append(providerCodes, source.ProviderCode)
+		}
+	}
+	providerPolicies, err := defaultProviderOutputPolicies(providerCodes)
 	if err != nil {
 		return Config{}, err
 	}
