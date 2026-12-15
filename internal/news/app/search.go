@@ -13,8 +13,8 @@ const defaultSearchProviderTimeout = 20 * time.Second
 
 // SearchCandidates 并行执行各 Provider 查询并保留 Provider 级结果；不持久化、不缓存。
 type SearchCandidates struct {
-	providers ProviderSet
-	now func() time.Time
+	providers       ProviderSet
+	now             func() time.Time
 	providerTimeout time.Duration
 }
 
@@ -23,11 +23,11 @@ func NewSearchCandidates(providers ProviderSet) *SearchCandidates {
 }
 
 type providerSearchResult struct {
-	index int
-	candidates []domain.Candidate
-	err error
-	startedAt time.Time
-	finishedAt time.Time
+	index           int
+	candidates      []domain.Candidate
+	err             error
+	startedAt       time.Time
+	finishedAt      time.Time
 	requestCanceled bool
 }
 
@@ -43,15 +43,23 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 	if ctx == nil {
 		return domain.SearchResult{Status: domain.SearchFailed, FailureCode: "invalid_context"}
 	}
-	if err := ctx.Err(); err != nil { return canceledSearchResult(domain.SearchResult{}, err) }
+	if err := ctx.Err(); err != nil {
+		return canceledSearchResult(domain.SearchResult{}, err)
+	}
 	providers := s.providers.All()
 	if err := ctx.Err(); err != nil { return canceledSearchResult(domain.SearchResult{}, err) }
-	if len(providers) == 0 { return domain.SearchResult{Status: domain.SearchSkipped, FailureCode: "no_provider_configured"} }
+	if len(providers) == 0 {
+		return domain.SearchResult{Status: domain.SearchSkipped, FailureCode: "no_provider_configured"}
+	}
 	codes, valid := validateProviderSet(providers)
-	if !valid { return domain.SearchResult{Status: domain.SearchFailed, FailureCode: "provider_registry_invalid"} }
+	if !valid {
+		return domain.SearchResult{Status: domain.SearchFailed, FailureCode: "provider_registry_invalid"}
+	}
 
 	timeout := s.providerTimeout
-	if timeout <= 0 { timeout = defaultSearchProviderTimeout }
+	if timeout <= 0 {
+		timeout = defaultSearchProviderTimeout
+	}
 	results := make(chan providerSearchResult, len(providers))
 	for index, provider := range providers {
 		go func(index int, provider Provider) {
@@ -69,7 +77,7 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 				err = providerErr
 				candidates = nil
 			}
-			results <- providerSearchResult{index:index, candidates:candidates, err:err, startedAt:started, finishedAt:finished, requestCanceled:requestCanceled}
+			results <- providerSearchResult{index: index, candidates: candidates, err: err, startedAt: started, finishedAt: finished, requestCanceled: requestCanceled}
 		}(index, provider)
 	}
 
@@ -100,12 +108,16 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 func buildProviderSearchResult(completed []*providerSearchResult, codes []string, request domain.SearchRequest, now func() time.Time, requestErr error) domain.SearchResult {
 	result := domain.SearchResult{Status: domain.SearchEmpty}
 	for index, value := range completed {
-		if value == nil || value.requestCanceled { continue }
+		if value == nil || value.requestCanceled {
+			continue
+		}
 		finished := value.finishedAt
-		if finished.IsZero() { finished = now() }
+		if finished.IsZero() {
+			finished = now()
+		}
 		outcome := domain.ProviderOutcome{
-			ProviderCode:codes[index], QueryDimension:request.QueryDimension, Status:domain.ProviderSuccess,
-			CandidateCount:len(value.candidates), ObservedAt:finished, Duration:finished.Sub(value.startedAt),
+			ProviderCode: codes[index], QueryDimension: request.QueryDimension, Status: domain.ProviderSuccess,
+			CandidateCount: len(value.candidates), ObservedAt: finished, Duration: finished.Sub(value.startedAt),
 		}
 		candidates := value.candidates
 		if value.err != nil {
@@ -116,13 +128,17 @@ func buildProviderSearchResult(completed []*providerSearchResult, codes []string
 			if errors.As(value.err, &providerErr) {
 				outcome.ErrorCode = normalizeProviderErrorCode(providerErr.Code)
 				outcome.Retryable = providerErrorRetryable(outcome.ErrorCode, providerErr.Retryable)
-				if providerErr.Skipped && outcome.ErrorCode == ProviderErrorNotConfigured { outcome.Status = domain.ProviderSkipped }
+				if providerErr.Skipped && outcome.ErrorCode == ProviderErrorNotConfigured {
+					outcome.Status = domain.ProviderSkipped
+				}
 			} else if errors.Is(value.err, context.DeadlineExceeded) {
 				outcome.ErrorCode = ProviderErrorTimeout
 				outcome.Retryable = true
 			}
 			candidates = nil
-		} else if len(candidates) == 0 { outcome.Status = domain.ProviderEmpty }
+		} else if len(candidates) == 0 {
+			outcome.Status = domain.ProviderEmpty
+		}
 		result.Outcomes = append(result.Outcomes, outcome)
 		for i := range candidates {
 			candidates[i].ProviderCode = codes[index]
@@ -130,7 +146,9 @@ func buildProviderSearchResult(completed []*providerSearchResult, codes []string
 		}
 		result.Candidates = append(result.Candidates, candidates...)
 	}
-	if requestErr != nil { return canceledSearchResult(result, requestErr) }
+	if requestErr != nil {
+		return canceledSearchResult(result, requestErr)
+	}
 	summarizeSearchResult(&result)
 	return result
 }
@@ -140,10 +158,16 @@ func validateProviderSet(providers []Provider) ([]string, bool) {
 	codes := make([]string, len(providers))
 	seen := make(map[string]struct{}, len(providers))
 	for index, provider := range providers {
-		if provider == nil { return nil, false }
+		if provider == nil {
+			return nil, false
+		}
 		code := provider.Code()
-		if code == "" || strings.TrimSpace(code) != code { return nil, false }
-		if _, exists := seen[code]; exists { return nil, false }
+		if code == "" || strings.TrimSpace(code) != code {
+			return nil, false
+		}
+		if _, exists := seen[code]; exists {
+			return nil, false
+		}
 		seen[code] = struct{}{}
 		codes[index] = code
 	}
@@ -153,7 +177,9 @@ func validateProviderSet(providers []Provider) ([]string, bool) {
 func canceledSearchResult(result domain.SearchResult, err error) domain.SearchResult {
 	result.Status = domain.SearchFailed
 	result.FailureCode = "context_canceled"
-	if errors.Is(err, context.DeadlineExceeded) { result.FailureCode = "context_deadline_exceeded" }
+	if errors.Is(err, context.DeadlineExceeded) {
+		result.FailureCode = "context_deadline_exceeded"
+	}
 	return result
 }
 
@@ -161,9 +187,12 @@ func summarizeSearchResult(result *domain.SearchResult) {
 	succeeded, failed, skipped := 0, 0, 0
 	for _, outcome := range result.Outcomes {
 		switch outcome.Status {
-		case domain.ProviderSuccess, domain.ProviderEmpty: succeeded++
-		case domain.ProviderFailed: failed++
-		case domain.ProviderSkipped: skipped++
+		case domain.ProviderSuccess, domain.ProviderEmpty:
+			succeeded++
+		case domain.ProviderFailed:
+			failed++
+		case domain.ProviderSkipped:
+			skipped++
 		}
 	}
 	switch {
@@ -191,14 +220,18 @@ func normalizeProviderErrorCode(code string) string {
 		ProviderErrorTransportFailed, ProviderErrorRequestInvalid, ProviderErrorResponseInvalid,
 		ProviderErrorBusinessRejected, ProviderErrorUpstreamUnavailable, ProviderErrorNotConfigured:
 		return strings.TrimSpace(code)
-	default: return ProviderErrorUnknown
+	default:
+		return ProviderErrorUnknown
 	}
 }
 
 func providerErrorRetryable(code string, retryable bool) bool {
 	switch code {
-	case ProviderErrorRateLimited, ProviderErrorTimeout, ProviderErrorUpstreamUnavailable: return true
-	case ProviderErrorTransportFailed: return retryable
-	default: return false
+	case ProviderErrorRateLimited, ProviderErrorTimeout, ProviderErrorUpstreamUnavailable:
+		return true
+	case ProviderErrorTransportFailed:
+		return retryable
+	default:
+		return false
 	}
 }

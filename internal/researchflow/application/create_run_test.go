@@ -23,9 +23,9 @@ func (s identityStub) OriginatingRequestID(context.Context) *string           { 
 func (s identityStub) CorrelationID(context.Context) string                   { return s.correlation }
 
 type inputPreparerStub struct {
-	calls int
-	output json.RawMessage
-	err error
+	calls              int
+	output             json.RawMessage
+	err                error
 	lastIdempotencyKey string
 }
 
@@ -38,8 +38,6 @@ func (s *inputPreparerStub) PrepareCreateRunParametersWithIdempotency(ctx contex
 	s.lastIdempotencyKey = key
 	return s.PrepareCreateRunParameters(ctx, templateRef, templateVersion, parameters)
 }
-
-
 
 type clockStub struct{ now time.Time }
 

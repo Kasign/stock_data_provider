@@ -20,32 +20,32 @@ const (
 )
 
 type PreparedProviderOutcome struct {
-	ProviderCode      string    `json:"provider_code"`
-	Status            string    `json:"status"`
-	CandidateCount    int       `json:"candidate_count"`
-	ErrorCode         string    `json:"error_code"`
-	Retryable         bool      `json:"retryable"`
-	DurationNS        int64     `json:"duration_ns"`
-	ObservedAt        time.Time `json:"observed_at"`
-	IngestStatus      string    `json:"ingest_status"`
-	IngestedCount     int       `json:"ingested_count"`
-	IngestFailedCount int       `json:"ingest_failed_count"`
-	IngestFailureCode string    `json:"ingest_failure_code"`
+	ProviderCode         string         `json:"provider_code"`
+	Status               string         `json:"status"`
+	CandidateCount       int            `json:"candidate_count"`
+	ErrorCode            string         `json:"error_code"`
+	Retryable            bool           `json:"retryable"`
+	DurationNS           int64          `json:"duration_ns"`
+	ObservedAt           time.Time      `json:"observed_at"`
+	IngestStatus         string         `json:"ingest_status"`
+	IngestedCount        int            `json:"ingested_count"`
+	IngestFailedCount    int            `json:"ingest_failed_count"`
+	IngestFailureCode    string         `json:"ingest_failure_code"`
 	IngestFailureReasons map[string]int `json:"ingest_failure_reasons,omitempty"`
 }
 
 type PreparedEvidenceParameters struct {
-	Status                  string                    `json:"status"`
-	NewsIDs                 []string                  `json:"news_ids"`
-	FeedNewsCount           int                       `json:"feed_news_count"`
-	SearchStatus            string                    `json:"search_status"`
-	SearchFailureCode       string                    `json:"search_failure_code"`
-	SearchOutcomes          []PreparedProviderOutcome `json:"search_outcomes"`
-	SearchCandidateCount    int                       `json:"search_candidate_count"`
-	SearchIngestedCount     int                       `json:"search_ingested_count"`
-	SearchIngestFailedCount int                       `json:"search_ingest_failed_count"`
-	SearchIngestFailureReasons map[string]int `json:"search_ingest_failure_reasons,omitempty"`
-	Diagnostics             []string                  `json:"diagnostics"`
+	Status                     string                    `json:"status"`
+	NewsIDs                    []string                  `json:"news_ids"`
+	FeedNewsCount              int                       `json:"feed_news_count"`
+	SearchStatus               string                    `json:"search_status"`
+	SearchFailureCode          string                    `json:"search_failure_code"`
+	SearchOutcomes             []PreparedProviderOutcome `json:"search_outcomes"`
+	SearchCandidateCount       int                       `json:"search_candidate_count"`
+	SearchIngestedCount        int                       `json:"search_ingested_count"`
+	SearchIngestFailedCount    int                       `json:"search_ingest_failed_count"`
+	SearchIngestFailureReasons map[string]int            `json:"search_ingest_failure_reasons,omitempty"`
+	Diagnostics                []string                  `json:"diagnostics"`
 }
 
 type PreparedEvidenceOutput = PreparedEvidenceParameters

@@ -15,21 +15,21 @@ import (
 )
 
 type SearchCandidateIngestResult struct {
-	Status       string
-	NewsIDs      []string
-	Ingested     int
-	Failed       int
-	FailureCode  string
+	Status         string
+	NewsIDs        []string
+	Ingested       int
+	Failed         int
+	FailureCode    string
 	FailureReasons map[string]int
-	ProviderRuns []SearchProviderIngestResult
+	ProviderRuns   []SearchProviderIngestResult
 }
 
 type SearchProviderIngestResult struct {
-	ProviderCode string
-	Status       string
-	Ingested     int
-	Failed       int
-	FailureCode  string
+	ProviderCode   string
+	Status         string
+	Ingested       int
+	Failed         int
+	FailureCode    string
 	FailureReasons map[string]int
 }
 
