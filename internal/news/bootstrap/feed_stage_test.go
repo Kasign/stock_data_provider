@@ -10,7 +10,16 @@ import (
 
 func TestFeedRegistrationsPropagateOfficialAPIParams(t *testing.T) {
 	params := map[string]string{"stock": "600036,gssh0600036", "seDate": "2026-10-01~2026-11-27"}
-	source := g1BootstrapConfig(t).FeedSources()[0]
+	var source newsconfig.FeedSource
+	for _, candidate := range g1BootstrapConfig(t).FeedSources() {
+		if candidate.EndpointID == "cninfo-his-announcement" {
+			source = candidate
+			break
+		}
+	}
+	if source.EndpointID == "" {
+		t.Fatal("SZSE CNINFO endpoint registration is missing")
+	}
 	source.RequestParams = params
 	catalog, registrations, err := newFeedSourceCatalog([]newsconfig.FeedSource{source})
 	if err != nil {
