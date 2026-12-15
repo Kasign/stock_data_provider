@@ -191,6 +191,32 @@ func isOfficialAPIAccessMethod(method domain.AccessMethod) bool {
 	return method == domain.AccessOfficialAPI
 }
 
+// resolveRequestParams expands only the code-owned date-range token used by CNINFO.
+// All other fixed source parameters remain unchanged.
+func resolveRequestParams(params map[string]string, at time.Time) (map[string]string, bool) {
+	resolved := make(map[string]string, len(params))
+	for key, value := range params {
+		const prefix = "{{date_range:"
+		if !strings.HasPrefix(value, prefix) {
+			resolved[key] = value
+			continue
+		}
+		if !strings.HasSuffix(value, "}}") {
+			return nil, false
+		}
+		daysRaw := strings.TrimSuffix(strings.TrimPrefix(value, prefix), "}}")
+		days, err := strconv.Atoi(daysRaw)
+		if err != nil || days < 1 || days > 365 || at.IsZero() {
+			return nil, false
+		}
+		shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+		end := at.In(shanghai)
+		start := end.AddDate(0, 0, -days)
+		resolved[key] = start.Format("2006-01-02") + "~" + end.Format("2006-01-02")
+	}
+	return resolved, true
+}
+
 func (u *CollectSource) Execute(ctx context.Context, request CollectSourceRequest) (CollectSourceResult, error) {
 	if u == nil || u.catalog == nil || u.transport == nil || ctx == nil {
 		return CollectSourceResult{}, ErrSourceCollectionRequest
@@ -287,7 +313,11 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	var requestBody io.Reader
 	if officialAPI {
 		httpMethod = http.MethodPost
-		requestBody = strings.NewReader(encodeRequestParams(registration.RequestParams))
+		requestParams, valid := resolveRequestParams(registration.RequestParams, policyEvaluatedAt)
+		if !valid {
+			return CollectSourceResult{}, &SourceCollectionError{Code: "source_request_params_invalid"}
+		}
+		requestBody = strings.NewReader(encodeRequestParams(requestParams))
 	}
 	httpRequest, err := http.NewRequestWithContext(ctx, httpMethod, urlDecision.CanonicalURL, requestBody)
 	if err != nil {

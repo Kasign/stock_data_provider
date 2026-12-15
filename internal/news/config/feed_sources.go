@@ -1,15 +1,14 @@
 package config
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,7 +17,10 @@ import (
 )
 
 const (
-	FeedSourcesEnv             = "NEWS_FEED_SOURCES_JSON"
+	CNINFOEnabledEnv            = "NEWS_CNINFO_ENABLED"
+	CNINFOPageSizeEnv           = "NEWS_CNINFO_PAGE_SIZE"
+	CNINFOLookbackDaysEnv       = "NEWS_CNINFO_LOOKBACK_DAYS"
+	CNINFOMarketsEnv            = "NEWS_CNINFO_MARKETS"
 	maximumFeedSources         = 32
 	defaultFeedIngestRetention = 24 * time.Hour
 )
@@ -112,50 +114,112 @@ type feedURLPolicyJSON struct {
 }
 
 func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
-	raw := strings.TrimSpace(env.String(FeedSourcesEnv, ""))
-	if raw == "" {
+	enabled, err := providerEnabled(env, CNINFOEnabledEnv)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
 		return nil, nil
 	}
-	decoder := json.NewDecoder(bytes.NewBufferString(raw))
-	decoder.DisallowUnknownFields()
-	var entries []feedSourceJSON
-	if err := decoder.Decode(&entries); err != nil {
-		return nil, fmt.Errorf("news config %s must be a valid JSON array", FeedSourcesEnv)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return nil, fmt.Errorf("news config %s must contain exactly one JSON value", FeedSourcesEnv)
-	}
-	if len(entries) == 0 || len(entries) > maximumFeedSources {
-		return nil, fmt.Errorf("news config %s must contain 1..%d feed sources", FeedSourcesEnv, maximumFeedSources)
-	}
 
-	result := make([]FeedSource, 0, len(entries))
-	endpoints := make(map[string]struct{}, len(entries))
-	sourcePolicies := make(map[string]string, len(entries))
-	for _, entry := range entries {
+	pageSize, err := configuredPositiveInt(env, CNINFOPageSizeEnv, 30, 1, 100)
+	if err != nil {
+		return nil, err
+	}
+	lookbackDays, err := configuredPositiveInt(env, CNINFOLookbackDaysEnv, 30, 1, 365)
+	if err != nil {
+		return nil, err
+	}
+	marketsRaw := strings.TrimSpace(env.String(CNINFOMarketsEnv, "sse,szse"))
+	if marketsRaw == "" {
+		marketsRaw = "sse,szse"
+	}
+	markets := strings.Split(marketsRaw, ",")
+	seenMarkets := make(map[string]struct{}, len(markets))
+	result := make([]FeedSource, 0, len(markets))
+	for _, market := range markets {
+		market = strings.ToLower(strings.TrimSpace(market))
+		if market != "sse" && market != "szse" {
+			return nil, fmt.Errorf("news config %s only accepts sse and szse", CNINFOMarketsEnv)
+		}
+		if _, exists := seenMarkets[market]; exists {
+			return nil, fmt.Errorf("news config %s contains duplicate market", CNINFOMarketsEnv)
+		}
+		seenMarkets[market] = struct{}{}
+
+		endpointID := "cninfo-his-announcement-" + market
+		endpointPolicyVersion := "cninfo-endpoint-policy-" + market + "-v1"
+		if market == "szse" {
+			// Keep the existing SZSE endpoint identity while removing its fixed stock/date filter.
+			endpointID = "cninfo-his-announcement"
+			endpointPolicyVersion = "cninfo-endpoint-policy-v1"
+		}
+		effectiveAt := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC)
+		entry := feedSourceJSON{
+			SourceID: "cninfo", EndpointID: endpointID,
+			URL: "http://www.cninfo.com.cn/new/hisAnnouncement/query",
+			PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
+			AccessMethod: domain.AccessOfficialAPI,
+			SourcePolicyVersionID: "cninfo-source-policy-v1",
+			EndpointPolicyVersionID: endpointPolicyVersion,
+			ProviderCode: "cninfo",
+			ProviderOutputPolicyRef: "cninfo-provider-output-policy",
+			ProviderOutputPolicyVersionID: "cninfo-provider-output-policy-v1",
+			RequestParams: map[string]string{
+				"pageNum": "1",
+				"pageSize": strconv.Itoa(pageSize),
+				"column": market,
+				"tabName": "fulltext",
+				"seDate": "{{date_range:" + strconv.Itoa(lookbackDays) + "}}",
+				"isHLtitle": "true",
+			},
+			SourcePolicy: feedSourcePolicyJSON{
+				Status: domain.AuthorizationApproved,
+				AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
+				AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+				AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
+				AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
+				AllowedMetadataFields: []string{"announcements.announcementTime"},
+				MaxRetentionSeconds: int64((24 * time.Hour).Seconds()),
+				EffectiveAt: effectiveAt,
+				EvidenceRef: "personal-use:cninfo",
+			},
+			EndpointPolicy: &feedEndpointPolicyJSON{
+				Status: domain.AuthorizationApproved,
+				AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},
+				AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
+				AllowedContentKinds: []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
+				AllowedStorageModes: []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
+				AllowedMetadataFields: []string{"announcements.announcementTime"},
+				EffectiveAt: effectiveAt,
+				EvidenceRef: "personal-use:" + endpointID,
+			},
+			URLPolicy: feedURLPolicyJSON{
+				AllowedSchemes: []string{"http"},
+				AllowedHosts: []string{"www.cninfo.com.cn"},
+				AllowedPorts: []uint16{80},
+			},
+			MaxResponseBytes: 1 << 20,
+		}
 		value, err := convertFeedSource(entry)
 		if err != nil {
-			return nil, fmt.Errorf("news config %s contains an invalid source registration", FeedSourcesEnv)
+			return nil, fmt.Errorf("built-in CNINFO source %s is invalid: %w", endpointID, err)
 		}
-		key := value.SourceID + "\x00" + value.EndpointID
-		if _, exists := endpoints[key]; exists {
-			return nil, fmt.Errorf("news config %s contains duplicate Source/Endpoint identity", FeedSourcesEnv)
-		}
-		endpoints[key] = struct{}{}
-
-		payload, err := json.Marshal(value.SourcePolicy)
-		if err != nil {
-			return nil, fmt.Errorf("news config %s contains an invalid source policy", FeedSourcesEnv)
-		}
-		sum := sha256.Sum256(payload)
-		policyFingerprint := hex.EncodeToString(sum[:])
-		if previous, exists := sourcePolicies[value.SourceID]; exists && previous != value.SourcePolicyVersionID+"\x00"+value.ExpectedCurrentSourcePolicyVersionID+"\x00"+policyFingerprint {
-			return nil, fmt.Errorf("news config %s contains conflicting policy snapshots for one source", FeedSourcesEnv)
-		}
-		sourcePolicies[value.SourceID] = value.SourcePolicyVersionID + "\x00" + value.ExpectedCurrentSourcePolicyVersionID + "\x00" + policyFingerprint
 		result = append(result, value)
 	}
 	return result, nil
+}
+
+func configuredPositiveInt(env platformconfig.Env, key string, fallback, minimum, maximum int) (int, error) {
+	raw := strings.TrimSpace(env.String(key, ""))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < minimum || value > maximum {
+		return 0, fmt.Errorf("news config %s must be between %d and %d", key, minimum, maximum)
+	}
+	return value, nil
 }
 
 func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
