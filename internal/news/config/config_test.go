@@ -78,12 +78,12 @@ func TestLoadRejectsIncompleteCredentialPairsWithoutLeakingValues(t *testing.T) 
 		values map[string]string
 	}{
 		{
-			name:   "endpoint without key",
+			name:   "enabled without key",
 			values: map[string]string{BochaEnabledEnv: "true"},
 		},
 		{
-			name:   "key without endpoint",
-			values: map[string]string{BochaEnabledEnv: "true", BochaAPIKeyEnv: "do-not-leak-this-secret"},
+			name: "enabled with whitespace key",
+			values: map[string]string{BochaEnabledEnv: "true", BochaAPIKeyEnv: "   "},
 		},
 		{
 			name: "whitespace key",
@@ -101,7 +101,7 @@ func TestLoadRejectsIncompleteCredentialPairsWithoutLeakingValues(t *testing.T) 
 			if err == nil {
 				t.Fatal("Load() error = nil, want incomplete-pair error")
 			}
-			if !strings.Contains(err.Error(), BochaEndpointEnv) ||
+			if !strings.Contains(err.Error(), BochaEnabledEnv) ||
 				!strings.Contains(err.Error(), BochaAPIKeyEnv) {
 				t.Fatalf("error does not identify configuration keys: %v", err)
 			}

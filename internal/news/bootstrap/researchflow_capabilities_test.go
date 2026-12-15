@@ -58,7 +58,7 @@ func TestResearchflowCapabilitiesDeclareFeedAndReturnDefensiveCopies(t *testing.
 	}
 	if len(declaration.ResourceInventories) != 2 ||
 		declaration.ResourceInventories[1].PolicyRef != NewsFeedConfiguredSourcesRef ||
-		len(declaration.ResourceInventories[1].Values) != 1 {
+		len(declaration.ResourceInventories[1].Values) != 2 {
 		t.Fatalf("Feed source inventory is incomplete: %+v", declaration.ResourceInventories)
 	}
 
