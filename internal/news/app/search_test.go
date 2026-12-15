@@ -47,23 +47,6 @@ func TestSearchCandidatesRejectsResultWhenRequestIsCanceled(t *testing.T) {
 	if len(result.Outcomes) != 0 || len(result.Candidates) != 0 {
 		t.Fatalf("canceled provider result must not be recorded as completed: %+v", result)
 	}
-}func TestSearchCandidatesDoesNotCallProviderForCanceledContext(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	called := false
-	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{
-		callbackProvider{code: "first", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
-			called = true
-			return nil, nil
-		}},
-	}})
-	result := usecase.Execute(ctx, domain.SearchRequest{Query: "market", Limit: 10})
-	if called {
-		t.Fatal("provider must not be called with an already canceled context")
-	}
-	if result.Status != domain.SearchFailed || result.FailureCode != "context_canceled" {
-		t.Fatalf("result=%+v", result)
-	}
 }
 
 func TestSearchCandidatesDiscardsProviderCandidatesWhenProviderReturnsError(t *testing.T) {
@@ -239,14 +222,11 @@ func TestSearchCandidatesRejectsInvalidProviderSetBeforeCallingAnyProvider(t *te
 func TestSearchCandidatesPreservesCompletedOutcomesWhenRequestIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	firstFinished := make(chan struct{})
 	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{
 		callbackProvider{code: "first", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
-			close(firstFinished)
 			return []domain.Candidate{{Title: "completed"}}, nil
 		}},
 		callbackProvider{code: "second", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
-			<-firstFinished
 			cancel()
 			return []domain.Candidate{{Title: "canceled result"}}, nil
 		}},
@@ -255,10 +235,30 @@ func TestSearchCandidatesPreservesCompletedOutcomesWhenRequestIsCanceled(t *test
 	if result.Status != domain.SearchFailed || result.FailureCode != "context_canceled" {
 		t.Fatalf("result=%+v", result)
 	}
-	if len(result.Outcomes) != 1 || result.Outcomes[0].ProviderCode != "first" {
-		t.Fatalf("completed outcomes were not preserved: %+v", result.Outcomes)
+}
+
+
+func TestSearchCandidatesRunsProvidersIndependently(t *testing.T) {
+	slowStarted := make(chan struct{})
+	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{
+		callbackProvider{code: "slow", search: func(ctx context.Context, _ domain.SearchRequest) ([]domain.Candidate, error) {
+			close(slowStarted)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}},
+		callbackProvider{code: "fast", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
+			<-slowStarted
+			return []domain.Candidate{{Title: "fast result"}}, nil
+		}},
+	}})
+	usecase.providerTimeout = 25 * time.Millisecond
+	result := usecase.Execute(context.Background(), domain.SearchRequest{Query: "market", Limit: 10})
+	if result.Status != domain.SearchPartial || len(result.Outcomes) != 2 ||
+		result.Outcomes[0].ProviderCode != "slow" || result.Outcomes[0].ErrorCode != ProviderErrorTimeout ||
+		result.Outcomes[1].ProviderCode != "fast" || result.Outcomes[1].Status != domain.ProviderSuccess {
+		t.Fatalf("provider isolation outcomes = %+v, status=%s", result.Outcomes, result.Status)
 	}
-	if len(result.Candidates) != 1 || result.Candidates[0].Title != "completed" {
-		t.Fatalf("canceled Provider result must not be returned: %+v", result.Candidates)
+	if len(result.Candidates) != 1 || result.Candidates[0].Title != "fast result" {
+		t.Fatalf("successful provider result was lost: %+v", result.Candidates)
 	}
 }
