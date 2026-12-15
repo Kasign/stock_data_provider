@@ -18,8 +18,10 @@ func (r *MySQLRunRepository) ListSchedulableRunRefs(ctx context.Context, afterRu
 	if strings.TrimSpace(afterRunRef) != afterRunRef || len(afterRunRef) > 255 || limit < 1 || limit > 1000 {
 		return nil, errors.New("Researchflow schedulable Run cursor or limit is invalid")
 	}
+	// researchflow_runs.run_ref uses utf8mb4_bin, matching Go's bytewise order.
+	// Use the indexed column directly for keyset pagination.
 	rows, err := r.db.QueryContext(ctx, `SELECT run_ref FROM researchflow_runs
-		WHERE BINARY run_ref > BINARY ?
+		WHERE run_ref > ?
 			AND status IN (?, ?, ?)
 			AND (termination_reason IS NULL OR termination_reason = '')
 			AND deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
@@ -28,7 +30,7 @@ func (r *MySQLRunRepository) ListSchedulableRunRefs(ctx context.Context, afterRu
 				WHERE s.run_ref = researchflow_runs.run_ref
 					AND s.status IN (?, ?, ?)
 			)
-		ORDER BY BINARY run_ref LIMIT ?`,
+		ORDER BY run_ref LIMIT ?`,
 		afterRunRef,
 		string(domain.RunCreated), string(domain.RunQueued), string(domain.RunRunning),
 		string(domain.StagePending), string(domain.StageReady), string(domain.StageRetryWait),
