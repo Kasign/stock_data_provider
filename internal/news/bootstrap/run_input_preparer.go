@@ -129,7 +129,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	prepared.SearchCandidateCount = len(candidates)
 	idempotencyIdentity := strings.TrimSpace(idempotencyKey)
 	if idempotencyIdentity == "" {
-		fallback := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte{}...))
+		fallbackInput := append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...)
+		fallback := sha256.Sum256(fallbackInput)
 		idempotencyIdentity = hex.EncodeToString(fallback[:])
 	}
 	runKeyBytes := sha256.Sum256([]byte("news-search-ingest\x00" + idempotencyIdentity + "\x00" + templateRef + "\x00" + templateVersion))

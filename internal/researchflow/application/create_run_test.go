@@ -39,10 +39,7 @@ func (s *inputPreparerStub) PrepareCreateRunParametersWithIdempotency(ctx contex
 	return s.PrepareCreateRunParameters(ctx, templateRef, templateVersion, parameters)
 }
 
-func (s *inputPreparerStub) PrepareCreateRunParametersWithIdempotency(ctx context.Context, key, templateRef, templateVersion string, parameters json.RawMessage) (json.RawMessage, error) {
-	s.lastIdempotencyKey = key
-	return s.PrepareCreateRunParameters(ctx, templateRef, templateVersion, parameters)
-}
+
 
 type clockStub struct{ now time.Time }
 

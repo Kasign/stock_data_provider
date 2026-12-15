@@ -21,10 +21,10 @@ Feed Source（RSS/Atom、Licensed Feed、Official API）是另一类来源配置
 1. 用户创建 `report.research` Run。
 2. CreateRun 输入准备器从 Quant 参数读取唯一目标证券和用户选择的 `TradeDate`。
 3. Data Quote 提供证券名称；查询词包含证券代码、名称和动态日期窗口。
-4. 每个已配置 Search Provider 执行一次搜索，保留独立 Outcome。
+4. 所有已配置 Search Provider 并发执行，保留各自独立 Outcome；单个 Provider 有独立 20 秒超时，不因前一个 Provider 慢而挤占后续 Provider 的执行机会。
 5. 本地按 `TradeDate` 窗口过滤候选；发布时间未知的候选保留并记录诊断。
 6. 允许持久化的候选进入 Search 专用入库适配器，使用现有 News 全局 URL 身份和来源原生身份。
-7. Feed 与 Search 结果合并为 NewsID 列表，冻结进 Run 参数。
+7. Feed 与 Search 结果合并为 NewsID 列表，冻结进 Run 参数。候选入库幂等键复用 CreateRun 请求幂等键，同一请求重试不会因准备时间变化而重复创建 Observation。
 8. `news.prepare_evidence` 只输出准备结果；不在 Run 内重复调用 Search Provider。
 
 ## 3. 搜索 Provider 与文章 Publisher 必须区分
@@ -64,7 +64,7 @@ Provider 候选命中已有 Feed News 时，必须保留原有发布者正文、
 ## 6. 诊断要求
 
 - 每个 Provider 保留 ProviderCode、搜索状态、候选数、耗时、观察时间和错误码。
-- 每个 Provider 保留入库状态、成功/失败数量和失败原因。
+- 每个 Provider 保留入库状态、成功/失败数量、首个失败原因，以及所有失败原因的分类计数；整体也保留失败原因计数。
 - 未知发布时间、窗口外候选、无结果、策略不允许持久化和主体关联不足均需显式诊断。
 - 搜索失败不能导致 Feed 结果丢弃；没有新闻不能伪装成成功证据。
 - 诊断只记录定位所需信息，不记录 Secret、完整请求头、原始响应正文或模型上下文。
