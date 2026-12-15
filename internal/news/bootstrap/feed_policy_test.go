@@ -60,3 +60,42 @@ func TestProviderPoliciesCanBePublishedWithoutFeedSources(t *testing.T) {
 		t.Fatalf("Provider policy publication without Feed sources = %+v", publications)
 	}
 }
+
+
+func TestFeedPolicyPublicationsKeepDistinctEndpointsForOneSource(t *testing.T) {
+	source := newsconfig.FeedSource{
+		SourceID: "cninfo", SourcePolicyVersionID: "source-v1",
+		SourcePolicy: newsdomain.SourcePolicy{},
+		EndpointID: "cninfo-sse", EndpointPolicyVersionID: "endpoint-sse-v1",
+		EndpointPolicy: &newsdomain.EndpointPolicy{},
+	}
+	anotherEndpoint := source
+	anotherEndpoint.EndpointID = "cninfo-szse"
+	anotherEndpoint.EndpointPolicyVersionID = "endpoint-szse-v1"
+
+	publications, err := feedPolicyPublications(
+		[]newsconfig.FeedSource{source, anotherEndpoint},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := make(map[string]string, len(publications))
+	for _, publication := range publications {
+		got[publication.PolicyType+"/"+publication.PolicyRef] = publication.PolicyVersion
+	}
+	want := map[string]string{
+		newsdomain.NewsPolicyTypeSource + "/cninfo": "source-v1",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-sse": "endpoint-sse-v1",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-szse": "endpoint-szse-v1",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("published policy count = %d, want %d: %+v", len(got), len(want), publications)
+	}
+	for key, version := range want {
+		if got[key] != version {
+			t.Fatalf("published policies = %+v, want %s=%s", got, key, version)
+		}
+	}
+}
