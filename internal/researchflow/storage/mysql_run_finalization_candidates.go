@@ -19,9 +19,12 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 	if strings.TrimSpace(afterRunRef) != afterRunRef || len(afterRunRef) > 255 || limit < 1 || limit > 1000 {
 		return nil, errors.New("Researchflow finalization candidate cursor or limit is invalid")
 	}
+	// run_ref inherits the table's utf8mb4_bin collation, which already matches
+	// Go's bytewise string ordering. Keep the keyset predicate on the indexed
+	// column instead of casting both sides to BINARY.
 	rows, err := r.db.QueryContext(ctx, `SELECT r.run_ref
 		FROM researchflow_runs r
-		WHERE BINARY r.run_ref > BINARY ?
+		WHERE r.run_ref > ?
 			AND (
 				(r.status = 'running' AND (r.termination_reason IS NULL OR r.termination_reason = '') AND (
 					r.deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
@@ -46,7 +49,7 @@ func (r *MySQLRunRepository) ListFinalizableRunRefs(ctx context.Context, afterRu
 				SELECT 1 FROM researchflow_attempts a
 				WHERE a.run_ref = r.run_ref AND a.status = 'running'
 			)
-		ORDER BY BINARY r.run_ref LIMIT ?`, afterRunRef, limit)
+		ORDER BY r.run_ref LIMIT ?`, afterRunRef, limit)
 	if err != nil {
 		return nil, fmt.Errorf("query finalizable Researchflow Runs: %w", err)
 	}
