@@ -1047,10 +1047,14 @@ func explanationInput(
 				newsRefs = append(newsRefs, *record.SourceLocator)
 			}
 			publishers = append(publishers, optionalEvidenceText(record.PublisherName))
+			publishedAt := record.PublishedAt
+			if index < len(group.contents) && group.contents[index].PublishedAt != nil {
+				publishedAt = group.contents[index].PublishedAt
+			}
 			relations = append(relations, classifyNewsSubjectRelation(record.SubjectRefs, targetSecurities))
-			timePositions = append(timePositions, classifyNewsTimePosition(record.PublishedAt, record.AvailableAt, tradeDates, request.SystemAsOf))
-			qualities = append(qualities, record.QualityStatus)
-			levels = append(levels, record.ContentLevel)
+			timePositions = append(timePositions, classifyNewsTimePosition(publishedAt, record.AvailableAt, tradeDates, request.SystemAsOf))
+			qualities = append(qualities, formatModelQualityStatus(record.QualityStatus))
+			levels = append(levels, formatModelContentLevel(record.ContentLevel))
 			limitations = append(limitations, record.Limitations...)
 			if index < len(group.contents) {
 				content := group.contents[index]
@@ -1061,7 +1065,7 @@ func explanationInput(
 				if record.AvailableAt != nil {
 					availableTimes = append(availableTimes, formatModelTimestamp(*record.AvailableAt))
 				}
-				qualities = append(qualities, content.QualityStatus)
+				qualities = append(qualities, formatModelQualityStatus(content.QualityStatus))
 			}
 		}
 		input.WriteString("- 证据编号：")
@@ -1227,6 +1231,7 @@ func truncateModelText(value string, maxRunes int) string {
 func formatModelLimitations(values []string) []string {
 	labels := map[string]string{
 		"news_available_at_unverified":      "新闻公开可见时间未验证",
+		"available_at_unverified":           "新闻公开可见时间未验证",
 		"news_evidence_not_pit_visible":     "新闻证据不满足时点可见性要求",
 		"news_evidence_content_unavailable": "新闻正文或摘要不可用",
 		"news_conclusions_missing":          "新闻结论缺失",
@@ -1260,10 +1265,40 @@ func formatModelDataStatus(value string) string {
 	switch value {
 	case "valid":
 		return "有效"
-	case "degraded":
+	case "degraded", "partial":
 		return "存在限制"
 	case "invalid":
 		return "无效"
+	case "":
+		return "未知"
+	default:
+		return value
+	}
+}
+
+func formatModelQualityStatus(value string) string {
+	switch value {
+	case "valid":
+		return "有效"
+	case "degraded":
+		return "质量降级"
+	case "invalid":
+		return "无效"
+	case "", "unknown":
+		return "未知"
+	default:
+		return value
+	}
+}
+
+func formatModelContentLevel(value string) string {
+	switch value {
+	case "summary":
+		return "摘要级"
+	case "excerpt":
+		return "摘录级"
+	case "full_text":
+		return "全文"
 	case "":
 		return "未知"
 	default:
