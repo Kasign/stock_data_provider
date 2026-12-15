@@ -295,17 +295,18 @@ func TestNewsAvailabilityProductionChainMariaDBIntegration(t *testing.T) {
 
 	now := time.Now().UTC()
 	effectiveAt := now.Add(-time.Hour)
-	sourceID := fmt.Sprintf("cninfo-b-group-%d", now.UnixNano())
-	endpointID := "cninfo-his-announcement"
+	uniqueSuffix := fmt.Sprintf("%d", now.UnixNano())
+	sourceID := "cninfo-b-group-" + uniqueSuffix
+	endpointID := "cninfo-his-announcement-b-group-" + uniqueSuffix
 	providerCode := "cninfo"
 	fieldPath := "announcements.announcementTime"
 	sourcePolicyVersion := "cninfo-source-policy-b-v1"
 	endpointPolicyVersion := "cninfo-endpoint-policy-b-v1"
-	providerPolicyRef := "cninfo-provider-output-policy-b"
+	providerPolicyRef := "cninfo-provider-output-policy-b-group-" + uniqueSuffix
 	providerPolicyVersion := "cninfo-provider-output-policy-b-v1"
 	reviewRuleVersion := "cninfo-disclosure-review-b-v1"
 	parserVersion := "cninfo-disclosure-date-conservative-v1"
-	qualificationRef := "availability-qualification-b-group-test-v1"
+	qualificationRef := "availability-qualification-b-group-test-" + uniqueSuffix
 
 	body := `{"announcements":[{"announcementId":"1225649440","announcementTitle":"B组真库验证公告","announcementTime":1793376000000,"adjunctUrl":"https://www.cninfo.com.cn/new/disclosure/detail?announcementId=1225649440"}]}`
 	sum := sha256.Sum256([]byte(body))
