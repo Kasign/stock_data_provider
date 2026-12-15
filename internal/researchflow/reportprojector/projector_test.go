@@ -425,67 +425,81 @@ func TestClassifyNewsTimePositionPrefersVerifiedAvailabilityTime(t *testing.T) {
 }
 
 func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *testing.T) {
-	asOf:=projectionRequest().SystemAsOf
-	sourceVersion,sourceLocator:="version:1","news:1"
-	excerpt:="公司披露了最新经营数据，收入同比增长。"
-	publishedAt:=asOf.Add(-2*time.Hour)
-	evidence:=[]researchapp.EvidenceRecord{{EvidenceID:"ev-1",EvidenceDraft:researchapp.EvidenceDraft{
-		SubjectRefs:[]string{"600519.SH"},SourceOwner:"news",SourceRef:"source:1",
-		DiscoveryProvider:stringPtr("brave"),PublisherName:stringPtr("贵州茅台"),PublisherDomain:stringPtr("www.sse.com.cn"),
-		SourceVersion:&sourceVersion,SourceLocator:&sourceLocator,ContentLevel:"summary",SystemAsOf:asOf,
-		SystemObservedAt:asOf.Add(-time.Hour),QualityStatus:"valid",Limitations:[]string{"news_available_at_unverified"},
+	asOf := projectionRequest().SystemAsOf
+	sourceVersion, sourceLocator := "version:1", "news:1"
+	excerpt := "公司披露了最新经营数据，收入同比增长。"
+	publishedAt := asOf.Add(-2 * time.Hour)
+	evidence := []researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
+		SubjectRefs: []string{"600519.SH"}, SourceOwner: "news", SourceRef: "source:1",
+		DiscoveryProvider: stringPtr("brave"), PublisherName: stringPtr("贵州茅台"), PublisherDomain: stringPtr("www.sse.com.cn"),
+		SourceVersion: &sourceVersion, SourceLocator: &sourceLocator, ContentLevel: "summary", SystemAsOf: asOf,
+		SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid", Limitations: []string{"news_available_at_unverified"},
 	}}}
-	evidence[0].ContentFingerprint=strings.Repeat("a",64)
-	contents:=[]EvidenceContent{{EvidenceID:"ev-1",NewsID:"news:1",VersionID:"version:1",SourceRef:"source:1",
-		DiscoveryProvider:"brave",PublisherName:"贵州茅台",PublisherDomain:"www.sse.com.cn",
-		NewsContentFingerprint:evidence[0].ContentFingerprint,ContentLevel:"summary",ContentExcerpt:excerpt,
-		PublishedAt:&publishedAt,SystemObservedAt:asOf.Add(-time.Hour),SystemAsOf:asOf,QualityStatus:"valid",AvailabilityStatus:"unverified"}}
-	quant:=[]resultvalidation.QuantResultEnvelope{{ResultID:"quant-1",ResultType:"indicator",Scope:"stock",SecurityID:"600519.SH",
-		SystemAsOf:asOf,TradeDate:"2026-12-03",Period:"20d",QualityStatus:"valid",ResultStatus:"completed",
-		Payload:json.RawMessage("{\"sma20\":123.45,\"metrics\":[{\"metric_code\":\"momentum_5d\",\"value\":\"0.12\",\"unit\":\"ratio\",\"period\":\"5d\",\"metric_status\":\"available\"}]}")}}
-	input,err:=explanationInput(projectionRequest(),researchapp.ResearchContext{ContextID:"ctx-1"},evidence,contents,quant,nil,
-		researchapp.ReportConclusion{Text:"规则结论：数据存在限制。",Actionability:"research_only",DataStatus:"degraded",DegradeReasons:[]string{"news_available_at_unverified"}})
-	if err!=nil { t.Fatal(err) }
-	for _,expected:=range []string{"600519.SH","2026-12-03","分析截止时间","新闻证据","证据编号","ev-1","新闻编号","news:1",
-		"贵州茅台","公司披露了最新经营数据","公开可见时间尚未验证","候选关联","发布时间","量化观察","5日动量","20日均线 123.45",
-		"风险评估","没有有效的权威 Risk 结论","规则结论：数据存在限制","仅供研究，不构成可执行交易结论","新闻公开可见时间未验证"} {
-		if !strings.Contains(input,expected) { t.Fatalf("model input missing %q: %s",expected,input) }
+	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
+	contents := []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1", SourceRef: "source:1",
+		DiscoveryProvider: "brave", PublisherName: "贵州茅台", PublisherDomain: "www.sse.com.cn",
+		NewsContentFingerprint: evidence[0].ContentFingerprint, ContentLevel: "summary", ContentExcerpt: excerpt,
+		PublishedAt: &publishedAt, SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf, QualityStatus: "valid", AvailabilityStatus: "unverified"}}
+	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
+		SystemAsOf: asOf, TradeDate: "2026-12-03", Period: "20d", QualityStatus: "valid", ResultStatus: "completed",
+		Payload: json.RawMessage("{\"sma20\":123.45,\"metrics\":[{\"metric_code\":\"momentum_5d\",\"value\":\"0.12\",\"unit\":\"ratio\",\"period\":\"5d\",\"metric_status\":\"available\"}]}")}}
+	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"}, evidence, contents, quant, nil,
+		researchapp.ReportConclusion{Text: "规则结论：数据存在限制。", Actionability: "research_only", DataStatus: "degraded", DegradeReasons: []string{"news_available_at_unverified"}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if json.Valid([]byte(input)) { t.Fatalf("model input should be natural-language text, not JSON: %s",input) }
-	for _,forbidden:=range []string{"来源摘录陈述","新闻记录总数","独立内容指纹组数","缺少内容指纹的记录数","发现渠道","发布域名","sma20","claim-1","经营数据出现改善"} {
-		if strings.Contains(input,forbidden) { t.Fatalf("redundant or internal content %q was sent to the model: %s",forbidden,input) }
+	for _, expected := range []string{"600519.SH", "2026-12-03", "分析截止时间", "新闻证据", "证据编号", "ev-1", "新闻编号", "news:1",
+		"贵州茅台", "公司披露了最新经营数据", "公开可见时间尚未验证", "候选关联", "发布时间", "量化观察", "5日动量", "20日均线 123.45",
+		"风险评估", "没有有效的权威 Risk 结论", "规则结论：数据存在限制", "仅供研究，不构成可执行交易结论", "新闻公开可见时间未验证"} {
+		if !strings.Contains(input, expected) {
+			t.Fatalf("model input missing %q: %s", expected, input)
+		}
 	}
-	if _,err:=explanationInput(projectionRequest(),researchapp.ResearchContext{ContextID:"ctx-1"},evidence,
-		[]EvidenceContent{{EvidenceID:"ev-1",NewsID:"news:other",VersionID:"version:1",SourceRef:"source:1",
-			NewsContentFingerprint:evidence[0].ContentFingerprint,ContentLevel:"summary",ContentExcerpt:excerpt,
-			SystemObservedAt:asOf.Add(-time.Hour),SystemAsOf:asOf}},quant,nil,researchapp.ReportConclusion{});err==nil {
+	if json.Valid([]byte(input)) {
+		t.Fatalf("model input should be natural-language text, not JSON: %s", input)
+	}
+	for _, forbidden := range []string{"来源摘录陈述", "新闻记录总数", "独立内容指纹组数", "缺少内容指纹的记录数", "发现渠道", "发布域名", "sma20", "claim-1", "经营数据出现改善"} {
+		if strings.Contains(input, forbidden) {
+			t.Fatalf("redundant or internal content %q was sent to the model: %s", forbidden, input)
+		}
+	}
+	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"}, evidence,
+		[]EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:other", VersionID: "version:1", SourceRef: "source:1",
+			NewsContentFingerprint: evidence[0].ContentFingerprint, ContentLevel: "summary", ContentExcerpt: excerpt,
+			SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf}}, quant, nil, researchapp.ReportConclusion{}); err == nil {
 		t.Fatal("content from a different News identity must not be sent to the model")
 	}
 }
 
 func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
-	asOf:=projectionRequest().SystemAsOf
-	makeEvidence:=func(id,newsID,version,source string) researchapp.EvidenceRecord {
-		locator,sourceVersion:=newsID,version
-		record:=researchapp.EvidenceRecord{EvidenceID:id,EvidenceDraft:researchapp.EvidenceDraft{
-			SourceOwner:"news",SourceRef:source,SourceVersion:&sourceVersion,SourceLocator:&locator,
-			ContentLevel:"summary",SystemAsOf:asOf,SystemObservedAt:asOf.Add(-time.Hour),QualityStatus:"valid",
+	asOf := projectionRequest().SystemAsOf
+	makeEvidence := func(id, newsID, version, source string) researchapp.EvidenceRecord {
+		locator, sourceVersion := newsID, version
+		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: source, SourceVersion: &sourceVersion, SourceLocator: &locator,
+			ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
 		}}
-		record.ContentFingerprint=strings.Repeat("b",64)
+		record.ContentFingerprint = strings.Repeat("b", 64)
 		return record
 	}
-	evidence:=[]researchapp.EvidenceRecord{makeEvidence("ev-1","news-1","v1","source-1"),makeEvidence("ev-2","news-2","v2","source-2")}
-	contents:=[]EvidenceContent{
-		{EvidenceID:"ev-1",NewsID:"news-1",VersionID:"v1",SourceRef:"source-1",NewsContentFingerprint:evidence[0].ContentFingerprint,
-			Title:"同一公告",ContentLevel:"summary",ContentExcerpt:"完全相同的新闻摘要。",SystemAsOf:asOf,SystemObservedAt:asOf.Add(-time.Hour)},
-		{EvidenceID:"ev-2",NewsID:"news-2",VersionID:"v2",SourceRef:"source-2",NewsContentFingerprint:evidence[1].ContentFingerprint,
-			Title:"同一公告",ContentLevel:"summary",ContentExcerpt:"完全相同的新闻摘要。",SystemAsOf:asOf,SystemObservedAt:asOf.Add(-time.Hour)},
+	evidence := []researchapp.EvidenceRecord{makeEvidence("ev-1", "news-1", "v1", "source-1"), makeEvidence("ev-2", "news-2", "v2", "source-2")}
+	contents := []EvidenceContent{
+		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "v1", SourceRef: "source-1", NewsContentFingerprint: evidence[0].ContentFingerprint,
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "v2", SourceRef: "source-2", NewsContentFingerprint: evidence[1].ContentFingerprint,
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
 	}
-	input,err:=explanationInput(projectionRequest(),researchapp.ResearchContext{},evidence,contents,nil,nil,researchapp.ReportConclusion{})
-	if err!=nil { t.Fatal(err) }
-	if strings.Count(input,"完全相同的新闻摘要")!=1 { t.Fatalf("identical content should be described once: %s",input) }
-	for _,id:=range []string{"ev-1","ev-2","news-1","news-2","相同内容指纹"} {
-		if !strings.Contains(input,id) { t.Fatalf("deduplication lost traceability marker %q: %s",id,input) }
+	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, evidence, contents, nil, nil, researchapp.ReportConclusion{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(input, "完全相同的新闻摘要") != 1 {
+		t.Fatalf("identical content should be described once: %s", input)
+	}
+	for _, id := range []string{"ev-1", "ev-2", "news-1", "news-2", "相同内容指纹"} {
+		if !strings.Contains(input, id) {
+			t.Fatalf("deduplication lost traceability marker %q: %s", id, input)
+		}
 	}
 }
 
