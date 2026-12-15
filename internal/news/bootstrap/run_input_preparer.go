@@ -161,7 +161,10 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	if ingest.Failed > 0 {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_ingest_partial")
 	}
-	if ingest.Status == "skipped" && len(candidates) > 0 {
+	if len(candidates) > 0 && ingest.Ingested == 0 &&
+		(ingest.FailureReasons["provider_output_policy_missing"] > 0 ||
+			ingest.FailureReasons["provider_output_policy_unavailable"] > 0 ||
+			ingest.FailureReasons["provider_persistence_not_allowed"] > 0) {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidate_persistence_unavailable")
 	}
 

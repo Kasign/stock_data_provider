@@ -89,6 +89,10 @@ func (i *SearchCandidateIngestor) Ingest(
 				providerResult = &SearchProviderIngestResult{ProviderCode: code}
 				providerResults[code] = providerResult
 			}
+			if err := ctx.Err(); err != nil {
+				recordSearchCandidateIngestFailure(&result, providerResult, "context_cancelled")
+				break
+			}
 			policy, exists := i.policies[code]
 			failureCode := "provider_output_policy_unavailable"
 			switch {
@@ -103,18 +107,16 @@ func (i *SearchCandidateIngestor) Ingest(
 	}
 	seenNews := make(map[string]struct{})
 	for _, original := range candidates {
-		if err := ctx.Err(); err != nil {
-			result.Status = "partial"
-			result.FailureCode = "context_cancelled"
-			result.Failed++
-			break
-		}
 		candidate := associateSearchCandidate(original, targetSymbol, targetName)
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
 		if providerResult == nil {
 			providerResult = &SearchProviderIngestResult{ProviderCode: code}
 			providerResults[code] = providerResult
+		}
+		if err := ctx.Err(); err != nil {
+			recordSearchCandidateIngestFailure(&result, providerResult, "context_cancelled")
+			break
 		}
 		policy, policyExists := i.policies[code]
 		failureCode := ""
