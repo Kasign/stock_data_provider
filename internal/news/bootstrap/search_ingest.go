@@ -95,10 +95,17 @@ func (i *SearchCandidateIngestor) Ingest(
 			providerResults[code] = providerResult
 		}
 		policy, policyExists := i.policies[code]
-		if !policyExists || policy.Policy.MaxPersistenceRetention <= 0 {
-			providerResult.Failed++
-			providerResult.FailureCode = "provider_persistence_not_allowed"
-			result.Failed++
+		failureCode := ""
+		switch {
+		case !policyExists:
+			failureCode = "provider_output_policy_missing"
+		case policy.Policy.MaxPersistenceRetention <= 0:
+			failureCode = "provider_persistence_not_allowed"
+		case strings.TrimSpace(candidate.CanonicalURL) == "" && strings.TrimSpace(candidate.RawURL) == "":
+			failureCode = "news.search_url.missing"
+		}
+		if failureCode != "" {
+			recordSearchCandidateIngestFailure(&result, providerResult, failureCode)
 			continue
 		}
 		if candidate.SourceItemID == "" {
@@ -125,9 +132,8 @@ func (i *SearchCandidateIngestor) Ingest(
 			Retention:      policy.Policy.MaxPersistenceRetention,
 		})
 		if err != nil || observation.NewsID == "" {
-			providerResult.Failed++
-			providerResult.FailureCode = "candidate_ingest_failed"
-			result.Failed++
+			failureCode := searchCandidateIngestFailureCode(observation, err)
+			recordSearchCandidateIngestFailure(&result, providerResult, failureCode)
 			continue
 		}
 		providerResult.Ingested++
@@ -159,6 +165,58 @@ func (i *SearchCandidateIngestor) Ingest(
 		result.Status = "empty"
 	}
 	return result
+}
+
+func recordSearchCandidateIngestFailure(
+	result *SearchCandidateIngestResult,
+	provider *SearchProviderIngestResult,
+	failureCode string,
+) {
+	if result == nil || provider == nil {
+		return
+	}
+	provider.Failed++
+	result.Failed++
+	// 保留首个失败原因，避免后续候选覆盖更早的诊断信息。
+	if provider.FailureCode == "" {
+		provider.FailureCode = failureCode
+	}
+	if result.FailureCode == "" {
+		result.FailureCode = failureCode
+	}
+}
+
+func searchCandidateIngestFailureCode(observation newsdomain.Observation, err error) string {
+	if err == nil && observation.NewsID == "" && observation.ReasonCode != "" {
+		return observation.ReasonCode
+	}
+	if err == nil {
+		return "news_identity_resolution_failed"
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "context_cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "context_deadline_exceeded"
+	case errors.Is(err, newsapp.ErrProviderOutputPolicyUnavailable):
+		return "provider_output_policy_unavailable"
+	case errors.Is(err, newsapp.ErrProviderOutputPolicyDenied):
+		return "provider_output_policy_denied"
+	case errors.Is(err, newsapp.ErrObservationIdempotencyConflict):
+		return "observation_idempotency_conflict"
+	case errors.Is(err, newsapp.ErrCanonicalURLHashCollision):
+		return "news_identity_url_hash_collision"
+	case errors.Is(err, newsapp.ErrNewsIdentityConflict):
+		return "news_identity_conflict"
+	case errors.Is(err, newsapp.ErrProviderOutputPolicyRequired):
+		return "provider_output_policy_required"
+	case strings.HasPrefix(err.Error(), "news.search_url."):
+		return err.Error()
+	case errors.Is(err, newsapp.ErrIdentityTransaction):
+		return "news_identity_transaction_failed"
+	default:
+		return "candidate_ingest_failed"
+	}
 }
 
 func associateSearchCandidate(candidate newsdomain.Candidate, targetSymbol, targetName string) newsdomain.Candidate {
