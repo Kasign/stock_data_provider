@@ -23,14 +23,20 @@ func (s identityStub) OriginatingRequestID(context.Context) *string           { 
 func (s identityStub) CorrelationID(context.Context) string                   { return s.correlation }
 
 type inputPreparerStub struct {
-	calls  int
+	calls int
 	output json.RawMessage
-	err    error
+	err error
+	lastIdempotencyKey string
 }
 
 func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
 	s.calls++
 	return append(json.RawMessage(nil), s.output...), s.err
+}
+
+func (s *inputPreparerStub) PrepareCreateRunParametersWithIdempotency(ctx context.Context, key, templateRef, templateVersion string, parameters json.RawMessage) (json.RawMessage, error) {
+	s.lastIdempotencyKey = key
+	return s.PrepareCreateRunParameters(ctx, templateRef, templateVersion, parameters)
 }
 
 type clockStub struct{ now time.Time }
@@ -253,7 +259,7 @@ func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T
 	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
 		t.Fatal(err)
 	}
-	if preparer.calls != 1 || clock.calls != 1 {
+	if preparer.calls != 1 || clock.calls != 1 || preparer.lastIdempotencyKey != "idem_1" {
 		t.Fatalf("preparer/clock calls = %d/%d, want 1/1", preparer.calls, clock.calls)
 	}
 	if repo.created == nil || string(repo.created.Parameters) != `{"prepared_news_ids":["news_1"]}` {
