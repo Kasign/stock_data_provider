@@ -47,7 +47,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UTC().UnixNano())
-	prefix := "zzzz-researchflow-finalize-" + suffix + "-"
+	prefix := "run_" + suffix + "-"
 	now := time.Now().UTC()
 	fingerprint := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
