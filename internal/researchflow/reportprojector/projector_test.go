@@ -407,6 +407,23 @@ func TestBuildNewsConclusionsPropagatesFailure(t *testing.T) {
 	}
 }
 
+func TestClassifyNewsTimePositionPrefersVerifiedAvailabilityTime(t *testing.T) {
+	tradeDates := []string{"2026-12-03"}
+	systemAsOf := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	publishedAt := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
+	availableAt := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+	got := classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "已验证公开可见时间晚于目标交易日") {
+		t.Fatalf("verified availability must determine the historical position, got %q", got)
+	}
+
+	availableAt = time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)
+	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "已验证公开可见时间在目标交易日之前或当日") {
+		t.Fatalf("verified pre-trade-date availability must be explicit, got %q", got)
+	}
+}
+
 func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusion(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	sourceVersion, sourceLocator := "version:1", "news:1"
@@ -455,7 +472,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	}
 	for _, expected := range []string{
 		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善", "brave", "贵州茅台", "www.sse.com.cn",
-		"发现渠道", "发布域名", "news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
+		"发现渠道", "发布域名", "news_available_at_unverified", "新闻事实", "来源摘录陈述", "量化结果", "发布时间",
 		"研究标的", "量化交易日", "600519.SH", "直接涉及本次研究标的", "目标交易日之后发布",
 	} {
 		if !strings.Contains(input, expected) {
