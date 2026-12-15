@@ -140,4 +140,3 @@ func cloneProviderOutputPolicyRegistration(value ProviderOutputPolicyRegistratio
 	value.Policy.ExpiresAt = cloneTime(value.Policy.ExpiresAt)
 	return value
 }
-
