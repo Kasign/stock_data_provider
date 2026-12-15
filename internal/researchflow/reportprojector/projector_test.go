@@ -419,8 +419,31 @@ func TestClassifyNewsTimePositionPrefersVerifiedAvailabilityTime(t *testing.T) {
 
 	availableAt = time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)
 	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
-	if !strings.Contains(got, "已验证公开可见时间在目标交易日之前或当日") {
+	if !strings.Contains(got, "已验证公开可见时间早于目标交易日") {
 		t.Fatalf("verified pre-trade-date availability must be explicit, got %q", got)
+	}
+
+	availableAt = time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC) // 09:00 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "目标交易日盘前") {
+		t.Fatalf("verified pre-market availability must be distinguished, got %q", got)
+	}
+	availableAt = time.Date(2026, 12, 3, 2, 30, 0, 0, time.UTC) // 10:30 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "上午交易时段") {
+		t.Fatalf("verified intraday availability must be distinguished, got %q", got)
+	}
+	availableAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC) // 15:30 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "收盘后") {
+		t.Fatalf("verified post-close availability must be distinguished, got %q", got)
+	}
+
+	availableAt = nil
+	publishedAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC)
+	got = classifyNewsTimePosition(&publishedAt, availableAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "来源发布时间显示为目标交易日收盘后") || strings.Contains(got, "已验证") {
+		t.Fatalf("unverified publication time must be described as source-declared, got %q", got)
 	}
 }
 
@@ -453,7 +476,7 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 		t.Fatal(err)
 	}
 	for _, expected := range []string{"600519.SH", "2026-12-03", "分析截止时间", "新闻证据", "证据编号", "ev-1", "新闻编号", "news:1",
-		"贵州茅台", "公司披露了最新经营数据", "公开可见时间尚未验证", "候选关联", "发布时间", "量化观察", "5日动量", "20日均线 123.45",
+		"贵州茅台", "公司披露了最新经营数据", "公开可见时间均未验证", "内容级别均为摘要级", "质量状态均为有效", "候选关联", "发布时间", "量化观察", "5日动量", "20日均线 123.45",
 		"风险评估", "没有有效的权威 Risk 结论", "规则结论：数据存在限制", "仅供研究，不构成可执行交易结论", "新闻公开可见时间未验证"} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
@@ -570,6 +593,43 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	for _, id := range []string{"ev-1", "ev-2", "news-1", "news-2", "相同内容指纹"} {
 		if !strings.Contains(input, id) {
 			t.Fatalf("deduplication lost traceability marker %q: %s", id, input)
+		}
+	}
+}
+
+
+func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
+	asOf := projectionRequest().SystemAsOf
+	makeEvidence := func(id, newsID, fingerprint string) researchapp.EvidenceRecord {
+		version, locator := "version-"+id, newsID
+		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: "source-"+id, SourceVersion: &version, SourceLocator: &locator,
+			ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "unknown",
+		}}
+		record.ContentFingerprint = fingerprint
+		return record
+	}
+	first := makeEvidence("ev-a", "news-a", strings.Repeat("a", 64))
+	second := makeEvidence("ev-b", "news-b", strings.Repeat("b", 64))
+	makeContent := func(record researchapp.EvidenceRecord, newsID string) EvidenceContent {
+		return EvidenceContent{
+			EvidenceID: record.EvidenceID, NewsID: newsID, VersionID: *record.SourceVersion,
+			SourceRef: record.SourceRef, NewsContentFingerprint: record.ContentFingerprint,
+			Title: "不同转载标题", ContentLevel: "summary", ContentExcerpt: "完全相同的摘要文本。",
+			SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "unknown",
+		}
+	}
+	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, []researchapp.EvidenceRecord{first, second},
+		[]EvidenceContent{makeContent(first, "news-a"), makeContent(second, "news-b")}, nil, nil, researchapp.ReportConclusion{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(input, "该摘要文本与其他新闻记录完全一致") != 2 {
+		t.Fatalf("identical excerpts with distinct content fingerprints must be marked as non-independent: %s", input)
+	}
+	for _, id := range []string{"ev-a", "ev-b", "news-a", "news-b"} {
+		if !strings.Contains(input, id) {
+			t.Fatalf("suspected repost marker lost identity %q: %s", id, input)
 		}
 	}
 }

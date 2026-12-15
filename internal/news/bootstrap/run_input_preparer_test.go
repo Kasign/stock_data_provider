@@ -103,6 +103,42 @@ func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T
 	}
 }
 
+
+func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T) {
+	candidates := []newsdomain.Candidate{
+		{Title: "华电辽能发布公告", ProviderSummary: "证券代码600396.SH"},
+		{Title: "电力行业设备招标", SubjectRefs: []string{"600396.SH"}},
+		{Title: "Riot Blockchain stock price", ProviderSummary: "Bitcoin mining company"},
+		{Title: "*ST亿晶重整进展", ProviderSummary: "600537.SH"},
+		{Title: "其他公司公告", SubjectRefs: []string{"600537.SH"}},
+	}
+	diagnostics := []string{}
+	got := filterCandidatesRelatedToTarget(candidates, "600396.SH", "华电辽能", &diagnostics)
+	if len(got) != 2 {
+		t.Fatalf("related candidates = %+v, want only direct target references", got)
+	}
+	for _, candidate := range got {
+		found := false
+		for _, ref := range candidate.SubjectRefs {
+			if ref == "600396.SH" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("candidate without target relation survived: %+v", candidate)
+		}
+	}
+	if !containsDiagnostic(diagnostics, "news_search_unrelated_candidates_filtered") {
+		t.Fatalf("unrelated candidate filtering was not diagnosed: %v", diagnostics)
+	}
+	if hasNewsPreparationDegradeDiagnostics(diagnostics) {
+		t.Fatalf("normal relevance filtering must not degrade the News stage: %v", diagnostics)
+	}
+	if !hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_degraded"}) {
+		t.Fatal("actual News search degradation must remain visible")
+	}
+}
+
 func TestContainsSearchSecurityReferenceRequiresExplicitTickerMention(t *testing.T) {
 	for _, value := range []struct {
 		symbol, text string

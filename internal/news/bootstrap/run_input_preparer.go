@@ -127,6 +127,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 
 	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
 	prepared.SearchCandidateCount = len(candidates)
+	candidates = filterCandidatesRelatedToTarget(candidates, target.Symbol, targetName, &prepared.Diagnostics)
 	runKey := searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters)
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
@@ -174,12 +175,13 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		ids = append(ids, id)
 	}
 	prepared.NewsIDs = ids
+	degraded := hasNewsPreparationDegradeDiagnostics(prepared.Diagnostics)
 	switch {
-	case len(ids) == 0 && len(prepared.Diagnostics) > 0:
+	case len(ids) == 0 && degraded:
 		prepared.Status = "partial"
 	case len(ids) == 0:
 		prepared.Status = "empty"
-	case len(prepared.Diagnostics) > 0:
+	case degraded:
 		prepared.Status = "partial"
 	default:
 		prepared.Status = "success"
@@ -250,6 +252,48 @@ func shanghaiLocation() *time.Location {
 		return time.FixedZone("Asia/Shanghai", 8*60*60)
 	}
 	return location
+}
+
+
+// filterCandidatesRelatedToTarget prevents broad provider results from becoming
+// Run evidence unless the candidate explicitly identifies the target security.
+// Industry/background material without a verified target relation is not
+// discarded from News globally; it simply is not attached to this Run.
+func filterCandidatesRelatedToTarget(
+	candidates []newsdomain.Candidate,
+	targetSymbol, targetName string,
+	diagnostics *[]string,
+) []newsdomain.Candidate {
+	result := make([]newsdomain.Candidate, 0, len(candidates))
+	filtered := 0
+	for _, candidate := range candidates {
+		candidate = associateSearchCandidate(candidate, targetSymbol, targetName)
+		related := false
+		for _, subjectRef := range candidate.SubjectRefs {
+			if subjectRef == targetSymbol {
+				related = true
+				break
+			}
+		}
+		if !related {
+			filtered++
+			continue
+		}
+		result = append(result, candidate)
+	}
+	if filtered > 0 && diagnostics != nil {
+		*diagnostics = append(*diagnostics, "news_search_unrelated_candidates_filtered")
+	}
+	return result
+}
+
+func hasNewsPreparationDegradeDiagnostics(values []string) bool {
+	for _, value := range values {
+		if value != "news_search_unrelated_candidates_filtered" {
+			return true
+		}
+	}
+	return false
 }
 
 func filterCandidatesToTradeDate(
