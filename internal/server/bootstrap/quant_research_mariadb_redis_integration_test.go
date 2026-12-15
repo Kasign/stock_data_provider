@@ -611,7 +611,7 @@ func (p *capturingReportProjector) lastError() error {
 
 type reportResearchIntegrationProvider struct{}
 
-func (reportResearchIntegrationProvider) Code() string { return "integration_fixture" }
+func (reportResearchIntegrationProvider) Code() string { return "bocha" }
 
 func (reportResearchIntegrationProvider) Search(
 	ctx context.Context,
@@ -637,33 +637,18 @@ func (reportResearchIntegrationProvider) Search(
 
 func reportResearchIntegrationNewsConfig(t *testing.T) newsconfig.Config {
 	t.Helper()
-	policy := `[{
-		"provider_code":"integration_fixture",
-		"policy_ref":"integration-fixture-provider-output",
-		"policy_version":"v1",
-		"policy":{
-			"status":"approved",
-			"allowed_purposes":["internal_personal_research"],
-			"allowed_content_kinds":["abstract"],
-			"allow_request_processing":true,
-			"allow_cross_request_cache":false,
-			"max_request_retention_seconds":3600,
-			"max_cache_retention_seconds":0,
-			"allowed_storage_modes":["persistent_excerpt"],
-			"allowed_metadata_fields":[],
-			"max_persistence_retention_seconds":86400,
-			"effective_at":"2026-01-01T00:00:00Z",
-			"evidence_ref":"integration-fixture:provider-output-approved"
-		}
-	}]`
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
-		if key == newsconfig.ProviderOutputPoliciesEnv {
-			return policy, true
+		switch key {
+		case newsconfig.BochaEnabledEnv:
+			return "true", true
+		case newsconfig.BochaAPIKeyEnv:
+			return "integration-fixture-key", true
+		default:
+			return "", false
 		}
-		return "", false
 	}))
 	if err != nil {
-		t.Fatalf("load deterministic report News Provider policy: %v", err)
+		t.Fatalf("load deterministic report News Provider configuration: %v", err)
 	}
 	return cfg
 }
