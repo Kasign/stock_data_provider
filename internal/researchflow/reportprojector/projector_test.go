@@ -477,7 +477,7 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 		DecisionID:     "risk-decision-1",
 		Status:         quantrisk.DecisionReject,
 		RuleSetVersion: "qnt-risk-tradability/1.0.0",
-		EvaluatedAt:    asOf.Add(time.Minute).Format(time.RFC3339Nano),
+		EvaluatedAt:    asOf.Format(time.RFC3339Nano),
 		SystemAsOf:     asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
 			Code:         "tradability_unverified",
