@@ -107,6 +107,8 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 
 	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
+		case newsconfig.TavilyEnabledEnv:
+			return "true", true
 		case newsconfig.TavilyEndpointEnv:
 			return endpoint, true
 		case newsconfig.TavilyAPIKeyEnv:
@@ -190,6 +192,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		"RESEARCHFLOW_RUN_DEADLINE":             "45m",
 		"RESEARCHFLOW_LOCAL_WORKERS":            "1",
 		"MIGRATION_ENABLED":                     "true",
+		"NEWS_PROVIDER_TAVILY_ENABLED":          "true",
 		"NEWS_PROVIDER_TAVILY_ENDPOINT":         endpoint,
 		"NEWS_PROVIDER_TAVILY_API_KEY":          apiKey,
 		"NOTIFICATION_EVENT_MAX_ENVELOPE_BYTES": "65536",

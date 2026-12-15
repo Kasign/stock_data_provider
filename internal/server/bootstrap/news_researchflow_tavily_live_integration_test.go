@@ -47,6 +47,8 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 
 	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
+		case newsconfig.TavilyEnabledEnv:
+			return "true", true
 		case newsconfig.TavilyEndpointEnv:
 			return endpoint, true
 		case newsconfig.TavilyAPIKeyEnv:

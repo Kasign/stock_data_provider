@@ -94,6 +94,9 @@ func TestNewResearchflowCapabilitiesRejectsMissingRequiredDependencies(t *testin
 
 func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvider(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+		if key == newsconfig.SearXNGEnabledEnv {
+			return "true", true
+		}
 		if key == newsconfig.SearXNGEndpointEnv {
 			return "https://search.example.test", true
 		}
@@ -127,45 +130,31 @@ func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvi
 
 func TestResearchflowCapabilitiesKeepProviderPoliciesWithoutFeed(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
-		if key != newsconfig.ProviderOutputPoliciesEnv {
+		switch key {
+		case newsconfig.BraveEnabledEnv:
+			return "true", true
+		case newsconfig.BraveAPIKeyEnv:
+			return "test-brave-key", true
+		default:
 			return "", false
 		}
-		return `[
-			{
-				"provider_code": "brave",
-				"policy_ref": "brave-output",
-				"policy_version": "brave-output-v1",
-				"policy": {
-					"status": "approved",
-					"allowed_purposes": ["internal_personal_research"],
-					"allowed_content_kinds": ["abstract"],
-					"allow_request_processing": true,
-					"allow_cross_request_cache": false,
-					"max_request_retention_seconds": 3600,
-					"max_cache_retention_seconds": 0,
-					"allowed_storage_modes": ["persistent_excerpt"],
-					"max_persistence_retention_seconds": 3600,
-					"effective_at": "2026-01-01T00:00:00Z",
-					"evidence_ref": "personal-use:brave-output"
-				}
-			}
-		]`, true
 	}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
+	client, err := platformhttpclient.New(platformhttpclient.Config{})
+	if err != nil { t.Fatal(err) }
+	defer client.CloseIdleConnections()
 	capabilities, err := NewResearchflowCapabilities(
-		context.Background(), cfg, nil, newRepositoryForTest(&newsstorage.MySQLRepository{}),
+		context.Background(), cfg, client, newRepositoryForTest(&newsstorage.MySQLRepository{}),
 		func() string { return "news-test-id" },
 	)
 	if err != nil {
-		t.Fatalf("Search Provider policy must not require Feed configuration: %v", err)
+		t.Fatalf("enabled Search Provider policy must not require Feed configuration: %v", err)
 	}
 	if len(capabilities.feedSources) != 0 || capabilities.feedAdapter != nil {
 		t.Fatalf("Feed unexpectedly configured: %+v", capabilities)
 	}
 	if len(capabilities.providerPolicies) != 1 ||
-		capabilities.providerPolicies[0].ProviderCode != "brave" {
+		capabilities.providerPolicies[0].ProviderCode != "brave_news" {
 		t.Fatalf("Search Provider policy was not retained: %+v", capabilities.providerPolicies)
 	}
 }
