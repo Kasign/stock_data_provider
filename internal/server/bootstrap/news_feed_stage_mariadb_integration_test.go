@@ -3,8 +3,6 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
-	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -24,60 +22,16 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 )
 
-func newsFeedStartupConfig(t *testing.T, sourceID, policyVersion, expectedCurrent, evidenceRef string) newsconfig.Config {
-	return newsFeedStartupConfigAt(
-		t, sourceID, policyVersion, expectedCurrent, evidenceRef,
-		"https://feed.example.test/rss.xml", "feed.example.test", "Feed Integration Publisher", "feed.example.test",
-	)
-}
-
-func newsFeedStartupConfigAt(
-	t *testing.T,
-	sourceID, policyVersion, expectedCurrent, evidenceRef string,
-	endpointURL, endpointHost, publisherName, publisherDomain string,
-) newsconfig.Config {
+func newsFeedStartupConfig(t *testing.T) newsconfig.Config {
 	t.Helper()
-	entry := map[string]any{
-		"source_id":                sourceID,
-		"endpoint_id":              "primary",
-		"url":                      endpointURL,
-		"publisher_name":           publisherName,
-		"publisher_domain":         publisherDomain,
-		"access_method":            "rss",
-		"source_policy_version_id": policyVersion,
-		"source_policy": map[string]any{
-			"status":                  "approved",
-			"allowed_access_methods":  []string{"rss"},
-			"allowed_purposes":        []string{"internal_personal_research"},
-			"allowed_content_kinds":   []string{"abstract"},
-			"allowed_storage_modes":   []string{"transient", "persistent_excerpt"},
-			"allowed_metadata_fields": []string{},
-			"max_retention_seconds":   86400,
-			"effective_at":            time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano),
-			"evidence_ref":            evidenceRef,
-		},
-		"url_policy": map[string]any{
-			"allowed_schemes": []string{"https"},
-			"allowed_hosts":   []string{endpointHost},
-			"allowed_ports":   []int{443},
-		},
-		"max_response_bytes": 1048576,
-	}
-	if expectedCurrent != "" {
-		entry["expected_current_source_policy_version_id"] = expectedCurrent
-	}
-	raw, err := json.Marshal([]any{entry})
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
-		if key == newsconfig.FeedSourcesEnv {
-			return string(raw), true
+		if key == newsconfig.CNINFOEnabledEnv {
+			return "true", true
 		}
 		return "", false
 	}))
 	if err != nil {
-		t.Fatalf("load Feed startup configuration: %v", err)
+		t.Fatalf("load built-in CNINFO Feed configuration: %v", err)
 	}
 	return cfg
 }
@@ -94,7 +48,7 @@ func newsFeedCapabilityResourceRefs(composition *researchflowComposition) []stri
 	return nil
 }
 
-func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransitions(t *testing.T) {
+func TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
 		t.Skip("set NEWS_MARIADB_TEST_DSN to run News Feed Server composition MariaDB integration")
@@ -131,18 +85,18 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 	}
 	defer client.CloseIdleConnections()
 
-	sourceID := fmt.Sprintf("feed-startup-%d", time.Now().UnixNano())
-	initial := newsFeedStartupConfig(t, sourceID, "source-policy-v1", "", "operator-authorization:"+sourceID+":v1")
+	cfg := newsFeedStartupConfig(t)
 	capacity := serverconfig.ResearchflowCapacity{Configured: true, MaxQueuedRuns: 10, MaxWorkers: 2}
 	shared := &serverresources.Resources{DB: db, HTTPClient: client}
-	first, err := newResearchflowComposition(ctx, shared, repository, initial, capacity, nil)
+	first, err := newResearchflowComposition(ctx, shared, repository, cfg, capacity, nil)
 	if err != nil {
-		t.Fatalf("compose first trusted Feed Researchflow path: %v", err)
+		t.Fatalf("compose built-in CNINFO Feed Researchflow path: %v", err)
 	}
-	if len(newsFeedCapabilityResourceRefs(first)) != 1 ||
-		len(first.workflowSet.TemplateSummaries()) != 2 {
-		t.Fatalf("first Feed Researchflow composition is incomplete: %+v", first)
+	firstRefs := newsFeedCapabilityResourceRefs(first)
+	if len(firstRefs) != 2 || len(first.workflowSet.TemplateSummaries()) != 2 {
+		t.Fatalf("first Feed Researchflow composition is incomplete: refs=%v templates=%+v", firstRefs, first.workflowSet.TemplateSummaries())
 	}
+
 	var feedExecutor stageport.Executor
 	for _, capability := range first.newsCapabilities.Declaration().Stages {
 		if capability.Registration.StageCode == newsstage.CollectFeedsStageCode {
@@ -166,8 +120,7 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		invalidPolicyResult.ProviderResult != nil {
 		t.Fatalf("Feed Stage did not fail closed for a missing resource policy: %+v", invalidPolicyResult)
 	}
-	// Root verifies the public module capability declaration; Output Registry
-	// construction and ResourcePolicy resolution are covered by module-owned tests.
+
 	declaration := first.newsCapabilities.Declaration()
 	hasFeedOutput := false
 	for _, registry := range declaration.OutputRegistries {
@@ -196,35 +149,20 @@ func TestNewsFeedStageCompositionMariaDBPublishesOnlyExplicitForwardPolicyTransi
 		t.Fatalf("compose the existing Researchflow Worker Runtime with Feed Stage: %v", err)
 	}
 
-	forward := newsFeedStartupConfig(t, sourceID, "source-policy-v2", "source-policy-v1", "operator-authorization:"+sourceID+":v2")
-	second, err := newResearchflowComposition(ctx, shared, repository, forward, capacity, nil)
+	repeated, err := newResearchflowComposition(ctx, shared, repository, cfg, capacity, nil)
 	if err != nil {
-		t.Fatalf("compose explicitly advanced Source policy: %v", err)
+		t.Fatalf("repeat startup with the same built-in CNINFO policy snapshot: %v", err)
 	}
-	if len(newsFeedCapabilityResourceRefs(second)) != 1 ||
-		newsFeedCapabilityResourceRefs(second)[0] == newsFeedCapabilityResourceRefs(first)[0] {
-		t.Fatal("policy version transition did not produce a new immutable Run resource identity")
+	repeatedRefs := newsFeedCapabilityResourceRefs(repeated)
+	if len(repeatedRefs) != len(firstRefs) {
+		t.Fatalf("repeated startup changed Feed resource count: first=%v repeated=%v", firstRefs, repeatedRefs)
 	}
-	if err := second.publishWorkflowTemplate(ctx); err != nil {
-		t.Fatalf("idempotently publish unchanged Researchflow templates after policy advance: %v", err)
+	for index := range firstRefs {
+		if repeatedRefs[index] != firstRefs[index] {
+			t.Fatalf("repeated startup changed immutable Feed resource identity: first=%v repeated=%v", firstRefs, repeatedRefs)
+		}
 	}
-	repeated, err := newResearchflowComposition(ctx, shared, repository, forward, capacity, nil)
-	if err != nil {
-		t.Fatalf("repeat startup with identical current policy snapshot: %v", err)
-	}
-	if len(newsFeedCapabilityResourceRefs(repeated)) != 1 ||
-		newsFeedCapabilityResourceRefs(repeated)[0] != newsFeedCapabilityResourceRefs(second)[0] {
-		t.Fatal("identical startup configuration did not reproduce the same immutable Feed resource snapshot")
-	}
-
-	if _, err := newResearchflowComposition(ctx, shared, repository, initial, capacity, nil); err == nil {
-		t.Fatal("stale startup configuration moved the current Source policy pointer backwards")
-	}
-	var currentVersion string
-	if err := db.QueryRowContext(ctx, "SELECT policy_version FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?", "source", sourceID).Scan(&currentVersion); err != nil {
-		t.Fatal(err)
-	}
-	if currentVersion != "source-policy-v2" {
-		t.Fatalf("current Source policy = %q, want source-policy-v2", currentVersion)
+	if err := repeated.publishWorkflowTemplate(ctx); err != nil {
+		t.Fatalf("idempotently publish unchanged Researchflow templates: %v", err)
 	}
 }
