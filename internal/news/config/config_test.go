@@ -271,7 +271,9 @@ func TestLoadBuildsProviderOutputPoliciesFromEnabledProviders(t *testing.T) {
 		TavilyEnabledEnv: "true", TavilyAPIKeyEnv: "tavily-key",
 		SearXNGEnabledEnv: "true", SearXNGEndpointEnv: "https://search.example.com/search",
 	}))
-	if err != nil { t.Fatalf("Load() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
 	policies := got.ProviderOutputPolicies()
 	if len(policies) != 3 {
 		t.Fatalf("provider output policy count = %d, want 3", len(policies))
