@@ -47,9 +47,7 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 		return canceledSearchResult(domain.SearchResult{}, err)
 	}
 	providers := s.providers.All()
-	if err := ctx.Err(); err != nil {
-		return canceledSearchResult(domain.SearchResult{}, err)
-	}
+	if err := ctx.Err(); err != nil { return canceledSearchResult(domain.SearchResult{}, err) }
 	if len(providers) == 0 {
 		return domain.SearchResult{Status: domain.SearchSkipped, FailureCode: "no_provider_configured"}
 	}

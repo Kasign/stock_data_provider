@@ -348,7 +348,6 @@ func containsDiagnostic(values []string, target string) bool {
 	return false
 }
 
-
 func searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage) string {
 	identity := strings.TrimSpace(idempotencyKey)
 	if identity == "" {
