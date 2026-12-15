@@ -76,6 +76,19 @@ Provider 候选命中已有 Feed News 时，必须保留原有发布者正文、
 
 每个 Provider 使用独立的 `NEWS_PROVIDER_<NAME>_ENABLED` 开关。开关默认关闭；关闭时即使配置了凭证也不会装配或调用。启用后缺少必需凭证/Endpoint 时，News 配置加载失败。Brave 与其他 Provider 采用完全相同的规则，不因当前是否配置 Key 而在代码中写死启用状态。
 
+## 7. 部署配置
+
+| Provider | 启用开关 | 凭证/地址 |
+|---|---|---|
+| Bocha | `NEWS_PROVIDER_BOCHA_ENABLED` | `NEWS_PROVIDER_BOCHA_API_KEY`；Endpoint 可覆盖 |
+| Tavily | `NEWS_PROVIDER_TAVILY_ENABLED` | `NEWS_PROVIDER_TAVILY_API_KEY`；Endpoint 可覆盖 |
+| SearXNG | `NEWS_PROVIDER_SEARXNG_ENABLED` | 必须配置 `NEWS_PROVIDER_SEARXNG_ENDPOINT` |
+| Brave | `NEWS_PROVIDER_BRAVE_ENABLED` | `NEWS_PROVIDER_BRAVE_API_KEY`；Endpoint 可覆盖 |
+
+所有开关默认关闭。开关为 false 时不装配、不调用；开关为 true 但缺少必需凭证/地址时，配置加载失败。Bocha/Tavily/Brave 有代码默认 Endpoint。Brave 与其他 Provider 完全相同，未来配置 Key 并启用开关即可使用。
+
+Provider Output Policy 由代码按启用的 Provider 自动生成，不再配置 JSON。策略允许个人研究所需的摘要摘录，禁止跨请求缓存，持久化期限最长 24 小时。新增 Provider 时必须明确其 ProviderCode 和默认 Endpoint/凭证要求，并复用同一策略生成逻辑。
+
 ## 8. Platform 复用与测试
 
 - Provider Adapter 只依赖注入的 Platform HTTPDoer，不创建裸 HTTP Client、连接池或通用重试器。
