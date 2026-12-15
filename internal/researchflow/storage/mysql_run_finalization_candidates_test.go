@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,7 +144,9 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(fourth) != 0 {
-		t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fourth)
+	for _, runRef := range fourth {
+		if strings.HasPrefix(runRef, prefix) {
+			t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fourth)
+		}
 	}
 }
