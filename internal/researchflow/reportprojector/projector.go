@@ -1175,9 +1175,9 @@ func explanationInput(
 			input.WriteString(strings.Join(risk.Details, "；"))
 			input.WriteString("。")
 		}
-		if len(risk.ReasonCodes) > 0 {
+		if values := formatModelLimitations(risk.ReasonCodes); len(values) > 0 {
 			input.WriteString("对应风险原因：")
-			input.WriteString(strings.Join(risk.ReasonCodes, "、"))
+			input.WriteString(strings.Join(values, "、"))
 			input.WriteString("。")
 		}
 		if risk.Status != "pass" {
@@ -1226,6 +1226,7 @@ func formatModelLimitations(values []string) []string {
 		"news_evidence_content_unavailable": "新闻正文或摘要不可用",
 		"news_conclusions_missing":          "新闻结论缺失",
 		"news_stage_degraded":               "新闻检索阶段部分降级",
+		"tradability_unverified":            "可交易性尚未验证",
 	}
 	out := make([]string, 0, len(values))
 	for _, value := range uniqueSorted(values) {
