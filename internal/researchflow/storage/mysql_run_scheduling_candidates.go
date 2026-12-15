@@ -19,7 +19,7 @@ func (r *MySQLRunRepository) ListSchedulableRunRefs(ctx context.Context, afterRu
 		return nil, errors.New("Researchflow schedulable Run cursor or limit is invalid")
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT run_ref FROM researchflow_runs
-		WHERE run_ref > ?
+		WHERE BINARY run_ref > BINARY ?
 			AND status IN (?, ?, ?)
 			AND (termination_reason IS NULL OR termination_reason = '')
 			AND deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
@@ -28,7 +28,7 @@ func (r *MySQLRunRepository) ListSchedulableRunRefs(ctx context.Context, afterRu
 				WHERE s.run_ref = researchflow_runs.run_ref
 					AND s.status IN (?, ?, ?)
 			)
-		ORDER BY run_ref LIMIT ?`,
+		ORDER BY BINARY run_ref LIMIT ?`,
 		afterRunRef,
 		string(domain.RunCreated), string(domain.RunQueued), string(domain.RunRunning),
 		string(domain.StagePending), string(domain.StageReady), string(domain.StageRetryWait),
