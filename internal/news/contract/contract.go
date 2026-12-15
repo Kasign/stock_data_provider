@@ -18,14 +18,23 @@ var Load = newsconfig.Load
 
 // 配置环境变量常量别名。
 const (
+	BochaEnabledEnv              = newsconfig.BochaEnabledEnv
 	BochaAPIKeyEnv               = newsconfig.BochaAPIKeyEnv
 	BochaEndpointEnv             = newsconfig.BochaEndpointEnv
-	EvidenceCursorActiveKeyIDEnv = newsconfig.EvidenceCursorActiveKeyIDEnv
-	EvidenceCursorKeyRingEnv     = newsconfig.EvidenceCursorKeyRingEnv
-	FeedSourcesEnv               = newsconfig.FeedSourcesEnv
-	SearXNGEndpointEnv           = newsconfig.SearXNGEndpointEnv
+	TavilyEnabledEnv             = newsconfig.TavilyEnabledEnv
 	TavilyAPIKeyEnv              = newsconfig.TavilyAPIKeyEnv
 	TavilyEndpointEnv            = newsconfig.TavilyEndpointEnv
+	BraveEnabledEnv              = newsconfig.BraveEnabledEnv
+	BraveAPIKeyEnv               = newsconfig.BraveAPIKeyEnv
+	BraveEndpointEnv             = newsconfig.BraveEndpointEnv
+	SearXNGEnabledEnv            = newsconfig.SearXNGEnabledEnv
+	SearXNGEndpointEnv           = newsconfig.SearXNGEndpointEnv
+	CNINFOEnabledEnv             = newsconfig.CNINFOEnabledEnv
+	CNINFOPageSizeEnv            = newsconfig.CNINFOPageSizeEnv
+	CNINFOLookbackDaysEnv        = newsconfig.CNINFOLookbackDaysEnv
+	CNINFOMarketsEnv             = newsconfig.CNINFOMarketsEnv
+	EvidenceCursorActiveKeyIDEnv = newsconfig.EvidenceCursorActiveKeyIDEnv
+	EvidenceCursorKeyRingEnv     = newsconfig.EvidenceCursorKeyRingEnv
 )
 
 // Evidence 查询请求、响应与稳定枚举。
