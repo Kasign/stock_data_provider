@@ -95,6 +95,16 @@ func TestNewsFeedCompositionAssemblesG4AvailabilityRecorder(t *testing.T) {
 	if composition == nil || composition.Adapter == nil || composition.availabilityQualifier == nil || composition.availabilityRecorder == nil {
 		t.Fatalf("G3 qualifier/G4 recorder not assembled: %+v", composition)
 	}
+	if len(composition.SourcePolicies) != 2 {
+		t.Fatalf("published Feed source snapshots=%d, want both SSE and SZSE endpoints", len(composition.SourcePolicies))
+	}
+	endpoints := map[string]bool{}
+	for _, source := range composition.SourcePolicies {
+		endpoints[source.EndpointID] = true
+	}
+	if !endpoints["cninfo-his-announcement-sse"] || !endpoints["cninfo-his-announcement"] {
+		t.Fatalf("Feed policy snapshots omitted an endpoint: %+v", composition.SourcePolicies)
+	}
 }
 
 func TestNewsFeedCompositionAssemblesG5AvailabilityReviewer(t *testing.T) {

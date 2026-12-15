@@ -128,17 +128,6 @@ func newFeedStage(
 			return nil, fmt.Errorf("create News collected availability reviewer: %w", err)
 		}
 	}
-	policies := make(map[string]newsconfig.FeedSource, len(feedSources))
-	for _, source := range feedSources {
-		if existing, ok := policies[source.SourceID]; ok {
-			if existing.SourcePolicyVersionID != source.SourcePolicyVersionID ||
-				existing.ExpectedCurrentSourcePolicyVersionID != source.ExpectedCurrentSourcePolicyVersionID {
-				return nil, fmt.Errorf("News Feed source %q has conflicting policy version expectations", source.SourceID)
-			}
-			continue
-		}
-		policies[source.SourceID] = source
-	}
 
 	transport, err := newssource.NewPlatformEndpointTransport(client, registrations)
 	if err != nil {
@@ -180,16 +169,9 @@ func newFeedStage(
 		resourceRefs = append(resourceRefs, ref)
 	}
 	sort.Strings(resourceRefs)
-	policySourceIDs := make([]string, 0, len(policies))
-	for sourceID := range policies {
-		policySourceIDs = append(policySourceIDs, sourceID)
-	}
-	sort.Strings(policySourceIDs)
-
-	sourcePolicies := make([]newsconfig.FeedSource, 0, len(policies))
-	for _, sourceID := range policySourceIDs {
-		sourcePolicies = append(sourcePolicies, policies[sourceID])
-	}
+	// 保留每个 Endpoint 的策略快照。发布层会按 SourceID 对相同 Source 策略去重，
+	// 但 Endpoint 策略必须逐个发布，不能在这里按 SourceID 丢弃同源的其他 Endpoint。
+	sourcePolicies := append([]newsconfig.FeedSource(nil), feedSources...)
 	return &feedStage{
 		Adapter: adapter, ResourceRefs: resourceRefs,
 		SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies,
