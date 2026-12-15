@@ -143,8 +143,8 @@ type QuantValidation struct {
 }
 
 // Validate checks common envelope semantics and delegates the discriminated
-// payload to the exact registered payload schema validator. Non-completed or
-// non-usable quality results are returned as non-usable facts, not promoted to errors.
+// payload to the exact registered payload schema validator. A rejected Risk
+// result is a valid terminal decision; other non-completed results remain non-usable.
 func (r *Registry) Validate(result QuantResultEnvelope, policy ValidationPolicy) (QuantValidation, error) {
 	if r == nil {
 		return QuantValidation{}, ErrPayloadValidatorUnavailable
@@ -174,7 +174,7 @@ func (r *Registry) Validate(result QuantResultEnvelope, policy ValidationPolicy)
 	}
 
 	reasons := make([]string, 0, 2)
-	if result.ResultStatus != "completed" {
+	if result.ResultStatus != "completed" && !(result.ResultType == "risk" && result.ResultStatus == "rejected") {
 		reasons = append(reasons, "result_not_completed")
 	}
 	switch result.QualityStatus {

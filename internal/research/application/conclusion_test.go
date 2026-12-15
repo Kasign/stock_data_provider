@@ -325,6 +325,38 @@ func TestBuildReportConclusionNormalizesNewsRefsAndRejectsInvalidQuantSteps(t *t
 	}
 }
 
+func TestBuildReportConclusionSeparatesRiskRejectFromExecutionFailure(t *testing.T) {
+	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
+	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})
+
+	got, err := service.BuildReportConclusion(context.Background(), BuildReportConclusionCommand{
+		RunRef: "run-1", SystemAsOf: now, NewsConclusionRefs: []string{"clm-1"},
+		QuantSteps: []QuantStepSummary{{
+			StageCode: "risk", Status: "degraded", Usable: true,
+			ReasonCodes: []string{},
+			SecurityID: "600519.SH", TradeDate: "2026-12-03",
+		}},
+		Risk: RiskSummary{
+			Present: true, Status: "reject",
+			ReasonCodes: []string{"tradability_unverified"},
+			Details: []string{"缺少停牌状态和可成交量"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("BuildReportConclusion() error = %v", err)
+	}
+	if got.DataStatus != "degraded" || got.Actionability != "research_only" {
+		t.Fatalf("degraded Risk reject must remain non-actionable: %+v", got)
+	}
+	if !slices.Contains(got.DegradeReasons, "risk_decision_rejected") ||
+		!slices.Contains(got.DegradeReasons, "tradability_unverified") {
+		t.Fatalf("Risk reject and its blocking reason must remain explicit: %+v", got.DegradeReasons)
+	}
+	if slices.Contains(got.DegradeReasons, "quant_step_not_succeeded:risk") {
+		t.Fatalf("a valid Risk rejection must not be described as a failed Stage: %+v", got.DegradeReasons)
+	}
+}
+
 func TestBuildReportConclusionRejectIsNotActionable(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	service, _, _ := newsConclusionService(t, now, &evidenceRepoFake{})

@@ -414,6 +414,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	publishedAt := asOf.Add(-2 * time.Hour)
 	evidence := []researchapp.EvidenceRecord{{
 		EvidenceID: "ev-1",
+		SubjectRefs: []string{"600519.SH"},
 		EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source:1", DiscoveryProvider: stringPtr("brave"),
 			PublisherName: stringPtr("贵州茅台"), PublisherDomain: stringPtr("www.sse.com.cn"), SourceVersion: &sourceVersion,
@@ -434,7 +435,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	}}
 	quant := []resultvalidation.QuantResultEnvelope{{
 		ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
-		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
+		SystemAsOf: asOf, TradeDate: "2026-12-03", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed", Payload: json.RawMessage(`{"sma20":123.45}`),
 	}}
 	claims := []researchapp.Claim{{
@@ -455,6 +456,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	for _, expected := range []string{
 		excerpt, `"sma20":123.45`, "indicator", "经营数据出现改善", "brave", "贵州茅台", "www.sse.com.cn",
 		"发现渠道", "发布域名", "news_available_at_unverified", "新闻事实", "新闻结论", "量化结果", "发布时间",
+		"研究标的", "量化交易日", "600519.SH", "直接涉及本次研究标的", "目标交易日之后发布",
 	} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)

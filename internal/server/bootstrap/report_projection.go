@@ -317,9 +317,9 @@ func marshalQuantPayload(payload any) (json.RawMessage, error) {
 	return json.RawMessage(raw), nil
 }
 
-// reportProjectionMaxOutputTokens bounds the optional explanation so one model
-// call can never consume the whole Run deadline.
-const reportProjectionMaxOutputTokens = 1024
+// reportProjectionMaxOutputTokens leaves enough room for the report's six sections
+// while keeping the optional explanation bounded.
+const reportProjectionMaxOutputTokens = 2048
 
 // researchEvidenceQuery adapts the News single-item read port (Execute) to the
 // Research-facing query shape. It deliberately exposes read-only access: the

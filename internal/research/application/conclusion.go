@@ -215,6 +215,15 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 		if step.Status == "succeeded" && step.Usable {
 			continue
 		}
+		if command.Risk.Status == "reject" && step.Usable && step.Status == "degraded" &&
+			(step.StageCode == "risk" || step.StageCode == "quant.risk") {
+			// Risk reject is the intended business decision, not a failed Quant
+			// execution. Preserve its blocking reasons without labelling the Stage failed.
+			reasons = append(reasons, "risk_decision_rejected")
+			reasons = append(reasons, command.Risk.ReasonCodes...)
+			reasons = append(reasons, step.ReasonCodes...)
+			continue
+		}
 		reasons = append(reasons, fmt.Sprintf(quantStepNotSucceededFmt, step.StageCode))
 		reasons = append(reasons, step.ReasonCodes...)
 	}

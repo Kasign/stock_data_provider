@@ -158,6 +158,46 @@ func TestRegistryReturnsNonUsableForDegradedOrIncompleteResults(t *testing.T) {
 	}
 }
 
+func TestRegistryTreatsRejectedRiskAsAValidDecisionOutcome(t *testing.T) {
+	registry := NewRegistry()
+	if err := registry.Register("risk", "1.0.0", PayloadValidatorFunc(func(payload json.RawMessage) error {
+		if string(payload) != `{}` {
+			return ErrInvalidQuantPayload
+		}
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	result := validQuantResult()
+	result.ResultType = "risk"
+	result.ResultStatus = "rejected"
+	result.QualityStatus = "degraded"
+	result.Payload = json.RawMessage(`{}`)
+	validated, err := registry.Validate(result, ValidationPolicy{
+		ExpectedSystemAsOf: result.SystemAsOf, AllowDegraded: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !validated.Usable || len(validated.ReasonCodes) != 0 {
+		t.Fatalf("a rejected Risk decision is a usable terminal evaluation, got %+v", validated)
+	}
+
+	// The exception is Risk-specific: rejected non-Risk outputs remain incomplete.
+	result.ResultType = "trend"
+	result.Payload = json.RawMessage(validTrendPayload)
+	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	validated, err = registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf, AllowDegraded: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if validated.Usable || !strings.Contains(strings.Join(validated.ReasonCodes, ","), "result_not_completed") {
+		t.Fatalf("non-Risk rejected output must remain non-usable: %+v", validated)
+	}
+}
+
 func TestRegistryRejectsEnvelopeAndPayloadContractViolations(t *testing.T) {
 	registry := NewRegistry()
 	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
