@@ -40,8 +40,8 @@ func TestSearchCandidatesRejectsResultWhenRequestIsCanceled(t *testing.T) {
 			callbackProvider{code: "first", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
 				cancel()
 				return []domain.Candidate{{Title: "must not be returned"}}, nil
-				}},
-			}})
+			}},
+		}})
 		result := usecase.Execute(ctx, domain.SearchRequest{Query: "market", Limit: 10})
 		cancel()
 		if result.Status != domain.SearchFailed || result.FailureCode != "context_canceled" {
