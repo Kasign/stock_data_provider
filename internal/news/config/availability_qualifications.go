@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/news/app"
@@ -57,4 +58,54 @@ func defaultAvailabilityQualifications(sources []FeedSource) []app.AvailabilityS
 		}
 	}
 	return result
+}
+
+func validateQualificationBindings(
+	sources []FeedSource,
+	policies []ProviderOutputPolicyRegistration,
+	qualifications []app.AvailabilitySourceQualification,
+) error {
+	for _, qualification := range qualifications {
+		var matched *FeedSource
+		for index := range sources {
+			source := &sources[index]
+			if source.SourceID == qualification.SourceID &&
+				source.EndpointID == qualification.EndpointID &&
+				source.SourcePolicyVersionID == qualification.SourcePolicyVersionID &&
+				source.EndpointPolicyVersionID == qualification.EndpointPolicyVersionID &&
+				source.ProviderCode == qualification.ProviderCode &&
+				source.ProviderOutputPolicyRef == qualification.ProviderOutputPolicyRef &&
+				source.ProviderOutputPolicyVersionID == qualification.ProviderOutputPolicyVersionID {
+				matched = source
+				break
+			}
+		}
+		if matched == nil || matched.EndpointPolicy == nil {
+			return fmt.Errorf("built-in News qualification %q has no matching Feed endpoint", qualification.QualificationRef)
+		}
+		if !containsMetadataField(matched.SourcePolicy.AllowedMetadataFields, qualification.FieldPath) ||
+			!containsMetadataField(matched.EndpointPolicy.AllowedMetadataFields, qualification.FieldPath) {
+			return fmt.Errorf("built-in News qualification %q field is not authorized by source and endpoint policies", qualification.QualificationRef)
+		}
+		providerMatched := false
+		for _, policy := range policies {
+			if policy.ProviderCode == qualification.ProviderCode &&
+				policy.PolicyRef == qualification.ProviderOutputPolicyRef &&
+				policy.PolicyVersion == qualification.ProviderOutputPolicyVersionID {
+				providerMatched = containsMetadataField(policy.Policy.AllowedMetadataFields, qualification.FieldPath)
+				break
+			}
+		}
+		if !providerMatched {
+			return fmt.Errorf("built-in News qualification %q field is not authorized by Provider policy", qualification.QualificationRef)
+		}
+	}
+	return nil
+}
+
+func containsMetadataField(values []string, target string) bool {
+	for _, value := range values {
+		if value == target { return true }
+	}
+	return false
 }

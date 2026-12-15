@@ -111,6 +111,30 @@ func validCollectRequest() CollectSourceRequest {
 	}
 }
 
+func TestResolveRequestParamsBuildsShanghaiDateRangeAtExecutionTime(t *testing.T) {
+	at := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC) // 14:00 in Shanghai
+	got, ok := resolveRequestParams(map[string]string{
+		"pageSize": "30",
+		"seDate": "{{date_range:30}}",
+		"column": "sse",
+	}, at)
+	if !ok { t.Fatal("valid date-range token was rejected") }
+	if got["seDate"] != "2026-11-15~2026-12-15" {
+		t.Fatalf("date range=%q, want 2026-11-15~2026-12-15", got["seDate"])
+	}
+	if got["pageSize"] != "30" || got["column"] != "sse" {
+		t.Fatalf("non-template parameters changed: %v", got)
+	}
+}
+
+func TestResolveRequestParamsRejectsInvalidDateRangeToken(t *testing.T) {
+	for _, token := range []string{"{{date_range:0}}", "{{date_range:366}}", "{{date_range:x}}", "{{date_range:30"} {
+		if _, ok := resolveRequestParams(map[string]string{"seDate": token}, time.Now()); ok {
+			t.Errorf("invalid token %q was accepted", token)
+		}
+	}
+}
+
 func TestCollectSourceFailsClosedWithoutCurrentPolicyResolver(t *testing.T) {
 	transport := &sourceTransportStub{}
 	useCase := NewCollectSource(sourceCatalogWithoutPolicyResolver{registration: approvedSourceRegistration()}, transport)
