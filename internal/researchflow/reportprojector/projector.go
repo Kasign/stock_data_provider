@@ -954,167 +954,320 @@ func explanationInput(
 	_ []researchapp.Claim,
 	conclusion researchapp.ReportConclusion,
 ) (string, error) {
-	contentByEvidence:=make(map[string]EvidenceContent,len(evidenceContents))
-	for _,content:=range evidenceContents {
-		if content.EvidenceID=="" { return "",errors.New("report Evidence identity is incomplete") }
-		if _,ok:=contentByEvidence[content.EvidenceID];ok { return "",errors.New("duplicate report Evidence content") }
-		contentByEvidence[content.EvidenceID]=content
-	}
-	targetSecurities,tradeDates:=make([]string,0,len(quantResults)),make([]string,0,len(quantResults))
-	for _,result:=range quantResults {
-		if result.SecurityID!="" { targetSecurities=append(targetSecurities,result.SecurityID) }
-		if result.TradeDate!="" { tradeDates=append(tradeDates,result.TradeDate) }
-	}
-	targetSecurities,tradeDates=uniqueSorted(targetSecurities),uniqueSorted(tradeDates)
-
-	type newsGroup struct { records []researchapp.EvidenceRecord; contents []EvidenceContent }
-	groups:=make([]newsGroup,0,len(evidence))
-	groupIndexes:=make(map[string]int,len(evidence))
-	for _,record:=range evidence {
-		if strings.TrimSpace(record.EvidenceID)=="" { return "",errors.New("report Evidence identity is incomplete") }
-		content,hasContent:=contentByEvidence[record.EvidenceID]
-		if hasContent {
-			if record.SourceOwner!="news"||record.SourceLocator==nil||record.SourceVersion==nil||
-				content.NewsID!=*record.SourceLocator||content.VersionID!=*record.SourceVersion||
-				content.SourceRef!=record.SourceRef||
-				optionalEvidenceText(record.DiscoveryProvider)!=content.DiscoveryProvider||
-				optionalEvidenceText(record.PublisherName)!=content.PublisherName||
-				optionalEvidenceText(record.PublisherDomain)!=content.PublisherDomain||
-				len(content.NewsContentFingerprint)!=64||content.NewsContentFingerprint!=strings.ToLower(content.NewsContentFingerprint)||
-				content.ContentLevel!=record.ContentLevel||!content.SystemAsOf.Equal(record.SystemAsOf)||
-				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
-				return "",fmt.Errorf("report Evidence content identity mismatch for %q",record.EvidenceID)
-			}
-			delete(contentByEvidence,record.EvidenceID)
+	contentByEvidence := make(map[string]EvidenceContent, len(evidenceContents))
+	for _, content := range evidenceContents {
+		if content.EvidenceID == "" {
+			return "", errors.New("report Evidence identity is incomplete")
 		}
-		key:="evidence:"+record.EvidenceID
-		if hasContent { key="fingerprint:"+content.NewsContentFingerprint }
-		index,ok:=groupIndexes[key]
-		if !ok { index=len(groups);groupIndexes[key]=index;groups=append(groups,newsGroup{}) }
-		groups[index].records=append(groups[index].records,record)
-		if hasContent { groups[index].contents=append(groups[index].contents,content) }
+		if _, ok := contentByEvidence[content.EvidenceID]; ok {
+			return "", errors.New("duplicate report Evidence content")
+		}
+		contentByEvidence[content.EvidenceID] = content
 	}
-	if len(contentByEvidence)!=0 { return "",errors.New("report contains content without a matching Evidence record") }
+	targetSecurities, tradeDates := make([]string, 0, len(quantResults)), make([]string, 0, len(quantResults))
+	for _, result := range quantResults {
+		if result.SecurityID != "" {
+			targetSecurities = append(targetSecurities, result.SecurityID)
+		}
+		if result.TradeDate != "" {
+			tradeDates = append(tradeDates, result.TradeDate)
+		}
+	}
+	targetSecurities, tradeDates = uniqueSorted(targetSecurities), uniqueSorted(tradeDates)
+
+	type newsGroup struct {
+		records  []researchapp.EvidenceRecord
+		contents []EvidenceContent
+	}
+	groups := make([]newsGroup, 0, len(evidence))
+	groupIndexes := make(map[string]int, len(evidence))
+	for _, record := range evidence {
+		if strings.TrimSpace(record.EvidenceID) == "" {
+			return "", errors.New("report Evidence identity is incomplete")
+		}
+		content, hasContent := contentByEvidence[record.EvidenceID]
+		if hasContent {
+			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
+				content.NewsID != *record.SourceLocator || content.VersionID != *record.SourceVersion ||
+				content.SourceRef != record.SourceRef ||
+				optionalEvidenceText(record.DiscoveryProvider) != content.DiscoveryProvider ||
+				optionalEvidenceText(record.PublisherName) != content.PublisherName ||
+				optionalEvidenceText(record.PublisherDomain) != content.PublisherDomain ||
+				len(content.NewsContentFingerprint) != 64 || content.NewsContentFingerprint != strings.ToLower(content.NewsContentFingerprint) ||
+				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
+				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
+				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
+			}
+			delete(contentByEvidence, record.EvidenceID)
+		}
+		key := "evidence:" + record.EvidenceID
+		if hasContent {
+			key = "fingerprint:" + content.NewsContentFingerprint
+		}
+		index, ok := groupIndexes[key]
+		if !ok {
+			index = len(groups)
+			groupIndexes[key] = index
+			groups = append(groups, newsGroup{})
+		}
+		groups[index].records = append(groups[index].records, record)
+		if hasContent {
+			groups[index].contents = append(groups[index].contents, content)
+		}
+	}
+	if len(contentByEvidence) != 0 {
+		return "", errors.New("report contains content without a matching Evidence record")
+	}
 
 	var input strings.Builder
 	input.WriteString("本次研究")
-	if len(targetSecurities)>0 { input.WriteString("的标的为 ");input.WriteString(strings.Join(targetSecurities,"、")) } else { input.WriteString("的研究标的未能从量化结果中确认") }
-	if len(tradeDates)>0 { input.WriteString("，量化交易日为 ");input.WriteString(strings.Join(tradeDates,"、")) }
-	input.WriteString("。分析截止时间为 ");input.WriteString(formatModelTimestamp(request.SystemAsOf));input.WriteString("。\n")
+	if len(targetSecurities) > 0 {
+		input.WriteString("的标的为 ")
+		input.WriteString(strings.Join(targetSecurities, "、"))
+	} else {
+		input.WriteString("的研究标的未能从量化结果中确认")
+	}
+	if len(tradeDates) > 0 {
+		input.WriteString("，量化交易日为 ")
+		input.WriteString(strings.Join(tradeDates, "、"))
+	}
+	input.WriteString("。分析截止时间为 ")
+	input.WriteString(formatModelTimestamp(request.SystemAsOf))
+	input.WriteString("。\n")
 
 	input.WriteString("\n新闻证据\n")
-	if len(groups)==0 { input.WriteString("本次 Run 没有可用的新闻证据。\n") }
-	for _,group:=range groups {
-		var evidenceRefs,newsRefs,publishers,publishedTimes,availableTimes,relations,timePositions,qualities,levels,limitations []string
-		for index,record:=range group.records {
-			evidenceRefs=append(evidenceRefs,record.EvidenceID)
-			if record.SourceLocator!=nil { newsRefs=append(newsRefs,*record.SourceLocator) }
-			publishers=append(publishers,optionalEvidenceText(record.PublisherName))
-			relations=append(relations,classifyNewsSubjectRelation(record.SubjectRefs,targetSecurities))
-			timePositions=append(timePositions,classifyNewsTimePosition(record.PublishedAt,record.AvailableAt,tradeDates,request.SystemAsOf))
-			qualities=append(qualities,record.QualityStatus);levels=append(levels,record.ContentLevel);limitations=append(limitations,record.Limitations...)
-			if index<len(group.contents) {
-				content:=group.contents[index]
-				publishers=append(publishers,content.PublisherName)
-				if content.PublishedAt!=nil { publishedTimes=append(publishedTimes,formatModelTimestamp(*content.PublishedAt)) }
-				if record.AvailableAt!=nil { availableTimes=append(availableTimes,formatModelTimestamp(*record.AvailableAt)) }
-				qualities=append(qualities,content.QualityStatus)
+	if len(groups) == 0 {
+		input.WriteString("本次 Run 没有可用的新闻证据。\n")
+	}
+	for _, group := range groups {
+		var evidenceRefs, newsRefs, publishers, publishedTimes, availableTimes, relations, timePositions, qualities, levels, limitations []string
+		for index, record := range group.records {
+			evidenceRefs = append(evidenceRefs, record.EvidenceID)
+			if record.SourceLocator != nil {
+				newsRefs = append(newsRefs, *record.SourceLocator)
+			}
+			publishers = append(publishers, optionalEvidenceText(record.PublisherName))
+			relations = append(relations, classifyNewsSubjectRelation(record.SubjectRefs, targetSecurities))
+			timePositions = append(timePositions, classifyNewsTimePosition(record.PublishedAt, record.AvailableAt, tradeDates, request.SystemAsOf))
+			qualities = append(qualities, record.QualityStatus)
+			levels = append(levels, record.ContentLevel)
+			limitations = append(limitations, record.Limitations...)
+			if index < len(group.contents) {
+				content := group.contents[index]
+				publishers = append(publishers, content.PublisherName)
+				if content.PublishedAt != nil {
+					publishedTimes = append(publishedTimes, formatModelTimestamp(*content.PublishedAt))
+				}
+				if record.AvailableAt != nil {
+					availableTimes = append(availableTimes, formatModelTimestamp(*record.AvailableAt))
+				}
+				qualities = append(qualities, content.QualityStatus)
 			}
 		}
-		input.WriteString("- 证据编号：");input.WriteString(strings.Join(uniqueSorted(evidenceRefs),"、"))
-		if len(newsRefs)>0 { input.WriteString("；新闻编号：");input.WriteString(strings.Join(uniqueSorted(newsRefs),"、")) }
+		input.WriteString("- 证据编号：")
+		input.WriteString(strings.Join(uniqueSorted(evidenceRefs), "、"))
+		if len(newsRefs) > 0 {
+			input.WriteString("；新闻编号：")
+			input.WriteString(strings.Join(uniqueSorted(newsRefs), "、"))
+		}
 		input.WriteString("。")
-		if len(group.contents)>0 {
-			content:=group.contents[0]
-			if title:=strings.TrimSpace(content.Title);title!="" { input.WriteString("标题：《");input.WriteString(title);input.WriteString("》。") }
-			if values:=uniqueSorted(publishers);len(values)>0 { input.WriteString("来源：");input.WriteString(strings.Join(values,"、"));input.WriteString("。") }
-			if values:=uniqueSorted(publishedTimes);len(values)>0 { input.WriteString("发布时间：");input.WriteString(strings.Join(values,"、"));input.WriteString("。") } else { input.WriteString("发布时间未知。") }
-			if values:=uniqueSorted(availableTimes);len(values)>0 { input.WriteString("公开可见时间：");input.WriteString(strings.Join(values,"、"));input.WriteString("。") } else { input.WriteString("公开可见时间尚未验证。") }
-			if excerpt:=truncateModelText(content.ContentExcerpt,500);excerpt!="" { input.WriteString("内容摘要：");input.WriteString(excerpt);input.WriteString("。") } else { input.WriteString("新闻摘要不可用。") }
-		} else { input.WriteString("新闻标题和摘要不可用。") }
-		if values:=uniqueSorted(relations);len(values)>0 { input.WriteString("关联判断：");input.WriteString(strings.Join(values,"；"));input.WriteString("。") }
-		if values:=uniqueSorted(timePositions);len(values)>0 { input.WriteString("相对目标交易日的时间判断：");input.WriteString(strings.Join(values,"；"));input.WriteString("。") }
-		if values:=uniqueSorted(levels);len(values)>0 { input.WriteString("内容级别：");input.WriteString(strings.Join(values,"、"));input.WriteString("。") }
-		if values:=uniqueSorted(qualities);len(values)>0 { input.WriteString("质量状态：");input.WriteString(strings.Join(values,"、"));input.WriteString("。") }
-		if len(group.records)>1 { input.WriteString(fmt.Sprintf("以上记录具有相同内容指纹，已合并为一条证据描述，共 %d 条记录。",len(group.records))) }
-		if values:=formatModelLimitations(limitations);len(values)>0 { input.WriteString("已知限制：");input.WriteString(strings.Join(values,"；"));input.WriteString("。") }
+		if len(group.contents) > 0 {
+			content := group.contents[0]
+			if title := strings.TrimSpace(content.Title); title != "" {
+				input.WriteString("标题：《")
+				input.WriteString(title)
+				input.WriteString("》。")
+			}
+			if values := uniqueSorted(publishers); len(values) > 0 {
+				input.WriteString("来源：")
+				input.WriteString(strings.Join(values, "、"))
+				input.WriteString("。")
+			}
+			if values := uniqueSorted(publishedTimes); len(values) > 0 {
+				input.WriteString("发布时间：")
+				input.WriteString(strings.Join(values, "、"))
+				input.WriteString("。")
+			} else {
+				input.WriteString("发布时间未知。")
+			}
+			if values := uniqueSorted(availableTimes); len(values) > 0 {
+				input.WriteString("公开可见时间：")
+				input.WriteString(strings.Join(values, "、"))
+				input.WriteString("。")
+			} else {
+				input.WriteString("公开可见时间尚未验证。")
+			}
+			if excerpt := truncateModelText(content.ContentExcerpt, 500); excerpt != "" {
+				input.WriteString("内容摘要：")
+				input.WriteString(excerpt)
+				input.WriteString("。")
+			} else {
+				input.WriteString("新闻摘要不可用。")
+			}
+		} else {
+			input.WriteString("新闻标题和摘要不可用。")
+		}
+		if values := uniqueSorted(relations); len(values) > 0 {
+			input.WriteString("关联判断：")
+			input.WriteString(strings.Join(values, "；"))
+			input.WriteString("。")
+		}
+		if values := uniqueSorted(timePositions); len(values) > 0 {
+			input.WriteString("相对目标交易日的时间判断：")
+			input.WriteString(strings.Join(values, "；"))
+			input.WriteString("。")
+		}
+		if values := uniqueSorted(levels); len(values) > 0 {
+			input.WriteString("内容级别：")
+			input.WriteString(strings.Join(values, "、"))
+			input.WriteString("。")
+		}
+		if values := uniqueSorted(qualities); len(values) > 0 {
+			input.WriteString("质量状态：")
+			input.WriteString(strings.Join(values, "、"))
+			input.WriteString("。")
+		}
+		if len(group.records) > 1 {
+			input.WriteString(fmt.Sprintf("以上记录具有相同内容指纹，已合并为一条证据描述，共 %d 条记录。", len(group.records)))
+		}
+		if values := formatModelLimitations(limitations); len(values) > 0 {
+			input.WriteString("已知限制：")
+			input.WriteString(strings.Join(values, "；"))
+			input.WriteString("。")
+		}
 		input.WriteString("\n")
 	}
 
 	input.WriteString("\n量化观察\n")
 	var observations []string
-	for _,result:=range quantResults {
-		highlights:=quantHighlights(result)
-		if len(highlights)==0 { continue }
-		label:=map[string]string{"indicator":"均线与指标","factor":"因子表现","trend":"趋势表现"}[result.ResultType]
-		if label=="" { label=result.ResultType }
-		observations=append(observations,label+"："+strings.Join(highlights,"；"))
+	for _, result := range quantResults {
+		highlights := quantHighlights(result)
+		if len(highlights) == 0 {
+			continue
+		}
+		label := map[string]string{"indicator": "均线与指标", "factor": "因子表现", "trend": "趋势表现"}[result.ResultType]
+		if label == "" {
+			label = result.ResultType
+		}
+		observations = append(observations, label+"："+strings.Join(highlights, "；"))
 	}
-	if values:=uniqueSorted(observations);len(values)>0 {
-		for _,value:=range values { input.WriteString("- ");input.WriteString(value);input.WriteString("。\n") }
-	} else { input.WriteString("当前没有可转换为简明文字的量化指标摘要。\n") }
+	if values := uniqueSorted(observations); len(values) > 0 {
+		for _, value := range values {
+			input.WriteString("- ")
+			input.WriteString(value)
+			input.WriteString("。\n")
+		}
+	} else {
+		input.WriteString("当前没有可转换为简明文字的量化指标摘要。\n")
+	}
 
-	risk,err:=buildRiskSummary(quantResults)
-	if err!=nil { return "",err }
+	risk, err := buildRiskSummary(quantResults)
+	if err != nil {
+		return "", err
+	}
 	input.WriteString("\n风险评估\n")
 	if !risk.Present {
 		input.WriteString("本次输入没有有效的权威 Risk 结论。风险状态不能视为通过，不得据此给出可操作交易结论。\n")
 	} else {
-		status:=map[string]string{"pass":"通过（Pass）","reject":"拒绝（Reject）","unknown":"未知（Unknown）"}[risk.Status]
-		if status=="" { status=risk.Status }
-		input.WriteString("权威风险门禁结果为：");input.WriteString(status);input.WriteString("。")
-		if len(risk.Details)>0 { input.WriteString("具体原因：");input.WriteString(strings.Join(risk.Details,"；"));input.WriteString("。") }
-		if len(risk.ReasonCodes)>0 { input.WriteString("对应风险原因：");input.WriteString(strings.Join(risk.ReasonCodes,"、"));input.WriteString("。") }
-		if risk.Status!="pass" { input.WriteString("该风险结论具有约束性，不能被正向量化指标或文字解释覆盖；不得给出可操作交易结论。") }
+		status := map[string]string{"pass": "通过（Pass）", "reject": "拒绝（Reject）", "unknown": "未知（Unknown）"}[risk.Status]
+		if status == "" {
+			status = risk.Status
+		}
+		input.WriteString("权威风险门禁结果为：")
+		input.WriteString(status)
+		input.WriteString("。")
+		if len(risk.Details) > 0 {
+			input.WriteString("具体原因：")
+			input.WriteString(strings.Join(risk.Details, "；"))
+			input.WriteString("。")
+		}
+		if len(risk.ReasonCodes) > 0 {
+			input.WriteString("对应风险原因：")
+			input.WriteString(strings.Join(risk.ReasonCodes, "、"))
+			input.WriteString("。")
+		}
+		if risk.Status != "pass" {
+			input.WriteString("该风险结论具有约束性，不能被正向量化指标或文字解释覆盖；不得给出可操作交易结论。")
+		}
 		input.WriteString("\n")
 	}
 	input.WriteString("\n规则结论与数据限制\n")
-	if value:=strings.TrimSpace(conclusion.Text);value!="" { input.WriteString("规则结论：");input.WriteString(value);input.WriteString("\n") }
-	input.WriteString("当前可操作性：");input.WriteString(formatModelActionability(conclusion.Actionability))
-	input.WriteString("。数据质量：");input.WriteString(formatModelDataStatus(conclusion.DataStatus));input.WriteString("。\n")
-	if values:=formatModelLimitations(conclusion.DegradeReasons);len(values)>0 { input.WriteString("数据限制：");input.WriteString(strings.Join(values,"；"));input.WriteString("。\n") }
+	if value := strings.TrimSpace(conclusion.Text); value != "" {
+		input.WriteString("规则结论：")
+		input.WriteString(value)
+		input.WriteString("\n")
+	}
+	input.WriteString("当前可操作性：")
+	input.WriteString(formatModelActionability(conclusion.Actionability))
+	input.WriteString("。数据质量：")
+	input.WriteString(formatModelDataStatus(conclusion.DataStatus))
+	input.WriteString("。\n")
+	if values := formatModelLimitations(conclusion.DegradeReasons); len(values) > 0 {
+		input.WriteString("数据限制：")
+		input.WriteString(strings.Join(values, "；"))
+		input.WriteString("。\n")
+	}
 	input.WriteString("只能基于以上材料分析；未知信息必须明确标注，不得补充外部事实或将候选关联写成已确认事实。")
-	return strings.TrimSpace(input.String()),nil
+	return strings.TrimSpace(input.String()), nil
 }
 
-func formatModelTimestamp(value time.Time) string { return value.UTC().Format("2006-01-02 15:04:05 UTC") }
+func formatModelTimestamp(value time.Time) string {
+	return value.UTC().Format("2006-01-02 15:04:05 UTC")
+}
 
-func truncateModelText(value string,maxRunes int) string {
-	value=strings.TrimSpace(value)
-	if maxRunes<=0||len([]rune(value))<=maxRunes { return value }
-	runes:=[]rune(value)
-	return string(runes[:maxRunes])+"……"
+func truncateModelText(value string, maxRunes int) string {
+	value = strings.TrimSpace(value)
+	if maxRunes <= 0 || len([]rune(value)) <= maxRunes {
+		return value
+	}
+	runes := []rune(value)
+	return string(runes[:maxRunes]) + "……"
 }
 
 func formatModelLimitations(values []string) []string {
-	labels:=map[string]string{
-		"news_available_at_unverified":"新闻公开可见时间未验证",
-		"news_evidence_not_pit_visible":"新闻证据不满足时点可见性要求",
-		"news_evidence_content_unavailable":"新闻正文或摘要不可用",
-		"news_conclusions_missing":"新闻结论缺失",
-		"news_stage_degraded":"新闻检索阶段部分降级",
+	labels := map[string]string{
+		"news_available_at_unverified":      "新闻公开可见时间未验证",
+		"news_evidence_not_pit_visible":     "新闻证据不满足时点可见性要求",
+		"news_evidence_content_unavailable": "新闻正文或摘要不可用",
+		"news_conclusions_missing":          "新闻结论缺失",
+		"news_stage_degraded":               "新闻检索阶段部分降级",
 	}
-	out:=make([]string,0,len(values))
-	for _,value:=range uniqueSorted(values) { if label:=labels[value];label!="" { out=append(out,label) } else { out=append(out,value) } }
+	out := make([]string, 0, len(values))
+	for _, value := range uniqueSorted(values) {
+		if label := labels[value]; label != "" {
+			out = append(out, label)
+		} else {
+			out = append(out, value)
+		}
+	}
 	return out
 }
 
 func formatModelActionability(value string) string {
 	switch value {
-	case "research_only": return "仅供研究，不构成可执行交易结论"
-	case "actionable": return "规则允许进一步评估，但不代表自动产生交易指令"
-	case "": return "未明确"
-	default: return value
+	case "research_only":
+		return "仅供研究，不构成可执行交易结论"
+	case "actionable":
+		return "规则允许进一步评估，但不代表自动产生交易指令"
+	case "":
+		return "未明确"
+	default:
+		return value
 	}
 }
 
 func formatModelDataStatus(value string) string {
 	switch value {
-	case "valid": return "有效"
-	case "degraded": return "存在限制"
-	case "invalid": return "无效"
-	case "": return "未知"
-	default: return value
+	case "valid":
+		return "有效"
+	case "degraded":
+		return "存在限制"
+	case "invalid":
+		return "无效"
+	case "":
+		return "未知"
+	default:
+		return value
 	}
 }
 
