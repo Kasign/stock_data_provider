@@ -34,13 +34,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 			t.Errorf("invalid Quant Factor parameters accepted: %s", raw)
 		}
 	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantFactorParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Factor Schema drifted from Researchflow registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, quantFactorParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -83,13 +77,7 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 			t.Errorf("invalid Quant Trend parameters accepted: %s", raw)
 		}
 	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantTrendParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Trend Schema drifted from Researchflow registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, quantTrendParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -133,13 +121,7 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 			t.Errorf("invalid Quant Risk parameters accepted: %s", raw)
 		}
 	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantRiskParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant Risk Schema drifted from Researchflow registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, quantRiskParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)

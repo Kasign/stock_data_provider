@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -13,15 +14,15 @@ import (
 
 // loadJSONObject reads a JSON document from disk and decodes it into a generic
 // value so the test can compare constraint keyword subtrees structurally.
-func loadQuantJSONObject(t *testing.T, path string) map[string]any {
+func loadQuantJSONObject(t *testing.T, schemaRef string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(path)
+	raw, err := researchflowParameterSchemaFiles.ReadFile("schema/" + filepath.Base(schemaRef))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var value map[string]any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		t.Fatalf("decode %s: %v", path, err)
+		t.Fatalf("decode %s: %v", schemaRef, err)
 	}
 	return value
 }
@@ -63,13 +64,7 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 }
 
 func TestQuantResearchParameterSchemaDocMatchesRegistry(t *testing.T) {
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantResearchParameterSchemaDocument+"\n" {
-		t.Fatal("documented quant.research parameter Schema drifted from Server registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, quantResearchParameterSchemaRef)
 }
 
 // TestQuantResearchDefsMatchLeafSchemas enforces B2: the four inlined $defs must
@@ -77,7 +72,7 @@ func TestQuantResearchParameterSchemaDocMatchesRegistry(t *testing.T) {
 // Schema forbids external $ref in this validator, so these copies are the only
 // link; a one-sided edit to a leaf limit must turn this test red.
 func TestQuantResearchDefsMatchLeafSchemas(t *testing.T) {
-	composite := loadQuantJSONObject(t, "../../../doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json")
+	composite := loadQuantJSONObject(t, quantResearchParameterSchemaRef)
 	defs, ok := composite["$defs"].(map[string]any)
 	if !ok {
 		t.Fatal("quant.research schema is missing $defs")
@@ -86,10 +81,10 @@ func TestQuantResearchDefsMatchLeafSchemas(t *testing.T) {
 		defName string
 		path    string
 	}{
-		{"quantSMA20", "../../../doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"},
-		{"quantFactor", "../../../doc/researchflow/schema/quant-factor-parameters-1.0.0.schema.json"},
-		{"quantTrend", "../../../doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"},
-		{"quantRisk", "../../../doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"},
+		{"quantSMA20", quantSMA20ParameterSchemaRef},
+		{"quantFactor", quantFactorParameterSchemaRef},
+		{"quantTrend", quantTrendParameterSchemaRef},
+		{"quantRisk", quantRiskParameterSchemaRef},
 	}
 	constraintKeys := []string{"type", "properties", "required", "additionalProperties"}
 	for _, leaf := range leaves {

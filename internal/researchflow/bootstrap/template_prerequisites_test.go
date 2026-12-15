@@ -1,15 +1,37 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
+	"path/filepath"
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
+
+func assertParameterSchemaDocMatchesEmbedded(t *testing.T, ref string) {
+	t.Helper()
+	name := path.Base(ref)
+	embedded, err := researchflowParameterSchemaFiles.ReadFile("schema/" + name)
+	if err != nil { t.Fatalf("read embedded parameter schema %q: %v", ref, err) }
+	documented, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", name))
+	if err != nil { t.Fatalf("read generated parameter schema document %q: %v", ref, err) }
+	if !bytes.Equal(documented, embedded) {
+		t.Fatalf("generated parameter schema document %q differs from embedded source; run go generate ./internal/researchflow/bootstrap", ref)
+	}
+}
+
+func TestResearchflowParameterSchemaDocsAreGeneratedFromEmbeddedSources(t *testing.T) {
+	refs := []string{newsSearchParameterSchemaRef, newsFeedParameterSchemaRef, newsPrepareEvidenceParameterSchemaRef,
+		quantSMA20ParameterSchemaRef, quantFactorParameterSchemaRef, quantTrendParameterSchemaRef,
+		quantRiskParameterSchemaRef, quantResearchParameterSchemaRef, reportResearchParameterSchemaRef}
+	for _, ref := range refs { assertParameterSchemaDocMatchesEmbedded(t, ref) }
+}
 
 func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 	validator, err := newParameterSchemaValidator()
@@ -56,13 +78,7 @@ func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 	if !json.Valid(again.Document) {
 		t.Fatal("mutating a returned schema definition changed the immutable registry")
 	}
-	documentedSchema, err := os.ReadFile("../../../doc/researchflow/schema/news-search-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documentedSchema) != newsSearchParameterSchemaDocument+"\n" {
-		t.Fatal("documented News Search parameter schema drifted from the Researchflow module registry definition")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, newsSearchParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-search-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -120,13 +136,7 @@ func TestQuantSMA20ParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 			t.Errorf("invalid Quant SMA20 parameters were accepted: %s", raw)
 		}
 	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != quantSMA20ParameterSchemaDocument+"\n" {
-		t.Fatal("documented Quant SMA20 parameter Schema drifted from Researchflow module registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, quantSMA20ParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-sma20-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -196,13 +206,7 @@ func TestNewsFeedParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if !json.Valid(again.Document) {
 		t.Fatal("mutating a returned News Feed schema definition changed the immutable registry")
 	}
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != newsFeedParameterSchemaDocument+"\n" {
-		t.Fatal("documented News Feed parameter Schema drifted from Researchflow module registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, newsFeedParameterSchemaRef)
 	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-feed-collection-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)

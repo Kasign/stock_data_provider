@@ -135,25 +135,12 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 	}
 }
 
-func TestReportResearchParameterSchemaDocumentMatchesFile(t *testing.T) {
-	documented, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "report-research-parameters-1.1.0.schema.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != reportResearchParameterSchemaDocument+"\n" {
-		t.Fatal("report.research parameter Schema document and the embedded constant must match byte for byte")
-	}
+func TestReportResearchParameterSchemaUsesEmbeddedSource(t *testing.T) {
+	assertParameterSchemaDocMatchesEmbedded(t, reportResearchParameterSchemaRef)
 }
 
-
 func TestNewsPrepareEvidenceParameterSchemaMatchesDocumentAndAcceptsFailureReasons(t *testing.T) {
-	documented, err := os.ReadFile("../../../doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(documented) != newsPrepareEvidenceParameterSchemaDocument+"\\n" {
-		t.Fatal("documented News Prepare Evidence parameter Schema drifted from the Researchflow registry")
-	}
+	assertParameterSchemaDocMatchesEmbedded(t, newsPrepareEvidenceParameterSchemaRef)
 
 	validator, err := newParameterSchemaValidator()
 	if err != nil {
