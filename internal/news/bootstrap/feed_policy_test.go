@@ -61,12 +61,11 @@ func TestProviderPoliciesCanBePublishedWithoutFeedSources(t *testing.T) {
 	}
 }
 
-
 func TestFeedPolicyPublicationsKeepDistinctEndpointsForOneSource(t *testing.T) {
 	source := newsconfig.FeedSource{
 		SourceID: "cninfo", SourcePolicyVersionID: "source-v1",
 		SourcePolicy: newsdomain.SourcePolicy{},
-		EndpointID: "cninfo-sse", EndpointPolicyVersionID: "endpoint-sse-v1",
+		EndpointID:   "cninfo-sse", EndpointPolicyVersionID: "endpoint-sse-v1",
 		EndpointPolicy: &newsdomain.EndpointPolicy{},
 	}
 	anotherEndpoint := source
@@ -86,8 +85,8 @@ func TestFeedPolicyPublicationsKeepDistinctEndpointsForOneSource(t *testing.T) {
 		got[publication.PolicyType+"/"+publication.PolicyRef] = publication.PolicyVersion
 	}
 	want := map[string]string{
-		newsdomain.NewsPolicyTypeSource + "/cninfo": "source-v1",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-sse": "endpoint-sse-v1",
+		newsdomain.NewsPolicyTypeSource + "/cninfo":        "source-v1",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-sse":  "endpoint-sse-v1",
 		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-szse": "endpoint-szse-v1",
 	}
 	if len(got) != len(want) {
