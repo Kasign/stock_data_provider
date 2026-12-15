@@ -248,7 +248,9 @@ func TestLoadCanEnableBraveWhenCredentialsAreAdded(t *testing.T) {
 		BraveEnabledEnv: "true",
 		BraveAPIKeyEnv:  "brave-key",
 	}))
-	if err != nil { t.Fatalf("Load() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
 	if !got.Brave().Configured() || got.Brave().Endpoint() != defaultBraveEndpoint {
 		t.Fatalf("Brave should be enabled with key and default endpoint: %+v", got.Brave())
 	}
