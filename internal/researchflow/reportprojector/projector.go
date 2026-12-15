@@ -674,6 +674,11 @@ func quantHighlights(envelope resultvalidation.QuantResultEnvelope) []string {
 		MetricStatus string          `json:"metric_status"`
 		Metrics      []metricValue   `json:"metrics"`
 		Evidence     []metricValue   `json:"evidence_metrics"`
+		SMA20        json.RawMessage `json:"sma20"`
+		MA20Distance json.RawMessage `json:"ma20_distance"`
+		Momentum5D   json.RawMessage `json:"momentum_5d"`
+		Momentum20D  json.RawMessage `json:"momentum_20d"`
+		Momentum60D  json.RawMessage `json:"momentum_60d"`
 	}
 	if json.Unmarshal(envelope.Payload, &payload) != nil {
 		return []string{}
@@ -698,8 +703,30 @@ func quantHighlights(envelope resultvalidation.QuantResultEnvelope) []string {
 			Period: payload.Period, MetricStatus: payload.MetricStatus,
 		}}
 	}
+	knownMetrics := []metricValue{
+		{MetricCode: "sma20", Value: payload.SMA20, Unit: "price"},
+		{MetricCode: "ma20_distance", Value: payload.MA20Distance, Unit: "ratio", Period: "20d"},
+		{MetricCode: "momentum_5d", Value: payload.Momentum5D, Unit: "ratio", Period: "5d"},
+		{MetricCode: "momentum_20d", Value: payload.Momentum20D, Unit: "ratio", Period: "20d"},
+		{MetricCode: "momentum_60d", Value: payload.Momentum60D, Unit: "ratio", Period: "60d"},
+	}
+	for _, metric := range knownMetrics {
+		if len(metric.Value) == 0 || string(metric.Value) == "null" {
+			continue
+		}
+		found := false
+		for _, existing := range values {
+			if existing.MetricCode == metric.MetricCode {
+				found = true
+				break
+			}
+		}
+		if !found {
+			values = append(values, metric)
+		}
+	}
 	labels := map[string]string{
-		"ma20_distance": "20日均线偏离", "momentum_5d": "5日动量", "momentum_20d": "20日动量",
+		"ma20_distance": "20日均线偏离", "sma20": "20日均线", "momentum_5d": "5日动量", "momentum_20d": "20日动量",
 		"momentum_60d": "60日动量", "sma": "简单移动均线", "rsi": "RSI", "ema": "指数移动均线",
 		"return": "收益率", "volatility": "波动率", "atr": "ATR", "macd_dif": "MACD DIF",
 		"macd_dea": "MACD DEA", "macd_histogram": "MACD 柱", "bollinger_middle": "布林中轨",
