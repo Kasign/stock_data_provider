@@ -31,6 +31,7 @@ type PreparedProviderOutcome struct {
 	IngestedCount     int       `json:"ingested_count"`
 	IngestFailedCount int       `json:"ingest_failed_count"`
 	IngestFailureCode string    `json:"ingest_failure_code"`
+	IngestFailureReasons map[string]int `json:"ingest_failure_reasons"`
 }
 
 type PreparedEvidenceParameters struct {
@@ -43,6 +44,7 @@ type PreparedEvidenceParameters struct {
 	SearchCandidateCount    int                       `json:"search_candidate_count"`
 	SearchIngestedCount     int                       `json:"search_ingested_count"`
 	SearchIngestFailedCount int                       `json:"search_ingest_failed_count"`
+	SearchIngestFailureReasons map[string]int `json:"search_ingest_failure_reasons"`
 	Diagnostics             []string                  `json:"diagnostics"`
 }
 

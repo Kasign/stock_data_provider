@@ -20,6 +20,7 @@ type SearchCandidateIngestResult struct {
 	Ingested     int
 	Failed       int
 	FailureCode  string
+	FailureReasons map[string]int
 	ProviderRuns []SearchProviderIngestResult
 }
 
@@ -29,6 +30,7 @@ type SearchProviderIngestResult struct {
 	Ingested     int
 	Failed       int
 	FailureCode  string
+	FailureReasons map[string]int
 }
 
 type SearchCandidateIngestor struct {
@@ -75,10 +77,30 @@ func (i *SearchCandidateIngestor) Ingest(
 	candidates []newsdomain.Candidate,
 ) SearchCandidateIngestResult {
 	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
-	if i == nil || i.useCase == nil || ctx == nil || strings.TrimSpace(runKey) == "" {
+	if i == nil || ctx == nil || strings.TrimSpace(runKey) == "" {
 		return SearchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
 	}
 	providerResults := make(map[string]*SearchProviderIngestResult)
+	if i.useCase == nil {
+		for _, candidate := range candidates {
+			code := strings.TrimSpace(candidate.ProviderCode)
+			providerResult := providerResults[code]
+			if providerResult == nil {
+				providerResult = &SearchProviderIngestResult{ProviderCode: code}
+				providerResults[code] = providerResult
+			}
+			policy, exists := i.policies[code]
+			failureCode := "provider_output_policy_unavailable"
+			switch {
+			case !exists:
+				failureCode = "provider_output_policy_missing"
+			case policy.Policy.MaxPersistenceRetention <= 0:
+				failureCode = "provider_persistence_not_allowed"
+			}
+			recordSearchCandidateIngestFailure(&result, providerResult, failureCode)
+		}
+		return finalizeSearchCandidateIngestResult(result, providerResults)
+	}
 	seenNews := make(map[string]struct{})
 	for _, original := range candidates {
 		if err := ctx.Err(); err != nil {
@@ -143,6 +165,10 @@ func (i *SearchCandidateIngestor) Ingest(
 			result.NewsIDs = append(result.NewsIDs, observation.NewsID)
 		}
 	}
+	return finalizeSearchCandidateIngestResult(result, providerResults)
+}
+
+func finalizeSearchCandidateIngestResult(result SearchCandidateIngestResult, providerResults map[string]*SearchProviderIngestResult) SearchCandidateIngestResult {
 	for _, value := range providerResults {
 		switch {
 		case value.Failed > 0 && value.Ingested > 0:
@@ -161,7 +187,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		result.Status = "partial"
 	} else if result.Failed > 0 {
 		result.Status = "failed"
-	} else if result.Ingested == 0 {
+	} else if result.Ingested == 0 && result.Failed == 0 {
 		result.Status = "empty"
 	}
 	return result
@@ -177,7 +203,15 @@ func recordSearchCandidateIngestFailure(
 	}
 	provider.Failed++
 	result.Failed++
-	// 保留首个失败原因，避免后续候选覆盖更早的诊断信息。
+	if provider.FailureReasons == nil {
+		provider.FailureReasons = make(map[string]int)
+	}
+	if result.FailureReasons == nil {
+		result.FailureReasons = make(map[string]int)
+	}
+	provider.FailureReasons[failureCode]++
+	result.FailureReasons[failureCode]++
+	// 首个原因用于快速定位，计数 Map 保留所有失败类型及数量。
 	if provider.FailureCode == "" {
 		provider.FailureCode = failureCode
 	}

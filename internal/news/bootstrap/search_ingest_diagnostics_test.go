@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
 
@@ -41,5 +42,32 @@ func TestRecordSearchCandidateIngestFailureKeepsFirstReason(t *testing.T) {
 		result.FailureCode != "provider_output_policy_denied" ||
 		provider.FailureCode != "provider_output_policy_denied" {
 		t.Fatalf("failure aggregation lost the first cause: result=%+v provider=%+v", result, provider)
+	}
+}
+
+func TestRecordSearchCandidateIngestFailureCountsEveryReason(t *testing.T) {
+	result := SearchCandidateIngestResult{}
+	provider := SearchProviderIngestResult{}
+	recordSearchCandidateIngestFailure(&result, &provider, "provider_output_policy_denied")
+	recordSearchCandidateIngestFailure(&result, &provider, "news_identity_transaction_failed")
+	recordSearchCandidateIngestFailure(&result, &provider, "provider_output_policy_denied")
+	if result.FailureReasons["provider_output_policy_denied"] != 2 ||
+		result.FailureReasons["news_identity_transaction_failed"] != 1 ||
+		provider.FailureReasons["provider_output_policy_denied"] != 2 ||
+		provider.FailureReasons["news_identity_transaction_failed"] != 1 {
+		t.Fatalf("failure reason counts were lost: result=%+v provider=%+v", result, provider)
+	}
+}
+
+func TestSearchCandidateIngestWithoutPolicyReportsProviderReason(t *testing.T) {
+	ingestor := &SearchCandidateIngestor{policies: map[string]newsconfig.ProviderOutputPolicyRegistration{}}
+	result := ingestor.Ingest(context.Background(), "run-key", "600000.SH", "", []newsdomain.Candidate{
+		{ProviderCode: "bocha", CanonicalURL: "https://example.com/a"},
+		{ProviderCode: "bocha", CanonicalURL: "https://example.com/b"},
+	})
+	if result.Status != "failed" || result.Failed != 2 ||
+		result.FailureReasons["provider_output_policy_missing"] != 2 ||
+		len(result.ProviderRuns) != 1 || result.ProviderRuns[0].FailureCode != "provider_output_policy_missing" {
+		t.Fatalf("missing policy diagnosis = %+v", result)
 	}
 }

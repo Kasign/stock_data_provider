@@ -31,17 +31,6 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	templateVersion string,
 	parameters json.RawMessage,
 ) (json.RawMessage, error) {
-	return c.PrepareCreateRunParametersWithIdempotency(ctx, "", templateRef, templateVersion, parameters)
-}
-
-// PrepareCreateRunParametersWithIdempotency 复用 CreateRun 的请求幂等键，避免重试时重复写入 Observation。
-func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
-	ctx context.Context,
-	idempotencyKey string,
-	templateRef string,
-	templateVersion string,
-	parameters json.RawMessage,
-) (json.RawMessage, error) {
 	if c == nil || ctx == nil || templateRef != reportResearchTemplateRef {
 		return append(json.RawMessage(nil), parameters...), nil
 	}
@@ -55,7 +44,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	target, diagnostics := resolveReportResearchTarget(envelope.Stages)
 	prepared := newsstage.PreparedEvidenceParameters{
 		Status: "empty", NewsIDs: []string{}, SearchStatus: "skipped",
-		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{},
+		SearchFailureCode: "", SearchOutcomes: []newsstage.PreparedProviderOutcome{}, SearchIngestFailureReasons: map[string]int{},
 		Diagnostics: append([]string{}, diagnostics...),
 	}
 	if target.Symbol == "" || !validResearchSecuritySymbol(target.Symbol) || target.TradeDate == "" || containsDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
@@ -127,16 +116,15 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 
 	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
 	prepared.SearchCandidateCount = len(candidates)
-	idempotencyIdentity := strings.TrimSpace(idempotencyKey)
-	if idempotencyIdentity == "" {
-		fallback := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte{}...))
-		idempotencyIdentity = hex.EncodeToString(fallback[:])
-	}
-	runKeyBytes := sha256.Sum256([]byte("news-search-ingest\x00" + idempotencyIdentity + "\x00" + templateRef + "\x00" + templateVersion))
+	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
 	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested
 	prepared.SearchIngestFailedCount = ingest.Failed
+	prepared.SearchIngestFailureReasons = ingest.FailureReasons
+	if prepared.SearchIngestFailureReasons == nil {
+		prepared.SearchIngestFailureReasons = map[string]int{}
+	}
 	ingestByProvider := make(map[string]SearchProviderIngestResult, len(ingest.ProviderRuns))
 	for _, outcome := range ingest.ProviderRuns {
 		ingestByProvider[outcome.ProviderCode] = outcome
@@ -147,6 +135,10 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 			prepared.SearchOutcomes[index].IngestedCount = outcome.Ingested
 			prepared.SearchOutcomes[index].IngestFailedCount = outcome.Failed
 			prepared.SearchOutcomes[index].IngestFailureCode = outcome.FailureCode
+			prepared.SearchOutcomes[index].IngestFailureReasons = outcome.FailureReasons
+			if prepared.SearchOutcomes[index].IngestFailureReasons == nil {
+				prepared.SearchOutcomes[index].IngestFailureReasons = map[string]int{}
+			}
 		}
 	}
 	if ingest.Failed > 0 {
