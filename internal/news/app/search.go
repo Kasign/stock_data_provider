@@ -104,7 +104,8 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 			}
 		}
 	}
-	return buildProviderSearchResult(completed, codes, request, s.now, nil)
+	// 即使最后一个 Provider 结果先于 ctx.Done 被 select 取出，也必须保留请求取消状态。
+	return buildProviderSearchResult(completed, codes, request, s.now, ctx.Err())
 }
 
 func buildProviderSearchResult(completed []*providerSearchResult, codes []string, request domain.SearchRequest, now func() time.Time, requestErr error) domain.SearchResult {

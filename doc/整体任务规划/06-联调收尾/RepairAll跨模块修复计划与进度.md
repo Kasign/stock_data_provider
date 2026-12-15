@@ -7,6 +7,18 @@
 - 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
 
 
+
+## 2026-12-15 当前核验结论
+
+- **当前代码基线**：分支 `repair_all`，核验起点 HEAD `f613789cb5e514d4cec08e44f9b67a7216a57099`；本轮修复提交后以新提交 SHA 为准。
+- **最近自动化基线**：HEAD `f613789cb5e514d4cec08e44f9b67a7216a57099` 的 Required Checks、Go Test Suite、Integration CI 均 completed/success。该结果只覆盖自动化测试和构建，不代表目标 NAS 部署或真实 Run 已验收。
+- **Researchflow 参数 Schema**：9 份当前参数 Schema 已统一由 `internal/researchflow/bootstrap/schema/*.schema.json` 作为运行时嵌入源；`doc/researchflow/schema/` 是生成文档副本，并由测试校验字节一致。此结论只针对这 9 份 Researchflow 参数 Schema，不代表全仓所有 Schema 已统一。
+- **News Search 取消处理**：复核发现请求取消与最后一个 Provider 结果同时就绪时，select 可能先消费结果并漏传取消状态。本轮修复为结果收齐后仍检查 `ctx.Err()`，并增加重复回归测试。
+- **RiskDecision 边界**：Quant RiskDecision 仍是风险结论唯一来源，不允许 score/LLM 覆盖。当前 `report.research` 未启用 Run 级 `hard_risk` gate；因此不能把“风险结论不可覆盖”描述成“Risk reject 必然阻止 Run/报告成功”。
+- **真实验收缺口**：正向 News Evidence → Research Context/Claim → Quant/Risk → Finalizer → Report → WebUI 回读的真实部署闭环仍未证明。无新闻降级报告 L3 和 CI 通过不能替代该验收。
+- **文档口径**：下方较早日期和旧 SHA 的记录保留为历史记录；与本节冲突时，以本节及各模块最新状态入口为准。
+
+
 ## 2026-12-14 跨模块续修进展
 
 - **WebUI 分析入口**：股票详情页直接发起分析时，先等待研究页的默认交易日读取完成再提交；保留用户已选的历史分析日期，不把交易日写死。浏览器验收覆盖了股票详情研究入口。
@@ -131,5 +143,5 @@
 
 - 本次整体进度核对起点：`054d1e53ed388ea316591e5e6121552451fe1018`；随后修复 CI 暴露的 Server 旧测试字段、News 缺失表清单和两个测试断言。
 - 本轮 Research Evidence/LLM 输入修复提交：`346ce65c`、`e620a063`、`151dd9b7`、`73da0144`、`f038c36b`、`c4fda8a0`。修复内容仅在报告投影阶段临时传递已授权 News 摘录，不改变 Research Evidence 持久化模型。
-- 最新代码基线：`repair_all` HEAD 为 `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859`；WebUI checks、WebUI browser smoke、Integration CI、Required checks 均通过。
+- 历史记录：该段记录的代码基线为 `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859`，不代表当前 HEAD；当前状态见本文顶部 2026-12-15 核验结论。
 - 真实 Gateway、部署和真实 Run：尚未验收。
