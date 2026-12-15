@@ -23,7 +23,7 @@ func (c Config) AvailabilityQualifications() []app.AvailabilitySourceQualificati
 	return out
 }
 
-func defaultAvailabilityQualifications(sources []FeedSource) []app.AvailabilitySourceQualification {
+func defaultAvailabilityQualifications(sources []FeedSource) ([]app.AvailabilitySourceQualification, error) {
 	result := make([]app.AvailabilitySourceQualification, 0, len(sources))
 	effectiveAt, _ := time.Parse(time.RFC3339, cninfoDisclosureEffectiveAt)
 	for _, source := range sources {
@@ -53,11 +53,12 @@ func defaultAvailabilityQualifications(sources []FeedSource) []app.AvailabilityS
 			Status: app.AvailabilitySourceQualificationQualified,
 			EffectiveAt: effectiveAt.UTC(),
 		}
-		if qualification.Validate() == nil {
-			result = append(result, qualification)
+		if err := qualification.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid built-in CNINFO availability qualification %q: %w", qualification.QualificationRef, err)
 		}
+		result = append(result, qualification)
 	}
-	return result
+	return result, nil
 }
 
 func validateQualificationBindings(

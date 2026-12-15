@@ -159,7 +159,10 @@ func Load(env platformconfig.Env) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	qualifications := defaultAvailabilityQualifications(feedSources)
+	qualifications, err := defaultAvailabilityQualifications(feedSources)
+	if err != nil {
+		return Config{}, err
+	}
 	if err := validateProviderPolicyBindings(feedSources, providerPolicies); err != nil {
 		return Config{}, err
 	}
