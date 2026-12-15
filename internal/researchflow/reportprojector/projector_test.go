@@ -447,7 +447,7 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 		researchapp.ReportConclusion{Text:"规则结论：数据存在限制。",Actionability:"research_only",DataStatus:"degraded",DegradeReasons:[]string{"news_available_at_unverified"}})
 	if err!=nil { t.Fatal(err) }
 	for _,expected:=range []string{"600519.SH","2026-12-03","分析截止时间","新闻证据","证据编号","ev-1","新闻编号","news:1",
-		"贵州茅台","公司披露了最新经营数据","公开可见时间尚未验证","关联候选","发布时间","量化观察","5日动量",
+		"贵州茅台","公司披露了最新经营数据","公开可见时间尚未验证","候选关联","发布时间","量化观察","5日动量",
 		"风险评估","没有有效的权威 Risk 结论","规则结论：数据存在限制","仅供研究，不构成可执行交易结论","新闻公开可见时间未验证"} {
 		if !strings.Contains(input,expected) { t.Fatalf("model input missing %q: %s",expected,input) }
 	}
