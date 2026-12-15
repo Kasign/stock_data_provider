@@ -334,12 +334,12 @@ func TestBuildReportConclusionSeparatesRiskRejectFromExecutionFailure(t *testing
 		QuantSteps: []QuantStepSummary{{
 			StageCode: "risk", Status: "degraded", Usable: true,
 			ReasonCodes: []string{},
-			SecurityID: "600519.SH", TradeDate: "2026-12-03",
+			SecurityID:  "600519.SH", TradeDate: "2026-12-03",
 		}},
 		Risk: RiskSummary{
 			Present: true, Status: "reject",
 			ReasonCodes: []string{"tradability_unverified"},
-			Details: []string{"缺少停牌状态和可成交量"},
+			Details:     []string{"缺少停牌状态和可成交量"},
 		},
 	})
 	if err != nil {

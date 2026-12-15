@@ -413,7 +413,7 @@ func TestExplanationInputContainsAuthorizedEvidenceQuantPayloadClaimsAndConclusi
 	excerpt := "公司披露了最新经营数据，收入同比增长。"
 	publishedAt := asOf.Add(-2 * time.Hour)
 	evidence := []researchapp.EvidenceRecord{{
-		EvidenceID: "ev-1",
+		EvidenceID:  "ev-1",
 		SubjectRefs: []string{"600519.SH"},
 		EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source:1", DiscoveryProvider: stringPtr("brave"),

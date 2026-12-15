@@ -1038,7 +1038,7 @@ func explanationInput(
 	payload := modelInput{
 		AsOf: request.SystemAsOf, TargetSecurities: targetSecurities, TradeDates: tradeDates,
 		NewsRecordCount: len(evidence), UniqueContentSets: uniqueContentSets,
-		News: make([]newsInput, 0, len(evidence)),
+		News:   make([]newsInput, 0, len(evidence)),
 		Claims: make([]claimInput, 0, len(claims)), Quant: make([]quantInput, 0, len(quantResults)),
 		Conclusion: conclusion.Text, Actionability: conclusion.Actionability,
 		DataStatus: conclusion.DataStatus, Limitations: append([]string(nil), conclusion.DegradeReasons...),
@@ -1094,9 +1094,9 @@ func explanationInput(
 	for _, claim := range claims {
 		item := claimInput{
 			Statement: claim.Statement, Type: claim.EpistemicType,
-			Evidence: make([]string, 0, len(claim.SupportingEvidenceRefs)),
+			Evidence:      make([]string, 0, len(claim.SupportingEvidenceRefs)),
 			ContentGroups: make([]string, 0, len(claim.SupportingEvidenceRefs)),
-			Limitations: append([]string(nil), claim.Limitations...),
+			Limitations:   append([]string(nil), claim.Limitations...),
 		}
 		for _, evidenceRef := range claim.SupportingEvidenceRefs {
 			if label, ok := newsNumberByEvidence[evidenceRef]; ok {
