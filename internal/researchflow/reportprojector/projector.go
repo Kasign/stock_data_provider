@@ -948,7 +948,7 @@ func explanationInput(
 		Excerpt            string     `json:"内容摘录,omitempty"`
 		Quality            string     `json:"质量状态,omitempty"`
 		Availability       string     `json:"时间可验证性,omitempty"`
-		AvailableAt       *time.Time `json:"公开可见时间,omitempty"`
+		AvailableAt        *time.Time `json:"公开可见时间,omitempty"`
 		SubjectRefs        []string   `json:"涉及主体"`
 		SubjectRelation    string     `json:"与研究标的关系"`
 		TradeDateRelation  string     `json:"相对量化交易日"`
@@ -973,19 +973,19 @@ func explanationInput(
 		Metrics   json.RawMessage `json:"指标结果"`
 	}
 	type modelInput struct {
-		AsOf              time.Time    `json:"分析截止时间"`
-		TargetSecurities  []string     `json:"研究标的"`
-		TradeDates        []string     `json:"量化交易日"`
-		NewsRecordCount   int          `json:"新闻记录总数"`
-		UniqueContentSets int          `json:"独立内容指纹组数"`
-		FingerprintMissingCount int `json:"缺少内容指纹的记录数"`
-		News              []newsInput  `json:"新闻事实"`
-		Claims            []claimInput `json:"来源摘录陈述"`
-		Quant             []quantInput `json:"量化结果"`
-		Conclusion        string       `json:"规则结论"`
-		Actionability     string       `json:"可操作性"`
-		DataStatus        string       `json:"数据状态"`
-		Limitations       []string     `json:"数据限制,omitempty"`
+		AsOf                    time.Time    `json:"分析截止时间"`
+		TargetSecurities        []string     `json:"研究标的"`
+		TradeDates              []string     `json:"量化交易日"`
+		NewsRecordCount         int          `json:"新闻记录总数"`
+		UniqueContentSets       int          `json:"独立内容指纹组数"`
+		FingerprintMissingCount int          `json:"缺少内容指纹的记录数"`
+		News                    []newsInput  `json:"新闻事实"`
+		Claims                  []claimInput `json:"来源摘录陈述"`
+		Quant                   []quantInput `json:"量化结果"`
+		Conclusion              string       `json:"规则结论"`
+		Actionability           string       `json:"可操作性"`
+		DataStatus              string       `json:"数据状态"`
+		Limitations             []string     `json:"数据限制,omitempty"`
 	}
 	targetSecurities := make([]string, 0, len(quantResults))
 	tradeDates := make([]string, 0, len(quantResults))
@@ -1042,8 +1042,8 @@ func explanationInput(
 		AsOf: request.SystemAsOf, TargetSecurities: targetSecurities, TradeDates: tradeDates,
 		NewsRecordCount: len(evidence), UniqueContentSets: uniqueContentSets,
 		FingerprintMissingCount: fingerprintMissingCount,
-		News:   make([]newsInput, 0, len(evidence)),
-		Claims: make([]claimInput, 0, len(claims)), Quant: make([]quantInput, 0, len(quantResults)),
+		News:                    make([]newsInput, 0, len(evidence)),
+		Claims:                  make([]claimInput, 0, len(claims)), Quant: make([]quantInput, 0, len(quantResults)),
 		Conclusion: conclusion.Text, Actionability: conclusion.Actionability,
 		DataStatus: conclusion.DataStatus, Limitations: append([]string(nil), conclusion.DegradeReasons...),
 	}
