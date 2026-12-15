@@ -443,6 +443,10 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-03", Period: "20d", QualityStatus: "valid", ResultStatus: "completed",
 		Payload: json.RawMessage("{\"sma20\":123.45,\"metrics\":[{\"metric_code\":\"momentum_5d\",\"value\":\"0.12\",\"unit\":\"ratio\",\"period\":\"5d\",\"metric_status\":\"available\"}]}")}}
+	factorResult := quant[0]
+	factorResult.ResultID = "quant-2"
+	factorResult.ResultType = "factor"
+	quant = append(quant, factorResult)
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"}, evidence, contents, quant, nil,
 		researchapp.ReportConclusion{Text: "规则结论：数据存在限制。", Actionability: "research_only", DataStatus: "degraded", DegradeReasons: []string{"news_available_at_unverified"}})
 	if err != nil {
@@ -454,6 +458,9 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
 		}
+	}
+	if strings.Count(input, "5日动量") != 1 || strings.Count(input, "20日均线") != 1 {
+		t.Fatalf("identical metrics from different Quant result types must appear once: %s", input)
 	}
 	if json.Valid([]byte(input)) {
 		t.Fatalf("model input should be natural-language text, not JSON: %s", input)
