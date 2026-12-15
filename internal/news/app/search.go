@@ -9,14 +9,25 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// SearchCandidates 执行各 Provider 查询并保留 Provider 级结果；不持久化、不缓存。
+const defaultSearchProviderTimeout = 20 * time.Second
+
+// SearchCandidates 并行执行各 Provider 查询并保留 Provider 级结果；不持久化、不缓存。
 type SearchCandidates struct {
 	providers ProviderSet
-	now       func() time.Time
+	now func() time.Time
+	providerTimeout time.Duration
 }
 
 func NewSearchCandidates(providers ProviderSet) *SearchCandidates {
-	return &SearchCandidates{providers: providers, now: time.Now}
+	return &SearchCandidates{providers: providers, now: time.Now, providerTimeout: defaultSearchProviderTimeout}
+}
+
+type providerSearchResult struct {
+	index int
+	candidates []domain.Candidate
+	err error
+	startedAt time.Time
+	finishedAt time.Time
 }
 
 func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchRequest) domain.SearchResult {
@@ -34,7 +45,6 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 	if err := ctx.Err(); err != nil {
 		return canceledSearchResult(domain.SearchResult{}, err)
 	}
-
 	providers := s.providers.All()
 	if err := ctx.Err(); err != nil {
 		return canceledSearchResult(domain.SearchResult{}, err)
@@ -42,96 +52,114 @@ func (s *SearchCandidates) Execute(ctx context.Context, request domain.SearchReq
 	if len(providers) == 0 {
 		return domain.SearchResult{Status: domain.SearchSkipped, FailureCode: "no_provider_configured"}
 	}
-
 	codes, valid := validateProviderSet(providers)
 	if !valid {
 		return domain.SearchResult{Status: domain.SearchFailed, FailureCode: "provider_registry_invalid"}
 	}
 
-	result := domain.SearchResult{Status: domain.SearchEmpty}
+	timeout := s.providerTimeout
+	if timeout <= 0 { timeout = defaultSearchProviderTimeout }
+	results := make(chan providerSearchResult, len(providers))
 	for index, provider := range providers {
-		if err := ctx.Err(); err != nil {
-			return canceledSearchResult(result, err)
-		}
-		code := codes[index]
-		started := s.now()
-		candidates, err := provider.Search(ctx, request)
-		finished := s.now()
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			// 当前 Provider 的结果是在请求取消后返回的，不作为已完成 Outcome；
-			// 之前已完成的 Provider Outcome 和候选仍保留。
-			return canceledSearchResult(result, ctxErr)
-		}
+		go func(index int, provider Provider) {
+			providerCtx, cancel := context.WithTimeout(ctx, timeout)
+			started := s.now()
+			candidates, err := provider.Search(providerCtx, request)
+			finished := s.now()
+			providerErr := providerCtx.Err()
+			cancel()
+			if ctx.Err() == nil && errors.Is(providerErr, context.DeadlineExceeded) {
+				err = &ProviderError{Code: ProviderErrorTimeout, Retryable: true}
+				candidates = nil
+			} else if err == nil && providerErr != nil {
+				err = providerErr
+				candidates = nil
+			}
+			results <- providerSearchResult{index:index, candidates:candidates, err:err, startedAt:started, finishedAt:finished}
+		}(index, provider)
+	}
 
-		outcome := domain.ProviderOutcome{
-			ProviderCode:   code,
-			QueryDimension: request.QueryDimension,
-			Status:         domain.ProviderSuccess,
-			CandidateCount: len(candidates),
-			ObservedAt:     finished,
-			Duration:       finished.Sub(started),
+	completed := make([]*providerSearchResult, len(providers))
+	received := 0
+	for received < len(providers) {
+		select {
+		case value := <-results:
+			copyValue := value
+			completed[value.index] = &copyValue
+			received++
+		case <-ctx.Done():
+			for {
+				select {
+				case value := <-results:
+					copyValue := value
+					completed[value.index] = &copyValue
+					received++
+				default:
+					return buildProviderSearchResult(completed, codes, request, s.now, ctx.Err())
+				}
+			}
 		}
-		if err != nil {
+	}
+	return buildProviderSearchResult(completed, codes, request, s.now, nil)
+}
+
+func buildProviderSearchResult(completed []*providerSearchResult, codes []string, request domain.SearchRequest, now func() time.Time, requestErr error) domain.SearchResult {
+	result := domain.SearchResult{Status: domain.SearchEmpty}
+	for index, value := range completed {
+		if value == nil { continue }
+		finished := value.finishedAt
+		if finished.IsZero() { finished = now() }
+		outcome := domain.ProviderOutcome{
+			ProviderCode:codes[index], QueryDimension:request.QueryDimension, Status:domain.ProviderSuccess,
+			CandidateCount:len(value.candidates), ObservedAt:finished, Duration:finished.Sub(value.startedAt),
+		}
+		candidates := value.candidates
+		if value.err != nil {
 			outcome.Status = domain.ProviderFailed
 			outcome.CandidateCount = 0
 			outcome.ErrorCode = ProviderErrorUnknown
 			var providerErr *ProviderError
-			if errors.As(err, &providerErr) {
+			if errors.As(value.err, &providerErr) {
 				outcome.ErrorCode = normalizeProviderErrorCode(providerErr.Code)
 				outcome.Retryable = providerErrorRetryable(outcome.ErrorCode, providerErr.Retryable)
-				if providerErr.Skipped && outcome.ErrorCode == ProviderErrorNotConfigured {
-					outcome.Status = domain.ProviderSkipped
-				}
+				if providerErr.Skipped && outcome.ErrorCode == ProviderErrorNotConfigured { outcome.Status = domain.ProviderSkipped }
+			} else if errors.Is(value.err, context.DeadlineExceeded) {
+				outcome.ErrorCode = ProviderErrorTimeout
+				outcome.Retryable = true
 			}
 			candidates = nil
-		} else if len(candidates) == 0 {
-			outcome.Status = domain.ProviderEmpty
-		}
+		} else if len(candidates) == 0 { outcome.Status = domain.ProviderEmpty }
 		result.Outcomes = append(result.Outcomes, outcome)
-
 		for i := range candidates {
-			candidates[i].ProviderCode = code
+			candidates[i].ProviderCode = codes[index]
 			candidates[i] = domain.NormalizeCandidate(candidates[i], finished, request.QueryDimension)
 		}
 		result.Candidates = append(result.Candidates, candidates...)
 	}
-
-	if err := ctx.Err(); err != nil {
-		return canceledSearchResult(result, err)
-	}
+	if requestErr != nil { return canceledSearchResult(result, requestErr) }
 	summarizeSearchResult(&result)
 	return result
 }
 
-// validateProviderSet 在任何上游请求发生前校验 Provider 身份，避免空身份、重复身份
-// 或 nil 实例造成结果归因歧义和不完整执行。
+// validateProviderSet 校验 Provider 身份，避免空身份、重复身份或 nil 实例造成归因歧义。
 func validateProviderSet(providers []Provider) ([]string, bool) {
 	codes := make([]string, len(providers))
 	seen := make(map[string]struct{}, len(providers))
 	for index, provider := range providers {
-		if provider == nil {
-			return nil, false
-		}
+		if provider == nil { return nil, false }
 		code := provider.Code()
-		if code == "" || strings.TrimSpace(code) != code {
-			return nil, false
-		}
-		if _, exists := seen[code]; exists {
-			return nil, false
-		}
+		if code == "" || strings.TrimSpace(code) != code { return nil, false }
+		if _, exists := seen[code]; exists { return nil, false }
 		seen[code] = struct{}{}
 		codes[index] = code
 	}
 	return codes, true
 }
 
-// canceledSearchResult 保留此前已完成 Provider 的诊断结果，但不把请求级取消伪装成 Provider 故障。
 func canceledSearchResult(result domain.SearchResult, err error) domain.SearchResult {
 	result.Status = domain.SearchFailed
 	result.FailureCode = "context_canceled"
-	if errors.Is(err, context.DeadlineExceeded) {
-		result.FailureCode = "context_deadline_exceeded"
-	}
+	if errors.Is(err, context.DeadlineExceeded) { result.FailureCode = "context_deadline_exceeded" }
 	return result
 }
 
@@ -139,15 +167,11 @@ func summarizeSearchResult(result *domain.SearchResult) {
 	succeeded, failed, skipped := 0, 0, 0
 	for _, outcome := range result.Outcomes {
 		switch outcome.Status {
-		case domain.ProviderSuccess, domain.ProviderEmpty:
-			succeeded++
-		case domain.ProviderFailed:
-			failed++
-		case domain.ProviderSkipped:
-			skipped++
+		case domain.ProviderSuccess, domain.ProviderEmpty: succeeded++
+		case domain.ProviderFailed: failed++
+		case domain.ProviderSkipped: skipped++
 		}
 	}
-
 	switch {
 	case succeeded == 0 && failed == 0:
 		result.Status = domain.SearchSkipped
@@ -167,32 +191,20 @@ func summarizeSearchResult(result *domain.SearchResult) {
 	}
 }
 
-// normalizeProviderErrorCode prevents adapter-specific or arbitrary error strings from
-// becoming part of the stable SearchResult contract.
 func normalizeProviderErrorCode(code string) string {
 	switch strings.TrimSpace(code) {
-	case ProviderErrorUnauthorized,
-		ProviderErrorRateLimited,
-		ProviderErrorTimeout,
-		ProviderErrorTransportFailed,
-		ProviderErrorRequestInvalid,
-		ProviderErrorResponseInvalid,
-		ProviderErrorBusinessRejected,
-		ProviderErrorUpstreamUnavailable,
-		ProviderErrorNotConfigured:
+	case ProviderErrorUnauthorized, ProviderErrorRateLimited, ProviderErrorTimeout,
+		ProviderErrorTransportFailed, ProviderErrorRequestInvalid, ProviderErrorResponseInvalid,
+		ProviderErrorBusinessRejected, ProviderErrorUpstreamUnavailable, ProviderErrorNotConfigured:
 		return strings.TrimSpace(code)
-	default:
-		return ProviderErrorUnknown
+	default: return ProviderErrorUnknown
 	}
 }
 
 func providerErrorRetryable(code string, retryable bool) bool {
 	switch code {
-	case ProviderErrorRateLimited, ProviderErrorTimeout, ProviderErrorUpstreamUnavailable:
-		return true
-	case ProviderErrorTransportFailed:
-		return retryable
-	default:
-		return false
+	case ProviderErrorRateLimited, ProviderErrorTimeout, ProviderErrorUpstreamUnavailable: return true
+	case ProviderErrorTransportFailed: return retryable
+	default: return false
 	}
 }

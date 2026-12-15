@@ -267,3 +267,28 @@ func TestSearchCandidatesPreservesEarlierOutcomesWhenLaterProviderCancels(t *tes
 		t.Fatalf("canceled Provider result must not be returned: %+v", result.Candidates)
 	}
 }
+
+func TestSearchCandidatesRunsProvidersIndependently(t *testing.T) {
+	slowStarted := make(chan struct{})
+	usecase := NewSearchCandidates(StaticProviderSet{Providers: []Provider{
+		callbackProvider{code: "slow", search: func(ctx context.Context, _ domain.SearchRequest) ([]domain.Candidate, error) {
+			close(slowStarted)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}},
+		callbackProvider{code: "fast", search: func(context.Context, domain.SearchRequest) ([]domain.Candidate, error) {
+			<-slowStarted
+			return []domain.Candidate{{Title: "fast result"}}, nil
+		}},
+	}})
+	usecase.providerTimeout = 25 * time.Millisecond
+	result := usecase.Execute(context.Background(), domain.SearchRequest{Query: "market", Limit: 10})
+	if result.Status != domain.SearchPartial || len(result.Outcomes) != 2 ||
+		result.Outcomes[0].ProviderCode != "slow" || result.Outcomes[0].ErrorCode != ProviderErrorTimeout ||
+		result.Outcomes[1].ProviderCode != "fast" || result.Outcomes[1].Status != domain.ProviderSuccess {
+		t.Fatalf("provider isolation outcomes = %+v, status=%s", result.Outcomes, result.Status)
+	}
+	if len(result.Candidates) != 1 || result.Candidates[0].Title != "fast result" {
+		t.Fatalf("successful provider result was lost: %+v", result.Candidates)
+	}
+}

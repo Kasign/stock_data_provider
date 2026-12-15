@@ -31,6 +31,17 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 	templateVersion string,
 	parameters json.RawMessage,
 ) (json.RawMessage, error) {
+	return c.PrepareCreateRunParametersWithIdempotency(ctx, "", templateRef, templateVersion, parameters)
+}
+
+// PrepareCreateRunParametersWithIdempotency 复用 CreateRun 的请求幂等键，避免重试时重复写入 Observation。
+func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
+	ctx context.Context,
+	idempotencyKey string,
+	templateRef string,
+	templateVersion string,
+	parameters json.RawMessage,
+) (json.RawMessage, error) {
 	if c == nil || ctx == nil || templateRef != reportResearchTemplateRef {
 		return append(json.RawMessage(nil), parameters...), nil
 	}
@@ -116,7 +127,12 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParameters(
 
 	candidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
 	prepared.SearchCandidateCount = len(candidates)
-	runKeyBytes := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte(now.Format(time.RFC3339Nano))...))
+	idempotencyIdentity := strings.TrimSpace(idempotencyKey)
+	if idempotencyIdentity == "" {
+		fallback := sha256.Sum256(append(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...), []byte{}...))
+		idempotencyIdentity = hex.EncodeToString(fallback[:])
+	}
+	runKeyBytes := sha256.Sum256([]byte("news-search-ingest\x00" + idempotencyIdentity + "\x00" + templateRef + "\x00" + templateVersion))
 	runKey := "prepare-" + hex.EncodeToString(runKeyBytes[:])
 	ingest := c.IngestSearchCandidates(ctx, runKey, target.Symbol, targetName, candidates)
 	prepared.SearchIngestedCount = ingest.Ingested

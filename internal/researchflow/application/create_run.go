@@ -100,6 +100,11 @@ type CreateRunInputPreparer interface {
 	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
 }
 
+// IdempotentCreateRunInputPreparer 可选扩展：将 CreateRun 请求幂等键传给输入准备器。
+type IdempotentCreateRunInputPreparer interface {
+	PrepareCreateRunParametersWithIdempotency(context.Context, string, string, string, json.RawMessage) (json.RawMessage, error)
+}
+
 type CreateRunService struct {
 	inputPreparer    CreateRunInputPreparer
 	identity         RequestIdentity
@@ -183,9 +188,18 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	// The original request fingerprint remains the idempotency identity; prepared
 	// parameters are frozen into this Run and are never re-fetched on replay.
 	if s.inputPreparer != nil {
-		prepared, prepareErr := s.inputPreparer.PrepareCreateRunParameters(
-			ctx, command.TemplateRef, command.TemplateVersion, append(json.RawMessage(nil), command.Parameters...),
-		)
+		var prepared json.RawMessage
+		var prepareErr error
+		inputParameters := append(json.RawMessage(nil), command.Parameters...)
+		if idempotentPreparer, ok := s.inputPreparer.(IdempotentCreateRunInputPreparer); ok {
+			prepared, prepareErr = idempotentPreparer.PrepareCreateRunParametersWithIdempotency(
+				ctx, command.IdempotencyKey, command.TemplateRef, command.TemplateVersion, inputParameters,
+			)
+		} else {
+			prepared, prepareErr = s.inputPreparer.PrepareCreateRunParameters(
+				ctx, command.TemplateRef, command.TemplateVersion, inputParameters,
+			)
+		}
 		if prepareErr != nil {
 			return CreateRunResult{}, fmt.Errorf("prepare CreateRun inputs: %w", prepareErr)
 		}
