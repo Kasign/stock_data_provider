@@ -1,6 +1,7 @@
 package config
 
 import (
+	"time"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -258,6 +259,33 @@ func TestLoadRejectsEnabledProviderWithoutRequiredCredentials(t *testing.T) {
 	if _, err := Load(env(map[string]string{SearXNGEnabledEnv: "true"})); err == nil {
 		t.Fatal("enabled SearXNG without endpoint must fail configuration")
 	}
+}
+ 
+func TestLoadBuildsProviderOutputPoliciesFromEnabledProviders(t *testing.T) {
+	got, err := Load(env(map[string]string{
+		BochaEnabledEnv: "true", BochaAPIKeyEnv: "bocha-key",
+		TavilyEnabledEnv: "true", TavilyAPIKeyEnv: "tavily-key",
+		SearXNGEnabledEnv: "true", SearXNGEndpointEnv: "https://search.example.com/search",
+	}))
+	if err != nil { t.Fatalf("Load() error = %v", err) }
+	policies := got.ProviderOutputPolicies()
+	if len(policies) != 3 {
+		t.Fatalf("provider output policy count = %d, want 3", len(policies))
+	}
+	codes := map[string]bool{}
+	for _, policy := range policies {
+		codes[policy.ProviderCode] = true
+		if policy.Policy.AllowCrossRequestCache {
+			t.Errorf("provider %s unexpectedly allows cross-request cache", policy.ProviderCode)
+		}
+		if policy.Policy.MaxPersistenceRetention != 24*time.Hour {
+			t.Errorf("provider %s persistence retention = %s, want 24h", policy.ProviderCode, policy.Policy.MaxPersistenceRetention)
+		}
+	}
+	for _, code := range []string{"bocha", "tavily", "searxng"} {
+		if !codes[code] { t.Errorf("missing built-in policy for enabled provider %s", code) }
+	}
+	if codes["brave_news"] { t.Fatal("disabled Brave must not receive an active provider policy") }
 }
 
 func mustLoad(t *testing.T, values map[string]string) Config {

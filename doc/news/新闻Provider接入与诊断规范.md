@@ -40,6 +40,9 @@ Provider 候选命中已有 Feed News 时，必须保留原有发布者正文、
 ## 4. 策略与 URL
 
 - Provider Output Policy 控制是否允许请求处理、允许用途、内容类型、持久化方式和最大保留期限。
+- Provider Output Policy 由 News 代码按实际启用的 Provider 自动生成并发布；部署者不再配置 `NEWS_PROVIDER_OUTPUT_POLICIES_JSON`。
+- Bocha、Tavily、Brave、SearXNG 使用相同的个人研究输出边界：允许必要摘要和元数据处理，不允许跨请求缓存，持久化摘录保留期限为 24 小时。
+- CNINFO 的公告披露时间元数据保留单独字段授权；它不继承搜索 Provider 的摘要规则。
 - 搜索发现渠道的内部 Source Policy 由 Provider Output Policy 派生；不要求每个 Publisher Host 单独登记 Source/Endpoint。
 - Feed Source 仍按 Feed 配置和对应授权策略执行。
 - Search 候选 URL 只允许 HTTP(S)，进行基础校验和规范化。
@@ -69,7 +72,11 @@ Provider 候选命中已有 Feed News 时，必须保留原有发布者正文、
 - 搜索失败不能导致 Feed 结果丢弃；没有新闻不能伪装成成功证据。
 - 诊断只记录定位所需信息，不记录 Secret、完整请求头、原始响应正文或模型上下文。
 
-## 7. Platform 复用与测试
+## 7. Provider 启用配置
+
+每个 Provider 使用独立的 `NEWS_PROVIDER_<NAME>_ENABLED` 开关。开关默认关闭；关闭时即使配置了凭证也不会装配或调用。启用后缺少必需凭证/Endpoint 时，News 配置加载失败。Brave 与其他 Provider 采用完全相同的规则，不因当前是否配置 Key 而在代码中写死启用状态。
+
+## 8. Platform 复用与测试
 
 - Provider Adapter 只依赖注入的 Platform HTTPDoer，不创建裸 HTTP Client、连接池或通用重试器。
 - TLS、DNS/IP 校验、拨号、总 Deadline、响应体大小和通用传输 Fault 由 Platform 提供。
