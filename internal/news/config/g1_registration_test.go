@@ -7,27 +7,35 @@ import (
 func TestLoadG1RegistrationsAreBuiltInAndBound(t *testing.T) {
 	cfg := mustLoad(t, map[string]string{CNINFOEnabledEnv: "true"})
 	sources := cfg.FeedSources()
-	if len(sources) != 2 { t.Fatalf("feed sources=%d want 2", len(sources)) }
+	if len(sources) != 2 {
+		t.Fatalf("feed sources=%d want 2", len(sources))
+	}
 	policies := cfg.ProviderOutputPolicies()
 	if len(policies) != 1 || policies[0].ProviderCode != "cninfo" ||
 		policies[0].PolicyRef != "cninfo-provider-output-policy" {
 		t.Fatalf("built-in provider policies=%+v", policies)
 	}
 	qualifications := cfg.AvailabilityQualifications()
-	if len(qualifications) != 2 { t.Fatalf("qualifications=%d want 2", len(qualifications)) }
+	if len(qualifications) != 2 {
+		t.Fatalf("qualifications=%d want 2", len(qualifications))
+	}
 	for _, qualification := range qualifications {
-		if err := qualification.Validate(); err != nil { t.Fatalf("qualification invalid: %v", err) }
+		if err := qualification.Validate(); err != nil {
+			t.Fatalf("qualification invalid: %v", err)
+		}
 	}
 }
 
 func TestCNINFOPolicyBindingsAreNotDeploymentJSON(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
-		CNINFOEnabledEnv: "true",
-		"NEWS_FEED_SOURCES_JSON": "not-json",
-		"NEWS_PROVIDER_OUTPUT_POLICIES_JSON": "not-json",
+		CNINFOEnabledEnv:                        "true",
+		"NEWS_FEED_SOURCES_JSON":                "not-json",
+		"NEWS_PROVIDER_OUTPUT_POLICIES_JSON":    "not-json",
 		"NEWS_AVAILABILITY_QUALIFICATIONS_JSON": "not-json",
 	}))
-	if err != nil { t.Fatalf("obsolete News JSON settings must no longer be read: %v", err) }
+	if err != nil {
+		t.Fatalf("obsolete News JSON settings must no longer be read: %v", err)
+	}
 	if len(cfg.FeedSources()) != 2 || len(cfg.ProviderOutputPolicies()) != 1 || len(cfg.AvailabilityQualifications()) != 2 {
 		t.Fatal("built-in CNINFO registrations were not assembled")
 	}

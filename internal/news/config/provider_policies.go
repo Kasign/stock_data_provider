@@ -60,18 +60,18 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 			metadataFields = []string{"announcements.announcementTime"}
 		}
 		policy := domain.ProviderOutputPolicy{
-			Status: domain.AuthorizationApproved,
-			AllowedPurposes: []domain.Purpose{domain.PurposeInternalPersonalResearch},
-			AllowedContentKinds: allowedKinds,
-			AllowRequestProcessing: true,
-			AllowCrossRequestCache: false,
-			MaxRequestRetention: 24 * time.Hour,
-			MaxCacheRetention: 0,
-			AllowedStorageModes: storageModes,
-			AllowedMetadataFields: metadataFields,
+			Status:                  domain.AuthorizationApproved,
+			AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds:     allowedKinds,
+			AllowRequestProcessing:  true,
+			AllowCrossRequestCache:  false,
+			MaxRequestRetention:     24 * time.Hour,
+			MaxCacheRetention:       0,
+			AllowedStorageModes:     storageModes,
+			AllowedMetadataFields:   metadataFields,
 			MaxPersistenceRetention: 24 * time.Hour,
-			EffectiveAt: effectiveAt,
-			EvidenceRef: "personal-use:provider-output:" + code,
+			EffectiveAt:             effectiveAt,
+			EvidenceRef:             "personal-use:provider-output:" + code,
 		}
 		payload, err := json.Marshal(policy)
 		if err != nil {
@@ -79,12 +79,12 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 		}
 		sum := sha256.Sum256(payload)
 		version := domain.NewsPolicyVersion{
-			PolicyType: domain.NewsPolicyTypeProviderOutput,
-			PolicyRef: policyRef,
+			PolicyType:    domain.NewsPolicyTypeProviderOutput,
+			PolicyRef:     policyRef,
 			PolicyVersion: policyVersion,
-			Payload: payload,
-			PayloadHash: hex.EncodeToString(sum[:]),
-			CreatedAt: effectiveAt,
+			Payload:       payload,
+			PayloadHash:   hex.EncodeToString(sum[:]),
+			CreatedAt:     effectiveAt,
 		}
 		if err := domain.ValidateNewsPolicyVersion(version); err != nil {
 			return nil, fmt.Errorf("invalid built-in News Provider policy for %q: %w", code, err)

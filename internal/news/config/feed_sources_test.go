@@ -12,10 +12,10 @@ func TestCNINFOFeedIsOptionalAndUsesDynamicMarketAndDateParameters(t *testing.T)
 		t.Fatalf("FeedSources() = %d, want 0 when disabled", len(got))
 	}
 	cfg := mustLoad(t, map[string]string{
-		CNINFOEnabledEnv: "true",
-		CNINFOPageSizeEnv: "45",
+		CNINFOEnabledEnv:      "true",
+		CNINFOPageSizeEnv:     "45",
 		CNINFOLookbackDaysEnv: "21",
-		CNINFOMarketsEnv: "sse,szse",
+		CNINFOMarketsEnv:      "sse,szse",
 	})
 	sources := cfg.FeedSources()
 	if len(sources) != 2 {
@@ -54,7 +54,9 @@ func TestCNINFOFeedRejectsInvalidSimpleSettings(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := Load(env(map[string]string{CNINFOEnabledEnv: "true", test.key: test.value}))
-			if err == nil { t.Fatal("Load() error = nil, want configuration error") }
+			if err == nil {
+				t.Fatal("Load() error = nil, want configuration error")
+			}
 			if strings.Contains(err.Error(), test.value) {
 				t.Fatalf("configuration error leaked value: %v", err)
 			}
@@ -64,9 +66,13 @@ func TestCNINFOFeedRejectsInvalidSimpleSettings(t *testing.T) {
 
 func TestCNINFOFeedSettingsAreIgnoredWhenDisabled(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
-		CNINFOEnabledEnv: "false",
+		CNINFOEnabledEnv:  "false",
 		CNINFOPageSizeEnv: "not-a-number",
 	}))
-	if err != nil { t.Fatalf("disabled Feed should not validate inactive settings: %v", err) }
-	if len(cfg.FeedSources()) != 0 { t.Fatal("disabled CNINFO Feed was assembled") }
+	if err != nil {
+		t.Fatalf("disabled Feed should not validate inactive settings: %v", err)
+	}
+	if len(cfg.FeedSources()) != 0 {
+		t.Fatal("disabled CNINFO Feed was assembled")
+	}
 }
