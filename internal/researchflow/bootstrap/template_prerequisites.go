@@ -101,15 +101,15 @@ type researchflowParameterSchemaRegistry struct{}
 
 func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	versions := map[string]string{
-		newsSearchParameterSchemaRef: newsSearchParameterSchemaVersion,
+		newsSearchParameterSchemaRef:          newsSearchParameterSchemaVersion,
 		newsPrepareEvidenceParameterSchemaRef: newsPrepareEvidenceParameterSchemaVersion,
-		newsFeedParameterSchemaRef: newsFeedParameterSchemaVersion,
-		quantSMA20ParameterSchemaRef: quantSMA20ParameterSchemaVersion,
-		quantFactorParameterSchemaRef: quantFactorParameterSchemaVersion,
-		quantTrendParameterSchemaRef: quantTrendParameterSchemaVersion,
-		quantRiskParameterSchemaRef: quantRiskParameterSchemaVersion,
-		quantResearchParameterSchemaRef: quantResearchParameterSchemaVersion,
-		reportResearchParameterSchemaRef: reportResearchParameterSchemaVersion,
+		newsFeedParameterSchemaRef:            newsFeedParameterSchemaVersion,
+		quantSMA20ParameterSchemaRef:          quantSMA20ParameterSchemaVersion,
+		quantFactorParameterSchemaRef:         quantFactorParameterSchemaVersion,
+		quantTrendParameterSchemaRef:          quantTrendParameterSchemaVersion,
+		quantRiskParameterSchemaRef:           quantRiskParameterSchemaVersion,
+		quantResearchParameterSchemaRef:       quantResearchParameterSchemaVersion,
+		reportResearchParameterSchemaRef:      reportResearchParameterSchemaVersion,
 	}
 	version, ok := versions[ref]
 	if !ok {

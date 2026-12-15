@@ -18,9 +18,13 @@ func assertParameterSchemaDocMatchesEmbedded(t *testing.T, ref string) {
 	t.Helper()
 	name := path.Base(ref)
 	embedded, err := researchflowParameterSchemaFiles.ReadFile("schema/" + name)
-	if err != nil { t.Fatalf("read embedded parameter schema %q: %v", ref, err) }
+	if err != nil {
+		t.Fatalf("read embedded parameter schema %q: %v", ref, err)
+	}
 	documented, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", name))
-	if err != nil { t.Fatalf("read generated parameter schema document %q: %v", ref, err) }
+	if err != nil {
+		t.Fatalf("read generated parameter schema document %q: %v", ref, err)
+	}
 	if !bytes.Equal(documented, embedded) {
 		t.Fatalf("generated parameter schema document %q differs from embedded source; run go generate ./internal/researchflow/bootstrap", ref)
 	}
@@ -30,7 +34,9 @@ func TestResearchflowParameterSchemaDocsAreGeneratedFromEmbeddedSources(t *testi
 	refs := []string{newsSearchParameterSchemaRef, newsFeedParameterSchemaRef, newsPrepareEvidenceParameterSchemaRef,
 		quantSMA20ParameterSchemaRef, quantFactorParameterSchemaRef, quantTrendParameterSchemaRef,
 		quantRiskParameterSchemaRef, quantResearchParameterSchemaRef, reportResearchParameterSchemaRef}
-	for _, ref := range refs { assertParameterSchemaDocMatchesEmbedded(t, ref) }
+	for _, ref := range refs {
+		assertParameterSchemaDocMatchesEmbedded(t, ref)
+	}
 }
 
 func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
