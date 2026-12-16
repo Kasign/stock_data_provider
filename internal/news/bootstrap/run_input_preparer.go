@@ -88,7 +88,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	// 历史 PIT Run 不执行在线搜索。当前搜索结果的 observed_at 必然晚于历史截止时间，
 	// 即使文章声称较早发布，也不能作为当时系统已知的证据。
 	prepared.SearchStatus = string(newsdomain.SearchSkipped)
-	prepared.SearchFailureCode = "historical_pit_online_search_disabled"
+	prepared.SearchFailureCode = ""
 	prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_skipped", "news_online_search_disabled_for_historical_pit")
 
 	ids := make([]string, 0, len(feedIDs))
@@ -220,7 +220,14 @@ func filterCandidatesRelatedToTarget(
 
 func hasNewsPreparationDegradeDiagnostics(values []string) bool {
 	for _, value := range values {
-		if value != "news_search_unrelated_candidates_filtered" {
+		switch value {
+		case "news_search_unrelated_candidates_filtered",
+			"news_online_search_skipped",
+			"news_online_search_disabled_for_historical_pit":
+			// Relevance filtering and policy-required historical Search skipping
+			// are expected outcomes, not evidence-quality degradation.
+			continue
+		default:
 			return true
 		}
 	}

@@ -68,8 +68,9 @@ func TestPrepareCreateRunParametersFreezesSearchDiagnosticsBeforeRun(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Status != "partial" || value.SearchStatus != string(newsdomain.SearchSkipped) ||
-		len(value.NewsIDs) != 0 || !containsDiagnostic(value.Diagnostics, "news_online_search_skipped") {
+	if value.Status != "empty" || value.SearchStatus != string(newsdomain.SearchSkipped) ||
+		value.SearchFailureCode != "" || len(value.NewsIDs) != 0 ||
+		!containsDiagnostic(value.Diagnostics, "news_online_search_skipped") {
 		t.Fatalf("prepared News inputs = %+v", value)
 	}
 	unchanged, err := capabilities.PrepareCreateRunParameters(context.Background(), "news.search_candidates", "2.1.0", input)
@@ -132,6 +133,9 @@ func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T
 	}
 	if hasNewsPreparationDegradeDiagnostics(diagnostics) {
 		t.Fatalf("normal relevance filtering must not degrade the News stage: %v", diagnostics)
+	}
+	if hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_skipped", "news_online_search_disabled_for_historical_pit"}) {
+		t.Fatal("policy-required historical Search skipping must not degrade News evidence")
 	}
 	if !hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_degraded"}) {
 		t.Fatal("actual News search degradation must remain visible")

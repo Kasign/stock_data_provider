@@ -20,11 +20,11 @@ import (
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
 	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
-	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
@@ -520,14 +520,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		)
 	})
 
-	t.Run("report.research 正向 News Evidence 完整报告生成与授权读回", func(t *testing.T) {
-		newsConfig := reportResearchIntegrationNewsConfig(t)
-		providers := newsapp.StaticProviderSet{Providers: []newsapp.Provider{reportResearchIntegrationProvider{}}}
+	t.Run("report.research 正向历史 Feed News Evidence 完整报告生成与授权读回", func(t *testing.T) {
+		newsConfig := newsFeedStartupConfig(t)
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
 			precollectedOrderBookRef, precollectedOrderBookAsOf,
 			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
-			newsConfig, providers, true,
+			newsConfig, nil, true,
 		)
 	})
 
@@ -607,48 +606,137 @@ func (p *capturingReportProjector) lastError() error {
 	return p.err
 }
 
-type reportResearchIntegrationProvider struct{}
-
-func (reportResearchIntegrationProvider) Code() string { return "bocha" }
-
-func (reportResearchIntegrationProvider) Search(
-	ctx context.Context,
-	request newsdomain.SearchRequest,
-) ([]newsdomain.Candidate, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if !strings.Contains(request.Query, "600036.SH") {
-		return nil, fmt.Errorf("unexpected report research query %q", request.Query)
-	}
-	publishedAt := time.Date(2026, 11, 24, 10, 30, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60))
-	return []newsdomain.Candidate{{
-		SourceItemID:    "report-research-news-001",
-		Title:           "招商银行 600036.SH 发布经营情况公告",
-		ProviderSummary: "招商银行（600036.SH）披露经营情况，公告包含本次研究标的的直接信息。",
-		RawURL:          "https://example.com/finance/600036-report-research-news-001",
-		PublisherName:   "集成测试财经",
-		PublishedAt:     &publishedAt,
-		PublishedAtRaw:  publishedAt.Format(time.RFC3339),
-	}}, nil
-}
-
-func reportResearchIntegrationNewsConfig(t *testing.T) newsconfig.Config {
+// seedHistoricalReportFeedNews creates a real News item/Observation/version through
+// the News repository transaction, then records source-qualified disclosure-date
+// availability evidence. Observation, availability and review are exactly at the
+// inclusive historical Run cutoff; the 24-hour retention window remains live.
+func seedHistoricalReportFeedNews(
+	t *testing.T, ctx context.Context, db *sql.DB, cfg newsconfig.Config, tradeDate string, systemAsOf time.Time,
+) string {
 	t.Helper()
-	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
-		switch key {
-		case newsconfig.BochaEnabledEnv:
-			return "true", true
-		case newsconfig.BochaAPIKeyEnv:
-			return "integration-fixture-key", true
-		default:
-			return "", false
-		}
-	}))
-	if err != nil {
-		t.Fatalf("load deterministic report News Provider configuration: %v", err)
+	sources := cfg.FeedSources()
+	if len(sources) == 0 {
+		t.Fatal("positive historical News fixture requires a configured Feed source")
 	}
-	return cfg
+	source := sources[0]
+	if source.SourceID == "" || source.EndpointID == "" || source.EndpointPolicy == nil {
+		t.Fatalf("configured Feed source is incomplete: %+v", source)
+	}
+	var qualification *newsapp.AvailabilitySourceQualification
+	for _, candidate := range cfg.AvailabilityQualifications() {
+		if candidate.SourceID == source.SourceID && candidate.EndpointID == source.EndpointID {
+			copy := candidate
+			qualification = &copy
+			break
+		}
+	}
+	if qualification == nil {
+		t.Fatalf("Feed source %s/%s has no qualified availability-time rule", source.SourceID, source.EndpointID)
+	}
+
+	observedAt := systemAsOf.UTC()
+	retentionUntil := observedAt.Add(24 * time.Hour)
+	publishedAt := systemAsOf.UTC()
+	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
+	newsID := "news_l3_cninfo_" + dateSuffix
+	versionID := "news-version-l3-cninfo-" + dateSuffix
+	observationID := "news-observation-l3-cninfo-" + dateSuffix
+	candidate := newsdomain.NormalizeCandidate(newsdomain.Candidate{
+		SourceItemID: "cninfo-l3-announcement-" + dateSuffix,
+		Title:        "招商银行（600036.SH）披露公告",
+		RawURL:       "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
+		PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
+		PublishedAt: &publishedAt, PublishedAtRaw: tradeDate,
+		SubjectRefs: []string{l3SeedSymbol},
+	}, observedAt, "")
+	content := newsdomain.ContentLayers{
+		SourceSummary:       "招商银行（600036.SH）披露公告。",
+		SourceSummaryOrigin: newsdomain.ContentOriginFeedSummary,
+	}
+	fingerprint := newsdomain.BuildVersionFingerprint(candidate, content)
+	item := newsdomain.NewsItem{
+		ID: newsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
+		Content: content, ContentFingerprint: fingerprint,
+		CreatedAt: observedAt, UpdatedAt: observedAt,
+	}
+	observation := newsdomain.Observation{
+		ID: observationID, IdempotencyKey: observationID + "-key",
+		NewsID: newsID, SourceID: source.SourceID, ProviderCode: source.ProviderCode,
+		EndpointID: source.EndpointID, SourcePolicyVersionID: source.SourcePolicyVersionID,
+		EndpointPolicyVersionID: source.EndpointPolicyVersionID,
+		ProviderOutputPolicyRef: source.ProviderOutputPolicyRef,
+		ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
+		IdentityStatus: newsdomain.ObservationNew, ObservedAt: observedAt,
+		RetentionUntil: retentionUntil, Candidate: candidate,
+	}
+	version := newsdomain.NewsItemVersion{
+		ID: versionID, NewsID: newsID, VersionNo: 1, Fingerprint: fingerprint,
+		Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
+		Content: content, ObservedAt: observedAt, ObservationID: observation.ID,
+	}
+	credentials, err := newsdomain.BuildIdentityCredentials(source.SourceID, candidate.SourceItemID)
+	if err != nil {
+		t.Fatalf("build historical Feed identity credential: %v", err)
+	}
+	for index := range credentials {
+		credentials[index].NewsID = newsID
+		credentials[index].ObservedAt = observedAt
+	}
+	repository, err := newsstorage.NewMySQLRepository(db)
+	if err != nil {
+		t.Fatalf("create historical Feed News repository: %v", err)
+	}
+	if err := repository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
+		if err := tx.CreateNewsItem(ctx, item); err != nil {
+			return err
+		}
+		if len(credentials) > 0 {
+			if err := tx.SaveIdentityCredentials(ctx, credentials); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.AppendObservation(ctx, observation); err != nil {
+			return err
+		}
+		return tx.AppendNewsItemVersion(ctx, version)
+	}); err != nil {
+		t.Fatalf("persist historical Feed News item/Observation/version: %v", err)
+	}
+
+	evidenceID := versionID + "-availability"
+	recordedAt := observedAt
+	decisionAt := observedAt
+	if !observedAt.Equal(recordedAt) || !recordedAt.Equal(decisionAt) ||
+		!decisionAt.Equal(systemAsOf) || !systemAsOf.Before(retentionUntil) {
+		t.Fatalf("historical Feed availability timeline is invalid: observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
+			observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		evidenceID, newsID, versionID, observationID, qualification.FieldPath, tradeDate,
+		qualification.DeclaredTimezoneOrOffset, string(newsdomain.AvailabilityTimePrecisionDisclosureBoundary),
+		systemAsOf.UTC(), qualification.ParserVersion,
+		"test-fixture://cninfo/announcementTime/"+tradeDate,
+		observedAt, recordedAt, retentionUntil,
+	); err != nil {
+		t.Fatalf("persist historical Feed availability evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		evidenceID+"-decision", versionID, evidenceID,
+		"availability.integration_historical_feed_verified", qualification.ReviewRuleVersion, decisionAt,
+	); err != nil {
+		t.Fatalf("persist historical Feed availability decision: %v", err)
+	}
+	return newsID
 }
 
 func runReportResearchMariaDBRedisL3(
@@ -689,6 +777,13 @@ func runReportResearchMariaDBRedisL3(
 	owner.execution.projector = projectorCapture
 	if err := owner.publishWorkflowTemplate(ctx); err != nil {
 		t.Fatalf("publish report L3 workflow templates: %v", err)
+	}
+	if expectNewsEvidence {
+		cutoff, cutoffErr := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
+		if cutoffErr != nil {
+			t.Fatalf("resolve positive historical Feed cutoff: %v", cutoffErr)
+		}
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, l3SeedRiskTradeDate, cutoff)
 	}
 	reportTemplateVersion := ""
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
@@ -795,16 +890,15 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(preparedResource.Content, &preparedEvidence); err != nil {
 		t.Fatalf("decode report L3 prepared News Evidence output: %v", err)
 	}
-	if preparedEvidence.FeedNewsCount != 0 {
-		t.Fatalf("report L3 unexpected Feed News count: %+v", preparedEvidence)
-	}
 	if expectNewsEvidence {
-		if len(preparedEvidence.NewsIDs) == 0 || preparedEvidence.SearchStatus != string(newsdomain.SearchSuccess) ||
-			preparedEvidence.SearchCandidateCount == 0 || preparedEvidence.SearchIngestedCount == 0 ||
-			preparedEvidence.SearchIngestFailedCount != 0 {
-			t.Fatalf("positive report L3 must freeze and persist deterministic Search Evidence: %+v", preparedEvidence)
+		if preparedEvidence.Status != "success" || preparedEvidence.FeedNewsCount != 1 ||
+			len(preparedEvidence.NewsIDs) != 1 || preparedEvidence.SearchStatus != string(newsdomain.SearchSkipped) ||
+			preparedEvidence.SearchFailureCode != "" || preparedEvidence.SearchCandidateCount != 0 ||
+			preparedEvidence.SearchIngestedCount != 0 || preparedEvidence.SearchIngestFailedCount != 0 {
+			t.Fatalf("positive historical report L3 must use only pre-cutoff Feed Evidence: %+v", preparedEvidence)
 		}
-	} else if preparedEvidence.Status != "partial" || len(preparedEvidence.NewsIDs) != 0 ||
+	} else if preparedEvidence.Status != "empty" || preparedEvidence.FeedNewsCount != 0 ||
+		len(preparedEvidence.NewsIDs) != 0 || preparedEvidence.SearchStatus != string(newsdomain.SearchSkipped) ||
 		!containsString(preparedEvidence.Diagnostics, "news_online_search_skipped") {
 		t.Fatalf("report L3 should freeze an explicit no-news input without fabricating evidence: %+v", preparedEvidence)
 	}
@@ -891,9 +985,7 @@ func runReportResearchMariaDBRedisL3(
 		!containsString(payload.Conclusion.DegradeReasons, "result_not_completed") {
 		t.Fatalf("incomplete Quant inputs must be disclosed without blocking report persistence: %+v", payload.Conclusion)
 	}
-	if !expectNewsEvidence &&
-		(!containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") ||
-			!containsString(payload.Conclusion.DegradeReasons, "news_stage_degraded")) {
-		t.Fatalf("no-news report L3 must disclose missing News conclusions and degraded News Stage: %+v", payload.Conclusion)
+	if !expectNewsEvidence && !containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") {
+		t.Fatalf("no-news report L3 must disclose missing News conclusions: %+v", payload.Conclusion)
 	}
 }
