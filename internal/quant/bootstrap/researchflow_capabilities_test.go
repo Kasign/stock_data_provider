@@ -257,7 +257,7 @@ func (p *quantCapabilityDailyBarsPreparer) GetDailyBarsV2(_ context.Context, que
 	return marketdataapp.DailyBarsV2Snapshot{}, p.err
 }
 
-func TestPrepareRunInputsSkipsAllLiveFactsForHistoricalRun(t *testing.T) {
+func TestPrepareRunInputsPreparesHistoricalFactsButSkipsCurrentOrderBook(t *testing.T) {
 	trading := &quantCapabilityTradingFactsPreparer{}
 	orderBook := &quantCapabilityOrderBookFactsPreparer{err: errors.New("order-book source temporarily unavailable")}
 	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
@@ -266,10 +266,10 @@ func TestPrepareRunInputsSkipsAllLiveFactsForHistoricalRun(t *testing.T) {
 	}
 	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
-		t.Fatalf("historical Run must not prefetch current Risk facts: %v", err)
+		t.Fatalf("historical Run preparation: %v", err)
 	}
-	if trading.calls != 0 || orderBook.calls != 0 || limitPool.calls != 0 {
-		t.Fatalf("historical Run must not call current Provider preparers: trading=%+v order_book=%+v limit_pool=%+v", trading, orderBook, limitPool)
+	if trading.calls != 1 || limitPool.calls != 1 || orderBook.calls != 0 {
+		t.Fatalf("historical Run must prepare date-addressable facts but never current-only OrderBook: trading=%+v order_book=%+v limit_pool=%+v", trading, orderBook, limitPool)
 	}
 }
 

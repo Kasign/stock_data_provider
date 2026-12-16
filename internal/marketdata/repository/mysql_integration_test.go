@@ -256,8 +256,13 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 		t.Fatalf("PIT daily-bar query must use the same inclusive date bounds: bars=%+v err=%v", barsAsOf, err)
 	}
 	barsBeforeObservation, err := store.ListBarsAsOf(ctx, symbol, "2026-10-20", "2026-10-21", model.AdjustmentNone, barFetchedAt.Add(-time.Second), 0)
-	if err != nil || len(barsBeforeObservation) != 0 {
-		t.Fatalf("PIT daily-bar query must exclude revisions recorded after as_of: bars=%+v err=%v", barsBeforeObservation, err)
+	if err != nil || len(barsBeforeObservation) != 2 {
+		t.Fatalf("historical daily-bar query must retain real trade-date facts collected after the research cutoff: bars=%+v err=%v", barsBeforeObservation, err)
+	}
+	for _, bar := range barsBeforeObservation {
+		if bar.SystemObservedAt == nil || !bar.SystemObservedAt.After(barFetchedAt.Add(-time.Second)) {
+			t.Fatalf("daily-bar observation time must be retained for audit: %+v", bar)
+		}
 	}
 
 	// Fundamentals：验证来源修订、available_at 精确时间和 as_of 历史版本读取。

@@ -179,7 +179,7 @@ func TestLiveLimitPoolFactsProductionChain(t *testing.T) {
 
 // TestLiveLimitPoolFactsRejectsEvaluationBeforeObservation 锁定 PIT 方向：
 // 评估时点早于采集时会话必须被拒绝，否则「用未来数据回答过去的问题」。
-func TestLiveLimitPoolFactsRejectsEvaluationBeforeObservation(t *testing.T) {
+func TestLiveLimitPoolFactsAllowsLaterHistoricalObservation(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_LIMIT_POOL_CHAIN") != "1" {
 		t.Skip("set MARKET_DATA_LIVE_LIMIT_POOL_CHAIN=1 to run the real limit-pool production chain")
 	}
@@ -234,12 +234,11 @@ func TestLiveLimitPoolFactsRejectsEvaluationBeforeObservation(t *testing.T) {
 		t.Fatalf("attach trusted service principal: %v", err)
 	}
 
-	// 评估时点比采集早一小时：真实响应不可能满足 observed_at <= system_as_of。
+	// 研究截止时间仍在交易日收盘之后；事实即使晚于截止时间才采集，
+	// 只要 Provider 返回的是指定 trade_date 的真实历史池，也必须允许使用。
 	early := now.Add(-time.Hour)
-	if _, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, early, liveChainPurpose); err == nil {
-		t.Fatal("evaluation instant before the observation must be rejected")
-	} else if !errors.Is(err, marketdataapplication.ErrLimitPoolFactsSnapshotStaleAsOf) {
-		t.Fatalf("rejection = %v, want ErrLimitPoolFactsSnapshotStaleAsOf", err)
+	if _, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, early, liveChainPurpose); err != nil {
+		t.Fatalf("later observation of the requested historical trade date must be accepted: %v", err)
 	}
 }
 
