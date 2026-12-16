@@ -26,7 +26,7 @@ func TestValidServiceDateRange(t *testing.T) {
 	}
 }
 
-func TestAdjustmentFactorPITVisibilityRequiresAllThreeTimes(t *testing.T) {
+func TestAdjustmentFactorHistoricalVisibilityUsesBusinessAvailabilityTime(t *testing.T) {
 	asOf := time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC)
 	before, after := asOf.Add(-time.Minute), asOf.Add(time.Minute)
 	base := model.AdjustmentFactor{FetchedAt: before, AvailableAt: &before, SystemObservedAt: &before}
@@ -40,17 +40,17 @@ func TestAdjustmentFactorPITVisibilityRequiresAllThreeTimes(t *testing.T) {
 	}
 	observedLater := base
 	observedLater.SystemObservedAt = &after
-	if adjustmentFactorVisibleAsOf(observedLater, asOf) {
-		t.Fatal("factor observed after as_of must be invisible")
+	if !adjustmentFactorVisibleAsOf(observedLater, asOf) {
+		t.Fatal("later-observed historical factor with pre-cutoff availability must remain visible")
 	}
 	fetchedLater := base
 	fetchedLater.FetchedAt = after
-	if adjustmentFactorVisibleAsOf(fetchedLater, asOf) {
-		t.Fatal("factor fetched after as_of must be invisible")
+	if !adjustmentFactorVisibleAsOf(fetchedLater, asOf) {
+		t.Fatal("later-fetched historical factor with pre-cutoff availability must remain visible")
 	}
 }
 
-func TestCorporateActionPITVisibilityRequiresAllThreeTimes(t *testing.T) {
+func TestCorporateActionHistoricalVisibilityUsesBusinessAvailabilityTime(t *testing.T) {
 	asOf := time.Date(2026, 10, 30, 10, 0, 0, 0, time.UTC)
 	before, after := asOf.Add(-time.Minute), asOf.Add(time.Minute)
 	base := model.CorporateAction{FetchedAt: before, AvailableAt: &before, SystemObservedAt: &before}
@@ -64,12 +64,12 @@ func TestCorporateActionPITVisibilityRequiresAllThreeTimes(t *testing.T) {
 	}
 	observedLater := base
 	observedLater.SystemObservedAt = &after
-	if corporateActionVisibleAsOf(observedLater, asOf) {
-		t.Fatal("action observed after as_of must be invisible")
+	if !corporateActionVisibleAsOf(observedLater, asOf) {
+		t.Fatal("later-observed historical action with pre-cutoff availability must remain visible")
 	}
 	fetchedLater := base
 	fetchedLater.FetchedAt = after
-	if corporateActionVisibleAsOf(fetchedLater, asOf) {
-		t.Fatal("action fetched after as_of must be invisible")
+	if !corporateActionVisibleAsOf(fetchedLater, asOf) {
+		t.Fatal("later-fetched historical action with pre-cutoff availability must remain visible")
 	}
 }

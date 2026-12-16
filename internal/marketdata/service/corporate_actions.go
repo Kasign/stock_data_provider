@@ -24,16 +24,17 @@ var (
 	ErrCorporateActionsAsOfNotFound  = errors.New("no corporate-action revision with proven availability was recorded by as_of")
 )
 
-func adjustmentFactorVisibleAsOf(value model.AdjustmentFactor, asOf time.Time) bool {
-	return value.FetchedAt.IsZero() == false && !value.FetchedAt.After(asOf) &&
-		value.SystemObservedAt != nil && !value.SystemObservedAt.After(asOf) &&
-		value.AvailableAt != nil && !value.AvailableAt.IsZero() && !value.AvailableAt.After(asOf)
+func adjustmentFactorVisibleAsOf(value model.AdjustmentFactor, researchCutoffTime time.Time) bool {
+	// fetched_at / system_observed_at 是采集审计时间，不是历史业务准入门槛。
+	// 因子必须有来源可验证的公开/可用时间，不能从采集时间推导。
+	return !researchCutoffTime.IsZero() && value.AvailableAt != nil &&
+		!value.AvailableAt.IsZero() && !value.AvailableAt.After(researchCutoffTime)
 }
 
-func corporateActionVisibleAsOf(value model.CorporateAction, asOf time.Time) bool {
-	return !value.FetchedAt.IsZero() && !value.FetchedAt.After(asOf) &&
-		value.SystemObservedAt != nil && !value.SystemObservedAt.After(asOf) &&
-		value.AvailableAt != nil && !value.AvailableAt.IsZero() && !value.AvailableAt.After(asOf)
+func corporateActionVisibleAsOf(value model.CorporateAction, researchCutoffTime time.Time) bool {
+	// 公司行动同样按来源可证明的公开时间判断；采集时间只保留审计用途。
+	return !researchCutoffTime.IsZero() && value.AvailableAt != nil &&
+		!value.AvailableAt.IsZero() && !value.AvailableAt.After(researchCutoffTime)
 }
 
 // RefreshAdjustmentFactors 从已注册 Provider 采集原始复权因子并追加到历史版本存储。
