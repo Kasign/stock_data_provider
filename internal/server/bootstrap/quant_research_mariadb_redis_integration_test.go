@@ -636,7 +636,21 @@ func seedHistoricalReportFeedNews(
 
 	observedAt := systemAsOf.UTC()
 	retentionUntil := observedAt.Add(24 * time.Hour)
-	publishedAt := systemAsOf.UTC()
+	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+	disclosureDay, err := time.ParseInLocation("2006-01-02", tradeDate, shanghai)
+	if err != nil {
+		t.Fatalf("parse historical Feed disclosure date: %v", err)
+	}
+	rawAnnouncementTime := fmt.Sprintf("%d", disclosureDay.UnixMilli())
+	availabilityCandidate := newsdomain.ParseDisclosureDateConservativeBoundary(
+		rawAnnouncementTime, qualification.DeclaredTimezoneOrOffset,
+	)
+	if availabilityCandidate.Status != newsdomain.AvailabilityTimeParsed ||
+		availabilityCandidate.CandidateAvailableAt == nil ||
+		availabilityCandidate.CandidateAvailableAt.After(observedAt) {
+		t.Fatalf("CNINFO disclosure-date candidate is not PIT-safe: %+v", availabilityCandidate)
+	}
+	availableAt := availabilityCandidate.CandidateAvailableAt.UTC()
 	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
 	newsID := "news_l3_cninfo_" + dateSuffix
 	versionID := "news-version-l3-cninfo-" + dateSuffix
@@ -646,8 +660,6 @@ func seedHistoricalReportFeedNews(
 		Title:         "招商银行（600036.SH）披露公告",
 		RawURL:        "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
 		PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
-		PublishedAt: &publishedAt, PublishedAtRaw: tradeDate,
-		SubjectRefs: []string{l3SeedSymbol},
 	}, observedAt, "")
 	content := newsdomain.ContentLayers{
 		SourceSummary:       "招商银行（600036.SH）披露公告。",
@@ -656,7 +668,7 @@ func seedHistoricalReportFeedNews(
 	fingerprint := newsdomain.BuildVersionFingerprint(candidate, content)
 	item := newsdomain.NewsItem{
 		ID: newsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
-		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
+		PublisherDomain: candidate.PublisherDomain,
 		Content: content, ContentFingerprint: fingerprint,
 		CreatedAt: observedAt, UpdatedAt: observedAt,
 	}
@@ -673,7 +685,7 @@ func seedHistoricalReportFeedNews(
 	version := newsdomain.NewsItemVersion{
 		ID: versionID, NewsID: newsID, VersionNo: 1, Fingerprint: fingerprint,
 		Title: candidate.Title, PublisherName: candidate.PublisherName,
-		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
+		PublisherDomain: candidate.PublisherDomain,
 		Content: content, ObservedAt: observedAt, ObservationID: observation.ID,
 	}
 	credentials, err := newsdomain.BuildIdentityCredentials(source.SourceID, candidate.SourceItemID)
@@ -709,9 +721,10 @@ func seedHistoricalReportFeedNews(
 	recordedAt := observedAt
 	decisionAt := observedAt
 	if !observedAt.Equal(recordedAt) || !recordedAt.Equal(decisionAt) ||
-		!decisionAt.Equal(systemAsOf) || !systemAsOf.Before(retentionUntil) {
-		t.Fatalf("historical Feed availability timeline is invalid: observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
-			observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
+		!decisionAt.Equal(systemAsOf) || availableAt.After(observedAt) ||
+		availableAt.After(systemAsOf) || !systemAsOf.Before(retentionUntil) {
+		t.Fatalf("historical Feed availability timeline is invalid: available=%s observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
+			availableAt, observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
 		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
@@ -719,9 +732,9 @@ func seedHistoricalReportFeedNews(
 		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
 		 retention_until)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
-		evidenceID, newsID, versionID, observationID, qualification.FieldPath, tradeDate,
+		evidenceID, newsID, versionID, observationID, qualification.FieldPath, rawAnnouncementTime,
 		qualification.DeclaredTimezoneOrOffset, string(newsdomain.AvailabilityTimePrecisionDisclosureBoundary),
-		systemAsOf.UTC(), qualification.ParserVersion,
+		availableAt, qualification.ParserVersion,
 		"test-fixture://cninfo/announcementTime/"+tradeDate,
 		observedAt, recordedAt, retentionUntil,
 	); err != nil {
@@ -784,6 +797,8 @@ func runReportResearchMariaDBRedisL3(
 			t.Fatalf("resolve positive historical Feed cutoff: %v", cutoffErr)
 		}
 		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, l3SeedRiskTradeDate, cutoff)
+		oldDisclosureDate := time.Date(2026, 12, 15, 0, 0, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60)).AddDate(0, 0, -4).Format("2006-01-02")
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, oldDisclosureDate, cutoff)
 	}
 	reportTemplateVersion := ""
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {

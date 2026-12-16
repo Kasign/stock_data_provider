@@ -132,6 +132,8 @@ type EvidenceQueryFilters struct {
 	SourceRefs      []string   `json:"source_refs,omitempty"`
 	PublishedAtFrom *time.Time `json:"published_at_from,omitempty"`
 	PublishedAtTo   *time.Time `json:"published_at_to,omitempty"`
+	AvailableAtFrom *time.Time `json:"available_at_from,omitempty"`
+	AvailableAtTo   *time.Time `json:"available_at_to,omitempty"`
 }
 
 // ListEvidenceRequest is an in-process Application request. CallerRef must be
@@ -269,7 +271,12 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceRefList(filters.SourceRefs, 50) ||
 		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
 		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
-		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) {
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) ||
+		!validEvidenceOptionalTime(filters.AvailableAtFrom) ||
+		!validEvidenceOptionalTime(filters.AvailableAtTo) ||
+		!orderedEvidenceTimes(filters.AvailableAtFrom, filters.AvailableAtTo) ||
+		(filters.AvailableAtFrom != nil && filters.AvailableAtFrom.After(r.SystemAsOf)) ||
+		(filters.AvailableAtTo != nil && filters.AvailableAtTo.After(r.SystemAsOf)) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil

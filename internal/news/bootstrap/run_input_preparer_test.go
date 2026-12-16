@@ -137,6 +137,9 @@ func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T
 	if hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_skipped", "news_online_search_disabled_for_historical_pit"}) {
 		t.Fatal("policy-required historical Search skipping must not degrade News evidence")
 	}
+	if !hasNewsPreparationDegradeDiagnostics([]string{"news_feed_evidence_limit_exceeded"}) {
+		t.Fatal("truncated historical Feed evidence must remain visible as degradation")
+	}
 	if !hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_degraded"}) {
 		t.Fatal("actual News search degradation must remain visible")
 	}

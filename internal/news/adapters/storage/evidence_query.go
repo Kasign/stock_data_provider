@@ -107,6 +107,14 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 	}
 	// Keep unavailable/unknown source-time records out of strict PIT snapshots.
 	query += " HAVING available_at IS NOT NULL"
+	if filters.AvailableAtFrom != nil {
+		query += " AND available_at >= ?"
+		args = append(args, filters.AvailableAtFrom.UTC())
+	}
+	if filters.AvailableAtTo != nil {
+		query += " AND available_at <= ?"
+		args = append(args, filters.AvailableAtTo.UTC())
+	}
 	query += " ORDER BY v.observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
 	args = append(args, app.MaximumEvidenceSnapshotSize+1)
 

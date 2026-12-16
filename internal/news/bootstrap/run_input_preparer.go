@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,6 +17,10 @@ import (
 )
 
 const reportResearchTemplateRef = "report.research"
+
+const maximumPreparedFeedNewsIDs = 100
+
+var errResearchFeedEvidenceLimitExceeded = errors.New("news.feed.evidence_limit_exceeded")
 
 type reportResearchInputEnvelope struct {
 	Stages map[string]json.RawMessage `json:"stages"`
@@ -80,7 +85,9 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	// 历史 PIT 研究不能使用当前证券名称或在线搜索结果，避免引入截止时点之后的信息。
 	targetName := ""
 	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, cutoff)
-	if feedErr != nil {
+	if errors.Is(feedErr, errResearchFeedEvidenceLimitExceeded) {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_evidence_limit_exceeded")
+	} else if feedErr != nil {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_lookup_failed")
 	}
 	prepared.FeedNewsCount = len(feedIDs)
@@ -285,7 +292,7 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		RequestedContentLevel: newsapp.EvidenceContentMetadata,
 		SystemAsOf:            systemAsOf.UTC(),
 		Filters: &newsapp.EvidenceQueryFilters{
-			SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to,
+			SourceRefs: sourceRefs, AvailableAtFrom: &from, AvailableAtTo: &to,
 		},
 		PageSize: 100,
 	})
@@ -294,13 +301,20 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 	}
 	ids := make([]string, 0, len(records))
 	for _, record := range records {
-		if record.Version.NewsID == "" {
+		if record.Version.NewsID == "" || record.AvailableAt == nil {
 			continue
 		}
 		if containsSearchSecurityReference(targetSymbol, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) ||
 			containsSearchCompanyNameReference(targetName, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) {
 			ids = append(ids, record.Version.NewsID)
 		}
+	}
+	limitExceeded := len(records) > newsapp.MaximumEvidenceSnapshotSize || len(ids) > maximumPreparedFeedNewsIDs
+	if len(ids) > maximumPreparedFeedNewsIDs {
+		ids = ids[:maximumPreparedFeedNewsIDs]
+	}
+	if limitExceeded {
+		return ids, errResearchFeedEvidenceLimitExceeded
 	}
 	return ids, nil
 }
