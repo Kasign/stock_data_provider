@@ -647,8 +647,8 @@ func seedHistoricalReportFeedNews(
 	)
 	if availabilityCandidate.Status != newsdomain.AvailabilityTimeParsed ||
 		availabilityCandidate.CandidateAvailableAt == nil ||
-		availabilityCandidate.CandidateAvailableAt.After(observedAt) {
-		t.Fatalf("CNINFO disclosure-date candidate is not PIT-safe: %+v", availabilityCandidate)
+		availabilityCandidate.CandidateAvailableAt.After(systemAsOf) {
+		t.Fatalf("CNINFO disclosure-date candidate exceeds the historical Run cutoff: %+v", availabilityCandidate)
 	}
 	availableAt := availabilityCandidate.CandidateAvailableAt.UTC()
 	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
