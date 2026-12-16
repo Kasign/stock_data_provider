@@ -118,12 +118,9 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return snapshot, nil
 }
 
-// GetLatestLimitPoolFactsSnapshotAtOrBefore 取同一证券、交易日、用途下，
-// system_as_of 不晚于 asOf 的最新涨跌停事实快照。
-//
-// system_as_of 存在 manifest_json 里且是变长 RFC3339Nano 字符串，SQL 侧按字符串
-// 比较会出错（"…:05.5Z" 与 "…:05.05Z"），因此这里先按身份收窄候选，再在 Go 侧解析
-// 时间取最大值。候选规模由 (symbol, trade_date, purpose) 决定，是单证券单日量级。
+// GetLatestLimitPoolFactsSnapshotAtOrBefore 按精确证券、交易日和用途复用最新历史事实。
+// asOf 只校验调用方传入了有效研究截止时间，不作为快照采集时间过滤条件。
+// Payload.TradeDate 已精确绑定目标交易日，允许事后补采的历史池数据。
 func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 	ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 ) (app.LimitPoolFactsSnapshot, error) {
@@ -135,47 +132,27 @@ func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 	}
 	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" ||
 		asOf.IsZero() || asOf.Location() != time.UTC {
-		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date, purpose and UTC as-of instant")
+		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date, purpose and UTC research cutoff")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))
+	var snapshotRef string
+	err := s.db.QueryRowContext(ctx, `SELECT snapshot_ref
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.trade_date'))=?
-  AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?`,
+  AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
+ORDER BY created_at DESC, snapshot_ref DESC
+LIMIT 1`,
 		app.LimitPoolFactsPayloadKind, symbol, tradeDate, purpose,
-	)
+	).Scan(&snapshotRef)
+	if errors.Is(err, sql.ErrNoRows) {
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s",
+			snapshotport.ErrLimitPoolFactsSnapshotNotFound, symbol, tradeDate, purpose)
+	}
 	if err != nil {
-		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("query reusable limit-pool facts snapshot: %w", err)
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("query latest limit-pool facts snapshot: %w", err)
 	}
-	defer rows.Close()
-
-	var bestRef string
-	var bestAsOf time.Time
-	for rows.Next() {
-		var snapshotRef, rawAsOf string
-		if err := rows.Scan(&snapshotRef, &rawAsOf); err != nil {
-			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("scan reusable limit-pool facts snapshot: %w", err)
-		}
-		candidate, parseErr := time.Parse(time.RFC3339Nano, rawAsOf)
-		if parseErr != nil {
-			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("reusable limit-pool facts snapshot %s has a non-canonical system_as_of %q", snapshotRef, rawAsOf)
-		}
-		if candidate.After(asOf) {
-			continue
-		}
-		if bestRef == "" || candidate.After(bestAsOf) {
-			bestRef, bestAsOf = snapshotRef, candidate
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("iterate reusable limit-pool facts snapshots: %w", err)
-	}
-	if bestRef == "" {
-		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s/%s",
-			snapshotport.ErrLimitPoolFactsSnapshotNotFound, symbol, tradeDate, purpose, asOf.Format(time.RFC3339Nano))
-	}
-	return s.GetLimitPoolFactsSnapshot(ctx, bestRef)
+	return s.GetLimitPoolFactsSnapshot(ctx, snapshotRef)
 }
 
 func canonicalLimitPoolFactsSnapshotJSON(snapshot app.LimitPoolFactsSnapshot) ([]byte, []byte, error) {

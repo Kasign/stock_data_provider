@@ -69,9 +69,8 @@ func BuildLimitPoolFactsSnapshot(
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
 		return LimitPoolFactsSnapshot{}, errors.New("limit-pool facts system_as_of must be a UTC time")
 	}
-	if systemAsOf.Before(payload.SystemObservedAt) {
-		return LimitPoolFactsSnapshot{}, errors.New("limit-pool facts system_as_of precedes the source observation")
-	}
+// systemAsOf 是研究业务截止时间；payload.SystemObservedAt 是事后采集审计时间。
+	// 历史研究允许后来补采的同一 trade_date 事实，二者不得互相比较。
 	canonicalSources, err := canonicalLimitPoolFactsSources(sources)
 	if err != nil {
 		return LimitPoolFactsSnapshot{}, err
@@ -123,8 +122,7 @@ func (snapshot LimitPoolFactsSnapshot) Verify() error {
 	if err != nil || !manifestObservedAt.Equal(snapshot.Payload.ObservedAt) {
 		return errors.New("limit-pool facts manifest observed_at does not match payload")
 	}
-	manifestSystemAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
-	if err != nil || manifestSystemAsOf.Before(snapshot.Payload.SystemObservedAt) {
+	if _, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf); err != nil {
 		return errors.New("limit-pool facts manifest system_as_of is invalid")
 	}
 	if manifest.Symbol != snapshot.Payload.Symbol || manifest.TradeDate != snapshot.Payload.TradeDate {
