@@ -61,10 +61,6 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 		{name: "missing PIT observation", mutate: func(s *DailyBarsV2Snapshot) {
 			s.Bars[0].SystemObservedAt = nil
 		}, want: CloseSeriesInputPITUnavailable},
-		{name: "bar newer than cutoff", mutate: func(s *DailyBarsV2Snapshot) {
-			after := cutoff.Add(time.Hour)
-			s.Bars[0].SystemObservedAt = &after
-		}, want: CloseSeriesInputPITUnavailable},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot) {
 			s.Bars[0].ExactValues = nil
 		}, want: CloseSeriesInputPITUnavailable},
@@ -85,6 +81,16 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 				t.Fatalf("reason = %q, want %q (error: %v)", inputErr.Reason, testCase.want, err)
 			}
 		})
+	}
+}
+
+func TestBuildDailyBarsCloseSeriesInputAllowsLaterHistoricalCollection(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	observed := cutoff.Add(24 * time.Hour)
+	snapshot := closeSeriesInputTestSnapshot(cutoff, cutoff.Add(-time.Minute))
+	snapshot.Bars[0].SystemObservedAt = &observed
+	if _, err := BuildDailyBarsCloseSeriesInput(closeSeriesInputTestQuery(cutoff), snapshot); err != nil {
+		t.Fatalf("later collection of a bar in the historical business window must be accepted: %v", err)
 	}
 }
 
