@@ -141,8 +141,7 @@ WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.trade_date'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
-  AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))<=?
-ORDER BY JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of')) DESC, created_at DESC, snapshot_ref DESC
+ORDER BY created_at DESC, snapshot_ref DESC
 LIMIT 1`,
 		app.LimitPoolFactsPayloadKind, symbol, tradeDate, purpose, asOf.UTC().Format(time.RFC3339Nano),
 	).Scan(&snapshotRef)

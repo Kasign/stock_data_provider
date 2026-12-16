@@ -167,12 +167,12 @@ VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?)`, value.Symbol, value.TradeDate, v
 	return nil
 }
 
-// ListAdjustmentFactorsAsOf 返回各交易日、各来源版本及因子口径在系统观察时点之前的最新版本。
+// ListAdjustmentFactorsAsOf 返回各交易日、各来源版本及因子口径在业务可用时间之前的最新版本。
 func (s *Store) ListAdjustmentFactorsAsOf(ctx context.Context, symbol, startDate, endDate string, asOf time.Time) ([]model.AdjustmentFactor, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB adjustment-factor storage disabled")
 	}
-	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() || asOf.After(platformtime.SystemClock{}.Now()) {
+	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() {
 		return nil, errors.New("invalid adjustment-factor as_of query")
 	}
 	asOfUTC := asOf.UTC()
