@@ -744,7 +744,7 @@ func seedHistoricalReportFeedNews(
 		(decision_id, version_id, decision_seq, status, selected_evidence_id,
 		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
 		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		evidenceID+"-decision", versionID, evidenceID,
+		evidenceID+"-decision", versionID, evidenceID, evidenceID,
 		"availability.integration_historical_feed_verified", qualification.ReviewRuleVersion, decisionAt,
 	); err != nil {
 		t.Fatalf("persist historical Feed availability decision: %v", err)
