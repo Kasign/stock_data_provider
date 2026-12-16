@@ -16,13 +16,11 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 )
 
-// Risk 门禁 Stage 的端到端契约测试：Stage 参数 → Data 创建并签发事实快照 →
+// Risk 门禁 Stage 的端到端契约测试：Stage 参数 → Data 历史快照复用/授权签发 →
 // 授权读取 → 门禁评估 → 决策落库 → Stage Output 引用真实 result_id。
 // 除 MariaDB 外全部使用生产代码（Data 创建器/签发器/授权读取器、Quant Facade、
-// Stage Adapter、两个 Validator）。
-//
-// 验收标准是"拒绝可追溯"，不是"能放行"：Data 已提供真实盘口事实但尚无涨跌停事实，
-// 因此决策必然 reject，missing_facts 只点名 price_limit，且四段证据必须指向真实快照与真实授权。
+// Stage Adapter、两个 Validator）。测试覆盖三类事实齐备时的 pass、事实缺失时的 reject，
+// 以及授权策略缺失、未来交易日和快照身份错配时的 fail-closed。
 
 type quantRiskResultStore struct {
 	records map[string]result.Record

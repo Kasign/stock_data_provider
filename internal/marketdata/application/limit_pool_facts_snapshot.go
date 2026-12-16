@@ -108,7 +108,13 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		}
 		return existing.Manifest.SnapshotRef, nil
 	case errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound):
-		// 继续走真实 Provider。
+		if !asOfFromObservation {
+			return "", &app.LimitPoolFactsInputError{
+				Reason: app.LimitPoolFactsInputSourceUnavailable,
+				Detail: "no limit-pool snapshot was observed by the requested historical system_as_of",
+			}
+		}
+		// 零值仅用于非历史预采集：没有可复用快照时允许读取实时 Provider。
 	default:
 		return "", fmt.Errorf("lookup reusable limit-pool facts Snapshot: %w", err)
 	}

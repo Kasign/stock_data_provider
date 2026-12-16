@@ -614,3 +614,73 @@ func TestCreateRunIgnoresUnrelatedContextDeadline(t *testing.T) {
 		t.Fatalf("unrelated context deadline changed Run budget: got %s, want %s", got.Run.DeadlineAt, want)
 	}
 }
+
+func TestCreateRunUsesHistoricalResearchCutoffAndKeepsCreationClockSeparate(t *testing.T) {
+	createdAt := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC)
+	tmpl := validTemplate()
+	tmpl.Ref = "report.research"
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: tmpl}, createdAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(createdAt)
+	cmd.TemplateRef = tmpl.Ref
+	cmd.Parameters = json.RawMessage(`{"stages":{"quant.risk":{"trade_date":"2026-12-11"}}}`)
+	got, err := service.CreateRun(context.Background(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAsOf := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	if !got.Run.SystemAsOf.Equal(wantAsOf) {
+		t.Fatalf("system_as_of = %s, want historical cutoff %s", got.Run.SystemAsOf, wantAsOf)
+	}
+	if !got.Run.CreatedAt.Equal(createdAt) {
+		t.Fatalf("created_at = %s, want actual creation time %s", got.Run.CreatedAt, createdAt)
+	}
+	if wantDeadline := createdAt.Add(120 * time.Minute); !got.Run.DeadlineAt.Equal(wantDeadline) {
+		t.Fatalf("deadline_at = %s, want creation-time deadline %s", got.Run.DeadlineAt, wantDeadline)
+	}
+}
+
+func TestCreateRunRejectsHistoricalCutoffLaterThanCreationClock(t *testing.T) {
+	createdAt := time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
+	tmpl := validTemplate()
+	tmpl.Ref = "report.research"
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: tmpl}, createdAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(createdAt)
+	cmd.TemplateRef = tmpl.Ref
+	cmd.Parameters = json.RawMessage(`{"stages":{"quant.risk":{"trade_date":"2026-12-11"}}}`)
+	if _, err := service.CreateRun(context.Background(), cmd); !errors.Is(err, domain.ErrInvalidCommand) {
+		t.Fatalf("future historical cutoff should be rejected, got %v", err)
+	}
+	if repo.created != nil {
+		t.Fatal("Run with a future system_as_of must not be persisted")
+	}
+}
+
+func TestCreateRunUsesHistoricalCutoffForQuantResearchTemplate(t *testing.T) {
+	createdAt := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC)
+	tmpl := validTemplate()
+	tmpl.Ref = "quant.research"
+	repo := &repositoryStub{}
+	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: tmpl}, createdAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := command(createdAt)
+	cmd.TemplateRef = tmpl.Ref
+	cmd.Parameters = json.RawMessage(`{"stages":{"quant.risk":{"trade_date":"2026-12-11"}}}`)
+	got, err := service.CreateRun(context.Background(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	if !got.Run.SystemAsOf.Equal(want) {
+		t.Fatalf("quant.research system_as_of = %s, want %s", got.Run.SystemAsOf, want)
+	}
+}

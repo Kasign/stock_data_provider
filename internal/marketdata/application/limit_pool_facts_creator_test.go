@@ -89,7 +89,7 @@ func TestLimitPoolFactsSnapshotCreatorPersistsAndAuthorizes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	refs, err := creator.Create(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", systemAsOf, "risk_review")
+	refs, err := creator.Create(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", time.Time{}, "risk_review")
 	if err != nil {
 		t.Fatalf("create limit-pool facts snapshot: %v", err)
 	}
@@ -156,13 +156,12 @@ func repeatHexLocal(count int, value byte) string {
 // 的分离：采集器没有 Owner 依赖，只固化事实，不产生授权决策。
 func TestLimitPoolFactsSnapshotCollectorPersistsWithoutAuthorization(t *testing.T) {
 	up, down := limitPoolApplicationPools()
-	systemAsOf := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC) // 16:00 Asia/Shanghai
 	repository := &limitPoolSnapshotRepositoryStub{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(limitPoolReaderStub{up: up, down: down}, repository)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", systemAsOf, "risk_review")
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", time.Time{}, "risk_review")
 	if err != nil {
 		t.Fatalf("collector persist: %v", err)
 	}
@@ -172,20 +171,19 @@ func TestLimitPoolFactsSnapshotCollectorPersistsWithoutAuthorization(t *testing.
 }
 
 // TestLimitPoolFactsSnapshotCollectorIsIdempotentWithinAsOfWindow 确认重复采集不会重复造快照：
-// 同一身份在更晚的评估时点复用的是已发布的那一条。
+// 同一身份在后续采集时复用的是已发布的那一条。
 func TestLimitPoolFactsSnapshotCollectorIsIdempotentWithinAsOfWindow(t *testing.T) {
 	up, down := limitPoolApplicationPools()
-	systemAsOf := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)
 	repository := &limitPoolSnapshotRepositoryStub{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(limitPoolReaderStub{up: up, down: down}, repository)
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", systemAsOf, "risk_review")
+	first, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", time.Time{}, "risk_review")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", systemAsOf.Add(time.Hour), "risk_review")
+	second, err := collector.Persist(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", time.Time{}, "risk_review")
 	if err != nil {
 		t.Fatal(err)
 	}

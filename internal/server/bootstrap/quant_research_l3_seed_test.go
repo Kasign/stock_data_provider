@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -20,11 +21,11 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/security"
 )
 
-// This file builds the real PIT seed rows consumed by TestQuantResearchMariaDBRedisL3.
-// Every row is written through production repository APIs and must satisfy the same
-// PIT/exact-value/authorization gates that Data applies to live provider reads. No
-// snapshot is forged and no gate is relaxed: the bars are a synthetic but internally
-// legal trading-day series used as a test fixture (see doc/quant/14 D1).
+// This file seeds a synthetic but internally legal historical data set for
+// TestQuantResearchMariaDBRedisL3. Snapshots and authorization policies use production
+// repository APIs. Daily-bar versions use test-only SQL to set recorded_at before the
+// historical cutoff because production UpsertBars correctly stamps the current DB clock.
+// No production gate is relaxed; the fixture models data that was already observed then.
 
 const (
 	l3SeedSymbol          = "600036.SH"
@@ -105,14 +106,40 @@ func l3SeedCloseEvidence(token string) *model.DailyBarDecimalEvidence {
 	}
 }
 
-// seedQuantResearchL3Bars writes PIT bar revisions satisfying the Data gates in
-// internal/marketdata/service/data.go:4310-4320 and exact-value evidence required by
-// the Close Series Snapshot Creator.
-func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, store *repository.Store, observedAt time.Time) {
+func l3SeedMarshalDailyBarMetadata(bar model.DailyBar) ([]byte, error) {
+	exactValues := bar.ExactValues
+	bar.ExactValues = nil
+	return json.Marshal(struct {
+		model.DailyBar
+		ExactValues *model.DailyBarExactValues `json:"exact_values,omitempty"`
+	}{DailyBar: bar, ExactValues: exactValues})
+}
+
+func l3SeedMarshalSecurityStatusMetadata(snapshot model.SecurityTradingStatusSnapshot) ([]byte, error) {
+	return json.Marshal(struct {
+		model.SecurityTradingStatusSnapshot
+		QualityDiagnostics []model.SecurityTradingStatusQualityDiagnostic `json:"quality_diagnostics,omitempty"`
+	}{
+		SecurityTradingStatusSnapshot: snapshot,
+		QualityDiagnostics:            append([]model.SecurityTradingStatusQualityDiagnostic(nil), snapshot.QualityDiagnostics...),
+	})
+}
+
+// seedQuantResearchL3Bars writes historical PIT revisions with recorded_at before the
+// Run cutoff. UpsertBars correctly stamps UTC_TIMESTAMP(6), so the test fixture inserts
+// these version rows directly without changing production persistence semantics.
+func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, observedAt time.Time) {
 	t.Helper()
 	dates := l3SeedTradingDates(t, l3SeedBarsCount)
 	closes := l3SeedCloses(l3SeedBarsCount)
-	rows := make([]model.DailyBar, 0, len(dates))
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("begin historical L3 bar seed transaction: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM market_data_daily_bar_versions WHERE symbol=? AND source=?", l3SeedSymbol, l3SeedSource); err != nil {
+		t.Fatalf("clear historical L3 bar seed rows: %v", err)
+	}
 	for i, date := range dates {
 		closeToken := closes[i]
 		var close float64
@@ -122,28 +149,53 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, store *repositor
 		sysObserved := observedAt.Add(-time.Hour)
 		volume := int64(1000000)
 		amount := close * float64(volume)
-		rows = append(rows, model.DailyBar{
+		bar := model.DailyBar{
 			Symbol: l3SeedSymbol, TradeDate: date, Period: "1d",
 			Open: close - 0.1, High: close + 0.2, Low: close - 0.2, Close: close,
 			AdjustmentBasis: model.AdjustmentNone,
 			Source:          l3SeedSource, SourceVersion: l3SeedSourceVer,
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
 			FetchedAt: fetchedAt, NormalizedAt: normalizedAt, SystemObservedAt: &sysObserved,
-			QualityStatus:    model.QualityValid,
-			NormalizationVer: normalize.Version,
+			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
 			ExactValues: &model.DailyBarExactValues{
 				Open: fmt.Sprintf("%.2f", close-0.1), High: fmt.Sprintf("%.2f", close+0.2),
-				Low: fmt.Sprintf("%.2f", close-0.2), Close: closeToken,
-				RawVolume:     "1000000",
+				Low: fmt.Sprintf("%.2f", close-0.2), Close: closeToken, RawVolume: "1000000",
 				CloseEvidence: l3SeedCloseEvidence(closeToken),
 				OpenEvidence:  l3SeedCloseEvidence(fmt.Sprintf("%.2f", close-0.1)),
 				HighEvidence:  l3SeedCloseEvidence(fmt.Sprintf("%.2f", close+0.2)),
 				LowEvidence:   l3SeedCloseEvidence(fmt.Sprintf("%.2f", close-0.2)),
 			},
-		})
+		}
+		metadata, err := l3SeedMarshalDailyBarMetadata(bar)
+		if err != nil {
+			t.Fatalf("marshal historical L3 bar %s: %v", date, err)
+		}
+		fingerprint := bar
+		fingerprint.FetchedAt = time.Time{}
+		fingerprint.NormalizedAt = time.Time{}
+		fingerprint.SystemObservedAt = nil
+		fingerprintMetadata, err := l3SeedMarshalDailyBarMetadata(fingerprint)
+		if err != nil {
+			t.Fatalf("marshal historical L3 bar fingerprint %s: %v", date, err)
+		}
+		revisionHash := sha256.Sum256(fingerprintMetadata)
+		_, err = tx.ExecContext(ctx, `INSERT INTO market_data_daily_bar_versions (
+			symbol,trade_date,period,adjustment_basis,source,revision_hash,recorded_at,
+			open_price,high_price,low_price,close_price,volume_shares,amount_cny,change_percent,
+			fetched_at,normalized_at,quality_status,metadata
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			bar.Symbol, bar.TradeDate, bar.Period, string(bar.AdjustmentBasis), bar.Source,
+			hex.EncodeToString(revisionHash[:]), sysObserved.UTC().Format("2006-01-02 15:04:05.999999"),
+			bar.Open, bar.High, bar.Low, bar.Close, bar.Volume, bar.Amount, bar.ChangePercent,
+			bar.FetchedAt.UTC().Format("2006-01-02 15:04:05.999999"),
+			bar.NormalizedAt.UTC().Format("2006-01-02 15:04:05.999999"), string(bar.QualityStatus), metadata,
+		)
+		if err != nil {
+			t.Fatalf("seed historical L3 bar revision %s: %v", date, err)
+		}
 	}
-	if err := store.UpsertBars(ctx, rows); err != nil {
-		t.Fatalf("seed L3 PIT bars: %v", err)
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit historical L3 bar seed transaction: %v", err)
 	}
 }
 
@@ -258,10 +310,10 @@ func l3SeedPublishPolicy(
 // Stage can create an authorized facts Snapshot. After R2, tradable_volume comes from
 // the live Eastmoney order-book Provider; the decision still rejects because
 // price_limit remains unavailable.
-func seedQuantResearchL3StatusFacts(t *testing.T, ctx context.Context, store *repository.Store, observedAt time.Time) {
+func seedQuantResearchL3StatusFacts(t *testing.T, ctx context.Context, db *sql.DB, observedAt time.Time) {
 	t.Helper()
 	observed := observedAt.Add(-time.Hour)
-	snapshot := &model.SecurityTradingStatusSnapshot{
+	snapshot := model.SecurityTradingStatusSnapshot{
 		Symbol: l3SeedSymbol, TradeDate: l3SeedStatusDate,
 		RiskWarningStatus:       model.RiskWarningNormal,
 		SecurityName:            "招商银行",
@@ -274,11 +326,44 @@ func seedQuantResearchL3StatusFacts(t *testing.T, ctx context.Context, store *re
 		TradingDayKnown:         true,
 		SuspensionStatus:        model.SuspensionStatusNoEvent,
 		Source:                  l3SeedSource, SourceVersion: l3SeedSourceVer,
-		FetchedAt: observed.Add(-time.Hour), SystemObservedAt: &observed,
-		QualityStatus: model.QualityValid,
+		FetchedAt: observed.Add(-time.Hour), QualityStatus: model.QualityValid,
 	}
-	if err := store.SaveSecurityTradingStatus(ctx, snapshot); err != nil {
-		t.Fatalf("seed L3 trading status facts: %v", err)
+	metadataSnapshot := snapshot
+	metadataSnapshot.SystemObservedAt = nil
+	metadata, err := l3SeedMarshalSecurityStatusMetadata(metadataSnapshot)
+	if err != nil {
+		t.Fatalf("marshal historical L3 trading-status revision: %v", err)
+	}
+	fingerprint := metadataSnapshot
+	fingerprint.FetchedAt = time.Time{}
+	fingerprintMetadata, err := l3SeedMarshalSecurityStatusMetadata(fingerprint)
+	if err != nil {
+		t.Fatalf("marshal historical L3 trading-status fingerprint: %v", err)
+	}
+	revisionHash := sha256.Sum256(fingerprintMetadata)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("begin historical L3 trading-status seed transaction: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM market_data_security_trading_status_versions WHERE symbol=? AND trade_date=? AND source=?",
+		snapshot.Symbol, snapshot.TradeDate, snapshot.Source); err != nil {
+		t.Fatalf("clear historical L3 trading-status seed rows: %v", err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO market_data_security_trading_status_versions
+(symbol,trade_date,source,revision_hash,recorded_at,fetched_at,quality_status,metadata)
+VALUES (?,?,?,?,?,?,?,?)`,
+		snapshot.Symbol, snapshot.TradeDate, snapshot.Source,
+		hex.EncodeToString(revisionHash[:]),
+		observed.UTC().Format("2006-01-02 15:04:05.999999"),
+		snapshot.FetchedAt.UTC().Format("2006-01-02 15:04:05.999999"),
+		string(snapshot.QualityStatus), metadata,
+	)
+	if err != nil {
+		t.Fatalf("seed historical L3 trading-status revision: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit historical L3 trading-status seed transaction: %v", err)
 	}
 }
 
@@ -296,21 +381,21 @@ func (r l3OrderBookReader) FetchOrderBook(_ context.Context, symbol string) (*mo
 	return &book, nil
 }
 
-// seedQuantResearchL3OrderBook 在 Run 创建后、Worker 执行前预采集盘口事实。
-// 预采集时点严格早于 Run.SystemAsOf：Risk Stage 只能通过 as-of 复用命中该快照，
-// 并在读取时自行签发授权，从而验证盘口也走「预采集 → Run 复用」而非测试夹具直写。
+// seedQuantResearchL3OrderBook 将来源观察时间早于 Run 截止时间的历史盘口固化到隔离库。
+// Collector 使用零 system_as_of，让快照时点来自 Provider 的 SystemObservedAt；
+// Risk Stage 只能按 Run cutoff 复用该快照，不允许用实时 Provider 补齐。
 func seedQuantResearchL3OrderBook(
 	t *testing.T, ctx context.Context, store *repository.Store, tradeDate string, runSystemAsOf time.Time,
 ) (string, time.Time) {
 	t.Helper()
-	precollectedAsOf := runSystemAsOf.UTC().Add(-2 * time.Minute)
 	tradeDay, err := time.ParseInLocation("2006-01-02", tradeDate, markettime.Location())
 	if err != nil {
 		t.Fatalf("parse L3 order-book trade date: %v", err)
 	}
 	observed := time.Date(tradeDay.Year(), tradeDay.Month(), tradeDay.Day(), 15, 1, 0, 0, markettime.Location()).UTC()
-	if observed.Add(time.Second).After(precollectedAsOf) {
-		t.Fatalf("L3 order-book observation %s is later than precollected_as_of %s", observed, precollectedAsOf)
+	systemObserved := observed.Add(time.Second)
+	if !systemObserved.Before(runSystemAsOf) {
+		t.Fatalf("L3 order-book observation %s is not earlier than Run system_as_of %s", systemObserved, runSystemAsOf)
 	}
 	book := model.OrderBook{
 		Symbol: l3SeedSymbol,
@@ -324,16 +409,12 @@ func seedQuantResearchL3OrderBook(
 			{Price: 38.13, Volume: 2500}, {Price: 38.14, Volume: 3300},
 			{Price: 38.15, Volume: 4100},
 		},
-		ObservedAt:       observed,
-		SystemObservedAt: observed.Add(time.Second),
-		Source:           l3SeedSource,
-		QualityStatus:    model.QualityValid,
+		ObservedAt: observed, SystemObservedAt: systemObserved,
+		Source: l3SeedSource, QualityStatus: model.QualityValid,
 	}
 	collectorCtx, err := security.WithPrincipal(ctx, security.Principal{
-		Kind:       security.IdentityService,
-		AuthMethod: security.AuthMethodServiceBearer,
-		Subject:    "quant",
-		Scopes:     []string{security.ScopeDataRead},
+		Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
+		Subject: "quant", Scopes: []string{security.ScopeDataRead},
 	})
 	if err != nil {
 		t.Fatalf("create L3 order-book collector principal: %v", err)
@@ -342,20 +423,20 @@ func seedQuantResearchL3OrderBook(
 	if err != nil {
 		t.Fatalf("create L3 order-book collector: %v", err)
 	}
-	snapshotRef, err := collector.Persist(collectorCtx, l3SeedSymbol, precollectedAsOf, "risk_review")
+	snapshotRef, err := collector.Persist(collectorCtx, l3SeedSymbol, time.Time{}, "risk_review")
 	if err != nil {
-		t.Fatalf("precollect L3 order-book facts: %v", err)
+		t.Fatalf("seed historical L3 order-book facts: %v", err)
 	}
 	snapshot, err := store.GetOrderBookFactsSnapshot(ctx, snapshotRef)
 	if err != nil {
-		t.Fatalf("read precollected L3 order-book facts: %v", err)
+		t.Fatalf("read historical L3 order-book facts: %v", err)
 	}
 	manifestAsOf, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
 	if err != nil {
-		t.Fatalf("parse precollected L3 order-book system_as_of: %v", err)
+		t.Fatalf("parse historical L3 order-book system_as_of: %v", err)
 	}
-	if !manifestAsOf.Equal(precollectedAsOf) {
-		t.Fatalf("precollected order-book system_as_of=%s, want %s", manifestAsOf, precollectedAsOf)
+	if !manifestAsOf.Equal(systemObserved) || !manifestAsOf.Before(runSystemAsOf) {
+		t.Fatalf("order-book system_as_of=%s, want source observation %s before Run cutoff %s", manifestAsOf, systemObserved, runSystemAsOf)
 	}
 	return snapshotRef, manifestAsOf
 }
@@ -377,59 +458,63 @@ func (r l3LimitPoolReader) FetchFullLimitPool(_ context.Context, poolType, trade
 	}, nil
 }
 
-// seedQuantResearchL3LimitPool 在 Run 创建后、Worker 执行前预采集涨跌停事实。
-// 预采集时点严格早于 Run.SystemAsOf：Risk Stage 只能通过 as-of 复用命中该快照，
-// 并在读取时自行签发授权。这样可以验证 A 方案「预采集 → Run 复用」，而不是
-// 依赖种子时点与 Run 时点偶然相等。
+// seedQuantResearchL3LimitPool 将来源观察时间早于 Run 截止时间的历史涨跌停事实固化到隔离库。
+// Collector 使用零 system_as_of，让快照时点来自 Provider 的 FetchedAt；
+// Risk Stage 只能按 Run cutoff 复用该快照，不允许用实时 Provider 补齐。
 func seedQuantResearchL3LimitPool(
 	t *testing.T, ctx context.Context, store *repository.Store, symbol, tradeDate string, runSystemAsOf time.Time,
 ) (string, time.Time) {
 	t.Helper()
-	precollectedAsOf := runSystemAsOf.UTC().Add(-2 * time.Minute)
+	tradeDay, err := time.ParseInLocation("2006-01-02", tradeDate, markettime.Location())
+	if err != nil {
+		t.Fatalf("parse L3 limit-pool trade date: %v", err)
+	}
+	fetchedAt := time.Date(tradeDay.Year(), tradeDay.Month(), tradeDay.Day(), 15, 2, 0, 0, markettime.Location()).UTC()
+	if !fetchedAt.Before(runSystemAsOf) {
+		t.Fatalf("L3 limit-pool observation %s is not earlier than Run system_as_of %s", fetchedAt, runSystemAsOf)
+	}
 	collectorCtx, err := security.WithPrincipal(ctx, security.Principal{
-		Kind:       security.IdentityService,
-		AuthMethod: security.AuthMethodServiceBearer,
-		Subject:    "quant",
-		Scopes:     []string{security.ScopeDataRead},
+		Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
+		Subject: "quant", Scopes: []string{security.ScopeDataRead},
 	})
 	if err != nil {
 		t.Fatalf("create L3 limit-pool collector principal: %v", err)
 	}
 	collector, err := application.NewLimitPoolFactsSnapshotCollector(
-		l3LimitPoolReader{source: l3SeedSource, fetchedAt: precollectedAsOf.Add(-time.Minute)}, store,
+		l3LimitPoolReader{source: l3SeedSource, fetchedAt: fetchedAt}, store,
 	)
 	if err != nil {
 		t.Fatalf("create L3 limit-pool collector: %v", err)
 	}
-	snapshotRef, err := collector.Persist(collectorCtx, symbol, tradeDate, precollectedAsOf, "risk_review")
+	snapshotRef, err := collector.Persist(collectorCtx, symbol, tradeDate, time.Time{}, "risk_review")
 	if err != nil {
-		t.Fatalf("precollect L3 limit-pool facts: %v", err)
+		t.Fatalf("seed historical L3 limit-pool facts: %v", err)
 	}
 	snapshot, err := store.GetLimitPoolFactsSnapshot(ctx, snapshotRef)
 	if err != nil {
-		t.Fatalf("read precollected L3 limit-pool facts: %v", err)
+		t.Fatalf("read historical L3 limit-pool facts: %v", err)
 	}
 	manifestAsOf, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
 	if err != nil {
-		t.Fatalf("parse precollected L3 limit-pool system_as_of: %v", err)
+		t.Fatalf("parse historical L3 limit-pool system_as_of: %v", err)
 	}
-	if !manifestAsOf.Equal(precollectedAsOf) {
-		t.Fatalf("precollected system_as_of=%s, want %s", manifestAsOf, precollectedAsOf)
+	if !manifestAsOf.Equal(fetchedAt) || !manifestAsOf.Before(runSystemAsOf) {
+		t.Fatalf("limit-pool system_as_of=%s, want source observation %s before Run cutoff %s", manifestAsOf, fetchedAt, runSystemAsOf)
 	}
 	return snapshotRef, manifestAsOf
 }
 
 // seedQuantResearchL3 writes all real PIT seeds into the isolated L3 database.
-func seedQuantResearchL3(t *testing.T, ctx context.Context, store *repository.Store) {
+func seedQuantResearchL3(t *testing.T, ctx context.Context, db *sql.DB, store *repository.Store) {
 	t.Helper()
-	observedAt := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
-	seedQuantResearchL3Bars(t, ctx, store, observedAt)
+	observedAt := time.Date(2026, 11, 25, 15, 30, 0, 0, time.UTC)
+	seedQuantResearchL3Bars(t, ctx, db, observedAt)
 	seedQuantResearchL3Calendar(t, ctx, store, observedAt)
 	l3SeedPublishPolicy(t, ctx, store, authorization.DailyBarsV2PolicyRef, l3SeedPolicyDaily, "quant_analysis", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.SecurityStatusFactsPolicyRef, l3SeedPolicyFacts, "risk_review", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.OrderBookFactsPolicyRef, l3SeedPolicyOrderBook, "risk_review", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.LimitPoolFactsPolicyRef, l3SeedPolicyLimitPool, "risk_review", observedAt.Add(-24*time.Hour))
-	seedQuantResearchL3StatusFacts(t, ctx, store, observedAt)
+	seedQuantResearchL3StatusFacts(t, ctx, db, observedAt)
 }
 
 var _ = marketdatabootstrap.Dependencies{}

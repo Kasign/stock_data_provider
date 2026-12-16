@@ -98,7 +98,13 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			}
 			return existing.Manifest.SnapshotRef, nil
 		case errors.Is(err, snapshotport.ErrOrderBookFactsSnapshotNotFound):
-			// 继续走真实 Provider。
+			if !asOfFromObservation {
+				return "", &app.OrderBookFactsInputError{
+					Reason: app.OrderBookFactsInputSourceUnavailable,
+					Detail: "no order-book snapshot was observed by the requested historical system_as_of",
+				}
+			}
+			// 零值仅用于非历史预采集：没有可复用快照时允许读取实时 Provider。
 		default:
 			return "", fmt.Errorf("lookup reusable order-book facts Snapshot: %w", err)
 		}

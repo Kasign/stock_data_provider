@@ -216,6 +216,17 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	if err := validateRunTargetSecurity(envelope.Stages); err != nil {
 		return err
 	}
+	// 带有 Risk.trade_date 的研究 Run 是历史 PIT 回放。Run 创建前不能
+	// 用当前 Provider 预采集日线、盘口或涨跌停池，否则这些观察晚于历史截止时间。
+	var historicalRisk struct {
+		TradeDate string `json:"trade_date"`
+	}
+	if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 {
+		_ = json.Unmarshal(rawRisk, &historicalRisk)
+		slog.Info("Quant historical research Run skips live pre-run data preparation",
+			"stage_code", QuantRiskStageCode, "trade_date", strings.TrimSpace(historicalRisk.TradeDate))
+		return nil
+	}
 
 	windows := make(map[string]*dailyBarsPreparationWindow)
 	addWindow := func(stageCode string, raw json.RawMessage) {

@@ -59,10 +59,25 @@ let templateCatalog = { completeReportAvailable: false, blocker: "", loaded: fal
 let previousTradingDay = "";
 let previousTradingDayLoaded = false;
 
+function updateSystemAsOfHint() {
+  const input = $("#task-asof-date");
+  const hint = $("#task-system-asof-hint");
+  if (!hint) return;
+  const date = typeof input?.value === "string" ? input.value.trim() : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    hint.textContent = "信息截止时间：选择交易日后固定为该日 23:59:59（北京时间）。";
+    return;
+  }
+  const utc = new Date(date + "T23:59:59+08:00").toISOString().replace(".000Z", "Z");
+  hint.textContent = "信息截止时间：" + date + " 23:59:59（北京时间；UTC " + utc + "）。";
+}
+
 async function loadPreviousTradingDay() {
   const input = $("#task-asof-date");
   if (!input) return;
   const hint = $("#task-asof-date-hint");
+  input.oninput = updateSystemAsOfHint;
+  input.onchange = updateSystemAsOfHint;
   try {
     const response = await getLatestTradingDay(state.settings);
     const day = typeof response?.trading_day === "string" ? response.trading_day.trim() : "";
@@ -73,9 +88,11 @@ async function loadPreviousTradingDay() {
     // 保留用户选择的历史交易日，但清理浏览器保存的未来日期。
     if (!input.value || input.value > day) input.value = day;
     input.max = day;
+    updateSystemAsOfHint();
     if (hint) hint.textContent = "默认分析上一个交易日（" + day + "）；可选择更早的交易日。";
   } catch {
     previousTradingDay = "";
+    updateSystemAsOfHint();
     if (hint) hint.textContent = "上一个交易日暂不可用，请手动选择分析时点（交易日）。";
   }
   previousTradingDayLoaded = true;

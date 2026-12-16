@@ -238,19 +238,23 @@ func TestOrderBookFactsSnapshotCollectorReusesAsOfSnapshotWithoutProvider(t *tes
 	}
 }
 
-func TestOrderBookFactsSnapshotCollectorRejectsObservationLaterThanAsOf(t *testing.T) {
-	_, book := orderBookApplicationSnapshot(t)
+func TestOrderBookFactsSnapshotCollectorDoesNotFetchLiveProviderWhenHistoricalSnapshotMissing(t *testing.T) {
+	repository := &orderBookSnapshotRepositoryStub{}
 	collector, err := NewOrderBookFactsSnapshotCollector(
-		orderBookReaderStub{book: book}, &orderBookSnapshotRepositoryStub{},
+		orderBookReaderStub{err: errors.New("live provider must not be called")}, repository,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = collector.Persist(
-		orderBookPrincipalContext(t), "600519.SH", book.SystemObservedAt.Add(-time.Second), "risk_review",
+		orderBookPrincipalContext(t), "600519.SH", time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC), "risk_review",
 	)
-	if !errors.Is(err, ErrOrderBookFactsSnapshotStaleAsOf) {
-		t.Fatalf("error = %v, want ErrOrderBookFactsSnapshotStaleAsOf", err)
+	var input *app.OrderBookFactsInputError
+	if !errors.As(err, &input) || input.Reason != app.OrderBookFactsInputSourceUnavailable {
+		t.Fatalf("error = %v, want explicit historical input-unavailable classification", err)
+	}
+	if repository.saved || repository.lookupCalls != 1 {
+		t.Fatalf("missing historical snapshot triggered live fallback: saved=%v lookups=%d", repository.saved, repository.lookupCalls)
 	}
 }
 
@@ -268,25 +272,27 @@ func TestOrderBookFactsSnapshotCollectorRejectsNonUTCSystemAsOf(t *testing.T) {
 	}
 }
 
-func TestOrderBookFactsSnapshotCreatorPersistsAndAuthorizes(t *testing.T) {
+func TestOrderBookFactsSnapshotCreatorDoesNotUseLiveProviderForHistoricalAsOf(t *testing.T) {
 	_, book := orderBookApplicationSnapshot(t)
 	systemAsOf := book.SystemObservedAt.Add(time.Second)
 	owner, _, _ := newOrderBookTestOwner(t, systemAsOf, authorization.OrderBookFactsPolicyRef)
 	repository := &orderBookSnapshotRepositoryStub{}
-	creator, err := NewOrderBookFactsSnapshotCreator(orderBookReaderStub{book: book}, repository, owner)
+	creator, err := NewOrderBookFactsSnapshotCreator(
+		orderBookReaderStub{err: errors.New("live provider must not be called for historical PIT")}, repository, owner,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	refs, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", systemAsOf, "risk_review")
-	if err != nil {
-		t.Fatalf("Create() error = %v", err)
+	if _, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", systemAsOf, "risk_review"); err == nil {
+		t.Fatal("creator accepted a historical order-book fact without a persisted as-of snapshot")
+	} else {
+		var input *app.OrderBookFactsInputError
+		if !errors.As(err, &input) || input.Reason != app.OrderBookFactsInputSourceUnavailable {
+			t.Fatalf("error = %v, want explicit historical input-unavailable classification", err)
+		}
 	}
-	if !repository.saved || refs.SnapshotRef == "" || refs.AuthorizationRef == "" {
-		t.Fatalf("Create() did not persist and authorize: saved=%v refs=%+v", repository.saved, refs)
-	}
-	if repository.snapshot.Manifest.SnapshotRef != refs.SnapshotRef ||
-		repository.snapshot.Manifest.PurposeCode != "risk_review" {
-		t.Fatalf("stored snapshot does not match returned references: %+v", repository.snapshot.Manifest)
+	if repository.saved || repository.lookupCalls != 1 {
+		t.Fatalf("historical lookup must not fetch or persist live data: saved=%v lookups=%d", repository.saved, repository.lookupCalls)
 	}
 }
 

@@ -28,6 +28,7 @@ import (
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
@@ -131,11 +132,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create L3 seed Data store: %v", err)
 	}
-	seedQuantResearchL3(t, ctx, l3DataStore)
-	// UpsertBars stamps revisions with UTC_TIMESTAMP(6) and the PIT reader rewrites
-	// SystemObservedAt to that recorded_at. Give the clock a clear margin so the Run
-	// system_as_of (used as the PIT cutoff) is strictly after the seeded revisions.
-	time.Sleep(2 * time.Second)
+	seedQuantResearchL3(t, ctx, db, l3DataStore)
 
 	redisClient, err := platformstorage.OpenRedis(ctx, redis.Options{
 		Addr: redisAddr, Password: os.Getenv("REDIS_PASSWORD"), DB: 15,
@@ -195,6 +192,17 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("production WorkflowSet does not contain current quant.research@1.0.0")
 	}
 
+	expectedSystemAsOf, err := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
+	if err != nil {
+		t.Fatalf("resolve historical L3 Run cutoff: %v", err)
+	}
+	precollectedOrderBookRef, precollectedOrderBookAsOf := seedQuantResearchL3OrderBook(
+		t, ctx, l3DataStore, l3SeedRiskTradeDate, expectedSystemAsOf,
+	)
+	precollectedLimitPoolRef, precollectedLimitPoolAsOf := seedQuantResearchL3LimitPool(
+		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, expectedSystemAsOf,
+	)
+
 	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
 	if err != nil {
 		t.Fatalf("read quant.research golden: %v", err)
@@ -237,23 +245,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("created quant.research Run is missing Stage %s", code)
 		}
 	}
-	// 盘口与涨跌停都走 A 方案：Worker 执行前预采集，快照时点严格早于 Run.SystemAsOf，
-	// Risk Stage 在评估时点按 as-of 复用，并由读取侧自行签发授权。
-	precollectedOrderBookRef, precollectedOrderBookAsOf := seedQuantResearchL3OrderBook(
-		t, ctx, l3DataStore, l3SeedRiskTradeDate, created.Run.SystemAsOf,
-	)
-	if !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) {
-		t.Fatalf("precollected order-book as-of %s must precede Run system_as_of %s",
-			precollectedOrderBookAsOf, created.Run.SystemAsOf)
+	if !created.Run.SystemAsOf.Equal(expectedSystemAsOf) {
+		t.Fatalf("Run system_as_of = %s, want historical cutoff %s", created.Run.SystemAsOf, expectedSystemAsOf)
 	}
-	// 涨跌停同样走 A 方案：Worker 执行前预采集，快照时点严格早于 Run.SystemAsOf，
-	// Risk Stage 在评估时点按 as-of 复用，并由读取侧自行签发授权。
-	precollectedLimitPoolRef, precollectedLimitPoolAsOf := seedQuantResearchL3LimitPool(
-		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, created.Run.SystemAsOf,
-	)
-	if !precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
-		t.Fatalf("precollected limit-pool as-of %s must precede Run system_as_of %s",
-			precollectedLimitPoolAsOf, created.Run.SystemAsOf)
+	if !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) ||
+		!precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("pre-observed risk snapshots must precede Run cutoff: order_book=%s limit_pool=%s cutoff=%s",
+			precollectedOrderBookAsOf, precollectedLimitPoolAsOf, created.Run.SystemAsOf)
 	}
 	loaded, err := owner.getRun.GetRun(principalCtx, created.Run.RunRef)
 	if err != nil {

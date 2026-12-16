@@ -22,9 +22,8 @@ import (
 
 // 交易事实授权快照的端到端契约测试：创建 → 授权签发 → 授权读取 → 门禁判定，
 // 每一步都由生产代码执行；只有 MariaDB 被替换成内存 Store。
-//
-// 验收标准不是"能放行"，而是"拒绝可追溯"：Data 没有涨跌停与可成交量事实，
-// 因此 Verified 必然为 false、门禁必然 reject，且证据引用必须指向真实快照与真实授权。
+// 盘口与涨跌停池先以真实观察时刻固化为历史快照，Risk Stage 再按固定 system_as_of 复用，
+// 验证历史事实可用时的决策与授权引用均可追溯。
 
 const (
 	tradingFactsSymbol   = "600519.SH"
@@ -167,14 +166,26 @@ func (store *quantTradingFactsStore) GetLimitPoolFactsSnapshot(
 func (store *quantTradingFactsStore) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 	_ context.Context, symbol, tradeDate, purpose string, systemAsOf time.Time,
 ) (marketdataapp.LimitPoolFactsSnapshot, error) {
-	wantAsOf := systemAsOf.UTC().Format(time.RFC3339Nano)
+	var best marketdataapp.LimitPoolFactsSnapshot
+	var bestAsOf time.Time
+	found := false
 	for _, snapshot := range store.limitPools {
-		if snapshot.Manifest.Symbol == symbol && snapshot.Manifest.TradeDate == tradeDate &&
-			snapshot.Manifest.PurposeCode == purpose && snapshot.Manifest.SystemAsOf == wantAsOf {
-			return snapshot, nil
+		if snapshot.Manifest.Symbol != symbol || snapshot.Manifest.TradeDate != tradeDate ||
+			snapshot.Manifest.PurposeCode != purpose {
+			continue
+		}
+		candidate, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
+		if err != nil || candidate.After(systemAsOf) {
+			continue
+		}
+		if !found || candidate.After(bestAsOf) {
+			best, bestAsOf, found = snapshot, candidate, true
 		}
 	}
-	return marketdataapp.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
+	if !found {
+		return marketdataapp.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
+	}
+	return best, nil
 }
 
 func (store *quantTradingFactsStore) ReadDataAuthorizedLimitPoolFactsSnapshot(
@@ -449,9 +460,22 @@ func newQuantTradingFactsChain(t *testing.T, store *quantTradingFactsStore) quan
 	if err != nil {
 		t.Fatal(err)
 	}
-	orderBookCreator, err := marketdataapplication.NewOrderBookFactsSnapshotCreator(
-		&quantOrderBookProviderFake{wantAsOf: systemAsOf, book: validOrderBook(systemAsOf)}, store, owner,
-	)
+	ctx, err := security.WithPrincipal(context.Background(), security.Principal{
+		Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
+		Subject: "researchflow", Scopes: []string{security.ScopeDataRead},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orderBookProvider := &quantOrderBookProviderFake{wantAsOf: systemAsOf, book: validOrderBook(systemAsOf)}
+	orderBookCollector, err := marketdataapplication.NewOrderBookFactsSnapshotCollector(orderBookProvider, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := orderBookCollector.Persist(ctx, tradingFactsSymbol, time.Time{}, tradingFactsPurpose); err != nil {
+		t.Fatalf("seed pre-observed order-book snapshot: %v", err)
+	}
+	orderBookCreator, err := marketdataapplication.NewOrderBookFactsSnapshotCreator(orderBookProvider, store, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,10 +489,15 @@ func newQuantTradingFactsChain(t *testing.T, store *quantTradingFactsStore) quan
 	if err != nil {
 		t.Fatal(err)
 	}
-	limitPoolCreator, err := marketdataapplication.NewLimitPoolFactsSnapshotCreator(
-		&quantLimitPoolProviderFake{up: validLimitPoolUp(systemAsOf), down: validLimitPoolDown(systemAsOf)},
-		store, owner,
-	)
+	limitPoolProvider := &quantLimitPoolProviderFake{up: validLimitPoolUp(systemAsOf), down: validLimitPoolDown(systemAsOf)}
+	limitPoolCollector, err := marketdataapplication.NewLimitPoolFactsSnapshotCollector(limitPoolProvider, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := limitPoolCollector.Persist(ctx, tradingFactsSymbol, tradingFactsDate, time.Time{}, tradingFactsPurpose); err != nil {
+		t.Fatalf("seed pre-observed limit-pool snapshot: %v", err)
+	}
+	limitPoolCreator, err := marketdataapplication.NewLimitPoolFactsSnapshotCreator(limitPoolProvider, store, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,13 +507,6 @@ func newQuantTradingFactsChain(t *testing.T, store *quantTradingFactsStore) quan
 	}
 	limitPoolAdapter, err := newQuantLimitPoolFactsAdapter(&quantLimitPoolFactsPortFake{
 		creator: limitPoolCreator, authorized: limitPoolAuthorized,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, err := security.WithPrincipal(context.Background(), security.Principal{
-		Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
-		Subject: "researchflow", Scopes: []string{security.ScopeDataRead},
 	})
 	if err != nil {
 		t.Fatal(err)

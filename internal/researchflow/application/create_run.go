@@ -266,6 +266,15 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		return CreateRunResult{}, fmt.Errorf("read database UTC clock: %w", err)
 	}
 	now = now.UTC()
+	systemAsOf := now
+	if historicalAsOf, applies, resolveErr := resolveHistoricalResearchSystemAsOf(command.TemplateRef, command.Parameters); resolveErr != nil {
+		return CreateRunResult{}, fmt.Errorf("%w: resolve historical system_as_of: %v", domain.ErrInvalidCommand, resolveErr)
+	} else if applies {
+		if historicalAsOf.After(now) {
+			return CreateRunResult{}, fmt.Errorf("%w: historical system_as_of is later than Run creation time", domain.ErrInvalidCommand)
+		}
+		systemAsOf = historicalAsOf
+	}
 	deadlineBudget := s.runDeadline
 	// HTTP 创建请求从进入 Handler 起就开始消耗同一份预算。
 	// CreateRun 在输入准备完成后调用，因此必须扣除准备阶段已耗时长。
@@ -310,7 +319,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	}
 	run := domain.Run{
 		Ref: runRef, SchemaVersion: command.SchemaVersion, Status: domain.RunCreated, Version: 1,
-		SystemAsOf: now, DeadlineAt: deadlineAt,
+		SystemAsOf: systemAsOf, DeadlineAt: deadlineAt,
 		TemplateRef: resolved.Ref, TemplateVersion: resolved.Version, TemplateFingerprint: resolved.Fingerprint,
 		ExcludedStages:       cloneExcludedStages(resolved.Excluded),
 		InputSnapshotRefs:    append([]string{}, command.InputSnapshotRefs...),
