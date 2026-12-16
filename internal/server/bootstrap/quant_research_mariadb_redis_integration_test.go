@@ -608,8 +608,8 @@ func (p *capturingReportProjector) lastError() error {
 
 // seedHistoricalReportFeedNews creates a real News item/Observation/version through
 // the News repository transaction, then records source-qualified disclosure-date
-// availability evidence. Observation, availability and review are exactly at the
-// inclusive historical Run cutoff; the 24-hour retention window remains live.
+// availability evidence. Feed observation and review precede the cutoff, while the
+// conservative disclosure-date boundary equals the inclusive Run cutoff.
 func seedHistoricalReportFeedNews(
 	t *testing.T, ctx context.Context, db *sql.DB, cfg newsconfig.Config, tradeDate string, systemAsOf time.Time,
 ) string {
@@ -634,7 +634,7 @@ func seedHistoricalReportFeedNews(
 		t.Fatalf("Feed source %s/%s has no qualified availability-time rule", source.SourceID, source.EndpointID)
 	}
 
-	observedAt := systemAsOf.UTC()
+	observedAt := systemAsOf.UTC().Add(-30 * time.Minute)
 	retentionUntil := observedAt.Add(24 * time.Hour)
 	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
 	disclosureDay, err := time.ParseInLocation("2006-01-02", tradeDate, shanghai)
@@ -718,11 +718,11 @@ func seedHistoricalReportFeedNews(
 	}
 
 	evidenceID := versionID + "-availability"
-	recordedAt := observedAt
-	decisionAt := observedAt
-	if !observedAt.Equal(recordedAt) || !recordedAt.Equal(decisionAt) ||
-		!decisionAt.Equal(systemAsOf) || availableAt.After(observedAt) ||
-		availableAt.After(systemAsOf) || !systemAsOf.Before(retentionUntil) {
+	recordedAt := observedAt.Add(time.Second)
+	decisionAt := observedAt.Add(2 * time.Second)
+	if !observedAt.Before(recordedAt) || !recordedAt.Before(decisionAt) ||
+		!decisionAt.Before(systemAsOf) || availableAt.After(systemAsOf) ||
+		!systemAsOf.Before(retentionUntil) {
 		t.Fatalf("historical Feed availability timeline is invalid: available=%s observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
 			availableAt, observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
 	}

@@ -213,8 +213,8 @@ const evidencePITSelect = `SELECT
 			AND o.payload_purged_at IS NULL
 			AND o.retention_until > UTC_TIMESTAMP(6)
 			AND availability_evidence.candidate_available_at_utc IS NOT NULL
-			AND availability_evidence.candidate_available_at_utc <= availability_evidence.observed_at
-			AND availability_evidence.candidate_available_at_utc <= o.observed_at
+			-- A conservative disclosure-date boundary can be later than the first Feed observation.
+			-- Strict PIT compares it with the Run cutoff, not the earlier observation.
 			AND availability_evidence.candidate_available_at_utc <= ?
 		LIMIT 1
 	) AS available_at,
