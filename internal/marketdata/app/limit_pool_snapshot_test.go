@@ -47,6 +47,21 @@ func TestBuildLimitPoolFactsSnapshotIsStableAndVerifiable(t *testing.T) {
 	}
 }
 
+func TestBuildLimitPoolFactsSnapshotAllowsLaterHistoricalCollection(t *testing.T) {
+	payload := limitPoolTestPayload(t)
+	cutoff := payload.SystemObservedAt.Add(-24 * time.Hour)
+	snapshot, err := BuildLimitPoolFactsSnapshot(payload, limitPoolTestSources(), "service:researchflow", "risk_review", cutoff)
+	if err != nil {
+		t.Fatalf("later-collected historical facts must be accepted: %v", err)
+	}
+	if err := snapshot.Verify(); err != nil {
+		t.Fatalf("snapshot verification failed: %v", err)
+	}
+	if !snapshot.Payload.ObservedAt.After(cutoff) {
+		t.Fatal("fixture observation must be later than the research cutoff")
+	}
+}
+
 func TestBuildLimitPoolFactsSnapshotChangesWithTradeDate(t *testing.T) {
 	payload := limitPoolTestPayload(t)
 	base, err := BuildLimitPoolFactsSnapshot(
@@ -121,7 +136,6 @@ func TestBuildLimitPoolFactsSnapshotRejectsInvalidEnvelope(t *testing.T) {
 		{"duplicate source", append(limitPoolTestSources(), limitPoolTestSources()...), "service:researchflow", "risk_review", payload.SystemObservedAt.Add(time.Minute)},
 		{"blank caller", limitPoolTestSources(), "", "risk_review", payload.SystemObservedAt.Add(time.Minute)},
 		{"unsupported purpose", limitPoolTestSources(), "service:researchflow", "marketing", payload.SystemObservedAt.Add(time.Minute)},
-		{"system_as_of before observation", limitPoolTestSources(), "service:researchflow", "risk_review", payload.SystemObservedAt.Add(-time.Second)},
 		{"non-UTC system_as_of", limitPoolTestSources(), "service:researchflow", "risk_review", payload.SystemObservedAt.In(time.FixedZone("CST", 8*3600))},
 	}
 	for _, tc := range cases {

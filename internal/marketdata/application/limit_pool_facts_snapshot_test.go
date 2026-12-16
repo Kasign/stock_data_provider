@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -33,46 +32,59 @@ func TestNewLimitPoolFactsSnapshotCreatorRequiresDependencies(t *testing.T) {
 	}
 }
 
-type missingLimitPoolSnapshotRepository struct {
+type historicalLimitPoolSnapshotRepository struct {
 	lookups int
+	saved   *app.LimitPoolFactsSnapshot
 }
 
-func (*missingLimitPoolSnapshotRepository) SaveLimitPoolFactsSnapshot(context.Context, app.LimitPoolFactsSnapshot) error {
-	return errors.New("unexpected save")
+func (r *historicalLimitPoolSnapshotRepository) SaveLimitPoolFactsSnapshot(_ context.Context, snapshot app.LimitPoolFactsSnapshot) error {
+	copy := snapshot
+	r.saved = &copy
+	return nil
 }
-func (*missingLimitPoolSnapshotRepository) GetLimitPoolFactsSnapshot(context.Context, string) (app.LimitPoolFactsSnapshot, error) {
+func (*historicalLimitPoolSnapshotRepository) GetLimitPoolFactsSnapshot(context.Context, string) (app.LimitPoolFactsSnapshot, error) {
 	return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 }
-func (r *missingLimitPoolSnapshotRepository) GetLatestLimitPoolFactsSnapshotAtOrBefore(context.Context, string, string, string, time.Time) (app.LimitPoolFactsSnapshot, error) {
+func (r *historicalLimitPoolSnapshotRepository) GetLatestLimitPoolFactsSnapshotAtOrBefore(context.Context, string, string, string, time.Time) (app.LimitPoolFactsSnapshot, error) {
 	r.lookups++
+	if r.saved != nil {
+		return *r.saved, nil
+	}
 	return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 }
 
-type countingLimitPoolReader struct {
+type historicalLimitPoolReader struct {
 	calls int
 }
 
-func (r *countingLimitPoolReader) FetchFullLimitPool(context.Context, string, string) (*model.LimitPoolSnapshot, error) {
+func (r *historicalLimitPoolReader) FetchFullLimitPool(_ context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error) {
 	r.calls++
-	return nil, errors.New("live provider must not be called for historical PIT")
+	fetchedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	return &model.LimitPoolSnapshot{
+		PoolType: poolType, TradeDate: tradeDate, Total: 0, HasData: true,
+		Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+	}, nil
 }
 
-func TestLimitPoolFactsCollectorDoesNotUseLiveProviderWhenHistoricalSnapshotMissing(t *testing.T) {
-	repository := &missingLimitPoolSnapshotRepository{}
-	reader := &countingLimitPoolReader{}
+func TestLimitPoolFactsCollectorAcceptsLaterCollectionOfHistoricalTradeDate(t *testing.T) {
+	repository := &historicalLimitPoolSnapshotRepository{}
+	reader := &historicalLimitPoolReader{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = collector.Persist(
-		orderBookPrincipalContext(t), "600519.SH", "2026-12-11",
-		time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC), "risk_review",
-	)
-	var input *app.LimitPoolFactsInputError
-	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
-		t.Fatalf("error = %v, want explicit historical input-unavailable classification", err)
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("later collection for the requested historical trade_date must be accepted: %v", err)
 	}
-	if reader.calls != 0 || repository.lookups != 1 {
-		t.Fatalf("missing historical snapshot triggered live fallback: provider_calls=%d lookups=%d", reader.calls, repository.lookups)
+	if reader.calls != 2 || repository.lookups != 1 || repository.saved == nil {
+		t.Fatalf("expected two historical pool queries and one saved snapshot: calls=%d lookups=%d saved=%v", reader.calls, repository.lookups, repository.saved != nil)
+	}
+	if repository.saved.Payload.TradeDate != "2026-12-11" || !repository.saved.Payload.ObservedAt.After(cutoff) {
+		t.Fatalf("snapshot does not preserve the requested business date and later observation: %+v", repository.saved.Payload)
+	}
+	if repository.saved.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) {
+		t.Fatalf("manifest research cutoff = %s, want %s", repository.saved.Manifest.SystemAsOf, cutoff.Format(time.RFC3339Nano))
 	}
 }

@@ -96,11 +96,11 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 		t.Fatalf("as-of lookup returned %s, want %s", later.Manifest.SnapshotRef, snapshot.Manifest.SnapshotRef)
 	}
 
-	// 上界方向：早于发布时刻的评估时点看不到这条快照。
-	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(-time.Minute),
-	); !errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound) {
-		t.Fatalf("as-of lookup before publication must miss, got %v", err)
+	// 研究截止早于采集时间也必须能读取：trade_date 才是业务日期边界。
+	if earlier, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(-time.Hour),
+	); err != nil || earlier.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
+		t.Fatalf("historical cutoff before collection must still reuse exact trade-date facts: ref=%v err=%v", earlier.Manifest.SnapshotRef, err)
 	}
 
 	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
@@ -114,7 +114,7 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 		t.Fatalf("a later evaluation instant must reuse the published snapshot: %v", err)
 	}
 
-	// 多条候选时取「不晚于评估时点」中最新的那条。
+	// 多条候选时取最新持久化的同交易日快照；研究截止不参与采集版本排序。
 	secondSnapshot, err := app.BuildLimitPoolFactsSnapshot(
 		snapshot.Payload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
 		"service:quant", "risk_review", systemAsOf.Add(2*time.Hour),
