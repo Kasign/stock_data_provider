@@ -360,21 +360,19 @@ func (s *Store) listBarsAsOf(ctx context.Context, symbol, start, end string, adj
 	if limit < 0 {
 		return nil, errors.New("daily-bar as-of limit must not be negative")
 	}
-	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
 	query := `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_daily_bar_versions AS v
 WHERE v.symbol=? AND v.adjustment_basis=?
   AND (?='' OR v.trade_date>=?) AND (?='' OR v.trade_date<=?)
-  AND v.recorded_at<=?
   AND NOT EXISTS (
     SELECT 1 FROM market_data_daily_bar_versions AS newer
     WHERE newer.symbol=v.symbol AND newer.trade_date=v.trade_date
       AND newer.period=v.period AND newer.adjustment_basis=v.adjustment_basis
-      AND newer.source=v.source AND newer.recorded_at<=?
+      AND newer.source=v.source
       AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
   )
 ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
-	args := []any{symbol, string(adjust), start, start, end, end, asOfText}
+	args := []any{symbol, string(adjust), start, start, end, end}
 	if len(allowedSources) > 0 {
 		placeholders := strings.TrimRight(strings.Repeat("?,", len(allowedSources)), ",")
 		query = strings.Replace(query, "  AND NOT EXISTS (", "  AND v.source IN ("+placeholders+")\n  AND NOT EXISTS (", 1)
@@ -384,7 +382,7 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 	}
 	args = append(args, asOfText)
 	if limit > 0 {
-		// PIT 查询需要比较多个来源的同日修订后再择取一致的来源序列。
+		// 历史查询比较各来源同日的最新修订后再择取一致的来源序列。
 		// 为多个 Provider 预留行数，避免 LIMIT 先截断低优先级来源而误判覆盖不足。
 		if limit > int(^uint(0)>>1)/16 {
 			return nil, errors.New("daily-bar as-of limit overflows query row limit")
@@ -394,7 +392,7 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query daily-bar revisions as of %s: %w", asOfText, err)
+		return nil, fmt.Errorf("query latest daily-bar revisions for historical trade-date window: %w", err)
 	}
 	defer rows.Close()
 	out := []model.DailyBar{}

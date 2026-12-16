@@ -4095,7 +4095,7 @@ func pitDailyBarsAbsenceMessage(
 		}
 		return message
 	case candidates == 0:
-		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/as_of)",
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/audit metadata)",
 			revisions, basis)
 	default:
 		if coherenceErr != "" {
@@ -5128,10 +5128,12 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		if symbolErr != nil || candidateSymbol != symbol || bar.AdjustmentBasis != storageBasis ||
 			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) ||
-			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.FetchedAt.After(asOf) ||
-			bar.NormalizedAt.After(asOf) || bar.SystemObservedAt == nil || bar.SystemObservedAt.After(asOf) {
+			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
 			continue
 		}
+		// FetchedAt/NormalizedAt/SystemObservedAt are audit timestamps. The requested
+		// historical business window is already bounded by end <= research as-of date;
+		// later collection of those same trade dates must remain admissible.
 		candidates = append(candidates, bar)
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)

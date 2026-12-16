@@ -81,7 +81,7 @@ type DailyBarsCloseSeriesSource struct {
 	ProviderInterfaceVersion string  `json:"provider_interface_version,omitempty"`
 }
 
-// DailyBarsCloseSeriesInput 是后续 Manifest Builder 的唯一输入，SystemAsOf 来自可信 PIT 截止时间。
+// DailyBarsCloseSeriesInput 是后续 Manifest Builder 的唯一输入，SystemAsOf 是研究业务截止时间。
 type DailyBarsCloseSeriesInput struct {
 	Payload    DailyBarsCloseSeriesPayload
 	Sources    []DailyBarsCloseSeriesSource
@@ -227,12 +227,8 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d is missing PIT observation metadata", index),
 			)
 		}
-		if bar.FetchedAt.After(cutoff) || bar.NormalizedAt.After(cutoff) || bar.SystemObservedAt.After(cutoff) {
-			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
-				CloseSeriesInputPITUnavailable,
-				fmt.Sprintf("daily-bars close snapshot bar %d is newer than the PIT cutoff", index),
-			)
-		}
+		// FetchedAt/NormalizedAt/SystemObservedAt are retained below as audit evidence.
+		// They must not reject a real bar whose trade_date is inside the research window.
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,
