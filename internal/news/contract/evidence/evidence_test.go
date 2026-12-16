@@ -38,7 +38,7 @@ func TestListEvidenceRequestValidatesAvailableAtWindowAgainstPITCutoff(t *testin
 	request := ListEvidenceRequest{
 		CallerRef: "research", PurposeCode: EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: EvidenceContentMetadata, SystemAsOf: cutoff,
-		Filters: &EvidenceQueryFilters{AvailableAtFrom: &from, AvailableAtTo: &to},
+		Filters:  &EvidenceQueryFilters{AvailableAtFrom: &from, AvailableAtTo: &to},
 		PageSize: 100,
 	}
 	if err := request.Validate(now); err != nil {
