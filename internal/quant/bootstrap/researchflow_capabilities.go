@@ -216,17 +216,17 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	if err := validateRunTargetSecurity(envelope.Stages); err != nil {
 		return err
 	}
-	// 带有 Risk.trade_date 的研究 Run 是历史 PIT 回放。Run 创建前不能
-	// 用当前 Provider 预采集日线、盘口或涨跌停池，否则这些观察晚于历史截止时间。
+	// 历史 Run 仍需按目标业务日期补齐可恢复的历史事实。
+	// 预准备/入库时间只用于审计，不决定历史事实能否参与目标日期研究。
+	// OrderBook 当前只有实时接口，没有历史日期参数，因此历史 Run 必须跳过它。
 	var historicalRisk struct {
 		TradeDate string `json:"trade_date"`
 	}
 	if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 {
 		_ = json.Unmarshal(rawRisk, &historicalRisk)
-		slog.Info("Quant historical research Run skips live pre-run data preparation",
-			"stage_code", QuantRiskStageCode, "trade_date", strings.TrimSpace(historicalRisk.TradeDate))
-		return nil
+		historicalRisk.TradeDate = strings.TrimSpace(historicalRisk.TradeDate)
 	}
+	historicalRiskRun := historicalRisk.TradeDate != ""
 
 	windows := make(map[string]*dailyBarsPreparationWindow)
 	addWindow := func(stageCode string, raw json.RawMessage) {
@@ -342,12 +342,15 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					return err
 				}
 			}
-			if c.orderBookFactsPreparer != nil {
+			if !historicalRiskRun && c.orderBookFactsPreparer != nil {
 				if err := prepareRiskFact("order_book", func() error {
 					return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
 				}); err != nil {
 					return err
 				}
+			} else if historicalRiskRun {
+				slog.Info("Quant historical Run skips OrderBook preparation because the Provider exposes only current data",
+					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
 			}
 			if c.limitPoolFactsPreparer != nil {
 				if err := prepareRiskFact("limit_pool", func() error {

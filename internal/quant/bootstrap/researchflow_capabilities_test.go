@@ -197,33 +197,49 @@ func (p *quantCapabilityLimitPoolFactsPreparer) PrepareLimitPoolFacts(_ context.
 	return p.err
 }
 
-func TestPrepareRunInputsSkipsLiveRiskPreparationForHistoricalRun(t *testing.T) {
-	preparer := &quantCapabilityTradingFactsPreparer{err: errors.New("source temporarily unavailable")}
-	capabilities := &ResearchflowCapabilities{tradingFactsPreparer: preparer}
-	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
-	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
-		t.Fatalf("historical Run must skip live Risk pre-run preparation: %v", err)
+func TestPrepareRunInputsPreparesRecoverableHistoricalRiskFactsAndSkipsLiveOrderBook(t *testing.T) {
+	trading := &quantCapabilityTradingFactsPreparer{}
+	orderBook := &quantCapabilityOrderBookFactsPreparer{}
+	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
+	capabilities := &ResearchflowCapabilities{
+		tradingFactsPreparer: trading, orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
 	}
-	if preparer.calls != 0 {
-		t.Fatalf("historical Run must not call the live trading-status preparer: calls=%d", preparer.calls)
-	}
-}
-
-func TestPrepareRunInputsSkipsCurrentRiskFactsBeforeHistoricalCreateRun(t *testing.T) {
-	preparer := &quantCapabilityTradingFactsPreparer{}
-	capabilities := &ResearchflowCapabilities{tradingFactsPreparer: preparer}
 	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
 		t.Fatalf("PrepareRunInputs: %v", err)
 	}
-	if preparer.calls != 0 {
-		t.Fatalf("historical Run must not prepare current trading-status facts: %+v", preparer)
+	if trading.calls != 1 || trading.symbol != "600519.SH" || trading.tradeDate != "2026-12-04" {
+		t.Fatalf("historical trading-status facts were not prepared for the requested date: %+v", trading)
 	}
-	if err := capabilities.PrepareRunInputs(context.Background(), json.RawMessage(`{"stages":{"quant.sma20":{}}}`)); err != nil {
-		t.Fatalf("non-Risk template parameters should not require trading facts: %v", err)
+	if limitPool.calls != 1 || limitPool.symbol != "600519.SH" || limitPool.tradeDate != "2026-12-04" {
+		t.Fatalf("historical limit-pool facts were not prepared for the requested date: %+v", limitPool)
 	}
-	if preparer.calls != 0 {
-		t.Fatalf("non-Risk template unexpectedly prepared trading facts: calls=%d", preparer.calls)
+	if orderBook.calls != 0 {
+		t.Fatalf("historical Run must not substitute current OrderBook data: %+v", orderBook)
+	}
+}
+
+func TestPrepareRunInputsPreparesHistoricalDailyBarsAlongsideRiskFacts(t *testing.T) {
+	dailyBars := &quantCapabilityDailyBarsPreparer{}
+	trading := &quantCapabilityTradingFactsPreparer{}
+	orderBook := &quantCapabilityOrderBookFactsPreparer{}
+	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
+	capabilities := &ResearchflowCapabilities{
+		dailyBarsPreparer: dailyBars, tradingFactsPreparer: trading,
+		orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+	}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-04","limit":20},
+		"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}
+	}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("PrepareRunInputs: %v", err)
+	}
+	if len(dailyBars.queries) != 1 || dailyBars.queries[0].EndDate != "2026-12-04" {
+		t.Fatalf("historical DailyBars were not prepared: %+v", dailyBars.queries)
+	}
+	if trading.calls != 1 || limitPool.calls != 1 || orderBook.calls != 0 {
+		t.Fatalf("unexpected historical Risk preparation: trading=%+v limit_pool=%+v order_book=%+v", trading, limitPool, orderBook)
 	}
 }
 
