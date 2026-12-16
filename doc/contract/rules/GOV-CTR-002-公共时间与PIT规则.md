@@ -1,7 +1,7 @@
 # GOV-CTR-002 公共时间与 PIT 规则
 
 - 契约编号：GOV-CTR-002
-- 规则版本：1.1.0
+- 规则版本：1.2.0
 - 状态：`frozen`
 - 适用范围：所有跨模块时间字段、历史事实查询、研究 Run、事件和结果 DTO
 - 权威性：本文件是 GOV-CTR-002 公共时间与 PIT 语义的唯一权威来源。各领域 DTO/Schema/Registry 负责字段级适用映射，不得复制或重新解释本规则。
@@ -31,7 +31,7 @@
 | `published_at` | 来源声明的发布时间 | 外部实际可获得时间、系统观察时间 |
 | `available_at` | 有可验证证据证明内容对外可获得的时间 | published_at、fetched_at、system_observed_at |
 | `system_observed_at` | 系统首次观察某个具体不可变来源版本的时间 | 主体聚合 first/last observed 时间、抓取开始时间 |
-| `system_as_of` | 系统知识截止时间；限定某次计算/研究允许使用的信息边界 | 交易日、当前时间、发布时间、执行截止 |
+| `research_cutoff_time` | 研究业务截止时间；限定目标时点之前已产生或公开的事实 | 采集时间、入库时间、观察时间、执行截止 |
 | `valid_time_start/end` | 业务事实在现实世界中的有效区间 | 系统知识时间、发布时间 |
 | `fetched_at` | Adapter/系统从来源抓取或读取的处理时间 | available_at、system_observed_at |
 | `normalized_at` | 系统完成标准化处理的时间 | source time、system_as_of |
@@ -41,29 +41,29 @@
 
 `provider_time` 属于来源特定时间，必须由生产方显式映射到准确的公共时间语义后才能跨模块暴露；不得将 Provider 字段原样命名为公共时间语义。
 
-## 3. system_as_of 与 Run 传播
+## 3. research_cutoff_time 与 Run 传播
 
-- `system_as_of` 是系统知识截止，不等于当前时间、交易日、发布时间、抓取时间或执行截止时间。
-- Researchflow 在 CreateRun 时确定并持久化唯一 `system_as_of`；所有下游请求、查询、Stage、Attempt、Evidence/Context、结果和重试必须继承同一值。
-- Stage/Attempt 重试不得刷新或放宽 `system_as_of`。下游返回的事实/结果不得突破所属 Run 的知识截止边界。
-- 旧字段 `as_of` 不得仅凭名称自动映射为 `system_as_of`；Adapter 必须确认语义完全等价后显式映射，否则拒绝或保留原语义。
+- `research_cutoff_time` 是研究业务截止时间，不等于当前时间、交易日、抓取时间或执行截止时间。对 2026-12-11 收盘后的研究，截止时间可明确为 2026-12-11 23:59:59（Asia/Shanghai）。
+- Researchflow 在 CreateRun 时确定并持久化唯一 `research_cutoff_time`；所有下游请求、查询、Stage、Attempt、Evidence/Context、结果和重试必须继承同一值。
+- Stage/Attempt 重试不得刷新或放宽 `research_cutoff_time`。下游返回的事实/结果不得突破所属 Run 的业务时间边界。
+- 旧字段 `system_as_of`、`as_of` 不得仅凭名称自动映射为 `research_cutoff_time`；必须确认其业务语义后显式映射。旧严格系统知识 PIT 不再作为历史研究的默认准入规则。
 - `deadline_at` 只约束执行生命周期，与知识截止分离；不得用 deadline 替代 system_as_of。
 
-## 4. available_at 与严格 PIT
+## 4. 历史研究准入规则
 
-- `available_at` 缺少可验证来源证据时必须为 null/unknown；不得从 `published_at`、`fetched_at`、`system_observed_at` 或 Provider 当前时间推导。
-- 严格 PIT 的公开事实必须同时满足：
-  1. `system_observed_at <= system_as_of`；
-  2. `available_at` 非 null，且 `available_at <= system_as_of`。
-- 无法证明任一边界时，不得作为该截止时间下已知且公开可得的事实参与严格 PIT；不得自动降级为宽松 PIT。
-- 若某业务场景需要非严格 PIT，必须由对应版本化 Template/契约显式声明模式及风险，不得由 Adapter 或消费者自行放宽。
-- `published_at` 只保留来源声明，不证明外部实际可获得；即使 `published_at <= system_as_of`，也不能代替 available_at。
+- 历史研究只允许使用在 `research_cutoff_time` 之前或当时已经产生、公开或在业务上生效的真实事实；截止时间之后才产生或公开的信息必须排除。
+- 历史事实允许事后采集。例如 12 月 16 日采集到的 12 月 11 日及之前真实日线，可以用于 12 月 11 日研究；不得因为 `fetched_at`、`recorded_at`、`normalized_at` 或 `system_observed_at` 晚于研究截止时间而拒绝。
+- `fetched_at`、`recorded_at`、`normalized_at`、`system_observed_at` 必须保留为采集、入库、处理和观察审计信息，但不得充当历史业务事实的有效性门槛。
+- 业务准入必须使用对应领域可证明的业务时间：行情按 `trade_date`；新闻/公告按真实发布时间或可验证的对外可用时间；财务数据按实际披露/公开时间，而不是报告期；公司行动和复权数据按其真实业务生效或来源可证明的公开时间。
+- `available_at` 缺少可验证来源证据时必须为 null/unknown；不得从 `fetched_at`、`recorded_at`、`normalized_at` 或 `system_observed_at` 推导。若该类事实必须依赖公开时间才能判断，而公开时间无法证明，则标记为不可用/不可还原，不得猜测。
+- 对来源内容存在后续修订的情况，必须区分最初公开时间与来源内容修订/版本生效时间。无法证明历史版本内容在截止时间前已存在时，不得把后续版本倒灌为早期证据。
+- 无历史查询能力的数据源不得用当前实时数据冒充历史事实；必须明确输出历史不可用及原因。
 
 ## 5. 业务有效时间与系统知识时间
 
 - `valid_time_start/end` 表达事实在业务世界中的有效区间，与 system_as_of/system_observed_at 是不同时间轴。
 - valid_time 两端必须同时为 null，或同时提供且满足 start <= end；字段是否 nullable/required 由领域 Schema 明确。
-- 历史查询必须分别按业务有效时间和系统知识时间筛选，不得把“事实当时有效”解释为“系统当时已知”。
+- 历史查询必须按业务有效时间和研究截止时间筛选；系统观察/采集时间仅用于审计，不得把“系统当时未采集”解释为“历史事实无效”。
 - ResearchEvent 等领域可另有来源时间选择/规范化规则版本；该版本解释来源时间如何选取，不替代本规则的 UTC 表示、PIT 边界或 DTO schema_version。
 
 ## 6. 字段级责任边界
@@ -85,7 +85,8 @@
 - available_at 缺失、晚于 cutoff、等于 cutoff、早于 cutoff；
 - system_observed_at 晚于 cutoff；
 - valid_time_start/end 成对、反向区间和 null；
-- system_as_of 在 Run 创建、Stage、Attempt、重试和结果间保持不变；
+- research_cutoff_time 在 Run 创建、Stage、Attempt、重试和结果间保持不变；
+- 研究截止时间之后才产生/公开的信息被排除；截止后补采的截止日前真实历史事实被允许；采集时间晚于截止时间仍保留审计字段；
 - trade_date 按对应市场交易日历解释，不与 UTC 午夜互换。
 
 不适用的情况由字段 Schema 明确排除，不要求所有字段机械覆盖所有类别。
