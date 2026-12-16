@@ -40,13 +40,28 @@ func TestFilterFundamentalsSnapshotAsOfExcludesUnprovenPublications(t *testing.T
 		t.Fatal("section published before as_of should remain available")
 	}
 	if filtered.Sections[1].HasData || len(filtered.Sections[1].Metrics) != 0 {
-		t.Fatal("same-day disclosure must be excluded when publication time is unavailable")
+		t.Fatal("same-day disclosure must be excluded for an intraday cutoff without publication time")
 	}
 	if filtered.Sections[2].HasData || len(filtered.Sections[2].Metrics) != 0 {
 		t.Fatal("undated disclosure must be excluded from strict PIT")
 	}
 	if filtered.QualityStatus != model.QualityDegraded {
 		t.Fatalf("excluded sections must make PIT quality degraded, got %s", filtered.QualityStatus)
+	}
+}
+
+func TestFilterFundamentalsSnapshotAsOfIncludesDateOnlyPublicationAtEndOfDay(t *testing.T) {
+	asOf := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation())
+	snapshot := &model.FundamentalsSnapshot{
+		Symbol: "600519.SH", Year: 2026, Quarter: 4, HasData: true, QualityStatus: model.QualityValid,
+		Sections: []model.FundamentalSection{{
+			Category: "profitability", PublicationDate: "2026-12-11", HasData: true, QualityStatus: model.QualityValid,
+			Metrics: []model.FundamentalMetric{{Key: "roe", Name: "净资产收益率", Value: 0.12, Unit: "ratio", SourceField: "roe"}},
+		}},
+	}
+	filtered, usable := filterFundamentalsSnapshotAsOf(snapshot, asOf)
+	if !usable || filtered == nil || !filtered.Sections[0].HasData || len(filtered.Sections[0].Metrics) != 1 {
+		t.Fatalf("date-only publication on the research date must be usable at end-of-day cutoff: filtered=%+v usable=%v", filtered, usable)
 	}
 }
 

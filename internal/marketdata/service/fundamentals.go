@@ -418,8 +418,11 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 				// 精确披露时间允许同一自然日内进行 PIT 判断，边界采用闭区间。
 				availableBeforeAsOf = !section.AvailableAt.After(asOf)
 			} else {
-				// 只有披露日期没有披露时刻时，必须早于 as_of 所在自然日才可证明已公开。
-				availableBeforeAsOf = strings.TrimSpace(section.PublicationDate) != "" && section.PublicationDate < asOfDate
+				// 只有披露日期没有披露时刻时，盘中无法证明当日具体公开时刻；
+				// 但研究截止时间明确为当日收盘后（23:59:59）时，可纳入当日披露。
+				endOfDay := asOf.In(marketLocation()).Format("15:04:05") == "23:59:59"
+				publicationDate := strings.TrimSpace(section.PublicationDate)
+				availableBeforeAsOf = publicationDate != "" && (publicationDate < asOfDate || (endOfDay && publicationDate == asOfDate))
 			}
 			if !availableBeforeAsOf {
 				section.HasData = false
