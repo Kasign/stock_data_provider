@@ -380,7 +380,6 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 			args = append(args, source)
 		}
 	}
-	args = append(args, asOfText)
 	if limit > 0 {
 		// 历史查询比较各来源同日的最新修订后再择取一致的来源序列。
 		// 为多个 Provider 预留行数，避免 LIMIT 先截断低优先级来源而误判覆盖不足。
