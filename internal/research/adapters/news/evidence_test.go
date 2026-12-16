@@ -115,10 +115,6 @@ func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t 
 			value := asOf.Add(-time.Hour).Add(250 * time.Millisecond)
 			r.AvailableAt = &value
 		}, ErrEvidenceNotPITSafe},
-		{"available_at after observation", func(r *newscontract.ResearchEvidenceRecord) {
-			value := r.SystemObservedAt.Add(time.Second)
-			r.AvailableAt = &value
-		}, ErrEvidenceNotPITSafe},
 		{"wrong cutoff", func(r *newscontract.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }, ErrEvidenceNotPITSafe},
 	}
 	for _, tt := range tests {
@@ -138,6 +134,32 @@ func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t 
 				t.Fatal("invalid evidence must not be persisted")
 			}
 		})
+	}
+}
+
+func TestImporterAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
+	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
+	record := validNewsRecord(asOf)
+	available := asOf
+	record.AvailableAt = &available
+	if !record.SystemObservedAt.Before(available) {
+		t.Fatal("fixture must place disclosure boundary after first observation")
+	}
+	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
+	importer, err := NewImporter(query, research)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
+		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
+		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
+	})
+	if err != nil {
+		t.Fatalf("valid disclosure boundary at Run cutoff rejected: %v", err)
+	}
+	if research.calls != 1 || research.command.Draft.AvailableAt == nil ||
+		!research.command.Draft.AvailableAt.Equal(available) {
+		t.Fatalf("conservative availability boundary was not imported: calls=%d draft=%+v", research.calls, research.command.Draft)
 	}
 }
 

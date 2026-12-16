@@ -159,7 +159,7 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	} else if record.AvailableAt == nil ||
 		record.AvailabilityStatus == newscontract.AvailabilityUnverified ||
 		record.AvailableAt.Nanosecond() != 0 || value.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(record.SystemObservedAt) || value.AvailableAt.After(value.SystemObservedAt) ||
+		record.AvailableAt.After(record.SystemAsOf) || value.AvailableAt.After(value.SystemAsOf) ||
 		!record.AvailableAt.Equal(*value.AvailableAt) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
 	}
@@ -192,7 +192,7 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 			return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 		}
 	case record.AvailableAt.IsZero() || !isUTC(*record.AvailableAt) || record.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(record.SystemObservedAt) || record.AvailableAt.After(request.SystemAsOf):
+		record.AvailableAt.After(request.SystemAsOf):
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
 	if record.PublishedAt != nil && (record.PublishedAt.IsZero() || !isUTC(*record.PublishedAt)) {
