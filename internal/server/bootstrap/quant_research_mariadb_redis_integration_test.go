@@ -19,8 +19,8 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
 	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
@@ -642,9 +642,9 @@ func seedHistoricalReportFeedNews(
 	versionID := "news-version-l3-cninfo-" + dateSuffix
 	observationID := "news-observation-l3-cninfo-" + dateSuffix
 	candidate := newsdomain.NormalizeCandidate(newsdomain.Candidate{
-		SourceItemID: "cninfo-l3-announcement-" + dateSuffix,
-		Title:        "招商银行（600036.SH）披露公告",
-		RawURL:       "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
+		SourceItemID:  "cninfo-l3-announcement-" + dateSuffix,
+		Title:         "招商银行（600036.SH）披露公告",
+		RawURL:        "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
 		PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
 		PublishedAt: &publishedAt, PublishedAtRaw: tradeDate,
 		SubjectRefs: []string{l3SeedSymbol},
@@ -664,10 +664,10 @@ func seedHistoricalReportFeedNews(
 		ID: observationID, IdempotencyKey: observationID + "-key",
 		NewsID: newsID, SourceID: source.SourceID, ProviderCode: source.ProviderCode,
 		EndpointID: source.EndpointID, SourcePolicyVersionID: source.SourcePolicyVersionID,
-		EndpointPolicyVersionID: source.EndpointPolicyVersionID,
-		ProviderOutputPolicyRef: source.ProviderOutputPolicyRef,
+		EndpointPolicyVersionID:       source.EndpointPolicyVersionID,
+		ProviderOutputPolicyRef:       source.ProviderOutputPolicyRef,
 		ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
-		IdentityStatus: newsdomain.ObservationNew, ObservedAt: observedAt,
+		IdentityStatus:                newsdomain.ObservationNew, ObservedAt: observedAt,
 		RetentionUntil: retentionUntil, Candidate: candidate,
 	}
 	version := newsdomain.NewsItemVersion{
