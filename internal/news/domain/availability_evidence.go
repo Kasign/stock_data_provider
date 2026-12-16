@@ -112,8 +112,8 @@ func (e AvailabilityEvidence) Validate() error {
 		if err := validateAvailabilityUTC("candidate_available_at", *e.CandidateAvailableAt); err != nil {
 			return err
 		}
-		if e.CandidateAvailableAt.Nanosecond() != 0 || e.CandidateAvailableAt.After(e.ObservedAt) {
-			return fmt.Errorf("candidate_available_at must be second precision and not later than observed_at")
+		if e.CandidateAvailableAt.Nanosecond() != 0 {
+			return fmt.Errorf("candidate_available_at must have second precision")
 		}
 	} else if e.CandidateAvailableAt != nil || e.ParseReasonCode == "" {
 		return fmt.Errorf("unparsed availability evidence must have a reason and no candidate")
