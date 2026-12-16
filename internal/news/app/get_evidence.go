@@ -131,7 +131,6 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 	if pit.AvailableAt == nil || pit.AvailableAt.IsZero() ||
 		!validEvidenceUTC(*pit.AvailableAt) ||
 		pit.AvailableAt.Nanosecond() != 0 ||
-		pit.AvailableAt.After(observation.ObservedAt) ||
 		pit.AvailableAt.After(request.SystemAsOf) {
 		// Unknown availability is only servable in the explicit degraded mode.
 		// The record then carries AvailabilityUnverified so no consumer can

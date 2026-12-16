@@ -150,6 +150,28 @@ func TestGetEvidenceExposesProviderSummaryWithExplicitOrigin(t *testing.T) {
 	}
 }
 
+func TestGetEvidenceAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	availableAt := request.SystemAsOf
+	pit.AvailableAt = &availableAt
+	if !pit.Observation.ObservedAt.Before(availableAt) {
+		t.Fatal("fixture must place the conservative disclosure boundary after first observation")
+	}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("valid disclosure-date boundary at the inclusive Run cutoff was rejected: %v", err)
+	}
+	if result.AvailableAt == nil || !result.AvailableAt.Equal(availableAt) {
+		t.Fatalf("available_at = %v, want inclusive cutoff %s", result.AvailableAt, availableAt)
+	}
+}
+
 func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
