@@ -63,16 +63,18 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 		t.Fatal("factor query must restore system observation timestamp")
 	}
 
-	time.Sleep(3 * time.Millisecond)
 	factorV2 := factorV1
 	factorV2.Factor = 1.5
 	factorV2.SourceVersion = "v2"
 	factorV2.FetchedAt = time.Now().UTC()
+	// 版本切换按来源可证明的业务可用时间判断，不使用系统入库时间。
+	v2AvailableAt := firstAsOf.Add(time.Second)
+	factorV2.AvailableAt = &v2AvailableAt
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factorV2}); err != nil {
 		store.Close()
 		t.Fatalf("save revised factor: %v", err)
 	}
-	secondAsOf := time.Now().UTC()
+	secondAsOf := v2AvailableAt.Add(time.Second)
 	secondFactors, err := store.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf)
 	if err != nil || len(secondFactors) != 2 {
 		store.Close()
