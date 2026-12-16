@@ -143,7 +143,7 @@ WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
 ORDER BY created_at DESC, snapshot_ref DESC
 LIMIT 1`,
-		app.LimitPoolFactsPayloadKind, symbol, tradeDate, purpose, asOf.UTC().Format(time.RFC3339Nano),
+		app.LimitPoolFactsPayloadKind, symbol, tradeDate, purpose,
 	).Scan(&snapshotRef)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s",
