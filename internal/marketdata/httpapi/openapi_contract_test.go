@@ -397,6 +397,7 @@ func TestAllGoModelFieldsAndRequiredMatchOpenAPISchemas(t *testing.T) {
 		{"LimitPoolItem", model.LimitPoolItem{}},
 		{"LimitPoolSnapshot", model.LimitPoolSnapshot{}},
 		{"FundamentalMetric", model.FundamentalMetric{}},
+		{"FundamentalStatementVersion", model.FundamentalStatementVersion{}},
 		{"FundamentalSection", model.FundamentalSection{}},
 		{"FundamentalsSnapshot", model.FundamentalsSnapshot{}},
 		{"ValuationItem", model.ValuationItem{}},
