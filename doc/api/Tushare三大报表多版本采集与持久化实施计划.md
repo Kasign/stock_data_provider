@@ -1,0 +1,106 @@
+# Tushare 三大报表多版本采集与持久化实施计划
+
+- 日期：2026-12-17
+- 分支：`repair_all`
+- 规划基线：`8a1567a77a61642dfa48fb72e0f1df93fef212fd`
+- 当前 CI：Go Test Suite、Integration CI、Required Checks 在该基线均 completed/success（Run：`50044281985`、`50044282068`、`50044282053`）。
+- 目标：保留 Tushare 利润表、资产负债表、现金流量表的多种报表类型和本地观察到的内容版本，按来源公告日期执行历史 PIT。
+
+## 一、实施边界
+
+1. 只在现有 Data / MarketData 模块实现，不增加独立财务服务。
+2. 保留现有六个财务指标分区的 Provider 链路；三大报表作为现有 Fundamentals 快照中的独立分区版本，不覆盖或冒充六个指标分区。
+3. 复用 `FundamentalsSnapshot`、`market_data_fundamental_versions`、`SaveFundamentals`、`ListFundamentalsAsOf`。扩展字段可由现有 `metadata` JSON 表达，因此当前不增加重复版本表或 Migration。
+4. Tushare 仍由现有 Provider 开关控制，不默认启用。真实接入需要用户自己的 Token 和相应接口权限。
+5. 不兼容旧数据结构；如果后续证实必须改表结构，按项目规则在部署前清空数据库重建。
+
+## 二、官方接口语义
+
+- 利润表 `income`：<https://tushare.pro/document/2?doc_id=33>
+- 资产负债表 `balancesheet`：<https://tushare.pro/document/2?doc_id=36>
+- 现金流量表 `cashflow`：<https://tushare.pro/document/2?doc_id=44>
+
+官方文档说明：
+- 三个单股历史接口权限均要求至少 2000 积分。
+- `ts_code` 指定证券，`period` 指报告期；`start_date/end_date` 是公告日期范围，不能当作报告期参数。
+- 返回 `ann_date`（公告日期）、`f_ann_date`（实际公告日期）、`end_date`、`report_type`，以及公司/报告期类型字段。
+- `report_type` 文档列出 1–12；默认类型为 1。只取默认类型不能覆盖所有报表类型。
+- 官方文档没有承诺提供统一不可变版本 ID，也没有保证接口保留每一次历史修订。因此系统只能保留实际返回和本地观察到的内容版本，不能声称拥有供应商未提供的全部修订历史。
+
+## 三、版本数据结构
+
+每条来源记录保留：
+- 报表类别：`income_statement` / `balance_sheet` / `cash_flow_statement`
+- 报告期、`report_type`、`comp_type`、`end_type`
+- `ann_date`、`f_ann_date`，以及 PIT 使用的 `publication_date`
+- 当前适配器请求字段集合的原始 JSON 值及已映射指标。它不是 Tushare 全量字段目录；未请求字段不宣称已采集。
+- 本地复合身份键 `VersionKey` 和内容指纹 `ContentHash`。二者不是 Tushare 原始版本 ID。
+- `FetchedAt`、`SystemObservedAt`、`RecordedAt` 仅作为本地采集/观察/入库审计信息。
+
+## 四、PIT 规则
+
+1. 优先使用 `f_ann_date`；缺失时可用 `ann_date`，但必须保留降级原因；两个日期均缺失的版本不可用于 PIT。
+2. 日期精度记录只在北京时间当日 23:59:59 的收盘后截止点纳入同日披露；盘中截止无法证明同日具体公开时刻，必须排除。
+3. `FetchedAt`、`SystemObservedAt`、`RecordedAt` 不得替代来源业务时间。
+4. 晚采集但来源披露日期不晚于截止点的真实历史记录可以使用；截止点后披露的版本不得进入历史研究。
+5. 同一来源身份出现不同内容指纹时，不按本地入库顺序挑选；对应报表类别 PIT 失败关闭。
+6. BaoStock `pubDate` 的未知修订时间门禁保持不变，不能被 Tushare 的另一报表分区掩盖。
+
+## 五、实施阶段
+
+### TFS-01：多版本 Provider 采集
+- 复用现有 Tushare HTTPDoer、限流、响应体上限和错误处理。
+- 三个报表接口分别遍历 report_type 1–12。
+- 校验证券代码、报告期、报表类型、字段结构和日期；保留所有实际返回的版本行。
+- 同身份同内容去重；同身份异内容保留并标记冲突，不能静默覆盖。
+- 测试字段顺序变化、空结果、错误码、缺字段、错误证券/报告期、日期缺失、重复身份冲突和请求取消。
+
+### TFS-02：模型和持久化
+- 将三类报表的多条记录加入现有 Fundamentals 快照模型。
+- 六个标准指标分区保持原有来源和含义。
+- 复用现有 append-only Fundamentals 版本表；内容指纹排除本地采集/入库时间。
+- 相同内容不制造重复版本；不同内容形成新的本地快照记录。
+- 不另建功能重叠的财务版本表。
+
+### TFS-03：历史 PIT 读取
+- 逐条筛选三大报表来源版本，不按整个 Snapshot 的最新时间统一裁切。
+- 合并 append-only 本地快照中曾经观察到的历史版本，防止后续接口响应不再返回旧行时丢失已保存证据。
+- 日期精度只在 EOD cutoff 下准入；同一来源身份冲突时失败关闭。
+- 保持 BaoStock 未知修订时间的原有失败关闭规则。
+
+### TFS-04：自动化和真实源端验收
+- 单元测试覆盖三接口、12 种 report_type、身份键、内容变化和 PIT 边界。
+- MariaDB 集成测试覆盖追加保存、幂等、多个版本并存、重启读取、历史截止选择和冲突。
+- 全部修改完成后统一执行 Go Test、Race、Vet、Integration CI、Required Checks。
+- 使用真实 Token 核验权限、实际返回类型、字段、限流和历史覆盖；fixture 不能替代真实验收。
+
+## 六、完成标准
+
+- 三个接口的多种 report_type 均按来源身份保留，字段和内容指纹可追溯。
+- 同一报告期可以持久化多个来源记录/内容版本；重复内容不无意义膨胀。
+- 2026-12-11 23:59:59 +08:00 的历史研究只纳入该时点已公开的版本。
+- 12 月 16 日采集但 12 月 11 日或之前已公开的历史记录可以纳入，采集和入库时间仍完整保留。
+- 12 月 12 日及以后公开的版本排除。
+- BaoStock 未知修订时间的指标分区仍排除。
+- CI 通过、Provider fixture 通过、真实 Tushare 源端验收分别记录，不混为一谈。
+
+## 七、当前执行进度（2026-12-17）
+
+### 已完成代码修改（尚未经过本轮 CI）
+
+- `FundamentalSection` 增加 `Versions`，保存 report_type、comp_type、end_type、ann_date、f_ann_date、publication_date、复合身份键、内容指纹、请求字段原始 JSON 和映射指标。
+- Tushare 三个报表接口均遍历 report_type 1–12；原有季度默认类型仍作为主展示类型，其余类型作为独立版本记录。
+- `f_ann_date` 优先作为实际公告日期；缺失时回退 `ann_date` 并降级；两者均缺失的行保留为未知版本但不能用于 PIT。
+- 同一来源身份的重复相同内容去重；同一身份出现不同内容时保留冲突内容，PIT 不按本地时间猜测。
+- 复用现有 `market_data_fundamental_versions.metadata` JSON 持久化，没有新增重复表或 Migration。
+- `FundamentalsAsOf` 合并同一来源 append-only 快照中已保存的报表版本，再按公告日期和 cutoff 过滤；同日日期精度仅在北京时间 23:59:59 收盘后 cutoff 准入。
+- 已增加 Provider 多版本测试、历史 PIT 选择测试、跨快照版本合并/冲突测试、MariaDB 持久化与历史回读集成测试代码。
+
+### 尚未完成
+
+- 尚未运行本轮 Go Test、Race、Vet、Integration CI、Required Checks；当前代码不能标记为测试通过。
+- 尚未用真实 Tushare Token 验证 1–12 类型的实际返回、权限、限流和数据完整性。
+- `RawFields` 目前只保留适配器显式请求字段，不代表 Tushare 全量接口字段。
+- Tushare 文档未保证返回所有不可变历史修订；本地只能保存实际观察到的不同内容。
+- 需要重点核验 report_type=4、9 等比较报表类型按 `period` 查询时的实际 `end_date` 语义。若接口合法返回跨报告期比较行，必须明确建模其关联报告期，不能错误地当成当前报告期或直接丢弃。
+
