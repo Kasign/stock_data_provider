@@ -4082,10 +4082,9 @@ func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 
 func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
 	type group struct {
-		key             string
-		bars            []model.DailyBar
-		newest          string
-		latestFetchedAt time.Time
+		key    string
+		bars   []model.DailyBar
+		newest string
 	}
 	groups := map[string]*group{}
 	for _, bar := range bars {
@@ -4126,17 +4125,15 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		if bar.TradeDate > g.newest {
 			g.newest = bar.TradeDate
 		}
-		if bar.FetchedAt.After(g.latestFetchedAt) {
-			g.latestFetchedAt = bar.FetchedAt
-		}
+
 	}
 	var best *group
 	for _, g := range groups {
+		// 历史来源选择只比较最新业务交易日、覆盖数量和稳定分组键；FetchedAt 只作审计。
 		if best == nil ||
 			g.newest > best.newest ||
 			(g.newest == best.newest && len(g.bars) > len(best.bars)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.latestFetchedAt.After(best.latestFetchedAt)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.latestFetchedAt.Equal(best.latestFetchedAt) && g.key < best.key) {
+			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.key < best.key) {
 			best = g
 		}
 	}
