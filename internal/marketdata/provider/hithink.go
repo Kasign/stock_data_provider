@@ -2328,22 +2328,9 @@ func (p *Hithink) fetchFinancialStatementSection(ctx context.Context, symbol str
 		Metrics:       make([]model.FundamentalMetric, 0, len(hithinkStatementFields[category])),
 		QualityStatus: model.QualityValid,
 	}
-	rawPublicationDate, publicationDatePresent := selected["report_date_ms"]
-	reportDateMS, publicationValueValid := hithinkParseFundamentalValue(rawPublicationDate)
-	publicationDate, publicationDateValid := hithinkDateFromMillis(reportDateMS, loc)
-	if publicationValueValid && publicationDateValid {
-		section.PublicationDate = publicationDate
-	} else {
-		section.QualityStatus = model.QualityDegraded
-		section.QualityReasons = append(section.QualityReasons, "publication_date_missing_or_invalid")
-		code := "invalid_date"
-		actualType := providerJSONValueType(rawPublicationDate)
-		if !publicationDatePresent || actualType == "missing" || actualType == "null" {
-			code = "missing_value"
-		}
-		addProviderFieldParseIssue(ctx, symbol, "publication_date", "report_date_ms", code,
-			"valid epoch-millisecond publication date", actualType, string(rawPublicationDate), selectedRowIndex)
-	}
+	// report_date_ms 不能证明财务内容何时对外公开，不映射为 PublicationDate 或 AvailableAt。
+	section.QualityStatus = model.QualityDegraded
+	section.QualityReasons = append(section.QualityReasons, "publication_date_not_exposed_by_provider")
 	missingMetrics := 0
 	for _, field := range hithinkStatementFields[category] {
 		rawValue, present := selected[field.Key]
@@ -2374,9 +2361,6 @@ func (p *Hithink) fetchFinancialStatementSection(ctx context.Context, symbol str
 	return section, nil
 }
 
-func actualTypeForHithinkRaw(raw json.RawMessage) string {
-	return providerJSONValueType(raw)
-}
 
 func hithinkDailyResponseIssue(ctx context.Context, code, field, expected, actualType, actualPreview, message string) {
 	report := validation.NewReport(1)
