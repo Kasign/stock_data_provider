@@ -109,7 +109,7 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 				}
 			}
 			for _, version := range section.Versions {
-				if !validTushareStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
+				if !validFundamentalStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
 					len(version.ContentHash) != 64 {
 					return fmt.Errorf("fundamentals section %s has invalid statement version identity", section.Category)
 				}
@@ -189,7 +189,7 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 	return nil
 }
 
-func validTushareStatementReportType(value string) bool {
+func validFundamentalStatementReportType(value string) bool {
 	switch value {
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12":
 		return true
