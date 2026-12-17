@@ -189,6 +189,18 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 	return nil
 }
 
+func fundamentalSectionHasUsableData(section model.FundamentalSection) bool {
+	if len(section.Metrics) > 0 {
+		return true
+	}
+	for _, version := range section.Versions {
+		if len(version.Metrics) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func validFundamentalStatementReportType(value string) bool {
 	switch value {
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12":
@@ -479,6 +491,10 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 				continue
 			}
 			hasPublicationTime := section.AvailableAt != nil || strings.TrimSpace(section.PublicationDate) != ""
+			if len(section.Versions) > 0 {
+				// 多版本报表的来源日期逐条保存在 Versions；主展示类型缺失不代表来源日期未知。
+				hasPublicationTime = true
+			}
 			// 有些来源虽然返回 pubDate，但接口只保留修正后的最新内容，pubDate 并非该内容版本的更正时间。
 			// 这种分区必须与完全缺少发布时间的分区一样，阻止同来源旧版本回填。
 			if hasPublicationTime && !fundamentalsSectionRevisionTimeUnknown(section) {
@@ -516,7 +532,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 					section.QualityStatus = model.QualityUnknown
 					section.QualityReasons = appendReason(section.QualityReasons, "pit_section_excluded_source_revision_time_unknown")
 				}
-				if section.HasData && len(section.Metrics) > 0 {
+				if section.HasData && fundamentalSectionHasUsableData(*section) {
 					filtered.HasData = true
 				}
 			}
