@@ -50,6 +50,15 @@ func isTusharePermissionRequired(err error) bool {
 	return isTusharePermissionError(err)
 }
 
+func isTushareStatementCategory(category string) bool {
+	switch category {
+	case "income_statement", "balance_sheet", "cash_flow_statement":
+		return true
+	default:
+		return false
+	}
+}
+
 func TestIsTusharePermissionRequired(t *testing.T) {
 	cases := []struct {
 		name string
@@ -272,7 +281,7 @@ func TestLiveTushareCapabilities(t *testing.T) {
 			statementVersionCount := 0
 			statementPermissionDenied := false
 			for _, section := range item.Sections {
-				if isFundamentalStatementCategory(section.Category) {
+				if isTushareStatementCategory(section.Category) {
 					if statementCategories[section.Category] {
 						return 0, "", nil, errLiveProbeContract("Tushare fundamentals returned duplicate statement categories")
 					}
@@ -296,10 +305,10 @@ func TestLiveTushareCapabilities(t *testing.T) {
 				}
 				versions := make([]map[string]any, 0, len(section.Versions))
 				for _, version := range section.Versions {
-					if !isFundamentalStatementCategory(section.Category) {
+					if !isTushareStatementCategory(section.Category) {
 						return 0, "", nil, errLiveProbeContract("non-statement section unexpectedly contains report versions")
 					}
-					if !validFundamentalStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
+					if !isTushareStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
 						len(version.ContentHash) != 64 || len(version.RawFields) == 0 {
 						return 0, "", nil, errLiveProbeContract("Tushare statement version lost its report identity, content hash or raw fields")
 					}
