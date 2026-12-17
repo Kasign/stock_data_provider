@@ -299,6 +299,26 @@ func valuationBusinessFingerprint(snapshot *model.ValuationSnapshot) string {
 	return string(payload)
 }
 
+// valuationSourceHasUnknownAvailabilityRevision prevents a known older valuation
+// from being presented as the selected source's historical value when that same
+// source also has a structurally valid revision with no business-time evidence.
+func valuationSourceHasUnknownAvailabilityRevision(
+	revisions []model.ValuationSnapshot, source string, symbols []string, now time.Time,
+) bool {
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.Source != source || candidate.Total <= 0 ||
+			(candidate.QualityStatus != model.QualityValid && candidate.QualityStatus != model.QualityDegraded) ||
+			candidate.ProviderTimestamp != nil || candidate.ProviderReportDate != "" {
+			continue
+		}
+		if validateValuationSnapshotAt(symbols, candidate, now) == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, asOf time.Time) (*model.ValuationSnapshot, error) {
 	symbols, err := normalizeValuationSymbols(rawSymbols)
 	if err != nil {
@@ -320,7 +340,6 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	unknownAvailabilitySources := make(map[string]struct{})
 	var best *model.ValuationSnapshot
 	bestRank := 0
 	var bestAvailableAt time.Time
@@ -328,11 +347,6 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	ambiguousBest := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if candidate.Source != "" && candidate.Total > 0 &&
-			candidate.ProviderTimestamp == nil && candidate.ProviderReportDate == "" &&
-			validateValuationSnapshotAt(symbols, candidate, s.nowUTC()) == nil {
-			unknownAvailabilitySources[candidate.Source] = struct{}{}
-		}
 		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, s.nowUTC()) {
 			continue
 		}
@@ -387,7 +401,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	if best == nil {
 		return nil, ErrValuationsAsOfNotFound
 	}
-	if _, hasUnknownRevision := unknownAvailabilitySources[best.Source]; hasUnknownRevision {
+	if valuationSourceHasUnknownAvailabilityRevision(revisions, best.Source, symbols, s.nowUTC()) {
 		return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrValuationsAsOfAmbiguous)
 	}
 	return best, nil

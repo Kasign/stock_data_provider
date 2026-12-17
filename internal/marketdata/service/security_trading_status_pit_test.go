@@ -94,7 +94,8 @@ func TestSelectSecurityTradingStatusAsOfMarksMissingSourceTimeUnavailable(t *tes
 
 	// 同一来源另有一条已知旧版本时，不能忽略未知时间的冲突修订并回退到旧状态。
 	known := validSecurityTradingStatusSnapshotForPITTest()
-	known.AvailableAt = ptrTime(cutoff.Add(-time.Minute))
+	knownAvailableAt := cutoff.Add(-time.Minute)
+	known.AvailableAt = &knownAvailableAt
 	unknown := known
 	unknown.AvailableAt = nil
 	unknown.SecurityName = "可能已更正但时间未知"

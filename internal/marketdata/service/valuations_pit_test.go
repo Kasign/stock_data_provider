@@ -83,26 +83,33 @@ func TestValuationSnapshotEligibleAsOfUsesLatestMetricTimestampAsConservativeBou
 	}
 }
 
-func TestValuationsAsOfDoesNotFallBackPastUnknownSameSourceRevision(t *testing.T) {
+func TestValuationSourceUnknownAvailabilityBlocksSameSourceFallback(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
+	now := time.Date(2026, 11, 7, 10, 0, 0, 0, marketLocation())
 	known := validValuationsForFallbackTest("eastmoney")
-	known.ProviderTimestamp = ptrTime(asOf.Add(-time.Minute))
+	known.ProviderTimestamp = timePointerForValuationPITTest(asOf.Add(-time.Minute))
 	known.ProviderReportDate = asOf.Format("2006-01-02")
 	unknown := validValuationsForFallbackTest("eastmoney")
 	unknown.ProviderTimestamp = nil
 	unknown.ProviderReportDate = ""
-	unknown.Items[0].PETTM = ptrFloat64(*known.Items[0].PETTM + 1)
+	unknown.QualityStatus = model.QualityDegraded
 
-	service := &DataService{}
-	// 直接验证候选源的缺失时间诊断；PIT 查询不能把同来源未知修订静默丢弃。
-	if validateValuationSnapshotAt([]string{"600519.SH"}, &unknown, time.Now().UTC()) != nil {
+	if validateValuationSnapshotAt([]string{"600519.SH"}, &unknown, now) != nil {
 		t.Fatal("unknown-time revision fixture must otherwise be structurally valid")
 	}
-	if unknown.ProviderTimestamp != nil || unknown.ProviderReportDate != "" {
-		t.Fatal("fixture must have no source business availability time")
+	if !valuationSourceHasUnknownAvailabilityRevision(
+		[]model.ValuationSnapshot{known, unknown}, "eastmoney", []string{"600519.SH"}, now,
+	) {
+		t.Fatal("a same-source revision without business-time evidence must block fallback to a known older revision")
 	}
-	_ = service
+	if valuationSourceHasUnknownAvailabilityRevision(
+		[]model.ValuationSnapshot{known}, "eastmoney", []string{"600519.SH"}, now,
+	) {
+		t.Fatal("a source with only known-time revisions must remain eligible")
+	}
 }
+
+func timePointerForValuationPITTest(value time.Time) *time.Time { return &value }
 
 func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntraday(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
