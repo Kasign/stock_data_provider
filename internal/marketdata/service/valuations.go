@@ -209,7 +209,8 @@ func normalizeValuationSymbols(rawSymbols []string) ([]string, error) {
 
 var (
 	ErrValuationsAsOfUnavailable = errors.New("valuation point-in-time storage is not enabled")
-	ErrValuationsAsOfNotFound    = errors.New("no valuation snapshot was recorded by the requested as_of time")
+	ErrValuationsAsOfNotFound    = errors.New("no valuation snapshot was available by the requested research cutoff")
+	ErrValuationsAsOfAmbiguous   = errors.New("valuation source revision is ambiguous at the requested research cutoff")
 )
 
 func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model.ValuationSnapshot) {
@@ -221,7 +222,7 @@ func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model
 	}
 }
 
-// ValuationsAsOf 只读取 MariaDB 中截至系统观察时点已记录的估值快照，不回源实时 Provider。
+// ValuationsAsOf 只读取本地估值修订，不回源实时 Provider；历史准入按来源业务时间判断，采集/入库时间只作审计。
 func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf, now time.Time) bool {
 	if candidate == nil || asOf.IsZero() || candidate.SystemObservedAt == nil ||
 		candidate.SystemObservedAt.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
