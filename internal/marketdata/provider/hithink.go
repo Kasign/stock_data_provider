@@ -672,7 +672,7 @@ func (p *Hithink) FetchFullLimitPool(ctx context.Context, poolType, tradeDate st
 	if pages > maxPages {
 		return nil, fmt.Errorf("同花顺 %s 完整池超过分页安全上限: pages=%d max=%d", poolType, pages, maxPages)
 	}
-	if first.ProviderTimestamp == nil || first.ProviderReportDate != strings.TrimSpace(tradeDate) {
+	if first.ProviderTimestamp == nil || first.ProviderReportDate != first.TradeDate {
 		return nil, fmt.Errorf("同花顺 %s 完整池缺少匹配交易日的数据就绪时间", poolType)
 	}
 
