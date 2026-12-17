@@ -29,7 +29,15 @@ func TestMariaDBOrderBookFactsSnapshotExactSystemAsOfReuse(t *testing.T) {
 		t.Fatalf("migrate Data schema: %v", err)
 	}
 
-	snapshot := validRepositoryOrderBookFactsSnapshot(t)
+	baseSnapshot := validRepositoryOrderBookFactsSnapshot(t)
+	lateCollectionAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	snapshot, err := app.BuildOrderBookFactsSnapshot(
+		baseSnapshot.Payload, baseSnapshot.Manifest.Sources,
+		baseSnapshot.Manifest.CallerRef, baseSnapshot.Manifest.PurposeCode, lateCollectionAt,
+	)
+	if err != nil {
+		t.Fatalf("build late-collected historical snapshot: %v", err)
+	}
 	if err := store.SaveOrderBookFactsSnapshot(ctx, snapshot); err != nil {
 		t.Fatalf("save immutable order-book facts snapshot: %v", err)
 	}
@@ -57,18 +65,23 @@ func TestMariaDBOrderBookFactsSnapshotExactSystemAsOfReuse(t *testing.T) {
 		t.Fatalf("different purpose must not be reused, got %v", err)
 	}
 
-	asOf, err := store.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, snapshot.Manifest.Symbol, "risk_review", systemAsOf)
+	sourceCutoff, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.ObservedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceCutoff = sourceCutoff.Add(time.Second)
+	asOf, err := store.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, snapshot.Manifest.Symbol, "risk_review", sourceCutoff)
 	if err != nil || asOf.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
 		t.Fatalf("exact as-of lookup failed: ref=%v err=%v", asOf.Manifest.SnapshotRef, err)
 	}
 	later, err := store.GetLatestOrderBookFactsSnapshotAtOrBefore(
-		ctx, snapshot.Manifest.Symbol, "risk_review", systemAsOf.Add(30*time.Second),
+		ctx, snapshot.Manifest.Symbol, "risk_review", sourceCutoff.Add(30*time.Second),
 	)
 	if err != nil || later.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
 		t.Fatalf("later evaluation must reuse the earlier snapshot: ref=%v err=%v", later.Manifest.SnapshotRef, err)
 	}
 	if _, err := store.GetLatestOrderBookFactsSnapshotAtOrBefore(
-		ctx, snapshot.Manifest.Symbol, "risk_review", systemAsOf.Add(-time.Minute),
+		ctx, snapshot.Manifest.Symbol, "risk_review", sourceCutoff.Add(-2*time.Second),
 	); !errors.Is(err, ErrOrderBookFactsSnapshotNotFound) {
 		t.Fatalf("earlier evaluation must not see a later snapshot, got %v", err)
 	}
