@@ -148,7 +148,7 @@ func TestLimitPoolFactsSnapshotCreatorRejectsReusePublishedAfterRequest(t *testi
 		t.Fatal(err)
 	}
 	if _, err := creator.Create(orderBookPrincipalContext(t), "600036.SH", "2026-11-27", systemAsOf, "risk_review"); err == nil {
-		t.Fatal("a reused snapshot published after the requested system_as_of must be rejected")
+		t.Fatal("a reused snapshot with missing or mismatched payload identity must be rejected")
 	}
 }
 
