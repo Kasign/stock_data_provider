@@ -417,8 +417,8 @@ func fundamentalsRevisionHash(snapshot model.FundamentalsSnapshot) (string, erro
 	fingerprint.RecordedAt = nil
 	fingerprint.Sections = append([]model.FundamentalSection(nil), fingerprint.Sections...)
 	for index := range fingerprint.Sections {
-		fingerprint.Sections[index].FetchedAt = time.Time{}
-		fingerprint.Sections[index].SystemObservedAt = time.Time{}
+		fingerprint.Sections[index].FetchedAt = nil
+		fingerprint.Sections[index].SystemObservedAt = nil
 	}
 	payload, err := json.Marshal(fingerprint)
 	if err != nil {
