@@ -1059,13 +1059,17 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 			eligible := make([]model.FundamentalStatementVersion, 0, len(section.Versions))
 			for _, version := range section.Versions {
 				publicationDate := strings.TrimSpace(version.PublicationDate)
-				availableBeforeAsOf := publicationDate != "" &&
-					(publicationDate < asOfDate || (endOfDay && publicationDate == asOfDate))
-				if availableBeforeAsOf {
-					eligible = append(eligible, version)
-				} else {
-					excludedSection = true
+				if publicationDate == "" {
+					if len(version.Metrics) > 0 {
+						excludedSection = true
+					}
+					continue
 				}
+				// 截止点之后的版本属于正常 PIT 排除，不应反向降低截止点前有效版本的质量。
+				if publicationDate > asOfDate || (publicationDate == asOfDate && !endOfDay) {
+					continue
+				}
+				eligible = append(eligible, version)
 			}
 			section.Versions = eligible
 			section.Metrics = []model.FundamentalMetric{}
@@ -1118,6 +1122,7 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 			} else if section.HasData {
 				section.QualityStatus = model.QualityDegraded
 				section.QualityReasons = appendReason(section.QualityReasons, "pit_statement_preferred_report_type_not_available")
+				excludedSection = true
 			}
 			if !section.HasData {
 				section.QualityStatus = model.QualityUnknown
