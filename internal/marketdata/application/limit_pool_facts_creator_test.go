@@ -64,9 +64,11 @@ func (s *limitPoolSnapshotRepositoryStub) GetReusableLimitPoolFactsSnapshot(
 
 func limitPoolApplicationPools() (*model.LimitPoolSnapshot, *model.LimitPoolSnapshot) {
 	fetchedAt := time.Date(2026, 11, 27, 7, 1, 0, 0, time.UTC)
+	providerTimestamp := time.Date(2026, 11, 27, 7, 0, 0, 0, time.UTC)
 	up := &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: "2026-11-27", Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+		Source: "hithink", ProviderTimestamp: &providerTimestamp,
+		FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
 	}
 	down := &model.LimitPoolSnapshot{
 		PoolType: "down", TradeDate: "2026-11-27", Total: 0, HasData: true,
