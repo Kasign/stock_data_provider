@@ -599,4 +599,22 @@ func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing
 		statuses[0].RecordedAt == nil || !statuses[0].RecordedAt.After(observedAt) {
 		t.Fatalf("security trading status must preserve separate first-observed and DB-recorded times: %+v", statuses[0])
 	}
+
+	// 损坏的最新修订必须使 PIT 读取失败，不能跳过后回退到旧状态。
+	revised := status
+	revised.SourceVersion = "v2"
+	revised.SecurityName = "修订后的证券名称"
+	revised.FetchedAt = fetchedAt.Add(2 * time.Second)
+	if err := store.SaveSecurityTradingStatus(ctx, &revised); err != nil {
+		t.Fatalf("save revised security trading-status record: %v", err)
+	}
+	if _, err := store.db.ExecContext(ctx, `UPDATE market_data_security_trading_status_versions
+SET metadata=?
+WHERE symbol=? AND trade_date=? AND source=?
+ORDER BY recorded_at DESC, id DESC LIMIT 1`, []byte("{\"quality_diagnostics\":\"invalid\"}"), symbol, "2026-10-29", "integration-audit"); err != nil {
+		t.Fatalf("corrupt latest security trading-status revision fixture: %v", err)
+	}
+	if _, err := store.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", asOf); err == nil {
+		t.Fatal("PIT read must fail when the latest security trading-status revision metadata is corrupt")
+	}
 }

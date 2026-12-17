@@ -134,7 +134,8 @@ ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, tradeDate)
 		}
 		snapshot, err := unmarshalSecurityTradingStatusRevisionMetadata(metadata)
 		if err != nil {
-			continue
+			// PIT 读取不能跳过损坏修订再回退到较旧状态，否则会把未知的新状态伪装成历史事实。
+			return nil, fmt.Errorf("decode security-trading-status revision metadata: %w", err)
 		}
 		recordedAt, err := time.ParseInLocation("2006-01-02 15:04:05.000000", recordedAtText, time.UTC)
 		if err != nil {

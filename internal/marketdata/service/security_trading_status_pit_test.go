@@ -106,6 +106,17 @@ func TestSelectSecurityTradingStatusAsOfMarksMissingSourceTimeUnavailable(t *tes
 		!strings.Contains(err.Error(), "source_business_available_time_unknown_for_selected_source") {
 		t.Fatalf("unknown same-source revision must block an older selected status: selected=%+v err=%v", selected, err)
 	}
+
+	// 无效的未知时间记录不能反过来阻断一条有效的历史修订。
+	invalidUnknown := unknown
+	invalidUnknown.FetchedAt = time.Time{}
+	selected, err = selectSecurityTradingStatusAsOf(
+		[]model.SecurityTradingStatusSnapshot{known, invalidUnknown}, known.Symbol, known.TradeDate, cutoff, now,
+	)
+	if err != nil || selected == nil || selected.Source != known.Source ||
+		selected.AvailableAt == nil || !selected.AvailableAt.Equal(knownAvailableAt) {
+		t.Fatalf("invalid unknown-time metadata must not block a valid revision: selected=%+v err=%v", selected, err)
+	}
 }
 
 func TestSelectSecurityTradingStatusAsOfRejectsSourceTimeAfterCutoff(t *testing.T) {

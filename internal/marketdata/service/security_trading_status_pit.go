@@ -64,19 +64,20 @@ func selectSecurityTradingStatusAsOf(
 	sawFutureAvailability := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if candidate.Source == "" || candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
+		if candidate.Source == "" {
+			continue
+		}
+		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+			continue
+		}
+		if candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
 			sawUnknownAvailability = true
-			if candidate.Source != "" {
-				unknownAvailabilitySources[candidate.Source] = struct{}{}
-			}
+			unknownAvailabilitySources[candidate.Source] = struct{}{}
 			continue
 		}
 		availableAt := candidate.AvailableAt.UTC()
 		if availableAt.After(asOf) {
 			sawFutureAvailability = true
-			continue
-		}
-		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
 			continue
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
