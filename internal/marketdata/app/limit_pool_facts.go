@@ -9,7 +9,10 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
-var ErrInvalidLimitPoolFacts = errors.New("invalid limit pool facts payload")
+var (
+	ErrInvalidLimitPoolFacts       = errors.New("invalid limit pool facts payload")
+	ErrLimitPoolFactsSourceTimeUnknown = errors.New("limit pool source business time is unknown")
+)
 
 const (
 	LimitPoolFactsPayloadKind          = "limit_pool"
@@ -75,7 +78,7 @@ func BuildLimitPoolFactsPayload(
 	// 证明来源何时发布了完整池；缺少来源时间时，不能把晚采集的数据冒充历史 PIT 事实。
 	if up.ProviderTimestamp == nil || up.ProviderTimestamp.IsZero() ||
 		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
-		return LimitPoolFactsPayload{}, fmt.Errorf("%w: source_business_available_time_unknown", ErrInvalidLimitPoolFacts)
+		return LimitPoolFactsPayload{}, fmt.Errorf("%w: %w", ErrInvalidLimitPoolFacts, ErrLimitPoolFactsSourceTimeUnknown)
 	}
 	quality, err := limitPoolQuality(up, down)
 	if err != nil {
