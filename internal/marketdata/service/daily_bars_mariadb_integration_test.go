@@ -228,3 +228,68 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 		t.Fatalf("Redis cache hit was not persisted as a PIT revision: %+v", revisions)
 	}
 }
+
+
+func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTradeDate(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	cutoff := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation()).UTC()
+	lateCollectedAt := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	volume := int64(1000)
+	amount := 10000.0
+	makeBar := func(tradeDate string, close float64) model.DailyBar {
+		return model.DailyBar{
+			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
+			Open: close - 0.5, High: close + 0.5, Low: close - 1, Close: close,
+			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+			AdjustmentBasis: model.AdjustmentNone, Source: "historical-pit-integration",
+			SourceVersion: "historical-pit-adapter-v1",
+			FetchedAt: lateCollectedAt, NormalizedAt: lateCollectedAt,
+			SystemObservedAt: &lateCollectedAt,
+			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		}
+	}
+	historical := makeBar("2026-12-11", 1500)
+	future := makeBar("2026-12-12", 1510)
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, future}); err != nil {
+		t.Fatalf("seed late-collected historical revisions: %v", err)
+	}
+
+	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{providerStub}, nil, []provider.DailyBarProvider{providerStub},
+		cache.NewDisabled(), store, time.Second, time.Minute, 10, 100,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil,
+	)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{
+		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("2026-12-11", "2026-12-11")},
+	})
+
+	bars, _, err := svc.DailyBarsAsOf(
+		ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff,
+	)
+	if err != nil {
+		t.Fatalf("DailyBarsAsOf rejected a real historical trade date collected later: %v", err)
+	}
+	if len(bars) != 1 || bars[0].TradeDate != "2026-12-11" || bars[0].Close != historical.Close {
+		t.Fatalf("PIT bars=%+v, want only the 2026-12-11 historical bar", bars)
+	}
+	if !bars[0].FetchedAt.Equal(lateCollectedAt) || !bars[0].NormalizedAt.Equal(lateCollectedAt) ||
+		bars[0].SystemObservedAt == nil || !bars[0].SystemObservedAt.Equal(lateCollectedAt) {
+		t.Fatalf("late collection audit timestamps were not preserved: %+v", bars[0])
+	}
+	if bars[0].FetchedAt.Before(cutoff) {
+		t.Fatalf("fixture must prove collection happened after cutoff: fetched_at=%s cutoff=%s", bars[0].FetchedAt, cutoff)
+	}
+}
