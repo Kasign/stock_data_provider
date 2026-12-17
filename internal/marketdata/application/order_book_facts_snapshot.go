@@ -97,6 +97,13 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if parseErr != nil || reusedObservedAt.After(systemAsOf) {
 				return "", errors.New("reused order-book facts source observation is after the requested research cutoff")
 			}
+			marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
+			if reusedObservedAt.In(marketLocation).Format("2006-01-02") != systemAsOf.In(marketLocation).Format("2006-01-02") {
+				return "", &app.OrderBookFactsInputError{
+					Reason: app.OrderBookFactsInputSourceUnavailable,
+					Detail: "source_observation_trade_date_mismatch",
+				}
+			}
 			reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
 			if parseErr != nil {
 				return "", errors.New("reused order-book facts snapshot has an invalid system_as_of")
