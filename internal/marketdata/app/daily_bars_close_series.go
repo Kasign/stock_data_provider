@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.1.0"
+	DailyBarsCloseSeriesPayloadSchemaVersion = "1.2.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -224,11 +224,23 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 		if bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,
-				fmt.Sprintf("daily-bars close snapshot bar %d is missing PIT observation metadata", index),
+				fmt.Sprintf("daily-bars close snapshot bar %d is missing collection/normalization audit timestamps", index),
 			)
 		}
-		// FetchedAt/NormalizedAt/SystemObservedAt are retained below as audit evidence.
-		// They must not reject a real bar whose trade_date is inside the research window.
+		// ProviderTime 是唯一用于 PIT 准入的来源业务时间；本地采集、归一化和观察时间只作审计。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d source business available time is unknown", index),
+			)
+		}
+		if bar.ProviderTime.After(cutoff) {
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d source data-ready time is after the requested PIT cutoff", index),
+			)
+		}
+		// FetchedAt/NormalizedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,

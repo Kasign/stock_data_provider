@@ -10,7 +10,7 @@ import (
 
 func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *testing.T) {
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
-	observed := cutoff.Add(-time.Minute)
+	observed := cutoff.Add(5 * time.Minute)
 	query := DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
@@ -33,7 +33,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if err != nil {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
-	if got.Payload.SchemaVersion != "1.1.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
+	if got.Payload.SchemaVersion != "1.2.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
 		t.Fatalf("unexpected payload identity: %+v", got.Payload)
 	}
 	if got.Payload.Bars[0].Close != "43.49" || got.Payload.Bars[0].CloseEvidence.SourceToken != "43.4900" {
@@ -113,6 +113,11 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
 		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
+		{name: "source business available time is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ProviderTime = nil }},
+		{name: "source data-ready time is after cutoff", mutate: func(s *DailyBarsV2Snapshot, q *DailyBarsQuery) {
+			future := q.SystemObservedAtCutoff.Add(time.Second)
+			s.Bars[0].ProviderTime = &future
+		}},
 		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
 		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
 		{name: "source name is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},
@@ -151,7 +156,8 @@ func closeSeriesTestBar(tradeDate, closeValue, sourceToken string, fractionDigit
 		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d",
 		AdjustmentBasis: AdjustmentNone,
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
-		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
+		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
+		ProviderTime: closeSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: QualityValid,
 		ExactValues: &DailyBarExactValues{
@@ -198,7 +204,8 @@ func closeSeriesProviderBar(
 		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d",
 		AdjustmentBasis: AdjustmentNone,
 		Source:          source, SourceVersion: sourceVersion,
-		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
+		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
+		ProviderTime: closeSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: QualityValid,
 		ExactValues:   &DailyBarExactValues{Close: closeValue, CloseEvidence: evidence},
@@ -311,3 +318,5 @@ func TestBuildDailyBarsCloseSeriesInputRejectsProviderWithoutInterfaceVersion(t 
 		t.Fatal("BuildDailyBarsCloseSeriesInput() error = nil, want rejection for a source without an interface version")
 	}
 }
+
+func closeSeriesTimePointer(value time.Time) *time.Time { return &value }

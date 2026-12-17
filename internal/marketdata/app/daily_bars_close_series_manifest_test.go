@@ -48,9 +48,9 @@ func TestDailyBarsCloseSeriesSnapshotRejectsTampering(t *testing.T) {
 	}
 
 	asOfTampered := snapshot
-	asOfTampered.Manifest.SystemAsOf = "2026-11-20T07:58:00Z"
+	asOfTampered.Manifest.SystemAsOf = "2026-11-20T07:56:00Z"
 	if err := asOfTampered.Verify(); err == nil {
-		t.Fatal("Verify() accepted bars observed after system_as_of")
+		t.Fatal("Verify() accepted source data-ready time after system_as_of")
 	}
 
 	degradedSnapshot := snapshot
@@ -112,7 +112,7 @@ func TestBuildDailyBarsCloseSeriesSnapshotRejectsUntrustedCallerAndPurpose(t *te
 func closeSeriesSnapshotTestInput(t *testing.T) DailyBarsCloseSeriesInput {
 	t.Helper()
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
-	observed := cutoff.Add(-time.Minute)
+	observed := cutoff.Add(5 * time.Minute)
 	query := DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
@@ -135,4 +135,19 @@ func closeSeriesSnapshotTestInput(t *testing.T) DailyBarsCloseSeriesInput {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
 	return input
+}
+
+func TestDailyBarsCloseSeriesSnapshotRejectsMissingOrFutureProviderTime(t *testing.T) {
+	input := closeSeriesSnapshotTestInput(t)
+	input.Payload.Bars[0].ProviderTime = nil
+	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err == nil {
+		t.Fatal("snapshot accepted a bar without source data-ready time")
+	}
+
+	input = closeSeriesSnapshotTestInput(t)
+	future := input.SystemAsOf.Add(time.Second).Format(time.RFC3339Nano)
+	input.Payload.Bars[0].ProviderTime = &future
+	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err == nil {
+		t.Fatal("snapshot accepted a source data-ready time after system_as_of")
+	}
 }

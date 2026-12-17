@@ -226,8 +226,8 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 			bar.SystemObservedAt == nil || !validCanonicalCloseSeriesUTC(*bar.SystemObservedAt) {
 			return fmt.Errorf("daily-bars close series payload bar %d quality or PIT timestamp is invalid", index)
 		}
-		if bar.ProviderTime != nil && !validCanonicalCloseSeriesUTC(*bar.ProviderTime) {
-			return fmt.Errorf("daily-bars close series payload bar %d provider_time is invalid", index)
+		if bar.ProviderTime == nil || !validCanonicalCloseSeriesUTC(*bar.ProviderTime) {
+			return fmt.Errorf("daily-bars close series payload bar %d provider_time is required and must be canonical UTC", index)
 		}
 		if _, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons); err != nil {
 			return fmt.Errorf("daily-bars close series payload bar %d quality reasons: %w", index, err)
@@ -377,11 +377,12 @@ func calculateDailyBarsCloseSeriesSnapshotRef(manifestFingerprint, payloadFinger
 
 func validateDailyBarsCloseSeriesAsOf(payload DailyBarsCloseSeriesPayload, asOf time.Time) error {
 	for index, bar := range payload.Bars {
-		for _, value := range []string{bar.FetchedAt, bar.NormalizedAt, *bar.SystemObservedAt} {
-			observedAt, err := time.Parse(time.RFC3339Nano, value)
-			if err != nil || observedAt.After(asOf) {
-				return fmt.Errorf("daily-bars snapshot payload bar %d contains data newer than system_as_of", index)
-			}
+		if bar.ProviderTime == nil {
+			return fmt.Errorf("daily-bars snapshot payload bar %d has no source data-ready time", index)
+		}
+		providerAt, err := time.Parse(time.RFC3339Nano, *bar.ProviderTime)
+		if err != nil || providerAt.After(asOf) {
+			return fmt.Errorf("daily-bars snapshot payload bar %d source data-ready time is after system_as_of", index)
 		}
 	}
 	return nil
