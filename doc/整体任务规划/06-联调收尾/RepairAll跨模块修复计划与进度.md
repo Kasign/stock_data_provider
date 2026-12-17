@@ -7,16 +7,16 @@
 
 ## 2026-12-17 当前核验结论
 
-- **当前分支与代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续。最新生产代码为 `c43f063cd28ab0c0ffe6b376c23c21bd1e425e98`，对应回归测试提交 `56f3288b3e1b63f413403b852948dc1986041d0d`；当前文档 HEAD 以分支最新提交为准。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
-- **自动化验收**：前一代码基线 `50e1ef722a84d641de849b76756feac82162fc2c` 的 Required Checks、Go Test Suite、Integration CI 均通过。本轮 Tushare 日线时间改动的初始 Required Checks 曾因 gofmt 失败；已按 CI diff 修正并提交 `c43f063`、`56f3288`。这两个修正提交尚未取得完整 CI 通过结果，不能标记为已验收。
+- **当前分支与代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续。Tushare 日线来源时间修正后，继续补齐 Hithink 估值时间语义核验及 News 具体内容版本绑定门禁；当前生产代码基线以 `e77d23f69fcbb26f4687b5cb7cfba89af3f2a061` 为起点，回归测试及 L3 fixture 后续提交为 `ebb2c5c`、`e4ce334`、`016260d`、`39e869e`。文档同步提交后当前 HEAD 另见分支。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
+- **自动化验收**：前一代码基线 `50e1ef722a84d641de849b76756feac82162fc2c` 的 Required Checks、Go Test Suite、Integration CI 均通过。本轮 Tushare 日线时间初始提交曾因 gofmt 失败，已按 CI 输出修正。其后 CNINFO 版本绑定门禁及回归测试刚提交，尚未取得最新 HEAD 的完整 CI 结果，不能标记为已验收。
 - **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
 - **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
 - **本轮新增 Tushare 日线 PIT 来源时间**：Tushare 官方 `daily` 更新时间窗口为交易日 15:00–17:00；适配器仅在窗口结束后把当日 17:00（北京时间）作为保守 `ProviderTime` 上界。晚采集的历史原始日线可按该来源时间进入 PIT；窗口结束前不声称可用。BaoStock 未取得已核实更新时间契约，Tushare `adj_factor` 仍无来源 `AvailableAt`，两者的相应 PIT 能力继续关闭。
 - **本轮新增 Fundamentals 修正**：发现 `FundamentalsAsOf` 可能从同一来源的旧快照回填来源业务时间未知的财务分区。现按来源和分区汇总未知时间修订，并在该来源所有候选版本中屏蔽对应分区；其他已证明可用的分区仍可返回，若没有任何可用分区则明确报不可用。MariaDB 回归覆盖全量未知时不回退，以及部分分区未知时保留其他有证明的数据。代码提交 `7d1d3ce`、`69be3bd`、`c8bd5cf`、`14e8329`。
-- **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。CNINFO 内容版本缺少修订公开时间时，不把后续版本伪装成历史可用证据；Search Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
+- **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。Source-bound Review 新增独立 `VersionBindingVerified` 门槛；CNINFO 生产配置默认 false，因此披露日候选不能证明当前正文/附件版本在披露日已公开，必须以 `news.available_at.content_version_first_public_time_unproven` 保持不可用。搜索 Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
 - **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
 - **未完成的真实验收**：当前 CI 通过不代表已在目标 NAS 部署，也不代表已经生成一份真实的 2026-12-11 Run。正向 News Evidence → Research → Finalizer → Report 的真实闭环、真实 LLM Gateway 请求和部署后 WebUI 回读仍未验收。
-- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Hithink 估值 `data.timestamp` 已核实为本次响应上游指标元数据的最大有效时间，其他估值 Provider 仍需逐一核实。CNINFO `VersionNo=1` 是本地首次入库序号，不是源端原始版本证明；公告披露日不能证明首次采集前已发生的正文/附件修订版本在当日公开。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
+- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Hithink 估值 `data.timestamp` 已核实为本次响应上游指标元数据的最大有效时间，其他估值 Provider 仍需逐一核实。CNINFO `VersionNo=1` 是本地首次入库序号，不是源端原始版本证明；当前代码已将具体内容版本绑定证明设为独立门禁，CNINFO 生产版本默认不可用，直到取得源端不可变版本或修订时间证据。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
 
 ### 下一步执行顺序
 
