@@ -910,6 +910,68 @@ func TestTushareFundamentalsMarksMissingIndicatorRevisionAtSnapshotLevel(t *test
 	}
 }
 
+
+func TestTushareIndicatorRowsWithoutRevisionBindingAreNotPITValid(t *testing.T) {
+	const period = "20260630"
+	const announcementDate = "20260830"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request tushareIndexWeightRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode Tushare financial request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		fields := strings.Split(request.Fields, ",")
+		if request.APIName != "fina_indicator" {
+			writeTushareTestTable(w, fields, [][]any{})
+			return
+		}
+		values := make([]any, len(fields))
+		for index, field := range fields {
+			switch field {
+			case "ts_code":
+				values[index] = "600519.SH"
+			case "ann_date":
+				values[index] = announcementDate
+			case "end_date":
+				values[index] = period
+			default:
+				values[index] = 1.0
+			}
+		}
+		writeTushareTestTable(w, fields, [][]any{values})
+	}))
+	defer server.Close()
+
+	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
+	snapshot, err := client.FetchFundamentals(context.Background(), "600519.SH", 2026, 2)
+	if err != nil {
+		t.Fatalf("statement data should remain available when indicator revision binding is unknown: %v", err)
+	}
+	if snapshot.QualityStatus != model.QualityDegraded {
+		t.Fatalf("unversioned fina_indicator data must degrade the snapshot, got %s", snapshot.QualityStatus)
+	}
+	for _, definition := range tushareFundamentalDefinitions() {
+		found := false
+		for _, section := range snapshot.Sections {
+			if section.Category != definition.category {
+				continue
+			}
+			found = true
+			if !section.HasData || section.QualityStatus != model.QualityDegraded ||
+				!containsTushareReason(section.QualityReasons, "source_revision_time_unknown") {
+				t.Fatalf("fina_indicator section must remain visible but not PIT-valid: %+v", section)
+			}
+			if section.AvailableAt != nil {
+				t.Fatalf("ann_date must not be promoted to an exact AvailableAt: %+v", section)
+			}
+		}
+		if !found {
+			t.Fatalf("missing Tushare indicator section %s", definition.category)
+		}
+	}
+}
+
 func TestTushareFundamentalsUsesStatementsWhenIndicatorEndpointFails(t *testing.T) {
 	const period = "20260630"
 	const announcementDate = "20260830"
