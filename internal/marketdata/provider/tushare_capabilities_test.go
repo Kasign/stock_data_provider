@@ -1110,16 +1110,16 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	defer server.Close()
 
 	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
-	snapshot, err := client.FetchFundamentals(nil, "600519.SH", 2026, 2)
+	sections, err := client.FetchFundamentalStatements(nil, "600519.SH", 2026, 2)
 	if err != nil {
 		t.Fatalf("FetchFundamentals: %v", err)
 	}
-	if len(snapshot.Sections) != 9 {
-		t.Fatalf("expected six indicator groups plus three statements, got %d sections", len(snapshot.Sections))
+	if len(sections) != 3 {
+		t.Fatalf("expected three statement sections, got %d sections", len(sections))
 	}
 	for _, category := range []string{"income_statement", "balance_sheet", "cash_flow_statement"} {
 		found := false
-		for _, section := range snapshot.Sections {
+		for _, section := range sections {
 			if section.Category == category {
 				expectedReportType := "2"
 				if category == "balance_sheet" {
@@ -1166,7 +1166,7 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 		{category: "cash_flow_statement", key: "other_financing_cash_paid"},
 	} {
 		found := false
-		for _, section := range snapshot.Sections {
+		for _, section := range sections {
 			if section.Category != expectedMetric.category {
 				continue
 			}
