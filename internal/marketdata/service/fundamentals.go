@@ -760,7 +760,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		} else if filtered.QualityStatus == model.QualityDegraded {
 			score = 1
 		}
-		sectionsFingerprint := fundamentalsBusinessFingerprint(filtered.Sections)
+		sectionsFingerprint := fundamentalsBusinessFingerprint(filtered)
 		currentSource := ""
 		if best != nil {
 			currentSource = best.Source
@@ -892,7 +892,11 @@ func mergeFundamentalStatementVersions(
 	return conflicts
 }
 
-func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string {
+func fundamentalsBusinessFingerprint(snapshot *model.FundamentalsSnapshot) string {
+	if snapshot == nil {
+		return ""
+	}
+	sections := snapshot.Sections
 	type metricBusinessValue struct {
 		Key   string  `json:"key"`
 		Value float64 `json:"value"`
@@ -911,8 +915,9 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 	}
 	normalized := make([]sectionBusinessValue, 0, len(sections))
 	for _, section := range sections {
+		sectionSource, sectionSourceVersion := fundamentalSectionSource(snapshot, section)
 		value := sectionBusinessValue{
-			Source: section.Source, SourceVersion: section.SourceVersion,
+			Source: sectionSource, SourceVersion: sectionSourceVersion,
 			Category: section.Category, ReportDate: section.ReportDate,
 			PublicationDate: section.PublicationDate, AvailableAt: section.AvailableAt,
 			HasData: section.HasData, Metrics: make([]metricBusinessValue, 0, len(section.Metrics)),
