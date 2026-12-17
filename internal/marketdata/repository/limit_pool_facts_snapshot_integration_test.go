@@ -12,24 +12,35 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
 )
 
-func validRepositoryLimitPoolFactsSnapshot(t *testing.T) app.LimitPoolFactsSnapshot {
+func repositoryLimitPoolFactsPayload(
+	t *testing.T, sourceAt, fetchedAt time.Time,
+) app.LimitPoolFactsPayload {
 	t.Helper()
-	fetchedAt := time.Date(2026, 11, 27, 7, 1, 0, 0, time.UTC)
 	up := &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: "2026-11-27", Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+		Source: "eastmoney", ProviderTimestamp: &sourceAt, FetchedAt: fetchedAt,
+		QualityStatus: model.QualityValid,
 	}
 	down := &model.LimitPoolSnapshot{
 		PoolType: "down", TradeDate: "2026-11-27", Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+		Source: "eastmoney", ProviderTimestamp: &sourceAt, FetchedAt: fetchedAt,
+		QualityStatus: model.QualityValid,
 	}
 	payload, err := app.BuildLimitPoolFactsPayload(up, down, "600036.SH")
 	if err != nil {
 		t.Fatalf("build limit-pool payload: %v", err)
 	}
+	return payload
+}
+
+func repositoryLimitPoolFactsSnapshot(
+	t *testing.T, sourceAt, fetchedAt, systemAsOf time.Time, purpose string,
+) app.LimitPoolFactsSnapshot {
+	t.Helper()
+	payload := repositoryLimitPoolFactsPayload(t, sourceAt, fetchedAt)
 	sources := []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}}
 	snapshot, err := app.BuildLimitPoolFactsSnapshot(
-		payload, sources, "service:quant", "risk_review", fetchedAt.Add(time.Minute),
+		payload, sources, "service:quant", purpose, systemAsOf,
 	)
 	if err != nil {
 		t.Fatalf("build limit-pool snapshot: %v", err)
@@ -37,7 +48,7 @@ func validRepositoryLimitPoolFactsSnapshot(t *testing.T) app.LimitPoolFactsSnaps
 	return snapshot
 }
 
-func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
+func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceTimeReuse(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
@@ -56,7 +67,10 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 		t.Fatalf("migrate Data schema: %v", err)
 	}
 
-	snapshot := validRepositoryLimitPoolFactsSnapshot(t)
+	sourceAt := time.Date(2026, 11, 27, 7, 0, 0, 0, time.UTC)
+	fetchedAt := sourceAt.Add(time.Minute)
+	systemAsOf := fetchedAt.Add(time.Minute)
+	snapshot := repositoryLimitPoolFactsSnapshot(t, sourceAt, fetchedAt, systemAsOf, "risk_review")
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, snapshot); err != nil {
 		t.Fatalf("save immutable limit-pool facts snapshot: %v", err)
 	}
@@ -72,54 +86,80 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 		t.Fatalf("round-tripped snapshot failed verification: %v", err)
 	}
 
-	systemAsOf, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reused, err := store.GetReusableLimitPoolFactsSnapshot(
-		ctx, "600036.SH", "2026-11-27", "risk_review",
+	reused, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
 	)
 	if err != nil {
-		t.Fatalf("exact reuse lookup failed: %v", err)
+		t.Fatalf("source-time reuse lookup failed: %v", err)
 	}
 	if reused.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
 		t.Fatalf("reuse lookup returned %s, want %s", reused.Manifest.SnapshotRef, snapshot.Manifest.SnapshotRef)
 	}
-	if _, err := store.GetReusableLimitPoolFactsSnapshot(
-		ctx, "600036.SH", "2026-11-26", "risk_review",
+	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-26", "risk_review", systemAsOf,
 	); !errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound) {
 		t.Fatalf("different trade_date must not be reused, got %v", err)
 	}
-	// 多条候选时取最新持久化的同交易日快照；研究截止不参与采集版本排序。
-	secondSnapshot, err := app.BuildLimitPoolFactsSnapshot(
-		snapshot.Payload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
-		"service:quant", "risk_review", systemAsOf.Add(2*time.Hour),
+
+	// 本地采集时间晚于研究截止点，但来源事实时间在截止点内，仍允许复用。
+	lateCollected := repositoryLimitPoolFactsSnapshot(
+		t, sourceAt, fetchedAt.Add(2*time.Hour), systemAsOf.Add(2*time.Hour), "late_collection",
 	)
-	if err != nil {
-		t.Fatalf("build second limit-pool snapshot: %v", err)
+	if err := store.SaveLimitPoolFactsSnapshot(ctx, lateCollected); err != nil {
+		t.Fatalf("save late-collected historical snapshot: %v", err)
 	}
-	if err := store.SaveLimitPoolFactsSnapshot(ctx, secondSnapshot); err != nil {
-		t.Fatalf("save second snapshot: %v", err)
-	}
-	between, err := store.GetReusableLimitPoolFactsSnapshot(
-		ctx, "600036.SH", "2026-11-27", "risk_review",
+	lateReused, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "late_collection", systemAsOf,
 	)
-	if err != nil || between.PayloadFingerprint != snapshot.PayloadFingerprint {
-		t.Fatalf("evaluation between local publications must reuse identical business facts without created_at ordering: snapshot=%+v err=%v", between, err)
-	}
-	latest, err := store.GetReusableLimitPoolFactsSnapshot(
-		ctx, "600036.SH", "2026-11-27", "risk_review",
-	)
-	if err != nil || latest.PayloadFingerprint != snapshot.PayloadFingerprint {
-		t.Fatalf("later evaluation must reuse the same identical business facts: snapshot=%+v err=%v", latest, err)
+	if err != nil || lateReused.Manifest.SnapshotRef != lateCollected.Manifest.SnapshotRef ||
+		!lateReused.Manifest.SystemAsOf.After(systemAsOf) {
+		t.Fatalf("late-collected historical snapshot=%+v err=%v, want source-time eligible snapshot despite later system_as_of", lateReused.Manifest, err)
 	}
 
-	// 没有来源修订时间时，内容不同的同交易日快照不能按本地 created_at 排序猜测版本。
-	conflictingPayload := snapshot.Payload
+	// 同一来源时刻、同一业务内容的重复采集可去重，不按 created_at 或 SystemObservedAt 选择。
+	secondSnapshot := repositoryLimitPoolFactsSnapshot(
+		t, sourceAt, fetchedAt.Add(3*time.Minute), systemAsOf.Add(4*time.Minute), "risk_review",
+	)
+	if err := store.SaveLimitPoolFactsSnapshot(ctx, secondSnapshot); err != nil {
+		t.Fatalf("save duplicate historical snapshot: %v", err)
+	}
+	between, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
+	)
+	if err != nil || between.PayloadFingerprint != snapshot.PayloadFingerprint ||
+		!between.Payload.ObservedAt.Equal(sourceAt) {
+		t.Fatalf("same source-time duplicate reuse=%+v err=%v", between, err)
+	}
+
+	// 来源业务时刻更晚的版本只对更晚 cutoff 可见；早期 cutoff 仍选择早期来源版本。
+	laterSourceAt := sourceAt.Add(30 * time.Minute)
+	laterFetchedAt := laterSourceAt.Add(time.Minute)
+	laterSystemAsOf := laterFetchedAt.Add(time.Minute)
+	laterSnapshot := repositoryLimitPoolFactsSnapshot(
+		t, laterSourceAt, laterFetchedAt, laterSystemAsOf, "risk_review",
+	)
+	if err := store.SaveLimitPoolFactsSnapshot(ctx, laterSnapshot); err != nil {
+		t.Fatalf("save later source revision: %v", err)
+	}
+	beforeLater, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
+	)
+	if err != nil || !beforeLater.Payload.ObservedAt.Equal(sourceAt) {
+		t.Fatalf("earlier research cutoff selected %+v err=%v, want source time %s", beforeLater.Payload, err, sourceAt)
+	}
+	latest, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", laterSystemAsOf,
+	)
+	if err != nil || latest.Manifest.SnapshotRef != laterSnapshot.Manifest.SnapshotRef {
+		t.Fatalf("later research cutoff selected %+v err=%v, want later source revision %s", latest.Manifest, err, laterSnapshot.Manifest.SnapshotRef)
+	}
+
+	// 同一来源时刻内容冲突时必须不可用；早于该来源时刻的 cutoff 不受影响。
+	conflictingPayload := laterSnapshot.Payload
 	conflictingPayload.UpPoolTotal++
 	conflictingSnapshot, err := app.BuildLimitPoolFactsSnapshot(
 		conflictingPayload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
-		"service:quant", "risk_review", systemAsOf.Add(4*time.Hour),
+		"service:quant", "risk_review", laterSystemAsOf.Add(time.Minute),
 	)
 	if err != nil {
 		t.Fatalf("build conflicting limit-pool snapshot: %v", err)
@@ -127,10 +167,15 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, conflictingSnapshot); err != nil {
 		t.Fatalf("save conflicting limit-pool snapshot: %v", err)
 	}
-	if _, err := store.GetReusableLimitPoolFactsSnapshot(
-		ctx, "600036.SH", "2026-11-27", "risk_review",
+	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
+	); err != nil {
+		t.Fatalf("early cutoff must ignore later source conflict: %v", err)
+	}
+	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", laterSystemAsOf.Add(2*time.Minute),
 	); !errors.Is(err, ErrLimitPoolFactsSnapshotConflict) {
-		t.Fatalf("conflicting source contents without revision time must be unavailable, got %v", err)
+		t.Fatalf("same-time conflicting source contents must be unavailable, got %v", err)
 	}
 
 	// 跨数据类隔离：同一张共享表按 payload_kind 分流，order_book 读取不得看到 limit_pool。
