@@ -228,9 +228,12 @@ func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationS
 	if candidate == nil || asOf.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
 		return false
 	}
-	// ProviderReportDate 才是当前模型可表达的整份估值报告日期。
-	// ProviderTimestamp 只是五项指标中的最新有效时间，不能证明每项指标在该时刻已公开。
+	// ProviderTimestamp 是五项估值指标中最新的来源更新时间：它不表示每项指标都在该时刻更新，
+	// 但作为最大更新时间上界，可保守证明所有指标均不晚于该时刻。
 	// FetchedAt/SystemObservedAt 只作采集审计。
+	if candidate.ProviderTimestamp != nil && candidate.ProviderTimestamp.After(asOf) {
+		return false
+	}
 	if candidate.ProviderReportDate != "" {
 		cutoffDate := asOf.In(marketLocation()).Format("2006-01-02")
 		if candidate.ProviderReportDate > cutoffDate {
@@ -250,7 +253,10 @@ func valuationSnapshotBusinessAvailableAt(snapshot *model.ValuationSnapshot) (ti
 	if snapshot == nil {
 		return time.Time{}, false
 	}
-	// ProviderTimestamp 不代表每项估值指标的更新时间，不能作为整份快照的历史准入时间。
+	// ProviderTimestamp 是各估值指标更新时间的最大值；可作为整份快照的保守可用上界。
+	if snapshot.ProviderTimestamp != nil && !snapshot.ProviderTimestamp.IsZero() {
+		return snapshot.ProviderTimestamp.UTC(), true
+	}
 	date, err := time.Parse("2006-01-02", strings.TrimSpace(snapshot.ProviderReportDate))
 	if err != nil {
 		return time.Time{}, false

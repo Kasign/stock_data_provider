@@ -466,7 +466,7 @@ type ValuationItem struct {
 }
 
 // ValuationSnapshot 是一次批量估值查询。ProviderTimestamp 是供应商返回的五项估值中最新有效时间，
-// 不代表每个指标都在该时刻更新，不能作为整份快照的历史可用时间。ProviderReportDate 是日期精度的源端数据日期；SystemObservedAt 是 Data
+// 不代表每个指标都在该时刻更新，但可作为所有指标更新时间的保守上界。ProviderReportDate 是日期精度的源端数据日期；SystemObservedAt 是 Data
 // 将快照记录到本地历史版本的时刻，不代表 Provider 的公开时间。MissingSymbols 记录未返回的请求代码。
 type ValuationSnapshot struct {
 	RequestedSymbols   []string        `json:"requested_symbols"`

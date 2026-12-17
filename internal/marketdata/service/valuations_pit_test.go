@@ -31,13 +31,12 @@ func TestValuationsAsOfRejectsInvalidCutoffBeforeStorageAccess(t *testing.T) {
 
 func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
-	// ProviderTimestamp 晚于截止点也不能单独否定/证明整份快照；以更早的完整报告日期为准。
-	providerTime := asOf.Add(time.Hour)
+	providerTime := asOf.Add(-time.Minute)
 	snapshot := validValuationsForFallbackTest("eastmoney")
 	snapshot.FetchedAt = asOf.Add(-20 * time.Second)
 	snapshot.Items[0].FetchedAt = asOf.Add(-10 * time.Second)
 	snapshot.ProviderTimestamp = &providerTime
-	snapshot.ProviderReportDate = asOf.AddDate(0, 0, -1).Format("2006-01-02")
+	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
 	// 即使缺少本地观察时间，只要来源业务时间明确且数据结构有效，仍可用于历史研究。
 	snapshot.SystemObservedAt = nil
 
@@ -53,6 +52,10 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 			value.Items[0].FetchedAt = time.Time{}
 		}},
 
+		{name: "provider timestamp after cutoff", mutate: func(value *model.ValuationSnapshot) {
+			after := asOf.Add(time.Nanosecond)
+			value.ProviderTimestamp = &after
+		}},
 		{name: "provider report date after cutoff date", mutate: func(value *model.ValuationSnapshot) {
 			value.ProviderReportDate = asOf.AddDate(0, 0, 1).Format("2006-01-02")
 		}},
@@ -69,14 +72,14 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 	}
 }
 
-func TestValuationSnapshotEligibleAsOfRejectsMetricTimestampWithoutReportDate(t *testing.T) {
-	asOf := time.Date(2026, 11, 6, 23, 59, 59, 0, marketLocation())
+func TestValuationSnapshotEligibleAsOfUsesLatestMetricTimestampAsConservativeBound(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	snapshot := validValuationsForFallbackTest("hithink")
-	providerTime := asOf.Add(-time.Hour)
+	providerTime := asOf.Add(-time.Minute)
 	snapshot.ProviderTimestamp = &providerTime
 	snapshot.ProviderReportDate = ""
-	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
-		t.Fatal("latest timestamp among valuation metrics must not substitute for a complete report date")
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("latest timestamp across valuation metrics must conservatively bound all component update times")
 	}
 }
 
@@ -90,15 +93,11 @@ func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntr
 	providerTime := asOf.Add(-time.Minute)
 	snapshot.ProviderTimestamp = &providerTime
 	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
-	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
-		t.Fatal("same-day date-only valuation must be unavailable for an intraday cutoff, regardless of metric timestamp")
-	}
-	snapshot.ProviderReportDate = asOf.AddDate(0, 0, -1).Format("2006-01-02")
 	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
-		t.Fatal("late collection must not reject a valuation report dated before the cutoff")
+		t.Fatal("verified latest metric timestamp before cutoff must make late-collected valuation data eligible")
 	}
 
-	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
+	snapshot.ProviderTimestamp = nil
 	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("date-only same-day valuation must be unavailable for an intraday cutoff")
 	}
@@ -122,7 +121,7 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	}
 	defer db.Close()
 
-	firstProviderTime := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	firstProviderTime := time.Date(2026, 12, 10, 7, 0, 0, 0, time.UTC)
 	initial := validValuationsForFallbackTest("eastmoney")
 	initial.ProviderTimestamp = &firstProviderTime
 	// 仅有报告日期的估值按日期粒度进行 PIT；不同日期才能区分先后修订。
