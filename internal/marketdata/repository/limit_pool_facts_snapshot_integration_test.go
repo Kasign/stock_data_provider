@@ -112,13 +112,13 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceDataReadyTimeReuse(t *te
 	// 同一来源数据就绪时刻的重复采集可去重；FetchedAt/SystemObservedAt 不决定版本。
 	lateCollected := repositoryLimitPoolFactsSnapshot(
 		t, providerAvailableAt, fetchedAt.Add(24*time.Hour),
-		systemAsOf.Add(24*time.Hour), "late_collection",
+		systemAsOf.Add(24*time.Hour), "research_analysis",
 	)
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, lateCollected); err != nil {
 		t.Fatalf("save late-collected historical snapshot: %v", err)
 	}
 	lateReused, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "late_collection", researchCutoff,
+		ctx, "600036.SH", "2026-11-27", "research_analysis", researchCutoff,
 	)
 	lateSystemAsOf, lateTimeErr := time.Parse(time.RFC3339Nano, lateReused.Manifest.SystemAsOf)
 	if err != nil || lateReused.Manifest.SnapshotRef != lateCollected.Manifest.SnapshotRef ||
