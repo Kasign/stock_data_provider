@@ -79,7 +79,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	}
 	if record.AvailableAt.After(systemAsOf) {
 		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
-			ReasonCode: app.TradingFactsInputReasonPITUnavailable,
+			Reason: app.TradingFactsInputPITUnavailable,
 			Detail:     "source_business_available_time_after_research_cutoff",
 		}
 	}
@@ -105,13 +105,14 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 		if parseErr != nil {
 			return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("existing trading-status facts snapshot has invalid available_at: %w", parseErr)
 		}
-		if existingAvailableAt.Equal(record.AvailableAt.UTC()) &&
+		sameOwner := existing.Manifest.CallerRef == callerRef && existing.Manifest.PurposeCode == purpose
+		if sameOwner && existingAvailableAt.Equal(record.AvailableAt.UTC()) &&
 			existing.PayloadFingerprint == snapshot.PayloadFingerprint {
 			snapshot = existing
-		} else if !existingAvailableAt.Before(record.AvailableAt.UTC()) {
+		} else if sameOwner && !existingAvailableAt.Before(record.AvailableAt.UTC()) {
 			return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
-				ReasonCode: app.TradingFactsInputReasonPITUnavailable,
-				Detail:     "stored_source_business_version_conflicts_with_current_pit_record",
+				Reason: app.TradingFactsInputPITUnavailable,
+				Detail: "stored_source_business_version_conflicts_with_current_pit_record",
 			}
 		} else if err := c.repository.SaveSecurityTradingStatusFactsSnapshot(ctx, snapshot); err != nil {
 			return app.SecurityTradingStatusFactsSnapshot{}, err
