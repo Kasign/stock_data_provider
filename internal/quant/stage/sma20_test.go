@@ -169,7 +169,7 @@ func validSMA20Snapshot(snapshotRef string) application.CloseSeriesSnapshot {
 	}
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           snapshotRef,
-		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.1.0",
+		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.2.0",
 		PayloadKind: "daily_bars_close_series",
 		CallerRef:   "principal:service:researchflow", PurposeCode: SMA20PurposeCode,
 		Sources: []application.CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
