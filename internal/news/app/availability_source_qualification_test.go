@@ -174,6 +174,7 @@ func TestQualifyAvailabilityEvidenceRejectsUnqualifiedRevokedAndMismatchedFields
 func TestSourceQualifiedAvailabilityReviewRulePreservesUnknownRevisionTimeReason(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	qualification := testAvailabilitySourceQualification()
+	qualification.VersionBindingVerified = false
 	catalog := &availabilityQualificationCatalogStub{record: qualification}
 	rule, err := NewSourceQualifiedAvailabilityReviewRule(catalog, qualification.ReviewRuleVersion)
 	if err != nil {
