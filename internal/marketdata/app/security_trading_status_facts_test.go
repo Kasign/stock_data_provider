@@ -92,6 +92,16 @@ func TestBuildSecurityTradingStatusFactsSnapshotAllAvailable(t *testing.T) {
 	}
 }
 
+func TestBuildSecurityTradingStatusFactsSnapshotRejectsAvailableAtAfterCutoff(t *testing.T) {
+	asOf := time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)
+	if _, err := BuildSecurityTradingStatusFactsSnapshot(
+		validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis",
+		asOf, asOf.Add(time.Second),
+	); err == nil {
+		t.Fatal("snapshot accepted source available_at after research cutoff")
+	}
+}
+
 func TestSecurityTradingStatusFactsMarksUnavailableAsDegraded(t *testing.T) {
 	payload := validTradingFactsPayload()
 	payload.Facts[2] = SecurityTradingStatusFact{
@@ -293,6 +303,12 @@ func TestSecurityTradingStatusFactsSnapshotRejectsPayloadDrift(t *testing.T) {
 	identityDrift.Manifest.Symbol = "000001.SZ"
 	if err := identityDrift.Verify(); err == nil {
 		t.Fatal("Verify() accepted manifest identity drift")
+	}
+
+	availabilityDrift := snapshot
+	availabilityDrift.Manifest.AvailableAt = availabilityDrift.Manifest.SystemAsOf
+	if err := availabilityDrift.Verify(); err == nil {
+		t.Fatal("Verify() accepted source availability time without matching manifest fingerprint")
 	}
 }
 
