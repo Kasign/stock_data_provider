@@ -154,6 +154,12 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 
 	payload, err := app.BuildLimitPoolFactsPayload(up, down, symbol)
 	if err != nil {
+		if errors.Is(err, app.ErrLimitPoolFactsSourceTimeUnknown) {
+			return "", &app.LimitPoolFactsInputError{
+				Reason: app.LimitPoolFactsInputSourceUnavailable,
+				Detail: "source_business_available_time_unknown",
+			}
+		}
 		return "", err
 	}
 	if !asOfFromObservation && payload.ObservedAt.After(systemAsOf) {
