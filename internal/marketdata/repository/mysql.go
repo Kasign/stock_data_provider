@@ -265,7 +265,10 @@ func (s *Store) UpsertBars(ctx context.Context, bars []model.DailyBar) error {
 	defer tx.Rollback()
 	stmt := `INSERT INTO market_data_daily_bars (symbol,trade_date,period,adjustment_basis,source,open_price,high_price,low_price,close_price,volume_shares,amount_cny,change_percent,fetched_at,normalized_at,quality_status,metadata) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE open_price=VALUES(open_price),high_price=VALUES(high_price),low_price=VALUES(low_price),close_price=VALUES(close_price),volume_shares=VALUES(volume_shares),amount_cny=VALUES(amount_cny),change_percent=VALUES(change_percent),fetched_at=VALUES(fetched_at),normalized_at=VALUES(normalized_at),quality_status=VALUES(quality_status),metadata=VALUES(metadata)`
 	versionStmt := `INSERT INTO market_data_daily_bar_versions (symbol,trade_date,period,adjustment_basis,source,revision_hash,recorded_at,open_price,high_price,low_price,close_price,volume_shares,amount_cny,change_percent,fetched_at,normalized_at,quality_status,metadata) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?)`
-	for _, bar := range bars {
+	for index := range bars {
+		ensureSystemObservedAt(&bars[index].SystemObservedAt, bars[index].FetchedAt)
+		bar := bars[index]
+		bar.RecordedAt = nil
 		metadata, e := marshalDailyBarMetadata(bar)
 		if e != nil {
 			return e
@@ -306,6 +309,7 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.NormalizedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	payload, err := marshalDailyBarMetadata(fingerprint)
 	if err != nil {
 		return "", err
@@ -314,9 +318,9 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// ListBarsAsOf returns the latest recorded revision per source and date that was
-// already observed by the service at asOf. It deliberately returns different
-// providers independently; provider-priority resolution remains a service concern.
+// ListBarsAsOf returns the latest locally persisted revision per source and trade date.
+// recorded_at is retained separately; historical eligibility is determined by trade_date
+// and the Service research cutoff, never by local insertion or observation time.
 func (s *Store) ListBarsAsOf(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int) ([]model.DailyBar, error) {
 	return s.listBarsAsOf(ctx, symbol, start, end, adjust, asOf, limit, nil)
 }
@@ -410,7 +414,7 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 		if err != nil {
 			return nil, fmt.Errorf("parse daily-bar record timestamp: %w", err)
 		}
-		bar.SystemObservedAt = &recordedAt
+		bar.RecordedAt = &recordedAt
 		out = append(out, bar)
 	}
 	if err := rows.Err(); err != nil {
@@ -424,6 +428,7 @@ func fundamentalsRevisionHash(snapshot model.FundamentalsSnapshot) (string, erro
 	fingerprint.NormalizeInstantsUTC()
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	payload, err := json.Marshal(fingerprint)
 	if err != nil {
 		return "", err
@@ -444,9 +449,10 @@ func (s *Store) SaveFundamentals(ctx context.Context, snapshot *model.Fundamenta
 		snapshot.Quarter < 1 || snapshot.Quarter > 4 || snapshot.FetchedAt.IsZero() {
 		return errors.New("fundamentals snapshot identity, period, source or fetched_at is invalid")
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
 	stored.NormalizeInstantsUTC()
-	stored.SystemObservedAt = nil
+	stored.RecordedAt = nil
 	metadata, err := json.Marshal(&stored)
 	if err != nil {
 		return err
@@ -487,6 +493,7 @@ func valuationRevisionHash(snapshot model.ValuationSnapshot) (string, error) {
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	fingerprint.Items = append([]model.ValuationItem(nil), snapshot.Items...)
 	for index := range fingerprint.Items {
 		fingerprint.Items[index].FetchedAt = time.Time{}
@@ -537,8 +544,9 @@ func (s *Store) SaveValuations(ctx context.Context, snapshot *model.ValuationSna
 	if err != nil {
 		return err
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
-	stored.SystemObservedAt = nil
+	stored.RecordedAt = nil
 	metadata, err := json.Marshal(&stored)
 	if err != nil {
 		return err
@@ -604,7 +612,7 @@ func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf t
 		if err != nil {
 			return nil, fmt.Errorf("parse valuation record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {
@@ -649,7 +657,7 @@ ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, year, quarter)
 		if err != nil {
 			return nil, fmt.Errorf("parse fundamentals record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {

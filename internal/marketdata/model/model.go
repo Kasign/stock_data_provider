@@ -126,6 +126,7 @@ type DailyBar struct {
 	AdjustmentPriceScale                  float64         `json:"adjustment_price_scale,omitempty"`
 	AdjustmentPriceOffsetCNY              float64         `json:"adjustment_price_offset_cny,omitempty"`
 	AdjustmentFactorSystemObservedAt      *time.Time      `json:"adjustment_factor_system_observed_at,omitempty"`
+	RecordedAt                            *time.Time      `json:"recorded_at,omitempty"`
 	Source                                string          `json:"source"`
 	SourceVersion                         string          `json:"source_version,omitempty"`
 	ProviderTime                          *time.Time      `json:"provider_timestamp,omitempty"`
@@ -414,6 +415,7 @@ type FundamentalsSnapshot struct {
 	SourceVersion    string               `json:"source_version,omitempty"`
 	FetchedAt        time.Time            `json:"fetched_at"`
 	SystemObservedAt *time.Time           `json:"system_observed_at,omitempty"`
+	RecordedAt      *time.Time           `json:"recorded_at,omitempty"`
 	QualityStatus    QualityStatus        `json:"quality_status"`
 	QualityReasons   []string             `json:"quality_reasons,omitempty"`
 }
@@ -427,6 +429,10 @@ func (s *FundamentalsSnapshot) NormalizeInstantsUTC() {
 	if s.SystemObservedAt != nil {
 		normalized := s.SystemObservedAt.UTC()
 		s.SystemObservedAt = &normalized
+	}
+	if s.RecordedAt != nil {
+		normalized := s.RecordedAt.UTC()
+		s.RecordedAt = &normalized
 	}
 	for index := range s.Sections {
 		if s.Sections[index].AvailableAt != nil {
@@ -472,7 +478,8 @@ type ValuationSnapshot struct {
 	Source             string          `json:"source"`
 	SourceVersion      string          `json:"source_version,omitempty"`
 	FetchedAt          time.Time       `json:"fetched_at"`
-	SystemObservedAt   *time.Time      `json:"-"`
+	SystemObservedAt   *time.Time      `json:"system_observed_at,omitempty"`
+	RecordedAt       *time.Time      `json:"recorded_at,omitempty"`
 	QualityStatus      QualityStatus   `json:"quality_status"`
 	QualityReasons     []string        `json:"quality_reasons,omitempty"`
 }

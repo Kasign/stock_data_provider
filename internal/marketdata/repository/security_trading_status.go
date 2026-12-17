@@ -40,6 +40,7 @@ func securityTradingStatusRevisionHash(snapshot model.SecurityTradingStatusSnaps
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	payload, err := marshalSecurityTradingStatusRevisionMetadata(fingerprint)
 	if err != nil {
 		return "", err
@@ -64,8 +65,9 @@ func (s *Store) SaveSecurityTradingStatus(ctx context.Context, snapshot *model.S
 	if _, err := time.Parse("2006-01-02", snapshot.TradeDate); err != nil {
 		return fmt.Errorf("security-trading-status trade_date is invalid: %w", err)
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
-	stored.SystemObservedAt = nil
+	stored.RecordedAt = nil
 	metadata, err := marshalSecurityTradingStatusRevisionMetadata(stored)
 	if err != nil {
 		return err
@@ -138,7 +140,7 @@ ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, tradeDate)
 		if err != nil {
 			return nil, fmt.Errorf("parse security-trading-status record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {

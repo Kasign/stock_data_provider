@@ -73,6 +73,7 @@ func canonicalRevisionTime(value *time.Time) *time.Time {
 func adjustmentFactorHash(value model.AdjustmentFactor) (string, error) {
 	value.Basis = model.NormalizeAdjustmentFactorBasis(value.Basis)
 	value.SystemObservedAt = nil
+	value.RecordedAt = nil
 	value.FetchedAt = time.Time{}
 	value.ProviderTime = canonicalRevisionTime(value.ProviderTime)
 	value.AvailableAt = canonicalRevisionTime(value.AvailableAt)
@@ -99,7 +100,11 @@ func (s *Store) SaveAdjustmentFactors(ctx context.Context, values []model.Adjust
 	}
 	revisions := make([]revision, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
+	for index := range values {
+		value := values[index]
+		ensureSystemObservedAt(&value.SystemObservedAt, value.FetchedAt)
+		values[index].SystemObservedAt = value.SystemObservedAt
+		value.RecordedAt = nil
 		if err := validateAdjustmentFactorRecord(value); err != nil {
 			return fmt.Errorf("invalid adjustment factor observation for %s on %s: %w", value.Symbol, value.TradeDate, err)
 		}
@@ -207,7 +212,7 @@ ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v
 		if err != nil {
 			return nil, err
 		}
-		value.SystemObservedAt = &at
+		value.RecordedAt = &at
 		out = append(out, value)
 	}
 	return out, rows.Err()
@@ -229,6 +234,7 @@ func nullableDate(value string) any {
 
 func corporateActionHash(value model.CorporateAction) (string, error) {
 	value.SystemObservedAt = nil
+	value.RecordedAt = nil
 	value.FetchedAt = time.Time{}
 	value.AvailableAt = canonicalRevisionTime(value.AvailableAt)
 	payload, err := json.Marshal(value)
@@ -254,7 +260,11 @@ func (s *Store) SaveCorporateActions(ctx context.Context, values []model.Corpora
 	}
 	revisions := make([]revision, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
+	for index := range values {
+		value := values[index]
+		ensureSystemObservedAt(&value.SystemObservedAt, value.FetchedAt)
+		values[index].SystemObservedAt = value.SystemObservedAt
+		value.RecordedAt = nil
 		if strings.TrimSpace(value.Symbol) == "" || strings.TrimSpace(value.ProviderEventID) == "" ||
 			strings.TrimSpace(value.EventType) == "" || strings.TrimSpace(value.Source) == "" ||
 			(strings.TrimSpace(value.SourceVersion) == "" || strings.EqualFold(strings.TrimSpace(value.SourceVersion), "unknown")) ||
@@ -372,7 +382,7 @@ ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.available_at
 		if err != nil {
 			return nil, err
 		}
-		value.SystemObservedAt = &at
+		value.RecordedAt = &at
 		out = append(out, value)
 	}
 	return out, rows.Err()
