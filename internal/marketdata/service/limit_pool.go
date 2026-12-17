@@ -138,10 +138,16 @@ func validateFullLimitPool(poolType, tradeDate, providerName string, snapshot *m
 	if strings.TrimSpace(snapshot.Source) == "" || snapshot.Source != providerName {
 		return errors.New("limit-pool source is missing or does not match the provider")
 	}
-	// ProviderTimestamp 是来源响应观察时间，FetchedAt 是本地采集时间；
-	// 两者均保留作审计，不得用作历史业务有效性门槛。
-	if snapshot.FetchedAt.IsZero() {
-		return errors.New("limit-pool fetched_at is missing")
+	// ProviderTimestamp 按上游契约表示数据就绪时间，是业务可用性证据；
+	// FetchedAt 则是本地采集审计时间，不得用它代替来源数据就绪时间。
+	if snapshot.FetchedAt.IsZero() || snapshot.ProviderTimestamp == nil ||
+		snapshot.ProviderTimestamp.IsZero() ||
+		snapshot.ProviderTimestamp.After(snapshot.FetchedAt) ||
+		snapshot.ProviderTimestamp.In(marketLocation()).Format("2006-01-02") != tradeDate {
+		return errors.New("limit-pool source business available_at is missing or inconsistent with trade_date")
+	}
+	if reportDate := strings.TrimSpace(snapshot.ProviderReportDate); reportDate != "" && reportDate != tradeDate {
+		return fmt.Errorf("limit-pool provider report date does not match requested trade_date: requested=%s returned=%s", tradeDate, reportDate)
 	}
 	// 零行是合法形态：当日该池没有涨跌停证券（强势日跌停常为 0）。
 	// 「零事件」还是「该交易日不可用」是日期级歧义，必须由载荷层结合同日兄弟池判定；
