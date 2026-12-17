@@ -138,13 +138,10 @@ func validateFullLimitPool(poolType, tradeDate, providerName string, snapshot *m
 	if strings.TrimSpace(snapshot.Source) == "" || snapshot.Source != providerName {
 		return errors.New("limit-pool source is missing or does not match the provider")
 	}
-	// 全量池用于历史风险事实时，来源快照时刻是必需证据；不能把本地 FetchedAt
-	// 或请求的 trade_date 当成来源发布时间。缺失时继续尝试下一个 Provider。
-	if snapshot.FetchedAt.IsZero() || snapshot.ProviderTimestamp == nil ||
-		snapshot.ProviderTimestamp.IsZero() ||
-		snapshot.ProviderTimestamp.After(snapshot.FetchedAt) ||
-		snapshot.ProviderTimestamp.In(marketLocation()).Format("2006-01-02") != tradeDate {
-		return errors.New("limit-pool source business timestamp is missing or inconsistent with trade_date")
+	// ProviderTimestamp 是来源响应观察时间，FetchedAt 是本地采集时间；
+	// 两者均保留作审计，不得用作历史业务有效性门槛。
+	if snapshot.FetchedAt.IsZero() {
+		return errors.New("limit-pool fetched_at is missing")
 	}
 	// 零行是合法形态：当日该池没有涨跌停证券（强势日跌停常为 0）。
 	// 「零事件」还是「该交易日不可用」是日期级歧义，必须由载荷层结合同日兄弟池判定；
