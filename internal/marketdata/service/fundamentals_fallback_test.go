@@ -71,7 +71,6 @@ func unknownFundamentalsFallbackSnapshot(source string) *model.FundamentalsSnaps
 	return item
 }
 
-
 func TestFundamentalsAttachesTushareStatementsToSelectedBaostockSnapshot(t *testing.T) {
 	const sourceVersion = "tushare-fundamentals-statements-multiversion-v2"
 	periodDate := fundamentalPeriodEnd(2026, 2)
@@ -134,7 +133,6 @@ func TestFundamentalsAttachesTushareStatementsToSelectedBaostockSnapshot(t *test
 		t.Fatalf("cached statement attempt should not re-fetch the Provider: hit=%v calls=%d err=%v", cacheHit, statements.calls, err)
 	}
 }
-
 
 func TestFundamentalsInvalidOptionalStatementProviderDoesNotBlockBaseSnapshot(t *testing.T) {
 	baseSnapshot := validFundamentalsSnapshotForTest()
