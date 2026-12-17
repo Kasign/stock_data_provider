@@ -244,8 +244,13 @@ func TestOrderBookFactsSnapshotCollectorReusesHistoricalSourceTimeAfterLateColle
 	if err != nil {
 		t.Fatalf("late-collected historical snapshot must be reusable: %v", err)
 	}
-	if ref != lateSnapshot.Manifest.SnapshotRef || repository.saved || repository.lookupCalls != 1 {
-		t.Fatalf("reuse ref=%q saved=%v lookups=%d", ref, repository.saved, repository.lookupCalls)
+	if ref == lateSnapshot.Manifest.SnapshotRef || !repository.saved || repository.lookupCalls != 1 {
+		t.Fatalf("rebound ref=%q saved=%v lookups=%d", ref, repository.saved, repository.lookupCalls)
+	}
+	if repository.snapshot.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) ||
+		!repository.snapshot.Payload.SystemObservedAt.After(cutoff) ||
+		!repository.snapshot.Payload.ObservedAt.Before(cutoff) {
+		t.Fatalf("rebound snapshot must bind Run cutoff while retaining later collection audit: %+v", repository.snapshot)
 	}
 	if !book.ObservedAt.Before(cutoff) || !book.SystemObservedAt.After(cutoff) {
 		t.Fatalf("fixture must have source time before cutoff and collection time after cutoff: %+v", book)
@@ -416,8 +421,13 @@ func TestOrderBookFactsSnapshotCreatorReusesSnapshotCollectedAfterResearchCutoff
 	if err != nil {
 		t.Fatalf("creator must accept source-observed historical facts collected later: %v", err)
 	}
-	if refs.SnapshotRef != lateSnapshot.Manifest.SnapshotRef || refs.AuthorizationRef == "" {
-		t.Fatalf("creator refs = %+v, want reused snapshot and new authorization", refs)
+	if refs.SnapshotRef == lateSnapshot.Manifest.SnapshotRef || refs.SnapshotRef != repository.snapshot.Manifest.SnapshotRef ||
+		refs.AuthorizationRef == "" || !repository.saved {
+		t.Fatalf("creator refs = %+v, want cutoff-bound snapshot and new authorization", refs)
+	}
+	if repository.snapshot.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) ||
+		!repository.snapshot.Payload.SystemObservedAt.After(cutoff) {
+		t.Fatalf("creator snapshot must bind Run cutoff and retain late collection time: %+v", repository.snapshot)
 	}
 }
 
