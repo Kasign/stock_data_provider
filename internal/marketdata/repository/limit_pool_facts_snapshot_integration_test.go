@@ -128,14 +128,33 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	between, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(time.Hour),
 	)
-	if err != nil || between.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
-		t.Fatalf("evaluation between publications must pick the older snapshot: ref=%v err=%v", between.Manifest.SnapshotRef, err)
+	if err != nil || between.PayloadFingerprint != snapshot.PayloadFingerprint {
+		t.Fatalf("evaluation between local publications must reuse identical business facts without created_at ordering: snapshot=%+v err=%v", between, err)
 	}
 	latest, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(3*time.Hour),
 	)
-	if err != nil || latest.Manifest.SnapshotRef != secondSnapshot.Manifest.SnapshotRef {
-		t.Fatalf("evaluation after both publications must pick the newest: ref=%v err=%v", latest.Manifest.SnapshotRef, err)
+	if err != nil || latest.PayloadFingerprint != snapshot.PayloadFingerprint {
+		t.Fatalf("later evaluation must reuse the same identical business facts: snapshot=%+v err=%v", latest, err)
+	}
+
+	// 没有来源修订时间时，内容不同的同交易日快照不能按本地 created_at 排序猜测版本。
+	conflictingPayload := snapshot.Payload
+	conflictingPayload.UpPoolTotal++
+	conflictingSnapshot, err := app.BuildLimitPoolFactsSnapshot(
+		conflictingPayload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
+		"service:quant", "risk_review", systemAsOf.Add(4*time.Hour),
+	)
+	if err != nil {
+		t.Fatalf("build conflicting limit-pool snapshot: %v", err)
+	}
+	if err := store.SaveLimitPoolFactsSnapshot(ctx, conflictingSnapshot); err != nil {
+		t.Fatalf("save conflicting limit-pool snapshot: %v", err)
+	}
+	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(5*time.Hour),
+	); !errors.Is(err, ErrLimitPoolFactsSnapshotConflict) {
+		t.Fatalf("conflicting source contents without revision time must be unavailable, got %v", err)
 	}
 
 	// 跨数据类隔离：同一张共享表按 payload_kind 分流，order_book 读取不得看到 limit_pool。

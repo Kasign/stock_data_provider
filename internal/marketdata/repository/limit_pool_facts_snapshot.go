@@ -118,9 +118,9 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return snapshot, nil
 }
 
-// GetLatestLimitPoolFactsSnapshotAtOrBefore 按精确证券、交易日和用途复用最新历史事实。
-// asOf 只校验调用方传入了有效研究截止时间，不作为快照采集时间过滤条件。
-// Payload.TradeDate 已精确绑定目标交易日，允许事后补采的历史池数据。
+// GetLatestLimitPoolFactsSnapshotAtOrBefore 按精确证券、交易日和用途复用历史事实。
+// asOf 只校验调用方传入了有效研究截止时间，不作为快照采集时间或入库时间过滤条件。
+// 同一业务定位存在不同事实内容时，因来源没有修订可用时间，必须返回冲突而不是按 created_at 猜版本。
 func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 	ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 ) (app.LimitPoolFactsSnapshot, error) {
@@ -134,25 +134,80 @@ func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 		asOf.IsZero() || asOf.Location() != time.UTC {
 		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date, purpose and UTC research cutoff")
 	}
-	var snapshotRef string
-	err := s.db.QueryRowContext(ctx, `SELECT snapshot_ref
+	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.trade_date'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
-ORDER BY created_at DESC, snapshot_ref DESC
-LIMIT 1`,
+ORDER BY snapshot_ref ASC`,
 		app.LimitPoolFactsPayloadKind, symbol, tradeDate, purpose,
-	).Scan(&snapshotRef)
-	if errors.Is(err, sql.ErrNoRows) {
+	)
+	if err != nil {
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("query limit-pool facts snapshots: %w", err)
+	}
+	var snapshotRefs []string
+	for rows.Next() {
+		var snapshotRef string
+		if err := rows.Scan(&snapshotRef); err != nil {
+			_ = rows.Close()
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("scan limit-pool facts snapshot ref: %w", err)
+		}
+		snapshotRefs = append(snapshotRefs, snapshotRef)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("iterate limit-pool facts snapshots: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("close limit-pool facts snapshot rows: %w", err)
+	}
+	if len(snapshotRefs) == 0 {
 		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s",
 			snapshotport.ErrLimitPoolFactsSnapshotNotFound, symbol, tradeDate, purpose)
 	}
-	if err != nil {
-		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("query latest limit-pool facts snapshot: %w", err)
+
+	var selected app.LimitPoolFactsSnapshot
+	var selectedFingerprint string
+	var selectedSources []byte
+	for index, snapshotRef := range snapshotRefs {
+		candidate, err := s.GetLimitPoolFactsSnapshot(ctx, snapshotRef)
+		if err != nil {
+			return app.LimitPoolFactsSnapshot{}, err
+		}
+		if candidate.Manifest.Symbol != symbol || candidate.Manifest.TradeDate != tradeDate ||
+			candidate.Manifest.PurposeCode != purpose {
+			return app.LimitPoolFactsSnapshot{}, errors.New("stored limit-pool facts binding does not match its lookup key")
+		}
+		fingerprint, err := limitPoolFactsBusinessFingerprint(candidate)
+		if err != nil {
+			return app.LimitPoolFactsSnapshot{}, err
+		}
+		sources, err := json.Marshal(candidate.Manifest.Sources)
+		if err != nil {
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("encode limit-pool facts source identity: %w", err)
+		}
+		if index == 0 {
+			selected = candidate
+			selectedFingerprint = fingerprint
+			selectedSources = sources
+			continue
+		}
+		if fingerprint != selectedFingerprint || !bytes.Equal(sources, selectedSources) {
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has multiple source contents without a verifiable revision time",
+				ErrLimitPoolFactsSnapshotConflict, symbol, tradeDate, purpose)
+		}
 	}
-	return s.GetLimitPoolFactsSnapshot(ctx, snapshotRef)
+	return selected, nil
+}
+
+// limitPoolFactsBusinessFingerprint 忽略观察/采集时刻，只比较同一交易日的业务事实内容。
+func limitPoolFactsBusinessFingerprint(snapshot app.LimitPoolFactsSnapshot) (string, error) {
+	payload := snapshot.Payload
+	// 观察时间是审计字段；归一为固定值后计算业务内容指纹。
+	payload.ObservedAt = time.Unix(0, 0).UTC()
+	payload.SystemObservedAt = payload.ObservedAt
+	return fingerprintLimitPoolFactsPayload(payload)
 }
 
 func canonicalLimitPoolFactsSnapshotJSON(snapshot app.LimitPoolFactsSnapshot) ([]byte, []byte, error) {
