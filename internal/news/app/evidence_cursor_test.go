@@ -50,7 +50,7 @@ func TestEvidenceCursorAllowsObservationAfterResearchCutoff(t *testing.T) {
 	last := ResearchEvidenceRecord{
 		NewsID: "news-late", VersionID: "version-late",
 		SystemObservedAt: request.SystemAsOf.Add(time.Second),
-		SystemAsOf: request.SystemAsOf,
+		SystemAsOf:       request.SystemAsOf,
 	}
 	token, err := codec.EncodeNextCursor(request, "snapshot-late", last, now)
 	if err != nil {
