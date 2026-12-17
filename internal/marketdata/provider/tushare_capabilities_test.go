@@ -1074,7 +1074,7 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 			return
 		}
 		if request.APIName == "income" || request.APIName == "cashflow" || request.APIName == "balancesheet" {
-			if !validTushareStatementReportType(request.Params["report_type"]) {
+			if !isTushareStatementReportType(request.Params["report_type"]) {
 				t.Errorf("%s report_type=%q is outside the documented 1..12 range", request.APIName, request.Params["report_type"])
 			}
 		}
