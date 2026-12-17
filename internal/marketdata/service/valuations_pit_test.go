@@ -112,9 +112,11 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	}
 	defer db.Close()
 
-	source := &valuationFallbackTestProvider{
-		name: "eastmoney", snapshot: validValuationsForFallbackTest("eastmoney"),
-	}
+	firstProviderTime := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	initial := validValuationsForFallbackTest("eastmoney")
+	initial.ProviderTimestamp = &firstProviderTime
+	initial.ProviderReportDate = "2026-12-11"
+	source := &valuationFallbackTestProvider{name: "eastmoney", snapshot: initial}
 	svc := NewWithCapabilities(
 		nil, nil, nil, cache.NewDisabled(), store,
 		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil,
@@ -129,9 +131,6 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 		t.Fatalf("fixture must retain degraded quality, got %s", first.QualityStatus)
 	}
 	firstValue := *first.Items[0].PETTM
-	firstProviderTime := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
-	source.snapshot.ProviderTimestamp = &firstProviderTime
-	source.snapshot.ProviderReportDate = "2026-12-11"
 	firstAsOf := firstProviderTime.Add(30 * time.Minute)
 
 	time.Sleep(5 * time.Millisecond)
@@ -151,7 +150,7 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	}
 	latestAsOf := secondProviderTime.Add(time.Minute)
 
-	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstAsOf.Add(-time.Minute))
+	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstProviderTime.Add(-time.Minute))
 	if !errors.Is(err, ErrValuationsAsOfNotFound) || beforeFirst != nil {
 		t.Fatalf("as_of before first observation must be not-found, snapshot=%+v err=%v", beforeFirst, err)
 	}
