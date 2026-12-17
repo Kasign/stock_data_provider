@@ -172,7 +172,6 @@ ORDER BY snapshot_ref ASC`,
 	var selected app.LimitPoolFactsSnapshot
 	var selectedFingerprint string
 	var selectedSources []byte
-	var selectedObservedAt time.Time
 	selectedQuality := -1
 	found := false
 	for _, snapshotRef := range snapshotRefs {
@@ -184,8 +183,9 @@ ORDER BY snapshot_ref ASC`,
 			candidate.Manifest.PurposeCode != purpose {
 			return app.LimitPoolFactsSnapshot{}, errors.New("stored limit-pool facts binding does not match its lookup key")
 		}
-		observedAt := candidate.Payload.ObservedAt.UTC()
-		if !asOf.IsZero() && observedAt.After(asOf) {
+		// ObservedAt 是指定交易日的业务收盘边界；ProviderTimestamp、FetchedAt、
+		// SystemObservedAt 和 Manifest.SystemAsOf 都不能替代该业务时间或参与版本排序。
+		if !asOf.IsZero() && candidate.Payload.ObservedAt.After(asOf) {
 			continue
 		}
 		fingerprint, err := limitPoolFactsBusinessFingerprint(candidate)
@@ -201,27 +201,12 @@ ORDER BY snapshot_ref ASC`,
 			selected = candidate
 			selectedFingerprint = fingerprint
 			selectedSources = sources
-			selectedObservedAt = observedAt
 			selectedQuality = quality
 			found = true
 			continue
 		}
-		if !bytes.Equal(sources, selectedSources) {
-			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has multiple source identities",
-				ErrLimitPoolFactsSnapshotConflict, symbol, tradeDate, purpose)
-		}
-		if observedAt.After(selectedObservedAt) {
-			selected = candidate
-			selectedFingerprint = fingerprint
-			selectedObservedAt = observedAt
-			selectedQuality = quality
-			continue
-		}
-		if observedAt.Before(selectedObservedAt) {
-			continue
-		}
-		if fingerprint != selectedFingerprint {
-			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has conflicting contents at the same source business time",
+		if fingerprint != selectedFingerprint || !bytes.Equal(sources, selectedSources) {
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has conflicting source contents without a source revision timestamp",
 				ErrLimitPoolFactsSnapshotConflict, symbol, tradeDate, purpose)
 		}
 		if quality > selectedQuality ||
@@ -231,7 +216,7 @@ ORDER BY snapshot_ref ASC`,
 		}
 	}
 	if !found {
-		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: no source revision for %s/%s/%s at or before %s",
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: no business trade-date revision for %s/%s/%s at or before %s",
 			snapshotport.ErrLimitPoolFactsSnapshotNotFound, symbol, tradeDate, purpose, asOf.Format(time.RFC3339Nano))
 	}
 	return selected, nil
