@@ -73,7 +73,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	}
 	if record.AvailableAt == nil || record.AvailableAt.IsZero() {
 		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
-			ReasonCode: app.TradingFactsInputReasonPITUnavailable,
+			Reason: app.TradingFactsInputPITUnavailable,
 			Detail:     "source_business_available_time_unknown",
 		}
 	}
