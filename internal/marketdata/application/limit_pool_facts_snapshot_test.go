@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -103,10 +104,28 @@ func TestLimitPoolFactsCollectorRejectsMissingSourceBusinessTime(t *testing.T) {
 	}
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
-	if err == nil {
-		t.Fatal("historical limit-pool facts without a source timestamp must fail closed")
+	if !errors.Is(err, app.ErrLimitPoolFactsSourceUnavailable) {
+		t.Fatalf("historical limit-pool facts without a source timestamp error=%v, want source unavailable", err)
 	}
 	if repository.saved != nil {
 		t.Fatal("facts without source business time must not be persisted")
+	}
+}
+
+func TestLimitPoolFactsCollectorRejectsSourceTimeAfterResearchCutoff(t *testing.T) {
+	repository := &historicalLimitPoolSnapshotRepository{}
+	sourceAvailableAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	reader := &historicalLimitPoolReader{providerTimestamp: &sourceAvailableAt}
+	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
+	if err == nil {
+		t.Fatal("source snapshot published after the research cutoff must fail closed")
+	}
+	if repository.saved != nil {
+		t.Fatal("future source facts must not be persisted as historical PIT evidence")
 	}
 }
