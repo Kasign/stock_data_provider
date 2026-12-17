@@ -77,14 +77,14 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 		if section.SourceVersion != "" && !hasIdentifiableSourceVersion(section.SourceVersion) {
 			return fmt.Errorf("fundamentals section %s has invalid source_version", section.Category)
 		}
-		if !section.FetchedAt.IsZero() && section.FetchedAt.After(now.Add(time.Minute)) {
+		if section.FetchedAt != nil && section.FetchedAt.After(now.Add(time.Minute)) {
 			return fmt.Errorf("fundamentals section %s fetched_at is in the future", section.Category)
 		}
-		if !section.SystemObservedAt.IsZero() && section.SystemObservedAt.After(now.Add(time.Minute)) {
+		if section.SystemObservedAt != nil && section.SystemObservedAt.After(now.Add(time.Minute)) {
 			return fmt.Errorf("fundamentals section %s system_observed_at is in the future", section.Category)
 		}
-		if !section.FetchedAt.IsZero() && !section.SystemObservedAt.IsZero() &&
-			section.SystemObservedAt.Before(section.FetchedAt) {
+		if section.FetchedAt != nil && section.SystemObservedAt != nil &&
+			section.SystemObservedAt.Before(*section.FetchedAt) {
 			return fmt.Errorf("fundamentals section %s was observed before it was fetched", section.Category)
 		}
 		if len(section.Versions) > 0 {
@@ -273,11 +273,13 @@ func stampFundamentalSectionObservation(snapshot *model.FundamentalsSnapshot, ob
 		if strings.TrimSpace(section.Source) == "" && len(section.Versions) == 0 {
 			continue
 		}
-		if section.FetchedAt.IsZero() {
-			section.FetchedAt = observedAt.UTC()
+		if section.FetchedAt == nil || section.FetchedAt.IsZero() {
+			fetchedAt := observedAt.UTC()
+			section.FetchedAt = &fetchedAt
 		}
-		if section.SystemObservedAt.IsZero() {
-			section.SystemObservedAt = observedAt.UTC()
+		if section.SystemObservedAt == nil || section.SystemObservedAt.IsZero() {
+			observed := observedAt.UTC()
+			section.SystemObservedAt = &observed
 		}
 	}
 }
@@ -376,10 +378,12 @@ func (s *DataService) attachFundamentalStatements(
 			if statementSection.ReportDate != fundamentalPeriodEnd(snapshot.Year, snapshot.Quarter) {
 				return fmt.Errorf("fundamental statements provider %s returned an unexpected report date for %s", source, statementSection.Category)
 			}
-			if statementSection.FetchedAt.IsZero() {
-				statementSection.FetchedAt = observedAt
+			if statementSection.FetchedAt == nil || statementSection.FetchedAt.IsZero() {
+				fetchedAt := observedAt
+				statementSection.FetchedAt = &fetchedAt
 			}
-			statementSection.SystemObservedAt = observedAt
+			observed := observedAt
+			statementSection.SystemObservedAt = &observed
 			if len(statementSection.Versions) == 0 {
 				snapshot.QualityStatus = model.QualityDegraded
 				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statement_section_unavailable:"+source+":"+statementSection.Category)
