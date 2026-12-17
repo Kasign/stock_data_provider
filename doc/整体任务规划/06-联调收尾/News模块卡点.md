@@ -86,3 +86,10 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - 历史读取按具体内容版本的已核验 `available_at` 判断；`retention_until` 只用于清理到期载荷，实际载荷已清理才拒绝读取。
 - CNINFO 只提供公告披露日，不能证明后续内容修订版的公开时间；VersionNo 大于 1 且缺少修订时间的版本继续不可用。搜索 Provider 的当前观察结果不能伪装成历史发布证据。
 - 尚未完成目标 NAS 部署、真实 CNINFO 采集验证和一笔含正向 News Evidence 的真实报告 Run。CI 通过不等于新闻历史证据链验收通过。
+
+
+## 2026-12-17 CNINFO 首次本地观察版本边界
+
+- `VersionNo` 是本地 Repository 版本序号，不是 CNINFO 源端修订号。`VersionNo=1` 只代表本地首次保存，不能证明该内容是源端首次公开版本。
+- `announcementTime` 只证明公告披露日；若公告正文/附件在本系统首次采集前已被源端修改，当前内容仍可能被本地记为 VersionNo=1。没有源端修订时间或公告 ID/附件不可变性证明时，无法证明这个具体内容版本在披露日已经公开。
+- 需要取得 CNINFO 官方不可变性依据，或绑定具体内容版本的源端发布时间/修订时间。验证完成前，CNINFO 首次本地观察版本的历史可用性仍是未关闭卡点；不得仅凭本地 VersionNo=1 放行严格历史 News Evidence。
