@@ -375,6 +375,15 @@ func (r *SourceQualifiedAvailabilityReviewRule) EvaluateSourceBound(
 			ReasonCode: "availability.source_qualification_revoked",
 		}, nil
 	}
+	// CNINFO announcementTime 只能证明公告披露日，不能证明本系统首次观察到的
+	// 具体正文/附件版本在该日已经公开。VersionNo 是本地序号，不能补足源端版本证明。
+	// 在取得不可变公告版本或源端修订时间证据前，所有 CNINFO 版本均不得进入严格 PIT。
+	if binding.ProviderCode == "cninfo" {
+		return AvailabilityEvidenceReview{
+			Outcome:    AvailabilityEvidenceReviewIneligible,
+			ReasonCode: "news.available_at.content_version_first_public_time_unproven",
+		}, nil
+	}
 	if evidence.ParseStatus != domain.AvailabilityTimeParsed {
 		reasonCode := "availability.parsed_not_verified"
 		if evidence.ParseReasonCode == "news.available_at.content_version_update_time_unknown" {
