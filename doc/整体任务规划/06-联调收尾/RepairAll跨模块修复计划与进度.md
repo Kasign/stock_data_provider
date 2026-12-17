@@ -7,7 +7,7 @@
 
 ## 2026-12-17 当前核验结论
 
-- **当前分支与代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续。Tushare 日线来源时间修正后，继续补齐 Hithink 估值时间语义核验及 News 具体内容版本绑定门禁；当前生产代码基线以 `e77d23f69fcbb26f4687b5cb7cfba89af3f2a061` 为起点，回归测试及 L3 fixture 后续提交为 `ebb2c5c`、`e4ce334`、`016260d`、`39e869e`、`4b4a168`；Review 失败原因顺序修正提交 `971a9c7`。文档同步提交后当前 HEAD 另见分支。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
+- **当前分支与代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续。Tushare 日线来源时间修正后，继续补齐 Hithink 估值时间语义核验及 News 具体内容版本绑定门禁；当前生产代码基线以 `e77d23f69fcbb26f4687b5cb7cfba89af3f2a061` 为起点，回归测试及 L3 fixture 后续提交为 `ebb2c5c`、`e4ce334`、`016260d`、`39e869e`、`4b4a168`、`fef380f`、`361b101`、`bcbd577`、`af371f1`；Review 失败原因顺序修正提交 `971a9c7`，CNINFO 默认资格显式关闭提交 `09c244e`。文档同步提交后当前 HEAD 另见分支。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
 - **自动化验收**：前一代码基线 `50e1ef722a84d641de849b76756feac82162fc2c` 的 Required Checks、Go Test Suite、Integration CI 均通过。本轮 Tushare 日线时间初始提交曾因 gofmt 失败，已按 CI 输出修正。其后 CNINFO 版本绑定门禁及回归测试刚提交，尚未取得最新 HEAD 的完整 CI 结果，不能标记为已验收。
 - **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
 - **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
