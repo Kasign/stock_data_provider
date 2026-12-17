@@ -28,7 +28,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	}
 
 	asOf := request.SystemAsOf.UTC()
-	query := evidencePITSelect + ` WHERE v.news_id = ?`
+	query := evidencePITSelect + ` WHERE o.payload_purged_at IS NULL AND v.news_id = ?`
 	args := []any{request.NewsID}
 	if request.VersionID != "" {
 		query += " AND v.version_id = ?"
@@ -210,7 +210,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 	) AS (` + evidencePITSelect + `)
 		SELECT COUNT(DISTINCT v.news_id)
 		FROM evidence_versions v
-		WHERE v.available_at IS NOT NULL AND v.available_at <= ?
+		WHERE v.payload_purged_at IS NULL AND v.available_at IS NOT NULL AND v.available_at <= ?
 		AND EXISTS (
 			SELECT 1 FROM evidence_versions other
 			WHERE other.news_id = v.news_id
@@ -331,9 +331,7 @@ const evidencePITSelect = `SELECT
 	FROM news_item_versions v
 	INNER JOIN news_observations o
 		ON o.observation_id = v.observation_id AND o.news_id = v.news_id
-	INNER JOIN news_items i ON i.news_id = v.news_id
-	-- 载荷是否仍存在决定能否读取；retention_until 仅供清理任务筛选，不是 PIT 准入条件。
-	WHERE o.payload_purged_at IS NULL`
+	INNER JOIN news_items i ON i.news_id = v.news_id`
 
 func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	var result app.EvidencePITRecord
