@@ -63,8 +63,14 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 			return fmt.Errorf("unsupported or duplicate fundamentals section %q", section.Category)
 		}
 		seen[section.Category] = true
-		if section.HasData != (len(section.Metrics) > 0) {
-			return fmt.Errorf("fundamentals section %s has inconsistent has_data/metrics", section.Category)
+		sectionHasData := len(section.Metrics) > 0
+		for _, version := range section.Versions {
+			if len(version.Metrics) > 0 {
+				sectionHasData = true
+			}
+		}
+		if section.HasData != sectionHasData {
+			return fmt.Errorf("fundamentals section %s has inconsistent has_data/metrics/versions", section.Category)
 		}
 		if section.QualityStatus != model.QualityValid && section.QualityStatus != model.QualityDegraded && section.QualityStatus != model.QualityUnknown {
 			return fmt.Errorf("fundamentals section %s has unsupported quality %q", section.Category, section.QualityStatus)
@@ -102,6 +108,51 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 					return fmt.Errorf("fundamentals section %s available_at conflicts with report/publication date", section.Category)
 				}
 			}
+			for _, version := range section.Versions {
+				if !validTushareStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
+					len(version.ContentHash) != 64 {
+					return fmt.Errorf("fundamentals section %s has invalid statement version identity", section.Category)
+				}
+				if version.QualityStatus != model.QualityValid && version.QualityStatus != model.QualityDegraded && version.QualityStatus != model.QualityUnknown {
+					return fmt.Errorf("fundamentals section %s statement version has unsupported quality %q", section.Category, version.QualityStatus)
+				}
+				for _, dateValue := range []struct{name, value string}{
+					{name: "announcement_date", value: version.AnnouncementDate},
+					{name: "actual_announcement_date", value: version.ActualAnnouncementDate},
+					{name: "publication_date", value: version.PublicationDate},
+				} {
+					if dateValue.value == "" {
+						continue
+					}
+					parsed, dateErr := time.Parse("2006-01-02", dateValue.value)
+					if dateErr != nil || parsed.Format("2006-01-02") != dateValue.value ||
+						dateValue.value < section.ReportDate || dateValue.value > today {
+						return fmt.Errorf("fundamentals section %s statement version has invalid %s", section.Category, dateValue.name)
+					}
+				}
+				wantPublicationDate := version.ActualAnnouncementDate
+				if wantPublicationDate == "" {
+					wantPublicationDate = version.AnnouncementDate
+				}
+				if version.PublicationDate != wantPublicationDate {
+					return fmt.Errorf("fundamentals section %s statement version publication date conflicts with source announcement dates", section.Category)
+				}
+				if version.PublicationDate == "" && version.QualityStatus == model.QualityValid {
+					return fmt.Errorf("fundamentals section %s statement version cannot be valid without publication date", section.Category)
+				}
+				seenVersionMetricKeys := make(map[string]struct{}, len(version.Metrics))
+				for _, metric := range version.Metrics {
+					key := strings.TrimSpace(metric.Key)
+					if key == "" || strings.TrimSpace(metric.Name) == "" || strings.TrimSpace(metric.Unit) == "" ||
+						strings.TrimSpace(metric.SourceField) == "" || math.IsNaN(metric.Value) || math.IsInf(metric.Value, 0) {
+						return fmt.Errorf("fundamentals section %s statement version has invalid metric metadata/value", section.Category)
+					}
+					if _, exists := seenVersionMetricKeys[key]; exists {
+						return fmt.Errorf("fundamentals section %s statement version has duplicate metric key %q", section.Category, key)
+					}
+					seenVersionMetricKeys[key] = struct{}{}
+				}
+			}
 			if section.QualityStatus != model.QualityValid {
 				allValid = false
 			}
@@ -136,6 +187,15 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 		return errors.New("fundamentals snapshot cannot be valid with missing/incomplete sections")
 	}
 	return nil
+}
+
+func validTushareStatementReportType(value string) bool {
+	switch value {
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12":
+		return true
+	default:
+		return false
+	}
 }
 
 func fundamentalsCacheTTL(snapshot *model.FundamentalsSnapshot) time.Duration {
