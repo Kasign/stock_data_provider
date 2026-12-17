@@ -1746,14 +1746,14 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	}
 	// 证据仍在库中但 retention_until 已过期时，也必须立即拒绝读取，不能等待清理器运行。
 	expiredRequest := app.GetEvidenceRequest{
-		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now.Add(time.Minute),
+		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now,
 	}
 	if _, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); !errors.Is(err, app.ErrEvidencePITNotFound) {
 		t.Fatalf("expired but unpurged availability evidence error = %v, want PIT not found", err)
 	}
 	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
-		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now.Add(time.Minute),
+		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now,
 		Filters: &app.EvidenceQueryFilters{
 			NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"},
 		},
