@@ -223,6 +223,22 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertAvailableAt(now, &candidateAvailableAt)
 	assertListCount(now, 1)
 
+	// 业务发布时间早于研究截止点时，晚采集、晚完成审核的真实历史版本仍可使用。
+	lateCollectionCutoff := candidateAvailableAt.Add(time.Minute)
+	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
+	assertListCount(lateCollectionCutoff, 1)
+
+	// 保留期已过但证据载荷尚未清理时，保留期不能被误当成历史业务有效性门槛。
+	expiredRetention := now.Add(-100 * time.Millisecond)
+	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, expiredRetention, observationID); err != nil {
+		t.Fatalf("expire Observation retention: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence SET retention_until = ? WHERE evidence_id = ?`, expiredRetention, evidenceID); err != nil {
+		t.Fatalf("expire availability Evidence retention: %v", err)
+	}
+	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
+	assertListCount(lateCollectionCutoff, 1)
+
 	// PIT 读取必须独立验证 selected_evidence_id 属于 considered_evidence_ids；
 	// 即使数据库中存在绕过 Domain Validator 的异常历史决策，也不能采信。
 	invalidDecisionID := "availability-pit-decision-4-" + suffix

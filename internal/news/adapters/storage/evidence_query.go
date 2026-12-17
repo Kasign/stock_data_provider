@@ -27,9 +27,8 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	}
 
 	asOf := request.SystemAsOf.UTC()
-	query := evidencePITSelect + ` WHERE v.news_id = ?
-		AND v.observed_at <= ? AND o.observed_at <= ?`
-	args := []any{asOf, asOf, asOf, asOf, asOf, request.NewsID, asOf, asOf}
+	query := evidencePITSelect + ` WHERE v.news_id = ?`
+	args := []any{asOf, request.NewsID}
 	if request.VersionID != "" {
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
@@ -40,7 +39,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		query += " HAVING available_at IS NOT NULL"
 	}
 	if request.VersionID == "" {
-		query += " ORDER BY v.observed_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
+		query += " ORDER BY available_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
 	}
 
 	record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
@@ -66,25 +65,31 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		return nil, app.ErrInvalidEvidenceQuery
 	}
 	filters := request.Filters
-	query := evidencePITSelect + ` WHERE
-		v.observed_at <= ? AND o.observed_at <= ?
+	// 先按来源业务可用时间筛选，再从每条新闻中选取截止点前可用的最新内容版本。
+	// 这样即使旧版本在截止日之后才被采集，也不会因为 observed_at 较晚而被排除；
+	// 截止日之后才公开的修订版本则不会覆盖截止点前的版本。
+	query := `WITH evidence_versions (
+		observation_id, idempotency_key, source_id, provider_code, query_dimension,
+		endpoint_id, source_policy_version_id, endpoint_policy_version_id,
+		provider_output_policy_ref, provider_output_policy_version_id, policy_evaluated_at,
+		candidate_json, observation_observed_at, retention_until, payload_purged_at,
+		identity_status, observation_news_id, reason_code, version_id, news_id,
+		version_no, fingerprint, title, publisher_name, publisher_domain, author,
+		published_at, version_observed_at, version_observation_id, available_at, canonical_url
+	) AS (` + evidencePITSelect + `) SELECT * FROM evidence_versions v
+		WHERE v.available_at IS NOT NULL AND v.available_at <= ?
 		AND NOT EXISTS (
-			SELECT 1
-			FROM news_item_versions newer
-			INNER JOIN news_observations newer_observation
-				ON newer_observation.observation_id = newer.observation_id
-				AND newer_observation.news_id = newer.news_id
+			SELECT 1 FROM evidence_versions newer
 			WHERE newer.news_id = v.news_id
-				AND newer.observed_at <= ?
-				AND newer_observation.observed_at <= ?
+				AND newer.available_at IS NOT NULL AND newer.available_at <= ?
 				AND (
-					newer.observed_at > v.observed_at OR
-					(newer.observed_at = v.observed_at AND newer.version_no > v.version_no) OR
-					(newer.observed_at = v.observed_at AND newer.version_no = v.version_no AND newer.version_id > v.version_id)
+					newer.available_at > v.available_at OR
+					(newer.available_at = v.available_at AND newer.version_no > v.version_no) OR
+					(newer.available_at = v.available_at AND newer.version_no = v.version_no AND newer.version_id > v.version_id)
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()
-	args := []any{asOf, asOf, asOf, asOf, asOf, asOf, asOf, asOf, asOf}
+	args := []any{asOf, asOf, asOf}
 	if len(filters.NewsIDs) > 0 {
 		query += " AND v.news_id IN (" + evidencePlaceholders(len(filters.NewsIDs)) + ")"
 		for _, value := range filters.NewsIDs {
@@ -92,7 +97,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		}
 	}
 	if len(filters.SourceRefs) > 0 {
-		query += " AND o.source_id IN (" + evidencePlaceholders(len(filters.SourceRefs)) + ")"
+		query += " AND v.source_id IN (" + evidencePlaceholders(len(filters.SourceRefs)) + ")"
 		for _, value := range filters.SourceRefs {
 			args = append(args, value)
 		}
@@ -105,17 +110,16 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		query += " AND v.published_at <= ?"
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
-	// Keep unavailable/unknown source-time records out of strict PIT snapshots.
-	query += " HAVING available_at IS NOT NULL"
+	// 不可证明来源业务可用时间的版本不进入严格历史快照。
 	if filters.AvailableAtFrom != nil {
-		query += " AND available_at >= ?"
+		query += " AND v.available_at >= ?"
 		args = append(args, filters.AvailableAtFrom.UTC())
 	}
 	if filters.AvailableAtTo != nil {
-		query += " AND available_at <= ?"
+		query += " AND v.available_at <= ?"
 		args = append(args, filters.AvailableAtTo.UTC())
 	}
-	query += " ORDER BY v.observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
+	query += " ORDER BY v.available_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
 	args = append(args, app.MaximumEvidenceSnapshotSize+1)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -167,9 +171,8 @@ const evidencePITSelect = `SELECT
 				SELECT MAX(latest_decision.decision_seq)
 				FROM news_version_availability_decisions latest_decision
 				WHERE latest_decision.version_id = v.version_id
-					AND latest_decision.recorded_at <= ?
 			)
-			AND availability_decision.recorded_at <= ?
+			
 			AND availability_decision.status = 'verified'
 			AND JSON_CONTAINS(availability_decision.considered_evidence_ids,
 				JSON_QUOTE(availability_decision.selected_evidence_id)) = 1
@@ -184,11 +187,8 @@ const evidencePITSelect = `SELECT
 			AND availability_evidence.recorded_at >= availability_evidence.observed_at
 			AND availability_evidence.recorded_at <= availability_decision.recorded_at
 			AND availability_evidence.observed_at <= availability_decision.recorded_at
-			AND availability_evidence.recorded_at <= ?
-			AND availability_evidence.observed_at <= ?
 			AND availability_evidence.retention_until > availability_evidence.recorded_at
 			AND availability_evidence.retention_until > availability_decision.recorded_at
-			AND availability_evidence.retention_until > UTC_TIMESTAMP(6)
 			AND availability_evidence.retention_until <= o.retention_until
 			AND availability_evidence.payload_purged_at IS NULL
 			AND availability_evidence.raw_value IS NOT NULL
@@ -211,10 +211,8 @@ const evidencePITSelect = `SELECT
 				(availability_evidence.evidence_hash IS NOT NULL AND availability_evidence.evidence_hash <> '')
 			)
 			AND o.payload_purged_at IS NULL
-			AND o.retention_until > UTC_TIMESTAMP(6)
+			-- 来源业务可用时间是历史准入依据；观察、审核和入库时刻只作审计。
 			AND availability_evidence.candidate_available_at_utc IS NOT NULL
-			-- A conservative disclosure-date boundary can be later than the first Feed observation.
-			-- Strict PIT compares it with the Run cutoff, not the earlier observation.
 			AND availability_evidence.candidate_available_at_utc <= ?
 		LIMIT 1
 	) AS available_at,

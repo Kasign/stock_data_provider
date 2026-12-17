@@ -74,15 +74,14 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 			record.Version.ObservationID != record.Observation.ID ||
 			record.Observation.NewsID != record.Version.NewsID ||
 			record.Version.ObservedAt.IsZero() ||
-			record.Observation.ObservedAt.IsZero() ||
-			record.Version.ObservedAt.After(request.SystemAsOf) ||
-			record.Observation.ObservedAt.After(request.SystemAsOf) {
+			record.Observation.ObservedAt.IsZero() {
 			return EvidenceSnapshot{}, ErrInvalidEvidenceSnapshot
 		}
 		items = append(items, EvidenceSnapshotItem{
 			NewsID:           record.Version.NewsID,
 			VersionID:        record.Version.ID,
 			ObservationID:    record.Observation.ID,
+			// SystemObservedAt 是审计信息，允许晚于历史研究截止点。
 			SystemObservedAt: record.Version.ObservedAt.UTC(),
 		})
 	}
