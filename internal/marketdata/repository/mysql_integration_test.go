@@ -172,6 +172,10 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 	action.CashDividendCNY = &cashV2
 	action.SourceVersion = "v2"
 	action.FetchedAt = time.Now().UTC()
+	// 修订版本必须使用独立、可验证且晚于 v1 的业务可用时间；
+	// 不能复用 v1 的 AvailableAt，否则历史截止点无法区分两个内容版本。
+	actionV2AvailableAt := actionFirstAsOf.Add(time.Second)
+	action.AvailableAt = &actionV2AvailableAt
 	time.Sleep(3 * time.Millisecond)
 	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
 		store.Close()
