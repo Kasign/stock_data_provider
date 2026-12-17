@@ -35,6 +35,8 @@
 - `ann_date`、`f_ann_date`，以及 PIT 使用的 `publication_date`
 - 当前适配器请求字段集合的原始 JSON 值及已映射指标。它不是 Tushare 全量字段目录；未请求字段不宣称已采集。
 - 本地复合身份键 `VersionKey` 和内容指纹 `ContentHash`。二者不是 Tushare 原始版本 ID。
+- 分区来源 `Source/SourceVersion`，可独立于快照主来源，避免将 Tushare 报表错误归属给 BaoStock 指标快照。
+- 分区级 `FetchedAt/SystemObservedAt`，以及数据库行级 `RecordedAt`。这些本地时间只作审计，不参与 PIT 准入或来源内容指纹。
 - `FetchedAt`、`SystemObservedAt`、`RecordedAt` 仅作为本地采集/观察/入库审计信息。
 
 ## 四、PIT 规则
@@ -64,7 +66,8 @@
 
 ### TFS-03：历史 PIT 读取
 - 逐条筛选三大报表来源版本，不按整个 Snapshot 的最新时间统一裁切。
-- 合并 append-only 本地快照中曾经观察到的历史版本，防止后续接口响应不再返回旧行时丢失已保存证据。
+- 按分区的有效来源和来源版本合并 append-only 本地快照中曾经观察到的历史版本，防止后续接口响应不再返回旧行时丢失已保存证据。
+- 版本内容指纹排除分区级采集/观察时间；相同内容不会因为重复采集而制造新的内容修订。
 - 日期精度只在 EOD cutoff 下准入；同一来源身份冲突时失败关闭。
 - 保持 BaoStock 未知修订时间的原有失败关闭规则。
 
@@ -93,7 +96,10 @@
 - `f_ann_date` 优先作为实际公告日期；缺失时回退 `ann_date` 并降级；两者均缺失的行保留为未知版本但不能用于 PIT。
 - 同一来源身份的重复相同内容去重；同一身份出现不同内容时保留冲突内容，PIT 不按本地时间猜测。
 - 复用现有 `market_data_fundamental_versions.metadata` JSON 持久化，没有新增重复表或 Migration。
-- `FundamentalsAsOf` 合并同一来源 append-only 快照中已保存的报表版本，再按公告日期和 cutoff 过滤；同日日期精度仅在北京时间 23:59:59 收盘后 cutoff 准入。
+- 新增独立 `FundamentalStatementsProvider` 接口；Server/MarketData Bootstrap 注册启用的报表 Provider。
+- `DataService.Fundamentals` 在选出六类指标基础快照后，把 Tushare 三大报表版本并入对应分区；每个报表分区保留自己的 `Source/SourceVersion`，不改变快照主来源。
+- Fundamentals 缓存键升级到 `md:v2:fundamentals`，避免复用旧结构缓存。
+- `FundamentalsAsOf` 按分区来源/来源版本合并 append-only 已保存报表版本，再按公告日期和 cutoff 过滤；同日日期精度仅在北京时间 23:59:59 收盘后 cutoff 准入。未来版本被排除是正常 PIT 行为，不反向降低截止点前有效版本的质量。
 - 已增加 Provider 多版本测试、历史 PIT 选择测试、跨快照版本合并/冲突测试、MariaDB 持久化与历史回读集成测试代码。
 
 ### 尚未完成
