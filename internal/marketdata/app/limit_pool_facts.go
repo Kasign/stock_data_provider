@@ -77,7 +77,7 @@ func BuildLimitPoolFactsPayload(
 	// 等本地采集观察审计时间。历史 PIT 必须有该业务可用时间证据。
 	if up.ProviderTimestamp == nil || up.ProviderTimestamp.IsZero() ||
 		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
-		return LimitPoolFactsPayload{}, fmt.Errorf("%w: source_business_available_time_unknown", ErrInvalidLimitPoolFacts)
+		return LimitPoolFactsPayload{}, fmt.Errorf("%w: %w", ErrInvalidLimitPoolFacts, ErrLimitPoolFactsSourceTimeUnknown)
 	}
 	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
 	for _, pool := range []*model.LimitPoolSnapshot{up, down} {
