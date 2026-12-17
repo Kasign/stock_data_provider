@@ -431,7 +431,7 @@ type FundamentalSection struct {
 	PublicationDate  string     `json:"publication_date,omitempty"`
 	// AvailableAt 是该财务分区首次可供市场参与者使用的精确时间；日期精度的报表版本不填此字段。
 	// 它不同于报告期末、供应商更新时间和本服务采集时间。
-	AvailableAt            *time.Time                     `json:"available_at,omitempty"`
+	AvailableAt            *time.Time                    `json:"available_at,omitempty"`
 	ReportType             string                        `json:"report_type,omitempty"`
 	PreferredReportType    string                        `json:"preferred_report_type,omitempty"`
 	CompanyType            string                        `json:"company_type,omitempty"`
