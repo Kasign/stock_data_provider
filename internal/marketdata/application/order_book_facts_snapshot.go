@@ -56,8 +56,9 @@ func NewOrderBookFactsSnapshotCollector(
 // 指定 systemAsOf 时复用不晚于该时点的快照；零值用于 Run 前准备，必须重新读取盘口，
 // 避免把上一次 Run 的旧盘口当成当前可成交量。
 //
-// systemAsOf 为零值时，快照时点使用 Provider 返回的实际系统观测时刻。Run 创建后，
-// Stage Creator 会按 Run.SystemAsOf 复用这份更早发布的快照并签发授权。
+// systemAsOf 为零值时，Manifest.SystemAsOf 使用 Provider 返回的实际系统观测时刻。
+// Run 创建后，Stage Creator 按来源 ObservedAt 筛选；若原 Manifest.SystemAsOf 晚于 Run cutoff，
+// 会重新生成绑定当前 Run cutoff 的 Manifest，Payload.SystemObservedAt 仍保留真实采集时刻。
 func (c *OrderBookFactsSnapshotCollector) Persist(
 	ctx context.Context, symbol string, systemAsOf time.Time, purpose string,
 ) (string, error) {
