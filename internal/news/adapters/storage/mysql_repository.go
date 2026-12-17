@@ -272,8 +272,7 @@ func (r *MySQLRepository) AppendAvailabilityDecision(ctx context.Context, decisi
 					evidence.Validate() != nil ||
 					(evidence.EvidenceRef == nil && evidence.EvidenceHash == nil) ||
 					evidence.RecordedAt.After(decision.RecordedAt) ||
-					evidence.ObservedAt.After(decision.RecordedAt) ||
-					!evidence.RetentionUntil.After(decision.RecordedAt) {
+					evidence.ObservedAt.After(decision.RecordedAt) {
 					_ = rows.Close()
 					return fmt.Errorf("news storage: selected availability evidence is not eligible")
 				}
