@@ -480,6 +480,7 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 
 	unknownSnapshot := makeSnapshot("2026-03-20", 0.12)
 	unknownSnapshot.Symbol = "000001.SZ"
+	unknownSnapshot.Sections[6].QualityStatus = model.QualityDegraded
 	unknownSnapshot.Sections[6].Versions = append(unknownSnapshot.Sections[6].Versions, model.FundamentalStatementVersion{
 		ReportType: "2", VersionKey: "income_statement|2025-12-31|2|unknown",
 		ContentHash: strings.Repeat("c", 64), Metrics: []model.FundamentalMetric{{
