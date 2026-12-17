@@ -4144,7 +4144,7 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 	}
 	var best *group
 	for _, g := range groups {
-		// 历史来源选择只比较最新业务交易日、覆盖数量和稳定分组键；FetchedAt 只作审计。
+		// 历史来源选择比较最新业务交易日、覆盖数量、质量和稳定分组键；FetchedAt 只作审计。
 		if best == nil ||
 			g.newest > best.newest ||
 			(g.newest == best.newest && len(g.bars) > len(best.bars)) ||
