@@ -22,8 +22,8 @@ func TestSelectAdjustmentFactorVersionsAsOfRejectsSameTimeConflicts(t *testing.T
 	duplicate.SourceVersion = "v2"
 	duplicate.QualityStatus = model.QualityDegraded
 	selected, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{duplicate, first}, cutoff)
-	if err != nil || len(selected) != 1 {
-		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
+	if err != nil || len(selected) != 1 || selected[0].SourceVersion != "v1" {
+		t.Fatalf("identical business factor across adapter versions should deduplicate and prefer valid quality: selected=%+v err=%v", selected, err)
 	}
 
 	conflict := first
@@ -35,7 +35,7 @@ func TestSelectAdjustmentFactorVersionsAsOfRejectsSameTimeConflicts(t *testing.T
 	newSourceVersion.SourceVersion = "v2"
 	newSourceVersion.Factor = 1.3
 	if _, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, newSourceVersion}, cutoff); !errors.Is(err, ErrAdjustmentFactorsAsOfAmbiguous) {
-		t.Fatalf("same-time source-version conflict should be unavailable, got %v", err)
+		t.Fatalf("same-time factor-value conflict must be unavailable even when adapter version differs, got %v", err)
 	}
 
 	laterAvailableAt := availableAt.Add(time.Minute)
@@ -61,8 +61,8 @@ func TestSelectCorporateActionVersionsAsOfRejectsSameTimeConflicts(t *testing.T)
 	duplicate.SourceVersion = "v2"
 	duplicate.QualityStatus = model.QualityDegraded
 	selected, err := selectCorporateActionVersionsAsOf([]model.CorporateAction{duplicate, first}, cutoff)
-	if err != nil || len(selected) != 1 {
-		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
+	if err != nil || len(selected) != 1 || selected[0].SourceVersion != "v1" {
+		t.Fatalf("identical business action across adapter versions should deduplicate and prefer valid quality: selected=%+v err=%v", selected, err)
 	}
 
 	changedCash := 0.6
