@@ -180,6 +180,31 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || ambiguous != nil {
 		t.Fatalf("same-time conflicting source revisions must be unavailable, snapshot=%+v err=%v", ambiguous, err)
 	}
+
+	// 同一来源出现有数据但完全缺少来源可用时间的后续修订时，不能回退到旧版本。
+	const unknownSource = "fundamentals-pit-unknown"
+	knownRevision := makeSnapshot(0.12, firstAvailableAt)
+	knownRevision.Source = unknownSource
+	knownRevision.SourceVersion = "known-v1"
+	if err := store.SaveFundamentals(ctx, knownRevision); err != nil {
+		t.Fatalf("save known fundamentals revision: %v", err)
+	}
+	unknownRevision := makeSnapshot(0.18, secondAvailableAt)
+	unknownRevision.Source = unknownSource
+	unknownRevision.SourceVersion = "unknown-v2"
+	unknownRevision.Sections[0].PublicationDate = ""
+	unknownRevision.Sections[0].AvailableAt = nil
+	unknownRevision.Sections[0].QualityStatus = model.QualityDegraded
+	unknownRevision.QualityStatus = model.QualityDegraded
+	unknownRevision.FetchedAt = time.Now().UTC()
+	if err := store.SaveFundamentals(ctx, unknownRevision); err != nil {
+		t.Fatalf("save fundamentals revision with unknown business time: %v", err)
+	}
+	unknownCutoff := secondAvailableAt.Add(time.Hour)
+	unavailable, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, unknownCutoff)
+	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || unavailable != nil {
+		t.Fatalf("unknown-time revision from selected source must block fallback to an older revision, snapshot=%+v err=%v", unavailable, err)
+	}
 }
 
 func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
