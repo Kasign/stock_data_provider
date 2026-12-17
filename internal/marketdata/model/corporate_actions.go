@@ -38,7 +38,7 @@ type AdjustmentFactor struct {
 	AvailableAt            *time.Time            `json:"available_at,omitempty"`
 	FetchedAt              time.Time             `json:"fetched_at"`
 	SystemObservedAt       *time.Time            `json:"system_observed_at,omitempty"`
-	RecordedAt              *time.Time            `json:"recorded_at,omitempty"`
+	RecordedAt             *time.Time            `json:"recorded_at,omitempty"`
 	QualityStatus          QualityStatus         `json:"quality_status"`
 	QualityReasons         []string              `json:"quality_reasons,omitempty"`
 }
@@ -91,7 +91,7 @@ type CorporateAction struct {
 	SourceVersion                  string                     `json:"source_version,omitempty"`
 	FetchedAt                      time.Time                  `json:"fetched_at"`
 	SystemObservedAt               *time.Time                 `json:"system_observed_at,omitempty"`
-	RecordedAt                    *time.Time                 `json:"recorded_at,omitempty"`
+	RecordedAt                     *time.Time                 `json:"recorded_at,omitempty"`
 	QualityStatus                  QualityStatus              `json:"quality_status"`
 	QualityReasons                 []string                   `json:"quality_reasons,omitempty"`
 }
