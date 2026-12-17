@@ -431,7 +431,6 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 	return normalizeProviderDailyBarsWithReport(ctx, symbol, start.Format("2006-01-02"), end.Format("2006-01-02"), limit, out, 0)
 }
 
-
 // tushareDailyAvailabilityUpperBound 返回 Tushare 日线文档更新窗口的保守上界。
 // trade_date 只是业务日期；只有来源文档规定的当日数据更新窗口已结束，才把它转换为 PIT 可用时间。
 // fetchedAt 仅用于确认该上界已经过去，不会被写入 ProviderTime，也不会替代来源业务时间。
