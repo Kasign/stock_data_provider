@@ -145,7 +145,7 @@ func TestFetchFullLimitPoolSkipsCappedProviderAndFallsBackToFullProvider(t *test
 	}
 }
 
-func TestFetchFullLimitPoolAcceptsProviderWithoutObservationTimestamp(t *testing.T) {
+func TestFetchFullLimitPoolSkipsProviderWithoutBusinessAvailableTime(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
 	withoutObservationTime := dataLimitPoolForTest("eastmoney", tradeDate)
 	withoutObservationTime.ProviderTimestamp = nil
@@ -157,17 +157,17 @@ func TestFetchFullLimitPoolAcceptsProviderWithoutObservationTimestamp(t *testing
 
 	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
 	if err != nil {
-		t.Fatalf("provider observation timestamp is audit-only and must not block a valid trade-date fact: %v", err)
+		t.Fatalf("provider without business available_at should be skipped in favor of a timestamped source: %v", err)
 	}
-	if got == nil || got.Source != "eastmoney" {
-		t.Fatalf("expected the first valid historical provider result, got %+v", got)
+	if got == nil || got.Source != "hithink" {
+		t.Fatalf("expected timestamped Hithink fallback, got %+v", got)
 	}
-	if first.calls != 1 || fallback.calls != 0 {
-		t.Fatalf("provider calls without_observation=%d fallback=%d, want 1/0", first.calls, fallback.calls)
+	if first.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("provider calls without_time=%d timestamped=%d, want 1/1", first.calls, fallback.calls)
 	}
 }
 
-func TestFetchFullLimitPoolDoesNotGateOnProviderObservationDate(t *testing.T) {
+func TestFetchFullLimitPoolRejectsMismatchedProviderDataReadyDate(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
 	observationDateDiffers := dataLimitPoolForTest("eastmoney", tradeDate)
 	observationDateDiffers.ProviderReportDate = "2026-12-10"
@@ -179,13 +179,13 @@ func TestFetchFullLimitPoolDoesNotGateOnProviderObservationDate(t *testing.T) {
 
 	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
 	if err != nil {
-		t.Fatalf("provider observation date is audit-only and must not block a valid trade-date fact: %v", err)
+		t.Fatalf("mismatched provider data-ready date should fall back to a matching source: %v", err)
 	}
-	if got == nil || got.Source != "eastmoney" {
-		t.Fatalf("expected first provider result despite its observation date, got %+v", got)
+	if got == nil || got.Source != "hithink" {
+		t.Fatalf("expected matching data-ready-date fallback, got %+v", got)
 	}
-	if first.calls != 1 || fallback.calls != 0 {
-		t.Fatalf("provider calls observation=%d fallback=%d, want 1/0", first.calls, fallback.calls)
+	if first.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("provider calls mismatched=%d fallback=%d, want 1/1", first.calls, fallback.calls)
 	}
 }
 
