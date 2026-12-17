@@ -150,7 +150,6 @@ WHERE symbol=? AND trade_date=? AND source=? AND source_version=? AND factor_bas
 		}
 		if lookupErr != nil || latest != item.hash {
 			stored := value
-			stored.SystemObservedAt = nil
 			metadata, marshalErr := json.Marshal(stored)
 			if marshalErr != nil {
 				return marshalErr
@@ -321,7 +320,6 @@ WHERE symbol=? AND provider_event_id=? AND source=? ORDER BY recorded_at DESC,id
 		}
 		if lookupErr != nil || latest != item.hash {
 			stored := value
-			stored.SystemObservedAt = nil
 			metadata, marshalErr := json.Marshal(stored)
 			if marshalErr != nil {
 				return marshalErr

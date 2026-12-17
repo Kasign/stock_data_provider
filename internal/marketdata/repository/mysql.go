@@ -318,9 +318,9 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// ListBarsAsOf returns the latest locally persisted revision per source and trade date.
-// recorded_at is retained separately; historical eligibility is determined by trade_date
-// and the Service research cutoff, never by local insertion or observation time.
+// ListBarsAsOf 返回每个来源、交易日最新的本地持久化版本。
+// recorded_at 单独保留；历史准入由 trade_date 和 Service 研究截止时间决定，
+// 不以本地入库时间或观察时间作为门槛。
 func (s *Store) ListBarsAsOf(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int) ([]model.DailyBar, error) {
 	return s.listBarsAsOf(ctx, symbol, start, end, adjust, asOf, limit, nil)
 }
