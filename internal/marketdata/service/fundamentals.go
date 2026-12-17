@@ -986,8 +986,6 @@ func fundamentalsBusinessFingerprint(snapshot *model.FundamentalsSnapshot) strin
 		Unit  string  `json:"unit"`
 	}
 	type sectionBusinessValue struct {
-		Source          string                              `json:"source,omitempty"`
-		SourceVersion   string                              `json:"source_version,omitempty"`
 		Category        string                              `json:"category"`
 		ReportDate      string                              `json:"report_date"`
 		PublicationDate string                              `json:"publication_date"`
@@ -998,9 +996,7 @@ func fundamentalsBusinessFingerprint(snapshot *model.FundamentalsSnapshot) strin
 	}
 	normalized := make([]sectionBusinessValue, 0, len(sections))
 	for _, section := range sections {
-		sectionSource, sectionSourceVersion := fundamentalSectionSource(snapshot, section)
 		value := sectionBusinessValue{
-			Source: sectionSource, SourceVersion: sectionSourceVersion,
 			Category: section.Category, ReportDate: section.ReportDate,
 			PublicationDate: section.PublicationDate, AvailableAt: section.AvailableAt,
 			HasData: section.HasData, Metrics: make([]metricBusinessValue, 0, len(section.Metrics)),
