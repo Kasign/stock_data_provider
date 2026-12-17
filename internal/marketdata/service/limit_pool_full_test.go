@@ -145,11 +145,11 @@ func TestFetchFullLimitPoolSkipsCappedProviderAndFallsBackToFullProvider(t *test
 	}
 }
 
-func TestFetchFullLimitPoolSkipsProviderWithoutSourceBusinessTime(t *testing.T) {
+func TestFetchFullLimitPoolAcceptsProviderWithoutObservationTimestamp(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
-	withoutTime := dataLimitPoolForTest("eastmoney", tradeDate)
-	withoutTime.ProviderTimestamp = nil
-	first := &fullLimitPoolTestProvider{name: "eastmoney", snapshot: withoutTime}
+	withoutObservationTime := dataLimitPoolForTest("eastmoney", tradeDate)
+	withoutObservationTime.ProviderTimestamp = nil
+	first := &fullLimitPoolTestProvider{name: "eastmoney", snapshot: withoutObservationTime}
 	fallback := &fullLimitPoolTestProvider{
 		name: "hithink", snapshot: dataLimitPoolForTest("hithink", tradeDate),
 	}
@@ -157,13 +157,13 @@ func TestFetchFullLimitPoolSkipsProviderWithoutSourceBusinessTime(t *testing.T) 
 
 	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
 	if err != nil {
-		t.Fatalf("FetchFullLimitPool should continue to a source with business time: %v", err)
+		t.Fatalf("provider observation timestamp is audit-only and must not block a valid trade-date fact: %v", err)
 	}
-	if got == nil || got.Source != "hithink" {
-		t.Fatalf("expected timestamped Hithink fallback, got %+v", got)
+	if got == nil || got.Source != "eastmoney" {
+		t.Fatalf("expected the first valid historical provider result, got %+v", got)
 	}
-	if first.calls != 1 || fallback.calls != 1 {
-		t.Fatalf("provider calls without_time=%d timestamped=%d, want 1/1", first.calls, fallback.calls)
+	if first.calls != 1 || fallback.calls != 0 {
+		t.Fatalf("provider calls without_observation=%d fallback=%d, want 1/0", first.calls, fallback.calls)
 	}
 }
 
