@@ -83,6 +83,7 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 当前核验基线：`repair_all @ 20a5afca6cb2ad03ebe2d193e8340c938c7cd803`；Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过。
 - 日线、估值、交易状态的历史版本选择均以来源业务时间为准；采集/归一化/系统观察/入库时间只作审计。
 - Tushare `daily` 交易日数据的官方更新窗口为 15:00–17:00；适配器现在在窗口结束后将当日 17:00（北京时间）作为保守 `ProviderTime` 上界，支持事后采集的 Tushare 原始日线进入严格 PIT。窗口结束前不声称当日数据可用。BaoStock 日线仍未取得可核验更新时间契约；Tushare `adj_factor` 仍缺来源 AvailableAt，因此这次不开放复权 PIT。
+- Hithink 估值 `data.timestamp` 的官方契约已核实为响应所用估值指标元数据的最大有效时间；适配器映射到 `ProviderTimestamp`，`ValuationsAsOf` 用其作为整份五指标快照的保守可用时间上界。未提供的 `ProviderReportDate` 仍保持缺失并使质量降级；其他估值 Provider 仍须独立核实时间戳语义。
 - SecurityTradingStatus Repository 遇到损坏的修订 Metadata 时直接返回错误；回归已纳入 `TestMariaDBRevisionPersistenceAndPointInTimeQueries`，MariaDB PIT 集成通过。
 - 涨跌停池的来源业务 ObservedAt、本地 SystemObservedAt 和预采集 SystemAsOf 分离；预采集快照绑定 Run 时再使用 Run cutoff。Quant Close Series Snapshot 契约已与 Data 1.2.0 对齐。
 - 仍不能关闭的来源缺口：财报更正版本的源端更新时间、估值时间戳逐 Provider 语义、SecurityTradingStatus AvailableAt、历史 OrderBook 事后查询和 Eastmoney LimitPool 数据就绪时间。
@@ -95,3 +96,9 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - 依据 Tushare 官方 `daily` 更新时间窗口（15:00–17:00），仅在窗口结束后记录当日 17:00 北京时间为来源可用时间上界；不使用任何本地采集或入库时间推导该值。
 - Provider 回归覆盖 17:00 前不可用、17:00 后写入时间上界。代码提交：`f7e018c`、`999cf15`、`0727ffc`、`c3f7c6a`。最新 SHA CI 待完成。
 - 适用范围是 Tushare 原始日线；复权因子、BaoStock 日线和其他无可靠来源时间的数据继续 fail-closed。
+
+### 2026-12-17 Hithink 估值时间语义核验
+
+- Hithink 官方 `docs/api/a-share/valuations-snapshot.md` 明确 `data.timestamp` 是本次响应所用上游指标元数据中的最大有效时间，且五项估值指标更新时间可能不同。
+- 当前 Provider 已映射为 `ProviderTimestamp`，Data PIT 以该最大时间作为整份快照的保守可用上界；不将其伪装成报告日期。来源缺少独立报告日期时仍为 degraded。
+- 官方契约：https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/a-share/valuations-snapshot.md
