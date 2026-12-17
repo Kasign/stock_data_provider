@@ -14,7 +14,7 @@ import (
 // 且通过双指纹复核的 limit_pool 快照。
 const (
 	LimitPoolFactsPayloadKind          = "limit_pool"
-	LimitPoolFactsPayloadSchemaVersion = "1.0.0"
+	LimitPoolFactsPayloadSchemaVersion = "2.0.0"
 )
 
 const (
