@@ -159,7 +159,7 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
 			FetchedAt: fetchedAt, NormalizedAt: normalizedAt, ProviderTime: &providerTime,
 			SystemObservedAt: &sysObserved,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus:    model.QualityValid, NormalizationVer: normalize.Version,
 			ExactValues: &model.DailyBarExactValues{
 				Open: fmt.Sprintf("%.2f", close-0.1), High: fmt.Sprintf("%.2f", close+0.2),
 				Low: fmt.Sprintf("%.2f", close-0.2), Close: closeToken, RawVolume: "1000000",
@@ -466,7 +466,7 @@ func (r l3LimitPoolReader) FetchFullLimitPool(_ context.Context, poolType, trade
 	return &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: tradeDate, Total: 0, HasData: true,
 		ProviderTimestamp: &r.providerTimestamp,
-		Source: r.source, FetchedAt: r.fetchedAt, QualityStatus: model.QualityValid,
+		Source:            r.source, FetchedAt: r.fetchedAt, QualityStatus: model.QualityValid,
 	}, nil
 }
 
