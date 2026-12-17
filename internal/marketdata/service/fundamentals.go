@@ -360,24 +360,41 @@ func (s *DataService) attachFundamentalStatements(
 			continue
 		}
 		seenStatementCategories := make(map[string]struct{}, 3)
+		invalidReason := ""
+		expectedReportDate := fundamentalPeriodEnd(snapshot.Year, snapshot.Quarter)
 		for _, statementSection := range sections {
+			if !isFundamentalStatementCategory(statementSection.Category) {
+				invalidReason = "unsupported_category"
+				break
+			}
 			if _, duplicate := seenStatementCategories[statementSection.Category]; duplicate {
-				return fmt.Errorf("fundamental statements provider %s returned duplicate category %s", source, statementSection.Category)
+				invalidReason = "duplicate_category"
+				break
 			}
 			seenStatementCategories[statementSection.Category] = struct{}{}
+			if strings.TrimSpace(statementSection.Source) != source ||
+				!hasIdentifiableSourceVersion(statementSection.SourceVersion) {
+				invalidReason = "invalid_source_attribution"
+				break
+			}
+			if statementSection.ReportDate != expectedReportDate {
+				invalidReason = "unexpected_report_date"
+				break
+			}
 		}
-		if len(seenStatementCategories) != 3 {
-			return fmt.Errorf("fundamental statements provider %s did not return all three statement categories", source)
+		if invalidReason == "" && len(seenStatementCategories) != 3 {
+			invalidReason = "missing_statement_category"
 		}
+		if invalidReason != "" {
+			snapshot.QualityStatus = model.QualityDegraded
+			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_invalid_response:"+source+":"+invalidReason)
+			continue
+		}
+		before := *snapshot
+		before.Sections = append([]model.FundamentalSection(nil), snapshot.Sections...)
+		before.QualityReasons = append([]string(nil), snapshot.QualityReasons...)
 		observedAt := s.nowUTC()
 		for _, statementSection := range sections {
-			if !isFundamentalStatementCategory(statementSection.Category) ||
-				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
-				return fmt.Errorf("fundamental statements provider %s returned invalid source/category attribution", source)
-			}
-			if statementSection.ReportDate != fundamentalPeriodEnd(snapshot.Year, snapshot.Quarter) {
-				return fmt.Errorf("fundamental statements provider %s returned an unexpected report date for %s", source, statementSection.Category)
-			}
 			if statementSection.FetchedAt == nil || statementSection.FetchedAt.IsZero() {
 				fetchedAt := observedAt
 				statementSection.FetchedAt = &fetchedAt
@@ -409,6 +426,16 @@ func (s *DataService) attachFundamentalStatements(
 			if statementSection.HasData {
 				snapshot.HasData = true
 			}
+		}
+		if err := validateFundamentalsSnapshotAt(snapshot.Symbol, snapshot.Year, snapshot.Quarter, snapshot, s.nowUTC()); err != nil {
+			*snapshot = before
+			snapshot.QualityStatus = model.QualityDegraded
+			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_invalid_snapshot:"+source)
+			if s.logger != nil {
+				s.logger.Warn("fundamental statements snapshot rejected", "provider", source, "symbol", snapshot.Symbol,
+					"year", snapshot.Year, "quarter", snapshot.Quarter, "error", err)
+			}
+			continue
 		}
 		if snapshot.QualityStatus == model.QualityUnknown && snapshot.HasData {
 			snapshot.QualityStatus = model.QualityDegraded
