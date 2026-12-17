@@ -175,7 +175,6 @@ func TestHithinkLimitPoolReportsPositiveTotalWithEmptyPage(t *testing.T) {
 	}
 }
 
-
 func TestHithinkFetchFullLimitPoolReadsAllPagesWithStableBusinessTime(t *testing.T) {
 	loc := providerMarketLocation()
 	tradeDate := time.Now().In(loc).Format("2006-01-02")
@@ -211,9 +210,9 @@ func TestHithinkFetchFullLimitPoolReadsAllPagesWithStableBusinessTime(t *testing
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"code": 0,
 			"data": map[string]any{
-				"timestamp": timestamp,
+				"timestamp":  timestamp,
 				"pagination": map[string]any{"total": 101, "pages": 2, "page": page, "size": 100},
-				"item": items,
+				"item":       items,
 			},
 		})
 	}))
@@ -267,9 +266,9 @@ func TestHithinkFetchFullLimitPoolRejectsTimestampChangeAcrossPages(t *testing.T
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"code": 0,
 			"data": map[string]any{
-				"timestamp": timestamp,
+				"timestamp":  timestamp,
 				"pagination": map[string]any{"total": 101, "pages": 2, "page": page, "size": 100},
-				"item": items,
+				"item":       items,
 			},
 		})
 	}))
