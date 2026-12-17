@@ -276,6 +276,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	historicalSuspensionProviders := make([]provider.HistoricalSuspensionProvider, 0, len(available))
 	orderBookProviders := make([]provider.OrderBookProvider, 0, len(available))
 	fundamentalsProviders := make([]provider.FundamentalsProvider, 0, len(available))
+	fundamentalStatementProviders := make([]provider.FundamentalStatementsProvider, 0, len(available))
 	valuationProviders := make([]provider.ValuationProvider, 0, len(available))
 	indexCatalogProviders := make([]provider.IndexCatalogProvider, 0, len(available))
 	chipDistributionProviders := make([]provider.ChipDistributionProvider, 0, len(available))
@@ -421,6 +422,9 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			} else {
 				fundamentalsProviders = append(fundamentalsProviders, capability)
 			}
+			if statementCapability, ok := p.(provider.FundamentalStatementsProvider); ok {
+				fundamentalStatementProviders = append(fundamentalStatementProviders, statementCapability)
+			}
 		}
 		if settings.Valuations {
 			capability, ok := p.(provider.ValuationProvider)
@@ -562,6 +566,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	ds.SetSecurityTradingStatusProviders(securityTradingStatusProviders)
 	ds.SetOrderBookProviders(orderBookProviders)
 	ds.SetFundamentalsProviders(fundamentalsProviders)
+	ds.SetFundamentalStatementProviders(fundamentalStatementProviders)
 	ds.SetValuationProviders(valuationProviders)
 	ds.SetIndexCatalogProviders(indexCatalogProviders)
 	ds.SetChipDistributionProviders(chipDistributionProviders)
