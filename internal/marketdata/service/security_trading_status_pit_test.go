@@ -75,6 +75,25 @@ func validSecurityTradingStatusSnapshotForPITTest() model.SecurityTradingStatusS
 	}
 }
 
+func TestSelectSecurityTradingStatusAsOfRejectsConflictingSameTimeRevisions(t *testing.T) {
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	availableAt := cutoff.Add(-time.Minute)
+	first := validSecurityTradingStatusSnapshotForPITTest()
+	first.AvailableAt = &availableAt
+	first.SystemObservedAt = &now
+	second := first
+	second.SecurityName = "贵州茅台修订"
+	laterObservedAt := now.Add(time.Second)
+	second.SystemObservedAt = &laterObservedAt
+
+	selected, err := selectSecurityTradingStatusAsOf([]model.SecurityTradingStatusSnapshot{first, second}, first.Symbol, first.TradeDate, cutoff, now)
+	if selected != nil || !errors.Is(err, ErrSecurityTradingStatusAsOfNotFound) ||
+		!strings.Contains(err.Error(), "source_business_available_time_conflict") {
+		t.Fatalf("same-time conflicting revisions must be unavailable: selected=%+v err=%v", selected, err)
+	}
+}
+
 func TestSecurityTradingStatusAsOfRequiresLocalRevisionStorage(t *testing.T) {
 	svc := &DataService{}
 	asOf := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -27,6 +28,8 @@ func selectSecurityTradingStatusAsOf(
 	var best *model.SecurityTradingStatusSnapshot
 	bestScore := -1
 	var bestAvailableAt time.Time
+	var bestFingerprint string
+	ambiguousBest := false
 	sawUnknownAvailability := false
 	sawFutureAvailability := false
 	for index := range revisions {
@@ -46,13 +49,28 @@ func selectSecurityTradingStatusAsOf(
 			continue
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
+		fingerprintCandidate := *candidate
+		fingerprintCandidate.FetchedAt = time.Time{}
+		fingerprintCandidate.SystemObservedAt = nil
+		fingerprintBytes, _ := json.Marshal(fingerprintCandidate)
+		fingerprint := string(fingerprintBytes)
 		if best == nil || score > bestScore ||
 			(score == bestScore && availableAt.After(bestAvailableAt)) {
 			copy := *candidate
 			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
 			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
 			best, bestScore, bestAvailableAt = &copy, score, availableAt
+			bestFingerprint = fingerprint
+			ambiguousBest = false
+			continue
 		}
+		if score == bestScore && best != nil && candidate.Source == best.Source &&
+			availableAt.Equal(bestAvailableAt) && fingerprint != bestFingerprint {
+			ambiguousBest = true
+		}
+	}
+	if ambiguousBest {
+		return nil, fmt.Errorf("%w: source_business_available_time_conflict", ErrSecurityTradingStatusAsOfNotFound)
 	}
 	if best != nil {
 		return best, nil
