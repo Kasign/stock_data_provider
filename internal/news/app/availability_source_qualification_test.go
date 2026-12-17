@@ -225,7 +225,6 @@ func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersion
 	evidence := parsedReviewEvidence("evidence-cninfo", "version-local-1")
 	evidence.FieldPath = qualification.FieldPath
 	evidence.ParserVersion = qualification.ParserVersion
-	evidence.ReviewRuleVersion = qualification.ReviewRuleVersion
 	evidence.SourceTimezoneOrOffset = "+08:00"
 	evidence.Precision = domain.AvailabilityTimePrecisionDisclosureBoundary
 	candidateAvailableAt := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
