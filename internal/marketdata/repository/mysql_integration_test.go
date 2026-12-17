@@ -536,7 +536,7 @@ WHERE request_fingerprint=? AND source=?`,
 
 
 func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("MARKET_DATA_TEST_MYSQL_DSN"))
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
 	}
