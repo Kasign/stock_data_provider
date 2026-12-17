@@ -92,9 +92,9 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if existing.Manifest.Symbol != symbol || existing.Manifest.PurposeCode != purpose {
 				return "", errors.New("reused order-book facts snapshot binding does not match the request")
 			}
-			reusedAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
-			if parseErr != nil || reusedAsOf.After(systemAsOf) {
-				return "", errors.New("reused order-book facts snapshot was published after the requested system_as_of")
+			reusedObservedAt, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.ObservedAt)
+			if parseErr != nil || reusedObservedAt.After(systemAsOf) {
+				return "", errors.New("reused order-book facts source observation is after the requested research cutoff")
 			}
 			return existing.Manifest.SnapshotRef, nil
 		case errors.Is(err, snapshotport.ErrOrderBookFactsSnapshotNotFound):
