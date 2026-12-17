@@ -17,8 +17,8 @@ import (
 var (
 	ErrOrderBookFactsSnapshotCreationUnavailable = errors.New("order-book facts snapshot creator unavailable")
 
-	// ErrOrderBookFactsSnapshotStaleAsOf 表示观测时刻晚于请求的 system_as_of：
-	// 该盘口在评估时点还不存在，不能用来回答那个时点的问题（PIT 方向）。
+	// ErrOrderBookFactsSnapshotStaleAsOf 表示来源盘口业务观察时刻晚于请求的 system_as_of：
+	// 系统事后采集时间不参与历史业务准入。
 	ErrOrderBookFactsSnapshotStaleAsOf = errors.New("order-book observation is later than the requested system_as_of")
 )
 
@@ -128,7 +128,9 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 		}
 		snapshotAsOf = book.SystemObservedAt.UTC()
 	}
-	if book.SystemObservedAt.After(snapshotAsOf) || book.ObservedAt.After(snapshotAsOf) {
+	// ObservedAt 是盘口事实自身的来源时刻；SystemObservedAt 是本系统采集审计时间。
+	// 允许事后采集的真实历史盘口，但绝不允许用截止点之后的实时盘口回填历史。
+	if book.ObservedAt.After(snapshotAsOf) {
 		return "", fmt.Errorf("%w: observed_at=%s system_observed_at=%s system_as_of=%s",
 			ErrOrderBookFactsSnapshotStaleAsOf,
 			book.ObservedAt.Format(time.RFC3339Nano),
