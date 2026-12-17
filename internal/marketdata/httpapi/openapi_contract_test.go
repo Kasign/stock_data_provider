@@ -426,8 +426,8 @@ func TestAllGoModelFieldsAndRequiredMatchOpenAPISchemas(t *testing.T) {
 		{"TradingCalendarSnapshot", model.TradingCalendarSnapshot{}},
 		{"PriceLimitEventEvidence", model.PriceLimitEventEvidence{}},
 	}
-	if len(models) != 51 {
-		t.Fatalf("model contract registry has %d entries, want 51", len(models))
+	if len(models) != 52 {
+		t.Fatalf("model contract registry has %d entries, want 52", len(models))
 	}
 
 	for _, entry := range models {
