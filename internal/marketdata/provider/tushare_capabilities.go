@@ -23,7 +23,7 @@ import (
 const (
 	tushareStockBasicVersion   = "tushare-stock-basic-v1"
 	tushareCalendarVersion     = "tushare-trade-calendar-v1"
-	tushareFundamentalsVersion = "tushare-fina-indicator-v1"
+	tushareFundamentalsVersion = "tushare-fundamentals-statements-multiversion-v2"
 	tushareValuationVersion    = "tushare-daily-basic-v2"
 )
 
