@@ -426,6 +426,7 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 		}
 		sections = append(sections, model.FundamentalSection{
 			Source: "tushare", SourceVersion: "tushare-fundamentals-statements-multiversion-v2",
+			FetchedAt: time.Now().UTC(), SystemObservedAt: time.Now().UTC(),
 			Category: "income_statement", ReportDate: "2025-12-31", PublicationDate: publicationDate,
 			ReportType: "2", PreferredReportType: "2", AnnouncementDate: publicationDate,
 			ActualAnnouncementDate: publicationDate, VersionKey: versionKey,
