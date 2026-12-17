@@ -49,7 +49,7 @@ type orderBookFactsSnapshotRefInput struct {
 
 // BuildOrderBookFactsSnapshot 生成 Manifest、PayloadFingerprint 与组合 SnapshotRef。
 // callerRef 必须来自 Server 注入的可信 Principal，systemAsOf 必须是 UTC 且不早于
-// 来源系统观察时间，否则会把评估时刻之后才出现的盘口伪装成已可用事实。
+// 来源盘口的业务观察时刻。SystemObservedAt 仅记录系统何时采集到该历史事实。
 func BuildOrderBookFactsSnapshot(
 	payload OrderBookFactsPayload,
 	sources []DailyBarsCloseSeriesSource,
@@ -68,8 +68,8 @@ func BuildOrderBookFactsSnapshot(
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
 		return OrderBookFactsSnapshot{}, errors.New("order-book facts system_as_of must be a UTC time")
 	}
-	if systemAsOf.Before(payload.SystemObservedAt) {
-		return OrderBookFactsSnapshot{}, errors.New("order-book facts system_as_of precedes the source observation")
+	if systemAsOf.Before(payload.ObservedAt) {
+		return OrderBookFactsSnapshot{}, errors.New("order-book facts system_as_of precedes the source business observation")
 	}
 	canonicalSources, err := canonicalOrderBookFactsSources(sources)
 	if err != nil {
@@ -124,8 +124,8 @@ func (snapshot OrderBookFactsSnapshot) Verify() error {
 		return errors.New("order-book facts manifest observed_at does not match payload")
 	}
 	manifestSystemAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
-	if err != nil || manifestSystemAsOf.Before(snapshot.Payload.SystemObservedAt) {
-		return errors.New("order-book facts manifest system_as_of is invalid")
+	if err != nil || manifestSystemAsOf.Before(snapshot.Payload.ObservedAt) {
+		return errors.New("order-book facts manifest system_as_of is before the source business observation")
 	}
 	if manifest.Symbol != snapshot.Payload.Symbol {
 		return errors.New("order-book facts manifest identity does not match payload")
