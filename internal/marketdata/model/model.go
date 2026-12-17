@@ -371,8 +371,8 @@ type LimitPoolSnapshot struct {
 	PoolType           string `json:"type"`
 	TradeDate          string `json:"trade_date"`
 	ProviderReportDate string `json:"provider_report_date,omitempty"`
-	// ProviderTimestamp 是 Provider 响应携带的观察时刻，仅作来源审计，不代表业务事实首次公开时间。
-	// 历史 PIT 按 TradeDate 对应的业务收盘边界判断，不得使用此字段或 FetchedAt 作为有效性门槛。
+	// ProviderTimestamp 是上游明确提供的数据就绪时刻，表示来源业务事实可用时间。
+	// 它与 FetchedAt/SystemObservedAt 等本地采集观察审计时间不同，可用于历史 PIT 判断。
 	ProviderTimestamp      *time.Time      `json:"provider_timestamp,omitempty"`
 	Total                  int             `json:"total"`
 	ProviderReturned       int             `json:"provider_returned,omitempty"`
