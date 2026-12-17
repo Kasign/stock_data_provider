@@ -109,9 +109,10 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	const year, quarter = 2025, 4
 	const source = "fundamentals-pit-integration"
 	publicationDate := "2026-03-20"
-	availableAt := time.Date(2026, 3, 20, 15, 0, 0, 0, marketLocation())
+	firstAvailableAt := time.Date(2026, 3, 20, 15, 0, 0, 0, marketLocation())
+	secondAvailableAt := time.Date(2026, 3, 20, 16, 0, 0, 0, marketLocation())
 
-	makeSnapshot := func(value float64) *model.FundamentalsSnapshot {
+	makeSnapshot := func(value float64, availableAt time.Time) *model.FundamentalsSnapshot {
 		categories := []string{"profitability", "operating", "growth", "solvency", "cash_flow", "dupont"}
 		sections := make([]model.FundamentalSection, 0, len(categories))
 		for _, category := range categories {
@@ -139,17 +140,17 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 		}
 	}
 
-	if err := store.SaveFundamentals(ctx, makeSnapshot(0.12)); err != nil {
+	if err := store.SaveFundamentals(ctx, makeSnapshot(0.12, firstAvailableAt)); err != nil {
 		t.Fatalf("save first fundamentals revision: %v", err)
 	}
-	firstAsOf := time.Now().UTC()
+	firstAsOf := firstAvailableAt.Add(30 * time.Minute).UTC()
 
 	// 同一报告期、同一来源出现修订后，较早 as_of 必须仍返回当时已观察的版本。
 	time.Sleep(3 * time.Millisecond)
-	if err := store.SaveFundamentals(ctx, makeSnapshot(0.15)); err != nil {
+	if err := store.SaveFundamentals(ctx, makeSnapshot(0.15, secondAvailableAt)); err != nil {
 		t.Fatalf("save revised fundamentals snapshot: %v", err)
 	}
-	latestAsOf := time.Now().UTC()
+	latestAsOf := secondAvailableAt.Add(time.Minute).UTC()
 
 	service := &DataService{store: store}
 	historical, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, firstAsOf)
@@ -159,8 +160,8 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	if historical.Sections[0].Metrics[0].Value != 0.12 {
 		t.Fatalf("historical as_of must restore first observed value 0.12, got %+v", historical.Sections[0])
 	}
-	if historical.SystemObservedAt == nil || historical.SystemObservedAt.After(firstAsOf) {
-		t.Fatalf("historical result must restore its system observation timestamp: %+v", historical.SystemObservedAt)
+	if historical.SystemObservedAt == nil || !historical.SystemObservedAt.After(firstAsOf) {
+		t.Fatalf("late collection time must be retained as audit metadata without blocking historical read: %+v", historical.SystemObservedAt)
 	}
 
 	latest, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, latestAsOf)

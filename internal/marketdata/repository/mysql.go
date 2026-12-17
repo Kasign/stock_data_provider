@@ -482,7 +482,7 @@ VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`,
 	return tx.Commit()
 }
 
-// ListFundamentalsAsOf 读取截至系统观察时点、每个来源当时最新的报告版本。
+// ListFundamentalsAsOf 返回该报告期的全部本地版本；业务截止和修订版本选择由 Service 按来源可用时间完成。
 func valuationRevisionHash(snapshot model.ValuationSnapshot) (string, error) {
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
@@ -624,16 +624,11 @@ func (s *Store) ListFundamentalsAsOf(ctx context.Context, symbol string, year, q
 		return nil, errors.New("fundamentals report period is invalid")
 	}
 	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
+	// recorded_at 是系统入库审计时间，不能用来拒绝事后补采，也不能决定历史版本优先级。
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_fundamental_versions AS v
-WHERE v.symbol=? AND v.report_year=? AND v.report_quarter=? AND v.recorded_at<=?
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_fundamental_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.report_year=v.report_year AND newer.report_quarter=v.report_quarter
-      AND newer.source=v.source AND newer.recorded_at<=?
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
-ORDER BY v.recorded_at DESC, v.source ASC`, symbol, year, quarter, asOfText, asOfText)
+WHERE v.symbol=? AND v.report_year=? AND v.report_quarter=?
+ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, year, quarter)
 	if err != nil {
 		return nil, fmt.Errorf("query fundamentals revisions as of %s: %w", asOfText, err)
 	}

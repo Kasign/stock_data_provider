@@ -329,7 +329,8 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 
 var (
 	ErrFundamentalsAsOfUnavailable = errors.New("fundamentals point-in-time storage is not enabled")
-	ErrFundamentalsAsOfNotFound    = errors.New("no usable fundamentals revision was recorded by the requested as_of time")
+	ErrFundamentalsAsOfNotFound    = errors.New("no usable fundamentals revision was available by the requested research cutoff")
+	ErrFundamentalsAsOfAmbiguous   = errors.New("fundamentals source revision is ambiguous at the requested research cutoff")
 )
 
 func (s *DataService) saveFundamentalsRevision(ctx context.Context, snapshot *model.FundamentalsSnapshot) {
@@ -342,8 +343,8 @@ func (s *DataService) saveFundamentalsRevision(ctx context.Context, snapshot *mo
 	}
 }
 
-// FundamentalsAsOf reads only locally recorded revisions and never calls a live Provider.
-// A missing or same-day disclosure date is not sufficient evidence for strict timestamp PIT.
+// FundamentalsAsOf 只读取本地修订记录，不调用实时 Provider。
+// FetchedAt/SystemObservedAt/recorded_at 仅作审计；历史准入和版本优先级按各财务分区的来源业务可用时间判断。
 func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, year, quarter int, asOf time.Time) (*model.FundamentalsSnapshot, error) {
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -371,17 +372,23 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	}
 	var best *model.FundamentalsSnapshot
 	bestScore := -1
+	var bestAvailableAt time.Time
+	var bestSectionsFingerprint string
+	ambiguousBest := false
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
 		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
-			candidate.FetchedAt.After(asOf) || candidate.SystemObservedAt == nil ||
-			candidate.SystemObservedAt.After(asOf) || !candidate.HasData ||
+			candidate.SystemObservedAt == nil || candidate.SystemObservedAt.IsZero() || !candidate.HasData ||
 			candidate.QualityStatus == model.QualityUnknown {
 			continue
 		}
 		filtered, usable := filterFundamentalsSnapshotAsOf(candidate, asOf)
 		if !usable || filtered == nil {
+			continue
+		}
+		availableAt, hasBusinessTime := fundamentalsSnapshotBusinessAvailableAt(filtered)
+		if !hasBusinessTime {
 			continue
 		}
 		score := 0
@@ -390,16 +397,57 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		} else if filtered.QualityStatus == model.QualityDegraded {
 			score = 1
 		}
-		if best == nil || score > bestScore ||
-			(score == bestScore && filtered.SystemObservedAt != nil && best.SystemObservedAt != nil &&
-				filtered.SystemObservedAt.After(*best.SystemObservedAt)) {
+		sectionsJSON, _ := json.Marshal(filtered.Sections)
+		sectionsFingerprint := string(sectionsJSON)
+		if best == nil || score > bestScore || (score == bestScore && availableAt.After(bestAvailableAt)) {
 			best, bestScore = filtered, score
+			bestAvailableAt = availableAt
+			bestSectionsFingerprint = sectionsFingerprint
+			ambiguousBest = false
+			continue
 		}
+		// 同一来源、同一业务可用时间却出现不同财务内容，说明无法还原具体修订版本；不能用采集顺序猜测。
+		if score == bestScore && availableAt.Equal(bestAvailableAt) && candidate.Source == best.Source &&
+			sectionsFingerprint != bestSectionsFingerprint {
+			ambiguousBest = true
+		}
+	}
+	if ambiguousBest {
+		return nil, ErrFundamentalsAsOfAmbiguous
 	}
 	if best == nil {
 		return nil, ErrFundamentalsAsOfNotFound
 	}
 	return best, nil
+}
+
+
+// fundamentalsSnapshotBusinessAvailableAt 返回已过滤财务分区中最晚的来源业务可用时间。
+// 精确 AvailableAt 优先；只有披露日期时采用当日收盘边界，绝不使用 FetchedAt/recorded_at。
+func fundamentalsSnapshotBusinessAvailableAt(snapshot *model.FundamentalsSnapshot) (time.Time, bool) {
+	if snapshot == nil {
+		return time.Time{}, false
+	}
+	var latest time.Time
+	for _, section := range snapshot.Sections {
+		if !section.HasData {
+			continue
+		}
+		var available time.Time
+		if section.AvailableAt != nil && !section.AvailableAt.IsZero() {
+			available = section.AvailableAt.UTC()
+		} else {
+			date, err := time.Parse("2006-01-02", strings.TrimSpace(section.PublicationDate))
+			if err != nil {
+				return time.Time{}, false
+			}
+			available = time.Date(date.Year(), date.Month(), date.Day(), 23, 59, 59, 0, marketLocation()).UTC()
+		}
+		if latest.IsZero() || available.After(latest) {
+			latest = available
+		}
+	}
+	return latest, !latest.IsZero()
 }
 
 func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf time.Time) (*model.FundamentalsSnapshot, bool) {
