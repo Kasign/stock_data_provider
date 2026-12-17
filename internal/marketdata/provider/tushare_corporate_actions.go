@@ -15,7 +15,7 @@ const tushareDividendFields = "ts_code,end_date,ann_date,div_proc,stk_bo_rate,st
 
 // FetchCorporateActions 使用 Tushare dividend 接口读取分红送转事件。
 // 接口只有日期精度：使用公告日期的中国时区日终边界，而不伪造精确发布时间。
-// 已实施事件必须有实施公告日期；仅有实施字段但缺少该日期时，AvailableAt 保持 unknown。
+// 通过、实施或取消状态必须有对应公告日期；缺少时 AvailableAt 保持 unknown。
 func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDate, endDate string) ([]model.CorporateAction, error) {
 	if p == nil || p.client == nil {
 		return nil, fmt.Errorf("Tushare HTTP client is not configured")
@@ -187,8 +187,8 @@ func tushareCorporateActionAvailableAt(
 	fetchedAt time.Time,
 ) (*time.Time, string) {
 	implementationFieldsPresent := recordDate != "" || exDate != "" || payDate != ""
-	needsImplementationDate := normalizedStatus == "implemented" ||
-		(normalizedStatus == "unknown" && implementationFieldsPresent)
+	needsImplementationDate := normalizedStatus == "approved" || normalizedStatus == "implemented" ||
+		normalizedStatus == "cancelled" || (normalizedStatus == "unknown" && implementationFieldsPresent)
 	if implementationDate == "" && needsImplementationDate {
 		return nil, "provider_implementation_announcement_date_missing"
 	}

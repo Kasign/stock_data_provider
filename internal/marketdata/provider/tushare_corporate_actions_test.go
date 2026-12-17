@@ -58,13 +58,25 @@ func TestTushareFetchCorporateActionsKeepsAnnouncementAndEffectiveDatesSeparate(
 	}
 }
 
-func TestTushareCorporateActionRequiresImplementationAnnouncementDateForImplementedTerms(t *testing.T) {
+func TestTushareCorporateActionRequiresAnnouncementDateForNonProposalStatus(t *testing.T) {
 	fetchedAt := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	for _, status := range []string{"approved", "implemented", "cancelled"} {
+		availableAt, reason := tushareCorporateActionAvailableAt(
+			"2026-03-20", "", status, "2026-06-15", "2026-06-16", "2026-06-16", fetchedAt,
+		)
+		if availableAt != nil || reason != "provider_implementation_announcement_date_missing" {
+			t.Fatalf("%s terms without their announcement date must remain unavailable: available_at=%v reason=%q", status, availableAt, reason)
+		}
+	}
+}
+
+func TestTushareCorporateActionDoesNotExposeDateOnlyAnnouncementBeforeEndOfDay(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	availableAt, reason := tushareCorporateActionAvailableAt(
-		"2026-03-20", "", "implemented", "2026-06-15", "2026-06-16", "2026-06-16", fetchedAt,
+		"2026-12-17", "", "proposal", "", "", "", fetchedAt,
 	)
-	if availableAt != nil || reason != "provider_implementation_announcement_date_missing" {
-		t.Fatalf("implemented terms without implementation announcement date must remain unavailable: available_at=%v reason=%q", availableAt, reason)
+	if availableAt != nil || reason != "provider_available_at_date_only_boundary_not_reached" {
+		t.Fatalf("same-day date-only announcement must remain unavailable before end of day: available_at=%v reason=%q", availableAt, reason)
 	}
 }
 
