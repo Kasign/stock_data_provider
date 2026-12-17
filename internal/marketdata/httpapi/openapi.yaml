@@ -166,14 +166,45 @@ components:
         value: {type: number}
         unit: {type: string}
         source_field: {type: string}
+    FundamentalStatementVersion:
+      type: object
+      required: [report_type, version_key, content_hash, metrics, quality_status]
+      properties:
+        report_type: {type: string, description: Tushare report_type returned by the source endpoint}
+        company_type: {type: string}
+        end_type: {type: string}
+        announcement_date: {type: string, format: date}
+        actual_announcement_date: {type: string, format: date}
+        publication_date: {type: string, format: date, description: Date used for historical PIT selection; actual announcement date is preferred when present}
+        version_key: {type: string, description: Local composite identity, not a Tushare immutable revision ID}
+        content_hash: {type: string, description: SHA-256 fingerprint of the preserved raw source fields}
+        raw_fields:
+          type: object
+          additionalProperties: true
+          description: Raw fields explicitly requested from the source endpoint
+        metrics: {type: array, items: {$ref: '#/components/schemas/FundamentalMetric'}}
+        quality_status: {$ref: '#/components/schemas/QualityStatus'}
+        quality_reasons: {type: array, items: {type: string}}
     FundamentalSection:
       type: object
       required: [category, has_data, metrics, quality_status]
       properties:
+        source: {type: string, description: Provider that supplied this section; may differ from the snapshot-level source}
+        source_version: {type: string, description: Adapter/schema version for this section, not a source-side revision ID}
+        fetched_at: {type: string, format: date-time, description: Local provider response completion time; audit only, never a historical business-validity gate}
+        system_observed_at: {type: string, format: date-time, description: Local observation time for this section; audit only, never a historical business-validity gate}
         category: {type: string, enum: [profitability, operating, growth, solvency, cash_flow, dupont, income_statement, balance_sheet, cash_flow_statement]}
         report_date: {type: string, format: date}
         publication_date: {type: string, format: date, description: Disclosure date for the selected provider revision; not an as_of historical revision selector}
         available_at: {type: string, format: date-time, description: First verifiable time this financial section was available to market participants; omitted when unknown}
+        report_type: {type: string}
+        preferred_report_type: {type: string}
+        company_type: {type: string}
+        end_type: {type: string}
+        announcement_date: {type: string, format: date}
+        actual_announcement_date: {type: string, format: date}
+        version_key: {type: string, description: Local selected-version key; not a source-side immutable revision ID}
+        versions: {type: array, items: {$ref: '#/components/schemas/FundamentalStatementVersion'}}
         has_data: {type: boolean}
         metrics: {type: array, items: {$ref: '#/components/schemas/FundamentalMetric'}}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
