@@ -50,6 +50,7 @@ type DataService struct {
 	orderBookProviders             []provider.OrderBookProvider
 	priceLimitEventProviders       []provider.PriceLimitEventProvider
 	fundamentalsProviders          []provider.FundamentalsProvider
+	fundamentalStatementProviders  []provider.FundamentalStatementsProvider
 	valuationProviders             []provider.ValuationProvider
 	indexCatalogProviders          []provider.IndexCatalogProvider
 	chipDistributionProviders      []provider.ChipDistributionProvider
