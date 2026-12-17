@@ -163,14 +163,17 @@ func (store *quantTradingFactsStore) GetLimitPoolFactsSnapshot(
 	return snapshot, nil
 }
 
-func (store *quantTradingFactsStore) GetReusableLimitPoolFactsSnapshot(
-	_ context.Context, symbol, tradeDate, purpose string,
+func (store *quantTradingFactsStore) GetReusableLimitPoolFactsSnapshotAtOrBefore(
+	_ context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 ) (marketdataapp.LimitPoolFactsSnapshot, error) {
 	var selected marketdataapp.LimitPoolFactsSnapshot
 	found := false
 	for _, snapshot := range store.limitPools {
 		if snapshot.Manifest.Symbol != symbol || snapshot.Manifest.TradeDate != tradeDate ||
 			snapshot.Manifest.PurposeCode != purpose {
+			continue
+		}
+		if !asOf.IsZero() && snapshot.Payload.ObservedAt.After(asOf) {
 			continue
 		}
 		if !found {
