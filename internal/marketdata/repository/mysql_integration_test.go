@@ -633,5 +633,4 @@ func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing
 		t.Fatalf("security trading status must preserve separate first-observed and DB-recorded times: %+v", statuses[0])
 	}
 
-
 }
