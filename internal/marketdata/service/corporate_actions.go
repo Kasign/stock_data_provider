@@ -21,8 +21,8 @@ func validAdjustmentFactorBasis(value model.AdjustmentFactorBasis) bool {
 }
 
 var (
-	ErrAdjustmentFactorsAsOfNotFound    = errors.New("no adjustment-factor revision with proven availability was found by research cutoff")
-	ErrCorporateActionsAsOfNotFound     = errors.New("no corporate-action revision with proven availability was found by research cutoff")
+	ErrAdjustmentFactorsAsOfNotFound  = errors.New("no adjustment-factor revision with proven availability was found by research cutoff")
+	ErrCorporateActionsAsOfNotFound   = errors.New("no corporate-action revision with proven availability was found by research cutoff")
 	ErrAdjustmentFactorsAsOfAmbiguous = errors.New("adjustment-factor source revision is ambiguous at research cutoff")
 	ErrCorporateActionsAsOfAmbiguous  = errors.New("corporate-action source revision is ambiguous at research cutoff")
 )
@@ -233,7 +233,6 @@ func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, start
 	}
 	return out, nil
 }
-
 
 func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf time.Time) ([]model.AdjustmentFactor, error) {
 	selected := make([]model.AdjustmentFactor, 0, len(values))
