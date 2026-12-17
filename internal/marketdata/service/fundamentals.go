@@ -336,6 +336,10 @@ func (s *DataService) attachFundamentalStatements(
 			}
 			seenStatementCategories[statementSection.Category] = struct{}{}
 		}
+		if len(seenStatementCategories) != 3 {
+			return fmt.Errorf("fundamental statements provider %s did not return all three statement categories", source)
+		}
+		for _, statementSection := range sections {
 			if !isFundamentalStatementCategory(statementSection.Category) ||
 				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
 				return fmt.Errorf("fundamental statements provider %s returned invalid source/category attribution", source)
