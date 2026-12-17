@@ -867,6 +867,15 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 
 var tushareStatementReportTypes = []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}
 
+func isTushareStatementReportType(value string) bool {
+	for _, reportType := range tushareStatementReportTypes {
+		if value == reportType {
+			return true
+		}
+	}
+	return false
+}
+
 func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year, quarter int) (*model.FundamentalsSnapshot, error) {
 	if ctx == nil {
 		ctx = context.Background()
