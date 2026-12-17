@@ -105,7 +105,7 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 			if parseErr != nil {
 				return "", errors.New("reused limit-pool facts snapshot has an invalid system_as_of")
 			}
-			if reusedSystemAsOf.After(systemAsOf) {
+			if reusedSystemAsOf.After(systemAsOf) || existing.Manifest.CallerRef != callerRef {
 				// 事后采集的历史事实可以复用，但 Manifest 必须绑定当前 Run cutoff；
 				// Payload.SystemObservedAt 保留真实的晚采集时间，不参与 PIT 准入。
 				rebound, buildErr := app.BuildLimitPoolFactsSnapshot(
