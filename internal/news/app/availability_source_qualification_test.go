@@ -202,6 +202,7 @@ func TestSourceQualifiedAvailabilityReviewRulePreservesUnknownRevisionTimeReason
 func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersionPublicationProof(t *testing.T) {
 	now := time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
 	qualification := testAvailabilitySourceQualification()
+	qualification.VersionBindingVerified = false
 	qualification.SourceID = "cninfo"
 	qualification.EndpointID = "cninfo-his-announcement"
 	qualification.ProviderCode = "cninfo"
