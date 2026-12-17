@@ -612,16 +612,20 @@ func unknownLimitPoolFactsForTest(systemAsOf time.Time) quantapplication.LimitPo
 }
 
 func validLimitPoolUp(systemAsOf time.Time) *model.LimitPoolSnapshot {
+	providerTimestamp := systemAsOf.Add(-time.Minute).UTC()
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: systemAsOf.Format("2006-01-02"), Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: systemAsOf.Add(-time.Minute), QualityStatus: model.QualityValid,
+		Source: "hithink", FetchedAt: providerTimestamp, ProviderTimestamp: &providerTimestamp,
+		QualityStatus: model.QualityValid,
 	}
 }
 
 func validLimitPoolDown(systemAsOf time.Time) *model.LimitPoolSnapshot {
+	providerTimestamp := systemAsOf.Add(-time.Minute).UTC()
 	return &model.LimitPoolSnapshot{
 		PoolType: "down", TradeDate: systemAsOf.Format("2006-01-02"), Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: systemAsOf.Add(-time.Minute), QualityStatus: model.QualityValid,
+		Source: "hithink", FetchedAt: providerTimestamp, ProviderTimestamp: &providerTimestamp,
+		QualityStatus: model.QualityValid,
 	}
 }
 
