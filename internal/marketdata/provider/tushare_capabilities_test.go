@@ -1140,7 +1140,7 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 					}
 				}
 				for reportType := 1; reportType <= 12; reportType++ {
-					if !seenTypes[strconv.Itoa(reportType)] {
+					if !seenTypes[fmt.Sprintf("%d", reportType)] {
 						t.Fatalf("statement section %s missing report_type=%d", category, reportType)
 					}
 				}
