@@ -716,6 +716,9 @@ func fundamentalsSnapshotBusinessAvailableAt(snapshot *model.FundamentalsSnapsho
 		}
 		if len(section.Versions) > 0 {
 			for _, version := range section.Versions {
+				if len(version.Metrics) == 0 {
+					continue
+				}
 				date, err := time.Parse("2006-01-02", strings.TrimSpace(version.PublicationDate))
 				if err != nil {
 					return time.Time{}, false
@@ -772,6 +775,16 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 			section.ReportType, section.CompanyType, section.EndType = "", "", ""
 			section.AnnouncementDate, section.ActualAnnouncementDate, section.PublicationDate, section.VersionKey = "", "", "", ""
 			section.HasData = false
+			section.QualityStatus = model.QualityValid
+			section.QualityReasons = nil
+			for _, version := range eligible {
+				if version.QualityStatus != model.QualityValid {
+					section.QualityStatus = model.QualityDegraded
+				}
+				for _, reason := range version.QualityReasons {
+					section.QualityReasons = appendReason(section.QualityReasons, reason)
+				}
+			}
 			var selected *model.FundamentalStatementVersion
 			ambiguousPreferred := false
 			for index := range eligible {
