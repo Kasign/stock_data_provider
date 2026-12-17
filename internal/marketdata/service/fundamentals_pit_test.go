@@ -190,7 +190,7 @@ func TestMergeFundamentalStatementVersionsPreservesPreviouslyObservedRows(t *tes
 	conflicting := makeSnapshot("2026-10-30", "income|2|20261030", strings.Repeat("c", 64), 3)
 	conflictSnapshots := []model.FundamentalsSnapshot{first, conflicting}
 	conflicts = mergeFundamentalStatementVersions(conflictSnapshots, "600519.SH", 2026, 3, time.Now().UTC())
-	if !conflicts["tushare\\x00income_statement"] {
+	if !conflicts["tushare\x00income_statement"] {
 		t.Fatalf("same source version identity with different content must be reported as ambiguous: %v", conflicts)
 	}
 }
