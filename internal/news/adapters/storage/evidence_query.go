@@ -53,9 +53,9 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		return record, nil
 	}
 
-	// 同一来源可用时刻若对应多个不同内容版本，无法证明哪个版本先后生效。
-	// 不用 version_no 或 version_id 的本地排序伪造来源版本顺序。
-	query += " ORDER BY available_at DESC LIMIT 2"
+	// 同一来源可用时刻若对应多个不同内容指纹，无法证明哪个内容版本先后生效。
+	// 相同指纹只是重复记录，可按稳定 ID 去重；不同指纹必须返回歧义。
+	query += " ORDER BY available_at DESC, v.version_id ASC"
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
@@ -71,13 +71,15 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	if err != nil {
 		return app.EvidencePITRecord{}, err
 	}
-	if rows.Next() {
+	for rows.Next() {
 		second, scanErr := scanEvidencePITRecord(rows)
 		if scanErr != nil {
 			return app.EvidencePITRecord{}, scanErr
 		}
-		if record.Version.ID != second.Version.ID && record.AvailableAt != nil &&
-			second.AvailableAt != nil && record.AvailableAt.Equal(*second.AvailableAt) {
+		if !sameEvidenceAvailableAt(record.AvailableAt, second.AvailableAt) {
+			break
+		}
+		if record.Version.Fingerprint != second.Version.Fingerprint {
 			return app.EvidencePITRecord{}, app.ErrEvidenceVersionAmbiguous
 		}
 	}
@@ -85,6 +87,13 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		return app.EvidencePITRecord{}, err
 	}
 	return record, nil
+}
+
+func sameEvidenceAvailableAt(left, right *time.Time) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Equal(*right)
 }
 
 // ListEvidenceVersionsAt returns the unique latest version of each News Item
@@ -120,7 +129,8 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 				AND newer.available_at IS NOT NULL AND newer.available_at <= ?
 				AND (
 					newer.available_at > v.available_at OR
-					(newer.available_at = v.available_at AND newer.version_id <> v.version_id)
+					(newer.available_at = v.available_at AND newer.fingerprint <> v.fingerprint) OR
+					(newer.available_at = v.available_at AND newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()
@@ -204,7 +214,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		AND EXISTS (
 			SELECT 1 FROM evidence_versions other
 			WHERE other.news_id = v.news_id
-				AND other.version_id <> v.version_id
+				AND other.fingerprint <> v.fingerprint
 				AND other.available_at = v.available_at
 		)`
 	args := []any{request.SystemAsOf.UTC()}
