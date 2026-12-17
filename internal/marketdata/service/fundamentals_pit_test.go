@@ -171,4 +171,13 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	if latest.Sections[0].Metrics[0].Value != 0.15 {
 		t.Fatalf("latest as_of must return revised value 0.15, got %+v", latest.Sections[0])
 	}
+
+	// 两个不同内容版本拥有相同来源业务时间时，不能按 recorded_at 猜测哪一个是历史版本。
+	if err := store.SaveFundamentals(ctx, makeSnapshot(0.16, secondAvailableAt)); err != nil {
+		t.Fatalf("save ambiguous same-time fundamentals revision: %v", err)
+	}
+	ambiguous, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, latestAsOf)
+	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || ambiguous != nil {
+		t.Fatalf("same-time conflicting source revisions must be unavailable, snapshot=%+v err=%v", ambiguous, err)
+	}
 }
