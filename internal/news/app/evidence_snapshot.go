@@ -20,6 +20,7 @@ var (
 	ErrEvidenceSnapshotUnavailable = errors.New("news.evidence.snapshot_unavailable")
 )
 
+// SystemObservedAt 是审计字段，允许晚于 SystemAsOf；它不参与历史证据准入。
 type EvidenceSnapshotItem struct {
 	NewsID           string    `json:"news_id"`
 	VersionID        string    `json:"version_id"`
@@ -66,8 +67,7 @@ func (s EvidenceSnapshot) Validate() error {
 		if !validEvidenceOpaqueRef(item.NewsID) ||
 			!validEvidenceOpaqueRef(item.VersionID) ||
 			!validEvidenceOpaqueRef(item.ObservationID) ||
-			item.SystemObservedAt.IsZero() || !validEvidenceUTC(item.SystemObservedAt) ||
-			item.SystemObservedAt.After(s.SystemAsOf) {
+			item.SystemObservedAt.IsZero() || !validEvidenceUTC(item.SystemObservedAt) {
 			return ErrInvalidEvidenceSnapshot
 		}
 		key := item.NewsID + "\x00" + item.VersionID + "\x00" + item.ObservationID

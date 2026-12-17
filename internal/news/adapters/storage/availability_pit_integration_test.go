@@ -224,7 +224,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertListCount(now, 1)
 
 	// 业务发布时间早于研究截止点时，晚采集、晚完成审核的真实历史版本仍可使用。
-	lateCollectionCutoff := candidateAvailableAt.Add(time.Minute)
+	lateCollectionCutoff := candidateAvailableAt.Add(500 * time.Millisecond)
 	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
 	assertListCount(lateCollectionCutoff, 1)
 

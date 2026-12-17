@@ -119,7 +119,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		query += " AND v.available_at <= ?"
 		args = append(args, filters.AvailableAtTo.UTC())
 	}
-	query += " ORDER BY v.available_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
+	query += " ORDER BY v.version_observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
 	args = append(args, app.MaximumEvidenceSnapshotSize+1)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
