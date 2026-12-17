@@ -170,6 +170,31 @@ func TestQualifyAvailabilityEvidenceRejectsUnqualifiedRevokedAndMismatchedFields
 	}
 }
 
+func TestSourceQualifiedAvailabilityReviewRulePreservesUnknownRevisionTimeReason(t *testing.T) {
+	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
+	qualification := testAvailabilitySourceQualification()
+	catalog := &availabilityQualificationCatalogStub{record: qualification}
+	rule, err := NewSourceQualifiedAvailabilityReviewRule(catalog, qualification.ReviewRuleVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule.now = func() time.Time { return now }
+	evidence := parsedReviewEvidence("evidence-revision-unknown", "version-2")
+	evidence.Precision = domain.AvailabilityTimePrecisionUnknown
+	evidence.ParseStatus = domain.AvailabilityTimeUnsupportedPrecision
+	evidence.ParseReasonCode = "news.available_at.content_version_update_time_unknown"
+	evidence.CandidateAvailableAt = nil
+
+	review, err := rule.EvaluateSourceBound(context.Background(), evidence, testAvailabilityEvidenceSourceBinding())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if review.Outcome != AvailabilityEvidenceReviewIneligible ||
+		review.ReasonCode != "news.available_at.content_version_update_time_unknown" {
+		t.Fatalf("revision without source update time must remain unavailable: %+v", review)
+	}
+}
+
 func TestSourceQualifiedAvailabilityReviewRuleRequiresExactSourceBinding(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	qualification := testAvailabilitySourceQualification()
