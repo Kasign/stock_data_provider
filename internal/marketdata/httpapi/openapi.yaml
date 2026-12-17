@@ -1061,7 +1061,7 @@ components:
         type: {type: string, enum: [up, down, broken]}
         trade_date: {type: string, format: date, description: Requested date, not overwritten by provider qdate}
         provider_report_date: {type: string, format: date, nullable: true, description: Provider report date for diagnostics}
-        provider_timestamp: {type: string, format: date-time, nullable: true, description: Provider-side observation timestamp retained for audit; it does not determine historical PIT eligibility}
+        provider_timestamp: {type: string, format: date-time, nullable: true, description: Provider data-ready timestamp used as source business availability evidence for historical PIT; distinct from local fetched_at/system_observed_at audit times}
         total: {type: integer, minimum: 0, description: Best available pool count before caller limit; may be a lower bound when total_is_lower_bound is true}
         provider_returned: {type: integer, minimum: 0, description: Raw source rows received before A-share filtering and caller-limit truncation; paginated providers count rows received across pages}
         excluded_non_a_share_count: {type: integer, minimum: 0, description: Non-A-share source records excluded from normalized items}
