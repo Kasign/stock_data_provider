@@ -262,7 +262,7 @@ func TestSourceQualifiedAvailabilityReviewRuleRequiresVerifiedContentVersionBind
 		t.Fatal(err)
 	}
 	rule.now = func() time.Time { return now }
-	evidence := parsedReviewEvidence("evidence-unbound-version", "version-1")
+	evidence := parsedReviewEvidence("evidence-qualified", "version-1")
 	binding := testAvailabilityEvidenceSourceBinding()
 
 	blocked, err := rule.EvaluateSourceBound(context.Background(), evidence, binding)
