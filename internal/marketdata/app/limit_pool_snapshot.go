@@ -9,11 +9,11 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
-const LimitPoolFactsManifestSchemaVersion = "1.0.0"
+const LimitPoolFactsManifestSchemaVersion = "2.0.0"
 
 // LimitPoolFactsManifest 是涨跌停事实授权快照的清单。
-// trade_date 是该池所属交易日，observed_at 是池数据的观察时刻（收盘后），
-// system_as_of 是可信评估截止时刻；三者都不互相替代。
+// trade_date 是该池所属交易日，observed_at 是来源数据就绪时刻，
+// system_as_of 是绑定当前 Run 的研究截止时刻；本地采集观察时间保留在 Payload.SystemObservedAt。
 type LimitPoolFactsManifest struct {
 	SchemaVersion       string                       `json:"schema_version"`
 	SnapshotRef         string                       `json:"snapshot_ref"`
