@@ -204,10 +204,14 @@ ORDER BY snapshot_ref ASC`,
 // limitPoolFactsBusinessFingerprint 忽略观察/采集时刻，只比较同一交易日的业务事实内容。
 func limitPoolFactsBusinessFingerprint(snapshot app.LimitPoolFactsSnapshot) (string, error) {
 	payload := snapshot.Payload
-	// 观察时间是审计字段；归一为固定值后计算业务内容指纹。
+	// 观察时间是审计字段；归一为固定值后比较业务内容。
 	payload.ObservedAt = time.Unix(0, 0).UTC()
 	payload.SystemObservedAt = payload.ObservedAt
-	return fingerprintLimitPoolFactsPayload(payload)
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("encode limit-pool facts business content: %w", err)
+	}
+	return string(encoded), nil
 }
 
 func canonicalLimitPoolFactsSnapshotJSON(snapshot app.LimitPoolFactsSnapshot) ([]byte, []byte, error) {
