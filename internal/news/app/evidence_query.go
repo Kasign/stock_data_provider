@@ -42,10 +42,10 @@ const (
 )
 
 var (
-	ErrInvalidEvidenceQuery = evidence.ErrInvalidEvidenceQuery
+	ErrInvalidEvidenceQuery     = evidence.ErrInvalidEvidenceQuery
 	ErrEvidencePITNotFound      = evidence.ErrEvidencePITNotFound
 	ErrEvidenceVersionAmbiguous = evidence.ErrEvidenceVersionAmbiguous
-	NewResearchEvidencePage = evidence.NewResearchEvidencePage
+	NewResearchEvidencePage     = evidence.NewResearchEvidencePage
 )
 
 // Evidence query DTOs are aliases to the stable News contract definitions.
