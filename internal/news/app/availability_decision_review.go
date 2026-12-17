@@ -222,9 +222,9 @@ func normalizeAvailabilityReviewEvidence(
 		if err := item.Validate(); err != nil {
 			return nil, nil, err
 		}
-		if item.RecordedAt.After(recordedAt) || item.ObservedAt.After(recordedAt) ||
-			!item.RetentionUntil.After(recordedAt) {
-			return nil, nil, errors.New("considered evidence is not available at review time")
+		// RetentionUntil 只决定载荷清理时间；载荷尚未清理时，不得因审核发生在保留期后而否决来源证据。
+		if item.RecordedAt.After(recordedAt) || item.ObservedAt.After(recordedAt) {
+			return nil, nil, errors.New("considered evidence was recorded or observed after review time")
 		}
 		ids = append(ids, item.ID)
 	}
