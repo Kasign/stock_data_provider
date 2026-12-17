@@ -1255,13 +1255,14 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("atomic read Observation was not refreshed: %+v", atomicReadObservation)
 	}
 
+	// 即使内容在本地较晚采集，只要来源可用时间尚未到达，历史正文读取仍必须拒绝。
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, secondVersion.Version.ObservedAt.Add(-time.Second),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, candidateAvailableAt.Add(-time.Second),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
 	); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("atomic content before system_as_of error = %v, want PIT not found", err)
+		t.Fatalf("atomic content before source available_at error = %v, want PIT not found", err)
 	}
 
 	// 读取事务先锁定当前指针时，撤销发布必须等待读取提交；随后旧 Binding 立即失效。
@@ -1640,8 +1641,9 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	// 使用远早于其他集成数据的到期时间，避免共享 CI 数据库中的历史 tombstone 抢占清理批次。
-	observedAt := now.Add(-400 * 24 * time.Hour)
-	retentionUntil := now.Add(-365 * 24 * time.Hour)
+	// 使用 MariaDB DATETIME 范围内的早期时间，确保本测试的记录排在共享测试库中其他过期记录之前。
+	observedAt := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	retentionUntil := observedAt.Add(24 * time.Hour)
 	observations := make([]domain.Observation, 3)
 	for i := range observations {
 		observations[i] = domain.Observation{
