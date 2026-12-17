@@ -27,7 +27,7 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 	duplicate.SystemObservedAt = &duplicate.FetchedAt
 	duplicate.RecordedAt = &duplicate.FetchedAt
 	got, ambiguous := collapseDailyBarRevisions([]model.DailyBar{base, duplicate})
-	if ambiguous != 0 || len(got) != 1 {
+	if len(ambiguous) != 0 || len(got) != 1 {
 		t.Fatalf("identical duplicate collection should collapse: got=%d ambiguous=%d", len(got), ambiguous)
 	}
 	if !got[0].FetchedAt.Equal(duplicate.FetchedAt) {
@@ -36,7 +36,7 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 	invalidQuality := duplicate
 	invalidQuality.QualityStatus = model.QualityInvalid
 	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, invalidQuality})
-	if ambiguous != 0 || len(got) != 1 || got[0].QualityStatus != model.QualityInvalid {
+	if len(ambiguous) != 0 || len(got) != 1 || got[0].QualityStatus != model.QualityInvalid {
 		t.Fatalf("invalid quality must not be upgraded during duplicate collapse: got=%+v ambiguous=%d", got, ambiguous)
 	}
 
@@ -44,15 +44,15 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 	conflict.Close = 106
 	conflict.ExactValues = &model.DailyBarExactValues{Open: "100", High: "110", Low: "90", Close: "106"}
 	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, conflict})
-	if ambiguous != 1 || len(got) != 0 {
-		t.Fatalf("conflicting business revisions must be excluded: got=%d ambiguous=%d", len(got), ambiguous)
+	if ambiguous["tushare"] != 1 || len(got) != 0 {
+		t.Fatalf("conflicting business revisions must be excluded by source: got=%d ambiguous=%v", len(got), ambiguous)
 	}
 
 	otherSource := base
 	otherSource.Source = "baostock"
 	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, otherSource})
-	if ambiguous != 0 || len(got) != 2 {
-		t.Fatalf("different providers are independent source series: got=%d ambiguous=%d", len(got), ambiguous)
+	if len(ambiguous) != 0 || len(got) != 2 {
+		t.Fatalf("different providers are independent source series: got=%d ambiguous=%v", len(got), ambiguous)
 	}
 }
 

@@ -4001,7 +4001,7 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 
 // collapseDailyBarRevisions 按业务内容折叠重复采集，并排除无法确定来源修订顺序的冲突日期。
 // 本地采集/入库/观察时间和 Provider 适配器版本只作审计，不参与业务内容指纹。
-func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, int) {
+func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[string]int) {
 	type revisionGroup struct {
 		fingerprint string
 		bar         model.DailyBar
@@ -4042,16 +4042,16 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, int) {
 		}
 	}
 	out := make([]model.DailyBar, 0, len(groups))
-	ambiguous := 0
+	ambiguousBySource := make(map[string]int)
 	for _, key := range order {
 		group := groups[key]
 		if group.ambiguous {
-			ambiguous++
+			ambiguousBySource[group.bar.Source]++
 			continue
 		}
 		out = append(out, group.bar)
 	}
-	return out, ambiguous
+	return out, ambiguousBySource
 }
 
 func dailyBarBusinessFingerprint(bar model.DailyBar) string {
@@ -5208,13 +5208,9 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		return nil, nil, coverageEvidence, wrapPITStorageFailure(err)
 	}
 	storedRevisionCount := len(revisions)
-	revisions, ambiguousRevisionCount := collapseDailyBarRevisions(revisions)
+	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(revisions)
 	var warnings []string
 	var ambiguityDetail string
-	if ambiguousRevisionCount > 0 {
-		warnings = append(warnings, "daily_bar_source_revision_ambiguous")
-		ambiguityDetail = fmt.Sprintf("%d source/trade-date revision group(s) have conflicting business values and no verified source revision time", ambiguousRevisionCount)
-	}
 	candidates := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
@@ -5229,7 +5225,20 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		candidates = append(candidates, bar)
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
-	if ambiguityDetail != "" {
+	ambiguousRevisionCount := ambiguousRevisionCounts[func() string {
+		if len(coherent) > 0 {
+			return coherent[0].Source
+		}
+		return ""
+	}()]
+	if len(coherent) == 0 {
+		for _, count := range ambiguousRevisionCounts {
+			ambiguousRevisionCount += count
+		}
+	}
+	if ambiguousRevisionCount > 0 {
+		warnings = append(warnings, "daily_bar_source_revision_ambiguous")
+		ambiguityDetail = fmt.Sprintf("%d selected-source/trade-date revision group(s) have conflicting business values and no verified source revision time", ambiguousRevisionCount)
 		if coherenceErr != "" {
 			coherenceErr = ambiguityDetail + "; " + coherenceErr
 		} else {
