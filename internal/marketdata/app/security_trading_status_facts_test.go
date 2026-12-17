@@ -77,7 +77,7 @@ func TestSecurityTradingStatusFactsGoldenMatchesSchemaAndBuilder(t *testing.T) {
 func TestBuildSecurityTradingStatusFactsSnapshotAllAvailable(t *testing.T) {
 	snapshot, err := BuildSecurityTradingStatusFactsSnapshot(
 		validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis",
-		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)))
+		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC))))
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -232,7 +232,7 @@ func TestBuildSecurityTradingStatusFactsSnapshotAllowsSameProviderWithDistinctCa
 			{SourceRef: "baostock", SourceVersion: tradingFactsStringPointer("baostock-daily-isST-v1")},
 			{SourceRef: "baostock", SourceVersion: tradingFactsStringPointer("baostock-daily-tradestatus-v1")},
 		},
-		"principal:quant", "quant_analysis", asOf,
+		"principal:quant", "quant_analysis", asOf, tradingFactsAvailableAt(asOf),
 	)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -248,10 +248,10 @@ func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing
 	asOf := time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)
 	cases := map[string]func() (SecurityTradingStatusFactsSnapshot, error){
 		"blank caller": func() (SecurityTradingStatusFactsSnapshot, error) {
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), " ", "quant_analysis", asOf)
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), " ", "quant_analysis", asOf, tradingFactsAvailableAt(asOf))
 		},
 		"unknown purpose": func() (SecurityTradingStatusFactsSnapshot, error) {
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "unknown", asOf)
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "unknown", asOf, tradingFactsAvailableAt(asOf))
 		},
 		"non-utc as-of": func() (SecurityTradingStatusFactsSnapshot, error) {
 			location := time.FixedZone("CST", 8*3600)
@@ -262,7 +262,7 @@ func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing
 		},
 		"duplicate source": func() (SecurityTradingStatusFactsSnapshot, error) {
 			sources := append(tradingFactsSources(), tradingFactsSources()...)
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), sources, "principal:quant", "quant_analysis", asOf)
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), sources, "principal:quant", "quant_analysis", asOf, tradingFactsAvailableAt(asOf))
 		},
 	}
 	for name, build := range cases {
