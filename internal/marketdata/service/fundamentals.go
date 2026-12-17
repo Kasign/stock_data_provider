@@ -483,16 +483,25 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 					cacheEligible = fallbackExhausted || len(s.fundamentalsProviders) <= 1
 				}
 				if cacheEligible && cacheEntryWithinTTL(cached.FetchedAt, ttl, s.nowUTC()) {
-					if err := s.attachFundamentalStatements(ctx, &cached, nil); err != nil {
-						return nil, false, err
+					needsStatementEnrichment := false
+					for _, statementProvider := range s.fundamentalStatementProviders {
+						if !hasFundamentalStatementProviderAttempt(&cached, statementProvider.Name()) {
+							needsStatementEnrichment = true
+							break
+						}
 					}
-					if err := validateFundamentalsSnapshotAt(symbol, year, quarter, &cached, s.nowUTC()); err != nil {
-						return nil, false, err
-					}
-					s.saveFundamentalsRevision(ctx, &cached)
-					if payload, marshalErr := json.Marshal(cached); marshalErr == nil {
-						if cacheErr := s.cache.Set(ctx, key, payload, fundamentalsCacheTTL(&cached)); cacheErr != nil {
-							s.logger.Warn("fundamentals cache refresh failed", "symbol", symbol, "year", year, "quarter", quarter, "error", cacheErr)
+					if needsStatementEnrichment {
+						if err := s.attachFundamentalStatements(ctx, &cached, nil); err != nil {
+							return nil, false, err
+						}
+						if err := validateFundamentalsSnapshotAt(symbol, year, quarter, &cached, s.nowUTC()); err != nil {
+							return nil, false, err
+						}
+						s.saveFundamentalsRevision(ctx, &cached)
+						if payload, marshalErr := json.Marshal(cached); marshalErr == nil {
+							if cacheErr := s.cache.Set(ctx, key, payload, fundamentalsCacheTTL(&cached)); cacheErr != nil {
+								s.logger.Warn("fundamentals cache refresh failed", "symbol", symbol, "year", year, "quarter", quarter, "error", cacheErr)
+							}
 						}
 					}
 					return &cached, true, nil
