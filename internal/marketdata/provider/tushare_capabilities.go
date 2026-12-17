@@ -813,6 +813,7 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 
 	if len(versions) == 0 {
 		return model.FundamentalSection{
+			Source: "tushare", SourceVersion: tushareFundamentalsVersion,
 			Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
 			Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityUnknown,
 			QualityReasons: []string{"no_statement_versions_for_requested_period"},
@@ -829,6 +830,7 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 	})
 
 	section := model.FundamentalSection{
+		Source: "tushare", SourceVersion: tushareFundamentalsVersion,
 		Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
 		Versions: versions, Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityValid,
 	}
