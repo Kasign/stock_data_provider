@@ -582,6 +582,7 @@ func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf t
 	if err != nil {
 		return nil, err
 	}
+	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
 	rows, err := s.db.QueryContext(ctx, "SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f') FROM market_data_valuation_versions AS v WHERE v.request_fingerprint=? ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC",
 		fingerprint)
 	if err != nil {
