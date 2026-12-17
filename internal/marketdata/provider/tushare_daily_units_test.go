@@ -76,6 +76,21 @@ func TestTushareDailyBarsNormalizesHandsAndThousandCNY(t *testing.T) {
 	}
 }
 
+
+func TestTushareDailyAvailabilityUpperBoundWaitsForDocumentedUpdateWindow(t *testing.T) {
+	beforeReady := time.Date(2026, 10, 28, 16, 59, 59, 0, providerMarketLocation())
+	if got := tushareDailyAvailabilityUpperBound("2026-10-28", beforeReady); got != nil {
+		t.Fatalf("daily bar must not claim availability before the documented update window ends: %s", got)
+	}
+
+	afterReady := time.Date(2026, 10, 28, 17, 0, 1, 0, providerMarketLocation())
+	got := tushareDailyAvailabilityUpperBound("2026-10-28", afterReady)
+	want := time.Date(2026, 10, 28, 17, 0, 0, 0, providerMarketLocation()).UTC()
+	if got == nil || !got.Equal(want) {
+		t.Fatalf("availability upper bound = %v, want %s", got, want)
+	}
+}
+
 func TestTushareDailyBarsMissingAmountStaysNullAndUnknown(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
