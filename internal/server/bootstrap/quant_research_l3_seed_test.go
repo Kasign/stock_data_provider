@@ -321,7 +321,7 @@ func seedQuantResearchL3StatusFacts(t *testing.T, ctx context.Context, db *sql.D
 	availableAt := time.Date(statusDate.Year(), statusDate.Month(), statusDate.Day(), 15, 0, 0, 0, time.UTC)
 	snapshot := model.SecurityTradingStatusSnapshot{
 		Symbol: l3SeedSymbol, TradeDate: l3SeedStatusDate,
-		AvailableAt: &availableAt,
+		AvailableAt:             &availableAt,
 		RiskWarningStatus:       model.RiskWarningNormal,
 		SecurityName:            "招商银行",
 		NameEffectiveFrom:       "1991-01-01",
