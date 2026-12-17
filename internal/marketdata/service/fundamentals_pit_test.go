@@ -405,7 +405,6 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 
 	const symbol = "600519.SH"
 	const year, quarter = 2025, 4
-	const source = "tushare"
 	makeSnapshot := func(publicationDate string, value float64) *model.FundamentalsSnapshot {
 		categories := []string{"profitability", "operating", "growth", "solvency", "cash_flow", "dupont"}
 		sections := make([]model.FundamentalSection, 0, 7)
