@@ -142,13 +142,13 @@ func (s *Store) GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 		asOf.IsZero() || asOf.Location() != time.UTC {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts reuse requires canonical symbol, trade_date, purpose and UTC as-of instant")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))
+	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.available_at'))
 FROM market_data_daily_bars_close_series_snapshots
-WHERE payload_kind=?
+WHERE payload_kind=? AND manifest_schema_version=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.trade_date'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?`,
-		app.SecurityTradingStatusFactsPayloadKind, symbol, tradeDate, purpose,
+		app.SecurityTradingStatusFactsPayloadKind, app.SecurityTradingStatusFactsManifestSchemaVersion, symbol, tradeDate, purpose,
 	)
 	if err != nil {
 		return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("query reusable trading-status facts snapshot: %w", err)
@@ -164,7 +164,7 @@ WHERE payload_kind=?
 		}
 		candidate, parseErr := time.Parse(time.RFC3339Nano, rawAsOf)
 		if parseErr != nil {
-			return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("reusable trading-status facts snapshot %s has a non-canonical system_as_of %q", snapshotRef, rawAsOf)
+			return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("reusable trading-status facts snapshot %s has a non-canonical available_at %q", snapshotRef, rawAsOf)
 		}
 		if candidate.After(asOf) {
 			continue

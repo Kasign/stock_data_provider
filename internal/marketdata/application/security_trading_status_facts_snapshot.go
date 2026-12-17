@@ -109,7 +109,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 			return SecurityTradingStatusFactsSnapshotReferences{}, err
 		}
 		snapshot, err := app.BuildSecurityTradingStatusFactsSnapshot(
-			payload, tradingStatusFactsSources(record), callerRef, purpose, systemAsOf,
+			payload, tradingStatusFactsSources(record), callerRef, purpose, systemAsOf, record.AvailableAt.UTC(),
 		)
 		if err != nil {
 			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("build trading-status facts Snapshot: %w", err)

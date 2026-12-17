@@ -50,6 +50,8 @@ func validTradingFactsPayload() SecurityTradingStatusFactsPayload {
 	}
 }
 
+func tradingFactsAvailableAt(asOf time.Time) time.Time { return asOf.UTC().Add(-time.Minute) }
+
 func tradingFactsSources() []DailyBarsCloseSeriesSource {
 	return []DailyBarsCloseSeriesSource{{SourceRef: "tushare:security_trading_status:v2"}}
 }
@@ -75,7 +77,7 @@ func TestSecurityTradingStatusFactsGoldenMatchesSchemaAndBuilder(t *testing.T) {
 func TestBuildSecurityTradingStatusFactsSnapshotAllAvailable(t *testing.T) {
 	snapshot, err := BuildSecurityTradingStatusFactsSnapshot(
 		validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis",
-		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC))
+		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC)))
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -253,10 +255,10 @@ func TestBuildSecurityTradingStatusFactsSnapshotRejectsUntrustedInput(t *testing
 		},
 		"non-utc as-of": func() (SecurityTradingStatusFactsSnapshot, error) {
 			location := time.FixedZone("CST", 8*3600)
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis", asOf.In(location))
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis", asOf.In(location), tradingFactsAvailableAt(asOf))
 		},
 		"no sources": func() (SecurityTradingStatusFactsSnapshot, error) {
-			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), nil, "principal:quant", "quant_analysis", asOf)
+			return BuildSecurityTradingStatusFactsSnapshot(validTradingFactsPayload(), nil, "principal:quant", "quant_analysis", asOf, tradingFactsAvailableAt(asOf))
 		},
 		"duplicate source": func() (SecurityTradingStatusFactsSnapshot, error) {
 			sources := append(tradingFactsSources(), tradingFactsSources()...)

@@ -21,6 +21,7 @@ func validTradingStatusRecord() *model.SecurityTradingStatusSnapshot {
 		SuspensionStatus:   model.SuspensionStatusNoEvent,
 		Source:             "tushare",
 		SourceVersion:      "tushare-status-v1",
+		AvailableAt:        utcPointer(time.Date(2026, 11, 25, 8, 59, 0, 0, time.UTC)),
 		FetchedAt:          time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC),
 		SystemObservedAt:   utcPointer(time.Date(2026, 11, 25, 9, 0, 5, 0, time.UTC)),
 		QualityStatus:      model.QualityValid,

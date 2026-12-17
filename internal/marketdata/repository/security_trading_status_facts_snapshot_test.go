@@ -30,6 +30,7 @@ func validRepositoryTradingFactsSnapshot(t *testing.T) app.SecurityTradingStatus
 		"principal:service:researchflow",
 		"risk_review",
 		time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
+		time.Date(2026, 11, 25, 14, 59, 0, 0, time.UTC),
 	)
 	if err != nil {
 		t.Fatalf("BuildSecurityTradingStatusFactsSnapshot() error = %v", err)

@@ -32,7 +32,7 @@ type SecurityTradingStatusFactsSnapshotRepository interface {
 	SaveSecurityTradingStatusFactsSnapshot(ctx context.Context, snapshot app.SecurityTradingStatusFactsSnapshot) error
 	GetSecurityTradingStatusFactsSnapshot(ctx context.Context, snapshotRef string) (app.SecurityTradingStatusFactsSnapshot, error)
 	// GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore 取同一证券、交易日、用途下，
-	// system_as_of 不晚于给定评估时点的最新交易状态事实快照（as-of 语义）。
+	// 来源 available_at 不晚于给定研究截止点的最新交易状态事实快照（业务时间语义）。
 	// 交易状态按 trade_date 身份精确约束，复用更早发布的快照不会取到别日事实。
 	GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 		ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,

@@ -53,7 +53,7 @@ func TestMariaDBSecurityTradingStatusFactsSnapshotSharesImmutableStore(t *testin
 		t.Fatalf("loaded facts Snapshot differs from the saved content: %+v", loaded)
 	}
 
-	systemAsOf, err := time.Parse(time.RFC3339Nano, facts.Manifest.SystemAsOf)
+	systemAsOf, err := time.Parse(time.RFC3339Nano, facts.Manifest.AvailableAt)
 	if err != nil {
 		t.Fatal(err)
 	}
