@@ -229,7 +229,6 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 	}
 }
 
-
 func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTradeDate(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
@@ -255,9 +254,11 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "historical-pit-integration",
 			SourceVersion: "historical-pit-adapter-v1",
-			FetchedAt: lateCollectedAt, NormalizedAt: lateCollectedAt,
+			FetchedAt:        lateCollectedAt,
+			NormalizedAt:     lateCollectedAt,
 			SystemObservedAt: &lateCollectedAt,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus:    model.QualityValid,
+			NormalizationVer: normalize.Version,
 		}
 	}
 	historical := makeBar("2026-12-11", 1500)
