@@ -302,7 +302,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertListVersion(now, secondVersionID)
 
 	// Observation 与 Availability Evidence 均已过保留期，但载荷尚未实际清理；历史准入仍按来源业务时间判断。
-	expiredRetention := now.Add(-time.Minute)
+	expiredRetention := now.Add(-8 * time.Second)
 	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, expiredRetention, observationID); err != nil {
 		t.Fatalf("expire Observation retention: %v", err)
 	}
