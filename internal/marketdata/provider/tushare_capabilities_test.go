@@ -910,7 +910,6 @@ func TestTushareFundamentalsMarksMissingIndicatorRevisionAtSnapshotLevel(t *test
 	}
 }
 
-
 func TestTushareIndicatorRowsWithoutRevisionBindingAreNotPITValid(t *testing.T) {
 	const period = "20260630"
 	const announcementDate = "20260830"
