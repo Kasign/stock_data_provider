@@ -10,7 +10,8 @@ import (
 )
 
 var (
-	ErrInvalidLimitPoolFacts = errors.New("invalid limit pool facts payload")
+	ErrInvalidLimitPoolFacts           = errors.New("invalid limit pool facts payload")
+	ErrLimitPoolFactsSourceTimeUnknown = errors.New("limit pool source business available time is unknown")
 )
 
 const (
