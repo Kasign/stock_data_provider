@@ -82,7 +82,7 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		return "", ErrDataAuthorizationDenied
 	}
 
-	existing, err := c.repository.GetReusableLimitPoolFactsSnapshot(ctx, symbol, tradeDate, purpose)
+	existing, err := c.repository.GetReusableLimitPoolFactsSnapshotAtOrBefore(ctx, symbol, tradeDate, purpose, systemAsOf)
 	switch {
 	case err == nil:
 		if existing.Manifest.Symbol != symbol || existing.Manifest.TradeDate != tradeDate ||
