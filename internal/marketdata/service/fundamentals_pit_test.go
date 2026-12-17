@@ -477,6 +477,24 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 		latestSection.PublicationDate != "2026-03-25" || len(latestSection.Versions) != 2 {
 		t.Fatalf("later snapshot must merge and preserve both persisted statement versions: %+v", latestSection)
 	}
+
+	unknownSnapshot := makeSnapshot("2026-03-20", 0.12)
+	unknownSnapshot.Symbol = "000001.SZ"
+	unknownSnapshot.Sections[6].Versions = append(unknownSnapshot.Sections[6].Versions, model.FundamentalStatementVersion{
+		ReportType: "2", VersionKey: "income_statement|2025-12-31|2|unknown",
+		ContentHash: strings.Repeat("c", 64), Metrics: []model.FundamentalMetric{{
+			Key: "total_revenue", Name: "营业总收入", Value: 0.2, Unit: "CNY", SourceField: "total_revenue",
+		}},
+		QualityStatus: model.QualityUnknown, QualityReasons: []string{"statement_publication_date_missing"},
+	})
+	if err := store.SaveFundamentals(ctx, unknownSnapshot); err != nil {
+		t.Fatalf("save statement version with unknown publication date: %v", err)
+	}
+	unknownCutoff := time.Date(2026, 3, 27, 23, 59, 59, 0, marketLocation())
+	unavailable, err := service.FundamentalsAsOf(ctx, "000001.SZ", year, quarter, unknownCutoff)
+	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || unavailable != nil {
+		t.Fatalf("unknown-time statement version must block fallback to an older dated version: snapshot=%+v err=%v", unavailable, err)
+	}
 }
 
 func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
