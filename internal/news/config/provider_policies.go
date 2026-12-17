@@ -54,10 +54,15 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 		metadataFields := []string(nil)
 		if code == "cninfo" {
 			policyRef = "cninfo-provider-output-policy"
-			policyVersion = "cninfo-provider-output-policy-v1"
+			policyVersion = "cninfo-provider-output-policy-v2"
 			allowedKinds = append(allowedKinds, domain.ContentMetadata)
 			storageModes = append(storageModes, domain.StoragePersistentMetadata)
 			metadataFields = []string{"announcements.announcementTime"}
+		}
+		persistenceRetention := 24 * time.Hour
+		if code == "cninfo" {
+			// 官方公告元数据与摘录需要跨日历史回放；原始 Feed 观察和内容保留按该来源策略统一控制。
+			persistenceRetention = 10 * 365 * 24 * time.Hour
 		}
 		policy := domain.ProviderOutputPolicy{
 			Status:                  domain.AuthorizationApproved,
@@ -69,7 +74,7 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 			MaxCacheRetention:       0,
 			AllowedStorageModes:     storageModes,
 			AllowedMetadataFields:   metadataFields,
-			MaxPersistenceRetention: 24 * time.Hour,
+			MaxPersistenceRetention: persistenceRetention,
 			EffectiveAt:             effectiveAt,
 			EvidenceRef:             "personal-use:provider-output:" + code,
 		}

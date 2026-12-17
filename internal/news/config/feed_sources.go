@@ -22,7 +22,7 @@ const (
 	CNINFOLookbackDaysEnv      = "NEWS_CNINFO_LOOKBACK_DAYS"
 	CNINFOMarketsEnv           = "NEWS_CNINFO_MARKETS"
 	maximumFeedSources         = 32
-	defaultFeedIngestRetention = 24 * time.Hour
+	defaultFeedIngestRetention = 10 * 365 * 24 * time.Hour
 )
 
 var feedIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
@@ -148,11 +148,11 @@ func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
 		seenMarkets[market] = struct{}{}
 
 		endpointID := "cninfo-his-announcement-" + market
-		endpointPolicyVersion := "cninfo-endpoint-policy-" + market + "-v1"
+		endpointPolicyVersion := "cninfo-endpoint-policy-" + market + "-v2"
 		if market == "szse" {
 			// Keep the existing SZSE endpoint identity while removing its fixed stock/date filter.
 			endpointID = "cninfo-his-announcement"
-			endpointPolicyVersion = "cninfo-endpoint-policy-v1"
+			endpointPolicyVersion = "cninfo-endpoint-policy-v2"
 		}
 		effectiveAt := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC)
 		entry := feedSourceJSON{
@@ -160,11 +160,11 @@ func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
 			URL:           "http://www.cninfo.com.cn/new/hisAnnouncement/query",
 			PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
 			AccessMethod:                  domain.AccessOfficialAPI,
-			SourcePolicyVersionID:         "cninfo-source-policy-v1",
+			SourcePolicyVersionID:         "cninfo-source-policy-v2",
 			EndpointPolicyVersionID:       endpointPolicyVersion,
 			ProviderCode:                  "cninfo",
 			ProviderOutputPolicyRef:       "cninfo-provider-output-policy",
-			ProviderOutputPolicyVersionID: "cninfo-provider-output-policy-v1",
+			ProviderOutputPolicyVersionID: "cninfo-provider-output-policy-v2",
 			RequestParams: map[string]string{
 				"pageNum":   "1",
 				"pageSize":  strconv.Itoa(pageSize),
@@ -180,7 +180,7 @@ func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
 				AllowedContentKinds:   []domain.ContentKind{domain.ContentAbstract, domain.ContentMetadata},
 				AllowedStorageModes:   []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt, domain.StoragePersistentMetadata},
 				AllowedMetadataFields: []string{"announcements.announcementTime"},
-				MaxRetentionSeconds:   int64((24 * time.Hour).Seconds()),
+				MaxRetentionSeconds:   int64((10 * 365 * 24 * time.Hour).Seconds()),
 				EffectiveAt:           effectiveAt,
 				EvidenceRef:           "personal-use:cninfo",
 			},
