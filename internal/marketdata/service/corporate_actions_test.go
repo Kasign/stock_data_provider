@@ -29,6 +29,12 @@ func TestSelectAdjustmentFactorVersionsAsOfRejectsSameTimeConflicts(t *testing.T
 	if _, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, conflict}, cutoff); !errors.Is(err, ErrAdjustmentFactorsAsOfAmbiguous) {
 		t.Fatalf("same-time factor conflict should be unavailable, got %v", err)
 	}
+	newSourceVersion := first
+	newSourceVersion.SourceVersion = "v2"
+	newSourceVersion.Factor = 1.3
+	if _, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, newSourceVersion}, cutoff); !errors.Is(err, ErrAdjustmentFactorsAsOfAmbiguous) {
+		t.Fatalf("same-time source-version conflict should be unavailable, got %v", err)
+	}
 
 	laterAvailableAt := availableAt.Add(time.Minute)
 	later := conflict
