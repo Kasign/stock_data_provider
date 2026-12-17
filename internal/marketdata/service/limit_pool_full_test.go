@@ -167,6 +167,28 @@ func TestFetchFullLimitPoolAcceptsProviderWithoutObservationTimestamp(t *testing
 	}
 }
 
+func TestFetchFullLimitPoolRejectsMismatchedProviderReportDate(t *testing.T) {
+	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
+	wrongDate := dataLimitPoolForTest("eastmoney", tradeDate)
+	wrongDate.ProviderReportDate = "2026-12-10"
+	first := &fullLimitPoolTestProvider{name: "eastmoney", snapshot: wrongDate}
+	fallback := &fullLimitPoolTestProvider{
+		name: "hithink", snapshot: dataLimitPoolForTest("hithink", tradeDate),
+	}
+	svc := newLimitPoolFallbackService(first, fallback)
+
+	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
+	if err != nil {
+		t.Fatalf("valid fallback should be accepted: %v", err)
+	}
+	if got == nil || got.Source != "hithink" {
+		t.Fatalf("expected matching report-date fallback, got %+v", got)
+	}
+	if first.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("provider calls mismatch=%d fallback=%d, want 1/1", first.calls, fallback.calls)
+	}
+}
+
 func TestFetchFullLimitPoolFallsBackAfterIncompleteProvider(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
 	partial := dataLimitPoolForTest("partial", tradeDate)
