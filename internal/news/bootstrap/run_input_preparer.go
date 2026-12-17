@@ -82,7 +82,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_trade_date_invalid")
 		return injectPreparedEvidence(envelope, prepared)
 	}
-	// 历史 PIT 研究不能使用当前证券名称或在线搜索结果，避免引入截止时点之后的信息。
+	// 历史 PIT 研究不能使用当前证券名称；在线 Search 只作发现线索，不能直接成为历史 Evidence。
+	// 只有能证明具体内容版本在截止点前已公开的来源版本，才允许进入历史证据链。
 	targetName := ""
 	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, cutoff)
 	if errors.Is(feedErr, errResearchFeedEvidenceLimitExceeded) {
