@@ -386,7 +386,13 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			continue
 		}
 		for _, section := range candidate.Sections {
-			if !section.HasData || section.AvailableAt != nil || strings.TrimSpace(section.PublicationDate) != "" {
+			if !section.HasData {
+				continue
+			}
+			hasPublicationTime := section.AvailableAt != nil || strings.TrimSpace(section.PublicationDate) != ""
+			// 有些来源虽然返回 pubDate，但接口只保留修正后的最新内容，pubDate 并非该内容版本的更正时间。
+			// 这种分区必须与完全缺少发布时间的分区一样，阻止同来源旧版本回填。
+			if hasPublicationTime && !fundamentalsSectionRevisionTimeUnknown(section) {
 				continue
 			}
 			blocked := unknownSectionsBySource[candidate.Source]
@@ -522,6 +528,16 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 
 // fundamentalsSnapshotBusinessAvailableAt 返回已过滤财务分区中最晚的来源业务可用时间。
 // 精确 AvailableAt 优先；只有披露日期时采用当日收盘边界，绝不使用 FetchedAt/recorded_at。
+// fundamentalsSectionRevisionTimeUnknown 判断来源是否明确声明无法证明当前内容版本的公开时间。
+func fundamentalsSectionRevisionTimeUnknown(section model.FundamentalSection) bool {
+	for _, reason := range section.QualityReasons {
+		if reason == "source_revision_time_unknown" {
+			return true
+		}
+	}
+	return false
+}
+
 func fundamentalsSnapshotBusinessAvailableAt(snapshot *model.FundamentalsSnapshot) (time.Time, bool) {
 	if snapshot == nil {
 		return time.Time{}, false
