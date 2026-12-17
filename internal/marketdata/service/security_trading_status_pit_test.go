@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
 func TestSelectSecurityTradingStatusAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
