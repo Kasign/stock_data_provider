@@ -55,6 +55,11 @@ func validateValuationSnapshotAt(requested []string, snapshot *model.ValuationSn
 			return errors.New("valuation snapshot provider_timestamp is in the future")
 		}
 	}
+	// ProviderReportDate 是来源业务日期；精确更新时间不能早于它，否则不能用该时间戳提前放行历史快照。
+	if snapshot.ProviderTimestamp != nil && snapshot.ProviderReportDate != "" &&
+		snapshot.ProviderTimestamp.In(marketLocation()).Format("2006-01-02") < snapshot.ProviderReportDate {
+		return errors.New("valuation snapshot provider_timestamp precedes provider_report_date")
+	}
 	if snapshot.QualityStatus != model.QualityValid && snapshot.QualityStatus != model.QualityDegraded && snapshot.QualityStatus != model.QualityUnknown {
 		return fmt.Errorf("valuation snapshot quality %q is unsupported", snapshot.QualityStatus)
 	}

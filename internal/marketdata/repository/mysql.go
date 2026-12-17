@@ -393,8 +393,8 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 		}
 		var bar model.DailyBar
 		if err := unmarshalDailyBarMetadata(metadata, &bar); err != nil {
-			// Keep other source/date versions usable if one historic metadata blob is damaged.
-			continue
+			// PIT 查询不能跳过损坏修订后回退到较旧版本，否则可能把未知的新版本伪装成历史最新值。
+			return nil, fmt.Errorf("decode daily-bar revision metadata: %w", err)
 		}
 		recordedAt, err := time.ParseInLocation("2006-01-02 15:04:05.000000", recordedAtText, time.UTC)
 		if err != nil {

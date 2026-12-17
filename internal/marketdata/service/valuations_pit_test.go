@@ -97,6 +97,14 @@ func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntr
 		t.Fatal("verified latest metric timestamp before cutoff must make late-collected valuation data eligible")
 	}
 
+	// 报告日期晚于来源更新时间时，不能仅凭较早时间戳把后续报告内容带入历史研究。
+	inconsistent := *snapshot
+	beforeReportDate := asOf.Add(-24 * time.Hour)
+	inconsistent.ProviderTimestamp = &beforeReportDate
+	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &inconsistent, asOf, time.Now().UTC()) {
+		t.Fatal("provider timestamp before provider report date must be rejected")
+	}
+
 	snapshot.ProviderTimestamp = nil
 	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("date-only same-day valuation must be unavailable for an intraday cutoff")
