@@ -122,8 +122,9 @@ func (snapshot LimitPoolFactsSnapshot) Verify() error {
 	if err != nil || !manifestObservedAt.Equal(snapshot.Payload.ObservedAt) {
 		return errors.New("limit-pool facts manifest observed_at does not match payload")
 	}
-	if _, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf); err != nil {
-		return errors.New("limit-pool facts manifest system_as_of is invalid")
+	manifestSystemAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
+	if err != nil || manifestObservedAt.After(manifestSystemAsOf) {
+		return errors.New("limit-pool facts source observation is after the research cutoff")
 	}
 	if manifest.Symbol != snapshot.Payload.Symbol || manifest.TradeDate != snapshot.Payload.TradeDate {
 		return errors.New("limit-pool facts manifest identity does not match payload")
