@@ -77,6 +77,7 @@ func TestFundamentalsRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 	snapshot := model.FundamentalsSnapshot{
 		Symbol: "600519.SH", Year: 2026, Quarter: 2, HasData: true,
 		Sections: []model.FundamentalSection{{
+			FetchedAt: fetched, SystemObservedAt: fetched.Add(time.Second),
 			Category: "profitability", ReportDate: "2026-06-30", PublicationDate: "2026-08-29",
 			HasData: true, QualityStatus: model.QualityValid,
 			Metrics: []model.FundamentalMetric{{Key: "roe", Name: "净资产收益率", Value: 0.12, Unit: "ratio", SourceField: "roe"}},
@@ -88,6 +89,8 @@ func TestFundamentalsRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot.FetchedAt = fetched.Add(time.Hour)
+	snapshot.Sections[0].FetchedAt = fetched.Add(2 * time.Hour)
+	snapshot.Sections[0].SystemObservedAt = fetched.Add(3 * time.Hour)
 	second, err := fundamentalsRevisionHash(snapshot)
 	if err != nil {
 		t.Fatal(err)
