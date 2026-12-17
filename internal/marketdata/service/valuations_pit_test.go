@@ -31,12 +31,13 @@ func TestValuationsAsOfRejectsInvalidCutoffBeforeStorageAccess(t *testing.T) {
 
 func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
-	providerTime := asOf.Add(-time.Minute)
+	// ProviderTimestamp 晚于截止点也不能单独否定/证明整份快照；以更早的完整报告日期为准。
+	providerTime := asOf.Add(time.Hour)
 	snapshot := validValuationsForFallbackTest("eastmoney")
 	snapshot.FetchedAt = asOf.Add(-20 * time.Second)
 	snapshot.Items[0].FetchedAt = asOf.Add(-10 * time.Second)
 	snapshot.ProviderTimestamp = &providerTime
-	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
+	snapshot.ProviderReportDate = asOf.AddDate(0, 0, -1).Format("2006-01-02")
 	// 即使缺少本地观察时间，只要来源业务时间明确且数据结构有效，仍可用于历史研究。
 	snapshot.SystemObservedAt = nil
 
@@ -52,10 +53,6 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 			value.Items[0].FetchedAt = time.Time{}
 		}},
 
-		{name: "provider timestamp after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			after := asOf.Add(time.Nanosecond)
-			value.ProviderTimestamp = &after
-		}},
 		{name: "provider report date after cutoff date", mutate: func(value *model.ValuationSnapshot) {
 			value.ProviderReportDate = asOf.AddDate(0, 0, 1).Format("2006-01-02")
 		}},
@@ -82,11 +79,15 @@ func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntr
 	providerTime := asOf.Add(-time.Minute)
 	snapshot.ProviderTimestamp = &providerTime
 	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
+	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("same-day date-only valuation must be unavailable for an intraday cutoff, regardless of metric timestamp")
+	}
+	snapshot.ProviderReportDate = asOf.AddDate(0, 0, -1).Format("2006-01-02")
 	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
-		t.Fatal("late collection must not reject valuation data with verified source timestamp before cutoff")
+		t.Fatal("late collection must not reject a valuation report dated before the cutoff")
 	}
 
-	snapshot.ProviderTimestamp = nil
+	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
 	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("date-only same-day valuation must be unavailable for an intraday cutoff")
 	}
