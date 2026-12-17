@@ -174,7 +174,8 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 		store.Close()
 		t.Fatalf("save revised corporate action: %v", err)
 	}
-	actionSecondAsOf := time.Now().UTC()
+	// 截止点必须晚于 v2 的来源可用时间，不能只晚于本地采集时间。
+	actionSecondAsOf := actionV2AvailableAt.Add(time.Second)
 	oldActions, err := store.ListCorporateActionsAsOf(ctx, symbol, "", "", actionFirstAsOf)
 	if err != nil || len(oldActions) != 1 || oldActions[0].CashDividendCNY == nil || *oldActions[0].CashDividendCNY != 0.5 {
 		store.Close()
