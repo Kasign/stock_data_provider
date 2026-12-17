@@ -10,16 +10,18 @@ import (
 
 func limitPoolSnapshot(poolType, tradeDate string, total int, symbols ...string) *model.LimitPoolSnapshot {
 	fetchedAt := time.Date(2026, 11, 27, 7, 1, 0, 0, time.UTC)
+	providerTimestamp := time.Date(2026, 11, 27, 7, 0, 0, 0, time.UTC)
 	items := make([]model.LimitPoolItem, 0, len(symbols))
 	for _, symbol := range symbols {
 		items = append(items, model.LimitPoolItem{
 			Symbol: symbol, Code: strings.Split(symbol, ".")[0], Name: symbol,
-			FetchedAt: fetchedAt, QualityStatus: model.QualityValid, Source: "eastmoney",
+			FetchedAt: fetchedAt, QualityStatus: model.QualityValid, Source: "hithink",
 		})
 	}
 	return &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: tradeDate, Total: total, HasData: true,
-		Items: items, Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+		Items: items, Source: "hithink", ProviderTimestamp: &providerTimestamp,
+		FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
 	}
 }
 
