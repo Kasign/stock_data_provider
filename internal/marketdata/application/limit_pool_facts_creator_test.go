@@ -72,7 +72,8 @@ func limitPoolApplicationPools() (*model.LimitPoolSnapshot, *model.LimitPoolSnap
 	}
 	down := &model.LimitPoolSnapshot{
 		PoolType: "down", TradeDate: "2026-11-27", Total: 0, HasData: true,
-		Source: "eastmoney", FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
+		Source: "hithink", ProviderTimestamp: &providerTimestamp,
+		FetchedAt: fetchedAt, QualityStatus: model.QualityValid,
 	}
 	return up, down
 }
