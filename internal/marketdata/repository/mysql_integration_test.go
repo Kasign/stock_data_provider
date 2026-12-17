@@ -307,6 +307,7 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	fundamentalV2.FetchedAt = time.Now().UTC()
 	fundamentalV2.Sections = append([]model.FundamentalSection(nil), fundamentalV1.Sections...)
 	fundamentalV2.Sections[0].AvailableAt = &fundamentalAvailableAtV2
+	fundamentalV2.Sections[0].PublicationDate = "2026-11-10"
 	fundamentalV2.Sections[0].Metrics = append([]model.FundamentalMetric(nil), fundamentalV1.Sections[0].Metrics...)
 	fundamentalV2.Sections[0].Metrics[0].Value = fundamentalValueV2
 	if err := store.SaveFundamentals(ctx, &fundamentalV2); err != nil {
