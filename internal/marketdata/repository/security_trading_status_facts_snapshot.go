@@ -125,9 +125,8 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 }
 
 // GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore 取同一证券、交易日、用途下，
-// system_as_of 不晚于 asOf 的最新交易状态事实快照。
-//
-// manifest_json 中的 system_as_of 是变长 RFC3339Nano 字符串，SQL 字符串比较不可靠；
+// 来源业务 available_at 不晚于研究截止点的最新交易状态事实快照。
+// manifest_json 中的 available_at 是变长 RFC3339Nano 字符串，SQL 字符串比较不可靠；
 // 先按身份收窄候选，再在 Go 侧解析取最大值。候选规模是单证券单日量级。
 func (s *Store) GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 	ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
@@ -156,7 +155,7 @@ WHERE payload_kind=? AND manifest_schema_version=?
 	defer rows.Close()
 
 	var bestRef string
-	var bestAsOf time.Time
+	var bestAvailableAt time.Time
 	for rows.Next() {
 		var snapshotRef, rawAsOf string
 		if err := rows.Scan(&snapshotRef, &rawAsOf); err != nil {
@@ -169,8 +168,8 @@ WHERE payload_kind=? AND manifest_schema_version=?
 		if candidate.After(asOf) {
 			continue
 		}
-		if bestRef == "" || candidate.After(bestAsOf) {
-			bestRef, bestAsOf = snapshotRef, candidate
+		if bestRef == "" || candidate.After(bestAvailableAt) {
+			bestRef, bestAvailableAt = snapshotRef, candidate
 		}
 	}
 	if err := rows.Err(); err != nil {
