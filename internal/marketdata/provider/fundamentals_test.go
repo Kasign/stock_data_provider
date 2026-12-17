@@ -11,6 +11,15 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/validation"
 )
 
+func hasFundamentalQualityReason(reasons []string, want string) bool {
+	for _, reason := range reasons {
+		if reason == want {
+			return true
+		}
+	}
+	return false
+}
+
 type fakeBaoStockFinancialClient struct {
 	noDataCategory  string
 	publicationDate string
@@ -74,7 +83,7 @@ func TestBaostockFundamentalsPreservesRatioAndDisclosureDate(t *testing.T) {
 		if !section.HasData {
 			continue
 		}
-		if section.QualityStatus != model.QualityDegraded || !containsHithinkReason(section.QualityReasons, "source_revision_time_unknown") {
+		if section.QualityStatus != model.QualityDegraded || !hasFundamentalQualityReason(section.QualityReasons, "source_revision_time_unknown") {
 			t.Fatalf("BaoStock data section must expose unknown revision-time evidence: %+v", section)
 		}
 	}
@@ -107,7 +116,7 @@ func TestBaostockFundamentalsPreservesRatioAndDisclosureDate(t *testing.T) {
 	if got.Sections[0].AvailableAt != nil {
 		t.Fatalf("date-only pubDate must not be promoted to an exact available_at timestamp: %+v", got.Sections[0])
 	}
-	if !containsHithinkReason(got.QualityReasons, "source_revision_time_unknown") {
+	if !hasFundamentalQualityReason(got.QualityReasons, "source_revision_time_unknown") {
 		t.Fatalf("snapshot must expose the source's latest-only revision limitation: %+v", got.QualityReasons)
 	}
 }
