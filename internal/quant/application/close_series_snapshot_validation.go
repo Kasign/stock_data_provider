@@ -40,7 +40,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	// 第一段只做身份/结构完整性：任何一项不成立说明 Snapshot 本身不自洽，
 	// 与"输入质量不达标"是两类问题，不能合并成同一个错误。
 	if snapshot.SnapshotRef != requestSnapshotRef ||
-		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.1.0" ||
+		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.2.0" ||
 		snapshot.PayloadKind != "daily_bars_close_series" || strings.TrimSpace(snapshot.CallerRef) == "" ||
 		snapshot.PurposeCode != policy.purposeCode ||
 		!validCloseSeriesProviderSources(snapshot.Sources, allowedProviderCodes) ||

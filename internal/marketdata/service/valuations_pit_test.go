@@ -85,7 +85,7 @@ func TestValuationSnapshotEligibleAsOfUsesLatestMetricTimestampAsConservativeBou
 
 func TestValuationSourceUnknownAvailabilityBlocksSameSourceFallback(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
-	now := time.Date(2026, 11, 7, 10, 0, 0, 0, marketLocation())
+	now := time.Now().UTC()
 	known := validValuationsForFallbackTest("eastmoney")
 	known.ProviderTimestamp = timePointerForValuationPITTest(asOf.Add(-time.Minute))
 	known.ProviderReportDate = asOf.Format("2006-01-02")

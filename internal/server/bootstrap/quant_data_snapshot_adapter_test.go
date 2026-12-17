@@ -90,7 +90,7 @@ func TestQuantDataSnapshotAdapterMapsOnlyVerifiedAuthorizedSnapshot(t *testing.T
 		t.Fatalf("Data authorized reader request mismatch: %+v", stub)
 	}
 	if got.CallerRef != "principal:service:quant" || got.PurposeCode != quantstage.SMA20PurposeCode ||
-		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.1.0" ||
+		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.2.0" ||
 		got.PayloadKind != "daily_bars_close_series" || got.AdjustmentBasis != "none" ||
 		got.Interval != "1d" || got.QualityStatus != "valid" ||
 		len(got.Sources) != 1 || got.Sources[0].SourceRef != "eastmoney" ||
