@@ -3,8 +3,10 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -170,5 +172,114 @@ func TestHithinkLimitPoolReportsPositiveTotalWithEmptyPage(t *testing.T) {
 	if len(issues) != 1 || issues[0].Field != "pagination" || issues[0].ProviderField != "pagination.total/item" ||
 		issues[0].Code != "page_rows_missing" || issues[0].RowIndex != nil {
 		t.Fatalf("unexpected empty-page Reporter issue: %+v", issues)
+	}
+}
+
+
+func TestHithinkFetchFullLimitPoolReadsAllPagesWithStableBusinessTime(t *testing.T) {
+	loc := providerMarketLocation()
+	tradeDate := time.Now().In(loc).Format("2006-01-02")
+	timestamp := providerNowUTC().Add(-time.Minute).UnixMilli()
+	requestedPages := make(map[int]int)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil {
+			t.Errorf("invalid page query: %v", err)
+			http.Error(w, "invalid page", http.StatusBadRequest)
+			return
+		}
+		requestedPages[page]++
+		if r.URL.Query().Get("size") != "100" {
+			t.Errorf("unexpected page size %q", r.URL.Query().Get("size"))
+		}
+		start, count := 0, 100
+		if page == 2 {
+			start, count = 100, 1
+		} else if page != 1 {
+			t.Errorf("unexpected page %d", page)
+			http.Error(w, "unexpected page", http.StatusBadRequest)
+			return
+		}
+		items := make([]map[string]any, 0, count)
+		for index := start; index < start+count; index++ {
+			code := fmt.Sprintf("600%03d", index)
+			items = append(items, map[string]any{
+				"thscode": code + ".SH", "ticker": code, "name": fmt.Sprintf("测试证券%d", index),
+				"price_change_ratio_pct": 10.0, "limit_up_time": "09:30:00",
+			})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 0,
+			"data": map[string]any{
+				"timestamp": timestamp,
+				"pagination": map[string]any{"total": 101, "pages": 2, "page": page, "size": 100},
+				"item": items,
+			},
+		})
+	}))
+	defer server.Close()
+
+	p := NewHithinkConfigured(2*time.Second, server.URL, "unit-test-key")
+	got, err := p.FetchFullLimitPool(context.Background(), "up", tradeDate)
+	if err != nil {
+		t.Fatalf("FetchFullLimitPool: %v", err)
+	}
+	if got.Total != 101 || got.ProviderReturned != 101 || len(got.Items) != 101 || !got.HasData {
+		t.Fatalf("full pool is incomplete: total=%d returned=%d items=%d has_data=%v", got.Total, got.ProviderReturned, len(got.Items), got.HasData)
+	}
+	if got.ProviderTimestamp == nil || got.ProviderTimestamp.UnixMilli() != timestamp || got.ProviderReportDate != tradeDate {
+		t.Fatalf("provider business time was not preserved: timestamp=%v report_date=%s", got.ProviderTimestamp, got.ProviderReportDate)
+	}
+	if requestedPages[1] != 1 || requestedPages[2] != 1 || len(requestedPages) != 2 {
+		t.Fatalf("expected exactly two page requests, got %+v", requestedPages)
+	}
+}
+
+func TestHithinkFetchFullLimitPoolRejectsTimestampChangeAcrossPages(t *testing.T) {
+	loc := providerMarketLocation()
+	tradeDate := time.Now().In(loc).Format("2006-01-02")
+	firstTimestamp := providerNowUTC().Add(-2 * time.Minute).UnixMilli()
+	requestedPages := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil {
+			t.Errorf("invalid page query: %v", err)
+			http.Error(w, "invalid page", http.StatusBadRequest)
+			return
+		}
+		requestedPages++
+		timestamp := firstTimestamp
+		if page == 2 {
+			timestamp = firstTimestamp + 30_000
+		}
+		start, count := 0, 100
+		if page == 2 {
+			start, count = 100, 1
+		}
+		items := make([]map[string]any, 0, count)
+		for index := start; index < start+count; index++ {
+			code := fmt.Sprintf("600%03d", index)
+			items = append(items, map[string]any{
+				"thscode": code + ".SH", "ticker": code, "name": fmt.Sprintf("测试证券%d", index),
+				"price_change_ratio_pct": 10.0, "limit_up_time": "09:30:00",
+			})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"code": 0,
+			"data": map[string]any{
+				"timestamp": timestamp,
+				"pagination": map[string]any{"total": 101, "pages": 2, "page": page, "size": 100},
+				"item": items,
+			},
+		})
+	}))
+	defer server.Close()
+
+	p := NewHithinkConfigured(2*time.Second, server.URL, "unit-test-key")
+	if _, err := p.FetchFullLimitPool(context.Background(), "up", tradeDate); err == nil {
+		t.Fatal("expected full-pool read to reject pages with different source data-ready timestamps")
+	}
+	if requestedPages != 2 {
+		t.Fatalf("expected both pages to be requested before detecting the timestamp conflict, got %d", requestedPages)
 	}
 }
