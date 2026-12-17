@@ -115,6 +115,8 @@ func validSecurityTradingStatusSnapshotForPITTest() model.SecurityTradingStatusS
 		RiskWarningStatus: model.RiskWarningNormal, DelistingStatus: model.DelistingStatusUnknown,
 		SecurityName: "贵州茅台", NameEffectiveFrom: "2020-01-01",
 		SecurityNameSource: "tushare", SecurityNameSourceVersion: "name-v1",
+		RiskWarningSource: "tushare", RiskWarningSourceVersion: "risk-v1",
+		ListingDateSource: "tushare", ListingDateSourceVersion: "listing-v1",
 		TradingDayKnown: true, IsTradingDay: true,
 		SuspensionStatus: model.SuspensionStatusNoEvent,
 		SuspensionSource: "tushare", SuspensionSourceVersion: "suspend-v1",
