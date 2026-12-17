@@ -1515,7 +1515,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		!gotObservation.PolicyEvaluatedAt.Equal(policyEvaluatedAt) {
 		t.Fatalf("ListEvidence PIT lost policy trace: %+v", gotObservation)
 	}
-	listRequest.SystemAsOf = secondVersion.Version.ObservedAt.Add(-time.Second)
+	// 列表准入与显式版本读取一致：按来源公开时间判断，不按本地版本观察时间判断。
+	listRequest.SystemAsOf = candidateAvailableAt.Add(-time.Second)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
 		t.Fatalf("list evidence before system_as_of: %v", err)

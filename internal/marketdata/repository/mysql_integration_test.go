@@ -404,21 +404,24 @@ WHERE request_fingerprint=? AND source=?`,
 		t.Fatalf("changed valuation content must create a second revision, got %d", valuationRevisionCount)
 	}
 	valuationsSecondAsOf := time.Now().UTC()
-	valuationsBeforeRevision, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsFirstAsOf)
-	if err != nil || len(valuationsBeforeRevision) != 1 ||
-		valuationsBeforeRevision[0].SourceVersion != valuationV1.SourceVersion ||
-		len(valuationsBeforeRevision[0].Items) != 1 ||
-		valuationsBeforeRevision[0].Items[0].PETTM == nil ||
-		*valuationsBeforeRevision[0].Items[0].PETTM != peV1 {
-		t.Fatalf("valuations as_of must preserve the first source revision: rows=%+v err=%v", valuationsBeforeRevision, err)
+	// 仓储保留全部来源修订与 recorded_at 审计信息；历史业务版本由 Service 按 ProviderTimestamp/ProviderReportDate 筛选。
+	valuationCandidates, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsFirstAsOf)
+	if err != nil || len(valuationCandidates) != 2 {
+		t.Fatalf("valuation repository must retain both revisions for source-business-time selection, rows=%+v err=%v", valuationCandidates, err)
 	}
-	valuationsAfterRevision, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsSecondAsOf)
-	if err != nil || len(valuationsAfterRevision) != 1 ||
-		valuationsAfterRevision[0].SourceVersion != valuationV2.SourceVersion ||
-		len(valuationsAfterRevision[0].Items) != 1 ||
-		valuationsAfterRevision[0].Items[0].PETTM == nil ||
-		*valuationsAfterRevision[0].Items[0].PETTM != peV2 {
-		t.Fatalf("valuations as_of must select the latest recorded revision: rows=%+v err=%v", valuationsAfterRevision, err)
+	var foundValuationV1, foundValuationV2 bool
+	for _, candidate := range valuationCandidates {
+		switch candidate.SourceVersion {
+		case valuationV1.SourceVersion:
+			foundValuationV1 = len(candidate.Items) == 1 && candidate.Items[0].PETTM != nil && *candidate.Items[0].PETTM == peV1
+		case valuationV2.SourceVersion:
+			foundValuationV2 = len(candidate.Items) == 1 && candidate.Items[0].PETTM != nil &&
+				*candidate.Items[0].PETTM == peV2 && candidate.SystemObservedAt != nil &&
+				candidate.SystemObservedAt.After(valuationsFirstAsOf)
+		}
+	}
+	if !foundValuationV1 || !foundValuationV2 {
+		t.Fatalf("valuation repository must preserve both contents and post-cutoff observation audit: rows=%+v", valuationCandidates)
 	}
 
 	if err := store.Close(); err != nil {
@@ -434,18 +437,12 @@ WHERE request_fingerprint=? AND source=?`,
 		t.Fatalf("independent source-version revisions must persist across connection restart: rows=%+v err=%v", persisted, err)
 	}
 	persistedFundamentals, err := reopened.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsSecondAsOf)
-	if err != nil || len(persistedFundamentals) != 1 ||
-		persistedFundamentals[0].SourceVersion != fundamentalV2.SourceVersion ||
-		persistedFundamentals[0].Sections[0].Metrics[0].Value != fundamentalValueV2 {
-		t.Fatalf("fundamentals revisions must persist across connection restart: rows=%+v err=%v", persistedFundamentals, err)
+	if err != nil || len(persistedFundamentals) != 2 {
+		t.Fatalf("both fundamentals revisions must persist across connection restart: rows=%+v err=%v", persistedFundamentals, err)
 	}
 	persistedValuations, err := reopened.ListValuationsAsOf(ctx, []string{symbol}, valuationsSecondAsOf)
-	if err != nil || len(persistedValuations) != 1 ||
-		persistedValuations[0].SourceVersion != valuationV2.SourceVersion ||
-		len(persistedValuations[0].Items) != 1 ||
-		persistedValuations[0].Items[0].PETTM == nil ||
-		*persistedValuations[0].Items[0].PETTM != peV2 {
-		t.Fatalf("valuation revisions must persist across connection restart: rows=%+v err=%v", persistedValuations, err)
+	if err != nil || len(persistedValuations) != 2 {
+		t.Fatalf("both valuation revisions must persist across connection restart: rows=%+v err=%v", persistedValuations, err)
 	}
 	probeRun := &model.ProviderProbeRun{
 		RunID: fmt.Sprintf("probe-%d", time.Now().UnixNano()),
