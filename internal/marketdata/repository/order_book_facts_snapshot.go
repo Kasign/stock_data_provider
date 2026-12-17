@@ -143,6 +143,7 @@ FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
+ORDER BY snapshot_ref ASC
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))=?
 ORDER BY created_at DESC LIMIT 1`,
 		app.OrderBookFactsPayloadKind, symbol, purpose, systemAsOf.Format(time.RFC3339Nano),
@@ -187,8 +188,8 @@ WHERE payload_kind=?
 	}
 	defer rows.Close()
 
-	var bestRef string
 	var bestAsOf time.Time
+	var bestRefs []string
 	for rows.Next() {
 		var snapshotRef, rawAsOf string
 		if err := rows.Scan(&snapshotRef, &rawAsOf); err != nil {
@@ -201,18 +202,49 @@ WHERE payload_kind=?
 		if candidate.After(asOf) {
 			continue
 		}
-		if bestRef == "" || candidate.After(bestAsOf) {
-			bestRef, bestAsOf = snapshotRef, candidate
+		if len(bestRefs) == 0 || candidate.After(bestAsOf) {
+			bestAsOf = candidate
+			bestRefs = []string{snapshotRef}
+		} else if candidate.Equal(bestAsOf) {
+			bestRefs = append(bestRefs, snapshotRef)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return app.OrderBookFactsSnapshot{}, fmt.Errorf("iterate reusable order-book facts snapshots: %w", err)
 	}
-	if bestRef == "" {
+	if len(bestRefs) == 0 {
 		return app.OrderBookFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s",
 			snapshotport.ErrOrderBookFactsSnapshotNotFound, symbol, purpose, asOf.Format(time.RFC3339Nano))
 	}
-	return s.GetOrderBookFactsSnapshot(ctx, bestRef)
+
+	var selected app.OrderBookFactsSnapshot
+	var selectedPayload, selectedSources []byte
+	for index, snapshotRef := range bestRefs {
+		candidate, err := s.GetOrderBookFactsSnapshot(ctx, snapshotRef)
+		if err != nil {
+			return app.OrderBookFactsSnapshot{}, err
+		}
+		payload := candidate.Payload
+		// SystemObservedAt 是采集审计时间；相同来源观察时刻的业务内容比较不应受其影响。
+		payload.SystemObservedAt = time.Time{}
+		payloadJSON, err := json.Marshal(payload)
+		if err != nil {
+			return app.OrderBookFactsSnapshot{}, fmt.Errorf("encode order-book facts business payload: %w", err)
+		}
+		sourcesJSON, err := json.Marshal(candidate.Manifest.Sources)
+		if err != nil {
+			return app.OrderBookFactsSnapshot{}, fmt.Errorf("encode order-book facts source identity: %w", err)
+		}
+		if index == 0 {
+			selected, selectedPayload, selectedSources = candidate, payloadJSON, sourcesJSON
+			continue
+		}
+		if !bytes.Equal(payloadJSON, selectedPayload) || !bytes.Equal(sourcesJSON, selectedSources) {
+			return app.OrderBookFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has conflicting facts at %s",
+				ErrOrderBookFactsSnapshotConflict, symbol, purpose, asOf.Format(time.RFC3339Nano), bestAsOf.Format(time.RFC3339Nano))
+		}
+	}
+	return selected, nil
 }
 
 func canonicalOrderBookFactsSnapshotJSON(snapshot app.OrderBookFactsSnapshot) ([]byte, []byte, error) {
