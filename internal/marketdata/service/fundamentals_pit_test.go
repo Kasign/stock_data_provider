@@ -416,9 +416,13 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 		}
 		metric := model.FundamentalMetric{Key: "total_revenue", Name: "营业总收入", Value: value, Unit: "CNY", SourceField: "total_revenue"}
 		versionKey := "income_statement|2025-12-31|2|" + publicationDate
+		contentHash := strings.Repeat("a", 64)
+		if publicationDate == "2026-03-25" {
+			contentHash = strings.Repeat("b", 64)
+		}
 		version := model.FundamentalStatementVersion{
 			ReportType: "2", AnnouncementDate: publicationDate, ActualAnnouncementDate: publicationDate,
-			PublicationDate: publicationDate, VersionKey: versionKey, ContentHash: strings.Repeat("a", 63) + string(rune('0'+int(value*10))),
+			PublicationDate: publicationDate, VersionKey: versionKey, ContentHash: contentHash,
 			Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
 		}
 		sections = append(sections, model.FundamentalSection{
