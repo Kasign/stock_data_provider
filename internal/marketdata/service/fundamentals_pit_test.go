@@ -426,6 +426,7 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 			Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
 		}
 		sections = append(sections, model.FundamentalSection{
+			Source: "tushare", SourceVersion: "tushare-fundamentals-statements-multiversion-v2",
 			Category: "income_statement", ReportDate: "2025-12-31", PublicationDate: publicationDate,
 			ReportType: "2", PreferredReportType: "2", AnnouncementDate: publicationDate,
 			ActualAnnouncementDate: publicationDate, VersionKey: versionKey,
@@ -434,7 +435,7 @@ func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.
 		})
 		return &model.FundamentalsSnapshot{
 			Symbol: symbol, Year: year, Quarter: quarter, HasData: true, Sections: sections,
-			Source: source, SourceVersion: "tushare-fundamentals-statements-multiversion-v2",
+			Source: "baostock", SourceVersion: "fixture-fundamentals-v1",
 			FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 		}
 	}
