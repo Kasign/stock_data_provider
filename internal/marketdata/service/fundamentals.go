@@ -77,8 +77,11 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 		if section.SourceVersion != "" && !hasIdentifiableSourceVersion(section.SourceVersion) {
 			return fmt.Errorf("fundamentals section %s has invalid source_version", section.Category)
 		}
-		if len(section.Versions) > 0 && (strings.TrimSpace(section.Source) == "" || strings.TrimSpace(section.SourceVersion) == "") {
-			return fmt.Errorf("fundamentals section %s statement versions require explicit source attribution", section.Category)
+		if len(section.Versions) > 0 {
+			sectionSource, sectionSourceVersion := fundamentalSectionSource(snapshot, section)
+			if sectionSource == "" || sectionSourceVersion == "" || !hasIdentifiableSourceVersion(sectionSourceVersion) {
+				return fmt.Errorf("fundamentals section %s statement versions require identifiable source attribution", section.Category)
+			}
 		}
 		sectionHasData := len(section.Metrics) > 0
 		for _, version := range section.Versions {
