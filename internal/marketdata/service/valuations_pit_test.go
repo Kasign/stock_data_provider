@@ -169,7 +169,22 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	if current.Items[0].PETTM == nil || *current.Items[0].PETTM != changed {
 		t.Fatalf("latest as_of must return revised value %v, got %+v", changed, current.Items[0].PETTM)
 	}
-	if source.calls != 2 {
+
+	// 同一来源时间下出现不同估值内容时，不能按 recorded_at 推断哪份修订先后。
+	ambiguousRevision := validValuationsForFallbackTest("eastmoney")
+	ambiguousRevision.ProviderTimestamp = &secondProviderTime
+	ambiguousRevision.ProviderReportDate = "2026-12-11"
+	ambiguousValue := changed + 1
+	ambiguousRevision.Items[0].PETTM = &ambiguousValue
+	source.snapshot = ambiguousRevision
+	if _, hit, err := svc.Valuations(ctx, []string{"600519.SH"}); err != nil || hit {
+		t.Fatalf("save same-time conflicting valuation revision hit=%v err=%v", hit, err)
+	}
+	ambiguous, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, latestAsOf)
+	if !errors.Is(err, ErrValuationsAsOfAmbiguous) || ambiguous != nil {
+		t.Fatalf("same-time conflicting valuation versions must be unavailable, snapshot=%+v err=%v", ambiguous, err)
+	}
+	if source.calls != 3 {
 		t.Fatalf("PIT reads must not call live Provider; total provider calls=%d", source.calls)
 	}
 }
