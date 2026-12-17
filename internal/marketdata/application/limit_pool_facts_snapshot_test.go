@@ -110,8 +110,13 @@ func TestLimitPoolFactsCollectorReusesLateCollectedHistoricalSnapshot(t *testing
 	if err != nil {
 		t.Fatalf("late-collected historical source facts must be reusable: %v", err)
 	}
-	if ref != snapshot.Manifest.SnapshotRef || reader.calls != 0 {
-		t.Fatalf("reused ref=%q reader calls=%d, want existing snapshot and no Provider request", ref, reader.calls)
+	if ref == snapshot.Manifest.SnapshotRef || reader.calls != 0 || repository.saved == nil {
+		t.Fatalf("rebound ref=%q reader calls=%d saved=%v, want cutoff-bound snapshot and no Provider request", ref, reader.calls, repository.saved != nil)
+	}
+	if repository.saved.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) ||
+		!repository.saved.Payload.SystemObservedAt.After(cutoff) ||
+		!repository.saved.Payload.ObservedAt.Before(cutoff) {
+		t.Fatalf("rebound snapshot must bind Run cutoff and retain late collection audit: %+v", repository.saved)
 	}
 }
 
@@ -130,8 +135,12 @@ func TestLimitPoolFactsCollectorReusesSnapshotDespiteLateProviderObservation(t *
 	if err != nil {
 		t.Fatalf("provider observation time must not gate historical business facts: %v", err)
 	}
-	if ref != snapshot.Manifest.SnapshotRef || reader.calls != 0 {
-		t.Fatalf("reused ref=%q reader calls=%d, want existing snapshot and no Provider request", ref, reader.calls)
+	if ref == snapshot.Manifest.SnapshotRef || reader.calls != 0 || repository.saved == nil {
+		t.Fatalf("rebound ref=%q reader calls=%d saved=%v, want cutoff-bound snapshot and no Provider request", ref, reader.calls, repository.saved != nil)
+	}
+	if repository.saved.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) ||
+		!repository.saved.Payload.SystemObservedAt.After(cutoff) {
+		t.Fatalf("rebound snapshot must bind Run cutoff and retain late Provider observation: %+v", repository.saved)
 	}
 }
 
