@@ -49,17 +49,21 @@ func (s *limitPoolSnapshotRepositoryStub) GetLimitPoolFactsSnapshot(_ context.Co
 	return s.saved, nil
 }
 
-func (s *limitPoolSnapshotRepositoryStub) GetReusableLimitPoolFactsSnapshot(
-	_ context.Context, symbol, tradeDate, purpose string,
+func (s *limitPoolSnapshotRepositoryStub) GetReusableLimitPoolFactsSnapshotAtOrBefore(
+	_ context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 ) (app.LimitPoolFactsSnapshot, error) {
-	if s.reuse != nil {
-		return *s.reuse, nil
+	candidate := s.reuse
+	if candidate == nil && s.hasSave && s.saved.Manifest.Symbol == symbol &&
+		s.saved.Manifest.TradeDate == tradeDate && s.saved.Manifest.PurposeCode == purpose {
+		candidate = &s.saved
 	}
-	if s.hasSave && s.saved.Manifest.Symbol == symbol && s.saved.Manifest.TradeDate == tradeDate &&
-		s.saved.Manifest.PurposeCode == purpose {
-		return s.saved, nil
+	if candidate == nil {
+		return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 	}
-	return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
+	if !asOf.IsZero() && !candidate.Payload.ObservedAt.IsZero() && candidate.Payload.ObservedAt.After(asOf) {
+		return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
+	}
+	return *candidate, nil
 }
 
 func limitPoolApplicationPools() (*model.LimitPoolSnapshot, *model.LimitPoolSnapshot) {
@@ -193,7 +197,7 @@ func TestLimitPoolFactsSnapshotCollectorIsIdempotentWithinAsOfWindow(t *testing.
 }
 
 // TestLimitPoolFactsSnapshotCollectorStampsObservationInstant 锁定采集语义：
-// 未指定时点时，快照时点必须等于实际观测时刻，而不是调用方事先取的「现在」。
+// 未指定时点时，Manifest.SystemAsOf 必须等于实际采集审计时刻，而不是业务收盘时刻。
 func TestLimitPoolFactsSnapshotCollectorStampsObservationInstant(t *testing.T) {
 	up, down := limitPoolApplicationPools()
 	repository := &limitPoolSnapshotRepositoryStub{}
@@ -207,8 +211,8 @@ func TestLimitPoolFactsSnapshotCollectorStampsObservationInstant(t *testing.T) {
 	if !repository.hasSave {
 		t.Fatal("collector did not persist")
 	}
-	if repository.saved.Manifest.SystemAsOf != repository.saved.Payload.ObservedAt.Format(time.RFC3339Nano) {
-		t.Fatalf("manifest system_as_of=%q, want the observation instant %q",
-			repository.saved.Manifest.SystemAsOf, repository.saved.Payload.ObservedAt.Format(time.RFC3339Nano))
+	if repository.saved.Manifest.SystemAsOf != repository.saved.Payload.SystemObservedAt.Format(time.RFC3339Nano) {
+		t.Fatalf("manifest system_as_of=%q, want the system observation instant %q",
+			repository.saved.Manifest.SystemAsOf, repository.saved.Payload.SystemObservedAt.Format(time.RFC3339Nano))
 	}
 }
