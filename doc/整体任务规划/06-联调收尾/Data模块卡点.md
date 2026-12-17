@@ -1,7 +1,7 @@
 # Data 模块卡点
 
 - 最后核验：2026-12-17
-- 代码基线：`20a5afca6cb2ad03ebe2d193e8340c938c7cd803`
+- 代码基线：`c3f7c6a37644e1f9f8149689b3f77c8668b96fe6`（Tushare 日线来源可用时间已补，最新 SHA 的 CI 待完成）
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -82,7 +82,16 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 
 - 当前核验基线：`repair_all @ 20a5afca6cb2ad03ebe2d193e8340c938c7cd803`；Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过。
 - 日线、估值、交易状态的历史版本选择均以来源业务时间为准；采集/归一化/系统观察/入库时间只作审计。
+- Tushare `daily` 交易日数据的官方更新窗口为 15:00–17:00；适配器现在在窗口结束后将当日 17:00（北京时间）作为保守 `ProviderTime` 上界，支持事后采集的 Tushare 原始日线进入严格 PIT。窗口结束前不声称当日数据可用。BaoStock 日线仍未取得可核验更新时间契约；Tushare `adj_factor` 仍缺来源 AvailableAt，因此这次不开放复权 PIT。
 - SecurityTradingStatus Repository 遇到损坏的修订 Metadata 时直接返回错误；回归已纳入 `TestMariaDBRevisionPersistenceAndPointInTimeQueries`，MariaDB PIT 集成通过。
 - 涨跌停池的来源业务 ObservedAt、本地 SystemObservedAt 和预采集 SystemAsOf 分离；预采集快照绑定 Run 时再使用 Run cutoff。Quant Close Series Snapshot 契约已与 Data 1.2.0 对齐。
 - 仍不能关闭的来源缺口：财报更正版本的源端更新时间、估值时间戳逐 Provider 语义、SecurityTradingStatus AvailableAt、历史 OrderBook 事后查询和 Eastmoney LimitPool 数据就绪时间。
 - 真实 NAS 部署和 2026-12-11 真实 Run 未完成；不得把自动化通过描述为历史研究验收通过。
+
+
+### 2026-12-17 Tushare 日线来源时间补齐
+
+- 原 Tushare `FetchDailyBars` 未填 `ProviderTime`，严格 PIT 会排除该来源的所有日线版本，即使其历史业务日期早于研究 cutoff。
+- 依据 Tushare 官方 `daily` 更新时间窗口（15:00–17:00），仅在窗口结束后记录当日 17:00 北京时间为来源可用时间上界；不使用任何本地采集或入库时间推导该值。
+- Provider 回归覆盖 17:00 前不可用、17:00 后写入时间上界。代码提交：`f7e018c`、`999cf15`、`0727ffc`、`c3f7c6a`。最新 SHA CI 待完成。
+- 适用范围是 Tushare 原始日线；复权因子、BaoStock 日线和其他无可靠来源时间的数据继续 fail-closed。
