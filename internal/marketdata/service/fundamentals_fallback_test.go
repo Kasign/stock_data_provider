@@ -115,9 +115,14 @@ func TestFundamentalsAttachesTushareStatementsToSelectedBaostockSnapshot(t *test
 		t.Fatalf("selected base snapshot should retain its source and include three statement sections: %+v", got)
 	}
 	for _, section := range got.Sections {
-		if isFundamentalStatementCategory(section.Category) &&
-			(section.Source != "tushare" || section.SourceVersion != sourceVersion || len(section.Versions) != 1) {
-			t.Fatalf("statement section must retain Tushare provenance and version: %+v", section)
+		if isFundamentalStatementCategory(section.Category) {
+			if section.Source != "tushare" || section.SourceVersion != sourceVersion || len(section.Versions) != 1 {
+				t.Fatalf("statement section must retain Tushare provenance and version: %+v", section)
+			}
+			if section.FetchedAt == nil || section.SystemObservedAt == nil ||
+				section.SystemObservedAt.Before(*section.FetchedAt) {
+				t.Fatalf("statement section must retain ordered local fetch/observation times: %+v", section)
+			}
 		}
 	}
 	if statements.calls != 1 {
