@@ -332,7 +332,9 @@ const evidencePITSelect = `SELECT
 	FROM news_item_versions v
 	INNER JOIN news_observations o
 		ON o.observation_id = v.observation_id AND o.news_id = v.news_id
-	INNER JOIN news_items i ON i.news_id = v.news_id`
+	INNER JOIN news_items i ON i.news_id = v.news_id
+	WHERE o.payload_purged_at IS NULL
+		AND o.retention_until > UTC_TIMESTAMP(6)`
 
 func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	var result app.EvidencePITRecord
