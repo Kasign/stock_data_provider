@@ -144,6 +144,57 @@ func TestFilterFundamentalsSnapshotAsOfSelectsStatementVersionByPublicationDate(
 	}
 }
 
+func TestMergeFundamentalStatementVersionsPreservesPreviouslyObservedRows(t *testing.T) {
+	makeSnapshot := func(publicationDate, versionKey, hash string, value float64) model.FundamentalsSnapshot {
+		categories := []string{"profitability", "operating", "growth", "solvency", "cash_flow", "dupont"}
+		sections := make([]model.FundamentalSection, 0, 7)
+		for _, category := range categories {
+			sections = append(sections, model.FundamentalSection{
+				Category: category, Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityUnknown,
+			})
+		}
+		metric := model.FundamentalMetric{Key: "total_revenue", Name: "营业总收入", Value: value, Unit: "CNY", SourceField: "total_revenue"}
+		version := model.FundamentalStatementVersion{
+			ReportType: "2", AnnouncementDate: publicationDate, ActualAnnouncementDate: publicationDate,
+			PublicationDate: publicationDate, VersionKey: versionKey, ContentHash: hash,
+			Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
+		}
+		sections = append(sections, model.FundamentalSection{
+			Category: "income_statement", ReportDate: "2026-09-30", PublicationDate: publicationDate,
+			ReportType: "2", PreferredReportType: "2", AnnouncementDate: publicationDate,
+			ActualAnnouncementDate: publicationDate, VersionKey: versionKey,
+			HasData: true, Metrics: []model.FundamentalMetric{metric}, Versions: []model.FundamentalStatementVersion{version},
+			QualityStatus: model.QualityValid,
+		})
+		return model.FundamentalsSnapshot{
+			Symbol: "600519.SH", Year: 2026, Quarter: 3, HasData: true, Sections: sections,
+			Source: "tushare", SourceVersion: "tushare-fundamentals-v1",
+			FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+		}
+	}
+	first := makeSnapshot("2026-10-30", "income|2|20261030", strings.Repeat("a", 64), 1)
+	second := makeSnapshot("2026-11-15", "income|2|20261115", strings.Repeat("b", 64), 2)
+	snapshots := []model.FundamentalsSnapshot{first, second}
+	conflicts := mergeFundamentalStatementVersions(snapshots, "600519.SH", 2026, 3, time.Now().UTC())
+	if len(conflicts) != 0 {
+		t.Fatalf("different announcement dates should be preserved as separate source versions, got conflicts=%v", conflicts)
+	}
+	for index := range snapshots {
+		for _, section := range snapshots[index].Sections {
+			if section.Category == "income_statement" && len(section.Versions) != 2 {
+				t.Fatalf("snapshot %d did not receive the complete persisted version set: %+v", index, section.Versions)
+			}
+		}
+	}
+
+	conflicting := makeSnapshot("2026-10-30", "income|2|20261030", strings.Repeat("c", 64), 3)
+	conflictSnapshots := []model.FundamentalsSnapshot{first, conflicting}
+	conflicts = mergeFundamentalStatementVersions(conflictSnapshots, "600519.SH", 2026, 3, time.Now().UTC())
+	if !conflicts["tushare\\x00income_statement"] {
+		t.Fatalf("same source version identity with different content must be reported as ambiguous: %v", conflicts)
+	}
+}
+
 func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
