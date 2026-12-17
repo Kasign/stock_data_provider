@@ -67,7 +67,7 @@ func TestHithinkLimitPoolReportsMissingSnapshotTimestamp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchLimitPool: %v", err)
 	}
-	if !containsHithinkReason(got.QualityReasons, "provider_snapshot_timestamp_missing_or_invalid") {
+	if !containsHithinkReason(got.QualityReasons, "provider_data_ready_timestamp_missing_or_invalid") {
 		t.Fatalf("missing snapshot timestamp reason: %v", got.QualityReasons)
 	}
 	issues := reporter.Snapshot().Issues
