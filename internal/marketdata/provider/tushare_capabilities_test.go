@@ -1074,12 +1074,8 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 			return
 		}
 		if request.APIName == "income" || request.APIName == "cashflow" || request.APIName == "balancesheet" {
-			expectedReportType := "2"
-			if request.APIName == "balancesheet" {
-				expectedReportType = "1"
-			}
-			if request.Params["report_type"] != expectedReportType {
-				t.Errorf("%s report_type=%q, want %q", request.APIName, request.Params["report_type"], expectedReportType)
+			if !validTushareStatementReportType(request.Params["report_type"]) {
+				t.Errorf("%s report_type=%q is outside the documented 1..12 range", request.APIName, request.Params["report_type"])
 			}
 		}
 		fields := strings.Split(request.Fields, ",")
@@ -1088,7 +1084,9 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 			switch field {
 			case "ts_code":
 				values[i] = "600519.SH"
-			case "ann_date", "f_ann_date":
+			case "ann_date":
+				values[i] = "20260829"
+			case "f_ann_date":
 				values[i] = announcementDate
 			case "end_date":
 				values[i] = period
@@ -1123,9 +1121,28 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 		found := false
 		for _, section := range snapshot.Sections {
 			if section.Category == category {
-				found = section.HasData && section.QualityStatus == model.QualityValid && section.PublicationDate == "2026-08-30"
+				expectedReportType := "2"
+				if category == "balance_sheet" {
+					expectedReportType = "1"
+				}
+				found = section.HasData && section.QualityStatus == model.QualityValid &&
+					section.PublicationDate == "2026-08-30" && section.AnnouncementDate == "2026-08-29" &&
+					section.ActualAnnouncementDate == "2026-08-30" && section.ReportType == expectedReportType &&
+					section.PreferredReportType == expectedReportType && len(section.Versions) == 12
 				if !found {
-					t.Fatalf("statement section %s missing expected values or publication date: %+v", category, section)
+					t.Fatalf("statement section %s missing multi-version identity/date data: %+v", category, section)
+				}
+				seenTypes := make(map[string]bool, len(section.Versions))
+				for _, version := range section.Versions {
+					seenTypes[version.ReportType] = true
+					if version.VersionKey == "" || len(version.ContentHash) != 64 || len(version.RawFields) == 0 {
+						t.Fatalf("statement version lost its source identity or raw fields: %+v", version)
+					}
+				}
+				for reportType := 1; reportType <= 12; reportType++ {
+					if !seenTypes[strconv.Itoa(reportType)] {
+						t.Fatalf("statement section %s missing report_type=%d", category, reportType)
+					}
 				}
 				break
 			}
