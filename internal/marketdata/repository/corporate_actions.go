@@ -182,7 +182,7 @@ AND v.available_at IS NOT NULL AND v.available_at<=?
 AND NOT EXISTS (
  SELECT 1 FROM market_data_adjustment_factor_versions n
  WHERE n.symbol=v.symbol AND n.trade_date=v.trade_date AND n.source=v.source
- AND n.source_version=v.source_version AND n.factor_basis=v.factor_basis
+ AND n.factor_basis=v.factor_basis
  AND n.available_at IS NOT NULL AND n.available_at<=?
  AND n.available_at>v.available_at
 )
