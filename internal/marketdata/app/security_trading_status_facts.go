@@ -21,7 +21,7 @@ import (
 const (
 	SecurityTradingStatusFactsPayloadKind           = "security_trading_status_facts"
 	SecurityTradingStatusFactsPayloadSchemaVersion  = "1.0.0"
-	SecurityTradingStatusFactsManifestSchemaVersion = "1.0.0"
+	SecurityTradingStatusFactsManifestSchemaVersion = "1.1.0"
 	dailyTradingStatusFactsSnapshotRefPrefix        = "data_snapshot:sha256:"
 )
 
@@ -128,6 +128,7 @@ type SecurityTradingStatusFactsManifest struct {
 	PurposeCode         string                       `json:"purpose_code"`
 	Symbol              string                       `json:"symbol"`
 	TradeDate           string                       `json:"trade_date"`
+	AvailableAt         string                       `json:"available_at"`
 	SystemAsOf          string                       `json:"system_as_of"`
 	Sources             []DailyBarsCloseSeriesSource `json:"sources"`
 }
@@ -145,6 +146,7 @@ type tradingStatusFactsManifestFingerprintInput struct {
 	PurposeCode   string                       `json:"purpose_code"`
 	Symbol        string                       `json:"symbol"`
 	TradeDate     string                       `json:"trade_date"`
+	AvailableAt   string                       `json:"available_at"`
 	SystemAsOf    string                       `json:"system_as_of"`
 	Sources       []DailyBarsCloseSeriesSource `json:"sources"`
 }
@@ -161,6 +163,7 @@ func BuildSecurityTradingStatusFactsSnapshot(
 	sources []DailyBarsCloseSeriesSource,
 	callerRef, purposeCode string,
 	systemAsOf time.Time,
+	availableAt time.Time,
 ) (SecurityTradingStatusFactsSnapshot, error) {
 	if err := payload.Validate(); err != nil {
 		return SecurityTradingStatusFactsSnapshot{}, err
@@ -174,6 +177,9 @@ func BuildSecurityTradingStatusFactsSnapshot(
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
 		return SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts system_as_of must be a UTC time")
 	}
+	if availableAt.IsZero() || availableAt.Location() != time.UTC || availableAt.After(systemAsOf) {
+		return SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts available_at must be a UTC source time no later than system_as_of")
+	}
 	canonicalSources, err := canonicalTradingStatusFactsSources(sources)
 	if err != nil {
 		return SecurityTradingStatusFactsSnapshot{}, err
@@ -185,6 +191,7 @@ func BuildSecurityTradingStatusFactsSnapshot(
 		PurposeCode:   purposeCode,
 		Symbol:        payload.Symbol,
 		TradeDate:     payload.TradeDate,
+		AvailableAt:   availableAt.UTC().Format(time.RFC3339Nano),
 		SystemAsOf:    systemAsOf.UTC().Format(time.RFC3339Nano),
 		Sources:       canonicalSources,
 	}
@@ -229,8 +236,16 @@ func (snapshot SecurityTradingStatusFactsSnapshot) Verify() error {
 	if manifest.Symbol != snapshot.Payload.Symbol || manifest.TradeDate != snapshot.Payload.TradeDate {
 		return errors.New("trading-status facts manifest identity does not match payload")
 	}
-	if manifest.SystemAsOf == "" {
-		return errors.New("trading-status facts manifest system_as_of is required")
+	if manifest.SystemAsOf == "" || manifest.AvailableAt == "" {
+		return errors.New("trading-status facts manifest available_at and system_as_of are required")
+	}
+	systemAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
+	if err != nil || systemAsOf.Location() != time.UTC {
+		return errors.New("trading-status facts manifest system_as_of must be canonical UTC")
+	}
+	availableAt, err := time.Parse(time.RFC3339Nano, manifest.AvailableAt)
+	if err != nil || availableAt.Location() != time.UTC || availableAt.After(systemAsOf) {
+		return errors.New("trading-status facts manifest available_at must be canonical UTC and no later than system_as_of")
 	}
 	if !validDailyBarsCloseSeriesNonBlank(manifest.SnapshotRef) ||
 		!validDailyBarsCloseSeriesNonBlank(manifest.ManifestFingerprint) ||
@@ -283,6 +298,7 @@ func fingerprintTradingStatusFactsManifest(manifest SecurityTradingStatusFactsMa
 		PurposeCode:   manifest.PurposeCode,
 		Symbol:        manifest.Symbol,
 		TradeDate:     manifest.TradeDate,
+		AvailableAt:   manifest.AvailableAt,
 		SystemAsOf:    manifest.SystemAsOf,
 		Sources:       manifest.Sources,
 	}
