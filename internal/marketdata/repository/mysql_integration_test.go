@@ -534,7 +534,6 @@ WHERE request_fingerprint=? AND source=?`,
 	}
 }
 
-
 func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
@@ -554,18 +553,18 @@ func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing
 	asOf := time.Date(2026, 12, 17, 23, 59, 59, 0, time.UTC)
 
 	action := model.CorporateAction{
-		Symbol:                         symbol,
-		ProviderEventID:                fmt.Sprintf("audit-%d", time.Now().UnixNano()),
-		EventType:                      "cash_dividend",
-		AnnouncementDate:               "2026-10-28",
-		ExDate:                         "2026-10-30",
-		HolderScope:                    model.CorporateActionHolderScopeAllShareholders,
-		Source:                         "integration-audit",
-		SourceVersion:                  "v1",
-		AvailableAt:                    &availableAt,
-		FetchedAt:                      fetchedAt,
-		SystemObservedAt:               &observedAt,
-		QualityStatus:                  model.QualityDegraded,
+		Symbol:           symbol,
+		ProviderEventID:  fmt.Sprintf("audit-%d", time.Now().UnixNano()),
+		EventType:        "cash_dividend",
+		AnnouncementDate: "2026-10-28",
+		ExDate:           "2026-10-30",
+		HolderScope:      model.CorporateActionHolderScopeAllShareholders,
+		Source:           "integration-audit",
+		SourceVersion:    "v1",
+		AvailableAt:      &availableAt,
+		FetchedAt:        fetchedAt,
+		SystemObservedAt: &observedAt,
+		QualityStatus:    model.QualityDegraded,
 	}
 	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
 		t.Fatalf("save corporate action revision: %v", err)
