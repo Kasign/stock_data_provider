@@ -253,7 +253,7 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			Open: close - 0.5, High: close + 0.5, Low: close - 1, Close: close,
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "historical-pit-integration",
-			SourceVersion: "historical-pit-adapter-v1",
+			SourceVersion:    "historical-pit-adapter-v1",
 			FetchedAt:        lateCollectedAt,
 			NormalizedAt:     lateCollectedAt,
 			SystemObservedAt: &lateCollectedAt,
