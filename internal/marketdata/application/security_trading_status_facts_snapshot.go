@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
+	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
 )
@@ -137,7 +138,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if snapshotRef == "" {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot ref is empty")
 	}
-	authorizationRef, err := c.owner.Issue(ctx, snapshotRef, purpose)
+	authorizationRef, err := c.owner.IssueFor(ctx, snapshotRef, purpose, authorization.SecurityStatusFactsPolicyRef)
 	if err != nil {
 		return SecurityTradingStatusFactsSnapshotReferences{}, err
 	}

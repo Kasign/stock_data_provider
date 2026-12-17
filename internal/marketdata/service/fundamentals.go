@@ -380,7 +380,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		candidate.NormalizeInstantsUTC()
 		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
 			candidate.SystemObservedAt == nil || candidate.SystemObservedAt.IsZero() ||
-			candidate.SystemObservedAt.Location() != time.UTC || !candidate.HasData ||
+			!candidate.HasData ||
 			candidate.QualityStatus == model.QualityUnknown {
 			continue
 		}

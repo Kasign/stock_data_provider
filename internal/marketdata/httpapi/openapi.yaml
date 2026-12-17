@@ -188,6 +188,7 @@ components:
         sections: {type: array, items: {$ref: '#/components/schemas/FundamentalSection'}}
         source: {type: string}
         source_version: {type: string}
+        available_at: {type: string, format: date-time, nullable: true, description: Source business time when this complete trading-status snapshot became available; never inferred from fetched_at or system_observed_at}
         fetched_at: {type: string, format: date-time}
         system_observed_at: {type: string, format: date-time, nullable: true, description: System recording time of the selected version, returned for as_of queries; not an upstream publication timestamp}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}

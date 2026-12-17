@@ -46,7 +46,7 @@ func TestNewsFeedRegistrationsPropagateG1PolicyBindings(t *testing.T) {
 		}
 		if got.ProviderCode != "cninfo" ||
 			got.ProviderOutputPolicyRef != "cninfo-provider-output-policy" ||
-			got.ProviderOutputPolicyVersionID != "cninfo-provider-output-policy-v1" {
+			got.ProviderOutputPolicyVersionID != "cninfo-provider-output-policy-v2" {
 			t.Fatalf("provider policy binding not propagated: %+v", got)
 		}
 	}
@@ -59,10 +59,10 @@ func TestNewsFeedPolicyPublicationsCoverSourceEndpointAndProvider(t *testing.T) 
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		newsdomain.NewsPolicyTypeSource + "/cninfo":                                "cninfo-source-policy-v1",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement":             "cninfo-endpoint-policy-v1",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement-sse":         "cninfo-endpoint-policy-sse-v1",
-		newsdomain.NewsPolicyTypeProviderOutput + "/cninfo-provider-output-policy": "cninfo-provider-output-policy-v1",
+		newsdomain.NewsPolicyTypeSource + "/cninfo":                                "cninfo-source-policy-v2",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement":             "cninfo-endpoint-policy-v2",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement-sse":         "cninfo-endpoint-policy-sse-v2",
+		newsdomain.NewsPolicyTypeProviderOutput + "/cninfo-provider-output-policy": "cninfo-provider-output-policy-v2",
 	}
 	got := make(map[string]string, len(publications))
 	for _, publication := range publications {

@@ -185,7 +185,9 @@ func TestSourceQualifiedAvailabilityReviewRulePreservesUnknownRevisionTimeReason
 	evidence.ParseReasonCode = "news.available_at.content_version_update_time_unknown"
 	evidence.CandidateAvailableAt = nil
 
-	review, err := rule.EvaluateSourceBound(context.Background(), evidence, testAvailabilityEvidenceSourceBinding())
+	binding := testAvailabilityEvidenceSourceBinding()
+	binding.EvidenceID = evidence.ID
+	review, err := rule.EvaluateSourceBound(context.Background(), evidence, binding)
 	if err != nil {
 		t.Fatal(err)
 	}
