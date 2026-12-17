@@ -301,35 +301,37 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertListVersion(lateCollectionCutoff, versionID)
 	assertListVersion(now, secondVersionID)
 
-	// Observation 过期后，即使载荷尚未清理，严格和降级读取都必须拒绝。
+	// Observation 与 Availability Evidence 均已过保留期，但载荷尚未实际清理；历史准入仍按来源业务时间判断。
 	expiredRetention := now.Add(-time.Minute)
 	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, expiredRetention, observationID); err != nil {
 		t.Fatalf("expire Observation retention: %v", err)
 	}
-	assertAvailableAt(lateCollectionCutoff, nil)
-	assertListCount(lateCollectionCutoff, 0)
-	if _, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
-		NewsID: newsID, VersionID: versionID, SystemAsOf: now,
-		AvailabilityMode: app.AvailabilityModeDegraded,
-	}); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("degraded read after Observation retention expiry error = %v, want PIT not found", err)
-	}
-	// Observation 仍在保留期内但 availability 证明过期时，严格 PIT 拒绝；
-	// 显式降级读取只返回 unknown availability，不再读取过期证明载荷。
-	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, retentionUntil, observationID); err != nil {
-		t.Fatalf("restore Observation retention: %v", err)
-	}
 	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence SET retention_until = ? WHERE evidence_id = ?`, expiredRetention, evidenceID); err != nil {
 		t.Fatalf("expire availability Evidence retention: %v", err)
 	}
-	assertAvailableAt(lateCollectionCutoff, nil)
-	assertListCount(lateCollectionCutoff, 0)
+	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
+	assertListCount(lateCollectionCutoff, 1)
+	degradedAfterRetentionExpiry, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
+		NewsID: newsID, VersionID: versionID, SystemAsOf: now,
+		AvailabilityMode: app.AvailabilityModeDegraded,
+	})
+	if err != nil || degradedAfterRetentionExpiry.AvailableAt == nil ||
+		!degradedAfterRetentionExpiry.AvailableAt.Equal(candidateAvailableAt) {
+		t.Fatalf("degraded read after retention expiry = %+v err=%v, want the existing verified time", degradedAfterRetentionExpiry, err)
+	}
+	// 只恢复 Observation 的保留时间、让 Availability Evidence 继续保持过期，也不得改变历史可用性。
+	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, retentionUntil, observationID); err != nil {
+		t.Fatalf("restore Observation retention: %v", err)
+	}
+	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
+	assertListCount(lateCollectionCutoff, 1)
 	degradedExpiredEvidence, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
 		NewsID: newsID, VersionID: versionID, SystemAsOf: now,
 		AvailabilityMode: app.AvailabilityModeDegraded,
 	})
-	if err != nil || degradedExpiredEvidence.AvailableAt != nil {
-		t.Fatalf("degraded read after availability evidence expiry = %+v err=%v, want unknown availability", degradedExpiredEvidence, err)
+	if err != nil || degradedExpiredEvidence.AvailableAt == nil ||
+		!degradedExpiredEvidence.AvailableAt.Equal(candidateAvailableAt) {
+		t.Fatalf("degraded read after availability evidence expiry = %+v err=%v, want the existing verified time", degradedExpiredEvidence, err)
 	}
 
 	// PIT 读取必须独立验证 selected_evidence_id 属于 considered_evidence_ids；
