@@ -123,6 +123,17 @@ func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, encoded); err == nil {
-		t.Fatal("Payload Schema accepted a null provider_time")
+		t.Fatal("Payload Schema accepted a missing provider_time")
+	}
+
+	payload = snapshot.Payload
+	payload.Bars = append([]DailyBarsCloseSeriesBar(nil), snapshot.Payload.Bars...)
+	payload.Bars[0].SystemObservedAt = nil
+	encoded, err = json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, encoded); err == nil {
+		t.Fatal("Payload Schema accepted a missing system_observed_at audit timestamp")
 	}
 }

@@ -259,14 +259,7 @@
         },
         "system_observed_at": {
           "description": "Local system observation time retained for audit only; it may be later than the research cutoff.",
-          "oneOf": [
-            {
-              "$ref": "#/$defs/date_time_utc"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/date_time_utc"
         },
         "quality_status": {
           "$ref": "#/$defs/quality_status"
