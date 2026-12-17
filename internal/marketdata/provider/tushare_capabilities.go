@@ -1026,35 +1026,22 @@ func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year,
 			QualityStatus: sectionStatus, QualityReasons: sectionReasons,
 		})
 	}
-	// 将 Tushare 的三张财务报表作为独立分区追加。某个报表权限不足或缺失时，
-	// 仅降级该分区，不能丢弃已经取得的六组财务指标。
-	for _, statementDefinition := range tushareStatementDefinitions() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		section, statementErr := p.fetchStatementSection(
-			ctx, symbol, periodCompact, periodDate, statementDefinition,
-		)
-		if statementErr != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			if permissionErr == nil && isTusharePermissionError(statementErr) {
-				permissionErr = statementErr
-			}
-			section = model.FundamentalSection{
-				Category: statementDefinition.category, ReportDate: periodDate, Metrics: []model.FundamentalMetric{},
-				QualityStatus:  model.QualityDegraded,
-				QualityReasons: []string{"provider_statement_endpoint_unavailable"},
-			}
-			snapshotReasons = appendTushareReason(snapshotReasons, statementDefinition.category+"_provider_unavailable")
-		}
+	statementSections, statementPermissionErr, statementErr := p.fetchFundamentalStatementSections(
+		ctx, symbol, periodCompact, periodDate,
+	)
+	if statementErr != nil {
+		return nil, statementErr
+	}
+	if permissionErr == nil {
+		permissionErr = statementPermissionErr
+	}
+	for _, section := range statementSections {
 		if section.HasData {
 			hasData = true
 		}
 		if !section.HasData || section.QualityStatus != model.QualityValid {
 			allSectionsComplete = false
-			snapshotReasons = appendTushareReason(snapshotReasons, statementDefinition.category+"_incomplete_or_unavailable")
+			snapshotReasons = appendTushareReason(snapshotReasons, section.Category+"_incomplete_or_unavailable")
 		}
 		sections = append(sections, section)
 	}
@@ -1074,6 +1061,58 @@ func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year,
 		Source: p.Name(), SourceVersion: tushareFundamentalsVersion, FetchedAt: now,
 		QualityStatus: status, QualityReasons: snapshotReasons,
 	}, nil
+}
+
+func (p *Tushare) FetchFundamentalStatements(ctx context.Context, rawSymbol string, year, quarter int) ([]model.FundamentalSection, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	symbol, err := tushareExchangeCode(rawSymbol)
+	if err != nil {
+		return nil, err
+	}
+	if !isTushareAShareSymbol(symbol) {
+		return nil, fmt.Errorf("Tushare statements only support common A-share equities, got %q", rawSymbol)
+	}
+	period, err := tushareQuarterEnd(year, quarter)
+	if err != nil {
+		return nil, err
+	}
+	sections, _, err := p.fetchFundamentalStatementSections(ctx, symbol, period.Format("20060102"), period.Format("2006-01-02"))
+	return sections, err
+}
+
+func (p *Tushare) fetchFundamentalStatementSections(
+	ctx context.Context,
+	symbol, periodCompact, periodDate string,
+) ([]model.FundamentalSection, error, error) {
+	sections := make([]model.FundamentalSection, 0, len(tushareStatementDefinitions()))
+	var permissionErr error
+	for _, definition := range tushareStatementDefinitions() {
+		if err := ctx.Err(); err != nil {
+			return nil, permissionErr, err
+		}
+		section, statementErr := p.fetchStatementSection(ctx, symbol, periodCompact, periodDate, definition)
+		if statementErr != nil {
+			if ctx.Err() != nil {
+				return nil, permissionErr, ctx.Err()
+			}
+			if permissionErr == nil && isTusharePermissionError(statementErr) {
+				permissionErr = statementErr
+			}
+			reason := "provider_statement_endpoint_unavailable"
+			if isTusharePermissionError(statementErr) {
+				reason = "provider_statement_endpoint_permission_denied"
+			}
+			section = model.FundamentalSection{
+				Source: "tushare", SourceVersion: tushareFundamentalsVersion,
+				Category: definition.category, ReportDate: periodDate, Metrics: []model.FundamentalMetric{},
+				QualityStatus: model.QualityDegraded, QualityReasons: []string{reason},
+			}
+		}
+		sections = append(sections, section)
+	}
+	return sections, permissionErr, nil
 }
 
 func isTusharePermissionError(err error) bool {
