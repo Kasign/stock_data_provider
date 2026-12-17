@@ -135,6 +135,33 @@ func TestFundamentalsAttachesTushareStatementsToSelectedBaostockSnapshot(t *test
 	}
 }
 
+
+func TestFundamentalsInvalidOptionalStatementProviderDoesNotBlockBaseSnapshot(t *testing.T) {
+	baseSnapshot := validFundamentalsSnapshotForTest()
+	baseSnapshot.Source = "baostock"
+	base := &fundamentalsFallbackTestProvider{name: "baostock", snapshot: baseSnapshot}
+	invalidSections := []model.FundamentalSection{
+		{Source: "wrong-provider", SourceVersion: "wrong-v1", Category: "income_statement", ReportDate: fundamentalPeriodEnd(2026, 2)},
+		{Source: "tushare", SourceVersion: "tushare-fundamentals-statements-multiversion-v2", Category: "balance_sheet", ReportDate: fundamentalPeriodEnd(2026, 2)},
+		{Source: "tushare", SourceVersion: "tushare-fundamentals-statements-multiversion-v2", Category: "cash_flow_statement", ReportDate: fundamentalPeriodEnd(2026, 2)},
+	}
+	statements := &fundamentalsStatementFallbackTestProvider{name: "tushare", sections: invalidSections}
+	svc := NewWithCapabilities(nil, nil, nil, nil, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetFundamentalsProviders([]provider.FundamentalsProvider{base})
+	svc.SetFundamentalStatementProviders([]provider.FundamentalStatementsProvider{statements})
+
+	got, _, err := svc.Fundamentals(context.Background(), "600519.SH", 2026, 2)
+	if err != nil {
+		t.Fatalf("invalid optional statement evidence must not block the valid base snapshot: %v", err)
+	}
+	if got == nil || !got.HasData || got.Source != "baostock" || got.QualityStatus != model.QualityDegraded || len(got.Sections) != 6 {
+		t.Fatalf("base metrics should remain available with degraded statement diagnostics: %+v", got)
+	}
+	if !containsReason(got.QualityReasons, "fundamental_statements_provider_invalid_response:tushare:invalid_source_attribution") {
+		t.Fatalf("invalid optional provider response should be diagnosed: %+v", got.QualityReasons)
+	}
+}
+
 func TestFundamentalsFallsBackFromUnknownQualityMetricsToUsableProvider(t *testing.T) {
 	unknown := &fundamentalsFallbackTestProvider{
 		name: "baostock", snapshot: unknownFundamentalsFallbackSnapshot("baostock"),
