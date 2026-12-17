@@ -227,7 +227,8 @@ func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersion
 	evidence.ReviewRuleVersion = qualification.ReviewRuleVersion
 	evidence.SourceTimezoneOrOffset = "+08:00"
 	evidence.Precision = domain.AvailabilityTimePrecisionDisclosureBoundary
-	evidence.CandidateAvailableAt = timePtr(time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC))
+	candidateAvailableAt := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	evidence.CandidateAvailableAt = &candidateAvailableAt
 
 	binding := testAvailabilityEvidenceSourceBinding()
 	binding.EvidenceID = evidence.ID
