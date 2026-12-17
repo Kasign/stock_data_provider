@@ -1744,12 +1744,13 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		"availability.source_verified", "integration-review/1", observedAt.Add(2*time.Second)); err != nil {
 		t.Fatalf("insert verified availability decision: %v", err)
 	}
-	// 证据仍在库中但 retention_until 已过期时，也必须立即拒绝读取，不能等待清理器运行。
+	// 保留期已过但载荷未清理时，显式版本和列表查询仍应按来源业务时间返回历史证据。
 	expiredRequest := app.GetEvidenceRequest{
 		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now,
 	}
-	if _, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("expired but unpurged availability evidence error = %v, want PIT not found", err)
+	if record, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); err != nil || record.AvailableAt == nil ||
+		!record.AvailableAt.Equal(candidateAvailableAt) {
+		t.Fatalf("expired but unpurged availability evidence record=%+v err=%v, want verified historical version", record, err)
 	}
 	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
@@ -1759,8 +1760,8 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		},
 		PageSize: 20,
 	})
-	if err != nil || len(expiredList) != 0 {
-		t.Fatalf("expired but unpurged availability evidence list=%+v err=%v, want empty", expiredList, err)
+	if err != nil || len(expiredList) != 1 {
+		t.Fatalf("expired but unpurged availability evidence list=%+v err=%v, want one record", expiredList, err)
 	}
 
 	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
