@@ -80,6 +80,15 @@ func BuildLimitPoolFactsPayload(
 		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
 		return LimitPoolFactsPayload{}, fmt.Errorf("%w: %w", ErrInvalidLimitPoolFacts, ErrLimitPoolFactsSourceTimeUnknown)
 	}
+	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
+	for _, pool := range []*model.LimitPoolSnapshot{up, down} {
+		sourceAt := pool.ProviderTimestamp.UTC()
+		if pool.ProviderTimestamp.Location() != time.UTC ||
+			sourceAt.After(pool.FetchedAt.UTC()) ||
+			sourceAt.In(marketLocation).Format("2006-01-02") != pool.TradeDate {
+			return LimitPoolFactsPayload{}, fmt.Errorf("%w: %s pool source timestamp is inconsistent with its collection time or trade_date", ErrInvalidLimitPoolFacts, pool.PoolType)
+		}
+	}
 	quality, err := limitPoolQuality(up, down)
 	if err != nil {
 		return LimitPoolFactsPayload{}, err
