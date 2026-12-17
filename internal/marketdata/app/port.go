@@ -147,7 +147,8 @@ type DailyBar struct {
 }
 
 // DailyBarsQuery 定义当前视图或历史日线读取的显式参数。
-// SystemObservedAtCutoff 是系统观察/修订截止时点，不是交易日期，也不是行情的 ProviderTime。
+// SystemObservedAtCutoff 沿用既有字段名；在 PIT 查询中它承载研究业务截止时间，
+// 按 trade_date 和来源业务修订时间筛选，不得据此过滤 FetchedAt/NormalizedAt/SystemObservedAt。
 // 该字段为 nil 时读取当前视图。
 type DailyBarsQuery struct {
 	Symbol                 string
@@ -201,7 +202,8 @@ type DailyBarsV2Reader interface {
 }
 
 // FundamentalsQuery 定义单证券、单报告期的财务数据读取请求。
-// SystemObservedAtCutoff 非 nil 时只读取该系统观察时点已持久化的历史修订。
+// SystemObservedAtCutoff 沿用既有字段名；非 nil 时表示研究业务截止时间，按分区披露/来源可用时间筛选，
+// 不按系统观察、采集或入库时间限制事后补采的历史财务事实。
 type FundamentalsQuery struct {
 	Symbol                 string
 	Year                   int
@@ -246,6 +248,8 @@ type FundamentalsSnapshot struct {
 }
 
 // ValuationsQuery 定义批量估值读取请求。Symbols 的数量、格式和去重由 DataService 校验。
+// SystemObservedAtCutoff 沿用既有字段名；非 nil 时表示研究业务截止时间，按来源时间戳/报告日期筛选，
+// 不按系统观察或采集时间限制事后补采的历史估值事实。
 type ValuationsQuery struct {
 	Symbols                []string
 	SystemObservedAtCutoff *time.Time
@@ -296,7 +300,8 @@ type QuoteReader interface {
 }
 
 // DailyBarsReader 是窄化的历史日线读取用例。
-// SystemObservedAtCutoff 非 nil 时，必须基于已记录的历史修订版本进行 PIT 重建。
+// SystemObservedAtCutoff 非 nil 时表示研究业务截止时间；必须基于已记录的历史业务修订版本重建，
+// 事后采集的截止日前真实日线仍可使用，系统观察时间只保留作审计。
 type DailyBarsReader interface {
 	GetDailyBars(ctx context.Context, query DailyBarsQuery) (DailyBarsSnapshot, error)
 }
