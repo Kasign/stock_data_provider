@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -20,8 +21,10 @@ func validAdjustmentFactorBasis(value model.AdjustmentFactorBasis) bool {
 }
 
 var (
-	ErrAdjustmentFactorsAsOfNotFound = errors.New("no adjustment-factor revision with proven availability was recorded by as_of")
-	ErrCorporateActionsAsOfNotFound  = errors.New("no corporate-action revision with proven availability was recorded by as_of")
+	ErrAdjustmentFactorsAsOfNotFound    = errors.New("no adjustment-factor revision with proven availability was found by research cutoff")
+	ErrCorporateActionsAsOfNotFound     = errors.New("no corporate-action revision with proven availability was found by research cutoff")
+	ErrAdjustmentFactorsAsOfAmbiguous = errors.New("adjustment-factor source revision is ambiguous at research cutoff")
+	ErrCorporateActionsAsOfAmbiguous  = errors.New("corporate-action source revision is ambiguous at research cutoff")
 )
 
 func adjustmentFactorVisibleAsOf(value model.AdjustmentFactor, researchCutoffTime time.Time) bool {
@@ -113,7 +116,7 @@ func (s *DataService) RefreshAdjustmentFactors(ctx context.Context, rawSymbol, s
 	return nil, fmt.Errorf("all adjustment-factor providers failed: %s", strings.Join(failures, "; "))
 }
 
-// AdjustmentFactorsAsOf 只返回系统当时已观察且 Provider 明确提供可用时间的因子。
+// AdjustmentFactorsAsOf 按来源 available_at 选择历史因子；采集与观察时间只作审计。
 func (s *DataService) AdjustmentFactorsAsOf(ctx context.Context, rawSymbol, startDate, endDate string, asOf time.Time) ([]model.AdjustmentFactor, error) {
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -129,12 +132,9 @@ func (s *DataService) AdjustmentFactorsAsOf(ctx context.Context, rawSymbol, star
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	out := make([]model.AdjustmentFactor, 0, len(values))
-	for _, value := range values {
-		if !adjustmentFactorVisibleAsOf(value, asOf) {
-			continue
-		}
-		out = append(out, value)
+	out, err := selectAdjustmentFactorVersionsAsOf(values, asOf)
+	if err != nil {
+		return nil, err
 	}
 	if len(out) == 0 {
 		return nil, ErrAdjustmentFactorsAsOfNotFound
@@ -208,7 +208,7 @@ func (s *DataService) RefreshCorporateActions(ctx context.Context, rawSymbol, st
 	return nil, fmt.Errorf("all corporate-action providers failed: %s", strings.Join(failures, "; "))
 }
 
-// CorporateActionsAsOf 只返回 as_of 前已被系统观察且可证明已公开的公司行动版本。
+// CorporateActionsAsOf 按来源 available_at 选择历史公司行动；采集与观察时间只作审计。
 func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, startDate, endDate string, asOf time.Time) ([]model.CorporateAction, error) {
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -224,17 +224,93 @@ func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, start
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	out := make([]model.CorporateAction, 0, len(values))
-	for _, value := range values {
-		if !corporateActionVisibleAsOf(value, asOf) {
-			continue
-		}
-		out = append(out, value)
+	out, err := selectCorporateActionVersionsAsOf(values, asOf)
+	if err != nil {
+		return nil, err
 	}
 	if len(out) == 0 {
 		return nil, ErrCorporateActionsAsOfNotFound
 	}
 	return out, nil
+}
+
+
+func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf time.Time) ([]model.AdjustmentFactor, error) {
+	selected := make([]model.AdjustmentFactor, 0, len(values))
+	positions := make(map[string]int, len(values))
+	fingerprints := make(map[string]string, len(values))
+	for _, value := range values {
+		if !adjustmentFactorVisibleAsOf(value, asOf) {
+			continue
+		}
+		key := strings.Join([]string{value.Symbol, value.TradeDate, value.Source, value.SourceVersion, string(model.NormalizeAdjustmentFactorBasis(value.Basis))}, "|")
+		fingerprintValue := value
+		fingerprintValue.FetchedAt = time.Time{}
+		fingerprintValue.SystemObservedAt = nil
+		availableAt := value.AvailableAt.UTC()
+		fingerprintValue.AvailableAt = &availableAt
+		payload, err := json.Marshal(fingerprintValue)
+		if err != nil {
+			return nil, fmt.Errorf("fingerprint adjustment-factor revision: %w", err)
+		}
+		fingerprint := string(payload)
+		position, exists := positions[key]
+		if !exists {
+			positions[key] = len(selected)
+			fingerprints[key] = fingerprint
+			selected = append(selected, value)
+			continue
+		}
+		current := selected[position]
+		if value.AvailableAt.After(*current.AvailableAt) {
+			selected[position] = value
+			fingerprints[key] = fingerprint
+			continue
+		}
+		if value.AvailableAt.Equal(*current.AvailableAt) && fingerprint != fingerprints[key] {
+			return nil, fmt.Errorf("%w: %s %s %s", ErrAdjustmentFactorsAsOfAmbiguous, value.Symbol, value.TradeDate, value.Source)
+		}
+	}
+	return selected, nil
+}
+
+func selectCorporateActionVersionsAsOf(values []model.CorporateAction, asOf time.Time) ([]model.CorporateAction, error) {
+	selected := make([]model.CorporateAction, 0, len(values))
+	positions := make(map[string]int, len(values))
+	fingerprints := make(map[string]string, len(values))
+	for _, value := range values {
+		if !corporateActionVisibleAsOf(value, asOf) {
+			continue
+		}
+		key := strings.Join([]string{value.Symbol, value.ProviderEventID, value.Source}, "|")
+		fingerprintValue := value
+		fingerprintValue.FetchedAt = time.Time{}
+		fingerprintValue.SystemObservedAt = nil
+		availableAt := value.AvailableAt.UTC()
+		fingerprintValue.AvailableAt = &availableAt
+		payload, err := json.Marshal(fingerprintValue)
+		if err != nil {
+			return nil, fmt.Errorf("fingerprint corporate-action revision: %w", err)
+		}
+		fingerprint := string(payload)
+		position, exists := positions[key]
+		if !exists {
+			positions[key] = len(selected)
+			fingerprints[key] = fingerprint
+			selected = append(selected, value)
+			continue
+		}
+		current := selected[position]
+		if value.AvailableAt.After(*current.AvailableAt) {
+			selected[position] = value
+			fingerprints[key] = fingerprint
+			continue
+		}
+		if value.AvailableAt.Equal(*current.AvailableAt) && fingerprint != fingerprints[key] {
+			return nil, fmt.Errorf("%w: %s %s %s", ErrCorporateActionsAsOfAmbiguous, value.Symbol, value.ProviderEventID, value.Source)
+		}
+	}
+	return selected, nil
 }
 
 func validServiceDateRange(startDate, endDate string) bool {
