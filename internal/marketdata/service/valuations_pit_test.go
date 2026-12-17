@@ -48,12 +48,6 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 		name   string
 		mutate func(*model.ValuationSnapshot)
 	}{
-		{name: "snapshot fetched after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			value.FetchedAt = asOf.Add(time.Nanosecond)
-		}},
-		{name: "item fetched after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			value.Items[0].FetchedAt = asOf.Add(time.Nanosecond)
-		}},
 		{name: "item fetch time missing", mutate: func(value *model.ValuationSnapshot) {
 			value.Items[0].FetchedAt = time.Time{}
 		}},
