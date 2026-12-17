@@ -9,7 +9,7 @@
 ## 一、实施边界
 
 1. 只在现有 Data / MarketData 模块实现，不增加独立财务服务。
-2. 保留现有六个财务指标分区的 Provider 链路；三大报表作为现有 Fundamentals 快照中的独立分区版本，不覆盖或冒充六个指标分区。
+2. 保留现有六个财务指标分区的 Provider 链路；三大报表作为独立 `FundamentalStatementsProvider` 能力接入，并合并到已选 Fundamentals 快照，不覆盖或冒充六个指标分区。
 3. 复用 `FundamentalsSnapshot`、`market_data_fundamental_versions`、`SaveFundamentals`、`ListFundamentalsAsOf`。扩展字段可由现有 `metadata` JSON 表达，因此当前不增加重复版本表或 Migration。
 4. Tushare 仍由现有 Provider 开关控制，不默认启用。真实接入需要用户自己的 Token 和相应接口权限。
 5. 不兼容旧数据结构；如果后续证实必须改表结构，按项目规则在部署前清空数据库重建。
@@ -26,6 +26,7 @@
 - 返回 `ann_date`（公告日期）、`f_ann_date`（实际公告日期）、`end_date`、`report_type`，以及公司/报告期类型字段。
 - `report_type` 文档列出 1–12；默认类型为 1。只取默认类型不能覆盖所有报表类型。
 - 官方文档没有承诺提供统一不可变版本 ID，也没有保证接口保留每一次历史修订。因此系统只能保留实际返回和本地观察到的内容版本，不能声称拥有供应商未提供的全部修订历史。
+- `fina_indicator` 只有 `ann_date/end_date`，没有 `report_type/f_ann_date` 的具体版本绑定；其有数据分区继续标记 `source_revision_time_unknown`，保留诊断但不进入严格历史 PIT。
 
 ## 三、版本数据结构
 
