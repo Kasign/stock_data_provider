@@ -40,6 +40,14 @@ func TestSelectSecurityTradingStatusAsOfDetectsCrossSourceConflict(t *testing.T)
 	second := first
 	second.Source = "baostock"
 	second.SourceVersion = "baostock-status-v1"
+	second.SecurityNameSource = "baostock"
+	second.SecurityNameSourceVersion = "baostock-name-v1"
+	second.RiskWarningSource = "baostock"
+	second.RiskWarningSourceVersion = "baostock-risk-v1"
+	second.ListingDateSource = "baostock"
+	second.ListingDateSourceVersion = "baostock-listing-v1"
+	second.SuspensionSource = "baostock"
+	second.SuspensionSourceVersion = "baostock-suspension-v1"
 	second.SecurityName = "conflicting name"
 	selected, err := selectSecurityTradingStatusAsOf(
 		[]model.SecurityTradingStatusSnapshot{first, second}, first.Symbol, first.TradeDate, cutoff, now,
