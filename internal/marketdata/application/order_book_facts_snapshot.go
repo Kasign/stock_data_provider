@@ -101,7 +101,7 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if parseErr != nil {
 				return "", errors.New("reused order-book facts snapshot has an invalid system_as_of")
 			}
-			if reusedSystemAsOf.After(systemAsOf) {
+			if reusedSystemAsOf.After(systemAsOf) || existing.Manifest.CallerRef != callerRef {
 				// 快照原始采集时刻晚于 Run cutoff，但来源盘口时刻在 cutoff 前。
 				// 为 Quant 提供与当前 Run 绑定的不可变 Manifest，同时保留 Payload.SystemObservedAt。
 				rebound, buildErr := app.BuildOrderBookFactsSnapshot(
