@@ -240,6 +240,11 @@ func (p *Baostock) FetchFundamentals(ctx context.Context, rawSymbol string, year
 			section.QualityReasons = appendFundamentalReason(section.QualityReasons, "no_numeric_metrics_available")
 		} else {
 			snapshot.HasData = true
+			// BaoStock 官方接口对同一报告期只保留一条记录，财报修正后返回最新披露口径；
+			// pubDate 是报告发布日期，不是每个内容版本的更正时间。保留日期，但不能据此证明历史版本。
+			degraded = true
+			section.QualityReasons = appendFundamentalReason(section.QualityReasons, "source_revision_time_unknown")
+			snapshot.QualityReasons = appendFundamentalReason(snapshot.QualityReasons, "source_revision_time_unknown")
 		}
 		if degraded {
 			section.QualityStatus = model.QualityDegraded
