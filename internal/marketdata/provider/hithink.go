@@ -824,9 +824,13 @@ func (p *Hithink) fetchLimitPoolPage(ctx context.Context, poolType, tradeDate st
 		addHithinkFieldIssue(ctx, nil, "pagination", "pagination.total/item", "count_inconsistent", "returned rows <= requested limit and total >= returned rows", "inconsistent", fmt.Sprintf("total=%d items=%d limit=%d", total, len(data.Item), limit), "同花顺涨跌停池分页总数与当前页返回行数不一致")
 		return nil, 0, fmt.Errorf("同花顺 %s 池分页计数不一致: total=%d items=%d limit=%d", poolType, total, len(data.Item), limit)
 	}
-	if data.Pagination.Page == nil || *data.Pagination.Page != page {
-		addHithinkFieldIssue(ctx, nil, "page", "pagination.page", "page_mismatch", "requested page "+strconv.Itoa(page), "number", strconv.Itoa(valueOrZero(data.Pagination.Page)), "同花顺涨跌停池返回页码与请求不一致")
-		return nil, 0, fmt.Errorf("同花顺 %s 池返回页码不匹配: requested=1 returned=%d", poolType, valueOrZero(data.Pagination.Page))
+	returnedPage := -1
+	if data.Pagination.Page != nil {
+		returnedPage = *data.Pagination.Page
+	}
+	if returnedPage != page {
+		addHithinkFieldIssue(ctx, nil, "page", "pagination.page", "page_mismatch", "requested page "+strconv.Itoa(page), "number", strconv.Itoa(returnedPage), "同花顺涨跌停池返回页码与请求不一致")
+		return nil, 0, fmt.Errorf("同花顺 %s 池返回页码不匹配: requested=%d returned=%d", poolType, page, returnedPage)
 	}
 	if data.Pagination.Size != nil && (*data.Pagination.Size < len(data.Item) || *data.Pagination.Size > 100) {
 		addHithinkFieldIssue(ctx, nil, "page_size", "pagination.size", "invalid_value", "returned size between item count and 100", "number", strconv.Itoa(*data.Pagination.Size), "同花顺涨跌停池返回分页 size 无效")
