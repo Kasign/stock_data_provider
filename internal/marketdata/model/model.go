@@ -421,8 +421,10 @@ type FundamentalStatementVersion struct {
 
 type FundamentalSection struct {
 	// Source/SourceVersion 可覆盖快照级来源，用于明确标记从其他 Provider 补充进来的报表分区。
-	Source        string `json:"source,omitempty"`
-	SourceVersion string `json:"source_version,omitempty"`
+	Source           string    `json:"source,omitempty"`
+	SourceVersion    string    `json:"source_version,omitempty"`
+	FetchedAt        time.Time `json:"fetched_at,omitempty"`
+	SystemObservedAt time.Time `json:"system_observed_at,omitempty"`
 	Category                 string                         `json:"category"`
 	ReportDate               string                         `json:"report_date,omitempty"`
 	PublicationDate          string                         `json:"publication_date,omitempty"`
@@ -476,6 +478,12 @@ func (s *FundamentalsSnapshot) NormalizeInstantsUTC() {
 		if s.Sections[index].AvailableAt != nil {
 			normalized := s.Sections[index].AvailableAt.UTC()
 			s.Sections[index].AvailableAt = &normalized
+		}
+		if !s.Sections[index].FetchedAt.IsZero() {
+			s.Sections[index].FetchedAt = s.Sections[index].FetchedAt.UTC()
+		}
+		if !s.Sections[index].SystemObservedAt.IsZero() {
+			s.Sections[index].SystemObservedAt = s.Sections[index].SystemObservedAt.UTC()
 		}
 	}
 }
