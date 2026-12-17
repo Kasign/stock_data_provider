@@ -15,8 +15,8 @@ var ErrOrderBookFactsSnapshotNotFound = errors.New("order-book facts snapshot no
 // ErrLimitPoolFactsSnapshotNotFound 表示没有可精确复用的涨跌停事实快照。
 var ErrLimitPoolFactsSnapshotNotFound = errors.New("limit-pool facts snapshot not found for exact binding")
 
-// ErrSecurityTradingStatusFactsSnapshotNotFound 表示没有可按 as-of 复用的交易状态事实快照。
-var ErrSecurityTradingStatusFactsSnapshotNotFound = errors.New("trading-status facts snapshot not found for as-of reuse")
+// ErrSecurityTradingStatusFactsSnapshotNotFound 表示没有来源 available_at 不晚于截止点的交易状态事实快照。
+var ErrSecurityTradingStatusFactsSnapshotNotFound = errors.New("trading-status facts snapshot not found at source availability cutoff")
 
 // DailyBarsCloseSeriesSnapshotRepository 是 Data 模块内部的持久化 Port。
 // 它不属于跨模块公开 Application API。
