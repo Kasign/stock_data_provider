@@ -240,7 +240,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	secondObservationID := "availability-pit-observation-v2-" + suffix
 	secondVersionID := "availability-pit-version-v2-" + suffix
 	secondEvidenceID := "availability-pit-evidence-v2-" + suffix
-	secondDecisionID := "availability-pit-decision-v2-" + suffix
+	secondRevisionDecisionID := "availability-pit-decision-v2-" + suffix
 	secondObservedAt := now.Add(-20 * time.Minute)
 	secondAvailableAt := candidateAvailableAt.Add(30 * time.Minute)
 	secondRecordedAt := now.Add(-10 * time.Minute)
@@ -279,7 +279,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		(decision_id, version_id, decision_seq, status, selected_evidence_id,
 		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
 		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		secondDecisionID, secondVersionID, secondEvidenceID, secondEvidenceID,
+		secondRevisionDecisionID, secondVersionID, secondEvidenceID, secondEvidenceID,
 		"availability.source_verified", "review-v1", secondRecordedAt.Add(time.Second),
 	); err != nil {
 		t.Fatalf("insert revised verified Decision: %v", err)
