@@ -70,10 +70,10 @@ func (r *historicalLimitPoolReader) FetchFullLimitPool(_ context.Context, poolTy
 }
 
 func storedLimitPoolFactsSnapshotForTest(
-	t *testing.T, sourceAvailableAt, collectedAt time.Time,
+	t *testing.T, providerObservedAt, collectedAt time.Time,
 ) app.LimitPoolFactsSnapshot {
 	t.Helper()
-	reader := &historicalLimitPoolReader{providerTimestamp: &sourceAvailableAt}
+	reader := &historicalLimitPoolReader{providerTimestamp: &providerObservedAt}
 	up, err := reader.FetchFullLimitPool(context.Background(), "up", "2026-12-11")
 	if err != nil {
 		t.Fatal(err)
@@ -97,9 +97,9 @@ func storedLimitPoolFactsSnapshotForTest(
 }
 
 func TestLimitPoolFactsCollectorReusesLateCollectedHistoricalSnapshot(t *testing.T) {
-	sourceAvailableAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	providerObservedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	collectedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
-	snapshot := storedLimitPoolFactsSnapshotForTest(t, sourceAvailableAt, collectedAt)
+	snapshot := storedLimitPoolFactsSnapshotForTest(t, providerObservedAt, collectedAt)
 	repository := &historicalLimitPoolSnapshotRepository{saved: &snapshot}
 	reader := &historicalLimitPoolReader{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
@@ -116,31 +116,30 @@ func TestLimitPoolFactsCollectorReusesLateCollectedHistoricalSnapshot(t *testing
 	}
 }
 
-func TestLimitPoolFactsCollectorRejectsReusedSourceTimeAfterResearchCutoff(t *testing.T) {
-	sourceAvailableAt := time.Date(2026, 12, 11, 7, 0, 1, 0, time.UTC)
+func TestLimitPoolFactsCollectorReusesSnapshotDespiteLateProviderObservation(t *testing.T) {
+	providerObservedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	collectedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
-	snapshot := storedLimitPoolFactsSnapshotForTest(t, sourceAvailableAt, collectedAt)
+	snapshot := storedLimitPoolFactsSnapshotForTest(t, providerObservedAt, collectedAt)
 	repository := &historicalLimitPoolSnapshotRepository{saved: &snapshot}
 	reader := &historicalLimitPoolReader{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cutoff := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
-	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
-	var input *app.LimitPoolFactsInputError
-	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
-		t.Fatalf("reused future source time error=%v, want source_unavailable", err)
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("provider observation time must not gate historical business facts: %v", err)
 	}
-	if reader.calls != 0 {
-		t.Fatal("a rejected reused snapshot must not trigger a live Provider fallback")
+	if ref != snapshot.Manifest.SnapshotRef || reader.calls != 0 {
+		t.Fatalf("reused ref=%q reader calls=%d, want existing snapshot and no Provider request", ref, reader.calls)
 	}
 }
 
 func TestLimitPoolFactsCollectorAcceptsLaterCollectionOfHistoricalTradeDate(t *testing.T) {
 	repository := &historicalLimitPoolSnapshotRepository{}
-	sourceAvailableAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
-	reader := &historicalLimitPoolReader{providerTimestamp: &sourceAvailableAt}
+	providerObservedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	reader := &historicalLimitPoolReader{providerTimestamp: &providerObservedAt}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
 	if err != nil {
 		t.Fatal(err)
@@ -153,17 +152,18 @@ func TestLimitPoolFactsCollectorAcceptsLaterCollectionOfHistoricalTradeDate(t *t
 	if reader.calls != 2 || repository.lookups != 1 || repository.saved == nil {
 		t.Fatalf("expected two historical pool queries and one saved snapshot: calls=%d lookups=%d saved=%v", reader.calls, repository.lookups, repository.saved != nil)
 	}
+	wantBusinessClose := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	if repository.saved.Payload.TradeDate != "2026-12-11" ||
-		!repository.saved.Payload.ObservedAt.Equal(sourceAvailableAt) ||
+		!repository.saved.Payload.ObservedAt.Equal(wantBusinessClose) ||
 		!repository.saved.Payload.SystemObservedAt.After(cutoff) {
-		t.Fatalf("snapshot must preserve source business time separately from later collection time: %+v", repository.saved.Payload)
+		t.Fatalf("snapshot must preserve trade-date business time separately from later observation time: %+v", repository.saved.Payload)
 	}
 	if repository.saved.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) {
 		t.Fatalf("manifest research cutoff = %s, want %s", repository.saved.Manifest.SystemAsOf, cutoff.Format(time.RFC3339Nano))
 	}
 }
 
-func TestLimitPoolFactsCollectorRejectsMissingSourceBusinessTime(t *testing.T) {
+func TestLimitPoolFactsCollectorAcceptsMissingProviderObservationTime(t *testing.T) {
 	repository := &historicalLimitPoolSnapshotRepository{}
 	reader := &historicalLimitPoolReader{}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
@@ -172,28 +172,28 @@ func TestLimitPoolFactsCollectorRejectsMissingSourceBusinessTime(t *testing.T) {
 	}
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
-	if !errors.Is(err, app.ErrLimitPoolFactsSourceUnavailable) {
-		t.Fatalf("historical limit-pool facts without a source timestamp error=%v, want source unavailable", err)
+	if err != nil {
+		t.Fatalf("missing provider observation time must not gate a date-bound historical fact: %v", err)
 	}
-	if repository.saved != nil {
-		t.Fatal("facts without source business time must not be persisted")
+	if repository.saved == nil {
+		t.Fatal("historical facts with a valid trade date must be persisted")
 	}
 }
 
-func TestLimitPoolFactsCollectorRejectsSourceTimeAfterResearchCutoff(t *testing.T) {
+func TestLimitPoolFactsCollectorDoesNotGateOnProviderObservationAfterCutoff(t *testing.T) {
 	repository := &historicalLimitPoolSnapshotRepository{}
-	sourceAvailableAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
-	reader := &historicalLimitPoolReader{providerTimestamp: &sourceAvailableAt}
+	providerObservedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	reader := &historicalLimitPoolReader{providerTimestamp: &providerObservedAt}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
-	if err == nil {
-		t.Fatal("source snapshot published after the research cutoff must fail closed")
+	if err != nil {
+		t.Fatalf("provider observation after cutoff must not gate historical trade-date facts: %v", err)
 	}
-	if repository.saved != nil {
-		t.Fatal("future source facts must not be persisted as historical PIT evidence")
+	if repository.saved == nil {
+		t.Fatal("historical trade-date facts were not persisted")
 	}
 }
