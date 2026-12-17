@@ -329,7 +329,13 @@ func (s *DataService) attachFundamentalStatements(
 			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_incomplete:"+source)
 			continue
 		}
+		seenStatementCategories := make(map[string]struct{}, 3)
 		for _, statementSection := range sections {
+			if _, duplicate := seenStatementCategories[statementSection.Category]; duplicate {
+				return fmt.Errorf("fundamental statements provider %s returned duplicate category %s", source, statementSection.Category)
+			}
+			seenStatementCategories[statementSection.Category] = struct{}{}
+		}
 			if !isFundamentalStatementCategory(statementSection.Category) ||
 				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
 				return fmt.Errorf("fundamental statements provider %s returned invalid source/category attribution", source)
