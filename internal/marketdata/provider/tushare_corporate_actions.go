@@ -179,7 +179,7 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 	}
 	return out, nil
 }
- 
+
 // tushareCorporateActionAvailableAt 将日期精度的公告时间转换为保守的日终可用边界。
 // 该边界只表示“到该日结束时已公开”，不代表来源提供了精确到秒的发布时间。
 func tushareCorporateActionAvailableAt(
