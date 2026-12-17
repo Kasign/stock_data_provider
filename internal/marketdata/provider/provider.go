@@ -163,6 +163,12 @@ type FundamentalsProvider interface {
 	FetchFundamentals(ctx context.Context, symbol string, year, quarter int) (*model.FundamentalsSnapshot, error)
 }
 
+// FundamentalStatementsProvider 提供独立的三大报表版本采集能力；不要求与六类指标快照的 Provider 选择绑定。
+type FundamentalStatementsProvider interface {
+	NamedProvider
+	FetchFundamentalStatements(ctx context.Context, symbol string, year, quarter int) ([]model.FundamentalSection, error)
+}
+
 // IndexCatalogProvider 提供同花顺指数/板块目录、当前成分股和指数历史日线。
 // 该接口使用独立的指数代码空间（.TI/.SH/.SZ），不进入个股 K 线回退链。
 type IndexCatalogProvider interface {
