@@ -122,6 +122,12 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 	if err != nil {
 		return "", err
 	}
+	if !asOfFromObservation && payload.ObservedAt.After(systemAsOf) {
+		return "", &app.LimitPoolFactsInputError{
+			Reason: app.LimitPoolFactsInputPITUnavailable,
+			Detail: "source_business_available_time_after_research_cutoff",
+		}
+	}
 	snapshotAsOf := systemAsOf
 	if asOfFromObservation {
 		snapshotAsOf = payload.ObservedAt.UTC()
