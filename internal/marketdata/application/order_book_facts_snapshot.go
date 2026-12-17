@@ -96,6 +96,24 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if parseErr != nil || reusedObservedAt.After(systemAsOf) {
 				return "", errors.New("reused order-book facts source observation is after the requested research cutoff")
 			}
+			reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
+			if parseErr != nil {
+				return "", errors.New("reused order-book facts snapshot has an invalid system_as_of")
+			}
+			if reusedSystemAsOf.After(systemAsOf) {
+				// 快照原始采集时刻晚于 Run cutoff，但来源盘口时刻在 cutoff 前。
+				// 为 Quant 提供与当前 Run 绑定的不可变 Manifest，同时保留 Payload.SystemObservedAt。
+				rebound, buildErr := app.BuildOrderBookFactsSnapshot(
+					existing.Payload, existing.Manifest.Sources, callerRef, purpose, systemAsOf,
+				)
+				if buildErr != nil {
+					return "", fmt.Errorf("rebind historical order-book facts snapshot to research cutoff: %w", buildErr)
+				}
+				if saveErr := c.repository.SaveOrderBookFactsSnapshot(ctx, rebound); saveErr != nil {
+					return "", fmt.Errorf("persist cutoff-bound order-book facts snapshot: %w", saveErr)
+				}
+				return rebound.Manifest.SnapshotRef, nil
+			}
 			return existing.Manifest.SnapshotRef, nil
 		case errors.Is(err, snapshotport.ErrOrderBookFactsSnapshotNotFound):
 			if !asOfFromObservation {
