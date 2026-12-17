@@ -32,7 +32,6 @@ func TestValuationsAsOfRejectsInvalidCutoffBeforeStorageAccess(t *testing.T) {
 func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	providerTime := asOf.Add(-time.Minute)
-	observedAt := asOf.Add(-30 * time.Second)
 	snapshot := validValuationsForFallbackTest("eastmoney")
 	snapshot.FetchedAt = asOf.Add(-20 * time.Second)
 	snapshot.Items[0].FetchedAt = asOf.Add(-10 * time.Second)
