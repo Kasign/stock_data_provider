@@ -60,6 +60,7 @@ func testAvailabilitySourceQualification() AvailabilitySourceQualification {
 		OfficialSemanticsRef:          "https://source.example/docs/available-time#first-public",
 		EndpointAuthorizationRef:      "https://source.example/docs/endpoint-authorization",
 		VersionBindingRef:             "https://source.example/docs/version-binding-v1",
+		VersionBindingVerified:        true,
 		RawResponseSampleHash:         strings.Repeat("a", 64),
 		Status:                        AvailabilitySourceQualificationQualified,
 		EffectiveAt:                   time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
