@@ -336,7 +336,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 
 	// 保留期过后、载荷未清理时，仍允许追加来源核验决策；审核时间晚于 retention_until 不影响证据真实性。
 	lateDecisionID := "availability-pit-decision-after-retention-" + suffix
-	lateDecisionAt := now.Add(-30 * time.Second)
+	lateDecisionAt := now.Add(-time.Second)
 	selectedEvidenceID := evidenceID
 	lateDecision := domain.AvailabilityDecision{
 		ID: lateDecisionID, VersionID: versionID, Sequence: 4,
