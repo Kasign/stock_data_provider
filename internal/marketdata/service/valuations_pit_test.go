@@ -69,6 +69,17 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 	}
 }
 
+func TestValuationSnapshotEligibleAsOfRejectsMetricTimestampWithoutReportDate(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 23, 59, 59, 0, marketLocation())
+	snapshot := validValuationsForFallbackTest("hithink")
+	providerTime := asOf.Add(-time.Hour)
+	snapshot.ProviderTimestamp = &providerTime
+	snapshot.ProviderReportDate = ""
+	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("latest timestamp among valuation metrics must not substitute for a complete report date")
+	}
+}
+
 func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntraday(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	snapshot := validValuationsForFallbackTest("eastmoney")
@@ -114,7 +125,8 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	firstProviderTime := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	initial := validValuationsForFallbackTest("eastmoney")
 	initial.ProviderTimestamp = &firstProviderTime
-	initial.ProviderReportDate = "2026-12-11"
+	// 仅有报告日期的估值按日期粒度进行 PIT；不同日期才能区分先后修订。
+	initial.ProviderReportDate = "2026-12-10"
 	source := &valuationFallbackTestProvider{name: "eastmoney", snapshot: initial}
 	svc := NewWithCapabilities(
 		nil, nil, nil, cache.NewDisabled(), store,
@@ -130,7 +142,7 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 		t.Fatalf("fixture must retain degraded quality, got %s", first.QualityStatus)
 	}
 	firstValue := *first.Items[0].PETTM
-	firstAsOf := firstProviderTime.Add(30 * time.Minute)
+	firstAsOf := time.Date(2026, 12, 10, 23, 59, 59, 0, marketLocation())
 
 	time.Sleep(5 * time.Millisecond)
 	revised := validValuationsForFallbackTest("eastmoney")
@@ -147,9 +159,9 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	if latest.Items[0].PETTM == nil || *latest.Items[0].PETTM != changed {
 		t.Fatalf("live revised snapshot must expose the updated metric %v, got %+v", changed, latest.Items[0].PETTM)
 	}
-	latestAsOf := secondProviderTime.Add(time.Minute)
+	latestAsOf := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation())
 
-	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstProviderTime.Add(-time.Minute))
+	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstAsOf.Add(-time.Second))
 	if !errors.Is(err, ErrValuationsAsOfNotFound) || beforeFirst != nil {
 		t.Fatalf("as_of before first observation must be not-found, snapshot=%+v err=%v", beforeFirst, err)
 	}
