@@ -257,6 +257,8 @@ func evidencePlaceholders(count int) string {
 	return strings.TrimRight(strings.Repeat("?,", count), ",")
 }
 
+// evidencePITSelect 返回载荷清理状态；显式版本查询与 CTE 查询分别在外层过滤已清理载荷。
+// retention_until 仅用于清理调度和创建时完整性校验，不作为当前历史读取门槛。
 const evidencePITSelect = `SELECT
 	o.observation_id, o.idempotency_key, o.source_id, o.provider_code,
 	o.query_dimension, o.endpoint_id, o.source_policy_version_id, o.endpoint_policy_version_id,
