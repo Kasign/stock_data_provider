@@ -92,6 +92,14 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		if existing.Payload.TradeDate != tradeDate || existing.Payload.Symbol != symbol {
 			return "", errors.New("reused limit-pool facts payload identity does not match the request")
 		}
+		// 复用时只比较来源业务时刻；快照生成/采集时间晚于 cutoff 不应阻止真实历史事实，
+		// 但来源事实本身晚于 cutoff 必须拒绝。
+		if !asOfFromObservation && existing.Payload.ObservedAt.After(systemAsOf) {
+			return "", &app.LimitPoolFactsInputError{
+				Reason: app.LimitPoolFactsInputSourceUnavailable,
+				Detail: "reused_source_business_available_time_after_research_cutoff",
+			}
+		}
 		return existing.Manifest.SnapshotRef, nil
 	case errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound):
 		// Provider 接口按 trade_date 查询历史全量池；允许事后补采，不允许使用当前日期数据替代。
