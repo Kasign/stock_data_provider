@@ -570,7 +570,7 @@ func (s *Store) SaveValuations(ctx context.Context, snapshot *model.ValuationSna
 	return tx.Commit()
 }
 
-// ListValuationsAsOf 返回系统观察截止时点前、每个 Provider 当时最新的同一请求快照。
+// ListValuationsAsOf 返回同一请求的全部本地版本；Service 按 Provider 业务时间选择历史版本，recorded_at 仅作审计。
 func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf time.Time) ([]model.ValuationSnapshot, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB valuation revision storage disabled")
@@ -582,9 +582,8 @@ func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf t
 	if err != nil {
 		return nil, err
 	}
-	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
-	rows, err := s.db.QueryContext(ctx, "SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f') FROM market_data_valuation_versions AS v WHERE v.request_fingerprint=? AND v.recorded_at<=? AND NOT EXISTS (SELECT 1 FROM market_data_valuation_versions AS newer WHERE newer.request_fingerprint=v.request_fingerprint AND newer.source=v.source AND newer.recorded_at<=? AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))) ORDER BY v.recorded_at DESC, v.source ASC",
-		fingerprint, asOfText, asOfText)
+	rows, err := s.db.QueryContext(ctx, "SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f') FROM market_data_valuation_versions AS v WHERE v.request_fingerprint=? ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC",
+		fingerprint)
 	if err != nil {
 		return nil, fmt.Errorf("query valuation revisions as of %s: %w", asOfText, err)
 	}

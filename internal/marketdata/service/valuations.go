@@ -222,20 +222,43 @@ func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model
 }
 
 // ValuationsAsOf 只读取 MariaDB 中截至系统观察时点已记录的估值快照，不回源实时 Provider。
-func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf time.Time) bool {
+func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf, now time.Time) bool {
 	if candidate == nil || asOf.IsZero() || candidate.SystemObservedAt == nil ||
-		candidate.SystemObservedAt.After(asOf) || candidate.FetchedAt.IsZero() || candidate.FetchedAt.After(asOf) ||
-		(candidate.ProviderTimestamp != nil && candidate.ProviderTimestamp.After(asOf)) ||
-		(candidate.ProviderReportDate != "" && candidate.ProviderReportDate > asOf.In(marketLocation()).Format("2006-01-02")) ||
-		validateValuationSnapshotAt(symbols, candidate, asOf) != nil {
+		candidate.SystemObservedAt.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
 		return false
 	}
-	for _, item := range candidate.Items {
-		if item.FetchedAt.IsZero() || item.FetchedAt.After(asOf) {
+	// ProviderTimestamp/ProviderReportDate 是来源业务时间；FetchedAt/SystemObservedAt 只作审计。
+	if candidate.ProviderTimestamp != nil && candidate.ProviderTimestamp.After(asOf) {
+		return false
+	}
+	if candidate.ProviderReportDate != "" {
+		cutoffDate := asOf.In(marketLocation()).Format("2006-01-02")
+		if candidate.ProviderReportDate > cutoffDate {
+			return false
+		}
+		// 日期精度无法证明同日盘中已可用；只有明确的收盘后截止点才接受日期粒度。
+		if candidate.ProviderReportDate == cutoffDate && candidate.ProviderTimestamp == nil &&
+			asOf.In(marketLocation()).Format("15:04:05") != "23:59:59" {
 			return false
 		}
 	}
-	return true
+	_, ok := valuationSnapshotBusinessAvailableAt(candidate)
+	return ok
+}
+
+func valuationSnapshotBusinessAvailableAt(snapshot *model.ValuationSnapshot) (time.Time, bool) {
+	if snapshot == nil {
+		return time.Time{}, false
+	}
+	if snapshot.ProviderTimestamp != nil && !snapshot.ProviderTimestamp.IsZero() {
+		return snapshot.ProviderTimestamp.UTC(), true
+	}
+	date, err := time.Parse("2006-01-02", strings.TrimSpace(snapshot.ProviderReportDate))
+	if err != nil {
+		return time.Time{}, false
+	}
+	// 日期粒度的 ProviderReportDate 只在当日收盘边界表达可用性。
+	return time.Date(date.Year(), date.Month(), date.Day(), 23, 59, 59, 0, marketLocation()).UTC(), true
 }
 
 func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, asOf time.Time) (*model.ValuationSnapshot, error) {
@@ -261,9 +284,12 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	}
 	var best *model.ValuationSnapshot
 	bestRank := 0
+	var bestAvailableAt time.Time
+	var bestItemsFingerprint string
+	ambiguousBest := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf) {
+		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, s.nowUTC()) {
 			continue
 		}
 		rank := 0
@@ -275,11 +301,30 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 		default:
 			continue
 		}
-		if rank > bestRank || (rank == bestRank && (best == nil || candidate.SystemObservedAt.After(*best.SystemObservedAt))) {
+		availableAt, _ := valuationSnapshotBusinessAvailableAt(candidate)
+		items := append([]model.ValuationItem(nil), candidate.Items...)
+		for index := range items {
+			items[index].FetchedAt = time.Time{}
+		}
+		itemsJSON, _ := json.Marshal(items)
+		itemsFingerprint := string(itemsJSON)
+		if rank > bestRank || (rank == bestRank && (best == nil || availableAt.After(bestAvailableAt))) {
 			copySnapshot := *candidate
 			best = &copySnapshot
 			bestRank = rank
+			bestAvailableAt = availableAt
+			bestItemsFingerprint = itemsFingerprint
+			ambiguousBest = false
+			continue
 		}
+		// 同一来源、同一业务时间却出现不同估值内容，不能按入库时间猜测修订先后。
+		if rank == bestRank && best != nil && candidate.Source == best.Source &&
+			availableAt.Equal(bestAvailableAt) && itemsFingerprint != bestItemsFingerprint {
+			ambiguousBest = true
+		}
+	}
+	if ambiguousBest {
+		return nil, ErrValuationsAsOfAmbiguous
 	}
 	if best == nil {
 		return nil, ErrValuationsAsOfNotFound
