@@ -94,8 +94,9 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceTimeReuse(t *testing.T) 
 	if err != nil {
 		t.Fatalf("business-date reuse lookup failed: %v", err)
 	}
+	reusedSystemAsOf, reusedTimeErr := time.Parse(time.RFC3339Nano, reused.Manifest.SystemAsOf)
 	if reused.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef ||
-		!reused.Manifest.SystemAsOf.After(researchCutoff) {
+		reusedTimeErr != nil || !reusedSystemAsOf.After(researchCutoff) {
 		t.Fatalf("reuse lookup must accept later collection while preserving its audit time: %+v", reused.Manifest)
 	}
 	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
@@ -120,8 +121,9 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceTimeReuse(t *testing.T) 
 	lateReused, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-27", "late_collection", researchCutoff,
 	)
+	lateSystemAsOf, lateTimeErr := time.Parse(time.RFC3339Nano, lateReused.Manifest.SystemAsOf)
 	if err != nil || lateReused.Manifest.SnapshotRef != lateCollected.Manifest.SnapshotRef ||
-		!lateReused.Manifest.SystemAsOf.After(researchCutoff) {
+		lateTimeErr != nil || !lateSystemAsOf.After(researchCutoff) {
 		t.Fatalf("late-collected historical snapshot=%+v err=%v, want business-date eligible snapshot despite later observation and system_as_of", lateReused.Manifest, err)
 	}
 
