@@ -74,10 +74,10 @@ func TestShouldRecordRevisionComparesOnlyLatestVersion(t *testing.T) {
 
 func TestFundamentalsRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 	fetched := time.Date(2026, 10, 28, 2, 0, 0, 0, time.UTC)
+	fetchedAt := fetched
+	observedAt := fetched.Add(time.Second)
 	snapshot := model.FundamentalsSnapshot{
 		Symbol: "600519.SH", Year: 2026, Quarter: 2, HasData: true,
-		fetchedAt := fetched
-		observedAt := fetched.Add(time.Second)
 		Sections: []model.FundamentalSection{{
 			FetchedAt: &fetchedAt, SystemObservedAt: &observedAt,
 			Category: "profitability", ReportDate: "2026-06-30", PublicationDate: "2026-08-29",
