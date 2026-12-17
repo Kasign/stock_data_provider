@@ -138,6 +138,32 @@ func TestRecordCollectedAvailabilityBindsQualifiedCandidateToPersistedVersion(t 
 	}
 }
 
+func TestRecordCollectedAvailabilityMarksRevisedVersionUnavailableWithoutSourceUpdateTime(t *testing.T) {
+	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
+	_, repository, recorder, qualified, ingested := g4RecordFixture(t, now)
+	ingested[0].Version.VersionNo = 2
+	usecase, err := NewRecordCollectedAvailability(recorder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence, err := usecase.Execute(context.Background(), RecordCollectedAvailabilityRequest{
+		Qualified: qualified, Ingest: ingested,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evidence) != 1 || len(repository.availabilityEvidence) != 1 {
+		t.Fatalf("unavailable version evidence=%d stored=%d", len(evidence), len(repository.availabilityEvidence))
+	}
+	stored := repository.availabilityEvidence[0]
+	if stored.ParseStatus != domain.AvailabilityTimeUnsupportedPrecision ||
+		stored.Precision != domain.AvailabilityTimePrecisionUnknown ||
+		stored.ParseReasonCode != "news.available_at.content_version_update_time_unknown" ||
+		stored.CandidateAvailableAt != nil {
+		t.Fatalf("revised version must retain an explicit unavailable reason: %+v", stored)
+	}
+}
+
 func TestRecordCollectedAvailabilityRejectsWrongEntryBinding(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	_, repository, recorder, qualified, ingested := g4RecordFixture(t, now)

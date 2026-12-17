@@ -70,11 +70,22 @@ func (u *RecordCollectedAvailability) Execute(
 		if err := validateRecordedAvailabilityBinding(qualified, bound); err != nil {
 			return nil, err
 		}
+		candidate := qualified.Qualified.Candidate
+		if bound.Version.VersionNo > 1 {
+			// 公告披露日只证明公告主体的首次披露，不能证明后续正文修订版何时公开。
+			// 没有来源明确提供的版本更新时间时，保留原始字段但将该版本标记为不可用。
+			candidate = domain.AvailabilityTimeCandidate{
+				RawValue:     candidate.RawValue,
+				Precision:   domain.AvailabilityTimePrecisionUnknown,
+				Status:      domain.AvailabilityTimeUnsupportedPrecision,
+				ReasonCode:  "news.available_at.content_version_update_time_unknown",
+			}
+		}
 		recordRequest := RecordAvailabilityEvidenceRequest{
 			Observation:   bound.Observation,
 			Version:       bound.Version,
 			FieldPath:     qualified.Qualified.FieldPath,
-			Candidate:     qualified.Qualified.Candidate,
+			Candidate:     candidate,
 			ParserVersion: qualified.Qualified.ParserVersion,
 			EvidenceRef:   qualified.Qualified.EvidenceRef,
 			EvidenceHash:  qualified.Qualified.EvidenceHash,

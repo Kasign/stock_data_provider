@@ -375,6 +375,16 @@ func (r *SourceQualifiedAvailabilityReviewRule) EvaluateSourceBound(
 			ReasonCode: "availability.source_qualification_revoked",
 		}, nil
 	}
+	if evidence.ParseStatus != domain.AvailabilityTimeParsed {
+		reasonCode := "availability.parsed_not_verified"
+		if evidence.ParseReasonCode == "news.available_at.content_version_update_time_unknown" {
+			reasonCode = evidence.ParseReasonCode
+		}
+		return AvailabilityEvidenceReview{
+			Outcome:    AvailabilityEvidenceReviewIneligible,
+			ReasonCode: reasonCode,
+		}, nil
+	}
 	if qualification.ReviewRuleVersion != r.ruleVersion ||
 		qualification.FieldPath != evidence.FieldPath ||
 		qualification.ParserVersion != evidence.ParserVersion ||
