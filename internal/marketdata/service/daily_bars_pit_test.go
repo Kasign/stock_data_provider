@@ -49,6 +49,21 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 		t.Fatalf("conflicting business revisions with the same source time must be excluded: got=%d ambiguous=%v", len(got), ambiguous)
 	}
 
+	// 来源时间缺失的冲突修订不能先被 PIT 过滤丢弃，否则旧版本会被误当作确定结果。
+	unknownConflict := conflict
+	unknownConflict.ProviderTime = nil
+	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, unknownConflict})
+	if ambiguous["tushare"] != 1 || len(got) != 0 {
+		t.Fatalf("conflicting revision with unknown source time must remain ambiguous: got=%d ambiguous=%v", len(got), ambiguous)
+	}
+	unknownDuplicate := base
+	unknownDuplicate.ProviderTime = nil
+	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, unknownDuplicate})
+	if len(ambiguous) != 0 || len(got) != 1 || got[0].ProviderTime == nil ||
+		!got[0].ProviderTime.Equal(providerReadyAt) {
+		t.Fatalf("unknown-time duplicate with identical business content should reuse verified source time: got=%+v ambiguous=%v", got, ambiguous)
+	}
+
 	// 来源时间更晚的修订可确定覆盖旧版本；采集时间不参与版本先后判断。
 	laterRevision := conflict
 	laterProviderReadyAt := providerReadyAt.Add(24 * time.Hour)

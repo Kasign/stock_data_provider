@@ -5265,6 +5265,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		// FetchedAt/NormalizedAt/SystemObservedAt/RecordedAt 仅作审计，晚采集本身不拒绝历史事实。
 		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
 			unknownProviderTimeCount++
+			// 保留未知时间修订参与同来源内容冲突检查；不能先丢弃它，再把旧版本误当成确定的最新历史值。
+			eligibleRevisions = append(eligibleRevisions, bar)
 			continue
 		}
 		if bar.ProviderTime.UTC().After(asOf.UTC()) {
@@ -5282,7 +5284,9 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
 	candidates := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
-		if bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
+		// 仅当同内容修订中存在已知来源时间，或该修订自身有来源时间时，才可进入 PIT 候选。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() ||
+			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
 			continue
 		}
 		candidates = append(candidates, bar)
