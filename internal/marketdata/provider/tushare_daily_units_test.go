@@ -76,7 +76,6 @@ func TestTushareDailyBarsNormalizesHandsAndThousandCNY(t *testing.T) {
 	}
 }
 
-
 func TestTushareDailyAvailabilityUpperBoundWaitsForDocumentedUpdateWindow(t *testing.T) {
 	beforeReady := time.Date(2026, 10, 28, 16, 59, 59, 0, providerMarketLocation())
 	if got := tushareDailyAvailabilityUpperBound("2026-10-28", beforeReady); got != nil {
