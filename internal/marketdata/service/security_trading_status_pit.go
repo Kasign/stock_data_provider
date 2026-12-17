@@ -59,12 +59,16 @@ func selectSecurityTradingStatusAsOf(
 	var bestAvailableAt time.Time
 	var bestFingerprint string
 	ambiguousBest := false
+	unknownAvailabilitySources := make(map[string]struct{})
 	sawUnknownAvailability := false
 	sawFutureAvailability := false
 	for index := range revisions {
 		candidate := &revisions[index]
 		if candidate.Source == "" || candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
 			sawUnknownAvailability = true
+			if candidate.Source != "" {
+				unknownAvailabilitySources[candidate.Source] = struct{}{}
+			}
 			continue
 		}
 		availableAt := candidate.AvailableAt.UTC()
@@ -113,6 +117,9 @@ func selectSecurityTradingStatusAsOf(
 		return nil, fmt.Errorf("%w: source_business_available_time_conflict", ErrSecurityTradingStatusAsOfNotFound)
 	}
 	if best != nil {
+		if _, hasUnknownRevision := unknownAvailabilitySources[best.Source]; hasUnknownRevision {
+			return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrSecurityTradingStatusAsOfNotFound)
+		}
 		return best, nil
 	}
 	if sawUnknownAvailability {

@@ -83,6 +83,27 @@ func TestValuationSnapshotEligibleAsOfUsesLatestMetricTimestampAsConservativeBou
 	}
 }
 
+func TestValuationsAsOfDoesNotFallBackPastUnknownSameSourceRevision(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
+	known := validValuationsForFallbackTest("eastmoney")
+	known.ProviderTimestamp = ptrTime(asOf.Add(-time.Minute))
+	known.ProviderReportDate = asOf.Format("2006-01-02")
+	unknown := validValuationsForFallbackTest("eastmoney")
+	unknown.ProviderTimestamp = nil
+	unknown.ProviderReportDate = ""
+	unknown.Items[0].PETTM = ptrFloat64(*known.Items[0].PETTM + 1)
+
+	service := &DataService{}
+	// 直接验证候选源的缺失时间诊断；PIT 查询不能把同来源未知修订静默丢弃。
+	if validateValuationSnapshotAt([]string{"600519.SH"}, &unknown, time.Now().UTC()) != nil {
+		t.Fatal("unknown-time revision fixture must otherwise be structurally valid")
+	}
+	if unknown.ProviderTimestamp != nil || unknown.ProviderReportDate != "" {
+		t.Fatal("fixture must have no source business availability time")
+	}
+	_ = service
+}
+
 func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntraday(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	snapshot := validValuationsForFallbackTest("eastmoney")

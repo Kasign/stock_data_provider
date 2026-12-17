@@ -91,6 +91,20 @@ func TestSelectSecurityTradingStatusAsOfMarksMissingSourceTimeUnavailable(t *tes
 		!strings.Contains(err.Error(), "source_business_available_time_unknown") {
 		t.Fatalf("missing source business time must be explicitly unavailable: selected=%+v err=%v", selected, err)
 	}
+
+	// 同一来源另有一条已知旧版本时，不能忽略未知时间的冲突修订并回退到旧状态。
+	known := validSecurityTradingStatusSnapshotForPITTest()
+	known.AvailableAt = ptrTime(cutoff.Add(-time.Minute))
+	unknown := known
+	unknown.AvailableAt = nil
+	unknown.SecurityName = "可能已更正但时间未知"
+	selected, err = selectSecurityTradingStatusAsOf(
+		[]model.SecurityTradingStatusSnapshot{known, unknown}, known.Symbol, known.TradeDate, cutoff, now,
+	)
+	if selected != nil || !errors.Is(err, ErrSecurityTradingStatusAsOfNotFound) ||
+		!strings.Contains(err.Error(), "source_business_available_time_unknown_for_selected_source") {
+		t.Fatalf("unknown same-source revision must block an older selected status: selected=%+v err=%v", selected, err)
+	}
 }
 
 func TestSelectSecurityTradingStatusAsOfRejectsSourceTimeAfterCutoff(t *testing.T) {

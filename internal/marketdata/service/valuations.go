@@ -320,6 +320,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
+	unknownAvailabilitySources := make(map[string]struct{})
 	var best *model.ValuationSnapshot
 	bestRank := 0
 	var bestAvailableAt time.Time
@@ -327,6 +328,11 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	ambiguousBest := false
 	for index := range revisions {
 		candidate := &revisions[index]
+		if candidate.Source != "" && candidate.Total > 0 &&
+			candidate.ProviderTimestamp == nil && candidate.ProviderReportDate == "" &&
+			validateValuationSnapshotAt(symbols, candidate, s.nowUTC()) == nil {
+			unknownAvailabilitySources[candidate.Source] = struct{}{}
+		}
 		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, s.nowUTC()) {
 			continue
 		}
@@ -380,6 +386,9 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	}
 	if best == nil {
 		return nil, ErrValuationsAsOfNotFound
+	}
+	if _, hasUnknownRevision := unknownAvailabilitySources[best.Source]; hasUnknownRevision {
+		return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrValuationsAsOfAmbiguous)
 	}
 	return best, nil
 }
