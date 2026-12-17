@@ -1009,7 +1009,11 @@ func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year,
 		sectionStatus := model.QualityUnknown
 		if sectionHasData {
 			hasData = true
-			sectionStatus = model.QualityValid
+			// fina_indicator 只有 ann_date/end_date，没有 report_type 或 f_ann_date，
+			// 无法把当前返回数值绑定到具体修订版本；公告日不能替代版本公开时间。
+			sectionStatus = model.QualityDegraded
+			sectionReasons = appendTushareReason(sectionReasons, "source_revision_time_unknown")
+			allSectionsComplete = false
 			if len(metrics) != len(definition.metrics) || selectedAnnouncementDate == "" {
 				sectionStatus = model.QualityDegraded
 				allSectionsComplete = false
