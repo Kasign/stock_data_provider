@@ -70,7 +70,7 @@ type AvailabilitySourceQualification struct {
 	RawResponseSampleHash  string
 	Status                 AvailabilitySourceQualificationStatus
 	EffectiveAt            time.Time
-	RevokedAt                *time.Time
+	RevokedAt              *time.Time
 }
 
 func (q AvailabilitySourceQualification) Validate() error {
