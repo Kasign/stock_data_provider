@@ -400,6 +400,10 @@ func (s *DataService) attachFundamentalStatements(
 			}
 			observed := observedAt
 			statementSection.SystemObservedAt = &observed
+			for _, sectionReason := range statementSection.QualityReasons {
+				snapshot.QualityReasons = appendReason(snapshot.QualityReasons,
+					"fundamental_statement_provider:"+source+":"+statementSection.Category+":"+sectionReason)
+			}
 			if len(statementSection.Versions) == 0 {
 				snapshot.QualityStatus = model.QualityDegraded
 				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statement_section_unavailable:"+source+":"+statementSection.Category)
