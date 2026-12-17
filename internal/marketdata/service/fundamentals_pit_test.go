@@ -213,6 +213,55 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || unavailable != nil {
 		t.Fatalf("unknown-time revision from selected source must block fallback to an older revision, snapshot=%+v err=%v", unavailable, err)
 	}
+
+	// 未知时间只屏蔽对应分区；同一修订中有明确来源时间的其他分区仍可使用。
+	const partialSource = "fundamentals-pit-partial"
+	const partialSymbol = "000002.SZ"
+	partialKnown := makeSnapshot(0.11, firstAvailableAt)
+	partialKnown.Symbol = partialSymbol
+	partialKnown.Source = partialSource
+	partialKnown.SourceVersion = "partial-known-v1"
+	if err := store.SaveFundamentals(ctx, partialKnown); err != nil {
+		t.Fatalf("save partial known fundamentals revision: %v", err)
+	}
+	partialRevision := makeSnapshot(0.19, secondAvailableAt)
+	partialRevision.Symbol = partialSymbol
+	partialRevision.Source = partialSource
+	partialRevision.SourceVersion = "partial-unknown-v2"
+	partialRevision.Sections[0].PublicationDate = ""
+	partialRevision.Sections[0].AvailableAt = nil
+	partialRevision.Sections[0].QualityStatus = model.QualityDegraded
+	partialRevision.QualityStatus = model.QualityDegraded
+	for index := range partialRevision.Sections {
+		if partialRevision.Sections[index].Category == "growth" {
+			partialRevision.Sections[index].PublicationDate = "2026-03-20"
+			partialRevision.Sections[index].AvailableAt = &secondAvailableAt
+			partialRevision.Sections[index].HasData = true
+			partialRevision.Sections[index].QualityStatus = model.QualityDegraded
+			partialRevision.Sections[index].Metrics = []model.FundamentalMetric{{
+				Key: "revenue_growth", Name: "营收增长率", Value: 0.08, Unit: "ratio", SourceField: "revenue_growth",
+			}}
+		}
+	}
+	if err := store.SaveFundamentals(ctx, partialRevision); err != nil {
+		t.Fatalf("save partial fundamentals revision: %v", err)
+	}
+	partial, err := service.FundamentalsAsOf(ctx, partialSymbol, year, quarter, unknownCutoff)
+	if err != nil {
+		t.Fatalf("known financial section should remain usable after another section is excluded: %v", err)
+	}
+	var profitabilityAvailable, growthAvailable bool
+	for _, section := range partial.Sections {
+		switch section.Category {
+		case "profitability":
+			profitabilityAvailable = section.HasData && len(section.Metrics) > 0
+		case "growth":
+			growthAvailable = section.HasData && len(section.Metrics) == 1 && section.Metrics[0].Value == 0.08
+		}
+	}
+	if profitabilityAvailable || !growthAvailable {
+		t.Fatalf("unknown-time profitability must not fall back to the older revision while dated growth remains usable: %+v", partial.Sections)
+	}
 }
 
 func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
