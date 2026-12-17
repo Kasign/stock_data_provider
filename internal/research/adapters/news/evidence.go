@@ -178,8 +178,7 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 	}
 	if record.SystemAsOf.IsZero() || !isUTC(record.SystemAsOf) ||
 		!record.SystemAsOf.Equal(request.SystemAsOf) ||
-		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) ||
-		record.SystemObservedAt.After(request.SystemAsOf) {
+		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) {
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
 	switch {

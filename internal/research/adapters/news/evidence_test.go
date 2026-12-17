@@ -102,6 +102,28 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	}
 }
 
+func TestImporterAllowsLateObservationWhenSourceAvailabilityIsBeforeCutoff(t *testing.T) {
+	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
+	record := validNewsRecord(asOf)
+	lateObservedAt := asOf.Add(time.Minute)
+	record.SystemObservedAt = lateObservedAt
+	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
+	importer, err := NewImporter(query, research)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
+		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
+		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
+	})
+	if err != nil {
+		t.Fatalf("late observation must not reject source-available historical Evidence: %v", err)
+	}
+	if research.calls != 1 || !research.command.Draft.SystemObservedAt.Equal(lateObservedAt) {
+		t.Fatalf("late observation audit value was not persisted: calls=%d draft=%+v", research.calls, research.command.Draft)
+	}
+}
+
 func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	tests := []struct {

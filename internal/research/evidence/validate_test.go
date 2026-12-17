@@ -107,7 +107,6 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 		{"non-UTC observed time", func(e *Evidence) {
 			e.SystemObservedAt = time.Date(2026, 11, 5, 16, 1, 0, 0, time.FixedZone("CST", 8*60*60))
 		}, "must be UTC"},
-		{"system cutoff before observation", func(e *Evidence) { e.SystemAsOf = e.SystemObservedAt.Add(-time.Second); setFingerprint(t, e) }, "must not be earlier"},
 		{"uppercase fingerprint", func(e *Evidence) { e.ContentFingerprint = strings.ToUpper(e.ContentFingerprint) }, "lowercase SHA-256"},
 	}
 	for _, tt := range tests {
@@ -121,7 +120,7 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 	}
 }
 
-func TestEvidenceStrictPITRequiresAvailableAndObservedBeforeCutoff(t *testing.T) {
+func TestEvidenceStrictPITRequiresAvailableBeforeCutoffAndKeepsObservationAudit(t *testing.T) {
 	value := goldenEvidence(t)
 	if err := value.ValidateForStrictPIT(value.SystemAsOf); err != nil {
 		t.Fatalf("strict PIT validation unexpectedly failed: %v", err)
@@ -145,8 +144,8 @@ func TestEvidenceStrictPITRequiresAvailableAndObservedBeforeCutoff(t *testing.T)
 	lateObservation := goldenEvidence(t)
 	lateObservation.SystemObservedAt = lateObservation.SystemAsOf.Add(time.Second)
 	setFingerprint(t, &lateObservation)
-	if err := lateObservation.ValidateForStrictPIT(lateObservation.SystemAsOf); err == nil || !strings.Contains(err.Error(), "system_observed_at") {
-		t.Fatalf("late observation should be rejected, got %v", err)
+	if err := lateObservation.ValidateForStrictPIT(lateObservation.SystemAsOf); err != nil {
+		t.Fatalf("late observation is audit metadata and must not reject source-available Evidence: %v", err)
 	}
 
 	lateEvidenceCutoff := goldenEvidence(t)

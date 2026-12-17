@@ -71,9 +71,6 @@ func (e Evidence) Validate() error {
 	if err := validateRequiredUTC("system_as_of", e.SystemAsOf); err != nil {
 		return err
 	}
-	if e.SystemAsOf.Before(e.SystemObservedAt) {
-		return fmt.Errorf("system_as_of must not be earlier than system_observed_at")
-	}
 	for _, item := range []struct {
 		name  string
 		value *time.Time
@@ -131,8 +128,9 @@ func (e Evidence) Validate() error {
 	return nil
 }
 
-// ValidateForStrictPIT checks that the Evidence was knowable at its own cutoff
-// and at the consuming Run cutoff. Unknown available_at is not strict-PIT safe.
+// ValidateForStrictPIT checks that the source business availability time is no
+// later than both the Evidence cutoff and the consuming Run cutoff. SystemObservedAt
+// remains audit metadata and may be later than either cutoff.
 func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
 	return e.validatePITEnvelope(runAsOf, true)
 }
@@ -153,9 +151,6 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool
 	}
 	if e.SystemAsOf.After(runAsOf) {
 		return fmt.Errorf("evidence system_as_of is later than Run system_as_of")
-	}
-	if e.SystemObservedAt.After(e.SystemAsOf) {
-		return fmt.Errorf("system_observed_at is later than evidence system_as_of")
 	}
 	if e.AvailableAt == nil {
 		if requireAvailableAt {
