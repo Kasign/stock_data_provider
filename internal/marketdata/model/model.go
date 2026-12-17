@@ -368,12 +368,12 @@ type LimitPoolItem struct {
 }
 
 type LimitPoolSnapshot struct {
-	PoolType               string          `json:"type"`
-	TradeDate              string          `json:"trade_date"`
-	ProviderReportDate     string          `json:"provider_report_date,omitempty"`
+	PoolType           string `json:"type"`
+	TradeDate          string `json:"trade_date"`
+	ProviderReportDate string `json:"provider_report_date,omitempty"`
 	// ProviderTimestamp 是来源明确提供的池数据快照时刻，不是本地采集时间。
 	// 缺少该字段时，历史 PIT 不得用 FetchedAt 或 TradeDate 推导来源可用时间。
-	ProviderTimestamp     *time.Time      `json:"provider_timestamp,omitempty"`
+	ProviderTimestamp      *time.Time      `json:"provider_timestamp,omitempty"`
 	Total                  int             `json:"total"`
 	ProviderReturned       int             `json:"provider_returned,omitempty"`
 	ExcludedNonAShareCount int             `json:"excluded_non_a_share_count,omitempty"`
