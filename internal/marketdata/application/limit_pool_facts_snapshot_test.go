@@ -69,6 +69,74 @@ func (r *historicalLimitPoolReader) FetchFullLimitPool(_ context.Context, poolTy
 	}, nil
 }
 
+func storedLimitPoolFactsSnapshotForTest(
+	t *testing.T, sourceAvailableAt, collectedAt time.Time,
+) app.LimitPoolFactsSnapshot {
+	t.Helper()
+	reader := &historicalLimitPoolReader{providerTimestamp: &sourceAvailableAt}
+	up, err := reader.FetchFullLimitPool(context.Background(), "up", "2026-12-11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := reader.FetchFullLimitPool(context.Background(), "down", "2026-12-11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := app.BuildLimitPoolFactsPayload(up, down, "600519.SH")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := app.BuildLimitPoolFactsSnapshot(
+		payload, []app.DailyBarsCloseSeriesSource{{SourceRef: "hithink"}},
+		"principal:service:quant", "risk_review", collectedAt,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return snapshot
+}
+
+func TestLimitPoolFactsCollectorReusesLateCollectedHistoricalSnapshot(t *testing.T) {
+	sourceAvailableAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	collectedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	snapshot := storedLimitPoolFactsSnapshotForTest(t, sourceAvailableAt, collectedAt)
+	repository := &historicalLimitPoolSnapshotRepository{saved: &snapshot}
+	reader := &historicalLimitPoolReader{}
+	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("late-collected historical source facts must be reusable: %v", err)
+	}
+	if ref != snapshot.Manifest.SnapshotRef || reader.calls != 0 {
+		t.Fatalf("reused ref=%q reader calls=%d, want existing snapshot and no Provider request", ref, reader.calls)
+	}
+}
+
+func TestLimitPoolFactsCollectorRejectsReusedSourceTimeAfterResearchCutoff(t *testing.T) {
+	sourceAvailableAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	collectedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	snapshot := storedLimitPoolFactsSnapshotForTest(t, sourceAvailableAt, collectedAt)
+	repository := &historicalLimitPoolSnapshotRepository{saved: &snapshot}
+	reader := &historicalLimitPoolReader{}
+	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
+	var input *app.LimitPoolFactsInputError
+	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
+		t.Fatalf("reused future source time error=%v, want source_unavailable", err)
+	}
+	if reader.calls != 0 {
+		t.Fatal("a rejected reused snapshot must not trigger a live Provider fallback")
+	}
+}
+
 func TestLimitPoolFactsCollectorAcceptsLaterCollectionOfHistoricalTradeDate(t *testing.T) {
 	repository := &historicalLimitPoolSnapshotRepository{}
 	sourceAvailableAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
