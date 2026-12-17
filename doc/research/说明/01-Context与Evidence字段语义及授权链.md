@@ -42,7 +42,7 @@ Research 存储层另对完整序列化 payload 计算 `payload_sha256`，用于
 1. Research Adapter 使用可信调用主体、用途、内容级别、PIT 截止点和 News 版本身份请求 News Evidence。
 2. News 先查询 PIT 可见的 Observation 和版本元数据，不向调用方返回正文。
 3. News 在同一事务中按 Observation 的 Source、Endpoint、Provider 策略版本锁定当前策略指针。
-4. 事务内重新读取 Observation 和版本，确认身份、版本、观察时间及可用时间没有变化。
+4. 事务内重新读取 Observation 和版本，确认身份、版本、观察时间审计值及可用时间没有变化；不将观察时间与历史截止点比较。
 5. 根据本次用途和请求内容级别计算当前策略是否允许；任一策略版本不匹配、被撤销、未生效、过期或不允许时拒绝。
 6. 只有授权通过后才读取正文、裁剪到请求内容级别并提交事务。
 7. Research 只保存返回的来源、版本、PIT 时间、质量和内容级别。之后每次读取仍通过 News 当前授权入口复核。
@@ -51,10 +51,10 @@ Research 存储层另对完整序列化 payload 计算 `payload_sha256`，用于
 
 ## 5. PIT 与保留期
 
-- Observation 和 News Item Version 都必须在请求的 `system_as_of` 之前可见。
+- Observation 和 News Item Version 必须保留合法的观察时间并与版本正确绑定；观察时间晚于 `system_as_of` 本身不拒绝事后采集的历史数据。严格 PIT 准入只依据绑定该版本的来源 `available_at`。
 - News 版本必须关联其所属 Observation，且两者的身份与观察时间一致。
 - `available_at` 缺失时，默认严格模式拒绝；只有显式 degraded 模式可返回，并标记 `availability_status=unverified`。
-- Observation 载荷过期或已清理时，不再披露候选元数据；独立保留的 News 版本正文仍须通过当前策略授权。
+- Observation 保留期过期但载荷尚未清理时，仍可按已验证的来源业务时间读取；只有载荷实际清理并写入 `PayloadPurgedAt` 后，才不再披露候选元数据。独立保留的 News 版本正文仍须通过当前策略授权。
 - 原子读取事务内再次读取 Observation、Version 和可用时间，防止预检与正文读取之间发生并发变化。
 
 ## 6. 当前边界
