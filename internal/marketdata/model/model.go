@@ -424,8 +424,8 @@ type FundamentalSection struct {
 	Source           string    `json:"source,omitempty"`
 	SourceVersion    string    `json:"source_version,omitempty"`
 	// FetchedAt/SystemObservedAt 仅记录本地采集与观察过程，不参与历史 PIT 准入。
-	FetchedAt        time.Time `json:"fetched_at,omitempty"`
-	SystemObservedAt time.Time `json:"system_observed_at,omitempty"`
+	FetchedAt        *time.Time `json:"fetched_at,omitempty"`
+	SystemObservedAt *time.Time `json:"system_observed_at,omitempty"`
 	Category                 string                         `json:"category"`
 	ReportDate               string                         `json:"report_date,omitempty"`
 	PublicationDate          string                         `json:"publication_date,omitempty"`
@@ -480,11 +480,13 @@ func (s *FundamentalsSnapshot) NormalizeInstantsUTC() {
 			normalized := s.Sections[index].AvailableAt.UTC()
 			s.Sections[index].AvailableAt = &normalized
 		}
-		if !s.Sections[index].FetchedAt.IsZero() {
-			s.Sections[index].FetchedAt = s.Sections[index].FetchedAt.UTC()
+		if s.Sections[index].FetchedAt != nil {
+			normalized := s.Sections[index].FetchedAt.UTC()
+			s.Sections[index].FetchedAt = &normalized
 		}
-		if !s.Sections[index].SystemObservedAt.IsZero() {
-			s.Sections[index].SystemObservedAt = s.Sections[index].SystemObservedAt.UTC()
+		if s.Sections[index].SystemObservedAt != nil {
+			normalized := s.Sections[index].SystemObservedAt.UTC()
+			s.Sections[index].SystemObservedAt = &normalized
 		}
 	}
 }
