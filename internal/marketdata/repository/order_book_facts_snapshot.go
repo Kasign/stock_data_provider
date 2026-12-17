@@ -143,8 +143,6 @@ FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
-ORDER BY snapshot_ref ASC
-ORDER BY snapshot_ref ASC
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))=?
 ORDER BY created_at DESC LIMIT 1`,
 		app.OrderBookFactsPayloadKind, symbol, purpose, systemAsOf.Format(time.RFC3339Nano),
@@ -181,7 +179,8 @@ func (s *Store) GetLatestOrderBookFactsSnapshotAtOrBefore(
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
-  AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?`,
+  AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
+ORDER BY snapshot_ref ASC`,
 		app.OrderBookFactsPayloadKind, symbol, purpose,
 	)
 	if err != nil {
