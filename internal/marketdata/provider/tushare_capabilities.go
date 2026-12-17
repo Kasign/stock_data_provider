@@ -747,13 +747,16 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 			}
 			contentDigest := sha256.Sum256(payload)
 			contentHash := hex.EncodeToString(contentDigest[:])
+			identityContentConflict := false
 			if previousHash, exists := seen[identity]; exists {
-				if previousHash != contentHash {
-					return model.FundamentalSection{}, fmt.Errorf("Tushare %s 同一报表版本身份返回冲突内容: %s", definition.apiName, identity)
+				if previousHash == contentHash {
+					continue
 				}
-				continue
+				// 同一来源身份出现不同内容时仍保存两份原始响应；后续 PIT 会将该报表类别标记为歧义。
+				identityContentConflict = true
+			} else {
+				seen[identity] = contentHash
 			}
-			seen[identity] = contentHash
 
 			version := model.FundamentalStatementVersion{
 				ReportType: requestedReportType, CompanyType: strings.TrimSpace(companyType), EndType: strings.TrimSpace(endType),
@@ -765,6 +768,10 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 			if actualAnnouncementDate == "" && announcementDate != "" {
 				version.QualityStatus = model.QualityDegraded
 				version.QualityReasons = appendTushareReason(version.QualityReasons, "actual_announcement_date_missing_using_announcement_date")
+			}
+			if identityContentConflict {
+				version.QualityStatus = model.QualityDegraded
+				version.QualityReasons = appendTushareReason(version.QualityReasons, "source_record_identity_has_conflicting_content")
 			}
 			if publicationDate == "" {
 				version.QualityStatus = model.QualityUnknown
