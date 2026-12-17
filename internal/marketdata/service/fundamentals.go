@@ -202,7 +202,7 @@ func validateFundamentalStatementVersions(section model.FundamentalSection, toda
 		if version.QualityStatus != model.QualityValid && version.QualityStatus != model.QualityDegraded && version.QualityStatus != model.QualityUnknown {
 			return fmt.Errorf("fundamentals section %s statement version has unsupported quality %q", section.Category, version.QualityStatus)
 		}
-		for _, dateValue := range []struct{name, value string}{
+		for _, dateValue := range []struct{ name, value string }{
 			{name: "announcement_date", value: version.AnnouncementDate},
 			{name: "actual_announcement_date", value: version.ActualAnnouncementDate},
 			{name: "publication_date", value: version.PublicationDate},
@@ -262,7 +262,6 @@ func validFundamentalStatementReportType(value string) bool {
 		return false
 	}
 }
-
 
 func stampFundamentalSectionObservation(snapshot *model.FundamentalsSnapshot, observedAt time.Time) {
 	if snapshot == nil || observedAt.IsZero() {
@@ -987,14 +986,14 @@ func fundamentalsBusinessFingerprint(snapshot *model.FundamentalsSnapshot) strin
 		Unit  string  `json:"unit"`
 	}
 	type sectionBusinessValue struct {
-		Source          string                `json:"source,omitempty"`
-		SourceVersion   string                `json:"source_version,omitempty"`
-		Category        string                `json:"category"`
-		ReportDate      string                `json:"report_date"`
-		PublicationDate string                `json:"publication_date"`
-		AvailableAt     *time.Time                         `json:"available_at,omitempty"`
-		HasData         bool                               `json:"has_data"`
-		Metrics         []metricBusinessValue              `json:"metrics"`
+		Source          string                              `json:"source,omitempty"`
+		SourceVersion   string                              `json:"source_version,omitempty"`
+		Category        string                              `json:"category"`
+		ReportDate      string                              `json:"report_date"`
+		PublicationDate string                              `json:"publication_date"`
+		AvailableAt     *time.Time                          `json:"available_at,omitempty"`
+		HasData         bool                                `json:"has_data"`
+		Metrics         []metricBusinessValue               `json:"metrics"`
 		Versions        []model.FundamentalStatementVersion `json:"versions,omitempty"`
 	}
 	normalized := make([]sectionBusinessValue, 0, len(sections))
