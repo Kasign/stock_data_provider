@@ -745,7 +745,7 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	snapshot := &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: rawDate, ProviderReportDate: reportDate,
 		ProviderTimestamp: providerTimestamp,
-		Total: total, ProviderReturned: len(data.Item),
+		Total:             total, ProviderReturned: len(data.Item),
 		HasData: len(data.Item) > 0, Items: make([]model.LimitPoolItem, 0, len(data.Item)),
 		Source: p.Name(), SourceVersion: sourceVersion,
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
