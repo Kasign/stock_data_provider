@@ -420,6 +420,9 @@ type FundamentalStatementVersion struct {
 }
 
 type FundamentalSection struct {
+	// Source/SourceVersion 可覆盖快照级来源，用于明确标记从其他 Provider 补充进来的报表分区。
+	Source        string `json:"source,omitempty"`
+	SourceVersion string `json:"source_version,omitempty"`
 	Category                 string                         `json:"category"`
 	ReportDate               string                         `json:"report_date,omitempty"`
 	PublicationDate          string                         `json:"publication_date,omitempty"`
