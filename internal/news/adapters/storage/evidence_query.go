@@ -300,6 +300,7 @@ const evidencePITSelect = `SELECT
 			AND availability_evidence.observed_at <= availability_decision.recorded_at
 			AND availability_evidence.retention_until > availability_evidence.recorded_at
 			AND availability_evidence.retention_until > availability_decision.recorded_at
+			AND availability_evidence.retention_until > UTC_TIMESTAMP(6)
 			AND availability_evidence.retention_until <= o.retention_until
 			AND availability_evidence.payload_purged_at IS NULL
 			AND availability_evidence.raw_value IS NOT NULL

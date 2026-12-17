@@ -1711,7 +1711,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if err := insertIntegrationNewsItem(ctx, db, referenceNewsID); err != nil {
 		t.Fatalf("insert referenced news item: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ? WHERE observation_id = ?", referenceNewsID, observations[0].ID); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ?, identity_status = ? WHERE observation_id = ?", referenceNewsID, domain.ObservationIdentified, observations[0].ID); err != nil {
 		t.Fatalf("bind referenced observation: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
@@ -1722,7 +1722,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("insert version referencing observation: %v", err)
 	}
 	availabilityEvidenceID := fmt.Sprintf("news-retention-availability-%d", time.Now().UnixNano())
-	candidateAvailableAt := now.Add(-3 * time.Hour).Truncate(time.Second)
+	candidateAvailableAt := observedAt.Add(-time.Hour)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
 		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
 		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
@@ -1734,6 +1734,33 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		candidateAvailableAt, "test-parser/1", "evidence://retention-test", strings.Repeat("b", 64),
 		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), retentionUntil); err != nil {
 		t.Fatalf("insert expiring availability evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		availabilityEvidenceID+"-decision", referenceVersionID,
+		availabilityEvidenceID, availabilityEvidenceID,
+		"availability.source_verified", "integration-review/1", observedAt.Add(2*time.Second)); err != nil {
+		t.Fatalf("insert verified availability decision: %v", err)
+	}
+	// 证据仍在库中但 retention_until 已过期时，也必须立即拒绝读取，不能等待清理器运行。
+	expiredRequest := app.GetEvidenceRequest{
+		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now.Add(time.Minute),
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("expired but unpurged availability evidence error = %v, want PIT not found", err)
+	}
+	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
+		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now.Add(time.Minute),
+		Filters: &app.EvidenceQueryFilters{
+			NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"},
+		},
+		PageSize: 20,
+	})
+	if err != nil || len(expiredList) != 0 {
+		t.Fatalf("expired but unpurged availability evidence list=%+v err=%v, want empty", expiredList, err)
 	}
 
 	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
