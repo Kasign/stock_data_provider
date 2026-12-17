@@ -421,7 +421,6 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	return best, nil
 }
 
-
 // fundamentalsSnapshotBusinessAvailableAt 返回已过滤财务分区中最晚的来源业务可用时间。
 // 精确 AvailableAt 优先；只有披露日期时采用当日收盘边界，绝不使用 FetchedAt/recorded_at。
 func fundamentalsSnapshotBusinessAvailableAt(snapshot *model.FundamentalsSnapshot) (time.Time, bool) {

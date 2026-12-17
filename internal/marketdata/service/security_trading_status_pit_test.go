@@ -70,7 +70,7 @@ func validSecurityTradingStatusSnapshotForPITTest() model.SecurityTradingStatusS
 		SuspensionStatus: model.SuspensionStatusNoEvent,
 		SuspensionSource: "tushare", SuspensionSourceVersion: "suspend-v1",
 		Source: "tushare", SourceVersion: "status-v1",
-		FetchedAt: time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC),
+		FetchedAt:     time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC),
 		QualityStatus: model.QualityDegraded,
 	}
 }

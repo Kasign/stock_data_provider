@@ -19,7 +19,6 @@ var (
 	ErrSecurityTradingStatusAsOfNotFound = app.ErrTradingStatusPITNotFound
 )
 
-
 func selectSecurityTradingStatusAsOf(
 	revisions []model.SecurityTradingStatusSnapshot,
 	symbol, tradeDate string,
