@@ -186,7 +186,10 @@ AND NOT EXISTS (
  AND n.available_at IS NOT NULL AND n.available_at<=?
  AND (
    n.available_at>v.available_at OR
+   (n.available_at=v.available_at AND (
+   n.available_at>v.available_at OR
    (n.available_at=v.available_at AND (n.recorded_at>v.recorded_at OR (n.recorded_at=v.recorded_at AND n.id>v.id)))
+ ))
  )
 )
 ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v.recorded_at DESC`,
@@ -335,7 +338,7 @@ VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?)`, value.Symbol, value.ProviderEven
 	return nil
 }
 
-// ListCorporateActionsAsOf 仅返回 as_of 时系统已经观察到的各事件最新修订。
+// ListCorporateActionsAsOf 按来源 available_at 选择研究截止点前各事件的最新修订；recorded_at 仅作审计。
 func (s *Store) ListCorporateActionsAsOf(ctx context.Context, symbol, startDate, endDate string, asOf time.Time) ([]model.CorporateAction, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB corporate-action storage disabled")
