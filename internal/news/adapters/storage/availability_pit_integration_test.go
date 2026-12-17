@@ -301,7 +301,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertListVersion(lateCollectionCutoff, versionID)
 	assertListVersion(now, secondVersionID)
 
-	// 业务发布时间仍早于截止点，但证据保留期已经结束；未清理的残留载荷也不能继续进入研究。
+	// 保留期已过但载荷尚未实际清理：历史 PIT 仍应按来源业务可用时间读取。
 	expiredRetention := now.Add(-100 * time.Millisecond)
 	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, expiredRetention, observationID); err != nil {
 		t.Fatalf("expire Observation retention: %v", err)
@@ -309,8 +309,8 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence SET retention_until = ? WHERE evidence_id = ?`, expiredRetention, evidenceID); err != nil {
 		t.Fatalf("expire availability Evidence retention: %v", err)
 	}
-	assertAvailableAt(lateCollectionCutoff, nil)
-	assertListCount(lateCollectionCutoff, 0)
+	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
+	assertListCount(lateCollectionCutoff, 1)
 
 	// PIT 读取必须独立验证 selected_evidence_id 属于 considered_evidence_ids；
 	// 即使数据库中存在绕过 Domain Validator 的异常历史决策，也不能采信。
