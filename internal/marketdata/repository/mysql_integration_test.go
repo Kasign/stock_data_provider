@@ -298,10 +298,10 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if fundamentalRevisionCount != 1 {
 		t.Fatalf("identical fundamentals content must produce one revision, got %d", fundamentalRevisionCount)
 	}
+	fundamentalAvailableAtV2 := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	// 研究截止点早于 v2 的来源可用时间；即使 v2 在截止点之后才采集入库，也必须保留为候选审计记录。
 	fundamentalsFirstAsOf := fundamentalAvailableAtV2.Add(-time.Second)
 	time.Sleep(5 * time.Millisecond)
-	fundamentalAvailableAtV2 := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	fundamentalValueV2 := 120.0
 	fundamentalV2 := fundamentalV1
 	fundamentalV2.SourceVersion = "integration-fundamentals-v2"
@@ -343,6 +343,7 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if !foundV1 || !foundV2 {
 		t.Fatalf("repository must retain exact source availability and post-cutoff observation audit for both revisions: rows=%+v", fundamentalsCandidates)
 	}
+	fundamentalsSecondAsOf := time.Now().UTC()
 
 	// Valuations：验证批量请求指纹、来源修订和 as_of 版本选择。
 	peV1 := 12.5
