@@ -892,18 +892,20 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("insert verified available_at decision: %v", err)
 	}
 
-	// Both the version and its owning Observation must be visible at system_as_of.
-	beforeVersion := app.GetEvidenceRequest{
+	// 历史准入看来源业务可用时间，而不是本地 Observation/Version 的采集时间。
+	// 该版本即使在来源公开后较晚才被采集，也必须能用于对应历史截止点。
+	beforeAvailability := app.GetEvidenceRequest{
 		NewsID:     secondObservation.NewsID,
-		SystemAsOf: secondVersion.Version.ObservedAt.Add(-time.Second),
+		VersionID:  secondVersion.Version.ID,
+		SystemAsOf: candidateAvailableAt.Add(-time.Second),
 	}
-	if _, err := repository.GetEvidenceVersionAt(ctx, beforeVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("version before system_as_of error = %v, want PIT not found", err)
+	if _, err := repository.GetEvidenceVersionAt(ctx, beforeAvailability); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("version before source available_at error = %v, want PIT not found", err)
 	}
 	atVersion := app.GetEvidenceRequest{
 		NewsID:     secondObservation.NewsID,
 		VersionID:  secondVersion.Version.ID,
-		SystemAsOf: secondVersion.Version.ObservedAt.Add(time.Second),
+		SystemAsOf: candidateAvailableAt.Add(time.Second),
 	}
 	pitRecord, err := repository.GetEvidenceVersionAt(ctx, atVersion)
 	if err != nil {
@@ -1637,6 +1639,9 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
+	// 使用远早于其他集成数据的到期时间，避免共享 CI 数据库中的历史 tombstone 抢占清理批次。
+	observedAt := now.Add(-400 * 24 * time.Hour)
+	retentionUntil := now.Add(-365 * 24 * time.Hour)
 	observations := make([]domain.Observation, 3)
 	for i := range observations {
 		observations[i] = domain.Observation{
@@ -1644,7 +1649,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 			IdempotencyKey: fmt.Sprintf("news-retention-key-%d-%d", time.Now().UnixNano(), i),
 			SourceID:       "news-retention-integration",
 			Candidate:      domain.Candidate{SourceItemID: fmt.Sprintf("retention-source-item-%d", i), Title: "must be purged"},
-			ObservedAt:     now.Add(-2 * time.Hour), RetentionUntil: now.Add(-time.Hour),
+			ObservedAt:     observedAt, RetentionUntil: retentionUntil,
 			IdentityStatus: domain.ObservationUnidentified,
 		}
 	}
@@ -1691,7 +1696,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		availabilityEvidenceID, referenceNewsID, referenceVersionID, observations[0].ID,
 		"payload.publishTime", "2026-11-16T06:00:00Z", "UTC", "second", "parsed",
 		candidateAvailableAt, "test-parser/1", "evidence://retention-test", strings.Repeat("b", 64),
-		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), now.Add(-time.Hour)); err != nil {
+		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), retentionUntil); err != nil {
 		t.Fatalf("insert expiring availability evidence: %v", err)
 	}
 
