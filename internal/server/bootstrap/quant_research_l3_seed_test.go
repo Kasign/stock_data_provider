@@ -513,8 +513,20 @@ func seedQuantResearchL3LimitPool(
 	if err != nil {
 		t.Fatalf("parse historical L3 limit-pool system_as_of: %v", err)
 	}
-	if !manifestAsOf.Equal(providerTimestamp) || !manifestAsOf.Before(runSystemAsOf) {
-		t.Fatalf("limit-pool system_as_of=%s, want source data-ready time %s before Run cutoff %s", manifestAsOf, providerTimestamp, runSystemAsOf)
+	manifestObservedAt, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.ObservedAt)
+	if err != nil {
+		t.Fatalf("parse historical L3 limit-pool observed_at: %v", err)
+	}
+	if !manifestObservedAt.Equal(providerTimestamp) {
+		t.Fatalf("limit-pool observed_at=%s, want source data-ready time %s", manifestObservedAt, providerTimestamp)
+	}
+	if !snapshot.Payload.SystemObservedAt.Equal(fetchedAt) {
+		t.Fatalf("limit-pool payload system_observed_at=%s, want actual collection time %s", snapshot.Payload.SystemObservedAt, fetchedAt)
+	}
+	// 预采集快照尚未绑定具体 Run，零值 systemAsOf 按采集时刻落 Manifest；
+	// 来源业务可用时间单独由 Manifest.ObservedAt 表示，不能混用两个时间。
+	if !manifestAsOf.Equal(fetchedAt) || !manifestAsOf.Before(runSystemAsOf) {
+		t.Fatalf("limit-pool system_as_of=%s, want pre-run collection time %s before Run cutoff %s", manifestAsOf, fetchedAt, runSystemAsOf)
 	}
 	return snapshotRef, manifestAsOf
 }
