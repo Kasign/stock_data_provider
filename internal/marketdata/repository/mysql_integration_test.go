@@ -76,17 +76,10 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	}
 	secondAsOf := v2AvailableAt.Add(time.Second)
 	secondFactors, err := store.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf)
-	if err != nil || len(secondFactors) != 2 {
+	if err != nil || len(secondFactors) != 1 ||
+		secondFactors[0].Factor != 1.5 || secondFactors[0].SourceVersion != "v2" {
 		store.Close()
-		t.Fatalf("independent source-version factor histories should both be returned: rows=%+v err=%v", secondFactors, err)
-	}
-	versions := make(map[string]float64, len(secondFactors))
-	for _, factor := range secondFactors {
-		versions[factor.SourceVersion] = factor.Factor
-	}
-	if versions["v1"] != 1.25 || versions["v2"] != 1.5 {
-		store.Close()
-		t.Fatalf("source-version factor histories must remain independently queryable: rows=%+v", secondFactors)
+		t.Fatalf("latest source-available factor revision should replace the earlier adapter revision: rows=%+v err=%v", secondFactors, err)
 	}
 	historicalFactors, err := store.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", firstAsOf)
 	if err != nil || len(historicalFactors) != 1 || historicalFactors[0].Factor != 1.25 {
