@@ -411,11 +411,11 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 
 func fundamentalsRevisionHash(snapshot model.FundamentalsSnapshot) (string, error) {
 	fingerprint := snapshot
+	fingerprint.Sections = append([]model.FundamentalSection(nil), fingerprint.Sections...)
 	fingerprint.NormalizeInstantsUTC()
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
 	fingerprint.RecordedAt = nil
-	fingerprint.Sections = append([]model.FundamentalSection(nil), fingerprint.Sections...)
 	for index := range fingerprint.Sections {
 		fingerprint.Sections[index].FetchedAt = nil
 		fingerprint.Sections[index].SystemObservedAt = nil
