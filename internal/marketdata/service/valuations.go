@@ -224,9 +224,8 @@ func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model
 
 // ValuationsAsOf 只读取本地估值修订，不回源实时 Provider；历史准入按来源业务时间判断，采集/入库时间只作审计。
 func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf, now time.Time) bool {
-	if candidate == nil || asOf.IsZero() || candidate.SystemObservedAt == nil ||
-		candidate.SystemObservedAt.IsZero() ||
-		validateValuationSnapshotAt(symbols, candidate, now) != nil {
+	// SystemObservedAt/FetchedAt 仅保留采集审计，不作为历史业务可用性门槛。
+	if candidate == nil || asOf.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
 		return false
 	}
 	// ProviderTimestamp/ProviderReportDate 是来源业务时间；FetchedAt/SystemObservedAt 只作审计。

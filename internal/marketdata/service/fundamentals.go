@@ -378,8 +378,8 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
+		// SystemObservedAt/RecordedAt 是本地审计信息；缺失或晚于 cutoff 都不能改变来源业务时间准入。
 		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
-			candidate.SystemObservedAt == nil || candidate.SystemObservedAt.IsZero() ||
 			!candidate.HasData ||
 			candidate.QualityStatus == model.QualityUnknown {
 			continue

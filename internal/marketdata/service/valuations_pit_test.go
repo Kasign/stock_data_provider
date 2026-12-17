@@ -38,7 +38,8 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 	snapshot.Items[0].FetchedAt = asOf.Add(-10 * time.Second)
 	snapshot.ProviderTimestamp = &providerTime
 	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
-	snapshot.SystemObservedAt = &observedAt
+	// 即使缺少本地观察时间，只要来源业务时间明确且数据结构有效，仍可用于历史研究。
+	snapshot.SystemObservedAt = nil
 
 	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("snapshot with all evidence at or before as_of should be eligible")

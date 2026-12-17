@@ -18,14 +18,15 @@ func TestSelectSecurityTradingStatusAsOfUsesSourceBusinessTimeNotCollectionTime(
 	candidate := validSecurityTradingStatusSnapshotForPITTest()
 	candidate.AvailableAt = &availableAt
 	candidate.FetchedAt = lateObservedAt
-	candidate.SystemObservedAt = &lateObservedAt
+	// 本地观察时间缺失时仍按来源 AvailableAt 判断；不能把审计字段变成 PIT 准入条件。
+	candidate.SystemObservedAt = nil
 
 	selected, err := selectSecurityTradingStatusAsOf([]model.SecurityTradingStatusSnapshot{candidate}, candidate.Symbol, candidate.TradeDate, cutoff, now)
 	if err != nil {
 		t.Fatalf("late collection must not reject a source-available historical status: %v", err)
 	}
-	if selected == nil || selected.AvailableAt == nil || !selected.SystemObservedAt.Equal(lateObservedAt) {
-		t.Fatalf("business availability or audit observation was not preserved: %+v", selected)
+	if selected == nil || selected.AvailableAt == nil || !selected.AvailableAt.Equal(availableAt) || selected.SystemObservedAt != nil {
+		t.Fatalf("business availability must be preserved without requiring a local observation timestamp: %+v", selected)
 	}
 }
 

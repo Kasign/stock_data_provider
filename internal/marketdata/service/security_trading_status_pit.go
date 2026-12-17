@@ -34,9 +34,7 @@ func selectSecurityTradingStatusAsOf(
 	sawFutureAvailability := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if candidate.Source == "" || candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() ||
-			candidate.SystemObservedAt == nil || candidate.SystemObservedAt.IsZero() ||
-			!serviceTimestampIsSane(*candidate.SystemObservedAt, now.UTC()) {
+		if candidate.Source == "" || candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
 			sawUnknownAvailability = true
 			continue
 		}
