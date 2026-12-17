@@ -64,6 +64,9 @@ type AvailabilitySourceQualification struct {
 	DateBoundarySemanticsRef string
 	EndpointAuthorizationRef string
 	VersionBindingRef        string
+	// VersionBindingVerified 表示官方证据已证明时间字段绑定到具体不可变内容版本。
+	// 仅有 source/item ID 或本地 VersionNo 不足以置为 true。
+	VersionBindingVerified bool
 	RawResponseSampleHash    string
 	Status                   AvailabilitySourceQualificationStatus
 	EffectiveAt              time.Time
@@ -375,10 +378,9 @@ func (r *SourceQualifiedAvailabilityReviewRule) EvaluateSourceBound(
 			ReasonCode: "availability.source_qualification_revoked",
 		}, nil
 	}
-	// CNINFO announcementTime 只能证明公告披露日，不能证明本系统首次观察到的
-	// 具体正文/附件版本在该日已经公开。VersionNo 是本地序号，不能补足源端版本证明。
-	// 在取得不可变公告版本或源端修订时间证据前，所有 CNINFO 版本均不得进入严格 PIT。
-	if binding.ProviderCode == "cninfo" {
+	// 来源字段的时间语义合格，不代表它已绑定到当前具体内容版本。
+	// 没有官方不可变版本标识或源端修订时间证明时，必须保持 unavailable。
+	if !qualification.VersionBindingVerified {
 		return AvailabilityEvidenceReview{
 			Outcome:    AvailabilityEvidenceReviewIneligible,
 			ReasonCode: "news.available_at.content_version_first_public_time_unproven",
