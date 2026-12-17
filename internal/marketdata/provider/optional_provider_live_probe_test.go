@@ -357,7 +357,7 @@ func TestLiveTushareCapabilities(t *testing.T) {
 			}
 			for _, category := range []string{"income_statement", "balance_sheet", "cash_flow_statement"} {
 				if !statementHasDatedMetrics[category] {
-					return statementVersionCount, "", nil, errLiveProbeContract("Tushare statement category has no dated version with mapped metrics: "+category)
+					return statementVersionCount, "", nil, errLiveProbeContract("Tushare statement category has no dated version with mapped metrics: " + category)
 				}
 			}
 			return statementVersionCount, item.QualityStatus, item.QualityReasons, nil
