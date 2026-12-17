@@ -34,12 +34,12 @@ const (
 // 它只回答「是否触及涨跌停」，不推导涨跌幅比例，也不把「未在池中」解释为
 // 除「当日未涨跌停」以外的任何结论。
 type LimitPoolFactsPayload struct {
-	SchemaVersion    string               `json:"schema_version"`
-	PayloadKind      string               `json:"payload_kind"`
-	Symbol           string               `json:"symbol"`
-	TradeDate        string               `json:"trade_date"`
+	SchemaVersion string `json:"schema_version"`
+	PayloadKind   string `json:"payload_kind"`
+	Symbol        string `json:"symbol"`
+	TradeDate     string `json:"trade_date"`
 	// ObservedAt 是涨停池与跌停池中较晚的来源数据就绪时刻，用于历史 PIT。
-	ObservedAt       time.Time            `json:"observed_at"`
+	ObservedAt time.Time `json:"observed_at"`
 	// SystemObservedAt 是两池中较晚的本地采集观察时刻，只作审计。
 	SystemObservedAt time.Time            `json:"system_observed_at"`
 	LimitStatus      LimitPoolLimitStatus `json:"limit_status"`
