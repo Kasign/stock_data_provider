@@ -333,8 +333,8 @@ const evidencePITSelect = `SELECT
 	INNER JOIN news_observations o
 		ON o.observation_id = v.observation_id AND o.news_id = v.news_id
 	INNER JOIN news_items i ON i.news_id = v.news_id
-	WHERE o.payload_purged_at IS NULL
-		AND o.retention_until > UTC_TIMESTAMP(6)`
+	-- 载荷是否仍存在决定能否读取；retention_until 仅供清理任务筛选，不是 PIT 准入条件。
+	WHERE o.payload_purged_at IS NULL`
 
 func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	var result app.EvidencePITRecord
