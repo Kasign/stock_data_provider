@@ -17,6 +17,14 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
+func evidenceVersionIDs(records []app.EvidencePITRecord) []string {
+	ids := make([]string, 0, len(records))
+	for _, record := range records {
+		ids = append(ids, record.Version.ID)
+	}
+	return ids
+}
+
 func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
@@ -228,6 +236,71 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	assertAvailableAt(lateCollectionCutoff, &candidateAvailableAt)
 	assertListCount(lateCollectionCutoff, 1)
 
+	// 同一新闻的修订版在截止点后才公开：历史查询必须保留旧版本，不能按采集顺序覆盖。
+	secondObservationID := "availability-pit-observation-v2-" + suffix
+	secondVersionID := "availability-pit-version-v2-" + suffix
+	secondEvidenceID := "availability-pit-evidence-v2-" + suffix
+	secondDecisionID := "availability-pit-decision-v2-" + suffix
+	secondObservedAt := now.Add(-20 * time.Minute)
+	secondAvailableAt := candidateAvailableAt.Add(30 * time.Minute)
+	secondRecordedAt := now.Add(-10 * time.Minute)
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
+		(observation_id, idempotency_key, source_id, provider_code, candidate_json,
+		 observed_at, identity_status, news_id, retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		secondObservationID, secondObservationID+"-key", sourceID, "test-provider",
+		[]byte(`{"title":"availability PIT revised fixture"}`), secondObservedAt,
+		"matched", newsID, retentionUntil,
+	); err != nil {
+		t.Fatalf("insert revised Observation: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
+		(version_id, news_id, version_no, fingerprint, title, content_json, observed_at, observation_id)
+		VALUES (?, ?, 2, ?, ?, ?, ?, ?)`,
+		secondVersionID, newsID, strings.Repeat("b", 64), "availability PIT revised fixture",
+		[]byte(`{"title":"availability PIT revised fixture"}`), secondObservedAt, secondObservationID,
+	); err != nil {
+		t.Fatalf("insert revised Version: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)`,
+		secondEvidenceID, newsID, secondVersionID, secondObservationID, "data.available_time",
+		secondAvailableAt.Format(time.RFC3339), "Z", "second", "parsed",
+		secondAvailableAt, "availability-time-v1", "https://source.example/evidence/revision-2",
+		secondObservedAt, secondRecordedAt, retentionUntil,
+	); err != nil {
+		t.Fatalf("insert revised availability Evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		secondDecisionID, secondVersionID, secondEvidenceID, secondEvidenceID,
+		"availability.source_verified", "review-v1", secondRecordedAt.Add(time.Second),
+	); err != nil {
+		t.Fatalf("insert revised verified Decision: %v", err)
+	}
+	assertListVersion := func(asOf time.Time, wantVersionID string) {
+		t.Helper()
+		records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
+			CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+			RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: asOf.UTC(),
+			Filters: &app.EvidenceQueryFilters{NewsIDs: []string{newsID}}, PageSize: 10,
+		})
+		if err != nil {
+			t.Fatalf("ListEvidenceVersionsAt(%s): %v", asOf, err)
+		}
+		if len(records) != 1 || records[0].Version.ID != wantVersionID {
+			t.Fatalf("ListEvidenceVersionsAt(%s) versions=%v, want %s", asOf, evidenceVersionIDs(records), wantVersionID)
+		}
+	}
+	assertListVersion(lateCollectionCutoff, versionID)
+	assertListVersion(now, secondVersionID)
+
 	// 保留期已过但证据载荷尚未清理时，保留期不能被误当成历史业务有效性门槛。
 	expiredRetention := now.Add(-100 * time.Millisecond)
 	if _, err := db.ExecContext(ctx, `UPDATE news_observations SET retention_until = ? WHERE observation_id = ?`, expiredRetention, observationID); err != nil {
@@ -254,7 +327,8 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("insert malformed verified Decision: %v", err)
 	}
 	assertAvailableAt(now, nil)
-	assertListCount(now, 0)
+	assertListCount(now, 1)
+	assertListVersion(now, secondVersionID)
 
 	purgedAt := now
 	if _, err := db.ExecContext(ctx, `UPDATE news_version_availability_evidence
@@ -263,7 +337,8 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("purge availability Evidence payload: %v", err)
 	}
 	assertAvailableAt(now, nil)
-	assertListCount(now, 0)
+	assertListCount(now, 1)
+	assertListVersion(now, secondVersionID)
 }
 
 func TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration(t *testing.T) {
