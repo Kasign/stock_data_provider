@@ -17,11 +17,15 @@ import (
 )
 
 type orderBookReaderStub struct {
-	book *model.OrderBook
-	err  error
+	book  *model.OrderBook
+	err   error
+	calls *int
 }
 
 func (stub orderBookReaderStub) FetchOrderBook(context.Context, string) (*model.OrderBook, error) {
+	if stub.calls != nil {
+		*stub.calls = *stub.calls + 1
+	}
 	return stub.book, stub.err
 }
 
@@ -365,36 +369,25 @@ func TestOrderBookFactsSnapshotCreatorRejectsReusedSnapshotPublishedLaterThanReq
 	}
 }
 
-func TestOrderBookFactsSnapshotCreatorRejectsBusinessObservationAfterCutoff(t *testing.T) {
+func TestOrderBookFactsSnapshotCreatorDoesNotUseLiveProviderForHistoricalRequest(t *testing.T) {
 	_, book := orderBookApplicationSnapshot(t)
 	cutoff := book.ObservedAt.Add(-time.Second)
+	calls := 0
 	owner, _, _ := newOrderBookTestOwner(t, cutoff.Add(time.Minute), authorization.OrderBookFactsPolicyRef)
-	creator, err := NewOrderBookFactsSnapshotCreator(orderBookReaderStub{book: book}, &orderBookSnapshotRepositoryStub{}, owner)
+	creator, err := NewOrderBookFactsSnapshotCreator(orderBookReaderStub{book: book, calls: &calls}, &orderBookSnapshotRepositoryStub{}, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review"); err == nil {
-		t.Fatal("creator accepted a source order-book observation later than the research cutoff")
+		t.Fatal("historical request without a stored snapshot must be unavailable")
+	} else {
+		var inputErr *app.OrderBookFactsInputError
+		if !errors.As(err, &inputErr) || inputErr.Reason != app.OrderBookFactsInputSourceUnavailable {
+			t.Fatalf("historical missing snapshot error=%v, want source unavailable", err)
+		}
 	}
-}
-
-func TestOrderBookFactsSnapshotCreatorAcceptsLateCollectedHistoricalObservation(t *testing.T) {
-	_, book := orderBookApplicationSnapshot(t)
-	book.ObservedAt = time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
-	book.SystemObservedAt = time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
-	cutoff := book.ObservedAt.Add(time.Second)
-	owner, _, _ := newOrderBookTestOwner(t, cutoff.Add(time.Minute), authorization.OrderBookFactsPolicyRef)
-	repository := &orderBookSnapshotRepositoryStub{}
-	creator, err := NewOrderBookFactsSnapshotCreator(orderBookReaderStub{book: book}, repository, owner)
-	if err != nil {
-		t.Fatal(err)
-	}
-	refs, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
-	if err != nil {
-		t.Fatalf("Create() rejected late-collected historical order book: %v", err)
-	}
-	if refs.SnapshotRef == "" || repository.snapshot.Manifest.SystemAsOf != cutoff.Format(time.RFC3339Nano) {
-		t.Fatalf("historical snapshot refs=%+v manifest=%+v", refs, repository.snapshot.Manifest)
+	if calls != 0 {
+		t.Fatalf("historical request called the live-only Provider %d time(s)", calls)
 	}
 }
 
