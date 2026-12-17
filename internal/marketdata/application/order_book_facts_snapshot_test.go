@@ -217,6 +217,41 @@ func TestOrderBookFactsSnapshotCollectorRefreshesDuringPreRunPreparation(t *test
 	}
 }
 
+func TestOrderBookFactsSnapshotCollectorReusesHistoricalSourceTimeAfterLateCollection(t *testing.T) {
+	_, book := orderBookApplicationSnapshot(t)
+	book.SystemObservedAt = time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	payload, err := app.BuildOrderBookFactsPayload(*book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lateSnapshot, err := app.BuildOrderBookFactsSnapshot(
+		payload,
+		[]app.DailyBarsCloseSeriesSource{{SourceRef: book.Source}},
+		"principal:service:quant", "risk_review", book.SystemObservedAt,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Date(2026, 11, 27, 15, 59, 59, 0, time.UTC)
+	repository := &orderBookSnapshotRepositoryStub{reusable: lateSnapshot}
+	collector, err := NewOrderBookFactsSnapshotCollector(
+		orderBookReaderStub{err: errors.New("live provider must not be called for historical reuse")}, repository,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("late-collected historical snapshot must be reusable: %v", err)
+	}
+	if ref != lateSnapshot.Manifest.SnapshotRef || repository.saved || repository.lookupCalls != 1 {
+		t.Fatalf("reuse ref=%q saved=%v lookups=%d", ref, repository.saved, repository.lookupCalls)
+	}
+	if !book.ObservedAt.Before(cutoff) || !book.SystemObservedAt.After(cutoff) {
+		t.Fatalf("fixture must have source time before cutoff and collection time after cutoff: %+v", book)
+	}
+}
+
 func TestOrderBookFactsSnapshotCollectorReusesAsOfSnapshotWithoutProvider(t *testing.T) {
 	snapshot, _ := orderBookApplicationSnapshot(t)
 	publishedAt, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
@@ -353,19 +388,36 @@ func TestOrderBookFactsSnapshotCreatorReusesEarlierSnapshot(t *testing.T) {
 	}
 }
 
-func TestOrderBookFactsSnapshotCreatorRejectsReusedSnapshotPublishedLaterThanRequest(t *testing.T) {
-	snapshot, book := orderBookApplicationSnapshot(t)
-	systemAsOf := book.SystemObservedAt // 早于快照发布时点 1 秒
-	owner, _, _ := newOrderBookTestOwner(t, systemAsOf.Add(time.Minute), authorization.OrderBookFactsPolicyRef)
-	repository := &orderBookSnapshotRepositoryStub{reusable: snapshot}
-	creator, err := NewOrderBookFactsSnapshotCreator(
-		orderBookReaderStub{err: errors.New("live provider must not be called on invalid reuse")}, repository, owner,
+func TestOrderBookFactsSnapshotCreatorReusesSnapshotCollectedAfterResearchCutoff(t *testing.T) {
+	_, book := orderBookApplicationSnapshot(t)
+	book.SystemObservedAt = time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	payload, err := app.BuildOrderBookFactsPayload(*book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lateSnapshot, err := app.BuildOrderBookFactsSnapshot(
+		payload,
+		[]app.DailyBarsCloseSeriesSource{{SourceRef: book.Source}},
+		"principal:service:quant", "risk_review", book.SystemObservedAt,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", systemAsOf, "risk_review"); err == nil {
-		t.Fatal("creator accepted a reused snapshot published after the requested system_as_of")
+	cutoff := time.Date(2026, 11, 27, 15, 59, 59, 0, time.UTC)
+	owner, _, _ := newOrderBookTestOwner(t, cutoff.Add(time.Minute), authorization.OrderBookFactsPolicyRef)
+	repository := &orderBookSnapshotRepositoryStub{reusable: lateSnapshot}
+	creator, err := NewOrderBookFactsSnapshotCreator(
+		orderBookReaderStub{err: errors.New("live provider must not be called on historical reuse")}, repository, owner,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, err := creator.Create(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("creator must accept source-observed historical facts collected later: %v", err)
+	}
+	if refs.SnapshotRef != lateSnapshot.Manifest.SnapshotRef || refs.AuthorizationRef == "" {
+		t.Fatalf("creator refs = %+v, want reused snapshot and new authorization", refs)
 	}
 }
 
