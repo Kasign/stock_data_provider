@@ -87,8 +87,14 @@ func TestBuildOrderBookFactsSnapshotRejectsUntrustedInputs(t *testing.T) {
 	if _, err := BuildOrderBookFactsSnapshot(payload, append([]DailyBarsCloseSeriesSource(nil), sources[0], sources[0]), "principal:service:researchflow", "risk_review", systemAsOf); err == nil {
 		t.Fatal("duplicate source must be rejected")
 	}
-	if _, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "risk_review", payload.SystemObservedAt.Add(-time.Second)); err == nil {
-		t.Fatal("system_as_of earlier than source observation must be rejected")
+	if _, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "risk_review", payload.ObservedAt.Add(-time.Second)); err == nil {
+		t.Fatal("system_as_of earlier than source business observation must be rejected")
+	}
+	// 12 月 16 日才采集到的 12 月 11 日真实盘口，可用于 12 月 11 日收盘后的研究。
+	lateCollected := payload
+	lateCollected.SystemObservedAt = payload.SystemObservedAt.AddDate(0, 0, 5)
+	if _, err := BuildOrderBookFactsSnapshot(lateCollected, sources, "principal:service:researchflow", "risk_review", payload.ObservedAt.Add(time.Second)); err != nil {
+		t.Fatalf("late-collected historical order book should remain admissible: %v", err)
 	}
 }
 
@@ -104,9 +110,9 @@ func TestOrderBookFactsSnapshotVerifyRejectsIdentityAndTimeDrift(t *testing.T) {
 		t.Fatal("manifest symbol drift must be rejected")
 	}
 	wrongTime := snapshot
-	wrongTime.Manifest.SystemAsOf = payload.SystemObservedAt.Add(-time.Second).Format(time.RFC3339Nano)
+	wrongTime.Manifest.SystemAsOf = payload.ObservedAt.Add(-time.Second).Format(time.RFC3339Nano)
 	if err := wrongTime.Verify(); err == nil {
-		t.Fatal("system_as_of before payload observation must be rejected")
+		t.Fatal("system_as_of before payload business observation must be rejected")
 	}
 }
 
