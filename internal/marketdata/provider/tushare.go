@@ -413,7 +413,7 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			// Tushare 文档说明日线在交易日 15:00–17:00 更新（https://tushare.pro/document/1?doc_id=108）。
 			// 使用窗口上界 17:00 作为保守来源可用时间；只有采集时该上界已经过去，才允许进入历史 PIT。
 			ProviderTime: tushareDailyAvailabilityUpperBound(isoDate, fetchedAt),
-			RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
+			RawVolume:    &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
 			ExactValues: exactValues,
 		})
