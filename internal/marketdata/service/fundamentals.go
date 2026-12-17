@@ -1152,7 +1152,7 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 				excludedSection = true
 			}
 		}
-		if section.HasData && len(section.Metrics) > 0 {
+		if section.HasData && fundamentalSectionHasUsableData(section) {
 			hasUsableData = true
 		}
 		filtered.Sections = append(filtered.Sections, section)
