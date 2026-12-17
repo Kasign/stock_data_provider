@@ -58,7 +58,6 @@ func TestTushareFetchCorporateActionsKeepsAnnouncementAndEffectiveDatesSeparate(
 	}
 }
 
-
 func TestTushareCorporateActionRequiresImplementationAnnouncementDateForImplementedTerms(t *testing.T) {
 	fetchedAt := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
 	availableAt, reason := tushareCorporateActionAvailableAt(

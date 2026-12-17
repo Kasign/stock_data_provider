@@ -165,7 +165,7 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 				ReferencePriceIncluded: referencePriceIncluded,
 				NormalizedStatus:       normalizedStatus,
 				TermsComplete:          termsComplete,
-				Source: p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
+				Source:                 p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
 				AvailableAt: availableAt, QualityStatus: model.QualityDegraded,
 				QualityReasons: []string{availabilityReason},
 			})
