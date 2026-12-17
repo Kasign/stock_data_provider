@@ -43,6 +43,28 @@ func TestEvidenceCursorCodecRoundTripAndFilterCanonicalization(t *testing.T) {
 	}
 }
 
+func TestEvidenceCursorAllowsObservationAfterResearchCutoff(t *testing.T) {
+	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	codec := newTestEvidenceCursorCodec(t, "key-a", map[string]string{"key-a": strings.Repeat("a", 32)})
+	request := validEvidenceListRequest(now)
+	last := ResearchEvidenceRecord{
+		NewsID: "news-late", VersionID: "version-late",
+		SystemObservedAt: request.SystemAsOf.Add(time.Second),
+		SystemAsOf: request.SystemAsOf,
+	}
+	token, err := codec.EncodeNextCursor(request, "snapshot-late", last, now)
+	if err != nil {
+		t.Fatalf("late observation is audit metadata and must not invalidate cursor: %v", err)
+	}
+	position, err := codec.DecodeCursor(token, request, now.Add(time.Second))
+	if err != nil {
+		t.Fatalf("decode cursor with late observation: %v", err)
+	}
+	if !position.LastSystemObservedAt.Equal(last.SystemObservedAt) {
+		t.Fatalf("cursor did not preserve audit observation time: %+v", position)
+	}
+}
+
 func TestEvidenceCursorCodecRejectsTamperingAndQueryMismatch(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	codec := newTestEvidenceCursorCodec(t, "key-a", map[string]string{

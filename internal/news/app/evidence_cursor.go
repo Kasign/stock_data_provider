@@ -93,7 +93,6 @@ func (c *EvidenceCursorCodec) EncodeNextCursor(
 		!validEvidenceUTC(issuedAt) || request.Validate(issuedAt) != nil ||
 		!validEvidenceOpaqueRef(last.NewsID) || !validEvidenceOpaqueRef(last.VersionID) ||
 		last.SystemObservedAt.IsZero() || !validEvidenceUTC(last.SystemObservedAt) ||
-		last.SystemObservedAt.After(request.SystemAsOf) ||
 		!last.SystemAsOf.Equal(request.SystemAsOf) {
 		return "", ErrEvidenceCursorInvalid
 	}
@@ -192,7 +191,6 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 		claims.SystemAsOf.IsZero() ||
 		!validEvidenceUTC(claims.LastSystemObservedAt) ||
 		claims.LastSystemObservedAt.IsZero() ||
-		claims.LastSystemObservedAt.After(claims.SystemAsOf) ||
 		!validEvidenceOpaqueRef(claims.LastNewsID) ||
 		!validEvidenceOpaqueRef(claims.LastVersionID) ||
 		!validEvidenceUTC(claims.IssuedAt) ||
