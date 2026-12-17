@@ -69,7 +69,13 @@ func BuildLimitPoolFactsPayload(
 		return LimitPoolFactsPayload{}, fmt.Errorf("%w: pool sources are missing or inconsistent", ErrInvalidLimitPoolFacts)
 	}
 	if up.FetchedAt.IsZero() || down.FetchedAt.IsZero() {
-		return LimitPoolFactsPayload{}, fmt.Errorf("%w: pool observation time is required", ErrInvalidLimitPoolFacts)
+		return LimitPoolFactsPayload{}, fmt.Errorf("%w: pool collection time is required", ErrInvalidLimitPoolFacts)
+	}
+	// 两个池都必须有来源快照时刻。FetchedAt 只是本地采集审计，TradeDate 也不能
+	// 证明来源何时发布了完整池；缺少来源时间时，不能把晚采集的数据冒充历史 PIT 事实。
+	if up.ProviderTimestamp == nil || up.ProviderTimestamp.IsZero() ||
+		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
+		return LimitPoolFactsPayload{}, fmt.Errorf("%w: source_business_available_time_unknown", ErrInvalidLimitPoolFacts)
 	}
 	quality, err := limitPoolQuality(up, down)
 	if err != nil {
@@ -92,15 +98,20 @@ func BuildLimitPoolFactsPayload(
 		status = LimitPoolStatusNone
 	}
 
-	observedAt := up.FetchedAt.UTC()
-	if down.FetchedAt.After(observedAt) {
-		observedAt = down.FetchedAt.UTC()
+	// 完整事实由两个池共同组成，采用较晚的来源快照时刻作为保守可用边界。
+	observedAt := up.ProviderTimestamp.UTC()
+	if down.ProviderTimestamp.After(observedAt) {
+		observedAt = down.ProviderTimestamp.UTC()
+	}
+	systemObservedAt := up.FetchedAt.UTC()
+	if down.FetchedAt.After(systemObservedAt) {
+		systemObservedAt = down.FetchedAt.UTC()
 	}
 	payload := LimitPoolFactsPayload{
 		SchemaVersion: LimitPoolFactsPayloadSchemaVersion,
 		PayloadKind:   LimitPoolFactsPayloadKind,
 		Symbol:        symbol, TradeDate: up.TradeDate,
-		ObservedAt: observedAt, SystemObservedAt: observedAt,
+		ObservedAt: observedAt, SystemObservedAt: systemObservedAt,
 		LimitStatus:      status,
 		UpPoolTotal:      up.Total,
 		DownPoolTotal:    down.Total,
