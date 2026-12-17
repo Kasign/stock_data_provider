@@ -411,6 +411,7 @@ func TestNewsAvailabilityProductionChainMariaDBIntegration(t *testing.T) {
 		DateBoundarySemanticsRef: "DEC-PLAT-002-073:disclosure-date-end-of-day-v1",
 		EndpointAuthorizationRef: "personal-use:" + sourceID,
 		VersionBindingRef:        "test-only:snapshot-sha256",
+		VersionBindingVerified:   true,
 		RawResponseSampleHash:    bodyHash,
 		Status:                   newsapp.AvailabilitySourceQualificationQualified,
 		EffectiveAt:              effectiveAt,
