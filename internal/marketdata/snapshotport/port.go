@@ -61,10 +61,10 @@ type OrderBookFactsSnapshotRepository interface {
 type LimitPoolFactsSnapshotRepository interface {
 	SaveLimitPoolFactsSnapshot(ctx context.Context, snapshot app.LimitPoolFactsSnapshot) error
 	GetLimitPoolFactsSnapshot(ctx context.Context, snapshotRef string) (app.LimitPoolFactsSnapshot, error)
-	// GetReusableLimitPoolFactsSnapshotAtOrBefore 按来源业务时刻复用证券、交易日、用途对应的历史事实。
-	// asOf 非零时，只考虑 Payload.ObservedAt 不晚于研究截止点的版本，并选择其中来源时刻最新者；
-	// 同一来源时刻内容冲突时返回歧义，不使用 created_at、FetchedAt 或 SystemObservedAt 排序。
-	// asOf 为零仅用于预采集，表示选择当前已存储的最新来源版本。
+	// GetReusableLimitPoolFactsSnapshotAtOrBefore 按证券、交易日、用途复用历史事实。
+	// asOf 非零时，只考虑 Payload.ObservedAt（指定交易日收盘业务边界）不晚于研究截止点的快照；
+	// 同一交易日内容冲突时返回歧义，不使用 ProviderTimestamp、created_at、FetchedAt 或 SystemObservedAt 猜测版本。
+	// asOf 为零仅用于预采集，表示选择当前已存储的同交易日事实。
 	GetReusableLimitPoolFactsSnapshotAtOrBefore(
 		ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 	) (app.LimitPoolFactsSnapshot, error)
