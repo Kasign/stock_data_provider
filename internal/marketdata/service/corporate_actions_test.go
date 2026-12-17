@@ -13,13 +13,15 @@ func TestSelectAdjustmentFactorVersionsAsOfRejectsSameTimeConflicts(t *testing.T
 	availableAt := cutoff.Add(-time.Minute)
 	first := model.AdjustmentFactor{
 		Symbol: "600519.SH", TradeDate: "2026-12-11", Factor: 1.25,
-		Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "v1",
+		Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "v1", QualityStatus: model.QualityValid,
 		AvailableAt: &availableAt, FetchedAt: cutoff.Add(time.Hour),
 	}
 	duplicate := first
 	duplicate.FetchedAt = cutoff.Add(2 * time.Hour)
 	duplicate.SystemObservedAt = &duplicate.FetchedAt
-	selected, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, duplicate}, cutoff)
+	duplicate.SourceVersion = "v2"
+	duplicate.QualityStatus = model.QualityDegraded
+	selected, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{duplicate, first}, cutoff)
 	if err != nil || len(selected) != 1 {
 		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
 	}
@@ -56,7 +58,9 @@ func TestSelectCorporateActionVersionsAsOfRejectsSameTimeConflicts(t *testing.T)
 	}
 	duplicate := first
 	duplicate.FetchedAt = cutoff.Add(2 * time.Hour)
-	selected, err := selectCorporateActionVersionsAsOf([]model.CorporateAction{first, duplicate}, cutoff)
+	duplicate.SourceVersion = "v2"
+	duplicate.QualityStatus = model.QualityDegraded
+	selected, err := selectCorporateActionVersionsAsOf([]model.CorporateAction{duplicate, first}, cutoff)
 	if err != nil || len(selected) != 1 {
 		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
 	}

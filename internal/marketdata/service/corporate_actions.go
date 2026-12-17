@@ -234,6 +234,59 @@ func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, start
 	return out, nil
 }
 
+func adjustmentFactorBusinessFingerprint(value model.AdjustmentFactor) (string, error) {
+	value.SourceVersion = ""
+	value.FetchedAt = time.Time{}
+	value.SystemObservedAt = nil
+	value.RecordedAt = nil
+	value.QualityStatus = ""
+	value.QualityReasons = nil
+	if value.AvailableAt != nil {
+		availableAt := value.AvailableAt.UTC()
+		value.AvailableAt = &availableAt
+	}
+	payload, err := json.Marshal(value)
+	return string(payload), err
+}
+
+func corporateActionBusinessFingerprint(value model.CorporateAction) (string, error) {
+	value.SourceVersion = ""
+	value.FetchedAt = time.Time{}
+	value.SystemObservedAt = nil
+	value.RecordedAt = nil
+	value.QualityStatus = ""
+	value.QualityReasons = nil
+	if value.AvailableAt != nil {
+		availableAt := value.AvailableAt.UTC()
+		value.AvailableAt = &availableAt
+	}
+	payload, err := json.Marshal(value)
+	return string(payload), err
+}
+
+func sourceRevisionQualityRank(status model.QualityStatus) int {
+	switch status {
+	case model.QualityValid:
+		return 3
+	case model.QualityDegraded:
+		return 2
+	case model.QualityUnknown:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// preferPITDuplicateMetadata 只在业务内容完全一致时选择更好的质量或稳定的适配器版本标签。
+func preferPITDuplicateMetadata(candidateVersion string, candidateQuality model.QualityStatus,
+	currentVersion string, currentQuality model.QualityStatus) bool {
+	candidateRank, currentRank := sourceRevisionQualityRank(candidateQuality), sourceRevisionQualityRank(currentQuality)
+	if candidateRank != currentRank {
+		return candidateRank > currentRank
+	}
+	return candidateVersion < currentVersion
+}
+
 func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf time.Time) ([]model.AdjustmentFactor, error) {
 	selected := make([]model.AdjustmentFactor, 0, len(values))
 	positions := make(map[string]int, len(values))
@@ -243,17 +296,10 @@ func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf ti
 			continue
 		}
 		key := strings.Join([]string{value.Symbol, value.TradeDate, value.Source, string(model.NormalizeAdjustmentFactorBasis(value.Basis))}, "|")
-		fingerprintValue := value
-		fingerprintValue.FetchedAt = time.Time{}
-		fingerprintValue.SystemObservedAt = nil
-		fingerprintValue.RecordedAt = nil
-		availableAt := value.AvailableAt.UTC()
-		fingerprintValue.AvailableAt = &availableAt
-		payload, err := json.Marshal(fingerprintValue)
+		fingerprint, err := adjustmentFactorBusinessFingerprint(value)
 		if err != nil {
 			return nil, fmt.Errorf("fingerprint adjustment-factor revision: %w", err)
 		}
-		fingerprint := string(payload)
 		position, exists := positions[key]
 		if !exists {
 			positions[key] = len(selected)
@@ -267,8 +313,13 @@ func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf ti
 			fingerprints[key] = fingerprint
 			continue
 		}
-		if value.AvailableAt.Equal(*current.AvailableAt) && fingerprint != fingerprints[key] {
-			return nil, fmt.Errorf("%w: %s %s %s", ErrAdjustmentFactorsAsOfAmbiguous, value.Symbol, value.TradeDate, value.Source)
+		if value.AvailableAt.Equal(*current.AvailableAt) {
+			if fingerprint != fingerprints[key] {
+				return nil, fmt.Errorf("%w: %s %s %s", ErrAdjustmentFactorsAsOfAmbiguous, value.Symbol, value.TradeDate, value.Source)
+			}
+			if preferPITDuplicateMetadata(value.SourceVersion, value.QualityStatus, current.SourceVersion, current.QualityStatus) {
+				selected[position] = value
+			}
 		}
 	}
 	return selected, nil
@@ -283,17 +334,10 @@ func selectCorporateActionVersionsAsOf(values []model.CorporateAction, asOf time
 			continue
 		}
 		key := strings.Join([]string{value.Symbol, value.ProviderEventID, value.Source}, "|")
-		fingerprintValue := value
-		fingerprintValue.FetchedAt = time.Time{}
-		fingerprintValue.SystemObservedAt = nil
-		fingerprintValue.RecordedAt = nil
-		availableAt := value.AvailableAt.UTC()
-		fingerprintValue.AvailableAt = &availableAt
-		payload, err := json.Marshal(fingerprintValue)
+		fingerprint, err := corporateActionBusinessFingerprint(value)
 		if err != nil {
 			return nil, fmt.Errorf("fingerprint corporate-action revision: %w", err)
 		}
-		fingerprint := string(payload)
 		position, exists := positions[key]
 		if !exists {
 			positions[key] = len(selected)
@@ -307,8 +351,13 @@ func selectCorporateActionVersionsAsOf(values []model.CorporateAction, asOf time
 			fingerprints[key] = fingerprint
 			continue
 		}
-		if value.AvailableAt.Equal(*current.AvailableAt) && fingerprint != fingerprints[key] {
-			return nil, fmt.Errorf("%w: %s %s %s", ErrCorporateActionsAsOfAmbiguous, value.Symbol, value.ProviderEventID, value.Source)
+		if value.AvailableAt.Equal(*current.AvailableAt) {
+			if fingerprint != fingerprints[key] {
+				return nil, fmt.Errorf("%w: %s %s %s", ErrCorporateActionsAsOfAmbiguous, value.Symbol, value.ProviderEventID, value.Source)
+			}
+			if preferPITDuplicateMetadata(value.SourceVersion, value.QualityStatus, current.SourceVersion, current.QualityStatus) {
+				selected[position] = value
+			}
 		}
 	}
 	return selected, nil
