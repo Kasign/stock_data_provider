@@ -157,7 +157,14 @@ func TestFundamentalsInvalidOptionalStatementProviderDoesNotBlockBaseSnapshot(t 
 	if got == nil || !got.HasData || got.Source != "baostock" || got.QualityStatus != model.QualityDegraded || len(got.Sections) != 6 {
 		t.Fatalf("base metrics should remain available with degraded statement diagnostics: %+v", got)
 	}
-	if !containsReason(got.QualityReasons, "fundamental_statements_provider_invalid_response:tushare:invalid_source_attribution") {
+	foundInvalidResponseReason := false
+	for _, reason := range got.QualityReasons {
+		if reason == "fundamental_statements_provider_invalid_response:tushare:invalid_source_attribution" {
+			foundInvalidResponseReason = true
+			break
+		}
+	}
+	if !foundInvalidResponseReason {
 		t.Fatalf("invalid optional provider response should be diagnosed: %+v", got.QualityReasons)
 	}
 }
