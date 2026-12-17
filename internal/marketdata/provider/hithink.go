@@ -2361,7 +2361,6 @@ func (p *Hithink) fetchFinancialStatementSection(ctx context.Context, symbol str
 	return section, nil
 }
 
-
 func actualTypeForHithinkRaw(raw json.RawMessage) string {
 	return providerJSONValueType(raw)
 }
