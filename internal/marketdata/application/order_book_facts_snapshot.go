@@ -83,8 +83,8 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 		return "", ErrDataAuthorizationDenied
 	}
 
-	// 历史 Run 只能复用研究截止点之前已存在的快照；缺失时明确不可用，不能用实时盘口回填。
-	// 只有 system_as_of 为零的预采集路径才允许读取实时 Provider，且仍校验盘口来源时刻。
+	// 历史 Run 可复用事后采集、但来源盘口时刻不晚于研究 cutoff 的真实历史快照。
+	// 缺少此类快照时明确不可用，不能用实时盘口回填；实时 Provider 只用于 Run 前预采集。
 	if !asOfFromObservation {
 		existing, err := c.repository.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, symbol, purpose, systemAsOf)
 		switch {
@@ -101,7 +101,7 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if !asOfFromObservation {
 				return "", &app.OrderBookFactsInputError{
 					Reason: app.OrderBookFactsInputSourceUnavailable,
-					Detail: "no order-book snapshot was observed by the requested historical system_as_of",
+					Detail: "no order-book snapshot has source observed_at at or before the requested research cutoff",
 				}
 			}
 			// 零值仅用于非历史预采集：没有可复用快照时允许读取实时 Provider。
