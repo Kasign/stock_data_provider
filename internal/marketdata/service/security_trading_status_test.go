@@ -36,8 +36,10 @@ func (p *securityTradingStatusTestProvider) FetchSecurityTradingStatus(context.C
 var _ provider.SecurityTradingStatusProvider = (*securityTradingStatusTestProvider)(nil)
 
 func validSecurityTradingStatusFixture(source string) *model.SecurityTradingStatusSnapshot {
+	// Fixture 来源明确声明了交易日收盘后的可用时间；本地观察时间不参与历史准入。
+	availableAt := time.Date(2026, 10, 22, 7, 0, 0, 0, time.UTC)
 	return &model.SecurityTradingStatusSnapshot{
-		Symbol: "600519.SH", TradeDate: "2026-10-22",
+		Symbol: "600519.SH", TradeDate: "2026-10-22", AvailableAt: &availableAt,
 		SecurityName: "*ST贵州", NameEffectiveFrom: "2026-10-20",
 		RiskWarningStatus: model.RiskWarningApplied, DelistingStatus: model.DelistingStatusNormal,
 		ListingDate: "2026-10-20", ListingTradingDayNumber: 3, ListingStatusKnown: true,
