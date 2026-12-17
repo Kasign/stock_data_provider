@@ -1220,6 +1220,8 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	}{
 		{category: "income_statement", key: "ebitda"},
 		{category: "income_statement", key: "commission_income"},
+		{category: "income_statement", key: "net_other_income"},
+		{category: "income_statement", key: "other_income"},
 		{category: "balance_sheet", key: "total_liabilities_and_equity"},
 		{category: "balance_sheet", key: "right_of_use_assets"},
 		{category: "cash_flow_statement", key: "free_cash_flow"},
@@ -1240,6 +1242,25 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("expected extended statement metric %s.%s to be mapped", expectedMetric.category, expectedMetric.key)
+		}
+	}
+	for key, expectedName := range map[string]string{
+		"net_other_income": "其他经营净收益",
+		"other_income":     "其他收益",
+	} {
+		found := false
+		for _, section := range sections {
+			for _, metric := range section.Metrics {
+				if metric.Key == key {
+					found = true
+					if metric.Name != expectedName {
+						t.Fatalf("income metric %s name=%q, want %q", key, metric.Name, expectedName)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("expected income metric %s to be mapped", key)
 		}
 	}
 }
