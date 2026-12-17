@@ -479,7 +479,7 @@ WHERE request_fingerprint=? AND source=?`,
 	}
 	if _, err := reopened.db.ExecContext(ctx,
 		"UPDATE market_data_security_trading_status_versions SET metadata=? WHERE symbol=? AND trade_date=? AND source=? ORDER BY recorded_at DESC, id DESC LIMIT 1",
-		[]byte("{\\"quality_diagnostics\\":\\"invalid\\"}"), symbol, "2026-10-29", "integration-security-status"); err != nil {
+		[]byte("{\"quality_diagnostics\":\"invalid\"}"), symbol, "2026-10-29", "integration-security-status"); err != nil {
 		t.Fatalf("corrupt latest security trading-status revision fixture: %v", err)
 	}
 	if _, err := reopened.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", time.Now().UTC()); err == nil {
