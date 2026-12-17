@@ -111,7 +111,7 @@ func TestFilterFundamentalsSnapshotAsOfSelectsStatementVersionByPublicationDate(
 		Sections: []model.FundamentalSection{{
 			Category: "income_statement", ReportDate: "2026-09-30", HasData: true,
 			PreferredReportType: "2", ReportType: "2", PublicationDate: "2026-12-12",
-			Metrics: metric(3),
+			Metrics:       metric(3),
 			QualityStatus: model.QualityValid,
 			Versions: []model.FundamentalStatementVersion{
 				{ReportType: "2", PublicationDate: "2026-12-10", VersionKey: "income|2|20261210", ContentHash: strings.Repeat("a", 64), Metrics: metric(1), QualityStatus: model.QualityValid},
