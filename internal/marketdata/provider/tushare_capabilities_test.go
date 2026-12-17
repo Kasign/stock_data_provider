@@ -1182,6 +1182,80 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	}
 }
 
+func TestTushareFundamentalsPreservesConflictingSameIdentityRows(t *testing.T) {
+	const period = "20260630"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request tushareIndexWeightRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode Tushare financial request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		fields := strings.Split(request.Fields, ",")
+		if request.APIName == "fina_indicator" {
+			writeTushareTestTable(w, fields, [][]any{})
+			return
+		}
+		makeRow := func(totalRevenue float64) []any {
+			values := make([]any, len(fields))
+			for index, field := range fields {
+				switch field {
+				case "ts_code":
+					values[index] = "600519.SH"
+				case "ann_date":
+					values[index] = "20260829"
+				case "f_ann_date":
+					values[index] = "20260830"
+				case "end_date":
+					values[index] = period
+				case "report_type":
+					values[index] = request.Params["report_type"]
+				case "total_revenue":
+					values[index] = totalRevenue
+				default:
+					values[index] = 1.0
+				}
+			}
+			return values
+		}
+		rows := [][]any{makeRow(1)}
+		if request.APIName == "income" && request.Params["report_type"] == "2" {
+			rows = append(rows, makeRow(2))
+		}
+		writeTushareTestTable(w, fields, rows)
+	}))
+	defer server.Close()
+
+	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
+	snapshot, err := client.FetchFundamentals(context.Background(), "600519.SH", 2026, 2)
+	if err != nil {
+		t.Fatalf("FetchFundamentals should retain conflicting source rows for diagnosis: %v", err)
+	}
+	var income *model.FundamentalSection
+	for index := range snapshot.Sections {
+		if snapshot.Sections[index].Category == "income_statement" {
+			income = &snapshot.Sections[index]
+			break
+		}
+	}
+	if income == nil || !income.HasData || income.QualityStatus != model.QualityDegraded ||
+		income.ReportType != "" || len(income.Metrics) != 0 || len(income.Versions) != 13 {
+		t.Fatalf("same-identity conflicting report rows must be retained and not selected: %+v", income)
+	}
+	var conflictingHashes []string
+	for _, version := range income.Versions {
+		if version.ReportType == "2" {
+			conflictingHashes = append(conflictingHashes, version.ContentHash)
+			if !containsTushareReason(version.QualityReasons, "source_record_identity_has_conflicting_content") {
+				t.Fatalf("conflicting source row must expose a quality reason: %+v", version)
+			}
+		}
+	}
+	if len(conflictingHashes) != 2 || conflictingHashes[0] == conflictingHashes[1] {
+		t.Fatalf("both conflicting contents must be preserved, got hashes=%v", conflictingHashes)
+	}
+}
+
 func TestTushareIndexDailyBarsDegradesMissingProviderTimestamp(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request tushareIndexWeightRequest
