@@ -10,8 +10,7 @@ import (
 )
 
 var (
-	ErrInvalidLimitPoolFacts           = errors.New("invalid limit pool facts payload")
-	ErrLimitPoolFactsSourceTimeUnknown = errors.New("limit pool source business time is unknown")
+	ErrInvalidLimitPoolFacts = errors.New("invalid limit pool facts payload")
 )
 
 const (
@@ -74,21 +73,6 @@ func BuildLimitPoolFactsPayload(
 	if up.FetchedAt.IsZero() || down.FetchedAt.IsZero() {
 		return LimitPoolFactsPayload{}, fmt.Errorf("%w: pool collection time is required", ErrInvalidLimitPoolFacts)
 	}
-	// 两个池都必须有来源快照时刻。FetchedAt 只是本地采集审计，TradeDate 也不能
-	// 证明来源何时发布了完整池；缺少来源时间时，不能把晚采集的数据冒充历史 PIT 事实。
-	if up.ProviderTimestamp == nil || up.ProviderTimestamp.IsZero() ||
-		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
-		return LimitPoolFactsPayload{}, fmt.Errorf("%w: %w", ErrInvalidLimitPoolFacts, ErrLimitPoolFactsSourceTimeUnknown)
-	}
-	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
-	for _, pool := range []*model.LimitPoolSnapshot{up, down} {
-		sourceAt := pool.ProviderTimestamp.UTC()
-		if pool.ProviderTimestamp.Location() != time.UTC ||
-			sourceAt.After(pool.FetchedAt.UTC()) ||
-			sourceAt.In(marketLocation).Format("2006-01-02") != pool.TradeDate {
-			return LimitPoolFactsPayload{}, fmt.Errorf("%w: %s pool source timestamp is inconsistent with its collection time or trade_date", ErrInvalidLimitPoolFacts, pool.PoolType)
-		}
-	}
 	quality, err := limitPoolQuality(up, down)
 	if err != nil {
 		return LimitPoolFactsPayload{}, err
@@ -110,11 +94,11 @@ func BuildLimitPoolFactsPayload(
 		status = LimitPoolStatusNone
 	}
 
-	// 完整事实由两个池共同组成，采用较晚的来源快照时刻作为保守可用边界。
-	observedAt := up.ProviderTimestamp.UTC()
-	if down.ProviderTimestamp.After(observedAt) {
-		observedAt = down.ProviderTimestamp.UTC()
-	}
+	// 涨跌停池描述的是指定交易日的收盘事实，业务时刻按 A 股收盘边界固定为 15:00。
+	// ProviderTimestamp/FetchedAt 都是来源/系统观察审计时间，不参与历史业务准入。
+	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
+	tradeDate, _ := time.ParseInLocation("2006-01-02", up.TradeDate, marketLocation)
+	observedAt := time.Date(tradeDate.Year(), tradeDate.Month(), tradeDate.Day(), 15, 0, 0, 0, marketLocation).UTC()
 	systemObservedAt := up.FetchedAt.UTC()
 	if down.FetchedAt.After(systemObservedAt) {
 		systemObservedAt = down.FetchedAt.UTC()
