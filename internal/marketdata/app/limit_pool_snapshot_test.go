@@ -49,7 +49,7 @@ func TestBuildLimitPoolFactsSnapshotIsStableAndVerifiable(t *testing.T) {
 
 func TestBuildLimitPoolFactsSnapshotAllowsLaterHistoricalCollection(t *testing.T) {
 	payload := limitPoolTestPayload(t)
-	cutoff := payload.SystemObservedAt.Add(-24 * time.Hour)
+	cutoff := payload.ObservedAt.Add(time.Minute)
 	snapshot, err := BuildLimitPoolFactsSnapshot(payload, limitPoolTestSources(), "service:researchflow", "risk_review", cutoff)
 	if err != nil {
 		t.Fatalf("later-collected historical facts must be accepted: %v", err)
@@ -57,8 +57,11 @@ func TestBuildLimitPoolFactsSnapshotAllowsLaterHistoricalCollection(t *testing.T
 	if err := snapshot.Verify(); err != nil {
 		t.Fatalf("snapshot verification failed: %v", err)
 	}
-	if !snapshot.Payload.ObservedAt.After(cutoff) {
-		t.Fatal("fixture observation must be later than the research cutoff")
+	if snapshot.Payload.ObservedAt.After(cutoff) {
+		t.Fatal("business observation must not exceed the research cutoff")
+	}
+	if !snapshot.Payload.SystemObservedAt.After(cutoff) {
+		t.Fatal("fixture collection time must be later than the research cutoff")
 	}
 }
 
