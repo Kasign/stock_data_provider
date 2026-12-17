@@ -126,7 +126,7 @@ func TestLimitPoolFactsCollectorRejectsReusedSourceAvailableAtAfterCutoff(t *tes
 	collectedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	snapshot := storedLimitPoolFactsSnapshotForTest(t, providerObservedAt, collectedAt)
 	repository := &historicalLimitPoolSnapshotRepository{saved: &snapshot}
-	reader := &historicalLimitPoolReader{}
+	reader := &historicalLimitPoolReader{providerTimestamp: &providerObservedAt}
 	collector, err := NewLimitPoolFactsSnapshotCollector(reader, repository)
 	if err != nil {
 		t.Fatal(err)
