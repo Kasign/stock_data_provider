@@ -243,7 +243,7 @@ func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf ti
 		if !adjustmentFactorVisibleAsOf(value, asOf) {
 			continue
 		}
-		key := strings.Join([]string{value.Symbol, value.TradeDate, value.Source, value.SourceVersion, string(model.NormalizeAdjustmentFactorBasis(value.Basis))}, "|")
+		key := strings.Join([]string{value.Symbol, value.TradeDate, value.Source, string(model.NormalizeAdjustmentFactorBasis(value.Basis))}, "|")
 		fingerprintValue := value
 		fingerprintValue.FetchedAt = time.Time{}
 		fingerprintValue.SystemObservedAt = nil
