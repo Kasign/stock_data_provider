@@ -89,6 +89,12 @@ func TestTushareDailyAvailabilityUpperBoundWaitsForDocumentedUpdateWindow(t *tes
 	if got == nil || !got.Equal(want) {
 		t.Fatalf("availability upper bound = %v, want %s", got, want)
 	}
+	if got := tushareDailyAvailabilityUpperBound("invalid-date", afterReady); got != nil {
+		t.Fatalf("invalid trade date must not produce a source availability time: %s", got)
+	}
+	if got := tushareDailyAvailabilityUpperBound("2026-10-28", time.Time{}); got != nil {
+		t.Fatalf("missing collection audit time must not produce an availability upper bound: %s", got)
+	}
 }
 
 func TestTushareDailyBarsMissingAmountStaysNullAndUnknown(t *testing.T) {
