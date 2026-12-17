@@ -423,6 +423,7 @@ type FundamentalSection struct {
 	// Source/SourceVersion 可覆盖快照级来源，用于明确标记从其他 Provider 补充进来的报表分区。
 	Source           string    `json:"source,omitempty"`
 	SourceVersion    string    `json:"source_version,omitempty"`
+	// FetchedAt/SystemObservedAt 仅记录本地采集与观察过程，不参与历史 PIT 准入。
 	FetchedAt        time.Time `json:"fetched_at,omitempty"`
 	SystemObservedAt time.Time `json:"system_observed_at,omitempty"`
 	Category                 string                         `json:"category"`
