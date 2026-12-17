@@ -92,6 +92,60 @@ func TestMariaDBOrderBookFactsSnapshotSourceObservationAsOfReuse(t *testing.T) {
 	}
 }
 
+func TestMariaDBOrderBookFactsSnapshotRejectsConflictingFactsAtSameSourceTime(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
+	}
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store, err := OpenMySQL(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
+	defer store.Close()
+	if err := applyMigrationsForTest(ctx, store); err != nil {
+		t.Fatalf("migrate Data schema: %v", err)
+	}
+
+	base := validRepositoryOrderBookFactsSnapshot(t)
+	base.Payload.Symbol = "999999.SH"
+	lateCollectionAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	first, err := app.BuildOrderBookFactsSnapshot(
+		base.Payload, base.Manifest.Sources, base.Manifest.CallerRef, base.Manifest.PurposeCode, lateCollectionAt,
+	)
+	if err != nil {
+		t.Fatalf("build first source-time version: %v", err)
+	}
+	secondPayload := base.Payload
+	secondPayload.TradableVolumeShares++
+	second, err := app.BuildOrderBookFactsSnapshot(
+		secondPayload, base.Manifest.Sources, base.Manifest.CallerRef, base.Manifest.PurposeCode, lateCollectionAt,
+	)
+	if err != nil {
+		t.Fatalf("build conflicting source-time version: %v", err)
+	}
+	if err := store.SaveOrderBookFactsSnapshot(ctx, first); err != nil {
+		t.Fatalf("save first source-time version: %v", err)
+	}
+	if err := store.SaveOrderBookFactsSnapshot(ctx, second); err != nil {
+		t.Fatalf("save conflicting source-time version: %v", err)
+	}
+	observedAt, err := time.Parse(time.RFC3339Nano, first.Manifest.ObservedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.GetLatestOrderBookFactsSnapshotAtOrBefore(
+		ctx, first.Manifest.Symbol, first.Manifest.PurposeCode, observedAt.Add(time.Second),
+	)
+	if !errors.Is(err, ErrOrderBookFactsSnapshotConflict) {
+		t.Fatalf("same source time with conflicting business content error=%v, want snapshot conflict", err)
+	}
+}
+
 // 盘口事实快照必须与 close-series / 交易状态事实共用同一张不可变存储，
 // 并按 payload_kind 精确隔离。该测试只在配置真实 MariaDB 时运行。
 func TestMariaDBOrderBookFactsSnapshotSharesImmutableStore(t *testing.T) {
