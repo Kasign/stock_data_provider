@@ -71,10 +71,6 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 	if !asOfFromObservation && !limitPoolTradeDateClosed(tradeDate, systemAsOf) {
 		return "", errors.New("limit-pool facts require a system_as_of at or after the trade date close")
 	}
-	lookupCutoff := systemAsOf
-	if asOfFromObservation {
-		lookupCutoff = time.Now().UTC()
-	}
 	if strings.TrimSpace(purpose) == "" {
 		return "", errors.New("limit-pool facts snapshot purpose is required")
 	}
@@ -86,7 +82,7 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		return "", ErrDataAuthorizationDenied
 	}
 
-	existing, err := c.repository.GetLatestLimitPoolFactsSnapshotAtOrBefore(ctx, symbol, tradeDate, purpose, lookupCutoff)
+	existing, err := c.repository.GetReusableLimitPoolFactsSnapshot(ctx, symbol, tradeDate, purpose)
 	switch {
 	case err == nil:
 		if existing.Manifest.Symbol != symbol || existing.Manifest.TradeDate != tradeDate ||

@@ -49,18 +49,15 @@ func (s *limitPoolSnapshotRepositoryStub) GetLimitPoolFactsSnapshot(_ context.Co
 	return s.saved, nil
 }
 
-func (s *limitPoolSnapshotRepositoryStub) GetLatestLimitPoolFactsSnapshotAtOrBefore(
-	_ context.Context, symbol, tradeDate, purpose string, asOf time.Time,
+func (s *limitPoolSnapshotRepositoryStub) GetReusableLimitPoolFactsSnapshot(
+	_ context.Context, symbol, tradeDate, purpose string,
 ) (app.LimitPoolFactsSnapshot, error) {
 	if s.reuse != nil {
 		return *s.reuse, nil
 	}
 	if s.hasSave && s.saved.Manifest.Symbol == symbol && s.saved.Manifest.TradeDate == tradeDate &&
 		s.saved.Manifest.PurposeCode == purpose {
-		savedAsOf, err := time.Parse(time.RFC3339Nano, s.saved.Manifest.SystemAsOf)
-		if err == nil && !savedAsOf.After(asOf) {
-			return s.saved, nil
-		}
+		return s.saved, nil
 	}
 	return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 }

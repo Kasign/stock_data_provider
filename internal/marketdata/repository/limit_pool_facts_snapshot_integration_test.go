@@ -76,8 +76,8 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reused, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
+	reused, err := store.GetReusableLimitPoolFactsSnapshot(
+		ctx, "600036.SH", "2026-11-27", "risk_review",
 	)
 	if err != nil {
 		t.Fatalf("exact reuse lookup failed: %v", err)
@@ -85,35 +85,11 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	if reused.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
 		t.Fatalf("reuse lookup returned %s, want %s", reused.Manifest.SnapshotRef, snapshot.Manifest.SnapshotRef)
 	}
-	// as-of 语义：更晚的评估时点必须复用更早发布的快照（先采集、后评估）。
-	later, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(30*time.Second),
-	)
-	if err != nil {
-		t.Fatalf("as-of lookup after publication failed: %v", err)
-	}
-	if later.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
-		t.Fatalf("as-of lookup returned %s, want %s", later.Manifest.SnapshotRef, snapshot.Manifest.SnapshotRef)
-	}
-
-	// 研究截止早于采集时间也必须能读取：trade_date 才是业务日期边界。
-	if earlier, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(-time.Hour),
-	); err != nil || earlier.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
-		t.Fatalf("historical cutoff before collection must still reuse exact trade-date facts: ref=%v err=%v", earlier.Manifest.SnapshotRef, err)
-	}
-
-	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-26", "risk_review", systemAsOf,
+	if _, err := store.GetReusableLimitPoolFactsSnapshot(
+		ctx, "600036.SH", "2026-11-26", "risk_review",
 	); !errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound) {
 		t.Fatalf("different trade_date must not be reused, got %v", err)
 	}
-	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(time.Nanosecond),
-	); err != nil {
-		t.Fatalf("a later evaluation instant must reuse the published snapshot: %v", err)
-	}
-
 	// 多条候选时取最新持久化的同交易日快照；研究截止不参与采集版本排序。
 	secondSnapshot, err := app.BuildLimitPoolFactsSnapshot(
 		snapshot.Payload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
@@ -125,14 +101,14 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, secondSnapshot); err != nil {
 		t.Fatalf("save second snapshot: %v", err)
 	}
-	between, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(time.Hour),
+	between, err := store.GetReusableLimitPoolFactsSnapshot(
+		ctx, "600036.SH", "2026-11-27", "risk_review",
 	)
 	if err != nil || between.PayloadFingerprint != snapshot.PayloadFingerprint {
 		t.Fatalf("evaluation between local publications must reuse identical business facts without created_at ordering: snapshot=%+v err=%v", between, err)
 	}
-	latest, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(3*time.Hour),
+	latest, err := store.GetReusableLimitPoolFactsSnapshot(
+		ctx, "600036.SH", "2026-11-27", "risk_review",
 	)
 	if err != nil || latest.PayloadFingerprint != snapshot.PayloadFingerprint {
 		t.Fatalf("later evaluation must reuse the same identical business facts: snapshot=%+v err=%v", latest, err)
@@ -151,8 +127,8 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndExactReuse(t *testing.T) {
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, conflictingSnapshot); err != nil {
 		t.Fatalf("save conflicting limit-pool snapshot: %v", err)
 	}
-	if _, err := store.GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf.Add(5*time.Hour),
+	if _, err := store.GetReusableLimitPoolFactsSnapshot(
+		ctx, "600036.SH", "2026-11-27", "risk_review",
 	); !errors.Is(err, ErrLimitPoolFactsSnapshotConflict) {
 		t.Fatalf("conflicting source contents without revision time must be unavailable, got %v", err)
 	}

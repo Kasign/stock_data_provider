@@ -118,11 +118,10 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return snapshot, nil
 }
 
-// GetLatestLimitPoolFactsSnapshotAtOrBefore 按精确证券、交易日和用途复用历史事实。
-// asOf 只校验调用方传入了有效研究截止时间，不作为快照采集时间或入库时间过滤条件。
+// GetReusableLimitPoolFactsSnapshot 按精确证券、交易日和用途复用历史事实。
 // 同一业务定位存在不同事实内容时，因来源没有修订可用时间，必须返回冲突而不是按 created_at 猜版本。
-func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
-	ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
+func (s *Store) GetReusableLimitPoolFactsSnapshot(
+	ctx context.Context, symbol, tradeDate, purpose string,
 ) (app.LimitPoolFactsSnapshot, error) {
 	if s == nil || s.db == nil {
 		return app.LimitPoolFactsSnapshot{}, errors.New("MariaDB limit-pool facts snapshot storage disabled")
@@ -130,9 +129,8 @@ func (s *Store) GetLatestLimitPoolFactsSnapshotAtOrBefore(
 	if ctx == nil {
 		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts snapshot context is required")
 	}
-	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" ||
-		asOf.IsZero() || asOf.Location() != time.UTC {
-		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date, purpose and UTC research cutoff")
+	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" {
+		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date and purpose")
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref
 FROM market_data_daily_bars_close_series_snapshots

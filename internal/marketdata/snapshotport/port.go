@@ -61,13 +61,10 @@ type OrderBookFactsSnapshotRepository interface {
 type LimitPoolFactsSnapshotRepository interface {
 	SaveLimitPoolFactsSnapshot(ctx context.Context, snapshot app.LimitPoolFactsSnapshot) error
 	GetLimitPoolFactsSnapshot(ctx context.Context, snapshotRef string) (app.LimitPoolFactsSnapshot, error)
-	// GetLatestLimitPoolFactsSnapshotAtOrBefore 取同一证券、交易日、用途下，
-	// system_as_of 不晚于给定评估时点的**最新**涨跌停事实快照（as-of 语义）。
-	//
-	// 涨跌停池按交易日收盘后固化，同一 (symbol, trade_date, purpose) 的事实内容不随
-	// 时间变化，因此允许复用更早发布的快照；交易日身份由 trade_date 精确约束，
-	// 不会跨交易日取到过期事实。
-	GetLatestLimitPoolFactsSnapshotAtOrBefore(
-		ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
+	// GetReusableLimitPoolFactsSnapshot 按证券、交易日、用途复用历史事实。
+	// 只有全部候选的业务内容和来源身份一致时才复用；内容冲突且没有来源修订时间时返回冲突，
+	// 不按 created_at、observed_at 或 system_as_of 猜测哪个版本更早公开。
+	GetReusableLimitPoolFactsSnapshot(
+		ctx context.Context, symbol, tradeDate, purpose string,
 	) (app.LimitPoolFactsSnapshot, error)
 }

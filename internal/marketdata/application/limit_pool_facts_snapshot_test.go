@@ -45,7 +45,7 @@ func (r *historicalLimitPoolSnapshotRepository) SaveLimitPoolFactsSnapshot(_ con
 func (*historicalLimitPoolSnapshotRepository) GetLimitPoolFactsSnapshot(context.Context, string) (app.LimitPoolFactsSnapshot, error) {
 	return app.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 }
-func (r *historicalLimitPoolSnapshotRepository) GetLatestLimitPoolFactsSnapshotAtOrBefore(context.Context, string, string, string, time.Time) (app.LimitPoolFactsSnapshot, error) {
+func (r *historicalLimitPoolSnapshotRepository) GetReusableLimitPoolFactsSnapshot(context.Context, string, string, string) (app.LimitPoolFactsSnapshot, error)
 	r.lookups++
 	if r.saved != nil {
 		return *r.saved, nil
