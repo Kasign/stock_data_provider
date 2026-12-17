@@ -33,11 +33,14 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
 	}
-	// Strict PIT excludes records without verified source availability.
-	// Degraded mode keeps them visible so the Application can mark them unverified.
-	if !request.DegradesAvailability() {
-		query += " HAVING available_at IS NOT NULL"
+	// 显式版本也必须按来源业务可用时间判断；ObservedAt 只作采集审计，不能代替历史准入。
+	// 严格模式拒绝未知可用时间；降级模式允许未知值用于诊断，但仍排除截止点之后公开的版本。
+	if request.DegradesAvailability() {
+		query += " HAVING available_at IS NULL OR available_at <= ?"
+	} else {
+		query += " HAVING available_at IS NOT NULL AND available_at <= ?"
 	}
+	args = append(args, asOf)
 	if request.VersionID == "" {
 		query += " ORDER BY available_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
 	}

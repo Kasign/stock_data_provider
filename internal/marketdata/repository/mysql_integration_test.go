@@ -298,7 +298,8 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if fundamentalRevisionCount != 1 {
 		t.Fatalf("identical fundamentals content must produce one revision, got %d", fundamentalRevisionCount)
 	}
-	fundamentalsFirstAsOf := time.Now().UTC()
+	// 研究截止点早于 v2 的来源可用时间；即使 v2 在截止点之后才采集入库，也必须保留为候选审计记录。
+	fundamentalsFirstAsOf := fundamentalAvailableAtV2.Add(-time.Second)
 	time.Sleep(5 * time.Millisecond)
 	fundamentalAvailableAtV2 := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	fundamentalValueV2 := 120.0
@@ -321,20 +322,26 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if fundamentalRevisionCount != 2 {
 		t.Fatalf("changed fundamentals content must create a second revision, got %d", fundamentalRevisionCount)
 	}
-	fundamentalsSecondAsOf := time.Now().UTC()
-	fundamentalsBeforeRevision, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsFirstAsOf)
-	if err != nil || len(fundamentalsBeforeRevision) != 1 ||
-		fundamentalsBeforeRevision[0].SourceVersion != fundamentalV1.SourceVersion ||
-		fundamentalsBeforeRevision[0].Sections[0].Metrics[0].Value != fundamentalValueV1 ||
-		fundamentalsBeforeRevision[0].Sections[0].AvailableAt == nil ||
-		!fundamentalsBeforeRevision[0].Sections[0].AvailableAt.Equal(fundamentalAvailableAtV1) {
-		t.Fatalf("fundamentals as_of must preserve the first source revision and exact available_at: rows=%+v err=%v", fundamentalsBeforeRevision, err)
+	fundamentalsCandidates, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsFirstAsOf)
+	if err != nil || len(fundamentalsCandidates) != 2 {
+		t.Fatalf("fundamentals repository must retain both source revisions for business-time selection, rows=%+v err=%v", fundamentalsCandidates, err)
 	}
-	fundamentalsAfterRevision, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsSecondAsOf)
-	if err != nil || len(fundamentalsAfterRevision) != 1 ||
-		fundamentalsAfterRevision[0].SourceVersion != fundamentalV2.SourceVersion ||
-		fundamentalsAfterRevision[0].Sections[0].Metrics[0].Value != fundamentalValueV2 {
-		t.Fatalf("fundamentals as_of must select the latest recorded revision: rows=%+v err=%v", fundamentalsAfterRevision, err)
+	var foundV1, foundV2 bool
+	for _, candidate := range fundamentalsCandidates {
+		switch candidate.SourceVersion {
+		case fundamentalV1.SourceVersion:
+			foundV1 = candidate.Sections[0].Metrics[0].Value == fundamentalValueV1 &&
+				candidate.Sections[0].AvailableAt != nil &&
+				candidate.Sections[0].AvailableAt.Equal(fundamentalAvailableAtV1)
+		case fundamentalV2.SourceVersion:
+			foundV2 = candidate.Sections[0].Metrics[0].Value == fundamentalValueV2 &&
+				candidate.Sections[0].AvailableAt != nil &&
+				candidate.Sections[0].AvailableAt.Equal(fundamentalAvailableAtV2) &&
+				candidate.SystemObservedAt != nil && candidate.SystemObservedAt.After(fundamentalsFirstAsOf)
+		}
+	}
+	if !foundV1 || !foundV2 {
+		t.Fatalf("repository must retain exact source availability and post-cutoff observation audit for both revisions: rows=%+v", fundamentalsCandidates)
 	}
 
 	// Valuations：验证批量请求指纹、来源修订和 as_of 版本选择。

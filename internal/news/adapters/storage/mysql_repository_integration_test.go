@@ -1465,9 +1465,13 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("changed evidence version error=%v authorization_callback_called=%t, want invalid query before authorization",
 			changedVersionErr, authorizationCallbackCalled)
 	}
-	atVersion.SystemAsOf = secondVersion.Version.ObservedAt.Add(-time.Second)
+	if secondVersion.AvailableAt == nil {
+		t.Fatal("second evidence version must have verified source availability for the explicit-version PIT test")
+	}
+	// 历史准入以来源公开时间为准，不以本地 Observation/Version 的采集时间为准。
+	atVersion.SystemAsOf = secondVersion.AvailableAt.Add(-time.Second)
 	if _, err := repository.GetEvidenceVersionAt(ctx, atVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("explicit future version error = %v, want PIT not found", err)
+		t.Fatalf("explicit version before source availability error = %v, want PIT not found", err)
 	}
 
 	listRequest := app.ListEvidenceRequest{
