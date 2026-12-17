@@ -158,11 +158,10 @@ ORDER BY created_at DESC LIMIT 1`,
 }
 
 // GetLatestOrderBookFactsSnapshotAtOrBefore 取同一证券、用途下，
-// system_as_of 不晚于 asOf 的最新盘口事实快照。
+// 来源 observed_at 不晚于研究 cutoff 的最新盘口事实快照。
 //
-// manifest_json 中的 system_as_of 是变长 RFC3339Nano 字符串，SQL 字符串比较不可靠；
-// 先按身份收窄候选，再在 Go 侧解析取最大值。新鲜度由消费侧绑定校验负责，
-// 这里只保证 PIT 上界，不把「最新一条」无条件当成当前事实。
+// observed_at 是来源业务时刻；manifest.system_as_of 是快照生成时使用的评估时刻，
+// 不能用后者过滤事后补采的历史事实。时间字符串在 Go 侧解析比较，避免 SQL 字符串排序错误。
 func (s *Store) GetLatestOrderBookFactsSnapshotAtOrBefore(
 	ctx context.Context, symbol, purpose string, asOf time.Time,
 ) (app.OrderBookFactsSnapshot, error) {
@@ -176,7 +175,7 @@ func (s *Store) GetLatestOrderBookFactsSnapshotAtOrBefore(
 		asOf.IsZero() || asOf.Location() != time.UTC {
 		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts reuse requires canonical symbol, purpose and UTC as-of instant")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))
+	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.observed_at'))
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
@@ -197,7 +196,7 @@ WHERE payload_kind=?
 		}
 		candidate, parseErr := time.Parse(time.RFC3339Nano, rawAsOf)
 		if parseErr != nil {
-			return app.OrderBookFactsSnapshot{}, fmt.Errorf("reusable order-book facts snapshot %s has a non-canonical system_as_of %q", snapshotRef, rawAsOf)
+			return app.OrderBookFactsSnapshot{}, fmt.Errorf("reusable order-book facts snapshot %s has a non-canonical observed_at %q", snapshotRef, rawAsOf)
 		}
 		if candidate.After(asOf) {
 			continue
