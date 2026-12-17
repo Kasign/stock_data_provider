@@ -80,7 +80,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if record.AvailableAt.After(systemAsOf) {
 		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
 			Reason: app.TradingFactsInputPITUnavailable,
-			Detail:     "source_business_available_time_after_research_cutoff",
+			Detail: "source_business_available_time_after_research_cutoff",
 		}
 	}
 
