@@ -726,8 +726,9 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 			if publicationDate == "" {
 				publicationDate = announcementDate
 			}
-			// 未来公告版本不进入本次采集快照；日期缺失的行仍保留，但不能用于 PIT。
-			if publicationDate != "" && publicationDate > today {
+			// 任一来源公告日期落在未来都不进入本次快照，避免保留相互矛盾的日期元数据。
+			if (announcementDate != "" && announcementDate > today) ||
+				(actualAnnouncementDate != "" && actualAnnouncementDate > today) {
 				continue
 			}
 
