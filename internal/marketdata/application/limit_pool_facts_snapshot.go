@@ -97,7 +97,27 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		if !asOfFromObservation && existing.Payload.ObservedAt.After(systemAsOf) {
 			return "", &app.LimitPoolFactsInputError{
 				Reason: app.LimitPoolFactsInputSourceUnavailable,
-				Detail: "reused_source_business_available_time_after_research_cutoff",
+				Detail: "reused_business_trade_date_after_research_cutoff",
+			}
+		}
+		if !asOfFromObservation {
+			reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
+			if parseErr != nil {
+				return "", errors.New("reused limit-pool facts snapshot has an invalid system_as_of")
+			}
+			if reusedSystemAsOf.After(systemAsOf) {
+				// 事后采集的历史事实可以复用，但 Manifest 必须绑定当前 Run cutoff；
+				// Payload.SystemObservedAt 保留真实的晚采集时间，不参与 PIT 准入。
+				rebound, buildErr := app.BuildLimitPoolFactsSnapshot(
+					existing.Payload, existing.Manifest.Sources, callerRef, purpose, systemAsOf,
+				)
+				if buildErr != nil {
+					return "", fmt.Errorf("rebind historical limit-pool facts snapshot to research cutoff: %w", buildErr)
+				}
+				if saveErr := c.repository.SaveLimitPoolFactsSnapshot(ctx, rebound); saveErr != nil {
+					return "", fmt.Errorf("persist cutoff-bound limit-pool facts snapshot: %w", saveErr)
+				}
+				return rebound.Manifest.SnapshotRef, nil
 			}
 		}
 		return existing.Manifest.SnapshotRef, nil
