@@ -22,6 +22,14 @@ func (s *DataService) SetFundamentalsProviders(providers []provider.Fundamentals
 func (s *DataService) FundamentalsProviders() []provider.FundamentalsProvider {
 	return append([]provider.FundamentalsProvider(nil), s.fundamentalsProviders...)
 }
+
+func (s *DataService) SetFundamentalStatementProviders(providers []provider.FundamentalStatementsProvider) {
+	s.fundamentalStatementProviders = append([]provider.FundamentalStatementsProvider(nil), providers...)
+}
+
+func (s *DataService) FundamentalStatementProviders() []provider.FundamentalStatementsProvider {
+	return append([]provider.FundamentalStatementsProvider(nil), s.fundamentalStatementProviders...)
+}
 func fundamentalPeriodEnd(year, quarter int) string {
 	return time.Date(year, time.Month(quarter*3+1), 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 }
