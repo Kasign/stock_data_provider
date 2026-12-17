@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
-	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
 )
@@ -51,34 +50,34 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	symbol, tradeDate string,
 	systemAsOf time.Time,
 	callerRef, purpose string,
-) (app.SecurityTradingStatusFactsSnapshot, error) {
+) (SecurityTradingStatusFactsSnapshotReferences, error) {
 	if ctx == nil {
-		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot context is nil")
+		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot context is nil")
 	}
 	symbol = strings.TrimSpace(symbol)
 	tradeDate = strings.TrimSpace(tradeDate)
 	callerRef = strings.TrimSpace(callerRef)
 	purpose = strings.TrimSpace(purpose)
 	if symbol == "" || tradeDate == "" || callerRef == "" || purpose == "" {
-		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot identity is incomplete")
+		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot identity is incomplete")
 	}
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
-		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot system_as_of must be UTC")
+		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot system_as_of must be UTC")
 	}
 
 	// 必须先重新读取并验证来源业务时间，不能先复用旧快照绕过历史准入。
 	record, err := c.reader.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, systemAsOf)
 	if err != nil {
-		return app.SecurityTradingStatusFactsSnapshot{}, classifyTradingStatusReadError(err)
+		return SecurityTradingStatusFactsSnapshotReferences{}, classifyTradingStatusReadError(err)
 	}
 	if record.AvailableAt == nil || record.AvailableAt.IsZero() {
-		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+		return SecurityTradingStatusFactsSnapshotReferences{}, &app.TradingFactsInputError{
 			Reason: app.TradingFactsInputPITUnavailable,
 			Detail: "source_business_available_time_unknown",
 		}
 	}
 	if record.AvailableAt.After(systemAsOf) {
-		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+		return SecurityTradingStatusFactsSnapshotReferences{}, &app.TradingFactsInputError{
 			Reason: app.TradingFactsInputPITUnavailable,
 			Detail: "source_business_available_time_after_research_cutoff",
 		}
@@ -86,13 +85,13 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 
 	payload, err := buildTradingStatusFactsPayload(record, symbol, tradeDate)
 	if err != nil {
-		return app.SecurityTradingStatusFactsSnapshot{}, err
+		return SecurityTradingStatusFactsSnapshotReferences{}, err
 	}
 	snapshot, err := app.BuildSecurityTradingStatusFactsSnapshot(
 		payload, tradingStatusFactsSources(record), callerRef, purpose, systemAsOf, record.AvailableAt.UTC(),
 	)
 	if err != nil {
-		return app.SecurityTradingStatusFactsSnapshot{}, err
+		return SecurityTradingStatusFactsSnapshotReferences{}, err
 	}
 
 	// 仅当旧快照的业务可用时间和完整 Payload 都与本次已验证结果一致时才复用。
@@ -103,33 +102,39 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if lookupErr == nil {
 		existingAvailableAt, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.AvailableAt)
 		if parseErr != nil {
-			return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("existing trading-status facts snapshot has invalid available_at: %w", parseErr)
+			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("existing trading-status facts snapshot has invalid available_at: %w", parseErr)
 		}
 		sameOwner := existing.Manifest.CallerRef == callerRef && existing.Manifest.PurposeCode == purpose
 		if sameOwner && existingAvailableAt.Equal(record.AvailableAt.UTC()) &&
 			existing.PayloadFingerprint == snapshot.PayloadFingerprint {
 			snapshot = existing
 		} else if sameOwner && !existingAvailableAt.Before(record.AvailableAt.UTC()) {
-			return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+			return SecurityTradingStatusFactsSnapshotReferences{}, &app.TradingFactsInputError{
 				Reason: app.TradingFactsInputPITUnavailable,
 				Detail: "stored_source_business_version_conflicts_with_current_pit_record",
 			}
 		} else if err := c.repository.SaveSecurityTradingStatusFactsSnapshot(ctx, snapshot); err != nil {
-			return app.SecurityTradingStatusFactsSnapshot{}, err
+			return SecurityTradingStatusFactsSnapshotReferences{}, err
 		}
-	} else if errors.Is(lookupErr, repository.ErrSecurityTradingStatusFactsSnapshotNotFound) {
+	} else if errors.Is(lookupErr, snapshotport.ErrSecurityTradingStatusFactsSnapshotNotFound) {
 		if err := c.repository.SaveSecurityTradingStatusFactsSnapshot(ctx, snapshot); err != nil {
-			return app.SecurityTradingStatusFactsSnapshot{}, err
+			return SecurityTradingStatusFactsSnapshotReferences{}, err
 		}
 	} else {
-		return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("lookup existing trading-status facts snapshot: %w", lookupErr)
+		return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("lookup existing trading-status facts snapshot: %w", lookupErr)
 	}
 
-	snapshotRef := snapshot.SnapshotRef
+	snapshotRef := snapshot.Manifest.SnapshotRef
 	if snapshotRef == "" {
-		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot ref is empty")
+		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot ref is empty")
 	}
-	return c.owner.IssueFor(ctx, snapshotRef, callerRef, purpose)
+	authorizationRef, err := c.owner.IssueFor(ctx, snapshotRef, callerRef, purpose)
+	if err != nil {
+		return SecurityTradingStatusFactsSnapshotReferences{}, err
+	}
+	return SecurityTradingStatusFactsSnapshotReferences{
+		SnapshotRef: snapshotRef, AuthorizationRef: authorizationRef,
+	}, nil
 }
 func buildTradingStatusFactsPayload(
 	record *model.SecurityTradingStatusSnapshot,
