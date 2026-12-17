@@ -9,6 +9,47 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflictingBusinessValues(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	base := model.DailyBar{
+		Symbol: "600519.SH", TradeDate: "2026-12-11", Period: "1d",
+		Open: 100, High: 110, Low: 90, Close: 105,
+		AdjustmentBasis: model.AdjustmentNone, Source: "tushare", SourceVersion: "adapter-v1",
+		FetchedAt: fetchedAt, NormalizedAt: fetchedAt, SystemObservedAt: &fetchedAt,
+		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
+		NormalizationVer: "daily-bars-v2",
+		ExactValues: &model.DailyBarExactValues{Open: "100", High: "110", Low: "90", Close: "105"},
+	}
+	duplicate := base
+	duplicate.SourceVersion = "adapter-v2"
+	duplicate.FetchedAt = fetchedAt.Add(time.Hour)
+	duplicate.NormalizedAt = duplicate.FetchedAt
+	duplicate.SystemObservedAt = &duplicate.FetchedAt
+	duplicate.RecordedAt = &duplicate.FetchedAt
+	got, ambiguous := collapseDailyBarRevisions([]model.DailyBar{base, duplicate})
+	if ambiguous != 0 || len(got) != 1 {
+		t.Fatalf("identical duplicate collection should collapse: got=%d ambiguous=%d", len(got), ambiguous)
+	}
+	if !got[0].FetchedAt.Equal(duplicate.FetchedAt) {
+		t.Fatalf("collapsed audit record should retain the newest collection time: got %s want %s", got[0].FetchedAt, duplicate.FetchedAt)
+	}
+
+	conflict := duplicate
+	conflict.Close = 106
+	conflict.ExactValues = &model.DailyBarExactValues{Open: "100", High: "110", Low: "90", Close: "106"}
+	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, conflict})
+	if ambiguous != 1 || len(got) != 0 {
+		t.Fatalf("conflicting business revisions must be excluded: got=%d ambiguous=%d", len(got), ambiguous)
+	}
+
+	otherSource := base
+	otherSource.Source = "baostock"
+	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, otherSource})
+	if ambiguous != 0 || len(got) != 2 {
+		t.Fatalf("different providers are independent source series: got=%d ambiguous=%d", len(got), ambiguous)
+	}
+}
+
 func TestDailyBarsAsOfRequiresRevisionStorage(t *testing.T) {
 	svc := &DataService{defaultBars: 200, maxBars: 2000}
 	asOf := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)

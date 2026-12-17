@@ -3999,6 +3999,85 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 	return validated, dedupeStrings(warnings), "", false
 }
 
+// collapseDailyBarRevisions 按业务内容折叠重复采集，并排除无法确定来源修订顺序的冲突日期。
+// 本地采集/入库/观察时间和 Provider 适配器版本只作审计，不参与业务内容指纹。
+func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, int) {
+	type revisionGroup struct {
+		fingerprint string
+		bar         model.DailyBar
+		ambiguous   bool
+	}
+	groups := make(map[string]*revisionGroup, len(bars))
+	order := make([]string, 0, len(bars))
+	for _, candidate := range bars {
+		key := strings.Join([]string{
+			candidate.Symbol, candidate.TradeDate, candidate.Period,
+			string(candidate.AdjustmentBasis), candidate.Source,
+		}, "\x00")
+		fingerprint := dailyBarBusinessFingerprint(candidate)
+		group := groups[key]
+		if group == nil {
+			groups[key] = &revisionGroup{fingerprint: fingerprint, bar: candidate}
+			order = append(order, key)
+			continue
+		}
+		if group.fingerprint != fingerprint {
+			group.ambiguous = true
+			continue
+		}
+		for _, reason := range candidate.QualityReasons {
+			appendReasonOnce(&group.bar.QualityReasons, reason)
+		}
+		if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
+			group.bar.QualityStatus = model.QualityDegraded
+		}
+		// 只在业务内容完全一致时选较新的审计记录，不改变历史业务值。
+		if candidate.FetchedAt.After(group.bar.FetchedAt) {
+			qualityStatus, qualityReasons := group.bar.QualityStatus, append([]string(nil), group.bar.QualityReasons...)
+			group.bar = candidate
+			group.bar.QualityStatus = qualityStatus
+			group.bar.QualityReasons = qualityReasons
+		}
+	}
+	out := make([]model.DailyBar, 0, len(groups))
+	ambiguous := 0
+	for _, key := range order {
+		group := groups[key]
+		if group.ambiguous {
+			ambiguous++
+			continue
+		}
+		out = append(out, group.bar)
+	}
+	return out, ambiguous
+}
+
+func dailyBarBusinessFingerprint(bar model.DailyBar) string {
+	exactValues := bar.ExactValues
+	bar.ExactValues = nil
+	bar.FetchedAt = time.Time{}
+	bar.NormalizedAt = time.Time{}
+	bar.SystemObservedAt = nil
+	bar.RecordedAt = nil
+	bar.ProviderTime = nil
+	bar.AdjustmentFactorSystemObservedAt = nil
+	bar.SourceVersion = ""
+	bar.RequestID = ""
+	bar.FallbackFrom = ""
+	bar.FallbackReason = ""
+	bar.QualityStatus = ""
+	bar.QualityReasons = nil
+	payload, err := json.Marshal(bar)
+	if err != nil {
+		return "invalid-business-payload:" + bar.Symbol + ":" + bar.TradeDate + ":" + bar.Source
+	}
+	exactPayload, err := json.Marshal(exactValues)
+	if err != nil {
+		return "invalid-exact-payload:" + bar.Symbol + ":" + bar.TradeDate + ":" + bar.Source
+	}
+	return string(payload) + "\x00" + string(exactPayload)
+}
+
 func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
 	type group struct {
 		key             string
@@ -4094,6 +4173,9 @@ func pitDailyBarsAbsenceMessage(
 				strings.Join(otherBases, ","))
 		}
 		return message
+	case candidates == 0 && coherenceErr != "":
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no unambiguous business revision is available: %s",
+			revisions, basis, coherenceErr)
 	case candidates == 0:
 		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/audit metadata)",
 			revisions, basis)
@@ -5123,6 +5205,14 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if err != nil {
 		return nil, nil, coverageEvidence, wrapPITStorageFailure(err)
 	}
+	storedRevisionCount := len(revisions)
+	revisions, ambiguousRevisionCount := collapseDailyBarRevisions(revisions)
+	var warnings []string
+	var ambiguityDetail string
+	if ambiguousRevisionCount > 0 {
+		warnings = append(warnings, "daily_bar_source_revision_ambiguous")
+		ambiguityDetail = fmt.Sprintf("%d source/trade-date revision group(s) have conflicting business values and no verified source revision time", ambiguousRevisionCount)
+	}
 	candidates := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
@@ -5137,11 +5227,19 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		candidates = append(candidates, bar)
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
-	if len(coherent) == 0 {
-		return nil, nil, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
-			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, len(revisions), len(candidates), coherenceErr))
+	if ambiguityDetail != "" {
+		if coherenceErr != "" {
+			coherenceErr = ambiguityDetail + "; " + coherenceErr
+		} else {
+			coherenceErr = ambiguityDetail
+		}
 	}
-	bars, warnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
+	if len(coherent) == 0 {
+		return nil, warnings, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
+			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, storedRevisionCount, len(candidates), coherenceErr))
+	}
+	bars, normalizationWarnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
+	warnings = append(warnings, normalizationWarnings...)
 	if basis != model.AdjustmentNone {
 		// 因子是稀疏的公司行动事件记录；重建区间首根 K 线时也需要读取 start 之前最近一次已知因子。
 		// 空 start 只扩大事件历史读取范围，as_of 可见性仍由 Repository 与 Service 双重限制。
