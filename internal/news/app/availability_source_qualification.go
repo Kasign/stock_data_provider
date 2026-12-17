@@ -66,10 +66,10 @@ type AvailabilitySourceQualification struct {
 	VersionBindingRef        string
 	// VersionBindingVerified 表示官方证据已证明时间字段绑定到具体不可变内容版本。
 	// 仅有 source/item ID 或本地 VersionNo 不足以置为 true。
-	VersionBindingVerified   bool
-	RawResponseSampleHash    string
-	Status                   AvailabilitySourceQualificationStatus
-	EffectiveAt              time.Time
+	VersionBindingVerified bool
+	RawResponseSampleHash  string
+	Status                 AvailabilitySourceQualificationStatus
+	EffectiveAt            time.Time
 	RevokedAt                *time.Time
 }
 
