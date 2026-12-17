@@ -184,15 +184,9 @@ AND NOT EXISTS (
  WHERE n.symbol=v.symbol AND n.trade_date=v.trade_date AND n.source=v.source
  AND n.source_version=v.source_version AND n.factor_basis=v.factor_basis
  AND n.available_at IS NOT NULL AND n.available_at<=?
- AND (
-   n.available_at>v.available_at OR
-   (n.available_at=v.available_at AND (
-   n.available_at>v.available_at OR
-   (n.available_at=v.available_at AND (n.recorded_at>v.recorded_at OR (n.recorded_at=v.recorded_at AND n.id>v.id)))
- ))
- )
+ AND n.available_at>v.available_at
 )
-ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v.recorded_at DESC`,
+ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v.available_at DESC,v.recorded_at DESC`,
 		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC)
 	if err != nil {
 		return nil, fmt.Errorf("query adjustment-factor revisions: %w", err)
@@ -355,9 +349,9 @@ AND NOT EXISTS (
  SELECT 1 FROM market_data_corporate_action_versions n
  WHERE n.symbol=v.symbol AND n.provider_event_id=v.provider_event_id AND n.source=v.source
  AND n.available_at IS NOT NULL AND n.available_at<=?
- AND (n.recorded_at>v.recorded_at OR (n.recorded_at=v.recorded_at AND n.id>v.id))
+ AND n.available_at>v.available_at
 )
-ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.recorded_at DESC`,
+ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.available_at DESC,v.recorded_at DESC`,
 		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC)
 	if err != nil {
 		return nil, fmt.Errorf("query corporate-action revisions: %w", err)
