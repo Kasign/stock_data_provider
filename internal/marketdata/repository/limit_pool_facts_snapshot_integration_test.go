@@ -127,9 +127,11 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceTimeReuse(t *testing.T) 
 		ctx, "600036.SH", "2026-11-27", "risk_review", systemAsOf,
 	)
 	betweenFingerprint, fingerprintErr := limitPoolFactsBusinessFingerprint(between)
-	if err != nil || fingerprintErr != nil || betweenFingerprint != snapshotBusinessFingerprint(t, snapshot) ||
-		!between.Payload.ObservedAt.Equal(sourceAt) {
-		t.Fatalf("same source-time duplicate reuse=%+v err=%v fingerprint_err=%v", between, err, fingerprintErr)
+	expectedFingerprint, expectedFingerprintErr := limitPoolFactsBusinessFingerprint(snapshot)
+	if err != nil || fingerprintErr != nil || expectedFingerprintErr != nil ||
+		betweenFingerprint != expectedFingerprint || !between.Payload.ObservedAt.Equal(sourceAt) {
+		t.Fatalf("same source-time duplicate reuse=%+v err=%v fingerprint_err=%v expected_fingerprint_err=%v",
+			between, err, fingerprintErr, expectedFingerprintErr)
 	}
 
 	// 来源业务时刻更晚的版本只对更晚 cutoff 可见；早期 cutoff 仍选择早期来源版本。
