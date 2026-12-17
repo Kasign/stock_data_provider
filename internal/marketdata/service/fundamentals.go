@@ -63,6 +63,15 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 			return fmt.Errorf("unsupported or duplicate fundamentals section %q", section.Category)
 		}
 		seen[section.Category] = true
+		if (strings.TrimSpace(section.Source) == "") != (strings.TrimSpace(section.SourceVersion) == "") {
+			return fmt.Errorf("fundamentals section %s has incomplete source attribution", section.Category)
+		}
+		if section.SourceVersion != "" && !hasIdentifiableSourceVersion(section.SourceVersion) {
+			return fmt.Errorf("fundamentals section %s has invalid source_version", section.Category)
+		}
+		if len(section.Versions) > 0 && (strings.TrimSpace(section.Source) == "" || strings.TrimSpace(section.SourceVersion) == "") {
+			return fmt.Errorf("fundamentals section %s statement versions require explicit source attribution", section.Category)
+		}
 		sectionHasData := len(section.Metrics) > 0
 		for _, version := range section.Versions {
 			if len(version.Metrics) > 0 {
@@ -486,12 +495,13 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			if !section.HasData {
 				continue
 			}
-			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
+			sectionSource, sectionSourceVersion := fundamentalSectionSource(candidate, section)
+			sectionKey := sectionSource + "\x00" + sectionSourceVersion + "\x00" + section.Category
 			if statementVersionConflicts[sectionKey] {
-				blocked := unknownSectionsBySource[candidate.Source]
+				blocked := unknownSectionsBySource[sectionSource]
 				if blocked == nil {
 					blocked = make(map[string]struct{})
-					unknownSectionsBySource[candidate.Source] = blocked
+					unknownSectionsBySource[sectionSource] = blocked
 				}
 				blocked[section.Category] = struct{}{}
 				continue
@@ -504,10 +514,10 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 				}
 			}
 			if unknownStatementVersion {
-				blocked := unknownSectionsBySource[candidate.Source]
+				blocked := unknownSectionsBySource[sectionSource]
 				if blocked == nil {
 					blocked = make(map[string]struct{})
-					unknownSectionsBySource[candidate.Source] = blocked
+					unknownSectionsBySource[sectionSource] = blocked
 				}
 				// 同一报表类别存在公开日期未知的内容版本时，不允许从该来源更早版本回退。
 				blocked[section.Category] = struct{}{}
@@ -523,10 +533,10 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			if hasPublicationTime && !fundamentalsSectionRevisionTimeUnknown(section) {
 				continue
 			}
-			blocked := unknownSectionsBySource[candidate.Source]
+			blocked := unknownSectionsBySource[sectionSource]
 			if blocked == nil {
 				blocked = make(map[string]struct{})
-				unknownSectionsBySource[candidate.Source] = blocked
+				unknownSectionsBySource[sectionSource] = blocked
 			}
 			blocked[section.Category] = struct{}{}
 		}
@@ -544,25 +554,28 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		if filtered == nil {
 			continue
 		}
-		if blocked := unknownSectionsBySource[candidate.Source]; len(blocked) > 0 {
-			filtered.HasData = false
-			for sectionIndex := range filtered.Sections {
-				section := &filtered.Sections[sectionIndex]
+		filtered.HasData = false
+		unknownSourceExcluded := false
+		for sectionIndex := range filtered.Sections {
+			section := &filtered.Sections[sectionIndex]
+			sectionSource, _ := fundamentalSectionSource(candidate, *section)
+			if blocked := unknownSectionsBySource[sectionSource]; len(blocked) > 0 {
 				if _, unavailable := blocked[section.Category]; unavailable {
 					section.HasData = false
 					section.Metrics = []model.FundamentalMetric{}
 					section.Versions = nil
 					section.QualityStatus = model.QualityUnknown
 					section.QualityReasons = appendReason(section.QualityReasons, "pit_section_excluded_source_revision_time_unknown")
-				}
-				if section.HasData && fundamentalSectionHasUsableData(*section) {
-					filtered.HasData = true
+					unknownSourceExcluded = true
 				}
 			}
-			if filtered.HasData {
-				filtered.QualityStatus = model.QualityDegraded
-				filtered.QualityReasons = appendReason(filtered.QualityReasons, "pit_excluded_source_revision_time_unknown_sections")
+			if section.HasData && fundamentalSectionHasUsableData(*section) {
+				filtered.HasData = true
 			}
+		}
+		if filtered.HasData && unknownSourceExcluded {
+			filtered.QualityStatus = model.QualityDegraded
+			filtered.QualityReasons = appendReason(filtered.QualityReasons, "pit_excluded_source_revision_time_unknown_sections")
 		}
 		if !filtered.HasData {
 			continue
@@ -620,6 +633,18 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 }
 
 // fundamentalsBusinessFingerprint 只比较财务业务内容与来源业务时间，不把质量标签当作内容修订。
+func fundamentalSectionSource(snapshot *model.FundamentalsSnapshot, section model.FundamentalSection) (string, string) {
+	source := strings.TrimSpace(section.Source)
+	sourceVersion := strings.TrimSpace(section.SourceVersion)
+	if source == "" && snapshot != nil {
+		source = strings.TrimSpace(snapshot.Source)
+	}
+	if sourceVersion == "" && snapshot != nil {
+		sourceVersion = strings.TrimSpace(snapshot.SourceVersion)
+	}
+	return source, sourceVersion
+}
+
 // mergeFundamentalStatementVersions 将 append-only 本地快照中曾经观察到的来源报表行合并到每个候选快照。
 //
 // Tushare 当前接口可能只返回某个 report_type 的当前行；后续抓取不能抹掉本地已保存的早期来源行。
@@ -642,7 +667,8 @@ func mergeFundamentalStatementVersions(
 			if len(section.Versions) == 0 {
 				continue
 			}
-			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
+			sectionSource, sectionSourceVersion := fundamentalSectionSource(candidate, section)
+			sectionKey := sectionSource + "\x00" + sectionSourceVersion + "\x00" + section.Category
 			versions := versionsBySection[sectionKey]
 			if versions == nil {
 				versions = make(map[string]model.FundamentalStatementVersion)
@@ -667,7 +693,8 @@ func mergeFundamentalStatementVersions(
 		candidate := &snapshots[index]
 		for sectionIndex := range candidate.Sections {
 			section := &candidate.Sections[sectionIndex]
-			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
+			sectionSource, sectionSourceVersion := fundamentalSectionSource(candidate, *section)
+			sectionKey := sectionSource + "\x00" + sectionSourceVersion + "\x00" + section.Category
 			versions := versionsBySection[sectionKey]
 			if len(versions) == 0 {
 				continue
@@ -702,6 +729,8 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 		Unit  string  `json:"unit"`
 	}
 	type sectionBusinessValue struct {
+		Source          string                `json:"source,omitempty"`
+		SourceVersion   string                `json:"source_version,omitempty"`
 		Category        string                `json:"category"`
 		ReportDate      string                `json:"report_date"`
 		PublicationDate string                `json:"publication_date"`
@@ -713,6 +742,7 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 	normalized := make([]sectionBusinessValue, 0, len(sections))
 	for _, section := range sections {
 		value := sectionBusinessValue{
+			Source: section.Source, SourceVersion: section.SourceVersion,
 			Category: section.Category, ReportDate: section.ReportDate,
 			PublicationDate: section.PublicationDate, AvailableAt: section.AvailableAt,
 			HasData: section.HasData, Metrics: make([]metricBusinessValue, 0, len(section.Metrics)),
