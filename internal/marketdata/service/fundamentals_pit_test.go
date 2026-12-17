@@ -183,21 +183,43 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 }
 
 func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
-	first := []model.FundamentalSection{{
-		Category: "profitability", ReportDate: "2025-12-31", PublicationDate: "2026-03-20",
-		HasData: true, QualityStatus: model.QualityValid,
-		Metrics: []model.FundamentalMetric{{Key: "roe", Value: 0.12, Unit: "ratio", SourceField: "roe"}},
-	}}
-	second := append([]model.FundamentalSection(nil), first...)
-	second[0].QualityStatus = model.QualityDegraded
-	second[0].QualityReasons = []string{"provider_partial"}
-	second[0].Metrics[0].Name = "Return on Equity"
-	second[0].Metrics[0].SourceField = "roeAvg"
-	if fundamentalsBusinessFingerprint(first) != fundamentalsBusinessFingerprint(second) {
-		t.Fatal("quality metadata must not turn identical financial facts into conflicting business revisions")
+	first := []model.FundamentalSection{
+		{
+			Category: "profitability", ReportDate: "2025-12-31", PublicationDate: "2026-03-20",
+			HasData: true, QualityStatus: model.QualityValid,
+			Metrics: []model.FundamentalMetric{
+				{Key: "roe", Value: 0.12, Unit: "ratio", Name: "ROE", SourceField: "roe"},
+				{Key: "roa", Value: 0.08, Unit: "ratio", Name: "ROA", SourceField: "roa"},
+			},
+		},
+		{
+			Category: "solvency", ReportDate: "2025-12-31", PublicationDate: "2026-03-20",
+			HasData: true, QualityStatus: model.QualityValid,
+			Metrics: []model.FundamentalMetric{
+				{Key: "debt_ratio", Value: 0.31, Unit: "ratio", Name: "Debt Ratio", SourceField: "debtRatio"},
+			},
+		},
 	}
-	second[0].Metrics = append([]model.FundamentalMetric(nil), first[0].Metrics...)
-	second[0].Metrics[0].Value = 0.13
+	second := append([]model.FundamentalSection(nil), first...)
+	for index := range second {
+		second[index].Metrics = append([]model.FundamentalMetric(nil), first[index].Metrics...)
+		second[index].QualityStatus = model.QualityDegraded
+		second[index].QualityReasons = []string{"provider_partial"}
+		for metricIndex := range second[index].Metrics {
+			second[index].Metrics[metricIndex].Name = "provider display name"
+			second[index].Metrics[metricIndex].SourceField = "provider_specific_field"
+		}
+	}
+	second[0], second[1] = second[1], second[0]
+	for index := range second {
+		for left, right := 0, len(second[index].Metrics)-1; left < right; left, right = left+1, right-1 {
+			second[index].Metrics[left], second[index].Metrics[right] = second[index].Metrics[right], second[index].Metrics[left]
+		}
+	}
+	if fundamentalsBusinessFingerprint(first) != fundamentalsBusinessFingerprint(second) {
+		t.Fatal("quality, provider labels, and input ordering must not turn identical financial facts into conflicting revisions")
+	}
+	second[1].Metrics[0].Value = 0.13
 	if fundamentalsBusinessFingerprint(first) == fundamentalsBusinessFingerprint(second) {
 		t.Fatal("different financial metric values must produce different business fingerprints")
 	}
