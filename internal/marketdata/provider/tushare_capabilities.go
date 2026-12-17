@@ -812,8 +812,9 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 	}
 
 	if len(versions) == 0 {
+		fetchedAt := time.Now().UTC()
 		return model.FundamentalSection{
-			Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: time.Now().UTC(),
+			Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: &fetchedAt,
 			Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
 			Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityUnknown,
 			QualityReasons: []string{"no_statement_versions_for_requested_period"},
@@ -829,8 +830,9 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 		return versions[i].VersionKey < versions[j].VersionKey
 	})
 
+	fetchedAt := time.Now().UTC()
 	section := model.FundamentalSection{
-		Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: time.Now().UTC(),
+		Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: &fetchedAt,
 		Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
 		Versions: versions, Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityValid,
 	}
@@ -1109,8 +1111,9 @@ func (p *Tushare) fetchFundamentalStatementSections(
 			if isTusharePermissionError(statementErr) {
 				reason = "provider_statement_endpoint_permission_denied"
 			}
+			fetchedAt := time.Now().UTC()
 			section = model.FundamentalSection{
-				Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: time.Now().UTC(),
+				Source: "tushare", SourceVersion: tushareFundamentalsVersion, FetchedAt: &fetchedAt,
 				Category: definition.category, ReportDate: periodDate, Metrics: []model.FundamentalMetric{},
 				QualityStatus: model.QualityDegraded, QualityReasons: []string{reason},
 			}
