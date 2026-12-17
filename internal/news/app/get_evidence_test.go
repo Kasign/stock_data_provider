@@ -172,10 +172,33 @@ func TestGetEvidenceAllowsConservativeDisclosureBoundaryAfterObservation(t *test
 	}
 }
 
+func TestGetEvidenceAllowsLateObservationWhenSourceVersionWasAlreadyAvailable(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	lateObservedAt := request.SystemAsOf.Add(time.Minute)
+	pit.Observation.ObservedAt = lateObservedAt
+	pit.Version.ObservedAt = lateObservedAt
+	pit.Version.ObservationID = pit.Observation.ID
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("late observation must not reject verified historical source content: %v", err)
+	}
+	if result.AvailableAt == nil || result.AvailableAt.After(request.SystemAsOf) ||
+		!result.SystemObservedAt.Equal(lateObservedAt) {
+		t.Fatalf("business availability or audit observation was not preserved: %+v", result)
+	}
+}
+
 func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
-	pit.Version.ObservedAt = request.SystemAsOf.Add(time.Second)
+	availableAt := request.SystemAsOf.Add(time.Second)
+	pit.AvailableAt = &availableAt
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
 	if err != nil {

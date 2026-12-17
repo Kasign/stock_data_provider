@@ -120,8 +120,7 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		pit.SourceRef == "" || pit.SourceRef != observation.SourceID ||
 		pit.ProviderRef != observation.ProviderCode ||
 		observation.ObservedAt.IsZero() || version.ObservedAt.IsZero() ||
-		!validEvidenceUTC(observation.ObservedAt) || !validEvidenceUTC(version.ObservedAt) ||
-		observation.ObservedAt.After(request.SystemAsOf) || version.ObservedAt.After(request.SystemAsOf) {
+		!validEvidenceUTC(observation.ObservedAt) || !validEvidenceUTC(version.ObservedAt) {
 		return false
 	}
 	if !observation.RetentionUntil.IsZero() &&

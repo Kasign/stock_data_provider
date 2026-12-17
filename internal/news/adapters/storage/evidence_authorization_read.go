@@ -61,8 +61,8 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	}
 	asOf := systemAsOf.UTC()
 	record, err := scanEvidencePITRecord(tx.QueryRowContext(ctx, evidencePITSelect+` WHERE
-		v.news_id = ? AND v.version_id = ? AND v.observed_at <= ? AND o.observed_at <= ? FOR UPDATE`,
-		asOf, asOf, asOf, asOf, asOf, version.NewsID, version.ID, asOf, asOf,
+		v.news_id = ? AND v.version_id = ? FOR UPDATE`,
+		asOf, version.NewsID, version.ID,
 	))
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, app.ErrEvidencePITNotFound) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
@@ -100,9 +100,8 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		FROM news_item_versions v
 		INNER JOIN news_observations o
 			ON o.observation_id = v.observation_id AND o.news_id = v.news_id
-		WHERE v.news_id = ? AND v.version_id = ?
-			AND v.observed_at <= ? AND o.observed_at <= ?`,
-		currentVersion.NewsID, currentVersion.ID, systemAsOf.UTC(), systemAsOf.UTC(),
+		WHERE v.news_id = ? AND v.version_id = ?`,
+		currentVersion.NewsID, currentVersion.ID,
 	).Scan(&payload, &storedFingerprint, &storedObservationID, &versionObservedAt, &observationObservedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound

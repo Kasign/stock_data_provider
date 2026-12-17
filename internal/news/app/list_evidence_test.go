@@ -132,6 +132,37 @@ func TestListEvidenceRejectsReferenceAndRecordMismatch(t *testing.T) {
 	}
 }
 
+func TestListEvidenceAllowsLateObservationForHistoricallyAvailableVersion(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request := validListEvidenceRequest(now)
+	lateObservedAt := request.SystemAsOf.Add(time.Minute)
+	page := EvidenceSnapshotPage{
+		Items: []EvidenceSnapshotItem{{
+			NewsID: "news-late", VersionID: "version-late", ObservationID: "observation-late",
+			SystemObservedAt: lateObservedAt,
+		}},
+		SnapshotRef: "snapshot-late", SystemAsOf: request.SystemAsOf,
+	}
+	reader := &evidenceRecordReaderStub{records: map[string]ResearchEvidenceRecord{
+		"version-late": {
+			NewsID: "news-late", VersionID: "version-late", ObservationID: "observation-late",
+			SystemObservedAt: lateObservedAt, SystemAsOf: request.SystemAsOf,
+		},
+	}}
+	usecase, err := NewListEvidence(evidenceSnapshotPageReaderStub{page: page}, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("late observation must not reject a business-time eligible version: %v", err)
+	}
+	if len(result.Items) != 1 || !result.Items[0].SystemObservedAt.Equal(lateObservedAt) {
+		t.Fatalf("late observation audit value was not preserved: %+v", result.Items)
+	}
+}
+
 func TestListEvidenceRejectsMalformedPageMetadataBeforeResolvingRecords(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request := validListEvidenceRequest(now)

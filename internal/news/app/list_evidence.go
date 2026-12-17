@@ -66,8 +66,7 @@ func (u *ListEvidence) Execute(ctx context.Context, request ListEvidenceRequest)
 		}
 		if !validEvidenceOpaqueRef(item.NewsID) || !validEvidenceOpaqueRef(item.VersionID) ||
 			!validEvidenceOpaqueRef(item.ObservationID) ||
-			item.SystemObservedAt.IsZero() || !validEvidenceUTC(item.SystemObservedAt) ||
-			item.SystemObservedAt.After(referencePage.SystemAsOf) {
+			item.SystemObservedAt.IsZero() || !validEvidenceUTC(item.SystemObservedAt) {
 			return ResearchEvidencePage{}, ErrEvidenceSnapshotPageUnavailable
 		}
 		key := item.NewsID + "\x00" + item.VersionID + "\x00" + item.ObservationID
