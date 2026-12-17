@@ -181,3 +181,22 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 		t.Fatalf("same-time conflicting source revisions must be unavailable, snapshot=%+v err=%v", ambiguous, err)
 	}
 }
+
+func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
+	first := []model.FundamentalSection{{
+		Category: "profitability", ReportDate: "2025-12-31", PublicationDate: "2026-03-20",
+		HasData: true, QualityStatus: model.QualityValid,
+		Metrics: []model.FundamentalMetric{{Key: "roe", Value: 0.12, Unit: "ratio", SourceField: "roe"}},
+	}}
+	second := append([]model.FundamentalSection(nil), first...)
+	second[0].QualityStatus = model.QualityDegraded
+	second[0].QualityReasons = []string{"provider_partial"}
+	if fundamentalsBusinessFingerprint(first) != fundamentalsBusinessFingerprint(second) {
+		t.Fatal("quality metadata must not turn identical financial facts into conflicting business revisions")
+	}
+	second[0].Metrics = append([]model.FundamentalMetric(nil), first[0].Metrics...)
+	second[0].Metrics[0].Value = 0.13
+	if fundamentalsBusinessFingerprint(first) == fundamentalsBusinessFingerprint(second) {
+		t.Fatal("different financial metric values must produce different business fingerprints")
+	}
+}

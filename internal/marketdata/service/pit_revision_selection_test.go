@@ -33,3 +33,26 @@ func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T
 		})
 	}
 }
+
+func TestSamePITSourceRevisionPriority(t *testing.T) {
+	at := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	tests := []struct {
+		name string
+		sourceA, sourceB string
+		timeA, timeB time.Time
+		scoreA, scoreB int
+		want bool
+	}{
+		{name: "same source same business time", sourceA: "tushare", sourceB: "tushare", timeA: at, timeB: at, scoreA: 1, scoreB: 2, want: true},
+		{name: "different source equal priority", sourceA: "baostock", sourceB: "tushare", timeA: at, timeB: at, scoreA: 1, scoreB: 1, want: true},
+		{name: "different source quality differs", sourceA: "baostock", sourceB: "tushare", timeA: at, timeB: at, scoreA: 2, scoreB: 1, want: false},
+		{name: "different source time differs", sourceA: "baostock", sourceB: "tushare", timeA: at, timeB: at.Add(time.Second), scoreA: 1, scoreB: 1, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := samePITSourceRevisionPriority(test.sourceA, test.timeA, test.scoreA, test.sourceB, test.timeB, test.scoreB); got != test.want {
+				t.Fatalf("samePITSourceRevisionPriority()=%v want %v", got, test.want)
+			}
+		})
+	}
+}

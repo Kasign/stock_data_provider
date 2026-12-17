@@ -204,3 +204,22 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 		t.Fatalf("PIT reads must not call live Provider; total provider calls=%d", source.calls)
 	}
 }
+
+func TestValuationBusinessFingerprintIgnoresAdapterAndAuditMetadata(t *testing.T) {
+	first := validValuationsForFallbackTest("eastmoney")
+	second := *first
+	second.Items = append([]model.ValuationItem(nil), first.Items...)
+	second.SourceVersion = "adapter-v2"
+	second.FetchedAt = first.FetchedAt.Add(time.Hour)
+	second.SystemObservedAt = &second.FetchedAt
+	second.Items[0].SourceVersion = "adapter-v2"
+	second.Items[0].FetchedAt = second.FetchedAt
+	if valuationBusinessFingerprint(first) != valuationBusinessFingerprint(&second) {
+		t.Fatal("adapter and collection metadata must not create a different valuation business fingerprint")
+	}
+	changed := *second.Items[0].PETTM + 1
+	second.Items[0].PETTM = &changed
+	if valuationBusinessFingerprint(first) == valuationBusinessFingerprint(&second) {
+		t.Fatal("different valuation metrics must produce different business fingerprints")
+	}
+}

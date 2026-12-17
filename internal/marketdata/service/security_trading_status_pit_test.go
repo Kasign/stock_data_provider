@@ -10,6 +10,24 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+func TestSelectSecurityTradingStatusAsOfDetectsCrossSourceConflict(t *testing.T) {
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
+	now := cutoff.Add(time.Hour)
+	first := validSecurityTradingStatusSnapshotForPITTest()
+	first.AvailableAt = &cutoff
+	second := first
+	second.Source = "baostock"
+	second.SourceVersion = "baostock-status-v1"
+	second.SecurityName = "conflicting name"
+	selected, err := selectSecurityTradingStatusAsOf(
+		[]model.SecurityTradingStatusSnapshot{first, second}, first.Symbol, first.TradeDate, cutoff, now,
+	)
+	if selected != nil || !errors.Is(err, ErrSecurityTradingStatusAsOfNotFound) ||
+		!strings.Contains(err.Error(), "source_business_available_time_conflict") {
+		t.Fatalf("equal-priority conflicting Providers must be unavailable: selected=%+v err=%v", selected, err)
+	}
+}
+
 func TestSelectSecurityTradingStatusAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)

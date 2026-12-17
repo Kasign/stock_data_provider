@@ -398,8 +398,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		} else if filtered.QualityStatus == model.QualityDegraded {
 			score = 1
 		}
-		sectionsJSON, _ := json.Marshal(filtered.Sections)
-		sectionsFingerprint := string(sectionsJSON)
+		sectionsFingerprint := fundamentalsBusinessFingerprint(filtered.Sections)
 		currentSource := ""
 		if best != nil {
 			currentSource = best.Source
@@ -412,10 +411,21 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			ambiguousBest = false
 			continue
 		}
-		// 同一来源、同一业务可用时间却出现不同财务内容，说明无法还原具体修订版本；不能用采集顺序猜测。
-		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
-			sectionsFingerprint != bestSectionsFingerprint {
+		// 同一来源同一业务时间，或不同来源同质量/同业务时间，都是并列候选。
+		// 内容不同则不能让 Repository 的 recorded_at 排序替我们选版本。
+		if best == nil || !samePITSourceRevisionPriority(candidate.Source, availableAt, score,
+			best.Source, bestAvailableAt, bestScore) {
+			continue
+		}
+		if sectionsFingerprint != bestSectionsFingerprint {
 			ambiguousBest = true
+			continue
+		}
+		// 内容相同时只用质量和稳定来源名消除展示差异，不把入库先后变成业务优先级。
+		if (candidate.Source == best.Source && score > bestScore) ||
+			(candidate.Source != best.Source && candidate.Source < best.Source) {
+			best, bestScore, bestAvailableAt = filtered, score, availableAt
+			bestSectionsFingerprint = sectionsFingerprint
 		}
 	}
 	if ambiguousBest {
@@ -425,6 +435,20 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		return nil, ErrFundamentalsAsOfNotFound
 	}
 	return best, nil
+}
+
+// fundamentalsBusinessFingerprint 只比较财务业务内容与来源业务时间，不把质量标签当作内容修订。
+func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string {
+	normalized := append([]model.FundamentalSection(nil), sections...)
+	for index := range normalized {
+		normalized[index].QualityStatus = ""
+		normalized[index].QualityReasons = nil
+	}
+	payload, err := json.Marshal(normalized)
+	if err != nil {
+		return "invalid-fundamentals-business-payload"
+	}
+	return string(payload)
 }
 
 // fundamentalsSnapshotBusinessAvailableAt 返回已过滤财务分区中最晚的来源业务可用时间。

@@ -265,6 +265,35 @@ func valuationSnapshotBusinessAvailableAt(snapshot *model.ValuationSnapshot) (ti
 	return time.Date(date.Year(), date.Month(), date.Day(), 23, 59, 59, 0, marketLocation()).UTC(), true
 }
 
+// valuationBusinessFingerprint 排除采集/入库时间、Provider 适配器版本和质量标签，比较真实估值内容。
+func valuationBusinessFingerprint(snapshot *model.ValuationSnapshot) string {
+	if snapshot == nil {
+		return "nil-valuation-snapshot"
+	}
+	fingerprint := *snapshot
+	fingerprint.Source = ""
+	fingerprint.SourceVersion = ""
+	fingerprint.FetchedAt = time.Time{}
+	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
+	fingerprint.QualityStatus = ""
+	fingerprint.QualityReasons = nil
+	fingerprint.Items = append([]model.ValuationItem(nil), snapshot.Items...)
+	for index := range fingerprint.Items {
+		item := &fingerprint.Items[index]
+		item.Source = ""
+		item.SourceVersion = ""
+		item.FetchedAt = time.Time{}
+		item.QualityStatus = ""
+		item.QualityReasons = nil
+	}
+	payload, err := json.Marshal(fingerprint)
+	if err != nil {
+		return "invalid-valuation-business-payload"
+	}
+	return string(payload)
+}
+
 func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, asOf time.Time) (*model.ValuationSnapshot, error) {
 	symbols, err := normalizeValuationSymbols(rawSymbols)
 	if err != nil {
@@ -306,16 +335,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 			continue
 		}
 		availableAt, _ := valuationSnapshotBusinessAvailableAt(candidate)
-		fingerprintSnapshot := *candidate
-		fingerprintSnapshot.FetchedAt = time.Time{}
-		fingerprintSnapshot.SystemObservedAt = nil
-		fingerprintSnapshot.RecordedAt = nil
-		fingerprintSnapshot.Items = append([]model.ValuationItem(nil), candidate.Items...)
-		for index := range fingerprintSnapshot.Items {
-			fingerprintSnapshot.Items[index].FetchedAt = time.Time{}
-		}
-		itemsJSON, _ := json.Marshal(fingerprintSnapshot)
-		itemsFingerprint := string(itemsJSON)
+		itemsFingerprint := valuationBusinessFingerprint(candidate)
 		currentSource := ""
 		if best != nil {
 			currentSource = best.Source
@@ -330,10 +350,24 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 			ambiguousBest = false
 			continue
 		}
-		// 同一来源、同一业务时间却出现不同估值内容，不能按入库时间猜测修订先后。
-		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
-			itemsFingerprint != bestItemsFingerprint {
+		// 同一来源同一业务时间，或不同来源同质量/同业务时间，都是并列候选。
+		// 不同内容必须明确报歧义，不能由 Repository 的 recorded_at 排序决定胜者。
+		if best == nil || !samePITSourceRevisionPriority(candidate.Source, availableAt, rank,
+			best.Source, bestAvailableAt, bestRank) {
+			continue
+		}
+		if itemsFingerprint != bestItemsFingerprint {
 			ambiguousBest = true
+			continue
+		}
+		// 业务内容相同时，质量更高者优先；同质量跨来源用稳定来源名决定展示来源。
+		if (candidate.Source == best.Source && rank > bestRank) ||
+			(candidate.Source != best.Source && candidate.Source < best.Source) {
+			copySnapshot := *candidate
+			best = &copySnapshot
+			bestRank = rank
+			bestAvailableAt = availableAt
+			bestItemsFingerprint = itemsFingerprint
 		}
 	}
 	if ambiguousBest {

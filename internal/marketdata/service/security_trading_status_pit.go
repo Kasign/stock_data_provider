@@ -20,6 +20,27 @@ var (
 	ErrSecurityTradingStatusAsOfNotFound = app.ErrTradingStatusPITNotFound
 )
 
+// securityTradingStatusBusinessFingerprint 只比较业务事实和来源业务时间，排除本地审计及质量诊断字段。
+func securityTradingStatusBusinessFingerprint(snapshot *model.SecurityTradingStatusSnapshot) string {
+	if snapshot == nil {
+		return "nil-security-trading-status"
+	}
+	fingerprint := *snapshot
+	fingerprint.Source = ""
+	fingerprint.SourceVersion = ""
+	fingerprint.FetchedAt = time.Time{}
+	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
+	fingerprint.QualityStatus = ""
+	fingerprint.QualityReasons = nil
+	fingerprint.QualityDiagnostics = nil
+	payload, err := json.Marshal(fingerprint)
+	if err != nil {
+		return "invalid-security-trading-status-business-payload"
+	}
+	return string(payload)
+}
+
 func selectSecurityTradingStatusAsOf(
 	revisions []model.SecurityTradingStatusSnapshot,
 	symbol, tradeDate string,
@@ -47,12 +68,7 @@ func selectSecurityTradingStatusAsOf(
 			continue
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
-		fingerprintCandidate := *candidate
-		fingerprintCandidate.FetchedAt = time.Time{}
-		fingerprintCandidate.SystemObservedAt = nil
-		fingerprintCandidate.RecordedAt = nil
-		fingerprintBytes, _ := json.Marshal(fingerprintCandidate)
-		fingerprint := string(fingerprintBytes)
+		fingerprint := securityTradingStatusBusinessFingerprint(candidate)
 		currentSource := ""
 		if best != nil {
 			currentSource = best.Source
@@ -67,9 +83,22 @@ func selectSecurityTradingStatusAsOf(
 			ambiguousBest = false
 			continue
 		}
-		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
-			fingerprint != bestFingerprint {
+		// 同一来源同一业务时间，或不同来源同质量/同业务时间，都是并列候选。
+		if best == nil || !samePITSourceRevisionPriority(candidate.Source, availableAt, score,
+			best.Source, bestAvailableAt, bestScore) {
+			continue
+		}
+		if fingerprint != bestFingerprint {
 			ambiguousBest = true
+			continue
+		}
+		if (candidate.Source == best.Source && score > bestScore) ||
+			(candidate.Source != best.Source && candidate.Source < best.Source) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
+			best, bestScore, bestAvailableAt = &copy, score, availableAt
+			bestFingerprint = fingerprint
 		}
 	}
 	if ambiguousBest {
