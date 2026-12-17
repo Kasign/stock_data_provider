@@ -137,8 +137,9 @@ func TestLimitPoolFactsCollectorRejectsReusedSourceAvailableAtAfterCutoff(t *tes
 	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
 		t.Fatalf("reused source available_at after cutoff error=%v, want source_unavailable", err)
 	}
-	if reader.calls != 2 || repository.saved != nil {
-		t.Fatalf("future source data must not be reused or persisted: reader calls=%d saved=%v", reader.calls, repository.saved != nil)
+	if reader.calls != 0 || repository.saved == nil ||
+		repository.saved.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef {
+		t.Fatalf("future source data must be rejected without reuse or replacement: reader calls=%d saved=%v", reader.calls, repository.saved != nil)
 	}
 }
 
