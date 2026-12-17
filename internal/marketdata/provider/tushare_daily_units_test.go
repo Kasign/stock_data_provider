@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/validation"
@@ -53,6 +54,10 @@ func TestTushareDailyBarsNormalizesHandsAndThousandCNY(t *testing.T) {
 	}
 	if bar.QualityStatus != model.QualityValid {
 		t.Fatalf("quality status = %s, want valid", bar.QualityStatus)
+	}
+	wantProviderTime := time.Date(2026, 10, 28, 17, 0, 0, 0, providerMarketLocation()).UTC()
+	if bar.ProviderTime == nil || !bar.ProviderTime.Equal(wantProviderTime) {
+		t.Fatalf("Tushare daily bar should carry the documented 17:00 availability upper bound: got=%v want=%s", bar.ProviderTime, wantProviderTime)
 	}
 	if bar.ExactValues == nil || bar.ExactValues.Open != "10.123456789" || bar.ExactValues.High != "11.234567891" ||
 		bar.ExactValues.Low != "9.012345678" || bar.ExactValues.Close != "10.987654321" ||
