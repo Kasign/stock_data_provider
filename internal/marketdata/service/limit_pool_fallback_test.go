@@ -46,10 +46,12 @@ func newLimitPoolFallbackService(providers ...provider.LimitPoolProvider) *DataS
 }
 
 func unknownEmptyLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnapshot {
+	now := time.Now().UTC()
+	providerTimestamp := now.Add(-time.Second)
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: tradeDate, Total: 0, HasData: false,
 		Items: []model.LimitPoolItem{}, Source: source, SourceVersion: "test-v1",
-		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityUnknown,
+		FetchedAt: now, ProviderTimestamp: &providerTimestamp, QualityStatus: model.QualityUnknown,
 		QualityReasons: []string{"empty_limit_pool_cannot_confirm_zero_events_or_unavailable_source"},
 	}
 }
@@ -57,8 +59,10 @@ func unknownEmptyLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnap
 func dataLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnapshot {
 	change := 10.0
 	now := time.Now().UTC()
+	providerTimestamp := now.Add(-time.Second)
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: tradeDate, ProviderReportDate: tradeDate,
+		ProviderTimestamp: &providerTimestamp,
 		Total: 1, HasData: true,
 		Items: []model.LimitPoolItem{{
 			Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", ChangePercent: &change,
