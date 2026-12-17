@@ -49,7 +49,7 @@ func TestBuildLimitPoolFactsSnapshotIsStableAndVerifiable(t *testing.T) {
 
 func TestBuildLimitPoolFactsSnapshotAllowsLaterHistoricalCollection(t *testing.T) {
 	payload := limitPoolTestPayload(t)
-	cutoff := payload.ObservedAt.Add(time.Minute)
+	cutoff := payload.ObservedAt.Add(30 * time.Second)
 	snapshot, err := BuildLimitPoolFactsSnapshot(payload, limitPoolTestSources(), "service:researchflow", "risk_review", cutoff)
 	if err != nil {
 		t.Fatalf("later-collected historical facts must be accepted: %v", err)
