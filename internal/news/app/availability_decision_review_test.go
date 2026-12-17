@@ -100,6 +100,8 @@ func newReviewAvailabilityDecisionForTest(t *testing.T, store AvailabilityDecisi
 func TestReviewAvailabilityDecisionVerifiesOnlyRuleEligibleEvidence(t *testing.T) {
 	recordedAt := time.Date(2026, 11, 27, 2, 10, 0, 0, time.UTC)
 	eligible := parsedReviewEvidence("evidence-b", "version-1")
+	// 证据创建时保留期有效，但审核发生时保留期已过；只要载荷未清理，仍可完成来源时间核验。
+	eligible.RetentionUntil = recordedAt.Add(-time.Second)
 	parsedButNotApproved := parsedReviewEvidence("evidence-a", "version-1")
 	previousID := "decision-previous"
 	store := &availabilityDecisionStoreStub{
