@@ -16,7 +16,7 @@ var (
 
 const (
 	LimitPoolFactsPayloadKind          = "limit_pool"
-	LimitPoolFactsPayloadSchemaVersion = "1.0.0"
+	LimitPoolFactsPayloadSchemaVersion = "2.0.0"
 )
 
 // LimitPoolLimitStatus 是 price_limit 门禁事实的唯一取值。
