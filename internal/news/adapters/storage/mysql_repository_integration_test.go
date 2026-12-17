@@ -1764,9 +1764,10 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	}
 
 	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || firstBatch.Purged != firstBatch.Scanned || firstBatch.EvidenceScanned != 1 || firstBatch.EvidencePurged != 1 {
+	if err != nil || firstBatch.Purged != firstBatch.Scanned {
 		t.Fatalf("first batch result=%+v err=%v", firstBatch, err)
 	}
+	// 清理批次可能同时扫描共享集成库中的其他证据；本测试只验证自己创建的证据最终被清理。
 	var rawValue sql.NullString
 	var candidateAt, evidencePurgedAt sql.NullTime
 	var evidenceRef, evidenceHash sql.NullString
