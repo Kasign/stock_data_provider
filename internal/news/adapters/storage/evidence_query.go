@@ -41,15 +41,46 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		query += " HAVING available_at IS NOT NULL AND available_at <= ?"
 	}
 	args = append(args, asOf)
-	if request.VersionID == "" {
-		query += " ORDER BY available_at DESC, v.version_no DESC, v.version_id DESC LIMIT 1"
+	if request.VersionID != "" {
+		record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
+		if errors.Is(err, sql.ErrNoRows) {
+			return app.EvidencePITRecord{}, app.ErrEvidencePITNotFound
+		}
+		if err != nil {
+			return app.EvidencePITRecord{}, err
+		}
+		return record, nil
 	}
 
-	record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
-	if errors.Is(err, sql.ErrNoRows) {
+	// 同一来源可用时刻若对应多个不同内容版本，无法证明哪个版本先后生效。
+	// 不用 version_no 或 version_id 的本地排序伪造来源版本顺序。
+	query += " ORDER BY available_at DESC LIMIT 2"
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return app.EvidencePITRecord{}, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return app.EvidencePITRecord{}, err
+		}
 		return app.EvidencePITRecord{}, app.ErrEvidencePITNotFound
 	}
+	record, err := scanEvidencePITRecord(rows)
 	if err != nil {
+		return app.EvidencePITRecord{}, err
+	}
+	if rows.Next() {
+		second, scanErr := scanEvidencePITRecord(rows)
+		if scanErr != nil {
+			return app.EvidencePITRecord{}, scanErr
+		}
+		if record.Version.ID != second.Version.ID && record.AvailableAt != nil &&
+			second.AvailableAt != nil && record.AvailableAt.Equal(*second.AvailableAt) {
+			return app.EvidencePITRecord{}, app.ErrEvidenceVersionAmbiguous
+		}
+	}
+	if err := rows.Err(); err != nil {
 		return app.EvidencePITRecord{}, err
 	}
 	return record, nil
@@ -87,8 +118,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 				AND newer.available_at IS NOT NULL AND newer.available_at <= ?
 				AND (
 					newer.available_at > v.available_at OR
-					(newer.available_at = v.available_at AND newer.version_no > v.version_no) OR
-					(newer.available_at = v.available_at AND newer.version_no = v.version_no AND newer.version_id > v.version_id)
+					(newer.available_at = v.available_at AND newer.version_id <> v.version_id)
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()

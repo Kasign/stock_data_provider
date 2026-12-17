@@ -43,7 +43,8 @@ const (
 
 var (
 	ErrInvalidEvidenceQuery = evidence.ErrInvalidEvidenceQuery
-	ErrEvidencePITNotFound  = evidence.ErrEvidencePITNotFound
+	ErrEvidencePITNotFound      = evidence.ErrEvidencePITNotFound
+	ErrEvidenceVersionAmbiguous = evidence.ErrEvidenceVersionAmbiguous
 	NewResearchEvidencePage = evidence.NewResearchEvidencePage
 )
 

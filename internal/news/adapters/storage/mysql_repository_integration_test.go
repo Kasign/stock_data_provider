@@ -1577,8 +1577,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			revisedVersion.Version.ObservedAt, revisedObservation.ObservedAt)
 	}
 	revisedAvailabilityEvidenceID := revisedVersion.Version.ID + "-availability-evidence"
-	// 来源修订在本次观察所在秒开始时已公开；该时间晚于原版本的历史截止点。
-	revisedAvailableAt := revisedObservation.ObservedAt.Truncate(time.Second)
+	// 两个不同内容版本获得了相同来源可用时刻，不能用 version_no 推断先后。
+	// 历史查询必须将该新闻标记为版本歧义，而不是选择较大的版本号。
+	revisedAvailableAt := candidateAvailableAt
 	revisedAvailabilityRecordedAt := revisedObservation.ObservedAt.Add(time.Microsecond)
 	revisedAvailabilityDecisionAt := revisedVersion.Version.ObservedAt.Add(2 * time.Microsecond)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
@@ -1605,23 +1606,33 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert revised available_at decision: %v", err)
 	}
-	// 历史 PIT 时间点必须晚于该版本的 available_at 决策记录时间，
-	// 但早于后续内容修订的 Observation 时间。
+	// 无论研究截止点是否早于后续采集，只要两个内容版本的来源可用时间相同，
+	// 就无法恢复来源版本先后关系；单条隐式选择返回明确歧义，列表不返回该新闻。
+	ambiguousRequest := app.GetEvidenceRequest{
+		NewsID: secondObservation.NewsID, SystemAsOf: availabilityDecisionAt.Add(time.Microsecond),
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("implicit historical version selection error = %v, want version ambiguous", err)
+	}
 	listRequest.SystemAsOf = availabilityDecisionAt.Add(time.Microsecond)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
-		t.Fatalf("list evidence before later revision: %v", err)
+		t.Fatalf("list evidence with same-time version ambiguity: %v", err)
 	}
-	if len(listed) != 1 || listed[0].Version.ID != secondVersion.Version.ID {
-		t.Fatalf("historical PIT version = %+v, want original version %q", listed, secondVersion.Version.ID)
+	if len(listed) != 0 {
+		t.Fatalf("ambiguous historical version must be excluded, got %+v", listed)
+	}
+	ambiguousRequest.SystemAsOf = time.Now().UTC()
+	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("latest implicit version selection error = %v, want version ambiguous", err)
 	}
 	listRequest.SystemAsOf = time.Now().UTC()
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
-		t.Fatalf("list evidence after later revision: %v", err)
+		t.Fatalf("list evidence after ambiguous revision: %v", err)
 	}
-	if len(listed) != 1 || listed[0].Version.ID != revisedVersion.Version.ID {
-		t.Fatalf("latest PIT version = %+v, want revised version %q", listed, revisedVersion.Version.ID)
+	if len(listed) != 0 {
+		t.Fatalf("ambiguous latest version must not enter evidence snapshot, got %+v", listed)
 	}
 
 }
