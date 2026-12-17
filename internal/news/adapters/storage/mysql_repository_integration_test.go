@@ -1622,6 +1622,10 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if len(listed) != 0 {
 		t.Fatalf("ambiguous historical version must be excluded, got %+v", listed)
 	}
+	ambiguousCount, err := repository.CountAmbiguousEvidenceVersionsAt(ctx, listRequest)
+	if err != nil || ambiguousCount != 1 {
+		t.Fatalf("ambiguous version diagnostic count=%d err=%v, want one", ambiguousCount, err)
+	}
 	ambiguousRequest.SystemAsOf = time.Now().UTC()
 	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
 		t.Fatalf("latest implicit version selection error = %v, want version ambiguous", err)

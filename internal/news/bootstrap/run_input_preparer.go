@@ -85,7 +85,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	// 历史 PIT 研究不能使用当前证券名称；在线 Search 只作发现线索，不能直接成为历史 Evidence。
 	// 只有能证明具体内容版本在截止点前已公开的来源版本，才允许进入历史证据链。
 	targetName := ""
-	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, cutoff)
+	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, cutoff, &prepared.Diagnostics)
 	if errors.Is(feedErr, errResearchFeedEvidenceLimitExceeded) {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_evidence_limit_exceeded")
 	} else if feedErr != nil {
@@ -339,6 +339,7 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 	ctx context.Context,
 	targetSymbol, targetName string,
 	from, to, systemAsOf time.Time,
+	diagnostics *[]string,
 ) ([]string, error) {
 	if c == nil || c.repository == nil || c.repository.ports == nil || len(c.feedSources) == 0 {
 		return []string{}, nil
@@ -355,7 +356,7 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 	if len(sourceRefs) > 50 {
 		sourceRefs = sourceRefs[:50]
 	}
-	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, newsapp.ListEvidenceRequest{
+	request := newsapp.ListEvidenceRequest{
 		CallerRef:             "service:researchflow",
 		PurposeCode:           newsapp.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: newsapp.EvidenceContentMetadata,
@@ -364,9 +365,23 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 			SourceRefs: sourceRefs, AvailableAtFrom: &from, AvailableAtTo: &to,
 		},
 		PageSize: 100,
-	})
+	}
+	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, request)
 	if err != nil {
 		return nil, err
+	}
+	// PIT 列表会安全排除并列来源版本；额外记录数量，避免把歧义误报为“没有新闻”。
+	if diagnosticReader, ok := c.repository.ports.(interface {
+		CountAmbiguousEvidenceVersionsAt(context.Context, newsapp.ListEvidenceRequest) (int, error)
+	}); ok {
+		count, diagnosticErr := diagnosticReader.CountAmbiguousEvidenceVersionsAt(ctx, request)
+		if diagnosticErr != nil {
+			if diagnostics != nil {
+				*diagnostics = append(*diagnostics, "news_feed_version_ambiguity_check_failed")
+			}
+		} else if count > 0 && diagnostics != nil {
+			*diagnostics = append(*diagnostics, "news_evidence_version_ambiguous")
+		}
 	}
 	ids := make([]string, 0, len(records))
 	for _, record := range records {
