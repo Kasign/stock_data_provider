@@ -167,11 +167,11 @@ func TestFetchFullLimitPoolAcceptsProviderWithoutObservationTimestamp(t *testing
 	}
 }
 
-func TestFetchFullLimitPoolRejectsMismatchedProviderReportDate(t *testing.T) {
+func TestFetchFullLimitPoolDoesNotGateOnProviderObservationDate(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
-	wrongDate := dataLimitPoolForTest("eastmoney", tradeDate)
-	wrongDate.ProviderReportDate = "2026-12-10"
-	first := &fullLimitPoolTestProvider{name: "eastmoney", snapshot: wrongDate}
+	observationDateDiffers := dataLimitPoolForTest("eastmoney", tradeDate)
+	observationDateDiffers.ProviderReportDate = "2026-12-10"
+	first := &fullLimitPoolTestProvider{name: "eastmoney", snapshot: observationDateDiffers}
 	fallback := &fullLimitPoolTestProvider{
 		name: "hithink", snapshot: dataLimitPoolForTest("hithink", tradeDate),
 	}
@@ -179,13 +179,13 @@ func TestFetchFullLimitPoolRejectsMismatchedProviderReportDate(t *testing.T) {
 
 	got, err := svc.FetchFullLimitPool(context.Background(), "up", tradeDate)
 	if err != nil {
-		t.Fatalf("valid fallback should be accepted: %v", err)
+		t.Fatalf("provider observation date is audit-only and must not block a valid trade-date fact: %v", err)
 	}
-	if got == nil || got.Source != "hithink" {
-		t.Fatalf("expected matching report-date fallback, got %+v", got)
+	if got == nil || got.Source != "eastmoney" {
+		t.Fatalf("expected first provider result despite its observation date, got %+v", got)
 	}
-	if first.calls != 1 || fallback.calls != 1 {
-		t.Fatalf("provider calls mismatch=%d fallback=%d, want 1/1", first.calls, fallback.calls)
+	if first.calls != 1 || fallback.calls != 0 {
+		t.Fatalf("provider calls observation=%d fallback=%d, want 1/0", first.calls, fallback.calls)
 	}
 }
 
