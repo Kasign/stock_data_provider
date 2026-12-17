@@ -4028,7 +4028,9 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, int) {
 		for _, reason := range candidate.QualityReasons {
 			appendReasonOnce(&group.bar.QualityReasons, reason)
 		}
-		if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
+		if candidate.QualityStatus == model.QualityInvalid || group.bar.QualityStatus == model.QualityInvalid {
+			group.bar.QualityStatus = model.QualityInvalid
+		} else if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
 			group.bar.QualityStatus = model.QualityDegraded
 		}
 		// 只在业务内容完全一致时选较新的审计记录，不改变历史业务值。

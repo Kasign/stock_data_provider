@@ -366,11 +366,7 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		},
 		PageSize: 100,
 	}
-	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, request)
-	if err != nil {
-		return nil, err
-	}
-	// PIT 列表会安全排除并列来源版本；额外记录数量，避免把歧义误报为“没有新闻”。
+	// 先统计已知歧义，再读取列表；若两次查询之间新增冲突，列表查询仍会自行排除它。
 	if diagnosticReader, ok := c.repository.ports.(interface {
 		CountAmbiguousEvidenceVersionsAt(context.Context, newsapp.ListEvidenceRequest) (int, error)
 	}); ok {
@@ -382,6 +378,10 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		} else if count > 0 && diagnostics != nil {
 			*diagnostics = append(*diagnostics, "news_evidence_version_ambiguous")
 		}
+	}
+	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, request)
+	if err != nil {
+		return nil, err
 	}
 	ids := make([]string, 0, len(records))
 	for _, record := range records {

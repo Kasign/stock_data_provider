@@ -33,6 +33,12 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 	if !got[0].FetchedAt.Equal(duplicate.FetchedAt) {
 		t.Fatalf("collapsed audit record should retain the newest collection time: got %s want %s", got[0].FetchedAt, duplicate.FetchedAt)
 	}
+	invalidQuality := duplicate
+	invalidQuality.QualityStatus = model.QualityInvalid
+	got, ambiguous = collapseDailyBarRevisions([]model.DailyBar{base, invalidQuality})
+	if ambiguous != 0 || len(got) != 1 || got[0].QualityStatus != model.QualityInvalid {
+		t.Fatalf("invalid quality must not be upgraded during duplicate collapse: got=%+v ambiguous=%d", got, ambiguous)
+	}
 
 	conflict := duplicate
 	conflict.Close = 106
