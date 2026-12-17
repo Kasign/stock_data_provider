@@ -257,6 +257,26 @@ func TestOrderBookFactsSnapshotCollectorReusesHistoricalSourceTimeAfterLateColle
 	}
 }
 
+func TestOrderBookFactsSnapshotCollectorRejectsSnapshotFromAnotherTradeDate(t *testing.T) {
+	snapshot, book := orderBookApplicationSnapshot(t)
+	cutoff := time.Date(book.ObservedAt.Year(), book.ObservedAt.Month(), book.ObservedAt.Day()+1, 15, 59, 59, 0, time.UTC)
+	repository := &orderBookSnapshotRepositoryStub{reusable: snapshot}
+	collector, err := NewOrderBookFactsSnapshotCollector(
+		orderBookReaderStub{err: errors.New("live provider must not be called for a wrong-date historical snapshot")}, repository,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
+	var inputErr *app.OrderBookFactsInputError
+	if !errors.As(err, &inputErr) || inputErr.Reason != app.OrderBookFactsInputSourceUnavailable {
+		t.Fatalf("wrong-date order-book snapshot error=%v, want source_unavailable", err)
+	}
+	if repository.saved {
+		t.Fatal("snapshot from another trade date must not be rebound to this Run")
+	}
+}
+
 func TestOrderBookFactsSnapshotCollectorReusesAsOfSnapshotWithoutProvider(t *testing.T) {
 	snapshot, _ := orderBookApplicationSnapshot(t)
 	publishedAt, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
