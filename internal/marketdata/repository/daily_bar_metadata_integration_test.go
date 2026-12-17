@@ -32,7 +32,7 @@ func TestMariaDBDailyBarExactValuesPersistAcrossCurrentAndPITReads(t *testing.T)
 	}
 
 	rawAmount := "987654.321"
-	fetchedAt := time.Now().UTC().Truncate(time.Microsecond)
+	fetchedAt := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Microsecond)
 	bar := model.DailyBar{
 		Symbol: "999999.SH", TradeDate: "2026-11-18", Period: "1d",
 		Open: 10.123, High: 10.456, Low: 10.001, Close: 10.321,
