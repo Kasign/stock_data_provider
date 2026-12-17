@@ -126,6 +126,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		prepared.SearchIngestFailureReasons = ingestResult.FailureReasons
 		if ingestResult.Failed > 0 {
 			prepared.Diagnostics = append(prepared.Diagnostics, "news_search_ingest_degraded")
+		} else if ingestResult.Status == "skipped" {
+			prepared.Diagnostics = append(prepared.Diagnostics, "news_search_ingest_skipped")
 		}
 		prepared.SearchOutcomes = buildPreparedSearchOutcomes(searchResult.Outcomes, ingestResult.ProviderRuns)
 	}
@@ -299,8 +301,7 @@ func hasNewsPreparationDegradeDiagnostics(values []string) bool {
 		switch value {
 		case "news_search_unrelated_candidates_filtered",
 			"news_online_search_skipped":
-			// Relevance filtering and policy-required historical Search skipping
-			// are expected outcomes, not evidence-quality degradation.
+			// 与历史证据质量无关的正常结果：相关性过滤，或当前未配置可用的 Search Provider。
 			continue
 		default:
 			return true
