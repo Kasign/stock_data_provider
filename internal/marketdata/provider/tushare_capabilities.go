@@ -1066,6 +1066,9 @@ func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year,
 }
 
 func (p *Tushare) FetchFundamentalStatements(ctx context.Context, rawSymbol string, year, quarter int) ([]model.FundamentalSection, error) {
+	if p == nil || p.client == nil {
+		return nil, errors.New("Tushare HTTP client is not configured")
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
