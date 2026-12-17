@@ -115,7 +115,8 @@ func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload := cloneDailyBarsCloseSeriesPayload(snapshot.Payload)
+	payload := snapshot.Payload
+	payload.Bars = append([]DailyBarsCloseSeriesBar(nil), snapshot.Payload.Bars...)
 	payload.Bars[0].ProviderTime = nil
 	encoded, err := json.Marshal(payload)
 	if err != nil {
