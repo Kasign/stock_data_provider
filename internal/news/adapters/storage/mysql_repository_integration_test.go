@@ -1533,7 +1533,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	listRequest.SystemAsOf = time.Now().UTC()
 	// A later source revision must not rewrite the version visible at an earlier
 	// knowledge time; the latest version changes only after its observation.
-	time.Sleep(10 * time.Millisecond)
+	// 让修订版本的来源可用时间落在原截止点之后的下一秒，避免把采集时间误当成内容修订时间。
+	time.Sleep(1100 * time.Millisecond)
 	revisedCandidate := secondCandidate
 	revisedCandidate.Title = "Second news item revised"
 	revisedObservation, err := ingestIntegrationFeed(
@@ -1576,7 +1577,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			revisedVersion.Version.ObservedAt, revisedObservation.ObservedAt)
 	}
 	revisedAvailabilityEvidenceID := revisedVersion.Version.ID + "-availability-evidence"
-	revisedAvailableAt := revisedObservation.ObservedAt.Add(-time.Minute).Truncate(time.Second)
+	// 来源修订在本次观察所在秒开始时已公开；该时间晚于原版本的历史截止点。
+	revisedAvailableAt := revisedObservation.ObservedAt.Truncate(time.Second)
 	revisedAvailabilityRecordedAt := revisedObservation.ObservedAt.Add(time.Microsecond)
 	revisedAvailabilityDecisionAt := revisedVersion.Version.ObservedAt.Add(2 * time.Microsecond)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence

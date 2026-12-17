@@ -433,8 +433,8 @@ WHERE request_fingerprint=? AND source=?`,
 	}
 	defer reopened.Close()
 	persisted, err := reopened.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf)
-	if err != nil || len(persisted) != 2 {
-		t.Fatalf("independent source-version revisions must persist across connection restart: rows=%+v err=%v", persisted, err)
+	if err != nil || len(persisted) != 1 || persisted[0].SourceVersion != "v2" || persisted[0].Factor != 1.5 {
+		t.Fatalf("factor PIT read must select the latest source-available revision after connection restart: rows=%+v err=%v", persisted, err)
 	}
 	persistedFundamentals, err := reopened.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsSecondAsOf)
 	if err != nil || len(persistedFundamentals) != 2 {
