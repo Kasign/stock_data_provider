@@ -754,13 +754,12 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	if poolType == "up" {
 		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "limit_up_time_mapped_to_first_touch_time")
 	}
-	// Provider timestamp 只用于来源观察审计；缺失或日期与请求交易日不同，
-	// 不代表指定 trade_date 的历史业务事实无效。
 	if !providerTimestampValid {
-		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_audit_time", "optional provider observation timestamp", "missing_or_invalid", "", "同花顺涨跌停池来源观察时间缺失或非法")
+		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_data_ready_timestamp_missing_or_invalid")
+		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_value", "valid provider data-ready timestamp", "missing_or_invalid", "", "同花顺涨跌停池源端数据就绪时间缺失或非法")
 	}
 	if providerTimestampValid && reportDate != rawDate {
-		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "observation_date_differs_from_trade_date", "audit-only provider observation timestamp", "timestamp", reportDate, "同花顺涨跌停池来源观察日期与请求交易日不同")
+		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_data_ready_date_differs_from_requested_trade_date")
 	}
 	if total == 0 && len(data.Item) == 0 {
 		snapshot.HasData = false
