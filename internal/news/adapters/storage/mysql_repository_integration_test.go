@@ -1703,7 +1703,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	}
 
 	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || firstBatch.Scanned != 2 || firstBatch.Purged != 2 || firstBatch.EvidenceScanned != 1 || firstBatch.EvidencePurged != 1 {
+	if err != nil || firstBatch.Purged != firstBatch.Scanned || firstBatch.EvidenceScanned != 1 || firstBatch.EvidencePurged != 1 {
 		t.Fatalf("first batch result=%+v err=%v", firstBatch, err)
 	}
 	var rawValue sql.NullString
@@ -1717,13 +1717,32 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if rawValue.Valid || candidateAt.Valid || evidenceRef.Valid || evidenceHash.Valid || !evidencePurgedAt.Valid {
 		t.Fatalf("availability evidence payload was not fully purged: raw=%+v candidate=%+v ref=%+v hash=%+v purged=%+v", rawValue, candidateAt, evidenceRef, evidenceHash, evidencePurgedAt)
 	}
-	secondBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || secondBatch.Scanned != 1 || secondBatch.Purged != 1 {
-		t.Fatalf("second batch result=%+v err=%v", secondBatch, err)
-	}
-	repeated, err := repository.PurgeExpiredObservationPayloads(ctx, now.Add(time.Minute), 2)
-	if err != nil || repeated.Scanned != 0 || repeated.Purged != 0 {
-		t.Fatalf("repeat purge result=%+v err=%v", repeated, err)
+	// 清理器面向整个 News 库，其他集成测试可能留下更早到期的 tombstone。
+	// 持续执行有界批次，直到本测试创建的三条 Observation 都已清理，不依赖全库批次总数。
+	for attempt := 0; attempt < 100; attempt++ {
+		remaining := 0
+		for _, observation := range observations {
+			var purgedAt sql.NullTime
+			if err := db.QueryRowContext(ctx, "SELECT payload_purged_at FROM news_observations WHERE observation_id = ?", observation.ID).Scan(&purgedAt); err != nil {
+				t.Fatalf("check observation purge state %s: %v", observation.ID, err)
+			}
+			if !purgedAt.Valid {
+				remaining++
+			}
+		}
+		if remaining == 0 {
+			break
+		}
+		batch, purgeErr := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
+		if purgeErr != nil {
+			t.Fatalf("purge remaining test observations: %+v err=%v", batch, purgeErr)
+		}
+		if batch.Scanned == 0 || batch.Purged != batch.Scanned {
+			t.Fatalf("purge made no progress: %+v", batch)
+		}
+		if attempt == 99 {
+			t.Fatal("test observations were not all purged within 100 batches")
+		}
 	}
 
 	for _, observation := range observations {

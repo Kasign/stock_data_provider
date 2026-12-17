@@ -71,6 +71,11 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
+	// 正文读取必须再次确认该版本的来源业务可用时间不晚于研究截止点。
+	// 仅完成元数据定位或授权，不代表正文版本已满足历史 PIT。
+	if record.AvailableAt == nil || record.AvailableAt.After(asOf) {
+		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
+	}
 	if len(expectedAvailableAt) == 1 && !sameAvailabilityTime(record.AvailableAt, expectedAvailableAt[0]) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
