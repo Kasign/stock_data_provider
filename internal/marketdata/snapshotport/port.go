@@ -50,7 +50,7 @@ type OrderBookFactsSnapshotRepository interface {
 		ctx context.Context, symbol, purpose string, systemAsOf time.Time,
 	) (app.OrderBookFactsSnapshot, error)
 	// GetLatestOrderBookFactsSnapshotAtOrBefore 取同一证券、用途下，
-	// system_as_of 不晚于给定评估时点的最新盘口事实快照（as-of 语义）。
+	// 来源 observed_at 不晚于给定研究截止点的最新盘口事实快照；不以快照生成/采集时间过滤历史事实。
 	GetLatestOrderBookFactsSnapshotAtOrBefore(
 		ctx context.Context, symbol, purpose string, asOf time.Time,
 	) (app.OrderBookFactsSnapshot, error)
