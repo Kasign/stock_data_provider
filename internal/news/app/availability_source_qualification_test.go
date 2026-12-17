@@ -197,6 +197,58 @@ func TestSourceQualifiedAvailabilityReviewRulePreservesUnknownRevisionTimeReason
 	}
 }
 
+func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersionPublicationProof(t *testing.T) {
+	now := time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
+	qualification := testAvailabilitySourceQualification()
+	qualification.SourceID = "cninfo"
+	qualification.EndpointID = "cninfo-his-announcement"
+	qualification.ProviderCode = "cninfo"
+	qualification.SourcePolicyVersionID = "cninfo-source-policy-v2"
+	qualification.EndpointPolicyVersionID = "cninfo-endpoint-policy-v2"
+	qualification.ProviderOutputPolicyRef = "cninfo-provider-output-policy"
+	qualification.ProviderOutputPolicyVersionID = "cninfo-provider-output-policy-v2"
+	qualification.FieldPath = "announcements.announcementTime"
+	qualification.ParserVersion = "cninfo-disclosure-date-conservative-v1"
+	qualification.ReviewRuleVersion = "cninfo-disclosure-review-v1"
+	qualification.DeclaredTimezoneOrOffset = "+08:00"
+	qualification.AllowedPrecisions = []domain.AvailabilityTimePrecision{domain.AvailabilityTimePrecisionDisclosureBoundary}
+	qualification.DateBoundarySemanticsRef = "DEC-PLAT-002-073:disclosure-date-end-of-day-v1"
+
+	catalog := &availabilityQualificationCatalogStub{record: qualification}
+	rule, err := NewSourceQualifiedAvailabilityReviewRule(catalog, qualification.ReviewRuleVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule.now = func() time.Time { return now }
+
+	evidence := parsedReviewEvidence("evidence-cninfo", "version-local-1")
+	evidence.FieldPath = qualification.FieldPath
+	evidence.ParserVersion = qualification.ParserVersion
+	evidence.ReviewRuleVersion = qualification.ReviewRuleVersion
+	evidence.SourceTimezoneOrOffset = "+08:00"
+	evidence.Precision = domain.AvailabilityTimePrecisionDisclosureBoundary
+	evidence.CandidateAvailableAt = timePtr(time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC))
+
+	binding := testAvailabilityEvidenceSourceBinding()
+	binding.EvidenceID = evidence.ID
+	binding.SourceID = qualification.SourceID
+	binding.EndpointID = qualification.EndpointID
+	binding.ProviderCode = qualification.ProviderCode
+	binding.SourcePolicyVersionID = qualification.SourcePolicyVersionID
+	binding.EndpointPolicyVersionID = qualification.EndpointPolicyVersionID
+	binding.ProviderOutputPolicyRef = qualification.ProviderOutputPolicyRef
+	binding.ProviderOutputPolicyVersionID = qualification.ProviderOutputPolicyVersionID
+
+	review, err := rule.EvaluateSourceBound(context.Background(), evidence, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if review.Outcome != AvailabilityEvidenceReviewIneligible ||
+		review.ReasonCode != "news.available_at.content_version_first_public_time_unproven" {
+		t.Fatalf("CNINFO version without source-side immutability/update-time proof must remain unavailable: %+v", review)
+	}
+}
+
 func TestSourceQualifiedAvailabilityReviewRuleRequiresExactSourceBinding(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	qualification := testAvailabilitySourceQualification()
