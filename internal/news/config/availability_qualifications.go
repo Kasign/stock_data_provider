@@ -32,7 +32,7 @@ func defaultAvailabilityQualifications(sources []FeedSource) ([]app.Availability
 			continue
 		}
 		qualification := app.AvailabilitySourceQualification{
-			QualificationRef:              "availability-qualification-" + source.EndpointID + "-v1",
+			QualificationRef:              "availability-qualification-" + source.EndpointID + "-v2",
 			SourceID:                      source.SourceID,
 			EndpointID:                    source.EndpointID,
 			ProviderCode:                  source.ProviderCode,
