@@ -1470,6 +1470,12 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if _, err := repository.GetEvidenceVersionAt(ctx, atVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
 		t.Fatalf("explicit version before source availability error = %v, want PIT not found", err)
 	}
+	// 降级模式只允许来源时间未知，不允许把截止点之后公开的版本当成未知时间放行。
+	degradedFutureVersion := atVersion
+	degradedFutureVersion.AvailabilityMode = app.AvailabilityModeDegraded
+	if _, err := repository.GetEvidenceVersionAt(ctx, degradedFutureVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("degraded explicit future version error = %v, want PIT not found", err)
+	}
 
 	listRequest := app.ListEvidenceRequest{
 		CallerRef:             "service:research",

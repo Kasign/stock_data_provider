@@ -28,7 +28,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 
 	asOf := request.SystemAsOf.UTC()
 	query := evidencePITSelect + ` WHERE v.news_id = ?`
-	args := []any{asOf, request.NewsID}
+	args := []any{request.NewsID}
 	if request.VersionID != "" {
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
@@ -92,7 +92,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()
-	args := []any{asOf, asOf, asOf}
+	args := []any{asOf, asOf}
 	if len(filters.NewsIDs) > 0 {
 		query += " AND v.news_id IN (" + evidencePlaceholders(len(filters.NewsIDs)) + ")"
 		for _, value := range filters.NewsIDs {
@@ -214,9 +214,9 @@ const evidencePITSelect = `SELECT
 				(availability_evidence.evidence_hash IS NOT NULL AND availability_evidence.evidence_hash <> '')
 			)
 			AND o.payload_purged_at IS NULL
-			-- 来源业务可用时间是历史准入依据；观察、审核和入库时刻只作审计。
+			-- 返回已核验的原始来源时间，由外层按研究截止点筛选。
+			-- 不能在这里把未来时间压成 NULL，否则降级模式会误判为“时间未知”。
 			AND availability_evidence.candidate_available_at_utc IS NOT NULL
-			AND availability_evidence.candidate_available_at_utc <= ?
 		LIMIT 1
 	) AS available_at,
 	i.canonical_url

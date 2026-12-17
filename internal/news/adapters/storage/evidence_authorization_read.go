@@ -63,7 +63,7 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	// 在事务内重读同一版本及来源业务可用时间；observed_at 仅核对审计值，不与截止点比较。
 	record, err := scanEvidencePITRecord(tx.QueryRowContext(ctx, evidencePITSelect+` WHERE
 		v.news_id = ? AND v.version_id = ? FOR UPDATE`,
-		asOf, version.NewsID, version.ID,
+		version.NewsID, version.ID,
 	))
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, app.ErrEvidencePITNotFound) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
