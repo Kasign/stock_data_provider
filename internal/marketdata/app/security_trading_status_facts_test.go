@@ -77,7 +77,7 @@ func TestSecurityTradingStatusFactsGoldenMatchesSchemaAndBuilder(t *testing.T) {
 func TestBuildSecurityTradingStatusFactsSnapshotAllAvailable(t *testing.T) {
 	snapshot, err := BuildSecurityTradingStatusFactsSnapshot(
 		validTradingFactsPayload(), tradingFactsSources(), "principal:quant", "quant_analysis",
-		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC))))
+		time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC), tradingFactsAvailableAt(time.Date(2026, 11, 26, 7, 5, 0, 0, time.UTC))))
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
