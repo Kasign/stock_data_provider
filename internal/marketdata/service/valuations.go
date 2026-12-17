@@ -307,6 +307,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 		fingerprintSnapshot := *candidate
 		fingerprintSnapshot.FetchedAt = time.Time{}
 		fingerprintSnapshot.SystemObservedAt = nil
+	fingerprintSnapshot.RecordedAt = nil
 		fingerprintSnapshot.Items = append([]model.ValuationItem(nil), candidate.Items...)
 		for index := range fingerprintSnapshot.Items {
 			fingerprintSnapshot.Items[index].FetchedAt = time.Time{}

@@ -112,7 +112,8 @@ components:
         provider_timestamp: {type: string, format: date-time, nullable: true}
         fetched_at: {type: string, format: date-time}
         normalized_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System record time of this revision; returned for as_of queries only}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source version; distinct from database recorded_at}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         raw_volume: {type: number, nullable: true}
         raw_volume_unit: {type: string}
         raw_amount: {type: number, nullable: true}
@@ -189,7 +190,8 @@ components:
         source: {type: string}
         source_version: {type: string}
         fetched_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System recording time of the selected version, returned for as_of queries; not an upstream publication timestamp}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source version; distinct from database recorded_at}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     StockBoard:
@@ -276,7 +278,8 @@ components:
         source_version: {type: string}
         available_at: {type: string, format: date-time, nullable: true, description: Source business time when this complete trading-status snapshot became available; never inferred from fetched_at or system_observed_at}
         fetched_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System time when this source-content revision was recorded; present when local revision storage is enabled and the record time can be verified}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source-content version}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     TradingCalendarDay:
@@ -1151,6 +1154,8 @@ components:
         source: {type: string}
         source_version: {type: string}
         fetched_at: {type: string, format: date-time}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact valuation snapshot version}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     SourceStatus:

@@ -52,6 +52,7 @@ func selectSecurityTradingStatusAsOf(
 		fingerprintCandidate := *candidate
 		fingerprintCandidate.FetchedAt = time.Time{}
 		fingerprintCandidate.SystemObservedAt = nil
+	fingerprintCandidate.RecordedAt = nil
 		fingerprintBytes, _ := json.Marshal(fingerprintCandidate)
 		fingerprint := string(fingerprintBytes)
 		currentSource := ""

@@ -246,6 +246,7 @@ func selectAdjustmentFactorVersionsAsOf(values []model.AdjustmentFactor, asOf ti
 		fingerprintValue := value
 		fingerprintValue.FetchedAt = time.Time{}
 		fingerprintValue.SystemObservedAt = nil
+		fingerprintValue.RecordedAt = nil
 		availableAt := value.AvailableAt.UTC()
 		fingerprintValue.AvailableAt = &availableAt
 		payload, err := json.Marshal(fingerprintValue)
@@ -285,6 +286,7 @@ func selectCorporateActionVersionsAsOf(values []model.CorporateAction, asOf time
 		fingerprintValue := value
 		fingerprintValue.FetchedAt = time.Time{}
 		fingerprintValue.SystemObservedAt = nil
+		fingerprintValue.RecordedAt = nil
 		availableAt := value.AvailableAt.UTC()
 		fingerprintValue.AvailableAt = &availableAt
 		payload, err := json.Marshal(fingerprintValue)

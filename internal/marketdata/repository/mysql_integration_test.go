@@ -35,11 +35,12 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 
 	symbol := fmt.Sprintf("T%014d", time.Now().UnixNano()%100000000000000)
 	availableAt := time.Now().UTC().Add(-time.Minute)
-	fetchedAt := time.Now().UTC()
+	fetchedAt := time.Now().UTC().Add(-2 * time.Second)
+	observedAt := fetchedAt.Add(time.Second)
 	factorV1 := model.AdjustmentFactor{
 		Symbol: symbol, TradeDate: "2026-10-29", Factor: 1.25,
 		Source: "integration-fixture", SourceVersion: "v1",
-		AvailableAt: &availableAt, FetchedAt: fetchedAt, QualityStatus: model.QualityDegraded,
+		AvailableAt: &availableAt, FetchedAt: fetchedAt, SystemObservedAt: &observedAt, QualityStatus: model.QualityDegraded,
 	}
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factorV1}); err != nil {
 		store.Close()
@@ -58,15 +59,17 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 		store.Close()
 		t.Fatalf("first factor revision should remain stable: rows=%+v err=%v", firstFactors, err)
 	}
-	if firstFactors[0].SystemObservedAt == nil {
+	if firstFactors[0].SystemObservedAt == nil || !firstFactors[0].SystemObservedAt.Equal(observedAt) ||
+		firstFactors[0].RecordedAt == nil || !firstFactors[0].RecordedAt.After(observedAt) {
 		store.Close()
-		t.Fatal("factor query must restore system observation timestamp")
+		t.Fatalf("factor query must preserve source observation and distinct DB insertion timestamps: %+v", firstFactors[0])
 	}
 
 	factorV2 := factorV1
 	factorV2.Factor = 1.5
 	factorV2.SourceVersion = "v2"
 	factorV2.FetchedAt = time.Now().UTC()
+	factorV2.SystemObservedAt = nil
 	// 版本切换按来源可证明的业务可用时间判断，不使用系统入库时间。
 	v2AvailableAt := firstAsOf.Add(time.Second)
 	factorV2.AvailableAt = &v2AvailableAt
@@ -260,8 +263,9 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 		t.Fatalf("historical daily-bar query must retain real trade-date facts collected after the research cutoff: bars=%+v err=%v", barsBeforeObservation, err)
 	}
 	for _, bar := range barsBeforeObservation {
-		if bar.SystemObservedAt == nil || !bar.SystemObservedAt.After(barFetchedAt.Add(-time.Second)) {
-			t.Fatalf("daily-bar observation time must be retained for audit: %+v", bar)
+		if bar.SystemObservedAt == nil || !bar.SystemObservedAt.Equal(barFetchedAt) ||
+			bar.RecordedAt == nil || !bar.RecordedAt.After(*bar.SystemObservedAt) {
+			t.Fatalf("daily-bar fetched/observed/recorded times must remain distinct audit fields: %+v", bar)
 		}
 	}
 
@@ -337,7 +341,8 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 			foundV2 = candidate.Sections[0].Metrics[0].Value == fundamentalValueV2 &&
 				candidate.Sections[0].AvailableAt != nil &&
 				candidate.Sections[0].AvailableAt.Equal(fundamentalAvailableAtV2) &&
-				candidate.SystemObservedAt != nil && candidate.SystemObservedAt.After(fundamentalsFirstAsOf)
+				candidate.SystemObservedAt != nil && candidate.SystemObservedAt.After(fundamentalsFirstAsOf) &&
+				candidate.RecordedAt != nil && candidate.RecordedAt.After(*candidate.SystemObservedAt)
 		}
 	}
 	if !foundV1 || !foundV2 {
@@ -417,7 +422,8 @@ WHERE request_fingerprint=? AND source=?`,
 		case valuationV2.SourceVersion:
 			foundValuationV2 = len(candidate.Items) == 1 && candidate.Items[0].PETTM != nil &&
 				*candidate.Items[0].PETTM == peV2 && candidate.SystemObservedAt != nil &&
-				candidate.SystemObservedAt.After(valuationsFirstAsOf)
+				candidate.SystemObservedAt.After(valuationsFirstAsOf) && candidate.RecordedAt != nil &&
+				candidate.RecordedAt.After(*candidate.SystemObservedAt)
 		}
 	}
 	if !foundValuationV1 || !foundValuationV2 {

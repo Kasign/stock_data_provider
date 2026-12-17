@@ -312,6 +312,7 @@ func adjustmentFactorPriceOffset(value model.AdjustmentFactor) float64 {
 func adjustmentFactorFingerprint(value model.AdjustmentFactor) (string, error) {
 	value.Basis = model.NormalizeAdjustmentFactorBasis(value.Basis)
 	value.SystemObservedAt = nil
+	value.RecordedAt = nil
 	value.FetchedAt = time.Time{}
 	value.ProviderTime = canonicalFactorTime(value.ProviderTime)
 	value.AvailableAt = canonicalFactorTime(value.AvailableAt)
@@ -368,6 +369,7 @@ func adjustmentFactorSetFingerprint(selected map[string]model.AdjustmentFactor, 
 func sameAdjustmentFactorObservation(left, right model.AdjustmentFactor) bool {
 	left.FetchedAt, right.FetchedAt = time.Time{}, time.Time{}
 	left.SystemObservedAt, right.SystemObservedAt = nil, nil
+	left.RecordedAt, right.RecordedAt = nil, nil
 	if left.ProviderTime != nil {
 		value := left.ProviderTime.UTC()
 		left.ProviderTime = &value
