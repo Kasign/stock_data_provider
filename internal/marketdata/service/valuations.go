@@ -299,9 +299,8 @@ func valuationBusinessFingerprint(snapshot *model.ValuationSnapshot) string {
 	return string(payload)
 }
 
-// valuationSourceHasUnknownAvailabilityRevision prevents a known older valuation
-// from being presented as the selected source's historical value when that same
-// source also has a structurally valid revision with no business-time evidence.
+// valuationSourceHasUnknownAvailabilityRevision 防止同一来源存在来源时间未知的有效修订时，
+// 仍把可证明的旧估值当作该来源在历史截止点的确定结果。
 func valuationSourceHasUnknownAvailabilityRevision(
 	revisions []model.ValuationSnapshot, source string, symbols []string, now time.Time,
 ) bool {

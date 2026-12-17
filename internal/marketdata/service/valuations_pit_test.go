@@ -94,16 +94,16 @@ func TestValuationSourceUnknownAvailabilityBlocksSameSourceFallback(t *testing.T
 	unknown.ProviderReportDate = ""
 	unknown.QualityStatus = model.QualityDegraded
 
-	if validateValuationSnapshotAt([]string{"600519.SH"}, &unknown, now) != nil {
+	if validateValuationSnapshotAt([]string{"600519.SH"}, unknown, now) != nil {
 		t.Fatal("unknown-time revision fixture must otherwise be structurally valid")
 	}
 	if !valuationSourceHasUnknownAvailabilityRevision(
-		[]model.ValuationSnapshot{known, unknown}, "eastmoney", []string{"600519.SH"}, now,
+		[]model.ValuationSnapshot{*known, *unknown}, "eastmoney", []string{"600519.SH"}, now,
 	) {
 		t.Fatal("a same-source revision without business-time evidence must block fallback to a known older revision")
 	}
 	if valuationSourceHasUnknownAvailabilityRevision(
-		[]model.ValuationSnapshot{known}, "eastmoney", []string{"600519.SH"}, now,
+		[]model.ValuationSnapshot{*known}, "eastmoney", []string{"600519.SH"}, now,
 	) {
 		t.Fatal("a source with only known-time revisions must remain eligible")
 	}
