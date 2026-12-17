@@ -54,7 +54,7 @@ func TestSelectCorporateActionVersionsAsOfRejectsSameTimeConflicts(t *testing.T)
 	first := model.CorporateAction{
 		Symbol: "600519.SH", ProviderEventID: "event-1", EventType: "cash_dividend",
 		Source: "tushare", SourceVersion: "v1", AvailableAt: &availableAt,
-		FetchedAt: cutoff.Add(time.Hour), CashDividendCNY: &cash,
+		FetchedAt: cutoff.Add(time.Hour), CashDividendCNY: &cash, QualityStatus: model.QualityValid,
 	}
 	duplicate := first
 	duplicate.FetchedAt = cutoff.Add(2 * time.Hour)
