@@ -16,7 +16,7 @@
 - **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。CNINFO 内容版本缺少修订公开时间时，不把后续版本伪装成历史可用证据；Search Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
 - **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
 - **未完成的真实验收**：当前 CI 通过不代表已在目标 NAS 部署，也不代表已经生成一份真实的 2026-12-11 Run。正向 News Evidence → Research → Finalizer → Report 的真实闭环、真实 LLM Gateway 请求和部署后 WebUI 回读仍未验收。
-- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Valuation ProviderTimestamp 仍需逐 Provider 核实语义。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
+- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Hithink 估值 `data.timestamp` 已核实为本次响应上游指标元数据的最大有效时间，其他估值 Provider 仍需逐一核实。CNINFO `VersionNo=1` 是本地首次入库序号，不是源端原始版本证明；公告披露日不能证明首次采集前已发生的正文/附件修订版本在当日公开。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
 
 ### 下一步执行顺序
 
