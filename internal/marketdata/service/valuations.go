@@ -303,11 +303,14 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 			continue
 		}
 		availableAt, _ := valuationSnapshotBusinessAvailableAt(candidate)
-		items := append([]model.ValuationItem(nil), candidate.Items...)
-		for index := range items {
-			items[index].FetchedAt = time.Time{}
+		fingerprintSnapshot := *candidate
+		fingerprintSnapshot.FetchedAt = time.Time{}
+		fingerprintSnapshot.SystemObservedAt = nil
+		fingerprintSnapshot.Items = append([]model.ValuationItem(nil), candidate.Items...)
+		for index := range fingerprintSnapshot.Items {
+			fingerprintSnapshot.Items[index].FetchedAt = time.Time{}
 		}
-		itemsJSON, _ := json.Marshal(items)
+		itemsJSON, _ := json.Marshal(fingerprintSnapshot)
 		itemsFingerprint := string(itemsJSON)
 		if rank > bestRank || (rank == bestRank && (best == nil || availableAt.After(bestAvailableAt))) {
 			copySnapshot := *candidate

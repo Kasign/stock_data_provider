@@ -90,6 +90,10 @@ func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntr
 	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("date-only same-day valuation must be unavailable for an intraday cutoff")
 	}
+	eodCutoff := time.Date(2026, 11, 6, 23, 59, 59, 0, marketLocation())
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, eodCutoff, time.Now().UTC()) {
+		t.Fatal("date-only valuation on the research date must be usable at the explicit end-of-day cutoff")
+	}
 }
 
 func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback(t *testing.T) {
