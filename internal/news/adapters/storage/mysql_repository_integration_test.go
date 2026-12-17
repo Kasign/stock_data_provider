@@ -1711,7 +1711,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if err := insertIntegrationNewsItem(ctx, db, referenceNewsID); err != nil {
 		t.Fatalf("insert referenced news item: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ?, identity_status = ? WHERE observation_id = ?", referenceNewsID, domain.ObservationIdentified, observations[0].ID); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ?, identity_status = ? WHERE observation_id = ?", referenceNewsID, domain.ObservationMatched, observations[0].ID); err != nil {
 		t.Fatalf("bind referenced observation: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
