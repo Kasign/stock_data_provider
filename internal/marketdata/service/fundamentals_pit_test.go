@@ -19,6 +19,16 @@ func TestFundamentalsAsOfRequiresRevisionStorage(t *testing.T) {
 	}
 }
 
+func TestFundamentalsSectionRevisionTimeUnknownOverridesPublicationDate(t *testing.T) {
+	section := model.FundamentalSection{
+		PublicationDate: "2026-12-11", HasData: true,
+		QualityReasons: []string{"source_revision_time_unknown"},
+	}
+	if !fundamentalsSectionRevisionTimeUnknown(section) {
+		t.Fatal("source revision-time uncertainty must block PIT even when publication_date exists")
+	}
+}
+
 func TestFilterFundamentalsSnapshotAsOfExcludesUnprovenPublications(t *testing.T) {
 	asOf := time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)
 	snapshot := &model.FundamentalsSnapshot{
@@ -212,6 +222,27 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	unavailable, err := service.FundamentalsAsOf(ctx, unknownSymbol, year, quarter, unknownCutoff)
 	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || unavailable != nil {
 		t.Fatalf("unknown-time revision from selected source must block fallback to an older revision, snapshot=%+v err=%v", unavailable, err)
+	}
+
+	// BaoStock 的 pubDate 只标识财报发布日期；接口对同一报告期只返回最新修正口径，
+	// 即使 pubDate 早于 cutoff，也不能证明当前内容版本当时已经公开。
+	const latestOnlySource = "baostock"
+	const latestOnlySymbol = "000003.SZ"
+	latestOnlyRevision := makeSnapshot(0.21, firstAvailableAt)
+	latestOnlyRevision.Symbol = latestOnlySymbol
+	latestOnlyRevision.Source = latestOnlySource
+	latestOnlyRevision.SourceVersion = "baostock-quarterly-financial-v1"
+	latestOnlyRevision.Sections[0].AvailableAt = nil
+	latestOnlyRevision.Sections[0].QualityStatus = model.QualityDegraded
+	latestOnlyRevision.Sections[0].QualityReasons = []string{"source_revision_time_unknown"}
+	latestOnlyRevision.QualityStatus = model.QualityDegraded
+	if err := store.SaveFundamentals(ctx, latestOnlyRevision); err != nil {
+		t.Fatalf("save latest-only BaoStock financial revision: %v", err)
+	}
+	latestOnlyCutoff := secondAvailableAt.Add(24 * time.Hour)
+	latestOnly, err := service.FundamentalsAsOf(ctx, latestOnlySymbol, year, quarter, latestOnlyCutoff)
+	if !errors.Is(err, ErrFundamentalsAsOfAmbiguous) || latestOnly != nil {
+		t.Fatalf("BaoStock latest-only corrected content must not be admitted by pubDate alone, snapshot=%+v err=%v", latestOnly, err)
 	}
 
 	// 未知时间只屏蔽对应分区；同一修订中有明确来源时间的其他分区仍可使用。
