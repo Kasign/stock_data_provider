@@ -413,6 +413,7 @@ func tradingFactsPolicyForClass(
 }
 
 func validTradingStatusRecord(systemAsOf time.Time) *model.SecurityTradingStatusSnapshot {
+	availableAt := systemAsOf.Add(-3 * time.Hour)
 	observed := systemAsOf.Add(-2 * time.Hour)
 	return &model.SecurityTradingStatusSnapshot{
 		Symbol:             tradingFactsSymbol,
@@ -426,6 +427,7 @@ func validTradingStatusRecord(systemAsOf time.Time) *model.SecurityTradingStatus
 		SuspensionStatus:   model.SuspensionStatusNoEvent,
 		Source:             "tushare",
 		SourceVersion:      "tushare-status-v1",
+		AvailableAt:        &availableAt,
 		FetchedAt:          observed,
 		SystemObservedAt:   &observed,
 		QualityStatus:      model.QualityValid,
