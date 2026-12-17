@@ -92,11 +92,45 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	}
 	prepared.FeedNewsCount = len(feedIDs)
 
-	// 历史 PIT Run 不执行在线搜索。当前搜索结果的 observed_at 必然晚于历史截止时间，
-	// 即使文章声称较早发布，也不能作为当时系统已知的证据。
-	prepared.SearchStatus = string(newsdomain.SearchSkipped)
-	prepared.SearchFailureCode = ""
-	prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_skipped", "news_online_search_disabled_for_historical_pit")
+	// 历史 Run 仍主动检索，避免只依赖 Feed 的有限覆盖；但搜索结果只作发现线索。
+	// 搜索发生在当前时点，且 Provider 未证明具体正文版本的历史公开时间，不能把它们加入本次历史 Evidence。
+	searchResult := c.searchCandidates.Execute(ctx, newsdomain.SearchRequest{
+		Query:          buildResearchNewsQuery(target.Symbol, targetName, from, to),
+		QueryDimension: "report_research",
+		Limit:          20,
+	})
+	searchCandidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
+	searchCandidates = filterCandidatesRelatedToTarget(searchCandidates, target.Symbol, targetName, &prepared.Diagnostics)
+	prepared.SearchStatus = string(searchResult.Status)
+	prepared.SearchCandidateCount = len(searchCandidates)
+	prepared.SearchFailureCode = searchResult.FailureCode
+	if searchResult.Status == newsdomain.SearchSkipped {
+		prepared.SearchFailureCode = ""
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_skipped")
+	} else if searchResult.Status == newsdomain.SearchFailed || searchResult.Status == newsdomain.SearchPartial {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_degraded")
+	}
+	if len(searchCandidates) > 0 {
+		// 入库用于后续发现/核验，不代表这些内容版本在历史截止点前已经公开。
+		// 因此搜索入库返回的 NewsID 不并入 prepared.NewsIDs。
+		ingestResult := c.IngestSearchCandidates(
+			ctx,
+			searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters),
+			target.Symbol,
+			targetName,
+			searchCandidates,
+		)
+		prepared.SearchIngestedCount = ingestResult.Ingested
+		prepared.SearchIngestFailedCount = ingestResult.Failed
+		prepared.SearchIngestFailureReasons = ingestResult.FailureReasons
+		if ingestResult.Failed > 0 {
+			prepared.Diagnostics = append(prepared.Diagnostics, "news_search_ingest_degraded")
+		}
+		prepared.SearchOutcomes = buildPreparedSearchOutcomes(searchResult.Outcomes, ingestResult.ProviderRuns)
+	}
+	if len(searchCandidates) > 0 {
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_results_discovery_only_not_historical_evidence")
+	}
 
 	ids := make([]string, 0, len(feedIDs))
 	seen := make(map[string]struct{}, len(feedIDs))
@@ -123,6 +157,40 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		prepared.Status = "success"
 	}
 	return injectPreparedEvidence(envelope, prepared)
+}
+
+
+// buildPreparedSearchOutcomes 将搜索执行结果与入库结果按 Provider 合并，保留可诊断的逐 Provider 统计。
+func buildPreparedSearchOutcomes(
+	searchOutcomes []newsdomain.ProviderOutcome,
+	ingestOutcomes []SearchProviderIngestResult,
+) []newsstage.PreparedProviderOutcome {
+	ingestByProvider := make(map[string]SearchProviderIngestResult, len(ingestOutcomes))
+	for _, outcome := range ingestOutcomes {
+		ingestByProvider[outcome.ProviderCode] = outcome
+	}
+	result := make([]newsstage.PreparedProviderOutcome, 0, len(searchOutcomes))
+	for _, outcome := range searchOutcomes {
+		value := newsstage.PreparedProviderOutcome{
+			ProviderCode: outcome.ProviderCode,
+			Status:       string(outcome.Status),
+			CandidateCount: outcome.CandidateCount,
+			ErrorCode:    outcome.ErrorCode,
+			Retryable:    outcome.Retryable,
+			DurationNS:   outcome.Duration.Nanoseconds(),
+			ObservedAt:   outcome.ObservedAt.UTC(),
+			IngestStatus: "not_run",
+		}
+		if ingest, ok := ingestByProvider[outcome.ProviderCode]; ok {
+			value.IngestStatus = ingest.Status
+			value.IngestedCount = ingest.Ingested
+			value.IngestFailedCount = ingest.Failed
+			value.IngestFailureCode = ingest.FailureCode
+			value.IngestFailureReasons = ingest.FailureReasons
+		}
+		result = append(result, value)
+	}
+	return result
 }
 
 func buildResearchNewsQuery(symbol, companyName string, from, to time.Time) string {
@@ -229,8 +297,7 @@ func hasNewsPreparationDegradeDiagnostics(values []string) bool {
 	for _, value := range values {
 		switch value {
 		case "news_search_unrelated_candidates_filtered",
-			"news_online_search_skipped",
-			"news_online_search_disabled_for_historical_pit":
+			"news_online_search_skipped":
 			// Relevance filtering and policy-required historical Search skipping
 			// are expected outcomes, not evidence-quality degradation.
 			continue

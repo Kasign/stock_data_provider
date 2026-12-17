@@ -134,7 +134,7 @@ func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T
 	if hasNewsPreparationDegradeDiagnostics(diagnostics) {
 		t.Fatalf("normal relevance filtering must not degrade the News stage: %v", diagnostics)
 	}
-	if hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_skipped", "news_online_search_disabled_for_historical_pit"}) {
+	if hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_skipped"}) {
 		t.Fatal("policy-required historical Search skipping must not degrade News evidence")
 	}
 	if !hasNewsPreparationDegradeDiagnostics([]string{"news_feed_evidence_limit_exceeded"}) {
