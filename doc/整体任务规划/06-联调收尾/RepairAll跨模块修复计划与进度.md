@@ -7,10 +7,11 @@
 
 ## 2026-12-17 当前核验结论
 
-- **当前分支与 HEAD**：`repair_all @ 20a5afca6cb2ad03ebe2d193e8340c938c7cd803`。本轮已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
-- **自动化验收**：Required Checks run `50026961763`、Go Test Suite run `50026961587`、Integration CI run `50026961667`、Live Provider Probe run `50026961636` 均 completed/success。Go Test Suite 包含 Market Data Test/Race/Vet、根模块 Test/Race/Vet、News/Research/Researchflow、MariaDB 集成和 Docker 构建；Integration CI 包含跨模块测试、Quant/Research L3 MariaDB/Redis 和 WebUI 单测。Live Provider Probe 成功不等于所有 Provider 能力均可用。
+- **当前分支与生产代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续，生产代码最新基线为 `b0a0bde6d8cecdf400e2a6f9f3e21e028c6d8caf`，随后仅有进度文档提交。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
+- **自动化验收**：功能基线 `20a5afca6cb2ad03ebe2d193e8340c938c7cd803` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均 completed/success。本轮 `b0a0bde` 的 Live Provider Probe run `50031074791` 已 success；Required Checks run `50031074862`、Go Test Suite run `50031076553`、Integration CI run `50031074723` 在本次记录时仍 in_progress，不能提前标记通过。
 - **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
 - **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
+- **本轮新增 Fundamentals 修正**：发现 `FundamentalsAsOf` 在同一来源出现有真实内容、但来源业务可用时间完全未知的后续修订且没有其他可用分区时，仍可能回退到旧版本。现改为对该来源失败关闭；若同一修订有其他已证明可用的分区，则只返回这些分区。增加 MariaDB 回归测试，代码提交 `7d1d3ce`、`69be3bd`、`b0a0bde`。
 - **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。CNINFO 内容版本缺少修订公开时间时，不把后续版本伪装成历史可用证据；Search Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
 - **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
 - **未完成的真实验收**：当前 CI 通过不代表已在目标 NAS 部署，也不代表已经生成一份真实的 2026-12-11 Run。正向 News Evidence → Research → Finalizer → Report 的真实闭环、真实 LLM Gateway 请求和部署后 WebUI 回读仍未验收。
