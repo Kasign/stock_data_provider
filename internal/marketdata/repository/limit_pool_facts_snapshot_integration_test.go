@@ -48,7 +48,7 @@ func repositoryLimitPoolFactsSnapshot(
 	return snapshot
 }
 
-func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T) {
+func TestMariaDBLimitPoolFactsSnapshotRoundTripAndSourceDataReadyTimeReuse(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
