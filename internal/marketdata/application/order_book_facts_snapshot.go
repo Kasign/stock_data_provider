@@ -83,8 +83,8 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 		return "", ErrDataAuthorizationDenied
 	}
 
-	// 优先复用「不晚于评估时点」的最新盘口事实；旧事实能否使用由 Quant 绑定层
-	// 按新鲜度裁决，这里只保证 PIT 上界。没有可复用快照才读取实时 Provider。
+	// 历史 Run 只能复用研究截止点之前已存在的快照；缺失时明确不可用，不能用实时盘口回填。
+	// 只有 system_as_of 为零的预采集路径才允许读取实时 Provider，且仍校验盘口来源时刻。
 	if !asOfFromObservation {
 		existing, err := c.repository.GetLatestOrderBookFactsSnapshotAtOrBefore(ctx, symbol, purpose, systemAsOf)
 		switch {
