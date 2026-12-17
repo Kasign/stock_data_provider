@@ -131,23 +131,23 @@ type DailyBar struct {
 	SourceVersion                         string          `json:"source_version,omitempty"`
 	// ProviderTime 是来源数据就绪时间；批量历史 K 线中可作为该响应序列的保守可用时间上界。
 	// 它与 FetchedAt、NormalizedAt、SystemObservedAt 等本地采集审计时间不同。
-	ProviderTime *time.Time `json:"provider_timestamp,omitempty"`
-	FetchedAt                             time.Time       `json:"fetched_at"`
-	NormalizedAt                          time.Time       `json:"normalized_at"`
-	SystemObservedAt                      *time.Time      `json:"system_observed_at,omitempty"`
-	RawVolume                             *float64        `json:"raw_volume,omitempty"`
-	RawVolumeUnit                         string          `json:"raw_volume_unit,omitempty"`
-	RawAmount                             *float64        `json:"raw_amount,omitempty"`
-	RawAmountUnit                         string          `json:"raw_amount_unit,omitempty"`
-	RawAmountField                        string          `json:"raw_amount_field,omitempty"`
-	VolumeUnit                            string          `json:"volume_unit"`
-	AmountUnit                            string          `json:"amount_unit"`
-	QualityStatus                         QualityStatus   `json:"quality_status"`
-	QualityReasons                        []string        `json:"quality_reasons,omitempty"`
-	FallbackFrom                          string          `json:"fallback_from,omitempty"`
-	FallbackReason                        string          `json:"fallback_reason,omitempty"`
-	RequestID                             string          `json:"request_id,omitempty"`
-	NormalizationVer                      string          `json:"normalization_version"`
+	ProviderTime     *time.Time    `json:"provider_timestamp,omitempty"`
+	FetchedAt        time.Time     `json:"fetched_at"`
+	NormalizedAt     time.Time     `json:"normalized_at"`
+	SystemObservedAt *time.Time    `json:"system_observed_at,omitempty"`
+	RawVolume        *float64      `json:"raw_volume,omitempty"`
+	RawVolumeUnit    string        `json:"raw_volume_unit,omitempty"`
+	RawAmount        *float64      `json:"raw_amount,omitempty"`
+	RawAmountUnit    string        `json:"raw_amount_unit,omitempty"`
+	RawAmountField   string        `json:"raw_amount_field,omitempty"`
+	VolumeUnit       string        `json:"volume_unit"`
+	AmountUnit       string        `json:"amount_unit"`
+	QualityStatus    QualityStatus `json:"quality_status"`
+	QualityReasons   []string      `json:"quality_reasons,omitempty"`
+	FallbackFrom     string        `json:"fallback_from,omitempty"`
+	FallbackReason   string        `json:"fallback_reason,omitempty"`
+	RequestID        string        `json:"request_id,omitempty"`
+	NormalizationVer string        `json:"normalization_version"`
 	// ExactValues 保留 DailyBars v2 所需的精确值；只进入 Data revision metadata，不暴露到旧 HTTP JSON。
 	ExactValues *DailyBarExactValues `json:"-"`
 }

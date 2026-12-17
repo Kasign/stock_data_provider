@@ -2556,7 +2556,7 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 			Volume: volume, Amount: amount,
 			AdjustmentBasis:  model.AdjustmentBasis(hithinkAdjustmentBasis(adjust)),
 			AdjustmentMethod: "hithink_api_" + adjust,
-			Source: p.Name(), SourceVersion: hithinkVersion, ProviderTime: providerTime,
+			Source:           p.Name(), SourceVersion: hithinkVersion, ProviderTime: providerTime,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
 			RawVolume: rawVolume, RawVolumeUnit: "shares",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,

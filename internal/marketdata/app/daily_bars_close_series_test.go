@@ -157,7 +157,7 @@ func closeSeriesTestBar(tradeDate, closeValue, sourceToken string, fractionDigit
 		AdjustmentBasis: AdjustmentNone,
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
-		ProviderTime: closeSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
+		ProviderTime:     closeSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: QualityValid,
 		ExactValues: &DailyBarExactValues{

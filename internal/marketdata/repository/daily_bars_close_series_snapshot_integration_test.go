@@ -166,6 +166,7 @@ func repositoryCloseSeriesBar(tradeDate, closeValue, sourceToken string, fractio
 		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d", AdjustmentBasis: app.AdjustmentNone,
 		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
+		ProviderTime: repositoryCloseSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4", QualityStatus: app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
 			Close: closeValue,
@@ -177,6 +178,9 @@ func repositoryCloseSeriesBar(tradeDate, closeValue, sourceToken string, fractio
 }
 
 func repositoryStringPointer(value string) *string { return &value }
+
+// repositoryCloseSeriesTimePointer 为快照夹具提供独立于本地采集时间的来源数据就绪时间。
+func repositoryCloseSeriesTimePointer(value time.Time) *time.Time { return &value }
 
 func TestDataAuthorizationPolicyStorageDisabledFailsClosed(t *testing.T) {
 	if err := (*Store)(nil).PublishDataAuthorizationPolicyVersion(context.Background(), "", authorization.PolicyVersion{}, app.DataAuthorizationPolicyPublicationAudit{}); err == nil {

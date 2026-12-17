@@ -147,6 +147,8 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 		fetchedAt := observedAt.Add(-3 * time.Hour)
 		normalizedAt := observedAt.Add(-2 * time.Hour)
 		sysObserved := observedAt.Add(-time.Hour)
+		// 模拟 Provider 在本地采集前已就绪的历史行情时间；不得从 FetchedAt 字段反向推导业务事实。
+		providerTime := fetchedAt.Add(-time.Minute)
 		volume := int64(1000000)
 		amount := close * float64(volume)
 		bar := model.DailyBar{
@@ -155,7 +157,8 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 			AdjustmentBasis: model.AdjustmentNone,
 			Source:          l3SeedSource, SourceVersion: l3SeedSourceVer,
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
-			FetchedAt: fetchedAt, NormalizedAt: normalizedAt, SystemObservedAt: &sysObserved,
+			FetchedAt: fetchedAt, NormalizedAt: normalizedAt, ProviderTime: &providerTime,
+			SystemObservedAt: &sysObserved,
 			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
 			ExactValues: &model.DailyBarExactValues{
 				Open: fmt.Sprintf("%.2f", close-0.1), High: fmt.Sprintf("%.2f", close+0.2),
@@ -451,8 +454,9 @@ func seedQuantResearchL3OrderBook(
 // l3LimitPoolReader 是 L3 隔离库的确定性全量池来源。两池均为零事件但 HasData=true，
 // 走的是生产载荷层同一套「交易日可用 + 零事件池」语义，不伪造部分池。
 type l3LimitPoolReader struct {
-	source    string
-	fetchedAt time.Time
+	source            string
+	fetchedAt         time.Time
+	providerTimestamp time.Time
 }
 
 func (r l3LimitPoolReader) FetchFullLimitPool(_ context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error) {
@@ -461,12 +465,13 @@ func (r l3LimitPoolReader) FetchFullLimitPool(_ context.Context, poolType, trade
 	}
 	return &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: tradeDate, Total: 0, HasData: true,
+		ProviderTimestamp: &r.providerTimestamp,
 		Source: r.source, FetchedAt: r.fetchedAt, QualityStatus: model.QualityValid,
 	}, nil
 }
 
-// seedQuantResearchL3LimitPool 将来源观察时间早于 Run 截止时间的历史涨跌停事实固化到隔离库。
-// Collector 使用零 system_as_of，让快照时点来自 Provider 的 FetchedAt；
+// seedQuantResearchL3LimitPool 将来源数据就绪时间早于 Run 截止时间的历史涨跌停事实固化到隔离库。
+// Collector 使用零 system_as_of，让快照时点来自 ProviderTimestamp；
 // Risk Stage 只能按 Run cutoff 复用该快照，不允许用实时 Provider 补齐。
 func seedQuantResearchL3LimitPool(
 	t *testing.T, ctx context.Context, store *repository.Store, symbol, tradeDate string, runSystemAsOf time.Time,
@@ -476,9 +481,10 @@ func seedQuantResearchL3LimitPool(
 	if err != nil {
 		t.Fatalf("parse L3 limit-pool trade date: %v", err)
 	}
-	fetchedAt := time.Date(tradeDay.Year(), tradeDay.Month(), tradeDay.Day(), 15, 2, 0, 0, markettime.Location()).UTC()
-	if !fetchedAt.Before(runSystemAsOf) {
-		t.Fatalf("L3 limit-pool observation %s is not earlier than Run system_as_of %s", fetchedAt, runSystemAsOf)
+	providerTimestamp := time.Date(tradeDay.Year(), tradeDay.Month(), tradeDay.Day(), 15, 1, 0, 0, markettime.Location()).UTC()
+	fetchedAt := providerTimestamp.Add(time.Minute)
+	if !providerTimestamp.Before(runSystemAsOf) {
+		t.Fatalf("L3 limit-pool source data-ready time %s is not earlier than Run system_as_of %s", providerTimestamp, runSystemAsOf)
 	}
 	collectorCtx, err := security.WithPrincipal(ctx, security.Principal{
 		Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
@@ -488,7 +494,9 @@ func seedQuantResearchL3LimitPool(
 		t.Fatalf("create L3 limit-pool collector principal: %v", err)
 	}
 	collector, err := application.NewLimitPoolFactsSnapshotCollector(
-		l3LimitPoolReader{source: l3SeedSource, fetchedAt: fetchedAt}, store,
+		l3LimitPoolReader{
+			source: l3SeedSource, fetchedAt: fetchedAt, providerTimestamp: providerTimestamp,
+		}, store,
 	)
 	if err != nil {
 		t.Fatalf("create L3 limit-pool collector: %v", err)
@@ -505,8 +513,8 @@ func seedQuantResearchL3LimitPool(
 	if err != nil {
 		t.Fatalf("parse historical L3 limit-pool system_as_of: %v", err)
 	}
-	if !manifestAsOf.Equal(fetchedAt) || !manifestAsOf.Before(runSystemAsOf) {
-		t.Fatalf("limit-pool system_as_of=%s, want source observation %s before Run cutoff %s", manifestAsOf, fetchedAt, runSystemAsOf)
+	if !manifestAsOf.Equal(providerTimestamp) || !manifestAsOf.Before(runSystemAsOf) {
+		t.Fatalf("limit-pool system_as_of=%s, want source data-ready time %s before Run cutoff %s", manifestAsOf, providerTimestamp, runSystemAsOf)
 	}
 	return snapshotRef, manifestAsOf
 }
