@@ -246,6 +246,25 @@ func TestGetEvidenceMapsCurrentPolicyStorageFailureToStableUnavailable(t *testin
 	}
 }
 
+func TestGetEvidenceAllowsExpiredRetentionWhenPayloadIsStillPresent(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	expiredRetention := now.Add(-time.Minute)
+	pit.Observation.RetentionUntil = expiredRetention
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("expired retention must not hide payload that has not been purged: %v", err)
+	}
+	if result.PublishedAtRaw == nil || *result.PublishedAtRaw != "2026-11-09T07:00:00Z" {
+		t.Fatalf("unpurged observation metadata was cleared by retention time: %+v", result)
+	}
+}
+
 func TestGetEvidencePreservesObservationTombstone(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)

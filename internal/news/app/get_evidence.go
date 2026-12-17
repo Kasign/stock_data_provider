@@ -101,10 +101,9 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 		return ResearchEvidenceRecord{}, err
 	}
 	pit.Observation = currentObservation
-	// 以原子事务中重新读取的 Observation 为准，避免与并发清理任务竞争时披露已过期载荷。
-	afterRead := u.now().UTC()
-	if currentObservation.PayloadPurgedAt != nil || currentObservation.RetentionUntil.IsZero() ||
-		!currentObservation.RetentionUntil.After(afterRead) {
+	// 以原子事务中重新读取的 Observation 为准。保留期过期不等于载荷已清理；
+	// 只有清理任务实际写入 PayloadPurgedAt 后，才隐藏对应的候选审计载荷。
+	if currentObservation.PayloadPurgedAt != nil {
 		pit.Observation.Candidate = domain.Candidate{}
 	}
 	pit.Version.Content = content
