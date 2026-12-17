@@ -42,6 +42,7 @@ func g3CNInfoQualification() AvailabilitySourceQualification {
 		DateBoundarySemanticsRef:      "DEC-PLAT-002-073:disclosure-date-end-of-day-v1",
 		EndpointAuthorizationRef:      "personal-use:cninfo-official-api",
 		VersionBindingRef:             "NEWS-CTR-001 1.19.1 sample",
+		VersionBindingVerified:        true,
 		RawResponseSampleHash:         strings.Repeat("e", 64),
 		Status:                        AvailabilitySourceQualificationQualified,
 		EffectiveAt:                   time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC),
