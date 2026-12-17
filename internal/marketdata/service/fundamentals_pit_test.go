@@ -393,7 +393,6 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	}
 }
 
-
 func TestFundamentalsBusinessFingerprintIgnoresProviderProvenance(t *testing.T) {
 	metric := model.FundamentalMetric{Key: "roe", Name: "净资产收益率", Value: 0.12, Unit: "ratio", SourceField: "roe"}
 	base := &model.FundamentalsSnapshot{
