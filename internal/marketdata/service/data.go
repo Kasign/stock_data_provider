@@ -4005,6 +4005,7 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 	type revisionGroup struct {
 		fingerprint string
 		bar         model.DailyBar
+		providerAt  time.Time
 		ambiguous   bool
 	}
 	groups := make(map[string]*revisionGroup, len(bars))
@@ -4015,14 +4016,27 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 			string(candidate.AdjustmentBasis), candidate.Source,
 		}, "\x00")
 		fingerprint := dailyBarBusinessFingerprint(candidate)
+		candidateProviderAt := dailyBarSourceAvailableTime(candidate)
 		group := groups[key]
 		if group == nil {
-			groups[key] = &revisionGroup{fingerprint: fingerprint, bar: candidate}
+			groups[key] = &revisionGroup{
+				fingerprint: fingerprint, bar: candidate, providerAt: candidateProviderAt,
+			}
 			order = append(order, key)
 			continue
 		}
 		if group.fingerprint != fingerprint {
-			group.ambiguous = true
+			// 只有来源数据就绪时间能证明修订先后；时间缺失或相同而业务值冲突时仍标记歧义。
+			if group.providerAt.IsZero() || candidateProviderAt.IsZero() || candidateProviderAt.Equal(group.providerAt) {
+				group.ambiguous = true
+				continue
+			}
+			if candidateProviderAt.After(group.providerAt) {
+				group.fingerprint = fingerprint
+				group.bar = candidate
+				group.providerAt = candidateProviderAt
+				group.ambiguous = false
+			}
 			continue
 		}
 		for _, reason := range candidate.QualityReasons {
@@ -4033,12 +4047,21 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 		} else if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
 			group.bar.QualityStatus = model.QualityDegraded
 		}
-		// 只在业务内容完全一致时选较新的审计记录，不改变历史业务值。
+		if candidateProviderAt.After(group.providerAt) {
+			group.providerAt = candidateProviderAt
+			// 较晚的来源时间也能消解此前较早时点的内容冲突。
+			group.ambiguous = false
+		}
+		// 相同业务内容可合并采集审计；ProviderTime 始终保留两份记录中较晚的来源时间。
 		if candidate.FetchedAt.After(group.bar.FetchedAt) {
 			qualityStatus, qualityReasons := group.bar.QualityStatus, append([]string(nil), group.bar.QualityReasons...)
 			group.bar = candidate
 			group.bar.QualityStatus = qualityStatus
 			group.bar.QualityReasons = qualityReasons
+		}
+		if !group.providerAt.IsZero() {
+			providerAt := group.providerAt
+			group.bar.ProviderTime = &providerAt
 		}
 	}
 	out := make([]model.DailyBar, 0, len(groups))
@@ -4052,6 +4075,13 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 		out = append(out, group.bar)
 	}
 	return out, ambiguousBySource
+}
+
+func dailyBarSourceAvailableTime(bar model.DailyBar) time.Time {
+	if bar.ProviderTime == nil {
+		return time.Time{}
+	}
+	return bar.ProviderTime.UTC()
 }
 
 func dailyBarBusinessFingerprint(bar model.DailyBar) string {
@@ -4189,10 +4219,10 @@ func pitDailyBarsAbsenceMessage(
 		}
 		return message
 	case candidates == 0 && coherenceErr != "":
-		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no unambiguous business revision is available: %s",
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no eligible source business revision is available: %s",
 			revisions, basis, coherenceErr)
 	case candidates == 0:
-		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/audit metadata)",
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/source data-ready time/audit metadata)",
 			revisions, basis)
 	default:
 		if coherenceErr != "" {
@@ -5221,23 +5251,60 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		return nil, nil, coverageEvidence, wrapPITStorageFailure(err)
 	}
 	storedRevisionCount := len(revisions)
-	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(revisions)
 	var warnings []string
 	var ambiguityDetail string
-	candidates := make([]model.DailyBar, 0, len(revisions))
+	var unknownProviderTimeCount, afterCutoffProviderTimeCount int
+	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		if symbolErr != nil || candidateSymbol != symbol || bar.AdjustmentBasis != storageBasis ||
-			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) ||
-			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
+			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}
-		// FetchedAt/NormalizedAt/SystemObservedAt are audit timestamps. The requested
-		// historical business window is already bounded by end <= research as-of date;
-		// later collection of those same trade dates must remain admissible.
+		// ProviderTime 是来源业务可用时间，必须不晚于研究 cutoff。
+		// FetchedAt/NormalizedAt/SystemObservedAt/RecordedAt 仅作审计，晚采集本身不拒绝历史事实。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
+			unknownProviderTimeCount++
+			continue
+		}
+		if bar.ProviderTime.UTC().After(asOf.UTC()) {
+			afterCutoffProviderTimeCount++
+			continue
+		}
+		eligibleRevisions = append(eligibleRevisions, bar)
+	}
+	if unknownProviderTimeCount > 0 {
+		warnings = append(warnings, "daily_bar_source_business_available_time_unknown")
+	}
+	if afterCutoffProviderTimeCount > 0 {
+		warnings = append(warnings, "daily_bar_source_business_available_time_after_research_cutoff")
+	}
+	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
+	candidates := make([]model.DailyBar, 0, len(revisions))
+	for _, bar := range revisions {
+		if bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
+			continue
+		}
 		candidates = append(candidates, bar)
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
+	var sourceTimeDiagnostics []string
+	if unknownProviderTimeCount > 0 {
+		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
+			fmt.Sprintf("source_business_available_time_unknown=%d", unknownProviderTimeCount))
+	}
+	if afterCutoffProviderTimeCount > 0 {
+		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
+			fmt.Sprintf("source_business_available_time_after_research_cutoff=%d", afterCutoffProviderTimeCount))
+	}
+	if len(sourceTimeDiagnostics) > 0 {
+		detail := strings.Join(sourceTimeDiagnostics, "; ")
+		if coherenceErr == "" {
+			coherenceErr = detail
+		} else {
+			coherenceErr = detail + "; " + coherenceErr
+		}
+	}
 	ambiguousRevisionCount := ambiguousRevisionCounts[func() string {
 		if len(coherent) > 0 {
 			return coherent[0].Source

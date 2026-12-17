@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -261,10 +262,12 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			NormalizationVer: normalize.Version,
 		}
 	}
-	historical := makeBar("2026-12-11", 1500)
-	future := makeBar("2026-12-12", 1510)
-	if err := store.UpsertBars(ctx, []model.DailyBar{historical, future}); err != nil {
-		t.Fatalf("seed late-collected historical revisions: %v", err)
+	// 缺少来源数据就绪时间的历史日线不能仅凭 trade_date 或本地采集时间进入 PIT。
+	unknownTime := makeBar("2026-12-11", 1490)
+	unknownTime.Source = "unknown-time-provider"
+	unknownTime.SourceVersion = "unknown-time-adapter-v1"
+	if err := store.UpsertBars(ctx, []model.DailyBar{unknownTime}); err != nil {
+		t.Fatalf("seed historical revision without provider time: %v", err)
 	}
 
 	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}
@@ -276,6 +279,27 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{
 		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("2026-12-11", "2026-12-11")},
 	})
+
+	if _, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff); err == nil ||
+		!strings.Contains(err.Error(), "source_business_available_time_unknown") {
+		t.Fatalf("historical revision without ProviderTime must fail closed with a source-time diagnostic, got %v", err)
+	}
+
+	sourceReadyAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	lateRevisionReadyAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	historical := makeBar("2026-12-11", 1500)
+	historical.ProviderTime = &sourceReadyAt
+	lateRevision := makeBar("2026-12-11", 1490)
+	lateRevision.SourceVersion = "historical-pit-adapter-v2"
+	lateRevision.FetchedAt = lateCollectedAt.Add(time.Minute)
+	lateRevision.NormalizedAt = lateRevision.FetchedAt
+	lateRevision.SystemObservedAt = &lateRevision.FetchedAt
+	lateRevision.ProviderTime = &lateRevisionReadyAt
+	future := makeBar("2026-12-12", 1510)
+	future.ProviderTime = &lateRevisionReadyAt
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, lateRevision, future}); err != nil {
+		t.Fatalf("seed late-collected historical and later-source revisions: %v", err)
+	}
 
 	bars, _, err := svc.DailyBarsAsOf(
 		ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff,
@@ -289,6 +313,9 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 	if !bars[0].FetchedAt.Equal(lateCollectedAt) || !bars[0].NormalizedAt.Equal(lateCollectedAt) ||
 		bars[0].SystemObservedAt == nil || !bars[0].SystemObservedAt.Equal(lateCollectedAt) {
 		t.Fatalf("late collection audit timestamps were not preserved: %+v", bars[0])
+	}
+	if bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(sourceReadyAt) {
+		t.Fatalf("PIT selected source data-ready time=%v, want pre-cutoff revision %s", bars[0].ProviderTime, sourceReadyAt)
 	}
 	if bars[0].FetchedAt.Before(cutoff) {
 		t.Fatalf("fixture must prove collection happened after cutoff: fetched_at=%s cutoff=%s", bars[0].FetchedAt, cutoff)

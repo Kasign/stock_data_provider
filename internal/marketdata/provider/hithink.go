@@ -2426,6 +2426,18 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 	responseFirstDate := hithinkDailyDateForDiagnostic(data.Item[0].DateMS, loc)
 	responseLastDate := hithinkDailyDateForDiagnostic(data.Item[len(data.Item)-1].DateMS, loc)
 	fetchedAt := providerNowUTC()
+	// timestamp 是本次历史 K 线响应中最新一根 K 线的数据就绪时间。
+	// 对同一响应的更早交易日，将它作为保守的来源可用时间上界；缺失时不伪造时间。
+	providerTime := hithinkProviderTime(data.Timestamp, fetchedAt)
+	if providerTime == nil {
+		timestampPreview := ""
+		if data.Timestamp != nil {
+			timestampPreview = strconv.FormatInt(*data.Timestamp, 10)
+		}
+		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_value",
+			"valid data-ready timestamp for the newest bar in the historical response",
+			"number", timestampPreview, "同花顺历史日 K 数据就绪时间缺失或非法；不使用本地采集时间替代")
+	}
 	out := make([]model.DailyBar, 0, len(data.Item))
 	seen := make(map[string]int, len(data.Item))
 	for rowIndex, item := range data.Item {
@@ -2485,6 +2497,10 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 		var rawVolume *float64
 		quality := model.QualityValid
 		var reasons []string
+		if providerTime == nil {
+			quality = model.QualityDegraded
+			reasons = append(reasons, "provider_data_ready_time_missing_or_invalid")
+		}
 		var volumeInput *float64
 		if volumePresent {
 			volumeInput = &volumeValue
@@ -2540,7 +2556,7 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 			Volume: volume, Amount: amount,
 			AdjustmentBasis:  model.AdjustmentBasis(hithinkAdjustmentBasis(adjust)),
 			AdjustmentMethod: "hithink_api_" + adjust,
-			Source:           p.Name(), SourceVersion: hithinkVersion,
+			Source: p.Name(), SourceVersion: hithinkVersion, ProviderTime: providerTime,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
 			RawVolume: rawVolume, RawVolumeUnit: "shares",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
