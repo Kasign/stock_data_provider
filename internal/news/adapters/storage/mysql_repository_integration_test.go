@@ -1634,6 +1634,15 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if len(listed) != 0 {
 		t.Fatalf("ambiguous latest version must not enter evidence snapshot, got %+v", listed)
 	}
+	// 显式指定版本时不需要推断版本顺序，仍可按该版本自身的来源时间读取。
+	for _, versionID := range []string{secondVersion.Version.ID, revisedVersion.Version.ID} {
+		explicit := app.GetEvidenceRequest{
+			NewsID: secondObservation.NewsID, VersionID: versionID, SystemAsOf: time.Now().UTC(),
+		}
+		if _, err := repository.GetEvidenceVersionAt(ctx, explicit); err != nil {
+			t.Fatalf("explicit version %s should remain readable: %v", versionID, err)
+		}
+	}
 
 }
 

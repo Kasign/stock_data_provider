@@ -12,9 +12,10 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// GetEvidenceVersionAt returns a version visible at system_as_of. Strict
-// reads also require verified source availability; degraded reads may return
-// an explicitly unverified version when available_at is unknown.
+// GetEvidenceVersionAt returns an explicitly requested version or the unique
+// latest version visible at system_as_of. Implicit selection rejects tied
+// source-availability timestamps instead of inferring source order locally.
+// Strict reads require verified source availability.
 func (r *MySQLRepository) GetEvidenceVersionAt(
 	ctx context.Context,
 	request app.GetEvidenceRequest,
@@ -86,8 +87,9 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	return record, nil
 }
 
-// ListEvidenceVersionsAt returns the latest version of each News Item visible
-// at system_as_of using only the closed, implemented EvidenceQueryFilters.
+// ListEvidenceVersionsAt returns the unique latest version of each News Item
+// visible at system_as_of. News Items with tied source-availability timestamps
+// across distinct versions are excluded as historically ambiguous.
 // One extra row is read so the caller can detect a result set larger than the snapshot limit.
 func (r *MySQLRepository) ListEvidenceVersionsAt(
 	ctx context.Context,
