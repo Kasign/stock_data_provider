@@ -177,7 +177,6 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 	return records, nil
 }
 
-
 // CountAmbiguousEvidenceVersionsAt reports how many News Items are excluded
 // because distinct content versions share the same verified source availability time.
 func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
