@@ -52,9 +52,9 @@ func defaultAvailabilityQualifications(sources []FeedSource) ([]app.Availability
 			// 当前只有公告披露日样本，没有证明公告正文/附件版本不可变的源端证据。
 			// 因此即使日期字段语义已审核，也不能将其升级为具体内容版本的 PIT 证明。
 			VersionBindingVerified: false,
-			RawResponseSampleHash: cninfoDisclosureSampleHash,
-			Status:                app.AvailabilitySourceQualificationQualified,
-			EffectiveAt:           effectiveAt.UTC(),
+			RawResponseSampleHash:  cninfoDisclosureSampleHash,
+			Status:                 app.AvailabilitySourceQualificationQualified,
+			EffectiveAt:            effectiveAt.UTC(),
 		}
 		if err := qualification.Validate(); err != nil {
 			return nil, fmt.Errorf("invalid built-in CNINFO availability qualification %q: %w", qualification.QualificationRef, err)
