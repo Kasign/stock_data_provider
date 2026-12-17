@@ -103,8 +103,8 @@ VALUES (?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`,
 	return tx.Commit()
 }
 
-// ListSecurityTradingStatusAsOf returns each provider's latest recorded version for a security date
-// up to the supplied system-observation timestamp. It never reads live Providers.
+// ListSecurityTradingStatusAsOf 返回指定证券和交易日的全部本地修订。
+// recorded_at 只作入库审计，Service 必须按来源 AvailableAt 与研究截止时间选择版本；本方法不回源 Provider。
 func (s *Store) ListSecurityTradingStatusAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) ([]model.SecurityTradingStatusSnapshot, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB security-trading-status revision storage disabled")
