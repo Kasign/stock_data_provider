@@ -241,7 +241,7 @@ func (p *Baostock) FetchFundamentals(ctx context.Context, rawSymbol string, year
 		} else {
 			snapshot.HasData = true
 			// BaoStock 官方接口对同一报告期只保留一条记录，财报修正后返回最新披露口径；
-			// pubDate 是报告发布日期，不是每个内容版本的更正时间。保留日期，但不能据此证明历史版本。
+			// 文档未承诺 pubDate 绑定当前返回内容的具体修订版本。保留日期，但不把它当作版本时间证明。
 			degraded = true
 			section.QualityReasons = appendFundamentalReason(section.QualityReasons, "source_revision_time_unknown")
 			snapshot.QualityReasons = appendFundamentalReason(snapshot.QualityReasons, "source_revision_time_unknown")
