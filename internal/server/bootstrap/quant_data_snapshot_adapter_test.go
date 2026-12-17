@@ -128,12 +128,13 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 		date := time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		closeValue := "43." + strings.Repeat("0", 2)
 		fraction := 2
+		providerTime := observed.Add(-time.Minute)
 		bars[index] = marketdataapp.DailyBar{
 			Symbol: query.Symbol, TradeDate: date, Period: "1d",
 			AdjustmentBasis: marketdataapp.AdjustmentNone,
 			Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
-			ProviderTime:     observed.Add(-time.Minute),
+			ProviderTime:     &providerTime,
 			SystemObservedAt: &observed, NormalizationVersion: "4",
 			QualityStatus: marketdataapp.QualityValid,
 			ExactValues: &marketdataapp.DailyBarExactValues{
