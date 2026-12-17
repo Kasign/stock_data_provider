@@ -1,7 +1,7 @@
 # News 模块卡点
 
 - 最后核验：2026-12-17
-- 代码基线：`53e516782b1051c6dd0f5183a75a7f8da064032c`
+- 代码基线：`e77d23f69fcbb26f4687b5cb7cfba89af3f2a061`（具体内容版本绑定门禁；测试与 L3 fixture 后续提交见整体进度）
 - 模块当前状态：[News 当前任务状态](../../news/当前任务状态和进度.md)
 - 模块任务范围：[News 模块总规划](../../news/模块总任务规划和进度.md)
 
@@ -92,4 +92,13 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 
 - `VersionNo` 是本地 Repository 版本序号，不是 CNINFO 源端修订号。`VersionNo=1` 只代表本地首次保存，不能证明该内容是源端首次公开版本。
 - `announcementTime` 只证明公告披露日；若公告正文/附件在本系统首次采集前已被源端修改，当前内容仍可能被本地记为 VersionNo=1。没有源端修订时间或公告 ID/附件不可变性证明时，无法证明这个具体内容版本在披露日已经公开。
+- 现已将版本绑定证明变成明确的 Source-bound Review 门禁：`AvailabilitySourceQualification.VersionBindingVerified` 必须为 true 才能进入 eligible。CNINFO 生产资格默认 false，解析出的披露日候选仍会留下不可用原因 `news.available_at.content_version_first_public_time_unproven`，不会进入历史 Evidence。
 - 需要取得 CNINFO 官方不可变性依据，或绑定具体内容版本的源端发布时间/修订时间。验证完成前，CNINFO 首次本地观察版本的历史可用性仍是未关闭卡点；不得仅凭本地 VersionNo=1 放行严格历史 News Evidence。
+
+
+### 2026-12-17 具体内容版本绑定门禁
+
+- `VersionBindingVerified` 是独立于字段时间语义的第二道门槛。来源字段语义可信，并不自动证明它对应的正文/附件版本在该时点已公开。
+- CNINFO 默认未通过该门槛；只有取得源端不可变版本或修订时间的官方证明后，才可将对应资格显式置为 true。当前 CNINFO 所有版本保持历史 PIT 不可用。
+- 新增回归覆盖 CNINFO 无版本绑定证明时拒绝 eligible；正向 L3 集成 fixture 显式模拟已验证的合成版本绑定，只证明下游报告链，不代表 CNINFO 真实来源通过。
+- 代码：`e77d23f`；测试：`ebb2c5c`、`e4ce334`、`016260d`、`39e869e`；CI 待最新 HEAD 完整验收。
