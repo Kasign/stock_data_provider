@@ -393,6 +393,8 @@ WHERE request_fingerprint=? AND source=?`,
 	valuationV2 := valuationV1
 	valuationV2.SourceVersion = "integration-valuations-v2"
 	valuationV2.FetchedAt = time.Now().UTC()
+	// 新内容版本必须记录自己的首次观察时间，不能继承上一版本的观察时间。
+	valuationV2.SystemObservedAt = nil
 	valuationV2.Items = append([]model.ValuationItem(nil), valuationV1.Items...)
 	valuationV2.Items[0].PETTM = &peV2
 	valuationV2.Items[0].SourceVersion = valuationV2.SourceVersion
@@ -529,5 +531,73 @@ WHERE request_fingerprint=? AND source=?`,
 	}
 	if _, err := reopened.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf); err == nil {
 		t.Fatal("closed database connection must return an explicit storage error")
+	}
+}
+
+
+func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing.T) {
+	dsn := strings.TrimSpace(os.Getenv("MARKET_DATA_TEST_MYSQL_DSN"))
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx := context.Background()
+	store, err := OpenMySQL(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
+	defer store.Close()
+
+	symbol := fmt.Sprintf("T%013d", time.Now().UnixNano()%10_000_000_000_000)
+	fetchedAt := time.Now().UTC().Add(-2 * time.Second)
+	observedAt := fetchedAt.Add(time.Second)
+	availableAt := time.Date(2026, 10, 28, 23, 59, 59, 0, time.UTC)
+	asOf := time.Date(2026, 12, 17, 23, 59, 59, 0, time.UTC)
+
+	action := model.CorporateAction{
+		Symbol:                         symbol,
+		ProviderEventID:                fmt.Sprintf("audit-%d", time.Now().UnixNano()),
+		EventType:                      "cash_dividend",
+		AnnouncementDate:               "2026-10-28",
+		ExDate:                         "2026-10-30",
+		HolderScope:                    model.CorporateActionHolderScopeAllShareholders,
+		Source:                         "integration-audit",
+		SourceVersion:                  "v1",
+		AvailableAt:                    &availableAt,
+		FetchedAt:                      fetchedAt,
+		SystemObservedAt:               &observedAt,
+		QualityStatus:                  model.QualityDegraded,
+	}
+	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
+		t.Fatalf("save corporate action revision: %v", err)
+	}
+	actions, err := store.ListCorporateActionsAsOf(ctx, symbol, "2026-10-28", "2026-10-30", asOf)
+	if err != nil || len(actions) != 1 {
+		t.Fatalf("read corporate action revision: rows=%+v err=%v", actions, err)
+	}
+	if actions[0].SystemObservedAt == nil || !actions[0].SystemObservedAt.Equal(observedAt) ||
+		actions[0].RecordedAt == nil || !actions[0].RecordedAt.After(observedAt) {
+		t.Fatalf("corporate action must preserve separate first-observed and DB-recorded times: %+v", actions[0])
+	}
+
+	status := model.SecurityTradingStatusSnapshot{
+		Symbol:           symbol,
+		TradeDate:        "2026-10-29",
+		Source:           "integration-audit",
+		SourceVersion:    "v1",
+		AvailableAt:      &availableAt,
+		FetchedAt:        fetchedAt,
+		SystemObservedAt: &observedAt,
+		QualityStatus:    model.QualityDegraded,
+	}
+	if err := store.SaveSecurityTradingStatus(ctx, &status); err != nil {
+		t.Fatalf("save security trading-status revision: %v", err)
+	}
+	statuses, err := store.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", asOf)
+	if err != nil || len(statuses) != 1 {
+		t.Fatalf("read security trading-status revision: rows=%+v err=%v", statuses, err)
+	}
+	if statuses[0].SystemObservedAt == nil || !statuses[0].SystemObservedAt.Equal(observedAt) ||
+		statuses[0].RecordedAt == nil || !statuses[0].RecordedAt.After(observedAt) {
+		t.Fatalf("security trading status must preserve separate first-observed and DB-recorded times: %+v", statuses[0])
 	}
 }
