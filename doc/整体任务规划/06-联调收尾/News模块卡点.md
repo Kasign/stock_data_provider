@@ -1,7 +1,7 @@
 # News 模块卡点
 
-- 最后核验：2026-11-30
-- 代码基线：`c35af745b8f97e4881d5766690e60b2efb78b2ed`
+- 最后核验：2026-12-17
+- 代码基线：`53e516782b1051c6dd0f5183a75a7f8da064032c`
 - 模块当前状态：[News 当前任务状态](../../news/当前任务状态和进度.md)
 - 模块任务范围：[News 模块总规划](../../news/模块总任务规划和进度.md)
 
@@ -77,3 +77,12 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - News Feed：3 个执行行为测试迁入 News Bootstrap；相关模板和 MariaDB Root 集成测试仍保留。
 - 下一步复核 News Search/Feed 的 Workflow Template、参数 Schema、Applicability 和 Output Registry 测试：业务模块只提供能力和输出描述；Researchflow 应拥有通用模板规则与参数校验机制；Server 只验证组合结果，不重复持有模板规则。
 - 最新 HEAD 8101acf 的 CI 结果待确认。
+
+
+## 2026-12-17 News PIT 当前验收
+
+- News 功能代码基线：`53e516782b1051c6dd0f5183a75a7f8da064032c`；最新仓库 HEAD：`20a5afca6cb2ad03ebe2d193e8340c938c7cd803`。
+- 当前 HEAD 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过；Go Test Suite 中 News MariaDB Repository/Migration 集成通过，Integration CI 中 News/Research/Researchflow 跨模块测试通过。
+- 历史读取按具体内容版本的已核验 `available_at` 判断；`retention_until` 只用于清理到期载荷，实际载荷已清理才拒绝读取。
+- CNINFO 只提供公告披露日，不能证明后续内容修订版的公开时间；VersionNo 大于 1 且缺少修订时间的版本继续不可用。搜索 Provider 的当前观察结果不能伪装成历史发布证据。
+- 尚未完成目标 NAS 部署、真实 CNINFO 采集验证和一笔含正向 News Evidence 的真实报告 Run。CI 通过不等于新闻历史证据链验收通过。

@@ -4,6 +4,26 @@
 - 分支：`repair_all`
 - 用途：个人 A 股研究工具，按根目录 `AGENTS.md` 执行。
 - 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
+
+## 2026-12-17 当前核验结论
+
+- **当前分支与 HEAD**：`repair_all @ 20a5afca6cb2ad03ebe2d193e8340c938c7cd803`。本轮已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
+- **自动化验收**：Required Checks run `50026961763`、Go Test Suite run `50026961587`、Integration CI run `50026961667`、Live Provider Probe run `50026961636` 均 completed/success。Go Test Suite 包含 Market Data Test/Race/Vet、根模块 Test/Race/Vet、News/Research/Researchflow、MariaDB 集成和 Docker 构建；Integration CI 包含跨模块测试、Quant/Research L3 MariaDB/Redis 和 WebUI 单测。Live Provider Probe 成功不等于所有 Provider 能力均可用。
+- **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
+- **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
+- **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。CNINFO 内容版本缺少修订公开时间时，不把后续版本伪装成历史可用证据；Search Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
+- **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
+- **未完成的真实验收**：当前 CI 通过不代表已在目标 NAS 部署，也不代表已经生成一份真实的 2026-12-11 Run。正向 News Evidence → Research → Finalizer → Report 的真实闭环、真实 LLM Gateway 请求和部署后 WebUI 回读仍未验收。
+- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Valuation ProviderTimestamp 仍需逐 Provider 核实语义。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
+
+### 下一步执行顺序
+
+1. 部署当前 `repair_all` HEAD，并核对服务启动、Migration、Data/News/Researchflow 装配和授权读取。
+2. 按 `2026-12-11 23:59:59 +08:00` 创建历史 Run，逐项核对实际输入的 Provider、来源业务时间、证据版本和不可用原因。
+3. 对每个 Stage 核验独立结果：日线/Quant 不因 Risk 缺失被提前终止；Risk 缺失事实明确失败或降级，不放宽门禁。
+4. 检查 News 的具体 VersionID、Publisher、available_at、来源时间和内容修订；无证据的 Search 候选不得进入历史 Evidence。
+5. 最后核验 LLM 输入、报告事实引用、持久化报告和 WebUI 回读。测试夹具、Provider Probe 和无新闻降级报告均不能替代正向真实证据闭环。
+
 - 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
 
 

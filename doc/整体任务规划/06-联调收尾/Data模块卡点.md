@@ -1,7 +1,7 @@
 # Data 模块卡点
 
-- 最后核验：2026-12-10
-- 代码基线：`6356f082f65081fa1a22ce5b4b3a12abdc3456bd`
+- 最后核验：2026-12-17
+- 代码基线：`20a5afca6cb2ad03ebe2d193e8340c938c7cd803`
 - 模块当前状态：[Data 当前任务状态](../../api/当前任务状态和进度.md)
 - 模块任务范围：[Data 模块总规划](../../api/模块总任务规划和进度.md)
 
@@ -76,3 +76,13 @@ Data 已接入 Root Server，具备多 Provider、行情与数据域、标准化
 - [Data PIT/质量契约](../../api/contracts/数据质量与状态契约.md)
 - [Freshness 契约](../../api/quality/Freshness SLA与评估契约.md)
 - [Market Data 模块化单体迁移决议](../04-架构方案/Market%20Data并入Root%20Server模块化单体调整方案.md)
+
+
+## 2026-12-17 历史 PIT 修订与验收补充
+
+- 当前核验基线：`repair_all @ 20a5afca6cb2ad03ebe2d193e8340c938c7cd803`；Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均通过。
+- 日线、估值、交易状态的历史版本选择均以来源业务时间为准；采集/归一化/系统观察/入库时间只作审计。
+- SecurityTradingStatus Repository 遇到损坏的修订 Metadata 时直接返回错误；回归已纳入 `TestMariaDBRevisionPersistenceAndPointInTimeQueries`，MariaDB PIT 集成通过。
+- 涨跌停池的来源业务 ObservedAt、本地 SystemObservedAt 和预采集 SystemAsOf 分离；预采集快照绑定 Run 时再使用 Run cutoff。Quant Close Series Snapshot 契约已与 Data 1.2.0 对齐。
+- 仍不能关闭的来源缺口：财报更正版本的源端更新时间、估值时间戳逐 Provider 语义、SecurityTradingStatus AvailableAt、历史 OrderBook 事后查询和 Eastmoney LimitPool 数据就绪时间。
+- 真实 NAS 部署和 2026-12-11 真实 Run 未完成；不得把自动化通过描述为历史研究验收通过。
