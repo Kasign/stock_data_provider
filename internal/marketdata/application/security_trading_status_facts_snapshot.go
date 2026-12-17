@@ -50,94 +50,86 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	ctx context.Context,
 	symbol, tradeDate string,
 	systemAsOf time.Time,
-	purpose string,
-) (SecurityTradingStatusFactsSnapshotReferences, error) {
-	if c == nil || c.reader == nil || c.repository == nil || c.owner == nil || ctx == nil {
-		return SecurityTradingStatusFactsSnapshotReferences{}, ErrSecurityTradingStatusFactsSnapshotCreationUnavailable
+	callerRef, purpose string,
+) (app.SecurityTradingStatusFactsSnapshot, error) {
+	if ctx == nil {
+		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot context is nil")
 	}
-	if symbol == "" || symbol != strings.TrimSpace(symbol) {
-		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot symbol is required and must be canonical")
-	}
-	if !validTradingFactsDate(tradeDate) {
-		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot requires a valid trade_date")
+	symbol = strings.TrimSpace(symbol)
+	tradeDate = strings.TrimSpace(tradeDate)
+	callerRef = strings.TrimSpace(callerRef)
+	purpose = strings.TrimSpace(purpose)
+	if symbol == "" || tradeDate == "" || callerRef == "" || purpose == "" {
+		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot identity is incomplete")
 	}
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
-		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot requires a UTC system_as_of")
-	}
-	_, callerRef, _, err := trustedDataPrincipal(ctx)
-	if err != nil {
-		return SecurityTradingStatusFactsSnapshotReferences{}, err
-	}
-	if strings.TrimSpace(callerRef) == "" {
-		return SecurityTradingStatusFactsSnapshotReferences{}, ErrDataAuthorizationDenied
+		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot system_as_of must be UTC")
 	}
 
-	var snapshotRef string
+	// 必须先重新读取并验证来源业务时间，不能先复用旧快照绕过历史准入。
+	record, err := c.reader.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, systemAsOf)
+	if err != nil {
+		return app.SecurityTradingStatusFactsSnapshot{}, classifyTradingStatusReadError(err)
+	}
+	if record.AvailableAt == nil || record.AvailableAt.IsZero() {
+		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+			ReasonCode: app.TradingFactsInputReasonPITUnavailable,
+			Detail:     "source_business_available_time_unknown",
+		}
+	}
+	if record.AvailableAt.After(systemAsOf) {
+		return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+			ReasonCode: app.TradingFactsInputReasonPITUnavailable,
+			Detail:     "source_business_available_time_after_research_cutoff",
+		}
+	}
+
+	payload, err := buildTradingStatusFactsPayload(record, symbol, tradeDate)
+	if err != nil {
+		return app.SecurityTradingStatusFactsSnapshot{}, err
+	}
+	snapshot, err := app.BuildSecurityTradingStatusFactsSnapshot(
+		payload, tradingStatusFactsSources(record), callerRef, purpose, systemAsOf, record.AvailableAt.UTC(),
+	)
+	if err != nil {
+		return app.SecurityTradingStatusFactsSnapshot{}, err
+	}
+
+	// 仅当旧快照的业务可用时间和完整 Payload 都与本次已验证结果一致时才复用。
+	// Manifest.SystemAsOf 是创建审计时间，不是历史业务准入条件。
 	existing, lookupErr := c.repository.GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 		ctx, symbol, tradeDate, purpose, systemAsOf,
 	)
-	switch {
-	case lookupErr == nil:
-		if existing.Manifest.Symbol != symbol || existing.Manifest.TradeDate != tradeDate ||
-			existing.Manifest.PurposeCode != purpose {
-			return SecurityTradingStatusFactsSnapshotReferences{}, errors.New(
-				"reused trading-status facts snapshot binding does not match the request")
+	if lookupErr == nil {
+		existingAvailableAt, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.AvailableAt)
+		if parseErr != nil {
+			return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("existing trading-status facts snapshot has invalid available_at: %w", parseErr)
 		}
-		reusedAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
-		if parseErr != nil || reusedAsOf.After(systemAsOf) {
-			return SecurityTradingStatusFactsSnapshotReferences{}, errors.New(
-				"reused trading-status facts snapshot was published after the requested system_as_of")
+		if existingAvailableAt.Equal(record.AvailableAt.UTC()) &&
+			existing.PayloadFingerprint == snapshot.PayloadFingerprint {
+			snapshot = existing
+		} else if !existingAvailableAt.Before(record.AvailableAt.UTC()) {
+			return app.SecurityTradingStatusFactsSnapshot{}, &app.TradingFactsInputError{
+				ReasonCode: app.TradingFactsInputReasonPITUnavailable,
+				Detail:     "stored_source_business_version_conflicts_with_current_pit_record",
+			}
+		} else if err := c.repository.SaveSecurityTradingStatusFactsSnapshot(ctx, snapshot); err != nil {
+			return app.SecurityTradingStatusFactsSnapshot{}, err
 		}
-		snapshotRef = existing.Manifest.SnapshotRef
-	case errors.Is(lookupErr, snapshotport.ErrSecurityTradingStatusFactsSnapshotNotFound):
-		// 没有可复用快照时，仍从原始 append-only PIT 表按同一评估时点构建。
-	default:
-		return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf(
-			"lookup reusable trading-status facts Snapshot: %w", lookupErr)
-	}
-
-	if snapshotRef == "" {
-		record, err := c.reader.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, systemAsOf)
-		if err != nil {
-			// 与日线 Snapshot 同一口径：PIT 缺记录属于输入缺口，分类后交给
-			// Quant 投影为精确原因；存储故障保持无分类错误，按执行失败处理。
-			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf(
-				"read PIT trading status for Snapshot: %w", classifyTradingStatusReadError(err))
-		}
-		payload, err := buildTradingStatusFactsPayload(record, symbol, tradeDate)
-		if err != nil {
-			return SecurityTradingStatusFactsSnapshotReferences{}, err
-		}
-		snapshot, err := app.BuildSecurityTradingStatusFactsSnapshot(
-			payload, tradingStatusFactsSources(record), callerRef, purpose, systemAsOf, record.AvailableAt.UTC(),
-		)
-		if err != nil {
-			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("build trading-status facts Snapshot: %w", err)
-		}
+	} else if errors.Is(lookupErr, repository.ErrSecurityTradingStatusFactsSnapshotNotFound) {
 		if err := c.repository.SaveSecurityTradingStatusFactsSnapshot(ctx, snapshot); err != nil {
-			return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("persist trading-status facts Snapshot: %w", err)
+			return app.SecurityTradingStatusFactsSnapshot{}, err
 		}
-		snapshotRef = snapshot.Manifest.SnapshotRef
+	} else {
+		return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("lookup existing trading-status facts snapshot: %w", lookupErr)
 	}
-	authorizationRef, err := c.owner.IssueFor(
-		ctx, snapshotRef, purpose, authorization.SecurityStatusFactsPolicyRef,
-	)
-	if err != nil {
-		return SecurityTradingStatusFactsSnapshotReferences{}, fmt.Errorf("Snapshot exists but authorization was not issued: %w", err)
-	}
-	return SecurityTradingStatusFactsSnapshotReferences{
-		SnapshotRef: snapshotRef, AuthorizationRef: authorizationRef,
-	}, nil
-}
 
-// buildTradingStatusFactsPayload 把 Data 记录的 PIT 交易状态原样映射为五项事实。
-//
-// 三条硬约束：
-//  1. 只有 Data 真正记录过的值才是 available；枚举里的 unknown 一律表达为 unavailable，
-//     不能因为"字段有默认值"就当成已核验。
-//  2. 涨跌停状态与可成交量不属于本 Payload：Provider 从未提供，写入等于把推导伪装成事实。
-//  3. 源记录自身为 invalid 时直接拒绝；unknown/degraded 只有在至少一项事实明确 unavailable
-//     时才可生成 degraded Payload。这样保留已核验事实，同时不会把不完整记录升级为 valid。
+	snapshotRef := snapshot.SnapshotRef
+	if snapshotRef == "" {
+		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot ref is empty")
+	}
+	return c.owner.IssueFor(ctx, snapshotRef, callerRef, purpose)
+}
 func buildTradingStatusFactsPayload(
 	record *model.SecurityTradingStatusSnapshot,
 	symbol, tradeDate string,
