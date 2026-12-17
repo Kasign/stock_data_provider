@@ -112,6 +112,7 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 
 func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) bool {
 	observation, version := pit.Observation, pit.Version
+	// observed_at 必须是合法审计值，但允许晚于研究截止点；真正的 PIT 门槛是 AvailableAt。
 	if observation.ID == "" || observation.NewsID != request.NewsID ||
 		version.ID == "" || version.NewsID != request.NewsID ||
 		(request.VersionID != "" && version.ID != request.VersionID) ||

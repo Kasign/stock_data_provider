@@ -64,6 +64,7 @@ func (u *ListEvidence) Execute(ctx context.Context, request ListEvidenceRequest)
 		if err := ctx.Err(); err != nil {
 			return ResearchEvidencePage{}, err
 		}
+		// SystemObservedAt 用于核对分页快照和稳定排序，不作为历史业务时间门槛。
 		if !validEvidenceOpaqueRef(item.NewsID) || !validEvidenceOpaqueRef(item.VersionID) ||
 			!validEvidenceOpaqueRef(item.ObservationID) ||
 			item.SystemObservedAt.IsZero() || !validEvidenceUTC(item.SystemObservedAt) {

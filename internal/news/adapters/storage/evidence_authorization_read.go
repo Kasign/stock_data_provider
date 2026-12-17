@@ -60,6 +60,7 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
 	asOf := systemAsOf.UTC()
+	// 在事务内重读同一版本及来源业务可用时间；observed_at 仅核对审计值，不与截止点比较。
 	record, err := scanEvidencePITRecord(tx.QueryRowContext(ctx, evidencePITSelect+` WHERE
 		v.news_id = ? AND v.version_id = ? FOR UPDATE`,
 		asOf, version.NewsID, version.ID,

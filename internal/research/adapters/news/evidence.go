@@ -176,6 +176,7 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 	if _, err := hex.DecodeString(record.ContentFingerprint); err != nil {
 		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
 	}
+	// SystemObservedAt 是采集审计时间，晚于研究截止点不代表来源业务时间晚于截止点。
 	if record.SystemAsOf.IsZero() || !isUTC(record.SystemAsOf) ||
 		!record.SystemAsOf.Equal(request.SystemAsOf) ||
 		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) {
