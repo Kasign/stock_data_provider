@@ -393,6 +393,30 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	}
 }
 
+
+func TestFundamentalsBusinessFingerprintIgnoresProviderProvenance(t *testing.T) {
+	metric := model.FundamentalMetric{Key: "roe", Name: "净资产收益率", Value: 0.12, Unit: "ratio", SourceField: "roe"}
+	base := &model.FundamentalsSnapshot{
+		Source: "baostock", SourceVersion: "baostock-v1",
+		Sections: []model.FundamentalSection{{
+			Source: "baostock", SourceVersion: "baostock-v1",
+			Category: "profitability", ReportDate: "2026-06-30", PublicationDate: "2026-08-30",
+			HasData: true, Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
+		}},
+	}
+	otherProvider := &model.FundamentalsSnapshot{
+		Source: "tushare", SourceVersion: "tushare-v2",
+		Sections: []model.FundamentalSection{{
+			Source: "tushare", SourceVersion: "tushare-v2",
+			Category: "profitability", ReportDate: "2026-06-30", PublicationDate: "2026-08-30",
+			HasData: true, Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
+		}},
+	}
+	if fundamentalsBusinessFingerprint(base) != fundamentalsBusinessFingerprint(otherProvider) {
+		t.Fatal("provider provenance must not turn identical business facts into an ambiguous business fingerprint")
+	}
+}
+
 func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
