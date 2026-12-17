@@ -1,11 +1,75 @@
 package service
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
+
+func TestSelectAdjustmentFactorVersionsAsOfRejectsSameTimeConflicts(t *testing.T) {
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	availableAt := cutoff.Add(-time.Minute)
+	first := model.AdjustmentFactor{
+		Symbol: "600519.SH", TradeDate: "2026-12-11", Factor: 1.25,
+		Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "v1",
+		AvailableAt: &availableAt, FetchedAt: cutoff.Add(time.Hour),
+	}
+	duplicate := first
+	duplicate.FetchedAt = cutoff.Add(2 * time.Hour)
+	duplicate.SystemObservedAt = &duplicate.FetchedAt
+	selected, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, duplicate}, cutoff)
+	if err != nil || len(selected) != 1 {
+		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
+	}
+
+	conflict := first
+	conflict.Factor = 1.3
+	if _, err := selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, conflict}, cutoff); !errors.Is(err, ErrAdjustmentFactorsAsOfAmbiguous) {
+		t.Fatalf("same-time factor conflict should be unavailable, got %v", err)
+	}
+
+	laterAvailableAt := availableAt.Add(time.Minute)
+	later := conflict
+	later.AvailableAt = &laterAvailableAt
+	selected, err = selectAdjustmentFactorVersionsAsOf([]model.AdjustmentFactor{first, later}, cutoff)
+	if err != nil || len(selected) != 1 || selected[0].Factor != later.Factor {
+		t.Fatalf("later source availability should win: selected=%+v err=%v", selected, err)
+	}
+}
+
+func TestSelectCorporateActionVersionsAsOfRejectsSameTimeConflicts(t *testing.T) {
+	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	availableAt := cutoff.Add(-time.Minute)
+	cash := 0.5
+	first := model.CorporateAction{
+		Symbol: "600519.SH", ProviderEventID: "event-1", EventType: "cash_dividend",
+		Source: "tushare", SourceVersion: "v1", AvailableAt: &availableAt,
+		FetchedAt: cutoff.Add(time.Hour), CashDividendCNY: &cash,
+	}
+	duplicate := first
+	duplicate.FetchedAt = cutoff.Add(2 * time.Hour)
+	selected, err := selectCorporateActionVersionsAsOf([]model.CorporateAction{first, duplicate}, cutoff)
+	if err != nil || len(selected) != 1 {
+		t.Fatalf("identical content with different audit times should deduplicate: selected=%+v err=%v", selected, err)
+	}
+
+	changedCash := 0.6
+	conflict := first
+	conflict.CashDividendCNY = &changedCash
+	if _, err := selectCorporateActionVersionsAsOf([]model.CorporateAction{first, conflict}, cutoff); !errors.Is(err, ErrCorporateActionsAsOfAmbiguous) {
+		t.Fatalf("same-time corporate-action conflict should be unavailable, got %v", err)
+	}
+
+	laterAvailableAt := availableAt.Add(time.Minute)
+	later := conflict
+	later.AvailableAt = &laterAvailableAt
+	selected, err = selectCorporateActionVersionsAsOf([]model.CorporateAction{first, later}, cutoff)
+	if err != nil || len(selected) != 1 || selected[0].CashDividendCNY == nil || *selected[0].CashDividendCNY != changedCash {
+		t.Fatalf("later source availability should win: selected=%+v err=%v", selected, err)
+	}
+}
 
 func TestValidServiceDateRange(t *testing.T) {
 	cases := []struct {
