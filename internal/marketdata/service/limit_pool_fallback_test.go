@@ -63,7 +63,7 @@ func dataLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnapshot {
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: tradeDate, ProviderReportDate: tradeDate,
 		ProviderTimestamp: &providerTimestamp,
-		Total: 1, HasData: true,
+		Total:             1, HasData: true,
 		Items: []model.LimitPoolItem{{
 			Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", ChangePercent: &change,
 			Source: source, SourceVersion: "test-v1", FetchedAt: now,
