@@ -378,14 +378,6 @@ func (r *SourceQualifiedAvailabilityReviewRule) EvaluateSourceBound(
 			ReasonCode: "availability.source_qualification_revoked",
 		}, nil
 	}
-	// 来源字段的时间语义合格，不代表它已绑定到当前具体内容版本。
-	// 没有官方不可变版本标识或源端修订时间证明时，必须保持 unavailable。
-	if !qualification.VersionBindingVerified {
-		return AvailabilityEvidenceReview{
-			Outcome:    AvailabilityEvidenceReviewIneligible,
-			ReasonCode: "news.available_at.content_version_first_public_time_unproven",
-		}, nil
-	}
 	if evidence.ParseStatus != domain.AvailabilityTimeParsed {
 		reasonCode := "availability.parsed_not_verified"
 		if evidence.ParseReasonCode == "news.available_at.content_version_update_time_unknown" {
@@ -394,6 +386,14 @@ func (r *SourceQualifiedAvailabilityReviewRule) EvaluateSourceBound(
 		return AvailabilityEvidenceReview{
 			Outcome:    AvailabilityEvidenceReviewIneligible,
 			ReasonCode: reasonCode,
+		}, nil
+	}
+	// 来源字段的时间语义合格，不代表它已绑定到当前具体内容版本。
+	// 没有官方不可变版本标识或源端修订时间证明时，必须保持 unavailable。
+	if !qualification.VersionBindingVerified {
+		return AvailabilityEvidenceReview{
+			Outcome:    AvailabilityEvidenceReviewIneligible,
+			ReasonCode: "news.available_at.content_version_first_public_time_unproven",
 		}, nil
 	}
 	if qualification.ReviewRuleVersion != r.ruleVersion ||
