@@ -376,28 +376,60 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	var bestAvailableAt time.Time
 	var bestSectionsFingerprint string
 	ambiguousBest := false
-	unknownAvailabilitySources := make(map[string]struct{})
+	// 同一来源任何有效修订中缺少业务时间的分区，都不能从该来源的旧版本回填；
+	// 先汇总受影响分区，再对该来源的每个候选版本统一屏蔽这些分区。
+	unknownSectionsBySource := make(map[string]map[string]struct{})
+	for index := range snapshots {
+		candidate := &snapshots[index]
+		candidate.NormalizeInstantsUTC()
+		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil || !candidate.HasData {
+			continue
+		}
+		for _, section := range candidate.Sections {
+			if !section.HasData || section.AvailableAt != nil || strings.TrimSpace(section.PublicationDate) != "" {
+				continue
+			}
+			blocked := unknownSectionsBySource[candidate.Source]
+			if blocked == nil {
+				blocked = make(map[string]struct{})
+				unknownSectionsBySource[candidate.Source] = blocked
+			}
+			blocked[section.Category] = struct{}{}
+		}
+	}
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
 		// SystemObservedAt/RecordedAt 是本地审计信息；缺失或晚于 cutoff 都不能改变来源业务时间准入。
-		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil || !candidate.HasData {
+		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
+			!candidate.HasData ||
+			candidate.QualityStatus == model.QualityUnknown {
 			continue
 		}
-		hasUnknownBusinessTime := fundamentalsSnapshotHasUnknownBusinessTime(candidate)
-		if candidate.QualityStatus == model.QualityUnknown {
-			if hasUnknownBusinessTime {
-				unknownAvailabilitySources[candidate.Source] = struct{}{}
-			}
+		filtered, _ := filterFundamentalsSnapshotAsOf(candidate, asOf)
+		if filtered == nil {
 			continue
 		}
-		filtered, usable := filterFundamentalsSnapshotAsOf(candidate, asOf)
-		if !usable || filtered == nil {
-			// 整份修订都没有可用分区，且至少一个有数据分区缺少来源时间时，
-			// 不能把同来源较旧版本当成确定的历史结果。
-			if hasUnknownBusinessTime {
-				unknownAvailabilitySources[candidate.Source] = struct{}{}
+		if blocked := unknownSectionsBySource[candidate.Source]; len(blocked) > 0 {
+			filtered.HasData = false
+			for sectionIndex := range filtered.Sections {
+				section := &filtered.Sections[sectionIndex]
+				if _, unavailable := blocked[section.Category]; unavailable {
+					section.HasData = false
+					section.Metrics = []model.FundamentalMetric{}
+					section.QualityStatus = model.QualityUnknown
+					section.QualityReasons = appendReason(section.QualityReasons, "pit_section_excluded_source_revision_time_unknown")
+				}
+				if section.HasData && len(section.Metrics) > 0 {
+					filtered.HasData = true
+				}
 			}
+			if filtered.HasData {
+				filtered.QualityStatus = model.QualityDegraded
+				filtered.QualityReasons = appendReason(filtered.QualityReasons, "pit_excluded_source_revision_time_unknown_sections")
+			}
+		}
+		if !filtered.HasData {
 			continue
 		}
 		availableAt, hasBusinessTime := fundamentalsSnapshotBusinessAvailableAt(filtered)
@@ -444,28 +476,12 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		return nil, ErrFundamentalsAsOfAmbiguous
 	}
 	if best == nil {
-		if len(unknownAvailabilitySources) > 0 {
+		if len(unknownSectionsBySource) > 0 {
 			return nil, fmt.Errorf("%w: source_business_available_time_unknown", ErrFundamentalsAsOfAmbiguous)
 		}
 		return nil, ErrFundamentalsAsOfNotFound
 	}
-	if _, hasUnknownRevision := unknownAvailabilitySources[best.Source]; hasUnknownRevision {
-		return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrFundamentalsAsOfAmbiguous)
-	}
 	return best, nil
-}
-
-// fundamentalsSnapshotHasUnknownBusinessTime 判断是否存在有真实财务内容、但没有来源可用时间证据的分区。
-func fundamentalsSnapshotHasUnknownBusinessTime(snapshot *model.FundamentalsSnapshot) bool {
-	if snapshot == nil {
-		return false
-	}
-	for _, section := range snapshot.Sections {
-		if section.HasData && section.AvailableAt == nil && strings.TrimSpace(section.PublicationDate) == "" {
-			return true
-		}
-	}
-	return false
 }
 
 // fundamentalsBusinessFingerprint 只比较财务业务内容与来源业务时间，不把质量标签当作内容修订。
