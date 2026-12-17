@@ -342,8 +342,8 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		ID: lateDecisionID, VersionID: versionID, Sequence: 4,
 		Status: domain.AvailabilityDecisionVerified, SelectedEvidenceID: &selectedEvidenceID,
 		ConsideredEvidenceIDs: []string{evidenceID},
-		ReasonCode: "availability.source_verified_after_retention",
-		ReviewRuleVersion: "review-v1", SupersedesDecisionID: &thirdDecisionID,
+		ReasonCode:            "availability.source_verified_after_retention",
+		ReviewRuleVersion:     "review-v1", SupersedesDecisionID: &thirdDecisionID,
 		RecordedAt: lateDecisionAt,
 	}
 	if err := repository.AppendAvailabilityDecision(ctx, lateDecision); err != nil {
