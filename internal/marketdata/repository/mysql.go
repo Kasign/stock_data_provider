@@ -318,9 +318,9 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// ListBarsAsOf 返回每个来源、交易日最新的本地持久化版本。
-// recorded_at 单独保留；历史准入由 trade_date 和 Service 研究截止时间决定，
-// 不以本地入库时间或观察时间作为门槛。
+// ListBarsAsOf 返回请求区间内的全部本地日线修订。
+// recorded_at 只作审计和稳定排序；Service 比较同一来源、交易日的业务内容，
+// 内容冲突时排除该来源日期，避免把最后入库版本误当成历史业务版本。
 func (s *Store) ListBarsAsOf(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int) ([]model.DailyBar, error) {
 	return s.listBarsAsOf(ctx, symbol, start, end, adjust, asOf, limit, nil)
 }
@@ -364,34 +364,20 @@ func (s *Store) listBarsAsOf(ctx context.Context, symbol, start, end string, adj
 	if limit < 0 {
 		return nil, errors.New("daily-bar as-of limit must not be negative")
 	}
+	// 不在 SQL 层按 recorded_at 截断修订；否则 Service 无法发现同一业务日期的冲突内容。
+	// 全量读取该请求日期范围内的日线修订，再由 Service 按业务内容消歧。
 	query := `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_daily_bar_versions AS v
 WHERE v.symbol=? AND v.adjustment_basis=?
   AND (?='' OR v.trade_date>=?) AND (?='' OR v.trade_date<=?)
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_daily_bar_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.trade_date=v.trade_date
-      AND newer.period=v.period AND newer.adjustment_basis=v.adjustment_basis
-      AND newer.source=v.source
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
 ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 	args := []any{symbol, string(adjust), start, start, end, end}
 	if len(allowedSources) > 0 {
 		placeholders := strings.TrimRight(strings.Repeat("?,", len(allowedSources)), ",")
-		query = strings.Replace(query, "  AND NOT EXISTS (", "  AND v.source IN ("+placeholders+")\n  AND NOT EXISTS (", 1)
+		query = strings.Replace(query, "\nORDER BY", "\n  AND v.source IN ("+placeholders+")\nORDER BY", 1)
 		for _, source := range allowedSources {
 			args = append(args, source)
 		}
-	}
-	if limit > 0 {
-		// 历史查询比较各来源同日的最新修订后再择取一致的来源序列。
-		// 为多个 Provider 预留行数，避免 LIMIT 先截断低优先级来源而误判覆盖不足。
-		if limit > int(^uint(0)>>1)/16 {
-			return nil, errors.New("daily-bar as-of limit overflows query row limit")
-		}
-		query += ` LIMIT ?`
-		args = append(args, limit*16)
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

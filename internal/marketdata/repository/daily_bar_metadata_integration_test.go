@@ -60,14 +60,43 @@ func TestMariaDBDailyBarExactValuesPersistAcrossCurrentAndPITReads(t *testing.T)
 		*current[0].ExactValues.RawAmount != rawAmount || *current[0].ExactValues.AmountCNY != rawAmount {
 		t.Fatalf("current daily bar lost exact values: %+v", current)
 	}
+	// 同一来源、同一交易日出现不同业务值时，PIT 仓储必须返回全部修订，
+	// 由 Service 识别冲突；不能在 SQL 层按 recorded_at 静默选择最后入库版本。
+	revision := bar
+	revision.Close = 10.322
+	revision.SourceVersion = "adapter-v2"
+	revision.FetchedAt = fetchedAt.Add(time.Hour)
+	revision.NormalizedAt = revision.FetchedAt
+	revision.SystemObservedAt = &revision.FetchedAt
+	revision.ExactValues = &model.DailyBarExactValues{
+		Open: "10.123", High: "10.456", Low: "10.001", Close: "10.322",
+		RawVolume: "12345", RawAmount: &rawAmount, AmountCNY: &rawAmount,
+	}
+	if err := store.UpsertBars(ctx, []model.DailyBar{revision}); err != nil {
+		t.Fatalf("persist conflicting daily bar revision: %v", err)
+	}
 	asOf := time.Now().UTC().Add(time.Second)
 	historical, err := store.ListBarsAsOf(ctx, bar.Symbol, bar.TradeDate, bar.TradeDate, model.AdjustmentNone, asOf, 10)
 	if err != nil {
 		t.Fatalf("read PIT daily bar: %v", err)
 	}
-	if len(historical) != 1 || historical[0].ExactValues == nil || historical[0].ExactValues.Open != "10.123" ||
-		historical[0].ExactValues.Close != "10.321" {
-		t.Fatalf("PIT daily bar lost exact values: %+v", historical)
+	if len(historical) != 2 {
+		t.Fatalf("PIT read must return both business revisions for Service ambiguity checks, got %d", len(historical))
+	}
+	foundOriginal, foundRevision := false, false
+	for _, item := range historical {
+		if item.ExactValues == nil {
+			t.Fatalf("PIT daily bar lost exact values: %+v", item)
+		}
+		switch item.ExactValues.Close {
+		case "10.321":
+			foundOriginal = true
+		case "10.322":
+			foundRevision = true
+		}
+	}
+	if !foundOriginal || !foundRevision {
+		t.Fatalf("PIT daily bar revisions were not both preserved: %+v", historical)
 	}
 }
 
