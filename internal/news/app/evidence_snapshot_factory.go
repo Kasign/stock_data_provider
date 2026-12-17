@@ -80,9 +80,9 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 			return EvidenceSnapshot{}, ErrInvalidEvidenceSnapshot
 		}
 		items = append(items, EvidenceSnapshotItem{
-			NewsID:           record.Version.NewsID,
-			VersionID:        record.Version.ID,
-			ObservationID:    record.Observation.ID,
+			NewsID:        record.Version.NewsID,
+			VersionID:     record.Version.ID,
+			ObservationID: record.Observation.ID,
 			// SystemObservedAt 是审计信息，允许晚于历史研究截止点。
 			SystemObservedAt: record.Version.ObservedAt.UTC(),
 		})
