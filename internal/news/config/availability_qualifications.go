@@ -49,7 +49,10 @@ func defaultAvailabilityQualifications(sources []FeedSource) ([]app.Availability
 			DateBoundarySemanticsRef:      "DEC-PLAT-002-073:disclosure-date-end-of-day-v1",
 			EndpointAuthorizationRef:      "personal-use:cninfo-official-api",
 			VersionBindingRef:             "NEWS-CTR-001 1.19.1 sample " + cninfoDisclosureSampleHash,
-			RawResponseSampleHash:         cninfoDisclosureSampleHash,
+			// 当前只有公告披露日样本，没有证明公告正文/附件版本不可变的源端证据。
+			// 因此即使日期字段语义已审核，也不能将其升级为具体内容版本的 PIT 证明。
+			VersionBindingVerified: false,
+			RawResponseSampleHash:  cninfoDisclosureSampleHash,
 			Status:                        app.AvailabilitySourceQualificationQualified,
 			EffectiveAt:                   effectiveAt.UTC(),
 		}
