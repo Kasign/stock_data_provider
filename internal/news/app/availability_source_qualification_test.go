@@ -210,7 +210,6 @@ func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersion
 	qualification.EndpointPolicyVersionID = "cninfo-endpoint-policy-v2"
 	qualification.ProviderOutputPolicyRef = "cninfo-provider-output-policy"
 	qualification.ProviderOutputPolicyVersionID = "cninfo-provider-output-policy-v2"
-	qualification.VersionBindingVerified = false
 	qualification.FieldPath = "announcements.announcementTime"
 	qualification.ParserVersion = "cninfo-disclosure-date-conservative-v1"
 	qualification.ReviewRuleVersion = "cninfo-disclosure-review-v1"
