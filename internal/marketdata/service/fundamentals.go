@@ -77,6 +77,16 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 		if section.SourceVersion != "" && !hasIdentifiableSourceVersion(section.SourceVersion) {
 			return fmt.Errorf("fundamentals section %s has invalid source_version", section.Category)
 		}
+		if !section.FetchedAt.IsZero() && section.FetchedAt.After(now.Add(time.Minute)) {
+			return fmt.Errorf("fundamentals section %s fetched_at is in the future", section.Category)
+		}
+		if !section.SystemObservedAt.IsZero() && section.SystemObservedAt.After(now.Add(time.Minute)) {
+			return fmt.Errorf("fundamentals section %s system_observed_at is in the future", section.Category)
+		}
+		if !section.FetchedAt.IsZero() && !section.SystemObservedAt.IsZero() &&
+			section.SystemObservedAt.Before(section.FetchedAt) {
+			return fmt.Errorf("fundamentals section %s was observed before it was fetched", section.Category)
+		}
 		if len(section.Versions) > 0 {
 			sectionSource, sectionSourceVersion := fundamentalSectionSource(snapshot, section)
 			if sectionSource == "" || sectionSourceVersion == "" || !hasIdentifiableSourceVersion(sectionSourceVersion) {
