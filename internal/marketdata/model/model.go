@@ -405,45 +405,45 @@ type FundamentalMetric struct {
 // ReportType/CompanyType/EndType 和公告日期来自 Provider；VersionKey 是本地根据来源身份字段生成的复合键，
 // 不冒充 Tushare 提供的不可变版本 ID。RawFields 保留接口原始 JSON 值，避免未知单位/精度被二次推导。
 type FundamentalStatementVersion struct {
-	ReportType            string                     `json:"report_type"`
-	CompanyType           string                     `json:"company_type,omitempty"`
-	EndType               string                     `json:"end_type,omitempty"`
-	AnnouncementDate      string                     `json:"announcement_date,omitempty"`
-	ActualAnnouncementDate string                    `json:"actual_announcement_date,omitempty"`
-	PublicationDate       string                     `json:"publication_date,omitempty"`
-	VersionKey            string                     `json:"version_key"`
-	ContentHash           string                     `json:"content_hash"`
-	RawFields             map[string]json.RawMessage `json:"raw_fields,omitempty"`
-	Metrics               []FundamentalMetric        `json:"metrics"`
-	QualityStatus         QualityStatus              `json:"quality_status"`
-	QualityReasons        []string                   `json:"quality_reasons,omitempty"`
+	ReportType             string                     `json:"report_type"`
+	CompanyType            string                     `json:"company_type,omitempty"`
+	EndType                string                     `json:"end_type,omitempty"`
+	AnnouncementDate       string                     `json:"announcement_date,omitempty"`
+	ActualAnnouncementDate string                     `json:"actual_announcement_date,omitempty"`
+	PublicationDate        string                     `json:"publication_date,omitempty"`
+	VersionKey             string                     `json:"version_key"`
+	ContentHash            string                     `json:"content_hash"`
+	RawFields              map[string]json.RawMessage `json:"raw_fields,omitempty"`
+	Metrics                []FundamentalMetric        `json:"metrics"`
+	QualityStatus          QualityStatus              `json:"quality_status"`
+	QualityReasons         []string                   `json:"quality_reasons,omitempty"`
 }
 
 type FundamentalSection struct {
 	// Source/SourceVersion 可覆盖快照级来源，用于明确标记从其他 Provider 补充进来的报表分区。
-	Source           string    `json:"source,omitempty"`
-	SourceVersion    string    `json:"source_version,omitempty"`
+	Source        string `json:"source,omitempty"`
+	SourceVersion string `json:"source_version,omitempty"`
 	// FetchedAt/SystemObservedAt 仅记录本地采集与观察过程，不参与历史 PIT 准入。
 	FetchedAt        *time.Time `json:"fetched_at,omitempty"`
 	SystemObservedAt *time.Time `json:"system_observed_at,omitempty"`
-	Category                 string                         `json:"category"`
-	ReportDate               string                         `json:"report_date,omitempty"`
-	PublicationDate          string                         `json:"publication_date,omitempty"`
+	Category        string     `json:"category"`
+	ReportDate      string     `json:"report_date,omitempty"`
+	PublicationDate string     `json:"publication_date,omitempty"`
 	// AvailableAt 是该财务分区首次可供市场参与者使用的精确时间；日期精度的报表版本不填此字段。
 	// 它不同于报告期末、供应商更新时间和本服务采集时间。
-	AvailableAt              *time.Time                     `json:"available_at,omitempty"`
-	ReportType               string                         `json:"report_type,omitempty"`
-	PreferredReportType      string                         `json:"preferred_report_type,omitempty"`
-	CompanyType              string                         `json:"company_type,omitempty"`
-	EndType                  string                         `json:"end_type,omitempty"`
-	AnnouncementDate         string                         `json:"announcement_date,omitempty"`
-	ActualAnnouncementDate  string                         `json:"actual_announcement_date,omitempty"`
-	VersionKey               string                         `json:"version_key,omitempty"`
-	Versions                 []FundamentalStatementVersion `json:"versions,omitempty"`
-	HasData                  bool                           `json:"has_data"`
-	Metrics                  []FundamentalMetric            `json:"metrics"`
-	QualityStatus            QualityStatus                  `json:"quality_status"`
-	QualityReasons           []string                       `json:"quality_reasons,omitempty"`
+	AvailableAt            *time.Time                     `json:"available_at,omitempty"`
+	ReportType             string                        `json:"report_type,omitempty"`
+	PreferredReportType    string                        `json:"preferred_report_type,omitempty"`
+	CompanyType            string                        `json:"company_type,omitempty"`
+	EndType                string                        `json:"end_type,omitempty"`
+	AnnouncementDate       string                        `json:"announcement_date,omitempty"`
+	ActualAnnouncementDate string                        `json:"actual_announcement_date,omitempty"`
+	VersionKey             string                        `json:"version_key,omitempty"`
+	Versions               []FundamentalStatementVersion `json:"versions,omitempty"`
+	HasData                bool                          `json:"has_data"`
+	Metrics                []FundamentalMetric           `json:"metrics"`
+	QualityStatus          QualityStatus                 `json:"quality_status"`
+	QualityReasons         []string                      `json:"quality_reasons,omitempty"`
 }
 
 type FundamentalsSnapshot struct {
