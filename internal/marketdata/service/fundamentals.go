@@ -254,6 +254,24 @@ func validFundamentalStatementReportType(value string) bool {
 }
 
 
+func stampFundamentalSectionObservation(snapshot *model.FundamentalsSnapshot, observedAt time.Time) {
+	if snapshot == nil || observedAt.IsZero() {
+		return
+	}
+	for index := range snapshot.Sections {
+		section := &snapshot.Sections[index]
+		if strings.TrimSpace(section.Source) == "" && len(section.Versions) == 0 {
+			continue
+		}
+		if section.FetchedAt.IsZero() {
+			section.FetchedAt = observedAt.UTC()
+		}
+		if section.SystemObservedAt.IsZero() {
+			section.SystemObservedAt = observedAt.UTC()
+		}
+	}
+}
+
 func fundamentalStatementSectionsFromSnapshot(snapshot *model.FundamentalsSnapshot, source string) []model.FundamentalSection {
 	if snapshot == nil {
 		return nil
@@ -339,6 +357,7 @@ func (s *DataService) attachFundamentalStatements(
 		if len(seenStatementCategories) != 3 {
 			return fmt.Errorf("fundamental statements provider %s did not return all three statement categories", source)
 		}
+		observedAt := s.nowUTC()
 		for _, statementSection := range sections {
 			if !isFundamentalStatementCategory(statementSection.Category) ||
 				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
@@ -347,6 +366,10 @@ func (s *DataService) attachFundamentalStatements(
 			if statementSection.ReportDate != fundamentalPeriodEnd(snapshot.Year, snapshot.Quarter) {
 				return fmt.Errorf("fundamental statements provider %s returned an unexpected report date for %s", source, statementSection.Category)
 			}
+			if statementSection.FetchedAt.IsZero() {
+				statementSection.FetchedAt = observedAt
+			}
+			statementSection.SystemObservedAt = observedAt
 			if len(statementSection.Versions) == 0 {
 				snapshot.QualityStatus = model.QualityDegraded
 				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statement_section_unavailable:"+source+":"+statementSection.Category)
@@ -535,6 +558,7 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 			// fetched_at 是本服务收到 Provider 回包的时间，不能沿用上游传入值。
 			snapshot.FetchedAt = s.nowUTC()
 			snapshot.NormalizeInstantsUTC()
+			stampFundamentalSectionObservation(snapshot, s.nowUTC())
 		}
 		if err := validateFundamentalsSnapshotAt(symbol, year, quarter, snapshot, s.nowUTC()); err != nil {
 			failures = append(failures, p.Name()+": "+err.Error())
