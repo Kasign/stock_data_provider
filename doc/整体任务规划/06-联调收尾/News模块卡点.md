@@ -101,4 +101,4 @@ NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/S
 - `VersionBindingVerified` 是独立于字段时间语义的第二道门槛。来源字段语义可信，并不自动证明它对应的正文/附件版本在该时点已公开。
 - CNINFO 默认未通过该门槛；只有取得源端不可变版本或修订时间的官方证明后，才可将对应资格显式置为 true。当前 CNINFO 所有版本保持历史 PIT 不可用。
 - 新增回归覆盖 CNINFO 无版本绑定证明时拒绝 eligible；正向 L3 集成 fixture 显式模拟已验证的合成版本绑定，只证明下游报告链，不代表 CNINFO 真实来源通过。
-- 代码：`e77d23f`；测试：`ebb2c5c`、`e4ce334`、`016260d`、`39e869e`；CI 待最新 HEAD 完整验收。
+- 代码：`e77d23f`、`971a9c7`；测试：`ebb2c5c`、`e4ce334`、`016260d`、`39e869e`、`4b4a168`；CI 待最新 HEAD 完整验收。
