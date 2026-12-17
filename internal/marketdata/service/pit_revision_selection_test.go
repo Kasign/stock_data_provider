@@ -1,0 +1,35 @@
+package service
+
+import (
+	"testing"
+	"time"
+)
+
+func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T) {
+	earlier := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	later := earlier.Add(time.Hour)
+	tests := []struct {
+		name string
+		candidateSource string
+		candidateAt time.Time
+		candidateScore int
+		currentSource string
+		currentAt time.Time
+		currentScore int
+		want bool
+	}{
+		{name: "same source newer degraded revision wins", candidateSource: "provider-a", candidateAt: later, candidateScore: 1, currentSource: "provider-a", currentAt: earlier, currentScore: 2, want: true},
+		{name: "same source older valid revision does not win", candidateSource: "provider-a", candidateAt: earlier, candidateScore: 2, currentSource: "provider-a", currentAt: later, currentScore: 1, want: false},
+		{name: "different source quality remains a provider preference", candidateSource: "provider-b", candidateAt: earlier, candidateScore: 2, currentSource: "provider-a", currentAt: later, currentScore: 1, want: true},
+		{name: "different source equal quality prefers newer business time", candidateSource: "provider-b", candidateAt: later, candidateScore: 1, currentSource: "provider-a", currentAt: earlier, currentScore: 1, want: true},
+		{name: "same source equal time remains ambiguous for caller", candidateSource: "provider-a", candidateAt: earlier, candidateScore: 2, currentSource: "provider-a", currentAt: earlier, currentScore: 2, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := preferPITSourceRevision(test.candidateSource, test.candidateAt, test.candidateScore, test.currentSource, test.currentAt, test.currentScore)
+			if got != test.want {
+				t.Fatalf("preferPITSourceRevision() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

@@ -313,7 +313,12 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 		}
 		itemsJSON, _ := json.Marshal(fingerprintSnapshot)
 		itemsFingerprint := string(itemsJSON)
-		if rank > bestRank || (rank == bestRank && (best == nil || availableAt.After(bestAvailableAt))) {
+		currentSource := ""
+		if best != nil {
+			currentSource = best.Source
+		}
+		// 同一来源的版本必须先按来源业务可用时间排序，质量等级不能让旧版本覆盖新修订。
+		if preferPITSourceRevision(candidate.Source, availableAt, rank, currentSource, bestAvailableAt, bestRank) {
 			copySnapshot := *candidate
 			best = &copySnapshot
 			bestRank = rank
@@ -323,8 +328,8 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 			continue
 		}
 		// 同一来源、同一业务时间却出现不同估值内容，不能按入库时间猜测修订先后。
-		if rank == bestRank && best != nil && candidate.Source == best.Source &&
-			availableAt.Equal(bestAvailableAt) && itemsFingerprint != bestItemsFingerprint {
+		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
+			itemsFingerprint != bestItemsFingerprint {
 			ambiguousBest = true
 		}
 	}

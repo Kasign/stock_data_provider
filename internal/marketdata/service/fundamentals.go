@@ -400,7 +400,12 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		}
 		sectionsJSON, _ := json.Marshal(filtered.Sections)
 		sectionsFingerprint := string(sectionsJSON)
-		if best == nil || score > bestScore || (score == bestScore && availableAt.After(bestAvailableAt)) {
+		currentSource := ""
+		if best != nil {
+			currentSource = best.Source
+		}
+		// 同一来源的版本必须先按来源业务可用时间排序，质量等级不能让旧版本覆盖新修订。
+		if preferPITSourceRevision(candidate.Source, availableAt, score, currentSource, bestAvailableAt, bestScore) {
 			best, bestScore = filtered, score
 			bestAvailableAt = availableAt
 			bestSectionsFingerprint = sectionsFingerprint
@@ -408,7 +413,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			continue
 		}
 		// 同一来源、同一业务可用时间却出现不同财务内容，说明无法还原具体修订版本；不能用采集顺序猜测。
-		if score == bestScore && availableAt.Equal(bestAvailableAt) && candidate.Source == best.Source &&
+		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
 			sectionsFingerprint != bestSectionsFingerprint {
 			ambiguousBest = true
 		}

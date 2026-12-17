@@ -54,8 +54,12 @@ func selectSecurityTradingStatusAsOf(
 		fingerprintCandidate.SystemObservedAt = nil
 		fingerprintBytes, _ := json.Marshal(fingerprintCandidate)
 		fingerprint := string(fingerprintBytes)
-		if best == nil || score > bestScore ||
-			(score == bestScore && availableAt.After(bestAvailableAt)) {
+		currentSource := ""
+		if best != nil {
+			currentSource = best.Source
+		}
+		// 同一来源的版本必须先按来源业务可用时间排序，质量等级不能让旧版本覆盖新修订。
+		if preferPITSourceRevision(candidate.Source, availableAt, score, currentSource, bestAvailableAt, bestScore) {
 			copy := *candidate
 			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
 			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
@@ -64,8 +68,8 @@ func selectSecurityTradingStatusAsOf(
 			ambiguousBest = false
 			continue
 		}
-		if score == bestScore && best != nil && candidate.Source == best.Source &&
-			availableAt.Equal(bestAvailableAt) && fingerprint != bestFingerprint {
+		if best != nil && candidate.Source == best.Source && availableAt.Equal(bestAvailableAt) &&
+			fingerprint != bestFingerprint {
 			ambiguousBest = true
 		}
 	}
