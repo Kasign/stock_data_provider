@@ -67,12 +67,11 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T
 		t.Fatalf("migrate Data schema: %v", err)
 	}
 
-	providerObservedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
-	fetchedAt := providerObservedAt.Add(time.Minute)
+	providerAvailableAt := time.Date(2026, 11, 27, 7, 0, 0, 0, time.UTC)
+	fetchedAt := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	systemAsOf := fetchedAt.Add(time.Minute)
-	businessClose := time.Date(2026, 11, 27, 7, 0, 0, 0, time.UTC)
-	researchCutoff := businessClose.Add(2 * time.Minute)
-	snapshot := repositoryLimitPoolFactsSnapshot(t, providerObservedAt, fetchedAt, systemAsOf, "risk_review")
+	researchCutoff := providerAvailableAt.Add(2 * time.Minute)
+	snapshot := repositoryLimitPoolFactsSnapshot(t, providerAvailableAt, fetchedAt, systemAsOf, "risk_review")
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, snapshot); err != nil {
 		t.Fatalf("save immutable limit-pool facts snapshot: %v", err)
 	}
@@ -92,12 +91,12 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T
 		ctx, "600036.SH", "2026-11-27", "risk_review", researchCutoff,
 	)
 	if err != nil {
-		t.Fatalf("business-date reuse lookup failed: %v", err)
+		t.Fatalf("source data-ready-time reuse lookup failed: %v", err)
 	}
 	reusedSystemAsOf, reusedTimeErr := time.Parse(time.RFC3339Nano, reused.Manifest.SystemAsOf)
 	if reused.Manifest.SnapshotRef != snapshot.Manifest.SnapshotRef ||
 		reusedTimeErr != nil || !reusedSystemAsOf.After(researchCutoff) {
-		t.Fatalf("reuse lookup must accept later collection while preserving its audit time: %+v", reused.Manifest)
+		t.Fatalf("reuse lookup must accept later collection when source data was ready before cutoff: %+v", reused.Manifest)
 	}
 	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-26", "risk_review", researchCutoff,
@@ -105,29 +104,30 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T
 		t.Fatalf("different trade_date must not be reused, got %v", err)
 	}
 	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
-		ctx, "600036.SH", "2026-11-27", "risk_review", businessClose.Add(-time.Second),
+		ctx, "600036.SH", "2026-11-27", "risk_review", providerAvailableAt.Add(-time.Second),
 	); !errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound) {
-		t.Fatalf("research cutoff before the business close must not reuse the snapshot, got %v", err)
+		t.Fatalf("source data-ready time after cutoff must not be reused, got %v", err)
 	}
 
-	// ProviderTimestamp 是来源观察审计；即使晚于 cutoff，也不改变指定交易日的业务边界。
+	// 同一来源数据就绪时刻的重复采集可去重；FetchedAt/SystemObservedAt 不决定版本。
 	lateCollected := repositoryLimitPoolFactsSnapshot(
-		t, providerObservedAt.Add(24*time.Hour), fetchedAt.Add(24*time.Hour),
+		t, providerAvailableAt, fetchedAt.Add(24*time.Hour),
 		systemAsOf.Add(24*time.Hour), "late_collection",
 	)
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, lateCollected); err != nil {
 		t.Fatalf("save late-collected historical snapshot: %v", err)
 	}
-	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+	lateReused, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-27", "late_collection", researchCutoff,
-	); !errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound) {
-		t.Fatalf("source data-ready time after cutoff must not be reused, got %v", err)
+	)
+	lateSystemAsOf, lateTimeErr := time.Parse(time.RFC3339Nano, lateReused.Manifest.SystemAsOf)
+	if err != nil || lateReused.Manifest.SnapshotRef != lateCollected.Manifest.SnapshotRef ||
+		lateTimeErr != nil || !lateSystemAsOf.After(researchCutoff) {
+		t.Fatalf("late-collected historical snapshot=%+v err=%v, want eligible source-ready time with later local collection", lateReused.Manifest, err)
 	}
 
-	// 同一业务内容且来源数据就绪时间均不晚于 cutoff 的重复采集可去重；
-	// created_at 和 SystemObservedAt 只作审计，不决定历史业务版本。
 	secondSnapshot := repositoryLimitPoolFactsSnapshot(
-		t, providerObservedAt.Add(2*time.Hour), fetchedAt.Add(2*time.Hour),
+		t, providerAvailableAt, fetchedAt.Add(2*time.Hour),
 		systemAsOf.Add(2*time.Hour), "risk_review",
 	)
 	if err := store.SaveLimitPoolFactsSnapshot(ctx, secondSnapshot); err != nil {
@@ -139,17 +139,40 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T
 	betweenFingerprint, fingerprintErr := limitPoolFactsBusinessFingerprint(between)
 	expectedFingerprint, expectedFingerprintErr := limitPoolFactsBusinessFingerprint(snapshot)
 	if err != nil || fingerprintErr != nil || expectedFingerprintErr != nil ||
-		betweenFingerprint != expectedFingerprint || !between.Payload.ObservedAt.Equal(businessClose) {
-		t.Fatalf("same business-date duplicate reuse=%+v err=%v fingerprint_err=%v expected_fingerprint_err=%v",
+		betweenFingerprint != expectedFingerprint || !between.Payload.ObservedAt.Equal(providerAvailableAt) {
+		t.Fatalf("same source-time duplicate reuse=%+v err=%v fingerprint_err=%v expected_fingerprint_err=%v",
 			between, err, fingerprintErr, expectedFingerprintErr)
 	}
 
-	// 同一交易日无法证明更正版本的首次公开时间；业务内容冲突时必须不可用，不能按 ProviderTimestamp 或入库时间猜版本。
-	conflictingPayload := snapshot.Payload
+	// 来源数据就绪时间更晚的版本只对更晚 cutoff 可见；早期 cutoff 仍选择早期版本。
+	laterAvailableAt := providerAvailableAt.Add(30 * time.Minute)
+	laterFetchedAt := fetchedAt.Add(30 * time.Minute)
+	laterSystemAsOf := laterFetchedAt.Add(time.Minute)
+	laterSnapshot := repositoryLimitPoolFactsSnapshot(
+		t, laterAvailableAt, laterFetchedAt, laterSystemAsOf, "risk_review",
+	)
+	if err := store.SaveLimitPoolFactsSnapshot(ctx, laterSnapshot); err != nil {
+		t.Fatalf("save later source revision: %v", err)
+	}
+	beforeLater, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", researchCutoff,
+	)
+	if err != nil || !beforeLater.Payload.ObservedAt.Equal(providerAvailableAt) {
+		t.Fatalf("earlier research cutoff selected %+v err=%v, want source time %s", beforeLater.Payload, err, providerAvailableAt)
+	}
+	latest, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", laterAvailableAt.Add(time.Minute),
+	)
+	if err != nil || latest.Manifest.SnapshotRef != laterSnapshot.Manifest.SnapshotRef {
+		t.Fatalf("later research cutoff selected %+v err=%v, want later source revision %s", latest.Manifest, err, laterSnapshot.Manifest.SnapshotRef)
+	}
+
+	// 同一来源数据就绪时刻内容冲突时必须不可用；更早 cutoff 不受影响。
+	conflictingPayload := laterSnapshot.Payload
 	conflictingPayload.UpPoolTotal++
 	conflictingSnapshot, err := app.BuildLimitPoolFactsSnapshot(
 		conflictingPayload, []app.DailyBarsCloseSeriesSource{{SourceRef: "eastmoney"}},
-		"service:quant", "risk_review", systemAsOf.Add(4*time.Hour),
+		"service:quant", "risk_review", laterSystemAsOf.Add(time.Minute),
 	)
 	if err != nil {
 		t.Fatalf("build conflicting limit-pool snapshot: %v", err)
@@ -159,8 +182,13 @@ func TestMariaDBLimitPoolFactsSnapshotRoundTripAndBusinessDateReuse(t *testing.T
 	}
 	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
 		ctx, "600036.SH", "2026-11-27", "risk_review", researchCutoff,
+	); err != nil {
+		t.Fatalf("early cutoff must ignore later source revision conflict: %v", err)
+	}
+	if _, err := store.GetReusableLimitPoolFactsSnapshotAtOrBefore(
+		ctx, "600036.SH", "2026-11-27", "risk_review", laterAvailableAt.Add(2*time.Minute),
 	); !errors.Is(err, ErrLimitPoolFactsSnapshotConflict) {
-		t.Fatalf("same business-date conflicting source contents must be unavailable, got %v", err)
+		t.Fatalf("same-time conflicting source contents must be unavailable, got %v", err)
 	}
 
 	// 跨数据类隔离：同一张共享表按 payload_kind 分流，order_book 读取不得看到 limit_pool。
