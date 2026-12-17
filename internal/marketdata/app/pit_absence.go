@@ -13,7 +13,7 @@ import "errors"
 // 这两个哨兵，否则会把"缺数据"误报成"存储坏了"。
 var (
 	ErrDailyBarsPITNotFound = errors.New(
-		"no coherent daily-bar revisions were recorded by the requested as_of time")
+		"no coherent daily-bar revisions are available for the requested research cutoff")
 	ErrTradingStatusPITNotFound = errors.New(
-		"no usable security-trading-status revision was recorded by the requested as_of time")
+		"no usable security-trading-status revision is available for the requested research cutoff")
 )
