@@ -250,6 +250,129 @@ func validFundamentalStatementReportType(value string) bool {
 	}
 }
 
+
+func fundamentalStatementSectionsFromSnapshot(snapshot *model.FundamentalsSnapshot, source string) []model.FundamentalSection {
+	if snapshot == nil {
+		return nil
+	}
+	sections := make([]model.FundamentalSection, 0, 3)
+	for _, section := range snapshot.Sections {
+		if !isFundamentalStatementCategory(section.Category) {
+			continue
+		}
+		sectionSource, _ := fundamentalSectionSource(snapshot, section)
+		if sectionSource == source {
+			sections = append(sections, section)
+		}
+	}
+	return sections
+}
+
+func hasFundamentalStatementProviderAttempt(snapshot *model.FundamentalsSnapshot, source string) bool {
+	if snapshot == nil {
+		return false
+	}
+	marker := "fundamental_statements_provider_attempted:" + source
+	for _, reason := range snapshot.QualityReasons {
+		if reason == marker {
+			return true
+		}
+	}
+	sections := fundamentalStatementSectionsFromSnapshot(snapshot, source)
+	return len(sections) == 3
+}
+
+// attachFundamentalStatements 将独立报表 Provider 的版本并入已选 Fundamentals 快照。
+// 六类指标仍遵循原 Provider 优先级；三大报表按自己的来源字段保留，不冒充快照主来源。
+func (s *DataService) attachFundamentalStatements(
+	ctx context.Context,
+	snapshot *model.FundamentalsSnapshot,
+	collected map[string][]model.FundamentalSection,
+) error {
+	if s == nil || snapshot == nil || len(s.fundamentalStatementProviders) == 0 {
+		return nil
+	}
+	for _, statementProvider := range s.fundamentalStatementProviders {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		source := statementProvider.Name()
+		if hasFundamentalStatementProviderAttempt(snapshot, source) {
+			continue
+		}
+		sections, found := collected[source]
+		if !found {
+			var err error
+			sections, err = statementProvider.FetchFundamentalStatements(ctx, snapshot.Symbol, snapshot.Year, snapshot.Quarter)
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				snapshot.QualityStatus = model.QualityDegraded
+				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_failed:"+source)
+				if s.logger != nil {
+					s.logger.Warn("fundamental statements provider failed", "provider", source, "symbol", snapshot.Symbol,
+						"year", snapshot.Year, "quarter", snapshot.Quarter, "error", err)
+				}
+				continue
+			}
+		}
+		if len(sections) != 3 {
+			snapshot.QualityStatus = model.QualityDegraded
+			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_incomplete:"+source)
+			continue
+		}
+		snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_attempted:"+source)
+		for _, statementSection := range sections {
+			if !isFundamentalStatementCategory(statementSection.Category) ||
+				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
+				return fmt.Errorf("fundamental statements provider %s returned invalid source/category attribution", source)
+			}
+			if statementSection.ReportDate != fundamentalPeriodEnd(snapshot.Year, snapshot.Quarter) {
+				return fmt.Errorf("fundamental statements provider %s returned an unexpected report date for %s", source, statementSection.Category)
+			}
+			if len(statementSection.Versions) == 0 {
+				snapshot.QualityStatus = model.QualityDegraded
+				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statement_section_unavailable:"+source+":"+statementSection.Category)
+				if !hasSectionCategory(snapshot.Sections, statementSection.Category) {
+					snapshot.Sections = append(snapshot.Sections, statementSection)
+				}
+				continue
+			}
+			replaced := false
+			for index := range snapshot.Sections {
+				if snapshot.Sections[index].Category == statementSection.Category {
+					snapshot.Sections[index] = statementSection
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				snapshot.Sections = append(snapshot.Sections, statementSection)
+			}
+			if statementSection.QualityStatus != model.QualityValid {
+				snapshot.QualityStatus = model.QualityDegraded
+			}
+			if statementSection.HasData {
+				snapshot.HasData = true
+			}
+		}
+		if snapshot.QualityStatus == model.QualityUnknown && snapshot.HasData {
+			snapshot.QualityStatus = model.QualityDegraded
+		}
+	}
+	return nil
+}
+
+func hasSectionCategory(sections []model.FundamentalSection, category string) bool {
+	for _, section := range sections {
+		if section.Category == category {
+			return true
+		}
+	}
+	return false
+}
+
 func fundamentalsCacheTTL(snapshot *model.FundamentalsSnapshot) time.Duration {
 	if snapshot == nil || !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
 		return 5 * time.Minute
@@ -323,7 +446,7 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	key := fmt.Sprintf("md:v1:fundamentals:%s:%d:%d", symbol, year, quarter)
+	key := fmt.Sprintf("md:v2:fundamentals:%s:%d:%d", symbol, year, quarter)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.FundamentalsSnapshot
 		if json.Unmarshal(data, &cached) == nil {
@@ -344,7 +467,18 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 					cacheEligible = fallbackExhausted || len(s.fundamentalsProviders) <= 1
 				}
 				if cacheEligible && cacheEntryWithinTTL(cached.FetchedAt, ttl, s.nowUTC()) {
+					if err := s.attachFundamentalStatements(ctx, &cached, nil); err != nil {
+						return nil, false, err
+					}
+					if err := validateFundamentalsSnapshotAt(symbol, year, quarter, &cached, s.nowUTC()); err != nil {
+						return nil, false, err
+					}
 					s.saveFundamentalsRevision(ctx, &cached)
+					if payload, marshalErr := json.Marshal(cached); marshalErr == nil {
+						if cacheErr := s.cache.Set(ctx, key, payload, fundamentalsCacheTTL(&cached)); cacheErr != nil {
+							s.logger.Warn("fundamentals cache refresh failed", "symbol", symbol, "year", year, "quarter", quarter, "error", cacheErr)
+						}
+					}
 					return &cached, true, nil
 				}
 			}
@@ -358,6 +492,7 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 	var failures []string
 	var degradedCandidate *model.FundamentalsSnapshot
 	var unknownCandidate *model.FundamentalsSnapshot
+	collectedStatementSections := make(map[string][]model.FundamentalSection)
 	for _, p := range s.fundamentalsProviders {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
@@ -380,6 +515,9 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 			failures = append(failures, p.Name()+": "+err.Error())
 			continue
 		}
+		if statementSections := fundamentalStatementSectionsFromSnapshot(snapshot, p.Name()); len(statementSections) > 0 {
+			collectedStatementSections[p.Name()] = statementSections
+		}
 		if !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
 			// Unknown-quality metrics may lack a provable publication date; keep them as a final candidate,
 			// but allow later providers to return a point-in-time safer snapshot first.
@@ -401,6 +539,12 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 			failures = append(failures, p.Name()+": fundamentals quality is degraded")
 			continue
 		}
+		if err := s.attachFundamentalStatements(ctx, snapshot, collectedStatementSections); err != nil {
+			return nil, false, err
+		}
+		if err := validateFundamentalsSnapshotAt(symbol, year, quarter, snapshot, s.nowUTC()); err != nil {
+			return nil, false, err
+		}
 		s.saveFundamentalsRevision(ctx, snapshot)
 		payload, err := json.Marshal(snapshot)
 		if err != nil {
@@ -414,6 +558,12 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 		return snapshot, false, nil
 	}
 	if degradedCandidate != nil {
+		if err := s.attachFundamentalStatements(ctx, degradedCandidate, collectedStatementSections); err != nil {
+			return nil, false, err
+		}
+		if err := validateFundamentalsSnapshotAt(symbol, year, quarter, degradedCandidate, s.nowUTC()); err != nil {
+			return nil, false, err
+		}
 		s.saveFundamentalsRevision(ctx, degradedCandidate)
 		if payload, err := json.Marshal(degradedCandidate); err == nil {
 			if cacheErr := s.cache.Set(ctx, key, payload, fundamentalsCacheTTL(degradedCandidate)); cacheErr != nil {
@@ -428,6 +578,12 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 			unknownCandidate.QualityReasons = appendReason(unknownCandidate.QualityReasons, "fundamentals_fallback_exhausted_without_usable_quality")
 		} else {
 			unknownCandidate.QualityReasons = appendReason(unknownCandidate.QualityReasons, "fundamentals_fallback_exhausted_without_confirmed_data")
+		}
+		if err := s.attachFundamentalStatements(ctx, unknownCandidate, collectedStatementSections); err != nil {
+			return nil, false, err
+		}
+		if err := validateFundamentalsSnapshotAt(symbol, year, quarter, unknownCandidate, s.nowUTC()); err != nil {
+			return nil, false, err
 		}
 		s.saveFundamentalsRevision(ctx, unknownCandidate)
 		if payload, err := json.Marshal(unknownCandidate); err == nil {
