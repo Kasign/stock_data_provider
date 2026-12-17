@@ -28,6 +28,14 @@ func securityTradingStatusBusinessFingerprint(snapshot *model.SecurityTradingSta
 	fingerprint := *snapshot
 	fingerprint.Source = ""
 	fingerprint.SourceVersion = ""
+	fingerprint.SecurityNameSource = ""
+	fingerprint.SecurityNameSourceVersion = ""
+	fingerprint.RiskWarningSource = ""
+	fingerprint.RiskWarningSourceVersion = ""
+	fingerprint.ListingDateSource = ""
+	fingerprint.ListingDateSourceVersion = ""
+	fingerprint.SuspensionSource = ""
+	fingerprint.SuspensionSourceVersion = ""
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
 	fingerprint.RecordedAt = nil

@@ -191,6 +191,8 @@ func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
 	second := append([]model.FundamentalSection(nil), first...)
 	second[0].QualityStatus = model.QualityDegraded
 	second[0].QualityReasons = []string{"provider_partial"}
+	second[0].Metrics[0].Name = "Return on Equity"
+	second[0].Metrics[0].SourceField = "roeAvg"
 	if fundamentalsBusinessFingerprint(first) != fundamentalsBusinessFingerprint(second) {
 		t.Fatal("quality metadata must not turn identical financial facts into conflicting business revisions")
 	}

@@ -209,9 +209,11 @@ func TestValuationBusinessFingerprintIgnoresAdapterAndAuditMetadata(t *testing.T
 	first := validValuationsForFallbackTest("eastmoney")
 	second := *first
 	second.Items = append([]model.ValuationItem(nil), first.Items...)
+	second.Source = "baostock"
 	second.SourceVersion = "adapter-v2"
 	second.FetchedAt = first.FetchedAt.Add(time.Hour)
 	second.SystemObservedAt = &second.FetchedAt
+	second.Items[0].Source = "baostock"
 	second.Items[0].SourceVersion = "adapter-v2"
 	second.Items[0].FetchedAt = second.FetchedAt
 	if valuationBusinessFingerprint(first) != valuationBusinessFingerprint(&second) {

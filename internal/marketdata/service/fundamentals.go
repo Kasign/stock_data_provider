@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -439,11 +440,33 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 
 // fundamentalsBusinessFingerprint 只比较财务业务内容与来源业务时间，不把质量标签当作内容修订。
 func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string {
-	normalized := append([]model.FundamentalSection(nil), sections...)
-	for index := range normalized {
-		normalized[index].QualityStatus = ""
-		normalized[index].QualityReasons = nil
+	type metricBusinessValue struct {
+		Key   string  `json:"key"`
+		Value float64 `json:"value"`
+		Unit  string  `json:"unit"`
 	}
+	type sectionBusinessValue struct {
+		Category        string                `json:"category"`
+		ReportDate      string                `json:"report_date"`
+		PublicationDate string                `json:"publication_date"`
+		AvailableAt     *time.Time            `json:"available_at,omitempty"`
+		HasData         bool                  `json:"has_data"`
+		Metrics         []metricBusinessValue `json:"metrics"`
+	}
+	normalized := make([]sectionBusinessValue, 0, len(sections))
+	for _, section := range sections {
+		value := sectionBusinessValue{
+			Category: section.Category, ReportDate: section.ReportDate,
+			PublicationDate: section.PublicationDate, AvailableAt: section.AvailableAt,
+			HasData: section.HasData, Metrics: make([]metricBusinessValue, 0, len(section.Metrics)),
+		}
+		for _, metric := range section.Metrics {
+			value.Metrics = append(value.Metrics, metricBusinessValue{Key: metric.Key, Value: metric.Value, Unit: metric.Unit})
+		}
+		sort.Slice(value.Metrics, func(i, j int) bool { return value.Metrics[i].Key < value.Metrics[j].Key })
+		normalized = append(normalized, value)
+	}
+	sort.Slice(normalized, func(i, j int) bool { return normalized[i].Category < normalized[j].Category })
 	payload, err := json.Marshal(normalized)
 	if err != nil {
 		return "invalid-fundamentals-business-payload"

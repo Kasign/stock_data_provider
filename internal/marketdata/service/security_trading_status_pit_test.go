@@ -10,6 +10,28 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+func TestSecurityTradingStatusBusinessFingerprintIgnoresProviderMetadata(t *testing.T) {
+	first := validSecurityTradingStatusSnapshotForPITTest()
+	second := first
+	second.Source = "baostock"
+	second.SourceVersion = "baostock-v2"
+	second.SecurityNameSource = "baostock"
+	second.SecurityNameSourceVersion = "name-v2"
+	second.RiskWarningSource = "baostock"
+	second.RiskWarningSourceVersion = "risk-v2"
+	second.ListingDateSource = "baostock"
+	second.ListingDateSourceVersion = "listing-v2"
+	second.SuspensionSource = "baostock"
+	second.SuspensionSourceVersion = "suspension-v2"
+	if securityTradingStatusBusinessFingerprint(&first) != securityTradingStatusBusinessFingerprint(&second) {
+		t.Fatal("Provider identity and adapter metadata must not make identical status facts conflict")
+	}
+	second.SecurityName = "conflicting name"
+	if securityTradingStatusBusinessFingerprint(&first) == securityTradingStatusBusinessFingerprint(&second) {
+		t.Fatal("different business status values must produce different fingerprints")
+	}
+}
+
 func TestSelectSecurityTradingStatusAsOfDetectsCrossSourceConflict(t *testing.T) {
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
 	now := cutoff.Add(time.Hour)
