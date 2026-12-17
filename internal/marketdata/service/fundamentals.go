@@ -108,56 +108,21 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 					return fmt.Errorf("fundamentals section %s available_at conflicts with report/publication date", section.Category)
 				}
 			}
-			for _, version := range section.Versions {
-				if !validFundamentalStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
-					len(version.ContentHash) != 64 {
-					return fmt.Errorf("fundamentals section %s has invalid statement version identity", section.Category)
-				}
-				if version.QualityStatus != model.QualityValid && version.QualityStatus != model.QualityDegraded && version.QualityStatus != model.QualityUnknown {
-					return fmt.Errorf("fundamentals section %s statement version has unsupported quality %q", section.Category, version.QualityStatus)
-				}
-				for _, dateValue := range []struct{name, value string}{
-					{name: "announcement_date", value: version.AnnouncementDate},
-					{name: "actual_announcement_date", value: version.ActualAnnouncementDate},
-					{name: "publication_date", value: version.PublicationDate},
-				} {
-					if dateValue.value == "" {
-						continue
-					}
-					parsed, dateErr := time.Parse("2006-01-02", dateValue.value)
-					if dateErr != nil || parsed.Format("2006-01-02") != dateValue.value ||
-						dateValue.value < section.ReportDate || dateValue.value > today {
-						return fmt.Errorf("fundamentals section %s statement version has invalid %s", section.Category, dateValue.name)
-					}
-				}
-				wantPublicationDate := version.ActualAnnouncementDate
-				if wantPublicationDate == "" {
-					wantPublicationDate = version.AnnouncementDate
-				}
-				if version.PublicationDate != wantPublicationDate {
-					return fmt.Errorf("fundamentals section %s statement version publication date conflicts with source announcement dates", section.Category)
-				}
-				if version.PublicationDate == "" && version.QualityStatus == model.QualityValid {
-					return fmt.Errorf("fundamentals section %s statement version cannot be valid without publication date", section.Category)
-				}
-				seenVersionMetricKeys := make(map[string]struct{}, len(version.Metrics))
-				for _, metric := range version.Metrics {
-					key := strings.TrimSpace(metric.Key)
-					if key == "" || strings.TrimSpace(metric.Name) == "" || strings.TrimSpace(metric.Unit) == "" ||
-						strings.TrimSpace(metric.SourceField) == "" || math.IsNaN(metric.Value) || math.IsInf(metric.Value, 0) {
-						return fmt.Errorf("fundamentals section %s statement version has invalid metric metadata/value", section.Category)
-					}
-					if _, exists := seenVersionMetricKeys[key]; exists {
-						return fmt.Errorf("fundamentals section %s statement version has duplicate metric key %q", section.Category, key)
-					}
-					seenVersionMetricKeys[key] = struct{}{}
-				}
-			}
+
 			if section.QualityStatus != model.QualityValid {
 				allValid = false
 			}
 		} else {
 			allValid = false
+		}
+		if len(section.Versions) > 0 {
+			if !isFundamentalStatementCategory(section.Category) ||
+				section.ReportDate != fundamentalPeriodEnd(year, quarter) || section.ReportDate > today {
+				return fmt.Errorf("fundamentals section %s has statement versions with invalid category/report date", section.Category)
+			}
+			if err := validateFundamentalStatementVersions(section, today); err != nil {
+				return err
+			}
 		}
 		seenMetricKeys := make(map[string]struct{}, len(section.Metrics))
 		for _, metric := range section.Metrics {
@@ -185,6 +150,64 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 	}
 	if snapshot.QualityStatus == model.QualityValid && (!hasData || !allValid) {
 		return errors.New("fundamentals snapshot cannot be valid with missing/incomplete sections")
+	}
+	return nil
+}
+
+func isFundamentalStatementCategory(category string) bool {
+	switch category {
+	case "income_statement", "balance_sheet", "cash_flow_statement":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateFundamentalStatementVersions(section model.FundamentalSection, today string) error {
+	for _, version := range section.Versions {
+		if !validFundamentalStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
+			len(version.ContentHash) != 64 {
+			return fmt.Errorf("fundamentals section %s has invalid statement version identity", section.Category)
+		}
+		if version.QualityStatus != model.QualityValid && version.QualityStatus != model.QualityDegraded && version.QualityStatus != model.QualityUnknown {
+			return fmt.Errorf("fundamentals section %s statement version has unsupported quality %q", section.Category, version.QualityStatus)
+		}
+		for _, dateValue := range []struct{name, value string}{
+			{name: "announcement_date", value: version.AnnouncementDate},
+			{name: "actual_announcement_date", value: version.ActualAnnouncementDate},
+			{name: "publication_date", value: version.PublicationDate},
+		} {
+			if dateValue.value == "" {
+				continue
+			}
+			parsed, dateErr := time.Parse("2006-01-02", dateValue.value)
+			if dateErr != nil || parsed.Format("2006-01-02") != dateValue.value ||
+				dateValue.value < section.ReportDate || dateValue.value > today {
+				return fmt.Errorf("fundamentals section %s statement version has invalid %s", section.Category, dateValue.name)
+			}
+		}
+		wantPublicationDate := version.ActualAnnouncementDate
+		if wantPublicationDate == "" {
+			wantPublicationDate = version.AnnouncementDate
+		}
+		if version.PublicationDate != wantPublicationDate {
+			return fmt.Errorf("fundamentals section %s statement version publication date conflicts with source announcement dates", section.Category)
+		}
+		if version.PublicationDate == "" && version.QualityStatus == model.QualityValid {
+			return fmt.Errorf("fundamentals section %s statement version cannot be valid without publication date", section.Category)
+		}
+		seenVersionMetricKeys := make(map[string]struct{}, len(version.Metrics))
+		for _, metric := range version.Metrics {
+			key := strings.TrimSpace(metric.Key)
+			if key == "" || strings.TrimSpace(metric.Name) == "" || strings.TrimSpace(metric.Unit) == "" ||
+				strings.TrimSpace(metric.SourceField) == "" || math.IsNaN(metric.Value) || math.IsInf(metric.Value, 0) {
+				return fmt.Errorf("fundamentals section %s statement version has invalid metric metadata/value", section.Category)
+			}
+			if _, exists := seenVersionMetricKeys[key]; exists {
+				return fmt.Errorf("fundamentals section %s statement version has duplicate metric key %q", section.Category, key)
+			}
+			seenVersionMetricKeys[key] = struct{}{}
+		}
 	}
 	return nil
 }
