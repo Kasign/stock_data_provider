@@ -47,8 +47,8 @@ func NewLimitPoolFactsSnapshotCollector(
 	return &LimitPoolFactsSnapshotCollector{reader: reader, repository: repository}, nil
 }
 
-// Persist 按证券、交易日和用途复用不可变事实快照；没有快照时按指定 trade_date 补采。
-// systemAsOf 只约束研究业务日期是否已收盘，不限制事实的实际采集时间。
+// Persist 按来源业务时刻不晚于研究截止点的条件复用不可变事实快照；没有合格快照时按指定 trade_date 补采。
+// systemAsOf 同时约束研究业务日期已收盘，并筛选 Payload.ObservedAt；不限制 FetchedAt/SystemObservedAt。
 // 它只做事实固化，不产生任何授权决策。
 func (c *LimitPoolFactsSnapshotCollector) Persist(
 	ctx context.Context, symbol, tradeDate string, systemAsOf time.Time, purpose string,
