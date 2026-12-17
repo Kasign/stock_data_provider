@@ -120,8 +120,8 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 
 // GetReusableLimitPoolFactsSnapshot 按精确证券、交易日和用途复用历史事实。
 // 同一业务定位存在不同事实内容时，因来源没有修订可用时间，必须返回冲突而不是按 created_at 猜版本。
-func (s *Store) GetReusableLimitPoolFactsSnapshot(
-	ctx context.Context, symbol, tradeDate, purpose string,
+func (s *Store) GetReusableLimitPoolFactsSnapshotAtOrBefore(
+	ctx context.Context, symbol, tradeDate, purpose string, asOf time.Time,
 ) (app.LimitPoolFactsSnapshot, error) {
 	if s == nil || s.db == nil {
 		return app.LimitPoolFactsSnapshot{}, errors.New("MariaDB limit-pool facts snapshot storage disabled")
@@ -132,6 +132,10 @@ func (s *Store) GetReusableLimitPoolFactsSnapshot(
 	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" {
 		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date and purpose")
 	}
+	if !asOf.IsZero() && asOf.Location() != time.UTC {
+		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires a UTC research cutoff")
+	}
+
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?
@@ -168,7 +172,10 @@ ORDER BY snapshot_ref ASC`,
 	var selected app.LimitPoolFactsSnapshot
 	var selectedFingerprint string
 	var selectedSources []byte
-	for index, snapshotRef := range snapshotRefs {
+	var selectedObservedAt time.Time
+	selectedQuality := -1
+	found := false
+	for _, snapshotRef := range snapshotRefs {
 		candidate, err := s.GetLimitPoolFactsSnapshot(ctx, snapshotRef)
 		if err != nil {
 			return app.LimitPoolFactsSnapshot{}, err
@@ -176,6 +183,10 @@ ORDER BY snapshot_ref ASC`,
 		if candidate.Manifest.Symbol != symbol || candidate.Manifest.TradeDate != tradeDate ||
 			candidate.Manifest.PurposeCode != purpose {
 			return app.LimitPoolFactsSnapshot{}, errors.New("stored limit-pool facts binding does not match its lookup key")
+		}
+		observedAt := candidate.Payload.ObservedAt.UTC()
+		if !asOf.IsZero() && observedAt.After(asOf) {
+			continue
 		}
 		fingerprint, err := limitPoolFactsBusinessFingerprint(candidate)
 		if err != nil {
@@ -185,24 +196,52 @@ ORDER BY snapshot_ref ASC`,
 		if err != nil {
 			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("encode limit-pool facts source identity: %w", err)
 		}
-		if index == 0 {
+		quality := limitPoolFactsQualityRank(candidate.Payload.QualityStatus)
+		if !found {
 			selected = candidate
 			selectedFingerprint = fingerprint
 			selectedSources = sources
+			selectedObservedAt = observedAt
+			selectedQuality = quality
+			found = true
 			continue
 		}
-		if fingerprint != selectedFingerprint || !bytes.Equal(sources, selectedSources) {
-			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has multiple source contents without a verifiable revision time",
+		if !bytes.Equal(sources, selectedSources) {
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has multiple source identities",
 				ErrLimitPoolFactsSnapshotConflict, symbol, tradeDate, purpose)
 		}
+		if observedAt.After(selectedObservedAt) {
+			selected = candidate
+			selectedFingerprint = fingerprint
+			selectedObservedAt = observedAt
+			selectedQuality = quality
+			continue
+		}
+		if observedAt.Before(selectedObservedAt) {
+			continue
+		}
+		if fingerprint != selectedFingerprint {
+			return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s has conflicting contents at the same source business time",
+				ErrLimitPoolFactsSnapshotConflict, symbol, tradeDate, purpose)
+		}
+		if quality > selectedQuality ||
+			(quality == selectedQuality && candidate.Manifest.SnapshotRef < selected.Manifest.SnapshotRef) {
+			selected = candidate
+			selectedQuality = quality
+		}
+	}
+	if !found {
+		return app.LimitPoolFactsSnapshot{}, fmt.Errorf("%w: no source revision for %s/%s/%s at or before %s",
+			snapshotport.ErrLimitPoolFactsSnapshotNotFound, symbol, tradeDate, purpose, asOf.Format(time.RFC3339Nano))
 	}
 	return selected, nil
 }
 
-// limitPoolFactsBusinessFingerprint 忽略观察/采集时刻，只比较同一交易日的业务事实内容。
+// limitPoolFactsBusinessFingerprint 忽略来源身份、质量和观察/采集时刻，只比较同一来源时刻的业务事实内容。
 func limitPoolFactsBusinessFingerprint(snapshot app.LimitPoolFactsSnapshot) (string, error) {
 	payload := snapshot.Payload
-	// 观察时间是审计字段；归一为固定值后比较业务内容。
+	payload.Source = ""
+	payload.QualityStatus = ""
 	payload.ObservedAt = time.Unix(0, 0).UTC()
 	payload.SystemObservedAt = payload.ObservedAt
 	encoded, err := json.Marshal(payload)
@@ -210,6 +249,17 @@ func limitPoolFactsBusinessFingerprint(snapshot app.LimitPoolFactsSnapshot) (str
 		return "", fmt.Errorf("encode limit-pool facts business content: %w", err)
 	}
 	return string(encoded), nil
+}
+
+func limitPoolFactsQualityRank(status app.QualityStatus) int {
+	switch status {
+	case app.QualityValid:
+		return 2
+	case app.QualityDegraded:
+		return 1
+	default:
+		return 0
+	}
 }
 
 func canonicalLimitPoolFactsSnapshotJSON(snapshot app.LimitPoolFactsSnapshot) ([]byte, []byte, error) {
