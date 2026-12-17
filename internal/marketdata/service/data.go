@@ -4080,11 +4080,25 @@ func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 	return string(payload) + "\x00" + string(exactPayload)
 }
 
+func dailyBarQualityRank(status model.QualityStatus) int {
+	switch status {
+	case model.QualityValid:
+		return 3
+	case model.QualityDegraded:
+		return 2
+	case model.QualityUnknown:
+		return 1
+	default:
+		return 0
+	}
+}
+
 func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
 	type group struct {
-		key    string
-		bars   []model.DailyBar
-		newest string
+		key          string
+		bars         []model.DailyBar
+		newest       string
+		qualityScore int
 	}
 	groups := map[string]*group{}
 	for _, bar := range bars {
@@ -4122,6 +4136,7 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 			groups[key] = g
 		}
 		g.bars = append(g.bars, bar)
+		g.qualityScore += dailyBarQualityRank(bar.QualityStatus)
 		if bar.TradeDate > g.newest {
 			g.newest = bar.TradeDate
 		}
@@ -4133,7 +4148,8 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		if best == nil ||
 			g.newest > best.newest ||
 			(g.newest == best.newest && len(g.bars) > len(best.bars)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.key < best.key) {
+			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore > best.qualityScore) ||
+			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore == best.qualityScore && g.key < best.key) {
 			best = g
 		}
 	}

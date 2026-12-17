@@ -1123,6 +1123,18 @@ func TestCoherentStoredSeriesUsesBusinessCoverageAndStableTieBreakers(t *testing
 		}
 	}
 
+	// 相同业务日期与覆盖度下，质量优先于采集时间和字典序。
+	qualityOlder := makeSeries("eastmoney", "eastmoney-bars-v1", oldFetch)
+	qualityNewer := makeSeries("tencent", "tencent-bars-v1", newFetch)
+	for index := range qualityOlder {
+		qualityOlder[index].QualityStatus = model.QualityDegraded
+		qualityNewer[index].QualityStatus = model.QualityValid
+	}
+	got, reason := coherentStoredSeries(append(qualityOlder, qualityNewer...), model.AdjustmentNone)
+	if reason != "" || len(got) != 2 || got[0].Source != "tencent" {
+		t.Fatalf("equal business coverage must prefer higher-quality data, not latest collection: bars=%+v reason=%s", got, reason)
+	}
+
 	// 最新交易日优先于单纯的行数：较长但业务日期过期的序列不能遮蔽更新的来源序列。
 	olderLong := []model.DailyBar{
 		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-18", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
