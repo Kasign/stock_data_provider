@@ -486,7 +486,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			if !section.HasData {
 				continue
 			}
-			sectionKey := candidate.Source + "\x00" + section.Category
+			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
 			if statementVersionConflicts[sectionKey] {
 				blocked := unknownSectionsBySource[candidate.Source]
 				if blocked == nil {
@@ -642,7 +642,7 @@ func mergeFundamentalStatementVersions(
 			if len(section.Versions) == 0 {
 				continue
 			}
-			sectionKey := candidate.Source + "\x00" + section.Category
+			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
 			versions := versionsBySection[sectionKey]
 			if versions == nil {
 				versions = make(map[string]model.FundamentalStatementVersion)
@@ -667,7 +667,7 @@ func mergeFundamentalStatementVersions(
 		candidate := &snapshots[index]
 		for sectionIndex := range candidate.Sections {
 			section := &candidate.Sections[sectionIndex]
-			sectionKey := candidate.Source + "\x00" + section.Category
+			sectionKey := candidate.Source + "\x00" + candidate.SourceVersion + "\x00" + section.Category
 			versions := versionsBySection[sectionKey]
 			if len(versions) == 0 {
 				continue
