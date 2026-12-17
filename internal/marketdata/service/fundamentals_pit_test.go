@@ -390,6 +390,91 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	}
 }
 
+func TestFundamentalsAsOfMergesPersistedStatementVersionsFromMariaDB(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	const symbol = "600519.SH"
+	const year, quarter = 2025, 4
+	const source = "tushare"
+	makeSnapshot := func(publicationDate string, value float64) *model.FundamentalsSnapshot {
+		categories := []string{"profitability", "operating", "growth", "solvency", "cash_flow", "dupont"}
+		sections := make([]model.FundamentalSection, 0, 7)
+		for _, category := range categories {
+			sections = append(sections, model.FundamentalSection{
+				Category: category, Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityUnknown,
+			})
+		}
+		metric := model.FundamentalMetric{Key: "total_revenue", Name: "营业总收入", Value: value, Unit: "CNY", SourceField: "total_revenue"}
+		versionKey := "income_statement|2025-12-31|2|" + publicationDate
+		version := model.FundamentalStatementVersion{
+			ReportType: "2", AnnouncementDate: publicationDate, ActualAnnouncementDate: publicationDate,
+			PublicationDate: publicationDate, VersionKey: versionKey, ContentHash: strings.Repeat("a", 63) + string(rune('0'+int(value*10))),
+			Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
+		}
+		sections = append(sections, model.FundamentalSection{
+			Category: "income_statement", ReportDate: "2025-12-31", PublicationDate: publicationDate,
+			ReportType: "2", PreferredReportType: "2", AnnouncementDate: publicationDate,
+			ActualAnnouncementDate: publicationDate, VersionKey: versionKey,
+			HasData: true, Metrics: []model.FundamentalMetric{metric}, Versions: []model.FundamentalStatementVersion{version},
+			QualityStatus: model.QualityValid,
+		})
+		return &model.FundamentalsSnapshot{
+			Symbol: symbol, Year: year, Quarter: quarter, HasData: true, Sections: sections,
+			Source: source, SourceVersion: "tushare-fundamentals-v1",
+			FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+		}
+	}
+	if err := store.SaveFundamentals(ctx, makeSnapshot("2026-03-20", 0.12)); err != nil {
+		t.Fatalf("save first statement version: %v", err)
+	}
+	if err := store.SaveFundamentals(ctx, makeSnapshot("2026-03-25", 0.18)); err != nil {
+		t.Fatalf("save revised statement version: %v", err)
+	}
+
+	service := &DataService{store: store}
+	beforeRevision := time.Date(2026, 3, 22, 23, 59, 59, 0, marketLocation())
+	historical, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, beforeRevision)
+	if err != nil {
+		t.Fatalf("read historical statement version: %v", err)
+	}
+	latestStatement := func(snapshot *model.FundamentalsSnapshot) *model.FundamentalSection {
+		for index := range snapshot.Sections {
+			if snapshot.Sections[index].Category == "income_statement" {
+				return &snapshot.Sections[index]
+			}
+		}
+		return nil
+	}
+	oldSection := latestStatement(historical)
+	if oldSection == nil || len(oldSection.Metrics) != 1 || oldSection.Metrics[0].Value != 0.12 {
+		t.Fatalf("historical cutoff must restore the first published statement values, got %+v", oldSection)
+	}
+	if oldSection.PublicationDate != "2026-03-20" || len(oldSection.Versions) != 1 {
+		t.Fatalf("historical result must exclude the later revision but retain its own source version, got %+v", oldSection)
+	}
+
+	latestCutoff := time.Date(2026, 3, 27, 23, 59, 59, 0, marketLocation())
+	latest, err := service.FundamentalsAsOf(ctx, symbol, year, quarter, latestCutoff)
+	if err != nil {
+		t.Fatalf("read latest statement version: %v", err)
+	}
+	latestSection := latestStatement(latest)
+	if latestSection == nil || len(latestSection.Metrics) != 1 || latestSection.Metrics[0].Value != 0.18 ||
+		latestSection.PublicationDate != "2026-03-25" || len(latestSection.Versions) != 2 {
+		t.Fatalf("later snapshot must merge and preserve both persisted statement versions: %+v", latestSection)
+	}
+}
+
 func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
 	first := []model.FundamentalSection{
 		{
