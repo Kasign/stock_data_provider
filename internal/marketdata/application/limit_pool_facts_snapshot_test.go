@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -130,7 +131,7 @@ func TestLimitPoolFactsCollectorRejectsReusedSourceAvailableAtAfterCutoff(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	cutoff := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
 	var input *app.LimitPoolFactsInputError
 	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
@@ -194,7 +195,7 @@ func TestLimitPoolFactsCollectorRejectsProviderDataReadyAfterCutoff(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	cutoff := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", "2026-12-11", cutoff, "risk_review")
 	var input *app.LimitPoolFactsInputError
 	if !errors.As(err, &input) || input.Reason != app.LimitPoolFactsInputSourceUnavailable {
