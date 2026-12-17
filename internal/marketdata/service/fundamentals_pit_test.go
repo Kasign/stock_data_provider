@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +98,49 @@ func TestFilterFundamentalsSnapshotAsOfUsesExactAvailableAt(t *testing.T) {
 	}
 	if filtered.Sections[1].HasData || len(filtered.Sections[1].Metrics) != 0 {
 		t.Fatal("same-day section available after as_of must be excluded")
+	}
+}
+
+func TestFilterFundamentalsSnapshotAsOfSelectsStatementVersionByPublicationDate(t *testing.T) {
+	asOf := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation())
+	metric := func(value float64) []model.FundamentalMetric {
+		return []model.FundamentalMetric{{Key: "total_revenue", Name: "营业总收入", Value: value, Unit: "CNY", SourceField: "total_revenue"}}
+	}
+	snapshot := &model.FundamentalsSnapshot{
+		Symbol: "600519.SH", Year: 2026, Quarter: 3, HasData: true, QualityStatus: model.QualityDegraded,
+		Sections: []model.FundamentalSection{{
+			Category: "income_statement", ReportDate: "2026-09-30", HasData: true,
+			PreferredReportType: "2", ReportType: "2", PublicationDate: "2026-12-12",
+			Metrics: metric(3),
+			QualityStatus: model.QualityDegraded,
+			Versions: []model.FundamentalStatementVersion{
+				{ReportType: "2", PublicationDate: "2026-12-10", VersionKey: "income|2|20261210", ContentHash: strings.Repeat("a", 64), Metrics: metric(1), QualityStatus: model.QualityValid},
+				{ReportType: "2", PublicationDate: "2026-12-12", VersionKey: "income|2|20261212", ContentHash: strings.Repeat("b", 64), Metrics: metric(3), QualityStatus: model.QualityValid},
+				{ReportType: "5", PublicationDate: "2026-12-10", VersionKey: "income|5|20261210", ContentHash: strings.Repeat("c", 64), Metrics: metric(0.9), QualityStatus: model.QualityValid},
+			},
+		}},
+	}
+	filtered, usable := filterFundamentalsSnapshotAsOf(snapshot, asOf)
+	if !usable || filtered == nil {
+		t.Fatal("published statement versions should remain usable at the end-of-day cutoff")
+	}
+	section := filtered.Sections[0]
+	if !section.HasData || section.ReportType != "2" || section.PublicationDate != "2026-12-10" ||
+		len(section.Metrics) != 1 || section.Metrics[0].Value != 1 {
+		t.Fatalf("PIT must select the preferred report type's latest version not later than cutoff: %+v", section)
+	}
+	if len(section.Versions) != 2 {
+		t.Fatalf("cutoff must retain both eligible report types and exclude the later version, got %d versions", len(section.Versions))
+	}
+
+	intraday := time.Date(2026, 12, 11, 14, 0, 0, 0, marketLocation())
+	snapshot.Sections[0].Versions = append(snapshot.Sections[0].Versions, model.FundamentalStatementVersion{
+		ReportType: "2", PublicationDate: "2026-12-11", VersionKey: "income|2|20261211",
+		ContentHash: strings.Repeat("d", 64), Metrics: metric(2), QualityStatus: model.QualityValid,
+	})
+	intradayFiltered, intradayUsable := filterFundamentalsSnapshotAsOf(snapshot, intraday)
+	if !intradayUsable || intradayFiltered.Sections[0].Metrics[0].Value != 1 {
+		t.Fatalf("date-only same-day report version must not enter an intraday cutoff: %+v", intradayFiltered)
 	}
 }
 
