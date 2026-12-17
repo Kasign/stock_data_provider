@@ -163,29 +163,29 @@ func (store *quantTradingFactsStore) GetLimitPoolFactsSnapshot(
 	return snapshot, nil
 }
 
-func (store *quantTradingFactsStore) GetLatestLimitPoolFactsSnapshotAtOrBefore(
-	_ context.Context, symbol, tradeDate, purpose string, systemAsOf time.Time,
+func (store *quantTradingFactsStore) GetReusableLimitPoolFactsSnapshot(
+	_ context.Context, symbol, tradeDate, purpose string,
 ) (marketdataapp.LimitPoolFactsSnapshot, error) {
-	var best marketdataapp.LimitPoolFactsSnapshot
-	var bestAsOf time.Time
+	var selected marketdataapp.LimitPoolFactsSnapshot
 	found := false
 	for _, snapshot := range store.limitPools {
 		if snapshot.Manifest.Symbol != symbol || snapshot.Manifest.TradeDate != tradeDate ||
 			snapshot.Manifest.PurposeCode != purpose {
 			continue
 		}
-		candidate, err := time.Parse(time.RFC3339Nano, snapshot.Manifest.SystemAsOf)
-		if err != nil || candidate.After(systemAsOf) {
+		if !found {
+			selected, found = snapshot, true
 			continue
 		}
-		if !found || candidate.After(bestAsOf) {
-			best, bestAsOf, found = snapshot, candidate, true
+		// 测试存储没有来源修订时间；不同载荷不能按 SystemAsOf 或采集顺序猜版本。
+		if snapshot.PayloadFingerprint != selected.PayloadFingerprint {
+			return marketdataapp.LimitPoolFactsSnapshot{}, errors.New("conflicting limit-pool facts without source revision time")
 		}
 	}
 	if !found {
 		return marketdataapp.LimitPoolFactsSnapshot{}, snapshotport.ErrLimitPoolFactsSnapshotNotFound
 	}
-	return best, nil
+	return selected, nil
 }
 
 func (store *quantTradingFactsStore) ReadDataAuthorizedLimitPoolFactsSnapshot(
