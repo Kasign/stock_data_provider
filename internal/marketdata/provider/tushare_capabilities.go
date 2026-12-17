@@ -659,6 +659,7 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 	today := providerNowUTC().In(location).Format("2006-01-02")
 	versions := make([]model.FundamentalStatementVersion, 0, len(tushareStatementReportTypes))
 	seen := make(map[string]string)
+	conflictingIdentities := make(map[string]struct{})
 
 	// Tushare 未指定 report_type 时默认只返回类型 1；逐一查询官方列出的类型，避免只保留默认口径。
 	for _, requestedReportType := range tushareStatementReportTypes {
@@ -748,13 +749,12 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 			}
 			contentDigest := sha256.Sum256(payload)
 			contentHash := hex.EncodeToString(contentDigest[:])
-			identityContentConflict := false
 			if previousHash, exists := seen[identity]; exists {
 				if previousHash == contentHash {
 					continue
 				}
 				// 同一来源身份出现不同内容时仍保存两份原始响应；后续 PIT 会将该报表类别标记为歧义。
-				identityContentConflict = true
+				conflictingIdentities[identity] = struct{}{}
 			} else {
 				seen[identity] = contentHash
 			}
@@ -769,10 +769,6 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 			if actualAnnouncementDate == "" && announcementDate != "" {
 				version.QualityStatus = model.QualityDegraded
 				version.QualityReasons = appendTushareReason(version.QualityReasons, "actual_announcement_date_missing_using_announcement_date")
-			}
-			if identityContentConflict {
-				version.QualityStatus = model.QualityDegraded
-				version.QualityReasons = appendTushareReason(version.QualityReasons, "source_record_identity_has_conflicting_content")
 			}
 			if publicationDate == "" {
 				version.QualityStatus = model.QualityUnknown
@@ -804,6 +800,14 @@ func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompa
 				}
 			}
 			versions = append(versions, version)
+		}
+	}
+	for index := range versions {
+		if _, conflict := conflictingIdentities[versions[index].VersionKey]; conflict {
+			versions[index].QualityStatus = model.QualityDegraded
+			versions[index].QualityReasons = appendTushareReason(
+				versions[index].QualityReasons, "source_record_identity_has_conflicting_content",
+			)
 		}
 	}
 
