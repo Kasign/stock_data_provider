@@ -449,6 +449,23 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 			if !section.HasData {
 				continue
 			}
+			unknownStatementVersion := false
+			for _, version := range section.Versions {
+				if len(version.Metrics) > 0 && strings.TrimSpace(version.PublicationDate) == "" {
+					unknownStatementVersion = true
+					break
+				}
+			}
+			if unknownStatementVersion {
+				blocked := unknownSectionsBySource[candidate.Source]
+				if blocked == nil {
+					blocked = make(map[string]struct{})
+					unknownSectionsBySource[candidate.Source] = blocked
+				}
+				// 同一报表类别存在公开日期未知的内容版本时，不允许从该来源更早版本回退。
+				blocked[section.Category] = struct{}{}
+				continue
+			}
 			hasPublicationTime := section.AvailableAt != nil || strings.TrimSpace(section.PublicationDate) != ""
 			// 有些来源虽然返回 pubDate，但接口只保留修正后的最新内容，pubDate 并非该内容版本的更正时间。
 			// 这种分区必须与完全缺少发布时间的分区一样，阻止同来源旧版本回填。
@@ -483,6 +500,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 				if _, unavailable := blocked[section.Category]; unavailable {
 					section.HasData = false
 					section.Metrics = []model.FundamentalMetric{}
+					section.Versions = nil
 					section.QualityStatus = model.QualityUnknown
 					section.QualityReasons = appendReason(section.QualityReasons, "pit_section_excluded_source_revision_time_unknown")
 				}
@@ -561,9 +579,10 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 		Category        string                `json:"category"`
 		ReportDate      string                `json:"report_date"`
 		PublicationDate string                `json:"publication_date"`
-		AvailableAt     *time.Time            `json:"available_at,omitempty"`
-		HasData         bool                  `json:"has_data"`
-		Metrics         []metricBusinessValue `json:"metrics"`
+		AvailableAt     *time.Time                         `json:"available_at,omitempty"`
+		HasData         bool                               `json:"has_data"`
+		Metrics         []metricBusinessValue              `json:"metrics"`
+		Versions        []model.FundamentalStatementVersion `json:"versions,omitempty"`
 	}
 	normalized := make([]sectionBusinessValue, 0, len(sections))
 	for _, section := range sections {
@@ -571,6 +590,7 @@ func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string
 			Category: section.Category, ReportDate: section.ReportDate,
 			PublicationDate: section.PublicationDate, AvailableAt: section.AvailableAt,
 			HasData: section.HasData, Metrics: make([]metricBusinessValue, 0, len(section.Metrics)),
+			Versions: append([]model.FundamentalStatementVersion(nil), section.Versions...),
 		}
 		for _, metric := range section.Metrics {
 			value.Metrics = append(value.Metrics, metricBusinessValue{Key: metric.Key, Value: metric.Value, Unit: metric.Unit})
@@ -607,6 +627,19 @@ func fundamentalsSnapshotBusinessAvailableAt(snapshot *model.FundamentalsSnapsho
 		if !section.HasData {
 			continue
 		}
+		if len(section.Versions) > 0 {
+			for _, version := range section.Versions {
+				date, err := time.Parse("2006-01-02", strings.TrimSpace(version.PublicationDate))
+				if err != nil {
+					return time.Time{}, false
+				}
+				available := time.Date(date.Year(), date.Month(), date.Day(), 23, 59, 59, 0, marketLocation()).UTC()
+				if latest.IsZero() || available.After(latest) {
+					latest = available
+				}
+			}
+			continue
+		}
 		var available time.Time
 		if section.AvailableAt != nil && !section.AvailableAt.IsZero() {
 			available = section.AvailableAt.UTC()
@@ -629,20 +662,83 @@ func filterFundamentalsSnapshotAsOf(snapshot *model.FundamentalsSnapshot, asOf t
 		return nil, false
 	}
 	asOfDate := asOf.In(marketLocation()).Format("2006-01-02")
+	endOfDay := asOf.In(marketLocation()).Format("15:04:05") == "23:59:59"
 	filtered := *snapshot
 	filtered.Sections = make([]model.FundamentalSection, 0, len(snapshot.Sections))
 	hasUsableData, excludedSection := false, false
 	for _, original := range snapshot.Sections {
 		section := original
+		if len(section.Versions) > 0 {
+			eligible := make([]model.FundamentalStatementVersion, 0, len(section.Versions))
+			for _, version := range section.Versions {
+				publicationDate := strings.TrimSpace(version.PublicationDate)
+				availableBeforeAsOf := publicationDate != "" &&
+					(publicationDate < asOfDate || (endOfDay && publicationDate == asOfDate))
+				if availableBeforeAsOf {
+					eligible = append(eligible, version)
+				} else {
+					excludedSection = true
+				}
+			}
+			section.Versions = eligible
+			section.Metrics = []model.FundamentalMetric{}
+			section.ReportType, section.CompanyType, section.EndType = "", "", ""
+			section.AnnouncementDate, section.ActualAnnouncementDate, section.PublicationDate, section.VersionKey = "", "", "", ""
+			section.HasData = false
+			var selected *model.FundamentalStatementVersion
+			ambiguousPreferred := false
+			for index := range eligible {
+				version := &eligible[index]
+				if len(version.Metrics) == 0 {
+					continue
+				}
+				section.HasData = true
+				if version.ReportType != section.PreferredReportType {
+					continue
+				}
+				if selected == nil || version.PublicationDate > selected.PublicationDate {
+					selected = version
+					ambiguousPreferred = false
+					continue
+				}
+				if version.PublicationDate == selected.PublicationDate && version.ContentHash != selected.ContentHash {
+					ambiguousPreferred = true
+				}
+			}
+			if selected != nil && !ambiguousPreferred {
+				section.ReportType = selected.ReportType
+				section.CompanyType = selected.CompanyType
+				section.EndType = selected.EndType
+				section.AnnouncementDate = selected.AnnouncementDate
+				section.ActualAnnouncementDate = selected.ActualAnnouncementDate
+				section.PublicationDate = selected.PublicationDate
+				section.VersionKey = selected.VersionKey
+				section.Metrics = append([]model.FundamentalMetric(nil), selected.Metrics...)
+			} else if ambiguousPreferred {
+				section.QualityStatus = model.QualityDegraded
+				section.QualityReasons = appendReason(section.QualityReasons, "pit_statement_preferred_version_ambiguous")
+				excludedSection = true
+			} else if section.HasData {
+				section.QualityStatus = model.QualityDegraded
+				section.QualityReasons = appendReason(section.QualityReasons, "pit_statement_preferred_report_type_not_available")
+			}
+			if !section.HasData {
+				section.QualityStatus = model.QualityUnknown
+				section.QualityReasons = appendReason(section.QualityReasons, "pit_no_statement_version_available")
+			}
+			if section.HasData {
+				hasUsableData = true
+			}
+			filtered.Sections = append(filtered.Sections, section)
+			continue
+		}
 		if section.HasData {
 			availableBeforeAsOf := false
 			if section.AvailableAt != nil && !section.AvailableAt.IsZero() {
 				// 精确披露时间允许同一自然日内进行 PIT 判断，边界采用闭区间。
 				availableBeforeAsOf = !section.AvailableAt.After(asOf)
 			} else {
-				// 只有披露日期没有披露时刻时，盘中无法证明当日具体公开时刻；
-				// 但研究截止时间明确为当日收盘后（23:59:59）时，可纳入当日披露。
-				endOfDay := asOf.In(marketLocation()).Format("15:04:05") == "23:59:59"
+				// 日期精度只能在明确的收盘后截止点纳入同日披露，盘中不得推测公开时刻。
 				publicationDate := strings.TrimSpace(section.PublicationDate)
 				availableBeforeAsOf = publicationDate != "" && (publicationDate < asOfDate || (endOfDay && publicationDate == asOfDate))
 			}
