@@ -608,8 +608,8 @@ func (p *capturingReportProjector) lastError() error {
 
 // seedHistoricalReportFeedNews creates a real News item/Observation/version through
 // the News repository transaction, then records source-qualified disclosure-date
-// availability evidence. Feed observation and review precede the cutoff, while the
-// conservative disclosure-date boundary equals the inclusive Run cutoff.
+// availability evidence. This is a synthetic downstream L3 fixture with an explicit
+// version-binding assumption; it does not certify CNINFO production content-version semantics.
 func seedHistoricalReportFeedNews(
 	t *testing.T, ctx context.Context, db *sql.DB, cfg newsconfig.Config, tradeDate string, systemAsOf time.Time,
 ) string {
@@ -633,6 +633,9 @@ func seedHistoricalReportFeedNews(
 	if qualification == nil {
 		t.Fatalf("Feed source %s/%s has no qualified availability-time rule", source.SourceID, source.EndpointID)
 	}
+	// 该 L3 fixture 只验证已具备版本绑定证明时的下游 Research/Report 闭环。
+	// 这里显式使用测试假设，不代表 CNINFO 生产来源已经证明公告内容版本不可变。
+	qualification.VersionBindingVerified = true
 
 	observedAt := systemAsOf.UTC().Add(-30 * time.Minute)
 	retentionUntil := observedAt.Add(24 * time.Hour)
