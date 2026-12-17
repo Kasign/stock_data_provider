@@ -162,7 +162,6 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	return injectPreparedEvidence(envelope, prepared)
 }
 
-
 // buildPreparedSearchOutcomes 将搜索执行结果与入库结果按 Provider 合并，保留可诊断的逐 Provider 统计。
 func buildPreparedSearchOutcomes(
 	searchOutcomes []newsdomain.ProviderOutcome,
@@ -175,14 +174,14 @@ func buildPreparedSearchOutcomes(
 	result := make([]newsstage.PreparedProviderOutcome, 0, len(searchOutcomes))
 	for _, outcome := range searchOutcomes {
 		value := newsstage.PreparedProviderOutcome{
-			ProviderCode: outcome.ProviderCode,
-			Status:       string(outcome.Status),
+			ProviderCode:   outcome.ProviderCode,
+			Status:         string(outcome.Status),
 			CandidateCount: outcome.CandidateCount,
-			ErrorCode:    outcome.ErrorCode,
-			Retryable:    outcome.Retryable,
-			DurationNS:   outcome.Duration.Nanoseconds(),
-			ObservedAt:   outcome.ObservedAt.UTC(),
-			IngestStatus: "not_run",
+			ErrorCode:      outcome.ErrorCode,
+			Retryable:      outcome.Retryable,
+			DurationNS:     outcome.Duration.Nanoseconds(),
+			ObservedAt:     outcome.ObservedAt.UTC(),
+			IngestStatus:   "not_run",
 		}
 		if ingest, ok := ingestByProvider[outcome.ProviderCode]; ok {
 			value.IngestStatus = ingest.Status
