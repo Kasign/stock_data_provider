@@ -7,10 +7,11 @@
 
 ## 2026-12-17 当前核验结论
 
-- **当前分支与生产代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续，生产代码与回归测试最新基线为 `14e8329fb1aaa18dce1886ffbae717356bd6391f`，随后仅有进度文档提交。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
-- **自动化验收**：功能基线 `20a5afca6cb2ad03ebe2d193e8340c938c7cd803` 的 Required Checks、Go Test Suite、Integration CI、Live Provider Probe 均 completed/success。本轮 `b0a0bde` 的 Live Provider Probe run `50031074791` 已 success；该轮 Required Checks run `50031074862` 已 success，Go Test Suite run `50031076553`、Integration CI run `50031074723` 在本次记录时仍 in_progress。分区级修正后的最新代码基线 `14e8329` 已触发新一轮 CI，最终结果需以该 SHA 的工作流为准。
+- **当前分支与代码基线**：`repair_all`；本轮从 `9318c930a619281ea582cfb652c07ee2104e51f3` 继续。最新生产代码为 `c43f063cd28ab0c0ffe6b376c23c21bd1e425e98`，对应回归测试提交 `56f3288b3e1b63f413403b852948dc1986041d0d`；当前文档 HEAD 以分支最新提交为准。已读取根目录 `AGENTS.md`，未切换分支、未修改其他分支。
+- **自动化验收**：前一代码基线 `50e1ef722a84d641de849b76756feac82162fc2c` 的 Required Checks、Go Test Suite、Integration CI 均通过。本轮 Tushare 日线时间改动的初始 Required Checks 曾因 gofmt 失败；已按 CI diff 修正并提交 `c43f063`、`56f3288`。这两个修正提交尚未取得完整 CI 通过结果，不能标记为已验收。
 - **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
 - **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
+- **本轮新增 Tushare 日线 PIT 来源时间**：Tushare 官方 `daily` 更新时间窗口为交易日 15:00–17:00；适配器仅在窗口结束后把当日 17:00（北京时间）作为保守 `ProviderTime` 上界。晚采集的历史原始日线可按该来源时间进入 PIT；窗口结束前不声称可用。BaoStock 未取得已核实更新时间契约，Tushare `adj_factor` 仍无来源 `AvailableAt`，两者的相应 PIT 能力继续关闭。
 - **本轮新增 Fundamentals 修正**：发现 `FundamentalsAsOf` 可能从同一来源的旧快照回填来源业务时间未知的财务分区。现按来源和分区汇总未知时间修订，并在该来源所有候选版本中屏蔽对应分区；其他已证明可用的分区仍可返回，若没有任何可用分区则明确报不可用。MariaDB 回归覆盖全量未知时不回退，以及部分分区未知时保留其他有证明的数据。代码提交 `7d1d3ce`、`69be3bd`、`c8bd5cf`、`14e8329`。
 - **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。CNINFO 内容版本缺少修订公开时间时，不把后续版本伪装成历史可用证据；Search Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
 - **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
