@@ -431,6 +431,8 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
+	// 同一来源后续采集可能不再返回早期公告行；把 append-only 快照中曾保存的报表版本合并后再按 cutoff 过滤。
+	statementVersionConflicts := mergeFundamentalStatementVersions(snapshots, symbol, year, quarter, s.nowUTC())
 	var best *model.FundamentalsSnapshot
 	bestScore := -1
 	var bestAvailableAt time.Time
@@ -447,6 +449,16 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		}
 		for _, section := range candidate.Sections {
 			if !section.HasData {
+				continue
+			}
+			sectionKey := candidate.Source + "\x00" + section.Category
+			if statementVersionConflicts[sectionKey] {
+				blocked := unknownSectionsBySource[candidate.Source]
+				if blocked == nil {
+					blocked = make(map[string]struct{})
+					unknownSectionsBySource[candidate.Source] = blocked
+				}
+				blocked[section.Category] = struct{}{}
 				continue
 			}
 			unknownStatementVersion := false
@@ -569,6 +581,81 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 }
 
 // fundamentalsBusinessFingerprint 只比较财务业务内容与来源业务时间，不把质量标签当作内容修订。
+// mergeFundamentalStatementVersions 将 append-only 本地快照中曾经观察到的来源报表行合并到每个候选快照。
+//
+// Tushare 当前接口可能只返回某个 report_type 的当前行；后续抓取不能抹掉本地已保存的早期来源行。
+// 同一复合来源身份出现不同内容时不按本地 RecordedAt 选择，整类报表在 PIT 中失败关闭。
+func mergeFundamentalStatementVersions(
+	snapshots []model.FundamentalsSnapshot,
+	symbol string,
+	year, quarter int,
+	now time.Time,
+) map[string]bool {
+	versionsBySection := make(map[string]map[string]model.FundamentalStatementVersion)
+	conflicts := make(map[string]bool)
+	for index := range snapshots {
+		candidate := &snapshots[index]
+		candidate.NormalizeInstantsUTC()
+		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, now) != nil {
+			continue
+		}
+		for _, section := range candidate.Sections {
+			if len(section.Versions) == 0 {
+				continue
+			}
+			sectionKey := candidate.Source + "\x00" + section.Category
+			versions := versionsBySection[sectionKey]
+			if versions == nil {
+				versions = make(map[string]model.FundamentalStatementVersion)
+				versionsBySection[sectionKey] = versions
+			}
+			for _, version := range section.Versions {
+				if version.VersionKey == "" {
+					conflicts[sectionKey] = true
+					continue
+				}
+				if previous, exists := versions[version.VersionKey]; exists {
+					if previous.ContentHash != version.ContentHash {
+						conflicts[sectionKey] = true
+					}
+					continue
+				}
+				versions[version.VersionKey] = version
+			}
+		}
+	}
+	for index := range snapshots {
+		candidate := &snapshots[index]
+		for sectionIndex := range candidate.Sections {
+			section := &candidate.Sections[sectionIndex]
+			sectionKey := candidate.Source + "\x00" + section.Category
+			versions := versionsBySection[sectionKey]
+			if len(versions) == 0 {
+				continue
+			}
+			merged := make([]model.FundamentalStatementVersion, 0, len(versions))
+			section.HasData = false
+			for _, version := range versions {
+				merged = append(merged, version)
+				if len(version.Metrics) > 0 {
+					section.HasData = true
+				}
+			}
+			sort.Slice(merged, func(i, j int) bool {
+				if merged[i].ReportType != merged[j].ReportType {
+					return merged[i].ReportType < merged[j].ReportType
+				}
+				if merged[i].PublicationDate != merged[j].PublicationDate {
+					return merged[i].PublicationDate < merged[j].PublicationDate
+				}
+				return merged[i].VersionKey < merged[j].VersionKey
+			})
+			section.Versions = merged
+		}
+	}
+	return conflicts
+}
+
 func fundamentalsBusinessFingerprint(sections []model.FundamentalSection) string {
 	type metricBusinessValue struct {
 		Key   string  `json:"key"`
