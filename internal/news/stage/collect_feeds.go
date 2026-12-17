@@ -24,7 +24,7 @@ const (
 	CollectFeedsPayloadSchemaRef        = "doc/researchflow/schema/news-feed-collection-output-1.0.0.schema.json"
 	CollectFeedsQualitySummarySchemaRef = "doc/researchflow/schema/news-feed-collection-quality-1.0.0.schema.json"
 	defaultFeedEntryLimit               = 200
-	defaultFeedRetention                = 24 * time.Hour
+	defaultFeedRetention                = 10 * 365 * 24 * time.Hour
 )
 
 var ErrFeedCollectionAdapterRequired = errors.New("news stage: Feed collection use cases and registrations are required")
