@@ -37,11 +37,11 @@ func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T
 func TestSamePITSourceRevisionPriority(t *testing.T) {
 	at := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	tests := []struct {
-		name string
+		name             string
 		sourceA, sourceB string
-		timeA, timeB time.Time
-		scoreA, scoreB int
-		want bool
+		timeA, timeB     time.Time
+		scoreA, scoreB   int
+		want             bool
 	}{
 		{name: "same source same business time", sourceA: "tushare", sourceB: "tushare", timeA: at, timeB: at, scoreA: 1, scoreB: 2, want: true},
 		{name: "different source equal priority", sourceA: "baostock", sourceB: "tushare", timeA: at, timeB: at, scoreA: 1, scoreB: 1, want: true},
