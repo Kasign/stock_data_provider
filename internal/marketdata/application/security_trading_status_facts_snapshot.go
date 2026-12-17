@@ -49,20 +49,23 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	ctx context.Context,
 	symbol, tradeDate string,
 	systemAsOf time.Time,
-	callerRef, purpose string,
+	purpose string,
 ) (SecurityTradingStatusFactsSnapshotReferences, error) {
 	if ctx == nil {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot context is nil")
 	}
 	symbol = strings.TrimSpace(symbol)
 	tradeDate = strings.TrimSpace(tradeDate)
-	callerRef = strings.TrimSpace(callerRef)
 	purpose = strings.TrimSpace(purpose)
-	if symbol == "" || tradeDate == "" || callerRef == "" || purpose == "" {
+	if symbol == "" || tradeDate == "" || purpose == "" {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot identity is incomplete")
 	}
 	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot system_as_of must be UTC")
+	}
+	_, callerRef, _, err := trustedDataPrincipal(ctx)
+	if err != nil {
+		return SecurityTradingStatusFactsSnapshotReferences{}, err
 	}
 
 	// 必须先重新读取并验证来源业务时间，不能先复用旧快照绕过历史准入。
@@ -134,7 +137,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if snapshotRef == "" {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot ref is empty")
 	}
-	authorizationRef, err := c.owner.IssueFor(ctx, snapshotRef, callerRef, purpose)
+	authorizationRef, err := c.owner.Issue(ctx, snapshotRef, purpose)
 	if err != nil {
 		return SecurityTradingStatusFactsSnapshotReferences{}, err
 	}
