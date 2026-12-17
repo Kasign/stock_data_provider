@@ -299,7 +299,6 @@ const evidencePITSelect = `SELECT
 			AND availability_evidence.recorded_at <= availability_decision.recorded_at
 			AND availability_evidence.observed_at <= availability_decision.recorded_at
 			AND availability_evidence.retention_until > availability_evidence.recorded_at
-			AND availability_evidence.retention_until > availability_decision.recorded_at
 			-- retention_until 只决定清理时机；只要载荷未实际清理，历史 PIT 仍可读取。
 			AND availability_evidence.retention_until <= o.retention_until
 			AND availability_evidence.payload_purged_at IS NULL
