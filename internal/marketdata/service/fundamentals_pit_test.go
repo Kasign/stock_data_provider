@@ -411,7 +411,7 @@ func TestFundamentalsBusinessFingerprintIgnoresProviderProvenance(t *testing.T) 
 			HasData: true, Metrics: []model.FundamentalMetric{metric}, QualityStatus: model.QualityValid,
 		}},
 	}
-	if fundamentalsBusinessFingerprint(base) != fundamentalsBusinessFingerprint(otherProvider) {
+	if fundamentalsBusinessFingerprint(base.Sections) != fundamentalsBusinessFingerprint(otherProvider.Sections) {
 		t.Fatal("provider provenance must not turn identical business facts into an ambiguous business fingerprint")
 	}
 }
