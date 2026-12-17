@@ -212,6 +212,9 @@ ORDER BY snapshot_ref ASC`,
 	if err := rows.Err(); err != nil {
 		return app.OrderBookFactsSnapshot{}, fmt.Errorf("iterate reusable order-book facts snapshots: %w", err)
 	}
+	if err := rows.Close(); err != nil {
+		return app.OrderBookFactsSnapshot{}, fmt.Errorf("close reusable order-book facts snapshot rows: %w", err)
+	}
 	if len(bestRefs) == 0 {
 		return app.OrderBookFactsSnapshot{}, fmt.Errorf("%w: %s/%s/%s",
 			snapshotport.ErrOrderBookFactsSnapshotNotFound, symbol, purpose, asOf.Format(time.RFC3339Nano))
