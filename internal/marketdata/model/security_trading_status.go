@@ -56,6 +56,9 @@ type SecurityTradingStatusSnapshot struct {
 	SuspensionType            string                                   `json:"suspension_type,omitempty"`
 	Source                    string                                   `json:"source"`
 	SourceVersion             string                                   `json:"source_version"`
+	// AvailableAt 只有在来源明确给出完整交易状态快照的业务可用时间时才能填写。
+	// 不得由 TradeDate、FetchedAt 或 SystemObservedAt 推导。
+	AvailableAt               *time.Time                               `json:"available_at,omitempty"`
 	FetchedAt                 time.Time                                `json:"fetched_at"`
 	SystemObservedAt          *time.Time                               `json:"system_observed_at,omitempty"`
 	QualityStatus             QualityStatus                            `json:"quality_status"`

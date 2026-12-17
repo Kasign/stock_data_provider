@@ -19,6 +19,52 @@ var (
 	ErrSecurityTradingStatusAsOfNotFound = app.ErrTradingStatusPITNotFound
 )
 
+
+func selectSecurityTradingStatusAsOf(
+	revisions []model.SecurityTradingStatusSnapshot,
+	symbol, tradeDate string,
+	asOf, now time.Time,
+) (*model.SecurityTradingStatusSnapshot, error) {
+	var best *model.SecurityTradingStatusSnapshot
+	bestScore := -1
+	var bestAvailableAt time.Time
+	sawUnknownAvailability := false
+	sawFutureAvailability := false
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.Source == "" || candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
+			sawUnknownAvailability = true
+			continue
+		}
+		availableAt := candidate.AvailableAt.UTC()
+		if availableAt.After(asOf) {
+			sawFutureAvailability = true
+			continue
+		}
+		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+			continue
+		}
+		score := securityTradingStatusEvidenceScore(candidate)
+		if best == nil || score > bestScore ||
+			(score == bestScore && availableAt.After(bestAvailableAt)) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
+			best, bestScore, bestAvailableAt = &copy, score, availableAt
+		}
+	}
+	if best != nil {
+		return best, nil
+	}
+	if sawUnknownAvailability {
+		return nil, fmt.Errorf("%w: source_business_available_time_unknown", ErrSecurityTradingStatusAsOfNotFound)
+	}
+	if sawFutureAvailability {
+		return nil, fmt.Errorf("%w: source_business_available_time_after_research_cutoff", ErrSecurityTradingStatusAsOfNotFound)
+	}
+	return nil, ErrSecurityTradingStatusAsOfNotFound
+}
+
 // SecurityTradingStatusAsOf only reads the append-only local revision table.
 // It never calls live Providers or substitutes a currently fetched historical record.
 func (s *DataService) SecurityTradingStatusAsOf(ctx context.Context, rawSymbol, rawTradeDate string, asOf time.Time) (*model.SecurityTradingStatusSnapshot, error) {
@@ -53,27 +99,9 @@ func (s *DataService) SecurityTradingStatusAsOf(ctx context.Context, rawSymbol, 
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	var best *model.SecurityTradingStatusSnapshot
-	bestScore := -1
-	for index := range revisions {
-		candidate := &revisions[index]
-		if candidate.SystemObservedAt == nil || candidate.SystemObservedAt.After(asOf) ||
-			candidate.FetchedAt.After(asOf) || candidate.Source == "" {
-			continue
-		}
-		if err := validateSecurityTradingStatusSnapshotAt(symbol, date, candidate.Source, candidate, s.nowUTC()); err != nil {
-			continue
-		}
-		score := securityTradingStatusEvidenceScore(candidate)
-		if best == nil || score > bestScore ||
-			(score == bestScore && best.SystemObservedAt != nil && candidate.SystemObservedAt.After(*best.SystemObservedAt)) {
-			copy := *candidate
-			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
-			best, bestScore = &copy, score
-		}
-	}
-	if best == nil {
-		return nil, ErrSecurityTradingStatusAsOfNotFound
+	best, selectErr := selectSecurityTradingStatusAsOf(revisions, symbol, date, asOf, s.nowUTC())
+	if selectErr != nil {
+		return nil, selectErr
 	}
 	return best, nil
 }

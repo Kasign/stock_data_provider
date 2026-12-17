@@ -113,17 +113,12 @@ func (s *Store) ListSecurityTradingStatusAsOf(ctx context.Context, symbol, trade
 	if _, err := time.Parse("2006-01-02", tradeDate); err != nil {
 		return nil, fmt.Errorf("security-trading-status trade_date is invalid: %w", err)
 	}
+	// recorded_at 是系统审计时间；返回所有修订，由 Service 按来源 AvailableAt 选择历史版本。
 	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_security_trading_status_versions AS v
-WHERE v.symbol=? AND v.trade_date=? AND v.recorded_at<=?
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_security_trading_status_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.trade_date=v.trade_date AND newer.source=v.source
-      AND newer.recorded_at<=?
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
-ORDER BY v.recorded_at DESC, v.source ASC`, symbol, tradeDate, asOfText, asOfText)
+WHERE v.symbol=? AND v.trade_date=?
+ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, tradeDate)
 	if err != nil {
 		return nil, fmt.Errorf("query security-trading-status revisions as of %s: %w", asOfText, err)
 	}

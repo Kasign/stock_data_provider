@@ -108,7 +108,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		SourceVersion:            tushareSecurityTradingStatusVersion,
 		FetchedAt:                providerNowUTC(),
 		QualityStatus:            model.QualityDegraded,
-		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed"}, listingEvidence, p.Name()),
+		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed", "source_business_available_time_unknown"}, listingEvidence, p.Name()),
 	}
 	appendSecurityTradingStatusQualityDiagnostic(result, "historical_security_name", nameErr)
 	appendSecurityTradingStatusQualityDiagnostic(result, "historical_suspension_status", suspensionErr)
