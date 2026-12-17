@@ -218,8 +218,9 @@ func TestRebuildAdjustedDailyBarsCurrentAllowsUnknownAvailabilityButKeepsDegrade
 	}
 }
 
-func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameObservationTime(t *testing.T) {
+func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameAvailableAt(t *testing.T) {
 	fetched := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
+	available := fetched.Add(-time.Minute)
 	observed := fetched.Add(time.Hour)
 	raw := []model.DailyBar{{
 		Symbol: "600036.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,
@@ -228,13 +229,49 @@ func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameObservationTim
 	factor := model.AdjustmentFactor{
 		Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorForward,
 		Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: fetched,
-		AvailableAt: &fetched, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
+		AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
 	}
 	conflict := factor
 	conflict.Factor = 3
+	laterObserved := observed.Add(time.Hour)
+	conflict.SystemObservedAt = &laterObserved
 	for _, values := range [][]model.AdjustmentFactor{{factor, conflict}, {conflict, factor}} {
 		if _, err := rebuildAdjustedDailyBarsPIT(raw, values, model.AdjustmentForward, "2025-07-01"); err == nil {
-			t.Fatal("conflicting factor revisions with the same observation timestamp must fail closed")
+			t.Fatal("conflicting factor revisions with the same source available_at must fail closed regardless of local observation order")
+		}
+	}
+}
+
+func TestRebuildAdjustedDailyBarsPITPrefersLatestAvailableAtOverLaterObservation(t *testing.T) {
+	raw := []model.DailyBar{{
+		Symbol: "600036.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,
+		Source: "baostock", SourceVersion: "baostock-test-v1", AdjustmentBasis: model.AdjustmentNone,
+	}}
+	olderAvailable := time.Date(2025, 7, 1, 9, 0, 0, 0, time.UTC)
+	newerAvailable := olderAvailable.Add(24 * time.Hour)
+	olderFetched := time.Date(2025, 7, 10, 10, 0, 0, 0, time.UTC)
+	olderObserved := olderFetched.Add(time.Hour)
+	newerFetched := time.Date(2025, 7, 9, 10, 0, 0, 0, time.UTC)
+	newerObserved := newerFetched.Add(time.Hour)
+	factors := []model.AdjustmentFactor{
+		{
+			Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorForward,
+			Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: olderFetched,
+			AvailableAt: &olderAvailable, SystemObservedAt: &olderObserved, QualityStatus: model.QualityValid,
+		},
+		{
+			Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 3, Basis: model.AdjustmentFactorForward,
+			Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: newerFetched,
+			AvailableAt: &newerAvailable, SystemObservedAt: &newerObserved, QualityStatus: model.QualityValid,
+		},
+	}
+	for _, values := range [][]model.AdjustmentFactor{factors, {factors[1], factors[0]}} {
+		rebuilt, err := rebuildAdjustedDailyBarsPIT(raw, values, model.AdjustmentForward, "2025-07-01")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rebuilt) != 1 || rebuilt[0].Close != 30 {
+			t.Fatalf("latest source-available revision must win even when collected earlier: %+v", rebuilt)
 		}
 	}
 }

@@ -28,7 +28,7 @@ func rebuildAdjustedDailyBars(raw []model.DailyBar, factors []model.AdjustmentFa
 	return rebuildAdjustedDailyBarsPIT(raw, factors, basis, requestedReferenceDate)
 }
 
-// rebuildAdjustedDailyBarsPIT 仅使用系统当时已观察且 Provider 可用时间已证明的因子。
+// rebuildAdjustedDailyBarsPIT 只使用来源可用时间已核验的因子；采集和观察时间仅作审计完整性检查。
 func rebuildAdjustedDailyBarsPIT(raw []model.DailyBar, factors []model.AdjustmentFactor, basis model.AdjustmentBasis, requestedReferenceDate string) ([]model.DailyBar, error) {
 	return rebuildAdjustedDailyBarsWithMode(raw, factors, basis, requestedReferenceDate, adjustmentFactorRebuildPIT)
 }
@@ -145,17 +145,25 @@ func rebuildAdjustedDailyBarsWithModeAt(raw []model.DailyBar, factors []model.Ad
 			groups[key][factor.TradeDate] = factor
 			continue
 		}
-		previousObserved := previous.SystemObservedAt
-		if previousObserved == nil {
-			groups[key][factor.TradeDate] = factor
+		if mode == adjustmentFactorRebuildPIT {
+			// PIT 版本顺序只能由来源业务可用时间决定；本地观察时间不能替代来源修订时间。
+			previousAvailable := previous.AvailableAt
+			if previousAvailable == nil || factor.AvailableAt.After(*previousAvailable) {
+				groups[key][factor.TradeDate] = factor
+				continue
+			}
+			if factor.AvailableAt.Equal(*previousAvailable) && !sameAdjustmentFactorObservation(previous, factor) {
+				return nil, fmt.Errorf("ambiguous adjustment-factor revisions for %s on %s share available_at", factor.Symbol, factor.TradeDate)
+			}
 			continue
 		}
-		if factor.SystemObservedAt.After(*previousObserved) {
+		previousObserved := previous.SystemObservedAt
+		if previousObserved == nil || factor.SystemObservedAt.After(*previousObserved) {
 			groups[key][factor.TradeDate] = factor
 			continue
 		}
 		if factor.SystemObservedAt.Equal(*previousObserved) && !sameAdjustmentFactorObservation(previous, factor) {
-			return nil, fmt.Errorf("ambiguous adjustment-factor revisions for %s on %s share system_observed_at", factor.Symbol, factor.TradeDate)
+			return nil, fmt.Errorf("ambiguous current adjustment-factor revisions for %s on %s share system_observed_at", factor.Symbol, factor.TradeDate)
 		}
 	}
 
