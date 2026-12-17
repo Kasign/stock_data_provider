@@ -70,6 +70,12 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if err != nil {
 		return SecurityTradingStatusFactsSnapshotReferences{}, classifyTradingStatusReadError(err)
 	}
+	if record == nil {
+		return SecurityTradingStatusFactsSnapshotReferences{}, &app.TradingFactsInputError{
+			Reason: app.TradingFactsInputPITUnavailable,
+			Detail: "source_business_record_missing",
+		}
+	}
 	if record.AvailableAt == nil || record.AvailableAt.IsZero() {
 		return SecurityTradingStatusFactsSnapshotReferences{}, &app.TradingFactsInputError{
 			Reason: app.TradingFactsInputPITUnavailable,
