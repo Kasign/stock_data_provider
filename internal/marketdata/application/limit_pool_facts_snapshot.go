@@ -100,25 +100,31 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 				Detail: "reused_business_trade_date_after_research_cutoff",
 			}
 		}
-		if !asOfFromObservation {
-			reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
-			if parseErr != nil {
-				return "", errors.New("reused limit-pool facts snapshot has an invalid system_as_of")
+		reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
+		if parseErr != nil {
+			return "", errors.New("reused limit-pool facts snapshot has an invalid system_as_of")
+		}
+		needsRebind := existing.Manifest.CallerRef != callerRef
+		if !asOfFromObservation && reusedSystemAsOf.After(systemAsOf) {
+			needsRebind = true
+		}
+		if needsRebind {
+			// 事后采集的历史事实可以复用，但 Manifest 必须绑定当前 Run cutoff；
+			// 预采集时则保留原采集时点。Payload.SystemObservedAt 始终保留真实审计时间。
+			rebindAsOf := systemAsOf
+			if asOfFromObservation {
+				rebindAsOf = reusedSystemAsOf
 			}
-			if reusedSystemAsOf.After(systemAsOf) || existing.Manifest.CallerRef != callerRef {
-				// 事后采集的历史事实可以复用，但 Manifest 必须绑定当前 Run cutoff；
-				// Payload.SystemObservedAt 保留真实的晚采集时间，不参与 PIT 准入。
-				rebound, buildErr := app.BuildLimitPoolFactsSnapshot(
-					existing.Payload, existing.Manifest.Sources, callerRef, purpose, systemAsOf,
-				)
-				if buildErr != nil {
-					return "", fmt.Errorf("rebind historical limit-pool facts snapshot to research cutoff: %w", buildErr)
-				}
-				if saveErr := c.repository.SaveLimitPoolFactsSnapshot(ctx, rebound); saveErr != nil {
-					return "", fmt.Errorf("persist cutoff-bound limit-pool facts snapshot: %w", saveErr)
-				}
-				return rebound.Manifest.SnapshotRef, nil
+			rebound, buildErr := app.BuildLimitPoolFactsSnapshot(
+				existing.Payload, existing.Manifest.Sources, callerRef, purpose, rebindAsOf,
+			)
+			if buildErr != nil {
+				return "", fmt.Errorf("rebind historical limit-pool facts snapshot: %w", buildErr)
 			}
+			if saveErr := c.repository.SaveLimitPoolFactsSnapshot(ctx, rebound); saveErr != nil {
+				return "", fmt.Errorf("persist rebound limit-pool facts snapshot: %w", saveErr)
+			}
+			return rebound.Manifest.SnapshotRef, nil
 		}
 		return existing.Manifest.SnapshotRef, nil
 	case errors.Is(err, snapshotport.ErrLimitPoolFactsSnapshotNotFound):
