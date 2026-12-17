@@ -731,17 +731,20 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	now := providerNowUTC()
 	// 仅从可信的供应商时间戳派生报告日期，不能用请求日期伪造来源报告日期。
 	reportDate := ""
+	var providerTimestamp *time.Time
 	providerTimestampValid := false
 	if data.Timestamp != nil && *data.Timestamp > 0 {
-		providerTime := time.UnixMilli(*data.Timestamp)
-		providerTimestampValid = providerTime.Year() >= 2000 && !providerTime.After(now.Add(5*time.Minute))
+		providerTime := time.UnixMilli(*data.Timestamp).UTC()
+		providerTimestampValid = providerTime.Year() >= 2000 && !providerTime.After(now)
 		if providerTimestampValid {
 			reportDate = providerTime.In(loc).Format("2006-01-02")
+			providerTimestamp = &providerTime
 		}
 	}
 	sourceVersion := hithinkVersion + "-limit-" + poolType + "-pool-v2"
 	snapshot := &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: rawDate, ProviderReportDate: reportDate,
+		ProviderTimestamp: providerTimestamp,
 		Total: total, ProviderReturned: len(data.Item),
 		HasData: len(data.Item) > 0, Items: make([]model.LimitPoolItem, 0, len(data.Item)),
 		Source: p.Name(), SourceVersion: sourceVersion,
