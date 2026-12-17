@@ -128,12 +128,6 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 
 	payload, err := app.BuildLimitPoolFactsPayload(up, down, symbol)
 	if err != nil {
-		if errors.Is(err, app.ErrLimitPoolFactsSourceTimeUnknown) {
-			return "", &app.LimitPoolFactsInputError{
-				Reason: app.LimitPoolFactsInputSourceUnavailable,
-				Detail: "source_business_available_time_unknown",
-			}
-		}
 		return "", err
 	}
 	if !asOfFromObservation && payload.ObservedAt.After(systemAsOf) {
@@ -144,7 +138,8 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 	}
 	snapshotAsOf := systemAsOf
 	if asOfFromObservation {
-		snapshotAsOf = payload.ObservedAt.UTC()
+		// 预采集快照的 SystemAsOf 记录采集时点；ObservedAt 保持交易日收盘业务时刻。
+		snapshotAsOf = payload.SystemObservedAt.UTC()
 	}
 	if !limitPoolTradeDateClosed(tradeDate, snapshotAsOf) {
 		return "", errors.New("limit-pool facts require a snapshot instant at or after the trade date close")
