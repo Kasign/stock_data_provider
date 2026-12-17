@@ -80,7 +80,7 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 				for index := range revisions {
 					if revisions[index].Source == p.Name() {
 						candidate.SystemObservedAt = revisions[index].SystemObservedAt
-			candidate.RecordedAt = revisions[index].RecordedAt
+						candidate.RecordedAt = revisions[index].RecordedAt
 						foundObservationTime = candidate.SystemObservedAt != nil
 						break
 					}
