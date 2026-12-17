@@ -73,6 +73,21 @@ func BuildLimitPoolFactsPayload(
 	if up.FetchedAt.IsZero() || down.FetchedAt.IsZero() {
 		return LimitPoolFactsPayload{}, fmt.Errorf("%w: pool collection time is required", ErrInvalidLimitPoolFacts)
 	}
+	// ProviderTimestamp 是来源明确提供的数据就绪时刻，区别于 FetchedAt/SystemObservedAt
+	// 等本地采集观察审计时间。历史 PIT 必须有该业务可用时间证据。
+	if up.ProviderTimestamp == nil || up.ProviderTimestamp.IsZero() ||
+		down.ProviderTimestamp == nil || down.ProviderTimestamp.IsZero() {
+		return LimitPoolFactsPayload{}, fmt.Errorf("%w: source_business_available_time_unknown", ErrInvalidLimitPoolFacts)
+	}
+	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
+	for _, pool := range []*model.LimitPoolSnapshot{up, down} {
+		sourceAt := pool.ProviderTimestamp.UTC()
+		if pool.ProviderTimestamp.Location() != time.UTC ||
+			sourceAt.After(pool.FetchedAt.UTC()) ||
+			sourceAt.In(marketLocation).Format("2006-01-02") != pool.TradeDate {
+			return LimitPoolFactsPayload{}, fmt.Errorf("%w: %s pool source available_at is inconsistent with its collection time or trade_date", ErrInvalidLimitPoolFacts, pool.PoolType)
+		}
+	}
 	quality, err := limitPoolQuality(up, down)
 	if err != nil {
 		return LimitPoolFactsPayload{}, err
@@ -94,11 +109,12 @@ func BuildLimitPoolFactsPayload(
 		status = LimitPoolStatusNone
 	}
 
-	// 涨跌停池描述的是指定交易日的收盘事实，业务时刻按 A 股收盘边界固定为 15:00。
-	// ProviderTimestamp/FetchedAt 都是来源/系统观察审计时间，不参与历史业务准入。
-	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
-	tradeDate, _ := time.ParseInLocation("2006-01-02", up.TradeDate, marketLocation)
-	observedAt := time.Date(tradeDate.Year(), tradeDate.Month(), tradeDate.Day(), 15, 0, 0, 0, marketLocation).UTC()
+	// 完整事实由涨停池和跌停池共同组成，采用两者较晚的数据就绪时刻作为可用边界。
+	// 本地 FetchedAt 仅用于采集审计，不参与历史业务准入。
+	observedAt := up.ProviderTimestamp.UTC()
+	if down.ProviderTimestamp.After(observedAt) {
+		observedAt = down.ProviderTimestamp.UTC()
+	}
 	systemObservedAt := up.FetchedAt.UTC()
 	if down.FetchedAt.After(systemObservedAt) {
 		systemObservedAt = down.FetchedAt.UTC()
