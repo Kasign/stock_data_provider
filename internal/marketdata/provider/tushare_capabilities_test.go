@@ -1125,7 +1125,8 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 				if category == "balance_sheet" {
 					expectedReportType = "1"
 				}
-				found = section.HasData && section.QualityStatus == model.QualityValid &&
+				found = section.Source == "tushare" && section.SourceVersion == "tushare-fundamentals-statements-multiversion-v2" &&
+					section.HasData && section.QualityStatus == model.QualityValid &&
 					section.PublicationDate == "2026-08-30" && section.AnnouncementDate == "2026-08-29" &&
 					section.ActualAnnouncementDate == "2026-08-30" && section.ReportType == expectedReportType &&
 					section.PreferredReportType == expectedReportType && len(section.Versions) == 12
