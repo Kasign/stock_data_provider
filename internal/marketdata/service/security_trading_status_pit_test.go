@@ -34,7 +34,7 @@ func TestSecurityTradingStatusBusinessFingerprintIgnoresProviderMetadata(t *test
 
 func TestSelectSecurityTradingStatusAsOfDetectsCrossSourceConflict(t *testing.T) {
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
-	now := cutoff.Add(time.Hour)
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	first := validSecurityTradingStatusSnapshotForPITTest()
 	first.AvailableAt = &cutoff
 	second := first
