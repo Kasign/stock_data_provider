@@ -141,10 +141,9 @@ func TestSecurityTradingStatusRejectsFutureDateAndMissingProvider(t *testing.T) 
 
 func TestReusableHistoricalSecurityTradingStatusRequiresCompleteCoreFacts(t *testing.T) {
 	now := time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC)
-	observedAt := now.Add(-time.Hour)
 	valid := validSecurityTradingStatusFixture("tushare")
 	valid.FetchedAt = now.Add(-2 * time.Hour)
-	valid.SystemObservedAt = &observedAt
+	valid.SystemObservedAt = nil
 	got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{*valid}, valid.Symbol, valid.TradeDate, now)
 	if got == nil || got.Source != "tushare" {
 		t.Fatalf("expected reusable historical revision, got %+v", got)
@@ -172,7 +171,20 @@ func TestReusableHistoricalSecurityTradingStatusRequiresCompleteCoreFacts(t *tes
 	futureObservation := *valid
 	futureObservedAt := now.Add(time.Second)
 	futureObservation.SystemObservedAt = &futureObservedAt
-	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureObservation}, valid.Symbol, valid.TradeDate, now); got != nil {
-		t.Fatal("future-observed revision must not be reused")
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureObservation}, valid.Symbol, valid.TradeDate, now); got == nil {
+		t.Fatal("future local observation time must not block a revision with verified source availability")
+	}
+
+	futureAvailability := *valid
+	futureAvailableAt := now.Add(time.Second)
+	futureAvailability.AvailableAt = &futureAvailableAt
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureAvailability}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("source availability after now must not be reused")
+	}
+
+	unknownAvailability := *valid
+	unknownAvailability.AvailableAt = nil
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{unknownAvailability}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without verified source availability must not be reused")
 	}
 }

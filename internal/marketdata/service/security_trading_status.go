@@ -76,25 +76,16 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 					s.logger.Warn("security-trading-status revision write failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", saveErr)
 				}
 			} else if revisions, readErr := s.store.ListSecurityTradingStatusAsOf(ctx, symbol, tradeDate, s.nowUTC()); readErr == nil {
-				foundObservationTime := false
+				// SystemObservedAt/RecordedAt 仅回填审计信息；缺失审计时间不能降低来源事实的业务质量。
 				for index := range revisions {
 					if revisions[index].Source == p.Name() {
 						candidate.SystemObservedAt = revisions[index].SystemObservedAt
 						candidate.RecordedAt = revisions[index].RecordedAt
-						foundObservationTime = candidate.SystemObservedAt != nil
 						break
 					}
 				}
-				if !foundObservationTime {
-					candidate.QualityStatus = model.QualityDegraded
-					candidate.QualityReasons = appendReason(candidate.QualityReasons, "security_trading_status_system_observation_time_unavailable")
-				}
-			} else {
-				candidate.QualityStatus = model.QualityDegraded
-				candidate.QualityReasons = appendReason(candidate.QualityReasons, "security_trading_status_system_observation_time_unavailable")
-				if s.logger != nil {
-					s.logger.Warn("security-trading-status record-time lookup failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", readErr)
-				}
+			} else if s.logger != nil {
+				s.logger.Warn("security-trading-status audit metadata lookup failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", readErr)
 			}
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
@@ -125,7 +116,7 @@ func reusableHistoricalSecurityTradingStatus(
 	bestScore := -1
 	for index := range revisions {
 		candidate := &revisions[index]
-		if candidate.SystemObservedAt == nil || candidate.SystemObservedAt.After(now) ||
+		if candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() || candidate.AvailableAt.After(now) ||
 			candidate.FetchedAt.IsZero() || candidate.FetchedAt.After(now) ||
 			(candidate.QualityStatus != model.QualityValid && candidate.QualityStatus != model.QualityDegraded) ||
 			candidate.RiskWarningStatus == model.RiskWarningUnknown ||
@@ -138,7 +129,7 @@ func reusableHistoricalSecurityTradingStatus(
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
 		if best == nil || score > bestScore ||
-			(score == bestScore && best.SystemObservedAt != nil && candidate.SystemObservedAt.After(*best.SystemObservedAt)) {
+			(score == bestScore && best.AvailableAt != nil && candidate.AvailableAt.After(*best.AvailableAt)) {
 			copy := *candidate
 			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
 			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
