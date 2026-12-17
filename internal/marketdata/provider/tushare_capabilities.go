@@ -650,113 +650,222 @@ func tushareStatementReportType(apiName, periodDate string) string {
 }
 
 func (p *Tushare) fetchStatementSection(ctx context.Context, symbol, periodCompact, periodDate string, definition tushareStatementDefinition) (model.FundamentalSection, error) {
-	fields := []string{"ts_code", "ann_date", "f_ann_date", "end_date", "report_type"}
+	fields := []string{"ts_code", "ann_date", "f_ann_date", "end_date", "report_type", "comp_type", "end_type"}
 	for _, metric := range definition.metrics {
 		fields = append(fields, metric.field)
 	}
-	// 利润表/现金流量表：Q1 使用 report_type=1，Q2-Q4 使用 report_type=2 的单季合并报表；资产负债表各季度使用 report_type=1 的期末合并报表。
-	reportType := tushareStatementReportType(definition.apiName, periodDate)
-	table, err := p.fetchCapabilityTable(ctx, definition.apiName, map[string]string{
-		"ts_code": symbol, "period": periodCompact, "report_type": reportType,
-	}, strings.Join(fields, ","))
-	if err != nil {
-		return model.FundamentalSection{}, err
-	}
+	preferredReportType := tushareStatementReportType(definition.apiName, periodDate)
+	location := providerMarketLocation()
+	today := providerNowUTC().In(location).Format("2006-01-02")
+	versions := make([]model.FundamentalStatementVersion, 0, len(tushareStatementReportTypes))
+	seen := make(map[string]string)
 
-	loc := providerMarketLocation()
-	today := providerNowUTC().In(loc).Format("2006-01-02")
-	var selected []json.RawMessage
-	selectedPublicationDate := ""
-	for rowIndex, row := range table.rows {
-		rawCode, readErr := table.stringValue(row, "ts_code")
-		if readErr != nil {
-			return model.FundamentalSection{}, readErr
+	// Tushare 未指定 report_type 时默认只返回类型 1；逐一查询官方列出的类型，避免只保留默认口径。
+	for _, requestedReportType := range tushareStatementReportTypes {
+		if err := ctx.Err(); err != nil {
+			return model.FundamentalSection{}, err
 		}
-		rowSymbol, symbolErr := normalize.NormalizeSymbol(rawCode)
-		if symbolErr != nil || rowSymbol != symbol {
-			return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行证券代码不匹配: %q", definition.apiName, rowIndex, rawCode)
+		table, err := p.fetchCapabilityTable(ctx, definition.apiName, map[string]string{
+			"ts_code": symbol, "period": periodCompact, "report_type": requestedReportType,
+		}, strings.Join(fields, ","))
+		if err != nil {
+			return model.FundamentalSection{}, err
 		}
-		rawEndDate, readErr := table.stringValue(row, "end_date")
-		if readErr != nil {
-			return model.FundamentalSection{}, readErr
-		}
-		endDate, dateErr := tushareISODate(rawEndDate)
-		if dateErr != nil {
-			return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行报告期无效: %q", definition.apiName, rowIndex, rawEndDate)
-		}
-		if endDate != periodDate {
-			continue
-		}
-		rowReportType, readErr := table.stringValue(row, "report_type")
-		if readErr != nil {
-			return model.FundamentalSection{}, readErr
-		}
-		if strings.TrimSpace(rowReportType) != reportType {
-			continue
-		}
-
-		publicationRaw, readErr := table.stringValue(row, "f_ann_date")
-		if readErr != nil {
-			return model.FundamentalSection{}, readErr
-		}
-		if strings.TrimSpace(publicationRaw) == "" {
-			publicationRaw, readErr = table.stringValue(row, "ann_date")
+		for rowIndex, row := range table.rows {
+			rawCode, readErr := table.stringValue(row, "ts_code")
 			if readErr != nil {
 				return model.FundamentalSection{}, readErr
 			}
+			rowSymbol, symbolErr := normalize.NormalizeSymbol(rawCode)
+			if symbolErr != nil || rowSymbol != symbol {
+				return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行证券代码不匹配: %q", definition.apiName, rowIndex, rawCode)
+			}
+			rawEndDate, readErr := table.stringValue(row, "end_date")
+			if readErr != nil {
+				return model.FundamentalSection{}, readErr
+			}
+			endDate, dateErr := tushareISODate(rawEndDate)
+			if dateErr != nil || endDate != periodDate {
+				return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行报告期不匹配: requested=%s returned=%q", definition.apiName, rowIndex, periodDate, rawEndDate)
+			}
+			rowReportType, readErr := table.stringValue(row, "report_type")
+			if readErr != nil || strings.TrimSpace(rowReportType) != requestedReportType {
+				return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行 report_type 与请求不一致: requested=%s returned=%q", definition.apiName, rowIndex, requestedReportType, rowReportType)
+			}
+			companyType, readErr := table.stringValue(row, "comp_type")
+			if readErr != nil {
+				return model.FundamentalSection{}, readErr
+			}
+			endType, readErr := table.stringValue(row, "end_type")
+			if readErr != nil {
+				return model.FundamentalSection{}, readErr
+			}
+			announcementDateRaw, readErr := table.stringValue(row, "ann_date")
+			if readErr != nil {
+				return model.FundamentalSection{}, readErr
+			}
+			actualAnnouncementDateRaw, readErr := table.stringValue(row, "f_ann_date")
+			if readErr != nil {
+				return model.FundamentalSection{}, readErr
+			}
+			announcementDate := ""
+			if strings.TrimSpace(announcementDateRaw) != "" {
+				announcementDate, dateErr = tushareISODate(announcementDateRaw)
+				if dateErr != nil || announcementDate < periodDate {
+					return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行 ann_date 无效: %q", definition.apiName, rowIndex, announcementDateRaw)
+				}
+			}
+			actualAnnouncementDate := ""
+			if strings.TrimSpace(actualAnnouncementDateRaw) != "" {
+				actualAnnouncementDate, dateErr = tushareISODate(actualAnnouncementDateRaw)
+				if dateErr != nil || actualAnnouncementDate < periodDate {
+					return model.FundamentalSection{}, fmt.Errorf("Tushare %s 第 %d 行 f_ann_date 无效: %q", definition.apiName, rowIndex, actualAnnouncementDateRaw)
+				}
+			}
+			publicationDate := actualAnnouncementDate
+			if publicationDate == "" {
+				publicationDate = announcementDate
+			}
+			// 未来公告版本不进入本次采集快照；日期缺失的行仍保留，但不能用于 PIT。
+			if publicationDate != "" && publicationDate > today {
+				continue
+			}
+
+			rawFields := make(map[string]json.RawMessage, len(fields))
+			for _, field := range fields {
+				rawValue, cellErr := table.cell(row, field)
+				if cellErr != nil {
+					return model.FundamentalSection{}, cellErr
+				}
+				rawFields[field] = append(json.RawMessage(nil), rawValue...)
+			}
+			identity := strings.Join([]string{definition.category, periodDate, requestedReportType,
+				strings.TrimSpace(companyType), strings.TrimSpace(endType), announcementDate, actualAnnouncementDate}, "|")
+			payload, marshalErr := json.Marshal(rawFields)
+			if marshalErr != nil {
+				return model.FundamentalSection{}, fmt.Errorf("编码 Tushare %s 原始报表字段失败: %w", definition.apiName, marshalErr)
+			}
+			contentDigest := sha256.Sum256(payload)
+			contentHash := hex.EncodeToString(contentDigest[:])
+			if previousHash, exists := seen[identity]; exists {
+				if previousHash != contentHash {
+					return model.FundamentalSection{}, fmt.Errorf("Tushare %s 同一报表版本身份返回冲突内容: %s", definition.apiName, identity)
+				}
+				continue
+			}
+			seen[identity] = contentHash
+
+			version := model.FundamentalStatementVersion{
+				ReportType: requestedReportType, CompanyType: strings.TrimSpace(companyType), EndType: strings.TrimSpace(endType),
+				AnnouncementDate: announcementDate, ActualAnnouncementDate: actualAnnouncementDate,
+				PublicationDate: publicationDate, VersionKey: identity, ContentHash: contentHash,
+				RawFields: rawFields, Metrics: make([]model.FundamentalMetric, 0, len(definition.metrics)),
+				QualityStatus: model.QualityValid,
+			}
+			if actualAnnouncementDate == "" && announcementDate != "" {
+				version.QualityStatus = model.QualityDegraded
+				version.QualityReasons = appendTushareReason(version.QualityReasons, "actual_announcement_date_missing_using_announcement_date")
+			}
+			if publicationDate == "" {
+				version.QualityStatus = model.QualityUnknown
+				version.QualityReasons = appendTushareReason(version.QualityReasons, "statement_publication_date_missing")
+			}
+			requiredMissingCount := 0
+			for _, metric := range definition.metrics {
+				value, valueErr := table.optionalFloat(row, metric.field)
+				if valueErr != nil || value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+					if metric.required {
+						requiredMissingCount++
+						version.QualityReasons = appendTushareReason(version.QualityReasons, "required_statement_metric_missing_or_invalid:"+metric.field)
+					}
+					continue
+				}
+				version.Metrics = append(version.Metrics, model.FundamentalMetric{
+					Key: metric.key, Name: metric.name, Value: *value, Unit: metric.unit, SourceField: metric.field,
+				})
+			}
+			if requiredMissingCount > 0 || len(version.Metrics) == 0 {
+				if version.QualityStatus != model.QualityUnknown {
+					version.QualityStatus = model.QualityDegraded
+				}
+				if requiredMissingCount > 0 {
+					version.QualityReasons = appendTushareReason(version.QualityReasons, "one_or_more_required_statement_fields_missing_or_invalid")
+				}
+				if len(version.Metrics) == 0 {
+					version.QualityReasons = appendTushareReason(version.QualityReasons, "no_numeric_statement_fields_available")
+				}
+			}
+			versions = append(versions, version)
 		}
-		if strings.TrimSpace(publicationRaw) == "" {
-			continue
-		}
-		publicationDate, dateErr := tushareISODate(publicationRaw)
-		if dateErr != nil || publicationDate < periodDate || publicationDate > today {
-			continue
-		}
-		if selected == nil || publicationDate > selectedPublicationDate {
-			selected = row
-			selectedPublicationDate = publicationDate
-		}
-	}
-	if selected == nil {
-		return model.FundamentalSection{
-			Category: definition.category, ReportDate: periodDate, Metrics: []model.FundamentalMetric{},
-			QualityStatus:  model.QualityUnknown,
-			QualityReasons: []string{"no_statement_row_with_confirmed_publication_date_for_requested_period"},
-		}, nil
 	}
 
-	section := model.FundamentalSection{
-		Category: definition.category, ReportDate: periodDate, PublicationDate: selectedPublicationDate,
-		Metrics:       make([]model.FundamentalMetric, 0, len(definition.metrics)),
-		QualityStatus: model.QualityValid,
+	if len(versions) == 0 {
+		return model.FundamentalSection{
+			Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
+			Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityUnknown,
+			QualityReasons: []string{"no_statement_versions_for_requested_period"},
+		}, nil
 	}
-	requiredMissingCount := 0
-	for _, metric := range definition.metrics {
-		value, valueErr := table.optionalFloat(selected, metric.field)
-		if valueErr != nil || value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
-			// 非关键明细科目允许按行业/报表结构缺失；只记录关键汇总科目的缺失为质量问题。
-			if metric.required {
-				requiredMissingCount++
-				reason := "required_statement_metric_missing_or_invalid:" + metric.field
-				section.QualityReasons = appendTushareReason(section.QualityReasons, reason)
-			}
+	sort.Slice(versions, func(i, j int) bool {
+		if versions[i].ReportType != versions[j].ReportType {
+			return versions[i].ReportType < versions[j].ReportType
+		}
+		if versions[i].PublicationDate != versions[j].PublicationDate {
+			return versions[i].PublicationDate < versions[j].PublicationDate
+		}
+		return versions[i].VersionKey < versions[j].VersionKey
+	})
+
+	section := model.FundamentalSection{
+		Category: definition.category, ReportDate: periodDate, PreferredReportType: preferredReportType,
+		Versions: versions, Metrics: []model.FundamentalMetric{}, QualityStatus: model.QualityValid,
+	}
+	var selected *model.FundamentalStatementVersion
+	for index := range versions {
+		version := &versions[index]
+		if version.ReportType != preferredReportType || version.PublicationDate == "" || len(version.Metrics) == 0 {
 			continue
 		}
-		section.Metrics = append(section.Metrics, model.FundamentalMetric{
-			Key: metric.key, Name: metric.name, Value: *value, Unit: metric.unit, SourceField: metric.field,
-		})
+		if selected == nil || version.PublicationDate > selected.PublicationDate {
+			selected = version
+			continue
+		}
+		if version.PublicationDate == selected.PublicationDate && version.ContentHash != selected.ContentHash {
+			section.QualityStatus = model.QualityDegraded
+			section.QualityReasons = appendTushareReason(section.QualityReasons, "preferred_statement_version_ambiguous_same_publication_date")
+			selected = nil
+			break
+		}
 	}
-	section.HasData = len(section.Metrics) > 0
-	if requiredMissingCount > 0 {
-		section.QualityStatus = model.QualityDegraded
-		section.QualityReasons = appendTushareReason(section.QualityReasons, "one_or_more_required_statement_fields_missing_or_invalid")
+	section.HasData = false
+	for _, version := range versions {
+		if len(version.Metrics) > 0 {
+			section.HasData = true
+		}
+		if version.QualityStatus != model.QualityValid {
+			section.QualityStatus = model.QualityDegraded
+		}
+		for _, reason := range version.QualityReasons {
+			section.QualityReasons = appendTushareReason(section.QualityReasons, reason)
+		}
 	}
-	if !section.HasData {
+	if selected != nil {
+		section.ReportType = selected.ReportType
+		section.CompanyType = selected.CompanyType
+		section.EndType = selected.EndType
+		section.AnnouncementDate = selected.AnnouncementDate
+		section.ActualAnnouncementDate = selected.ActualAnnouncementDate
+		section.PublicationDate = selected.PublicationDate
+		section.VersionKey = selected.VersionKey
+		section.Metrics = append([]model.FundamentalMetric(nil), selected.Metrics...)
+	} else if section.HasData {
 		section.QualityStatus = model.QualityDegraded
-		section.QualityReasons = appendTushareReason(section.QualityReasons, "no_numeric_statement_fields_available")
+		section.QualityReasons = appendTushareReason(section.QualityReasons, "preferred_statement_report_type_not_available")
 	}
 	return section, nil
 }
+
+var tushareStatementReportTypes = []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}
 
 func (p *Tushare) FetchFundamentals(ctx context.Context, rawSymbol string, year, quarter int) (*model.FundamentalsSnapshot, error) {
 	if ctx == nil {
