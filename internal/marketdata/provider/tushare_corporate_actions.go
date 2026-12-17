@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
@@ -13,7 +14,8 @@ const tushareDividendVersion = "tushare-dividend-v1"
 const tushareDividendFields = "ts_code,end_date,ann_date,div_proc,stk_bo_rate,stk_co_rate,cash_div,cash_div_tax,record_date,ex_date,pay_date,imp_ann_date"
 
 // FetchCorporateActions 使用 Tushare dividend 接口读取分红送转事件。
-// 接口只有公告日期，没有精确发布时间，因此 AvailableAt 必须保持 unknown。
+// 接口只有日期精度：使用公告日期的中国时区日终边界，而不伪造精确发布时间。
+// 已实施事件必须有实施公告日期；仅有实施字段但缺少该日期时，AvailableAt 保持 unknown。
 func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDate, endDate string) ([]model.CorporateAction, error) {
 	if p == nil || p.client == nil {
 		return nil, fmt.Errorf("Tushare HTTP client is not configured")
@@ -144,10 +146,14 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 				referencePriceIncluded = &included
 				holderScope = model.CorporateActionHolderScopeAllShareholders
 			}
-			eventID := strings.Join([]string{symbol, reportDate, announcementDate, implementationDate}, "|")
 			if reportDate == "" || announcementDate == "" {
 				return nil, fmt.Errorf("Tushare dividend row %d is missing stable event identity fields", rowIndex)
 			}
+			// implementationDate 是同一公司行动的后续版本时间，不属于事件身份。
+			eventID := strings.Join([]string{symbol, reportDate, announcementDate}, "|")
+			availableAt, availabilityReason := tushareCorporateActionAvailableAt(
+				announcementDate, implementationDate, normalizedStatus, recordDate, exDate, payDate, fetchedAt,
+			)
 			out = append(out, model.CorporateAction{
 				Symbol: symbol, ProviderEventID: eventID, EventType: "dividend",
 				EventStatus: status, AnnouncementDate: announcementDate,
@@ -159,9 +165,9 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 				ReferencePriceIncluded: referencePriceIncluded,
 				NormalizedStatus:       normalizedStatus,
 				TermsComplete:          termsComplete,
-				Source:                 p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
-				QualityStatus:  model.QualityDegraded,
-				QualityReasons: []string{"provider_available_at_timestamp_not_exposed_by_dividend"},
+				Source: p.Name(), SourceVersion: tushareDividendVersion, FetchedAt: fetchedAt,
+				AvailableAt: availableAt, QualityStatus: model.QualityDegraded,
+				QualityReasons: []string{availabilityReason},
 			})
 		}
 		if len(table.rows) < pageSize {
@@ -172,4 +178,33 @@ func (p *Tushare) FetchCorporateActions(ctx context.Context, rawSymbol, startDat
 		}
 	}
 	return out, nil
+}
+ 
+// tushareCorporateActionAvailableAt 将日期精度的公告时间转换为保守的日终可用边界。
+// 该边界只表示“到该日结束时已公开”，不代表来源提供了精确到秒的发布时间。
+func tushareCorporateActionAvailableAt(
+	announcementDate, implementationDate, normalizedStatus, recordDate, exDate, payDate string,
+	fetchedAt time.Time,
+) (*time.Time, string) {
+	implementationFieldsPresent := recordDate != "" || exDate != "" || payDate != ""
+	needsImplementationDate := normalizedStatus == "implemented" ||
+		(normalizedStatus == "unknown" && implementationFieldsPresent)
+	if implementationDate == "" && needsImplementationDate {
+		return nil, "provider_implementation_announcement_date_missing"
+	}
+
+	availableDate := announcementDate
+	if implementationDate > availableDate {
+		availableDate = implementationDate
+	}
+	location := providerMarketLocation()
+	parsed, err := time.ParseInLocation("2006-01-02", availableDate, location)
+	if err != nil {
+		return nil, "provider_available_at_date_invalid"
+	}
+	boundary := time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 23, 59, 59, 0, location).UTC()
+	if boundary.After(fetchedAt) {
+		return nil, "provider_available_at_date_only_boundary_not_reached"
+	}
+	return &boundary, "provider_available_at_date_only_boundary"
 }

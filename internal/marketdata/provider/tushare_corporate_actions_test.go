@@ -40,13 +40,50 @@ func TestTushareFetchCorporateActionsKeepsAnnouncementAndEffectiveDatesSeparate(
 	if items[1].NormalizedStatus != "proposal" || items[1].TermsComplete {
 		t.Fatalf("proposal must not be treated as an implemented adjustment event: %+v", items[1])
 	}
-	if got.AvailableAt != nil || got.QualityStatus != model.QualityDegraded {
-		t.Fatalf("daily announcement date must not be promoted to exact available_at: %+v", got)
+	expectedImplementationBoundary := time.Date(2026, 6, 10, 23, 59, 59, 0, providerMarketLocation()).UTC()
+	if got.AvailableAt == nil || !got.AvailableAt.Equal(expectedImplementationBoundary) ||
+		got.QualityStatus != model.QualityDegraded || len(got.QualityReasons) == 0 ||
+		got.QualityReasons[0] != "provider_available_at_date_only_boundary" {
+		t.Fatalf("implemented action must use a conservative date-only boundary, not an exact timestamp: %+v", got)
+	}
+	if got.ProviderEventID != "600519.SH|2025-12-31|2026-03-20" {
+		t.Fatalf("implementation announcement date must not change stable event identity: %q", got.ProviderEventID)
 	}
 	proposal := items[1]
+	expectedProposalBoundary := time.Date(2026, 4, 1, 23, 59, 59, 0, providerMarketLocation()).UTC()
 	if proposal.ExDate != "" || proposal.EventStatus != "预案" || proposal.AnnouncementDate != "2026-04-01" ||
-		proposal.HolderScope != model.CorporateActionHolderScopeUnknown || proposal.ReferencePriceIncluded != nil {
-		t.Fatalf("unimplemented proposal must remain a dated announcement without invented ex-date or reference-price treatment: %+v", proposal)
+		proposal.HolderScope != model.CorporateActionHolderScopeUnknown || proposal.ReferencePriceIncluded != nil ||
+		proposal.AvailableAt == nil || !proposal.AvailableAt.Equal(expectedProposalBoundary) {
+		t.Fatalf("proposal must retain its date-only public boundary without invented ex-date or reference-price treatment: %+v", proposal)
+	}
+}
+
+
+func TestTushareCorporateActionRequiresImplementationAnnouncementDateForImplementedTerms(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	availableAt, reason := tushareCorporateActionAvailableAt(
+		"2026-03-20", "", "implemented", "2026-06-15", "2026-06-16", "2026-06-16", fetchedAt,
+	)
+	if availableAt != nil || reason != "provider_implementation_announcement_date_missing" {
+		t.Fatalf("implemented terms without implementation announcement date must remain unavailable: available_at=%v reason=%q", availableAt, reason)
+	}
+}
+
+func TestTushareCorporateActionUsesLatestAnnouncementDateForRevision(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	initial, initialReason := tushareCorporateActionAvailableAt(
+		"2026-03-20", "", "proposal", "", "", "", fetchedAt,
+	)
+	revised, revisedReason := tushareCorporateActionAvailableAt(
+		"2026-03-20", "2026-06-10", "implemented", "2026-06-15", "2026-06-16", "2026-06-16", fetchedAt,
+	)
+	expectedInitial := time.Date(2026, 3, 20, 23, 59, 59, 0, providerMarketLocation()).UTC()
+	expectedRevised := time.Date(2026, 6, 10, 23, 59, 59, 0, providerMarketLocation()).UTC()
+	if initial == nil || !initial.Equal(expectedInitial) || initialReason != "provider_available_at_date_only_boundary" {
+		t.Fatalf("initial proposal boundary mismatch: available_at=%v reason=%q", initial, initialReason)
+	}
+	if revised == nil || !revised.Equal(expectedRevised) || revisedReason != "provider_available_at_date_only_boundary" {
+		t.Fatalf("implementation revision boundary mismatch: available_at=%v reason=%q", revised, revisedReason)
 	}
 }
 
