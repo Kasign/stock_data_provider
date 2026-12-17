@@ -252,6 +252,40 @@ func TestSourceQualifiedAvailabilityReviewRuleRejectsCNINFOWithoutContentVersion
 	}
 }
 
+func TestSourceQualifiedAvailabilityReviewRuleRequiresVerifiedContentVersionBindingForEverySource(t *testing.T) {
+	now := time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
+	qualification := testAvailabilitySourceQualification()
+	qualification.VersionBindingVerified = false
+	catalog := &availabilityQualificationCatalogStub{record: qualification}
+	rule, err := NewSourceQualifiedAvailabilityReviewRule(catalog, qualification.ReviewRuleVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule.now = func() time.Time { return now }
+	evidence := parsedReviewEvidence("evidence-unbound-version", "version-1")
+	binding := testAvailabilityEvidenceSourceBinding()
+
+	blocked, err := rule.EvaluateSourceBound(context.Background(), evidence, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if blocked.Outcome != AvailabilityEvidenceReviewIneligible ||
+		blocked.ReasonCode != "news.available_at.content_version_first_public_time_unproven" {
+		t.Fatalf("source without version-binding proof must be unavailable: %+v", blocked)
+	}
+
+	qualification.VersionBindingVerified = true
+	catalog.record = qualification
+	allowed, err := rule.EvaluateSourceBound(context.Background(), evidence, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allowed.Outcome != AvailabilityEvidenceReviewEligible ||
+		allowed.ReasonCode != "availability.source_semantics_verified" {
+		t.Fatalf("source with explicit version-binding proof should be eligible: %+v", allowed)
+	}
+}
+
 func TestSourceQualifiedAvailabilityReviewRuleRequiresExactSourceBinding(t *testing.T) {
 	now := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
 	qualification := testAvailabilitySourceQualification()
