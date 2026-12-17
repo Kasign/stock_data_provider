@@ -143,9 +143,6 @@ func validateFullLimitPool(poolType, tradeDate, providerName string, snapshot *m
 	if snapshot.FetchedAt.IsZero() {
 		return errors.New("limit-pool fetched_at is missing")
 	}
-	if reportDate := strings.TrimSpace(snapshot.ProviderReportDate); reportDate != "" && reportDate != tradeDate {
-		return fmt.Errorf("limit-pool provider report date does not match requested trade_date: requested=%s returned=%s", tradeDate, reportDate)
-	}
 	// 零行是合法形态：当日该池没有涨跌停证券（强势日跌停常为 0）。
 	// 「零事件」还是「该交易日不可用」是日期级歧义，必须由载荷层结合同日兄弟池判定；
 	// 取数层把它升级成硬错误，会让 price_limit 在没有跌停的日子整体不可用。
