@@ -178,45 +178,71 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 }
 
 
- // CountAmbiguousEvidenceVersionsAt reports how many News Items are excluded
- // because distinct content versions share the same verified source availability time.
- func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
- 	ctx context.Context,
- 	request app.ListEvidenceRequest,
- ) (int, error) {
- 	now := time.Now().UTC()
- 	if r == nil || r.db == nil || ctx == nil ||
- 		request.Validate(now) != nil || request.Cursor != nil {
- 		return 0, app.ErrInvalidEvidenceQuery
- 	}
- 	filters := request.Filters
- 	query := `WITH evidence_versions AS (` + evidencePITSelect + `)
- 		SELECT COUNT(DISTINCT v.news_id)
- 		FROM evidence_versions v
- 		WHERE v.available_at IS NOT NULL AND v.available_at <= ?
- 		AND EXISTS (
- 			SELECT 1 FROM evidence_versions other
- 			WHERE other.news_id = v.news_id
- 				AND other.version_id <> v.version_id
- 				AND other.available_at = v.available_at
- 		)`
- 	args := []any{request.SystemAsOf.UTC()}
- 	if len(filters.NewsIDs) > 0 {
- 		query += " AND v.news_id IN (" + evidencePlaceholders(len(filters.NewsIDs)) + ")"
- 		for _, value := range filters.NewsIDs { args = append(args, value) }
- 	}
- 	if len(filters.SourceRefs) > 0 {
- 		query += " AND v.source_id IN (" + evidencePlaceholders(len(filters.SourceRefs)) + ")"
- 		for _, value := range filters.SourceRefs { args = append(args, value) }
- 	}
- 	if filters.PublishedAtFrom != nil { query += " AND v.published_at >= ?"; args = append(args, filters.PublishedAtFrom.UTC()) }
- 	if filters.PublishedAtTo != nil { query += " AND v.published_at <= ?"; args = append(args, filters.PublishedAtTo.UTC()) }
- 	if filters.AvailableAtFrom != nil { query += " AND v.available_at >= ?"; args = append(args, filters.AvailableAtFrom.UTC()) }
- 	if filters.AvailableAtTo != nil { query += " AND v.available_at <= ?"; args = append(args, filters.AvailableAtTo.UTC()) }
- 	var count int
- 	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&count); err != nil { return 0, err }
- 	return count, nil
- }
+// CountAmbiguousEvidenceVersionsAt reports how many News Items are excluded
+// because distinct content versions share the same verified source availability time.
+func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
+	ctx context.Context,
+	request app.ListEvidenceRequest,
+) (int, error) {
+	now := time.Now().UTC()
+	if r == nil || r.db == nil || ctx == nil ||
+		request.Validate(now) != nil || request.Cursor != nil {
+		return 0, app.ErrInvalidEvidenceQuery
+	}
+	filters := request.Filters
+	query := `WITH evidence_versions (
+		observation_id, idempotency_key, source_id, provider_code, query_dimension,
+		endpoint_id, source_policy_version_id, endpoint_policy_version_id,
+		provider_output_policy_ref, provider_output_policy_version_id, policy_evaluated_at,
+		candidate_json, observation_observed_at, retention_until, payload_purged_at,
+		identity_status, observation_news_id, reason_code, version_id, news_id,
+		version_no, fingerprint, title, publisher_name, publisher_domain, author,
+		published_at, version_observed_at, version_observation_id, available_at, canonical_url
+	) AS (` + evidencePITSelect + `)
+		SELECT COUNT(DISTINCT v.news_id)
+		FROM evidence_versions v
+		WHERE v.available_at IS NOT NULL AND v.available_at <= ?
+		AND EXISTS (
+			SELECT 1 FROM evidence_versions other
+			WHERE other.news_id = v.news_id
+				AND other.version_id <> v.version_id
+				AND other.available_at = v.available_at
+		)`
+	args := []any{request.SystemAsOf.UTC()}
+	if len(filters.NewsIDs) > 0 {
+		query += " AND v.news_id IN (" + evidencePlaceholders(len(filters.NewsIDs)) + ")"
+		for _, value := range filters.NewsIDs {
+			args = append(args, value)
+		}
+	}
+	if len(filters.SourceRefs) > 0 {
+		query += " AND v.source_id IN (" + evidencePlaceholders(len(filters.SourceRefs)) + ")"
+		for _, value := range filters.SourceRefs {
+			args = append(args, value)
+		}
+	}
+	if filters.PublishedAtFrom != nil {
+		query += " AND v.published_at >= ?"
+		args = append(args, filters.PublishedAtFrom.UTC())
+	}
+	if filters.PublishedAtTo != nil {
+		query += " AND v.published_at <= ?"
+		args = append(args, filters.PublishedAtTo.UTC())
+	}
+	if filters.AvailableAtFrom != nil {
+		query += " AND v.available_at >= ?"
+		args = append(args, filters.AvailableAtFrom.UTC())
+	}
+	if filters.AvailableAtTo != nil {
+		query += " AND v.available_at <= ?"
+		args = append(args, filters.AvailableAtTo.UTC())
+	}
+	var count int
+	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
 
 func evidencePlaceholders(count int) string {
 	return strings.TrimRight(strings.Repeat("?,", count), ",")
