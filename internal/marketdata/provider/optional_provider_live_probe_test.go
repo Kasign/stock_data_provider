@@ -265,7 +265,28 @@ func TestLiveTushareCapabilities(t *testing.T) {
 				return 0, "", nil, errLiveProbeContract("fundamentals identity/period/source/fetched_at mismatch")
 			}
 			sections := make([]map[string]any, 0, len(item.Sections))
+			statementCategories := make(map[string]bool, 3)
+			statementHasDatedMetrics := make(map[string]bool, 3)
+			statementVersionKeys := make(map[string]map[string]bool, 3)
+			statementVersions := make([]map[string]any, 0, 36)
+			statementVersionCount := 0
+			statementPermissionDenied := false
 			for _, section := range item.Sections {
+				if isFundamentalStatementCategory(section.Category) {
+					if statementCategories[section.Category] {
+						return 0, "", nil, errLiveProbeContract("Tushare fundamentals returned duplicate statement categories")
+					}
+					statementCategories[section.Category] = true
+					if section.Source != "tushare" || section.SourceVersion != tushareFundamentalsVersion || section.ReportDate != "2025-12-31" {
+						return 0, "", nil, errLiveProbeContract("Tushare statement source/version/report-date mismatch")
+					}
+					statementVersionKeys[section.Category] = make(map[string]bool, len(section.Versions))
+					for _, reason := range section.QualityReasons {
+						if reason == "provider_statement_endpoint_permission_denied" {
+							statementPermissionDenied = true
+						}
+					}
+				}
 				metrics := make([]map[string]any, 0, len(section.Metrics))
 				for _, metric := range section.Metrics {
 					metrics = append(metrics, map[string]any{
@@ -273,21 +294,73 @@ func TestLiveTushareCapabilities(t *testing.T) {
 						"unit": metric.Unit, "source_field": metric.SourceField,
 					})
 				}
+				versions := make([]map[string]any, 0, len(section.Versions))
+				for _, version := range section.Versions {
+					if !isFundamentalStatementCategory(section.Category) {
+						return 0, "", nil, errLiveProbeContract("non-statement section unexpectedly contains report versions")
+					}
+					if !validFundamentalStatementReportType(version.ReportType) || strings.TrimSpace(version.VersionKey) == "" ||
+						len(version.ContentHash) != 64 || len(version.RawFields) == 0 {
+						return 0, "", nil, errLiveProbeContract("Tushare statement version lost its report identity, content hash or raw fields")
+					}
+					if statementVersionKeys[section.Category][version.VersionKey] {
+						return 0, "", nil, errLiveProbeContract("Tushare statement version key is duplicated")
+					}
+					statementVersionKeys[section.Category][version.VersionKey] = true
+					if version.PublicationDate != "" {
+						if _, parseErr := time.Parse("2006-01-02", version.PublicationDate); parseErr != nil ||
+							(version.PublicationDate != version.ActualAnnouncementDate && version.PublicationDate != version.AnnouncementDate) {
+							return 0, "", nil, errLiveProbeContract("Tushare statement publication date conflicts with source announcement dates")
+						}
+						if len(version.Metrics) > 0 {
+							statementHasDatedMetrics[section.Category] = true
+						}
+					}
+					statementVersionCount++
+					versionDetail := map[string]any{
+						"report_type": version.ReportType, "company_type": version.CompanyType, "end_type": version.EndType,
+						"announcement_date": version.AnnouncementDate, "actual_announcement_date": version.ActualAnnouncementDate,
+						"publication_date": version.PublicationDate, "version_key": version.VersionKey,
+						"content_hash": version.ContentHash, "raw_field_count": len(version.RawFields),
+						"metric_count": len(version.Metrics), "quality_status": version.QualityStatus,
+						"quality_reasons": version.QualityReasons,
+					}
+					versions = append(versions, versionDetail)
+					statementVersions = append(statementVersions, map[string]any{
+						"category": section.Category, "version": versionDetail,
+					})
+				}
 				sections = append(sections, map[string]any{
-					"category": section.Category, "report_date": section.ReportDate,
-					"publication_date": section.PublicationDate, "available_at": section.AvailableAt,
-					"has_data": section.HasData, "metrics": metrics,
-					"quality_status": section.QualityStatus, "quality_reasons": section.QualityReasons,
+					"category": section.Category, "source": section.Source, "source_version": section.SourceVersion,
+					"report_date": section.ReportDate, "publication_date": section.PublicationDate,
+					"report_type": section.ReportType, "preferred_report_type": section.PreferredReportType,
+					"available_at": section.AvailableAt, "has_data": section.HasData, "metrics": metrics,
+					"versions": versions, "quality_status": section.QualityStatus, "quality_reasons": section.QualityReasons,
 				})
+			}
+			if len(statementCategories) != 3 {
+				return 0, "", nil, errLiveProbeContract("Tushare fundamentals did not return all three statement sections")
 			}
 			detailsByCapability["fundamentals"] = map[string]any{
 				"symbol": item.Symbol, "year": item.Year, "quarter": item.Quarter,
 				"source": item.Source, "source_version": item.SourceVersion, "fetched_at": item.FetchedAt,
 				"system_observed_at": item.SystemObservedAt, "has_data": item.HasData,
 				"quality_status": item.QualityStatus, "quality_reasons": item.QualityReasons,
+				"statement_version_count": statementVersionCount, "statement_versions": statementVersions,
 				"sections": sections,
 			}
-			return len(item.Sections), item.QualityStatus, item.QualityReasons, nil
+			if statementPermissionDenied {
+				return statementVersionCount, item.QualityStatus, item.QualityReasons, errors.New("当前账号无接口访问权限：Tushare 三大报表接口")
+			}
+			if statementVersionCount == 0 {
+				return 0, "", nil, errLiveProbeContract("Tushare three-statement endpoints returned no version rows")
+			}
+			for _, category := range []string{"income_statement", "balance_sheet", "cash_flow_statement"} {
+				if !statementHasDatedMetrics[category] {
+					return statementVersionCount, "", nil, errLiveProbeContract("Tushare statement category has no dated version with mapped metrics: "+category)
+				}
+			}
+			return statementVersionCount, item.QualityStatus, item.QualityReasons, nil
 		})
 
 		run("valuations", func() (int, model.QualityStatus, []string, error) {
