@@ -144,6 +144,7 @@ WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?
 ORDER BY snapshot_ref ASC
+ORDER BY snapshot_ref ASC
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.system_as_of'))=?
 ORDER BY created_at DESC LIMIT 1`,
 		app.OrderBookFactsPayloadKind, symbol, purpose, systemAsOf.Format(time.RFC3339Nano),
