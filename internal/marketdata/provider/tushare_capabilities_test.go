@@ -1112,7 +1112,7 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
 	sections, err := client.FetchFundamentalStatements(nil, "600519.SH", 2026, 2)
 	if err != nil {
-		t.Fatalf("FetchFundamentals: %v", err)
+		t.Fatalf("FetchFundamentalStatements: %v", err)
 	}
 	if len(sections) != 3 {
 		t.Fatalf("expected three statement sections, got %d sections", len(sections))
