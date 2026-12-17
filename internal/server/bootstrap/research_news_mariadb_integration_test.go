@@ -664,11 +664,16 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 
 		t.Run("pit_invisible", func(t *testing.T) {
+			currentRecord, err := f.query.GetEvidence(ctx, f.getRequest())
+			if err != nil || currentRecord.AvailableAt == nil {
+				t.Fatalf("读取已核验的来源可用时间失败: record=%+v err=%v", currentRecord, err)
+			}
 			request := f.getRequest()
-			request.SystemAsOf = f.observation.ObservedAt.Add(-time.Second)
+			// 历史准入按来源公开时间判断；本地 Observation 晚于 cutoff 本身不构成拒绝理由。
+			request.SystemAsOf = currentRecord.AvailableAt.Add(-time.Second)
 			record, err := f.query.GetEvidence(ctx, request)
 			if err == nil {
-				t.Fatal("SystemAsOf 早于版本观察时间时仍返回了 Evidence")
+				t.Fatal("研究截止时间早于来源公开时间时仍返回了 Evidence")
 			}
 			if record.NewsID != "" || record.ContentExcerpt != nil {
 				t.Fatalf("PIT 不可见时泄露了内容 DTO: %+v", record)

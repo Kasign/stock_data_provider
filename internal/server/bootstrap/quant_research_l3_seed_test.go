@@ -313,8 +313,15 @@ func l3SeedPublishPolicy(
 func seedQuantResearchL3StatusFacts(t *testing.T, ctx context.Context, db *sql.DB, observedAt time.Time) {
 	t.Helper()
 	observed := observedAt.Add(-time.Hour)
+	statusDate, err := time.Parse("2006-01-02", l3SeedStatusDate)
+	if err != nil {
+		t.Fatalf("parse L3 status trade date: %v", err)
+	}
+	// 测试来源明确提供了交易日当晚的业务可用时间；本地采集/观察仍晚于 Run cutoff。
+	availableAt := time.Date(statusDate.Year(), statusDate.Month(), statusDate.Day(), 15, 0, 0, 0, time.UTC)
 	snapshot := model.SecurityTradingStatusSnapshot{
 		Symbol: l3SeedSymbol, TradeDate: l3SeedStatusDate,
+		AvailableAt: &availableAt,
 		RiskWarningStatus:       model.RiskWarningNormal,
 		SecurityName:            "招商银行",
 		NameEffectiveFrom:       "1991-01-01",
