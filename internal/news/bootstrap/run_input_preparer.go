@@ -103,6 +103,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	searchCandidates = filterCandidatesRelatedToTarget(searchCandidates, target.Symbol, targetName, &prepared.Diagnostics)
 	prepared.SearchStatus = string(searchResult.Status)
 	prepared.SearchCandidateCount = len(searchCandidates)
+	prepared.SearchOutcomes = buildPreparedSearchOutcomes(searchResult.Outcomes, nil)
 	prepared.SearchFailureCode = searchResult.FailureCode
 	if searchResult.Status == newsdomain.SearchSkipped {
 		prepared.SearchFailureCode = ""
