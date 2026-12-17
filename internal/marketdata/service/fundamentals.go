@@ -295,6 +295,9 @@ func (s *DataService) attachFundamentalStatements(
 	if s == nil || snapshot == nil || len(s.fundamentalStatementProviders) == 0 {
 		return nil
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	for _, statementProvider := range s.fundamentalStatementProviders {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -303,6 +306,7 @@ func (s *DataService) attachFundamentalStatements(
 		if hasFundamentalStatementProviderAttempt(snapshot, source) {
 			continue
 		}
+		snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_attempted:"+source)
 		sections, found := collected[source]
 		if !found {
 			var err error
@@ -325,7 +329,6 @@ func (s *DataService) attachFundamentalStatements(
 			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_incomplete:"+source)
 			continue
 		}
-		snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "fundamental_statements_provider_attempted:"+source)
 		for _, statementSection := range sections {
 			if !isFundamentalStatementCategory(statementSection.Category) ||
 				statementSection.Source != source || !hasIdentifiableSourceVersion(statementSection.SourceVersion) {
