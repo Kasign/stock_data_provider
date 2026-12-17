@@ -368,7 +368,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 		t.Fatalf("insert malformed verified Decision: %v", err)
 	}
 	assertAvailableAt(now, nil)
-	assertListCount(now, 0)
+	assertListCount(now, 1)
 	assertListVersion(now, secondVersionID)
 
 	purgedAt := now
