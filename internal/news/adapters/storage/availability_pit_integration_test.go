@@ -337,7 +337,7 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	// 保留期过后、载荷未清理时，仍允许追加来源核验决策；审核时间晚于 retention_until 不影响证据真实性。
 	// 决策 RecordedAt 必须晚于上一条决策，保留序列的时间单调性。
 	lateDecisionID := "availability-pit-decision-after-retention-" + suffix
-	lateDecisionAt := now.Add(time.Second)
+	lateDecisionAt := now.Add(-250 * time.Millisecond)
 	selectedEvidenceID := evidenceID
 	lateDecision := domain.AvailabilityDecision{
 		ID: lateDecisionID, VersionID: versionID, Sequence: 4,
@@ -350,13 +350,13 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	if err := repository.AppendAvailabilityDecision(ctx, lateDecision); err != nil {
 		t.Fatalf("append verified Decision after retention expiry: %v", err)
 	}
-	assertAvailableAt(lateDecisionAt.Add(time.Second), &candidateAvailableAt)
-	assertListCount(lateDecisionAt.Add(time.Second), 1)
+	assertAvailableAt(now, &candidateAvailableAt)
+	assertListCount(now, 1)
 
 	// PIT 读取必须独立验证 selected_evidence_id 属于 considered_evidence_ids；
 	// 即使数据库中存在绕过 Domain Validator 的异常历史决策，也不能采信。
 	invalidDecisionID := "availability-pit-decision-5-" + suffix
-	invalidDecisionAt := lateDecisionAt.Add(500 * time.Millisecond)
+	invalidDecisionAt := now.Add(-100 * time.Millisecond)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
 		(decision_id, version_id, decision_seq, status, selected_evidence_id,
 		 considered_evidence_ids, reason_code, review_rule_version,
@@ -367,8 +367,8 @@ func TestNewsAvailabilityPITResolverMariaDBIntegration(t *testing.T) {
 	); err != nil {
 		t.Fatalf("insert malformed verified Decision: %v", err)
 	}
-	assertAvailableAt(invalidDecisionAt.Add(time.Second), nil)
-	assertListCount(invalidDecisionAt.Add(time.Second), 1)
+	assertAvailableAt(now, nil)
+	assertListCount(now, 0)
 	assertListVersion(now, secondVersionID)
 
 	purgedAt := now
