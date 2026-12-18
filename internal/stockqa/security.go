@@ -119,6 +119,14 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
 		}
 	}
+	// Data 返回的总命中数超过候选列表时，列表是不完整的；不能让用户在截断列表中误选。
+	if snapshot.Total > len(snapshot.Items) {
+		return SecurityResolution{
+			Status: SecurityAmbiguous, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: fmt.Sprintf("证券搜索共匹配 %d 条，但仅返回 %d 条候选；请缩小证券查询范围后重试，不能从不完整列表中选择", snapshot.Total, len(snapshot.Items)),
+		}
+	}
 	if snapshot.Total > 1 || len(snapshot.Items) > 1 {
 		candidates := make([]SecurityRef, 0, len(snapshot.Items))
 		seenSymbols := make(map[string]struct{}, len(snapshot.Items))
