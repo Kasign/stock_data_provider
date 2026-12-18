@@ -87,7 +87,14 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	bars := make([]quantcontract.CloseSeriesBar, len(payload.Bars))
 	for index, bar := range payload.Bars {
 		bars[index] = quantcontract.CloseSeriesBar{
-			TradeDate: bar.TradeDate, Close: bar.Close, QualityStatus: string(bar.QualityStatus),
+			TradeDate:        bar.TradeDate,
+			Close:            bar.Close,
+			ProviderTime:     valueOrEmpty(bar.ProviderTime),
+			FetchedAt:        cloneStringPointer(bar.FetchedAt),
+			NormalizedAt:     cloneStringPointer(bar.NormalizedAt),
+			RecordedAt:       cloneStringPointer(bar.RecordedAt),
+			SystemObservedAt: cloneStringPointer(bar.SystemObservedAt),
+			QualityStatus:    string(bar.QualityStatus),
 		}
 	}
 	return quantcontract.CloseSeriesSnapshot{
@@ -115,6 +122,21 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 		},
 		Bars: bars,
 	}, nil
+}
+
+func valueOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func cloneStringPointer(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	return &copied
 }
 
 var _ quantcontract.DailyBarsCloseSeriesSnapshotCreator = (*quantDataSnapshotAdapter)(nil)
