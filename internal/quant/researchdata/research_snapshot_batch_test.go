@@ -185,6 +185,12 @@ func TestResearchDataSnapshotBatchValidateBindsAllDecisionDatesAndCalendar(t *te
 		"mixed trading calendar": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[1].TradingCalendarRef = "calendar:other"
 		},
+		"mixed feature adjustment algorithm": func(batch *ResearchDataSnapshotBatch) {
+			batch.Snapshots[1].FeatureAdjustmentAlgorithmVersion = "adjustment-v2"
+		},
+		"mixed outcome adjustment algorithm": func(batch *ResearchDataSnapshotBatch) {
+			batch.Snapshots[1].OutcomeAdjustmentAlgorithmVersion = "adjustment-v2"
+		},
 		"mixed caller": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[1].CallerRef = "service:other"
 		},

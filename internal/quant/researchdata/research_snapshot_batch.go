@@ -138,6 +138,8 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 	}
 	seenSnapshotRefs := make(map[string]struct{}, len(batch.Snapshots))
 	calendarRef := ""
+	featureAdjustmentAlgorithmVersion := ""
+	outcomeAdjustmentAlgorithmVersion := ""
 	for index, snapshot := range batch.Snapshots {
 		if snapshot.Validate(request.Requests[index]) != nil ||
 			snapshot.CallerRef != batch.CallerRef ||
@@ -157,8 +159,16 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 		seenSnapshotRefs[snapshot.SnapshotRef] = struct{}{}
 		if calendarRef == "" {
 			calendarRef = snapshot.TradingCalendarRef
-		} else if snapshot.TradingCalendarRef != calendarRef {
-			return fmt.Errorf("research data snapshot batch mixes trading calendar versions")
+			featureAdjustmentAlgorithmVersion = snapshot.FeatureAdjustmentAlgorithmVersion
+			outcomeAdjustmentAlgorithmVersion = snapshot.OutcomeAdjustmentAlgorithmVersion
+		} else {
+			if snapshot.TradingCalendarRef != calendarRef {
+				return fmt.Errorf("research data snapshot batch mixes trading calendar versions")
+			}
+			if snapshot.FeatureAdjustmentAlgorithmVersion != featureAdjustmentAlgorithmVersion ||
+				snapshot.OutcomeAdjustmentAlgorithmVersion != outcomeAdjustmentAlgorithmVersion {
+				return fmt.Errorf("research data snapshot batch mixes adjustment algorithm versions")
+			}
 		}
 	}
 	return nil
