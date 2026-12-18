@@ -13,11 +13,35 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
+type securityTradingStatusRevisionMetadata struct {
+	model.SecurityTradingStatusSnapshot
+	QualityDiagnostics []model.SecurityTradingStatusQualityDiagnostic `json:"quality_diagnostics,omitempty"`
+}
+
+func marshalSecurityTradingStatusRevisionMetadata(snapshot model.SecurityTradingStatusSnapshot) ([]byte, error) {
+	return json.Marshal(securityTradingStatusRevisionMetadata{
+		SecurityTradingStatusSnapshot: snapshot,
+		QualityDiagnostics:            append([]model.SecurityTradingStatusQualityDiagnostic(nil), snapshot.QualityDiagnostics...),
+	})
+}
+
+func unmarshalSecurityTradingStatusRevisionMetadata(payload []byte) (model.SecurityTradingStatusSnapshot, error) {
+	var metadata securityTradingStatusRevisionMetadata
+	if err := json.Unmarshal(payload, &metadata); err != nil {
+		return model.SecurityTradingStatusSnapshot{}, err
+	}
+	metadata.SecurityTradingStatusSnapshot.QualityDiagnostics = append(
+		[]model.SecurityTradingStatusQualityDiagnostic(nil), metadata.QualityDiagnostics...,
+	)
+	return metadata.SecurityTradingStatusSnapshot, nil
+}
+
 func securityTradingStatusRevisionHash(snapshot model.SecurityTradingStatusSnapshot) (string, error) {
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
-	payload, err := json.Marshal(fingerprint)
+	fingerprint.RecordedAt = nil
+	payload, err := marshalSecurityTradingStatusRevisionMetadata(fingerprint)
 	if err != nil {
 		return "", err
 	}
@@ -41,9 +65,10 @@ func (s *Store) SaveSecurityTradingStatus(ctx context.Context, snapshot *model.S
 	if _, err := time.Parse("2006-01-02", snapshot.TradeDate); err != nil {
 		return fmt.Errorf("security-trading-status trade_date is invalid: %w", err)
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
-	stored.SystemObservedAt = nil
-	metadata, err := json.Marshal(&stored)
+	stored.RecordedAt = nil
+	metadata, err := marshalSecurityTradingStatusRevisionMetadata(stored)
 	if err != nil {
 		return err
 	}
@@ -78,8 +103,8 @@ VALUES (?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`,
 	return tx.Commit()
 }
 
-// ListSecurityTradingStatusAsOf returns each provider's latest recorded version for a security date
-// up to the supplied system-observation timestamp. It never reads live Providers.
+// ListSecurityTradingStatusAsOf 返回指定证券和交易日的全部本地修订。
+// recorded_at 只作入库审计，Service 必须按来源 AvailableAt 与研究截止时间选择版本；本方法不回源 Provider。
 func (s *Store) ListSecurityTradingStatusAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) ([]model.SecurityTradingStatusSnapshot, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB security-trading-status revision storage disabled")
@@ -90,17 +115,12 @@ func (s *Store) ListSecurityTradingStatusAsOf(ctx context.Context, symbol, trade
 	if _, err := time.Parse("2006-01-02", tradeDate); err != nil {
 		return nil, fmt.Errorf("security-trading-status trade_date is invalid: %w", err)
 	}
+	// recorded_at 是系统审计时间；返回所有修订，由 Service 按来源 AvailableAt 选择历史版本。
 	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_security_trading_status_versions AS v
-WHERE v.symbol=? AND v.trade_date=? AND v.recorded_at<=?
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_security_trading_status_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.trade_date=v.trade_date AND newer.source=v.source
-      AND newer.recorded_at<=?
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
-ORDER BY v.recorded_at DESC, v.source ASC`, symbol, tradeDate, asOfText, asOfText)
+WHERE v.symbol=? AND v.trade_date=?
+ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, tradeDate)
 	if err != nil {
 		return nil, fmt.Errorf("query security-trading-status revisions as of %s: %w", asOfText, err)
 	}
@@ -112,15 +132,16 @@ ORDER BY v.recorded_at DESC, v.source ASC`, symbol, tradeDate, asOfText, asOfTex
 		if err := rows.Scan(&metadata, &recordedAtText); err != nil {
 			return nil, err
 		}
-		var snapshot model.SecurityTradingStatusSnapshot
-		if err := json.Unmarshal(metadata, &snapshot); err != nil {
-			continue
+		snapshot, err := unmarshalSecurityTradingStatusRevisionMetadata(metadata)
+		if err != nil {
+			// PIT 读取不能跳过损坏修订再回退到较旧状态，否则会把未知的新状态伪装成历史事实。
+			return nil, fmt.Errorf("decode security-trading-status revision metadata: %w", err)
 		}
 		recordedAt, err := time.ParseInLocation("2006-01-02 15:04:05.000000", recordedAtText, time.UTC)
 		if err != nil {
 			return nil, fmt.Errorf("parse security-trading-status record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {

@@ -5,20 +5,20 @@ import (
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 // ownerSessionResearchflowIdentity adapts only a verified Owner Session
 // Principal. Owner Bearer and service credentials deliberately remain distinct.
 type ownerSessionResearchflowIdentity struct{}
 
-var _ researchflowapp.RequestIdentity = ownerSessionResearchflowIdentity{}
+var _ researchflowbootstrap.RequestIdentity = ownerSessionResearchflowIdentity{}
 
 func (ownerSessionResearchflowIdentity) AuthenticatedCallerRef(ctx context.Context) (string, error) {
 	principal, ok := platformsecurity.PrincipalFromContextValue(ctx)
 	if !ok || principal.Kind != platformsecurity.IdentityOwner ||
 		principal.AuthMethod != platformsecurity.AuthMethodOwnerSession || principal.Subject != "owner" {
-		return "", researchflowapp.ErrUnauthenticated
+		return "", researchflowbootstrap.ErrUnauthenticated
 	}
 	return principal.Subject, nil
 }

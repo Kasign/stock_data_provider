@@ -48,3 +48,12 @@ func (s *Server) tradingCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, snapshot)
 }
+
+func (s *Server) latestTradingDay(w http.ResponseWriter, r *http.Request) {
+	date, err := s.trading.LatestTradingDay(r.Context())
+	if err != nil {
+		writeDomainErr(w, err, requestID(r))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"trading_day": date})
+}

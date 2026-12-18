@@ -12,6 +12,7 @@ type Candidate struct {
 	PublisherDomain string
 	Title           string
 	ProviderSummary string
+	SubjectRefs     []string
 	RawURL          string
 	CanonicalURL    string
 	PublishedAtRaw  string

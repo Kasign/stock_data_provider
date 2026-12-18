@@ -23,7 +23,6 @@
     "confidence_method_version": null,
     "quality_status": "valid",
     "content_level": "snippet",
-    "authorization_ref": "auth_news_001",
     "limitations": [
       "source_attribution_required",
       "snippet_only"

@@ -37,7 +37,7 @@
 
 | policy_owner | subject_ref 来源 | resource_ref | purpose_code | content_level |
 |---|---|---|---|---|
-| data | Server 注入的可信 Principal/Scope Context 中的逻辑 caller principal；同进程调用直接继承可信 Context。Remote Adapter 的 Service Credential 只认证 Adapter，subject_ref 仍取可信调用主体，绝不保存原始 API Key；禁止客户端自报 | Data 不可变查询 snapshot_ref | quant_analysis / research_analysis / risk_review | full |
+| data | Server 注入的可信 Principal/Scope Context 中的逻辑 caller principal；Root HTTP 入口由 Owner Session/受控 Owner Bearer 认证后注入，同进程调用直接继承可信 Context。当前不使用 Data API Key 或 Remote HTTP Adapter；subject_ref 禁止由客户端自报 | Data 不可变查询 snapshot_ref | quant_analysis / research_analysis / risk_review | full |
 | news | 可信 caller_ref（Research/Researchflow/授权用户主体） | 实际 News Evidence/版本资源引用；Provider/Source/Endpoint 策略版本进入组合快照 | research_analysis / risk_review / user_display | metadata / summary / snippet / full |
 | quant | 可信调用主体；MVP 为 Researchflow service principal | Quant result_id | quant_analysis | full |
 | research | 可信调用主体；MVP 为 Researchflow service principal | Research evidence_id | research_analysis / risk_review | 按实际返回内容选择 |
@@ -88,9 +88,9 @@
 | GOV006-FP-01 | 公共 Fingerprint | 四个 Golden | 从 AuthorizationRef + PolicySnapshot 重新构造 fingerprint_input；JCS 后 SHA-256 必须等于 expected_sha256 和 decision_fingerprint | CI 失败 |
 | GOV006-FP-02 | 公共 Fingerprint | 修改 policies 中任意一项 policy_type/ref/version，或漏掉一项 | 摘要必须变化；旧 fingerprint 不再匹配 | CI 失败 |
 | GOV006-FP-03 | 公共 Fingerprint | 仅修改 authorization_ref 或 decision_fingerprint | fingerprint_input 不变；避免把引用自身或摘要自身递归纳入摘要 | CI 失败 |
-| GOV006-DATA-01 | Data Owner | 有效 API Key、可信 principal、指定 snapshot_ref、purpose=research_analysis | subject_ref 由认证上下文派生；resource_ref 对应不可变 snapshot；记录全部 Data 策略版本 | 不允许从请求体覆盖主体或资源 |
+| GOV006-DATA-01 | Data Owner | 有效 Owner Session/受控 Owner Bearer，或可信进程内 Service Principal；指定 snapshot_ref、purpose=research_analysis | subject_ref 由 Server 认证/调用上下文派生；resource_ref 对应不可变 snapshot；记录全部 Data 策略版本 | 不允许从请求体、Header 或 Query 自报主体/资源；不使用 Data API Key |
 | GOV006-DATA-03 | Data Owner / 跨契约绑定 | DATA-CTR-008 Snapshot Manifest Golden + GOV-CTR-006 Data AuthorizationRef Golden | AuthorizationRef.subject_ref 必须等于 Manifest.caller_ref；AuthorizationRef.resource_ref 必须逐字等于 Manifest.snapshot_ref；purpose_code 必须一致；Manifest fingerprint 必须复算有效 | 任一引用不一致、资源引用不是内容寻址 snapshot_ref 或指纹不匹配均拒绝 |
-| GOV006-DATA-02 | Data Owner | 无效/缺失/撤销 API Key，或 snapshot 不存在/不属于当前 principal | 不签发 allowed；不得返回受限数据 | denied/unknown + 无数据正文 |
+| GOV006-DATA-02 | Data Owner | 缺失/无效/过期 Owner Session、无效 Owner Bearer、非可信进程内 Principal，或 snapshot 不存在/不属于当前 principal | 不签发 allowed；不得返回受限数据 | denied/unknown + 无数据正文 |
 | GOV006-NEWS-01 | News Owner | Provider Output + Source + Endpoint 三类策略均参与 | PolicySnapshot 完整包含三类实际生效版本；resource_ref 指向精确 Evidence 版本 | 缺一策略即测试失败 |
 | GOV006-NEWS-02 | News Owner | source 条款要求 attribution，条件尚未满足 | 返回 conditional 和稳定 condition_code；不得把正文交给调用方 | 仅返回允许的 metadata，不返回受限正文 |
 | GOV006-NEWS-03 | News Owner | attribution 条件满足后重新请求 | 签发新的 allowed AuthorizationRef；新引用有新 fingerprint；不得原地修改旧引用 | 旧 conditional 仍不可用于读取 |
@@ -112,7 +112,7 @@ JSON Schema 负责单对象结构约束；跨对象和运行时语义不得假�
 1. **Schema Validator**：Draft 2020-12；必须启用 format assertion，而不是只把 date-time 当注释。
 2. **Snapshot/Time Validator**：校验 authorization_ref.policy_version == policy_snapshot.snapshot_ref；policies 非空；Schema 校验完整对象唯一，Validator 进一步按 (policy_type, policy_ref, policy_version) tuple 去重并严格字典序排序；expires_at 非 null 时必须严格晚于 decided_at。
 3. **Fingerprint Verifier**：根据 PolicySnapshot 重建 evaluated_policy_versions，再执行 RFC 8785 JCS + SHA-256；不信任调用方传入的 fingerprint_input/canonical_json。
-4. **Owner Authorization Test**：每个 Owner 自己验证 subject_ref、resource_ref、purpose_code、content_level 与可信认证上下文和真实资源的绑定关系；Data subject_ref 必须来自 Server 注入的可信 Principal/Scope Context，原始 API Key 只能作为认证凭证，不得成为主体引用。
+4. **Owner Authorization Test**：每个 Owner 自己验证 subject_ref、resource_ref、purpose_code、content_level 与可信认证上下文和真实资源的绑定关系；Data subject_ref 必须来自 Server 注入的 Owner Session/受控 Owner Bearer Principal，或可信进程内调用主体。当前不使用 Data API Key，不接受请求方自报主体。
 5. **Read-time Gate**：消费者必须调用资源 Owner 的当前授权检查；不得仅在任务创建时检查一次后长期缓存 allowed。
 6. **Race Test**：授权检查与正文读取必须处于可证明一致的策略版本边界；无法证明时 fail closed。
 

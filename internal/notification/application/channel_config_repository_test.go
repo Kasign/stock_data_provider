@@ -16,11 +16,21 @@ type channelConfigRepositoryStub struct {
 	err      error
 }
 
-func (s channelConfigRepositoryStub) Create(context.Context, domain.ChannelConfigSnapshot) (string, bool, error) {
+func (s channelConfigRepositoryStub) Create(_ context.Context, snapshot domain.ChannelConfigSnapshot) (string, bool, error) {
+	if s.found && s.snapshot.ChannelRef == snapshot.ChannelRef &&
+		s.snapshot.ConfigVersion == snapshot.ConfigVersion &&
+		s.snapshot.ChannelKind == snapshot.ChannelKind && s.snapshot.Enabled == snapshot.Enabled &&
+		s.snapshot.SecretRef == snapshot.SecretRef {
+		return s.digest, true, nil
+	}
 	return s.digest, false, nil
 }
 
 func (s channelConfigRepositoryStub) Get(context.Context, string, int64) (domain.ChannelConfigSnapshot, string, bool, error) {
+	return s.snapshot, s.digest, s.found, s.err
+}
+
+func (s channelConfigRepositoryStub) GetLatest(context.Context, string) (domain.ChannelConfigSnapshot, string, bool, error) {
 	return s.snapshot, s.digest, s.found, s.err
 }
 
@@ -83,5 +93,29 @@ func TestLoadChannelConfigSnapshotPropagatesRepositoryAndContextErrors(t *testin
 	cancel()
 	if _, err := LoadChannelConfigSnapshot(ctx, repository, snapshot.ChannelRef, snapshot.ConfigVersion); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled context must be returned before repository access: %v", err)
+	}
+}
+
+func TestPublishChannelConfigSnapshotUsesExpectedVersionAndIsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	snapshot := validConfigRepositorySnapshot()
+	snapshot.ConfigVersion = 0
+	repository := channelConfigRepositoryStub{}
+	published, _, duplicate, err := PublishChannelConfigSnapshot(ctx, repository, 0, snapshot)
+	if err != nil || duplicate || published.ConfigVersion != 1 {
+		t.Fatalf("first publication: snapshot=%+v duplicate=%v err=%v", published, duplicate, err)
+	}
+
+	existing := snapshot
+	existing.ConfigVersion = 1
+	repository = channelConfigRepositoryStub{snapshot: existing, digest: strings.Repeat("a", 64), found: true}
+	published, _, duplicate, err = PublishChannelConfigSnapshot(ctx, repository, 0, snapshot)
+	if err != nil || !duplicate || published.ConfigVersion != 1 {
+		t.Fatalf("identical retry must be idempotent: snapshot=%+v duplicate=%v err=%v", published, duplicate, err)
+	}
+
+	repository.snapshot.ConfigVersion = 4
+	if _, _, _, err := PublishChannelConfigSnapshot(ctx, repository, 1, snapshot); !errors.Is(err, ErrChannelConfigVersionConflict) {
+		t.Fatalf("stale expected version must conflict: %v", err)
 	}
 }

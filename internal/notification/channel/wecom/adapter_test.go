@@ -38,7 +38,6 @@ func testSnapshot() domain.ChannelConfigSnapshot {
 func testRequest(format domain.TemplateFormat) domain.ChannelSendRequest {
 	return domain.ChannelSendRequest{
 		DeliveryID: "delivery-1",
-		Target:     domain.RecipientTarget{RecipientRef: "recipient-1", ChannelRef: "wecom-test", ConfigVersion: 1, AdapterTargetRef: "group-1"},
 		Content: domain.RenderedContent{
 			TemplateID: "test", TemplateVersion: 1,
 			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),

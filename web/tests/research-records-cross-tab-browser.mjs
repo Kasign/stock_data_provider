@@ -24,6 +24,13 @@ const reportKey = "stock-provider-webui.research-reports.v1";
 const note = (id, title, content, updatedAt = "2026-11-04T01:00:00.000Z") => ({ id, title, content, symbol: "600519.SH", taskId: "task-1", runId: "run-1", tags: ["基本面"], createdAt: "2026-11-03T01:00:00.000Z", updatedAt });
 const report = (id = "report-1", runId = "run-1") => ({ id, runId, taskId: "task-1", analysisBase: "/analysis-api", symbols: ["600519.SH"], status: "completed", corePass: true, asOf: "2026-11-04T09:30:00+08:00", createdAt: "2026-11-04T01:00:00.000Z", result: { run_id: runId, status: "completed", request: { symbols: ["600519.SH"], as_of: "2026-11-04T09:30:00+08:00" }, quality: { core_pass: true }, signals: [], warnings: ["<img src=x onerror=alert(1)>", ...Array.from({ length: 24 }, (_, index) => "长报告滚动验收内容 " + (index + 1))] } });
 
+const switchSub = async (page, sub) => {
+  await page.locator(`[data-subview-tabs="research"] [data-subview="${sub}"]`).click();
+  await page.locator(`#research-panel-${sub}`).waitFor({ state: "visible" });
+};
+const syncKey = async (page, key) => page.evaluate(k =>
+  window.dispatchEvent(new StorageEvent("storage", { key: k, newValue: localStorage.getItem(k) })), key);
+
 try {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
@@ -42,6 +49,8 @@ try {
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
     await page.locator("#research-note-form").waitFor({ state: "attached" });
     await page.locator('.nav-link[data-view="research"]').click();
+    await page.locator('[data-subview-tabs="research"] [data-subview="notes"]').click();
+    await page.locator("#research-panel-notes").waitFor({ state: "visible" });
   }
 
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: noteKey, item: note("note-1", "初始笔记", "初始内容") });
@@ -147,7 +156,12 @@ try {
   assert.equal(recreated.length, 1);
   assert.notEqual(recreated[0].id, "note-1", "deleted record must only be preserved as a new note with a new ID");
 
+  // 研究报告在 research 的报告分区，与前面的研究记录分区分开。
+  await first.locator('[data-subview-tabs="research"] [data-subview="report"]').click();
+  await first.locator("#research-panel-report").waitFor({ state: "visible" });
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: reportKey, item: report() });
+  // 显式派发 storage 事件，走页面真实的跨标签同步处理器。
+  await syncKey(first, reportKey);
   await first.locator(".research-report-card").filter({ hasText: "run-1" }).waitFor();
   await first.locator("#research-report-search").fill("600519");
   await first.locator('[data-report-action="open-report"]').click();
@@ -178,6 +192,7 @@ try {
   await first.locator("#research-report-list:not([hidden])").waitFor();
   assert.equal(await first.locator("#research-report-detail").isVisible(), false, "back action restores the report list");
   assert.equal(await first.locator("#research-report-search").inputValue(), "600519", "back action preserves the report search filter");
+  await switchSub(first, "notes");
   await first.locator('[data-note-action="edit"][data-note-id="' + recreated[0].id + '"]').click();
   await first.locator("#research-note-title").fill("冲突中的旧草稿");
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), {
@@ -188,7 +203,9 @@ try {
   await first.locator("#research-note-feedback").filter({ hasText: "已被其他标签页修改" }).waitFor();
   assert.equal(await first.locator(".research-note-conflict-actions").isVisible(), true);
 
+  await switchSub(first, "report");
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: reportKey, item: report() });
+  await syncKey(first, reportKey);
   await first.locator(".research-report-card").filter({ hasText: "run-1" }).waitFor();
   assert.equal(await first.locator("#research-report-count").textContent(), "显示 1 / 1 份报告");
   await first.locator("#research-report-search").fill("no-such-report");
@@ -209,9 +226,12 @@ try {
   assert.equal(reportLinkedNotes[0].taskId, "task-1");
   assert.equal(reportLinkedNotes[0].symbol, "600519.SH");
 
+  await switchSub(first, "report");
   await first.locator('[data-report-action="open-report"]').click();
   await first.locator("#research-report-detail:not([hidden])").waitFor();
   await second.evaluate(key => localStorage.removeItem(key), reportKey);
+  await syncKey(first, reportKey);
+  await switchSub(first, "report");
   await first.locator("#research-report-list").getByText("尚无归档报告。").waitFor();
   assert.equal(await first.locator("#research-report-detail").isVisible(), false, "cross-tab report deletion closes the stale detail workspace");
   await first.locator("#research-report-feedback").filter({ hasText: "其他标签页删除" }).waitFor();
@@ -224,10 +244,18 @@ try {
     localStorage.setItem(noteKey, JSON.stringify([clearNote]));
     localStorage.setItem(reportKey, JSON.stringify([clearReport]));
   }, { noteKey, reportKey, clearNote, clearReport });
+  await syncKey(first, noteKey);
+  await syncKey(first, reportKey);
+  await switchSub(first, "notes");
   await first.locator(".research-note-card").filter({ hasText: "待清理笔记" }).waitFor();
+  await switchSub(first, "report");
   await first.locator(".research-report-card").filter({ hasText: "run-1" }).waitFor();
   await second.evaluate(() => localStorage.clear());
+  await syncKey(first, noteKey);
+  await syncKey(first, reportKey);
+  await switchSub(first, "notes");
   await first.locator("#research-note-list").getByText("尚无研究记录。").waitFor();
+  await switchSub(first, "report");
   await first.locator("#research-report-list").getByText("尚无归档报告。").waitFor();
 
   for (const width of [320, 768, 1280, 1600]) {

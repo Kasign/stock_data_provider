@@ -255,6 +255,107 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 	}
 }
 
+func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.T) {
+	if os.Getenv("PLATFORM_STORAGE_INTEGRATION") != "1" {
+		t.Skip("set PLATFORM_STORAGE_INTEGRATION=1 to run Researchflow MariaDB integration tests")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?parseTime=true",
+		os.Getenv("PLATFORM_MARIADB_USER"), os.Getenv("PLATFORM_MARIADB_PASSWORD"),
+		os.Getenv("PLATFORM_MARIADB_ADDR"), os.Getenv("PLATFORM_MARIADB_DATABASE"))
+	config, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector, err := mysql.NewConnector(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := platformstorage.OpenSQL(ctx, connector, platformstorage.DefaultSQLConfig())
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
+	defer db.Close()
+	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
+		t.Fatalf("apply Researchflow migrations: %v", err)
+	}
+	repository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	now := time.Now().UTC()
+	runRef := "finalize-result-run-" + suffix
+	stageRef := "finalize-result-stage-" + suffix
+	fingerprint := "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	templateFingerprint := "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	record := application.CreateRunRecord{
+		Scope:       application.IdempotencyScope{CallerRef: "researchflow-result-test", Operation: "CreateRun", Key: "result-" + suffix},
+		Fingerprint: fingerprint,
+		Run: domain.Run{
+			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
+			TemplateRef: "result-template", TemplateVersion: "v1", TemplateFingerprint: templateFingerprint,
+			InputSnapshotRefs: []string{}, CorrelationID: "result-correlation-" + suffix,
+		},
+		Stages: []domain.Stage{{
+			Ref: stageRef, RunRef: runRef, Code: "context", Status: domain.StagePending,
+			Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1",
+			DiagnosticRefs: []string{}, ReasonCodes: []string{},
+		}},
+		ResolvedTemplate: template.ResolvedTemplate{
+			Ref: "result-template", Version: "v1", Fingerprint: templateFingerprint,
+			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
+		},
+		Parameters: json.RawMessage(`{}`),
+	}
+	if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
+		t.Fatalf("CreateRunAtomic: %v", err)
+	}
+	stamp := formatResearchflowTimeValue(now)
+	if _, err := db.ExecContext(ctx, `UPDATE researchflow_runs SET status = ?, version = version + 1, started_at = ? WHERE run_ref = ?`,
+		string(domain.RunRunning), stamp, runRef); err != nil {
+		t.Fatalf("start fixture Run: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE researchflow_stages SET status = ?, version = version + 1, started_at = ?, finished_at = ? WHERE stage_ref = ?`,
+		string(domain.StageSucceeded), stamp, stamp, stageRef); err != nil {
+		t.Fatalf("finish fixture Stage: %v", err)
+	}
+
+	payload := json.RawMessage(`{"schema_version":"2.4.0","run_ref":"` + runRef + `"}`)
+	input := completeFinalizationForTest()
+	input.RunRef = runRef
+	// The fixture above moves the Run from created version 1 to running version 2.
+	input.ExpectedVersion = 2
+	input.ResultSummaryRef = "result-summary-" + suffix
+	input.OutboxRef = "result-outbox-" + suffix
+	input.ResultRef = "result-result-" + suffix
+	input.ResultSchemaVersion = "2.4.0"
+	input.ResultPayload = payload
+	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
+	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
+		t.Fatalf("FinalizeRun updated=%v err=%v", updated, err)
+	}
+
+	stored, err := repository.GetRunResult(ctx, runRef)
+	if err != nil {
+		t.Fatalf("GetRunResult: %v", err)
+	}
+	if stored.ResultRef != input.ResultRef || stored.RunRef != runRef ||
+		stored.SchemaVersion != input.ResultSchemaVersion || string(stored.Payload) != string(payload) {
+		t.Fatalf("stored RunResult = %+v, want ref=%s run=%s", stored, input.ResultRef, runRef)
+	}
+	aggregate, err := repository.GetRunDomain(ctx, runRef)
+	if err != nil {
+		t.Fatalf("GetRun: %v", err)
+	}
+	if aggregate.Run.ResultRef == nil || *aggregate.Run.ResultRef != input.ResultRef {
+		t.Fatalf("finalized Run result_ref = %v, want %s", aggregate.Run.ResultRef, input.ResultRef)
+	}
+}
+
 func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	_, err := repository.FinalizeRun(context.Background(), RunFinalization{
@@ -267,6 +368,52 @@ func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 	}
 	if errors.Is(err, sql.ErrConnDone) {
 		t.Fatalf("incomplete summary reached the database: %v", err)
+	}
+}
+
+func completeFinalizationForTest() RunFinalization {
+	return RunFinalization{
+		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
+		SummarySchemaVersion: "v1", OutboxRef: "outbox-1",
+		TerminalStatus: domain.RunSucceeded,
+		Summary: domain.ResultSummary{
+			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
+			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
+			DegradedStageCodes: []string{}, BlockedStageCodes: []string{},
+			ReasonCodes: []string{}, Coverage: 1, QualityStatus: "valid",
+			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
+		},
+	}
+}
+
+func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
+	repository := &MySQLRunRepository{db: &sql.DB{}}
+	input := completeFinalizationForTest()
+	input.ResultRef = "result-1"
+	_, err := repository.FinalizeRun(context.Background(), input)
+	if err == nil || errors.Is(err, sql.ErrConnDone) {
+		t.Fatalf("partial RunResult identity reached database or passed: %v", err)
+	}
+}
+
+func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
+	repository := &MySQLRunRepository{db: &sql.DB{}}
+	for name, payload := range map[string]json.RawMessage{
+		"wrong_run":     json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-2"}`),
+		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","run_ref":"run-1"}`),
+		"not_an_object": json.RawMessage(`[]`),
+		"invalid_json":  json.RawMessage(`{"schema_version":`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			input := completeFinalizationForTest()
+			input.ResultRef = "result-1"
+			input.ResultSchemaVersion = "2.4.0"
+			input.ResultPayload = payload
+			_, err := repository.FinalizeRun(context.Background(), input)
+			if err == nil || errors.Is(err, sql.ErrConnDone) {
+				t.Fatalf("unbound RunResult payload reached database or passed: %v", err)
+			}
+		})
 	}
 }
 
@@ -494,29 +641,35 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
 		},
 	}
+	input.ResultRef = "rollback-result-" + suffix
+	input.ResultSchemaVersion = "2.4.0"
+	input.ResultPayload = json.RawMessage(`{"schema_version":"2.4.0","run_ref":"` + runRef + `"}`)
 	if updated, err := repository.FinalizeRun(ctx, input); err == nil || updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v, want failed transaction", updated, err)
 	}
 
 	var status string
 	var version uint64
-	var summaryRef sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT status, version, result_summary_ref
-		FROM researchflow_runs WHERE run_ref = ?`, runRef).Scan(&status, &version, &summaryRef); err != nil {
+	var summaryRef, resultRef sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT status, version, result_summary_ref, result_ref
+		FROM researchflow_runs WHERE run_ref = ?`, runRef).Scan(&status, &version, &summaryRef, &resultRef); err != nil {
 		t.Fatalf("read Run after rollback: %v", err)
 	}
-	if domain.RunStatus(status) != domain.RunRunning || version != 2 || summaryRef.Valid {
-		t.Fatalf("Run changed despite Outbox failure: status=%s version=%d summary_ref=%v", status, version, summaryRef)
+	if domain.RunStatus(status) != domain.RunRunning || version != 2 || summaryRef.Valid || resultRef.Valid {
+		t.Fatalf("Run changed despite Outbox failure: status=%s version=%d summary_ref=%v result_ref=%v", status, version, summaryRef, resultRef)
 	}
-	var summaryCount, outboxCount int
+	var summaryCount, outboxCount, runResultCount int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE run_ref = ?", runRef).Scan(&summaryCount); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ?", runRef).Scan(&outboxCount); err != nil {
 		t.Fatal(err)
 	}
-	if summaryCount != 0 || outboxCount != 0 {
-		t.Fatalf("partial finalization persisted: summaries=%d outbox=%d, want 0/0", summaryCount, outboxCount)
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_run_results WHERE run_ref = ?", runRef).Scan(&runResultCount); err != nil {
+		t.Fatal(err)
+	}
+	if summaryCount != 0 || outboxCount != 0 || runResultCount != 0 {
+		t.Fatalf("partial finalization persisted: summaries=%d run_results=%d outbox=%d, want 0/0/0", summaryCount, runResultCount, outboxCount)
 	}
 }
 

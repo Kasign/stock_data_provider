@@ -18,3 +18,11 @@ DONE 仅限已覆盖场景。新增部署恢复、跨进程故障或状态机修
 ## 原始记录
 
 完整历史执行记录保留于 [各个子任务完成状态.md](./各个子任务完成状态.md)。
+
+
+## 统一 Run 总预算（2026-12）
+
+- Researchflow 默认总预算为 120 分钟，可由 Server 配置 `RESEARCHFLOW_RUN_DEADLINE` 覆盖。
+- 预算从 HTTP 创建入口开始计算，覆盖 Quant 输入准备、Run 创建、排队、全部 Stage 与重试；CreateRun 持久化的 Deadline 会扣除输入准备已消耗的时间。
+- Stage/Attempt 不再拥有独立业务超时；所有执行只受同一个 Run Deadline 约束。历史 Attempt timeout 字段不进入模板序列化、指纹或执行。
+- Worker 仍使用数据库时钟校验 Run Deadline，Lease 续租仍受 Run Deadline 限制；取消、Heartbeat、Fencing 和故障恢复保持不变。

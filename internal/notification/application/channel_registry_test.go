@@ -42,10 +42,6 @@ func channelRegistryTestSnapshot() domain.ChannelConfigSnapshot {
 func channelRegistryTestRequest(snapshot domain.ChannelConfigSnapshot) domain.ChannelSendRequest {
 	return domain.ChannelSendRequest{
 		DeliveryID: "delivery-1", IdempotencyKey: "delivery-key-1",
-		Target: domain.RecipientTarget{
-			RecipientRef: "recipient-1", ChannelRef: snapshot.ChannelRef,
-			ConfigVersion: snapshot.ConfigVersion, AdapterTargetRef: "target-opaque-1",
-		},
 		Content: domain.RenderedContent{
 			TemplateID: "template-1", TemplateVersion: 1,
 			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
@@ -95,7 +91,7 @@ func TestBoundChannelAdapterValidatesRequestBeforeCallingAdapter(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := channelRegistryTestRequest(adapter.snapshot)
-	request.Target.ConfigVersion++
+	request.DeliveryID = ""
 	result, err := resolved.Send(context.Background(), request)
 	if !errors.Is(err, domain.ErrInvalidChannelSendRequest) ||
 		result.Outcome != domain.ChannelOutcomeNotSent || adapter.calls != 0 {

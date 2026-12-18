@@ -81,6 +81,15 @@ func validateSourceRegistration(registration app.SourceEndpointRegistration) err
 	} else if registration.EndpointPolicyVersionID != "" {
 		return ErrInvalidSourceCatalog
 	}
+	if registration.ProviderCode != "" {
+		if !validCatalogID(registration.ProviderCode) ||
+			!validCatalogID(registration.ProviderOutputPolicyRef) ||
+			!validCatalogID(registration.ProviderOutputPolicyVersionID) {
+			return ErrInvalidSourceCatalog
+		}
+	} else if registration.ProviderOutputPolicyRef != "" || registration.ProviderOutputPolicyVersionID != "" {
+		return ErrInvalidSourceCatalog
+	}
 	if registration.MaxResponseBytes < 0 || registration.MaxResponseBytes > 16<<20 {
 		return ErrInvalidSourceCatalog
 	}
@@ -91,7 +100,7 @@ func validateSourceRegistration(registration app.SourceEndpointRegistration) err
 		registration.URL != strings.TrimSpace(registration.URL) ||
 		registration.AccessMethod == "" ||
 		len(registration.URLPolicy.AllowedSchemes) == 0 ||
-		len(registration.URLPolicy.AllowedHosts) == 0 {
+		(len(registration.URLPolicy.AllowedHosts) == 0 && !registration.URLPolicy.AllowAnyHost) {
 		return ErrInvalidSourceCatalog
 	}
 	if decision := domain.EvaluateSourceURL(registration.URL, registration.URLPolicy); !decision.Allowed {

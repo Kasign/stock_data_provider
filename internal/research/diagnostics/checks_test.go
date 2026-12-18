@@ -259,8 +259,8 @@ func validEvidenceSnapshot(t *testing.T, quality researchevidence.QualityStatus)
 		SubjectRefs: []string{"600000.SH"}, PublishedAt: &published, AvailableAt: &available,
 		SystemObservedAt: available.Add(time.Minute), SystemAsOf: available.Add(time.Hour),
 		Stance: researchevidence.StanceSupports, QualityStatus: quality,
-		ContentLevel: researchevidence.ContentSnippet, AuthorizationRef: "auth_diagnostic",
-		Limitations: []string{"snippet_only"},
+		ContentLevel: researchevidence.ContentSnippet,
+		Limitations:  []string{"snippet_only"},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
@@ -301,8 +301,8 @@ func TestEvidenceCheckMapsQualityStatesWithoutExposingEvidence(t *testing.T) {
 					t.Errorf("diagnostic exposes sensitive attribute %q", forbidden)
 				}
 			}
-			if result.Observation.SafeMessage == value.SourceRef || result.Observation.SafeMessage == value.AuthorizationRef {
-				t.Fatal("diagnostic message exposes source or authorization reference")
+			if result.Observation.SafeMessage == value.SourceRef {
+				t.Fatal("diagnostic message exposes source reference")
 			}
 			if strings.Contains(result.Observation.SafeMessage, "授权复核") {
 				t.Fatal("snapshot-only Evidence check must not claim an Owner authorization decision")

@@ -36,8 +36,10 @@ func (p *securityTradingStatusTestProvider) FetchSecurityTradingStatus(context.C
 var _ provider.SecurityTradingStatusProvider = (*securityTradingStatusTestProvider)(nil)
 
 func validSecurityTradingStatusFixture(source string) *model.SecurityTradingStatusSnapshot {
+	// Fixture 来源明确声明了交易日收盘后的可用时间；本地观察时间不参与历史准入。
+	availableAt := time.Date(2026, 10, 22, 7, 0, 0, 0, time.UTC)
 	return &model.SecurityTradingStatusSnapshot{
-		Symbol: "600519.SH", TradeDate: "2026-10-22",
+		Symbol: "600519.SH", TradeDate: "2026-10-22", AvailableAt: &availableAt,
 		SecurityName: "*ST贵州", NameEffectiveFrom: "2026-10-20",
 		RiskWarningStatus: model.RiskWarningApplied, DelistingStatus: model.DelistingStatusNormal,
 		ListingDate: "2026-10-20", ListingTradingDayNumber: 3, ListingStatusKnown: true,
@@ -45,6 +47,21 @@ func validSecurityTradingStatusFixture(source string) *model.SecurityTradingStat
 		SuspensionStatus: model.SuspensionStatusIntraday, SuspensionTiming: "09:30-10:00", SuspensionType: "S",
 		Source: source, SourceVersion: "fixture-v1", FetchedAt: time.Now().UTC(),
 		QualityStatus: model.QualityValid,
+	}
+}
+
+func TestSecurityTradingStatusAcceptsExactDateNameOnlyWithProvenance(t *testing.T) {
+	snapshot := validSecurityTradingStatusFixture("baostock")
+	snapshot.NameEffectiveFrom = ""
+	snapshot.NameEffectiveTo = ""
+	snapshot.SecurityNameSource = "baostock"
+	snapshot.SecurityNameSourceVersion = "baostock-query-all-stock-name-v1"
+	if err := validateSecurityTradingStatusSnapshot(snapshot.Symbol, snapshot.TradeDate, snapshot.Source, snapshot); err != nil {
+		t.Fatalf("dated name snapshot with source provenance should be accepted: %v", err)
+	}
+	snapshot.SecurityNameSourceVersion = ""
+	if err := validateSecurityTradingStatusSnapshot(snapshot.Symbol, snapshot.TradeDate, snapshot.Source, snapshot); err == nil {
+		t.Fatal("dated name snapshot without source version must be rejected")
 	}
 }
 
@@ -121,5 +138,55 @@ func TestSecurityTradingStatusRejectsFutureDateAndMissingProvider(t *testing.T) 
 	}
 	if futureProvider.calls != 0 {
 		t.Fatalf("future date must not call provider, calls=%d", futureProvider.calls)
+	}
+}
+
+func TestReusableHistoricalSecurityTradingStatusRequiresCompleteCoreFacts(t *testing.T) {
+	now := time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC)
+	valid := validSecurityTradingStatusFixture("tushare")
+	valid.FetchedAt = now.Add(-2 * time.Hour)
+	valid.SystemObservedAt = nil
+	got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{*valid}, valid.Symbol, valid.TradeDate, now)
+	if got == nil || got.Source != "tushare" {
+		t.Fatalf("expected reusable historical revision, got %+v", got)
+	}
+	if got == valid {
+		t.Fatal("cached revision must be returned as a defensive copy")
+	}
+
+	missingRisk := *valid
+	missingRisk.RiskWarningStatus = model.RiskWarningUnknown
+	missingRisk.SecurityName = ""
+	missingRisk.NameEffectiveFrom = ""
+	missingRisk.QualityStatus = model.QualityDegraded
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{missingRisk}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without risk-warning evidence must be refreshed")
+	}
+
+	missingSuspension := *valid
+	missingSuspension.SuspensionStatus = model.SuspensionStatusUnknown
+	missingSuspension.QualityStatus = model.QualityDegraded
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{missingSuspension}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without suspension evidence must be refreshed")
+	}
+
+	futureObservation := *valid
+	futureObservedAt := now.Add(time.Second)
+	futureObservation.SystemObservedAt = &futureObservedAt
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureObservation}, valid.Symbol, valid.TradeDate, now); got == nil {
+		t.Fatal("future local observation time must not block a revision with verified source availability")
+	}
+
+	futureAvailability := *valid
+	futureAvailableAt := now.Add(time.Second)
+	futureAvailability.AvailableAt = &futureAvailableAt
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{futureAvailability}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("source availability after now must not be reused")
+	}
+
+	unknownAvailability := *valid
+	unknownAvailability.AvailableAt = nil
+	if got := reusableHistoricalSecurityTradingStatus([]model.SecurityTradingStatusSnapshot{unknownAvailability}, valid.Symbol, valid.TradeDate, now); got != nil {
+		t.Fatal("revision without verified source availability must not be reused")
 	}
 }

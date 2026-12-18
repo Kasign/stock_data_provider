@@ -12,6 +12,8 @@ func TestDetectFeedFormatUsesExplicitContentType(t *testing.T) {
 	}{
 		{"application/rss+xml; charset=utf-8", FeedRSS},
 		{"Application/Atom+XML", FeedAtom},
+		{"application/xml; charset=utf-8", FeedXML},
+		{"text/xml", FeedXML},
 	}
 	for _, tc := range cases {
 		got, err := DetectFeedFormat(tc.contentType)
@@ -19,7 +21,7 @@ func TestDetectFeedFormatUsesExplicitContentType(t *testing.T) {
 			t.Fatalf("content_type=%q got=%q err=%v", tc.contentType, got, err)
 		}
 	}
-	for _, value := range []string{"", "text/xml", "application/xml", "text/html", "application/json", "invalid"} {
+	for _, value := range []string{"", "text/html", "application/json", "invalid"} {
 		if _, err := DetectFeedFormat(value); !errors.Is(err, ErrUnsupportedFeedContentType) {
 			t.Fatalf("content_type=%q err=%v", value, err)
 		}

@@ -2,13 +2,21 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	"example.com/stock-analysis-flow/internal/researchflow/state"
 )
+
+// ErrRunResultNotAvailable means a complete-report template has no sufficient
+// authoritative inputs for a report. Finalization must still persist ResultSummary.
+var ErrRunResultNotAvailable = errors.New("complete report is not available")
 
 type RunFinalizationSnapshotStore interface {
 	LoadRunFinalizationSnapshot(context.Context, string) (DeadlineFinalizationSnapshot, error)
@@ -24,6 +32,43 @@ type RunFinalizationRecord struct {
 	TerminalStatus       domain.RunStatus
 	TerminationReason    string
 	Summary              domain.ResultSummary
+	ResultRef            string
+	ResultSchemaVersion  string
+	ResultPayload        json.RawMessage
+}
+
+// RunResultProjectionRequest carries only immutable Run identity to the
+// projector. The projector must obtain protected source content through its
+// Owner Facades; it never receives caller-controlled Run identity.
+type RunResultProjectionRequest struct {
+	RunRef             string
+	SystemAsOf         time.Time
+	DeadlineAt         time.Time
+	TemplateRef        string
+	TemplateVersion    string
+	StageOutcomes      map[string]string
+	ExcludedStageCodes []string
+}
+
+// RunResultProjection is an already validated, persistable complete report.
+// An empty projection means no report is available; it must never become an
+// empty-shell RunResult.
+type RunResultProjection struct {
+	ResultRef     string
+	SchemaVersion string
+	Payload       json.RawMessage
+}
+
+// RunResultProjector is the sole producer of a complete report projection.
+type RunResultProjector interface {
+	ProjectRunResult(context.Context, RunResultProjectionRequest) (*RunResultProjection, error)
+}
+
+// TemplateOutputKindReader resolves the declared OutputKind of the exact
+// template version a Run was created from. Templates are immutable per version,
+// so the answer is stable for the lifetime of the Run.
+type TemplateOutputKindReader interface {
+	OutputKind(context.Context, string, string) (string, error)
 }
 
 type RunFinalizerConfig struct {
@@ -38,17 +83,19 @@ type RunFinalizationResult struct {
 // RunFinalizer aggregates a completed Stage set and delegates the atomic
 // ResultSummary + Outbox + Run transaction to Storage.
 type RunFinalizer struct {
-	store  RunFinalizationSnapshotStore
-	clock  DatabaseClock
-	ids    IDGenerator
-	config RunFinalizerConfig
+	store       RunFinalizationSnapshotStore
+	clock       DatabaseClock
+	ids         IDGenerator
+	projector   RunResultProjector
+	outputKinds TemplateOutputKindReader
+	config      RunFinalizerConfig
 }
 
-func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, ids IDGenerator, config RunFinalizerConfig) (*RunFinalizer, error) {
-	if store == nil || clock == nil || ids == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, ids IDGenerator, projector RunResultProjector, outputKinds TemplateOutputKindReader, config RunFinalizerConfig) (*RunFinalizer, error) {
+	if store == nil || clock == nil || ids == nil || outputKinds == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
 		return nil, errors.New("Researchflow run finalizer dependencies or configuration are invalid")
 	}
-	return &RunFinalizer{store: store, clock: clock, ids: ids, config: config}, nil
+	return &RunFinalizer{store: store, clock: clock, ids: ids, projector: projector, outputKinds: outputKinds, config: config}, nil
 }
 
 func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinalizationResult, error) {
@@ -91,12 +138,142 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
 		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
+	if reportBearingTerminal(run.Status, run.TerminationReason) {
+		// Only a template that explicitly declares a complete report may produce
+		// one. A summary-only template must never emit a RunResult, even when a
+		// projector happens to be assembled.
+		outputKind, err := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef, snapshot.Run.TemplateVersion)
+		if err != nil {
+			return RunFinalizationResult{}, fmt.Errorf("read workflow template output kind: %w", err)
+		}
+		switch outputKind {
+		case "", "summary_only":
+		case "complete_report":
+			if f.projector == nil {
+				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
+			}
+			// 报告投影仍属于 Run 的最终阶段，必须在 Run Deadline 内完成。
+			// LLM 的 ModelTimeout 是单次模型调用上限，Run Deadline 是整个 Run 的硬上限。
+			projectionCtx := ctx
+			var cancelProjection context.CancelFunc
+			if !snapshot.Run.DeadlineAt.IsZero() && now.Before(snapshot.Run.DeadlineAt) {
+				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
+				defer cancelProjection()
+			}
+			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
+				RunRef:             runRef,
+				SystemAsOf:         snapshot.Run.SystemAsOf,
+				DeadlineAt:         snapshot.Run.DeadlineAt,
+				TemplateRef:        snapshot.Run.TemplateRef,
+				TemplateVersion:    snapshot.Run.TemplateVersion,
+				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
+				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
+			})
+			if errors.Is(err, ErrRunResultNotAvailable) {
+				// 完整报告不可用时，Stage 结果仍保留；不能把没有完整报告的 Run 标记为 succeeded。
+				run = markCompleteReportUnavailable(run)
+				record.TerminalStatus = run.Status
+				record.Summary = *run.ResultSummary
+				break
+			}
+			if err != nil {
+				return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
+			}
+			if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
+				return RunFinalizationResult{}, err
+			}
+			resultRef, err := f.ids.NewRef(ctx, "run_result")
+			if err != nil {
+				return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
+			}
+			record.ResultRef = resultRef
+			record.ResultSchemaVersion = projection.SchemaVersion
+			record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+		default:
+			return RunFinalizationResult{}, fmt.Errorf("workflow template declares unsupported output kind %q", outputKind)
+		}
+	}
 	finalized, err := f.store.FinalizeRunResult(ctx, record)
 	if err != nil {
 		return RunFinalizationResult{}, fmt.Errorf("persist Researchflow Run finalization: %w", err)
 	}
 	if finalized {
 		run.ResultSummaryRef = &summaryRef
+		if record.ResultRef != "" {
+			value := record.ResultRef
+			run.ResultRef = &value
+		}
 	}
 	return RunFinalizationResult{Run: run, Finalized: finalized}, nil
+}
+
+func markCompleteReportUnavailable(run domain.Run) domain.Run {
+	if run.ResultSummary == nil {
+		return run
+	}
+	if run.Status == domain.RunSucceeded {
+		run.Status = domain.RunPartial
+	}
+	summary := *run.ResultSummary
+	summary.QualityStatus = "degraded"
+	if summary.ActionabilityStatus == "actionable" {
+		summary.ActionabilityStatus = "blocked"
+	}
+	found := false
+	for _, reason := range summary.ReasonCodes {
+		if reason == "complete_report_unavailable" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		summary.ReasonCodes = append(append([]string(nil), summary.ReasonCodes...), "complete_report_unavailable")
+		sort.Strings(summary.ReasonCodes)
+	}
+	run.ResultSummary = &summary
+	return run
+}
+
+func stageOutcomeStrings(values map[string]domain.StageStatus) map[string]string {
+	out := make(map[string]string, len(values))
+	for code, status := range values {
+		out[code] = string(status)
+	}
+	return out
+}
+
+func excludedStageCodes(values []domain.ExcludedStage) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		out = append(out, value.StageCode)
+	}
+	return out
+}
+
+func reportBearingTerminal(status domain.RunStatus, terminationReason string) bool {
+	return terminationReason == "" &&
+		(status == domain.RunSucceeded || status == domain.RunPartial || status == domain.RunFailed)
+}
+
+func validateRunResultProjection(projection *RunResultProjection, trustedRunRef string, expectedSystemAsOf time.Time) error {
+	if projection == nil {
+		return errors.New("Researchflow RunResult projector returned no projection")
+	}
+	if strings.TrimSpace(projection.ResultRef) == "" || projection.ResultRef != strings.TrimSpace(projection.ResultRef) ||
+		projection.SchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
+		len(projection.Payload) == 0 || !json.Valid(projection.Payload) ||
+		expectedSystemAsOf.IsZero() || expectedSystemAsOf.Location() != time.UTC {
+		return errors.New("Researchflow RunResult projection is incomplete or invalid")
+	}
+	var identity struct {
+		SchemaVersion string `json:"schema_version"`
+		RunRef        string `json:"run_ref"`
+		SystemAsOf    string `json:"system_as_of"`
+	}
+	if err := json.Unmarshal(projection.Payload, &identity); err != nil ||
+		identity.SchemaVersion != projection.SchemaVersion || identity.RunRef != trustedRunRef ||
+		identity.SystemAsOf != expectedSystemAsOf.UTC().Format(time.RFC3339Nano) {
+		return errors.New("Researchflow RunResult payload is not bound to the finalizing Run and its SystemAsOf")
+	}
+	return nil
 }

@@ -18,6 +18,7 @@ import (
 	notificationapplication "example.com/stock-analysis-flow/internal/notification/application"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	notificationstorage "example.com/stock-analysis-flow/internal/notification/storage"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
@@ -102,7 +103,7 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	createdAt := now.Add(-time.Minute).Format("2006-01-02T15:04:05.000000000Z")
 	deadlineAt := now.Add(time.Hour).Format("2006-01-02T15:04:05.000000000Z")
 
-	payload := researchflowTerminalPayload{
+	payload := researchflowbootstrap.TerminalOutboxPayload{
 		SourceEventRef: runRef, RunRef: runRef, Status: terminalStatus,
 		TerminationReason: terminationReason,
 		SystemAsOf:        systemAsOf, FinishedAt: finishedAt,
@@ -142,11 +143,11 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 		t.Fatalf("insert Researchflow terminal Outbox fixture: %v", err)
 	}
 
-	runStore, err := researchflowstorage.NewMySQLRunRepository(db, researchflowstorage.CapacityLimits{
+	persistence, err := researchflowbootstrap.NewPersistence(db, researchflowbootstrap.PersistenceConfig{
 		MaxQueuedRuns: 10, MaxWorkers: 2,
 	})
 	if err != nil {
-		t.Fatalf("create Researchflow Outbox Store: %v", err)
+		t.Fatalf("create Researchflow Persistence: %v", err)
 	}
 	fanoutWriter, err := notificationstorage.NewMySQLFanoutWorkItemRepository(db)
 	if err != nil {
@@ -158,7 +159,7 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	}
 	registry, err := notificationschema.NewRegistry(os.DirFS("../../../doc/notification/schema"), notificationschema.ResourceLimits{
 		MaxEnvelopeBytes: 8192, MaxPayloadBytes: 4096, MaxJSONDepth: 16,
-	})
+	}, researchflowbootstrap.NotificationPayloadSchemas())
 	if err != nil {
 		t.Fatalf("create Notification Schema Registry: %v", err)
 	}
@@ -166,7 +167,14 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	if err != nil {
 		t.Fatalf("create Notification EventReceiver: %v", err)
 	}
-	relay, err := NewResearchflowNotificationRelay(runStore, &failOnceNotificationReceiver{receiver: receiver}, ResearchflowNotificationConfig{
+	dispatcher, err := persistence.NewOutboxDispatcher(NewResearchflowNotificationPublisher(&failOnceNotificationReceiver{receiver: receiver}), researchflowbootstrap.OutboxDispatchConfig{
+		WorkerID: "researchflow-notification-integration", BatchSize: 4, MaxConcurrency: 4,
+		LeaseDuration: 30 * time.Second, PublishTimeout: 10 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("create Researchflow Outbox Dispatcher: %v", err)
+	}
+	relay, err := NewResearchflowNotificationRelay(dispatcher, ResearchflowNotificationConfig{
 		WorkerID: "researchflow-notification-integration", BatchSize: 4,
 		PollInterval: time.Second, LeaseDuration: 30 * time.Second,
 		PublishTimeout: 10 * time.Second,

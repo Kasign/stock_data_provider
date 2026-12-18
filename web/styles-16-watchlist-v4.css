@@ -1,0 +1,60 @@
+/* 自选股 V4：概览先行、视图控制语义化、批量条仅选中态出现 */
+#watchlist-view .watchlist-v4-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+#watchlist-view .watchlist-v4-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--panel);
+}
+#watchlist-view .watchlist-v4-stat > span { color: var(--text-dim); font-size: 11px; }
+#watchlist-view .watchlist-v4-stat > strong { color: var(--text); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#watchlist-view .watchlist-v4-stat-action { align-items: stretch; }
+#watchlist-view .watchlist-v4-quote-status { margin: 0 0 20px; color: var(--text-dim); font-size: 11px; line-height: 1.5; }
+#watchlist-view .watchlist-v4-section-head { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 10px; }
+#watchlist-view .watchlist-v4-section-head h2 { font-size: 16px; }
+#watchlist-view .watchlist-v4-section-head p { margin: 0; color: var(--text-dim); font-size: 11px; }
+#watchlist-view .watchlist-v4-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(140px, 190px) minmax(140px, 190px) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+#watchlist-view .watchlist-v4-control-hint { align-self: end; margin: 0; color: var(--text-dim); font-size: 11px; line-height: 1.5; }
+#watchlist-view .watchlist-v4-controls .watchlist-filter-count { align-self: end; margin: 0 0 7px; white-space: nowrap; }
+#watchlist-view .watchlist-v4-bulk-bar[hidden] { display: none; }
+#watchlist-view .watchlist-v4-bulk-bar { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); background: var(--accent-soft); }
+#watchlist-view .watchlist-v4-bulk-bar #watchlist-bulk-count { color: var(--accent); font-weight: 650; }
+#watchlist-view .watchlist-v4-group-panel { margin-top: 0; }
+#watchlist-view .watchlist-v4-panel-title { margin: 0 0 14px; color: var(--text-soft); font-size: 12px; font-weight: 500; line-height: 1.6; }
+#watchlist-view .watchlist-v4-group-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#watchlist-view .watchlist-v4-group-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 30px; padding: 5px 10px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--panel-raised); color: var(--text-soft);
+  font-size: 12px;
+}
+#watchlist-view .watchlist-v4-group-chip:hover { border-color: var(--accent); }
+#watchlist-view .watchlist-v4-group-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+#watchlist-view .watchlist-v4-group-chip b { font-variant-numeric: tabular-nums; }
+@media (max-width: 1280px) {
+  #watchlist-view .watchlist-v4-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #watchlist-view .watchlist-v4-stat-action { grid-column: 1 / -1; }
+  #watchlist-view .watchlist-v4-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #watchlist-view .watchlist-v4-control-hint, #watchlist-view .watchlist-v4-controls .watchlist-filter-count { grid-column: 1 / -1; align-self: auto; margin: 0; }
+}
+@media (max-width: 640px) {
+  #watchlist-view .watchlist-v4-overview, #watchlist-view .watchlist-v4-controls { grid-template-columns: minmax(0, 1fr); }
+  #watchlist-view .watchlist-v4-stat-action { grid-column: auto; }
+}

@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,7 +13,7 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
-	"example.com/stock-analysis-flow/internal/marketdata/repository"
+	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
 
 func TestDailyBarsMariaDBFallbackPreservesNormalizationWarnings(t *testing.T) {
@@ -23,14 +25,11 @@ func TestDailyBarsMariaDBFallbackPreservesNormalizationWarnings(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	// 600519.SH 上市前的日期窗口，避免与真实历史行情冲突；重复运行会幂等覆盖同一来源记录。
 	fetchedAt := time.Now().UTC()
@@ -102,14 +101,11 @@ func TestDailyBarsMariaDBStaleFallbackDoesNotOverrideDegradedProvider(t *testing
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	fetchedAt := time.Now().UTC()
 	volume := int64(1000)
@@ -154,5 +150,174 @@ func TestDailyBarsMariaDBStaleFallbackDoesNotOverrideDegradedProvider(t *testing
 	}
 	if len(bars) != 1 || bars[0].Source != "degraded-provider" || bars[0].QualityStatus != model.QualityDegraded || bars[0].Close != degraded.Close {
 		t.Fatalf("stale MariaDB fallback must not override degraded provider data: bars=%+v", bars)
+	}
+}
+
+// preloadedDailyBarsCache 用于验证 Redis 命中路径，不依赖外部 Redis 服务。
+type preloadedDailyBarsCache struct {
+	key  string
+	data []byte
+}
+
+func (c preloadedDailyBarsCache) Get(_ context.Context, key string) ([]byte, bool, error) {
+	if key != c.key {
+		return nil, false, nil
+	}
+	return append([]byte(nil), c.data...), true, nil
+}
+
+func (preloadedDailyBarsCache) Set(context.Context, string, []byte, time.Duration) error { return nil }
+func (preloadedDailyBarsCache) Ping(context.Context) error                               { return nil }
+
+func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	fetchedAt := time.Now().UTC().Add(-10 * time.Second)
+	volume := int64(1000)
+	amount := 10000.0
+	bar := model.DailyBar{
+		Symbol: "600522.SH", TradeDate: "1990-04-02", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5,
+		Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+		AdjustmentBasis: model.AdjustmentNone, Source: "redis-cache-integration",
+		SourceVersion: "redis-cache-integration-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
+		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+	}
+	payload, err := json.Marshal(struct {
+		Bars     []model.DailyBar `json:"bars"`
+		Warnings []string         `json:"warnings"`
+	}{Bars: []model.DailyBar{bar}, Warnings: []string{}})
+	if err != nil {
+		t.Fatalf("marshal cached daily bars: %v", err)
+	}
+	cacheKey := "md:v5:bars:600522.SH:1990-04-02:1990-04-02:none:1"
+	preloaded := preloadedDailyBarsCache{key: cacheKey, data: payload}
+	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("unexpected provider call")}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{providerStub}, nil, []provider.DailyBarProvider{providerStub},
+		preloaded, store, time.Second, time.Minute, 1, 10,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil,
+	)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{
+		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("1990-04-02", "1990-04-02")},
+	})
+
+	bars, fromCache, _, err := svc.DailyBars(ctx, "600522.SH", "1990-04-02", "1990-04-02", 1, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("read cached daily bars: %v", err)
+	}
+	if !fromCache || len(bars) != 1 {
+		t.Fatalf("expected one Redis cache hit, fromCache=%v bars=%+v", fromCache, bars)
+	}
+	asOf := time.Now().UTC().Add(time.Second)
+	revisions, err := store.ListBarsAsOf(ctx, "600522.SH", "1990-04-02", "1990-04-02", model.AdjustmentNone, asOf, 1)
+	if err != nil {
+		t.Fatalf("read PIT revisions after Redis hit: %v", err)
+	}
+	if len(revisions) != 1 || revisions[0].SystemObservedAt == nil {
+		t.Fatalf("Redis cache hit was not persisted as a PIT revision: %+v", revisions)
+	}
+}
+
+func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTradeDate(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	cutoff := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation()).UTC()
+	lateCollectedAt := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	volume := int64(1000)
+	amount := 10000.0
+	makeBar := func(tradeDate string, close float64) model.DailyBar {
+		return model.DailyBar{
+			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
+			Open: close - 0.5, High: close + 0.5, Low: close - 1, Close: close,
+			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
+			AdjustmentBasis: model.AdjustmentNone, Source: "historical-pit-integration",
+			SourceVersion:    "historical-pit-adapter-v1",
+			FetchedAt:        lateCollectedAt,
+			NormalizedAt:     lateCollectedAt,
+			SystemObservedAt: &lateCollectedAt,
+			QualityStatus:    model.QualityValid,
+			NormalizationVer: normalize.Version,
+		}
+	}
+	// 缺少来源数据就绪时间的历史日线不能仅凭 trade_date 或本地采集时间进入 PIT。
+	unknownTime := makeBar("2026-12-11", 1490)
+	unknownTime.Source = "unknown-time-provider"
+	unknownTime.SourceVersion = "unknown-time-adapter-v1"
+	if err := store.UpsertBars(ctx, []model.DailyBar{unknownTime}); err != nil {
+		t.Fatalf("seed historical revision without provider time: %v", err)
+	}
+
+	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}
+	svc := NewWithCapabilities(
+		[]provider.NamedProvider{providerStub}, nil, []provider.DailyBarProvider{providerStub},
+		cache.NewDisabled(), store, time.Second, time.Minute, 10, 100,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil,
+	)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{
+		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("2026-12-11", "2026-12-11")},
+	})
+
+	if _, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff); err == nil ||
+		!strings.Contains(err.Error(), "source_business_available_time_unknown") {
+		t.Fatalf("historical revision without ProviderTime must fail closed with a source-time diagnostic, got %v", err)
+	}
+
+	sourceReadyAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
+	lateRevisionReadyAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
+	historical := makeBar("2026-12-11", 1500)
+	historical.ProviderTime = &sourceReadyAt
+	lateRevision := makeBar("2026-12-11", 1490)
+	lateRevision.SourceVersion = "historical-pit-adapter-v2"
+	lateRevision.FetchedAt = lateCollectedAt.Add(time.Minute)
+	lateRevision.NormalizedAt = lateRevision.FetchedAt
+	lateRevision.SystemObservedAt = &lateRevision.FetchedAt
+	lateRevision.ProviderTime = &lateRevisionReadyAt
+	future := makeBar("2026-12-12", 1510)
+	future.ProviderTime = &lateRevisionReadyAt
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, lateRevision, future}); err != nil {
+		t.Fatalf("seed late-collected historical and later-source revisions: %v", err)
+	}
+
+	bars, _, err := svc.DailyBarsAsOf(
+		ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff,
+	)
+	if err != nil {
+		t.Fatalf("DailyBarsAsOf rejected a real historical trade date collected later: %v", err)
+	}
+	if len(bars) != 1 || bars[0].TradeDate != "2026-12-11" || bars[0].Close != historical.Close {
+		t.Fatalf("PIT bars=%+v, want only the 2026-12-11 historical bar", bars)
+	}
+	if !bars[0].FetchedAt.Equal(lateCollectedAt) || !bars[0].NormalizedAt.Equal(lateCollectedAt) ||
+		bars[0].SystemObservedAt == nil || !bars[0].SystemObservedAt.Equal(lateCollectedAt) {
+		t.Fatalf("late collection audit timestamps were not preserved: %+v", bars[0])
+	}
+	if bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(sourceReadyAt) {
+		t.Fatalf("PIT selected source data-ready time=%v, want pre-cutoff revision %s", bars[0].ProviderTime, sourceReadyAt)
+	}
+	if bars[0].FetchedAt.Before(cutoff) {
+		t.Fatalf("fixture must prove collection happened after cutoff: fetched_at=%s cutoff=%s", bars[0].FetchedAt, cutoff)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
@@ -19,7 +20,6 @@ type deliveryPlanKey struct {
 	channelConfigVersion int64
 	templateID           string
 	templateVersion      int64
-	recipientRef         string
 }
 
 type memoryDeliveryPlans struct {
@@ -38,11 +38,10 @@ func deliveryPlanKeyFor(plan domain.DeliveryPlan) deliveryPlanKey {
 		subscriptionID: plan.SubscriptionID, subscriptionVersion: plan.SubscriptionVersion,
 		channelRef: plan.ChannelRef, channelConfigVersion: plan.ChannelConfigVersion,
 		templateID: plan.TemplateID, templateVersion: plan.TemplateVersion,
-		recipientRef: plan.RecipientRef,
 	}
 }
 
-func (m *memoryDeliveryPlans) CreateOrGet(_ context.Context, plan domain.DeliveryPlan) (domain.DeliveryPlan, bool, error) {
+func (m *memoryDeliveryPlans) CreateOrGet(_ context.Context, plan domain.DeliveryPlan, _ DeliveryInitialization) (domain.DeliveryPlan, bool, error) {
 	if err := plan.Validate(); err != nil {
 		return domain.DeliveryPlan{}, false, err
 	}
@@ -73,13 +72,8 @@ func validPlanForRepository() domain.DeliveryPlan {
 		SubscriptionID: "sub-1", SubscriptionVersion: 2,
 		ChannelRef: "channel-1", ChannelConfigVersion: 3,
 		TemplateID: "template-1", TemplateVersion: 4,
-		RecipientRef:       "recipient-1",
 		PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "provider_output", PolicyRef: "provider-1", PolicyVersion: "v1"},
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v2"},
-		},
-		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
+		DeliveryID:         "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 }
 
@@ -100,7 +94,7 @@ func TestDeliveryPlanRepositoryConcurrentIdempotency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, duplicate, err := repo.CreateOrGet(context.Background(), plan)
+			_, duplicate, err := repo.CreateOrGet(context.Background(), plan, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute})
 			if err != nil {
 				t.Errorf("create delivery plan: %v", err)
 				return
@@ -125,17 +119,14 @@ func TestDeliveryPlanRepositoryRejectsFingerprintConflict(t *testing.T) {
 	plan := validPlanForRepository()
 	plan.PlanFingerprint, _ = plan.CalculateFingerprint()
 	repo := newMemoryDeliveryPlans()
-	if _, duplicate, err := repo.CreateOrGet(context.Background(), plan); err != nil || duplicate {
+	if _, duplicate, err := repo.CreateOrGet(context.Background(), plan, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute}); err != nil || duplicate {
 		t.Fatalf("first plan should be created, duplicate=%v err=%v", duplicate, err)
 	}
 
 	conflict := plan
-	conflict.AuthorizationPolicyVersions = []domain.AuthorizationPolicyVersion{
-		{PolicyType: "provider_output", PolicyRef: "provider-1", PolicyVersion: "v9"},
-		{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v2"},
-	}
+	conflict.PayloadFingerprint = strings.Repeat("b", 64)
 	conflict.PlanFingerprint, _ = conflict.CalculateFingerprint()
-	if _, _, err := repo.CreateOrGet(context.Background(), conflict); err != domain.ErrDeliveryPlanConflict {
+	if _, _, err := repo.CreateOrGet(context.Background(), conflict, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Minute}); err != domain.ErrDeliveryPlanConflict {
 		t.Fatalf("expected plan conflict, got %v", err)
 	}
 }

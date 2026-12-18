@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/validation"
@@ -54,6 +55,10 @@ func TestTushareDailyBarsNormalizesHandsAndThousandCNY(t *testing.T) {
 	if bar.QualityStatus != model.QualityValid {
 		t.Fatalf("quality status = %s, want valid", bar.QualityStatus)
 	}
+	wantProviderTime := time.Date(2026, 10, 28, 17, 0, 0, 0, providerMarketLocation()).UTC()
+	if bar.ProviderTime == nil || !bar.ProviderTime.Equal(wantProviderTime) {
+		t.Fatalf("Tushare daily bar should carry the documented 17:00 availability upper bound: got=%v want=%s", bar.ProviderTime, wantProviderTime)
+	}
 	if bar.ExactValues == nil || bar.ExactValues.Open != "10.123456789" || bar.ExactValues.High != "11.234567891" ||
 		bar.ExactValues.Low != "9.012345678" || bar.ExactValues.Close != "10.987654321" ||
 		bar.ExactValues.RawVolume != "100" || bar.ExactValues.RawAmount == nil || *bar.ExactValues.RawAmount != "100.123456789" ||
@@ -68,6 +73,26 @@ func TestTushareDailyBarsNormalizesHandsAndThousandCNY(t *testing.T) {
 		bar.ExactValues.ChangePercentEvidence.SourceFractionDigits == nil ||
 		*bar.ExactValues.ChangePercentEvidence.SourceFractionDigits != 1 {
 		t.Fatalf("Tushare exact source decimals or thousand-CNY conversion were not retained: %+v", bar.ExactValues)
+	}
+}
+
+func TestTushareDailyAvailabilityUpperBoundWaitsForDocumentedUpdateWindow(t *testing.T) {
+	beforeReady := time.Date(2026, 10, 28, 16, 59, 59, 0, providerMarketLocation())
+	if got := tushareDailyAvailabilityUpperBound("2026-10-28", beforeReady); got != nil {
+		t.Fatalf("daily bar must not claim availability before the documented update window ends: %s", got)
+	}
+
+	afterReady := time.Date(2026, 10, 28, 17, 0, 1, 0, providerMarketLocation())
+	got := tushareDailyAvailabilityUpperBound("2026-10-28", afterReady)
+	want := time.Date(2026, 10, 28, 17, 0, 0, 0, providerMarketLocation()).UTC()
+	if got == nil || !got.Equal(want) {
+		t.Fatalf("availability upper bound = %v, want %s", got, want)
+	}
+	if got := tushareDailyAvailabilityUpperBound("invalid-date", afterReady); got != nil {
+		t.Fatalf("invalid trade date must not produce a source availability time: %s", got)
+	}
+	if got := tushareDailyAvailabilityUpperBound("2026-10-28", time.Time{}); got != nil {
+		t.Fatalf("missing collection audit time must not produce an availability upper bound: %s", got)
 	}
 }
 

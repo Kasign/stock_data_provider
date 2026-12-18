@@ -19,7 +19,7 @@ func (r *MySQLRunRepository) LoadDeadlineFinalizationSnapshot(ctx context.Contex
 	if err := r.validateRunRef(runRef); err != nil {
 		return application.DeadlineFinalizationSnapshot{}, err
 	}
-	created, err := r.loadRun(ctx, runRef)
+	created, err := r.loadRunDomain(ctx, runRef)
 	if err != nil {
 		return application.DeadlineFinalizationSnapshot{}, err
 	}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultMarketCapitalFlowDateRange, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, validateMarketDateRange } from "../src/market-overview.js";
+import { defaultMarketCapitalFlowDateRange, describeBreadthIndexInsight, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, summarizeFlowReference, summarizeSentimentReference, validateMarketDateRange } from "../src/market-overview.js";
 
 test("market overview keeps authentication, permission, missing-route and provider errors distinct", () => {
   const cases = [
@@ -83,4 +83,56 @@ test("market snapshot evidence separates provider report/preparation time from s
   assert.ok(evidence.some(value => value.startsWith("源端准备时间 ")));
   assert.ok(evidence.some(value => value.startsWith("服务端采集时间 ")));
   assert.equal(marketSnapshotEvidence({ source: "provider" }).some(value => value.includes("源端报告日期")), false);
+});
+
+test("index and breadth insight compares states without turning divergence into causality", () => {
+  const indices = { items: [
+    { name: "上证指数", change_percent: 0.62 },
+    { name: "深证成指", change_percent: 1.04 },
+    { name: "创业板指", change_percent: -0.38 },
+    { name: "沪深 300", change_percent: 0.45 }
+  ] };
+  const breadth = { advancing_count: 1500, declining_count: 2800 };
+  const insight = describeBreadthIndexInsight(indices, breadth);
+  assert.equal(insight.ready, true);
+  assert.match(insight.text, /创业板指/);
+  assert.match(insight.text, /背离/);
+  assert.doesNotMatch(insight.text, /导致|因为|推动/);
+
+  assert.equal(describeBreadthIndexInsight({}, breadth).ready, false);
+  assert.equal(describeBreadthIndexInsight(indices, { advancing_count: null, declining_count: 1 }).ready, false);
+});
+
+test("sentiment reference derives change and five-day mean only from persisted snapshots", () => {
+  const rows = [
+    { trade_date: "2026-11-27", advancing_count: 2800, declining_count: 2100 },
+    { trade_date: "2026-11-28", advancing_count: 2600, declining_count: 2300 },
+    { trade_date: "2026-12-01", advancing_count: 3000, declining_count: 1900 },
+    { trade_date: "2026-12-02", advancing_count: 2896, declining_count: 2190 },
+    { trade_date: "2026-12-03", advancing_count: 3182, declining_count: 1904 }
+  ];
+  const summary = summarizeSentimentReference(rows);
+  assert.equal(summary.ratio, "1.67");
+  assert.match(summary.ratioNote, /上涨 3,182 \/ 下跌 1,904/);
+  assert.equal(summary.change, "上涨 +286");
+  assert.match(summary.changeNote, /2026-12-03 较 2026-12-02/);
+  assert.equal(summary.fiveDay, "1.39");
+  assert.match(summary.fiveDayNote, /5 日样本/);
+
+  const empty = summarizeSentimentReference([{ trade_date: "bad-date", advancing_count: 1, declining_count: 1 }]);
+  assert.equal(empty.ratio, "—");
+  assert.equal(empty.fiveDay, "—");
+});
+
+test("market flow reference uses the latest real record and keeps missing comparison explicit", () => {
+  const rows = [
+    { trade_date: "2026-12-02", net_amount_cny: 6000000000 },
+    { trade_date: "2026-12-03", net_amount_cny: 8240000000 }
+  ];
+  const summary = summarizeFlowReference(rows);
+  assert.match(summary.value, /^\+/);
+  assert.match(summary.value, /元$/);
+  assert.match(summary.note, /2026-12-03/);
+  assert.match(summary.note, /较前一日/);
+  assert.deepEqual(summarizeFlowReference([{ trade_date: "2026-12-03", net_amount_cny: null }]), { value: "—", note: "读取资金流历史后显示" });
 });

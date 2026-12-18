@@ -57,7 +57,9 @@ func TestListEvidenceSnapshotPageCreatesOnceAndContinuesWithoutPIT(t *testing.T)
 		id := string(rune('1' + i))
 		observedAt := request.SystemAsOf.Add(-time.Duration(i) * time.Minute)
 		newsID, versionID, observationID := "news-"+id, "version-"+id, "observation-"+id
+		availableAt := request.SystemAsOf.Add(-time.Second)
 		records[i] = EvidencePITRecord{
+			AvailableAt: &availableAt,
 			Observation: domain.Observation{ID: observationID, NewsID: newsID, ObservedAt: observedAt},
 			Version:     domain.NewsItemVersion{ID: versionID, NewsID: newsID, ObservationID: observationID, ObservedAt: observedAt},
 		}

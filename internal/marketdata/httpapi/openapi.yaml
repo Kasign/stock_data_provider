@@ -19,7 +19,7 @@ components:
           required: [class, code, message, retryable]
           properties:
             class: {type: string, enum: [validation, unauthenticated, forbidden, not_found, conflict, unavailable, timeout, internal], description: Stable public error class mapped from the HTTP status}
-            code: {type: string, description: Stable machine-readable domain error code}
+            code: {type: string, description: 'Stable machine-readable domain error code, for example PROVIDER_UNAVAILABLE / PROVIDER_PERMISSION_DENIED / PROVIDER_RATE_LIMITED / PROVIDER_BAD_RESPONSE'}
             message: {type: string, description: Safe summary; never contains raw provider responses or internal causes}
             retryable: {type: boolean, description: Technical retry candidate only; callers must still enforce idempotency, policy, retry budget and deadline}
             request_id: {type: string, description: Correlation identifier; the X-Request-ID response header is authoritative}
@@ -97,20 +97,23 @@ components:
         change_percent: {type: number, nullable: true, description: Percentage points}
         adjustment_basis: {$ref: '#/components/schemas/AdjustmentBasis'}
         adjustment_reference_date: {type: string, format: date, description: Reference date used by the PIT adjustment-factor reconstruction}
-        adjustment_method: {type: string, description: Adjustment algorithm identifier, for example cumulative_adj_factor_v1}
+        adjustment_method: {type: string, description: Adjustment algorithm identifier, for example cumulative_affine_adjustment_v2}
         adjustment_factor_source: {type: string, description: Provider used for the adjustment factor series}
         adjustment_factor_source_version: {type: string, description: Provider schema/data version used for the adjustment factor series}
         adjustment_factor_revision_hash: {type: string, description: Hash identifying the exact point-in-time adjustment-factor revision applied to this bar}
         adjustment_factor_set_hash: {type: string, description: Hash identifying the complete adjustment-factor set used for this bar}
         adjustment_factor_reference_revision_hash: {type: string, description: Hash identifying the reference-date adjustment-factor revision}
         adjustment_algorithm_version: {type: string, description: Version of the adjustment algorithm used to derive this bar}
+        adjustment_price_scale: {type: number, description: Price scale coefficient applied by the adjustment transform}
+        adjustment_price_offset_cny: {type: number, description: Additive CNY/share offset applied after price scaling; may be negative}
         adjustment_factor_system_observed_at: {type: string, format: date-time, nullable: true, description: System observation time of the factor revision applied to this bar}
         source: {type: string}
         source_version: {type: string}
-        provider_timestamp: {type: string, format: date-time, nullable: true}
+        provider_timestamp: {type: string, format: date-time, nullable: true, description: Source data-ready time supplied by the Provider; required for strict DailyBarsAsOf PIT eligibility and distinct from local fetched_at/system_observed_at audit timestamps}
         fetched_at: {type: string, format: date-time}
         normalized_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System record time of this revision; returned for as_of queries only}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source version; distinct from database recorded_at}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         raw_volume: {type: number, nullable: true}
         raw_volume_unit: {type: string}
         raw_amount: {type: number, nullable: true}
@@ -163,14 +166,45 @@ components:
         value: {type: number}
         unit: {type: string}
         source_field: {type: string}
+    FundamentalStatementVersion:
+      type: object
+      required: [report_type, version_key, content_hash, metrics, quality_status]
+      properties:
+        report_type: {type: string, description: Tushare report_type returned by the source endpoint}
+        company_type: {type: string}
+        end_type: {type: string}
+        announcement_date: {type: string, format: date}
+        actual_announcement_date: {type: string, format: date}
+        publication_date: {type: string, format: date, description: Date used for historical PIT selection; actual announcement date is preferred when present}
+        version_key: {type: string, description: Local composite identity, not a Tushare immutable revision ID}
+        content_hash: {type: string, description: SHA-256 fingerprint of the preserved raw source fields}
+        raw_fields:
+          type: object
+          additionalProperties: true
+          description: Raw fields explicitly requested from the source endpoint
+        metrics: {type: array, items: {$ref: '#/components/schemas/FundamentalMetric'}}
+        quality_status: {$ref: '#/components/schemas/QualityStatus'}
+        quality_reasons: {type: array, items: {type: string}}
     FundamentalSection:
       type: object
       required: [category, has_data, metrics, quality_status]
       properties:
+        source: {type: string, description: Provider that supplied this section; may differ from the snapshot-level source}
+        source_version: {type: string, description: Adapter/schema version for this section, not a source-side revision ID}
+        fetched_at: {type: string, format: date-time, description: Local provider response completion time; audit only, never a historical business-validity gate}
+        system_observed_at: {type: string, format: date-time, description: Local observation time for this section; audit only, never a historical business-validity gate}
         category: {type: string, enum: [profitability, operating, growth, solvency, cash_flow, dupont, income_statement, balance_sheet, cash_flow_statement]}
         report_date: {type: string, format: date}
         publication_date: {type: string, format: date, description: Disclosure date for the selected provider revision; not an as_of historical revision selector}
         available_at: {type: string, format: date-time, description: First verifiable time this financial section was available to market participants; omitted when unknown}
+        report_type: {type: string}
+        preferred_report_type: {type: string}
+        company_type: {type: string}
+        end_type: {type: string}
+        announcement_date: {type: string, format: date}
+        actual_announcement_date: {type: string, format: date}
+        version_key: {type: string, description: Local selected-version key; not a source-side immutable revision ID}
+        versions: {type: array, items: {$ref: '#/components/schemas/FundamentalStatementVersion'}}
         has_data: {type: boolean}
         metrics: {type: array, items: {$ref: '#/components/schemas/FundamentalMetric'}}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
@@ -187,7 +221,8 @@ components:
         source: {type: string}
         source_version: {type: string}
         fetched_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System recording time of the selected version, returned for as_of queries; not an upstream publication timestamp}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source version; distinct from database recorded_at}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     StockBoard:
@@ -252,20 +287,30 @@ components:
         security_name: {type: string, description: Historical name effective on trade_date}
         name_effective_from: {type: string, format: date}
         name_effective_to: {type: string, format: date}
+        security_name_source: {type: string, description: Provider that supplied the exact-date historical name snapshot when no effective interval is available}
+        security_name_source_version: {type: string, description: Version of the provider contract that supplied the exact-date historical name snapshot}
         risk_warning_status: {type: string, enum: [unknown, normal, risk_warning]}
+        risk_warning_source: {type: string, description: Provider that supplied the historical risk-warning indicator}
+        risk_warning_source_version: {type: string, description: Version of the provider contract that supplied the risk-warning indicator}
         delisting_status: {type: string, enum: [unknown, normal, delisting_risk, delisting_period], description: Conservative historical-name classification; unknown does not imply normal}
         listing_date: {type: string, format: date}
+        listing_date_source: {type: string, description: Provider that supplied the listing date when different from the primary trading-status source}
+        listing_date_source_version: {type: string, description: Version of the provider contract that supplied the listing date}
         listing_trading_day_number: {type: integer, minimum: 0, description: One-based number of exchange trading sessions since listing when verifiable}
         listing_status_known: {type: boolean}
         is_trading_day: {type: boolean}
         trading_day_known: {type: boolean}
         suspension_status: {type: string, enum: [unknown, not_trading_day, no_suspension_event, suspended, intraday_suspension, resumed]}
+        suspension_source: {type: string, description: Provider that supplied the dated suspension fact when it differs from the primary trading-status source}
+        suspension_source_version: {type: string, description: Version of the provider contract that supplied the dated suspension fact}
         suspension_timing: {type: string, description: Provider suspension/resumption timing as reported}
         suspension_type: {type: string, description: Provider-native suspension type code or combined event codes}
         source: {type: string}
         source_version: {type: string}
+        available_at: {type: string, format: date-time, nullable: true, description: Source business time when this complete trading-status snapshot became available; never inferred from fetched_at or system_observed_at}
         fetched_at: {type: string, format: date-time}
-        system_observed_at: {type: string, format: date-time, nullable: true, description: System time when this source-content revision was recorded; present when local revision storage is enabled and the record time can be verified}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source-content version}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only, never a historical business-validity gate}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     TradingCalendarDay:
@@ -1047,6 +1092,7 @@ components:
         type: {type: string, enum: [up, down, broken]}
         trade_date: {type: string, format: date, description: Requested date, not overwritten by provider qdate}
         provider_report_date: {type: string, format: date, nullable: true, description: Provider report date for diagnostics}
+        provider_timestamp: {type: string, format: date-time, nullable: true, description: Provider data-ready timestamp used as source business availability evidence for historical PIT; distinct from local fetched_at/system_observed_at audit times}
         total: {type: integer, minimum: 0, description: Best available pool count before caller limit; may be a lower bound when total_is_lower_bound is true}
         provider_returned: {type: integer, minimum: 0, description: Raw source rows received before A-share filtering and caller-limit truncation; paginated providers count rows received across pages}
         excluded_non_a_share_count: {type: integer, minimum: 0, description: Non-A-share source records excluded from normalized items}
@@ -1140,6 +1186,8 @@ components:
         source: {type: string}
         source_version: {type: string}
         fetched_at: {type: string, format: date-time}
+        system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact valuation snapshot version}
+        recorded_at: {type: string, format: date-time, nullable: true, description: Database insertion time of this stored revision; audit only}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
     SourceStatus:
@@ -2149,6 +2197,38 @@ paths:
                 $ref: '#/components/schemas/Error'
         '502':
           description: "All trading-calendar providers failed or returned incomplete data"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: "No trading-calendar provider enabled"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/market/latest-trading-day:
+    get:
+      summary: Get the most recent A-share trading day on or before today (Asia/Shanghai)
+      description: Resolves the latest trading day from the provider-backed calendar, rolling back over weekends and holidays. Intended as the default asOfDate for quant research Runs; analysis windows must not end on a non-trading day or PIT gating rejects them.
+      responses:
+        '200':
+          description: The latest trading day as YYYY-MM-DD
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trading_day]
+                properties:
+                  trading_day: {type: string, format: date}
+        '401':
+          description: "API key required"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: "Calendar provider failed or returned incomplete data"
           content:
             application/json:
               schema:

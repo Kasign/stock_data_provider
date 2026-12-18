@@ -2,7 +2,9 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -42,9 +44,23 @@ func (f *runFinalizerIDsFake) NewRef(_ context.Context, kind string) (string, er
 	return kind + "-" + string(rune('0'+f.n)), nil
 }
 
+type runFinalizerProjectorFake struct {
+	projection         *RunResultProjection
+	err                error
+	request            RunResultProjectionRequest
+	contextDeadline    time.Time
+	hasContextDeadline bool
+}
+
+func (f *runFinalizerProjectorFake) ProjectRunResult(ctx context.Context, request RunResultProjectionRequest) (*RunResultProjection, error) {
+	f.request = request
+	f.contextDeadline, f.hasContextDeadline = ctx.Deadline()
+	return f.projection, f.err
+}
+
 func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 	return DeadlineFinalizationSnapshot{
-		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4},
+		Run:                 domain.Run{Ref: "run-normal", Status: domain.RunRunning, Version: 4, SystemAsOf: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC), DeadlineAt: time.Now().UTC().Add(time.Hour)},
 		Stages:              []domain.Stage{{Ref: "stage-1", RunRef: "run-normal", Code: "required", Required: true, Status: domain.StageSucceeded}},
 		Attempts:            []domain.Attempt{{Ref: "attempt-1", StageRef: "stage-1", Number: 1, Status: domain.AttemptSucceeded}},
 		PropagationPolicies: map[string]template.PropagationPolicy{"required": {}},
@@ -54,7 +70,7 @@ func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,9 +86,42 @@ func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	}
 }
 
+func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	now := snapshot.Run.DeadlineAt.Add(time.Minute)
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.4.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("completed work should reach atomic storage arbitration after deadline: %v", err)
+	}
+	if !got.Finalized || got.Run.Status != domain.RunSucceeded {
+		t.Fatalf("completed work was not finalized normally: %+v", got)
+	}
+	if store.record.RunRef != "run-normal" || projector.request.RunRef != "run-normal" ||
+		!projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("completed work was not projected with its immutable Deadline and persisted: record=%+v request=%+v", store.record, projector.request)
+	}
+	if projector.hasContextDeadline {
+		t.Fatalf("post-Deadline finalization must not inherit an already-expired Run context: got %s", projector.contextDeadline)
+	}
+}
+
 func TestRunFinalizerRejectsDeadlineAndIncompleteStages(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot()}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, RunFinalizerConfig{SummarySchemaVersion: "1"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,11 +138,303 @@ func TestRunFinalizerRejectsDeadlineAndIncompleteStages(t *testing.T) {
 
 func TestRunFinalizerPropagatesStorageError(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), err: errors.New("db down")}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, RunFinalizerConfig{SummarySchemaVersion: "1"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
 		t.Fatal("expected storage error")
+	}
+}
+
+func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Run.ExcludedStages = []domain.ExcludedStage{{StageCode: "optional", RuleVersion: "v1", ReasonCode: "not_applicable"}}
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.4.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.4.0" || len(store.record.ResultPayload) == 0 {
+		t.Fatalf("RunResult projection was not persisted: %+v", store.record)
+	}
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("finalized Run did not expose result_ref: %+v", got.Run)
+	}
+	if projector.request.RunRef != "run-normal" {
+		t.Fatalf("projector request identity = %+v", projector.request)
+	}
+	if !projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("projector did not receive the Run-wide Deadline: got %s want %s", projector.request.DeadlineAt, snapshot.Run.DeadlineAt)
+	}
+	if !projector.hasContextDeadline || !projector.contextDeadline.Equal(snapshot.Run.DeadlineAt) {
+		t.Fatalf("report projection must share the remaining Run Deadline: got %s present=%v want %s", projector.contextDeadline, projector.hasContextDeadline, snapshot.Run.DeadlineAt)
+	}
+	if projector.request.StageOutcomes["required"] != string(domain.StageSucceeded) {
+		t.Fatalf("projector did not receive terminal Stage outcomes: %+v", projector.request.StageOutcomes)
+	}
+	if len(projector.request.ExcludedStageCodes) != 1 || projector.request.ExcludedStageCodes[0] != "optional" {
+		t.Fatalf("projector did not receive excluded Stage evidence: %+v", projector.request.ExcludedStageCodes)
+	}
+}
+
+func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.4.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("expected unbound RunResult projection to be rejected")
+	}
+	if store.record.ResultRef != "" {
+		t.Fatalf("unbound RunResult reached persistence: %+v", store.record)
+	}
+}
+
+func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.4.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("expected RunResult with mismatched SystemAsOf to be rejected")
+	}
+	if store.record.ResultRef != "" {
+		t.Fatalf("PIT-mismatched RunResult reached persistence: %+v", store.record)
+	}
+}
+
+func TestRunFinalizerRejectsMissingConfiguredRunResultProjection(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: nil}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("expected configured projector returning nil to fail finalization")
+	}
+	if store.record.RunRef != "" || store.record.ResultRef != "" {
+		t.Fatalf("incomplete report projection reached persistence: %+v", store.record)
+	}
+}
+
+type runFinalizerOutputKindSpy struct {
+	kind string
+	err  error
+}
+
+func (f *runFinalizerOutputKindSpy) OutputKind(_ context.Context, _, _ string) (string, error) {
+	return f.kind, f.err
+}
+
+func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef:     "resolver-ref",
+		SchemaVersion: "2.4.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, &runFinalizerOutputKindSpy{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.record.ResultRef != "" || got.Run.ResultRef != nil || projector.request.RunRef != "" {
+		t.Fatalf("summary-only template must never produce a RunResult: record=%+v run=%+v request=%+v", store.record, got.Run, projector.request)
+	}
+}
+
+func TestRunFinalizerCompleteReportTemplateRequiresProjector(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		nil, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+		t.Fatal("complete_report template without a projector must fail finalization")
+	}
+	if store.record.RunRef != "" {
+		t.Fatalf("refused finalization still reached persistence: %+v", store.record)
+	}
+}
+
+func TestRunFinalizerRejectsUnknownOrUnreadableOutputKind(t *testing.T) {
+	tests := []struct {
+		name string
+		kind string
+		err  error
+	}{
+		{name: "unknown kind", kind: "report"},
+		{name: "unreadable template", err: errors.New("template not found")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+			f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+				nil, &runFinalizerOutputKindSpy{kind: test.kind, err: test.err}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
+				t.Fatal("unreadable or unknown output kind must fail finalization")
+			}
+			if store.record.RunRef != "" {
+				t.Fatalf("refused finalization still reached persistence: %+v", store.record)
+			}
+		})
+	}
+}
+
+func TestNewRunFinalizerRequiresOutputKindReader(t *testing.T) {
+	if _, err := NewRunFinalizer(&runFinalizerStoreFake{}, runFinalizerClockFake{}, &runFinalizerIDsFake{},
+		nil, nil, RunFinalizerConfig{SummarySchemaVersion: "1"}); err == nil {
+		t.Fatal("finalizer without a template output kind reader must be rejected")
+	}
+}
+
+type runFinalizerOutputKindsFake struct {
+	kind      string
+	err       error
+	template  string
+	version   string
+	callCount int
+}
+
+func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, templateVersion string) (string, error) {
+	return f.kind, f.err
+}
+
+func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Stages[0].Code = "risk"
+	snapshot.Stages[0].RiskDecision = "pass"
+	snapshot.PropagationPolicies = map[string]template.PropagationPolicy{"risk": {}}
+	snapshot.HardRiskStageCodes = map[string]bool{"risk": true}
+	snapshot.RequiresHardRiskGate = true
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("unavailable complete report must not prevent summary finalization: %v", err)
+	}
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultRef != nil {
+		t.Fatalf("Run without its declared complete report must not remain succeeded: %+v", got.Run)
+	}
+	if got.Run.ResultSummary.QualityStatus != "degraded" || got.Run.ResultSummary.ActionabilityStatus != "blocked" || store.record.TerminalStatus != domain.RunPartial {
+		t.Fatalf("unavailable report was not reflected in the persisted Run summary: run=%+v record=%+v", got.Run, store.record)
+	}
+	found := false
+	for _, reason := range got.Run.ResultSummary.ReasonCodes {
+		if reason == "complete_report_unavailable" {
+			found = true
+		}
+	}
+	if !found || !reflect.DeepEqual(store.record.Summary.ReasonCodes, got.Run.ResultSummary.ReasonCodes) {
+		t.Fatalf("stable report-unavailable reason was not persisted: run=%v record=%v", got.Run.ResultSummary.ReasonCodes, store.record.Summary.ReasonCodes)
+	}
+}
+
+func TestRunFinalizerPropagatesUnexpectedProjectorErrorWithoutPersisting(t *testing.T) {
+	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
+	projectorErr := errors.New("quant result storage unavailable")
+	projector := &runFinalizerProjectorFake{err: projectorErr}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Finalize(context.Background(), "run-normal"); !errors.Is(err, projectorErr) {
+		t.Fatalf("unexpected projector infrastructure error must propagate, got %v", err)
+	}
+	if store.record.RunRef != "" {
+		t.Fatalf("unexpected projector error must not be converted into report-unavailable finalization: %+v", store.record)
+	}
+}
+
+func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Stages = []domain.Stage{
+		{Ref: "stage-news", RunRef: "run-normal", Code: "news.collect_feeds", Status: domain.StageSucceeded},
+		{Ref: "stage-sma", RunRef: "run-normal", Code: "quant.sma20", Status: domain.StageSucceeded},
+		{Ref: "stage-factor", RunRef: "run-normal", Code: "quant.factor", Status: domain.StageFailed},
+		{Ref: "stage-trend", RunRef: "run-normal", Code: "quant.trend", Status: domain.StageSucceeded},
+		{Ref: "stage-risk", RunRef: "run-normal", Code: "quant.risk", Required: false, Status: domain.StageFailed},
+	}
+	snapshot.Attempts = []domain.Attempt{
+		{Ref: "attempt-news", StageRef: "stage-news", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-sma", StageRef: "stage-sma", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-factor", StageRef: "stage-factor", Number: 1, Status: domain.AttemptFailed},
+		{Ref: "attempt-trend", StageRef: "stage-trend", Number: 1, Status: domain.AttemptSucceeded},
+		{Ref: "attempt-risk", StageRef: "stage-risk", Number: 1, Status: domain.AttemptFailed},
+	}
+	snapshot.PropagationPolicies = map[string]template.PropagationPolicy{
+		"news.collect_feeds": {OnFailed: domain.PropagatePartial},
+		"quant.sma20":        {OnFailed: domain.PropagatePartial},
+		"quant.factor":       {OnFailed: domain.PropagatePartial},
+		"quant.trend":        {OnFailed: domain.PropagatePartial},
+		"quant.risk":         {OnFailed: domain.PropagatePartial, OnSkipped: domain.PropagatePartial},
+	}
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{err: ErrRunResultNotAvailable}
+	f, err := NewRunFinalizer(
+		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
+		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("unavailable report must not block Run finalization: %v", err)
+	}
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummaryRef == nil || got.Run.ResultRef != nil {
+		t.Fatalf("Run should retain a partial summary without a complete report: %+v", got.Run)
+	}
+	if got.Run.ResultSummary.StageOutcomes["quant.trend"] != domain.StageSucceeded ||
+		got.Run.ResultSummary.StageOutcomes["quant.risk"] != domain.StageFailed {
+		t.Fatalf("independent successful Stage and unavailable Risk outcome were not preserved: %+v", got.Run.ResultSummary.StageOutcomes)
+	}
+	if store.record.RunRef != "run-normal" || store.record.ResultRef != "" ||
+		store.record.ResultSchemaVersion != "" || len(store.record.ResultPayload) != 0 {
+		t.Fatalf("unavailable report must persist only the ResultSummary: %+v", store.record)
 	}
 }

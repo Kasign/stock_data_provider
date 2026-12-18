@@ -22,6 +22,7 @@ import (
 // the shared SQL pool; this package never owns a DB client or diagnostics runner.
 type StorageProbe interface {
 	Ping(context.Context) error
+	RequiredSchemaTableCount() int
 	MissingSchemaTables(context.Context) ([]string, error)
 }
 
@@ -224,10 +225,13 @@ func SourceEndpointCheck(catalog app.SourceCatalog, sourceID, endpointID string,
 					SafeMessage: "Source endpoint is disabled", CheckedAt: time.Now().UTC(),
 				}, nil
 			}
-			if registration.AccessMethod != domain.AccessRSS && registration.AccessMethod != domain.AccessLicensedFeed {
+			if registration.AccessMethod != domain.AccessRSS &&
+				registration.AccessMethod != domain.AccessLicensedFeed &&
+				registration.AccessMethod != domain.AccessOfficialAPI {
 				return platformdiag.Observation{
 					Status: platformdiag.StatusSkipped, ReasonCode: "news.source.access_method_unsupported",
 					SafeMessage: "Source endpoint access method is not supported", CheckedAt: time.Now().UTC(),
+					Attributes: map[string]string{"access_method": string(registration.AccessMethod)},
 				}, nil
 			}
 			if registration.SourcePolicyVersionID == "" ||
@@ -482,7 +486,7 @@ func StorageChecks(probe StorageProbe) []platformdiag.Check {
 				}
 				return platformdiag.Observation{
 					Status: platformdiag.StatusHealthy, SafeMessage: "News storage schema is ready",
-					CheckedAt: time.Now().UTC(), Attributes: map[string]string{"required_tables": "10"},
+					CheckedAt: time.Now().UTC(), Attributes: map[string]string{"required_tables": strconv.Itoa(probe.RequiredSchemaTableCount())},
 				}, nil
 			},
 		},

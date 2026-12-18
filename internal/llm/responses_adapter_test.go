@@ -61,35 +61,28 @@ func adapterTestConfig() (ProviderConfig, config.Secret, CapabilityState, Clock)
 	return provider, secret, capabilities, clock
 }
 
-func TestResponsesAdapterRejectsCapabilityEvidenceBeyondProviderTTL(t *testing.T) {
-	provider, secret, capabilities, clock := adapterTestConfig()
-	validUntil := capabilities.VerifiedAt.Add(time.Duration(provider.CapabilityTTLMS)*time.Millisecond + time.Nanosecond)
-	capabilities.ValidUntil = &validUntil
-	if _, err := NewResponsesAdapter(provider, secret, doerFunc(func(*http.Request) (*http.Response, error) {
-		return nil, errors.New("must not be called")
-	}), capabilities, clock); err == nil {
-		t.Fatal("adapter must reject capability evidence exceeding configured Provider TTL")
-	}
-}
-
-func TestResponsesAdapterRechecksCapabilityExpiryBeforeDispatch(t *testing.T) {
+func TestResponsesAdapterDoesNotBlockOnCapabilityExpiry(t *testing.T) {
 	provider, secret, capabilities, _ := adapterTestConfig()
 	base := time.Now().UTC().Add(time.Second)
 	clock := &steppingTestClock{now: base, step: 2 * time.Hour}
 	var dispatched bool
 	adapter, err := NewResponsesAdapter(provider, secret, doerFunc(func(*http.Request) (*http.Response, error) {
 		dispatched = true
-		return nil, errors.New("must not dispatch with expired capability evidence")
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(`{"id":"resp-1","object":"response","model":"qwen-local","status":"completed","output":[{"id":"msg-1","type":"message","content":[{"type":"output_text","text":"OK"}]}]}`)),
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+		}, nil
 	}), capabilities, clock)
 	if err != nil {
 		t.Fatalf("adapter should accept evidence valid at construction: %v", err)
 	}
 	request := validResponsesRequest()
 	request.ProviderID = provider.ProviderID
+	request.DeadlineAt = base.Add(24 * time.Hour)
 	_, err = adapter.Generate(context.Background(), request)
-	var adapterErr *AdapterError
-	if !errors.As(err, &adapterErr) || adapterErr.Info.Kind != ErrorUnsupportedCapability || dispatched {
-		t.Fatalf("expired evidence must block dispatch: err=%v dispatched=%v", err, dispatched)
+	if err != nil || !dispatched {
+		t.Fatalf("expired evidence must not block dispatch once time expiry is removed: err=%v dispatched=%v", err, dispatched)
 	}
 }
 
@@ -186,7 +179,7 @@ func TestResponsesAdapterDoesNotExposeTransportError(t *testing.T) {
 	}
 }
 
-func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testing.T) {
+func TestResponsesAdapterUsesEarliestRequestAndContextDeadline(t *testing.T) {
 	provider, secret, capabilities, clock := adapterTestConfig()
 	request := validResponsesRequest()
 	request.ProviderID = provider.ProviderID
@@ -220,8 +213,7 @@ func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testin
 		t.Fatalf("Context deadline did not win: got %s", observedDeadline)
 	}
 
-	provider.RequestTimeoutMS = 500
-	request.DeadlineAt = clock.Now().Add(20 * time.Second)
+	request.DeadlineAt = clock.Now().Add(20 * time.Minute)
 	adapter, err = NewResponsesAdapter(provider, secret, doerFunc(func(req *http.Request) (*http.Response, error) {
 		var ok bool
 		observedDeadline, ok = req.Context().Deadline()
@@ -229,17 +221,17 @@ func TestResponsesAdapterUsesEarliestRequestContextAndProviderDeadline(t *testin
 			t.Fatal("request context must have a deadline")
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{
-			"id":"resp-provider-deadline","object":"response","model":"qwen-local","status":"completed","output":[]
+			"id":"resp-run-deadline","object":"response","model":"qwen-local","status":"completed","output":[]
 		}`))}, nil
 	}), capabilities, clock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := adapter.Generate(context.Background(), request); err != nil {
-		t.Fatalf("Provider timeout should bound request: %v", err)
+		t.Fatalf("Run deadline should bound request without a provider-local timeout: %v", err)
 	}
-	if !observedDeadline.Equal(clock.Now().Add(500 * time.Millisecond)) {
-		t.Fatalf("Provider timeout did not win: got %s", observedDeadline)
+	if !observedDeadline.Equal(request.DeadlineAt) {
+		t.Fatalf("provider configuration shortened the Run deadline: got %s want %s", observedDeadline, request.DeadlineAt)
 	}
 }
 

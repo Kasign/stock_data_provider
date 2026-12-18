@@ -16,9 +16,9 @@ type ownerSessionRequestAuthenticator interface {
 // newHTTPHandler registers every currently supported endpoint through explicit
 // route policies. Data routes use a dedicated Server dispatcher only when Owner
 // Session is enabled; otherwise they remain Owner Bearer-only.
-func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, legacy, marketData http.Handler, ownerSession *ownerSessionComposition) (http.Handler, error) {
-	if authenticator == nil || health == nil || legacy == nil || marketData == nil {
-		return nil, errors.New("HTTP authenticator, health, legacy and Market Data handlers are required")
+func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marketData http.Handler, ownerSession *ownerSessionComposition) (http.Handler, error) {
+	if authenticator == nil || health == nil || marketData == nil {
+		return nil, errors.New("HTTP authenticator, health and Market Data handlers are required")
 	}
 	router := platformsecurity.NewRouter()
 	dataPatterns := []string{
@@ -41,13 +41,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, legac
 		{pattern: "HEAD /readyz", policy: platformsecurity.OwnerAccess(), handler: health},
 		{pattern: "GET /diagnostics", policy: platformsecurity.OwnerAccess(), handler: health},
 		{pattern: "HEAD /diagnostics", policy: platformsecurity.OwnerAccess(), handler: health},
-		{pattern: "GET /{$}", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "POST /api/v1/analysis/runs", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "GET /api/v1/analysis/runs/{run_id}", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "GET /api/v1/analysis/runs/{run_id}/events", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "POST /api/v1/analysis/tasks", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "GET /api/v1/analysis/tasks/{task_id}", policy: platformsecurity.OwnerAccess(), handler: legacy},
-		{pattern: "GET /api/v1/analysis/tasks/{task_id}/events", policy: platformsecurity.OwnerAccess(), handler: legacy},
+		{pattern: "GET /{$}", policy: platformsecurity.OwnerAccess(), handler: health},
 	}
 	// The browser-visible readiness alias stays under /api so the HttpOnly
 	// Owner Session cookie remains scoped to the API path.
@@ -90,7 +84,63 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, legac
 			rewriteURLPath(health, "/readyz"),
 		)
 		mux.Handle("/api/readyz", readinessHandler)
+		// /diagnostics 与 /readyz 同属 OwnerAccess 的顶层路径，但浏览器 Owner Session
+		// Cookie Path 限定在 /api，无法到达顶层 /diagnostics。这里提供 /api/diagnostics
+		// 别名（复用同一 diagnostics Service，不新增检查），供浏览器按 check_id 前缀
+		// 过滤展示各模块诊断事实（DEC-PLAT-002-082 后续要求）。
+		diagnosticsHandler := newOwnerSessionOrBearerDataHandler(
+			authenticator, ownerSession.authenticator, ownerSession.cookie.Name,
+			rewriteURLPath(health, "/diagnostics"),
+		)
+		mux.Handle("/api/diagnostics", diagnosticsHandler)
+		if ownerSession.dataPolicyManager == nil {
+			return nil, errors.New("Owner Session is enabled but Data authorization policy Application is not assembled")
+		}
+		dataPolicyHandler, dataPolicyErr := newDataPolicyHTTPHandler(ownerSession)
+		if dataPolicyErr != nil {
+			return nil, dataPolicyErr
+		}
+		// Data policy Handler 内部维护各数据类的精确路由；Root 只挂载该模块化路由域，
+		// 避免新增事实策略时还要在组合根重复登记每条业务路径。
+		mux.Handle("/api/v1/owner/data/", dataPolicyHandler)
+		if ownerSession.notificationAdmin != nil {
+			notificationAdminHandler, notificationAdminErr := newNotificationAdminHTTPHandler(
+				ownerSession.authenticator, ownerSession.cookie.Name, ownerSession.notificationAdmin,
+			)
+			if notificationAdminErr != nil {
+				return nil, notificationAdminErr
+			}
+			mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
+		}
+		if ownerSession.runtimeConfig != nil {
+			mux.Handle("/api/v1/owner/runtime-config", ownerSession.runtimeConfig)
+		}
+		if ownerSession.llmProbe != nil {
+			mux.Handle("/api/v1/owner/runtime-config/llm-probe", ownerSession.llmProbe)
+		}
+		if ownerSession.researchflowTemplates != nil {
+			mux.Handle("/api/v1/owner/researchflow/templates", ownerSession.researchflowTemplates)
+		}
+		if ownerSession.newsGetEvidence != nil {
+			newsEvidenceHandler, newsEvidenceErr := newNewsEvidenceHTTPHandler(
+				ownerSession.authenticator, ownerSession.cookie.Name,
+				ownerSession.newsEvidence, ownerSession.newsGetEvidence,
+			)
+			if newsEvidenceErr != nil {
+				return nil, newsEvidenceErr
+			}
+			mux.Handle("/api/v1/owner/news/evidence", newsEvidenceHandler)
+			mux.Handle("/api/v1/owner/news/evidence/", newsEvidenceHandler)
+		}
 		mux.Handle("/api/v1/owner/", ownerHandler)
+		if ownerSession.researchflow != nil {
+			researchflowHandler, handlerErr := newResearchflowHTTPHandler(ownerSession)
+			if handlerErr != nil {
+				return nil, handlerErr
+			}
+			mux.Handle("/api/v1/researchflow/runs", researchflowHandler)
+			mux.Handle("/api/v1/researchflow/runs/", researchflowHandler)
+		}
 	}
 	mux.Handle("/", legacyHandler)
 	return mux, nil

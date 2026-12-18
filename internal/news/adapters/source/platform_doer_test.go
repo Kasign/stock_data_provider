@@ -6,22 +6,24 @@ import (
 	"testing"
 
 	"example.com/stock-analysis-flow/internal/news/app"
+	"example.com/stock-analysis-flow/internal/news/domain"
 	"example.com/stock-analysis-flow/internal/platform/fault"
 	"example.com/stock-analysis-flow/internal/platform/httpclient"
 )
 
 func TestSourceDestinationPolicyIsExactAndRetainsFeedQuery(t *testing.T) {
-	policy, err := sourceDestinationPolicy("https://feeds.example.com:9443/rss?channel=market", "news.source.market.rss")
+	urlPolicy := domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com", "static.example.com"}, AllowedPorts: []uint16{9443}}
+	policy, err := sourceDestinationPolicy("https://feeds.example.com:9443/rss?channel=market", "news.source.market.rss", urlPolicy)
 	if err != nil {
 		t.Fatalf("sourceDestinationPolicy() error = %v", err)
 	}
 	if policy.Dependency != "news.source.market.rss" {
 		t.Fatalf("Dependency = %q", policy.Dependency)
 	}
-	if len(policy.AllowedHosts) != 1 || policy.AllowedHosts[0] != "feeds.example.com" {
+	if len(policy.AllowedHosts) != 2 || policy.AllowedHosts[0] != "feeds.example.com" || policy.AllowedHosts[1] != "static.example.com" {
 		t.Fatalf("AllowedHosts = %#v", policy.AllowedHosts)
 	}
-	if len(policy.AllowedPorts) != 1 || policy.AllowedPorts[0] != 9443 {
+	if len(policy.AllowedPorts) != 2 || policy.AllowedPorts[0] != 443 || policy.AllowedPorts[1] != 9443 {
 		t.Fatalf("AllowedPorts = %#v", policy.AllowedPorts)
 	}
 	if policy.AllowHTTP || policy.AllowRedirects || policy.MaxRedirects != 0 || policy.Idempotent {
@@ -39,7 +41,7 @@ func TestSourceDestinationPolicyRejectsUnsafeEndpoint(t *testing.T) {
 		"https://feeds.example.com:/rss",
 		"https://feeds.example.com:70000/rss",
 	} {
-		if _, err := sourceDestinationPolicy(endpoint, "news.source.test"); !errors.Is(err, app.ErrProviderConfig) {
+		if _, err := sourceDestinationPolicy(endpoint, "news.source.test", domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}}); !errors.Is(err, app.ErrProviderConfig) {
 			t.Errorf("sourceDestinationPolicy(%q) error = %v, want ErrProviderConfig", endpoint, err)
 		}
 	}
@@ -52,7 +54,7 @@ func TestPlatformSourceDoerRejectsRequestOutsideBoundOrigin(t *testing.T) {
 	}
 	defer client.CloseIdleConnections()
 
-	doer, err := NewPlatformHTTPDoer(client, "https://feeds.example.com/rss", "news.source.test")
+	doer, err := NewPlatformHTTPDoer(client, "https://feeds.example.com/rss", "news.source.test", domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com", "static.example.com"}})
 	if err != nil {
 		t.Fatalf("NewPlatformHTTPDoer() error = %v", err)
 	}

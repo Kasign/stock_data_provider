@@ -2,14 +2,15 @@ package relay
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
-	researchflowapp "example.com/stock-analysis-flow/internal/researchflow/application"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
+	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
 type researchflowNotificationReceiverStub struct {
@@ -22,7 +23,7 @@ func (r *researchflowNotificationReceiverStub) Receive(_ context.Context, raw []
 	return r.err
 }
 
-func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowapp.OutboxMessage {
+func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary bool) researchflowbootstrap.TerminalOutboxEvent {
 	t.Helper()
 	var terminationReason *string
 	if reason != "" {
@@ -34,58 +35,41 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 		value := "summary_001"
 		summaryRef = &value
 	}
-	payload := researchflowTerminalPayload{
-		SourceEventRef:    "run_001",
-		RunRef:            "run_001",
-		Status:            status,
+	payload := researchflowbootstrap.TerminalOutboxPayload{
+		SourceEventRef: "run_001", RunRef: "run_001", Status: status,
 		TerminationReason: terminationReason,
 		SystemAsOf:        "2026-11-05T16:00:00.000000000Z",
 		FinishedAt:        "2026-11-06T04:10:00.000000000Z",
-		ResultSummaryRef:  summaryRef,
-		TemplateRef:       "daily_stock_analysis",
-		TemplateVersion:   "1.0.0",
+		ResultSummaryRef:  summaryRef, TemplateRef: "daily_stock_analysis",
+		TemplateVersion: "1.0.0",
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(raw)
 	createdAt, err := time.Parse(time.RFC3339Nano, payload.FinishedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return researchflowapp.OutboxMessage{
+	return researchflowbootstrap.TerminalOutboxEvent{
 		Ref: "outbox_001", RunRef: "run_001",
 		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",
-		PayloadFingerprint: hex.EncodeToString(digest[:]),
-		Payload:            string(raw), CreatedAt: createdAt,
+		Payload: payload, CreatedAt: createdAt,
 	}
 }
 
-type emptyResearchflowOutboxStore struct {
+type emptyResearchflowOutboxDispatcher struct {
 	claimed chan struct{}
 }
 
-func (s *emptyResearchflowOutboxStore) ClaimOutbox(context.Context, string, string, int, time.Duration) ([]researchflowapp.OutboxMessage, error) {
+func (d *emptyResearchflowOutboxDispatcher) DispatchBatch(context.Context) (researchflowbootstrap.OutboxDispatchResult, error) {
 	select {
-	case s.claimed <- struct{}{}:
+	case d.claimed <- struct{}{}:
 	default:
 	}
-	return nil, nil
-}
-
-func (*emptyResearchflowOutboxStore) AcknowledgeOutbox(context.Context, string, string, uint64) (bool, error) {
-	return false, nil
-}
-
-func (*emptyResearchflowOutboxStore) RetryOutbox(context.Context, string, string, uint64, time.Time, string) (bool, error) {
-	return false, nil
+	return researchflowbootstrap.OutboxDispatchResult{}, nil
 }
 
 func TestResearchflowNotificationRelayStartStop(t *testing.T) {
-	store := &emptyResearchflowOutboxStore{claimed: make(chan struct{}, 1)}
-	relay, err := NewResearchflowNotificationRelay(store, &researchflowNotificationReceiverStub{}, ResearchflowNotificationConfig{
+	dispatcher := &emptyResearchflowOutboxDispatcher{claimed: make(chan struct{}, 1)}
+	relay, err := NewResearchflowNotificationRelay(dispatcher, ResearchflowNotificationConfig{
 		WorkerID:  "test-researchflow-notification-relay",
 		BatchSize: 1, PollInterval: 10 * time.Millisecond,
 		LeaseDuration: time.Second, PublishTimeout: 500 * time.Millisecond,
@@ -104,7 +88,7 @@ func TestResearchflowNotificationRelayStartStop(t *testing.T) {
 		t.Fatalf("Start() error = %v", err)
 	}
 	select {
-	case <-store.claimed:
+	case <-dispatcher.claimed:
 	case <-time.After(time.Second):
 		t.Fatal("Relay did not begin polling the Outbox after Start()")
 	}
@@ -127,9 +111,12 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 	if err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message); err != nil {
 		t.Fatalf("Publish() error = %v", err)
 	}
-	var envelope researchflowNotificationEnvelope
+	var envelope notificationbootstrap.EventEnvelope
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatalf("decode Notification envelope: %v", err)
+	}
+	if err := envelope.VerifyPayloadFingerprint(); err != nil {
+		t.Fatalf("Notification domain rejected its own envelope fingerprint: %v", err)
 	}
 	if envelope.EventID != message.Ref || envelope.EventType != "researchflow.run.terminal" ||
 		envelope.SchemaVersion != "1.0.0" || envelope.SourceModule != "researchflow" ||
@@ -139,7 +126,7 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 		envelope.PublishedAt != "2026-11-06T04:10:00Z" || len(envelope.PayloadFingerprint) != 64 {
 		t.Fatalf("Notification envelope fields are inconsistent: %+v", envelope)
 	}
-	var payload researchflowTerminalPayload
+	var payload researchflowbootstrap.TerminalOutboxPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
@@ -156,11 +143,11 @@ func TestResearchflowNotificationPublisherAllowsCancelledGoldenShape(t *testing.
 	if err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message); err != nil {
 		t.Fatalf("Publish() error = %v", err)
 	}
-	var envelope researchflowNotificationEnvelope
+	var envelope notificationbootstrap.EventEnvelope
 	if err := json.Unmarshal(receiver.raw, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	var payload researchflowTerminalPayload
+	var payload researchflowbootstrap.TerminalOutboxPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
@@ -170,41 +157,25 @@ func TestResearchflowNotificationPublisherAllowsCancelledGoldenShape(t *testing.
 	}
 }
 
-func TestResearchflowNotificationPublisherRejectsPayloadFingerprintMismatch(t *testing.T) {
-	receiver := &researchflowNotificationReceiverStub{}
-	message := terminalOutboxMessage(t, "succeeded", "", true)
-	message.PayloadFingerprint = "0000000000000000000000000000000000000000000000000000000000000000"
-	err := (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message)
+func TestResearchflowNotificationPublisherClassifiesReceiverFailures(t *testing.T) {
+	transientErr := errors.New("temporary Notification Inbox storage failure")
+	transientReceiver := &researchflowNotificationReceiverStub{err: transientErr}
+	err := (researchflowNotificationPublisher{receiver: transientReceiver}).Publish(
+		context.Background(), terminalOutboxMessage(t, "succeeded", "", true),
+	)
 	var coded interface{ Code() string }
-	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" {
-		t.Fatalf("Publish() error = %v, want notification_event_invalid", err)
+	if !errors.As(err, &coded) || coded.Code() != "notification_receive_unavailable" || !errors.Is(err, transientErr) {
+		t.Fatalf("transient receiver error = %v, want notification_receive_unavailable wrapping original error", err)
 	}
-	if len(receiver.raw) != 0 {
-		t.Fatal("invalid Researchflow payload reached Notification EventReceiver")
-	}
-}
 
-func TestResearchflowNotificationPublisherRejectsMismatchedRunReference(t *testing.T) {
-	receiver := &researchflowNotificationReceiverStub{}
-	message := terminalOutboxMessage(t, "succeeded", "", true)
-	var payload researchflowTerminalPayload
-	if err := json.Unmarshal([]byte(message.Payload), &payload); err != nil {
-		t.Fatal(err)
+	permanentReceiver := &researchflowNotificationReceiverStub{err: notificationschema.ErrUnknownSchema}
+	err = (researchflowNotificationPublisher{receiver: permanentReceiver}).Publish(
+		context.Background(), terminalOutboxMessage(t, "succeeded", "", true),
+	)
+	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" || !errors.Is(err, notificationschema.ErrUnknownSchema) {
+		t.Fatalf("permanent receiver error = %v, want notification_event_invalid wrapping schema error", err)
 	}
-	payload.SourceEventRef = "another_run"
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(raw)
-	message.Payload = string(raw)
-	message.PayloadFingerprint = hex.EncodeToString(digest[:])
-	err = (researchflowNotificationPublisher{receiver: receiver}).Publish(context.Background(), message)
-	var coded interface{ Code() string }
-	if !errors.As(err, &coded) || coded.Code() != "notification_event_invalid" {
-		t.Fatalf("Publish() error = %v, want notification_event_invalid", err)
-	}
-	if len(receiver.raw) != 0 {
-		t.Fatal("inconsistent Researchflow payload reached Notification EventReceiver")
+	if !notificationerrors.IsPermanentEventError(notificationschema.ErrUnknownSchema) {
+		t.Fatal("test precondition: unknown schema must be classified as a permanent Notification event error")
 	}
 }

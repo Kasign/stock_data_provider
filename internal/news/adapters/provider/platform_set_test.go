@@ -11,10 +11,15 @@ import (
 
 func TestNewPlatformProviderSetBindsConfiguredProviders(t *testing.T) {
 	values := map[string]string{
+		newsconfig.BochaEnabledEnv:    "true",
 		newsconfig.BochaEndpointEnv:   "https://bocha.example.com/v1/search",
 		newsconfig.BochaAPIKeyEnv:     "bocha-secret",
+		newsconfig.TavilyEnabledEnv:   "true",
 		newsconfig.TavilyEndpointEnv:  "https://api.tavily.example/search",
 		newsconfig.TavilyAPIKeyEnv:    "tavily-secret",
+		newsconfig.BraveEnabledEnv:    "true",
+		newsconfig.BraveAPIKeyEnv:     "brave-secret",
+		newsconfig.SearXNGEnabledEnv:  "true",
 		newsconfig.SearXNGEndpointEnv: "https://search.example.com",
 	}
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
@@ -36,10 +41,10 @@ func TestNewPlatformProviderSetBindsConfiguredProviders(t *testing.T) {
 		t.Fatalf("NewPlatformProviderSet() error = %v", err)
 	}
 	providers := set.All()
-	if len(providers) != 3 {
-		t.Fatalf("provider count = %d, want 3", len(providers))
+	if len(providers) != 4 {
+		t.Fatalf("provider count = %d, want 4", len(providers))
 	}
-	want := []string{BochaCode, TavilyCode, SearXNGCode}
+	want := []string{BochaCode, TavilyCode, BraveCode, SearXNGCode}
 	for index, provider := range providers {
 		if provider.Code() != want[index] {
 			t.Fatalf("provider[%d] code = %q, want %q", index, provider.Code(), want[index])
@@ -49,6 +54,8 @@ func TestNewPlatformProviderSetBindsConfiguredProviders(t *testing.T) {
 		case *Bocha:
 			doer = value.cfg.client
 		case *Tavily:
+			doer = value.cfg.client
+		case *Brave:
 			doer = value.cfg.client
 		case *SearXNG:
 			doer = value.cfg.client
@@ -75,6 +82,8 @@ func TestNewPlatformProviderSetAllowsNoOptionalProviders(t *testing.T) {
 func TestNewPlatformProviderSetRejectsConfiguredProviderWithoutClient(t *testing.T) {
 	env := platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
+		case newsconfig.BochaEnabledEnv:
+			return "true", true
 		case newsconfig.BochaEndpointEnv:
 			return "https://bocha.example.com/search", true
 		case newsconfig.BochaAPIKeyEnv:

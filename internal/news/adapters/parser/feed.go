@@ -23,6 +23,8 @@ type FeedFormat string
 const (
 	FeedRSS  FeedFormat = "rss"
 	FeedAtom FeedFormat = "atom"
+	// FeedXML 表示通用 XML 媒体类型；具体 RSS/Atom 格式必须由 ParseFeed 校验根元素。
+	FeedXML FeedFormat = "xml"
 )
 
 // FeedDocument 是离线解析后的 Feed 快照，不代表来源已获授权或内容可留存。

@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -42,54 +41,36 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := planRepository.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := planRepository.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute}); err != nil || duplicate {
 		t.Fatalf("create delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
 
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	delivery := domain.DeliveryRecord{
-		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
-		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
-		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
-	}
 	repository, err := NewMySQLDeliveryRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE notification_delivery_plans
-		SET plan_json = JSON_SET(plan_json, '$.recipient_ref', 'tampered-recipient')
-		WHERE delivery_id = ?`, plan.DeliveryID); err != nil {
-		t.Fatalf("corrupt persisted plan snapshot fixture: %v", err)
-	}
-	if err := repository.Create(ctx, delivery); err == nil {
-		t.Fatal("delivery creation must reject a corrupted immutable plan snapshot")
-	}
-	planJSON, err := json.Marshal(plan)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.ExecContext(ctx, `UPDATE notification_delivery_plans SET plan_json = ? WHERE delivery_id = ?`, planJSON, plan.DeliveryID); err != nil {
-		t.Fatalf("restore persisted plan snapshot fixture: %v", err)
-	}
-	if err := repository.Create(ctx, delivery); err != nil {
-		t.Fatalf("create delivery after restoring valid plan: %v", err)
+	delivery, found, err := repository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || delivery.Status != domain.DeliveryQueued ||
+		delivery.Version != 1 || delivery.AttemptCount != 0 || delivery.MaxAttempts != 3 ||
+		!delivery.DeadlineAt.After(delivery.CreatedAt) {
+		t.Fatalf("plan creation must atomically materialize initial queued Delivery: found=%v delivery=%+v err=%v", found, delivery, err)
 	}
 	mismatchedPlan := delivery
-	mismatchedPlan.RecipientRef = "recipient-mismatch"
+	mismatchedPlan.PayloadFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if err := repository.Create(ctx, mismatchedPlan); err == nil {
 		t.Fatal("delivery snapshot must match its immutable persisted plan")
 	}
 	if err := repository.Create(ctx, delivery); !errors.Is(err, application.ErrDeliveryAlreadyExists) {
 		t.Fatalf("duplicate delivery must conflict, got %v", err)
 	}
-	loaded, found, err := repository.Get(ctx, delivery.DeliveryID)
-	if err != nil || !found || loaded.Status != domain.DeliveryQueued || loaded.Version != 1 {
-		t.Fatalf("load created delivery: found=%v delivery=%+v err=%v", found, loaded, err)
+
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	snapshotReader, err := NewMySQLDeliveryConsistencySnapshotReader(db)
@@ -182,7 +163,6 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		name   string
 		mutate func(*domain.DeliveryRecord)
 	}{
-		{"recipient", func(value *domain.DeliveryRecord) { value.RecipientRef = "recipient-tampered" }},
 		{"channel", func(value *domain.DeliveryRecord) { value.ChannelRef = "channel-tampered" }},
 		{"template version", func(value *domain.DeliveryRecord) { value.TemplateVersion++ }},
 		{"payload fingerprint", func(value *domain.DeliveryRecord) { value.PayloadFingerprint = fmt.Sprintf("%064x", 1) }},
@@ -225,7 +205,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 	if err := repository.UpdateWithLease(ctx, winner.Delivery.Version, winner.Lease.FencingToken, next, event, finishedAt); err != nil {
 		t.Fatalf("complete delivery with active lease: %v", err)
 	}
-	loaded, found, err = repository.Get(ctx, delivery.DeliveryID)
+	loaded, found, err := repository.Get(ctx, delivery.DeliveryID)
 	if err != nil || !found || loaded.Status != domain.DeliverySent || loaded.Version != 3 {
 		t.Fatalf("load completed delivery: found=%v delivery=%+v err=%v", found, loaded, err)
 	}
@@ -265,26 +245,24 @@ func TestNotificationMariaDBDeliveryRetryClaimClearsScheduleIntegration(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := plans.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := plans.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute}); err != nil || duplicate {
 		t.Fatalf("create delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	delivery := domain.DeliveryRecord{
-		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
-		Status: domain.DeliveryQueued, Version: 1, AttemptCount: 0, MaxAttempts: 3,
-		DeadlineAt: now.Add(30 * time.Minute), CreatedAt: now, UpdatedAt: now,
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
 	}
 	repository, err := NewMySQLDeliveryRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.Create(ctx, delivery); err != nil {
-		t.Fatalf("create delivery: %v", err)
+	delivery, found, err := repository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || delivery.Status != domain.DeliveryQueued {
+		t.Fatalf("plan must materialize queued delivery: found=%v delivery=%+v err=%v", found, delivery, err)
 	}
 	claimAt := now.Add(time.Second)
 	first, claimed, err := repository.ClaimDue(ctx, "retry-worker-1", claimAt, claimAt.Add(time.Minute))

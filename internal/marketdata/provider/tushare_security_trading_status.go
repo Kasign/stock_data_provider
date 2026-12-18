@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
 const tushareSecurityTradingStatusVersion = "tushare-stock-st-namechange-suspend-d-trade-cal-v2"
+const tushareSecurityNameSourceVersion = "tushare-namechange-effective-interval-v1"
 
 // FetchSecurityTradingStatus reconstructs date-effective security status using source records.
 // It intentionally does not substitute the current stock name for a missing historical name row.
@@ -40,10 +43,11 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		ctx = context.Background()
 	}
 
-	listingDate, err := p.fetchSecurityListingDate(ctx, symbol)
+	listingEvidence, err := p.fetchSecurityListingDate(ctx, symbol)
 	if err != nil {
-		return nil, fmt.Errorf("Tushare stock_basic for historical listing date: %w", err)
+		return nil, fmt.Errorf("historical listing date: %w", err)
 	}
+	listingDate := listingEvidence.Date
 	exchange, err := tushareCalendarExchange(symbol)
 	if err != nil {
 		return nil, err
@@ -54,9 +58,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 	if exchange == "BSE" {
 		calendarExchange = "SSE"
 	}
-	tradingDay, err := p.fetchSecurityTradingDay(ctx, calendarExchange, compactDate)
+	tradingDay, calendarSource, err := p.fetchSecurityTradingDay(ctx, calendarExchange, compactDate)
 	if err != nil {
-		return nil, fmt.Errorf("Tushare trade_cal for %s: %w", date, err)
+		return nil, fmt.Errorf("trading calendar for %s: %w", date, err)
 	}
 	// 上市前的交易日不是“上市状态未知”：上市日期本身是可验证事实，
 	// 交易日序号为 0。无需再用 namechange/stock_st/suspend_d 推断尚未上市证券的状态。
@@ -73,33 +77,44 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			return &model.SecurityTradingStatusSnapshot{
 				Symbol: symbol, TradeDate: date,
 				RiskWarningStatus: model.RiskWarningUnknown, DelistingStatus: model.DelistingStatusUnknown,
-				ListingDate: listingDate, ListingTradingDayNumber: 0, ListingStatusKnown: true,
+				ListingDate: listingDate, ListingDateSource: listingEvidence.Source, ListingDateSourceVersion: listingEvidence.SourceVersion,
+				ListingTradingDayNumber: 0, ListingStatusKnown: true,
 				IsTradingDay: tradingDay, TradingDayKnown: true, SuspensionStatus: suspension,
 				Source: p.Name(), SourceVersion: tushareSecurityTradingStatusVersion, FetchedAt: providerNowUTC(),
 				QualityStatus:  model.QualityUnknown,
-				QualityReasons: []string{"security_not_yet_listed_on_requested_date"},
+				QualityReasons: securityListingDateQualityReasons([]string{"security_not_yet_listed_on_requested_date"}, listingEvidence, p.Name()),
 			}, nil
 		}
 	}
-	name, nameErr := p.fetchEffectiveSecurityName(ctx, symbol, compactDate)
-	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
+	name, nameErr := p.fetchEffectiveSecurityNameWithFallback(ctx, symbol, compactDate)
+	suspension, suspensionTiming, suspensionType, suspensionReasons, suspensionSource, suspensionSourceVersion, suspensionErr := p.fetchSuspensionOnDate(ctx, symbol, compactDate, tradingDay)
 
 	result := &model.SecurityTradingStatusSnapshot{
-		Symbol:            symbol,
-		TradeDate:         date,
-		RiskWarningStatus: model.RiskWarningUnknown,
-		DelistingStatus:   model.DelistingStatusUnknown,
-		ListingDate:       listingDate,
-		IsTradingDay:      tradingDay,
-		TradingDayKnown:   true,
-		SuspensionStatus:  suspension,
-		SuspensionTiming:  suspensionTiming,
-		SuspensionType:    suspensionType,
-		Source:            p.Name(),
-		SourceVersion:     tushareSecurityTradingStatusVersion,
-		FetchedAt:         providerNowUTC(),
-		QualityStatus:     model.QualityDegraded,
-		QualityReasons:    []string{"provider_exact_snapshot_time_not_exposed"},
+		Symbol:                   symbol,
+		TradeDate:                date,
+		RiskWarningStatus:        model.RiskWarningUnknown,
+		DelistingStatus:          model.DelistingStatusUnknown,
+		ListingDate:              listingDate,
+		ListingDateSource:        listingEvidence.Source,
+		ListingDateSourceVersion: listingEvidence.SourceVersion,
+		IsTradingDay:             tradingDay,
+		TradingDayKnown:          true,
+		SuspensionStatus:         suspension,
+		SuspensionSource:         suspensionSource,
+		SuspensionSourceVersion:  suspensionSourceVersion,
+		SuspensionTiming:         suspensionTiming,
+		SuspensionType:           suspensionType,
+		Source:                   p.Name(),
+		SourceVersion:            tushareSecurityTradingStatusVersion,
+		FetchedAt:                providerNowUTC(),
+		QualityStatus:            model.QualityDegraded,
+		QualityReasons:           securityListingDateQualityReasons([]string{"provider_exact_snapshot_time_not_exposed", "source_business_available_time_unknown"}, listingEvidence, p.Name()),
+	}
+	appendSecurityTradingStatusQualityDiagnostic(result, "historical_security_name", nameErr)
+	appendSecurityTradingStatusQualityDiagnostic(result, "historical_suspension_status", suspensionErr)
+
+	if calendarSource != p.Name() {
+		result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "trading_calendar_fallback_source_"+calendarSource)
 	}
 
 	historicalRiskStatus := model.RiskWarningUnknown
@@ -112,23 +127,29 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		result.SecurityName = name.Name
 		result.NameEffectiveFrom = name.StartDate
 		result.NameEffectiveTo = name.EndDate
+		result.SecurityNameSource = name.Source
+		result.SecurityNameSourceVersion = name.SourceVersion
+		if name.Source != p.Name() {
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_fallback_source_"+name.Source)
+		}
 		historicalNameSuggestsDelisting = strings.Contains(name.Name, "退市") || strings.Contains(name.Name, "摘牌")
 		historicalRiskStatus = riskWarningStatusFromHistoricalName(name.Name)
 		result.DelistingStatus = delistingStatusFromHistoricalName(name.Name)
-		if historicalRiskStatus == model.RiskWarningUnknown || result.DelistingStatus == model.DelistingStatusUnknown {
+		if historicalRiskStatus == model.RiskWarningUnknown {
 			result.QualityStatus = model.QualityUnknown
-			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_does_not_prove_risk_warning_or_delisting_status")
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_security_name_does_not_prove_risk_warning_status")
 		}
 	}
 
 	// stock_st 是按交易日提供的风险警示板名单；名称前缀只作为一致性校验，不作为权威状态回退。
 	authoritativeRiskStatus := model.RiskWarningUnknown
+	var riskStatusSource, riskStatusSourceVersion string
 	var riskStatusErr error
 	if !tradingDay {
 		// stock_st 是交易日名单；无交易日的空响应不能证明该证券属于普通状态。
 		riskStatusErr = errors.New("Tushare stock_st 只能确认交易日的风险警示状态")
 	} else {
-		authoritativeRiskStatus, riskStatusErr = p.fetchHistoricalRiskWarningStatus(ctx, symbol, compactDate)
+		authoritativeRiskStatus, riskStatusSource, riskStatusSourceVersion, riskStatusErr = p.fetchHistoricalRiskWarningStatusWithFallback(ctx, symbol, compactDate)
 	}
 	if riskStatusErr != nil {
 		result.RiskWarningStatus = model.RiskWarningUnknown
@@ -155,6 +176,11 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 		result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "historical_name_and_authoritative_st_list_conflict")
 	} else {
 		result.RiskWarningStatus = authoritativeRiskStatus
+		result.RiskWarningSource = riskStatusSource
+		result.RiskWarningSourceVersion = riskStatusSourceVersion
+		if riskStatusSource != p.Name() {
+			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "risk_warning_fallback_source_"+riskStatusSource)
+		}
 	}
 	if strings.TrimSpace(listingDate) == "" {
 		result.ListingStatusKnown = false
@@ -179,7 +205,7 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			result.QualityStatus = model.QualityUnknown
 			result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "listing_trading_day_number_not_verified_for_beijing_exchange")
 		} else {
-			count, countErr := p.countListingTradingDays(ctx, exchange, listingDateValue, tradeDate)
+			count, listingCalendarSource, countErr := p.countListingTradingDays(ctx, exchange, listingDateValue, tradeDate)
 			if countErr != nil || count < 1 {
 				result.ListingStatusKnown = false
 				result.QualityStatus = model.QualityUnknown
@@ -187,6 +213,9 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 			} else {
 				result.ListingTradingDayNumber = count
 				result.ListingStatusKnown = true
+				if listingCalendarSource != p.Name() {
+					result.QualityReasons = appendUniqueSecurityStatusReason(result.QualityReasons, "listing_calendar_fallback_source_"+listingCalendarSource)
+				}
 			}
 		}
 	}
@@ -206,61 +235,167 @@ func (p *Tushare) FetchSecurityTradingStatus(ctx context.Context, rawSymbol, raw
 	return result, nil
 }
 
-// fetchSecurityListingDate 显式查询 L/D/P 状态，避免 Tushare stock_basic 默认只返回 L 状态。
-// 历史证券已退市时仍需其原始上市日期；任何身份冲突、状态错配或异常市场分类都会被拒绝。
-func (p *Tushare) fetchSecurityListingDate(ctx context.Context, symbol string) (string, error) {
+// securityListingDateEvidence 保留上市日期字段自身的来源，允许它与其他交易状态事实来自不同 Provider。
+type securityListingDateEvidence struct {
+	Date          string
+	Source        string
+	SourceVersion string
+}
+
+func securityListingDateQualityReasons(reasons []string, evidence securityListingDateEvidence, primarySource string) []string {
+	out := append([]string(nil), reasons...)
+	if evidence.Source != "" && evidence.Source != primarySource {
+		out = appendUniqueSecurityStatusReason(out, "listing_date_fallback_source_"+evidence.Source)
+	}
+	return out
+}
+
+// fetchSecurityListingDate 优先使用 Tushare stock_basic；接口不可用或数据无效时，
+// 按 Data 注入的 StockBasicProvider 顺序回退。每个后备结果都必须重新核验证券身份和日期。
+func (p *Tushare) fetchSecurityListingDate(ctx context.Context, symbol string) (securityListingDateEvidence, error) {
+	var primaryErr error
 	for _, listStatus := range []string{"L", "D", "P"} {
 		table, err := p.fetchCapabilityTable(ctx, "stock_basic", map[string]string{
 			"ts_code": symbol, "list_status": listStatus,
 		}, "ts_code,list_status,list_date,market")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if len(table.rows) == 0 {
 			continue
 		}
 		if len(table.rows) != 1 {
-			return "", fmt.Errorf("Tushare stock_basic 状态 %s 对 %s 返回 %d 行，无法唯一定位证券", listStatus, symbol, len(table.rows))
+			primaryErr = fmt.Errorf("Tushare stock_basic 状态 %s 对 %s 返回 %d 行，无法唯一定位证券", listStatus, symbol, len(table.rows))
+			break
 		}
 		row := table.rows[0]
 		code, err := table.stringValue(row, "ts_code")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		canonical, err := normalize.NormalizeSymbol(code)
 		if err != nil || canonical != symbol {
-			return "", fmt.Errorf("Tushare stock_basic 返回证券代码不匹配: requested=%s returned=%q", symbol, code)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回证券代码不匹配: requested=%s returned=%q", symbol, code)
+			break
 		}
 		returnedStatus, err := table.stringValue(row, "list_status")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if strings.ToUpper(strings.TrimSpace(returnedStatus)) != listStatus {
-			return "", fmt.Errorf("Tushare stock_basic 返回状态 %q 与请求状态 %q 不匹配", returnedStatus, listStatus)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回状态 %q 与请求状态 %q 不匹配", returnedStatus, listStatus)
+			break
 		}
 		market, err := table.stringValue(row, "market")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		switch strings.TrimSpace(market) {
 		case "主板", "创业板", "科创板", "北交所":
 		default:
-			return "", fmt.Errorf("Tushare stock_basic 返回未知或缺失的 A 股市场分类 %q", market)
+			primaryErr = fmt.Errorf("Tushare stock_basic 返回未知或缺失的 A 股市场分类 %q", market)
+			break
+		}
+		if primaryErr != nil {
+			break
 		}
 		listDateRaw, err := table.stringValue(row, "list_date")
 		if err != nil {
-			return "", err
+			primaryErr = err
+			break
 		}
 		if strings.TrimSpace(listDateRaw) == "" {
-			return "", nil
+			primaryErr = fmt.Errorf("Tushare stock_basic 对 %s 未返回上市日期", symbol)
+			break
 		}
-		return tushareISODate(listDateRaw)
+		listDate, err := tushareISODate(listDateRaw)
+		if err != nil {
+			primaryErr = err
+			break
+		}
+		return securityListingDateEvidence{Date: listDate, Source: p.Name(), SourceVersion: tushareStockBasicVersion}, nil
 	}
-	return "", fmt.Errorf("Tushare stock_basic 未在 L/D/P 状态目录中找到 %s", symbol)
+	if primaryErr == nil {
+		primaryErr = fmt.Errorf("Tushare stock_basic 未在 L/D/P 状态目录中找到 %s", symbol)
+	}
+
+	failures := []string{"tushare: " + primaryErr.Error()}
+	for _, fallback := range p.stockBasicFallbacks {
+		if fallback == nil {
+			continue
+		}
+		basic, err := fallback.FetchStockBasic(ctx, symbol)
+		if err != nil {
+			failures = append(failures, fallback.Name()+": "+err.Error())
+			continue
+		}
+		if basic == nil {
+			failures = append(failures, fallback.Name()+": returned empty stock-basic record")
+			continue
+		}
+		canonical, symbolErr := normalize.NormalizeSymbol(basic.Symbol)
+		if symbolErr != nil || canonical != symbol {
+			failures = append(failures, fallback.Name()+": returned mismatched security identity")
+			continue
+		}
+		if basic.Source != fallback.Name() || strings.TrimSpace(basic.SourceVersion) == "" {
+			failures = append(failures, fallback.Name()+": returned missing or mismatched source provenance")
+			continue
+		}
+		if basic.QualityStatus != model.QualityValid && basic.QualityStatus != model.QualityDegraded {
+			failures = append(failures, fallback.Name()+": returned unusable quality "+string(basic.QualityStatus))
+			continue
+		}
+		listDate := strings.TrimSpace(basic.IPODate)
+		parsed, dateErr := time.Parse("2006-01-02", listDate)
+		if dateErr != nil || parsed.Format("2006-01-02") != listDate {
+			failures = append(failures, fallback.Name()+": returned invalid or missing IPO date")
+			continue
+		}
+		return securityListingDateEvidence{Date: listDate, Source: basic.Source, SourceVersion: basic.SourceVersion}, nil
+	}
+	return securityListingDateEvidence{}, fmt.Errorf("all listing-date providers failed: %s", strings.Join(failures, "; "))
 }
 
 // fetchHistoricalRiskWarningStatus 用 Tushare stock_st 的指定交易日名单确认 ST 状态。
 // 该接口历史数据从 2000-01-01 开始；历史范围外或请求失败时返回错误而不是推断为正常。
+func (p *Tushare) fetchHistoricalRiskWarningStatusWithFallback(ctx context.Context, symbol, compactDate string) (model.RiskWarningStatus, string, string, error) {
+	status, err := p.fetchHistoricalRiskWarningStatus(ctx, symbol, compactDate)
+	if err == nil {
+		return status, p.Name(), "tushare-stock-st-v1", nil
+	}
+	failures := []string{p.Name() + ": " + err.Error()}
+	tradeDate, dateErr := time.Parse("20060102", compactDate)
+	if dateErr != nil {
+		return model.RiskWarningUnknown, "", "", dateErr
+	}
+	for _, fallback := range p.riskWarningFallbacks {
+		if fallback == nil || fallback.Name() == p.Name() {
+			continue
+		}
+		candidate, fallbackErr := fallback.FetchHistoricalRiskWarningStatus(ctx, symbol, tradeDate.Format("2006-01-02"))
+		if fallbackErr != nil {
+			failures = append(failures, fallback.Name()+": "+fallbackErr.Error())
+			continue
+		}
+		if candidate != model.RiskWarningNormal && candidate != model.RiskWarningApplied {
+			failures = append(failures, fallback.Name()+": returned unknown or unsupported risk-warning status")
+			continue
+		}
+		version := strings.TrimSpace(fallback.HistoricalRiskWarningSourceVersion())
+		if version == "" {
+			failures = append(failures, fallback.Name()+": source version is missing")
+			continue
+		}
+		return candidate, fallback.Name(), version, nil
+	}
+	return model.RiskWarningUnknown, "", "", fmt.Errorf("all historical risk-warning providers failed: %s", strings.Join(failures, "; "))
+}
+
 func (p *Tushare) fetchHistoricalRiskWarningStatus(ctx context.Context, symbol, compactDate string) (model.RiskWarningStatus, error) {
 	if compactDate < "20000101" {
 		return model.RiskWarningUnknown, errors.New("Tushare stock_st 历史数据从 20000101 开始")
@@ -311,9 +446,41 @@ func (p *Tushare) fetchHistoricalRiskWarningStatus(ctx context.Context, symbol, 
 }
 
 type effectiveTushareSecurityName struct {
-	Name      string
-	StartDate string
-	EndDate   string
+	Name          string
+	StartDate     string
+	EndDate       string
+	Source        string
+	SourceVersion string
+}
+
+func (p *Tushare) fetchEffectiveSecurityNameWithFallback(ctx context.Context, symbol, compactDate string) (effectiveTushareSecurityName, error) {
+	name, primaryErr := p.fetchEffectiveSecurityName(ctx, symbol, compactDate)
+	if primaryErr == nil {
+		name.Source = p.Name()
+		name.SourceVersion = tushareSecurityNameSourceVersion
+		return name, nil
+	}
+	failures := []string{fmt.Sprintf("%s: %v", p.Name(), primaryErr)}
+	for _, fallback := range p.securityNameFallbacks {
+		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() {
+			continue
+		}
+		fallbackName, err := fallback.FetchHistoricalSecurityName(ctx, symbol, compactDate[:4]+"-"+compactDate[4:6]+"-"+compactDate[6:])
+		if err != nil {
+			failures = append(failures, fmt.Sprintf("%s: %v", fallback.Name(), err))
+			continue
+		}
+		fallbackName = strings.TrimSpace(fallbackName)
+		version := strings.TrimSpace(fallback.HistoricalSecurityNameSourceVersion())
+		if fallbackName == "" || version == "" {
+			failures = append(failures, fmt.Sprintf("%s: returned empty name or source version", fallback.Name()))
+			continue
+		}
+		return effectiveTushareSecurityName{
+			Name: fallbackName, Source: fallback.Name(), SourceVersion: version,
+		}, nil
+	}
+	return effectiveTushareSecurityName{}, fmt.Errorf("all historical security-name providers failed: %s", strings.Join(failures, "; "))
 }
 
 func (p *Tushare) fetchEffectiveSecurityName(ctx context.Context, symbol, compactDate string) (effectiveTushareSecurityName, error) {
@@ -401,104 +568,45 @@ func delistingStatusFromHistoricalName(name string) model.DelistingStatus {
 	return model.DelistingStatusUnknown
 }
 
-func (p *Tushare) fetchSecurityTradingDay(ctx context.Context, exchange, compactDate string) (bool, error) {
-	table, err := p.fetchCapabilityTable(ctx, "trade_cal", map[string]string{
-		"exchange": exchange, "start_date": compactDate, "end_date": compactDate,
-	}, "exchange,cal_date,is_open")
+func (p *Tushare) fetchSecurityTradingDay(ctx context.Context, exchange, compactDate string) (bool, string, error) {
+	flags, source, err := p.fetchTradingCalendarFlags(ctx, exchange, compactDate, compactDate)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
-	if len(table.rows) != 1 {
-		return false, fmt.Errorf("expected one calendar row for %s/%s, received %d", exchange, compactDate, len(table.rows))
+	flag, ok := flags[compactDate]
+	if !ok {
+		return false, "", fmt.Errorf("calendar is missing requested date %s", compactDate)
 	}
-	exchangeValue, err := table.stringValue(table.rows[0], "exchange")
-	if err != nil || !strings.EqualFold(strings.TrimSpace(exchangeValue), exchange) {
-		return false, fmt.Errorf("calendar exchange does not match requested exchange %s", exchange)
-	}
-	date, err := table.stringValue(table.rows[0], "cal_date")
-	if err != nil {
-		return false, err
-	}
-	normalizedDate, err := tushareCompactDate(date)
-	if err != nil || normalizedDate != compactDate {
-		return false, fmt.Errorf("calendar row date does not match requested date %s", compactDate)
-	}
-	open, err := table.stringValue(table.rows[0], "is_open")
-	if err != nil {
-		return false, err
-	}
-	switch strings.TrimSpace(open) {
-	case "0":
-		return false, nil
-	case "1":
-		return true, nil
-	default:
-		return false, fmt.Errorf("calendar is_open has invalid value %q", open)
-	}
+	return flag, source, nil
 }
 
-func (p *Tushare) countListingTradingDays(ctx context.Context, exchange string, listingDate, tradeDate time.Time) (int, error) {
+func (p *Tushare) countListingTradingDays(ctx context.Context, exchange string, listingDate, tradeDate time.Time) (int, string, error) {
 	if listingDate.After(tradeDate) {
-		return 0, errors.New("listing date is after requested trade date")
+		return 0, "", errors.New("listing date is after requested trade date")
 	}
 	const chunkDays = 3500
 	count := 0
+	source := p.Name()
 	for start := listingDate; !start.After(tradeDate); {
 		end := start.AddDate(0, 0, chunkDays-1)
 		if end.After(tradeDate) {
 			end = tradeDate
 		}
-		startCompact := start.Format("20060102")
-		endCompact := end.Format("20060102")
-		table, err := p.fetchCapabilityTable(ctx, "trade_cal", map[string]string{
-			"exchange": exchange, "start_date": startCompact, "end_date": endCompact,
-		}, "exchange,cal_date,is_open")
+		flags, chunkSource, err := p.fetchTradingCalendarFlags(ctx, exchange, start.Format("20060102"), end.Format("20060102"))
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
-		expectedDays := int(end.Sub(start)/(24*time.Hour)) + 1
-		if len(table.rows) != expectedDays {
-			return 0, fmt.Errorf("listing calendar coverage mismatch for %s..%s: expected %d dates, received %d", startCompact, endCompact, expectedDays, len(table.rows))
+		if chunkSource != p.Name() {
+			source = chunkSource
 		}
-		seen := make(map[string]struct{}, len(table.rows))
-		for index, row := range table.rows {
-			exchangeValue, err := table.stringValue(row, "exchange")
-			if err != nil || !strings.EqualFold(strings.TrimSpace(exchangeValue), exchange) {
-				return 0, fmt.Errorf("listing calendar row %d has mismatched exchange %q", index, exchangeValue)
-			}
-			dateRaw, err := table.stringValue(row, "cal_date")
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %d: %w", index, err)
-			}
-			date, err := tushareISODate(dateRaw)
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %d: %w", index, err)
-			}
-			if date < start.Format("2006-01-02") || date > end.Format("2006-01-02") {
-				return 0, fmt.Errorf("listing calendar returned out-of-range date %s", date)
-			}
-			if _, duplicate := seen[date]; duplicate {
-				return 0, fmt.Errorf("listing calendar returned duplicate date %s", date)
-			}
-			seen[date] = struct{}{}
-			open, err := table.stringValue(row, "is_open")
-			if err != nil {
-				return 0, fmt.Errorf("listing calendar row %s has no is_open value", date)
-			}
-			switch strings.TrimSpace(open) {
-			case "1":
+		for _, isTradingDay := range flags {
+			if isTradingDay {
 				count++
-			case "0":
-			default:
-				return 0, fmt.Errorf("listing calendar row %s has invalid is_open value %q", date, open)
 			}
-		}
-		if len(seen) != expectedDays {
-			return 0, fmt.Errorf("listing calendar has incomplete date coverage for %s..%s", startCompact, endCompact)
 		}
 		start = end.AddDate(0, 0, 1)
 	}
-	return count, nil
+	return count, source, nil
 }
 
 func tushareCalendarExchange(symbol string) (string, error) {
@@ -565,53 +673,93 @@ func suspensionStatusFromTushareRows(tradingDay bool, rows []struct {
 	return model.SuspensionStatusUnknown, "", "", errors.New("Tushare suspend_d rows did not describe a known state")
 }
 
-func (p *Tushare) fetchSuspensionOnDate(ctx context.Context, symbol, compactDate string, tradingDay bool) (model.SuspensionStatus, string, string, []string, error) {
-	table, err := p.fetchCapabilityTable(ctx, "suspend_d", map[string]string{
+func (p *Tushare) fetchSuspensionOnDate(ctx context.Context, symbol, compactDate string, tradingDay bool) (model.SuspensionStatus, string, string, []string, string, string, error) {
+	if !tradingDay {
+		return model.SuspensionStatusNotTradingDay, "", "", nil, p.Name(), "tushare-trade-cal-v1", nil
+	}
+	table, primaryErr := p.fetchCapabilityTable(ctx, "suspend_d", map[string]string{
 		"ts_code": symbol, "trade_date": compactDate,
 	}, "ts_code,trade_date,suspend_timing,suspend_type")
-	if err != nil {
-		return model.SuspensionStatusUnknown, "", "", nil, err
+	if primaryErr == nil {
+		for _, field := range []string{"ts_code", "trade_date", "suspend_timing", "suspend_type"} {
+			if _, ok := table.positions[field]; !ok {
+				primaryErr = fmt.Errorf("Tushare suspend_d response is missing required field %q", field)
+				break
+			}
+		}
 	}
-	rows := make([]struct {
-		status string
-		timing string
-	}, 0, len(table.rows))
-	for index, row := range table.rows {
-		code, err := table.stringValue(row, "ts_code")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		canonical, err := normalize.NormalizeSymbol(code)
-		if err != nil || canonical != symbol {
-			return model.SuspensionStatusUnknown, "", "", nil, fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code)
-		}
-		dateRaw, err := table.stringValue(row, "trade_date")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		date, err := tushareCompactDate(dateRaw)
-		if err != nil || date != compactDate {
-			return model.SuspensionStatusUnknown, "", "", nil, fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw)
-		}
-		status, err := table.stringValue(row, "suspend_type")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		timing, err := table.stringValue(row, "suspend_timing")
-		if err != nil {
-			return model.SuspensionStatusUnknown, "", "", nil, err
-		}
-		rows = append(rows, struct {
+	if primaryErr == nil {
+		rows := make([]struct {
 			status string
 			timing string
-		}{status: status, timing: timing})
+		}, 0, len(table.rows))
+		for index, row := range table.rows {
+			code, err := table.stringValue(row, "ts_code")
+			if err != nil {
+				primaryErr = err
+				break
+			}
+			canonical, err := normalize.NormalizeSymbol(code)
+			if err != nil || canonical != symbol {
+				primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched symbol %q", index, code)
+				break
+			}
+			dateRaw, err := table.stringValue(row, "trade_date")
+			if err != nil {
+				primaryErr = err
+				break
+			}
+			date, err := tushareCompactDate(dateRaw)
+			if err != nil || date != compactDate {
+				primaryErr = fmt.Errorf("Tushare suspend_d row %d has a mismatched date %q", index, dateRaw)
+				break
+			}
+			status, err := table.stringValue(row, "suspend_type")
+			if err != nil {
+				primaryErr = err
+				break
+			}
+			timing, err := table.stringValue(row, "suspend_timing")
+			if err != nil {
+				primaryErr = err
+				break
+			}
+			rows = append(rows, struct {
+				status string
+				timing string
+			}{status: status, timing: timing})
+		}
+		if primaryErr == nil {
+			status, timing, suspendType, stateErr := suspensionStatusFromTushareRows(true, rows)
+			if stateErr == nil {
+				return status, timing, suspendType, nil, p.Name(), "tushare-suspend-d-v1", nil
+			}
+			primaryErr = stateErr
+		}
 	}
-	status, timing, suspendType, stateErr := suspensionStatusFromTushareRows(tradingDay, rows)
-	reasons := []string{}
-	if stateErr != nil {
-		reasons = append(reasons, "suspension_state_not_proven_by_provider_response")
+	failures := []string{p.Name() + ": " + primaryErr.Error()}
+	for _, fallback := range p.suspensionFallbacks {
+		if fallback == nil || fallback.Name() == "" || fallback.Name() == p.Name() {
+			continue
+		}
+		candidate, fallbackErr := fallback.FetchHistoricalSuspension(ctx, symbol, compactDate[:4]+"-"+compactDate[4:6]+"-"+compactDate[6:])
+		if fallbackErr != nil {
+			failures = append(failures, fallback.Name()+": "+fallbackErr.Error())
+			continue
+		}
+		if candidate != model.SuspensionStatusSuspended {
+			failures = append(failures, fallback.Name()+": returned non-conclusive suspension status "+string(candidate))
+			continue
+		}
+		version := strings.TrimSpace(fallback.HistoricalSuspensionSourceVersion())
+		if version == "" {
+			failures = append(failures, fallback.Name()+": source version is missing")
+			continue
+		}
+		return candidate, "", "S", []string{"suspension_fallback_source_" + fallback.Name()}, fallback.Name(), version, nil
 	}
-	return status, timing, suspendType, reasons, stateErr
+	return model.SuspensionStatusUnknown, "", "", []string{"suspension_state_not_proven_by_provider_response"},
+		"", "", fmt.Errorf("all historical suspension providers failed: %s", strings.Join(failures, "; "))
 }
 
 func appendUniqueSecurityStatusReason(reasons []string, reason string) []string {
@@ -629,4 +777,37 @@ func dedupeSecurityStatusReasons(reasons []string) []string {
 		out = appendUniqueSecurityStatusReason(out, reason)
 	}
 	return out
+}
+
+var (
+	securityStatusDiagnosticURLPattern    = regexp.MustCompile(`(?i)https?://[^\s"'<>]+`)
+	securityStatusDiagnosticSecretPattern = regexp.MustCompile(`(?i)["']?(token|access_token|api[_-]?key|authorization|secret|password)["']?\s*[:=]\s*("[^"]*"|'[^']*'|(bearer\s+)?[^\s,;}&]+)`)
+)
+
+const maxSecurityStatusDiagnosticRunes = 512
+
+// appendSecurityTradingStatusQualityDiagnostic stores a bounded explanation only.
+// It never changes quality status/reasons and never turns a diagnostic into evidence.
+func appendSecurityTradingStatusQualityDiagnostic(snapshot *model.SecurityTradingStatusSnapshot, fact string, err error) {
+	if snapshot == nil || err == nil {
+		return
+	}
+	detail := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, err.Error())
+	detail = securityStatusDiagnosticURLPattern.ReplaceAllString(detail, "[url]")
+	detail = securityStatusDiagnosticSecretPattern.ReplaceAllString(detail, "$1=[redacted]")
+	detail = strings.Join(strings.Fields(detail), " ")
+	if detail == "" {
+		detail = "provider request failed without a diagnostic message"
+	}
+	if runes := []rune(detail); len(runes) > maxSecurityStatusDiagnosticRunes {
+		detail = string(runes[:maxSecurityStatusDiagnosticRunes-3]) + "..."
+	}
+	snapshot.QualityDiagnostics = append(snapshot.QualityDiagnostics, model.SecurityTradingStatusQualityDiagnostic{
+		Fact: fact, Detail: detail,
+	})
 }

@@ -108,11 +108,11 @@ func (r *MySQLRunRepository) ConfirmAttemptCancellation(
 	finishedAt := formatResearchflowTimeValue(now)
 
 	attemptResult, err := tx.ExecContext(ctx, `UPDATE researchflow_attempts SET
-		status = ?, finished_at = ?, lease_owner = NULL, lease_expires_at = NULL
+		status = ?, finished_at = ?, reason_codes = ?, diagnostic_refs = '[]', lease_owner = NULL, lease_expires_at = NULL
 		WHERE attempt_ref = ? AND run_ref = ? AND stage_ref = ? AND status = ?
 			AND lease_owner = ? AND fencing_token = ? AND attempt_no = ?
 			AND lease_expires_at > ?`,
-		string(domain.AttemptCancelled), finishedAt, attemptRef, runRef, stageRef,
+		string(domain.AttemptCancelled), finishedAt, string(encodedReasons), attemptRef, runRef, stageRef,
 		string(domain.AttemptRunning), workerID, fencingToken, attemptNo, formatResearchflowTimeValue(now))
 	if err != nil {
 		return false, fmt.Errorf("persist Researchflow Attempt cancellation: %w", err)
@@ -238,12 +238,12 @@ func (r *MySQLRunRepository) FenceExpiredCancellationAttempt(
 	}
 	finishedAt := formatResearchflowTimeValue(now)
 	attemptResult, err := tx.ExecContext(ctx, `UPDATE researchflow_attempts SET
-		status = ?, fencing_token = fencing_token + 1, finished_at = ?,
+		status = ?, fencing_token = fencing_token + 1, finished_at = ?, reason_codes = ?, diagnostic_refs = '[]',
 		lease_owner = NULL, lease_expires_at = NULL
 		WHERE attempt_ref = ? AND run_ref = ? AND stage_ref = ? AND status = ?
 			AND attempt_no = ? AND fencing_token = ?
 			AND lease_expires_at <= ?`,
-		string(domain.AttemptTimedOut), finishedAt, attemptRef, runRef, stageRef,
+		string(domain.AttemptTimedOut), finishedAt, string(encodedReasons), attemptRef, runRef, stageRef,
 		string(domain.AttemptRunning), attemptNo, fencingToken, formatResearchflowTimeValue(now))
 	if err != nil {
 		return false, fmt.Errorf("fence expired Researchflow Attempt: %w", err)

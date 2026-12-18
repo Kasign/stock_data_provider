@@ -31,6 +31,7 @@ type ProviderSettings struct {
 	StockBoards           bool `json:"stock_boards"`
 	TradingCalendar       bool `json:"trading_calendar"`
 	SecurityTradingStatus bool `json:"security_trading_status"`
+	OrderBook             bool `json:"order_book"`
 	Fundamentals          bool `json:"fundamentals"`
 	Valuations            bool `json:"valuations"`
 	IndexCatalog          bool `json:"index_catalog"`
@@ -119,8 +120,8 @@ func defaultProviderFile() providerFile {
 		ProviderPriority: []string{"eastmoney", "baostock", "hithink", "tushare", "tickflow", "tencent", "sina", "netease", "pytdx", "xueqiu"},
 		AdjustmentBasis:  "forward_adjusted",
 		Providers: map[string]ProviderSettings{
-			"eastmoney": {Enabled: true, Quote: true, DailyBars: true, StockBasic: true, StockSearch: true, SectorRankings: true, IndexQuotes: true, MarketBreadth: true, LimitPools: true, StockBoards: true, DragonTiger: true, Announcements: true, ChipDistribution: true, CapitalFlow: true, HotRankings: true},
-			"hithink":   {Enabled: false, Quote: false, DailyBars: false, IndexQuotes: false, TradingCalendar: false, LimitPools: false, DragonTiger: false, Fundamentals: false, Valuations: false, IndexCatalog: false, HotRankings: false},
+			"eastmoney": {Enabled: true, Quote: true, DailyBars: true, StockBasic: true, StockSearch: true, SectorRankings: true, IndexQuotes: true, MarketBreadth: true, LimitPools: true, StockBoards: true, DragonTiger: true, Announcements: true, ChipDistribution: true, CapitalFlow: true, HotRankings: true, OrderBook: true, Valuations: true},
+			"hithink":   {Enabled: false, Quote: false, DailyBars: false, IndexQuotes: false, TradingCalendar: false, LimitPools: false, DragonTiger: false, Fundamentals: false, Valuations: false, IndexCatalog: false, SectorRankings: false, HotRankings: false},
 			"tencent":   {Enabled: true, Quote: true, DailyBars: true, StockSearch: true},
 			"baostock":  {Enabled: true, Quote: false, DailyBars: true, TradingCalendar: true, Fundamentals: true},
 			"sina":      {Enabled: true, Quote: true, DailyBars: true},
@@ -146,6 +147,26 @@ func LoadForInProcess() (Config, error) {
 
 func LoadForRoot() (Config, error) {
 	return load(true)
+}
+
+// LoadForCollector 加载采集类工具（如 cmd/limit-pool-collect）需要的最小配置：
+// 存储 DSN 与 Provider 超时。
+//
+// 它不要求 Redis，也不要求任何行情 Provider 的凭据：这类工具只调用固定的公开行情
+// 端点并写入事实快照，既不缓存也不做授权签发。存储仍必须显式配置，缺配置就失败，
+// 不会静默降级成「没有存储」。
+func LoadForCollector() (Config, error) {
+	if err := validateEnvironment(); err != nil {
+		return Config{}, err
+	}
+	dsn, err := resolveMySQLDSN(false)
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		MySQLDSN:        dsn,
+		ProviderTimeout: duration("MARKET_DATA_PROVIDER_TIMEOUT", 12*time.Second),
+	}, nil
 }
 
 func load(allowRootInjectedStorage bool) (Config, error) {
@@ -193,6 +214,10 @@ func load(allowRootInjectedStorage bool) (Config, error) {
 				// 旧配置未定义个股资金流能力时继承默认值；显式 false 仍可关闭。
 				settings.CapitalFlow = defaults.Providers[name].CapitalFlow
 			}
+			if _, specified := suppliedPresence.Providers[name]["order_book"]; !specified {
+				// 旧配置未定义盘口能力时继承默认值；显式 false 仍可关闭。
+				settings.OrderBook = defaults.Providers[name].OrderBook
+			}
 			file.Providers[name] = settings
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -220,9 +245,6 @@ func load(allowRootInjectedStorage bool) (Config, error) {
 	settings["tickflow"] = overrideProvider("TICKFLOW", settings["tickflow"])
 	settings["pytdx"] = overrideProvider("PYTDX", settings["pytdx"])
 	settings["xueqiu"] = overrideProvider("XUEQIU", settings["xueqiu"])
-	if settings["baostock"].Quote {
-		return Config{}, errors.New("BaoStock currently supports daily bars only; disable MARKET_DATA_BAOSTOCK_QUOTE_ENABLED")
-	}
 	cfg := Config{
 		RequestTimeout:            duration("MARKET_DATA_REQUEST_TIMEOUT", 5*time.Minute),
 		ProviderTimeout:           duration("MARKET_DATA_PROVIDER_TIMEOUT", 12*time.Second),
@@ -334,9 +356,6 @@ func load(allowRootInjectedStorage bool) (Config, error) {
 	}
 	if cfg.ProviderSettings["tickflow"].Enabled && (cfg.ProviderSettings["tickflow"].Quote || cfg.ProviderSettings["tickflow"].SectorRankings || cfg.ProviderSettings["tickflow"].IndexQuotes || cfg.ProviderSettings["tickflow"].MarketBreadth) && strings.TrimSpace(cfg.TickFlowAPIKey) == "" {
 		return cfg, errors.New("MARKET_DATA_TICKFLOW_QUOTE_ENABLED, MARKET_DATA_TICKFLOW_SECTOR_RANKINGS_ENABLED, MARKET_DATA_TICKFLOW_INDEX_QUOTES_ENABLED or MARKET_DATA_TICKFLOW_MARKET_BREADTH_ENABLED=true requires MARKET_DATA_TICKFLOW_API_KEY or TICKFLOW_API_KEY")
-	}
-	if cfg.ProviderSettings["tushare"].Quote {
-		return cfg, errors.New("Tushare currently supports daily bars only; disable MARKET_DATA_TUSHARE_QUOTE_ENABLED")
 	}
 	if cfg.MXEnabled && !validMiaoXiangKey(cfg.MXAPIKey) {
 		return cfg, errors.New("MARKET_DATA_MX_ENABLED=true requires a non-placeholder MARKET_DATA_MX_API_KEY or MX_APIKEY")
@@ -461,6 +480,8 @@ func overrideProvider(prefix string, p ProviderSettings) ProviderSettings {
 	p.DragonTiger = boolEnv("MARKET_DATA_"+prefix+"_DRAGON_TIGER_ENABLED", p.DragonTiger)
 	p.Announcements = boolEnv("MARKET_DATA_"+prefix+"_ANNOUNCEMENTS_ENABLED", p.Announcements)
 	p.TradingCalendar = boolEnv("MARKET_DATA_"+prefix+"_TRADING_CALENDAR_ENABLED", p.TradingCalendar)
+	p.SecurityTradingStatus = boolEnv("MARKET_DATA_"+prefix+"_SECURITY_TRADING_STATUS_ENABLED", p.SecurityTradingStatus)
+	p.OrderBook = boolEnv("MARKET_DATA_"+prefix+"_ORDER_BOOK_ENABLED", p.OrderBook)
 	p.Fundamentals = boolEnv("MARKET_DATA_"+prefix+"_FUNDAMENTALS_ENABLED", p.Fundamentals)
 	p.Valuations = boolEnv("MARKET_DATA_"+prefix+"_VALUATIONS_ENABLED", p.Valuations)
 	p.IndexCatalog = boolEnv("MARKET_DATA_"+prefix+"_INDEX_CATALOG_ENABLED", p.IndexCatalog)
@@ -651,7 +672,7 @@ func validateEnvironment() error {
 		"ENABLED", "QUOTE_ENABLED", "DAILY_BARS_ENABLED", "STOCK_BASIC_ENABLED", "STOCK_SEARCH_ENABLED",
 		"SECTOR_RANKINGS_ENABLED", "INDEX_QUOTES_ENABLED", "MARKET_BREADTH_ENABLED",
 		"LIMIT_POOLS_ENABLED", "STOCK_BOARDS_ENABLED", "DRAGON_TIGER_ENABLED",
-		"ANNOUNCEMENTS_ENABLED", "TRADING_CALENDAR_ENABLED", "FUNDAMENTALS_ENABLED",
+		"ANNOUNCEMENTS_ENABLED", "TRADING_CALENDAR_ENABLED", "SECURITY_TRADING_STATUS_ENABLED", "ORDER_BOOK_ENABLED", "FUNDAMENTALS_ENABLED",
 		"VALUATIONS_ENABLED", "INDEX_CATALOG_ENABLED", "CHIP_DISTRIBUTION_ENABLED",
 		"HOT_RANKINGS_ENABLED",
 	}
@@ -672,19 +693,19 @@ func validateEnvironment() error {
 		"MARKET_DATA_EASTMONEY_QUOTE_ENABLED", "MARKET_DATA_EASTMONEY_DAILY_BARS_ENABLED",
 		"MARKET_DATA_EASTMONEY_STOCK_BASIC_ENABLED", "MARKET_DATA_EASTMONEY_SECTOR_RANKINGS_ENABLED",
 		"MARKET_DATA_EASTMONEY_INDEX_QUOTES_ENABLED", "MARKET_DATA_EASTMONEY_MARKET_BREADTH_ENABLED", "MARKET_DATA_EASTMONEY_CHIP_DISTRIBUTION_ENABLED", "MARKET_DATA_EASTMONEY_HOT_RANKINGS_ENABLED",
-		"MARKET_DATA_EASTMONEY_LIMIT_POOLS_ENABLED", "MARKET_DATA_EASTMONEY_STOCK_BOARDS_ENABLED", "MARKET_DATA_EASTMONEY_DRAGON_TIGER_ENABLED", "MARKET_DATA_EASTMONEY_ANNOUNCEMENTS_ENABLED",
+		"MARKET_DATA_EASTMONEY_LIMIT_POOLS_ENABLED", "MARKET_DATA_EASTMONEY_STOCK_BOARDS_ENABLED", "MARKET_DATA_EASTMONEY_DRAGON_TIGER_ENABLED", "MARKET_DATA_EASTMONEY_ANNOUNCEMENTS_ENABLED", "MARKET_DATA_EASTMONEY_ORDER_BOOK_ENABLED",
 		"MARKET_DATA_TENCENT_ENABLED", "MARKET_DATA_TENCENT_QUOTE_ENABLED",
 		"MARKET_DATA_TENCENT_DAILY_BARS_ENABLED", "MARKET_DATA_SINA_ENABLED", "MARKET_DATA_MX_ENABLED",
 		"MARKET_DATA_YAHOO_ENABLED", "MARKET_DATA_YAHOO_QUOTE_ENABLED", "MARKET_DATA_YAHOO_DAILY_BARS_ENABLED",
 		"MARKET_DATA_NETEASE_ENABLED", "MARKET_DATA_NETEASE_QUOTE_ENABLED", "MARKET_DATA_NETEASE_DAILY_BARS_ENABLED",
 		"MARKET_DATA_TUSHARE_ENABLED", "MARKET_DATA_TUSHARE_QUOTE_ENABLED", "MARKET_DATA_TUSHARE_DAILY_BARS_ENABLED",
-		"MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED", "MARKET_DATA_TUSHARE_TRADING_CALENDAR_ENABLED",
+		"MARKET_DATA_TUSHARE_STOCK_BASIC_ENABLED", "MARKET_DATA_TUSHARE_TRADING_CALENDAR_ENABLED", "MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED",
 		"MARKET_DATA_TUSHARE_FUNDAMENTALS_ENABLED", "MARKET_DATA_TUSHARE_VALUATIONS_ENABLED",
 		"MARKET_DATA_TUSHARE_LIMIT_POOLS_ENABLED", "MARKET_DATA_TUSHARE_DRAGON_TIGER_ENABLED",
 		"MARKET_DATA_TUSHARE_ANNOUNCEMENTS_ENABLED", "MARKET_DATA_TUSHARE_INDEX_CATALOG_ENABLED",
 		"MARKET_DATA_XUEQIU_ENABLED", "MARKET_DATA_XUEQIU_HOT_RANKINGS_ENABLED",
 		"MARKET_DATA_TICKFLOW_ENABLED", "MARKET_DATA_TICKFLOW_QUOTE_ENABLED", "MARKET_DATA_TICKFLOW_DAILY_BARS_ENABLED", "MARKET_DATA_TICKFLOW_SECTOR_RANKINGS_ENABLED", "MARKET_DATA_TICKFLOW_INDEX_QUOTES_ENABLED", "MARKET_DATA_TICKFLOW_MARKET_BREADTH_ENABLED",
-		"MARKET_DATA_HITHINK_ENABLED", "MARKET_DATA_HITHINK_QUOTE_ENABLED", "MARKET_DATA_HITHINK_DAILY_BARS_ENABLED", "MARKET_DATA_HITHINK_FUNDAMENTALS_ENABLED", "MARKET_DATA_HITHINK_INDEX_QUOTES_ENABLED", "MARKET_DATA_HITHINK_TRADING_CALENDAR_ENABLED", "MARKET_DATA_HITHINK_LIMIT_POOLS_ENABLED", "MARKET_DATA_HITHINK_DRAGON_TIGER_ENABLED", "MARKET_DATA_HITHINK_VALUATIONS_ENABLED", "MARKET_DATA_HITHINK_INDEX_CATALOG_ENABLED", "MARKET_DATA_HITHINK_HOT_RANKINGS_ENABLED",
+		"MARKET_DATA_HITHINK_ENABLED", "MARKET_DATA_HITHINK_QUOTE_ENABLED", "MARKET_DATA_HITHINK_DAILY_BARS_ENABLED", "MARKET_DATA_HITHINK_FUNDAMENTALS_ENABLED", "MARKET_DATA_HITHINK_INDEX_QUOTES_ENABLED", "MARKET_DATA_HITHINK_TRADING_CALENDAR_ENABLED", "MARKET_DATA_HITHINK_LIMIT_POOLS_ENABLED", "MARKET_DATA_HITHINK_DRAGON_TIGER_ENABLED", "MARKET_DATA_HITHINK_VALUATIONS_ENABLED", "MARKET_DATA_HITHINK_INDEX_CATALOG_ENABLED", "MARKET_DATA_HITHINK_SECTOR_RANKINGS_ENABLED", "MARKET_DATA_HITHINK_HOT_RANKINGS_ENABLED",
 		"MARKET_DATA_PYTDX_ENABLED", "MARKET_DATA_PYTDX_QUOTE_ENABLED", "MARKET_DATA_PYTDX_DAILY_BARS_ENABLED",
 		"MARKET_DATA_SINA_QUOTE_ENABLED", "MARKET_DATA_SINA_DAILY_BARS_ENABLED", "MARKET_DATA_ALLOW_NO_STORAGE",
 	} {

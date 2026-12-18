@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const goldenFingerprint = "56ddf6b7f4c1964ebaa0489dc26e3f34a8a37950080d9e31dd687bddcd7af3cd"
+const goldenFingerprint = "c75cba198bcdbf549860d76c95c5e91a624fd654b5c7b031f25462b929d77959"
 
 func goldenEvidence(t *testing.T) Evidence {
 	t.Helper()
@@ -40,7 +40,6 @@ func goldenEvidence(t *testing.T) Evidence {
 		ConfidenceMethodVersion: nil,
 		QualityStatus:           QualityValid,
 		ContentLevel:            ContentSnippet,
-		AuthorizationRef:        "auth_news_001",
 		Limitations:             []string{"source_attribution_required", "snippet_only"},
 		ContentFingerprint:      goldenFingerprint,
 	}
@@ -88,11 +87,13 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 		{"invalid source owner", func(e *Evidence) { e.SourceOwner = "platform" }, "source_owner"},
 		{"news evidence without source version", func(e *Evidence) { e.SourceVersion = nil }, "source_version is required"},
 		{"missing source ref", func(e *Evidence) { e.SourceRef = " " }, "source_ref"},
+		{"blank discovery provider", func(e *Evidence) { value := " "; e.DiscoveryProvider = &value; setFingerprint(t, e) }, "discovery_provider"},
+		{"blank publisher name", func(e *Evidence) { value := ""; e.PublisherName = &value; setFingerprint(t, e) }, "publisher_name"},
+		{"padded publisher domain", func(e *Evidence) { value := " publisher.example "; e.PublisherDomain = &value; setFingerprint(t, e) }, "publisher_domain"},
 		{"padded source ref", func(e *Evidence) { e.SourceRef = " news_ref" }, "surrounding whitespace"},
 		{"nil derived refs", func(e *Evidence) { e.DerivedFromRefs = nil }, "non-null arrays"},
 		{"duplicate subject refs", func(e *Evidence) { e.SubjectRefs = []string{"600000.SH", "600000.SH"} }, "duplicate"},
 		{"inference without lineage", func(e *Evidence) { e.EvidenceType = TypeInference }, "requires derived_from_refs"},
-		{"missing authorization", func(e *Evidence) { e.AuthorizationRef = "" }, "authorization_ref"},
 		{"invalid confidence", func(e *Evidence) { v := 1.1; e.Confidence = &v }, "within [0,1]"},
 		{"confidence without method", func(e *Evidence) { v := 0.8; e.Confidence = &v }, "confidence_method is required"},
 		{"confidence without method version", func(e *Evidence) { v := 0.8; m := "method"; e.Confidence = &v; e.ConfidenceMethod = &m }, "confidence_method_version is required"},
@@ -106,7 +107,6 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 		{"non-UTC observed time", func(e *Evidence) {
 			e.SystemObservedAt = time.Date(2026, 11, 5, 16, 1, 0, 0, time.FixedZone("CST", 8*60*60))
 		}, "must be UTC"},
-		{"system cutoff before observation", func(e *Evidence) { e.SystemAsOf = e.SystemObservedAt.Add(-time.Second); setFingerprint(t, e) }, "must not be earlier"},
 		{"uppercase fingerprint", func(e *Evidence) { e.ContentFingerprint = strings.ToUpper(e.ContentFingerprint) }, "lowercase SHA-256"},
 	}
 	for _, tt := range tests {
@@ -120,7 +120,7 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 	}
 }
 
-func TestEvidenceStrictPITRequiresAvailableAndObservedBeforeCutoff(t *testing.T) {
+func TestEvidenceStrictPITRequiresAvailableBeforeCutoffAndKeepsObservationAudit(t *testing.T) {
 	value := goldenEvidence(t)
 	if err := value.ValidateForStrictPIT(value.SystemAsOf); err != nil {
 		t.Fatalf("strict PIT validation unexpectedly failed: %v", err)
@@ -144,8 +144,8 @@ func TestEvidenceStrictPITRequiresAvailableAndObservedBeforeCutoff(t *testing.T)
 	lateObservation := goldenEvidence(t)
 	lateObservation.SystemObservedAt = lateObservation.SystemAsOf.Add(time.Second)
 	setFingerprint(t, &lateObservation)
-	if err := lateObservation.ValidateForStrictPIT(lateObservation.SystemAsOf); err == nil || !strings.Contains(err.Error(), "system_observed_at") {
-		t.Fatalf("late observation should be rejected, got %v", err)
+	if err := lateObservation.ValidateForStrictPIT(lateObservation.SystemAsOf); err != nil {
+		t.Fatalf("late observation is audit metadata and must not reject source-available Evidence: %v", err)
 	}
 
 	lateEvidenceCutoff := goldenEvidence(t)
@@ -178,20 +178,19 @@ func TestEvidenceJSONRoundTripKeepsNullableAndRequiredFields(t *testing.T) {
 	}
 }
 
-func TestFingerprintExcludesIdentityAndAuthorizationButTracksSemantics(t *testing.T) {
+func TestFingerprintExcludesIdentityButTracksSemantics(t *testing.T) {
 	value := goldenEvidence(t)
 	baseline, err := value.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.EvidenceID = "evidence:research:0002"
-	value.AuthorizationRef = "auth_rotated"
 	unchanged, err := value.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if unchanged != baseline {
-		t.Fatal("identity and authorization references must not affect content fingerprint")
+		t.Fatal("identity must not affect content fingerprint")
 	}
 	value.Stance = StanceContradicts
 	changed, err := value.ComputeContentFingerprint()
@@ -200,6 +199,24 @@ func TestFingerprintExcludesIdentityAndAuthorizationButTracksSemantics(t *testin
 	}
 	if changed == baseline {
 		t.Fatal("semantic changes must change content fingerprint")
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Evidence)
+	}{
+		{"discovery provider", func(e *Evidence) { value := "brave"; e.DiscoveryProvider = &value }},
+		{"publisher name", func(e *Evidence) { value := "示例发布者"; e.PublisherName = &value }},
+		{"publisher domain", func(e *Evidence) { value := "publisher.example"; e.PublisherDomain = &value }},
+	} {
+		candidate := goldenEvidence(t)
+		tc.mutate(&candidate)
+		fingerprint, fingerprintErr := candidate.ComputeContentFingerprint()
+		if fingerprintErr != nil {
+			t.Fatalf("%s fingerprint: %v", tc.name, fingerprintErr)
+		}
+		if fingerprint == goldenFingerprint {
+			t.Errorf("%s must affect the Evidence content fingerprint", tc.name)
+		}
 	}
 }
 

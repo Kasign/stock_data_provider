@@ -9,7 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
-	"example.com/stock-analysis-flow/internal/marketdata/repository"
+	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
 
 func TestAdjustmentFactorsAsOfFallsBackToLatestProviderVisibleRevision(t *testing.T) {
@@ -21,14 +21,11 @@ func TestAdjustmentFactorsAsOfFallsBackToLatestProviderVisibleRevision(t *testin
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	symbol := "600519.SH"
 	fetchedV1 := time.Now().UTC()
@@ -74,14 +71,11 @@ func TestDailyBarsAsOfIncludesCarryInAdjustmentFactorBeforeRequestedStart(t *tes
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	const symbol = "600519.SH"
 	const source = "daily-bars-asof-carry-in-test"
@@ -129,14 +123,11 @@ func TestCorporateActionsAsOfFallsBackToLatestProviderVisibleRevision(t *testing
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	symbol := "600519.SH"
 	fetchedV1 := time.Now().UTC()
@@ -181,14 +172,11 @@ func TestSaveAdjustmentFactorsRejectsDuplicateIdentityInBatch(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	now := time.Now().UTC()
 	available := now.Add(-time.Minute)
@@ -235,14 +223,11 @@ func TestRefreshAdjustmentFactorsFallsBackFromEmptyAndInvalidProviderBatch(t *te
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	now := time.Now().UTC()
 	valid := model.AdjustmentFactor{
@@ -290,14 +275,11 @@ func TestRefreshAdjustmentFactorsStopsOnPersistenceFailure(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	now := time.Now().UTC()
 	valid := model.AdjustmentFactor{
@@ -336,14 +318,11 @@ func TestSaveCorporateActionsRejectsMissingSourceVersion(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
 	action := model.CorporateAction{
 		Symbol: "600519.SH", ProviderEventID: "missing-source-version",
@@ -353,5 +332,57 @@ func TestSaveCorporateActionsRejectsMissingSourceVersion(t *testing.T) {
 	}
 	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err == nil {
 		t.Fatal("corporate-action persistence must reject missing source_version")
+	}
+}
+
+func TestHistoricalAdjustmentAndCorporateActionsAllowLaterCollection(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	cutoff := time.Date(2026, 12, 11, 23, 59, 59, 0, time.FixedZone("Asia/Shanghai", 8*60*60)).UTC()
+	collectedAt, availableAt := cutoff.Add(5*24*time.Hour), cutoff.Add(-2*time.Hour)
+	const factorSymbol = "688111.SH"
+	factor := model.AdjustmentFactor{
+		Symbol: factorSymbol, TradeDate: "2026-12-11", Factor: 1.25,
+		Basis: model.AdjustmentFactorShared, Source: "later-historical-collection",
+		SourceVersion: "historical-v1", AvailableAt: &availableAt,
+		FetchedAt: collectedAt, QualityStatus: model.QualityValid,
+	}
+	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factor}); err != nil {
+		t.Fatalf("save later-collected historical factor: %v", err)
+	}
+	factors, err := (&DataService{store: store}).AdjustmentFactorsAsOf(ctx, factorSymbol, "2026-12-11", "2026-12-11", cutoff)
+	if err != nil {
+		t.Fatalf("historical factor collected after cutoff must remain available: %v", err)
+	}
+	if len(factors) != 1 || factors[0].Factor != factor.Factor || factors[0].SystemObservedAt == nil || !factors[0].SystemObservedAt.After(cutoff) {
+		t.Fatalf("expected historical factor and its later observation audit time, got %+v", factors)
+	}
+
+	const actionSymbol = "688112.SH"
+	action := model.CorporateAction{
+		Symbol: actionSymbol, ProviderEventID: "later-historical-action",
+		EventType: "cash_dividend", ExDate: "2026-12-11",
+		Source: "later-historical-collection", SourceVersion: "historical-v1",
+		AvailableAt: &availableAt, FetchedAt: collectedAt, QualityStatus: model.QualityValid,
+	}
+	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
+		t.Fatalf("save later-collected historical corporate action: %v", err)
+	}
+	actions, err := (&DataService{store: store}).CorporateActionsAsOf(ctx, actionSymbol, "2026-12-11", "2026-12-11", cutoff)
+	if err != nil {
+		t.Fatalf("historical corporate action collected after cutoff must remain available: %v", err)
+	}
+	if len(actions) != 1 || actions[0].ProviderEventID != action.ProviderEventID || actions[0].SystemObservedAt == nil || !actions[0].SystemObservedAt.After(cutoff) {
+		t.Fatalf("expected historical corporate action and its later observation audit time, got %+v", actions)
 	}
 }

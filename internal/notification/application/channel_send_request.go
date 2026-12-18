@@ -6,11 +6,10 @@ import (
 
 // BuildChannelSendRequest creates the only supported boundary between a frozen
 // Delivery plan and a concrete channel call. It prevents callers from mixing
-// content, recipients, or idempotency keys from another Delivery.
+// content or idempotency keys from another Delivery.
 func BuildChannelSendRequest(
 	delivery domain.DeliveryRecord,
 	channel domain.ChannelConfigSnapshot,
-	recipient domain.RecipientTarget,
 	content domain.RenderedContent,
 ) (domain.ChannelSendRequest, error) {
 	if err := delivery.Validate(); err != nil {
@@ -22,9 +21,6 @@ func BuildChannelSendRequest(
 	if channel.ChannelRef != delivery.ChannelRef ||
 		channel.ConfigVersion != delivery.ChannelConfigVersion ||
 		!channel.Enabled ||
-		recipient.RecipientRef != delivery.RecipientRef ||
-		recipient.ChannelRef != delivery.ChannelRef ||
-		recipient.ConfigVersion != delivery.ChannelConfigVersion ||
 		content.TemplateID != delivery.TemplateID ||
 		content.TemplateVersion != delivery.TemplateVersion ||
 		content.EventPayloadFingerprint != delivery.PayloadFingerprint {
@@ -33,7 +29,6 @@ func BuildChannelSendRequest(
 
 	request := domain.ChannelSendRequest{
 		DeliveryID: delivery.DeliveryID,
-		Target:     recipient,
 		Content:    content,
 	}
 	if channel.Capabilities.SupportsIdempotency == domain.CapabilitySupported {

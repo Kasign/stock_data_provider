@@ -22,7 +22,6 @@ func TestNewAppliesPLATCTR005Defaults(t *testing.T) {
 	if client.config.Timeout != 15*time.Second ||
 		client.config.DialTimeout != 5*time.Second ||
 		client.config.TLSHandshakeTimeout != 5*time.Second ||
-		client.config.ResponseHeaderTimeout != 8*time.Second ||
 		client.config.MaxResponseBytes != 2<<20 ||
 		client.config.MaxRetries != 0 ||
 		client.config.MaxConcurrent != 4 {
@@ -30,6 +29,9 @@ func TestNewAppliesPLATCTR005Defaults(t *testing.T) {
 	}
 	if client.transport.Proxy != nil {
 		t.Fatal("environment proxy must remain disabled")
+	}
+	if client.transport.ResponseHeaderTimeout != 0 {
+		t.Fatalf("response header timeout must defer to caller Deadline, got %s", client.transport.ResponseHeaderTimeout)
 	}
 	if client.transport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatalf("TLS minimum version = %d, want TLS 1.2", client.transport.TLSClientConfig.MinVersion)

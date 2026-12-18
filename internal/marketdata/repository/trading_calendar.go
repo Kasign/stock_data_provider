@@ -148,7 +148,10 @@ FROM market_data_trading_calendar_snapshots WHERE calendar_ref=?`, calendarRef).
 	return snapshot, nil
 }
 
-// GetTradingCalendarSnapshotAsOf 按精确市场和日期区间读取 asOf 时点已观察到的最新不可变日历版本。
+// GetTradingCalendarSnapshotAsOf 按市场和日期区间读取 asOf 时点已观察到的最新不可变日历版本。
+// 区间采用"包含"语义：落库快照只要覆盖请求区间（start_date<=请求start 且 end_date>=请求end）
+// 即可命中，而不是要求逐字节相等。交易日历的日期事实是稳定的，落库窗口宽于请求窗口是正常情况，
+// 不应因窗口上界/下界不完全一致而拒绝复用已采集的日历。
 // 只读取 Repository，不调用 Provider，也不使用更新的当前日历替代。
 func (s *Store) GetTradingCalendarSnapshotAsOf(ctx context.Context, market, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
 	if s == nil || s.db == nil {
@@ -158,7 +161,7 @@ func (s *Store) GetTradingCalendarSnapshotAsOf(ctx context.Context, market, star
 		return nil, errors.New("trading-calendar snapshot context is required")
 	}
 	if strings.TrimSpace(market) == "" || strings.TrimSpace(startDate) == "" || strings.TrimSpace(endDate) == "" {
-		return nil, errors.New("trading-calendar market and exact date range are required")
+		return nil, errors.New("trading-calendar market and date range are required")
 	}
 	if asOf.IsZero() {
 		return nil, errors.New("trading-calendar as_of timestamp is required")
@@ -167,11 +170,11 @@ func (s *Store) GetTradingCalendarSnapshotAsOf(ctx context.Context, market, star
 	var calendarRef string
 	err := s.db.QueryRowContext(ctx, `SELECT calendar_ref
 FROM market_data_trading_calendar_snapshots
-WHERE market=? AND start_date=? AND end_date=? AND observed_at<=?
+WHERE market=? AND start_date<=? AND end_date>=? AND observed_at<=?
 ORDER BY observed_at DESC, calendar_ref ASC
 LIMIT 1`, market, startDate, endDate, asOfText).Scan(&calendarRef)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: no %s calendar for %s..%s was observed by %s", ErrTradingCalendarSnapshotNotFound, market, startDate, endDate, asOfText)
+		return nil, fmt.Errorf("%w: no %s calendar covering %s..%s was observed by %s", ErrTradingCalendarSnapshotNotFound, market, startDate, endDate, asOfText)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("select trading-calendar snapshot as of %s: %w", asOfText, err)

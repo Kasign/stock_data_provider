@@ -910,6 +910,67 @@ func TestTushareFundamentalsMarksMissingIndicatorRevisionAtSnapshotLevel(t *test
 	}
 }
 
+func TestTushareIndicatorRowsWithoutRevisionBindingAreNotPITValid(t *testing.T) {
+	const period = "20260630"
+	const announcementDate = "20260830"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request tushareIndexWeightRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode Tushare financial request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		fields := strings.Split(request.Fields, ",")
+		if request.APIName != "fina_indicator" {
+			writeTushareTestTable(w, fields, [][]any{})
+			return
+		}
+		values := make([]any, len(fields))
+		for index, field := range fields {
+			switch field {
+			case "ts_code":
+				values[index] = "600519.SH"
+			case "ann_date":
+				values[index] = announcementDate
+			case "end_date":
+				values[index] = period
+			default:
+				values[index] = 1.0
+			}
+		}
+		writeTushareTestTable(w, fields, [][]any{values})
+	}))
+	defer server.Close()
+
+	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
+	snapshot, err := client.FetchFundamentals(context.Background(), "600519.SH", 2026, 2)
+	if err != nil {
+		t.Fatalf("statement data should remain available when indicator revision binding is unknown: %v", err)
+	}
+	if snapshot.QualityStatus != model.QualityDegraded {
+		t.Fatalf("unversioned fina_indicator data must degrade the snapshot, got %s", snapshot.QualityStatus)
+	}
+	for _, definition := range tushareFundamentalDefinitions() {
+		found := false
+		for _, section := range snapshot.Sections {
+			if section.Category != definition.category {
+				continue
+			}
+			found = true
+			if !section.HasData || section.QualityStatus != model.QualityDegraded ||
+				!containsTushareReason(section.QualityReasons, "source_revision_time_unknown") {
+				t.Fatalf("fina_indicator section must remain visible but not PIT-valid: %+v", section)
+			}
+			if section.AvailableAt != nil {
+				t.Fatalf("ann_date must not be promoted to an exact AvailableAt: %+v", section)
+			}
+		}
+		if !found {
+			t.Fatalf("missing Tushare indicator section %s", definition.category)
+		}
+	}
+}
+
 func TestTushareFundamentalsUsesStatementsWhenIndicatorEndpointFails(t *testing.T) {
 	const period = "20260630"
 	const announcementDate = "20260830"
@@ -1074,12 +1135,8 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 			return
 		}
 		if request.APIName == "income" || request.APIName == "cashflow" || request.APIName == "balancesheet" {
-			expectedReportType := "2"
-			if request.APIName == "balancesheet" {
-				expectedReportType = "1"
-			}
-			if request.Params["report_type"] != expectedReportType {
-				t.Errorf("%s report_type=%q, want %q", request.APIName, request.Params["report_type"], expectedReportType)
+			if !isTushareStatementReportType(request.Params["report_type"]) {
+				t.Errorf("%s report_type=%q is outside the documented 1..12 range", request.APIName, request.Params["report_type"])
 			}
 		}
 		fields := strings.Split(request.Fields, ",")
@@ -1088,7 +1145,9 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 			switch field {
 			case "ts_code":
 				values[i] = "600519.SH"
-			case "ann_date", "f_ann_date":
+			case "ann_date":
+				values[i] = "20260829"
+			case "f_ann_date":
 				values[i] = announcementDate
 			case "end_date":
 				values[i] = period
@@ -1112,20 +1171,40 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	defer server.Close()
 
 	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
-	snapshot, err := client.FetchFundamentals(nil, "600519.SH", 2026, 2)
+	sections, err := client.FetchFundamentalStatements(nil, "600519.SH", 2026, 2)
 	if err != nil {
-		t.Fatalf("FetchFundamentals: %v", err)
+		t.Fatalf("FetchFundamentalStatements: %v", err)
 	}
-	if len(snapshot.Sections) != 9 {
-		t.Fatalf("expected six indicator groups plus three statements, got %d sections", len(snapshot.Sections))
+	if len(sections) != 3 {
+		t.Fatalf("expected three statement sections, got %d sections", len(sections))
 	}
 	for _, category := range []string{"income_statement", "balance_sheet", "cash_flow_statement"} {
 		found := false
-		for _, section := range snapshot.Sections {
+		for _, section := range sections {
 			if section.Category == category {
-				found = section.HasData && section.QualityStatus == model.QualityValid && section.PublicationDate == "2026-08-30"
+				expectedReportType := "2"
+				if category == "balance_sheet" {
+					expectedReportType = "1"
+				}
+				found = section.Source == "tushare" && section.SourceVersion == "tushare-fundamentals-statements-multiversion-v2" &&
+					section.HasData && section.QualityStatus == model.QualityValid &&
+					section.PublicationDate == "2026-08-30" && section.AnnouncementDate == "2026-08-29" &&
+					section.ActualAnnouncementDate == "2026-08-30" && section.ReportType == expectedReportType &&
+					section.PreferredReportType == expectedReportType && len(section.Versions) == 12
 				if !found {
-					t.Fatalf("statement section %s missing expected values or publication date: %+v", category, section)
+					t.Fatalf("statement section %s missing multi-version identity/date data: %+v", category, section)
+				}
+				seenTypes := make(map[string]bool, len(section.Versions))
+				for _, version := range section.Versions {
+					seenTypes[version.ReportType] = true
+					if version.VersionKey == "" || len(version.ContentHash) != 64 || len(version.RawFields) == 0 {
+						t.Fatalf("statement version lost its source identity or raw fields: %+v", version)
+					}
+				}
+				for reportType := 1; reportType <= 12; reportType++ {
+					if !seenTypes[fmt.Sprintf("%d", reportType)] {
+						t.Fatalf("statement section %s missing report_type=%d", category, reportType)
+					}
 				}
 				break
 			}
@@ -1141,6 +1220,8 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 	}{
 		{category: "income_statement", key: "ebitda"},
 		{category: "income_statement", key: "commission_income"},
+		{category: "income_statement", key: "net_other_income"},
+		{category: "income_statement", key: "other_income"},
 		{category: "balance_sheet", key: "total_liabilities_and_equity"},
 		{category: "balance_sheet", key: "right_of_use_assets"},
 		{category: "cash_flow_statement", key: "free_cash_flow"},
@@ -1148,7 +1229,7 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 		{category: "cash_flow_statement", key: "other_financing_cash_paid"},
 	} {
 		found := false
-		for _, section := range snapshot.Sections {
+		for _, section := range sections {
 			if section.Category != expectedMetric.category {
 				continue
 			}
@@ -1162,6 +1243,99 @@ func TestTushareFundamentalsMapsThreeFinancialStatements(t *testing.T) {
 		if !found {
 			t.Fatalf("expected extended statement metric %s.%s to be mapped", expectedMetric.category, expectedMetric.key)
 		}
+	}
+	for key, expectedName := range map[string]string{
+		"net_other_income": "其他经营净收益",
+		"other_income":     "其他收益",
+	} {
+		found := false
+		for _, section := range sections {
+			for _, metric := range section.Metrics {
+				if metric.Key == key {
+					found = true
+					if metric.Name != expectedName {
+						t.Fatalf("income metric %s name=%q, want %q", key, metric.Name, expectedName)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("expected income metric %s to be mapped", key)
+		}
+	}
+}
+
+func TestTushareFundamentalsPreservesConflictingSameIdentityRows(t *testing.T) {
+	const period = "20260630"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request tushareIndexWeightRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode Tushare financial request: %v", err)
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		fields := strings.Split(request.Fields, ",")
+		if request.APIName == "fina_indicator" {
+			writeTushareTestTable(w, fields, [][]any{})
+			return
+		}
+		makeRow := func(totalRevenue float64) []any {
+			values := make([]any, len(fields))
+			for index, field := range fields {
+				switch field {
+				case "ts_code":
+					values[index] = "600519.SH"
+				case "ann_date":
+					values[index] = "20260829"
+				case "f_ann_date":
+					values[index] = "20260830"
+				case "end_date":
+					values[index] = period
+				case "report_type":
+					values[index] = request.Params["report_type"]
+				case "total_revenue":
+					values[index] = totalRevenue
+				default:
+					values[index] = 1.0
+				}
+			}
+			return values
+		}
+		rows := [][]any{makeRow(1)}
+		if request.APIName == "income" && request.Params["report_type"] == "2" {
+			rows = append(rows, makeRow(2))
+		}
+		writeTushareTestTable(w, fields, rows)
+	}))
+	defer server.Close()
+
+	client := NewTushareConfigured(2*time.Second, server.URL, "test-token")
+	snapshot, err := client.FetchFundamentals(context.Background(), "600519.SH", 2026, 2)
+	if err != nil {
+		t.Fatalf("FetchFundamentals should retain conflicting source rows for diagnosis: %v", err)
+	}
+	var income *model.FundamentalSection
+	for index := range snapshot.Sections {
+		if snapshot.Sections[index].Category == "income_statement" {
+			income = &snapshot.Sections[index]
+			break
+		}
+	}
+	if income == nil || !income.HasData || income.QualityStatus != model.QualityDegraded ||
+		income.ReportType != "" || len(income.Metrics) != 0 || len(income.Versions) != 13 {
+		t.Fatalf("same-identity conflicting report rows must be retained and not selected: %+v", income)
+	}
+	var conflictingHashes []string
+	for _, version := range income.Versions {
+		if version.ReportType == "2" {
+			conflictingHashes = append(conflictingHashes, version.ContentHash)
+			if !containsTushareReason(version.QualityReasons, "source_record_identity_has_conflicting_content") {
+				t.Fatalf("conflicting source row must expose a quality reason: %+v", version)
+			}
+		}
+	}
+	if len(conflictingHashes) != 2 || conflictingHashes[0] == conflictingHashes[1] {
+		t.Fatalf("both conflicting contents must be preserved, got hashes=%v", conflictingHashes)
 	}
 }
 

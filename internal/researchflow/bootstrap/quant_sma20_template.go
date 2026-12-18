@@ -1,0 +1,102 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"example.com/stock-analysis-flow/internal/researchflow/domain"
+	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
+	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageoutput"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
+)
+
+// Quant SMA20 模板的冻结身份常量由本模块拥有。
+const (
+	quantSMA20WorkflowTemplateRef     = "quant.sma20"
+	quantSMA20WorkflowTemplateVersion = "2.0.0"
+	quantSMA20RetryPolicyRef          = "quant.sma20.retry@2.0.0"
+)
+
+// buildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。
+// identity 携带 Quant 模块的冻结 Stage 身份，由 Server 组合根注入，本模块不复制权威定义。
+func buildQuantSMA20WorkflowTemplate(
+	registry *stageoutput.Registry,
+	policies *resourcepolicy.Registry,
+	schemas *parameterschema.Validator,
+	applicability template.ApplicabilityEvaluator,
+	identity quantStageTemplateIdentity,
+) (template.WorkflowTemplate, error) {
+	if registry == nil || schemas == nil || applicability == nil || policies == nil {
+		return template.WorkflowTemplate{}, errors.New("Quant SMA20 template prerequisites are incomplete")
+	}
+	if registry.Version() != identity.RegistryVersion {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant SMA20 Output Registry version mismatch: %q", registry.Version())
+	}
+	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
+		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
+	}
+	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
+	schemaSnapshot, err := schemas.Validate(context.Background(), quantSMA20ParameterSchemaRef, parameters)
+	if err != nil {
+		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant SMA20 parameter Schema: %w", err)
+	}
+	if schemaSnapshot.Ref != quantSMA20ParameterSchemaRef ||
+		schemaSnapshot.Version != quantSMA20ParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+		return template.WorkflowTemplate{}, errors.New("Quant SMA20 parameter Schema returned an inconsistent immutable snapshot")
+	}
+	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
+		RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
+	}, parameters)
+	if err != nil {
+		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant SMA20 applicability rule: %w", err)
+	}
+	if !applicable || reason != "" {
+		return template.WorkflowTemplate{}, errors.New("Quant SMA20 applicability preflight did not accept the validated parameters")
+	}
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
+		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
+		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
+		return template.WorkflowTemplate{}, errors.New("Quant SMA20 Output Registry entry does not match its frozen Stage contract")
+	}
+	propagation := template.PropagationPolicy{
+		OnDegraded: domain.PropagateAccept,
+		OnSkipped:  domain.PropagateFail,
+		OnFailed:   domain.PropagateFail,
+		OnTimedOut: domain.PropagateFail,
+		OnBlocked:  domain.PropagateFail,
+	}
+	value := template.WorkflowTemplate{
+		Ref:                   quantSMA20WorkflowTemplateRef,
+		Version:               quantSMA20WorkflowTemplateVersion,
+		RequiresHardRiskGate:  false,
+		AllowEmptyInputs:      true,
+		ParameterSchemaRef:    quantSMA20ParameterSchemaRef,
+		OutputRegistryVersion: registry.Version(),
+		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		Stages: []template.StageDefinition{{
+			Code:         identity.StageCode,
+			Required:     true,
+			Dependencies: []string{},
+			Priority:     0,
+			Applicability: template.ApplicabilityRule{
+				RuleRef:     quantSMA20ApplicabilityRuleRef,
+				RuleVersion: quantSMA20ApplicabilityVersion,
+			},
+			Retry: template.RetryPolicy{
+				Ref:                  quantSMA20RetryPolicyRef,
+				MaxAttempts:          1,
+				RetryableReasonCodes: []string{},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+			},
+			Propagation: propagation,
+		}},
+	}
+	if err := template.Validate(value, nil); err != nil {
+		return template.WorkflowTemplate{}, fmt.Errorf("validate frozen Quant SMA20 workflow template: %w", err)
+	}
+	return value, nil
+}

@@ -1,9 +1,17 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"sync"
 
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -11,11 +19,74 @@ import (
 )
 
 // ownerSessionComposition 仅组合依赖，不拥有共享 DB/Redis 的生命周期。
+type dataAuthorizationPolicyManager = marketdatacontract.DataAuthorizationPolicyManager
+
+type ownerSessionResetState struct {
+	mu       sync.RWMutex
+	required bool
+}
+
+func (s *ownerSessionResetState) Required() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.required
+}
+
+func (s *ownerSessionResetState) Complete() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.required = false
+	s.mu.Unlock()
+}
+
+// ownerSessionCredentialGate prevents previously issued Sessions from being
+// accepted while this process is waiting for a configured password reset.
+type ownerSessionCredentialGate struct {
+	credentials platformsecurity.CredentialStore
+	resetState  *ownerSessionResetState
+}
+
+func (g ownerSessionCredentialGate) GetOwnerCredential(ctx context.Context) (platformsecurity.OwnerCredential, error) {
+	if g.resetState.Required() {
+		return platformsecurity.OwnerCredential{}, platformfault.New(platformfault.ClassUnauthenticated, "server.owner_password_reset_required", "Owner password reset is required", nil)
+	}
+	return g.credentials.GetOwnerCredential(ctx)
+}
+
+func (g ownerSessionCredentialGate) InitializeOwnerCredential(ctx context.Context, hash string) (platformsecurity.OwnerCredential, error) {
+	return g.credentials.InitializeOwnerCredential(ctx, hash)
+}
+
+func (g ownerSessionCredentialGate) UpdateOwnerPassword(ctx context.Context, version uint64, hash string) (platformsecurity.OwnerCredential, error) {
+	return g.credentials.UpdateOwnerPassword(ctx, version, hash)
+}
+
 type ownerSessionComposition struct {
-	lifecycle     *serversecurity.SessionLifecycleService
-	researchflow  *researchflowOwnerComposition
-	authenticator *serversecurity.SessionAuthenticator
-	cookie        platformsecurity.SessionCookieConfig
+	lifecycle         *serversecurity.SessionLifecycleService
+	credentials       platformsecurity.CredentialStore
+	resetState        *ownerSessionResetState
+	researchflow      *researchflowOwnerComposition
+	authenticator     ownerSessionRequestAuthenticator
+	dataPolicyManager dataAuthorizationPolicyManager
+	notificationAdmin notificationbootstrap.ConfigurationAdmin
+	// newsEvidence is the News-owned read-only Evidence query Port (DEC-PLAT-002-082).
+	// It may be nil when the optional cursor signing key ring is not configured,
+	// in which case the list route is not registered. newsGetEvidence is assembled
+	// independently so the single-item route remains available.
+	newsEvidence    newscontract.ResearchEvidenceQuery
+	newsGetEvidence newscontract.EvidenceReader
+	cookie          platformsecurity.SessionCookieConfig
+	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
+	runtimeConfig http.Handler
+	// llmProbe 执行一次受控的网关真实调用，用于区分「已装配」与「已连通」。
+	llmProbe http.Handler
+	// researchflowTemplates 只读回显已注册 Workflow Template 与完整报告可用性。
+	researchflowTemplates http.Handler
 }
 
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。
@@ -69,8 +140,10 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Lifecycle Service 失败: %w", err)
 	}
+	resetState := &ownerSessionResetState{required: cfg.ResetRequired}
+	sessionCredentials := ownerSessionCredentialGate{credentials: credentials, resetState: resetState}
 	authenticator, err := serversecurity.NewSessionAuthenticator(
-		sessions, credentials, serversecurity.SessionAuthenticatorConfig{
+		sessions, sessionCredentials, serversecurity.SessionAuthenticatorConfig{
 			Cookie:       cfg.Cookie,
 			PublicOrigin: cfg.PublicOrigin,
 			CSRFHeader:   cfg.CSRFHeader,
@@ -80,5 +153,8 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Authenticator 失败: %w", err)
 	}
-	return &ownerSessionComposition{lifecycle: lifecycle, authenticator: authenticator, cookie: cfg.Cookie}, nil
+	return &ownerSessionComposition{
+		lifecycle: lifecycle, credentials: credentials, resetState: resetState,
+		authenticator: authenticator, cookie: cfg.Cookie,
+	}, nil
 }

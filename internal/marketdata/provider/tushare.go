@@ -24,11 +24,57 @@ const tushareVersion = "tushare-pro-daily-v2-adjustment-factor"
 // Tushare 通过 HTTP JSON 接口读取 A 股日 K。需要用户自己的 Token，默认关闭。
 // daily 接口返回原始 OHLC；前/后复权通过 adj_factor 明确换算，因子不完整时拒绝结果。
 type Tushare struct {
-	client   HTTPDoer
-	endpoint string
-	token    string
-	rateMu   sync.Mutex
-	lastCall time.Time
+	client                   HTTPDoer
+	endpoint                 string
+	token                    string
+	rateMu                   sync.Mutex
+	lastCall                 time.Time
+	stockBasicFallbacks      []StockBasicProvider
+	tradingCalendarFallbacks []TradingCalendarProvider
+	riskWarningFallbacks     []HistoricalRiskWarningProvider
+	securityNameFallbacks    []HistoricalSecurityNameProvider
+	suspensionFallbacks      []HistoricalSuspensionProvider
+}
+
+// SetStockBasicFallbackProviders 按 Data 的 Provider 优先级注入上市日期后备来源。
+// 必须在 Provider 开始接收请求前调用；仅用于 Tushare stock_basic 无法提供上市日期时。
+func (p *Tushare) SetStockBasicFallbackProviders(providers []StockBasicProvider) {
+	if p == nil {
+		return
+	}
+	p.stockBasicFallbacks = append([]StockBasicProvider(nil), providers...)
+}
+
+// SetTradingCalendarFallbackProviders 注入独立交易日历来源，必须在 Provider 接收请求前调用。
+func (p *Tushare) SetTradingCalendarFallbackProviders(providers []TradingCalendarProvider) {
+	if p == nil {
+		return
+	}
+	p.tradingCalendarFallbacks = append([]TradingCalendarProvider(nil), providers...)
+}
+
+// SetHistoricalRiskWarningFallbackProviders 注入独立的历史风险警示证据来源。
+func (p *Tushare) SetHistoricalRiskWarningFallbackProviders(providers []HistoricalRiskWarningProvider) {
+	if p == nil {
+		return
+	}
+	p.riskWarningFallbacks = append([]HistoricalRiskWarningProvider(nil), providers...)
+}
+
+// SetHistoricalSecurityNameFallbackProviders 注入按优先级排列的历史日期名称快照来源。
+func (p *Tushare) SetHistoricalSecurityNameFallbackProviders(providers []HistoricalSecurityNameProvider) {
+	if p == nil {
+		return
+	}
+	p.securityNameFallbacks = append([]HistoricalSecurityNameProvider(nil), providers...)
+}
+
+// SetHistoricalSuspensionFallbackProviders 注入按 Provider 优先级排列的历史停牌事实来源。
+func (p *Tushare) SetHistoricalSuspensionFallbackProviders(providers []HistoricalSuspensionProvider) {
+	if p == nil {
+		return
+	}
+	p.suspensionFallbacks = append([]HistoricalSuspensionProvider(nil), providers...)
 }
 
 // HTTPDoer 是 Provider 调用外部 HTTP 服务所需的最小接口。
@@ -364,7 +410,10 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			Volume: &volume, Amount: amount, ChangePercent: pct,
 			AdjustmentBasis: model.AdjustmentNone, AdjustmentMethod: "tushare_daily_raw_ohlc_no_adjustment",
 			Source: p.Name(), SourceVersion: tushareVersion, FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
+			// Tushare 文档说明日线在交易日 15:00–17:00 更新（https://tushare.pro/document/1?doc_id=108）。
+			// 使用窗口上界 17:00 作为保守来源可用时间；只有采集时该上界已经过去，才允许进入历史 PIT。
+			ProviderTime: tushareDailyAvailabilityUpperBound(isoDate, fetchedAt),
+			RawVolume:    &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
 			ExactValues: exactValues,
 		})
@@ -380,6 +429,22 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 		}
 	}
 	return normalizeProviderDailyBarsWithReport(ctx, symbol, start.Format("2006-01-02"), end.Format("2006-01-02"), limit, out, 0)
+}
+
+// tushareDailyAvailabilityUpperBound 返回 Tushare 日线文档更新窗口的保守上界。
+// trade_date 只是业务日期；只有来源文档规定的当日数据更新窗口已结束，才把它转换为 PIT 可用时间。
+// fetchedAt 仅用于确认该上界已经过去，不会被写入 ProviderTime，也不会替代来源业务时间。
+func tushareDailyAvailabilityUpperBound(tradeDate string, fetchedAt time.Time) *time.Time {
+	parsed, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(tradeDate), providerMarketLocation())
+	if err != nil || fetchedAt.IsZero() {
+		return nil
+	}
+	availableAt := time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 17, 0, 0, 0, providerMarketLocation())
+	if availableAt.After(fetchedAt.In(providerMarketLocation())) {
+		return nil
+	}
+	availableAt = availableAt.UTC()
+	return &availableAt
 }
 
 func (p *Tushare) fetchAdjustmentFactors(ctx context.Context, symbol, startDate, endDate string) (map[string]float64, error) {

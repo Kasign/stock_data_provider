@@ -6,9 +6,9 @@
 
 ## 1. 当前分支与验收基线
 
-- DATA-002 已完成并归档，完成记录见 [04-DATA-002](./任务历史/04-DATA-002-DailyBar质量与复权参考基准完成状态.md)。
+- DATA-002 已完成并归档，完成记录见 [04-DATA-002](./04-DATA-002-DailyBar质量与复权参考基准完成状态.md)。
 - DATA-002 代码静态核对基线：`90871455b282d6124d3c25fb9189fbd274894e67`。
-- DATA-002 真实 Provider 运行证据均保留在 [Runtime Acceptance Log](./provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)，每条结论只适用于对应历史 SHA、Provider 和样本。
+- DATA-002 真实 Provider 运行证据均保留在 [Runtime Acceptance Log](../provider-migration/DATA_SOURCE_RUNTIME_ACCEPTANCE_LOG.md)，每条结论只适用于对应历史 SHA、Provider 和样本。
 - 本轮仅归档文档，没有修改 `internal/marketdata/**`，没有新触发 Provider 请求。
 - 不把历史 Run/Artifact 或其他 SHA 的 CI 状态继承为当前 HEAD 的验收结果。
 
@@ -181,4 +181,4 @@ Fundamentals HTTP + MariaDB 测试使用集成测试构造的版本数据，验�
 
 当前 DATA-003 仍为 IN_PROGRESS；本次审查没有解除外部证据阻塞。
 
-卡点统一记录见 [Data 模块卡点](../整体任务规划/Data模块卡点.md)。
+卡点统一记录见 [Data 模块卡点](../../整体任务规划/06-联调收尾/Data模块卡点.md)。

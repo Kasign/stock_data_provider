@@ -25,17 +25,13 @@ func TestAvailabilityEvidenceValidatesParsedMinutePrecisionCandidate(t *testing.
 	}
 }
 
-func TestAvailabilityEvidenceRejectsSubsecondAndFutureCandidates(t *testing.T) {
+func TestAvailabilityEvidenceRejectsSubsecondCandidates(t *testing.T) {
 	tests := []struct {
 		name   string
 		mutate func(*AvailabilityEvidence)
 	}{
 		{"subsecond", func(value *AvailabilityEvidence) {
 			candidate := value.CandidateAvailableAt.Add(250 * time.Millisecond)
-			value.CandidateAvailableAt = &candidate
-		}},
-		{"after observation", func(value *AvailabilityEvidence) {
-			candidate := value.ObservedAt.Add(time.Second)
 			value.CandidateAvailableAt = &candidate
 		}},
 		{"missing timezone", func(value *AvailabilityEvidence) { value.SourceTimezoneOrOffset = "" }},
@@ -48,6 +44,15 @@ func TestAvailabilityEvidenceRejectsSubsecondAndFutureCandidates(t *testing.T) {
 				t.Fatal("invalid availability evidence unexpectedly passed")
 			}
 		})
+	}
+}
+
+func TestAvailabilityEvidenceAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
+	value := validAvailabilityEvidence()
+	candidate := value.ObservedAt.Add(time.Hour)
+	value.CandidateAvailableAt = &candidate
+	if err := value.Validate(); err != nil {
+		t.Fatalf("conservative disclosure boundary after first observation rejected: %v", err)
 	}
 }
 

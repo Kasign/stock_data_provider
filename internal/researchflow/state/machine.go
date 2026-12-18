@@ -78,7 +78,7 @@ func TransitionStage(stage domain.Stage, next domain.StageStatus, now time.Time)
 	case domain.StageReady:
 		allowed = next == domain.StageRunning || next == domain.StageBlocked || next == domain.StageCancelled || next == domain.StageTimedOut
 	case domain.StageRunning:
-		allowed = next == domain.StageRetryWait || next == domain.StageSucceeded || next == domain.StageDegraded || next == domain.StageFailed || next == domain.StageTimedOut || next == domain.StageCancelled
+		allowed = next == domain.StageRetryWait || next == domain.StageSucceeded || next == domain.StageDegraded || next == domain.StageFailed || next == domain.StageBlocked || next == domain.StageTimedOut || next == domain.StageCancelled
 	case domain.StageRetryWait:
 		allowed = next == domain.StageReady || next == domain.StageFailed || next == domain.StageTimedOut || next == domain.StageCancelled
 	}
@@ -324,7 +324,7 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 		return run, fmt.Errorf("cannot aggregate run: %w", err)
 	}
 	summary := domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{}, RiskGateDecisions: map[string]string{}, ExcludedStages: cloneExcludedStages(run.ExcludedStages), MissingStageCodes: []string{}, DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{}, QualityStatus: "valid", ActionabilityStatus: "not_evaluated"}
-	fail, partial, completed := false, false, 0
+	fail, partial, completed, usableOutputs := false, len(run.ExcludedStages) > 0, 0, 0
 	gateCount, gatePassed, gateExecutionFailed := 0, true, false
 	for _, s := range stages {
 		summary.StageOutcomes[s.Code] = s.Status
@@ -335,8 +335,10 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 		switch s.Status {
 		case domain.StageSucceeded:
 			completed++
+			usableOutputs++
 		case domain.StageDegraded:
 			completed++
+			usableOutputs++
 			summary.DegradedStageCodes = append(summary.DegradedStageCodes, s.Code)
 			summary.QualityStatus = "degraded"
 			if p.OnDegraded == domain.PropagateFail {
@@ -404,6 +406,12 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	sort.Strings(summary.BlockedStageCodes)
 	summary.ReasonCodes = uniqueSorted(summary.ReasonCodes)
 	summary.Coverage = float64(completed) / float64(len(stages))
+	// A Run with no succeeded/degraded Stage has no usable analysis output.
+	// A skipped=no_impact Stage may count toward execution coverage, but it is
+	// not an analysis result and cannot make an otherwise empty Run successful.
+	if usableOutputs == 0 {
+		fail = true
+	}
 	if requiresHardRiskGate && gateCount == 0 {
 		fail = true
 	}

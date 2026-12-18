@@ -178,6 +178,10 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	if err != nil {
 		return nil, err
 	}
+	// Repository 按"区间包含"语义读回快照，落库窗口可能宽于请求区间。这里裁剪到请求
+	// 区间，保证下游拿到的是精确匹配请求的日历：身份校验、交易日计数、覆盖率分母都不
+	// 受落库窗口宽度影响。
+	snapshot = trimTradingCalendarSnapshotToRange(snapshot, startDate, endDate)
 	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, asOf); err != nil {
 		return nil, fmt.Errorf("historical trading-calendar snapshot is invalid: %w", err)
 	}
@@ -219,6 +223,41 @@ func sameTradingCalendarDays(left, right *model.TradingCalendarSnapshot) bool {
 	return true
 }
 
+// trimTradingCalendarSnapshotToRange 把按"区间包含"读回的宽日历裁剪到 [startDate, endDate]。
+// Items 按日期升序存储（落库时已校验），截取边界内的连续段并重算 StartDate/EndDate/
+// TotalDays/TradingDays，其余元数据（来源、质量、CalendarRef、SystemObservedAt）原样保留。
+// 若请求区间完全落在快照窗口之外则返回 nil，由下游校验报错。
+func trimTradingCalendarSnapshotToRange(snapshot *model.TradingCalendarSnapshot, startDate, endDate string) *model.TradingCalendarSnapshot {
+	if snapshot == nil {
+		return nil
+	}
+	trimmed := &model.TradingCalendarSnapshot{
+		Market:           snapshot.Market,
+		StartDate:        startDate,
+		EndDate:          endDate,
+		Source:           snapshot.Source,
+		SourceVersion:    snapshot.SourceVersion,
+		FetchedAt:        snapshot.FetchedAt,
+		QualityStatus:    snapshot.QualityStatus,
+		QualityReasons:   append([]string(nil), snapshot.QualityReasons...),
+		CalendarRef:      snapshot.CalendarRef,
+		SystemObservedAt: snapshot.SystemObservedAt,
+	}
+	tradingDays := 0
+	for _, item := range snapshot.Items {
+		if item.Date < startDate || item.Date > endDate {
+			continue
+		}
+		trimmed.Items = append(trimmed.Items, item)
+		if item.IsTradingDay {
+			tradingDays++
+		}
+	}
+	trimmed.TotalDays = len(trimmed.Items)
+	trimmed.TradingDays = tradingDays
+	return trimmed
+}
+
 func appendTradingCalendarReason(reasons []string, reason string) []string {
 	for _, existing := range reasons {
 		if existing == reason {
@@ -248,4 +287,78 @@ func (s *DataService) persistTradingCalendarSnapshot(ctx context.Context, snapsh
 	}
 	snapshot.CalendarRef = calendarRef
 	snapshot.SystemObservedAt = &systemObservedAt
+}
+
+// latestTradingDayOnOrBefore 返回指定日期及之前最近一个交易日。
+// 使用有限的历史日历窗口，避免 end 落在周末/节假日时把非交易日当作必需行情日期。
+func (s *DataService) latestTradingDayOnOrBefore(ctx context.Context, endDate string) (string, error) {
+	end, err := time.Parse("2006-01-02", endDate)
+	if err != nil || end.Format("2006-01-02") != endDate {
+		return "", fmt.Errorf("invalid trading-day lookup end date %q", endDate)
+	}
+	today := s.nowUTC().In(marketLocation()).Format("2006-01-02")
+	if endDate > today {
+		return "", fmt.Errorf("trading-day lookup end date %s is after today %s", endDate, today)
+	}
+	// 当前交易日尚未收盘时，不能把盘中日期当作必需的完整日线日期。
+	if endDate == today {
+		return s.LatestTradingDay(ctx)
+	}
+	const lookbackDays = 30
+	start := end.AddDate(0, 0, -lookbackDays)
+	snapshot, _, err := s.TradingCalendar(ctx, start.Format("2006-01-02"), endDate)
+	if err != nil {
+		return "", fmt.Errorf("read trading calendar for %s: %w", endDate, err)
+	}
+	for index := len(snapshot.Items) - 1; index >= 0; index-- {
+		if snapshot.Items[index].IsTradingDay {
+			return snapshot.Items[index].Date, nil
+		}
+	}
+	return "", fmt.Errorf("no trading day found on or before %s within %d days", endDate, lookbackDays)
+}
+
+// LatestTradingDay 返回今天之前最近一个 A 股交易日（YYYY-MM-DD），作为日常分析默认 TradeDate。
+// 日常操作约定为今天分析上一个交易日，因此即使今天已经收盘，也必须跳过今天。
+// 该路径走实时日历（顺带把日历 PIT 快照落库），而非 asOf 不可变读取，
+// 因为默认值本就是要给"当前"发起的 Run 用的最新已知交易日。
+func (s *DataService) LatestTradingDay(ctx context.Context) (string, error) {
+	if s == nil {
+		return "", errors.New("market-data service is nil")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	now := s.nowUTC()
+	local := now.In(marketLocation())
+	today := local.Format("2006-01-02")
+	// 除了定位最近已收盘交易日，这个查询还负责在创建 Researchflow Run 前
+	// 预热 PIT 交易日历。Quant Trend 最长读取 120 个自然日窗口，保留 180 天
+	// 历史可确保该快照覆盖 quant.research 的全部行情 Stage。
+	const lookbackDays = 180
+	start, err := time.Parse("2006-01-02", today)
+	if err != nil {
+		return "", fmt.Errorf("parse today %q: %w", today, err)
+	}
+	start = start.AddDate(0, 0, -(lookbackDays - 1))
+	startDate := start.Format("2006-01-02")
+
+	snapshot, _, err := s.TradingCalendar(ctx, startDate, today)
+	if err != nil {
+		return "", fmt.Errorf("resolve previous trading day: %w", err)
+	}
+	// 日常研究默认分析上一个交易日：无论今天是否已经收盘，都跳过今天。
+	// 这样收盘后发起的分析不会意外把今天作为 TradeDate。
+	for i := len(snapshot.Items) - 1; i >= 0; i-- {
+		item := snapshot.Items[i]
+		if !item.IsTradingDay || item.Date >= today {
+			continue
+		}
+		return item.Date, nil
+	}
+	return "", errors.New("no trading day found within the recent calendar window")
 }

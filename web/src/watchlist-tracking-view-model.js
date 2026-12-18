@@ -1,5 +1,5 @@
-function isOtherAnalysisBase(task, currentAnalysisBase) {
-  return Boolean(task && String(task.analysis_base || currentAnalysisBase) !== String(currentAnalysisBase));
+function isOtherRunBase(task, currentBaseRef) {
+  return Boolean(task && String(task.baseRef || currentBaseRef) !== String(currentBaseRef));
 }
 
 export function buildWatchlistTrackingFields(input) {
@@ -13,7 +13,7 @@ export function buildWatchlistTrackingFields(input) {
     runResult,
     runResultReadStatus = "",
     runResultReadError = "",
-    currentAnalysisBase = "",
+    currentBaseRef = "",
     displayOrder = [],
     displayFields = [],
     now = new Date(),
@@ -29,6 +29,12 @@ export function buildWatchlistTrackingFields(input) {
     formatDateTime = (value) => String(value || ""),
     formatPrice = (value) => String(value ?? "—"),
     formatPercent = (value) => String(value ?? "—"),
+    formatCompact = (value) => String(value ?? "—"),
+    finiteNumberOrNull = (value) => {
+      if (value === null || value === undefined || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    },
     qualityLabel = (value) => String(value || "未知"),
     taskStatusLabel = (value) => String(value || "未知"),
     runStatusLabel = (value) => String(value || "未知")
@@ -42,11 +48,11 @@ export function buildWatchlistTrackingFields(input) {
     currentQuote?.quote_time ? "行情时间 " + formatDateTime(currentQuote.quote_time) : ""
   ].filter(Boolean).join("；") || "行情质量原因未报告";
 
+  const oldSnapshot = ["error", "loading"].includes(quoteStatus) && Boolean(batchQuote?.quote);
   let quoteText = "";
   if (batchQuote?.errorCode) {
     quoteText = "批量行情不可用：" + batchQuote.errorCode + " · " + qualityLabel(batchQuote.qualityStatus);
   } else if (currentQuote) {
-    const oldSnapshot = ["error", "loading"].includes(quoteStatus) && batchQuote;
     quoteText = (oldSnapshot ? "上次成功快照：" : "行情快照：")
       + formatPrice(currentQuote.current_price) + " · " + formatPercent(currentQuote.change_percent)
       + " · " + (currentQuote.quote_time ? formatDateTime(currentQuote.quote_time) : "时间未报告")
@@ -69,8 +75,8 @@ export function buildWatchlistTrackingFields(input) {
   const todayTask = [...matchingTasks]
     .filter((task) => Boolean(todayKey) && dateKey(task.created_at) === todayKey)
     .sort((a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0))[0] || null;
-  const todayTaskUsesOtherEndpoint = isOtherAnalysisBase(todayTask, currentAnalysisBase);
-  const recentTaskUsesOtherEndpoint = isOtherAnalysisBase(recentTask, currentAnalysisBase);
+  const todayTaskUsesOtherEndpoint = isOtherRunBase(todayTask, currentBaseRef);
+  const recentTaskUsesOtherEndpoint = isOtherRunBase(recentTask, currentBaseRef);
   const activeTaskMatches = Boolean(currentTask.taskId) && Array.isArray(currentTask.symbols)
     && currentTask.symbols.some((value) => normalizeSymbol(value) === itemSymbol)
     && (currentTask.statusLoading || Boolean(currentTask.statusError)
@@ -78,7 +84,7 @@ export function buildWatchlistTrackingFields(input) {
 
   let todayText = "";
   if (todayTask) {
-    todayText = "今日分析：有本地记录" + (todayTaskUsesOtherEndpoint ? "（旧分析 API 地址）" : "") + " · " + taskStatusLabel(todayTask.status) + " · 创建于 " + formatDateTime(todayTask.created_at);
+    todayText = "今日分析：有本地记录" + (todayTaskUsesOtherEndpoint ? "（其他研究服务地址）" : "") + " · " + taskStatusLabel(todayTask.status) + " · 创建于 " + formatDateTime(todayTask.created_at);
   } else if (!matchingTasks.length) {
     todayText = "今日分析：未知（当前浏览器没有该股票的任务引用）";
   } else if (matchingTasks.some((task) => !dateKey(task.created_at))) {
@@ -94,19 +100,19 @@ export function buildWatchlistTrackingFields(input) {
         ? "当前任务：状态读取异常（上次状态：" + taskStatusLabel(currentTask.status) + (currentTask.statusErrorRetrying ? "，自动重试中" : "，自动刷新已暂停") + "） · " + currentTask.taskId
         : "当前任务：" + taskStatusLabel(currentTask.status) + " · " + currentTask.taskId
     : recentTask
-      ? "最近任务：" + taskStatusLabel(recentTask.status) + (recentTaskUsesOtherEndpoint ? " · 旧分析 API 地址" : "") + " · " + (recentTask.updated_at ? formatDateTime(recentTask.updated_at) : "时间未记录")
+      ? "最近任务：" + taskStatusLabel(recentTask.status) + (recentTaskUsesOtherEndpoint ? " · 其他研究服务地址" : "") + " · " + (recentTask.updated_at ? formatDateTime(recentTask.updated_at) : "时间未记录")
       : "最近任务：暂无本地任务记录（不代表从未分析）";
 
   const latestResultMatches = Boolean(recentTask && runResult
     && currentTask.taskId === recentTask.task_id
     && recentTask.run_id
     && runResult.run_id === recentTask.run_id
-    && String(recentTask.analysis_base || currentAnalysisBase) === String(currentTask.analysisBase || currentAnalysisBase)
+    && String(recentTask.baseRef || currentBaseRef) === String(currentTask.baseRef || currentBaseRef)
     && Array.isArray(currentTask.symbols)
     && currentTask.symbols.some((value) => normalizeSymbol(value) === itemSymbol));
   const activeRunReadMatches = Boolean(recentTask
     && currentTask.taskId === recentTask.task_id
-    && String(recentTask.analysis_base || currentAnalysisBase) === String(currentTask.analysisBase || currentAnalysisBase)
+    && String(recentTask.baseRef || currentBaseRef) === String(currentTask.baseRef || currentBaseRef)
     && Array.isArray(currentTask.symbols)
     && currentTask.symbols.some((value) => normalizeSymbol(value) === itemSymbol)
     && ["loading", "retrying", "error"].includes(runResultReadStatus));
@@ -138,9 +144,21 @@ export function buildWatchlistTrackingFields(input) {
     resultText = recentTask ? "结果详情：尚未载入当前页面" : "分析结果：未知";
   }
 
+  const quoteChange = currentQuote ? finiteNumberOrNull(currentQuote.change_percent) : null;
+  const quoteVolumeRatio = currentQuote ? finiteNumberOrNull(currentQuote.volume_ratio) : null;
+  const quoteMetrics = currentQuote ? [
+    { label: oldSnapshot ? "上次价" : "最新价", value: formatPrice(currentQuote.current_price) },
+    { label: "涨跌幅", value: formatPercent(currentQuote.change_percent), className: quoteChange > 0 ? "positive" : quoteChange < 0 ? "negative" : "" },
+    { label: "成交额", value: formatCompact(currentQuote.amount) },
+    { label: "换手率", value: formatPercent(currentQuote.turnover_rate) },
+    { label: "量比", value: quoteVolumeRatio === null ? "—" : quoteVolumeRatio.toFixed(2) },
+    { label: "行情时间", value: currentQuote.quote_time ? formatDateTime(currentQuote.quote_time) : "时间未报告" },
+    { label: "行情质量", value: qualityLabel(batchQuote?.qualityStatus || currentQuote.quality_status) }
+  ] : [];
+
   const displayFieldNodes = {
     updated: { className: "watchlist-item-meta", text: "添加/更新于 " + (record?.updated_at ? formatDateTime(record.updated_at) : "时间未记录") },
-    quote: { className: "watchlist-tracking-line", text: quoteText, title: quoteTitle },
+    quote: { className: "watchlist-tracking-line", text: quoteText, title: quoteTitle, metrics: quoteMetrics },
     today: { className: "watchlist-tracking-line" + (todayTask ? " is-today" : " is-unknown"), text: todayText },
     task: { className: "watchlist-tracking-line", text: taskText },
     result: { className: "watchlist-tracking-line", text: resultText }

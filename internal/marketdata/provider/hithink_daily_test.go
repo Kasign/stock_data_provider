@@ -42,6 +42,34 @@ func TestHithinkDailyBarParseIssuesIncludeRowAndProviderField(t *testing.T) {
 	}
 }
 
+func TestHithinkDailyBarsRejectsFractionalShareVolumeWithSpecificEvidence(t *testing.T) {
+	loc := time.FixedZone("CST", 8*60*60)
+	dateMS := time.Date(2026, time.October, 7, 0, 0, 0, 0, loc).UnixMilli()
+	payload := fmt.Sprintf(`{"code":0,"data":{"item":[{"date_ms":%d,"open_price":10,"high_price":11,"low_price":9,"close_price":10,"volume":1000.25,"turnover":10000}]}}`, dateMS)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	p := NewHithinkConfigured(time.Second, server.URL, "test-key")
+	reporter := validation.NewReporter(20)
+	ctx := validation.WithReporter(context.Background(), reporter)
+	if _, err := p.FetchDailyBars(ctx, "600036.SH", "2026-10-07", "2026-10-07", 10, model.AdjustmentBackward); err == nil {
+		t.Fatal("fractional volume must not be rounded into integer shares")
+	}
+	found := false
+	for _, issue := range reporter.Snapshot().Issues {
+		if issue.Field == "volume" && issue.ProviderField == "volume" &&
+			issue.Code == "non_integer_share_volume" && issue.RowIndex != nil && *issue.RowIndex == 0 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected a row-scoped non_integer_share_volume issue, got %+v", reporter.Snapshot().Issues)
+	}
+}
+
 func TestHithinkDailyBarsFetchesSingleResponseWithoutOffset(t *testing.T) {
 	loc := time.FixedZone("CST", 8*60*60)
 	dateMS := func(day int) int64 {
@@ -220,10 +248,46 @@ func TestHithinkDailyRequestFailureIsReportedAtSnapshotLevel(t *testing.T) {
 	}
 }
 
+func TestHithinkDailyBarsMissingDataReadyTimestampIsDegraded(t *testing.T) {
+	loc := time.FixedZone("CST", 8*60*60)
+	dateMS := time.Date(2026, time.October, 7, 0, 0, 0, 0, loc).UnixMilli()
+	payload := fmt.Sprintf(`{"code":0,"data":{"item":[{"date_ms":%d,"open_price":10,"high_price":11,"low_price":9,"close_price":10,"volume":1000,"turnover":10000}]}}`, dateMS)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	p := NewHithinkConfigured(time.Second, server.URL, "test-key")
+	reporter := validation.NewReporter(20)
+	ctx := validation.WithReporter(context.Background(), reporter)
+	bars, err := p.FetchDailyBars(ctx, "600036.SH", "2026-10-07", "2026-10-07", 10, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("FetchDailyBars: %v", err)
+	}
+	if len(bars) != 1 || bars[0].ProviderTime != nil ||
+		bars[0].QualityStatus != model.QualityDegraded ||
+		!strings.Contains(strings.Join(bars[0].QualityReasons, ","), "provider_data_ready_time_missing_or_invalid") {
+		t.Fatalf("missing source data-ready time must remain explicit and degraded: %+v", bars)
+	}
+	found := false
+	for _, issue := range reporter.Snapshot().Issues {
+		if issue.Field == "provider_time" && issue.ProviderField == "timestamp" && issue.Code == "missing_or_invalid_value" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected missing source data-ready timestamp diagnostic, got %+v", reporter.Snapshot().Issues)
+	}
+}
+
 func TestHithinkDailyBarsRetainExactJSONDecimals(t *testing.T) {
 	loc := time.FixedZone("CST", 8*60*60)
 	dateMS := time.Date(2026, time.October, 7, 0, 0, 0, 0, loc).UnixMilli()
-	payload := fmt.Sprintf(`{"code":0,"data":{"item":[{"date_ms":%d,"open_price":10.123456789,"high_price":11.234567891,"low_price":9.012345678,"close_price":10.987654321,"volume":1000,"turnover":10000.123456789}]}}`, dateMS)
+	providerReadyAt := time.Date(2026, time.October, 7, 16, 0, 0, 0, loc)
+	providerTimestamp := providerReadyAt.UnixMilli()
+	payload := fmt.Sprintf(`{"code":0,"data":{"timestamp":%d,"item":[{"date_ms":%d,"open_price":10.123456789,"high_price":11.234567891,"low_price":9.012345678,"close_price":10.987654321,"volume":1000,"turnover":10000.123456789}]}}`, providerTimestamp, dateMS)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(payload))
@@ -239,6 +303,10 @@ func TestHithinkDailyBarsRetainExactJSONDecimals(t *testing.T) {
 	}
 	if len(bars) != 1 {
 		t.Fatalf("bars count = %d, want 1", len(bars))
+	}
+	// 上游 timestamp 是该历史响应序列最新一根 K 线的数据就绪时间。
+	if bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(providerReadyAt.UTC()) {
+		t.Fatalf("ProviderTime=%v, want source data-ready time %s", bars[0].ProviderTime, providerReadyAt.UTC())
 	}
 	if bars[0].Amount != nil || bars[0].AmountUnit != "unknown" ||
 		bars[0].RawAmountUnit != "" || bars[0].RawAmountField != "turnover" ||

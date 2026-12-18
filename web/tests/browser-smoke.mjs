@@ -12,37 +12,46 @@ const viewports = [
   { width: 320, height: 800 },
   { width: 375, height: 812 },
   { width: 600, height: 900 },
+  { width: 700, height: 900 },
   { width: 768, height: 1024 },
   { width: 900, height: 900 },
+  { width: 1200, height: 900 },
   { width: 1280, height: 900 },
   { width: 1600, height: 1000 }
 ];
+// 一级 Tab 只有 10 个；旧 tasks/alerts/notifications/data/diagnostics 视图已收进页内子分区。
+// 这里保留每个工作区的走查，但导航路径改为「一级 Tab + 横向 Tab」。
 const viewNavigation = [
   { name: "market", selector: '.nav-link[data-view="market"]' },
   { name: "stocks", selector: '.nav-link[data-view="stocks"]' },
   { name: "watchlist", selector: '.nav-link[data-view="watchlist"]' },
   { name: "research", selector: '.nav-link[data-view="research"]' },
-  { name: "tasks", selector: '.nav-link[data-view="tasks"]' },
-  { name: "data", selector: '.nav-link[data-view="data"]' },
-  { name: "notifications", selector: '.nav-link[data-view="notifications"]' },
-  { name: "chat", selector: '.nav-link[data-view="chat"]' },
+  { name: "tasks", selector: '.nav-link[data-view="research"]', tab: "research", sub: "run" },
   { name: "screening", selector: '.nav-link[data-view="screening"]' },
-  { name: "alerts", selector: '.nav-link[data-view="alerts"]' },
+  { name: "quant", selector: '.nav-link[data-view="quant"]' },
+  { name: "learn", selector: '.nav-link[data-view="learn"]' },
+  { name: "chat", selector: '.nav-link[data-view="chat"]' },
+  { name: "system", selector: '.nav-link[data-view="system"]' },
+  { name: "notifications", selector: '.nav-link[data-view="system"]', tab: "system", sub: "notifications" },
+  { name: "alerts", selector: '.nav-link[data-view="system"]', tab: "system", sub: "alerts" },
+  { name: "data", selector: '.nav-link[data-view="system"]', tab: "system", sub: "data" },
+  { name: "diagnostics", selector: '.nav-link[data-view="system"]', tab: "system", sub: "data" },
   { name: "settings", selector: '.nav-link[data-view="settings"]' }
 ];
 const clickNav = async (targetPage, selector) => {
   const menu = targetPage.locator("#mobile-menu-toggle");
   if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
-  const target = targetPage.locator(selector);
-  if (!(await target.isVisible())) {
-    const group = target.locator("xpath=ancestor::div[contains(@class, 'nav-group')]");
-    const primary = group.locator(".primary-nav-link");
-    if (await primary.count()) {
-      await primary.click();
-      if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
-    }
-  }
-  await target.click();
+  await targetPage.locator(selector).click();
+};
+const clickWorkspace = async (targetPage, entry) => {
+  await clickNav(targetPage, entry.selector);
+  if (!entry.sub) return;
+  await targetPage.locator(`[data-subview-tabs="${entry.tab}"] [data-subview="${entry.sub}"]`).click();
+  await targetPage.waitForFunction(({ tab, sub }) => {
+    const tabButton = document.querySelector(`[data-subview-tabs="${tab}"] [data-subview="${sub}"]`);
+    const panel = document.querySelector(`[data-subview-panel="${sub}"]`);
+    return tabButton?.getAttribute("aria-selected") === "true" && panel?.hidden === false;
+  }, { tab: entry.tab, sub: entry.sub });
 };
 
 const contentTypes = {
@@ -78,7 +87,7 @@ const server = createServer(async (request, response) => {
 await mkdir(screenshotDir, { recursive: true });
 const uiReviewScreenshotDir = path.join(screenshotDir, "ui-review");
 await mkdir(uiReviewScreenshotDir, { recursive: true });
-const uiReviewScreenshotWidths = new Set([320, 600, 768, 900, 1280, 1600]);
+const uiReviewScreenshotWidths = new Set([320, 600, 700, 768, 900, 1200, 1280, 1600]);
 await new Promise((resolve, reject) => {
   server.once("error", reject);
   server.listen(0, "127.0.0.1", resolve);
@@ -295,7 +304,7 @@ try {
 
       // Settings tests intentionally change API prefixes; saved and unsaved probes share this deterministic error matrix.
       if (viewport.width === 320 && settingsConnectionScenario !== "default" &&
-          (pathname.endsWith("/health/ready") || pathname.endsWith("/readyz"))) {
+          (pathname === "/healthz" || pathname === "/api/readyz" || pathname.endsWith("/health/ready") || pathname.endsWith("/readyz"))) {
         const scenario = settingsConnectionScenario;
         settingsConnectionRequestCount += 1;
         if (scenario === "network") return route.abort("failed");
@@ -310,7 +319,7 @@ try {
           }
         });
       }
-      if (pathname.endsWith("/health/ready") || pathname.endsWith("/readyz")) {
+      if (pathname === "/healthz" || pathname === "/api/readyz" || pathname.endsWith("/health/ready") || pathname.endsWith("/readyz")) {
         if (healthScenario === "missing-status") {
           return json(200, { message: "HTTP success without an explicit health status" });
         }
@@ -596,12 +605,22 @@ try {
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     assert.deepEqual(pageErrors, [], "browser page errors after initial load at " + viewport.width + "px: " + pageErrors.join(" | ") + " details=" + JSON.stringify(await page.evaluate(() => window.__pageErrorDetails || [])));
     await page.waitForFunction(
-      () => document.querySelectorAll(".nav-link[data-view]").length === 11 &&
+      () => document.querySelectorAll(".nav-link[data-view]").length === 10 &&
         document.querySelectorAll(".workspace-tab[data-view]").length === 0,
       null,
       { timeout: 10000 }
     );
     assert.equal(await page.locator("#market-view").isVisible(), true, "market overview must be the initial view");
+    assert.equal(await page.locator("#primary-sidebar .side-nav > .nav-link").count(), 10, "all workspace views must be exposed as flat first-level navigation tabs");
+    assert.equal(await page.locator("#primary-sidebar .side-nav .nav-group, #primary-sidebar .side-nav .nav-subnav").count(), 0, "sidebar navigation must not contain nested groups or sub-navigation");
+    if (viewport.width > 700) {
+      const sidebarWidth = await page.locator("#primary-sidebar").evaluate((element) => element.getBoundingClientRect().width);
+      const navLabelDisplay = await page.locator('.nav-link[data-view="market"] > span:nth-child(2)').evaluate((element) => getComputedStyle(element).display);
+      assert.ok(sidebarWidth >= 200, "tablet and desktop layouts must retain a readable full-width sidebar");
+      assert.notEqual(navLabelDisplay, "none", "tablet and desktop first-level tabs must keep their text labels visible");
+    } else {
+      assert.equal(await page.locator("#mobile-menu-toggle").isVisible(), true, "compact layouts must expose the mobile navigation drawer trigger");
+    }
 
     // Verify legacy view hashes survive direct navigation and refresh; the old market-data alias is normalized.
     if (viewport.width === 320) {
@@ -671,13 +690,16 @@ try {
       assert.match(await sentimentHistoryRow.locator("details").textContent(), /样本覆盖未达到完整市场/);
       await page.locator("#market-sentiment-history-body button[data-market-date-target='pool'][data-market-date-type='down']").click();
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("2026-10-29"));
+      assert.equal(await page.locator('[data-radar-panel="pool"]').isVisible(), true,
+        "sentiment history drill-down must reveal the limit-pool radar panel");
       assert.deepEqual(limitPoolRequests.at(-1), { date: "2026-10-29", type: "down", limit: "30" }, "sentiment history must drill into the same-date selected limit pool");
       assert.equal(await page.locator("#market-pool-date").inputValue(), "2026-10-29");
       await page.locator("#market-sentiment-history-body button[data-market-date-target='dragon-tiger']").click();
       await page.waitForFunction(() => document.querySelector("#dragon-tiger-meta")?.textContent.includes("2026-10-29"));
       assert.equal(dragonTigerRequests.at(-1)?.date, "2026-10-29", "sentiment history must open same-date dragon-tiger data");
 
-      await page.locator('[data-sector-metric="amount"]').click();
+      await page.locator('[data-radar-dimension="sector"]').click();
+      await page.locator("#market-sector-metric").selectOption("amount");
       await page.waitForFunction(() => document.querySelector("#market-sector-metric-heading")?.textContent === "成交额");
       assert.equal(sectorRequests.at(-1)?.sort_by, "amount");
       assert.equal(sectorRequests.at(-1)?.direction, "up");
@@ -686,13 +708,13 @@ try {
       assert.match(amountCells, /元/, "verified CNY amount should show yuan unit");
       assert.match(unknownAmountCell, /单位未确认/, "unknown amount unit must not be guessed");
 
-      await page.locator('[data-sector-metric="five-day"]').click();
+      await page.locator("#market-sector-metric").selectOption("five-day");
       await page.waitForFunction(() => document.querySelector("#market-sector-metric-heading")?.textContent === "近 5 日涨幅");
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       assert.match(await page.locator("#market-sector-body tr").first().textContent(), /5\.6/);
 
-      await page.locator('[data-sector-direction="down"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-sector-direction="down"]')?.getAttribute("aria-pressed") === "true");
+      await page.locator("#market-sector-direction").selectOption("down");
+      await page.waitForFunction(() => document.querySelector("#market-sector-direction")?.value === "down");
       assert.equal(sectorRequests.at(-1)?.direction, "down");
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       await page.waitForFunction(() => document.querySelector("#market-sector-meta")?.textContent.includes("从低到高"));
@@ -708,6 +730,7 @@ try {
       assert.equal(sectorRequests.at(-1)?.sort_by, "change_5d");
       assert.match(await page.locator("#market-sector-meta").textContent(), /实际返回 2 条/);
 
+      await page.locator('[data-radar-dimension="pool"]').click();
       const poolCountBefore = limitPoolRequests.length;
       await page.locator("#market-pool-limit").selectOption("50");
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("请求上限 50 条"));
@@ -720,6 +743,7 @@ try {
       await page.locator('[data-pool-type="down"]').click();
       await page.waitForFunction(() => document.querySelector("#market-pool-meta")?.textContent.includes("跌停池"));
       await page.locator("#market-pool-limit").selectOption("50");
+      await page.locator('[data-radar-dimension="hot"]').click();
       const hotCountBefore = hotStockRequests.length;
       await page.locator("#market-hot-stocks-limit").selectOption("50");
       await page.waitForFunction(() => document.querySelector("#market-hot-stocks-meta")?.textContent.includes("请求上限 50 条"));
@@ -730,8 +754,9 @@ try {
       await page.waitForFunction(() => document.querySelector("#market-hot-stocks-meta")?.textContent.includes("飙升榜"));
       assert.deepEqual(hotStockRequests.at(-1), { type: "surge", limit: "50" }, "switching ranking type must preserve selected result count");
 
+      await page.locator('[data-radar-dimension="sector"]').click();
       const beforeUnsupported = sectorRequests.length;
-      await page.locator('[data-sector-metric="flow"]').click();
+      await page.locator("#market-sector-metric").selectOption("flow");
       await page.waitForFunction(() => document.querySelector("#market-sector-meta")?.textContent.includes("资金净流入"));
       assert.equal(sectorRequests.length, beforeUnsupported, "unsupported board capital flow must not issue a fake request");
       assert.match(await page.locator("#market-sector-body").textContent(), /不会用成交额替代资金净流入/);
@@ -781,21 +806,59 @@ try {
 
     // Each browser context starts with isolated storage; verify both theme directions and their accessible state.
     const themeToggle = page.locator("#theme-toggle");
-    const initialTheme = await page.evaluate(() => ({
-      theme: document.documentElement.dataset.theme,
-      colorScheme: getComputedStyle(document.documentElement).colorScheme
-    }));
+    const initialTheme = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const tokens = ["--surface-sidebar", "--surface-topbar", "--surface-panel-start", "--surface-input", "--text-heading", "--text-nav", "--focus-ring", "--space-page", "--radius"];
+      return {
+        theme: document.documentElement.dataset.theme,
+        colorScheme: root.colorScheme,
+        tokens: Object.fromEntries(tokens.map((name) => [name, root.getPropertyValue(name).trim()])),
+        headingColor: (() => { const probe = document.createElement("h2"); document.body.append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value; })(),
+        headingTokenColor: (() => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--text-heading)";
+          document.body.append(probe);
+          const value = getComputedStyle(probe).color;
+          probe.remove();
+          return value;
+        })(),
+        panelBackground: getComputedStyle(document.querySelector("#market-overview-panel")).backgroundImage
+      };
+    });
     assert.equal(initialTheme.theme, "dark", "a fresh browser context should start in the default dark theme");
     assert.equal(initialTheme.colorScheme, "dark", "dark theme should set the browser color scheme");
+    for (const [name, value] of Object.entries(initialTheme.tokens)) {
+      assert.notEqual(value, "", "dark theme token must resolve: " + name);
+    }
+    assert.equal(initialTheme.headingColor, initialTheme.headingTokenColor, "dark page heading must use the semantic heading token");
+    assert.notEqual(initialTheme.panelBackground, "none", "dark panels must render a surface background");
     assert.equal(await themeToggle.getAttribute("aria-pressed"), "false", "dark theme toggle should report not pressed");
 
     await themeToggle.click();
-    const lightTheme = await page.evaluate(() => ({
-      theme: document.documentElement.dataset.theme,
-      colorScheme: getComputedStyle(document.documentElement).colorScheme
-    }));
+    const lightTheme = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      return {
+        theme: document.documentElement.dataset.theme,
+        colorScheme: root.colorScheme,
+        sidebar: root.getPropertyValue("--surface-sidebar").trim(),
+        panel: root.getPropertyValue("--surface-panel-start").trim(),
+        heading: root.getPropertyValue("--text-heading").trim(),
+        headingColor: (() => { const probe = document.createElement("h2"); document.body.append(probe); const value = getComputedStyle(probe).color; probe.remove(); return value; })(),
+        headingTokenColor: (() => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--text-heading)";
+          document.body.append(probe);
+          const value = getComputedStyle(probe).color;
+          probe.remove();
+          return value;
+        })()
+      };
+    });
     assert.equal(lightTheme.theme, "light", "theme toggle should apply light theme");
     assert.equal(lightTheme.colorScheme, "light", "light theme should set the browser color scheme");
+    assert.notEqual(lightTheme.sidebar, initialTheme.tokens["--surface-sidebar"], "sidebar surface must adapt to light theme");
+    assert.notEqual(lightTheme.panel, initialTheme.tokens["--surface-panel-start"], "panel surface must adapt to light theme");
+    assert.equal(lightTheme.headingColor, lightTheme.headingTokenColor, "light page heading must use the semantic heading token");
     assert.equal(await themeToggle.getAttribute("aria-pressed"), "true", "light theme toggle should report pressed");
     assert.equal((await page.locator("#theme-toggle-label").textContent()).trim(), "深色", "light theme toggle should offer the dark theme");
 
@@ -847,7 +910,9 @@ try {
         start.dispatchEvent(new Event("change", { bubbles: true }));
         end.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      const submitQuote = page.locator("#quote-form button[type='submit']");
+      // V5 行情页把旧查询表单藏进详情入口；全局刷新按钮仍会调用同一条查询链路。
+      // 用真实按钮触发，继续验证错误分类、竞态隔离与并发锁，不伪造回包。
+      const submitQuote = page.locator("#refresh-button");
 
       // Explicitly seed a prior valid quote after configuring the range, instead of depending on startup auto-refresh timing.
       quoteScenario = "success";
@@ -1234,14 +1299,19 @@ try {
       await page.waitForTimeout(250);
       assert.equal(marketIndexRequestCount, marketRecoveryCount + 1, "manual market overview retry should not silently duplicate the request");
 
-      // 自选股只在用户主动刷新时调用批量行情接口，不逐只请求。
+      // 当前 browser smoke 没有建立 Owner Session，进入自选页不应在后台自动请求批量行情；
+      // 手动刷新仍必须一次批量请求完成，不逐只请求。
       const watchlistKey = "stock-provider-webui.watchlist.v1";
       const previousWatchlist = await page.evaluate((key) => localStorage.getItem(key), watchlistKey);
       await page.evaluate((key) => localStorage.setItem(key, JSON.stringify([
         { symbol: "600519.SH", name: "测试股票", updated_at: "2026-10-30T07:00:00Z" }
       ])), watchlistKey);
+      const batchQuotesBeforeNav = batchQuotesRequestCount;
       await clickNav(page, '.nav-link[data-view="watchlist"]');
       await page.locator("#watchlist-view").waitFor({ state: "visible" });
+      await page.waitForTimeout(300);
+      assert.equal(batchQuotesRequestCount, batchQuotesBeforeNav,
+        "without an Owner Session the watchlist page must not issue an automatic batch-quote request");
       const batchQuotesBefore = batchQuotesRequestCount;
       await page.locator("#refresh-watchlist-quotes").click();
       await page.waitForFunction(
@@ -1264,7 +1334,7 @@ try {
       if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") {
         await menu.click();
       }
-      await clickNav(page, '.nav-link[data-view="data"]');
+      await clickWorkspace(page, viewNavigation.find(entry => entry.name === "data"));
       await page.locator("#data-view").waitFor({ state: "visible" });
 
       dataSourceScenario = "success";
@@ -1324,8 +1394,8 @@ try {
         mariadb: document.querySelector("#data-service-mariadb-status")?.textContent.trim() || "",
         redis: document.querySelector("#data-service-redis-status")?.textContent.trim() || ""
       }));
-      assert.match(missingHealthStatus.analysisLiveText, /异常/);
-      assert.match(missingHealthStatus.analysisLiveClass, /is-error/);
+      assert.match(missingHealthStatus.analysisLiveText, /状态未报告/);
+      assert.match(missingHealthStatus.analysisLiveClass, /is-warning/);
       assert.match(missingHealthStatus.analysisReadyText, /状态未报告/);
       assert.match(missingHealthStatus.analysisReadyClass, /is-warning/);
       assert.doesNotMatch(missingHealthStatus.analysisReadyClass, /is-local|is-success/);
@@ -1391,72 +1461,47 @@ try {
       await page.waitForTimeout(250);
       assert.equal(dataSourcesRequestCount, recoveryRequestCount + 1, "successful retry should not trigger a hidden duplicate request");
 
-      // Changing the market connection while the Provider read is in flight must invalidate its late response.
-      dataSourceScenario = "delayed-success";
-      const inFlightRequestCount = dataSourcesRequestCount;
-      await page.locator("#data-center-check").click();
-      await page.waitForFunction(() => {
-        const summary = document.querySelector("#data-center-provider-summary")?.textContent || "";
-        const list = document.querySelector("#data-center-provider-list")?.textContent || "";
-        return summary.includes("旧清单暂不展示") &&
-          list.includes("正在读取 Provider 能力清单") &&
-          !list.includes("测试 Provider");
-      }, null, { timeout: 5000 });
-      assert.equal(dataSourcesRequestCount, inFlightRequestCount + 1, "in-flight Provider check should issue one request");
-
-      await page.locator("#open-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      await page.locator("#market-base-input").fill("/market-api-v2");
-      await page.waitForFunction(() => !document.querySelector("#save-settings")?.disabled, null, { timeout: 3000 });
-      await page.locator("#save-settings").click();
-      await page.waitForFunction(() => {
-        const summary = document.querySelector("#data-center-summary-message")?.textContent || "";
-        const list = document.querySelector("#data-center-provider-list")?.textContent || "";
-        return !document.querySelector("#settings-view")?.hidden &&
-          summary.includes("连接配置已变更") &&
-          !list.includes("测试 Provider");
-      }, null, { timeout: 5000 });
-
-      // Allow the old request to resolve; its older generation still must not repopulate Provider state.
-      await page.waitForTimeout(1800);
-      const staleProviderState = await page.evaluate(() => ({
-        summary: document.querySelector("#data-center-provider-summary")?.textContent || "",
-        list: document.querySelector("#data-center-provider-list")?.textContent || "",
-        status: document.querySelector("#data-center-provider-status")?.textContent.trim() || "",
-        buttonText: document.querySelector("#data-center-check")?.textContent.trim() || "",
-        buttonDisabled: document.querySelector("#data-center-check")?.disabled
-      }));
-      assert.match(staleProviderState.summary, /连接配置已变更/);
-      assert.doesNotMatch(staleProviderState.list, /测试 Provider/, "late old-connection response must not repopulate Provider list");
-      assert.equal(staleProviderState.status, "需重新检查");
-      assert.equal(staleProviderState.buttonText, "立即检查");
-      assert.equal(staleProviderState.buttonDisabled, false);
-      assert.equal(dataSourcesRequestCount, inFlightRequestCount + 1, "invalidated old request must not cause a hidden follow-up request");
-
+      // 服务入口由部署统一管理；浏览器只保留 Root Server 的固定同源入口。
       dataSourceScenario = "success";
-
-      // 设置中心现在是一级页面，不再使用旧的连接设置弹窗。
-      await page.locator("#open-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      assert.equal(await page.locator("#settings-view").isVisible(), true);
-      await clickNav(page, '.nav-link[data-view="market"]');
-      await page.locator("#market-view").waitFor({ state: "visible" });
-
-      // Saved connection and unsaved draft checks must preserve error distinctions and remain isolated.
-      const settingsMenu = page.locator("#mobile-menu-toggle");
-      if (await settingsMenu.isVisible() && (await settingsMenu.getAttribute("aria-expanded")) !== "true") {
-        await settingsMenu.click();
-      }
       await clickNav(page, '.nav-link[data-view="settings"]');
       await page.locator("#settings-view").waitFor({ state: "visible" });
+      const settingsGeometry = await page.evaluate(() => {
+        const left = (selector) => {
+          const element = document.querySelector(`#settings-view ${selector}`);
+          return element ? element.getBoundingClientRect().left : null;
+        };
+        const hint = document.querySelector("#settings-view .settings-nav-search .sr-only");
+        return {
+          title: left(".page-heading h1"),
+          search: left(".settings-nav-search input"),
+          panelTitle: left(".settings-section-heading h2"),
+          hintWidth: hint ? hint.getBoundingClientRect().width : null
+        };
+      });
+      assert.ok(Math.abs(settingsGeometry.title - settingsGeometry.search) <= 1,
+        "设置页搜索框左边界必须在不同视口下与页标题对齐");
+      assert.ok(Math.abs(settingsGeometry.title - settingsGeometry.panelTitle) <= 1,
+        "设置页分区标题左边界必须在不同视口下与页标题对齐");
+      assert.ok(settingsGeometry.hintWidth <= 1, "设置页搜索框的无障碍提示不得显示");
+      const fixedConnection = await page.evaluate(() => ({
+        marketBase: document.querySelector("#market-base-input")?.value || "",
+        analysisBase: document.querySelector("#analysis-base-input")?.value || "",
+        marketBaseHidden: document.querySelector("#market-base-input")?.type === "hidden",
+        analysisBaseHidden: document.querySelector("#analysis-base-input")?.type === "hidden",
+        saveHidden: document.querySelector("#save-settings")?.hidden === true,
+        draftCheckHidden: document.querySelector("#settings-check-draft-connection")?.hidden === true,
+        stored: localStorage.getItem("stock-provider-webui.settings.v1")
+      }));
+      assert.equal(fixedConnection.marketBase, "/");
+      assert.equal(fixedConnection.analysisBase, "/");
+      assert.equal(fixedConnection.marketBaseHidden, true);
+      assert.equal(fixedConnection.analysisBaseHidden, true);
+      assert.equal(fixedConnection.saveHidden, true, "service API paths are not editable from the browser");
+      assert.equal(fixedConnection.draftCheckHidden, true, "unsaved API path checks are not exposed");
+      assert.equal(fixedConnection.stored, "{}", "legacy browser API paths and API keys must be cleared during settings migration");
 
-      const savedSettingsBeforeChecks = await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1"));
-      assert.ok(savedSettingsBeforeChecks, "connection checks require persisted local settings");
-      const parsedSavedSettings = JSON.parse(savedSettingsBeforeChecks);
-      assert.match(parsedSavedSettings.marketBase, /^\/[a-z0-9-]+$/);
-      assert.match(parsedSavedSettings.analysisBase, /^\/[a-z0-9-]+$/);
-      assert.equal(parsedSavedSettings.apiKey, "browser-test-key");
-
+      // 横向 tab：连接检查控件在「连接与服务」面板，先切到该 tab。
+      await page.locator('[data-settings-target="settings-connection-section"]').click();
       for (const scenario of ["401", "403", "404", "503", "network"]) {
         const expected = settingsConnectionErrors[scenario];
         const requestsBefore = settingsConnectionRequestCount;
@@ -1468,157 +1513,22 @@ try {
           { timeout: 10000 }
         );
         assert.equal(settingsConnectionRequestCount, requestsBefore + 2,
-          "saved connection " + scenario + " should check market and analysis endpoints once each");
+          "Root Server connection check " + scenario + " must probe liveness and readiness exactly once");
         await page.waitForTimeout(250);
         assert.equal(settingsConnectionRequestCount, requestsBefore + 2,
-          "saved connection " + scenario + " must not retry silently");
-        assert.match(await page.locator("#settings-connection-check").textContent(), /已保存连接配置检查结果：/);
+          "Root Server connection check " + scenario + " must not retry silently");
+        assert.match(await page.locator("#settings-connection-check").textContent(), /Root Server 检查结果：|连接检查失败：/);
         assert.match(await page.locator("#settings-connection-check").getAttribute("class"), /is-warning/);
-        assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), savedSettingsBeforeChecks,
-          "saved connection check " + scenario + " must not mutate local settings");
+        assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), "{}",
+          "health checks must not persist service paths or credentials");
         await page.waitForFunction(
           () => !document.querySelector("#settings-check-connection")?.disabled,
           null,
           { timeout: 3000 }
         );
       }
-      const savedCheckTextBeforeDraft = await page.locator("#settings-connection-check").textContent();
-      const savedSettingsBeforeDraft = await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1"));
-
-      await page.locator("#open-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      await page.locator("#market-base-input").fill("/draft-market-api");
-      await page.locator("#analysis-base-input").fill("/draft-analysis-api");
-      assert.equal(await page.locator("#save-settings").isDisabled(), false,
-        "changing API paths should mark settings as an unsaved draft");
-
-      for (const scenario of ["401", "403", "404", "503", "network"]) {
-        const expected = settingsConnectionErrors[scenario];
-        const requestsBefore = settingsConnectionRequestCount;
-        settingsConnectionScenario = scenario;
-        await page.locator("#settings-check-draft-connection").click();
-        await page.waitForFunction(
-          (expectedMessage) => document.querySelector("#settings-draft-connection-check")?.textContent.includes(expectedMessage),
-          expected.expected,
-          { timeout: 10000 }
-        );
-        assert.equal(settingsConnectionRequestCount, requestsBefore + 2,
-          "draft connection " + scenario + " should check its two unsaved paths once each");
-        await page.waitForTimeout(250);
-        assert.equal(settingsConnectionRequestCount, requestsBefore + 2,
-          "draft connection " + scenario + " must not retry silently");
-        const draftText = await page.locator("#settings-draft-connection-check").textContent();
-        assert.match(draftText, /表单地址检查结果（尚未保存）：/);
-        assert.match(draftText, new RegExp(expected.expected));
-        assert.match(await page.locator("#settings-draft-connection-check").getAttribute("class"), /is-warning/);
-        assert.equal(await page.locator("#settings-connection-check").textContent(), savedCheckTextBeforeDraft,
-          "draft connection " + scenario + " must not overwrite saved-check feedback");
-        assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), savedSettingsBeforeDraft,
-          "draft connection " + scenario + " must not persist unsaved API paths");
-        await page.waitForFunction(
-          () => !document.querySelector("#settings-check-draft-connection")?.disabled,
-          null,
-          { timeout: 3000 }
-        );
-      }
 
       settingsConnectionScenario = "default";
-      await clickNav(page, '.nav-link[data-view="market"]');
-      await page.locator("#market-view").waitFor({ state: "visible" });
-      await clickNav(page, '.nav-link[data-view="settings"]');
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), savedSettingsBeforeChecks,
-        "discarding an unsaved draft must preserve the saved local settings");
-
-      // A health check started on the previous connection must not overwrite the invalidation message after saving new paths.
-      const requestsBeforeStaleHealth = settingsConnectionRequestCount;
-      settingsConnectionScenario = "delayed";
-      await page.locator("#settings-check-connection").click();
-      await page.waitForFunction(() => document.querySelector("#settings-check-connection")?.disabled === true, null, { timeout: 3000 });
-      await page.waitForTimeout(120);
-      assert.equal(settingsConnectionRequestCount, requestsBeforeStaleHealth + 2,
-        "the stale-health race must have both old endpoint requests in flight");
-
-      settingsConnectionScenario = "default";
-      await page.locator("#open-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      await page.locator("#market-base-input").fill("/race-market-api");
-      await page.locator("#analysis-base-input").fill("/race-analysis-api");
-      await page.locator("#save-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      await page.waitForFunction(() => {
-        try {
-          const settings = JSON.parse(localStorage.getItem("stock-provider-webui.settings.v1") || "{}");
-          return settings.marketBase === "/race-market-api" && settings.analysisBase === "/race-analysis-api";
-        } catch {
-          return false;
-        }
-      }, null, { timeout: 5000 });
-      await page.waitForFunction(
-        () => document.querySelector("#settings-connection-check")?.textContent === "连接配置已变化，请重新检查当前已保存的配置。",
-        null,
-        { timeout: 5000 }
-      );
-
-      await page.waitForTimeout(1700);
-      assert.equal(settingsConnectionRequestCount, requestsBeforeStaleHealth + 2,
-        "late old health responses must not initiate hidden requests");
-      assert.equal(
-        await page.locator("#settings-connection-check").textContent(),
-        "连接配置已变化，请重新检查当前已保存的配置。",
-        "late responses from the old API paths must not overwrite the new-configuration warning"
-      );
-      assert.doesNotMatch(await page.locator("#settings-connection-check").textContent(), /健康探针服务暂不可用|HTTP 503/);
-      assert.equal(await page.locator("#settings-check-connection").isDisabled(), false,
-        "saving new connection paths must release the saved-check button even while old requests are pending");
-
-      // A draft check whose endpoints change while in flight must report the old result as stale.
-      const savedSettingsBeforeDraftRace = await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1"));
-      const savedFeedbackBeforeDraftRace = await page.locator("#settings-connection-check").textContent();
-      await page.locator("#open-settings").click();
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      await page.locator("#market-base-input").fill("/draft-race-market");
-      await page.locator("#analysis-base-input").fill("/draft-race-analysis");
-
-      const requestsBeforeDraftRace = settingsConnectionRequestCount;
-      settingsConnectionScenario = "delayed";
-      await page.locator("#settings-check-draft-connection").click();
-      await page.waitForFunction(
-        () => document.querySelector("#settings-check-draft-connection")?.disabled === true,
-        null,
-        { timeout: 3000 }
-      );
-      await page.waitForTimeout(120);
-      assert.equal(settingsConnectionRequestCount, requestsBeforeDraftRace + 2,
-        "draft race should have both old draft health probes in flight");
-
-      settingsConnectionScenario = "default";
-      await page.locator("#market-base-input").fill("/edited-market-draft");
-      await page.locator("#analysis-base-input").fill("/edited-analysis-draft");
-      await page.waitForFunction(
-        () => document.querySelector("#settings-draft-connection-check")?.textContent.includes("检查期间连接草稿或已保存配置发生变化，已忽略旧结果"),
-        null,
-        { timeout: 5000 }
-      );
-
-      const staleDraftFeedback = await page.locator("#settings-draft-connection-check").textContent();
-      assert.doesNotMatch(staleDraftFeedback, /健康探针服务暂不可用|HTTP 503/,
-        "old delayed draft responses must not overwrite the stale-result warning");
-      assert.equal(settingsConnectionRequestCount, requestsBeforeDraftRace + 2,
-        "stale draft results must not trigger any extra requests");
-      assert.equal(await page.locator("#settings-connection-check").textContent(), savedFeedbackBeforeDraftRace,
-        "draft edits/results must not change saved-check feedback");
-      assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), savedSettingsBeforeDraftRace,
-        "editing a draft while its check is in flight must not persist the new draft paths");
-
-      settingsConnectionScenario = "default";
-      await clickNav(page, '.nav-link[data-view="market"]');
-      await page.locator("#market-view").waitFor({ state: "visible" });
-      await clickNav(page, '.nav-link[data-view="settings"]');
-      await page.locator("#settings-view").waitFor({ state: "visible" });
-      assert.equal(await page.evaluate(() => localStorage.getItem("stock-provider-webui.settings.v1")), savedSettingsBeforeDraftRace,
-        "discarding the raced draft must preserve the existing saved endpoints");
-
       await clickNav(page, '.nav-link[data-view="market"]');
       await page.locator("#market-view").waitFor({ state: "visible" });
 
@@ -1646,12 +1556,30 @@ try {
     const assertNoHorizontalOverflow = async (stage) => {
       const dimensions = await page.evaluate(() => ({
         viewport: window.innerWidth,
-        document: document.documentElement.scrollWidth
+        document: document.documentElement.scrollWidth,
+        overflowingElements: [...document.querySelectorAll("body *")]
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+              tag: element.tagName.toLowerCase(),
+              id: element.id || "",
+              className: typeof element.className === "string" ? element.className : "",
+              left: Math.round(rect.left * 10) / 10,
+              right: Math.round(rect.right * 10) / 10,
+              width: Math.round(rect.width * 10) / 10,
+              overflowX: style.overflowX
+            };
+          })
+          .filter((item) => item.right > window.innerWidth + 1 || item.left < -1)
+          .sort((left, right) => right.right - left.right)
+          .slice(0, 12)
       }));
       assert.ok(
         dimensions.document <= dimensions.viewport + 1,
         stage + " has horizontal page overflow at " + viewport.width + "px: " +
-          dimensions.document + "px document for " + dimensions.viewport + "px viewport"
+          dimensions.document + "px document for " + dimensions.viewport + "px viewport; " +
+          JSON.stringify(dimensions.overflowingElements)
       );
     };
 
@@ -1678,7 +1606,7 @@ try {
     }
 
     const menu = page.locator("#mobile-menu-toggle");
-    if (viewport.width <= 600 && await menu.isVisible()) {
+    if (viewport.width <= 700 && await menu.isVisible()) {
       await menu.click();
       await page.waitForFunction(() => document.querySelector("#mobile-menu-toggle")?.getAttribute("aria-expanded") === "true");
       await page.screenshot({
@@ -1691,7 +1619,7 @@ try {
     }
     for (const entry of viewNavigation) {
       const viewName = entry.name;
-      await clickNav(page, entry.selector);
+      await clickWorkspace(page, entry);
       const navigationButton = page.locator(entry.selector);
       assert.deepEqual(pageErrors, [], "browser page errors after navigating to " + viewName + " at " + viewport.width + "px: " + pageErrors.join(" | "));
       await page.locator("#" + viewName + "-view").waitFor({ state: "visible" });
@@ -1706,6 +1634,11 @@ try {
         "navigation should mark " + viewName + " as the current page"
       );
       await assertNoHorizontalOverflow("view " + viewName);
+      if (viewName === "diagnostics") {
+        assert.equal(await page.locator("#run-market-probe").count(), 1, "market-level probe entry must exist");
+        assert.equal(await page.locator("#copy-diagnostics-json").count(), 1, "diagnostic JSON copy button must exist");
+        assert.equal(await page.locator("#diagnostics-build").count(), 1, "frontend build marker must exist");
+      }
       if (uiReviewScreenshotWidths.has(viewport.width)) {
         await page.screenshot({
           path: path.join(uiReviewScreenshotDir, viewport.width + "x" + viewport.height + "-" + viewName + ".png"),
@@ -1726,7 +1659,7 @@ try {
         await page.waitForFunction(() => document.querySelector("#market-capital-flow-body")?.textContent.includes("2026-10-30"));
         assert.equal(new URL(capitalFlowRequest.url).searchParams.get("start"), "2026-10-01");
         assert.equal(new URL(capitalFlowRequest.url).searchParams.get("end"), "2026-10-30");
-        assert.equal(capitalFlowRequest.headers["x-api-key"], "browser-test-key");
+        assert.equal(capitalFlowRequest.headers["x-api-key"], undefined, "Root Server session authentication must not expose a browser API Key");
         assert.equal(await page.locator("#market-capital-flow-body tr").count(), 2);
         assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /\+1500 元/);
         assert.match(await page.locator("#market-capital-flow-body tr").nth(1).textContent(), /—/);
@@ -1770,10 +1703,12 @@ try {
         const groupName = page.locator("#watchlist-group-name");
         await groupName.fill("测试分组");
         await page.locator("#watchlist-group-create").click();
-        await page.locator("#watchlist-bulk-group").selectOption("测试分组");
         const selections = page.locator("#watchlist-list [data-watchlist-select-symbol]");
         const selectAll = page.locator("#watchlist-select-visible");
         await selections.nth(0).check();
+        // V4 批量条只在有勾选后出现，先选择再设置目标分组。
+        await page.locator("#watchlist-bulk-group").waitFor({ state: "visible" });
+        await page.locator("#watchlist-bulk-group").selectOption("测试分组");
         assert.equal(await selectAll.isChecked(), false);
         assert.equal(await selectAll.evaluate(element => element.indeterminate), true, "partial row selection must set select-all indeterminate");
         await selections.nth(1).check();
@@ -1795,6 +1730,9 @@ try {
         assert.equal(await selectAll.evaluate(element => element.indeterminate), false);
         await page.locator("#watchlist-group-filter").selectOption("测试分组");
         assert.equal(await selections.count(), 2, "group filter must restrict the visible selection scope");
+        // 批量条在无勾选时隐藏；先勾选一条让全选控件出现，再验证全选只作用于当前筛选结果。
+        await selections.nth(0).check();
+        await page.locator("#watchlist-bulk-group").waitFor({ state: "visible" });
         await selectAll.check();
         assert.deepEqual(await selections.evaluateAll(nodes => nodes.map(node => node.checked)), [true, true], "select-all must select only currently filtered rows");
         await page.locator("#watchlist-group-filter").selectOption("all");
@@ -1824,18 +1762,10 @@ try {
         if (viewport.width === 320) {
           const settingsKey = "stock-provider-webui.settings.v1";
           await clickNav(page, '.nav-link[data-view="settings"]');
-          const marketKeyInput = page.locator("#market-key-input");
-          assert.equal(await marketKeyInput.getAttribute("type"), "password", "saved market API Key must remain masked");
-          assert.equal(await marketKeyInput.inputValue(), "", "saved API Key must never be echoed into the settings form");
-          const keyVisibility = page.locator("#toggle-market-key-visibility");
-          await keyVisibility.click();
-          assert.equal(await marketKeyInput.getAttribute("type"), "text", "explicit visibility toggle reveals only the current input value");
-          assert.equal(await keyVisibility.getAttribute("aria-pressed"), "true");
-          await keyVisibility.click();
-          assert.equal(await marketKeyInput.getAttribute("type"), "password");
-          assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), settingsKey), {
-            marketBase: "/market-api", analysisBase: "/analysis-api", apiKey: "browser-test-key"
-          }, "visibility toggle must not alter persisted credentials");
+          assert.equal(await page.locator("#market-key-input").count(), 0, "settings must not expose a browser API Key input");
+          assert.equal(await page.locator("#toggle-market-key-visibility").count(), 0, "settings must not expose API Key visibility controls");
+          assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}"), settingsKey), {},
+            "legacy browser API credentials must be removed during settings migration");
 
           const settingsSearch = page.locator("#settings-section-search");
           await settingsSearch.fill("安全与备份");
@@ -1854,23 +1784,17 @@ try {
             assert.equal(await link.getAttribute("aria-current"), "location", "keyboard section navigation must update the active link");
             assert.equal(await page.evaluate(() => document.activeElement?.closest(".settings-section")?.id), target, "keyboard section navigation must move focus to the target section heading");
           }
-          const keyInput = page.locator("#market-key-input");
-          assert.equal(await keyInput.getAttribute("type"), "password", "saved API Key input must default to masked");
-          assert.equal(await keyInput.inputValue(), "", "saved API Key must never be echoed into the input");
-          assert.match(await keyInput.getAttribute("placeholder"), /已配置 Key/);
-          await page.locator("#toggle-market-key-visibility").click();
-          assert.equal(await keyInput.getAttribute("type"), "text");
-          assert.equal(await keyInput.inputValue(), "", "showing the key must not reveal the saved value");
-          await page.locator("#toggle-market-key-visibility").click();
-          assert.equal(await keyInput.getAttribute("type"), "password");
-
+          // 横向 tab：键盘循环停在最后一个 tab，操作前切回对应面板。
+          await page.locator('[data-settings-target="settings-display-section"]').click();
           await page.locator("#settings-market-color-scheme").selectOption("reverse");
           await page.locator("#settings-price-digits").selectOption("3");
           await page.locator("#settings-percent-digits").selectOption("3");
           await page.locator("#settings-amount-unit").selectOption("raw");
           await page.locator("#settings-watchlist-direction").selectOption("asc");
+          await page.locator('[data-settings-target="settings-basic-section"]').click();
           await page.locator("#settings-default-bar-limit").selectOption("250");
           await page.locator("#settings-default-adjustment").selectOption("backward_adjusted");
+          await page.locator('[data-settings-target="settings-display-section"]').click();
           const persistedDefaults = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), "stock-provider-webui.preferences.v1");
           assert.equal(persistedDefaults.marketColorScheme, "reverse");
           assert.equal(persistedDefaults.priceDigits, 3);
@@ -1924,10 +1848,10 @@ try {
             theme: "stock-provider-webui.theme.v1",
             preferences: "stock-provider-webui.preferences.v1",
             watchlist: "stock-provider-webui.watchlist.v1",
-            tasks: "stock-provider-webui.recent-analysis.v1",
+            tasks: "stock-provider-webui.recent-runs.v1",
             researchNotes: "stock-provider-webui.research-notes.v1"
           };
-          const currentTask = { task_id: "task-1", run_id: "run-1", symbols: ["600519.SH"], task_type: "post_market_scan", status: "running", analysis_base: "/analysis-api", updated_at: "2026-10-30T00:00:00Z" };
+          const currentTask = { task_id: "task-1", run_id: "run-1", symbols: ["600519.SH"], task_type: "post_market_scan", status: "running", baseRef: "/analysis-api", updated_at: "2026-10-30T00:00:00Z" };
           await page.evaluate(({ keys, currentTask }) => {
             localStorage.setItem(keys.watchlist, JSON.stringify([{ symbol: "600519.SH", name: "原名称", updated_at: "2026-10-29T00:00:00Z" }]));
             localStorage.setItem(keys.tasks, JSON.stringify([currentTask]));
@@ -1973,13 +1897,15 @@ try {
               }
             }))
           });
+          // 横向 tab：导入对话框在「浏览器本地数据」面板，先切到该 tab。
+          await page.locator('[data-settings-target="settings-local-data-section"]').click();
           const uploadWorkspace = async (file) => {
             await page.locator("#browser-data-file").setInputFiles(file);
             await page.waitForFunction(() => document.querySelector("#browser-data-import-dialog")?.open === true);
           };
           const currentImportedTasks = [
             { ...currentTask, status: "succeeded" },
-            { task_id: "task-2", run_id: "run-2", symbols: ["000001.SZ"], task_type: "post_market_scan", status: "queued", analysis_base: "/analysis-api" }
+            { task_id: "task-2", run_id: "run-2", symbols: ["000001.SZ"], task_type: "post_market_scan", status: "queued", baseRef: "/analysis-api" }
           ];
           const mergeFile = makeImportFile([
             { symbol: "600519", name: "导入名称", updated_at: "2026-10-30T00:00:00Z" },
@@ -1993,7 +1919,7 @@ try {
           const preview = await page.locator("#browser-data-import-summary").textContent();
           assert.match(preview, /冲突 1 条/, "preview must report the duplicate stock and task conflicts");
           assert.match(await page.locator("#browser-data-import-current").textContent(), /1 条自选股，1 条最近任务/);
-          assert.match(await page.locator("#browser-data-import-settings").textContent(), /当前行情 API Key 保留/);
+          assert.match(await page.locator("#browser-data-import-settings").textContent(), /服务 API 入口固定为 Root Server 的同源 \/api/);
           await page.locator("#browser-data-import-dialog button[value='cancel']").last().click();
           await page.waitForFunction(() => document.querySelector("#browser-data-import-dialog")?.open === false);
           assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), keys.watchlist), [
@@ -2038,7 +1964,7 @@ try {
             preferences: JSON.parse(localStorage.getItem(keys.preferences)),
             researchNotes: JSON.parse(localStorage.getItem(keys.researchNotes))
           }), keys);
-          assert.equal(merged.settings.apiKey, "browser-test-key", "merge must preserve the current API Key");
+          assert.equal(merged.settings.apiKey, undefined, "workspace merge must not reintroduce a browser API Key");
           assert.equal(merged.watchlist.length, 3, "merge must retain records added after the stale preview was rejected");
           assert.ok(merged.watchlist.some((item) => item.symbol === "000002.SZ"), "merge must preserve the post-preview local addition");
           assert.equal(merged.watchlist.find((item) => item.symbol.replace(/\\.(SH|SZ|BJ)$/, "") === "600519")?.name, "导入名称");
@@ -2053,10 +1979,10 @@ try {
           assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "imported theme must update the running page");
           assert.equal(await page.locator("#settings-watchlist-sort").inputValue(), "name", "imported preferences must update settings controls");
           await clickNav(page, '.nav-link[data-view="watchlist"]');
-          await page.waitForFunction(() => [...document.querySelectorAll("#watchlist-list .watchlist-name-input")].some(input => input.value === "导入名称"));
-          await clickNav(page, '.nav-link[data-view="tasks"]');
+          await page.waitForFunction(() => [...document.querySelectorAll("#watchlist-list .watchlist-name")].some(node => node.textContent === "导入名称"));
+          await clickWorkspace(page, viewNavigation.find(entry => entry.name === "tasks"));
           await page.waitForTimeout(100);
-          const importedTaskListText = await page.locator("#recent-analysis-list").textContent();
+          const importedTaskListText = await page.locator("#recent-runs-list").textContent();
           const importedTaskStorage = await page.evaluate((key) => localStorage.getItem(key), keys.tasks);
           assert.match(importedTaskListText || "", /task-2/, "recent task list did not refresh after import; rendered=" + importedTaskListText + "; storage=" + importedTaskStorage);
           await clickNav(page, '.nav-link[data-view="settings"]');
@@ -2070,7 +1996,7 @@ try {
 
           const replaceFile = makeImportFile(
             [{ symbol: "300750.SZ", name: "宁德时代", updated_at: "2026-10-30T00:00:00Z" }],
-            [{ task_id: "task-3", symbols: ["300750.SZ"], task_type: "post_market_scan", status: "queued", analysis_base: "/analysis-api" }],
+            [{ task_id: "task-3", symbols: ["300750.SZ"], task_type: "post_market_scan", status: "queued", baseRef: "/analysis-api" }],
             {}, 3, { groups: ["未分组", "趋势跟踪"], assignments: { "300750.SZ": "趋势跟踪" } }
           );
           await uploadWorkspace(replaceFile);
@@ -2084,7 +2010,7 @@ try {
             tasks: JSON.parse(localStorage.getItem(keys.tasks)),
             researchNotes: JSON.parse(localStorage.getItem(keys.researchNotes))
           }), keys);
-          assert.equal(replaced.settings.apiKey, "browser-test-key", "replace must preserve the current API Key");
+          assert.equal(replaced.settings.apiKey, undefined, "workspace replacement must not reintroduce a browser API Key");
           assert.deepEqual(replaced.watchlist.map((item) => item.symbol), ["300750.SZ"]);
           assert.deepEqual(replaced.tasks.map((item) => item.task_id), ["task-3"]);
           assert.equal(replaced.researchNotes.length, 1, "workspace replacement must preserve research notes outside the backup format");
@@ -2146,7 +2072,7 @@ try {
           assert.equal((await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).length, keys.watchlist)), 50);
 
           const tooManyTasks = Array.from({ length: 11 }, (_, index) => ({
-            task_id: "task-limit-" + index, symbols: [], task_type: "post_market_scan", status: "queued", analysis_base: "/analysis-api"
+            task_id: "task-limit-" + index, symbols: [], task_type: "post_market_scan", status: "queued", baseRef: "/analysis-api"
           }));
           await page.locator("#browser-data-file").setInputFiles(makeImportFile([], tooManyTasks));
           await page.waitForFunction(() => document.querySelector("#browser-data-feedback")?.textContent.includes("最近任务引用必须是数组，且不能超过 10 条"));
@@ -2162,7 +2088,7 @@ try {
           const rollbackWatchlist = [{ symbol: "300750.SZ", name: "原始数据", updated_at: "" }];
           await page.evaluate(({ keys, records }) => {
             localStorage.setItem(keys.watchlist, JSON.stringify(records));
-            localStorage.setItem(keys.tasks, JSON.stringify([{ task_id: "task-3", analysis_base: "/analysis-api" }]));
+            localStorage.setItem(keys.tasks, JSON.stringify([{ task_id: "task-3", baseRef: "/analysis-api" }]));
             const original = Storage.prototype.setItem;
             let failOnce = true;
             Storage.prototype.setItem = function (key, value) {
@@ -2184,17 +2110,14 @@ try {
           assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).map((item) => item.task_id), keys.tasks), ["task-3"]);
 
           page.once("dialog", dialog => dialog.accept());
+          await page.locator('[data-settings-target="settings-connection-section"]').click();
           await page.locator("#clear-settings").click();
           await page.waitForFunction(key => localStorage.getItem(key) === null, keys.settings);
-          assert.equal(await page.locator("#market-key-input").inputValue(), "", "clearing local connection settings must clear the current key input");
-          assert.equal(await page.locator("#market-base-input").inputValue(), "/market-api");
-          assert.equal(await page.locator("#analysis-base-input").inputValue(), "/analysis-api");
-          await page.locator("#market-base-input").fill("/market-api");
-          await page.locator("#analysis-base-input").fill("/analysis-api");
-          await page.locator("#market-key-input").fill("browser-test-key");
-          await page.waitForFunction(() => !document.querySelector("#save-settings")?.disabled);
-          await page.locator("#save-settings").click();
-          await page.waitForFunction(key => JSON.parse(localStorage.getItem(key) || "{}").apiKey === "browser-test-key", keys.settings);
+          assert.equal(await page.locator("#market-key-input").count(), 0, "clearing local settings must not reveal or create an API Key input");
+          assert.equal(await page.locator("#market-base-input").inputValue(), "/", "API base remains deployment-owned after clearing local preferences");
+          assert.equal(await page.locator("#analysis-base-input").inputValue(), "/", "analysis API base remains deployment-owned after clearing local preferences");
+          assert.equal(await page.locator("#market-base-input").isHidden(), true);
+          assert.equal(await page.locator("#analysis-base-input").isHidden(), true);
         }
       }
     }
@@ -2211,30 +2134,36 @@ try {
       assert.equal(reducedMotion.researchNavigation, "none",
         "research navigation transitions must be disabled for reduced-motion users: " + JSON.stringify(reducedMotion));
 
-      const navigateByHash = async view => {
-        await page.evaluate(value => { window.location.hash = "#" + value; }, view);
-        await page.waitForFunction(value =>
-          window.location.hash === "#" + value && document.querySelector("#" + value + "-view")?.hidden === false, view);
+      const navigateByRoute = async (route, viewId, panelId) => {
+        await page.evaluate(value => { window.location.hash = value; }, route);
+        await page.waitForFunction(({ route, viewId, panelId }) =>
+          window.location.hash === route &&
+          document.querySelector("#" + viewId)?.hidden === false &&
+          (!panelId || document.querySelector("#" + panelId)?.hidden === false), { route, viewId, panelId });
       };
-      for (const view of ["stocks", "research", "tasks"]) await navigateByHash(view);
+      await navigateByRoute("#stocks", "stocks-view");
+      await navigateByRoute("#quant", "quant-view");
+      await navigateByRoute("#research/run", "research-view", "research-panel-run");
       await page.evaluate(() => window.history.back());
-      await page.waitForFunction(() => window.location.hash === "#research" && document.querySelector("#research-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#quant" && document.querySelector("#quant-view")?.hidden === false);
       await page.evaluate(() => window.history.back());
       await page.waitForFunction(() => window.location.hash === "#stocks" && document.querySelector("#stocks-view")?.hidden === false);
       await page.evaluate(() => window.history.forward());
-      await page.waitForFunction(() => window.location.hash === "#research" && document.querySelector("#research-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#quant" && document.querySelector("#quant-view")?.hidden === false);
       await page.evaluate(() => window.history.forward());
-      await page.waitForFunction(() => window.location.hash === "#tasks" && document.querySelector("#tasks-view")?.hidden === false);
+      await page.waitForFunction(() => window.location.hash === "#research/run" &&
+        document.querySelector("#research-view")?.hidden === false &&
+        document.querySelector("#research-panel-run")?.hidden === false);
       assert.equal(await page.locator(".view:not([hidden])").count(), 1,
         "history back/forward must keep exactly one workspace visible");
-      assert.equal(await page.locator('.nav-link[data-view="tasks"]').getAttribute("aria-current"), "page",
+      assert.equal(await page.locator('.nav-link[data-view="research"]').getAttribute("aria-current"), "page",
         "history forward must restore the active navigation state");
     }
 
     if (await menu.isVisible() && (await menu.getAttribute("aria-expanded")) !== "true") {
       await menu.click();
     }
-    await clickNav(page, '[data-view="tasks"]');
+    await clickWorkspace(page, viewNavigation.find(entry => entry.name === "tasks"));
     await page.locator("#tasks-view").waitFor({ state: "visible" });
 
     const flow = await page.locator("#run-flow-dialog").evaluate((dialog) => {
@@ -2353,20 +2282,20 @@ try {
   assert.equal(blockedWatchlistState.scope, "本地自选不可读取");
 
   // Recent task history must show its own unavailable state and must not claim that a clear operation succeeded.
-  await clickNav(blockedStoragePage, '.nav-link[data-view="tasks"]');
+  await clickWorkspace(blockedStoragePage, viewNavigation.find(entry => entry.name === "tasks"));
   await blockedStoragePage.locator("#tasks-view").waitFor({ state: "visible" });
   await blockedStoragePage.waitForFunction(
-    () => document.querySelector("#recent-analysis-count")?.textContent.trim() === "不可用 / 10" &&
-      document.querySelector("#recent-analysis-feedback")?.textContent.includes("无法读取浏览器最近任务存储"),
+    () => document.querySelector("#recent-runs-count")?.textContent.trim() === "不可用 / 10" &&
+      document.querySelector("#recent-runs-feedback")?.textContent.includes("无法读取浏览器最近任务存储"),
     null,
     { timeout: 5000 }
   );
   const blockedRecentState = await blockedStoragePage.evaluate(() => ({
-    count: document.querySelector("#recent-analysis-count")?.textContent.trim() || "",
-    feedback: document.querySelector("#recent-analysis-feedback")?.textContent || "",
-    feedbackClass: document.querySelector("#recent-analysis-feedback")?.className || "",
-    rows: document.querySelectorAll("#recent-analysis-list .recent-analysis-item").length,
-    removeActions: document.querySelectorAll("#recent-analysis-list [data-remove-task-id]").length
+    count: document.querySelector("#recent-runs-count")?.textContent.trim() || "",
+    feedback: document.querySelector("#recent-runs-feedback")?.textContent || "",
+    feedbackClass: document.querySelector("#recent-runs-feedback")?.className || "",
+    rows: document.querySelectorAll("#recent-runs-list .recent-runs-item").length,
+    removeActions: document.querySelectorAll("#recent-runs-list [data-remove-task-id]").length
   }));
   assert.equal(blockedRecentState.count, "不可用 / 10");
   assert.match(blockedRecentState.feedback, /无法读取浏览器最近任务存储/);
@@ -2375,13 +2304,13 @@ try {
   assert.equal(blockedRecentState.removeActions, 0);
 
   blockedStoragePage.once("dialog", (dialog) => dialog.accept());
-  await blockedStoragePage.locator("#clear-recent-analysis").click();
+  await blockedStoragePage.locator("#clear-recent-runs").click();
   await blockedStoragePage.waitForFunction(
-    () => document.querySelector("#recent-analysis-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
+    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
     null,
     { timeout: 5000 }
   );
-  const blockedClearFeedback = await blockedStoragePage.locator("#recent-analysis-feedback").textContent();
+  const blockedClearFeedback = await blockedStoragePage.locator("#recent-runs-feedback").textContent();
   assert.match(blockedClearFeedback, /未能确认最近任务历史已清空/);
   assert.doesNotMatch(blockedClearFeedback, /本地最近任务列表已清空/);
   assert.deepEqual(blockedStorageErrors, [], "blocked localStorage must not create unhandled browser errors");
@@ -2390,7 +2319,7 @@ try {
   // A browser quota/write failure keeps the current page usable, but add/rename/remove must not claim persistence.
   const quotaContext = await browser.newContext({ viewport: { width: 320, height: 812 }, reducedMotion: "reduce" });
   const watchlistKey = "stock-provider-webui.watchlist.v1";
-  const recentTasksKey = "stock-provider-webui.recent-analysis.v1";
+  const recentTasksKey = "stock-provider-webui.recent-runs.v1";
   const originalWatchlist = JSON.stringify([{
     symbol: "600519.SH",
     name: "贵州茅台",
@@ -2403,12 +2332,12 @@ try {
     symbols: ["600519.SH"],
     task_type: "post_market_scan",
     status: "succeeded",
-    analysis_base: "/analysis-api",
+    baseRef: "/analysis-api",
     updated_at: "2026-10-28T07:00:00Z"
   }]);
   await quotaContext.addInitScript((seed) => {
     const watchlistKey = "stock-provider-webui.watchlist.v1";
-    const recentTasksKey = "stock-provider-webui.recent-analysis.v1";
+    const recentTasksKey = "stock-provider-webui.recent-runs.v1";
     const blockedKeys = new Set([watchlistKey, recentTasksKey]);
     window.localStorage.setItem(watchlistKey, seed.watchlist);
     window.localStorage.setItem(recentTasksKey, seed.recentTasks);
@@ -2442,18 +2371,10 @@ try {
   await quotaPage.locator("#watchlist-view").waitFor({ state: "visible" });
   await quotaPage.locator("#watchlist-list .watchlist-item").waitFor({ state: "visible" });
 
-  const renameInput = quotaPage.locator("#watchlist-list .watchlist-name-input").first();
-  await renameInput.fill("临时重命名");
-  await renameInput.press("Tab");
-  await quotaPage.waitForFunction(
-    () => document.querySelector("#watchlist-feedback")?.textContent.includes("名称已在当前页面临时更新，但浏览器存储不可用"),
-    null,
-    { timeout: 5000 }
-  );
-  assert.match(await quotaPage.locator("#watchlist-feedback").getAttribute("class"), /watchlist-feedback-warning/);
-  assert.doesNotMatch(await quotaPage.locator("#watchlist-feedback").textContent(), /已保存 .* 的自定义名称/);
+  assert.equal(await quotaPage.locator("#watchlist-list .watchlist-name-input").count(), 0,
+    "自选卡片不应再提供自定义名称输入框");
   assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), watchlistKey), originalWatchlist,
-    "a failed rename write must preserve the stored watchlist bytes");
+    "不再重命名时，只读自选卡片不得改动存储字节");
 
   await clickNav(quotaPage, '.nav-link[data-view="stocks"]');
   await quotaPage.locator("#stocks-view").waitFor({ state: "visible" });
@@ -2484,29 +2405,29 @@ try {
   assert.deepEqual(quotaErrors, [], "quota failures must be handled without unhandled browser errors");
 
   // Recent-task removal and clearing must also verify the write, because the storage module returns a best-effort array.
-  await clickNav(quotaPage, '.nav-link[data-view="tasks"]');
+  await clickWorkspace(quotaPage, viewNavigation.find(entry => entry.name === "tasks"));
   await quotaPage.locator("#tasks-view").waitFor({ state: "visible" });
-  await quotaPage.locator('#recent-analysis-list [data-remove-task-id="task-browser-storage-001"]').waitFor({ state: "visible" });
-  await quotaPage.locator('#recent-analysis-list [data-remove-task-id="task-browser-storage-001"]').click();
+  await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').waitFor({ state: "visible" });
+  await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').click();
   await quotaPage.waitForFunction(
-    () => document.querySelector("#recent-analysis-feedback")?.textContent.includes("无法确认最近任务引用已移除"),
+    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("无法确认最近任务引用已移除"),
     null,
     { timeout: 5000 }
   );
-  const failedRecentRemove = await quotaPage.locator("#recent-analysis-feedback").textContent();
+  const failedRecentRemove = await quotaPage.locator("#recent-runs-feedback").textContent();
   assert.match(failedRecentRemove, /无法确认最近任务引用已移除/);
   assert.doesNotMatch(failedRecentRemove, /已从当前浏览器移除该任务引用/);
   assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), recentTasksKey), originalRecentTasks,
     "a failed recent-task removal must preserve the original stored history bytes");
 
   quotaPage.once("dialog", (dialog) => dialog.accept());
-  await quotaPage.locator("#clear-recent-analysis").click();
+  await quotaPage.locator("#clear-recent-runs").click();
   await quotaPage.waitForFunction(
-    () => document.querySelector("#recent-analysis-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
+    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
     null,
     { timeout: 5000 }
   );
-  const failedRecentClear = await quotaPage.locator("#recent-analysis-feedback").textContent();
+  const failedRecentClear = await quotaPage.locator("#recent-runs-feedback").textContent();
   assert.match(failedRecentClear, /未能确认最近任务历史已清空/);
   assert.doesNotMatch(failedRecentClear, /本地最近任务列表已清空/);
   assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), recentTasksKey), originalRecentTasks,

@@ -25,7 +25,6 @@ type StageExecutionRequest struct {
 	InputSnapshotRefs      []string
 	SystemAsOf             time.Time
 	DeadlineAt             time.Time
-	AttemptDeadlineAt      time.Time
 	CorrelationID          string
 	ResourcePolicy         resourcepolicy.Snapshot
 }
@@ -51,6 +50,12 @@ type StageExecutionResult struct {
 // Research/LLM adapters are injected by the Server composition root.
 type StageExecutor interface {
 	ExecuteStage(context.Context, StageExecutionRequest) (StageExecutionResult, error)
+}
+
+// StageExecutorRegistration binds a module-owned Stage Code to its public executor Port.
+type StageExecutorRegistration struct {
+	StageCode string
+	Executor  StageExecutor
 }
 
 var ErrInvalidStageExecutionResult = errors.New("invalid Researchflow stage execution result")
@@ -81,6 +86,13 @@ func ValidateStageExecutionResult(result StageExecutionResult) error {
 	case domain.StageTimedOut:
 		if result.AttemptStatus != domain.AttemptTimedOut || result.RetryAt != nil {
 			return fmt.Errorf("%w: timed_out requires a timed_out Attempt and no retry_at", ErrInvalidStageExecutionResult)
+		}
+	case domain.StageBlocked:
+		// 输入不可用是"无法评估"，不是"执行出错"：Attempt 确实执行并失败，
+		// 但 Stage 没有产出结果。blocked 必须携带原因码，否则无法定位缺口。
+		if result.AttemptStatus != domain.AttemptFailed || result.ProviderResult != nil ||
+			result.RetryAt != nil || len(result.ReasonCodes) == 0 {
+			return fmt.Errorf("%w: blocked requires a failed Attempt, at least one reason code, no provider result and no retry_at", ErrInvalidStageExecutionResult)
 		}
 	case domain.StageCancelled:
 		if result.AttemptStatus != domain.AttemptCancelled || result.RetryAt != nil {

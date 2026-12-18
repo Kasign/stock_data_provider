@@ -4,118 +4,348 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
-	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
-	"example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
+	"example.com/stock-analysis-flow/internal/llm"
+	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
+	"example.com/stock-analysis-flow/internal/server/llmtransport"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
-// researchflowComposition contains the shared execution dependencies. It has no
-// Owner Session identity and can therefore be assembled by Worker-only processes.
+// researchflowComposition contains shared execution dependencies. Owner Session
+// identity remains outside this composition so Worker-only processes can assemble it.
 type researchflowComposition struct {
-	newsStage        *newsSearchStageComposition
-	runRepository    *researchflowstorage.MySQLRunRepository
-	templateRegistry *researchflowstorage.MySQLTemplateRegistry
-	workflowTemplate template.WorkflowTemplate
-	resourcePolicies researchflowapplication.ResourcePolicyResolver
-	clock            *researchflowstorage.MySQLDatabaseClock
-	ids              researchflowapplication.IDGenerator
+	newsCapabilities   *newsmodulebootstrap.ResearchflowCapabilities
+	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
+	quantResultReader  *researchflowQuantResultReader
+	newsEvidenceReader *researchflowNewsEvidenceReader
+	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
+	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
+	quantResultsForRun quantResultsForRunUseCase
+	runRepository      researchflowbootstrap.RunStageReader
+	persistence        *researchflowbootstrap.Persistence
+	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
+	moduleCapabilities []stageport.ModuleCapabilities
+	clock              researchflowbootstrap.DatabaseClock
+	ids                researchflowbootstrap.IDGenerator
+	llmProvider        llm.Provider
+	llmModel           string
+	llmCapabilities    llm.CapabilityState
+	// projector is the single complete-report producer. It is nil whenever the
+	// deployment cannot serve a complete report; Run admission is then refused
+	// for output_kind=complete_report templates.
+	projector researchflowbootstrap.ReportProjector
 }
 
 func newResearchflowComposition(
+	ctx context.Context,
 	shared *serverresources.Resources,
-	newsConfig newsconfig.Config,
+	newsRepository *newsmodulebootstrap.Repository,
+	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
+	dataModule *marketdatabootstrap.Module,
+	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
-	if shared == nil || shared.DB == nil || shared.HTTPClient == nil {
+	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmConfigs...)
+}
+
+func newResearchflowCompositionWithSearchProviderSet(
+	ctx context.Context,
+	shared *serverresources.Resources,
+	newsRepository *newsmodulebootstrap.Repository,
+	newsConfig newscontract.Config,
+	capacity serverconfig.ResearchflowCapacity,
+	dataModule *marketdatabootstrap.Module,
+	searchProviders newsapp.ProviderSet,
+	llmConfigs ...serverconfig.LLM,
+) (*researchflowComposition, error) {
+	if ctx == nil || shared == nil || shared.DB == nil || shared.HTTPClient == nil || newsRepository == nil {
 		return nil, errors.New("Researchflow composition requires shared MariaDB and Platform HTTP Client resources")
 	}
 	if !capacity.Configured {
 		return nil, errors.New("Researchflow composition requires explicit database-wide capacity configuration")
 	}
+	if len(llmConfigs) > 1 {
+		return nil, errors.New("Researchflow composition accepts at most one LLM configuration")
+	}
+	var (
+		llmProvider       llm.Provider
+		llmProviderID     string
+		llmModel          string
+		llmRequestTimeout time.Duration
+		llmCapabilities   llm.CapabilityState
+	)
+	if len(llmConfigs) == 1 && llmConfigs[0].Configured {
+		provider, err := llmtransport.NewResponsesAdapter(
+			shared, llmConfigs[0].Provider, llmConfigs[0].APIKey,
+			llmConfigs[0].Capabilities, llm.SystemClock{}, llmConfigs[0].Policy,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("compose LLM Provider: %w", err)
+		}
+		llmProvider = provider
+		llmProviderID = llmConfigs[0].Provider.ProviderID
+		llmModel = llmConfigs[0].Provider.DefaultModel
+		llmRequestTimeout = llmConfigs[0].RequestTimeout
+		llmCapabilities = llmConfigs[0].Capabilities
+	}
 
-	newsStage, err := newNewsSearchStageComposition(newsConfig, shared.HTTPClient)
-	if err != nil {
-		return nil, fmt.Errorf("compose News Search Stage: %w", err)
+	var securityNameResolver newsmodulebootstrap.SecurityNameResolver
+	if dataModule != nil {
+		securityNameResolver = dataModule
 	}
-	providerCodes, err := newsStage.providerCodes()
-	if err != nil {
-		return nil, fmt.Errorf("read assembled News Provider inventory: %w", err)
+	var (
+		err              error
+		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+	)
+	if searchProviders == nil {
+		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilities(
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
+		)
+	} else {
+		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilitiesWithProviderSet(
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, searchProviders, securityNameResolver,
+		)
 	}
-	policyRegistry, err := resourcepolicy.NewRegistry()
 	if err != nil {
-		return nil, fmt.Errorf("create Researchflow ResourcePolicy Registry: %w", err)
+		return nil, fmt.Errorf("assemble News Researchflow capabilities: %w", err)
 	}
-	if len(providerCodes) > 0 {
-		if _, err := policyRegistry.Resolve(resourcepolicy.NewsSearchConfiguredProvidersRef, providerCodes); err != nil {
-			return nil, fmt.Errorf("validate assembled News Provider inventory: %w", err)
+	newsDeclaration := newsCapabilities.Declaration()
+
+	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
+	if dataModule != nil {
+		providerCodes := dailyBarsProviderCodes(dataModule)
+		if len(providerCodes) > 0 {
+			dailyBarsAdapter, adapterErr := newQuantDataSnapshotAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant DailyBars Snapshot bridge: %w", adapterErr)
+			}
+			tradingFactsAdapter, adapterErr := newQuantTradingFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant trading-facts bridge: %w", adapterErr)
+			}
+			orderBookAdapter, adapterErr := newQuantOrderBookFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant order-book bridge: %w", adapterErr)
+			}
+			limitPoolAdapter, adapterErr := newQuantLimitPoolFactsAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant limit-pool bridge: %w", adapterErr)
+			}
+			quantCapabilities, err = quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
+				DailyBarsSnapshotCreator: dailyBarsAdapter, CloseSeriesSnapshotReader: dailyBarsAdapter,
+				TradingFactsSnapshotCreator: tradingFactsAdapter, TradingFactsReader: tradingFactsAdapter,
+				TradingFactsPreparer:     tradingFactsAdapter,
+				OrderBookFactsPreparer:   orderBookAdapter,
+				LimitPoolFactsPreparer:   limitPoolAdapter,
+				DailyBarsPreparer:        dataModule,
+				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
+				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
+				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},
+				DB:              shared.DB, Now: func() time.Time { return time.Now().UTC() },
+				DailyBarsProviderCodes: providerCodes,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("assemble Quant Researchflow capabilities: %w", err)
+			}
 		}
 	}
-	policyResolver := configuredNewsResourcePolicyResolver{
-		registry: policyRegistry, providerCodes: append([]string(nil), providerCodes...),
+	declarations := []stageport.ModuleCapabilities{newsDeclaration}
+	if quantCapabilities != nil {
+		declarations = append(declarations, quantCapabilities.Declaration())
+	}
+	modulePolicies, err := researchflowbootstrap.BuildModuleResourcePolicies(declarations...)
+	if err != nil {
+		return nil, fmt.Errorf("build Researchflow module ResourcePolicies: %w", err)
+	}
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies)
+	if err != nil {
+		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
 	}
 
-	runRepository, err := researchflowstorage.NewMySQLRunRepository(shared.DB, researchflowstorage.CapacityLimits{
-		MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,
+	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
+		MaxQueuedRuns: capacity.MaxQueuedRuns,
+		MaxWorkers:    capacity.MaxWorkers,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Run Repository: %w", err)
+		return nil, fmt.Errorf("create Researchflow module persistence: %w", err)
 	}
-	templateRegistry, err := researchflowstorage.NewMySQLTemplateRegistry(shared.DB, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create Researchflow Template Registry: %w", err)
+	runRepository := persistence.RunStageReader()
+	clock := persistence.DatabaseClock()
+	// Stage Output 身份读取由 Researchflow Bootstrap 创建，并供 Quant Result 与 News Evidence 关联校验复用。
+	stageOutputReader := persistence.StageOutputReader()
+	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
+	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
+	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
+	var quantResultReader *researchflowQuantResultReader
+	var quantResultsForRun quantResultsForRunUseCase
+	if quantCapabilities != nil {
+		associationVerifier, associationErr := quantbootstrap.NewResultAssociationVerifier(
+			quantRunStageReaderAdapter{runs: runRepository},
+			quantStageOutputAssociationReader{reader: stageOutputReader},
+		)
+		if associationErr != nil {
+			return nil, fmt.Errorf("create Quant Result Association verifier: %w", associationErr)
+		}
+		getQuantResult, getResultErr := quantCapabilities.NewGetResult(
+			associationVerifier, researchflowWorkerPrincipalResolver{},
+			func() time.Time { return time.Now().UTC() },
+		)
+		if getResultErr != nil {
+			return nil, fmt.Errorf("create Quant GetResult Application Service: %w", getResultErr)
+		}
+		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
+		quantResultsForRun, err = quantbootstrap.NewGetResultsForRun(
+			quantStageOutputAssociationReader{reader: stageOutputReader}, quantResultReader,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("create Quant GetResultsForRun Application Service: %w", err)
+		}
 	}
-	workflowTemplate, err := buildNewsSearchWorkflowTemplate(newsStage, policyRegistry)
-	if err != nil {
-		return nil, fmt.Errorf("preflight News Search workflow template: %w", err)
+	if err := newsCapabilities.PublishPolicies(ctx, newsRepository); err != nil {
+		return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
 	}
-	clock, err := researchflowstorage.NewMySQLDatabaseClock(shared.DB)
+
+	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。GetEvidence 复用组合根
+	// 已持有的 newsRepository，不改 News 授权读取内核，也不改 bootstrap.go 的装配顺序。
+	// 与 Quant 分开：身份模型（NewsID 对内容寻址 result_id）、策略锁表与授权主体都不同。
+	getNewsEvidence, err := newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
 	if err != nil {
-		return nil, fmt.Errorf("create Researchflow database clock: %w", err)
+		return nil, fmt.Errorf("create News authorized Evidence reader: %w", err)
+	}
+	newsEvidenceVerifier, err := newsmodulebootstrap.NewRunEvidenceAssociationVerifier(
+		newsEvidenceRunStageReaderAdapter{runs: runRepository},
+		newsEvidenceStageOutputReaderAdapter{reader: stageOutputReader},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create News Run↔Evidence association verifier: %w", err)
+	}
+	newsEvidenceReader := &researchflowNewsEvidenceReader{
+		verifier: newsEvidenceVerifier,
+		read:     getNewsEvidence,
+	}
+
+	// 报告投影是唯一一个 "Run 终态 → 完整报告" 生产者。它只在 Quant 结果读取路径
+	// 已装配时构造；否则创建报告型 Run 会在准入阶段被拒绝。投影器本身由
+	// Researchflow Bootstrap 组装，Server 只提供 Run 绑定的中立输入与可信身份。
+	var reportProjector researchflowbootstrap.ReportProjector
+	if quantCapabilities != nil && quantResultsForRun != nil {
+		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)
+		if repoErr != nil {
+			return nil, fmt.Errorf("assemble Research repositories for report projection: %w", repoErr)
+		}
+		reportCallerRef := reportProjectionCallerRef(declarations)
+		researchService, serviceErr := researchbootstrap.NewServiceWithClaims(
+			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
+		)
+		if serviceErr != nil {
+			return nil, fmt.Errorf("assemble Research service for report projection: %w", serviceErr)
+		}
+		runReader := persistence.RunReader()
+		materializer := &runEvidenceMaterializer{
+			identities:   newsEvidenceVerifier,
+			readEvidence: newsEvidenceReader.Read,
+			research:     researchService,
+			ledger:       persistence.RunEvidenceLedger(),
+			callerRef:    reportCallerRef,
+			systemAsOf: func(ctx context.Context, runRef string) (time.Time, error) {
+				run, readErr := runReader.GetRun(ctx, runRef)
+				if readErr != nil {
+					return time.Time{}, readErr
+				}
+				return run.Run.SystemAsOf.UTC(), nil
+			},
+			now: func() time.Time { return time.Now().UTC() },
+		}
+		if materializer.ledger == nil {
+			return nil, errors.New("Researchflow Run Evidence ledger is unavailable for report projection")
+		}
+		projector, projectorErr := researchflowbootstrap.NewReportProjector(
+			reportProjectionInputs{
+				evidence: materializer,
+				quant:    &runQuantResultSource{runs: runRepository, results: quantResultsForRun},
+			},
+			researchService,
+			researchflowbootstrap.ReportProjectionConfig{
+				CallerRef: reportCallerRef, Purpose: reportProjectionPurpose,
+				// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
+				// Evidence usable while marking the limitation explicitly.
+				PITMode:               "degraded",
+				Model:                 llmProvider,
+				ModelProviderID:       llmProviderID,
+				ModelID:               llmModel,
+				MaxOutputTokens:       reportProjectionMaxOutputTokens,
+				ModelTimeout:          llmRequestTimeout,
+				IDs:                   researchflowIDGenerator{},
+				QuantStageResultTypes: quantCapabilities.ResearchflowStageResultTypes(),
+			},
+		)
+		if projectorErr != nil {
+			return nil, fmt.Errorf("assemble complete report projector: %w", projectorErr)
+		}
+		reportProjector = projector
 	}
 
 	return &researchflowComposition{
-		newsStage: newsStage, runRepository: runRepository,
-		templateRegistry: templateRegistry, workflowTemplate: workflowTemplate,
-		resourcePolicies: policyResolver, clock: clock,
-		ids: researchflowIDGenerator{},
+		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
+		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
+		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
+		runRepository: runRepository,
+		persistence:   persistence, workflowSet: workflowSet,
+		moduleCapabilities: declarations,
+		clock:              clock, ids: researchflowIDGenerator{},
+		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
+		projector: reportProjector,
 	}, nil
 }
 
-// publishWorkflowTemplate publishes the preflighted immutable definition. Existing
-// identical versions are idempotent; conflicting content aborts Server startup.
+// readQuantResultForRun is the single domain entry point for post-terminal
+// "result read-back verification". It goes exclusively through
+// researchflowQuantResultReader.Read so the trusted in-process Worker identity
+// is injected at that boundary only: HTTP input cannot construct the marker and
+// cannot bypass the Run/Stage association check or the Run association check.
+func (composition *researchflowComposition) readQuantResultForRun(
+	ctx context.Context,
+	runRef, resultID string,
+) (quantcontract.ResultEnvelope, error) {
+	if composition == nil || composition.quantResultReader == nil {
+		return quantcontract.ResultEnvelope{}, errResearchflowWorkerPrincipalUnavailable
+	}
+	return composition.quantResultReader.Read(ctx, runRef, resultID)
+}
+
+// readNewsEvidenceForRun is the News-side counterpart of readQuantResultForRun.
+// The reader verifies the Run↔Evidence association before delegating to the
+// existing News GetEvidence use case; runRef is supplied by the trusted
+// in-process execution boundary, never by HTTP input.
+func (composition *researchflowComposition) readNewsEvidenceForRun(
+	ctx context.Context,
+	runRef string,
+	request newscontract.GetEvidenceRequest,
+) (newscontract.ResearchEvidenceRecord, error) {
+	if composition == nil || composition.newsEvidenceReader == nil {
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
+	}
+	return composition.newsEvidenceReader.Read(ctx, runRef, request)
+}
+
+// publishWorkflowTemplate publishes each preflighted immutable definition.
+// Existing identical versions are idempotent; conflicting content aborts Server startup.
 func (c *researchflowComposition) publishWorkflowTemplate(ctx context.Context) error {
-	if c == nil || c.templateRegistry == nil {
+	if c == nil || c.persistence == nil || c.workflowSet == nil {
 		return errors.New("Researchflow workflow template registry is not configured")
 	}
 	if ctx == nil {
 		return errors.New("Researchflow workflow template publication context is required")
 	}
-	if err := c.templateRegistry.Publish(ctx, c.workflowTemplate); err != nil {
-		return fmt.Errorf("publish Researchflow workflow template %s@%s: %w", c.workflowTemplate.Ref, c.workflowTemplate.Version, err)
-	}
-	return nil
+	return c.persistence.PublishWorkflowSet(ctx, c.workflowSet)
 }
-
-// configuredNewsResourcePolicyResolver snapshots only the Provider instances
-// successfully constructed by the Server composition root.
-type configuredNewsResourcePolicyResolver struct {
-	registry      *resourcepolicy.Registry
-	providerCodes []string
-}
-
-func (r configuredNewsResourcePolicyResolver) Resolve(ctx context.Context, ref string) (resourcepolicy.Snapshot, error) {
-	if ctx == nil || r.registry == nil {
-		return resourcepolicy.Snapshot{}, errors.New("Researchflow ResourcePolicy resolver is not configured")
-	}
-	if err := ctx.Err(); err != nil {
-		return resourcepolicy.Snapshot{}, err
-	}
-	return r.registry.Resolve(ref, append([]string(nil), r.providerCodes...))
-}
-
-var _ researchflowapplication.ResourcePolicyResolver = configuredNewsResourcePolicyResolver{}

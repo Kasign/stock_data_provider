@@ -136,7 +136,10 @@ try {
     if (pathname.endsWith("/api/v1/owner/session") && request.method() === "GET") return json(200, { authenticated: true, expires_at: "2026-11-19T10:00:00Z" });
     if (pathname.endsWith("/api/v1/owner/session/csrf") && request.method() === "POST") return json(200, { authenticated: true, csrf_token: "browser-probe-csrf" });
     if (pathname.endsWith("/healthz")) return json(200, { status: "ok" });
-    if (pathname.endsWith("/readyz")) return json(200, { status: "ready", dependencies: { mariadb: "ok", redis: "ok" } });
+    if (pathname.endsWith("/readyz")) return json(200, {
+      status: "ready",
+      dependencies: { "server.storage.mariadb": "ok", "server.storage.redis": "ok" }
+    });
     if (pathname.endsWith("/api/v1/data-sources/probe/history")) {
       historyRequests += 1;
       if (historyUnavailable) return json(503, { error: { code: "probe_history_unavailable", message: "探测历史存储不可用" } });
@@ -159,10 +162,13 @@ try {
   });
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-  await page.locator('.nav-link[data-view="data"]').click();
+  await page.locator('.nav-link[data-view="system"]').click();
+  await page.locator('[data-subview-tabs="system"] [data-subview="data"]').click();
   await page.locator("#data-view").waitFor({ state: "visible" });
   await page.locator("#data-center-check").click();
   await page.waitForFunction(() => document.querySelector("#data-center-probe-history-status")?.textContent.includes("已读取"));
+  assert.equal((await page.locator("#data-service-mariadb-status").textContent()).trim(), "正常");
+  assert.equal((await page.locator("#data-service-redis-status").textContent()).trim(), "正常");
   assert.match(await page.locator("#data-center-probe-history-list").textContent(), /probe-history-old/);
 
   await page.locator("#data-center-probe-scope").selectOption("core");
@@ -171,7 +177,7 @@ try {
   await page.locator("#data-center-probe-symbol").fill("600519.sh");
   await page.locator("#data-center-probe-run").click();
   await page.waitForFunction(() => document.querySelector("#data-center-probe-summary")?.textContent.includes("probe-current"));
-  assert.equal(probeRequestHeaders["x-csrf-token"], "browser-probe-csrf");\n  assert.equal(probeRequestHeaders["x-api-key"], undefined);\n  assert.equal(probeRequestHeaders["x-csrf-token"], "browser-probe-csrf");
+  assert.equal(probeRequestHeaders["x-csrf-token"], "browser-probe-csrf");
   assert.equal(probeRequestHeaders["x-api-key"], undefined);
   assert.deepEqual(probeRequestBody, {
     scope: "core", timeout_seconds: 9,
@@ -222,9 +228,15 @@ try {
     path: path.join(screenshotDir, "1280x900-data-center-probe.png"),
     fullPage: false, animations: "disabled"
   });
+  // Root Server 单入口后，浏览器不再持久化任何连接配置；有效入口由部署侧的隐藏控件固定给出。
   const migratedSettings = await page.evaluate(() => JSON.parse(localStorage.getItem("stock-provider-webui.settings.v1")));
-  assert.deepEqual(migratedSettings, { marketBase: "/", analysisBase: "/" });
+  assert.deepEqual(migratedSettings, {});
   assert.doesNotMatch(JSON.stringify(migratedSettings), /apiKey|legacy-browser-key|market-api|analysis-api/);
+  const effectiveConnection = await page.evaluate(() => ({
+    marketBase: document.querySelector("#market-base-input")?.value || "",
+    analysisBase: document.querySelector("#analysis-base-input")?.value || ""
+  }));
+  assert.deepEqual(effectiveConnection, { marketBase: "/", analysisBase: "/" });
   await context.close();
   console.log("PASS data center active Provider probe, CSRF enforcement and legacy settings cleanup");
 } finally {

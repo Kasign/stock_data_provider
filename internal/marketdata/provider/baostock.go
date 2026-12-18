@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
@@ -16,17 +17,103 @@ import (
 
 const baostockVersion = "baostock-public-tcp-v1"
 
+// baostockProviderName 是证券目录等不经过接收者的构造路径共用的来源名。
+const baostockProviderName = "baostock"
+
 type baostockDailyClient interface {
 	QueryDailyKLines(ctx context.Context, code, startDate, endDate, adjustFlag string) ([]baostock.DailyKLine, error)
+}
+
+type baostockHistoricalNameClient interface {
+	QueryAllStocks(ctx context.Context, tradeDate string) ([]baostock.AllStockRecord, error)
 }
 
 // Baostock implements only historical daily bars; it is not a real-time quote source.
 type Baostock struct {
 	client baostockDailyClient
+
+	// universeMu 保护证券目录缓存；目录请求是低频操作，网络查询在锁内完成以避免重复抓取。
+	universeMu             sync.Mutex
+	universe               *model.StockUniverseSnapshot
+	universeFetchedAt      time.Time
+	historicalNameMu       sync.Mutex
+	historicalNames        map[string]map[string]string
+	historicalNameDateFIFO []string
 }
 
 func NewBaostock(client baostockDailyClient) *Baostock {
 	return &Baostock{client: client}
+}
+
+const baostockHistoricalSecurityNameVersion = "baostock-query-all-stock-name-v1"
+const baostockHistoricalSuspensionVersion = "baostock-daily-tradestatus-v1"
+const baostockHistoricalNameCacheDates = 5
+
+func (p *Baostock) HistoricalSecurityNameSourceVersion() string {
+	return baostockHistoricalSecurityNameVersion
+}
+
+// FetchHistoricalSecurityName 从 BaoStock 指定日期的全市场目录中读取证券名称。
+// 该接口只证明 tradeDate 当日快照，不生成名称有效期区间。
+func (p *Baostock) FetchHistoricalSecurityName(ctx context.Context, rawSymbol, tradeDate string) (string, error) {
+	if p == nil || p.client == nil {
+		return "", errors.New("BaoStock client is not configured")
+	}
+	symbol, err := normalize.NormalizeSymbol(rawSymbol)
+	if err != nil {
+		return "", err
+	}
+	date, err := time.Parse("2006-01-02", strings.TrimSpace(tradeDate))
+	if err != nil || date.Format("2006-01-02") != strings.TrimSpace(tradeDate) {
+		return "", fmt.Errorf("invalid BaoStock historical-name trade date %q", tradeDate)
+	}
+	tradeDate = date.Format("2006-01-02")
+	client, ok := p.client.(baostockHistoricalNameClient)
+	if !ok {
+		return "", errors.New("BaoStock client does not implement historical security-directory queries")
+	}
+	p.historicalNameMu.Lock()
+	defer p.historicalNameMu.Unlock()
+	if p.historicalNames == nil {
+		p.historicalNames = make(map[string]map[string]string)
+	}
+	names, ok := p.historicalNames[tradeDate]
+	if !ok {
+		records, queryErr := client.QueryAllStocks(ctx, tradeDate)
+		if queryErr != nil {
+			return "", fmt.Errorf("BaoStock historical security directory for %s: %w", tradeDate, queryErr)
+		}
+		names = make(map[string]string, len(records))
+		for _, record := range records {
+			canonical, _, _, isAShare := baostockAShareSymbol(record.Code)
+			if !isAShare {
+				continue
+			}
+			name := strings.TrimSpace(record.Name)
+			if name == "" {
+				continue
+			}
+			if _, duplicate := names[canonical]; duplicate {
+				return "", fmt.Errorf("BaoStock historical security directory has duplicate symbol %s", canonical)
+			}
+			names[canonical] = name
+		}
+		if len(names) == 0 {
+			return "", errors.New("BaoStock historical security directory contains no named A-share securities")
+		}
+		p.historicalNames[tradeDate] = names
+		p.historicalNameDateFIFO = append(p.historicalNameDateFIFO, tradeDate)
+		if len(p.historicalNameDateFIFO) > baostockHistoricalNameCacheDates {
+			oldest := p.historicalNameDateFIFO[0]
+			p.historicalNameDateFIFO = p.historicalNameDateFIFO[1:]
+			delete(p.historicalNames, oldest)
+		}
+	}
+	name := strings.TrimSpace(names[symbol])
+	if name == "" {
+		return "", fmt.Errorf("BaoStock historical security directory has no name for %s/%s", symbol, tradeDate)
+	}
+	return name, nil
 }
 
 func baoStockDailyBarStandardField(providerField string) string {
@@ -54,7 +141,60 @@ func baoStockDailyBarStandardField(providerField string) string {
 	}
 }
 
-func (p *Baostock) Name() string { return "baostock" }
+func (p *Baostock) Name() string { return baostockProviderName }
+
+func (p *Baostock) HistoricalSuspensionSourceVersion() string {
+	return baostockHistoricalSuspensionVersion
+}
+
+// FetchHistoricalSuspension 仅将 BaoStock tradestatus=0 识别为全天停牌。
+// tradestatus=1 只证明当天发生过交易，无法排除盘中临停，因此必须保持 unknown。
+func (p *Baostock) FetchHistoricalSuspension(ctx context.Context, rawSymbol, rawTradeDate string) (model.SuspensionStatus, error) {
+	if p == nil || p.client == nil {
+		return model.SuspensionStatusUnknown, errors.New("BaoStock client is not configured")
+	}
+	symbol, err := normalize.NormalizeSymbol(rawSymbol)
+	if err != nil {
+		return model.SuspensionStatusUnknown, err
+	}
+	code, err := baostockSecurityCode(symbol)
+	if err != nil {
+		return model.SuspensionStatusUnknown, err
+	}
+	tradeDate := strings.TrimSpace(rawTradeDate)
+	parsedDate, err := time.Parse("2006-01-02", tradeDate)
+	if err != nil || parsedDate.Format("2006-01-02") != tradeDate {
+		return model.SuspensionStatusUnknown, fmt.Errorf("invalid BaoStock suspension trade date %q", rawTradeDate)
+	}
+	rows, err := p.client.QueryDailyKLines(ctx, code, tradeDate, tradeDate, "3")
+	if err != nil {
+		return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock daily tradestatus query: %w", err)
+	}
+	if len(rows) != 1 {
+		return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock returned %d daily rows for %s/%s; suspension status is unproven", len(rows), symbol, tradeDate)
+	}
+	row := rows[0]
+	returnedSymbol, err := baostockReturnedSymbol(row.Code)
+	if err != nil || returnedSymbol != symbol {
+		return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock suspension row has mismatched symbol %q", row.Code)
+	}
+	if row.Date != tradeDate {
+		return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock suspension row date mismatch: requested=%s returned=%q", tradeDate, row.Date)
+	}
+	for _, issue := range row.FieldIssues {
+		if issue.SourceField == "tradestatus" {
+			return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock tradestatus field is invalid: %s", issue.Code)
+		}
+	}
+	switch strings.TrimSpace(row.TradeStatus) {
+	case "0":
+		return model.SuspensionStatusSuspended, nil
+	case "1":
+		return model.SuspensionStatusUnknown, errors.New("BaoStock tradestatus=1 proves trading occurred but cannot exclude an intraday suspension")
+	default:
+		return model.SuspensionStatusUnknown, fmt.Errorf("BaoStock returned missing or unsupported tradestatus %q", row.TradeStatus)
+	}
+}
 
 func (p *Baostock) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endDate string, limit int, adjustment model.AdjustmentBasis) ([]model.DailyBar, error) {
 	if p == nil || p.client == nil {

@@ -1,3 +1,5 @@
+> **历史静态协议调查（2026-11-05）**：本文记录当时 Gateway 源码、OpenAPI 与 Mock/opt-in 测试观察，不是当前部署版本的实时能力证明。当前真实 Gateway/模型证据与缺口以 [LLM 当前状态](../当前任务状态和进度.md) 和 [Server LLM Gateway 验收手册](../../server/LLM网关配置与真实验收手册.md) 为准。
+
 # 现有模型 Gateway 协议盘点
 
 - 调查对象：Kasign/llm-gateway

@@ -10,9 +10,8 @@ import (
 	"sync"
 	"time"
 
-	notificationdomain "example.com/stock-analysis-flow/internal/notification/domain"
-	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
-	researchapp "example.com/stock-analysis-flow/internal/research/application"
+	notificationerrors "example.com/stock-analysis-flow/internal/notification/errors"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 )
 
 const (
@@ -21,7 +20,7 @@ const (
 )
 
 type Outbox interface {
-	Claim(context.Context, string, int, time.Duration) ([]researchapp.NotificationEventEnvelope, error)
+	Claim(context.Context, string, int, time.Duration) ([]researchbootstrap.NotificationEventEnvelope, error)
 	Confirm(context.Context, string, string, string) error
 	Retry(context.Context, string, string, string, time.Duration, string) error
 	Reject(context.Context, string, string, string, string) error
@@ -186,7 +185,7 @@ func (r *ResearchOutboxRelay) ProcessOnce(ctx context.Context) error {
 	return result
 }
 
-func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchapp.NotificationEventEnvelope) error {
+func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchbootstrap.NotificationEventEnvelope) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		if rejectErr := r.outbox.Reject(ctx, event.EventID, r.config.WorkerID, event.LeaseToken, rejectInvalidEventReason); rejectErr != nil {
@@ -217,12 +216,5 @@ func (r *ResearchOutboxRelay) deliver(ctx context.Context, event researchapp.Not
 }
 
 func isPermanentEventError(err error) bool {
-	return errors.Is(err, notificationschema.ErrUnknownSchema) ||
-		errors.Is(err, notificationschema.ErrSourceModuleMismatch) ||
-		errors.Is(err, notificationschema.ErrSchemaValidation) ||
-		errors.Is(err, notificationschema.ErrInvalidEventJSON) ||
-		errors.Is(err, notificationschema.ErrEventResourceLimitExceeded) ||
-		errors.Is(err, notificationdomain.ErrInvalidPayloadFingerprint) ||
-		errors.Is(err, notificationdomain.ErrPayloadFingerprintMismatch) ||
-		errors.Is(err, notificationdomain.ErrInboxIdempotencyConflict)
+	return notificationerrors.IsPermanentEventError(err)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,21 +32,18 @@ func testConfig() config.Config {
 
 func testDependencies() Dependencies {
 	return Dependencies{
-		Cache:  cache.NewDisabled(),
+		cache:  cache.NewDisabled(),
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
 
-func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
-	module, err := New(testConfig(), testDependencies())
+func TestNewBuildsHTTPAndDiagnostics(t *testing.T) {
+	module, err := new(testConfig(), testDependencies())
 	if err != nil {
-		t.Fatalf("New() error = %v", err)
+		t.Fatalf("new() error = %v", err)
 	}
 	if module.InProcessHandler() == nil {
 		t.Fatal("InProcessHandler() returned nil")
-	}
-	if module.Application() == nil {
-		t.Fatal("Application() returned nil")
 	}
 	if module.Diagnostics() == nil {
 		t.Fatal("Diagnostics() returned nil")
@@ -73,32 +71,47 @@ func TestNewExposesApplicationHTTPAndDiagnostics(t *testing.T) {
 	}
 }
 
+func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
+	if _, err := NewWithResources(testConfig(), nil, nil, testDependencies()); err == nil {
+		t.Fatal("NewWithResources() must reject a missing shared MariaDB connection")
+	}
+}
+
 func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
 	definitions := MigrationDefinitions()
-	if len(definitions) != 5 || definitions[0].Version != 1 || definitions[4].Version != 5 {
-		t.Fatalf("MigrationDefinitions() = %+v, want immutable Data versions 1 through 5", definitions)
+	// V1 是完整基线；后续结构和初始化变更只能追加新版本。
+	// V2 为共享快照表增加 payload_kind，V3 仅为缺失的 Quant 内部策略建立首次基线。
+	if len(definitions) != 3 ||
+		definitions[0].Version != 1 || len(definitions[0].Statements) != 17 ||
+		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 ||
+		definitions[2].Version != 3 || len(definitions[2].Statements) != 8 {
+		t.Fatalf("MigrationDefinitions() = %+v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", definitions)
+	}
+	if statement := definitions[1].Statements[0]; !strings.Contains(statement, "payload_kind") ||
+		!strings.Contains(statement, "market_data_daily_bars_close_series_snapshots") {
+		t.Fatalf("migration V2 must add payload_kind to the shared snapshot store, got %q", statement)
 	}
 }
 
 func TestNewRejectsMissingConfiguredInfrastructure(t *testing.T) {
 	cfg := testConfig()
 	cfg.MySQLDSN = "market-data-test-dsn"
-	if _, err := New(cfg, testDependencies()); err == nil {
-		t.Fatal("New() must reject configured MariaDB without an injected Store")
+	if _, err := new(cfg, testDependencies()); err == nil {
+		t.Fatal("new() must reject configured MariaDB without an injected Store")
 	}
 
 	cfg = testConfig()
 	cfg.RedisAddr = "127.0.0.1:6379"
-	if _, err := New(cfg, Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); err == nil {
-		t.Fatal("New() must reject configured Redis without an injected Cache")
+	if _, err := new(cfg, Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); err == nil {
+		t.Fatal("new() must reject configured Redis without an injected Cache")
 	}
 }
 
 func TestNewRejectsUnknownProvider(t *testing.T) {
 	cfg := testConfig()
 	cfg.ProviderPriority = []string{"unknown-provider"}
-	if _, err := New(cfg, testDependencies()); err == nil {
-		t.Fatal("New() must reject an unknown configured provider")
+	if _, err := new(cfg, testDependencies()); err == nil {
+		t.Fatal("new() must reject an unknown configured provider")
 	}
 }
 
@@ -113,9 +126,9 @@ func TestNewRejectsTypedNilCacheWhenRedisIsConfigured(t *testing.T) {
 	cfg.RedisAddr = "redis:6379"
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
-	deps.Cache = cacheDependency
-	if _, err := New(cfg, deps); err == nil {
-		t.Fatal("New() must reject a typed nil Cache when Redis is configured")
+	deps.cache = cacheDependency
+	if _, err := new(cfg, deps); err == nil {
+		t.Fatal("new() must reject a typed nil Cache when Redis is configured")
 	}
 }
 
@@ -123,12 +136,59 @@ func TestNewReplacesTypedNilCacheWhenRedisIsNotConfigured(t *testing.T) {
 	cfg := testConfig()
 	var cacheDependency *typedNilCache
 	deps := testDependencies()
-	deps.Cache = cacheDependency
-	module, err := New(cfg, deps)
+	deps.cache = cacheDependency
+	module, err := new(cfg, deps)
 	if err != nil {
-		t.Fatalf("New() should replace a typed nil optional Cache with disabled cache: %v", err)
+		t.Fatalf("new() should replace a typed nil optional Cache with disabled cache: %v", err)
 	}
 	if err := module.Close(context.Background()); err != nil {
 		t.Fatalf("Close() error = %v", err)
+	}
+}
+
+// 复合交易状态能力可以从其他已启用的 StockBasicProvider 获取上市日期，
+// 不要求上市日期、交易日历与交易状态必须由同一个 Provider 提供。
+func TestNewAllowsSecurityTradingStatusWithoutSameProviderStockBasic(t *testing.T) {
+	cfg := testConfig()
+	cfg.ProviderPriority = []string{"eastmoney", "tushare"}
+	cfg.ProviderSettings["tushare"] = config.ProviderSettings{Enabled: true, SecurityTradingStatus: true, TradingCalendar: true}
+	cfg.TushareToken = "test-token"
+
+	module, err := new(cfg, testDependencies())
+	if err != nil {
+		t.Fatalf("security-trading-status must allow stock-basic fallback from another provider: %v", err)
+	}
+	defer module.Close(context.Background())
+	if module.Diagnostics() == nil || module.InProcessHandler() == nil {
+		t.Fatal("module diagnostics and HTTP handler must remain available")
+	}
+}
+
+func TestNewKeepsServiceAvailableWhenProviderCapabilityIsNotImplemented(t *testing.T) {
+	cfg := testConfig()
+	cfg.ProviderPriority = []string{"tushare"}
+	cfg.TushareToken = "test-token"
+	cfg.ProviderSettings = map[string]config.ProviderSettings{
+		"tushare": {
+			Enabled: true, Quote: true, DailyBars: true,
+			StockBasic: true, TradingCalendar: true, SecurityTradingStatus: true,
+		},
+	}
+
+	module, err := new(cfg, testDependencies())
+	if err != nil {
+		t.Fatalf("unimplemented optional quote capability must not prevent module startup: %v", err)
+	}
+	defer module.Close(context.Background())
+
+	summary := module.ProviderSummary()
+	if len(summary.All) != 1 || summary.All[0] != "tushare" {
+		t.Fatalf("enabled Tushare provider must remain registered: %+v", summary)
+	}
+	if len(summary.Quotes) != 0 {
+		t.Fatalf("unimplemented Tushare quote capability must not be advertised as available: %+v", summary.Quotes)
+	}
+	if module.Diagnostics() == nil || module.InProcessHandler() == nil {
+		t.Fatal("module diagnostics and HTTP handler must remain available")
 	}
 }

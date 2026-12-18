@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,20 +48,23 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UTC().UnixNano())
-	prefix := "zzzz-researchflow-finalize-" + suffix + "-"
+	prefix := "run_" + suffix + "-"
 	now := time.Now().UTC()
 	fingerprint := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	templateFingerprint := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	refs := []string{prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted"}
+	refs := []string{
+		prefix + "active", prefix + "cancel", prefix + "deadline", prefix + "normal", prefix + "unrouted",
+		prefix + "A2", prefix + "a1", prefix + "zcompleted", prefix + "zexpired",
+	}
 	stageStatuses := []domain.StageStatus{
 		domain.StageRunning, domain.StageCancelled, domain.StageTimedOut,
-		domain.StageSucceeded, domain.StageSucceeded,
+		domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded, domain.StageSucceeded,
 	}
 	runStatuses := []domain.RunStatus{
 		domain.RunRunning, domain.RunCancelling, domain.RunCreated,
-		domain.RunRunning, domain.RunQueued,
+		domain.RunRunning, domain.RunQueued, domain.RunRunning, domain.RunRunning, domain.RunRunning, domain.RunRunning,
 	}
-	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", ""}
+	reasons := []string{"", "user_cancelled", "deadline_exceeded", "", "", "", "", "", ""}
 	for index, runRef := range refs {
 		stageRef := fmt.Sprintf("finalize-candidate-stage-%d-%s", index, suffix)
 		record := application.CreateRunRecord{
@@ -91,11 +95,22 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 		if _, err := repository.CreateRunAtomic(ctx, record); err != nil {
 			t.Fatalf("create candidate fixture %q: %v", runRef, err)
 		}
+		if runRef == prefix+"zexpired" || runRef == prefix+"zcompleted" {
+			if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET deadline_at = ? WHERE run_ref = ?",
+				formatResearchflowTimeValue(now.Add(-time.Second)), runRef); err != nil {
+				t.Fatalf("expire unmarked candidate fixture %q: %v", runRef, err)
+			}
+		}
 		if _, err := db.ExecContext(ctx, "UPDATE researchflow_runs SET status = ?, termination_reason = ? WHERE run_ref = ?",
 			string(runStatuses[index]), nullableText(reasons[index]), runRef); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ? WHERE run_ref = ?",
+		if runRef == prefix+"zcompleted" {
+			if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ?, finished_at = ? WHERE run_ref = ?",
+				string(stageStatuses[index]), formatResearchflowTimeValue(now.Add(-time.Minute)), runRef); err != nil {
+				t.Fatal(err)
+			}
+		} else if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status = ? WHERE run_ref = ?",
 			string(stageStatuses[index]), runRef); err != nil {
 			t.Fatal(err)
 		}
@@ -105,7 +120,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantFirst := refs[1:3]
+	wantFirst := []string{prefix + "A2", prefix + "a1"}
 	if len(first) != len(wantFirst) || first[0] != wantFirst[0] || first[1] != wantFirst[1] {
 		t.Fatalf("first finalizable page=%v, want %v", first, wantFirst)
 	}
@@ -113,7 +128,25 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second) != 1 || second[0] != refs[3] {
-		t.Fatalf("second finalizable page=%v, want only %q", second, refs[3])
+	wantSecond := []string{refs[1], refs[2]}
+	if len(second) != len(wantSecond) || second[0] != wantSecond[0] || second[1] != wantSecond[1] {
+		t.Fatalf("second finalizable page=%v, want %v", second, wantSecond)
+	}
+	third, err := repository.ListFinalizableRunRefs(ctx, second[len(second)-1], 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantThird := []string{refs[3], prefix + "zcompleted"}
+	if len(third) != len(wantThird) || third[0] != wantThird[0] || third[1] != wantThird[1] {
+		t.Fatalf("third finalizable page=%v, want %v", third, wantThird)
+	}
+	fourth, err := repository.ListFinalizableRunRefs(ctx, third[len(third)-1], 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, runRef := range fourth {
+		if strings.HasPrefix(runRef, prefix) {
+			t.Fatalf("expired Run with unfinished-at-deadline work must not be a normal finalization candidate: %v", fourth)
+		}
 	}
 }

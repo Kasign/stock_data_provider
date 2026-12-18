@@ -16,6 +16,8 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 )
 
+const MigrationNamespace = "market_data"
+
 type Store struct {
 	db     *sql.DB
 	ownsDB bool
@@ -65,9 +67,8 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
 
-// ValidateCompatibilitySchema verifies the physical schema invariants introduced
-// by Data migrations V4-V5. Migration history checksums cannot detect manual schema drift.
-func (s *Store) ValidateCompatibilitySchema(ctx context.Context) error {
+// ValidateSchema verifies the final physical Data schema. Migration history checksums cannot detect manual schema drift.
+func (s *Store) ValidateSchema(ctx context.Context) error {
 	if s == nil || s.db == nil {
 		return nil
 	}
@@ -148,230 +149,69 @@ WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? ORDER BY s
 	if err := s.validateTradingCalendarSnapshotSchema(ctx); err != nil {
 		return err
 	}
+	if err := s.validateSnapshotStoreSchema(ctx); err != nil {
+		return err
+	}
+	if err := s.validateDataAuthorizationPolicySchema(ctx); err != nil {
+		return err
+	}
 	return nil
 }
 
-// MigrationDefinitions returns the immutable Data schema history used by Root Server.
-// Versions 1-4 are published definitions and must not be changed.
+// MigrationDefinitions returns the complete MarketData schema baseline.
+// Fresh databases apply one V1. Future published schema changes start at V2.
 func MigrationDefinitions() []platformstorage.Migration {
-	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS market_data_provider_probe_runs (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- run_id VARCHAR(64) NOT NULL,
- started_at DATETIME(6) NOT NULL,
- finished_at DATETIME(6) NOT NULL,
- status VARCHAR(32) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- UNIQUE KEY uk_provider_probe_run_id (run_id),
- KEY idx_provider_probe_started_at (started_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_sentiment_snapshots (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- market VARCHAR(32) NOT NULL,
- trade_date DATE NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- source VARCHAR(128) NOT NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_sentiment_day (market, trade_date, id),
- KEY idx_market_sentiment_fetched (fetched_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_quotes (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- quote_time DATETIME(6) NULL,
- fetched_at DATETIME(6) NOT NULL,
- normalized_at DATETIME(6) NOT NULL,
- source VARCHAR(64) NOT NULL,
- current_price DECIMAL(20,8) NULL,
- change_value DECIMAL(20,8) NULL,
- change_percent DECIMAL(16,8) NULL,
- open_price DECIMAL(20,8) NULL,
- high_price DECIMAL(20,8) NULL,
- low_price DECIMAL(20,8) NULL,
- prev_close DECIMAL(20,8) NULL,
- volume_shares BIGINT NULL,
- amount_cny DECIMAL(24,2) NULL,
- volume_ratio DECIMAL(16,8) NULL,
- turnover_rate DECIMAL(16,8) NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id), KEY idx_market_quote_symbol_time (symbol, quote_time), KEY idx_market_quote_fetched (fetched_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_daily_bars (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- trade_date DATE NOT NULL,
- period VARCHAR(8) NOT NULL DEFAULT '1d',
- adjustment_basis VARCHAR(24) NOT NULL,
- source VARCHAR(64) NOT NULL,
- open_price DECIMAL(20,8) NOT NULL,
- high_price DECIMAL(20,8) NOT NULL,
- low_price DECIMAL(20,8) NOT NULL,
- close_price DECIMAL(20,8) NOT NULL,
- volume_shares BIGINT NULL,
- amount_cny DECIMAL(24,2) NULL,
- change_percent DECIMAL(16,8) NULL,
- fetched_at DATETIME(6) NOT NULL,
- normalized_at DATETIME(6) NOT NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id), UNIQUE KEY uq_market_bar_source_basis (symbol, trade_date, period, adjustment_basis, source), KEY idx_market_bar_lookup (symbol, trade_date, adjustment_basis)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_daily_bar_versions (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- trade_date DATE NOT NULL,
- period VARCHAR(8) NOT NULL DEFAULT '1d',
- adjustment_basis VARCHAR(24) NOT NULL,
- source VARCHAR(64) NOT NULL,
- revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- recorded_at DATETIME(6) NOT NULL,
- open_price DECIMAL(20,8) NOT NULL,
- high_price DECIMAL(20,8) NOT NULL,
- low_price DECIMAL(20,8) NOT NULL,
- close_price DECIMAL(20,8) NOT NULL,
- volume_shares BIGINT NULL,
- amount_cny DECIMAL(24,2) NULL,
- change_percent DECIMAL(16,8) NULL,
- fetched_at DATETIME(6) NOT NULL,
- normalized_at DATETIME(6) NOT NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_bar_revision_identity_asof (symbol, trade_date, period, adjustment_basis, source, recorded_at, id),
- KEY idx_market_bar_revision_asof (symbol, trade_date, adjustment_basis, recorded_at),
- KEY idx_market_bar_revision_observed (recorded_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_fundamental_versions (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- report_year SMALLINT NOT NULL,
- report_quarter TINYINT NOT NULL,
- source VARCHAR(64) NOT NULL,
- revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- recorded_at DATETIME(6) NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_fundamental_asof (symbol, report_year, report_quarter, recorded_at),
- KEY idx_market_fundamental_observed (recorded_at),
- KEY idx_market_fundamental_identity_asof (symbol, report_year, report_quarter, source, recorded_at, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_security_trading_status_versions (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- trade_date DATE NOT NULL,
- source VARCHAR(64) NOT NULL,
- revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- recorded_at DATETIME(6) NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_security_status_identity_asof (symbol, trade_date, source, recorded_at, id),
- KEY idx_market_security_status_date_asof (symbol, trade_date, recorded_at),
- KEY idx_market_security_status_observed (recorded_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_adjustment_factor_versions (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- trade_date DATE NOT NULL,
- source VARCHAR(64) NOT NULL,
- factor_basis VARCHAR(16) NOT NULL,
- revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- recorded_at DATETIME(6) NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- available_at DATETIME(6) NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_adjustment_factor_asof (symbol, trade_date, source, factor_basis, recorded_at, id),
- KEY idx_market_adjustment_factor_observed (recorded_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-		`CREATE TABLE IF NOT EXISTS market_data_corporate_action_versions (
- id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
- symbol VARCHAR(16) NOT NULL,
- provider_event_id VARCHAR(128) NOT NULL,
- source VARCHAR(64) NOT NULL,
- ex_date DATE NULL,
- announcement_date DATE NULL,
- revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- recorded_at DATETIME(6) NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- available_at DATETIME(6) NULL,
- quality_status VARCHAR(16) NOT NULL,
- metadata JSON NOT NULL,
- PRIMARY KEY (id),
- KEY idx_market_corporate_action_asof (symbol, ex_date, source, recorded_at, id),
- KEY idx_market_corporate_action_event_asof (symbol, provider_event_id, source, recorded_at, id),
- KEY idx_market_corporate_action_announcement (symbol, announcement_date),
- KEY idx_market_corporate_action_observed (recorded_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-	}
-	return []platformstorage.Migration{
-		{Version: 1, Description: "market data base schema", Statements: stmts},
-		{
-			Version: 2, Description: "adjustment factor source-version identity",
-			Statements: []string{
-				`ALTER TABLE market_data_adjustment_factor_versions ADD COLUMN source_version VARCHAR(128) NOT NULL DEFAULT '' AFTER source`,
-				`UPDATE market_data_adjustment_factor_versions
-SET source_version=COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(metadata,'$.source_version')),''),'')
-WHERE source_version=''`,
-				`CREATE INDEX idx_market_adjustment_factor_version_asof
-ON market_data_adjustment_factor_versions (symbol, trade_date, source, source_version, factor_basis, recorded_at, id)`,
-			},
+	return []platformstorage.Migration{{
+		Version:     1,
+		Description: "create complete MarketData schema baseline",
+		Statements: []string{
+			"CREATE TABLE market_data_provider_probe_runs (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n run_id VARCHAR(64) NOT NULL,\n started_at DATETIME(6) NOT NULL,\n finished_at DATETIME(6) NOT NULL,\n status VARCHAR(32) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n UNIQUE KEY uk_provider_probe_run_id (run_id),\n KEY idx_provider_probe_started_at (started_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_sentiment_snapshots (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n market VARCHAR(32) NOT NULL,\n trade_date DATE NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n source VARCHAR(128) NOT NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_sentiment_day (market, trade_date, id),\n KEY idx_market_sentiment_fetched (fetched_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_quotes (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n quote_time DATETIME(6) NULL,\n fetched_at DATETIME(6) NOT NULL,\n normalized_at DATETIME(6) NOT NULL,\n source VARCHAR(64) NOT NULL,\n current_price DECIMAL(20,8) NULL,\n change_value DECIMAL(20,8) NULL,\n change_percent DECIMAL(16,8) NULL,\n open_price DECIMAL(20,8) NULL,\n high_price DECIMAL(20,8) NULL,\n low_price DECIMAL(20,8) NULL,\n prev_close DECIMAL(20,8) NULL,\n volume_shares BIGINT NULL,\n amount_cny DECIMAL(24,2) NULL,\n volume_ratio DECIMAL(16,8) NULL,\n turnover_rate DECIMAL(16,8) NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id), KEY idx_market_quote_symbol_time (symbol, quote_time), KEY idx_market_quote_fetched (fetched_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_daily_bars (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n trade_date DATE NOT NULL,\n period VARCHAR(8) NOT NULL DEFAULT '1d',\n adjustment_basis VARCHAR(24) NOT NULL,\n source VARCHAR(64) NOT NULL,\n open_price DECIMAL(20,8) NOT NULL,\n high_price DECIMAL(20,8) NOT NULL,\n low_price DECIMAL(20,8) NOT NULL,\n close_price DECIMAL(20,8) NOT NULL,\n volume_shares BIGINT NULL,\n amount_cny DECIMAL(24,2) NULL,\n change_percent DECIMAL(16,8) NULL,\n fetched_at DATETIME(6) NOT NULL,\n normalized_at DATETIME(6) NOT NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id), UNIQUE KEY uq_market_bar_source_basis (symbol, trade_date, period, adjustment_basis, source), KEY idx_market_bar_lookup (symbol, trade_date, adjustment_basis)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_daily_bar_versions (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n trade_date DATE NOT NULL,\n period VARCHAR(8) NOT NULL DEFAULT '1d',\n adjustment_basis VARCHAR(24) NOT NULL,\n source VARCHAR(64) NOT NULL,\n revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n recorded_at DATETIME(6) NOT NULL,\n open_price DECIMAL(20,8) NOT NULL,\n high_price DECIMAL(20,8) NOT NULL,\n low_price DECIMAL(20,8) NOT NULL,\n close_price DECIMAL(20,8) NOT NULL,\n volume_shares BIGINT NULL,\n amount_cny DECIMAL(24,2) NULL,\n change_percent DECIMAL(16,8) NULL,\n fetched_at DATETIME(6) NOT NULL,\n normalized_at DATETIME(6) NOT NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_bar_revision_identity_asof (symbol, trade_date, period, adjustment_basis, source, recorded_at, id),\n KEY idx_market_bar_revision_asof (symbol, trade_date, adjustment_basis, recorded_at),\n KEY idx_market_bar_revision_observed (recorded_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_fundamental_versions (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n report_year SMALLINT NOT NULL,\n report_quarter TINYINT NOT NULL,\n source VARCHAR(64) NOT NULL,\n revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n recorded_at DATETIME(6) NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_fundamental_asof (symbol, report_year, report_quarter, recorded_at),\n KEY idx_market_fundamental_observed (recorded_at),\n KEY idx_market_fundamental_identity_asof (symbol, report_year, report_quarter, source, recorded_at, id)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_security_trading_status_versions (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n trade_date DATE NOT NULL,\n source VARCHAR(64) NOT NULL,\n revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n recorded_at DATETIME(6) NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_security_status_identity_asof (symbol, trade_date, source, recorded_at, id),\n KEY idx_market_security_status_date_asof (symbol, trade_date, recorded_at),\n KEY idx_market_security_status_observed (recorded_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_adjustment_factor_versions (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n trade_date DATE NOT NULL,\n source VARCHAR(64) NOT NULL,\n source_version VARCHAR(128) NOT NULL DEFAULT '',\n factor_basis VARCHAR(16) NOT NULL,\n revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n recorded_at DATETIME(6) NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n available_at DATETIME(6) NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_adjustment_factor_asof (symbol, trade_date, source, factor_basis, recorded_at, id),\n KEY idx_market_adjustment_factor_version_asof (symbol, trade_date, source, source_version, factor_basis, recorded_at, id),\n KEY idx_market_adjustment_factor_observed (recorded_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_corporate_action_versions (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n symbol VARCHAR(16) NOT NULL,\n provider_event_id VARCHAR(128) NOT NULL,\n source VARCHAR(64) NOT NULL,\n ex_date DATE NULL,\n announcement_date DATE NULL,\n revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n recorded_at DATETIME(6) NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n available_at DATETIME(6) NULL,\n quality_status VARCHAR(16) NOT NULL,\n metadata JSON NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_corporate_action_asof (symbol, ex_date, source, recorded_at, id),\n KEY idx_market_corporate_action_event_asof (symbol, provider_event_id, source, recorded_at, id),\n KEY idx_market_corporate_action_announcement (symbol, announcement_date),\n KEY idx_market_corporate_action_observed (recorded_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_trading_calendar_snapshots (\n calendar_ref VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n content_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n market VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n start_date DATE NOT NULL,\n end_date DATE NOT NULL,\n source VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n adapter_version VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n schema_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n quality_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n fetched_at DATETIME(6) NOT NULL,\n observed_at DATETIME(6) NOT NULL,\n payload_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n PRIMARY KEY (calendar_ref),\n KEY idx_market_calendar_identity_observed (market, start_date, end_date, observed_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_daily_bars_close_series_snapshots (\n snapshot_ref VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n manifest_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n payload_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n manifest_schema_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n payload_schema_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n manifest_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n payload_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),\n PRIMARY KEY (snapshot_ref)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_authorization_policy_versions (\n policy_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_version VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n payload_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n payload_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n created_at DATETIME(6) NOT NULL,\n PRIMARY KEY (policy_type, policy_ref, policy_version),\n KEY idx_market_data_policy_versions_created (policy_type, policy_ref, created_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_current_authorization_policy_versions (\n policy_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_version VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n updated_at DATETIME(6) NOT NULL,\n PRIMARY KEY (policy_type, policy_ref),\n KEY idx_market_data_current_policy_version (policy_type, policy_ref, policy_version),\n CONSTRAINT fk_market_data_current_policy_version\n FOREIGN KEY (policy_type, policy_ref, policy_version)\n REFERENCES market_data_authorization_policy_versions (policy_type, policy_ref, policy_version)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_authorization_decisions (\n authorization_ref VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n subject_ref VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n resource_ref VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n purpose_code VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_version VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n decided_at DATETIME(6) NOT NULL,\n expires_at DATETIME(6) NULL,\n decision_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n authorization_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n policy_snapshot_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n record_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n PRIMARY KEY (authorization_ref),\n KEY idx_market_data_auth_subject_resource (subject_ref, resource_ref, purpose_code),\n KEY idx_market_data_auth_expiry (expires_at)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_authorization_revocations (\n authorization_ref VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n revoked_at DATETIME(6) NOT NULL,\n revoked_by VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n reason_code VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n PRIMARY KEY (authorization_ref),\n KEY idx_market_data_auth_revoked_at (revoked_at),\n CONSTRAINT fk_market_data_auth_revocation_decision\n FOREIGN KEY (authorization_ref) REFERENCES market_data_authorization_decisions (authorization_ref)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_authorization_policy_publications (\n id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n policy_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n policy_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n previous_policy_version VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,\n new_policy_version VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n payload_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n actor_ref VARCHAR(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,\n request_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,\n occurred_at DATETIME(6) NOT NULL,\n PRIMARY KEY (id),\n KEY idx_market_data_policy_publication_time (occurred_at, id),\n KEY idx_market_data_policy_publication_request (request_id),\n KEY idx_market_data_policy_publication_version (policy_type, policy_ref, new_policy_version)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+			"CREATE TABLE market_data_valuation_versions (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, request_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, source VARCHAR(64) NOT NULL, revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, recorded_at DATETIME(6) NOT NULL, fetched_at DATETIME(6) NOT NULL, quality_status VARCHAR(16) NOT NULL, metadata JSON NOT NULL, PRIMARY KEY (id), KEY idx_market_valuation_asof (request_fingerprint, recorded_at), KEY idx_market_valuation_identity_asof (request_fingerprint, source, recorded_at, id), KEY idx_market_valuation_observed (recorded_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 		},
-		{
-			Version: 3, Description: "valuation snapshot revision history",
-			Statements: []string{
-				"CREATE TABLE IF NOT EXISTS market_data_valuation_versions (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, request_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, source VARCHAR(64) NOT NULL, revision_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, recorded_at DATETIME(6) NOT NULL, fetched_at DATETIME(6) NOT NULL, quality_status VARCHAR(16) NOT NULL, metadata JSON NOT NULL, PRIMARY KEY (id), KEY idx_market_valuation_asof (request_fingerprint, recorded_at), KEY idx_market_valuation_identity_asof (request_fingerprint, source, recorded_at, id), KEY idx_market_valuation_observed (recorded_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-			},
+	}, {
+		// 共享不可变快照存储按 payload_kind 分流后承载多种 Payload。
+		//
+		// 表名仍保留 close-series 字样：改名需要独占一条迁移语句（DDL 在 MySQL 中非事务），
+		// 一旦改名失败，历史里会留下 status=failed 的半完成迁移，启动即被拒绝。
+		// 因此本轮只加列，表名与历史快照保持不变；语义由 payload_kind 与文档承担。
+		//
+		// DEFAULT 只服务于本迁移对历史行的回填（历史行确实都是 close-series）。
+		// 所有写入路径必须显式给出 payload_kind，不得依赖默认值。
+		Version:     2,
+		Description: "add payload_kind to the shared immutable snapshot store",
+		Statements: []string{
+			"ALTER TABLE market_data_daily_bars_close_series_snapshots ADD COLUMN payload_kind VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'daily_bars_close_series' AFTER snapshot_ref",
 		},
-		{
-			Version: 4, Description: "legacy market-data index and column compatibility",
-			Operations: []platformstorage.MigrationOperation{
-				{Kind: platformstorage.MigrationOperationEnsureNonUniqueIndex, Table: "market_data_daily_bar_versions", LegacyName: "uq_market_bar_revision_content", Name: "idx_market_bar_revision_identity_asof", Columns: "symbol, trade_date, period, adjustment_basis, source, recorded_at, id"},
-				{Kind: platformstorage.MigrationOperationEnsureNonUniqueIndex, Table: "market_data_fundamental_versions", LegacyName: "uq_market_fundamental_revision_content", Name: "idx_market_fundamental_identity_asof", Columns: "symbol, report_year, report_quarter, source, recorded_at, id"},
-				{Kind: platformstorage.MigrationOperationEnsureColumn, Table: "market_data_quotes", Name: "volume_ratio", Definition: "DECIMAL(16,8) NULL"},
-				{Kind: platformstorage.MigrationOperationEnsureColumn, Table: "market_data_quotes", Name: "turnover_rate", Definition: "DECIMAL(16,8) NULL"},
-			},
+	}, {
+		Version:     3,
+		Description: "seed missing built-in access policies for Quant data snapshots",
+		Statements: []string{
+			"INSERT INTO market_data_authorization_policy_versions (policy_type, policy_ref, policy_version, payload_json, payload_hash, created_at) SELECT 'data_access', 'dailybars-v2-access', 'builtin-v1', '{\"schema_version\":\"1.0.0\",\"status\":\"approved\",\"allowed_subjects\":[\"principal:service:quant\"],\"allowed_purposes\":[\"quant_analysis\",\"risk_review\"],\"required_scopes\":[\"data:read\"],\"effective_at\":\"2020-01-01T00:00:00Z\",\"expires_at\":null}', '5facca8086e7e3427da944002242c4ac7c8b8cf951b8a715a63bdb7b0250d268', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='dailybars-v2-access')",
+			"INSERT INTO market_data_current_authorization_policy_versions (policy_type, policy_ref, policy_version, updated_at) SELECT 'data_access', 'dailybars-v2-access', 'builtin-v1', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='dailybars-v2-access')",
+			"INSERT INTO market_data_authorization_policy_versions (policy_type, policy_ref, policy_version, payload_json, payload_hash, created_at) SELECT 'data_access', 'security-status-facts-access', 'builtin-v1', '{\"schema_version\":\"1.0.0\",\"status\":\"approved\",\"allowed_subjects\":[\"principal:service:quant\"],\"allowed_purposes\":[\"risk_review\"],\"required_scopes\":[\"data:read\"],\"effective_at\":\"2020-01-01T00:00:00Z\",\"expires_at\":null}', 'a1ae2012d2352c6c3a3a5df9570367ab17200ff4f9375eec706f5c90d1ba7946', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='security-status-facts-access')",
+			"INSERT INTO market_data_current_authorization_policy_versions (policy_type, policy_ref, policy_version, updated_at) SELECT 'data_access', 'security-status-facts-access', 'builtin-v1', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='security-status-facts-access')",
+			"INSERT INTO market_data_authorization_policy_versions (policy_type, policy_ref, policy_version, payload_json, payload_hash, created_at) SELECT 'data_access', 'order-book-facts-access', 'builtin-v1', '{\"schema_version\":\"1.0.0\",\"status\":\"approved\",\"allowed_subjects\":[\"principal:service:quant\"],\"allowed_purposes\":[\"risk_review\"],\"required_scopes\":[\"data:read\"],\"effective_at\":\"2020-01-01T00:00:00Z\",\"expires_at\":null}', 'a1ae2012d2352c6c3a3a5df9570367ab17200ff4f9375eec706f5c90d1ba7946', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='order-book-facts-access')",
+			"INSERT INTO market_data_current_authorization_policy_versions (policy_type, policy_ref, policy_version, updated_at) SELECT 'data_access', 'order-book-facts-access', 'builtin-v1', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='order-book-facts-access')",
+			"INSERT INTO market_data_authorization_policy_versions (policy_type, policy_ref, policy_version, payload_json, payload_hash, created_at) SELECT 'data_access', 'limit-pool-facts-access', 'builtin-v1', '{\"schema_version\":\"1.0.0\",\"status\":\"approved\",\"allowed_subjects\":[\"principal:service:quant\"],\"allowed_purposes\":[\"risk_review\"],\"required_scopes\":[\"data:read\"],\"effective_at\":\"2020-01-01T00:00:00Z\",\"expires_at\":null}', 'a1ae2012d2352c6c3a3a5df9570367ab17200ff4f9375eec706f5c90d1ba7946', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='limit-pool-facts-access')",
+			"INSERT INTO market_data_current_authorization_policy_versions (policy_type, policy_ref, policy_version, updated_at) SELECT 'data_access', 'limit-pool-facts-access', 'builtin-v1', '2020-01-01 00:00:00.000000' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM market_data_current_authorization_policy_versions WHERE policy_type='data_access' AND policy_ref='limit-pool-facts-access')",
 		},
-		{
-			Version: 5, Description: "immutable trading-calendar content snapshots",
-			Statements: []string{
-				`CREATE TABLE IF NOT EXISTS market_data_trading_calendar_snapshots (
- calendar_ref VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- content_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- market VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- start_date DATE NOT NULL,
- end_date DATE NOT NULL,
- source VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- adapter_version VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- schema_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- quality_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- fetched_at DATETIME(6) NOT NULL,
- observed_at DATETIME(6) NOT NULL,
- payload_json LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
- PRIMARY KEY (calendar_ref),
- KEY idx_market_calendar_identity_observed (market, start_date, end_date, observed_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-			},
-		},
-	}
+	}}
 }
-
-// Migrate 保留给独立 Data 命令使用；Root Server 应注册 MigrationDefinitions 到统一 Registry。
-func (s *Store) Migrate(ctx context.Context) error {
-	if s == nil || s.db == nil {
-		return nil
-	}
-	return platformstorage.ApplyMigrations(ctx, s.db, "market_data", MigrationDefinitions())
-}
-
 func (s *Store) SaveQuote(ctx context.Context, q *model.Quote) error {
 	if s == nil || s.db == nil {
 		return nil
@@ -425,7 +265,10 @@ func (s *Store) UpsertBars(ctx context.Context, bars []model.DailyBar) error {
 	defer tx.Rollback()
 	stmt := `INSERT INTO market_data_daily_bars (symbol,trade_date,period,adjustment_basis,source,open_price,high_price,low_price,close_price,volume_shares,amount_cny,change_percent,fetched_at,normalized_at,quality_status,metadata) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE open_price=VALUES(open_price),high_price=VALUES(high_price),low_price=VALUES(low_price),close_price=VALUES(close_price),volume_shares=VALUES(volume_shares),amount_cny=VALUES(amount_cny),change_percent=VALUES(change_percent),fetched_at=VALUES(fetched_at),normalized_at=VALUES(normalized_at),quality_status=VALUES(quality_status),metadata=VALUES(metadata)`
 	versionStmt := `INSERT INTO market_data_daily_bar_versions (symbol,trade_date,period,adjustment_basis,source,revision_hash,recorded_at,open_price,high_price,low_price,close_price,volume_shares,amount_cny,change_percent,fetched_at,normalized_at,quality_status,metadata) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?)`
-	for _, bar := range bars {
+	for index := range bars {
+		ensureSystemObservedAt(&bars[index].SystemObservedAt, bars[index].FetchedAt)
+		bar := bars[index]
+		bar.RecordedAt = nil
 		metadata, e := marshalDailyBarMetadata(bar)
 		if e != nil {
 			return e
@@ -466,6 +309,7 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.NormalizedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	payload, err := marshalDailyBarMetadata(fingerprint)
 	if err != nil {
 		return "", err
@@ -474,10 +318,43 @@ func dailyBarRevisionHash(bar model.DailyBar) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// ListBarsAsOf returns the latest recorded revision per source and date that was
-// already observed by the service at asOf. It deliberately returns different
-// providers independently; provider-priority resolution remains a service concern.
+// ListBarsAsOf 返回请求区间内的全部本地日线修订。
+// recorded_at 只作审计和稳定排序；Service 比较同一来源、交易日的业务内容，
+// 内容冲突时排除该来源日期，避免把最后入库版本误当成历史业务版本。
 func (s *Store) ListBarsAsOf(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int) ([]model.DailyBar, error) {
+	return s.listBarsAsOf(ctx, symbol, start, end, adjust, asOf, limit, nil)
+}
+
+// ListBarsAsOfFromSources restricts PIT reconstruction to the exact source allowlist
+// captured by the caller's immutable ResourcePolicy snapshot.
+func (s *Store) ListBarsAsOfFromSources(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int, sources []string) ([]model.DailyBar, error) {
+	if !validDailyBarSourceAllowlist(sources) {
+		return nil, errors.New("daily-bar source allowlist must be canonical, sorted and unique")
+	}
+	return s.listBarsAsOf(ctx, symbol, start, end, adjust, asOf, limit, sources)
+}
+
+func validDailyBarSourceAllowlist(values []string) bool {
+	if len(values) == 0 {
+		return false
+	}
+	for index, value := range values {
+		if value == "" || strings.TrimSpace(value) != value {
+			return false
+		}
+		for _, char := range value {
+			if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
+				return false
+			}
+		}
+		if index > 0 && values[index-1] >= value {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Store) listBarsAsOf(ctx context.Context, symbol, start, end string, adjust model.AdjustmentBasis, asOf time.Time, limit int, allowedSources []string) ([]model.DailyBar, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB store disabled")
 	}
@@ -487,33 +364,24 @@ func (s *Store) ListBarsAsOf(ctx context.Context, symbol, start, end string, adj
 	if limit < 0 {
 		return nil, errors.New("daily-bar as-of limit must not be negative")
 	}
-	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
+	// 不在 SQL 层按 recorded_at 截断修订；否则 Service 无法发现同一业务日期的冲突内容。
+	// 全量读取该请求日期范围内的日线修订，再由 Service 按业务内容消歧。
 	query := `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_daily_bar_versions AS v
 WHERE v.symbol=? AND v.adjustment_basis=?
   AND (?='' OR v.trade_date>=?) AND (?='' OR v.trade_date<=?)
-  AND v.recorded_at<=?
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_daily_bar_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.trade_date=v.trade_date
-      AND newer.period=v.period AND newer.adjustment_basis=v.adjustment_basis
-      AND newer.source=v.source AND newer.recorded_at<=?
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
 ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
-	args := []any{symbol, string(adjust), start, start, end, end, asOfText, asOfText}
-	if limit > 0 {
-		// PIT 查询需要比较多个来源的同日修订后再择取一致的来源序列。
-		// 为多个 Provider 预留行数，避免 LIMIT 先截断低优先级来源而误判覆盖不足。
-		if limit > int(^uint(0)>>1)/16 {
-			return nil, errors.New("daily-bar as-of limit overflows query row limit")
+	args := []any{symbol, string(adjust), start, start, end, end}
+	if len(allowedSources) > 0 {
+		placeholders := strings.TrimRight(strings.Repeat("?,", len(allowedSources)), ",")
+		query = strings.Replace(query, "\nORDER BY", "\n  AND v.source IN ("+placeholders+")\nORDER BY", 1)
+		for _, source := range allowedSources {
+			args = append(args, source)
 		}
-		query += ` LIMIT ?`
-		args = append(args, limit*16)
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query daily-bar revisions as of %s: %w", asOfText, err)
+		return nil, fmt.Errorf("query latest daily-bar revisions for historical trade-date window: %w", err)
 	}
 	defer rows.Close()
 	out := []model.DailyBar{}
@@ -525,14 +393,14 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 		}
 		var bar model.DailyBar
 		if err := unmarshalDailyBarMetadata(metadata, &bar); err != nil {
-			// Keep other source/date versions usable if one historic metadata blob is damaged.
-			continue
+			// PIT 查询不能跳过损坏修订后回退到较旧版本，否则可能把未知的新版本伪装成历史最新值。
+			return nil, fmt.Errorf("decode daily-bar revision metadata: %w", err)
 		}
 		recordedAt, err := time.ParseInLocation("2006-01-02 15:04:05.000000", recordedAtText, time.UTC)
 		if err != nil {
 			return nil, fmt.Errorf("parse daily-bar record timestamp: %w", err)
 		}
-		bar.SystemObservedAt = &recordedAt
+		bar.RecordedAt = &recordedAt
 		out = append(out, bar)
 	}
 	if err := rows.Err(); err != nil {
@@ -543,9 +411,15 @@ ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 
 func fundamentalsRevisionHash(snapshot model.FundamentalsSnapshot) (string, error) {
 	fingerprint := snapshot
+	fingerprint.Sections = append([]model.FundamentalSection(nil), fingerprint.Sections...)
 	fingerprint.NormalizeInstantsUTC()
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
+	for index := range fingerprint.Sections {
+		fingerprint.Sections[index].FetchedAt = nil
+		fingerprint.Sections[index].SystemObservedAt = nil
+	}
 	payload, err := json.Marshal(fingerprint)
 	if err != nil {
 		return "", err
@@ -566,9 +440,10 @@ func (s *Store) SaveFundamentals(ctx context.Context, snapshot *model.Fundamenta
 		snapshot.Quarter < 1 || snapshot.Quarter > 4 || snapshot.FetchedAt.IsZero() {
 		return errors.New("fundamentals snapshot identity, period, source or fetched_at is invalid")
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
 	stored.NormalizeInstantsUTC()
-	stored.SystemObservedAt = nil
+	stored.RecordedAt = nil
 	metadata, err := json.Marshal(&stored)
 	if err != nil {
 		return err
@@ -604,11 +479,12 @@ VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`,
 	return tx.Commit()
 }
 
-// ListFundamentalsAsOf 读取截至系统观察时点、每个来源当时最新的报告版本。
+// ListFundamentalsAsOf 返回该报告期的全部本地版本；业务截止和修订版本选择由 Service 按来源可用时间完成。
 func valuationRevisionHash(snapshot model.ValuationSnapshot) (string, error) {
 	fingerprint := snapshot
 	fingerprint.FetchedAt = time.Time{}
 	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
 	fingerprint.Items = append([]model.ValuationItem(nil), snapshot.Items...)
 	for index := range fingerprint.Items {
 		fingerprint.Items[index].FetchedAt = time.Time{}
@@ -659,8 +535,9 @@ func (s *Store) SaveValuations(ctx context.Context, snapshot *model.ValuationSna
 	if err != nil {
 		return err
 	}
+	ensureSystemObservedAt(&snapshot.SystemObservedAt, snapshot.FetchedAt)
 	stored := *snapshot
-	stored.SystemObservedAt = nil
+	stored.RecordedAt = nil
 	metadata, err := json.Marshal(&stored)
 	if err != nil {
 		return err
@@ -692,7 +569,7 @@ func (s *Store) SaveValuations(ctx context.Context, snapshot *model.ValuationSna
 	return tx.Commit()
 }
 
-// ListValuationsAsOf 返回系统观察截止时点前、每个 Provider 当时最新的同一请求快照。
+// ListValuationsAsOf 返回同一请求的全部本地版本；Service 按 Provider 业务时间选择历史版本，recorded_at 仅作审计。
 func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf time.Time) ([]model.ValuationSnapshot, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB valuation revision storage disabled")
@@ -705,8 +582,8 @@ func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf t
 		return nil, err
 	}
 	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
-	rows, err := s.db.QueryContext(ctx, "SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f') FROM market_data_valuation_versions AS v WHERE v.request_fingerprint=? AND v.recorded_at<=? AND NOT EXISTS (SELECT 1 FROM market_data_valuation_versions AS newer WHERE newer.request_fingerprint=v.request_fingerprint AND newer.source=v.source AND newer.recorded_at<=? AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))) ORDER BY v.recorded_at DESC, v.source ASC",
-		fingerprint, asOfText, asOfText)
+	rows, err := s.db.QueryContext(ctx, "SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f') FROM market_data_valuation_versions AS v WHERE v.request_fingerprint=? ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC",
+		fingerprint)
 	if err != nil {
 		return nil, fmt.Errorf("query valuation revisions as of %s: %w", asOfText, err)
 	}
@@ -726,7 +603,7 @@ func (s *Store) ListValuationsAsOf(ctx context.Context, symbols []string, asOf t
 		if err != nil {
 			return nil, fmt.Errorf("parse valuation record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {
@@ -746,16 +623,11 @@ func (s *Store) ListFundamentalsAsOf(ctx context.Context, symbol string, year, q
 		return nil, errors.New("fundamentals report period is invalid")
 	}
 	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
+	// recorded_at 是系统入库审计时间，不能用来拒绝事后补采，也不能决定历史版本优先级。
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_fundamental_versions AS v
-WHERE v.symbol=? AND v.report_year=? AND v.report_quarter=? AND v.recorded_at<=?
-  AND NOT EXISTS (
-    SELECT 1 FROM market_data_fundamental_versions AS newer
-    WHERE newer.symbol=v.symbol AND newer.report_year=v.report_year AND newer.report_quarter=v.report_quarter
-      AND newer.source=v.source AND newer.recorded_at<=?
-      AND (newer.recorded_at>v.recorded_at OR (newer.recorded_at=v.recorded_at AND newer.id>v.id))
-  )
-ORDER BY v.recorded_at DESC, v.source ASC`, symbol, year, quarter, asOfText, asOfText)
+WHERE v.symbol=? AND v.report_year=? AND v.report_quarter=?
+ORDER BY v.recorded_at DESC, v.source ASC, v.id DESC`, symbol, year, quarter)
 	if err != nil {
 		return nil, fmt.Errorf("query fundamentals revisions as of %s: %w", asOfText, err)
 	}
@@ -776,7 +648,7 @@ ORDER BY v.recorded_at DESC, v.source ASC`, symbol, year, quarter, asOfText, asO
 		if err != nil {
 			return nil, fmt.Errorf("parse fundamentals record timestamp: %w", err)
 		}
-		snapshot.SystemObservedAt = &recordedAt
+		snapshot.RecordedAt = &recordedAt
 		out = append(out, snapshot)
 	}
 	if err := rows.Err(); err != nil {
