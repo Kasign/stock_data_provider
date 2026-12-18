@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.2.0"
+	DailyBarsCloseSeriesPayloadSchemaVersion = "1.4.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -65,10 +65,11 @@ type DailyBarsCloseSeriesBar struct {
 	CloseEvidence        DailyBarsCloseSeriesDecimalEvidence `json:"close_evidence"`
 	SourceRef            string                              `json:"source_ref"`
 	NormalizationVersion string                              `json:"normalization_version"`
-	FetchedAt            string                              `json:"fetched_at"`
-	NormalizedAt         string                              `json:"normalized_at"`
+	FetchedAt            *string                             `json:"fetched_at,omitempty"`
+	NormalizedAt         *string                             `json:"normalized_at,omitempty"`
+	RecordedAt           *string                             `json:"recorded_at,omitempty"`
 	ProviderTime         *string                             `json:"provider_time"`
-	SystemObservedAt     *string                             `json:"system_observed_at"`
+	SystemObservedAt     *string                             `json:"system_observed_at,omitempty"`
 	QualityStatus        QualityStatus                       `json:"quality_status"`
 	QualityReasons       []string                            `json:"quality_reasons"`
 }
@@ -221,12 +222,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d has no normalization version", index),
 			)
 		}
-		if bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
-			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
-				CloseSeriesInputPITUnavailable,
-				fmt.Sprintf("daily-bars close snapshot bar %d is missing collection/normalization audit timestamps", index),
-			)
-		}
 		// ProviderTime 是唯一用于 PIT 准入的来源业务时间；本地采集、归一化和观察时间只作审计。
 		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
@@ -240,7 +235,7 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d source data-ready time is after the requested PIT cutoff", index),
 			)
 		}
-		// FetchedAt/NormalizedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
+		// FetchedAt/NormalizedAt/RecordedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,
@@ -264,8 +259,9 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			CloseEvidence:        evidence,
 			SourceRef:            bar.Source,
 			NormalizationVersion: bar.NormalizationVersion,
-			FetchedAt:            canonicalCloseSeriesTime(bar.FetchedAt),
-			NormalizedAt:         canonicalCloseSeriesTime(bar.NormalizedAt),
+			FetchedAt:            optionalCloseSeriesTimeValue(bar.FetchedAt),
+			NormalizedAt:         optionalCloseSeriesTimeValue(bar.NormalizedAt),
+			RecordedAt:           optionalCloseSeriesTime(bar.RecordedAt),
 			ProviderTime:         optionalCloseSeriesTime(bar.ProviderTime),
 			SystemObservedAt:     optionalCloseSeriesTime(bar.SystemObservedAt),
 			QualityStatus:        bar.QualityStatus,
@@ -385,6 +381,14 @@ func optionalCloseSeriesTime(value *time.Time) *string {
 		return nil
 	}
 	formatted := canonicalCloseSeriesTime(*value)
+	return &formatted
+}
+
+func optionalCloseSeriesTimeValue(value time.Time) *string {
+	if value.IsZero() {
+		return nil
+	}
+	formatted := canonicalCloseSeriesTime(value)
 	return &formatted
 }
 

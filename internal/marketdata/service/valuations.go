@@ -28,13 +28,23 @@ func validateValuationSnapshot(requested []string, snapshot *model.ValuationSnap
 }
 
 func validateValuationSnapshotAt(requested []string, snapshot *model.ValuationSnapshot, now time.Time) error {
+	return validateValuationSnapshotWithAuditAt(requested, snapshot, now, true)
+}
+
+// validateValuationSnapshotForPITAt 只校验来源业务时间与估值内容，不让本地采集审计字段阻断历史读取。
+func validateValuationSnapshotForPITAt(requested []string, snapshot *model.ValuationSnapshot, now time.Time) error {
+	return validateValuationSnapshotWithAuditAt(requested, snapshot, now, false)
+}
+
+func validateValuationSnapshotWithAuditAt(requested []string, snapshot *model.ValuationSnapshot, now time.Time, validateAudit bool) error {
 	if snapshot == nil {
 		return errors.New("valuation provider returned an empty snapshot")
 	}
-	if strings.TrimSpace(snapshot.Source) == "" || !hasIdentifiableSourceVersion(snapshot.SourceVersion) || snapshot.FetchedAt.IsZero() {
-		return errors.New("valuation snapshot source, source_version or fetched_at is missing")
+	if strings.TrimSpace(snapshot.Source) == "" || !hasIdentifiableSourceVersion(snapshot.SourceVersion) ||
+		(validateAudit && snapshot.FetchedAt.IsZero()) {
+		return errors.New("valuation snapshot source, source_version or required fetched_at is missing")
 	}
-	if snapshot.FetchedAt.After(now.Add(5 * time.Minute)) {
+	if validateAudit && snapshot.FetchedAt.After(now.Add(5*time.Minute)) {
 		return errors.New("valuation snapshot fetched_at is in the future")
 	}
 	if snapshot.ProviderReportDate != "" {
@@ -91,10 +101,11 @@ func validateValuationSnapshotAt(requested []string, snapshot *model.ValuationSn
 		}
 		seen[symbol] = struct{}{}
 		if item.Code != strings.Split(symbol, ".")[0] || strings.TrimSpace(item.Source) == "" ||
-			item.Source != snapshot.Source || item.SourceVersion != snapshot.SourceVersion || item.FetchedAt.IsZero() {
+			item.Source != snapshot.Source || item.SourceVersion != snapshot.SourceVersion ||
+			(validateAudit && item.FetchedAt.IsZero()) {
 			return fmt.Errorf("valuation item %s has inconsistent identity/source/version metadata", symbol)
 		}
-		if item.FetchedAt.After(now.Add(5 * time.Minute)) {
+		if validateAudit && item.FetchedAt.After(now.Add(5*time.Minute)) {
 			return fmt.Errorf("valuation item %s fetched_at is in the future", symbol)
 		}
 		if item.QualityStatus != model.QualityValid && item.QualityStatus != model.QualityDegraded {
@@ -230,7 +241,7 @@ func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model
 // ValuationsAsOf 只读取本地估值修订，不回源实时 Provider；历史准入按来源业务时间判断，采集/入库时间只作审计。
 func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf, now time.Time) bool {
 	// SystemObservedAt/FetchedAt 仅保留采集审计，不作为历史业务可用性门槛。
-	if candidate == nil || asOf.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
+	if candidate == nil || asOf.IsZero() || validateValuationSnapshotForPITAt(symbols, candidate, now) != nil {
 		return false
 	}
 	// ProviderTimestamp 是五项估值指标中最新的来源更新时间：它不表示每项指标都在该时刻更新，
@@ -311,7 +322,7 @@ func valuationSourceHasUnknownAvailabilityRevision(
 			candidate.ProviderTimestamp != nil || candidate.ProviderReportDate != "" {
 			continue
 		}
-		if validateValuationSnapshotAt(symbols, candidate, now) == nil {
+		if validateValuationSnapshotForPITAt(symbols, candidate, now) == nil {
 			return true
 		}
 	}

@@ -320,4 +320,25 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 	if bars[0].FetchedAt.Before(cutoff) {
 		t.Fatalf("fixture must prove collection happened after cutoff: fetched_at=%s cutoff=%s", bars[0].FetchedAt, cutoff)
 	}
+
+	// 历史修订即使缺少本地采集/归一化/观察时间，也不能因此被排除；来源业务时间仍是准入依据。
+	if _, err := db.ExecContext(ctx, `UPDATE market_data_daily_bar_versions
+SET metadata=JSON_REMOVE(metadata, '$.fetched_at', '$.normalized_at', '$.system_observed_at')
+WHERE symbol=? AND trade_date=? AND source=? AND close_price=?`,
+		"600519.SH", "2026-12-11", historical.Source, historical.Close); err != nil {
+		t.Fatalf("remove optional audit timestamps from historical revision fixture: %v", err)
+	}
+	bars, _, err = svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff)
+	if err != nil {
+		t.Fatalf("PIT rejected historical business data because local audit timestamps are absent: %v", err)
+	}
+	if len(bars) != 1 || bars[0].TradeDate != "2026-12-11" || bars[0].Close != historical.Close {
+		t.Fatalf("PIT result after removing local audit timestamps=%+v, want the historical business revision", bars)
+	}
+	if !bars[0].FetchedAt.IsZero() || !bars[0].NormalizedAt.IsZero() || bars[0].SystemObservedAt != nil {
+		t.Fatalf("fixture unexpectedly retained removed audit timestamps: %+v", bars[0])
+	}
+	if bars[0].RecordedAt == nil || bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(sourceReadyAt) {
+		t.Fatalf("PIT must retain independent database/source audit timestamps: %+v", bars[0])
+	}
 }

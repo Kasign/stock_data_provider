@@ -37,9 +37,14 @@ var (
 )
 
 type CloseSeriesBar struct {
-	TradeDate     string
-	Close         string
-	QualityStatus string
+	TradeDate        string
+	Close            string
+	ProviderTime     string
+	FetchedAt        *string
+	NormalizedAt     *string
+	RecordedAt       *string
+	SystemObservedAt *string
+	QualityStatus    string
 }
 
 type CloseSeriesSource struct {

@@ -61,6 +61,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 		bars[index] = application.CloseSeriesBar{
 			TradeDate:     time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
 			Close:         close,
+			ProviderTime:  "2026-11-22T23:59:00Z",
 			QualityStatus: "valid",
 		}
 	}
@@ -71,7 +72,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           factorStageSnapshotRef,
 		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.2.0",
+		PayloadSchemaVersion:  "1.4.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           QuantPurposeCode,

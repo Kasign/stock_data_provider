@@ -242,6 +242,26 @@ func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameAvailableAt(t 
 	}
 }
 
+func TestRebuildAdjustedDailyBarsPITDoesNotRequireLocalAuditTimestamps(t *testing.T) {
+	available := time.Date(2025, 7, 1, 9, 0, 0, 0, time.UTC)
+	raw := []model.DailyBar{{
+		Symbol: "600519.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,
+		Source: "tushare", SourceVersion: "tushare-test-v1", AdjustmentBasis: model.AdjustmentNone,
+	}}
+	factor := model.AdjustmentFactor{
+		Symbol: "600519.SH", TradeDate: "2025-07-01", Factor: 2,
+		Basis: model.AdjustmentFactorBackward, Source: "tushare", SourceVersion: "tushare-test-v1",
+		AvailableAt: &available, QualityStatus: model.QualityValid,
+	}
+	got, err := rebuildAdjustedDailyBarsPIT(raw, []model.AdjustmentFactor{factor}, model.AdjustmentBackward, "2025-07-01")
+	if err != nil {
+		t.Fatalf("PIT must accept source-timed factor without local audit timestamps: %v", err)
+	}
+	if len(got) != 1 || got[0].Close != 20 || got[0].AdjustmentFactorSystemObservedAt != nil {
+		t.Fatalf("PIT factor result must preserve missing observation metadata without rejecting business data: %+v", got)
+	}
+}
+
 func TestRebuildAdjustedDailyBarsPITPrefersLatestAvailableAtOverLaterObservation(t *testing.T) {
 	raw := []model.DailyBar{{
 		Symbol: "600036.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,

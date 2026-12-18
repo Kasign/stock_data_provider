@@ -412,6 +412,7 @@ func TestNewsAvailabilityProductionChainMariaDBIntegration(t *testing.T) {
 		EndpointAuthorizationRef: "personal-use:" + sourceID,
 		VersionBindingRef:        "test-only:snapshot-sha256",
 		VersionBindingVerified:   true,
+		VersionBindingProofHash:  strings.Repeat("c", 64),
 		RawResponseSampleHash:    bodyHash,
 		Status:                   newsapp.AvailabilitySourceQualificationQualified,
 		EffectiveAt:              effectiveAt,
