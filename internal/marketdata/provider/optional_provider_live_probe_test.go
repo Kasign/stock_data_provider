@@ -1460,7 +1460,7 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 			"system_observed_at": nonePayload.SystemObservedAt,
 			"quality_status":     nonePayload.QualityStatus,
 		}
-		return len(up.Items) + len(down.Items), nonePayload.QualityStatus, qualityNotes, nil
+		return len(up.Items) + len(down.Items), model.QualityStatus(nonePayload.QualityStatus), qualityNotes, nil
 	})
 
 	run("dragon_tiger", func() (int, model.QualityStatus, []string, error) {
