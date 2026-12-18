@@ -61,6 +61,14 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 	if needsSecurity && !validSecurityRef(plan.Security) {
 		return errors.New("行情、财务和证券信息检索必须先解析出唯一且字段完整的证券")
 	}
+	if _, requested := seen[DomainQuote]; requested {
+		if plan.AnalysisTime.Mode != AnalysisTimeCurrent && plan.AnalysisTime.AsOf.Before(plan.AnalysisTime.SystemAsOf) {
+			return errors.New("当前 Quote 不支持历史时点；历史行情必须使用 DailyBars")
+		}
+		if plan.AnalysisTime.WindowFrom != nil {
+			return errors.New("当前 Quote 不支持时间范围查询")
+		}
+	}
 	if _, requested := seen[DomainDailyBars]; requested {
 		if plan.DailyBarsLimit < 1 || plan.DailyBarsLimit > 2000 {
 			return errors.New("日线查询条数必须在 1–2000 之间")

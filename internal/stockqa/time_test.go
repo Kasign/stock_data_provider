@@ -108,6 +108,26 @@ type failingTimeSource struct{}
 
 func (failingTimeSource) NowUTC(context.Context) (time.Time, error) { return time.Time{}, errors.New("clock unavailable") }
 
+func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	nonUTC := AnalysisTime{
+		SystemAsOf: now.In(time.FixedZone("UTC+8", 8*60*60)),
+		AsOf: now,
+		Mode: AnalysisTimeCurrent,
+	}
+	if err := ValidateAnalysisTime(nonUTC); err == nil {
+		t.Fatal("non-UTC SystemAsOf unexpectedly accepted")
+	}
+	invalidMode := AnalysisTime{SystemAsOf: now, AsOf: now, Mode: "client"}
+	if err := ValidateAnalysisTime(invalidMode); err == nil {
+		t.Fatal("unknown time mode unexpectedly accepted")
+	}
+	missingWindow := AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeLookback}
+	if err := ValidateAnalysisTime(missingWindow); err == nil {
+		t.Fatal("lookback mode without WindowFrom unexpectedly accepted")
+	}
+}
+
 func TestValidateAnalysisTimeRejectsFutureAndReversedWindow(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	future := AnalysisTime{SystemAsOf: now, AsOf: now.Add(time.Second)}

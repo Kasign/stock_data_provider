@@ -122,12 +122,26 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
 		return errors.New("SystemAsOf 和 AsOf 必须有值")
 	}
+	if value.SystemAsOf.Location() != time.UTC || value.AsOf.Location() != time.UTC {
+		return errors.New("SystemAsOf 和 AsOf 必须统一使用 UTC")
+	}
+	switch value.Mode {
+	case AnalysisTimeCurrent, AnalysisTimeDate, AnalysisTimeInstant, AnalysisTimeLookback:
+	default:
+		return errors.New("分析时点来源类型无效")
+	}
+	if (value.Mode == AnalysisTimeLookback) != (value.WindowFrom != nil) {
+		return errors.New("近 N 天模式必须且只能提供 WindowFrom")
+	}
 	if value.AsOf.After(value.SystemAsOf) {
 		return errors.New("AsOf 不能晚于 SystemAsOf")
 	}
 	if value.WindowFrom != nil {
 		if value.WindowFrom.IsZero() {
 			return errors.New("WindowFrom 不能是零时间")
+		}
+		if value.WindowFrom.Location() != time.UTC {
+			return errors.New("WindowFrom 必须使用 UTC")
 		}
 		if value.WindowFrom.After(value.AsOf) {
 			return errors.New("WindowFrom 不能晚于 AsOf")

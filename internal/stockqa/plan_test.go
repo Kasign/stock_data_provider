@@ -46,6 +46,17 @@ func TestValidateQuestionPlanRejectsUnresolvedOrUnboundedPlan(t *testing.T) {
 	}
 }
 
+func TestValidateQuestionPlanRejectsHistoricalCurrentQuote(t *testing.T) {
+	plan := validPlan()
+	plan.Domains = []DataDomain{DomainQuote}
+	plan.DailyBarsLimit = 0
+	plan.AnalysisTime.AsOf = plan.AnalysisTime.SystemAsOf.Add(-24 * time.Hour)
+	plan.AnalysisTime.Mode = AnalysisTimeDate
+	if err := ValidateQuestionPlan(plan); err == nil {
+		t.Fatal("historical current Quote plan unexpectedly accepted")
+	}
+}
+
 func TestValidateQuestionPlanAllowsGeneralKnowledgeWithoutSecurity(t *testing.T) {
 	plan := validPlan()
 	plan.Domains = []DataDomain{DomainGeneral}
