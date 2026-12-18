@@ -136,6 +136,9 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.AsOf.After(value.SystemAsOf) {
 		return errors.New("AsOf 不能晚于 SystemAsOf")
 	}
+	if (value.Mode == AnalysisTimeCurrent || value.Mode == AnalysisTimeLookback) && !value.AsOf.Equal(value.SystemAsOf) {
+		return errors.New("当前时点和近 N 天模式的 AsOf 必须锚定 SystemAsOf")
+	}
 	if value.WindowFrom != nil {
 		if value.WindowFrom.IsZero() {
 			return errors.New("WindowFrom 不能是零时间")

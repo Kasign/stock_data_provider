@@ -118,6 +118,10 @@ func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 	if err := ValidateAnalysisTime(nonUTC); err == nil {
 		t.Fatal("non-UTC SystemAsOf unexpectedly accepted")
 	}
+	currentMismatch := AnalysisTime{SystemAsOf: now, AsOf: now.Add(-time.Second), Mode: AnalysisTimeCurrent}
+	if err := ValidateAnalysisTime(currentMismatch); err == nil {
+		t.Fatal("current mode with a different AsOf unexpectedly accepted")
+	}
 	invalidMode := AnalysisTime{SystemAsOf: now, AsOf: now, Mode: "client"}
 	if err := ValidateAnalysisTime(invalidMode); err == nil {
 		t.Fatal("unknown time mode unexpectedly accepted")
