@@ -188,6 +188,12 @@ func TestResearchDataSnapshotBatchValidateBindsAllDecisionDatesAndCalendar(t *te
 		"mixed caller": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[1].CallerRef = "service:other"
 		},
+		"padded batch caller": func(batch *ResearchDataSnapshotBatch) {
+			batch.CallerRef = " service:quant "
+		},
+		"padded child reference": func(batch *ResearchDataSnapshotBatch) {
+			batch.Snapshots[0].SnapshotRef += " "
+		},
 		"batch reference reused by child": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[0].SnapshotRef = batch.BatchSnapshotRef
 		},

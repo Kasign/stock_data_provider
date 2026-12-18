@@ -129,6 +129,7 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 		batch.PayloadSchemaVersion != ResearchDataSnapshotBatchPayloadSchemaVersion ||
 		batch.PayloadKind != ResearchDataSnapshotBatchPayloadKind ||
 		strings.TrimSpace(batch.CallerRef) == "" ||
+		batch.CallerRef != strings.TrimSpace(batch.CallerRef) ||
 		batch.PurposeCode != ResearchDataPurposeCode ||
 		batch.ResearchSystemAsOf != request.Requests[0].ResearchSystemAsOf.Format(time.RFC3339Nano) ||
 		batch.QualityStatus == "" ||
@@ -143,6 +144,9 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 			snapshot.PurposeCode != batch.PurposeCode ||
 			snapshot.ResearchSystemAsOf != batch.ResearchSystemAsOf {
 			return fmt.Errorf("research data snapshot batch child %d does not match its request or batch identity", index)
+		}
+		if strings.TrimSpace(snapshot.SnapshotRef) == "" || snapshot.SnapshotRef != strings.TrimSpace(snapshot.SnapshotRef) {
+			return fmt.Errorf("invalid child snapshot reference")
 		}
 		if snapshot.SnapshotRef == batch.BatchSnapshotRef {
 			return fmt.Errorf("research data snapshot batch reference duplicates a child snapshot reference")
