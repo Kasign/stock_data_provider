@@ -65,8 +65,8 @@ func TestSelectSecurityTradingStatusAsOfUsesSourceBusinessTimeNotCollectionTime(
 	availableAt := cutoff.Add(-time.Minute)
 	candidate := validSecurityTradingStatusSnapshotForPITTest()
 	candidate.AvailableAt = &availableAt
-	candidate.FetchedAt = lateObservedAt
-	// 本地观察时间缺失时仍按来源 AvailableAt 判断；不能把审计字段变成 PIT 准入条件。
+	candidate.FetchedAt = time.Time{}
+	// 本地采集/观察时间缺失时仍按来源 AvailableAt 判断；不能把审计字段变成 PIT 准入条件。
 	candidate.SystemObservedAt = nil
 
 	selected, err := selectSecurityTradingStatusAsOf([]model.SecurityTradingStatusSnapshot{candidate}, candidate.Symbol, candidate.TradeDate, cutoff, now)
@@ -107,15 +107,15 @@ func TestSelectSecurityTradingStatusAsOfMarksMissingSourceTimeUnavailable(t *tes
 		t.Fatalf("unknown same-source revision must block an older selected status: selected=%+v err=%v", selected, err)
 	}
 
-	// 无效的未知时间记录不能反过来阻断一条有效的历史修订。
+	// 本地采集时间缺失不能把来源可用时间未知的修订降格为可忽略记录。
 	invalidUnknown := unknown
 	invalidUnknown.FetchedAt = time.Time{}
 	selected, err = selectSecurityTradingStatusAsOf(
 		[]model.SecurityTradingStatusSnapshot{known, invalidUnknown}, known.Symbol, known.TradeDate, cutoff, now,
 	)
-	if err != nil || selected == nil || selected.Source != known.Source ||
-		selected.AvailableAt == nil || !selected.AvailableAt.Equal(knownAvailableAt) {
-		t.Fatalf("invalid unknown-time metadata must not block a valid revision: selected=%+v err=%v", selected, err)
+	if selected != nil || !errors.Is(err, ErrSecurityTradingStatusAsOfNotFound) ||
+		!strings.Contains(err.Error(), "source_business_available_time_unknown_for_selected_source") {
+		t.Fatalf("missing local collection time must not hide an unknown-time source revision: selected=%+v err=%v", selected, err)
 	}
 }
 
