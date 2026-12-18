@@ -43,6 +43,7 @@ func g3CNInfoQualification() AvailabilitySourceQualification {
 		EndpointAuthorizationRef:      "personal-use:cninfo-official-api",
 		VersionBindingRef:             "NEWS-CTR-001 1.19.1 sample",
 		VersionBindingVerified:        true,
+		VersionBindingProofHash:       strings.Repeat("f", 64),
 		RawResponseSampleHash:         strings.Repeat("e", 64),
 		Status:                        AvailabilitySourceQualificationQualified,
 		EffectiveAt:                   time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC),
