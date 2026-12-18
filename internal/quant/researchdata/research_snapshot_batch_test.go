@@ -43,19 +43,19 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	}
 	outcomeEndDate := outcomeDates[len(outcomeDates)-1]
 	return ResearchDataSnapshot{
-		SnapshotRef: snapshotRef,
+		SnapshotRef:           snapshotRef,
 		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion: ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind: ResearchDataSnapshotPayloadKind,
-		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
-		DecisionDate: request.DecisionDate,
-		DecisionAsOf: request.DecisionAsOf.Format(time.RFC3339Nano),
-		ResearchSystemAsOf: request.ResearchSystemAsOf.Format(time.RFC3339Nano),
-		HistoryStartDate: request.HistoryStartDate,
-		OutcomeEndDate: outcomeEndDate,
+		PayloadSchemaVersion:  ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:           ResearchDataSnapshotPayloadKind,
+		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
+		DecisionDate:           request.DecisionDate,
+		DecisionAsOf:           request.DecisionAsOf.Format(time.RFC3339Nano),
+		ResearchSystemAsOf:     request.ResearchSystemAsOf.Format(time.RFC3339Nano),
+		HistoryStartDate:       request.HistoryStartDate,
+		OutcomeEndDate:         outcomeEndDate,
 		FeatureAdjustmentBasis: "none", FeatureAdjustmentReferenceDate: request.DecisionDate,
 		OutcomeAdjustmentBasis: "none", OutcomeAdjustmentReferenceDate: outcomeEndDate,
-		TradingCalendarRef: "calendar:cn-a-share:2026",
+		TradingCalendarRef:  "calendar:cn-a-share:2026",
 		FeatureTradingDates: featureDates, OutcomeTradingDates: outcomeDates,
 		UniverseKind: request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
 		QualityStatus: "valid",
@@ -64,15 +64,15 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 				SecurityID: "CN-SH-600000", Symbol: "600000.SH", Name: "浦发银行",
 				ListedDate: "1999-11-10", StatusOnDecision: "listed",
 				BusinessAvailableAt: "1999-11-10T00:00:00Z",
-				SourceRef: "source:security-master:1", QualityStatus: "valid",
+				SourceRef:           "source:security-master:1", QualityStatus: "valid",
 			},
-			OutcomeBaseClose: &closeValue,
+			OutcomeBaseClose:               &closeValue,
 			OutcomeBaseBusinessAvailableAt: request.DecisionDate + "T07:00:00Z",
-			OutcomeBaseAdjustmentBasis: "none",
-			OutcomeBaseSourceRef: "source:outcome-base:" + request.DecisionDate,
-			OutcomeBaseQualityStatus: "valid",
-			OutcomeBaseEvidence: evidence,
-			FeatureBars: featureBars, OutcomeBars: outcomeBars, QualityStatus: "valid",
+			OutcomeBaseAdjustmentBasis:     "none",
+			OutcomeBaseSourceRef:           "source:outcome-base:" + request.DecisionDate,
+			OutcomeBaseQualityStatus:       "valid",
+			OutcomeBaseEvidence:            evidence,
+			FeatureBars:                    featureBars, OutcomeBars: outcomeBars, QualityStatus: "valid",
 		}},
 	}
 }
@@ -80,11 +80,11 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 func validResearchSnapshotBatch() (ResearchDataSnapshotBatchRequest, ResearchDataSnapshotBatch) {
 	request := validResearchSnapshotBatchRequest()
 	return request, ResearchDataSnapshotBatch{
-		BatchSnapshotRef: "data_snapshot_batch:research:test",
+		BatchSnapshotRef:      "data_snapshot_batch:research:test",
 		ManifestSchemaVersion: ResearchDataSnapshotBatchManifestSchemaVersion,
 		PayloadSchemaVersion: ResearchDataSnapshotBatchPayloadSchemaVersion,
 		PayloadKind: ResearchDataSnapshotBatchPayloadKind,
-		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
+		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
 		ResearchSystemAsOf: request.Requests[0].ResearchSystemAsOf.Format(time.RFC3339Nano),
 		Snapshots: []ResearchDataSnapshot{
 			validResearchSnapshotForBatch(request.Requests[0], "data_snapshot:research:2026-12-11"),
@@ -159,7 +159,7 @@ func TestResearchDataSnapshotBatchReferencesAndReadRequestValidate(t *testing.T)
 	readRequest := ResearchDataSnapshotBatchReadRequest{
 		BatchSnapshotRef: references.BatchSnapshotRef,
 		AuthorizationRef: references.AuthorizationRef,
-		PurposeCode: ResearchDataPurposeCode,
+		PurposeCode:      ResearchDataPurposeCode,
 	}
 	if err := readRequest.Validate(); err != nil {
 		t.Fatalf("valid batch read request rejected: %v", err)
