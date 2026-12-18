@@ -177,7 +177,7 @@ function projectSources(value) {
   };
 }
 
-export export function projectReportView(response) {
+export function projectReportView(response) {
   const envelope = requireObject(response, "完整报告响应");
   // WebUI 只连接当前部署的一个 Server；版本号作为元数据保留，不作为接收门槛。
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
