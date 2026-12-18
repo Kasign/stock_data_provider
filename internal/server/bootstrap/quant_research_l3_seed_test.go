@@ -147,8 +147,6 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 		fetchedAt := observedAt.Add(-3 * time.Hour)
 		normalizedAt := observedAt.Add(-2 * time.Hour)
 		sysObserved := observedAt.Add(-time.Hour)
-		// 模拟 Provider 在本地采集前已就绪的历史行情时间；不得从 FetchedAt 字段反向推导业务事实。
-		providerTime := fetchedAt.Add(-time.Minute)
 		volume := int64(1000000)
 		amount := close * float64(volume)
 		bar := model.DailyBar{
@@ -157,7 +155,7 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 			AdjustmentBasis: model.AdjustmentNone,
 			Source:          l3SeedSource, SourceVersion: l3SeedSourceVer,
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
-			FetchedAt: fetchedAt, NormalizedAt: normalizedAt, ProviderTime: &providerTime,
+			FetchedAt: fetchedAt, NormalizedAt: normalizedAt,
 			SystemObservedAt: &sysObserved,
 			QualityStatus:    model.QualityValid, NormalizationVer: normalize.Version,
 			ExactValues: &model.DailyBarExactValues{
