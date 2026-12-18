@@ -119,7 +119,7 @@ func TestPrepareQuestionClarifiesWhenDegradedSearchHasNoUsableSecurity(t *testin
 	if got.Status != PreparationNeedsClarification || got.Plan != nil || got.SecurityResolution == nil || got.SecurityResolution.Status != SecurityDegraded {
 		t.Fatalf("PrepareQuestion() = %+v; want clarification retaining degraded empty search", got)
 	}
-	if !strings.Contains(got.Message, "无法确认") {
+	if !strings.Contains(got.Message, "不能确认") {
 		t.Fatalf("clarification message = %q; want explain uncertainty", got.Message)
 	}
 }
