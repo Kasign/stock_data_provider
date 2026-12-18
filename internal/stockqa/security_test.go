@@ -124,6 +124,28 @@ func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T)
 	}
 }
 
+func TestResolveSecurityRetainsSnapshotDiagnosticsWhenSearchReturnsError(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{
+		snapshot: marketdataapp.SecuritySearchSnapshot{
+			Source: "provider", FetchedAt: fetchedAt,
+			QualityStatus: marketdataapp.QualityStale,
+			QualityReasons: []string{"证券目录数据过期"},
+		},
+		err: errors.New("provider request failed"),
+	}, "贵州茅台")
+	if got.Status != SecurityFailed {
+		t.Fatalf("resolution = %+v, want failed", got)
+	}
+	if got.QualityStatus != marketdataapp.QualityStale || !got.FetchedAt.Equal(fetchedAt) ||
+		len(got.QualityReasons) != 1 || got.QualityReasons[0] != "证券目录数据过期" {
+		t.Fatalf("partial snapshot diagnostics were lost: %+v", got)
+	}
+	if !strings.Contains(got.Reason, "provider request failed") {
+		t.Fatalf("failure reason = %q, want underlying provider error", got.Reason)
+	}
+}
+
 func TestResolveSecurityPrioritizesCancellationOverSearchError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
