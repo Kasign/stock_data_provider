@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
+	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
 )
 
 func seriesString(value string) *string { return &value }
@@ -38,7 +38,7 @@ func validFactorResearchSeriesPayload(t *testing.T) FactorResearchSeriesPayload 
 				{Group: 2, SampleCount: 2, Return: seriesString(highs[index])},
 			},
 			TopBottomSpread: seriesString("0.020000000000"),
-			Exclusions: []FactorResearchExclusion{},
+			Exclusions:      []FactorResearchExclusion{},
 		})
 		icInputs = append(icInputs, researchfactor.ICObservation{DecisionDate: date, RankIC: ics[index]})
 		groupInputs = append(groupInputs, researchfactor.DatedGroupReturnObservation{
@@ -51,12 +51,16 @@ func validFactorResearchSeriesPayload(t *testing.T) FactorResearchSeriesPayload 
 		})
 	}
 	ic, err := researchfactor.AnalyzeICSeries(icInputs)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	groups, err := researchfactor.AnalyzeGroupReturnSeries(groupInputs)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value := FactorResearchSeriesPayload{
-		FactorCode: "momentum_20d",
-		BatchSnapshotRef: "data_snapshot_batch:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		FactorCode:               "momentum_20d",
+		BatchSnapshotRef:         "data_snapshot_batch:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		ForwardReturnTradingDays: 5, ResearchSystemAsOf: "2026-12-10T16:00:00Z",
 		GroupCount: 2, DecisionCount: len(decisions), Decisions: decisions,
 		ICSeries: &FactorResearchSeriesICSummary{
@@ -70,7 +74,7 @@ func validFactorResearchSeriesPayload(t *testing.T) FactorResearchSeriesPayload 
 				{Group: 2, DecisionCount: groups.Groups[1].DecisionCount, MeanReturn: cloneStringPointer(groups.Groups[1].MeanReturn)},
 			},
 			TopBottomSpreadDecisionCount: groups.TopBottomSpreadDecisionCount,
-			MeanTopBottomSpread: cloneStringPointer(groups.MeanTopBottomSpread),
+			MeanTopBottomSpread:          cloneStringPointer(groups.MeanTopBottomSpread),
 		},
 	}
 	result, err := NewFactorResearchSeriesPayload(value)
@@ -85,7 +89,9 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 	decoded, err := DecodePayload("factor_research_series", "1.0.0", raw)
 	if err != nil { t.Fatal(err) }
 	got, ok := decoded.(FactorResearchSeriesPayload)
-	if !ok || got.Summary().DecisionCount != 3 { t.Fatalf("decoded payload = %#v", decoded) }
+	if !ok || got.Summary().DecisionCount != 3 {
+		t.Fatalf("decoded payload = %#v", decoded)
+	}
 
 	asOf, _ := time.Parse(time.RFC3339Nano, payload.ResearchSystemAsOf)
 	record, err := BuildRecord(manifest.Input{
@@ -96,7 +102,9 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 		ParameterFingerprint: "sha256:factor-research-series-parameters",
 		SystemAsOf: asOf, InputSnapshotRefs: []string{payload.BatchSnapshotRef},
 	}, payload)
-	if err != nil { t.Fatalf("BuildRecord: %v", err) }
+	if err != nil {
+		t.Fatalf("BuildRecord: %v", err)
+	}
 	if !reflect.DeepEqual(record.Manifest.InputSnapshotRefs, []string{payload.BatchSnapshotRef}) {
 		t.Fatalf("Manifest must contain only the parent BatchSnapshotRef: %#v", record.Manifest.InputSnapshotRefs)
 	}
@@ -107,8 +115,12 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 	encoded, err := json.Marshal(envelope)
 	if err != nil { t.Fatal(err) }
 	var roundTrip Envelope
-	if err := json.Unmarshal(encoded, &roundTrip); err != nil { t.Fatal(err) }
-	if err := roundTrip.ValidateAgainstManifest(record.Manifest); err != nil { t.Fatalf("ValidateAgainstManifest: %v", err) }
+	if err := json.Unmarshal(encoded, &roundTrip); err != nil {
+		t.Fatal(err)
+	}
+	if err := roundTrip.ValidateAgainstManifest(record.Manifest); err != nil {
+		t.Fatalf("ValidateAgainstManifest: %v", err)
+	}
 }
 
 func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
@@ -145,7 +157,7 @@ func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
 			{Group: 2, DecisionCount: groups.Groups[1].DecisionCount, MeanReturn: cloneStringPointer(groups.Groups[1].MeanReturn)},
 		},
 		TopBottomSpreadDecisionCount: groups.TopBottomSpreadDecisionCount,
-		MeanTopBottomSpread: cloneStringPointer(groups.MeanTopBottomSpread),
+		MeanTopBottomSpread:          cloneStringPointer(groups.MeanTopBottomSpread),
 	}
 	if _, err := NewFactorResearchSeriesPayload(value); err != nil {
 		t.Fatalf("valid series with an insufficient decision date was rejected: %v", err)
@@ -154,13 +166,18 @@ func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
 
 func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.T) {
 	base := validFactorResearchSeriesPayload(t)
-	mutations := []struct { name string; mutate func(*FactorResearchSeriesPayload) }{
+	mutations := []struct {
+		name   string
+		mutate func(*FactorResearchSeriesPayload)
+	}{
 		{"duplicate date", func(v *FactorResearchSeriesPayload) { v.Decisions[1].DecisionDate = v.Decisions[0].DecisionDate }},
 		{"missing date row", func(v *FactorResearchSeriesPayload) { v.Decisions = v.Decisions[:2]; v.DecisionCount = 3 }},
 		{"future decision timestamp", func(v *FactorResearchSeriesPayload) { v.Decisions[0].DecisionAsOf = "2026-11-23T16:00:00Z" }},
 		{"unknown IC status", func(v *FactorResearchSeriesPayload) { v.Decisions[0].RankICStatus = "unknown" }},
 		{"incorrect IC summary", func(v *FactorResearchSeriesPayload) { v.ICSeries.Mean = 0.99 }},
-		{"incorrect group mean", func(v *FactorResearchSeriesPayload) { v.GroupReturnSeries.Groups[0].MeanReturn = seriesString("0.990000000000") }},
+		{"incorrect group mean", func(v *FactorResearchSeriesPayload) {
+			v.GroupReturnSeries.Groups[0].MeanReturn = seriesString("0.990000000000")
+		}},
 		{"missing batch reference", func(v *FactorResearchSeriesPayload) { v.BatchSnapshotRef = "" }},
 	}
 	for _, tc := range mutations {
@@ -181,7 +198,9 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
 		SystemAsOf: asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
-	if !errors.Is(err, ErrInvalidEnvelope) { t.Fatalf("BuildRecord must reject child snapshot refs: %v", err) }
+	if !errors.Is(err, ErrInvalidEnvelope) {
+		t.Fatalf("BuildRecord must reject child snapshot refs: %v", err)
+	}
 }
 
 func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *testing.T) {

@@ -15,13 +15,19 @@ import (
 func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series-1.0.0.golden.json")
 	raw, err := os.ReadFile(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	payload, err := result.DecodeFactorResearchSeriesPayload(raw)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	schema := compileQuantSchemaFile(t, "QNT-CTR-007-factor-research-series-payload-1.0.0.schema.json")
 	encoded, err := json.Marshal(payload)
 	if err != nil { t.Fatal(err) }
-	if err := validateJSONSchemaInstance(schema, encoded); err != nil { t.Fatalf("Payload violates Schema: %v", err) }
+	if err := validateJSONSchemaInstance(schema, encoded); err != nil {
+		t.Fatalf("Payload violates Schema: %v", err)
+	}
 
 	asOf, err := time.Parse(time.RFC3339Nano, payload.Summary().ResearchSystemAsOf)
 	if err != nil { t.Fatal(err) }

@@ -7,12 +7,12 @@ import (
 	"math"
 	"time"
 
-	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
+	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
 )
 
 const (
-	factorResearchSeriesResultType = "factor_research_series"
+	factorResearchSeriesResultType           = "factor_research_series"
 	factorResearchSeriesPayloadSchemaVersion = "1.0.0"
 )
 
@@ -89,10 +89,14 @@ func (p FactorResearchSeriesPayload) Summary() FactorResearchSeriesPayload {
 }
 
 func (FactorResearchSeriesPayload) resultType() string { return factorResearchSeriesResultType }
-func (FactorResearchSeriesPayload) payloadSchemaVersion() string { return factorResearchSeriesPayloadSchemaVersion }
+func (FactorResearchSeriesPayload) payloadSchemaVersion() string {
+	return factorResearchSeriesPayloadSchemaVersion
+}
 func (p FactorResearchSeriesPayload) validate() error { return validateFactorResearchSeriesPayload(p) }
 func (p FactorResearchSeriesPayload) marshalPayload() ([]byte, error) {
-	if err := p.validate(); err != nil { return nil, err }
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
 	type payloadJSON FactorResearchSeriesPayload
 	return json.Marshal(payloadJSON(p))
 }
@@ -161,28 +165,40 @@ func validateFactorResearchSeriesPayload(value FactorResearchSeriesPayload) erro
 			}
 			icObservations = append(icObservations, researchfactor.ICObservation{DecisionDate: decision.DecisionDate, RankIC: *decision.RankIC})
 		case "undefined":
-			if decision.SampleCount < 3 || decision.RankIC != nil { return ErrInvalidFactorResearchSeriesPayload }
+			if decision.SampleCount < 3 || decision.RankIC != nil {
+				return ErrInvalidFactorResearchSeriesPayload
+			}
 		case "insufficient_sample":
-			if decision.SampleCount < 1 || decision.SampleCount >= 3 || decision.RankIC != nil { return ErrInvalidFactorResearchSeriesPayload }
+			if decision.SampleCount < 1 || decision.SampleCount >= 3 || decision.RankIC != nil {
+				return ErrInvalidFactorResearchSeriesPayload
+			}
 		case "insufficient_data":
-			if decision.SampleCount != 0 || decision.RankIC != nil { return ErrInvalidFactorResearchSeriesPayload }
+			if decision.SampleCount != 0 || decision.RankIC != nil {
+				return ErrInvalidFactorResearchSeriesPayload
+			}
 		default:
 			return ErrInvalidFactorResearchSeriesPayload
 		}
 
 		groupSamples := 0
 		for index, group := range decision.Groups {
-			if group.Group != index+1 || group.SampleCount < 0 { return ErrInvalidFactorResearchSeriesPayload }
+			if group.Group != index+1 || group.SampleCount < 0 {
+				return ErrInvalidFactorResearchSeriesPayload
+			}
 			groupSamples += group.SampleCount
 			if group.SampleCount == 0 {
-				if group.Return != nil { return ErrInvalidFactorResearchSeriesPayload }
+				if group.Return != nil {
+					return ErrInvalidFactorResearchSeriesPayload
+				}
 			} else if group.Return == nil || !validGroupReturn(*group.Return) {
 				return ErrInvalidFactorResearchSeriesPayload
 			}
 		}
 		switch decision.GroupReturnStatus {
 		case "completed":
-			if decision.SampleCount < value.GroupCount || groupSamples != decision.SampleCount { return ErrInvalidFactorResearchSeriesPayload }
+			if decision.SampleCount < value.GroupCount || groupSamples != decision.SampleCount {
+				return ErrInvalidFactorResearchSeriesPayload
+			}
 			spreadExpected := decision.Groups[0].SampleCount > 0 && decision.Groups[len(decision.Groups)-1].SampleCount > 0
 			if spreadExpected != (decision.TopBottomSpread != nil) ||
 				(decision.TopBottomSpread != nil && !validGroupSpread(*decision.TopBottomSpread)) {
@@ -196,7 +212,11 @@ func validateFactorResearchSeriesPayload(value FactorResearchSeriesPayload) erro
 			if decision.SampleCount < 1 || decision.SampleCount >= value.GroupCount || groupSamples != 0 || decision.TopBottomSpread != nil {
 				return ErrInvalidFactorResearchSeriesPayload
 			}
-			for _, group := range decision.Groups { if group.SampleCount != 0 || group.Return != nil { return ErrInvalidFactorResearchSeriesPayload } }
+			for _, group := range decision.Groups {
+				if group.SampleCount != 0 || group.Return != nil {
+					return ErrInvalidFactorResearchSeriesPayload
+				}
+			}
 			groupObservations = append(groupObservations, researchfactor.DatedGroupReturnObservation{DecisionDate: decision.DecisionDate, Groups: toResearchGroupReturns(decision.Groups)})
 		case "insufficient_data":
 			if decision.SampleCount != 0 || groupSamples != 0 || decision.TopBottomSpread != nil {
@@ -207,12 +227,16 @@ func validateFactorResearchSeriesPayload(value FactorResearchSeriesPayload) erro
 		default:
 			return ErrInvalidFactorResearchSeriesPayload
 		}
-		if err := validateSeriesExclusions(decision.Exclusions); err != nil { return err }
+		if err := validateSeriesExclusions(decision.Exclusions); err != nil {
+			return err
+		}
 	}
 
 	// IC 只有至少两个有效决策日才生成序列统计；不足两个时必须显式为 null。
 	if len(icObservations) < 2 {
-		if value.ICSeries != nil { return ErrInvalidFactorResearchSeriesPayload }
+		if value.ICSeries != nil {
+			return ErrInvalidFactorResearchSeriesPayload
+		}
 	} else {
 		expected, err := researchfactor.AnalyzeICSeries(icObservations)
 		if err != nil || value.ICSeries == nil || value.ICSeries.SampleCount != expected.SampleCount ||
@@ -248,7 +272,9 @@ func validateSeriesExclusions(values []FactorResearchExclusion) error {
 		if !validResultText(value.Symbol) || !validResultText(value.ReasonCode) || (previous != "" && value.Symbol <= previous) {
 			return ErrInvalidFactorResearchSeriesPayload
 		}
-		if _, exists := seen[value.Symbol]; exists { return ErrInvalidFactorResearchSeriesPayload }
+		if _, exists := seen[value.Symbol]; exists {
+			return ErrInvalidFactorResearchSeriesPayload
+		}
 		seen[value.Symbol] = struct{}{}
 		previous = value.Symbol
 	}
@@ -258,7 +284,9 @@ func sameSeriesFloat(left, right float64) bool {
 	return !math.IsNaN(left) && !math.IsInf(left, 0) && math.Abs(left-right) <= 1e-12
 }
 func sameOptionalSeriesFloat(left, right *float64) bool {
-	if left == nil || right == nil { return left == nil && right == nil }
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
 	return sameSeriesFloat(*left, *right)
 }
 func sameOptionalSeriesString(left, right *string) bool {
@@ -267,16 +295,22 @@ func sameOptionalSeriesString(left, right *string) bool {
 }
 func sameGroupReturnSeries(left FactorResearchSeriesGroupReturnSummary, right researchfactor.GroupReturnSeriesResult) bool {
 	if len(left.Groups) != len(right.Groups) || left.TopBottomSpreadDecisionCount != right.TopBottomSpreadDecisionCount ||
-		!sameOptionalSeriesString(left.MeanTopBottomSpread, right.MeanTopBottomSpread) { return false }
+		!sameOptionalSeriesString(left.MeanTopBottomSpread, right.MeanTopBottomSpread) {
+		return false
+	}
 	for index, group := range left.Groups {
 		expected := right.Groups[index]
 		if group.Group != expected.Group || group.DecisionCount != expected.DecisionCount ||
-			!sameOptionalSeriesString(group.MeanReturn, expected.MeanReturn) { return false }
+			!sameOptionalSeriesString(group.MeanReturn, expected.MeanReturn) {
+			return false
+		}
 	}
 	return true
 }
 func cloneStringPointer(value *string) *string {
-	if value == nil { return nil }
+	if value == nil {
+		return nil
+	}
 	copyValue := *value
 	return &copyValue
 }
