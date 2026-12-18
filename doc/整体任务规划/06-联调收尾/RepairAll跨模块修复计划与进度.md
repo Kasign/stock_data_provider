@@ -7,14 +7,15 @@
 
 ## 2026-12-18 当前核验结论
 
-- **当前代码基线**：分支 `repair_all`，当前 HEAD 为 `9435d8800104323813fd07de70ce0cdf36fb400a`。本轮开始时 HEAD 为 `caa3bab7bbac0226f2c3672641f2da306078d246`；本节之后如有新提交，以远程分支最新 HEAD 为准。
-- **CI 口径**：`caa3bab7bbac0226f2c3672641f2da306078d246` 之前记录的 CI 成功仅是历史基线，不覆盖本轮新增修改。本轮尚未执行 Go Test、Race、Vet、Integration CI、Required Checks，也未检查本轮提交对应的 CI。
+- **当前代码基线**：分支 `repair_all`，当前 HEAD 为 `eef62707dcb78dbd23bed279f19d4f29d5c80da8`。本轮开始时 HEAD 为 `caa3bab7bbac0226f2c3672641f2da306078d246`；后续以远程分支最新 HEAD 为准。
+- **CI 口径**：本轮开始前的历史 CI 成功不覆盖本轮新增修改。本轮尚未执行 Go Test、Race、Vet、Integration CI、Required Checks，也未检查本轮提交对应的 CI。
 - **本轮 PIT 审计与修复**：
   1. DailyBars PIT 仅按来源业务时间 `ProviderTime` 判断历史准入，不再要求 `FetchedAt`、`NormalizedAt`、`SystemObservedAt` 非空；新增 MariaDB 集成回归，覆盖晚采集和本地审计字段缺失。
   2. Fundamentals 将采集入口严格校验与 PIT 历史读取校验分离；PIT 不再要求快照 `FetchedAt`，也不使用分区采集/观察时间作为准入条件。新增 MariaDB 集成回归。
   3. Adjustment Factors 的 PIT 重建仅以来源 `AvailableAt` 决定历史可用性；本地审计字段缺失时保留 nil，不再拒绝因子或解引用空指针。当前模式仍保留原有本地观察要求。
   4. Valuations 将采集入口严格校验与 PIT 校验分离；快照级和单项 `FetchedAt` 不再作为历史准入条件，来源 `ProviderTimestamp` / `ProviderReportDate` 仍严格校验。
   5. Security Trading Status 将采集入口严格校验与 PIT 校验分离；PIT 按来源 `AvailableAt` 判断，缺少本地 `FetchedAt` 不会隐藏来源时间未知的修订。
+  6. Quant 日线授权 Payload 升级为 1.4.0；`FetchedAt`、`NormalizedAt`、`RecordedAt`、`SystemObservedAt` 均作为可选审计字段保留，缺失时不伪造时间；`ProviderTime` 仍是必需的 PIT 来源业务时间。新增 Builder 和 JSON Schema 回归。
 - **Tushare 三大报表状态**：三大报表 Provider 已存在于 `internal/marketdata/provider/tushare_capabilities.go`，实现 `FundamentalStatementsProvider` 并采集三张报表的多种 `report_type` 版本。上一轮仅检查 `tushare.go` 后判断 Provider 缺失的结论已更正。仍需用真实 Tushare 响应核验字段映射、单位、报告期及 `report_type=4/9` 的实际返回语义；未完成真实源端验收。
 - **Researchflow 时间传递**：`report.research` 与 `quant.research` 从 `quant.risk.trade_date` 计算北京时间当日 `23:59:59` 作为 `SystemAsOf`；Worker 将同一值传入每个 Stage。尚未完成 2026-12-11 真实历史 Run 验收。
 - **PIT 研究规则**：目标研究日为 2026-12-11 收盘后，`system_as_of` 固定北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
