@@ -22,7 +22,7 @@ on:
       - 'docker-compose.yml'
       - 'scripts/**'
   push:
-    branches: [main, repair_all, feat/data, feat/news, feat/llm, feat/notification, feat/quant, feat/research, feat/researchflow]
+    branches: [main, repair_all, feat/data, feat/news, feat/llm, feat/notification, feat/quant, feat/research, feat/researchflow, feat/stockqa]
     paths:
       - 'go.mod'
       - 'go.sum'
