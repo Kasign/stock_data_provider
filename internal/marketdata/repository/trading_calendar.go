@@ -184,10 +184,12 @@ WHERE market=? AND start_date<=? AND end_date>=?
 ORDER BY observed_at DESC, calendar_ref ASC
 LIMIT 1`, market, startDate, endDate).Scan(&calendarRef)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: no %s calendar covering %s..%s was observed by %s", ErrTradingCalendarSnapshotNotFound, market, startDate, endDate, asOfText)
+		return nil, fmt.Errorf("%w: no %s calendar covering %s..%s for as_of %s", ErrTradingCalendarSnapshotNotFound,
+			market, startDate, endDate, asOf.UTC().Format("2006-01-02 15:04:05.999999"))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("select trading-calendar snapshot as of %s: %w", asOfText, err)
+		return nil, fmt.Errorf("select trading-calendar snapshot for as_of %s: %w",
+			asOf.UTC().Format("2006-01-02 15:04:05.999999"), err)
 	}
 	snapshot, err := s.GetTradingCalendarSnapshot(ctx, calendarRef)
 	if err != nil {
