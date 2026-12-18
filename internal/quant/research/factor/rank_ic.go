@@ -72,6 +72,10 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 		request.DecisionAsOf.After(request.ResearchSystemAsOf) {
 		return RankICResult{}, invalid("decision_as_of and research_system_as_of must be ordered UTC timestamps")
 	}
+	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+	if request.DecisionAsOf.In(shanghai).Format("2006-01-02") != request.DecisionDate {
+		return RankICResult{}, invalid("decision_as_of must fall within decision_date in Asia/Shanghai")
+	}
 	if len(request.Observations) < 3 {
 		return RankICResult{}, invalid("at least three observations are required")
 	}
@@ -95,8 +99,9 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 		}
 		if observation.ForwardReturnAvailableAt.IsZero() ||
 			observation.ForwardReturnAvailableAt.Location() != time.UTC ||
+			observation.ForwardReturnAvailableAt.Before(request.DecisionAsOf) ||
 			observation.ForwardReturnAvailableAt.After(request.ResearchSystemAsOf) {
-			return RankICResult{}, invalid("forward return label was not available at research_system_as_of")
+			return RankICResult{}, invalid("forward return label availability must be between decision_as_of and research_system_as_of")
 		}
 		factorValues[index], err = parseDecimal(observation.FactorValue)
 		if err != nil {
