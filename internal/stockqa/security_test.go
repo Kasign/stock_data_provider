@@ -48,7 +48,7 @@ func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 		t.Fatalf("empty result = %+v, want not_found", empty)
 	}
 	ambiguous := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 2, Items: []marketdataapp.SecuritySearchItem{
+		Total: 2, Source: "provider", Items: []marketdataapp.SecuritySearchItem{
 			{Symbol: "000001.SZ", Code: "000001", Name: "平安银行", Exchange: "SZ"},
 			{Symbol: "600000.SH", Code: "600000", Name: "浦发银行", Exchange: "SH"},
 		}, QualityStatus: marketdataapp.QualityValid,
@@ -72,7 +72,7 @@ func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T)
 	}
 	invalid := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
 		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
-		QualityStatus: marketdataapp.QualityInvalid,
+		QualityStatus: marketdataapp.QualityInvalid, Source: "provider",
 	}}, "贵州茅台")
 	if invalid.Status != SecurityFailed || invalid.Security != nil {
 		t.Fatalf("invalid quality = %+v, want failed without SecurityRef", invalid)
