@@ -48,6 +48,10 @@ func BuildRecord(input manifest.Input, payload Payload) (Record, error) {
 		if err := validateIndicatorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.AlgorithmVersion, source.QualityStatus, source.ResultStatus); err != nil {
 			return Record{}, fmt.Errorf("%w: indicator payload metadata differs from manifest", ErrInvalidEnvelope)
 		}
+	case FactorResearchPayload:
+		if err := validateFactorResearchManifestMetadata(value, source.Period, source.SystemAsOf, source.InputSnapshotRefs, source.ResultStatus); err != nil {
+			return Record{}, fmt.Errorf("%w: factor research payload metadata differs from manifest: %v", ErrInvalidEnvelope, err)
+		}
 	case FactorPayload:
 		if err := validateFactorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.AlgorithmVersion, source.QualityStatus, source.ResultStatus); err != nil {
 			return Record{}, fmt.Errorf("%w: factor payload metadata differs from manifest", ErrInvalidEnvelope)
