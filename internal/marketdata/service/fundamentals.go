@@ -705,6 +705,10 @@ func (s *DataService) saveFundamentalsRevision(ctx context.Context, snapshot *mo
 // FundamentalsAsOf 只读取本地修订记录，不调用实时 Provider。
 // FetchedAt/SystemObservedAt/recorded_at 仅作审计；历史准入和版本优先级按各财务分区的来源业务可用时间判断。
 func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, year, quarter int, asOf time.Time) (*model.FundamentalsSnapshot, error) {
+	// 先检查接收者，避免 nil 服务在调用 nowUTC 等方法时触发 panic。
+	if s == nil || s.store == nil {
+		return nil, ErrFundamentalsAsOfUnavailable
+	}
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
 		return nil, err
@@ -718,9 +722,6 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	asOf = asOf.UTC()
 	if fundamentalPeriodEnd(year, quarter) > s.nowUTC().In(marketLocation()).Format("2006-01-02") {
 		return nil, errors.New("fundamental report period must not be in the future")
-	}
-	if s == nil || s.store == nil {
-		return nil, ErrFundamentalsAsOfUnavailable
 	}
 	if ctx == nil {
 		ctx = context.Background()

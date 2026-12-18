@@ -67,6 +67,8 @@ type AvailabilitySourceQualification struct {
 	// VersionBindingVerified 表示官方证据已证明时间字段绑定到具体不可变内容版本。
 	// 仅有 source/item ID 或本地 VersionNo 不足以置为 true。
 	VersionBindingVerified bool
+	// VersionBindingProofHash 固定被审核的官方版本绑定证明材料，防止引用内容变化后沿用旧审核结论。
+	VersionBindingProofHash string
 	RawResponseSampleHash  string
 	Status                 AvailabilitySourceQualificationStatus
 	EffectiveAt            time.Time
@@ -133,6 +135,12 @@ func (q AvailabilitySourceQualification) Validate() error {
 	}
 	if hasBoundaryRef && !validAvailabilityLongRef(q.DateBoundarySemanticsRef, 512) {
 		return errors.New("date boundary semantics ref is invalid")
+	}
+	if q.VersionBindingVerified && !validLowerSHA256(q.VersionBindingProofHash) {
+		return errors.New("verified content-version binding requires a pinned official proof SHA-256")
+	}
+	if !q.VersionBindingVerified && q.VersionBindingProofHash != "" && !validLowerSHA256(q.VersionBindingProofHash) {
+		return errors.New("content-version binding proof hash must be lowercase SHA-256 hex")
 	}
 	if _, err := hex.DecodeString(q.RawResponseSampleHash); err != nil ||
 		len(q.RawResponseSampleHash) != 64 || q.RawResponseSampleHash != strings.ToLower(q.RawResponseSampleHash) {

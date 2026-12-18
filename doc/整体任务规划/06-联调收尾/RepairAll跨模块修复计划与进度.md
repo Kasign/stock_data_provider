@@ -5,31 +5,28 @@
 - 用途：个人 A 股研究工具，按根目录 `AGENTS.md` 执行。
 - 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
 
-## 2026-12-17 当前核验结论
+## 2026-12-18 当前核验结论
 
-- **当前分支与代码基线**：`repair_all`；当前 HEAD 为 `9c195843a1ac3eebe822052fadfda9e585d0af6d`，最近一笔代码变更为 `6261e949d1ce3b5362de4f944e02a393081e23ce`，其后更新 Tushare/Data 任务文档。根目录 `AGENTS.md` 已读取；工作目标始终为 `repair_all`。
-- **自动化验收**：本轮开始前代码基线 `8a1567a77a61642dfa48fb72e0f1df93fef212fd` 的 Go Test Suite run `50044281985`、Integration CI run `50044282068`、Required Checks run `50044282053` 均 completed/success。其后开始 Tushare 三大报表多版本代码修改，当前 HEAD `9c195843a1ac3eebe822052fadfda9e585d0af6d` 尚未运行本轮 Go Test/Race/Vet/Integration CI/Required Checks，不能沿用旧 CI 结果。Live Provider Probe 之前虽显示 workflow success，但真实 Provider 探测步骤全部 skipped，不能计为真实源端验收。尚未部署 NAS，也未执行真实 2026-12-11 Run。
-- **研究时间规则**：当前历史研究目标为 2026-12-11 收盘后，Run 的 `system_as_of` 固定为北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
-- **Data PIT 修正**：日线未知来源时间修订参与冲突检查；不同业务内容且无法排序时标记歧义。估值拒绝来源更新时间早于报告日期，并阻断同来源未知时间修订后的旧版本回退。交易状态先校验记录有效性，再判断来源 AvailableAt；损坏的最新 Metadata 使 PIT Repository 失败关闭。涨跌停池区分来源 ObservedAt、本地 SystemObservedAt 和预采集 Manifest.SystemAsOf；Quant Close Series Snapshot 消费契约统一为 1.2.0。
-- **Tushare 三大报表多版本任务（进行中）**：已核验仓库原有 Tushare `fina_indicator` 与三大报表单版本实现；本轮扩展 `income`、`balancesheet`、`cashflow` 按 report_type 1–12 采集，并在现有 Fundamentals 快照/`market_data_fundamental_versions.metadata` 中保存每条来源记录、公告日期、复合身份键、内容指纹及请求字段原始值。`FundamentalsAsOf` 合并本地已持久化版本后逐条执行 PIT；同身份不同内容、缺少来源日期时失败关闭。无新增版本表/Migration。当前已有 Provider、PIT、跨快照合并及 MariaDB 集成测试代码，但本轮 CI 尚未执行，真实 Tushare Token 也未验证。详见 [Tushare 三大报表多版本实施计划](../../../api/Tushare三大报表多版本采集与持久化实施计划.md)。
-- **本轮新增 Tushare 日线 PIT 来源时间**：Tushare 官方 `daily` 更新时间窗口为交易日 15:00–17:00；适配器仅在窗口结束后把当日 17:00（北京时间）作为保守 `ProviderTime` 上界。晚采集的历史原始日线可按该来源时间进入 PIT；窗口结束前不声称可用。BaoStock 未取得已核实更新时间契约，Tushare `adj_factor` 仍无来源 `AvailableAt`，两者的相应 PIT 能力继续关闭。
-- **本轮新增 Fundamentals 修正**：发现 `FundamentalsAsOf` 可能从同一来源的旧快照回填来源业务时间未知的财务分区。现按来源和分区汇总未知时间修订，并在该来源所有候选版本中屏蔽对应分区；其他已证明可用的分区仍可返回，若没有任何可用分区则明确报不可用。MariaDB 回归覆盖全量未知时不回退，以及部分分区未知时保留其他有证明的数据。代码提交 `7d1d3ce`、`69be3bd`、`c8bd5cf`、`14e8329`。
-- **News PIT 修正**：retention_until 只用于清理到期载荷，不单独构成历史读取门槛；只有实际载荷清理标记才阻断读取。Source-bound Review 新增独立 `VersionBindingVerified` 门槛；CNINFO 生产配置默认 false，因此披露日候选不能证明当前正文/附件版本在披露日已公开，必须以 `news.available_at.content_version_first_public_time_unproven` 保持不可用。搜索 Provider 候选仍不能仅凭当前搜索观察时间进入历史 Evidence。
-- **Risk 边界**：RiskDecision 仍是风险结论唯一来源；缺失或未知的风险事实不得被 Score/LLM 覆盖，也不能为了让 Run 成功而补造交易状态、盘口或涨跌停池事实。
-- **未完成的真实验收**：当前 CI 通过不代表已在目标 NAS 部署，也不代表已经生成一份真实的 2026-12-11 Run。正向 News Evidence → Research → Finalizer → Report 的真实闭环、真实 LLM Gateway 请求和部署后 WebUI 回读仍未验收。
-- **当前来源限制**：BaoStock `pubDate` 只有日期精度，不能单独证明同一财报后续更正版本的更新时间；Hithink 财务数据缺少可核实披露时间。Hithink 估值 `data.timestamp` 已核实为本次响应上游指标元数据的最大有效时间，其他估值 Provider 仍需逐一核实。CNINFO `VersionNo=1` 是本地首次入库序号，不是源端原始版本证明；当前代码已将具体内容版本绑定证明设为独立门禁，CNINFO 生产版本默认不可用，直到取得源端不可变版本或修订时间证据。SecurityTradingStatus Provider 当前缺少完整快照 AvailableAt；OrderBook 没有可用于事后回填的历史查询证据；Eastmoney LimitPool 接口没有数据就绪时间，不能单独作为历史 PIT 证据。
+- **代码基线**：本轮开始时远程 `repair_all` HEAD 为 `46250cfe718f243b35e2b335224f77eb5d683482`（2026-12-17 13:06:35 UTC）。本节记录的是本轮修复前基线；本轮代码提交后以新 HEAD 为准。
+- **基线 CI**：该 HEAD 的 Go Test Suite、Integration CI、Required Checks 和 Live Provider Probe workflow 均 completed/success；14 个 Check Runs 全部成功。Live Provider Probe workflow 成功不等于真实源端步骤执行，若步骤 skipped 不计真实 Provider 验收。本轮新改动尚未运行完整 CI。
+- **本轮收尾任务**：
+  1. 更新整体进度与 News 卡点文档，统一 HEAD、代码基线及 CI 口径。
+  2. News 版本绑定资格必须固定被审核的官方证明材料内容；仅有本地 VersionNo、Source/Item ID 或可变引用不构成证明。未证明时继续保持 unavailable。
+  3. Hithink 完整涨跌停池补充跨页页数变化、跨页重复证券和末页缺行异常测试；既有跨页来源时间戳一致性测试保留。
+  4. FundamentalsAsOf 在任何接收者方法调用前检查 nil 接收者，并增加 nil 回归测试。
+  5. 本轮代码与文档修改完成后，统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks；真实部署与 Provider 数据验收独立记录。
+- **PIT 研究规则**：目标研究日为 2026-12-11 收盘后，`system_as_of` 固定北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
+- **News 当前边界**：CNINFO 公告披露日不能证明当前正文/附件版本首次公开时间；CNINFO 生产资格默认不通过版本绑定门禁。合成正向 L3 fixture 只验证下游链路，不代表 CNINFO 真实来源通过。
+- **部署状态**：尚未证明最新修复代码已部署到 NAS；尚未完成 2026-12-11 真实历史 Run 的正向 News Evidence、Research、Finalizer、Report、LLM 和 WebUI 回读闭环。
+- **执行原则**：不提前部署；本轮改动完成后统一跑 CI。CI 通过后再部署 NAS，按固定 cutoff 验收真实历史 Run。自动化通过不等于真实部署或真实数据源验收通过。
 
 ### 下一步执行顺序
 
-1. 部署当前 `repair_all` HEAD，并核对服务启动、Migration、Data/News/Researchflow 装配和授权读取。
-2. 按 `2026-12-11 23:59:59 +08:00` 创建历史 Run，逐项核对实际输入的 Provider、来源业务时间、证据版本和不可用原因。
-3. 对每个 Stage 核验独立结果：日线/Quant 不因 Risk 缺失被提前终止；Risk 缺失事实明确失败或降级，不放宽门禁。
-4. 检查 News 的具体 VersionID、Publisher、available_at、来源时间和内容修订；无证据的 Search 候选不得进入历史 Evidence。
-5. 最后核验 LLM 输入、报告事实引用、持久化报告和 WebUI 回读。测试夹具、Provider Probe 和无新闻降级报告均不能替代正向真实证据闭环。
-
-- 当前目标不是完成单个模块重构，而是打通真实分析闭环：WebUI 发起 Run → Server 调度 → Data/News 数据准备 → Quant 分析与 Risk → Research 上下文 → Researchflow 报告编排 → LLM 解释 → 报告持久化 → WebUI 回读。
-
-
+1. 完成当前收尾代码和文档修改，检查 `gofmt`、diff 与测试覆盖。
+2. 统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks；失败时修复后重跑相关检查及完整 Required Checks。
+3. CI 全部通过后部署 NAS，核对服务启动、Migration、Data/News/Researchflow 装配和授权读取。
+4. 按 `2026-12-11 23:59:59 +08:00` 创建真实历史 Run，逐项核对 Provider、来源业务时间、证据版本和不可用原因。
+5. 核验正向 News Evidence → Research → Finalizer → Report、真实 LLM 请求、报告持久化和 WebUI 回读。
 
 ## 2026-12-15 当前核验结论
 

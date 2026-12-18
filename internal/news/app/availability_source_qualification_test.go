@@ -61,6 +61,7 @@ func testAvailabilitySourceQualification() AvailabilitySourceQualification {
 		EndpointAuthorizationRef:      "https://source.example/docs/endpoint-authorization",
 		VersionBindingRef:             "https://source.example/docs/version-binding-v1",
 		VersionBindingVerified:        true,
+		VersionBindingProofHash:       strings.Repeat("c", 64),
 		RawResponseSampleHash:         strings.Repeat("a", 64),
 		Status:                        AvailabilitySourceQualificationQualified,
 		EffectiveAt:                   time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
@@ -342,5 +343,24 @@ func TestSourceQualifiedAvailabilityReviewRuleRequiresExactSourceBinding(t *test
 	}
 	if revoked.Outcome != AvailabilityEvidenceReviewRevoked {
 		t.Fatalf("revoked review=%+v", revoked)
+	}
+}
+
+func TestAvailabilitySourceQualificationRequiresPinnedOfficialVersionBindingProof(t *testing.T) {
+	qualification := testAvailabilitySourceQualification()
+	qualification.VersionBindingProofHash = ""
+	if err := qualification.Validate(); err == nil {
+		t.Fatal("verified version binding must pin the reviewed official proof material")
+	}
+
+	qualification.VersionBindingProofHash = strings.Repeat("C", 64)
+	if err := qualification.Validate(); err == nil {
+		t.Fatal("version binding proof hash must be lowercase SHA-256")
+	}
+
+	qualification.VersionBindingVerified = false
+	qualification.VersionBindingProofHash = ""
+	if err := qualification.Validate(); err != nil {
+		t.Fatalf("unverified qualification may remain fail-closed without a proof hash: %v", err)
 	}
 }

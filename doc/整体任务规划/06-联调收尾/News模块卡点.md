@@ -1,7 +1,8 @@
 # News 模块卡点
 
-- 最后核验：2026-12-17
-- 代码基线：`e77d23f69fcbb26f4687b5cb7cfba89af3f2a061`（具体内容版本绑定门禁；测试与 L3 fixture 后续提交见整体进度）
+- 最后核验：2026-12-18
+- 本轮核验前代码基线：`repair_all` / `46250cfe718f243b35e2b335224f77eb5d683482`
+- 本轮代码提交后以新的 `repair_all` HEAD 为准；CI 状态不得沿用本轮核验前基线。
 - 模块当前状态：[News 当前任务状态](../../news/当前任务状态和进度.md)
 - 模块任务范围：[News 模块总规划](../../news/模块总任务规划和进度.md)
 
@@ -9,29 +10,38 @@
 
 NEWS-POST-08 的数据模型收敛、正式入库事务、Repository/Migration/Schema 校验，以及 RSS/Atom Feed 自动采集的代码和 Server/Researchflow 装配已完成代码级验收。News 不独立暴露 HTTP API；Researchflow 通过公开 Application Port 消费 News 能力。
 
-## 模块装配边界现状\n\n- News Bootstrap 已负责 Repository、Retention Worker、Feed Policy 发布和 Feed Collection 应用装配。\n- Server 对 News 的 Feed Collection Application/Adapter 具体构造依赖已收敛；Feed Source Catalog Factory 也由 News Bootstrap 统一提供，Server 不再直接导入 News Source Adapter。Server 仍持有 Researchflow Stage Executor、Workflow Template、Output Registry 及跨模块 Run↔Evidence 关联读取装配。\n- News 不直接暴露 HTTP API，也不依赖 Researchflow。\n\n## 当前卡点
+## 当前版本绑定资格规则
 
-| 优先级 | 卡点 | 责任方 | 解锁条件 |
-|---|---|---|---|
-| P1 | 目标部署环境真实 Feed 持续采集尚未验收 | News / Server / 部署 | 使用已配置 Source/Endpoint 执行真实 Feed Run，验证调度、失败恢复和持久化 |
-| P1 | 新闻首次可用时间的源端语义仍有缺口 | News / 来源证据 | 逐来源确认字段语义、精度和可用边界；无法证明时不产生可信 available_at |
-| P1 | Evidence 的 PIT/授权读取必须与来源、内容版本和策略版本绑定 | News / Research / Researchflow | 使用真实响应、授权决策和可追溯版本完成端到端验证 |
-| P2 | 持续运行后的保留清理、Diagnostics 和资源行为需要部署观察 | News / Server | 在目标环境验证 Worker 周期、MariaDB 状态、清理幂等和诊断摘要 |
+1. 字段时间语义可信，不等于时间已绑定到具体正文/附件版本。两者必须分别证明。
+2. 本地 `VersionNo`、首次本地采集时间、Source/Item ID 或当前响应中的普通 ID，不得单独证明某个具体内容版本在披露时间已经公开。
+3. 资格记录的 `VersionBindingVerified=true` 只能在人工审核官方证据明确证明以下关系后设置：被审核字段的时间语义、具体不可变内容版本身份，以及该版本与首次公开/源端修订时间之间的绑定关系。
+4. 必须保存官方证明材料引用及其 SHA-256 指纹。引用地址可变或材料内容变化时，旧审核结论不能自动沿用；证明指纹缺失或格式非法时，资格记录校验失败。
+5. 官方证据若只证明公告/条目的存在，未证明正文或附件版本身份与发布时间的关系，仍不得通过版本绑定资格。
+6. 未通过版本绑定证明时，Review 必须返回 `news.available_at.content_version_first_public_time_unproven`，不得生成可用于历史 PIT 的可信 `available_at`。
+7. CNINFO 当前只有公告披露日证据，生产资格继续 `VersionBindingVerified=false`。正向集成测试中的合成证明仅验证下游报告流程，不代表 CNINFO 源端通过。
 
-## 当前规则
+## 当前卡点
+
+| 优先级 | 卡点 | 解锁条件 |
+|---|---|---|
+| P1 | CNINFO 正文/附件具体版本首次公开时间无源端证明 | 取得官方不可变版本标识或源端修订时间证据，并固定证明材料内容指纹 |
+| P1 | 目标部署环境真实 Feed 持续采集尚未验收 | 使用已配置 Source/Endpoint 执行真实 Feed Run，验证调度、失败恢复和持久化 |
+| P1 | Evidence PIT/授权读取尚缺真实正向闭环 | 使用真实响应、具体内容版本、授权决策和 PIT 证据完成端到端验证 |
+| P2 | 持续运行后的保留清理、Diagnostics 和资源行为需要部署观察 | 在目标环境验证 Worker 周期、MariaDB 状态、清理幂等和诊断摘要 |
+
+## 模块边界与数据规则
 
 - 本项目为个人非公开用途；不将商业授权/外部合同作为本项目的默认技术准入门禁。
 - 个人用途声明不等于数据来源时间语义可信；available_at 仍必须有源端证据。
 - 一篇文章不自动聚合成事件；News 不恢复已删除的证券/行业关系表和旧 Analysis 逻辑。
 - Search Candidates 不自动成为正式 News Item/Evidence；正式入库必须走 News Application 事务。
+- News 不独立暴露 HTTP API，也不依赖 Researchflow；Server 负责跨模块 Run↔Evidence 编排，最终读取委托 News Application 的授权/PIT 用例。
 
-## 证据入口
+## 本轮验证基线
 
-- [News 数据模型与质量契约](../../news/新闻数据模型与质量契约.md)
-- [News API/Application 契约](../../news/新闻API契约.md)
-- [来源授权矩阵](../../news/新闻来源授权矩阵.md)
-- [News 数据模型与自动采集闭环实施计划](../../news/News数据模型与自动采集闭环收敛实施计划.md)
-
+- `46250cfe` 的 Go Test Suite、Integration CI、Required Checks workflow 成功；本轮修复提交后的 CI 尚未执行。
+- 该基线包含 News MariaDB Repository/Migration 集成和 News/Research/Researchflow 跨模块测试通过记录。
+- 自动化测试不证明 CNINFO 真实版本绑定，也不证明 NAS 真实 Feed 和正向 Evidence Run 已验收。
 
 ## Stage Capability 实施进度（2026-12-01）
 

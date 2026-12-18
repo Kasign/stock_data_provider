@@ -569,3 +569,17 @@ func TestFundamentalsBusinessFingerprintIgnoresQualityMetadata(t *testing.T) {
 		t.Fatal("different financial metric values must produce different business fingerprints")
 	}
 }
+
+func TestFundamentalsAsOfNilReceiverReturnsUnavailable(t *testing.T) {
+	var svc *DataService
+	_, err := svc.FundamentalsAsOf(
+		context.Background(),
+		"600519.SH",
+		2025,
+		4,
+		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	)
+	if !errors.Is(err, ErrFundamentalsAsOfUnavailable) {
+		t.Fatalf("expected explicit unavailable error for nil receiver, got %v", err)
+	}
+}
