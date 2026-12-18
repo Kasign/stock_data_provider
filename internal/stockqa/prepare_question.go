@@ -150,7 +150,10 @@ func PrepareQuestion(
 		}
 
 		if timeSource == nil {
-			return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
+			return PreparedQuestion{
+				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Message: "服务端时间服务未装配",
+			}, errors.New("Platform 时间服务未装配")
 		}
 		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, interpreted.TimeExpression)
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -162,11 +165,14 @@ func PrepareQuestion(
 			}
 			if errors.Is(timeErr, errInvalidTimeExpression) {
 				return PreparedQuestion{
-					Status: PreparationNeedsClarification,
+					Status: PreparationNeedsClarification, SecurityResolution: securityResolution,
 					Message: "时间范围无法识别或超出支持范围，请使用具体日期、今天/昨天或近 N 天",
 				}, nil
 			}
-			return PreparedQuestion{Status: PreparationFailed, Message: "服务端时间解析失败"}, fmt.Errorf("解析问股时间失败: %w", timeErr)
+			return PreparedQuestion{
+				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Message: "服务端时间解析失败",
+			}, fmt.Errorf("解析问股时间失败: %w", timeErr)
 		}
 		if domain == DomainQuote && (analysisTime.AsOf.Before(analysisTime.SystemAsOf) || analysisTime.WindowFrom != nil) {
 			return PreparedQuestion{
@@ -182,7 +188,10 @@ func PrepareQuestion(
 				plan.DailyBarsLimit = defaultDailyBarsLimit
 			}
 		} else if interpreted.DailyBarsLimit != 0 {
-			return PreparedQuestion{Status: PreparationFailed, Message: "非日线问题不能设置日线条数"}, errors.New("解释器为非日线问题返回了日线条数")
+			return PreparedQuestion{
+				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Message: "非日线问题不能设置日线条数",
+			}, errors.New("解释器为非日线问题返回了日线条数")
 		}
 	}
 

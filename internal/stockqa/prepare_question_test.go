@@ -254,6 +254,43 @@ func (s cancelingSecuritySearch) SearchStocks(context.Context, marketdataapp.Sec
 	return s.snapshot, nil
 }
 
+func TestPrepareQuestionRetainsSecurityResolutionWhenTimePreparationFails(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	snapshot := validSecuritySnapshot()
+	snapshot.QualityStatus = marketdataapp.QualityStale
+	snapshot.QualityReasons = []string{"证券目录数据过期"}
+
+	for _, tc := range []struct {
+		name string
+		timeExpression string
+		timeSource TimeSource
+		wantStatus PreparationStatus
+		wantErr bool
+	}{
+		{"invalid expression", "下个月某天", fixedTimeSource{now: now}, PreparationNeedsClarification, false},
+		{"time service failure", "", failingTimeSource{}, PreparationFailed, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PrepareQuestion(
+				context.Background(), Question{Text: "贵州茅台历史行情"},
+				fixedQuestionInterpreter{result: QuestionInterpretation{
+					Status: InterpretationReady, Intent: IntentDailyBars,
+					SecurityQuery: "贵州茅台", TimeExpression: tc.timeExpression,
+				}},
+				fakeSecuritySearch{snapshot: snapshot}, tc.timeSource,
+			)
+			if got.Status != tc.wantStatus || (err != nil) != tc.wantErr {
+				t.Fatalf("PrepareQuestion() = %+v, %v; want status %q, error=%v", got, err, tc.wantStatus, tc.wantErr)
+			}
+			if got.SecurityResolution == nil || got.SecurityResolution.Status != SecurityDegraded ||
+				len(got.SecurityResolution.QualityReasons) != 1 ||
+				got.SecurityResolution.QualityReasons[0] != "证券目录数据过期" {
+				t.Fatalf("security resolution was lost: %+v", got.SecurityResolution)
+			}
+		})
+	}
+}
+
 func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	_, err := PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{err: errors.New("provider down")}, nil, fixedTimeSource{now: now})
