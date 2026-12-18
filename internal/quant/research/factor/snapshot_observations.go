@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	quantfactor "example.com/stock-analysis-flow/internal/quant/factor"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 )
 
 var ErrUnsupportedResearchFactor = errors.New("unsupported factor for cross-sectional research")

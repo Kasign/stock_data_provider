@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
