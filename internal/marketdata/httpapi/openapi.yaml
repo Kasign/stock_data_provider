@@ -109,7 +109,6 @@ components:
         adjustment_factor_system_observed_at: {type: string, format: date-time, nullable: true, description: System observation time of the factor revision applied to this bar}
         source: {type: string}
         source_version: {type: string}
-        provider_timestamp: {type: string, format: date-time, nullable: true, description: Source data-ready time supplied by the Provider; required for strict DailyBarsAsOf PIT eligibility and distinct from local fetched_at/system_observed_at audit timestamps}
         fetched_at: {type: string, format: date-time}
         normalized_at: {type: string, format: date-time}
         system_observed_at: {type: string, format: date-time, nullable: true, description: First time the system observed this exact source version; distinct from database recorded_at}
