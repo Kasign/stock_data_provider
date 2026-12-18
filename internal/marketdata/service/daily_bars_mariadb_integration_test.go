@@ -284,9 +284,19 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("2026-12-11", "2026-12-11")},
 	})
 
-	bars, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff)
+	bars, warnings, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff)
 	if err != nil {
 		t.Fatalf("DailyBarsAsOf rejected a real historical trade date collected later: %v", err)
+	}
+	partialExcluded := false
+	for _, warning := range warnings {
+		if warning == "daily_bar_partial_revisions_excluded" {
+			partialExcluded = true
+			break
+		}
+	}
+	if !partialExcluded {
+		t.Fatalf("partial daily-bar revision was not explicitly excluded: warnings=%v", warnings)
 	}
 	if len(bars) != 1 || bars[0].TradeDate != "2026-12-11" || bars[0].Close != historical.Close {
 		t.Fatalf("PIT bars=%+v, want only the 2026-12-11 historical bar", bars)
