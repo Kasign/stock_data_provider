@@ -227,6 +227,8 @@ func TestMySQLSchemaValidatorAcceptsCompleteQuantBaseline(t *testing.T) {
 	}
 }
 
+func storageStringPointer(value string) *string { return &value }
+
 func factorResearchStorageRecord(t *testing.T) result.Record {
 	t.Helper()
 	rankIC := 0.625
@@ -241,6 +243,14 @@ func factorResearchStorageRecord(t *testing.T) result.Record {
 		ForwardReturnEndDate:     "2026-11-30",
 		SampleCount:              20,
 		RankIC:                   &rankIC,
+		GroupCount:               3,
+		GroupReturnStatus:        "completed",
+		Groups: []result.FactorResearchGroupReturn{
+			{Group: 1, SampleCount: 7, Return: storageStringPointer("0.010000000000")},
+			{Group: 2, SampleCount: 7, Return: storageStringPointer("0.020000000000")},
+			{Group: 3, SampleCount: 6, Return: storageStringPointer("0.030000000000")},
+		},
+		TopBottomSpread: storageStringPointer("0.020000000000"),
 		Exclusions:               []result.FactorResearchExclusion{},
 	})
 	if err != nil {
@@ -257,8 +267,8 @@ func factorResearchStorageRecord(t *testing.T) result.Record {
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
 		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion:     "rank-ic.v1",
+		PayloadSchemaVersion: "2.0.0",
+		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: strings.Repeat("c", 64),
 		SystemAsOf:           systemAsOf,
 		InputSnapshotRefs:    []string{payload.SnapshotRef},
