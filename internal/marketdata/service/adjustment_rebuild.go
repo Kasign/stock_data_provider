@@ -28,7 +28,7 @@ func rebuildAdjustedDailyBars(raw []model.DailyBar, factors []model.AdjustmentFa
 	return rebuildAdjustedDailyBarsPIT(raw, factors, basis, requestedReferenceDate)
 }
 
-// rebuildAdjustedDailyBarsPIT 只使用来源可用时间已核验的因子；采集和观察时间仅作审计完整性检查。
+// rebuildAdjustedDailyBarsPIT 只使用来源可用时间已核验的因子；本地采集和观察时间仅作审计。
 func rebuildAdjustedDailyBarsPIT(raw []model.DailyBar, factors []model.AdjustmentFactor, basis model.AdjustmentBasis, requestedReferenceDate string) ([]model.DailyBar, error) {
 	return rebuildAdjustedDailyBarsWithMode(raw, factors, basis, requestedReferenceDate, adjustmentFactorRebuildPIT)
 }
@@ -110,14 +110,18 @@ func rebuildAdjustedDailyBarsWithModeAt(raw []model.DailyBar, factors []model.Ad
 		if dateErr != nil || factorDate.Format("2006-01-02") != factor.TradeDate ||
 			factor.Factor <= 0 || math.IsNaN(factor.Factor) || math.IsInf(factor.Factor, 0) ||
 			(factor.PriceOffsetCNY != nil && (math.IsNaN(*factor.PriceOffsetCNY) || math.IsInf(*factor.PriceOffsetCNY, 0))) ||
-			(factor.QualityStatus != model.QualityValid && factor.QualityStatus != model.QualityDegraded) ||
-			factor.FetchedAt.IsZero() || factor.FetchedAt.After(now) ||
-			factor.SystemObservedAt == nil || factor.SystemObservedAt.IsZero() ||
-			factor.SystemObservedAt.After(now) || factor.FetchedAt.After(*factor.SystemObservedAt) {
+			(factor.QualityStatus != model.QualityValid && factor.QualityStatus != model.QualityDegraded) {
 			continue
 		}
-		if factor.AvailableAt != nil && (factor.AvailableAt.IsZero() ||
-			factor.AvailableAt.After(now) || factor.AvailableAt.After(factor.FetchedAt)) {
+		// 当前重建依赖本地持久化观察记录；历史 PIT 只看来源 AvailableAt，审计时间缺失或晚采集不能阻断历史事实。
+		if mode == adjustmentFactorRebuildCurrent &&
+			(factor.FetchedAt.IsZero() || factor.FetchedAt.After(now) ||
+				factor.SystemObservedAt == nil || factor.SystemObservedAt.IsZero() ||
+				factor.SystemObservedAt.After(now) || factor.FetchedAt.After(*factor.SystemObservedAt)) {
+			continue
+		}
+		if factor.AvailableAt != nil && (factor.AvailableAt.IsZero() || factor.AvailableAt.After(now) ||
+			(mode == adjustmentFactorRebuildCurrent && factor.AvailableAt.After(factor.FetchedAt))) {
 			continue
 		}
 		if factor.AvailableAt == nil {
@@ -283,14 +287,21 @@ func rebuildAdjustedDailyBarsWithModeAt(raw []model.DailyBar, factors []model.Ad
 		bar.AdjustmentFactorReferenceRevisionHash = referenceRevisionHash
 		bar.AdjustmentAlgorithmVersion = "cumulative_affine_adjustment_v2"
 		applyAdjustmentFactorQuality(&bar, factor, "bar")
-		observed := *factor.SystemObservedAt
+		// 观察时间是可选审计信息；缺失时保留 nil，不得反过来否决已通过来源 AvailableAt 的 PIT 因子。
+		var observed *time.Time
+		if factor.SystemObservedAt != nil && !factor.SystemObservedAt.IsZero() {
+			value := factor.SystemObservedAt.UTC()
+			observed = &value
+		}
 		if basis == model.AdjustmentForward && selectedBasis == model.AdjustmentFactorShared {
 			applyAdjustmentFactorQuality(&bar, reference, "reference")
-			if reference.SystemObservedAt.After(observed) {
-				observed = *reference.SystemObservedAt
+			if reference.SystemObservedAt != nil && !reference.SystemObservedAt.IsZero() &&
+				(observed == nil || reference.SystemObservedAt.After(*observed)) {
+				value := reference.SystemObservedAt.UTC()
+				observed = &value
 			}
 		}
-		bar.AdjustmentFactorSystemObservedAt = &observed
+		bar.AdjustmentFactorSystemObservedAt = observed
 		out[i] = bar
 	}
 	for i := 1; i < len(out); i++ {
