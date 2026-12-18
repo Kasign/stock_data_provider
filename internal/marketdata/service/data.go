@@ -5250,7 +5250,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	}
 	if ambiguousRevisionCount > 0 {
 		warnings = append(warnings, "daily_bar_source_revision_ambiguous")
-		ambiguityDetail = fmt.Sprintf("%d selected-source/trade-date revision group(s) have conflicting business values and no verified source revision time", ambiguousRevisionCount)
+		ambiguityDetail = fmt.Sprintf("%d selected-source/trade-date revision group(s) have conflicting business values and no independent revision-order evidence", ambiguousRevisionCount)
 		if coherenceErr != "" {
 			coherenceErr = ambiguityDetail + "; " + coherenceErr
 		} else {
