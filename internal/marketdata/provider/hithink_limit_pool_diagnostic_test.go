@@ -344,9 +344,9 @@ func TestHithinkFetchFullLimitPoolRejectsCrossPagePaginationAnomalies(t *testing
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"code": 0,
 					"data": map[string]any{
-						"timestamp": timestamp,
+						"timestamp":  timestamp,
 						"pagination": map[string]any{"total": 101, "pages": pages, "page": page, "size": 100},
-						"item": items,
+						"item":       items,
 					},
 				})
 			}))

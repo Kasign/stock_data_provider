@@ -69,10 +69,10 @@ type AvailabilitySourceQualification struct {
 	VersionBindingVerified bool
 	// VersionBindingProofHash 固定被审核的官方版本绑定证明材料，防止引用内容变化后沿用旧审核结论。
 	VersionBindingProofHash string
-	RawResponseSampleHash  string
-	Status                 AvailabilitySourceQualificationStatus
-	EffectiveAt            time.Time
-	RevokedAt              *time.Time
+	RawResponseSampleHash   string
+	Status                  AvailabilitySourceQualificationStatus
+	EffectiveAt             time.Time
+	RevokedAt               *time.Time
 }
 
 func (q AvailabilitySourceQualification) Validate() error {
