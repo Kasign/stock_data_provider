@@ -76,6 +76,9 @@ func (service *CreateFactorResearchService) Execute(
 	if err := ctx.Err(); err != nil {
 		return FactorResearchExecutionResult{}, err
 	}
+	if err := researchfactor.ValidateResearchFactorCode(request.FactorCode); err != nil {
+		return FactorResearchExecutionResult{}, fmt.Errorf("%w: %v", ErrInvalidCreateFactorResearchRequest, err)
+	}
 
 	parameterFingerprint, err := factorResearchParameterFingerprint(request)
 	if err != nil {
