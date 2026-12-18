@@ -59,7 +59,7 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 	bars := make([]application.CloseSeriesBar, len(closes))
 	for index, close := range closes {
 		bars[index] = application.CloseSeriesBar{
-			TradeDate:     time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
+			TradeDate:     time.Date(2026, 9, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
 			Close:         close,
 			QualityStatus: "valid",
 		}
