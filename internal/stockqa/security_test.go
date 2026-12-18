@@ -52,7 +52,7 @@ func TestResolveSecurityDoesNotTreatUnknownEmptyAsNotFound(t *testing.T) {
 }
 
 func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
-	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{QualityStatus: marketdataapp.QualityValid}}, "不存在")
+	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{Source: "provider", QualityStatus: marketdataapp.QualityValid}}, "不存在")
 	if empty.Status != SecurityNotFound || empty.Security != nil {
 		t.Fatalf("empty result = %+v, want not_found", empty)
 	}

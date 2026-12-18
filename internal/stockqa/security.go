@@ -109,6 +109,13 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			}
 		}
 	}
+	if snapshot.QualityStatus == marketdataapp.QualityInvalid {
+		return SecurityResolution{
+			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
+		}
+	}
 	if snapshot.Total > 1 || len(snapshot.Items) > 1 {
 		candidates := make([]SecurityRef, 0, len(snapshot.Items))
 		for _, item := range snapshot.Items {
