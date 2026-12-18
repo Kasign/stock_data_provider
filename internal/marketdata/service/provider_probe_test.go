@@ -904,6 +904,10 @@ func TestProviderProbePassesExplicitHistoricalRangeToDailyBarProvider(t *testing
 	if run.RequestedDailyBarStartDate != "2025-07-07" || run.RequestedDailyBarEndDate != "2025-07-17" {
 		t.Fatalf("historical request range not echoed in run: %+v", run)
 	}
+	item, found := findProbeItem(run.Items, p.Name(), "daily_bars")
+	if !found || item.ProviderTime != nil || item.ProviderTimeType != "trade_date" {
+		t.Fatalf("daily-bar probe must use trade_date instead of a Provider publication timestamp: %+v", run.Items)
+	}
 }
 
 func TestProviderProbeRunsRequestedDailyBarAdjustmentsIndependently(t *testing.T) {

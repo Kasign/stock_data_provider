@@ -707,6 +707,10 @@ func buildProviderProbeCheckResults(items []model.ProviderProbeItem, requestedCh
 					result.Status, result.ErrorCode = "skipped", item.ErrorCode
 					break
 				}
+				if item.ProviderTimeType == "trade_date" {
+					result.Status, result.ErrorCode = "skipped", "daily_bar_freshness_not_applicable"
+					break
+				}
 				if item.ProviderTime == nil || item.ProviderTime.IsZero() {
 					result.ErrorCode = "provider_time_unavailable"
 					break
@@ -912,6 +916,8 @@ func providerProbeCheckMessage(code string) string {
 		return "Provider quality is unknown"
 	case "provider_time_unavailable":
 		return "Provider did not supply a source timestamp"
+	case "daily_bar_freshness_not_applicable":
+		return "Daily-bar freshness is represented by trade_date; a Provider publication timestamp is not required"
 	case "freshness_sla_not_configured":
 		return "Source timestamp is recorded, but no capability-specific freshness SLA is configured"
 	case "provider_time_in_future":
