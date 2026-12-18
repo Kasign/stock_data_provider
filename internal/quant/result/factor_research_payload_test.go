@@ -93,7 +93,7 @@ func TestFactorResearchPayloadRejectsPITAndStatisticErrors(t *testing.T) {
 		mutate func(*FactorResearchPayload)
 	}{
 		{"future decision data", func(value *FactorResearchPayload) {
-			value.DecisionAsOf = "2026-11-23T08:00:00Z"
+			value.DecisionAsOf = "2026-11-23T16:00:00Z"
 		}},
 		{"outcome overlaps decision", func(value *FactorResearchPayload) {
 			value.ForwardReturnStartDate = value.DecisionDate
