@@ -33,9 +33,6 @@ func TestAnalyzeGroupReturnSeriesUsesEqualDecisionDateWeight(t *testing.T) {
 		got.MeanTopBottomSpread == nil || *got.MeanTopBottomSpread != "0.150000000000" {
 		t.Fatalf("unexpected equal-date aggregation: %+v", got)
 	}
-	if err := ValidateGroupReturnSeriesResult(got); err != nil {
-		t.Fatalf("valid series rejected: %v", err)
-	}
 }
 
 func TestAnalyzeGroupReturnSeriesRetainsInsufficientDates(t *testing.T) {

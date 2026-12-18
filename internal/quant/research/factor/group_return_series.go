@@ -1,7 +1,6 @@
 package factor
 
 import (
-	"fmt"
 	"math/big"
 	"sort"
 )
@@ -114,29 +113,3 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 	return result, nil
 }
 
-// ValidateGroupReturnSeriesResult provides a small diagnostic helper for callers persisting the aggregate.
-func ValidateGroupReturnSeriesResult(value GroupReturnSeriesResult) error {
-	if value.DecisionCount < 2 || value.GroupCount < 2 || value.GroupCount > 20 || len(value.Groups) != value.GroupCount ||
-		value.TopBottomSpreadDecisionCount < 0 || value.TopBottomSpreadDecisionCount > value.DecisionCount ||
-		((value.TopBottomSpreadDecisionCount == 0) != (value.MeanTopBottomSpread == nil)) {
-		return fmt.Errorf("%w: invalid group return series result", ErrInvalidCrossSection)
-	}
-	for index, group := range value.Groups {
-		if group.Group != index+1 || group.DecisionCount < 0 || group.DecisionCount > value.DecisionCount ||
-			((group.DecisionCount == 0) != (group.MeanReturn == nil)) {
-			return fmt.Errorf("%w: invalid group return series group", ErrInvalidCrossSection)
-		}
-		if group.MeanReturn != nil {
-			parsed, err := parseDecimal(*group.MeanReturn)
-			if err != nil || parsed.Cmp(big.NewRat(-1, 1)) <= 0 {
-				return fmt.Errorf("%w: invalid group return series mean", ErrInvalidCrossSection)
-			}
-		}
-	}
-	if value.MeanTopBottomSpread != nil {
-		if _, err := parseDecimal(*value.MeanTopBottomSpread); err != nil {
-			return fmt.Errorf("%w: invalid group return series spread", ErrInvalidCrossSection)
-		}
-	}
-	return nil
-}
