@@ -126,6 +126,24 @@ func (s cancelingTimeSource) NowUTC(context.Context) (time.Time, error) {
 	return time.Time{}, context.Canceled
 }
 
+func TestResolveAnalysisTimeRejectsCancellationAfterClockReturns(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := ResolveAnalysisTime(ctx, cancelingSuccessfulTimeSource{cancel: cancel}, "")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ResolveAnalysisTime error = %v, want context.Canceled", err)
+	}
+}
+
+type cancelingSuccessfulTimeSource struct {
+	cancel context.CancelFunc
+}
+
+func (s cancelingSuccessfulTimeSource) NowUTC(context.Context) (time.Time, error) {
+	s.cancel()
+	return time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC), nil
+}
+
 func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	nonUTC := AnalysisTime{

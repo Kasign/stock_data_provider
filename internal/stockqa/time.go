@@ -56,6 +56,9 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	if err != nil {
 		return AnalysisTime{}, fmt.Errorf("%w: 读取服务端分析时点失败: %w", errTimeDependencyFailure, err)
 	}
+	if err := ctx.Err(); err != nil {
+		return AnalysisTime{}, fmt.Errorf("时间解析已取消: %w", err)
+	}
 	if now.IsZero() {
 		return AnalysisTime{}, fmt.Errorf("%w: Platform 时间服务返回零时间", errTimeDependencyFailure)
 	}
