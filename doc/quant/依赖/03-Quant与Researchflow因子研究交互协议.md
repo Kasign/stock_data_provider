@@ -42,7 +42,7 @@ Run/Stage 参数应显式包含：
 
 预期执行顺序：
 1. Researchflow 将 Run 的时间边界与 Stage 参数交给 Quant FactorResearch Application。
-2. `application.CreateFactorResearchService` 调用注入的 `researchdata.ResearchDataSnapshotCreator` 创建一致的横截面 Snapshot，再调用 `ResearchDataSnapshotReader` 读取授权快照。
+2. `application.NewCreateFactorResearchService` 装配的用例调用注入的 `researchdata.ResearchDataSnapshotCreator` 创建一致的横截面 Snapshot，再调用 `ResearchDataSnapshotReader` 读取授权快照。
 3. Quant 校验 Snapshot 身份、Purpose、证券池完整性、PIT、复权、Decimal Evidence 和质量。
 4. 应用用例在请求 Data 前调用 `research/factor.ValidateResearchFactorCode` 拒绝不支持的因子；随后 `research/factor.BuildRankICInput` 为单因子/单未来收益窗口构建 Observation 与 Exclusions，Rank IC 算法执行统计。
 5. Quant 构造 `result.FactorResearchPayload`，调用现有 `result.BuildRecord` 生成不可变 Manifest/Record，并通过既有 Repository.Save 持久化。
@@ -88,7 +88,6 @@ Researchflow 不应复制完整 Rank IC Payload，也不应重新计算/改写 R
 
 - MarketData Creator/Reader 的真实实现和授权 Snapshot。
 - Server Data Adapter 与 Quant Application 装配。
-- Quant FactorResearch Application Facade（需要真实消费者后再确定，不为接口而接口）。
 - Researchflow Stage Executor、Template 参数 Schema、Output Registry、Result Validation 和 Report Projector 接线。
 - 研究定义的服务端持久化与跨浏览器/设备查询恢复。
 - WebUI/Server 查询入口和跨浏览器恢复。

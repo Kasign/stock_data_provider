@@ -152,7 +152,7 @@ Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权�
 
 QSR-006 应在实际回测消费者确定后，补充或扩展同一 Snapshot 体系中的 OHLC Decimal、公司行动、交易状态、价格限制、成交量/流动性、交易日历和成交模拟所需事实。不得把本协议的日线输入直接等同于真实可成交的回测输入。
 
-Data 模块后续实现时，以本文件和 `internal/quant/contract/research_snapshot.go` 为 Quant 消费协议；如需调整字段，应先同步协议和 Quant 消费者，不允许 Data 单方面改变语义。
+Data 模块后续实现时，以本文件和 `internal/quant/researchdata/research_snapshot.go` 为 Quant 消费协议；如需调整字段，应先同步协议和 Quant 消费者，不允许 Data 单方面改变语义。
 
 
 ## 9. Quant 消费端 Rank IC 输入构建
