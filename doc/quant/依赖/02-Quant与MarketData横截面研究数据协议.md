@@ -35,6 +35,14 @@ Quant 通过 `researchdata.ResearchDataSnapshotCreator` 创建快照，再通过
 
 请求 DTO：`researchdata.ResearchDataSnapshotRequest`。
 
+单决策日使用上述单日 Port。因子 IC 序列等多决策日研究必须使用 `researchdata.ResearchDataSnapshotBatchCreator/Reader`，不能在 Quant 中循环调用单日 Creator/Reader 并把多次读取拼成一个批次。
+
+批次请求 `ResearchDataSnapshotBatchRequest.Requests` 包含按 DecisionDate 严格升序排列的 2–500 个单日请求。各子请求可以有不同 DecisionDate/DecisionAsOf，但 Universe、HistoryStartDate、ResearchSystemAsOf、ForwardReturnTradingDays、复权口径、RequiredFields 和 AllowedProviderCodes 必须完全一致。批次不是多次单日请求的客户端聚合，而是 Data 一次性冻结的原子输入。
+
+Data 创建成功返回一个父级 `BatchSnapshotRef + AuthorizationRef`。父级 Manifest 必须固定有序的子 SnapshotRef 清单、统一 ResearchSystemAsOf 和同一 TradingCalendarRef；授权必须覆盖整个批次及所有子快照。授权读取一次返回 `ResearchDataSnapshotBatch`，其 Snapshots 数量、顺序必须与请求一一对应，所有子快照必须共享 CallerRef、PurposeCode、ResearchSystemAsOf 和 TradingCalendarRef。任何一个子快照身份、历史证券池或日历版本不匹配，整个批次拒绝；单个证券的缺失行情仍按子快照 MissingReasons 表达。
+
+Quant 只在批次读取成功后，才在内存中逐日构建因子观测和 IC/分组收益；Manifest.InputSnapshotRefs 只记录父级 BatchSnapshotRef，不把子快照伪装成多次独立输入。单日研究仍使用单日 Port。
+
 核心字段：
 
 - `Universe`：历史全 A 股、指定指数历史成分或显式证券清单三种范围。
@@ -122,8 +130,8 @@ Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权�
 ### Researchflow
 
 - 每次因子研究、策略指定日评估或回测由一个 Researchflow Run 承载。
-- Quant Stage 在执行时使用 Run 的 DecisionDate/DecisionAsOf/ResearchSystemAsOf 和参数创建 Data Snapshot。
-- 一个横截面 Stage 内部循环证券和日期，不按每只证券创建 Stage。
+- 单日横截面研究使用 Run 的 DecisionDate/DecisionAsOf/ResearchSystemAsOf 创建单日 Snapshot；多决策日因子分析一次提交 Snapshot Batch 请求，并一次授权读取整个批次。
+- Quant 在批次读取成功后可在内存中逐日计算，但不能逐日调用单日 Data Port 拼接批次，也不按每只证券创建 Stage。
 - Stage Output 关联 Quant Result ID；读取仍验证 Run 与 Stage Output 的持久化关联。
 
 ### Quant Result / Storage
@@ -148,11 +156,11 @@ Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权�
 
 ## 8. 当前协议边界与后续扩展
 
-本协议第一版覆盖横截面因子研究和策略指定日 Evaluator 的历史行情输入。它不声称已经解决完整回测的所有输入事实。
+本协议覆盖单决策日横截面因子研究、策略指定日 Evaluator，以及多决策日因子分析所需的原子 Snapshot Batch 输入。Batch 只冻结同一证券池规则、研究截止时间、复权口径和交易日历下的多个决策日面板；它不声称已经解决完整回测的所有输入事实。
 
 QSR-006 应在实际回测消费者确定后，补充或扩展同一 Snapshot 体系中的 OHLC Decimal、公司行动、交易状态、价格限制、成交量/流动性、交易日历和成交模拟所需事实。不得把本协议的日线输入直接等同于真实可成交的回测输入。
 
-Data 模块后续实现时，以本文件和 `internal/quant/researchdata/research_snapshot.go` 为 Quant 消费协议；如需调整字段，应先同步协议和 Quant 消费者，不允许 Data 单方面改变语义。
+Data 模块后续实现时，以本文件和 `internal/quant/researchdata/research_snapshot.go`、`internal/quant/researchdata/research_snapshot_batch.go` 为 Quant 消费协议；批次必须由 Data 原子创建、父级授权和一次读取，不允许 Data 通过多次单日查询临时拼接；如需调整字段，应先同步协议和 Quant 消费者，不允许 Data 单方面改变语义。
 
 
 ## 9. Quant 消费端 Rank IC 输入构建
