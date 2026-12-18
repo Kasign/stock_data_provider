@@ -84,6 +84,13 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	if snapshot.Total < 0 || snapshot.Total < len(snapshot.Items) || (snapshot.Total > 0 && len(snapshot.Items) == 0) {
 		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
 	}
+	if snapshot.QualityStatus == marketdataapp.QualityInvalid {
+		return SecurityResolution{
+			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
+		}
+	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
 		if !snapshot.TotalIsExact {
 			return SecurityResolution{
@@ -118,13 +125,6 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 				Reason: "Data 将证券目录结果标记为无效，不能确认无匹配记录",
 			}
-		}
-	}
-	if snapshot.QualityStatus == marketdataapp.QualityInvalid {
-		return SecurityResolution{
-			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
-			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
 		}
 	}
 	// Total 未声明为精确完整匹配数时，Items 只能作为线索，不能确认唯一命中或提供不完整选择列表。

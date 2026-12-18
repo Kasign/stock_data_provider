@@ -123,6 +123,12 @@ func TestPrepareQuestionSeparatesClarificationUnsupportedAndFailures(t *testing.
 			}
 		})
 	}
+	unknown, err := PrepareQuestion(context.Background(), Question{Text: "测试问题"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: "model-internal-value"}},
+		nil, fixedTimeSource{now: now})
+	if err != nil || unknown.Status != PreparationUnsupported || unknown.Message != "当前暂不支持此类问股问题" {
+		t.Fatalf("unknown intent result = %+v, %v; want fixed unsupported message", unknown, err)
+	}
 }
 
 func TestPrepareQuestionRejectsUntrustedOrInconsistentInterpretation(t *testing.T) {

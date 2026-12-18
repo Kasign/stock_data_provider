@@ -105,7 +105,7 @@ func PrepareQuestion(
 
 	domain, needsSecurity, err := domainForIntent(interpreted.Intent)
 	if err != nil {
-		return PreparedQuestion{Status: PreparationUnsupported, Message: err.Error()}, nil
+		return PreparedQuestion{Status: PreparationUnsupported, Message: "当前暂不支持此类问股问题"}, nil
 	}
 	if domain != DomainGeneral && timeSource == nil {
 		return PreparedQuestion{}, errors.New("Platform 时间服务未装配")

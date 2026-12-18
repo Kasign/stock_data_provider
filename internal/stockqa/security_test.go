@@ -100,6 +100,12 @@ func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T)
 	if invalid.Status != SecurityFailed || invalid.Security != nil {
 		t.Fatalf("invalid quality = %+v, want failed without SecurityRef", invalid)
 	}
+	invalidEmpty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Source: "provider", QualityStatus: marketdataapp.QualityInvalid,
+	}}, "不存在")
+	if invalidEmpty.Status != SecurityFailed || invalidEmpty.Security != nil {
+		t.Fatalf("invalid empty result = %+v, want failed rather than degraded/not_found", invalidEmpty)
+	}
 }
 
 func TestResolveSecurityRejectsInvalidInputAndInconsistentSnapshot(t *testing.T) {
