@@ -170,3 +170,12 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 修复：PIT 缺口哨兵下沉 `marketdata/app`（`ErrDailyBarsPITNotFound` / `ErrTradingStatusPITNotFound`），`service` 哨兵改别名；`application` 分类为 `CloseSeriesInputError` / 新增 `TradingFactsInputError`；Quant 新增 `ReasonInputTradingFactsUnavailable`，Risk Stage 接入，Risk Executor 增加 `quant_risk_` 映射分支。
 - 未覆盖：order-book / limit-pool facts 的 PIT 缺口仍走 `quant_risk_execution_failed`（无现场证据）；DNS/网络/DB 故障不算输入缺口。
 - 验证：`go test ./internal/...` 全绿；变异验证（绕过分类、移除 risk 分支）均先红后绿；CI 记 `not_run`。
+
+
+## Quant Research 前置卡点（QSR）
+
+- QSR-002 是 Quant 内部纯算法任务，可独立完成，不需要 Data、Researchflow 或 WebUI 接入。
+- QSR-003 在进入生产数据用例前，必须核实 Data 是否能提供历史证券池/成分、指定 DecisionAsOf 下的横截面因子事实，以及未来收益标签的来源业务可用时间。没有历史证券池证据时，只能明确限定样本，不能宣称全市场无幸存者偏差。
+- QSR-006 在进入真实回测前，必须核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实。现有 Close-only 因子输入不能替代这些回测事实。
+- 以上 Data 能力尚未在本次 Quant 范围内完成逐项核验；未核验前不标记生产数据验收通过，不新增 Researchflow Stage、Result Payload 或 WebUI API。
+- QSR 任务状态和完成条件只以 `doc/quant/模块总任务规划和进度.md` 为准。
