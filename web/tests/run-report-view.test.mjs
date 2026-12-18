@@ -301,3 +301,29 @@ test("renderRunReportView 将结论、时间、新闻证据和引用按阅读层
   assert.match(quant.textContent, /600519.SH/);
   assert.match(quant.textContent, /12.5/);
 });
+
+test("完整报告投影保留全部来源字段", () => {
+  const view = projectReportView(validEnvelope());
+  assert.equal(view.sources.contextId, "ctx_1");
+  assert.equal(view.sources.contextVersion, 1);
+  assert.deepEqual(view.sources.contextEvidenceRefs, ["ev_1"]);
+  assert.deepEqual(view.sources.claimRefs, ["clm_1"]);
+  assert.deepEqual(view.sources.quantSnapshotRefs, []);
+});
+
+test("完整报告渲染原始 Payload 和真实 Evidence 交叉引用", () => {
+  const document = new FakeDocument();
+  const base = validReport();
+  const report = {
+    ...base,
+    quant_details: [{ ...base.quant_details[0], payload: { value: 12.5, unit: "CNY", provider_time: "2026-12-05T05:00:00Z", custom_metric: { score: 7 } } }]
+  };
+  renderRunReportView({ document, view: projectReportView({ ...validEnvelope(), report }) });
+  const rendered = document.querySelector("#task-result-structured").children.flatMap(section => section.children).map(node => node.textContent).join("\\n");
+  assert.match(rendered, /Context Version/);
+  assert.match(rendered, /Quant Snapshot/);
+  assert.match(rendered, /查看完整原始 Payload/);
+  assert.match(rendered, /custom_metric/);
+  assert.match(rendered, /关联新闻/);
+  assert.match(rendered, /关联 Claim/);
+});

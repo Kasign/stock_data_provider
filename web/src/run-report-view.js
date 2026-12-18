@@ -1,4 +1,5 @@
 // 完整报告视图（SRV-CTR-001 run-report-response-1.0.0 + FLOW-CTR-005 run-result-2.2.0）。
+import { buildReportReferenceIndex } from "./report-reference-index.js";
 //
 // 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须是
 // 2.2.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
@@ -161,10 +162,18 @@ function projectRisk(value) {
 
 function projectSources(value) {
   const sources = requireObject(value, "sources");
+  const contextVersion = sources.context_version;
+  if (contextVersion !== undefined && contextVersion !== null &&
+      (!Number.isInteger(contextVersion) || contextVersion < 0)) throw fail("sources.context_version 必须是非负整数");
   return {
-    evidenceRefs: stringList(sources.evidence_refs, "sources.evidence_refs"),
-    claimRefs: stringList(sources.claim_refs, "sources.claim_refs"),
-    quantResultRefs: stringList(sources.quant_result_refs, "sources.quant_result_refs")
+    contextId: nonEmptyString(sources.context_id) ? sources.context_id : "",
+    contextVersion: contextVersion ?? null,
+    contextSourceRefs: stringList(sources.context_source_refs ?? [], "sources.context_source_refs"),
+    contextEvidenceRefs: stringList(sources.context_evidence_refs ?? [], "sources.context_evidence_refs"),
+    evidenceRefs: stringList(sources.evidence_refs ?? [], "sources.evidence_refs"),
+    claimRefs: stringList(sources.claim_refs ?? [], "sources.claim_refs"),
+    quantResultRefs: stringList(sources.quant_result_refs ?? [], "sources.quant_result_refs"),
+    quantSnapshotRefs: stringList(sources.quant_snapshot_refs ?? [], "sources.quant_snapshot_refs")
   };
 }
 
@@ -252,6 +261,7 @@ export function projectReportView(response) {
     newsItems,
     newsClaims,
     quantDetails,
+    referenceIndex: buildReportReferenceIndex({ newsItems, newsClaims, risk }),
     limitations
   };
 }
@@ -372,6 +382,18 @@ function appendRefList(document, parent, label, refs) {
   }
   group.append(list);
   parent.append(group);
+}
+
+function appendRelatedReferenceLabels(document, parent, label, values) {
+  const field = document.createElement("div");
+  field.className = "report-related-references";
+  const heading = document.createElement("strong");
+  heading.textContent = label;
+  const content = document.createElement("p");
+  content.className = "report-muted";
+  content.textContent = values.length ? [...new Set(values)].join("；") : "未关联";
+  field.append(heading, content);
+  parent.append(field);
 }
 
 function appendKeyValueLines(document, parent, lines) {
@@ -526,6 +548,8 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
       ["规则引用", reason.ruleRef], ["证据引用", reason.evidenceRefs],
       ["处理建议代码", reason.remediationCode]
     ]);
+    const relatedNews = reason.evidenceRefs.flatMap(ref => view.referenceIndex.newsByEvidenceRef.get(ref) || []);
+    appendRelatedReferenceLabels(document, card, "关联新闻", relatedNews.map(item => item.title || item.evidence_id));
     risk.body.append(card);
   }
 
@@ -556,6 +580,8 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
         ["News ID", item.news_id],
         ["Source Ref", item.source_ref]
       ]);
+      const relatedClaims = view.referenceIndex.claimsByEvidenceRef.get(item.evidence_id) || [];
+      appendRelatedReferenceLabels(document, card, "关联 Claim", relatedClaims.map(claim => claim.claim_id));
       const excerpt = document.createElement("p");
       excerpt.className = "report-news-excerpt";
       excerpt.textContent = item.content_excerpt || "来源未提供可用摘要或正文；当前仅展示授权元数据。";
@@ -591,6 +617,9 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
       appendBadge(document, card, claim.epistemic_type, "muted");
       appendRefList(document, card, "支持证据", claim.supporting_evidence_refs);
       appendRefList(document, card, "反向证据", claim.contradicting_evidence_refs);
+      const relatedNews = [...new Set([...claim.supporting_evidence_refs, ...claim.contradicting_evidence_refs])]
+        .flatMap(ref => view.referenceIndex.newsByEvidenceRef.get(ref) || []);
+      appendRelatedReferenceLabels(document, card, "关联新闻", relatedNews.map(item => item.title || item.evidence_id));
       if (claim.limitations.length) appendField(document, card, "限制", claim.limitations.join("；"));
       const id = document.createElement("small");
       id.className = "report-muted";
@@ -619,14 +648,27 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
       ]);
       const payload = quantPayloadLines(item.payload);
       appendKeyValueLines(document, card, payload);
+      const rawPayload = document.createElement("details");
+      rawPayload.className = "report-raw-payload";
+      const rawSummary = document.createElement("summary");
+      rawSummary.textContent = "查看完整原始 Payload";
+      const rawContent = document.createElement("pre");
+      rawContent.textContent = JSON.stringify(item.payload, null, 2);
+      rawPayload.append(rawSummary, rawContent);
+      card.append(rawPayload);
       quant.body.append(card);
     }
   }
 
   const sources = appendSection(document, root, "来源与引用索引", "report-sources");
+  appendKeyValueLines(document, sources.body, [["Context ID", view.sources.contextId], ["Context Version", view.sources.contextVersion]]);
+  appendRefList(document, sources.body, "Context 来源", view.sources.contextSourceRefs);
+  appendRefList(document, sources.body, "Context Evidence", view.sources.contextEvidenceRefs);
   appendRefList(document, sources.body, "新闻结论", view.conclusion.newsConclusionRefs);
-  appendRefList(document, sources.body, "证据", view.sources.evidenceRefs);
-  appendRefList(document, sources.body, "量化结果", view.sources.quantResultRefs);
+  appendRefList(document, sources.body, "Evidence", view.sources.evidenceRefs);
+  appendRefList(document, sources.body, "Claim", view.sources.claimRefs);
+  appendRefList(document, sources.body, "Quant 结果", view.sources.quantResultRefs);
+  appendRefList(document, sources.body, "Quant Snapshot", view.sources.quantSnapshotRefs);
   appendField(document, sources.body, "分析时点（UTC）", view.systemAsOf);
   appendField(document, sources.body, "报告引用", view.resultRef);
 

@@ -108,9 +108,14 @@ function buildResearchflowReportMarkdown(report) {
   lines.push("", "## 风险结论", "");
   lines.push("- 决策：" + valueText(risk.status));
   lines.push("- 决策 ID：" + valueText(risk.decision_id));
+  lines.push("- 规则集版本：" + valueText(risk.rule_set_version));
+  lines.push("- 分析时点：" + valueText(risk.system_as_of));
+  lines.push("- 评估时间：" + valueText(risk.evaluated_at));
+  lines.push("- 输入引用：" + valueText(risk.input_refs));
   pushResearchflowCollection(lines, "风险原因", risk.reasons, [
-    ["原因代码", "code"], ["严重程度", "severity"], ["说明", "safe_message"],
-    ["缺失事实", "missing_facts"], ["证据引用", "evidence_refs"]
+    ["原因代码", "code"], ["严重程度", "severity"], ["状态", "status"], ["说明", "safe_message"],
+    ["观测值", "observed_value"], ["预期范围", "expected_range"], ["规则引用", "rule_ref"],
+    ["证据引用", "evidence_refs"], ["处理建议代码", "remediation_code"], ["缺失事实", "missing_facts"]
   ], (item, index) => item.code || ("风险原因 " + (index + 1)));
   pushResearchflowCollection(lines, "新闻事实与证据", report.news_items, [
     ["Evidence ID", "evidence_id"], ["标题", "title"], ["来源", "publisher_name"],
@@ -131,10 +136,10 @@ function buildResearchflowReportMarkdown(report) {
   ], (item, index) => item.result_type || ("量化结果 " + (index + 1)));
   lines.push("", "## 数据来源与引用", "");
   pushFields(lines, sources, [
-    ["上下文 ID", "context_id"], ["新闻来源", "context_source_refs"],
-    ["新闻 Evidence 引用", "context_evidence_refs"], ["Evidence 引用", "evidence_refs"],
-    ["Claim 引用", "claim_refs"], ["Quant 结果引用", "quant_result_refs"],
-    ["Quant 快照引用", "quant_snapshot_refs"]
+    ["上下文 ID", "context_id"], ["上下文版本", "context_version"],
+    ["上下文来源", "context_source_refs"], ["上下文 Evidence 引用", "context_evidence_refs"],
+    ["Evidence 引用", "evidence_refs"], ["Claim 引用", "claim_refs"],
+    ["Quant 结果引用", "quant_result_refs"], ["Quant 快照引用", "quant_snapshot_refs"]
   ]);
   lines.push("", "## 数据限制", "");
   if (Array.isArray(report.limitations) && report.limitations.length) {
