@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 )
@@ -32,7 +33,7 @@ func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-				Total: 1, Items: []marketdataapp.SecuritySearchItem{item}, QualityStatus: tc.quality, Source: "provider",
+				Total: 1, Items: []marketdataapp.SecuritySearchItem{item}, QualityStatus: tc.quality, Source: "provider", FetchedAt: time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC),
 			}}, " 贵州茅台 ")
 			if got.Status != tc.want || got.Security == nil || got.Security.Symbol != item.Symbol {
 				t.Fatalf("ResolveSecurity() = %+v, want status %q and unique SecurityRef", got, tc.want)
@@ -63,7 +64,7 @@ func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 
 func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T) {
 	incomplete := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
+		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
 		QualityStatus: marketdataapp.QualityValid,
 	}}, "贵州茅台")
 	if incomplete.Status != SecurityFailed || incomplete.Security != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 )
@@ -11,7 +12,6 @@ import (
 const (
 	securitySearchMaxQueryLength = 64
 	securitySearchDefaultLimit   = 10
-	securitySearchMaxLimit       = 50
 )
 
 // SecuritySearchReader 只依赖 Data 暴露的证券目录搜索能力。
@@ -46,6 +46,7 @@ type SecurityResolution struct {
 	Security       *SecurityRef
 	Candidates     []SecurityRef
 	QualityStatus  marketdataapp.QualityStatus
+	FetchedAt      time.Time
 	QualityReasons []string
 	Reason         string
 }
@@ -61,6 +62,9 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	}
 	if query == "" {
 		return failedSecurityResolution("证券查询内容不能为空")
+	}
+	if err := ctx.Err(); err != nil {
+		return failedSecurityResolution(fmt.Sprintf("证券解析已取消: %v", err))
 	}
 	if len([]rune(query)) > securitySearchMaxQueryLength {
 		return failedSecurityResolution("证券查询内容超过 64 个字符")
@@ -78,7 +82,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
 		return SecurityResolution{
-			Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus,
+			Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 			Reason: "证券目录搜索成功，但没有匹配记录",
 		}
@@ -92,7 +96,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		}
 		return SecurityResolution{
 			Status: SecurityAmbiguous, Candidates: candidates,
-			QualityStatus: snapshot.QualityStatus,
+			QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 			Reason: "存在多个证券候选，需要用户明确选择",
 		}
@@ -102,14 +106,14 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	}
 	ref, ok := securityRefFromItem(snapshot.Items[0], snapshot)
 	if !ok {
-		return failedSecurityResolution("唯一证券候选缺少 symbol、code、name 或 exchange，不能建立证券引用")
+		return failedSecurityResolution("唯一证券候选缺少 symbol、code、name、exchange 或 source，不能建立可追溯证券引用")
 	}
 
 	switch snapshot.QualityStatus {
 	case marketdataapp.QualityValid:
 		return SecurityResolution{
 			Status: SecurityResolved, Security: &ref,
-			QualityStatus: snapshot.QualityStatus,
+			QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 		}
 	case marketdataapp.QualityDegraded, marketdataapp.QualityStale, marketdataapp.QualityUnknown, "":
@@ -119,12 +123,12 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		}
 		return SecurityResolution{
 			Status: SecurityDegraded, Security: &ref,
-			QualityStatus: snapshot.QualityStatus, QualityReasons: reasons,
+			QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt, QualityReasons: reasons,
 			Reason: "证券身份唯一，但目录质量需要降级说明",
 		}
 	case marketdataapp.QualityInvalid:
 		return SecurityResolution{
-			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus,
+			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 			Reason: "Data 将证券目录结果标记为无效，不能建立证券引用",
 		}
@@ -139,7 +143,7 @@ func securityRefFromItem(item marketdataapp.SecuritySearchItem, snapshot marketd
 		Name: strings.TrimSpace(item.Name), Exchange: strings.TrimSpace(item.Exchange),
 		Source: strings.TrimSpace(snapshot.Source), SourceVersion: strings.TrimSpace(snapshot.SourceVersion),
 	}
-	return ref, ref.Symbol != "" && ref.Code != "" && ref.Name != "" && ref.Exchange != ""
+	return ref, ref.Symbol != "" && ref.Code != "" && ref.Name != "" && ref.Exchange != "" && ref.Source != ""
 }
 
 func failedSecurityResolution(reason string) SecurityResolution {
