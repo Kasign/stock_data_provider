@@ -67,12 +67,12 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 	for _, item := range symbols {
 		baseClose := item.decisionClose
 		panel := contract.ResearchSecurityPanel{
-			OutcomeBaseClose:                      &baseClose,
-			OutcomeBaseBusinessAvailableAt:        "2026-12-11T07:00:00Z",
-			OutcomeBaseAdjustmentBasis:            "none",
-			OutcomeBaseSourceRef:                  "source:daily:outcome-base:" + item.symbol,
-			OutcomeBaseQualityStatus:              "valid",
-			OutcomeBaseEvidence:                   &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			OutcomeBaseClose:               &baseClose,
+			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
+			OutcomeBaseAdjustmentBasis:     "none",
+			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + item.symbol,
+			OutcomeBaseQualityStatus:       "valid",
+			OutcomeBaseEvidence:            &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: contract.ResearchUniverseMembership{
 				SecurityID:          item.securityID,
 				Symbol:              item.symbol,

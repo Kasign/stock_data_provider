@@ -92,12 +92,12 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		ExpectedMemberCount:            1,
 		QualityStatus:                  "valid",
 		Securities: []ResearchSecurityPanel{{
-			OutcomeBaseClose:                      &outcomeBaseClose,
-			OutcomeBaseBusinessAvailableAt:        "2026-12-11T07:00:00Z",
-			OutcomeBaseAdjustmentBasis:            "none",
-			OutcomeBaseSourceRef:                  "source:daily-bar:outcome-base",
-			OutcomeBaseQualityStatus:              "valid",
-			OutcomeBaseEvidence:                   evidence,
+			OutcomeBaseClose:               &outcomeBaseClose,
+			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
+			OutcomeBaseAdjustmentBasis:     "none",
+			OutcomeBaseSourceRef:           "source:daily-bar:outcome-base",
+			OutcomeBaseQualityStatus:       "valid",
+			OutcomeBaseEvidence:            evidence,
 			Membership: ResearchUniverseMembership{
 				SecurityID:          "CN-SH-600000",
 				Symbol:              "600000.SH",

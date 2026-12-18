@@ -37,16 +37,16 @@ type ResearchUniverseSpec struct {
 // 所有时间戳使用 UTC；DecisionDate 是北京时间交易日。Data 必须按业务有效时间筛选，
 // 不能用 FetchedAt、RecordedAt、NormalizedAt 或 SystemObservedAt 代替。
 type ResearchDataSnapshotRequest struct {
-	Universe                    ResearchUniverseSpec
-	DecisionDate                string
-	DecisionAsOf                time.Time
-	ResearchSystemAsOf          time.Time
-	HistoryStartDate            string
+	Universe                 ResearchUniverseSpec
+	DecisionDate             string
+	DecisionAsOf             time.Time
+	ResearchSystemAsOf       time.Time
+	HistoryStartDate         string
 	ForwardReturnTradingDays int
-	FeatureAdjustmentBasis      string
-	OutcomeAdjustmentBasis      string
-	RequiredFields              []string
-	AllowedProviderCodes        []string
+	FeatureAdjustmentBasis   string
+	OutcomeAdjustmentBasis   string
+	RequiredFields           []string
+	AllowedProviderCodes     []string
 }
 
 // Validate 在调用 Data 前拒绝含糊的证券池、时间边界和数据要求。
