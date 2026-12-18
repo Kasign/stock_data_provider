@@ -60,6 +60,33 @@ func TestPrepareQuestionBuildsBoundedDailyBarsPlan(t *testing.T) {
 	}
 }
 
+func TestPrepareQuestionRetainsDegradedSecurityQuality(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	snapshot := validSecuritySnapshot()
+	snapshot.QualityStatus = marketdataapp.QualityStale
+	snapshot.QualityReasons = []string{"证券目录数据过期"}
+
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "贵州茅台最近走势怎么样？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{
+			Status: InterpretationReady, Intent: IntentDailyBars, SecurityQuery: "贵州茅台",
+		}},
+		fakeSecuritySearch{snapshot: snapshot}, fixedTimeSource{now: now},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationReady || got.Plan == nil || got.Plan.Security == nil {
+		t.Fatalf("PrepareQuestion() = %+v, want usable plan with degraded directory result", got)
+	}
+	if got.SecurityResolution == nil || got.SecurityResolution.Status != SecurityDegraded {
+		t.Fatalf("security resolution = %+v, want retained degraded status", got.SecurityResolution)
+	}
+	if len(got.SecurityResolution.QualityReasons) != 1 || got.SecurityResolution.QualityReasons[0] != "证券目录数据过期" {
+		t.Fatalf("security quality reasons = %v, want original Data reason", got.SecurityResolution.QualityReasons)
+	}
+}
+
 func TestPrepareQuestionReturnsClarificationForAmbiguousSecurity(t *testing.T) {
 	snapshot := validSecuritySnapshot()
 	snapshot.Total = 2
