@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.4.0"
+	DailyBarsCloseSeriesPayloadSchemaVersion = "1.5.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -58,7 +58,7 @@ type DailyBarsCloseSeriesCoverageEvidence struct {
 	Warnings              []string      `json:"warnings"`
 }
 
-// DailyBarsCloseSeriesBar 保留计算所需的精确收盘价及逐条来源/时点证据。
+// DailyBarsCloseSeriesBar 保留计算所需的精确收盘价及来源、采集审计信息。
 type DailyBarsCloseSeriesBar struct {
 	TradeDate            string                              `json:"trade_date"`
 	Close                string                              `json:"close"`
@@ -68,7 +68,6 @@ type DailyBarsCloseSeriesBar struct {
 	FetchedAt            *string                             `json:"fetched_at,omitempty"`
 	NormalizedAt         *string                             `json:"normalized_at,omitempty"`
 	RecordedAt           *string                             `json:"recorded_at,omitempty"`
-	ProviderTime         *string                             `json:"provider_time"`
 	SystemObservedAt     *string                             `json:"system_observed_at,omitempty"`
 	QualityStatus        QualityStatus                       `json:"quality_status"`
 	QualityReasons       []string                            `json:"quality_reasons"`
@@ -222,19 +221,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d has no normalization version", index),
 			)
 		}
-		// ProviderTime 是唯一用于 PIT 准入的来源业务时间；本地采集、归一化和观察时间只作审计。
-		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
-			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
-				CloseSeriesInputPITUnavailable,
-				fmt.Sprintf("daily-bars close snapshot bar %d source business available time is unknown", index),
-			)
-		}
-		if bar.ProviderTime.After(cutoff) {
-			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
-				CloseSeriesInputPITUnavailable,
-				fmt.Sprintf("daily-bars close snapshot bar %d source data-ready time is after the requested PIT cutoff", index),
-			)
-		}
 		// FetchedAt/NormalizedAt/RecordedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
@@ -262,7 +248,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			FetchedAt:            optionalCloseSeriesTimeValue(bar.FetchedAt),
 			NormalizedAt:         optionalCloseSeriesTimeValue(bar.NormalizedAt),
 			RecordedAt:           optionalCloseSeriesTime(bar.RecordedAt),
-			ProviderTime:         optionalCloseSeriesTime(bar.ProviderTime),
 			SystemObservedAt:     optionalCloseSeriesTime(bar.SystemObservedAt),
 			QualityStatus:        bar.QualityStatus,
 			QualityReasons:       qualityReasons,

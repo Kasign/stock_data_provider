@@ -4000,13 +4000,12 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 	return validated, dedupeStrings(warnings), "", false
 }
 
-// collapseDailyBarRevisions 按业务内容折叠重复采集，并排除无法确定来源修订顺序的冲突日期。
-// 本地采集/入库/观察时间和 Provider 适配器版本只作审计，不参与业务内容指纹。
+// collapseDailyBarRevisions 按来源和交易日折叠相同业务内容；内容冲突且无独立版本证据时排除该日期。
+// 本地采集/入库/观察时间只作审计，不参与业务版本先后判断。
 func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[string]int) {
 	type revisionGroup struct {
 		fingerprint string
 		bar         model.DailyBar
-		providerAt  time.Time
 		ambiguous   bool
 	}
 	groups := make(map[string]*revisionGroup, len(bars))
@@ -4017,27 +4016,15 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 			string(candidate.AdjustmentBasis), candidate.Source,
 		}, "\x00")
 		fingerprint := dailyBarBusinessFingerprint(candidate)
-		candidateProviderAt := dailyBarSourceAvailableTime(candidate)
 		group := groups[key]
 		if group == nil {
-			groups[key] = &revisionGroup{
-				fingerprint: fingerprint, bar: candidate, providerAt: candidateProviderAt,
-			}
+			groups[key] = &revisionGroup{fingerprint: fingerprint, bar: candidate}
 			order = append(order, key)
 			continue
 		}
 		if group.fingerprint != fingerprint {
-			// 只有来源数据就绪时间能证明修订先后；时间缺失或相同而业务值冲突时仍标记歧义。
-			if group.providerAt.IsZero() || candidateProviderAt.IsZero() || candidateProviderAt.Equal(group.providerAt) {
-				group.ambiguous = true
-				continue
-			}
-			if candidateProviderAt.After(group.providerAt) {
-				group.fingerprint = fingerprint
-				group.bar = candidate
-				group.providerAt = candidateProviderAt
-				group.ambiguous = false
-			}
+			// 不用抓取或入库先后推断业务修订先后；冲突版本没有独立版本证据时必须标记歧义。
+			group.ambiguous = true
 			continue
 		}
 		for _, reason := range candidate.QualityReasons {
@@ -4048,21 +4035,12 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 		} else if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
 			group.bar.QualityStatus = model.QualityDegraded
 		}
-		if candidateProviderAt.After(group.providerAt) {
-			group.providerAt = candidateProviderAt
-			// 较晚的来源时间也能消解此前较早时点的内容冲突。
-			group.ambiguous = false
-		}
-		// 相同业务内容可合并采集审计；ProviderTime 始终保留两份记录中较晚的来源时间。
+		// 相同业务内容的重复采集只合并质量与审计信息；最新 fetched_at 仅用于选择审计记录。
 		if candidate.FetchedAt.After(group.bar.FetchedAt) {
 			qualityStatus, qualityReasons := group.bar.QualityStatus, append([]string(nil), group.bar.QualityReasons...)
 			group.bar = candidate
 			group.bar.QualityStatus = qualityStatus
 			group.bar.QualityReasons = qualityReasons
-		}
-		if !group.providerAt.IsZero() {
-			providerAt := group.providerAt
-			group.bar.ProviderTime = &providerAt
 		}
 	}
 	out := make([]model.DailyBar, 0, len(groups))
@@ -4078,13 +4056,6 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 	return out, ambiguousBySource
 }
 
-func dailyBarSourceAvailableTime(bar model.DailyBar) time.Time {
-	if bar.ProviderTime == nil {
-		return time.Time{}
-	}
-	return bar.ProviderTime.UTC()
-}
-
 func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 	exactValues := bar.ExactValues
 	bar.ExactValues = nil
@@ -4092,7 +4063,6 @@ func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 	bar.NormalizedAt = time.Time{}
 	bar.SystemObservedAt = nil
 	bar.RecordedAt = nil
-	bar.ProviderTime = nil
 	bar.AdjustmentFactorSystemObservedAt = nil
 	bar.SourceVersion = ""
 	bar.RequestID = ""
@@ -4223,7 +4193,7 @@ func pitDailyBarsAbsenceMessage(
 		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no eligible source business revision is available: %s",
 			revisions, basis, coherenceErr)
 	case candidates == 0:
-		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT business checks (symbol/source/source_version/normalization/source data-ready time)",
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT business checks (symbol/source/source_version/normalization/revision ambiguity)",
 			revisions, basis)
 	default:
 		if coherenceErr != "" {
@@ -5254,7 +5224,6 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	storedRevisionCount := len(revisions)
 	var warnings []string
 	var ambiguityDetail string
-	var unknownProviderTimeCount, afterCutoffProviderTimeCount int
 	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
@@ -5262,53 +5231,12 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}
-		// ProviderTime 是来源业务可用时间，必须不晚于研究 cutoff。
-		// FetchedAt/NormalizedAt/SystemObservedAt/RecordedAt 仅作审计，晚采集本身不拒绝历史事实。
-		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
-			unknownProviderTimeCount++
-			// 保留未知时间修订参与同来源内容冲突检查；不能先丢弃它，再把旧版本误当成确定的最新历史值。
-			eligibleRevisions = append(eligibleRevisions, bar)
-			continue
-		}
-		if bar.ProviderTime.UTC().After(asOf.UTC()) {
-			afterCutoffProviderTimeCount++
-			continue
-		}
+		// 日线历史准入按交易日期判断；本地采集、入库和观察时间只保留为审计信息。
 		eligibleRevisions = append(eligibleRevisions, bar)
 	}
-	if unknownProviderTimeCount > 0 {
-		warnings = append(warnings, "daily_bar_source_business_available_time_unknown")
-	}
-	if afterCutoffProviderTimeCount > 0 {
-		warnings = append(warnings, "daily_bar_source_business_available_time_after_research_cutoff")
-	}
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
-	candidates := make([]model.DailyBar, 0, len(revisions))
-	for _, bar := range revisions {
-		// 来源业务可用时间是历史准入依据；本地采集、归一化、观察时间只作审计，不得阻断真实历史事实。
-		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
-			continue
-		}
-		candidates = append(candidates, bar)
-	}
-	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
-	var sourceTimeDiagnostics []string
-	if unknownProviderTimeCount > 0 {
-		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
-			fmt.Sprintf("source_business_available_time_unknown=%d", unknownProviderTimeCount))
-	}
-	if afterCutoffProviderTimeCount > 0 {
-		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
-			fmt.Sprintf("source_business_available_time_after_research_cutoff=%d", afterCutoffProviderTimeCount))
-	}
-	if len(sourceTimeDiagnostics) > 0 {
-		detail := strings.Join(sourceTimeDiagnostics, "; ")
-		if coherenceErr == "" {
-			coherenceErr = detail
-		} else {
-			coherenceErr = detail + "; " + coherenceErr
-		}
-	}
+	coherent, coherenceErr := coherentStoredSeries(revisions, storageBasis)
+
 	ambiguousRevisionCount := ambiguousRevisionCounts[func() string {
 		if len(coherent) > 0 {
 			return coherent[0].Source

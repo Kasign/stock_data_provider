@@ -132,9 +132,6 @@ type DailyBar struct {
 	RecordedAt                            *time.Time      `json:"recorded_at,omitempty"`
 	Source                                string          `json:"source"`
 	SourceVersion                         string          `json:"source_version,omitempty"`
-	// ProviderTime 是来源数据就绪时间；批量历史 K 线中可作为该响应序列的保守可用时间上界。
-	// 它与 FetchedAt、NormalizedAt、SystemObservedAt 等本地采集审计时间不同。
-	ProviderTime     *time.Time    `json:"provider_timestamp,omitempty"`
 	FetchedAt        time.Time     `json:"fetched_at"`
 	NormalizedAt     time.Time     `json:"normalized_at"`
 	SystemObservedAt *time.Time    `json:"system_observed_at,omitempty"`

@@ -119,9 +119,6 @@ func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *test
 		if bar.FetchedAt != nil || bar.NormalizedAt != nil || bar.RecordedAt != nil || bar.SystemObservedAt != nil {
 			t.Fatalf("bar %d unexpectedly synthesized missing audit timestamps: %+v", index, bar)
 		}
-		if bar.ProviderTime == nil {
-			t.Fatalf("bar %d lost required source business time", index)
-		}
 	}
 	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err != nil {
 		t.Fatalf("PIT snapshot builder must accept missing local audit timestamps: %v", err)
@@ -163,11 +160,6 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
 		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
-		{name: "source business available time is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ProviderTime = nil }},
-		{name: "source data-ready time is after cutoff", mutate: func(s *DailyBarsV2Snapshot, q *DailyBarsQuery) {
-			future := q.SystemObservedAtCutoff.Add(time.Second)
-			s.Bars[0].ProviderTime = &future
-		}},
 		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
 		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
 		{name: "source name is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},
@@ -207,7 +199,6 @@ func closeSeriesTestBar(tradeDate, closeValue, sourceToken string, fractionDigit
 		AdjustmentBasis: AdjustmentNone,
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
-		ProviderTime:     closeSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: QualityValid,
 		ExactValues: &DailyBarExactValues{

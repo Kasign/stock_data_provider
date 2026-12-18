@@ -144,13 +144,6 @@ func (snapshot DailyBarsCloseSeriesSnapshot) Verify() error {
 	if err := validateDailyBarsCloseSeriesSourceBinding(snapshot.Payload, manifest.Sources); err != nil {
 		return err
 	}
-	parsedAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
-	if err != nil {
-		return errors.New("daily-bars snapshot manifest system_as_of is invalid")
-	}
-	if err := validateDailyBarsCloseSeriesAsOf(snapshot.Payload, parsedAsOf); err != nil {
-		return err
-	}
 	canonicalSources, err := canonicalDailyBarsCloseSeriesSources(manifest.Sources)
 	if err != nil {
 		return err
@@ -227,9 +220,6 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 			(bar.RecordedAt != nil && !validCanonicalCloseSeriesUTC(*bar.RecordedAt)) ||
 			(bar.SystemObservedAt != nil && !validCanonicalCloseSeriesUTC(*bar.SystemObservedAt)) {
 			return fmt.Errorf("daily-bars close series payload bar %d quality or PIT timestamp is invalid", index)
-		}
-		if bar.ProviderTime == nil || !validCanonicalCloseSeriesUTC(*bar.ProviderTime) {
-			return fmt.Errorf("daily-bars close series payload bar %d provider_time is required and must be canonical UTC", index)
 		}
 		if _, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons); err != nil {
 			return fmt.Errorf("daily-bars close series payload bar %d quality reasons: %w", index, err)
@@ -377,18 +367,6 @@ func calculateDailyBarsCloseSeriesSnapshotRef(manifestFingerprint, payloadFinger
 	return dailyBarsCloseSeriesSnapshotRefPrefix + hex.EncodeToString(sum[:]), nil
 }
 
-func validateDailyBarsCloseSeriesAsOf(payload DailyBarsCloseSeriesPayload, asOf time.Time) error {
-	for index, bar := range payload.Bars {
-		if bar.ProviderTime == nil {
-			return fmt.Errorf("daily-bars snapshot payload bar %d has no source data-ready time", index)
-		}
-		providerAt, err := time.Parse(time.RFC3339Nano, *bar.ProviderTime)
-		if err != nil || providerAt.After(asOf) {
-			return fmt.Errorf("daily-bars snapshot payload bar %d source data-ready time is after system_as_of", index)
-		}
-	}
-	return nil
-}
 
 func cloneDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) DailyBarsCloseSeriesPayload {
 	cloned := payload
@@ -402,7 +380,6 @@ func cloneDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) Daily
 		cloned.Bars[index].FetchedAt = cloneDailyBarsCloseSeriesString(bar.FetchedAt)
 		cloned.Bars[index].NormalizedAt = cloneDailyBarsCloseSeriesString(bar.NormalizedAt)
 		cloned.Bars[index].RecordedAt = cloneDailyBarsCloseSeriesString(bar.RecordedAt)
-		cloned.Bars[index].ProviderTime = cloneDailyBarsCloseSeriesString(bar.ProviderTime)
 		cloned.Bars[index].SystemObservedAt = cloneDailyBarsCloseSeriesString(bar.SystemObservedAt)
 		cloned.Bars[index].QualityReasons = append([]string{}, bar.QualityReasons...)
 	}

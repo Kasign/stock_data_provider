@@ -410,9 +410,6 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			Volume: &volume, Amount: amount, ChangePercent: pct,
 			AdjustmentBasis: model.AdjustmentNone, AdjustmentMethod: "tushare_daily_raw_ohlc_no_adjustment",
 			Source: p.Name(), SourceVersion: tushareVersion, FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			// Tushare 文档说明日线在交易日 15:00–17:00 更新（https://tushare.pro/document/1?doc_id=108）。
-			// 使用窗口上界 17:00 作为保守来源可用时间；只有采集时该上界已经过去，才允许进入历史 PIT。
-			ProviderTime: tushareDailyAvailabilityUpperBound(isoDate, fetchedAt),
 			RawVolume:    &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
 			ExactValues: exactValues,
@@ -431,9 +428,6 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 	return normalizeProviderDailyBarsWithReport(ctx, symbol, start.Format("2006-01-02"), end.Format("2006-01-02"), limit, out, 0)
 }
 
-// tushareDailyAvailabilityUpperBound 返回 Tushare 日线文档更新窗口的保守上界。
-// trade_date 只是业务日期；只有来源文档规定的当日数据更新窗口已结束，才把它转换为 PIT 可用时间。
-// fetchedAt 仅用于确认该上界已经过去，不会被写入 ProviderTime，也不会替代来源业务时间。
 func tushareDailyAvailabilityUpperBound(tradeDate string, fetchedAt time.Time) *time.Time {
 	parsed, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(tradeDate), providerMarketLocation())
 	if err != nil || fetchedAt.IsZero() {
