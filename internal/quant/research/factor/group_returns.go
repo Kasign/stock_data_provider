@@ -33,7 +33,8 @@ type GroupReturnResult struct {
 }
 
 // AnalyzeGroupReturns 按因子值升序分组，计算各组等权未来收益。
-// 相同因子值不会被拆到不同组；因此组样本数允许不均匀，空组显式返回 nil。
+// 相同因子值不会被拆到不同组；组样本数允许不均匀，空组显式返回 nil。
+// TopBottomSpread 固定表示高因子值组收益减低因子值组收益，不做因子方向调整。
 func AnalyzeGroupReturns(observations []GroupObservation, groupCount int) (GroupReturnResult, error) {
 	if groupCount < 2 || groupCount > 20 || len(observations) < groupCount {
 		return GroupReturnResult{}, invalid("group_count must be 2..20 and sample count must cover groups")
@@ -58,8 +59,8 @@ func AnalyzeGroupReturns(observations []GroupObservation, groupCount int) (Group
 			return GroupReturnResult{}, invalid("group factor value")
 		}
 		ret, err := parseDecimal(observation.ForwardReturn)
-		if err != nil {
-			return GroupReturnResult{}, invalid("group forward return")
+		if err != nil || ret.Cmp(big.NewRat(-1, 1)) <= 0 {
+			return GroupReturnResult{}, invalid("group forward return must be greater than -1")
 		}
 		items[i] = item{symbol: observation.Symbol, factor: factor, ret: ret}
 	}
@@ -133,7 +134,7 @@ type ICSeriesSummary struct {
 	LastDecisionDate  string   `json:"last_decision_date"`
 }
 
-// AnalyzeICSeries 计算 IC 均值、样本波动、正值比例和 ICIR。
+// AnalyzeICSeries 计算 IC 均值、IC 样本标准差、正值比例和 ICIR。
 func AnalyzeICSeries(observations []ICObservation) (ICSeriesSummary, error) {
 	if len(observations) < 2 {
 		return ICSeriesSummary{}, invalid("IC series requires at least two decision dates")

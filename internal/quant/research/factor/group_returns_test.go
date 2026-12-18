@@ -22,6 +22,32 @@ func TestAnalyzeGroupReturnsKeepsTiesTogetherAndUsesEqualWeight(t *testing.T) {
 	}
 }
 
+func TestAnalyzeGroupReturnsLeavesGroupsEmptyWhenFactorValuesAreTied(t *testing.T) {
+	result, err := AnalyzeGroupReturns([]GroupObservation{
+		{Symbol: "A", FactorValue: "1", ForwardReturn: "-0.1"},
+		{Symbol: "B", FactorValue: "1", ForwardReturn: "0"},
+		{Symbol: "C", FactorValue: "1", ForwardReturn: "0.1"},
+		{Symbol: "D", FactorValue: "1", ForwardReturn: "0.2"},
+	}, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonEmpty := 0
+	for _, group := range result.Groups {
+		if group.SampleCount > 0 {
+			nonEmpty++
+			if group.Return == nil {
+				t.Fatalf("non-empty group must have a return: %+v", group)
+			}
+		} else if group.Return != nil {
+			t.Fatalf("empty group must have null return: %+v", group)
+		}
+	}
+	if nonEmpty != 1 || result.TopBottomSpread != nil {
+		t.Fatalf("tied factor values must stay in one group: %+v", result)
+	}
+}
+
 func TestAnalyzeGroupReturnsRejectsInvalidAndDuplicateInput(t *testing.T) {
 	observations := []GroupObservation{
 		{Symbol: "A", FactorValue: "1", ForwardReturn: "0.1"},
@@ -32,6 +58,12 @@ func TestAnalyzeGroupReturnsRejectsInvalidAndDuplicateInput(t *testing.T) {
 	}
 	if _, err := AnalyzeGroupReturns(observations[:1], 1); err == nil {
 		t.Fatal("expected invalid group count rejection")
+	}
+	if _, err := AnalyzeGroupReturns([]GroupObservation{
+		{Symbol: "A", FactorValue: "1", ForwardReturn: "-1"},
+		{Symbol: "B", FactorValue: "2", ForwardReturn: "0"},
+	}, 2); err == nil {
+		t.Fatal("expected total-loss boundary rejection")
 	}
 }
 
