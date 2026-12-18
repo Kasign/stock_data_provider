@@ -61,7 +61,6 @@ func TestSelectSecurityTradingStatusAsOfDetectsCrossSourceConflict(t *testing.T)
 func TestSelectSecurityTradingStatusAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	cutoff := time.Date(2026, 12, 11, 15, 59, 59, 0, time.FixedZone("CST", 8*60*60)).UTC()
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
-	lateObservedAt := cutoff.Add(time.Hour)
 	availableAt := cutoff.Add(-time.Minute)
 	candidate := validSecurityTradingStatusSnapshotForPITTest()
 	candidate.AvailableAt = &availableAt
