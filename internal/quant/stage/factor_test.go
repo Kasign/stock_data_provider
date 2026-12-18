@@ -61,7 +61,6 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 		bars[index] = application.CloseSeriesBar{
 			TradeDate:     time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
 			Close:         close,
-			ProviderTime:  "2026-11-22T23:59:00Z",
 			QualityStatus: "valid",
 		}
 	}

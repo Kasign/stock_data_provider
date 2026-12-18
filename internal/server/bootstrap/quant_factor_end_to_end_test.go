@@ -204,7 +204,7 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 			Close: 0, AdjustmentBasis: app.AdjustmentNone,
 			Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: fetchedAt, NormalizedAt: fetchedAt, SystemObservedAt: &observedAt,
-			ProviderTime: &observedAt, NormalizationVersion: "daily-bars-normalize-v1",
+			NormalizationVersion: "daily-bars-normalize-v1",
 			QualityStatus: app.QualityValid,
 			ExactValues:   &app.DailyBarExactValues{Close: closes[index], CloseEvidence: closeEvidence},
 		}
