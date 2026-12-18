@@ -53,11 +53,11 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		return AnalysisTime{}, errors.New("Platform 时间服务未装配")
 	}
 	now, err := source.NowUTC(ctx)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return AnalysisTime{}, fmt.Errorf("时间解析已取消: %w", ctxErr)
+	}
 	if err != nil {
 		return AnalysisTime{}, fmt.Errorf("%w: 读取服务端分析时点失败: %w", errTimeDependencyFailure, err)
-	}
-	if err := ctx.Err(); err != nil {
-		return AnalysisTime{}, fmt.Errorf("时间解析已取消: %w", err)
 	}
 	if now.IsZero() {
 		return AnalysisTime{}, fmt.Errorf("%w: Platform 时间服务返回零时间", errTimeDependencyFailure)

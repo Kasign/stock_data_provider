@@ -124,6 +124,32 @@ func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T)
 	}
 }
 
+func TestResolveSecurityPrioritizesCancellationOverSearchError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := ResolveSecurity(ctx, cancelingErrorSecuritySearch{cancel: cancel, snapshot: marketdataapp.SecuritySearchSnapshot{
+		Source: "provider", FetchedAt: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC),
+		QualityStatus: marketdataapp.QualityStale, QualityReasons: []string{"证券目录数据过期"},
+	}, err: errors.New("provider failed while cancelling")}, "贵州茅台")
+	if got.Status != SecurityFailed || !strings.Contains(got.Reason, "证券解析已取消") {
+		t.Fatalf("cancelled search = %+v; want cancellation failure", got)
+	}
+	if got.QualityStatus != marketdataapp.QualityStale || len(got.QualityReasons) != 1 {
+		t.Fatalf("cancelled search lost snapshot diagnostics: %+v", got)
+	}
+}
+
+type cancelingErrorSecuritySearch struct {
+	cancel context.CancelFunc
+	snapshot marketdataapp.SecuritySearchSnapshot
+	err error
+}
+
+func (s cancelingErrorSecuritySearch) SearchStocks(context.Context, marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
+	s.cancel()
+	return s.snapshot, s.err
+}
+
 func TestResolveSecurityRejectsResultReturnedAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

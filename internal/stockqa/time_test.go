@@ -126,6 +126,22 @@ func (s cancelingTimeSource) NowUTC(context.Context) (time.Time, error) {
 	return time.Time{}, context.Canceled
 }
 
+func TestResolveAnalysisTimePrioritizesCancellationOverClockError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := ResolveAnalysisTime(ctx, cancelingErrorTimeSource{cancel: cancel}, "")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ResolveAnalysisTime error = %v, want context.Canceled", err)
+	}
+}
+
+type cancelingErrorTimeSource struct { cancel context.CancelFunc }
+
+func (s cancelingErrorTimeSource) NowUTC(context.Context) (time.Time, error) {
+	s.cancel()
+	return time.Time{}, errors.New("clock failed while cancelling")
+}
+
 func TestResolveAnalysisTimeRejectsCancellationAfterClockReturns(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

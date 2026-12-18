@@ -84,11 +84,11 @@ func PrepareQuestion(
 	}
 
 	interpreted, err := interpreter.Interpret(ctx, strings.TrimSpace(question.Text))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return PreparedQuestion{Status: PreparationFailed, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", ctxErr)
+	}
 	if err != nil {
 		return PreparedQuestion{Status: PreparationFailed, Message: "问题理解失败"}, fmt.Errorf("解释问股问题失败: %w", err)
-	}
-	if err := ctx.Err(); err != nil {
-		return PreparedQuestion{Status: PreparationFailed, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", err)
 	}
 	switch interpreted.Status {
 	case InterpretationNeedsClarification:

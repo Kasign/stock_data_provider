@@ -87,6 +87,22 @@ func TestPrepareQuestionRetainsDegradedSecurityQuality(t *testing.T) {
 	}
 }
 
+func TestPrepareQuestionPrioritizesCancellationOverInterpreterError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got, err := PrepareQuestion(ctx, Question{Text: "测试问题"}, cancelingErrorInterpreter{cancel: cancel}, nil, nil)
+	if !errors.Is(err, context.Canceled) || got.Status != PreparationFailed {
+		t.Fatalf("cancelled interpreter = %+v, %v; want context.Canceled", got, err)
+	}
+}
+
+type cancelingErrorInterpreter struct { cancel context.CancelFunc }
+
+func (i cancelingErrorInterpreter) Interpret(context.Context, string) (QuestionInterpretation, error) {
+	i.cancel()
+	return QuestionInterpretation{}, errors.New("provider failed while cancelling")
+}
+
 func TestPrepareQuestionDoesNotExposeSecurityProviderErrorToUser(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	got, err := PrepareQuestion(
