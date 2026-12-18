@@ -41,6 +41,7 @@ type liveLimitPoolReport struct {
 	AttemptedDates                  []string `json:"attempted_dates"`
 	UnusableDatesReason             []string `json:"unusable_dates_reason,omitempty"`
 }
+
 // TestLiveEastmoneyFullLimitPoolCompleteness 验证 Eastmoney 真实全量池的行数、身份和方向。
 // 同时检查来源是否暴露可绑定到历史池内容的业务 available_at；缺失时必须验证事实构建
 // 明确拒绝，而不是使用请求日期、qdate 或本地采集时间补造。没有真实响应时本用例 SKIP。
