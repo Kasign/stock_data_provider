@@ -1,0 +1,137 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
+)
+
+const marketTimezone = "Asia/Shanghai"
+
+var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,2})天$`)
+
+// AnalysisTime 表示本轮问答固定的服务端时点和可选查询窗口，所有时间均为 UTC。
+type AnalysisTime struct {
+	SystemAsOf time.Time
+	AsOf       time.Time
+	WindowFrom *time.Time
+	Mode       AnalysisTimeMode
+}
+
+// AnalysisTimeMode 记录截止时间的来源，便于回答中解释默认值和用户显式要求。
+type AnalysisTimeMode string
+
+const (
+	AnalysisTimeCurrent  AnalysisTimeMode = "current"
+	AnalysisTimeDate     AnalysisTimeMode = "calendar_date"
+	AnalysisTimeInstant  AnalysisTimeMode = "instant"
+	AnalysisTimeLookback AnalysisTimeMode = "lookback"
+)
+
+// TimeSource 复用 Platform 的可信服务端时钟。
+type TimeSource interface {
+	NowUTC(ctx context.Context) (time.Time, error)
+}
+
+// ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
+func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression string) (AnalysisTime, error) {
+	if ctx == nil {
+		return AnalysisTime{}, errors.New("时间解析 context 不能为空")
+	}
+	if source == nil {
+		return AnalysisTime{}, errors.New("Platform 时间服务未装配")
+	}
+	now, err := source.NowUTC(ctx)
+	if err != nil {
+		return AnalysisTime{}, fmt.Errorf("读取服务端分析时点失败: %w", err)
+	}
+	if now.IsZero() {
+		return AnalysisTime{}, errors.New("Platform 时间服务返回零时间")
+	}
+	now = now.UTC()
+	expression = strings.TrimSpace(expression)
+	if expression == "" {
+		return AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeCurrent}, nil
+	}
+
+	location, err := platformtime.LoadLocation(marketTimezone)
+	if err != nil {
+		return AnalysisTime{}, err
+	}
+	localNow := now.In(location)
+	localDate := localNow.Format("2006-01-02")
+
+	switch expression {
+	case "今天", "今日":
+		return AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeDate}, nil
+	case "昨天", "昨日":
+		yesterday := localNow.AddDate(0, 0, -1).Format("2006-01-02")
+		asOf, err := platformtime.EndOfDayUTC(yesterday, marketTimezone)
+		if err != nil {
+			return AnalysisTime{}, err
+		}
+		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
+	}
+
+	if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
+		days, _ := strconv.Atoi(match[1])
+		if days > 365 {
+			return AnalysisTime{}, errors.New("相对查询范围最多支持 365 个自然日")
+		}
+		from := localNow.AddDate(0, 0, -(days - 1))
+		start, err := platformtime.StartOfDay(from, marketTimezone)
+		if err != nil {
+			return AnalysisTime{}, err
+		}
+		start = start.UTC()
+		return AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &start, Mode: AnalysisTimeLookback}, nil
+	}
+
+	if date, err := time.Parse("2006-01-02", expression); err == nil && date.Format("2006-01-02") == expression {
+		if expression > localDate {
+			return AnalysisTime{}, errors.New("分析日期不能晚于服务端当前日期")
+		}
+		asOf := now
+		if expression < localDate {
+			asOf, err = platformtime.EndOfDayUTC(expression, marketTimezone)
+			if err != nil {
+				return AnalysisTime{}, err
+			}
+		}
+		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
+	}
+
+	if instant, err := time.Parse(time.RFC3339Nano, expression); err == nil {
+		instant = instant.UTC()
+		if instant.After(now) {
+			return AnalysisTime{}, errors.New("分析时点不能晚于服务端当前时点")
+		}
+		return AnalysisTime{SystemAsOf: now, AsOf: instant, Mode: AnalysisTimeInstant}, nil
+	}
+	return AnalysisTime{}, fmt.Errorf("无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天和近 N 天", expression)
+}
+
+// ValidateAnalysisTime 防止调用方覆盖服务端时点或提交未来、反向的查询窗口。
+func ValidateAnalysisTime(value AnalysisTime) error {
+	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
+		return errors.New("SystemAsOf 和 AsOf 必须有值")
+	}
+	if value.AsOf.After(value.SystemAsOf) {
+		return errors.New("AsOf 不能晚于 SystemAsOf")
+	}
+	if value.WindowFrom != nil {
+		if value.WindowFrom.IsZero() {
+			return errors.New("WindowFrom 不能是零时间")
+		}
+		if value.WindowFrom.After(value.AsOf) {
+			return errors.New("WindowFrom 不能晚于 AsOf")
+		}
+	}
+	return nil
+}

@@ -1,0 +1,100 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+)
+
+type fakeSecuritySearch struct {
+	snapshot marketdataapp.SecuritySearchSnapshot
+	err      error
+}
+
+func (f fakeSecuritySearch) SearchStocks(context.Context, marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
+	return f.snapshot, f.err
+}
+
+func TestResolveSecurityUniqueAndQuality(t *testing.T) {
+	item := marketdataapp.SecuritySearchItem{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}
+	for _, tc := range []struct {
+		name   string
+		quality marketdataapp.QualityStatus
+		want   SecurityResolutionStatus
+	}{
+		{"valid", marketdataapp.QualityValid, SecurityResolved},
+		{"degraded", marketdataapp.QualityDegraded, SecurityDegraded},
+		{"stale", marketdataapp.QualityStale, SecurityDegraded},
+		{"unknown", marketdataapp.QualityUnknown, SecurityDegraded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+				Total: 1, Items: []marketdataapp.SecuritySearchItem{item}, QualityStatus: tc.quality, Source: "provider",
+			}}, " 贵州茅台 ")
+			if got.Status != tc.want || got.Security == nil || got.Security.Symbol != item.Symbol {
+				t.Fatalf("ResolveSecurity() = %+v, want status %q and unique SecurityRef", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
+	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{QualityStatus: marketdataapp.QualityValid}}, "不存在")
+	if empty.Status != SecurityNotFound || empty.Security != nil {
+		t.Fatalf("empty result = %+v, want not_found", empty)
+	}
+	ambiguous := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 2, Items: []marketdataapp.SecuritySearchItem{
+			{Symbol: "000001.SZ", Code: "000001", Name: "平安银行", Exchange: "SZ"},
+			{Symbol: "600000.SH", Code: "600000", Name: "浦发银行", Exchange: "SH"},
+		}, QualityStatus: marketdataapp.QualityValid,
+	}}, "银行")
+	if ambiguous.Status != SecurityAmbiguous || ambiguous.Security != nil || len(ambiguous.Candidates) != 2 {
+		t.Fatalf("ambiguous result = %+v, want two candidates and no selected security", ambiguous)
+	}
+	failed := ResolveSecurity(context.Background(), fakeSecuritySearch{err: errors.New("provider down")}, "贵州茅台")
+	if failed.Status != SecurityFailed {
+		t.Fatalf("provider error status = %q, want failed", failed.Status)
+	}
+}
+
+func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T) {
+	incomplete := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
+		QualityStatus: marketdataapp.QualityValid,
+	}}, "贵州茅台")
+	if incomplete.Status != SecurityFailed || incomplete.Security != nil {
+		t.Fatalf("incomplete identity = %+v, want failed without SecurityRef", incomplete)
+	}
+	invalid := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		QualityStatus: marketdataapp.QualityInvalid,
+	}}, "贵州茅台")
+	if invalid.Status != SecurityFailed || invalid.Security != nil {
+		t.Fatalf("invalid quality = %+v, want failed without SecurityRef", invalid)
+	}
+}
+
+func TestResolveSecurityRejectsInvalidInputAndInconsistentSnapshot(t *testing.T) {
+	reader := fakeSecuritySearch{}
+	if got := ResolveSecurity(nil, reader, "贵州茅台"); got.Status != SecurityFailed {
+		t.Fatalf("nil context status = %q", got.Status)
+	}
+	if got := ResolveSecurity(context.Background(), nil, "贵州茅台"); got.Status != SecurityFailed {
+		t.Fatalf("nil reader status = %q", got.Status)
+	}
+	if got := ResolveSecurity(context.Background(), reader, ""); got.Status != SecurityFailed {
+		t.Fatalf("empty query status = %q", got.Status)
+	}
+	if got := ResolveSecurity(context.Background(), reader, strings.Repeat("茅", 65)); got.Status != SecurityFailed {
+		t.Fatalf("long query status = %q", got.Status)
+	}
+	if got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 1, Items: []marketdataapp.SecuritySearchItem{},
+	}}, "贵州茅台"); got.Status != SecurityFailed {
+		t.Fatalf("inconsistent snapshot status = %q", got.Status)
+	}
+}

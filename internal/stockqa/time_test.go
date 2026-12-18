@@ -1,0 +1,122 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
+)
+
+type fixedTimeSource struct {
+	now time.Time
+	err error
+}
+
+func (f fixedTimeSource) NowUTC(context.Context) (time.Time, error) { return f.now, f.err }
+
+func newFixedTimeService(t *testing.T, now time.Time) *platformtime.Service {
+	t.Helper()
+	service, err := platformtime.NewService(fixedTimeSource{now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
+func TestResolveAnalysisTimeDefaultsToServerClock(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	got, err := ResolveAnalysisTime(context.Background(), newFixedTimeService(t, now), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.SystemAsOf.Equal(now) || !got.AsOf.Equal(now) || got.Mode != AnalysisTimeCurrent {
+		t.Fatalf("default time = %+v, want current server instant", got)
+	}
+}
+
+func TestResolveAnalysisTimeUsesShanghaiCalendarAndEndOfDay(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC) // 北京时间 10:30
+	service := newFixedTimeService(t, now)
+	yesterday, err := ResolveAnalysisTime(context.Background(), service, "昨天")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantYesterday := time.Date(2026, 12, 17, 15, 59, 59, 0, time.UTC)
+	if !yesterday.AsOf.Equal(wantYesterday) {
+		t.Fatalf("yesterday AsOf = %s, want %s", yesterday.AsOf, wantYesterday)
+	}
+	historical, err := ResolveAnalysisTime(context.Background(), service, "2026-12-11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHistorical := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	if !historical.AsOf.Equal(wantHistorical) {
+		t.Fatalf("historical AsOf = %s, want %s", historical.AsOf, wantHistorical)
+	}
+	today, err := ResolveAnalysisTime(context.Background(), service, "今天")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !today.AsOf.Equal(now) {
+		t.Fatalf("today AsOf = %s, want current instant %s", today.AsOf, now)
+	}
+}
+
+func TestResolveAnalysisTimeSupportsExplicitInstantAndLookback(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	service := newFixedTimeService(t, now)
+	instant, err := ResolveAnalysisTime(context.Background(), service, "2026-12-17T12:00:00+08:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 12, 17, 4, 0, 0, 0, time.UTC); !instant.AsOf.Equal(want) {
+		t.Fatalf("explicit instant = %s, want %s", instant.AsOf, want)
+	}
+	window, err := ResolveAnalysisTime(context.Background(), service, "近3天")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStart := time.Date(2026, 12, 15, 16, 0, 0, 0, time.UTC)
+	if window.WindowFrom == nil || !window.WindowFrom.Equal(wantStart) || !window.AsOf.Equal(now) {
+		t.Fatalf("lookback window = %+v, want start %s and end %s", window, wantStart, now)
+	}
+}
+
+func TestResolveAnalysisTimeRejectsFutureAndUnknownExpressions(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	service := newFixedTimeService(t, now)
+	for _, expression := range []string{"2026-12-19", "2026-12-18T12:00:00+08:00", "上周三", "近400天"} {
+		if _, err := ResolveAnalysisTime(context.Background(), service, expression); err == nil {
+			t.Fatalf("ResolveAnalysisTime(%q) unexpectedly succeeded", expression)
+		}
+	}
+	if _, err := ResolveAnalysisTime(context.Background(), newFixedTimeService(t, time.Time{}), ""); err == nil {
+		t.Fatal("zero server time unexpectedly accepted")
+	}
+	if _, err := ResolveAnalysisTime(context.Background(), newFixedTimeService(t, now), ""); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ResolveAnalysisTime(context.Background(), failingTimeSource{}, "")
+	if err == nil {
+		t.Fatal("time source failure unexpectedly accepted")
+	}
+}
+
+type failingTimeSource struct{}
+
+func (failingTimeSource) NowUTC(context.Context) (time.Time, error) { return time.Time{}, errors.New("clock unavailable") }
+
+func TestValidateAnalysisTimeRejectsFutureAndReversedWindow(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	future := AnalysisTime{SystemAsOf: now, AsOf: now.Add(time.Second)}
+	if err := ValidateAnalysisTime(future); err == nil {
+		t.Fatal("future AsOf unexpectedly accepted")
+	}
+	from := now.Add(time.Second)
+	reversed := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &from}
+	if err := ValidateAnalysisTime(reversed); err == nil {
+		t.Fatal("reversed time window unexpectedly accepted")
+	}
+}

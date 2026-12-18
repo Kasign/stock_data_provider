@@ -1,0 +1,75 @@
+package stockqa
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// DataDomain 是业务代码允许的检索域，不接受模型输出的任意模块名或 URL。
+type DataDomain string
+
+const (
+	DomainSecurity    DataDomain = "security"
+	DomainQuote       DataDomain = "quote"
+	DomainDailyBars   DataDomain = "daily_bars"
+	DomainFundamentals DataDomain = "fundamentals"
+	DomainValuations  DataDomain = "valuations"
+	DomainGeneral     DataDomain = "general"
+	DomainNews        DataDomain = "news"
+	DomainResearch    DataDomain = "research"
+	DomainQuant       DataDomain = "quant"
+)
+
+// QuestionPlan 是经过业务规则约束的检索计划，不包含 SQL、URL 或任意工具参数。
+type QuestionPlan struct {
+	Domains        []DataDomain
+	Symbol         string
+	DailyBarsLimit int
+	AnalysisTime   AnalysisTime
+}
+
+// ValidateQuestionPlan 只放行当前已有读取契约支持的检索域；未完成生产者契约的域明确拒绝。
+func ValidateQuestionPlan(plan QuestionPlan) error {
+	if len(plan.Domains) == 0 {
+		return errors.New("检索计划至少需要一个数据域")
+	}
+	seen := make(map[DataDomain]struct{}, len(plan.Domains))
+	hasGeneral := false
+	needsSecurity := false
+	for _, domain := range plan.Domains {
+		if _, exists := seen[domain]; exists {
+			return fmt.Errorf("检索计划包含重复数据域 %q", domain)
+		}
+		seen[domain] = struct{}{}
+		switch domain {
+		case DomainSecurity, DomainQuote, DomainDailyBars, DomainFundamentals, DomainValuations:
+			needsSecurity = true
+		case DomainGeneral:
+			hasGeneral = true
+		case DomainNews:
+			return errors.New("新闻检索暂不可用：等待 News 证券关联与 PIT 查询契约完成")
+		case DomainResearch, DomainQuant:
+			return errors.New("既有研究/量化结果读取暂不可用：等待 SQA-005 完成")
+		default:
+			return fmt.Errorf("不支持的数据域 %q", domain)
+		}
+	}
+	if hasGeneral && len(plan.Domains) != 1 {
+		return errors.New("一般知识解释不能与项目数据检索域混合")
+	}
+	if needsSecurity && strings.TrimSpace(plan.Symbol) == "" {
+		return errors.New("行情、财务和证券信息检索必须先解析出唯一证券")
+	}
+	if _, requested := seen[DomainDailyBars]; requested {
+		if plan.DailyBarsLimit < 1 || plan.DailyBarsLimit > 2000 {
+			return errors.New("日线查询条数必须在 1–2000 之间")
+		}
+	} else if plan.DailyBarsLimit != 0 {
+		return errors.New("未请求日线数据时不能设置日线条数")
+	}
+	if err := ValidateAnalysisTime(plan.AnalysisTime); err != nil {
+		return fmt.Errorf("检索计划的分析时点无效: %w", err)
+	}
+	return nil
+}

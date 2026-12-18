@@ -1,0 +1,148 @@
+package stockqa
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+)
+
+const (
+	securitySearchMaxQueryLength = 64
+	securitySearchDefaultLimit   = 10
+	securitySearchMaxLimit       = 50
+)
+
+// SecuritySearchReader 只依赖 Data 暴露的证券目录搜索能力。
+type SecuritySearchReader interface {
+	SearchStocks(ctx context.Context, query marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error)
+}
+
+// SecurityRef 是经过 Data 证券目录确认的证券身份，不承载行情或公司基本面事实。
+type SecurityRef struct {
+	Symbol        string
+	Code          string
+	Name          string
+	Exchange      string
+	Source        string
+	SourceVersion string
+}
+
+// SecurityResolutionStatus 表示证券解析结果，不把空结果、歧义和数据源失败混为一谈。
+type SecurityResolutionStatus string
+
+const (
+	SecurityResolved  SecurityResolutionStatus = "resolved"
+	SecurityDegraded  SecurityResolutionStatus = "degraded"
+	SecurityAmbiguous SecurityResolutionStatus = "ambiguous"
+	SecurityNotFound  SecurityResolutionStatus = "not_found"
+	SecurityFailed    SecurityResolutionStatus = "failed"
+)
+
+// SecurityResolution 保留候选、质量状态和诊断原因；只有 Resolved/Degraded 才带唯一证券引用。
+type SecurityResolution struct {
+	Status         SecurityResolutionStatus
+	Security       *SecurityRef
+	Candidates     []SecurityRef
+	QualityStatus  marketdataapp.QualityStatus
+	QualityReasons []string
+	Reason         string
+}
+
+// ResolveSecurity 只接受 Data 返回的唯一、字段完整的证券身份；多候选必须交由用户澄清。
+func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery string) SecurityResolution {
+	query := strings.TrimSpace(rawQuery)
+	if ctx == nil {
+		return failedSecurityResolution("证券解析 context 不能为空")
+	}
+	if reader == nil {
+		return failedSecurityResolution("Data 证券搜索能力未装配")
+	}
+	if query == "" {
+		return failedSecurityResolution("证券查询内容不能为空")
+	}
+	if len([]rune(query)) > securitySearchMaxQueryLength {
+		return failedSecurityResolution("证券查询内容超过 64 个字符")
+	}
+
+	snapshot, err := reader.SearchStocks(ctx, marketdataapp.SecuritySearchQuery{
+		Query: query,
+		Limit: securitySearchDefaultLimit,
+	})
+	if err != nil {
+		return failedSecurityResolution(fmt.Sprintf("Data 证券搜索失败: %v", err))
+	}
+	if snapshot.Total < 0 || snapshot.Total < len(snapshot.Items) {
+		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
+	}
+	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
+		return SecurityResolution{
+			Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: "证券目录搜索成功，但没有匹配记录",
+		}
+	}
+	if snapshot.Total > 1 || len(snapshot.Items) > 1 {
+		candidates := make([]SecurityRef, 0, len(snapshot.Items))
+		for _, item := range snapshot.Items {
+			if ref, ok := securityRefFromItem(item, snapshot); ok {
+				candidates = append(candidates, ref)
+			}
+		}
+		return SecurityResolution{
+			Status: SecurityAmbiguous, Candidates: candidates,
+			QualityStatus: snapshot.QualityStatus,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: "存在多个证券候选，需要用户明确选择",
+		}
+	}
+	if snapshot.Total != 1 || len(snapshot.Items) != 1 {
+		return failedSecurityResolution("Data 证券搜索返回的总数与候选记录不一致")
+	}
+	ref, ok := securityRefFromItem(snapshot.Items[0], snapshot)
+	if !ok {
+		return failedSecurityResolution("唯一证券候选缺少 symbol、code、name 或 exchange，不能建立证券引用")
+	}
+
+	switch snapshot.QualityStatus {
+	case marketdataapp.QualityValid:
+		return SecurityResolution{
+			Status: SecurityResolved, Security: &ref,
+			QualityStatus: snapshot.QualityStatus,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+		}
+	case marketdataapp.QualityDegraded, marketdataapp.QualityStale, marketdataapp.QualityUnknown, "":
+		reasons := append([]string(nil), snapshot.QualityReasons...)
+		if len(reasons) == 0 {
+			reasons = append(reasons, "证券目录质量未达到完全有效状态")
+		}
+		return SecurityResolution{
+			Status: SecurityDegraded, Security: &ref,
+			QualityStatus: snapshot.QualityStatus, QualityReasons: reasons,
+			Reason: "证券身份唯一，但目录质量需要降级说明",
+		}
+	case marketdataapp.QualityInvalid:
+		return SecurityResolution{
+			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus,
+			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+			Reason: "Data 将证券目录结果标记为无效，不能建立证券引用",
+		}
+	default:
+		return failedSecurityResolution("Data 返回了不支持的证券目录质量状态")
+	}
+}
+
+func securityRefFromItem(item marketdataapp.SecuritySearchItem, snapshot marketdataapp.SecuritySearchSnapshot) (SecurityRef, bool) {
+	ref := SecurityRef{
+		Symbol: strings.TrimSpace(item.Symbol), Code: strings.TrimSpace(item.Code),
+		Name: strings.TrimSpace(item.Name), Exchange: strings.TrimSpace(item.Exchange),
+		Source: strings.TrimSpace(snapshot.Source), SourceVersion: strings.TrimSpace(snapshot.SourceVersion),
+	}
+	return ref, ref.Symbol != "" && ref.Code != "" && ref.Name != "" && ref.Exchange != ""
+}
+
+func failedSecurityResolution(reason string) SecurityResolution {
+	return SecurityResolution{Status: SecurityFailed, Reason: reason}
+}
+
