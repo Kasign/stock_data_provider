@@ -1,7 +1,6 @@
 package factor
 
 import (
-	"fmt"
 	"math"
 	"math/big"
 	"sort"
@@ -13,8 +12,8 @@ const groupReturnScale = 12
 // GroupObservation 是单个决策日已通过 PIT 输入校验的因子值与未来收益。
 // 本类型不验证 Snapshot 来源；生产调用必须先经过 BuildRankICInput。
 type GroupObservation struct {
-	Symbol       string
-	FactorValue  string
+	Symbol        string
+	FactorValue   string
 	ForwardReturn string
 }
 
@@ -27,10 +26,10 @@ type GroupReturn struct {
 
 // GroupReturnResult 是单个决策日的分组收益与头尾组收益差。
 type GroupReturnResult struct {
-	GroupCount       int           `json:"group_count"`
-	SampleCount      int           `json:"sample_count"`
-	Groups           []GroupReturn `json:"groups"`
-	TopBottomSpread  *string       `json:"top_bottom_spread"`
+	GroupCount      int           `json:"group_count"`
+	SampleCount     int           `json:"sample_count"`
+	Groups          []GroupReturn `json:"groups"`
+	TopBottomSpread *string       `json:"top_bottom_spread"`
 }
 
 // AnalyzeGroupReturns 按因子值升序分组，计算各组等权未来收益。
@@ -80,8 +79,7 @@ func AnalyzeGroupReturns(observations []GroupObservation, groupCount int) (Group
 			end++
 		}
 		// 使用并列组的平均排名定位分组，保证同因子值不会跨组。
-		midRank := float64(i+end-1) / 2
-		group := int(math.Floor(midRank * float64(groupCount) / float64(len(items))))
+		group := (i + end - 1) * groupCount / (2 * len(items))
 		if group >= groupCount {
 			group = groupCount - 1
 		}
@@ -95,7 +93,10 @@ func AnalyzeGroupReturns(observations []GroupObservation, groupCount int) (Group
 		i = end
 	}
 
-	result := GroupReturnResult{GroupCount: groupCount, SampleCount: len(items), Groups: make([]GroupReturn, groupCount)}
+	result := GroupReturnResult{
+		GroupCount: groupCount, SampleCount: len(items),
+		Groups: make([]GroupReturn, groupCount),
+	}
 	for i := range result.Groups {
 		result.Groups[i].Group = i + 1
 		result.Groups[i].SampleCount = counts[i]
@@ -163,9 +164,12 @@ func AnalyzeICSeries(observations []ICObservation) (ICSeriesSummary, error) {
 	}
 	stdDev := math.Sqrt(squared / float64(len(points)-1))
 	summary := ICSeriesSummary{
-		SampleCount: len(points), Mean: mean, SampleStdDev: stdDev,
-		PositiveRatio: float64(positive) / float64(len(points)),
-		FirstDecisionDate: points[0].DecisionDate, LastDecisionDate: points[len(points)-1].DecisionDate,
+		SampleCount:       len(points),
+		Mean:              mean,
+		SampleStdDev:      stdDev,
+		PositiveRatio:     float64(positive) / float64(len(points)),
+		FirstDecisionDate: points[0].DecisionDate,
+		LastDecisionDate:  points[len(points)-1].DecisionDate,
 	}
 	if stdDev > 0 {
 		icir := mean / stdDev
@@ -174,7 +178,7 @@ func AnalyzeICSeries(observations []ICObservation) (ICSeriesSummary, error) {
 	return summary, nil
 }
 
-// formatRatHalfEven 将有理数按指定小数位四舍六入五成双，避免分组均值使用浮点数。
+// formatRatHalfEven 将有理数按指定小数位四舍六入五成双。
 func formatRatHalfEven(value *big.Rat, scale int) string {
 	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
 	numerator := new(big.Int).Mul(value.Num(), factor)
@@ -197,9 +201,6 @@ func formatRatHalfEven(value *big.Rat, scale int) string {
 	}
 	if negative && quotient.Sign() != 0 {
 		digits = "-" + digits
-	}
-	if digits == "" {
-		return fmt.Sprintf("%.*f", scale, 0.0)
 	}
 	return digits
 }
