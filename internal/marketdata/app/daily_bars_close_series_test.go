@@ -33,7 +33,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if err != nil {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
-	if got.Payload.SchemaVersion != "1.2.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
+	if got.Payload.SchemaVersion != "1.3.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
 		t.Fatalf("unexpected payload identity: %+v", got.Payload)
 	}
 	if got.Payload.Bars[0].Close != "43.49" || got.Payload.Bars[0].CloseEvidence.SourceToken != "43.4900" {
@@ -42,8 +42,8 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if got.Payload.Bars[0].CloseEvidence.SourceFractionDigits == nil || *got.Payload.Bars[0].CloseEvidence.SourceFractionDigits != 4 {
 		t.Fatalf("source fraction digits were not preserved: %+v", got.Payload.Bars[0].CloseEvidence)
 	}
-	if got.Payload.Bars[0].FetchedAt[len(got.Payload.Bars[0].FetchedAt)-1:] != "Z" {
-		t.Fatalf("fetched_at is not canonical UTC: %q", got.Payload.Bars[0].FetchedAt)
+	if got.Payload.Bars[0].FetchedAt == nil || !strings.HasSuffix(*got.Payload.Bars[0].FetchedAt, "Z") {
+		t.Fatalf("fetched_at is not preserved as canonical UTC: %v", got.Payload.Bars[0].FetchedAt)
 	}
 	encoded, err := json.Marshal(got.Payload)
 	if err != nil {
@@ -78,6 +78,47 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	}
 }
 
+func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	query := DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
+		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+	}
+	snapshot := DailyBarsV2Snapshot{
+		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
+		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
+		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+		CoverageEvidence: DailyBarCoverageEvidence{
+			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 2, MinimumRequiredBars: 2,
+			CoverageBasis: "exchange_calendar", CoverageSufficient: true,
+		},
+		Bars: []DailyBar{
+			closeSeriesTestBar("2026-11-17", "43.49", "43.4900", 4, cutoff, cutoff),
+			closeSeriesTestBar("2026-11-18", "43.12", "43.120", 3, cutoff, cutoff),
+		},
+	}
+	for index := range snapshot.Bars {
+		snapshot.Bars[index].FetchedAt = time.Time{}
+		snapshot.Bars[index].NormalizedAt = time.Time{}
+		snapshot.Bars[index].SystemObservedAt = nil
+	}
+
+	input, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("valid source-timed historical bars must not require local audit timestamps: %v", err)
+	}
+	for index, bar := range input.Payload.Bars {
+		if bar.FetchedAt != nil || bar.NormalizedAt != nil || bar.SystemObservedAt != nil {
+			t.Fatalf("bar %d unexpectedly synthesized missing audit timestamps: %+v", index, bar)
+		}
+		if bar.ProviderTime == nil {
+			t.Fatalf("bar %d lost required source business time", index)
+		}
+	}
+	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err != nil {
+		t.Fatalf("PIT snapshot builder must accept missing local audit timestamps: %v", err)
+	}
+}
 func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	observed := cutoff.Add(-time.Minute)
