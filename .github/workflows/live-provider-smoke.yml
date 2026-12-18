@@ -58,7 +58,7 @@ on:
         default: false
         type: boolean
       limit_pool_trade_date:
-        description: "Optional trade date (YYYY-MM-DD) for the full limit-pool probe; empty means the latest closed session"
+        description: "Optional trade date (YYYY-MM-DD) for Eastmoney and Hithink full limit-pool probes; empty means the latest closed session"
         required: false
         default: ""
         type: string

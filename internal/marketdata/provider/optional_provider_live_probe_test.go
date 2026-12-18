@@ -1448,9 +1448,9 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 			},
 			"none_sample_symbol": absentSymbol,
 			"none_sample_status": nonePayload.LimitStatus,
-			"observed_at": nonePayload.ObservedAt,
+			"observed_at":        nonePayload.ObservedAt,
 			"system_observed_at": nonePayload.SystemObservedAt,
-			"quality_status": nonePayload.QualityStatus,
+			"quality_status":     nonePayload.QualityStatus,
 		}
 		return len(up.Items) + len(down.Items), nonePayload.QualityStatus, qualityNotes, nil
 	})
