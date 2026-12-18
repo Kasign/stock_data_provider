@@ -1,12 +1,15 @@
 ## 2026-12-18 feat/quant：QSR-003 因子研究结果契约推进
 
-- 当前分支基线：`4f79bba0dab04d405a79d704bbfdb6bfda9483b9`。
-- Quant 已定义横截面 PIT Snapshot Creator/Reader 协议、Rank IC 输入构建器，并新增 `factor_research/1.0.0` 强类型 Payload，注册进现有 Result Envelope 与 BuildRecord 校验；结果复用现有 Quant Result Repository，不复制行情。
+- 当前分支基线：`a70833284b294a2ea6637e4d1b0db28ca101210c`。
+- Quant 已定义横截面 PIT Snapshot Creator/Reader 协议、Rank IC 输入构建器和 `factor_research/1.0.0` 强类型 Payload；Payload 已注册到 Envelope/Manifest/BuildRecord，结果复用现有 Quant Result Repository。
+- Schema/Golden 已补齐；MariaDB 专项集成已验证新 Payload 的 Save、GetRecord 和强类型解码。
+- Quant Module Validation run `50299774348` 全部 success，包括 Go 格式、Quant 单测、MariaDB 集成（新用例未跳过）、不可变持久化检查、Manifest Fuzz、Race、Vet。
+- Go Test Suite run `50299774211` 在本记录时仍在执行根模块测试，最终 Race/Vet 尚未确认；不能引用 Quant workflow 成功代替全仓验收。
 - 新增交互协议文档：`doc/quant/依赖/03-Quant与Researchflow因子研究交互协议.md`。建议 Stage Code 为 `quant.factor_research`，但当前尚未注册 Researchflow Template/Registry。
-- 当前未完成：MarketData Snapshot 实现、Server Adapter、Quant Application Facade、Researchflow Stage/Output Registry/Result Validation/Report Projector 接线、新 Payload 的 MariaDB 专项集成、WebUI 查询恢复和真实历史 PIT 数据验收。
-- 自动化：SHA `7081be1` 全仓 workflow 因格式检查失败，部分并行 Job 被后续提交取消；修正格式和结果一致性后的 SHA `4f79bba` 需等待完整验证。不得引用前一 SHA 作为通过证据。
-- 解锁顺序：先完成 Payload Schema/Golden/Envelope 的固定样本验证和当前 SHA Quant CI；再根据 Researchflow 既有扩展点接入 Stage 消费端（需跨模块修改授权）；最后由 Data 实现 Snapshot 能力并做真实历史 PIT Run。
-- 研究定义目前仍未实现服务端持久化；本轮只完成结果载荷合同，不能宣称跨浏览器研究恢复闭环完成。
+- 当前未完成：MarketData Snapshot 实现、Server Adapter、Researchflow Stage/Output Registry/Result Validation/Report Projector 接线、研究定义服务端持久化与查询恢复、真实历史 PIT 数据验收。
+- 解锁顺序：先完成全仓 CI；再按 Researchflow 既有扩展点接入 Stage 消费端（需跨模块修改授权）；最后由 Data 实现 Snapshot 能力并做真实历史 PIT Run。
+- 研究定义目前仍未实现服务端持久化；本轮只完成结果载荷合同与结果存取，不能宣称跨浏览器研究恢复闭环完成。
+
 
 # Quant 模块卡点
 

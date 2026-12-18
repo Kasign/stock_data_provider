@@ -36,6 +36,7 @@ Run/Stage 参数应显式包含：
 2. 未来收益标签必须来自决策日之后的 OutcomeBars，且 `DecisionAsOf < BusinessAvailableAt <= ResearchSystemAsOf`。
 3. 后采集的历史事实只要其业务事实在 DecisionAsOf 前已产生/公开，仍可用于历史研究；FetchedAt/RecordedAt/SystemObservedAt 不能作为历史业务有效性门槛。
 4. Outcome 数据绝不进入特征计算；未来窗口未完整结束或标签缺失时，不补零、不向前填充。
+5. ResearchSystemAsOf 的北京时间日期不得早于 ForwardReturnEndDate；Snapshot 仍须逐条验证未来标签的 BusinessAvailableAt 不晚于 ResearchSystemAsOf。
 
 ## 3. Quant 执行与持久化
 
@@ -89,7 +90,7 @@ Researchflow 不应复制完整 Rank IC Payload，也不应重新计算/改写 R
 - Server Data Adapter 与 Quant Application 装配。
 - Quant FactorResearch Application Facade（需要真实消费者后再确定，不为接口而接口）。
 - Researchflow Stage Executor、Template 参数 Schema、Output Registry、Result Validation 和 Report Projector 接线。
-- MariaDB 对新 Payload 的专门集成写入/读取测试。
+- 研究定义的服务端持久化与跨浏览器/设备查询恢复。
 - WebUI/Server 查询入口和跨浏览器恢复。
 - 真实历史 PIT 数据验收。
 
