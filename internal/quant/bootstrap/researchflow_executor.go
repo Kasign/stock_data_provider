@@ -485,6 +485,18 @@ type quantRiskStageExecutor struct {
 	adapter riskStageAdapter
 }
 
+// quantRiskStageDiagnostic 只暴露解释输入质量所需的稳定字段，不复制 RiskDecision 明细。
+// Risk 门禁结论仍以受保护的 Stage Output 为准，诊断引用只帮助定位哪些事实缺失或降级。
+type quantRiskStageDiagnostic struct {
+	ReasonCode         string   `json:"reason_code"`
+	QualityStatus      string   `json:"quality_status"`
+	DecisionStatus     string   `json:"decision_status"`
+	ResultStatus       string   `json:"result_status"`
+	MissingFacts       []string `json:"missing_facts"`
+	MissingFactReasons []string `json:"missing_fact_reasons"`
+	BlockingFacts      []string `json:"blocking_facts"`
+}
+
 func (executor quantRiskStageExecutor) ExecuteStage(
 	ctx context.Context,
 	request stageport.StageExecutionRequest,
@@ -563,11 +575,25 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 		DiagnosticRefs: []string{},
 	}
 	if quality.QualityStatus == "degraded" {
+		// Run Event 直接携带轻量诊断，避免只能拿到笼统的 degraded_facts；
+		// 完整结果仍由 ProviderResult 持久化，诊断中不包含 RiskDecision 原始内容。
+		diagnostic := quantRiskStageDiagnostic{
+			ReasonCode: "quant_risk_degraded_facts", QualityStatus: quality.QualityStatus,
+			DecisionStatus: quality.DecisionStatus, ResultStatus: quality.ResultStatus,
+			MissingFacts: append([]string{}, quality.MissingFacts...),
+			MissingFactReasons: append([]string{}, quality.MissingFactReasons...),
+			BlockingFacts: append([]string{}, quality.BlockingFacts...),
+		}
+		diagnosticRefs := []string{}
+		if encoded, encodeErr := json.Marshal(diagnostic); encodeErr == nil {
+			diagnosticRefs = append(diagnosticRefs, string(encoded))
+		}
 		return stageport.StageExecutionResult{
 			AttemptStatus:  stageport.AttemptDegraded,
 			StageStatus:    stageport.StageDegraded,
 			ProviderResult: providerResult,
 			ReasonCodes:    []string{"quant_risk_degraded_facts"},
+			DiagnosticRefs: diagnosticRefs,
 		}, nil
 	}
 	return stageport.StageExecutionResult{

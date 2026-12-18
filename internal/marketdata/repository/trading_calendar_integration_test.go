@@ -110,7 +110,7 @@ func TestMariaDBTradingCalendarSnapshotImmutableAndReadable(t *testing.T) {
 	}
 }
 
-func TestMariaDBTradingCalendarSnapshotAsOfNeverReturnsFutureCalendar(t *testing.T) {
+func TestMariaDBTradingCalendarSnapshotAsOfAllowsRetrospectiveHistoricalCalendar(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
@@ -148,16 +148,23 @@ func TestMariaDBTradingCalendarSnapshotAsOfNeverReturnsFutureCalendar(t *testing
 		t.Fatal("changed calendar facts must have different immutable references")
 	}
 
+	// 即使两版日历都在历史 asOf 之后采集，也应按历史业务日期读取最新事实版本。
 	before, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", first.StartDate, first.EndDate, firstObserved.Add(-time.Second))
-	if !errors.Is(err, ErrTradingCalendarSnapshotNotFound) || before != nil {
-		t.Fatalf("calendar not yet observed must be unavailable, snapshot=%+v err=%v", before, err)
+	if err != nil || before.CalendarRef != secondRef || before.TradingDays != 1 {
+		t.Fatalf("retrospective historical calendar must be available: snapshot=%+v err=%v", before, err)
+	}
+	if before.SystemObservedAt == nil || !before.SystemObservedAt.After(firstObserved.Add(-time.Second)) {
+		t.Fatalf("test must prove the selected calendar was observed after as_of: %+v", before)
 	}
 	between, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", first.StartDate, first.EndDate, firstObserved.Add(time.Minute))
-	if err != nil || between.CalendarRef != firstRef || between.TradingDays != 2 {
-		t.Fatalf("as_of between revisions must return first version: snapshot=%+v err=%v", between, err)
+	if err != nil || between.CalendarRef != secondRef || between.TradingDays != 1 {
+		t.Fatalf("historical read must use the latest corrected calendar facts: snapshot=%+v err=%v", between, err)
 	}
 	after, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", first.StartDate, first.EndDate, secondObserved.Add(time.Minute))
 	if err != nil || after.CalendarRef != secondRef || after.TradingDays != 1 {
 		t.Fatalf("as_of after second revision must return second version: snapshot=%+v err=%v", after, err)
+	}
+	if _, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", first.StartDate, "2026-10-26", firstObserved); err == nil {
+		t.Fatal("calendar dates after the A-share as_of date must be rejected")
 	}
 }

@@ -148,11 +148,10 @@ FROM market_data_trading_calendar_snapshots WHERE calendar_ref=?`, calendarRef).
 	return snapshot, nil
 }
 
-// GetTradingCalendarSnapshotAsOf 按市场和日期区间读取 asOf 时点已观察到的最新不可变日历版本。
-// 区间采用"包含"语义：落库快照只要覆盖请求区间（start_date<=请求start 且 end_date>=请求end）
-// 即可命中，而不是要求逐字节相等。交易日历的日期事实是稳定的，落库窗口宽于请求窗口是正常情况，
-// 不应因窗口上界/下界不完全一致而拒绝复用已采集的日历。
-// 只读取 Repository，不调用 Provider，也不使用更新的当前日历替代。
+// GetTradingCalendarSnapshotAsOf 按业务日期读取覆盖请求区间的最新不可变日历事实。
+// 交易日历描述的是某个日期实际是否为交易日；事后采集的历史日历仍可用于历史研究。
+// fetched_at / observed_at 只记录采集和入库过程，不作为历史业务事实的有效性门槛。
+// 调用方必须保证请求区间不超过 asOf 对应的 A 股日期，避免把未来日期带入历史研究。
 func (s *Store) GetTradingCalendarSnapshotAsOf(ctx context.Context, market, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB trading-calendar snapshot storage disabled")
@@ -166,13 +165,24 @@ func (s *Store) GetTradingCalendarSnapshotAsOf(ctx context.Context, market, star
 	if asOf.IsZero() {
 		return nil, errors.New("trading-calendar as_of timestamp is required")
 	}
-	asOfText := asOf.UTC().Format("2006-01-02 15:04:05.999999")
+	start, startErr := time.Parse("2006-01-02", startDate)
+	end, endErr := time.Parse("2006-01-02", endDate)
+	if startErr != nil || endErr != nil || start.Format("2006-01-02") != startDate ||
+		end.Format("2006-01-02") != endDate || start.After(end) {
+		return nil, errors.New("trading-calendar date range must be canonical and ordered")
+	}
+	// A 股业务日期按上海时区确定。asOf 当天及之前的历史日历可以事后采集，
+	// 但任何晚于研究日期的交易日都不能进入本次 PIT 读取。
+	marketDate := asOf.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
+	if endDate > marketDate {
+		return nil, fmt.Errorf("trading-calendar end date %s is after as_of market date %s", endDate, marketDate)
+	}
 	var calendarRef string
 	err := s.db.QueryRowContext(ctx, `SELECT calendar_ref
 FROM market_data_trading_calendar_snapshots
-WHERE market=? AND start_date<=? AND end_date>=? AND observed_at<=?
+WHERE market=? AND start_date<=? AND end_date>=?
 ORDER BY observed_at DESC, calendar_ref ASC
-LIMIT 1`, market, startDate, endDate, asOfText).Scan(&calendarRef)
+LIMIT 1`, market, startDate, endDate).Scan(&calendarRef)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: no %s calendar covering %s..%s was observed by %s", ErrTradingCalendarSnapshotNotFound, market, startDate, endDate, asOfText)
 	}
@@ -183,9 +193,7 @@ LIMIT 1`, market, startDate, endDate, asOfText).Scan(&calendarRef)
 	if err != nil {
 		return nil, err
 	}
-	if snapshot.SystemObservedAt == nil || snapshot.SystemObservedAt.After(asOf.UTC()) || snapshot.FetchedAt.After(asOf.UTC()) {
-		return nil, fmt.Errorf("trading-calendar snapshot %s is newer than requested as_of", calendarRef)
-	}
+	// 观察时间和抓取时间仍随快照返回，供诊断追溯；不再用它们否定历史交易日事实。
 	return snapshot, nil
 }
 

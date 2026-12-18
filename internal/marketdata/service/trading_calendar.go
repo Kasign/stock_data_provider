@@ -154,8 +154,8 @@ func (s *DataService) TradingCalendar(ctx context.Context, rawStartDate, rawEndD
 	return best, false, nil
 }
 
-// TradingCalendarAsOf 只读取 asOf 时点前已观察到的不可变日历版本。
-// 不访问当前缓存或实时 Provider，避免未来日历事实泄漏到 PIT。
+// TradingCalendarAsOf 读取覆盖历史业务日期的不可变日历事实。
+// 不访问当前缓存或实时 Provider；采集/入库时间保留为审计信息，不限制历史事实的使用。
 func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, rawEndDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
 	if s == nil || s.store == nil || !s.store.Configured() {
 		return nil, errors.New("immutable trading-calendar storage is unavailable")
@@ -174,6 +174,10 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 		return nil, err
 	}
 	startDate, endDate := start.Format("2006-01-02"), end.Format("2006-01-02")
+	// 研究截止时点按上海时区映射到 A 股业务日期，禁止请求截止日之后的日历日期。
+	if endDate > asOf.In(marketLocation()).Format("2006-01-02") {
+		return nil, errors.New("trading-calendar end date is after as_of market date")
+	}
 	snapshot, err := s.store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", startDate, endDate, asOf)
 	if err != nil {
 		return nil, err
@@ -182,11 +186,13 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	// 区间，保证下游拿到的是精确匹配请求的日历：身份校验、交易日计数、覆盖率分母都不
 	// 受落库窗口宽度影响。
 	snapshot = trimTradingCalendarSnapshotToRange(snapshot, startDate, endDate)
-	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, asOf); err != nil {
+	// 用当前系统时钟校验快照元数据是否真实、是否存在异常未来时间；
+	// 不能用历史 asOf 校验 fetched_at，否则事后采集的真实历史日历会被误判为无效。
+	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, s.nowUTC()); err != nil {
 		return nil, fmt.Errorf("historical trading-calendar snapshot is invalid: %w", err)
 	}
-	if snapshot.SystemObservedAt == nil || snapshot.SystemObservedAt.After(asOf.UTC()) || snapshot.FetchedAt.After(asOf.UTC()) {
-		return nil, errors.New("historical trading-calendar snapshot was not available by as_of")
+	if snapshot.SystemObservedAt == nil {
+		return nil, errors.New("historical trading-calendar snapshot observation metadata is missing")
 	}
 	return snapshot, nil
 }

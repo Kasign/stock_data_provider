@@ -123,6 +123,8 @@ func TestQuantRiskStageExecutorProducesTraceableRejection(t *testing.T) {
 func TestQuantRiskStageExecutorMapsDegradedFactsToDegradedStage(t *testing.T) {
 	adapter := validQuantRiskStageAdapterStub()
 	adapter.quality.QualityStatus = "degraded"
+	adapter.quality.MissingFacts = []string{"trading_status"}
+	adapter.quality.MissingFactReasons = []string{"quant_risk_trading_facts_unavailable"}
 	result, err := (quantRiskStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
 			StageCode:  quantstage.RiskStageCode,
@@ -140,6 +142,19 @@ func TestQuantRiskStageExecutorMapsDegradedFactsToDegradedStage(t *testing.T) {
 	}
 	if result.ProviderResult == nil {
 		t.Fatal("degraded facts must still persist the decision")
+	}
+	if len(result.DiagnosticRefs) != 1 {
+		t.Fatalf("degraded Risk event must expose one structured diagnostic, got %v", result.DiagnosticRefs)
+	}
+	var diagnostic quantRiskStageDiagnostic
+	if err := json.Unmarshal([]byte(result.DiagnosticRefs[0]), &diagnostic); err != nil {
+		t.Fatalf("decode Risk diagnostic: %v", err)
+	}
+	if diagnostic.ReasonCode != "quant_risk_degraded_facts" ||
+		diagnostic.QualityStatus != "degraded" ||
+		len(diagnostic.MissingFacts) != 1 || diagnostic.MissingFacts[0] != "trading_status" ||
+		len(diagnostic.MissingFactReasons) != 1 || diagnostic.MissingFactReasons[0] != "quant_risk_trading_facts_unavailable" {
+		t.Fatalf("Risk diagnostic lost input-quality details: %+v", diagnostic)
 	}
 }
 
