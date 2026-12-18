@@ -94,7 +94,7 @@ func PrepareQuestion(
 	case InterpretationNeedsClarification:
 		return PreparedQuestion{
 			Status: PreparationNeedsClarification,
-			Message: "问题信息不足，请补充证券名称/代码或明确查询范围",
+			Message: "问题还不够明确，请补充证券或时间范围，或拆分成单一问题",
 		}, nil
 	case InterpretationUnsupported:
 		return PreparedQuestion{

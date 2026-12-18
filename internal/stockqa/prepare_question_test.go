@@ -245,7 +245,7 @@ func TestPrepareQuestionPreservesCancellationAfterSecuritySearch(t *testing.T) {
 }
 
 type cancelingSecuritySearch struct {
-	cancel context.CancelFunc
+	cancel   context.CancelFunc
 	snapshot marketdataapp.SecuritySearchSnapshot
 }
 
