@@ -11,6 +11,23 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
+type factorResearchRecordingRepository struct {
+	inner *result.MemoryRepository
+	records []result.Record
+}
+
+func (repository *factorResearchRecordingRepository) Save(ctx context.Context, record result.Record) error {
+	if err := repository.inner.Save(ctx, record); err != nil {
+		return err
+	}
+	snapshot, err := record.ValidatedSnapshot()
+	if err != nil {
+		return err
+	}
+	repository.records = append(repository.records, snapshot)
+	return nil
+}
+
 type factorResearchSnapshotCreatorStub struct {
 	references contract.ResearchDataSnapshotReferences
 	requests int
@@ -147,7 +164,7 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 	return request, snapshot
 }
 
-func newFactorResearchServiceForTest(t *testing.T, snapshot contract.ResearchDataSnapshot, creatorErr, readerErr error) (*CreateFactorResearchService, *factorResearchSnapshotCreatorStub, *factorResearchSnapshotReaderStub, *result.MemoryRepository) {
+func newFactorResearchServiceForTest(t *testing.T, snapshot contract.ResearchDataSnapshot, creatorErr, readerErr error) (*CreateFactorResearchService, *factorResearchSnapshotCreatorStub, *factorResearchSnapshotReaderStub, *factorResearchRecordingRepository) {
 	t.Helper()
 	creator := &factorResearchSnapshotCreatorStub{
 		references: contract.ResearchDataSnapshotReferences{
@@ -157,7 +174,7 @@ func newFactorResearchServiceForTest(t *testing.T, snapshot contract.ResearchDat
 		err: creatorErr,
 	}
 	reader := &factorResearchSnapshotReaderStub{snapshot: snapshot, err: readerErr}
-	repository := result.NewMemoryRepository()
+	repository := &factorResearchRecordingRepository{inner: result.NewMemoryRepository()}
 	service, err := NewCreateFactorResearchService(creator, reader, repository)
 	if err != nil {
 		t.Fatalf("NewCreateFactorResearchService() error = %v", err)
@@ -194,10 +211,10 @@ func TestCreateFactorResearchServicePersistsRankICResult(t *testing.T) {
 	if execution.Payload.SnapshotRef != snapshot.SnapshotRef || execution.Payload.FactorCode != "momentum_5d" {
 		t.Fatalf("payload lost research identity: %+v", execution.Payload)
 	}
-	stored, err := repository.Get(execution.Manifest.ResultID)
-	if err != nil {
-		t.Fatalf("read persisted result: %v", err)
+	if len(repository.records) != 1 {
+		t.Fatalf("persisted record count = %d, want 1", len(repository.records))
 	}
+	stored := repository.records[0]
 	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Manifest.PayloadSchemaVersion, stored.Payload)
 	if err != nil {
 		t.Fatalf("decode persisted payload: %v", err)
@@ -212,7 +229,7 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	snapshot.Securities = snapshot.Securities[:2]
 	snapshot.ExpectedMemberCount = 2
 	request.Universe.Symbols = request.Universe.Symbols[:2]
-	service, _, _, _ := newFactorResearchServiceForTest(t, snapshot, nil, nil)
+	service, _, _, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode: "momentum_5d",
 		SnapshotRequest: request,
@@ -223,6 +240,9 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	if execution.Manifest.ResultStatus != "insufficient_sample" ||
 		execution.Payload.SampleCount != 2 || execution.Payload.RankIC != nil {
 		t.Fatalf("insufficient sample must be explicit and have null RankIC: manifest=%+v payload=%+v", execution.Manifest, execution.Payload)
+	}
+	if len(repository.records) != 1 {
+		t.Fatalf("insufficient sample result count = %d, want 1", len(repository.records))
 	}
 }
 
@@ -239,8 +259,8 @@ func TestCreateFactorResearchServiceDoesNotPersistOnDataFailure(t *testing.T) {
 	if creator.requests != 1 || reader.calls != 1 {
 		t.Fatalf("Data calls = create:%d read:%d", creator.requests, reader.calls)
 	}
-	if _, err := repository.Get("quant_result:sha256:missing"); err == nil {
-		t.Fatal("unexpected result persisted after Data read failure")
+	if len(repository.records) != 0 {
+		t.Fatalf("Data read failure must not persist a result; records=%d", len(repository.records))
 	}
 }
 
