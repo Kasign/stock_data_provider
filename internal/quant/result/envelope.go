@@ -254,6 +254,8 @@ func DecodePayload(resultType, schemaVersion string, raw json.RawMessage) (Paylo
 		return NewRiskPayload(value)
 	case resultType == factorResearchResultType && schemaVersion == factorResearchPayloadSchemaVersion:
 		return DecodeFactorResearchPayload(raw)
+	case resultType == factorResearchSeriesResultType && schemaVersion == factorResearchSeriesPayloadSchemaVersion:
+		return DecodeFactorResearchSeriesPayload(raw)
 	case resultType == "risk" && schemaVersion == "2.0.0":
 		var value risk.Decision
 		if err := decodeStrictPayload(raw, &value); err != nil {
@@ -377,6 +379,10 @@ func (envelope Envelope) Validate() error {
 		if err := validateFactorResearchManifestMetadata(payload, envelope.Period, envelope.SystemAsOf, envelope.InputSnapshotRefs, envelope.ResultStatus); err != nil {
 			return err
 		}
+	case FactorResearchSeriesPayload:
+		if err := validateFactorResearchSeriesManifestMetadata(payload, envelope.Period, envelope.SystemAsOf, envelope.InputSnapshotRefs); err != nil {
+			return err
+		}
 	case FactorPayload:
 		if err := validateFactorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.AlgorithmVersion, envelope.QualityStatus, envelope.ResultStatus); err != nil {
 			return err
@@ -498,7 +504,7 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 
 func supportedPayloadValue(payload Payload) bool {
 	switch payload.(type) {
-	case TrendPayload, RiskPayload, IndicatorPayload, FactorPayload, FactorResearchPayload:
+	case TrendPayload, RiskPayload, IndicatorPayload, FactorPayload, FactorResearchPayload, FactorResearchSeriesPayload:
 		return true
 	default:
 		return false

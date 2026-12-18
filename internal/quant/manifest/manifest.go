@@ -25,7 +25,8 @@ var (
 	allowedResultTypes = map[string]struct{}{
 		"indicator":       {},
 		"factor":          {},
-		"factor_research": {},
+		"factor_research":       {},
+		"factor_research_series": {},
 		"trend":           {},
 		"market":          {},
 		"industry":        {},
