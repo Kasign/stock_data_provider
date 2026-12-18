@@ -12,7 +12,7 @@ import (
 )
 
 type factorResearchRecordingRepository struct {
-	inner *result.MemoryRepository
+	inner   *result.MemoryRepository
 	records []result.Record
 }
 
@@ -30,8 +30,8 @@ func (repository *factorResearchRecordingRepository) Save(ctx context.Context, r
 
 type factorResearchSnapshotCreatorStub struct {
 	references researchdata.ResearchDataSnapshotReferences
-	requests int
-	err error
+	requests   int
+	err        error
 }
 
 func (stub *factorResearchSnapshotCreatorStub) CreateResearchDataSnapshot(_ context.Context, request researchdata.ResearchDataSnapshotRequest) (researchdata.ResearchDataSnapshotReferences, error) {
@@ -44,9 +44,9 @@ func (stub *factorResearchSnapshotCreatorStub) CreateResearchDataSnapshot(_ cont
 
 type factorResearchSnapshotReaderStub struct {
 	snapshot researchdata.ResearchDataSnapshot
-	request researchdata.ResearchDataSnapshotReadRequest
-	calls int
-	err error
+	request  researchdata.ResearchDataSnapshotReadRequest
+	calls    int
+	err      error
 }
 
 func (stub *factorResearchSnapshotReaderStub) ReadAuthorizedResearchDataSnapshot(_ context.Context, request researchdata.ResearchDataSnapshotReadRequest) (researchdata.ResearchDataSnapshot, error) {
@@ -63,72 +63,72 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 	researchAsOf := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
 	request := researchdata.ResearchDataSnapshotRequest{
 		Universe: researchdata.ResearchUniverseSpec{
-			Kind: researchdata.ResearchUniverseExplicitSymbols,
+			Kind:    researchdata.ResearchUniverseExplicitSymbols,
 			Symbols: []string{"000001.SZ", "000002.SZ", "600000.SH"},
 		},
-		DecisionDate: "2026-12-11",
-		DecisionAsOf: decisionAsOf,
-		ResearchSystemAsOf: researchAsOf,
-		HistoryStartDate: "2026-12-04",
+		DecisionDate:             "2026-12-11",
+		DecisionAsOf:             decisionAsOf,
+		ResearchSystemAsOf:       researchAsOf,
+		HistoryStartDate:         "2026-12-04",
 		ForwardReturnTradingDays: 1,
-		FeatureAdjustmentBasis: "none",
-		OutcomeAdjustmentBasis: "none",
-		RequiredFields: []string{"close"},
-		AllowedProviderCodes: []string{"baostock"},
+		FeatureAdjustmentBasis:   "none",
+		OutcomeAdjustmentBasis:   "none",
+		RequiredFields:           []string{"close"},
+		AllowedProviderCodes:     []string{"baostock"},
 	}
 	featureDates := []string{"2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"}
 	members := []struct {
-		symbol string
-		securityID string
+		symbol        string
+		securityID    string
 		decisionClose string
-		outcomeClose string
+		outcomeClose  string
 	}{
 		{"000001.SZ", "CN-SZ-000001", "101", "102.01"},
 		{"000002.SZ", "CN-SZ-000002", "102", "104.04"},
 		{"600000.SH", "CN-SH-600000", "103", "106.09"},
 	}
 	snapshot := researchdata.ResearchDataSnapshot{
-		SnapshotRef: "data_snapshot:factor-research:test",
-		ManifestSchemaVersion: researchdata.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion: researchdata.ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind: researchdata.ResearchDataSnapshotPayloadKind,
-		CallerRef: "service:quant",
-		PurposeCode: researchdata.ResearchDataPurposeCode,
-		DecisionDate: request.DecisionDate,
-		DecisionAsOf: decisionAsOf.Format(time.RFC3339Nano),
-		ResearchSystemAsOf: researchAsOf.Format(time.RFC3339Nano),
-		HistoryStartDate: request.HistoryStartDate,
-		OutcomeEndDate: "2026-12-14",
-		FeatureAdjustmentBasis: "none",
+		SnapshotRef:                    "data_snapshot:factor-research:test",
+		ManifestSchemaVersion:          researchdata.ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion:           researchdata.ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:                    researchdata.ResearchDataSnapshotPayloadKind,
+		CallerRef:                      "service:quant",
+		PurposeCode:                    researchdata.ResearchDataPurposeCode,
+		DecisionDate:                   request.DecisionDate,
+		DecisionAsOf:                   decisionAsOf.Format(time.RFC3339Nano),
+		ResearchSystemAsOf:             researchAsOf.Format(time.RFC3339Nano),
+		HistoryStartDate:               request.HistoryStartDate,
+		OutcomeEndDate:                 "2026-12-14",
+		FeatureAdjustmentBasis:         "none",
 		FeatureAdjustmentReferenceDate: request.DecisionDate,
-		OutcomeAdjustmentBasis: "none",
+		OutcomeAdjustmentBasis:         "none",
 		OutcomeAdjustmentReferenceDate: "2026-12-14",
-		TradingCalendarRef: "calendar:cn-a-share:test",
-		FeatureTradingDates: featureDates,
-		OutcomeTradingDates: []string{"2026-12-14"},
-		UniverseKind: request.Universe.Kind,
-		UniverseComplete: true,
-		ExpectedMemberCount: len(members),
-		QualityStatus: "valid",
+		TradingCalendarRef:             "calendar:cn-a-share:test",
+		FeatureTradingDates:            featureDates,
+		OutcomeTradingDates:            []string{"2026-12-14"},
+		UniverseKind:                   request.Universe.Kind,
+		UniverseComplete:               true,
+		ExpectedMemberCount:            len(members),
+		QualityStatus:                  "valid",
 	}
 	for _, member := range members {
 		baseClose := member.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
-			OutcomeBaseClose: &baseClose,
+			OutcomeBaseClose:               &baseClose,
 			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
-			OutcomeBaseAdjustmentBasis: "none",
-			OutcomeBaseSourceRef: "source:daily:outcome-base:" + member.symbol,
-			OutcomeBaseQualityStatus: "valid",
-			OutcomeBaseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			OutcomeBaseAdjustmentBasis:     "none",
+			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + member.symbol,
+			OutcomeBaseQualityStatus:       "valid",
+			OutcomeBaseEvidence:            &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: researchdata.ResearchUniverseMembership{
-				SecurityID: member.securityID,
-				Symbol: member.symbol,
-				Name: member.symbol,
-				ListedDate: "2000-01-01",
-				StatusOnDecision: "listed",
+				SecurityID:          member.securityID,
+				Symbol:              member.symbol,
+				Name:                member.symbol,
+				ListedDate:          "2000-01-01",
+				StatusOnDecision:    "listed",
 				BusinessAvailableAt: "2000-01-01T00:00:00Z",
-				SourceRef: "source:security-master:" + member.symbol,
-				QualityStatus: "valid",
+				SourceRef:           "source:security-master:" + member.symbol,
+				QualityStatus:       "valid",
 			},
 			QualityStatus: "valid",
 		}
@@ -136,28 +136,28 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 		for index, date := range featureDates {
 			value := closes[index]
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
-				TradeDate: date,
-				Close: &value,
-				AdjustmentBasis: "none",
+				TradeDate:           date,
+				Close:               &value,
+				AdjustmentBasis:     "none",
 				BusinessAvailableAt: date + "T07:00:00Z",
-				SourceRef: fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
-				ProviderCode: "baostock",
-				QualityStatus: "valid",
-				TradingStatus: "traded",
-				CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
+				SourceRef:           fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
+				ProviderCode:        "baostock",
+				QualityStatus:       "valid",
+				TradingStatus:       "traded",
+				CloseEvidence:       &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
 		}
 		outcome := member.outcomeClose
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
-			TradeDate: "2026-12-14",
-			Close: &outcome,
-			AdjustmentBasis: "none",
+			TradeDate:           "2026-12-14",
+			Close:               &outcome,
+			AdjustmentBasis:     "none",
 			BusinessAvailableAt: "2026-12-14T07:00:00Z",
-			SourceRef: "source:daily:" + member.symbol + ":2026-12-14",
-			ProviderCode: "baostock",
-			QualityStatus: "valid",
-			TradingStatus: "traded",
-			CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
+			SourceRef:           "source:daily:" + member.symbol + ":2026-12-14",
+			ProviderCode:        "baostock",
+			QualityStatus:       "valid",
+			TradingStatus:       "traded",
+			CloseEvidence:       &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
 		snapshot.Securities = append(snapshot.Securities, panel)
 	}
@@ -168,7 +168,7 @@ func newFactorResearchServiceForTest(t *testing.T, snapshot researchdata.Researc
 	t.Helper()
 	creator := &factorResearchSnapshotCreatorStub{
 		references: researchdata.ResearchDataSnapshotReferences{
-			SnapshotRef: snapshot.SnapshotRef,
+			SnapshotRef:      snapshot.SnapshotRef,
 			AuthorizationRef: "authorization:factor-research:test",
 		},
 		err: creatorErr,
@@ -186,7 +186,7 @@ func TestCreateFactorResearchServicePersistsRankICResult(t *testing.T) {
 	request, snapshot := factorResearchFixture()
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	})
 	if err != nil {
@@ -231,7 +231,7 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	request.Universe.Symbols = request.Universe.Symbols[:2]
 	service, _, _, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	})
 	if err != nil {
@@ -251,7 +251,7 @@ func TestCreateFactorResearchServiceDoesNotPersistOnDataFailure(t *testing.T) {
 	readerErr := errors.New("authorization revoked")
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, readerErr)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	}); !errors.Is(err, readerErr) {
 		t.Fatalf("Execute() error = %v, want reader error", err)
@@ -269,7 +269,7 @@ func TestCreateFactorResearchServiceRejectsMismatchedSnapshotRef(t *testing.T) {
 	service, _, reader, _ := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	reader.snapshot.SnapshotRef = "data_snapshot:other"
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidFactorResearchSnapshot) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidFactorResearchSnapshot", err)
@@ -281,7 +281,7 @@ func TestCreateFactorResearchServiceRejectsInvalidRequestBeforeDataAccess(t *tes
 	service, creator, reader, _ := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	request.ForwardReturnTradingDays = 0
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorResearchRequest", err)
@@ -297,7 +297,7 @@ func TestCreateFactorResearchServiceRejectsCanceledContextBeforeDataAccess(t *te
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := service.Execute(ctx, CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute() error = %v, want context.Canceled", err)
@@ -327,7 +327,7 @@ func TestCreateFactorResearchServiceRejectsUnsupportedFactorBeforeDataAccess(t *
 	request, snapshot := factorResearchFixture()
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "unsupported_factor",
+		FactorCode:      "unsupported_factor",
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorResearchRequest", err)
@@ -343,7 +343,7 @@ func TestCreateFactorResearchServiceDoesNotReadWhenSnapshotCreationFails(t *test
 	creatorErr := errors.New("snapshot creation unavailable")
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, creatorErr, nil)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
-		FactorCode: "momentum_5d",
+		FactorCode:      "momentum_5d",
 		SnapshotRequest: request,
 	}); !errors.Is(err, creatorErr) {
 		t.Fatalf("Execute() error = %v, want creator error", err)
