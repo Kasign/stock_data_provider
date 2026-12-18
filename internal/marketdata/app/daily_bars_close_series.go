@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.3.0"
+	DailyBarsCloseSeriesPayloadSchemaVersion = "1.4.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -67,6 +67,7 @@ type DailyBarsCloseSeriesBar struct {
 	NormalizationVersion string                              `json:"normalization_version"`
 	FetchedAt            *string                             `json:"fetched_at,omitempty"`
 	NormalizedAt         *string                             `json:"normalized_at,omitempty"`
+	RecordedAt           *string                             `json:"recorded_at,omitempty"`
 	ProviderTime         *string                             `json:"provider_time"`
 	SystemObservedAt     *string                             `json:"system_observed_at,omitempty"`
 	QualityStatus        QualityStatus                       `json:"quality_status"`
@@ -234,7 +235,7 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d source data-ready time is after the requested PIT cutoff", index),
 			)
 		}
-		// FetchedAt/NormalizedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
+		// FetchedAt/NormalizedAt/RecordedAt/SystemObservedAt are retained below as audit evidence; they may be after cutoff.
 		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" || bar.ExactValues.CloseEvidence == nil {
 			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
 				CloseSeriesInputPITUnavailable,
@@ -260,6 +261,7 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			NormalizationVersion: bar.NormalizationVersion,
 			FetchedAt:            optionalCloseSeriesTimeValue(bar.FetchedAt),
 			NormalizedAt:         optionalCloseSeriesTimeValue(bar.NormalizedAt),
+			RecordedAt:           optionalCloseSeriesTime(bar.RecordedAt),
 			ProviderTime:         optionalCloseSeriesTime(bar.ProviderTime),
 			SystemObservedAt:     optionalCloseSeriesTime(bar.SystemObservedAt),
 			QualityStatus:        bar.QualityStatus,

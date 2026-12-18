@@ -224,6 +224,7 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 		if bar.QualityStatus != QualityValid ||
 			(bar.FetchedAt != nil && !validCanonicalCloseSeriesUTC(*bar.FetchedAt)) ||
 			(bar.NormalizedAt != nil && !validCanonicalCloseSeriesUTC(*bar.NormalizedAt)) ||
+			(bar.RecordedAt != nil && !validCanonicalCloseSeriesUTC(*bar.RecordedAt)) ||
 			(bar.SystemObservedAt != nil && !validCanonicalCloseSeriesUTC(*bar.SystemObservedAt)) {
 			return fmt.Errorf("daily-bars close series payload bar %d quality or PIT timestamp is invalid", index)
 		}
@@ -400,6 +401,7 @@ func cloneDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) Daily
 		cloned.Bars[index].CloseEvidence.ProtocolScale = cloneDailyBarsCloseSeriesInt(bar.CloseEvidence.ProtocolScale)
 		cloned.Bars[index].FetchedAt = cloneDailyBarsCloseSeriesString(bar.FetchedAt)
 		cloned.Bars[index].NormalizedAt = cloneDailyBarsCloseSeriesString(bar.NormalizedAt)
+		cloned.Bars[index].RecordedAt = cloneDailyBarsCloseSeriesString(bar.RecordedAt)
 		cloned.Bars[index].ProviderTime = cloneDailyBarsCloseSeriesString(bar.ProviderTime)
 		cloned.Bars[index].SystemObservedAt = cloneDailyBarsCloseSeriesString(bar.SystemObservedAt)
 		cloned.Bars[index].QualityReasons = append([]string{}, bar.QualityReasons...)

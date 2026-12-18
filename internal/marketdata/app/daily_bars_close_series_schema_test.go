@@ -19,7 +19,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 		t.Fatalf("BuildDailyBarsCloseSeriesSnapshot() error = %v", err)
 	}
 
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.3.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 }
 
 func TestDailyBarsCloseSeriesPayloadSchemaRejectsNonValidQuality(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.3.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {
@@ -109,7 +109,7 @@ func validateDailyBarsCloseSeriesSchemaInstance(schema *jsonschema.Schema, encod
 }
 
 func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTimeAndAllowsMissingAudit(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.3.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {

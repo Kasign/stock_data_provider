@@ -33,7 +33,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if err != nil {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
-	if got.Payload.SchemaVersion != "1.3.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
+	if got.Payload.SchemaVersion != "1.4.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
 		t.Fatalf("unexpected payload identity: %+v", got.Payload)
 	}
 	if got.Payload.Bars[0].Close != "43.49" || got.Payload.Bars[0].CloseEvidence.SourceToken != "43.4900" {
@@ -44,6 +44,14 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	}
 	if got.Payload.Bars[0].FetchedAt == nil || !strings.HasSuffix(*got.Payload.Bars[0].FetchedAt, "Z") {
 		t.Fatalf("fetched_at is not preserved as canonical UTC: %v", got.Payload.Bars[0].FetchedAt)
+	}
+	snapshot.Bars[0].RecordedAt = &observed
+	gotWithRecordedAt, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("BuildDailyBarsCloseSeriesInput() with recorded_at error = %v", err)
+	}
+	if gotWithRecordedAt.Payload.Bars[0].RecordedAt == nil || !strings.HasSuffix(*gotWithRecordedAt.Payload.Bars[0].RecordedAt, "Z") {
+		t.Fatalf("recorded_at is not preserved as canonical UTC: %v", gotWithRecordedAt.Payload.Bars[0].RecordedAt)
 	}
 	encoded, err := json.Marshal(got.Payload)
 	if err != nil {
@@ -108,7 +116,7 @@ func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *test
 		t.Fatalf("valid source-timed historical bars must not require local audit timestamps: %v", err)
 	}
 	for index, bar := range input.Payload.Bars {
-		if bar.FetchedAt != nil || bar.NormalizedAt != nil || bar.SystemObservedAt != nil {
+		if bar.FetchedAt != nil || bar.NormalizedAt != nil || bar.RecordedAt != nil || bar.SystemObservedAt != nil {
 			t.Fatalf("bar %d unexpectedly synthesized missing audit timestamps: %+v", index, bar)
 		}
 		if bar.ProviderTime == nil {
