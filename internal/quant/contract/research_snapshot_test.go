@@ -15,8 +15,9 @@ func validResearchSnapshotRequest() ResearchDataSnapshotRequest {
 		DecisionAsOf:                time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC),
 		ResearchSystemAsOf:          time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC),
 		HistoryStartDate:            "2026-12-10",
-		MaxForwardReturnTradingDays: 5,
-		AdjustmentBasis:             "none",
+		ForwardReturnTradingDays:     5,
+		FeatureAdjustmentBasis:      "none",
+		OutcomeAdjustmentBasis:      "none",
 		RequiredFields:              []string{"close"},
 		AllowedProviderCodes:        []string{"baostock"},
 	}
@@ -42,7 +43,7 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 			request.RequiredFields = []string{"high"}
 		},
 		"unsupported_adjustment": func(request *ResearchDataSnapshotRequest) {
-			request.AdjustmentBasis = "mixed"
+			request.FeatureAdjustmentBasis = "mixed"
 		},
 		"empty_provider_allowlist": func(request *ResearchDataSnapshotRequest) {
 			request.AllowedProviderCodes = nil
@@ -62,6 +63,7 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testing.T) {
 	request := validResearchSnapshotRequest()
 	closeValue := "10.25"
+	outcomeBaseClose := "10.25"
 	evidence := &ResearchDecimalEvidence{
 		EvidenceKind: "source_token",
 		SourceToken:  "10.25",
@@ -78,7 +80,10 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		ResearchSystemAsOf:    request.ResearchSystemAsOf.Format(time.RFC3339Nano),
 		HistoryStartDate:      request.HistoryStartDate,
 		OutcomeEndDate:        "2026-12-18",
-		AdjustmentBasis:       request.AdjustmentBasis,
+		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+		FeatureAdjustmentReferenceDate: request.DecisionDate,
+		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentReferenceDate: "2026-12-18",
 		TradingCalendarRef:    "calendar:cn-a-share:test",
 		FeatureTradingDates:   []string{"2026-12-10", "2026-12-11"},
 		OutcomeTradingDates:   []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
@@ -87,6 +92,12 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		ExpectedMemberCount:   1,
 		QualityStatus:         "valid",
 		Securities: []ResearchSecurityPanel{{
+			OutcomeBaseClose: &outcomeBaseClose,
+			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
+			OutcomeBaseAdjustmentBasis: "none",
+			OutcomeBaseSourceRef: "source:daily-bar:outcome-base",
+			OutcomeBaseQualityStatus: "valid",
+			OutcomeBaseEvidence: evidence,
 			Membership: ResearchUniverseMembership{
 				SecurityID:          "CN-SH-600000",
 				Symbol:              "600000.SH",
@@ -106,6 +117,7 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 					SourceRef:           "source:daily-bar:feature-previous",
 					ProviderCode:        "baostock",
 					QualityStatus:       "valid",
+					TradingStatus:       "traded",
 					CloseEvidence:       evidence,
 				},
 				{
@@ -127,6 +139,7 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 				SourceRef:           "source:daily-bar:outcome",
 				ProviderCode:        "baostock",
 				QualityStatus:       "valid",
+				TradingStatus:       "traded",
 				CloseEvidence:       evidence,
 			}},
 			QualityStatus:  "valid",
@@ -137,8 +150,36 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		t.Fatalf("valid split-cutoff snapshot rejected: %v", err)
 	}
 
+	indexRequest := request
+	indexRequest.Universe = ResearchUniverseSpec{Kind: ResearchUniverseIndexConstituent, IndexCode: "000300.SH"}
+	indexSnapshot := snapshot
+	indexSnapshot.UniverseKind = ResearchUniverseIndexConstituent
+	indexSnapshot.UniverseIndexCode = "000905.SH"
+	if err := indexSnapshot.Validate(indexRequest); err == nil {
+		t.Fatal("snapshot for a different index was accepted")
+	}
+
 	snapshot.Securities[0].FeatureBars[0].BusinessAvailableAt = "2026-12-12T00:00:00Z"
 	if err := snapshot.Validate(request); err == nil {
 		t.Fatal("feature fact published after DecisionAsOf was accepted")
+	}
+}
+
+func TestResearchDataSnapshotReferencesAndReadRequestValidate(t *testing.T) {
+	references := ResearchDataSnapshotReferences{SnapshotRef: "data_snapshot:research:one", AuthorizationRef: "authorization:research:one"}
+	if err := references.Validate(); err != nil {
+		t.Fatalf("valid snapshot references rejected: %v", err)
+	}
+	references.AuthorizationRef = " "
+	if err := references.Validate(); err == nil {
+		t.Fatal("blank authorization reference accepted")
+	}
+	readRequest := ResearchDataSnapshotReadRequest{SnapshotRef: "data_snapshot:research:one", AuthorizationRef: "authorization:research:one", PurposeCode: ResearchDataPurposeCode}
+	if err := readRequest.Validate(); err != nil {
+		t.Fatalf("valid read request rejected: %v", err)
+	}
+	readRequest.PurposeCode = "risk_decision"
+	if err := readRequest.Validate(); err == nil {
+		t.Fatal("wrong read purpose accepted")
 	}
 }

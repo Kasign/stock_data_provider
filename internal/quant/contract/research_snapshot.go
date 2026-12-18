@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
+	ResearchDataSnapshotPayloadKind = "cross_sectional_research_panel"
 	ResearchDataSnapshotManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotPayloadSchemaVersion  = "1.0.0"
-	ResearchDataPurposeCode                   = QuantPurposeCode
+	ResearchDataSnapshotPayloadSchemaVersion = "1.0.0"
+	ResearchDataPurposeCode         = QuantPurposeCode
 )
 
 var ErrInvalidResearchDataSnapshotRequest = errors.New("invalid Quant research data snapshot request")
@@ -42,8 +42,9 @@ type ResearchDataSnapshotRequest struct {
 	DecisionAsOf                time.Time
 	ResearchSystemAsOf          time.Time
 	HistoryStartDate            string
-	MaxForwardReturnTradingDays int
-	AdjustmentBasis             string
+	ForwardReturnTradingDays int
+	FeatureAdjustmentBasis      string
+	OutcomeAdjustmentBasis      string
 	RequiredFields              []string
 	AllowedProviderCodes        []string
 }
@@ -56,8 +57,9 @@ func (request ResearchDataSnapshotRequest) Validate() error {
 		request.DecisionAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.IsZero() || request.ResearchSystemAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
-		request.MaxForwardReturnTradingDays <= 0 ||
-		!validResearchAdjustmentBasis(request.AdjustmentBasis) ||
+		request.ForwardReturnTradingDays <= 0 ||
+		!validResearchAdjustmentBasis(request.FeatureAdjustmentBasis) ||
+		!validResearchAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
 		!validResearchStringSet(request.RequiredFields, true) ||
 		!containsResearchString(request.RequiredFields, "close") ||
 		!validResearchStringSet(request.AllowedProviderCodes, false) {
@@ -100,12 +102,29 @@ type ResearchDataSnapshotReferences struct {
 	AuthorizationRef string
 }
 
+func (references ResearchDataSnapshotReferences) Validate() error {
+	if strings.TrimSpace(references.SnapshotRef) == "" || references.SnapshotRef != strings.TrimSpace(references.SnapshotRef) ||
+		strings.TrimSpace(references.AuthorizationRef) == "" || references.AuthorizationRef != strings.TrimSpace(references.AuthorizationRef) {
+		return errors.New("invalid Quant research data snapshot references")
+	}
+	return nil
+}
+
 // ResearchDataSnapshotCreator 由 Server 的 Data Adapter 实现。
 // Data 负责历史证券池解析、PIT 事实筛选、快照持久化和授权签发；Quant 不直接调用 Provider。
 type ResearchDataSnapshotReadRequest struct {
 	SnapshotRef      string
 	AuthorizationRef string
 	PurposeCode      string
+}
+
+func (request ResearchDataSnapshotReadRequest) Validate() error {
+	if strings.TrimSpace(request.SnapshotRef) == "" || request.SnapshotRef != strings.TrimSpace(request.SnapshotRef) ||
+		strings.TrimSpace(request.AuthorizationRef) == "" || request.AuthorizationRef != strings.TrimSpace(request.AuthorizationRef) ||
+		request.PurposeCode != ResearchDataPurposeCode {
+		return errors.New("invalid Quant research data snapshot read request")
+	}
+	return nil
 }
 
 type ResearchDataSnapshotCreator interface {
@@ -132,11 +151,15 @@ type ResearchDataSnapshot struct {
 	ResearchSystemAsOf    string
 	HistoryStartDate      string
 	OutcomeEndDate        string
-	AdjustmentBasis       string
+	FeatureAdjustmentBasis string
+	FeatureAdjustmentReferenceDate string
+	OutcomeAdjustmentBasis string
+	OutcomeAdjustmentReferenceDate string
 	TradingCalendarRef    string
 	FeatureTradingDates   []string
 	OutcomeTradingDates   []string
 	UniverseKind          ResearchUniverseKind
+	UniverseIndexCode     string
 	UniverseComplete      bool
 	ExpectedMemberCount   int
 	Securities            []ResearchSecurityPanel
@@ -148,6 +171,13 @@ type ResearchDataSnapshot struct {
 // 即使行情缺失、停牌或质量不合格，也不能由 Data 静默删除证券。
 type ResearchSecurityPanel struct {
 	Membership     ResearchUniverseMembership
+	OutcomeBaseClose *string
+	OutcomeBaseBusinessAvailableAt string
+	OutcomeBaseAdjustmentBasis string
+	OutcomeBaseSourceRef string
+	OutcomeBaseQualityStatus string
+	OutcomeBaseEvidence *ResearchDecimalEvidence
+	OutcomeBaseAdjustmentAlgorithmVersion string
 	FeatureBars    []ResearchDailyBar
 	OutcomeBars    []ResearchDailyBar
 	QualityStatus  string
@@ -168,7 +198,7 @@ type ResearchUniverseMembership struct {
 	QualityStatus       string
 }
 
-// ResearchDailyBar 是横截面研究用日线事实。计算字段使用十进制字符串，禁止 float64 回传。
+// ResearchDailyBar 是横截面研究用日线事实。计算字段使用十进制字符串，禁止 float64 回传；TradingStatus 是交易事实状态。
 // BusinessAvailableAt 是来源业务可用时间；其余系统时间仅用于审计。
 type ResearchDailyBar struct {
 	TradeDate           string
@@ -179,17 +209,19 @@ type ResearchDailyBar struct {
 	Volume              *string
 	Amount              *string
 	AdjustmentBasis     string
+	AdjustmentAlgorithmVersion string
+	TradingStatus       string
 	BusinessAvailableAt string
 	SourceRef           string
 	ProviderCode        string
 	QualityStatus       string
 	QualityReasons      []string
 	OpenEvidence        *ResearchDecimalEvidence
-	HighEvidence        *ResearchDecimalEvidence
-	LowEvidence         *ResearchDecimalEvidence
-	CloseEvidence       *ResearchDecimalEvidence
-	VolumeEvidence      *ResearchDecimalEvidence
-	AmountEvidence      *ResearchDecimalEvidence
+	HighEvidence       *ResearchDecimalEvidence
+	LowEvidence        *ResearchDecimalEvidence
+	CloseEvidence      *ResearchDecimalEvidence
+	VolumeEvidence     *ResearchDecimalEvidence
+	AmountEvidence     *ResearchDecimalEvidence
 	FetchedAt           *time.Time
 	RecordedAt          *time.Time
 	SystemObservedAt    *time.Time
@@ -211,7 +243,7 @@ func validResearchDate(value string) bool {
 
 func validResearchAdjustmentBasis(value string) bool {
 	switch value {
-	case "none", "forward_adjusted", "backward_adjusted":
+	case "none", "forward_adjusted", "backward_adjusted", "total_return_adjusted":
 		return true
 	default:
 		return false
@@ -249,9 +281,12 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		snapshot.DecisionAsOf != request.DecisionAsOf.Format(time.RFC3339Nano) ||
 		snapshot.ResearchSystemAsOf != request.ResearchSystemAsOf.Format(time.RFC3339Nano) ||
 		snapshot.HistoryStartDate != request.HistoryStartDate ||
-		!validResearchDate(snapshot.OutcomeEndDate) || snapshot.OutcomeEndDate <= request.DecisionDate ||
-		snapshot.AdjustmentBasis != request.AdjustmentBasis ||
-		snapshot.TradingCalendarRef == "" ||
+		!validResearchDate(snapshot.OutcomeEndDate) || snapshot.OutcomeEndDate <= request.DecisionDate || snapshot.OutcomeAdjustmentReferenceDate != snapshot.OutcomeEndDate ||
+		snapshot.FeatureAdjustmentBasis != request.FeatureAdjustmentBasis ||
+		snapshot.FeatureAdjustmentReferenceDate != request.DecisionDate ||
+		snapshot.OutcomeAdjustmentBasis != request.OutcomeAdjustmentBasis ||
+		!validResearchDate(snapshot.OutcomeAdjustmentReferenceDate) ||
+		snapshot.TradingCalendarRef == "" || snapshot.QualityStatus == "" ||
 		snapshot.UniverseKind != request.Universe.Kind ||
 		snapshot.ExpectedMemberCount != len(snapshot.Securities) ||
 		snapshot.ExpectedMemberCount <= 0 ||
@@ -259,6 +294,12 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		!validCanonicalResearchUTC(snapshot.DecisionAsOf) ||
 		!validCanonicalResearchUTC(snapshot.ResearchSystemAsOf) {
 		return fmt.Errorf("invalid Quant research data snapshot identity or request binding")
+	}
+	if request.Universe.Kind == ResearchUniverseIndexConstituent && snapshot.UniverseIndexCode != request.Universe.IndexCode {
+		return fmt.Errorf("historical index universe does not match the request")
+	}
+	if request.Universe.Kind != ResearchUniverseIndexConstituent && snapshot.UniverseIndexCode != "" {
+		return fmt.Errorf("unexpected index code in non-index universe snapshot")
 	}
 	if !snapshot.UniverseComplete {
 		return fmt.Errorf("historical research universe snapshot is incomplete")
@@ -268,13 +309,16 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 	}
 	if !validResearchTradingDates(snapshot.FeatureTradingDates, request.HistoryStartDate, request.DecisionDate, true) ||
 		!validResearchTradingDates(snapshot.OutcomeTradingDates, request.DecisionDate, snapshot.OutcomeEndDate, false) ||
-		len(snapshot.OutcomeTradingDates) != request.MaxForwardReturnTradingDays {
+		len(snapshot.OutcomeTradingDates) != request.ForwardReturnTradingDays {
 		return fmt.Errorf("trading calendar dates do not cover the requested research windows")
 	}
 	seen := make(map[string]struct{}, len(snapshot.Securities))
+	seenSecurityIDs := make(map[string]struct{}, len(snapshot.Securities))
+	previousSymbol := ""
 	for _, security := range snapshot.Securities {
 		member := security.Membership
-		if member.SecurityID == "" || member.Symbol == "" || member.SourceRef == "" || member.StatusOnDecision == "" || member.QualityStatus == "" ||
+		if member.SecurityID == "" || member.Symbol == "" || member.SourceRef == "" || member.StatusOnDecision == "" || member.QualityStatus == "" || security.QualityStatus == "" ||
+			(previousSymbol != "" && member.Symbol <= previousSymbol) ||
 			!validResearchDate(member.ListedDate) || member.ListedDate > request.DecisionDate ||
 			(member.DelistedDate != "" && (!validResearchDate(member.DelistedDate) || member.DelistedDate < request.DecisionDate)) ||
 			!validCanonicalResearchUTC(member.BusinessAvailableAt) {
@@ -284,6 +328,11 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			return fmt.Errorf("duplicate research universe symbol %q", member.Symbol)
 		}
 		seen[member.Symbol] = struct{}{}
+		if _, exists := seenSecurityIDs[member.SecurityID]; exists {
+			return fmt.Errorf("duplicate research universe security id %q", member.SecurityID)
+		}
+		seenSecurityIDs[member.SecurityID] = struct{}{}
+		previousSymbol = member.Symbol
 		if request.Universe.Kind == ResearchUniverseExplicitSymbols && !containsResearchString(request.Universe.Symbols, member.Symbol) {
 			return fmt.Errorf("unexpected research universe symbol %q", member.Symbol)
 		}
@@ -291,10 +340,27 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		if membershipAvailableAt.After(request.DecisionAsOf) {
 			return fmt.Errorf("membership for %q was not business-available at DecisionAsOf", member.Symbol)
 		}
+		if security.OutcomeBaseClose == nil {
+			if security.OutcomeBaseBusinessAvailableAt != "" || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" || security.OutcomeBaseEvidence != nil || security.OutcomeBaseAdjustmentBasis != "" || security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
+				return fmt.Errorf("incomplete outcome base close evidence for %q", member.Symbol)
+			}
+			if len(security.MissingReasons) == 0 {
+				return fmt.Errorf("outcome base close missing for %q without an explicit reason", member.Symbol)
+			}
+		} else if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseSourceRef == "" || security.OutcomeBaseQualityStatus == "" || security.OutcomeBaseEvidence == nil || security.OutcomeBaseAdjustmentBasis != request.OutcomeAdjustmentBasis ||
+			security.OutcomeBaseEvidence.EvidenceKind == "" || security.OutcomeBaseEvidence.SourceToken == "" ||
+			!validCanonicalResearchUTC(security.OutcomeBaseBusinessAvailableAt) || security.OutcomeBaseAdjustmentAlgorithmVersion == "" && request.OutcomeAdjustmentBasis != "none" {
+			return fmt.Errorf("invalid outcome base close evidence for %q", member.Symbol)
+		} else {
+			baseAvailableAt, _ := time.Parse(time.RFC3339Nano, security.OutcomeBaseBusinessAvailableAt)
+			if baseAvailableAt.After(request.ResearchSystemAsOf) {
+				return fmt.Errorf("outcome base close for %q exceeds ResearchSystemAsOf", member.Symbol)
+			}
+		}
 		if len(security.FeatureBars) != len(snapshot.FeatureTradingDates) && len(security.MissingReasons) == 0 {
 			return fmt.Errorf("feature bar coverage gap for %q has no explicit reason", member.Symbol)
 		}
-		if err := validateResearchBars(security.FeatureBars, request.HistoryStartDate, request.DecisionDate, request.DecisionAsOf, request.RequiredFields, request.AdjustmentBasis, request.AllowedProviderCodes, false); err != nil {
+		if err := validateResearchBars(security.FeatureBars, request.HistoryStartDate, request.DecisionDate, request.DecisionAsOf, request.RequiredFields, request.FeatureAdjustmentBasis, request.AllowedProviderCodes, security.MissingReasons, request.DecisionAsOf, false); err != nil {
 			return fmt.Errorf("feature bars for %q: %w", member.Symbol, err)
 		}
 		for _, bar := range security.FeatureBars {
@@ -305,10 +371,13 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		if len(security.OutcomeBars) != len(snapshot.OutcomeTradingDates) && len(security.MissingReasons) == 0 {
 			return fmt.Errorf("outcome bar coverage gap for %q has no explicit reason", member.Symbol)
 		}
-		if err := validateResearchBars(security.OutcomeBars, request.DecisionDate, snapshot.OutcomeEndDate, request.ResearchSystemAsOf, request.RequiredFields, request.AdjustmentBasis, request.AllowedProviderCodes, true); err != nil {
+		if err := validateResearchBars(security.OutcomeBars, request.DecisionDate, snapshot.OutcomeEndDate, request.ResearchSystemAsOf, request.RequiredFields, request.OutcomeAdjustmentBasis, request.AllowedProviderCodes, security.MissingReasons, request.DecisionAsOf, true); err != nil {
 			return fmt.Errorf("outcome bars for %q: %w", member.Symbol, err)
 		}
 		for _, bar := range security.OutcomeBars {
+			if request.OutcomeAdjustmentBasis != "none" && bar.AdjustmentAlgorithmVersion != security.OutcomeBaseAdjustmentAlgorithmVersion {
+				return fmt.Errorf("outcome bar and OutcomeBaseClose adjustment algorithm versions differ for %q", member.Symbol)
+			}
 			if !containsResearchString(snapshot.OutcomeTradingDates, bar.TradeDate) {
 				return fmt.Errorf("outcome bar %s is not in the snapshot trading calendar", bar.TradeDate)
 			}
@@ -345,16 +414,25 @@ func validResearchTradingDates(dates []string, startDate, endDate string, includ
 	return dates[len(dates)-1] == endDate
 }
 
-func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, availableCutoff time.Time, requiredFields []string, adjustmentBasis string, allowedProviderCodes []string, outcome bool) error {
+func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, availableCutoff time.Time, requiredFields []string, adjustmentBasis string, allowedProviderCodes, missingReasons []string, decisionAsOf time.Time, outcome bool) error {
 	previousDate := ""
+	adjustmentAlgorithmVersion := ""
 	for _, bar := range bars {
 		if !validResearchDate(bar.TradeDate) || bar.TradeDate < startDate || bar.TradeDate > endDate ||
 			(previousDate != "" && bar.TradeDate <= previousDate) ||
 			!validCanonicalResearchUTC(bar.BusinessAvailableAt) ||
-			bar.SourceRef == "" || bar.ProviderCode == "" || bar.QualityStatus == "" ||
+			bar.SourceRef == "" || bar.ProviderCode == "" || bar.QualityStatus == "" || bar.TradingStatus == "" ||
 			!validResearchAdjustmentBasis(bar.AdjustmentBasis) || bar.AdjustmentBasis != adjustmentBasis ||
+			(adjustmentBasis != "none" && bar.AdjustmentAlgorithmVersion == "") ||
 			!containsResearchString(allowedProviderCodes, bar.ProviderCode) {
 			return fmt.Errorf("invalid daily bar identity, order, or evidence")
+		}
+		if adjustmentBasis != "none" {
+			if adjustmentAlgorithmVersion == "" {
+				adjustmentAlgorithmVersion = bar.AdjustmentAlgorithmVersion
+			} else if adjustmentAlgorithmVersion != bar.AdjustmentAlgorithmVersion {
+				return fmt.Errorf("daily bars mix adjustment algorithm versions")
+			}
 		}
 		if outcome && bar.TradeDate <= startDate {
 			return fmt.Errorf("outcome bar must be after DecisionDate")
@@ -363,9 +441,14 @@ func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, av
 		if availableAt.After(availableCutoff) {
 			return fmt.Errorf("daily bar %s was not business-available at its cutoff", bar.TradeDate)
 		}
+		if outcome && !availableAt.After(decisionAsOf) {
+			return fmt.Errorf("outcome bar %s was available at or before DecisionAsOf", bar.TradeDate)
+		}
 		for _, field := range requiredFields {
 			if value, evidence := researchBarValueAndEvidence(bar, field); value != nil && (evidence == nil || evidence.EvidenceKind == "" || evidence.SourceToken == "") {
 				return fmt.Errorf("daily bar %s field %s has no complete decimal evidence", bar.TradeDate, field)
+			} else if value == nil && len(bar.QualityReasons) == 0 && len(missingReasons) == 0 {
+				return fmt.Errorf("daily bar %s field %s is missing without an explicit reason", bar.TradeDate, field)
 			}
 		}
 		previousDate = bar.TradeDate

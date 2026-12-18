@@ -42,8 +42,8 @@ Quant 通过 `ResearchDataSnapshotCreator` 创建快照，再通过 `ResearchDat
 - `DecisionAsOf`：该决策时点，UTC 时间戳；其上海本地日期必须等于 DecisionDate。
 - `ResearchSystemAsOf`：本次研究允许使用未来结果标签的知识上界，UTC 时间戳，不能早于 DecisionAsOf。
 - `HistoryStartDate`：特征计算所需历史区间起点。
-- `MaxForwardReturnTradingDays`：未来收益标签的最大交易日窗口；由 Data 按同一交易日历确定 OutcomeEndDate。
-- `AdjustmentBasis`：明确复权口径，不允许不同证券或不同日期静默混用。
+- `ForwardReturnTradingDays`：本次 Snapshot 对应的单个未来收益交易日窗口；Data 按同一交易日历确定 OutcomeEndDate。第一版一个 Snapshot 只对应一个 forward horizon；多窗口研究分别创建独立 Snapshot/研究输入，避免不同终点公司行动调整基准混用。
+- `FeatureAdjustmentBasis` / `OutcomeAdjustmentBasis`：分别明确特征价格和未来标签价格口径，不允许不同证券或不同日期静默混用。OutcomeBaseClose 与 OutcomeBars 必须使用相同 OutcomeAdjustmentBasis。
 - `RequiredFields`：明确需要的 OHLCV/成交额字段，字段集合规范排序。
 - `AllowedProviderCodes`：从 Data 当前可用来源清单传入，Quant 不硬编码 Provider 名单。
 
@@ -57,6 +57,7 @@ Data 返回的 `ResearchDataSnapshot` 将数据分为两个独立数组：
 
 - `TradeDate <= DecisionDate`。
 - 每条事实的 `BusinessAvailableAt <= DecisionAsOf`。
+- 使用 `FeatureAdjustmentBasis`，调整参考日固定为 DecisionDate（由 `FeatureAdjustmentReferenceDate` 回显）；只使用业务可用时间不晚于 DecisionAsOf、且有效日期不晚于 DecisionDate 的公司行动版本，不能用未来公司行动反向修饰特征历史价格。
 - 只允许进入因子计算、策略规则和决策日横截面排名。
 - 事后采集不构成拒绝理由：只要业务事实在 DecisionAsOf 前已产生/公开，后来采集、入库的数据仍可用于历史研究。
 - 采集、入库、归一化、系统观察时间只保留审计用途，不能代替 BusinessAvailableAt。
@@ -64,11 +65,13 @@ Data 返回的 `ResearchDataSnapshot` 将数据分为两个独立数组：
 ### OutcomeBars
 
 - `TradeDate > DecisionDate` 且不晚于 Data 根据交易日历计算的 `OutcomeEndDate`。
-- 每条事实的 `BusinessAvailableAt <= ResearchSystemAsOf`。
-- 只允许 Quant 用于计算未来收益标签、分组收益和 Rank IC，不得进入特征值或策略决策输入。
+- 每条事实的 `DecisionAsOf < BusinessAvailableAt <= ResearchSystemAsOf`。
+- 使用独立的 `OutcomeAdjustmentBasis`，调整参考日固定为 OutcomeEndDate（由 `OutcomeAdjustmentReferenceDate` 回显）；只使用有效日期不晚于 OutcomeEndDate、且业务可用时间不晚于 ResearchSystemAsOf 的公司行动版本，不把收益窗口结束后的公司行动计入该窗口。
+- Data 还必须提供 `OutcomeBaseClose`：将 DecisionDate 的基准收盘价按相同 OutcomeAdjustmentBasis 重表达后的价格，附业务可用时间、来源、质量、Decimal Evidence 和调整算法版本。
+- OutcomeBars 与 OutcomeBaseClose 只允许 Quant 用于计算未来收益标签、分组收益和 Rank IC，不得进入特征值或策略决策输入。
 - 如果未来窗口尚未完整结束、价格缺失或标签尚不可用，必须明确标记标签缺失/样本不足，不得补零或向前填充。
 
-这两个集合在 DTO 层分离，防止未来数据误入特征计算。Quant 必须再次校验时间和身份绑定；Data 的筛选不能替代 Quant 的输入门禁。
+这两个集合在 DTO 层分离，防止未来数据误入特征计算。OutcomeBars 的业务可用时间还必须严格晚于 DecisionAsOf，确保未来收益标签不可能在决策时点已知。Quant 必须再次校验时间和身份绑定；Data 的筛选不能替代 Quant 的输入门禁。
 
 ## 4. 历史证券池语义
 
@@ -77,7 +80,7 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 - 全 A 股范围包含 DecisionDate 当日已上市且属于 A 股范围的证券；后来退市的证券仍须保留。
 - 指数范围按 DecisionDate 当时的成分关系确定，不能使用当前成分回填历史。
 - 显式证券清单必须逐个返回；不属于该证券池、证券身份无法解析或无历史成员资格时，必须明确失败/拒绝原因，不能静默删除。
-- 每个证券成员记录包含 SecurityID、Symbol、上市/退市日期、决策日状态、成员资格业务可用时间和来源引用。
+- 每个证券成员记录包含 SecurityID、Symbol、上市/退市日期、决策日状态、成员资格业务可用时间和来源引用。响应证券按 Symbol 规范升序排列，SecurityID 与 Symbol 均不得重复；指数范围必须回显并匹配 IndexCode。
 - 每只证券必须有一条 `ResearchSecurityPanel`。行情缺失、停牌或质量不合格时保留证券成员，使用空 Bars 和 MissingReasons 表达，不能从横截面分母中悄悄剔除。
 - 全 A 股与指数成分研究要求 `UniverseComplete=true`。不完整股票池不得标记为全市场研究。
 - 显式证券清单是用户主动限定的样本范围，不得在报告中表述为全市场或无幸存者偏差。
@@ -88,11 +91,13 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 
 - OHLC、Volume、Amount 使用十进制字符串或 nil，不允许 float64。
 - 每个存在的精确数值都应携带对应 `ResearchDecimalEvidence`，保留原始 token、来源小数位、协议精度和单位换算证据。
-- 每条日线包含 TradeDate、BusinessAvailableAt、SourceRef、ProviderCode、AdjustmentBasis、QualityStatus 和 QualityReasons。
+- 复权口径不是 `none` 时，每条日线必须携带 AdjustmentAlgorithmVersion；同一 FeatureBars/OutcomeBars 集合不得混用算法版本，OutcomeBaseClose 的调整算法版本必须与 OutcomeBars 一致。
+- 复权后的 BusinessAvailableAt 必须是原始价格事实和所使用公司行动/调整事实的最晚业务可用时间。FeatureAdjustmentReferenceDate 必须等于 DecisionDate；OutcomeAdjustmentReferenceDate 必须等于 OutcomeEndDate。
+- 每条日线包含 TradeDate、BusinessAvailableAt、SourceRef、ProviderCode、AdjustmentBasis、TradingStatus、QualityStatus 和 QualityReasons。
 - FetchedAt、RecordedAt、SystemObservedAt 是可选审计字段，不能作为 PIT 过滤条件。
 - 缺失值使用 nil；不能用 0 代表未知。
 - TradingCalendarRef、FeatureTradingDates、OutcomeTradingDates 必须来自同一快照读取和同一次日历评估，不得事后补查另一版本日历。
-- Data 对来源选择、Provider fallback、来源质量和快照完整性负责；Quant 对因子输入要求和算法适用性负责。
+- Data 对来源选择、Provider fallback、来源质量和快照完整性负责；Quant 对因子输入要求和算法适用性负责。因子计算只使用 TradingStatus=`traded` 且质量为 valid 的 FeatureBars。
 
 ## 6. Snapshot 身份、授权和错误语义
 
@@ -148,3 +153,16 @@ Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权�
 QSR-006 应在实际回测消费者确定后，补充或扩展同一 Snapshot 体系中的 OHLC Decimal、公司行动、交易状态、价格限制、成交量/流动性、交易日历和成交模拟所需事实。不得把本协议的日线输入直接等同于真实可成交的回测输入。
 
 Data 模块后续实现时，以本文件和 `internal/quant/contract/research_snapshot.go` 为 Quant 消费协议；如需调整字段，应先同步协议和 Quant 消费者，不允许 Data 单方面改变语义。
+
+
+## 9. Quant 消费端 Rank IC 输入构建
+
+Quant 使用 `research/factor.BuildRankICInput` 将已校验的 Snapshot 转换为一个因子代码/单一未来收益窗口的 Rank IC 输入：
+
+- 仅支持当前已发布的 `ma20_distance`、`momentum_5d`、`momentum_20d` 因子；不在本协议下私自增加未注册因子。
+- 按交易日历取决策日之前最后 N 根连续交易日 Close，要求对应 bar 的 TradingStatus 为 `traded` 且质量为 valid；不连续、缺失或质量不合格时排除该证券，并记录 reason code。
+- 因子可用时间取本次因子计算实际使用的全部 FeatureBars 的最大 BusinessAvailableAt。
+- 未来收益以 OutcomeBaseClose 为基准，使用该 Snapshot 的 OutcomeEndDate 收盘价计算 `end / base - 1`；十进制中间运算精确，输出复用 Factor scale=12、half-even 舍入。
+- ForwardReturnAvailableAt 取 OutcomeBaseClose 与标签终点事实 BusinessAvailableAt 的较晚者；必须严格晚于 DecisionAsOf，且不晚于 ResearchSystemAsOf。
+- 不满足某证券条件时将其放入 Exclusions，不能静默删除。少于 3 个有效样本时，Rank IC 算法按其最小样本门禁拒绝计算。
+- 本构建器仍是纯 Quant 计算，不负责 Data 快照创建/授权、Researchflow Run/Stage、结果持久化或 WebUI API；这些由后续 QSR-003 生产用例接线。

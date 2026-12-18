@@ -206,6 +206,8 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - Quant Contract 新增 `ResearchDataSnapshotCreator` / `ResearchDataSnapshotReader`，通过 Server Data Adapter 对接 MarketData Application Port；Quant 不 import MarketData，Data 不依赖 Quant。
 - 请求统一描述历史证券池、DecisionDate、DecisionAsOf、ResearchSystemAsOf、历史特征窗口、未来标签窗口、复权口径、必需字段和 Data Provider allowlist。
 - Data 返回单一不可变横截面 Snapshot，包含完整证券成员列表、每证券 FeatureBars / OutcomeBars、精确 Decimal Evidence、业务可用时间、来源引用、质量原因和同一交易日历引用。
-- FeatureBars 只允许 TradeDate <= DecisionDate 且 BusinessAvailableAt <= DecisionAsOf；OutcomeBars 必须 TradeDate > DecisionDate 且 BusinessAvailableAt <= ResearchSystemAsOf。采集/入库/观察时间只作审计。
+- FeatureBars 只允许 TradeDate <= DecisionDate 且 BusinessAvailableAt <= DecisionAsOf；OutcomeBars 必须 TradeDate > DecisionDate 且 DecisionAsOf < BusinessAvailableAt <= ResearchSystemAsOf。FeatureAdjustmentBasis 与 OutcomeAdjustmentBasis 分离；OutcomeBaseClose 按 OutcomeAdjustmentBasis 与未来终点价格配对，防止未来公司行动调整泄漏进特征。采集/入库/观察时间只作审计。
 - 每个历史证券池成员都必须保留一条证券记录；缺行情不得静默删股。全 A 股/指数股票池要求 UniverseComplete=true，显式证券清单逐个返回。
-- Data 实现、Server Adapter、Researchflow Stage 和真实 PIT 数据验收尚未完成；Quant 侧协议与 DTO 不代表生产研究已可用。
+- Quant 消费端 `research/factor.BuildRankICInput` 已复用三项已发布 Decimal Factor，按连续且实际交易的历史日线构建因子值，使用 OutcomeBaseClose 与未来终点价格计算收益，并保留被排除证券的 reason code；`factor.DecimalReturn` 复用 scale=12、half-even。
+- 第一版一个 Data Snapshot 对应一个 forward horizon，避免不同收益终点误用相同的公司行动调整基准。多窗口研究分别创建 Snapshot/研究输入。
+- Data 实现、Server Adapter、Researchflow Stage、FactorResearch 强类型 Result Payload/持久化和真实 PIT 数据验收尚未完成；Quant 侧协议与纯算法不代表生产研究已可用。

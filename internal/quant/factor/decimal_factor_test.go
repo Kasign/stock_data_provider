@@ -233,3 +233,20 @@ func assertClose(t *testing.T, code, decimalValue string, floatValue, tolerance 
 		t.Fatalf("%s: decimal=%s float=%.15g diff=%.3g > tolerance %.3g", code, decimalValue, floatValue, diff, tolerance)
 	}
 }
+
+func TestDecimalReturnUsesHalfEvenAtScaleBoundary(t *testing.T) {
+	value, err := DecimalReturn("1.0000000000005", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0" {
+		t.Fatalf("half-even tie with even zero = %s, want 0", value)
+	}
+	value, err = DecimalReturn("1.0000000000015", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0.000000000002" {
+		t.Fatalf("half-even tie with odd one = %s, want 0.000000000002", value)
+	}
+}
