@@ -164,12 +164,14 @@ func validSMA20Snapshot(snapshotRef string) application.CloseSeriesSnapshot {
 	for index := range bars {
 		bars[index] = application.CloseSeriesBar{
 			TradeDate: time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			Close:     fmt.Sprintf("0.%02d", index+1), QualityStatus: "valid",
+			Close:         fmt.Sprintf("0.%02d", index+1),
+			ProviderTime:  "2026-11-22T23:59:00Z",
+			QualityStatus: "valid",
 		}
 	}
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           snapshotRef,
-		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.2.0",
+		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.4.0",
 		PayloadKind: "daily_bars_close_series",
 		CallerRef:   "principal:service:researchflow", PurposeCode: SMA20PurposeCode,
 		Sources: []application.CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
