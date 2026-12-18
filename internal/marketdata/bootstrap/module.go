@@ -114,6 +114,7 @@ type Module struct {
 	inProcessHandler http.Handler
 	application      marketdataapp.MarketDataReader
 	dailyBarsV2      marketdataapp.DailyBarsV2Reader
+	securitySearch   marketdataapp.SecuritySearchReader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
@@ -190,6 +191,14 @@ func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBa
 		return marketdataapp.DailyBarsV2Snapshot{}, errors.New("Market Data DailyBarsV2 Application Port is unavailable")
 	}
 	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
+}
+
+// SearchStocks 通过 Data 自有证券搜索 Application Port 检索名称或代码，不暴露 Provider 实现。
+func (m *Module) SearchStocks(ctx context.Context, query marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
+	if m == nil || m.securitySearch == nil {
+		return marketdataapp.SecuritySearchSnapshot{}, errors.New("Market Data security-search Application Port is unavailable")
+	}
+	return m.securitySearch.SearchStocks(ctx, query)
 }
 
 // ResolveSecurityName 通过 Data 的 Quote Application Port 读取证券名称；失败时由调用方降级。
@@ -614,6 +623,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	}
 	m.application = reader
 	m.dailyBarsV2 = reader
+	m.securitySearch = reader
 	m.inProcessHandler = handler.InProcessHandler()
 	m.summary = ProviderSummary{
 		All:       providerNames(allProviders),
