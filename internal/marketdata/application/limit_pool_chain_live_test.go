@@ -165,7 +165,7 @@ func TestLiveLimitPoolFactsRejectsHistoricalObservationWithoutSourceTime(t *test
 
 	// 研究截止时间在交易日收盘之后，但 Eastmoney 未提供来源业务 available_at。
 	// 不能因请求的是历史 trade_date 就推断当日收盘时已公开。
-	early := now.Add(-time.Hour)
+	early := now.Add(-time.Minute)
 	_, err = creator.Create(principalCtx, liveChainSymbol, tradeDate, early, liveChainPurpose)
 	if err == nil {
 		t.Fatal("historical limit-pool facts without source business available_at must be rejected")
