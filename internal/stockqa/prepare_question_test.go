@@ -103,6 +103,27 @@ func (i cancelingErrorInterpreter) Interpret(context.Context, string) (QuestionI
 	return QuestionInterpretation{}, errors.New("provider failed while cancelling")
 }
 
+func TestPrepareQuestionClarifiesWhenDegradedSearchHasNoUsableSecurity(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "某只冷门股票现在多少钱？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "某只冷门股票"}},
+		fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+			Source: "provider", QualityStatus: marketdataapp.QualityUnknown,
+		}},
+		fixedTimeSource{now: now},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationNeedsClarification || got.Plan != nil || got.SecurityResolution == nil || got.SecurityResolution.Status != SecurityDegraded {
+		t.Fatalf("PrepareQuestion() = %+v; want clarification retaining degraded empty search", got)
+	}
+	if !strings.Contains(got.Message, "无法确认") {
+		t.Fatalf("clarification message = %q; want explain uncertainty", got.Message)
+	}
+}
+
 func TestPrepareQuestionDoesNotExposeSecurityProviderErrorToUser(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	got, err := PrepareQuestion(

@@ -130,9 +130,9 @@ func PrepareQuestion(
 			if err := ctx.Err(); err != nil {
 				return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", err)
 			}
-			if resolution.Status != SecurityResolved && resolution.Status != SecurityDegraded {
+			if resolution.Status != SecurityResolved && !(resolution.Status == SecurityDegraded && resolution.Security != nil) {
 				switch resolution.Status {
-				case SecurityAmbiguous, SecurityNeedsRefinement, SecurityNotFound:
+				case SecurityAmbiguous, SecurityNeedsRefinement, SecurityNotFound, SecurityDegraded:
 					return PreparedQuestion{
 						Status: PreparationNeedsClarification, SecurityResolution: securityResolution,
 						Message: resolution.Reason,
