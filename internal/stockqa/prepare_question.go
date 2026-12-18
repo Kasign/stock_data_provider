@@ -138,9 +138,10 @@ func PrepareQuestion(
 						Message: resolution.Reason,
 					}, nil
 				default:
+					// 解析原因保留在 SecurityResolution 供诊断使用，不把 Provider 内部错误透传给用户。
 					return PreparedQuestion{
 						Status: PreparationFailed, SecurityResolution: securityResolution,
-						Message: resolution.Reason,
+						Message: "证券解析失败，请稍后重试",
 					}, nil
 				}
 			}

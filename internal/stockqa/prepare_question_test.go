@@ -87,6 +87,27 @@ func TestPrepareQuestionRetainsDegradedSecurityQuality(t *testing.T) {
 	}
 }
 
+func TestPrepareQuestionDoesNotExposeSecurityProviderErrorToUser(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "贵州茅台现在多少钱？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{
+			Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "贵州茅台",
+		}},
+		fakeSecuritySearch{err: errors.New("provider internal endpoint timeout")},
+		fixedTimeSource{now: now},
+	)
+	if err != nil || got.Status != PreparationFailed {
+		t.Fatalf("PrepareQuestion() = %+v, %v; want failed result", got, err)
+	}
+	if strings.Contains(got.Message, "provider internal endpoint timeout") {
+		t.Fatalf("user message leaked provider detail: %q", got.Message)
+	}
+	if got.SecurityResolution == nil || !strings.Contains(got.SecurityResolution.Reason, "provider internal endpoint timeout") {
+		t.Fatalf("diagnostic reason was not retained: %+v", got.SecurityResolution)
+	}
+}
+
 func TestPrepareQuestionReturnsClarificationForAmbiguousSecurity(t *testing.T) {
 	snapshot := validSecuritySnapshot()
 	snapshot.Total = 2
