@@ -50,8 +50,8 @@ func TestTencentSearchStocksDecodesGBKAndFiltersChineseName(t *testing.T) {
 	if item.Symbol != "600519.SH" || item.Code != "600519" || item.Name != "贵州茅台" || item.Exchange != "SH" {
 		t.Fatalf("unexpected normalized item: %+v", item)
 	}
-	if got.QualityStatus != model.QualityDegraded || len(got.QualityReasons) == 0 {
-		t.Fatalf("missing conservative source-quality annotation: %+v", got)
+	if got.QualityStatus != model.QualityDegraded || got.TotalIsExact || len(got.QualityReasons) == 0 {
+		t.Fatalf("Tencent result must retain degraded quality and an inexact total: %+v", got)
 	}
 }
 
