@@ -29,18 +29,19 @@ type SecurityRef struct {
 	SourceVersion string
 }
 
-// SecurityResolutionStatus 表示证券解析结果，不把空结果、歧义和数据源失败混为一谈。
+// SecurityResolutionStatus 区分唯一命中、完整候选歧义、搜索结果不完整和数据源失败。
 type SecurityResolutionStatus string
 
 const (
 	SecurityResolved  SecurityResolutionStatus = "resolved"
 	SecurityDegraded  SecurityResolutionStatus = "degraded"
-	SecurityAmbiguous SecurityResolutionStatus = "ambiguous"
+	SecurityAmbiguous      SecurityResolutionStatus = "ambiguous"
+	SecurityNeedsRefinement SecurityResolutionStatus = "needs_refinement"
 	SecurityNotFound  SecurityResolutionStatus = "not_found"
 	SecurityFailed    SecurityResolutionStatus = "failed"
 )
 
-// SecurityResolution 保留候选、质量状态和诊断原因；只有 Resolved/Degraded 才带唯一证券引用。
+// SecurityResolution 保留候选、质量状态和诊断原因；NeedsRefinement 不带可选候选，Ambiguous 只表示完整候选集中的多条结果。
 type SecurityResolution struct {
 	Status         SecurityResolutionStatus
 	Security       *SecurityRef
@@ -129,7 +130,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	// Total 未声明为精确完整匹配数时，Items 只能作为线索，不能确认唯一命中或提供不完整选择列表。
 	if !snapshot.TotalIsExact {
 		return SecurityResolution{
-			Status: SecurityAmbiguous, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			Status: SecurityNeedsRefinement, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append(append([]string(nil), snapshot.QualityReasons...), "provider_search_total_not_exact"),
 			Reason: "证券搜索来源未证明匹配结果集完整；请缩小查询范围或使用规范证券代码后重试",
 		}
@@ -137,7 +138,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	// Data 返回的总命中数超过候选列表时，列表是不完整的；不能让用户在截断列表中误选。
 	if snapshot.Total > len(snapshot.Items) {
 		return SecurityResolution{
-			Status: SecurityAmbiguous, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			Status: SecurityNeedsRefinement, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 			Reason: fmt.Sprintf("证券搜索共匹配 %d 条，但仅返回 %d 条候选；请缩小证券查询范围后重试，不能从不完整列表中选择", snapshot.Total, len(snapshot.Items)),
 		}

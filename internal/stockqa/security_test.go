@@ -128,8 +128,8 @@ func TestResolveSecurityDoesNotTreatInexactSingleMatchAsUnique(t *testing.T) {
 		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
 		Source: "provider", QualityStatus: marketdataapp.QualityValid,
 	}}, "贵州茅台")
-	if got.Status != SecurityAmbiguous || got.Security != nil || len(got.Candidates) != 0 {
-		t.Fatalf("inexact single match = %+v, want ambiguous without a selected security", got)
+	if got.Status != SecurityNeedsRefinement || got.Security != nil || len(got.Candidates) != 0 {
+		t.Fatalf("inexact single match = %+v, want needs_refinement without selectable candidates", got)
 	}
 }
 
@@ -145,8 +145,8 @@ func TestResolveSecurityDoesNotOfferTruncatedCandidateList(t *testing.T) {
 		Total: securitySearchDefaultLimit + 1, TotalIsExact: true, Items: items,
 		Source: "provider", QualityStatus: marketdataapp.QualityValid,
 	}}, "测试证券")
-	if got.Status != SecurityAmbiguous || len(got.Candidates) != 0 {
-		t.Fatalf("truncated candidate result = %+v, want ambiguous without selectable candidates", got)
+	if got.Status != SecurityNeedsRefinement || len(got.Candidates) != 0 {
+		t.Fatalf("truncated candidate result = %+v, want needs_refinement without selectable candidates", got)
 	}
 	if !strings.Contains(got.Reason, "请缩小证券查询范围") {
 		t.Fatalf("truncated candidate reason = %q, want query refinement guidance", got.Reason)
