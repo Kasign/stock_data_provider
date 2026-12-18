@@ -119,6 +119,7 @@ func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *test
 		t.Fatalf("PIT snapshot builder must accept missing local audit timestamps: %v", err)
 	}
 }
+
 func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	observed := cutoff.Add(-time.Minute)
