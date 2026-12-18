@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
@@ -29,41 +29,41 @@ func (repository *factorResearchRecordingRepository) Save(ctx context.Context, r
 }
 
 type factorResearchSnapshotCreatorStub struct {
-	references contract.ResearchDataSnapshotReferences
+	references researchdata.ResearchDataSnapshotReferences
 	requests int
 	err error
 }
 
-func (stub *factorResearchSnapshotCreatorStub) CreateResearchDataSnapshot(_ context.Context, request contract.ResearchDataSnapshotRequest) (contract.ResearchDataSnapshotReferences, error) {
+func (stub *factorResearchSnapshotCreatorStub) CreateResearchDataSnapshot(_ context.Context, request researchdata.ResearchDataSnapshotRequest) (researchdata.ResearchDataSnapshotReferences, error) {
 	stub.requests++
 	if stub.err != nil {
-		return contract.ResearchDataSnapshotReferences{}, stub.err
+		return researchdata.ResearchDataSnapshotReferences{}, stub.err
 	}
 	return stub.references, nil
 }
 
 type factorResearchSnapshotReaderStub struct {
-	snapshot contract.ResearchDataSnapshot
-	request contract.ResearchDataSnapshotReadRequest
+	snapshot researchdata.ResearchDataSnapshot
+	request researchdata.ResearchDataSnapshotReadRequest
 	calls int
 	err error
 }
 
-func (stub *factorResearchSnapshotReaderStub) ReadAuthorizedResearchDataSnapshot(_ context.Context, request contract.ResearchDataSnapshotReadRequest) (contract.ResearchDataSnapshot, error) {
+func (stub *factorResearchSnapshotReaderStub) ReadAuthorizedResearchDataSnapshot(_ context.Context, request researchdata.ResearchDataSnapshotReadRequest) (researchdata.ResearchDataSnapshot, error) {
 	stub.calls++
 	stub.request = request
 	if stub.err != nil {
-		return contract.ResearchDataSnapshot{}, stub.err
+		return researchdata.ResearchDataSnapshot{}, stub.err
 	}
 	return stub.snapshot, nil
 }
 
-func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.ResearchDataSnapshot) {
+func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, researchdata.ResearchDataSnapshot) {
 	decisionAsOf := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	researchAsOf := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
-	request := contract.ResearchDataSnapshotRequest{
-		Universe: contract.ResearchUniverseSpec{
-			Kind: contract.ResearchUniverseExplicitSymbols,
+	request := researchdata.ResearchDataSnapshotRequest{
+		Universe: researchdata.ResearchUniverseSpec{
+			Kind: researchdata.ResearchUniverseExplicitSymbols,
 			Symbols: []string{"000001.SZ", "000002.SZ", "600000.SH"},
 		},
 		DecisionDate: "2026-12-11",
@@ -87,13 +87,13 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 		{"000002.SZ", "CN-SZ-000002", "102", "104.04"},
 		{"600000.SH", "CN-SH-600000", "103", "106.09"},
 	}
-	snapshot := contract.ResearchDataSnapshot{
+	snapshot := researchdata.ResearchDataSnapshot{
 		SnapshotRef: "data_snapshot:factor-research:test",
-		ManifestSchemaVersion: contract.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion: contract.ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind: contract.ResearchDataSnapshotPayloadKind,
+		ManifestSchemaVersion: researchdata.ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion: researchdata.ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind: researchdata.ResearchDataSnapshotPayloadKind,
 		CallerRef: "service:quant",
-		PurposeCode: contract.ResearchDataPurposeCode,
+		PurposeCode: researchdata.ResearchDataPurposeCode,
 		DecisionDate: request.DecisionDate,
 		DecisionAsOf: decisionAsOf.Format(time.RFC3339Nano),
 		ResearchSystemAsOf: researchAsOf.Format(time.RFC3339Nano),
@@ -113,14 +113,14 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 	}
 	for _, member := range members {
 		baseClose := member.decisionClose
-		panel := contract.ResearchSecurityPanel{
+		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose: &baseClose,
 			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
 			OutcomeBaseAdjustmentBasis: "none",
 			OutcomeBaseSourceRef: "source:daily:outcome-base:" + member.symbol,
 			OutcomeBaseQualityStatus: "valid",
-			OutcomeBaseEvidence: &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
-			Membership: contract.ResearchUniverseMembership{
+			OutcomeBaseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			Membership: researchdata.ResearchUniverseMembership{
 				SecurityID: member.securityID,
 				Symbol: member.symbol,
 				Name: member.symbol,
@@ -135,7 +135,7 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 		closes := []string{"100", "100", "100", "100", "100", member.decisionClose}
 		for index, date := range featureDates {
 			value := closes[index]
-			panel.FeatureBars = append(panel.FeatureBars, contract.ResearchDailyBar{
+			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
 				TradeDate: date,
 				Close: &value,
 				AdjustmentBasis: "none",
@@ -144,11 +144,11 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 				ProviderCode: "baostock",
 				QualityStatus: "valid",
 				TradingStatus: "traded",
-				CloseEvidence: &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
+				CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
 		}
 		outcome := member.outcomeClose
-		panel.OutcomeBars = []contract.ResearchDailyBar{{
+		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
 			TradeDate: "2026-12-14",
 			Close: &outcome,
 			AdjustmentBasis: "none",
@@ -157,17 +157,17 @@ func factorResearchFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 			ProviderCode: "baostock",
 			QualityStatus: "valid",
 			TradingStatus: "traded",
-			CloseEvidence: &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
+			CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
 		snapshot.Securities = append(snapshot.Securities, panel)
 	}
 	return request, snapshot
 }
 
-func newFactorResearchServiceForTest(t *testing.T, snapshot contract.ResearchDataSnapshot, creatorErr, readerErr error) (*CreateFactorResearchService, *factorResearchSnapshotCreatorStub, *factorResearchSnapshotReaderStub, *factorResearchRecordingRepository) {
+func newFactorResearchServiceForTest(t *testing.T, snapshot researchdata.ResearchDataSnapshot, creatorErr, readerErr error) (*CreateFactorResearchService, *factorResearchSnapshotCreatorStub, *factorResearchSnapshotReaderStub, *factorResearchRecordingRepository) {
 	t.Helper()
 	creator := &factorResearchSnapshotCreatorStub{
-		references: contract.ResearchDataSnapshotReferences{
+		references: researchdata.ResearchDataSnapshotReferences{
 			SnapshotRef: snapshot.SnapshotRef,
 			AuthorizationRef: "authorization:factor-research:test",
 		},
@@ -197,7 +197,7 @@ func TestCreateFactorResearchServicePersistsRankICResult(t *testing.T) {
 	}
 	if reader.request.SnapshotRef != snapshot.SnapshotRef ||
 		reader.request.AuthorizationRef != "authorization:factor-research:test" ||
-		reader.request.PurposeCode != contract.ResearchDataPurposeCode {
+		reader.request.PurposeCode != researchdata.ResearchDataPurposeCode {
 		t.Fatalf("authorized read request mismatch: %+v", reader.request)
 	}
 	if execution.Manifest.ResultType != "factor_research" || execution.Manifest.ResultStatus != "completed" ||
@@ -309,7 +309,7 @@ func TestCreateFactorResearchServiceRejectsCanceledContextBeforeDataAccess(t *te
 
 func TestCreateFactorResearchServiceRejectsNilDependencies(t *testing.T) {
 	_, snapshot := factorResearchFixture()
-	creator := &factorResearchSnapshotCreatorStub{references: contract.ResearchDataSnapshotReferences{SnapshotRef: snapshot.SnapshotRef, AuthorizationRef: "authorization:test"}}
+	creator := &factorResearchSnapshotCreatorStub{references: researchdata.ResearchDataSnapshotReferences{SnapshotRef: snapshot.SnapshotRef, AuthorizationRef: "authorization:test"}}
 	reader := &factorResearchSnapshotReaderStub{snapshot: snapshot}
 	repository := result.NewMemoryRepository()
 	if _, err := NewCreateFactorResearchService(nil, reader, repository); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {

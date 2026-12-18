@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	quantfactor "example.com/stock-analysis-flow/internal/quant/factor"
 )
 
@@ -35,8 +35,8 @@ func ValidateResearchFactorCode(code string) error {
 }
 
 func BuildRankICInput(
-	snapshot contract.ResearchDataSnapshot,
-	snapshotRequest contract.ResearchDataSnapshotRequest,
+	snapshot researchdata.ResearchDataSnapshot,
+	snapshotRequest researchdata.ResearchDataSnapshotRequest,
 	factorCode string,
 ) (RankICInputBuildResult, error) {
 	if err := snapshot.Validate(snapshotRequest); err != nil {
@@ -165,8 +165,8 @@ func researchFactorCalculator(code string) (int, func([]string) (quantfactor.Dec
 	}
 }
 
-func indexResearchBars(bars []contract.ResearchDailyBar) map[string]contract.ResearchDailyBar {
-	indexed := make(map[string]contract.ResearchDailyBar, len(bars))
+func indexResearchBars(bars []researchdata.ResearchDailyBar) map[string]researchdata.ResearchDailyBar {
+	indexed := make(map[string]researchdata.ResearchDailyBar, len(bars))
 	for _, bar := range bars {
 		indexed[bar.TradeDate] = bar
 	}

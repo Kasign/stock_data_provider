@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	researchfactor "example.com/stock-analysis-flow/internal/quant/research/factor"
 	"example.com/stock-analysis-flow/internal/quant/result"
@@ -25,7 +25,7 @@ var (
 // CreateFactorResearchRequest 描述一次单因子、单决策日、单未来收益窗口的横截面研究。
 type CreateFactorResearchRequest struct {
 	FactorCode     string
-	SnapshotRequest contract.ResearchDataSnapshotRequest
+	SnapshotRequest researchdata.ResearchDataSnapshotRequest
 }
 
 // FactorResearchExecutionResult 是已持久化的横截面研究摘要。
@@ -37,15 +37,15 @@ type FactorResearchExecutionResult struct {
 // CreateFactorResearchService 串联 Data Snapshot、Rank IC 输入构建、统计计算和 Quant 结果持久化。
 // Data Adapter 负责创建快照与授权读取；本服务不直接访问 Provider，也不复制行情数据。
 type CreateFactorResearchService struct {
-	creator    contract.ResearchDataSnapshotCreator
-	reader     contract.ResearchDataSnapshotReader
+	creator    researchdata.ResearchDataSnapshotCreator
+	reader     researchdata.ResearchDataSnapshotReader
 	persister  *resultPersister
 }
 
 // NewCreateFactorResearchService 创建因子研究应用用例。
 func NewCreateFactorResearchService(
-	creator contract.ResearchDataSnapshotCreator,
-	reader contract.ResearchDataSnapshotReader,
+	creator researchdata.ResearchDataSnapshotCreator,
+	reader researchdata.ResearchDataSnapshotReader,
 	repository result.Repository,
 ) (*CreateFactorResearchService, error) {
 	if creator == nil || reader == nil || repository == nil {
@@ -96,10 +96,10 @@ func (service *CreateFactorResearchService) Execute(
 		return FactorResearchExecutionResult{}, err
 	}
 
-	readRequest := contract.ResearchDataSnapshotReadRequest{
+	readRequest := researchdata.ResearchDataSnapshotReadRequest{
 		SnapshotRef: references.SnapshotRef,
 		AuthorizationRef: references.AuthorizationRef,
-		PurposeCode: contract.ResearchDataPurposeCode,
+		PurposeCode: researchdata.ResearchDataPurposeCode,
 	}
 	if err := readRequest.Validate(); err != nil {
 		return FactorResearchExecutionResult{}, fmt.Errorf("%w: invalid snapshot read request", ErrInvalidFactorResearchSnapshot)

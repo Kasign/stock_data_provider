@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 )
 
-func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.ResearchDataSnapshot) {
+func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, researchdata.ResearchDataSnapshot) {
 	decisionAsOf := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	researchSystemAsOf := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
-	request := contract.ResearchDataSnapshotRequest{
-		Universe: contract.ResearchUniverseSpec{
-			Kind:    contract.ResearchUniverseExplicitSymbols,
+	request := researchdata.ResearchDataSnapshotRequest{
+		Universe: researchdata.ResearchUniverseSpec{
+			Kind:    researchdata.ResearchUniverseExplicitSymbols,
 			Symbols: []string{"000001.SZ", "000002.SZ", "600000.SH", "600001.SH"},
 		},
 		DecisionDate:             "2026-12-11",
@@ -40,13 +40,13 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 		{"600000.SH", "CN-SH-600000", "100", "103", "106.09"},
 		{"600001.SH", "CN-SH-600001", "100", "104", "108.16"},
 	}
-	snapshot := contract.ResearchDataSnapshot{
+	snapshot := researchdata.ResearchDataSnapshot{
 		SnapshotRef:                    "data_snapshot:rank-ic:test",
-		ManifestSchemaVersion:          contract.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:           contract.ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind:                    contract.ResearchDataSnapshotPayloadKind,
+		ManifestSchemaVersion:          researchdata.ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion:           researchdata.ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:                    researchdata.ResearchDataSnapshotPayloadKind,
 		CallerRef:                      "service:quant",
-		PurposeCode:                    contract.ResearchDataPurposeCode,
+		PurposeCode:                    researchdata.ResearchDataPurposeCode,
 		DecisionDate:                   request.DecisionDate,
 		DecisionAsOf:                   decisionAsOf.Format(time.RFC3339Nano),
 		ResearchSystemAsOf:             researchSystemAsOf.Format(time.RFC3339Nano),
@@ -66,14 +66,14 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 	}
 	for _, item := range symbols {
 		baseClose := item.decisionClose
-		panel := contract.ResearchSecurityPanel{
+		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:               &baseClose,
 			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
 			OutcomeBaseAdjustmentBasis:     "none",
 			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + item.symbol,
 			OutcomeBaseQualityStatus:       "valid",
-			OutcomeBaseEvidence:            &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
-			Membership: contract.ResearchUniverseMembership{
+			OutcomeBaseEvidence:            &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			Membership: researchdata.ResearchUniverseMembership{
 				SecurityID:          item.securityID,
 				Symbol:              item.symbol,
 				Name:                item.symbol,
@@ -88,7 +88,7 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 		closes := []string{item.baseClose, item.baseClose, item.baseClose, item.baseClose, item.baseClose, item.decisionClose}
 		for barIndex, date := range featureDates {
 			value := closes[barIndex]
-			panel.FeatureBars = append(panel.FeatureBars, contract.ResearchDailyBar{
+			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
 				TradeDate:           date,
 				Close:               &value,
 				AdjustmentBasis:     "none",
@@ -97,14 +97,14 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 				ProviderCode:        "baostock",
 				QualityStatus:       "valid",
 				TradingStatus:       "traded",
-				CloseEvidence: &contract.ResearchDecimalEvidence{
+				CloseEvidence: &researchdata.ResearchDecimalEvidence{
 					EvidenceKind: "source_token",
 					SourceToken:  value,
 				},
 			})
 		}
 		outcome := item.outcomeClose
-		panel.OutcomeBars = []contract.ResearchDailyBar{{
+		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
 			TradeDate:           "2026-12-14",
 			Close:               &outcome,
 			AdjustmentBasis:     "none",
@@ -113,7 +113,7 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 			ProviderCode:        "baostock",
 			QualityStatus:       "valid",
 			TradingStatus:       "traded",
-			CloseEvidence: &contract.ResearchDecimalEvidence{
+			CloseEvidence: &researchdata.ResearchDecimalEvidence{
 				EvidenceKind: "source_token",
 				SourceToken:  outcome,
 			},
