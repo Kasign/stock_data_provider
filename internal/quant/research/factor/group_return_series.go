@@ -24,11 +24,11 @@ type GroupReturnSeriesValue struct {
 // GroupReturnSeriesResult 汇总多个决策日的分组收益。
 // 先计算每个决策日组内等权收益，再对有效决策日等权平均，避免证券数量较多的日期获得更高权重。
 type GroupReturnSeriesResult struct {
-	GroupCount                  int                      `json:"group_count"`
-	DecisionCount               int                      `json:"decision_count"`
-	Groups                      []GroupReturnSeriesValue `json:"groups"`
-	TopBottomSpreadDecisionCount int                     `json:"top_bottom_spread_decision_count"`
-	MeanTopBottomSpread         *string                  `json:"mean_top_bottom_spread"`
+	GroupCount                   int                      `json:"group_count"`
+	DecisionCount                int                      `json:"decision_count"`
+	Groups                       []GroupReturnSeriesValue `json:"groups"`
+	TopBottomSpreadDecisionCount int                      `json:"top_bottom_spread_decision_count"`
+	MeanTopBottomSpread          *string                  `json:"mean_top_bottom_spread"`
 }
 
 // AnalyzeGroupReturnSeries 计算各分组收益和头尾组收益差的跨日等权平均。
@@ -93,7 +93,7 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 	}
 	result := GroupReturnSeriesResult{
 		GroupCount: groupCount, DecisionCount: len(points),
-		Groups: make([]GroupReturnSeriesValue, groupCount),
+		Groups:                       make([]GroupReturnSeriesValue, groupCount),
 		TopBottomSpreadDecisionCount: spreadDateCount,
 	}
 	for index := range result.Groups {
@@ -112,4 +112,3 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 	}
 	return result, nil
 }
-

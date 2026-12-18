@@ -39,7 +39,7 @@ func TestAnalyzeGroupReturnSeriesRetainsInsufficientDates(t *testing.T) {
 	observations := []DatedGroupReturnObservation{
 		{
 			DecisionDate: "2026-12-11",
-			Groups: []GroupReturn{{Group: 1}, {Group: 2}},
+			Groups:       []GroupReturn{{Group: 1}, {Group: 2}},
 		},
 		{
 			DecisionDate: "2026-12-14",
@@ -67,11 +67,11 @@ func TestAnalyzeGroupReturnSeriesRejectsInvalidDateAndGroupSemantics(t *testing.
 		{DecisionDate: "2026-12-14", Groups: []GroupReturn{{Group: 1}, {Group: 2}}},
 	}
 	cases := map[string]func([]DatedGroupReturnObservation){
-		"duplicate date": func(v []DatedGroupReturnObservation) { v[1].DecisionDate = v[0].DecisionDate },
-		"wrong group index": func(v []DatedGroupReturnObservation) { v[1].Groups[0].Group = 2 },
-		"return on empty group": func(v []DatedGroupReturnObservation) { v[1].Groups[0].Return = stringValue("0.01") },
+		"duplicate date":                    func(v []DatedGroupReturnObservation) { v[1].DecisionDate = v[0].DecisionDate },
+		"wrong group index":                 func(v []DatedGroupReturnObservation) { v[1].Groups[0].Group = 2 },
+		"return on empty group":             func(v []DatedGroupReturnObservation) { v[1].Groups[0].Return = stringValue("0.01") },
 		"missing return on populated group": func(v []DatedGroupReturnObservation) { v[1].Groups[0].SampleCount = 1 },
-		"spread without endpoints": func(v []DatedGroupReturnObservation) { v[1].TopBottomSpread = stringValue("0.01") },
+		"spread without endpoints":          func(v []DatedGroupReturnObservation) { v[1].TopBottomSpread = stringValue("0.01") },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
