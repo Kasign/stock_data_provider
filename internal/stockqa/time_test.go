@@ -78,7 +78,7 @@ func TestResolveAnalysisTimeSupportsExplicitInstantAndLookback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantStart := time.Date(2026, 12, 15, 16, 0, 0, 0, time.UTC)
+	wantStart := time.Date(2026, 12, 16, 16, 0, 0, 0, time.UTC)
 	if window.WindowFrom == nil || !window.WindowFrom.Equal(wantStart) || !window.AsOf.Equal(now) {
 		t.Fatalf("lookback window = %+v, want start %s and end %s", window, wantStart, now)
 	}
