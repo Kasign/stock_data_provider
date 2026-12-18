@@ -109,7 +109,9 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 		t.Fatalf("Manifest must contain only the parent BatchSnapshotRef: %#v", record.Manifest.InputSnapshotRefs)
 	}
 	repository := NewMemoryRepository()
-	if err := repository.Save(context.Background(), record); err != nil { t.Fatalf("Save: %v", err) }
+	if err := repository.Save(context.Background(), record); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
 	envelope, err := BuildEnvelope(record.Manifest, "authorization-ref:series", payload)
 	if err != nil { t.Fatal(err) }
 	encoded, err := json.Marshal(envelope)
@@ -171,7 +173,10 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		mutate func(*FactorResearchSeriesPayload)
 	}{
 		{"duplicate date", func(v *FactorResearchSeriesPayload) { v.Decisions[1].DecisionDate = v.Decisions[0].DecisionDate }},
-		{"missing date row", func(v *FactorResearchSeriesPayload) { v.Decisions = v.Decisions[:2]; v.DecisionCount = 3 }},
+		{"missing date row", func(v *FactorResearchSeriesPayload) {
+			v.Decisions = v.Decisions[:2]
+			v.DecisionCount = 3
+		}},
 		{"future decision timestamp", func(v *FactorResearchSeriesPayload) { v.Decisions[0].DecisionAsOf = "2026-11-23T16:00:00Z" }},
 		{"unknown IC status", func(v *FactorResearchSeriesPayload) { v.Decisions[0].RankICStatus = "unknown" }},
 		{"incorrect IC summary", func(v *FactorResearchSeriesPayload) { v.ICSeries.Mean = 0.99 }},
@@ -208,7 +213,9 @@ func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *test
 	raw, err := json.Marshal(payload)
 	if err != nil { t.Fatal(err) }
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
 	delete(fields, "batch_snapshot_ref")
 	missing, err := json.Marshal(fields)
 	if err != nil { t.Fatal(err) }
@@ -226,6 +233,8 @@ func TestFactorResearchSeriesPayloadMatchesGolden(t *testing.T) {
 	content, err := os.ReadFile(path)
 	if err != nil { t.Fatalf("read series golden: %v", err) }
 	var golden FactorResearchSeriesPayload
-	if err := json.Unmarshal(content, &golden); err != nil { t.Fatalf("decode series golden: %v", err) }
+	if err := json.Unmarshal(content, &golden); err != nil {
+		t.Fatalf("decode series golden: %v", err)
+	}
 	if !reflect.DeepEqual(payload, golden) { t.Fatalf("series payload differs from golden: got=%+v want=%+v", payload, golden) }
 }
