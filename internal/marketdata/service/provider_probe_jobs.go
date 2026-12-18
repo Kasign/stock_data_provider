@@ -145,13 +145,11 @@ func (s *DataService) buildProviderProbeJobs(
 					}
 				}
 				latestDate := ""
-				var providerTime *time.Time
 				if len(validated) > 0 {
-					latest := validated[len(validated)-1]
-					latestDate = latest.TradeDate
-					providerTime = latest.ProviderTime
+					latestDate = validated[len(validated)-1].TradeDate
 				}
-				recordProviderProbeEvidence(probeCtx, barsSymbol, latestDate, len(bars), len(allValidated), providerTime)
+				// 普通日线以 trade_date 作为业务日期；Provider 探测只记录最新交易日，不要求发布时间。
+				recordProviderProbeEvidence(probeCtx, barsSymbol, latestDate, len(bars), len(allValidated), nil)
 				if len(validated) == 0 {
 					if len(bars) > 0 {
 						return model.QualityInvalid, "", warnings, errors.New("daily-bars probe returned rows but none passed validation")

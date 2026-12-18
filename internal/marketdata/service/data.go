@@ -5259,7 +5259,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	}
 	if len(coherent) == 0 {
 		return nil, warnings, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
-			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, storedRevisionCount, len(candidates), coherenceErr))
+			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, storedRevisionCount, len(eligibleRevisions), coherenceErr))
 	}
 	bars, normalizationWarnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
 	warnings = append(warnings, normalizationWarnings...)
