@@ -251,7 +251,7 @@ func factorResearchStorageRecord(t *testing.T) result.Record {
 			{Group: 3, SampleCount: 6, Return: storageStringPointer("0.030000000000")},
 		},
 		TopBottomSpread: storageStringPointer("0.020000000000"),
-		Exclusions:               []result.FactorResearchExclusion{},
+		Exclusions:      []result.FactorResearchExclusion{},
 	})
 	if err != nil {
 		t.Fatalf("build factor research payload: %v", err)
