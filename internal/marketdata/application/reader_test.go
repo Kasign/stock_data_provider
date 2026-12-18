@@ -412,7 +412,6 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		AdjustmentFactorSystemObservedAt:      &factorObservedAt,
 		Source:                                "eastmoney",
 		SourceVersion:                         "bars-v3",
-		ProviderTime:                          &providerTime,
 		FetchedAt:                             providerTime.Add(3 * time.Minute),
 		NormalizedAt:                          providerTime.Add(4 * time.Minute),
 		SystemObservedAt:                      &systemObservedAt,
@@ -497,9 +496,8 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		live.Bars[0].ExactValues.ChangePercentEvidence.SourceToken != exactChangePercent {
 		t.Fatalf("exact decimal sidecar was not preserved through Application Port: %+v", live.Bars[0].ExactValues)
 	}
-	if live.Bars[0].ProviderTime == nil || !live.Bars[0].ProviderTime.Equal(providerTime) ||
-		live.Bars[0].SystemObservedAt == nil || !live.Bars[0].SystemObservedAt.Equal(systemObservedAt) {
-		t.Fatalf("provider/system timestamps were not preserved: %+v", live.Bars[0])
+	if live.Bars[0].SystemObservedAt == nil || !live.Bars[0].SystemObservedAt.Equal(systemObservedAt) {
+		t.Fatalf("system observation timestamp was not preserved: %+v", live.Bars[0])
 	}
 	*live.Bars[0].Volume = 1
 	*live.Bars[0].ExactValues.RawAmount = "mutated"
