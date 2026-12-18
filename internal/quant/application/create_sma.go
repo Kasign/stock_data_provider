@@ -39,7 +39,6 @@ var (
 type CloseSeriesBar struct {
 	TradeDate        string
 	Close            string
-	ProviderTime     string
 	FetchedAt        *string
 	NormalizedAt     *string
 	RecordedAt       *string

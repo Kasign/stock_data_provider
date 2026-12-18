@@ -166,7 +166,6 @@ func repositoryCloseSeriesBar(tradeDate, closeValue, sourceToken string, fractio
 		Symbol: "600036.SH", TradeDate: tradeDate, Period: "1d", AdjustmentBasis: app.AdjustmentNone,
 		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: cutoff.Add(-time.Minute),
-		ProviderTime:     repositoryCloseSeriesTimePointer(cutoff.Add(-3 * time.Minute)),
 		SystemObservedAt: &observed, NormalizationVersion: "4", QualityStatus: app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
 			Close: closeValue,

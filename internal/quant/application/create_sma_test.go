@@ -210,17 +210,14 @@ func newTestCreateSMAService(t *testing.T, reader CloseSeriesSnapshotReader, rep
 	return service
 }
 
-func TestCreateSMAServiceRejectsSourceBusinessTimeAfterPITCutoff(t *testing.T) {
+func TestCreateSMAServiceAcceptsHistoricalBarsWithoutPublicationTimestamp(t *testing.T) {
 	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	snapshot := validCreateSMASnapshot()
-	snapshot.Bars[0].ProviderTime = "2026-11-23T00:00:01Z"
 	service := newTestCreateSMAService(t, &createSMASnapshotReader{snapshot: snapshot},
 		result.NewMemoryRepository(), now)
-	_, err := service.Execute(context.Background(), validCreateSMARequest())
-	if !errors.Is(err, ErrCloseSeriesSnapshotQuality) {
-		t.Fatalf("source business time after cutoff must reject the input: %v", err)
+	if _, err := service.Execute(context.Background(), validCreateSMARequest()); err != nil {
+		t.Fatalf("historical daily bars must not require a publication timestamp: %v", err)
 	}
-	assertOptionalReasonCode(t, err, ReasonInputPITUnavailable)
 }
 
 func TestCreateSMAServiceIgnoresLocalAuditTimesForPIT(t *testing.T) {
@@ -237,7 +234,7 @@ func TestCreateSMAServiceIgnoresLocalAuditTimesForPIT(t *testing.T) {
 	service := newTestCreateSMAService(t, &createSMASnapshotReader{snapshot: snapshot},
 		result.NewMemoryRepository(), now)
 	if _, err := service.Execute(context.Background(), validCreateSMARequest()); err != nil {
-		t.Fatalf("later local audit times must not reject source-proven historical data: %v", err)
+		t.Fatalf("later local audit times must not reject historical daily bars: %v", err)
 	}
 }
 
@@ -246,12 +243,12 @@ func validCreateSMASnapshot() CloseSeriesSnapshot {
 	for index := range bars {
 		bars[index] = CloseSeriesBar{
 			TradeDate: time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			Close:     fmt.Sprintf("0.%02d", index+1), ProviderTime: "2026-11-22T23:59:00Z", QualityStatus: "valid",
+			Close:     fmt.Sprintf("0.%02d", index+1), QualityStatus: "valid",
 		}
 	}
 	return CloseSeriesSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.4.0", PayloadKind: "daily_bars_close_series",
+		ManifestSchemaVersion: "2.0.0", PayloadSchemaVersion: "1.5.0", PayloadKind: "daily_bars_close_series",
 		CallerRef: "principal:service:researchflow", PurposeCode: "quant_analysis",
 		Sources: []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
 		Symbol:  "600000.SH", StartDate: "2026-10-01", EndDate: "2026-10-20",

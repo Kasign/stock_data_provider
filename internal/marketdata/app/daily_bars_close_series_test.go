@@ -113,13 +113,11 @@ func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *test
 
 	input, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
 	if err != nil {
-		t.Fatalf("valid source-timed historical bars must not require local audit timestamps: %v", err)
+		t.Fatalf("historical daily bars must not require local audit timestamps: %v", err)
 	}
 	for index, bar := range input.Payload.Bars {
 		if bar.FetchedAt != nil || bar.NormalizedAt != nil || bar.RecordedAt != nil || bar.SystemObservedAt != nil {
 			t.Fatalf("bar %d unexpectedly synthesized missing audit timestamps: %+v", index, bar)
-		}
-			t.Fatalf("bar %d lost source bar identity", index)
 		}
 	}
 	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err != nil {
@@ -162,11 +160,6 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
 		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
-		{name: "source business available time is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ProviderTime = nil }},
-		{name: "source data-ready time is after cutoff", mutate: func(s *DailyBarsV2Snapshot, q *DailyBarsQuery) {
-			future := q.SystemObservedAtCutoff.Add(time.Second)
-			s.Bars[0].ProviderTime = &future
-		}},
 		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
 		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
 		{name: "source name is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},

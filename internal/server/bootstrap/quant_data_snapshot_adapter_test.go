@@ -90,12 +90,12 @@ func TestQuantDataSnapshotAdapterMapsOnlyVerifiedAuthorizedSnapshot(t *testing.T
 		t.Fatalf("Data authorized reader request mismatch: %+v", stub)
 	}
 	if got.CallerRef != "principal:service:quant" || got.PurposeCode != quantstage.SMA20PurposeCode ||
-		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.4.0" ||
+		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.5.0" ||
 		got.PayloadKind != "daily_bars_close_series" || got.AdjustmentBasis != "none" ||
 		got.Interval != "1d" || got.QualityStatus != "valid" ||
 		len(got.Sources) != 1 || got.Sources[0].SourceRef != "eastmoney" ||
 		got.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" || len(got.Bars) != 20 ||
-		got.Bars[0].Close == "" || got.Bars[0].ProviderTime == "" ||
+		got.Bars[0].Close == "" ||
 		got.Bars[0].FetchedAt == nil || got.Bars[0].NormalizedAt == nil ||
 		got.Bars[0].RecordedAt == nil || got.Bars[0].SystemObservedAt == nil ||
 		got.Coverage.MinimumRequiredBars != 20 || got.Coverage.RequestedLimit != 20 || !got.Coverage.CoverageSufficient {
@@ -135,14 +135,12 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 		date := time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		closeValue := "43." + strings.Repeat("0", 2)
 		fraction := 2
-		providerTime := observed.Add(-time.Minute)
 		bars[index] = marketdataapp.DailyBar{
 			Symbol: query.Symbol, TradeDate: date, Period: "1d",
 			AdjustmentBasis: marketdataapp.AdjustmentNone,
 			Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
 			RecordedAt:       closeSeriesTimePointer(observed.Add(time.Minute)),
-			ProviderTime:     &providerTime,
 			SystemObservedAt: &observed, NormalizationVersion: "4",
 			QualityStatus: marketdataapp.QualityValid,
 			ExactValues: &marketdataapp.DailyBarExactValues{

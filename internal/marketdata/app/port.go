@@ -97,7 +97,7 @@ type DailyBarExactValues struct {
 }
 
 // DailyBar 是供下游分析使用的 Application DTO，字段来源与 model.DailyBar 一一对应。
-// 保留来源和时点元数据；未知数值字段保持 nil，不使用零值代替未知。
+// 保留来源和采集审计元数据；未知数值字段保持 nil，不使用零值代替未知。
 type DailyBar struct {
 	Symbol                                string
 	TradeDate                             string
@@ -126,7 +126,6 @@ type DailyBar struct {
 	AdjustmentFactorSystemObservedAt      *time.Time
 	Source                                string
 	SourceVersion                         string
-	ProviderTime                          *time.Time
 	FetchedAt                             time.Time
 	NormalizedAt                          time.Time
 	RecordedAt                            *time.Time

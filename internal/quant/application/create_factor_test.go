@@ -56,14 +56,13 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 		bars[index] = CloseSeriesBar{
 			TradeDate:     time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
 			Close:         close,
-			ProviderTime:  "2026-11-22T23:59:00Z",
 			QualityStatus: "valid",
 		}
 	}
 	return CloseSeriesSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
 		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.4.0",
+		PayloadSchemaVersion:  "1.5.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           "quant_analysis",

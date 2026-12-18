@@ -89,7 +89,6 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 		bars[index] = quantcontract.CloseSeriesBar{
 			TradeDate:        bar.TradeDate,
 			Close:            bar.Close,
-			ProviderTime:     valueOrEmpty(bar.ProviderTime),
 			FetchedAt:        cloneStringPointer(bar.FetchedAt),
 			NormalizedAt:     cloneStringPointer(bar.NormalizedAt),
 			RecordedAt:       cloneStringPointer(bar.RecordedAt),

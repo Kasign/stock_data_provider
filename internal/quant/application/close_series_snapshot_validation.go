@@ -40,7 +40,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	// 第一段只做身份/结构完整性：任何一项不成立说明 Snapshot 本身不自洽，
 	// 与"输入质量不达标"是两类问题，不能合并成同一个错误。
 	if snapshot.SnapshotRef != requestSnapshotRef ||
-		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.4.0" ||
+		snapshot.ManifestSchemaVersion != "2.0.0" || snapshot.PayloadSchemaVersion != "1.5.0" ||
 		snapshot.PayloadKind != "daily_bars_close_series" || strings.TrimSpace(snapshot.CallerRef) == "" ||
 		snapshot.PurposeCode != policy.purposeCode ||
 		!validCloseSeriesProviderSources(snapshot.Sources, allowedProviderCodes) ||
@@ -65,18 +65,20 @@ func validateAuthorizedCloseSeriesSnapshot(
 		barQualities = append(barQualities, bar.QualityStatus)
 	}
 
-	// 第二段把 Data 记录的质量事实交给封闭映射表；PIT 是否可信由 Run cutoff 与
-	// 每条来源业务可用时间共同决定。系统采集/归一化/入库/观察时间不参与此判断。
+	// 第二段把 Data 记录的质量事实交给封闭映射表；普通日线 PIT 由 Run cutoff 与
+	// 行情所属交易日期决定。系统采集/归一化/入库/观察时间不参与此判断。
 	systemAsOf, systemAsOfErr := parseCanonicalCloseSeriesUTC(snapshot.SystemAsOf)
 	trustedNowValid := !trustedNow.IsZero() && trustedNow.Location() == time.UTC
 	pitAvailable := systemAsOfErr == nil && trustedNowValid && systemAsOf.Equal(requestSystemAsOf) &&
 		!trustedNow.Before(systemAsOf)
-	// Data 授权快照必须保留逐条来源业务可用时间；它是唯一参与历史 cutoff 的 bar 时间。
-	// 本地采集、归一化、入库和观察时间仅作审计，不得影响 PIT 可用性。
+	// 行情日期不能晚于研究截止日；事后采集不改变历史日线所属的交易日期。
 	if pitAvailable {
+		cutoffTradeDate := systemAsOf.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
+		if snapshot.EndDate > cutoffTradeDate {
+			pitAvailable = false
+		}
 		for _, bar := range snapshot.Bars {
-			providerTime, err := parseCanonicalCloseSeriesUTC(bar.ProviderTime)
-			if err != nil || providerTime.After(systemAsOf) {
+			if bar.TradeDate > cutoffTradeDate {
 				pitAvailable = false
 				break
 			}
