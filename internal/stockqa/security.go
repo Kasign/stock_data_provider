@@ -77,7 +77,10 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	if err != nil {
 		return failedSecurityResolution(fmt.Sprintf("Data 证券搜索失败: %v", err))
 	}
-	if snapshot.Total < 0 || snapshot.Total < len(snapshot.Items) {
+	if strings.TrimSpace(snapshot.Source) == "" {
+		return failedSecurityResolution("Data 证券搜索没有返回来源，不能确认证券目录结果")
+	}
+	if snapshot.Total < 0 || snapshot.Total < len(snapshot.Items) || (snapshot.Total > 0 && len(snapshot.Items) == 0) {
 		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
 	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
@@ -118,10 +121,17 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	}
 	if snapshot.Total > 1 || len(snapshot.Items) > 1 {
 		candidates := make([]SecurityRef, 0, len(snapshot.Items))
+		seenSymbols := make(map[string]struct{}, len(snapshot.Items))
 		for _, item := range snapshot.Items {
-			if ref, ok := securityRefFromItem(item, snapshot); ok {
-				candidates = append(candidates, ref)
+			ref, ok := securityRefFromItem(item, snapshot)
+			if !ok {
+				return failedSecurityResolution("多候选证券结果包含身份字段不完整的记录，不能安全地要求用户选择")
 			}
+			if _, exists := seenSymbols[ref.Symbol]; exists {
+				return failedSecurityResolution("Data 证券搜索返回重复 symbol，候选列表不可靠")
+			}
+			seenSymbols[ref.Symbol] = struct{}{}
+			candidates = append(candidates, ref)
 		}
 		return SecurityResolution{
 			Status: SecurityAmbiguous, Candidates: candidates,

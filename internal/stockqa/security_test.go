@@ -42,6 +42,19 @@ func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 	}
 }
 
+func TestResolveSecurityRejectsIncompleteAmbiguousCandidates(t *testing.T) {
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 2, Source: "provider", QualityStatus: marketdataapp.QualityValid,
+		Items: []marketdataapp.SecuritySearchItem{
+			{Symbol: "000001.SZ", Code: "000001", Name: "平安银行", Exchange: "SZ"},
+			{Symbol: "600000.SH", Code: "600000", Name: "浦发银行"},
+		},
+	}}, "银行")
+	if got.Status != SecurityFailed || len(got.Candidates) != 0 {
+		t.Fatalf("incomplete ambiguous candidates = %+v, want failed without partial choices", got)
+	}
+}
+
 func TestResolveSecurityDoesNotTreatUnknownEmptyAsNotFound(t *testing.T) {
 	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
 		Source: "provider", QualityStatus: marketdataapp.QualityUnknown,
