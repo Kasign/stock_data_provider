@@ -3,6 +3,7 @@ package stockqa
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -119,5 +120,25 @@ func TestResolveSecurityRejectsInvalidInputAndInconsistentSnapshot(t *testing.T)
 		Total: 1, Items: []marketdataapp.SecuritySearchItem{},
 	}}, "贵州茅台"); got.Status != SecurityFailed {
 		t.Fatalf("inconsistent snapshot status = %q", got.Status)
+	}
+}
+
+func TestResolveSecurityDoesNotOfferTruncatedCandidateList(t *testing.T) {
+	items := make([]marketdataapp.SecuritySearchItem, 0, securitySearchDefaultLimit)
+	for i := 0; i < securitySearchDefaultLimit; i++ {
+		items = append(items, marketdataapp.SecuritySearchItem{
+			Symbol: fmt.Sprintf("%06d.SH", i+1), Code: fmt.Sprintf("%06d", i+1),
+			Name: fmt.Sprintf("测试证券%d", i+1), Exchange: "SH",
+		})
+	}
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: securitySearchDefaultLimit + 1, Items: items,
+		Source: "provider", QualityStatus: marketdataapp.QualityValid,
+	}}, "测试证券")
+	if got.Status != SecurityAmbiguous || len(got.Candidates) != 0 {
+		t.Fatalf("truncated candidate result = %+v, want ambiguous without selectable candidates", got)
+	}
+	if !strings.Contains(got.Reason, "请缩小证券查询范围") {
+		t.Fatalf("truncated candidate reason = %q, want query refinement guidance", got.Reason)
 	}
 }
