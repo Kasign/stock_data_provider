@@ -2,7 +2,7 @@
 import { buildReportReferenceIndex } from "./report-reference-index.js";
 //
 // 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须是
-// 2.2.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
+// 2.4.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
 // 受限领域结果，完整报告视图才渲染结论、风险与限制。任何结构不合约的响应一律
 // fail-closed 拒绝，不做“尽力渲染”。
 

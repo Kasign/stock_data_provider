@@ -102,8 +102,20 @@ function buildResearchflowReportMarkdown(report) {
     lines.push("- 请求模型：" + valueText(explanation.model_requested));
     lines.push("- 实际模型：" + valueText(explanation.model_actual));
     lines.push("- 模型版本：" + valueText(explanation.model_version));
+    lines.push("- 响应引用：" + valueText(explanation.response_id));
   } else {
     lines.push("本次没有可用的模型解释正文。状态：" + valueText(report.explanation_status) + "。");
+  }
+  if (report.explanation_failure) {
+    lines.push("", "### LLM 解释失败诊断", "");
+    pushFields(lines, report.explanation_failure, [
+      ["原因代码", "reason_code"], ["说明", "safe_message"], ["Provider", "provider_id"],
+      ["模型", "model_id"], ["请求 ID", "request_id"], ["Gateway 请求 ID", "gateway_request_id"],
+      ["上游请求 ID", "upstream_request_id"], ["HTTP 状态", "http_status"],
+      ["响应状态", "response_status"], ["错误类型", "error_kind"], ["错误代码", "error_code"],
+      ["是否可重试", "retryable"], ["重试等待秒数", "retry_after_seconds"],
+      ["上下文状态", "context_status"], ["耗时毫秒", "duration_ms"], ["超时预算毫秒", "timeout_budget_ms"]
+    ]);
   }
   lines.push("", "## 风险结论", "");
   lines.push("- 决策：" + valueText(risk.status));
@@ -119,7 +131,9 @@ function buildResearchflowReportMarkdown(report) {
   ], (item, index) => item.code || ("风险原因 " + (index + 1)));
   pushResearchflowCollection(lines, "新闻事实与证据", report.news_items, [
     ["Evidence ID", "evidence_id"], ["标题", "title"], ["来源", "publisher_name"],
+    ["News ID", "news_id"], ["Source Ref", "source_ref"],
     ["来源域名", "publisher_domain"], ["发布时间", "published_at"], ["可见时间", "available_at"],
+    ["原文链接", "canonical_url"],
     ["内容级别", "content_level"], ["摘要/正文摘录", "content_excerpt"],
     ["质量状态", "quality_status"], ["时间可验证性", "availability_status"],
     ["限制", "limitations"]
@@ -130,9 +144,9 @@ function buildResearchflowReportMarkdown(report) {
     ["限制", "limitations"]
   ], (item, index) => item.claim_id || ("新闻结论 " + (index + 1)));
   pushResearchflowCollection(lines, "量化分析结果", report.quant_details, [
-    ["结果类型", "result_type"], ["证券", "security_id"], ["交易日期", "trade_date"],
+    ["结果 ID", "result_id"], ["结果类型", "result_type"], ["证券", "security_id"], ["交易日期", "trade_date"],
     ["周期", "period"], ["质量状态", "quality_status"], ["结果状态", "result_status"],
-    ["指标与数值", "payload"]
+    ["输入快照引用", "input_snapshot_refs"], ["指标与数值", "payload"]
   ], (item, index) => item.result_type || ("量化结果 " + (index + 1)));
   lines.push("", "## 数据来源与引用", "");
   pushFields(lines, sources, [

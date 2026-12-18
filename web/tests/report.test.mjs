@@ -191,7 +191,12 @@ test("exports complete Researchflow report source and risk detail fields", () =>
         evidence_refs: ["ev_1"], remediation_code: "reduce_exposure"
       }]
     },
-    news_items: [], news_claims: [], quant_details: [],
+    news_items: [{ evidence_id: "ev_1", news_id: "news_1", source_ref: "source_1", title: "新闻标题", canonical_url: "https://example.com/news" }],
+    news_claims: [], quant_details: [{
+      result_id: "q_1", result_type: "indicator", security_id: "600519.SH", trade_date: "2026-12-11",
+      period: "20d", quality_status: "valid", result_status: "completed",
+      input_snapshot_refs: ["snap_1"], payload: { value: 12.5 }
+    }],
     sources: {
       context_id: "ctx_1", context_version: 3, context_source_refs: ["source_1"],
       context_evidence_refs: ["ev_1"], evidence_refs: ["ev_1"], claim_refs: ["claim_1"],
@@ -200,7 +205,8 @@ test("exports complete Researchflow report source and risk detail fields", () =>
     limitations: []
   });
   for (const value of ["规则集版本：rules/2", "观测值：31", "预期范围：0-20", "规则引用：rule\\_1",
-    "处理建议代码：reduce\\_exposure", "上下文版本：3", "Quant 快照引用：snap\\_1"]) {
+    "处理建议代码：reduce\\_exposure", "上下文版本：3", "Quant 快照引用：snap\\_1",
+    "News ID：news\\_1", "原文链接：https://example.com/news", "结果 ID：q\\_1", "输入快照引用：snap\\_1"]) {
     assert.ok(markdown.includes(value), "缺少导出字段 " + value + "\\n" + markdown);
   }
 });
