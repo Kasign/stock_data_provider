@@ -434,7 +434,6 @@ func mapDailyBar(source model.DailyBar) app.DailyBar {
 		AdjustmentFactorSystemObservedAt:      clonePointer(source.AdjustmentFactorSystemObservedAt),
 		Source:                                source.Source,
 		SourceVersion:                         source.SourceVersion,
-		ProviderTime:                          clonePointer(source.ProviderTime),
 		FetchedAt:                             source.FetchedAt,
 		NormalizedAt:                          source.NormalizedAt,
 		RecordedAt:                            clonePointer(source.RecordedAt),

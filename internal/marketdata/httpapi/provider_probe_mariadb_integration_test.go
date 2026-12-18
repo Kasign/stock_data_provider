@@ -39,7 +39,7 @@ func (p httpProbeMariaDBDailyBarProvider) FetchDailyBars(_ context.Context, symb
 		Volume: &volume, Amount: &amount,
 		AdjustmentBasis: adjustment, AdjustmentMethod: p.method, AdjustmentRefDate: "2026-11-03",
 		Source: p.name, SourceVersion: p.name + "-v1",
-		ProviderTime: &now, FetchedAt: now, NormalizedAt: now,
+		FetchedAt: now, NormalizedAt: now,
 		VolumeUnit: "shares", AmountUnit: "CNY",
 		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
 	}}, nil
