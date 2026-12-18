@@ -65,7 +65,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return failedSecurityResolution("证券查询内容不能为空")
 	}
 	if err := ctx.Err(); err != nil {
-		return failedSecurityResolution(fmt.Sprintf("证券解析已取消: %v", err))
+		return failedSecurityResolutionWithSnapshot(fmt.Sprintf("证券解析已取消: %v", err), snapshot)
 	}
 	if len([]rune(query)) > securitySearchMaxQueryLength {
 		return failedSecurityResolution("证券查询内容超过 64 个字符")
@@ -82,10 +82,10 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return failedSecurityResolution(fmt.Sprintf("证券解析已取消: %v", err))
 	}
 	if strings.TrimSpace(snapshot.Source) == "" {
-		return failedSecurityResolution("Data 证券搜索没有返回来源，不能确认证券目录结果")
+		return failedSecurityResolutionWithSnapshot("Data 证券搜索没有返回来源，不能确认证券目录结果", snapshot)
 	}
 	if snapshot.Total < 0 || snapshot.Total < len(snapshot.Items) || (snapshot.Total > 0 && len(snapshot.Items) == 0) {
-		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
+		return failedSecurityResolutionWithSnapshot("Data 证券搜索返回的总数与候选数量不一致", snapshot)
 	}
 	if snapshot.QualityStatus == marketdataapp.QualityInvalid {
 		return SecurityResolution{
@@ -152,10 +152,10 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		for _, item := range snapshot.Items {
 			ref, ok := securityRefFromItem(item, snapshot)
 			if !ok {
-				return failedSecurityResolution("多候选证券结果包含身份字段不完整的记录，不能安全地要求用户选择")
+				return failedSecurityResolutionWithSnapshot("多候选证券结果包含身份字段不完整的记录，不能安全地要求用户选择", snapshot)
 			}
 			if _, exists := seenSymbols[ref.Symbol]; exists {
-				return failedSecurityResolution("Data 证券搜索返回重复 symbol，候选列表不可靠")
+				return failedSecurityResolutionWithSnapshot("Data 证券搜索返回重复 symbol，候选列表不可靠", snapshot)
 			}
 			seenSymbols[ref.Symbol] = struct{}{}
 			candidates = append(candidates, ref)
@@ -168,11 +168,11 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		}
 	}
 	if snapshot.Total != 1 || len(snapshot.Items) != 1 {
-		return failedSecurityResolution("Data 证券搜索返回的总数与候选记录不一致")
+		return failedSecurityResolutionWithSnapshot("Data 证券搜索返回的总数与候选记录不一致", snapshot)
 	}
 	ref, ok := securityRefFromItem(snapshot.Items[0], snapshot)
 	if !ok {
-		return failedSecurityResolution("唯一证券候选缺少 symbol、code、name、exchange 或 source，不能建立可追溯证券引用")
+		return failedSecurityResolutionWithSnapshot("唯一证券候选缺少 symbol、code、name、exchange 或 source，不能建立可追溯证券引用", snapshot)
 	}
 
 	switch snapshot.QualityStatus {
@@ -208,5 +208,12 @@ func securityRefFromItem(item marketdataapp.SecuritySearchItem, snapshot marketd
 
 func failedSecurityResolution(reason string) SecurityResolution {
 	return SecurityResolution{Status: SecurityFailed, Reason: reason}
+}
+
+func failedSecurityResolutionWithSnapshot(reason string, snapshot marketdataapp.SecuritySearchSnapshot) SecurityResolution {
+	return SecurityResolution{
+		Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+		QualityReasons: append([]string(nil), snapshot.QualityReasons...), Reason: reason,
+	}
 }
 

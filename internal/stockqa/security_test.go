@@ -85,6 +85,22 @@ func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 	}
 }
 
+func TestResolveSecurityRetainsSnapshotDiagnosticsOnInvalidIdentity(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 1, TotalIsExact: true, Source: "provider", FetchedAt: fetchedAt,
+		QualityStatus: marketdataapp.QualityStale, QualityReasons: []string{"证券目录数据过期"},
+		Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
+	}}, "贵州茅台")
+	if got.Status != SecurityFailed {
+		t.Fatalf("resolution = %+v, want failed", got)
+	}
+	if got.QualityStatus != marketdataapp.QualityStale || !got.FetchedAt.Equal(fetchedAt) ||
+		len(got.QualityReasons) != 1 || got.QualityReasons[0] != "证券目录数据过期" {
+		t.Fatalf("snapshot diagnostics were lost: %+v", got)
+	}
+}
+
 func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T) {
 	incomplete := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
 		Total: 1, TotalIsExact: true, Source: "provider", Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
