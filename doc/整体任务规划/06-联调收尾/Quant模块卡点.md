@@ -1,14 +1,15 @@
-## 2026-12-18 feat/quant：QSR-003 因子研究结果契约推进
+## 2026-12-18 feat/quant：QSR-003 因子研究应用用例推进
 
-- 当前分支基线：`a70833284b294a2ea6637e4d1b0db28ca101210c`。
-- Quant 已定义横截面 PIT Snapshot Creator/Reader 协议、Rank IC 输入构建器和 `factor_research/1.0.0` 强类型 Payload；Payload 已注册到 Envelope/Manifest/BuildRecord，结果复用现有 Quant Result Repository。
-- Schema/Golden 已补齐；MariaDB 专项集成已验证新 Payload 的 Save、GetRecord 和强类型解码。
-- Quant Module Validation run `50299774348` 全部 success，包括 Go 格式、Quant 单测、MariaDB 集成（新用例未跳过）、不可变持久化检查、Manifest Fuzz、Race、Vet。
-- Go Test Suite run `50299774211` 在本记录时仍在执行根模块测试，最终 Race/Vet 尚未确认；不能引用 Quant workflow 成功代替全仓验收。
-- 新增交互协议文档：`doc/quant/依赖/03-Quant与Researchflow因子研究交互协议.md`。建议 Stage Code 为 `quant.factor_research`，但当前尚未注册 Researchflow Template/Registry。
-- 当前未完成：MarketData Snapshot 实现、Server Adapter、Researchflow Stage/Output Registry/Result Validation/Report Projector 接线、研究定义服务端持久化与查询恢复、真实历史 PIT 数据验收。
-- 解锁顺序：先完成全仓 CI；再按 Researchflow 既有扩展点接入 Stage 消费端（需跨模块修改授权）；最后由 Data 实现 Snapshot 能力并做真实历史 PIT Run。
-- 研究定义目前仍未实现服务端持久化；本轮只完成结果载荷合同与结果存取，不能宣称跨浏览器研究恢复闭环完成。
+- 代码基线：`cbb6fdfc82b4211a42e965e838993bb174a6ae14`。
+- 横截面 Snapshot 契约已从 `internal/quant/contract` 移至独立 `internal/quant/researchdata`，避免 `application -> contract -> application` 循环依赖；旧聚合契约的 `QuantPurposeCode` 引用新包常量。
+- 新增 `application.CreateFactorResearchService`：因子代码预校验 → Data Snapshot Creator → 授权 Reader → PIT Rank IC 输入构建 → Rank IC → FactorResearch Payload → 现有 Quant Result Repository。
+- 请求参数指纹包含因子、Universe、决策时间、研究截止、历史窗口、未来收益窗口、复权口径、字段和 Provider allowlist。
+- 样本少于 3 只时持久化 `insufficient_sample` 且 RankIC=null；不支持因子在调用 Data 前拒绝；Data 失败和 Snapshot 身份不匹配不落结果。
+- 应用用例测试覆盖成功持久化、样本不足、Data Reader 失败、SnapshotRef 不匹配、无效请求、取消 Context、空依赖、不支持因子预校验及 Snapshot 创建失败。
+- Quant workflow run `50305086962` 在本记录时已通过 Go 格式、Quant 单测、MariaDB 集成和不可变结果持久化检查；Manifest Fuzz、Race、Vet 仍执行中。
+- Go Test Suite run `50305086886` 的根模块 Go Test 仍执行中，Race/Vet 尚未开始；不可提前宣布全仓通过。
+- 当前未完成：MarketData Snapshot 实现、Server Data Adapter、Researchflow Stage/Template/Output/Validation/Projector、研究定义服务端持久化与跨浏览器恢复、真实历史 PIT 数据验收。
+- 下一步：完成 CI 后，跨模块接入需先获授权；本轮不修改 Data、Server、Researchflow 或 WebUI。
 
 
 # Quant 模块卡点

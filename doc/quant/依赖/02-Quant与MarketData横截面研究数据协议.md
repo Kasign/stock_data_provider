@@ -12,7 +12,7 @@ Researchflow Run / Stage
         v
 Quant Research Application
         |
-        | Quant contract Port
+        | Quant ResearchData Port
         v
 Server Data Adapter
         |
@@ -21,7 +21,7 @@ Server Data Adapter
 internal/marketdata
 ```
 
-- Quant 只依赖 `internal/quant/contract` 中定义的接口和 DTO，不 import `internal/marketdata/**`。
+- 横截面研究 Snapshot 的低层 DTO/Port 定义在 `internal/quant/researchdata`，不依赖聚合别名包 `internal/quant/contract`；Quant 不 import `internal/marketdata/**`。
 - MarketData 不 import Quant，不感知因子、策略、Rank IC、Top N 或回测规则。
 - Server 负责适配器实现、依赖注入、可信调用方身份传递和模块装配。
 - Researchflow 负责 Run/Stage 生命周期和调度；Quant 不建立第二套任务状态机。
@@ -29,11 +29,11 @@ internal/marketdata
 
 ## 2. 一次研究对应一个一致的横截面 Snapshot
 
-Quant 通过 `ResearchDataSnapshotCreator` 创建快照，再通过 `ResearchDataSnapshotReader` 读取授权快照。创建和读取分离，沿用当前 SMA/Factor 的 Data Snapshot 模式。
+Quant 通过 `researchdata.ResearchDataSnapshotCreator` 创建快照，再通过 `researchdata.ResearchDataSnapshotReader` 读取授权快照。创建和读取分离，沿用当前 SMA/Factor 的 Data Snapshot 模式。
 
 一次横截面研究请求必须只创建一份逻辑一致的数据面板，不能在 Quant 中循环逐证券调用 Data 并拼接结果。否则可能出现证券池版本、Provider 版本、交易日历和数据截止时间不一致。
 
-请求 DTO：`contract.ResearchDataSnapshotRequest`。
+请求 DTO：`researchdata.ResearchDataSnapshotRequest`。
 
 核心字段：
 
@@ -47,11 +47,11 @@ Quant 通过 `ResearchDataSnapshotCreator` 创建快照，再通过 `ResearchDat
 - `RequiredFields`：明确需要的 OHLCV/成交额字段，字段集合规范排序。
 - `AllowedProviderCodes`：从 Data 当前可用来源清单传入，Quant 不硬编码 Provider 名单。
 
-请求校验在 Quant Contract 内完成；Server Adapter 不得替 Quant 修改请求时间、股票池或数据字段。
+请求校验在 `internal/quant/researchdata` 内完成；Server Adapter 不得替 Quant 修改请求时间、股票池或数据字段。
 
 ## 3. 双时间边界：特征与未来标签严格分离
 
-Data 返回的 `ResearchDataSnapshot` 将数据分为两个独立数组：
+Data 返回的 `researchdata.ResearchDataSnapshot` 将数据分为两个独立数组：
 
 ### FeatureBars
 
@@ -87,7 +87,7 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 
 ## 5. 日线事实与精度
 
-`ResearchDailyBar` 是 Data 到 Quant 的事实 DTO：
+`researchdata.ResearchDailyBar` 是 Data 到 Quant 的事实 DTO：
 
 - OHLC、Volume、Amount 使用十进制字符串或 nil，不允许 float64。
 - 每个存在的精确数值都应携带对应 `ResearchDecimalEvidence`，保留原始 token、来源小数位、协议精度和单位换算证据。
@@ -101,14 +101,14 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 
 ## 6. Snapshot 身份、授权和错误语义
 
-创建成功返回 `SnapshotRef + AuthorizationRef`。读取时必须由 Data 原子校验：
+创建成功返回 `researchdata.ResearchDataSnapshotReferences`（`SnapshotRef + AuthorizationRef`）。读取时必须由 Data 原子校验：
 
 - SnapshotRef 对应的 Manifest、Payload 和指纹；
 - AuthorizationRef 的调用方、Purpose、资源绑定和撤销状态；
 - Purpose 固定为 Quant 研究用途；
 - 返回 DTO 的 SnapshotRef、日期、时间边界、股票池范围必须与创建请求一致。
 
-Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权状态。
+Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权状态。`internal/quant/contract` 仍是现有 Application Port 的聚合别名包，不能被 `application` 反向导入；横截面研究 Snapshot 契约独立放在 `researchdata`，避免循环依赖。
 
 错误处理：
 

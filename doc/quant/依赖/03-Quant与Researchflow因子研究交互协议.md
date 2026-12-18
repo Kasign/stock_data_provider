@@ -42,9 +42,9 @@ Run/Stage 参数应显式包含：
 
 预期执行顺序：
 1. Researchflow 将 Run 的时间边界与 Stage 参数交给 Quant FactorResearch Application。
-2. Quant 调用注入的 `ResearchDataSnapshotCreator` 创建一致的横截面 Snapshot，再调用 Reader 读取授权快照。
+2. `application.CreateFactorResearchService` 调用注入的 `researchdata.ResearchDataSnapshotCreator` 创建一致的横截面 Snapshot，再调用 `ResearchDataSnapshotReader` 读取授权快照。
 3. Quant 校验 Snapshot 身份、Purpose、证券池完整性、PIT、复权、Decimal Evidence 和质量。
-4. `research/factor.BuildRankICInput` 为单因子/单未来收益窗口构建 Observation 与 Exclusions；Rank IC 算法执行统计。
+4. 应用用例在请求 Data 前调用 `research/factor.ValidateResearchFactorCode` 拒绝不支持的因子；随后 `research/factor.BuildRankICInput` 为单因子/单未来收益窗口构建 Observation 与 Exclusions，Rank IC 算法执行统计。
 5. Quant 构造 `result.FactorResearchPayload`，调用现有 `result.BuildRecord` 生成不可变 Manifest/Record，并通过既有 Repository.Save 持久化。
 6. Quant 返回 Result Manifest/ResultID；Researchflow 将 ResultID 写入对应 Stage Output，建立 Run/Stage→Quant Result 的持久化关联。
 7. 查询时沿用现有 Run 与 Stage Output 关联校验、Quant Manifest/Fingerprint/Payload 校验；WebUI 通过 Server API 查询。
@@ -82,7 +82,7 @@ Researchflow Stage Output 应只保存稳定的关联信息：
 
 Researchflow 不应复制完整 Rank IC Payload，也不应重新计算/改写 RankIC。报告投影读取 Quant Result 后展示因子、决策日期、未来收益窗口、样本数、RankIC、排除原因和质量状态。
 
-当前 Researchflow 的 Result Validation、Stage Output Registry 和 Report Projector 尚未注册 `factor_research/1.0.0`；接入前需核对其强类型 Payload Validator/Schema Descriptor 的既有扩展点，不能另建平行结果协议。
+当前 Researchflow 的 Result Validation、Stage Output Registry 和 Report Projector 尚未注册 `factor_research/1.0.0`；接入前需核对其强类型 Payload Validator/Schema Descriptor 的既有扩展点，不能另建平行结果协议。应用用例对少于 3 只有效证券的横截面仍持久化 `insufficient_sample`，RankIC 为 null；Data 创建/授权读取失败不会写入 Quant Result。
 
 ## 6. 当前未完成项
 
