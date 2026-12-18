@@ -367,7 +367,6 @@ func calculateDailyBarsCloseSeriesSnapshotRef(manifestFingerprint, payloadFinger
 	return dailyBarsCloseSeriesSnapshotRefPrefix + hex.EncodeToString(sum[:]), nil
 }
 
-
 func cloneDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) DailyBarsCloseSeriesPayload {
 	cloned := payload
 	cloned.Warnings = append([]string{}, payload.Warnings...)

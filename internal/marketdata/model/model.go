@@ -132,22 +132,22 @@ type DailyBar struct {
 	RecordedAt                            *time.Time      `json:"recorded_at,omitempty"`
 	Source                                string          `json:"source"`
 	SourceVersion                         string          `json:"source_version,omitempty"`
-	FetchedAt        time.Time     `json:"fetched_at"`
-	NormalizedAt     time.Time     `json:"normalized_at"`
-	SystemObservedAt *time.Time    `json:"system_observed_at,omitempty"`
-	RawVolume        *float64      `json:"raw_volume,omitempty"`
-	RawVolumeUnit    string        `json:"raw_volume_unit,omitempty"`
-	RawAmount        *float64      `json:"raw_amount,omitempty"`
-	RawAmountUnit    string        `json:"raw_amount_unit,omitempty"`
-	RawAmountField   string        `json:"raw_amount_field,omitempty"`
-	VolumeUnit       string        `json:"volume_unit"`
-	AmountUnit       string        `json:"amount_unit"`
-	QualityStatus    QualityStatus `json:"quality_status"`
-	QualityReasons   []string      `json:"quality_reasons,omitempty"`
-	FallbackFrom     string        `json:"fallback_from,omitempty"`
-	FallbackReason   string        `json:"fallback_reason,omitempty"`
-	RequestID        string        `json:"request_id,omitempty"`
-	NormalizationVer string        `json:"normalization_version"`
+	FetchedAt                             time.Time       `json:"fetched_at"`
+	NormalizedAt                          time.Time       `json:"normalized_at"`
+	SystemObservedAt                      *time.Time      `json:"system_observed_at,omitempty"`
+	RawVolume                             *float64        `json:"raw_volume,omitempty"`
+	RawVolumeUnit                         string          `json:"raw_volume_unit,omitempty"`
+	RawAmount                             *float64        `json:"raw_amount,omitempty"`
+	RawAmountUnit                         string          `json:"raw_amount_unit,omitempty"`
+	RawAmountField                        string          `json:"raw_amount_field,omitempty"`
+	VolumeUnit                            string          `json:"volume_unit"`
+	AmountUnit                            string          `json:"amount_unit"`
+	QualityStatus                         QualityStatus   `json:"quality_status"`
+	QualityReasons                        []string        `json:"quality_reasons,omitempty"`
+	FallbackFrom                          string          `json:"fallback_from,omitempty"`
+	FallbackReason                        string          `json:"fallback_reason,omitempty"`
+	RequestID                             string          `json:"request_id,omitempty"`
+	NormalizationVer                      string          `json:"normalization_version"`
 	// ExactValues 保留 DailyBars v2 所需的精确值；只进入 Data revision metadata，不暴露到旧 HTTP JSON。
 	ExactValues *DailyBarExactValues `json:"-"`
 }

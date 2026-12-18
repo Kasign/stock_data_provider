@@ -410,7 +410,7 @@ func (p *Tushare) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			Volume: &volume, Amount: amount, ChangePercent: pct,
 			AdjustmentBasis: model.AdjustmentNone, AdjustmentMethod: "tushare_daily_raw_ohlc_no_adjustment",
 			Source: p.Name(), SourceVersion: tushareVersion, FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			RawVolume:    &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
+			RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
 			ExactValues: exactValues,
 		})
