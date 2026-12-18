@@ -6,7 +6,7 @@
 
 - [项目目标与总体架构](./整体任务规划/01-项目总览/整体任务规划总览.md)：项目范围、模块职责、稳定架构和总体路线。
 - [整体任务规划索引](./整体任务规划/README.md)：项目级规划文档阅读顺序。
-- [跨模块联调主控](./整体任务规划/06-联调收尾/README.md)：当前 `repair_all` 阶段的唯一跨模块任务入口。
+- [跨模块联调主控](./整体任务规划/06-联调收尾/README.md)：当前跨模块修复任务入口。
 - [项目级契约登记簿](./contract/PLAT-002-项目级契约冻结登记簿.md)：CTR 编号、状态、冻结范围和重新进入条件的唯一权威来源。
 - [项目级契约决策记录](./contract/decisions/项目级契约决策记录.md)：当前有效跨模块决策。
 - [开发部署说明](./开发部署说明.md)：仓库开发、部署和运行说明。
@@ -23,6 +23,7 @@
 | Research | [Research 文档](./research/README.md) | `internal/research/**` |
 | Researchflow | [Researchflow 文档](./researchflow/README.md) | `internal/researchflow/**` |
 | LLM | [LLM 文档](./llm/README.md) | `internal/llm/**` |
+| StockQA（问股） | [StockQA 文档](./stockqa/README.md) | `internal/stockqa/**`（规划新增） |
 | Notification | [Notification 文档](./notification/README.md) | `internal/notification/**` |
 | WebUI | [Web 文档](./web/README.md) | `web/**` |
 
