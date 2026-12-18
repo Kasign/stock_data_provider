@@ -129,9 +129,9 @@ func (service *CreateFactorResearchService) Execute(
 	}
 	groupStatus := "insufficient_sample"
 	groupResult := researchfactor.GroupReturnResult{
-		GroupCount: request.GroupCount,
+		GroupCount:  request.GroupCount,
 		SampleCount: len(groupObservations),
-		Groups: make([]researchfactor.GroupReturn, request.GroupCount),
+		Groups:      make([]researchfactor.GroupReturn, request.GroupCount),
 	}
 	for index := range groupResult.Groups {
 		groupResult.Groups[index].Group = index + 1

@@ -207,7 +207,7 @@ func TestDecodeFactorResearchPayloadRejectsMissingRequiredFields(t *testing.T) {
 func TestFactorResearchPayloadRejectsInconsistentGroupReturns(t *testing.T) {
 	base := validFactorResearchPayload(t)
 	mutations := []struct {
-		name string
+		name   string
 		mutate func(*FactorResearchPayload)
 	}{
 		{"wrong group index", func(v *FactorResearchPayload) { v.Groups[0].Group = 2 }},

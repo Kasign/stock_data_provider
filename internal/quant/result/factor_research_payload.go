@@ -37,21 +37,21 @@ type FactorResearchGroupReturn struct {
 // FactorResearchPayload 保存单因子、单决策日、单未来收益窗口的 Rank IC 与分组收益摘要。
 // 原始行情不复制进结果；通过 SnapshotRef 追溯 Data 的不可变输入快照。
 type FactorResearchPayload struct {
-	FactorCode               string                    `json:"factor_code"`
-	SnapshotRef              string                    `json:"snapshot_ref"`
-	ForwardReturnTradingDays int                       `json:"forward_return_trading_days"`
-	DecisionDate             string                    `json:"decision_date"`
-	DecisionAsOf             string                    `json:"decision_as_of"`
-	ResearchSystemAsOf       string                    `json:"research_system_as_of"`
-	ForwardReturnStartDate   string                    `json:"forward_return_start_date"`
-	ForwardReturnEndDate     string                    `json:"forward_return_end_date"`
-	SampleCount              int                       `json:"sample_count"`
-	RankIC                   *float64                  `json:"rank_ic"`
-	GroupCount               int                       `json:"group_count"`
-	GroupReturnStatus        string                    `json:"group_return_status"`
+	FactorCode               string                      `json:"factor_code"`
+	SnapshotRef              string                      `json:"snapshot_ref"`
+	ForwardReturnTradingDays int                         `json:"forward_return_trading_days"`
+	DecisionDate             string                      `json:"decision_date"`
+	DecisionAsOf             string                      `json:"decision_as_of"`
+	ResearchSystemAsOf       string                      `json:"research_system_as_of"`
+	ForwardReturnStartDate   string                      `json:"forward_return_start_date"`
+	ForwardReturnEndDate     string                      `json:"forward_return_end_date"`
+	SampleCount              int                         `json:"sample_count"`
+	RankIC                   *float64                    `json:"rank_ic"`
+	GroupCount               int                         `json:"group_count"`
+	GroupReturnStatus        string                      `json:"group_return_status"`
 	Groups                   []FactorResearchGroupReturn `json:"groups"`
-	TopBottomSpread          *string                   `json:"top_bottom_spread"`
-	Exclusions               []FactorResearchExclusion `json:"exclusions"`
+	TopBottomSpread          *string                     `json:"top_bottom_spread"`
+	Exclusions               []FactorResearchExclusion   `json:"exclusions"`
 }
 
 // NewFactorResearchPayload 构造独立于单证券 FactorPayload 的横截面研究结果。
@@ -151,21 +151,39 @@ func validateFactorResearchPayload(value FactorResearchPayload) error {
 
 	groupSamples := 0
 	for index, group := range value.Groups {
-		if group.Group != index+1 || group.SampleCount < 0 { return ErrInvalidFactorResearchPayload }
+		if group.Group != index+1 || group.SampleCount < 0 {
+			return ErrInvalidFactorResearchPayload
+		}
 		groupSamples += group.SampleCount
 		if group.SampleCount == 0 {
-			if group.Return != nil { return ErrInvalidFactorResearchPayload }
-		} else if group.Return == nil || !validGroupReturn(*group.Return) { return ErrInvalidFactorResearchPayload }
+			if group.Return != nil {
+				return ErrInvalidFactorResearchPayload
+			}
+		} else if group.Return == nil || !validGroupReturn(*group.Return) {
+			return ErrInvalidFactorResearchPayload
+		}
 	}
 	switch value.GroupReturnStatus {
 	case "completed":
-		if value.SampleCount < value.GroupCount || groupSamples != value.SampleCount { return ErrInvalidFactorResearchPayload }
+		if value.SampleCount < value.GroupCount || groupSamples != value.SampleCount {
+			return ErrInvalidFactorResearchPayload
+		}
 		spreadExpected := value.Groups[0].SampleCount > 0 && value.Groups[len(value.Groups)-1].SampleCount > 0
-		if spreadExpected != (value.TopBottomSpread != nil) { return ErrInvalidFactorResearchPayload }
-		if value.TopBottomSpread != nil && !validGroupSpread(*value.TopBottomSpread) { return ErrInvalidFactorResearchPayload }
+		if spreadExpected != (value.TopBottomSpread != nil) {
+			return ErrInvalidFactorResearchPayload
+		}
+		if value.TopBottomSpread != nil && !validGroupSpread(*value.TopBottomSpread) {
+			return ErrInvalidFactorResearchPayload
+		}
 	case "insufficient_sample":
-		if value.SampleCount >= value.GroupCount || groupSamples != 0 || value.TopBottomSpread != nil { return ErrInvalidFactorResearchPayload }
-		for _, group := range value.Groups { if group.SampleCount != 0 || group.Return != nil { return ErrInvalidFactorResearchPayload } }
+		if value.SampleCount >= value.GroupCount || groupSamples != 0 || value.TopBottomSpread != nil {
+			return ErrInvalidFactorResearchPayload
+		}
+		for _, group := range value.Groups {
+			if group.SampleCount != 0 || group.Return != nil {
+				return ErrInvalidFactorResearchPayload
+			}
+		}
 	default:
 		return ErrInvalidFactorResearchPayload
 	}
@@ -191,13 +209,17 @@ func validateFactorResearchPayload(value FactorResearchPayload) error {
 var groupReturnPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)\.[0-9]{12}$`)
 
 func validGroupReturn(value string) bool {
-	if !groupReturnPattern.MatchString(value) { return false }
+	if !groupReturnPattern.MatchString(value) {
+		return false
+	}
 	rational, ok := new(big.Rat).SetString(value)
 	return ok && rational.Cmp(big.NewRat(-1, 1)) > 0
 }
 
 func validGroupSpread(value string) bool {
-	if !groupReturnPattern.MatchString(value) { return false }
+	if !groupReturnPattern.MatchString(value) {
+		return false
+	}
 	_, ok := new(big.Rat).SetString(value)
 	return ok
 }
@@ -215,10 +237,16 @@ func cloneFactorResearchPayload(value FactorResearchPayload) FactorResearchPaylo
 	if value.Groups != nil {
 		copyValue.Groups = append([]FactorResearchGroupReturn{}, value.Groups...)
 		for index := range copyValue.Groups {
-			if value.Groups[index].Return != nil { v := *value.Groups[index].Return; copyValue.Groups[index].Return = &v }
+			if value.Groups[index].Return != nil {
+				v := *value.Groups[index].Return
+				copyValue.Groups[index].Return = &v
+			}
 		}
 	}
-	if value.TopBottomSpread != nil { v := *value.TopBottomSpread; copyValue.TopBottomSpread = &v }
+	if value.TopBottomSpread != nil {
+		v := *value.TopBottomSpread
+		copyValue.TopBottomSpread = &v
+	}
 	if value.Exclusions != nil {
 		copyValue.Exclusions = append([]FactorResearchExclusion{}, value.Exclusions...)
 	}

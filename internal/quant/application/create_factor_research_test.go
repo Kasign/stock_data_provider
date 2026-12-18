@@ -380,10 +380,16 @@ func TestFactorResearchParameterFingerprintIncludesGroupCount(t *testing.T) {
 	first, err := factorResearchParameterFingerprint(CreateFactorResearchRequest{
 		FactorCode: "momentum_5d", GroupCount: 3, SnapshotRequest: request,
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	second, err := factorResearchParameterFingerprint(CreateFactorResearchRequest{
 		FactorCode: "momentum_5d", GroupCount: 4, SnapshotRequest: request,
 	})
-	if err != nil { t.Fatal(err) }
-	if first == second { t.Fatal("GroupCount change did not change parameter fingerprint") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("GroupCount change did not change parameter fingerprint")
+	}
 }
