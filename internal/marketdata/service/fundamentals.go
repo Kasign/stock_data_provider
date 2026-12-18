@@ -36,6 +36,17 @@ func validateFundamentalsSnapshot(symbol string, year, quarter int, snapshot *mo
 }
 
 func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *model.FundamentalsSnapshot, now time.Time) error {
+	return validateFundamentalsSnapshotWithAuditAt(symbol, year, quarter, snapshot, now, true)
+}
+
+// validateFundamentalsSnapshotForPITAt 校验财务业务结构和来源时间，不把本地采集审计字段作为历史准入条件。
+func validateFundamentalsSnapshotForPITAt(symbol string, year, quarter int, snapshot *model.FundamentalsSnapshot, now time.Time) error {
+	return validateFundamentalsSnapshotWithAuditAt(symbol, year, quarter, snapshot, now, false)
+}
+
+func validateFundamentalsSnapshotWithAuditAt(
+	symbol string, year, quarter int, snapshot *model.FundamentalsSnapshot, now time.Time, validateAudit bool,
+) error {
 	if snapshot == nil {
 		return errors.New("fundamentals provider returned an empty snapshot")
 	}
@@ -43,11 +54,12 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 	if err != nil || got != symbol || snapshot.Year != year || snapshot.Quarter != quarter {
 		return errors.New("fundamentals snapshot identity/period mismatch")
 	}
-	if strings.TrimSpace(snapshot.Source) == "" || !hasIdentifiableSourceVersion(snapshot.SourceVersion) || snapshot.FetchedAt.IsZero() {
-		return errors.New("fundamentals source, source_version or fetched_at is missing")
+	if strings.TrimSpace(snapshot.Source) == "" || !hasIdentifiableSourceVersion(snapshot.SourceVersion) ||
+		(validateAudit && snapshot.FetchedAt.IsZero()) {
+		return errors.New("fundamentals source, source_version or required fetched_at is missing")
 	}
-	// FetchedAt 是 Provider 侧采集时间；未来时间通常意味着时钟/单位错误，不能进入缓存或 PIT。
-	if snapshot.FetchedAt.After(now.UTC().Add(5 * time.Minute)) {
+	// 采集入口检查时钟异常；PIT 读取不以本地采集时间判断历史业务是否有效。
+	if validateAudit && snapshot.FetchedAt.After(now.UTC().Add(5*time.Minute)) {
 		return errors.New("fundamentals snapshot fetched_at is in the future")
 	}
 	// 六个标准指标分区始终必需；同花顺可额外返回三张独立财务报表。
@@ -74,15 +86,17 @@ func validateFundamentalsSnapshotAt(symbol string, year, quarter int, snapshot *
 		if section.SourceVersion != "" && !hasIdentifiableSourceVersion(section.SourceVersion) {
 			return fmt.Errorf("fundamentals section %s has invalid source_version", section.Category)
 		}
-		if section.FetchedAt != nil && section.FetchedAt.After(now.Add(time.Minute)) {
-			return fmt.Errorf("fundamentals section %s fetched_at is in the future", section.Category)
-		}
-		if section.SystemObservedAt != nil && section.SystemObservedAt.After(now.Add(time.Minute)) {
-			return fmt.Errorf("fundamentals section %s system_observed_at is in the future", section.Category)
-		}
-		if section.FetchedAt != nil && section.SystemObservedAt != nil &&
-			section.SystemObservedAt.Before(*section.FetchedAt) {
-			return fmt.Errorf("fundamentals section %s was observed before it was fetched", section.Category)
+		if validateAudit {
+			if section.FetchedAt != nil && section.FetchedAt.After(now.Add(time.Minute)) {
+				return fmt.Errorf("fundamentals section %s fetched_at is in the future", section.Category)
+			}
+			if section.SystemObservedAt != nil && section.SystemObservedAt.After(now.Add(time.Minute)) {
+				return fmt.Errorf("fundamentals section %s system_observed_at is in the future", section.Category)
+			}
+			if section.FetchedAt != nil && section.SystemObservedAt != nil &&
+				section.SystemObservedAt.Before(*section.FetchedAt) {
+				return fmt.Errorf("fundamentals section %s was observed before it was fetched", section.Category)
+			}
 		}
 		if len(section.Versions) > 0 {
 			sectionSource, sectionSourceVersion := fundamentalSectionSource(snapshot, section)
@@ -746,7 +760,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
-		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil || !candidate.HasData {
+		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, s.nowUTC()) != nil || !candidate.HasData {
 			continue
 		}
 		for _, section := range candidate.Sections {
@@ -803,7 +817,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
 		// SystemObservedAt/RecordedAt 是本地审计信息；缺失或晚于 cutoff 都不能改变来源业务时间准入。
-		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
+		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
 			!candidate.HasData ||
 			candidate.QualityStatus == model.QualityUnknown {
 			continue
@@ -918,7 +932,7 @@ func mergeFundamentalStatementVersions(
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
-		if validateFundamentalsSnapshotAt(symbol, year, quarter, candidate, now) != nil {
+		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, now) != nil {
 			continue
 		}
 		for _, section := range candidate.Sections {
