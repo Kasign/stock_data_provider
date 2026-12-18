@@ -121,7 +121,7 @@ func (r *Reader) SearchStocks(ctx context.Context, query app.SecuritySearchQuery
 	}
 	result := app.SecuritySearchSnapshot{
 		Query: snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
-		Items: make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
+		Items:  make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
 		Source: snapshot.Source, SourceVersion: snapshot.SourceVersion,
 		FetchedAt: snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
 		QualityReasons: cloneStrings(snapshot.QualityReasons),

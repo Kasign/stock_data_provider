@@ -72,7 +72,7 @@ func TestValidateQuestionPlanRejectsMultipleDomainsAndGeneralContext(t *testing.
 	}
 
 	withSecurity := QuestionPlan{
-		Domains: []DataDomain{DomainGeneral},
+		Domains:  []DataDomain{DomainGeneral},
 		Security: &SecurityRef{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH", Source: "provider"},
 	}
 	if err := ValidateQuestionPlan(withSecurity); err == nil {
@@ -81,7 +81,7 @@ func TestValidateQuestionPlanRejectsMultipleDomainsAndGeneralContext(t *testing.
 
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	withTime := QuestionPlan{
-		Domains: []DataDomain{DomainGeneral},
+		Domains:      []DataDomain{DomainGeneral},
 		AnalysisTime: AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeCurrent},
 	}
 	if err := ValidateQuestionPlan(withTime); err == nil {

@@ -91,7 +91,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return SecurityResolution{
 			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
+			Reason:         "Data 将证券目录结果标记为无效，不能用于证券身份确认",
 		}
 	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
@@ -99,7 +99,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			return SecurityResolution{
 				Status: SecurityDegraded, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 				QualityReasons: append(append([]string(nil), snapshot.QualityReasons...), "证券搜索未声明完整匹配数，不能确认无匹配记录"),
-				Reason: "Data 未能证明搜索结果集完整，不能确认证券不存在",
+				Reason:         "Data 未能证明搜索结果集完整，不能确认证券不存在",
 			}
 		}
 		if strings.TrimSpace(snapshot.Source) == "" {
@@ -110,7 +110,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			return SecurityResolution{
 				Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-				Reason: "证券目录搜索成功，但没有匹配记录",
+				Reason:         "证券目录搜索成功，但没有匹配记录",
 			}
 		case marketdataapp.QualityDegraded, marketdataapp.QualityStale, marketdataapp.QualityUnknown, "":
 			reasons := append([]string(nil), snapshot.QualityReasons...)
@@ -120,13 +120,13 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			return SecurityResolution{
 				Status: SecurityDegraded, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 				QualityReasons: reasons,
-				Reason: "目录未返回候选，但质量不足以确认证券不存在",
+				Reason:         "目录未返回候选，但质量不足以确认证券不存在",
 			}
 		default:
 			return SecurityResolution{
 				Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-				Reason: "Data 返回了不支持的证券目录质量状态",
+				Reason:         "Data 返回了不支持的证券目录质量状态",
 			}
 		}
 	}
@@ -135,7 +135,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return SecurityResolution{
 			Status: SecurityNeedsRefinement, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append(append([]string(nil), snapshot.QualityReasons...), "provider_search_total_not_exact"),
-			Reason: "证券搜索来源未证明匹配结果集完整；请缩小查询范围或使用规范证券代码后重试",
+			Reason:         "证券搜索来源未证明匹配结果集完整；请缩小查询范围或使用规范证券代码后重试",
 		}
 	}
 	// Data 返回的总命中数超过候选列表时，列表是不完整的；不能让用户在截断列表中误选。
@@ -143,7 +143,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return SecurityResolution{
 			Status: SecurityNeedsRefinement, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: fmt.Sprintf("证券搜索共匹配 %d 条，但仅返回 %d 条候选；请缩小证券查询范围后重试，不能从不完整列表中选择", snapshot.Total, len(snapshot.Items)),
+			Reason:         fmt.Sprintf("证券搜索共匹配 %d 条，但仅返回 %d 条候选；请缩小证券查询范围后重试，不能从不完整列表中选择", snapshot.Total, len(snapshot.Items)),
 		}
 	}
 	if snapshot.Total > 1 || len(snapshot.Items) > 1 {
@@ -164,7 +164,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			Status: SecurityAmbiguous, Candidates: candidates,
 			QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: "存在多个证券候选，需要用户明确选择",
+			Reason:         "存在多个证券候选，需要用户明确选择",
 		}
 	}
 	if snapshot.Total != 1 || len(snapshot.Items) != 1 {
@@ -216,4 +216,3 @@ func failedSecurityResolutionWithSnapshot(reason string, snapshot marketdataapp.
 		QualityReasons: append([]string(nil), snapshot.QualityReasons...), Reason: reason,
 	}
 }
-

@@ -759,7 +759,7 @@ func TestReaderSearchStocksPreservesIdentityAndSourceQuality(t *testing.T) {
 	fetchedAt := time.Date(2026, 12, 18, 1, 2, 3, 0, time.UTC)
 	backend := &fakeDataService{stockSearch: &model.StockSearchSnapshot{
 		Query: "贵州茅台", Total: 1,
-		Items: []model.StockSearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		Items:  []model.StockSearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
 		Source: "tencent", SourceVersion: "directory-v1", FetchedAt: fetchedAt,
 		QualityStatus: model.QualityDegraded, QualityReasons: []string{"provider_directory_timestamp_not_exposed"},
 	}}

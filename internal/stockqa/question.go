@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	maxQuestionLength      = 4000
+	maxQuestionLength       = 4000
 	maxTimeExpressionLength = 64
 )
 

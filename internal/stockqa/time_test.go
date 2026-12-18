@@ -106,7 +106,9 @@ func TestResolveAnalysisTimeRejectsFutureAndUnknownExpressions(t *testing.T) {
 
 type failingTimeSource struct{}
 
-func (failingTimeSource) NowUTC(context.Context) (time.Time, error) { return time.Time{}, errors.New("clock unavailable") }
+func (failingTimeSource) NowUTC(context.Context) (time.Time, error) {
+	return time.Time{}, errors.New("clock unavailable")
+}
 
 func TestResolveAnalysisTimePreservesCancellationError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -166,8 +168,8 @@ func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	nonUTC := AnalysisTime{
 		SystemAsOf: now.In(time.FixedZone("UTC+8", 8*60*60)),
-		AsOf: now,
-		Mode: AnalysisTimeCurrent,
+		AsOf:       now,
+		Mode:       AnalysisTimeCurrent,
 	}
 	if err := ValidateAnalysisTime(nonUTC); err == nil {
 		t.Fatal("non-UTC SystemAsOf unexpectedly accepted")

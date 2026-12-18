@@ -23,9 +23,9 @@ func (f fakeSecuritySearch) SearchStocks(context.Context, marketdataapp.Security
 func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 	item := marketdataapp.SecuritySearchItem{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}
 	for _, tc := range []struct {
-		name   string
+		name    string
 		quality marketdataapp.QualityStatus
-		want   SecurityResolutionStatus
+		want    SecurityResolutionStatus
 	}{
 		{"valid", marketdataapp.QualityValid, SecurityResolved},
 		{"degraded", marketdataapp.QualityDegraded, SecurityDegraded},
@@ -129,7 +129,7 @@ func TestResolveSecurityRetainsSnapshotDiagnosticsWhenSearchReturnsError(t *test
 	got := ResolveSecurity(context.Background(), fakeSecuritySearch{
 		snapshot: marketdataapp.SecuritySearchSnapshot{
 			Source: "provider", FetchedAt: fetchedAt,
-			QualityStatus: marketdataapp.QualityStale,
+			QualityStatus:  marketdataapp.QualityStale,
 			QualityReasons: []string{"证券目录数据过期"},
 		},
 		err: errors.New("provider request failed"),
@@ -162,9 +162,9 @@ func TestResolveSecurityPrioritizesCancellationOverSearchError(t *testing.T) {
 }
 
 type cancelingErrorSecuritySearch struct {
-	cancel context.CancelFunc
+	cancel   context.CancelFunc
 	snapshot marketdataapp.SecuritySearchSnapshot
-	err error
+	err      error
 }
 
 func (s cancelingErrorSecuritySearch) SearchStocks(context.Context, marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {

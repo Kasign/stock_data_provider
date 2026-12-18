@@ -321,11 +321,11 @@ func TestPrepareQuestionRetainsSecurityResolutionWhenTimePreparationFails(t *tes
 	snapshot.QualityReasons = []string{"证券目录数据过期"}
 
 	for _, tc := range []struct {
-		name string
+		name           string
 		timeExpression string
-		timeSource TimeSource
-		wantStatus PreparationStatus
-		wantErr bool
+		timeSource     TimeSource
+		wantStatus     PreparationStatus
+		wantErr        bool
 	}{
 		{"invalid expression", "下个月某天", fixedTimeSource{now: now}, PreparationNeedsClarification, false},
 		{"time service failure", "", failingTimeSource{}, PreparationFailed, true},
