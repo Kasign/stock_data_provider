@@ -90,7 +90,7 @@ func TestReadDailyBarsV2PreservesDataSnapshotAndValidatesCutoff(t *testing.T) {
 		snapshot: marketdataapp.DailyBarsV2Snapshot{
 			Symbol: "600519.SH", Interval: "1d", SystemObservedAtCutoff: &cutoff,
 			QualityStatus: marketdataapp.QualityDegraded,
-			Warnings: []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
+			Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
 			Bars: []marketdataapp.DailyBar{{
 				Symbol: "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
 				QualityStatus: marketdataapp.QualityValid,
