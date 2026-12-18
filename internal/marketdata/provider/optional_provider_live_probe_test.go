@@ -1442,7 +1442,7 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 			}
 		}
 		detailsByCapability["limit_pools_full"] = map[string]any{
-			"trade_date": tradeDate,
+			"trade_date":      tradeDate,
 			"research_cutoff": researchCutoff.Format(time.RFC3339),
 			"up": map[string]any{
 				"total": up.Total, "returned": up.ProviderReturned, "provider_timestamp": up.ProviderTimestamp,
