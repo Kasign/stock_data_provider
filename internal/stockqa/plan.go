@@ -10,15 +10,15 @@ import (
 type DataDomain string
 
 const (
-	DomainSecurity    DataDomain = "security"
-	DomainQuote       DataDomain = "quote"
-	DomainDailyBars   DataDomain = "daily_bars"
+	DomainSecurity     DataDomain = "security"
+	DomainQuote        DataDomain = "quote"
+	DomainDailyBars    DataDomain = "daily_bars"
 	DomainFundamentals DataDomain = "fundamentals"
-	DomainValuations  DataDomain = "valuations"
-	DomainGeneral     DataDomain = "general"
-	DomainNews        DataDomain = "news"
-	DomainResearch    DataDomain = "research"
-	DomainQuant       DataDomain = "quant"
+	DomainValuations   DataDomain = "valuations"
+	DomainGeneral      DataDomain = "general"
+	DomainNews         DataDomain = "news"
+	DomainResearch     DataDomain = "research"
+	DomainQuant        DataDomain = "quant"
 )
 
 // QuestionPlan 是经过业务规则约束的检索计划，不包含 SQL、URL 或任意工具参数。

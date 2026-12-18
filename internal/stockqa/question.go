@@ -14,9 +14,9 @@ const (
 
 // Question 是用户本轮输入的最小内部表示；证券和时间表达保留原文供确定性解析。
 type Question struct {
-	Text            string
-	SecurityQuery   string
-	TimeExpression  string
+	Text           string
+	SecurityQuery  string
+	TimeExpression string
 }
 
 // ValidateQuestion 校验输入边界，不尝试用模型猜测证券或补全含糊时间。

@@ -64,15 +64,15 @@ func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 
 func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T) {
 	incomplete := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		Total: 1, Source: "provider", Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
 		QualityStatus: marketdataapp.QualityValid,
 	}}, "贵州茅台")
 	if incomplete.Status != SecurityFailed || incomplete.Security != nil {
 		t.Fatalf("incomplete identity = %+v, want failed without SecurityRef", incomplete)
 	}
 	invalid := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
-		QualityStatus: marketdataapp.QualityInvalid, Source: "provider",
+		Total: 1, Source: "provider", Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		QualityStatus: marketdataapp.QualityInvalid,
 	}}, "贵州茅台")
 	if invalid.Status != SecurityFailed || invalid.Security != nil {
 		t.Fatalf("invalid quality = %+v, want failed without SecurityRef", invalid)
