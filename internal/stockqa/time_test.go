@@ -134,12 +134,12 @@ func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 
 func TestValidateAnalysisTimeRejectsFutureAndReversedWindow(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
-	future := AnalysisTime{SystemAsOf: now, AsOf: now.Add(time.Second)}
+	future := AnalysisTime{SystemAsOf: now, AsOf: now.Add(time.Second), Mode: AnalysisTimeInstant}
 	if err := ValidateAnalysisTime(future); err == nil {
 		t.Fatal("future AsOf unexpectedly accepted")
 	}
 	from := now.Add(time.Second)
-	reversed := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &from}
+	reversed := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &from, Mode: AnalysisTimeLookback}
 	if err := ValidateAnalysisTime(reversed); err == nil {
 		t.Fatal("reversed time window unexpectedly accepted")
 	}
