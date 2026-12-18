@@ -580,9 +580,9 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 		diagnostic := quantRiskStageDiagnostic{
 			ReasonCode: "quant_risk_degraded_facts", QualityStatus: quality.QualityStatus,
 			DecisionStatus: quality.DecisionStatus, ResultStatus: quality.ResultStatus,
-			MissingFacts: append([]string{}, quality.MissingFacts...),
+			MissingFacts:       append([]string{}, quality.MissingFacts...),
 			MissingFactReasons: append([]string{}, quality.MissingFactReasons...),
-			BlockingFacts: append([]string{}, quality.BlockingFacts...),
+			BlockingFacts:      append([]string{}, quality.BlockingFacts...),
 		}
 		diagnosticRefs := []string{}
 		if encoded, encodeErr := json.Marshal(diagnostic); encodeErr == nil {
