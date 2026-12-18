@@ -322,3 +322,34 @@ func TestCreateFactorResearchServiceRejectsNilDependencies(t *testing.T) {
 		t.Fatalf("nil repository error = %v", err)
 	}
 }
+
+func TestCreateFactorResearchServiceRejectsUnsupportedFactorBeforeDataAccess(t *testing.T) {
+	request, snapshot := factorResearchFixture()
+	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
+	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
+		FactorCode: "unsupported_factor",
+		SnapshotRequest: request,
+	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
+		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorResearchRequest", err)
+	}
+	if creator.requests != 0 || reader.calls != 0 || len(repository.records) != 0 {
+		t.Fatalf("unsupported factor must not touch Data or Repository; create:%d read:%d records:%d",
+			creator.requests, reader.calls, len(repository.records))
+	}
+}
+
+func TestCreateFactorResearchServiceDoesNotReadWhenSnapshotCreationFails(t *testing.T) {
+	request, snapshot := factorResearchFixture()
+	creatorErr := errors.New("snapshot creation unavailable")
+	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, creatorErr, nil)
+	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
+		FactorCode: "momentum_5d",
+		SnapshotRequest: request,
+	}); !errors.Is(err, creatorErr) {
+		t.Fatalf("Execute() error = %v, want creator error", err)
+	}
+	if creator.requests != 1 || reader.calls != 0 || len(repository.records) != 0 {
+		t.Fatalf("snapshot creation failure must stop the pipeline; create:%d read:%d records:%d",
+			creator.requests, reader.calls, len(repository.records))
+	}
+}
