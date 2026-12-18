@@ -21,57 +21,57 @@ var ErrInvalidFactorResearchSeriesPayload = errors.New("invalid factor research 
 // FactorResearchSeriesDecision 保存一个决策日的因子统计结果。
 // 样本不足、数据不足和 Rank IC 不可定义均显式保留，不通过删除日期掩盖缺失。
 type FactorResearchSeriesDecision struct {
-	DecisionDate string `json:"decision_date"`
-	DecisionAsOf string `json:"decision_as_of"`
-	ForwardReturnStartDate string `json:"forward_return_start_date"`
-	ForwardReturnEndDate string `json:"forward_return_end_date"`
-	SampleCount int `json:"sample_count"`
-	RankICStatus string `json:"rank_ic_status"`
-	RankIC *float64 `json:"rank_ic"`
-	GroupReturnStatus string `json:"group_return_status"`
-	Groups []FactorResearchGroupReturn `json:"groups"`
-	TopBottomSpread *string `json:"top_bottom_spread"`
-	Exclusions []FactorResearchExclusion `json:"exclusions"`
+	DecisionDate           string                      `json:"decision_date"`
+	DecisionAsOf           string                      `json:"decision_as_of"`
+	ForwardReturnStartDate string                      `json:"forward_return_start_date"`
+	ForwardReturnEndDate   string                      `json:"forward_return_end_date"`
+	SampleCount            int                         `json:"sample_count"`
+	RankICStatus           string                      `json:"rank_ic_status"`
+	RankIC                 *float64                    `json:"rank_ic"`
+	GroupReturnStatus      string                      `json:"group_return_status"`
+	Groups                 []FactorResearchGroupReturn `json:"groups"`
+	TopBottomSpread        *string                     `json:"top_bottom_spread"`
+	Exclusions             []FactorResearchExclusion   `json:"exclusions"`
 }
 
 // FactorResearchSeriesICSummary 是至少两个有效决策日的 Rank IC 序列统计。
 // 标准差使用样本标准差；标准差为零时 ICIR 不定义，保留为 null。
 type FactorResearchSeriesICSummary struct {
-	SampleCount int `json:"sample_count"`
-	Mean float64 `json:"mean"`
-	SampleStdDev float64 `json:"sample_std_dev"`
-	PositiveRatio float64 `json:"positive_ratio"`
-	ICIR *float64 `json:"icir"`
-	FirstDecisionDate string `json:"first_decision_date"`
-	LastDecisionDate string `json:"last_decision_date"`
+	SampleCount       int      `json:"sample_count"`
+	Mean              float64  `json:"mean"`
+	SampleStdDev      float64  `json:"sample_std_dev"`
+	PositiveRatio     float64  `json:"positive_ratio"`
+	ICIR              *float64 `json:"icir"`
+	FirstDecisionDate string   `json:"first_decision_date"`
+	LastDecisionDate  string   `json:"last_decision_date"`
 }
 
 // FactorResearchSeriesGroupSummary 是一个分组跨有效决策日的等权平均收益。
 type FactorResearchSeriesGroupSummary struct {
-	Group int `json:"group"`
-	DecisionCount int `json:"decision_count"`
-	MeanReturn *string `json:"mean_return"`
+	Group         int     `json:"group"`
+	DecisionCount int     `json:"decision_count"`
+	MeanReturn    *string `json:"mean_return"`
 }
 
 // FactorResearchSeriesGroupReturnSummary 汇总跨日分组收益；日期权重相同，不按证券数加权。
 type FactorResearchSeriesGroupReturnSummary struct {
-	Groups []FactorResearchSeriesGroupSummary `json:"groups"`
-	TopBottomSpreadDecisionCount int `json:"top_bottom_spread_decision_count"`
-	MeanTopBottomSpread *string `json:"mean_top_bottom_spread"`
+	Groups                       []FactorResearchSeriesGroupSummary `json:"groups"`
+	TopBottomSpreadDecisionCount int                                `json:"top_bottom_spread_decision_count"`
+	MeanTopBottomSpread          *string                            `json:"mean_top_bottom_spread"`
 }
 
 // FactorResearchSeriesPayload 保存一个不可变批次快照上的多决策日因子研究结果。
 // 原始行情不复制进结果；BatchSnapshotRef 是唯一输入快照引用。
 type FactorResearchSeriesPayload struct {
-	FactorCode string `json:"factor_code"`
-	BatchSnapshotRef string `json:"batch_snapshot_ref"`
-	ForwardReturnTradingDays int `json:"forward_return_trading_days"`
-	ResearchSystemAsOf string `json:"research_system_as_of"`
-	GroupCount int `json:"group_count"`
-	DecisionCount int `json:"decision_count"`
-	Decisions []FactorResearchSeriesDecision `json:"decisions"`
-	ICSeries *FactorResearchSeriesICSummary `json:"ic_series"`
-	GroupReturnSeries FactorResearchSeriesGroupReturnSummary `json:"group_return_series"`
+	FactorCode               string                                 `json:"factor_code"`
+	BatchSnapshotRef         string                                 `json:"batch_snapshot_ref"`
+	ForwardReturnTradingDays int                                    `json:"forward_return_trading_days"`
+	ResearchSystemAsOf       string                                 `json:"research_system_as_of"`
+	GroupCount               int                                    `json:"group_count"`
+	DecisionCount            int                                    `json:"decision_count"`
+	Decisions                []FactorResearchSeriesDecision         `json:"decisions"`
+	ICSeries                 *FactorResearchSeriesICSummary         `json:"ic_series"`
+	GroupReturnSeries        FactorResearchSeriesGroupReturnSummary `json:"group_return_series"`
 }
 
 // NewFactorResearchSeriesPayload 构造并校验多决策日结果，避免调用方持有可变切片或指针。
