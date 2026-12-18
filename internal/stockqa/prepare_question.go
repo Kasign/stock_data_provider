@@ -79,9 +79,6 @@ func PrepareQuestion(
 	if interpreter == nil {
 		return PreparedQuestion{}, errors.New("问股问题解释器未装配")
 	}
-	if timeSource == nil {
-		return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
-	}
 	if err := ctx.Err(); err != nil {
 		return PreparedQuestion{}, fmt.Errorf("问股准备已取消: %w", err)
 	}
@@ -109,6 +106,9 @@ func PrepareQuestion(
 	domain, needsSecurity, err := domainForIntent(interpreted.Intent)
 	if err != nil {
 		return PreparedQuestion{Status: PreparationUnsupported, Message: err.Error()}, nil
+	}
+	if domain != DomainGeneral && timeSource == nil {
+		return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
 	}
 	if utf8.RuneCountInString(interpreted.TimeExpression) > maxTimeExpressionLength {
 		return PreparedQuestion{Status: PreparationFailed, Message: "时间表达超过允许长度"}, errors.New("解释器返回的时间表达超过 64 个字符")
@@ -161,13 +161,6 @@ func PrepareQuestion(
 		}
 	}
 
-	if domain == DomainGeneral {
-		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, "")
-		if timeErr != nil {
-			return PreparedQuestion{Status: PreparationFailed, Message: "读取服务端当前时点失败"}, timeErr
-		}
-		plan.AnalysisTime = analysisTime
-	}
 	if err := ValidateQuestionPlan(plan); err != nil {
 		return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: err.Error()}, fmt.Errorf("问股检索计划校验失败: %w", err)
 	}

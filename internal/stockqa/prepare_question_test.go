@@ -82,18 +82,20 @@ func TestPrepareQuestionReturnsClarificationForAmbiguousSecurity(t *testing.T) {
 	}
 }
 
-func TestPrepareQuestionSupportsGeneralKnowledgeWithoutSecurityReader(t *testing.T) {
-	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+func TestPrepareQuestionSupportsGeneralKnowledgeWithoutDataOrTimeDependencies(t *testing.T) {
 	got, err := PrepareQuestion(
 		context.Background(), Question{Text: "什么是市盈率？"},
 		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentGeneral}},
-		nil, fixedTimeSource{now: now},
+		nil, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != PreparationReady || got.Plan == nil || got.Plan.Domains[0] != DomainGeneral || got.Plan.Security != nil {
 		t.Fatalf("PrepareQuestion() = %+v, want general-only plan", got)
+	}
+	if !got.Plan.AnalysisTime.SystemAsOf.IsZero() || !got.Plan.AnalysisTime.AsOf.IsZero() {
+		t.Fatalf("general knowledge plan unexpectedly has market time: %+v", got.Plan.AnalysisTime)
 	}
 }
 
@@ -156,9 +158,13 @@ func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T)
 	if err == nil {
 		t.Fatal("missing interpreter unexpectedly accepted")
 	}
-	_, err = PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{}, nil, nil)
+	_, err = PrepareQuestion(
+		context.Background(), Question{Text: "贵州茅台现在多少钱？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "贵州茅台"}},
+		fakeSecuritySearch{snapshot: validSecuritySnapshot()}, nil,
+	)
 	if err == nil {
-		t.Fatal("missing time source unexpectedly accepted")
+		t.Fatal("missing time source unexpectedly accepted for a market-data question")
 	}
 	_, err = PrepareQuestion(context.Background(), Question{Text: strings.Repeat("测", 4001)}, fixedQuestionInterpreter{}, nil, fixedTimeSource{now: now})
 	if err == nil {

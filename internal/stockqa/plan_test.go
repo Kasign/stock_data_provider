@@ -57,11 +57,8 @@ func TestValidateQuestionPlanRejectsHistoricalCurrentQuote(t *testing.T) {
 	}
 }
 
-func TestValidateQuestionPlanAllowsGeneralKnowledgeWithoutSecurity(t *testing.T) {
-	plan := validPlan()
-	plan.Domains = []DataDomain{DomainGeneral}
-	plan.Security = nil
-	plan.DailyBarsLimit = 0
+func TestValidateQuestionPlanAllowsGeneralKnowledgeWithoutMarketTime(t *testing.T) {
+	plan := QuestionPlan{Domains: []DataDomain{DomainGeneral}}
 	if err := ValidateQuestionPlan(plan); err != nil {
 		t.Fatalf("general-only plan error = %v", err)
 	}

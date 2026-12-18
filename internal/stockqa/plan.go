@@ -76,8 +76,11 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 	} else if plan.DailyBarsLimit != 0 {
 		return errors.New("未请求日线数据时不能设置日线条数")
 	}
-	if err := ValidateAnalysisTime(plan.AnalysisTime); err != nil {
-		return fmt.Errorf("检索计划的分析时点无效: %w", err)
+	// 一般知识问答不读取项目数据，不需要额外依赖服务端市场时间。
+	if needsSecurity {
+		if err := ValidateAnalysisTime(plan.AnalysisTime); err != nil {
+			return fmt.Errorf("检索计划的分析时点无效: %w", err)
+		}
 	}
 	return nil
 }
