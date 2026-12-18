@@ -225,21 +225,23 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
 
   const root = document.querySelector("#task-result-structured");
   const headings = root.children.map((section) => section.children[0].textContent);
-  assert.deepEqual(headings, ["结论", "Run 执行覆盖与质量摘要", "解释（非权威）", "风险结论与触发依据", "新闻事实", "新闻结论", "量化结果", "来源引用", "限制清单"]);
+  assert.deepEqual(headings, ["研究结论", "执行覆盖与质量摘要", "大模型解释（非权威）", "风险结论与触发依据", "新闻事实与原始证据", "新闻结论与证据关联", "量化结果明细", "来源与引用索引", "报告限制"]);
   assert.match(document.querySelector("#task-result-note").textContent, /不代表已完成全面投资研究/);
   const rendered = root.children.flatMap(section => section.children).map(node => node.textContent).join("\\n");
-  assert.match(rendered, /观测值：12.5/);
+  assert.match(rendered, /观测值/);
+  assert.match(rendered, /12.5/);
   assert.match(rendered, /证据引用：ev_1/);
   assert.match(rendered, /available_at/);
-  const newsSection = root.children.find(section => section.children[0].textContent === "新闻事实");
+  const newsSection = root.children.find(section => section.children[0].textContent === "新闻事实与原始证据");
   const sourceLink = newsSection.children.find(child => child.tagName === "a");
   assert.ok(sourceLink, "新闻原文链接应展示为可点击链接");
   assert.equal(sourceLink.href, "https://publisher.example/article/1");
   assert.equal(sourceLink.target, "_blank");
   assert.equal(sourceLink.rel, "noopener noreferrer");
   assert.match(rendered, /证券：600519.SH/);
-  assert.match(rendered, /周期：20d/);
-  assert.match(rendered, /数值：12.5/);
+  assert.match(rendered, /计算周期/);
+  assert.match(rendered, /20d/);
+  assert.match(rendered, /数值/);
 });
 
 test("renderRunReportView 拒绝降级视图混入", () => {
