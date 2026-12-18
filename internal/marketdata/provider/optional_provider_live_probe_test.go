@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
@@ -1323,16 +1324,135 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 		return len(item.Items), item.QualityStatus, item.QualityReasons, nil
 	})
 
-	run("limit_up_pool", func() (int, model.QualityStatus, []string, error) {
-		item, err := client.FetchLimitPool(ctx, "up", tradeDate, 20)
+	// 可显式指定历史交易日，用于验证「晚采集但来源时间早于研究截止点」的真实来源语义。
+	if configured := strings.TrimSpace(os.Getenv("LIVE_HITHINK_LIMIT_POOL_TRADE_DATE")); configured != "" {
+		tradeDate = configured
+	}
+	run("limit_pools_full", func() (int, model.QualityStatus, []string, error) {
+		up, err := client.FetchFullLimitPool(ctx, "up", tradeDate)
 		if err != nil {
-			return 0, "", nil, err
+			return 0, "", nil, fmt.Errorf("fetch full limit-up pool: %w", err)
 		}
-		if item == nil || item.PoolType != "up" || item.TradeDate != tradeDate ||
-			item.Source != "hithink" || item.FetchedAt.IsZero() || item.Total < len(item.Items) {
-			return 0, "", nil, errLiveProbeContract("limit_up_pool identity/date/count/fetched_at mismatch")
+		down, err := client.FetchFullLimitPool(ctx, "down", tradeDate)
+		if err != nil {
+			return 0, "", nil, fmt.Errorf("fetch full limit-down pool: %w", err)
 		}
-		return len(item.Items), item.QualityStatus, item.QualityReasons, nil
+		validatePool := func(pool *model.LimitPoolSnapshot, poolType string) error {
+			if pool == nil || pool.PoolType != poolType || pool.TradeDate != tradeDate ||
+				pool.Source != "hithink" || pool.FetchedAt.IsZero() ||
+				pool.ProviderTimestamp == nil || pool.ProviderTimestamp.IsZero() ||
+				pool.ProviderTimestamp.After(pool.FetchedAt) ||
+				pool.ProviderTimestamp.In(providerMarketLocation()).Format("2006-01-02") != tradeDate ||
+				pool.ProviderReportDate != tradeDate {
+				return fmt.Errorf("%s pool identity or source business time mismatch", poolType)
+			}
+			if pool.Total < 0 || pool.TotalIsLowerBound || pool.Total != len(pool.Items) ||
+				pool.ProviderReturned != len(pool.Items) || pool.HasData != (len(pool.Items) > 0) {
+				return fmt.Errorf("%s pool is not complete: total=%d returned=%d items=%d lower_bound=%v has_data=%v",
+					poolType, pool.Total, pool.ProviderReturned, len(pool.Items), pool.TotalIsLowerBound, pool.HasData)
+			}
+			return nil
+		}
+		if err := validatePool(up, "up"); err != nil {
+			return 0, "", nil, errLiveProbeContract(err.Error())
+		}
+		if err := validatePool(down, "down"); err != nil {
+			return 0, "", nil, errLiveProbeContract(err.Error())
+		}
+		if len(up.Items)+len(down.Items) == 0 {
+			return 0, "", nil, errLiveProbeContract("both full limit pools are empty; the requested date cannot be established as a usable session")
+		}
+
+		upSymbols := make(map[string]struct{}, len(up.Items))
+		for _, item := range up.Items {
+			if item.Symbol == "" {
+				return 0, "", nil, errLiveProbeContract("limit-up pool contains an empty symbol")
+			}
+			if _, exists := upSymbols[item.Symbol]; exists {
+				return 0, "", nil, errLiveProbeContract("limit-up pool contains a duplicate symbol")
+			}
+			upSymbols[item.Symbol] = struct{}{}
+		}
+		downSymbols := make(map[string]struct{}, len(down.Items))
+		for _, item := range down.Items {
+			if item.Symbol == "" {
+				return 0, "", nil, errLiveProbeContract("limit-down pool contains an empty symbol")
+			}
+			if _, exists := downSymbols[item.Symbol]; exists {
+				return 0, "", nil, errLiveProbeContract("limit-down pool contains a duplicate symbol")
+			}
+			if _, overlap := upSymbols[item.Symbol]; overlap {
+				return 0, "", nil, errLiveProbeContract("a security appears in both full limit-up and limit-down pools")
+			}
+			downSymbols[item.Symbol] = struct{}{}
+		}
+
+		var absentSymbol string
+		for _, candidate := range []string{"600519.SH", "601398.SH", "600036.SH", "000001.SZ", "000858.SZ"} {
+			if _, inUp := upSymbols[candidate]; inUp {
+				continue
+			}
+			if _, inDown := downSymbols[candidate]; inDown {
+				continue
+			}
+			absentSymbol = candidate
+			break
+		}
+		if absentSymbol == "" {
+			return 0, "", nil, errLiveProbeContract("no absent-symbol sample is available for full-pool none semantics")
+		}
+		nonePayload, err := marketdataapp.BuildLimitPoolFactsPayload(up, down, absentSymbol)
+		if err != nil {
+			return 0, "", nil, fmt.Errorf("build none sample from full pools: %w", err)
+		}
+		if nonePayload.LimitStatus != marketdataapp.LimitPoolStatusNone {
+			return 0, "", nil, errLiveProbeContract("complete full pools did not produce none for an absent security")
+		}
+		if len(up.Items) > 0 {
+			upPayload, buildErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, up.Items[0].Symbol)
+			if buildErr != nil || upPayload.LimitStatus != marketdataapp.LimitPoolStatusUp {
+				return 0, "", nil, errLiveProbeContract("full limit-up pool sample did not produce limit_up")
+			}
+		}
+		if len(down.Items) > 0 {
+			downPayload, buildErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, down.Items[0].Symbol)
+			if buildErr != nil || downPayload.LimitStatus != marketdataapp.LimitPoolStatusDown {
+				return 0, "", nil, errLiveProbeContract("full limit-down pool sample did not produce limit_down")
+			}
+		}
+
+		qualityNotes := append([]string(nil), up.QualityReasons...)
+		for _, reason := range down.QualityReasons {
+			found := false
+			for _, existing := range qualityNotes {
+				if existing == reason {
+					found = true
+					break
+				}
+			}
+			if !found {
+				qualityNotes = append(qualityNotes, reason)
+			}
+		}
+		detailsByCapability["limit_pools_full"] = map[string]any{
+			"trade_date": tradeDate,
+			"up": map[string]any{
+				"total": up.Total, "returned": up.ProviderReturned, "provider_timestamp": up.ProviderTimestamp,
+				"provider_report_date": up.ProviderReportDate, "fetched_at": up.FetchedAt,
+				"complete": up.Total == len(up.Items) && !up.TotalIsLowerBound,
+			},
+			"down": map[string]any{
+				"total": down.Total, "returned": down.ProviderReturned, "provider_timestamp": down.ProviderTimestamp,
+				"provider_report_date": down.ProviderReportDate, "fetched_at": down.FetchedAt,
+				"complete": down.Total == len(down.Items) && !down.TotalIsLowerBound,
+			},
+			"none_sample_symbol": absentSymbol,
+			"none_sample_status": nonePayload.LimitStatus,
+			"observed_at": nonePayload.ObservedAt,
+			"system_observed_at": nonePayload.SystemObservedAt,
+			"quality_status": nonePayload.QualityStatus,
+		}
+		return len(up.Items) + len(down.Items), nonePayload.QualityStatus, qualityNotes, nil
 	})
 
 	run("dragon_tiger", func() (int, model.QualityStatus, []string, error) {

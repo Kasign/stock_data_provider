@@ -119,6 +119,7 @@ jobs:
           MARKET_DATA_TUSHARE_TOKEN: ${{ secrets.TUSHARE_TOKEN }}
           MARKET_DATA_HITHINK_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
           MARKET_DATA_HITHINK_BASE_URL: https://fuyao.aicubes.cn
+          LIVE_HITHINK_LIMIT_POOL_TRADE_DATE: ${{ github.event.inputs.limit_pool_trade_date || '' }}
           MARKET_DATA_MX_API_KEY: ${{ secrets.MX_APIKEY }}
           MARKET_DATA_MX_API_URL: https://mkapi2.dfcfs.com/finskillshub/api/claw/query
         run: go test -run '^TestLiveProviderProbe$|^TestLiveProviderProbeQuarterlyFundamentals$|^TestLiveHithinkCapabilities$|^TestLiveTushareCapabilities$|^TestLiveTickFlowCapabilities$' -count=1 -v ./internal/marketdata/provider
