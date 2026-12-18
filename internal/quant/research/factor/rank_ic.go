@@ -18,12 +18,14 @@ var (
 )
 
 // Observation 是同一决策时点下的一只证券的因子值与未来收益。
-// FactorAvailableAt 是因子事实的业务可用时间，不是采集、入库或观察时间。
+// FactorAvailableAt 是因子事实的业务可用时间；ForwardReturnAvailableAt 是未来收益标签的业务可用时间。
+	// 两者都不是采集、入库或观察时间。
 type Observation struct {
-	Symbol            string    `json:"symbol"`
-	FactorValue       string    `json:"factor_value"`
-	FactorAvailableAt time.Time `json:"factor_available_at"`
-	ForwardReturn     string    `json:"forward_return"`
+	Symbol                   string    `json:"symbol"`
+	FactorValue              string    `json:"factor_value"`
+	FactorAvailableAt        time.Time `json:"factor_available_at"`
+	ForwardReturn            string    `json:"forward_return"`
+	ForwardReturnAvailableAt time.Time `json:"forward_return_available_at"`
 }
 
 // Request 描述一个横截面。ForwardReturn 必须是决策日之后区间的真实收益。
@@ -31,6 +33,7 @@ type Observation struct {
 type Request struct {
 	DecisionDate           string        `json:"decision_date"`
 	DecisionAsOf           time.Time     `json:"decision_as_of"`
+	ResearchSystemAsOf     time.Time     `json:"research_system_as_of"`
 	ForwardReturnStartDate string        `json:"forward_return_start_date"`
 	ForwardReturnEndDate   string        `json:"forward_return_end_date"`
 	Observations           []Observation `json:"observations"`
@@ -62,8 +65,10 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 	if err != nil || endDate.Before(startDate) {
 		return RankICResult{}, invalid("forward_return_end_date")
 	}
-	if request.DecisionAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC {
-		return RankICResult{}, invalid("decision_as_of must be UTC")
+	if request.DecisionAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
+		request.ResearchSystemAsOf.IsZero() || request.ResearchSystemAsOf.Location() != time.UTC ||
+		request.DecisionAsOf.After(request.ResearchSystemAsOf) {
+		return RankICResult{}, invalid("decision_as_of and research_system_as_of must be ordered UTC timestamps")
 	}
 	if len(request.Observations) < 3 {
 		return RankICResult{}, invalid("at least three observations are required")
@@ -85,6 +90,11 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 			observation.FactorAvailableAt.Location() != time.UTC ||
 			observation.FactorAvailableAt.After(request.DecisionAsOf) {
 			return RankICResult{}, invalid("factor value was not available at decision_as_of")
+		}
+		if observation.ForwardReturnAvailableAt.IsZero() ||
+			observation.ForwardReturnAvailableAt.Location() != time.UTC ||
+			observation.ForwardReturnAvailableAt.After(request.ResearchSystemAsOf) {
+			return RankICResult{}, invalid("forward return label was not available at research_system_as_of")
 		}
 		factorValues[index], err = parseDecimal(observation.FactorValue)
 		if err != nil {
