@@ -175,9 +175,9 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 ## Quant Research 前置卡点（QSR）
 
 - QSR-002 是 Quant 内部纯算法任务，可独立完成，不需要 Data、Researchflow 或 WebUI 接入。
-- QSR-003 在进入生产数据用例前，必须核实 Data 是否能提供历史证券池/成分、指定 DecisionAsOf 下的横截面因子事实，以及未来收益标签的来源业务可用时间。没有历史证券池证据时，只能明确限定样本，不能宣称全市场无幸存者偏差。
+- QSR-003 的 Quant 消费协议已在 `internal/quant/contract/research_snapshot.go` 和 `doc/quant/依赖/02-Quant与MarketData横截面研究数据协议.md` 定义。当前按用户要求，Quant 侧先假定 MarketData 后续提供历史证券池/成分及横截面 PIT 能力；Data 实现和真实数据验收由后续 MarketData 专项完成。在 Data 能力真实落地前，不得将 Quant 研究链路标记为生产可用。
 - QSR-006 在进入真实回测前，必须核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实。现有 Close-only 因子输入不能替代这些回测事实。
-- 以上 Data 能力尚未在本次 Quant 范围内完成逐项核验；未核验前不标记生产数据验收通过，不新增 Researchflow Stage、Result Payload 或 WebUI API。
+- QSR-006 回测事实仍需单独核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实；横截面研究协议不等于回测事实闭环。
 - QSR 任务状态和完成条件只以 `doc/quant/模块总任务规划和进度.md` 为准。
 
 
@@ -191,12 +191,22 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 本约束已纳入 `doc/quant/策略与因子研究规划.md` 和 Quant 总任务表；具体数据库 Schema/Migration 仍按真实消费者在 Quant 范围内定点设计，跨模块修改需先确认授权。
 
 
-## QSR-003 历史证券池与横截面 PIT 数据阻塞（feat/quant @ 10682a9）
+## QSR-003 历史证券池与横截面 PIT 能力历史核验（feat/quant @ 10682a9）
 
 - Data 当前 StockUniverse 由 BaoStock/Eastmoney 获取最新目录，不是历史证券池快照；BaoStock 目录按最近交易日请求、进程内缓存 6 小时、排除北交所，并将 TotalIsLowerBound 标记为 true。
 - MarketStocks 仅提供当前证券目录上的实时行情概览，不能作为历史 DecisionAsOf 的证券池。
 - Data 已有公司行动/复权因子来源 AvailableAt 历史版本及单证券交易状态 PIT，但当前核验未发现可证明指定历史日期全市场上市/退市证券全集或历史指数成分的闭环。
 - Close Series Snapshot 是单证券 Close-only 输入，不等于横截面 PIT 数据服务，也不满足完整回测 OHLC 输入。
-- 因此 QSR-003 保持阻塞，不允许使用当前证券目录回填历史全市场股票池，也不得宣称无幸存者偏差。可以先对用户显式指定证券列表做受限验证，但结果必须显式标记证券范围与样本限制。
-- 当前用户限定代码修改范围为 internal/quant/**；本轮只读核验 Data，不修改 Data。若后续确认必须新增 Data 历史证券池能力，需先明确调整跨模块代码授权与责任边界。
+- 当时基线缺少历史全市场证券池闭环；本轮用户明确要求先按 Data 将补齐该能力处理，因此 Quant 已转向冻结消费协议。该历史核验不等于当前 Data 实现状态已变化。
+- 当前代码修改范围仍限定为 `internal/quant/**`；本轮不修改 Data。MarketData 后续按协议独立实现并在 Server 侧接入。
 - Quant 现有 Quant Result Repository 可服务端保存已注册类型的不可变结果，但 strategy/backtest/evaluation 尚未注册强类型 Payload；策略定义也没有独立持久化 Repository。后续策略定义在 Quant Storage 内做最小追加式存储，不能复活旧 Owner 发布/撤销管理体系。
+
+
+## QSR-003 Quant / MarketData 协议冻结（feat/quant，2026-12-18）
+
+- Quant Contract 新增 `ResearchDataSnapshotCreator` / `ResearchDataSnapshotReader`，通过 Server Data Adapter 对接 MarketData Application Port；Quant 不 import MarketData，Data 不依赖 Quant。
+- 请求统一描述历史证券池、DecisionDate、DecisionAsOf、ResearchSystemAsOf、历史特征窗口、未来标签窗口、复权口径、必需字段和 Data Provider allowlist。
+- Data 返回单一不可变横截面 Snapshot，包含完整证券成员列表、每证券 FeatureBars / OutcomeBars、精确 Decimal Evidence、业务可用时间、来源引用、质量原因和同一交易日历引用。
+- FeatureBars 只允许 TradeDate <= DecisionDate 且 BusinessAvailableAt <= DecisionAsOf；OutcomeBars 必须 TradeDate > DecisionDate 且 BusinessAvailableAt <= ResearchSystemAsOf。采集/入库/观察时间只作审计。
+- 每个历史证券池成员都必须保留一条证券记录；缺行情不得静默删股。全 A 股/指数股票池要求 UniverseComplete=true，显式证券清单逐个返回。
+- Data 实现、Server Adapter、Researchflow Stage 和真实 PIT 数据验收尚未完成；Quant 侧协议与 DTO 不代表生产研究已可用。
