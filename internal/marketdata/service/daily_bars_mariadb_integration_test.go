@@ -262,12 +262,11 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			NormalizationVer: normalize.Version,
 		}
 	}
-	// 缺少来源数据就绪时间的历史日线不能仅凭 trade_date 或本地采集时间进入 PIT。
-	unknownTime := makeBar("2026-12-11", 1490)
-	unknownTime.Source = "unknown-time-provider"
-	unknownTime.SourceVersion = "unknown-time-adapter-v1"
-	if err := store.UpsertBars(ctx, []model.DailyBar{unknownTime}); err != nil {
-		t.Fatalf("seed historical revision without provider time: %v", err)
+	// 12 月 16 日才采集的 12 月 11 日日线，按 trade_date 仍可用于 12 月 11 日收盘后的研究。
+	historical := makeBar("2026-12-11", 1500)
+	future := makeBar("2026-12-12", 1510)
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, future}); err != nil {
+		t.Fatalf("seed late-collected historical and future trade-date bars: %v", err)
 	}
 
 	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}
@@ -280,30 +279,7 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 		&testTradingCalendarProvider{snapshot: incrementalTestCalendar("2026-12-11", "2026-12-11")},
 	})
 
-	if _, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff); err == nil ||
-		!strings.Contains(err.Error(), "source_business_available_time_unknown") {
-		t.Fatalf("historical revision without ProviderTime must fail closed with a source-time diagnostic, got %v", err)
-	}
-
-	sourceReadyAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
-	lateRevisionReadyAt := time.Date(2026, 12, 12, 7, 0, 0, 0, time.UTC)
-	historical := makeBar("2026-12-11", 1500)
-	historical.ProviderTime = &sourceReadyAt
-	lateRevision := makeBar("2026-12-11", 1490)
-	lateRevision.SourceVersion = "historical-pit-adapter-v2"
-	lateRevision.FetchedAt = lateCollectedAt.Add(time.Minute)
-	lateRevision.NormalizedAt = lateRevision.FetchedAt
-	lateRevision.SystemObservedAt = &lateRevision.FetchedAt
-	lateRevision.ProviderTime = &lateRevisionReadyAt
-	future := makeBar("2026-12-12", 1510)
-	future.ProviderTime = &lateRevisionReadyAt
-	if err := store.UpsertBars(ctx, []model.DailyBar{historical, lateRevision, future}); err != nil {
-		t.Fatalf("seed late-collected historical and later-source revisions: %v", err)
-	}
-
-	bars, _, err := svc.DailyBarsAsOf(
-		ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff,
-	)
+	bars, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff)
 	if err != nil {
 		t.Fatalf("DailyBarsAsOf rejected a real historical trade date collected later: %v", err)
 	}
@@ -314,14 +290,30 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 		bars[0].SystemObservedAt == nil || !bars[0].SystemObservedAt.Equal(lateCollectedAt) {
 		t.Fatalf("late collection audit timestamps were not preserved: %+v", bars[0])
 	}
-	if bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(sourceReadyAt) {
-		t.Fatalf("PIT selected source data-ready time=%v, want pre-cutoff revision %s", bars[0].ProviderTime, sourceReadyAt)
-	}
 	if bars[0].FetchedAt.Before(cutoff) {
 		t.Fatalf("fixture must prove collection happened after cutoff: fetched_at=%s cutoff=%s", bars[0].FetchedAt, cutoff)
 	}
 
-	// 历史修订即使缺少本地采集/归一化/观察时间，也不能因此被排除；来源业务时间仍是准入依据。
+	// 同一来源、同一交易日出现不同业务内容时，不能用后采集时间推断哪一版在研究时点有效。
+	conflictingRevision := makeBar("2026-12-11", 1490)
+	conflictingRevision.SourceVersion = "historical-pit-adapter-v2"
+	conflictingRevision.FetchedAt = lateCollectedAt.Add(time.Minute)
+	conflictingRevision.NormalizedAt = conflictingRevision.FetchedAt
+	conflictingRevision.SystemObservedAt = &conflictingRevision.FetchedAt
+	if err := store.UpsertBars(ctx, []model.DailyBar{conflictingRevision}); err != nil {
+		t.Fatalf("seed conflicting historical revision: %v", err)
+	}
+	if _, _, err := svc.DailyBarsAsOf(ctx, "600519.SH", "", "", 1, model.AdjustmentNone, cutoff); err == nil ||
+		!strings.Contains(err.Error(), "revision") {
+		t.Fatalf("conflicting historical business revisions must fail as ambiguous, got %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM market_data_daily_bar_versions
+WHERE symbol=? AND trade_date=? AND source=? AND close_price=?`,
+		"600519.SH", "2026-12-11", historical.Source, conflictingRevision.Close); err != nil {
+		t.Fatalf("remove conflicting revision fixture: %v", err)
+	}
+
+	// 本地采集、归一化和观察时间缺失也不能改变历史日 K 的业务准入。
 	if _, err := db.ExecContext(ctx, `UPDATE market_data_daily_bar_versions
 SET metadata=JSON_REMOVE(metadata, '$.fetched_at', '$.normalized_at', '$.system_observed_at')
 WHERE symbol=? AND trade_date=? AND source=? AND close_price=?`,
@@ -338,7 +330,7 @@ WHERE symbol=? AND trade_date=? AND source=? AND close_price=?`,
 	if !bars[0].FetchedAt.IsZero() || !bars[0].NormalizedAt.IsZero() || bars[0].SystemObservedAt != nil {
 		t.Fatalf("fixture unexpectedly retained removed audit timestamps: %+v", bars[0])
 	}
-	if bars[0].RecordedAt == nil || bars[0].ProviderTime == nil || !bars[0].ProviderTime.Equal(sourceReadyAt) {
-		t.Fatalf("PIT must retain independent database/source audit timestamps: %+v", bars[0])
+	if bars[0].RecordedAt == nil {
+		t.Fatalf("PIT must retain database audit timestamp: %+v", bars[0])
 	}
 }
