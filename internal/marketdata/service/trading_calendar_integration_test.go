@@ -142,7 +142,7 @@ func TestTradingCalendarAsOfUsesLatestHistoricalRepositoryVersionWithoutLiveProv
 	first.TotalDays, first.TradingDays = 3, 2
 	first.FetchedAt = asOf.Add(-2 * time.Minute)
 	firstObserved := asOf.Add(-time.Minute)
-	firstRef, _, err := store.SaveTradingCalendarSnapshot(ctx, first, firstObserved)
+	_, _, err = store.SaveTradingCalendarSnapshot(ctx, first, firstObserved)
 	if err != nil {
 		t.Fatalf("save calendar visible at as_of: %v", err)
 	}
