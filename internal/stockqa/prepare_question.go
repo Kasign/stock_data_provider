@@ -134,7 +134,7 @@ func PrepareQuestion(
 				switch resolution.Status {
 				case SecurityAmbiguous, SecurityNeedsRefinement, SecurityNotFound, SecurityDegraded:
 					return PreparedQuestion{
-						Status:             PreparationNeedsClarification, SecurityResolution: securityResolution,
+						Status: PreparationNeedsClarification, SecurityResolution: securityResolution,
 						Message: resolution.Reason,
 					}, nil
 				default:
@@ -177,7 +177,7 @@ func PrepareQuestion(
 		}
 		if domain == DomainQuote && (analysisTime.AsOf.Before(analysisTime.SystemAsOf) || analysisTime.WindowFrom != nil) {
 			return PreparedQuestion{
-				Status: PreparationNeedsClarification,
+				Status:             PreparationNeedsClarification,
 				SecurityResolution: securityResolution,
 				Message:            "当前行情只支持当前时点；查询历史日期或时间范围时，请明确询问历史行情",
 			}, nil
