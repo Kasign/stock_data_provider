@@ -6,10 +6,12 @@ class FakeElement {
   constructor(tagName) {
     this.tagName = tagName;
     this.children = [];
-    this.textContent = "";
+    this._textContent = "";
     this.className = "";
     this.hidden = false;
   }
+  get textContent() { return this._textContent + this.children.map(node => node.textContent || "").join(""); }
+  set textContent(value) { this._textContent = String(value ?? ""); }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
 }
@@ -273,3 +275,26 @@ test("projectReportView 展示安全的 LLM 失败诊断", () => {
   assert.ok(section.children.some(item => item.textContent.includes("60000 ms")));
 });
 
+
+
+test("renderRunReportView 将结论、时间、新闻证据和引用按阅读层级展示", () => {
+  const document = new FakeDocument();
+  const view = projectReportView(validEnvelope());
+  renderRunReportView({ document, view, runStatusLabel: "已完成" });
+  const root = document.querySelector("#task-result-structured");
+  const conclusion = root.children.find(section => section.className.includes("report-conclusion"));
+  assert.ok(conclusion);
+  assert.match(conclusion.textContent, /2026-12-05T06:00:00Z/);
+  assert.match(conclusion.textContent, /run_result_01/);
+  const news = root.children.find(section => section.className.includes("report-news"));
+  assert.ok(news);
+  assert.match(news.textContent, /发布时间（UTC）/);
+  assert.match(news.textContent, /可见时间 available_at（UTC）/);
+  assert.match(news.textContent, /ev_1/);
+  const sources = root.children.find(section => section.className.includes("report-sources"));
+  assert.match(sources.textContent, /新闻结论（1）/);
+  assert.match(sources.textContent, /量化结果（1）/);
+  const quant = root.children.find(section => section.className.includes("report-quant"));
+  assert.match(quant.textContent, /600519.SH/);
+  assert.match(quant.textContent, /12.5/);
+});
