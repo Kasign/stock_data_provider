@@ -13,6 +13,8 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 )
 
+func stringPointer(value string) *string { return &value }
+
 func validFactorResearchPayload(t *testing.T) FactorResearchPayload {
 	t.Helper()
 	rankIC := 0.625
@@ -27,6 +29,14 @@ func validFactorResearchPayload(t *testing.T) FactorResearchPayload {
 		ForwardReturnEndDate:     "2026-11-30",
 		SampleCount:              20,
 		RankIC:                   &rankIC,
+		GroupCount:               3,
+		GroupReturnStatus:        "completed",
+		Groups: []FactorResearchGroupReturn{
+			{Group: 1, SampleCount: 7, Return: stringPointer("0.010000000000")},
+			{Group: 2, SampleCount: 7, Return: stringPointer("0.020000000000")},
+			{Group: 3, SampleCount: 6, Return: stringPointer("0.030000000000")},
+		},
+		TopBottomSpread: stringPointer("0.020000000000"),
 		Exclusions: []FactorResearchExclusion{
 			{Symbol: "600001.SH", ReasonCode: "feature_window_unavailable"},
 		},
@@ -43,7 +53,7 @@ func TestFactorResearchPayloadIsRegisteredAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := DecodePayload("factor_research", "1.0.0", raw)
+	decoded, err := DecodePayload("factor_research", "2.0.0", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +81,8 @@ func TestFactorResearchRecordPersistsThroughExistingResultRepositoryPort(t *test
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
 		SchemaVersion:        EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion:     "rank-ic.v1",
+		PayloadSchemaVersion: "2.0.0",
+		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: "sha256:factor-research-params",
 		SystemAsOf:           asOf,
 		InputSnapshotRefs:    []string{payload.SnapshotRef},
@@ -130,6 +140,9 @@ func TestFactorResearchInsufficientSampleHasNoRankIC(t *testing.T) {
 	value := validFactorResearchPayload(t)
 	value.SampleCount = 2
 	value.RankIC = nil
+	value.GroupReturnStatus = "insufficient_sample"
+	value.Groups = []FactorResearchGroupReturn{{Group: 1}, {Group: 2}, {Group: 3}}
+	value.TopBottomSpread = nil
 	if _, err := NewFactorResearchPayload(value); err != nil {
 		t.Fatalf("insufficient sample payload rejected: %v", err)
 	}
@@ -157,7 +170,7 @@ func TestFactorResearchRecordRejectsManifestMismatch(t *testing.T) {
 
 func TestFactorResearchPayloadMatchesGolden(t *testing.T) {
 	payload := validFactorResearchPayload(t)
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-rank-ic-1.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-group-returns-2.0.0.golden.json")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read factor research golden: %v", err)
@@ -188,5 +201,40 @@ func TestDecodeFactorResearchPayloadRejectsMissingRequiredFields(t *testing.T) {
 	}
 	if _, err := DecodeFactorResearchPayload(missingRankIC); !errors.Is(err, ErrInvalidFactorResearchPayload) {
 		t.Fatalf("missing rank_ic error = %v", err)
+	}
+}
+
+func TestFactorResearchPayloadRejectsInconsistentGroupReturns(t *testing.T) {
+	base := validFactorResearchPayload(t)
+	mutations := []struct {
+		name string
+		mutate func(*FactorResearchPayload)
+	}{
+		{"wrong group index", func(v *FactorResearchPayload) { v.Groups[0].Group = 2 }},
+		{"sample count mismatch", func(v *FactorResearchPayload) { v.Groups[0].SampleCount++ }},
+		{"missing non-empty return", func(v *FactorResearchPayload) { v.Groups[0].Return = nil }},
+		{"invalid decimal precision", func(v *FactorResearchPayload) { v.Groups[0].Return = stringPointer("0.01") }},
+		{"spread without endpoint", func(v *FactorResearchPayload) { v.TopBottomSpread = nil }},
+	}
+	for _, tc := range mutations {
+		t.Run(tc.name, func(t *testing.T) {
+			value := cloneFactorResearchPayload(base)
+			tc.mutate(&value)
+			if _, err := NewFactorResearchPayload(value); !errors.Is(err, ErrInvalidFactorResearchPayload) {
+				t.Fatalf("error = %v, want invalid payload", err)
+			}
+		})
+	}
+}
+
+func TestFactorResearchInsufficientGroupSampleKeepsEmptyGroupSlots(t *testing.T) {
+	value := validFactorResearchPayload(t)
+	value.SampleCount = 2
+	value.RankIC = nil
+	value.GroupReturnStatus = "insufficient_sample"
+	value.Groups = []FactorResearchGroupReturn{{Group: 1}, {Group: 2}, {Group: 3}}
+	value.TopBottomSpread = nil
+	if _, err := NewFactorResearchPayload(value); err != nil {
+		t.Fatalf("insufficient group sample payload rejected: %v", err)
 	}
 }

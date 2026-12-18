@@ -15,7 +15,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-const factorResearchAlgorithmVersion = "rank-ic.v1"
+const factorResearchAlgorithmVersion = "factor-research.v2"
 
 var (
 	ErrInvalidCreateFactorResearchRequest = errors.New("invalid Quant FactorResearch request")
@@ -25,6 +25,7 @@ var (
 // CreateFactorResearchRequest 描述一次单因子、单决策日、单未来收益窗口的横截面研究。
 type CreateFactorResearchRequest struct {
 	FactorCode      string
+	GroupCount      int
 	SnapshotRequest researchdata.ResearchDataSnapshotRequest
 }
 
@@ -70,7 +71,7 @@ func (service *CreateFactorResearchService) Execute(
 ) (FactorResearchExecutionResult, error) {
 	if service == nil || service.creator == nil || service.reader == nil || service.persister == nil ||
 		ctx == nil || strings.TrimSpace(request.FactorCode) == "" || request.FactorCode != strings.TrimSpace(request.FactorCode) ||
-		request.SnapshotRequest.Validate() != nil {
+		request.GroupCount < 2 || request.GroupCount > 20 || request.SnapshotRequest.Validate() != nil {
 		return FactorResearchExecutionResult{}, ErrInvalidCreateFactorResearchRequest
 	}
 	if err := ctx.Err(); err != nil {
@@ -120,6 +121,29 @@ func (service *CreateFactorResearchService) Execute(
 		return FactorResearchExecutionResult{}, fmt.Errorf("build PIT Rank IC input: %w", err)
 	}
 
+	groupObservations := make([]researchfactor.GroupObservation, 0, len(built.Request.Observations))
+	for _, observation := range built.Request.Observations {
+		groupObservations = append(groupObservations, researchfactor.GroupObservation{
+			Symbol: observation.Symbol, FactorValue: observation.FactorValue, ForwardReturn: observation.ForwardReturn,
+		})
+	}
+	groupStatus := "insufficient_sample"
+	groupResult := researchfactor.GroupReturnResult{
+		GroupCount: request.GroupCount,
+		SampleCount: len(groupObservations),
+		Groups: make([]researchfactor.GroupReturn, request.GroupCount),
+	}
+	for index := range groupResult.Groups {
+		groupResult.Groups[index].Group = index + 1
+	}
+	if len(groupObservations) >= request.GroupCount {
+		groupResult, err = researchfactor.AnalyzeGroupReturns(groupObservations, request.GroupCount)
+		if err != nil {
+			return FactorResearchExecutionResult{}, fmt.Errorf("analyze factor group returns: %w", err)
+		}
+		groupStatus = "completed"
+	}
+
 	var rankIC *float64
 	resultStatus := "insufficient_sample"
 	if len(built.Request.Observations) >= 3 {
@@ -151,6 +175,10 @@ func (service *CreateFactorResearchService) Execute(
 		ForwardReturnEndDate:     built.Request.ForwardReturnEndDate,
 		SampleCount:              len(built.Request.Observations),
 		RankIC:                   rankIC,
+		GroupCount:               request.GroupCount,
+		GroupReturnStatus:        groupStatus,
+		Groups:                   mapFactorResearchGroups(groupResult.Groups),
+		TopBottomSpread:          groupResult.TopBottomSpread,
 		Exclusions:               exclusions,
 	})
 	if err != nil {
@@ -165,7 +193,7 @@ func (service *CreateFactorResearchService) Execute(
 		QualityStatus:        snapshot.QualityStatus,
 		ResultStatus:         resultStatus,
 		SchemaVersion:        result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
+		PayloadSchemaVersion: "2.0.0",
 		AlgorithmVersion:     factorResearchAlgorithmVersion,
 		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:           request.SnapshotRequest.ResearchSystemAsOf,
@@ -183,6 +211,7 @@ func (service *CreateFactorResearchService) Execute(
 
 type factorResearchParameterSet struct {
 	FactorCode               string   `json:"factor_code"`
+	GroupCount               int      `json:"group_count"`
 	UniverseKind             string   `json:"universe_kind"`
 	UniverseIndexCode        string   `json:"universe_index_code,omitempty"`
 	UniverseSymbols          []string `json:"universe_symbols,omitempty"`
@@ -201,6 +230,7 @@ type factorResearchParameterSet struct {
 func factorResearchParameterFingerprint(request CreateFactorResearchRequest) (string, error) {
 	parameters := factorResearchParameterSet{
 		FactorCode:               request.FactorCode,
+		GroupCount:               request.GroupCount,
 		UniverseKind:             string(request.SnapshotRequest.Universe.Kind),
 		UniverseIndexCode:        request.SnapshotRequest.Universe.IndexCode,
 		UniverseSymbols:          append([]string{}, request.SnapshotRequest.Universe.Symbols...),
@@ -219,4 +249,14 @@ func factorResearchParameterFingerprint(request CreateFactorResearchRequest) (st
 		return "", err
 	}
 	return manifest.FingerprintPayload(raw)
+}
+
+func mapFactorResearchGroups(groups []researchfactor.GroupReturn) []result.FactorResearchGroupReturn {
+	mapped := make([]result.FactorResearchGroupReturn, len(groups))
+	for index, group := range groups {
+		mapped[index] = result.FactorResearchGroupReturn{
+			Group: group.Group, SampleCount: group.SampleCount, Return: group.Return,
+		}
+	}
+	return mapped
 }

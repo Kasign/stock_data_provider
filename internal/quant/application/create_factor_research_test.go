@@ -187,6 +187,7 @@ func TestCreateFactorResearchServicePersistsRankICResult(t *testing.T) {
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	})
 	if err != nil {
@@ -232,6 +233,7 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	service, _, _, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	})
 	if err != nil {
@@ -252,6 +254,7 @@ func TestCreateFactorResearchServiceDoesNotPersistOnDataFailure(t *testing.T) {
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, readerErr)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, readerErr) {
 		t.Fatalf("Execute() error = %v, want reader error", err)
@@ -270,6 +273,7 @@ func TestCreateFactorResearchServiceRejectsMismatchedSnapshotRef(t *testing.T) {
 	reader.snapshot.SnapshotRef = "data_snapshot:other"
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidFactorResearchSnapshot) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidFactorResearchSnapshot", err)
@@ -282,6 +286,7 @@ func TestCreateFactorResearchServiceRejectsInvalidRequestBeforeDataAccess(t *tes
 	request.ForwardReturnTradingDays = 0
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorResearchRequest", err)
@@ -298,6 +303,7 @@ func TestCreateFactorResearchServiceRejectsCanceledContextBeforeDataAccess(t *te
 	cancel()
 	if _, err := service.Execute(ctx, CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute() error = %v, want context.Canceled", err)
@@ -328,6 +334,7 @@ func TestCreateFactorResearchServiceRejectsUnsupportedFactorBeforeDataAccess(t *
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "unsupported_factor",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorResearchRequest", err)
@@ -344,6 +351,7 @@ func TestCreateFactorResearchServiceDoesNotReadWhenSnapshotCreationFails(t *test
 	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, creatorErr, nil)
 	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
 		FactorCode:      "momentum_5d",
+		GroupCount:      3,
 		SnapshotRequest: request,
 	}); !errors.Is(err, creatorErr) {
 		t.Fatalf("Execute() error = %v, want creator error", err)
@@ -352,4 +360,30 @@ func TestCreateFactorResearchServiceDoesNotReadWhenSnapshotCreationFails(t *test
 		t.Fatalf("snapshot creation failure must stop the pipeline; create:%d read:%d records:%d",
 			creator.requests, reader.calls, len(repository.records))
 	}
+}
+
+func TestCreateFactorResearchServiceRejectsInvalidGroupCountBeforeDataAccess(t *testing.T) {
+	request, snapshot := factorResearchFixture()
+	service, creator, reader, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
+	if _, err := service.Execute(context.Background(), CreateFactorResearchRequest{
+		FactorCode: "momentum_5d", GroupCount: 1, SnapshotRequest: request,
+	}); !errors.Is(err, ErrInvalidCreateFactorResearchRequest) {
+		t.Fatalf("Execute() error = %v, want invalid request", err)
+	}
+	if creator.requests != 0 || reader.calls != 0 || len(repository.records) != 0 {
+		t.Fatalf("invalid GroupCount must not access Data or Repository")
+	}
+}
+
+func TestFactorResearchParameterFingerprintIncludesGroupCount(t *testing.T) {
+	request, _ := factorResearchFixture()
+	first, err := factorResearchParameterFingerprint(CreateFactorResearchRequest{
+		FactorCode: "momentum_5d", GroupCount: 3, SnapshotRequest: request,
+	})
+	if err != nil { t.Fatal(err) }
+	second, err := factorResearchParameterFingerprint(CreateFactorResearchRequest{
+		FactorCode: "momentum_5d", GroupCount: 4, SnapshotRequest: request,
+	})
+	if err != nil { t.Fatal(err) }
+	if first == second { t.Fatal("GroupCount change did not change parameter fingerprint") }
 }
