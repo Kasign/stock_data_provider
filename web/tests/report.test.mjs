@@ -206,7 +206,8 @@ test("exports complete Researchflow report source and risk detail fields", () =>
   });
   for (const value of ["规则集版本：rules/2", "观测值：31", "预期范围：0-20", "规则引用：rule\\_1",
     "处理建议代码：reduce\\_exposure", "上下文版本：3", "Quant 快照引用：",
-    "News ID：news\\_1", "原文链接：https://example.com/news", "结果 ID：q\\_1", "输入快照引用：snap\\_1"]) {
+    "News ID：news\\_1", "原文链接：https://example.com/news", "结果 ID：q\\_1"]) {
     assert.ok(markdown.includes(value), "缺少导出字段 " + value + "\\n" + markdown);
   }
+  assert.ok(markdown.includes('["snap_1"]'), "量化输入快照引用应保留完整数组");
 });
