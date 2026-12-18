@@ -162,18 +162,19 @@ function projectRisk(value) {
 
 function projectSources(value) {
   const sources = requireObject(value, "sources");
-  const contextVersion = sources.context_version;
-  if (contextVersion !== undefined && contextVersion !== null &&
-      (!Number.isInteger(contextVersion) || contextVersion < 0)) throw fail("sources.context_version 必须是非负整数");
+  if (!nonEmptyString(sources.context_id)) throw fail("sources.context_id 必须非空");
+  if (!Number.isInteger(sources.context_version) || sources.context_version < 1) {
+    throw fail("sources.context_version 必须是正整数");
+  }
   return {
-    contextId: nonEmptyString(sources.context_id) ? sources.context_id : "",
-    contextVersion: contextVersion ?? null,
-    contextSourceRefs: stringList(sources.context_source_refs ?? [], "sources.context_source_refs"),
-    contextEvidenceRefs: stringList(sources.context_evidence_refs ?? [], "sources.context_evidence_refs"),
-    evidenceRefs: stringList(sources.evidence_refs ?? [], "sources.evidence_refs"),
-    claimRefs: stringList(sources.claim_refs ?? [], "sources.claim_refs"),
-    quantResultRefs: stringList(sources.quant_result_refs ?? [], "sources.quant_result_refs"),
-    quantSnapshotRefs: stringList(sources.quant_snapshot_refs ?? [], "sources.quant_snapshot_refs")
+    contextId: sources.context_id,
+    contextVersion: sources.context_version,
+    contextSourceRefs: stringList(sources.context_source_refs, "sources.context_source_refs"),
+    contextEvidenceRefs: stringList(sources.context_evidence_refs, "sources.context_evidence_refs"),
+    evidenceRefs: stringList(sources.evidence_refs, "sources.evidence_refs"),
+    claimRefs: stringList(sources.claim_refs, "sources.claim_refs"),
+    quantResultRefs: stringList(sources.quant_result_refs, "sources.quant_result_refs"),
+    quantSnapshotRefs: stringList(sources.quant_snapshot_refs, "sources.quant_snapshot_refs")
   };
 }
 
