@@ -137,17 +137,17 @@ func closeSeriesSnapshotTestInput(t *testing.T) DailyBarsCloseSeriesInput {
 	return input
 }
 
-func TestDailyBarsCloseSeriesSnapshotRejectsMissingOrFutureProviderTime(t *testing.T) {
+func TestDailyBarsCloseSeriesSnapshotAllowsLateLocalCollectionAudit(t *testing.T) {
 	input := closeSeriesSnapshotTestInput(t)
-	input.Payload.Bars[0].ProviderTime = nil
-	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err == nil {
-		t.Fatal("snapshot accepted a bar without source data-ready time")
+	// 历史日 K 可以事后采集；本地采集时间晚于研究截止不改变其交易日期。
+	if input.Payload.Bars[0].FetchedAt == nil {
+		t.Fatal("test fixture must retain fetched_at audit evidence")
 	}
-
-	input = closeSeriesSnapshotTestInput(t)
-	future := input.SystemAsOf.Add(time.Second).Format(time.RFC3339Nano)
-	input.Payload.Bars[0].ProviderTime = &future
-	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err == nil {
-		t.Fatal("snapshot accepted a source data-ready time after system_as_of")
+	fetchedAt, err := time.Parse(time.RFC3339Nano, *input.Payload.Bars[0].FetchedAt)
+	if err != nil || !fetchedAt.After(input.SystemAsOf) {
+		t.Fatalf("fixture fetched_at = %v, want later than research cutoff %s", input.Payload.Bars[0].FetchedAt, input.SystemAsOf)
+	}
+	if _, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis"); err != nil {
+		t.Fatalf("snapshot must accept historical bars collected after the research cutoff: %v", err)
 	}
 }
