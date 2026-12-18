@@ -98,7 +98,7 @@ func PrepareQuestion(
 		}, nil
 	case InterpretationUnsupported:
 		return PreparedQuestion{
-			Status: PreparationUnsupported,
+			Status:  PreparationUnsupported,
 			Message: "当前暂不支持此类问股问题",
 		}, nil
 	case InterpretationReady:
