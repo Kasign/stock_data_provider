@@ -50,7 +50,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 		case DomainGeneral:
 			hasGeneral = true
 		case DomainNews:
-			return errors.New("新闻检索暂不可用：等待 News 证券关联与 PIT 查询契约完成")
+			return errors.New("新闻检索暂不可用：等待 Research 新闻-证券关联 Evidence 查询契约完成")
 		case DomainResearch, DomainQuant:
 			return errors.New("既有研究/量化结果读取暂不可用：等待 SQA-005 完成")
 		default:
