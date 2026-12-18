@@ -158,5 +158,38 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 			return errors.New("WindowFrom 不能晚于 AsOf")
 		}
 	}
+
+	location, err := platformtime.LoadLocation(marketTimezone)
+	if err != nil {
+		return fmt.Errorf("加载中国市场时区失败: %w", err)
+	}
+	switch value.Mode {
+	case AnalysisTimeDate:
+		// 日期模式只允许“今天”的服务端当前时点，或历史日期的北京时间日终边界。
+		if value.AsOf.Equal(value.SystemAsOf) {
+			return nil
+		}
+		localAsOf := value.AsOf.In(location)
+		localSystemAsOf := value.SystemAsOf.In(location)
+		if !localAsOf.Before(localSystemAsOf) || localAsOf.Hour() != 23 ||
+			localAsOf.Minute() != 59 || localAsOf.Second() != 59 || localAsOf.Nanosecond() != 0 {
+			return errors.New("日期模式的 AsOf 必须是当前服务端时点或历史日期的北京时间 23:59:59")
+		}
+	case AnalysisTimeLookback:
+		if !value.AsOf.Equal(value.SystemAsOf) {
+			return errors.New("近 N 天模式的 AsOf 必须等于 SystemAsOf")
+		}
+		localFrom := value.WindowFrom.In(location)
+		if localFrom.Hour() != 0 || localFrom.Minute() != 0 || localFrom.Second() != 0 || localFrom.Nanosecond() != 0 {
+			return errors.New("近 N 天模式的 WindowFrom 必须是北京时间自然日开始")
+		}
+		fromDate := time.Date(localFrom.Year(), localFrom.Month(), localFrom.Day(), 0, 0, 0, 0, time.UTC)
+		toLocal := value.AsOf.In(location)
+		toDate := time.Date(toLocal.Year(), toLocal.Month(), toLocal.Day(), 0, 0, 0, 0, time.UTC)
+		calendarDays := int(toDate.Sub(fromDate)/(24*time.Hour)) + 1
+		if calendarDays < 1 || calendarDays > 365 {
+			return errors.New("近 N 天模式的自然日范围必须在 1–365 天之间")
+		}
+	}
 	return nil
 }

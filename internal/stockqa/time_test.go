@@ -184,6 +184,31 @@ func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 	}
 }
 
+func TestValidateAnalysisTimeEnforcesCalendarDateAndLookbackSemantics(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	invalidDate := AnalysisTime{SystemAsOf: now, AsOf: now.Add(-time.Hour), Mode: AnalysisTimeDate}
+	if err := ValidateAnalysisTime(invalidDate); err == nil {
+		t.Fatal("date mode with an arbitrary intraday AsOf unexpectedly accepted")
+	}
+
+	validHistoricalDate := AnalysisTime{SystemAsOf: now, AsOf: time.Date(2026, 12, 17, 15, 59, 59, 0, time.UTC), Mode: AnalysisTimeDate}
+	if err := ValidateAnalysisTime(validHistoricalDate); err != nil {
+		t.Fatalf("historical date end-of-day rejected: %v", err)
+	}
+
+	nonMidnight := now.Add(-24 * time.Hour)
+	invalidLookback := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &nonMidnight, Mode: AnalysisTimeLookback}
+	if err := ValidateAnalysisTime(invalidLookback); err == nil {
+		t.Fatal("lookback with a non-midnight WindowFrom unexpectedly accepted")
+	}
+
+	tooWideStart := time.Date(2025, 12, 17, 16, 0, 0, 0, time.UTC)
+	tooWide := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &tooWideStart, Mode: AnalysisTimeLookback}
+	if err := ValidateAnalysisTime(tooWide); err == nil {
+		t.Fatal("lookback wider than 365 natural days unexpectedly accepted")
+	}
+}
+
 func TestValidateAnalysisTimeRejectsFutureAndReversedWindow(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	future := AnalysisTime{SystemAsOf: now, AsOf: now.Add(time.Second), Mode: AnalysisTimeInstant}
