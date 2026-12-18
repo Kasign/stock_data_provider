@@ -308,7 +308,7 @@ func TestCreateFactorResearchServiceRejectsCanceledContextBeforeDataAccess(t *te
 }
 
 func TestCreateFactorResearchServiceRejectsNilDependencies(t *testing.T) {
-	request, snapshot := factorResearchFixture()
+	_, snapshot := factorResearchFixture()
 	creator := &factorResearchSnapshotCreatorStub{references: contract.ResearchDataSnapshotReferences{SnapshotRef: snapshot.SnapshotRef, AuthorizationRef: "authorization:test"}}
 	reader := &factorResearchSnapshotReaderStub{snapshot: snapshot}
 	repository := result.NewMemoryRepository()
