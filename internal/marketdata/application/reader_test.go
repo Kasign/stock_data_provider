@@ -87,12 +87,13 @@ func (f *fakeDataService) ValuationsAsOf(_ context.Context, _ []string, asOf tim
 func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	observedAt := now.Add(time.Minute)
+	recordedAt := now.Add(2 * time.Minute)
 	closeValue := 10.5
 	bar := model.DailyBar{
 		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
 		Open: 10, High: 11, Low: 9, Close: closeValue,
 		Source: "fixture", SourceVersion: "fixture-v1", FetchedAt: now,
-		NormalizedAt: now, SystemObservedAt: &observedAt,
+		NormalizedAt: now, RecordedAt: &recordedAt, SystemObservedAt: &observedAt,
 		QualityStatus: model.QualityValid, NormalizationVer: "norm-v1",
 	}
 	currentCoverage := service.DailyBarCoverageEvidence{
@@ -131,6 +132,7 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		t.Fatalf("GetDailyBarsV2(PIT) error = %v", err)
 	}
 	if pit.TradingCalendarRef == nil || *pit.TradingCalendarRef != pitCoverage.CalendarRef ||
+		pit.Bars[0].RecordedAt == nil || !pit.Bars[0].RecordedAt.Equal(recordedAt) ||
 		pit.CoverageEvidence.CalendarQualityStatus != app.QualityValid ||
 		len(pit.CoverageEvidence.Warnings) != 1 ||
 		pit.Warnings[0] != "calendar_fixture_note" {
