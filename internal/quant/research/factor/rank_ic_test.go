@@ -12,12 +12,13 @@ func validRequest() Request {
 	availableAt := asOf.Add(-time.Hour)
 	return Request{
 		DecisionDate: "2026-12-11", DecisionAsOf: asOf,
+		ResearchSystemAsOf: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
 		ForwardReturnStartDate: "2026-12-14", ForwardReturnEndDate: "2026-12-18",
 		Observations: []Observation{
-			{Symbol: "000001.SZ", FactorValue: "1.0000000000001", FactorAvailableAt: availableAt, ForwardReturn: "0.01"},
-			{Symbol: "000002.SZ", FactorValue: "2", FactorAvailableAt: availableAt, ForwardReturn: "0.02"},
-			{Symbol: "600000.SH", FactorValue: "3", FactorAvailableAt: availableAt, ForwardReturn: "0.03"},
-			{Symbol: "600001.SH", FactorValue: "4", FactorAvailableAt: availableAt, ForwardReturn: "0.04"},
+			{Symbol: "000001.SZ", FactorValue: "1.0000000000001", FactorAvailableAt: availableAt, ForwardReturn: "0.01", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
+			{Symbol: "000002.SZ", FactorValue: "2", FactorAvailableAt: availableAt, ForwardReturn: "0.02", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
+			{Symbol: "600000.SH", FactorValue: "3", FactorAvailableAt: availableAt, ForwardReturn: "0.03", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
+			{Symbol: "600001.SH", FactorValue: "4", FactorAvailableAt: availableAt, ForwardReturn: "0.04", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
 		},
 	}
 }
@@ -66,6 +67,14 @@ func TestAnalyzeRankICRejectsFutureFactorAndReturnLookahead(t *testing.T) {
 	request.ForwardReturnStartDate = request.DecisionDate
 	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
 		t.Fatalf("expected forward return to start after decision date, got %v", err)
+	}
+}
+
+func TestAnalyzeRankICRejectsLabelsUnavailableAtResearchAsOf(t *testing.T) {
+	request := validRequest()
+	request.Observations[0].ForwardReturnAvailableAt = request.ResearchSystemAsOf.Add(time.Nanosecond)
+	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
+		t.Fatalf("expected unavailable future label rejection, got %v", err)
 	}
 }
 
