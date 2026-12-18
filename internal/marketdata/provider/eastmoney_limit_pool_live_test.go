@@ -13,36 +13,34 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 )
 
-// liveLimitPoolProbeSymbols 是用于验证「未在池内 → none」的候选证券。
-// 它们都是主板大盘股，同日既涨停又跌停不可能发生；若某个候选恰好在池内，
-// 用例会顺延到下一个候选，而不是放宽断言。
+// liveLimitPoolProbeSymbols 用于在真实完整池中选择一个未出现的证券，检查事实构建的时间门槛。
+// 它们都是主板大盘股，同日既涨停又跌停不可能发生；若候选恰好在池内则顺延选择。
 var liveLimitPoolProbeSymbols = []string{"600519.SH", "601398.SH", "600036.SH", "000001.SZ", "000858.SZ"}
 
 type liveLimitPoolReport struct {
-	Probe               string   `json:"probe"`
-	TradeDate           string   `json:"trade_date"`
-	UpPoolTotal         int      `json:"up_pool_total"`
-	UpPoolReturned      int      `json:"up_pool_returned"`
-	DownPoolTotal       int      `json:"down_pool_total"`
-	DownPoolReturned    int      `json:"down_pool_returned"`
-	UpProviderDate      string   `json:"up_provider_report_date"`
-	DownProviderDate    string   `json:"down_provider_report_date"`
-	EmptyPools          []string `json:"empty_pools,omitempty"`
-	UpPoolComplete      bool     `json:"up_pool_complete"`
-	DownPoolComplete    bool     `json:"down_pool_complete"`
-	UpSampleSymbol      string   `json:"up_sample_symbol,omitempty"`
-	UpSampleStatus      string   `json:"up_sample_status,omitempty"`
-	DownSampleSymbol    string   `json:"down_sample_symbol,omitempty"`
-	DownSampleStatus    string   `json:"down_sample_status,omitempty"`
-	AbsentSampleSymbol  string   `json:"absent_sample_symbol,omitempty"`
-	AbsentSampleStatus  string   `json:"absent_sample_status,omitempty"`
-	PayloadQuality      string   `json:"payload_quality"`
-	SourceBusinessAvailableAtStatus string `json:"source_business_available_at_status,omitempty"`
-	SourceBusinessAvailableAtReason string `json:"source_business_available_at_reason,omitempty"`
-	AttemptedDates      []string `json:"attempted_dates"`
-	UnusableDatesReason []string `json:"unusable_dates_reason,omitempty"`
+	Probe                           string   `json:"probe"`
+	TradeDate                       string   `json:"trade_date"`
+	UpPoolTotal                     int      `json:"up_pool_total"`
+	UpPoolReturned                  int      `json:"up_pool_returned"`
+	DownPoolTotal                   int      `json:"down_pool_total"`
+	DownPoolReturned                int      `json:"down_pool_returned"`
+	UpProviderDate                  string   `json:"up_provider_report_date"`
+	DownProviderDate                string   `json:"down_provider_report_date"`
+	EmptyPools                      []string `json:"empty_pools,omitempty"`
+	UpPoolComplete                  bool     `json:"up_pool_complete"`
+	DownPoolComplete                bool     `json:"down_pool_complete"`
+	UpSampleSymbol                  string   `json:"up_sample_symbol,omitempty"`
+	UpSampleStatus                  string   `json:"up_sample_status,omitempty"`
+	DownSampleSymbol                string   `json:"down_sample_symbol,omitempty"`
+	DownSampleStatus                string   `json:"down_sample_status,omitempty"`
+	AbsentSampleSymbol              string   `json:"absent_sample_symbol,omitempty"`
+	AbsentSampleStatus              string   `json:"absent_sample_status,omitempty"`
+	PayloadQuality                  string   `json:"payload_quality"`
+	SourceBusinessAvailableAtStatus string   `json:"source_business_available_at_status,omitempty"`
+	SourceBusinessAvailableAtReason string   `json:"source_business_available_at_reason,omitempty"`
+	AttemptedDates                  []string `json:"attempted_dates"`
+	UnusableDatesReason             []string `json:"unusable_dates_reason,omitempty"`
 }
-
 // TestLiveEastmoneyFullLimitPoolCompleteness 验证 Eastmoney 真实全量池的行数、身份和方向。
 // 同时检查来源是否暴露可绑定到历史池内容的业务 available_at；缺失时必须验证事实构建
 // 明确拒绝，而不是使用请求日期、qdate 或本地采集时间补造。没有真实响应时本用例 SKIP。

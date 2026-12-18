@@ -32,17 +32,8 @@ const (
 	liveChainPurpose = "risk_review"
 )
 
-// TestLiveLimitPoolFactsProductionChain 是 price_limit 的真实端到端证据：
-// 真实 Eastmoney 全量涨跌停池 → Creator 摘要与授权签发 → MariaDB 不可变快照 →
-// 按 limit-pool-facts-access 授权读回 → Quant 消费的 DTO。
-//
-// 它与 `TestLiveEastmoneyFullLimitPoolCompleteness` 互补：后者只验证 Provider 响应，
-// 本用例验证「真实响应真的能走完生产写入与授权读取」。
-//
-// 时点说明（重要）：Creator 要求 observed_at 不晚于 system_as_of，所以生产语义是
-// 「先采集、后在 system_as_of 评估」。本用例把评估时点取在采集之后，模拟这个顺序；
-// 它不证明「Run 创建时刻早于采集」的在线顺序可用——那个顺序在契约上不成立，
-// 见 doc/quant/17 第 9 节。
+// TestLiveLimitPoolFactsProductionChain 验证真实 Eastmoney 数据在缺少来源业务时间时
+// 会被生产快照链路拒绝，不能因历史请求日期或本地采集时间而绕过 PIT。
 func TestLiveLimitPoolFactsProductionChain(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_LIMIT_POOL_CHAIN") != "1" {
 		t.Skip("set MARKET_DATA_LIVE_LIMIT_POOL_CHAIN=1 to run the real limit-pool production chain")
