@@ -33,7 +33,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	if err != nil {
 		t.Fatalf("BuildDailyBarsCloseSeriesInput() error = %v", err)
 	}
-	if got.Payload.SchemaVersion != "1.4.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
+	if got.Payload.SchemaVersion != "1.5.0" || got.Payload.PayloadKind != "daily_bars_close_series" {
 		t.Fatalf("unexpected payload identity: %+v", got.Payload)
 	}
 	if got.Payload.Bars[0].Close != "43.49" || got.Payload.Bars[0].CloseEvidence.SourceToken != "43.4900" {

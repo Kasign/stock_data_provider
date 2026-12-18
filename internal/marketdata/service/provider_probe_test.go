@@ -646,7 +646,7 @@ func (p providerProbeDailyBarsFake) FetchDailyBars(_ context.Context, symbol, _,
 		Symbol: symbol, TradeDate: "2026-10-29", Period: "1d",
 		Open: 10, High: 11, Low: 9, Close: p.close, Volume: &volume, Amount: &amount,
 		AdjustmentBasis: adjustment, Source: p.name, SourceVersion: p.name + "-v1",
-		ProviderTime: &now, FetchedAt: now, NormalizedAt: now,
+		FetchedAt: now, NormalizedAt: now,
 		VolumeUnit: "shares", RawVolumeUnit: "shares",
 		RawAmount: &rawAmount, RawAmountUnit: "CNY", RawAmountField: "amount",
 		AmountUnit: "CNY", QualityStatus: p.quality,
@@ -753,7 +753,7 @@ func (p *providerProbeHistoricalDailyBarsFake) FetchDailyBars(_ context.Context,
 		bars = append(bars, model.DailyBar{
 			Symbol: symbol, TradeDate: day.Format("2006-01-02"), Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5,
 			Volume: &volume, Amount: &amount, AdjustmentBasis: adjustment, AdjustmentMethod: "historical-test-none",
-			Source: p.name, SourceVersion: p.name + "-v1", ProviderTime: &now, FetchedAt: now, NormalizedAt: now,
+			Source: p.name, SourceVersion: p.name + "-v1", FetchedAt: now, NormalizedAt: now,
 			VolumeUnit: "shares", RawVolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
 		})
 	}
@@ -1667,7 +1667,7 @@ func (p providerProbeContextDailyBarsFake) FetchDailyBars(_ context.Context, sym
 		Symbol: symbol, TradeDate: p.tradeDate, Period: "1d",
 		Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount,
 		AdjustmentBasis: adjustment, Source: p.Name(), SourceVersion: "bars-v1",
-		ProviderTime: &now, FetchedAt: now, NormalizedAt: now,
+		FetchedAt: now, NormalizedAt: now,
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
 	}}, nil
 }
