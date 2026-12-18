@@ -14,7 +14,7 @@ import (
 
 var (
 	ErrInvalidCrossSection = errors.New("invalid factor research cross-section")
-	decimalValuePattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$`)
+	decimalValuePattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 )
 
 // Observation 是同一决策时点下的一只证券的因子值与未来收益。
