@@ -24,7 +24,7 @@ const (
 // QuestionPlan 是经过业务规则约束的检索计划，不包含 SQL、URL 或任意工具参数。
 type QuestionPlan struct {
 	Domains        []DataDomain
-	Symbol         string
+	Security       *SecurityRef
 	DailyBarsLimit int
 	AnalysisTime   AnalysisTime
 }
@@ -58,8 +58,8 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 	if hasGeneral && len(plan.Domains) != 1 {
 		return errors.New("一般知识解释不能与项目数据检索域混合")
 	}
-	if needsSecurity && strings.TrimSpace(plan.Symbol) == "" {
-		return errors.New("行情、财务和证券信息检索必须先解析出唯一证券")
+	if needsSecurity && !validSecurityRef(plan.Security) {
+		return errors.New("行情、财务和证券信息检索必须先解析出唯一且字段完整的证券")
 	}
 	if _, requested := seen[DomainDailyBars]; requested {
 		if plan.DailyBarsLimit < 1 || plan.DailyBarsLimit > 2000 {
@@ -72,4 +72,13 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 		return fmt.Errorf("检索计划的分析时点无效: %w", err)
 	}
 	return nil
+}
+
+func validSecurityRef(ref *SecurityRef) bool {
+	return ref != nil &&
+		strings.TrimSpace(ref.Symbol) != "" &&
+		strings.TrimSpace(ref.Code) != "" &&
+		strings.TrimSpace(ref.Name) != "" &&
+		strings.TrimSpace(ref.Exchange) != "" &&
+		strings.TrimSpace(ref.Source) != ""
 }

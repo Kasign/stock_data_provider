@@ -8,7 +8,7 @@ import (
 func validPlan() QuestionPlan {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	return QuestionPlan{
-		Domains: []DataDomain{DomainDailyBars}, Symbol: "600519.SH", DailyBarsLimit: 120,
+		Domains: []DataDomain{DomainDailyBars}, Security: &SecurityRef{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH", Source: "provider"}, DailyBarsLimit: 120,
 		AnalysisTime: AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeCurrent},
 	}
 }
@@ -25,7 +25,8 @@ func TestValidateQuestionPlanRejectsUnresolvedOrUnboundedPlan(t *testing.T) {
 		edit func(*QuestionPlan)
 	}{
 		{"empty domains", func(p *QuestionPlan) { p.Domains = nil }},
-		{"missing security", func(p *QuestionPlan) { p.Symbol = "" }},
+		{"missing security", func(p *QuestionPlan) { p.Security = nil }},
+		{"incomplete security", func(p *QuestionPlan) { p.Security = &SecurityRef{Symbol: "600519.SH"} }},
 		{"unbounded daily bars", func(p *QuestionPlan) { p.DailyBarsLimit = 2001 }},
 		{"limit without daily bars", func(p *QuestionPlan) { p.Domains = []DataDomain{DomainQuote} }},
 		{"duplicate domain", func(p *QuestionPlan) { p.Domains = []DataDomain{DomainQuote, DomainQuote} }},
@@ -48,7 +49,7 @@ func TestValidateQuestionPlanRejectsUnresolvedOrUnboundedPlan(t *testing.T) {
 func TestValidateQuestionPlanAllowsGeneralKnowledgeWithoutSecurity(t *testing.T) {
 	plan := validPlan()
 	plan.Domains = []DataDomain{DomainGeneral}
-	plan.Symbol = ""
+	plan.Security = nil
 	plan.DailyBarsLimit = 0
 	if err := ValidateQuestionPlan(plan); err != nil {
 		t.Fatalf("general-only plan error = %v", err)
