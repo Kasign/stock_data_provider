@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	ResearchDataSnapshotPayloadKind = "cross_sectional_research_panel"
+	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
 	ResearchDataSnapshotManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotPayloadSchemaVersion = "1.0.0"
-	ResearchDataPurposeCode         = QuantPurposeCode
+	ResearchDataSnapshotPayloadSchemaVersion  = "1.0.0"
+	ResearchDataPurposeCode                   = QuantPurposeCode
 )
 
 var ErrInvalidResearchDataSnapshotRequest = errors.New("invalid Quant research data snapshot request")
@@ -185,11 +185,11 @@ type ResearchDailyBar struct {
 	QualityStatus       string
 	QualityReasons      []string
 	OpenEvidence        *ResearchDecimalEvidence
-	HighEvidence       *ResearchDecimalEvidence
-	LowEvidence        *ResearchDecimalEvidence
-	CloseEvidence      *ResearchDecimalEvidence
-	VolumeEvidence     *ResearchDecimalEvidence
-	AmountEvidence     *ResearchDecimalEvidence
+	HighEvidence        *ResearchDecimalEvidence
+	LowEvidence         *ResearchDecimalEvidence
+	CloseEvidence       *ResearchDecimalEvidence
+	VolumeEvidence      *ResearchDecimalEvidence
+	AmountEvidence      *ResearchDecimalEvidence
 	FetchedAt           *time.Time
 	RecordedAt          *time.Time
 	SystemObservedAt    *time.Time

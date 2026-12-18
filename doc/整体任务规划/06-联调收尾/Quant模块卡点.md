@@ -177,7 +177,6 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - QSR-002 是 Quant 内部纯算法任务，可独立完成，不需要 Data、Researchflow 或 WebUI 接入。
 - QSR-003 的 Quant 消费协议已在 `internal/quant/contract/research_snapshot.go` 和 `doc/quant/依赖/02-Quant与MarketData横截面研究数据协议.md` 定义。当前按用户要求，Quant 侧先假定 MarketData 后续提供历史证券池/成分及横截面 PIT 能力；Data 实现和真实数据验收由后续 MarketData 专项完成。在 Data 能力真实落地前，不得将 Quant 研究链路标记为生产可用。
 - QSR-006 在进入真实回测前，必须核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实。现有 Close-only 因子输入不能替代这些回测事实。
-- QSR-006 回测事实仍需单独核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实；横截面研究协议不等于回测事实闭环。
 - QSR 任务状态和完成条件只以 `doc/quant/模块总任务规划和进度.md` 为准。
 
 
