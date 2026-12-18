@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -36,14 +37,15 @@ type liveLimitPoolReport struct {
 	AbsentSampleSymbol  string   `json:"absent_sample_symbol,omitempty"`
 	AbsentSampleStatus  string   `json:"absent_sample_status,omitempty"`
 	PayloadQuality      string   `json:"payload_quality"`
+	SourceBusinessAvailableAtStatus string `json:"source_business_available_at_status,omitempty"`
+	SourceBusinessAvailableAtReason string `json:"source_business_available_at_reason,omitempty"`
 	AttemptedDates      []string `json:"attempted_dates"`
 	UnusableDatesReason []string `json:"unusable_dates_reason,omitempty"`
 }
 
-// TestLiveEastmoneyFullLimitPoolCompleteness 是 price_limit 的真实来源证据：
-// 它调用 Eastmoney 公开的全量涨跌停池，验证完整性、跨池互斥、涨跌方向，并把
-// 真实响应喂给 BuildLimitPoolFactsPayload，确认 none / limit_up / limit_down
-// 三个语义分支在真实数据上都成立。没有真实响应时本用例 SKIP，不得以夹具代替。
+// TestLiveEastmoneyFullLimitPoolCompleteness 验证 Eastmoney 真实全量池的行数、身份和方向。
+// 同时检查来源是否暴露可绑定到历史池内容的业务 available_at；缺失时必须验证事实构建
+// 明确拒绝，而不是使用请求日期、qdate 或本地采集时间补造。没有真实响应时本用例 SKIP。
 func TestLiveEastmoneyFullLimitPoolCompleteness(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_LIMIT_POOL_TESTS") != "1" {
 		t.Skip("set MARKET_DATA_LIVE_LIMIT_POOL_TESTS=1 to call the real Eastmoney limit-pool endpoints")
@@ -168,27 +170,6 @@ func TestLiveEastmoneyFullLimitPoolCompleteness(t *testing.T) {
 	if absentSymbol == "" {
 		t.Fatalf("every probe candidate is in a limit pool on %s; extend liveLimitPoolProbeSymbols", chosen)
 	}
-	absentPayload, err := marketdataapp.BuildLimitPoolFactsPayload(up, down, absentSymbol)
-	if err != nil {
-		t.Fatalf("build payload for a security outside both pools: %v", err)
-	}
-	if absentPayload.LimitStatus != marketdataapp.LimitPoolStatusNone {
-		t.Fatalf("security %s outside both pools got status=%q, want %q",
-			absentSymbol, absentPayload.LimitStatus, marketdataapp.LimitPoolStatusNone)
-	}
-	if !absentPayload.UpPoolComplete || !absentPayload.DownPoolComplete {
-		t.Fatalf("none payload complete=%v/%v, want both complete", absentPayload.UpPoolComplete, absentPayload.DownPoolComplete)
-	}
-	if err := absentPayload.Validate(); err != nil {
-		t.Fatalf("none payload failed validation: %v", err)
-	}
-	// 有池为零事件时，"未在池内"的结论依赖兄弟池存活性推断，质量必须降级。
-	if up.Total == 0 || down.Total == 0 {
-		if absentPayload.QualityStatus != marketdataapp.QualityDegraded {
-			t.Fatalf("payload quality=%q, want degraded when one pool reported zero events", absentPayload.QualityStatus)
-		}
-	}
-
 	report.TradeDate = chosen
 	report.UpPoolTotal, report.UpPoolReturned = up.Total, up.ProviderReturned
 	report.DownPoolTotal, report.DownPoolReturned = down.Total, down.ProviderReturned
@@ -199,31 +180,64 @@ func TestLiveEastmoneyFullLimitPoolCompleteness(t *testing.T) {
 	if down.Total == 0 {
 		report.EmptyPools = append(report.EmptyPools, "down")
 	}
-	report.UpPoolComplete, report.DownPoolComplete = absentPayload.UpPoolComplete, absentPayload.DownPoolComplete
-	report.AbsentSampleSymbol, report.AbsentSampleStatus = absentSymbol, string(absentPayload.LimitStatus)
-	report.PayloadQuality = string(absentPayload.QualityStatus)
+	report.UpPoolComplete = up.Total == len(up.Items) && !up.TotalIsLowerBound
+	report.DownPoolComplete = down.Total == len(down.Items) && !down.TotalIsLowerBound
+	report.AbsentSampleSymbol = absentSymbol
 
-	if len(up.Items) > 0 {
-		upSymbol := up.Items[0].Symbol
-		payload, upProbeErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, upSymbol)
-		if upProbeErr != nil {
-			t.Fatalf("build payload for a limit-up security: %v", upProbeErr)
+	// Eastmoney 历史查询的 qdate 仍返回最新交易日，并未暴露该历史池实际公开/就绪时刻。
+	// 不得把请求 trade_date、qdate 或本地 FetchedAt 推导成来源业务 available_at。
+	absentPayload, payloadErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, absentSymbol)
+	if payloadErr != nil {
+		if !errors.Is(payloadErr, marketdataapp.ErrLimitPoolFactsSourceTimeUnknown) {
+			t.Fatalf("build payload failed for an unexpected reason: %v", payloadErr)
 		}
-		if payload.LimitStatus != marketdataapp.LimitPoolStatusUp {
-			t.Fatalf("limit-up payload status=%q, want %q", payload.LimitStatus, marketdataapp.LimitPoolStatusUp)
+		report.SourceBusinessAvailableAtStatus = "unavailable"
+		report.SourceBusinessAvailableAtReason = "provider_snapshot_timestamp_not_exposed"
+		report.AbsentSampleStatus = "unavailable_source_time_unknown"
+		report.PayloadQuality = "unknown"
+	} else {
+		if absentPayload.LimitStatus != marketdataapp.LimitPoolStatusNone {
+			t.Fatalf("security %s outside both pools got status=%q, want %q",
+				absentSymbol, absentPayload.LimitStatus, marketdataapp.LimitPoolStatusNone)
 		}
-		report.UpSampleSymbol, report.UpSampleStatus = upSymbol, string(payload.LimitStatus)
-	}
-	if len(down.Items) > 0 {
-		downSymbol := down.Items[0].Symbol
-		downPayload, downProbeErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, downSymbol)
-		if downProbeErr != nil {
-			t.Fatalf("build payload for a limit-down security: %v", downProbeErr)
+		if !absentPayload.UpPoolComplete || !absentPayload.DownPoolComplete {
+			t.Fatalf("none payload complete=%v/%v, want both complete", absentPayload.UpPoolComplete, absentPayload.DownPoolComplete)
 		}
-		if downPayload.LimitStatus != marketdataapp.LimitPoolStatusDown {
-			t.Fatalf("limit-down payload status=%q, want %q", downPayload.LimitStatus, marketdataapp.LimitPoolStatusDown)
+		if err := absentPayload.Validate(); err != nil {
+			t.Fatalf("none payload failed validation: %v", err)
 		}
-		report.DownSampleSymbol, report.DownSampleStatus = downSymbol, string(downPayload.LimitStatus)
+		if up.Total == 0 || down.Total == 0 {
+			if absentPayload.QualityStatus != marketdataapp.QualityDegraded {
+				t.Fatalf("payload quality=%q, want degraded when one pool reported zero events", absentPayload.QualityStatus)
+			}
+		}
+		report.SourceBusinessAvailableAtStatus = "available"
+		report.UpPoolComplete, report.DownPoolComplete = absentPayload.UpPoolComplete, absentPayload.DownPoolComplete
+		report.AbsentSampleStatus = string(absentPayload.LimitStatus)
+		report.PayloadQuality = string(absentPayload.QualityStatus)
+
+		if len(up.Items) > 0 {
+			upSymbol := up.Items[0].Symbol
+			payload, upProbeErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, upSymbol)
+			if upProbeErr != nil {
+				t.Fatalf("build payload for a limit-up security: %v", upProbeErr)
+			}
+			if payload.LimitStatus != marketdataapp.LimitPoolStatusUp {
+				t.Fatalf("limit-up payload status=%q, want %q", payload.LimitStatus, marketdataapp.LimitPoolStatusUp)
+			}
+			report.UpSampleSymbol, report.UpSampleStatus = upSymbol, string(payload.LimitStatus)
+		}
+		if len(down.Items) > 0 {
+			downSymbol := down.Items[0].Symbol
+			downPayload, downProbeErr := marketdataapp.BuildLimitPoolFactsPayload(up, down, downSymbol)
+			if downProbeErr != nil {
+				t.Fatalf("build payload for a limit-down security: %v", downProbeErr)
+			}
+			if downPayload.LimitStatus != marketdataapp.LimitPoolStatusDown {
+				t.Fatalf("limit-down payload status=%q, want %q", downPayload.LimitStatus, marketdataapp.LimitPoolStatusDown)
+			}
+			report.DownSampleSymbol, report.DownSampleStatus = downSymbol, string(downPayload.LimitStatus)
+		}
 	}
 
 	encoded, marshalErr := json.Marshal(report)

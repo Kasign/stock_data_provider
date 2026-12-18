@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,10 +91,6 @@ func TestLiveLimitPoolFactsProductionChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create limit-pool facts Creator: %v", err)
 	}
-	authorizedReader, err := marketdataapplication.NewAuthorizedLimitPoolFactsSnapshotReader(store)
-	if err != nil {
-		t.Fatalf("create authorized limit-pool reader: %v", err)
-	}
 
 	principalCtx, err := platformsecurity.WithPrincipal(ctx, platformsecurity.Principal{
 		Kind:       platformsecurity.IdentityService,
@@ -105,81 +102,22 @@ func TestLiveLimitPoolFactsProductionChain(t *testing.T) {
 		t.Fatalf("attach trusted service principal: %v", err)
 	}
 
-	// 评估时点取在采集之后：这是 Creator 的合法顺序（先采集、后评估）。
+	// 即使采集发生在研究截止点之后，历史事实也必须有来源业务 available_at。
+	// 当前 Eastmoney 响应未暴露该时间，生产链路应明确拒绝，不能用 FetchedAt 或 trade_date 补齐。
 	systemAsOf := now.Add(2 * time.Minute).Truncate(time.Second)
-	refs, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, systemAsOf, liveChainPurpose)
-	if err != nil {
-		t.Fatalf("create limit-pool facts snapshot from the real provider: %v", err)
+	_, err = creator.Create(principalCtx, liveChainSymbol, tradeDate, systemAsOf, liveChainPurpose)
+	if err == nil {
+		t.Fatal("production chain accepted Eastmoney limit-pool facts without source business available_at")
 	}
-	if refs.SnapshotRef == "" || refs.AuthorizationRef == "" {
-		t.Fatalf("creator returned empty references: %+v", refs)
+	if !strings.Contains(err.Error(), "source business available_at is missing or inconsistent with trade_date") {
+		t.Fatalf("production chain rejected the data for an unexpected reason: %v", err)
 	}
-
-	snapshot, err := authorizedReader.Read(principalCtx, refs.SnapshotRef, refs.AuthorizationRef, liveChainPurpose)
-	if err != nil {
-		t.Fatalf("authorized read of the persisted snapshot: %v", err)
-	}
-	if err := snapshot.Verify(); err != nil {
-		t.Fatalf("persisted snapshot failed verification: %v", err)
-	}
-
-	// 1) 快照身份与载荷版本必须是 Quant 消费的那个契约。
-	if snapshot.Payload.SchemaVersion != marketdataapp.LimitPoolFactsPayloadSchemaVersion ||
-		snapshot.Payload.PayloadKind != marketdataapp.LimitPoolFactsPayloadKind ||
-		snapshot.Manifest.SchemaVersion == "" {
-		t.Fatalf("payload kind/version mismatch: manifest=%q payload=%+v",
-			snapshot.Manifest.SchemaVersion, snapshot.Payload)
-	}
-	if snapshot.Payload.Symbol != liveChainSymbol || snapshot.Payload.TradeDate != tradeDate {
-		t.Fatalf("payload identity mismatch: symbol=%q trade_date=%q", snapshot.Payload.Symbol, snapshot.Payload.TradeDate)
-	}
-
-	// 2) 真实响应必须给出确定结论：日期可用（至少一个池有行），因此不允许 unknown。
-	if snapshot.Payload.LimitStatus == marketdataapp.LimitPoolStatusUnknown {
-		t.Fatalf("real provider produced an unknown limit status on %s: %+v", tradeDate, snapshot.Payload)
-	}
-	if !snapshot.Payload.UpPoolComplete || !snapshot.Payload.DownPoolComplete {
-		t.Fatalf("real pools are not both complete: up=%v down=%v",
-			snapshot.Payload.UpPoolComplete, snapshot.Payload.DownPoolComplete)
-	}
-	if snapshot.Payload.QualityStatus != marketdataapp.QualityValid &&
-		snapshot.Payload.QualityStatus != marketdataapp.QualityDegraded {
-		t.Fatalf("unexpected payload quality %q", snapshot.Payload.QualityStatus)
-	}
-
-	// 3) 精确复用：同一 (symbol, trade_date, purpose, system_as_of) 必须返回同一快照，
-	//    不能因为重复调用再打一次 Provider 并生成新身份。
-	reused, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, systemAsOf, liveChainPurpose)
-	if err != nil {
-		t.Fatalf("exact reuse lookup failed: %v", err)
-	}
-	if reused.SnapshotRef != refs.SnapshotRef {
-		t.Fatalf("reuse returned %s, want %s", reused.SnapshotRef, refs.SnapshotRef)
-	}
-
-	// 4) as-of 复用：更晚的评估时点（模拟 Run 在采集之后才创建）必须复用同一快照。
-	//    这正是「先采集、后评估」的生产顺序，也是 A 方案要解决的问题。
-	laterRun, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, systemAsOf.Add(time.Hour), liveChainPurpose)
-	if err != nil {
-		t.Fatalf("as-of reuse for a later evaluation instant failed: %v", err)
-	}
-	if laterRun.SnapshotRef != refs.SnapshotRef {
-		t.Fatalf("later evaluation instant got %s, want the earlier snapshot %s", laterRun.SnapshotRef, refs.SnapshotRef)
-	}
-
-	// 5) 跨数据类隔离：同一 ref 不能通过盘口读取入口拿到。
-	if _, err := store.GetOrderBookFactsSnapshot(ctx, refs.SnapshotRef); err == nil {
-		t.Fatal("limit-pool snapshot must not be readable as an order-book snapshot")
-	}
-
-	t.Logf("LIVE_LIMIT_POOL_CHAIN_OK trade_date=%s status=%s up=%d down=%d quality=%s snapshot=%s",
-		tradeDate, snapshot.Payload.LimitStatus, snapshot.Payload.UpPoolTotal,
-		snapshot.Payload.DownPoolTotal, snapshot.Payload.QualityStatus, snapshot.Manifest.SnapshotRef)
+	t.Logf("LIVE_LIMIT_POOL_CHAIN_BLOCKED source=eastmoney trade_date=%s reason=source_business_available_time_unknown", tradeDate)
 }
 
-// TestLiveLimitPoolFactsRejectsEvaluationBeforeObservation 锁定 PIT 方向：
-// 评估时点早于采集时会话必须被拒绝，否则「用未来数据回答过去的问题」。
-func TestLiveLimitPoolFactsAllowsLaterHistoricalObservation(t *testing.T) {
+// TestLiveLimitPoolFactsRejectsHistoricalObservationWithoutSourceTime 验证晚采集的历史池
+// 也不能仅凭 trade_date 获准进入 PIT；缺少来源业务时间仍必须拒绝。
+func TestLiveLimitPoolFactsRejectsHistoricalObservationWithoutSourceTime(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_LIMIT_POOL_CHAIN") != "1" {
 		t.Skip("set MARKET_DATA_LIVE_LIMIT_POOL_CHAIN=1 to run the real limit-pool production chain")
 	}
@@ -234,11 +172,15 @@ func TestLiveLimitPoolFactsAllowsLaterHistoricalObservation(t *testing.T) {
 		t.Fatalf("attach trusted service principal: %v", err)
 	}
 
-	// 研究截止时间仍在交易日收盘之后；事实即使晚于截止时间才采集，
-	// 只要 Provider 返回的是指定 trade_date 的真实历史池，也必须允许使用。
+	// 研究截止时间在交易日收盘之后，但 Eastmoney 未提供来源业务 available_at。
+	// 不能因请求的是历史 trade_date 就推断当日收盘时已公开。
 	early := now.Add(-time.Hour)
-	if _, err := creator.Create(principalCtx, liveChainSymbol, tradeDate, early, liveChainPurpose); err != nil {
-		t.Fatalf("later observation of the requested historical trade date must be accepted: %v", err)
+	_, err = creator.Create(principalCtx, liveChainSymbol, tradeDate, early, liveChainPurpose)
+	if err == nil {
+		t.Fatal("historical limit-pool facts without source business available_at must be rejected")
+	}
+	if !strings.Contains(err.Error(), "source business available_at is missing or inconsistent with trade_date") {
+		t.Fatalf("historical limit-pool facts rejected for an unexpected reason: %v", err)
 	}
 }
 

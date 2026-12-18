@@ -73,15 +73,19 @@ func TestLiveReaderGetDailyBarsV2PreservesProviderDecimalEvidence(t *testing.T) 
 	if len(snapshot.Bars) == 0 {
 		t.Fatal("real BaoStock Application Port returned no daily bars")
 	}
-	// BaoStock 当前返回交易日列表并推断非交易日，真实来源质量为 degraded。
-	// Reader 必须保留该来源质量，不得因 MariaDB 已持久化快照就把它提升为可信日历。
-	if snapshot.TradingCalendarRef != nil || snapshot.QualityStatus != app.QualityDegraded ||
-		snapshot.CoverageEvidence.CalendarQualityStatus != app.QualityDegraded ||
-		!containsReaderString(snapshot.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
-		t.Fatalf("real V2 snapshot must keep inferred BaoStock calendar degraded and untrusted: %+v", snapshot)
+	// BaoStock 返回请求区间内逐日交易状态；当前唯一质量缺口是来源未暴露发布时间戳。
+	// 历史交易日状态属于稳定事实，且 Reader 已持久化不可变日历引用时，该缺口只作诊断，
+	// 不应把完整日期覆盖错误降级。若日历没有引用或存在其他质量问题，服务层仍会降级。
+	if snapshot.TradingCalendarRef == nil || snapshot.QualityStatus != app.QualityValid ||
+		snapshot.CoverageEvidence.CalendarQualityStatus != app.QualityValid ||
+		snapshot.CoverageEvidence.CoverageBasis != "exchange_calendar" {
+		t.Fatalf("real V2 snapshot must preserve complete referenced historical calendar quality: %+v", snapshot)
 	}
-	if snapshot.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" {
-		t.Fatalf("real V2 coverage basis = %q, want degraded_exchange_calendar", snapshot.CoverageEvidence.CoverageBasis)
+	if !containsReaderString(snapshot.Warnings, "daily_bar_coverage_calendar_snapshot_time_unverified") {
+		t.Fatalf("calendar timestamp limitation must remain visible as a warning: %v", snapshot.Warnings)
+	}
+	if containsReaderString(snapshot.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
+		t.Fatalf("timestamp-only calendar limitation must not be upgraded to an unreliable-calendar warning: %v", snapshot.Warnings)
 	}
 
 	var sample app.DailyBar
