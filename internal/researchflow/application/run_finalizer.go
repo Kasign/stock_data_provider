@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -170,7 +171,13 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
 			if errors.Is(err, ErrRunResultNotAvailable) {
-				// 完整报告不可用时，Stage 结果仍保留；不能把没有完整报告的 Run 标记为 succeeded。
+				// 完整报告不可用时，保留 Stage 结果并将 Run 降为 partial。
+				// 同时记录投影器的具体原因，避免对外只有 complete_report_unavailable 而无法定位根因。
+				slog.Warn("Researchflow complete report is unavailable",
+					"run_ref", runRef,
+					"reason_code", "complete_report_unavailable",
+					"error", err,
+				)
 				run = markCompleteReportUnavailable(run)
 				record.TerminalStatus = run.Status
 				record.Summary = *run.ResultSummary
