@@ -57,14 +57,10 @@ type evidenceCursorClaims struct {
 }
 
 type evidenceFilterFingerprintInput struct {
-	NewsIDs          []string                `json:"news_ids"`
-	SourceRefs       []string                `json:"source_refs"`
-	CanonicalSymbols []string                `json:"canonical_symbols"`
-	PublishedAtFrom  *time.Time              `json:"published_at_from"`
-	PublishedAtTo    *time.Time              `json:"published_at_to"`
-	QualityStatuses  []EvidenceQualityStatus `json:"quality_statuses"`
-	BusinessTimeFrom *time.Time              `json:"business_time_from"`
-	BusinessTimeTo   *time.Time              `json:"business_time_to"`
+	NewsIDs         []string   `json:"news_ids"`
+	SourceRefs      []string   `json:"source_refs"`
+	PublishedAtFrom *time.Time `json:"published_at_from"`
+	PublishedAtTo   *time.Time `json:"published_at_to"`
 }
 
 // NewEvidenceCursorCodec copies the key ring. Key bytes are kept in Platform
@@ -97,7 +93,6 @@ func (c *EvidenceCursorCodec) EncodeNextCursor(
 		!validEvidenceUTC(issuedAt) || request.Validate(issuedAt) != nil ||
 		!validEvidenceOpaqueRef(last.NewsID) || !validEvidenceOpaqueRef(last.VersionID) ||
 		last.SystemObservedAt.IsZero() || !validEvidenceUTC(last.SystemObservedAt) ||
-		last.SystemObservedAt.After(request.SystemAsOf) ||
 		!last.SystemAsOf.Equal(request.SystemAsOf) {
 		return "", ErrEvidenceCursorInvalid
 	}
@@ -196,7 +191,6 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 		claims.SystemAsOf.IsZero() ||
 		!validEvidenceUTC(claims.LastSystemObservedAt) ||
 		claims.LastSystemObservedAt.IsZero() ||
-		claims.LastSystemObservedAt.After(claims.SystemAsOf) ||
 		!validEvidenceOpaqueRef(claims.LastNewsID) ||
 		!validEvidenceOpaqueRef(claims.LastVersionID) ||
 		!validEvidenceUTC(claims.IssuedAt) ||
@@ -230,24 +224,20 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 	}, nil
 }
 
+// evidenceFiltersFingerprint hashes only the fields exposed by the current
+// ListEvidenceRequest contract. Cursors created with retired filters no longer
+// match this fingerprint and are rejected; no compatibility decoding is kept.
 func evidenceFiltersFingerprint(request ListEvidenceRequest) (string, error) {
 	if request.Filters == nil {
 		return "", ErrInvalidEvidenceQuery
 	}
 	filters := request.Filters
 	input := evidenceFilterFingerprintInput{
-		NewsIDs:          sortedEvidenceStrings(filters.NewsIDs),
-		SourceRefs:       sortedEvidenceStrings(filters.SourceRefs),
-		CanonicalSymbols: sortedEvidenceStrings(filters.CanonicalSymbols),
-		PublishedAtFrom:  utcEvidenceTime(filters.PublishedAtFrom),
-		PublishedAtTo:    utcEvidenceTime(filters.PublishedAtTo),
-		QualityStatuses:  append([]EvidenceQualityStatus{}, filters.QualityStatuses...),
-		BusinessTimeFrom: utcEvidenceTime(request.BusinessTimeFrom),
-		BusinessTimeTo:   utcEvidenceTime(request.BusinessTimeTo),
+		NewsIDs:         sortedEvidenceStrings(filters.NewsIDs),
+		SourceRefs:      sortedEvidenceStrings(filters.SourceRefs),
+		PublishedAtFrom: utcEvidenceTime(filters.PublishedAtFrom),
+		PublishedAtTo:   utcEvidenceTime(filters.PublishedAtTo),
 	}
-	sort.Slice(input.QualityStatuses, func(i, j int) bool {
-		return input.QualityStatuses[i] < input.QualityStatuses[j]
-	})
 	encoded, err := json.Marshal(input)
 	if err != nil {
 		return "", err

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ func (securityStatusHTTPFixture) FetchSecurityTradingStatus(_ context.Context, s
 		SuspensionStatus: model.SuspensionStatusIntraday, SuspensionTiming: "09:30-10:00", SuspensionType: "S",
 		Source: "status-http-fixture", SourceVersion: "fixture-v1",
 		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
+		QualityDiagnostics: []model.SecurityTradingStatusQualityDiagnostic{{Fact: "historical_security_name", Detail: "private provider diagnostic"}},
 	}, nil
 }
 
@@ -59,6 +61,9 @@ func TestSecurityTradingStatusHTTPReturnsHistoricalEvidence(t *testing.T) {
 	}
 	if got.RiskWarningStatus != model.RiskWarningApplied || got.SuspensionStatus != model.SuspensionStatusIntraday || got.TradeDate != "2026-10-22" {
 		t.Fatalf("unexpected historical status response: %+v", got)
+	}
+	if strings.Contains(recorder.Body.String(), "quality_diagnostics") || strings.Contains(recorder.Body.String(), "private provider diagnostic") {
+		t.Fatalf("internal provider diagnostics must not be exposed by HTTP: %s", recorder.Body.String())
 	}
 }
 

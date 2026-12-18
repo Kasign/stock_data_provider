@@ -2,19 +2,135 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
 var (
 	ErrSecurityTradingStatusAsOfUnavailable = errors.New("security-trading-status point-in-time storage is not enabled")
-	ErrSecurityTradingStatusAsOfNotFound    = errors.New("no usable security-trading-status revision was recorded by the requested as_of time")
+	// ErrSecurityTradingStatusAsOfNotFound 是输入缺口哨兵，权威定义在 app 包：
+	// Application 层据此把"缺 PIT 交易状态"分类成输入不可用。
+	ErrSecurityTradingStatusAsOfNotFound = app.ErrTradingStatusPITNotFound
 )
+
+// securityTradingStatusBusinessFingerprint 只比较业务事实和来源业务时间，排除本地审计及质量诊断字段。
+func securityTradingStatusBusinessFingerprint(snapshot *model.SecurityTradingStatusSnapshot) string {
+	if snapshot == nil {
+		return "nil-security-trading-status"
+	}
+	fingerprint := *snapshot
+	fingerprint.Source = ""
+	fingerprint.SourceVersion = ""
+	fingerprint.SecurityNameSource = ""
+	fingerprint.SecurityNameSourceVersion = ""
+	fingerprint.RiskWarningSource = ""
+	fingerprint.RiskWarningSourceVersion = ""
+	fingerprint.ListingDateSource = ""
+	fingerprint.ListingDateSourceVersion = ""
+	fingerprint.SuspensionSource = ""
+	fingerprint.SuspensionSourceVersion = ""
+	fingerprint.FetchedAt = time.Time{}
+	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
+	fingerprint.QualityStatus = ""
+	fingerprint.QualityReasons = nil
+	fingerprint.QualityDiagnostics = nil
+	payload, err := json.Marshal(fingerprint)
+	if err != nil {
+		return "invalid-security-trading-status-business-payload"
+	}
+	return string(payload)
+}
+
+func selectSecurityTradingStatusAsOf(
+	revisions []model.SecurityTradingStatusSnapshot,
+	symbol, tradeDate string,
+	asOf, now time.Time,
+) (*model.SecurityTradingStatusSnapshot, error) {
+	var best *model.SecurityTradingStatusSnapshot
+	bestScore := -1
+	var bestAvailableAt time.Time
+	var bestFingerprint string
+	ambiguousBest := false
+	unknownAvailabilitySources := make(map[string]struct{})
+	sawUnknownAvailability := false
+	sawFutureAvailability := false
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.Source == "" {
+			continue
+		}
+		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+			continue
+		}
+		if candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {
+			sawUnknownAvailability = true
+			unknownAvailabilitySources[candidate.Source] = struct{}{}
+			continue
+		}
+		availableAt := candidate.AvailableAt.UTC()
+		if availableAt.After(asOf) {
+			sawFutureAvailability = true
+			continue
+		}
+		score := securityTradingStatusEvidenceScore(candidate)
+		fingerprint := securityTradingStatusBusinessFingerprint(candidate)
+		currentSource := ""
+		if best != nil {
+			currentSource = best.Source
+		}
+		// 同一来源的版本必须先按来源业务可用时间排序，质量等级不能让旧版本覆盖新修订。
+		if preferPITSourceRevision(candidate.Source, availableAt, score, currentSource, bestAvailableAt, bestScore) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
+			best, bestScore, bestAvailableAt = &copy, score, availableAt
+			bestFingerprint = fingerprint
+			ambiguousBest = false
+			continue
+		}
+		// 同一来源同一业务时间，或不同来源同质量/同业务时间，都是并列候选。
+		if best == nil || !samePITSourceRevisionPriority(candidate.Source, availableAt, score,
+			best.Source, bestAvailableAt, bestScore) {
+			continue
+		}
+		if fingerprint != bestFingerprint {
+			ambiguousBest = true
+			continue
+		}
+		if (candidate.Source == best.Source && score > bestScore) ||
+			(candidate.Source != best.Source && candidate.Source < best.Source) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
+			best, bestScore, bestAvailableAt = &copy, score, availableAt
+			bestFingerprint = fingerprint
+		}
+	}
+	if ambiguousBest {
+		return nil, fmt.Errorf("%w: source_business_available_time_conflict", ErrSecurityTradingStatusAsOfNotFound)
+	}
+	if best != nil {
+		if _, hasUnknownRevision := unknownAvailabilitySources[best.Source]; hasUnknownRevision {
+			return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrSecurityTradingStatusAsOfNotFound)
+		}
+		return best, nil
+	}
+	if sawUnknownAvailability {
+		return nil, fmt.Errorf("%w: source_business_available_time_unknown", ErrSecurityTradingStatusAsOfNotFound)
+	}
+	if sawFutureAvailability {
+		return nil, fmt.Errorf("%w: source_business_available_time_after_research_cutoff", ErrSecurityTradingStatusAsOfNotFound)
+	}
+	return nil, ErrSecurityTradingStatusAsOfNotFound
+}
 
 // SecurityTradingStatusAsOf only reads the append-only local revision table.
 // It never calls live Providers or substitutes a currently fetched historical record.
@@ -50,27 +166,9 @@ func (s *DataService) SecurityTradingStatusAsOf(ctx context.Context, rawSymbol, 
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	var best *model.SecurityTradingStatusSnapshot
-	bestScore := -1
-	for index := range revisions {
-		candidate := &revisions[index]
-		if candidate.SystemObservedAt == nil || candidate.SystemObservedAt.After(asOf) ||
-			candidate.FetchedAt.After(asOf) || candidate.Source == "" {
-			continue
-		}
-		if err := validateSecurityTradingStatusSnapshotAt(symbol, date, candidate.Source, candidate, s.nowUTC()); err != nil {
-			continue
-		}
-		score := securityTradingStatusEvidenceScore(candidate)
-		if best == nil || score > bestScore ||
-			(score == bestScore && best.SystemObservedAt != nil && candidate.SystemObservedAt.After(*best.SystemObservedAt)) {
-			copy := *candidate
-			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
-			best, bestScore = &copy, score
-		}
-	}
-	if best == nil {
-		return nil, ErrSecurityTradingStatusAsOfNotFound
+	best, selectErr := selectSecurityTradingStatusAsOf(revisions, symbol, date, asOf, s.nowUTC())
+	if selectErr != nil {
+		return nil, selectErr
 	}
 	return best, nil
 }

@@ -121,3 +121,55 @@ test("creates safe, deterministic filenames from symbols and timestamps", () => 
   assert.equal(name, "600519-000001-2026-10-23T09-30-00.md");
   assert.equal(buildRunResultFilename({}, "???", new Date("2026-01-02T03:04:05Z")), "analysis-2026-01-02T03-04-05.txt");
 });
+
+
+test("exports Researchflow 2.2.0 reports with security and period metadata", () => {
+  const markdown = buildRunResultMarkdown({
+    schema_version: "2.2.0", run_ref: "run-2", system_as_of: "2026-12-13T00:00:00Z",
+    conclusion: { text: "研究标的：600519.SH。量化观察：趋势偏弱（20d）。", actionability: "research_only", data_status: "degraded" },
+    explanation_status: "failed", risk_decision: { status: "reject", reasons: [] },
+    news_items: [], news_claims: [],
+    quant_details: [{ result_id: "q1", result_type: "trend", security_id: "600519.SH", trade_date: "2026-12-12", period: "20d", payload: { direction: "bearish" } }],
+    sources: {}, limitations: []
+  });
+  assert.match(markdown, /600519\.SH/);
+  assert.match(markdown, /20d/);
+});
+
+test("exports Researchflow reports without using schema version as a rejection gate", () => {
+  for (const schemaVersion of ["2.1.0", "2.2.0", "9.8.7", undefined]) {
+    const report = {
+      run_ref: "run_report_" + (schemaVersion || "missing"),
+      conclusion: { text: "服务端返回的结论。" },
+      news_items: [{ title: "服务端返回的新闻" }]
+    };
+    if (schemaVersion !== undefined) report.schema_version = schemaVersion;
+    const markdown = buildRunResultMarkdown(report);
+    assert.match(markdown, /服务端返回的结论/);
+    assert.match(markdown, /服务端返回的新闻/);
+    assert.doesNotMatch(markdown, /不支持的报告版本/);
+  }
+});
+test("exports authorized Researchflow result views instead of legacy empty fields", () => {
+  const view = {
+    isFullReport: false, runRef: "run_domain_1", runStatus: "partial",
+    resourceKind: "authorized_domain_results",
+    items: [{
+      resultType: "indicator", resultId: "q_1", resultStatus: "completed",
+      qualityStatus: "valid", systemAsOf: "2026-12-11T14:00:00Z",
+      authorizationRef: "auth_1", hasPayload: true, payload: { sma20: 123.45 }
+    }]
+  };
+  const markdown = buildRunResultMarkdown(view);
+  assert.match(markdown, /run\\_domain\\_1/);
+  assert.match(markdown, /authorized\\_domain\\_results/);
+  assert.match(markdown, /123\.45/);
+  assert.doesNotMatch(markdown, /Run ID：未报告/);
+});
+
+test("Researchflow filenames use the actual Run reference", () => {
+  assert.equal(
+    buildRunResultFilename({ run_ref: "run_report_1", system_as_of: "2026-12-11T14:41:05Z" }, "md"),
+    "researchflow-run_report_1-2026-12-11T14-41-05.md"
+  );
+});

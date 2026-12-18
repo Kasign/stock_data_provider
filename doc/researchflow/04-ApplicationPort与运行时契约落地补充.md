@@ -2,7 +2,7 @@
 
 - 适用任务：FLOW-001～003；后续 FLOW-004 Executor
 - 契约范围：FLOW-CTR-001～003、GOV-CTR-002/003/005、PLAT-CTR-001～005、INT-CTR-001
-- 状态：按已接受决议实现的字段/行为基线；Schema、Golden、Contract Test 和真实执行证据仍 pending_evidence
+- 状态：历史实现补充记录；文中 pending_evidence、未接入和未执行状态只代表各段记录时点，不代表当前状态
 - 权威关系：03-CONTRACT-006与007最终决议.md 为状态/竞态权威；项目级契约目录为编号、公共字段和状态权威
 
 ## 1. 模块与跨模块边界

@@ -53,6 +53,71 @@ func TestRebuildAdjustedDailyBarsPrefersMatchingFactorBasis(t *testing.T) {
 	}
 }
 
+func TestRebuildAdjustedDailyBarsAppliesBackwardAffineTransformAndPreservesVolumeAmount(t *testing.T) {
+	available := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
+	observed := available.Add(time.Hour)
+	volume := int64(100)
+	amount := 1000.0
+	raw := []model.DailyBar{
+		{Symbol: "600519.SH", TradeDate: "2025-06-30", Period: "1d", Open: 9, High: 11, Low: 8, Close: 10, Volume: &volume, Amount: &amount, Source: "hithink", SourceVersion: "hithink-test-v1", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2025-07-01", Period: "1d", Open: 19, High: 21, Low: 18, Close: 20, Volume: &volume, Amount: &amount, Source: "hithink", SourceVersion: "hithink-test-v1", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+	}
+	offset := 5.0
+	factors := []model.AdjustmentFactor{
+		{Symbol: "600519.SH", TradeDate: "2025-06-30", Factor: 2, PriceOffsetCNY: &offset, Basis: model.AdjustmentFactorBackward, Source: "hithink", SourceVersion: "hithink-test-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2025-07-01", Factor: 2, PriceOffsetCNY: &offset, Basis: model.AdjustmentFactorBackward, Source: "hithink", SourceVersion: "hithink-test-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+	}
+	got, err := rebuildAdjustedDailyBarsPIT(raw, factors, model.AdjustmentBackward, "2025-07-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Open != 23 || got[0].High != 27 || got[0].Low != 21 || got[0].Close != 25 ||
+		got[1].Open != 43 || got[1].High != 47 || got[1].Low != 41 || got[1].Close != 45 {
+		t.Fatalf("backward affine transform mismatch: %+v", got)
+	}
+	for _, bar := range got {
+		if bar.Volume == nil || *bar.Volume != volume || bar.Amount == nil || *bar.Amount != amount {
+			t.Fatalf("affine price adjustment must preserve raw Volume and Amount: %+v", bar)
+		}
+		if bar.AdjustmentPriceScale != 2 || bar.AdjustmentPriceOffsetCNY != 5 ||
+			bar.AdjustmentAlgorithmVersion != "cumulative_affine_adjustment_v2" {
+			t.Fatalf("applied affine transform metadata missing: %+v", bar)
+		}
+	}
+}
+
+func TestRebuildAdjustedDailyBarsNormalizesSharedAffineForwardTransform(t *testing.T) {
+	available := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
+	observed := available.Add(time.Hour)
+	volume := int64(100)
+	amount := 1000.0
+	raw := []model.DailyBar{
+		{Symbol: "600519.SH", TradeDate: "2025-07-01", Period: "1d", Open: 9, High: 11, Low: 8, Close: 10, Volume: &volume, Amount: &amount, Source: "tushare", SourceVersion: "tushare-test-v1", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2025-07-02", Period: "1d", Open: 19, High: 21, Low: 18, Close: 20, Volume: &volume, Amount: &amount, Source: "tushare", SourceVersion: "tushare-test-v1", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
+	}
+	offsetA, offsetB := 5.0, 9.0
+	factors := []model.AdjustmentFactor{
+		{Symbol: "600519.SH", TradeDate: "2025-07-01", Factor: 2, PriceOffsetCNY: &offsetA, Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2025-07-02", Factor: 4, PriceOffsetCNY: &offsetB, Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+	}
+	got, err := rebuildAdjustedDailyBarsPIT(raw, factors, model.AdjustmentForward, "2025-07-02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Close != 4 || got[1].Close != 20 {
+		t.Fatalf("shared affine forward transform mismatch: got closes %.4f, %.4f; want 4, 20", got[0].Close, got[1].Close)
+	}
+	if got[0].AdjustmentPriceScale != 0.5 || got[0].AdjustmentPriceOffsetCNY != -1 ||
+		got[1].AdjustmentPriceScale != 1 || got[1].AdjustmentPriceOffsetCNY != 0 {
+		t.Fatalf("shared affine forward transform metadata mismatch: %+v", got)
+	}
+	for _, bar := range got {
+		if bar.Volume == nil || *bar.Volume != volume || bar.Amount == nil || *bar.Amount != amount {
+			t.Fatalf("affine forward adjustment must preserve raw Volume and Amount: %+v", bar)
+		}
+	}
+}
+
 func TestRebuildAdjustedDailyBarsKeepsSharedFactorFallback(t *testing.T) {
 	available := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
 	observed := available.Add(time.Hour)
@@ -153,8 +218,9 @@ func TestRebuildAdjustedDailyBarsCurrentAllowsUnknownAvailabilityButKeepsDegrade
 	}
 }
 
-func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameObservationTime(t *testing.T) {
+func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameAvailableAt(t *testing.T) {
 	fetched := time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)
+	available := fetched.Add(-time.Minute)
 	observed := fetched.Add(time.Hour)
 	raw := []model.DailyBar{{
 		Symbol: "600036.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,
@@ -163,13 +229,49 @@ func TestRebuildAdjustedDailyBarsRejectsConflictingFactorsWithSameObservationTim
 	factor := model.AdjustmentFactor{
 		Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorForward,
 		Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: fetched,
-		AvailableAt: &fetched, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
+		AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
 	}
 	conflict := factor
 	conflict.Factor = 3
+	laterObserved := observed.Add(time.Hour)
+	conflict.SystemObservedAt = &laterObserved
 	for _, values := range [][]model.AdjustmentFactor{{factor, conflict}, {conflict, factor}} {
 		if _, err := rebuildAdjustedDailyBarsPIT(raw, values, model.AdjustmentForward, "2025-07-01"); err == nil {
-			t.Fatal("conflicting factor revisions with the same observation timestamp must fail closed")
+			t.Fatal("conflicting factor revisions with the same source available_at must fail closed regardless of local observation order")
+		}
+	}
+}
+
+func TestRebuildAdjustedDailyBarsPITPrefersLatestAvailableAtOverLaterObservation(t *testing.T) {
+	raw := []model.DailyBar{{
+		Symbol: "600036.SH", TradeDate: "2025-07-01", Open: 10, High: 10, Low: 10, Close: 10,
+		Source: "baostock", SourceVersion: "baostock-test-v1", AdjustmentBasis: model.AdjustmentNone,
+	}}
+	olderAvailable := time.Date(2025, 7, 1, 9, 0, 0, 0, time.UTC)
+	newerAvailable := olderAvailable.Add(24 * time.Hour)
+	olderFetched := time.Date(2025, 7, 10, 10, 0, 0, 0, time.UTC)
+	olderObserved := olderFetched.Add(time.Hour)
+	newerFetched := time.Date(2025, 7, 9, 10, 0, 0, 0, time.UTC)
+	newerObserved := newerFetched.Add(time.Hour)
+	factors := []model.AdjustmentFactor{
+		{
+			Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorForward,
+			Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: olderFetched,
+			AvailableAt: &olderAvailable, SystemObservedAt: &olderObserved, QualityStatus: model.QualityValid,
+		},
+		{
+			Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 3, Basis: model.AdjustmentFactorForward,
+			Source: "baostock", SourceVersion: "baostock-test-v1", FetchedAt: newerFetched,
+			AvailableAt: &newerAvailable, SystemObservedAt: &newerObserved, QualityStatus: model.QualityValid,
+		},
+	}
+	for _, values := range [][]model.AdjustmentFactor{factors, {factors[1], factors[0]}} {
+		rebuilt, err := rebuildAdjustedDailyBarsPIT(raw, values, model.AdjustmentForward, "2025-07-01")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rebuilt) != 1 || rebuilt[0].Close != 30 {
+			t.Fatalf("latest source-available revision must win even when collected earlier: %+v", rebuilt)
 		}
 	}
 }
@@ -209,7 +311,7 @@ func TestRebuildAdjustedDailyBarsEmitsDeterministicFactorProvenance(t *testing.T
 	}
 	for i := range first {
 		if first[i].AdjustmentFactorRevisionHash == "" || first[i].AdjustmentFactorSetHash == "" ||
-			first[i].AdjustmentFactorReferenceRevisionHash == "" || first[i].AdjustmentAlgorithmVersion != "cumulative_adj_factor_v1" {
+			first[i].AdjustmentFactorReferenceRevisionHash == "" || first[i].AdjustmentAlgorithmVersion != "cumulative_affine_adjustment_v2" {
 			t.Fatalf("bar %s missing factor provenance: %+v", first[i].TradeDate, first[i])
 		}
 		if first[i].AdjustmentFactorSetHash != second[i].AdjustmentFactorSetHash ||

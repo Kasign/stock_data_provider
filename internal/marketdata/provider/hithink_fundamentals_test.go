@@ -232,12 +232,13 @@ func TestHithinkFundamentalsReportsFieldLevelParseIssues(t *testing.T) {
 	}
 }
 
-func TestHithinkFundamentalStatementReportsInvalidPeriodAndPublicationEvidence(t *testing.T) {
+func TestHithinkFundamentalStatementDoesNotInferPublicationTimeFromReportDate(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		t.Fatal(err)
 	}
 	periodEnd := time.Date(2026, time.June, 30, 0, 0, 0, 0, location).UnixMilli()
+	unverifiedReportDate := time.Date(2026, time.August, 25, 0, 0, 0, 0, location).UnixMilli()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -246,7 +247,7 @@ func TestHithinkFundamentalStatementReportsInvalidPeriodAndPublicationEvidence(t
 		case "/api/a-share/financials/income-statements":
 			_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"item": []map[string]any{
 				{"thscode": "600519.SH", "period_end_ms": "not-a-timestamp", "report_date_ms": nil, "operating_income": 100.0},
-				{"thscode": "600519.SH", "period_end_ms": periodEnd, "report_date_ms": nil, "operating_income": 200.0},
+				{"thscode": "600519.SH", "period_end_ms": periodEnd, "report_date_ms": unverifiedReportDate, "operating_income": 200.0},
 			}}})
 		case "/api/a-share/financials/balance-sheets", "/api/a-share/financials/cash-flow-statements":
 			_, _ = fmt.Fprint(w, `{"code":0,"data":{"item":[]}}`)
@@ -270,21 +271,23 @@ func TestHithinkFundamentalStatementReportsInvalidPeriodAndPublicationEvidence(t
 		}
 	}
 	if income == nil || !income.HasData || income.QualityStatus != model.QualityDegraded {
-		t.Fatalf("statement should retain valid metric but degrade missing publication evidence: %+v", income)
+		t.Fatalf("statement should retain valid metric but remain degraded without verified publication time: %+v", income)
 	}
-	foundPeriod, foundPublication := false, false
+	if income.PublicationDate != "" || income.AvailableAt != nil {
+		t.Fatalf("unverified report_date_ms must not become publication/availability time: %+v", income)
+	}
+	if !containsHithinkReason(income.QualityReasons, "publication_date_not_exposed_by_provider") {
+		t.Fatalf("statement must explain unavailable publication time: %+v", income.QualityReasons)
+	}
+	foundPeriod := false
 	for _, issue := range reporter.Snapshot().Issues {
 		if issue.ProviderField == "period_end_ms" && issue.Field == "report_date" &&
 			issue.Code == "invalid_date" && issue.RowIndex != nil && *issue.RowIndex == 0 {
 			foundPeriod = true
 		}
-		if issue.ProviderField == "report_date_ms" && issue.Field == "publication_date" &&
-			issue.Code == "missing_value" && issue.RowIndex != nil && *issue.RowIndex == 1 {
-			foundPublication = true
-		}
 	}
-	if !foundPeriod || !foundPublication {
-		t.Fatalf("expected field-level period/publication issues, got %+v", reporter.Snapshot().Issues)
+	if !foundPeriod {
+		t.Fatalf("expected invalid report-period issue, got %+v", reporter.Snapshot().Issues)
 	}
 }
 

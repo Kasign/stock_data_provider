@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -73,6 +74,20 @@ type workerExecutorFake struct {
 	captured *StageExecutionRequest
 }
 
+type delayedWorkerExecutor struct {
+	delay    time.Duration
+	result   StageExecutionResult
+	captured *StageExecutionRequest
+}
+
+func (e delayedWorkerExecutor) ExecuteStage(_ context.Context, request StageExecutionRequest) (StageExecutionResult, error) {
+	if e.captured != nil {
+		*e.captured = request
+	}
+	time.Sleep(e.delay)
+	return e.result, nil
+}
+
 type blockingWorkerExecutor struct {
 	started chan struct{}
 	once    sync.Once
@@ -121,7 +136,6 @@ func newWorkerFixture() (*workerStoreFake, StageExecutionResult) {
 				Ref: "retry-v1", MaxAttempts: 3,
 				RetryableReasonCodes: []string{"provider_unavailable"},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-				AttemptTimeoutMS:     60000,
 			},
 		},
 	}
@@ -144,6 +158,10 @@ func (f workerClockFake) NowUTC(context.Context) (time.Time, error) {
 }
 
 func newWorker(t *testing.T, store *workerStoreFake, result StageExecutionResult) *Worker {
+	return newWorkerWithExecutor(t, store, workerExecutorFake{result: result})
+}
+
+func newWorkerWithExecutor(t *testing.T, store *workerStoreFake, executor StageExecutor) *Worker {
 	t.Helper()
 	registry, err := stageoutput.NewRegistry("1.0.0", []stageoutput.Entry{{
 		StageCode: "quant", OutputType: "trend", SchemaVersion: "1.0.0",
@@ -154,7 +172,7 @@ func newWorker(t *testing.T, store *workerStoreFake, result StageExecutionResult
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := NewWorkerWithStageOutputRegistry(store, workerExecutorFake{result: result}, workerClockFake{}, WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2}, registry)
+	w, err := NewWorkerWithStageOutputRegistry(store, executor, workerClockFake{}, WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2}, registry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,6 +285,66 @@ func TestWorkerPassesOwnedResourcePolicySnapshotToExecutor(t *testing.T) {
 	captured.ResourcePolicy.AllowedProviderCodes[0] = "mutated"
 	if store.snapshot.ResourcePolicy.AllowedProviderCodes[0] == "mutated" {
 		t.Fatal("StageExecutor must not share mutable Provider allowlist with WorkerStore snapshot")
+	}
+}
+
+func TestWorkerPassesPerStageSubtreeVerbatimToExecutor(t *testing.T) {
+	store, result := newWorkerFixture()
+	store.snapshot.ParameterScope = template.ParameterScopePerStage
+	store.snapshot.Stage.Code = "quant"
+	store.snapshot.Parameters = []byte(`{"stages":{"quant":{"symbol":"AAA","limit":20},"other":{"z":1}}}`)
+	captured := &StageExecutionRequest{}
+	worker := newWorker(t, store, result)
+	worker.executor = workerExecutorFake{result: result, captured: captured}
+	if _, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(captured.Parameters), `{"symbol":"AAA","limit":20}`; got != want {
+		t.Fatalf("executor parameters = %s, want addressed subtree %s", got, want)
+	}
+}
+
+func TestWorkerPassesTemplateScopeParametersVerbatim(t *testing.T) {
+	store, result := newWorkerFixture()
+	// Empty scope is the historical template scope: the whole document is delivered.
+	store.snapshot.ParameterScope = ""
+	store.snapshot.Parameters = []byte(`{"stages":{"quant":{"symbol":"AAA"}},"symbol":"BBB"}`)
+	captured := &StageExecutionRequest{}
+	worker := newWorker(t, store, result)
+	worker.executor = workerExecutorFake{result: result, captured: captured}
+	if _, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(captured.Parameters), string(store.snapshot.Parameters); got != want {
+		t.Fatalf("template scope parameters changed: got %s want %s", got, want)
+	}
+}
+
+func TestWorkerFailsClosedWhenPerStageSubtreeMissing(t *testing.T) {
+	store, result := newWorkerFixture()
+	store.snapshot.ParameterScope = template.ParameterScopePerStage
+	store.snapshot.Stage.Code = "quant"
+	store.snapshot.Parameters = []byte(`{"stages":{"other":{"z":1}}}`)
+	captured := &StageExecutionRequest{}
+	worker := newWorker(t, store, result)
+	worker.executor = workerExecutorFake{result: result, captured: captured}
+	if _, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new"); err != nil {
+		t.Fatalf("a missing subtree must be committed as a failed Stage, not a Worker error: %v", err)
+	}
+	if captured.Run.Ref != "" {
+		t.Fatal("executor must not run when the per-Stage subtree is missing")
+	}
+	if store.commits != 1 || store.commit.AttemptStatus != domain.AttemptFailed {
+		t.Fatalf("missing subtree must commit a failed Attempt: commits=%d status=%s", store.commits, store.commit.AttemptStatus)
+	}
+	codeFound := false
+	for _, code := range store.commit.Stage.ReasonCodes {
+		if code == ReasonCodeStageParametersMissing {
+			codeFound = true
+		}
+	}
+	if !codeFound {
+		t.Fatalf("missing subtree reason code not committed: %v", store.commit.Stage.ReasonCodes)
 	}
 }
 
@@ -386,7 +464,6 @@ func TestWorkerAppliesRetryPolicyInsteadOfProviderRetryAt(t *testing.T) {
 		Ref: "retry-v1", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-		AttemptTimeoutMS:     60000,
 	}
 	store.snapshot.Stage.AttemptNo = 1
 	store.attempt.Number = 1
@@ -410,7 +487,6 @@ func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 		Ref: "retry-v1", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
-		AttemptTimeoutMS:     60000,
 	}
 	result := StageExecutionResult{
 		AttemptStatus: domain.AttemptFailed,
@@ -426,23 +502,19 @@ func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 	}
 }
 
-func TestWorkerConvertsAttemptDeadlineIntoPolicyControlledTimeout(t *testing.T) {
-	store, _ := newWorkerFixture()
-	store.snapshot.RetryPolicy.AttemptTimeoutMS = 1
-	store.snapshot.RetryPolicy.RetryableReasonCodes = []string{"attempt_timeout"}
-	worker, err := NewWorker(store, timeoutWorkerExecutor{}, workerClockFake{}, WorkerConfig{
-		WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestWorkerExecutionUsesOnlyRunDeadline(t *testing.T) {
+	store, result := newWorkerFixture()
+	var captured StageExecutionRequest
+	worker := newWorkerWithExecutor(t, store, delayedWorkerExecutor{delay: 20 * time.Millisecond, result: result, captured: &captured})
 	got, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Committed || store.commit.AttemptStatus != domain.AttemptTimedOut ||
-		store.commit.Stage.Status != domain.StageRetryWait || store.commit.Stage.RetryAt == nil {
-		t.Fatalf("attempt timeout should follow the retry policy: %+v", store.commit)
+	if !got.Committed || store.commit.AttemptStatus != domain.AttemptSucceeded {
+		t.Fatalf("legacy Attempt timeout must not interrupt execution: %+v", store.commit)
+	}
+	if !captured.DeadlineAt.Equal(store.snapshot.Run.DeadlineAt) {
+		t.Fatalf("DeadlineAt = %s, want Run DeadlineAt %s", captured.DeadlineAt, store.snapshot.Run.DeadlineAt)
 	}
 }
 
@@ -547,7 +619,11 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	worker, err := NewWorkerWithFaultNormalizer(store,
 		workerExecutorFake{err: errors.New("upstream unavailable")}, workerClockFake{},
 		WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2},
-		workerFaultNormalizerFake{fault: ExecutionFault{FaultRef: "fault://provider-1", ReasonCode: "provider_unavailable"}},
+		workerFaultNormalizerFake{fault: ExecutionFault{
+			FaultRef: "fault://provider-1", ReasonCode: "provider_unavailable",
+			Class: "unavailable", Code: "news.provider.unavailable",
+			SafeMessage: "新闻服务暂时不可用", Dependency: "news.provider.tavily", Retryable: true,
+		}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -558,8 +634,36 @@ func TestWorkerNormalizesProviderErrorAndAppliesRetryAllowlist(t *testing.T) {
 	}
 	if !got.Committed || store.commit.AttemptStatus != domain.AttemptFailed ||
 		store.commit.Stage.Status != domain.StageRetryWait || store.commit.FaultRef == nil ||
-		*store.commit.FaultRef != "fault://provider-1" || store.commit.Stage.RetryAt == nil {
+		*store.commit.FaultRef != "fault://provider-1" || store.commit.Stage.RetryAt == nil ||
+		len(store.commit.Stage.DiagnosticRefs) != 1 ||
+		!strings.Contains(store.commit.Stage.DiagnosticRefs[0], `"safe_message":"新闻服务暂时不可用"`) ||
+		strings.Contains(store.commit.Stage.DiagnosticRefs[0], "upstream unavailable") {
 		t.Fatalf("expected normalized, policy-approved retry: %+v", store.commit)
+	}
+}
+
+func TestWorkerPreservesTimeoutSemanticsWhenNormalizingFault(t *testing.T) {
+	store, _ := newWorkerFixture()
+	store.snapshot.RetryPolicy.RetryableReasonCodes = []string{"provider_timeout"}
+	worker, err := NewWorkerWithFaultNormalizer(store,
+		workerExecutorFake{err: errors.New("upstream timeout")}, workerClockFake{},
+		WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2},
+		workerFaultNormalizerFake{fault: ExecutionFault{
+			FaultRef: "fault://provider-timeout", ReasonCode: "provider_timeout",
+			Class: "timeout", Code: "news.provider.timeout",
+			SafeMessage: "新闻服务请求超时", Dependency: "news.provider.tavily", Retryable: true,
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := worker.Execute(context.Background(), "run-1", "stage-1", "attempt-new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Committed || store.commit.AttemptStatus != domain.AttemptTimedOut ||
+		store.commit.Stage.Status != domain.StageRetryWait || store.commit.Stage.RetryAt == nil {
+		t.Fatalf("normalized timeout must preserve timed_out Attempt semantics and policy retry: %+v", store.commit)
 	}
 }
 

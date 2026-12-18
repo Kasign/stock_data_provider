@@ -26,29 +26,20 @@ func (s getEvidencePITRepositoryStub) GetEvidenceVersionAt(context.Context, GetE
 	record.Version.Content = domain.ContentLayers{}
 	return record, s.err
 }
-
 func (s getEvidencePITRepositoryStub) ListEvidenceVersionsAt(context.Context, ListEvidenceRequest) ([]EvidencePITRecord, error) {
 	return nil, ErrInvalidEvidenceQuery
 }
-
 func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization(
-	ctx context.Context,
-	binding domain.NewsAuthorizationBinding,
-	_ domain.Observation,
-	_ domain.NewsItemVersion,
-	_ time.Time,
+	ctx context.Context, observation domain.Observation, purpose string, level domain.AuthorizationContentLevel,
+	version domain.NewsItemVersion, _ time.Time,
 	authorize func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
 	_ ...*time.Time,
 ) (domain.ContentLayers, domain.Observation, error) {
-	policies := make([]domain.CurrentAuthorizationPolicy, 0, len(binding.PolicySnapshot.Policies))
-	for _, item := range binding.PolicySnapshot.Policies {
-		policies = append(policies, domain.CurrentAuthorizationPolicy{
-			PolicyType: item.PolicyType, PolicyRef: item.PolicyRef, PolicyVersion: item.PolicyVersion,
-			Status: domain.AuthorizationApproved, Allows: true,
-		})
-	}
-	current := domain.CurrentAuthorizationPolicySet{EvaluatedAt: time.Now().UTC(), Policies: policies}
-	if err := authorize(ctx, current, s.record.Observation); err != nil {
+	current := domain.CurrentAuthorizationPolicySet{EvaluatedAt: time.Now().UTC(), Policies: []domain.CurrentAuthorizationPolicy{{
+		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
+		PolicyVersion: observation.SourcePolicyVersionID, Status: domain.AuthorizationApproved, Allows: true,
+	}}}
+	if err := authorize(ctx, current, observation); err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
 	if s.afterContentRead != nil {
@@ -57,59 +48,31 @@ func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization
 	return s.record.Version.Content, s.record.Observation, s.err
 }
 
-type getEvidenceAuthorizationSnapshotStub struct {
-	binding   domain.NewsAuthorizationBinding
-	err       error
-	afterRead func()
-}
-
-func (s getEvidenceAuthorizationSnapshotStub) AppendAuthorizationSnapshot(context.Context, domain.NewsAuthorizationBinding, domain.Observation, domain.NewsItemVersion) error {
-	return nil
-}
-
-func (s getEvidenceAuthorizationSnapshotStub) GetAuthorizationSnapshot(context.Context, string) (domain.NewsAuthorizationBinding, error) {
-	return s.binding, s.err
-}
-
-func (s getEvidenceAuthorizationSnapshotStub) GetLatestAuthorizationSnapshotForEvidence(_ context.Context, caller, resource, purpose string, level domain.AuthorizationContentLevel) (domain.NewsAuthorizationBinding, error) {
-	if s.err != nil {
-		return domain.NewsAuthorizationBinding{}, s.err
-	}
-	if s.afterRead != nil {
-		s.afterRead()
-	}
-	if s.binding.CallerRef != caller || s.binding.ResourceRef != resource ||
-		s.binding.PurposeCode != purpose || s.binding.RequestedContentLevel != level {
-		return domain.NewsAuthorizationBinding{}, ErrInvalidAuthorizationSnapshot
-	}
-	return s.binding, nil
-}
-
 type getEvidenceAuthorizerStub struct {
 	err          error
 	calls        int
 	observation  domain.Observation
+	purpose      string
+	level        domain.AuthorizationContentLevel
 	afterExecute func()
 }
 
-func (s *getEvidenceAuthorizerStub) ExecuteWithCurrentPolicies(_ context.Context, _ domain.NewsAuthorizationBinding, observation domain.Observation, _ domain.NewsItemVersion, _ string, _ string, _ domain.AuthorizationContentLevel, _ domain.CurrentAuthorizationPolicySet) error {
+func (s *getEvidenceAuthorizerStub) ExecuteWithCurrentPolicies(_ context.Context, observation domain.Observation, purpose string, level domain.AuthorizationContentLevel, _ domain.CurrentAuthorizationPolicySet) error {
 	s.calls++
-	s.observation = observation
+	s.observation, s.purpose, s.level = observation, purpose, level
 	if s.afterExecute != nil {
 		s.afterExecute()
 	}
 	return s.err
 }
 
-func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITRecord, domain.NewsAuthorizationBinding) {
+func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITRecord) {
 	observedAt := now.Add(-2 * time.Hour).UTC()
-	resourceRef, _ := domain.NewsEvidenceResourceRef("news-evidence-1", 1)
 	observation := domain.Observation{
 		ID: "observation-evidence-1", NewsID: "news-evidence-1", SourceID: "source-evidence-1",
 		SourcePolicyVersionID: "source-policy-v1", IdentityStatus: domain.ObservationMatched,
-		ObservedAt: observedAt, Candidate: domain.Candidate{
-			PublishedAtRaw: "2026-11-09T07:00:00Z",
-		},
+		ObservedAt: observedAt, Candidate: domain.Candidate{PublishedAtRaw: "2026-11-09T07:00:00Z"},
+		RetentionUntil: now.Add(time.Hour).UTC(),
 	}
 	version := domain.NewsItemVersion{
 		ID: "version-evidence-1", NewsID: "news-evidence-1", VersionNo: 1,
@@ -118,10 +81,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		ObservedAt: observedAt, ObservationID: observation.ID,
 		Content: domain.ContentLayers{
 			SourceSummary: "source summary",
-			Body: &domain.ContentPayload{
-				Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText,
-				Kind: domain.ContentFullText, Text: "full article body",
-			},
+			Body:          &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText, Kind: domain.ContentFullText, Text: "full article body"},
 		},
 	}
 	request := GetEvidenceRequest{
@@ -129,45 +89,16 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		RequestedContentLevel: EvidenceContentSummary, SystemAsOf: now.Add(-time.Hour).UTC(),
 		NewsID: version.NewsID, VersionID: version.ID,
 	}
-	binding := domain.NewsAuthorizationBinding{
-		CallerRef: request.CallerRef, ResourceRef: resourceRef,
-		PurposeCode:           string(request.PurposeCode),
-		RequestedContentLevel: domain.AuthorizationContentSummary,
-		ProviderRef:           domain.NullableOpaqueRef{Present: true},
-		EndpointRef:           domain.NullableOpaqueRef{Present: true},
-		SourceRef:             observation.SourceID,
-		AuthorizationRef: domain.NewsAuthorizationRef{
-			AuthorizationRef: "authorization-evidence-1", PolicyOwner: "news", SchemaVersion: "1.0.0",
-			PolicyVersion: "snapshot-evidence-v1", Decision: domain.AuthorizationDecisionAllowed,
-			PurposeCode: string(request.PurposeCode), ContentLevel: domain.AuthorizationContentSummary,
-			SubjectRef: request.CallerRef, ResourceRef: resourceRef,
-			DecidedAt:  now.Add(-3 * time.Hour).UTC().Format(time.RFC3339Nano),
-			ExpiresAt:  domain.NullableDateTime{Present: true},
-			Conditions: []string{}, DecisionFingerprint: strings.Repeat("a", 64),
-		},
-		PolicySnapshot: domain.AuthorizationPolicySnapshot{
-			SnapshotRef: "snapshot-evidence-v1", SchemaVersion: "1.0.0",
-			Policies: []domain.AuthorizationPolicyVersion{{
-				PolicyType: "source", PolicyRef: observation.SourceID, PolicyVersion: observation.SourcePolicyVersionID,
-			}},
-		},
-	}
-	return request, EvidencePITRecord{
-		SourceRef: observation.SourceID, Observation: observation, Version: version,
-	}, binding
+	availableAt := observedAt.Add(-time.Minute)
+	return request, EvidencePITRecord{SourceRef: observation.SourceID, CanonicalURL: "https://publisher.example/article/1", Observation: observation, Version: version, AvailableAt: &availableAt}
 }
 
-func TestGetEvidenceAppliesAuthorizationAndContentLevelBeforeReturningDTO(t *testing.T) {
+func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	contentRead := false
-	authorizationBeforeContent := false
+	request, pit := validGetEvidenceFixture(now)
+	contentRead, authorizationBeforeContent := false, false
 	authorizer := &getEvidenceAuthorizerStub{afterExecute: func() { authorizationBeforeContent = !contentRead }}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,36 +107,25 @@ func TestGetEvidenceAppliesAuthorizationAndContentLevelBeforeReturningDTO(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead ||
-		result.Title == nil || *result.Title != "headline" ||
-		result.ContentExcerpt == nil || *result.ContentExcerpt != "source summary" {
+	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead || result.Title == nil || *result.Title != "headline" || result.CanonicalURL != "https://publisher.example/article/1" {
 		t.Fatalf("unexpected authorized evidence result: %+v calls=%d", result, authorizer.calls)
 	}
-	if result.ContentLevel != EvidenceContentSummary || result.AvailableAt != nil ||
-		result.ContentExcerpt == nil || strings.Contains(*result.ContentExcerpt, "full article body") {
-		t.Fatalf("content exceeded requested level or invented available_at: %+v", result)
+	if result.ContentLevel != EvidenceContentSummary || result.AvailableAt == nil || result.ContentExcerpt == nil ||
+		strings.Contains(*result.ContentExcerpt, "full article body") {
+		t.Fatalf("content level or PIT availability was not preserved: %+v", result)
 	}
-	if result.AuthorizationRef != binding.AuthorizationRef.AuthorizationRef ||
-		result.AuthorizationStatus != string(domain.AuthorizationDecisionAllowed) {
-		t.Fatalf("authorization reference missing from result: %+v", result)
+	if authorizer.purpose != string(request.PurposeCode) || authorizer.level != domain.AuthorizationContentSummary {
+		t.Fatalf("request scope was not passed to current policy check: %+v", authorizer)
 	}
 }
 
-func TestGetEvidenceSuppressesCandidateMetadataAfterRetentionDeadline(t *testing.T) {
+func TestGetEvidenceExposesProviderSummaryWithExplicitOrigin(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	expired := now.Add(-time.Minute)
-	pit.Observation.RetentionUntil = expired
-	pit.Observation.Candidate = domain.Candidate{
-		PublishedAtRaw: "raw-source-time",
-		FetchedAt:      func() *time.Time { value := now.Add(-2 * time.Hour); return &value }(),
-	}
-	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	request, pit := validGetEvidenceFixture(now)
+	pit.ProviderRef = "brave"
+	pit.Observation.ProviderCode = "brave"
+	pit.Observation.Candidate.ProviderSummary = "search provider excerpt"
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,60 +134,73 @@ func TestGetEvidenceSuppressesCandidateMetadataAfterRetentionDeadline(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.PublishedAtRaw != nil || result.FetchedAt != nil || result.NormalizedAt != nil {
-		t.Fatalf("expired candidate metadata was disclosed: %+v", result)
+	if result.ContentExcerpt == nil ||
+		!strings.Contains(*result.ContentExcerpt, "搜索 Provider 摘要（brave）：search provider excerpt") ||
+		!strings.Contains(*result.ContentExcerpt, "source summary") {
+		t.Fatalf("Provider and publisher summaries were not distinguished: %+v", result)
 	}
-	if result.Title == nil || result.ContentExcerpt == nil || *result.ContentExcerpt != "source summary" {
-		t.Fatalf("separately authorized version evidence should remain available: %+v", result)
+
+	request.RequestedContentLevel = EvidenceContentMetadata
+	metadata, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metadata.ContentExcerpt != nil {
+		t.Fatalf("metadata-only read exposed Provider summary: %+v", metadata)
 	}
 }
 
-func TestGetEvidenceKeepsAuthorizedVersionReadableAfterObservationPayloadPurge(t *testing.T) {
-	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	pit.Observation.RetentionUntil = pit.Observation.ObservedAt.Add(time.Hour)
-	purgedAt := pit.Observation.RetentionUntil
-	pit.Observation.PayloadPurgedAt = &purgedAt
-	pit.Observation.Candidate = domain.Candidate{}
-
-	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+func TestGetEvidenceAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	availableAt := request.SystemAsOf
+	pit.AvailableAt = &availableAt
+	if !pit.Observation.ObservedAt.Before(availableAt) {
+		t.Fatal("fixture must place the conservative disclosure boundary after first observation")
+	}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if err != nil {
-		t.Fatalf("Execute() after observation payload purge: %v", err)
+		t.Fatalf("valid disclosure-date boundary at the inclusive Run cutoff was rejected: %v", err)
 	}
-	if authorizer.calls != 1 || !reflect.DeepEqual(authorizer.observation.Candidate, domain.Candidate{}) ||
-		authorizer.observation.PayloadPurgedAt == nil ||
-		!authorizer.observation.PayloadPurgedAt.Equal(purgedAt) {
-		t.Fatalf("authorizer did not receive a consistent tombstone: calls=%d observation=%+v", authorizer.calls, authorizer.observation)
-	}
-	if result.PublishedAtRaw != nil || result.FetchedAt != nil || result.NormalizedAt != nil {
-		t.Fatalf("purged observation metadata was disclosed: %+v", result)
-	}
-	if result.Title == nil || *result.Title != pit.Version.Title ||
-		result.ContentExcerpt == nil || *result.ContentExcerpt != "source summary" {
-		t.Fatalf("separately authorized immutable version content should remain readable: %+v", result)
+	if result.AvailableAt == nil || !result.AvailableAt.Equal(availableAt) {
+		t.Fatalf("available_at = %v, want inclusive cutoff %s", result.AvailableAt, availableAt)
 	}
 }
 
-func TestGetEvidenceRejectsPITRepositoryRecordOutsideRequestedBoundary(t *testing.T) {
+func TestGetEvidenceAllowsLateObservationWhenSourceVersionWasAlreadyAvailable(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	pit.Version.ObservedAt = request.SystemAsOf.Add(time.Second)
+	request, pit := validGetEvidenceFixture(now)
+	lateObservedAt := request.SystemAsOf.Add(time.Minute)
+	pit.Observation.ObservedAt = lateObservedAt
+	pit.Version.ObservedAt = lateObservedAt
+	pit.Version.ObservationID = pit.Observation.ID
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("late observation must not reject verified historical source content: %v", err)
+	}
+	if result.AvailableAt == nil || result.AvailableAt.After(request.SystemAsOf) ||
+		!result.SystemObservedAt.Equal(lateObservedAt) {
+		t.Fatalf("business availability or audit observation was not preserved: %+v", result)
+	}
+}
+
+func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	availableAt := request.SystemAsOf.Add(time.Second)
+	pit.AvailableAt = &availableAt
 	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,155 +213,66 @@ func TestGetEvidenceRejectsPITRepositoryRecordOutsideRequestedBoundary(t *testin
 
 func TestGetEvidenceReturnsNoDTOWhenCurrentAuthorizationDenies(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	denied := errors.New("current authorization revoked")
+	request, pit := validGetEvidenceFixture(now)
+	denied := errors.New("current policy revoked")
 	authorizer := &getEvidenceAuthorizerStub{err: denied}
 	contentRead := false
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit, afterContentRead: func() { contentRead = true }}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
 	if !errors.Is(err, denied) || result.Title != nil || result.ContentExcerpt != nil || contentRead {
-		t.Fatalf("denied request disclosed evidence: result=%+v err=%v", result, err)
+		t.Fatalf("denied request disclosed evidence: result=%+v err=%v content_read=%v", result, err, contentRead)
 	}
 }
 
-func TestGetEvidenceRejectsSnapshotBoundToDifferentSource(t *testing.T) {
+func TestGetEvidenceMapsCurrentPolicyStorageFailureToStableUnavailable(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	binding.SourceRef = "another-source"
-	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	request, pit := validGetEvidenceFixture(now)
+	contentRead := false
+	authorizer := &getEvidenceAuthorizerStub{err: ErrNewsCurrentPolicyUnavailable}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{
+		record: pit, afterContentRead: func() { contentRead = true },
+	}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if !errors.Is(err, ErrInvalidAuthorizationSnapshot) || authorizer.calls != 0 || result.Title != nil {
-		t.Fatalf("mismatched authorization binding was not rejected: result=%+v err=%v calls=%d", result, err, authorizer.calls)
+	if !errors.Is(err, ErrEvidenceAuthorizationUnavailable) || result.Title != nil || contentRead {
+		t.Fatalf("policy storage failure was not mapped to unavailable before disclosure: result=%+v err=%v content_read=%v", result, err, contentRead)
 	}
 }
 
-func TestGetEvidenceRejectsInvalidRetentionTimelineFromPITRepository(t *testing.T) {
-	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, base, binding := validGetEvidenceFixture(now)
-	observedAt := base.Observation.ObservedAt
-	cases := []struct {
-		name   string
-		mutate func(*domain.Observation)
-	}{
-		{
-			name: "retention deadline not after observation",
-			mutate: func(observation *domain.Observation) {
-				observation.RetentionUntil = observedAt
-			},
-		},
-		{
-			name: "purge timestamp before retention deadline",
-			mutate: func(observation *domain.Observation) {
-				observation.RetentionUntil = observedAt.Add(time.Hour)
-				purgedAt := observedAt.Add(30 * time.Minute)
-				observation.PayloadPurgedAt = &purgedAt
-				observation.Candidate = domain.Candidate{}
-			},
-		},
-		{
-			name: "purged payload without known retention deadline",
-			mutate: func(observation *domain.Observation) {
-				purgedAt := observedAt.Add(time.Hour)
-				observation.PayloadPurgedAt = &purgedAt
-				observation.Candidate = domain.Candidate{}
-			},
-		},
+func TestGetEvidenceAllowsExpiredRetentionWhenPayloadIsStillPresent(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	expiredRetention := now.Add(-time.Minute)
+	pit.Observation.RetentionUntil = expiredRetention
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			pit := base
-			test.mutate(&pit.Observation)
-			authorizer := &getEvidenceAuthorizerStub{}
-			usecase, err := NewGetEvidence(
-				getEvidencePITRepositoryStub{record: pit},
-				getEvidenceAuthorizationSnapshotStub{binding: binding},
-				authorizer,
-			)
-			if err != nil {
-				t.Fatal(err)
-			}
-			usecase.now = func() time.Time { return now }
-			if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) {
-				t.Fatalf("Execute() error = %v, want invalid PIT record", err)
-			}
-			if authorizer.calls != 0 {
-				t.Fatalf("invalid retention timeline reached authorizer %d times", authorizer.calls)
-			}
-		})
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("expired retention must not hide payload that has not been purged: %v", err)
+	}
+	if result.PublishedAtRaw == nil || *result.PublishedAtRaw != "2026-11-09T07:00:00Z" {
+		t.Fatalf("unpurged observation metadata was cleared by retention time: %+v", result)
 	}
 }
 
-func TestGetEvidenceStopsAfterContextCancellationAtDependencyBoundaries(t *testing.T) {
-	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	cases := []struct {
-		name     string
-		cancelAt string
-	}{
-		{name: "PIT returned", cancelAt: "pit"},
-		{name: "authorization snapshot returned", cancelAt: "snapshot"},
-		{name: "current authorization returned", cancelAt: "authorizer"},
-	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			pitRepo := getEvidencePITRepositoryStub{record: pit}
-			snapshotRepo := getEvidenceAuthorizationSnapshotStub{binding: binding}
-			if test.cancelAt == "pit" {
-				pitRepo.afterRead = cancel
-			} else {
-				snapshotRepo.afterRead = cancel
-			}
-			authorizer := &getEvidenceAuthorizerStub{}
-			if test.cancelAt == "authorizer" {
-				authorizer.afterExecute = cancel
-			}
-			usecase, err := NewGetEvidence(pitRepo, snapshotRepo, authorizer)
-			if err != nil {
-				t.Fatal(err)
-			}
-			usecase.now = func() time.Time { return now }
-			if _, err := usecase.Execute(ctx, request); !errors.Is(err, context.Canceled) {
-				t.Fatalf("Execute() error = %v, want context.Canceled", err)
-			}
-			if authorizer.calls != 0 {
-				t.Fatalf("canceled request reached authorizer: %d", authorizer.calls)
-			}
-		})
-	}
-}
-
-func TestGetEvidenceSuppressesCandidateAtExactRetentionDeadline(t *testing.T) {
-	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	pit.Observation.RetentionUntil = now
-	pit.Observation.Candidate = domain.Candidate{
-		PublishedAtRaw: "raw-source-time",
-	}
+func TestGetEvidencePreservesObservationTombstone(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	purgedAt := pit.Observation.RetentionUntil
+	pit.Observation.PayloadPurgedAt = &purgedAt
+	pit.Observation.Candidate = domain.Candidate{}
 	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,25 +281,19 @@ func TestGetEvidenceSuppressesCandidateAtExactRetentionDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.PublishedAtRaw != nil || result.FetchedAt != nil || result.NormalizedAt != nil {
-		t.Fatalf("candidate metadata was disclosed at the exact retention deadline: %+v", result)
-	}
-	if authorizer.calls != 1 || result.ContentExcerpt == nil || *result.ContentExcerpt != "source summary" {
-		t.Fatalf("authorized version content unexpectedly unavailable: result=%+v calls=%d", result, authorizer.calls)
+	if authorizer.calls != 1 || !reflect.DeepEqual(authorizer.observation.Candidate, domain.Candidate{}) ||
+		authorizer.observation.PayloadPurgedAt == nil || result.PublishedAtRaw != nil || result.FetchedAt != nil {
+		t.Fatalf("purged observation metadata was disclosed: %+v", result)
 	}
 }
 
-func TestGetEvidenceReturnsOnlyVerifiedSecondPrecisionAvailableAt(t *testing.T) {
+func TestGetEvidenceDegradedModeKeepsUnknownAvailabilityExplicit(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	request, pit, binding := validGetEvidenceFixture(now)
-	candidate := pit.Observation.ObservedAt.Add(-time.Second).Truncate(time.Second)
-	pit.AvailableAt = &candidate
+	request, pit := validGetEvidenceFixture(now)
+	pit.AvailableAt = nil
+	request.AvailabilityMode = AvailabilityModeDegraded
 	authorizer := &getEvidenceAuthorizerStub{}
-	usecase, err := NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,23 +302,43 @@ func TestGetEvidenceReturnsOnlyVerifiedSecondPrecisionAvailableAt(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.AvailableAt == nil || !result.AvailableAt.Equal(candidate) {
-		t.Fatalf("verified available_at was not returned: %+v", result)
+	if result.AvailableAt != nil || result.AvailabilityStatus != AvailabilityUnverified || authorizer.calls != 1 {
+		t.Fatalf("degraded read did not preserve unknown availability: %+v", result)
 	}
+}
 
-	fractional := candidate.Add(250 * time.Millisecond)
-	pit.AvailableAt = &fractional
-	authorizer = &getEvidenceAuthorizerStub{}
-	usecase, err = NewGetEvidence(
-		getEvidencePITRepositoryStub{record: pit},
-		getEvidenceAuthorizationSnapshotStub{binding: binding},
-		authorizer,
-	)
+func TestGetEvidenceStopsAfterContextCancellation(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	repository := getEvidencePITRepositoryStub{record: pit, afterRead: cancel}
+	authorizer := &getEvidenceAuthorizerStub{}
+	usecase, err := NewGetEvidence(repository, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	usecase.now = func() time.Time { return now }
-	if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) || authorizer.calls != 0 {
-		t.Fatalf("subsecond available_at was not rejected before authorization: err=%v calls=%d", err, authorizer.calls)
+	if _, err := usecase.Execute(ctx, request); !errors.Is(err, context.Canceled) || authorizer.calls != 0 {
+		t.Fatalf("canceled request reached authorization: err=%v calls=%d", err, authorizer.calls)
+	}
+}
+
+func TestGetEvidenceExposesCandidateSubjectReferences(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	pit.Observation.Candidate.SubjectRefs = []string{"000001.SZ"}
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RelationStatus != EvidenceRelationProvided || len(result.RelationRefs) != 1 ||
+		result.RelationRefs[0] != "000001.SZ" {
+		t.Fatalf("subject relation was not exposed: %+v", result)
 	}
 }

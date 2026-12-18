@@ -10,7 +10,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/analysis-api ./cmd/analysis-api
 
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates tzdata && addgroup -S app && adduser -S -G app app
+RUN apk add --no-cache ca-certificates tzdata poppler-utils && addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=builder /out/analysis-api /app/analysis-api
 USER app

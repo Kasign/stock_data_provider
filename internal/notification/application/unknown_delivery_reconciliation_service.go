@@ -44,14 +44,14 @@ func (v verifiedUnknownDeliveryEvidence) matches(
 // UnknownDeliveryReconciliationService 将一致性读取、Registry 查询、规则评估和 CAS 收敛固定为单一入口。
 type UnknownDeliveryReconciliationService struct {
 	reader     DeliveryConsistencySnapshotReader
-	registry   *ChannelRegistry
+	registry   UnknownDeliveryChannelResolver
 	repository UnknownDeliveryReconciliationRepository
 	policy     RetryPolicy
 }
 
 func NewUnknownDeliveryReconciliationService(
 	reader DeliveryConsistencySnapshotReader,
-	registry *ChannelRegistry,
+	registry UnknownDeliveryChannelResolver,
 	repository UnknownDeliveryReconciliationRepository,
 	policy RetryPolicy,
 ) (*UnknownDeliveryReconciliationService, error) {
@@ -96,7 +96,7 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 		return UnknownReconciliationAssessment{}, nil, ErrUnknownDeliverySnapshotNotConsistent
 	}
 
-	channel, err := s.registry.snapshotForVersion(snapshot.Delivery.ChannelRef, snapshot.Delivery.ChannelConfigVersion)
+	channel, err := s.registry.SnapshotForVersion(ctx, snapshot.Delivery.ChannelRef, snapshot.Delivery.ChannelConfigVersion)
 	if err != nil {
 		return UnknownReconciliationAssessment{}, nil, err
 	}
@@ -121,9 +121,12 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 	)
 }
 
-func (r *ChannelRegistry) snapshotForVersion(channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
-	if r == nil {
+func (r *ChannelRegistry) SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
+	if r == nil || ctx == nil {
 		return domain.ChannelConfigSnapshot{}, ErrChannelAdapterUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.ChannelConfigSnapshot{}, err
 	}
 	r.mu.RLock()
 	registration, exists := r.registrations[channelKey{ref: channelRef, version: configVersion}]

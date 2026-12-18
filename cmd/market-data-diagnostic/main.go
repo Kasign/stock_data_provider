@@ -171,8 +171,7 @@ func run(ctx context.Context, name string) error {
 	origin := strings.ToLower(parsed.Scheme + "://" + parsed.Host)
 	dependency := "marketdata." + name + ".dailybars"
 	platformClient, err := httpclient.New(httpclient.Config{
-		Timeout: cfg.ProviderTimeout, DialTimeout: 5 * time.Second,
-		ResponseHeaderTimeout: 8 * time.Second, MaxResponseHeaderBytes: 1 << 20,
+		Timeout: cfg.ProviderTimeout, DialTimeout: 5 * time.Second, MaxResponseHeaderBytes: 1 << 20,
 		MaxResponseBytes: maxCapture, MaxRetries: 0, MaxConcurrent: 1,
 	})
 	if err != nil {

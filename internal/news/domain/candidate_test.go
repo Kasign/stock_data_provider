@@ -149,3 +149,10 @@ func TestNormalizeCandidateRejectsUnknownRFC1123TimezoneAbbreviation(t *testing.
 		t.Fatalf("unknown timezone abbreviation must not be interpreted: %v", got.PublishedAt)
 	}
 }
+
+func TestNormalizeCandidateDeduplicatesSubjectRefs(t *testing.T) {
+	got := NormalizeCandidate(Candidate{SubjectRefs: []string{" 000001.SZ ", "000001.SZ", "", "600000.SH"}}, time.Time{}, "")
+	if len(got.SubjectRefs) != 2 || got.SubjectRefs[0] != "000001.SZ" || got.SubjectRefs[1] != "600000.SH" {
+		t.Fatalf("subject refs = %v", got.SubjectRefs)
+	}
+}

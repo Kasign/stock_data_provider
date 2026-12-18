@@ -210,7 +210,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	replayRecord := makeRecord("capacity-replay-run-"+suffix, "capacity-replay-stage-"+suffix)
 	replayRecord.Scope = capacityRecord.Scope
 	replay, err := limitedQueueRepository.CreateRunAtomic(ctx, replayRecord)
-	if err != nil || !replay.Replayed || replay.Run.Ref != capacityRecord.Run.Ref {
+	if err != nil || !replay.Replayed || replay.Run.RunRef != capacityRecord.Run.Ref {
 		t.Fatalf("idempotent replay at full queue capacity result=%#v err=%v", replay, err)
 	}
 	overflowRecord := makeRecord("capacity-overflow-run-"+suffix, "capacity-overflow-stage-"+suffix)
@@ -267,9 +267,9 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 			replayed++
 		}
 		if winningRunRef == "" {
-			winningRunRef = item.result.Run.Ref
-		} else if item.result.Run.Ref != winningRunRef {
-			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.Ref)
+			winningRunRef = item.result.Run.RunRef
+		} else if item.result.Run.RunRef != winningRunRef {
+			t.Fatalf("concurrent calls returned different runs: %q and %q", winningRunRef, item.result.Run.RunRef)
 		}
 	}
 	if replayed != 1 {
@@ -292,17 +292,21 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if err := repository.AuthorizeRunCancellation(ctx, "another-caller", winningRunRef); !errors.Is(err, application.ErrRunAccessDenied) {
 		t.Fatalf("another caller cancellation authorization error=%v, want ErrRunAccessDenied", err)
 	}
-	if loadedRun.Run.Ref != winningRunRef || len(loadedRun.Stages) != 1 {
-		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.Ref, len(loadedRun.Stages))
+	if loadedRun.Run.RunRef != winningRunRef || len(loadedRun.Stages) != 1 {
+		t.Fatalf("GetRun returned unexpected run/stages: run=%q stages=%d", loadedRun.Run.RunRef, len(loadedRun.Stages))
 	}
-	nextRun := loadedRun.Run
+	domainRun, err := repository.GetRunDomain(ctx, winningRunRef)
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
+	nextRun := domainRun.Run
 	nextRun.Version++
 	nextRun.Status = domain.RunQueued
-	updated, err := repository.CompareAndSwapRun(ctx, loadedRun.Run.Version, nextRun)
+	updated, err := repository.CompareAndSwapRun(ctx, domainRun.Run.Version, nextRun)
 	if err != nil || !updated {
 		t.Fatalf("CompareAndSwapRun updated=%v err=%v", updated, err)
 	}
-	updated, err = repository.CompareAndSwapRun(ctx, loadedRun.Run.Version, nextRun)
+	updated, err = repository.CompareAndSwapRun(ctx, domainRun.Run.Version, nextRun)
 	if err != nil || updated {
 		t.Fatalf("stale CompareAndSwapRun updated=%v err=%v, want false without error", updated, err)
 	}
@@ -339,7 +343,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 		t.Fatalf("Run CAS termination_reason mutation updated=%v err=%v; want rejection", updated, err)
 	}
 
-	stageRef := loadedRun.Stages[0].Ref
+	stageRef := loadedRun.Stages[0].StageRef
 	loadedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("GetStage: %v", err)
@@ -377,8 +381,8 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	leaseExpiresAt := formatResearchflowTimeValue(now.Add(time.Minute))
 	if _, err := db.ExecContext(ctx, `INSERT INTO researchflow_attempts (
 		attempt_ref, run_ref, stage_ref, attempt_no, status, lease_owner,
-		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		lease_expires_at, fencing_token, started_at, finished_at, fault_ref, output_ref, reason_codes, diagnostic_refs
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]')`,
 		attemptRef, winningRunRef, stageRef, 1, string(domain.AttemptRunning),
 		"researchflow-test-worker", leaseExpiresAt, 1, startedAt, nil, nil, nil,
 	); err != nil {
@@ -490,7 +494,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 				Definition: template.StageDefinition{
 					Code: "quant",
 					Retry: template.RetryPolicy{
-						Ref: "retry-v1", MaxAttempts: 3, AttemptTimeoutMS: 60000,
+						Ref: "retry-v1", MaxAttempts: 3,
 						RetryableReasonCodes: []string{"provider_unavailable"},
 						Backoff: template.BackoffPolicy{
 							Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000,
@@ -501,14 +505,18 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		},
 		Parameters: json.RawMessage(`{"symbol":"AAA"}`),
 	}
-	created, err := repository.CreateRunAtomic(ctx, record)
+	_, err = repository.CreateRunAtomic(ctx, record)
 	if err != nil {
 		t.Fatalf("CreateRunAtomic: %v", err)
 	}
-	queued := created.Run
+	createdDomain, err := repository.GetRunDomain(ctx, runRef)
+	if err != nil {
+		t.Fatalf("GetRunDomain: %v", err)
+	}
+	queued := createdDomain.Run
 	queued.Version++
 	queued.Status = domain.RunQueued
-	if updated, err := repository.CompareAndSwapRun(ctx, created.Run.Version, queued); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapRun(ctx, createdDomain.Run.Version, queued); err != nil || !updated {
 		t.Fatalf("queue Run updated=%v err=%v", updated, err)
 	}
 	running := queued
@@ -517,10 +525,14 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if updated, err := repository.CompareAndSwapRun(ctx, queued.Version, running); err != nil || !updated {
 		t.Fatalf("start Run updated=%v err=%v", updated, err)
 	}
-	stage := created.Stages[0]
+	stage, err := repository.GetStage(ctx, stageRef)
+	if err != nil {
+		t.Fatalf("GetStage: %v", err)
+	}
+	expectedStageVersion := stage.Version
 	stage.Version++
 	stage.Status = domain.StageReady
-	if updated, err := repository.CompareAndSwapStage(ctx, created.Stages[0].Version, stage); err != nil || !updated {
+	if updated, err := repository.CompareAndSwapStage(ctx, expectedStageVersion, stage); err != nil || !updated {
 		t.Fatalf("ready Stage updated=%v err=%v", updated, err)
 	}
 
@@ -531,6 +543,11 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	)
 	if err != nil || replayed {
 		t.Fatalf("ClaimAttempt replayed=%v err=%v", replayed, err)
+	}
+	history, err := repository.ListAttemptsForRun(ctx, runRef)
+	if err != nil || len(history) != 1 || history[0].Ref != attempt.Ref || history[0].StageRef != stageRef ||
+		history[0].Status != domain.AttemptRunning || history[0].LeaseOwner != "" || history[0].FencingToken != 0 {
+		t.Fatalf("ListAttemptsForRun returned unexpected public history: attempts=%+v err=%v", history, err)
 	}
 	snapshot, err := repository.LoadStageExecutionSnapshot(ctx, runRef, stageRef)
 	if err != nil {
@@ -543,40 +560,88 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
 		len(snapshot.InputSnapshotRefs) != 1 || snapshot.InputSnapshotRefs[0] != "input-snapshot-"+suffix ||
 		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 ||
-		snapshot.RetryPolicy.AttemptTimeoutMS != 60000 || snapshot.OutputRegistryVersion != "1.0.0" {
+		snapshot.OutputRegistryVersion != "1.0.0" {
 		t.Fatalf("unexpected Worker execution snapshot: %+v", snapshot)
 	}
 
 	resultStage := snapshot.Stage
 	resultStage.Version++
-	resultStage.Status = domain.StageSucceeded
+	resultStage.Status = domain.StageDegraded
+	resultStage.QualityStatus = "degraded"
+	resultStage.ReasonCodes = []string{"test_quality_degraded"}
+	resultStage.DiagnosticRefs = []string{`{"source":"test","detail":"fallback used"}`}
 	resultStage.FinishedAt = nil // Storage assigns the authoritative database timestamp.
 	envelope := stageoutput.Envelope{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref, StageCode: "quant",
 		TemplateVersion: "v1", OutputType: "trend", SchemaVersion: "1.0.0",
-		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
-		DiagnosticRefs: []string{}, CompletedAt: attempt.StartedAt.UTC(),
+		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"degraded"}`),
+		DiagnosticRefs: []string{`{"source":"test","detail":"fallback used"}`}, CompletedAt: attempt.StartedAt.UTC(),
 	}
-	if err := repository.CommitWorkerResult(ctx, application.WorkerResultCommit{
+	commitInput := application.WorkerResultCommit{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref,
 		WorkerID: "worker-integration", FencingToken: attempt.FencingToken,
-		AttemptStatus: domain.AttemptSucceeded, Stage: resultStage,
+		AttemptStatus: domain.AttemptDegraded, Stage: resultStage,
 		StageOutput: &application.StageOutputCommit{
 			Envelope: envelope, RegistryVersion: "1.0.0",
 			RegistryFingerprint:     "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			PayloadSchemaRef:        "schema://quant/trend/1.0.0",
 			QualitySummarySchemaRef: "schema://quality/trend/1.0.0",
 		},
-	}); err != nil {
-		t.Fatalf("CommitWorkerResult: %v", err)
+	}
+
+	// Inject a failure after both Stage Output resources and the Attempt update
+	// have been issued. The transaction must roll all of them back together.
+	triggerName := "trg_fail_researchflow_stage_update_" + suffix
+	if _, err := db.ExecContext(ctx, "CREATE TRIGGER "+triggerName+
+		" BEFORE UPDATE ON researchflow_stages FOR EACH ROW "+
+		" SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected stage update failure'"); err != nil {
+		t.Fatalf("create Stage update failure trigger: %v", err)
+	}
+	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DROP TRIGGER IF EXISTS "+triggerName)
+	}()
+	if err := repository.CommitWorkerResult(ctx, commitInput); err == nil {
+		t.Fatal("CommitWorkerResult succeeded despite injected Stage update failure")
+	}
+	rolledBackAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
+	if err != nil || rolledBackAttempt.Status != domain.AttemptRunning ||
+		rolledBackAttempt.LeaseOwner != "worker-integration" || rolledBackAttempt.LeaseExpiresAt == nil {
+		t.Fatalf("failed result transaction did not roll back Attempt/lease: attempt=%+v err=%v", rolledBackAttempt, err)
+	}
+	rolledBackStage, err := repository.GetStage(ctx, stageRef)
+	if err != nil || rolledBackStage.Status != domain.StageRunning ||
+		rolledBackStage.OutputRef != nil || rolledBackStage.QualitySummaryRef != nil {
+		t.Fatalf("failed result transaction did not preserve running Stage: stage=%+v err=%v", rolledBackStage, err)
+	}
+	var resourceCount int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_stage_output_resources
+		WHERE run_ref = ? AND stage_ref = ?`, runRef, stageRef).Scan(&resourceCount); err != nil {
+		t.Fatalf("count rolled-back Stage Output resources: %v", err)
+	}
+	if resourceCount != 0 {
+		t.Fatalf("failed result transaction left %d Stage Output resources; want 0", resourceCount)
+	}
+	if _, err := db.ExecContext(ctx, "DROP TRIGGER "+triggerName); err != nil {
+		t.Fatalf("drop Stage update failure trigger: %v", err)
+	}
+
+	if err := repository.CommitWorkerResult(ctx, commitInput); err != nil {
+		t.Fatalf("CommitWorkerResult after removing failure injection: %v", err)
 	}
 	persistedAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
-	if err != nil || persistedAttempt.Status != domain.AttemptSucceeded ||
-		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil {
+	if err != nil || persistedAttempt.Status != domain.AttemptDegraded ||
+		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil ||
+		len(persistedAttempt.ReasonCodes) != 1 || persistedAttempt.ReasonCodes[0] != "test_quality_degraded" ||
+		len(persistedAttempt.DiagnosticRefs) != 1 || persistedAttempt.DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt = %+v err=%v", persistedAttempt, err)
 	}
+	attemptHistory, err := repository.ListAttemptsForRun(ctx, runRef)
+	if err != nil || len(attemptHistory) != 1 || len(attemptHistory[0].ReasonCodes) != 1 || attemptHistory[0].ReasonCodes[0] != "test_quality_degraded" ||
+		len(attemptHistory[0].DiagnosticRefs) != 1 || attemptHistory[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
+		t.Fatalf("persisted Attempt history = %+v err=%v", attemptHistory, err)
+	}
 	persistedStage, err := repository.GetStage(ctx, stageRef)
-	if err != nil || persistedStage.Status != domain.StageSucceeded ||
+	if err != nil || persistedStage.Status != domain.StageDegraded ||
 		persistedStage.OutputRef == nil || persistedStage.QualitySummaryRef == nil ||
 		*persistedStage.OutputRef == *persistedStage.QualitySummaryRef {
 		t.Fatalf("persisted Stage = %+v err=%v", persistedStage, err)
@@ -587,7 +652,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		t.Fatalf("persisted Payload resource = %+v err=%v", payload, err)
 	}
 	quality, err := repository.GetStageOutputResource(ctx, *persistedStage.QualitySummaryRef)
-	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"valid"}` ||
+	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"degraded"}` ||
 		quality.SchemaRef != "schema://quality/trend/1.0.0" {
 		t.Fatalf("persisted QualitySummary resource = %+v err=%v", quality, err)
 	}

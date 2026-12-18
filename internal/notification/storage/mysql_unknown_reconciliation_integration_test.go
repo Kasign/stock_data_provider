@@ -36,6 +36,34 @@ func TestNotificationMariaDBUnknownReconciliationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Run("Unknown扫描使用有界二进制游标分页", func(t *testing.T) {
+		first := createMariaDBUnknownDelivery(t, ctx, db, repository, "scan-a")
+		second := createMariaDBUnknownDelivery(t, ctx, db, repository, "scan-b")
+		firstPage, err := repository.ListUnknownDeliveryIDs(ctx, "", 1)
+		if err != nil {
+			t.Fatalf("read first bounded page: %v", err)
+		}
+		if len(firstPage) != 1 {
+			t.Fatalf("first page length = %d, want 1", len(firstPage))
+		}
+		secondPage, err := repository.ListUnknownDeliveryIDs(ctx, firstPage[0], 10)
+		if err != nil {
+			t.Fatalf("read second bounded page: %v", err)
+		}
+		if len(secondPage) != 1 || secondPage[0] <= firstPage[0] {
+			t.Fatalf("second page did not advance in binary ID order: first=%v second=%v", firstPage, secondPage)
+		}
+		seen := map[string]bool{firstPage[0]: true, secondPage[0]: true}
+		if !seen[first.DeliveryID] || !seen[second.DeliveryID] {
+			t.Fatalf("paged scan omitted fixture IDs: first=%s second=%s pages=%v/%v",
+				first.DeliveryID, second.DeliveryID, firstPage, secondPage)
+		}
+		endPage, err := repository.ListUnknownDeliveryIDs(ctx, secondPage[0], 10)
+		if err != nil || len(endPage) != 0 {
+			t.Fatalf("scan after final cursor: page=%v err=%v", endPage, err)
+		}
+	})
+
 	t.Run("并发对账只有一个CAS成功", func(t *testing.T) {
 		unknown := createMariaDBUnknownDelivery(t, ctx, db, repository, "concurrent")
 		next, event := unknownSentTransition(t, unknown, "provider-concurrent")
@@ -232,6 +260,7 @@ func createMariaDBUnknownDelivery(
 	plan.DeliveryID += "-unknown-" + suffix
 	plan.EventID += "-unknown-" + suffix
 	plan.SubscriptionID += "-unknown-" + suffix
+	plan.DeliveryIdempotencyKey += "-unknown-" + suffix
 	fingerprint, err := plan.CalculateFingerprint()
 	if err != nil {
 		t.Fatalf("calculate plan fingerprint: %v", err)
@@ -241,22 +270,20 @@ func createMariaDBUnknownDelivery(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, duplicate, err := plans.CreateOrGet(ctx, plan); err != nil || duplicate {
+	if _, duplicate, err := plans.CreateOrGet(ctx, plan, application.DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: time.Hour}); err != nil || duplicate {
 		t.Fatalf("create unknown delivery plan: duplicate=%v err=%v", duplicate, err)
 	}
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	delivery := domain.DeliveryRecord{
-		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
-		RecipientRef: plan.RecipientRef, PayloadFingerprint: plan.PayloadFingerprint,
-		PlanFingerprint: plan.PlanFingerprint, DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey,
-		Status: domain.DeliveryQueued, Version: 1, MaxAttempts: 3,
-		DeadlineAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now,
+	delivery, found, err := repository.Get(ctx, plan.DeliveryID)
+	if err != nil || !found || delivery.Status != domain.DeliveryQueued {
+		t.Fatalf("plan must materialize queued delivery: found=%v delivery=%+v err=%v", found, delivery, err)
 	}
-	if err := repository.Create(ctx, delivery); err != nil {
-		t.Fatalf("create queued delivery: %v", err)
+	var databaseNow []byte
+	if err := db.QueryRowContext(ctx, "SELECT CAST(UTC_TIMESTAMP(6) AS CHAR)").Scan(&databaseNow); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parseDatabaseTime(databaseNow)
+	if err != nil {
+		t.Fatal(err)
 	}
 	claim, claimed, err := repository.ClaimDue(ctx, "unknown-fixture-"+suffix, now.Add(time.Second), now.Add(30*time.Second))
 	if err != nil || !claimed || claim.Delivery.DeliveryID != delivery.DeliveryID {

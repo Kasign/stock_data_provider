@@ -1,29 +1,37 @@
 # 项目文档索引
 
-## 项目级规划与跨模块设计
+本文件是全仓文档的唯一总入口。文档职责、权威来源和更新要求见[文档治理规范](./文档治理规范.md)。
 
-- [整体任务规划目录索引](整体任务规划/README.md)：分类目录、阅读顺序、权威入口和历史文档处理原则。
-- [项目总览](整体任务规划/01-项目总览/整体任务规划总览.md)：项目目标、架构、模块边界和整体路线。
-- [跨模块契约治理](整体任务规划/02-契约治理/跨模块统一契约制定规范与治理基线.md)：契约治理规则。
-- [PLAT-002 项目级契约冻结登记簿](contract/PLAT-002-项目级契约冻结登记簿.md)：项目级契约编号、生产方/消费者、冻结状态、范围和后续证据门禁的唯一权威来源。
-- [历史跨模块契约目录](整体任务规划/02-契约治理/跨模块契约目录与冻结状态.md)：保留旧编号、历史语义讨论和证据快照，不作为当前状态依据。
-- [五模块实现前置 Review 记录](整体任务规划/01-项目总览/五模块跨模块实现前置契约复核与合并清单.md)：历史契约复核与验收切片记录；当前模块实施顺序和进度以各模块专项文档为准，不作为独立任务看板。
+## 项目级文档
 
-## 公共平台文档
+- [项目目标与总体架构](./整体任务规划/01-项目总览/整体任务规划总览.md)：项目范围、模块职责、稳定架构和总体路线。
+- [整体任务规划索引](./整体任务规划/README.md)：项目级规划文档阅读顺序。
+- [跨模块联调主控](./整体任务规划/06-联调收尾/README.md)：当前 `repair_all` 阶段的唯一跨模块任务入口。
+- [项目级契约登记簿](./contract/PLAT-002-项目级契约冻结登记簿.md)：CTR 编号、状态、冻结范围和重新进入条件的唯一权威来源。
+- [项目级契约决策记录](./contract/decisions/项目级契约决策记录.md)：当前有效跨模块决策。
+- [开发部署说明](./开发部署说明.md)：仓库开发、部署和运行说明。
 
-公共平台专项文档统一位于 [platform/](platform/)，开发任务以该目录路线图为唯一主计划。入口：[platform/README.md](platform/README.md)。
+## 模块文档
 
-## 数据侧文档
+| 模块 | 文档入口 | 代码范围 |
+|---|---|---|
+| Platform | [Platform 文档](./platform/README.md) | `internal/platform/**` |
+| Server | [Server 文档](./server/README.md) | `internal/server/**` |
+| Data / Market Data | [Data 文档](./api/README.md) | `internal/marketdata/**` |
+| News | [News 文档](./news/README.md) | `internal/news/**` |
+| Quant | [Quant 文档](./quant/README.md) | `internal/quant/**` |
+| Research | [Research 文档](./research/README.md) | `internal/research/**` |
+| Researchflow | [Researchflow 文档](./researchflow/README.md) | `internal/researchflow/**` |
+| LLM | [LLM 文档](./llm/README.md) | `internal/llm/**` |
+| Notification | [Notification 文档](./notification/README.md) | `internal/notification/**` |
+| WebUI | [Web 文档](./web/README.md) | `web/**` |
 
-数据侧文档统一位于 [api/](api/)，数据侧整体开发任务以 [api/数据侧整体规划.md](api/数据侧整体规划.md) 为唯一主计划。
+## 阅读规则
 
-## WebUI 与部署文档
+1. 了解项目时，先读项目总览，再读相关模块 README。
+2. 开始跨模块任务时，先读联调主控，再读责任模块卡点和模块当前状态。
+3. 开始模块内部任务时，读模块总规划和当前状态；不要从任务历史恢复当前状态。
+4. 修改跨模块契约前，先读 PLAT-002 登记簿和项目级决策记录。
+5. 历史任务、旧 SHA 和旧 CI 结果只作为当时证据，不代表当前代码状态。
 
-- [WebUI功能说明](web/WebUI功能说明.md)：页面结构、模块能力、设置中心和本地数据边界。
-- [WebUI提测验收清单](web/WebUI提测验收清单.md)：WebUI 功能批次与统一浏览器验收标准。
-- [开发部署说明.md](开发部署说明.md)：仓库模块、连接路径、安全与运行边界。
-- [接口规范/WebUI与数据层接口协作清单.md](接口规范/WebUI与数据层接口协作清单.md)：WebUI 与数据层跨端接口对账和联调证据。
-
-## 文档维护原则
-
-数据侧整体任务只在 `api/数据侧整体规划.md` 维护；公共平台任务只在 `platform/` 路线图维护；五模块跨模块契约状态只在 `contract/PLAT-002-项目级契约冻结登记簿.md` 维护；跨模块决策以 `contract/decisions/` 为准。模块具体实施进度以各模块自己的 `doc/<module>/` 为准。
+**当前状态不要从多个 README 拼接。** 项目级跨模块状态以联调主控为准；模块当前状态以各模块《当前任务状态和进度.md》为准；任务范围和完成条件以模块总规划为准；契约状态以 PLAT-002 为准。

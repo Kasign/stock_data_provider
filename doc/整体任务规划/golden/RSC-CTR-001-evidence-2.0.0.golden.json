@@ -1,0 +1,68 @@
+{
+  "evidence": {
+    "evidence_id": "evidence:research:0001",
+    "evidence_type": "reported_fact",
+    "source_owner": "news",
+    "source_ref": "news_evidence_version:news_001:v1",
+    "source_version": "v1",
+    "source_locator": "news://news_001/version/v1",
+    "derived_from_refs": [],
+    "claim_ref": null,
+    "subject_refs": [
+      "600000.SH"
+    ],
+    "published_at": "2026-11-05T08:00:00Z",
+    "available_at": "2026-11-05T08:00:00Z",
+    "system_observed_at": "2026-11-05T08:01:00Z",
+    "valid_time_start": null,
+    "valid_time_end": null,
+    "system_as_of": "2026-11-06T05:00:00Z",
+    "stance": "supports",
+    "confidence": null,
+    "confidence_method": null,
+    "confidence_method_version": null,
+    "quality_status": "valid",
+    "content_level": "snippet",
+    "limitations": [
+      "source_attribution_required",
+      "snippet_only"
+    ],
+    "content_fingerprint": "c75cba198bcdbf549860d76c95c5e91a624fd654b5c7b031f25462b929d77959",
+    "discovery_provider": null,
+    "publisher_name": null,
+    "publisher_domain": null
+  },
+  "fingerprint_input": {
+    "evidence_type": "reported_fact",
+    "source_owner": "news",
+    "source_ref": "news_evidence_version:news_001:v1",
+    "source_version": "v1",
+    "source_locator": "news://news_001/version/v1",
+    "derived_from_refs": [],
+    "claim_ref": null,
+    "subject_refs": [
+      "600000.SH"
+    ],
+    "published_at": "2026-11-05T08:00:00Z",
+    "available_at": "2026-11-05T08:00:00Z",
+    "system_observed_at": "2026-11-05T08:01:00Z",
+    "valid_time_start": null,
+    "valid_time_end": null,
+    "system_as_of": "2026-11-06T05:00:00Z",
+    "stance": "supports",
+    "confidence": null,
+    "confidence_method": null,
+    "confidence_method_version": null,
+    "quality_status": "valid",
+    "content_level": "snippet",
+    "limitations": [
+      "source_attribution_required",
+      "snippet_only"
+    ],
+    "discovery_provider": null,
+    "publisher_name": null,
+    "publisher_domain": null
+  },
+  "canonical_json": "{\"available_at\":\"2026-11-05T08:00:00Z\",\"claim_ref\":null,\"confidence\":null,\"confidence_method\":null,\"confidence_method_version\":null,\"content_level\":\"snippet\",\"derived_from_refs\":[],\"discovery_provider\":null,\"evidence_type\":\"reported_fact\",\"limitations\":[\"source_attribution_required\",\"snippet_only\"],\"published_at\":\"2026-11-05T08:00:00Z\",\"publisher_domain\":null,\"publisher_name\":null,\"quality_status\":\"valid\",\"source_locator\":\"news://news_001/version/v1\",\"source_owner\":\"news\",\"source_ref\":\"news_evidence_version:news_001:v1\",\"source_version\":\"v1\",\"stance\":\"supports\",\"subject_refs\":[\"600000.SH\"],\"system_as_of\":\"2026-11-06T05:00:00Z\",\"system_observed_at\":\"2026-11-05T08:01:00Z\",\"valid_time_end\":null,\"valid_time_start\":null}",
+  "expected_sha256": "c75cba198bcdbf549860d76c95c5e91a624fd654b5c7b031f25462b929d77959"
+}

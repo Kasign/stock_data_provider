@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
@@ -13,7 +14,7 @@ type countingDeliveryPlanRepository struct {
 	calls int
 }
 
-func (r *countingDeliveryPlanRepository) CreateOrGet(_ context.Context, plan domain.DeliveryPlan) (domain.DeliveryPlan, bool, error) {
+func (r *countingDeliveryPlanRepository) CreateOrGet(_ context.Context, plan domain.DeliveryPlan, _ DeliveryInitialization) (domain.DeliveryPlan, bool, error) {
 	r.calls++
 	return plan, false, nil
 }
@@ -24,11 +25,8 @@ func validPlanForWriter() domain.DeliveryPlan {
 		SubscriptionID: "sub-1", SubscriptionVersion: 1,
 		ChannelRef: "channel-1", ChannelConfigVersion: 1,
 		TemplateID: "template-1", TemplateVersion: 1,
-		RecipientRef: "recipient-1", PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v1"},
-		},
-		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
+		PayloadFingerprint: strings.Repeat("a", 64),
+		DeliveryID:         "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 	plan.PlanFingerprint, _ = plan.CalculateFingerprint()
 	return plan
@@ -36,13 +34,13 @@ func validPlanForWriter() domain.DeliveryPlan {
 
 func TestDeliveryPlanWriterValidatesBeforePersistence(t *testing.T) {
 	repository := &countingDeliveryPlanRepository{}
-	writer, err := NewDeliveryPlanWriter(repository)
+	writer, err := NewDeliveryPlanWriter(repository, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	invalidStructure := validPlanForWriter()
-	invalidStructure.RecipientRef = ""
+	invalidStructure.ChannelRef = ""
 	if _, _, err := writer.CreateOrGet(context.Background(), invalidStructure); !errors.Is(err, domain.ErrInvalidDeliveryPlan) {
 		t.Fatalf("expected structural validation error, got %v", err)
 	}

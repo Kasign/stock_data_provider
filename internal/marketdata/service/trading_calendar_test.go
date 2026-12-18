@@ -83,6 +83,60 @@ func TestDailyBarCoverageHistoricalTimestampOnlyCalendarGapIsInformational(t *te
 	}
 }
 
+// 历史交易日历日期是稳定事实：当唯一质量缺口是上游未暴露发布时间戳、且快照已有
+// 不可变内容引用时，覆盖证据必须把日历质量视为可信，否则 Close Series 准入会因为
+// CalendarQualityStatus != valid 而永久拒绝，即使日期覆盖和 bar 质量都合格。
+func TestDailyBarCoverageHistoricalTimestampOnlyCalendarWithReferenceIsValid(t *testing.T) {
+	calendar := validTestTradingCalendar()
+	calendar.CalendarRef = "data_calendar:sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	p := &testTradingCalendarProvider{snapshot: calendar}
+	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	ok, warnings, evidence := svc.dailyBarCoverageEvidence(context.Background(), "2026-10-22", "2026-10-24", 2, 2)
+	if !ok {
+		t.Fatalf("complete historical coverage should pass: warnings=%v", warnings)
+	}
+	if evidence.CalendarQualityStatus != model.QualityValid {
+		t.Fatalf("historical timestamp-only gap with a durable reference must yield valid calendar coverage, got %q: %+v",
+			evidence.CalendarQualityStatus, evidence)
+	}
+	if evidence.CoverageBasis != "exchange_calendar" || evidence.CalendarRef == "" {
+		t.Fatalf("durable reference must be preserved as exchange_calendar evidence: %+v", evidence)
+	}
+	if !containsTestWarning(warnings, "daily_bar_coverage_calendar_snapshot_time_unverified") {
+		t.Fatalf("timestamp gap must remain visible as a context warning: %v", warnings)
+	}
+	if containsTestWarning(warnings, "daily_bar_coverage_uses_degraded_trading_calendar") {
+		t.Fatalf("timestamp-only gap must not degrade calendar coverage: %v", warnings)
+	}
+	bars := []model.DailyBar{{QualityStatus: model.QualityValid}}
+	applyDailyBarCoverageWarnings(bars, warnings)
+	if bars[0].QualityStatus != model.QualityValid {
+		t.Fatalf("timestamp-only historical gap must not degrade bar quality: %+v", bars[0])
+	}
+}
+
+// 除时间戳之外还有别的降级原因时，历史日历不能被豁免。
+func TestDailyBarCoverageHistoricalCalendarWithOtherReasonStaysDegraded(t *testing.T) {
+	calendar := validTestTradingCalendar()
+	calendar.CalendarRef = "data_calendar:sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	calendar.QualityReasons = []string{"provider_trading_calendar_sources_disagree"}
+	p := &testTradingCalendarProvider{snapshot: calendar}
+	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	_, warnings, evidence := svc.dailyBarCoverageEvidence(context.Background(), "2026-10-22", "2026-10-24", 2, 2)
+	if evidence.CalendarQualityStatus != model.QualityDegraded {
+		t.Fatalf("non-timestamp degradation must stay degraded, got %q: %+v", evidence.CalendarQualityStatus, evidence)
+	}
+	if !containsTestWarning(warnings, "daily_bar_coverage_uses_degraded_trading_calendar") {
+		t.Fatalf("non-timestamp degradation must keep the degraded warning: %v", warnings)
+	}
+}
+
 func TestDailyBarCoverageAsOfDoesNotConsultLiveCalendarProvider(t *testing.T) {
 	p := &testTradingCalendarProvider{snapshot: validTestTradingCalendar()}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil,
@@ -217,6 +271,153 @@ func TestTradingCalendarMarksConflictingSourcesDegraded(t *testing.T) {
 	t.Fatalf("conflict reason is missing: %v", got.QualityReasons)
 }
 
+// rangeTradingCalendarProvider 按请求的日期范围动态生成覆盖每一自然日的日历，
+// 周末标记为非交易日。用于 LatestTradingDay 的确定性测试。
+type rangeTradingCalendarProvider struct {
+	name          string
+	now           time.Time
+	lastStartDate string
+	lastEndDate   string
+}
+
+func (p *rangeTradingCalendarProvider) Name() string {
+	if p.name != "" {
+		return p.name
+	}
+	return "range-calendar"
+}
+
+func (p *rangeTradingCalendarProvider) FetchTradingCalendar(_ context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error) {
+	p.lastStartDate, p.lastEndDate = startDate, endDate
+	start, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return nil, err
+	}
+	end, err := time.Parse("2006-01-02", endDate)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.TradingCalendarDay, 0)
+	tradingDays := 0
+	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
+		isTrading := day.Weekday() != time.Saturday && day.Weekday() != time.Sunday
+		if isTrading {
+			tradingDays++
+		}
+		items = append(items, model.TradingCalendarDay{Date: day.Format("2006-01-02"), IsTradingDay: isTrading})
+	}
+	return &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: startDate, EndDate: endDate,
+		TotalDays: len(items), TradingDays: tradingDays, Items: items,
+		Source: "range-calendar", SourceVersion: "fixture-v1", FetchedAt: p.now.UTC(),
+		QualityStatus: model.QualityValid,
+	}, nil
+}
+
+type fixedClock struct{ at time.Time }
+
+func (c fixedClock) Now() time.Time { return c.at }
+
+func TestLatestTradingDayRollsBackToMostRecentTradingDay(t *testing.T) {
+	// 注入的"今天"是周日 2026-12-06，最近交易日应为周五 2026-12-04。
+	clock := fixedClock{at: time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-04" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-04 (Friday before Sunday)", got)
+	}
+}
+
+func TestLatestTradingDayAfterCloseStillReturnsPreviousTradingDay(t *testing.T) {
+	// 上海时间 18:00 已过收盘，但日常分析仍默认取前一个交易日。
+	clock := fixedClock{at: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-07" {
+		t.Fatalf("LatestTradingDay() = %q, want previous trading day 2026-12-07", got)
+	}
+}
+
+func TestLatestTradingDayPrewarmsQuantResearchCalendarWindow(t *testing.T) {
+	// Run 在创建时固定 SystemAsOf；因此创建前的最近交易日查询必须把
+	// quant.research Trend 的 120 自然日窗口一并写入 PIT 日历快照。
+	clock := fixedClock{at: time.Date(2026, 12, 7, 1, 48, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	latest, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	latestDate, err := time.Parse("2006-01-02", latest)
+	if err != nil {
+		t.Fatalf("parse latest trading day %q: %v", latest, err)
+	}
+	calendarStart, err := time.Parse("2006-01-02", p.lastStartDate)
+	if err != nil {
+		t.Fatalf("parse calendar start %q: %v", p.lastStartDate, err)
+	}
+	calendarEnd, err := time.Parse("2006-01-02", p.lastEndDate)
+	if err != nil {
+		t.Fatalf("parse calendar end %q: %v", p.lastEndDate, err)
+	}
+	trendStart := latestDate.AddDate(0, 0, -119)
+	if calendarStart.After(trendStart) || calendarEnd.Before(latestDate) {
+		t.Fatalf("prewarmed calendar %s..%s does not cover Trend window %s..%s",
+			p.lastStartDate, p.lastEndDate, trendStart.Format("2006-01-02"), latest)
+	}
+}
+
+func TestLatestTradingDayUsesPreviousTradingDayWhenTodayIsTradingDay(t *testing.T) {
+	// 注入的"今天"是周五 2026-12-04 18:00 北京时间（已收盘）；日常分析仍默认使用上一个交易日。
+	clock := fixedClock{at: time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)}
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-03" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-03 (previous trading day)", got)
+	}
+}
+
+func TestLatestTradingDayRollsBackWhenTodayHasNotClosed(t *testing.T) {
+	// 周五 2026-12-04 10:00 上海时间（盘中，未到 15:00 收盘），
+	// 最近已收盘交易日应为周四 2026-12-03。
+	clock := fixedClock{at: time.Date(2026, 12, 4, 2, 0, 0, 0, time.UTC)} // 10:00 北京时间
+	p := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
+
+	got, err := svc.LatestTradingDay(context.Background())
+	if err != nil {
+		t.Fatalf("LatestTradingDay() error = %v", err)
+	}
+	if got != "2026-12-03" {
+		t.Fatalf("LatestTradingDay() = %q, want 2026-12-03 (Thursday before intraday Friday)", got)
+	}
+}
+
 func TestTradingCalendarRejectsMismatchedProviderSourceAndContinues(t *testing.T) {
 	mismatchedSnapshot := validTestTradingCalendar()
 	mismatchedSnapshot.Source = "spoofed-source"
@@ -234,5 +435,59 @@ func TestTradingCalendarRejectsMismatchedProviderSourceAndContinues(t *testing.T
 	}
 	if preferred.calls != 1 || fallback.calls != 1 {
 		t.Fatalf("expected both configured providers to be queried, calls=%d/%d", preferred.calls, fallback.calls)
+	}
+}
+
+func TestTrimTradingCalendarSnapshotToRange(t *testing.T) {
+	wide := &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: "2026-11-07", EndDate: "2026-12-06",
+		TotalDays: 30, TradingDays: 21,
+		Source: "baostock", SourceVersion: "baostock-query-trade-dates-v1",
+		FetchedAt:      time.Date(2026, 12, 6, 3, 51, 41, 0, time.UTC),
+		QualityStatus:  model.QualityDegraded,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
+		CalendarRef:    "tc_ref",
+		Items: []model.TradingCalendarDay{
+			{Date: "2026-11-07", IsTradingDay: false},
+			{Date: "2026-11-08", IsTradingDay: false},
+			{Date: "2026-11-09", IsTradingDay: true},
+			{Date: "2026-11-10", IsTradingDay: true},
+			{Date: "2026-11-11", IsTradingDay: true},
+		},
+	}
+	got := trimTradingCalendarSnapshotToRange(wide, "2026-11-09", "2026-11-10")
+	if got == nil {
+		t.Fatal("trimTradingCalendarSnapshotToRange returned nil")
+	}
+	if got.StartDate != "2026-11-09" || got.EndDate != "2026-11-10" {
+		t.Fatalf("trimmed range = %s..%s, want 2026-11-09..2026-11-10", got.StartDate, got.EndDate)
+	}
+	if got.TotalDays != 2 || got.TradingDays != 2 || len(got.Items) != 2 {
+		t.Fatalf("trimmed counts = total %d / trading %d / items %d, want 2/2/2", got.TotalDays, got.TradingDays, len(got.Items))
+	}
+	if got.Items[0].Date != "2026-11-09" || got.Items[1].Date != "2026-11-10" {
+		t.Fatalf("trimmed items dates = %v", got.Items)
+	}
+	if got.Market != "cn_a_share" || got.Source != "baostock" || got.CalendarRef != "tc_ref" ||
+		got.QualityStatus != model.QualityDegraded || len(got.QualityReasons) != 1 {
+		t.Fatalf("trimming must preserve metadata: %+v", got)
+	}
+}
+
+// latestTradingDayOnOrBefore 必须把周末/节假日上界收敛到最近交易日，
+// 不得要求不复权 Provider 返回非交易日 K 线。
+func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
+	clock := fixedClock{at: time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)}
+	calendarProvider := &rangeTradingCalendarProvider{now: clock.at}
+	svc := NewWithCapabilitiesAndClock(nil, nil, nil, cache.NewDisabled(), nil,
+		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil, clock)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+
+	got, err := svc.latestTradingDayOnOrBefore(context.Background(), "2026-12-06")
+	if err != nil {
+		t.Fatalf("latestTradingDayOnOrBefore() error = %v", err)
+	}
+	if got != "2026-12-04" {
+		t.Fatalf("latestTradingDayOnOrBefore() = %q, want 2026-12-04", got)
 	}
 }

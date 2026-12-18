@@ -32,7 +32,9 @@
       "type": "string",
       "enum": [
         "trend",
-        "risk"
+        "risk",
+        "indicator",
+        "factor"
       ]
     },
     "scope": {
@@ -163,6 +165,42 @@
             },
             "payload": {
               "$ref": "#/$defs/risk_payload"
+            }
+          },
+          "required": [
+            "result_type",
+            "payload_schema_version",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "result_type": {
+              "const": "indicator"
+            },
+            "payload_schema_version": {
+              "const": "1.0.0"
+            },
+            "payload": {
+              "$ref": "#/$defs/indicator_payload"
+            }
+          },
+          "required": [
+            "result_type",
+            "payload_schema_version",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "result_type": {
+              "const": "factor"
+            },
+            "payload_schema_version": {
+              "const": "1.0.0"
+            },
+            "payload": {
+              "$ref": "#/$defs/factor_payload"
             }
           },
           "required": [
@@ -569,6 +607,931 @@
         "system_as_of",
         "reasons",
         "input_refs"
+      ]
+    },
+    "indicator_payload": {
+      "title": "Quant IndicatorResultPayload 1.0.0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "indicator_code",
+        "metrics"
+      ],
+      "properties": {
+        "indicator_code": {
+          "type": "string",
+          "enum": [
+            "sma",
+            "ema",
+            "return",
+            "volatility",
+            "rsi",
+            "atr",
+            "macd",
+            "bollinger"
+          ]
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/indicator_metric"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "sma"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "sma"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "ema"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "ema"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "return"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "return"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "volatility"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "volatility"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "rsi"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "rsi"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "atr"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 1,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "atr"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "macd"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 3,
+                "maxItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "macd_dif"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "macd_dea"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "macd_histogram"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "indicator_code": {
+                "const": "bollinger"
+              }
+            },
+            "required": [
+              "indicator_code"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metrics": {
+                "minItems": 3,
+                "maxItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "bollinger_middle"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "bollinger_upper"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "metric_code": {
+                        "const": "bollinger_lower"
+                      }
+                    },
+                    "required": [
+                      "metric_code"
+                    ]
+                  }
+                ],
+                "items": false
+              }
+            }
+          }
+        }
+      ],
+      "$defs": {
+        "quant_metric": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metric_code",
+            "value",
+            "unit",
+            "period",
+            "system_as_of",
+            "quality_status",
+            "metric_status",
+            "calculation_version",
+            "lower_bound",
+            "upper_bound"
+          ],
+          "properties": {
+            "metric_code": {
+              "type": "string",
+              "enum": [
+                "sma",
+                "ema",
+                "return",
+                "volatility",
+                "rsi",
+                "atr",
+                "macd_dif",
+                "macd_dea",
+                "macd_histogram",
+                "bollinger_middle",
+                "bollinger_upper",
+                "bollinger_lower"
+              ]
+            },
+            "value": {
+              "type": [
+                "string",
+                "number",
+                "null"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "period": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "system_as_of": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
+            },
+            "quality_status": {
+              "type": "string",
+              "enum": [
+                "valid",
+                "degraded",
+                "invalid",
+                "unknown"
+              ]
+            },
+            "metric_status": {
+              "type": "string",
+              "enum": [
+                "available",
+                "insufficient_data",
+                "insufficient_sample",
+                "not_applicable",
+                "unknown"
+              ]
+            },
+            "calculation_version": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            },
+            "sample_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "lower_bound": {
+              "type": [
+                "string",
+                "number",
+                "null"
+              ]
+            },
+            "upper_bound": {
+              "type": [
+                "string",
+                "number",
+                "null"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "metric_status": {
+                    "const": "available"
+                  }
+                },
+                "required": [
+                  "metric_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "quality_status": {
+                    "enum": [
+                      "valid",
+                      "degraded"
+                    ]
+                  }
+                },
+                "oneOf": [
+                  {
+                    "properties": {
+                      "value": {
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      },
+                      "lower_bound": {
+                        "type": "null"
+                      },
+                      "upper_bound": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "number"
+                      },
+                      "lower_bound": {
+                        "type": "number"
+                      },
+                      "upper_bound": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "lower_bound": {
+                        "type": "string"
+                      },
+                      "upper_bound": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  },
+                  "lower_bound": {
+                    "type": "null"
+                  },
+                  "upper_bound": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "quality_status": {
+                    "enum": [
+                      "invalid",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "quality_status"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "metric_status": {
+                    "not": {
+                      "const": "available"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "indicator_metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_code",
+        "value",
+        "unit",
+        "period",
+        "system_as_of",
+        "quality_status",
+        "metric_status",
+        "calculation_version",
+        "lower_bound",
+        "upper_bound"
+      ],
+      "properties": {
+        "metric_code": {
+          "type": "string",
+          "enum": [
+            "sma",
+            "ema",
+            "return",
+            "volatility",
+            "rsi",
+            "atr",
+            "macd_dif",
+            "macd_dea",
+            "macd_histogram",
+            "bollinger_middle",
+            "bollinger_upper",
+            "bollinger_lower"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "period": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "system_as_of": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
+        },
+        "quality_status": {
+          "type": "string",
+          "enum": [
+            "valid",
+            "degraded",
+            "invalid",
+            "unknown"
+          ]
+        },
+        "metric_status": {
+          "type": "string",
+          "enum": [
+            "available",
+            "insufficient_data",
+            "insufficient_sample",
+            "not_applicable",
+            "unknown"
+          ]
+        },
+        "calculation_version": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+        },
+        "sample_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lower_bound": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        },
+        "upper_bound": {
+          "type": [
+            "string",
+            "number",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "metric_status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "metric_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "quality_status": {
+                "enum": [
+                  "valid",
+                  "degraded"
+                ]
+              }
+            },
+            "oneOf": [
+              {
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  "lower_bound": {
+                    "type": "null"
+                  },
+                  "upper_bound": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "number"
+                  },
+                  "lower_bound": {
+                    "type": "number"
+                  },
+                  "upper_bound": {
+                    "type": "number"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "lower_bound": {
+                    "type": "string"
+                  },
+                  "upper_bound": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              },
+              "lower_bound": {
+                "type": "null"
+              },
+              "upper_bound": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "quality_status": {
+                "enum": [
+                  "invalid",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "quality_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metric_status": {
+                "not": {
+                  "const": "available"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "factor_payload": {
+      "title": "QNT-CTR-004 Decimal Factor QuantMetric 1.0.0 (first Close-only factors)",
+      "description": "DEC-057/DEC-058：首批因子结果以十进制字符串承载，遵循 GOV-CTR-001 Decimal 语法；样本不足为显式 null，不含 float64 近似值。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric_code",
+        "value",
+        "unit",
+        "period",
+        "system_as_of",
+        "quality_status",
+        "metric_status",
+        "calculation_version",
+        "sample_count",
+        "lower_bound",
+        "upper_bound"
+      ],
+      "properties": {
+        "metric_code": {
+          "type": "string",
+          "enum": ["ma20_distance", "momentum_5d", "momentum_20d"]
+        },
+        "value": {
+          "type": ["string", "null"],
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "unit": {
+          "const": "ratio"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["5d", "20d"]
+        },
+        "system_as_of": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
+        },
+        "quality_status": {
+          "type": "string",
+          "enum": ["valid", "degraded", "invalid", "unknown"]
+        },
+        "metric_status": {
+          "type": "string",
+          "enum": ["available", "insufficient_data"]
+        },
+        "calculation_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lower_bound": {
+          "type": "null"
+        },
+        "upper_bound": {
+          "type": "null"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"metric_code": {"const": "ma20_distance"}},
+            "required": ["metric_code"]
+          },
+          "then": {"properties": {"period": {"const": "20d"}}}
+        },
+        {
+          "if": {
+            "properties": {"metric_code": {"const": "momentum_5d"}},
+            "required": ["metric_code"]
+          },
+          "then": {"properties": {"period": {"const": "5d"}}}
+        },
+        {
+          "if": {
+            "properties": {"metric_code": {"const": "momentum_20d"}},
+            "required": ["metric_code"]
+          },
+          "then": {"properties": {"period": {"const": "20d"}}}
+        },
+        {
+          "if": {
+            "properties": {
+              "metric_code": {"const": "ma20_distance"},
+              "metric_status": {"const": "available"}
+            },
+            "required": ["metric_code", "metric_status"]
+          },
+          "then": {
+            "properties": {
+              "sample_count": {"minimum": 20},
+              "quality_status": {"enum": ["valid", "degraded"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric_code": {"const": "momentum_5d"},
+              "metric_status": {"const": "available"}
+            },
+            "required": ["metric_code", "metric_status"]
+          },
+          "then": {
+            "properties": {
+              "sample_count": {"minimum": 6},
+              "quality_status": {"enum": ["valid", "degraded"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric_code": {"const": "momentum_20d"},
+              "metric_status": {"const": "available"}
+            },
+            "required": ["metric_code", "metric_status"]
+          },
+          "then": {
+            "properties": {
+              "sample_count": {"minimum": 21},
+              "quality_status": {"enum": ["valid", "degraded"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"metric_status": {"const": "available"}},
+            "required": ["metric_status"]
+          },
+          "then": {"properties": {"value": {"type": "string"}}},
+          "else": {"properties": {"value": {"type": "null"}}}
+        },
+        {
+          "if": {
+            "properties": {"quality_status": {"enum": ["invalid", "unknown"]}},
+            "required": ["quality_status"]
+          },
+          "then": {
+            "properties": {"metric_status": {"not": {"const": "available"}}}
+          }
+        }
       ]
     }
   }

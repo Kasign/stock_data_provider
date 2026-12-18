@@ -56,6 +56,7 @@ func TestOpenAPIContainsOnlyDataRoutesAndNoRetiredDataAuthentication(t *testing.
 		"/api/v1/market/limit-pools":                   {"get": true},
 		"/api/v1/market/dragon-tiger":                  {"get": true},
 		"/api/v1/market/trading-calendar":              {"get": true},
+		"/api/v1/market/latest-trading-day":            {"get": true},
 		"/api/v1/market/session":                       {"get": true},
 		"/api/v1/stocks/search":                        {"get": true},
 		"/api/v1/stocks/{symbol}/trading-status":       {"get": true},
@@ -396,6 +397,7 @@ func TestAllGoModelFieldsAndRequiredMatchOpenAPISchemas(t *testing.T) {
 		{"LimitPoolItem", model.LimitPoolItem{}},
 		{"LimitPoolSnapshot", model.LimitPoolSnapshot{}},
 		{"FundamentalMetric", model.FundamentalMetric{}},
+		{"FundamentalStatementVersion", model.FundamentalStatementVersion{}},
 		{"FundamentalSection", model.FundamentalSection{}},
 		{"FundamentalsSnapshot", model.FundamentalsSnapshot{}},
 		{"ValuationItem", model.ValuationItem{}},
@@ -424,8 +426,8 @@ func TestAllGoModelFieldsAndRequiredMatchOpenAPISchemas(t *testing.T) {
 		{"TradingCalendarSnapshot", model.TradingCalendarSnapshot{}},
 		{"PriceLimitEventEvidence", model.PriceLimitEventEvidence{}},
 	}
-	if len(models) != 51 {
-		t.Fatalf("model contract registry has %d entries, want 51", len(models))
+	if len(models) != 52 {
+		t.Fatalf("model contract registry has %d entries, want 52", len(models))
 	}
 
 	for _, entry := range models {

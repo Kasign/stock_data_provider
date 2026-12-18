@@ -85,6 +85,17 @@ type LimitPoolProvider interface {
 	FetchLimitPool(ctx context.Context, poolType, tradeDate string, limit int) (*model.LimitPoolSnapshot, error)
 }
 
+// FullLimitPoolProvider 可选地按交易日取回涨跌停池的全部条目。
+//
+// 必须与 LimitPoolProvider 分开：后者的 limit 上限为 100，且取满即停，强市日涨停数量
+// 超过 100 时无法表达"全量"。需要"该证券不在池内"这类完整性结论的消费者（例如可交易性
+// 事实）只能走本接口，并在返回后断言 Total == len(Items)；否则未返回的证券会被误判为
+// 未涨跌停，把不可买说成可买。
+type FullLimitPoolProvider interface {
+	NamedProvider
+	FetchFullLimitPool(ctx context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error)
+}
+
 // TradingCalendarProvider returns explicit trading-day flags for an inclusive range.
 type DragonTigerProvider interface {
 	NamedProvider
@@ -102,12 +113,41 @@ type TradingCalendarProvider interface {
 	FetchTradingCalendar(ctx context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error)
 }
 
+// HistoricalRiskWarningProvider returns the exact-date ST indicator for one A-share.
+// HistoricalSecurityNameProvider 返回指定交易日的证券名称快照；不声明跨日期有效区间。
+type HistoricalSecurityNameProvider interface {
+	NamedProvider
+	FetchHistoricalSecurityName(ctx context.Context, symbol, tradeDate string) (string, error)
+	HistoricalSecurityNameSourceVersion() string
+}
+
+type HistoricalRiskWarningProvider interface {
+	NamedProvider
+	FetchHistoricalRiskWarningStatus(ctx context.Context, symbol, tradeDate string) (model.RiskWarningStatus, error)
+	HistoricalRiskWarningSourceVersion() string
+}
+
+// HistoricalSuspensionProvider 只返回有明确证据支持的指定日期停牌状态。
+// 不支持证明“无盘中临停”的来源必须返回错误，不能返回 no_suspension_event。
+type HistoricalSuspensionProvider interface {
+	NamedProvider
+	FetchHistoricalSuspension(ctx context.Context, symbol, tradeDate string) (model.SuspensionStatus, error)
+	HistoricalSuspensionSourceVersion() string
+}
+
 // SecurityTradingStatusProvider returns dated trading-day, effective-name and suspension evidence
 // for one A-share. A missing/ambiguous effective record must be represented as unknown or an error,
 // never silently treated as normal status.
 type SecurityTradingStatusProvider interface {
 	NamedProvider
 	FetchSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) (*model.SecurityTradingStatusSnapshot, error)
+}
+
+// OrderBookProvider 返回带来源时间与系统观察时间的真实五档盘口。
+// 它是 tradable_volume 的事实入口；不得用成交量或参与率推导盘口。
+type OrderBookProvider interface {
+	NamedProvider
+	FetchOrderBook(ctx context.Context, symbol string) (*model.OrderBook, error)
 }
 
 // PriceLimitEventProvider returns source-backed special no-limit event evidence for an exact A-share date.
@@ -121,6 +161,12 @@ type PriceLimitEventProvider interface {
 type FundamentalsProvider interface {
 	NamedProvider
 	FetchFundamentals(ctx context.Context, symbol string, year, quarter int) (*model.FundamentalsSnapshot, error)
+}
+
+// FundamentalStatementsProvider 提供独立的三大报表版本采集能力；不要求与六类指标快照的 Provider 选择绑定。
+type FundamentalStatementsProvider interface {
+	NamedProvider
+	FetchFundamentalStatements(ctx context.Context, symbol string, year, quarter int) ([]model.FundamentalSection, error)
 }
 
 // IndexCatalogProvider 提供同花顺指数/板块目录、当前成分股和指数历史日线。

@@ -1,3 +1,7 @@
+import { buildQuantResearchCommand, buildReportResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+import { projectReportView } from "./run-report-view.js";
+import { mockResponse } from "./mock/index.js";
+
 export const SETTINGS_KEY = "stock-provider-webui.settings.v1";
 const DEFAULTS = Object.freeze({ marketBase: "/", analysisBase: "/" });
 const PERSISTED_SETTINGS = "{}";
@@ -39,6 +43,10 @@ function isValidISODate(value) {
 }
 
 async function request(path, { method = "GET", body, signal, timeoutMs = 0, csrf = false, headers: extraHeaders = {} } = {}) {
+  // 演示数据：仅在 ?mock=1（或本次标签页已开启）时接管，未命中继续走真实请求。
+  const mocked = mockResponse(path, { method, body });
+  if (mocked !== undefined) return mocked;
+
   const headers = { Accept: "application/json", ...extraHeaders };
   if (csrf) {
     if (!ownerCSRFToken) throw new Error("当前页面没有可用的 CSRF Token，请先恢复 Owner Session。");
@@ -330,14 +338,14 @@ export function getStockPriceLimitRule(settings, symbol, date, signal) {
   });
 }
 
-export function getStockTradingStatus(settings, symbol, date, { asOf = "", signal } = {}) {
+export function getStockTradingStatus(settings, symbol, date, { asOf = "", signal, timeoutMs = 30000 } = {}) {
   const normalizedSymbol = String(symbol ?? "").trim();
   if (!normalizedSymbol) return Promise.reject(new Error("股票代码不能为空。"));
   if (!isValidISODate(date)) return Promise.reject(new Error("交易状态查询需要有效的交易日期。"));
   const query = new URLSearchParams({ date: String(date) });
   if (asOf) query.set("as_of", asOf);
   return request("/api/v1/stocks/" + encodeURIComponent(normalizedSymbol) + "/trading-status?" + query.toString(), {
-    signal
+    signal, timeoutMs
   });
 }
 
@@ -352,6 +360,8 @@ export function getMarketLimitPool(settings, { type = "up", limit = 30, date = "
 
 export function getMarketDragonTiger(settings,{date="",page=1,pageSize=50,signal}={}){const query=new URLSearchParams({page:String(page),page_size:String(pageSize)});if(date)query.set("date",date);return request("/api/v1/market/dragon-tiger?"+query.toString(),{signal});}
 export function getTradingCalendar(settings,{start,end,signal}={}){if(!isValidISODate(start)||!isValidISODate(end))return Promise.reject(new Error("交易日历需要有效的开始和结束日期。"));if(start>end)return Promise.reject(new Error("交易日历开始日期不能晚于结束日期。"));const query=new URLSearchParams({start:String(start),end:String(end)});return request("/api/v1/market/trading-calendar?"+query.toString(),{signal});}
+
+export function getLatestTradingDay(settings,{signal,timeoutMs=30000}={}){return request("/api/v1/market/latest-trading-day",{signal,timeoutMs});}
 
 export function getStockProfile(settings, symbol, signal, { timeoutMs = 30000 } = {}) { return request("/api/v1/stocks/" + encodeURIComponent(symbol) + "/profile", { signal, timeoutMs }); }
 export function getStockBoards(settings, symbol, signal, { timeoutMs = 30000 } = {}) { return request("/api/v1/stocks/" + encodeURIComponent(symbol) + "/boards", { signal, timeoutMs }); }
@@ -382,32 +392,6 @@ export function getDailyBars(settings, symbol, { limit = 120, adjustment = "forw
   if (end) query.set("end", end);
   return request(`/api/v1/bars/${encodeURIComponent(symbol)}/daily?${query}`, { signal, timeoutMs });
 }
-export function createAnalysisTask(settings, payload, idempotencyKey = "", { timeoutMs = 30000 } = {}) {
-  const headersKey = idempotencyKey.trim();
-  return request("/api/v1/analysis/tasks", {
-    method: "POST",
-    body: payload,
-    timeoutMs,
-    headers: headersKey ? { "Idempotency-Key": headersKey } : {}
-  }).catch((error) => {
-    if (error?.code === "request_timeout") {
-      error.creationOutcomeUnknown = true;
-      error.message = "创建请求超过 30 秒仍未完成，服务端可能已接收任务。请先核实任务记录，不要盲目重复提交。";
-    }
-    throw error;
-  });
-}
-export function getAnalysisRun(settings, runId, { signal, timeoutMs = 20000 } = {}) {
-  return request(`/api/v1/analysis/runs/${encodeURIComponent(runId)}`, { signal, timeoutMs });
-}
-export function getAnalysisTask(settings, taskId, { signal, timeoutMs = 15000 } = {}) {
-  return request(`/api/v1/analysis/tasks/${encodeURIComponent(taskId)}`, { signal, timeoutMs });
-}
-export function getAnalysisTaskEvents(settings, taskId, afterSequence = 0, { signal, timeoutMs = 15000 } = {}) {
-  const query = new URLSearchParams({ after_sequence: String(afterSequence), limit: "100" });
-  return request(`/api/v1/analysis/tasks/${encodeURIComponent(taskId)}/events?${query}`, { signal, timeoutMs });
-}
-
 export function getChipDistribution(settings, symbol, signal, { timeoutMs = 30000 } = {}) {
   return request(`/api/v1/stocks/${encodeURIComponent(symbol)}/chip-distribution`, {
     signal,
@@ -461,6 +445,23 @@ export async function loginOwnerSession(settings, password, signal) {
   return result;
 }
 
+export function getOwnerSetupStatus(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/setup", { signal });
+}
+
+export async function setupOwnerPassword(settings, newPassword, signal) {
+  validateOwnerPassword(newPassword, "新管理员密码");
+  const result = await ownerRequest(settings, "/api/v1/owner/setup", {
+    method: "POST", body: { new_password: newPassword }, signal
+  });
+  if (typeof result?.csrf_token !== "string" || !result.csrf_token) {
+    ownerCSRFToken = "";
+    throw new Error("密码设置响应缺少 CSRF Token，无法建立安全会话。");
+  }
+  ownerCSRFToken = result.csrf_token;
+  return result;
+}
+
 export function getOwnerSession(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/session", { signal });
 }
@@ -509,4 +510,325 @@ export async function changeOwnerPassword(settings, currentPassword, newPassword
   });
   ownerCSRFToken = "";
   return result;
+}
+
+
+// Researchflow Run API — SRV-CTR-001. Browser requests use the existing
+// HttpOnly Owner Session cookie; mutating calls require the in-memory CSRF token.
+function researchflowRequestOptions(signalOrOptions, options = {}) {
+  if (signalOrOptions && typeof signalOrOptions === "object" && !("aborted" in signalOrOptions)) {
+    return { ...signalOrOptions, ...options };
+  }
+  return { signal: signalOrOptions, ...options };
+}
+
+export function createResearchflowRun(settings, command, signalOrOptions, options = {}) {
+  if (!command || typeof command !== "object" || Array.isArray(command)) {
+    return Promise.reject(new Error("Researchflow 创建请求必须是对象。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  const timeoutMs = requestOptions.timeoutMs ?? 180 * 60 * 1000;
+  return request("/api/v1/researchflow/runs", {
+    method: "POST", body: command, signal: requestOptions.signal, timeoutMs, csrf: true
+  }).catch((error) => {
+    if (error?.code === "request_timeout") {
+      const seconds = Math.max(1, Math.ceil(timeoutMs / 1000));
+      error.creationOutcomeUnknown = true;
+      error.message = `创建请求超过 ${seconds} 秒仍未完成，服务端可能已接收 Run。请先核实 Run 记录，不要盲目重复提交。`;
+    }
+    throw error;
+  });
+}
+
+export function getResearchflowRun(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value), { signal });
+}
+
+export function getResearchflowRunAttempts(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/attempts", {
+    signal,
+    timeoutMs: 20000
+  });
+}
+
+export function cancelResearchflowRun(settings, runRef, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/cancel", {
+    method: "POST", signal, csrf: true
+  });
+}
+
+// Authorized domain results only (SRV-CTR-001 1.1.0). This is not the full
+// research report projection and must not be rendered as one.
+export function getResearchflowRunResults(settings, runRef, signalOrOptions, options = {}) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/results", {
+    signal: requestOptions.signal,
+    timeoutMs: requestOptions.timeoutMs ?? 20000
+  });
+}
+
+// 读取完整报告：/result 返回持久化 RunResult 原样正文。无报告（404）视为
+// "本次任务未产出完整报告"，由调用方回退到降级结果视图，不当作读取故障。
+export function getResearchflowRunReport(settings, runRef, signalOrOptions, options = {}) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  const requestOptions = researchflowRequestOptions(signalOrOptions, options);
+  return request("/api/v1/researchflow/runs/" + encodeURIComponent(value) + "/result", {
+    signal: requestOptions.signal,
+    timeoutMs: requestOptions.timeoutMs ?? 20000
+  });
+}
+
+export function getQuantResearchReportView(settings, runRef, signalOrOptions, options = {}) {
+  return getResearchflowRunReport(settings, runRef, signalOrOptions, options)
+    .then((response) => projectReportView(response))
+    .catch((error) => {
+      if (error && error.status === 404) return null;
+      throw error;
+    });
+}
+
+// ---- WebUI 主流程高阶 helper（契约层入口）----
+// 这三个函数把 researchflow-flow.js 的契约构造/投影与上面的 HTTP helper 组合，
+// 供 app.js 主流程直接使用。它们不引入新协议：命令仍走 createResearchflowRun，
+// 投影规则与契约层单元测试共享同一份纯函数实现。
+
+// 创建单标的 quant.research Run。示例输入：
+//   { symbol: "600519.SH", idempotencyKey: "k", factorCode: "momentum_5d", asOfDate: "2026-11-27", window: {...} }
+// 非法标的/幂等键/factor_code 在发请求前由契约层拒绝（同步抛错在函数内转为 rejected Promise）。
+export function createQuantResearchRun(settings, input, signalOrOptions, options = {}) {
+  let command;
+  try {
+    command = buildQuantResearchCommand(input || {});
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return createResearchflowRun(settings, command, signalOrOptions, options);
+}
+
+// 创建单标的 report.research Run：量化四阶段 + News 采集，终态产出完整报告。
+// News 阶段参数是空对象（契约 schema 已固定），因此只需复用同一份量化参数。
+export function createReportResearchRun(settings, input, signalOrOptions, options = {}) {
+  let command;
+  try {
+    command = buildReportResearchCommand(input || {});
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return createResearchflowRun(settings, command, signalOrOptions, options);
+}
+
+// 查询 Run 并返回投影后的 Run/Stage 状态视图（无事件/Attempt 伪造字段）。
+export function getQuantResearchRunView(settings, runRef, signal) {
+  return getResearchflowRun(settings, runRef, signal).then((aggregate) => projectRunView(aggregate));
+}
+
+// 读取已授权领域结果并返回降级结果视图（非完整报告，risk 无 payload）。
+export function getQuantResearchResultsView(settings, runRef, signalOrOptions, options = {}) {
+  return getResearchflowRunResults(settings, runRef, signalOrOptions, options)
+    .then((response) => projectResultsView(response));
+}
+
+// ---- 服务端已注册的管理 API（Owner Session）----
+// 这些路由后端已存在但前端此前未消费。写请求必须带 CSRF；身份只来自 HttpOnly Cookie，
+// 不发送 Authorization / API Key。路径参数做严格白名单校验，避免越权或路径注入。
+
+function adminPathSegment(value, fieldName) {
+  const text = String(value ?? "").trim();
+  if (!text || text !== String(value) || text.length > 255 ||
+      !/^[A-Za-z0-9._:-]+$/.test(text) || text.includes("..")) {
+    throw new Error(`${fieldName} 无效。`);
+  }
+  return text;
+}
+
+function adminWriteBody(body, fieldName) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error(`${fieldName} 必须是对象。`);
+  }
+  return body;
+}
+
+export function getNotificationChannel(settings, channelRef, signal) {
+  let ref;
+  try { ref = adminPathSegment(channelRef, "channel_ref"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/channels/" + encodeURIComponent(ref), { signal });
+}
+
+export function publishNotificationChannelVersion(settings, channelRef, body, signal) {
+  let ref, payload;
+  try {
+    ref = adminPathSegment(channelRef, "channel_ref");
+    payload = adminWriteBody(body, "通知渠道配置请求");
+  } catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/channels/" + encodeURIComponent(ref) + "/versions", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+export function getNotificationSubscription(settings, subscriptionId, signal) {
+  let id;
+  try { id = adminPathSegment(subscriptionId, "subscription_id"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions/" + encodeURIComponent(id), { signal });
+}
+
+export function createNotificationSubscription(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "通知订阅请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+export function appendNotificationSubscriptionVersion(settings, subscriptionId, body, signal) {
+  let id, payload;
+  try {
+    id = adminPathSegment(subscriptionId, "subscription_id");
+    payload = adminWriteBody(body, "通知订阅版本请求");
+  } catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/notification/subscriptions/" + encodeURIComponent(id) + "/versions", {
+    method: "PUT", body: payload, signal, csrf: true
+  });
+}
+
+export function getQuantResultAccessPolicy(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", { signal });
+}
+
+// 运行配置状态只读：回显服务端进程真实装配的 LLM 与通知渠道事实。
+export function getRuntimeConfig(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/runtime-config", { signal });
+}
+
+// LLM 网关自检：真实调用一次网关，返回脱敏身份字段。会消耗额度，因此只在
+// Owner 明确点击时发起，不做自动轮询。
+export function probeLLMGateway(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/runtime-config/llm-probe", {
+    method: "POST", signal, csrf: true
+  });
+}
+
+// 模板清单只读：本进程真实注册的 Workflow Template 与完整报告可用性。
+export function getResearchflowTemplates(settings, signal) {
+  return ownerRequest(settings, "/api/v1/owner/researchflow/templates", { signal });
+}
+
+export function publishQuantResultAccessPolicy(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "Quant 策略发布请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", {
+    method: "PUT", body: payload, signal, csrf: true
+  });
+}
+
+export function revokeQuantResultAccessPolicy(settings, body, signal) {
+  let payload;
+  try { payload = adminWriteBody(body, "Quant 策略撤销请求"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy/revoke", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+const DATA_POLICY_PATHS = Object.freeze({
+  "daily-bars-access-policy": "/api/v1/owner/data/daily-bars-access-policy",
+  "security-status-facts-access-policy": "/api/v1/owner/data/security-status-facts-access-policy",
+  "order-book-facts-access-policy": "/api/v1/owner/data/order-book-facts-access-policy"
+});
+
+function dataPolicyPath(policyRef) {
+  const path = DATA_POLICY_PATHS[String(policyRef ?? "")];
+  if (!path) throw new Error("数据类策略引用无效。");
+  return path;
+}
+
+export function getDailyBarsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["daily-bars-access-policy"], { signal });
+}
+
+export function getSecurityStatusFactsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["security-status-facts-access-policy"], { signal });
+}
+
+export function getOrderBookFactsAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["order-book-facts-access-policy"], { signal });
+}
+
+export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
+  let base, payload;
+  try {
+    base = dataPolicyPath(policyRef);
+    payload = adminWriteBody(body, "数据类策略发布请求");
+  } catch (error) { return Promise.reject(error); }
+  // 后端 dataPolicyPublishRequest 要求 schema_version=1.0.0；统一在此补齐，
+  // 不让调用方遗漏必填字段导致无意义的 400。
+  const requestBody = { schema_version: "1.0.0", ...payload };
+  return ownerRequest(settings, base + "/versions", {
+    method: "POST", body: requestBody, signal, csrf: true
+  });
+}
+
+// ---- News Evidence 只读查询 API（DEC-PLAT-002-082，Owner Session）----
+// 单条按 NewsID 读取；列表走 POST + 封闭过滤器分页。CallerRef/PurposeCode/
+// ContentLevel/SystemAsOf 由服务端注入，前端不传、也不可覆盖。
+
+function newsEvidenceID(value) {
+  const text = String(value ?? "").trim();
+  if (!text || text !== String(value) || text.length > 256) {
+    throw new Error("News 证据引用无效。");
+  }
+  return text;
+}
+
+function newsEvidenceListBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("News 证据列表请求必须是对象。");
+  }
+  return body;
+}
+
+export function getNewsEvidence(settings, newsId, signal) {
+  let id;
+  try { id = newsEvidenceID(newsId); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/news/evidence/" + encodeURIComponent(id), { signal });
+}
+
+export function listNewsEvidence(settings, body, signal) {
+  let payload;
+  try { payload = newsEvidenceListBody(body); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/news/evidence", {
+    method: "POST", body: payload, signal, csrf: true
+  });
+}
+
+// ---- Platform 统一诊断（Owner 可读）----
+// /api/diagnostics 是顶层 /diagnostics 的浏览器可见别名（Owner Session Cookie
+// Path 限定在 /api）。返回各模块就绪性 Check，前端按 check_id 前缀过滤展示。
+
+export function getServerDiagnostics(settings, signal) {
+  return ownerRequest(settings, "/api/diagnostics", { signal });
 }

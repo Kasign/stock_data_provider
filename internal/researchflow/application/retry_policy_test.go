@@ -49,3 +49,26 @@ func TestCalculateRetryAtCapsExponentialBackoff(t *testing.T) {
 		t.Fatalf("expected zero jitter under capped delay: %v %v %v", got, allowed, err)
 	}
 }
+func TestCalculateRetryAtNeverRetriesMissingPersistedStageParameters(t *testing.T) {
+	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
+	policy := template.RetryPolicy{
+		MaxAttempts: 3,
+		RetryableReasonCodes: []string{
+			ReasonCodeStageParametersMissing,
+			"provider_unavailable",
+		},
+		Backoff: template.BackoffPolicy{
+			Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000,
+		},
+	}
+
+	for _, reasons := range [][]string{
+		{ReasonCodeStageParametersMissing},
+		{ReasonCodeStageParametersMissing, "provider_unavailable"},
+	} {
+		_, allowed, err := CalculateRetryAt(policy, 1, reasons, now, fixedRetryJitter(0))
+		if err != nil || allowed {
+			t.Fatalf("missing persisted Stage parameters must never retry: reasons=%v allowed=%v err=%v", reasons, allowed, err)
+		}
+	}
+}

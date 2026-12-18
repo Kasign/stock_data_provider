@@ -78,7 +78,7 @@ func TestSubscriptionRepositoryFailureDoesNotPartiallyCreateOrAppend(t *testing.
 func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 	repository := newMemoryDeliveryPlans()
 	repository.failNextCreate = true
-	writer, err := NewDeliveryPlanWriter(repository)
+	writer, err := NewDeliveryPlanWriter(repository, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 20 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +87,8 @@ func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 		SubscriptionID: "sub-failure", SubscriptionVersion: 1,
 		ChannelRef: "channel-failure", ChannelConfigVersion: 1,
 		TemplateID: "template-failure", TemplateVersion: 1,
-		RecipientRef: "recipient-failure", PayloadFingerprint: strings.Repeat("a", 64),
-		AuthorizationPolicyVersions: []domain.AuthorizationPolicyVersion{
-			{PolicyType: "source", PolicyRef: "source-1", PolicyVersion: "v1"},
-		},
-		DeliveryID: "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
+		PayloadFingerprint: strings.Repeat("a", 64),
+		DeliveryID:         "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
 	}
 	plan.PlanFingerprint, err = plan.CalculateFingerprint()
 	if err != nil {

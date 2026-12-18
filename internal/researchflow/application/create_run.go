@@ -19,7 +19,12 @@ import (
 var (
 	ErrUnauthenticated         = errors.New("authenticated caller is required")
 	ErrTemplateVersionMismatch = errors.New("template registry returned a different version")
-	ErrIdempotencyConflict     = domain.ErrIdempotencyConflict
+	// ErrReportProjectionUnavailable means the requested template declares a
+	// complete report but this deployment assembled no RunResult projector.
+	// The Run is refused at admission instead of failing after every Stage ran.
+	ErrReportProjectionUnavailable = errors.New("complete report projection is not available in this deployment")
+	ErrIdempotencyConflict         = domain.ErrIdempotencyConflict
+	ErrInvalidCommand              = domain.ErrInvalidCommand
 )
 
 type RequestIdentity interface {
@@ -51,9 +56,10 @@ type IdempotencyScope struct {
 }
 
 type CreateRunResult struct {
-	Run      domain.Run
-	Stages   []domain.Stage
-	Replayed bool
+	Run           RunSnapshot
+	Stages        []StageSnapshot
+	ResultSummary *ResultSummarySnapshot
+	Replayed      bool
 }
 
 type CreateRunRecord struct {
@@ -77,7 +83,30 @@ type RunRepository interface {
 	CreateRunAtomic(context.Context, CreateRunRecord) (CreateRunResult, error)
 }
 
+type runDeadlineContextKey struct{}
+
+// WithRunDeadline 标记创建请求应持久化到 Run 的统一绝对 Deadline。
+// 普通调用级 context timeout 不应意外缩短 Run 的业务总预算。
+func WithRunDeadline(ctx context.Context, deadline time.Time) context.Context {
+	return context.WithValue(ctx, runDeadlineContextKey{}, deadline)
+}
+
+func runDeadlineFromContext(ctx context.Context) (time.Time, bool) {
+	deadline, ok := ctx.Value(runDeadlineContextKey{}).(time.Time)
+	return deadline, ok && !deadline.IsZero()
+}
+
+type CreateRunInputPreparer interface {
+	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
+}
+
+// IdempotentCreateRunInputPreparer 可选扩展：将 CreateRun 请求幂等键传给输入准备器。
+type IdempotentCreateRunInputPreparer interface {
+	PrepareCreateRunParametersWithIdempotency(context.Context, string, string, string, json.RawMessage) (json.RawMessage, error)
+}
+
 type CreateRunService struct {
+	inputPreparer    CreateRunInputPreparer
 	identity         RequestIdentity
 	clock            DatabaseClock
 	runDeadline      time.Duration
@@ -88,6 +117,22 @@ type CreateRunService struct {
 	gates            template.HardRiskGateRegistry
 	resourcePolicies ResourcePolicyResolver
 	runs             RunRepository
+	completeReports  bool
+}
+
+// EnableCompleteReportProjection declares that this deployment assembles the
+// RunResult projector. Only then may a Run be created from a template that
+// declares output_kind=complete_report.
+func (s *CreateRunService) SetInputPreparer(preparer CreateRunInputPreparer) {
+	if s != nil {
+		s.inputPreparer = preparer
+	}
+}
+
+func (s *CreateRunService) EnableCompleteReportProjection() {
+	if s != nil {
+		s.completeReports = true
+	}
 }
 
 func NewCreateRunService(
@@ -113,7 +158,7 @@ func NewCreateRunService(
 	}, nil
 }
 
-func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateRunCommand) (CreateRunResult, error) {
+func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.CreateRunCommand) (CreateRunResult, error) {
 	callerRef, err := s.identity.AuthenticatedCallerRef(ctx)
 	if err != nil || strings.TrimSpace(callerRef) == "" {
 		return CreateRunResult{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
@@ -139,6 +184,27 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 		existing.Replayed = true
 		return existing, nil
 	}
+	// Prepare optional external inputs only after idempotency replay has been ruled out.
+	// The original request fingerprint remains the idempotency identity; prepared
+	// parameters are frozen into this Run and are never re-fetched on replay.
+	if s.inputPreparer != nil {
+		var prepared json.RawMessage
+		var prepareErr error
+		inputParameters := append(json.RawMessage(nil), command.Parameters...)
+		if idempotentPreparer, ok := s.inputPreparer.(IdempotentCreateRunInputPreparer); ok {
+			prepared, prepareErr = idempotentPreparer.PrepareCreateRunParametersWithIdempotency(
+				ctx, command.IdempotencyKey, command.TemplateRef, command.TemplateVersion, inputParameters,
+			)
+		} else {
+			prepared, prepareErr = s.inputPreparer.PrepareCreateRunParameters(
+				ctx, command.TemplateRef, command.TemplateVersion, inputParameters,
+			)
+		}
+		if prepareErr != nil {
+			return CreateRunResult{}, fmt.Errorf("prepare CreateRun inputs: %w", prepareErr)
+		}
+		command.Parameters = append(json.RawMessage(nil), prepared...)
+	}
 	if correlationID == "" {
 		correlationID, err = s.ids.NewRef(ctx, "correlation")
 		if err != nil {
@@ -153,6 +219,10 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 	if tmpl.Ref != command.TemplateRef || tmpl.Version != command.TemplateVersion {
 		return CreateRunResult{}, ErrTemplateVersionMismatch
 	}
+	if tmpl.ResolvedOutputKind() == template.OutputKindCompleteReport && !s.completeReports {
+		return CreateRunResult{}, fmt.Errorf("%w: %w: template %q version %q", domain.ErrInvalidCommand,
+			ErrReportProjectionUnavailable, command.TemplateRef, command.TemplateVersion)
+	}
 	if err := domain.ValidateCreateRunCommand(command, tmpl.AllowEmptyInputs); err != nil {
 		return CreateRunResult{}, err
 	}
@@ -160,6 +230,9 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 	resolved, err := template.Resolve(ctx, tmpl, command.Parameters, s.schemas, s.applicability, s.gates)
 	if err != nil {
 		return CreateRunResult{}, fmt.Errorf("resolve workflow template: %w", err)
+	}
+	if err := validatePerStageParameterBinding(tmpl, resolved, command.Parameters); err != nil {
+		return CreateRunResult{}, err
 	}
 	resourceSnapshot, err := s.resourcePolicies.Resolve(ctx, resolved.ResourcePolicyRef)
 	if err != nil {
@@ -193,7 +266,28 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 		return CreateRunResult{}, fmt.Errorf("read database UTC clock: %w", err)
 	}
 	now = now.UTC()
-	deadlineAt := now.Add(s.runDeadline)
+	systemAsOf := now
+	if historicalAsOf, applies, resolveErr := resolveHistoricalResearchSystemAsOf(command.TemplateRef, command.Parameters); resolveErr != nil {
+		return CreateRunResult{}, fmt.Errorf("%w: resolve historical system_as_of: %v", domain.ErrInvalidCommand, resolveErr)
+	} else if applies {
+		if historicalAsOf.After(now) {
+			return CreateRunResult{}, fmt.Errorf("%w: historical system_as_of is later than Run creation time", domain.ErrInvalidCommand)
+		}
+		systemAsOf = historicalAsOf
+	}
+	deadlineBudget := s.runDeadline
+	// HTTP 创建请求从进入 Handler 起就开始消耗同一份预算。
+	// CreateRun 在输入准备完成后调用，因此必须扣除准备阶段已耗时长。
+	if requestDeadline, ok := runDeadlineFromContext(ctx); ok {
+		remaining := time.Until(requestDeadline)
+		if remaining <= 0 {
+			return CreateRunResult{}, context.DeadlineExceeded
+		}
+		if remaining < deadlineBudget {
+			deadlineBudget = remaining
+		}
+	}
+	deadlineAt := now.Add(deadlineBudget)
 	if !deadlineAt.After(now) || deadlineAt.Year() > 9999 {
 		return CreateRunResult{}, fmt.Errorf("%w: configured Run Deadline is outside the supported database time range", domain.ErrInvalidCommand)
 	}
@@ -225,7 +319,7 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 	}
 	run := domain.Run{
 		Ref: runRef, SchemaVersion: command.SchemaVersion, Status: domain.RunCreated, Version: 1,
-		SystemAsOf: now, DeadlineAt: deadlineAt,
+		SystemAsOf: systemAsOf, DeadlineAt: deadlineAt,
 		TemplateRef: resolved.Ref, TemplateVersion: resolved.Version, TemplateFingerprint: resolved.Fingerprint,
 		ExcludedStages:       cloneExcludedStages(resolved.Excluded),
 		InputSnapshotRefs:    append([]string{}, command.InputSnapshotRefs...),
@@ -241,6 +335,60 @@ func (s *CreateRunService) CreateRun(ctx context.Context, command domain.CreateR
 		return CreateRunResult{}, fmt.Errorf("persist create run atomically: %w", err)
 	}
 	return result, nil
+}
+
+// validatePerStageParameterBinding enforces the per-Stage envelope contract
+// before anything is persisted.
+//
+// The template's parameter Schema owns value constraints. This check owns the
+// binding between Stage codes and subtrees, which no Schema can express:
+//   - the key set must not name a Stage the template does not declare, so a
+//     typo cannot silently leave a Stage without parameters;
+//   - every Stage that will actually execute must be addressed. Stages that the
+//     applicability rules exclude are not executable, so their subtree is
+//     optional and a caller that always sends every declared Stage is still
+//     accepted.
+//
+// Rejecting here is fail-fast: the alternative is discovering the miss at
+// execution time, after the Run row exists.
+func validatePerStageParameterBinding(tmpl template.WorkflowTemplate, resolved template.ResolvedTemplate, parameters json.RawMessage) error {
+	if tmpl.ParameterScope != template.ParameterScopePerStage {
+		return nil
+	}
+	split, err := template.SplitPerStageParameters(parameters)
+	if err != nil {
+		return fmt.Errorf("%w: %v", domain.ErrInvalidCommand, err)
+	}
+	declared := make(map[string]struct{}, len(tmpl.Stages))
+	for _, stage := range tmpl.Stages {
+		declared[stage.Code] = struct{}{}
+	}
+	unknown := make([]string, 0, len(split))
+	for code := range split {
+		if _, ok := declared[code]; !ok {
+			unknown = append(unknown, code)
+		}
+	}
+	missing := make([]string, 0, len(resolved.Stages))
+	for _, stage := range resolved.Stages {
+		if stage.InitialStatus != domain.StagePending {
+			continue
+		}
+		if _, ok := split[stage.Definition.Code]; !ok {
+			missing = append(missing, stage.Definition.Code)
+		}
+	}
+	sort.Strings(unknown)
+	sort.Strings(missing)
+	if len(unknown) > 0 {
+		return fmt.Errorf("%w: per-Stage parameters address stages the template does not declare: %s",
+			domain.ErrInvalidCommand, strings.Join(unknown, ","))
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%w: per-Stage parameters are missing executable stages: %s",
+			domain.ErrInvalidCommand, strings.Join(missing, ","))
+	}
+	return nil
 }
 
 func cloneString(value *string) *string {

@@ -3,6 +3,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,52 +12,89 @@ import (
 	"sync"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/app"
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/application"
 	"example.com/stock-analysis-flow/internal/marketdata/baostock"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"example.com/stock-analysis-flow/internal/marketdata/httpapi"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	"example.com/stock-analysis-flow/internal/marketdata/transport"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
-	// RequireEgressDependencies 要求所有已启用 Provider 的出站执行器均由 Root 注入。
-	// 该开关只校验依赖完整性，不判断注入实现是否真正执行目的地址/DNS/IP 安全策略。
-	RequireEgressDependencies     bool
-	Store                         *repository.Store            // 调用方创建并持有；Module 不负责关闭。
-	Cache                         cache.Cache                  // 调用方创建并持有；Module 不负责关闭。
-	Logger                        *slog.Logger                 // 模块日志依赖；nil 时使用 slog.Default。
-	TushareHTTPDoer               provider.HTTPDoer            // Root 注入的受控 Tushare HTTP 执行器；Module 不拥有、不关闭。
-	HithinkHTTPDoer               provider.HTTPDoer            // Root 注入的受控同花顺 HTTP 执行器；Module 不拥有、不关闭。
-	TickFlowAuthenticatedHTTPDoer provider.HTTPDoer            // Root 注入的 TickFlow 认证 API 出口；Module 不拥有、不关闭。
-	TickFlowPublicHTTPDoer        provider.HTTPDoer            // Root 注入的 TickFlow 免费 API 出口；Module 不拥有、不关闭。
-	XueqiuHTTPDoer                provider.HTTPDoer            // Root 注入的雪球受控 HTTP 执行器；Module 不拥有、不关闭。
-	YahooHTTPDoer                 provider.HTTPDoer            // Root 注入的 Yahoo Finance 受控 HTTP 执行器；Module 不拥有、不关闭。
-	NeteaseQuoteHTTPDoer          provider.HTTPDoer            // Root 注入的 NetEase 行情出口；Module 不拥有、不关闭。
-	NeteaseHistoryHTTPDoer        provider.HTTPDoer            // Root 注入的 NetEase 历史 CSV 出口；Module 不拥有、不关闭。
-	TencentQuoteHTTPDoer          provider.HTTPDoer            // Root 注入的腾讯报价出口；Module 不拥有、不关闭。
-	TencentKlineHTTPDoer          provider.HTTPDoer            // Root 注入的腾讯复权 K 线出口；Module 不拥有、不关闭。
-	TencentNoneKlineHTTPDoer      provider.HTTPDoer            // Root 注入的腾讯未复权 K 线出口；Module 不拥有、不关闭。
-	TencentSearchHTTPDoer         provider.HTTPDoer            // Root 注入的腾讯 Smartbox 搜索出口；Module 不拥有、不关闭。
-	SinaQuoteHTTPDoer             provider.HTTPDoer            // Root 注入的新浪实时报价出口；Module 不拥有、不关闭。
-	SinaKlineHTTPDoer             provider.HTTPDoer            // Root 注入的新浪历史 K 线出口；Module 不拥有、不关闭。
-	EastmoneyHTTPDoers            map[string]provider.HTTPDoer // Root 按 scheme://host 注入东方财富受控出口；Module 不拥有、不关闭。
-	MiaoXiangHTTPDoer             provider.HTTPDoer            // Root 注入 MiaoXiang 补充数据 API 受控出口；Module 不拥有、不关闭。
-	PytdxDialContext              transport.DialContextFunc    // Root 注入通达信 TCP 受控连接函数；Module 不拥有、不关闭。
-	BaoStockDialContext           transport.DialContextFunc    // Root 注入 BaoStock TCP 受控连接函数；Module 不拥有、不关闭。
+	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
+	RequireEgressDependencies bool
+	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
+	BindHTTPDestination           func(rawURL, dependency string) (marketdatacontract.HTTPDoer, error)
+	BindTCPDestinations           func(endpoints []string) (marketdatacontract.DialContextFunc, error)
+	store                         *repository.Store
+	cache                         cache.Cache
+	Logger                        *slog.Logger
+	tushareHTTPDoer               provider.HTTPDoer
+	hithinkHTTPDoer               provider.HTTPDoer
+	tickFlowAuthenticatedHTTPDoer provider.HTTPDoer
+	tickFlowPublicHTTPDoer        provider.HTTPDoer
+	xueqiuHTTPDoer                provider.HTTPDoer
+	yahooHTTPDoer                 provider.HTTPDoer
+	neteaseQuoteHTTPDoer          provider.HTTPDoer
+	neteaseHistoryHTTPDoer        provider.HTTPDoer
+	tencentQuoteHTTPDoer          provider.HTTPDoer
+	tencentKlineHTTPDoer          provider.HTTPDoer
+	tencentNoneKlineHTTPDoer      provider.HTTPDoer
+	tencentSearchHTTPDoer         provider.HTTPDoer
+	sinaQuoteHTTPDoer             provider.HTTPDoer
+	sinaKlineHTTPDoer             provider.HTTPDoer
+	eastmoneyHTTPDoers            map[string]provider.HTTPDoer
+	miaoXiangHTTPDoer             provider.HTTPDoer
+	pytdxDialContext              transport.DialContextFunc
+	baoStockDialContext           transport.DialContextFunc
 }
 
-const MigrationNamespace = "market_data"
+const MigrationNamespace = repository.MigrationNamespace
 
 // MigrationDefinitions 返回由 Root Server 统一执行的 Data Schema 迁移定义。
 func MigrationDefinitions() []platformstorage.Migration {
 	return repository.MigrationDefinitions()
+}
+
+// ValidateSchema checks the final physical MarketData schema before the Root
+// Server creates Redis and application repositories.
+func ValidateSchema(ctx context.Context, db *sql.DB) error {
+	store, err := repository.NewWithBorrowedDB(db)
+	if err != nil {
+		return fmt.Errorf("create borrowed MarketData schema validator: %w", err)
+	}
+	return store.ValidateSchema(ctx)
+}
+
+// NewWithResources creates Data-owned adapters over Root-owned shared resources.
+// The DB and Redis client remain borrowed: closing the Module never closes them.
+func NewWithResources(cfg marketdatacontract.Config, db *sql.DB, redisClient redis.UniversalClient, deps Dependencies) (*Module, error) {
+	if db == nil {
+		return nil, errors.New("shared MariaDB connection is required")
+	}
+	if redisClient == nil {
+		return nil, errors.New("shared Redis client is required")
+	}
+	store, err := repository.NewWithBorrowedDB(db)
+	if err != nil {
+		return nil, fmt.Errorf("create Data borrowed Store: %w", err)
+	}
+	cacheAdapter, err := cache.NewGoRedis(redisClient)
+	if err != nil {
+		return nil, fmt.Errorf("create Data Redis Cache adapter: %w", err)
+	}
+	deps.store = store
+	deps.cache = cacheAdapter
+	return new(cfg, deps)
 }
 
 type Diagnostics interface {
@@ -74,50 +112,60 @@ type ProviderSummary struct {
 // Module 封装 Data Application、Root 内部 HTTP Adapter、诊断能力及模块自有资源。
 type Module struct {
 	inProcessHandler http.Handler
-	application      app.MarketDataReader
+	application      marketdataapp.MarketDataReader
+	dailyBarsV2      marketdataapp.DailyBarsV2Reader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
 	store            *repository.Store
-	cache            cache.Cache
-	logger           *slog.Logger
-	baostockClient   *baostock.Client
-	retentionStore   quoteRetentionStore
-	retention        time.Duration
-	lifecycleMu      sync.Mutex
-	closeMu          sync.Mutex
-	started          bool
-	closing          bool
-	closed           bool
-	workerCancel     context.CancelFunc
-	workerDone       chan struct{}
-	closeErr         error
+	// securityTradingStatus 是快照 Creator 的 PIT 交易状态来源。
+	// 它必须来自 Data 自己的 Service（只读本地 append-only 版本表），不得由调用方注入。
+	securityTradingStatus        application.SecurityTradingStatusPITReader
+	prepareSecurityTradingStatus func(context.Context, string, string) error
+	orderBook                    application.OrderBookReader
+	limitPool                    application.LimitPoolReader
+	cache                        cache.Cache
+	logger                       *slog.Logger
+	baostockClient               *baostock.Client
+	retentionStore               quoteRetentionStore
+	retention                    time.Duration
+	lifecycleMu                  sync.Mutex
+	closeMu                      sync.Mutex
+	started                      bool
+	closing                      bool
+	closed                       bool
+	workerCancel                 context.CancelFunc
+	workerDone                   chan struct{}
+	closeErr                     error
 }
 
 // New 根据已加载配置和调用方提供的基础设施依赖创建 Market Data Module。
 // Store/Cache 由调用方持有；Module 只拥有并关闭自身创建的 BaoStock 客户端。
-func New(cfg config.Config, deps Dependencies) (*Module, error) {
+func new(cfg config.Config, deps Dependencies) (*Module, error) {
 	if deps.RequireEgressDependencies {
+		if err := configureEgressDependencies(cfg, &deps); err != nil {
+			return nil, err
+		}
 		if err := validateEgressDependencies(cfg, deps); err != nil {
 			return nil, err
 		}
 	}
-	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.Store == nil {
+	if strings.TrimSpace(cfg.MySQLDSN) != "" && deps.store == nil {
 		return nil, errors.New("MariaDB is configured but Store was not injected")
 	}
-	if strings.TrimSpace(cfg.RedisAddr) != "" && isNilEgressDependency(deps.Cache) {
+	if strings.TrimSpace(cfg.RedisAddr) != "" && isNilEgressDependency(deps.cache) {
 		return nil, errors.New("Redis is configured but Cache was not injected")
 	}
-	if isNilEgressDependency(deps.Cache) {
-		deps.Cache = cache.NewDisabled()
+	if isNilEgressDependency(deps.cache) {
+		deps.cache = cache.NewDisabled()
 	}
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
 	module := &Module{
-		store:          deps.Store,
-		cache:          deps.Cache,
+		store:          deps.store,
+		cache:          deps.cache,
 		logger:         deps.Logger,
-		retentionStore: deps.Store,
+		retentionStore: deps.store,
 		retention:      cfg.QuoteRetention,
 	}
 	if err := module.build(cfg, deps); err != nil {
@@ -127,7 +175,6 @@ func New(cfg config.Config, deps Dependencies) (*Module, error) {
 	return module, nil
 }
 
-// Application 返回供模块内消费者调用的窄化 Application Port。
 // InProcessHandler 返回由 Root Server 负责外层认证和传输策略的业务路由。
 func (m *Module) InProcessHandler() http.Handler {
 	if m == nil {
@@ -136,11 +183,29 @@ func (m *Module) InProcessHandler() http.Handler {
 	return m.inProcessHandler
 }
 
-func (m *Module) Application() app.MarketDataReader {
-	if m == nil {
-		return nil
+// GetDailyBarsV2 通过 Data 自有 Application Port 读取当前视图或 PIT 日线。
+// SystemObservedAtCutoff=nil 时复用 Data 的缓存、数据库和 Provider 缺口补齐流程。
+func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
+	if m == nil || m.dailyBarsV2 == nil {
+		return marketdataapp.DailyBarsV2Snapshot{}, errors.New("Market Data DailyBarsV2 Application Port is unavailable")
 	}
-	return m.application
+	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
+}
+
+// ResolveSecurityName 通过 Data 的 Quote Application Port 读取证券名称；失败时由调用方降级。
+func (m *Module) ResolveSecurityName(ctx context.Context, symbol string) (string, error) {
+	if m == nil || m.application == nil || ctx == nil || strings.TrimSpace(symbol) == "" {
+		return "", errors.New("Market Data security-name reader is unavailable")
+	}
+	quote, err := m.application.GetQuote(ctx, strings.TrimSpace(symbol))
+	if err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(quote.Name)
+	if name == "" {
+		return "", errors.New("Market Data Quote returned no security name")
+	}
+	return name, nil
 }
 
 // Diagnostics 返回模块就绪与 Provider 诊断能力。
@@ -175,21 +240,21 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		Password:       cfg.BaostockPassword,
 		ConnectTimeout: cfg.BaostockConnectTimeout,
 		RequestTimeout: cfg.BaostockRequestTimeout,
-		DialContext:    deps.BaoStockDialContext,
+		DialContext:    deps.baoStockDialContext,
 	})
 	m.baostockClient = baostockClient
 	available := map[string]provider.NamedProvider{
-		"eastmoney": newEastmoneyProvider(cfg).WithHTTPDoers(deps.EastmoneyHTTPDoers),
-		"hithink":   provider.NewHithinkConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.HithinkBaseURL, cfg.HithinkAPIKey, deps.HithinkHTTPDoer),
+		"eastmoney": newEastmoneyProvider(cfg).WithHTTPDoers(deps.eastmoneyHTTPDoers),
+		"hithink":   provider.NewHithinkConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.HithinkBaseURL, cfg.HithinkAPIKey, deps.hithinkHTTPDoer),
 		"baostock":  provider.NewBaostock(baostockClient),
-		"tencent":   provider.NewTencentConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TencentQuoteURL, cfg.TencentKlineURL, cfg.TencentNoneKlineURL, cfg.TencentStockSearchURL, deps.TencentQuoteHTTPDoer, deps.TencentKlineHTTPDoer, deps.TencentNoneKlineHTTPDoer, deps.TencentSearchHTTPDoer),
-		"sina":      provider.NewSinaConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.SinaQuoteURL, cfg.SinaKlineURL, deps.SinaQuoteHTTPDoer, deps.SinaKlineHTTPDoer),
-		"yahoo":     provider.NewYahooFinanceWithHTTPDoer(cfg.ProviderTimeout, cfg.YahooChartURL, deps.YahooHTTPDoer),
-		"netease":   provider.NewNeteaseConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.NeteaseQuoteURL, cfg.NeteaseHistoryURL, deps.NeteaseQuoteHTTPDoer, deps.NeteaseHistoryHTTPDoer),
-		"tushare":   provider.NewTushareConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.TushareAPIURL, cfg.TushareToken, deps.TushareHTTPDoer),
-		"tickflow":  provider.NewTickFlowConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TickFlowAPIURL, cfg.TickFlowFreeAPIURL, cfg.TickFlowAPIKey, deps.TickFlowAuthenticatedHTTPDoer, deps.TickFlowPublicHTTPDoer),
-		"pytdx":     provider.NewPytdxWithDialContext(cfg.ProviderTimeout, deps.PytdxDialContext, cfg.PytdxHosts...),
-		"xueqiu":    provider.NewXueqiuConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.XueqiuBaseURL, cfg.XueqiuCookie, deps.XueqiuHTTPDoer),
+		"tencent":   provider.NewTencentConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TencentQuoteURL, cfg.TencentKlineURL, cfg.TencentNoneKlineURL, cfg.TencentStockSearchURL, deps.tencentQuoteHTTPDoer, deps.tencentKlineHTTPDoer, deps.tencentNoneKlineHTTPDoer, deps.tencentSearchHTTPDoer),
+		"sina":      provider.NewSinaConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.SinaQuoteURL, cfg.SinaKlineURL, deps.sinaQuoteHTTPDoer, deps.sinaKlineHTTPDoer),
+		"yahoo":     provider.NewYahooFinanceWithHTTPDoer(cfg.ProviderTimeout, cfg.YahooChartURL, deps.yahooHTTPDoer),
+		"netease":   provider.NewNeteaseConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.NeteaseQuoteURL, cfg.NeteaseHistoryURL, deps.neteaseQuoteHTTPDoer, deps.neteaseHistoryHTTPDoer),
+		"tushare":   provider.NewTushareConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.TushareAPIURL, cfg.TushareToken, deps.tushareHTTPDoer),
+		"tickflow":  provider.NewTickFlowConfiguredWithHTTPDoers(cfg.ProviderTimeout, cfg.TickFlowAPIURL, cfg.TickFlowFreeAPIURL, cfg.TickFlowAPIKey, deps.tickFlowAuthenticatedHTTPDoer, deps.tickFlowPublicHTTPDoer),
+		"pytdx":     provider.NewPytdxWithDialContext(cfg.ProviderTimeout, deps.pytdxDialContext, cfg.PytdxHosts...),
+		"xueqiu":    provider.NewXueqiuConfiguredWithHTTPDoer(cfg.ProviderTimeout, cfg.XueqiuBaseURL, cfg.XueqiuCookie, deps.xueqiuHTTPDoer),
 	}
 	allProviders := make([]provider.NamedProvider, 0, len(available))
 	quoteProviders := make([]provider.QuoteProvider, 0, len(available))
@@ -205,8 +270,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	announcementProviders := make([]provider.AnnouncementProvider, 0, len(available))
 	stockBoardsProviders := make([]provider.StockBoardsProvider, 0, len(available))
 	tradingCalendarProviders := make([]provider.TradingCalendarProvider, 0, len(available))
+	historicalRiskWarningProviders := make([]provider.HistoricalRiskWarningProvider, 0, len(available))
+	historicalSecurityNameProviders := make([]provider.HistoricalSecurityNameProvider, 0, len(available))
 	securityTradingStatusProviders := make([]provider.SecurityTradingStatusProvider, 0, len(available))
+	historicalSuspensionProviders := make([]provider.HistoricalSuspensionProvider, 0, len(available))
+	orderBookProviders := make([]provider.OrderBookProvider, 0, len(available))
 	fundamentalsProviders := make([]provider.FundamentalsProvider, 0, len(available))
+	fundamentalStatementProviders := make([]provider.FundamentalStatementsProvider, 0, len(available))
 	valuationProviders := make([]provider.ValuationProvider, 0, len(available))
 	indexCatalogProviders := make([]provider.IndexCatalogProvider, 0, len(available))
 	chipDistributionProviders := make([]provider.ChipDistributionProvider, 0, len(available))
@@ -224,145 +294,219 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		}
 		allProviders = append(allProviders, p)
 		activeProviders[name] = p
+		if capability, ok := p.(provider.HistoricalRiskWarningProvider); ok {
+			historicalRiskWarningProviders = append(historicalRiskWarningProviders, capability)
+		}
+		if capability, ok := p.(provider.HistoricalSecurityNameProvider); ok {
+			historicalSecurityNameProviders = append(historicalSecurityNameProviders, capability)
+		}
+		if settings.DailyBars {
+			if capability, ok := p.(provider.HistoricalSuspensionProvider); ok {
+				historicalSuspensionProviders = append(historicalSuspensionProviders, capability)
+			}
+		}
 		if settings.Quote {
 			quoteProvider, ok := p.(provider.QuoteProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for quotes but does not implement QuoteProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "quotes")
+			} else {
+				quoteProviders = append(quoteProviders, quoteProvider)
 			}
-			quoteProviders = append(quoteProviders, quoteProvider)
 		}
 		if settings.DailyBars {
 			barProvider, ok := p.(provider.DailyBarProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for daily bars but does not implement DailyBarProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "daily bars")
+			} else {
+				barProviders = append(barProviders, barProvider)
 			}
-			barProviders = append(barProviders, barProvider)
 		}
 		if settings.StockBasic {
 			stockBasicProvider, ok := p.(provider.StockBasicProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for stock basics but does not implement StockBasicProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock basics")
+			} else {
+				stockBasicProviders = append(stockBasicProviders, stockBasicProvider)
 			}
-			stockBasicProviders = append(stockBasicProviders, stockBasicProvider)
 		}
 		if settings.SectorRankings {
 			sectorRankingProvider, ok := p.(provider.SectorRankingProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for sector rankings but does not implement SectorRankingProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "sector rankings")
+			} else {
+				sectorRankingProviders = append(sectorRankingProviders, sectorRankingProvider)
 			}
-			sectorRankingProviders = append(sectorRankingProviders, sectorRankingProvider)
 		}
 		if settings.IndexQuotes {
 			indexQuoteProvider, ok := p.(provider.IndexQuoteProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for index quotes but does not implement IndexQuoteProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "index quotes")
+			} else {
+				indexQuoteProviders = append(indexQuoteProviders, indexQuoteProvider)
 			}
-			indexQuoteProviders = append(indexQuoteProviders, indexQuoteProvider)
 		}
 		if settings.MarketBreadth {
 			capability, ok := p.(provider.MarketBreadthProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for market breadth but does not implement MarketBreadthProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "market breadth")
+			} else {
+				marketBreadthProviders = append(marketBreadthProviders, capability)
 			}
-			marketBreadthProviders = append(marketBreadthProviders, capability)
 		}
 		if settings.LimitPools {
 			capability, ok := p.(provider.LimitPoolProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for limit pools but does not implement LimitPoolProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "limit pools")
+			} else {
+				limitPoolProviders = append(limitPoolProviders, capability)
 			}
-			limitPoolProviders = append(limitPoolProviders, capability)
 		}
 		if settings.Announcements {
 			capability, ok := p.(provider.AnnouncementProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for announcements but does not implement AnnouncementProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "announcements")
+			} else {
+				announcementProviders = append(announcementProviders, capability)
 			}
-			announcementProviders = append(announcementProviders, capability)
 		}
 		if settings.DragonTiger {
 			capability, ok := p.(provider.DragonTigerProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for dragon-tiger but does not implement DragonTigerProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "dragon-tiger")
+			} else {
+				dragonTigerProviders = append(dragonTigerProviders, capability)
 			}
-			dragonTigerProviders = append(dragonTigerProviders, capability)
 		}
 		if settings.StockBoards {
 			capability, ok := p.(provider.StockBoardsProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for stock boards but does not implement StockBoardsProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock boards")
+			} else {
+				stockBoardsProviders = append(stockBoardsProviders, capability)
 			}
-			stockBoardsProviders = append(stockBoardsProviders, capability)
 		}
 		if settings.TradingCalendar {
 			capability, ok := p.(provider.TradingCalendarProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for trading calendar but does not implement TradingCalendarProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "trading calendar")
+			} else {
+				tradingCalendarProviders = append(tradingCalendarProviders, capability)
 			}
-			tradingCalendarProviders = append(tradingCalendarProviders, capability)
 		}
 		if settings.SecurityTradingStatus {
-			if !settings.StockBasic {
-				return fmt.Errorf("provider %q security_trading_status requires stock_basic to be enabled for listing-date verification", name)
-			}
+			// 上市日期可从独立 StockBasicProvider 回退获取；Tushare 当前实现的
+			// 交易日判定仍直接使用 trade_cal，因此暂时保留 TradingCalendar 能力开关要求。
 			if !settings.TradingCalendar {
-				return fmt.Errorf("provider %q security_trading_status requires trading_calendar to be enabled", name)
+				envPrefix := "MARKET_DATA_" + strings.ToUpper(name) + "_"
+				return fmt.Errorf("provider %q security_trading_status requires trading_calendar for trading-day checks; set %sTRADING_CALENDAR_ENABLED=true", name, envPrefix)
 			}
 			capability, ok := p.(provider.SecurityTradingStatusProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for security trading status but does not implement SecurityTradingStatusProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "security trading status")
+			} else {
+				securityTradingStatusProviders = append(securityTradingStatusProviders, capability)
 			}
-			securityTradingStatusProviders = append(securityTradingStatusProviders, capability)
+		}
+		if settings.OrderBook {
+			capability, ok := p.(provider.OrderBookProvider)
+			if !ok {
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "order book")
+			} else {
+				orderBookProviders = append(orderBookProviders, capability)
+			}
 		}
 		if settings.Fundamentals {
 			capability, ok := p.(provider.FundamentalsProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for fundamentals but does not implement FundamentalsProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "fundamentals")
+			} else {
+				fundamentalsProviders = append(fundamentalsProviders, capability)
 			}
-			fundamentalsProviders = append(fundamentalsProviders, capability)
+			if statementCapability, ok := p.(provider.FundamentalStatementsProvider); ok {
+				fundamentalStatementProviders = append(fundamentalStatementProviders, statementCapability)
+			}
 		}
 		if settings.Valuations {
 			capability, ok := p.(provider.ValuationProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for valuations but does not implement ValuationProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "valuations")
+			} else {
+				valuationProviders = append(valuationProviders, capability)
 			}
-			valuationProviders = append(valuationProviders, capability)
 		}
 		if settings.IndexCatalog {
 			capability, ok := p.(provider.IndexCatalogProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for index catalog but does not implement IndexCatalogProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "index catalog")
+			} else {
+				indexCatalogProviders = append(indexCatalogProviders, capability)
 			}
-			indexCatalogProviders = append(indexCatalogProviders, capability)
 		}
 		if settings.ChipDistribution {
 			capability, ok := p.(provider.ChipDistributionProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for chip distribution but does not implement ChipDistributionProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "chip distribution")
+			} else {
+				chipDistributionProviders = append(chipDistributionProviders, capability)
 			}
-			chipDistributionProviders = append(chipDistributionProviders, capability)
 		}
 		if settings.CapitalFlow {
 			capability, ok := p.(provider.CapitalFlowProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for capital flow but does not implement CapitalFlowProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "capital flow")
+			} else {
+				capitalFlowProviders = append(capitalFlowProviders, capability)
 			}
-			capitalFlowProviders = append(capitalFlowProviders, capability)
 		}
 		if settings.MarketCapitalFlow {
 			capability, ok := p.(provider.MarketCapitalFlowProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for market capital flow but does not implement MarketCapitalFlowProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "market capital flow")
+			} else {
+				marketCapitalFlowProviders = append(marketCapitalFlowProviders, capability)
 			}
-			marketCapitalFlowProviders = append(marketCapitalFlowProviders, capability)
 		}
 		if settings.HotRankings {
 			capability, ok := p.(provider.HotRankingProvider)
 			if !ok {
-				return fmt.Errorf("provider %q is configured for hot rankings but does not implement HotRankingProvider", name)
+				logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "hot rankings")
+			} else {
+				hotRankingProviders = append(hotRankingProviders, capability)
 			}
-			hotRankingProviders = append(hotRankingProviders, capability)
 		}
+	}
+	// Tushare 的上市日期是交易状态复合事实中的一个子能力；
+	// 使用已按全局 Provider 优先级装配的 StockBasicProvider 作为后备来源。
+	if tushare, ok := available["tushare"].(*provider.Tushare); ok {
+		tushare.SetStockBasicFallbackProviders(stockBasicProviders)
+		calendarFallbacks := make([]provider.TradingCalendarProvider, 0, len(tradingCalendarProviders))
+		for _, calendarProvider := range tradingCalendarProviders {
+			if calendarProvider.Name() != tushare.Name() {
+				calendarFallbacks = append(calendarFallbacks, calendarProvider)
+			}
+		}
+		tushare.SetTradingCalendarFallbackProviders(calendarFallbacks)
+		riskWarningFallbacks := make([]provider.HistoricalRiskWarningProvider, 0, len(historicalRiskWarningProviders))
+		for _, riskWarningProvider := range historicalRiskWarningProviders {
+			if riskWarningProvider.Name() != tushare.Name() {
+				riskWarningFallbacks = append(riskWarningFallbacks, riskWarningProvider)
+			}
+		}
+		tushare.SetHistoricalRiskWarningFallbackProviders(riskWarningFallbacks)
+		securityNameFallbacks := make([]provider.HistoricalSecurityNameProvider, 0, len(historicalSecurityNameProviders))
+		for _, nameProvider := range historicalSecurityNameProviders {
+			if nameProvider.Name() != tushare.Name() {
+				securityNameFallbacks = append(securityNameFallbacks, nameProvider)
+			}
+		}
+		tushare.SetHistoricalSecurityNameFallbackProviders(securityNameFallbacks)
+		suspensionFallbacks := make([]provider.HistoricalSuspensionProvider, 0, len(historicalSuspensionProviders))
+		for _, suspensionProvider := range historicalSuspensionProviders {
+			if suspensionProvider.Name() != tushare.Name() {
+				suspensionFallbacks = append(suspensionFallbacks, suspensionProvider)
+			}
+		}
+		tushare.SetHistoricalSuspensionFallbackProviders(suspensionFallbacks)
 	}
 	// 股票搜索使用独立的源优先级：腾讯 Smartbox 按关键词检索，避免冷启动时扫描全市场目录；东方财富保留为后备。
 	searchPriority := []string{"tencent", "eastmoney"}
@@ -382,17 +526,26 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		}
 		searchProvider, ok := p.(provider.StockSearchProvider)
 		if !ok {
-			return fmt.Errorf("provider %q is configured for stock search but does not implement StockSearchProvider", name)
+			logger.Warn("Provider 已启用但当前实现未提供该能力", "provider", name, "capability", "stock search")
+		} else {
+			stockSearchProviders = append(stockSearchProviders, searchProvider)
 		}
-		stockSearchProviders = append(stockSearchProviders, searchProvider)
 	}
 	if len(allProviders) == 0 {
 		return errors.New("provider priority has no enabled providers")
 	}
+	// 证券目录使用独立的注册通道：它不属于搜索能力，也不受 stock_search 开关约束。
+	// 顺序遵循 provider_priority —— Eastmoney 的 clist 目录优先，BaoStock 的 query_all_stock 目录作第二来源。
+	stockUniverseProviders := make([]provider.StockUniverseProvider, 0, len(allProviders))
+	for _, p := range allProviders {
+		if universeProvider, ok := p.(provider.StockUniverseProvider); ok {
+			stockUniverseProviders = append(stockUniverseProviders, universeProvider)
+		}
+	}
 	ds := service.NewWithCapabilities(allProviders, quoteProviders, barProviders, c, store, cfg.QuoteCacheTTL, cfg.BarsCacheTTL, cfg.DefaultDailyBars, cfg.MaxDailyBars, service.ResilienceConfig{Retries: cfg.ProviderRetries, CircuitFailureThreshold: cfg.CircuitFailureThreshold, CircuitCooldown: cfg.CircuitCooldown}, logger)
 	supplementProviders := make([]provider.SupplementProvider, 0, 1)
 	if cfg.MXEnabled {
-		mx, mxErr := provider.NewMiaoXiangWithHTTPDoer(cfg.MXAPIKey, cfg.MXAPIURL, cfg.MXAPITimeout, deps.MiaoXiangHTTPDoer)
+		mx, mxErr := provider.NewMiaoXiangWithHTTPDoer(cfg.MXAPIKey, cfg.MXAPIURL, cfg.MXAPITimeout, deps.miaoXiangHTTPDoer)
 		if mxErr != nil {
 			return fmt.Errorf("configure MiaoXiang supplemental provider: %w", mxErr)
 		}
@@ -401,6 +554,7 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	ds.SetSupplementProviders(supplementProviders)
 	ds.SetStockBasicProviders(stockBasicProviders)
 	ds.SetStockSearchProviders(stockSearchProviders)
+	ds.SetStockUniverseProviders(stockUniverseProviders)
 	ds.SetSectorRankingProviders(sectorRankingProviders)
 	ds.SetIndexQuoteProviders(indexQuoteProviders)
 	ds.SetMarketBreadthProviders(marketBreadthProviders)
@@ -410,7 +564,9 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	ds.SetStockBoardsProviders(stockBoardsProviders)
 	ds.SetTradingCalendarProviders(tradingCalendarProviders)
 	ds.SetSecurityTradingStatusProviders(securityTradingStatusProviders)
+	ds.SetOrderBookProviders(orderBookProviders)
 	ds.SetFundamentalsProviders(fundamentalsProviders)
+	ds.SetFundamentalStatementProviders(fundamentalStatementProviders)
 	ds.SetValuationProviders(valuationProviders)
 	ds.SetIndexCatalogProviders(indexCatalogProviders)
 	ds.SetChipDistributionProviders(chipDistributionProviders)
@@ -445,11 +601,19 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		Index: ds, Trading: ds, Diagnostics: ds,
 	}, sourceStatuses, cfg.MaxDailyBars, cfg.RequestTimeout, logger)
 	m.diagnostics = ds
+	m.securityTradingStatus = ds
+	m.prepareSecurityTradingStatus = func(ctx context.Context, symbol, tradeDate string) error {
+		_, err := ds.SecurityTradingStatus(ctx, symbol, tradeDate)
+		return err
+	}
+	m.orderBook = ds
+	m.limitPool = ds
 	reader, err := application.NewReader(ds)
 	if err != nil {
 		return err
 	}
 	m.application = reader
+	m.dailyBarsV2 = reader
 	m.inProcessHandler = handler.InProcessHandler()
 	m.summary = ProviderSummary{
 		All:       providerNames(allProviders),

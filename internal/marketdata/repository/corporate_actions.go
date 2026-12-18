@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
 func validISODate(value string, optional bool) bool {
@@ -33,9 +32,22 @@ func validObservedQuality(value model.QualityStatus) bool {
 	return value == model.QualityValid || value == model.QualityDegraded || value == model.QualityUnknown
 }
 
+func validCorporateActionHolderScope(value model.CorporateActionHolderScope) bool {
+	switch value {
+	case "", model.CorporateActionHolderScopeUnknown,
+		model.CorporateActionHolderScopeAllShareholders,
+		model.CorporateActionHolderScopeTradableShareholders,
+		model.CorporateActionHolderScopeNonTradableShareholders:
+		return true
+	default:
+		return false
+	}
+}
+
 func validateAdjustmentFactorRecord(value model.AdjustmentFactor) error {
 	if strings.TrimSpace(value.Symbol) == "" || !validISODate(value.TradeDate, false) ||
 		value.Factor <= 0 || math.IsNaN(value.Factor) || math.IsInf(value.Factor, 0) ||
+		(value.PriceOffsetCNY != nil && (math.IsNaN(*value.PriceOffsetCNY) || math.IsInf(*value.PriceOffsetCNY, 0))) ||
 		!validAdjustmentFactorBasis(model.NormalizeAdjustmentFactorBasis(value.Basis)) ||
 		strings.TrimSpace(value.Source) == "" || strings.TrimSpace(value.SourceVersion) == "" ||
 		value.FetchedAt.IsZero() || !validObservedQuality(value.QualityStatus) {
@@ -61,6 +73,7 @@ func canonicalRevisionTime(value *time.Time) *time.Time {
 func adjustmentFactorHash(value model.AdjustmentFactor) (string, error) {
 	value.Basis = model.NormalizeAdjustmentFactorBasis(value.Basis)
 	value.SystemObservedAt = nil
+	value.RecordedAt = nil
 	value.FetchedAt = time.Time{}
 	value.ProviderTime = canonicalRevisionTime(value.ProviderTime)
 	value.AvailableAt = canonicalRevisionTime(value.AvailableAt)
@@ -87,7 +100,11 @@ func (s *Store) SaveAdjustmentFactors(ctx context.Context, values []model.Adjust
 	}
 	revisions := make([]revision, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
+	for index := range values {
+		value := values[index]
+		ensureSystemObservedAt(&value.SystemObservedAt, value.FetchedAt)
+		values[index].SystemObservedAt = value.SystemObservedAt
+		value.RecordedAt = nil
 		if err := validateAdjustmentFactorRecord(value); err != nil {
 			return fmt.Errorf("invalid adjustment factor observation for %s on %s: %w", value.Symbol, value.TradeDate, err)
 		}
@@ -133,7 +150,6 @@ WHERE symbol=? AND trade_date=? AND source=? AND source_version=? AND factor_bas
 		}
 		if lookupErr != nil || latest != item.hash {
 			stored := value
-			stored.SystemObservedAt = nil
 			metadata, marshalErr := json.Marshal(stored)
 			if marshalErr != nil {
 				return marshalErr
@@ -154,28 +170,28 @@ VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?)`, value.Symbol, value.TradeDate, v
 	return nil
 }
 
-// ListAdjustmentFactorsAsOf 返回各交易日、各来源版本及因子口径在系统观察时点之前的最新版本。
+// ListAdjustmentFactorsAsOf 返回各交易日、各来源版本及因子口径在业务可用时间之前的最新版本。
 func (s *Store) ListAdjustmentFactorsAsOf(ctx context.Context, symbol, startDate, endDate string, asOf time.Time) ([]model.AdjustmentFactor, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB adjustment-factor storage disabled")
 	}
-	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() || asOf.After(platformtime.SystemClock{}.Now()) {
+	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() {
 		return nil, errors.New("invalid adjustment-factor as_of query")
 	}
 	asOfUTC := asOf.UTC()
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata, DATE_FORMAT(v.recorded_at,'%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_adjustment_factor_versions v
 WHERE v.symbol=? AND (?='' OR v.trade_date>=?) AND (?='' OR v.trade_date<=?)
-AND v.recorded_at<=? AND v.fetched_at<=? AND v.available_at IS NOT NULL AND v.available_at<=?
+AND v.available_at IS NOT NULL AND v.available_at<=?
 AND NOT EXISTS (
  SELECT 1 FROM market_data_adjustment_factor_versions n
  WHERE n.symbol=v.symbol AND n.trade_date=v.trade_date AND n.source=v.source
- AND n.source_version=v.source_version AND n.factor_basis=v.factor_basis
- AND n.recorded_at<=? AND n.fetched_at<=? AND n.available_at IS NOT NULL AND n.available_at<=?
- AND (n.recorded_at>v.recorded_at OR (n.recorded_at=v.recorded_at AND n.id>v.id))
+ AND n.factor_basis=v.factor_basis
+ AND n.available_at IS NOT NULL AND n.available_at<=?
+ AND n.available_at>v.available_at
 )
-ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v.recorded_at DESC`,
-		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC, asOfUTC, asOfUTC, asOfUTC, asOfUTC)
+ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v.available_at DESC,v.recorded_at DESC`,
+		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC)
 	if err != nil {
 		return nil, fmt.Errorf("query adjustment-factor revisions: %w", err)
 	}
@@ -195,7 +211,7 @@ ORDER BY v.trade_date ASC,v.source ASC,v.source_version ASC,v.factor_basis ASC,v
 		if err != nil {
 			return nil, err
 		}
-		value.SystemObservedAt = &at
+		value.RecordedAt = &at
 		out = append(out, value)
 	}
 	return out, rows.Err()
@@ -217,6 +233,7 @@ func nullableDate(value string) any {
 
 func corporateActionHash(value model.CorporateAction) (string, error) {
 	value.SystemObservedAt = nil
+	value.RecordedAt = nil
 	value.FetchedAt = time.Time{}
 	value.AvailableAt = canonicalRevisionTime(value.AvailableAt)
 	payload, err := json.Marshal(value)
@@ -242,17 +259,22 @@ func (s *Store) SaveCorporateActions(ctx context.Context, values []model.Corpora
 	}
 	revisions := make([]revision, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
-	for _, value := range values {
+	for index := range values {
+		value := values[index]
+		ensureSystemObservedAt(&value.SystemObservedAt, value.FetchedAt)
+		values[index].SystemObservedAt = value.SystemObservedAt
+		value.RecordedAt = nil
 		if strings.TrimSpace(value.Symbol) == "" || strings.TrimSpace(value.ProviderEventID) == "" ||
 			strings.TrimSpace(value.EventType) == "" || strings.TrimSpace(value.Source) == "" ||
 			(strings.TrimSpace(value.SourceVersion) == "" || strings.EqualFold(strings.TrimSpace(value.SourceVersion), "unknown")) ||
 			!validISODate(value.ExDate, true) || !validISODate(value.AnnouncementDate, true) ||
 			(value.ExDate == "" && value.AnnouncementDate == "") || !validISODate(value.ImplementationAnnouncementDate, true) ||
 			!validISODate(value.RecordDate, true) || !validISODate(value.PayDate, true) ||
-			value.FetchedAt.IsZero() || !validObservedQuality(value.QualityStatus) {
+			value.FetchedAt.IsZero() || !validObservedQuality(value.QualityStatus) ||
+			!validCorporateActionHolderScope(value.HolderScope) {
 			return fmt.Errorf("invalid corporate-action event %s for %s", value.ProviderEventID, value.Symbol)
 		}
-		for _, number := range []*float64{value.CashDividendCNY, value.CashDividendBeforeTaxCNY, value.BonusShareRatio, value.TransferShareRatio, value.RightsIssueRatio, value.RightsIssuePriceCNY} {
+		for _, number := range []*float64{value.CashDividendCNY, value.CashDividendBeforeTaxCNY, value.BonusShareRatio, value.TransferShareRatio, value.RightsIssueRatio, value.RightsIssuePriceCNY, value.CashConsiderationCNY, value.ShareConsiderationRatio} {
 			if number != nil && (math.IsNaN(*number) || math.IsInf(*number, 0) || *number < 0) {
 				return fmt.Errorf("corporate-action event %s has invalid numeric terms", value.ProviderEventID)
 			}
@@ -298,7 +320,6 @@ WHERE symbol=? AND provider_event_id=? AND source=? ORDER BY recorded_at DESC,id
 		}
 		if lookupErr != nil || latest != item.hash {
 			stored := value
-			stored.SystemObservedAt = nil
 			metadata, marshalErr := json.Marshal(stored)
 			if marshalErr != nil {
 				return marshalErr
@@ -319,27 +340,27 @@ VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?)`, value.Symbol, value.ProviderEven
 	return nil
 }
 
-// ListCorporateActionsAsOf 仅返回 as_of 时系统已经观察到的各事件最新修订。
+// ListCorporateActionsAsOf 按来源 available_at 选择研究截止点前各事件的最新修订；recorded_at 仅作审计。
 func (s *Store) ListCorporateActionsAsOf(ctx context.Context, symbol, startDate, endDate string, asOf time.Time) ([]model.CorporateAction, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB corporate-action storage disabled")
 	}
-	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() || asOf.After(platformtime.SystemClock{}.Now()) {
+	if strings.TrimSpace(symbol) == "" || !validISODate(startDate, true) || !validISODate(endDate, true) || asOf.IsZero() {
 		return nil, errors.New("invalid corporate-action as_of query")
 	}
 	asOfUTC := asOf.UTC()
 	rows, err := s.db.QueryContext(ctx, `SELECT v.metadata,DATE_FORMAT(v.recorded_at,'%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_corporate_action_versions v
 WHERE v.symbol=? AND (?='' OR COALESCE(v.ex_date,v.announcement_date)>=?) AND (?='' OR COALESCE(v.ex_date,v.announcement_date)<=?)
-AND v.recorded_at<=? AND v.fetched_at<=? AND v.available_at IS NOT NULL AND v.available_at<=?
+AND v.available_at IS NOT NULL AND v.available_at<=?
 AND NOT EXISTS (
  SELECT 1 FROM market_data_corporate_action_versions n
  WHERE n.symbol=v.symbol AND n.provider_event_id=v.provider_event_id AND n.source=v.source
- AND n.recorded_at<=? AND n.fetched_at<=? AND n.available_at IS NOT NULL AND n.available_at<=?
- AND (n.recorded_at>v.recorded_at OR (n.recorded_at=v.recorded_at AND n.id>v.id))
+ AND n.available_at IS NOT NULL AND n.available_at<=?
+ AND n.available_at>v.available_at
 )
-ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.recorded_at DESC`,
-		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC, asOfUTC, asOfUTC, asOfUTC, asOfUTC)
+ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.available_at DESC,v.recorded_at DESC`,
+		symbol, startDate, startDate, endDate, endDate, asOfUTC, asOfUTC)
 	if err != nil {
 		return nil, fmt.Errorf("query corporate-action revisions: %w", err)
 	}
@@ -359,7 +380,7 @@ ORDER BY COALESCE(v.ex_date,v.announcement_date) ASC,v.source ASC,v.recorded_at 
 		if err != nil {
 			return nil, err
 		}
-		value.SystemObservedAt = &at
+		value.RecordedAt = &at
 		out = append(out, value)
 	}
 	return out, rows.Err()

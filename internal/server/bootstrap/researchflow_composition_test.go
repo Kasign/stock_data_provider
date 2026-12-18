@@ -4,19 +4,19 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"testing"
 	"time"
 
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	researchflowresourcepolicy "example.com/stock-analysis-flow/internal/researchflow/resourcepolicy"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
 func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
-	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
+	newsCfg, err := newscontract.Load(platformconfig.NewEnvWithLookup(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,11 +26,19 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	}
 	defer sharedClient.CloseIdleConnections()
 
+	shared := &serverresources.Resources{DB: &sql.DB{}, HTTPClient: sharedClient}
+	newsRepository, err := newsmodulebootstrap.NewRepository(shared.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
 	composition, err := newResearchflowOwnerComposition(
-		&serverresources.Resources{DB: &sql.DB{}, HTTPClient: sharedClient},
+		context.Background(),
+		shared,
+		newsRepository,
 		newsCfg,
 		serverconfig.ResearchflowCapacity{Configured: true, MaxQueuedRuns: 10, MaxWorkers: 2},
 		30*time.Minute,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -38,8 +46,23 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	if composition.newsStage == nil || composition.createRun == nil || composition.getRun == nil || composition.cancelRun == nil {
 		t.Fatal("internal CreateRun/GetRun/CancelRun services must be composed together")
 	}
-	if _, err := composition.resourcePolicies.Resolve(context.Background(), researchflowresourcepolicy.NewsSearchConfiguredProvidersRef); !errors.Is(err, researchflowresourcepolicy.ErrNoProviders) {
-		t.Fatalf("empty assembled Provider inventory must fail closed, got %v", err)
+	if composition.execution == nil || composition.execution.workflowSet == nil ||
+		len(composition.execution.workflowSet.TemplateSummaries()) == 0 {
+		t.Fatal("Researchflow execution composition must expose an opaque, preflighted WorkflowSet")
+	}
+	searchTemplateRegistered := false
+	feedTemplateRegistered := false
+	for _, summary := range composition.execution.workflowSet.TemplateSummaries() {
+		switch summary.Ref {
+		case "news.search_candidates":
+			searchTemplateRegistered = true
+		case "news.feed":
+			feedTemplateRegistered = true
+		}
+	}
+	if !searchTemplateRegistered || feedTemplateRegistered {
+		t.Fatalf("without Feed sources the Search template must remain available and Feed template must be omitted: %+v",
+			composition.execution.workflowSet.TemplateSummaries())
 	}
 }
 

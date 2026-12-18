@@ -99,3 +99,20 @@ func mustLocation(t *testing.T, name string) *stdtime.Location {
 	}
 	return location
 }
+
+func TestEndOfDayUTCUsesExplicitIANATimezone(t *testing.T) {
+	got, err := EndOfDayUTC("2026-12-11", "Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := stdtime.Date(2026, 12, 11, 15, 59, 59, 0, stdtime.UTC)
+	if !got.Equal(want) {
+		t.Fatalf("EndOfDayUTC() = %s, want %s", got.Format(stdtime.RFC3339), want.Format(stdtime.RFC3339))
+	}
+	if _, err := EndOfDayUTC("2026-02-30", "Asia/Shanghai"); err == nil {
+		t.Fatal("invalid calendar date was accepted")
+	}
+	if _, err := EndOfDayUTC("2026-12-11", "not-a-timezone"); err == nil {
+		t.Fatal("invalid timezone was accepted")
+	}
+}

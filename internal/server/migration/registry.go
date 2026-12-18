@@ -47,7 +47,7 @@ func (r *Registry) Register(namespace string, migrations []platformstorage.Migra
 	snapshot := make([]platformstorage.Migration, len(migrations))
 	versions := make(map[uint64]struct{}, len(migrations))
 	for i, item := range migrations {
-		if item.Version == 0 || strings.TrimSpace(item.Description) == "" || (len(item.Statements) == 0 && len(item.Operations) == 0) {
+		if item.Version == 0 || strings.TrimSpace(item.Description) == "" || len(item.Statements) == 0 {
 			return fmt.Errorf("migration namespace %q contains an incomplete migration at index %d", namespace, i)
 		}
 		if _, exists := versions[item.Version]; exists {
@@ -57,7 +57,6 @@ func (r *Registry) Register(namespace string, migrations []platformstorage.Migra
 		snapshot[i] = platformstorage.Migration{
 			Version: item.Version, Description: item.Description,
 			Statements: append([]string(nil), item.Statements...),
-			Operations: append([]platformstorage.MigrationOperation(nil), item.Operations...),
 		}
 	}
 	sort.Slice(snapshot, func(i, j int) bool {
@@ -156,9 +155,6 @@ func (r *Registry) RunWithReport(ctx context.Context, db *sql.DB) (RunReport, er
 	return finish(nil)
 }
 
-// ValidateApplied performs a read-only check that every registered migration
-// version is present and marked applied. It never creates or changes history.
-// Checksum verification remains owned by Platform's migration runner.
 // ValidateApplied performs a read-only verification of every registered namespace.
 // Platform checks the exact version set, status and checksum under the namespace lock.
 func (r *Registry) ValidateApplied(ctx context.Context, db *sql.DB) error {

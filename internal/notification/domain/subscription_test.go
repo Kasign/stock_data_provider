@@ -27,28 +27,8 @@ func validSubscription() Subscription {
 	return Subscription{
 		SubscriptionID: "sub-1", OwnerRef: "owner-1", Version: 1,
 		Status: SubscriptionActive, EventType: "quant.risk_decision.changed",
-		RecipientScope: RecipientScopeOwner, ChannelRef: "channel-1", TemplateID: "template-1",
+		ChannelRef: "channel-1", TemplateID: "template-1",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
-	}
-}
-
-func TestSubscriptionRecipientScope(t *testing.T) {
-	sub := validSubscription()
-	if err := sub.Validate(acceptingEventTypeLookup{}, nil); err != nil {
-		t.Fatalf("subscription_owner should be valid: %v", err)
-	}
-	sub.RecipientRef = "recipient-1"
-	if err := sub.Validate(acceptingEventTypeLookup{}, nil); !errors.Is(err, ErrInvalidSubscription) {
-		t.Fatalf("expected invalid subscription_owner recipient_ref, got %v", err)
-	}
-	sub = validSubscription()
-	sub.RecipientScope = RecipientScopePreconfiguredTarget
-	if err := sub.Validate(acceptingEventTypeLookup{}, nil); !errors.Is(err, ErrInvalidSubscription) {
-		t.Fatalf("expected preconfigured target to require recipient_ref, got %v", err)
-	}
-	sub.RecipientRef = "target-1"
-	if err := sub.Validate(acceptingEventTypeLookup{}, nil); err != nil {
-		t.Fatalf("preconfigured target should be valid: %v", err)
 	}
 }
 

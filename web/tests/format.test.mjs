@@ -190,3 +190,17 @@ test("applies saved precision and amount/volume unit preferences consistently", 
     else delete globalThis.localStorage;
   }
 });
+
+
+test("formats timestamps in the browser's local time zone", async () => {
+  const { formatDateTime } = await import("../src/format.js");
+  const timestamp = "2026-12-07T01:48:34.000Z";
+  const expected = new Intl.DateTimeFormat("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(new Date(timestamp));
+  assert.equal(formatDateTime(timestamp), expected);
+});

@@ -78,7 +78,7 @@ func (a *ResponsesAdapter) Stream(ctx context.Context, request ModelRequest, onE
 		return fail(adapterError(ErrorResourceLimit, "llm.responses.request_too_large", false, nil), ErrInvalidResponsesRequest)
 	}
 
-	deadline := a.effectiveDeadline(ctx, request.DeadlineAt, startedAt)
+	deadline := a.effectiveDeadline(ctx, request.DeadlineAt)
 	if !deadline.After(startedAt) {
 		return fail(adapterError(ErrorTimeout, "llm.request.deadline_exceeded", true, nil), context.DeadlineExceeded)
 	}

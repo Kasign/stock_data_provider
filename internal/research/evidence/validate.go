@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -28,6 +29,18 @@ func (e Evidence) Validate() error {
 	}
 	if e.SourceRef == "" || e.SourceRef != strings.TrimSpace(e.SourceRef) {
 		return fmt.Errorf("source_ref is required without surrounding whitespace")
+	}
+	for _, item := range []struct {
+		name  string
+		value *string
+	}{
+		{name: "discovery_provider", value: e.DiscoveryProvider},
+		{name: "publisher_name", value: e.PublisherName},
+		{name: "publisher_domain", value: e.PublisherDomain},
+	} {
+		if item.value != nil && (*item.value == "" || *item.value != strings.TrimSpace(*item.value) || strings.IndexFunc(*item.value, unicode.IsControl) >= 0) {
+			return fmt.Errorf("%s cannot be empty, whitespace-padded or contain control characters when provided", item.name)
+		}
 	}
 	if e.SourceVersion != nil && (*e.SourceVersion == "" || *e.SourceVersion != strings.TrimSpace(*e.SourceVersion)) {
 		return fmt.Errorf("source_version cannot be empty or whitespace-padded when provided")
@@ -57,9 +70,6 @@ func (e Evidence) Validate() error {
 	}
 	if err := validateRequiredUTC("system_as_of", e.SystemAsOf); err != nil {
 		return err
-	}
-	if e.SystemAsOf.Before(e.SystemObservedAt) {
-		return fmt.Errorf("system_as_of must not be earlier than system_observed_at")
 	}
 	for _, item := range []struct {
 		name  string
@@ -102,9 +112,6 @@ func (e Evidence) Validate() error {
 	if err := validateContentLevel(e.ContentLevel); err != nil {
 		return err
 	}
-	if e.AuthorizationRef == "" || e.AuthorizationRef != strings.TrimSpace(e.AuthorizationRef) {
-		return fmt.Errorf("authorization_ref is required without surrounding whitespace")
-	}
 	if len(e.ContentFingerprint) != 64 {
 		return fmt.Errorf("content_fingerprint must be a 64-character lowercase SHA-256 hex string")
 	}
@@ -121,9 +128,21 @@ func (e Evidence) Validate() error {
 	return nil
 }
 
-// ValidateForStrictPIT checks that the Evidence was knowable at its own cutoff
-// and at the consuming Run cutoff. Unknown available_at is not strict-PIT safe.
+// ValidateForStrictPIT checks that the source business availability time is no
+// later than both the Evidence cutoff and the consuming Run cutoff. SystemObservedAt
+// remains audit metadata and may be later than either cutoff.
 func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
+	return e.validatePITEnvelope(runAsOf, true)
+}
+
+// ValidateForDegradedPIT applies the same Run/PIT envelope as StrictPIT but
+// permits an unknown available_at. An unknown disclosure time is not inferred
+// from system_observed_at; callers must record the limitation themselves.
+func (e Evidence) ValidateForDegradedPIT(runAsOf time.Time) error {
+	return e.validatePITEnvelope(runAsOf, false)
+}
+
+func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
@@ -133,11 +152,11 @@ func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
 	if e.SystemAsOf.After(runAsOf) {
 		return fmt.Errorf("evidence system_as_of is later than Run system_as_of")
 	}
-	if e.SystemObservedAt.After(e.SystemAsOf) {
-		return fmt.Errorf("system_observed_at is later than evidence system_as_of")
-	}
 	if e.AvailableAt == nil {
-		return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
+		if requireAvailableAt {
+			return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
+		}
+		return nil
 	}
 	if e.AvailableAt.After(e.SystemAsOf) {
 		return fmt.Errorf("available_at is later than evidence system_as_of")
@@ -146,8 +165,7 @@ func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
 }
 
 // ComputeContentFingerprint applies the RSC-CTR-001 fingerprint input rules:
-// JCS over all semantic fields except evidence_id, authorization_ref and
-// content_fingerprint, followed by SHA-256.
+// JCS over all semantic fields except evidence_id and content_fingerprint, followed by SHA-256.
 func (e Evidence) ComputeContentFingerprint() (string, error) {
 	fields := map[string]any{
 		"available_at":              nullableTime(e.AvailableAt),
@@ -164,6 +182,9 @@ func (e Evidence) ComputeContentFingerprint() (string, error) {
 		"source_locator":            nullableString(e.SourceLocator),
 		"source_owner":              string(e.SourceOwner),
 		"source_ref":                e.SourceRef,
+		"discovery_provider":        nullableString(e.DiscoveryProvider),
+		"publisher_name":            nullableString(e.PublisherName),
+		"publisher_domain":          nullableString(e.PublisherDomain),
 		"source_version":            nullableString(e.SourceVersion),
 		"stance":                    string(e.Stance),
 		"subject_refs":              e.SubjectRefs,

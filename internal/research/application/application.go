@@ -5,10 +5,12 @@ package application
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -82,6 +84,9 @@ type EvidenceDraft struct {
 	EvidenceType            string     `json:"evidence_type"`
 	SourceOwner             string     `json:"source_owner"`
 	SourceRef               string     `json:"source_ref"`
+	DiscoveryProvider       *string    `json:"discovery_provider"`
+	PublisherName           *string    `json:"publisher_name"`
+	PublisherDomain         *string    `json:"publisher_domain"`
 	SourceVersion           *string    `json:"source_version"`
 	SourceLocator           *string    `json:"source_locator"`
 	DerivedFromRefs         []string   `json:"derived_from_refs"`
@@ -99,7 +104,6 @@ type EvidenceDraft struct {
 	ConfidenceMethodVersion *string    `json:"confidence_method_version"`
 	QualityStatus           string     `json:"quality_status"`
 	ContentLevel            string     `json:"content_level"`
-	AuthorizationRef        string     `json:"authorization_ref"`
 	Limitations             []string   `json:"limitations"`
 }
 type EvidenceRecord struct {
@@ -209,6 +213,11 @@ type CreateClaimCommand struct {
 	InvalidationConditions    []string
 	Status                    string
 	Limitations               []string
+	// PITMode selects strict (default) or degraded Evidence PIT validation.
+	// Empty keeps the historical strict behaviour for existing callers.
+	PITMode string
+	// IdempotencyKey 用于派生 Claim 的重试复用，不直接作为 ClaimID。
+	IdempotencyKey string
 }
 type ClaimRef struct {
 	ClaimID      string
@@ -239,6 +248,8 @@ type CreateContextCommand struct {
 	IncludedSections []string
 	OmittedSections  []ContextOmittedSection
 	BuilderVersion   string
+	// IdempotencyKey 用于同一 Run 的 Context 重试复用。
+	IdempotencyKey string
 }
 
 // ContextRef only identifies an immutable Context version; it is not an access grant.
@@ -261,6 +272,8 @@ type ContextAuthorizer interface {
 type AddEvidenceCommand struct {
 	CallerRef   string
 	PurposeCode string
+	// IdempotencyKey 用于同一 Run/News 证据导入重试时复用 Evidence。
+	IdempotencyKey string
 	// EvidenceID 与 ContentFingerprint 不接受调用方指定，由 Research 生成。
 	Draft EvidenceDraft
 }
@@ -330,9 +343,19 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 	if ctx == nil {
 		return ResearchContext{}, validationFault("request_context_required", "request context is required", nil)
 	}
-	id, err := s.ids.NewID(ContextIDPrefix)
-	if err != nil {
-		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return ResearchContext{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(ContextIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(ContextIDPrefix)
+		if err != nil {
+			return ResearchContext{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	now := s.clock().UTC()
 	if now.IsZero() {
@@ -350,9 +373,48 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 		return ResearchContext{}, validationFault("invalid_research_context", "Research Context is invalid", err)
 	}
 	if err := s.contexts.Append(ctx, value); err != nil {
+		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
+			existing, readErr := s.contexts.GetVersion(ctx, id, 1)
+			if readErr == nil {
+				if sameResearchContextContent(existing, value) {
+					return fromDomainContext(existing), nil
+				}
+				return ResearchContext{}, mapRepositoryError(researcherrors.ErrConflict)
+			}
+			if !errors.Is(readErr, researcherrors.ErrNotFound) {
+				return ResearchContext{}, mapRepositoryError(readErr)
+			}
+		}
 		return ResearchContext{}, mapRepositoryError(err)
 	}
 	return fromDomainContext(value), nil
+}
+
+func validateResearchIdempotencyKey(key string) error {
+	if key == "" {
+		return nil
+	}
+	if strings.TrimSpace(key) != key || len(key) > 1024 {
+		return errors.New("idempotency key must be trimmed and at most 1024 bytes")
+	}
+	return nil
+}
+
+func deterministicResearchID(prefix, key string) string {
+	digest := sha256.Sum256([]byte(prefix + "\x00" + key))
+	return prefix + hex.EncodeToString(digest[:])
+}
+
+// Context 重试时 CreatedAt 会变化，其余不可变内容必须完全一致。
+// Evidence 重试要求证据语义完全一致。
+func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) bool {
+	return reflect.DeepEqual(existing, candidate)
+}
+
+func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
+	existing.CreatedAt = time.Time{}
+	candidate.CreatedAt = time.Time{}
+	return reflect.DeepEqual(existing, candidate)
 }
 
 func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (EvidenceRecord, error) {
@@ -370,9 +432,19 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 		purpose = researchevidence.PurposeResearchAnalysis
 	}
 	value := toDomainEvidence(command.Draft)
-	id, err := s.ids.NewID(EvidenceIDPrefix)
-	if err != nil {
-		return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return EvidenceRecord{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(EvidenceIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(EvidenceIDPrefix)
+		if err != nil {
+			return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	value.EvidenceID = id
 	fingerprint, err := value.ComputeContentFingerprint()
@@ -390,6 +462,18 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 		return EvidenceRecord{}, mapAuthorizationError(err)
 	}
 	if err := s.evidence.Append(ctx, cloneDomainEvidence(value)); err != nil {
+		if idempotencyKey != "" && errors.Is(err, researcherrors.ErrConflict) {
+			existing, readErr := s.evidence.Get(ctx, id)
+			if readErr == nil {
+				if existing.EvidenceID == id && existing.Validate() == nil && sameResearchEvidenceContent(existing, value) {
+					return fromDomainEvidence(existing), nil
+				}
+				return EvidenceRecord{}, mapRepositoryError(researcherrors.ErrConflict)
+			}
+			if !errors.Is(readErr, researcherrors.ErrNotFound) {
+				return EvidenceRecord{}, mapRepositoryError(readErr)
+			}
+		}
 		return EvidenceRecord{}, mapRepositoryError(err)
 	}
 	return fromDomainEvidence(value), nil
@@ -498,32 +582,38 @@ func toDomainQuality(v ContextQualitySummary) researchcontext.QualitySummary {
 func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 	return researchevidence.Evidence{
 		EvidenceType: researchevidence.EvidenceType(v.EvidenceType), SourceOwner: researchevidence.SourceOwner(v.SourceOwner),
-		SourceRef: v.SourceRef, SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
+		SourceRef: v.SourceRef, DiscoveryProvider: cloneString(v.DiscoveryProvider),
+		PublisherName: cloneString(v.PublisherName), PublisherDomain: cloneString(v.PublisherDomain),
+		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef), SubjectRefs: cloneStrings(v.SubjectRefs),
 		PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: researchevidence.Stance(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
 		QualityStatus: researchevidence.QualityStatus(v.QualityStatus), ContentLevel: researchevidence.ContentLevel(v.ContentLevel),
-		AuthorizationRef: v.AuthorizationRef, Limitations: cloneStrings(v.Limitations),
+		Limitations: cloneStrings(v.Limitations),
 	}
 }
 
 func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 	return EvidenceRecord{EvidenceDraft: EvidenceDraft{
 		EvidenceType: string(v.EvidenceType), SourceOwner: string(v.SourceOwner), SourceRef: v.SourceRef,
-		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
+		DiscoveryProvider: cloneString(v.DiscoveryProvider), PublisherName: cloneString(v.PublisherName),
+		PublisherDomain: cloneString(v.PublisherDomain), SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef),
 		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: string(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
 		QualityStatus: string(v.QualityStatus), ContentLevel: string(v.ContentLevel),
-		AuthorizationRef: v.AuthorizationRef, Limitations: cloneStrings(v.Limitations),
+		Limitations: cloneStrings(v.Limitations),
 	}, EvidenceID: v.EvidenceID, ContentFingerprint: v.ContentFingerprint}
 }
 
 func cloneDomainEvidence(v researchevidence.Evidence) researchevidence.Evidence {
+	v.DiscoveryProvider = cloneString(v.DiscoveryProvider)
+	v.PublisherName = cloneString(v.PublisherName)
+	v.PublisherDomain = cloneString(v.PublisherDomain)
 	v.SourceVersion = cloneString(v.SourceVersion)
 	v.SourceLocator = cloneString(v.SourceLocator)
 	v.DerivedFromRefs = cloneStrings(v.DerivedFromRefs)
@@ -766,9 +856,19 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if ctx == nil {
 		return Claim{}, validationFault("request_context_required", "request context is required", nil)
 	}
-	id, err := s.ids.NewID(ClaimIDPrefix)
-	if err != nil {
-		return Claim{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+	idempotencyKey := command.IdempotencyKey
+	if err := validateResearchIdempotencyKey(idempotencyKey); err != nil {
+		return Claim{}, validationFault("invalid_research_idempotency_key", "Research idempotency key is invalid", err)
+	}
+	var id string
+	if idempotencyKey != "" {
+		id = deterministicResearchID(ClaimIDPrefix, idempotencyKey)
+	} else {
+		var err error
+		id, err = s.ids.NewID(ClaimIDPrefix)
+		if err != nil {
+			return Claim{}, applicationFault(fault.ClassInternal, "research_id_generation_failed", "Research identifier generation failed", err)
+		}
 	}
 	value := researchclaim.Claim{
 		ClaimID: id, ClaimVersion: 1, SupersedesVersion: cloneInt(command.SupersedesVersion), Statement: command.Statement,
@@ -784,7 +884,7 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if err := value.Validate(); err != nil {
 		return Claim{}, validationFault("invalid_research_claim", "Research Claim is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf, command.PITMode); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, value); err != nil {
@@ -834,7 +934,7 @@ func (s *Service) UpdateClaim(ctx context.Context, command UpdateClaimCommand) (
 	if err := next.ValidateNextVersion(previous); err != nil {
 		return Claim{}, validationFault("invalid_research_claim_revision", "Research Claim revision is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf, ""); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, next); err != nil {
@@ -875,7 +975,11 @@ func fromDomainClaim(value researchclaim.Claim) Claim {
 	}
 }
 
-func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time) error {
+func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time, pitMode string) error {
+	mode, ok := reportPITMode(pitMode)
+	if !ok {
+		return validationFault("invalid_claim_pit_mode", "Research Claim PIT mode must be strict or degraded", nil)
+	}
 	for _, group := range []struct {
 		name   string
 		refs   []string
@@ -898,10 +1002,21 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 			if value.EvidenceID != ref {
 				return applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", researcherrors.ErrCorruptRecord)
 			}
-			if err := value.ValidateForStrictPIT(systemAsOf); err != nil {
-				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", err)
+			var pitErr error
+			if mode == ReportPITModeStrict {
+				pitErr = value.ValidateForStrictPIT(systemAsOf)
+			} else {
+				pitErr = value.ValidateForDegradedPIT(systemAsOf)
 			}
-			if value.Stance != group.stance {
+			if pitErr != nil {
+				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", pitErr)
+			}
+			// A neutral Evidence may support a Claim: the Claim declares its own
+			// basis. Contradicting references still require an explicit stance so a
+			// neutral record cannot be silently used as counter-evidence.
+			stanceAccepted := value.Stance == group.stance ||
+				(group.stance == researchevidence.StanceSupports && value.Stance == researchevidence.StanceNeutral)
+			if !stanceAccepted {
 				return validationFault("research_claim_evidence_stance_mismatch", "Research Claim Evidence stance does not match its support/contradiction reference list", fmt.Errorf("%s requires stance %q, got %q", group.name, group.stance, value.Stance))
 			}
 		}

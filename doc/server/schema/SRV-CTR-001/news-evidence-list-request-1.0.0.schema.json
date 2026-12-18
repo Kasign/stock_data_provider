@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:news-evidence-list-request:1.0.0",
+  "title": "SRV-CTR-001 News Evidence List Request 1.0.0",
+  "description": "Owner-only paginated News Evidence list request body (DEC-PLAT-002-082). CallerRef, PurposeCode, RequestedContentLevel and SystemAsOf are server-injected trusted context and are intentionally absent. filters uses NEWS-CTR-001 ListEvidenceRequest 2.0.0 closed filter set.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["page_size", "filters"],
+  "properties": {
+    "page_size": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "cursor": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "news_ids": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "source_refs": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "uniqueItems": true
+        },
+        "published_at_from": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "published_at_to": { "type": "string", "format": "date-time", "pattern": "Z$" }
+      }
+    }
+  }
+}

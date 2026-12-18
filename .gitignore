@@ -5,6 +5,7 @@
 *.test
 
 # Local configuration and secrets
+/secrets/
 .env
 .env.*
 !.env.example
@@ -12,3 +13,9 @@
 # Runtime artifacts
 /logs/
 /tmp/
+
+# Browser test artifacts
+/browser-screenshots/
+/browser-cssom-baseline/
+web/node_modules/
+web/debug-*.mjs

@@ -126,7 +126,7 @@ func (s *DeliveryExecutionService) Execute(
 	}
 
 	request, err := BuildChannelSendRequest(
-		claim.Delivery, preflight.ChannelSnapshot, preflight.Recipient, content,
+		claim.Delivery, preflight.ChannelSnapshot, content,
 	)
 	if err != nil {
 		block := DeliveryPreflightResult{Action: DeliveryPreflightBlock, ReasonCode: "channel_request_invalid"}

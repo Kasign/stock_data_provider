@@ -141,7 +141,6 @@ func TestEvidenceSnapshotValidateRejectsInvalidTTLFingerprintAndPITKey(t *testin
 		{"invalid content level", func(s *EvidenceSnapshot) { s.RequestedContentLevel = "unrestricted" }},
 		{"uppercase fingerprint", func(s *EvidenceSnapshot) { s.FiltersFingerprint = strings.Repeat("A", 64) }},
 		{"invalid fingerprint", func(s *EvidenceSnapshot) { s.FiltersFingerprint = "not-a-hash" }},
-		{"future observation", func(s *EvidenceSnapshot) { s.Items[0].SystemObservedAt = s.SystemAsOf.Add(time.Second) }},
 		{"duplicate evidence key", func(s *EvidenceSnapshot) { s.Items[1] = s.Items[0] }},
 		{"unstable sort key", func(s *EvidenceSnapshot) {
 			s.Items[1].SystemObservedAt = s.Items[0].SystemObservedAt
@@ -158,6 +157,15 @@ func TestEvidenceSnapshotValidateRejectsInvalidTTLFingerprintAndPITKey(t *testin
 				t.Fatalf("Validate() error = %v, want ErrInvalidEvidenceSnapshot", snapshot.Validate())
 			}
 		})
+	}
+}
+
+func TestEvidenceSnapshotValidateAllowsObservationAfterResearchCutoff(t *testing.T) {
+	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	snapshot := validEvidenceSnapshot(now)
+	snapshot.Items[0].SystemObservedAt = snapshot.SystemAsOf.Add(time.Second)
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("observation after business cutoff is audit metadata, Validate() error = %v", err)
 	}
 }
 

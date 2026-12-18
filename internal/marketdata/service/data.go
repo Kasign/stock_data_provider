@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/markettime"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
@@ -36,6 +37,7 @@ type DataService struct {
 	barProviders                   []provider.DailyBarProvider
 	stockBasicProviders            []provider.StockBasicProvider
 	stockSearchProviders           []provider.StockSearchProvider
+	stockUniverseProviders         []provider.StockUniverseProvider
 	sectorRankingProviders         []provider.SectorRankingProvider
 	indexQuoteProviders            []provider.IndexQuoteProvider
 	marketBreadthProviders         []provider.MarketBreadthProvider
@@ -45,8 +47,10 @@ type DataService struct {
 	stockBoardsProviders           []provider.StockBoardsProvider
 	tradingCalendarProviders       []provider.TradingCalendarProvider
 	securityTradingStatusProviders []provider.SecurityTradingStatusProvider
+	orderBookProviders             []provider.OrderBookProvider
 	priceLimitEventProviders       []provider.PriceLimitEventProvider
 	fundamentalsProviders          []provider.FundamentalsProvider
+	fundamentalStatementProviders  []provider.FundamentalStatementsProvider
 	valuationProviders             []provider.ValuationProvider
 	indexCatalogProviders          []provider.IndexCatalogProvider
 	chipDistributionProviders      []provider.ChipDistributionProvider
@@ -205,6 +209,17 @@ func (s *DataService) SetStockSearchProviders(providers []provider.StockSearchPr
 
 func (s *DataService) StockSearchProviders() []provider.StockSearchProvider {
 	return append([]provider.StockSearchProvider(nil), s.stockSearchProviders...)
+}
+
+// SetStockUniverseProviders 注册独立的证券目录来源。
+// 证券目录不属于搜索能力：BaoStock 这类只提供全量目录、不提供关键词检索的 Provider
+// 必须通过本方法注册，否则市场列表只会依赖 Eastmoney 的 clist 目录。
+func (s *DataService) SetStockUniverseProviders(providers []provider.StockUniverseProvider) {
+	s.stockUniverseProviders = append([]provider.StockUniverseProvider(nil), providers...)
+}
+
+func (s *DataService) StockUniverseProviders() []provider.StockUniverseProvider {
+	return append([]provider.StockUniverseProvider(nil), s.stockUniverseProviders...)
 }
 
 func (s *DataService) SetSectorRankingProviders(providers []provider.SectorRankingProvider) {
@@ -464,6 +479,14 @@ func (s *DataService) SetSecurityTradingStatusProviders(providers []provider.Sec
 
 func (s *DataService) SecurityTradingStatusProviders() []provider.SecurityTradingStatusProvider {
 	return append([]provider.SecurityTradingStatusProvider(nil), s.securityTradingStatusProviders...)
+}
+
+func (s *DataService) SetOrderBookProviders(providers []provider.OrderBookProvider) {
+	s.orderBookProviders = append([]provider.OrderBookProvider(nil), providers...)
+}
+
+func (s *DataService) OrderBookProviders() []provider.OrderBookProvider {
+	return append([]provider.OrderBookProvider(nil), s.orderBookProviders...)
 }
 
 func (s *DataService) SetPriceLimitEventProviders(providers []provider.PriceLimitEventProvider) {
@@ -922,47 +945,57 @@ func (s *DataService) LimitPool(ctx context.Context, rawType, rawDate string, li
 	}
 	var failures []string
 	var unknownCandidate *model.LimitPoolSnapshot
-	for _, p := range s.limitPoolProviders {
-		if err := ctx.Err(); err != nil {
-			return nil, false, err
-		}
-		snapshot, fetchErr := p.FetchLimitPool(ctx, poolType, date, limit)
-		if fetchErr != nil {
-			failures = append(failures, p.Name()+": "+fetchErr.Error())
-			continue
-		}
-		if snapshot != nil && strings.TrimSpace(snapshot.Source) != "" && snapshot.Source != p.Name() {
-			failures = append(failures, p.Name()+": limit-pool source does not match Provider.Name()")
-			continue
-		}
-		if err := validateLimitPoolSnapshotAt(poolType, date, limit, snapshot, s.nowUTC()); err != nil {
-			failures = append(failures, p.Name()+": "+err.Error())
-			continue
-		}
-		if snapshot.HasData && snapshot.Total > len(snapshot.Items) {
-			// unknown 质量不能代替具体的覆盖率原因；只附加截断标记，不提升质量状态。
-			snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "provider_limit_pool_response_truncated")
-		}
-		if !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
-			// 空池或有条目但父快照质量未知，都不能阻断后续 Provider。
-			if betterUnknownLimitPoolSnapshot(snapshot, unknownCandidate) {
-				unknownCandidate = snapshot
+	var accepted *model.LimitPoolSnapshot
+	walkErr := s.walkLimitPoolProviders(ctx,
+		func(candidate provider.LimitPoolProvider) (*model.LimitPoolSnapshot, error) {
+			return candidate.FetchLimitPool(ctx, poolType, date, limit)
+		},
+		func(candidate provider.LimitPoolProvider, snapshot *model.LimitPoolSnapshot, fetchErr error) (bool, error) {
+			if fetchErr != nil {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), fetchErr))
+				return false, nil
 			}
-			if !snapshot.HasData {
-				failures = append(failures, p.Name()+": empty pool is unknown, not confirmed zero")
-			} else {
-				failures = append(failures, p.Name()+": limit-pool rows are present but snapshot quality is unknown")
+			if snapshot != nil && strings.TrimSpace(snapshot.Source) != "" && snapshot.Source != candidate.Name() {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(),
+					errors.New("limit-pool source does not match Provider.Name()")))
+				return false, nil
 			}
-			continue
-		}
-		// total 是供应商报告总量；当前接口没有分页游标，未返回完整条数时显式降级。
-		markLimitPoolTruncated(snapshot)
-		if data, err := json.Marshal(snapshot); err == nil {
-			if cacheErr := s.cache.Set(ctx, key, data, ttl); cacheErr != nil {
-				s.logger.Warn("limit pool cache write failed", "type", poolType, "date", date, "error", cacheErr)
+			if err := validateLimitPoolSnapshotAt(poolType, date, limit, snapshot, s.nowUTC()); err != nil {
+				failures = append(failures, formatLimitPoolProviderFailure(candidate.Name(), err))
+				return false, nil
 			}
-		}
-		return snapshot, false, nil
+			if snapshot.HasData && snapshot.Total > len(snapshot.Items) {
+				// unknown 质量不能代替具体的覆盖率原因；只附加截断标记，不提升质量状态。
+				snapshot.QualityReasons = appendReason(snapshot.QualityReasons, "provider_limit_pool_response_truncated")
+			}
+			if !snapshot.HasData || snapshot.QualityStatus == model.QualityUnknown {
+				// 空池或有条目但父快照质量未知，都不能阻断后续 Provider。
+				if betterUnknownLimitPoolSnapshot(snapshot, unknownCandidate) {
+					unknownCandidate = snapshot
+				}
+				if !snapshot.HasData {
+					failures = append(failures, candidate.Name()+": empty pool is unknown, not confirmed zero")
+				} else {
+					failures = append(failures, candidate.Name()+": limit-pool rows are present but snapshot quality is unknown")
+				}
+				return false, nil
+			}
+			// total 是供应商报告总量；当前接口没有分页游标，未返回完整条数时显式降级。
+			markLimitPoolTruncated(snapshot)
+			if data, err := json.Marshal(snapshot); err == nil {
+				if cacheErr := s.cache.Set(ctx, key, data, ttl); cacheErr != nil {
+					s.logger.Warn("limit pool cache write failed", "type", poolType, "date", date, "error", cacheErr)
+				}
+			}
+			accepted = snapshot
+			return true, nil
+		},
+	)
+	if walkErr != nil {
+		return nil, false, walkErr
+	}
+	if accepted != nil {
+		return accepted, false, nil
 	}
 	if unknownCandidate != nil {
 		reason := "limit_pool_fallback_exhausted_without_usable_quality"
@@ -2783,10 +2816,10 @@ func (s *DataService) Ready(ctx context.Context) error {
 				if err := s.store.Ping(checkCtx); err != nil {
 					return platformdiagnostics.Observation{}, readinessDependencyFault("sql", "market_data.mariadb_unavailable", "MariaDB is unavailable", err)
 				}
-				if err := s.store.ValidateCompatibilitySchema(checkCtx); err != nil {
+				if err := s.store.ValidateSchema(checkCtx); err != nil {
 					return platformdiagnostics.Observation{}, fault.New(fault.ClassUnavailable, "market_data.schema_drift", "Market Data schema is not ready", err)
 				}
-				return platformdiagnostics.Observation{Status: platformdiagnostics.StatusHealthy, SafeMessage: "MariaDB and required compatibility schema are ready"}, nil
+				return platformdiagnostics.Observation{Status: platformdiagnostics.StatusHealthy, SafeMessage: "MariaDB and final schema is ready"}, nil
 			},
 		},
 	}
@@ -3119,6 +3152,16 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						mergedWarnings := append(append([]string(nil), v.Warnings...), warnings...)
 						mergedWarnings = append(mergedWarnings, coverageWarnings...)
 						mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
+						// Redis 可能保留旧版本中已缓存、但尚未写入 MariaDB 的日线。
+						// Quant 后续只读 PIT 历史版本，因此缓存命中也必须确保历史版本落库。
+						if s.store != nil {
+							if persistErr := s.store.UpsertBars(ctx, validated); persistErr != nil {
+								return nil, false, nil, cacheCoverageEvidence, fmt.Errorf("persist cached daily bars: %w", persistErr)
+							}
+						}
+						if basis != model.AdjustmentNone {
+							s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, validated)
+						}
 						return validated, true, dedupeStrings(mergedWarnings), cacheCoverageEvidence, nil
 					} else {
 						s.logger.Warn("daily-bar cache coverage is insufficient; refreshing providers", "symbol", symbol, "requested", limit, "returned", len(validated))
@@ -3144,6 +3187,29 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	if len(s.barProviders) == 0 {
 		return nil, false, nil, coverageEvidence, errors.New("no enabled daily-bar provider")
 	}
+	// 「先读库、只补缺失」：库内已有 coherent 序列时，只对缺失交易日区间走网络，
+	// 库已完整覆盖时直接返回库数据，完全不查网络。增量路径失败时自动回退到全量路径。
+	bars, hit, warnings, evidence, served, incrementalErr := s.tryIncrementalDailyBarsFromStore(ctx, symbol, start, end, limit, basis, coverageEvidence)
+	if incrementalErr != nil {
+		return nil, false, nil, coverageEvidence, incrementalErr
+	}
+	if served {
+		if basis != model.AdjustmentNone {
+			s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, bars)
+		}
+		return bars, hit, warnings, evidence, nil
+	}
+	// Provider 的日线接口要求显式起点（hithink/tickflow/pytdx 都会直接拒绝空值）。
+	// 派生值只用于 Provider 调用：缓存 key、缓存过滤与覆盖率评估仍按调用方原始
+	// 请求身份计算，避免同一请求因实现细节而改变缓存语义。
+	providerStart := start
+	if providerStart == "" {
+		derived, deriveErr := dailyBarsWindowStart(end, limit)
+		if deriveErr != nil {
+			return nil, false, nil, coverageEvidence, deriveErr
+		}
+		providerStart = derived
+	}
 	for i, p := range s.barProviders {
 		if err := ctx.Err(); err != nil {
 			return nil, false, nil, coverageEvidence, err
@@ -3154,7 +3220,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 			continue
 		}
 		bars, e := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
-			return p.FetchDailyBars(callCtx, symbol, start, end, limit, basis)
+			return p.FetchDailyBars(callCtx, symbol, providerStart, end, limit, basis)
 		})
 		if ctx.Err() != nil {
 			s.breaker.Abandon(breakerKey)
@@ -3328,6 +3394,35 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 			errs = append(errs, warning)
 			continue
 		}
+		// Data 的 65% 是最低可用门槛，不代表已满足调用方请求的完整窗口。
+		// 对覆盖达标但仍缺少交易日样本的来源继续尝试后续 Provider，避免
+		// 首个来源的短序列提前返回，导致 Quant 的完整窗口策略无法通过。
+		requiredBars := candidateCoverageEvidence.ExpectedTradingDays
+		if requiredBars <= 0 && start != "" {
+			startDate, startErr := time.Parse("2006-01-02", start)
+			endDate, endErr := time.Parse("2006-01-02", end)
+			if startErr == nil && endErr == nil && !startDate.After(endDate) {
+				requiredBars = estimatedWeekdays(startDate, endDate)
+			}
+		}
+		if requiredBars <= 0 {
+			requiredBars = limit
+		}
+		if limit > 0 && requiredBars > limit {
+			requiredBars = limit
+		}
+		if len(bars) < requiredBars {
+			s.breaker.QualityDegraded(breakerKey)
+			warning := fmt.Sprintf("%s returned incomplete daily-bar window: requested %d bars, expected %d, validated %d; trying fallback providers", p.Name(), limit, requiredBars, len(bars))
+			warnings = append(warnings, "daily_bar_provider_incomplete_window_retained_while_searching_for_complete_provider", warning)
+			if preferPartialBars(bars, bestDegraded) {
+				bestDegraded = append([]model.DailyBar(nil), bars...)
+				bestDegradedWarnings = append([]string(nil), warnings...)
+				bestDegradedCoverageEvidence = candidateCoverageEvidence
+			}
+			errs = append(errs, warning)
+			continue
+		}
 		if dailyBarsContainDegradedQuality(bars) {
 			s.breaker.QualityDegraded(breakerKey)
 			warnings = append(warnings, "daily_bar_degraded_candidate_retained_while_searching_for_valid_provider")
@@ -3342,15 +3437,12 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 		if s.store != nil {
 			if e := s.store.UpsertBars(ctx, bars); e != nil {
 				s.logger.Error("persist daily bars failed", "symbol", symbol, "source", p.Name(), "error", e)
-				warnings = append(warnings, "persistence_write_failed")
-				for j := range bars {
-					appendReasonOnce(&bars[j].QualityReasons, "persistence_write_failed")
-					if bars[j].QualityStatus == model.QualityValid {
-						degradeQualityStatus(&bars[j].QualityStatus)
-					}
-				}
+				return nil, false, nil, candidateCoverageEvidence, fmt.Errorf("persist daily bars: %w", e)
 			}
 		}
+		// 展示侧默认 forward，Quant 的 Close Series 契约冻结在 none 且只读 PIT。
+		// 两个口径都必须落库，否则量化阶段永远读不到可用 revision。
+		s.persistUnadjustedCompanion(ctx, p, symbol, providerStart, end, len(bars), bars[len(bars)-1].TradeDate)
 		if encoded, e := json.Marshal(struct {
 			Bars     []model.DailyBar `json:"bars"`
 			Warnings []string         `json:"warnings"`
@@ -3394,6 +3486,9 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 						fallbackWarnings := []string{"provider_unavailable_served_from_mariadb", "mariadb_bars_use_one_coherent_source_and_adjustment_reference"}
 						fallbackWarnings = append(fallbackWarnings, storedWarnings...)
 						_, _, fallbackCoverageEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(cached))
+						if basis != model.AdjustmentNone {
+							s.persistUnadjustedCompanionForSeries(ctx, symbol, start, end, cached)
+						}
 						return cached, false, dedupeStrings(fallbackWarnings), fallbackCoverageEvidence, nil
 					}
 				}
@@ -3404,6 +3499,23 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, false, nil, coverageEvidence, err
+	}
+	// 展示侧请求的复权 Provider 全部不可用时，仍独立尝试准备 Quant 所需的不复权 PIT 序列。
+	// 不复用复权请求的成功结果或来源；候选集合包含只支持 none 的 Provider。
+	if basis != model.AdjustmentNone && s.store != nil {
+		latestTradeDate, calendarErr := s.latestTradingDayOnOrBefore(ctx, end)
+		if calendarErr != nil {
+			if s.logger != nil {
+				s.logger.Warn("resolve latest trading day for unadjusted companion failed",
+					"symbol", symbol, "end_date", end, "error", calendarErr)
+			}
+		} else {
+			if s.logger != nil {
+				s.logger.Info("preparing unadjusted daily-bar companion after adjusted series was unavailable",
+					"symbol", symbol, "required_last_trade_date", latestTradeDate)
+			}
+			s.persistUnadjustedCompanion(ctx, nil, symbol, providerStart, end, limit, latestTradeDate)
+		}
 	}
 	if len(bestDegraded) > 0 {
 		return bestDegraded, false, dedupeStrings(bestDegradedWarnings), bestDegradedCoverageEvidence, nil
@@ -3666,15 +3778,38 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 	}
 	evidence.MinimumRequiredBars = minimumDailyBarCoverage(calendar.TradingDays, requested)
 	evidence.CoverageSufficient = returned >= evidence.MinimumRequiredBars
-	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradation(calendar) {
+	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_uses_degraded_trading_calendar")
 	}
 	if strings.TrimSpace(calendar.CalendarRef) == "" {
 		evidence.CoverageBasis = "exchange_calendar_unreferenced"
 		evidence.CalendarQualityStatus = model.QualityDegraded
 	}
+	exemptHistoricalCalendarTimestampOnlyGap(&evidence, calendar)
 	evidence.Warnings = dedupeStrings(evidence.Warnings)
 	return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
+}
+
+// exemptHistoricalCalendarTimestampOnlyGap 在日历仅缺上游发布时间戳、且快照已有不可变内容引用时，
+// 把覆盖证据里的日历质量视为可信：交易日日期是稳定事实（含今天——今天是否交易日早已排定，
+// 不是当天临时决定），发布时间缺口不应阻塞同一评估日历引用的 Close Series 准入。
+// 该缺口仍作为上下文 warning 显式保留，不伪造 Provider 时间戳，也不放宽日期覆盖校验；
+// 无引用或存在其他降级原因时维持 degraded。未来日历（end_date 严格大于今天）仍不豁免。
+func exemptHistoricalCalendarTimestampOnlyGap(evidence *DailyBarCoverageEvidence, calendar *model.TradingCalendarSnapshot) {
+	if evidence == nil || calendar == nil {
+		return
+	}
+	if evidence.CalendarQualityStatus == model.QualityValid {
+		return
+	}
+	if strings.TrimSpace(calendar.CalendarRef) == "" {
+		return
+	}
+	if !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
+		return
+	}
+	evidence.CalendarQualityStatus = model.QualityValid
+	evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_calendar_snapshot_time_unverified")
 }
 
 func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end string, requested, returned int) (bool, []string, DailyBarCoverageEvidence) {
@@ -3702,7 +3837,7 @@ func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end s
 	}
 	evidence.MinimumRequiredBars = minimumDailyBarCoverage(calendar.TradingDays, requested)
 	evidence.CoverageSufficient = returned >= evidence.MinimumRequiredBars
-	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradation(calendar) {
+	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_uses_degraded_trading_calendar")
 	}
 	if strings.TrimSpace(calendar.CalendarRef) == "" {
@@ -3710,6 +3845,7 @@ func (s *DataService) dailyBarCoverageEvidence(ctx context.Context, start, end s
 		evidence.CalendarQualityStatus = model.QualityDegraded
 		evidence.Warnings = append(evidence.Warnings, "daily_bar_coverage_calendar_reference_unavailable")
 	}
+	exemptHistoricalCalendarTimestampOnlyGap(&evidence, calendar)
 	evidence.Warnings = dedupeStrings(evidence.Warnings)
 	return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
 }
@@ -3864,12 +4000,136 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 	return validated, dedupeStrings(warnings), "", false
 }
 
+// collapseDailyBarRevisions 按业务内容折叠重复采集，并排除无法确定来源修订顺序的冲突日期。
+// 本地采集/入库/观察时间和 Provider 适配器版本只作审计，不参与业务内容指纹。
+func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[string]int) {
+	type revisionGroup struct {
+		fingerprint string
+		bar         model.DailyBar
+		providerAt  time.Time
+		ambiguous   bool
+	}
+	groups := make(map[string]*revisionGroup, len(bars))
+	order := make([]string, 0, len(bars))
+	for _, candidate := range bars {
+		key := strings.Join([]string{
+			candidate.Symbol, candidate.TradeDate, candidate.Period,
+			string(candidate.AdjustmentBasis), candidate.Source,
+		}, "\x00")
+		fingerprint := dailyBarBusinessFingerprint(candidate)
+		candidateProviderAt := dailyBarSourceAvailableTime(candidate)
+		group := groups[key]
+		if group == nil {
+			groups[key] = &revisionGroup{
+				fingerprint: fingerprint, bar: candidate, providerAt: candidateProviderAt,
+			}
+			order = append(order, key)
+			continue
+		}
+		if group.fingerprint != fingerprint {
+			// 只有来源数据就绪时间能证明修订先后；时间缺失或相同而业务值冲突时仍标记歧义。
+			if group.providerAt.IsZero() || candidateProviderAt.IsZero() || candidateProviderAt.Equal(group.providerAt) {
+				group.ambiguous = true
+				continue
+			}
+			if candidateProviderAt.After(group.providerAt) {
+				group.fingerprint = fingerprint
+				group.bar = candidate
+				group.providerAt = candidateProviderAt
+				group.ambiguous = false
+			}
+			continue
+		}
+		for _, reason := range candidate.QualityReasons {
+			appendReasonOnce(&group.bar.QualityReasons, reason)
+		}
+		if candidate.QualityStatus == model.QualityInvalid || group.bar.QualityStatus == model.QualityInvalid {
+			group.bar.QualityStatus = model.QualityInvalid
+		} else if candidate.QualityStatus != model.QualityValid || group.bar.QualityStatus != model.QualityValid {
+			group.bar.QualityStatus = model.QualityDegraded
+		}
+		if candidateProviderAt.After(group.providerAt) {
+			group.providerAt = candidateProviderAt
+			// 较晚的来源时间也能消解此前较早时点的内容冲突。
+			group.ambiguous = false
+		}
+		// 相同业务内容可合并采集审计；ProviderTime 始终保留两份记录中较晚的来源时间。
+		if candidate.FetchedAt.After(group.bar.FetchedAt) {
+			qualityStatus, qualityReasons := group.bar.QualityStatus, append([]string(nil), group.bar.QualityReasons...)
+			group.bar = candidate
+			group.bar.QualityStatus = qualityStatus
+			group.bar.QualityReasons = qualityReasons
+		}
+		if !group.providerAt.IsZero() {
+			providerAt := group.providerAt
+			group.bar.ProviderTime = &providerAt
+		}
+	}
+	out := make([]model.DailyBar, 0, len(groups))
+	ambiguousBySource := make(map[string]int)
+	for _, key := range order {
+		group := groups[key]
+		if group.ambiguous {
+			ambiguousBySource[group.bar.Source]++
+			continue
+		}
+		out = append(out, group.bar)
+	}
+	return out, ambiguousBySource
+}
+
+func dailyBarSourceAvailableTime(bar model.DailyBar) time.Time {
+	if bar.ProviderTime == nil {
+		return time.Time{}
+	}
+	return bar.ProviderTime.UTC()
+}
+
+func dailyBarBusinessFingerprint(bar model.DailyBar) string {
+	exactValues := bar.ExactValues
+	bar.ExactValues = nil
+	bar.FetchedAt = time.Time{}
+	bar.NormalizedAt = time.Time{}
+	bar.SystemObservedAt = nil
+	bar.RecordedAt = nil
+	bar.ProviderTime = nil
+	bar.AdjustmentFactorSystemObservedAt = nil
+	bar.SourceVersion = ""
+	bar.RequestID = ""
+	bar.FallbackFrom = ""
+	bar.FallbackReason = ""
+	bar.QualityStatus = ""
+	bar.QualityReasons = nil
+	payload, err := json.Marshal(bar)
+	if err != nil {
+		return "invalid-business-payload:" + bar.Symbol + ":" + bar.TradeDate + ":" + bar.Source
+	}
+	exactPayload, err := json.Marshal(exactValues)
+	if err != nil {
+		return "invalid-exact-payload:" + bar.Symbol + ":" + bar.TradeDate + ":" + bar.Source
+	}
+	return string(payload) + "\x00" + string(exactPayload)
+}
+
+func dailyBarQualityRank(status model.QualityStatus) int {
+	switch status {
+	case model.QualityValid:
+		return 3
+	case model.QualityDegraded:
+		return 2
+	case model.QualityUnknown:
+		return 1
+	default:
+		return 0
+	}
+}
+
 func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
 	type group struct {
-		key             string
-		bars            []model.DailyBar
-		newest          string
-		latestFetchedAt time.Time
+		key          string
+		bars         []model.DailyBar
+		newest       string
+		qualityScore int
 	}
 	groups := map[string]*group{}
 	for _, bar := range bars {
@@ -3907,20 +4167,20 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 			groups[key] = g
 		}
 		g.bars = append(g.bars, bar)
+		g.qualityScore += dailyBarQualityRank(bar.QualityStatus)
 		if bar.TradeDate > g.newest {
 			g.newest = bar.TradeDate
 		}
-		if bar.FetchedAt.After(g.latestFetchedAt) {
-			g.latestFetchedAt = bar.FetchedAt
-		}
+
 	}
 	var best *group
 	for _, g := range groups {
+		// 历史来源选择比较最新业务交易日、覆盖数量、质量和稳定分组键；FetchedAt 只作审计。
 		if best == nil ||
 			g.newest > best.newest ||
 			(g.newest == best.newest && len(g.bars) > len(best.bars)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.latestFetchedAt.After(best.latestFetchedAt)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.latestFetchedAt.Equal(best.latestFetchedAt) && g.key < best.key) {
+			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore > best.qualityScore) ||
+			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore == best.qualityScore && g.key < best.key) {
 			best = g
 		}
 	}
@@ -3931,6 +4191,687 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		return nil, "stored bars do not contain a source-coherent normalized series"
 	}
 	return best.bars, ""
+}
+
+// pitDailyBarsAbsenceDetail 只在失败路径使用：把"查不到可用日线"拆成可执行的三类，
+// 避免所有情况都退化成同一句 stored bars do not contain a source-coherent series。
+func (s *DataService) pitDailyBarsAbsenceDetail(
+	ctx context.Context, symbol, start, end string, asOf time.Time,
+	basis model.AdjustmentBasis, revisions, candidates int, coherenceErr string,
+) string {
+	var otherBases []string
+	if revisions == 0 {
+		otherBases = s.detectStoredDailyBarsBases(ctx, symbol, start, end, asOf, basis)
+	}
+	return pitDailyBarsAbsenceMessage(start, end, basis, revisions, candidates, coherenceErr, otherBases)
+}
+
+// pitDailyBarsAbsenceMessage 是纯拼接，便于单测固定三类措辞。
+func pitDailyBarsAbsenceMessage(
+	start, end string, basis model.AdjustmentBasis, revisions, candidates int,
+	coherenceErr string, otherBases []string,
+) string {
+	switch {
+	case revisions == 0:
+		message := fmt.Sprintf("no daily-bar revision was stored for adjustment_basis=%s within %s .. %s at the requested as_of", basis, startOrOpen(start), end)
+		if len(otherBases) > 0 {
+			message += fmt.Sprintf("; stored revisions exist only for adjustment_basis=%s, which this request does not read",
+				strings.Join(otherBases, ","))
+		}
+		return message
+	case candidates == 0 && coherenceErr != "":
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no eligible source business revision is available: %s",
+			revisions, basis, coherenceErr)
+	case candidates == 0:
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/source data-ready time/audit metadata)",
+			revisions, basis)
+	default:
+		if coherenceErr != "" {
+			return fmt.Sprintf("%d revision(s), %d candidate(s): %s", revisions, candidates, coherenceErr)
+		}
+		return fmt.Sprintf("%d revision(s), %d candidate(s): no source-coherent series", revisions, candidates)
+	}
+}
+
+func startOrOpen(start string) string {
+	if strings.TrimSpace(start) == "" {
+		return "unbounded start"
+	}
+	return start
+}
+
+// detectStoredDailyBarsBases 只做诊断：确认"该区间其实有数据，但复权口径不匹配"。
+// 查询失败时静默返回空，绝不把诊断查询的错误混进主错误链。
+func (s *DataService) detectStoredDailyBarsBases(
+	ctx context.Context, symbol, start, end string, asOf time.Time, basis model.AdjustmentBasis,
+) []string {
+	candidates := []model.AdjustmentBasis{
+		model.AdjustmentNone, model.AdjustmentForward, model.AdjustmentBackward,
+	}
+	var found []string
+	for _, other := range candidates {
+		if other == basis {
+			continue
+		}
+		bars, err := s.store.ListBarsAsOf(ctx, symbol, start, end, other, asOf, 1)
+		if err == nil && len(bars) > 0 {
+			found = append(found, string(other))
+		}
+	}
+	return found
+}
+
+// persistUnadjustedCompanionForSeries 在展示侧成功返回一组复权行情后，确保同一窗口的不复权 PIT 序列也已准备。
+//
+// 缓存命中和 MariaDB 增量命中同样属于成功的行情读取，不能因为跳过 Provider 主采集
+// 就跳过 Quant 所需的不复权 revision 补采。
+func (s *DataService) persistUnadjustedCompanionForSeries(
+	ctx context.Context, symbol, start, end string, adjusted []model.DailyBar,
+) {
+	if len(adjusted) == 0 || adjusted[0].AdjustmentBasis == model.AdjustmentNone {
+		return
+	}
+	providerStart := start
+	if providerStart == "" {
+		var err error
+		providerStart, err = dailyBarsWindowStart(end, len(adjusted))
+		if err != nil {
+			s.logger.Warn("derive unadjusted companion window failed", "symbol", symbol, "error", err)
+			return
+		}
+	}
+	var primary provider.DailyBarProvider
+	for _, candidate := range s.barProviders {
+		if candidate != nil && candidate.Name() == adjusted[0].Source {
+			primary = candidate
+			break
+		}
+	}
+	s.persistUnadjustedCompanion(ctx, primary, symbol, providerStart, end, len(adjusted), adjusted[len(adjusted)-1].TradeDate)
+}
+
+func dailyBarsHaveExactCloseEvidence(bars []model.DailyBar) bool {
+	if len(bars) == 0 {
+		return false
+	}
+	for _, bar := range bars {
+		if bar.ExactValues == nil || strings.TrimSpace(bar.ExactValues.Close) == "" ||
+			bar.ExactValues.CloseEvidence == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// persistUnadjustedCompanion 独立补落不复权 revision；主复权 Provider 可为空，
+// 以支持展示侧复权采集失败后仍从只支持 none 的 Provider 准备 Quant PIT 输入。
+//
+// 展示侧默认 forward，而 Quant 的 Close Series 契约冻结在 adjustment=none，
+// 并且只读 PIT、从不触发抓取。若版本表里只有 forward，量化阶段会 fail-closed。
+// 版本表主键含 adjustment_basis，两个口径并存不冲突，也不会互相覆盖。
+//
+// 只在不复权序列未覆盖本次复权序列的日期数量或最新交易日时补采。
+// 候选必须覆盖相同数量且到达最新交易日，并提供精确 Close 证据；
+// 不完整或无法验证的序列不落库。伴随采集失败只记日志，不改变主行情请求结果。
+func (s *DataService) persistUnadjustedCompanion(
+	ctx context.Context,
+	p provider.DailyBarProvider,
+	symbol, start, end string,
+	limit int,
+	latestAdjustedTradeDate string,
+) {
+	if s.store == nil || limit <= 0 || latestAdjustedTradeDate == "" {
+		return
+	}
+	observedAt := s.nowUTC()
+	stored, err := s.store.ListBarsAsOf(ctx, symbol, start, end, model.AdjustmentNone, observedAt, limit)
+	if err != nil {
+		s.logger.Warn("read stored unadjusted daily bars failed", "symbol", symbol, "error", err)
+		return
+	}
+	storedComplete := len(stored) >= limit && len(stored) > 0 && stored[0].TradeDate >= latestAdjustedTradeDate
+	if storedComplete {
+		for _, bar := range stored {
+			if bar.QualityStatus != model.QualityValid {
+				storedComplete = false
+				break
+			}
+		}
+		if !dailyBarsHaveExactCloseEvidence(stored) {
+			storedComplete = false
+		}
+	}
+	if storedComplete {
+		return
+	}
+	candidates := s.unadjustedCompanionCandidates(p)
+	accepted, source, detail := s.selectUnadjustedCompanionSeries(
+		ctx, candidates, symbol, start, end, limit, latestAdjustedTradeDate, observedAt)
+	if accepted == nil {
+		// 没有任何候选给出覆盖到最新交易日的不复权序列：不落库，并把缺口说清楚，
+		// 否则运维只能看到"采集成功"和"Quant 缺数据"两段互相矛盾的日志。
+		s.logger.Warn("unadjusted daily-bar companion series unavailable",
+			"symbol", symbol, "required_last_trade_date", latestAdjustedTradeDate, "attempts", detail)
+		return
+	}
+	if err := s.store.UpsertBars(ctx, accepted); err != nil {
+		s.logger.Warn("persist unadjusted daily-bar companion failed",
+			"symbol", symbol, "provider", source, "error", err)
+		return
+	}
+	s.logger.Info("persisted unadjusted daily-bar companion series",
+		"symbol", symbol, "provider", source, "bars", len(accepted),
+		"first_trade_date", accepted[0].TradeDate, "last_trade_date", accepted[len(accepted)-1].TradeDate)
+}
+
+// selectUnadjustedCompanionSeries 按候选顺序抓取不复权序列，返回第一个真正覆盖到
+// latestAdjustedTradeDate 的可用序列。
+//
+// 覆盖校验是硬要求：陈旧序列一旦落库，Quant 的 PIT 读依旧落在缺口里，下一轮
+// 还会重复补采且永远补不上 —— 日志却显示"persisted successfully"，比直接失败
+// 更难排查。全部候选都不合格时返回 nil 和第二参数的空值，由调用方决定不落库。
+func (s *DataService) selectUnadjustedCompanionSeries(
+	ctx context.Context,
+	candidates []provider.DailyBarProvider,
+	symbol, start, end string,
+	limit int,
+	latestAdjustedTradeDate string,
+	observedAt time.Time,
+) ([]model.DailyBar, string, string) {
+	if latestAdjustedTradeDate == "" || len(candidates) == 0 {
+		return nil, "", "no unadjusted daily-bar provider candidate"
+	}
+	failures := make([]string, 0, len(candidates))
+	stale := make(map[string]string, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, "", "unadjusted companion capture cancelled"
+		}
+		raw, fetchErr := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
+			return candidate.FetchDailyBars(callCtx, symbol, start, end, limit, model.AdjustmentNone)
+		})
+		if fetchErr != nil {
+			if isUnsupportedDailyBarAdjustmentError(fetchErr) {
+				// 不支持不复权口径是 Provider 静态能力限制，不是故障，不值得每轮告警。
+				s.logger.Debug("daily-bar provider cannot serve unadjusted companion series",
+					"symbol", symbol, "provider", candidate.Name(), "error", fetchErr)
+			}
+			failures = append(failures, candidate.Name()+": "+fetchErr.Error())
+			continue
+		}
+		accepted, normalizeErr := normalizeUnadjustedDailyBars(candidate.Name(), symbol, raw, start, end, limit, observedAt)
+		if normalizeErr != nil {
+			failures = append(failures, candidate.Name()+": "+normalizeErr.Error())
+			continue
+		}
+		if coverage := accepted[len(accepted)-1].TradeDate; coverage < latestAdjustedTradeDate {
+			stale[candidate.Name()] = coverage
+			continue
+		}
+		if len(accepted) < limit {
+			failures = append(failures, fmt.Sprintf("%s: returned %d unadjusted bars, need at least %d", candidate.Name(), len(accepted), limit))
+			continue
+		}
+		if !dailyBarsHaveExactCloseEvidence(accepted) {
+			failures = append(failures, candidate.Name()+": unadjusted series is missing exact Close value evidence")
+			continue
+		}
+		return accepted, candidate.Name(), ""
+	}
+	details := append([]string(nil), failures...)
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if coverage, ok := stale[candidate.Name()]; ok {
+			details = append(details, fmt.Sprintf(
+				"%s: last unadjusted trade date %s lags required %s", candidate.Name(), coverage, latestAdjustedTradeDate))
+		}
+	}
+	return nil, "", strings.Join(details, "; ")
+}
+
+// unadjustedCompanionCandidates 返回补采不复权序列的 Provider 顺序。
+//
+// 主采集命中的 Provider 只证明"forward 可用"，不代表它也能给出够新的不复权
+// 序列（例如分页式历史源的数据可能滞后），而只支持 none 的来源在 forward 采集
+// 里根本不会被选中。补采是独立语义，不该被主采集的口径选择绑死：主 Provider
+// 优先，其余依次兜底，第一个覆盖到最新交易日的即采用。
+func (s *DataService) unadjustedCompanionCandidates(primary provider.DailyBarProvider) []provider.DailyBarProvider {
+	out := make([]provider.DailyBarProvider, 0, len(s.barProviders)+1)
+	if primary != nil {
+		out = append(out, primary)
+	}
+	for _, candidate := range s.barProviders {
+		if candidate == nil {
+			continue
+		}
+		duplicated := false
+		for _, existing := range out {
+			if existing == candidate || existing.Name() == candidate.Name() {
+				duplicated = true
+				break
+			}
+		}
+		if !duplicated {
+			out = append(out, candidate)
+		}
+	}
+	return out
+}
+
+// normalizeUnadjustedDailyBars 只接受「整批自洽且全部 valid」的不复权序列。
+// 部分 valid 或混合来源版本一律整批丢弃：宁可让 Quant 明确报 PIT 不足，
+// 也不要把降级序列写进 PIT，避免量化门禁误判为可用输入。
+func normalizeUnadjustedDailyBars(
+	providerName, symbol string,
+	raw []model.DailyBar,
+	start, end string,
+	limit int,
+	observedAt time.Time,
+) ([]model.DailyBar, error) {
+	if len(raw) == 0 {
+		return nil, errors.New("provider returned no unadjusted daily bars")
+	}
+	sourceVersion := ""
+	accepted := make([]model.DailyBar, 0, len(raw))
+	for index := range raw {
+		bar := raw[index]
+		if source := strings.TrimSpace(bar.Source); source != "" && source != providerName {
+			return nil, fmt.Errorf("bar %d reports source %q, want %q", index, source, providerName)
+		}
+		if bar.Symbol != "" {
+			normalized, err := normalize.NormalizeSymbol(bar.Symbol)
+			if err != nil || normalized != symbol {
+				return nil, fmt.Errorf("bar %d reports symbol %q", index, bar.Symbol)
+			}
+		}
+		if bar.AdjustmentBasis != model.AdjustmentNone {
+			return nil, fmt.Errorf("bar %d reports adjustment_basis %q", index, bar.AdjustmentBasis)
+		}
+		version := strings.TrimSpace(bar.SourceVersion)
+		if !hasIdentifiableSourceVersion(version) {
+			return nil, fmt.Errorf("bar %d has no source_version", index)
+		}
+		if sourceVersion == "" {
+			sourceVersion = version
+		} else if version != sourceVersion {
+			return nil, errors.New("bars mix source_version values")
+		}
+		if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
+			return nil, fmt.Errorf("bar %d has unsupported normalization_version %q", index, bar.NormalizationVer)
+		}
+		bar.Symbol = symbol
+		bar.Source = providerName
+		bar.SourceVersion = version
+		bar.NormalizationVer = normalize.Version
+		bar.FetchedAt = observedAt
+		bar.NormalizedAt = observedAt
+		bar.RequestID = newFetchID()
+		accepted = append(accepted, bar)
+	}
+	validated, _ := normalize.ValidateAndSortBars(symbol, accepted, start, end, limit)
+	if len(validated) == 0 {
+		return nil, errors.New("unadjusted daily bars failed validation")
+	}
+	for _, bar := range validated {
+		if bar.QualityStatus != model.QualityValid {
+			return nil, fmt.Errorf("unadjusted bar %s quality %q is not valid", bar.TradeDate, bar.QualityStatus)
+		}
+	}
+	return validated, nil
+}
+
+// incrementalDailyBarGap 计算「库内已有日线相对请求区间仍缺失的交易日」，
+// 并返回可复用的库内 coherent 序列。这是「先读库、只补缺失」读取策略的核心：
+// 库内已有的交易日不再打网络，只有缺失的交易日（以及今天尚未形成的新 K 线）
+// 才需要向 Provider 增量补齐。
+//
+// 返回：
+//   - stored：库内已校验通过的 coherent 序列（升序）。
+//   - gapStart/gapEnd：缺失交易日的最小连续区间；无缺失时两者均为空。
+//   - complete：true 表示库内已完整覆盖请求区间（无需任何网络查询）。
+//   - ok：false 表示库内没有可复用的 coherent 序列，应回退到全量网络路径。
+type dailyBarDateRange struct {
+	start string
+	end   string
+}
+
+func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis) (stored []model.DailyBar, gaps []dailyBarDateRange, complete, ok bool) {
+	if s == nil || s.store == nil || !s.store.Configured() {
+		return nil, nil, false, false
+	}
+	raw, err := s.store.ListBars(ctx, symbol, start, end, basis, limit)
+	if err != nil || len(raw) == 0 {
+		return nil, nil, false, false
+	}
+	coherent, coherentReason := coherentStoredSeries(raw, basis)
+	if len(coherent) == 0 {
+		if s.logger != nil {
+			s.logger.Warn("incremental daily-bar read rejected stored series", "symbol", symbol, "adjustment", basis, "reason", coherentReason)
+		}
+		return nil, nil, false, false
+	}
+	validated, _, storedErr, contractMismatch := normalizeStoredDailyBarSeries(symbol, coherent, start, end, limit, basis)
+	if storedErr != "" || len(validated) == 0 {
+		if s.logger != nil && contractMismatch {
+			s.logger.Warn("incremental daily-bar read rejected stored contract mismatch", "symbol", symbol, "adjustment", basis, "normalization_version", normalize.Version)
+		}
+		return nil, nil, false, false
+	}
+
+	// 已有交易日集合（升序 validated 已是升序）。
+	have := make(map[string]struct{}, len(validated))
+	for _, bar := range validated {
+		if bar.TradeDate != "" {
+			have[bar.TradeDate] = struct{}{}
+		}
+	}
+
+	// 用交易日历精确判定「应为交易日但库内缺失」的日期；日历不可用时退化为全量网络，
+	// 避免把「日历缺失」误判成「库已完整」从而漏拉数据。
+	if strings.TrimSpace(start) == "" {
+		return nil, nil, false, false
+	}
+	calendar, _, calErr := s.TradingCalendar(ctx, start, end)
+	if calErr != nil || calendar == nil {
+		return nil, nil, false, false
+	}
+	// 将缺失交易日按已有交易日分段，避免把中间已有数据也包含在 Provider 请求中。
+	gaps = missingTradingDateRanges(calendar.Items, have)
+	if len(gaps) == 0 {
+		return validated, nil, true, true
+	}
+	return validated, gaps, false, true
+}
+
+// missingTradingDates 从交易日历与「库内已有交易日」集合中，算出「应为交易日但缺失」的日期。
+// calendar 按日期升序；have 是库内已有 trade_date 集合。返回的缺失日期保持日历升序。
+func missingTradingDates(calendar []model.TradingCalendarDay, have map[string]struct{}) []string {
+	missing := make([]string, 0)
+	for _, item := range calendar {
+		if !item.IsTradingDay {
+			continue
+		}
+		if _, exists := have[item.Date]; !exists {
+			missing = append(missing, item.Date)
+		}
+	}
+	return missing
+}
+
+// missingTradingDateRanges 将连续缺失的交易日合并为最小请求窗口。
+// 已有交易日会切断区间，非交易日不切断区间。
+func missingTradingDateRanges(calendar []model.TradingCalendarDay, have map[string]struct{}) []dailyBarDateRange {
+	var ranges []dailyBarDateRange
+	var current *dailyBarDateRange
+	for _, item := range calendar {
+		if !item.IsTradingDay {
+			continue
+		}
+		if _, exists := have[item.Date]; exists {
+			if current != nil {
+				ranges = append(ranges, *current)
+				current = nil
+			}
+			continue
+		}
+		if current == nil {
+			current = &dailyBarDateRange{start: item.Date, end: item.Date}
+		} else {
+			current.end = item.Date
+		}
+	}
+	if current != nil {
+		ranges = append(ranges, *current)
+	}
+	return ranges
+}
+
+// tryIncrementalDailyBarsFromStore 是「先读库、只补缺失」读取策略的入口。
+// 返回 served=true 表示已完整处理本次读取（直接返回结果）；served=false 表示
+// 库内没有可复用的 coherent 序列、增量补齐失败或校验不过，调用方应回退到全量 Provider 路径。
+//
+// 注意：该路径只在库内有 coherent 序列时启用；库为空、日历不可用、Provider 补齐失败
+// 时都返回 served=false，让原有全量路径接管，保证行为向后兼容、不引入新的失败模式。
+func (s *DataService) tryIncrementalDailyBarsFromStore(
+	ctx context.Context, symbol, start, end string, limit int, basis model.AdjustmentBasis,
+	coverageEvidence DailyBarCoverageEvidence,
+) (bars []model.DailyBar, hit bool, warnings []string, evidence DailyBarCoverageEvidence, served bool, err error) {
+	stored, gaps, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
+	if !ok {
+		return nil, false, nil, coverageEvidence, false, nil
+	}
+	if complete {
+		// 库已完整覆盖请求区间，完全不查网络。
+		if s.logger != nil {
+			s.logger.Info("daily-bar request served entirely from MariaDB incremental store", "symbol", symbol, "adjustment", basis, "bars", len(stored))
+		}
+		coverageOK, coverageWarnings, storeEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(stored))
+		applyDailyBarCoverageWarnings(stored, coverageWarnings)
+		if !coverageOK {
+			// 库内日期已完整、但覆盖率仍不足（例如库内数据本身是 partial 落库），
+			// 此时缺口区间为空，无法增量补齐；回退到全量路径重新拉取。
+			if s.logger != nil {
+				s.logger.Warn("daily-bar incremental store has complete dates but insufficient coverage; falling back to full provider fetch", "symbol", symbol, "adjustment", basis, "stored", len(stored))
+			}
+			return nil, false, nil, coverageEvidence, false, nil
+		}
+		warnings := dedupeStrings(append([]string{"daily_bars_served_from_mariadb_incremental"}, coverageWarnings...))
+		return stored, false, warnings, storeEvidence, true, nil
+	}
+	if len(gaps) == 0 {
+		return nil, false, nil, coverageEvidence, false, nil
+	}
+	return s.incrementalFetchAndMerge(ctx, symbol, start, end, gaps, limit, basis, stored, coverageEvidence)
+}
+
+// incrementalFetchAndMerge 逐个缺失区间调用 Provider，并合并已补齐的数据。
+// 将补齐的缺口数据与库内已有数据合并后落库返回。任何一步失败都返回 served=false，
+// 由调用方回退到原有全量 Provider 路径，不引入新的失败模式。
+func (s *DataService) incrementalFetchAndMerge(
+	ctx context.Context, symbol, start, end string, gaps []dailyBarDateRange, limit int,
+	basis model.AdjustmentBasis, stored []model.DailyBar, coverageEvidence DailyBarCoverageEvidence,
+) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, bool, error) {
+	merged := append([]model.DailyBar(nil), stored...)
+	var allWarnings []string
+	var finalEvidence = coverageEvidence
+	for _, gap := range gaps {
+		bars, _, warnings, evidence, served, err := s.incrementalFetchAndMergeGap(
+			ctx, symbol, start, end, gap.start, gap.end, limit, basis, merged, finalEvidence,
+		)
+		if err != nil {
+			return nil, false, nil, coverageEvidence, false, err
+		}
+		if !served {
+			return nil, false, nil, coverageEvidence, false, fmt.Errorf(
+				"incremental daily bars: failed to fill missing range [%s, %s]", gap.start, gap.end,
+			)
+		}
+		merged, allWarnings, finalEvidence = bars, append(allWarnings, warnings...), evidence
+	}
+
+	// Provider 可能只返回缺口中的部分日期；重新读库确认所有交易日都已补齐，
+	// 避免把部分结果误报为成功，也避免失败后重新请求整个区间。
+	_, remainingGaps, complete, ok := s.incrementalDailyBarGap(ctx, symbol, start, end, limit, basis)
+	if !ok {
+		return nil, false, nil, coverageEvidence, false, errors.New("incremental daily bars: unable to verify persisted coverage")
+	}
+	if !complete {
+		return nil, false, nil, coverageEvidence, false, fmt.Errorf(
+			"incremental daily bars: missing trading dates remain after fetch: %+v", remainingGaps,
+		)
+	}
+	coverageOK, coverageWarnings, verifiedEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(merged))
+	if !coverageOK {
+		return nil, false, nil, coverageEvidence, false, errors.New("incremental daily bars: persisted coverage is insufficient")
+	}
+	applyDailyBarCoverageWarnings(merged, coverageWarnings)
+	allWarnings = append(allWarnings, coverageWarnings...)
+	finalEvidence = verifiedEvidence
+	return merged, false, dedupeStrings(allWarnings), finalEvidence, true, nil
+}
+
+func (s *DataService) incrementalFetchAndMergeGap(
+	ctx context.Context, symbol, start, end, gapStart, gapEnd string, limit int,
+	basis model.AdjustmentBasis, stored []model.DailyBar, coverageEvidence DailyBarCoverageEvidence,
+) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, bool, error) {
+	var fetchErrors []string
+	fetchID := newFetchIDAt(s.nowUTC())
+	for i, p := range s.barProviders {
+		if err := ctx.Err(); err != nil {
+			return nil, false, nil, coverageEvidence, false, err
+		}
+		breakerKey := p.Name() + ":daily_bars"
+		if !s.breaker.Allow(breakerKey) {
+			fetchErrors = append(fetchErrors, p.Name()+": daily-bars circuit breaker open")
+			continue
+		}
+		fetched, e := retryBars(ctx, s.retries, func(callCtx context.Context) ([]model.DailyBar, error) {
+			return p.FetchDailyBars(callCtx, symbol, gapStart, gapEnd, limit, basis)
+		})
+		if ctx.Err() != nil {
+			s.breaker.Abandon(breakerKey)
+			return nil, false, nil, coverageEvidence, false, ctx.Err()
+		}
+		if e != nil {
+			if isUnsupportedDailyBarAdjustmentError(e) {
+				s.breaker.Abandon(breakerKey)
+				_, safeError := providerFailureSummary(e)
+				fetchErrors = append(fetchErrors, p.Name()+": "+safeError)
+				continue
+			}
+			recordProviderCallFailure(s.breaker, breakerKey, e)
+			safeError := s.logProviderFailure(fetchID, "daily_bars", symbol, p.Name(), e)
+			fetchErrors = append(fetchErrors, p.Name()+": "+safeError)
+			continue
+		}
+		receivedAt := s.nowUTC()
+		if len(fetched) == 0 {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": empty daily-bar response without error")
+			continue
+		}
+		// 最小契约校验：来源、symbol、复权口径必须一致，否则不能与库内数据合并。
+		contractOK := true
+		for _, bar := range fetched {
+			source := strings.TrimSpace(bar.Source)
+			if source != "" && source != p.Name() {
+				contractOK = false
+				break
+			}
+			if strings.TrimSpace(bar.Symbol) != "" {
+				ps, serr := normalize.NormalizeSymbol(bar.Symbol)
+				if serr != nil || ps != symbol {
+					contractOK = false
+					break
+				}
+			}
+			if bar.AdjustmentBasis != basis {
+				contractOK = false
+				break
+			}
+			if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
+				contractOK = false
+				break
+			}
+			if !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
+				contractOK = false
+				break
+			}
+		}
+		if !contractOK {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": incremental gap response failed contract validation")
+			continue
+		}
+		for j := range fetched {
+			if strings.TrimSpace(fetched[j].Symbol) == "" {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "provider_symbol_missing_assumed_from_request")
+			}
+			fetched[j].Symbol = symbol
+			if strings.TrimSpace(fetched[j].Source) == "" {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "provider_source_missing_assumed_from_provider_name")
+			}
+			fetched[j].Source = p.Name()
+			fetched[j].SourceVersion = strings.TrimSpace(fetched[j].SourceVersion)
+			fetched[j].RequestID = fetchID
+			fetched[j].FetchedAt = receivedAt
+			if fetched[j].NormalizationVer == "" {
+				fetched[j].NormalizationVer = normalize.Version
+			}
+			if fetched[j].Amount == nil {
+				degradeQualityStatus(&fetched[j].QualityStatus)
+				appendReasonOnce(&fetched[j].QualityReasons, "amount_missing_from_provider")
+			}
+			if i > 0 {
+				fetched[j].FallbackFrom = s.barProviders[0].Name()
+				fetched[j].FallbackReason = strings.Join(fetchErrors, "; ")
+			}
+		}
+		// 合并库内已有 + 本次补齐，再整体校验排序去重。
+		merged := append(append([]model.DailyBar(nil), stored...), fetched...)
+		merged, mergedWarnings := normalize.ValidateAndSortBars(symbol, merged, start, end, limit)
+		if len(merged) == 0 {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": merged incremental series failed validation")
+			continue
+		}
+		adjustmentWarnings, adjustmentErr := applyDailyBarAdjustmentMetadataQualityAt(merged, basis, s.nowUTC())
+		if adjustmentErr != nil {
+			s.breaker.ContractFailure(breakerKey)
+			fetchErrors = append(fetchErrors, p.Name()+": "+adjustmentErr.Error())
+			continue
+		}
+		mergedWarnings = append(mergedWarnings, adjustmentWarnings...)
+		// 落库补齐的缺口数据（stored 已在库中，只需写 fetched）。
+		if s.store == nil {
+			return nil, false, nil, coverageEvidence, false, errors.New("persist incremental daily bars: store is unavailable")
+		}
+		if werr := s.store.UpsertBars(ctx, fetched); werr != nil {
+			if s.logger != nil {
+				s.logger.Error("persist incremental daily bars failed", "symbol", symbol, "source", p.Name(), "error", werr)
+			}
+			return nil, false, nil, coverageEvidence, false, fmt.Errorf("persist incremental daily bars: %w", werr)
+		}
+		_, coverageWarnings, mergedEvidence := s.dailyBarCoverageEvidence(ctx, start, end, limit, len(merged))
+		mergedWarnings = append(mergedWarnings, coverageWarnings...)
+		applyDailyBarCoverageWarnings(merged, coverageWarnings)
+		mergedWarnings = dedupeStrings(append(mergedWarnings, "daily_bars_served_from_mariadb_incremental"))
+		s.breaker.Success(breakerKey)
+		return merged, false, dedupeStrings(mergedWarnings), mergedEvidence, true, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, nil, coverageEvidence, false, err
+	}
+	// 增量补齐未成功（无 Provider 返回可用缺口数据），回退到全量路径，
+	// 由原有逻辑决定最终结果，不引入新的失败模式。
+	return nil, false, nil, coverageEvidence, false, nil
+}
+
+// dailyBarsWindowStart 把"只给了 limit 没给起点"的请求归一化为显式起点。
+//
+// 窗口取 3 倍自然日再加 10 天缓冲：一年约 250 个交易日，自然日与交易日之比
+// 约 1.45，3 倍足以覆盖周末、长假与个别停牌，保证 provider 返回后再按 limit
+// 截断时不会少于请求根数。
+func dailyBarsWindowStart(end string, limit int) (string, error) {
+	parsedEnd, err := time.Parse("2006-01-02", end)
+	if err != nil || parsedEnd.Format("2006-01-02") != end {
+		return "", fmt.Errorf("invalid end date %q", end)
+	}
+	windowDays := limit*3 + 10
+	if windowDays < 30 {
+		windowDays = 30
+	}
+	if windowDays > 365*50 {
+		windowDays = 365 * 50
+	}
+	return parsedEnd.AddDate(0, 0, -windowDays).Format("2006-01-02"), nil
 }
 
 func newFetchID() string {
@@ -4169,8 +5110,11 @@ func absDuration(d time.Duration) time.Duration {
 
 var (
 	ErrDailyBarsAsOfUnavailable = errors.New("daily-bar point-in-time storage is not enabled")
-	ErrDailyBarsAsOfNotFound    = errors.New("no coherent daily-bar revisions were recorded by the requested as_of time")
-	ErrPITStorageFailure        = errors.New("point-in-time revision storage query failed")
+	// ErrDailyBarsAsOfNotFound 是输入缺口哨兵，权威定义在 app 包：
+	// Application 层要用同一个哨兵把"缺 PIT 日线"分类成输入不可用，
+	// 又不能反向依赖 Service 实现包。此处保留别名以兼容既有 errors.Is 调用方。
+	ErrDailyBarsAsOfNotFound = app.ErrDailyBarsPITNotFound
+	ErrPITStorageFailure     = errors.New("point-in-time revision storage query failed")
 )
 
 func wrapPITStorageFailure(err error) error {
@@ -4186,16 +5130,65 @@ func wrapPITStorageFailure(err error) error {
 // DailyBarsAsOf reconstructs a single source-coherent bar series from locally recorded revisions.
 // It never calls a live Provider and never substitutes the current-value table.
 func (s *DataService) DailyBarsAsOf(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, error) {
-	bars, warnings, _, err := s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf)
+	bars, warnings, _, err := s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, nil)
 	return bars, warnings, err
 }
 
 // DailyBarsAsOfWithCoverageEvidence 返回 PIT 日线及同一历史日历版本的覆盖率证据。
 func (s *DataService) DailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
-	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf)
+	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, nil)
 }
 
-func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
+// DailyBarsAsOfWithCoverageEvidenceFromSources reconstructs PIT bars only from the
+// explicit, canonical provider allowlist captured by the calling ResourcePolicy.
+func (s *DataService) DailyBarsAsOfWithCoverageEvidenceFromSources(
+	ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis,
+	asOf time.Time, allowedSources []string,
+) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
+	if !validDailyBarSourceAllowlist(allowedSources) {
+		return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+			errors.New("provider-constrained PIT daily bars require a canonical source allowlist")
+	}
+	if s == nil {
+		return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+			ErrDailyBarsAsOfUnavailable
+	}
+	available := make(map[string]struct{}, len(s.barProviders))
+	for _, provider := range s.barProviders {
+		if provider != nil {
+			available[provider.Name()] = struct{}{}
+		}
+	}
+	for _, source := range allowedSources {
+		if _, exists := available[source]; !exists {
+			return nil, nil, DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown},
+				fmt.Errorf("requested daily-bar source %q is not an active Data Provider", source)
+		}
+	}
+	return s.dailyBarsAsOfWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis, asOf, append([]string(nil), allowedSources...))
+}
+
+func validDailyBarSourceAllowlist(values []string) bool {
+	if len(values) == 0 {
+		return false
+	}
+	for index, value := range values {
+		if value == "" || strings.TrimSpace(value) != value {
+			return false
+		}
+		for _, char := range value {
+			if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
+				return false
+			}
+		}
+		if index > 0 && values[index-1] >= value {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis, asOf time.Time, allowedSources []string) ([]model.DailyBar, []string, DailyBarCoverageEvidence, error) {
 	coverageEvidence := DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown}
 	if s == nil {
 		return nil, nil, coverageEvidence, ErrDailyBarsAsOfUnavailable
@@ -4249,29 +5242,100 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if basis != model.AdjustmentNone {
 		storageBasis = model.AdjustmentNone
 	}
-	revisions, err := s.store.ListBarsAsOf(ctx, symbol, start, end, storageBasis, asOf, limit)
+	var revisions []model.DailyBar
+	if len(allowedSources) > 0 {
+		revisions, err = s.store.ListBarsAsOfFromSources(ctx, symbol, start, end, storageBasis, asOf, limit, allowedSources)
+	} else {
+		revisions, err = s.store.ListBarsAsOf(ctx, symbol, start, end, storageBasis, asOf, limit)
+	}
 	if err != nil {
 		return nil, nil, coverageEvidence, wrapPITStorageFailure(err)
 	}
-	candidates := make([]model.DailyBar, 0, len(revisions))
+	storedRevisionCount := len(revisions)
+	var warnings []string
+	var ambiguityDetail string
+	var unknownProviderTimeCount, afterCutoffProviderTimeCount int
+	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		if symbolErr != nil || candidateSymbol != symbol || bar.AdjustmentBasis != storageBasis ||
-			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) ||
-			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.FetchedAt.After(asOf) ||
-			bar.NormalizedAt.After(asOf) || bar.SystemObservedAt == nil || bar.SystemObservedAt.After(asOf) {
+			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
+			continue
+		}
+		// ProviderTime 是来源业务可用时间，必须不晚于研究 cutoff。
+		// FetchedAt/NormalizedAt/SystemObservedAt/RecordedAt 仅作审计，晚采集本身不拒绝历史事实。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
+			unknownProviderTimeCount++
+			// 保留未知时间修订参与同来源内容冲突检查；不能先丢弃它，再把旧版本误当成确定的最新历史值。
+			eligibleRevisions = append(eligibleRevisions, bar)
+			continue
+		}
+		if bar.ProviderTime.UTC().After(asOf.UTC()) {
+			afterCutoffProviderTimeCount++
+			continue
+		}
+		eligibleRevisions = append(eligibleRevisions, bar)
+	}
+	if unknownProviderTimeCount > 0 {
+		warnings = append(warnings, "daily_bar_source_business_available_time_unknown")
+	}
+	if afterCutoffProviderTimeCount > 0 {
+		warnings = append(warnings, "daily_bar_source_business_available_time_after_research_cutoff")
+	}
+	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
+	candidates := make([]model.DailyBar, 0, len(revisions))
+	for _, bar := range revisions {
+		// 仅当同内容修订中存在已知来源时间，或该修订自身有来源时间时，才可进入 PIT 候选。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() ||
+			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
 			continue
 		}
 		candidates = append(candidates, bar)
 	}
 	coherent, coherenceErr := coherentStoredSeries(candidates, storageBasis)
-	if len(coherent) == 0 {
-		if coherenceErr != "" {
-			return nil, nil, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound, coherenceErr)
-		}
-		return nil, nil, coverageEvidence, ErrDailyBarsAsOfNotFound
+	var sourceTimeDiagnostics []string
+	if unknownProviderTimeCount > 0 {
+		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
+			fmt.Sprintf("source_business_available_time_unknown=%d", unknownProviderTimeCount))
 	}
-	bars, warnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
+	if afterCutoffProviderTimeCount > 0 {
+		sourceTimeDiagnostics = append(sourceTimeDiagnostics,
+			fmt.Sprintf("source_business_available_time_after_research_cutoff=%d", afterCutoffProviderTimeCount))
+	}
+	if len(sourceTimeDiagnostics) > 0 {
+		detail := strings.Join(sourceTimeDiagnostics, "; ")
+		if coherenceErr == "" {
+			coherenceErr = detail
+		} else {
+			coherenceErr = detail + "; " + coherenceErr
+		}
+	}
+	ambiguousRevisionCount := ambiguousRevisionCounts[func() string {
+		if len(coherent) > 0 {
+			return coherent[0].Source
+		}
+		return ""
+	}()]
+	if len(coherent) == 0 {
+		for _, count := range ambiguousRevisionCounts {
+			ambiguousRevisionCount += count
+		}
+	}
+	if ambiguousRevisionCount > 0 {
+		warnings = append(warnings, "daily_bar_source_revision_ambiguous")
+		ambiguityDetail = fmt.Sprintf("%d selected-source/trade-date revision group(s) have conflicting business values and no verified source revision time", ambiguousRevisionCount)
+		if coherenceErr != "" {
+			coherenceErr = ambiguityDetail + "; " + coherenceErr
+		} else {
+			coherenceErr = ambiguityDetail
+		}
+	}
+	if len(coherent) == 0 {
+		return nil, warnings, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
+			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, storedRevisionCount, len(candidates), coherenceErr))
+	}
+	bars, normalizationWarnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
+	warnings = append(warnings, normalizationWarnings...)
 	if basis != model.AdjustmentNone {
 		// 因子是稀疏的公司行动事件记录；重建区间首根 K 线时也需要读取 start 之前最近一次已知因子。
 		// 空 start 只扩大事件历史读取范围，as_of 可见性仍由 Repository 与 Service 双重限制。
@@ -4358,6 +5422,22 @@ func applyDailyBarAdjustmentMetadataQualityAt(bars []model.DailyBar, basis model
 			appendReasonOnce(&bars[index].QualityReasons, "daily_bar_adjustment_reference_date_unverified")
 			warnings = append(warnings, "daily_bar_adjustment_reference_date_unverified")
 		}
+		if basis == model.AdjustmentBackward && referenceDate == "" && !hasVerifiedProviderBackwardAnchor(method) {
+			degradeQualityStatus(&bars[index].QualityStatus)
+			appendReasonOnce(&bars[index].QualityReasons, "daily_bar_adjustment_reference_anchor_unverified")
+			warnings = append(warnings, "daily_bar_adjustment_reference_anchor_unverified")
+		}
 	}
 	return dedupeStrings(warnings), nil
+}
+
+// hasVerifiedProviderBackwardAnchor 只允许已由 Provider 官方复权公式确认的固定后复权锚点。
+// 未列入的 method 必须提供明确 reference date；不能把未知锚点当作通用 HFQ 累积因子。
+func hasVerifiedProviderBackwardAnchor(method string) bool {
+	switch strings.TrimSpace(method) {
+	case "tushare_adj_factor_hfq_v1", "baostock_pct_change":
+		return true
+	default:
+		return false
+	}
 }

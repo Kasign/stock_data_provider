@@ -1097,7 +1097,7 @@ func TestDailyBarsCacheWithoutSourceVersionIsBypassed(t *testing.T) {
 	}
 }
 
-func TestCoherentStoredSeriesUsesStableTieBreakers(t *testing.T) {
+func TestCoherentStoredSeriesUsesBusinessCoverageAndStableTieBreakers(t *testing.T) {
 	oldFetch := time.Date(2026, 10, 27, 8, 0, 0, 0, time.UTC)
 	newFetch := time.Date(2026, 10, 28, 8, 0, 0, 0, time.UTC)
 	makeSeries := func(source, version string, fetched time.Time) []model.DailyBar {
@@ -1118,12 +1118,24 @@ func TestCoherentStoredSeriesUsesStableTieBreakers(t *testing.T) {
 		if len(got) > 0 {
 			source = got[0].Source
 		}
-		if reason != "" || len(got) != 2 || source != "tencent" {
-			t.Fatalf("equal-coverage groups must prefer latest fetched series regardless of input order: source=%q bars=%+v reason=%s", source, got, reason)
+		if reason != "" || len(got) != 2 || source != "eastmoney" {
+			t.Fatalf("equal business coverage must not prefer a source merely because it was fetched later: source=%q bars=%+v reason=%s", source, got, reason)
 		}
 	}
 
-	// 最新交易日优先于单纯的行数：较长但明显过期的序列不能遮蔽较新的来源序列。
+	// 相同业务日期与覆盖度下，质量优先于采集时间和字典序。
+	qualityOlder := makeSeries("eastmoney", "eastmoney-bars-v1", oldFetch)
+	qualityNewer := makeSeries("tencent", "tencent-bars-v1", newFetch)
+	for index := range qualityOlder {
+		qualityOlder[index].QualityStatus = model.QualityDegraded
+		qualityNewer[index].QualityStatus = model.QualityValid
+	}
+	got, reason := coherentStoredSeries(append(qualityOlder, qualityNewer...), model.AdjustmentNone)
+	if reason != "" || len(got) != 2 || got[0].Source != "tencent" {
+		t.Fatalf("equal business coverage must prefer higher-quality data, not latest collection: bars=%+v reason=%s", got, reason)
+	}
+
+	// 最新交易日优先于单纯的行数：较长但业务日期过期的序列不能遮蔽更新的来源序列。
 	olderLong := []model.DailyBar{
 		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-18", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
 		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-19", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
@@ -1133,21 +1145,21 @@ func TestCoherentStoredSeriesUsesStableTieBreakers(t *testing.T) {
 		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-21", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
 		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-22", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
 	}
-	got, reason := coherentStoredSeries(append(append([]model.DailyBar(nil), olderLong...), newerShort...), model.AdjustmentNone)
+	got, reason = coherentStoredSeries(append(append([]model.DailyBar(nil), olderLong...), newerShort...), model.AdjustmentNone)
 	if reason != "" || len(got) != 2 || got[0].Source != "tencent" {
-		t.Fatalf("newest coherent series must win over older series with more rows: bars=%+v reason=%s", got, reason)
+		t.Fatalf("newest business trade date must win over an older series with more rows: bars=%+v reason=%s", got, reason)
 	}
 
-	// 同一采集时刻和覆盖度仍打平时，按分组 key 字典序稳定决胜。
+	// 最新业务日期和覆盖度都打平时，按分组 key 字典序稳定决胜，不看采集时间。
 	equalFetchTencent := makeSeries("tencent", "tencent-bars-v1", newFetch)
-	equalFetchEastmoney := makeSeries("eastmoney", "eastmoney-bars-v1", newFetch)
+	equalFetchEastmoney := makeSeries("eastmoney", "eastmoney-bars-v1", oldFetch)
 	got, reason = coherentStoredSeries(append(equalFetchTencent, equalFetchEastmoney...), model.AdjustmentNone)
 	source := ""
 	if len(got) > 0 {
 		source = got[0].Source
 	}
 	if reason != "" || len(got) != 2 || source != "eastmoney" {
-		t.Fatalf("fully tied groups must use deterministic lexical key ordering: source=%q bars=%+v reason=%s", source, got, reason)
+		t.Fatalf("fully tied business groups must use deterministic lexical key ordering: source=%q bars=%+v reason=%s", source, got, reason)
 	}
 }
 
@@ -3421,6 +3433,90 @@ func TestDailyBarAdjustmentMetadataAllowsCumulativeHFQWithoutReferenceDate(t *te
 	}
 }
 
+func TestDailyBarAdjustmentMetadataAllowsKnownBackwardAnchorsWithoutReferenceDate(t *testing.T) {
+	for _, method := range []string{"tushare_adj_factor_hfq_v1", "baostock_pct_change"} {
+		t.Run(method, func(t *testing.T) {
+			bar := model.DailyBar{
+				TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentBackward,
+				AdjustmentMethod: method, QualityStatus: model.QualityValid,
+			}
+			warnings, err := applyDailyBarAdjustmentMetadataQuality([]model.DailyBar{bar}, model.AdjustmentBackward)
+			if err != nil || len(warnings) != 0 || bar.QualityStatus != model.QualityValid {
+				t.Fatalf("verified provider-defined backward anchor should remain valid without a date: bar=%+v warnings=%v err=%v", bar, warnings, err)
+			}
+		})
+	}
+}
+
+func TestDailyBarAdjustmentMetadataDegradesUnknownBackwardAnchorsWithoutReferenceDate(t *testing.T) {
+	methods := []string{
+		"eastmoney_fqt_2",
+		"hithink_api_backward",
+		"tickflow_api_backward",
+		"tencent_hfqday",
+	}
+	for _, method := range methods {
+		t.Run(method, func(t *testing.T) {
+			bars := []model.DailyBar{{
+				TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentBackward,
+				AdjustmentMethod: method, QualityStatus: model.QualityValid,
+			}}
+			warnings, err := applyDailyBarAdjustmentMetadataQuality(bars, model.AdjustmentBackward)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bars[0].QualityStatus != model.QualityDegraded ||
+				!containsTestWarning(bars[0].QualityReasons, "daily_bar_adjustment_reference_anchor_unverified") ||
+				!containsTestWarning(warnings, "daily_bar_adjustment_reference_anchor_unverified") {
+				t.Fatalf("backward adjustment with unknown anchor must be degraded: bar=%+v warnings=%v", bars[0], warnings)
+			}
+		})
+	}
+}
+
+func TestDailyBarAdjustmentMetadataAcceptsUnknownBackwardMethodWithExplicitReferenceDate(t *testing.T) {
+	bar := model.DailyBar{
+		TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentBackward,
+		AdjustmentMethod: "hithink_api_backward", AdjustmentRefDate: "2026-10-20",
+		QualityStatus: model.QualityValid,
+	}
+	warnings, err := applyDailyBarAdjustmentMetadataQuality([]model.DailyBar{bar}, model.AdjustmentBackward)
+	if err != nil || len(warnings) != 0 || bar.QualityStatus != model.QualityValid {
+		t.Fatalf("an explicit backward reference date should verify an otherwise unknown method: bar=%+v warnings=%v err=%v", bar, warnings, err)
+	}
+}
+
+func TestDailyBarsCacheDegradesBackwardSeriesWithoutVerifiedAnchor(t *testing.T) {
+	mem := newMemoryCache()
+	volume := int64(1000)
+	amount := 10500.0
+	now := time.Now().UTC()
+	bar := model.DailyBar{
+		SourceVersion: "test-v1", Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount,
+		AdjustmentBasis: model.AdjustmentBackward, AdjustmentMethod: "hithink_api_backward", Source: "hithink",
+		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
+		NormalizationVer: normalize.Version, FetchedAt: now, NormalizedAt: now,
+	}
+	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{bar}, "warnings": []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := time.Now().In(marketLocation()).Format("2006-01-02")
+	cacheKey := "md:v5:bars:600519.SH::" + end + ":backward_adjusted:1"
+	mem.values[cacheKey] = payload
+	s := New(nil, mem, nil, time.Second, time.Minute, 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	bars, hit, warnings, err := s.DailyBars(context.Background(), "600519.SH", "", end, 1, model.AdjustmentBackward)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hit || len(bars) != 1 || bars[0].QualityStatus != model.QualityDegraded ||
+		!containsTestWarning(bars[0].QualityReasons, "daily_bar_adjustment_reference_anchor_unverified") ||
+		!containsTestWarning(warnings, "daily_bar_adjustment_reference_anchor_unverified") {
+		t.Fatalf("cached backward bars without a verified anchor must be degraded: hit=%t bars=%+v warnings=%v", hit, bars, warnings)
+	}
+}
+
 func TestDailyBarsCacheDegradesForwardSeriesWithoutReferenceDate(t *testing.T) {
 	mem := newMemoryCache()
 	volume := int64(1000)
@@ -3929,5 +4025,112 @@ func TestMarketDateNormalizationUsesInjectedClock(t *testing.T) {
 				t.Fatalf("默认交易日 = %s，期望 2026-11-18", got)
 			}
 		})
+	}
+}
+
+func TestDailyBarsAsOfWithCoverageEvidenceFromSourcesRejectsInactiveProvider(t *testing.T) {
+	service := &DataService{}
+	_, _, _, err := service.DailyBarsAsOfWithCoverageEvidenceFromSources(
+		context.Background(), "600036.SH", "2026-10-01", "2026-10-30", 20,
+		model.AdjustmentNone, time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
+		[]string{"eastmoney"},
+	)
+	if err == nil || !strings.Contains(err.Error(), "not an active Data Provider") {
+		t.Fatalf("inactive Data Provider must be rejected, got %v", err)
+	}
+}
+
+type countedDailyBarsProvider struct {
+	name  string
+	bars  []model.DailyBar
+	calls int
+}
+
+func (p *countedDailyBarsProvider) Name() string { return p.name }
+
+func (p *countedDailyBarsProvider) FetchDailyBars(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, error) {
+	p.calls++
+	return append([]model.DailyBar(nil), p.bars...), nil
+}
+
+func dailyBarsForCoverageFallbackTest(sourceVersion string, tradeDates []string) []model.DailyBar {
+	bars := make([]model.DailyBar, 0, len(tradeDates))
+	for _, tradeDate := range tradeDates {
+		bar := dailyBarForVersionContractTest(sourceVersion, tradeDate)
+		bar.AdjustmentBasis = model.AdjustmentNone
+		bar.QualityStatus = model.QualityValid
+		bars = append(bars, bar)
+	}
+	return bars
+}
+
+func newDailyBarsCoverageFallbackService(primary, fallback *countedDailyBarsProvider, tradeDates []string) *DataService {
+	tradingDateSet := make(map[string]struct{}, len(tradeDates))
+	for _, tradeDate := range tradeDates {
+		tradingDateSet[tradeDate] = struct{}{}
+	}
+	startDate, _ := time.Parse("2006-01-02", tradeDates[0])
+	endDate, _ := time.Parse("2006-01-02", tradeDates[len(tradeDates)-1])
+	calendarDays := make([]model.TradingCalendarDay, 0, int(endDate.Sub(startDate).Hours()/24)+1)
+	for day := startDate; !day.After(endDate); day = day.AddDate(0, 0, 1) {
+		date := day.Format("2006-01-02")
+		_, isTradingDay := tradingDateSet[date]
+		calendarDays = append(calendarDays, model.TradingCalendarDay{Date: date, IsTradingDay: isTradingDay})
+	}
+	calendar := &testTradingCalendarProvider{snapshot: &model.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: tradeDates[0], EndDate: tradeDates[len(tradeDates)-1],
+		TotalDays: len(calendarDays), TradingDays: len(tradeDates), Items: calendarDays,
+		Source: "calendar-test", SourceVersion: "fixture-v1", CalendarRef: "calendar:coverage-fallback-test",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
+	}}
+	svc := NewWithCapabilities([]provider.NamedProvider{primary, fallback}, nil,
+		[]provider.DailyBarProvider{primary, fallback}, nil, nil, time.Second, time.Minute, 1, 20,
+		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Minute}, nil)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendar})
+	return svc
+}
+
+func TestDailyBarsContinuesAfterCoverageThresholdUntilCompleteProvider(t *testing.T) {
+	tradeDates := []string{"2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14"}
+	primary := &countedDailyBarsProvider{name: "eastmoney", bars: dailyBarsForCoverageFallbackTest("eastmoney-daily-bars-v1", tradeDates[:7])}
+	fallback := &countedDailyBarsProvider{name: "tencent", bars: dailyBarsForCoverageFallbackTest("tencent-daily-bars-v1", tradeDates)}
+	svc := newDailyBarsCoverageFallbackService(primary, fallback, tradeDates)
+
+	got, hit, warnings, err := svc.DailyBars(context.Background(), "600519.SH", tradeDates[0], tradeDates[len(tradeDates)-1], 10, model.AdjustmentNone)
+	if err != nil || hit {
+		t.Fatalf("DailyBars returned hit=%v err=%v", hit, err)
+	}
+	if primary.calls != 1 || fallback.calls != 1 {
+		t.Fatalf("both providers must be tried after a 7/10 covered-but-incomplete response: primary=%d fallback=%d", primary.calls, fallback.calls)
+	}
+	if len(got) != 10 || got[0].Source != "tencent" || got[len(got)-1].Source != "tencent" {
+		t.Fatalf("complete fallback series must be returned without mixing providers: %+v", got)
+	}
+	if containsTestWarning(warnings, "daily_bar_coverage_uses_weekday_estimate_calendar_unavailable") {
+		t.Fatalf("test must exercise the validated exchange calendar: %v", warnings)
+	}
+	if !containsTestWarning(warnings, "daily_bar_provider_fallback_used") {
+		t.Fatalf("fallback usage must be visible in response warnings: %v", warnings)
+	}
+}
+
+func TestDailyBarsReturnsBestCoveredPartialWhenNoProviderCompletesWindow(t *testing.T) {
+	tradeDates := []string{"2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-12", "2026-10-13", "2026-10-14"}
+	primary := &countedDailyBarsProvider{name: "eastmoney", bars: dailyBarsForCoverageFallbackTest("eastmoney-daily-bars-v1", tradeDates[:7])}
+	fallback := &countedDailyBarsProvider{name: "tencent", bars: dailyBarsForCoverageFallbackTest("tencent-daily-bars-v1", tradeDates[:8])}
+	svc := newDailyBarsCoverageFallbackService(primary, fallback, tradeDates)
+
+	got, hit, warnings, err := svc.DailyBars(context.Background(), "600519.SH", tradeDates[0], tradeDates[len(tradeDates)-1], 10, model.AdjustmentNone)
+	if err != nil || hit {
+		t.Fatalf("DailyBars returned hit=%v err=%v", hit, err)
+	}
+	if primary.calls != 1 || fallback.calls != 1 || len(got) != 8 || got[0].Source != "tencent" {
+		t.Fatalf("best single-provider partial candidate should be returned: primary=%d fallback=%d bars=%+v", primary.calls, fallback.calls, got)
+	}
+	if containsTestWarning(warnings, "daily_bar_coverage_uses_weekday_estimate_calendar_unavailable") {
+		t.Fatalf("test must exercise the validated exchange calendar: %v", warnings)
+	}
+	if !containsTestWarning(warnings, "daily_bar_provider_incomplete_window_retained_while_searching_for_complete_provider") {
+		t.Fatalf("incomplete-window selection must be diagnosed: %v", warnings)
 	}
 }

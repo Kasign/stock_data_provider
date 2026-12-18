@@ -46,7 +46,8 @@ let markAnnouncementPage2Started;
 const announcementPage2Started = new Promise(resolve => { markAnnouncementPage2Started = resolve; });
 try {
   browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  // A 股时间字段按上海时区验收，避免 CI 默认 UTC 与用户本地时区不同造成误判。
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", timezoneId: "Asia/Shanghai" });
   await context.addInitScript(() => {
     localStorage.setItem("stock-provider-webui.settings.v1", JSON.stringify({
       marketBase: "/", analysisBase: "/"
@@ -163,11 +164,15 @@ try {
     return json(503, { error: { message: "unmapped research fixture endpoint" } });
   });
 
+  // 公司资料、财务与公告位于股票详情的「财务与公告」分区；「研究」分区只保留研究入口。
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
   await page.locator('.nav-link[data-view="stocks"]').click();
   await page.locator("#symbol-input").fill("000001.SZ");
-  await page.locator('.nav-link[data-view="research"]').click();
-  await page.locator("#research-view").waitFor({ state: "visible" });
+  await page.evaluate(() => { window.location.hash = "#stock/000001.SZ"; });
+  await page.locator("#stock-view").waitFor({ state: "visible" });
+  await page.locator('[data-subview-tabs="stock"] [data-subview="financial"]').click();
+  await page.locator("#stock-panel-financial").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#stock-research-target")?.textContent.includes("000001.SZ"));
 
   await page.locator("#load-stock-research").click();
   await page.waitForFunction(() =>

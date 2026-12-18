@@ -3,15 +3,85 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	"io/fs"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 
-	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
+	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
+
+func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
+	registry, err := notificationschema.NewRegistry(
+		os.DirFS("../../../doc/notification/schema"),
+		notificationschema.ResourceLimits{MaxEnvelopeBytes: 1 << 20, MaxPayloadBytes: 768 << 10, MaxJSONDepth: 32},
+		notificationPayloadSchemas(),
+	)
+	if err != nil {
+		t.Fatalf("construct Notification schema registry from producer descriptors: %v", err)
+	}
+	for _, eventType := range []string{
+		"researchflow.run.terminal",
+		"quant.risk_decision.changed",
+		"research.event.lifecycle_changed",
+	} {
+		if !registry.HasEventType(eventType) {
+			t.Fatalf("producer schema %q was not registered by Root composition", eventType)
+		}
+	}
+
+	goldenFS := os.DirFS("../../../doc/notification/golden")
+	files, err := fs.ReadDir(goldenFS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	validated := 0
+	for _, file := range files {
+		if file.IsDir() || !strings.HasSuffix(file.Name(), ".golden.json") {
+			continue
+		}
+		raw, err := fs.ReadFile(goldenFS, file.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := registry.ValidateEvent(raw); err != nil {
+			t.Errorf("validate %s: %v", file.Name(), err)
+		}
+		validated++
+	}
+	if validated != 6 {
+		t.Fatalf("expected 6 cross-module Golden events, got %d", validated)
+	}
+}
+
+func TestRequiresResearchflowCompositionForFeedOnEveryServerRole(t *testing.T) {
+	tests := []struct {
+		name           string
+		role           serverconfig.Role
+		ownerSession   bool
+		feedConfigured bool
+		want           bool
+	}{
+		{name: "API without Owner Session or Feed", role: serverconfig.RoleAPI, want: false},
+		{name: "API with Owner Session", role: serverconfig.RoleAPI, ownerSession: true, want: true},
+		{name: "API with Feed", role: serverconfig.RoleAPI, feedConfigured: true, want: true},
+		{name: "Worker without Feed", role: serverconfig.RoleWorker, want: true},
+		{name: "All without Feed", role: serverconfig.RoleAll, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := requiresResearchflowComposition(test.role, test.ownerSession, test.feedConfigured); got != test.want {
+				t.Fatalf("requiresResearchflowComposition() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
 
 func TestNewMigrationRegistryRegistersAvailableModules(t *testing.T) {
 	registry, err := newMigrationRegistry()
@@ -93,18 +163,20 @@ func TestStopConsumersThenCloseResourcesHandlesMissingLifecycle(t *testing.T) {
 }
 
 func TestNewDiagnosticsServiceRegistersNewsParserAndProviderConfigChecks(t *testing.T) {
-	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
+	newsConfig, err := newscontract.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		switch key {
-		case newsconfig.BochaEndpointEnv:
+		case newscontract.BochaEnabledEnv:
+			return "true", true
+		case newscontract.BochaEndpointEnv:
 			return "https://bocha.example/v1/search", true
-		case newsconfig.BochaAPIKeyEnv:
+		case newscontract.BochaAPIKeyEnv:
 			return "test-secret-not-for-diagnostics", true
 		default:
 			return "", false
 		}
 	}))
 	if err != nil {
-		t.Fatalf("newsconfig.Load() error = %v", err)
+		t.Fatalf("newscontract.Load() error = %v", err)
 	}
 	service, err := newDiagnosticsService(nil, servermigration.NewRegistry(), newsConfig, nil, nil)
 	if err != nil {

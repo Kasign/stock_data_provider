@@ -46,10 +46,12 @@ func newLimitPoolFallbackService(providers ...provider.LimitPoolProvider) *DataS
 }
 
 func unknownEmptyLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnapshot {
+	now := time.Now().UTC()
+	providerTimestamp := now.Add(-time.Second)
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: tradeDate, Total: 0, HasData: false,
 		Items: []model.LimitPoolItem{}, Source: source, SourceVersion: "test-v1",
-		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityUnknown,
+		FetchedAt: now, ProviderTimestamp: &providerTimestamp, QualityStatus: model.QualityUnknown,
 		QualityReasons: []string{"empty_limit_pool_cannot_confirm_zero_events_or_unavailable_source"},
 	}
 }
@@ -57,9 +59,11 @@ func unknownEmptyLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnap
 func dataLimitPoolForTest(source, tradeDate string) *model.LimitPoolSnapshot {
 	change := 10.0
 	now := time.Now().UTC()
+	providerTimestamp := now.Add(-time.Second)
 	return &model.LimitPoolSnapshot{
 		PoolType: "up", TradeDate: tradeDate, ProviderReportDate: tradeDate,
-		Total: 1, HasData: true,
+		ProviderTimestamp: &providerTimestamp,
+		Total:             1, HasData: true,
 		Items: []model.LimitPoolItem{{
 			Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", ChangePercent: &change,
 			Source: source, SourceVersion: "test-v1", FetchedAt: now,
@@ -167,5 +171,20 @@ func TestLimitPoolReturnsUnknownWhenAllProvidersExhaustWithoutConfirmedData(t *t
 	}
 	if strings.TrimSpace(got.Source) == "" {
 		t.Fatal("unknown result must preserve the source that returned the unknown empty snapshot")
+	}
+}
+
+func TestLimitPoolStopsFallbackWhenProviderReturnsContextCancellation(t *testing.T) {
+	tradeDate := time.Now().In(marketLocation()).Format("2006-01-02")
+	cancelled := &limitPoolFallbackTestProvider{name: "eastmoney", err: context.Canceled}
+	fallback := &limitPoolFallbackTestProvider{name: "hithink", snapshot: dataLimitPoolForTest("hithink", tradeDate)}
+	svc := newLimitPoolFallbackService(cancelled, fallback)
+
+	_, _, err := svc.LimitPool(context.Background(), "up", tradeDate, 100)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("LimitPool error = %v, want context cancellation", err)
+	}
+	if cancelled.calls != 1 || fallback.calls != 0 {
+		t.Fatalf("provider calls cancelled=%d fallback=%d, want 1/0", cancelled.calls, fallback.calls)
 	}
 }

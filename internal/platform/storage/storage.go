@@ -228,28 +228,10 @@ func dependencyFault(dependency, code, message string, cause error) *fault.Fault
 
 // Migration is an immutable, ordered schema change. Statements are executed
 // individually because MariaDB DDL may implicitly commit.
-type MigrationOperation struct {
-	Kind       string
-	Table      string
-	Name       string
-	Definition string
-	LegacyName string
-	Columns    string
-}
-
-const (
-	MigrationOperationEnsureColumn         = "ensure_column"
-	MigrationOperationEnsureNonUniqueIndex = "ensure_non_unique_index"
-)
-
-// Migration is an immutable, ordered schema change. Statements are executed
-// individually because MariaDB DDL may implicitly commit. Operations express
-// idempotent schema transitions that require information_schema inspection.
 type Migration struct {
 	Version     uint64
 	Description string
 	Statements  []string
-	Operations  []MigrationOperation
 }
 
 // ApplyMigrations applies the complete immutable migration set for one namespace.
@@ -279,27 +261,20 @@ func ApplyMigrations(ctx context.Context, db *sql.DB, namespace string, migratio
 		version BIGINT UNSIGNED NOT NULL,
 		description VARCHAR(255) NOT NULL,
 		checksum CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-		status VARCHAR(16) NOT NULL DEFAULT 'applied',
+		status VARCHAR(16) NOT NULL,
 		failure_statement INT UNSIGNED NOT NULL DEFAULT 0,
-		applied_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-		started_at DATETIME(6) NULL,
+		started_at DATETIME(6) NOT NULL,
 		finished_at DATETIME(6) NULL,
 		failure_code VARCHAR(64) NOT NULL DEFAULT '',
-		PRIMARY KEY (namespace, version)
+		PRIMARY KEY (namespace, version),
+		CONSTRAINT chk_platform_schema_migration_status CHECK (status IN ('running', 'applied', 'failed'))
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
 	if _, err := conn.ExecContext(ctx, createHistory); err != nil {
 		return dependencyFault("sql", "platform.storage.migration_history_failed", "migration history storage is unavailable", err)
 	}
-	// Upgrade history tables created by earlier platform versions without changing
-	// the meaning of the legacy applied_at column.
-	for _, statement := range []string{
-		"ALTER TABLE platform_schema_migrations ADD COLUMN IF NOT EXISTS started_at DATETIME(6) NULL",
-		"ALTER TABLE platform_schema_migrations ADD COLUMN IF NOT EXISTS finished_at DATETIME(6) NULL",
-		"ALTER TABLE platform_schema_migrations ADD COLUMN IF NOT EXISTS failure_code VARCHAR(64) NOT NULL DEFAULT ''",
-	} {
-		if _, err := conn.ExecContext(ctx, statement); err != nil {
-			return dependencyFault("sql", "platform.storage.migration_history_failed", "migration history schema could not be upgraded", err)
-		}
+
+	if err := validateMigrationHistorySchema(ctx, conn); err != nil {
+		return err
 	}
 
 	applied := make(map[uint64]string)
@@ -392,11 +367,6 @@ func ApplyMigrations(ctx context.Context, db *sql.DB, namespace string, migratio
 				return applyFailure(index+1, err)
 			}
 		}
-		for index, operation := range migration.Operations {
-			if err := applyMigrationOperation(ctx, conn, operation); err != nil {
-				return applyFailure(len(migration.Statements)+index+1, err)
-			}
-		}
 		result, err := conn.ExecContext(ctx, `UPDATE platform_schema_migrations
 			SET status = 'applied', failure_statement = 0, failure_code = '',
 				finished_at = CURRENT_TIMESTAMP(6)
@@ -412,6 +382,26 @@ func ApplyMigrations(ctx context.Context, db *sql.DB, namespace string, migratio
 				Dependency:  "sql", Retryable: false, Cause: err,
 			}
 		}
+	}
+	return nil
+}
+
+func validateMigrationHistorySchema(ctx context.Context, conn *sql.Conn) error {
+	var totalColumns, expectedColumns int
+	err := conn.QueryRowContext(ctx, `SELECT COUNT(*),
+		COALESCE(SUM(column_name IN (
+			'namespace', 'version', 'description', 'checksum', 'status',
+			'failure_statement', 'started_at', 'finished_at', 'failure_code'
+		)), 0)
+		FROM information_schema.columns
+		WHERE table_schema = DATABASE() AND table_name = 'platform_schema_migrations'`).Scan(&totalColumns, &expectedColumns)
+	if err != nil {
+		return dependencyFault("sql", "platform.storage.migration_history_schema_invalid", "migration history schema could not be inspected", err)
+	}
+	if totalColumns != 9 || expectedColumns != 9 {
+		return fault.New(fault.ClassConflict, "platform.storage.migration_history_schema_invalid",
+			"migration history schema does not match the current baseline; use a new empty database",
+			fmt.Errorf("found %d columns and %d expected columns; want exactly 9", totalColumns, expectedColumns))
 	}
 	return nil
 }
@@ -480,6 +470,9 @@ func ValidateAppliedMigrations(ctx context.Context, db *sql.DB, namespace string
 		}
 	}()
 
+	if err := validateMigrationHistorySchema(ctx, conn); err != nil {
+		return err
+	}
 	rows, err := conn.QueryContext(ctx, "SELECT version, checksum, status FROM platform_schema_migrations WHERE namespace = ?", namespace)
 	if err != nil {
 		return dependencyFault("sql", "platform.storage.migration_history_failed", "migration history could not be read", err)
@@ -541,100 +534,6 @@ func ValidateAppliedMigrations(ctx context.Context, db *sql.DB, namespace string
 	return nil
 }
 
-func validateMigrationOperation(operation MigrationOperation) error {
-	validIdentifier := func(value string) bool {
-		if value == "" {
-			return false
-		}
-		for _, char := range value {
-			if (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
-				(char >= '0' && char <= '9') || char == '_' {
-				continue
-			}
-			return false
-		}
-		return true
-	}
-	switch operation.Kind {
-	case MigrationOperationEnsureColumn:
-		if !validIdentifier(operation.Table) || !validIdentifier(operation.Name) ||
-			strings.TrimSpace(operation.Definition) == "" || strings.ContainsAny(operation.Definition, "`;") ||
-			operation.LegacyName != "" || operation.Columns != "" {
-			return errors.New("ensure-column migration operation is invalid")
-		}
-	case MigrationOperationEnsureNonUniqueIndex:
-		if !validIdentifier(operation.Table) || !validIdentifier(operation.Name) ||
-			operation.Definition != "" || (operation.LegacyName != "" && !validIdentifier(operation.LegacyName)) {
-			return errors.New("ensure-non-unique-index migration operation is invalid")
-		}
-		columns := strings.Split(operation.Columns, ",")
-		if len(columns) == 0 {
-			return errors.New("index migration operation requires columns")
-		}
-		for _, column := range columns {
-			if !validIdentifier(strings.TrimSpace(column)) {
-				return errors.New("index migration operation contains an invalid column")
-			}
-		}
-	default:
-		return fmt.Errorf("unsupported migration operation kind %q", operation.Kind)
-	}
-	return nil
-}
-
-func applyMigrationOperation(ctx context.Context, conn *sql.Conn, operation MigrationOperation) error {
-	if err := validateMigrationOperation(operation); err != nil {
-		return err
-	}
-	switch operation.Kind {
-	case MigrationOperationEnsureColumn:
-		var count int
-		if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.COLUMNS
-WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?`, operation.Table, operation.Name).Scan(&count); err != nil {
-			return err
-		}
-		if count > 0 {
-			return nil
-		}
-		_, err := conn.ExecContext(ctx, fmt.Sprintf("ALTER TABLE `%s` ADD COLUMN `%s` %s",
-			operation.Table, operation.Name, operation.Definition))
-		return err
-	case MigrationOperationEnsureNonUniqueIndex:
-		if operation.LegacyName != "" && operation.LegacyName != operation.Name {
-			var legacyCount int
-			if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.STATISTICS
-WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?`, operation.Table, operation.LegacyName).Scan(&legacyCount); err != nil {
-				return err
-			}
-			if legacyCount > 0 {
-				if _, err := conn.ExecContext(ctx, fmt.Sprintf("ALTER TABLE `%s` DROP INDEX `%s`", operation.Table, operation.LegacyName)); err != nil {
-					return err
-				}
-			}
-		}
-		var count, nonUnique int
-		if err := conn.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(MAX(NON_UNIQUE), 1)
-FROM information_schema.STATISTICS
-WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?`, operation.Table, operation.Name).Scan(&count, &nonUnique); err != nil {
-			return err
-		}
-		if count > 0 && nonUnique == 0 {
-			if _, err := conn.ExecContext(ctx, fmt.Sprintf("ALTER TABLE `%s` DROP INDEX `%s`", operation.Table, operation.Name)); err != nil {
-				return err
-			}
-			count = 0
-		}
-		if count > 0 {
-			return nil
-		}
-		_, err := conn.ExecContext(ctx, fmt.Sprintf("CREATE INDEX `%s` ON `%s` (%s)",
-			operation.Name, operation.Table, operation.Columns))
-		return err
-	default:
-		return fmt.Errorf("unsupported migration operation kind %q", operation.Kind)
-	}
-}
-
 func requireSingleRowAffected(result sql.Result) error {
 	if result == nil {
 		return errors.New("migration history update returned no result")
@@ -657,7 +556,6 @@ func prepareMigrations(namespace string, migrations []Migration) ([]Migration, m
 	copy(ordered, migrations)
 	for index := range ordered {
 		ordered[index].Statements = append([]string(nil), ordered[index].Statements...)
-		ordered[index].Operations = append([]MigrationOperation(nil), ordered[index].Operations...)
 	}
 	sortMigrations(ordered)
 
@@ -665,8 +563,8 @@ func prepareMigrations(namespace string, migrations []Migration) ([]Migration, m
 	for _, migration := range ordered {
 		if migration.Version == 0 || strings.TrimSpace(migration.Description) == "" ||
 			utf8.RuneCountInString(migration.Description) > 255 ||
-			(len(migration.Statements) == 0 && len(migration.Operations) == 0) {
-			return nil, nil, errors.New("migration version, description and statements or operations are required")
+			len(migration.Statements) == 0 {
+			return nil, nil, errors.New("migration version, description and statements are required")
 		}
 		if _, exists := checksums[migration.Version]; exists {
 			return nil, nil, errors.New("migration versions must be unique")
@@ -678,21 +576,6 @@ func prepareMigrations(namespace string, migrations []Migration) ([]Migration, m
 			}
 			_, _ = hash.Write([]byte(statement))
 			_, _ = hash.Write([]byte{0})
-		}
-		// Empty Operations intentionally add no bytes: checksums for published
-		// statement-only migrations remain byte-for-byte stable.
-		if len(migration.Operations) > 0 {
-			_, _ = hash.Write([]byte("platform-migration-operations-v1"))
-			_, _ = hash.Write([]byte{0})
-			for _, operation := range migration.Operations {
-				if err := validateMigrationOperation(operation); err != nil {
-					return nil, nil, err
-				}
-				for _, value := range []string{operation.Kind, operation.Table, operation.Name, operation.Definition, operation.LegacyName, operation.Columns} {
-					_, _ = hash.Write([]byte(value))
-					_, _ = hash.Write([]byte{0})
-				}
-			}
 		}
 		checksums[migration.Version] = hex.EncodeToString(hash.Sum(nil))
 	}

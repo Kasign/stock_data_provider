@@ -640,11 +640,106 @@ func (p *Hithink) FetchHotStocks(ctx context.Context, rankingType string, limit 
 }
 
 func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string, limit int) (*model.LimitPoolSnapshot, error) {
+	snapshot, _, err := p.fetchLimitPoolPage(ctx, poolType, tradeDate, 1, limit)
+	return snapshot, err
+}
+
+// FetchFullLimitPool 按来源分页契约读取完整涨跌停池。
+// 每页固定读取 100 条；所有分页必须保持总数、页数、数据就绪时间和报告日期一致。
+func (p *Hithink) FetchFullLimitPool(ctx context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error) {
+	const pageSize = 100
+	const maxPages = 100 // 个人使用场景的安全上限：最多 10,000 条证券记录。
+
+	poolType = strings.ToLower(strings.TrimSpace(poolType))
+	if poolType != "up" && poolType != "down" {
+		return nil, fmt.Errorf("同花顺完整涨跌停池只支持 up/down，收到 %q", poolType)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	first, pages, err := p.fetchLimitPoolPage(ctx, poolType, tradeDate, 1, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	if first.Total == 0 {
+		// 空池保留原始 unknown 语义；上层还会结合来源时间及同日另一池判断。
+		return first, nil
+	}
+	expectedPages := (first.Total + pageSize - 1) / pageSize
+	if pages != expectedPages || pages < 1 {
+		return nil, fmt.Errorf("同花顺 %s 完整池分页总数不一致: total=%d pages=%d expected=%d", poolType, first.Total, pages, expectedPages)
+	}
+	if pages > maxPages {
+		return nil, fmt.Errorf("同花顺 %s 完整池超过分页安全上限: pages=%d max=%d", poolType, pages, maxPages)
+	}
+	if first.ProviderTimestamp == nil || first.ProviderReportDate != first.TradeDate {
+		return nil, fmt.Errorf("同花顺 %s 完整池缺少匹配交易日的数据就绪时间", poolType)
+	}
+
+	items := make([]model.LimitPoolItem, 0, first.Total)
+	seen := make(map[string]struct{}, first.Total)
+	appendPage := func(snapshot *model.LimitPoolSnapshot, page int) error {
+		expectedRows := pageSize
+		if remaining := first.Total - (page-1)*pageSize; remaining < expectedRows {
+			expectedRows = remaining
+		}
+		if snapshot.Total != first.Total || snapshot.ProviderReportDate != first.ProviderReportDate ||
+			snapshot.ProviderTimestamp == nil || !snapshot.ProviderTimestamp.Equal(*first.ProviderTimestamp) {
+			return fmt.Errorf("同花顺 %s 完整池第 %d 页与首页来源版本不一致", poolType, page)
+		}
+		if len(snapshot.Items) != expectedRows || snapshot.ProviderReturned != expectedRows {
+			return fmt.Errorf("同花顺 %s 完整池第 %d 页行数不完整: got=%d expected=%d", poolType, page, len(snapshot.Items), expectedRows)
+		}
+		for _, item := range snapshot.Items {
+			if _, exists := seen[item.Symbol]; exists {
+				return fmt.Errorf("同花顺 %s 完整池跨页出现重复证券 %s", poolType, item.Symbol)
+			}
+			seen[item.Symbol] = struct{}{}
+			items = append(items, item)
+		}
+		return nil
+	}
+	if err := appendPage(first, 1); err != nil {
+		return nil, err
+	}
+	for page := 2; page <= pages; page++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		next, nextPages, fetchErr := p.fetchLimitPoolPage(ctx, poolType, tradeDate, page, pageSize)
+		if fetchErr != nil {
+			return nil, fmt.Errorf("同花顺 %s 完整池第 %d 页请求失败: %w", poolType, page, fetchErr)
+		}
+		if nextPages != pages {
+			return nil, fmt.Errorf("同花顺 %s 完整池分页总页数在读取期间发生变化: first=%d page_%d=%d", poolType, pages, page, nextPages)
+		}
+		if err := appendPage(next, page); err != nil {
+			return nil, err
+		}
+		for _, reason := range next.QualityReasons {
+			first.QualityReasons = appendUniqueHithinkReason(first.QualityReasons, reason)
+		}
+		if next.QualityStatus == model.QualityUnknown {
+			first.QualityStatus = model.QualityUnknown
+		} else if next.QualityStatus == model.QualityDegraded && first.QualityStatus == model.QualityValid {
+			first.QualityStatus = model.QualityDegraded
+		}
+	}
+	if len(items) != first.Total {
+		return nil, fmt.Errorf("同花顺 %s 完整池最终覆盖不完整: got=%d total=%d", poolType, len(items), first.Total)
+	}
+	first.Items = items
+	first.ProviderReturned = len(items)
+	first.HasData = true
+	return first, nil
+}
+
+func (p *Hithink) fetchLimitPoolPage(ctx context.Context, poolType, tradeDate string, page, limit int) (*model.LimitPoolSnapshot, int, error) {
 	if p == nil || p.client == nil {
-		return nil, errors.New("同花顺 HTTP client 未配置")
+		return nil, 0, errors.New("同花顺 HTTP client 未配置")
 	}
 	if p.apiKey == "" {
-		return nil, errors.New("同花顺涨跌停池接口需要配置 MARKET_DATA_HITHINK_API_KEY")
+		return nil, 0, errors.New("同花顺涨跌停池接口需要配置 MARKET_DATA_HITHINK_API_KEY")
 	}
 
 	poolType = strings.ToLower(strings.TrimSpace(poolType))
@@ -657,13 +752,16 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	case "broken":
 		endpoint, sortField, sortDir = "/api/a-share/special-data/limit-break-pool", "price_change_ratio_pct", "desc"
 	default:
-		return nil, fmt.Errorf("不支持的同花顺涨跌停池类型 %q；可选 up/down/broken", poolType)
+		return nil, 0, fmt.Errorf("不支持的同花顺涨跌停池类型 %q；可选 up/down/broken", poolType)
+	}
+	if page < 1 {
+		return nil, 0, errors.New("同花顺涨跌停池 page 必须大于等于 1")
 	}
 	if limit <= 0 {
 		limit = 100
 	}
 	if limit > 100 {
-		return nil, errors.New("同花顺涨跌停池单页条数不能超过 100")
+		return nil, 0, errors.New("同花顺涨跌停池单页条数不能超过 100")
 	}
 
 	loc := providerMarketLocation()
@@ -673,10 +771,10 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	}
 	date, err := time.Parse("2006-01-02", rawDate)
 	if err != nil || date.Format("2006-01-02") != rawDate {
-		return nil, fmt.Errorf("无效的同花顺涨跌停池交易日 %q，应为 YYYY-MM-DD", tradeDate)
+		return nil, 0, fmt.Errorf("无效的同花顺涨跌停池交易日 %q，应为 YYYY-MM-DD", tradeDate)
 	}
 	if rawDate > providerNowUTC().In(loc).Format("2006-01-02") {
-		return nil, errors.New("同花顺涨跌停池交易日不能晚于今日")
+		return nil, 0, errors.New("同花顺涨跌停池交易日不能晚于今日")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -684,18 +782,18 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 	dateMS := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, loc).UnixMilli()
 	query := url.Values{
 		"date_ms":    []string{strconv.FormatInt(dateMS, 10)},
-		"page":       []string{"1"},
+		"page":       []string{strconv.Itoa(page)},
 		"size":       []string{strconv.Itoa(limit)},
 		"sort_field": []string{sortField},
 		"sort_dir":   []string{sortDir},
 	}
 	raw, err := p.get(ctx, endpoint, query)
 	if err != nil {
-		return nil, fmt.Errorf("同花顺 %s 池请求失败: %w", map[string]string{"up": "涨停", "down": "跌停", "broken": "炸板"}[poolType], err)
+		return nil, 0, fmt.Errorf("同花顺 %s 池请求失败: %w", map[string]string{"up": "涨停", "down": "跌停", "broken": "炸板"}[poolType], err)
 	}
 	dataRaw, err := hithinkResponseData(raw)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var data struct {
 		Timestamp  *int64 `json:"timestamp"`
@@ -708,41 +806,55 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		Item []map[string]json.RawMessage `json:"item"`
 	}
 	if err := json.Unmarshal(dataRaw, &data); err != nil {
-		return nil, fmt.Errorf("解析同花顺 %s 池失败: %w", map[string]string{"up": "涨停", "down": "跌停", "broken": "炸板"}[poolType], err)
+		return nil, 0, fmt.Errorf("解析同花顺 %s 池失败: %w", map[string]string{"up": "涨停", "down": "跌停", "broken": "炸板"}[poolType], err)
 	}
 	if data.Pagination == nil || data.Pagination.Total == nil || *data.Pagination.Total < 0 {
 		addHithinkFieldIssue(ctx, nil, "pagination_total", "pagination.total", "missing_or_invalid_value", "non-negative provider total", "missing_or_invalid", "", "同花顺涨跌停池分页总数缺失或非法")
-		return nil, errors.New("同花顺涨跌停池响应缺少有效 pagination.total")
+		return nil, 0, errors.New("同花顺涨跌停池响应缺少有效 pagination.total")
 	}
 	total := *data.Pagination.Total
+	pageCount := 0
+	if data.Pagination.Pages != nil {
+		pageCount = *data.Pagination.Pages
+		if pageCount < 0 || (pageCount > 0 && page > pageCount) {
+			return nil, 0, fmt.Errorf("同花顺 %s 池返回非法分页总页数: page=%d pages=%d", poolType, page, pageCount)
+		}
+	}
 	if len(data.Item) > limit || total < len(data.Item) {
 		addHithinkFieldIssue(ctx, nil, "pagination", "pagination.total/item", "count_inconsistent", "returned rows <= requested limit and total >= returned rows", "inconsistent", fmt.Sprintf("total=%d items=%d limit=%d", total, len(data.Item), limit), "同花顺涨跌停池分页总数与当前页返回行数不一致")
-		return nil, fmt.Errorf("同花顺 %s 池分页计数不一致: total=%d items=%d limit=%d", poolType, total, len(data.Item), limit)
+		return nil, 0, fmt.Errorf("同花顺 %s 池分页计数不一致: total=%d items=%d limit=%d", poolType, total, len(data.Item), limit)
 	}
-	if data.Pagination.Page != nil && *data.Pagination.Page != 1 {
-		addHithinkFieldIssue(ctx, nil, "page", "pagination.page", "page_mismatch", "requested page 1", "number", strconv.Itoa(*data.Pagination.Page), "同花顺涨跌停池返回页码与请求不一致")
-		return nil, fmt.Errorf("同花顺 %s 池返回页码不匹配: requested=1 returned=%d", poolType, *data.Pagination.Page)
+	returnedPage := -1
+	if data.Pagination.Page != nil {
+		returnedPage = *data.Pagination.Page
+	}
+	if returnedPage != page {
+		addHithinkFieldIssue(ctx, nil, "page", "pagination.page", "page_mismatch", "requested page "+strconv.Itoa(page), "number", strconv.Itoa(returnedPage), "同花顺涨跌停池返回页码与请求不一致")
+		return nil, 0, fmt.Errorf("同花顺 %s 池返回页码不匹配: requested=%d returned=%d", poolType, page, returnedPage)
 	}
 	if data.Pagination.Size != nil && (*data.Pagination.Size < len(data.Item) || *data.Pagination.Size > 100) {
 		addHithinkFieldIssue(ctx, nil, "page_size", "pagination.size", "invalid_value", "returned size between item count and 100", "number", strconv.Itoa(*data.Pagination.Size), "同花顺涨跌停池返回分页 size 无效")
-		return nil, fmt.Errorf("同花顺 %s 池返回的分页 size 无效: %d", poolType, *data.Pagination.Size)
+		return nil, 0, fmt.Errorf("同花顺 %s 池返回的分页 size 无效: %d", poolType, *data.Pagination.Size)
 	}
 
 	now := providerNowUTC()
 	// 仅从可信的供应商时间戳派生报告日期，不能用请求日期伪造来源报告日期。
 	reportDate := ""
+	var providerTimestamp *time.Time
 	providerTimestampValid := false
 	if data.Timestamp != nil && *data.Timestamp > 0 {
-		providerTime := time.UnixMilli(*data.Timestamp)
-		providerTimestampValid = providerTime.Year() >= 2000 && !providerTime.After(now.Add(5*time.Minute))
+		providerTime := time.UnixMilli(*data.Timestamp).UTC()
+		providerTimestampValid = providerTime.Year() >= 2000 && !providerTime.After(now)
 		if providerTimestampValid {
 			reportDate = providerTime.In(loc).Format("2006-01-02")
+			providerTimestamp = &providerTime
 		}
 	}
 	sourceVersion := hithinkVersion + "-limit-" + poolType + "-pool-v2"
 	snapshot := &model.LimitPoolSnapshot{
 		PoolType: poolType, TradeDate: rawDate, ProviderReportDate: reportDate,
-		Total: total, ProviderReturned: len(data.Item),
+		ProviderTimestamp: providerTimestamp,
+		Total:             total, ProviderReturned: len(data.Item),
 		HasData: len(data.Item) > 0, Items: make([]model.LimitPoolItem, 0, len(data.Item)),
 		Source: p.Name(), SourceVersion: sourceVersion,
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
@@ -752,23 +864,21 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "limit_up_time_mapped_to_first_touch_time")
 	}
 	if !providerTimestampValid {
-		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_snapshot_timestamp_missing_or_invalid")
-	}
-	if !providerTimestampValid {
-		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_value", "valid provider snapshot timestamp", "missing_or_invalid", "", "同花顺涨跌停池源端快照时间缺失或非法")
+		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_data_ready_timestamp_missing_or_invalid")
+		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_value", "valid provider data-ready timestamp", "missing_or_invalid", "", "同花顺涨跌停池源端数据就绪时间缺失或非法")
 	}
 	if providerTimestampValid && reportDate != rawDate {
-		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_snapshot_date_differs_from_requested_trade_date")
+		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_data_ready_date_differs_from_requested_trade_date")
 	}
 	if total == 0 && len(data.Item) == 0 {
 		snapshot.HasData = false
 		snapshot.QualityStatus = model.QualityUnknown
 		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "empty_limit_pool_cannot_distinguish_no_events_from_unavailable_or_non_trading_day")
-		return snapshot, nil
+		return snapshot, pageCount, nil
 	}
 	if total > 0 && len(data.Item) == 0 {
 		addHithinkFieldIssue(ctx, nil, "pagination", "pagination.total/item", "page_rows_missing", "non-empty first page when provider total is positive", "inconsistent", fmt.Sprintf("total=%d items=0", total), "同花顺涨跌停池声明存在记录，但当前页为空")
-		return nil, fmt.Errorf("同花顺 %s 池 total=%d 但当前页没有返回数据", poolType, total)
+		return nil, 0, fmt.Errorf("同花顺 %s 池 total=%d 但当前页没有返回数据", poolType, total)
 	}
 
 	seenPoolSymbols := make(map[string]struct{}, len(data.Item))
@@ -777,7 +887,7 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		symbol, symbolErr := hithinkDomesticSymbol(rawSymbol)
 		if symbolErr != nil {
 			addHithinkFieldIssue(ctx, &index, "symbol", "thscode", "invalid_identity", "valid A-share security code", "string", rawSymbol, "同花顺涨跌停池证券代码无效")
-			return nil, fmt.Errorf("同花顺 %s 池第 %d 行证券代码无效: %w", poolType, index, symbolErr)
+			return nil, 0, fmt.Errorf("同花顺 %s 池第 %d 行证券代码无效: %w", poolType, index, symbolErr)
 		}
 		code := hithinkFieldString(row, "ticker")
 		if code == "" {
@@ -785,7 +895,7 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		}
 		if code != strings.Split(symbol, ".")[0] {
 			addHithinkFieldIssue(ctx, &index, "symbol", "ticker/thscode", "identity_mismatch", "ticker matches thscode code", "string", code+"/"+rawSymbol, "同花顺涨跌停池 ticker 与 thscode 不一致")
-			return nil, fmt.Errorf("同花顺 %s 池第 %d 行代码不匹配: symbol=%s ticker=%s", poolType, index, symbol, code)
+			return nil, 0, fmt.Errorf("同花顺 %s 池第 %d 行代码不匹配: symbol=%s ticker=%s", poolType, index, symbol, code)
 		}
 		if _, exists := seenPoolSymbols[symbol]; exists {
 			snapshot.QualityStatus = model.QualityDegraded
@@ -797,12 +907,12 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		name := hithinkFieldString(row, "name")
 		if name == "" {
 			addHithinkFieldIssue(ctx, &index, "name", "name", "missing_value", "non-empty security name", "string", "", "同花顺涨跌停池证券名称缺失")
-			return nil, fmt.Errorf("同花顺 %s 池第 %d 行缺少证券名称", poolType, index)
+			return nil, 0, fmt.Errorf("同花顺 %s 池第 %d 行缺少证券名称", poolType, index)
 		}
 		change := hithinkFieldNumber(row, "price_change_ratio_pct")
 		if change == nil {
 			addHithinkFieldIssue(ctx, &index, "change_percent", "price_change_ratio_pct", "missing_or_invalid_value", "finite provider change percent", "number", fmt.Sprint(hithinkFieldNumber(row, "price_change_ratio_pct")), "同花顺涨跌停池涨跌幅缺失或非法")
-			return nil, fmt.Errorf("同花顺 %s 池第 %d 行缺少有效涨跌幅", poolType, index)
+			return nil, 0, fmt.Errorf("同花顺 %s 池第 %d 行缺少有效涨跌幅", poolType, index)
 		}
 
 		lastPrice := hithinkFieldNumber(row, "last_price")
@@ -811,7 +921,7 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 		}
 		if poolType != "up" && lastPrice == nil {
 			addHithinkFieldIssue(ctx, &index, "last_price", "last_price", "missing_or_invalid_value", "positive finite latest price", "number", fmt.Sprint(hithinkFieldNumber(row, "last_price")), "同花顺跌停/炸板池最新价缺失或非法")
-			return nil, fmt.Errorf("同花顺 %s 池第 %d 行缺少有效最新价", poolType, index)
+			return nil, 0, fmt.Errorf("同花顺 %s 池第 %d 行缺少有效最新价", poolType, index)
 		}
 		var consecutive *int
 		if poolType == "up" {
@@ -897,7 +1007,7 @@ func (p *Hithink) FetchLimitPool(ctx context.Context, poolType, tradeDate string
 			QualityStatus: model.QualityDegraded, QualityReasons: itemReasons,
 		})
 	}
-	return snapshot, nil
+	return snapshot, pageCount, nil
 }
 
 // FetchDragonTiger maps the THS A-share stock rows into the shared paginated response.
@@ -972,11 +1082,36 @@ func (p *Hithink) FetchDragonTiger(ctx context.Context, tradeDate string, page, 
 		addHithinkFieldIssue(ctx, nil, "trade_date", "trade_date", "date_mismatch", "returned date equals requested date", "string", responseDate, "同花顺龙虎榜返回交易日与请求日期不一致")
 		return nil, fmt.Errorf("同花顺龙虎榜交易日不匹配: requested=%s returned=%s", rawDate, responseDate)
 	}
-	total := len(data.StockItems)
+	// stock_items 是榜单事件行，单只证券可能因多个上榜原因出现多行；
+	// stock_count 表示证券数。先按 thscode 去重，再按证券数分页。
+	uniqueStockItems := make([]map[string]json.RawMessage, 0, len(data.StockItems))
+	seenSourceSymbols := make(map[string]struct{}, len(data.StockItems))
+	duplicateRows := 0
+	for rowIndex, row := range data.StockItems {
+		rawSymbol := hithinkFieldString(row, "thscode")
+		symbol, symbolErr := hithinkDomesticSymbol(rawSymbol)
+		if symbolErr != nil {
+			uniqueStockItems = append(uniqueStockItems, row)
+			continue
+		}
+		if _, exists := seenSourceSymbols[symbol]; exists {
+			duplicateRows++
+			addHithinkFieldIssue(ctx, &rowIndex, "symbol", "thscode", "duplicate_identity",
+				"one stock row per unique security", "string", rawSymbol, "同花顺龙虎榜同一证券因多个上榜原因返回重复事件行")
+			continue
+		}
+		seenSourceSymbols[symbol] = struct{}{}
+		uniqueStockItems = append(uniqueStockItems, row)
+	}
+	total := len(uniqueStockItems)
 	if data.StockCount != nil {
-		if *data.StockCount < 0 || *data.StockCount != len(data.StockItems) {
-			addHithinkFieldIssue(ctx, nil, "row_count", "stock_count/stock_items", "count_inconsistent", "stock_count equals stock_items length", "inconsistent", fmt.Sprintf("declared=%d items=%d", *data.StockCount, len(data.StockItems)), "同花顺龙虎榜声明股票数与返回股票行数不一致")
-			return nil, fmt.Errorf("同花顺龙虎榜 stock_count 与 stock_items 不一致: declared=%d items=%d", *data.StockCount, len(data.StockItems))
+		if *data.StockCount < 0 || *data.StockCount != total {
+			addHithinkFieldIssue(ctx, nil, "row_count", "stock_count/stock_items", "count_inconsistent",
+				"stock_count equals unique thscode count", "inconsistent",
+				fmt.Sprintf("declared=%d unique=%d source_rows=%d", *data.StockCount, total, len(data.StockItems)),
+				"同花顺龙虎榜声明证券数与去重后的证券数不一致")
+			return nil, fmt.Errorf("同花顺龙虎榜 stock_count 与去重证券数不一致: declared=%d unique=%d source_rows=%d",
+				*data.StockCount, total, len(data.StockItems))
 		}
 		total = *data.StockCount
 	}
@@ -993,6 +1128,9 @@ func (p *Hithink) FetchDragonTiger(ctx context.Context, tradeDate string, page, 
 		Source: p.Name(), SourceVersion: sourceVersion, FetchedAt: now,
 		QualityStatus:  model.QualityDegraded,
 		QualityReasons: []string{"provider_amount_units_not_explicitly_documented", "hot_money_detail_not_represented_in_shared_stock_pagination"},
+	}
+	if duplicateRows > 0 {
+		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "duplicate_dragon_tiger_symbol_dropped")
 	}
 	if data.Timestamp == nil || *data.Timestamp <= 0 || time.UnixMilli(*data.Timestamp).After(now.Add(5*time.Minute)) {
 		snapshot.QualityReasons = appendUniqueHithinkReason(snapshot.QualityReasons, "provider_snapshot_timestamp_missing_or_invalid")
@@ -1011,14 +1149,14 @@ func (p *Hithink) FetchDragonTiger(ctx context.Context, tradeDate string, page, 
 	}
 	startIndex := (page - 1) * pageSize
 	endIndex := min(startIndex+pageSize, total)
-	if startIndex >= len(data.StockItems) {
-		addHithinkFieldIssue(ctx, nil, "pagination", "stock_items", "page_rows_missing", "rows available for requested page", "missing", fmt.Sprintf("start=%d returned=%d", startIndex, len(data.StockItems)), "同花顺龙虎榜请求页没有对应返回行")
+	if startIndex >= len(uniqueStockItems) {
+		addHithinkFieldIssue(ctx, nil, "pagination", "stock_items", "page_rows_missing", "rows available for requested page", "missing", fmt.Sprintf("start=%d returned=%d", startIndex, len(uniqueStockItems)), "同花顺龙虎榜请求页没有对应返回行")
 		return nil, fmt.Errorf("同花顺龙虎榜请求页 %d 超出了当前返回数据", page)
 	}
 	snapshot.HasMore = page < pages
 	snapshot.HasData = true
 	seenDragonTigerSymbols := make(map[string]struct{}, endIndex-startIndex)
-	for index, row := range data.StockItems[startIndex:endIndex] {
+	for index, row := range uniqueStockItems[startIndex:endIndex] {
 		rowIndex := startIndex + index
 		rawSymbol := hithinkFieldString(row, "thscode")
 		symbol, symbolErr := hithinkDomesticSymbol(rawSymbol)
@@ -2300,22 +2438,9 @@ func (p *Hithink) fetchFinancialStatementSection(ctx context.Context, symbol str
 		Metrics:       make([]model.FundamentalMetric, 0, len(hithinkStatementFields[category])),
 		QualityStatus: model.QualityValid,
 	}
-	rawPublicationDate, publicationDatePresent := selected["report_date_ms"]
-	reportDateMS, publicationValueValid := hithinkParseFundamentalValue(rawPublicationDate)
-	publicationDate, publicationDateValid := hithinkDateFromMillis(reportDateMS, loc)
-	if publicationValueValid && publicationDateValid {
-		section.PublicationDate = publicationDate
-	} else {
-		section.QualityStatus = model.QualityDegraded
-		section.QualityReasons = append(section.QualityReasons, "publication_date_missing_or_invalid")
-		code := "invalid_date"
-		actualType := providerJSONValueType(rawPublicationDate)
-		if !publicationDatePresent || actualType == "missing" || actualType == "null" {
-			code = "missing_value"
-		}
-		addProviderFieldParseIssue(ctx, symbol, "publication_date", "report_date_ms", code,
-			"valid epoch-millisecond publication date", actualType, string(rawPublicationDate), selectedRowIndex)
-	}
+	// report_date_ms 不能证明财务内容何时对外公开，不映射为 PublicationDate 或 AvailableAt。
+	section.QualityStatus = model.QualityDegraded
+	section.QualityReasons = append(section.QualityReasons, "publication_date_not_exposed_by_provider")
 	missingMetrics := 0
 	for _, field := range hithinkStatementFields[category] {
 		rawValue, present := selected[field.Key]
@@ -2410,6 +2535,18 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 	responseFirstDate := hithinkDailyDateForDiagnostic(data.Item[0].DateMS, loc)
 	responseLastDate := hithinkDailyDateForDiagnostic(data.Item[len(data.Item)-1].DateMS, loc)
 	fetchedAt := providerNowUTC()
+	// timestamp 是本次历史 K 线响应中最新一根 K 线的数据就绪时间。
+	// 对同一响应的更早交易日，将它作为保守的来源可用时间上界；缺失时不伪造时间。
+	providerTime := hithinkProviderTime(data.Timestamp, fetchedAt)
+	if providerTime == nil {
+		timestampPreview := ""
+		if data.Timestamp != nil {
+			timestampPreview = strconv.FormatInt(*data.Timestamp, 10)
+		}
+		addHithinkFieldIssue(ctx, nil, "provider_time", "timestamp", "missing_or_invalid_value",
+			"valid data-ready timestamp for the newest bar in the historical response",
+			"number", timestampPreview, "同花顺历史日 K 数据就绪时间缺失或非法；不使用本地采集时间替代")
+	}
 	out := make([]model.DailyBar, 0, len(data.Item))
 	seen := make(map[string]int, len(data.Item))
 	for rowIndex, item := range data.Item {
@@ -2469,6 +2606,10 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 		var rawVolume *float64
 		quality := model.QualityValid
 		var reasons []string
+		if providerTime == nil {
+			quality = model.QualityDegraded
+			reasons = append(reasons, "provider_data_ready_time_missing_or_invalid")
+		}
 		var volumeInput *float64
 		if volumePresent {
 			volumeInput = &volumeValue
@@ -2476,10 +2617,20 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 		v, volumeOK := hithinkNonNegativeInt64(volumeInput)
 		if !volumeOK {
 			quality = model.QualityDegraded
-			reasons = append(reasons, "volume_missing_or_invalid")
+			reason := "volume_missing_or_invalid"
 			if volumePresent {
-				addProviderParseIssue(ctx, absoluteRowIndex, "volume", "volume", "invalid_number", "finite non-negative integer", "number", providerJSONPreview(item.Volume), "同花顺成交量必须是非负整数")
+				issueCode := "invalid_number"
+				expected := "finite non-negative integer"
+				message := "同花顺成交量必须是非负整数"
+				if volumeValue >= 0 && math.Trunc(volumeValue) != volumeValue {
+					reason = "volume_not_integer_shares"
+					issueCode = "non_integer_share_volume"
+					expected = "integer number of shares"
+					message = "同花顺历史日 K 成交量返回小数股数，不能安全映射为整数 shares"
+				}
+				addProviderParseIssue(ctx, absoluteRowIndex, "volume", "volume", issueCode, expected, "number", providerJSONPreview(item.Volume), message)
 			}
+			reasons = append(reasons, reason)
 		} else {
 			volume = &v
 			raw := volumeValue
@@ -2514,7 +2665,7 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 			Volume: volume, Amount: amount,
 			AdjustmentBasis:  model.AdjustmentBasis(hithinkAdjustmentBasis(adjust)),
 			AdjustmentMethod: "hithink_api_" + adjust,
-			Source:           p.Name(), SourceVersion: hithinkVersion,
+			Source:           p.Name(), SourceVersion: hithinkVersion, ProviderTime: providerTime,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
 			RawVolume: rawVolume, RawVolumeUnit: "shares",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,

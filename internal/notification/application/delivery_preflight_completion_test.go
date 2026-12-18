@@ -18,7 +18,7 @@ func TestDeliveryPreflightCompletionPersistsSkipAndReleasesLease(t *testing.T) {
 	}
 	at := claim.Delivery.UpdatedAt.Add(time.Second)
 	err = service.Apply(context.Background(), claim, DeliveryPreflightResult{
-		Action: DeliveryPreflightSkip, ReasonCode: "recipient_not_authorized",
+		Action: DeliveryPreflightSkip, ReasonCode: "subscription_inactive",
 	}, at, "preflight-proof-1")
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestDeliveryPreflightCompletionCommitOutcomeUnknownDoesNotReplay(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = service.Apply(context.Background(), claim, DeliveryPreflightResult{Action: DeliveryPreflightSkip, ReasonCode: "recipient_not_authorized"}, claim.Delivery.UpdatedAt.Add(time.Second), "preflight-proof-unknown")
+	err = service.Apply(context.Background(), claim, DeliveryPreflightResult{Action: DeliveryPreflightSkip, ReasonCode: "subscription_inactive"}, claim.Delivery.UpdatedAt.Add(time.Second), "preflight-proof-unknown")
 	if !errors.Is(err, ErrPersistenceOutcomeUnknown) {
 		t.Fatalf("expected uncertain preflight commit, got %v", err)
 	}

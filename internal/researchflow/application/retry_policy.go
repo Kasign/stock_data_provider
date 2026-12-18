@@ -39,6 +39,14 @@ func CalculateRetryAt(policy template.RetryPolicy, attemptNo int, reasonCodes []
 		jitter == nil || now.IsZero() {
 		return time.Time{}, false, ErrInvalidRetryPolicy
 	}
+	// A missing persisted Stage parameter subtree is a structural Run/template
+	// mismatch. No retry can repair the immutable Run snapshot, even if a
+	// template accidentally includes this code in its retry allowlist.
+	for _, code := range reasonCodes {
+		if code == ReasonCodeStageParametersMissing {
+			return time.Time{}, false, nil
+		}
+	}
 	if attemptNo >= policy.MaxAttempts || !hasRetryableReason(reasonCodes, policy.RetryableReasonCodes) {
 		return time.Time{}, false, nil
 	}

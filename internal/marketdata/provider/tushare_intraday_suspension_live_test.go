@@ -82,7 +82,7 @@ func TestLiveTushareIntradaySuspensionSamples(t *testing.T) {
 	for _, sample := range samples {
 		item := sample
 		compactDate := strings.ReplaceAll(item.TradeDate, "-", "")
-		status, timing, suspendType, _, err := client.fetchSuspensionOnDate(ctx, item.Symbol, compactDate, true)
+		status, timing, suspendType, _, _, _, err := client.fetchSuspensionOnDate(ctx, item.Symbol, compactDate, true)
 		if err != nil {
 			item.Status = "provider_error"
 			item.Error = strings.ReplaceAll(err.Error(), token, "[redacted]")

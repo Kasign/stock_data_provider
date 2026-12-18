@@ -4,6 +4,17 @@ import { DEFAULT_PREFERENCES, PREFERENCES_KEY, WATCHLIST_DISPLAY_FIELDS, normali
 import { connectionDraftChanged, mergeConnectionDraft } from "./settings-draft.js";
 import { setupSettingsNavigation } from "./settings-navigation.js";
 import { setupSectionNavigation } from "./section-navigation.js";
+import { LEGACY_VIEW_TARGETS, SUBVIEWS, TAB_TITLES, parseRoute, resolveSub, routeToHash } from "./shell/router.js";
+import { installSubviewTabs } from "./components/tabs.js";
+import { syncRefreshButtonContext } from "./shell/refresh-context.js";
+import { createWatchlistBulk } from "./views/watchlist/bulk.js";
+import { $, makeCell, setText } from "./lib/dom.js";
+import { installMockBanner } from "./mock/index.js";
+import { addCurrentSymbolToWatchlist, handleWatchlistAction } from "./views/watchlist/actions.js";
+import { createWatchlistRender } from "./views/watchlist/render.js";
+import { createScreeningView } from "./views/screening/index.js";
+import { bindStockSectors } from "./views/stocks/sectors.js";
+import { createResearchRunView } from "./views/research/run.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -17,15 +28,17 @@ import {
   clearSettings,
   clearOwnerSessionMemory,
   changeOwnerPassword,
-  createAnalysisTask,
+  createQuantResearchRun,
+  getQuantResearchRunView,
+  getQuantResearchResultsView,
+  getOwnerSetupStatus,
   loginOwnerSession,
+  setupOwnerPassword,
   logoutOwnerSession,
   restoreOwnerSession,
-  getAnalysisRun,
-  getAnalysisTask,
-  getAnalysisTaskEvents,
   getDailyBars,
   getDataSources,
+  getStockProfile,
   getMarketBundle,
   getMarketQuotes,
   getQuote,
@@ -42,22 +55,25 @@ import { buildTaskEventListViewModel } from "./task-event-list-view-model.js";
 import { validateTaskEventPage, TASK_EVENT_PAGE_SIZE } from "./task-workflow.js";
 import { bindStockResearch } from "./stock-research.js";
 import { bindDataCenter } from "./data-center.js";
+import { bindDataDiagnostics } from "./data-diagnostics.js";
 import { bindLocalAlertDrafts } from "./local-alert-drafts.js";
 import { bindResearchNotes, RESEARCH_NOTES_KEY } from "./research-notes.js";
 import { bindResearchReports, RESEARCH_REPORTS_KEY } from "./research-reports.js";
+import { bindResearchThesis } from "./research-thesis-view.js";
 import { bindNotificationPreferences } from "./notification-preferences.js";
+import { bindAdminConfig } from "./admin-config-bindings.js";
 import { runHealthCheck } from "./health-check.js";
 import { bindMarketActivity } from "./market-activity.js";
 import { bindExistingApiTools } from "./existing-api-tools.js";
 import { clearRecentTasks, filterRecentTasks, readRecentTasks, readRecentTasksState, removeRecentTask, upsertRecentTask, recentTaskTypeLabel, recentTaskIdentity, mergeRecentTaskReferences, RECENT_TASKS_KEY, MAX_RECENT_TASKS } from "./recent-tasks.js";
-import { addWatchlistSymbol, importWatchlistSymbols, MAX_WATCHLIST_ITEMS, readWatchlistState, removeWatchlistSymbol, removeWatchlistSymbols, renameWatchlistSymbol, WATCHLIST_KEY } from "./watchlist.js";
+import { addWatchlistSymbol, importWatchlistSymbols, MAX_WATCHLIST_ITEMS, readWatchlistState, removeWatchlistSymbol, removeWatchlistSymbols, WATCHLIST_KEY } from "./watchlist.js";
 import { addScreeningResultsToWatchlist } from "./watchlist-batch.js";
 import { buildWatchlistItemNode } from "./watchlist-item-view.js";
 import { buildWatchlistListViewModel } from "./watchlist-list-view-model.js";
 import { buildWatchlistImportPreview } from "./watchlist-import-preview.js";
 import { buildWatchlistImportPreviewView } from "./watchlist-import-preview-view.js";
 import { buildWatchlistTrackingFields } from "./watchlist-tracking-view-model.js";
-import { assignWatchlistGroup, assignWatchlistGroups, createWatchlistGroup, normalizeWatchlistGroups, readWatchlistGroups, removeWatchlistGroup, DEFAULT_WATCHLIST_GROUP, WATCHLIST_GROUPS_KEY } from "./watchlist-groups.js";
+import { assignWatchlistGroup, assignWatchlistGroups, createWatchlistGroup, normalizeWatchlistGroups, readWatchlistGroups, removeWatchlistGroup, safeWatchlistGroupStorage, DEFAULT_WATCHLIST_GROUP, WATCHLIST_GROUPS_KEY } from "./watchlist-groups.js";
 import { buildRunResultFilename, buildRunResultMarkdown } from "./report.js";
 import {
   comparableMarketSymbol,
@@ -83,14 +99,14 @@ import { renderRecentTaskList } from "./recent-task-view.js";
 import { renderRunStatusView, renderSelectedTaskEventView } from "./task-event-view.js";
 import { buildTaskEventNode } from "./task-event-node.js";
 import { renderTaskResultView } from "./task-result-view.js";
+import { renderResearchflowResultsView } from "./researchflow-result-view.js";
+import { researchSymbol, mapRunStatusToTaskStatus, runStageToTaskEvent } from "./researchflow-flow-adapters.js";
 import { renderScreeningLocalResultRowsView } from "./screening-result-view.js";
 
-const $ = (selector) => document.querySelector(selector);
-const TASK_REFERENCE_KEY = "stock-provider-webui.last-analysis-task.v1";
+
+const RUN_REFERENCE_KEY = "stock-provider-webui.last-run.v1";
 const BROWSER_DATA_FORMAT = "stock-provider-webui-browser-data";
 const BROWSER_DATA_VERSION = 3;
-const TERMINAL_TASK_STATUSES = new Set(["succeeded", "partial", "failed"]);
-const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "failed"]);
 function responseContractError(message) {
   const error = new Error(message);
   error.responseContractError = true;
@@ -104,7 +120,6 @@ function responseIdentityError(message) {
 }
 
 
-const RUN_RESULT_RETRY_DELAYS_MS = [1000, 2500, 5000];
 let initialConnectionDraft = null;
 let serviceRefreshGeneration = 0;
 let sourceRefreshGeneration = 0;
@@ -119,6 +134,10 @@ const state = {
   settings: loadSettings(),
   ownerSessionAuthenticated: false,
   view: "market",
+  sub: null,
+  stockSymbol: "",
+  stockName: "",
+  stockReturnView: "stocks",
   quote: null,
   bundleSnapshot: null,
   bars: [],
@@ -132,7 +151,7 @@ const state = {
   taskHistoryGeneration: 0,
   taskId: "",
   runId: "",
-  taskAnalysisBase: "",
+  runBase: "",
   taskCreatedAt: "",
   analysisConnectionGeneration: 0,
   taskSymbols: [],
@@ -144,7 +163,10 @@ const state = {
   taskStatusError: "",
   taskStatusErrorRetrying: false,
   isCreatingTask: false,
-  lastRunResult: null,
+  runResult: null,
+  // 完整报告视图（含 rawReport）。与 runResult 分开保存：runResult 仍是
+  // 降级/旧版结果，供既有摘要、诊断与归档逻辑使用。
+  runReport: null,
   runResultReadStatus: "",
   runResultReadError: "",
   runResultGeneration: 0,
@@ -154,6 +176,7 @@ const state = {
   taskEventsLoaded: false,
   taskEventsUnavailable: false,
   taskEventsError: "",
+  runView: null,
   selectedTaskEventSequence: null,
   expandedTaskEventSequences: new Set(),
   taskEventFilter: "all",
@@ -177,7 +200,7 @@ const state = {
   selectedStockSearchItem: null,
   sourceCount: 0,
   suppressedHistoryTaskId: "",
-  suppressedHistoryTaskBase: "",
+  suppressedHistoryRunBase: "",
   chatStockContext: null,
   // 用户主动清除后，禁止旧行情与页面切换重新注入股票上下文，直到开始新的行情查询。
   chatStockContextCleared: false,
@@ -185,7 +208,7 @@ const state = {
   watchlistQuoteSymbols: new Set(),
   watchlistQuoteRequestSymbols: new Set(),
   watchlistQuoteStatus: "idle",
-  watchlistQuoteMessage: "批量行情按需读取，不会在打开自选股时自动请求。",
+  watchlistQuoteMessage: "进入自选股时自动读取行情；可随时手动刷新。",
   watchlistQuoteGeneration: 0,
   watchlistQuoteController: null,
   watchlistImportPreview: null
@@ -194,24 +217,23 @@ const state = {
 const marketOverview = bindMarketOverview(() => state.settings, (item, source, targetView) => selectStockFromMarket(item, source, targetView));
 const stockResearch = bindStockResearch(() => state.settings, () => getQuerySymbol());
 const dataCenter = bindDataCenter(() => state.settings);
+const dataDiagnostics = bindDataDiagnostics({ root: document, getSettings: () => state.settings });
 const localAlertDrafts = bindLocalAlertDrafts({ root: document.querySelector("#alerts-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "" }) });
+const researchThesis = bindResearchThesis({ root: document.querySelector("#research-view") });
 const researchNotes = bindResearchNotes({ root: document.querySelector("#research-view"), getContext: () => ({ symbol: state.quote?.symbol || state.selectedStockSearchItem?.symbol || "", name: state.quote?.name || state.selectedStockSearchItem?.name || "", taskId: state.taskId, runId: state.runId }) });
-const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research"); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("tasks"); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, analysis_base: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("tasks"); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
+const researchReports = bindResearchReports({ root: document.querySelector("#research-view"), onCreateNote: (item) => { setView("research", { sub: "notes" }); researchNotes.createFromReport(item); }, onOpenTask: (item) => { if (!item.taskId) { setView("research", { sub: "run" }); setText("#task-create-feedback", "该报告未保存 Task ID，无法恢复关联任务；报告内容仍可查看。"); return; } const record = { task_id: item.taskId, run_id: item.runId, created_at: "", symbols: item.symbols, task_type: "post_market_scan", status: item.status, baseRef: item.analysisBase || state.settings.analysisBase }; if (!activateTaskReference(record)) { setView("research", { sub: "run" }); setText("#task-create-feedback", "关联任务未能打开。请检查报告保存的分析服务地址是否与当前连接一致；报告内容仍可查看。"); } } });
 const notificationPreferences = bindNotificationPreferences({ root: document.querySelector("#settings-notification-section") });
+const adminConfig = bindAdminConfig({ document, settings: () => state.settings });
 bindExistingApiTools(() => state.settings);
 const marketActivity = bindMarketActivity(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source || "龙虎榜", targetView)
 );
+const stockSectors = bindStockSectors(() => state.settings);
 const marketStocks = bindMarketStocks(
   () => state.settings,
   (item, source, targetView) => selectStockFromMarket(item, source, targetView)
 );
-
-function setText(selector, value) {
-  const target = $(selector);
-  if (target) target.textContent = value == null || value === "" ? "—" : String(value);
-}
 
 function selectStockFromMarket(item, source = "市场榜单", targetView = "stocks") {
   let symbol = "";
@@ -223,7 +245,7 @@ function selectStockFromMarket(item, source = "市场榜单", targetView = "stoc
   }
   const name = String(item?.name || "").trim() || symbol;
   const origin = String(source || "市场榜单").trim() || "市场榜单";
-  setView(targetView === "research" ? "research" : "stocks");
+  setView("stock", { symbol, name, sub: targetView === "research" ? "research" : "overview" });
   $("#symbol-input").value = symbol;
   state.selectedStockSearchItem = { symbol, name };
   cancelStockSearchRequest();
@@ -247,7 +269,7 @@ function syncThemeControl(theme, persistenceWarning = false) {
 
 function setMobileNavigationOpen(open, { restoreFocus = false } = {}) {
   const wasOpen = $(".sidebar").classList.contains("is-open");
-  const isOpen = Boolean(open) && window.innerWidth <= 600;
+  const isOpen = Boolean(open) && window.innerWidth <= 700;
   $(".sidebar").classList.toggle("is-open", isOpen);
   $("#mobile-nav-overlay").hidden = !isOpen;
   document.body.classList.toggle("mobile-nav-open", isOpen);
@@ -259,8 +281,8 @@ function setMobileNavigationOpen(open, { restoreFocus = false } = {}) {
 }
 
 function persistTaskReference() {
-  const taskAnalysisBase = state.taskAnalysisBase || state.settings.analysisBase;
-  if (!state.taskId || (state.suppressedHistoryTaskId === state.taskId && state.suppressedHistoryTaskBase === taskAnalysisBase)) return;
+  const taskRunBase = state.runBase || state.settings.analysisBase;
+  if (!state.taskId || (state.suppressedHistoryTaskId === state.taskId && state.suppressedHistoryRunBase === taskRunBase)) return;
   const record = {
     task_id: state.taskId,
     run_id: state.runId || "",
@@ -270,11 +292,11 @@ function persistTaskReference() {
     status: state.taskStatus,
     failure_code: state.taskFailureCode,
     error_message: state.taskErrorMessage,
-    analysis_base: taskAnalysisBase
+    baseRef: taskRunBase
   };
   const comparable = JSON.stringify(record);
   try {
-    const previous = JSON.parse(localStorage.getItem(TASK_REFERENCE_KEY) || "null");
+    const previous = JSON.parse(localStorage.getItem(RUN_REFERENCE_KEY) || "null");
     const previousComparable = previous ? JSON.stringify({
       task_id: previous.task_id,
       run_id: previous.run_id || "",
@@ -284,13 +306,13 @@ function persistTaskReference() {
       status: previous.status || "",
       failure_code: previous.failure_code || "",
       error_message: previous.error_message || "",
-      analysis_base: previous.analysis_base || state.taskAnalysisBase || state.settings.analysisBase
+      baseRef: previous.baseRef || state.runBase || state.settings.analysisBase
     }) : "";
     if (previousComparable === comparable) {
-      // Migrate the legacy single-task reference into the new local history once.
+      // 当前活动引用与最近任务记录一致时不重复写入，避免刷新后反复重排历史。
       const historyItem = safeReadRecentTasks().find((item) =>
         item.task_id === record.task_id &&
-        String(item.analysis_base || taskAnalysisBase) === taskAnalysisBase
+        String(item.baseRef || taskRunBase) === taskRunBase
       );
       const historyComparable = historyItem ? JSON.stringify({
         task_id: historyItem.task_id,
@@ -301,7 +323,7 @@ function persistTaskReference() {
         status: historyItem.status || "",
         failure_code: historyItem.failure_code || "",
         error_message: historyItem.error_message || "",
-        analysis_base: historyItem.analysis_base || taskAnalysisBase
+        baseRef: historyItem.baseRef || taskRunBase
       }) : "";
       if (historyComparable !== comparable) {
         record.updated_at = previous?.updated_at || new Date().toISOString();
@@ -313,8 +335,8 @@ function persistTaskReference() {
     let taskReferencePersisted = false;
     try {
       const serializedReference = JSON.stringify(record);
-      localStorage.setItem(TASK_REFERENCE_KEY, serializedReference);
-      taskReferencePersisted = localStorage.getItem(TASK_REFERENCE_KEY) === serializedReference;
+      localStorage.setItem(RUN_REFERENCE_KEY, serializedReference);
+      taskReferencePersisted = localStorage.getItem(RUN_REFERENCE_KEY) === serializedReference;
     } catch {
       // 活动任务引用与最近任务历史分别确认；单个键写入失败不应阻止历史列表尝试保存。
     }
@@ -340,26 +362,26 @@ function renderRecentTasks(records) {
   const historyState = safeReadRecentTasksState();
   const allItems = Array.isArray(records) ? records : historyState.items;
   const filteredItems = filterRecentTasks(allItems, {
-    search: $("#recent-analysis-search").value,
-    status: $("#recent-analysis-status").value,
-    taskType: $("#recent-analysis-type").value,
-    from: $("#recent-analysis-from").value,
-    to: $("#recent-analysis-to").value
+    search: $("#recent-runs-search").value,
+    status: $("#recent-runs-status").value,
+    taskType: $("#recent-runs-type").value,
+    from: $("#recent-runs-from").value,
+    to: $("#recent-runs-to").value
   });
   const result = renderRecentTaskList({
-    root: $("#recent-analysis-list"),
-    countElement: $("#recent-analysis-count"),
+    root: $("#recent-runs-list"),
+    countElement: $("#recent-runs-count"),
     historyState,
     records: filteredItems,
     totalCount: allItems.length,
-    analysisBase: state.settings.analysisBase,
+    currentBaseRef: state.settings.analysisBase,
     formatDateTime,
     taskStatusLabel,
     recentTaskTypeLabel
   });
   if (result.clearFeedback) setRecentTasksFeedback("");
   else if (result.feedbackMessage) setRecentTasksFeedback(result.feedbackMessage, result.feedbackKind);
-  if (result.refreshResearchStockList) renderResearchStockList();
+  if (result.refreshResearchStockList) watchlistRender.renderResearchStockList();
 }
 
 function safeReadRecentTasksState() {
@@ -389,7 +411,7 @@ function persistRecentTaskHistory(record) {
     status: typeof record.status === "string" ? record.status : "",
     failure_code: typeof record.failure_code === "string" ? record.failure_code : "",
     error_message: typeof record.error_message === "string" ? record.error_message : "",
-    analysis_base: typeof record.analysis_base === "string" ? record.analysis_base.trim() : "",
+    baseRef: typeof record.baseRef === "string" ? record.baseRef.trim() : "",
     updated_at: typeof record.updated_at === "string" ? record.updated_at : ""
   };
   const persisted = history.some((item) =>
@@ -400,7 +422,7 @@ function persistRecentTaskHistory(record) {
     item.status === expected.status &&
     item.failure_code === expected.failure_code &&
     item.error_message === expected.error_message &&
-    item.analysis_base === expected.analysis_base &&
+    item.baseRef === expected.baseRef &&
     item.updated_at === expected.updated_at &&
     JSON.stringify(item.symbols) === JSON.stringify(expected.symbols)
   );
@@ -414,13 +436,13 @@ function persistRecentTaskHistory(record) {
 }
 
 function setRecentTasksFeedback(message, kind = "info") {
-  const target = $("#recent-analysis-feedback");
+  const target = $("#recent-runs-feedback");
   target.hidden = !message;
-  target.className = "recent-analysis-feedback" + (message ? " is-" + kind : "");
+  target.className = "recent-runs-feedback" + (message ? " is-" + kind : "");
   target.textContent = message;
 }
 
-function removeRecentTaskReference(taskId, analysisBase = "") {
+function removeRecentTaskReference(taskId, baseRef = "") {
   const historyState = safeReadRecentTasksState();
   if (!historyState.storageReadable || !historyState.storageValid) {
     renderRecentTasks(historyState.items);
@@ -435,10 +457,10 @@ function removeRecentTaskReference(taskId, analysisBase = "") {
 
   // 先清理兼容旧版本的单任务引用，确认成功后再删除历史列表，避免刷新后旧任务重新出现。
   try {
-    const last = JSON.parse(localStorage.getItem(TASK_REFERENCE_KEY) || "null");
-    if (last?.task_id === taskId && (!analysisBase || last.analysis_base === analysisBase)) {
-      localStorage.removeItem(TASK_REFERENCE_KEY);
-      if (localStorage.getItem(TASK_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
+    const last = JSON.parse(localStorage.getItem(RUN_REFERENCE_KEY) || "null");
+    if (last?.task_id === taskId && (!baseRef || last.baseRef === baseRef)) {
+      localStorage.removeItem(RUN_REFERENCE_KEY);
+      if (localStorage.getItem(RUN_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
     }
   } catch (error) {
     renderRecentTasks();
@@ -448,7 +470,7 @@ function removeRecentTaskReference(taskId, analysisBase = "") {
   }
 
   try {
-    removeRecentTask(taskId, localStorage, undefined, analysisBase);
+    removeRecentTask(taskId, localStorage, undefined, baseRef);
   } catch (error) {
     renderRecentTasks();
     setRecentTasksFeedback("移除最近任务失败，已保留当前存储内容。" +
@@ -459,7 +481,7 @@ function removeRecentTaskReference(taskId, analysisBase = "") {
   // removeRecentTask 会尽量处理存储异常；必须回读确认目标记录确实不再存在，才能反馈成功。
   const persistedState = safeReadRecentTasksState();
   const targetStillExists = persistedState.items.some((item) =>
-    item.task_id === taskId && (!analysisBase || item.analysis_base === analysisBase)
+    item.task_id === taskId && (!baseRef || item.baseRef === baseRef)
   );
   if (!persistedState.storageReadable || !persistedState.storageValid || targetStillExists) {
     renderRecentTasks();
@@ -467,9 +489,9 @@ function removeRecentTaskReference(taskId, analysisBase = "") {
     return;
   }
 
-  if (state.taskId === taskId && (!analysisBase || state.taskAnalysisBase === analysisBase)) {
+  if (state.taskId === taskId && (!baseRef || state.runBase === baseRef)) {
     state.suppressedHistoryTaskId = taskId;
-    state.suppressedHistoryTaskBase = state.taskAnalysisBase || state.settings.analysisBase;
+    state.suppressedHistoryRunBase = state.runBase || state.settings.analysisBase;
   }
   renderRecentTasks(persistedState.items);
   setRecentTasksFeedback("已从当前浏览器移除该任务引用；服务端任务和报告不会被删除。");
@@ -480,8 +502,8 @@ function clearRecentTaskHistory() {
   const currentTaskId = state.taskId;
   let remaining = [];
   try {
-    localStorage.removeItem(TASK_REFERENCE_KEY);
-    if (localStorage.getItem(TASK_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
+    localStorage.removeItem(RUN_REFERENCE_KEY);
+    if (localStorage.getItem(RUN_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
     clearRecentTasks(localStorage);
     const clearedState = safeReadRecentTasksState();
     if (!clearedState.storageReadable || !clearedState.storageValid || clearedState.items.length !== 0) {
@@ -498,7 +520,7 @@ function clearRecentTaskHistory() {
   state.taskHistoryGeneration += 1;
   state.taskContextGeneration += 1;
   state.suppressedHistoryTaskId = currentTaskId;
-  state.suppressedHistoryTaskBase = currentTaskId ? (state.taskAnalysisBase || state.settings.analysisBase) : "";
+  state.suppressedHistoryRunBase = currentTaskId ? (state.runBase || state.settings.analysisBase) : "";
   renderRecentTasks(remaining);
   setRecentTasksFeedback("本地最近任务列表已清空；当前页面中的任务不会被取消，服务端记录未删除。");
 }
@@ -511,432 +533,14 @@ function setWatchlistFeedback(message, kind = "info") {
   target.className = "watchlist-feedback" + (message ? " watchlist-feedback-" + kind : "");
 }
 
-function handleWatchlistNameChange(aliasInput) {
-  const symbol = aliasInput.dataset.watchlistNameSymbol;
-  try {
-    const result = renameWatchlistSymbol(symbol, aliasInput.value, localStorage);
-    renderWatchlist(result.items, result.storageReadable, result.storageValid);
-    if (!result.storageReadable || !result.storageValid) {
-      setWatchlistFeedback(!result.storageReadable
-        ? "无法读取浏览器自选股存储，未修改名称。为避免数据丢失，已暂停更改。"
-        : "本地自选数据格式异常，未修改名称；请先检查或备份浏览器数据。", "error");
-    } else if (!result.valid) {
-      setWatchlistFeedback("股票代码无效，未保存自定义名称。", "error");
-    } else if (result.persisted) {
-      setWatchlistFeedback("已保存 " + symbol + " 的自定义名称。");
-    } else {
-      setWatchlistFeedback(symbol + " 的名称已在当前页面临时更新，但浏览器存储不可用，刷新后可能丢失。", "warning");
-    }
-  } catch {
-    setWatchlistFeedback("自选名称更新失败，浏览器存储不可用。", "error");
-  }
-}
-
-function renderResearchStockList() {
-  const root = $("#research-stock-list-body");
-  if (!root) return;
-  root.replaceChildren();
-  const watchlistState = safeReadWatchlistState();
-  const records = watchlistState.items;
-  const quote = state.quote && typeof state.quote === "object" ? state.quote : null;
-  let currentSymbol = "";
-  try { currentSymbol = quote ? normalizeSymbol(quote.symbol || "") : ""; } catch { currentSymbol = ""; }
-  const items = records.map((record) => {
-    let symbol = String(record.symbol || "");
-    try { symbol = normalizeSymbol(symbol); } catch { /* 不规范本地条目保留原始值并显示未加载。 */ }
-    return { symbol, name: record.name || symbol };
-  });
-  if (currentSymbol && !items.some((item) => sameMarketSymbol(item.symbol, currentSymbol))) {
-    items.unshift({ symbol: currentSymbol, name: quote.name || currentSymbol });
-  }
-  if (!items.length) {
-    const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 10; td.className = "table-empty";
-    td.textContent = !watchlistState.storageReadable
-      ? "无法读取当前浏览器的自选股存储。为避免误报为空，请检查浏览器存储权限后重新载入。"
-      : !watchlistState.storageValid
-        ? "本地自选数据格式异常。为避免覆盖原始数据，当前未修改列表；请先检查或备份浏览器存储。"
-        : "当前没有自选股或已查询标的。可以先搜索股票，再回到本页查看研究详情。";
-    tr.append(td); root.append(tr);
-    setText("#research-list-scope", !watchlistState.storageReadable
-      ? "本地自选不可读取"
-      : !watchlistState.storageValid
-        ? "本地自选格式异常"
-        : "当前浏览器 · 无标的");
-    renderResearchOverview();
-    return;
-  }
-  const technicalSymbol = state.technicalSymbol;
-  const latest = technicalSymbol && sameMarketSymbol(technicalSymbol, currentSymbol)
-    ? [...state.technicalRows].reverse().find((row) => row && row.close !== null && row.close !== undefined) || null
-    : null;
-  const formatResearchMA = (period, isCurrent) => {
-    if (!isCurrent) return "未加载";
-    if (!technicalSymbol || !sameMarketSymbol(technicalSymbol, currentSymbol)) return state.isQuerying ? "读取中…" : "未加载";
-    if (!latest) return "数据不足";
-    const value = latest["ma" + period];
-    return Number.isFinite(value) ? value.toFixed(2) : "数据不足";
-  };
-  items.forEach((item) => {
-    const isCurrent = Boolean(currentSymbol) && sameMarketSymbol(item.symbol, currentSymbol) && Boolean(quote);
-    const batchRecord = isCurrent ? null : state.watchlistQuotes.get(normalizeWatchlistQuoteSymbol(item.symbol));
-    const itemQuote = isCurrent ? quote : batchRecord?.quote || null;
-    const hasQuote = Boolean(itemQuote);
-    const batchQuoteFailed = Boolean(batchRecord && !batchRecord.quote);
-    const tr = document.createElement("tr"), nameCell = document.createElement("td");
-    const name = document.createElement("strong"), symbol = document.createElement("small");
-    name.className = "research-list-stock-name"; name.textContent = item.name || item.symbol;
-    symbol.className = "research-list-symbol"; symbol.textContent = item.symbol; nameCell.append(name, symbol); tr.append(nameCell);
-    const quoteValue = (value, formatter) => hasQuote
-      ? (value === null || value === undefined || value === "" ? "—" : formatter(value))
-      : (batchQuoteFailed ? "行情失败" : "未加载");
-    const changePercent = hasQuote ? finiteNumberOrNull(itemQuote.change_percent) : null;
-    const volumeRatio = hasQuote ? finiteNumberOrNull(itemQuote.volume_ratio) : null;
-    const changeClass = changePercent !== null && changePercent > 0 ? "positive" : changePercent !== null && changePercent < 0 ? "negative" : "";
-    tr.append(
-      makeCell(quoteValue(itemQuote?.current_price, formatPrice)),
-      makeCell(quoteValue(itemQuote?.change_percent, formatPercent), changeClass),
-      makeCell(quoteValue(itemQuote?.amount, formatCompact)),
-      makeCell(quoteValue(itemQuote?.turnover_rate, formatPercent)),
-      makeCell(hasQuote ? (volumeRatio === null ? "—" : volumeRatio.toFixed(2)) : (batchQuoteFailed ? "行情失败" : "未加载")),
-      makeCell(formatResearchMA(5, isCurrent)),
-      makeCell(formatResearchMA(20, isCurrent)),
-      (() => {
-        const cell = document.createElement("td");
-        const qualityStatus = isCurrent ? itemQuote.quality_status : (batchRecord?.qualityStatus || itemQuote?.quality_status || "unknown");
-        const pill = document.createElement("span");
-        pill.className = "mini-quality mini-quality-" + String(qualityStatus || "unknown").toLowerCase();
-        const stale = Boolean(batchRecord?.quote && ["loading", "error"].includes(state.watchlistQuoteStatus));
-        const staleLabel = state.watchlistQuoteStatus === "loading" ? "旧快照 · 刷新中" : "旧快照 · 刷新失败";
-        pill.textContent = stale ? staleLabel + " · " + qualityLabel(qualityStatus) : (batchRecord && !batchRecord.quote ? "行情失败" : hasQuote ? qualityLabel(qualityStatus) : "未加载");
-        const detail = [
-          batchRecord?.errorCode || "",
-          batchRecord?.fetchedAt ? "批量快照 " + formatDateTime(batchRecord.fetchedAt) : "",
-          stale ? (state.watchlistQuoteStatus === "loading" ? "批量行情正在刷新，当前暂时保留此前成功快照。" : "最近一次批量刷新失败，当前保留此前成功快照。") : ""
-        ].filter(Boolean);
-        pill.title = [
-          ...detail,
-          ...(Array.isArray(batchRecord?.qualityReasons) ? batchRecord.qualityReasons : []),
-          ...(Array.isArray(itemQuote?.quality_reasons) ? itemQuote.quality_reasons : []),
-          itemQuote?.quote_time ? "行情时间 " + formatDateTime(itemQuote.quote_time) : ""
-        ].filter(Boolean).join("；") || "未加载行情";
-        cell.append(pill);
-        return cell;
-      })()
-    );
-    const actionCell = document.createElement("td"), action = document.createElement("button");
-    action.type = "button"; action.className = "button button-secondary research-list-action";
-    action.dataset.researchOpenSymbol = item.symbol;
-    action.dataset.researchOpenName = item.name || item.symbol;
-    action.textContent = "查看详情";
-    actionCell.append(action); tr.append(action); root.append(tr);
-  });
-  const quoteScope = state.watchlistQuoteStatus === "loaded"
-    ? " · 已读取自选股批量行情"
-    : state.watchlistQuoteStatus === "error" && state.watchlistQuotes.size
-      ? " · 批量刷新失败，显示旧快照"
-      : "";
-  setText("#research-list-scope", !watchlistState.storageReadable
-    ? items.length + " 只当前标的 · 自选不可读取" + quoteScope
-    : !watchlistState.storageValid
-      ? items.length + " 只当前标的 · 自选格式异常" + quoteScope
-      : items.length + " 只 · 当前浏览器列表" + quoteScope);
-  renderResearchOverview();
-}
-function safeReadWatchlistState() {
-  try {
-    return readWatchlistState(localStorage);
-  } catch {
-    return { items: [], storageReadable: false, storageValid: false, reason: "unavailable" };
-  }
-}
-
-
-function localCalendarDateKey(value) {
-  const date = value instanceof Date ? value : new Date(String(value || ""));
-  if (!Number.isFinite(date.getTime())) return "";
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
-
-function normalizeWatchlistQuoteSymbol(value) {
-  try { return comparableMarketSymbol(value); } catch { return String(value || "").trim().toUpperCase(); }
-}
-
-function invalidateWatchlistQuotes() {
-  state.watchlistQuoteGeneration += 1;
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  state.watchlistQuoteController = null;
-  state.watchlistQuoteRequestSymbols.clear();
-  state.watchlistQuotes.clear();
-  state.watchlistQuoteSymbols.clear();
-  state.watchlistQuoteStatus = "idle";
-  state.watchlistQuoteMessage = "行情连接配置已变更，旧批量快照已清除，请重新刷新。";
-  const button = $("#refresh-watchlist-quotes");
-  if (button) {
-    button.disabled = false;
-    button.textContent = "刷新批量行情";
-    button.removeAttribute("aria-busy");
-  }
-  if (state.view === "watchlist") renderWatchlist();
-}
-
-async function refreshWatchlistQuotes() {
-  const button = $("#refresh-watchlist-quotes");
-  const watchlistState = safeReadWatchlistState();
-  if (!watchlistState.storageReadable || !watchlistState.storageValid) {
-    state.watchlistQuoteStatus = "error";
-    state.watchlistQuoteMessage = "本地自选清单不可读取或格式异常，未发送批量行情请求。";
-    renderWatchlist();
-    return;
-  }
-  const symbols = watchlistState.items.map((item) => item.symbol);
-  if (!symbols.length) {
-    state.watchlistQuoteStatus = "empty";
-    state.watchlistQuoteMessage = "当前没有自选股，无需请求批量行情。";
-    renderWatchlist();
-    return;
-  }
-
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  const controller = new AbortController();
-  const generation = ++state.watchlistQuoteGeneration;
-  state.watchlistQuoteController = controller;
-  state.watchlistQuoteRequestSymbols = new Set(symbols.map(normalizeWatchlistQuoteSymbol));
-  state.watchlistQuoteStatus = "loading";
-  state.watchlistQuoteMessage = "正在请求 " + symbols.length + " 只自选股的批量行情…";
-  if (button) {
-    button.disabled = true;
-    button.textContent = "刷新中…";
-    button.setAttribute("aria-busy", "true");
-  }
-  renderWatchlist();
-
-  try {
-    const payload = await getMarketQuotes(state.settings, symbols, controller.signal);
-    if (controller.signal.aborted || generation !== state.watchlistQuoteGeneration) return;
-
-    // 自选股成员可能在请求期间增删；旧请求响应不能覆盖当前清单的行情快照。
-    const latestWatchlistState = safeReadWatchlistState();
-    if (!latestWatchlistState.storageReadable || !latestWatchlistState.storageValid) {
-      state.watchlistQuotes.clear();
-      state.watchlistQuoteSymbols.clear();
-      state.watchlistQuoteStatus = "error";
-      state.watchlistQuoteMessage = "批量行情请求期间自选清单变为不可读取或格式异常，本次响应已丢弃。";
-      return;
-    }
-    const requestedSymbols = new Set(symbols.map(normalizeWatchlistQuoteSymbol));
-    const latestSymbols = new Set(latestWatchlistState.items.map((item) => normalizeWatchlistQuoteSymbol(item.symbol)));
-    const membershipUnchanged = requestedSymbols.size === latestSymbols.size
-      && [...requestedSymbols].every((symbol) => latestSymbols.has(symbol));
-    if (!membershipUnchanged) {
-      state.watchlistQuotes.clear();
-      state.watchlistQuoteSymbols.clear();
-      state.watchlistQuoteStatus = "idle";
-      state.watchlistQuoteMessage = "自选股列表在批量行情请求期间发生变化，本次响应已丢弃，请按当前清单重新刷新。";
-      return;
-    }
-
-    const nextQuotes = new Map();
-    const items = Array.isArray(payload?.items) ? payload.items : [];
-    const responseBySymbol = new Map();
-    items.forEach((item) => {
-      const key = normalizeWatchlistQuoteSymbol(item?.symbol);
-      if (!key || !requestedSymbols.has(key)) return;
-      responseBySymbol.set(key, item);
-    });
-    // 部分成功或空 items 时，也为每个请求标的建立明确记录；不把缺失项误显示成“未加载”。
-    requestedSymbols.forEach((key) => {
-      const item = responseBySymbol.get(key);
-      nextQuotes.set(key, {
-        quote: item?.quote && typeof item.quote === "object" ? item.quote : null,
-        errorCode: item?.quote && typeof item.quote === "object" ? "" : String(item?.error_code || (item ? "quote_unavailable" : "missing_response_item")),
-        qualityStatus: String(item?.quality_status || item?.quote?.quality_status || "unknown"),
-        qualityReasons: [
-          ...(Array.isArray(item?.quality_reasons) ? item.quality_reasons : []),
-          ...(Array.isArray(item?.quote?.quality_reasons) ? item.quote.quality_reasons : [])
-        ].filter(Boolean),
-        fetchedAt: String(payload.fetched_at || "")
-      });
-    });
-    state.watchlistQuotes = nextQuotes;
-    state.watchlistQuoteSymbols = new Set(requestedSymbols);
-    state.watchlistQuoteStatus = "loaded";
-    state.watchlistQuoteMessage = "批量行情已返回 " + Number(payload.succeeded ?? [...nextQuotes.values()].filter((record) => record.quote).length)
-      + " / " + Number(payload.total ?? requestedSymbols.size) + " 只；失败 "
-      + Number(payload.failed ?? [...nextQuotes.values()].filter((record) => !record.quote).length) + " 只"
-      + " · 整体质量 " + qualityLabel(payload.quality_status)
-      + " · 快照 " + (payload.fetched_at ? formatDateTime(payload.fetched_at) : "时间未报告");
-  } catch (error) {
-    if (controller.signal.aborted || generation !== state.watchlistQuoteGeneration) return;
-    state.watchlistQuoteStatus = "error";
-    state.watchlistQuoteMessage = "批量行情读取失败：" + describeApiError(error, "请求失败。")
-      + (state.watchlistQuotes.size ? "；保留上次成功快照并标记为旧数据。" : "");
-  } finally {
-    if (generation === state.watchlistQuoteGeneration) {
-      state.watchlistQuoteController = null;
-      state.watchlistQuoteRequestSymbols.clear();
-      if (button) {
-        button.disabled = false;
-        button.textContent = "刷新批量行情";
-        button.removeAttribute("aria-busy");
-      }
-      renderWatchlist();
-    }
-  }
-}
-
-function syncWatchlistQuoteMembership(records) {
-  const currentSymbols = new Set((Array.isArray(records) ? records : [])
-    .map((item) => normalizeWatchlistQuoteSymbol(item?.symbol)).filter(Boolean));
-  const matches = (expected) => expected.size === currentSymbols.size
-    && [...expected].every((symbol) => currentSymbols.has(symbol));
-  const requestChanged = Boolean(state.watchlistQuoteController)
-    && !matches(state.watchlistQuoteRequestSymbols);
-  const snapshotChanged = state.watchlistQuoteSymbols.size > 0
-    && !matches(state.watchlistQuoteSymbols);
-  if (!requestChanged && !snapshotChanged) return;
-
-  // 成员变化时立即使请求代际失效并中止在途请求，不能等待旧响应返回后再判断。
-  state.watchlistQuoteGeneration += 1;
-  try { state.watchlistQuoteController?.abort(); } catch {}
-  state.watchlistQuoteController = null;
-  state.watchlistQuoteRequestSymbols.clear();
-  state.watchlistQuotes.clear();
-  state.watchlistQuoteSymbols.clear();
-  state.watchlistQuoteStatus = "idle";
-  state.watchlistQuoteMessage = "自选股成员已变化，旧批量行情快照及在途请求已失效，请重新刷新。";
-  const button = $("#refresh-watchlist-quotes");
-  if (button) {
-    button.disabled = false;
-    button.textContent = "刷新批量行情";
-    button.removeAttribute("aria-busy");
-  }
-}
-
-function renderWatchlist(records, storageReadable, storageValid) {
-  const root = $("#watchlist-list");
-  root.replaceChildren();
-  updateWatchlistBulkControls();
-  if (records === undefined) {
-    const readState = safeReadWatchlistState();
-    records = readState.items;
-    storageReadable = readState.storageReadable;
-    storageValid = readState.storageValid;
-  }
-  syncWatchlistQuoteMembership(records);
-  setText("#watchlist-quote-refresh-status", state.watchlistQuoteMessage);
-  const items = Array.isArray(records) ? records : [];
-  const storageIsReadable = storageReadable !== false;
-  const storageIsValid = storageValid !== false;
-  setText("#watchlist-count", storageIsReadable && storageIsValid
-    ? items.length + " / " + MAX_WATCHLIST_ITEMS
-    : "不可用 / " + MAX_WATCHLIST_ITEMS);
-  if (!storageIsReadable || !storageIsValid) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row watchlist-storage-unavailable";
-    empty.textContent = !storageIsReadable
-      ? "无法读取浏览器自选股存储。为防止误清空数据，添加、改名和移除已暂停；恢复浏览器存储权限后请重新载入。"
-      : "本地自选数据格式异常，已暂停修改以避免覆盖原始数据。请先检查或备份浏览器数据。";
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-  if (!items.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = "暂无自选股。可先在上方输入代码，再点击“加入自选”。";
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-
-  const keyword = String($("#watchlist-search")?.value || "").trim().toLocaleLowerCase();
-  const preferences = readPreferences();
-  const sortMode = $("#watchlist-sort")?.value || preferences.watchlistSort;
-  const groupState = readWatchlistGroups(safeWatchlistGroupStorage());
-  const selectedGroup = $("#watchlist-group-filter")?.value || "all";
-  const normalizeLocalSymbol = normalizeWatchlistQuoteSymbol;
-  const listView = buildWatchlistListViewModel({
-    items,
-    keyword,
-    assignments: groupState.assignments,
-    selectedGroup,
-    sortMode,
-    sortDirection: preferences.watchlistSortDirection,
-    getQuote: (record) => {
-      const key = normalizeLocalSymbol(record.symbol);
-      const batchQuote = state.watchlistQuotes.get(key);
-      if (batchQuote?.quote) return batchQuote.quote;
-      return state.quote?.symbol && normalizeLocalSymbol(state.quote.symbol) === key ? state.quote : null;
-    }
-  });
-  const { visibleItems, sortedItems } = listView;
-  setText("#watchlist-filter-count", listView.filterCountText);
-  if (!visibleItems.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = listView.emptyMessage;
-    root.append(empty);
-    renderResearchStockList();
-    return;
-  }
-
-  const recentTasks = safeReadRecentTasks();
-  sortedItems.forEach((record) => {
-    const itemSymbol = normalizeLocalSymbol(record.symbol);
-    const quoteMatches = Boolean(state.quote?.symbol) && normalizeLocalSymbol(state.quote.symbol) === itemSymbol;
-    const batchQuote = state.watchlistQuotes.get(itemSymbol);
-    const currentQuote = batchQuote?.quote || (quoteMatches ? state.quote : null);
-    const trackingFields = buildWatchlistTrackingFields({
-      record,
-      batchQuote,
-      currentQuote,
-      quoteStatus: state.watchlistQuoteStatus,
-      recentTasks,
-      currentTask: {
-        taskId: state.taskId,
-        runId: state.runId,
-        analysisBase: state.taskAnalysisBase,
-        symbols: state.taskSymbols,
-        status: state.taskStatus,
-        statusLoading: state.taskStatusLoading,
-        statusError: state.taskStatusError,
-        statusErrorRetrying: state.taskStatusErrorRetrying
-      },
-      runResult: state.lastRunResult,
-      runResultReadStatus: state.runResultReadStatus,
-      runResultReadError: state.runResultReadError,
-      currentAnalysisBase: state.settings.analysisBase,
-      displayOrder: preferences.watchlistDisplayOrder || WATCHLIST_DISPLAY_FIELDS,
-      displayFields: preferences.watchlistDisplayFields,
-      now: new Date(),
-      formatters: {
-        normalizeSymbol: normalizeLocalSymbol,
-        dateKey: localCalendarDateKey,
-        formatDateTime,
-        formatPrice,
-        formatPercent,
-        qualityLabel,
-        taskStatusLabel,
-        runStatusLabel
-      }
-    });
-    const selectedGroup = groupState.assignments[comparableMarketSymbol(record.symbol)]
-      || groupState.assignments[record.symbol]
-      || DEFAULT_WATCHLIST_GROUP;
-
-    root.append(buildWatchlistItemNode({
-      document,
-      record,
-      trackingFields,
-      groups: groupState.groups,
-      selectedGroup
-    }));
-  });
-  renderResearchStockList();
-  updateWatchlistBulkControls();
-}
-
+const watchlistRender = createWatchlistRender({
+  state,
+  renderResearchOverview,
+  sameMarketSymbol,
+  safeReadRecentTasks,
+  // 渲染完成后再同步批量选择状态，避免渲染模块反向依赖批量模块。
+  onRendered: () => { watchlistBulk.updateControls(); updateWatchlistGroupChipCounts(); }
+});
 
 function renderWatchlistImportPreview(preview) {
   const root = $("#watchlist-import-preview");
@@ -950,7 +554,7 @@ function renderWatchlistImportPreview(preview) {
 }
 
 function previewWatchlistImport() {
-  const preview = buildWatchlistImportPreview($("#watchlist-import-text").value, safeReadWatchlistState());
+  const preview = buildWatchlistImportPreview($("#watchlist-import-text").value, watchlistRender.safeReadWatchlistState());
   renderWatchlistImportPreview(preview);
 }
 
@@ -967,113 +571,34 @@ function confirmWatchlistImport() {
   $("#watchlist-import-confirm").disabled = true;
   setText("#watchlist-import-summary", "已导入 " + result.imported.length + " 只股票。");
   state.watchlistImportPreview = null;
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
   setWatchlistFeedback("已导入 " + result.imported.length + " 只股票；重复、无效及超出上限的记录未写入。");
 }
 
-function addCurrentSymbolToWatchlist() {
-  let symbol;
-  try {
-    symbol = normalizeSymbol($("#symbol-input").value);
-  } catch (error) {
-    setWatchlistFeedback(error.message, "error");
-    return;
-  }
+const watchlistBulk = createWatchlistBulk({
+  doc: document,
+  setText,
+  feedback: setWatchlistFeedback,
+  render: (...args) => watchlistRender.renderWatchlist(...args)
+});
 
-  let defaultName = symbol;
-  if (state.selectedStockSearchItem?.symbol === symbol && state.selectedStockSearchItem.name) {
-    defaultName = state.selectedStockSearchItem.name;
-  }
-  if (state.quote?.name && state.quote?.symbol && sameMarketSymbol(state.quote.symbol, symbol)) {
-    defaultName = state.quote.name;
-  }
-
-  try {
-    const result = addWatchlistSymbol(symbol, defaultName, localStorage);
-    if (!result.valid) {
-      setWatchlistFeedback("股票代码格式无效，未加入自选。", "error");
-      return;
-    }
-    renderWatchlist(result.items, result.storageReadable, result.storageValid);
-    if (!result.storageReadable || !result.storageValid) {
-      setWatchlistFeedback(!result.storageReadable
-        ? "无法读取浏览器自选股存储，未添加或覆盖任何数据。请检查浏览器存储权限后重试。"
-        : "本地自选数据格式异常，未添加或覆盖任何数据；请先检查或备份浏览器数据。", "error");
-      return;
-    }
-    if (!result.persisted) {
-      setWatchlistFeedback(symbol + " 已在当前页面临时加入自选，但浏览器存储不可用，刷新后可能丢失。", "warning");
-      return;
-    }
-    setWatchlistFeedback(result.added ? "已将 " + symbol + " 加入本地自选。" : symbol + " 已在自选列表中，已更新时间。");
-  } catch {
-    setWatchlistFeedback("浏览器本地存储不可用，无法保存自选股。", "error");
-  }
-}
-
-function selectedWatchlistSymbols() { return [...document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]:checked")].map((input) => input.value); }
-function updateWatchlistBulkControls() {
-  const inputs = [...document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]")];
-  const count = inputs.filter((input) => input.checked).length;
-  const selectVisible = $("#watchlist-select-visible");
-  if (selectVisible) {
-    selectVisible.checked = inputs.length > 0 && count === inputs.length;
-    selectVisible.indeterminate = count > 0 && count < inputs.length;
-    selectVisible.disabled = inputs.length === 0;
-  }
-  setText("#watchlist-bulk-count", "已选择 " + count + " 只");
-  ["#watchlist-bulk-remove", "#watchlist-bulk-assign"].forEach((selector) => {
-    const button = $(selector);
-    if (button) button.disabled = count === 0;
-  });
-}
-function handleWatchlistBulkRemove() { const symbols = selectedWatchlistSymbols(); if (!symbols.length) return; const result = removeWatchlistSymbols(symbols, localStorage); if (!result.storageReadable || !result.storageValid || !result.persisted) { setWatchlistFeedback("批量移除未能确认保存；请检查浏览器存储状态，未确认写入任何部分结果。", "error"); return; } renderWatchlist(result.items, true, true); setWatchlistFeedback("已批量移除 " + result.removed.length + " 只自选股。"); }
-function handleWatchlistBulkAssign() { const symbols = selectedWatchlistSymbols(), group = $("#watchlist-bulk-group").value; if (!symbols.length) return; const result = assignWatchlistGroups(symbols, group, safeWatchlistGroupStorage()); if (!result.changed || !result.persisted) { setWatchlistFeedback("批量调整分组失败；请检查分组存储状态。", "error"); return; } renderWatchlist(); setWatchlistFeedback("已将 " + result.assignedCount + " 只股票调整至“" + group + "”。"); }
-
-function handleWatchlistAction(event) {
-  const button = event.target.closest("button[data-watchlist-action]");
-  if (!button) return;
-  const symbol = button.dataset.symbol;
-  const action = button.dataset.watchlistAction;
-
-  if (action === "remove") {
-    try {
-      const result = removeWatchlistSymbol(symbol, localStorage);
-      renderWatchlist(result.items, result.storageReadable, result.storageValid);
-      if (!result.storageReadable || !result.storageValid) {
-        setWatchlistFeedback(!result.storageReadable
-          ? "无法读取浏览器自选股存储，未移除或覆盖任何数据。请检查浏览器存储权限后重试。"
-          : "本地自选数据格式异常，未移除或覆盖任何数据；请先检查或备份浏览器数据。", "error");
-      } else if (!result.valid) {
-        setWatchlistFeedback("股票代码无效，未修改自选列表。", "error");
-      } else if (!result.removed) {
-        setWatchlistFeedback(symbol + " 已不在当前自选列表中。");
-      } else if (result.persisted) {
-        setWatchlistFeedback("已从本地自选中移除 " + symbol + "。");
-      } else {
-        setWatchlistFeedback(symbol + " 已在当前页面临时移除，但浏览器存储不可用，刷新后可能恢复。", "warning");
-      }
-    } catch {
-      setWatchlistFeedback("自选股移除失败，浏览器存储不可用。", "error");
-    }
-    return;
-  }
-
-  if (action === "query" || action === "research") {
-    $("#symbol-input").value = symbol;
-    state.selectedStockSearchItem = { symbol, name: button.dataset.name || symbol };
-    setView(action === "research" ? "research" : "stocks");
-    stockResearch.syncSymbol();
-    void runQuoteQuery();
-    return;
-  }
-
-  if (action === "analyze") startAnalysisForSymbol(symbol);
-}
+const watchlistActionsCtx = {
+  $,
+  state,
+  feedback: setWatchlistFeedback,
+  render: (...args) => watchlistRender.renderWatchlist(...args),
+  addSymbol: addWatchlistSymbol,
+  normalizeSymbol,
+  sameMarketSymbol,
+  openStock: (symbol, name, sub) => setView("stock", { symbol, name, sub }),
+  startAnalysis: startAnalysisForSymbol,
+  syncResearch: () => stockResearch.syncSymbol(),
+  runQuoteQuery
+};
 
 function fillTaskSymbolsFromWatchlist() {
   const help = $("#task-symbol-help");
-  const watchlistState = safeReadWatchlistState();
+  const watchlistState = watchlistRender.safeReadWatchlistState();
   const records = watchlistState.items;
   if (!watchlistState.storageReadable || !watchlistState.storageValid) {
     help.textContent = !watchlistState.storageReadable
@@ -1215,14 +740,32 @@ function scheduleStockSearch() {
   }, 260);
 }
 
-function chooseStockSearchResult(item) {
-  if (!item) return;
+function openStockDetailFromSelection(item) {
+  if (!item?.symbol) return;
   cancelStockSearchRequest();
-  state.selectedStockSearchItem = item;
-  $("#symbol-input").value = item.symbol;
   hideStockSearch();
-  setText("#query-hint", "已选择 " + item.name + "（" + item.symbol + "），正在加载行情与日 K。");
-  void runQuoteQuery();
+  const name = String(item.name || item.symbol);
+  state.selectedStockSearchItem = { symbol: item.symbol, name };
+  $("#symbol-input").value = item.symbol;
+  setView("stock", { symbol: item.symbol, name, sub: "overview" });
+  stockResearch.syncSymbol();
+  setText("#query-hint", "已选择 " + name + "（" + item.symbol + "），正在进入个股详情。");
+}
+
+function openStockDetailFromQuery() {
+  const raw = $("#symbol-input").value.trim();
+  try {
+    const symbol = normalizeSymbol(raw);
+    const selected = state.selectedStockSearchItem?.symbol === symbol ? state.selectedStockSearchItem : null;
+    openStockDetailFromSelection({ symbol, name: selected?.name || symbol });
+  } catch (error) {
+    setNotice(error.message, "danger");
+    scheduleStockSearch();
+  }
+}
+
+function chooseStockSearchResult(item) {
+  openStockDetailFromSelection(item);
 }
 
 function handleStockSearchKeydown(event) {
@@ -1256,27 +799,18 @@ function handleStockSearchKeydown(event) {
       event.preventDefault();
       setStockSearchMessage("找到多条匹配结果，请先用方向键选择一只股票。", { show: true });
     }
+    return;
+  }
+  if (event.key === "Enter" && $("#stock-search-dropdown").hidden) {
+    if (event.isComposing) return;
+    event.preventDefault();
+    openStockDetailFromQuery();
   }
 }
 
 function handleQuoteFormSubmit(event) {
-  const raw = $("#symbol-input").value.trim();
-  try {
-    normalizeSymbol(raw);
-    cancelStockSearchRequest();
-    hideStockSearch();
-    void runQuoteQuery(event);
-  } catch {
-    event.preventDefault();
-    if (state.stockSearchResults.length === 1) {
-      chooseStockSearchResult(state.stockSearchResults[0]);
-    } else if (state.stockSearchResults.length > 1) {
-      setStockSearchMessage("找到多条匹配结果，请选择要查询的股票。", { show: true });
-    } else {
-      scheduleStockSearch();
-      setStockSearchMessage("请从搜索结果中选择股票，再查询行情。", { show: true });
-    }
-  }
+  event.preventDefault();
+  openStockDetailFromQuery();
 }
 
 function serviceHealthState(result) {
@@ -1343,348 +877,12 @@ function syncChatStockContextFromMarket() {
   renderChatStockContext();
 }
 
-const screeningDraftConditions = [];
-let screeningDraftLogic = "and";
-let selectedScreeningPlanId = "";
-let selectedScreeningPlanSnapshot = null;
-let screeningLocalEvaluation = null;
-let screeningSelectedSymbols = new Set();
-
-function invalidateScreeningLocalResults(message = "筛选条件已变化，请重新应用到当前页。") {
-  screeningLocalEvaluation = null;
-  screeningSelectedSymbols.clear();
-  const exportButton = $("#screening-local-export-csv");
-  if (exportButton) exportButton.disabled = true;
-  const summary = $("#screening-local-results-summary"), body = $("#screening-local-results-body");
-  if (summary) summary.textContent = message;
-  if (body) {
-    body.replaceChildren();
-    const row = document.createElement("tr"), cell = document.createElement("td");
-    cell.className = "table-empty"; cell.colSpan = 9; cell.textContent = "尚未执行当前页筛选。";
-    row.append(cell); body.append(row);
-  }
-  updateScreeningBatchControls();
-}
-
-function renderScreeningDraftConditions() {
-  const root = $("#screening-condition-list"), summary = buildScreeningDraftSummary(screeningDraftConditions, screeningDraftLogic);
-  root.replaceChildren();
-  if (!summary.count) {
-    const empty = document.createElement("li"); empty.className = "empty-row"; empty.textContent = "尚未添加条件"; root.append(empty);
-  } else {
-    summary.conditions.forEach((label, index) => {
-      const item = document.createElement("li"); item.className = "screening-condition-item";
-      const text = document.createElement("span"); text.textContent = (index ? summary.logic.toUpperCase() + " · " : "") + label;
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "button button-secondary";
-      remove.dataset.screeningConditionRemove = String(index); remove.textContent = "移除"; remove.setAttribute("aria-label", "移除条件：" + label);
-      item.append(text, remove); root.append(item);
-    });
-  }
-  const paragraph = $("#screening-request-summary")?.querySelector("p");
-  if (paragraph) paragraph.textContent = summary.description;
-}
-function renderScreeningPlans() {
-  const root = $("#screening-saved-plan-list"); if (!root) return;
-  root.replaceChildren();
-  const state = readScreeningPlans();
-  if (!state.readable || !state.valid) {
-    const message = document.createElement("li"); message.className = "empty-row";
-    message.textContent = !state.readable ? "浏览器本地存储不可用，无法读取筛选方案。" : "本地筛选方案格式异常，已暂停修改；请先检查或备份浏览器数据。";
-    root.append(message); return;
-  }
-  if (!state.plans.length) {
-    const empty = document.createElement("li"); empty.className = "empty-row"; empty.textContent = "暂无已保存方案。保存后仅在当前浏览器可用。"; root.append(empty); return;
-  }
-  state.plans.forEach((plan) => {
-    const item = document.createElement("li"); item.className = "screening-saved-plan" + (plan.id === selectedScreeningPlanId ? " is-selected" : "");
-    const detail = document.createElement("div"), title = document.createElement("strong"), meta = document.createElement("small");
-    title.textContent = plan.name; meta.textContent = plan.conditions.length + " 条条件 · " + plan.logic.toUpperCase() + " · 更新于 " + formatDateTime(plan.updated_at);
-    detail.append(title, meta);
-    const actions = document.createElement("div"); actions.className = "screening-saved-plan-actions";
-    const load = document.createElement("button"); load.type = "button"; load.className = "button button-secondary"; load.dataset.screeningPlanLoad = plan.id; load.textContent = "载入";
-    const remove = document.createElement("button"); remove.type = "button"; remove.className = "button button-secondary"; remove.dataset.screeningPlanDelete = plan.id; remove.textContent = "删除";
-    actions.append(load, remove); item.append(detail, actions); root.append(item);
-  });
-}
-function loadScreeningPlan(id) {
-  const state = readScreeningPlans(), plan = state.plans.find((item) => item.id === id);
-  if (!state.readable || !state.valid || !plan) return false;
-  screeningDraftConditions.splice(0, screeningDraftConditions.length, ...plan.conditions);
-  screeningDraftLogic = plan.logic; selectedScreeningPlanId = plan.id;
-  selectedScreeningPlanSnapshot = screeningPlanSnapshot(plan);
-  invalidateScreeningLocalResults("已载入新方案，请重新应用条件到当前页。");
-  $("#screening-condition-logic").value = plan.logic; $("#screening-plan-name").value = plan.name;
-  $("#screening-condition-feedback").textContent = "已载入本地方案“" + plan.name + "”；编辑后需点击保存才会更新方案。";
-  $("#screening-condition-feedback").dataset.state = "success";
-  renderScreeningDraftConditions(); renderScreeningPlans(); return true;
-}
-function saveCurrentScreeningPlan(asNew = false) {
-  const result = saveScreeningPlan({ id: asNew ? "" : selectedScreeningPlanId, name: $("#screening-plan-name").value, conditions: screeningDraftConditions, logic: screeningDraftLogic, expectedSnapshot: asNew ? null : selectedScreeningPlanSnapshot });
-  const feedback = $("#screening-condition-feedback");
-  if (!result.saved) {
-    const messages = { "storage-invalid": "本地筛选方案存储不可用或格式异常，未保存。", "invalid-name": "请输入方案名称，最多 40 个字符。", "empty-conditions": "至少添加一条有效条件后才能保存方案。", "invalid-conditions": "条件中包含无效指标或超出范围的数值，请检查后再保存。", "invalid-logic": "请选择 AND 或 OR 组合关系。", "duplicate-name": "已有同名方案；请修改名称或载入原方案后更新。", limit: "本地最多保存 30 个筛选方案。", "persistence-failed": "保存失败，浏览器未能确认方案写入。", "conflict-modified": "方案已在其他标签页修改，当前草稿未覆盖远端版本。请重新载入或另存为新方案。", "conflict-deleted": "方案已在其他标签页删除，当前草稿未复活原方案；可另存为新方案。" };
-    feedback.textContent = messages[result.reason] || "保存筛选方案失败。"; feedback.dataset.state = "error"; return;
-  }
-  selectedScreeningPlanId = result.plan.id;
-  selectedScreeningPlanSnapshot = screeningPlanSnapshot(result.plan);
-  feedback.textContent = (asNew ? "已另存为新方案：" : "已保存方案：") + result.plan.name + "。仅保存在当前浏览器。";
-  feedback.dataset.state = "success"; renderScreeningPlans();
-}
-function removeScreeningPlan(id) {
-  const current = readScreeningPlans();
-  const expected = id === selectedScreeningPlanId ? selectedScreeningPlanSnapshot : screeningPlanSnapshot(current.plans.find((item) => item.id === id));
-  const result = deleteScreeningPlan(id, undefined, expected || null);
-  if (!result.deleted) { $("#screening-condition-feedback").textContent = result.reason === "conflict-modified" ? "方案已在其他标签页修改，未删除远端新版本。请刷新方案列表后重试。" : result.reason === "conflict-deleted" ? "方案已在其他标签页删除。" : "删除方案失败；请检查本地存储状态。"; $("#screening-condition-feedback").dataset.state = "error"; renderScreeningPlans(); return; }
-  if (selectedScreeningPlanId === id) { selectedScreeningPlanId = ""; selectedScreeningPlanSnapshot = null; $("#screening-plan-name").value = ""; }
-  $("#screening-condition-feedback").textContent = "已删除本地筛选方案。"; $("#screening-condition-feedback").dataset.state = "success"; renderScreeningPlans();
-}
-$("#screening-condition-logic").addEventListener("change", (event) => {
-  screeningDraftLogic = event.target.value === "or" ? "or" : "and";
-  invalidateScreeningLocalResults(); renderScreeningDraftConditions();
+const screeningView = createScreeningView({
+  state,
+  openStock: (item, source) => selectStockFromMarket(item, source, "stocks"),
+  getMarketStocksSnapshot: () => marketStocks.getCurrentPageSnapshot(),
+  renderWatchlistItems: (...args) => watchlistRender.renderWatchlist(...args)
 });
-$("#screening-condition-add").addEventListener("click", () => {
-  const result = createScreeningCondition($("#screening-condition-field").value, $("#screening-condition-operator").value, $("#screening-condition-value").value);
-  const feedback = $("#screening-condition-feedback");
-  if (!result.valid) { feedback.textContent = result.reason === "range" ? "数值超出该指标允许范围，请调整后重试。" : "请选择有效指标并输入有效数值。"; feedback.dataset.state = "error"; return; }
-  screeningDraftConditions.push(result.condition); $("#screening-condition-value").value = "";
-  invalidateScreeningLocalResults();
-  feedback.textContent = "已添加条件。当前为本地条件草稿，不会执行扫描。"; feedback.dataset.state = "success"; renderScreeningDraftConditions();
-});
-$("#screening-condition-list").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-screening-condition-remove]"); if (!button) return;
-  const index = Number(button.dataset.screeningConditionRemove); if (!Number.isInteger(index) || index < 0 || index >= screeningDraftConditions.length) return;
-  screeningDraftConditions.splice(index, 1); invalidateScreeningLocalResults();
-  $("#screening-condition-feedback").textContent = "已移除条件。"; renderScreeningDraftConditions();
-});
-$("#screening-condition-clear")?.addEventListener("click", () => {
-  screeningDraftConditions.splice(0, screeningDraftConditions.length);
-  screeningDraftLogic = "and"; selectedScreeningPlanId = ""; selectedScreeningPlanSnapshot = null;
-  $("#screening-condition-logic").value = "and"; $("#screening-plan-name").value = "";
-  invalidateScreeningLocalResults("条件已清空。添加新条件后，可重新应用到当前页。");
-  $("#screening-condition-feedback").textContent = "已清空当前条件草稿；已保存的本地方案不会被删除。";
-  $("#screening-condition-feedback").dataset.state = "success";
-  renderScreeningDraftConditions(); renderScreeningPlans();
-});
-$("#screening-plan-save").addEventListener("click", () => saveCurrentScreeningPlan(false));
-$("#screening-plan-save-as").addEventListener("click", () => saveCurrentScreeningPlan(true));
-$("#screening-saved-plan-list").addEventListener("click", (event) => {
-  const load = event.target.closest("[data-screening-plan-load]"); if (load) { loadScreeningPlan(load.dataset.screeningPlanLoad); return; }
-  const remove = event.target.closest("[data-screening-plan-delete]"); if (remove) removeScreeningPlan(remove.dataset.screeningPlanDelete);
-});
-renderScreeningDraftConditions(); renderScreeningPlans();
-
-function isCurrentScreeningSnapshot(snapshot) {
-  const current = marketStocks.getCurrentPageSnapshot();
-  return current.hasResult && snapshot.hasResult && !current.busy && !snapshot.busy &&
-    current.generation === snapshot.generation && current.page === snapshot.page &&
-    current.pageSize === snapshot.pageSize && current.adjustment === snapshot.adjustment &&
-    current.items.length === snapshot.items.length &&
-    current.items.every((item, index) => item === snapshot.items[index]);
-}
-
-function renderScreeningLocalResultRows() {
-  const body = $("#screening-local-results-body"), summary = $("#screening-local-results-summary");
-  if (!body || !summary || !screeningLocalEvaluation) return;
-  const { snapshot, result } = screeningLocalEvaluation;
-  if (!isCurrentScreeningSnapshot(snapshot)) {
-    invalidateScreeningLocalResults("全市场行情分页已变化或重新加载，请重新应用条件，避免查看旧页结果。");
-    return;
-  }
-  const filter = $("#screening-local-result-filter")?.value || "matched";
-  const rows = selectScreeningResultRows(result, filter);
-  const exportButton = $("#screening-local-export-csv");
-  if (exportButton) exportButton.disabled = rows.length === 0;
-  const filterLabels = { matched: "命中", unmatched: "未命中", unknown: "待判断", all: "全部判断" };
-  summary.textContent = "当前页范围：第 " + snapshot.page + " 页 / 每页 " + snapshot.pageSize + " 条 / 复权 " + snapshot.adjustment +
-    "；检查 " + result.examinedCount + " 条，命中 " + result.matchedItems.length + " 条，未命中 " +
-    result.unmatchedItems.length + " 条，因字段缺失无法判断 " + result.unknownItems.length + " 条；当前显示" +
-    filterLabels[filter] + " " + rows.length + " 条。结果仅限本页，不代表全市场扫描。";
-  screeningSelectedSymbols.clear();
-  renderScreeningLocalResultRowsView({
-    document, body, rows, filter, snapshot,
-    formatPercent, formatCompact, formatPrice, finiteNumberOrNull, qualityLabel
-  });
-  updateScreeningBatchControls();
-}
-
-function renderScreeningLocalResults() {
-  const body = $("#screening-local-results-body"), summary = $("#screening-local-results-summary");
-  if (!body || !summary) return;
-  const snapshot = marketStocks.getCurrentPageSnapshot();
-  if (snapshot.busy) {
-    invalidateScreeningLocalResults("全市场行情正在刷新，暂不能应用筛选条件；请等待刷新完成后重新应用。");
-    return;
-  }
-  if (!snapshot.hasResult) {
-    invalidateScreeningLocalResults("尚未加载全市场分页行情。请先在“个股行情”页加载一页真实数据，再返回应用条件。");
-    return;
-  }
-  const result = evaluateScreeningConditions(snapshot.items, screeningDraftConditions, screeningDraftLogic, { expectedAdjustment: snapshot.adjustment });
-  if (!result.valid) {
-    invalidateScreeningLocalResults("请先添加至少一条有效条件；当前页 " + snapshot.items.length + " 条数据尚未筛选。");
-    return;
-  }
-  screeningLocalEvaluation = { snapshot, result };
-  renderScreeningLocalResultRows();
-}
-$("#screening-apply-current-page")?.addEventListener("click", renderScreeningLocalResults);
-$("#screening-local-result-filter")?.addEventListener("change", () => { screeningSelectedSymbols.clear(); renderScreeningLocalResultRows(); });
-$("#screening-local-export-csv")?.addEventListener("click", () => {
-  if (!screeningLocalEvaluation || !isCurrentScreeningSnapshot(screeningLocalEvaluation.snapshot)) {
-    invalidateScreeningLocalResults("行情分页已变化，请重新筛选后再导出。"); return;
-  }
-  const { snapshot, result } = screeningLocalEvaluation;
-  const filter = $("#screening-local-result-filter")?.value || "matched";
-  const rows = selectScreeningResultRows(result, filter);
-  if (!rows.length) return;
-  const csv = buildScreeningCSV({ rows, page: snapshot.page, pageSize: snapshot.pageSize,
-    adjustment: snapshot.adjustment, logic: result.logic, conditions: screeningDraftConditions });
-  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob), anchor = document.createElement("a");
-  const timestamp = new Date(), pad = value => String(value).padStart(2, "0");
-  const stamp = timestamp.getFullYear() + pad(timestamp.getMonth() + 1) + pad(timestamp.getDate()) + "-" +
-    pad(timestamp.getHours()) + pad(timestamp.getMinutes()) + pad(timestamp.getSeconds());
-  const labels = { matched: "命中", unmatched: "未命中", unknown: "待判断", all: "全部" };
-  anchor.href = url; anchor.download = "当前页筛选-" + labels[filter] + "-" + stamp + ".csv";
-  document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
-  setText("#screening-local-export-feedback", "已导出 " + rows.length + " 条当前页" + labels[filter] + "结果；缺失字段保持为空。");
-});
-$("#screening-local-results-body")?.addEventListener("change", (event) => {
-  const checkbox = event.target.closest("input[data-screening-local-select-symbol]"); if (!checkbox) return;
-  if (checkbox.checked) screeningSelectedSymbols.add(checkbox.value); else screeningSelectedSymbols.delete(checkbox.value);
-  updateScreeningBatchControls();
-});
-$("#screening-local-select-visible")?.addEventListener("change", (event) => {
-  document.querySelectorAll("#screening-local-results-body input[data-screening-local-select-symbol]:not(:disabled)").forEach((checkbox) => {
-    checkbox.checked = event.target.checked;
-    if (event.target.checked) screeningSelectedSymbols.add(checkbox.value); else screeningSelectedSymbols.delete(checkbox.value);
-  });
-  updateScreeningBatchControls();
-});
-$("#screening-local-group")?.addEventListener("focus", syncScreeningBatchGroupOptions);
-$("#screening-local-add-watchlist")?.addEventListener("click", addSelectedScreeningResultsToWatchlist);
-document.querySelectorAll('.nav-link[data-view="screening"]').forEach((button) => {
-  button.addEventListener("click", () => {
-    if (screeningLocalEvaluation && !isCurrentScreeningSnapshot(screeningLocalEvaluation.snapshot)) {
-      invalidateScreeningLocalResults("全市场行情分页已变化或重新加载，请重新应用条件，避免查看旧页结果。");
-    }
-  });
-});
-function syncScreeningBatchGroupOptions() {
-  const select = $("#screening-local-group"); if (!select) return;
-  const previous = select.value || "preserve", groups = readWatchlistGroups(safeWatchlistGroupStorage());
-  select.replaceChildren();
-  const preserve = document.createElement("option"); preserve.value = "preserve"; preserve.textContent = "保留已有分组（新股归入未分组）"; select.append(preserve);
-  if (groups.valid) groups.groups.forEach((group) => { const option = document.createElement("option"); option.value = group; option.textContent = "统一调整至：" + group; select.append(option); });
-  select.value = [...select.options].some((option) => option.value === previous) ? previous : "preserve";
-  select.disabled = !groups.valid;
-}
-function updateScreeningBatchControls() {
-  const boxes = [...document.querySelectorAll("#screening-local-results-body input[data-screening-local-select-symbol]:not(:disabled)")];
-  const selected = boxes.filter((box) => screeningSelectedSymbols.has(box.value)).length, all = $("#screening-local-select-visible");
-  if (all) { all.checked = boxes.length > 0 && selected === boxes.length; all.indeterminate = selected > 0 && selected < boxes.length; all.disabled = boxes.length === 0; }
-  setText("#screening-local-select-count", "已选择 " + selected + " 只");
-  const button = $("#screening-local-add-watchlist"); if (button) button.disabled = selected === 0;
-  syncScreeningBatchGroupOptions();
-}
-function addSelectedScreeningResultsToWatchlist() {
-  if (!screeningLocalEvaluation || !isCurrentScreeningSnapshot(screeningLocalEvaluation.snapshot)) {
-    invalidateScreeningLocalResults("行情分页已变化，请重新筛选后再加入自选股。"); return;
-  }
-  const filter = $("#screening-local-result-filter")?.value || "matched";
-  const rows = selectScreeningResultRows(screeningLocalEvaluation.result, filter), selected = new Set(screeningSelectedSymbols);
-  const records = rows.map(({ item }) => {
-    const quote = item?.quote || {};
-    return { symbol: String(item?.symbol || item?.code || quote.symbol || "").trim().toUpperCase(),
-      name: String(item?.name || quote.name || item?.symbol || item?.code || "未报告").trim() };
-  }).filter((record) => selected.has(record.symbol));
-  if (!records.length) return;
-  const group = $("#screening-local-group")?.value || "preserve";
-  let storage;
-  try { storage = window.localStorage; } catch { setText("#screening-local-batch-feedback", "浏览器本地存储不可用，未执行批量添加。"); return; }
-  const result = addScreeningResultsToWatchlist(records, storage, group === "preserve" ? null : group);
-  if (!result.persisted) {
-    setText("#screening-local-batch-feedback", result.rollbackSucceeded === false
-      ? "批量操作未能完整保存，且回滚未能确认；请立即检查自选股与分组数据。未报告成功。"
-      : result.reason === "invalid-group" ? "目标分组不存在或分组存储异常，未修改自选股。"
-      : "批量添加未能确认保存；已尝试回滚，请检查浏览器存储状态。");
-    return;
-  }
-  renderWatchlist(result.items, true, true);
-  setText("#screening-local-batch-feedback", "新增 " + result.added.length + " 只，重复跳过 " + result.duplicates.length +
-    " 只，无效 " + result.invalid.length + " 只，容量不足跳过 " + result.capacitySkipped + " 只" +
-    (result.assignedCount ? "；调整分组 " + result.assignedCount + " 只" : "") + "。");
-  screeningSelectedSymbols.clear(); renderScreeningLocalResultRows();
-}
-
-$("#screening-local-results-body")?.addEventListener("click", event => {
-  const button = event.target.closest("button[data-screening-local-symbol]");
-  if (!button || !button.dataset.screeningLocalSymbol) return;
-  selectStockFromMarket({ symbol: button.dataset.screeningLocalSymbol, name: button.dataset.screeningLocalName || button.dataset.screeningLocalSymbol }, "当前页本地筛选");
-});
-
-function renderScreeningCapability(snapshot) {
-  const current = resolveScreeningCapability(snapshot);
-  const labels = {
-    enabled: "选股能力已启用", disabled: "选股功能已关闭", unknown: "选股能力未知",
-    unavailable: "选股 API 尚未接入", loading: "正在检查选股能力", error: "选股能力检查失败"
-  };
-  const pill = $("#screening-capability-pill");
-  pill.textContent = labels[current] || labels.unknown;
-  pill.className = "availability-pill " + (current === "enabled" ? "is-local" : current === "disabled" ? "is-readonly" : "is-unavailable");
-  setText("#screening-summary-capability", current === "enabled" ? "已启用" : current === "disabled" ? "已关闭" : current === "unknown" ? "未知" : current === "loading" ? "检查中" : current === "error" ? "检查失败" : "不可用");
-  setText("#screening-capability-title", labels[current] || labels.unknown);
-  const descriptions = {
-    enabled: "服务端报告选股能力已启用。策略、表单 schema 和提交端点仍需分别确认。",
-    disabled: "服务端明确报告选股功能已关闭；不会将请求错误当作功能关闭。",
-    unknown: "服务端尚未返回选股能力状态。",
-    unavailable: "当前 Go 服务没有策略列表、筛选配置、扫描任务、候选结果或选股历史 API。不能提交扫描，也不会用普通分析任务伪装成选股。",
-    loading: "正在读取服务端选股能力声明。",
-    error: "选股能力检查发生错误；错误不代表功能已关闭。"
-  };
-  setText("#screening-capability-description", descriptions[current] || descriptions.unknown);
-  return current;
-}
-
-function renderScreeningTask(snapshot) {
-  const current = resolveScreeningTaskState(snapshot);
-  const labels = {
-    idle: "尚未发起扫描", queued: "扫描已排队", running: "扫描运行中",
-    completed: "扫描已完成", partial: "扫描部分完成", failed: "扫描失败",
-    unavailable: "任务 API 尚未接入", loading: "正在读取任务", error: "读取失败", unknown: "状态未知"
-  };
-  document.querySelectorAll("[data-screening-run-state]").forEach((node) => {
-    node.hidden = node.dataset.screeningRunState !== current;
-  });
-  const pill = $("#screening-run-status-pill");
-  pill.textContent = labels[current] || labels.unknown;
-  pill.className = "availability-pill " + (current === "completed" ? "is-local" : ["partial", "failed", "error"].includes(current) ? "is-unavailable" : "is-readonly");
-  setText("#screening-summary-run", current === "idle" ? "未开始" : labels[current] || "未知");
-  return current;
-}
-
-function renderScreeningCandidates(snapshot) {
-  const current = resolveScreeningCollectionState(snapshot, "candidates");
-  document.querySelectorAll("[data-screening-results-state]").forEach((node) => {
-    node.hidden = node.dataset.screeningResultsState !== current;
-  });
-  const pill = $("#screening-results-status-pill");
-  pill.textContent = current === "loaded" ? "候选已加载" : current === "empty" ? "无匹配候选" : current === "loading" ? "正在加载" : current === "error" ? "读取失败" : "候选 API 待接入";
-  pill.className = "availability-pill " + (current === "loaded" || current === "empty" ? "is-readonly" : "is-unavailable");
-  setText("#screening-summary-candidates", current === "loaded" ? String(snapshot.candidates.length) : current === "empty" ? "0" : "—");
-  return current;
-}
-
-function renderScreeningHistory(snapshot) {
-  const current = resolveScreeningCollectionState(snapshot, "items");
-  document.querySelectorAll("[data-screening-history-state]").forEach((node) => {
-    node.hidden = node.dataset.screeningHistoryState !== current;
-  });
-  const pill = $("#screening-history-status-pill");
-  pill.textContent = current === "loaded" ? "历史已加载" : current === "empty" ? "无匹配历史" : current === "loading" ? "正在加载" : current === "error" ? "读取失败" : "历史 API 待接入";
-  pill.className = "availability-pill " + (current === "loaded" || current === "empty" ? "is-readonly" : "is-unavailable");
-  return current;
-}
 
 function renderAlertCapability(snapshot) {
   const current = resolveAlertCapability(snapshot);
@@ -1744,44 +942,10 @@ function getQuerySymbol() {
 }
 
 const VIEW_META = Object.freeze({
-  market: { title: "市场总览" }, stocks: { title: "个股行情" },
-  watchlist: { title: "自选与观察" }, research: { title: "个股深度研究" },
-  data: { title: "数据中心" }, tasks: { title: "分析任务" },
-  notifications: { title: "通知中心" }, chat: { title: "问股" },
-  screening: { title: "条件选股" }, alerts: { title: "告警" }, settings: { title: "设置中心" }
+  ...Object.fromEntries(Object.entries(TAB_TITLES).map(([key, title]) => [key, { title }])),
+  // 股票详情不是一级入口，只在从列表 / 搜索进入时激活。
+  stock: { title: "股票详情" }
 });
-const VIEW_NAV_GROUP = Object.freeze({
-  market: "market", stocks: "market", research: "research", chat: "research",
-  screening: "quant", tasks: "tasks", watchlist: "tracking", alerts: "tracking",
-  notifications: "tracking", data: "data", settings: "settings"
-});
-const PRIMARY_NAV_META = Object.freeze({
-  market: "市场观察", research: "研究中心", quant: "量化研究",
-  tasks: "研究任务", tracking: "跟踪中心", data: "数据中心", settings: "系统设置"
-});
-
-const REFRESH_BUTTON_CONTEXT = Object.freeze({
-  market: { label: "刷新首页数据", title: "刷新核心指数、市场涨跌分布、行业/概念排行、涨跌停池、人气/飙升榜、龙虎榜与交易日历。" },
-  stocks: { label: "重新查询个股行情", title: "使用当前输入的股票代码、日 K 数量、复权口径和日期范围重新查询。" },
-  watchlist: { label: "刷新自选股列表", title: "重新读取当前浏览器本地保存的自选股，不会向服务器同步列表。" },
-  research: { label: "刷新个股研究", title: "检查服务连接并重新加载当前标的的公司资料、财务、筹码与资金流。" },
-  tasks: { label: "刷新任务与连接状态", title: "重新检查服务连接；若已选择任务，则重新读取任务状态与阶段事件。" },
-  notifications: { label: "检查服务连接（通知接口待接入）", title: "通知中心 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  chat: { label: "检查服务连接（问股接口待接入）", title: "问股 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  screening: { label: "检查服务连接（选股接口待接入）", title: "选股任务与候选 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  alerts: { label: "检查服务连接（告警接口待接入）", title: "告警规则与触发记录 API 尚未接入；此操作只刷新行情与分析服务连接状态。" },
-  data: { label: "立即检查服务与数据源能力", title: "检查行情/分析服务存活和就绪状态，并读取 Provider 能力声明；不代表逐 Provider 实时探测。" },
-  settings: { label: "检查服务连接", title: "检查当前已保存的行情/分析 API；未保存的连接草稿可在设置中心的连接与服务分组中检查。" }
-});
-
-function syncRefreshButtonContext() {
-  const button = $("#refresh-button");
-  if (!button) return;
-  const context = REFRESH_BUTTON_CONTEXT[state.view] || REFRESH_BUTTON_CONTEXT.market;
-  button.setAttribute("aria-label", context.label);
-  button.title = context.title;
-}
-
 function refreshMarketWorkspace() {
   const startModule = (label, operation) => {
     try {
@@ -1796,7 +960,7 @@ function refreshMarketWorkspace() {
   };
   const requests = [
     startModule("市场总览", () =>
-      marketOverview.refresh(["indices", "breadth", "sectors", "pool", "hot"], "#market-data-updated")),
+      marketOverview.refresh(["indices", "breadth", "sectors", "pool", "hot", "news"], "#market-data-updated")),
     startModule("资金与活跃度", () => marketActivity.refresh())
   ];
 
@@ -1822,51 +986,120 @@ function refreshMarketWorkspace() {
   });
 }
 
-function setView(view, { updateHash = true, refreshData = true } = {}) {
+const subviewControllers = new Map();
+
+function installSubviewNavigation() {
+  for (const tablist of document.querySelectorAll("[data-subview-tabs]")) {
+    const tabName = tablist.dataset.subviewTabs;
+    if (!tabName) continue;
+    const controller = installSubviewTabs(tablist, {
+      onSelect: (nextSub) => {
+        if (state.view !== tabName) return;
+        state.sub = nextSub;
+        const target = tabName === "stock"
+          ? routeToHash({ kind: "stock", symbol: state.stockSymbol, sub: nextSub })
+          : routeToHash({ kind: "tab", tab: tabName, sub: nextSub });
+        if (window.location.hash !== target) window.history.replaceState(null, "", target);
+      }
+    });
+    if (controller) subviewControllers.set(tabName, controller);
+  }
+}
+
+function setView(view, { updateHash = true, refreshData = true, sub = null, symbol = null, name = null } = {}) {
   const legacyMarketView = view === "market-data";
-  const requestedView = legacyMarketView ? "market" : view;
+  let requestedView = legacyMarketView ? "market" : view;
+  let requestedSub = sub;
+  const legacyTarget = LEGACY_VIEW_TARGETS[requestedView];
+  if (legacyTarget) {
+    requestedView = legacyTarget.view;
+    requestedSub = requestedSub || legacyTarget.sub;
+  }
   const nextView = Object.hasOwn(VIEW_META, requestedView) ? requestedView : "market";
   const previousView = state.view;
-  if (previousView === "settings" && nextView !== "settings")
+  const previousSub = state.sub;
+
+  if (nextView === "stock") {
+    const nextSymbol = String(symbol || state.stockSymbol || "").toUpperCase();
+    if (!nextSymbol) {
+      setView("stocks", { updateHash, refreshData });
+      return;
+    }
+    state.stockSymbol = nextSymbol;
+    if (name) state.stockName = String(name).trim();
+    if (previousView !== "stock" && previousView) state.stockReturnView = previousView;
+    setText("#stock-detail-name", state.stockName && state.stockName !== nextSymbol ? state.stockName + " · " + nextSymbol : nextSymbol);
+    // 直接打开详情深链时没有名称，补一次档案请求，失败就保持代码。
+    if (!state.stockName || state.stockName === nextSymbol) {
+      void (async () => {
+        try {
+          const profile = await getStockProfile(state.settings, nextSymbol);
+          if (!profile?.name) return;
+          if (state.view !== "stock" || state.stockSymbol !== nextSymbol) return;
+          state.stockName = String(profile.name);
+          setText("#stock-detail-name", state.stockName + " · " + nextSymbol);
+        } catch {
+          // 档案接口不可用时保留代码作为标题。
+        }
+      })();
+    }
+    setText("#stock-detail-meta", "数据来自行情服务真实回包；未请求的分区保持未加载，不做估算。");
+  }
+
   state.view = nextView;
-  if (legacyMarketView && window.location.hash === "#market-data") window.history.replaceState(null, "", "#market");
+  state.sub = resolveSub({ kind: "tab", tab: nextView, sub: requestedSub });
   syncWatchlistGroupControls();
-syncRefreshButtonContext();
-  if (nextView === "settings" && previousView !== nextView) openSettings();
+  syncRefreshButtonContext($("#refresh-button"), state.view);
+  if (nextView === "settings" && previousView !== nextView) {
+    openSettings();
+    // 授权策略、通知配置与运行配置是服务端资源；进入设置页时按当前 Owner Session 读取真实状态。
+    if (state.ownerSessionAuthenticated) {
+      void adminConfig.refreshPolicies();
+      void adminConfig.refreshRuntimeConfig();
+    }
+  }
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
     else if (nextView === "stocks") void refreshSources();
-    else if (nextView === "watchlist") renderWatchlist();
-    else if (nextView === "research") { stockResearch.syncSymbol(); renderResearchStockList(); }
-    else if (nextView === "data") void dataCenter.refresh();
+    else if (nextView === "watchlist") { watchlistRender.renderWatchlist(); void watchlistRender.ensureWatchlistQuotes(); }
+    else if (nextView === "research") {
+      stockResearch.syncSymbol();
+      watchlistRender.renderResearchStockList();
+      // 完整报告是否可选由服务端真实注册的模板决定，进入研究页时读取一次。
+      void researchRun.refreshTemplateCatalog();
+      // 分析时点默认值取后端最近交易日，进入研究页时读取一次。
+      void researchRun.loadPreviousTradingDay();
+    }
+    else if (nextView === "system" && state.sub === "data") { void dataCenter.refresh(); dataDiagnostics.ensureDefaults(); }
+  }
+  if (nextView === "stocks" && state.ownerSessionAuthenticated) stockSectors.loadAll();
+  // 服务健康在进入系统状态的「服务健康」分区时读取一次；同一视图内切分区也要刷新。
+  if (nextView === "system" && state.sub === "health" && state.ownerSessionAuthenticated &&
+      (previousView !== nextView || previousSub !== state.sub)) {
+    void refreshServices();
   }
   if (nextView === "chat" && previousView !== "chat") syncChatStockContextFromMarket();
   const runFlowDialog = $("#run-flow-dialog");
-  if (nextView !== "tasks" && runFlowDialog?.open) runFlowDialog.close();
+  const onRunTab = nextView === "research" && state.sub === "run";
+  if (!onRunTab && runFlowDialog?.open) runFlowDialog.close();
   document.querySelectorAll(".view").forEach((section) => {
+    // 已被收进横向 Tab 面板的旧页面不参与一级切换。
+    if (section.dataset.subviewBody !== undefined) return;
     section.hidden = section.id !== nextView + "-view";
   });
-  const activeGroup = VIEW_NAV_GROUP[nextView] || "market";
-  document.querySelectorAll(".nav-link:not(.primary-nav-link), .workspace-tab").forEach((button) => {
-    const active = button.dataset.view === nextView;
+  document.querySelectorAll(".nav-link").forEach((button) => {
+    // 详情页不是一级 Tab：保持进入前的 Tab 高亮，避免看起来跳到了行情。
+    const activeView = nextView === "stock" ? (state.stockReturnView || "stocks") : nextView;
+    const active = button.dataset.view === activeView;
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  document.querySelectorAll(".primary-nav-link").forEach((button) => {
-    const active = button.dataset.navPrimary === activeGroup;
-    button.classList.toggle("active", active);
-    const group = button.closest(".nav-group");
-    group?.classList.toggle("is-active", active);
-    if (active) button.setAttribute("aria-current", button.dataset.view === nextView ? "page" : "location");
-    else button.removeAttribute("aria-current");
-  });
+  subviewControllers.get(nextView)?.setActive(state.sub);
   const title = VIEW_META[nextView].title;
-  const primaryTitle = PRIMARY_NAV_META[activeGroup] || PRIMARY_NAV_META.market;
-  setText("#breadcrumb-current", primaryTitle === title ? title : primaryTitle + " / " + title);
-  setText("#view-title", title);
+  setText("#breadcrumb-current", title);
   document.title = title + " · Stock Data Console";
-  if (previousView !== nextView) {
+  if (previousView !== nextView || previousSub !== state.sub) {
     window.scrollTo(0, 0);
     const heading = document.querySelector("#" + nextView + "-view h1");
     if (heading) {
@@ -1874,7 +1107,14 @@ syncRefreshButtonContext();
       heading.focus({ preventScroll: true });
     }
   }
-  if (updateHash && window.location.hash !== "#" + nextView) window.location.hash = nextView;
+  if (updateHash) {
+    // 未显式指定子 Tab 时不写进 URL，保持 #research 这类短地址；点击横 Tab 时才带子路径。
+    const hashSub = requestedSub || null;
+    const target = nextView === "stock"
+      ? routeToHash({ kind: "stock", symbol: state.stockSymbol, sub: hashSub })
+      : routeToHash({ kind: "tab", tab: nextView, sub: hashSub });
+    if (window.location.hash !== target) window.history.replaceState(null, "", target);
+  }
 }
 
 function syncSettingsThemeButtons(theme = readTheme()) {
@@ -1947,7 +1187,7 @@ function openResearchStock(symbol, name = "") {
   const quoteMatches = q === normalized && Boolean(state.quote), barsMatch = bars === normalized;
   $("#symbol-input").value = normalized;
   state.selectedStockSearchItem = {symbol:normalized,name:name || normalized};
-  setView("research");
+  setView("stock", { symbol: normalized, sub: "overview" });
   if (!quoteMatches || !barsMatch) void runQuoteQuery();
 }
 function openResearchChartView() {
@@ -1957,7 +1197,7 @@ function openResearchChartView() {
   try { q = state.quote ? normalizeSymbol(state.quote.symbol || "") : ""; } catch {}
   try { bars = state.technicalSymbol ? normalizeSymbol(state.technicalSymbol) : ""; } catch {}
   const quoteMatches = q === symbol && Boolean(state.quote), barsMatch = bars === symbol;
-  setView("research");
+  setView("stock", { symbol, sub: "chart" });
   $("#daily-chart-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
   if (!quoteMatches || !barsMatch) void runQuoteQuery();
 }
@@ -2047,7 +1287,7 @@ function renderQuote(quote) {
   setText("#metric-volume-ratio", `量比 ${volumeRatio === null ? "—" : volumeRatio.toFixed(2)}`);
   setText("#metric-source", quote.source || "未知");
   setText("#metric-quote-time", `行情时间 ${formatDateTime(quote.quote_time)}`);
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
 
   const reasons = Array.isArray(quote.quality_reasons) ? quote.quality_reasons : [];
   if (reasons.length) {
@@ -2074,14 +1314,7 @@ function clearQuoteDisplay(symbol, phase = "failed") {
   setText("#metric-volume-ratio", "量比 —");
   setText("#metric-source", "—");
   setText("#metric-quote-time", "行情时间未报告");
-  renderResearchStockList();
-}
-
-function makeCell(value, className = "") {
-  const cell = document.createElement("td");
-  if (className) cell.className = className;
-  cell.textContent = value == null || value === "" ? "—" : String(value);
-  return cell;
+  watchlistRender.renderResearchStockList();
 }
 
 function renderTechnicalSummary(snapshot = calculateTechnicalIndicators(state.bars)) {
@@ -2206,7 +1439,7 @@ function renderBars(response) {
     });
   }
   renderTechnicalSummary(calculateTechnicalIndicators(state.bars));
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
   renderChartView();
 }
 
@@ -2286,6 +1519,54 @@ function renderSources(payload) {
   });
 }
 
+function renderSystemHealthTable(results) {
+  const body = $("#system-health-body");
+  if (!body) return;
+  const checkedAt = formatDateTime(new Date().toISOString());
+  const rows = [
+    {
+      name: "行情与分析服务",
+      result: results?.liveness,
+      detail: results?.readyz?.ok === false
+        ? "就绪检查未通过：" + (results.readyz.error?.message || "服务端未报告原因")
+        : "存活与就绪检查通过；依赖状态以服务端报告为准。"
+    },
+    {
+      name: "数据源注册",
+      result: results?.sources,
+      detail: results?.sourceNames?.length
+        ? "已注册：" + results.sourceNames.join("、")
+        : "服务端未返回已注册数据源。"
+    },
+    {
+      name: "当前页面",
+      result: { ok: true, durationMs: 0 },
+      detail: "浏览器已加载工作台外壳；此行的状态不代表服务端健康。"
+    }
+  ];
+  body.replaceChildren();
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+    const nameCell = document.createElement("td");
+    nameCell.textContent = row.name;
+    const stateCell = document.createElement("td");
+    const pill = document.createElement("span");
+    const ok = row.result?.ok !== false;
+    pill.className = "availability-pill " + (ok ? "is-local" : "is-error");
+    pill.textContent = ok ? "正常" : "异常";
+    stateCell.append(pill);
+    const costCell = document.createElement("td");
+    costCell.textContent = Number.isFinite(row.result?.durationMs) && row.result.durationMs > 0
+      ? row.result.durationMs + " ms" : "—";
+    const timeCell = document.createElement("td");
+    timeCell.textContent = checkedAt;
+    const detailCell = document.createElement("td");
+    detailCell.textContent = row.detail;
+    tr.append(nameCell, stateCell, costCell, timeCell, detailCell);
+    body.append(tr);
+  });
+}
+
 async function refreshServices() {
   const generation = ++serviceRefreshGeneration;
   const settings = state.settings;
@@ -2304,6 +1585,19 @@ async function refreshServices() {
     ]);
     const marketState = serviceHealthState(checks[0]);
     const analysisState = serviceHealthState(checks[1]);
+    // 服务健康面板需要逐项结果与数据源清单；失败不影响顶栏连接状态。
+    void (async () => {
+      const sourcesCheck = await runHealthCheck(getDataSources, settings);
+      if (generation !== serviceRefreshGeneration) return;
+      renderSystemHealthTable({
+        liveness: checks[0],
+        readyz: checks[1],
+        sources: sourcesCheck,
+        sourceNames: Array.isArray(sourcesCheck.data?.sources)
+          ? sourcesCheck.data.sources.map((item) => item.name || item.id || "未命名数据源").slice(0, 6)
+          : []
+      });
+    })();
     const marketOK = marketState === "healthy";
     const analysisOK = analysisState === "healthy";
     if (generation !== serviceRefreshGeneration) {
@@ -2488,7 +1782,7 @@ async function checkDraftConnectionFromSettings() {
     button.textContent = "检查中…";
     writeSettingsCheckOutputSafely(
       output,
-      "正在测试表单中的行情与分析 API 地址；本次检查不会保存配置…",
+      "正在测试表单中的行情与研究 API 地址；本次检查不会保存配置…",
       "settings-inline-status"
     );
 
@@ -2713,7 +2007,7 @@ function clearBarsDisplay(symbol, message = "当前条件尚无日 K 结果。")
   renderChartView();
   $("#chart-empty").textContent = message;
   $("#chart-empty").hidden = false;
-  renderResearchStockList();
+  watchlistRender.renderResearchStockList();
 }
 
 function clearMarketQueryResults(symbol, message) {
@@ -3000,1009 +2294,27 @@ async function runQuoteQuery(event) {
     }
   }
 }
-function renderRunStatus(status = "") {
-  renderRunStatusView({
-    target: $("#task-run-status-pill"),
-    status,
-    runId: state.runId,
-    runStatusLabel
-  });
-}
+const researchRun = createResearchRunView({
+  state,
+  errorMessage,
+  persistTaskReference,
+  responseIdentityError,
+  setQualityPill,
+  persistRecentTaskHistory,
+  setRecentTasksFeedback,
+  // 研究结果可能改变自选股卡片的最近任务信息，渲染完成后刷新一次。
+  refreshWatchlist: () => watchlistRender.renderWatchlist()
+});
+// 主入口仍按原名调度任务动作，实现统一在 views/research/run.js。
+const {
+  renderTask, renderTaskEvents, renderTaskResult, renderRunStatus,
+  renderTaskFlowSummary, renderSelectedTaskEvent, loadTaskRunResult,
+  createTask, pollTask, pollTaskSafely, stopTaskPolling, abortRunResultRequest,
+  releaseRunResultReloadBusy, openRunFlowDrawer,
+  pauseTaskPollingForHiddenPage, resumeTaskPollingAfterVisiblePage
+} = researchRun;
 
-function openRunFlowDrawer() {
-  const dialog = $("#run-flow-dialog");
-  if (!dialog.open) dialog.show();
-}
-
-
-function renderTaskFlowSummary() {
-  const eventsCount = $("#task-summary-event-count");
-  const latestEvent = $("#task-summary-latest-event");
-  const quality = $("#task-summary-quality");
-  const warningCount = $("#task-summary-warning-count");
-  if (!eventsCount || !latestEvent || !quality || !warningCount) return;
-  const viewModel = buildTaskFlowSummaryViewModel({
-    taskLoaded: state.taskEventsLoaded,
-    taskId: state.taskId,
-    taskEvents: [...state.taskEvents.values()],
-    taskEventsError: state.taskEventsError,
-    lastRunResult: state.lastRunResult,
-    formatDateTime
-  });
-  eventsCount.textContent = viewModel.eventsCount;
-  latestEvent.textContent = viewModel.latestEvent;
-  quality.textContent = viewModel.quality;
-  quality.className = "run-flow-summary-value " + viewModel.qualityClass;
-  warningCount.textContent = viewModel.warningCount;
-}
-
-function renderSelectedTaskEvent(item) {
-  const inspector = $(".run-flow-event-inspector");
-  if (inspector) {
-    const sequence = item ? String(item.sequence) : "";
-    const selectionChanged = inspector.dataset.selectedSequence !== sequence;
-    if (selectionChanged) {
-      inspector.open = Boolean(item);
-      if (item) inspector.scrollIntoView({ block: "nearest" });
-    }
-    inspector.dataset.selectedSequence = sequence;
-  }
-  renderSelectedTaskEventView({
-    panel: $("#task-event-detail"),
-    detailLayout: $("#task-detail"),
-    title: $("#task-event-detail-title"),
-    message: $("#task-event-detail-message"),
-    status: $("#task-event-detail-status"),
-    fieldsRoot: $("#task-event-detail-fields"),
-    json: $("#task-event-json"),
-    item,
-    formatDateTime,
-    taskEventStatusKey,
-    taskEventStatusLabel,
-    taskEventStatusTone
-  });
-}
-function renderTask(task) {
-  state.taskStatus = task.status || state.taskStatus;
-  state.taskFailureCode = typeof task.failure_code === "string" ? task.failure_code.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) : "";
-  state.taskErrorMessage = typeof task.error_message === "string" ? task.error_message.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 240) : "";
-  if (typeof task.created_at === "string" && task.created_at) state.taskCreatedAt = task.created_at;
-  if (task.run_id) state.runId = task.run_id;
-  if (task.task_type) state.taskType = task.task_type;
-  if (Array.isArray(task.symbols)) state.taskSymbols = task.symbols;
-  persistTaskReference();
-  setQualityPill($("#task-status-pill"), task.status === "succeeded" ? "valid" : task.status === "partial" ? "degraded" : task.status === "failed" ? "invalid" : "unknown", taskStatusLabel(task.status));
-  renderRunStatus(state.lastRunResult?.status || "");
-  $("#task-empty").hidden = true;
-  $("#task-detail").hidden = false;
-  setText("#task-id-value", task.task_id || state.taskId);
-  setText("#task-symbols-value", (state.taskSymbols.length ? state.taskSymbols.join(", ") : "标的未报告") + " · " + (state.taskType || "任务类型未报告"));
-  setText("#task-run-id", task.run_id || state.runId);
-  setText("#task-current-stage", task.current_stage || (task.status === "queued" ? "等待 Worker" : "未报告"));
-  setText("#task-completed", task.completed_stages ?? "未报告");
-  setText("#task-created", formatDateTime(task.created_at));
-  setText("#task-started", formatDateTime(task.started_at));
-  setText("#task-finished", formatDateTime(task.finished_at));
-  const failureCode = state.taskFailureCode;
-  const message = state.taskErrorMessage;
-  const errorRoot = $("#task-error");
-  errorRoot.hidden = !message && !failureCode;
-  $("#task-error-title").textContent = task.status === "failed" ? "任务执行失败" : "任务异常信息";
-  const errorMessage = $("#task-error-message");
-  errorMessage.hidden = !message;
-  errorMessage.textContent = message;
-  const errorCode = $("#task-error-code");
-  errorCode.hidden = !failureCode;
-  errorCode.textContent = failureCode ? "错误代码：" + failureCode : "";
-  $("#task-poll-label").textContent = TERMINAL_TASK_STATUSES.has(task.status)
-    ? "任务已结束"
-    : state.taskEventsUnavailable
-      ? "任务状态每 2.5 秒刷新；阶段事件接口暂不可用，点击“立即刷新状态”可重新尝试。"
-      : "每 2.5 秒轮询服务端状态";
-  renderTaskFlowSummary();
-  // 自选股页可能在后台继续跟踪任务；同步最新的 Task 状态。
-  if (state.view === "watchlist") renderWatchlist();
-}
-
-function renderTaskEvents() {
-  const readStatus = $("#task-events-read-status");
-  if (readStatus) {
-    readStatus.hidden = !state.taskEventsError;
-    readStatus.textContent = state.taskEventsError
-      ? "阶段事件读取提示：" + state.taskEventsError + "。已保留当前可用事件；任务状态可独立刷新。"
-      : "";
-  }
-  const list = $("#task-events");
-  list.replaceChildren();
-  const viewModel = buildTaskEventListViewModel({
-    items: [...state.taskEvents.values()],
-    filter: state.taskEventFilter,
-    selectedSequence: state.selectedTaskEventSequence
-  });
-  state.taskEventFilter = viewModel.filter;
-  const { allEvents, events, filterCounts, filterLabels } = viewModel;
-  document.querySelectorAll("[data-task-event-filter]").forEach((button) => {
-    const key = button.dataset.taskEventFilter || "all";
-    button.setAttribute("aria-pressed", String(key === state.taskEventFilter));
-    const count = button.querySelector("[data-filter-count]");
-    if (count) count.textContent = String(filterCounts[key] ?? 0);
-  });
-  const summary = $("#task-event-filter-summary");
-  if (summary) summary.textContent = "筛选：" + filterLabels[state.taskEventFilter] + " · 显示 " + events.length + "/" + allEvents.length + " 条阶段事件";
-  if (!allEvents.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = state.taskEventsError
-      ? "当前没有可显示的阶段事件。请查看上方读取提示；任务状态仍可独立刷新，点击“立即刷新状态”可重试。"
-      : state.taskEventsLoaded
-        ? "服务端目前没有持久化阶段事件。排队期间事件数组可以为空。"
-        : "等待服务端阶段事件读取。";
-    list.append(empty);
-    renderSelectedTaskEvent(null);
-    renderTaskFlowSummary();
-    return;
-  }
-  if (!events.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-row";
-    empty.textContent = "当前筛选条件下没有匹配事件（已读取 " + allEvents.length + " 条）。选择“全部”查看所有阶段。";
-    list.append(empty);
-    renderSelectedTaskEvent(null);
-    renderTaskFlowSummary();
-    return;
-  }
-
-  state.selectedTaskEventSequence = viewModel.selectedSequence;
-
-  events.forEach((item) => {
-    const sequence = Number(item.sequence);
-    const selected = sequence === Number(state.selectedTaskEventSequence);
-    const node = buildTaskEventNode({
-      document,
-      item,
-      selected,
-      expanded: state.expandedTaskEventSequences.has(sequence),
-      formatDateTime,
-      taskEventStatusKey,
-      taskEventStatusLabel
-    });
-    node.addEventListener("toggle", () => {
-      if (node.open) state.expandedTaskEventSequences.add(sequence);
-      else state.expandedTaskEventSequences.delete(sequence);
-    });
-    list.append(node);
-  });
-
-  const selected = events.find((item) => Number(item.sequence) === Number(state.selectedTaskEventSequence));
-  renderSelectedTaskEvent(selected || null);
-  renderTaskFlowSummary();
-}
-
-function renderTaskResult(result) {
-  $("#run-flow-result-empty")?.setAttribute("hidden", "");
-  state.lastRunResult = result;
-  state.runResultReadStatus = "";
-  state.runResultReadError = "";
-  state.runId = result.run_id || state.runId;
-  renderRunStatus(result.status || "");
-  renderTaskFlowSummary();
-  persistTaskReference();
-  renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId });
-  // Run 结果可能在用户停留自选股页面时到达，刷新卡片中的结果摘要。
-  if (state.view === "watchlist") renderWatchlist();
-}
-
-function normalizedTaskSymbolSet(symbols) {
-  return [...new Set(symbols.map(normalizeAnalysisSymbol))].sort();
-}
-
-function sameTaskSymbolSet(expectedRaw, actualRaw) {
-  if (!Array.isArray(expectedRaw) || !Array.isArray(actualRaw)) return false;
-  try {
-    const expected = normalizedTaskSymbolSet(expectedRaw);
-    const actual = normalizedTaskSymbolSet(actualRaw);
-    return expected.length > 0 && JSON.stringify(expected) === JSON.stringify(actual);
-  } catch {
-    return false;
-  }
-}
-
-function runResultSymbolMismatch(result) {
-  const expectedRaw = Array.isArray(state.taskSymbols) ? state.taskSymbols : [];
-  if (!expectedRaw.length) return "";
-  const actualRaw = result?.request?.symbols;
-  if (!Array.isArray(actualRaw)) {
-    return "Run 结果未返回请求标的列表，无法确认是否属于当前任务，已忽略。";
-  }
-  return sameTaskSymbolSet(expectedRaw, actualRaw)
-    ? ""
-    : "Run 结果中的标的列表与当前任务不一致，已忽略。";
-}
-
-function setTaskRefreshBusy(busy) {
-  const button = $("#refresh-task");
-  if (!button) return;
-  button.disabled = Boolean(busy);
-  if (busy) {
-    button.setAttribute("aria-busy", "true");
-    button.textContent = "刷新中…";
-  } else {
-    button.removeAttribute("aria-busy");
-    button.textContent = "立即刷新状态";
-  }
-}
-
-function setRunResultReloadBusy(busy) {
-  const button = $("#reload-run-result");
-  if (!button) return;
-  button.disabled = Boolean(busy);
-  if (busy) {
-    button.setAttribute("aria-busy", "true");
-    button.textContent = "读取中…";
-  } else {
-    button.removeAttribute("aria-busy");
-    button.textContent = "重新读取结果";
-  }
-}
-
-function releaseRunResultReloadBusy() {
-  try {
-    setRunResultReloadBusy(false);
-  } catch (error) {
-    // 结果按钮的 DOM 更新失败不能中断任务/连接上下文的状态清理。
-    try {
-      const message = typeof error?.message === "string" ? error.message : "未知异常";
-      state.runResultReadError = [
-        state.runResultReadError,
-        "恢复结果读取按钮失败：" + message
-      ].filter(Boolean).join("；");
-    } catch {
-      // 状态记录也失败时仍必须继续完成上下文切换。
-    }
-  }
-}
-
-async function loadTaskRunResult(runId, expectedTaskId) {
-  const analysisBase = state.taskAnalysisBase || state.settings.analysisBase;
-  if (analysisBase !== state.settings.analysisBase || state.taskId !== expectedTaskId) return;
-  if ($("#reload-run-result")?.disabled && ["loading", "retrying"].includes(state.runResultReadStatus)) return;
-  abortRunResultRequest();
-  const controller = new AbortController();
-  state.runResultController = controller;
-  const requestSettings = { ...state.settings, analysisBase };
-  const endpointGeneration = state.analysisConnectionGeneration;
-  const generation = ++state.runResultGeneration;
-  let retries = 0;
-  const retainedPreviousResult = Boolean(state.lastRunResult && state.lastRunResult.run_id === runId);
-  const retainedResultNotice = retainedPreviousResult
-    ? "页面保留的是此前已成功读取的同一 Run 结果，本次读取尚未确认。"
-    : "";
-  try {
-    // 忙碌锁自身也可能遇到 DOM 异常，必须处于统一 catch/finally 保护内。
-    setRunResultReloadBusy(true);
-    state.runResultReadStatus = "loading";
-    state.runResultReadError = "";
-    if (state.view === "watchlist") renderWatchlist();
-    $("#task-result-section").hidden = false;
-    $("#task-result-note").textContent =
-      "正在读取已保存的 Run 结果…" + (retainedResultNotice ? " " + retainedResultNotice : "");
-
-    while (true) {
-      if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
-          endpointGeneration !== state.analysisConnectionGeneration || state.taskAnalysisBase !== analysisBase ||
-          state.settings.analysisBase !== analysisBase) return;
-
-      try {
-        const result = await getAnalysisRun(requestSettings, runId, { signal: controller.signal });
-        if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
-            endpointGeneration !== state.analysisConnectionGeneration || state.taskAnalysisBase !== analysisBase ||
-            state.settings.analysisBase !== analysisBase) return;
-        if (result?.run_id !== runId) {
-          throw responseIdentityError(result?.run_id
-            ? "Run 结果接口返回了其他 Run 的结果，已忽略。"
-            : "Run 结果接口未返回 run_id，已忽略该响应。");
-        }
-        const symbolMismatch = runResultSymbolMismatch(result);
-        if (symbolMismatch) throw responseIdentityError(symbolMismatch);
-        state.runId = result.run_id;
-        persistTaskReference();
-        renderTaskResult(result);
-        return;
-      } catch (error) {
-        if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
-            endpointGeneration !== state.analysisConnectionGeneration || state.taskAnalysisBase !== analysisBase ||
-            state.settings.analysisBase !== analysisBase) return;
-        const delay = RUN_RESULT_RETRY_DELAYS_MS[retries];
-        if (delay !== undefined && !error.responseContractError && isRetryableApiError(error)) {
-          retries += 1;
-          state.runResultReadStatus = "retrying";
-          state.runResultReadError = errorMessage(error);
-          if (state.view === "watchlist") renderWatchlist();
-          $("#task-result-note").textContent =
-            "Run 结果暂时不可读（" + errorMessage(error) + "），将在 " + delay / 1000 +
-            " 秒后重试（" + retries + "/" + RUN_RESULT_RETRY_DELAYS_MS.length + "）…" +
-            (retainedResultNotice ? " " + retainedResultNotice : "");
-          await new Promise((resolve) => window.setTimeout(resolve, delay));
-          continue;
-        }
-        $("#task-result-note").textContent =
-          "读取结果失败：" + errorMessage(error) + "。可点击“重新读取结果”或“立即刷新状态”重试。" +
-          (retainedPreviousResult ? " 页面保留的是此前已成功读取的同一 Run 结果，本次读取未成功，不代表结果已更新。" : "");
-        state.runResultReadStatus = "error";
-        state.runResultReadError = errorMessage(error);
-        if (state.view === "watchlist") renderWatchlist();
-        return;
-      }
-    }
-  } catch (error) {
-    if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
-        endpointGeneration !== state.analysisConnectionGeneration || state.taskAnalysisBase !== analysisBase ||
-        state.settings.analysisBase !== analysisBase) return;
-
-    const describeErrorSafely = (value) => {
-      try {
-        return errorMessage(value);
-      } catch {
-        return "未知异常";
-      }
-    };
-    const appendReadDiagnostic = (message) => {
-      try {
-        state.runResultReadError = [state.runResultReadError, message].filter(Boolean).join("；");
-      } catch {
-        // 错误状态本身无法写入时，不再让诊断路径产生第二个异常。
-      }
-    };
-    const message = describeErrorSafely(error);
-    try {
-      state.runResultReadStatus = "error";
-    } catch {}
-    try {
-      state.runResultReadError = message;
-    } catch {}
-
-    try {
-      const note = $("#task-result-note");
-      if (note) {
-        note.textContent =
-          "读取 Run 结果时发生意外错误：" + message + "。请检查页面状态后重新读取。";
-      }
-    } catch (noteError) {
-      appendReadDiagnostic("错误提示更新失败：" + describeErrorSafely(noteError));
-    }
-
-    if (state.view === "watchlist") {
-      try {
-        renderWatchlist();
-      } catch (renderError) {
-        appendReadDiagnostic("自选股卡片刷新失败：" + describeErrorSafely(renderError));
-      }
-    }
-  } finally {
-    if (state.runResultController === controller) state.runResultController = null;
-    // 旧任务的迟到 finally 不能解锁新任务的读取按钮；解锁异常也不得向外传播。
-    if (generation === state.runResultGeneration) {
-      try {
-        setRunResultReloadBusy(false);
-      } catch (unlockError) {
-        try {
-          state.runResultReadError = [
-            state.runResultReadError,
-            "重新启用结果读取按钮失败：" + (typeof unlockError?.message === "string" ? unlockError.message : "未知异常")
-          ].filter(Boolean).join("；");
-        } catch {
-          // 最终收尾本身必须保持不抛错。
-        }
-      }
-    }
-  }
-}
-function abortRunResultRequest() {
-  const controller = state.runResultController;
-  state.runResultController = null;
-  try {
-    controller?.abort();
-  } catch {
-    // 取消旧结果请求失败不能阻断任务上下文切换。
-  }
-}
-
-function pauseTaskPollingForHiddenPage() {
-  if (!state.taskId || (!state.pollTimer && !state.pollController)) return;
-  state.pollPausedForVisibility = true;
-  stopTaskPolling();
-}
-
-function resumeTaskPollingAfterVisiblePage() {
-  if (!state.pollPausedForVisibility) return;
-  state.pollPausedForVisibility = false;
-  if (!state.taskId) return;
-  if (document.hidden) {
-    state.pollPausedForVisibility = true;
-    return;
-  }
-  void pollTaskSafely(state.pollGeneration);
-}
-
-function stopTaskPolling() {
-  const timer = state.pollTimer;
-  const controller = state.pollController;
-  state.pollTimer = null;
-  state.pollController = null;
-  // 先失效当前代际，再取消旧请求；迟到回包仍由代际校验兜底。
-  state.pollGeneration += 1;
-  try {
-    controller?.abort();
-  } catch (error) {
-    try {
-      state.taskStatusError = [state.taskStatusError, "取消旧任务请求失败：" + (error?.message || "未知异常")]
-        .filter(Boolean).join("；");
-    } catch {}
-  }
-  try {
-    if (timer) window.clearTimeout(timer);
-  } catch (error) {
-    try {
-      const message = typeof error?.message === "string" ? error.message : "未知异常";
-      state.taskStatusError = [state.taskStatusError, "清除任务轮询定时器失败：" + message]
-        .filter(Boolean).join("；");
-    } catch {}
-  }
-  try {
-    setTaskRefreshBusy(false);
-  } catch (error) {
-    try {
-      const message = typeof error?.message === "string" ? error.message : "未知异常";
-      state.taskStatusError = [state.taskStatusError, "恢复任务刷新按钮失败：" + message]
-        .filter(Boolean).join("；");
-    } catch {
-      // 按钮 DOM 不可用时仍保持代际已失效，不能中断调用方的上下文清理。
-    }
-  }
-}
-
-async function pollTask(generation = state.pollGeneration) {
-  if (!state.taskId || generation !== state.pollGeneration) return;
-  const taskId = state.taskId;
-  const analysisBase = state.taskAnalysisBase || state.settings.analysisBase;
-  if (analysisBase !== state.settings.analysisBase) return;
-  const requestSettings = { ...state.settings, analysisBase };
-  const endpointGeneration = state.analysisConnectionGeneration;
-  const requestedEventCursor = state.taskEventCursor;
-  const controller = new AbortController();
-  state.pollController = controller;
-  const eventRequest = state.taskEventsUnavailable
-    ? Promise.resolve({ skipped: true })
-    : getAnalysisTaskEvents(requestSettings, taskId, requestedEventCursor, { signal: controller.signal });
-  const [taskResult, eventResult] = await Promise.allSettled([
-    getAnalysisTask(requestSettings, taskId, { signal: controller.signal }),
-    eventRequest
-  ]);
-  if (state.pollController === controller) state.pollController = null;
-  if (generation !== state.pollGeneration || taskId !== state.taskId || endpointGeneration !== state.analysisConnectionGeneration || state.taskAnalysisBase !== analysisBase || state.settings.analysisBase !== analysisBase) return;
-
-  let task = null;
-  let taskError = null;
-  let eventError = null;
-  let eventsSkipped = false;
-  let eventPageHasMore = false;
-
-  if (taskResult.status === "fulfilled") {
-    const payload = taskResult.value;
-    const candidate = payload?.task || payload;
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
-      taskError = responseContractError("任务状态接口返回了无法识别的响应结构。");
-    } else if (candidate.task_id !== taskId) {
-      taskError = responseIdentityError(candidate.task_id
-        ? "任务状态接口返回了其他任务的结果，已忽略。"
-        : "任务状态接口未返回 task_id，已忽略该响应。");
-    } else if (typeof candidate.run_id !== "string" || !candidate.run_id.trim()) {
-      taskError = responseContractError("任务状态接口未返回有效 run_id，已暂停自动刷新。");
-    } else if (state.runId && candidate.run_id !== state.runId) {
-      taskError = responseIdentityError("任务状态接口返回的 run_id 与当前任务已关联的 Run 不一致，已忽略。");
-    } else if (candidate.symbols !== undefined && !Array.isArray(candidate.symbols)) {
-      taskError = responseContractError("任务状态接口返回的标的列表结构无效，已暂停自动刷新。");
-    } else if (Array.isArray(candidate.symbols) && state.taskSymbols.length &&
-               !sameTaskSymbolSet(state.taskSymbols, candidate.symbols)) {
-      taskError = responseIdentityError("任务状态接口返回的标的列表与当前任务不一致，已忽略。");
-    } else if (typeof candidate.status !== "string" || !TASK_STATUSES.has(candidate.status)) {
-      taskError = responseContractError(candidate.status
-        ? "任务状态接口返回了未支持的状态“" + String(candidate.status) + "”，已暂停自动刷新。"
-        : "任务状态接口未返回有效状态，已暂停自动刷新。");
-    } else {
-      task = candidate;
-      state.taskStatusLoading = false;
-      state.taskStatusError = "";
-      state.taskStatusErrorRetrying = false;
-      renderTask(task);
-    }
-  } else {
-    taskError = taskResult.reason;
-  }
-
-  if (eventResult.status === "fulfilled" && eventResult.value?.skipped === true) {
-    eventsSkipped = true;
-  } else if (eventResult.status === "fulfilled") {
-    const eventPage = validateTaskEventPage(eventResult.value, {
-      taskId,
-      runId: state.runId || task?.run_id || "",
-      afterSequence: requestedEventCursor,
-      highestSequence: state.taskSequence,
-      knownSequences: state.taskEvents
-    });
-    if (eventPage.error) {
-      eventError = eventPage.identityMismatch
-        ? responseIdentityError(eventPage.error)
-        : responseContractError(eventPage.error);
-    } else {
-      // 分页游标与可显示事件序号分离；坏事件会报告数量，但不能卡住后续续读。
-      state.taskEventCursor = eventPage.nextAfterSequence;
-      eventPageHasMore = eventPage.hasMore;
-      state.taskEventsLoaded = true;
-      state.taskEventsError = "";
-      for (const item of eventPage.events) {
-        state.taskEvents.set(item.sequence, item);
-        state.taskSequence = Math.max(state.taskSequence, item.sequence);
-      }
-      const ignoredReasons = [];
-      if (eventPage.rejected.invalidStructure) {
-        ignoredReasons.push("字段无效的阶段事件（序号或 event 结构不符合契约），已忽略 " + eventPage.rejected.invalidStructure + " 条");
-      }
-      if (eventPage.rejected.mismatchedRun) {
-        ignoredReasons.push("Run ID 与当前任务关联的 Run 不一致，已忽略 " + eventPage.rejected.mismatchedRun + " 条");
-      }
-      if (eventPage.rejected.ignoredSequence) {
-        ignoredReasons.push("重复或旧序号的阶段事件，已忽略 " + eventPage.rejected.ignoredSequence + " 条");
-      }
-      if (ignoredReasons.length) state.taskEventsError = ignoredReasons.join("；") + "。";
-      renderTaskEvents();
-    }
-  } else {
-    eventError = eventResult.reason;
-  }
-
-  if (eventError) {
-    state.taskEventsError = errorMessage(eventError);
-    if (!isRetryableApiError(eventError) || eventError.responseContractError) state.taskEventsUnavailable = true;
-    renderTaskEvents();
-  }
-
-  if (taskError) {
-    state.taskStatusLoading = false;
-    state.taskStatusError = errorMessage(taskError);
-    state.taskStatusErrorRetrying = isRetryableApiError(taskError) && !taskError.responseContractError;
-    setQualityPill($("#task-status-pill"), "unknown", state.taskStatusErrorRetrying ? "状态刷新失败" : "状态读取失败");
-    if (state.view === "watchlist") renderWatchlist();
-  }
-
-  // A permanent task lookup failure means the current task reference cannot be polled safely.
-  if (taskError && (!isRetryableApiError(taskError) || taskError.responseContractError)) {
-    stopTaskPolling();
-    $("#task-poll-label").textContent =
-      "自动刷新已暂停：任务状态读取失败：" + errorMessage(taskError) +
-      (eventError ? "；阶段事件读取失败：" + errorMessage(eventError) : "") +
-      "。请检查权限、API 配置或任务 ID，再点击“立即刷新状态”重试。";
-    return;
-  }
-
-  if (task && TERMINAL_TASK_STATUSES.has(task.status)) {
-    if (eventError && isRetryableApiError(eventError) && !eventError.responseContractError) {
-      $("#task-poll-label").textContent =
-        "任务已结束；阶段事件暂时读取失败：" + errorMessage(eventError) +
-        "，5 秒后自动重试；续读完成前不会加载 Run 报告。";
-      state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 5000);
-      return;
-    }
-    if (eventPageHasMore && !eventError && !eventsSkipped) {
-      $("#task-poll-label").textContent = "任务已结束，正在继续读取剩余阶段事件…";
-      state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 0);
-      return;
-    }
-    stopTaskPolling();
-    if (eventError) {
-      $("#task-poll-label").textContent =
-        "任务已结束；阶段事件读取失败：" + errorMessage(eventError) +
-        "。Run 报告暂不加载；可点击“立即刷新状态”重新尝试读取事件。";
-      return;
-    }
-    if (eventsSkipped) {
-      $("#task-poll-label").textContent =
-        "任务已结束；阶段事件读取此前被暂停，Run 报告暂不加载；可手动刷新重试。";
-      return;
-    }
-    const runId = task.run_id || state.runId;
-    if (runId) void loadTaskRunResult(runId, taskId);
-    return;
-  }
-
-  if (taskError) {
-    $("#task-poll-label").textContent =
-      "任务状态刷新失败：" + errorMessage(taskError) +
-      (eventError ? "；阶段事件刷新失败：" + errorMessage(eventError) : "") +
-      "，5 秒后自动重试…";
-    state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 5000);
-    return;
-  }
-
-  if (eventError) {
-    if (isRetryableApiError(eventError) && !eventError.responseContractError) {
-      $("#task-poll-label").textContent =
-        "任务状态已更新，但阶段事件读取失败：" + errorMessage(eventError) + "，5 秒后重试…";
-      state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 5000);
-    } else {
-      $("#task-poll-label").textContent =
-        "任务状态正常刷新；阶段事件接口暂不可用：" + errorMessage(eventError) +
-        "。已暂停事件请求以避免重复失败；点击“立即刷新状态”可重试。";
-      state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 2500);
-    }
-    return;
-  }
-
-  if (eventPageHasMore) {
-    $("#task-poll-label").textContent = "阶段事件较多，正在继续读取后续事件…";
-    state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 0);
-    return;
-  }
-  if (eventsSkipped) {
-    state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 2500);
-    return;
-  }
-  state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 2500);
-}
-
-
-function pollTaskSafely(generation = state.pollGeneration) {
-  if (document.hidden) {
-    if (generation === state.pollGeneration && state.taskId) {
-      state.pollPausedForVisibility = true;
-      stopTaskPolling();
-    }
-    return Promise.resolve();
-  }
-  return pollTask(generation).catch((error) => {
-    // 将异常恢复也视为不可信路径：其中任一 UI 更新失败都不能再次拒绝 Promise。
-    try {
-      // 旧任务的迟到异常不能覆盖当前任务状态或暂停新任务的轮询。
-      if (generation !== state.pollGeneration || !state.taskId) return;
-
-      let message = "未知异常";
-      try {
-        message = errorMessage(error);
-      } catch {
-        // 错误对象本身不可格式化时仍继续完成轮询收尾。
-      }
-
-      const appendRecoveryError = (label, recoveryError) => {
-        try {
-          state.taskStatusError = [state.taskStatusError, label + errorMessage(recoveryError)]
-            .filter(Boolean)
-            .join("；");
-        } catch {
-          // 诊断记录失败不能让异常处理路径再次抛错。
-        }
-      };
-
-      try {
-        state.taskStatusLoading = false;
-      } catch (cleanupError) {
-        appendRecoveryError("清除状态加载标记失败：", cleanupError);
-      }
-      try {
-        state.taskStatusError = message;
-      } catch (cleanupError) {
-        appendRecoveryError("记录任务状态错误失败：", cleanupError);
-      }
-      try {
-        state.taskStatusErrorRetrying = false;
-      } catch (cleanupError) {
-        appendRecoveryError("更新状态重试标记失败：", cleanupError);
-      }
-
-      // 先停轮询，再尽力更新诊断；即使某个 DOM 节点或视图渲染异常也不再冒泡。
-      try {
-        stopTaskPolling();
-      } catch (cleanupError) {
-        appendRecoveryError("停止自动轮询失败：", cleanupError);
-      }
-      try {
-        setQualityPill($("#task-status-pill"), "unknown", "状态处理失败");
-      } catch (renderError) {
-        appendRecoveryError("状态徽标更新失败：", renderError);
-      }
-      try {
-        const pollLabel = $("#task-poll-label");
-        if (pollLabel) {
-          pollLabel.textContent =
-            "自动刷新已暂停：处理任务状态时发生意外错误：" + message +
-            "。请检查页面状态；问题排除后可点击“立即刷新状态”重试。";
-        }
-      } catch (renderError) {
-        appendRecoveryError("轮询诊断更新失败：", renderError);
-      }
-      if (state.view === "watchlist") {
-        try {
-          renderWatchlist();
-        } catch (renderError) {
-          appendRecoveryError("自选股卡片刷新失败：", renderError);
-        }
-      }
-    } catch {
-      // 最终兜底：异常收敛中的异常也不得形成新的未处理 Promise rejection。
-      try {
-        state.taskStatusLoading = false;
-      } catch {}
-      try {
-        state.taskStatusErrorRetrying = false;
-      } catch {}
-      try {
-        stopTaskPolling();
-      } catch {}
-    }
-  });
-}
-
-async function createTask(event) {
-  event.preventDefault();
-  const feedback = $("#task-create-feedback");
-  if (state.isCreatingTask) {
-    feedback.hidden = false;
-    feedback.textContent = "分析任务正在提交，请等待本次请求完成后再创建下一项。";
-    return;
-  }
-  state.isCreatingTask = true;
-
-  let symbols;
-  try {
-    symbols = parseAnalysisSymbols($("#task-symbols").value);
-  } catch (error) {
-    state.isCreatingTask = false;
-    feedback.hidden = false;
-    feedback.textContent = error.message;
-    return;
-  }
-  let button = null;
-  let taskType = "";
-  let payload = null;
-  let idempotencyKey = "";
-  let requestAnalysisBase = state.settings.analysisBase;
-  let requestAnalysisGeneration = state.analysisConnectionGeneration;
-  let requestSettings = { ...state.settings, analysisBase: requestAnalysisBase };
-  let creationContextGeneration = state.taskContextGeneration;
-  let creationHistoryGeneration = state.taskHistoryGeneration;
-
-  try {
-  feedback.hidden = true;
-  feedback.textContent = "";
-  button = $("#create-task-button");
-  button.disabled = true;
-  button.textContent = "正在写入任务队列…";
-  taskType = $("#task-type").value;
-  payload = { task_type: taskType, symbols };
-  idempotencyKey = $("#idempotency-key").value.trim();
-  requestAnalysisBase = state.settings.analysisBase;
-  requestAnalysisGeneration = state.analysisConnectionGeneration;
-  requestSettings = { ...state.settings, analysisBase: requestAnalysisBase };
-  state.taskContextGeneration += 1;
-  creationContextGeneration = state.taskContextGeneration;
-  creationHistoryGeneration = state.taskHistoryGeneration;
-  abortRunResultRequest();
-  state.runResultGeneration += 1;
-  releaseRunResultReloadBusy();
-  stopTaskPolling();
-  state.taskId = "";
-  state.taskCreatedAt = "";
-  state.runId = "";
-  state.taskAnalysisBase = requestAnalysisBase;
-  state.taskSymbols = symbols;
-  state.taskType = taskType;
-  state.taskStatus = "";
-  state.taskFailureCode = "";
-  state.taskErrorMessage = "";
-  state.taskStatusLoading = false;
-  state.taskStatusError = "";
-  state.taskStatusErrorRetrying = false;
-  setQualityPill($("#task-status-pill"), "unknown", "正在创建");
-  state.lastRunResult = null;
-  state.runResultReadStatus = "";
-  state.runResultReadError = "";
-  state.taskSequence = 0;
-  state.taskEventCursor = 0;
-  state.taskEvents.clear();
-  state.taskEventFilter = "all";
-  state.taskEventsLoaded = false;
-  state.taskEventsUnavailable = false;
-  state.taskEventsError = "";
-  state.selectedTaskEventSequence = null;
-  state.expandedTaskEventSequences.clear();
-  $("#task-result-section").hidden = true;
-  $("#run-flow-result-empty")?.removeAttribute("hidden");
-  $("#task-result-metrics").replaceChildren();
-  $("#task-result-structured").replaceChildren();
-  $("#task-result-warnings").replaceChildren();
-
-    const response = await createAnalysisTask(requestSettings, payload, idempotencyKey);
-    const task = response.task || response;
-    const responseSymbolsMatch = task?.symbols === undefined ||
-      (Array.isArray(task.symbols) && sameTaskSymbolSet(symbols, task.symbols));
-    const responseStatusValid = typeof task?.status === "string" && TASK_STATUSES.has(task.status);
-    const responseRunIdValid = typeof task?.run_id === "string" && Boolean(task.run_id.trim());
-    // POST 回包不完整时保留请求上下文，随后由 Task 状态接口补齐权威字段。
-    const responseRunId = responseSymbolsMatch && responseRunIdValid ? task.run_id : "";
-    const responseStatus = responseSymbolsMatch && responseStatusValid ? task.status : "";
-    const responseCreatedAt = typeof task?.created_at === "string" ? task.created_at : "";
-    const creationResponseWarnings = [];
-    if (!responseStatusValid) creationResponseWarnings.push("状态缺失或不受支持");
-    if (!responseRunIdValid) creationResponseWarnings.push("Run ID 缺失或格式无效");
-    if (!responseSymbolsMatch) creationResponseWarnings.push("回包标的列表无效或与本次请求不一致");
-    const taskHistoryWasReplaced = creationHistoryGeneration !== state.taskHistoryGeneration;
-    if (requestAnalysisGeneration !== state.analysisConnectionGeneration || requestAnalysisBase !== state.settings.analysisBase) {
-      if (typeof task?.task_id === "string" && task.task_id.trim()) {
-        const endpointRecord = {
-          task_id: task.task_id,
-          run_id: responseRunId,
-          created_at: responseCreatedAt,
-          symbols,
-          task_type: taskType,
-          status: responseStatus,
-          updated_at: new Date().toISOString(),
-          analysis_base: requestAnalysisBase
-        };
-        if (taskHistoryWasReplaced) {
-          setRecentTasksFeedback(
-            "任务已在旧分析 API 地址创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。切回原地址后可手动核实。",
-            "warning"
-          );
-          feedback.hidden = false;
-          feedback.textContent = "旧连接已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
-        } else {
-          const historyPersisted = persistRecentTaskHistory(endpointRecord);
-          setRecentTasksFeedback(
-            historyPersisted
-              ? "任务已在旧分析 API 地址 " + requestAnalysisBase + " 创建，并已保存到最近分析列表。当前地址已改变；切回原地址后才能继续读取。"
-              : "任务已在旧分析 API 地址创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；请切回原地址核实。",
-            "warning"
-          );
-          feedback.hidden = false;
-          feedback.textContent = historyPersisted
-            ? "任务已在旧连接创建并记录；当前界面不会把它绑定到新分析 API。切回原地址后可从最近分析恢复。"
-            : "任务已在旧连接创建，但本地历史未能确认保存。任务 ID：" + task.task_id + "。";
-        }
-      } else {
-        feedback.hidden = false;
-        feedback.textContent = "提交期间分析 API 地址已变化，返回中没有可用 task_id。无法在当前连接确认任务状态；请核实旧服务，避免盲目重复提交。";
-      }
-      return;
-    }
-    // 创建请求等待期间可能切换到历史任务；晚到的有效结果只保留引用，不接管当前页面。
-    if (creationContextGeneration !== state.taskContextGeneration) {
-      if (typeof task?.task_id === "string" && task.task_id.trim()) {
-        const endpointRecord = {
-          task_id: task.task_id,
-          run_id: responseRunId,
-          created_at: responseCreatedAt,
-          symbols,
-          task_type: taskType,
-          status: responseStatus,
-          updated_at: new Date().toISOString(),
-          analysis_base: requestAnalysisBase
-        };
-        if (taskHistoryWasReplaced) {
-          setRecentTasksFeedback(
-            "新建任务已创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。",
-            "warning"
-          );
-          feedback.hidden = false;
-          feedback.textContent = "提交前的任务请求已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
-        } else {
-          const historyPersisted = persistRecentTaskHistory(endpointRecord);
-          setRecentTasksFeedback(
-            historyPersisted
-              ? "新建任务已创建并保存到最近分析列表；当前选中的任务不会被覆盖。"
-              : "新建任务已创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；当前选中的任务不会被覆盖。",
-            "warning"
-          );
-          feedback.hidden = false;
-          feedback.textContent = historyPersisted
-            ? "新建任务 " + task.task_id + " 已记录到本地历史；页面继续跟踪当前选中的任务。"
-            : "新建任务 " + task.task_id + " 已创建，但本地历史未能确认保存。页面继续跟踪当前选中的任务。";
-        }
-      } else {
-        feedback.hidden = false;
-        feedback.textContent = "提交期间当前任务已切换，但新建任务响应没有有效 task_id，无法安全绑定或记录。请核实服务端任务记录，避免盲目重复提交。";
-      }
-      return;
-    }
-    if (!task || typeof task.task_id !== "string" || !task.task_id.trim()) {
-      const error = new Error("分析服务返回成功响应，但缺少有效 task_id，无法确认任务是否已创建。请检查服务端任务记录后再决定是否重试，避免盲目重复提交。");
-      error.creationOutcomeUnknown = true;
-      throw error;
-    }
-    state.suppressedHistoryTaskId = "";
-    state.suppressedHistoryTaskBase = "";
-    state.taskId = task.task_id;
-    state.taskCreatedAt = responseCreatedAt;
-    state.runId = responseRunId;
-    state.taskAnalysisBase = requestAnalysisBase;
-    state.taskSymbols = symbols;
-    state.taskType = taskType;
-    state.taskStatus = responseStatus;
-    state.taskStatusLoading = creationResponseWarnings.length > 0;
-    persistTaskReference();
-    feedback.hidden = true;
-    const normalizedTask = {
-      ...task,
-      task_id: task.task_id,
-      run_id: responseRunId,
-      status: responseStatus,
-      task_type: taskType,
-      symbols,
-      current_stage: responseSymbolsMatch ? task.current_stage : "等待服务端确认",
-      completed_stages: responseSymbolsMatch ? task.completed_stages : undefined,
-      failure_code: responseSymbolsMatch ? task.failure_code : "",
-      error_message: responseSymbolsMatch ? task.error_message : ""
-    };
-    renderTask(normalizedTask);
-    if (state.taskStatusLoading) {
-      setQualityPill($("#task-status-pill"), "unknown", "正在确认");
-    }
-    if (creationResponseWarnings.length) {
-      $("#task-poll-label").textContent = "创建任务已确认；回包" + creationResponseWarnings.join("、") +
-        "。已保留本次请求标的，正在通过服务端状态接口核实。";
-    }
-    renderTaskEvents();
-    openRunFlowDrawer();
-    const generation = state.pollGeneration;
-    // 即使幂等命中已结束任务，也先读取并排空阶段事件，再加载最终 Run 报告。
-    state.pollTimer = window.setTimeout(() => pollTaskSafely(generation), 500);
-  } catch (error) {
-    try {
-    if (creationContextGeneration !== state.taskContextGeneration) {
-      feedback.hidden = false;
-      feedback.textContent = requestAnalysisGeneration !== state.analysisConnectionGeneration || requestAnalysisBase !== state.settings.analysisBase
-        ? "提交期间分析 API 地址已变化且当前任务上下文已切换，无法确认旧连接是否创建了任务：" + errorMessage(error) + "。请核实旧服务后再决定是否重试。"
-        : "提交期间当前任务已切换；本次创建失败或结果未知，没有覆盖当前任务界面：" + errorMessage(error);
-      return;
-    }
-    $("#task-empty").hidden = false;
-    $("#task-detail").hidden = true;
-    feedback.hidden = false;
-    feedback.textContent = requestAnalysisGeneration !== state.analysisConnectionGeneration || requestAnalysisBase !== state.settings.analysisBase
-      ? "分析 API 地址在提交期间已变化，无法确认旧连接是否创建了任务：" + errorMessage(error) + "。请核实旧服务后再决定是否重试。"
-      : error?.creationOutcomeUnknown ? error.message : "创建任务失败：" + errorMessage(error);
-    } catch (recoveryError) {
-      try {
-        feedback.hidden = false;
-        const message = typeof recoveryError?.message === "string" ? recoveryError.message : "未知异常";
-        feedback.textContent = "处理任务提交结果时发生异常，且无法更新原始错误提示：" + message;
-      } catch {
-        // 错误反馈不可用时，仍必须进入 finally 恢复提交锁。
-      }
-    }
-  } finally {
-    // 先释放逻辑提交锁，再尽力恢复 DOM；恢复失败也不能让 Promise 再次拒绝。
-    state.isCreatingTask = false;
-    try {
-      if (button) {
-        button.disabled = false;
-        button.removeAttribute("aria-busy");
-        button.replaceChildren(document.createTextNode("创建并跟踪任务 "));
-        const arrow = document.createElement("span");
-        arrow.textContent = "→";
-        button.append(arrow);
-      }
-    } catch (unlockError) {
-      try {
-        feedback.hidden = false;
-        const message = typeof unlockError?.message === "string" ? unlockError.message : "未知异常";
-        feedback.textContent = "任务提交流程已结束，但创建按钮状态恢复失败：" + message + "。请重新载入页面后重试。";
-      } catch {
-        // finally 中的反馈或 DOM 异常不得形成未处理的 Promise rejection。
-      }
-    }
-  }
-}
-
-function startAnalysisForSymbol(input) {
+async function startAnalysisForSymbol(input) {
   let symbol;
   try {
     symbol = normalizeAnalysisSymbol(input);
@@ -4012,7 +2324,10 @@ function startAnalysisForSymbol(input) {
   }
   $("#task-symbols").value = symbol;
   $("#task-type").value = "post_market_scan";
-  setView("tasks");
+  setView("research", { sub: "run" });
+  // 直接从股票详情发起时，setView 会异步读取最近交易日；必须等日期就绪再提交。
+  // loadPreviousTradingDay 保留用户已选的历史日期，读取失败时由表单给出手动选择提示。
+  await researchRun.loadPreviousTradingDay();
   $("#task-form").requestSubmit();
 }
 
@@ -4022,17 +2337,17 @@ function startQuoteAnalysis() {
 
 function activateTaskReference(record) {
   if (!record || typeof record.task_id !== "string" || !record.task_id.trim()) return false;
-  const requestedBase = String(record.analysis_base || state.settings.analysisBase);
+  const requestedBase = String(record.baseRef || state.settings.analysisBase);
   if (requestedBase !== state.settings.analysisBase) {
     setRecentTasksFeedback(
-      "该任务属于分析 API 地址 " + requestedBase + "，当前地址是 " + state.settings.analysisBase +
+      "该任务属于研究 API 地址 " + requestedBase + "，当前地址是 " + state.settings.analysisBase +
       "。已阻止向新地址读取旧 task_id；切回原地址后可以恢复此任务。",
       "warning"
     );
     return false;
   }
   state.suppressedHistoryTaskId = "";
-  state.suppressedHistoryTaskBase = "";
+  state.suppressedHistoryRunBase = "";
   state.taskContextGeneration += 1;
   abortRunResultRequest();
   state.runResultGeneration += 1;
@@ -4041,7 +2356,7 @@ function activateTaskReference(record) {
   state.taskId = record.task_id;
   state.taskCreatedAt = typeof record.created_at === "string" ? record.created_at : "";
   state.runId = typeof record.run_id === "string" ? record.run_id : "";
-  state.taskAnalysisBase = requestedBase;
+  state.runBase = requestedBase;
   state.taskSymbols = Array.isArray(record.symbols) ? record.symbols : [];
   state.taskType = record.task_type || "post_market_scan";
   state.taskStatus = record.status || "";
@@ -4050,9 +2365,12 @@ function activateTaskReference(record) {
   state.taskStatusLoading = true;
   state.taskStatusError = "";
   state.taskStatusErrorRetrying = false;
-  state.lastRunResult = null;
+  state.runResult = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  state.runView = null;
+  state.runAttemptsLoaded = false;
+  state.runAttemptsError = "";
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
@@ -4079,7 +2397,7 @@ function activateTaskReference(record) {
     setText("#task-current-stage", "正在恢复任务");
     setQualityPill($("#task-status-pill"), "unknown", "正在恢复");
     $("#task-poll-label").textContent = "正在从服务端恢复状态与阶段事件…";
-    setView("tasks");
+    setView("research", { sub: "run" });
     renderRunStatus("");
     openRunFlowDrawer();
     renderTaskEvents();
@@ -4110,7 +2428,7 @@ function activateTaskReference(record) {
 function restoreLastTask() {
   let record;
   try {
-    record = JSON.parse(localStorage.getItem(TASK_REFERENCE_KEY) || "null");
+    record = JSON.parse(localStorage.getItem(RUN_REFERENCE_KEY) || "null");
   } catch {
     return false;
   }
@@ -4193,7 +2511,7 @@ function safelyUpdateTaskContextUi(label, update) {
       if (feedback) {
         feedback.hidden = false;
         feedback.textContent =
-          "分析 API 地址已变化，旧任务状态已作废；部分界面清理失败：" + label + message +
+          "研究 API 地址已变化，旧任务状态已作废；部分界面清理失败：" + label + message +
           "。请重新载入页面核对显示。";
       }
     } catch {
@@ -4212,16 +2530,19 @@ function invalidateActiveTaskForAnalysisBaseChange(previousBase, nextBase) {
   state.taskId = "";
   state.taskCreatedAt = "";
   state.runId = "";
-  state.taskAnalysisBase = "";
+  state.runBase = "";
   state.taskSymbols = [];
   state.taskType = "post_market_scan";
   state.taskStatus = "";
   state.taskStatusLoading = false;
   state.taskStatusError = "";
   state.taskStatusErrorRetrying = false;
-  state.lastRunResult = null;
+  state.runResult = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
+  state.runView = null;
+  state.runAttemptsLoaded = false;
+  state.runAttemptsError = "";
   state.taskSequence = 0;
   state.taskEventCursor = 0;
   state.taskEvents.clear();
@@ -4241,22 +2562,22 @@ function invalidateActiveTaskForAnalysisBaseChange(previousBase, nextBase) {
     $("#task-result-warnings").replaceChildren();
   });
   safelyUpdateTaskContextUi("更新 API 地址切换提示失败：", () => {
-    $("#task-poll-label").textContent = "分析 API 地址已变化，旧任务不再自动轮询。";
+    $("#task-poll-label").textContent = "研究 API 地址已变化，旧任务不再自动轮询。";
     $("#task-create-feedback").hidden = false;
-    $("#task-create-feedback").textContent = "分析 API 地址已从 " + previousBase + " 改为 " + nextBase +
-      "。旧任务引用仍保留在最近分析列表；切回原地址后才能恢复，当前不会向新地址发送旧 task_id。";
+    $("#task-create-feedback").textContent = "研究 API 地址已从 " + previousBase + " 改为 " + nextBase +
+      "。旧任务引用仍保留在最近研究 Run 列表；切回原地址后才能恢复，当前不会向新地址发送旧 task_id。";
   });
   safelyUpdateTaskContextUi("重绘阶段事件失败：", () => renderTaskEvents());
   safelyUpdateTaskContextUi("重绘任务流程摘要失败：", () => renderTaskFlowSummary());
   safelyUpdateTaskContextUi("重绘最近任务失败：", () => renderRecentTasks());
   safelyUpdateTaskContextUi("更新最近任务反馈失败：", () => setRecentTasksFeedback(
-    "分析 API 地址已从 " + previousBase + " 改为 " + nextBase +
+    "研究 API 地址已从 " + previousBase + " 改为 " + nextBase +
     "。旧任务引用仍保留并标注来源地址；切回原地址后可恢复。",
     "warning"
   ));
   // 地址切换已清空活动任务/Run；自选股卡片失败不阻断其他连接配置的失效处理。
   if (state.view === "watchlist") {
-    safelyUpdateTaskContextUi("重绘自选股卡片失败：", () => renderWatchlist());
+    safelyUpdateTaskContextUi("重绘自选股卡片失败：", () => watchlistRender.renderWatchlist());
   }
 }
 function reportSettingsApplyFailures(failures) {
@@ -4313,7 +2634,7 @@ function applySettings(nextSettings, { persistPreviousActiveTask = true } = {}) 
 
   // 保存上一任务的引用属于辅助操作；存储异常不能阻止已持久化的新连接配置生效。
   if (analysisBaseChanged && state.taskId && persistPreviousActiveTask) {
-    if (!state.taskAnalysisBase) state.taskAnalysisBase = previousSettings.analysisBase;
+    if (!state.runBase) state.runBase = previousSettings.analysisBase;
     runSettingsApplyStep("保存旧任务引用失败：", () => persistTaskReference(), failures);
   }
 
@@ -4326,7 +2647,7 @@ function applySettings(nextSettings, { persistPreviousActiveTask = true } = {}) 
 
   if (marketConnectionChanged) {
     runSettingsApplyStep("失效数据源能力读取失败：", () => invalidateSourceRefresh(), failures);
-    runSettingsApplyStep("失效自选股批量行情失败：", () => invalidateWatchlistQuotes(), failures);
+    runSettingsApplyStep("失效自选股批量行情失败：", () => watchlistRender.invalidateWatchlistQuotes(), failures);
     runSettingsApplyStep("失效市场总览请求失败：", () => marketOverview.invalidateConnection(), failures);
     runSettingsApplyStep("失效市场活动请求失败：", () => marketActivity.invalidateConnection(), failures);
     runSettingsApplyStep("失效全市场分页行情失败：", () => marketStocks.invalidate(), failures);
@@ -4341,7 +2662,7 @@ function applySettings(nextSettings, { persistPreviousActiveTask = true } = {}) 
     runSettingsApplyStep("关闭股票搜索面板失败：", () => hideStockSearch(), failures);
     runSettingsApplyStep("失效个股研究请求失败：", () =>
       stockResearch.invalidate("行情连接配置已变更，旧研究请求已作废，请重新加载对应资料。"), failures);
-    runSettingsApplyStep("刷新研究列表行情失败：", () => renderResearchStockList(), failures);
+    runSettingsApplyStep("刷新研究列表行情失败：", () => watchlistRender.renderResearchStockList(), failures);
   }
 
   if (analysisBaseChanged || marketConnectionChanged) {
@@ -4426,25 +2747,8 @@ function handleLocalStorageChange(event) {
   localAlertDrafts?.handleStorageChange(event);
   notificationPreferences?.handleStorageChange(event);
 
-  if (cleared || event.key === "stock-provider-webui.screening-plans.v1") {
-    const plansState = readScreeningPlans();
-    renderScreeningPlans();
-    const feedback = $("#screening-condition-feedback");
-    if (!plansState.readable || !plansState.valid) {
-      if (feedback) { feedback.textContent = "其他标签页的筛选方案存储不可读取或格式异常；当前草稿已保留，保存与删除已暂停。"; feedback.dataset.state = "error"; }
-    } else if (selectedScreeningPlanId && selectedScreeningPlanSnapshot) {
-      const remotePlan = plansState.plans.find((item) => item.id === selectedScreeningPlanId);
-      if (screeningPlanSnapshot(remotePlan) !== selectedScreeningPlanSnapshot && feedback) {
-        feedback.textContent = remotePlan
-          ? "方案已在其他标签页修改；当前未保存草稿已保留，保存将被阻止。请重新载入或另存为新方案。"
-          : "方案已在其他标签页删除；当前未保存草稿已保留，不能复活原方案，可另存为新方案。";
-        feedback.dataset.state = "error";
-      }
-    } else if (feedback) {
-      feedback.textContent = cleared ? "本地筛选方案存储已清空。" : "其他标签页已更新筛选方案列表。";
-      feedback.dataset.state = "info";
-    }
-  }
+  // 筛选方案的跨标签页同步与冲突提示由选股模块处理。
+  screeningView.handleStorageChange(event);
 
   if (cleared || event.key === THEME_STORAGE_KEY) {
     const theme = readTheme();
@@ -4456,7 +2760,7 @@ function handleLocalStorageChange(event) {
 
   if (cleared || event.key === WATCHLIST_KEY) {
     try {
-      renderWatchlist();
+      watchlistRender.renderWatchlist();
       if (state.view === "research") renderResearchOverview();
     } catch (error) {
       setWatchlistFeedback("已同步其他标签页的自选股变更，但页面刷新失败：" + (error?.message || "未知异常"), "error");
@@ -4472,7 +2776,7 @@ function handleLocalStorageChange(event) {
     const preferences = preferenceState.value;
     try {
       syncWatchlistPreferenceControls(preferences);
-      renderWatchlist();
+      watchlistRender.renderWatchlist();
       if (state.quote) renderQuote(state.quote);
       if (state.view === "research") renderResearchOverview();
       $("#local-preferences-feedback").textContent = "本地展示与查询偏好已从其他标签页同步。";
@@ -4568,7 +2872,7 @@ function buildBrowserDataPayload() {
       preferences: readPreferences(),
       connection: { marketBase: state.settings.marketBase, analysisBase: state.settings.analysisBase },
       watchlist: (() => {
-        const watchlistState = safeReadWatchlistState();
+        const watchlistState = watchlistRender.safeReadWatchlistState();
         if (!watchlistState.storageReadable) throw new Error("无法读取浏览器自选股存储，导出已取消。");
         if (!watchlistState.storageValid) throw new Error("本地自选数据格式异常，导出已取消以避免导出为空列表覆盖备份。");
         return watchlistState.items;
@@ -4609,10 +2913,6 @@ function downloadBrowserData() {
 }
 
 
-function safeWatchlistGroupStorage() {
-  try { return window.localStorage; } catch { return null; }
-}
-
 function syncWatchlistGroupControls() {
   const select = $("#watchlist-group-filter");
   if (!select) return;
@@ -4624,7 +2924,50 @@ function syncWatchlistGroupControls() {
   if (bulkGroup) { const selected = bulkGroup.value; bulkGroup.replaceChildren(); result.groups.forEach((group) => { const option = document.createElement("option"); option.value = group; option.textContent = group; bulkGroup.append(option); }); bulkGroup.value = result.groups.includes(selected) ? selected : DEFAULT_WATCHLIST_GROUP; bulkGroup.disabled = !result.valid; }
   select.value = result.groups.includes(previous) ? previous : "all";
   $("#watchlist-group-remove").disabled = select.value === "all" || select.value === DEFAULT_WATCHLIST_GROUP;
+  setText("#watchlist-overview-groups", result.groups.length + " 个");
+  const chips = $("#watchlist-group-chips");
+  if (chips) {
+    const items = watchlistRender.safeReadWatchlistState().items;
+    const groupOf = (record) => result.assignments[comparableMarketSymbol(record.symbol)]
+      || result.assignments[record.symbol] || DEFAULT_WATCHLIST_GROUP;
+    chips.replaceChildren();
+    ["all", ...result.groups].forEach((group) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "watchlist-v4-group-chip";
+      chip.dataset.watchlistGroupChip = group;
+      chip.setAttribute("aria-pressed", String(select.value === group));
+      const label = document.createElement("span");
+      label.textContent = group === "all" ? "全部自选" : group;
+      const count = document.createElement("b");
+      count.textContent = String(group === "all"
+        ? items.length
+        : items.filter((record) => groupOf(record) === group).length);
+      chip.append(label, count);
+      chip.addEventListener("click", () => {
+        select.value = group;
+        syncWatchlistGroupControls();
+        watchlistRender.renderWatchlist();
+      });
+      chips.append(chip);
+    });
+  }
   if (!result.valid) setWatchlistFeedback("自选分组存储不可用或格式异常；分组修改已暂停。", "error");
+}
+
+function updateWatchlistGroupChipCounts() {
+  const chips = $("#watchlist-group-chips");
+  if (!chips) return;
+  const result = readWatchlistGroups(safeWatchlistGroupStorage());
+  const items = watchlistRender.safeReadWatchlistState().items;
+  const groupOf = (record) => result.assignments[comparableMarketSymbol(record.symbol)]
+    || result.assignments[record.symbol] || DEFAULT_WATCHLIST_GROUP;
+  chips.querySelectorAll("[data-watchlist-group-chip]").forEach((chip) => {
+    const group = chip.dataset.watchlistGroupChip;
+    const count = group === "all" ? items.length : items.filter((record) => groupOf(record) === group).length;
+    const value = chip.querySelector("b");
+    if (value) value.textContent = String(count);
+  });
 }
 
 function syncWatchlistPreferenceControls(preferences = readPreferences()) {
@@ -4709,11 +3052,11 @@ function validateBrowserDataPayload(payload) {
     if (rawSymbols.length > 100 || rawSymbols.some((item) => typeof item !== "string" || !item.trim())) {
       throw new Error("任务标的数量或格式无效。");
     }
-    const analysisBase = typeof record.analysis_base === "string" && record.analysis_base.trim()
-      ? normalizeBasePath(record.analysis_base, "/")
+    const recordBaseRef = typeof record.baseRef === "string" && record.baseRef.trim()
+      ? normalizeBasePath(record.baseRef, "/")
       : "";
-    // 同一 task_id 可能由不同分析服务分别生成，身份由 task_id + analysis_base 共同决定。
-    const taskIdentity = JSON.stringify([taskId, analysisBase]);
+    // 同一 task_id 可能由不同分析服务分别生成，身份由 task_id + baseRef 共同决定。
+    const taskIdentity = JSON.stringify([taskId, recordBaseRef]);
     if (seenTasks.has(taskIdentity)) throw new Error("最近任务引用包含重复的任务 ID 与服务地址：" + taskId);
     seenTasks.add(taskIdentity);
     const safeString = (value, max = 200) => typeof value === "string"
@@ -4726,7 +3069,7 @@ function validateBrowserDataPayload(payload) {
       symbols: rawSymbols.map((item) => item.trim().slice(0, 40)),
       task_type: safeString(record.task_type, 100) || "post_market_scan",
       status: safeString(record.status, 80),
-      analysis_base: analysisBase,
+      baseRef: recordBaseRef,
       updated_at: safeString(record.updated_at, 80)
     };
   });
@@ -4740,7 +3083,7 @@ async function importBrowserDataFile(file) {
   let imported;
   try { imported = validateBrowserDataPayload(JSON.parse(await file.text())); }
   catch (error) { setBrowserDataFeedback("导入失败：" + (error?.message || "文件不是有效的工作区 JSON。"), "error"); return; }
-  const currentWatchlist = safeReadWatchlistState();
+  const currentWatchlist = watchlistRender.safeReadWatchlistState();
   const currentRecentTasks = safeReadRecentTasksState();
   const currentWatchlistGroups = readWatchlistGroups(safeWatchlistGroupStorage());
   // 预览与确认之间可能有其他标签页修改本地数据；合并前必须确认参与合并的快照未变化。
@@ -4818,7 +3161,7 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     imported.recentTasks = mergedRecentTasks;
   }
 
-  const storageKeys = [SETTINGS_KEY, THEME_STORAGE_KEY, PREFERENCES_KEY, WATCHLIST_KEY, WATCHLIST_GROUPS_KEY, RECENT_TASKS_KEY, TASK_REFERENCE_KEY];
+  const storageKeys = [SETTINGS_KEY, THEME_STORAGE_KEY, PREFERENCES_KEY, WATCHLIST_KEY, WATCHLIST_GROUPS_KEY, RECENT_TASKS_KEY, RUN_REFERENCE_KEY];
   const previous = new Map();
   try {
     storageKeys.forEach((key) => previous.set(key, localStorage.getItem(key)));
@@ -4828,7 +3171,7 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
   }
   // 导入完成后允许当前任务继续在页面中跟踪，但禁止它把引用重新写回被替换的本地历史。
   const importedActiveTaskId = state.taskId;
-  const importedActiveTaskBase = state.taskAnalysisBase || state.settings.analysisBase;
+  const importedActiveTaskBase = state.runBase || state.settings.analysisBase;
   let nextSettings;
   try {
     nextSettings = saveSettings({
@@ -4840,17 +3183,21 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     localStorage.setItem(WATCHLIST_KEY, JSON.stringify(imported.watchlist));
     localStorage.setItem(WATCHLIST_GROUPS_KEY, JSON.stringify(imported.watchlistGroups));
     localStorage.setItem(RECENT_TASKS_KEY, JSON.stringify(imported.recentTasks));
-    localStorage.removeItem(TASK_REFERENCE_KEY);
+    localStorage.removeItem(RUN_REFERENCE_KEY);
 
     // 浏览器存储适配层可能静默忽略写入；应用内存状态切换前必须逐项回读确认。
+    const persistedSettings = localStorage.getItem(SETTINGS_KEY);
+    if (persistedSettings === null) {
+      throw new Error("Root Server API 配置未能确认持久化。");
+    }
     const expectedStorage = new Map([
-      [SETTINGS_KEY, JSON.stringify(nextSettings)],
+      [SETTINGS_KEY, persistedSettings],
       [THEME_STORAGE_KEY, imported.theme],
       [PREFERENCES_KEY, JSON.stringify(imported.preferences)],
       [WATCHLIST_KEY, JSON.stringify(imported.watchlist)],
       [WATCHLIST_GROUPS_KEY, JSON.stringify(imported.watchlistGroups)],
       [RECENT_TASKS_KEY, JSON.stringify(imported.recentTasks)],
-      [TASK_REFERENCE_KEY, null]
+      [RUN_REFERENCE_KEY, null]
     ]);
     for (const [key, expectedValue] of expectedStorage) {
       if (localStorage.getItem(key) !== expectedValue) {
@@ -4885,13 +3232,13 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     state.taskHistoryGeneration += 1;
     state.taskContextGeneration += 1;
     state.suppressedHistoryTaskId = importedActiveTaskId;
-    state.suppressedHistoryTaskBase = importedActiveTaskId ? importedActiveTaskBase : "";
+    state.suppressedHistoryRunBase = importedActiveTaskId ? importedActiveTaskBase : "";
     applyTheme(imported.theme);
     syncThemeControl(imported.theme);
     syncSettingsThemeButtons(imported.theme);
     syncWatchlistPreferenceControls(imported.preferences);
     syncWatchlistGroupControls();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
     renderRecentTasks();
@@ -4956,7 +3303,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (window.innerWidth > 600) return;
+  if (window.innerWidth > 700) return;
   const sidebar = $(".sidebar");
   if (!sidebar.classList.contains("is-open")) return;
   const focusable = [...sidebar.querySelectorAll(
@@ -4977,17 +3324,18 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("resize", () => {
-  if (window.innerWidth > 600) setMobileNavigationOpen(false);
+  if (window.innerWidth > 700) setMobileNavigationOpen(false);
 });
 window.addEventListener("hashchange", () => {
-  const requestedView = window.location.hash.slice(1);
-  const nextView = requestedView === "market-data"
-    ? "market"
-    : (Object.hasOwn(VIEW_META, requestedView) ? requestedView : "market");
-  if (window.location.hash !== "#" + nextView) {
-    window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + nextView);
+  const route = parseRoute(window.location.hash);
+  if (window.location.hash !== route.hash) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + route.hash);
   }
-  setView(nextView, { updateHash: false });
+  if (route.kind === "stock") {
+    setView("stock", { updateHash: false, symbol: route.symbol, sub: route.sub });
+    return;
+  }
+  setView(route.tab, { updateHash: false, sub: route.sub });
 });
 
 $("#topbar-notifications").addEventListener("click", () => setView("notifications"));
@@ -5006,8 +3354,34 @@ $("#run-flow-dialog").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.close();
 });
 $("#research-open-chart").addEventListener("click", openResearchChartView);
+
+// 股票详情：返回来源页，并承接研究 / 自选 / 问股三个业务入口。
+function openStockBusinessAction(action) {
+  if (!state.stockSymbol) {
+    setNotice("尚未选择标的，无法执行该操作。", "warning");
+    return;
+  }
+  if (action === "watchlist") {
+    addWatchlistSymbol(state.stockSymbol, state.stockName || state.stockSymbol, localStorage);
+    setView("watchlist");
+    return;
+  }
+  if (action === "chat") {
+    setView("chat");
+    return;
+  }
+  // 研究与历史研究都落到研究中心的「研究任务」。
+  setView("research", { sub: "run" });
+}
+
+$("#stock-back")?.addEventListener("click", () => {
+  setView(state.stockReturnView || "stocks");
+});
+document.querySelectorAll("[data-stock-action]").forEach((button) => {
+  button.addEventListener("click", () => openStockBusinessAction(button.dataset.stockAction));
+});
 $("#research-add-watchlist").addEventListener("click", () => {
-  addCurrentSymbolToWatchlist();
+  addCurrentSymbolToWatchlist(watchlistActionsCtx);
   const feedback = $("#watchlist-feedback");
   if (feedback?.textContent) setText("#research-overview-note", feedback.textContent);
 });
@@ -5015,7 +3389,7 @@ $("#research-start-analysis").addEventListener("click", () => startAnalysisForSy
 $("#settings-check-connection").addEventListener("click", checkConnectionFromSettings);
 $("#settings-check-draft-connection").addEventListener("click", checkDraftConnectionFromSettings);
 $("#settings-view-data-sources").addEventListener("click", () => {
-  setView("data");
+  setView("system", { sub: "data" });
 });
 $("#export-browser-data").addEventListener("click", downloadBrowserData);
 $("#import-browser-data").addEventListener("click", () => $("#browser-data-file").click());
@@ -5041,7 +3415,7 @@ document.querySelectorAll("[data-watchlist-field-order-move]").forEach((button) 
     const sibling = button.dataset.watchlistFieldOrderMove === "up" ? item.previousElementSibling : item.nextElementSibling;
     if (!item || !sibling) return;
     if (button.dataset.watchlistFieldOrderMove === "up") list.insertBefore(item, sibling); else list.insertBefore(sibling, item);
-    const preferences = persistLocalPreferences(); syncWatchlistPreferenceControls(preferences); renderWatchlist();
+    const preferences = persistLocalPreferences(); syncWatchlistPreferenceControls(preferences); watchlistRender.renderWatchlist();
   });
 });
 $("#browser-data-file").addEventListener("change", async (event) => {
@@ -5068,10 +3442,10 @@ document.querySelectorAll("[data-theme-value]").forEach((button) => {
       : "主题已在当前页面切换，但未能确认保存；重新载入后可能恢复旧主题。";
   });
 });
-document.querySelectorAll(".nav-link, .workspace-tab").forEach((button) => {
+document.querySelectorAll(".nav-link").forEach((button) => {
   button.addEventListener("click", () => {
-    setView(button.dataset.view || button.dataset.navDefaultView);
-    // 移动端选择一级或二级入口后统一关闭抽屉；重新打开时保留当前分组展开状态。
+    setView(button.dataset.view);
+    // 移动端选择页面入口后关闭导航抽屉。
     setMobileNavigationOpen(false, { restoreFocus: true });
   });
 });
@@ -5161,22 +3535,25 @@ document.querySelectorAll("[data-ma-period]").forEach((control)=>{
   });
 });
 $("#analyze-quote-button").addEventListener("click", startQuoteAnalysis);
-$("#add-to-watchlist-button").addEventListener("click", addCurrentSymbolToWatchlist);
-$("#watchlist-list").addEventListener("click", handleWatchlistAction);
-$("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); updateWatchlistBulkControls(); });
-$("#watchlist-bulk-remove").addEventListener("click", handleWatchlistBulkRemove);
-$("#watchlist-bulk-assign").addEventListener("click", handleWatchlistBulkAssign);
+$("#enter-stock-detail")?.addEventListener("click", openStockDetailFromQuery);
+$("#add-to-watchlist-button").addEventListener("click", () => addCurrentSymbolToWatchlist(watchlistActionsCtx));
+$("#watchlist-list").addEventListener("click", (event) => handleWatchlistAction(watchlistActionsCtx, event));
+$("#watchlist-select-visible").addEventListener("change", (event) => { document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = event.target.checked; }); watchlistBulk.updateControls(); });
+$("#watchlist-bulk-remove").addEventListener("click", () => watchlistBulk.removeSelected());
+$("#watchlist-bulk-assign").addEventListener("click", () => watchlistBulk.assignSelected());
+$("#watchlist-bulk-cancel")?.addEventListener("click", () => {
+  document.querySelectorAll("#watchlist-list [data-watchlist-select-symbol]").forEach((input) => { input.checked = false; });
+  watchlistBulk.updateControls();
+});
 $("#watchlist-list").addEventListener("change", (event) => {
-  const aliasInput = event.target.closest("input[data-watchlist-name-symbol]");
-  if (aliasInput) { handleWatchlistNameChange(aliasInput); return; }
-  if (event.target.closest("[data-watchlist-select-symbol]")) { updateWatchlistBulkControls(); return; }
+  if (event.target.closest("[data-watchlist-select-symbol]")) { watchlistBulk.updateControls(); return; }
   const select = event.target.closest("select[data-watchlist-group-symbol]");
   if (!select) return;
   const result = assignWatchlistGroup(select.dataset.watchlistGroupSymbol, select.value, safeWatchlistGroupStorage());
-  if (result.persisted) { setWatchlistFeedback("已调整 " + select.dataset.watchlistGroupSymbol + " 的分组。"); renderWatchlist(); }
+  if (result.persisted) { setWatchlistFeedback("已调整 " + select.dataset.watchlistGroupSymbol + " 的分组。"); watchlistRender.renderWatchlist(); }
   else setWatchlistFeedback("分组调整未能保存；请检查浏览器存储状态。", "error");
 });
-$("#watchlist-group-filter").addEventListener("change", () => renderWatchlist());
+$("#watchlist-group-filter").addEventListener("change", () => watchlistRender.renderWatchlist());
 $("#watchlist-group-create").addEventListener("click", () => {
   const input = $("#watchlist-group-name"), result = createWatchlistGroup(input.value, safeWatchlistGroupStorage());
   if (!result.changed || !result.persisted) {
@@ -5190,36 +3567,36 @@ $("#watchlist-group-remove").addEventListener("click", () => {
   if (name === "all" || name === DEFAULT_WATCHLIST_GROUP) return;
   const result = removeWatchlistGroup(name, safeWatchlistGroupStorage());
   if (!result.changed || !result.persisted) { setWatchlistFeedback("分组删除失败；请检查浏览器存储状态。", "error"); return; }
-  $("#watchlist-group-filter").value = "all"; syncWatchlistGroupControls(); renderWatchlist();
+  $("#watchlist-group-filter").value = "all"; syncWatchlistGroupControls(); watchlistRender.renderWatchlist();
   setWatchlistFeedback("已删除分组，组内股票已归入“未分组”。");
 });
 $("#watchlist-import-preview-button").addEventListener("click", previewWatchlistImport);
 $("#watchlist-import-confirm").addEventListener("click", confirmWatchlistImport);
-$("#refresh-watchlist-quotes").addEventListener("click", () => { void refreshWatchlistQuotes(); });
-$("#watchlist-search").addEventListener("input", () => renderWatchlist());
+$("#refresh-watchlist-quotes").addEventListener("click", () => { void watchlistRender.refreshWatchlistQuotes(); });
+$("#watchlist-search").addEventListener("input", () => watchlistRender.renderWatchlist());
 $("#watchlist-sort").addEventListener("change", () => {
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 $("#settings-watchlist-sort").addEventListener("change", () => {
   $("#watchlist-sort").value = $("#settings-watchlist-sort").value;
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 $("#settings-watchlist-direction").addEventListener("change", () => {
   persistLocalPreferences();
-  renderWatchlist();
+  watchlistRender.renderWatchlist();
 });
 document.querySelectorAll("[data-watchlist-display-field]").forEach((input) => {
   input.addEventListener("change", () => {
     persistLocalPreferences();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
   });
 });
 ["#settings-market-color-scheme", "#settings-price-digits", "#settings-percent-digits", "#settings-amount-unit", "#settings-default-bar-limit", "#settings-default-adjustment"].forEach((selector) => {
   $(selector).addEventListener("change", () => {
     persistLocalPreferences();
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.view === "stocks" && state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
   });
@@ -5228,7 +3605,7 @@ $("#reset-local-preferences").addEventListener("click", () => {
   try {
     const preferences = resetPreferences();
     syncWatchlistPreferenceControls(preferences);
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
     if (state.quote) renderQuote(state.quote);
     if (state.view === "research") renderResearchOverview();
     $("#local-preferences-feedback").textContent = "本地展示与查询偏好已恢复默认值；主题、连接密钥、自选股和任务引用均未修改。";
@@ -5237,7 +3614,9 @@ $("#reset-local-preferences").addEventListener("click", () => {
   }
 });
 $("#reload-sources").addEventListener("click", refreshSources);
-syncRefreshButtonContext();
+$("#system-health-refresh")?.addEventListener("click", () => { void refreshServices(); });
+$("#cancel-task")?.addEventListener("click", () => { void researchRun.cancelTask(); });
+syncRefreshButtonContext($("#refresh-button"), state.view);
 $("#refresh-button").addEventListener("click", async () => {
   let button = null;
   let ownsBusyState = false;
@@ -5270,13 +3649,14 @@ $("#refresh-button").addEventListener("click", async () => {
       else if (state.view === "stocks") {
         await refreshSources();
         await runQuoteQuery();
-      } else if (state.view === "watchlist") renderWatchlist();
+        stockSectors.loadAll();
+      } else if (state.view === "watchlist") watchlistRender.renderWatchlist();
       else if (state.view === "research") {
         await stockResearch.refresh();
-        renderResearchStockList();
-      } else if (state.view === "data") {
+        watchlistRender.renderResearchStockList();
+      } else if (state.view === "system" && state.sub === "data") {
         await dataCenter.refresh();
-      } else if (state.view === "tasks" && state.taskId) {
+      } else if (state.view === "research" && state.sub === "run" && state.taskId) {
         stopTaskPolling();
         const generation = state.pollGeneration;
         await pollTaskSafely(generation);
@@ -5293,7 +3673,7 @@ $("#refresh-button").addEventListener("click", async () => {
         if (button) {
           button.disabled = false;
           button.removeAttribute("aria-busy");
-          syncRefreshButtonContext();
+          syncRefreshButtonContext($("#refresh-button"), state.view);
           if (failures.length) {
             button.title = "刷新未完全成功：" + failures.join("；");
           }
@@ -5327,7 +3707,7 @@ $("#refresh-task").addEventListener("click", () => {
     setQualityPill($("#task-status-pill"), "unknown", "正在刷新");
     const pollLabel = $("#task-poll-label");
     if (pollLabel) pollLabel.textContent = "正在手动刷新任务状态与阶段事件…";
-    if (state.view === "watchlist") renderWatchlist();
+    if (state.view === "watchlist") watchlistRender.renderWatchlist();
   } catch (setupError) {
     let message = "未知异常";
     try {
@@ -5360,13 +3740,13 @@ $("#refresh-task").addEventListener("click", () => {
     }
   });
 });
-$("#recent-analysis-search").addEventListener("input", () => renderRecentTasks());
-$("#recent-analysis-status").addEventListener("change", () => renderRecentTasks());
-$("#recent-analysis-type").addEventListener("change", () => renderRecentTasks());
-$("#recent-analysis-from").addEventListener("change", () => renderRecentTasks());
-$("#recent-analysis-to").addEventListener("change", () => renderRecentTasks());
-$("#clear-recent-analysis").addEventListener("click", clearRecentTaskHistory);
-$("#recent-analysis-list").addEventListener("click", (event) => {
+$("#recent-runs-search").addEventListener("input", () => renderRecentTasks());
+$("#recent-runs-status").addEventListener("change", () => renderRecentTasks());
+$("#recent-runs-type").addEventListener("change", () => renderRecentTasks());
+$("#recent-runs-from").addEventListener("change", () => renderRecentTasks());
+$("#recent-runs-to").addEventListener("change", () => renderRecentTasks());
+$("#clear-recent-runs").addEventListener("click", clearRecentTaskHistory);
+$("#recent-runs-list").addEventListener("click", (event) => {
   const removeButton = event.target.closest("button[data-remove-task-id]");
   if (removeButton) {
     removeRecentTaskReference(removeButton.dataset.removeTaskId, removeButton.dataset.removeTaskBase || "");
@@ -5377,19 +3757,35 @@ $("#recent-analysis-list").addEventListener("click", (event) => {
   const selectedBase = openButton.dataset.openTaskBase || state.settings.analysisBase;
   const record = safeReadRecentTasks().find((item) =>
     item.task_id === openButton.dataset.openTaskId &&
-    String(item.analysis_base || state.settings.analysisBase) === selectedBase
+    String(item.baseRef || state.settings.analysisBase) === selectedBase
   );
   if (record) activateTaskReference(record);
 });
 $("#reload-run-result").addEventListener("click", () => {
   if (state.taskId && state.runId) void loadTaskRunResult(state.runId, state.taskId);
 });
-$("#archive-run-report").addEventListener("click", () => { if (!state.lastRunResult) return; const outcome = researchReports.save(state.lastRunResult, { taskId: state.taskId, analysisBase: state.taskAnalysisBase || state.settings.analysisBase }); if (outcome.ok) $("#archive-run-report").textContent = outcome.duplicate ? "已归档" : "归档成功"; });
+$("#archive-run-report").addEventListener("click", () => {
+  if (!state.runResult && !state.runReport) return;
+  // 完整报告归档需要与旧版研究记录格式对齐，属独立改造；此处显式拒绝，
+  // 不把完整报告伪装成旧版记录写入本地归档。
+  if (state.runReport) {
+    $("#archive-run-report").textContent = "完整报告暂不支持归档";
+    return;
+  }
+  // 授权领域结果（SRV-CTR-001 1.1.0）不是完整研究报告，禁止作为报告归档。
+  if (state.runResult.isFullReport === false) {
+    $("#archive-run-report").textContent = "降级结果不可归档为报告";
+    return;
+  }
+  const outcome = researchReports.save(state.runResult, { taskId: state.taskId, analysisBase: state.runBase || state.settings.analysisBase });
+  if (outcome.ok) $("#archive-run-report").textContent = outcome.duplicate ? "已归档" : "归档成功";
+});
 $("#copy-run-json").addEventListener("click", async (event) => {
   const button = event.currentTarget;
-  if (!state.lastRunResult) return;
+  if (!state.runResult && !state.runReport) return;
   try {
-    await copyText(JSON.stringify(state.lastRunResult, null, 2));
+    // 有完整报告时复制持久化报告正文，而不是页面视图模型。
+    await copyText(JSON.stringify(state.runReport?.rawReport || state.runResult, null, 2));
     button.textContent = "已复制";
   } catch (error) {
     $("#task-result-note").textContent = error.message;
@@ -5399,7 +3795,8 @@ $("#copy-run-json").addEventListener("click", async (event) => {
 });
 $("#copy-task-diagnostic").addEventListener("click", async (event) => {
   const button = event.currentTarget;
-  const result = state.lastRunResult || {};
+  const result = state.runResult || {};
+  const runView = state.runView || {};
   const diagnostic = {
     captured_at_client: new Date().toISOString(),
     task_id: state.taskId || null,
@@ -5412,6 +3809,12 @@ $("#copy-task-diagnostic").addEventListener("click", async (event) => {
     symbols: state.taskSymbols,
     task_type: state.taskType,
     as_of: result.request?.as_of || null,
+    system_as_of: runView.systemAsOf || null,
+    run_created_at: runView.createdAt || null,
+    run_started_at: runView.startedAt || null,
+    run_finished_at: runView.finishedAt || null,
+    input_snapshot_refs: Array.isArray(runView.inputSnapshotRefs) ? runView.inputSnapshotRefs : [],
+    result_summary_ref: runView.resultSummaryRef || null,
     quality: result.quality || null,
     failure: result.failure || null,
     warnings: result.warnings || [],
@@ -5448,12 +3851,18 @@ function downloadTextFile(content, filename, mimeType) {
 }
 
 $("#download-run-json").addEventListener("click", () => {
-  if (!state.lastRunResult) return;
-  downloadTextFile(JSON.stringify(state.lastRunResult, null, 2), buildRunResultFilename(state.lastRunResult, "json"), "application/json;charset=utf-8");
+  if (!state.runResult && !state.runReport) return;
+  if (state.runReport) {
+    downloadTextFile(JSON.stringify(state.runReport.rawReport, null, 2),
+      "researchflow-report-" + state.runReport.runRef + ".json", "application/json;charset=utf-8");
+    return;
+  }
+  downloadTextFile(JSON.stringify(state.runResult, null, 2), buildRunResultFilename(state.runResult, "json"), "application/json;charset=utf-8");
 });
 $("#download-run-markdown").addEventListener("click", () => {
-  if (!state.lastRunResult) return;
-  downloadTextFile(buildRunResultMarkdown(state.lastRunResult), buildRunResultFilename(state.lastRunResult, "md"), "text/markdown;charset=utf-8");
+  const markdownSource = state.runReport?.rawReport || state.runResult;
+  if (!markdownSource) return;
+  downloadTextFile(buildRunResultMarkdown(markdownSource), buildRunResultFilename(markdownSource, "md"), "text/markdown;charset=utf-8");
 });
 $("#copy-task-id").addEventListener("click", async () => {
   if (!state.taskId) return;
@@ -5477,27 +3886,31 @@ bindTaskPollingLifecycle({
 renderNotificationState({ supported: false });
 renderChatState({ supported: false });
 renderChatStockContext();
-renderScreeningCapability({ supported: false });
-renderScreeningTask({ supported: false });
-renderScreeningCandidates({ supported: false });
-renderScreeningHistory({ supported: false });
+screeningView.renderScreeningCapability({ supported: false });
+screeningView.renderScreeningTask({ supported: false });
+screeningView.renderScreeningCandidates({ supported: false });
+screeningView.renderScreeningHistory({ supported: false });
 renderAlertCapability({ supported: false });
 renderAlertCollection({ supported: false }, "rules", "[data-alert-rules-state]", "#alert-rules-status-pill", "#alert-summary-rule-count", "rules");
 renderAlertEvaluation({ supported: false });
 renderAlertCollection({ supported: false }, "items", "[data-alert-history-state]", "#alert-history-status-pill", "#alert-summary-trigger-count", "history");
 renderAlertCollection({ supported: false }, "attempts", "[data-alert-delivery-state]", "#alert-delivery-status-pill", "#alert-summary-delivery-count", "delivery");
 renderRecentTasks();
-renderWatchlist();
+watchlistRender.renderWatchlist();
 configureDateInputs();
-// 保留旧 view hash 深链；未知值回退首页，market-data 作为历史别名归一到 market。
-const requestedInitialView = window.location.hash.slice(1);
-const initialView = requestedInitialView === "market-data"
-  ? "market"
-  : (Object.hasOwn(VIEW_META, requestedInitialView) ? requestedInitialView : "market");
-if (window.location.hash !== "#" + initialView) {
-  window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + initialView);
+installMockBanner();
+
+// 把旧一级页面收进新的横向 Tab，再按路由恢复深链。
+installSubviewNavigation();
+const initialRoute = parseRoute(window.location.hash);
+if (window.location.hash !== initialRoute.hash) {
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + initialRoute.hash);
 }
-setView(initialView, { updateHash: false, refreshData: false });
+if (initialRoute.kind === "stock") {
+  setView("stock", { updateHash: false, refreshData: false, symbol: initialRoute.symbol, sub: initialRoute.sub });
+} else {
+  setView(initialRoute.tab, { updateHash: false, refreshData: false, sub: initialRoute.sub });
+}
 syncSettingsThemeButtons(readTheme());
 
 
@@ -5511,26 +3924,35 @@ function refreshAuthenticatedWorkspace() {
     $("#load-market-session")?.click();
   } else if (state.view === "stocks") {
     void refreshSources();
-  } else if (state.view === "data") {
+    stockSectors.loadAll();
+  } else if (state.view === "system" && state.sub === "data") {
     void dataCenter.refresh();
   } else if (state.view === "watchlist") {
-    renderWatchlist();
+    watchlistRender.renderWatchlist();
+    void watchlistRender.ensureWatchlistQuotes();
   } else if (state.view === "research") {
     stockResearch.syncSymbol();
-    renderResearchStockList();
+    watchlistRender.renderResearchStockList();
+    void researchRun.refreshTemplateCatalog();
   }
 }
+
+let ownerSessionSetupMode = "login";
 
 function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {}) {
   const pill = $("#owner-session-status-pill");
   const expiry = $("#owner-session-expiry");
   const loginForm = $("#owner-login-form");
+  const confirmField = $("#owner-setup-confirm-field");
+  const loginButton = $("#owner-login-button");
   const authenticated = $("#owner-session-authenticated");
   const feedback = $("#owner-session-feedback");
   if (!pill || !expiry || !loginForm || !authenticated || !feedback) return;
   const states = {
     checking: ["正在检查登录态", "is-readonly"],
     logged_out: ["未登录", "is-warning"],
+    setup_required: ["首次设置密码", "is-warning"],
+    reset_required: ["需要重设密码", "is-warning"],
     logged_in: ["已登录", "is-local"],
     disabled: ["服务端未启用", "is-unavailable"],
     unavailable: ["服务端不可用", "is-error"]
@@ -5538,7 +3960,14 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
   const [label, tone] = states[mode] || states.unavailable;
   pill.textContent = label;
   pill.className = `availability-pill ${tone}`;
-  loginForm.hidden = mode !== "logged_out" && mode !== "unavailable";
+  const setupMode = mode === "setup_required" || mode === "reset_required";
+  loginForm.hidden = mode !== "logged_out" && mode !== "unavailable" && !setupMode;
+  if (confirmField) confirmField.hidden = !setupMode;
+  if (loginButton) loginButton.textContent = setupMode ? "设置密码" : "登录";
+  const passwordLabel = loginForm.querySelector("label.field > span");
+  if (passwordLabel) passwordLabel.textContent = setupMode ? "新 Owner 密码" : "Owner 密码";
+  const passwordInput = $("#owner-login-password");
+  if (passwordInput) passwordInput.autocomplete = setupMode ? "new-password" : "current-password";
   authenticated.hidden = mode !== "logged_in";
   expiry.textContent = mode === "logged_in"
     ? `会话有效至 ${formatDateTime(expiresAt)}`
@@ -5551,7 +3980,11 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
     ? "登录成功。CSRF Token 仅保存在当前页面运行时内存。"
     : mode === "logged_out"
       ? "请使用 Owner 密码登录。"
-      : mode === "disabled"
+      : mode === "setup_required"
+        ? "首次部署尚未设置 Owner 密码，请设置后继续。"
+        : mode === "reset_required"
+          ? "服务端已启用密码重设开关，请设置新的 Owner 密码。"
+          : mode === "disabled"
         ? "当前服务端未挂载 Owner Session 接口。"
         : mode === "unavailable"
           ? "无法确认服务端登录状态，请检查连接后重试。"
@@ -5571,6 +4004,15 @@ function ownerSessionErrorMessage(error) {
 async function initializeOwnerSessionControls() {
   renderOwnerSessionControls("checking");
   try {
+    const setup = await getOwnerSetupStatus(state.settings);
+    if (setup?.mode === "setup_required" || setup?.mode === "reset_required") {
+      state.ownerSessionAuthenticated = false;
+      ownerSessionSetupMode = setup.mode;
+      clearOwnerSessionMemory();
+      renderOwnerSessionControls(setup.mode);
+      return false;
+    }
+    ownerSessionSetupMode = "login";
     const session = await restoreOwnerSession(state.settings);
     state.ownerSessionAuthenticated = true;
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at });
@@ -5594,15 +4036,24 @@ $("#owner-login-form")?.addEventListener("submit", async (event) => {
   const form = event.currentTarget;
   const button = $("#owner-login-button");
   const password = $("#owner-login-password")?.value ?? "";
+  const confirmation = $("#owner-setup-confirm-password")?.value ?? "";
   if (button) button.disabled = true;
   try {
-    const session = await loginOwnerSession(state.settings, password);
+    let session;
+    const setupMode = ownerSessionSetupMode === "setup_required" || ownerSessionSetupMode === "reset_required";
+    if (setupMode) {
+      if (password !== confirmation) throw new Error("两次输入的密码不一致。");
+      session = await setupOwnerPassword(state.settings, password);
+      ownerSessionSetupMode = "login";
+    } else {
+      session = await loginOwnerSession(state.settings, password);
+    }
     form.reset();
     state.ownerSessionAuthenticated = true;
-    renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at, message: "登录成功。" });
+    renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at, message: setupMode ? "密码设置成功，已自动登录。" : "登录成功。" });
     refreshAuthenticatedWorkspace();
   } catch (error) {
-    const mode = error?.status === 404 ? "disabled" : "logged_out";
+    const mode = error?.status === 404 ? "disabled" : (ownerSessionSetupMode === "setup_required" || ownerSessionSetupMode === "reset_required" ? ownerSessionSetupMode : "logged_out");
     renderOwnerSessionControls(mode, { message: ownerSessionErrorMessage(error) });
   } finally {
     if (button) button.disabled = false;

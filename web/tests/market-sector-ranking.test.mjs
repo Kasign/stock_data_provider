@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { cssBundle } from "./css-bundle.mjs";
 
 const [overview, html, apiSource, styles] = await Promise.all([
   readFile(new URL("../src/market-overview.js", import.meta.url), "utf8"),
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/api.js", import.meta.url), "utf8"),
-  readFile(new URL("../styles.css", import.meta.url), "utf8")
+  Promise.resolve(cssBundle)
 ]);
 
 test("板块排行接入服务端成交额、五日涨幅和排序方向", () => {
@@ -15,11 +16,16 @@ test("板块排行接入服务端成交额、五日涨幅和排序方向", () =>
   assert.match(overview, /sectorMetricSortBy/);
   assert.match(overview, /change_percent_5d/);
   assert.match(overview, /item\.amount_unit==="CNY"/);
-  assert.match(overview, /data-sector-direction/);
+  assert.match(overview, /#market-sector-direction/);
+  assert.match(overview, /#market-sector-metric/);
+  assert.match(overview, /#market-sector-type/);
   assert.match(html, /data-sector-metric="amount"/);
   assert.match(html, /data-sector-metric="five-day"/);
   assert.match(html, /data-sector-direction="down"/);
   assert.match(html, /id="market-sector-limit"/);
+  assert.match(html, /id="market-sector-metric"/);
+  assert.match(html, /id="market-sector-direction"/);
+  assert.match(html, /id="market-sector-type"/);
   assert.match(html, /value="10" selected/);
   assert.match(html, /value="20"/);
   assert.match(html, /value="50"/);
@@ -30,6 +36,8 @@ test("板块排行接入服务端成交额、五日涨幅和排序方向", () =>
   assert.match(overview, /实际返回/);
   assert.match(styles, /\.market-sector-limit-control/);
   assert.match(styles, /\.market-sector-limit-control select:focus-visible/);
+  assert.match(styles, /\.market-sector-filters label\s*\{[^}]*display:\s*inline-flex/);
+  assert.doesNotMatch(html, /class="market-overview-tabs market-sector-metrics"/);
 });
 
 test("板块资金净流入仍明确标记为未接入，不以成交额代替", () => {

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:news-evidence-page-response:1.0.0",
+  "title": "SRV-CTR-001 News Evidence Page Response 1.0.0",
+  "description": "Owner-only paginated News Evidence list response (DEC-PLAT-002-082). items are restricted projections of NEWS-CTR-001 ResearchEvidenceRecord; snapshot_ref and next_cursor are opaque references carried for auditability and continuation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "resource_kind", "snapshot_ref", "system_as_of", "items"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "resource_kind": { "const": "news_evidence_page" },
+    "snapshot_ref": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "system_as_of": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "next_cursor": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/newsEvidenceItem" }
+    }
+  },
+  "definitions": {
+    "newsEvidenceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "news_id", "observation_id", "version_id", "source_ref",
+        "business_quality_status", "quality_status", "system_observed_at",
+        "content_level", "authorization_status", "system_as_of", "relation_status"
+      ],
+      "properties": {
+        "news_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "observation_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "version_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "source_ref": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "business_quality_status": { "type": "string", "enum": ["valid", "degraded", "invalid", "unknown"] },
+        "quality_status": { "type": "string", "enum": ["valid", "degraded", "stale", "invalid", "unknown"] },
+        "title": { "type": "string", "maxLength": 1024 },
+        "publisher_name": { "type": "string", "maxLength": 256 },
+        "publisher_domain": { "type": "string", "maxLength": 256 },
+        "published_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "available_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "availability_status": { "type": "string", "enum": ["verified", "unverified"] },
+        "system_observed_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "content_level": { "type": "string", "enum": ["metadata", "summary", "snippet", "full"] },
+        "content_excerpt": { "type": "string", "maxLength": 4096 },
+        "authorization_status": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "system_as_of": { "type": "string", "format": "date-time", "pattern": "Z$" },
+        "relation_status": { "type": "string", "enum": ["not_provided", "provided"] }
+      }
+    }
+  }
+}

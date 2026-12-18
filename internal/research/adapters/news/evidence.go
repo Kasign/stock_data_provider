@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 )
@@ -26,15 +26,30 @@ type ImportRequest struct {
 	RequestedContentLevel string
 	SystemAsOf            time.Time
 	NewsID                string
-	VersionID             string
+	// VersionID is optional. Empty means "the PIT-visible version at SystemAsOf",
+	// which is resolved by News and then asserted against the returned record.
+	VersionID string
+	// AvailabilityMode mirrors the News read mode. Empty is strict: Evidence
+	// whose availability time cannot be verified is refused. "degraded" imports
+	// it with an explicit unverified limitation instead.
+	AvailabilityMode string
+	// IdempotencyKey 用于同一 Run/News 身份的导入重试复用 Evidence。
+	IdempotencyKey string
+}
+
+// EvidenceQuery is the single-item News read the Research adapter needs. It is
+// deliberately narrower than the full News query port: importing or
+// re-authorizing one Evidence must never require the cursor-signed page API.
+type EvidenceQuery interface {
+	GetEvidence(context.Context, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
 }
 
 type Importer struct {
-	query    newsapp.ResearchEvidenceQuery
+	query    EvidenceQuery
 	research researchapp.Port
 }
 
-func NewImporter(query newsapp.ResearchEvidenceQuery, research researchapp.Port) (*Importer, error) {
+func NewImporter(query EvidenceQuery, research researchapp.Port) (*Importer, error) {
 	if query == nil || research == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -46,19 +61,21 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 		strings.TrimSpace(request.CallerRef) == "" || !validPurpose(request.PurposeCode) ||
 		!validContentLevel(request.RequestedContentLevel) || request.SystemAsOf.IsZero() ||
 		!isUTC(request.SystemAsOf) || strings.TrimSpace(request.NewsID) == "" ||
-		strings.TrimSpace(request.VersionID) == "" {
+		strings.TrimSpace(request.VersionID) != request.VersionID ||
+		(request.AvailabilityMode != "" && request.AvailabilityMode != newscontract.AvailabilityModeDegraded) {
 		return researchapp.EvidenceRecord{}, ErrInvalidRequest
 	}
 	if err := ctx.Err(); err != nil {
 		return researchapp.EvidenceRecord{}, err
 	}
-	record, err := i.query.GetEvidence(ctx, newsapp.GetEvidenceRequest{
+	record, err := i.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             request.CallerRef,
-		PurposeCode:           newsapp.EvidencePurposeCode(request.PurposeCode),
-		RequestedContentLevel: newsapp.EvidenceContentLevel(request.RequestedContentLevel),
+		PurposeCode:           newscontract.EvidencePurposeCode(request.PurposeCode),
+		RequestedContentLevel: newscontract.EvidenceContentLevel(request.RequestedContentLevel),
 		SystemAsOf:            request.SystemAsOf,
 		NewsID:                request.NewsID,
 		VersionID:             request.VersionID,
+		AvailabilityMode:      request.AvailabilityMode,
 	})
 	if err != nil {
 		return researchapp.EvidenceRecord{}, err
@@ -71,19 +88,17 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 		return researchapp.EvidenceRecord{}, err
 	}
 	return i.research.AddEvidence(ctx, researchapp.AddEvidenceCommand{
-		CallerRef:   request.CallerRef,
-		PurposeCode: request.PurposeCode,
-		Draft:       draft,
+		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
+		IdempotencyKey: request.IdempotencyKey, Draft: draft,
 	})
 }
 
-// Authorizer rechecks current News authorization for every Research Evidence read/write.
-// The stored AuthorizationRef is provenance, not a bearer token.
+// Authorizer rechecks current News policy authorization for every Research Evidence read/write.
 type Authorizer struct {
-	query newsapp.ResearchEvidenceQuery
+	query EvidenceQuery
 }
 
-func NewAuthorizer(query newsapp.ResearchEvidenceQuery) (*Authorizer, error) {
+func NewAuthorizer(query EvidenceQuery) (*Authorizer, error) {
 	if query == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -99,42 +114,61 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	if err := ctx.Err(); err != nil {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
 	}
-	record, err := a.query.GetEvidence(ctx, newsapp.GetEvidenceRequest{
+	// Stored Evidence that carries no availability time can only be re-authorized
+	// in the explicit degraded mode; verified Evidence keeps the strict read.
+	availabilityMode := newscontract.AvailabilityModeStrict
+	if value.AvailableAt == nil {
+		availabilityMode = newscontract.AvailabilityModeDegraded
+	}
+	record, err := a.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             callerRef,
-		PurposeCode:           newsapp.EvidencePurposeCode(purpose),
-		RequestedContentLevel: newsapp.EvidenceContentLevel(value.ContentLevel),
+		PurposeCode:           newscontract.EvidencePurposeCode(purpose),
+		RequestedContentLevel: newscontract.EvidenceContentLevel(value.ContentLevel),
 		SystemAsOf:            value.SystemAsOf,
 		NewsID:                *value.SourceLocator,
 		VersionID:             *value.SourceVersion,
+		AvailabilityMode:      availabilityMode,
 	})
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
-		case errors.Is(err, context.Canceled), errors.Is(err, newsapp.ErrEvidenceAuthorizationUnavailable):
+		case errors.Is(err, context.Canceled), errors.Is(err, newscontract.ErrEvidenceAuthorizationUnavailable):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationUnavailable, err)
-		case errors.Is(err, newsapp.ErrEvidencePITNotFound):
+		case errors.Is(err, newscontract.ErrEvidencePITNotFound), errors.Is(err, newscontract.ErrEvidenceAuthorizationDenied):
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, err)
 		default:
 			return researchapp.NewAuthorizationError(researchapp.AuthorizationInternal, err)
 		}
 	}
 	if record.NewsID != *value.SourceLocator || record.SourceRef != value.SourceRef || record.VersionID != *value.SourceVersion ||
-		record.AuthorizationStatus != "allowed" || record.AuthorizationRef == "" ||
+		!sameOptionalNewsString(record.ProviderRef, value.DiscoveryProvider) ||
+		!sameOptionalNewsString(record.PublisherName, value.PublisherName) ||
+		!sameOptionalNewsString(record.PublisherDomain, value.PublisherDomain) ||
 		record.SystemAsOf.IsZero() || !record.SystemAsOf.Equal(value.SystemAsOf) ||
 		record.SystemObservedAt.IsZero() || !record.SystemObservedAt.Equal(value.SystemObservedAt) ||
-		record.AvailableAt == nil || value.AvailableAt == nil ||
-		record.AvailableAt.Nanosecond() != 0 || value.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(record.SystemObservedAt) || value.AvailableAt.After(value.SystemObservedAt) ||
-		!record.AvailableAt.Equal(*value.AvailableAt) ||
 		string(record.ContentLevel) != string(value.ContentLevel) {
+		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
+	}
+	if value.AvailableAt == nil {
+		// Unknown availability must stay unknown on both sides and must be
+		// explicitly marked unverified by News; it never silently becomes verified.
+		if record.AvailableAt != nil || record.AvailabilityStatus != newscontract.AvailabilityUnverified {
+			return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
+		}
+	} else if record.AvailableAt == nil ||
+		record.AvailabilityStatus == newscontract.AvailabilityUnverified ||
+		record.AvailableAt.Nanosecond() != 0 || value.AvailableAt.Nanosecond() != 0 ||
+		record.AvailableAt.After(record.SystemAsOf) || value.AvailableAt.After(value.SystemAsOf) ||
+		!record.AvailableAt.Equal(*value.AvailableAt) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
 	}
 	return nil
 }
 
-func mapNewsEvidence(record newsapp.ResearchEvidenceRecord, request ImportRequest) (researchapp.EvidenceDraft, error) {
-	if record.NewsID != request.NewsID || record.VersionID != request.VersionID ||
+func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportRequest) (researchapp.EvidenceDraft, error) {
+	if record.NewsID != request.NewsID || record.VersionID == "" ||
+		(request.VersionID != "" && record.VersionID != request.VersionID) ||
 		record.VersionNo < 1 || record.SourceRef == "" ||
 		len(record.ContentFingerprint) != 64 || strings.ToLower(record.ContentFingerprint) != record.ContentFingerprint {
 		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
@@ -142,18 +176,23 @@ func mapNewsEvidence(record newsapp.ResearchEvidenceRecord, request ImportReques
 	if _, err := hex.DecodeString(record.ContentFingerprint); err != nil {
 		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
 	}
-	if record.AuthorizationStatus != "allowed" || record.AuthorizationRef == "" {
-		return researchapp.EvidenceDraft{}, ErrEvidenceNotAuthorized
-	}
+	// SystemObservedAt 是采集审计时间，晚于研究截止点不代表来源业务时间晚于截止点。
 	if record.SystemAsOf.IsZero() || !isUTC(record.SystemAsOf) ||
 		!record.SystemAsOf.Equal(request.SystemAsOf) ||
-		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) ||
-		record.SystemObservedAt.After(request.SystemAsOf) {
+		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) {
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
-	if record.AvailableAt == nil || record.AvailableAt.IsZero() ||
-		!isUTC(*record.AvailableAt) || record.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(record.SystemObservedAt) || record.AvailableAt.After(request.SystemAsOf) {
+	switch {
+	case record.AvailableAt == nil:
+		// Only the explicit degraded mode may import an unverified availability
+		// time, and the News record must say so itself. Research then keeps the
+		// Evidence strictly non-PIT-verified through a limitation.
+		if request.AvailabilityMode != newscontract.AvailabilityModeDegraded ||
+			record.AvailabilityStatus != newscontract.AvailabilityUnverified {
+			return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
+		}
+	case record.AvailableAt.IsZero() || !isUTC(*record.AvailableAt) || record.AvailableAt.Nanosecond() != 0 ||
+		record.AvailableAt.After(request.SystemAsOf):
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
 	if record.PublishedAt != nil && (record.PublishedAt.IsZero() || !isUTC(*record.PublishedAt)) {
@@ -166,42 +205,50 @@ func mapNewsEvidence(record newsapp.ResearchEvidenceRecord, request ImportReques
 
 	version := record.VersionID
 	locator := record.NewsID
-	limitations := []string{"news_subject_refs_not_provided"}
+	limitations := []string{}
+	if len(record.RelationRefs) == 0 {
+		limitations = append(limitations, "news_subject_refs_not_provided")
+	}
+	if record.AvailableAt == nil {
+		limitations = append(limitations, "news_available_at_unverified")
+	}
 	quality := mapNewsQuality(record.QualityStatus, record.BusinessQualityStatus)
 	if quality == researchevidence.QualityDegraded {
 		limitations = append(limitations, "news_source_quality_degraded_or_stale")
 	}
 	return researchapp.EvidenceDraft{
-		EvidenceType:     string(researchevidence.TypeReportedFact),
-		SourceOwner:      string(researchevidence.SourceNews),
-		SourceRef:        record.SourceRef,
-		SourceVersion:    &version,
-		SourceLocator:    &locator,
-		DerivedFromRefs:  []string{},
-		ClaimRef:         nil,
-		SubjectRefs:      []string{},
-		PublishedAt:      cloneTime(record.PublishedAt),
-		AvailableAt:      cloneTime(record.AvailableAt),
-		SystemObservedAt: record.SystemObservedAt.UTC(),
-		SystemAsOf:       request.SystemAsOf.UTC(),
-		Stance:           string(researchevidence.StanceNeutral),
-		QualityStatus:    string(quality),
-		ContentLevel:     string(record.ContentLevel),
-		AuthorizationRef: record.AuthorizationRef,
-		Limitations:      limitations,
+		EvidenceType:      string(researchevidence.TypeReportedFact),
+		SourceOwner:       string(researchevidence.SourceNews),
+		SourceRef:         record.SourceRef,
+		DiscoveryProvider: cloneOptionalNewsString(record.ProviderRef),
+		PublisherName:     cloneOptionalNewsString(record.PublisherName),
+		PublisherDomain:   cloneOptionalNewsString(record.PublisherDomain),
+		SourceVersion:     &version,
+		SourceLocator:     &locator,
+		DerivedFromRefs:   []string{},
+		ClaimRef:          nil,
+		SubjectRefs:       append([]string{}, record.RelationRefs...),
+		PublishedAt:       cloneTime(record.PublishedAt),
+		AvailableAt:       cloneTime(record.AvailableAt),
+		SystemObservedAt:  record.SystemObservedAt.UTC(),
+		SystemAsOf:        request.SystemAsOf.UTC(),
+		Stance:            string(researchevidence.StanceNeutral),
+		QualityStatus:     string(quality),
+		ContentLevel:      string(record.ContentLevel),
+		Limitations:       limitations,
 	}, nil
 }
 
-func mapNewsQuality(quality newsapp.EvidenceQualityStatus, business newsapp.EvidenceBusinessQualityStatus) researchevidence.QualityStatus {
+func mapNewsQuality(quality newscontract.EvidenceQualityStatus, business newscontract.EvidenceBusinessQualityStatus) researchevidence.QualityStatus {
 	switch {
-	case quality == newsapp.EvidenceQualityInvalid || business == newsapp.EvidenceBusinessQualityInvalid:
+	case quality == newscontract.EvidenceQualityInvalid || business == newscontract.EvidenceBusinessQualityInvalid:
 		return researchevidence.QualityInvalid
-	case quality == newsapp.EvidenceQualityUnknown || business == newsapp.EvidenceBusinessQualityUnknown:
+	case quality == newscontract.EvidenceQualityUnknown || business == newscontract.EvidenceBusinessQualityUnknown:
 		return researchevidence.QualityUnknown
-	case quality == newsapp.EvidenceQualityDegraded || quality == newsapp.EvidenceQualityStale ||
-		business == newsapp.EvidenceBusinessQualityDegraded:
+	case quality == newscontract.EvidenceQualityDegraded || quality == newscontract.EvidenceQualityStale ||
+		business == newscontract.EvidenceBusinessQualityDegraded:
 		return researchevidence.QualityDegraded
-	case quality == newsapp.EvidenceQualityValid && business == newsapp.EvidenceBusinessQualityValid:
+	case quality == newscontract.EvidenceQualityValid && business == newscontract.EvidenceBusinessQualityValid:
 		return researchevidence.QualityValid
 	default:
 		return researchevidence.QualityUnknown
@@ -210,7 +257,7 @@ func mapNewsQuality(quality newsapp.EvidenceQualityStatus, business newsapp.Evid
 
 func validPurpose(value string) bool {
 	switch value {
-	case string(newsapp.EvidencePurposeResearchAnalysis), string(newsapp.EvidencePurposeRiskReview), string(newsapp.EvidencePurposeUserDisplay):
+	case string(newscontract.EvidencePurposeResearchAnalysis), string(newscontract.EvidencePurposeRiskReview), string(newscontract.EvidencePurposeUserDisplay):
 		return true
 	default:
 		return false
@@ -219,8 +266,8 @@ func validPurpose(value string) bool {
 
 func validContentLevel(value string) bool {
 	switch value {
-	case string(newsapp.EvidenceContentMetadata), string(newsapp.EvidenceContentSummary),
-		string(newsapp.EvidenceContentSnippet), string(newsapp.EvidenceContentFull):
+	case string(newscontract.EvidenceContentMetadata), string(newscontract.EvidenceContentSummary),
+		string(newscontract.EvidenceContentSnippet), string(newscontract.EvidenceContentFull):
 		return true
 	default:
 		return false
@@ -229,13 +276,13 @@ func validContentLevel(value string) bool {
 
 func contentLevelRank(value string) int {
 	switch value {
-	case string(newsapp.EvidenceContentMetadata):
+	case string(newscontract.EvidenceContentMetadata):
 		return 1
-	case string(newsapp.EvidenceContentSummary):
+	case string(newscontract.EvidenceContentSummary):
 		return 2
-	case string(newsapp.EvidenceContentSnippet):
+	case string(newscontract.EvidenceContentSnippet):
 		return 3
-	case string(newsapp.EvidenceContentFull):
+	case string(newscontract.EvidenceContentFull):
 		return 4
 	default:
 		return 0
@@ -256,3 +303,18 @@ func cloneTime(value *time.Time) *time.Time {
 }
 
 var _ researchapp.EvidenceAuthorizer = (*Authorizer)(nil)
+
+func cloneOptionalNewsString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	cloned := *value
+	return &cloned
+}
+
+func sameOptionalNewsString(left, right *string) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
+}

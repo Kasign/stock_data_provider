@@ -22,6 +22,8 @@ func DetectFeedFormat(contentType string) (FeedFormat, error) {
 		return FeedRSS, nil
 	case "application/atom+xml":
 		return FeedAtom, nil
+	case "application/xml", "text/xml":
+		return FeedXML, nil
 	default:
 		return "", ErrUnsupportedFeedContentType
 	}

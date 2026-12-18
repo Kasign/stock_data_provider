@@ -201,6 +201,7 @@ func (r *MySQLRunRepository) ExpireRunDeadline(
 		}
 		result, updateErr := tx.ExecContext(ctx, `UPDATE researchflow_attempts SET
 			status = ?, fencing_token = fencing_token + 1, finished_at = ?,
+			reason_codes = '["run_deadline_exceeded"]', diagnostic_refs = '[]',
 			lease_owner = NULL, lease_expires_at = NULL
 			WHERE attempt_ref = ? AND run_ref = ? AND stage_ref = ?
 				AND attempt_no = ? AND status = ? AND fencing_token = ?`,

@@ -1,0 +1,73 @@
+// Package contract 定义 Quant 对其他模块公开的 Application Port 聚合。
+// DTO、Port 与错误类型以 alias 指向各自权威包；本包不复制其底层类型定义。
+package contract
+
+import (
+	"context"
+
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+)
+
+// Data Snapshot 端口与 DTO。
+type (
+	CloseSeriesSnapshotReader   = quantapplication.CloseSeriesSnapshotReader
+	CloseSeriesBar              = quantapplication.CloseSeriesBar
+	CloseSeriesSource           = quantapplication.CloseSeriesSource
+	CloseSeriesCoverageEvidence = quantapplication.CloseSeriesCoverageEvidence
+	CloseSeriesSnapshot         = quantapplication.CloseSeriesSnapshot
+)
+
+type RiskDecisionIDGenerator = quantapplication.RiskDecisionIDGenerator
+
+type (
+	TradingFactsReader     = quantapplication.TradingFactsReader
+	TradingFact            = quantapplication.TradingFact
+	TradingFactsSnapshot   = quantapplication.TradingFactsSnapshot
+	OrderBookFactsReader   = quantapplication.OrderBookFactsReader
+	OrderBookFactsSnapshot = quantapplication.OrderBookFactsSnapshot
+	LimitPoolFactsReader   = quantapplication.LimitPoolFactsReader
+	LimitPoolFactsSnapshot = quantapplication.LimitPoolFactsSnapshot
+)
+
+const (
+	TradingFactsPayloadKind   = quantapplication.TradingFactsPayloadKind
+	OrderBookFactsPayloadKind = quantapplication.OrderBookFactsPayloadKind
+	LimitPoolFactsPayloadKind = quantapplication.LimitPoolFactsPayloadKind
+	RiskDecisionPurpose       = "risk_decision"
+)
+
+// ResultEnvelope 是 Quant 结果的稳定 DTO。
+type ResultEnvelope = quantresult.Envelope
+
+type (
+	ResultAssociationVerifier    = quantapplication.ResultAssociationVerifier
+	RunStageSnapshot             = quantapplication.RunStageSnapshot
+	RunStageSet                  = quantapplication.RunStageSet
+	RunStageReader               = quantapplication.RunStageReader
+	StageOutputAssociationReader = quantapplication.StageOutputAssociationReader
+	StageOutputExpectation       = quantapplication.StageOutputExpectation
+	StageOutputResource          = quantapplication.StageOutputResource
+	ResultReader                 = quantapplication.ResultReader
+	Principal                    = quantapplication.Principal
+	PrincipalResolver            = quantapplication.PrincipalResolver
+)
+
+type GetResult interface {
+	Execute(context.Context, string, string) (ResultEnvelope, error)
+}
+
+var _ GetResult = (*quantapplication.GetResult)(nil)
+
+type GetResultsForRun interface {
+	Execute(context.Context, string, []RunStageSnapshot) ([]ResultEnvelope, error)
+}
+
+var _ GetResultsForRun = (*quantapplication.GetResultsForRun)(nil)
+
+var (
+	ErrAuthorizationUnavailable  = quantapplication.ErrAuthorizationUnavailable
+	ErrUnsupportedPayload        = quantresult.ErrUnsupportedPayload
+	ErrInvalidStoredRecord       = quantapplication.ErrInvalidStoredRecord
+	ErrResultAssociationNotFound = quantapplication.ErrResultAssociationNotFound
+)

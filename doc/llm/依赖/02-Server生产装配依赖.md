@@ -16,20 +16,22 @@ LLM 提供 `Provider`、`ResponsesAdapter`、`ProviderConfig`、`CapabilityState
 
 ## 3. 当前代码与接入状态
 
-- `internal/server/llmtransport/transport.go` 已提供 Platform BoundDoer 到 LLM HTTPDoer/HTTPStreamDoer 的薄适配，以及 `NewResponsesAdapter` 构造辅助函数。
-- 在当前分支代码核对中，尚未找到该构造辅助函数被 Server Bootstrap 调用并注入 Researchflow 的生产装配调用点。
-- `doc/server/模块总任务规划和进度.md` 将 SRV-010「LLM Provider 生产装配」列为 BLOCKED；`doc/server/当前任务状态和进度.md` 同样记录真实 Gateway 版本/能力快照和生产 Provider 装配未闭环。
-- 因此，静态传输适配存在不等于生产 Provider 已接入；本模块不越权修改 `internal/server/**` 或 `doc/server/**`。
+- `internal/server/config/llm.go` 的 `LoadLLM` 已负责读取并严格校验 Provider/Capability JSON、SecretRef、能力证据和固定 DestinationPolicy；未配置时不合成默认 Provider。
+- `internal/server/llmtransport/transport.go` 已提供 Platform BoundDoer 到 LLM HTTPDoer/HTTPStreamDoer 的薄适配，以及 `NewResponsesAdapter` 构造函数。
+- `internal/server/bootstrap/researchflow_execution_composition.go` 已在配置启用时调用 `llmtransport.NewResponsesAdapter`，并将 Provider、默认 Model 和 CapabilityState 保存到 Researchflow Execution Composition。
+- 这表示 Server 已完成配置加载、受控传输和 Provider Adapter 的生产组合构造；但当前代码仍未发现 `llm.Provider.Generate` / `ModelRequest` 的真实调用点。**Provider 已构造不等于模型请求已经发生，也不等于 Researchflow 真实 LLM 消费者已接通。**
+- Server/Researchflow 当前剩余阻塞应准确表述为真实 ModelRequest/Generate 消费者、调用预算/Deadline/取消传播和真实 Gateway Run 证据，不再将 Provider Adapter 构造本身列为未实现。
+- 本模块不越权修改 `internal/server/**` 或 `doc/server/**`。
 
 ## 4. 阻塞解除条件
 
-Server 提供真实 Gateway 版本与能力 Evidence、可用 SecretRef、固定 BoundDoer，并完成 Bootstrap/Researchflow 注入和关闭顺序后，LLM 配合执行真实 Generate/SSE/取消/超时/超限联调。
+Researchflow 增加真实且有业务场景的 ModelRequest/Generate 消费用例，明确 Run.SystemAsOf、Deadline、模型选择、预算、取消、重试和结果归档；Server 已有的 Provider/Capability/Secret/BoundDoer 组合必须被该用例实际调用。随后使用真实 Gateway 版本与能力 Evidence 执行 Generate/SSE/取消/超时/超限联调。
 
 ## 5. 验收状态
 
-当前：BLOCKED（Server/部署环境责任）。
+当前：BLOCKED（Researchflow 真实消费者未接通；真实 Gateway/部署环境验收另行待执行）。
 
-- PASS：Server 真实构造 Provider，固定目标策略生效，Secret 与能力证据正确注入，Researchflow 调用和生命周期可追踪。
+- PASS：Server 真实构造 Provider，固定目标策略生效，Secret 与能力证据正确注入；Researchflow 实际调用、Run/Stage/Attempt 关联和生命周期可追踪。
 - DEGRADED：仅部分模型/能力通过真实验证，未通过能力明确禁用。
 - FAIL：凭据混用、目标可被请求覆盖、无证据启用能力、Body 未释放或消费者关闭顺序错误。
 - NOT_COMPARABLE：只有静态接口或 Mock，未执行真实 Gateway 请求。

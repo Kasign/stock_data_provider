@@ -132,7 +132,7 @@ func (a *ResponsesAdapter) Generate(ctx context.Context, request ModelRequest) (
 		return fail(adapterError(ErrorResourceLimit, "llm.responses.request_too_large", false, nil), ErrInvalidResponsesRequest)
 	}
 
-	deadline := a.effectiveDeadline(ctx, request.DeadlineAt, startedAt)
+	deadline := a.effectiveDeadline(ctx, request.DeadlineAt)
 	if !deadline.After(startedAt) {
 		return fail(adapterError(ErrorTimeout, "llm.request.deadline_exceeded", true, nil), context.DeadlineExceeded)
 	}
@@ -201,17 +201,8 @@ func (a *ResponsesAdapter) Generate(ctx context.Context, request ModelRequest) (
 	return parsed, nil
 }
 
-func (a *ResponsesAdapter) effectiveDeadline(parent context.Context, requestDeadline time.Time, startedAt time.Time) time.Time {
-	maxDuration := time.Duration(1<<63 - 1)
-	maxTimeoutMS := int64(maxDuration / time.Millisecond)
-	timeout := maxDuration
-	if a.provider.RequestTimeoutMS <= maxTimeoutMS {
-		timeout = time.Duration(a.provider.RequestTimeoutMS) * time.Millisecond
-	}
-	deadline := startedAt.Add(timeout)
-	if requestDeadline.Before(deadline) {
-		deadline = requestDeadline
-	}
+func (a *ResponsesAdapter) effectiveDeadline(parent context.Context, requestDeadline time.Time) time.Time {
+	deadline := requestDeadline
 	if parentDeadline, ok := parent.Deadline(); ok && parentDeadline.Before(deadline) {
 		deadline = parentDeadline
 	}

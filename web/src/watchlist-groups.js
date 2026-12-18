@@ -90,3 +90,8 @@ export function assignWatchlistGroups(symbols, group, storage) {
   const next = { groups: state.groups, assignments };
   return { ...next, valid: true, readable: true, changed: true, persisted: save(next, storage), assignedCount: identities.length };
 }
+
+/** 浏览器存储守卫：不可用时返回 null，由调用方决定降级行为。 */
+export function safeWatchlistGroupStorage() {
+  try { return window.localStorage; } catch { return null; }
+}

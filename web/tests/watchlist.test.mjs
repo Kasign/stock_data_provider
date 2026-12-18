@@ -6,7 +6,6 @@ import {
   readWatchlist,
   readWatchlistState,
   removeWatchlistSymbol,
-  renameWatchlistSymbol,
   WATCHLIST_KEY
 } from "../src/watchlist.js";
 
@@ -43,10 +42,6 @@ test("treats a plain A-share code and its known exchange-suffixed code as one wa
   assert.equal(duplicate.items[0].name, "贵州茅台");
   assert.equal(duplicate.items[0].updated_at, "2026-10-23T02:00:00Z");
 
-  const renamed = renameWatchlistSymbol("600519.SH", "核心观察", storage);
-  assert.equal(renamed.changed, true);
-  assert.equal(renamed.items[0].name, "核心观察");
-
   const removed = removeWatchlistSymbol("600519.SH", storage);
   assert.equal(removed.removed, true);
   assert.deepEqual(readWatchlist(storage), []);
@@ -63,7 +58,7 @@ test("rejects malformed symbols and sanitizes optional names", () => {
   assert.equal(longAlias.items.find((item) => item.symbol === "600001.SH").name.length, 32);
 });
 
-test("renames and removes entries without retaining unrelated properties", () => {
+test("removes entries without retaining unrelated properties", () => {
   const storage = makeStorage();
   storage.setItem(WATCHLIST_KEY, JSON.stringify([{
     symbol: "600519.SH",
@@ -73,12 +68,9 @@ test("renames and removes entries without retaining unrelated properties", () =>
     api_key: "must-not-persist"
   }]));
 
-  const renamed = renameWatchlistSymbol("600519.SH", "  核心观察  ", storage, "2026-10-23T04:00:00Z");
-  assert.equal(renamed.valid, true);
-  assert.equal(renamed.persisted, true);
-  assert.equal(renamed.items[0].name, "核心观察");
-  assert.deepEqual(Object.keys(renamed.items[0]).sort(), ["name", "symbol", "updated_at"]);
-  assert.doesNotMatch(storage.getItem(WATCHLIST_KEY), /must-not-persist|core_pass|result|api_key/);
+  const state = readWatchlistState(storage);
+  assert.deepEqual(Object.keys(state.items[0]).sort(), ["name", "symbol", "updated_at"]);
+  assert.doesNotMatch(JSON.stringify(state.items), /must-not-persist|core_pass|result|api_key/);
 
   const removed = removeWatchlistSymbol("600519.SH", storage);
   assert.equal(removed.valid, true);
@@ -126,9 +118,6 @@ test("rejects partially malformed, duplicate and over-limit stored records witho
     const added = addWatchlistSymbol("688001.SH", "测试股票", storage);
     assert.equal(added.persisted, false);
     assert.equal(added.storageValid, false);
-    const renamed = renameWatchlistSymbol("600519.SH", "核心观察", storage);
-    assert.equal(renamed.persisted, false);
-    assert.equal(renamed.storageValid, false);
     const removed = removeWatchlistSymbol("600519.SH", storage);
     assert.equal(removed.persisted, false);
     assert.equal(removed.storageValid, false);
@@ -151,9 +140,6 @@ test("tolerates unavailable storage without attempting writes", () => {
   assert.equal(blockedAdd.valid, true);
   assert.equal(blockedAdd.persisted, false);
   assert.equal(blockedAdd.storageReadable, false);
-  const blockedRename = renameWatchlistSymbol("600519.SH", "贵州茅台", brokenStorage);
-  assert.equal(blockedRename.persisted, false);
-  assert.equal(blockedRename.storageReadable, false);
   const blockedRemove = removeWatchlistSymbol("600519.SH", brokenStorage);
   assert.equal(blockedRemove.persisted, false);
   assert.equal(blockedRemove.storageReadable, false);
@@ -171,11 +157,6 @@ test("reports persistence failures without claiming browser data was saved", () 
   assert.equal(added.valid, true);
   assert.equal(added.persisted, false);
   assert.deepEqual(added.items.map((item) => item.symbol), ["000001.SZ", "600519.SH"]);
-
-  const renamed = renameWatchlistSymbol("600519.SH", "核心观察", storage, "2026-10-23T06:00:00Z");
-  assert.equal(renamed.valid, true);
-  assert.equal(renamed.persisted, false);
-  assert.equal(renamed.items[0].name, "核心观察");
 
   const removed = removeWatchlistSymbol("600519.SH", storage);
   assert.equal(removed.valid, true);
@@ -196,10 +177,6 @@ test("detects watchlist writes that return successfully but do not persist the r
   assert.equal(added.valid, true);
   assert.equal(added.persisted, false);
   assert.deepEqual(added.items.map((item) => item.symbol), ["000001.SZ", "600519.SH"]);
-
-  const renamed = renameWatchlistSymbol("600519.SH", "核心观察", storage, "2026-10-23T08:00:00Z");
-  assert.equal(renamed.valid, true);
-  assert.equal(renamed.persisted, false);
 
   const removed = removeWatchlistSymbol("600519.SH", storage);
   assert.equal(removed.valid, true);
@@ -223,10 +200,6 @@ test("does not overwrite malformed stored data when reading or parsing fails", (
   assert.equal(added.valid, true);
   assert.equal(added.persisted, false);
   assert.equal(added.storageValid, false);
-
-  const renamed = renameWatchlistSymbol("600519.SH", "核心观察", storage);
-  assert.equal(renamed.persisted, false);
-  assert.equal(renamed.storageValid, false);
 
   const removed = removeWatchlistSymbol("600519.SH", storage);
   assert.equal(removed.persisted, false);
@@ -275,6 +248,11 @@ test("batch add deduplicates existing and repeated symbols and preserves existin
   assert.equal(result.persisted, true); assert.equal(result.added.length, 1);
   assert.deepEqual(result.duplicates, ["600519", "000001"]);
   assert.equal(result.items.find((item) => item.symbol === "600519.SH").name, "我的别名");
+});
+
+test("自选股不再提供重命名能力", async () => {
+  const watchlistModule = await import("../src/watchlist.js");
+  assert.equal(watchlistModule.renameWatchlistSymbol, undefined);
 });
 
 test("batch add reports invalid symbols and capacity overflow without exceeding the limit", async () => {

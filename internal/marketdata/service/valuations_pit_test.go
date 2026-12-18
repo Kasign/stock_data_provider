@@ -10,7 +10,7 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
-	"example.com/stock-analysis-flow/internal/marketdata/repository"
+	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
 
 func TestValuationsAsOfRequiresRevisionStorage(t *testing.T) {
@@ -29,18 +29,18 @@ func TestValuationsAsOfRejectsInvalidCutoffBeforeStorageAccess(t *testing.T) {
 	}
 }
 
-func TestValuationSnapshotEligibleAsOfRequiresAllRecordedTimesAtCutoff(t *testing.T) {
+func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	providerTime := asOf.Add(-time.Minute)
-	observedAt := asOf.Add(-30 * time.Second)
 	snapshot := validValuationsForFallbackTest("eastmoney")
 	snapshot.FetchedAt = asOf.Add(-20 * time.Second)
 	snapshot.Items[0].FetchedAt = asOf.Add(-10 * time.Second)
 	snapshot.ProviderTimestamp = &providerTime
 	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
-	snapshot.SystemObservedAt = &observedAt
+	// 即使缺少本地观察时间，只要来源业务时间明确且数据结构有效，仍可用于历史研究。
+	snapshot.SystemObservedAt = nil
 
-	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf) {
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
 		t.Fatal("snapshot with all evidence at or before as_of should be eligible")
 	}
 
@@ -48,19 +48,10 @@ func TestValuationSnapshotEligibleAsOfRequiresAllRecordedTimesAtCutoff(t *testin
 		name   string
 		mutate func(*model.ValuationSnapshot)
 	}{
-		{name: "snapshot fetched after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			value.FetchedAt = asOf.Add(time.Nanosecond)
-		}},
-		{name: "item fetched after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			value.Items[0].FetchedAt = asOf.Add(time.Nanosecond)
-		}},
 		{name: "item fetch time missing", mutate: func(value *model.ValuationSnapshot) {
 			value.Items[0].FetchedAt = time.Time{}
 		}},
-		{name: "system observation after cutoff", mutate: func(value *model.ValuationSnapshot) {
-			after := asOf.Add(time.Nanosecond)
-			value.SystemObservedAt = &after
-		}},
+
 		{name: "provider timestamp after cutoff", mutate: func(value *model.ValuationSnapshot) {
 			after := asOf.Add(time.Nanosecond)
 			value.ProviderTimestamp = &after
@@ -74,10 +65,81 @@ func TestValuationSnapshotEligibleAsOfRequiresAllRecordedTimesAtCutoff(t *testin
 			candidate := *snapshot
 			candidate.Items = append([]model.ValuationItem(nil), snapshot.Items...)
 			test.mutate(&candidate)
-			if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &candidate, asOf) {
-				t.Fatal("snapshot with evidence after or missing at as_of must be excluded")
+			if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &candidate, asOf, time.Now().UTC()) {
+				t.Fatal("snapshot with source business time after or missing at cutoff must be excluded")
 			}
 		})
+	}
+}
+
+func TestValuationSnapshotEligibleAsOfUsesLatestMetricTimestampAsConservativeBound(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
+	snapshot := validValuationsForFallbackTest("hithink")
+	providerTime := asOf.Add(-time.Minute)
+	snapshot.ProviderTimestamp = &providerTime
+	snapshot.ProviderReportDate = ""
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("latest timestamp across valuation metrics must conservatively bound all component update times")
+	}
+}
+
+func TestValuationSourceUnknownAvailabilityBlocksSameSourceFallback(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
+	now := time.Now().UTC()
+	known := validValuationsForFallbackTest("eastmoney")
+	known.ProviderTimestamp = timePointerForValuationPITTest(asOf.Add(-time.Minute))
+	known.ProviderReportDate = asOf.Format("2006-01-02")
+	unknown := validValuationsForFallbackTest("eastmoney")
+	unknown.ProviderTimestamp = nil
+	unknown.ProviderReportDate = ""
+	unknown.QualityStatus = model.QualityDegraded
+
+	if validateValuationSnapshotAt([]string{"600519.SH"}, unknown, now) != nil {
+		t.Fatal("unknown-time revision fixture must otherwise be structurally valid")
+	}
+	if !valuationSourceHasUnknownAvailabilityRevision(
+		[]model.ValuationSnapshot{*known, *unknown}, "eastmoney", []string{"600519.SH"}, now,
+	) {
+		t.Fatal("a same-source revision without business-time evidence must block fallback to a known older revision")
+	}
+	if valuationSourceHasUnknownAvailabilityRevision(
+		[]model.ValuationSnapshot{*known}, "eastmoney", []string{"600519.SH"}, now,
+	) {
+		t.Fatal("a source with only known-time revisions must remain eligible")
+	}
+}
+
+func timePointerForValuationPITTest(value time.Time) *time.Time { return &value }
+
+func TestValuationSnapshotEligibleAsOfAllowsLateCollectionAndRejectsDateOnlyIntraday(t *testing.T) {
+	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
+	snapshot := validValuationsForFallbackTest("eastmoney")
+	observedAt := asOf.Add(time.Hour)
+	snapshot.SystemObservedAt = &observedAt
+	snapshot.FetchedAt = observedAt
+	snapshot.Items[0].FetchedAt = observedAt
+	providerTime := asOf.Add(-time.Minute)
+	snapshot.ProviderTimestamp = &providerTime
+	snapshot.ProviderReportDate = asOf.Format("2006-01-02")
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("verified latest metric timestamp before cutoff must make late-collected valuation data eligible")
+	}
+
+	// 报告日期晚于来源更新时间时，不能仅凭较早时间戳把后续报告内容带入历史研究。
+	inconsistent := *snapshot
+	beforeReportDate := asOf.Add(-24 * time.Hour)
+	inconsistent.ProviderTimestamp = &beforeReportDate
+	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &inconsistent, asOf, time.Now().UTC()) {
+		t.Fatal("provider timestamp before provider report date must be rejected")
+	}
+
+	snapshot.ProviderTimestamp = nil
+	if valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, asOf, time.Now().UTC()) {
+		t.Fatal("date-only same-day valuation must be unavailable for an intraday cutoff")
+	}
+	eodCutoff := time.Date(2026, 11, 6, 23, 59, 59, 0, marketLocation())
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, snapshot, eodCutoff, time.Now().UTC()) {
+		t.Fatal("date-only valuation on the research date must be usable at the explicit end-of-day cutoff")
 	}
 }
 
@@ -89,18 +151,18 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	store, err := repository.OpenMySQL(ctx, dsn)
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
 	if err != nil {
-		t.Fatalf("open MariaDB: %v", err)
+		t.Fatalf("open and migrate MariaDB: %v", err)
 	}
-	defer store.Close()
-	if err := store.Migrate(ctx); err != nil {
-		t.Fatalf("migrate MariaDB: %v", err)
-	}
+	defer db.Close()
 
-	source := &valuationFallbackTestProvider{
-		name: "eastmoney", snapshot: validValuationsForFallbackTest("eastmoney"),
-	}
+	firstProviderTime := time.Date(2026, 12, 10, 7, 0, 0, 0, time.UTC)
+	initial := validValuationsForFallbackTest("eastmoney")
+	initial.ProviderTimestamp = &firstProviderTime
+	// 仅有报告日期的估值按日期粒度进行 PIT；不同日期才能区分先后修订。
+	initial.ProviderReportDate = "2026-12-10"
+	source := &valuationFallbackTestProvider{name: "eastmoney", snapshot: initial}
 	svc := NewWithCapabilities(
 		nil, nil, nil, cache.NewDisabled(), store,
 		time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil,
@@ -115,10 +177,13 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 		t.Fatalf("fixture must retain degraded quality, got %s", first.QualityStatus)
 	}
 	firstValue := *first.Items[0].PETTM
-	firstAsOf := time.Now().UTC().Add(time.Millisecond)
+	firstAsOf := time.Date(2026, 12, 10, 23, 59, 59, 0, marketLocation())
 
 	time.Sleep(5 * time.Millisecond)
 	revised := validValuationsForFallbackTest("eastmoney")
+	secondProviderTime := time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)
+	revised.ProviderTimestamp = &secondProviderTime
+	revised.ProviderReportDate = "2026-12-11"
 	changed := firstValue + 1
 	revised.Items[0].PETTM = &changed
 	source.snapshot = revised
@@ -129,9 +194,9 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	if latest.Items[0].PETTM == nil || *latest.Items[0].PETTM != changed {
 		t.Fatalf("live revised snapshot must expose the updated metric %v, got %+v", changed, latest.Items[0].PETTM)
 	}
-	latestAsOf := time.Now().UTC().Add(time.Millisecond)
+	latestAsOf := time.Date(2026, 12, 11, 23, 59, 59, 0, marketLocation())
 
-	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstAsOf.Add(-time.Minute))
+	beforeFirst, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, firstAsOf.Add(-time.Second))
 	if !errors.Is(err, ErrValuationsAsOfNotFound) || beforeFirst != nil {
 		t.Fatalf("as_of before first observation must be not-found, snapshot=%+v err=%v", beforeFirst, err)
 	}
@@ -142,8 +207,8 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	if historical.Items[0].PETTM == nil || *historical.Items[0].PETTM != firstValue {
 		t.Fatalf("historical as_of must restore first observed value %v, got %+v", firstValue, historical.Items[0].PETTM)
 	}
-	if historical.SystemObservedAt == nil || historical.SystemObservedAt.After(firstAsOf) {
-		t.Fatalf("historical result must restore its system observation timestamp: %+v", historical.SystemObservedAt)
+	if historical.SystemObservedAt == nil || !historical.SystemObservedAt.After(firstAsOf) {
+		t.Fatalf("late collection time must be preserved as audit metadata: %+v", historical.SystemObservedAt)
 	}
 	if historical.QualityStatus != model.QualityDegraded {
 		t.Fatalf("PIT read must preserve degraded source quality, got %s", historical.QualityStatus)
@@ -156,7 +221,43 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	if current.Items[0].PETTM == nil || *current.Items[0].PETTM != changed {
 		t.Fatalf("latest as_of must return revised value %v, got %+v", changed, current.Items[0].PETTM)
 	}
-	if source.calls != 2 {
+
+	// 同一来源时间下出现不同估值内容时，不能按 recorded_at 推断哪份修订先后。
+	ambiguousRevision := validValuationsForFallbackTest("eastmoney")
+	ambiguousRevision.ProviderTimestamp = &secondProviderTime
+	ambiguousRevision.ProviderReportDate = "2026-12-11"
+	ambiguousValue := changed + 1
+	ambiguousRevision.Items[0].PETTM = &ambiguousValue
+	source.snapshot = ambiguousRevision
+	if _, hit, err := svc.Valuations(ctx, []string{"600519.SH"}); err != nil || hit {
+		t.Fatalf("save same-time conflicting valuation revision hit=%v err=%v", hit, err)
+	}
+	ambiguous, err := svc.ValuationsAsOf(ctx, []string{"600519.SH"}, latestAsOf)
+	if !errors.Is(err, ErrValuationsAsOfAmbiguous) || ambiguous != nil {
+		t.Fatalf("same-time conflicting valuation versions must be unavailable, snapshot=%+v err=%v", ambiguous, err)
+	}
+	if source.calls != 3 {
 		t.Fatalf("PIT reads must not call live Provider; total provider calls=%d", source.calls)
+	}
+}
+
+func TestValuationBusinessFingerprintIgnoresAdapterAndAuditMetadata(t *testing.T) {
+	first := validValuationsForFallbackTest("eastmoney")
+	second := *first
+	second.Items = append([]model.ValuationItem(nil), first.Items...)
+	second.Source = "baostock"
+	second.SourceVersion = "adapter-v2"
+	second.FetchedAt = first.FetchedAt.Add(time.Hour)
+	second.SystemObservedAt = &second.FetchedAt
+	second.Items[0].Source = "baostock"
+	second.Items[0].SourceVersion = "adapter-v2"
+	second.Items[0].FetchedAt = second.FetchedAt
+	if valuationBusinessFingerprint(first) != valuationBusinessFingerprint(&second) {
+		t.Fatal("adapter and collection metadata must not create a different valuation business fingerprint")
+	}
+	changed := *second.Items[0].PETTM + 1
+	second.Items[0].PETTM = &changed
+	if valuationBusinessFingerprint(first) == valuationBusinessFingerprint(&second) {
+		t.Fatal("different valuation metrics must produce different business fingerprints")
 	}
 }

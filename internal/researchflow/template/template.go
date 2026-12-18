@@ -1,13 +1,13 @@
 package template
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -35,7 +35,6 @@ type RetryPolicy struct {
 	MaxAttempts          int           `json:"max_attempts"`
 	RetryableReasonCodes []string      `json:"retryable_reason_codes"`
 	Backoff              BackoffPolicy `json:"backoff_policy"`
-	AttemptTimeoutMS     int64         `json:"attempt_timeout_ms"`
 }
 type ApplicabilityRule struct {
 	RuleVersion string `json:"rule_version"`
@@ -51,17 +50,55 @@ type StageDefinition struct {
 	Propagation   PropagationPolicy `json:"propagation"`
 	GateType      string            `json:"gate_type,omitempty"`
 }
+
+// Parameter scope values. The zero value means ParameterScopeTemplate so that
+// every template published before this field existed keeps its exact
+// serialized bytes and therefore its exact fingerprint.
+const (
+	// ParameterScopeTemplate passes the single parameter document verbatim to
+	// every Stage. This is the historical behaviour.
+	ParameterScopeTemplate = "template"
+	// ParameterScopePerStage requires one envelope document
+	// {"stages":{"<stage_code>":{...}}} and delivers only the addressed subtree
+	// to each Stage.
+	ParameterScopePerStage = "per_stage"
+)
+
+// Output kind values. The zero value means OutputKindSummaryOnly so that every
+// template published before this field existed keeps its exact serialized
+// bytes and therefore its exact fingerprint.
+const (
+	// OutputKindSummaryOnly terminates the Run with a ResultSummary and never
+	// produces a RunResult. This is the historical behaviour.
+	OutputKindSummaryOnly = "summary_only"
+	// OutputKindCompleteReport requires a configured RunResult projector: the
+	// Run must produce a persistable complete report, and startup fails closed
+	// when no projector is assembled.
+	OutputKindCompleteReport = "complete_report"
+)
+
 type WorkflowTemplate struct {
 	Ref                   string            `json:"template_ref"`
 	Version               string            `json:"version"`
 	RequiresHardRiskGate  bool              `json:"requires_hard_risk_gate"`
 	AllowEmptyInputs      bool              `json:"allow_empty_inputs"`
 	ParameterSchemaRef    string            `json:"parameter_schema_ref"`
+	ParameterScope        string            `json:"parameter_scope,omitempty"`
+	OutputKind            string            `json:"output_kind,omitempty"`
 	OutputRegistryVersion string            `json:"output_registry_version"`
 	ResourcePolicyRef     string            `json:"resource_policy_ref"`
 	Stages                []StageDefinition `json:"stages"`
 	Fingerprint           string            `json:"fingerprint,omitempty"`
 }
+
+// ResolvedOutputKind normalizes the zero value to the historical behaviour.
+func (t WorkflowTemplate) ResolvedOutputKind() string {
+	if t.OutputKind == "" {
+		return OutputKindSummaryOnly
+	}
+	return t.OutputKind
+}
+
 type ApplicabilityEvaluator interface {
 	Evaluate(context.Context, ApplicabilityRule, json.RawMessage) (bool, string, error)
 }
@@ -89,6 +126,8 @@ type ResolvedTemplate struct {
 	Fingerprint           string
 	RequiresHardRiskGate  bool
 	AllowEmptyInputs      bool
+	ParameterScope        string `json:"parameter_scope,omitempty"`
+	OutputKind            string `json:"output_kind,omitempty"`
 	OutputRegistryVersion string
 	ResourcePolicyRef     string
 	ResourcePolicy        resourcepolicy.Snapshot `json:"resource_policy_snapshot"`
@@ -99,8 +138,6 @@ type ResolvedTemplate struct {
 
 var ErrInvalidTemplate = errors.New("invalid workflow template")
 
-var providerCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-
 const maxRetryDelayMS = int64(1<<63-1) / int64(time.Millisecond)
 
 func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
@@ -108,6 +145,18 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 		strings.TrimSpace(t.ParameterSchemaRef) == "" || strings.TrimSpace(t.OutputRegistryVersion) == "" ||
 		strings.TrimSpace(t.ResourcePolicyRef) == "" {
 		return fmt.Errorf("%w: template identity, schemas, resource policy and stages are required", ErrInvalidTemplate)
+	}
+	// An explicit scope is required so that parameter routing never depends on
+	// sniffing the shape of a business document.
+	switch t.ParameterScope {
+	case "", ParameterScopeTemplate, ParameterScopePerStage:
+	default:
+		return fmt.Errorf("%w: unsupported parameter scope %q", ErrInvalidTemplate, t.ParameterScope)
+	}
+	switch t.OutputKind {
+	case "", OutputKindSummaryOnly, OutputKindCompleteReport:
+	default:
+		return fmt.Errorf("%w: unsupported output kind %q", ErrInvalidTemplate, t.OutputKind)
 	}
 	byCode := make(map[string]StageDefinition, len(t.Stages))
 	for _, stage := range t.Stages {
@@ -173,10 +222,10 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 }
 
 func validateRetry(p RetryPolicy) error {
-	if p.MaxAttempts < 1 || p.AttemptTimeoutMS <= 0 || p.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+	if p.MaxAttempts < 1 || p.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		p.Backoff.BaseDelayMS <= 0 || p.Backoff.MaxDelayMS < p.Backoff.BaseDelayMS ||
-		p.Backoff.MaxDelayMS > maxRetryDelayMS || p.AttemptTimeoutMS > maxRetryDelayMS {
-		return errors.New("retry policy must declare bounded attempts, positive timeout and exponential_full_jitter_v1 backoff")
+		p.Backoff.MaxDelayMS > maxRetryDelayMS {
+		return errors.New("retry policy must declare bounded attempts and exponential_full_jitter_v1 backoff")
 	}
 	seen := map[string]struct{}{}
 	for _, code := range p.RetryableReasonCodes {
@@ -252,25 +301,20 @@ func resolvedFingerprint(templateFingerprint string, schema ParameterSchemaSnaps
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// BindResourcePolicySnapshot binds an immutable policy decision to a resolved template.
-// The policy definition fingerprint participates in identity; the dynamic Provider
-// allowlist is persisted for execution but deliberately excluded from that identity.
+// BindResourcePolicySnapshot binds the immutable resource inventory selected at Run creation.
+// The policy definition fingerprint participates in identity; the dynamic inventory is persisted
+// for execution but deliberately excluded from that identity.
 func BindResourcePolicySnapshot(resolved ResolvedTemplate, snapshot resourcepolicy.Snapshot) (ResolvedTemplate, error) {
 	if snapshot.PolicyRef == "" || snapshot.PolicyRef != resolved.ResourcePolicyRef ||
 		len(snapshot.PolicyFingerprint) != 64 || snapshot.PolicyFingerprint != strings.ToLower(snapshot.PolicyFingerprint) ||
-		len(snapshot.AllowedProviderCodes) == 0 {
+		resourcepolicy.ValidateSnapshotInventory(snapshot) != nil {
 		return ResolvedTemplate{}, fmt.Errorf("%w: resource policy snapshot identity or inventory is invalid", ErrInvalidTemplate)
 	}
 	if _, err := hex.DecodeString(snapshot.PolicyFingerprint); err != nil {
 		return ResolvedTemplate{}, fmt.Errorf("%w: resource policy fingerprint must be SHA-256 hex", ErrInvalidTemplate)
 	}
-	codes := append([]string(nil), snapshot.AllowedProviderCodes...)
-	for i, code := range codes {
-		if !providerCodePattern.MatchString(code) || (i > 0 && codes[i-1] >= code) {
-			return ResolvedTemplate{}, fmt.Errorf("%w: resource policy Provider Codes must be valid, unique and sorted", ErrInvalidTemplate)
-		}
-	}
-	snapshot.AllowedProviderCodes = codes
+	snapshot.AllowedProviderCodes = append([]string(nil), snapshot.AllowedProviderCodes...)
+	snapshot.AllowedSourceEndpointRefs = append([]string(nil), snapshot.AllowedSourceEndpointRefs...)
 	resolved.ResourcePolicy = snapshot
 	if resolved.TemplateFingerprint == "" {
 		return ResolvedTemplate{}, fmt.Errorf("%w: resolved template fingerprint is missing", ErrInvalidTemplate)
@@ -281,6 +325,69 @@ func BindResourcePolicySnapshot(resolved ResolvedTemplate, snapshot resourcepoli
 	}
 	resolved.Fingerprint = fingerprint
 	return resolved, nil
+}
+
+var ErrStageParameters = errors.New("workflow stage parameters are invalid")
+
+// SplitPerStageParameters parses the per-Stage parameter envelope and returns
+// the exact subtree bytes addressed to each Stage code. It is the single
+// definition of the envelope shape, shared by CreateRun validation and Worker
+// dispatch, so the two can never disagree about what a subtree is.
+//
+// The returned values are copies of the envelope bytes: callers cannot mutate
+// the persisted document, and byte identity with the envelope is preserved for
+// downstream content-addressed validation.
+func SplitPerStageParameters(parameters json.RawMessage) (map[string]json.RawMessage, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(parameters, &root); err != nil {
+		return nil, fmt.Errorf("%w: per-Stage parameters must be a JSON object", ErrStageParameters)
+	}
+	if len(root) != 1 {
+		return nil, fmt.Errorf("%w: per-Stage parameters must contain exactly the stages key", ErrStageParameters)
+	}
+	rawStages, ok := root["stages"]
+	if !ok {
+		return nil, fmt.Errorf("%w: per-Stage parameters must contain exactly the stages key", ErrStageParameters)
+	}
+	if trimmed := bytes.TrimSpace(rawStages); len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, fmt.Errorf("%w: stages must be a JSON object", ErrStageParameters)
+	}
+	var stages map[string]json.RawMessage
+	if err := json.Unmarshal(rawStages, &stages); err != nil {
+		return nil, fmt.Errorf("%w: stages must be a JSON object", ErrStageParameters)
+	}
+	split := make(map[string]json.RawMessage, len(stages))
+	for code, raw := range stages {
+		if strings.TrimSpace(code) == "" || strings.TrimSpace(code) != code {
+			return nil, fmt.Errorf("%w: stage codes must be non-empty without surrounding whitespace", ErrStageParameters)
+		}
+		trimmed := bytes.TrimSpace(raw)
+		// Empty objects are valid when the Stage Schema declares no parameters
+		// (for example, News Feed collection). Missing Stage keys remain distinct
+		// and are rejected for executable Stages by CreateRun's binding validation.
+		if len(trimmed) == 0 || trimmed[0] != '{' {
+			return nil, fmt.Errorf("%w: stage %q parameters must be a JSON object", ErrStageParameters, code)
+		}
+		split[code] = json.RawMessage(append([]byte(nil), trimmed...))
+	}
+	return split, nil
+}
+
+// StageParameters returns the parameter document delivered to one Stage under
+// the template's parameter scope.
+func StageParameters(scope string, parameters json.RawMessage, stageCode string) (json.RawMessage, error) {
+	if scope != ParameterScopePerStage {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	split, err := SplitPerStageParameters(parameters)
+	if err != nil {
+		return nil, err
+	}
+	subtree, ok := split[stageCode]
+	if !ok {
+		return nil, fmt.Errorf("%w: stage %q has no parameter subtree", ErrStageParameters, stageCode)
+	}
+	return subtree, nil
 }
 
 func cloneStageDefinition(stage StageDefinition) StageDefinition {
@@ -329,8 +436,16 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	resolved := ResolvedTemplate{
 		Ref: t.Ref, Version: t.Version, TemplateFingerprint: templateFingerprint, Fingerprint: fingerprint,
 		RequiresHardRiskGate: t.RequiresHardRiskGate, AllowEmptyInputs: t.AllowEmptyInputs,
+		ParameterScope: t.ParameterScope, OutputKind: t.OutputKind,
 		OutputRegistryVersion: t.OutputRegistryVersion, ResourcePolicyRef: t.ResourcePolicyRef,
 		ParameterSchema: parameterSchema,
+	}
+	var perStageParameters map[string]json.RawMessage
+	if t.ParameterScope == ParameterScopePerStage {
+		perStageParameters, err = SplitPerStageParameters(parameterSnapshot)
+		if err != nil {
+			return ResolvedTemplate{}, fmt.Errorf("split per-Stage parameters for applicability: %w", err)
+		}
 	}
 	included := map[string]bool{}
 	definitions := map[string]StageDefinition{}
@@ -340,7 +455,14 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 		// caller-owned slice backing arrays from the mutable registry object.
 		stage = cloneStageDefinition(stage)
 		definitions[stage.Code] = stage
-		ok, reason, evalErr := evaluator.Evaluate(ctx, stage.Applicability, append(json.RawMessage(nil), parameterSnapshot...))
+		stageParameters := parameterSnapshot
+		if t.ParameterScope == ParameterScopePerStage {
+			stageParameters = json.RawMessage(`{}`)
+			if subtree, exists := perStageParameters[stage.Code]; exists {
+				stageParameters = subtree
+			}
+		}
+		ok, reason, evalErr := evaluator.Evaluate(ctx, stage.Applicability, append(json.RawMessage(nil), stageParameters...))
 		if evalErr != nil {
 			return ResolvedTemplate{}, fmt.Errorf("evaluate applicability for %s: %w", stage.Code, evalErr)
 		}

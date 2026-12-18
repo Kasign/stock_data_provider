@@ -1,13 +1,18 @@
 package storage
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
+	"io"
+	"net/http"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -17,184 +22,213 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
+	sourceadapter "example.com/stock-analysis-flow/internal/news/adapters/source"
 	"example.com/stock-analysis-flow/internal/news/app"
 	"example.com/stock-analysis-flow/internal/news/domain"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
-// repositoryIngestHarness 仅供 Storage 集成测试直接验证 Repository 的身份事务、
-// 幂等键和历史查询；它不替代生产 Application 的 Source/Provider 授权入口。
-type repositoryIngestHarness struct {
-	repository app.IdentityRepository
-	newID      func() string
+func insertIntegrationNewsItem(ctx context.Context, db *sql.DB, newsID string) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO news_items
+		(news_id, title, content_json, content_fingerprint)
+		VALUES (?, 'integration fixture', JSON_OBJECT(), REPEAT('0', 64))`, newsID)
+	return err
 }
 
-func (h repositoryIngestHarness) Execute(
-	ctx context.Context,
-	sourceID, idempotencyKey string,
-	candidate domain.Candidate,
-	policy domain.SourceURLPolicy,
-) (domain.Observation, error) {
-	if h.repository == nil || h.newID == nil || ctx == nil || strings.TrimSpace(sourceID) == "" ||
-		strings.TrimSpace(idempotencyKey) == "" || strings.TrimSpace(candidate.ProviderCode) != "" {
-		if strings.TrimSpace(candidate.ProviderCode) != "" {
-			return domain.Observation{}, app.ErrProviderOutputPolicyRequired
-		}
-		return domain.Observation{}, app.ErrInvalidRequest
+// integrationFeedTransport 只替代外部网络；采集、授权复核和正式入库仍走真实 Application 用例。
+type integrationFeedTransport struct {
+	body string
+}
+
+func (t integrationFeedTransport) Do(_ context.Context, _ string, _ string, request *http.Request) (*http.Response, error) {
+	if request == nil || request.URL == nil || request.URL.Host != "feed.example" {
+		return nil, errors.New("unexpected integration feed request")
 	}
-	observedAt := time.Now().UTC()
-	candidate = domain.NormalizeCandidate(candidate, observedAt, candidate.QueryDimension)
-	candidate.CanonicalURL = ""
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/rss+xml; charset=utf-8"}},
+		Body:       io.NopCloser(strings.NewReader(t.body)),
+		Request:    request,
+	}, nil
+}
+
+func integrationFeedPayload(candidate domain.Candidate, content domain.ContentLayers) string {
+	description := content.SourceSummary
+	if description == "" {
+		description = candidate.ProviderSummary
+	}
+	publishedAt := candidate.PublishedAtRaw
+	if publishedAt == "" && candidate.PublishedAt != nil {
+		publishedAt = candidate.PublishedAt.UTC().Format(time.RFC3339)
+	}
+	item := "<item>"
+	if candidate.SourceItemID != "" {
+		item += "<guid isPermaLink=\"false\">" + html.EscapeString(candidate.SourceItemID) + "</guid>"
+	}
+	if candidate.Title != "" {
+		item += "<title>" + html.EscapeString(candidate.Title) + "</title>"
+	}
 	if candidate.RawURL != "" {
-		if decision := domain.EvaluateSourceURL(candidate.RawURL, policy); decision.Allowed {
-			candidate.CanonicalURL = decision.CanonicalURL
-		}
+		item += "<link>" + html.EscapeString(candidate.RawURL) + "</link>"
 	}
-	credentials, credentialErr := domain.BuildIdentityCredentials(sourceID, candidate.SourceItemID, candidate.RawURL, policy)
-	if credentialErr != nil {
-		credentials = nil
+	if description != "" {
+		item += "<description>" + html.EscapeString(description) + "</description>"
 	}
-	observation := domain.Observation{
-		ID: h.newID(), IdempotencyKey: idempotencyKey, SourceID: sourceID,
-		Candidate: candidate, ObservedAt: observedAt,
+	if publishedAt != "" {
+		item += "<pubDate>" + html.EscapeString(publishedAt) + "</pubDate>"
 	}
-	if observation.ID == "" {
-		return domain.Observation{}, app.ErrInvalidRequest
+	item += "</item>"
+	return "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Integration Feed</title>" + item + "</channel></rss>"
+}
+
+// ingestIntegrationFeed 通过真实 CollectSource 和 IngestCollectedSource 驱动 MariaDB。
+// 只有 HTTP 传输被替换为固定 RSS 响应；身份解析、事务、策略校验和版本写入均为生产实现。
+func ingestIntegrationFeed(
+	ctx context.Context,
+	repository *MySQLRepository,
+	publisher *app.PublishNewsPolicyVersion,
+	newID func() string,
+	sourceID, idempotencyPrefix string,
+	candidate domain.Candidate,
+	urlPolicy domain.SourceURLPolicy,
+	contentLayers ...domain.ContentLayers,
+) (domain.Observation, error) {
+	const retention = 24 * time.Hour
+	sourcePolicy := domain.SourcePolicy{
+		Status:               domain.AuthorizationApproved,
+		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
+		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
+		MaxRetention:         retention,
+		EvidenceRef:          "integration-source-evidence",
 	}
-	var persisted domain.Observation
-	err := h.repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
-		if len(credentials) == 0 {
-			observation.IdentityStatus = domain.ObservationUnidentified
-			observation.ReasonCode = "news.identity.credential_required"
-			var appendErr error
-			persisted, appendErr = tx.AppendObservation(ctx, observation)
-			return appendErr
-		}
-		existing, err := tx.FindIdentityCredentials(ctx, sourceID, credentials)
-		if err != nil {
-			return err
-		}
-		resolution := domain.ResolveIdentity(sourceID, credentials, existing)
-		switch resolution.Status {
-		case domain.IdentityConflict:
-			observation.IdentityStatus = domain.ObservationConflict
-			observation.ReasonCode = resolution.Reason
-		case domain.IdentityMatched:
-			observation.IdentityStatus = domain.ObservationMatched
-			observation.NewsID = resolution.NewsID
-		case domain.IdentityNew:
-			newsID, err := tx.CreateNewsItem(ctx, sourceID)
-			if err != nil {
-				return err
-			}
-			if strings.TrimSpace(newsID) == "" {
-				return errors.New("news.identity.created_item_id_missing")
-			}
-			observation.IdentityStatus = domain.ObservationNew
-			observation.NewsID = newsID
-			toSave := append([]domain.IdentityCredential(nil), credentials...)
-			for index := range toSave {
-				toSave[index].NewsID = newsID
-				toSave[index].ObservedAt = observedAt
-			}
-			if err := tx.SaveIdentityCredentials(ctx, toSave); err != nil {
-				return err
-			}
-		default:
-			return errors.New("news.identity.resolution_invalid")
-		}
-		var appendErr error
-		persisted, appendErr = tx.AppendObservation(ctx, observation)
-		return appendErr
+	policyPayload, err := json.Marshal(sourcePolicy)
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, "integration-source-v1", policyPayload); err != nil {
+		return domain.Observation{}, fmt.Errorf("publish integration source policy: %w", err)
+	}
+	endpointRetention := retention
+	endpointPolicy := &domain.EndpointPolicy{
+		Status:               domain.AuthorizationApproved,
+		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
+		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
+		MaxRetention:         &endpointRetention,
+		EvidenceRef:          "integration-endpoint-evidence",
+	}
+	endpointPayload, err := json.Marshal(endpointPolicy)
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, "rss-main", "integration-endpoint-v1", endpointPayload); err != nil {
+		return domain.Observation{}, fmt.Errorf("publish integration endpoint policy: %w", err)
+	}
+
+	allowedSchemes := append([]string(nil), urlPolicy.AllowedSchemes...)
+	if len(allowedSchemes) == 0 {
+		allowedSchemes = []string{"https"}
+	}
+	allowedHosts := append([]string(nil), urlPolicy.AllowedHosts...)
+	allowedHosts = append(allowedHosts, "feed.example")
+	registration := app.SourceEndpointRegistration{
+		SourceID: sourceID, EndpointID: "rss-main", Enabled: true,
+		URL: "https://feed.example/rss", PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain, AccessMethod: domain.AccessRSS,
+		SourcePolicy: sourcePolicy, SourcePolicyVersionID: "integration-source-v1",
+		EndpointPolicy: endpointPolicy, EndpointPolicyVersionID: "integration-endpoint-v1",
+		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: allowedSchemes, AllowedHosts: allowedHosts},
+	}
+	if registration.PublisherName == "" {
+		registration.PublisherName = "Integration Publisher"
+	}
+	if registration.PublisherDomain == "" {
+		registration.PublisherDomain = "integration.example"
+	}
+	catalog, err := sourceadapter.NewStaticSourceCatalog([]app.SourceEndpointRegistration{registration})
+	if err != nil {
+		return domain.Observation{}, fmt.Errorf("create integration source catalog: %w", err)
+	}
+	content := domain.ContentLayers{}
+	if len(contentLayers) > 0 {
+		content = domain.NormalizeContentLayers(contentLayers[0])
+	}
+	collector, err := app.NewCollectSourceWithPolicyResolver(
+		catalog, integrationFeedTransport{body: integrationFeedPayload(candidate, content)}, repository,
+	)
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	collection, err := collector.Execute(ctx, app.CollectSourceRequest{
+		SourceID: sourceID, EndpointID: "rss-main",
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StorageTransient, Retention: retention, MaxEntries: 10,
 	})
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return domain.Observation{}, ctxErr
-	}
 	if err != nil {
-		return domain.Observation{}, errors.Join(app.ErrIdentityTransaction, err)
+		return domain.Observation{}, fmt.Errorf("collect integration RSS: %w", err)
 	}
-	return persisted, nil
+	ingester, err := app.NewIngestCollectedSource(repository, newID, catalog)
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	observations, err := ingester.Execute(ctx, app.IngestCollectedSourceRequest{
+		Collection: collection, IdempotencyPrefix: idempotencyPrefix,
+		Purpose: domain.PurposeInternalPersonalResearch, Retention: retention,
+	})
+	if err != nil {
+		return domain.Observation{}, err
+	}
+	if len(observations) != 1 {
+		return domain.Observation{}, fmt.Errorf("formal feed ingest returned %d observations, want 1", len(observations))
+	}
+	return observations[0], nil
 }
 
-func mustMarshalAuthorizationBinding(t *testing.T, binding domain.NewsAuthorizationBinding) []byte {
+func canonicalHashForIntegration(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+func loadPersistedObservationTime(t *testing.T, ctx context.Context, db *sql.DB, observationID string) time.Time {
 	t.Helper()
-	payload, err := json.Marshal(binding)
-	if err != nil {
-		t.Fatalf("marshal authorization binding: %v", err)
+	var observedAt time.Time
+	if err := db.QueryRowContext(ctx, "SELECT observed_at FROM news_observations WHERE observation_id = ?", observationID).Scan(&observedAt); err != nil {
+		t.Fatalf("read persisted Observation timestamp %s: %v", observationID, err)
 	}
-	return payload
+	return observedAt
 }
 
-func applyNewsMigrationsAndVerifyV8Upgrade(t *testing.T, ctx context.Context, db *sql.DB) {
+func applyNewsBaselineAndVerifySchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	migrations := Migrations()
-	if len(migrations) != 10 {
-		t.Fatalf("News migration count = %d, want 10", len(migrations))
+	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 9 {
+		t.Fatalf("News migration baseline = %#v, want one V1 with nine tables", migrations)
 	}
-
-	var ledgerExists int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables
-		WHERE table_schema = DATABASE() AND table_name = 'platform_schema_migrations'`).Scan(&ledgerExists); err != nil {
-		t.Fatalf("inspect Platform migration ledger: %v", err)
+	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, migrations); err != nil {
+		t.Fatalf("apply News baseline: %v", err)
 	}
-	needsV8UpgradeFixture := ledgerExists == 0
-	if ledgerExists > 0 {
-		var latestVersion sql.NullInt64
-		if err := db.QueryRowContext(ctx,
-			"SELECT MAX(version) FROM platform_schema_migrations WHERE namespace = ?", "news",
-		).Scan(&latestVersion); err != nil {
-			t.Fatalf("read News migration version: %v", err)
+	if err := ValidateSchema(ctx, db); err != nil {
+		t.Fatalf("validate News baseline schema: %v", err)
+	}
+	for _, column := range []string{
+		"canonical_url", "canonical_url_hash", "title", "content_json", "content_fingerprint",
+	} {
+		var count int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns
+			WHERE table_schema = DATABASE() AND table_name = 'news_items' AND column_name = ?`, column,
+		).Scan(&count); err != nil {
+			t.Fatalf("inspect News baseline column %s: %v", column, err)
 		}
-		needsV8UpgradeFixture = !latestVersion.Valid || latestVersion.Int64 < 8
-	}
-
-	if !needsV8UpgradeFixture {
-		if err := platformstorage.ApplyMigrations(ctx, db, "news", migrations); err != nil {
-			t.Fatalf("verify existing News migrations: %v", err)
+		if count != 1 {
+			t.Fatalf("News baseline is missing news_items.%s", column)
 		}
-		return
-	}
-
-	// Start from V1-V7 and preserve one pre-existing Observation while V8 adds
-	// nullable retention columns, V9 adds policy versions, and V10 adds availability tables.
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", migrations[:7]); err != nil {
-		t.Fatalf("apply News migrations V1-V7: %v", err)
-	}
-	observationID := fmt.Sprintf("news-v8-upgrade-%d", time.Now().UnixNano())
-	idempotencyKey := observationID + "-key"
-	observedAt := time.Now().UTC().Truncate(time.Microsecond)
-	legacyPayload := []byte(`{"legacy":"before-v8"}`)
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
-		(observation_id, idempotency_key, source_id, provider_code, candidate_json, observed_at, identity_status)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		observationID, idempotencyKey, "news-v8-upgrade-source", "legacy-provider",
-		legacyPayload, observedAt, string(domain.ObservationUnidentified),
-	); err != nil {
-		t.Fatalf("insert pre-V8 Observation: %v", err)
-	}
-
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", migrations); err != nil {
-		t.Fatalf("upgrade News schema from V7 to V10: %v", err)
-	}
-	var sourceID, identityStatus string
-	var candidateJSON []byte
-	var retentionUntil, payloadPurgedAt sql.NullTime
-	if err := db.QueryRowContext(ctx, `SELECT source_id, identity_status, candidate_json,
-		retention_until, payload_purged_at
-		FROM news_observations WHERE observation_id = ?`, observationID,
-	).Scan(&sourceID, &identityStatus, &candidateJSON, &retentionUntil, &payloadPurgedAt); err != nil {
-		t.Fatalf("read pre-V8 Observation after upgrade: %v", err)
-	}
-	if sourceID != "news-v8-upgrade-source" ||
-		identityStatus != string(domain.ObservationUnidentified) ||
-		string(candidateJSON) != string(legacyPayload) ||
-		retentionUntil.Valid || payloadPurgedAt.Valid {
-		t.Fatalf("V8 upgrade changed legacy Observation: source=%q status=%q payload=%s retention=%+v purged=%+v",
-			sourceID, identityStatus, candidateJSON, retentionUntil, payloadPurgedAt)
 	}
 }
 
-func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
+func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
 		t.Skip("set NEWS_MARIADB_TEST_DSN to run News MariaDB integration")
@@ -214,7 +248,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	}
 	defer db.Close()
 
-	applyNewsMigrationsAndVerifyV8Upgrade(t, ctx, db)
+	applyNewsBaselineAndVerifySchema(t, ctx, db)
 	// Re-applying the same immutable migration set must be a no-op.
 	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
 		t.Fatalf("re-apply News migrations: %v", err)
@@ -235,154 +269,9 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("News schema missing tables: %v", missingTables)
 	}
 
-	binding := loadIntegrationAuthorizationBinding(t)
-	binding.AuthorizationRef.Decision = domain.AuthorizationDecisionAllowed
-	binding.AuthorizationRef.Conditions = []string{}
-	currentExpiry := time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)
-	binding.AuthorizationRef.ExpiresAt.Value = &currentExpiry
 	publisher, err := app.NewPublishNewsPolicyVersion(repository)
 	if err != nil {
 		t.Fatal(err)
-	}
-	purpose := []domain.Purpose{domain.PurposeInternalPersonalResearch}
-	contentKinds := []domain.ContentKind{domain.ContentSnippet}
-	currentPolicyPayloads := map[string]any{
-		domain.NewsPolicyTypeSource: domain.SourcePolicy{
-			Status: domain.AuthorizationApproved, AllowedPurposes: purpose,
-			AllowedContentKinds: contentKinds, EvidenceRef: "integration-source-evidence",
-		},
-		domain.NewsPolicyTypeEndpoint: domain.EndpointPolicy{},
-		domain.NewsPolicyTypeProviderOutput: domain.ProviderOutputPolicy{
-			Status: domain.AuthorizationApproved, AllowedPurposes: purpose,
-			AllowedContentKinds: contentKinds, AllowRequestProcessing: true,
-			EvidenceRef: "integration-provider-evidence",
-		},
-	}
-	for _, expected := range binding.PolicySnapshot.Policies {
-		payload, err := json.Marshal(currentPolicyPayloads[expected.PolicyType])
-		if err != nil {
-			t.Fatalf("marshal %s policy: %v", expected.PolicyType, err)
-		}
-		if err := publisher.Execute(ctx, expected.PolicyType, expected.PolicyRef, expected.PolicyVersion, payload); err != nil {
-			t.Fatalf("publish %s policy %s: %v", expected.PolicyType, expected.PolicyRef, err)
-		}
-	}
-	currentPolicies, err := repository.ResolveCurrentNewsAuthorizationPolicies(ctx, binding)
-	if err != nil {
-		t.Fatalf("resolve current authorization policies: %v", err)
-	}
-	if len(currentPolicies.Policies) != len(binding.PolicySnapshot.Policies) {
-		t.Fatalf("resolved policy count = %d, want %d", len(currentPolicies.Policies), len(binding.PolicySnapshot.Policies))
-	}
-	currentDecision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(binding, currentPolicies, time.Now().UTC())
-	if !currentDecision.Allowed {
-		t.Fatalf("matching current policies rejected: %+v", currentDecision)
-	}
-	authorizationObservation, authorizationVersion := integrationAuthorizationEvidence()
-	if err := repository.AppendAuthorizationSnapshot(ctx, binding, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("append authorization snapshot: %v", err)
-	}
-	if err := repository.AppendAuthorizationSnapshot(ctx, binding, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("idempotent authorization snapshot append: %v", err)
-	}
-	loadedBinding, err := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if err != nil {
-		t.Fatalf("get authorization snapshot: %v", err)
-	}
-	if loadedBinding.AuthorizationRef.DecisionFingerprint != binding.AuthorizationRef.DecisionFingerprint ||
-		loadedBinding.PolicySnapshot.SnapshotRef != binding.PolicySnapshot.SnapshotRef {
-		t.Fatalf("authorization snapshot changed during persistence: %+v", loadedBinding)
-	}
-	// A later deny is authoritative: latest lookup must not fall back to this allow.
-	latestDeny := binding
-	latestDeny.AuthorizationRef.AuthorizationRef = fmt.Sprintf("%s-latest-deny-%d", latestDeny.AuthorizationRef.AuthorizationRef, time.Now().UnixNano())
-	latestDeny.AuthorizationRef.Decision = domain.AuthorizationDecisionDenied
-	latestDenyDecidedAt := time.Now().UTC()
-	latestDenyExpiry := latestDenyDecidedAt.Add(time.Hour).Format(time.RFC3339Nano)
-	latestDeny.AuthorizationRef.DecidedAt = latestDenyDecidedAt.Format(time.RFC3339Nano)
-	latestDeny.AuthorizationRef.ExpiresAt = domain.NullableDateTime{Present: true, Value: &latestDenyExpiry}
-	latestDeny.AuthorizationRef.DecisionFingerprint = strings.Repeat("b", 64)
-	if err := repository.AppendAuthorizationSnapshot(ctx, latestDeny, authorizationObservation, authorizationVersion); err != nil {
-		t.Fatalf("append latest deny authorization snapshot: %v", err)
-	}
-	latestBinding, err := repository.GetLatestAuthorizationSnapshotForEvidence(ctx,
-		binding.AuthorizationRef.SubjectRef, binding.AuthorizationRef.ResourceRef,
-		binding.AuthorizationRef.PurposeCode, binding.AuthorizationRef.ContentLevel)
-	if err != nil {
-		t.Fatalf("get latest authorization snapshot: %v", err)
-	}
-	if latestBinding.AuthorizationRef.Decision != domain.AuthorizationDecisionDenied ||
-		latestBinding.AuthorizationRef.AuthorizationRef != latestDeny.AuthorizationRef.AuthorizationRef {
-		t.Fatalf("latest authorization fell back from deny: %+v", latestBinding.AuthorizationRef)
-	}
-	conflictingBinding := binding
-	conflictingBinding.AuthorizationRef.DecisionFingerprint = strings.Repeat("f", 64)
-	if err := repository.AppendAuthorizationSnapshot(ctx, conflictingBinding, authorizationObservation, authorizationVersion); !errors.Is(err, app.ErrAuthorizationSnapshotConflict) {
-		t.Fatalf("conflicting authorization snapshot append error = %v", err)
-	}
-	if _, err := repository.GetAuthorizationSnapshot(ctx, "authorization-not-found"); !errors.Is(err, app.ErrAuthorizationSnapshotNotFound) {
-		t.Fatalf("missing authorization snapshot error = %v", err)
-	}
-
-	var storedAuthorizationHash string
-	if err := db.QueryRowContext(ctx,
-		"SELECT payload_hash FROM news_authorization_snapshots WHERE authorization_ref = ?",
-		binding.AuthorizationRef.AuthorizationRef,
-	).Scan(&storedAuthorizationHash); err != nil {
-		t.Fatalf("read authorization payload hash: %v", err)
-	}
-	tamperedAuthorizationHash := strings.Repeat("0", 64)
-	if storedAuthorizationHash == tamperedAuthorizationHash {
-		tamperedAuthorizationHash = strings.Repeat("1", 64)
-	}
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_hash = ? WHERE authorization_ref = ?",
-		tamperedAuthorizationHash, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("tamper authorization payload hash: %v", err)
-	}
-	_, authorizationTamperErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_hash = ? WHERE authorization_ref = ?",
-		storedAuthorizationHash, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization payload hash: %v", err)
-	}
-	if !errors.Is(authorizationTamperErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("tampered authorization snapshot error = %v, want invalid snapshot", authorizationTamperErr)
-	}
-	// Lookup columns are an immutable envelope and must match the verified payload.
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET decision = ? WHERE authorization_ref = ?",
-		string(domain.AuthorizationDecisionDenied), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("tamper authorization envelope: %v", err)
-	}
-	_, authorizationMetadataErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET decision = ? WHERE authorization_ref = ?",
-		string(binding.AuthorizationRef.Decision), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization envelope: %v", err)
-	}
-	if !errors.Is(authorizationMetadataErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("tampered authorization envelope error = %v, want invalid snapshot", authorizationMetadataErr)
-	}
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_json = JSON_OBJECT('oversized', REPEAT('x', ?)) WHERE authorization_ref = ?",
-		maximumAuthorizationSnapshotBytes, binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("write oversized authorization payload: %v", err)
-	}
-	_, authorizationOversizeErr := repository.GetAuthorizationSnapshot(ctx, binding.AuthorizationRef.AuthorizationRef)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_authorization_snapshots SET payload_json = ? WHERE authorization_ref = ?",
-		mustMarshalAuthorizationBinding(t, binding), binding.AuthorizationRef.AuthorizationRef,
-	); err != nil {
-		t.Fatalf("restore authorization payload: %v", err)
-	}
-	if !errors.Is(authorizationOversizeErr, app.ErrInvalidAuthorizationSnapshot) {
-		t.Fatalf("oversized authorization payload error = %v, want invalid snapshot", authorizationOversizeErr)
 	}
 
 	snapshotCreatedAt := time.Now().UTC()
@@ -661,10 +550,10 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	if err != nil || repeatedConcurrentCleanup != 0 {
 		t.Fatalf("repeat concurrent snapshot cleanup deleted=%d err=%v, want 0 and nil", repeatedConcurrentCleanup, err)
 	}
+	testRunID := time.Now().UnixNano()
 	var idSequence atomic.Uint64
-	newID := func() string { return fmt.Sprintf("news-it-%d", idSequence.Add(1)) }
-	ingest := repositoryIngestHarness{repository: repository, newID: newID}
-	sourceID := fmt.Sprintf("news-it-source-%d", time.Now().UnixNano())
+	newID := func() string { return fmt.Sprintf("news-it-%d-%d", testRunID, idSequence.Add(1)) }
+	sourceID := fmt.Sprintf("news-it-source-%d", testRunID)
 	const workers = 6
 
 	candidate := domain.Candidate{
@@ -681,7 +570,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			observation, err := ingest.Execute(ctx, sourceID, fmt.Sprintf("news-it-key-%d", index), candidate, domain.SourceURLPolicy{})
+			observation, err := ingestIntegrationFeed(ctx, repository, publisher, newID, sourceID, fmt.Sprintf("news-it-key-%d", index), candidate, domain.SourceURLPolicy{})
 			if err != nil {
 				errs <- err
 				return
@@ -692,7 +581,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	wait.Wait()
 	close(errs)
 	for err := range errs {
-		t.Fatalf("concurrent repository identity transaction failed: %v", err)
+		t.Fatalf("concurrent formal Application ingest failed: %v", err)
 	}
 
 	newsID := observations[0].NewsID
@@ -706,52 +595,77 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	}
 	var itemCount int
 	if err := db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM news_items WHERE origin_source_id = ?", sourceID,
+		"SELECT COUNT(DISTINCT news_id) FROM news_observations WHERE source_id = ? AND news_id IS NOT NULL", sourceID,
 	).Scan(&itemCount); err != nil {
 		t.Fatal(err)
 	}
 	if itemCount != 1 {
-		t.Fatalf("concurrent repository transactions created %d News items, want 1", itemCount)
+		t.Fatalf("concurrent Application ingests created %d News items, want 1", itemCount)
 	}
 
-	identityCandidates, err := domain.BuildIdentityCredentials(sourceID, "native-item-001", "", domain.SourceURLPolicy{})
-	if err != nil {
-		t.Fatalf("build identity history query: %v", err)
+	// 不同来源并发发现同一规范 URL，必须全局复用同一个新闻主体。
+	urlPolicy := domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"news.example"}}
+	urlCandidate := domain.Candidate{
+		SourceItemID: "same-native-id", RawURL: "https://news.example/global-story", Title: "Global URL identity",
 	}
-	identityBefore := observations[0].ObservedAt.Add(-time.Hour)
-	credentialsBefore, err := repository.ListIdentityCredentialsAt(ctx, sourceID, identityCandidates, identityBefore)
-	if err != nil {
-		t.Fatalf("query identity before creation: %v", err)
+	urlObservations := make([]domain.Observation, 2)
+	urlErrors := make(chan error, 2)
+	var urlWait sync.WaitGroup
+	for index := 0; index < 2; index++ {
+		index := index
+		urlWait.Add(1)
+		go func() {
+			defer urlWait.Done()
+			source := fmt.Sprintf("%s-url-source-%d", sourceID, index)
+			observation, ingestErr := ingestIntegrationFeed(ctx, repository, publisher, newID, source, fmt.Sprintf("url-global-key-%d", index), urlCandidate, urlPolicy)
+			if ingestErr != nil {
+				urlErrors <- ingestErr
+				return
+			}
+			urlObservations[index] = observation
+		}()
 	}
-	if len(credentialsBefore) != 0 {
-		t.Fatalf("identity credential visible before creation: %+v", credentialsBefore)
+	urlWait.Wait()
+	close(urlErrors)
+	for ingestErr := range urlErrors {
+		t.Fatalf("cross-source canonical URL ingest failed: %v", ingestErr)
 	}
-	identityAsOf := time.Now().UTC()
-	credentialsAt, err := repository.ListIdentityCredentialsAt(ctx, sourceID, identityCandidates, identityAsOf)
-	if err != nil {
-		t.Fatalf("query identity at system_as_of: %v", err)
+	if urlObservations[0].NewsID == "" || urlObservations[0].NewsID != urlObservations[1].NewsID {
+		t.Fatalf("cross-source URL did not resolve to one NewsID: %+v", urlObservations)
 	}
-	if len(credentialsAt) != 1 || credentialsAt[0].NewsID != newsID ||
-		credentialsAt[0].Status != domain.IdentifierActive ||
-		credentialsAt[0].ObservedAt.After(identityAsOf) {
-		t.Fatalf("unexpected identity PIT result: %+v", credentialsAt)
-	}
-
-	traceSourceID := sourceID + "-provider-trace"
-	traceCandidate := domain.Candidate{SourceItemID: "provider-trace-item", ProviderCode: "tavily", Title: "trace test"}
-	if _, err := ingest.Execute(ctx, traceSourceID, "provider-trace-key", traceCandidate, domain.SourceURLPolicy{}); !errors.Is(err, app.ErrProviderOutputPolicyRequired) {
-		t.Fatalf("self-declared provider policy error = %v, want fail-closed rejection", err)
-	}
+	var globalURLItemCount, globalURLIdentityCount int
 	if err := db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM news_items WHERE origin_source_id = ?", traceSourceID,
-	).Scan(&itemCount); err != nil {
+		"SELECT COUNT(*) FROM news_items WHERE canonical_url_hash = ?",
+		canonicalHashForIntegration("https://news.example/global-story"),
+	).Scan(&globalURLItemCount); err != nil {
 		t.Fatal(err)
 	}
-	if itemCount != 0 {
-		t.Fatalf("provider policy rejection created %d News items, want 0", itemCount)
+	if err := db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM news_identifiers WHERE news_id = ?", urlObservations[0].NewsID,
+	).Scan(&globalURLIdentityCount); err != nil {
+		t.Fatal(err)
+	}
+	if globalURLItemCount != 1 || globalURLIdentityCount != 2 {
+		t.Fatalf("global URL deduplication produced items=%d source identities=%d, want 1 and 2",
+			globalURLItemCount, globalURLIdentityCount)
+	}
+	conflictObservation, err := ingestIntegrationFeed(
+		ctx, repository, publisher, newID, fmt.Sprintf("%s-url-source-%d", sourceID, 0), "url-native-id-conflict",
+		domain.Candidate{
+			SourceItemID: "same-native-id", RawURL: "https://news.example/different-story",
+			Title: "Different URL",
+		}, urlPolicy,
+	)
+	if err != nil {
+		t.Fatalf("same-source native ID / different URL conflict: %v", err)
+	}
+	if conflictObservation.IdentityStatus != domain.ObservationConflict ||
+		conflictObservation.ReasonCode != "news.identity.canonical_url_mismatch" ||
+		conflictObservation.NewsID != "" {
+		t.Fatalf("same-source native ID was incorrectly merged across different URLs: %+v", conflictObservation)
 	}
 
-	replayed, err := ingest.Execute(ctx, sourceID, "news-it-key-0", candidate, domain.SourceURLPolicy{})
+	replayed, err := ingestIntegrationFeed(ctx, repository, publisher, newID, sourceID, "news-it-key-0", candidate, domain.SourceURLPolicy{})
 	if err != nil {
 		t.Fatalf("same-payload idempotency replay failed: %v", err)
 	}
@@ -759,33 +673,89 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("idempotency replay returned a different Observation: %#v", replayed)
 	}
 
-	changed := candidate
-	changed.Title = "changed payload must conflict"
-	if _, err := ingest.Execute(ctx, sourceID, "news-it-key-0", changed, domain.SourceURLPolicy{}); !errors.Is(err, app.ErrObservationIdempotencyConflict) {
-		t.Fatalf("same key with different payload error = %v, want idempotency conflict", err)
+	// 已有来源原生身份后补充规范 URL：更新主体身份，但不得制造内容版本。
+	backfilledCandidate := candidate
+	backfilledCandidate.RawURL = "https://news.example/native-url-backfill"
+	backfilledObservation, err := ingestIntegrationFeed(
+		ctx, repository, publisher, newID, sourceID, "news-it-url-backfill",
+		backfilledCandidate, urlPolicy,
+	)
+	if err != nil {
+		t.Fatalf("persist canonical URL for existing native identity: %v", err)
+	}
+	if backfilledObservation.NewsID != newsID || backfilledObservation.IdentityStatus != domain.ObservationMatched {
+		t.Fatalf("URL backfill changed native identity: %+v", backfilledObservation)
+	}
+	var backfilledURL string
+	if err := db.QueryRowContext(ctx, "SELECT canonical_url FROM news_items WHERE news_id = ?", newsID).Scan(&backfilledURL); err != nil {
+		t.Fatalf("read backfilled canonical URL: %v", err)
+	}
+	if backfilledURL != backfilledCandidate.RawURL {
+		t.Fatalf("canonical URL after identity backfill = %q, want %q", backfilledURL, backfilledCandidate.RawURL)
+	}
+	var versionsAfterBackfill int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_item_versions WHERE news_id = ?", newsID).Scan(&versionsAfterBackfill); err != nil {
+		t.Fatalf("count versions after identity backfill: %v", err)
+	}
+	if versionsAfterBackfill != 1 {
+		t.Fatalf("identity-only backfill created %d versions, want 1", versionsAfterBackfill)
 	}
 
-	rollbackSource := sourceID + "-rollback"
-	rollbackErr := errors.New("force transaction rollback")
-	err = repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
-		if _, err := tx.CreateNewsItem(ctx, rollbackSource); err != nil {
-			return err
+	// 让正式 Application 在写完主体、身份和 Observation 后因版本主键冲突失败，
+	// 验证这些写入与版本写入确实处于同一 MariaDB 事务。
+	rollbackSource := sourceID + "-application-rollback"
+	var existingVersionID string
+	if err := db.QueryRowContext(ctx, "SELECT version_id FROM news_item_versions WHERE version_id LIKE '%-version' ORDER BY version_id LIMIT 1").Scan(&existingVersionID); err != nil {
+		t.Fatalf("select existing version ID for rollback fixture: %v", err)
+	}
+	collisionBase := strings.TrimSuffix(existingVersionID, "-version")
+	if collisionBase == existingVersionID {
+		t.Fatalf("unexpected version ID shape for rollback fixture: %q", existingVersionID)
+	}
+	rollbackIDCalls := 0
+	rollbackNewID := func() string {
+		rollbackIDCalls++
+		switch rollbackIDCalls {
+		case 1:
+			return rollbackSource + "-observation"
+		case 2:
+			return rollbackSource + "-item"
+		default:
+			return collisionBase
 		}
-		return rollbackErr
-	})
-	if !errors.Is(err, rollbackErr) {
-		t.Fatalf("rollback transaction error = %v, want injected error", err)
 	}
-	if err := db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM news_items WHERE origin_source_id = ?", rollbackSource,
-	).Scan(&itemCount); err != nil {
-		t.Fatal(err)
+	rollbackCandidate := domain.Candidate{
+		SourceItemID: "rollback-native-id", RawURL: "https://news.example/rollback",
+		Title: "Application transaction rollback",
 	}
-	if itemCount != 0 {
-		t.Fatalf("rolled-back News Item count = %d, want 0", itemCount)
+	_, rollbackErr := ingestIntegrationFeed(
+		ctx, repository, publisher, rollbackNewID, rollbackSource, "rollback-application-key",
+		rollbackCandidate, urlPolicy,
+	)
+	if rollbackErr == nil {
+		t.Fatal("formal Application ingest unexpectedly succeeded despite duplicate version ID")
+	}
+	if !errors.Is(rollbackErr, app.ErrIdentityTransaction) || rollbackIDCalls != 3 {
+		t.Fatalf("rollback error=%v ID calls=%d, want transaction failure after version ID allocation", rollbackErr, rollbackIDCalls)
+	}
+	for _, check := range []struct {
+		name  string
+		query string
+		args  []any
+	}{
+		{name: "news item", query: "SELECT COUNT(*) FROM news_items WHERE canonical_url = ?", args: []any{rollbackCandidate.RawURL}},
+		{name: "source identity", query: "SELECT COUNT(*) FROM news_identifiers WHERE source_id = ?", args: []any{rollbackSource}},
+		{name: "observation", query: "SELECT COUNT(*) FROM news_observations WHERE source_id = ?", args: []any{rollbackSource}},
+	} {
+		var count int
+		if err := db.QueryRowContext(ctx, check.query, check.args...).Scan(&count); err != nil {
+			t.Fatalf("count rolled-back %s: %v", check.name, err)
+		}
+		if count != 0 {
+			t.Fatalf("formal Application rollback left %d %s rows", count, check.name)
+		}
 	}
 
-	updater := app.NewApplyResearchUpdate(repository, newID)
 	var updateWait sync.WaitGroup
 	updateErrors := make(chan error, workers)
 	for index := 0; index < workers; index++ {
@@ -793,32 +763,29 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		updateWait.Add(1)
 		go func() {
 			defer updateWait.Done()
-			result, err := updater.Execute(ctx, app.ResearchUpdateRequest{
-				NewsID:        newsID,
-				Candidate:     candidate,
-				ObservationID: observations[index].ID,
-				Content: domain.ContentLayers{
-					SourceSummary:       fmt.Sprintf("summary revision %d", index),
-					SourceSummaryOrigin: domain.ContentOriginFeedSummary,
-				},
-			})
+			content := domain.ContentLayers{
+				SourceSummary:       fmt.Sprintf("summary revision %d", index),
+				SourceSummaryOrigin: domain.ContentOriginFeedSummary,
+			}
+			observation, err := ingestIntegrationFeed(ctx, repository, publisher, newID, sourceID, fmt.Sprintf("news-it-revision-%d", index),
+				candidate, domain.SourceURLPolicy{}, content)
 			if err != nil {
 				updateErrors <- err
 				return
 			}
-			if !result.VersionCreated {
-				updateErrors <- fmt.Errorf("concurrent revision %d did not create a version", index)
+			if observation.NewsID != newsID {
+				updateErrors <- fmt.Errorf("revision %d changed news ID to %s", index, observation.NewsID)
 			}
 		}()
 	}
 	updateWait.Wait()
 	close(updateErrors)
 	for err := range updateErrors {
-		t.Fatalf("concurrent version append failed: %v", err)
+		t.Fatalf("concurrent formal ingest version append failed: %v", err)
 	}
 
 	var latest domain.NewsItemVersion
-	err = repository.WithinResearchUpdateTransaction(ctx, func(tx app.ResearchUpdateTransaction) error {
+	err = repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
 		version, exists, err := tx.LatestNewsItemVersion(ctx, newsID)
 		if err != nil {
 			return err
@@ -832,8 +799,24 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if latest.VersionNo != workers {
-		t.Fatalf("latest VersionNo = %d, want %d", latest.VersionNo, workers)
+	if latest.VersionNo != workers+1 {
+		t.Fatalf("latest VersionNo = %d, want %d (initial plus concurrent content revisions)", latest.VersionNo, workers+1)
+	}
+	// Feed 描述必须经过真实 RSS 解析、授权层级过滤和正式入库后，
+	// 同时落入当前主体与不可变版本，不能只存在于测试构造的内存对象中。
+	if latest.Content.SourceSummary == "" || latest.Content.SourceSummaryOrigin != domain.ContentOriginFeedSummary {
+		t.Fatalf("latest Feed version content was not persisted: %+v", latest.Content)
+	}
+	var currentContentJSON []byte
+	if err := db.QueryRowContext(ctx, "SELECT content_json FROM news_items WHERE news_id = ?", newsID).Scan(&currentContentJSON); err != nil {
+		t.Fatalf("read current News Item content: %v", err)
+	}
+	var currentContent domain.ContentLayers
+	if err := json.Unmarshal(currentContentJSON, &currentContent); err != nil {
+		t.Fatalf("decode current News Item content: %v", err)
+	}
+	if currentContent.SourceSummary != latest.Content.SourceSummary || currentContent.SourceSummaryOrigin != domain.ContentOriginFeedSummary {
+		t.Fatalf("current News Item content does not match latest Feed version: current=%+v latest=%+v", currentContent, latest.Content)
 	}
 
 	secondSourceID := sourceID + "-second"
@@ -841,33 +824,88 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		SourceItemID: "native-item-002",
 		Title:        "Second news item", PublisherName: "Second Publisher",
 	}
-	secondObservation, err := ingest.Execute(ctx, secondSourceID, "news-it-second-key", secondCandidate, domain.SourceURLPolicy{})
-	if err != nil {
-		t.Fatalf("create second news item: %v", err)
-	}
-	secondVersion, err := updater.Execute(ctx, app.ResearchUpdateRequest{
-		NewsID: secondObservation.NewsID, Candidate: secondCandidate,
-		ObservationID: secondObservation.ID,
-		Content: domain.ContentLayers{
+	secondObservation, err := ingestIntegrationFeed(ctx, repository, publisher, newID, secondSourceID, "news-it-second-key", secondCandidate,
+		domain.SourceURLPolicy{}, domain.ContentLayers{
 			SourceSummary: "second source summary", SourceSummaryOrigin: domain.ContentOriginFeedSummary,
-		},
+		})
+	if err != nil {
+		t.Fatalf("create second news item and version: %v", err)
+	}
+	var secondVersion struct{ Version domain.NewsItemVersion }
+	err = repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+		version, exists, err := tx.LatestNewsItemVersion(ctx, secondObservation.NewsID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return errors.New("second news version missing")
+		}
+		secondVersion.Version = version
+		return nil
 	})
 	if err != nil {
-		t.Fatalf("create second news version: %v", err)
+		t.Fatal(err)
 	}
 
-	// Both the version and its owning Observation must be visible at system_as_of.
-	beforeVersion := app.GetEvidenceRequest{
-		NewsID:     secondObservation.NewsID,
-		SystemAsOf: secondVersion.Version.ObservedAt.Add(-time.Second),
+	// Repository writes DATETIME(6); compare the Version against the persisted Observation
+	// timestamp rather than the pre-persistence nanosecond value returned by Application.
+	secondObservation.ObservedAt = loadPersistedObservationTime(t, ctx, db, secondObservation.ID)
+
+	// Strict PIT fixtures require a traceable, version-bound verified available_at decision.
+	observationRetention := secondObservation.ObservedAt.Add(24 * time.Hour)
+	if _, err := db.ExecContext(ctx,
+		"UPDATE news_observations SET retention_until = ? WHERE observation_id = ?",
+		observationRetention, secondObservation.ID,
+	); err != nil {
+		t.Fatalf("set second Observation retention: %v", err)
 	}
-	if _, err := repository.GetEvidenceVersionAt(ctx, beforeVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("version before system_as_of error = %v, want PIT not found", err)
+	availabilityEvidenceID := secondVersion.Version.ID + "-availability-evidence"
+	candidateAvailableAt := secondObservation.ObservedAt.Add(-time.Minute).Truncate(time.Second)
+	if !secondVersion.Version.ObservedAt.Equal(secondObservation.ObservedAt) {
+		t.Fatalf("version observed_at %s must equal its source Observation time %s",
+			secondVersion.Version.ObservedAt, secondObservation.ObservedAt)
+	}
+	availabilityRecordedAt := secondObservation.ObservedAt.Add(time.Microsecond)
+	availabilityDecisionAt := secondVersion.Version.ObservedAt.Add(2 * time.Microsecond)
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		availabilityEvidenceID, secondObservation.NewsID, secondVersion.Version.ID,
+		secondObservation.ID, "publisher.first_available_at", candidateAvailableAt.Format(time.RFC3339),
+		"Z", "second", candidateAvailableAt, "integration-parser/1",
+		"evidence://news-integration/available-at", secondObservation.ObservedAt,
+		availabilityRecordedAt, observationRetention,
+	); err != nil {
+		t.Fatalf("insert verified available_at evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		availabilityEvidenceID+"-decision", secondVersion.Version.ID,
+		availabilityEvidenceID, availabilityEvidenceID,
+		"availability.source_verified", "integration-review/1", availabilityDecisionAt,
+	); err != nil {
+		t.Fatalf("insert verified available_at decision: %v", err)
+	}
+
+	// 历史准入看来源业务可用时间，而不是本地 Observation/Version 的采集时间。
+	// 该版本即使在来源公开后较晚才被采集，也必须能用于对应历史截止点。
+	beforeAvailability := app.GetEvidenceRequest{
+		NewsID:     secondObservation.NewsID,
+		VersionID:  secondVersion.Version.ID,
+		SystemAsOf: candidateAvailableAt.Add(-time.Second),
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, beforeAvailability); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("version before source available_at error = %v, want PIT not found", err)
 	}
 	atVersion := app.GetEvidenceRequest{
 		NewsID:     secondObservation.NewsID,
 		VersionID:  secondVersion.Version.ID,
-		SystemAsOf: secondVersion.Version.ObservedAt.Add(time.Second),
+		SystemAsOf: candidateAvailableAt.Add(time.Second),
 	}
 	pitRecord, err := repository.GetEvidenceVersionAt(ctx, atVersion)
 	if err != nil {
@@ -897,33 +935,6 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	}
 	secondObservation = atomicPIT.Observation
 	secondVersion.Version = atomicPIT.Version
-	atomicResourceRef, err := domain.NewsEvidenceResourceRef(secondVersion.Version.NewsID, secondVersion.Version.VersionNo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	atomicBinding := domain.NewsAuthorizationBinding{
-		CallerRef: "service:research", ResourceRef: atomicResourceRef,
-		PurposeCode: "research_analysis", RequestedContentLevel: domain.AuthorizationContentSummary,
-		ProviderRef: domain.NullableOpaqueRef{Present: true},
-		EndpointRef: domain.NullableOpaqueRef{Present: true},
-		SourceRef:   secondObservation.SourceID,
-		AuthorizationRef: domain.NewsAuthorizationRef{
-			AuthorizationRef: fmt.Sprintf("news-it-atomic-auth-%d", time.Now().UnixNano()),
-			PolicyOwner:      "news", PolicyVersion: "news-it-atomic-snapshot",
-			Decision: domain.AuthorizationDecisionAllowed, PurposeCode: "research_analysis",
-			ContentLevel: domain.AuthorizationContentSummary, SubjectRef: "service:research",
-			ResourceRef: atomicResourceRef, DecidedAt: time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano),
-			ExpiresAt: domain.NullableDateTime{Present: true}, Conditions: []string{},
-			DecisionFingerprint: strings.Repeat("a", 64), SchemaVersion: "1.0.0",
-		},
-		PolicySnapshot: domain.AuthorizationPolicySnapshot{
-			SnapshotRef: "news-it-atomic-snapshot", SchemaVersion: "1.0.0",
-			Policies: []domain.AuthorizationPolicyVersion{{
-				PolicyType: domain.NewsPolicyTypeSource, PolicyRef: secondObservation.SourceID,
-				PolicyVersion: atomicPolicyVersion,
-			}},
-		},
-	}
 	atomicPayload, err := json.Marshal(domain.SourcePolicy{
 		Status:              domain.AuthorizationApproved,
 		AllowedPurposes:     []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -940,6 +951,10 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, atomicPolicyVersion, atomicPayload); err != nil {
 		t.Fatalf("publish atomic read source policy: %v", err)
 	}
+	authorizer := app.NewEvaluateNewsEvidenceReadAuthorization()
+	authorizeCurrent := func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
+		return authorizer.ExecuteWithCurrentPolicies(readCtx, observation, "research_analysis", domain.AuthorizationContentSummary, current)
+	}
 
 	// Source Observation 写入事务也必须锁定同一当前策略指针，避免授权后、持久化前被撤销。
 	lockSourceRef := "news-it-source-ingest-lock"
@@ -949,8 +964,8 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
 		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
-		AllowedContentKinds:  []domain.ContentKind{domain.ContentMetadata},
-		AllowedStorageModes:  []domain.StorageMode{domain.StoragePersistentMetadata},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StoragePersistentExcerpt},
 		MaxRetention:         time.Hour,
 		EvidenceRef:          "news-it-source-ingest-lock-evidence",
 	})
@@ -968,8 +983,8 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
 		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
-		AllowedContentKinds:  []domain.ContentKind{domain.ContentMetadata},
-		AllowedStorageModes:  []domain.StorageMode{domain.StoragePersistentMetadata},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StoragePersistentExcerpt},
 		MaxRetention:         &endpointRetention,
 		EvidenceRef:          "news-it-endpoint-ingest-evidence",
 	})
@@ -1224,16 +1239,9 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	}
 
 	atomicContent, atomicReadObservation, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-			if err := readCtx.Err(); err != nil {
-				return err
-			}
-			decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(atomicBinding, current, time.Now().UTC())
-			if !decision.Allowed {
-				return fmt.Errorf("atomic read authorization denied: %s", decision.ReasonCode)
-			}
-			return nil
+			return authorizeCurrent(readCtx, current, currentObservation)
 		},
 	)
 	if err != nil {
@@ -1247,13 +1255,14 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("atomic read Observation was not refreshed: %+v", atomicReadObservation)
 	}
 
+	// 即使内容在本地较晚采集，只要来源可用时间尚未到达，历史正文读取仍必须拒绝。
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, secondVersion.Version.ObservedAt.Add(-time.Second),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, candidateAvailableAt.Add(-time.Second),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
 	); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("atomic content before system_as_of error = %v, want PIT not found", err)
+		t.Fatalf("atomic content before source available_at error = %v, want PIT not found", err)
 	}
 
 	// 读取事务先锁定当前指针时，撤销发布必须等待读取提交；随后旧 Binding 立即失效。
@@ -1272,11 +1281,10 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	readDone := make(chan error, 1)
 	go func() {
 		_, _, readErr := repository.GetEvidenceContentWithCurrentAuthorization(
-			ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+			ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 			func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-				decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(atomicBinding, current, time.Now().UTC())
-				if !decision.Allowed {
-					return fmt.Errorf("read-first authorization denied: %s", decision.ReasonCode)
+				if err := authorizeCurrent(readCtx, current, currentObservation); err != nil {
+					return err
 				}
 				close(locked)
 				select {
@@ -1317,23 +1325,20 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	if err := <-publishDone; err != nil {
 		t.Fatalf("publish revocation after read commit: %v", err)
 	}
-	staleBindingCallbackCalled := false
-	_, _, staleBindingErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, atomicBinding, secondObservation, secondVersion.Version, time.Now().UTC(),
+	stalePolicyCallbackCalled := false
+	_, _, stalePolicyErr := repository.GetEvidenceContentWithCurrentAuthorization(
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
-			staleBindingCallbackCalled = true
+			stalePolicyCallbackCalled = true
 			return nil
 		},
 	)
-	if !errors.Is(staleBindingErr, app.ErrNewsCurrentPolicyUnavailable) || staleBindingCallbackCalled {
-		t.Fatalf("stale Binding after policy replacement error=%v authorization_callback_called=%t, want fail closed before authorization",
-			staleBindingErr, staleBindingCallbackCalled)
+	if !errors.Is(stalePolicyErr, app.ErrNewsCurrentPolicyUnavailable) || stalePolicyCallbackCalled {
+		t.Fatalf("stale Observation policy version after policy replacement error=%v authorization_callback_called=%t, want fail closed before authorization",
+			stalePolicyErr, stalePolicyCallbackCalled)
 	}
 
 	// 撤销已经提交后，匹配新策略版本的读取也必须由领域授权规则拒绝。
-	revokedBinding := atomicBinding
-	revokedBinding.PolicySnapshot.Policies = append([]domain.AuthorizationPolicyVersion(nil), atomicBinding.PolicySnapshot.Policies...)
-	revokedBinding.PolicySnapshot.Policies[0].PolicyVersion = revokedPolicyVersion
 	revokedObservation := secondObservation
 	revokedObservation.SourcePolicyVersionID = revokedPolicyVersion
 	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET source_policy_version_id = ? WHERE observation_id = ?",
@@ -1341,13 +1346,9 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("set revoked policy trace: %v", err)
 	}
 	_, _, revokedReadErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
-			decision := domain.EvaluateNewsAuthorizationAgainstCurrentPolicies(revokedBinding, current, time.Now().UTC())
-			if !decision.Allowed {
-				return app.ErrNewsCurrentPolicyDenied
-			}
-			return nil
+			return authorizeCurrent(readCtx, current, currentObservation)
 		},
 	)
 	if !errors.Is(revokedReadErr, app.ErrNewsCurrentPolicyDenied) {
@@ -1373,7 +1374,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("tamper source policy hash: %v", err)
 	}
 	_, _, tamperedPolicyErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1394,7 +1395,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("delete current source policy pointer: %v", err)
 	}
 	_, _, missingPointerErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
@@ -1409,22 +1410,20 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("missing current policy pointer error = %v, want current policy unavailable", missingPointerErr)
 	}
 
-	// Binding 的资源引用不匹配时，不得进入策略读取或正文读取事务。
-	invalidResourceBinding := revokedBinding
-	invalidResourceBinding.ResourceRef = "news-evidence-wrong-resource"
+	// 缺少用途时，不得进入策略读取或正文读取事务。
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, invalidResourceBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
 	); !errors.Is(err, app.ErrInvalidEvidenceQuery) {
-		t.Fatalf("mismatched resource binding error = %v, want invalid evidence query", err)
+		t.Fatalf("empty purpose code error = %v, want invalid evidence query", err)
 	}
 
 	// 授权回调期间取消上下文时，事务必须回滚且不能返回正文。
 	cancelCtx, cancelRead := context.WithCancel(ctx)
 	_, _, canceledReadErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		cancelCtx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		cancelCtx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			cancelRead()
 			return nil
@@ -1450,7 +1449,7 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	}
 	authorizationCallbackCalled := false
 	_, _, changedVersionErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, revokedBinding, revokedObservation, secondVersion.Version, time.Now().UTC(),
+		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			authorizationCallbackCalled = true
 			return nil
@@ -1466,9 +1465,16 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("changed evidence version error=%v authorization_callback_called=%t, want invalid query before authorization",
 			changedVersionErr, authorizationCallbackCalled)
 	}
-	atVersion.SystemAsOf = secondVersion.Version.ObservedAt.Add(-time.Second)
+	// 历史准入以来源公开时间为准，不以本地 Observation/Version 的采集时间为准。
+	atVersion.SystemAsOf = candidateAvailableAt.Add(-time.Second)
 	if _, err := repository.GetEvidenceVersionAt(ctx, atVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("explicit future version error = %v, want PIT not found", err)
+		t.Fatalf("explicit version before source availability error = %v, want PIT not found", err)
+	}
+	// 降级模式只允许来源时间未知，不允许把截止点之后公开的版本当成未知时间放行。
+	degradedFutureVersion := atVersion
+	degradedFutureVersion.AvailabilityMode = app.AvailabilityModeDegraded
+	if _, err := repository.GetEvidenceVersionAt(ctx, degradedFutureVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("degraded explicit future version error = %v, want PIT not found", err)
 	}
 
 	listRequest := app.ListEvidenceRequest{
@@ -1515,7 +1521,8 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		!gotObservation.PolicyEvaluatedAt.Equal(policyEvaluatedAt) {
 		t.Fatalf("ListEvidence PIT lost policy trace: %+v", gotObservation)
 	}
-	listRequest.SystemAsOf = secondVersion.Version.ObservedAt.Add(-time.Second)
+	// 列表准入与显式版本读取一致：按来源公开时间判断，不按本地版本观察时间判断。
+	listRequest.SystemAsOf = candidateAvailableAt.Add(-time.Second)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
 		t.Fatalf("list evidence before system_as_of: %v", err)
@@ -1524,18 +1531,14 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 		t.Fatalf("ListEvidence PIT exposed %d future records", len(listed))
 	}
 	listRequest.SystemAsOf = time.Now().UTC()
-	listRequest.Filters.CanonicalSymbols = []string{"SSE:600000"}
-	if _, err := repository.ListEvidenceVersionsAt(ctx, listRequest); !errors.Is(err, app.ErrInvalidEvidenceQuery) {
-		t.Fatalf("unsupported temporal symbol filter error = %v, want invalid query", err)
-	}
-
 	// A later source revision must not rewrite the version visible at an earlier
 	// knowledge time; the latest version changes only after its observation.
-	time.Sleep(10 * time.Millisecond)
+	// 让修订版本的来源可用时间落在原截止点之后的下一秒，避免把采集时间误当成内容修订时间。
+	time.Sleep(1100 * time.Millisecond)
 	revisedCandidate := secondCandidate
 	revisedCandidate.Title = "Second news item revised"
-	revisedObservation, err := ingest.Execute(
-		ctx, secondSourceID, "news-it-second-revision-key", revisedCandidate, domain.SourceURLPolicy{},
+	revisedObservation, err := ingestIntegrationFeed(
+		ctx, repository, publisher, newID, secondSourceID, "news-it-second-revision-key", revisedCandidate, domain.SourceURLPolicy{},
 	)
 	if err != nil {
 		t.Fatalf("ingest second news revision: %v", err)
@@ -1543,220 +1546,110 @@ func TestNewsMariaDBRepositoryIntegration(t *testing.T) {
 	if revisedObservation.NewsID != secondObservation.NewsID {
 		t.Fatalf("revision NewsID = %q, want %q", revisedObservation.NewsID, secondObservation.NewsID)
 	}
-	revisedVersion, err := updater.Execute(ctx, app.ResearchUpdateRequest{
-		NewsID: revisedObservation.NewsID, Candidate: revisedCandidate,
-		ObservationID: revisedObservation.ID,
-		Content: domain.ContentLayers{
-			SourceSummary: "revised source summary", SourceSummaryOrigin: domain.ContentOriginFeedSummary,
-		},
+	var revisedVersion struct{ Version domain.NewsItemVersion }
+	err = repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+		version, exists, err := tx.LatestNewsItemVersion(ctx, revisedObservation.NewsID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return errors.New("revised News version missing")
+		}
+		revisedVersion.Version = version
+		return nil
 	})
 	if err != nil {
-		t.Fatalf("append second news revision: %v", err)
+		t.Fatalf("load second news revision: %v", err)
 	}
-	listRequest.Filters.CanonicalSymbols = nil
-	listRequest.SystemAsOf = secondVersion.Version.ObservedAt
+
+	// 每个版本独立绑定自己的 available_at 决策；旧版本的时间证据不能
+	// 自动继承到内容已变化的新版本。时间比较以 MariaDB 持久化精度为准。
+	revisedObservation.ObservedAt = loadPersistedObservationTime(t, ctx, db, revisedObservation.ID)
+	revisedObservationRetention := revisedObservation.ObservedAt.Add(24 * time.Hour)
+	if _, err := db.ExecContext(ctx,
+		"UPDATE news_observations SET retention_until = ? WHERE observation_id = ?",
+		revisedObservationRetention, revisedObservation.ID,
+	); err != nil {
+		t.Fatalf("set revised Observation retention: %v", err)
+	}
+	if !revisedVersion.Version.ObservedAt.Equal(revisedObservation.ObservedAt) {
+		t.Fatalf("revised Version observed_at %s must equal Observation time %s",
+			revisedVersion.Version.ObservedAt, revisedObservation.ObservedAt)
+	}
+	revisedAvailabilityEvidenceID := revisedVersion.Version.ID + "-availability-evidence"
+	// 两个不同内容版本获得了相同来源可用时刻，不能用 version_no 推断先后。
+	// 历史查询必须将该新闻标记为版本歧义，而不是选择较大的版本号。
+	revisedAvailableAt := candidateAvailableAt
+	revisedAvailabilityRecordedAt := revisedObservation.ObservedAt.Add(time.Microsecond)
+	revisedAvailabilityDecisionAt := revisedVersion.Version.ObservedAt.Add(2 * time.Microsecond)
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		revisedAvailabilityEvidenceID, revisedObservation.NewsID, revisedVersion.Version.ID,
+		revisedObservation.ID, "publisher.first_available_at", revisedAvailableAt.Format(time.RFC3339),
+		"Z", "second", revisedAvailableAt, "integration-parser/1",
+		"evidence://news-integration/revised-available-at", revisedObservation.ObservedAt,
+		revisedAvailabilityRecordedAt, revisedObservationRetention,
+	); err != nil {
+		t.Fatalf("insert revised available_at evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		revisedAvailabilityEvidenceID+"-decision", revisedVersion.Version.ID,
+		revisedAvailabilityEvidenceID, revisedAvailabilityEvidenceID,
+		"availability.source_verified", "integration-review/1", revisedAvailabilityDecisionAt,
+	); err != nil {
+		t.Fatalf("insert revised available_at decision: %v", err)
+	}
+	// 无论研究截止点是否早于后续采集，只要两个内容版本的来源可用时间相同，
+	// 就无法恢复来源版本先后关系；单条隐式选择返回明确歧义，列表不返回该新闻。
+	ambiguousRequest := app.GetEvidenceRequest{
+		NewsID: secondObservation.NewsID, SystemAsOf: availabilityDecisionAt.Add(time.Microsecond),
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("implicit historical version selection error = %v, want version ambiguous", err)
+	}
+	listRequest.SystemAsOf = availabilityDecisionAt.Add(time.Microsecond)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
-		t.Fatalf("list evidence before later revision: %v", err)
+		t.Fatalf("list evidence with same-time version ambiguity: %v", err)
 	}
-	if len(listed) != 1 || listed[0].Version.ID != secondVersion.Version.ID {
-		t.Fatalf("historical PIT version = %+v, want original version %q", listed, secondVersion.Version.ID)
+	if len(listed) != 0 {
+		t.Fatalf("ambiguous historical version must be excluded, got %+v", listed)
+	}
+	ambiguousCount, err := repository.CountAmbiguousEvidenceVersionsAt(ctx, listRequest)
+	if err != nil || ambiguousCount != 1 {
+		t.Fatalf("ambiguous version diagnostic count=%d err=%v, want one", ambiguousCount, err)
+	}
+	ambiguousRequest.SystemAsOf = time.Now().UTC()
+	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("latest implicit version selection error = %v, want version ambiguous", err)
 	}
 	listRequest.SystemAsOf = time.Now().UTC()
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
-		t.Fatalf("list evidence after later revision: %v", err)
+		t.Fatalf("list evidence after ambiguous revision: %v", err)
 	}
-	if len(listed) != 1 || listed[0].Version.ID != revisedVersion.Version.ID {
-		t.Fatalf("latest PIT version = %+v, want revised version %q", listed, revisedVersion.Version.ID)
+	if len(listed) != 0 {
+		t.Fatalf("ambiguous latest version must not enter evidence snapshot, got %+v", listed)
 	}
-
-	relationService := app.NewApplyNewsItemRelation(repository, newID)
-	relation, err := relationService.Execute(ctx, app.NewsItemRelationRequest{
-		Relation: domain.NewsItemRelation{
-			FromNewsID: newsID, FromSourceID: sourceID,
-			ToNewsID: secondObservation.NewsID, ToSourceID: secondSourceID,
-			Kind: domain.NewsItemRelationRepostOf, Status: domain.NewsItemRelationConfirmed,
-			EvidenceObservation: observations[0].ID,
-			FromVersionID:       latest.ID, ToVersionID: revisedVersion.Version.ID,
-		},
-	})
-	if err != nil {
-		t.Fatalf("append cross-news relation: %v", err)
-	}
-	if relation.ID == "" {
-		t.Fatal("persisted relation ID is empty")
-	}
-
-	err = repository.WithinNewsItemRelationTransaction(ctx, func(tx app.NewsItemRelationTransaction) error {
-		relations, err := tx.ListAllNewsItemRelations(ctx)
-		if err != nil {
-			return err
+	// 显式指定版本时不需要推断版本顺序，仍可按该版本自身的来源时间读取。
+	for _, versionID := range []string{secondVersion.Version.ID, revisedVersion.Version.ID} {
+		explicit := app.GetEvidenceRequest{
+			NewsID: secondObservation.NewsID, VersionID: versionID, SystemAsOf: time.Now().UTC(),
 		}
-		if len(relations) != 1 || relations[0].ID != relation.ID {
-			return fmt.Errorf("persisted relation history = %#v", relations)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Knowledge-time reads retain old assertions but hide assertions not yet observed.
-	beforeRelation := relation.ObservedAt.Add(-time.Microsecond)
-	history, err := repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-		NewsID: newsID, SystemAsOf: beforeRelation,
-	})
-	if err != nil {
-		t.Fatalf("read relation history before assertion: %v", err)
-	}
-	if len(history) != 0 {
-		t.Fatalf("relation history before assertion = %#v, want empty", history)
-	}
-	afterRelation := time.Now().UTC()
-	history, err = repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-		NewsID: newsID, SystemAsOf: afterRelation,
-	})
-	if err != nil {
-		t.Fatalf("read relation history from source item: %v", err)
-	}
-	if len(history) != 1 || history[0].ID != relation.ID {
-		t.Fatalf("source-side relation history = %#v, want relation %q", history, relation.ID)
-	}
-	history, err = repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-		NewsID: secondObservation.NewsID, SystemAsOf: afterRelation,
-	})
-	if err != nil {
-		t.Fatalf("read relation history from target item: %v", err)
-	}
-	if len(history) != 1 || history[0].ID != relation.ID {
-		t.Fatalf("target-side relation history = %#v, want relation %q", history, relation.ID)
-	}
-
-	// A replacement may change the target item. Both old and new target queries
-	// must retain the complete supersedes chain.
-	var changedTargetNewsID string
-	if err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
-		var err error
-		changedTargetNewsID, err = tx.CreateNewsItem(ctx, "news-it-relation-new-source")
-		return err
-	}); err != nil {
-		t.Fatalf("create changed relation target item: %v", err)
-	}
-	changedTarget, err := relationService.Execute(ctx, app.NewsItemRelationRequest{
-		Relation: domain.NewsItemRelation{
-			FromNewsID: newsID, FromSourceID: sourceID,
-			ToNewsID: changedTargetNewsID, ToSourceID: "news-it-relation-new-source",
-			Kind: domain.NewsItemRelationRepostOf, Status: domain.NewsItemRelationConfirmed,
-			SupersedesRelationID: relation.ID, EvidenceObservation: observations[0].ID,
-		},
-	})
-	if err != nil {
-		t.Fatalf("append changed-target relation replacement: %v", err)
-	}
-	for _, targetID := range []string{relation.ToNewsID, changedTarget.ToNewsID} {
-		chain, err := repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-			NewsID: targetID, SystemAsOf: time.Now().UTC(),
-		})
-		if err != nil {
-			t.Fatalf("read target-side relation chain for %s: %v", targetID, err)
-		}
-		if len(chain) != 2 || chain[0].ID != relation.ID || chain[1].ID != changedTarget.ID {
-			t.Fatalf("target-side relation chain for %s = %#v, want original and replacement", targetID, chain)
+		if _, err := repository.GetEvidenceVersionAt(ctx, explicit); err != nil {
+			t.Fatalf("explicit version %s should remain readable: %v", versionID, err)
 		}
 	}
 
-	proposal, err := relationService.Execute(ctx, app.NewsItemRelationRequest{
-		Relation: domain.NewsItemRelation{
-			FromNewsID: newsID, FromSourceID: sourceID,
-			ToNewsID: secondObservation.NewsID, ToSourceID: secondSourceID,
-			Kind: domain.NewsItemRelationRepostOf, Status: domain.NewsItemRelationProposed,
-			SupersedesRelationID: changedTarget.ID,
-			EvidenceObservation:  observations[0].ID,
-			FromVersionID:        latest.ID, ToVersionID: revisedVersion.Version.ID,
-		},
-	})
-	if err != nil {
-		t.Fatalf("append proposed relation replacement: %v", err)
-	}
-	afterProposal := time.Now().UTC()
-	history, err = repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-		NewsID: secondObservation.NewsID, SystemAsOf: afterProposal,
-	})
-	if err != nil {
-		t.Fatalf("read relation history after proposal: %v", err)
-	}
-	if len(history) != 3 || history[0].ID != relation.ID || history[1].ID != changedTarget.ID || history[2].ID != proposal.ID {
-		t.Fatalf("history after proposal = %#v, want original then proposal", history)
-	}
-	// 提议状态不改变当前关系图；原确认断言仍保留在历史中。
-
-	retraction, err := relationService.Execute(ctx, app.NewsItemRelationRequest{
-		Relation: domain.NewsItemRelation{
-			FromNewsID: newsID, FromSourceID: sourceID,
-			ToNewsID: secondObservation.NewsID, ToSourceID: secondSourceID,
-			Kind: domain.NewsItemRelationRepostOf, Status: domain.NewsItemRelationRetracted,
-			SupersedesRelationID: proposal.ID,
-			EvidenceObservation:  observations[0].ID,
-			FromVersionID:        latest.ID, ToVersionID: revisedVersion.Version.ID,
-		},
-	})
-	if err != nil {
-		t.Fatalf("append proposal retraction: %v", err)
-	}
-	afterRetraction := time.Now().UTC()
-	history, err = repository.ListNewsItemRelationsAt(ctx, app.NewsItemRelationHistoryRequest{
-		NewsID: secondObservation.NewsID, SystemAsOf: afterRetraction,
-	})
-	if err != nil {
-		t.Fatalf("read relation history after retraction: %v", err)
-	}
-	if len(history) != 4 ||
-		history[0].ID != relation.ID ||
-		history[1].ID != changedTarget.ID ||
-		history[2].ID != proposal.ID ||
-		history[3].ID != retraction.ID {
-		t.Fatalf("history after retraction = %#v, want complete append-only chain", history)
-	}
 }
 
-func loadIntegrationAuthorizationBinding(t *testing.T) domain.NewsAuthorizationBinding {
-	t.Helper()
-	path := filepath.Join("..", "..", "..", "..", "doc", "整体任务规划", "golden", "NEWS-CTR-002-authorization-binding.golden.json")
-	payload, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fixture struct {
-		AuthorizationBinding domain.NewsAuthorizationBinding `json:"authorization_binding"`
-	}
-	if err := json.Unmarshal(payload, &fixture); err != nil {
-		t.Fatal(err)
-	}
-	if err := domain.ValidateNewsAuthorizationBinding(fixture.AuthorizationBinding); err != nil {
-		t.Fatalf("invalid NEWS-CTR-002 integration golden: %v", err)
-	}
-	return fixture.AuthorizationBinding
-}
-
-func integrationAuthorizationEvidence() (domain.Observation, domain.NewsItemVersion) {
-	observation := domain.Observation{
-		ID: "news-it-auth-observation", NewsID: "news_001", SourceID: "sec-edgar",
-		ProviderCode: "tavily", SourcePolicyVersionID: "2.1.0",
-		EndpointID: "sec-edgar-filings", EndpointPolicyVersionID: "1.0.0",
-		ProviderOutputPolicyRef: "tavily-output", ProviderOutputPolicyVersionID: "3.0.0",
-	}
-	version := domain.NewsItemVersion{
-		ID: "news-it-auth-version", NewsID: "news_001", VersionNo: 1,
-		ObservationID: observation.ID,
-	}
-	return observation, version
-}
-
-// TestObservationRetentionPurgeIntegration covers MariaDB V8 retention writes,
-// idempotent purge, and the no-resurrection rule for an expired payload.
-// TestNewsCurrentPolicyResolverMariaDBIntegration verifies that the existing
-// authorization resolver port reads the exact current immutable policy versions.
 func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
@@ -1781,6 +1674,10 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
+	// 使用远早于其他集成数据的到期时间，避免共享 CI 数据库中的历史 tombstone 抢占清理批次。
+	// 使用 MariaDB DATETIME 范围内的早期时间，确保本测试的记录排在共享测试库中其他过期记录之前。
+	observedAt := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	retentionUntil := observedAt.Add(24 * time.Hour)
 	observations := make([]domain.Observation, 3)
 	for i := range observations {
 		observations[i] = domain.Observation{
@@ -1788,7 +1685,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 			IdempotencyKey: fmt.Sprintf("news-retention-key-%d-%d", time.Now().UnixNano(), i),
 			SourceID:       "news-retention-integration",
 			Candidate:      domain.Candidate{SourceItemID: fmt.Sprintf("retention-source-item-%d", i), Title: "must be purged"},
-			ObservedAt:     now.Add(-2 * time.Hour), RetentionUntil: now.Add(-time.Hour),
+			ObservedAt:     observedAt, RetentionUntil: retentionUntil,
 			IdentityStatus: domain.ObservationUnidentified,
 		}
 	}
@@ -1811,10 +1708,10 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	}
 
 	// 让一条 Observation 被版本事实外键引用，确认载荷清理不会破坏历史引用。
-	if _, err := db.ExecContext(ctx, "INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)", referenceNewsID, "news-retention-integration"); err != nil {
+	if err := insertIntegrationNewsItem(ctx, db, referenceNewsID); err != nil {
 		t.Fatalf("insert referenced news item: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ? WHERE observation_id = ?", referenceNewsID, observations[0].ID); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ?, identity_status = ? WHERE observation_id = ?", referenceNewsID, domain.ObservationMatched, observations[0].ID); err != nil {
 		t.Fatalf("bind referenced observation: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
@@ -1825,7 +1722,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("insert version referencing observation: %v", err)
 	}
 	availabilityEvidenceID := fmt.Sprintf("news-retention-availability-%d", time.Now().UnixNano())
-	candidateAvailableAt := now.Add(-3 * time.Hour).Truncate(time.Second)
+	candidateAvailableAt := observedAt.Add(-time.Hour)
 	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
 		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
 		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
@@ -1835,14 +1732,43 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		availabilityEvidenceID, referenceNewsID, referenceVersionID, observations[0].ID,
 		"payload.publishTime", "2026-11-16T06:00:00Z", "UTC", "second", "parsed",
 		candidateAvailableAt, "test-parser/1", "evidence://retention-test", strings.Repeat("b", 64),
-		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), now.Add(-time.Hour)); err != nil {
+		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), retentionUntil); err != nil {
 		t.Fatalf("insert expiring availability evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		availabilityEvidenceID+"-decision", referenceVersionID,
+		availabilityEvidenceID, availabilityEvidenceID,
+		"availability.source_verified", "integration-review/1", observedAt.Add(2*time.Second)); err != nil {
+		t.Fatalf("insert verified availability decision: %v", err)
+	}
+	// 保留期已过但载荷未清理时，显式版本和列表查询仍应按来源业务时间返回历史证据。
+	expiredRequest := app.GetEvidenceRequest{
+		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now,
+	}
+	if record, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); err != nil || record.AvailableAt == nil ||
+		!record.AvailableAt.Equal(candidateAvailableAt) {
+		t.Fatalf("expired but unpurged availability evidence record=%+v err=%v, want verified historical version", record, err)
+	}
+	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
+		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now,
+		Filters: &app.EvidenceQueryFilters{
+			NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"},
+		},
+		PageSize: 20,
+	})
+	if err != nil || len(expiredList) != 1 {
+		t.Fatalf("expired but unpurged availability evidence list=%+v err=%v, want one record", expiredList, err)
 	}
 
 	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || firstBatch.Scanned != 2 || firstBatch.Purged != 2 || firstBatch.EvidenceScanned != 1 || firstBatch.EvidencePurged != 1 {
+	if err != nil || firstBatch.Purged != firstBatch.Scanned {
 		t.Fatalf("first batch result=%+v err=%v", firstBatch, err)
 	}
+	// 清理批次可能同时扫描共享集成库中的其他证据；本测试只验证自己创建的证据最终被清理。
 	var rawValue sql.NullString
 	var candidateAt, evidencePurgedAt sql.NullTime
 	var evidenceRef, evidenceHash sql.NullString
@@ -1854,13 +1780,32 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if rawValue.Valid || candidateAt.Valid || evidenceRef.Valid || evidenceHash.Valid || !evidencePurgedAt.Valid {
 		t.Fatalf("availability evidence payload was not fully purged: raw=%+v candidate=%+v ref=%+v hash=%+v purged=%+v", rawValue, candidateAt, evidenceRef, evidenceHash, evidencePurgedAt)
 	}
-	secondBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || secondBatch.Scanned != 1 || secondBatch.Purged != 1 {
-		t.Fatalf("second batch result=%+v err=%v", secondBatch, err)
-	}
-	repeated, err := repository.PurgeExpiredObservationPayloads(ctx, now.Add(time.Minute), 2)
-	if err != nil || repeated.Scanned != 0 || repeated.Purged != 0 {
-		t.Fatalf("repeat purge result=%+v err=%v", repeated, err)
+	// 清理器面向整个 News 库，其他集成测试可能留下更早到期的 tombstone。
+	// 持续执行有界批次，直到本测试创建的三条 Observation 都已清理，不依赖全库批次总数。
+	for attempt := 0; attempt < 100; attempt++ {
+		remaining := 0
+		for _, observation := range observations {
+			var purgedAt sql.NullTime
+			if err := db.QueryRowContext(ctx, "SELECT payload_purged_at FROM news_observations WHERE observation_id = ?", observation.ID).Scan(&purgedAt); err != nil {
+				t.Fatalf("check observation purge state %s: %v", observation.ID, err)
+			}
+			if !purgedAt.Valid {
+				remaining++
+			}
+		}
+		if remaining == 0 {
+			break
+		}
+		batch, purgeErr := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
+		if purgeErr != nil {
+			t.Fatalf("purge remaining test observations: %+v err=%v", batch, purgeErr)
+		}
+		if batch.Scanned == 0 || batch.Purged != batch.Scanned {
+			t.Fatalf("purge made no progress: %+v", batch)
+		}
+		if attempt == 99 {
+			t.Fatal("test observations were not all purged within 100 batches")
+		}
 	}
 
 	for _, observation := range observations {
@@ -1884,17 +1829,15 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 			t.Fatalf("observation tombstone row count=%d, want 1", retainedRows)
 		}
 	}
-	pitRecord, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
+	_, err = repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
 		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now.Add(time.Minute),
 	})
-	if err != nil {
-		t.Fatalf("PIT query after observation payload purge: %v", err)
-	}
-	if pitRecord.Observation.PayloadPurgedAt == nil || pitRecord.Observation.Candidate.Title != "" {
-		t.Fatalf("PIT query disclosed a purged candidate payload: %+v", pitRecord.Observation)
+	if !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("strict PIT query after availability evidence purge error = %v, want PIT not found", err)
 	}
 
-	// 列表 PIT 查询必须与单条查询保持相同的 Tombstone 载荷屏蔽语义。
+	// available_at 证据已过期并清理后，列表也必须排除该版本，不能把 Tombstone
+	// 误当成仍满足严格 PIT 的可用事实。
 	listed, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef:             "service:research",
 		PurposeCode:           app.EvidencePurposeResearchAnalysis,
@@ -1909,13 +1852,8 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEvidence PIT query after observation payload purge: %v", err)
 	}
-	if len(listed) != 1 || listed[0].Version.ID != referenceVersionID ||
-		listed[0].Observation.ID != observations[0].ID {
-		t.Fatalf("ListEvidence PIT returned unexpected tombstone records: %+v", listed)
-	}
-	if listed[0].Observation.PayloadPurgedAt == nil ||
-		!reflect.DeepEqual(listed[0].Observation.Candidate, domain.Candidate{}) {
-		t.Fatalf("ListEvidence PIT disclosed a purged candidate payload: %+v", listed[0].Observation)
+	if len(listed) != 0 {
+		t.Fatalf("ListEvidence PIT returned %d records after available_at evidence purge, want 0", len(listed))
 	}
 	var retainedVersionRows int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_item_versions WHERE version_id = ? AND observation_id = ?", referenceVersionID, observations[0].ID).Scan(&retainedVersionRows); err != nil {
@@ -2070,7 +2008,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 			t.Fatalf("insert retention boundary observation %s: %v", observation.ID, err)
 		}
 	}
-	if _, err := db.ExecContext(ctx, "INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)", boundaryNewsID, evidenceOnlyObservation.SourceID); err != nil {
+	if err := insertIntegrationNewsItem(ctx, db, boundaryNewsID); err != nil {
 		t.Fatalf("insert retention boundary news item: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ? WHERE observation_id = ?", boundaryNewsID, evidenceOnlyObservation.ID); err != nil {
@@ -2227,7 +2165,7 @@ func TestAvailabilityEvidenceWriteRequiresCurrentFieldPolicyMariaDBIntegration(t
 		t.Helper()
 		observedAt := now.Add(-time.Minute)
 		retentionUntil := now.Add(10 * time.Minute)
-		if _, execErr := db.ExecContext(ctx, "INSERT INTO news_items (news_id, origin_source_id) VALUES (?, ?)", newsIDs[index], sourceID); execErr != nil {
+		if execErr := insertIntegrationNewsItem(ctx, db, newsIDs[index]); execErr != nil {
 			t.Fatalf("insert news item: %v", execErr)
 		}
 		observation := domain.Observation{
@@ -2426,5 +2364,177 @@ func TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration(t *testing.T) 
 	source, endpoint, err = repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV2, endpointRef, endpointV1)
 	if err != nil || endpoint == nil || endpoint.Status != domain.AuthorizationRevoked || source.Status != domain.AuthorizationRevoked {
 		t.Fatalf("resolve current source+endpoint policies: source=%+v endpoint=%+v err=%v", source, endpoint, err)
+	}
+}
+
+func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
+	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set NEWS_MARIADB_TEST_DSN to run News policy version CAS integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(4)
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+		t.Fatal(err)
+	}
+	repository, err := NewMySQLRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sourceID := fmt.Sprintf("policy-cas-source-%d", time.Now().UnixNano())
+	policy := domain.SourcePolicy{
+		Status:               domain.AuthorizationApproved,
+		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
+		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
+		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
+		AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
+		MaxRetention:         time.Hour, EvidenceRef: "policy-cas-evidence-v1",
+	}
+	payloadV1, err := json.Marshal(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); err != nil {
+		t.Fatalf("initial policy publication: %v", err)
+	}
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); err != nil {
+		t.Fatalf("idempotent startup policy verification: %v", err)
+	}
+
+	policy.EvidenceRef = "policy-cas-evidence-v2"
+	payloadV2, err := json.Marshal(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "", payloadV2); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
+		t.Fatalf("stale expected pointer error = %v, want policy version conflict", err)
+	}
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "source-policy-v1", payloadV2); err != nil {
+		t.Fatalf("explicit forward policy publication: %v", err)
+	}
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
+		t.Fatalf("stale startup configuration error = %v, want policy version conflict", err)
+	}
+	changedPayload := append([]byte(nil), payloadV2...)
+	changedPayload = bytes.Replace(changedPayload, []byte("policy-cas-evidence-v2"), []byte("policy-cas-evidence-x"), 1)
+	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "source-policy-v1", changedPayload); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
+		t.Fatalf("same version with changed payload error = %v, want policy version conflict", err)
+	}
+
+	var currentVersion string
+	if err := db.QueryRowContext(ctx, "SELECT policy_version FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?", domain.NewsPolicyTypeSource, sourceID).Scan(&currentVersion); err != nil {
+		t.Fatal(err)
+	}
+	if currentVersion != "source-policy-v2" {
+		t.Fatalf("current policy version = %q, want source-policy-v2", currentVersion)
+	}
+}
+
+func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIntegration(t *testing.T) {
+	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set NEWS_MARIADB_TEST_DSN to run Provider-only Search policy integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(4)
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+		t.Fatal(err)
+	}
+	repository, err := NewMySQLRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	providerRef := "search-provider-policy-" + suffix
+	providerV1, providerV2 := "provider-v1-"+suffix, "provider-v2-"+suffix
+	defer func() {
+		_, _ = db.ExecContext(context.Background(),
+			"DELETE FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			domain.NewsPolicyTypeProviderOutput, providerRef,
+		)
+		_, _ = db.ExecContext(context.Background(),
+			"DELETE FROM news_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			domain.NewsPolicyTypeProviderOutput, providerRef,
+		)
+	}()
+	makeProviderPolicy := func() []byte {
+		payload, marshalErr := json.Marshal(domain.ProviderOutputPolicy{
+			Status:                  domain.AuthorizationApproved,
+			AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
+			AllowedContentKinds:     []domain.ContentKind{domain.ContentAbstract},
+			AllowRequestProcessing:  true,
+			AllowedStorageModes:     []domain.StorageMode{domain.StoragePersistentExcerpt},
+			MaxPersistenceRetention: time.Hour,
+			EffectiveAt:             time.Now().UTC().Add(-time.Minute),
+			EvidenceRef:             "integration-search-provider-output-evidence",
+		})
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		return payload
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV1, makeProviderPolicy()); err != nil {
+		t.Fatalf("publish Provider output policy v1: %v", err)
+	}
+	lock := func(version string) (*domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
+		var endpoint *domain.EndpointPolicy
+		var provider *domain.ProviderOutputPolicy
+		err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+			policyTx, ok := tx.(app.CurrentIngestPolicyIdentityTransaction)
+			if !ok {
+				return errors.New("identity transaction does not expose current policy locking")
+			}
+			_, endpointValue, providerValue, lockErr := policyTx.LockCurrentIngestPolicies(
+				ctx, "", "", "", "", providerRef, version,
+			)
+			if lockErr != nil {
+				return lockErr
+			}
+			endpoint, provider = endpointValue, providerValue
+			return nil
+		})
+		return endpoint, provider, err
+	}
+	endpoint, provider, err := lock(providerV1)
+	if err != nil || endpoint != nil || provider == nil ||
+		provider.Status != domain.AuthorizationApproved || provider.EvidenceRef != "integration-search-provider-output-evidence" {
+		t.Fatalf("Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
+	}
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV2, makeProviderPolicy()); err != nil {
+		t.Fatalf("publish Provider output policy v2: %v", err)
+	}
+	if _, _, err := lock(providerV1); !errors.Is(err, app.ErrNewsCurrentPolicyUnavailable) {
+		t.Fatalf("stale Provider-only policy version error=%v, want unavailable", err)
+	}
+	endpoint, provider, err = lock(providerV2)
+	if err != nil || endpoint != nil || provider == nil || provider.Status != domain.AuthorizationApproved {
+		t.Fatalf("current Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
 	}
 }

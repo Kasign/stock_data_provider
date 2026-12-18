@@ -125,34 +125,6 @@ export function addWatchlistSymbol(symbol, name, storage, updatedAt = new Date()
   return { items, added: !existing, valid: true, persisted, storageReadable: true, storageValid: true };
 }
 
-export function renameWatchlistSymbol(symbol, name, storage, updatedAt = new Date().toISOString()) {
-  const normalizedSymbol = String(symbol ?? "").trim().toUpperCase();
-  const currentState = readWatchlistState(storage);
-  const current = currentState.items;
-  if (!SYMBOL_PATTERN.test(normalizedSymbol)) {
-    return {
-      items: current, changed: false, valid: false, persisted: false,
-      storageReadable: currentState.storageReadable, storageValid: currentState.storageValid
-    };
-  }
-  if (!currentState.storageReadable || !currentState.storageValid) {
-    return {
-      items: current, changed: false, valid: true, persisted: false,
-      storageReadable: currentState.storageReadable, storageValid: currentState.storageValid
-    };
-  }
-  const identity = comparableMarketSymbol(normalizedSymbol);
-  const changed = current.some((item) => comparableMarketSymbol(item.symbol) === identity);
-  if (!changed) {
-    return { items: current, changed: false, valid: true, persisted: true, storageReadable: true, storageValid: true };
-  }
-  const items = current.map((item) => comparableMarketSymbol(item.symbol) === identity
-    ? { ...item, name: normalizeName(name, item.symbol), updated_at: String(updatedAt || new Date().toISOString()) }
-    : item);
-  const persisted = writeRecords(storage, items);
-  return { items, changed: true, valid: true, persisted, storageReadable: true, storageValid: true };
-}
-
 export function removeWatchlistSymbol(symbol, storage) {
   const normalizedSymbol = String(symbol ?? "").trim().toUpperCase();
   const currentState = readWatchlistState(storage);

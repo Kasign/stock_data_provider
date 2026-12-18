@@ -55,6 +55,11 @@ func validateValuationSnapshotAt(requested []string, snapshot *model.ValuationSn
 			return errors.New("valuation snapshot provider_timestamp is in the future")
 		}
 	}
+	// ProviderReportDate 是来源业务日期；精确更新时间不能早于它，否则不能用该时间戳提前放行历史快照。
+	if snapshot.ProviderTimestamp != nil && snapshot.ProviderReportDate != "" &&
+		snapshot.ProviderTimestamp.In(marketLocation()).Format("2006-01-02") < snapshot.ProviderReportDate {
+		return errors.New("valuation snapshot provider_timestamp precedes provider_report_date")
+	}
 	if snapshot.QualityStatus != model.QualityValid && snapshot.QualityStatus != model.QualityDegraded && snapshot.QualityStatus != model.QualityUnknown {
 		return fmt.Errorf("valuation snapshot quality %q is unsupported", snapshot.QualityStatus)
 	}
@@ -209,7 +214,8 @@ func normalizeValuationSymbols(rawSymbols []string) ([]string, error) {
 
 var (
 	ErrValuationsAsOfUnavailable = errors.New("valuation point-in-time storage is not enabled")
-	ErrValuationsAsOfNotFound    = errors.New("no valuation snapshot was recorded by the requested as_of time")
+	ErrValuationsAsOfNotFound    = errors.New("no valuation snapshot was available by the requested research cutoff")
+	ErrValuationsAsOfAmbiguous   = errors.New("valuation source revision is ambiguous at the requested research cutoff")
 )
 
 func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model.ValuationSnapshot) {
@@ -221,21 +227,95 @@ func (s *DataService) saveValuationRevision(ctx context.Context, snapshot *model
 	}
 }
 
-// ValuationsAsOf 只读取 MariaDB 中截至系统观察时点已记录的估值快照，不回源实时 Provider。
-func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf time.Time) bool {
-	if candidate == nil || asOf.IsZero() || candidate.SystemObservedAt == nil ||
-		candidate.SystemObservedAt.After(asOf) || candidate.FetchedAt.IsZero() || candidate.FetchedAt.After(asOf) ||
-		(candidate.ProviderTimestamp != nil && candidate.ProviderTimestamp.After(asOf)) ||
-		(candidate.ProviderReportDate != "" && candidate.ProviderReportDate > asOf.In(marketLocation()).Format("2006-01-02")) ||
-		validateValuationSnapshotAt(symbols, candidate, asOf) != nil {
+// ValuationsAsOf 只读取本地估值修订，不回源实时 Provider；历史准入按来源业务时间判断，采集/入库时间只作审计。
+func valuationSnapshotEligibleAsOf(symbols []string, candidate *model.ValuationSnapshot, asOf, now time.Time) bool {
+	// SystemObservedAt/FetchedAt 仅保留采集审计，不作为历史业务可用性门槛。
+	if candidate == nil || asOf.IsZero() || validateValuationSnapshotAt(symbols, candidate, now) != nil {
 		return false
 	}
-	for _, item := range candidate.Items {
-		if item.FetchedAt.IsZero() || item.FetchedAt.After(asOf) {
+	// ProviderTimestamp 是五项估值指标中最新的来源更新时间：它不表示每项指标都在该时刻更新，
+	// 但作为最大更新时间上界，可保守证明所有指标均不晚于该时刻。
+	// FetchedAt/SystemObservedAt 只作采集审计。
+	if candidate.ProviderTimestamp != nil && candidate.ProviderTimestamp.After(asOf) {
+		return false
+	}
+	if candidate.ProviderReportDate != "" {
+		cutoffDate := asOf.In(marketLocation()).Format("2006-01-02")
+		if candidate.ProviderReportDate > cutoffDate {
+			return false
+		}
+		// 日期精度无法证明同日盘中已可用；只有明确的收盘后截止点才接受日期粒度。
+		if candidate.ProviderReportDate == cutoffDate && candidate.ProviderTimestamp == nil &&
+			asOf.In(marketLocation()).Format("15:04:05") != "23:59:59" {
 			return false
 		}
 	}
-	return true
+	_, ok := valuationSnapshotBusinessAvailableAt(candidate)
+	return ok
+}
+
+func valuationSnapshotBusinessAvailableAt(snapshot *model.ValuationSnapshot) (time.Time, bool) {
+	if snapshot == nil {
+		return time.Time{}, false
+	}
+	// ProviderTimestamp 是各估值指标更新时间的最大值；可作为整份快照的保守可用上界。
+	if snapshot.ProviderTimestamp != nil && !snapshot.ProviderTimestamp.IsZero() {
+		return snapshot.ProviderTimestamp.UTC(), true
+	}
+	date, err := time.Parse("2006-01-02", strings.TrimSpace(snapshot.ProviderReportDate))
+	if err != nil {
+		return time.Time{}, false
+	}
+	// 日期粒度的 ProviderReportDate 只在当日收盘边界表达可用性。
+	return time.Date(date.Year(), date.Month(), date.Day(), 23, 59, 59, 0, marketLocation()).UTC(), true
+}
+
+// valuationBusinessFingerprint 排除采集/入库时间、Provider 适配器版本和质量标签，比较真实估值内容。
+func valuationBusinessFingerprint(snapshot *model.ValuationSnapshot) string {
+	if snapshot == nil {
+		return "nil-valuation-snapshot"
+	}
+	fingerprint := *snapshot
+	fingerprint.Source = ""
+	fingerprint.SourceVersion = ""
+	fingerprint.FetchedAt = time.Time{}
+	fingerprint.SystemObservedAt = nil
+	fingerprint.RecordedAt = nil
+	fingerprint.QualityStatus = ""
+	fingerprint.QualityReasons = nil
+	fingerprint.Items = append([]model.ValuationItem(nil), snapshot.Items...)
+	for index := range fingerprint.Items {
+		item := &fingerprint.Items[index]
+		item.Source = ""
+		item.SourceVersion = ""
+		item.FetchedAt = time.Time{}
+		item.QualityStatus = ""
+		item.QualityReasons = nil
+	}
+	payload, err := json.Marshal(fingerprint)
+	if err != nil {
+		return "invalid-valuation-business-payload"
+	}
+	return string(payload)
+}
+
+// valuationSourceHasUnknownAvailabilityRevision 防止同一来源存在来源时间未知的有效修订时，
+// 仍把可证明的旧估值当作该来源在历史截止点的确定结果。
+func valuationSourceHasUnknownAvailabilityRevision(
+	revisions []model.ValuationSnapshot, source string, symbols []string, now time.Time,
+) bool {
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.Source != source || candidate.Total <= 0 ||
+			(candidate.QualityStatus != model.QualityValid && candidate.QualityStatus != model.QualityDegraded) ||
+			candidate.ProviderTimestamp != nil || candidate.ProviderReportDate != "" {
+			continue
+		}
+		if validateValuationSnapshotAt(symbols, candidate, now) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, asOf time.Time) (*model.ValuationSnapshot, error) {
@@ -261,9 +341,12 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	}
 	var best *model.ValuationSnapshot
 	bestRank := 0
+	var bestAvailableAt time.Time
+	var bestItemsFingerprint string
+	ambiguousBest := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf) {
+		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, s.nowUTC()) {
 			continue
 		}
 		rank := 0
@@ -275,14 +358,50 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 		default:
 			continue
 		}
-		if rank > bestRank || (rank == bestRank && (best == nil || candidate.SystemObservedAt.After(*best.SystemObservedAt))) {
+		availableAt, _ := valuationSnapshotBusinessAvailableAt(candidate)
+		itemsFingerprint := valuationBusinessFingerprint(candidate)
+		currentSource := ""
+		if best != nil {
+			currentSource = best.Source
+		}
+		// 同一来源的版本必须先按来源业务可用时间排序，质量等级不能让旧版本覆盖新修订。
+		if preferPITSourceRevision(candidate.Source, availableAt, rank, currentSource, bestAvailableAt, bestRank) {
 			copySnapshot := *candidate
 			best = &copySnapshot
 			bestRank = rank
+			bestAvailableAt = availableAt
+			bestItemsFingerprint = itemsFingerprint
+			ambiguousBest = false
+			continue
 		}
+		// 同一来源同一业务时间，或不同来源同质量/同业务时间，都是并列候选。
+		// 不同内容必须明确报歧义，不能由 Repository 的 recorded_at 排序决定胜者。
+		if best == nil || !samePITSourceRevisionPriority(candidate.Source, availableAt, rank,
+			best.Source, bestAvailableAt, bestRank) {
+			continue
+		}
+		if itemsFingerprint != bestItemsFingerprint {
+			ambiguousBest = true
+			continue
+		}
+		// 业务内容相同时，质量更高者优先；同质量跨来源用稳定来源名决定展示来源。
+		if (candidate.Source == best.Source && rank > bestRank) ||
+			(candidate.Source != best.Source && candidate.Source < best.Source) {
+			copySnapshot := *candidate
+			best = &copySnapshot
+			bestRank = rank
+			bestAvailableAt = availableAt
+			bestItemsFingerprint = itemsFingerprint
+		}
+	}
+	if ambiguousBest {
+		return nil, ErrValuationsAsOfAmbiguous
 	}
 	if best == nil {
 		return nil, ErrValuationsAsOfNotFound
+	}
+	if valuationSourceHasUnknownAvailabilityRevision(revisions, best.Source, symbols, s.nowUTC()) {
+		return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrValuationsAsOfAmbiguous)
 	}
 	return best, nil
 }

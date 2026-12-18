@@ -10,7 +10,6 @@ import (
 var (
 	ErrDeliveryPreflightUnavailable   = errors.New("notification: delivery preflight unavailable")
 	ErrDeliveryPreflightNotApplicable = errors.New("notification: delivery preflight is not applicable")
-	ErrRecipientNotAuthorized         = errors.New("notification: recipient is not authorized")
 )
 
 type DeliveryPreflightAction string
@@ -27,34 +26,29 @@ type DeliveryPreflightResult struct {
 	CurrentSubscription domain.Subscription
 	Channel             ChannelAdapter
 	ChannelSnapshot     domain.ChannelConfigSnapshot
-	Recipient           domain.RecipientTarget
 }
 
 type DeliveryPreflight struct {
 	subscriptions SubscriptionRepository
 	channels      ChannelResolver
-	recipients    RecipientResolver
 }
 
 func NewDeliveryPreflight(
 	subscriptions SubscriptionRepository,
 	channels ChannelResolver,
-	recipients RecipientResolver,
 ) (*DeliveryPreflight, error) {
-	if subscriptions == nil || channels == nil || recipients == nil {
+	if subscriptions == nil || channels == nil {
 		return nil, ErrDeliveryPreflightUnavailable
 	}
 	return &DeliveryPreflight{
 		subscriptions: subscriptions,
 		channels:      channels,
-		recipients:    recipients,
 	}, nil
 }
 
-// Check revalidates current subscription authorization while preserving the
-// immutable channel version and recipient reference captured by the Delivery.
+// Check revalidates current subscription state and exact immutable channel version captured by the Delivery.
 func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryRecord) (DeliveryPreflightResult, error) {
-	if p == nil || p.subscriptions == nil || p.channels == nil || p.recipients == nil {
+	if p == nil || p.subscriptions == nil || p.channels == nil {
 		return DeliveryPreflightResult{}, ErrDeliveryPreflightUnavailable
 	}
 	if ctx == nil {
@@ -126,29 +120,7 @@ func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryR
 		return result, nil
 	}
 
-	target, err := p.recipients.Resolve(ctx, subscription, snapshot)
-	if errors.Is(err, ErrRecipientNotAuthorized) {
-		result.Action = DeliveryPreflightSkip
-		result.ReasonCode = "recipient_not_authorized"
-		return result, nil
-	}
-	if err != nil {
-		result.Action = DeliveryPreflightBlock
-		result.ReasonCode = "recipient_resolution_failed"
-		return result, err
-	}
-	if err := target.Validate(snapshot); err != nil {
-		result.Action = DeliveryPreflightBlock
-		result.ReasonCode = "recipient_target_invalid"
-		return result, err
-	}
-	if target.RecipientRef != delivery.RecipientRef {
-		result.Action = DeliveryPreflightSkip
-		result.ReasonCode = "recipient_not_authorized"
-		return result, nil
-	}
 	result.Action = DeliveryPreflightReady
 	result.ReasonCode = "preflight_passed"
-	result.Recipient = target
 	return result, nil
 }

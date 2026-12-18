@@ -1,0 +1,1009 @@
+package bootstrap
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	mysql "github.com/go-sql-driver/mysql"
+	"github.com/redis/go-redis/v9"
+
+	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
+	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
+	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	serverconfig "example.com/stock-analysis-flow/internal/server/config"
+	serverresources "example.com/stock-analysis-flow/internal/server/resources"
+)
+
+const quantResearchL3TestEnv = "QUANT_RESEARCH_MARIADB_REDIS_L3_TEST"
+
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
+}
+
+// TestQuantResearchMariaDBRedisL3 verifies the production composition path for
+// quant.research against real MariaDB and Redis: the template is published, an
+// Owner creates a Run carrying the per-Stage parameter envelope, and the Run is
+// persisted with four pending Stages. It is opt-in because it needs real
+// services; CI wires the services through integration-ci.yml.
+func TestQuantResearchMariaDBRedisL3(t *testing.T) {
+	if os.Getenv(quantResearchL3TestEnv) != "1" {
+		t.Skip("set QUANT_RESEARCH_MARIADB_REDIS_L3_TEST=1 with MariaDB and Redis configured")
+	}
+	adminDSN := os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
+	redisAddr := os.Getenv("PLATFORM_REDIS_ADDR")
+	if adminDSN == "" || redisAddr == "" {
+		t.Fatal("L3 requires SERVER_RELAY_TEST_MYSQL_DSN and PLATFORM_REDIS_ADDR")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	adminConfig, err := mysql.ParseDSN(adminDSN)
+	if err != nil {
+		t.Fatalf("parse MariaDB admin DSN: %v", err)
+	}
+	if adminConfig.Net != "tcp" {
+		t.Fatalf("MariaDB admin DSN network=%q, want tcp", adminConfig.Net)
+	}
+	host, port, err := net.SplitHostPort(adminConfig.Addr)
+	if err != nil {
+		t.Fatalf("parse MariaDB address: %v", err)
+	}
+	admin, err := sql.Open("mysql", adminDSN)
+	if err != nil {
+		t.Fatalf("open MariaDB admin: %v", err)
+	}
+	if err := admin.PingContext(ctx); err != nil {
+		_ = admin.Close()
+		t.Fatalf("ping MariaDB admin: %v", err)
+	}
+
+	database := fmt.Sprintf("quant_research_l3_%d", time.Now().UTC().UnixNano())
+	if _, err := admin.ExecContext(ctx, "CREATE DATABASE `"+database+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); err != nil {
+		_ = admin.Close()
+		t.Fatalf("create isolated database: %v", err)
+	}
+	databaseConfig := *adminConfig
+	databaseConfig.DBName = database
+	connector, err := mysql.NewConnector(&databaseConfig)
+	if err != nil {
+		_, _ = admin.ExecContext(context.Background(), "DROP DATABASE IF EXISTS `"+database+"`")
+		_ = admin.Close()
+		t.Fatalf("create isolated connector: %v", err)
+	}
+	db := sql.OpenDB(connector)
+	db.SetMaxOpenConns(16)
+	t.Cleanup(func() {
+		_ = db.Close()
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		_, _ = admin.ExecContext(cleanupCtx, "DROP DATABASE IF EXISTS `"+database+"`")
+		_ = admin.Close()
+	})
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatalf("ping isolated MariaDB: %v", err)
+	}
+
+	migrationRegistry, err := newMigrationRegistry()
+	if err != nil {
+		t.Fatalf("create migration registry: %v", err)
+	}
+	report, err := migrationRegistry.RunWithReport(ctx, db)
+	if err != nil {
+		t.Fatalf("apply migrations: report=%+v error=%v", report, err)
+	}
+
+	// Seed real PIT rows through production repository APIs so the real Worker's
+	// Data Module can construct authorized Close Series / facts Snapshots from
+	// MariaDB. Every gate (PIT timestamps, normalization version, exact-value
+	// evidence, valid calendar, published policies) is satisfied by the fixtures
+	// in quant_research_l3_seed_test.go; no snapshot is forged. See doc/quant/14.
+	l3DataStore, err := marketdatarepository.NewWithBorrowedDB(db)
+	if err != nil {
+		t.Fatalf("create L3 seed Data store: %v", err)
+	}
+	seedQuantResearchL3(t, ctx, db, l3DataStore)
+
+	redisClient, err := platformstorage.OpenRedis(ctx, redis.Options{
+		Addr: redisAddr, Password: os.Getenv("REDIS_PASSWORD"), DB: 15,
+	}, 5*time.Second)
+	if err != nil {
+		t.Fatalf("open Redis: %v", err)
+	}
+	t.Cleanup(func() { _ = redisClient.Close() })
+
+	httpClient, err := platformhttpclient.New(platformhttpclient.Config{})
+	if err != nil {
+		t.Fatalf("create Platform HTTP client: %v", err)
+	}
+	defer httpClient.CloseIdleConnections()
+
+	shared := &serverresources.Resources{DB: db, Redis: redisClient, HTTPClient: httpClient}
+	dataCfg := marketdataconfig.Config{
+		ProviderPriority: []string{"eastmoney"},
+		ProviderSettings: map[string]marketdataconfig.ProviderSettings{
+			// R2: Risk Stage now creates an authorized intraday order-book Snapshot;
+			// Eastmoney push2 requires the quote origin, which also covers order book.
+			"eastmoney": {Enabled: true, Quote: true, DailyBars: true, OrderBook: true},
+		},
+	}
+	dataModule, err := marketdatabootstrap.NewWithResources(
+		dataCfg, db, redisClient, marketdatabootstrap.Dependencies{},
+	)
+	if err != nil {
+		t.Fatalf("create Data Module: %v", err)
+	}
+	t.Cleanup(func() { _ = dataModule.Close(context.Background()) })
+
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("create News Repository: %v", err)
+	}
+	capacity := serverconfig.ResearchflowCapacity{Configured: true, MaxQueuedRuns: 10, MaxWorkers: 1}
+	owner, err := newResearchflowOwnerComposition(ctx, shared, newsRepository, newsconfig.Config{}, capacity, 90*time.Second, dataModule)
+	if err != nil {
+		t.Fatalf("create Researchflow Owner composition with Data Module: %v", err)
+	}
+	if err := owner.publishWorkflowTemplate(ctx); err != nil {
+		t.Fatalf("publish workflow templates: %v", err)
+	}
+
+	// Assert the opaque Researchflow WorkflowSet exposes the published template identity.
+	// Its Stage composition is verified through the real CreateRun result below.
+	templateFound := false
+	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
+		if summary.Ref == "quant.research" &&
+			summary.Version == "1.0.0" {
+			templateFound = true
+			break
+		}
+	}
+	if !templateFound {
+		t.Fatal("production WorkflowSet does not contain current quant.research@1.0.0")
+	}
+
+	expectedSystemAsOf, err := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
+	if err != nil {
+		t.Fatalf("resolve historical L3 Run cutoff: %v", err)
+	}
+	precollectedOrderBookRef, precollectedOrderBookAsOf := seedQuantResearchL3OrderBook(
+		t, ctx, l3DataStore, l3SeedRiskTradeDate, expectedSystemAsOf,
+	)
+	precollectedLimitPoolRef, precollectedLimitPoolAsOf := seedQuantResearchL3LimitPool(
+		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, expectedSystemAsOf,
+	)
+
+	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	if err != nil {
+		t.Fatalf("read quant.research golden: %v", err)
+	}
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(parameters, &envelope); err != nil {
+		t.Fatalf("decode quant.research golden: %v", err)
+	}
+	if _, ok := envelope["stages"]; !ok {
+		t.Fatal("quant.research golden has no stages envelope")
+	}
+
+	principalCtx, err := platformsecurity.WithPrincipal(ctx, platformsecurity.Principal{
+		Kind: platformsecurity.IdentityOwner, AuthMethod: platformsecurity.AuthMethodOwnerSession, Subject: "owner",
+	})
+	if err != nil {
+		t.Fatalf("create Owner principal: %v", err)
+	}
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion:  "1.0.0",
+		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef:    "quant.research", TemplateVersion: "1.0.0",
+		InputSnapshotRefs: []string{}, Parameters: parameters,
+	})
+	if err != nil {
+		t.Fatalf("create quant.research Run: %v", err)
+	}
+	if len(created.Stages) != 4 {
+		t.Fatalf("created quant.research Stage count = %d, want 4", len(created.Stages))
+	}
+	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
+		found := false
+		for _, stage := range created.Stages {
+			if stage.StageCode == code {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("created quant.research Run is missing Stage %s", code)
+		}
+	}
+	if !created.Run.SystemAsOf.Equal(expectedSystemAsOf) {
+		t.Fatalf("Run system_as_of = %s, want historical cutoff %s", created.Run.SystemAsOf, expectedSystemAsOf)
+	}
+	if !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) ||
+		!precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("pre-observed risk snapshots must precede Run cutoff: order_book=%s limit_pool=%s cutoff=%s",
+			precollectedOrderBookAsOf, precollectedLimitPoolAsOf, created.Run.SystemAsOf)
+	}
+	loaded, err := owner.getRun.GetRun(principalCtx, created.Run.RunRef)
+	if err != nil {
+		t.Fatalf("read persisted quant.research Run: %v", err)
+	}
+
+	if loaded.Run.Status != string(researchflowdomain.RunCreated) || len(loaded.Stages) != 4 {
+		t.Fatalf("persisted Run shape: status=%s stages=%d", loaded.Run.Status, len(loaded.Stages))
+	}
+	for _, stage := range loaded.Stages {
+		if stage.Status != string(researchflowdomain.StagePending) {
+			t.Fatalf("Stage %s status = %s, want pending", stage.StageCode, stage.Status)
+		}
+	}
+
+	// Start a real Server Worker OS process against the same isolated MariaDB
+	// and Redis. The Run must be claimed, executed and finalized by production
+	// code; the parent only polls the persisted state.
+	values := map[string]string{
+		workerBootstrapHelperEnv:                "1",
+		"SERVER_ROLE":                           "worker",
+		"DB_HOST":                               host,
+		"DB_PORT":                               port,
+		"DB_USER":                               adminConfig.User,
+		"DB_PASSWORD":                           adminConfig.Passwd,
+		"DB_NAME":                               database,
+		"DB_PARAMS":                             "charset=utf8mb4&parseTime=true&loc=UTC",
+		"REDIS_ADDR":                            redisAddr,
+		"REDIS_PASSWORD":                        os.Getenv("REDIS_PASSWORD"),
+		"REDIS_DB":                              os.Getenv("REDIS_DB"),
+		"RESEARCHFLOW_MAX_QUEUED_RUNS":          "10",
+		"RESEARCHFLOW_MAX_WORKERS":              "1",
+		"RESEARCHFLOW_RUN_DEADLINE":             "5m",
+		"RESEARCHFLOW_LOCAL_WORKERS":            "1",
+		"PLATFORM_SERVICE_CREDENTIALS":          `[{"name":"quant","token_env":"QUANT_SERVICE_TOKEN","scopes":["data:read"]}]`,
+		"QUANT_SERVICE_TOKEN":                   "quant-worker-integration-token-0123456789abcdef",
+		"NOTIFICATION_EVENT_MAX_ENVELOPE_BYTES": "65536",
+		"NOTIFICATION_EVENT_MAX_PAYLOAD_BYTES":  "32768",
+		"NOTIFICATION_EVENT_MAX_JSON_DEPTH":     "32",
+		"HTTP_ADDR":                             "127.0.0.1:0",
+		"HTTP_READ_TIMEOUT":                     "not-a-duration",
+	}
+	child := startWorkerBootstrapChild(t, values)
+	defer child.killIfRunning()
+	child.waitReady(t)
+
+	deadline := time.Now().Add(45 * time.Second)
+	for {
+		select {
+		case childErr := <-child.waitDone:
+			child.finished = true
+			t.Fatalf("Worker OS process exited during L3 acceptance: %v\n%s", childErr, child.output.String())
+		default:
+		}
+		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll persisted Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Run %s did not reach a terminal state; status=%s\n%s", created.Run.RunRef, loaded.Run.Status, child.output.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	if len(loaded.Stages) != 4 {
+		t.Fatalf("terminal Run has %d Stages, want 4", len(loaded.Stages))
+	}
+	for _, stage := range loaded.Stages {
+		if !researchflowdomain.StageStatus(stage.Status).Terminal() {
+			t.Fatalf("Stage %s did not reach a terminal state: %s", stage.StageCode, stage.Status)
+		}
+		if stage.AttemptNo < 1 {
+			t.Fatalf("Stage %s was never dispatched by the real Worker", stage.StageCode)
+		}
+	}
+	for _, stage := range loaded.Stages {
+		t.Logf("L3 terminal stage: code=%s status=%s attempt=%d reasons=%v output_ref=%v",
+			stage.StageCode, stage.Status, stage.AttemptNo, stage.ReasonCodes, stage.OutputRef)
+	}
+	if loaded.Run.Status != string(researchflowdomain.RunSucceeded) {
+		t.Fatalf("L3 Run status=%s, want succeeded\n%s", loaded.Run.Status, child.output.String())
+	}
+	wantStageStatus := map[string]string{
+		"quant.sma20":  string(researchflowdomain.StageDegraded),
+		"quant.factor": string(researchflowdomain.StageSucceeded),
+		"quant.trend":  string(researchflowdomain.StageSucceeded),
+		"quant.risk":   string(researchflowdomain.StageSucceeded),
+	}
+	stagesByCode := make(map[string]researchflowapplication.StageSnapshot, len(loaded.Stages))
+	for _, stage := range loaded.Stages {
+		stagesByCode[stage.StageCode] = stage
+		want, ok := wantStageStatus[stage.StageCode]
+		if !ok {
+			t.Fatalf("unexpected Stage %s in quant.research Run", stage.StageCode)
+		}
+		if stage.Status != want {
+			t.Fatalf("Stage %s status=%s reasons=%v, want %s\n%s", stage.StageCode, stage.Status, stage.ReasonCodes, want, child.output.String())
+		}
+		if stage.OutputRef == nil {
+			t.Fatalf("Stage %s has no persisted output; reasons=%v", stage.StageCode, stage.ReasonCodes)
+		}
+	}
+	for code, want := range wantStageStatus {
+		if _, ok := stagesByCode[code]; !ok {
+			t.Fatalf("quant.research Run is missing Stage %s (want %s)", code, want)
+		}
+	}
+	sma := stagesByCode["quant.sma20"]
+	if len(sma.ReasonCodes) != 1 || sma.ReasonCodes[0] != "quant_sma20_insufficient_data" {
+		t.Fatalf("sma20 reasons=%v, want [quant_sma20_insufficient_data]", sma.ReasonCodes)
+	}
+
+	riskStage := stagesByCode["quant.risk"]
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	riskPayloadResource, err := stageOutputResources.GetStageOutputResource(ctx, *riskStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read risk Stage payload: %v", err)
+	}
+	var riskPayload quantstage.RiskOutput
+	if err := json.Unmarshal(riskPayloadResource.Content, &riskPayload); err != nil {
+		t.Fatalf("decode risk Stage payload: %v", err)
+	}
+	if riskPayload.Status != "pass" || riskPayload.ResultStatus != "completed" {
+		t.Fatalf("risk decision=%s result_status=%s, want pass/completed after price_limit is verified", riskPayload.Status, riskPayload.ResultStatus)
+	}
+	if len(riskPayload.MissingFacts) != 0 {
+		t.Fatalf("risk missing_facts=%v, want none once all three fact classes are verified", riskPayload.MissingFacts)
+	}
+	// 三类事实各有独立快照与授权：固定六段，且三个快照引用互不相同。
+	if len(riskPayload.InputRefs) != 6 {
+		t.Fatalf("risk input_refs=%v, want six evidence references (three snapshot/authorization pairs)", riskPayload.InputRefs)
+	}
+	if riskPayload.InputRefs[0] == riskPayload.InputRefs[2] ||
+		riskPayload.InputRefs[0] == riskPayload.InputRefs[4] ||
+		riskPayload.InputRefs[2] == riskPayload.InputRefs[4] {
+		t.Fatalf("risk input_refs=%v, want three distinct snapshot references", riskPayload.InputRefs)
+	}
+	if riskPayload.InputRefs[2] != precollectedOrderBookRef {
+		t.Fatalf("risk order-book snapshot ref=%s, want precollected ref %s",
+			riskPayload.InputRefs[2], precollectedOrderBookRef)
+	}
+	if riskPayload.InputRefs[4] != precollectedLimitPoolRef {
+		t.Fatalf("risk limit-pool snapshot ref=%s, want precollected ref %s",
+			riskPayload.InputRefs[4], precollectedLimitPoolRef)
+	}
+
+	// ---- 阶段 2.2 C 组：Run 关联结果读取端到端贯通 ----
+	// Researchflow 已通过 Owner GetRun 验证 Run 资源归属；Quant 只校验 Run/Stage
+	// Output 与 result_id 的关联，再读取并验证不可变结果，不再依赖策略发布或版本。
+	if owner.execution.quantResultReader == nil {
+		t.Fatal("生产组合根未装配 quantResultReader")
+	}
+	readResult := func(runRef, resultID string) (quantresult.Envelope, error) {
+		return owner.execution.readQuantResultForRun(ctx, runRef, resultID)
+	}
+	assertDenied := func(label, runRef, resultID string) {
+		t.Helper()
+		envelope, readErr := readResult(runRef, resultID)
+		if readErr == nil || envelope.ResultID != "" || envelope.AuthorizationRef != "" {
+			t.Fatalf("%s: 期望拒绝无关联结果，实际 envelope=%+v err=%v", label, envelope, readErr)
+		}
+	}
+
+	// 从四份真实 Stage Output 提取 result_id，并确认 Stage 已登记关联规格。
+	resultIDs := make(map[string]string, len(stagesByCode))
+	for code, stage := range stagesByCode {
+		resource, resourceErr := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
+		if resourceErr != nil {
+			t.Fatalf("read %s Stage Output: %v", code, resourceErr)
+		}
+		_, supported := quantStageAssociationSpecFor(code)
+		if !supported {
+			t.Fatalf("Stage %s 未登记 Quant 结果关联规格表", code)
+		}
+		id, extractErr := quantResultIDFromPayload(json.RawMessage(resource.Content))
+		if extractErr != nil || id == "" {
+			t.Fatalf("extract %s result_id: %q %v", code, id, extractErr)
+		}
+		resultIDs[code] = id
+	}
+	if len(resultIDs) != 4 {
+		t.Fatalf("expected 4 Quant result_ids, got %d", len(resultIDs))
+	}
+
+	// 同 Run 的四类结果都应可读；诊断仅记录结果读取事实，不再记录策略版本。
+	for code, id := range resultIDs {
+		envelope, readErr := readResult(created.Run.RunRef, id)
+		if readErr != nil {
+			t.Fatalf("同 Run 读取 %s(%s) 失败: %v", code, id, readErr)
+		}
+		if envelope.ResultID != id || envelope.AuthorizationRef == "" || envelope.Payload == nil {
+			t.Fatalf("同 Run %s Envelope 不完整: %+v", code, envelope)
+		}
+		var decision, reason string
+		if err := db.QueryRowContext(ctx,
+			`SELECT decision, reason_code FROM quant_access_audit WHERE run_ref = ? AND resource_ref = ? ORDER BY audit_id DESC LIMIT 1`,
+			created.Run.RunRef, id).Scan(&decision, &reason); err != nil {
+			t.Fatalf("read result audit for %s: %v", code, err)
+		}
+		if decision != "allowed" || reason != "result_read" {
+			t.Fatalf("%s audit = %s/%s, want allowed/result_read", code, decision, reason)
+		}
+	}
+
+	// ---- 阶段 2.3：Server 结果读取链在真实组合根 + 真库上贯通 ----
+	// 复用已装配的 Stage Output Reader 与 GetResult，经 Run 的已授权 Stage
+	// 集合发现 result_id，再读取受限投影；HTTP 层只做 DTO 投影，不访问 Repository。
+	if owner.execution.stageOutputReader == nil || owner.execution.quantResultsForRun == nil {
+		t.Fatal("生产组合根未装配 Quant Run 结果发现用例")
+	}
+	stageSlice := make([]researchflowbootstrap.RunStageSnapshot, 0, len(stagesByCode))
+	for _, stage := range stagesByCode {
+		stageSlice = append(stageSlice, researchflowbootstrap.RunStageSnapshot{
+			RunRef: stage.RunRef, StageRef: stage.StageRef, StageCode: stage.StageCode,
+			Status: stage.Status, OutputRef: stage.OutputRef, QualitySummaryRef: stage.QualitySummaryRef,
+		})
+	}
+	readService := researchflowRunResultReadService{runs: owner.getRun, reader: owner.execution}
+	readEnvelopes, readEnvelopesErr := readService.ReadRunResults(principalCtx, created.Run.RunRef)
+	if readEnvelopesErr != nil {
+		t.Fatalf("2.3 真库结果读取失败: %v", readEnvelopesErr)
+	}
+	if len(readEnvelopes) != 4 {
+		t.Fatalf("2.3 结果读取 = %d, want 4", len(readEnvelopes))
+	}
+	projectedTypes := map[string]bool{}
+	for _, envelope := range readEnvelopes {
+		projected, projectErr := projectQuantResultForRead(envelope)
+		if projectErr != nil {
+			t.Fatalf("2.3 投影 %s 失败: %v", envelope.ResultType, projectErr)
+		}
+		projectedTypes[envelope.ResultType] = true
+		if envelope.ResultType == "risk" && len(projected.Payload) != 0 {
+			t.Fatal("2.3 risk 投影不得暴露 RiskDecision 原始结构")
+		}
+		if envelope.ResultType != "risk" && len(projected.Payload) == 0 {
+			t.Fatalf("2.3 %s 投影应携带强类型 payload", envelope.ResultType)
+		}
+	}
+	for _, wantType := range []string{"indicator", "factor", "trend", "risk"} {
+		if !projectedTypes[wantType] {
+			t.Fatalf("2.3 缺少 %s 结果投影，实际 %v", wantType, projectedTypes)
+		}
+	}
+	// 跨 Run 的 Stage 集合必须在发现阶段被完整性门禁拒绝，不触达结果读取。
+	if _, crossErr := owner.execution.quantResultsForRun.Execute(
+		ctx, "run:researchflow:forged-l3", quantRunStageSnapshots(created.Run.RunRef, stageSlice),
+	); crossErr == nil {
+		t.Fatal("2.3 跨 Run Stage 集合必须 fail-closed")
+	}
+
+	// 停掉 Worker，避免它认领下面创建的第二个 Run 并引入非确定性输出。
+	child.stop(t)
+
+	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
+	// 本项明确验证无目标标的新闻时的降级报告；不把无关 RSS 新闻冒充目标标的证据。
+	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
+		runReportResearchMariaDBRedisL3(
+			t, ctx, shared, db, dataModule, capacity, principalCtx,
+			precollectedOrderBookRef, precollectedOrderBookAsOf,
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
+			newsconfig.Config{}, nil, false,
+		)
+	})
+
+	t.Run("report.research 正向历史 Feed News Evidence 完整报告生成与授权读回", func(t *testing.T) {
+		newsConfig := newsFeedStartupConfig(t)
+		runReportResearchMariaDBRedisL3(
+			t, ctx, shared, db, dataModule, capacity, principalCtx,
+			precollectedOrderBookRef, precollectedOrderBookAsOf,
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf,
+			newsConfig, nil, true,
+		)
+	})
+
+	// 跨 Run：第二个真实持久化 Run 不得读取 Run A 的 result_id。
+	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion:     "1.0.0",
+		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
+		TemplateRef:       "quant.research",
+		TemplateVersion:   "1.0.0",
+		InputSnapshotRefs: []string{},
+		Parameters:        parameters,
+	})
+	if err != nil {
+		t.Fatalf("create second real Run: %v", err)
+	}
+	probeID := resultIDs["quant.risk"]
+	assertDenied("跨 Run", createdB.Run.RunRef, probeID)
+
+	// 无关联：格式合法但不属于任何 Stage 的 result_id 必须拒绝。
+	unrelatedID := "quant_result:sha256:" + strings.Repeat("0", 64)
+	assertDenied("无关联", created.Run.RunRef, unrelatedID)
+	var released int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM quant_access_audit WHERE decision = 'allowed' AND resource_ref = ?`,
+		unrelatedID).Scan(&released); err != nil {
+		t.Fatalf("count released audit rows for unrelated result: %v", err)
+	}
+	if released != 0 {
+		t.Fatalf("unrelated result was released %d times", released)
+	}
+
+	// 伪造 RunRef：空、空白、改写聚合 Ref、合法字符集但不存在。
+	for _, forged := range []string{"", "  ", created.Run.RunRef + "-tampered", "run:researchflow:forged-0001"} {
+		assertDenied("伪造 RunRef="+forged, forged, probeID)
+	}
+
+	// ---- 阶段 2.2 D 组：News Evidence 关联门禁在真实组合根 + 真库上 fail-closed ----
+	// quant.research Run 不含 News Evidence Stage，因此任何 Evidence 读取都必须先被
+	// Run↔Evidence 关联校验拒绝，绝不触达 News 的 PIT / 当前授权读取内核。
+	// 同 Run 可读的正例由 news_evidence_association_test.go 用生产 Validator 自检的
+	// feed payload 覆盖；真库正例需要真实 News Feed Run + Evidence PIT 授权 fixture，
+	// 属 FLOW-006 前置，如实保留（doc/quant/15）。
+	if owner.execution.newsEvidenceReader == nil {
+		t.Fatal("生产组合根未装配 newsEvidenceReader")
+	}
+	newsRequest := newsapp.GetEvidenceRequest{NewsID: "news:sha256:" + strings.Repeat("3", 64)}
+	if _, err := owner.execution.readNewsEvidenceForRun(ctx, created.Run.RunRef, newsRequest); !errors.Is(err, newsapp.ErrEvidenceAssociationNotFound) {
+		t.Fatalf("无 News Evidence Stage 的 Run 读取应判无关联: %v", err)
+	}
+	for _, forged := range []string{"", "  ", "run:researchflow:news-forged-0001"} {
+		if _, err := owner.execution.readNewsEvidenceForRun(ctx, forged, newsRequest); err == nil {
+			t.Fatalf("伪造 News RunRef %q 必须 fail-closed", forged)
+		}
+	}
+}
+
+type capturingReportProjector struct {
+	delegate researchflowbootstrap.ReportProjector
+	mu       sync.Mutex
+	err      error
+}
+
+func (p *capturingReportProjector) ProjectRunResult(
+	ctx context.Context,
+	request researchflowapplication.RunResultProjectionRequest,
+) (*researchflowapplication.RunResultProjection, error) {
+	result, err := p.delegate.ProjectRunResult(ctx, request)
+	p.mu.Lock()
+	p.err = err
+	p.mu.Unlock()
+	return result, err
+}
+
+func (p *capturingReportProjector) lastError() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.err
+}
+
+// seedHistoricalReportFeedNews creates a real News item/Observation/version through
+// the News repository transaction, then records source-qualified disclosure-date
+// availability evidence. This is a synthetic downstream L3 fixture with an explicit
+// version-binding assumption; it does not certify CNINFO production content-version semantics.
+func seedHistoricalReportFeedNews(
+	t *testing.T, ctx context.Context, db *sql.DB, cfg newsconfig.Config, tradeDate string, systemAsOf time.Time,
+) string {
+	t.Helper()
+	sources := cfg.FeedSources()
+	if len(sources) == 0 {
+		t.Fatal("positive historical News fixture requires a configured Feed source")
+	}
+	source := sources[0]
+	if source.SourceID == "" || source.EndpointID == "" || source.EndpointPolicy == nil {
+		t.Fatalf("configured Feed source is incomplete: %+v", source)
+	}
+	var qualification *newsapp.AvailabilitySourceQualification
+	for _, candidate := range cfg.AvailabilityQualifications() {
+		if candidate.SourceID == source.SourceID && candidate.EndpointID == source.EndpointID {
+			copy := candidate
+			qualification = &copy
+			break
+		}
+	}
+	if qualification == nil {
+		t.Fatalf("Feed source %s/%s has no qualified availability-time rule", source.SourceID, source.EndpointID)
+	}
+	// 该 L3 fixture 只验证已具备版本绑定证明时的下游 Research/Report 闭环。
+	// 这里显式使用测试假设，不代表 CNINFO 生产来源已经证明公告内容版本不可变。
+	qualification.VersionBindingVerified = true
+
+	observedAt := systemAsOf.UTC().Add(-30 * time.Minute)
+	retentionUntil := observedAt.Add(24 * time.Hour)
+	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+	disclosureDay, err := time.ParseInLocation("2006-01-02", tradeDate, shanghai)
+	if err != nil {
+		t.Fatalf("parse historical Feed disclosure date: %v", err)
+	}
+	rawAnnouncementTime := fmt.Sprintf("%d", disclosureDay.UnixMilli())
+	availabilityCandidate := newsdomain.ParseDisclosureDateConservativeBoundary(
+		rawAnnouncementTime, qualification.DeclaredTimezoneOrOffset,
+	)
+	if availabilityCandidate.Status != newsdomain.AvailabilityTimeParsed ||
+		availabilityCandidate.CandidateAvailableAt == nil ||
+		availabilityCandidate.CandidateAvailableAt.After(systemAsOf) {
+		t.Fatalf("CNINFO disclosure-date candidate exceeds the historical Run cutoff: %+v", availabilityCandidate)
+	}
+	availableAt := availabilityCandidate.CandidateAvailableAt.UTC()
+	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
+	newsID := "news_l3_cninfo_" + dateSuffix
+	versionID := "news-version-l3-cninfo-" + dateSuffix
+	observationID := "news-observation-l3-cninfo-" + dateSuffix
+	candidate := newsdomain.NormalizeCandidate(newsdomain.Candidate{
+		SourceItemID:  "cninfo-l3-announcement-" + dateSuffix,
+		Title:         "招商银行（600036.SH）披露公告",
+		RawURL:        "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
+		PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
+	}, observedAt, "")
+	content := newsdomain.ContentLayers{
+		SourceSummary:       "招商银行（600036.SH）披露公告。",
+		SourceSummaryOrigin: newsdomain.ContentOriginFeedSummary,
+	}
+	fingerprint := newsdomain.BuildVersionFingerprint(candidate, content)
+	item := newsdomain.NewsItem{
+		ID: newsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain,
+		Content:         content, ContentFingerprint: fingerprint,
+		CreatedAt: observedAt, UpdatedAt: observedAt,
+	}
+	observation := newsdomain.Observation{
+		ID: observationID, IdempotencyKey: observationID + "-key",
+		NewsID: newsID, SourceID: source.SourceID, ProviderCode: source.ProviderCode,
+		EndpointID: source.EndpointID, SourcePolicyVersionID: source.SourcePolicyVersionID,
+		EndpointPolicyVersionID:       source.EndpointPolicyVersionID,
+		ProviderOutputPolicyRef:       source.ProviderOutputPolicyRef,
+		ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
+		IdentityStatus:                newsdomain.ObservationNew, ObservedAt: observedAt,
+		RetentionUntil: retentionUntil, Candidate: candidate,
+	}
+	version := newsdomain.NewsItemVersion{
+		ID: versionID, NewsID: newsID, VersionNo: 1, Fingerprint: fingerprint,
+		Title: candidate.Title, PublisherName: candidate.PublisherName,
+		PublisherDomain: candidate.PublisherDomain,
+		Content:         content, ObservedAt: observedAt, ObservationID: observation.ID,
+	}
+	credentials, err := newsdomain.BuildIdentityCredentials(source.SourceID, candidate.SourceItemID)
+	if err != nil {
+		t.Fatalf("build historical Feed identity credential: %v", err)
+	}
+	for index := range credentials {
+		credentials[index].NewsID = newsID
+		credentials[index].ObservedAt = observedAt
+	}
+	repository, err := newsstorage.NewMySQLRepository(db)
+	if err != nil {
+		t.Fatalf("create historical Feed News repository: %v", err)
+	}
+	if err := repository.WithinIdentityTransaction(ctx, func(tx newsapp.IdentityTransaction) error {
+		if err := tx.CreateNewsItem(ctx, item); err != nil {
+			return err
+		}
+		if len(credentials) > 0 {
+			if err := tx.SaveIdentityCredentials(ctx, credentials); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.AppendObservation(ctx, observation); err != nil {
+			return err
+		}
+		return tx.AppendNewsItemVersion(ctx, version)
+	}); err != nil {
+		t.Fatalf("persist historical Feed News item/Observation/version: %v", err)
+	}
+
+	evidenceID := versionID + "-availability"
+	recordedAt := observedAt.Add(time.Second)
+	decisionAt := observedAt.Add(2 * time.Second)
+	if !observedAt.Before(recordedAt) || !recordedAt.Before(decisionAt) ||
+		!decisionAt.Before(systemAsOf) || availableAt.After(systemAsOf) ||
+		!systemAsOf.Before(retentionUntil) {
+		t.Fatalf("historical Feed availability timeline is invalid: available=%s observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
+			availableAt, observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		evidenceID, newsID, versionID, observationID, qualification.FieldPath, rawAnnouncementTime,
+		qualification.DeclaredTimezoneOrOffset, string(newsdomain.AvailabilityTimePrecisionDisclosureBoundary),
+		availableAt, qualification.ParserVersion,
+		"test-fixture://cninfo/announcementTime/"+tradeDate,
+		observedAt, recordedAt, retentionUntil,
+	); err != nil {
+		t.Fatalf("persist historical Feed availability evidence: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		evidenceID+"-decision", versionID, evidenceID, evidenceID,
+		"availability.integration_historical_feed_verified", qualification.ReviewRuleVersion, decisionAt,
+	); err != nil {
+		t.Fatalf("persist historical Feed availability decision: %v", err)
+	}
+	return newsID
+}
+
+func runReportResearchMariaDBRedisL3(
+	t *testing.T,
+	ctx context.Context,
+	shared *serverresources.Resources,
+	db *sql.DB,
+	dataModule *marketdatabootstrap.Module,
+	capacity serverconfig.ResearchflowCapacity,
+	principalCtx context.Context,
+	precollectedOrderBookRef string,
+	precollectedOrderBookAsOf time.Time,
+	precollectedLimitPoolRef string,
+	precollectedLimitPoolAsOf time.Time,
+	newsConfig newsconfig.Config,
+	searchProviders newsapp.ProviderSet,
+	expectNewsEvidence bool,
+) {
+	t.Helper()
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("create report L3 News Repository: %v", err)
+	}
+	execution, err := newResearchflowCompositionWithSearchProviderSet(
+		ctx, shared, newsRepository, newsConfig, capacity, dataModule, searchProviders,
+	)
+	if err != nil {
+		t.Fatalf("create report L3 Researchflow execution composition: %v", err)
+	}
+	owner, err := newResearchflowOwnerCompositionFromExecution(execution, 90*time.Second)
+	if err != nil {
+		t.Fatalf("create report L3 Owner composition: %v", err)
+	}
+	if owner.execution.projector == nil {
+		t.Fatal("report.research composition has no production Report Projector")
+	}
+	projectorCapture := &capturingReportProjector{delegate: owner.execution.projector}
+	owner.execution.projector = projectorCapture
+	if err := owner.publishWorkflowTemplate(ctx); err != nil {
+		t.Fatalf("publish report L3 workflow templates: %v", err)
+	}
+	if expectNewsEvidence {
+		cutoff, cutoffErr := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
+		if cutoffErr != nil {
+			t.Fatalf("resolve positive historical Feed cutoff: %v", cutoffErr)
+		}
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, l3SeedRiskTradeDate, cutoff)
+		oldDisclosureDate := time.Date(2026, 12, 15, 0, 0, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60)).AddDate(0, 0, -4).Format("2006-01-02")
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, oldDisclosureDate, cutoff)
+	}
+	reportTemplateVersion := ""
+	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
+		if summary.Ref == "report.research" && summary.OutputKind == "complete_report" {
+			reportTemplateVersion = summary.Version
+			break
+		}
+	}
+	if reportTemplateVersion == "" {
+		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
+	}
+
+	// CreateRun 参数预处理在 Run 创建前冻结 News 输入；无 Provider 时为空，
+	// 正向夹具则执行一次确定性在线检索并持久化候选。报告 Stage 只消费冻结的 NewsIDs，不临时补搜。
+	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	if err != nil {
+		t.Fatalf("read report L3 Quant parameters: %v", err)
+	}
+	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "report.research", TemplateVersion: reportTemplateVersion,
+		InputSnapshotRefs: []string{}, Parameters: parameters,
+	})
+	if err != nil {
+		t.Fatalf("create report.research Run: %v", err)
+	}
+	if len(created.Stages) != 5 {
+		t.Fatalf("report.research created %d Stages, want 5", len(created.Stages))
+	}
+	// 复用前一个 Run 已持久化且早于当前 Run.SystemAsOf 的 PIT 快照。
+	// 不为同一证券/交易日重复采集或伪造第二份相同事实。
+	if precollectedOrderBookRef == "" || !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 order-book snapshot is not reusable PIT evidence: ref=%q as_of=%s run_as_of=%s",
+			precollectedOrderBookRef, precollectedOrderBookAsOf, created.Run.SystemAsOf)
+	}
+	if precollectedLimitPoolRef == "" || !precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
+		t.Fatalf("report L3 limit-pool snapshot is not reusable PIT evidence: ref=%q as_of=%s run_as_of=%s",
+			precollectedLimitPoolRef, precollectedLimitPoolAsOf, created.Run.SystemAsOf)
+	}
+
+	quantPrincipal := &platformsecurity.Principal{
+		Kind: platformsecurity.IdentityService, AuthMethod: platformsecurity.AuthMethodServiceBearer,
+		Subject: quantbootstrap.QuantServicePrincipalRef, Scopes: []string{quantbootstrap.QuantDataReadScope},
+	}
+	component, err := newResearchflowRuntimeComponent(ctx, owner.execution, capacity, 1, quantPrincipal)
+	if err != nil {
+		t.Fatalf("create in-process report L3 Worker Runtime: %v", err)
+	}
+	if err := component.Start(ctx); err != nil {
+		t.Fatalf("start report L3 Worker Runtime: %v", err)
+	}
+	t.Cleanup(func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer stopCancel()
+		if err := component.Stop(stopCtx); err != nil {
+			t.Errorf("stop report L3 Worker Runtime: %v", err)
+		}
+	})
+
+	deadline := time.Now().Add(45 * time.Second)
+	var loaded researchflowbootstrap.CreateRunResult
+	for {
+		loaded, err = owner.getRun.GetRun(principalCtx, created.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll report L3 Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(loaded.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("report L3 Run did not finalize; status=%s", loaded.Run.Status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if len(loaded.Stages) != 5 {
+		t.Fatalf("terminal report L3 Run has %d Stages, want 5", len(loaded.Stages))
+	}
+	for _, stage := range loaded.Stages {
+		t.Logf("report L3 Stage: code=%s status=%s reasons=%v output_ref=%v",
+			stage.StageCode, stage.Status, stage.ReasonCodes, stage.OutputRef)
+		if !researchflowdomain.StageStatus(stage.Status).Terminal() || stage.OutputRef == nil {
+			t.Fatalf("report L3 Stage %s did not persist a terminal output: %+v", stage.StageCode, stage)
+		}
+	}
+
+	stageOutputResources := newResearchflowStageOutputResourceReaderForTest(t, db)
+	var prepareEvidenceStage *researchflowapplication.StageSnapshot
+	for index := range loaded.Stages {
+		switch loaded.Stages[index].StageCode {
+		case newsstage.PrepareEvidenceStageCode:
+			prepareEvidenceStage = &loaded.Stages[index]
+		case newsstage.CollectFeedsStageCode:
+			t.Fatal("report.research must not execute the Feed collection Stage")
+		}
+	}
+	if prepareEvidenceStage == nil || prepareEvidenceStage.OutputRef == nil {
+		t.Fatal("report L3 Run has no persisted News Prepare Evidence Stage output")
+	}
+	preparedResource, err := stageOutputResources.GetStageOutputResource(ctx, *prepareEvidenceStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read report L3 prepared News Evidence output: %v", err)
+	}
+	var preparedEvidence newsstage.PreparedEvidenceOutput
+	if err := json.Unmarshal(preparedResource.Content, &preparedEvidence); err != nil {
+		t.Fatalf("decode report L3 prepared News Evidence output: %v", err)
+	}
+	if expectNewsEvidence {
+		if preparedEvidence.Status != "success" || preparedEvidence.FeedNewsCount != 1 ||
+			len(preparedEvidence.NewsIDs) != 1 || preparedEvidence.SearchStatus != string(newsdomain.SearchSkipped) ||
+			preparedEvidence.SearchFailureCode != "" || preparedEvidence.SearchCandidateCount != 0 ||
+			preparedEvidence.SearchIngestedCount != 0 || preparedEvidence.SearchIngestFailedCount != 0 {
+			t.Fatalf("positive historical report L3 must use only pre-cutoff Feed Evidence: %+v", preparedEvidence)
+		}
+	} else if preparedEvidence.Status != "empty" || preparedEvidence.FeedNewsCount != 0 ||
+		len(preparedEvidence.NewsIDs) != 0 || preparedEvidence.SearchStatus != string(newsdomain.SearchSkipped) ||
+		!containsString(preparedEvidence.Diagnostics, "news_online_search_skipped") {
+		t.Fatalf("report L3 should freeze an explicit no-news input without fabricating evidence: %+v", preparedEvidence)
+	}
+	if loaded.Run.Status != string(researchflowdomain.RunPartial) {
+		t.Fatalf("report L3 Run status=%s, want partial because Quant inputs are incomplete under the independent-stage policy; prepared News Evidence=%+v; stages=%+v",
+			loaded.Run.Status, preparedEvidence, loaded.Stages)
+	}
+
+	// 风险结果必须继续引用既有 PIT 快照，而不是在报告 Run 中重复采集。
+	var riskStage *researchflowapplication.StageSnapshot
+	for index := range loaded.Stages {
+		if loaded.Stages[index].StageCode == "quant.risk" {
+			riskStage = &loaded.Stages[index]
+			break
+		}
+	}
+	if riskStage == nil || riskStage.OutputRef == nil {
+		t.Fatal("report L3 Run has no persisted quant.risk output")
+	}
+	riskResource, err := stageOutputResources.GetStageOutputResource(ctx, *riskStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read report L3 risk Stage output: %v", err)
+	}
+	var riskPayload quantstage.RiskOutput
+	if err := json.Unmarshal(riskResource.Content, &riskPayload); err != nil {
+		t.Fatalf("decode report L3 risk Stage output: %v", err)
+	}
+	if riskPayload.Status != "pass" || riskPayload.ResultStatus != "completed" ||
+		len(riskPayload.InputRefs) != 6 ||
+		riskPayload.InputRefs[2] != precollectedOrderBookRef ||
+		riskPayload.InputRefs[4] != precollectedLimitPoolRef {
+		t.Fatalf("report L3 risk did not reuse the authorized PIT snapshots: %+v", riskPayload)
+	}
+
+	record, err := owner.getRunResult.GetRunResult(principalCtx, created.Run.RunRef)
+	if err != nil {
+		t.Fatalf("authorized report L3 read-back: %v; result_ref=%v; projection_error=%v",
+			err, loaded.Run.ResultRef, projectorCapture.lastError())
+	}
+	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.4.0" {
+		t.Fatalf("persisted report identity = %+v", record)
+	}
+	var payload struct {
+		SchemaVersion string `json:"schema_version"`
+		RunRef        string `json:"run_ref"`
+		Sources       struct {
+			QuantResultRefs []string `json:"quant_result_refs"`
+			EvidenceRefs    []string `json:"evidence_refs"`
+			ClaimRefs       []string `json:"claim_refs"`
+		} `json:"sources"`
+		Conclusion struct {
+			Actionability      string   `json:"actionability"`
+			DataStatus         string   `json:"data_status"`
+			DegradeReasons     []string `json:"degrade_reasons"`
+			NewsConclusionRefs []string `json:"news_conclusion_refs"`
+		} `json:"conclusion"`
+		ExplanationStatus string `json:"explanation_status"`
+		RiskDecision      struct {
+			Status string `json:"status"`
+		} `json:"risk_decision"`
+		Limitations []string `json:"limitations"`
+	}
+	if err := json.Unmarshal(record.Payload, &payload); err != nil {
+		t.Fatalf("decode persisted report L3 payload: %v", err)
+	}
+	if payload.SchemaVersion != "2.4.0" || payload.RunRef != created.Run.RunRef ||
+		len(payload.Sources.QuantResultRefs) != 4 ||
+		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
+		t.Fatalf("unexpected persisted report L3 identity or Quant/Risk content: %+v", payload)
+	}
+	if expectNewsEvidence {
+		if len(payload.Sources.EvidenceRefs) == 0 {
+			t.Fatalf("positive report L3 did not materialize News Evidence into the complete report: prepared=%+v payload=%+v", preparedEvidence, payload)
+		}
+		t.Logf("positive report L3 News Evidence persisted: news_ids=%v evidence_refs=%v claim_refs=%v news_conclusion_refs=%v",
+			preparedEvidence.NewsIDs, payload.Sources.EvidenceRefs, payload.Sources.ClaimRefs, payload.Conclusion.NewsConclusionRefs)
+	} else if len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
+		len(payload.Conclusion.NewsConclusionRefs) != 0 {
+		t.Fatalf("no-news report L3 must not fabricate Evidence, Claim or News Conclusion refs: %+v", payload.Sources)
+	}
+	if payload.Conclusion.DataStatus != "degraded" || payload.Conclusion.Actionability != "research_only" ||
+		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:indicator") ||
+		!containsString(payload.Conclusion.DegradeReasons, "quant_step_not_succeeded:trend") ||
+		!containsString(payload.Conclusion.DegradeReasons, "result_not_completed") {
+		t.Fatalf("incomplete Quant inputs must be disclosed without blocking report persistence: %+v", payload.Conclusion)
+	}
+	if !expectNewsEvidence && !containsString(payload.Conclusion.DegradeReasons, "news_conclusions_missing") {
+		t.Fatalf("no-news report L3 must disclose missing News conclusions: %+v", payload.Conclusion)
+	}
+}

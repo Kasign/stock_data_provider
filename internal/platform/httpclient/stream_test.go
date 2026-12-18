@@ -502,7 +502,6 @@ func TestOpenStreamHeaderTimeoutIsClassified(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer server.Close()
 	client := newLocalStreamClient(t, server, 1024, time.Second, 2)
-	client.config.ResponseHeaderTimeout = 40 * time.Millisecond
 	client.transport.ResponseHeaderTimeout = 40 * time.Millisecond
 	_, err := client.OpenStream(context.Background(), localRequest(t, server, "/slow-header"), localPolicy(server))
 	var f *fault.Fault

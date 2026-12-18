@@ -22,7 +22,22 @@ type SubscriptionRepository interface {
 // Same tuple + same plan_fingerprint returns the original plan as duplicate;
 // same tuple + different plan_fingerprint returns domain.ErrDeliveryPlanConflict.
 type DeliveryPlanRepository interface {
-	CreateOrGet(ctx context.Context, plan domain.DeliveryPlan) (existing domain.DeliveryPlan, duplicate bool, err error)
+	CreateOrGet(ctx context.Context, plan domain.DeliveryPlan, initialization DeliveryInitialization) (existing domain.DeliveryPlan, duplicate bool, err error)
+}
+
+// DeliveryInitialization 是 Plan 首次物化为 Delivery 时的固定策略。
+// 它只在首次创建时生效；重复请求不得刷新 Deadline 或覆盖 Delivery 状态。
+type DeliveryInitialization struct {
+	MaxAttempts   int
+	DeadlineAfter time.Duration
+}
+
+func (p DeliveryInitialization) Validate() error {
+	if p.MaxAttempts < 1 || p.MaxAttempts > 100 ||
+		p.DeadlineAfter < time.Second || p.DeadlineAfter > 30*24*time.Hour {
+		return errors.New("notification: invalid delivery initialization policy")
+	}
+	return nil
 }
 
 // DeliveryLease 表示当前 Delivery 的独占执行租约。

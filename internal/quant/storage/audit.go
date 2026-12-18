@@ -12,12 +12,10 @@ import (
 )
 
 var (
-	ErrInvalidAuditEvent     = errors.New("quant access audit event is invalid")
-	ErrAuditStoreUnavailable = errors.New("quant access audit storage is unavailable")
+	ErrInvalidAuditEvent     = errors.New("quant result audit event is invalid")
+	ErrAuditStoreUnavailable = errors.New("quant result audit storage is unavailable")
 )
 
-// MySQLAccessAuditor append-only persists authorization decisions without
-// storing result payloads or other restricted content.
 type MySQLAccessAuditor struct {
 	db *sql.DB
 }
@@ -38,33 +36,43 @@ func (a *MySQLAccessAuditor) RecordResultAccess(ctx context.Context, event appli
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !validAuditText(event.SubjectRef) || !validQuantResultRef(event.ResourceRef) ||
-		event.PurposeCode != "quant_analysis" || !validAuditText(event.ReasonCode) ||
-		!validAuditDecision(event.Decision) || (!validAuditText(event.AuthorizationRef) && event.AuthorizationRef != "") ||
-		event.OccurredAt.IsZero() || event.OccurredAt.Location() != time.UTC {
+	if !validAuditRunRef(event.RunRef) || !validAuditText(event.SubjectRef) ||
+		!validQuantResultRef(event.ResourceRef) || !validAuditText(event.ReasonCode) ||
+		!validAuditDecision(event.Decision) || event.OccurredAt.IsZero() ||
+		event.OccurredAt.Location() != time.UTC ||
+		(event.AuthorizationRef != "" && !validAuditText(event.AuthorizationRef)) {
 		return ErrInvalidAuditEvent
 	}
-
 	var authorizationRef any
 	if event.AuthorizationRef != "" {
 		authorizationRef = event.AuthorizationRef
 	}
 	_, err := a.db.ExecContext(ctx, `INSERT INTO quant_access_audit
-		(subject_ref, resource_ref, purpose_code, decision, reason_code, authorization_ref, occurred_at)
+		(subject_ref, run_ref, resource_ref, decision, reason_code, authorization_ref, occurred_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		event.SubjectRef, event.ResourceRef, event.PurposeCode, event.Decision,
-		event.ReasonCode, authorizationRef, event.OccurredAt.UTC().Format(time.RFC3339Nano),
-	)
+		event.SubjectRef, event.RunRef, event.ResourceRef, event.Decision, event.ReasonCode,
+		authorizationRef, event.OccurredAt.UTC().Format(time.RFC3339Nano))
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
 		return errors.Join(ErrAuditStoreUnavailable, err)
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	return ctx.Err()
+}
+
+func validAuditRunRef(value string) bool {
+	if !validAuditText(value) || len(value) > 128 {
+		return false
 	}
-	return nil
+	for i := 0; i < len(value); i++ {
+		char := value[i]
+		if !((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') || char == '_' || char == '-' || char == ':') {
+			return false
+		}
+	}
+	return true
 }
 
 func validAuditText(value string) bool {

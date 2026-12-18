@@ -122,7 +122,7 @@ func executionFixture(t *testing.T) (*DeliveryExecutionService, *memoryDeliverie
 	}
 	repository.now = claim.Lease.ExpiresAt.Add(-time.Second)
 
-	preflight, _, _ := preflightFixture(t)
+	preflight, _ := preflightFixture(t)
 	snapshot := channelRegistryTestSnapshot()
 	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
 	adapter := &fakeChannelAdapter{
@@ -448,34 +448,6 @@ func TestDeliveryExecutionCapsAttemptDeadlineByMaxElapsed(t *testing.T) {
 	}
 	if result.ChannelResult == nil || result.ChannelResult.Outcome != domain.ChannelOutcomeAmbiguous {
 		t.Fatalf("unexpected bounded execution result: %+v", result)
-	}
-}
-
-func TestDeliveryExecutionPreflightSkipPersistsWithoutStartingAttempt(t *testing.T) {
-	service, repository, adapter, claim, event := executionFixture(t)
-	service.preflight.recipients = &fixedRecipientResolver{err: ErrRecipientNotAuthorized}
-
-	result, err := service.Execute(
-		context.Background(), claim, event, "attempt-preflight-skip",
-		0.5, "evidence-preflight-skip",
-	)
-	if err != nil {
-		t.Fatalf("authorization skip should be a completed preflight decision: %v", err)
-	}
-	if result.Action != DeliveryPreflightSkip || result.ReasonCode != "recipient_not_authorized" {
-		t.Fatalf("unexpected preflight result: %+v", result)
-	}
-	if adapter.calls != 0 {
-		t.Fatalf("skipped delivery must not call channel, calls=%d", adapter.calls)
-	}
-	delivery, found, getErr := repository.Get(context.Background(), claim.Delivery.DeliveryID)
-	if getErr != nil || !found || delivery.Status != domain.DeliverySkipped || delivery.AttemptCount != 0 {
-		t.Fatalf("skip must persist without creating Attempt: delivery=%+v found=%v err=%v", delivery, found, getErr)
-	}
-	events := repository.StateEvents(delivery.DeliveryID)
-	if len(events) != 2 || events[1].ReasonCode == nil || *events[1].ReasonCode != "recipient_not_authorized" ||
-		events[1].EvidenceRef == nil || *events[1].EvidenceRef != "evidence-preflight-skip" {
-		t.Fatalf("skip must append its reason and evidence: %+v", events)
 	}
 }
 

@@ -137,8 +137,13 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	return application.StageExecutionSnapshot{
 		Run: run, Stage: stage, AuthenticatedCallerRef: authenticatedCallerRef,
 		OutputRegistryVersion: resolved.OutputRegistryVersion,
-		Parameters:            parameters, InputSnapshotRefs: append([]string(nil), run.InputSnapshotRefs...),
-		RetryPolicy: retryPolicy, ResourcePolicy: cloneStorageResourcePolicySnapshot(resolved.ResourcePolicy),
+		// Parameter scope comes from the persisted resolved template, never from
+		// the mutable registry, so a template edit cannot change how an existing
+		// Run's parameters are routed.
+		ParameterScope:    resolved.ParameterScope,
+		Parameters:        parameters,
+		InputSnapshotRefs: append([]string(nil), run.InputSnapshotRefs...),
+		RetryPolicy:       retryPolicy, ResourcePolicy: cloneStorageResourcePolicySnapshot(resolved.ResourcePolicy),
 	}, nil
 }
 
@@ -260,7 +265,7 @@ func resolveWorkerRetryPolicy(resolved template.ResolvedTemplate, stage domain.S
 		policy.RetryableReasonCodes = append([]string(nil), policy.RetryableReasonCodes...)
 		found = &policy
 	}
-	if found == nil || found.MaxAttempts <= 0 || found.AttemptTimeoutMS <= 0 {
+	if found == nil || found.MaxAttempts <= 0 {
 		return template.RetryPolicy{}, errors.New("Researchflow Stage retry policy is missing or invalid in resolved template")
 	}
 	return *found, nil

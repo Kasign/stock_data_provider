@@ -1,0 +1,443 @@
+package bootstrap
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	"example.com/stock-analysis-flow/internal/quant/storage"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+)
+
+const (
+	QuantDailyBarsProvidersRef = stageport.QuantDailyBarsProvidersRef
+	QuantServicePrincipalRef   = "quant"
+	QuantDataReadScope         = "data:read"
+)
+
+var ErrMixedRunTargetSecurity = errors.New("quant.researchflow.mixed_run_target_security")
+
+// ResearchflowDependencies are the stable cross-module ports and shared resources
+// needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
+// Root-owned bridges; Quant owns all four Stage adapters and their Executors.
+type ResearchflowDependencies struct {
+	DB                          *sql.DB
+	resultRepository            resultRepository
+	DailyBarsSnapshotCreator    quantcontract.DailyBarsCloseSeriesSnapshotCreator
+	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
+	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
+	TradingFactsReader          quantcontract.TradingFactsReader
+	TradingFactsPreparer        quantcontract.TradingFactsPreparer
+	OrderBookFactsPreparer      quantcontract.OrderBookFactsPreparer
+	LimitPoolFactsPreparer      quantcontract.LimitPoolFactsPreparer
+	DailyBarsPreparer           marketdataapp.DailyBarsV2Reader
+	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
+	OrderBookFactsReader        quantcontract.OrderBookFactsReader
+	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
+	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
+	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
+	Now                         func() time.Time
+	DailyBarsProviderCodes      []string
+}
+
+// ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
+type ResearchflowCapabilities struct {
+	declaration            stageport.ModuleCapabilities
+	db                     *sql.DB
+	repository             resultRepository
+	tradingFactsPreparer   quantcontract.TradingFactsPreparer
+	orderBookFactsPreparer quantcontract.OrderBookFactsPreparer
+	limitPoolFactsPreparer quantcontract.LimitPoolFactsPreparer
+	dailyBarsPreparer      marketdataapp.DailyBarsV2Reader
+}
+
+// NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
+// announces at least one DailyBars provider. Quant does not keep its own provider
+// allowlist: the Data inventory is exposed verbatim, so a provider enabled in Data
+// is consumable without a Quant-side code change. With no announced provider,
+// Quant declares no Researchflow capabilities and no partial Risk-only setup.
+func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*ResearchflowCapabilities, error) {
+	providerCodes := make([]string, 0, len(dependencies.DailyBarsProviderCodes))
+	seenProviders := make(map[string]struct{}, len(dependencies.DailyBarsProviderCodes))
+	for _, code := range dependencies.DailyBarsProviderCodes {
+		if strings.TrimSpace(code) == "" || code != strings.TrimSpace(code) {
+			return nil, fmt.Errorf("Quant DailyBars provider inventory contains an invalid Provider Code %q", code)
+		}
+		if _, duplicate := seenProviders[code]; duplicate {
+			return nil, fmt.Errorf("Quant DailyBars provider inventory contains duplicate Provider Code %q", code)
+		}
+		seenProviders[code] = struct{}{}
+		providerCodes = append(providerCodes, code)
+	}
+	if len(providerCodes) == 0 {
+		return nil, nil
+	}
+	if dependencies.DailyBarsSnapshotCreator == nil || dependencies.CloseSeriesSnapshotReader == nil ||
+		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||
+		dependencies.TradingFactsPreparer == nil || dependencies.OrderBookSnapshotCreator == nil || dependencies.OrderBookFactsReader == nil ||
+		dependencies.LimitPoolSnapshotCreator == nil || dependencies.LimitPoolFactsReader == nil ||
+		dependencies.RiskDecisionIDs == nil || dependencies.Now == nil ||
+		(dependencies.DB == nil && dependencies.resultRepository == nil) {
+		return nil, errors.New("Quant Researchflow Bootstrap dependencies are incomplete")
+	}
+	sort.Strings(providerCodes)
+
+	repository := dependencies.resultRepository
+	if repository == nil {
+		var err error
+		repository, err = storage.NewMySQLRepository(dependencies.DB)
+		if err != nil {
+			return nil, fmt.Errorf("create Quant-owned Result Repository: %w", err)
+		}
+	}
+	// 三个日线 Stage 共享同一个 Run-scoped Creator；只复用请求覆盖范围足够的真实 PIT 快照。
+	dailyBarsSnapshotCreator := newRunScopedDailyBarsSnapshotCreator(dependencies.DailyBarsSnapshotCreator, time.Now)
+	smaAdapter, err := newSMA20StageAdapter(
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		repository, dependencies.Now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant SMA20 Stage adapter: %w", err)
+	}
+	factorAdapter, err := newFactorStageAdapter(
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		repository, dependencies.Now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Factor Stage adapter: %w", err)
+	}
+	trendAdapter, err := newTrendStageAdapter(
+		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
+		repository, dependencies.Now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Trend Stage adapter: %w", err)
+	}
+	riskAdapter, err := newRiskStageAdapter(
+		dependencies.TradingFactsSnapshotCreator, dependencies.TradingFactsReader,
+		dependencies.OrderBookSnapshotCreator, dependencies.OrderBookFactsReader,
+		dependencies.LimitPoolSnapshotCreator, dependencies.LimitPoolFactsReader,
+		dependencies.RiskDecisionIDs, repository, dependencies.Now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Risk Stage adapter: %w", err)
+	}
+
+	smaExecutor, err := newQuantSMA20StageExecutor(smaAdapter)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant SMA20 Stage executor: %w", err)
+	}
+	factorExecutor, err := newQuantFactorStageExecutor(factorAdapter)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Factor Stage executor: %w", err)
+	}
+	trendExecutor, err := newQuantTrendStageExecutor(trendAdapter)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Trend Stage executor: %w", err)
+	}
+	riskExecutor, err := newQuantRiskStageExecutor(riskAdapter)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Quant Risk Stage executor: %w", err)
+	}
+
+	identity := func() *stageport.ServiceIdentityRequirement {
+		return &stageport.ServiceIdentityRequirement{
+			PrincipalRef:   QuantServicePrincipalRef,
+			RequiredScopes: []string{QuantDataReadScope},
+		}
+	}
+	declaration := stageport.ModuleCapabilities{
+		ModuleCode: "quant",
+		Stages: []stageport.StageCapability{
+			{Registration: stageport.Registration{StageCode: QuantSMA20StageCode, Executor: smaExecutor}, ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity()},
+			{Registration: stageport.Registration{StageCode: QuantFactorStageCode, Executor: factorExecutor}, ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity()},
+			{Registration: stageport.Registration{StageCode: QuantTrendStageCode, Executor: trendExecutor}, ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity()},
+			{Registration: stageport.Registration{StageCode: QuantRiskStageCode, Executor: riskExecutor}, ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity()},
+		},
+		OutputRegistries: []stageport.OutputRegistryDescriptor{
+			sma20StageOutputDescriptor(), factorStageOutputDescriptor(),
+			trendStageOutputDescriptor(), riskStageOutputDescriptor(),
+		},
+		ResourceInventories: []stageport.ResourceInventory{{
+			PolicyRef: QuantDailyBarsProvidersRef,
+			Kind:      stageport.ResourceInventoryProviderCodes,
+			Values:    append([]string(nil), providerCodes...),
+		}},
+	}
+	if err := declaration.Validate(); err != nil {
+		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
+	}
+	return &ResearchflowCapabilities{
+		declaration: declaration, db: dependencies.DB, repository: repository,
+		tradingFactsPreparer:   dependencies.TradingFactsPreparer,
+		orderBookFactsPreparer: dependencies.OrderBookFactsPreparer,
+		limitPoolFactsPreparer: dependencies.LimitPoolFactsPreparer,
+		dailyBarsPreparer:      dependencies.DailyBarsPreparer,
+	}, nil
+}
+
+// dailyBarsPreparationWindow 合并同一证券多个独立 Stage 的当前视图预准备区间。
+type dailyBarsPreparationWindow struct {
+	symbol string
+	start  string
+	end    string
+	stages []string
+	limit  int
+}
+
+// PrepareRunInputs 在 CreateRun 采样 SystemAsOf 前准备本次 Run 的 Quant 输入。
+// 日线由 Data 负责本地复用、缺口补齐和 Provider fallback；Risk 的交易状态、盘口和
+// 涨跌停池分别提前固化为事实快照。Worker 后续仍按固定 SystemAsOf 读取授权快照。
+func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, parameters json.RawMessage) error {
+	if c == nil {
+		return errors.New("Quant pre-run preparation is unavailable")
+	}
+	if ctx == nil {
+		return errors.New("Quant pre-run preparation context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var envelope struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if len(parameters) == 0 || json.Unmarshal(parameters, &envelope) != nil {
+		return nil
+	}
+	if err := validateRunTargetSecurity(envelope.Stages); err != nil {
+		return err
+	}
+	// 历史 Run 仍需按目标业务日期补齐可恢复的历史事实。
+	// 预准备/入库时间只用于审计，不决定历史事实能否参与目标日期研究。
+	// OrderBook 当前只有实时接口，没有历史日期参数，因此历史 Run 必须跳过它。
+	var historicalRisk struct {
+		TradeDate string `json:"trade_date"`
+	}
+	if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 {
+		_ = json.Unmarshal(rawRisk, &historicalRisk)
+		historicalRisk.TradeDate = strings.TrimSpace(historicalRisk.TradeDate)
+	}
+	historicalRiskRun := historicalRisk.TradeDate != ""
+
+	windows := make(map[string]*dailyBarsPreparationWindow)
+	addWindow := func(stageCode string, raw json.RawMessage) {
+		var input struct {
+			Symbol    string `json:"symbol"`
+			StartDate string `json:"start_date"`
+			EndDate   string `json:"end_date"`
+			Limit     int    `json:"limit"`
+		}
+		if len(raw) == 0 || json.Unmarshal(raw, &input) != nil {
+			return
+		}
+		input.Symbol = strings.TrimSpace(input.Symbol)
+		input.StartDate = strings.TrimSpace(input.StartDate)
+		input.EndDate = strings.TrimSpace(input.EndDate)
+		if input.Symbol == "" || !validPreparationDateRange(input.StartDate, input.EndDate) {
+			return
+		}
+		window := windows[input.Symbol]
+		if window == nil {
+			window = &dailyBarsPreparationWindow{symbol: input.Symbol, start: input.StartDate, end: input.EndDate}
+			windows[input.Symbol] = window
+		} else {
+			if input.StartDate < window.start {
+				window.start = input.StartDate
+			}
+			if input.EndDate > window.end {
+				window.end = input.EndDate
+			}
+		}
+		window.stages = append(window.stages, stageCode)
+		if input.Limit > 0 {
+			window.limit += input.Limit
+		}
+	}
+	addWindow(QuantSMA20StageCode, envelope.Stages[QuantSMA20StageCode])
+	addWindow(QuantFactorStageCode, envelope.Stages[QuantFactorStageCode])
+	addWindow(QuantTrendStageCode, envelope.Stages[QuantTrendStageCode])
+
+	if len(windows) > 0 {
+		if c.dailyBarsPreparer == nil {
+			slog.Warn("Quant DailyBars pre-run preparation is unavailable; continuing Run creation",
+				"stage_codes", []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode})
+		} else {
+			symbols := make([]string, 0, len(windows))
+			for symbol := range windows {
+				symbols = append(symbols, symbol)
+			}
+			sort.Strings(symbols)
+			for _, symbol := range symbols {
+				window := windows[symbol]
+				snapshot, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
+					Symbol: symbol, StartDate: window.start, EndDate: window.end, Limit: window.limit,
+					AdjustmentBasis:        marketdataapp.AdjustmentNone,
+					SystemObservedAtCutoff: nil,
+				})
+				if err != nil {
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return ctxErr
+					}
+					slog.Warn("Quant DailyBars pre-run preparation failed; continuing Run creation",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
+						"stage_codes", window.stages, "adjustment_basis", marketdataapp.AdjustmentNone, "error", err)
+				} else if len(snapshot.Bars) == 0 {
+					slog.Warn("Quant DailyBars pre-run preparation returned no bars",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
+						"stage_codes", window.stages, "quality_status", snapshot.QualityStatus,
+						"warnings", snapshot.Warnings)
+				} else {
+					slog.Info("Quant DailyBars pre-run preparation completed",
+						"symbol", symbol, "start_date", window.start, "end_date", window.end, "limit", window.limit,
+						"stage_codes", window.stages, "bar_count", len(snapshot.Bars),
+						"quality_status", snapshot.QualityStatus, "warnings", snapshot.Warnings,
+						"adjustment_basis", marketdataapp.AdjustmentNone)
+				}
+			}
+		}
+	}
+
+	// Risk 的三类事实都在 Run.SystemAsOf 固定前准备。每类独立尝试，单一来源失败
+	// 只影响 Risk 对应事实，不阻断 Run 或其他 Stage；Stage 执行时复用已持久化快照。
+	var riskInput struct {
+		Symbol    string `json:"symbol"`
+		TradeDate string `json:"trade_date"`
+	}
+	if rawRisk := envelope.Stages[QuantRiskStageCode]; len(rawRisk) > 0 &&
+		json.Unmarshal(rawRisk, &riskInput) == nil {
+		riskInput.Symbol = strings.TrimSpace(riskInput.Symbol)
+		riskInput.TradeDate = strings.TrimSpace(riskInput.TradeDate)
+		if riskInput.Symbol != "" && validPreparationDateRange(riskInput.TradeDate, riskInput.TradeDate) {
+			prepareRiskFact := func(kind string, prepare func() error) error {
+				if prepare == nil {
+					return nil
+				}
+				if err := prepare(); err != nil {
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return ctxErr
+					}
+					slog.Warn("Quant Risk pre-run fact preparation failed; continuing Run creation",
+						"stage_code", QuantRiskStageCode, "fact_kind", kind,
+						"symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate, "error", err)
+					return nil
+				}
+				slog.Info("Quant Risk pre-run fact preparation completed",
+					"stage_code", QuantRiskStageCode, "fact_kind", kind,
+					"symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
+				return nil
+			}
+			if c.tradingFactsPreparer != nil {
+				if err := prepareRiskFact("trading_status", func() error {
+					return c.tradingFactsPreparer.PrepareTradingFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+				}); err != nil {
+					return err
+				}
+			}
+			if !historicalRiskRun && c.orderBookFactsPreparer != nil {
+				if err := prepareRiskFact("order_book", func() error {
+					return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
+				}); err != nil {
+					return err
+				}
+			} else if historicalRiskRun {
+				slog.Info("Quant historical Run skips OrderBook preparation because the Provider exposes only current data",
+					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
+			}
+			if c.limitPoolFactsPreparer != nil {
+				if err := prepareRiskFact("limit_pool", func() error {
+					return c.limitPoolFactsPreparer.PrepareLimitPoolFacts(ctx, riskInput.Symbol, riskInput.TradeDate)
+				}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validateRunTargetSecurity prevents one Run from combining facts for different securities.
+// Stage parameters remain the source of the symbol; this check only enforces their shared target.
+func validateRunTargetSecurity(stages map[string]json.RawMessage) error {
+	stageCodes := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode}
+	target, targetStage := "", ""
+	for _, stageCode := range stageCodes {
+		raw := stages[stageCode]
+		if len(raw) == 0 {
+			continue
+		}
+		var input struct {
+			Symbol string `json:"symbol"`
+		}
+		if json.Unmarshal(raw, &input) != nil {
+			continue // The owning Stage reports malformed parameters during execution.
+		}
+		symbol := strings.TrimSpace(input.Symbol)
+		if symbol == "" {
+			continue
+		}
+		if target == "" {
+			target, targetStage = symbol, stageCode
+			continue
+		}
+		if symbol != target {
+			return fmt.Errorf("%w: %s=%s, %s=%s", ErrMixedRunTargetSecurity, targetStage, target, stageCode, symbol)
+		}
+	}
+	return nil
+}
+
+func validPreparationDateRange(start, end string) bool {
+	startDate, startErr := time.Parse("2006-01-02", start)
+	endDate, endErr := time.Parse("2006-01-02", end)
+	return startErr == nil && endErr == nil && !startDate.After(endDate)
+}
+
+// ResearchflowStageResultTypes exposes the Quant-owned StageCode -> Envelope ResultType
+// binding consumed by the Researchflow consumers. The mapping is derived from
+// Quant's Stage constants and is returned as a defensive copy.
+func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]string {
+	if c == nil {
+		return map[string]string{}
+	}
+	return map[string]string{
+		quantstage.SMA20StageCode:  "indicator",
+		quantstage.FactorStageCode: "factor",
+		quantstage.TrendStageCode:  "trend",
+		quantstage.RiskStageCode:   "risk",
+	}
+}
+
+// Declaration returns a defensive copy of the module-owned capability contract.
+func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
+	if c == nil {
+		return stageport.ModuleCapabilities{}
+	}
+	declaration := c.declaration
+	declaration.Stages = append([]stageport.StageCapability(nil), c.declaration.Stages...)
+	for i := range declaration.Stages {
+		declaration.Stages[i].ResourcePolicyRefs = append([]string(nil), c.declaration.Stages[i].ResourcePolicyRefs...)
+		if identity := c.declaration.Stages[i].ServiceIdentity; identity != nil {
+			copyIdentity := *identity
+			copyIdentity.RequiredScopes = append([]string(nil), identity.RequiredScopes...)
+			declaration.Stages[i].ServiceIdentity = &copyIdentity
+		}
+	}
+	declaration.OutputRegistries = append([]stageport.OutputRegistryDescriptor(nil), c.declaration.OutputRegistries...)
+	for i := range declaration.OutputRegistries {
+		declaration.OutputRegistries[i].Entries = append([]stageport.OutputEntry(nil), c.declaration.OutputRegistries[i].Entries...)
+	}
+	declaration.ResourceInventories = append([]stageport.ResourceInventory(nil), c.declaration.ResourceInventories...)
+	for i := range declaration.ResourceInventories {
+		declaration.ResourceInventories[i].Values = append([]string(nil), c.declaration.ResourceInventories[i].Values...)
+	}
+	return declaration
+}

@@ -139,7 +139,6 @@ func TestAssessDeliveryConsistency(t *testing.T) {
 func TestDeliveryConsistencyResultDoesNotExposeSensitiveReferences(t *testing.T) {
 	delivery := validDeliveryForRepository()
 	secretDeliveryRef := delivery.DeliveryID
-	secretRecipientRef := delivery.RecipientRef
 	secretPayloadFingerprint := delivery.PayloadFingerprint
 	evidence := "private-evidence-reference"
 	providerMessage := "private-provider-message"
@@ -167,7 +166,7 @@ func TestDeliveryConsistencyResultDoesNotExposeSensitiveReferences(t *testing.T)
 		t.Fatal(err)
 	}
 	for _, forbidden := range []string{
-		secretDeliveryRef, secretRecipientRef, secretPayloadFingerprint,
+		secretDeliveryRef, secretPayloadFingerprint,
 		evidence, providerMessage, actor, request,
 	} {
 		if forbidden != "" && strings.Contains(string(encoded), forbidden) {

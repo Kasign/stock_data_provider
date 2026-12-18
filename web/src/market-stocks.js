@@ -32,7 +32,7 @@ export function bindMarketStocks(getSettings, onSelectStock) {
     body.replaceChildren();
     const row = element("tr");
     const cell = element("td", "table-empty", message);
-    cell.colSpan = 10;
+    cell.colSpan = 11;
     row.append(cell);
     body.append(row);
   }
@@ -63,17 +63,20 @@ export function bindMarketStocks(getSettings, onSelectStock) {
       const row = element("tr"), stockCell = element("td");
       stockCell.append(element("strong", "market-stocks-stock-name", name), element("small", "market-stocks-stock-symbol", symbol || "代码未报告"));
       row.append(stockCell);
+      row.append(element("td", "", displayNumber(quote?.current_price, formatPrice)));
       const change = finiteNumberOrNull(quote?.change_percent);
       const changeClass = change === null ? "" : change > 0 ? "positive" : change < 0 ? "negative" : "";
+      row.append(element("td", changeClass, displayNumber(quote?.change_percent, formatPercent)));
+      const fiveDay = finiteNumberOrNull(item?.change_percent_5d);
+      const fiveDayClass = fiveDay === null ? "" : fiveDay > 0 ? "positive" : fiveDay < 0 ? "negative" : "";
+      row.append(element("td", "stocks-v5-analysis-col " + fiveDayClass, fiveDay === null ? "—" : formatPercent(fiveDay)));
       [
-        displayNumber(quote?.current_price, formatPrice),
-        displayNumber(quote?.change_percent, formatPercent),
         displayNumber(quote?.amount, formatCompact),
         displayNumber(quote?.turnover_rate, formatPercent),
         displayNumber(quote?.volume_ratio, (value) => value.toFixed(2)),
         displayNumber(item?.ma5, formatPrice),
         displayNumber(item?.ma20, formatPrice)
-      ].forEach((value, index) => row.append(element("td", index === 1 ? changeClass : "", value)));
+      ].forEach((value) => row.append(element("td", "", value)));
       const quality = item?.quality_status || quote?.quality_status || "unknown";
       const qualityCell = element("td");
       const qualityPill = element("span", "mini-quality mini-quality-" + String(quality).toLowerCase(), qualityLabel(quality));
@@ -189,6 +192,12 @@ export function bindMarketStocks(getSettings, onSelectStock) {
   $("#market-stocks-next")?.addEventListener("click", () => { if (state.hasNext) void loadPage(state.page + 1); });
   $("#market-stocks-page-size")?.addEventListener("change", () => { void loadPage(1); });
   $("#market-stocks-adjustment")?.addEventListener("change", () => { if (state.hasResult) void loadPage(1); });
+  $("#toggle-market-stocks-analysis")?.addEventListener("click", () => {
+    const toggle = $("#toggle-market-stocks-analysis");
+    const visible = document.body.classList.toggle("stocks-v5-analysis-on");
+    toggle?.setAttribute("aria-pressed", String(visible));
+    if (toggle) toggle.textContent = visible ? "隐藏分析列" : "分析列";
+  });
   $("#market-stocks-body")?.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-market-stock-symbol]");
     if (!button || !button.dataset.marketStockSymbol || typeof onSelectStock !== "function") return;

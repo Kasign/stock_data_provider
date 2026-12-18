@@ -31,7 +31,8 @@ type storageProbeStub struct {
 	schemaErr error
 }
 
-func (s storageProbeStub) Ping(context.Context) error { return s.pingErr }
+func (s storageProbeStub) Ping(context.Context) error    { return s.pingErr }
+func (s storageProbeStub) RequiredSchemaTableCount() int { return 14 }
 func (s storageProbeStub) MissingSchemaTables(context.Context) ([]string, error) {
 	return append([]string(nil), s.missing...), s.schemaErr
 }
@@ -137,6 +138,34 @@ func TestSourceEndpointCheckSkipsUnregisteredEndpoint(t *testing.T) {
 	}
 }
 
+func TestSourceEndpointCheckAcceptsAllConfiguredAccessMethods(t *testing.T) {
+	for _, method := range []domain.AccessMethod{
+		domain.AccessRSS, domain.AccessLicensedFeed, domain.AccessOfficialAPI,
+	} {
+		t.Run(string(method), func(t *testing.T) {
+			registration := app.SourceEndpointRegistration{
+				SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
+				URL:          "https://feeds.example.com/endpoint",
+				AccessMethod: method, SourcePolicyVersionID: "source-policy-v1",
+				URLPolicy: domain.SourceURLPolicy{
+					AllowedSchemes: []string{"https"},
+					AllowedHosts:   []string{"feeds.example.com"},
+				},
+			}
+			check := SourceEndpointCheck(sourceCatalogStub{registration: registration}, "source-1", "endpoint-1", true)
+			report, err := (platformdiag.Runner{}).Run(context.Background(), []platformdiag.Check{check})
+			if err != nil {
+				t.Fatal(err)
+			}
+			observation := report.Results[0].Observation
+			if observation.Status != platformdiag.StatusHealthy ||
+				observation.Attributes["access_method"] != string(method) {
+				t.Fatalf("observation=%+v, want healthy access method %q", observation, method)
+			}
+		})
+	}
+}
+
 func TestSourceEndpointCheckDoesNotExposeCatalogErrors(t *testing.T) {
 	check := SourceEndpointCheck(sourceCatalogStub{err: errors.New("private catalog connection details")}, "source-1", "endpoint-1", true)
 	report, err := (platformdiag.Runner{}).Run(context.Background(), []platformdiag.Check{check})
@@ -158,7 +187,7 @@ func TestStorageChecksReportHealthyAndIncompleteSchema(t *testing.T) {
 	}
 	healthySchema := healthyReport.Results[1].Observation
 	if healthySchema.Status != platformdiag.StatusHealthy ||
-		healthySchema.Attributes["required_tables"] != "10" {
+		healthySchema.Attributes["required_tables"] != "14" {
 		t.Fatalf("healthy schema=%+v, want all 10 News tables", healthySchema)
 	}
 
@@ -533,7 +562,7 @@ func TestSourceEndpointCheckFailsClosedForUnsafeRegistrations(t *testing.T) {
 			name: "unsupported access method",
 			registration: func() app.SourceEndpointRegistration {
 				value := valid
-				value.AccessMethod = domain.AccessOfficialAPI
+				value.AccessMethod = domain.AccessScriptedWeb
 				return value
 			}(),
 			wantStatus: platformdiag.StatusSkipped,
@@ -662,6 +691,8 @@ func (p cancellationStorageProbe) Ping(context.Context) error {
 	return context.Canceled
 }
 
+func (p cancellationStorageProbe) RequiredSchemaTableCount() int { return 14 }
+
 func (p cancellationStorageProbe) MissingSchemaTables(context.Context) ([]string, error) {
 	p.cancel()
 	return nil, context.Canceled
@@ -744,6 +775,8 @@ func (p *countingStorageProbe) Ping(context.Context) error {
 	p.pingCalls++
 	return nil
 }
+
+func (p *countingStorageProbe) RequiredSchemaTableCount() int { return 14 }
 
 func (p *countingStorageProbe) MissingSchemaTables(context.Context) ([]string, error) {
 	p.schemaCalls++

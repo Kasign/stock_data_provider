@@ -28,6 +28,8 @@ func (s *evidencePITRepositoryStub) ListEvidenceVersionsAt(context.Context, List
 	return s.records, s.err
 }
 
+func timePointer(value time.Time) *time.Time { return &value }
+
 func evidencePITRecords(asOf time.Time) []EvidencePITRecord {
 	older := asOf.Add(-2 * time.Minute)
 	newer := asOf.Add(-time.Minute)
@@ -35,10 +37,12 @@ func evidencePITRecords(asOf time.Time) []EvidencePITRecord {
 		{
 			Observation: domain.Observation{ID: "observation-2", NewsID: "news-2", ObservedAt: newer},
 			Version:     domain.NewsItemVersion{ID: "version-2", NewsID: "news-2", ObservationID: "observation-2", ObservedAt: newer},
+			AvailableAt: timePointer(asOf.Add(-3 * time.Minute)),
 		},
 		{
 			Observation: domain.Observation{ID: "observation-1", NewsID: "news-1", ObservedAt: older},
 			Version:     domain.NewsItemVersion{ID: "version-1", NewsID: "news-1", ObservationID: "observation-1", ObservedAt: older},
+			AvailableAt: timePointer(asOf.Add(-4 * time.Minute)),
 		},
 	}
 }
@@ -104,6 +108,24 @@ func TestCreateEvidenceSnapshotForQueryRejectsOversizedAndInvalidPITResults(t *t
 		}
 		if store.calls != 0 {
 			t.Fatalf("oversized PIT result reached snapshot storage: %d", store.calls)
+		}
+	})
+
+	t.Run("late observed historical version", func(t *testing.T) {
+		record := evidencePITRecords(request.SystemAsOf)[0]
+		lateObservation := request.SystemAsOf.Add(time.Second)
+		record.Observation.ObservedAt = lateObservation
+		record.Version.ObservedAt = lateObservation
+		query := &evidencePITRepositoryStub{records: []EvidencePITRecord{record}}
+		store := &evidenceSnapshotRepositoryStub{}
+		service, _ := NewCreateEvidenceSnapshotForQuery(query, store, func() string { return "snapshot-late-observed" })
+		service.now = func() time.Time { return now }
+		snapshot, err := service.Execute(context.Background(), request)
+		if err != nil {
+			t.Fatalf("late-collected historical evidence was rejected: %v", err)
+		}
+		if len(snapshot.Items) != 1 || !snapshot.Items[0].SystemObservedAt.Equal(lateObservation) {
+			t.Fatalf("audit observation time was not preserved: %+v", snapshot.Items)
 		}
 	})
 

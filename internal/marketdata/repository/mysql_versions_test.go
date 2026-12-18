@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -73,9 +74,12 @@ func TestShouldRecordRevisionComparesOnlyLatestVersion(t *testing.T) {
 
 func TestFundamentalsRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 	fetched := time.Date(2026, 10, 28, 2, 0, 0, 0, time.UTC)
+	fetchedAt := fetched
+	observedAt := fetched.Add(time.Second)
 	snapshot := model.FundamentalsSnapshot{
 		Symbol: "600519.SH", Year: 2026, Quarter: 2, HasData: true,
 		Sections: []model.FundamentalSection{{
+			FetchedAt: &fetchedAt, SystemObservedAt: &observedAt,
 			Category: "profitability", ReportDate: "2026-06-30", PublicationDate: "2026-08-29",
 			HasData: true, QualityStatus: model.QualityValid,
 			Metrics: []model.FundamentalMetric{{Key: "roe", Name: "净资产收益率", Value: 0.12, Unit: "ratio", SourceField: "roe"}},
@@ -87,6 +91,10 @@ func TestFundamentalsRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot.FetchedAt = fetched.Add(time.Hour)
+	sectionFetchedAt := fetched.Add(2 * time.Hour)
+	sectionObservedAt := fetched.Add(3 * time.Hour)
+	snapshot.Sections[0].FetchedAt = &sectionFetchedAt
+	snapshot.Sections[0].SystemObservedAt = &sectionObservedAt
 	second, err := fundamentalsRevisionHash(snapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -190,22 +198,58 @@ func TestFundamentalsRevisionHashNormalizesEquivalentOffsetInstants(t *testing.T
 	}
 }
 
-func TestMarketDataMigrationDefinitionsExposeImmutableVersionedHistory(t *testing.T) {
+func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 	migrations := MigrationDefinitions()
-	if len(migrations) != 5 {
-		t.Fatalf("migration count = %d, want four published/compatibility versions plus calendar snapshot V5", len(migrations))
+	// V1 是已部署库的历史基线，修改任一语句都会改变 checksum 并让启动校验失败；
+	// 后续结构变更只能追加版本。V2 为共享快照表增加 payload_kind 分流列。
+	if len(migrations) != 3 || migrations[0].Version != 1 || len(migrations[0].Statements) != 17 ||
+		migrations[1].Version != 2 || len(migrations[1].Statements) != 1 ||
+		migrations[2].Version != 3 || len(migrations[2].Statements) != 8 {
+		t.Fatalf("migration baseline = %#v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", migrations)
 	}
-	for index := 0; index < 3; index++ {
-		if migrations[index].Version != uint64(index+1) || len(migrations[index].Statements) == 0 || len(migrations[index].Operations) != 0 {
-			t.Fatalf("published migration %d changed unexpectedly: %+v", index+1, migrations[index])
+	schema := strings.Join(migrations[0].Statements, "\n")
+	for _, table := range []string{
+		"market_data_provider_probe_runs", "market_data_sentiment_snapshots", "market_data_quotes",
+		"market_data_daily_bars", "market_data_daily_bar_versions", "market_data_fundamental_versions",
+		"market_data_security_trading_status_versions", "market_data_adjustment_factor_versions",
+		"market_data_corporate_action_versions", "market_data_valuation_versions",
+		"market_data_trading_calendar_snapshots", "market_data_daily_bars_close_series_snapshots",
+		"market_data_authorization_policy_versions", "market_data_current_authorization_policy_versions",
+		"market_data_authorization_decisions", "market_data_authorization_revocations",
+		"market_data_authorization_policy_publications",
+	} {
+		if !strings.Contains(schema, "CREATE TABLE "+table+" (") {
+			t.Errorf("baseline is missing table %s", table)
 		}
 	}
-	compatibility := migrations[3]
-	if compatibility.Version != 4 || len(compatibility.Statements) != 0 || len(compatibility.Operations) != 4 {
-		t.Fatalf("compatibility migration must contain four idempotent operations only: %+v", compatibility)
+	for _, fragment := range []string{
+		"source_version VARCHAR(128) NOT NULL DEFAULT ''",
+		"idx_market_adjustment_factor_version_asof",
+		"volume_ratio DECIMAL(16,8) NULL",
+		"turnover_rate DECIMAL(16,8) NULL",
+		"idx_market_bar_revision_identity_asof",
+		"idx_market_fundamental_identity_asof",
+		"FOREIGN KEY (policy_type, policy_ref, policy_version)",
+		"FOREIGN KEY (authorization_ref) REFERENCES market_data_authorization_decisions",
+	} {
+		if !strings.Contains(schema, fragment) {
+			t.Errorf("baseline is missing final schema fragment %q", fragment)
+		}
 	}
-	calendar := migrations[4]
-	if calendar.Version != 5 || len(calendar.Statements) != 1 || len(calendar.Operations) != 0 {
-		t.Fatalf("calendar snapshot migration V5 must contain one additive table creation: %+v", calendar)
+	seed := strings.Join(migrations[2].Statements, "\n")
+	for _, policyRef := range []string{"dailybars-v2-access", "security-status-facts-access", "order-book-facts-access", "limit-pool-facts-access"} {
+		if !strings.Contains(seed, policyRef) {
+			t.Errorf("built-in policy seed is missing %s", policyRef)
+		}
+	}
+	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "WHERE NOT EXISTS", "market_data_current_authorization_policy_versions"} {
+		if !strings.Contains(seed, fragment) {
+			t.Errorf("built-in policy seed is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"IF NOT EXISTS", "ALTER TABLE", "UPDATE market_data_", "uq_market_bar_revision_content", "uq_market_fundamental_revision_content"} {
+		if strings.Contains(strings.ToUpper(schema), strings.ToUpper(forbidden)) {
+			t.Errorf("fresh baseline contains obsolete migration fragment %q", forbidden)
+		}
 	}
 }

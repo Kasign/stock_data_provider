@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
+	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
@@ -23,22 +24,23 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open MariaDB: %v", err)
 	}
-	if err := store.Migrate(ctx); err != nil {
+	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
 		store.Close()
 		t.Fatalf("first migration: %v", err)
 	}
-	if err := store.Migrate(ctx); err != nil {
+	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
 		store.Close()
 		t.Fatalf("idempotent migration: %v", err)
 	}
 
 	symbol := fmt.Sprintf("T%014d", time.Now().UnixNano()%100000000000000)
 	availableAt := time.Now().UTC().Add(-time.Minute)
-	fetchedAt := time.Now().UTC()
+	fetchedAt := time.Now().UTC().Add(-2 * time.Second)
+	observedAt := fetchedAt.Add(time.Second)
 	factorV1 := model.AdjustmentFactor{
 		Symbol: symbol, TradeDate: "2026-10-29", Factor: 1.25,
 		Source: "integration-fixture", SourceVersion: "v1",
-		AvailableAt: &availableAt, FetchedAt: fetchedAt, QualityStatus: model.QualityDegraded,
+		AvailableAt: &availableAt, FetchedAt: fetchedAt, SystemObservedAt: &observedAt, QualityStatus: model.QualityDegraded,
 	}
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factorV1}); err != nil {
 		store.Close()
@@ -57,33 +59,30 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 		store.Close()
 		t.Fatalf("first factor revision should remain stable: rows=%+v err=%v", firstFactors, err)
 	}
-	if firstFactors[0].SystemObservedAt == nil {
+	if firstFactors[0].SystemObservedAt == nil || !firstFactors[0].SystemObservedAt.Equal(observedAt) ||
+		firstFactors[0].RecordedAt == nil || !firstFactors[0].RecordedAt.After(observedAt) {
 		store.Close()
-		t.Fatal("factor query must restore system observation timestamp")
+		t.Fatalf("factor query must preserve source observation and distinct DB insertion timestamps: %+v", firstFactors[0])
 	}
 
-	time.Sleep(3 * time.Millisecond)
 	factorV2 := factorV1
 	factorV2.Factor = 1.5
 	factorV2.SourceVersion = "v2"
 	factorV2.FetchedAt = time.Now().UTC()
+	factorV2.SystemObservedAt = nil
+	// 版本切换按来源可证明的业务可用时间判断，不使用系统入库时间。
+	v2AvailableAt := firstAsOf.Add(time.Second)
+	factorV2.AvailableAt = &v2AvailableAt
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factorV2}); err != nil {
 		store.Close()
 		t.Fatalf("save revised factor: %v", err)
 	}
-	secondAsOf := time.Now().UTC()
+	secondAsOf := v2AvailableAt.Add(time.Second)
 	secondFactors, err := store.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf)
-	if err != nil || len(secondFactors) != 2 {
+	if err != nil || len(secondFactors) != 1 ||
+		secondFactors[0].Factor != 1.5 || secondFactors[0].SourceVersion != "v2" {
 		store.Close()
-		t.Fatalf("independent source-version factor histories should both be returned: rows=%+v err=%v", secondFactors, err)
-	}
-	versions := make(map[string]float64, len(secondFactors))
-	for _, factor := range secondFactors {
-		versions[factor.SourceVersion] = factor.Factor
-	}
-	if versions["v1"] != 1.25 || versions["v2"] != 1.5 {
-		store.Close()
-		t.Fatalf("source-version factor histories must remain independently queryable: rows=%+v", secondFactors)
+		t.Fatalf("latest source-available factor revision should replace the earlier adapter revision: rows=%+v err=%v", secondFactors, err)
 	}
 	historicalFactors, err := store.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", firstAsOf)
 	if err != nil || len(historicalFactors) != 1 || historicalFactors[0].Factor != 1.25 {
@@ -169,12 +168,17 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 	action.CashDividendCNY = &cashV2
 	action.SourceVersion = "v2"
 	action.FetchedAt = time.Now().UTC()
+	// 修订版本必须使用独立、可验证且晚于 v1 的业务可用时间；
+	// 不能复用 v1 的 AvailableAt，否则历史截止点无法区分两个内容版本。
+	actionV2AvailableAt := actionFirstAsOf.Add(time.Second)
+	action.AvailableAt = &actionV2AvailableAt
 	time.Sleep(3 * time.Millisecond)
 	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
 		store.Close()
 		t.Fatalf("save revised corporate action: %v", err)
 	}
-	actionSecondAsOf := time.Now().UTC()
+	// 截止点必须晚于 v2 的来源可用时间，不能只晚于本地采集时间。
+	actionSecondAsOf := actionV2AvailableAt.Add(time.Second)
 	oldActions, err := store.ListCorporateActionsAsOf(ctx, symbol, "", "", actionFirstAsOf)
 	if err != nil || len(oldActions) != 1 || oldActions[0].CashDividendCNY == nil || *oldActions[0].CashDividendCNY != 0.5 {
 		store.Close()
@@ -255,8 +259,14 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 		t.Fatalf("PIT daily-bar query must use the same inclusive date bounds: bars=%+v err=%v", barsAsOf, err)
 	}
 	barsBeforeObservation, err := store.ListBarsAsOf(ctx, symbol, "2026-10-20", "2026-10-21", model.AdjustmentNone, barFetchedAt.Add(-time.Second), 0)
-	if err != nil || len(barsBeforeObservation) != 0 {
-		t.Fatalf("PIT daily-bar query must exclude revisions recorded after as_of: bars=%+v err=%v", barsBeforeObservation, err)
+	if err != nil || len(barsBeforeObservation) != 2 {
+		t.Fatalf("historical daily-bar query must retain real trade-date facts collected after the research cutoff: bars=%+v err=%v", barsBeforeObservation, err)
+	}
+	for _, bar := range barsBeforeObservation {
+		if bar.SystemObservedAt == nil || !bar.SystemObservedAt.Equal(barFetchedAt) ||
+			bar.RecordedAt == nil || !bar.RecordedAt.After(*bar.SystemObservedAt) {
+			t.Fatalf("daily-bar fetched/observed/recorded times must remain distinct audit fields: %+v", bar)
+		}
 	}
 
 	// Fundamentals：验证来源修订、available_at 精确时间和 as_of 历史版本读取。
@@ -292,15 +302,17 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if fundamentalRevisionCount != 1 {
 		t.Fatalf("identical fundamentals content must produce one revision, got %d", fundamentalRevisionCount)
 	}
-	fundamentalsFirstAsOf := time.Now().UTC()
-	time.Sleep(5 * time.Millisecond)
 	fundamentalAvailableAtV2 := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
+	// 研究截止点早于 v2 的来源可用时间；即使 v2 在截止点之后才采集入库，也必须保留为候选审计记录。
+	fundamentalsFirstAsOf := fundamentalAvailableAtV2.Add(-time.Second)
+	time.Sleep(5 * time.Millisecond)
 	fundamentalValueV2 := 120.0
 	fundamentalV2 := fundamentalV1
 	fundamentalV2.SourceVersion = "integration-fundamentals-v2"
 	fundamentalV2.FetchedAt = time.Now().UTC()
 	fundamentalV2.Sections = append([]model.FundamentalSection(nil), fundamentalV1.Sections...)
 	fundamentalV2.Sections[0].AvailableAt = &fundamentalAvailableAtV2
+	fundamentalV2.Sections[0].PublicationDate = "2026-11-10"
 	fundamentalV2.Sections[0].Metrics = append([]model.FundamentalMetric(nil), fundamentalV1.Sections[0].Metrics...)
 	fundamentalV2.Sections[0].Metrics[0].Value = fundamentalValueV2
 	if err := store.SaveFundamentals(ctx, &fundamentalV2); err != nil {
@@ -314,21 +326,29 @@ WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
 	if fundamentalRevisionCount != 2 {
 		t.Fatalf("changed fundamentals content must create a second revision, got %d", fundamentalRevisionCount)
 	}
+	fundamentalsCandidates, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsFirstAsOf)
+	if err != nil || len(fundamentalsCandidates) != 2 {
+		t.Fatalf("fundamentals repository must retain both source revisions for business-time selection, rows=%+v err=%v", fundamentalsCandidates, err)
+	}
+	var foundV1, foundV2 bool
+	for _, candidate := range fundamentalsCandidates {
+		switch candidate.SourceVersion {
+		case fundamentalV1.SourceVersion:
+			foundV1 = candidate.Sections[0].Metrics[0].Value == fundamentalValueV1 &&
+				candidate.Sections[0].AvailableAt != nil &&
+				candidate.Sections[0].AvailableAt.Equal(fundamentalAvailableAtV1)
+		case fundamentalV2.SourceVersion:
+			foundV2 = candidate.Sections[0].Metrics[0].Value == fundamentalValueV2 &&
+				candidate.Sections[0].AvailableAt != nil &&
+				candidate.Sections[0].AvailableAt.Equal(fundamentalAvailableAtV2) &&
+				candidate.SystemObservedAt != nil && candidate.SystemObservedAt.After(fundamentalsFirstAsOf) &&
+				candidate.RecordedAt != nil && candidate.RecordedAt.After(*candidate.SystemObservedAt)
+		}
+	}
+	if !foundV1 || !foundV2 {
+		t.Fatalf("repository must retain exact source availability and post-cutoff observation audit for both revisions: rows=%+v", fundamentalsCandidates)
+	}
 	fundamentalsSecondAsOf := time.Now().UTC()
-	fundamentalsBeforeRevision, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsFirstAsOf)
-	if err != nil || len(fundamentalsBeforeRevision) != 1 ||
-		fundamentalsBeforeRevision[0].SourceVersion != fundamentalV1.SourceVersion ||
-		fundamentalsBeforeRevision[0].Sections[0].Metrics[0].Value != fundamentalValueV1 ||
-		fundamentalsBeforeRevision[0].Sections[0].AvailableAt == nil ||
-		!fundamentalsBeforeRevision[0].Sections[0].AvailableAt.Equal(fundamentalAvailableAtV1) {
-		t.Fatalf("fundamentals as_of must preserve the first source revision and exact available_at: rows=%+v err=%v", fundamentalsBeforeRevision, err)
-	}
-	fundamentalsAfterRevision, err := store.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsSecondAsOf)
-	if err != nil || len(fundamentalsAfterRevision) != 1 ||
-		fundamentalsAfterRevision[0].SourceVersion != fundamentalV2.SourceVersion ||
-		fundamentalsAfterRevision[0].Sections[0].Metrics[0].Value != fundamentalValueV2 {
-		t.Fatalf("fundamentals as_of must select the latest recorded revision: rows=%+v err=%v", fundamentalsAfterRevision, err)
-	}
 
 	// Valuations：验证批量请求指纹、来源修订和 as_of 版本选择。
 	peV1 := 12.5
@@ -373,6 +393,8 @@ WHERE request_fingerprint=? AND source=?`,
 	valuationV2 := valuationV1
 	valuationV2.SourceVersion = "integration-valuations-v2"
 	valuationV2.FetchedAt = time.Now().UTC()
+	// 新内容版本必须记录自己的首次观察时间，不能继承上一版本的观察时间。
+	valuationV2.SystemObservedAt = nil
 	valuationV2.Items = append([]model.ValuationItem(nil), valuationV1.Items...)
 	valuationV2.Items[0].PETTM = &peV2
 	valuationV2.Items[0].SourceVersion = valuationV2.SourceVersion
@@ -389,21 +411,25 @@ WHERE request_fingerprint=? AND source=?`,
 		t.Fatalf("changed valuation content must create a second revision, got %d", valuationRevisionCount)
 	}
 	valuationsSecondAsOf := time.Now().UTC()
-	valuationsBeforeRevision, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsFirstAsOf)
-	if err != nil || len(valuationsBeforeRevision) != 1 ||
-		valuationsBeforeRevision[0].SourceVersion != valuationV1.SourceVersion ||
-		len(valuationsBeforeRevision[0].Items) != 1 ||
-		valuationsBeforeRevision[0].Items[0].PETTM == nil ||
-		*valuationsBeforeRevision[0].Items[0].PETTM != peV1 {
-		t.Fatalf("valuations as_of must preserve the first source revision: rows=%+v err=%v", valuationsBeforeRevision, err)
+	// 仓储保留全部来源修订与 recorded_at 审计信息；历史业务版本由 Service 按 ProviderTimestamp/ProviderReportDate 筛选。
+	valuationCandidates, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsFirstAsOf)
+	if err != nil || len(valuationCandidates) != 2 {
+		t.Fatalf("valuation repository must retain both revisions for source-business-time selection, rows=%+v err=%v", valuationCandidates, err)
 	}
-	valuationsAfterRevision, err := store.ListValuationsAsOf(ctx, []string{symbol}, valuationsSecondAsOf)
-	if err != nil || len(valuationsAfterRevision) != 1 ||
-		valuationsAfterRevision[0].SourceVersion != valuationV2.SourceVersion ||
-		len(valuationsAfterRevision[0].Items) != 1 ||
-		valuationsAfterRevision[0].Items[0].PETTM == nil ||
-		*valuationsAfterRevision[0].Items[0].PETTM != peV2 {
-		t.Fatalf("valuations as_of must select the latest recorded revision: rows=%+v err=%v", valuationsAfterRevision, err)
+	var foundValuationV1, foundValuationV2 bool
+	for _, candidate := range valuationCandidates {
+		switch candidate.SourceVersion {
+		case valuationV1.SourceVersion:
+			foundValuationV1 = len(candidate.Items) == 1 && candidate.Items[0].PETTM != nil && *candidate.Items[0].PETTM == peV1
+		case valuationV2.SourceVersion:
+			foundValuationV2 = len(candidate.Items) == 1 && candidate.Items[0].PETTM != nil &&
+				*candidate.Items[0].PETTM == peV2 && candidate.SystemObservedAt != nil &&
+				candidate.SystemObservedAt.After(valuationsFirstAsOf) && candidate.RecordedAt != nil &&
+				candidate.RecordedAt.After(*candidate.SystemObservedAt)
+		}
+	}
+	if !foundValuationV1 || !foundValuationV2 {
+		t.Fatalf("valuation repository must preserve both contents and post-cutoff observation audit: rows=%+v", valuationCandidates)
 	}
 
 	if err := store.Close(); err != nil {
@@ -415,22 +441,49 @@ WHERE request_fingerprint=? AND source=?`,
 	}
 	defer reopened.Close()
 	persisted, err := reopened.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf)
-	if err != nil || len(persisted) != 2 {
-		t.Fatalf("independent source-version revisions must persist across connection restart: rows=%+v err=%v", persisted, err)
+	if err != nil || len(persisted) != 1 || persisted[0].SourceVersion != "v2" || persisted[0].Factor != 1.5 {
+		t.Fatalf("factor PIT read must select the latest source-available revision after connection restart: rows=%+v err=%v", persisted, err)
 	}
 	persistedFundamentals, err := reopened.ListFundamentalsAsOf(ctx, symbol, 2026, 3, fundamentalsSecondAsOf)
-	if err != nil || len(persistedFundamentals) != 1 ||
-		persistedFundamentals[0].SourceVersion != fundamentalV2.SourceVersion ||
-		persistedFundamentals[0].Sections[0].Metrics[0].Value != fundamentalValueV2 {
-		t.Fatalf("fundamentals revisions must persist across connection restart: rows=%+v err=%v", persistedFundamentals, err)
+	if err != nil || len(persistedFundamentals) != 2 {
+		t.Fatalf("both fundamentals revisions must persist across connection restart: rows=%+v err=%v", persistedFundamentals, err)
 	}
 	persistedValuations, err := reopened.ListValuationsAsOf(ctx, []string{symbol}, valuationsSecondAsOf)
-	if err != nil || len(persistedValuations) != 1 ||
-		persistedValuations[0].SourceVersion != valuationV2.SourceVersion ||
-		len(persistedValuations[0].Items) != 1 ||
-		persistedValuations[0].Items[0].PETTM == nil ||
-		*persistedValuations[0].Items[0].PETTM != peV2 {
-		t.Fatalf("valuation revisions must persist across connection restart: rows=%+v err=%v", persistedValuations, err)
+	if err != nil || len(persistedValuations) != 2 {
+		t.Fatalf("both valuation revisions must persist across connection restart: rows=%+v err=%v", persistedValuations, err)
+	}
+
+	// 损坏的最新交易状态修订必须使 PIT Repository 读取失败，不能跳过后回退到旧状态。
+	status := model.SecurityTradingStatusSnapshot{
+		Symbol: symbol, TradeDate: "2026-10-29",
+		Source: "integration-security-status", SourceVersion: "v1",
+		AvailableAt: &availableAt, FetchedAt: fetchedAt, SystemObservedAt: &observedAt,
+		QualityStatus: model.QualityDegraded,
+	}
+	if err := reopened.SaveSecurityTradingStatus(ctx, &status); err != nil {
+		t.Fatalf("save first security trading-status revision: %v", err)
+	}
+	time.Sleep(3 * time.Millisecond)
+	revisedStatus := status
+	revisedStatus.SourceVersion = "v2"
+	revisedStatus.SecurityName = "修订后的证券名称"
+	revisedFetchedAt := time.Now().UTC()
+	revisedStatus.FetchedAt = revisedFetchedAt
+	revisedStatus.SystemObservedAt = &revisedFetchedAt
+	if err := reopened.SaveSecurityTradingStatus(ctx, &revisedStatus); err != nil {
+		t.Fatalf("save revised security trading-status revision: %v", err)
+	}
+	statusRevisions, err := reopened.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", time.Now().UTC())
+	if err != nil || len(statusRevisions) != 2 {
+		t.Fatalf("both security trading-status revisions must be visible before corruption: rows=%+v err=%v", statusRevisions, err)
+	}
+	if _, err := reopened.db.ExecContext(ctx,
+		"UPDATE market_data_security_trading_status_versions SET metadata=? WHERE symbol=? AND trade_date=? AND source=? ORDER BY recorded_at DESC, id DESC LIMIT 1",
+		[]byte("{\"quality_diagnostics\":\"invalid\"}"), symbol, "2026-10-29", "integration-security-status"); err != nil {
+		t.Fatalf("corrupt latest security trading-status revision fixture: %v", err)
+	}
+	if _, err := reopened.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", time.Now().UTC()); err == nil {
+		t.Fatal("PIT Repository must fail when latest security trading-status metadata is corrupt")
 	}
 	probeRun := &model.ProviderProbeRun{
 		RunID: fmt.Sprintf("probe-%d", time.Now().UnixNano()),
@@ -512,4 +565,72 @@ WHERE request_fingerprint=? AND source=?`,
 	if _, err := reopened.ListAdjustmentFactorsAsOf(ctx, symbol, "", "", secondAsOf); err == nil {
 		t.Fatal("closed database connection must return an explicit storage error")
 	}
+}
+
+func TestMariaDBCorporateActionAndTradingStatusKeepDistinctAuditTimes(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx := context.Background()
+	store, err := OpenMySQL(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
+	defer store.Close()
+
+	symbol := fmt.Sprintf("T%013d", time.Now().UnixNano()%10_000_000_000_000)
+	fetchedAt := time.Now().UTC().Add(-2 * time.Second)
+	observedAt := fetchedAt.Add(time.Second)
+	availableAt := time.Date(2026, 10, 28, 23, 59, 59, 0, time.UTC)
+	asOf := time.Date(2026, 12, 17, 23, 59, 59, 0, time.UTC)
+
+	action := model.CorporateAction{
+		Symbol:           symbol,
+		ProviderEventID:  fmt.Sprintf("audit-%d", time.Now().UnixNano()),
+		EventType:        "cash_dividend",
+		AnnouncementDate: "2026-10-28",
+		ExDate:           "2026-10-30",
+		HolderScope:      model.CorporateActionHolderScopeAllShareholders,
+		Source:           "integration-audit",
+		SourceVersion:    "v1",
+		AvailableAt:      &availableAt,
+		FetchedAt:        fetchedAt,
+		SystemObservedAt: &observedAt,
+		QualityStatus:    model.QualityDegraded,
+	}
+	if err := store.SaveCorporateActions(ctx, []model.CorporateAction{action}); err != nil {
+		t.Fatalf("save corporate action revision: %v", err)
+	}
+	actions, err := store.ListCorporateActionsAsOf(ctx, symbol, "2026-10-28", "2026-10-30", asOf)
+	if err != nil || len(actions) != 1 {
+		t.Fatalf("read corporate action revision: rows=%+v err=%v", actions, err)
+	}
+	if actions[0].SystemObservedAt == nil || !actions[0].SystemObservedAt.Equal(observedAt) ||
+		actions[0].RecordedAt == nil || !actions[0].RecordedAt.After(observedAt) {
+		t.Fatalf("corporate action must preserve separate first-observed and DB-recorded times: %+v", actions[0])
+	}
+
+	status := model.SecurityTradingStatusSnapshot{
+		Symbol:           symbol,
+		TradeDate:        "2026-10-29",
+		Source:           "integration-audit",
+		SourceVersion:    "v1",
+		AvailableAt:      &availableAt,
+		FetchedAt:        fetchedAt,
+		SystemObservedAt: &observedAt,
+		QualityStatus:    model.QualityDegraded,
+	}
+	if err := store.SaveSecurityTradingStatus(ctx, &status); err != nil {
+		t.Fatalf("save security trading-status revision: %v", err)
+	}
+	statuses, err := store.ListSecurityTradingStatusAsOf(ctx, symbol, "2026-10-29", asOf)
+	if err != nil || len(statuses) != 1 {
+		t.Fatalf("read security trading-status revision: rows=%+v err=%v", statuses, err)
+	}
+	if statuses[0].SystemObservedAt == nil || !statuses[0].SystemObservedAt.Equal(observedAt) ||
+		statuses[0].RecordedAt == nil || !statuses[0].RecordedAt.After(observedAt) {
+		t.Fatalf("security trading status must preserve separate first-observed and DB-recorded times: %+v", statuses[0])
+	}
+
 }

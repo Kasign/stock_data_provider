@@ -67,6 +67,7 @@ type Run struct {
 	InputSnapshotRefs    []string        `json:"input_snapshot_refs"`
 	ResultSummary        *ResultSummary  `json:"result_summary,omitempty"`
 	ResultSummaryRef     *string         `json:"-"`
+	ResultRef            *string         `json:"-"`
 	ExcludedStages       []ExcludedStage `json:"-"`
 	OriginatingRequestID *string         `json:"originating_request_id"`
 	CorrelationID        string          `json:"correlation_id"`
@@ -110,6 +111,8 @@ type Attempt struct {
 	FinishedAt     *time.Time    `json:"finished_at,omitempty"`
 	FaultRef       *string       `json:"fault_ref"`
 	OutputRef      *string       `json:"output_ref"`
+	ReasonCodes    []string      `json:"reason_codes"`
+	DiagnosticRefs []string      `json:"diagnostic_refs"`
 }
 
 type ExcludedStage struct {

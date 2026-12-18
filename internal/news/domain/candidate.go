@@ -16,6 +16,7 @@ func NormalizeCandidate(candidate Candidate, observedAt time.Time, queryDimensio
 	candidate.PublisherDomain = strings.ToLower(strings.TrimSpace(candidate.PublisherDomain))
 	candidate.Title = normalizeCandidateText(candidate.Title)
 	candidate.ProviderSummary = normalizeCandidateText(candidate.ProviderSummary)
+	candidate.SubjectRefs = normalizeCandidateRefs(candidate.SubjectRefs)
 	candidate.RawURL = strings.TrimSpace(candidate.RawURL)
 	candidate.CanonicalURL = strings.TrimSpace(candidate.CanonicalURL)
 	candidate.PublishedAtRaw = strings.TrimSpace(candidate.PublishedAtRaw)
@@ -87,4 +88,21 @@ func parseCandidateTimestamp(raw string) (time.Time, bool) {
 
 func normalizeCandidateText(value string) string {
 	return strings.Join(strings.Fields(value), " ")
+}
+
+func normalizeCandidateRefs(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, exists := seen[value]; exists {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
 }

@@ -9,36 +9,24 @@ import (
 	"time"
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	marketdatacache "example.com/stock-analysis-flow/internal/marketdata/cache"
-	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
-	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	"example.com/stock-analysis-flow/internal/server/resources"
 )
 
 // newMarketDataModule 创建 Data Module，并将 MariaDB、Redis 和出站能力全部绑定到 Root 资源。
-func newMarketDataModule(shared *resources.Resources, cfg marketdataconfig.Config) (*marketdatabootstrap.Module, error) {
+func newMarketDataModule(shared *resources.Resources, cfg marketdatacontract.Config) (*marketdatabootstrap.Module, error) {
 	if shared == nil || shared.DB == nil || shared.Redis == nil {
 		return nil, errors.New("Root shared MariaDB and Redis resources are required by Market Data")
 	}
-	store, err := marketdatarepository.NewWithBorrowedDB(shared.DB)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Data borrowed Store 失败: %w", err)
-	}
-	cacheAdapter, err := marketdatacache.NewGoRedis(shared.Redis)
-	if err != nil {
-		return nil, fmt.Errorf("创建 Data Redis Adapter 失败: %w", err)
-	}
-	dependencies, err := newMarketDataDependencies(shared, cfg)
+	dependencies, err := newMarketDataDependencies(shared)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Data 受控出站依赖失败: %w", err)
 	}
-	dependencies.Store = store
-	dependencies.Cache = cacheAdapter
 	dependencies.Logger = slog.Default()
 	dependencies.RequireEgressDependencies = true
 
-	module, err := marketdatabootstrap.New(cfg, dependencies)
+	module, err := marketdatabootstrap.NewWithResources(cfg, shared.DB, shared.Redis, dependencies)
 	if err != nil {
 		return nil, fmt.Errorf("创建 Data Module 失败: %w", err)
 	}
@@ -72,7 +60,7 @@ func marketDataReadinessChecks(module *marketdatabootstrap.Module) []platformdia
 	}}
 }
 
-// parseMarketDataIndexSymbols 保留旧 Analysis 配置的默认指数和去重语义。
+// parseMarketDataIndexSymbols 解析大盘指数标的，保留默认指数与大小写不敏感去重。
 func parseMarketDataIndexSymbols(raw string) []string {
 	if strings.TrimSpace(raw) == "" {
 		return []string{"000001.SH"}

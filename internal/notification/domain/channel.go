@@ -56,7 +56,6 @@ var ErrInvalidChannelConfig = errors.New("notification: invalid channel config")
 var ErrChannelDisabled = errors.New("notification: channel is disabled")
 var ErrInvalidChannelSendRequest = errors.New("notification: invalid channel send request")
 var ErrInvalidChannelSendResult = errors.New("notification: invalid channel send result")
-var ErrInvalidRecipientTarget = errors.New("notification: invalid recipient target")
 
 func (c ChannelConfigSnapshot) Validate() error {
 	if strings.TrimSpace(c.ChannelRef) == "" || c.ChannelRef != strings.TrimSpace(c.ChannelRef) ||
@@ -91,27 +90,9 @@ const (
 	ChannelOutcomeNotSent   ChannelSendOutcome = "not_sent"
 )
 
-// RecipientTarget contains only opaque references. It must never contain an
-// email address, phone number, URL, or other plaintext destination.
-type RecipientTarget struct {
-	RecipientRef     string `json:"recipient_ref"`
-	ChannelRef       string `json:"channel_ref"`
-	ConfigVersion    int64  `json:"config_version"`
-	AdapterTargetRef string `json:"adapter_target_ref"`
-}
-
-func (r RecipientTarget) Validate(channel ChannelConfigSnapshot) error {
-	if !validOpaqueRef(r.RecipientRef) || r.ChannelRef != channel.ChannelRef ||
-		r.ConfigVersion != channel.ConfigVersion || !validOpaqueRef(r.AdapterTargetRef) {
-		return ErrInvalidRecipientTarget
-	}
-	return nil
-}
-
 type ChannelSendRequest struct {
 	DeliveryID     string          `json:"delivery_id"`
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
-	Target         RecipientTarget `json:"target"`
 	Content        RenderedContent `json:"content"`
 }
 
@@ -122,7 +103,7 @@ func (r ChannelSendRequest) Validate(channel ChannelConfigSnapshot) error {
 	if !channel.Enabled {
 		return ErrChannelDisabled
 	}
-	if r.DeliveryID == "" || r.Target.Validate(channel) != nil ||
+	if r.DeliveryID == "" ||
 		r.Content.TemplateID == "" || r.Content.TemplateVersion < 1 ||
 		!validSHA256Digest(r.Content.TemplateDigest) ||
 		!validSHA256Digest(r.Content.EventPayloadFingerprint) ||
@@ -193,7 +174,6 @@ func validOpaqueRef(value string) bool {
 	}
 	return true
 }
-
 func validSHA256Digest(value string) bool {
 	if len(value) != 64 || value != strings.ToLower(value) {
 		return false

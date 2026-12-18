@@ -46,6 +46,7 @@ func (r *MySQLRunRepository) CommitAttemptResult(ctx context.Context, input Atte
 			input.Stage.Status != domain.StageRetryWait &&
 			input.Stage.Status != domain.StageFailed &&
 			input.Stage.Status != domain.StageTimedOut &&
+			input.Stage.Status != domain.StageBlocked &&
 			input.Stage.Status != domain.StageCancelled) ||
 		(input.AttemptStatus != domain.AttemptSucceeded &&
 			input.AttemptStatus != domain.AttemptDegraded &&
@@ -175,13 +176,13 @@ func (r *MySQLRunRepository) CommitAttemptResult(ctx context.Context, input Atte
 		stageFinishedAt = finishedAt
 	}
 	attemptResult, err := tx.ExecContext(ctx, `UPDATE researchflow_attempts SET
-		status = ?, finished_at = ?, fault_ref = ?, output_ref = ?,
+		status = ?, finished_at = ?, fault_ref = ?, output_ref = ?, reason_codes = ?, diagnostic_refs = ?,
 		lease_owner = NULL, lease_expires_at = NULL
 		WHERE attempt_ref = ? AND run_ref = ? AND stage_ref = ? AND attempt_no = ?
 			AND status = ? AND lease_owner = ? AND fencing_token = ?
 			AND lease_expires_at > ?`,
 		string(input.AttemptStatus), finishedAt, nullableString(input.FaultRef),
-		nullableString(outputRef), input.AttemptRef, input.RunRef, input.StageRef, stageAttemptNo,
+		nullableString(outputRef), reasons, diagnostics, input.AttemptRef, input.RunRef, input.StageRef, stageAttemptNo,
 		string(domain.AttemptRunning), input.WorkerID, input.FencingToken, finishedAt)
 	if err != nil {
 		return fmt.Errorf("update Researchflow result attempt: %w", err)
@@ -236,6 +237,9 @@ func validAttemptStageOutcome(attempt domain.AttemptStatus, stage domain.StageSt
 		return attempt == domain.AttemptDegraded
 	case domain.StageRetryWait, domain.StageFailed:
 		return attempt == domain.AttemptFailed || attempt == domain.AttemptTimedOut
+	case domain.StageBlocked:
+		// 输入不可用时 Attempt 已执行且失败，Stage 以 blocked 表示"未产出结果"。
+		return attempt == domain.AttemptFailed
 	case domain.StageTimedOut:
 		return attempt == domain.AttemptTimedOut
 	case domain.StageCancelled:

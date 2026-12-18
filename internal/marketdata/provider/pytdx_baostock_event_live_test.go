@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,9 +16,30 @@ import (
 )
 
 type pytdxBaoStockEventReport struct {
-	GeneratedAt string                   `json:"generated_at"`
-	Year        string                   `json:"year"`
-	Items       []pytdxBaoStockEventItem `json:"items"`
+	GeneratedAt      string                         `json:"generated_at"`
+	Year             string                         `json:"year"`
+	AffineTransforms []pytdxBaoStockAffineTransform `json:"affine_transforms"`
+	Items            []pytdxBaoStockEventItem       `json:"items"`
+}
+
+type pytdxBaoStockAffineTransform struct {
+	Symbol                   string                     `json:"symbol"`
+	EventCount               int                        `json:"event_count"`
+	PriceScale               float64                    `json:"price_scale"`
+	PriceOffset              float64                    `json:"price_offset"`
+	BaoStockLatestBackFactor float64                    `json:"baostock_latest_backward_factor,omitempty"`
+	BaoStockLatestFwdFactor  float64                    `json:"baostock_latest_forward_factor,omitempty"`
+	Events                   []pytdxBaoStockAffineEvent `json:"events"`
+}
+
+type pytdxBaoStockAffineEvent struct {
+	ExDate           string  `json:"ex_date"`
+	DividendPerShare float64 `json:"dividend_per_share"`
+	BonusPerShare    float64 `json:"bonus_per_share"`
+	RightsPerShare   float64 `json:"rights_per_share"`
+	RightsPrice      float64 `json:"rights_price"`
+	Multiplier       float64 `json:"multiplier"`
+	Offset           float64 `json:"offset"`
 }
 
 type pytdxBaoStockEventItem struct {
@@ -48,7 +70,14 @@ func TestLivePytdxBaoStockCorporateActionConsistency(t *testing.T) {
 		t.Skip("set MARKET_DATA_LIVE_PYTDX_HISTORICAL_TESTS=1 to compare Pytdx and BaoStock corporate actions")
 	}
 
-	const year = "2025"
+	year := strings.TrimSpace(os.Getenv("LIVE_PROBE_CORPORATE_ACTION_YEAR"))
+	if year == "" {
+		year = "2025"
+	}
+	symbols := []string{"600036.SH", "002982.SZ"}
+	if configured := strings.TrimSpace(os.Getenv("LIVE_PROBE_CORPORATE_ACTION_SYMBOLS")); configured != "" {
+		symbols = strings.Split(configured, ",")
+	}
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		location = time.FixedZone("CST", 8*60*60)
@@ -56,9 +85,10 @@ func TestLivePytdxBaoStockCorporateActionConsistency(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	report := pytdxBaoStockEventReport{
-		GeneratedAt: time.Now().UTC().Format(time.RFC3339),
-		Year:        year,
-		Items:       make([]pytdxBaoStockEventItem, 0, 8),
+		GeneratedAt:      time.Now().UTC().Format(time.RFC3339),
+		Year:             year,
+		AffineTransforms: make([]pytdxBaoStockAffineTransform, 0, len(symbols)),
+		Items:            make([]pytdxBaoStockEventItem, 0, len(symbols)*4),
 	}
 	var failures []string
 
@@ -69,7 +99,11 @@ func TestLivePytdxBaoStockCorporateActionConsistency(t *testing.T) {
 	})
 	defer func() { _ = baostockClient.Close() }()
 
-	for _, symbol := range []string{"600036.SH", "002982.SZ"} {
+	for _, rawSymbol := range symbols {
+		symbol := strings.ToUpper(strings.TrimSpace(rawSymbol))
+		if symbol == "" {
+			t.Fatalf("LIVE_PROBE_CORPORATE_ACTION_SYMBOLS contains an empty symbol")
+		}
 		if err := pytdxClient.waitForRateLimit(ctx); err != nil {
 			failures = append(failures, symbol+": rate limit: "+err.Error())
 			continue
@@ -100,6 +134,52 @@ func TestLivePytdxBaoStockCorporateActionConsistency(t *testing.T) {
 			failures = append(failures, symbol+": query BaoStock factors: "+factorErr.Error())
 			continue
 		}
+
+		type affineTerm struct {
+			date  time.Time
+			event pytdxBaoStockAffineEvent
+		}
+		terms := make([]affineTerm, 0, len(gbbq.List))
+		for _, rawEvent := range gbbq.List {
+			if rawEvent == nil || !rawEvent.IsXRXD() {
+				continue
+			}
+			event := rawEvent.XRXD()
+			if event == nil {
+				continue
+			}
+			multiplier := (10 + event.Songzhuangu + event.Peigu) / 10
+			offset := (event.Fenhong - event.Peigu*event.Peigujia) / 10
+			terms = append(terms, affineTerm{
+				date: event.Time,
+				event: pytdxBaoStockAffineEvent{
+					ExDate:           event.Time.In(location).Format("2006-01-02"),
+					DividendPerShare: event.Fenhong / 10,
+					BonusPerShare:    event.Songzhuangu / 10,
+					RightsPerShare:   event.Peigu / 10,
+					RightsPrice:      event.Peigujia,
+					Multiplier:       multiplier,
+					Offset:           offset,
+				},
+			})
+		}
+		sort.Slice(terms, func(i, j int) bool { return terms[i].date.After(terms[j].date) })
+		priceScale, priceOffset := 1.0, 0.0
+		eventTerms := make([]pytdxBaoStockAffineEvent, 0, len(terms))
+		for _, term := range terms {
+			priceScale = term.event.Multiplier * priceScale
+			priceOffset = term.event.Multiplier*priceOffset + term.event.Offset
+			eventTerms = append(eventTerms, term.event)
+		}
+		transform := pytdxBaoStockAffineTransform{
+			Symbol: symbol, EventCount: len(terms), PriceScale: priceScale, PriceOffset: priceOffset,
+			Events: eventTerms,
+		}
+		if len(factors) > 0 {
+			transform.BaoStockLatestBackFactor = factors[len(factors)-1].BackwardFactor
+			transform.BaoStockLatestFwdFactor = factors[len(factors)-1].ForwardFactor
+		}
+		report.AffineTransforms = append(report.AffineTransforms, transform)
 
 		matchedEvents := 0
 		for _, rawEvent := range gbbq.List {
@@ -228,7 +308,7 @@ func TestLivePytdxBaoStockCorporateActionConsistency(t *testing.T) {
 			report.Items = append(report.Items, item)
 		}
 		if matchedEvents == 0 {
-			failures = append(failures, symbol+": no 2025 Pytdx GBBQ ex-rights/ex-dividend events were returned")
+			failures = append(failures, symbol+": no "+year+" Pytdx GBBQ ex-rights/ex-dividend events were returned")
 		}
 	}
 

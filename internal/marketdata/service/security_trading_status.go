@@ -15,8 +15,8 @@ import (
 // SecurityTradingStatus loads historical name/risk-warning and suspension evidence for a date.
 // It does not infer an absent ST marker when the provider cannot prove which name was effective.
 func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawTradeDate string) (*model.SecurityTradingStatusSnapshot, error) {
-	if s == nil || len(s.securityTradingStatusProviders) == 0 {
-		return nil, errors.New("no enabled security-trading-status provider")
+	if s == nil {
+		return nil, errors.New("security-trading-status service is unavailable")
 	}
 	symbol, err := normalize.NormalizeSymbol(rawSymbol)
 	if err != nil {
@@ -33,6 +33,24 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// 已结束的历史交易日优先复用本地 PIT 版本，避免每次创建 Run 都重新请求
+	// stock_basic、namechange、trade_cal、stock_st 与 suspend_d。
+	// 当前交易日仍实时刷新，避免盘中停复牌状态被旧快照遮蔽。
+	if tradeDate < now.In(marketLocation()).Format("2006-01-02") && s.store != nil {
+		revisions, readErr := s.store.ListSecurityTradingStatusAsOf(ctx, symbol, tradeDate, now)
+		if readErr != nil {
+			return nil, fmt.Errorf("read reusable historical security-trading-status revisions: %w", readErr)
+		}
+		if cached := reusableHistoricalSecurityTradingStatus(revisions, symbol, tradeDate, now); cached != nil {
+			return cached, nil
+		}
+	}
+	if len(s.securityTradingStatusProviders) == 0 {
+		return nil, errors.New("no enabled security-trading-status provider")
 	}
 	var failures []string
 	var best *model.SecurityTradingStatusSnapshot
@@ -58,24 +76,16 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 					s.logger.Warn("security-trading-status revision write failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", saveErr)
 				}
 			} else if revisions, readErr := s.store.ListSecurityTradingStatusAsOf(ctx, symbol, tradeDate, s.nowUTC()); readErr == nil {
-				foundObservationTime := false
+				// SystemObservedAt/RecordedAt 仅回填审计信息；缺失审计时间不能降低来源事实的业务质量。
 				for index := range revisions {
 					if revisions[index].Source == p.Name() {
 						candidate.SystemObservedAt = revisions[index].SystemObservedAt
-						foundObservationTime = candidate.SystemObservedAt != nil
+						candidate.RecordedAt = revisions[index].RecordedAt
 						break
 					}
 				}
-				if !foundObservationTime {
-					candidate.QualityStatus = model.QualityDegraded
-					candidate.QualityReasons = appendReason(candidate.QualityReasons, "security_trading_status_system_observation_time_unavailable")
-				}
-			} else {
-				candidate.QualityStatus = model.QualityDegraded
-				candidate.QualityReasons = appendReason(candidate.QualityReasons, "security_trading_status_system_observation_time_unavailable")
-				if s.logger != nil {
-					s.logger.Warn("security-trading-status record-time lookup failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", readErr)
-				}
+			} else if s.logger != nil {
+				s.logger.Warn("security-trading-status audit metadata lookup failed", "symbol", symbol, "trade_date", tradeDate, "source", p.Name(), "error", readErr)
 			}
 		}
 		score := securityTradingStatusEvidenceScore(candidate)
@@ -95,6 +105,40 @@ func (s *DataService) SecurityTradingStatus(ctx context.Context, rawSymbol, rawT
 	return nil, fmt.Errorf("all security-trading-status providers failed: %s", strings.Join(failures, "; "))
 }
 
+// reusableHistoricalSecurityTradingStatus 只复用已持久化且核心交易事实完整的历史版本。
+// 缺少风险警示、停牌、上市或交易日事实时继续请求 Provider，避免把暂时缺失永久缓存。
+func reusableHistoricalSecurityTradingStatus(
+	revisions []model.SecurityTradingStatusSnapshot,
+	symbol, tradeDate string,
+	now time.Time,
+) *model.SecurityTradingStatusSnapshot {
+	var best *model.SecurityTradingStatusSnapshot
+	bestScore := -1
+	for index := range revisions {
+		candidate := &revisions[index]
+		if candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() || candidate.AvailableAt.After(now) ||
+			candidate.FetchedAt.IsZero() || candidate.FetchedAt.After(now) ||
+			(candidate.QualityStatus != model.QualityValid && candidate.QualityStatus != model.QualityDegraded) ||
+			candidate.RiskWarningStatus == model.RiskWarningUnknown ||
+			candidate.SuspensionStatus == model.SuspensionStatusUnknown ||
+			!candidate.TradingDayKnown || !candidate.ListingStatusKnown {
+			continue
+		}
+		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+			continue
+		}
+		score := securityTradingStatusEvidenceScore(candidate)
+		if best == nil || score > bestScore ||
+			(score == bestScore && best.AvailableAt != nil && candidate.AvailableAt.After(*best.AvailableAt)) {
+			copy := *candidate
+			copy.QualityReasons = append([]string(nil), candidate.QualityReasons...)
+			copy.QualityDiagnostics = append([]model.SecurityTradingStatusQualityDiagnostic(nil), candidate.QualityDiagnostics...)
+			best, bestScore = &copy, score
+		}
+	}
+	return best
+}
+
 func validateSecurityTradingStatusSnapshot(symbol, tradeDate, providerName string, snapshot *model.SecurityTradingStatusSnapshot) error {
 	return validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName, snapshot, platformtime.SystemClock{}.Now())
 }
@@ -112,6 +156,18 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 		!serviceTimestampIsSane(snapshot.FetchedAt, now.UTC()) {
 		return errors.New("security-trading-status source, version or fetched_at is missing/invalid")
 	}
+	if (strings.TrimSpace(snapshot.RiskWarningSource) == "") != (strings.TrimSpace(snapshot.RiskWarningSourceVersion) == "") ||
+		(snapshot.RiskWarningSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion)) {
+		return errors.New("risk-warning source and source version must be provided together")
+	}
+	if (strings.TrimSpace(snapshot.SecurityNameSource) == "") != (strings.TrimSpace(snapshot.SecurityNameSourceVersion) == "") ||
+		(snapshot.SecurityNameSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion)) {
+		return errors.New("security-name source and source version must be provided together")
+	}
+	if strings.TrimSpace(snapshot.SecurityName) != "" && snapshot.NameEffectiveFrom == "" &&
+		(snapshot.SecurityNameSource == "" || !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion)) {
+		return errors.New("exact-date security name requires independent source provenance")
+	}
 	switch snapshot.DelistingStatus {
 	case model.DelistingStatusUnknown:
 		if snapshot.QualityStatus == model.QualityValid {
@@ -128,17 +184,22 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 		}
 	case model.RiskWarningNormal, model.RiskWarningApplied:
 		if strings.TrimSpace(snapshot.SecurityName) == "" {
-			return errors.New("known risk-warning status requires the effective historical security name")
-		}
-		start, parseErr := time.Parse("2006-01-02", snapshot.NameEffectiveFrom)
-		if parseErr != nil || start.Format("2006-01-02") != snapshot.NameEffectiveFrom || snapshot.NameEffectiveFrom > tradeDate {
-			return errors.New("effective historical name does not prove its start date")
-		}
-		if snapshot.NameEffectiveTo != "" {
-			end, endErr := time.Parse("2006-01-02", snapshot.NameEffectiveTo)
-			if endErr != nil || end.Format("2006-01-02") != snapshot.NameEffectiveTo || snapshot.NameEffectiveTo < tradeDate {
-				return errors.New("effective historical name does not cover requested date")
+			if strings.TrimSpace(snapshot.RiskWarningSource) == "" || !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion) {
+				return errors.New("known risk-warning status requires either an effective historical name or independent dated source provenance")
 			}
+		} else if snapshot.NameEffectiveFrom != "" {
+			start, parseErr := time.Parse("2006-01-02", snapshot.NameEffectiveFrom)
+			if parseErr != nil || start.Format("2006-01-02") != snapshot.NameEffectiveFrom || snapshot.NameEffectiveFrom > tradeDate {
+				return errors.New("effective historical name does not prove its start date")
+			}
+			if snapshot.NameEffectiveTo != "" {
+				end, endErr := time.Parse("2006-01-02", snapshot.NameEffectiveTo)
+				if endErr != nil || end.Format("2006-01-02") != snapshot.NameEffectiveTo || snapshot.NameEffectiveTo < tradeDate {
+					return errors.New("effective historical name does not cover requested date")
+				}
+			}
+		} else if snapshot.SecurityNameSource == "" || !hasIdentifiableSourceVersion(snapshot.SecurityNameSourceVersion) {
+			return errors.New("exact-date historical name requires source provenance")
 		}
 	default:
 		return fmt.Errorf("unsupported risk-warning status %q", snapshot.RiskWarningStatus)
@@ -179,6 +240,14 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 	case model.QualityValid, model.QualityDegraded, model.QualityUnknown:
 	default:
 		return fmt.Errorf("unsupported security-trading-status quality %q", snapshot.QualityStatus)
+	}
+	if (strings.TrimSpace(snapshot.SuspensionSource) != "" && strings.TrimSpace(snapshot.SuspensionSourceVersion) == "") ||
+		(strings.TrimSpace(snapshot.SuspensionSource) == "" && strings.TrimSpace(snapshot.SuspensionSourceVersion) != "") {
+		return errors.New("suspension source and source version must be provided together")
+	}
+	if snapshot.SuspensionStatus != model.SuspensionStatusUnknown &&
+		snapshot.SuspensionSource != "" && !hasIdentifiableSourceVersion(snapshot.SuspensionSourceVersion) {
+		return errors.New("known suspension status has an invalid source version")
 	}
 	if snapshot.RiskWarningStatus == model.RiskWarningUnknown ||
 		snapshot.DelistingStatus == model.DelistingStatusUnknown ||
