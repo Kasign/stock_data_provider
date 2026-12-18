@@ -12,7 +12,7 @@ func validRequest() Request {
 	availableAt := asOf.Add(-time.Hour)
 	return Request{
 		DecisionDate: "2026-12-11", DecisionAsOf: asOf,
-		ResearchSystemAsOf: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
+		ResearchSystemAsOf:     time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
 		ForwardReturnStartDate: "2026-12-14", ForwardReturnEndDate: "2026-12-18",
 		Observations: []Observation{
 			{Symbol: "000001.SZ", FactorValue: "1.0000000000001", FactorAvailableAt: availableAt, ForwardReturn: "0.01", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
@@ -41,6 +41,21 @@ func TestAnalyzeRankICPerfectPositiveAndNegative(t *testing.T) {
 	}
 	if math.Abs(result.RankIC+1) > 1e-12 {
 		t.Fatalf("unexpected negative RankIC: %+v", result)
+	}
+}
+
+func TestAnalyzeRankICPreservesHighPrecisionFactorOrdering(t *testing.T) {
+	request := validRequest()
+	request.Observations[0].FactorValue = "1.0000000000000001"
+	request.Observations[1].FactorValue = "1.0000000000000002"
+	request.Observations[2].FactorValue = "1.0000000000000003"
+	request.Observations[3].FactorValue = "1.0000000000000004"
+	result, err := AnalyzeRankIC(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(result.RankIC-1) > 1e-12 {
+		t.Fatalf("high-precision decimal ordering was lost: %+v", result)
 	}
 }
 
