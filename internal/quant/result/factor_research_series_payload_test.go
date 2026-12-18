@@ -214,8 +214,8 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion:     "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
-		SystemAsOf:           asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
+		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
+		SystemAsOf: asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
 	if !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("BuildRecord must reject child snapshot refs: %v", err)
