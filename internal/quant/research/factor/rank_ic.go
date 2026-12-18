@@ -19,7 +19,7 @@ var (
 
 // Observation 是同一决策时点下的一只证券的因子值与未来收益。
 // FactorAvailableAt 是因子事实的业务可用时间；ForwardReturnAvailableAt 是未来收益标签的业务可用时间。
-	// 两者都不是采集、入库或观察时间。
+// 两者都不是采集、入库或观察时间。
 type Observation struct {
 	Symbol                   string    `json:"symbol"`
 	FactorValue              string    `json:"factor_value"`
@@ -28,7 +28,8 @@ type Observation struct {
 	ForwardReturnAvailableAt time.Time `json:"forward_return_available_at"`
 }
 
-// Request 描述一个横截面。ForwardReturn 必须是决策日之后区间的真实收益。
+// Request 描述一个横截面。DecisionAsOf 是历史决策时点，ResearchSystemAsOf 是本次研究的系统截止时间。
+// ForwardReturn 必须是决策日之后区间的真实收益，且标签在 ResearchSystemAsOf 前已经业务可用。
 // 本算法不负责生成收益，也不负责证明输入来自权威 PIT Snapshot。
 type Request struct {
 	DecisionDate           string        `json:"decision_date"`
@@ -43,6 +44,7 @@ type Request struct {
 type RankICResult struct {
 	DecisionDate           string  `json:"decision_date"`
 	DecisionAsOf           string  `json:"decision_as_of"`
+	ResearchSystemAsOf     string  `json:"research_system_as_of"`
 	ForwardReturnStartDate string  `json:"forward_return_start_date"`
 	ForwardReturnEndDate   string  `json:"forward_return_end_date"`
 	SampleCount            int     `json:"sample_count"`
@@ -115,6 +117,7 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 	return RankICResult{
 		DecisionDate:           request.DecisionDate,
 		DecisionAsOf:           request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf:     request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		ForwardReturnStartDate: request.ForwardReturnStartDate,
 		ForwardReturnEndDate:   request.ForwardReturnEndDate,
 		SampleCount:            len(request.Observations),
