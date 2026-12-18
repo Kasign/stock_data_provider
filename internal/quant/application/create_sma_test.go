@@ -246,7 +246,7 @@ func validCreateSMASnapshot() CloseSeriesSnapshot {
 	for index := range bars {
 		bars[index] = CloseSeriesBar{
 			TradeDate: time.Date(2026, 10, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			Close: fmt.Sprintf("0.%02d", index+1), ProviderTime: "2026-11-22T23:59:00Z", QualityStatus: "valid",
+			Close:     fmt.Sprintf("0.%02d", index+1), ProviderTime: "2026-11-22T23:59:00Z", QualityStatus: "valid",
 		}
 	}
 	return CloseSeriesSnapshot{

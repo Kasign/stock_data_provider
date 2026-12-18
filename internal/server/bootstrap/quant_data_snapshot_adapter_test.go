@@ -141,7 +141,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 			AdjustmentBasis: marketdataapp.AdjustmentNone,
 			Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
-			RecordedAt:      closeSeriesTimePointer(observed.Add(time.Minute)),
+			RecordedAt:       closeSeriesTimePointer(observed.Add(time.Minute)),
 			ProviderTime:     &providerTime,
 			SystemObservedAt: &observed, NormalizationVersion: "4",
 			QualityStatus: marketdataapp.QualityValid,
