@@ -185,6 +185,14 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 		// 历史日历尚未落库时，允许 Provider 按精确历史区间补采。
 		// 请求范围已在上方限制到 asOf 业务日期；补采时间只写入审计字段。
 		snapshot, _, err = s.TradingCalendar(ctx, startDate, endDate)
+		if err == nil && snapshot != nil {
+			// Redis 可能保留了数据库清理前的旧快照缓存；缓存命中也必须重新物化到当前数据库。
+			s.persistTradingCalendarSnapshot(ctx, snapshot, s.nowUTC())
+			if strings.TrimSpace(snapshot.CalendarRef) == "" {
+				return nil, errors.New("historical trading-calendar snapshot could not be persisted")
+			}
+			snapshot, err = s.store.GetTradingCalendarSnapshot(ctx, snapshot.CalendarRef)
+		}
 	}
 	if err != nil {
 		return nil, err

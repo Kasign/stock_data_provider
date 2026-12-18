@@ -107,11 +107,22 @@ func TestTradingCalendarAsOfBackfillsMissingHistoricalSnapshotFromProvider(t *te
 	if _, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", startDate, endDate, asOf); err != nil {
 		t.Fatalf("backfilled historical calendar is not readable from repository: %v", err)
 	}
-	if _, err := svc.TradingCalendarAsOf(ctx, startDate, endDate, asOf); err != nil {
-		t.Fatalf("second historical read should reuse persisted snapshot: %v", err)
+	// 模拟清库后 Redis 仍保留旧缓存：历史读取必须把缓存快照重新写入当前数据库。
+	if _, err := db.ExecContext(ctx, "DELETE FROM market_data_trading_calendar_snapshots WHERE calendar_ref=?", got.CalendarRef); err != nil {
+		t.Fatalf("delete persisted snapshot to simulate database rebuild: %v", err)
+	}
+	reloaded, err := svc.TradingCalendarAsOf(ctx, startDate, endDate, asOf)
+	if err != nil {
+		t.Fatalf("cached historical snapshot should be materialized again: %v", err)
+	}
+	if reloaded.CalendarRef == "" {
+		t.Fatalf("reloaded historical snapshot has no durable reference: %+v", reloaded)
+	}
+	if _, err := store.GetTradingCalendarSnapshot(ctx, reloaded.CalendarRef); err != nil {
+		t.Fatalf("cached historical snapshot was not re-persisted: %v", err)
 	}
 	if calendarProvider.calls != 1 {
-		t.Fatalf("persisted historical calendar should avoid another Provider request, calls=%d", calendarProvider.calls)
+		t.Fatalf("persisted or cached historical calendar should avoid another Provider request, calls=%d", calendarProvider.calls)
 	}
 }
 
