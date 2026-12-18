@@ -64,7 +64,58 @@ func TestTradingCalendarPersistsImmutableSnapshotAcrossCacheHits(t *testing.T) {
 	}
 }
 
-func TestTradingCalendarAsOfUsesObservedRepositoryVersionWithoutLiveProvider(t *testing.T) {
+func TestTradingCalendarAsOfBackfillsMissingHistoricalSnapshotFromProvider(t *testing.T) {
+	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
+	if dsn == "" {
+		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
+	}
+	if dsn == "" {
+		t.Skip("MARKET_DATA_TEST_MYSQL_DSN is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store, db, err := marketdatatestutil.OpenMariaDBStore(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open and migrate MariaDB: %v", err)
+	}
+	defer db.Close()
+
+	// 使用远早于当前时间的唯一日期区间，确保本测试走到历史快照缺失分支。
+	startDate, endDate := "1989-12-28", "1989-12-30"
+	asOf := time.Date(1990, 1, 5, 0, 0, 0, 0, time.UTC)
+	calendar := validTestTradingCalendar()
+	calendar.StartDate, calendar.EndDate = startDate, endDate
+	calendar.Items = []model.TradingCalendarDay{
+		{Date: startDate, IsTradingDay: true},
+		{Date: "1989-12-29", IsTradingDay: true},
+		{Date: endDate, IsTradingDay: false},
+	}
+	calendar.TotalDays, calendar.TradingDays = 3, 2
+	calendarProvider := &testTradingCalendarProvider{snapshot: calendar}
+	svc := NewWithCapabilities([]provider.NamedProvider{calendarProvider}, nil, nil,
+		&tradingCalendarTestCache{items: map[string][]byte{}}, store, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{calendarProvider})
+
+	got, err := svc.TradingCalendarAsOf(ctx, startDate, endDate, asOf)
+	if err != nil {
+		t.Fatalf("backfill historical trading calendar: %v", err)
+	}
+	if got.CalendarRef == "" || got.SystemObservedAt == nil ||
+		!got.SystemObservedAt.After(asOf) || !got.FetchedAt.After(asOf) || calendarProvider.calls != 1 {
+		t.Fatalf("historical calendar must be persisted with later audit timestamps: snapshot=%+v provider_calls=%d", got, calendarProvider.calls)
+	}
+	if _, err := store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", startDate, endDate, asOf); err != nil {
+		t.Fatalf("backfilled historical calendar is not readable from repository: %v", err)
+	}
+	if _, err := svc.TradingCalendarAsOf(ctx, startDate, endDate, asOf); err != nil {
+		t.Fatalf("second historical read should reuse persisted snapshot: %v", err)
+	}
+	if calendarProvider.calls != 1 {
+		t.Fatalf("persisted historical calendar should avoid another Provider request, calls=%d", calendarProvider.calls)
+	}
+}
+
+func TestTradingCalendarAsOfUsesLatestHistoricalRepositoryVersionWithoutLiveProvider(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
@@ -100,9 +151,9 @@ func TestTradingCalendarAsOfUsesObservedRepositoryVersionWithoutLiveProvider(t *
 	second.Items = append([]model.TradingCalendarDay(nil), first.Items...)
 	second.Items[1].IsTradingDay = false
 	second.TradingDays = 1
-	second.QualityReasons = append(second.QualityReasons, "future_calendar_revision")
-	second.FetchedAt = asOf.Add(-30 * time.Second)
-	secondObserved := asOf.Add(time.Second)
+	second.QualityReasons = append(second.QualityReasons, "retrospective_calendar_revision")
+	second.FetchedAt = asOf.Add(time.Second)
+	secondObserved := asOf.Add(2 * time.Second)
 	if _, _, err := store.SaveTradingCalendarSnapshot(ctx, second, secondObserved); err != nil {
 		t.Fatalf("save calendar newer than as_of: %v", err)
 	}
@@ -116,18 +167,19 @@ func TestTradingCalendarAsOfUsesObservedRepositoryVersionWithoutLiveProvider(t *
 	if err != nil {
 		t.Fatalf("read calendar as of historical cutoff: %v", err)
 	}
-	if got.CalendarRef != firstRef || got.TradingDays != 2 {
-		t.Fatalf("service must return the repository version visible at as_of: got=%+v want_ref=%s", got, firstRef)
+	if got.CalendarRef != secondRef || got.TradingDays != 1 ||
+		got.SystemObservedAt == nil || !got.SystemObservedAt.After(asOf) || !got.FetchedAt.After(asOf) {
+		t.Fatalf("service must use the latest historical calendar even when collected after as_of: got=%+v want_ref=%s", got, secondRef)
 	}
 	if liveProvider.calls != 0 {
 		t.Fatalf("TradingCalendarAsOf must not consult live Providers, calls=%d", liveProvider.calls)
 	}
 	coverageOK, coverageWarnings, coverageEvidence := svc.dailyBarCoverageEvidenceAsOf(ctx, first.StartDate, first.EndDate, 1, 1, asOf)
-	if !coverageOK || coverageEvidence.CalendarRef != firstRef ||
-		coverageEvidence.ExpectedTradingDays != first.TradingDays ||
+	if !coverageOK || coverageEvidence.CalendarRef != secondRef ||
+		coverageEvidence.ExpectedTradingDays != second.TradingDays ||
 		coverageEvidence.CoverageBasis != "exchange_calendar" ||
 		len(coverageWarnings) != len(coverageEvidence.Warnings) {
-		t.Fatalf("PIT coverage evidence must preserve the exact calendar visible at as_of: ok=%v warnings=%v evidence=%+v expected_ref=%s", coverageOK, coverageWarnings, coverageEvidence, firstRef)
+		t.Fatalf("PIT coverage evidence must preserve the exact historical calendar facts: ok=%v warnings=%v evidence=%+v expected_ref=%s", coverageOK, coverageWarnings, coverageEvidence, secondRef)
 	}
 	if liveProvider.calls != 0 {
 		t.Fatalf("PIT coverage evaluation must not consult live Providers, calls=%d", liveProvider.calls)

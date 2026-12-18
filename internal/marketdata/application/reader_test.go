@@ -262,7 +262,7 @@ func TestReaderGetDailyBarsV2DegradesBarsWhenCalendarIsOnlyWeekdayEstimate(t *te
 		currentCoverage: service.DailyBarCoverageEvidence{
 			CalendarQualityStatus: model.QualityDegraded,
 			CoverageBasis:         "weekday_estimate", CoverageSufficient: true,
-			Warnings: []string{"daily_bar_coverage_calendar_not_observed_by_as_of"},
+			Warnings: []string{"daily_bar_coverage_historical_calendar_snapshot_unavailable"},
 		},
 	}
 	reader := &Reader{backend: backend}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
+	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
@@ -155,7 +156,8 @@ func (s *DataService) TradingCalendar(ctx context.Context, rawStartDate, rawEndD
 }
 
 // TradingCalendarAsOf 读取覆盖历史业务日期的不可变日历事实。
-// 不访问当前缓存或实时 Provider；采集/入库时间保留为审计信息，不限制历史事实的使用。
+// 优先使用已持久化快照；缺失时只对截止日及之前的历史日期补采并持久化，不把未来日期带入 PIT。
+// 采集/入库时间保留为审计信息，不限制历史事实的使用。
 func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, rawEndDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
 	if s == nil || s.store == nil || !s.store.Configured() {
 		return nil, errors.New("immutable trading-calendar storage is unavailable")
@@ -179,6 +181,11 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 		return nil, errors.New("trading-calendar end date is after as_of market date")
 	}
 	snapshot, err := s.store.GetTradingCalendarSnapshotAsOf(ctx, "cn_a_share", startDate, endDate, asOf)
+	if errors.Is(err, repository.ErrTradingCalendarSnapshotNotFound) {
+		// 历史日历尚未落库时，允许 Provider 按精确历史区间补采。
+		// 请求范围已在上方限制到 asOf 业务日期；补采时间只写入审计字段。
+		snapshot, _, err = s.TradingCalendar(ctx, startDate, endDate)
+	}
 	if err != nil {
 		return nil, err
 	}

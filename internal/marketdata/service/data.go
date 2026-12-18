@@ -3757,7 +3757,7 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 	if strings.TrimSpace(start) == "" {
 		evidence.CoverageBasis = "lookback_estimate"
 		evidence.CoverageSufficient = coverageSufficient(start, end, requested, returned)
-		evidence.Warnings = []string{"daily_bar_coverage_calendar_not_observed_by_as_of"}
+		evidence.Warnings = []string{"daily_bar_coverage_historical_calendar_snapshot_unavailable"}
 		return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
 	}
 	calendar, err := s.TradingCalendarAsOf(ctx, start, end, asOf)

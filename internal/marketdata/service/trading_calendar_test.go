@@ -153,7 +153,7 @@ func TestDailyBarCoverageAsOfDoesNotConsultLiveCalendarProvider(t *testing.T) {
 	}
 	found := false
 	for _, warning := range warnings {
-		if warning == "daily_bar_coverage_calendar_not_observed_by_as_of" {
+		if warning == "daily_bar_coverage_historical_calendar_snapshot_unavailable" {
 			found = true
 		}
 	}
