@@ -96,7 +96,9 @@ func TestPrepareQuestionPrioritizesCancellationOverInterpreterError(t *testing.T
 	}
 }
 
-type cancelingErrorInterpreter struct { cancel context.CancelFunc }
+type cancelingErrorInterpreter struct {
+	cancel context.CancelFunc
+}
 
 func (i cancelingErrorInterpreter) Interpret(context.Context, string) (QuestionInterpretation, error) {
 	i.cancel()

@@ -135,7 +135,9 @@ func TestResolveAnalysisTimePrioritizesCancellationOverClockError(t *testing.T) 
 	}
 }
 
-type cancelingErrorTimeSource struct { cancel context.CancelFunc }
+type cancelingErrorTimeSource struct {
+	cancel context.CancelFunc
+}
 
 func (s cancelingErrorTimeSource) NowUTC(context.Context) (time.Time, error) {
 	s.cancel()
