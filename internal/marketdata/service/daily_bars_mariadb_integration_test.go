@@ -264,8 +264,13 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 	}
 	// 12 月 16 日才采集的 12 月 11 日日线，按 trade_date 仍可用于 12 月 11 日收盘后的研究。
 	historical := makeBar("2026-12-11", 1500)
+	partial := makeBar("2026-12-11", 1499)
+	partial.IsPartial = true
+	partial.FetchedAt = lateCollectedAt.Add(-time.Minute)
+	partial.NormalizedAt = partial.FetchedAt
+	partial.SystemObservedAt = &partial.FetchedAt
 	future := makeBar("2026-12-12", 1510)
-	if err := store.UpsertBars(ctx, []model.DailyBar{historical, future}); err != nil {
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, partial, future}); err != nil {
 		t.Fatalf("seed late-collected historical and future trade-date bars: %v", err)
 	}
 

@@ -58,6 +58,9 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 		{name: "degraded aggregate quality", mutate: func(s *DailyBarsV2Snapshot) {
 			s.QualityStatus = QualityDegraded
 		}, want: CloseSeriesInputQualityInvalid},
+		{name: "partial daily bar", mutate: func(s *DailyBarsV2Snapshot) {
+			s.Bars[0].IsPartial = true
+		}, want: CloseSeriesInputPITUnavailable},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot) {
 			s.Bars[0].ExactValues = nil
 		}, want: CloseSeriesInputPITUnavailable},

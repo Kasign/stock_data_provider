@@ -185,6 +185,12 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 	}
 	previousDate := ""
 	for index, bar := range snapshot.Bars {
+		if bar.IsPartial {
+			return DailyBarsCloseSeriesInput{}, newCloseSeriesInputError(
+				CloseSeriesInputPITUnavailable,
+				fmt.Sprintf("daily-bars close snapshot bar %d is partial and cannot be used as a completed daily close", index),
+			)
+		}
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < query.StartDate || bar.TradeDate > query.EndDate {
 			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d has an invalid/out-of-range trade date", index)
 		}

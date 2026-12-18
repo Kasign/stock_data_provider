@@ -5225,17 +5225,33 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	var warnings []string
 	var ambiguityDetail string
 	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
+	partialRevisionCount := 0
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		if symbolErr != nil || candidateSymbol != symbol || bar.AdjustmentBasis != storageBasis ||
 			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}
-		// 日线历史准入按交易日期判断；本地采集、入库和观察时间只保留为审计信息。
+		if bar.IsPartial {
+			partialRevisionCount++
+			continue
+		}
+		// 完整日线历史准入按交易日期判断；本地采集、入库和观察时间只保留为审计信息。
 		eligibleRevisions = append(eligibleRevisions, bar)
+	}
+	if partialRevisionCount > 0 {
+		warnings = append(warnings, "daily_bar_partial_revisions_excluded")
 	}
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
 	coherent, coherenceErr := coherentStoredSeries(revisions, storageBasis)
+	if partialRevisionCount > 0 {
+		detail := fmt.Sprintf("partial daily-bar revisions excluded=%d", partialRevisionCount)
+		if coherenceErr == "" {
+			coherenceErr = detail
+		} else {
+			coherenceErr = detail + "; " + coherenceErr
+		}
+	}
 
 	ambiguousRevisionCount := ambiguousRevisionCounts[func() string {
 		if len(coherent) > 0 {
