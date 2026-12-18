@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	ResearchDataSnapshotBatchPayloadKind            = "cross_sectional_research_panel_batch"
-	ResearchDataSnapshotBatchManifestSchemaVersion  = "1.0.0"
-	ResearchDataSnapshotBatchPayloadSchemaVersion   = "1.0.0"
-	MaxResearchDataSnapshotBatchSize                 = 500
+	ResearchDataSnapshotBatchPayloadKind           = "cross_sectional_research_panel_batch"
+	ResearchDataSnapshotBatchManifestSchemaVersion = "1.0.0"
+	ResearchDataSnapshotBatchPayloadSchemaVersion  = "1.0.0"
+	MaxResearchDataSnapshotBatchSize               = 500
 )
 
 var ErrInvalidResearchDataSnapshotBatchRequest = errors.New("invalid Quant research data snapshot batch request")
