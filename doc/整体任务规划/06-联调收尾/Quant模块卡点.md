@@ -179,3 +179,13 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - QSR-006 在进入真实回测前，必须核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实。现有 Close-only 因子输入不能替代这些回测事实。
 - 以上 Data 能力尚未在本次 Quant 范围内完成逐项核验；未核验前不标记生产数据验收通过，不新增 Researchflow Stage、Result Payload 或 WebUI API。
 - QSR 任务状态和完成条件只以 `doc/quant/模块总任务规划和进度.md` 为准。
+
+
+## QSR 研究数据持久化约束（新增）
+
+- 研究定义、策略版本、研究运行记录、研究结果和回测账本必须由服务端持久化；浏览器只负责编辑和展示，localStorage/IndexedDB/缓存不能作为唯一数据源。
+- QSR-003/004/005/007/008 必须复用现有 Quant Storage、Quant Result Repository/Manifest/Envelope 和 Researchflow Run/Stage Output 关联；如发现现有链路无法承载某项数据，再提出最小必要扩展，不新建第二套结果仓库或运行状态机。
+- 策略定义版本 append-only；单次参数实验作为 Run 输入保存，不因参数变化无意义地创建策略版本。
+- 结果需保留 SnapshotRef、历史证券池/数据版本引用、策略/规则/算法版本和质量状态。行情与财务原始事实继续归 Data 管理，不在策略定义中复制。
+- 更换浏览器、清理缓存或更换设备后，必须能从服务端恢复研究定义、历史运行及结果；持久化失败不得显示为研究成功。
+- 本约束已纳入 `doc/quant/策略与因子研究规划.md` 和 Quant 总任务表；具体数据库 Schema/Migration 仍按真实消费者在 Quant 范围内定点设计，跨模块修改需先确认授权。
