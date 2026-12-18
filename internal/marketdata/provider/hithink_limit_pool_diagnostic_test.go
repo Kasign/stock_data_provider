@@ -292,7 +292,7 @@ func TestHithinkFetchFullLimitPoolRejectsCrossPagePaginationAnomalies(t *testing
 	}{
 		{name: "page count changes", secondPage: "page_count", wantErr: "分页总页数在读取期间发生变化"},
 		{name: "duplicate symbol across pages", secondPage: "duplicate", wantErr: "跨页出现重复证券"},
-		{name: "last page is short", secondPage: "short", wantErr: "行数不完整"},
+		{name: "total changes", secondPage: "total", wantErr: "第 2 页与首页来源版本不一致"},
 	}
 
 	for _, test := range tests {
@@ -324,8 +324,11 @@ func TestHithinkFetchFullLimitPoolRejectsCrossPagePaginationAnomalies(t *testing
 							"thscode": "600000.SH", "ticker": "600000", "name": "重复证券",
 							"price_change_ratio_pct": 10.0, "limit_up_time": "09:30:00",
 						})
-					case "short":
-						// total 声明 101 条，第二页却没有返回最后一条。
+					case "total":
+						items = append(items, map[string]any{
+							"thscode": "600100.SH", "ticker": "600100", "name": "测试证券100",
+							"price_change_ratio_pct": 10.0, "limit_up_time": "09:30:00",
+						})
 					case "page_count":
 						items = append(items, map[string]any{
 							"thscode": "600100.SH", "ticker": "600100", "name": "测试证券100",
@@ -345,7 +348,7 @@ func TestHithinkFetchFullLimitPoolRejectsCrossPagePaginationAnomalies(t *testing
 					"code": 0,
 					"data": map[string]any{
 						"timestamp":  timestamp,
-						"pagination": map[string]any{"total": 101, "pages": pages, "page": page, "size": 100},
+						"pagination": map[string]any{"total": map[bool]int{true: 100, false: 101}[page == 2 && test.secondPage == "total"], "pages": pages, "page": page, "size": 100},
 						"item":       items,
 					},
 				})
